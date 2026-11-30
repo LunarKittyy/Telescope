@@ -24,6 +24,7 @@ pub use crate::stills::*;
 
 pub const NAME: &str = "photos";
 const T_HOLD: &str = "hold";
+const FOLD_KEY: &str = "photos/Photos";
 const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/photos.slint"));
 
 pub const FORMATS: [(&str, &str); 5] = [("jpeg", n_("JPEG")), ("heic", n_("HEIC")), ("ultrahdr", n_("Ultra HDR")), ("raw", n_("RAW (DNG)")), ("raw+jpeg", n_("RAW and JPEG"))];
@@ -51,7 +52,7 @@ const MODE_TIP: &str = n_("The video pauses while the phone maker's Night, HDR a
 const LONG_LIST: usize = 12;
 const BIG_STEP: usize = 3;
 const FOCUS_TIP: &str = n_("Number of photos from the nearest focus to the farthest, for focus stacking.");
-const FOCUS_RANGE_TIP: &str = n_("Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now (in manual focus).");
+const FOCUS_RANGE_TIP: &str = n_("Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now.");
 const BRACKET_PHOTOS_TIP: &str = n_("Number of photos in the exposure bracket, spread evenly around the video's exposure.");
 const BRACKET_GAP_TIP: &str = n_("EV between photos");
 const BURST_TIP: &str = n_("Number of photos in the burst.");
@@ -123,6 +124,8 @@ pub struct PhotosPlugin {
     shown_tiles: Option<Vec<Value>>,
     /// The arrow held down on the card, if any
     held: Option<Hold>,
+    /// Asks the phone where its lens is while a Focus slider can be seen
+    focus_poll: FocusPoll,
 }
 
 impl Default for PhotosPlugin {
@@ -153,7 +156,14 @@ impl PhotosPlugin {
             pending: false,
             shown_tiles: None,
             held: None,
+            focus_poll: FocusPoll::default(),
         }
+    }
+
+    /// The lens is asked after while a slider with its dot is out: Focus under Customise camera, or a focus bracket's range.
+    fn follow_focus(&mut self, host: &mut dyn Host) {
+        let shown = self.paired.on() && (self.customize_open || text(&self.choices, "shots") == "focus");
+        self.focus_poll.follow(host, shown);
     }
 
     fn effective_caps(&self) -> StillCaps {
@@ -849,6 +859,14 @@ impl Plugin for PhotosPlugin {
             if owner == NAME && token == T_HOLD {
                 self.hold_tick(host);
             }
+            if owner == NAME {
+                self.focus_poll.tick(host, token);
+            }
+        }
+        self.focus_poll.hear(event, FOLD_KEY);
+        // A poll moved the lens: the dots follow it
+        if let Event::PhonePolled { shown: true, .. } = event {
+            host.set_ui_props("card", &self.state_props(host));
         }
         if let Some(on) = self.paired.hear(event) {
             host.set_ui_props("card", &json!({"active": on, "shown": self.card_shown()}));
@@ -889,6 +907,7 @@ impl Plugin for PhotosPlugin {
             }
             _ => {}
         }
+        self.follow_focus(host);
     }
 
     fn card(&mut self) -> Option<CardSpec> {
@@ -914,6 +933,7 @@ impl Plugin for PhotosPlugin {
             "customize-toggled" => {
                 self.customize_open = event.args.first().and_then(Value::as_bool).unwrap_or(false);
                 self.show_choices(host);
+                self.follow_focus(host);
             }
             "shot-iso-picked" => {
                 let caps = self.effective_caps();

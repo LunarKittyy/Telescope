@@ -1632,6 +1632,9 @@ impl Window {
             return;
         }
         let shown = crate::session::same(&self.streams.flow.borrow().sessions.focus, source);
+        if shown {
+            refresh_live(&mut self.state.borrow_mut().streams.phone_state, &state);
+        }
         self.state.borrow().bus.emit(Event::PhonePolled { source_id: source.id_str().into(), session: session_id, shown, state });
         self.process();
     }
@@ -2210,6 +2213,33 @@ fn local_slot() -> Arc<dyn FrameSlot> {
     Arc::new(S::default())
 }
 
+/// What a frame says about the camera right now, which a poll brings up to date in the shown stream's state without the rest of it.
+const LIVE_FIELDS: [&str; 5] = ["lens_focus", "frame_iso", "frame_shutter_ns", "af_state", "ae_state"];
+
+/// Copies a poll's live readings into the state plugins read (host.phone_state); one the poll left out is gone from it too.
+fn refresh_live(kept: &mut Option<Value>, polled: &Value) {
+    let Some(Value::Object(kept)) = kept else { return };
+    for field in LIVE_FIELDS {
+        match polled.get(field) {
+            Some(v) => { kept.insert(field.into(), v.clone()); }
+            None => { kept.remove(field); }
+        }
+    }
+}
+
+#[cfg(test)]
+mod live_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_poll_moves_the_lens_focus_and_leaves_the_rest() {
+        let mut kept = Some(json!({"lens_focus": 2.0, "af_state": "focused", "focus_mode": "continuous"}));
+        refresh_live(&mut kept, &json!({"lens_focus": 0.5, "focus_mode": "manual", "battery": 80}));
+        assert_eq!(kept, Some(json!({"lens_focus": 0.5, "focus_mode": "continuous"})));
+    }
+}
+
 #[cfg(test)]
 mod wake_tests {
     use super::*;
@@ -2437,3 +2467,4 @@ mod thumb_tests {
         wait_for("the thread to let go", || shared.upgrade().is_none());
     }
 }
+

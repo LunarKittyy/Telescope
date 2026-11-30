@@ -5,6 +5,7 @@ use crate::shared::py_float;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
+use telescope_core::event::Event;
 use telescope_core::host::Host;
 use telescope_core::i18n::{tr, Fields};
 
@@ -383,6 +384,55 @@ pub fn focus_now(host: &dyn Host) -> Option<f64> {
         return Some(lens);
     }
     (state.get("focus_mode").and_then(Value::as_str) == Some("manual")).then(|| state.get("focus_distance").and_then(Value::as_f64)).flatten()
+}
+
+/// How often a card whose Focus slider can be seen asks the phone where its lens is.
+pub const FOCUS_POLL_MS: u64 = 1_000;
+const FOCUS_POLL: &str = "focus_poll";
+
+/// Keeps a Focus slider's dot following the lens. The stream's state only comes at its start and after a change, so while the slider
+/// can be seen the card asks the phone itself, and each answer arrives as a PhonePolled for the shown stream.
+#[derive(Debug, Default)]
+pub struct FocusPoll {
+    window_hidden: bool,
+    folded: bool,
+    asking: bool,
+}
+
+impl FocusPoll {
+    /// Notes the window being hidden or the card (fold_key) folded, which stop the asking.
+    pub fn hear(&mut self, event: &Event, fold_key: &str) {
+        match event {
+            Event::WindowShown { shown } => self.window_hidden = !shown,
+            Event::CardFolded { key, folded } if key == fold_key => self.folded = *folded,
+            _ => {}
+        }
+    }
+
+    /// Asks while slider_shown and a stream runs, and the window and card can be seen; stops otherwise.
+    pub fn follow(&mut self, host: &mut dyn Host, slider_shown: bool) {
+        let want = slider_shown && host.is_streaming() && !self.window_hidden && !self.folded;
+        if want && !self.asking {
+            self.asking = true;
+            host.request_phone_state(None);
+            host.schedule(FOCUS_POLL_MS, FOCUS_POLL);
+        } else if !want && self.asking {
+            self.asking = false;
+            host.cancel_schedule(FOCUS_POLL);
+        }
+    }
+
+    /// The card's timer went off: true when it was this one's, after asking again.
+    pub fn tick(&mut self, host: &mut dyn Host, token: &str) -> bool {
+        if token != FOCUS_POLL {
+            return false;
+        }
+        if self.asking {
+            host.request_phone_state(None);
+            host.schedule(FOCUS_POLL_MS, FOCUS_POLL);
+        }
+        true
+    }
 }
 
 /// A dot on the Focus slider where the phone is focused now, which a dragged handle sticks to; none when that isn't known. On a

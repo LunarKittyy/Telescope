@@ -915,3 +915,29 @@ fn an_armed_trap_keeps_its_own_settings_when_another_phone_is_shown() {
     p.on_event(&mut h, &Event::SourceSelected { source_id: "phone".into() });
     assert_eq!(watches(&h).last().unwrap().as_str(), "watch_motion phototrap 1 5");
 }
+
+#[test]
+fn the_focus_dot_follows_the_lens_while_customise_camera_is_open() {
+    let (mut p, _) = plugin();
+    let mut h = host();
+    let mut c = caps();
+    c["shot"] = json!({"focus": {"near_diopters": 10.0}});
+    h.still_caps = Some(c);
+    h.phone_state = Some(json!({"lens_focus": 2.5}));
+    p.setup(&mut h);
+    p.on_event(&mut h, &Event::PhonesChanged { count: 1 });
+    let asks = |h: &FakeHost| h.calls.iter().filter(|c| c.starts_with("request_phone_state")).count();
+    assert!(!h.scheduled.iter().any(|(_, t)| t == "focus_poll"), "nothing asks while the slider is folded away");
+    click(&mut p, &mut h, "customize-toggled", json!(true));
+    assert_eq!(asks(&h), 1);
+    assert!(h.scheduled.iter().any(|(ms, t)| t == "focus_poll" && *ms == crate::stills::FOCUS_POLL_MS));
+    let marks = card(&h)["shot-focus-marks"].clone();
+    // The lens moved and a poll brought it
+    h.phone_state = Some(json!({"lens_focus": 7.5}));
+    p.on_event(&mut h, &Event::PhonePolled { source_id: "phone".into(), session: 1, shown: true, state: json!({"lens_focus": 7.5}) });
+    assert_ne!(card(&h)["shot-focus-marks"], marks, "the dot moved with the lens");
+    p.on_event(&mut h, &Event::TimerFired { owner: NAME.into(), token: "focus_poll".into() });
+    assert_eq!(asks(&h), 2, "each tick asks again");
+    click(&mut p, &mut h, "customize-toggled", json!(false));
+    assert!(!h.scheduled.iter().any(|(_, t)| t == "focus_poll"), "closing Customise camera stops the asking");
+}
