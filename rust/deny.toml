@@ -8,6 +8,9 @@ yanked = "deny"
 ignore = [
     # Timing leaks in str0m's DTLS ECDSA; the fix needs RustCrypto 0.14, which str0m and dimpl haven't moved to. Re-check on each str0m bump.
     { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 via str0m, no fixed release reachable yet" },
+    # Only the AVX-512 backend, which curve25519-dalek 4 only picks in nightly builds; we build on stable and dimpl only uses x25519, which
+    # the advisory says is unaffected. The fix (5.1) comes with dimpl 0.9, so re-check on each str0m bump.
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4 via str0m's dimpl, stable builds don't use the AVX-512 backend" },
     # The unmaintained ones all arrive through Slint/winit and go away with a Slint bump
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser via winit's title bar, no upstream fix" },
     { id = "RUSTSEC-2026-0370", reason = "zvariant via accesskit_unix, waits for accesskit to use zbus 6" },

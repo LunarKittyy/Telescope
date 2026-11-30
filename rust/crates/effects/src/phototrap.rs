@@ -1,7 +1,7 @@
 //! The Phototrap plugin: zones drawn on the preview are watched for movement while it's armed, and each time something moves in one
 //! the phone takes a short burst of photos. Nothing is saved until something sets it off, and only photos, never video.
 
-use crate::stills::{build_options, default_folder, defaults, focus_now, offered, add_shot, move_shot_focus, pick_shot, shot_focus_marks, shot_choice, shot_control_props, ShotChoice, StillCaps};
+use crate::stills::{FocusPoll, build_options, default_folder, defaults, focus_now, offered, add_shot, move_shot_focus, pick_shot, shot_focus_marks, shot_choice, shot_control_props, ShotChoice, StillCaps};
 use crate::shared::Paired;
 use serde_json::{json, Value};
 use telescope_core::event::Event;
@@ -126,6 +126,8 @@ pub struct PhototrapPlugin {
     customize_open: bool,
     /// Where the dot on the Focus slider was last put, so a phone update that doesn't move it says nothing.
     focus_marks: Vec<f64>,
+    /// Asks the phone where its lens is while Focus under Customise camera can be seen
+    focus_poll: FocusPoll,
     paired: Paired,
     /// The zones and sensitivity the watch on the host runs with, None while there's none.
     watch: Option<(Vec<[f32; 4]>, u32)>,
@@ -183,6 +185,7 @@ impl PhototrapPlugin {
             shot: ShotChoice::default(),
             customize_open: false,
             focus_marks: Vec::new(),
+            focus_poll: FocusPoll::default(),
             paired: Paired::default(),
             watch: None,
             source: None,
@@ -658,7 +661,11 @@ impl PhototrapPlugin {
         if self.read_caps(host) != self.caps || (self.armed && streaming != self.watch.is_some()) {
             self.sync(host);
         }
-        // The phone's focus moved: only the dot on the Focus slider follows it
+        self.focus_heard(host);
+    }
+
+    /// The phone's focus moved: only the dot on the Focus slider follows it.
+    fn focus_heard(&mut self, host: &mut dyn Host) {
         let marks = shot_focus_marks(self.caps.as_ref(), focus_now(host));
         if marks != self.focus_marks {
             host.set_ui_props("card", &json!({"shot-focus-marks": marks}));
@@ -724,6 +731,8 @@ impl Plugin for PhototrapPlugin {
         if let Some(on) = self.paired.hear(event) {
             host.set_ui_props("card", &json!({"active": on}));
         }
+        self.focus_poll.hear(event, "phototrap/Phototrap");
+        self.focus_poll.follow(host, self.paired.on() && self.customize_open);
         match event {
             Event::RequestProgress { data, .. } if data.get("state").and_then(Value::as_str) == Some("late") && data.get("code").and_then(Value::as_str) == Some("restore") => {
                 self.problem = Some(data.get("error").and_then(Value::as_str).filter(|e| !e.is_empty()).map_or_else(|| tr("Couldn't restore the camera settings."), String::from));
@@ -761,6 +770,8 @@ impl Plugin for PhototrapPlugin {
             }
             // The phone's lenses can arrive after its stream connects
             Event::PhoneStateUpdated { .. } if self.source.is_none() || self.source == host.focused_source_id() => self.state_heard(host),
+            Event::PhonePolled { shown: true, .. } => self.focus_heard(host),
+            Event::TimerFired { owner, token } if owner == NAME && self.focus_poll.tick(host, token) => {}
             Event::StreamState { source_id, .. } if self.source.as_deref() == Some(source_id.as_str()) => self.state_heard(host),
             Event::ViewChanged { .. } => {
                 self.follow_view(host);
@@ -793,6 +804,7 @@ impl Plugin for PhototrapPlugin {
             "customize-toggled" => {
                 self.customize_open = flag;
                 self.show(host);
+                self.focus_poll.follow(host, self.paired.on() && flag);
             }
             "shot-shutter-picked" | "shot-iso-picked" => {
                 let suppressed = self.night && self.night_offered();

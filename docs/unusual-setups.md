@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/effects/src/stargazer* rust/crates/effects/src/phototrap* rust/crates/effects/src/photos* rust/crates/effects/src/desk* rust/crates/effects/src/notes* rust/crates/effects/src/cinema* rust/crates/effects/src/qr_reader* rust/crates/effects/src/stereo_plugin* rust/crates/system/src/mcp*.rs rust/crates/shell/src/plugins/presets.rs; checked: 88de924b5 -->
+<!-- covers: rust/crates/effects/src/stargazer* rust/crates/effects/src/phototrap* rust/crates/effects/src/photos* rust/crates/effects/src/desk* rust/crates/effects/src/notes* rust/crates/effects/src/cinema* rust/crates/effects/src/qr_reader* rust/crates/effects/src/stereo_plugin* rust/crates/system/src/mcp*.rs rust/crates/shell/src/plugins/presets.rs; checked: 89ce8ebc2 -->
 # Things to try with Telescope
 
 This page is for the ideas that don't come to mind first, from a phone on the other side of the world to a camera pointed at the night sky. Each one is a few steps and some are for fun. The optional plugins are switched on under **Plugins** in Settings and need a restart, see [Switching plugins on and off](features/plugins.md#switching-plugins-on-and-off).

@@ -5892,7 +5892,7 @@ msgstr "Ambil gambar ruangan kosong terlebih dahulu."
 msgid "Take the empty room, then step back in."
 msgstr "Ambil gambar ruangan kosong, lalu masuk kembali."
 
-msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now (in manual focus)."
+msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr ""
 
 msgid "Take this stream out of the picture."

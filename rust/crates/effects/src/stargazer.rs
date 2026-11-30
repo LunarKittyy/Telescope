@@ -885,6 +885,8 @@ pub struct StargazerPlugin {
     /// The shot is still the first-pick default, which gives way to Camera on a dial the camera can't set.
     shot_default: bool,
     customize_open: bool,
+    /// Asks the phone where its lens is while Focus under Customise camera can be seen
+    focus_poll: stills::FocusPoll,
     taking: Option<RequestId>,
     exposing: bool,
     /// The run that is taking photos, if one is.
@@ -964,6 +966,7 @@ impl StargazerPlugin {
             shot_initialized: false,
             shot_default: false,
             customize_open: false,
+            focus_poll: stills::FocusPoll::default(),
             taking: None,
             exposing: false,
             photo: None,
@@ -1862,6 +1865,8 @@ impl Plugin for StargazerPlugin {
         if let Some(on) = self.paired.hear(event) {
             host.set_ui_props("card", &json!({"active": on}));
         }
+        self.focus_poll.hear(event, "stargazer/Stargazer");
+        self.focus_poll.follow(host, self.paired.on() && self.customize_open);
         match event {
             Event::RequestProgress { data, .. } if data.get("state").and_then(Value::as_str) == Some("late") && data.get("code").and_then(Value::as_str) == Some("restore") => {
                 self.problem = Some(data.get("error").and_then(Value::as_str).filter(|e| !e.is_empty()).map_or_else(|| tr("Couldn't restore the camera settings."), String::from));
@@ -1874,6 +1879,12 @@ impl Plugin for StargazerPlugin {
             Event::RequestDone { request, ok, data, .. } if Some(*request) == self.taking => self.photo_done(host, *ok, data),
             Event::PhoneStateUpdated { .. } | Event::DeviceChanged { .. } | Event::CameraSwitched { .. }
             | Event::StillCapsChanged { .. } | Event::StillBusyChanged { .. } | Event::SourceSelected { .. } => self.show(host),
+            // A poll moved the lens: the dot on the Focus slider follows it
+            Event::PhonePolled { shown: true, .. } => {
+                let caps = self.still_caps(host);
+                host.set_ui_props("card", &json!({"focus-marks": stills::shot_focus_marks(caps.as_ref(), stills::focus_now(host))}));
+            }
+            Event::TimerFired { owner, token } if owner == NAME && self.focus_poll.tick(host, token) => {}
             Event::WindowShown { shown } => self.shared.window_hidden.store(!shown, Ordering::SeqCst),
             Event::CardFolded { key, folded } if key == "stargazer/Stargazer" => self.shared.card_folded.store(*folded, Ordering::SeqCst),
             Event::Posted { owner, token, data } if owner == NAME => self.heard(host, token, data),
@@ -1952,6 +1963,7 @@ impl Plugin for StargazerPlugin {
             "customize-toggled" => {
                 self.customize_open = flag;
                 self.show(host);
+                self.focus_poll.follow(host, self.paired.on() && flag);
             }
             "shutter-picked" | "iso-picked" => self.pick_shot(host, &event.callback, number.max(0.0) as usize),
             "focus-moved" => self.set_focus(host, Some(number)),
