@@ -88,6 +88,9 @@ class CameraSessionController(
         private const val REOPEN_RETRY_MS = 500L
         private const val OPEN_SETTLE_MS = 5_000L  // how long stop() waits for an open to answer
         private const val ENCODER_CAP_CHECK_MS = 3_000L
+        // A new encoder with nothing out this long after the session started, while the camera ran at least this many frames, is silent
+        private const val ENCODER_SILENT_MS = 3_000L
+        private const val ENCODER_SILENT_RESULTS = 10
         private const val COOL_DOWN_MS = 30_000L
         // False once this phone's encoder was caught ignoring KEY_MAX_FPS_TO_ENCODER; every step is checked until then
         @Volatile var encoderCapWorks: Boolean? = null
@@ -284,6 +287,8 @@ class CameraSessionController(
     @Volatile private var capInEncoder = false
     @Volatile private var sessionFps = 0  // the rate the camera's last repeating request was built for
     private var capCheckGeneration = 0
+    private var silenceWatched: H264Encoder? = null  // the encoder watched for its first frame
+    private var resultsSinceWatch = 0  // camera frames since that watch began
 
     private fun canCapInEncoder(): Boolean = encoder != null && heatCap() == null &&
         (gate != null || (encoderCapWorks != false && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q))
@@ -1150,10 +1155,35 @@ class CameraSessionController(
             if (taken) { taken = false; unwatchAvailability() }
             // Only after Camera2 accepts the repeating request are frames guaranteed en route
             onStateChanged(StreamState.Streaming, "startRepeating", null)
+            watchForSilence()
         } catch (e: Exception) {  // also IllegalStateException for a session closed meanwhile
             if (stopped) return
             fail("startRepeating", e)
         }
+    }
+
+    // An encoder can take its setup without complaint and then send nothing, which leaves the desktop reconnecting
+    // forever. Once the camera has clearly run, a silent one is rebuilt without that setup, and MJPEG
+    // takes over when none is left.
+    private fun watchForSilence() {
+        val enc = encoder ?: return
+        if (codec != H264Stream.CODEC_H264 || silenceWatched === enc) return
+        silenceWatched = enc
+        resultsSinceWatch = 0
+        handler?.postDelayed({ checkSilence(enc) }, ENCODER_SILENT_MS)
+    }
+
+    private fun checkSilence(enc: H264Encoder) {
+        if (stopped || encoder !== enc || codec != H264Stream.CODEC_H264 || enc.encoded > 0) return
+        // During a photo, or before the camera has really started, there's nothing to judge yet
+        if (stillPaused || previewRecovery.holding || resultsSinceWatch < ENCODER_SILENT_RESULTS) {
+            handler?.postDelayed({ checkSilence(enc) }, ENCODER_SILENT_MS)
+            return
+        }
+        android.util.Log.w(TAG, "The H.264 encoder sent nothing in $resultsSinceWatch camera frames: rebuilding it")
+        onControlError("h264Silent", IllegalStateException("no H.264 output in $resultsSinceWatch camera frames"))
+        enc.markSilent()
+        reopen("h264Silent")
     }
 
     // What the stream shows under the current zoom, in request coordinates; null = the whole frame. With a
@@ -1547,6 +1577,7 @@ class CameraSessionController(
             result: TotalCaptureResult
         ) {
             if (session !== captureSession) return
+            resultsSinceWatch++
             val ae = result.get(CaptureResult.CONTROL_AE_STATE)
             val ready = result.get(CaptureResult.CONTROL_AE_MODE) == CaptureRequest.CONTROL_AE_MODE_OFF ||
                 ae == CaptureResult.CONTROL_AE_STATE_CONVERGED ||

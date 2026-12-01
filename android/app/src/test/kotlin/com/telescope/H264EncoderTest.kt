@@ -53,4 +53,14 @@ class H264EncoderTest {
         assertEquals(attempts - third, ordered.drop(1))
         assertEquals(attempts, H264Encoder.ordered(attempts, null))
     }
+
+    @Test
+    fun `a setup the encoder went silent with is skipped and the plainer ones stay in order`() {
+        val attempts = H264Encoder.attemptsFor(28)
+        val first = attempts.first()
+        val left = H264Encoder.usable(attempts, setOf(first))
+        assertEquals(attempts.drop(1), left)
+        assertEquals(left, H264Encoder.ordered(left, first))  // the one it accepted before isn't put back in front
+        assertTrue(H264Encoder.usable(attempts, attempts.toSet()).isEmpty())
+    }
 }
