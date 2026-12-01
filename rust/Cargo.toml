@@ -53,14 +53,14 @@ base64 = "0.23"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 ring = "0.17"
 # The Browser camera's WebRTC, sans-IO on our own UDP sockets, with pure-Rust DTLS and SRTP
-str0m = { version = "0.24.1", default-features = false, features = ["rust-crypto"] }
-mdns-sd = { version = "0.21", default-features = false }
+str0m = { version = "0.26.0", default-features = false, features = ["rust-crypto"] }
+mdns-sd = { version = "0.22", default-features = false }
 if-addrs = "0.15"
 ffmpeg-sys-next = { version = "8", default-features = false, features = ["avcodec", "swscale"] }
 # GPU frame steps: 30 is the version Slint 1.18's unstable-wgpu-30 takes, so the preview can share textures later
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "gles", "dx12"] }
 pollster = "1"
-qrcode = { version = "0.14", default-features = false }
+qrcode = { version = "0.15", default-features = false }
 # Reading QR codes off the picture (QR codes), without the image crate it can use for files
 rqrr = { version = "0.11", default-features = false }
 slint = { version = "1.18", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility"] }
