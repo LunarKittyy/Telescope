@@ -8,7 +8,7 @@ Thanks for looking! You don't need to write code to help.
 - **Report bugs** in an [issue](https://github.com/LunarKittyy/Telescope/issues/new?template=bug.yml). **Report a bug** under Updates & About in Settings (and in the phone app's About card) copies the diagnostics for you to paste in. Addresses, tokens and your home folder are stripped out of it.
 - **Translate.** Both apps are in a few languages already and most of them are first drafts nobody who speaks the language has read yet. [Translating](docs/development/translating.md) shows how to fix texts right on GitHub without any setup and how to start a new language.
 - **Ideas and questions** go in [Discussions](https://github.com/LunarKittyy/Telescope/discussions).
-  Please don't paste AI answers into Discussions or issues. Anyone can ask those tools themselves, so a short reply about what you've actually seen helps a lot more. I might hide pasted answers as low quality.
+  Please don't paste AI answers into Discussions or issues. Anyone can ask those tools themselves. A short reply about what you've seen helps a lot more. I might hide pasted answers as low quality.
 - **Docs** that confused you are bugs too. A pull request that fixes a sentence is very welcome.
 
 Security problems go through a private report instead, see [SECURITY.md](SECURITY.md).
