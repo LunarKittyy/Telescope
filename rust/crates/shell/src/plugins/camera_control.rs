@@ -5,6 +5,7 @@
 use telescope_core::i18n::Fields;
 use serde_json::{json, Value};
 use telescope_core::actions::{self, Choice, LogSliderSpec, SliderSpec};
+use telescope_core::control_groups::{group_of, locked_in, phone_moved, revs_of, Revs};
 use telescope_core::event::Event;
 use telescope_core::i18n::{n_, number, tr, tr_ctx};
 use telescope_core::lens::{lens_label, lens_name, shorten_lens_label};
@@ -26,6 +27,7 @@ const MODES: [(&str, i64); 3] = [("Off", 0), ("Fast", 1), ("High Quality", 2)];
 const MODE_NAMES: [&str; 3] = [n_("Off"), n_("Fast"), n_("High quality")];
 const OIS_TIP: &str = n_("Reduce shake with optical stabilisation in the lens.");
 const BLACK_LEVEL_LOCK_TIP: &str = n_("Keep the black level from changing as the light changes.");
+const LOCKED_TIP: &str = n_("Locked on the phone");
 const TORCH_TIP: &str = n_("Keep the phone's flash on as a light.");
 const NOISE_FAST_TIP: &str = n_("Reduce noise without lowering the frame rate.");
 const NOISE_HIGH_TIP: &str = n_("Reduce noise as much as possible, even if the frame rate drops.");
@@ -636,6 +638,14 @@ pub struct CameraControl {
     out: Outbox,
     /// When this card last sent the phone something, for polls: an answer that was asked for before it may carry the value from before.
     last_edit: Option<std::time::Instant>,
+    /// The revisions the phone's last state showed, to tell what it changed itself since: None before the stream's first state.
+    revs: Option<Revs>,
+    /// The control groups locked on the phone.
+    locked: Vec<String>,
+    /// What the person set (and what is saved), as the card's settings. What the phone shows live is on the card too but isn't this.
+    person: Value,
+    /// The card's settings as of the last look, so what changed since is told apart: the person's edits join `person`, the phone's don't.
+    live: Value,
 }
 
 /// Bodies for the phone, events for the bus and saves asked for, in order.
@@ -701,12 +711,26 @@ impl CameraControl {
             held: [None; 4],
             out: Outbox::default(),
             last_edit: None,
+            revs: None,
+            locked: Vec::new(),
+            person: Value::Null,
+            live: Value::Null,
         };
+        card.person = card.config();
+        card.live = card.person.clone();
         card.actions_made_from = card.actions_key();
         card
     }
 
+    fn group_locked(&self, group: &str) -> bool {
+        self.locked.iter().any(|g| g == group)
+    }
+
     fn send(&mut self, body: Value) {
+        // A group locked on the phone refuses what comes from here, so it isn't sent
+        if body.get("action").and_then(Value::as_str).and_then(group_of).is_some_and(|g| self.group_locked(g)) {
+            return;
+        }
         if self.stream.is_some() {
             self.out.bodies.push(body);
             self.last_edit = Some(std::time::Instant::now());
@@ -827,6 +851,8 @@ impl CameraControl {
 
     fn start(&mut self, url: &str) {
         self.stream = Some(url.to_string());
+        self.revs = None;
+        self.locked.clear();
         self.lenses.set_placeholder(tr("Loading lenses..."));
         self.push_settings_to_phone();
         self.publish_focus_mode(true);
@@ -864,6 +890,8 @@ impl CameraControl {
 
     fn leave_stream(&mut self) {
         self.last_state = None;
+        self.revs = None;
+        self.locked.clear();
         self.stream = None;
         self.session = None;
         self.set_point_available(false, Some(false));
@@ -894,6 +922,7 @@ impl CameraControl {
             return;
         };
         self.last_state = Some(state.clone());
+        self.take_in_groups(state);
         self.lenses.load(&view.lenses);
         let cur = view.current_camera.clone();
         let lens = self.pending_lens.take();
@@ -906,35 +935,15 @@ impl CameraControl {
             self.on_lens_selected(cam);
             self.set_point_available(is_true(cam, "supportsFocusPoint"), Some(is_true(cam, "supportsMeterPoint")));
             self.push_settings_to_phone();
+            self.live = self.config();
             return; // the widgets already hold the preset; the phone's next state comes from the new lens
         }
-        if let Some(cur) = &cur {
-            self.lens_id = cur.get("id").and_then(Value::as_str).map(str::to_string);
-            self.set_lens_ranges(cur, view.ae_comp_step, view.ae_comp_range);
-            self.set_point_available(is_true(cur, "supportsFocusPoint"), Some(is_true(cur, "supportsMeterPoint")));
-        }
-
-        self.set_exp(view.manual_exposure);
-        self.set_manual_exp_widgets(view.manual_exposure);
-        if let Some(iso) = view.iso.filter(|v| *v != 0.0) {
-            self.iso.set_value(iso);
-        }
-        if let Some(ns) = view.shutter_ns.filter(|v| *v != 0.0) {
-            self.shutter.set_value(ns);
-        }
-
-        self.set_wb_mode(view.manual_wb);
-        self.set_manual_wb_widgets(view.manual_wb);
-
-        self.set_ois(view.ois);
-
-        let focus = if view.manual_focus { 2 } else if view.point_focus { 1 } else { 0 };
-        self.set_focus_index(focus);
-        self.manual_focus = view.manual_focus;
-        self.point_focus = view.point_focus;
-        self.focus_slider.enabled = view.manual_focus;
-        self.set_focus_slider_value(view.focus_distance);
-
+        self.show_lens(&view);
+        self.show_exposure(&view);
+        self.show_wb(&view, state);
+        // What the phone shows, and nothing sent back: the card is where the phone is, not the other way round
+        self.ois.checked = view.ois;
+        self.show_focus(&view);
         self.set_ae(view.ae_comp, true);
         self.ae_text = ev_text(view.ae_comp, self.ae_step);
         self.set_nr(view.nr_mode_index, true);
@@ -947,6 +956,103 @@ impl CameraControl {
         if view.low_light_available {
             self.set_low_light(view.low_light, true);
         }
+        self.live = self.config();
+    }
+
+    /// The revisions and locks of a state, as what later polls are told apart from.
+    fn take_in_groups(&mut self, state: &Value) {
+        self.locked = locked_in(state);
+        let revs = revs_of(state);
+        self.revs = (!revs.is_empty()).then_some(revs);
+    }
+
+    fn show_lens(&mut self, view: &CameraControlView) {
+        if let Some(cur) = &view.current_camera {
+            self.lens_id = cur.get("id").and_then(Value::as_str).map(str::to_string);
+            self.set_lens_ranges(cur, view.ae_comp_step, view.ae_comp_range);
+            self.set_point_available(is_true(cur, "supportsFocusPoint"), Some(is_true(cur, "supportsMeterPoint")));
+        }
+    }
+
+    fn show_exposure(&mut self, view: &CameraControlView) {
+        self.set_exp(view.manual_exposure);
+        self.set_manual_exp_widgets(view.manual_exposure);
+        if let Some(iso) = view.iso.filter(|v| *v != 0.0) {
+            self.iso.set_value(iso);
+        }
+        if let Some(ns) = view.shutter_ns.filter(|v| *v != 0.0) {
+            self.shutter.set_value(ns);
+        }
+    }
+
+    fn show_wb(&mut self, view: &CameraControlView, state: &Value) {
+        self.set_wb_mode(view.manual_wb);
+        self.set_manual_wb_widgets(view.manual_wb);
+        if state.get("wb_mode").and_then(Value::as_str) == Some("kelvin") {
+            if let Some(k) = state.get("wb_kelvin").and_then(Value::as_f64) {
+                self.kelvin.set(k.round() as i64);
+                self.kelvin_text = format!("{} K", self.kelvin.value);
+            }
+            if let Some(t) = state.get("wb_tint").and_then(Value::as_f64) {
+                self.tint.set(t.round() as i64);
+                self.tint_text = signed(self.tint.value);
+            }
+        }
+    }
+
+    fn show_focus(&mut self, view: &CameraControlView) {
+        let focus = if view.manual_focus { 2 } else if view.point_focus { 1 } else { 0 };
+        self.set_focus_index(focus);
+        self.manual_focus = view.manual_focus;
+        self.point_focus = view.point_focus;
+        self.focus_slider.enabled = view.manual_focus;
+        self.set_focus_slider_value(view.focus_distance);
+    }
+
+    /// The control groups the phone changed itself since the last state: what each shows is taken in. Everything the phone has no group for
+    /// (stabilisation, noise reduction, the rest of the Image row) stays as the person set it, and so do the saved settings.
+    fn adopt(&mut self, state: &Value, groups: &[&str]) {
+        let Some(view) = derive_camera_control_view(state) else { return };
+        self.last_state = Some(state.clone());
+        for group in groups {
+            match *group {
+                "exposure" => {
+                    self.show_exposure(&view);
+                    self.set_ae(view.ae_comp, true);
+                    self.ae_text = ev_text(view.ae_comp, self.ae_step);
+                }
+                "wb" => self.show_wb(&view, state),
+                "focus" => self.show_focus(&view),
+                "lens" => {
+                    self.lenses.load(&view.lenses);
+                    self.show_lens(&view);
+                }
+                _ => {} // the zoom is the window's framing
+            }
+        }
+        self.live = self.config();
+    }
+
+    /// A poll of the shown stream: what the phone changed itself is taken in, and the locks follow it. True when the card shows something new.
+    fn polled(&mut self, host: &mut dyn Host, state: &Value) -> bool {
+        let locks = self.locked.clone();
+        let moved = self.revs.as_ref().map(|before| phone_moved(before, state)).unwrap_or_default();
+        let mut groups = moved.clone();
+        // Something else on this computer set the exposure (3D's Match): no revision says the phone did it, but the state does
+        if !groups.contains(&"exposure") && self.exposure_moved(state) {
+            if self.edited_lately() {
+                // The answer may be from before the person's own edit; asked for again once the quiet is over
+                let left = self.last_edit.map_or(0, |at| POLL_QUIET.saturating_sub(at.elapsed()).as_millis() as u64);
+                host.schedule(left + 100, REPOLL);
+            } else {
+                groups.push("exposure");
+            }
+        }
+        if !groups.is_empty() {
+            self.adopt(state, &groups);
+        }
+        self.take_in_groups(state);
+        !groups.is_empty() || locks != self.locked
     }
 
     /// The lens's ranges and what it can do, from its entry in the phone's state.
@@ -1028,7 +1134,7 @@ impl CameraControl {
     // ── Handlers ──
 
     fn on_lens_selected(&mut self, cam: &Value) {
-        if self.stream.is_none() {
+        if self.stream.is_none() || self.group_locked("lens") {
             return;
         }
         let id = cam.get("id").and_then(Value::as_str).unwrap_or("").to_string();
@@ -1140,13 +1246,18 @@ impl CameraControl {
         if self.stream.is_none() || !self.focus.enabled[1] {
             return;
         }
+        if self.group_locked("focus") {
+            // The focus stays where it is; a lens that can meter still takes the point for exposure
+            self.on_meter_point(x, y);
+            return;
+        }
         self.send(point_body("focus_point", x, y));
         self.show_point_focus();
     }
 
     /// A point to meter on, leaving focus and the Focus buttons as they are.
     fn on_meter_point(&mut self, x: f64, y: f64) {
-        if self.meter_ok {
+        if self.meter_ok && !self.group_locked("exposure") {
             self.send(point_body("meter_point", x, y));
         }
     }
@@ -1296,6 +1407,8 @@ impl CameraControl {
         self.set_low_light(get_bool(cfg, "low_light", false), false);
         self.lens_id = cfg.get("lens").and_then(Value::as_str).map(str::to_string);
         self.pending_lens = None;
+        self.person = self.config();
+        self.live = self.person.clone();
         Ok(())
     }
 
@@ -1343,6 +1456,11 @@ impl CameraControl {
             self.lens_id = live_lens; // the preset's lens isn't on this phone (or is the live one)
         }
         self.push_settings_to_phone();
+        // What the phone has locked stays as it is there, so the card shows that and not the preset's
+        let locked: Vec<&str> = ["exposure", "wb", "focus"].into_iter().filter(|g| self.group_locked(g)).collect();
+        if let (false, Some(state)) = (locked.is_empty(), self.last_state.clone()) {
+            self.adopt(&state, &locked);
+        }
         loaded
     }
 
@@ -1442,11 +1560,56 @@ impl CameraControl {
         props["exposure-tips"] = json!(self.exp.tips);
         props["wb-tips"] = json!(self.wb.tips);
         props["focus-tips"] = json!(self.focus.tips);
+        self.grey_locked(&mut props);
         props
+    }
+
+    /// What the person changed since the last look joins their settings. What changed because the phone's state was taken in (the live
+    /// values were reset then) doesn't.
+    fn note_edits(&mut self) {
+        let now = self.config();
+        if let (Value::Object(now), Value::Object(live), Value::Object(person)) = (&now, &self.live, &mut self.person) {
+            for (key, value) in now {
+                if live.get(key) != Some(value) {
+                    person.insert(key.clone(), value.clone());
+                }
+            }
+        }
+        self.live = now;
+    }
+
+    /// A group locked on the phone greys its controls, with the reason as their tooltip.
+    fn grey_locked(&self, props: &mut Value) {
+        let tip = tr(LOCKED_TIP);
+        let mut lock = |group: &str, keys: &[&str], lists: &[&str], tips: &[(&str, usize)], enabled: &[&str]| {
+            if !self.group_locked(group) {
+                return;
+            }
+            for key in enabled {
+                props[*key] = json!(false);
+            }
+            for key in lists {
+                let n = props[*key].as_array().map_or(0, Vec::len);
+                props[*key] = json!(vec![true; n]);
+            }
+            for (key, at) in tips {
+                if let Some(slot) = props[*key].as_array_mut().and_then(|a| a.get_mut(*at)) {
+                    *slot = json!(tip);
+                }
+            }
+            for key in keys {
+                props[*key] = json!(tip);
+            }
+        };
+        lock("exposure", &["ae-tip"], &["exposure-disabled"], &[("exposure-tips", 1)], &["iso-enabled", "shutter-enabled", "ae-enabled"]);
+        lock("wb", &[], &["wb-disabled"], &[("wb-tips", 1)], &["wb-enabled"]);
+        lock("focus", &[], &["focus-disabled"], &[("focus-tips", 1), ("focus-tips", 2)], &["focus-enabled"]);
+        lock("lens", &["lens-tip"], &[], &[], &["lens-enabled"]);
     }
 
     /// What the handlers queued goes out, then the card shows where things are.
     fn refresh(&mut self, host: &mut dyn Host) {
+        self.note_edits();
         let out = std::mem::take(&mut self.out);
         for body in &out.bodies {
             host.phone_control(None, body);
@@ -1533,6 +1696,9 @@ impl CameraControl {
     }
 
     fn on_ui_lens(&mut self, i: usize) {
+        if self.group_locked("lens") {
+            return;
+        }
         let Some(cam) = self.lenses.cameras.get(i).cloned() else { return };
         self.lenses.checked = Some(i);
         self.on_lens_selected(&cam);
@@ -1713,15 +1879,13 @@ impl Plugin for CameraControl {
             Event::SourceSelected { source_id } => self.source = source_id.clone(),
             Event::FocusPoint { x, y } => self.on_focus_point(f64::from(*x), f64::from(*y)),
             Event::MeterPoint { x, y } => self.on_meter_point(f64::from(*x), f64::from(*y)),
-            // Something else set the phone's exposure (3D's Match): a poll that finds it other than the card has it brings the card up to date. Polls
-            // that find nothing new leave the card alone, or it would reload from the phone every time. Nor does one that may have been taken before
-            // the person's own latest edit: it would put the card back to what they just moved away from.
-            Event::PhonePolled { shown: true, state, .. } if !self.edited_lately() && self.exposure_moved(state) => self.phone_state(state),
-            // one that came in the quiet after an edit and found something new is asked for again once the quiet is over, so the card isn't left behind
-            Event::PhonePolled { shown: true, state, .. } if self.edited_lately() && self.exposure_moved(state) => {
-                let left = self.last_edit.map_or(0, |at| POLL_QUIET.saturating_sub(at.elapsed()).as_millis() as u64);
-                host.schedule(left + 100, REPOLL);
-                return;
+            // A poll that finds a control group the phone changed itself brings the card up to date for that group. So does one that finds the
+            // exposure other than the card has it (3D's Match set it), unless it may have been taken before the person's own latest edit: it would
+            // put the card back to what they just moved away from. Polls that find nothing new leave the card alone.
+            Event::PhonePolled { shown: true, state, .. } => {
+                if !self.polled(host, state) {
+                    return;
+                }
             }
             Event::TimerFired { owner, token } if owner == "camera_control" && token == REPOLL => {
                 host.request_phone_state(None);
@@ -1743,10 +1907,9 @@ impl Plugin for CameraControl {
             self.on_stream_start(host, stream);
             return;
         };
-        // Back on a stream that kept going: the phone has its settings, so the card only shows them, in its ranges
+        // Back on a stream that kept going: the phone has its settings, so the card shows what it has now (the saved ones may be
+        // from before the phone's own changes), in its ranges
         self.phone_state(&state);
-        let cfg = self.config_in.clone();
-        let _ = self.load_config(&cfg);
         self.point_focus = false;
         if point {
             self.show_point_focus();
@@ -1904,6 +2067,16 @@ impl Plugin for CameraControl {
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
+        let group = match id {
+            "camera.lens" => Some("lens"),
+            "camera.exposure_mode" | "camera.iso" | "camera.shutter" | "camera.compensation" => Some("exposure"),
+            "camera.wb_mode" | "camera.temperature" | "camera.tint" => Some("wb"),
+            "camera.focus_mode" | "camera.focus" => Some("focus"),
+            _ => None,
+        };
+        if group.is_some_and(|g| self.group_locked(g)) {
+            return Some(tr(LOCKED_TIP));
+        }
         let said = match id {
             "camera.lens" | "camera.exposure_mode" | "camera.wb_mode" | "camera.focus_mode" | "camera.noise_reduction" | "camera.sharpening" => {
                 self.choose(id, params)
@@ -1944,7 +2117,7 @@ impl Plugin for CameraControl {
     }
 
     fn get_config(&self) -> Value {
-        self.config()
+        self.person.clone()
     }
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {

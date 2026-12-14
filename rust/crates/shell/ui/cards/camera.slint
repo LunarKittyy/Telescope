@@ -49,6 +49,10 @@ export component CameraCard inherits Card {
     in property <int> shutter-label-from;
     in property <bool> shutter-enabled;
     in property <int> ae-comp;
+    in property <bool> ae-enabled: true;
+    in property <string> ae-tip;
+    in property <bool> lens-enabled: true;
+    in property <string> lens-tip;
     in property <int> ae-min: -8;
     in property <int> ae-max: 8;
     in property <string> ae-text: "0.0 EV";
@@ -118,6 +122,8 @@ export component CameraCard inherits Card {
     // tiles are the kit's LensRow; more than five lenses, or fewer columns than lenses, go in rows of a PictureSegmented (one outline that goes across and down).
     RailRow {
         has-icon: false;
+        enabled: active && lens-enabled;
+        tip-detail: lens-tip;
         Rectangle {
             // The tiles' rows: one, or as many as the grid has
             property <bool> grid: lenses.length > 5 || lens-columns < lenses.length;
@@ -236,15 +242,15 @@ export component CameraCard inherits Card {
     RailRow {
         icon: Icons.sun;
         label: @tr("Brightness");
-        tip-detail: @tr("Make the picture brighter or darker than the phone's automatic exposure.");
+        tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than the phone's automatic exposure.") : ae-tip;
         hue: root.hue;
-        enabled: active;
+        enabled: active && ae-enabled;
         changed: ae-comp != 0;
         Slider {
             shortcut: "camera.compensation";
             label: @tr("Brightness");
             hue: root.hue;
-            enabled: active;
+            enabled: active && ae-enabled;
             minimum: ae-min;
             maximum: ae-max;
             step: 1;
@@ -254,7 +260,7 @@ export component CameraCard inherits Card {
             has-default: true;
             default-value: 0;
             tip: @tr("Brightness");
-            tip-detail: @tr("Make the picture brighter or darker than the phone's automatic exposure.");
+            tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than the phone's automatic exposure.") : ae-tip;
             moved(v) => { ae-moved(v); }
             typed(text) => { ae-typed(text); }
         }
