@@ -2873,6 +2873,9 @@ msgstr ""
 msgid "Locked"
 msgstr ""
 
+msgid "Locked on the phone"
+msgstr ""
+
 msgid "Locked. Unlock it in the Streams list to change it."
 msgstr ""
 
