@@ -1365,17 +1365,17 @@ mod tests {
         let s = settings(&[json!({"action": "auto"}), exposure.clone()]);
         let manual = with(json!({"auto": false, "iso": 400, "shutter_ns": 10_000_000}));
         assert!(drifted_settings(&s, &manual).is_empty());
-        assert_eq!(drifted_settings(&s, &with(json!({"auto": false, "iso": 100, "shutter_ns": 10_000_000}))), [exposure.clone()]);
+        assert_eq!(drifted_settings(&s, &with(json!({"auto": false, "iso": 100, "shutter_ns": 10_000_000}))), std::slice::from_ref(&exposure));
         assert_eq!(drifted_settings(&s, &state()), [exposure]);
     }
 
     #[test]
     fn kelvin_is_checked_against_the_phones_white_balance_mode() {
         let kelvin = json!({"action": "wb_kelvin", "kelvin": 4500, "tint": 10});
-        let s = settings(&[kelvin.clone()]);
+        let s = settings(std::slice::from_ref(&kelvin));
         let shown = with(json!({"wb_mode": "kelvin", "wb_kelvin": 4500, "wb_tint": 10.0, "wb_manual": true}));
         assert!(drifted_settings(&s, &shown).is_empty());
-        assert_eq!(drifted_settings(&s, &with(json!({"wb_mode": "auto", "wb_manual": false}))), [kelvin.clone()]);
+        assert_eq!(drifted_settings(&s, &with(json!({"wb_mode": "auto", "wb_manual": false}))), std::slice::from_ref(&kelvin));
         assert_eq!(drifted_settings(&s, &with(json!({"wb_mode": "kelvin", "wb_kelvin": 6000, "wb_tint": 10, "wb_manual": true}))), [kelvin]);
     }
 
