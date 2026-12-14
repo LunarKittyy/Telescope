@@ -112,6 +112,7 @@ const SPEED_TIP: &str = n_("How quickly the framing follows when you move.");
 const ROOM_TIP: &str = n_("How much you can move before the framing follows you, from a fidget to walking around.");
 const HAND_NAME: &str = n_("Show hands");
 const HAND_DETAIL: &str = n_("Widen the view so your hands are in it too.");
+const ZOOM_LOCKED: &str = n_("Locked on the phone");
 const VIEW_TAKEN: &str = n_("Something else is moving the zoom and pan.");
 const HOW_MUCH: &str = n_("Auto framing: how much of you");
 const SPEED_LABEL: &str = n_("Auto framing speed");
@@ -515,6 +516,8 @@ fn turn_of(view: &View) -> Turn {
 pub struct FramingPlugin {
     // The card's controls
     switch: bool,
+    /// The phone has its zoom locked: the framing set on this computer is what goes out, so nothing here steers it.
+    zoom_locked: bool,
     framing: i64,
     speed: i64,
     room: i64,
@@ -590,6 +593,7 @@ impl FramingPlugin {
     pub fn with_clock(clock: impl Fn() -> f64 + Send + 'static) -> FramingPlugin {
         FramingPlugin {
             switch: false,
+            zoom_locked: false,
             framing: Self::framing_steps(FRAMING_DEFAULT),
             speed: SPEED_DEFAULT,
             room: ROOM_DEFAULT,
@@ -716,7 +720,29 @@ impl FramingPlugin {
         host.set_ui_props("card", &row);
     }
 
+    /// The phone's zoom lock came on or went off; steering stops while it's on and picks up again after.
+    fn lock_zoom(&mut self, host: &mut dyn Host, locked: bool) {
+        if std::mem::replace(&mut self.zoom_locked, locked) == locked {
+            return;
+        }
+        if locked {
+            if self.steering {
+                self.apply(host, false);
+            }
+            self.refresh_status(host, self.status_active, tr(ZOOM_LOCKED));
+        } else {
+            self.refresh_status(host, self.status_active, String::new());
+            if self.switch {
+                self.apply(host, true);
+            }
+        }
+    }
+
     fn apply(&mut self, host: &mut dyn Host, on: bool) {
+        if on && self.zoom_locked {
+            self.refresh_status(host, self.status_active, tr(ZOOM_LOCKED));
+            return;
+        }
         if on && !self.steering {
             if !host.take_view(TITLE) {
                 self.refresh_status(host, true, tr(VIEW_TAKEN));
@@ -1227,6 +1253,9 @@ impl Plugin for FramingPlugin {
             }
             Event::PreviewPicked { owner, pick: Some(pick) } if owner == NAME => self.picked(host, pick),
             Event::ViewChanged { view } => self.on_view_changed(view),
+            Event::PhonePolled { shown: true, state, .. } | Event::PhoneStateUpdated { state } => {
+                self.lock_zoom(host, telescope_core::control_groups::is_locked(state, "zoom"));
+            }
             Event::MaxZoomChanged { max_zoom } => {
                 let max_zoom = (*max_zoom as f64).max(1.0);
                 // Nothing stored may sit above a lowered ceiling (a held spot would stay, being near enough), so it lets go and the spring glides down
