@@ -40,7 +40,7 @@ impl Rig {
     }
 
     fn sent(&self) -> Vec<Value> {
-        self.host.calls.iter().filter_map(|c| c.strip_prefix("phone_control None ")).map(|b| serde_json::from_str(b).unwrap()).collect()
+        apart(self.host.calls.iter().filter_map(|c| c.strip_prefix("phone_control None ")).map(|b| serde_json::from_str(b).unwrap()).collect())
     }
 }
 
@@ -101,7 +101,7 @@ fn log_slider_moves_in_stops() {
     let mut r = Rig::new(one_lens(lens, json!({"auto": false, "iso": 400})));
     assert_eq!(r.run("camera.iso", json!({"op": "up", "stops": 1})).as_deref(), Some("ISO: ISO 800"));
     // The value sent is the slider's nearest position cut to a whole number, as Python's int(val)
-    let sent = r.sent().last().cloned().unwrap();
+    let sent = r.sent().iter().rev().find(|b| b["action"] == "iso").cloned().unwrap();
     assert!(sent["action"] == "iso" && (799..=800).contains(&sent["value"].as_i64().unwrap()), "{sent}");
     r.run("camera.iso", json!({"op": "down", "stops": 3}));
     assert_eq!(r.cam.iso.get_value().round(), 100.0);
@@ -150,3 +150,15 @@ fn choice_over_buttons_that_come_and_go() {
     assert_eq!(r.cam.lenses.checked, Some(1));
     assert_eq!(choices(&r.action("camera.lens")).len(), 2);
 }
+
+/// The bodies the card sent, with each `exposure` as the ISO and the shutter it sets (the tests read them one by one).
+fn apart(bodies: Vec<Value>) -> Vec<Value> {
+    bodies.into_iter().flat_map(|b| {
+        if b["action"] == "exposure" {
+            vec![json!({"action": "iso", "value": b["iso"]}), json!({"action": "shutter", "value": b["shutter"]})]
+        } else {
+            vec![b]
+        }
+    }).collect()
+}
+

@@ -861,8 +861,7 @@ impl CameraControl {
     /// Re-applies what the card holds to the phone (a new stream doesn't know the saved settings).
     fn push_settings_to_phone(&mut self) {
         if self.manual_exp {
-            self.send(json!({"action": "iso", "value": self.iso.get_value() as i64}));
-            self.send(json!({"action": "shutter", "value": self.shutter.get_value() as i64}));
+            self.send(self.exposure_body(None, None));
         } else {
             self.send(json!({"action": "auto"}));
         }
@@ -1153,8 +1152,7 @@ impl CameraControl {
         let manual = self.exp.index == 1;
         self.set_manual_exp_widgets(manual);
         if manual {
-            self.send(json!({"action": "iso", "value": self.iso.get_value() as i64}));
-            self.send(json!({"action": "shutter", "value": self.shutter.get_value() as i64}));
+            self.send(self.exposure_body(None, None));
         } else {
             self.send(json!({"action": "auto"}));
         }
@@ -1175,21 +1173,26 @@ impl CameraControl {
 
     fn on_iso_changed(&mut self, val: f64) {
         if self.manual_exp {
-            self.send(json!({"action": "iso", "value": val as i64}));
+            self.send(self.exposure_body(Some(val as i64), None));
         }
         self.out.saves += 1;
     }
 
     fn on_shutter_changed(&mut self, val: f64) {
         if self.manual_exp {
-            self.send(json!({"action": "shutter", "value": val as i64}));
+            self.send(self.exposure_body(None, Some(val as i64)));
         }
         self.out.saves += 1;
     }
 
+    /// Manual white balance goes to the phone as a temperature and tint: it works out the gains for its own sensor.
     fn send_wb_gains(&mut self) {
-        let (r, ge, go, b) = kelvin_to_rggb(self.kelvin.value as f64, self.tint.value as f64);
-        self.send(wb_gains_body(r, ge, go, b));
+        self.send(json!({"action": "wb_kelvin", "kelvin": self.kelvin.value, "tint": self.tint.value}));
+    }
+
+    /// Manual exposure goes in one step, so the phone never runs one half of it with the other half from before.
+    fn exposure_body(&self, iso: Option<i64>, shutter: Option<i64>) -> Value {
+        json!({"action": "exposure", "iso": iso.unwrap_or(self.iso.get_value() as i64), "shutter": shutter.unwrap_or(self.shutter.get_value() as i64)})
     }
 
     fn on_wb_mode(&mut self) {
@@ -1833,10 +1836,6 @@ fn point_body(action: &str, x: f64, y: f64) -> Value {
 
 fn low_light_body(on: bool) -> Value {
     json!({"action": "low_light", "value": if on { "1" } else { "0" }})
-}
-
-fn wb_gains_body(r: f64, ge: f64, go: f64, b: f64) -> Value {
-    json!({"action": "wb_gains", "r": r, "ge": ge, "go": go, "b": b})
 }
 
 impl Plugin for CameraControl {

@@ -3,6 +3,17 @@
 use super::*;
 use telescope_core::testing::FakeHost;
 
+/// The bodies the card sent, with each `exposure` as the ISO and the shutter it sets (the tests read them one by one).
+fn apart(bodies: Vec<Value>) -> Vec<Value> {
+    bodies.into_iter().flat_map(|b| {
+        if b["action"] == "exposure" {
+            vec![json!({"action": "iso", "value": b["iso"]}), json!({"action": "shutter", "value": b["shutter"]})]
+        } else {
+            vec![b]
+        }
+    }).collect()
+}
+
 struct Rig {
     cam: CameraControl,
     host: FakeHost,
@@ -28,6 +39,10 @@ impl Rig {
     }
 
     fn sent(&self) -> Vec<Value> {
+        apart(self.sent_raw())
+    }
+
+    fn sent_raw(&self) -> Vec<Value> {
         self.host.calls.iter().filter_map(|c| c.strip_prefix("phone_control None ")).map(|b| serde_json::from_str(b).unwrap()).collect()
     }
 
@@ -186,7 +201,7 @@ fn manual_handlers_send_controls_and_schedule_saves() {
     assert_eq!(actions[..2], ["iso", "shutter"]);
     assert!(r.sent().contains(&json!({"action": "iso", "value": 321})));
     assert!(r.sent().contains(&json!({"action": "shutter", "value": 2_000_000})));
-    assert_eq!(actions.iter().filter(|a| *a == "wb_gains").count(), 3);
+    assert_eq!(actions.iter().filter(|a| *a == "wb_kelvin").count(), 3);
     assert!(r.saves() >= 6);
 }
 
@@ -1507,4 +1522,22 @@ fn a_lens_the_phone_switched_is_shown_without_telling_it_or_saving_it() {
     assert!(r.sent().is_empty());
     assert!(!r.host.events.iter().any(|e| matches!(e, Event::CameraSwitched { .. })), "the window announces it, once, from the state it keeps");
     assert_eq!(r.cam.get_config()["lens"], Value::Null);
+}
+
+#[test]
+fn manual_exposure_and_white_balance_go_out_in_one_control_each() {
+    let mut r = Rig::new();
+    r.streaming();
+    r.ui("exposure-picked", vec![json!(1)]);
+    let stops = dial_stops(false, r.cam.iso.v_min, r.cam.iso.v_max);
+    let at = stops.iter().position(|s| s.name == "400").unwrap();
+    r.clear();
+    r.ui("iso-picked", vec![json!(at)]);
+    let exposure = r.sent_raw().pop().unwrap();
+    assert_eq!(exposure["action"], "exposure");
+    assert!(close(exposure["iso"].as_f64().unwrap(), 400.0, 0.02) && exposure["shutter"].as_i64().unwrap() > 0);
+    r.ui("wb-picked", vec![json!(1)]);
+    r.clear();
+    r.ui("kelvin-moved", vec![json!(4200.0)]);
+    assert_eq!(r.sent_raw(), [json!({"action": "wb_kelvin", "kelvin": 4200, "tint": 0})]);
 }
