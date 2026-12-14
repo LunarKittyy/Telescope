@@ -1139,6 +1139,10 @@ impl CameraControl {
         }
         let id = cam.get("id").and_then(Value::as_str).unwrap_or("").to_string();
         self.lens_id = Some(id.clone());
+        // The person's pick, even when it is the lens the phone shows already
+        if let Value::Object(person) = &mut self.person {
+            person.insert("lens".into(), json!(id));
+        }
         self.send(json!({"action": "camera", "id": id}));
         self.out.events.push(Event::CameraSwitched { camera: cam.clone() });
         let range = |k: &str, d: i64| cam.get(k).and_then(Value::as_f64).map_or(d, |v| v as i64);
