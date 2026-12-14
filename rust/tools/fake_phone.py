@@ -455,6 +455,14 @@ class Stills:
             self.jobs.clear()
 
 
+GROUPS = ("exposure", "wb", "focus", "zoom", "lens")
+GROUP_OF = {"auto": "exposure", "iso": "exposure", "shutter": "exposure", "exposure": "exposure", "ae_comp": "exposure",
+            "meter_point": "exposure", "focus_mode": "focus", "focus_distance": "focus", "focus_point": "focus",
+            "wb_auto": "wb", "wb_gains": "wb", "wb_kelvin": "wb", "wb_hold": "wb", "zoom": "zoom", "camera": "lens"}
+CHANGES_WAIT = 20.0
+MEASURE_AFTER = 0.5
+
+
 class Phone:
     def __init__(self, units: list, fps: float, token: str, version: str, record=None, phone_id=PHONE_ID, name=PHONE_NAME,
                  audio=None, jpegs=None):
@@ -477,6 +485,13 @@ class Phone:
         self.pin = ""
         self.adb_state = None  # where fake_adb.py reads what's plugged in and which ports forward where
         self.usb_ports = {}
+        # Per control group: a revision that rises with every change, who made it (the phone's own screen or the computer) and a
+        # lock the phone's person can set; /v1/changes holds until one of them differs from what the desktop asked with
+        self.revs = {g: 0 for g in GROUPS}
+        self.origin = {g: "computer" for g in GROUPS}
+        self.locked = []
+        self.changed = threading.Condition()
+        self.measured = True  # false right after a lens switch, until a frame is measured: wb_hold has nothing to freeze
         # The protocol's own full example (docs/state.json), streaming H.264 at 1080p30
         self.state = json.loads((Path(__file__).resolve().parents[2] / "docs" / "state.json").read_text())
         # Fields that report trouble (a failed codec, heat, a taken camera, notes) stay out, as on a phone with none
@@ -489,6 +504,8 @@ class Phone:
         self.state.update({"codec": "h264", "codecs": ["mjpeg", "h264"], "stream_width": 1920, "stream_height": 1080,
                            "phone_fps": int(fps), "camera_fps": float(fps), "bitrate": 8000000})
         self.state["cameras"] = self.state["cameras"] + [{**self.state["cameras"][0], **ULTRA_WIDE}]
+        self.state.update({"wb_mode": "auto", "wb_kelvin": None, "wb_tint": None, "zoom_ratio": 1.0, "zoom_crop": 1.0, "zoom_x": 0.5,
+                           "zoom_y": 0.5, "phone_controls": True})
         # Photos are plain JPEGs at the size of the picture in fake_phone_still.jpg
         for cam in self.state["cameras"]:
             cam["stills"] = {"formats": ["jpeg"], "width": 160, "height": 120, "burstMax": Stills.MAX_SHOTS}
@@ -510,6 +527,98 @@ class Phone:
     def switch_lens(self, lens_id: str):
         for cam in self.state["cameras"]:
             cam["current"] = cam["id"] == lens_id
+        # The new lens has no measured white balance for a moment
+        self.measured = False
+        timer = threading.Timer(MEASURE_AFTER, setattr, (self, "measured", True))
+        timer.daemon = True
+        timer.start()
+
+    def snapshot(self) -> dict:
+        """What /v1/state answers: the settings, with the groups' revisions, origins and locks."""
+        with self.changed:
+            return {**self.state, "revs": dict(self.revs), "origin": dict(self.origin), "locked": list(self.locked)}
+
+    def touch(self, group: str, origin: str):
+        """A group changed: its revision rises and /v1/changes answers."""
+        with self.changed:
+            self.revs[group] += 1
+            self.origin[group] = origin
+            self.changed.notify_all()
+
+    def lock(self, group: str, locked: bool = True):
+        """The phone's person locks a group (or lets it go): the computer's controls to it are refused meanwhile."""
+        with self.changed:
+            if locked and group not in self.locked:
+                self.locked.append(group)
+            elif not locked and group in self.locked:
+                self.locked.remove(group)
+            self.changed.notify_all()
+
+    def by_hand(self, **changes):
+        """The phone's person set something on the phone's screen: its group moves with origin "phone"."""
+        for key, value in changes.items():
+            if key == "camera":
+                self.switch_lens(str(value))
+            elif key == "wb_kelvin":
+                self.state.update({"wb_manual": True, "wb_mode": "kelvin", "wb_kelvin": value[0], "wb_tint": value[1]})
+            elif key == "zoom":
+                self.state.update({"zoom_ratio": value[0], "zoom_crop": value[1], "zoom_x": value[2], "zoom_y": value[3]})
+            elif key == "exposure":
+                self.state.update({"auto": False, "iso": value[0], "shutter_ns": value[1]})
+            else:
+                self.state[key] = value
+            self.touch(GROUP_OF.get(key, "exposure"), "phone")
+
+    def changes(self, revs: list, locks: list) -> dict:
+        """GET /v1/changes: answers at once when a revision or the locks differ from the asker's, else holds up to 20 s."""
+        deadline = time.monotonic() + CHANGES_WAIT
+        with self.changed:
+            while True:
+                now = [self.revs[g] for g in GROUPS]
+                if now != revs or sorted(self.locked) != sorted(locks) or self.down:
+                    break
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    break
+                self.changed.wait(min(left, 0.25))
+            return {"revs": dict(self.revs), "origin": dict(self.origin), "locked": list(self.locked)}
+
+    def control(self, body: dict) -> dict:
+        """POST /v1/control: a locked group or a stale revision is refused (HTTP 200 with ok false); a control with no rev applies."""
+        action, value = body.get("action"), body.get("value")
+        group = GROUP_OF.get(action)
+        if group and group in self.locked:
+            return {"ok": False, "error": "locked", "group": group}
+        if group and "rev" in body and self.origin[group] == "phone" and int(body["rev"]) < self.revs[group]:
+            return {"ok": False, "error": "stale", "group": group, "rev": self.revs[group]}
+        if action in ("ois", "torch", "black_level_lock"):
+            self.state[action] = str(value) == "1"
+        elif action in ("nr_mode", "edge_mode", "ae_comp", "focus_mode"):
+            self.state[action] = value
+        elif action == "camera":
+            self.switch_lens(str(body.get("id")))
+        elif action == "auto":
+            self.state["auto"] = True
+        elif action == "exposure":
+            self.state.update({"auto": False, "iso": body.get("iso"), "shutter_ns": body.get("shutter")})
+        elif action in ("iso", "shutter"):
+            self.state["auto"] = False
+            self.state["iso" if action == "iso" else "shutter_ns"] = value
+        elif action == "wb_auto":
+            self.state.update({"wb_manual": False, "wb_mode": "auto", "wb_kelvin": None, "wb_tint": None})
+        elif action == "wb_kelvin":
+            self.state.update({"wb_manual": True, "wb_mode": "kelvin", "wb_kelvin": body.get("kelvin"), "wb_tint": body.get("tint")})
+        elif action == "wb_gains":
+            self.state.update({"wb_manual": True, "wb_mode": "gains", "wb_kelvin": None, "wb_tint": None})
+        elif action == "wb_hold":
+            if not self.measured:
+                return {"ok": False, "error": "no_measurement"}
+            self.state.update({"wb_manual": True, "wb_mode": "hold", "wb_kelvin": None, "wb_tint": None})
+        elif action == "zoom":
+            self.state.update({"zoom_ratio": body.get("ratio"), "zoom_crop": body.get("crop"), "zoom_x": body.get("x"), "zoom_y": body.get("y")})
+        if group:
+            self.touch(group, "computer")
+        return {"ok": True}
 
     def plug(self, plugged: bool = True):
         """Plugged in over USB (fake_adb.py lists it and forwards to it) or pulled out (USB streams end)."""
@@ -615,7 +724,15 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
                                    "localOnly": phone.local_only, "phoneId": phone.id, "phoneName": phone.name,
                                    **({"presence": 1} if phone.presence else {})})
             if path == "/v1/state" and phone.streaming:
-                return self._json(phone.state)
+                return self._json(phone.snapshot())
+            if path == "/v1/changes" and phone.streaming:
+                query = parse_qs(urlsplit(self.path).query)
+                try:
+                    revs = [int(n) for n in query.get("revs", [""])[0].split(",")]
+                except ValueError:
+                    revs = []
+                locks = [g for g in query.get("locks", [""])[0].split(",") if g]
+                return self._json(phone.changes(revs, locks))
             if path in ("/v1/still", "/v1/still/file") and self._port() == self.server.stream_port:
                 return self._still(path, parse_qs(urlsplit(self.path).query))
             if path == "/v1/video.h264" and phone.streaming:
@@ -643,19 +760,7 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
             if path == "/v1/still" and self._port() == self.server.stream_port:
                 return self._json(self._take(body))
             if path == "/v1/control":
-                action, value = body.get("action"), body.get("value")
-                keys = {"ois": "ois", "torch": "torch", "black_level_lock": "black_level_lock", "nr_mode": "nr_mode",
-                        "edge_mode": "edge_mode", "ae_comp": "ae_comp", "focus_mode": "focus_mode"}
-                if action in keys:
-                    phone.state[keys[action]] = (str(value) == "1") if action in ("ois", "torch", "black_level_lock") else value
-                elif action == "camera":
-                    phone.switch_lens(str(body.get("id")))
-                elif action == "auto":
-                    phone.state["auto"] = True
-                elif action in ("iso", "shutter"):
-                    phone.state["auto"] = False
-                    phone.state["iso" if action == "iso" else "shutter_ns"] = value
-                return self._json({"ok": True})
+                return self._json(phone.control(body))
             if path == "/v1/unpair":
                 return self._json({"ok": True})
             self._json({"error": "Not Found"}, 404)
