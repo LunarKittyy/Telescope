@@ -1632,11 +1632,55 @@ impl Window {
             return;
         }
         let shown = crate::session::same(&self.streams.flow.borrow().sessions.focus, source);
+        // From here on a control carries the revisions this state shows
+        if let Some(session) = source.session() {
+            session.client.note_state(&state);
+        }
         if shown {
-            refresh_live(&mut self.state.borrow_mut().streams.phone_state, &state);
+            self.take_in_phone_controls(&state);
         }
         self.state.borrow().bus.emit(Event::PhonePolled { source_id: source.id_str().into(), session: session_id, shown, state });
         self.process();
+    }
+
+    /// What the phone's own controls did since the last state of the shown stream: a lens switched there is a camera switch here, a zoom made
+    /// there is the framing here, and a lock or a moved group is in the state the plugins read. Nothing goes back to the phone.
+    fn take_in_phone_controls(self: &Rc<Self>, state: &Value) {
+        use telescope_core::control_groups::{is_locked, locked_in, phone_moved, revs_of};
+        let (before, locks_before) = {
+            let st = self.state.borrow();
+            let kept = st.streams.phone_state.as_ref();
+            (kept.map(revs_of).unwrap_or_default(), kept.map(locked_in).unwrap_or_default())
+        };
+        let moved = phone_moved(&before, state);
+        if moved.is_empty() && locks_before == locked_in(state) {
+            refresh_live(&mut self.state.borrow_mut().streams.phone_state, state);
+            return;
+        }
+        // A whole state: the plugins that read it see the groups, locks and lens as the phone has them
+        self.state.borrow_mut().streams.phone_state = Some(state.clone());
+        let camera = state.get("cameras").and_then(Value::as_array).and_then(|c| c.iter().find(|c| c.get("current") == Some(&Value::Bool(true)))).cloned();
+        {
+            let mut st = self.state.borrow_mut();
+            let st = &mut *st;
+            st.vc.set_zoom_locked(is_locked(state, "zoom"));
+            if moved.contains(&"zoom") {
+                if let Some(zoom) = phone_zoom_of(state) {
+                    let said = st.vc.phone_zoomed(&mut st.view, zoom, crate::shell::now_s());
+                    if !said.is_empty() {
+                        st.bus.emit(Event::ViewAdopted { zoom: st.view.zoom, pan_x: st.view.pan_x, pan_y: st.view.pan_y });
+                    }
+                    st.apply_said(said);
+                }
+            }
+        }
+        if moved.contains(&"lens") {
+            if let Some(camera) = camera {
+                let st = self.state.borrow();
+                st.bus.emit(Event::PhoneStateUpdated { state: state.clone() });
+                st.bus.emit(Event::CameraSwitched { camera });
+            }
+        }
     }
 
     /// _apply_state: the phone's state, to the plugins that hear about its stream.
@@ -1661,6 +1705,12 @@ impl Window {
             }
         }
         let focused = crate::session::same(&self.streams.flow.borrow().sessions.focus, source);
+        if let Some(session) = source.session() {
+            session.client.note_state(&state);
+        }
+        if focused {
+            self.state.borrow_mut().vc.set_zoom_locked(telescope_core::control_groups::is_locked(&state, "zoom"));
+        }
         self.state.borrow().bus.emit(Event::StreamState { source_id: source.id_str().into(), state: state.clone() });
         // What each lens can take, from every stream's state and not only the shown one's
         if let Some(stills) = self.state.borrow().link.as_ref().and_then(|l| l.stills()) {
@@ -2211,6 +2261,12 @@ fn local_slot() -> Arc<dyn FrameSlot> {
         }
     }
     Arc::new(S::default())
+}
+
+/// The zoom the phone reports it was asked for (zoom_ratio, zoom_crop, zoom_x, zoom_y in its state), or None from one that doesn't.
+fn phone_zoom_of(state: &Value) -> Option<telescope_core::view::PhoneZoom> {
+    let num = |k: &str| state.get(k).and_then(Value::as_f64);
+    Some(telescope_core::view::PhoneZoom { ratio: num("zoom_ratio")?, crop: num("zoom_crop")?, x: num("zoom_x")?, y: num("zoom_y")? })
 }
 
 /// What a frame says about the camera right now, which a poll brings up to date in the shown stream's state without the rest of it.

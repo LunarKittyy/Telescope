@@ -9,7 +9,7 @@ use crate::worker::{Opened, Opener};
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
@@ -371,6 +371,11 @@ impl Client for PhoneClient {
             c.send(body);
         }
     }
+    fn note_state(&self, state: &Value) {
+        if let Some(c) = &self.0 {
+            c.note_state(state);
+        }
+    }
 }
 
 /// A plugin source's control client.
@@ -512,6 +517,8 @@ pub struct PhoneKind {
     rates_timer: slint::Timer,
     heat_check_busy: Arc<AtomicBool>,
     alive_busy: Arc<AtomicBool>,
+    /// The session the phone's own control changes are reported for.
+    watch_session: Arc<AtomicU64>,
     /// The window's hooks the timers call: park(source id), unreachable(source id), probe(source id), heat(source id).
     pub on_timer: TimerHook,
 }
@@ -524,7 +531,7 @@ impl PhoneKind {
                     recovery_timer: slint::Timer::default(), heat_timer: slint::Timer::default(),
                     alive_timer: slint::Timer::default(), camera_on_timer: slint::Timer::default(),
                     rates_timer: slint::Timer::default(), state_poll_busy: Arc::default(),
-                    heat_check_busy: Arc::default(), alive_busy: Arc::default(), on_timer }
+                    heat_check_busy: Arc::default(), alive_busy: Arc::default(), watch_session: Arc::default(), on_timer }
     }
 
     /// The phone as the Connection plugin has it (None id: the picked one).
@@ -1012,11 +1019,17 @@ impl SourceKind for PhoneKind {
     fn started(&self, _source: &Source, session_id: u64) {
         let Some(controls) = self.session().and_then(|s| s.controls()) else { return };
         let (post, sid) = (self.post.clone(), self.sid());
+        let watched = controls.clone();
         let _ = std::thread::Builder::new().name("state-fetch".into()).spawn(move || {
             fetch_state(&*controls, std::thread::sleep, true, |state| post(Report::State { source_id: sid.clone(), session_id, state }));
         });
         let (cb, sid) = (self.on_timer.clone(), self.sid());
         self.heat_timer.start(slint::TimerMode::Repeated, HEAT_CHECK, move || cb("heat", &sid));
+        // What the phone's own controls change reaches the window as a poll's answer. The controls outlive a session on a hand-over, so it
+        // is the session running now that hears it
+        self.watch_session.store(session_id, Ordering::SeqCst);
+        let (post, sid, now) = (self.post.clone(), self.sid(), self.watch_session.clone());
+        watched.watch_changes(Box::new(move |state| post(Report::Polled { source_id: sid.clone(), session_id: now.load(Ordering::SeqCst), state })));
     }
 
     fn fetch_state(&self, _source: &Source, session_id: u64) {

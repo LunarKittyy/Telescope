@@ -119,6 +119,9 @@ events! {
     "view_changed" => ViewChanged { view: View },
     /// Something took the view (what's moving it), or "" once it let go.
     "view_taken" => ViewTaken { owner: String },
+    /// The phone was zoomed on the phone itself and the shown stream's framing followed it: this is where it is now (zoom, pan). It is the stream's
+    /// live framing and not a setting the person made, so it isn't saved.
+    "view_adopted" => ViewAdopted { zoom: f32, pan_x: f32, pan_y: f32 },
     /// Where the people are in a stream as the vision service's Person records, in its frame before the view.
     "people_seen" => PeopleSeen { source_id: String, people: Vec<Value> },
     /// people_seen made steady, right after it: the stream's source id, its Track records and how many people are there.
@@ -204,7 +207,8 @@ events! {
     /// A stream's /v1/state as it arrives, the streams behind the panels too (Monitoring reads their
     /// batteries the way Python's ctrl.get_state() did).
     "stream_state" => StreamState { source_id: String, state: Value },
-    /// The answer to host.request_phone_state, to whoever polls and nobody else: the stream's session, and whether the panels show it.
+    /// The answer to host.request_phone_state, to whoever polls and nobody else: the stream's session, and whether the panels show it. It also comes
+    /// when the phone says a control group moved or was locked there (its /v1/changes), with the whole state.
     "phone_polled" => PhonePolled { source_id: String, session: u64, shown: bool, state: Value },
     /// A timer from Host::schedule went off; only the plugin that scheduled it (owner) hears it.
     "timer_fired" => TimerFired { owner: String, token: String },

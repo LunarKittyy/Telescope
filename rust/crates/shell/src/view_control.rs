@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use telescope_core::event::{Event, LensBox};
 use telescope_core::host::{View, ViewChange};
-use telescope_core::view::{lens_boxes, pan_for, rest_within, split_zoom_tagged, window_centre, Geometry, PhoneZoom, PhoneZoomCaps, ViewStatus, ZoomSplit};
+use telescope_core::view::{lens_boxes, pan_for, phone_window, rest_within, split_zoom_tagged, window_centre, Geometry, PhoneZoom, PhoneZoomCaps, ViewStatus, ZoomSplit};
 
 /// While steered, the phone is sent a share this much wider than the framing
 const HOLD_SLACK: f64 = 1.4;
@@ -50,6 +50,10 @@ pub struct ViewController {
     drift_since: Option<f64>,
     /// A phone share whose arriving frames the worker tracks through a zoom change.
     gate: Arc<ViewGate>,
+    /// The zoom locked on the phone: the framing set here is what goes out, so nothing moves it.
+    zoom_locked: bool,
+    /// The zoom the phone made itself, while it's taken in: sync follows it and sends nothing back.
+    adopted: Option<PhoneZoom>,
     /// The phone side of each stream the panels moved away from (StreamsBehind).
     behind: HashMap<String, (u64, Option<PhoneZoomCaps>, bool, Option<PhoneZoom>, f64, View)>,
 }
@@ -139,7 +143,23 @@ impl ViewController {
         self.gate.waiting_snapshot().map_or_else(|| telescope_core::view::phone_window(self.sent.as_ref()), |s| s.1)
     }
 
+    /// Whether the phone has its zoom locked, so the framing can't be moved from here.
+    pub fn zoom_locked(&self) -> bool {
+        self.zoom_locked
+    }
+
+    pub fn set_zoom_locked(&mut self, locked: bool) {
+        self.zoom_locked = locked;
+    }
+
     pub fn set_view(&mut self, view: &mut View, change: &ViewChange, now: f64) -> Vec<Said> {
+        let held;
+        let change = if self.zoom_locked && moves(change) {
+            held = ViewChange { zoom: None, pan_x: None, pan_y: None, ..change.clone() };
+            &held
+        } else {
+            change
+        };
         self.manual = apply(&self.manual, change, true);
         let free = self.owner.is_empty();
         let mut out = Vec::new();
@@ -168,7 +188,7 @@ impl ViewController {
 
     pub fn steer(&mut self, view: &mut View, owner: &str, zoom: f32, pan_x: f32, pan_y: f32, now: f64) -> Vec<Said> {
         let mut out = Vec::new();
-        if owner.is_empty() || owner != self.owner {
+        if owner.is_empty() || owner != self.owner || self.zoom_locked {
             return out;
         }
         let (engaging, before) = (!self.engaged, view.clone());
@@ -254,6 +274,27 @@ impl ViewController {
         out
     }
 
+    /// The phone zoomed on its own screen: what it shows is the framing now, and it's told nothing back. Left alone while something steers the
+    /// view (its next steer says where the framing goes) and while lens correction keeps all the framing here.
+    pub fn phone_zoomed(&mut self, view: &mut View, zoom: PhoneZoom, now: f64) -> Vec<Said> {
+        let mut out = Vec::new();
+        if self.source.is_none() || !self.owner.is_empty() || view.distortion.abs() >= 1e-6 || (self.sent == Some(zoom) && self.engaged) {
+            return out;
+        }
+        let (total, px, py) = phone_window(Some(&zoom));
+        self.engaged = true;
+        self.manual = View { zoom: total as f32, pan_x: px as f32, pan_y: py as f32, ..self.manual.clone() };
+        let new = View { zoom: total as f32, pan_x: px as f32, pan_y: py as f32, ..view.clone() };
+        self.adopted = Some(zoom);
+        if new == *view {
+            self.sync(view, now, &mut out);
+        } else {
+            self.move_to(view, new, false, now, &mut out);
+        }
+        self.adopted = None;
+        out
+    }
+
     pub fn phone_state(&mut self, view: &View, state: &Value, now: f64) -> Vec<Said> {
         let cam = state.get("cameras").and_then(Value::as_array).and_then(|c| c.iter().find(|c| c.get("current") == Some(&Value::Bool(true))));
         self.camera_caps(view, cam, now)
@@ -280,7 +321,10 @@ impl ViewController {
         let (zoom, px, py) = (view.zoom as f64, view.pan_x as f64, view.pan_y as f64);
         let split = split_zoom_tagged(zoom, px, py, caps.as_ref(), current, self.crop_tags);
         let (mut phone, mut desktop) = (split.phone, split.desktop);
-        if view.distortion.abs() >= 1e-6 {
+        if let Some(adopted) = self.adopted {
+            phone = Some(adopted);
+            desktop = rest_within(view.zoom as f64, view.pan_x as f64, view.pan_y as f64, &adopted, true).unwrap_or((1.0, 0.0, 0.0));
+        } else if view.distortion.abs() >= 1e-6 {
             // Lens correction takes the centre of the arriving frame for the lens's and the frame's diagonal for its strength, which
             // only holds for the whole picture of the lens, so the phone keeps a neutral share and all the framing is done here
             phone = phone.map(|_| PhoneZoom { ratio: 1.0, crop: 1.0, x: 0.5, y: 0.5 });
@@ -309,7 +353,9 @@ impl ViewController {
             }
             out.push(Said::Restep);
             self.sent = Some(p);
-            out.push(Said::Zoom(p));
+            if self.adopted.is_none() {
+                out.push(Said::Zoom(p));
+            }
         } else if self.gate.underway() {
             match self.gate.still_for(self.sent, now) {
                 Some(old) => self.gate.retarget((with_crop(view, rest(view, &old, desktop)), with_crop(view, desktop)), view),
