@@ -436,6 +436,43 @@ mod tests {
     }
 
     #[test]
+    fn a_zoom_the_phone_made_is_the_framing_and_nothing_is_sent_back() {
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "p1", 1, 0.0);
+        vc.phone_state(&view, &zooms(), 0.0);
+        let zoom = PhoneZoom { ratio: 1.0, crop: 2.5, x: 0.5, y: 0.5 };
+        let said = vc.phone_zoomed(&mut view, zoom, 5.0);
+        assert!(sent(&said).is_empty(), "the phone already has it: {said:?}");
+        assert_eq!(view.zoom, 2.5);
+        assert_eq!(vc.sent(), Some(zoom));
+        assert_eq!(vc.shown(&view).zoom, 1.0, "the phone crops it all, so this computer doesn't");
+        assert!(said.iter().any(|s| matches!(s, Said::Emit(Event::ViewChanged { .. }))));
+        // The same zoom again changes nothing
+        assert!(vc.phone_zoomed(&mut view, zoom, 6.0).is_empty());
+        // A pan to a corner is a framing too, and nothing is sent for it either
+        let corner = PhoneZoom { ratio: 1.0, crop: 2.0, x: 0.3, y: 0.7 };
+        let said = vc.phone_zoomed(&mut view, corner, 7.0);
+        assert!(sent(&said).is_empty());
+        assert!(view.pan_x < 0.0 && view.pan_y > 0.0, "{view:?}");
+    }
+
+    #[test]
+    fn a_locked_zoom_keeps_the_framing_set_here_and_a_steering_owner_keeps_the_view() {
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "p1", 1, 0.0);
+        vc.phone_state(&view, &zooms(), 0.0);
+        vc.set_view(&mut view, &change(Some(2.0), None, None), 1.0);
+        vc.set_zoom_locked(true);
+        let said = vc.set_view(&mut view, &change(Some(3.0), None, Some(true)), 2.0);
+        assert_eq!((view.zoom, view.flip_h), (2.0, true), "the flip goes through, the zoom doesn't");
+        assert!(sent(&said).is_empty());
+        vc.set_zoom_locked(false);
+        vc.take("Auto framing");
+        let said = vc.phone_zoomed(&mut view, PhoneZoom { ratio: 1.0, crop: 4.0, x: 0.5, y: 0.5 }, 3.0);
+        assert!(said.is_empty() && view.zoom == 2.0, "what steers the view keeps it");
+    }
+
+    #[test]
     fn photos_use_manual_framing_and_never_auto_frame_stretch_or_lens_correction() {
         let (mut vc, mut view) = (ViewController::new(), View::default());
         vc.set_view(&mut view, &ViewChange { zoom: Some(4.0), pan_x: Some(0.25), pan_y: Some(-0.5), flip_h: Some(true),
