@@ -382,6 +382,11 @@ pub trait PhoneControl: Send + Sync {
     fn resend_settings(&self);
     fn close(&self);
     fn closed(&self) -> bool;
+    /// The window took in a /v1/state: from then on a control carries the revisions it shows. A group the phone changed since the last one
+    /// loses what waited to go out for it, and what is sent again for it becomes what the phone shows.
+    fn note_state(&self, _state: &Value) {}
+    /// Starts asking the phone what changed (/v1/changes), once per client. `on_change` gets the whole /v1/state each time a revision or lock moved.
+    fn watch_changes(&self, _on_change: Box<dyn Fn(Value) + Send + Sync>) {}
 }
 
 /// The shown stream's phone sensors (telescope.sensors.SensorHub): who wants which kinds, and the stream it follows.
