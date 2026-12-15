@@ -2282,6 +2282,9 @@ msgstr "Luci"
 msgid "Histogram"
 msgstr "Istogramma"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Tieni premuto Maiusc per andare più piano. Fai doppio clic per ripristinare."
 
@@ -2875,9 +2878,6 @@ msgstr ""
 msgid "Locked"
 msgstr ""
 
-msgid "Locked on the phone"
-msgstr ""
-
 msgid "Locked. Unlock it in the Streams list to change it."
 msgstr ""
 
@@ -3331,6 +3331,15 @@ msgstr "Nessuna scheda grafica utilizzabile da Telescope"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Nessun tasto impostato nelle impostazioni delle scorciatoie dell'ambiente desktop"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "Nessun mic"
@@ -6990,15 +6999,6 @@ msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "Questo obiettivo non dispone di flash da usare come torcia"
-
-msgid "This lens has no manual exposure"
-msgstr "Questo obiettivo non supporta l'esposizione manuale"
-
-msgid "This lens has no manual focus"
-msgstr "Questo obiettivo non supporta la messa a fuoco manuale"
-
-msgid "This lens has no manual white balance"
-msgstr "Questo obiettivo non supporta il bilanciamento del bianco manuale"
 
 msgid "This lens has no optical stabilisation"
 msgstr "Questo obiettivo non ha la stabilizzazione ottica"
@@ -10940,6 +10940,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Questo file non è una LUT .cube: le dimensioni non sono specificate."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "Questo obiettivo non supporta l'esposizione manuale"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "Questo obiettivo non supporta la messa a fuoco manuale"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "Questo obiettivo non supporta il bilanciamento del bianco manuale"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Questo obiettivo non supporta la stabilizzazione ottica"

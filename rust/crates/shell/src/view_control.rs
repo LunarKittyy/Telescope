@@ -50,8 +50,6 @@ pub struct ViewController {
     drift_since: Option<f64>,
     /// A phone share whose arriving frames the worker tracks through a zoom change.
     gate: Arc<ViewGate>,
-    /// The zoom locked on the phone: the framing set here is what goes out, so nothing moves it.
-    zoom_locked: bool,
     /// The zoom the phone made itself, while it's taken in: sync follows it and sends nothing back.
     adopted: Option<PhoneZoom>,
     /// The phone side of each stream the panels moved away from (StreamsBehind).
@@ -143,23 +141,7 @@ impl ViewController {
         self.gate.waiting_snapshot().map_or_else(|| telescope_core::view::phone_window(self.sent.as_ref()), |s| s.1)
     }
 
-    /// Whether the phone has its zoom locked, so the framing can't be moved from here.
-    pub fn zoom_locked(&self) -> bool {
-        self.zoom_locked
-    }
-
-    pub fn set_zoom_locked(&mut self, locked: bool) {
-        self.zoom_locked = locked;
-    }
-
     pub fn set_view(&mut self, view: &mut View, change: &ViewChange, now: f64) -> Vec<Said> {
-        let held;
-        let change = if self.zoom_locked && moves(change) {
-            held = ViewChange { zoom: None, pan_x: None, pan_y: None, ..change.clone() };
-            &held
-        } else {
-            change
-        };
         self.manual = apply(&self.manual, change, true);
         let free = self.owner.is_empty();
         let mut out = Vec::new();
@@ -188,7 +170,7 @@ impl ViewController {
 
     pub fn steer(&mut self, view: &mut View, owner: &str, zoom: f32, pan_x: f32, pan_y: f32, now: f64) -> Vec<Said> {
         let mut out = Vec::new();
-        if owner.is_empty() || owner != self.owner || self.zoom_locked {
+        if owner.is_empty() || owner != self.owner {
             return out;
         }
         let (engaging, before) = (!self.engaged, view.clone());
@@ -457,16 +439,11 @@ mod tests {
     }
 
     #[test]
-    fn a_locked_zoom_keeps_the_framing_set_here_and_a_steering_owner_keeps_the_view() {
+    fn a_steering_owner_keeps_the_view_from_a_zoom_the_phone_made() {
         let (mut vc, mut view) = (ViewController::new(), View::default());
         vc.stream_start(&view, "p1", 1, 0.0);
         vc.phone_state(&view, &zooms(), 0.0);
         vc.set_view(&mut view, &change(Some(2.0), None, None), 1.0);
-        vc.set_zoom_locked(true);
-        let said = vc.set_view(&mut view, &change(Some(3.0), None, Some(true)), 2.0);
-        assert_eq!((view.zoom, view.flip_h), (2.0, true), "the flip goes through, the zoom doesn't");
-        assert!(sent(&said).is_empty());
-        vc.set_zoom_locked(false);
         vc.take("Auto framing");
         let said = vc.phone_zoomed(&mut view, PhoneZoom { ratio: 1.0, crop: 4.0, x: 0.5, y: 0.5 }, 3.0);
         assert!(said.is_empty() && view.zoom == 2.0, "what steers the view keeps it");

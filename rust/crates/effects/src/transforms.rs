@@ -102,8 +102,6 @@ pub struct TransformsPlugin {
     status: ViewStatus,
     /// What moves zoom and pan instead of this card ("" = nobody).
     taken_by: String,
-    /// The phone has its zoom locked: the framing set here is what goes out, so it can't move.
-    zoom_locked: bool,
     /// The zoom and pan the person set (steps, zoom, pan, pan steps), while what the card shows is the phone's own: that is what gets saved.
     person_framing: Option<(i32, f64, f64, f64, [i32; 2])>,
     /// The tooltip's first line: where the zoom happens (from the last split).
@@ -156,7 +154,6 @@ impl TransformsPlugin {
             lens_steps: 0,
             status: ViewStatus::default(),
             taken_by: String::new(),
-            zoom_locked: false,
             person_framing: None,
             zoom_where: String::new(),
             live_lens: String::new(),
@@ -206,7 +203,7 @@ impl TransformsPlugin {
     }
 
     fn free(&self) -> bool {
-        self.taken_by.is_empty() && !self.zoom_locked
+        self.taken_by.is_empty()
     }
 
     fn pan_active(&self) -> bool {
@@ -256,8 +253,6 @@ impl TransformsPlugin {
         }
         if !self.taken_by.is_empty() {
             text = tr("{owner} is moving the zoom and pan").field("owner", tr(&self.taken_by));
-        } else if self.zoom_locked {
-            text = tr("Locked on the phone");
         }
         text.trim_start_matches('\n').to_string()
     }
@@ -482,7 +477,7 @@ impl TransformsPlugin {
 
     /// The preview was dragged by (du, dv) of the frame as shown: the picture follows the mouse.
     fn view_dragged(&mut self, host: &mut dyn Host, du: f64, dv: f64) {
-        if self.zoom <= 1.0 || !self.free() {
+        if self.zoom <= 1.0 || !self.taken_by.is_empty() {
             return;
         }
         // Where the drag alone would put the pan; what's shown sticks at the centre near it (PAN_SNAP), and dragging on
@@ -503,7 +498,7 @@ impl TransformsPlugin {
 
     /// Zoom by `factor`, keeping the point under the mouse ((u, v) of the frame as shown) where it is.
     fn view_scrolled(&mut self, host: &mut dyn Host, factor: f64, u: f64, v: f64) {
-        if !self.free() {
+        if !self.taken_by.is_empty() {
             return;
         }
         let old = self.zoom_steps;
@@ -572,14 +567,6 @@ impl TransformsPlugin {
         self.show_all_framing(host);
     }
 
-    fn lock_zoom(&mut self, host: &mut dyn Host, locked: bool) {
-        if std::mem::replace(&mut self.zoom_locked, locked) != locked {
-            self.show(host, &self.zoom_props());
-            self.show(host, &self.pan_props());
-            self.show_zoom_where(host);
-        }
-    }
-
     fn view_taken(&mut self, host: &mut dyn Host, owner: &str) {
         self.taken_by = owner.to_string();
         self.show(host, &self.pan_props());
@@ -589,7 +576,6 @@ impl TransformsPlugin {
     // ── Which lens the phone is on ────────────────────────────────────
 
     fn leave_stream(&mut self, host: &mut dyn Host) {
-        self.lock_zoom(host, false);
         self.stream = None;
         self.session = None;
         self.live_lens.clear();
@@ -644,11 +630,7 @@ impl Plugin for TransformsPlugin {
                 self.follow_map_aspect(host);
             }
             // A new decoded size says so for every kind of source, the phone readings are the older stand-in for a phone's
-            Event::PhonePolled { shown: true, state, .. } | Event::PhoneStateUpdated { state } => {
-                self.lock_zoom(host, telescope_core::control_groups::is_locked(state, "zoom"));
-                self.follow_map_aspect(host);
-            }
-            Event::FrameSizeChanged { .. } | Event::CameraOpened { .. } | Event::PhonePolled { .. } => self.follow_map_aspect(host),
+            Event::FrameSizeChanged { .. } | Event::CameraOpened { .. } | Event::PhonePolled { .. } | Event::PhoneStateUpdated { .. } => self.follow_map_aspect(host),
             Event::ViewAdopted { zoom, pan_x, pan_y } => self.view_adopted(host, f64::from(*zoom), f64::from(*pan_x), f64::from(*pan_y)),
             Event::ViewTaken { owner } => self.view_taken(host, owner),
             Event::TimerFired { owner, token } if owner == NAME && token == T_SETTLE => {

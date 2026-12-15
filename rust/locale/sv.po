@@ -2281,6 +2281,9 @@ msgstr "Högdagrar"
 msgid "Histogram"
 msgstr "Histogram"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Håll ned Shift för att dra långsammare. Dubbelklicka för att återställa."
 
@@ -2874,9 +2877,6 @@ msgstr ""
 msgid "Locked"
 msgstr ""
 
-msgid "Locked on the phone"
-msgstr ""
-
 msgid "Locked. Unlock it in the Streams list to change it."
 msgstr ""
 
@@ -3330,6 +3330,15 @@ msgstr "Inget grafikkort som Telescope kan använda"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Ingen tangent vald i skrivbordsmiljöns kortkommandoinställningar"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "Ingen mikrofon"
@@ -6989,15 +6998,6 @@ msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "Det här objektivet har ingen blixt att använda som ficklampa"
-
-msgid "This lens has no manual exposure"
-msgstr "Det här objektivet har ingen manuell exponering"
-
-msgid "This lens has no manual focus"
-msgstr "Det här objektivet har inget manuellt fokus"
-
-msgid "This lens has no manual white balance"
-msgstr "Det här objektivet har ingen manuell vitbalans"
 
 msgid "This lens has no optical stabilisation"
 msgstr "Det här objektivet har ingen optisk bildstabilisering"
@@ -10939,6 +10939,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Det här är inte en .cube-LUT: den anger inte sin storlek."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "Det här objektivet har ingen manuell exponering"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "Det här objektivet har inget manuellt fokus"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "Det här objektivet har ingen manuell vitbalans"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Det här objektivet har ingen optisk stabilisering"

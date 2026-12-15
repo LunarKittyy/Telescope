@@ -2280,6 +2280,9 @@ msgstr ""
 msgid "Histogram"
 msgstr ""
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr ""
 
@@ -2873,9 +2876,6 @@ msgstr ""
 msgid "Locked"
 msgstr ""
 
-msgid "Locked on the phone"
-msgstr ""
-
 msgid "Locked. Unlock it in the Streams list to change it."
 msgstr ""
 
@@ -3328,6 +3328,15 @@ msgid "No graphics card Telescope can use"
 msgstr ""
 
 msgid "No key set in the desktop's shortcut settings"
+msgstr ""
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
 msgstr ""
 
 msgid "No mic"
@@ -6955,15 +6964,6 @@ msgid "This lens has no Night mode to offer"
 msgstr ""
 
 msgid "This lens has no flash to use as a torch"
-msgstr ""
-
-msgid "This lens has no manual exposure"
-msgstr ""
-
-msgid "This lens has no manual focus"
-msgstr ""
-
-msgid "This lens has no manual white balance"
 msgstr ""
 
 msgid "This lens has no optical stabilisation"

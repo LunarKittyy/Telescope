@@ -2279,6 +2279,9 @@ msgstr "ハイライト"
 msgid "Histogram"
 msgstr "ヒストグラム"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Shiftを押しながらで微調整。ダブルクリックでリセットします。"
 
@@ -2869,9 +2872,6 @@ msgstr ""
 msgid "Locked"
 msgstr ""
 
-msgid "Locked on the phone"
-msgstr ""
-
 msgid "Locked. Unlock it in the Streams list to change it."
 msgstr ""
 
@@ -3322,6 +3322,15 @@ msgstr "Telescopeで使用可能なグラフィックカードがありません
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "デスクトップ環境のショートカット設定でキーが設定されていません"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "マイクなし"
@@ -6972,15 +6981,6 @@ msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "このレンズにはライトとして使用できるフラッシュがありません"
-
-msgid "This lens has no manual exposure"
-msgstr "このレンズは手動露出に対応していません"
-
-msgid "This lens has no manual focus"
-msgstr "このレンズは手動フォーカスに対応していません"
-
-msgid "This lens has no manual white balance"
-msgstr "このレンズは手動ホワイト バランスに対応していません"
 
 msgid "This lens has no optical stabilisation"
 msgstr "このレンズには光学式手ぶれ補正がありません"
@@ -10913,6 +10913,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "これは.cube LUTではありません: サイズが指定されていません。"
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "このレンズは手動露出に対応していません"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "このレンズは手動フォーカスに対応していません"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "このレンズは手動ホワイト バランスに対応していません"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "このレンズには光学式手ぶれ補正がありません"

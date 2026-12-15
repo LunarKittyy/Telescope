@@ -1,5 +1,5 @@
 //! The phone's camera-control groups: what a control belongs to, plus what the phone's state says about them (revisions,
-//! who changed a group last, which are locked on the phone). The link and the Camera card read the same fields through this.
+//! and who changed a group last). The link and the Camera card read the same fields through this.
 
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -34,15 +34,6 @@ pub fn origin_of<'a>(state: &'a Value, group: &str) -> Option<&'a str> {
     state.get("origin")?.get(group)?.as_str()
 }
 
-/// The groups locked on the phone.
-pub fn locked_in(state: &Value) -> Vec<String> {
-    state.get("locked").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(String::from).collect()
-}
-
-pub fn is_locked(state: &Value, group: &str) -> bool {
-    state.get("locked").and_then(Value::as_array).is_some_and(|l| l.iter().any(|g| g.as_str() == Some(group)))
-}
-
 /// The groups whose revision rose since `before` with the phone as the last to change them, in GROUPS' order.
 pub fn phone_moved(before: &Revs, state: &Value) -> Vec<&'static str> {
     let now = revs_of(state);
@@ -73,12 +64,5 @@ mod tests {
         assert_eq!(group_of("camera"), Some("lens"));
         assert_eq!(group_of("bitrate"), None);
         assert_eq!(group_of("ois"), None);
-    }
-
-    #[test]
-    fn locks_are_read_from_the_state() {
-        let state = json!({"locked": ["wb", "zoom"]});
-        assert_eq!(locked_in(&state), ["wb", "zoom"]);
-        assert!(is_locked(&state, "wb") && !is_locked(&state, "focus"));
     }
 }

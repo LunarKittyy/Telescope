@@ -201,7 +201,8 @@ fn manual_handlers_send_controls_and_schedule_saves() {
     assert_eq!(actions[..2], ["iso", "shutter"]);
     assert!(r.sent().contains(&json!({"action": "iso", "value": 321})));
     assert!(r.sent().contains(&json!({"action": "shutter", "value": 2_000_000})));
-    assert_eq!(actions.iter().filter(|a| *a == "wb_kelvin").count(), 3);
+    assert_eq!(actions.iter().filter(|a| *a == "wb_kelvin").count(), 2, "the temperature and the tint");
+    assert_eq!(actions.iter().filter(|a| *a == "wb_hold").count(), 1, "Manual freezes the white balance where it is");
     assert!(r.saves() >= 6);
 }
 
@@ -406,8 +407,10 @@ fn capability_gating_forces_unsupported_modes_off() {
     r.cam.update_camera_caps(Caps { manual_sensor: false, manual_wb: false, manual_focus: false, min_focus_distance: 0.0, flash: false,
                                     ois: false });
     let c = &r.cam;
-    assert!(!c.exp.enabled[1] && c.exp.index == 0);
-    assert!(!c.wb.enabled[1] && !c.focus.enabled[2]);
+    // Manual reads Hold there: the buttons stay on, the dials don't
+    assert!(c.exp.enabled[1] && c.exp.index == 0 && !c.manual_exp);
+    assert!(c.hold_exp && c.hold_wb && c.hold_focus && !c.manual_wb && !c.manual_focus && !c.focus_slider.enabled);
+    assert!(!c.exp.tips[1].is_empty() && !c.wb.tips[1].is_empty() && !c.focus.tips[2].is_empty());
     assert!(!c.torch.enabled && !c.ois.enabled);
     assert_eq!(c.focus_max_diopters, 10.0);
 }
@@ -1461,32 +1464,70 @@ fn a_white_balance_and_a_focus_the_phone_set_show_on_the_card() {
     assert!(r.sent().is_empty());
 }
 
+fn hold_cam() -> Value {
+    json!([{"id": "front", "label": "Front camera", "current": true, "isoMin": 100, "isoMax": 1600, "shutterMinNs": 200_000, "shutterMaxNs": 500_000_000,
+            "supportsManualSensor": false, "supportsManualWB": false, "supportsManualFocus": false, "minFocusDistance": 0.0}])
+}
+
+fn with_cams(mut state: Value, cams: Value) -> Value {
+    state["cameras"] = cams;
+    state
+}
+
 #[test]
-fn a_locked_group_greys_its_controls_and_nothing_goes_to_it() {
+fn a_lens_without_manual_control_holds_with_the_cameras_locks() {
     let mut r = Rig::new();
     r.start();
-    r.state(grouped_state([0; 5], &[], json!({})));
-    r.event(polled(grouped_state([0; 5], &[], json!({"locked": ["wb", "lens"]}))));
+    r.state(with_cams(grouped_state([0; 5], &[], json!({})), hold_cam()));
+    r.clear();
     let props = r.props();
-    assert_eq!(props["wb-disabled"], json!([true, true]));
-    assert_eq!(props["wb-tips"][1], "Locked on the phone");
-    assert_eq!(props["lens-enabled"], false);
+    assert_eq!((props["exposure-hold"].clone(), props["wb-hold"].clone(), props["focus-hold"].clone()), (json!(true), json!(true), json!(true)));
+    assert_eq!(props["exposure-disabled"], json!([false, false]), "Hold can be picked");
+    r.ui("exposure-picked", vec![json!(1)]);
+    r.ui("wb-picked", vec![json!(1)]);
+    r.ui("focus-picked", vec![json!(2)]);
+    assert_eq!(r.sent_raw(), [json!({"action": "ae_lock", "value": "1"}), json!({"action": "awb_lock", "value": "1"}), json!({"action": "af_lock", "value": "1"})]);
+    assert!(!r.cam.manual_exp && !r.cam.iso.enabled && !r.cam.manual_wb && !r.cam.manual_focus && !r.cam.focus_slider.enabled, "the dials stay off");
+    assert_eq!(r.cam.get_config()["exp_manual"], false, "a hold isn't a saved manual mode");
+    r.clear();
+    r.ui("exposure-picked", vec![json!(0)]);
+    r.ui("wb-picked", vec![json!(0)]);
+    r.ui("focus-picked", vec![json!(0)]);
+    assert_eq!(r.sent_raw(), [json!({"action": "ae_lock", "value": "0"}), json!({"action": "awb_lock", "value": "0"}), json!({"action": "af_lock", "value": "0"})]);
+}
+
+#[test]
+fn a_lock_the_phone_holds_shows_as_hold_and_sends_nothing() {
+    let mut r = Rig::new();
+    r.start();
+    r.state(with_cams(grouped_state([0; 5], &[], json!({})), hold_cam()));
+    r.clear();
+    r.event(polled(with_cams(grouped_state([1, 0, 1, 0, 0], &["exposure", "focus"], json!({"ae_lock": true, "af_lock": true})), hold_cam())));
+    assert!(r.cam.exp.index == 1 && r.cam.focus.index == 2 && r.cam.wb.index == 0);
+    assert!(!r.cam.manual_exp && !r.cam.manual_focus);
+    assert!(r.sent().is_empty());
+    r.event(polled(with_cams(grouped_state([2, 0, 2, 0, 0], &["exposure", "focus"], json!({"ae_lock": false, "af_lock": false})), hold_cam())));
+    assert!(r.cam.exp.index == 0 && r.cam.focus.index == 0);
+}
+
+#[test]
+fn manual_starts_from_what_auto_has_now() {
+    let mut r = Rig::new();
+    r.start();
+    r.state(grouped_state([0; 5], &[], json!({"frame_iso": 640, "frame_shutter_ns": 8_000_000, "lens_focus": 2.0})));
+    r.clear();
+    r.ui("exposure-picked", vec![json!(1)]);
+    let exposure = r.sent_raw().pop().unwrap();
+    assert_eq!(exposure["action"], "exposure");
+    assert!(close(exposure["iso"].as_f64().unwrap(), 640.0, 0.02) && close(exposure["shutter"].as_f64().unwrap(), 8_000_000.0, 0.02), "{exposure}");
     r.clear();
     r.ui("wb-picked", vec![json!(1)]);
-    r.ui("kelvin-moved", vec![json!(4000.0)]);
-    r.ui("lens-picked", vec![json!(0)]);
-    r.flush();
-    assert!(r.sent().is_empty(), "{:?}", r.sent());
-    // A shortcut says why, and a preset leaves the locked group as the phone has it
-    assert_eq!(r.cam.run_action(&mut r.host, "camera.wb_mode", &json!({})), Some("Locked on the phone".into()));
+    assert_eq!(r.sent_raw(), [json!({"action": "wb_hold"})]);
     r.clear();
-    preset(&mut r, json!({"exp_manual": true, "iso": 400, "shutter_ns": 10_000_000, "wb_manual": true, "wb_kelvin": 3000}));
-    assert!(!r.actions_sent().iter().any(|a| a.starts_with("wb")), "{:?}", r.actions_sent());
-    assert!(!r.cam.manual_wb, "the card shows the phone's white balance");
-    assert!(r.actions_sent().contains(&"iso".to_string()));
-    // Unlocked again, it takes controls
-    r.event(polled(grouped_state([0; 5], &[], json!({"locked": []}))));
-    assert_eq!(r.props()["wb-disabled"], json!([false, false]));
+    r.ui("focus-picked", vec![json!(2)]);
+    let sent = r.sent_raw();
+    assert_eq!(sent[0], json!({"action": "focus_mode", "value": "manual"}));
+    assert!(close(sent[1]["value"].as_f64().unwrap(), 2.0, 0.05), "{sent:?}");
 }
 
 #[test]

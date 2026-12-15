@@ -2279,6 +2279,9 @@ msgstr "Vùng sáng"
 msgid "Histogram"
 msgstr "Histogram"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Giữ Shift để chỉnh chậm hơn. Nhấp đúp để đặt lại."
 
@@ -2869,9 +2872,6 @@ msgstr ""
 msgid "Locked"
 msgstr ""
 
-msgid "Locked on the phone"
-msgstr ""
-
 msgid "Locked. Unlock it in the Streams list to change it."
 msgstr ""
 
@@ -3322,6 +3322,15 @@ msgstr "Không có card đồ họa nào mà Telescope có thể sử dụng"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Chưa đặt phím trong cài đặt phím tắt của hệ thống"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "Không có mic"
@@ -6972,15 +6981,6 @@ msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "Ống kính này không có đèn flash để dùng làm đèn pin"
-
-msgid "This lens has no manual exposure"
-msgstr "Ống kính này không có độ phơi sáng thủ công"
-
-msgid "This lens has no manual focus"
-msgstr "Ống kính này không có lấy nét thủ công"
-
-msgid "This lens has no manual white balance"
-msgstr "Ống kính này không có cân bằng trắng thủ công"
 
 msgid "This lens has no optical stabilisation"
 msgstr "Ống kính này không có chống rung quang học"
@@ -10913,6 +10913,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Đây không phải là tệp LUT .cube: tệp không nêu rõ kích thước."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "Ống kính này không có độ phơi sáng thủ công"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "Ống kính này không có lấy nét thủ công"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "Ống kính này không có cân bằng trắng thủ công"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Ống kính này không có chống rung quang học"

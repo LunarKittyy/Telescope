@@ -2282,6 +2282,9 @@ msgstr "Realces"
 msgid "Histogram"
 msgstr "Histograma"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Segure Shift para ir mais devagar. Clique duas vezes para redefinir."
 
@@ -2875,9 +2878,6 @@ msgstr ""
 msgid "Locked"
 msgstr ""
 
-msgid "Locked on the phone"
-msgstr ""
-
 msgid "Locked. Unlock it in the Streams list to change it."
 msgstr ""
 
@@ -3331,6 +3331,15 @@ msgstr "Nenhuma placa de vídeo compatível com o Telescope"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Nenhuma tecla definida nas configurações de atalhos do ambiente de desktop"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "Sem microfone"
@@ -6990,15 +6999,6 @@ msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "Esta lente não tem flash para usar como lanterna"
-
-msgid "This lens has no manual exposure"
-msgstr "Esta lente não tem exposição manual"
-
-msgid "This lens has no manual focus"
-msgstr "Esta lente não tem foco manual"
-
-msgid "This lens has no manual white balance"
-msgstr "Esta lente não tem balanço de branco manual"
 
 msgid "This lens has no optical stabilisation"
 msgstr "Esta lente não tem estabilização óptica"
@@ -10940,6 +10940,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Este não é um LUT .cube: ele não informa seu tamanho."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "Esta lente não tem exposição manual"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "Esta lente não tem foco manual"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "Esta lente não tem balanço de branco manual"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Esta lente não tem estabilização óptica"

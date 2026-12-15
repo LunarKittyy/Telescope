@@ -6,9 +6,9 @@ use crate::session_client::truthy;
 use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, Weak};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
-use telescope_core::control_groups::{group_of, is_locked, locked_in, phone_moved, revs_of, Revs, GROUPS};
+use telescope_core::control_groups::{group_of, phone_moved, revs_of, Revs, GROUPS};
 use telescope_core::link::PhoneControl;
 
 /// Each Next or Previous counts, so these go out one by one.
@@ -17,7 +17,7 @@ const NON_COALESCING: &[&str] = &["camera", "notes_scroll"];
 /// 30 a second costs a third of a phone core and twice the skipped frames, and the crop this computer does covers the moves in between.
 const PACED: &[(&str, Duration)] = &[("zoom", Duration::from_millis(100))];
 /// What a phone that restarted its stream has forgotten, and gets again from resend_settings().
-const SETTINGS: &[&str] = &["auto", "iso", "shutter", "exposure", "wb_auto", "wb_gains", "wb_kelvin", "ois", "focus_mode", "focus_distance", "ae_comp",
+const SETTINGS: &[&str] = &["auto", "iso", "shutter", "exposure", "wb_auto", "wb_gains", "wb_kelvin", "ae_lock", "awb_lock", "af_lock", "ois", "focus_mode", "focus_distance", "ae_comp",
                             "nr_mode", "edge_mode", "black_level_lock", "jpeg_quality", "bitrate", "fps_target", "zoom", "low_light"];
 
 /// How long one /v1/changes request may take: the phone holds it for 20 s.
@@ -156,6 +156,13 @@ pub fn drifted_settings(settings: &[(String, Value)], state: &Value) -> Vec<Valu
         }
         _ => check("wb_auto", &|_| Some(!wb_manual)),
     }
+    // Camera2's locks, on a lens that can't go manual: a phone that doesn't report one has nothing to compare
+    for lock in ["ae_lock", "awb_lock", "af_lock"] {
+        if let Some(shown) = get(state, lock) {
+            let shown = truthy(Some(shown));
+            check(lock, &|v| Some(shown == is_one(v)));
+        }
+    }
     let focus = get(state, "focus_mode").and_then(Value::as_str).filter(|f| *f == "continuous" || *f == "manual");
     if let Some(focus) = focus {
         check("focus_mode", &|v| Some(v == Some(&Value::from(focus))));
@@ -217,6 +224,13 @@ fn action_of(params: &Value) -> Option<&str> {
     get(params, "action").and_then(Value::as_str)
 }
 
+/// A Camera2 lock the state says is on, as the setting that holds it (an unlocked one is no setting).
+fn put_lock(put: &mut dyn FnMut(&str, Value), state: &Value, key: &str) {
+    if truthy(get(state, key)) {
+        put(key, serde_json::json!({"action": key, "value": "1"}));
+    }
+}
+
 /// What the phone's state shows of a group, as the settings that would put it back.
 fn settings_from_state(group: &str, state: &Value) -> Vec<(String, Value)> {
     let mut out: Vec<(String, Value)> = Vec::new();
@@ -233,8 +247,11 @@ fn settings_from_state(group: &str, state: &Value) -> Vec<(String, Value)> {
             if let Some(v) = number("ae_comp") {
                 put("ae_comp", serde_json::json!({"action": "ae_comp", "value": v}));
             }
+            put_lock(&mut put, state, "ae_lock");
         }
-        "wb" => match get(state, "wb_mode").and_then(Value::as_str) {
+        "wb" => {
+            put_lock(&mut put, state, "awb_lock");
+            match get(state, "wb_mode").and_then(Value::as_str) {
             Some("auto") => put("wb_auto", serde_json::json!({"action": "wb_auto"})),
             Some("kelvin") => {
                 if let Some(kelvin) = number("wb_kelvin") {
@@ -243,8 +260,11 @@ fn settings_from_state(group: &str, state: &Value) -> Vec<(String, Value)> {
             }
             // A held or raw white balance can't be sent again from what the state says
             _ => {}
-        },
-        "focus" => match get(state, "focus_mode").and_then(Value::as_str) {
+            }
+        }
+        "focus" => {
+            put_lock(&mut put, state, "af_lock");
+            match get(state, "focus_mode").and_then(Value::as_str) {
             Some("manual") => {
                 put("focus_mode", serde_json::json!({"action": "focus_mode", "value": "manual"}));
                 if let Some(d) = number("focus_distance") {
@@ -253,7 +273,8 @@ fn settings_from_state(group: &str, state: &Value) -> Vec<(String, Value)> {
             }
             Some("continuous" | "point") => put("focus_mode", serde_json::json!({"action": "focus_mode", "value": "continuous"})),
             _ => {}
-        },
+            }
+        }
         "zoom" => {
             if let (Some(ratio), Some(crop), Some(x), Some(y)) = (number("zoom_ratio"), number("zoom_crop"), number("zoom_x"), number("zoom_y")) {
                 put("zoom", serde_json::json!({"action": "zoom", "ratio": ratio, "crop": crop, "x": x, "y": y}));
@@ -275,14 +296,6 @@ impl State {
     }
 
     /// A control with the revision of its group the window last saw, unless it names one itself.
-    fn stamped(&self, params: &Value) -> Value {
-        let mut out = params.clone();
-        if let (Some(rev), Value::Object(o)) = (action_of(params).and_then(group_of).and_then(|g| self.seen.get(g)), &mut out) {
-            o.entry("rev").or_insert(Value::from(*rev));
-        }
-        out
-    }
-
     /// How long a paced action has to wait before it may go out again; None when it may now.
     fn too_soon(&self, action: &Option<String>) -> Option<Duration> {
         let gap = PACED.iter().find(|(a, _)| action.as_deref() == Some(*a))?.1;
@@ -330,25 +343,14 @@ impl ControlClient {
 
     /// One whose worker the caller runs (tests), with its own retry timing and sender.
     pub fn unstarted(stream_url: &str, auth: PhoneAuth, retry: Retry, sender: Option<Sender>) -> ControlClient {
-        let inner = Arc::new_cyclic(|me: &Weak<Inner>| {
-            let sender = sender.unwrap_or_else(|| {
-                let (auth, me) = (auth.clone(), me.clone());
-                Box::new(move |base: &str, params: &Value| match send_reply(&auth, base, params) {
-                    Sent::Lost => false,
-                    Sent::Reply(reply) => {
-                        if let (Some(reply), Some(inner)) = (reply, me.upgrade()) {
-                            ControlClient { inner }.refused(params, &reply);
-                        }
-                        true
-                    }
-                })
-            });
-            Inner {
-                base: Mutex::new(base_of(stream_url)), auth, state: Mutex::default(), queued: Condvar::new(),
-                closed: AtomicBool::new(false), watching: AtomicBool::new(false), wake: (Mutex::new(false), Condvar::new()), retry, sender,
-            }
+        let sender = sender.unwrap_or_else(|| {
+            let auth = auth.clone();
+            Box::new(move |base: &str, params: &Value| send_now(&auth, base, params))
         });
-        ControlClient { inner }
+        ControlClient { inner: Arc::new(Inner {
+            base: Mutex::new(base_of(stream_url)), auth, state: Mutex::default(), queued: Condvar::new(),
+            closed: AtomicBool::new(false), watching: AtomicBool::new(false), wake: (Mutex::new(false), Condvar::new()), retry, sender,
+        }) }
     }
 
     pub fn base(&self) -> String {
@@ -368,21 +370,6 @@ impl ControlClient {
         self.enqueue(&mut st, params);
     }
 
-    /// The phone said no to a control it got: its group is locked there, or moved there since the revision the control carried. What waits to go
-    /// out for the group is dropped, and the window's next state from the phone (the /v1/changes poll brings it) says what the phone shows.
-    pub fn refused(&self, params: &Value, reply: &Value) {
-        let error = reply.get("error").and_then(Value::as_str).unwrap_or("");
-        if reply.get("ok") != Some(&Value::Bool(false)) || !matches!(error, "locked" | "stale") {
-            return;
-        }
-        let named = reply.get("group").and_then(Value::as_str).and_then(|g| GROUPS.iter().copied().find(|x| *x == g));
-        let Some(group) = named.or_else(|| action_of(params).and_then(group_of)) else { return };
-        log::info!("The phone refused {} ({error}), dropping what's waiting for {group}", action_of(params).unwrap_or("?"));
-        self.inner.state.lock().unwrap().drop_group(group);
-    }
-
-    /// The window took in this /v1/state: controls carry its revisions from now on. A group the phone changed since the last state loses what
-    /// waited to go out for it, and what's sent again for it is what the phone shows.
     pub fn note_state(&self, state: &Value) {
         let revs = revs_of(state);
         if revs.is_empty() {
@@ -419,10 +406,10 @@ impl ControlClient {
 
     /// The /v1/changes loop: what it last reported goes in the query, so the phone answers at once when anything differs from it.
     pub fn run_changes(&self, on_change: &dyn Fn(Value)) {
-        let (mut revs, mut locked): (Revs, Vec<String>) = (Revs::new(), Vec::new());
+        let mut revs = Revs::new();
         while !self.closed() {
             let list: Vec<String> = GROUPS.iter().map(|g| revs.get(*g).copied().unwrap_or(0).to_string()).collect();
-            let url = format!("{}/changes?revs={}&locks={}", self.base(), list.join(","), locked.join(","));
+            let url = format!("{}/changes?revs={}", self.base(), list.join(","));
             let asked = Instant::now();
             let reply = match self.inner.auth.open(Request::get(&url, CHANGES_WAIT)) {
                 Ok(mut r) => r.read_capped(MAX_REPLY_BYTES).ok().and_then(|raw| serde_json::from_slice::<Value>(&raw).ok()).filter(|v| v.get("revs").is_some()),
@@ -444,9 +431,8 @@ impl ControlClient {
                 }
                 continue;
             };
-            let (now_revs, mut now_locked) = (revs_of(&reply), locked_in(&reply));
-            now_locked.sort();
-            if (&now_revs, &now_locked) == (&revs, &locked) {
+            let now_revs = revs_of(&reply);
+            if now_revs == revs {
                 // The hold ran out with nothing new; one that came back at once would otherwise spin
                 if asked.elapsed() < Duration::from_millis(200) && self.pause(Duration::from_secs(1)) {
                     return;
@@ -455,7 +441,7 @@ impl ControlClient {
             }
             match self.get_state() {
                 Some(state) if !self.closed() => {
-                    (revs, locked) = (now_revs, now_locked);
+                    revs = now_revs;
                     on_change(state);
                 }
                 _ => {
@@ -477,14 +463,13 @@ impl ControlClient {
                 st.settings.push((a.clone(), params.clone()));
             }
         }
-        let out = st.stamped(params);
         if action.as_deref().is_some_and(|a| NON_COALESCING.contains(&a)) {
-            st.queue.push_back(Item::Each(out));
+            st.queue.push_back(Item::Each(params.clone()));
         } else {
             // Goes out at the latest send's place, after whatever was sent between (Manual, Auto, Manual: Manual)
             st.seq += 1;
             let seq = st.seq;
-            st.pending.insert(action.clone(), (seq, out));
+            st.pending.insert(action.clone(), (seq, params.clone()));
             st.queue.push_back(Item::Latest(action, seq));
         }
         self.inner.queued.notify_one();
@@ -510,12 +495,12 @@ impl ControlClient {
         }
         // Chosen and queued under one lock: a value sent in between would otherwise be superseded by this older one
         let mut st = self.inner.state.lock().unwrap();
-        // A locked group stays as it is on the phone, and so does one the phone changed that the window hasn't taken in yet
+        // A group the phone changed that the window hasn't taken in yet stays as it is on the phone
         let moved = phone_moved(&st.seen, state);
         let stale: Vec<Value> = drifted_settings(&st.settings, state).into_iter().filter(|p| {
             let action = get(p, "action").and_then(Value::as_str).map(str::to_string);
             let group = action.as_deref().and_then(group_of);
-            let held = group.is_some_and(|g| is_locked(state, g) || moved.contains(&g));
+            let held = group.is_some_and(|g| moved.contains(&g));
             !held && !st.pending.contains_key(&action) && action.as_ref().and_then(|a| st.resent.get(a)) != Some(p)
         }).collect();
         for params in stale {
@@ -646,41 +631,28 @@ impl ControlClient {
     }
 }
 
-/// How a POST /control went.
-pub enum Sent {
-    /// It may not have got there, so it's worth sending again.
-    Lost,
-    /// It got there. The reply, when it was JSON.
-    Reply(Option<Value>),
-}
-
-/// One POST /control and what the phone answered.
-pub fn send_reply(auth: &PhoneAuth, base: &str, params: &Value) -> Sent {
+/// One POST /control; false when it may not have got there, so it's worth sending again.
+pub fn send_now(auth: &PhoneAuth, base: &str, params: &Value) -> bool {
     let body = crate::util::python_json_utf8(params);
     let url = format!("{base}/control");
     match auth.open(Request::post(&url, body.as_bytes(), Duration::from_secs(3))) {
         // A reply cut off on the way may not have been acted on either
-        Ok(mut r) => match r.read_capped(MAX_REPLY_BYTES) {
-            Ok(raw) => Sent::Reply(serde_json::from_slice(&raw).ok()),
+        Ok(mut r) => match std::io::copy(&mut r, &mut std::io::sink()) {
+            Ok(_) => true,
             Err(e) => {
                 log::debug!("Control request failed: {e}");
-                Sent::Lost
+                false
             }
         },
         Err(Error::Http(code)) => {
             log::debug!("The phone refused a control request: HTTP {code}"); // it got there: again won't change that
-            Sent::Reply(None)
+            true
         }
         Err(e) => {
             log::debug!("Control request failed: {e}");
-            Sent::Lost
+            false
         }
     }
-}
-
-/// One POST /control; false when it may not have got there, so it's worth sending again.
-pub fn send_now(auth: &PhoneAuth, base: &str, params: &Value) -> bool {
-    matches!(send_reply(auth, base, params), Sent::Reply(_))
 }
 
 impl PhoneControl for ControlClient {
@@ -1252,83 +1224,29 @@ mod tests {
     }
 
     #[test]
-    fn a_control_carries_the_revision_of_its_group_and_a_desktop_only_one_none() {
+    fn a_control_carries_no_revision() {
         let (client, tries) = scripted(vec![true; 10], quick());
-        client.send(&json!({"action": "iso", "value": 100})); // before any state: nothing to carry
         client.note_state(&grouped(json!({"exposure": 4, "wb": 2, "focus": 0, "zoom": 0, "lens": 0}), json!({"exposure": "computer"})));
         client.send(&json!({"action": "iso", "value": 200}));
         client.send(&json!({"action": "wb_kelvin", "kelvin": 5000, "tint": 0}));
         client.send(&json!({"action": "bitrate", "value": 5_000_000}));
-        client.send(&json!({"action": "camera", "id": "1", "rev": 1})); // a script's own revision stays
-        let sent = sent_all(&client, &tries);
-        assert_eq!(sent, [json!({"action": "iso", "value": 200, "rev": 4}), json!({"action": "wb_kelvin", "kelvin": 5000, "tint": 0, "rev": 2}),
-                          json!({"action": "bitrate", "value": 5_000_000}), json!({"action": "camera", "id": "1", "rev": 1})]);
-        // What is sent again is stamped fresh: the settings hold the values as the person gave them
-        assert_eq!(client.settings()[0], json!({"action": "iso", "value": 200}));
-    }
-
-    /// A phone that refuses what it gets with `reply`, and keeps a record of what came.
-    fn refusing(reply: &'static str) -> (ControlClient, Server) {
-        let server = serve(None, Arc::new(move |_| (200, "application/json".into(), reply.as_bytes().to_vec())));
-        let client = ControlClient::unstarted(&format!("{}/video", server.base(false)), PhoneAuth::new("tok", ""), quick(), None);
-        (client, server)
-    }
-
-    fn deliver_one(client: &ControlClient, params: Value) {
-        client.send(&params);
-        client.end_queue();
-        client.run_worker();
+        assert_eq!(sent_all(&client, &tries), [json!({"action": "iso", "value": 200}), json!({"action": "wb_kelvin", "kelvin": 5000, "tint": 0}),
+                                               json!({"action": "bitrate", "value": 5_000_000})]);
     }
 
     #[test]
-    fn a_locked_or_stale_reply_drops_the_group_from_the_settings_the_resend_and_the_queue() {
-        for reply in [r#"{"ok": false, "error": "locked", "group": "wb"}"#, r#"{"ok": false, "error": "stale", "group": "wb", "rev": 7}"#] {
-            let (client, server) = refusing(reply);
-            client.send(&json!({"action": "wb_gains", "r": 1.0, "ge": 1.0, "go": 1.0, "b": 1.0}));
-            client.send(&json!({"action": "ois", "value": "1"}));
-            client.send(&json!({"action": "iso", "value": 100}));
-            client.drain_queue();
-            client.forget_pending();
-            client.send(&json!({"action": "camera", "id": "0"}));
-            client.send(&json!({"action": "wb_auto"}));
-            client.send(&json!({"action": "wb_kelvin", "kelvin": 4000, "tint": 0}));
-            // The refusal comes for the first one out of the queue
-            client.inner.state.lock().unwrap().queue.push_front(Item::Each(json!({"action": "wb_hold"})));
-            client.end_queue();
-            client.run_worker();
-            let settings: Vec<String> = client.settings().iter().map(|p| p["action"].as_str().unwrap().to_string()).collect();
-            assert_eq!(settings, ["ois", "iso"], "{reply}: the other groups and the desktop-only settings stay");
-            // What was queued for the group went with it; the lens switch is another group and did go out
-            let got: Vec<String> = server.seen.lock().unwrap().iter().map(|s| serde_json::from_slice::<Value>(&s.body).unwrap()["action"].as_str().unwrap().to_string()).collect();
-            assert_eq!(got, ["wb_hold", "camera"], "{reply}");
-        }
-    }
-
-    #[test]
-    fn a_refused_value_is_not_sent_again_when_the_state_comes() {
-        let (client, _server) = refusing(r#"{"ok": false, "error": "locked", "group": "exposure"}"#);
-        deliver_one(&client, json!({"action": "ae_comp", "value": 2}));
-        assert!(client.settings().is_empty());
-        client.resync(&with(json!({"ae_comp": 0})));
-        assert!(client.drain_queue().is_empty());
-    }
-
-    #[test]
-    fn resync_skips_a_locked_group_and_one_the_phone_changed_that_isnt_taken_in_yet() {
+    fn resync_skips_a_group_the_phone_changed_that_isnt_taken_in_yet() {
         let (client, _tries) = scripted(vec![true; 10], quick());
         client.send(&json!({"action": "jpeg_quality", "value": 90}));
         client.send(&json!({"action": "ae_comp", "value": 3}));
         client.forget_pending();
         client.drain_queue();
-        let mut locked = with(json!({"phone_fps": 30, "locked": ["exposure"]}));
-        locked["ae_comp"] = json!(0);
-        client.resync(&locked);
-        assert_eq!(client.drain_queue(), [Some("jpeg_quality".to_string())], "the desktop-only setting went again, the locked group didn't");
-        client.forget_pending();
         let mut moved = quiet(2, "phone");
         moved["ae_comp"] = json!(1);
+        moved["phone_fps"] = json!(30);
         client.resync(&moved);
-        assert!(client.drain_queue().is_empty(), "the phone's own change isn't undone before the window took it in");
+        assert_eq!(client.drain_queue(), [Some("jpeg_quality".to_string())], "the desktop-only setting went again, the phone's group didn't");
+        client.forget_pending();
         client.note_state(&moved);
         client.resync(&moved);
         assert!(client.drain_queue().is_empty(), "taken in: its settings are what the phone shows now");
@@ -1356,7 +1274,7 @@ mod tests {
         assert!(sent_all(&client, &tries).is_empty(), "what waited for the group is gone");
         // The next value carries the revision it was taken in at
         client.send(&json!({"action": "iso", "value": 300}));
-        assert_eq!(sent_all(&client, &tries), [json!({"action": "iso", "value": 300, "rev": 2})]);
+        assert_eq!(sent_all(&client, &tries), [json!({"action": "iso", "value": 300})]);
     }
 
     #[test]
@@ -1392,10 +1310,10 @@ mod tests {
 
     #[test]
     fn the_changes_poll_asks_with_what_it_last_reported_and_hands_over_the_state_when_it_moved() {
-        let first = json!({"revs": {"exposure": 1, "wb": 0, "focus": 0, "zoom": 0, "lens": 0}, "origin": {}, "locked": []});
+        let first = json!({"revs": {"exposure": 1, "wb": 0, "focus": 0, "zoom": 0, "lens": 0}, "origin": {}});
         let same = first.clone();
-        let locked = json!({"revs": {"exposure": 1, "wb": 0, "focus": 0, "zoom": 0, "lens": 0}, "origin": {}, "locked": ["wb", "focus"]});
-        let (client, server) = changing(vec![first, same, locked], quiet(1, "phone"));
+        let wb = json!({"revs": {"exposure": 1, "wb": 1, "focus": 0, "zoom": 0, "lens": 0}, "origin": {}});
+        let (client, server) = changing(vec![first, same, wb], quiet(1, "phone"));
         let heard: Arc<Mutex<Vec<Value>>> = Arc::default();
         let (record, stop) = (heard.clone(), client.clone());
         let n = Mutex::new(0);
@@ -1406,14 +1324,14 @@ mod tests {
                 stop.close();
             }
         });
-        assert_eq!(heard.lock().unwrap().len(), 2, "one for the revision and one for the lock; the answer that changed nothing handed over none");
+        assert_eq!(heard.lock().unwrap().len(), 2, "one for each revision that moved; the answer that changed nothing handed over none");
         let asked: Vec<String> = server.seen.lock().unwrap().iter().filter(|s| s.path.starts_with("/changes")).map(|s| s.path.clone()).collect();
-        assert_eq!(asked, ["/changes?revs=0,0,0,0,0&locks=", "/changes?revs=1,0,0,0,0&locks=", "/changes?revs=1,0,0,0,0&locks="]);
+        assert_eq!(asked, ["/changes?revs=0,0,0,0,0", "/changes?revs=1,0,0,0,0", "/changes?revs=1,0,0,0,0"]);
     }
 
     #[test]
     fn the_changes_poll_runs_once_per_client_and_stops_when_closed() {
-        let (client, server) = changing(vec![json!({"revs": {"exposure": 1}, "locked": []})], quiet(1, "phone"));
+        let (client, server) = changing(vec![json!({"revs": {"exposure": 1}})], quiet(1, "phone"));
         let (tx, rx) = std::sync::mpsc::channel();
         client.watch_changes(Box::new(move |s| { let _ = tx.send(s); }));
         client.watch_changes(Box::new(|_| panic!("a second poll")));
@@ -1432,5 +1350,25 @@ mod tests {
         let after = server.seen.lock().unwrap().len();
         std::thread::sleep(Duration::from_millis(1200));
         assert_eq!(server.seen.lock().unwrap().len(), after, "nothing more is asked once closed");
+    }
+
+    #[test]
+    fn a_camera_lock_is_checked_against_the_state_and_taken_in_with_its_group() {
+        let lock = json!({"action": "ae_lock", "value": "1"});
+        let s = settings(std::slice::from_ref(&lock));
+        assert!(drifted_settings(&s, &with(json!({"ae_lock": true}))).is_empty());
+        assert_eq!(drifted_settings(&s, &with(json!({"ae_lock": false}))), std::slice::from_ref(&lock));
+        assert!(drifted_settings(&s, &state()).is_empty(), "a phone that doesn't report it has nothing to compare");
+        // The phone held the white balance itself: that is the setting now, and the exposure group is untouched
+        let (client, _tries) = scripted(vec![true; 10], quick());
+        client.send(&json!({"action": "ae_lock", "value": "1"}));
+        client.note_state(&quiet(1, "computer"));
+        let mut phone = grouped(json!({"exposure": 1, "wb": 1, "focus": 0, "zoom": 0, "lens": 0}),
+                                json!({"exposure": "computer", "wb": "phone", "focus": "computer", "zoom": "computer", "lens": "computer"}));
+        phone["awb_lock"] = json!(true);
+        phone["wb_mode"] = json!("auto");
+        client.note_state(&phone);
+        let actions: Vec<String> = client.settings().iter().map(|p| p["action"].as_str().unwrap().to_string()).collect();
+        assert_eq!(actions, ["ae_lock", "awb_lock", "wb_auto"]);
     }
 }

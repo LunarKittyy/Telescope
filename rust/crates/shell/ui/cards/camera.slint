@@ -32,6 +32,10 @@ export component CameraCard inherits Card {
     in property <string> info-tip;
     in property <int> exposure-mode;
     in property <[bool]> exposure-disabled: [false, false];
+    // A lens with no manual control holds what auto has now instead, so its Manual button says Hold
+    in property <bool> exposure-hold;
+    in property <bool> wb-hold;
+    in property <bool> focus-hold;
     in property <bool> show-manual-exposure;
     // The stops the dials turn through, as they are written, and where the lens now is among them
     in property <[string]> iso-stops;
@@ -49,10 +53,6 @@ export component CameraCard inherits Card {
     in property <int> shutter-label-from;
     in property <bool> shutter-enabled;
     in property <int> ae-comp;
-    in property <bool> ae-enabled: true;
-    in property <string> ae-tip;
-    in property <bool> lens-enabled: true;
-    in property <string> lens-tip;
     in property <int> ae-min: -8;
     in property <int> ae-max: 8;
     in property <string> ae-text: "0.0 EV";
@@ -122,8 +122,6 @@ export component CameraCard inherits Card {
     // tiles are the kit's LensRow; more than five lenses, or fewer columns than lenses, go in rows of a PictureSegmented (one outline that goes across and down).
     RailRow {
         has-icon: false;
-        enabled: active && lens-enabled;
-        tip-detail: lens-tip;
         Rectangle {
             // The tiles' rows: one, or as many as the grid has
             property <bool> grid: lenses.length > 5 || lens-columns < lenses.length;
@@ -178,9 +176,9 @@ export component CameraCard inherits Card {
             hue: root.hue;
             shortcut: "camera.exposure_mode";
             label: @tr("Exposure");
-            items: [@tr("Auto"), @tr("Manual")];
+            items: [@tr("Auto"), exposure-hold ? @tr("Hold") : @tr("Manual")];
             disabled: [!active || exposure-disabled[0], !active || exposure-disabled[1]];
-            tips: [@tr("Auto"), @tr("Manual")];
+            tips: [@tr("Auto"), exposure-hold ? @tr("Hold") : @tr("Manual")];
             tip-details: ["", exposure-tips[1]];
             current: exposure-mode;
             picked(i) => { exposure-picked(i); }
@@ -242,15 +240,15 @@ export component CameraCard inherits Card {
     RailRow {
         icon: Icons.sun;
         label: @tr("Brightness");
-        tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than the phone's automatic exposure.") : ae-tip;
+        tip-detail: @tr("Make the picture brighter or darker than the phone's automatic exposure.");
         hue: root.hue;
-        enabled: active && ae-enabled;
+        enabled: active;
         changed: ae-comp != 0;
         Slider {
             shortcut: "camera.compensation";
             label: @tr("Brightness");
             hue: root.hue;
-            enabled: active && ae-enabled;
+            enabled: active;
             minimum: ae-min;
             maximum: ae-max;
             step: 1;
@@ -260,7 +258,7 @@ export component CameraCard inherits Card {
             has-default: true;
             default-value: 0;
             tip: @tr("Brightness");
-            tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than the phone's automatic exposure.") : ae-tip;
+            tip-detail: @tr("Make the picture brighter or darker than the phone's automatic exposure.");
             moved(v) => { ae-moved(v); }
             typed(text) => { ae-typed(text); }
         }
@@ -276,9 +274,9 @@ export component CameraCard inherits Card {
             hue: root.hue;
             shortcut: "camera.wb_mode";
             label: @tr("White balance");
-            items: [@tr("Auto"), @tr("Manual")];
+            items: [@tr("Auto"), wb-hold ? @tr("Hold") : @tr("Manual")];
             disabled: [!active || wb-disabled[0], !active || wb-disabled[1]];
-            tips: [@tr("Auto"), @tr("Manual")];
+            tips: [@tr("Auto"), wb-hold ? @tr("Hold") : @tr("Manual")];
             tip-details: ["", wb-tips[1]];
             current: wb-mode;
             picked(i) => { wb-picked(i); }
@@ -338,9 +336,9 @@ export component CameraCard inherits Card {
             hue: root.hue;
             shortcut: "camera.focus_mode";
             label: @tr("Focus");
-            items: [@tr("Auto"), @tr("focus tap" => "Tap"), @tr("focus" => "Manual")];
+            items: [@tr("Auto"), @tr("focus tap" => "Tap"), focus-hold ? @tr("Hold") : @tr("focus" => "Manual")];
             disabled: [!active || focus-disabled[0], !active || focus-disabled[1], !active || focus-disabled[2]];
-            tips: [@tr("Auto"), @tr("focus tap" => "Tap"), @tr("focus" => "Manual")];
+            tips: [@tr("Auto"), @tr("focus tap" => "Tap"), focus-hold ? @tr("Hold") : @tr("focus" => "Manual")];
             tip-details: ["", focus-tips[1], focus-tips[2]];
             current: focus-mode;
             picked(i) => { focus-picked(i); }

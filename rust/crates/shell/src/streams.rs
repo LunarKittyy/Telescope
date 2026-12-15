@@ -1644,26 +1644,21 @@ impl Window {
     }
 
     /// What the phone's own controls did since the last state of the shown stream: a lens switched there is a camera switch here, a zoom made
-    /// there is the framing here, and a lock or a moved group is in the state the plugins read. Nothing goes back to the phone.
+    /// there is the framing here, and any other moved group is in the state the plugins read. Nothing goes back to the phone.
     fn take_in_phone_controls(self: &Rc<Self>, state: &Value) {
-        use telescope_core::control_groups::{is_locked, locked_in, phone_moved, revs_of};
-        let (before, locks_before) = {
-            let st = self.state.borrow();
-            let kept = st.streams.phone_state.as_ref();
-            (kept.map(revs_of).unwrap_or_default(), kept.map(locked_in).unwrap_or_default())
-        };
+        use telescope_core::control_groups::{phone_moved, revs_of};
+        let before = self.state.borrow().streams.phone_state.as_ref().map(revs_of).unwrap_or_default();
         let moved = phone_moved(&before, state);
-        if moved.is_empty() && locks_before == locked_in(state) {
+        if moved.is_empty() {
             refresh_live(&mut self.state.borrow_mut().streams.phone_state, state);
             return;
         }
-        // A whole state: the plugins that read it see the groups, locks and lens as the phone has them
+        // A whole state: the plugins that read it see the groups and lens as the phone has them
         self.state.borrow_mut().streams.phone_state = Some(state.clone());
         let camera = state.get("cameras").and_then(Value::as_array).and_then(|c| c.iter().find(|c| c.get("current") == Some(&Value::Bool(true)))).cloned();
         {
             let mut st = self.state.borrow_mut();
             let st = &mut *st;
-            st.vc.set_zoom_locked(is_locked(state, "zoom"));
             if moved.contains(&"zoom") {
                 if let Some(zoom) = phone_zoom_of(state) {
                     let said = st.vc.phone_zoomed(&mut st.view, zoom, crate::shell::now_s());
@@ -1707,9 +1702,6 @@ impl Window {
         let focused = crate::session::same(&self.streams.flow.borrow().sessions.focus, source);
         if let Some(session) = source.session() {
             session.client.note_state(&state);
-        }
-        if focused {
-            self.state.borrow_mut().vc.set_zoom_locked(telescope_core::control_groups::is_locked(&state, "zoom"));
         }
         self.state.borrow().bus.emit(Event::StreamState { source_id: source.id_str().into(), state: state.clone() });
         // What each lens can take, from every stream's state and not only the shown one's

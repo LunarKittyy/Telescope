@@ -2285,6 +2285,9 @@ msgstr "Światła"
 msgid "Histogram"
 msgstr "Histogram"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Przytrzymaj Shift, by przesuwać wolniej. Kliknij dwukrotnie, by zresetować."
 
@@ -2881,9 +2884,6 @@ msgstr ""
 msgid "Locked"
 msgstr ""
 
-msgid "Locked on the phone"
-msgstr ""
-
 msgid "Locked. Unlock it in the Streams list to change it."
 msgstr ""
 
@@ -3340,6 +3340,15 @@ msgstr "Brak karty graficznej obsługiwanej przez program Telescope"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Nie ustawiono klawisza w ustawieniach skrótów środowiska graficznego"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "Brak mikrofonu"
@@ -7008,15 +7017,6 @@ msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "Ten obiektyw nie ma lampy błyskowej do użycia jako latarka"
-
-msgid "This lens has no manual exposure"
-msgstr "Ten obiektyw nie obsługuje ręcznej ekspozycji"
-
-msgid "This lens has no manual focus"
-msgstr "Ten obiektyw nie obsługuje ręcznej ostrości"
-
-msgid "This lens has no manual white balance"
-msgstr "Ten obiektyw nie obsługuje ręcznego balansu bieli"
 
 msgid "This lens has no optical stabilisation"
 msgstr "Ten obiektyw nie ma optycznej stabilizacji obrazu"
@@ -10967,6 +10967,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "To nie jest plik LUT .cube: brak informacji o rozmiarze."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "Ten obiektyw nie obsługuje ręcznej ekspozycji"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "Ten obiektyw nie obsługuje ręcznej ostrości"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "Ten obiektyw nie obsługuje ręcznego balansu bieli"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Ten obiektyw nie ma optycznej stabilizacji"

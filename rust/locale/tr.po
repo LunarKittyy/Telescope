@@ -2282,6 +2282,9 @@ msgstr "Açık tonlar"
 msgid "Histogram"
 msgstr "Histogram"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Daha yavaş gitmek için Shift'i basılı tut. Sıfırlamak için çift tıkla."
 
@@ -2875,9 +2878,6 @@ msgstr ""
 msgid "Locked"
 msgstr ""
 
-msgid "Locked on the phone"
-msgstr ""
-
 msgid "Locked. Unlock it in the Streams list to change it."
 msgstr ""
 
@@ -3331,6 +3331,15 @@ msgstr "Telescope'un kullanabileceği bir grafik kartı yok"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Masaüstü ortamının kısayol ayarlarında hiçbir tuş atanmamış"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "Mikrofon yok"
@@ -6990,15 +6999,6 @@ msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "Bu lenste el feneri olarak kullanılacak bir flaş yok"
-
-msgid "This lens has no manual exposure"
-msgstr "Bu lenste manuel pozlama yok"
-
-msgid "This lens has no manual focus"
-msgstr "Bu lenste manuel odak yok"
-
-msgid "This lens has no manual white balance"
-msgstr "Bu lenste manuel beyaz dengesi yok"
 
 msgid "This lens has no optical stabilisation"
 msgstr "Bu lenste optik sabitleme yok"
@@ -10940,6 +10940,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Bu bir .cube LUT değil: boyutu belirtilmemiş."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "Bu lenste manuel pozlama yok"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "Bu lenste manuel odak yok"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "Bu lenste manuel beyaz dengesi yok"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Bu lenste optik sabitleme yok"

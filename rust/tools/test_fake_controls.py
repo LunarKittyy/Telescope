@@ -39,10 +39,12 @@ class FakeControlsTest(unittest.TestCase):
         state = self.state()
         self.assertEqual(state["revs"], {g: 0 for g in fake_phone.GROUPS})
         self.assertEqual(set(state["origin"].values()), {"computer"})
-        self.assertEqual((state["locked"], state["wb_mode"], state["zoom_ratio"], state["phone_controls"]), ([], "auto", 1.0, True))
+        self.assertNotIn("locked", state)
+        self.assertEqual((state["ae_lock"], state["awb_lock"], state["af_lock"]), (False, False, False))
+        self.assertEqual((state["wb_mode"], state["zoom_ratio"], state["phone_controls"]), ("auto", 1.0, True))
 
     def test_a_control_raises_its_groups_revision_and_exposure_sets_both_values(self):
-        self.assertEqual(self.control(action="exposure", iso=400, shutter=8000000, rev=0), {"ok": True})
+        self.assertEqual(self.control(action="exposure", iso=400, shutter=8000000), {"ok": True})
         state = self.state()
         self.assertEqual((state["auto"], state["iso"], state["shutter_ns"], state["revs"]["exposure"]), (False, 400, 8000000, 1))
         self.assertEqual(state["revs"]["wb"], 0)
@@ -50,29 +52,31 @@ class FakeControlsTest(unittest.TestCase):
         state = self.state()
         self.assertEqual((state["wb_mode"], state["wb_kelvin"], state["wb_tint"]), ("kelvin", 4200, -10))
 
-    def test_a_stale_control_is_refused_only_after_the_phone_changed_the_group(self):
+    def test_the_computer_is_never_refused_even_after_the_phone_changed_the_group(self):
         self.phone.by_hand(wb_kelvin=(3800, 5))
         state = self.state()
         self.assertEqual((state["origin"]["wb"], state["revs"]["wb"], state["wb_kelvin"]), ("phone", 1, 3800))
-        self.assertEqual(self.control(action="wb_kelvin", kelvin=5000, tint=0, rev=0), {"ok": False, "error": "stale", "group": "wb", "rev": 1})
-        self.assertEqual(self.state()["wb_kelvin"], 3800)
-        self.assertEqual(self.control(action="wb_kelvin", kelvin=5000, tint=0, rev=1), {"ok": True})
-        # The computer's own change is never stale to itself, and a control with no rev always applies
-        self.assertEqual(self.control(action="wb_auto", rev=0), {"ok": True})
-        self.phone.by_hand(ae_comp=2)
-        self.assertEqual(self.control(action="auto"), {"ok": True})
+        self.assertEqual(self.control(action="wb_kelvin", kelvin=5000, tint=0), {"ok": True})
+        state = self.state()
+        self.assertEqual((state["origin"]["wb"], state["revs"]["wb"], state["wb_kelvin"]), ("computer", 2, 5000))
 
-    def test_a_locked_group_refuses_and_the_others_still_work(self):
-        self.phone.lock("zoom")
-        self.assertEqual(self.control(action="zoom", ratio=2.0, crop=1.0, x=0.5, y=0.5), {"ok": False, "error": "locked", "group": "zoom"})
-        self.assertEqual(self.state()["locked"], ["zoom"])
-        self.assertEqual(self.control(action="iso", value=200), {"ok": True})
-        self.phone.lock("zoom", False)
-        self.assertEqual(self.control(action="zoom", ratio=2.0, crop=1.0, x=0.5, y=0.5), {"ok": True})
-        self.assertEqual(self.state()["zoom_ratio"], 2.0)
+    def test_the_camera_locks_are_set_reported_and_end_with_the_lens(self):
+        self.assertEqual(self.control(action="ae_lock", value="1"), {"ok": True})
+        self.assertEqual(self.control(action="awb_lock", value="1"), {"ok": True})
+        self.assertEqual(self.control(action="af_lock", value="1"), {"ok": True})
+        state = self.state()
+        self.assertEqual((state["ae_lock"], state["awb_lock"], state["af_lock"]), (True, True, True))
+        self.assertEqual((state["revs"]["exposure"], state["revs"]["wb"], state["revs"]["focus"]), (1, 1, 1))
+        self.control(action="af_lock", value="0")
+        self.assertFalse(self.state()["af_lock"])
+        self.phone.by_hand(ae_lock=False)
+        self.assertEqual((self.state()["origin"]["exposure"], self.state()["ae_lock"]), ("phone", False))
+        self.control(action="camera", id=self.state()["cameras"][-1]["id"])
+        state = self.state()
+        self.assertEqual((state["ae_lock"], state["awb_lock"]), (False, False))
 
     def test_desktop_only_controls_have_no_group(self):
-        self.assertEqual(self.control(action="ois", value="0", rev=0), {"ok": True})
+        self.assertEqual(self.control(action="ois", value="0"), {"ok": True})
         self.assertEqual(self.state()["revs"], {g: 0 for g in fake_phone.GROUPS})
 
     def test_wb_hold_has_nothing_to_freeze_right_after_a_lens_switch(self):
@@ -84,18 +88,14 @@ class FakeControlsTest(unittest.TestCase):
         self.assertEqual(self.control(action="wb_hold"), {"ok": True})
         self.assertEqual(self.state()["wb_mode"], "hold")
 
-    def test_changes_answers_at_once_when_anything_differs(self):
+    def test_changes_answers_at_once_when_a_revision_differs(self):
         started = time.monotonic()
-        answer = self.ask("GET", "/v1/changes?revs=0,0,3,0,0&locks=")
+        answer = self.ask("GET", "/v1/changes?revs=0,0,3,0,0")
         self.assertLess(time.monotonic() - started, 2)
         self.assertEqual(answer["revs"], {g: 0 for g in fake_phone.GROUPS})
-        self.phone.lock("wb")
-        started = time.monotonic()
-        answer = self.ask("GET", "/v1/changes?revs=0,0,0,0,0&locks=")
-        self.assertLess(time.monotonic() - started, 2)
-        self.assertEqual(answer["locked"], ["wb"])
+        self.assertNotIn("locked", answer)
         self.phone.touch("lens", "phone")
-        answer = self.ask("GET", "/v1/changes?revs=0,0,0,0,0&locks=wb")
+        answer = self.ask("GET", "/v1/changes?revs=0,0,0,0,0")
         self.assertEqual((answer["revs"]["lens"], answer["origin"]["lens"]), (1, "phone"))
 
     def test_changes_holds_until_the_phone_changes_something(self):
@@ -103,7 +103,7 @@ class FakeControlsTest(unittest.TestCase):
         phone_moved.start()
         self.addCleanup(phone_moved.cancel)
         started = time.monotonic()
-        answer = self.ask("GET", "/v1/changes?revs=0,0,0,0,0&locks=")
+        answer = self.ask("GET", "/v1/changes?revs=0,0,0,0,0")
         waited = time.monotonic() - started
         self.assertEqual(answer["revs"], {"exposure": 0, "wb": 0, "focus": 0, "zoom": 1, "lens": 0})
         self.assertTrue(0.2 < waited < 5, waited)
@@ -113,7 +113,7 @@ class FakeControlsTest(unittest.TestCase):
         fake_phone.CHANGES_WAIT = 0.5
         self.addCleanup(setattr, fake_phone, "CHANGES_WAIT", 20.0)
         started = time.monotonic()
-        answer = self.ask("GET", "/v1/changes?revs=0,0,0,0,0&locks=")
+        answer = self.ask("GET", "/v1/changes?revs=0,0,0,0,0")
         # Same revs asked for as the phone has: it holds, then answers with the same values
         self.assertGreaterEqual(time.monotonic() - started, 0.4)
         self.assertEqual(answer["revs"]["exposure"], 0)

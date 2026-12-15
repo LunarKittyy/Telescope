@@ -2279,6 +2279,9 @@ msgstr "Highlight"
 msgid "Histogram"
 msgstr "Histogram"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Tahan Shift untuk lebih pelan. Klik dua kali untuk mereset."
 
@@ -2869,9 +2872,6 @@ msgstr ""
 msgid "Locked"
 msgstr ""
 
-msgid "Locked on the phone"
-msgstr ""
-
 msgid "Locked. Unlock it in the Streams list to change it."
 msgstr ""
 
@@ -3322,6 +3322,15 @@ msgstr "Tidak ada kartu grafis yang dapat digunakan Telescope"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Belum ada tombol yang diatur di pengaturan pintasan lingkungan desktop"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "Tanpa mikrofon"
@@ -6972,15 +6981,6 @@ msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "Lensa ini tidak memiliki lampu kilat untuk digunakan sebagai lampu senter"
-
-msgid "This lens has no manual exposure"
-msgstr "Lensa ini tidak memiliki eksposur manual"
-
-msgid "This lens has no manual focus"
-msgstr "Lensa ini tidak memiliki fokus manual"
-
-msgid "This lens has no manual white balance"
-msgstr "Lensa ini tidak memiliki white balance manual"
 
 msgid "This lens has no optical stabilisation"
 msgstr "Lensa ini tidak memiliki stabilisasi optik"
@@ -10913,6 +10913,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Ini bukan LUT .cube: ukurannya tidak tercantum."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "Lensa ini tidak memiliki eksposur manual"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "Lensa ini tidak memiliki fokus manual"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "Lensa ini tidak memiliki white balance manual"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Lensa ini tidak memiliki stabilisasi optik"

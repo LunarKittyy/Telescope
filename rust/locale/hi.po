@@ -2282,6 +2282,9 @@ msgstr "हाइलाइट्स"
 msgid "Histogram"
 msgstr "हिस्टोग्राम"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "धीमा करने के लिए Shift दबाए रखें. रीसेट करने के लिए डबल-क्लिक करें."
 
@@ -2875,9 +2878,6 @@ msgstr ""
 msgid "Locked"
 msgstr ""
 
-msgid "Locked on the phone"
-msgstr ""
-
 msgid "Locked. Unlock it in the Streams list to change it."
 msgstr ""
 
@@ -3331,6 +3331,15 @@ msgstr "Telescope के इस्तेमाल लायक कोई ग्�
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "डेस्कटॉप की शॉर्टकट सेटिंग्स में कोई की सेट नहीं है"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "माइक नहीं है"
@@ -6990,15 +6999,6 @@ msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "टॉर्च की तरह इस्तेमाल करने के लिए इस लेंस में फ़्लैश नहीं है"
-
-msgid "This lens has no manual exposure"
-msgstr "इस लेंस में मैनुअल एक्सपोज़र नहीं है"
-
-msgid "This lens has no manual focus"
-msgstr "इस लेंस में मैनुअल फ़ोकस नहीं है"
-
-msgid "This lens has no manual white balance"
-msgstr "इस लेंस में मैनुअल व्हाइट बैलेंस नहीं है"
 
 msgid "This lens has no optical stabilisation"
 msgstr "इस लेंस में ऑप्टिकल इमेज स्टेबलाइज़ेशन नहीं है"
@@ -10940,6 +10940,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "यह .cube LUT नहीं है: इसमें इसका साइज़ नहीं दिया गया है."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "इस लेंस में मैनुअल एक्सपोज़र नहीं है"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "इस लेंस में मैनुअल फ़ोकस नहीं है"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "इस लेंस में मैनुअल व्हाइट बैलेंस नहीं है"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "इस लेंस में ऑप्टिकल स्टेबलाइज़ेशन नहीं है"

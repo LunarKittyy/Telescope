@@ -2279,6 +2279,9 @@ msgstr "高光"
 msgid "Histogram"
 msgstr "直方图"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "按住 Shift 键可微调。双击重置。"
 
@@ -2869,9 +2872,6 @@ msgstr ""
 msgid "Locked"
 msgstr ""
 
-msgid "Locked on the phone"
-msgstr ""
-
 msgid "Locked. Unlock it in the Streams list to change it."
 msgstr ""
 
@@ -3322,6 +3322,15 @@ msgstr "未找到 Telescope 可用的显卡"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "未在桌面环境的快捷键设置中设置按键"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "无麦克风"
@@ -6972,15 +6981,6 @@ msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "此镜头没有可用作手电筒的闪光灯"
-
-msgid "This lens has no manual exposure"
-msgstr "此镜头不支持手动曝光"
-
-msgid "This lens has no manual focus"
-msgstr "此镜头不支持手动对焦"
-
-msgid "This lens has no manual white balance"
-msgstr "此镜头不支持手动白平衡"
 
 msgid "This lens has no optical stabilisation"
 msgstr "此镜头不支持光学防抖"
@@ -10913,6 +10913,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "这不是 .cube LUT 文件：未指明其尺寸。"
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "此镜头不支持手动曝光"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "此镜头不支持手动对焦"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "此镜头不支持手动白平衡"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "此镜头不支持光学防抖"

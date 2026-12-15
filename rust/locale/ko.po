@@ -2279,6 +2279,9 @@ msgstr "밝은 영역"
 msgid "Histogram"
 msgstr "히스토그램"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Shift를 누른 채로 조작하면 더 세밀하게 조절해요. 두 번 클릭하면 초기화돼요."
 
@@ -2869,9 +2872,6 @@ msgstr ""
 msgid "Locked"
 msgstr ""
 
-msgid "Locked on the phone"
-msgstr ""
-
 msgid "Locked. Unlock it in the Streams list to change it."
 msgstr ""
 
@@ -3322,6 +3322,15 @@ msgstr "Telescope에서 사용할 수 있는 그래픽 카드가 없음"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "데스크톱 단축키 설정에 키가 지정되지 않음"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "마이크 없음"
@@ -6972,15 +6981,6 @@ msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "이 렌즈에는 손전등으로 사용할 플래시가 없어요"
-
-msgid "This lens has no manual exposure"
-msgstr "이 렌즈는 수동 노출을 지원하지 않아요"
-
-msgid "This lens has no manual focus"
-msgstr "이 렌즈는 수동 초점을 지원하지 않아요"
-
-msgid "This lens has no manual white balance"
-msgstr "이 렌즈는 수동 화이트 밸런스를 지원하지 않아요"
 
 msgid "This lens has no optical stabilisation"
 msgstr "이 렌즈에는 광학 손떨림 보정이 없어요"
@@ -10913,6 +10913,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr ".cube LUT 파일이 아니에요: 크기 정보가 없어요."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "이 렌즈는 수동 노출을 지원하지 않아요"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "이 렌즈는 수동 초점을 지원하지 않아요"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "이 렌즈는 수동 화이트 밸런스를 지원하지 않아요"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "이 렌즈는 광학 손떨림 보정을 지원하지 않아요"

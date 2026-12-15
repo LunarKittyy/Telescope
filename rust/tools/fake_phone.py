@@ -456,7 +456,7 @@ class Stills:
 
 
 GROUPS = ("exposure", "wb", "focus", "zoom", "lens")
-GROUP_OF = {"auto": "exposure", "iso": "exposure", "shutter": "exposure", "exposure": "exposure", "ae_comp": "exposure",
+GROUP_OF = {"ae_lock": "exposure", "awb_lock": "wb", "af_lock": "focus", "auto": "exposure", "iso": "exposure", "shutter": "exposure", "exposure": "exposure", "ae_comp": "exposure",
             "meter_point": "exposure", "focus_mode": "focus", "focus_distance": "focus", "focus_point": "focus",
             "wb_auto": "wb", "wb_gains": "wb", "wb_kelvin": "wb", "wb_hold": "wb", "zoom": "zoom", "camera": "lens"}
 CHANGES_WAIT = 20.0
@@ -485,11 +485,10 @@ class Phone:
         self.pin = ""
         self.adb_state = None  # where fake_adb.py reads what's plugged in and which ports forward where
         self.usb_ports = {}
-        # Per control group: a revision that rises with every change, who made it (the phone's own screen or the computer) and a
-        # lock the phone's person can set; /v1/changes holds until one of them differs from what the desktop asked with
+        # Per control group: a revision that rises with every change and who made it (the phone's own screen or the computer);
+        # /v1/changes holds until a revision differs from what the desktop asked with
         self.revs = {g: 0 for g in GROUPS}
         self.origin = {g: "computer" for g in GROUPS}
-        self.locked = []
         self.changed = threading.Condition()
         self.measured = True  # false right after a lens switch, until a frame is measured: wb_hold has nothing to freeze
         # The protocol's own full example (docs/state.json), streaming H.264 at 1080p30
@@ -505,7 +504,8 @@ class Phone:
                            "phone_fps": int(fps), "camera_fps": float(fps), "bitrate": 8000000})
         self.state["cameras"] = self.state["cameras"] + [{**self.state["cameras"][0], **ULTRA_WIDE}]
         self.state.update({"wb_mode": "auto", "wb_kelvin": None, "wb_tint": None, "zoom_ratio": 1.0, "zoom_crop": 1.0, "zoom_x": 0.5,
-                           "zoom_y": 0.5, "phone_controls": True})
+                           "zoom_y": 0.5, "phone_controls": True,
+                           "ae_lock": False, "awb_lock": False, "af_lock": False})
         # Photos are plain JPEGs at the size of the picture in fake_phone_still.jpg
         for cam in self.state["cameras"]:
             cam["stills"] = {"formats": ["jpeg"], "width": 160, "height": 120, "burstMax": Stills.MAX_SHOTS}
@@ -527,6 +527,8 @@ class Phone:
     def switch_lens(self, lens_id: str):
         for cam in self.state["cameras"]:
             cam["current"] = cam["id"] == lens_id
+        # Camera2's locks end with the lens they were held on
+        self.state.update({"ae_lock": False, "awb_lock": False, "af_lock": False})
         # The new lens has no measured white balance for a moment
         self.measured = False
         timer = threading.Timer(MEASURE_AFTER, setattr, (self, "measured", True))
@@ -534,24 +536,15 @@ class Phone:
         timer.start()
 
     def snapshot(self) -> dict:
-        """What /v1/state answers: the settings, with the groups' revisions, origins and locks."""
+        """What /v1/state answers: the settings, with the groups' revisions and origins."""
         with self.changed:
-            return {**self.state, "revs": dict(self.revs), "origin": dict(self.origin), "locked": list(self.locked)}
+            return {**self.state, "revs": dict(self.revs), "origin": dict(self.origin)}
 
     def touch(self, group: str, origin: str):
         """A group changed: its revision rises and /v1/changes answers."""
         with self.changed:
             self.revs[group] += 1
             self.origin[group] = origin
-            self.changed.notify_all()
-
-    def lock(self, group: str, locked: bool = True):
-        """The phone's person locks a group (or lets it go): the computer's controls to it are refused meanwhile."""
-        with self.changed:
-            if locked and group not in self.locked:
-                self.locked.append(group)
-            elif not locked and group in self.locked:
-                self.locked.remove(group)
             self.changed.notify_all()
 
     def by_hand(self, **changes):
@@ -569,34 +562,32 @@ class Phone:
                 self.state[key] = value
             self.touch(GROUP_OF.get(key, "exposure"), "phone")
 
-    def changes(self, revs: list, locks: list) -> dict:
-        """GET /v1/changes: answers at once when a revision or the locks differ from the asker's, else holds up to 20 s."""
+    def changes(self, revs: list) -> dict:
+        """GET /v1/changes: answers at once when a revision differs from the asker's, else holds up to 20 s."""
         deadline = time.monotonic() + CHANGES_WAIT
         with self.changed:
             while True:
                 now = [self.revs[g] for g in GROUPS]
-                if now != revs or sorted(self.locked) != sorted(locks) or self.down:
+                if now != revs or self.down:
                     break
                 left = deadline - time.monotonic()
                 if left <= 0:
                     break
                 self.changed.wait(min(left, 0.25))
-            return {"revs": dict(self.revs), "origin": dict(self.origin), "locked": list(self.locked)}
+            return {"revs": dict(self.revs), "origin": dict(self.origin)}
 
     def control(self, body: dict) -> dict:
-        """POST /v1/control: a locked group or a stale revision is refused (HTTP 200 with ok false); a control with no rev applies."""
+        """POST /v1/control: the computer is above the phone, so nothing is refused for a group's sake; last change wins."""
         action, value = body.get("action"), body.get("value")
         group = GROUP_OF.get(action)
-        if group and group in self.locked:
-            return {"ok": False, "error": "locked", "group": group}
-        if group and "rev" in body and self.origin[group] == "phone" and int(body["rev"]) < self.revs[group]:
-            return {"ok": False, "error": "stale", "group": group, "rev": self.revs[group]}
         if action in ("ois", "torch", "black_level_lock"):
             self.state[action] = str(value) == "1"
         elif action in ("nr_mode", "edge_mode", "ae_comp", "focus_mode"):
             self.state[action] = value
         elif action == "camera":
             self.switch_lens(str(body.get("id")))
+        elif action in ("ae_lock", "awb_lock", "af_lock"):
+            self.state[action] = str(value) == "1"
         elif action == "auto":
             self.state["auto"] = True
         elif action == "exposure":
@@ -731,8 +722,7 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
                     revs = [int(n) for n in query.get("revs", [""])[0].split(",")]
                 except ValueError:
                     revs = []
-                locks = [g for g in query.get("locks", [""])[0].split(",") if g]
-                return self._json(phone.changes(revs, locks))
+                return self._json(phone.changes(revs))
             if path in ("/v1/still", "/v1/still/file") and self._port() == self.server.stream_port:
                 return self._still(path, parse_qs(urlsplit(self.path).query))
             if path == "/v1/video.h264" and phone.streaming:

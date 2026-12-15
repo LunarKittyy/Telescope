@@ -2282,6 +2282,9 @@ msgstr "Altas luces"
 msgid "Histogram"
 msgstr "Histograma"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Mantén Shift para ir más lento. Doble clic para restablecer."
 
@@ -2875,9 +2878,6 @@ msgstr ""
 msgid "Locked"
 msgstr ""
 
-msgid "Locked on the phone"
-msgstr ""
-
 msgid "Locked. Unlock it in the Streams list to change it."
 msgstr ""
 
@@ -3331,6 +3331,15 @@ msgstr "No hay ninguna tarjeta gráfica que Telescope pueda usar"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "No se configuró ninguna tecla en la configuración de atajos del entorno de escritorio"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "Sin micro"
@@ -6990,15 +6999,6 @@ msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "Este lente no tiene flash para usar como linterna"
-
-msgid "This lens has no manual exposure"
-msgstr "Este lente no tiene exposición manual"
-
-msgid "This lens has no manual focus"
-msgstr "Este lente no tiene enfoque manual"
-
-msgid "This lens has no manual white balance"
-msgstr "Este lente no tiene balance de blancos manual"
 
 msgid "This lens has no optical stabilisation"
 msgstr "Este lente no tiene estabilización óptica"
@@ -10940,6 +10940,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Esto no es un LUT .cube: no indica su tamaño."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "Este lente no tiene exposición manual"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "Este lente no tiene enfoque manual"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "Este lente no tiene balance de blancos manual"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Este lente no tiene estabilización óptica"

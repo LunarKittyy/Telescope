@@ -113,17 +113,17 @@ fn log_slider_moves_in_stops() {
 
 #[test]
 fn choice_skips_disabled_items_and_says_it_was_picked() {
-    // Manual focus is greyed out on this lens
-    let lens = json!({"id": "0", "label": "Main", "current": true, "supportsFocusPoint": true, "supportsManualFocus": false});
+    // Tap to focus is greyed out on this lens
+    let lens = json!({"id": "0", "label": "Main", "current": true, "supportsFocusPoint": false, "supportsManualFocus": true, "minFocusDistance": 5.0});
     let mut r = Rig::new(one_lens(lens, json!({})));
-    assert_eq!(r.run("camera.focus_mode", json!({"op": "next"})).as_deref(), Some("Focus mode: Tap a point"));
-    // Manual is greyed out, so it wraps round
+    assert_eq!(r.run("camera.focus_mode", json!({"op": "next"})).as_deref(), Some("Focus mode: Manual"));
+    // Wraps round to Auto
     assert_eq!(r.run("camera.focus_mode", json!({"op": "next"})).as_deref(), Some("Focus mode: Auto"));
-    assert_eq!(r.run("camera.focus_mode", json!({"op": "previous"})).as_deref(), Some("Focus mode: Tap a point"));
+    assert_eq!(r.run("camera.focus_mode", json!({"op": "previous"})).as_deref(), Some("Focus mode: Manual"));
     assert_eq!(r.run("camera.focus_mode", json!({"op": "set", "option": "Auto"})).as_deref(), Some("Focus mode: Auto"));
-    assert_eq!(r.run("camera.focus_mode", json!({"op": "set", "option": "Manual"})), None);
+    assert_eq!(r.run("camera.focus_mode", json!({"op": "set", "option": "Tap a point"})), None);
     let picked: Vec<String> = r.host.events.iter().filter_map(|e| match e { Event::FocusModePicked { mode } => Some(mode.clone()), _ => None }).collect();
-    assert_eq!(picked, ["point", "auto", "point", "auto"]);
+    assert_eq!(picked, ["manual", "auto", "manual", "auto"]);
     assert_eq!(choices(&r.action("camera.focus_mode")), FOCUS_VALUES.map(String::from), "the greyed out one is still listed");
 }
 
