@@ -10,6 +10,7 @@ pub mod balance;
 pub mod colour;
 pub mod colour_cpu;
 pub mod config;
+pub mod control_groups;
 pub mod dev_profile;
 pub mod diagnostics;
 pub mod effort;

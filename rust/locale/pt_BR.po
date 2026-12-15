@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "Anticintilação"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "Abertura"
 
@@ -432,6 +435,9 @@ msgstr "Enquadramento automático: quanto do corpo"
 
 msgid "Auto level"
 msgstr "Nível automático"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "Automático"
@@ -1917,6 +1923,9 @@ msgstr "Inverte a imagem de cima para baixo."
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "Inverta a tela de espera para que ela apareça na orientação correta em apps que espelham a câmera"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "Inverter verticalmente"
 
@@ -2282,6 +2291,9 @@ msgstr "Realces"
 msgid "Histogram"
 msgstr "Histograma"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Segure Shift para ir mais devagar. Clique duas vezes para redefinir."
 
@@ -2604,6 +2616,9 @@ msgstr "Impede que o nível de preto mude conforme a luz muda."
 
 msgid "Keep the phone's flash on as a light."
 msgstr "Mantém o flash do celular aceso como lanterna."
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "Mantenha o atalho funcionando quando outro app estiver em primeiro plano"
@@ -3328,6 +3343,15 @@ msgstr "Nenhuma placa de vídeo compatível com o Telescope"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Nenhuma tecla definida nas configurações de atalhos do ambiente de desktop"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "Sem microfone"
@@ -6982,20 +7006,20 @@ msgstr "Esta lente não consegue focar em um ponto"
 msgid "This lens can't meter on a point."
 msgstr "Esta lente não consegue medir em um ponto."
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "Esta lente não tem flash para usar como lanterna"
-
-msgid "This lens has no manual exposure"
-msgstr "Esta lente não tem exposição manual"
-
-msgid "This lens has no manual focus"
-msgstr "Esta lente não tem foco manual"
-
-msgid "This lens has no manual white balance"
-msgstr "Esta lente não tem balanço de branco manual"
 
 msgid "This lens has no optical stabilisation"
 msgstr "Esta lente não tem estabilização óptica"
@@ -7218,6 +7242,12 @@ msgstr "Ligar a câmera do celular novamente."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Desliga a câmera do celular e continua transmitindo o microfone."
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""
@@ -10937,6 +10967,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Este não é um LUT .cube: ele não informa seu tamanho."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "Esta lente não tem exposição manual"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "Esta lente não tem foco manual"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "Esta lente não tem balanço de branco manual"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Esta lente não tem estabilização óptica"

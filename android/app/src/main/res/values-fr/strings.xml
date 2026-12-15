@@ -4,7 +4,6 @@
     <string name="preview_button">Aperçu</string>
     <string name="close_preview">Fermer l\'aperçu</string>
     <string name="black_screen_button">Écran noir</string>
-    <string name="black_screen_description">Rendre l\'écran noir pendant que la caméra fonctionne toujours</string>
     <string name="black_screen_hint">Touchez deux fois pour réactiver</string>
     <string name="update_available">Mise à jour disponible</string>
     <string name="update_failed_title">La mise à jour n\'a pas abouti</string>

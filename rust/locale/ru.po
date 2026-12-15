@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "Подавление мерцания"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "Диафрагма"
 
@@ -433,6 +436,9 @@ msgstr "Автокадрирование: крупность плана"
 
 msgid "Auto level"
 msgstr "Автоуровень"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "Автоматически"
@@ -1920,6 +1926,9 @@ msgstr "Перевернуть картинку по вертикали."
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "Перевернуть экран ожидания, чтобы он правильно отображался в приложениях, отражающих камеру"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "Отразить по вертикали"
 
@@ -2285,6 +2294,9 @@ msgstr "Света"
 msgid "Histogram"
 msgstr "Гистограмма"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Удерживай Shift для точной настройки. Двойной щелчок — сброс."
 
@@ -2610,6 +2622,9 @@ msgstr "Не давать уровню черного меняться при и
 
 msgid "Keep the phone's flash on as a light."
 msgstr "Держать вспышку телефона включенной для подсветки."
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "Горячая клавиша продолжит работать, даже если поверх открыто другое приложение"
@@ -3337,6 +3352,15 @@ msgstr "Нет видеокарты, подходящей для Telescope"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Клавиша не назначена в настройках графического окружения"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "Без микрофона"
@@ -7000,20 +7024,20 @@ msgstr "Этот объектив не поддерживает фокусиро
 msgid "This lens can't meter on a point."
 msgstr "Этот объектив не поддерживает точечный замер."
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "У этого объектива нет вспышки для использования в качестве фонарика"
-
-msgid "This lens has no manual exposure"
-msgstr "У этого объектива нет ручной экспозиции"
-
-msgid "This lens has no manual focus"
-msgstr "У этого объектива нет ручного фокуса"
-
-msgid "This lens has no manual white balance"
-msgstr "У этого объектива нет ручного баланса белого"
 
 msgid "This lens has no optical stabilisation"
 msgstr "У этого объектива нет оптической стабилизации"
@@ -7236,6 +7260,12 @@ msgstr "Включить камеру телефона обратно."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Выключить камеру телефона и продолжить транслировать его микрофон."
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""
@@ -10964,6 +10994,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Это не LUT-файл .cube: в нем не указан размер."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "У этого объектива нет ручной экспозиции"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "У этого объектива нет ручного фокуса"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "У этого объектива нет ручного баланса белого"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "У этого объектива нет оптической стабилизации"

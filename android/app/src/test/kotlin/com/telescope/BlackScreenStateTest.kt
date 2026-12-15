@@ -38,7 +38,7 @@ class BlackScreenStateTest {
     }
 
     @Test
-    fun `touches just after waking are guarded, later ones are not`() {
+    fun `touches just after a double tap woke it are guarded, after Back or later ones are not`() {
         val state = BlackScreenState()
         assertFalse(state.justWoke(0))
         state.enter()
@@ -46,23 +46,11 @@ class BlackScreenStateTest {
         state.tap(1100)
         assertTrue(state.justWoke(1100 + BlackScreenState.WAKE_GUARD_MS - 1))
         assertFalse(state.justWoke(1100 + BlackScreenState.WAKE_GUARD_MS))
-    }
 
-    @Test
-    fun `leaving by Back or a stopped stream doesn't guard the next touch`() {
-        val state = BlackScreenState()
-        state.enter()
-        state.leave()
-        assertFalse(state.justWoke(10))
-    }
-
-    @Test
-    fun `only a stream that ended wakes the screen`() {
-        val state = BlackScreenState()
-        assertFalse(state.shouldLeave(streaming = false, busy = false))
-        state.enter()
-        assertFalse(state.shouldLeave(streaming = true, busy = false))
-        assertFalse(state.shouldLeave(streaming = false, busy = true))
-        assertTrue(state.shouldLeave(streaming = false, busy = false))
+        // Back (or anything else that calls leave) isn't a double tap, so the touch after it goes through
+        val byBack = BlackScreenState()
+        byBack.enter()
+        byBack.leave()
+        assertFalse(byBack.justWoke(10))
     }
 }

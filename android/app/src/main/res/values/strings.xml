@@ -12,7 +12,7 @@
     <string name="close_preview">Close preview</string>
     <!-- The header button next to Preview that turns the screen black while streaming, kept short -->
     <string name="black_screen_button">Black screen</string>
-    <string name="black_screen_description">Turn the screen black while the camera is still running</string>
+    <string name="black_screen_description">Turn the screen black without stopping the stream</string>
     <!-- Shown on the black screen for a few seconds, then it fades -->
     <string name="black_screen_hint">Double tap to wake</string>
 
@@ -262,4 +262,57 @@
     <string name="notif_stop_waiting">Stop waiting</string>
     <string name="computer_version_title">Computer connection</string>
     <string name="computer_version_different">%1$s and this phone have different app versions (%2$s and %3$s).</string>
+
+    <!-- Preview's camera controls while a stream runs. Values keep their numbers; these are the words around them. -->
+    <string name="preview_ev">Exposure compensation</string>
+    <string name="preview_iso">ISO</string>
+    <string name="preview_shutter">Shutter speed</string>
+    <string name="preview_wb">White balance</string>
+    <string name="preview_focus">Focus</string>
+    <string name="preview_zoom">Zoom</string>
+    <!-- The letters on the row's buttons for shutter speed and white balance (ISO's is its name above) and on the auto button -->
+    <string name="preview_shutter_short">S</string>
+    <string name="preview_wb_short">WB</string>
+    <string name="preview_auto_letter">A</string>
+    <!-- A control's value while the camera sets it itself -->
+    <string name="preview_auto">Auto</string>
+    <!-- Under the A button when auto is off: set by hand, or held where it was on a lens that can't be set by hand -->
+    <string name="preview_manual">Manual</string>
+    <string name="preview_hold">Hold</string>
+    <!-- Focus in the row: automatic or manual, as camera apps write it -->
+    <string name="preview_af">AF</string>
+    <string name="preview_mf">MF</string>
+    <!-- The near end of the focus ruler; the far end is the infinity sign -->
+    <string name="preview_near">Near</string>
+    <!-- How the dials write a value with its unit; the number inside is already in the language's digits and decimal mark -->
+    <string name="preview_shutter_fraction">1/%1$s</string>
+    <string name="preview_shutter_seconds">%1$ss</string>
+    <string name="preview_kelvin">%1$sK</string>
+    <string name="preview_metres">%1$s m</string>
+    <string name="preview_zoom_times">%1$s×</string>
+    <!-- A lens's 35 mm focal length on the zoom arc -->
+    <string name="preview_zoom_mm">%1$d mm</string>
+    <!-- A short note when the computer changes a control -->
+    <string name="preview_set_exposure">Exposure set on the computer</string>
+    <string name="preview_set_wb">White balance set on the computer</string>
+    <string name="preview_set_focus">Focus set on the computer</string>
+    <string name="preview_set_zoom">Zoom set on the computer</string>
+    <string name="preview_set_lens">Lens changed on the computer</string>
+    <!-- The controls are off because the computer runs an older Telescope -->
+    <string name="preview_update_computer">Update Telescope on the computer</string>
+    <!-- The cog's settings -->
+    <string name="preview_settings">Preview settings</string>
+    <string name="preview_peaking">Peaking</string>
+    <string name="preview_magnify">Magnify while focusing</string>
+    <string name="preview_guides">Guides</string>
+    <string name="preview_level">Level</string>
+    <string name="preview_zebras">Zebras</string>
+    <!-- Which hand holds the phone: the ruler's dial goes under that thumb -->
+    <string name="preview_hand">Hand</string>
+    <string name="preview_hand_left">Left</string>
+    <string name="preview_hand_right">Right</string>
+    <!-- Show the whole picture, or fill the screen and crop -->
+    <string name="preview_picture">Picture</string>
+    <string name="preview_fit">Fit</string>
+    <string name="preview_fill">Fill</string>
 </resources>

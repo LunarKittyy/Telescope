@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "防闪烁"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "光圈"
 
@@ -431,6 +434,9 @@ msgstr "自动构图：包含你的多少部分"
 
 msgid "Auto level"
 msgstr "自动电平"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "自动"
@@ -1914,6 +1920,9 @@ msgstr "上下翻转画面。"
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "翻转等待画面，使其在镜像相机的应用中正常显示"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "垂直翻转"
 
@@ -2279,6 +2288,9 @@ msgstr "高光"
 msgid "Histogram"
 msgstr "直方图"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "按住 Shift 键可微调。双击重置。"
 
@@ -2598,6 +2610,9 @@ msgstr "防止黑电平随光线变化而浮动。"
 
 msgid "Keep the phone's flash on as a light."
 msgstr "使手机闪光灯常亮以充当补光灯。"
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "在其他应用处于前台时仍保持快捷键有效"
@@ -3319,6 +3334,15 @@ msgstr "未找到 Telescope 可用的显卡"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "未在桌面环境的快捷键设置中设置按键"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "无麦克风"
@@ -6964,20 +6988,20 @@ msgstr "此镜头不支持定点对焦"
 msgid "This lens can't meter on a point."
 msgstr "此镜头无法按点测光。"
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "此镜头没有可用作手电筒的闪光灯"
-
-msgid "This lens has no manual exposure"
-msgstr "此镜头不支持手动曝光"
-
-msgid "This lens has no manual focus"
-msgstr "此镜头不支持手动对焦"
-
-msgid "This lens has no manual white balance"
-msgstr "此镜头不支持手动白平衡"
 
 msgid "This lens has no optical stabilisation"
 msgstr "此镜头不支持光学防抖"
@@ -7200,6 +7224,12 @@ msgstr "重新开启手机相机。"
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "关闭手机相机，仅继续串流麦克风。"
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""
@@ -10910,6 +10940,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "这不是 .cube LUT 文件：未指明其尺寸。"
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "此镜头不支持手动曝光"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "此镜头不支持手动对焦"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "此镜头不支持手动白平衡"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "此镜头不支持光学防抖"

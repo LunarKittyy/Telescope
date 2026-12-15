@@ -58,6 +58,7 @@ pub enum Report {
     State { source_id: String, session_id: u64, state: Value },
     /// A poll's answer (host.request_phone_state).
     Polled { source_id: String, session_id: u64, state: Value },
+    ControlRefused { source_id: String, session_id: u64, action: String, error: String },
     RecoveryProbed { source_id: String, session_id: u64, generation: u64, resolution: Resolution },
     VersionChecked { source_id: String, session_id: u64, phone: PairedPhone, version: String },
     /// recovery moved the stream to a new route: its session there.
@@ -127,7 +128,7 @@ pub fn on_phone_state(host: &dyn SourceHost, source: &SourceRef, state: &Value) 
     } else {
         host.clear_issue(&key);
     }
-    show_heat(host, source, state);
+    show_heat(host, source, session.id, state);
     let toggle = truthy(state, "camera_toggle");
     source.state.borrow_mut().camera_toggle = Some(toggle);
     if !toggle {
@@ -144,7 +145,10 @@ pub fn on_phone_state(host: &dyn SourceHost, source: &SourceRef, state: &Value) 
 }
 
 /// Says so while the phone streams a smaller picture than asked because it's critically hot.
-pub fn show_heat(host: &dyn SourceHost, source: &SourceRef, state: &Value) {
+pub fn show_heat(host: &dyn SourceHost, source: &SourceRef, session_id: u64, state: &Value) {
+    if !source.accept_heat(session_id, state) {
+        return;
+    }
     let heat_key = format!("heat:{}", source.id_str());
     match heat_text(state) {
         Some(text) => {
@@ -371,6 +375,11 @@ impl Client for PhoneClient {
             c.send(body);
         }
     }
+    fn note_state(&self, state: &Value) {
+        if let Some(c) = &self.0 {
+            c.note_state(state);
+        }
+    }
 }
 
 /// A plugin source's control client.
@@ -512,6 +521,7 @@ pub struct PhoneKind {
     rates_timer: slint::Timer,
     heat_check_busy: Arc<AtomicBool>,
     alive_busy: Arc<AtomicBool>,
+    /// The session the phone's own control changes are reported for.
     /// The window's hooks the timers call: park(source id), unreachable(source id), probe(source id), heat(source id).
     pub on_timer: TimerHook,
 }
@@ -1012,11 +1022,24 @@ impl SourceKind for PhoneKind {
     fn started(&self, _source: &Source, session_id: u64) {
         let Some(controls) = self.session().and_then(|s| s.controls()) else { return };
         let (post, sid) = (self.post.clone(), self.sid());
+        let watched = controls.clone();
         let _ = std::thread::Builder::new().name("state-fetch".into()).spawn(move || {
             fetch_state(&*controls, std::thread::sleep, true, |state| post(Report::State { source_id: sid.clone(), session_id, state }));
         });
         let (cb, sid) = (self.on_timer.clone(), self.sid());
         self.heat_timer.start(slint::TimerMode::Repeated, HEAT_CHECK, move || cb("heat", &sid));
+        // Route handovers retain the session id, so a report can keep the id of the run that started the watcher.
+        let (post, sid) = (self.post.clone(), self.sid());
+        watched.watch_changes(Box::new(move |state| {
+            let source_id = sid.clone();
+            if let Some(refusal) = state.get(telescope_core::control_groups::REFUSED) {
+                if let (Some(action), Some(error)) = (refusal["action"].as_str(), refusal["error"].as_str()) {
+                    post(Report::ControlRefused { source_id, session_id, action: action.into(), error: error.into() });
+                }
+            } else {
+                post(Report::Polled { source_id, session_id, state });
+            }
+        }));
     }
 
     fn fetch_state(&self, _source: &Source, session_id: u64) {

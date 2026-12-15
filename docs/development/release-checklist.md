@@ -130,6 +130,18 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] With Point focus, clicking a near and a far object in the preview focuses each (with and without zoom, flip and rotation), exposure follows the point in auto and Auto returns to continuous. The pop-out works the same.
 - [ ] With Presets, switching between two presets while streaming changes lens, exposure, WB, zoom and fps together. A second phone doesn't see the first one's presets.
 
+### Phone camera controls
+
+<!-- due: android/app/src/main/kotlin/com/telescope/AeHandoff.kt android/app/src/main/kotlin/com/telescope/CameraControls.kt android/app/src/main/kotlin/com/telescope/CogPanel.kt android/app/src/main/kotlin/com/telescope/ControlScales.kt android/app/src/main/kotlin/com/telescope/ControlViews.kt android/app/src/main/kotlin/com/telescope/DeviceOrientation.kt android/app/src/main/kotlin/com/telescope/FakeCameraControls.kt android/app/src/main/kotlin/com/telescope/LensZoom.kt android/app/src/main/kotlin/com/telescope/OverlayGeometry.kt android/app/src/main/kotlin/com/telescope/PhoneCameraControls.kt android/app/src/main/kotlin/com/telescope/PhoneControls.kt android/app/src/main/kotlin/com/telescope/PreviewControlsView.kt android/app/src/main/kotlin/com/telescope/PreviewLayoutRules.kt android/app/src/main/kotlin/com/telescope/PreviewLook.kt android/app/src/main/kotlin/com/telescope/PreviewOptions.kt android/app/src/main/kotlin/com/telescope/PreviewOverlayView.kt android/app/src/main/kotlin/com/telescope/PreviewPass.kt android/app/src/main/kotlin/com/telescope/PreviewPassHost.kt android/app/src/main/kotlin/com/telescope/ZoomViews.kt rust/tools/test_fake_controls.py rust/crates/effects/src/transforms.rs -->
+
+- [ ] On a real phone, tapping to focus and switching A off on any control never flashes the picture dark, also with Peaking on.
+- [ ] In a dim room, switching A off for exposure keeps the picture as bright as it was. If the camera never reports a locked frame, A off still takes effect as Hold and the picture doesn't move. With the phone set to a language that writes a decimal comma, the dials show it.
+- [ ] Tap to focus lands where you tapped with the phone held upright and sideways. Nothing moves while focus is off auto.
+- [ ] Peaking sits on what's sharp and Magnify eases in while a finger is on the focus ruler and out again when it lifts. Zebras show on a bright window.
+- [ ] The level reads level on a table and turns green when the phone is level.
+- [ ] With Transforms set to Flip upside down and then Any way, turning the phone changes the picture on the desktop to match.
+- [ ] A lens switched on the phone shows on the desktop. A change made on the desktop shows on the phone with its toast.
+
 ### Photos
 
 <!-- due: android/app/src/main/kotlin/com/telescope/StillCapture.kt android/app/src/main/kotlin/com/telescope/StillCatalog.kt android/app/src/main/kotlin/com/telescope/StillJobs.kt android/app/src/main/kotlin/com/telescope/StillOptions.kt android/app/src/main/kotlin/com/telescope/StillRebuild.kt android/app/src/main/kotlin/com/telescope/CameraSessionController.kt android/app/src/main/kotlin/com/telescope/PreviewRecovery.kt android/app/src/main/kotlin/com/telescope/MjpegServer.kt rust/crates/effects/src/photos.rs rust/tools/fake_phone_still.jpg rust/tools/test_fake_still.py -->
@@ -173,7 +185,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] With a phone in the background (screen off, **Wait for my computer** on), turn the camera off and on again. It resumes and if another app holds the camera it remains off with a banner explaining why.
 - [ ] With the wait screen, a chosen image and a GIF reach apps and Mirror flips them. Starting and stopping a stream while a call has the camera open leaves the call showing the picture.
 - [ ] Tray minimise and restore work.
-- [ ] For the phone app's Black screen, tap it next to Preview while streaming. The screen goes pure black at the lowest brightness without the status and nav bars and the stream doesn't stutter going in or out. One tap shows the hint, a double tap or Back shows the app again and the brightness returns. Stopping the stream from the computer, the power button or the Home button also show the app again.
+- [ ] For the phone app's Black screen, tap it next to Preview while streaming and once with no stream. The screen goes pure black at the lowest brightness without the status and nav bars and the stream doesn't stutter going in or out. One tap shows the hint, a double tap or Back shows the app again and the brightness returns. Starting or stopping the stream from the computer leaves it black. The power button and the Home button leave it black too: the app is still black with the hint showing when you return, and only a double tap or Back shows it.
 
 ### Browser camera
 

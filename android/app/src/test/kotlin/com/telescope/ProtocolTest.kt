@@ -20,4 +20,10 @@ class ProtocolTest {
         assertFalse(json.contains("camera_off"))  // false is the default, left out like the rest
         assertTrue(Json.encodeToString(V1State.serializer(), state(cameraOff = true)).contains("\"camera_off\":true"))
     }
+
+    @Test
+    fun `orientation 0 is always encoded in V1State so desktop auto-rotate sees upright`() {
+        val upright = state(cameraOff = false).copy(orientation = 0)
+        assertTrue(Json.encodeToString(V1State.serializer(), upright).contains("\"orientation\":0"))
+    }
 }

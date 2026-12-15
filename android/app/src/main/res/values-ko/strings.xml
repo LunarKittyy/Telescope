@@ -4,7 +4,6 @@
     <string name="preview_button">미리보기</string>
     <string name="close_preview">미리보기 닫기</string>
     <string name="black_screen_button">화면 끄기</string>
-    <string name="black_screen_description">카메라가 계속 작동하는 동안 화면을 검게 표시해요</string>
     <string name="black_screen_hint">두 번 탭하여 화면 켜기</string>
     <string name="update_available">업데이트 사용 가능</string>
     <string name="update_failed_title">업데이트를 완료하지 못했어요</string>

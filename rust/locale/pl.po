@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "Redukcja migotania"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "Przysłona"
 
@@ -433,6 +436,9 @@ msgstr "Automatyczne kadrowanie: wielkość sylwetki"
 
 msgid "Auto level"
 msgstr "Automatyczny poziom"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "Automatycznie"
@@ -1920,6 +1926,9 @@ msgstr "Odbij obraz w pionie."
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "Odwróć ekran oczekiwania, aby wyświetlał się poprawnie w aplikacjach odbijających obraz z kamery"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "Odwróć w pionie"
 
@@ -2285,6 +2294,9 @@ msgstr "Światła"
 msgid "Histogram"
 msgstr "Histogram"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Przytrzymaj Shift, by przesuwać wolniej. Kliknij dwukrotnie, by zresetować."
 
@@ -2610,6 +2622,9 @@ msgstr "Nie zmieniaj poziomu czerni przy zmianach oświetlenia."
 
 msgid "Keep the phone's flash on as a light."
 msgstr "Utrzymuj włączoną lampę błyskową telefonu jako oświetlenie."
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "Nie wyłączaj działania skrótu, gdy inna aplikacja jest na pierwszym planie"
@@ -3337,6 +3352,15 @@ msgstr "Brak karty graficznej obsługiwanej przez program Telescope"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Nie ustawiono klawisza w ustawieniach skrótów środowiska graficznego"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "Brak mikrofonu"
@@ -7000,20 +7024,20 @@ msgstr "Ten obiektyw nie może ustawić ostrości w punkcie"
 msgid "This lens can't meter on a point."
 msgstr "Ten obiektyw nie obsługuje punktowego pomiaru światła."
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "Ten obiektyw nie ma lampy błyskowej do użycia jako latarka"
-
-msgid "This lens has no manual exposure"
-msgstr "Ten obiektyw nie obsługuje ręcznej ekspozycji"
-
-msgid "This lens has no manual focus"
-msgstr "Ten obiektyw nie obsługuje ręcznej ostrości"
-
-msgid "This lens has no manual white balance"
-msgstr "Ten obiektyw nie obsługuje ręcznego balansu bieli"
 
 msgid "This lens has no optical stabilisation"
 msgstr "Ten obiektyw nie ma optycznej stabilizacji obrazu"
@@ -7236,6 +7260,12 @@ msgstr "Włącz ponownie kamerę telefonu."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Wyłącz aparat telefonu i przesyłaj strumieniowo tylko dźwięk z mikrofonu."
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""
@@ -10964,6 +10994,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "To nie jest plik LUT .cube: brak informacji o rozmiarze."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "Ten obiektyw nie obsługuje ręcznej ekspozycji"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "Ten obiektyw nie obsługuje ręcznej ostrości"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "Ten obiektyw nie obsługuje ręcznego balansu bieli"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Ten obiektyw nie ma optycznej stabilizacji"

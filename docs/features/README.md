@@ -1,4 +1,4 @@
-<!-- covers: docs/features/camera.md docs/features/picture.md docs/features/effects.md docs/features/sources.md docs/features/output.md docs/features/connection.md docs/features/app.md; checked: 88de924b5 -->
+<!-- covers: docs/features/phone-controls.md docs/features/camera.md docs/features/picture.md docs/features/effects.md docs/features/sources.md docs/features/output.md docs/features/connection.md docs/features/app.md; checked: 88de924b5 -->
 # Features
 
 Telescope streams your phone's camera to your computer, where it shows up as a virtual webcam that Discord, Zoom, OBS and any other app can pick. This page is a tour of what it can do. Each feature has a few plain lines here and a link to the page with every setting and the small print.
@@ -18,6 +18,10 @@ Most of the desktop app is plugins. A feature marked optional is switched on und
 ### Camera control
 
 Pick between the phone's real wide, main and telephoto lenses and set ISO, shutter speed, brightness, white balance and focus yourself, like the Pro mode in a camera app. Anything the current lens can't do is greyed out. Details in [Camera and quality](camera.md#camera-control).
+
+### Camera controls on the phone
+
+The person holding the phone can set zoom, focus, exposure and white balance from Preview, with peaking, zebras, guides and a level to help. The computer follows what they change and can still override it. It also turns the picture when the phone is turned, if you choose. Details in [Camera controls on the phone](phone-controls.md).
 
 ### Stream transforms
 

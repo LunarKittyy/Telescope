@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "Antikedip"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "Bukaan"
 
@@ -431,6 +434,9 @@ msgstr "Pembingkaian otomatis: porsi tubuh"
 
 msgid "Auto level"
 msgstr "Level otomatis"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "Otomatis"
@@ -1914,6 +1920,9 @@ msgstr "Balik gambar dari atas ke bawah."
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "Balik layar tunggu agar ditampilkan ke arah yang benar di aplikasi yang mencerminkan kamera"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "Balik vertikal"
 
@@ -2279,6 +2288,9 @@ msgstr "Highlight"
 msgid "Histogram"
 msgstr "Histogram"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Tahan Shift untuk lebih pelan. Klik dua kali untuk mereset."
 
@@ -2598,6 +2610,9 @@ msgstr "Jaga tingkat warna hitam agar tidak berubah saat cahaya berubah."
 
 msgid "Keep the phone's flash on as a light."
 msgstr "Nyalakan terus lampu kilat ponsel sebagai penerangan."
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "Pertahankan pintasan tetap berfungsi saat aplikasi lain berada di depan"
@@ -3319,6 +3334,15 @@ msgstr "Tidak ada kartu grafis yang dapat digunakan Telescope"
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Belum ada tombol yang diatur di pengaturan pintasan lingkungan desktop"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
 
 msgid "No mic"
 msgstr "Tanpa mikrofon"
@@ -6964,20 +6988,20 @@ msgstr "Lensa ini tidak dapat fokus pada titik"
 msgid "This lens can't meter on a point."
 msgstr "Lensa ini tidak dapat mengukur pada satu titik."
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "Lensa ini tidak memiliki lampu kilat untuk digunakan sebagai lampu senter"
-
-msgid "This lens has no manual exposure"
-msgstr "Lensa ini tidak memiliki eksposur manual"
-
-msgid "This lens has no manual focus"
-msgstr "Lensa ini tidak memiliki fokus manual"
-
-msgid "This lens has no manual white balance"
-msgstr "Lensa ini tidak memiliki white balance manual"
 
 msgid "This lens has no optical stabilisation"
 msgstr "Lensa ini tidak memiliki stabilisasi optik"
@@ -7200,6 +7224,12 @@ msgstr "Aktifkan kembali kamera ponsel."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Matikan kamera ponsel dan tetap streaming mikrofonnya."
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""
@@ -10910,6 +10940,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Ini bukan LUT .cube: ukurannya tidak tercantum."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "Lensa ini tidak memiliki eksposur manual"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "Lensa ini tidak memiliki fokus manual"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "Lensa ini tidak memiliki white balance manual"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Lensa ini tidak memiliki stabilisasi optik"

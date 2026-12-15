@@ -1,0 +1,615 @@
+package com.telescope
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Shader
+import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.widget.TextView
+import androidx.core.graphics.ColorUtils
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Preview's controls over the picture: the row (EV, ISO, S, WB, focus) on a soft fade, the ruler a control opens
+ * with its A button, the zoom pill and its arc, the toast for the computer's changes, the cog and its panel.
+ * Without a stream ([controls] null) only the cog shows. The layout never moves when the phone turns: icons and
+ * text turn in place while the hand-dependent pieces glide to their side.
+ */
+@SuppressLint("ViewConstructor")
+class PreviewControlsView(
+    context: Context,
+    private val controls: CameraControls?,
+    private val options: PreviewOptions,
+    aspectLabels: List<String>,
+    aspectPick: () -> Int,
+    onAspect: (Int) -> Unit,
+    onClosePreview: () -> Unit,
+) : ViewGroup(context) {
+
+    private val dial = context.dialFormat()
+
+    /** A tap on the picture at a point in this view; true when it focused there. */
+    var onTapFocus: (Float, Float) -> Boolean = { _, _ -> false }
+    /** A finger went down on (true) or left (false) the focus ruler: Magnify follows it. */
+    var onFocusHeld: (Boolean) -> Unit = {}
+
+    private val ink = Ink(context)
+    private val d = ink.d
+    private val streaming = controls != null
+
+    private val cells = CameraControl.entries.associateWith { c ->
+        when (c) {
+            CameraControl.EV -> ControlCell(context, ink, context.lineIcon(R.drawable.ic_ev), null)
+            CameraControl.ISO -> ControlCell(context, ink, null, context.getString(R.string.preview_iso))
+            CameraControl.SHUTTER -> ControlCell(context, ink, null, context.getString(R.string.preview_shutter_short))
+            CameraControl.WB -> ControlCell(context, ink, null, context.getString(R.string.preview_wb_short))
+            CameraControl.FOCUS -> ControlCell(context, ink, context.lineIcon(R.drawable.ic_focus), null)
+        }
+    }
+    private val cellAlpha = CameraControl.entries.associateWith { 1f }.toMutableMap()
+    private val auto = AutoButton(context, ink)
+    private val ruler = RulerView(context, ink)
+    private val pill = ZoomPill(context, ink)
+    private val arc = ZoomArc(context, ink)
+    private val toast = TextView(context)
+    private val mark = FocusMark(context, ink)
+    private val panel = CogPanel(context, ink, options, streaming, aspectLabels, aspectPick, onAspect, onClosePreview)
+
+    private var open: CameraControl? = null
+    private var openScale: RulerScale? = null
+    private var uiAngle = 0
+    private var arcOpen = false
+
+    // Every motion here is a spring a frame loop steps; a new target keeps the current speed
+    private val angle = Spring.settling(ROTATE_MS)
+    private val rulerShown = Spring.settling(SLOT_MS)
+    private val arcShown = Spring.settling(SLOT_MS)
+    private val toastShown = Spring.settling(SLOT_MS)
+    private val cogX = Spring.settling(GLIDE_MS)
+    private val autoGlide = Spring.settling(GLIDE_MS)
+    private val rulerGlide = Spring.settling(GLIDE_MS)
+    // The panel turns and moves only once it is back to the cog: an open panel closes first on a turn
+    private val panelAngle = Spring.settling(ROTATE_MS)
+    private val springs = listOf(angle, rulerShown, arcShown, toastShown, cogX, autoGlide, rulerGlide, panelAngle)
+    private val frames = Frames(this) { dt ->
+        springs.forEach { it.step(dt) }
+        apply()
+        !springs.all { it.atRest }
+    }
+    private var cogPlaced = false
+    private var cogGoal = 0f
+    private var panelFromEnd = true
+
+    private val fade = Paint()
+    private var fadeTop = 0f
+    private var fadeBottom = 0
+
+    // The soft fade under the row, darkest at the bottom edge
+    private fun gradient(top: Float, bottom: Float) = LinearGradient(0f, top, 0f, bottom,
+        intArrayOf(0, ColorUtils.setAlphaComponent(ink.scrim, 120), ColorUtils.setAlphaComponent(ink.scrim, 190)),
+        floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private var swallow = false
+    private val hideToast = Runnable { toastShown.target = 0f; animateOrSnap() }
+    // Auto's readings (ISO, shutter, white balance, focus) move with the scene: while a ruler is open they are read about 4 times a second
+    private val liveTick = object : Runnable {
+        override fun run() {
+            val c = open ?: return
+            if (controls?.reading(c)?.auto == true) refresh()
+            postDelayed(this, LIVE_MS)
+        }
+    }
+    private val closeArc = Runnable { setArc(false) }
+
+    private val listener = CameraControls.Listener { group, origin ->
+        post {
+            refresh()
+            if (origin == ControlOrigin.COMPUTER) say(toastFor(group))
+        }
+    }
+    private val optionsListener = PreviewOptions.Listener { requestLayout() }
+
+    init {
+        clipChildren = false
+        setWillNotDraw(false)
+        if (controls != null) {
+            cells.forEach { (c, cell) ->
+                cell.setOnClickListener { tapped(c) }
+                addView(cell)
+            }
+            auto.setOnClickListener { autoTapped() }
+            auto.contentDescription = context.getString(R.string.preview_auto)
+            ruler.onPick = { i -> open?.let { c -> openScale?.let { controls.set(c, it.valueAt(i)) } } }
+            // A finger that goes down on the focus ruler holds it until it lifts, even if the ruler closes under it
+            ruler.onHeld = { held ->
+                if (held && open == CameraControl.FOCUS) { focusRulerHeld = true; onFocusHeld(true) }
+                else if (!held && focusRulerHeld) { focusRulerHeld = false; onFocusHeld(false) }
+            }
+            pill.contentDescription = context.getString(R.string.preview_zoom)
+            pill.onStop = { z -> if (controls.available) controls.setZoom(z) else say(R.string.preview_update_computer) }
+            pill.onDragBegin = { if (controls.available) setArc(true) }
+            pill.onDrag = { dx -> if (arcOpen) arc.drag(dx) }
+            pill.onDragEnd = { arc.end(); removeCallbacks(closeArc); postDelayed(closeArc, ARC_LINGER_MS) }
+            arc.onZoom = { z -> controls.setZoom(z) }
+            arc.onGrab = { removeCallbacks(closeArc) }
+            arc.onRelease = { removeCallbacks(closeArc); postDelayed(closeArc, ARC_LINGER_MS) }
+            addView(arc)
+            addView(ruler)
+            addView(auto)
+            addView(pill)
+            addView(mark)
+            toast.apply {
+                setTextColor(ink.ink)
+                typeface = ink.medium
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                includeFontPadding = false
+                val h = (12 * d).roundToInt()
+                setPadding(h, (7 * d).roundToInt(), h, (7 * d).roundToInt())
+                background = GradientDrawable().apply {
+                    cornerRadius = 100 * d
+                    setColor(ColorUtils.setAlphaComponent(ink.scrim, 190))
+                }
+                alpha = 0f
+                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            addView(toast)
+            controls.addListener(listener)
+        }
+        panel.onOpenChanged = { opened -> if (opened) closeRuler() }
+        panel.onShut = { placePanel() }
+        addView(panel)
+        options.addListener(optionsListener)
+        refresh()
+        apply()
+    }
+
+    private var focusRulerHeld = false
+
+    fun release() {
+        ruler.letGo()
+        controls?.removeListener(listener)
+        options.removeListener(optionsListener)
+        removeCallbacks(hideToast)
+        removeCallbacks(closeArc)
+        removeCallbacks(liveTick)
+    }
+
+    private fun nameOf(c: CameraControl) = when (c) {
+        CameraControl.EV -> R.string.preview_ev
+        CameraControl.ISO -> R.string.preview_iso
+        CameraControl.SHUTTER -> R.string.preview_shutter
+        CameraControl.WB -> R.string.preview_wb
+        CameraControl.FOCUS -> R.string.preview_focus
+    }
+
+    private fun toastFor(group: ControlGroup) = when (group) {
+        ControlGroup.EXPOSURE -> R.string.preview_set_exposure
+        ControlGroup.WB -> R.string.preview_set_wb
+        ControlGroup.FOCUS -> R.string.preview_set_focus
+        ControlGroup.ZOOM -> R.string.preview_set_zoom
+        ControlGroup.LENS -> R.string.preview_set_lens
+    }
+
+    // --- What the controls say
+
+    private fun rowText(c: CameraControl, r: ControlReading): String = when {
+        c == CameraControl.FOCUS -> context.getString(if (r.auto) R.string.preview_af else R.string.preview_mf)
+        c == CameraControl.EV -> dial.ev(if (r.value.isNaN()) 0.0 else r.value)
+        r.auto -> context.getString(R.string.preview_auto)
+        r.value.isNaN() -> context.getString(R.string.preview_hold)
+        else -> format(c, r.value)
+    }
+
+    private fun format(c: CameraControl, v: Double): String = when (c) {
+        CameraControl.EV -> dial.ev(v)
+        CameraControl.ISO -> dial.iso(v)
+        CameraControl.SHUTTER -> dial.shutter(v)
+        CameraControl.WB -> dial.kelvin(v)
+        CameraControl.FOCUS -> dial.focus(v)
+    }
+
+    private fun refresh() {
+        val src = controls ?: return
+        val usable = src.available
+        cells.forEach { (c, cell) ->
+            val r = src.reading(c)
+            cell.value = rowText(c, r)
+            cell.open = c == open
+            cellAlpha[c] = if (usable && r.enabled) 1f else DISABLED_ALPHA
+            cell.contentDescription = context.getString(nameOf(c)) + ", " + cell.value
+        }
+        pill.reading = src.zoom()
+        if (!arcOpen) arc.reading = src.zoom()
+        apply()
+        val c = open ?: return
+        val r = src.reading(c)
+        if (!r.enabled) { closeRuler(); return }
+        val fresh = ControlScales.of(c, r, dial)
+        if (openScale?.stops != fresh.stops) {
+            openScale = fresh
+            ruler.scale = fresh
+            ruler.show(r.value, animate = false)
+        }
+        ruler.startLabel = if (c == CameraControl.FOCUS) context.getString(R.string.preview_near) else null
+        ruler.following = r.auto && c != CameraControl.EV
+        ruler.movable = r.manual && r.enabled
+        ruler.valueText = if (r.value.isNaN()) context.getString(R.string.preview_auto) else format(c, r.value)
+        ruler.show(r.value, animate = true)
+        auto.on = r.auto
+        auto.label = context.getString(when {
+            r.auto -> R.string.preview_auto
+            !r.manual -> R.string.preview_hold
+            else -> R.string.preview_manual
+        })
+    }
+
+    // --- Taps
+
+    private fun tapped(c: CameraControl) {
+        val src = controls ?: return
+        if (!src.available) { say(R.string.preview_update_computer); return }
+        if (!src.reading(c).enabled) return
+        if (arcOpen) setArc(false)
+        if (open == c) { closeRuler(); return }
+        ruler.letGo()
+        open = c
+        openScale = null
+        refresh()
+        removeCallbacks(liveTick)
+        postDelayed(liveTick, LIVE_MS)
+        rulerShown.target = 1f
+        animateOrSnap()
+    }
+
+    private fun autoTapped() {
+        val c = open ?: return
+        val src = controls ?: return
+        src.setAuto(c, !src.reading(c).auto)
+    }
+
+    private fun closeRuler() {
+        if (open == null) return
+        ruler.letGo()
+        open = null
+        removeCallbacks(liveTick)
+        cells.values.forEach { it.open = false }
+        rulerShown.target = 0f
+        animateOrSnap()
+    }
+
+    private fun setArc(show: Boolean) {
+        removeCallbacks(closeArc)
+        if (show) {
+            closeRuler()
+            arc.reading = controls?.zoom()
+            arc.begin()
+        } else {
+            arc.end()
+        }
+        arcOpen = show
+        arcShown.target = if (show) 1f else 0f
+        animateOrSnap()
+    }
+
+    private fun say(text: Int) = say(context.getString(text))
+
+    private fun say(text: String) {
+        toast.text = text
+        announceForAccessibility(text)
+        toastShown.target = 1f
+        removeCallbacks(hideToast)
+        postDelayed(hideToast, TOAST_MS)
+        requestLayout()
+        animateOrSnap()
+    }
+
+    /** Back closes what's open first; false when nothing was. */
+    fun handleBack(): Boolean = when {
+        panel.isOpen -> { panel.open(false); true }
+        arcOpen -> { setArc(false); true }
+        open != null -> { closeRuler(); true }
+        else -> false
+    }
+
+    // --- Turning with the phone
+
+    /** The way the phone is held (0, 90, 180, 270 anticlockwise); Preview itself stays portrait. */
+    fun setOrientation(orientation: Int, animate: Boolean = true) {
+        val next = UiRotation.uiAngle(orientation, uiAngle)
+        if (next == uiAngle) return
+        uiAngle = next
+        if (panel.isOpen) panel.open(false, animate)
+        angle.target = next.toFloat()
+        if (panel.isShut) panelAngle.target = next.toFloat()
+        ruler.reversed = HandLayout.rulerReversed(next)
+        arc.reversed = HandLayout.rulerReversed(next)
+        requestLayout()
+        if (animate) animateOrSnap() else { springs.forEach { it.snap(it.target) }; apply() }
+    }
+
+    private fun animateOrSnap() {
+        if (Motion.on() && isAttachedToWindow) frames.start() else { springs.forEach { it.snap(it.target) }; apply() }
+    }
+
+    // --- Layout
+
+    private fun cellCx(i: Int): Float {
+        val cellW = (width - 2 * ROW_SIDE * d) / CameraControl.entries.size
+        return ROW_SIDE * d + cellW * (i + 0.5f)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        val h = MeasureSpec.getSize(heightMeasureSpec)
+        setMeasuredDimension(w, h)
+        // Turned, the panel's height runs along the screen's width
+        val above = h - (ROW_H + RULER_H + 2 * MARGIN) * d
+        val room = if (uiAngle != 0) w.toFloat() else above
+        panel.maxHeight = (room - 2 * MARGIN * d).roundToInt()
+        panel.maxWidth = ((if (uiAngle != 0) above else w.toFloat()) - 2 * MARGIN * d).roundToInt()
+        panel.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+        if (!streaming) return
+        val cellW = ((w - 2 * ROW_SIDE * d) / CameraControl.entries.size).roundToInt()
+        cells.values.forEach { it.measure(exactly(cellW), exactly((ROW_H * d).roundToInt())) }
+        auto.measure(exactly(cellW), exactly((AutoButton.HEIGHT * d).roundToInt()))
+        val dial = (cellW * 3 + 2 * ruler.inset).roundToInt()
+        ruler.measure(exactly(dial), exactly((RulerView.HEIGHT * d).roundToInt()))
+        pill.measure(exactly(pill.wantedWidth.roundToInt()), exactly((ZoomPill.HEIGHT * d).roundToInt()))
+        arc.measure(exactly(w), exactly((ZoomArc.HEIGHT * d).roundToInt()))
+        toast.measure(MeasureSpec.makeMeasureSpec((w * 0.8f).roundToInt(), MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
+        val m = (FocusMark.SIZE * d).roundToInt()
+        mark.measure(exactly(m), exactly(m))
+    }
+
+    private fun exactly(px: Int) = MeasureSpec.makeMeasureSpec(px, MeasureSpec.EXACTLY)
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val w = r - l
+        val h = b - t
+        val hand = options.hand
+        val margin = MARGIN * d
+        val button = CogPanel.BUTTON * d
+        panelFromEnd = HandLayout.panelFromEnd(hand, uiAngle)
+        cogGoal = if (HandLayout.cogAtEnd(hand, uiAngle)) w - margin - button / 2f else margin + button / 2f
+        if (panel.isShut || !cogPlaced) placePanel()
+        panel.layout(0, 0, panel.measuredWidth, panel.measuredHeight)
+        if (!streaming) { apply(); return }
+
+        val rowBottom = h - ROW_BOTTOM * d
+        val rowTop = (rowBottom - ROW_H * d).roundToInt()
+        CameraControl.entries.forEachIndexed { i, c ->
+            val cell = cells.getValue(c)
+            val left = (cellCx(i) - cell.measuredWidth / 2f).roundToInt()
+            cell.layout(left, rowTop, left + cell.measuredWidth, rowTop + cell.measuredHeight)
+        }
+        val rulerTop = (rowTop - (ROW_GAP + RULER_H) * d).roundToInt()
+        val ticksCy = rulerTop + RulerView.TICKS_CY * d
+        val autoStart = HandLayout.autoAtStart(hand, uiAngle)
+        val autoCx = cellCx(if (autoStart) 0 else 4)
+        glide(auto, autoGlide, (autoCx - auto.measuredWidth / 2f).roundToInt(), (ticksCy - AutoButton.CIRCLE_CY * d).roundToInt())
+        val dialStart = cellCx(if (autoStart) 1 else 0) - ruler.inset
+        glide(ruler, rulerGlide, dialStart.roundToInt(), rulerTop)
+        val pillLeft = ((w - pill.measuredWidth) / 2f).roundToInt()
+        val pillTop = (ticksCy - pill.measuredHeight / 2f).roundToInt()
+        pill.layout(pillLeft, pillTop, pillLeft + pill.measuredWidth, pillTop + pill.measuredHeight)
+        arc.layout(0, h - arc.measuredHeight, w, h)
+        val toastLeft = ((w - toast.measuredWidth) / 2f).roundToInt()
+        val toastTop = (margin + (button - toast.measuredHeight) / 2f).roundToInt()
+        toast.layout(toastLeft, toastTop, toastLeft + toast.measuredWidth, toastTop + toast.measuredHeight)
+        val top = rulerTop - 48 * d
+        if (top != fadeTop || fadeBottom != h) {
+            fadeTop = top
+            fadeBottom = h
+            fade.shader = gradient(top, h.toFloat())
+        }
+        apply()
+    }
+
+    // Sends the cog to its corner and turn, gliding unless it is the first placement
+    private fun placePanel() {
+        panel.fromEnd = panelFromEnd
+        panelAngle.target = angle.target
+        if (!cogPlaced) { cogX.snap(cogGoal); panelAngle.snap(angle.target); cogPlaced = true }
+        else cogX.target = cogGoal
+        animateOrSnap()
+    }
+
+    // Lays a view out at its new place while starting it from where it was: a side swap slides instead of jumping
+    private fun glide(v: View, spring: Spring, left: Int, top: Int) {
+        val was = v.left
+        val placed = v.width > 0
+        v.layout(left, top, left + v.measuredWidth, top + v.measuredHeight)
+        if (placed && was != left) {
+            spring.snap(spring.value + (was - left))
+            spring.target = 0f
+            animateOrSnap()
+        }
+    }
+
+    // Puts every spring's value on screen
+    private fun apply() {
+        val a = angle.value
+        val turn = a / 90f
+        cells.values.forEach { it.rotation = a }
+        auto.rotation = a
+        ruler.textAngle = a
+        pill.textAngle = a
+        arc.textAngle = a
+
+        val rs = rulerShown.value.coerceIn(0f, 1f)
+        val arcs = arcShown.value.coerceIn(0f, 1f)
+        val row = 1f - arcs
+        auto.alpha = rs * row
+        ruler.alpha = rs * row
+        auto.translationX = autoGlide.value
+        ruler.translationX = rulerGlide.value
+        val lift = (1f - rs) * SLOT_LIFT * d
+        auto.translationY = lift
+        ruler.translationY = lift
+        val slot = if (rs > 0.01f && row > 0.5f) VISIBLE else INVISIBLE
+        auto.visibility = slot
+        ruler.visibility = slot
+        val usable = controls?.available != false
+        pill.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
+        pill.translationY = -rs * SLOT_LIFT * d
+        pill.visibility = if (rs < 0.99f && row > 0.5f) VISIBLE else INVISIBLE
+        cells.forEach { (c, cell) ->
+            cell.alpha = cellAlpha.getValue(c) * row
+            cell.translationY = arcs * SLOT_LIFT * d
+            cell.visibility = if (row > 0.02f) VISIBLE else INVISIBLE
+        }
+        arc.alpha = arcs
+        arc.visibility = if (arcs > 0.01f) VISIBLE else INVISIBLE
+
+        // The toast stays on the edge that's up for the person holding the phone
+        toast.alpha = toastShown.value.coerceIn(0f, 1f)
+        toast.rotation = a
+        if (toast.width > 0) {
+            val upX = if (turn >= 0f) width - MARGIN * d - toast.height / 2f else MARGIN * d + toast.height / 2f
+            val portraitX = toast.left + toast.width / 2f
+            val portraitY = toast.top + toast.height / 2f
+            val f = abs(turn).coerceIn(0f, 1f)
+            toast.translationX = (upX - portraitX) * f
+            toast.translationY = (height * 0.42f - portraitY) * f
+        }
+
+        // The panel turns about its cog, which sits in the corner the layout rules pick
+        panel.pivotX = panel.cogX
+        panel.pivotY = panel.cogY
+        panel.rotation = panelAngle.value
+        panel.translationX = cogX.value - panel.cogX
+        panel.translationY = MARGIN * d + CogPanel.BUTTON * d / 2f - panel.cogY
+        invalidate()
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        if (streaming && fade.shader != null) {
+            fade.alpha = (255 * (1f - arcShown.value.coerceIn(0f, 1f))).roundToInt()
+            canvas.drawRect(0f, fadeTop, width.toFloat(), height.toFloat(), fade)
+        }
+        super.dispatchDraw(canvas)
+    }
+
+    // --- Touches that land on nothing: close what's open, otherwise tap to focus
+
+    private val inverse = Matrix()
+    private val point = FloatArray(2)
+
+    private fun onPanel(x: Float, y: Float): Boolean {
+        panel.matrix.invert(inverse)
+        point[0] = x - panel.left
+        point[1] = y - panel.top
+        inverse.mapPoints(point)
+        return panel.hits(point[0], point[1])
+    }
+
+    // With the panel open, a touch anywhere else only closes it
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean =
+        ev.actionMasked == MotionEvent.ACTION_DOWN && panel.isOpen && !onPanel(ev.x, ev.y)
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                swallow = when {
+                    panel.isOpen -> { panel.open(false); true }
+                    arcOpen -> { setArc(false); true }
+                    open != null -> { closeRuler(); true }
+                    else -> false
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                val still = abs(event.x - downX) <= slop && abs(event.y - downY) <= slop
+                if (!swallow && streaming && still) {
+                    performClick()
+                    if (onTapFocus(event.x, event.y)) mark.showAt(event.x, event.y)
+                }
+            }
+        }
+        // Only a stream's picture takes taps; standalone Preview lets them through except to close the panel
+        return streaming || swallow
+    }
+
+    override fun performClick(): Boolean = super.performClick()
+
+    // --- The states, for screenshots in debug builds
+
+    internal fun demo(state: String) {
+        when {
+            state.startsWith("ruler:") -> CameraControl.entries.firstOrNull { it.name == state.removePrefix("ruler:") }?.let { tapped(it) }
+            state == "arc" -> { setArc(true); arc.drag(-60 * d) }
+            state == "panel" -> panel.open(true)
+            state == "toast" -> say(R.string.preview_set_exposure)
+            state == "unavailable" -> say(R.string.preview_update_computer)
+        }
+    }
+
+    companion object {
+        private const val ROTATE_MS = 320
+        private const val SLOT_MS = 200
+        private const val GLIDE_MS = 280
+        private const val TOAST_MS = 2500L
+        private const val LIVE_MS = 250L
+        private const val ARC_LINGER_MS = 1200L
+        private const val DISABLED_ALPHA = 0.4f
+        private const val ROW_H = 60f
+        private const val ROW_BOTTOM = 12f
+        private const val ROW_SIDE = 8f
+        private const val ROW_GAP = 6f
+        private const val RULER_H = RulerView.HEIGHT
+        private const val MARGIN = 16f
+        private const val SLOT_LIFT = 8f
+    }
+}
+
+/** Where a tap focused: a thin cross that fades in, waits a moment and fades out. */
+@SuppressLint("ViewConstructor")
+internal class FocusMark(context: Context, private val ink: Ink) : View(context) {
+    private val pen = ink.stroke(1.5f)
+    private val shown = Spring.settling(120)
+    private val frames = Frames(this) { dt -> shown.step(dt); alpha = shown.value; !shown.atRest }
+    private val hide = Runnable {
+        shown.settleIn(300)
+        shown.target = 0f
+        if (Motion.on()) frames.start() else { shown.snap(0f); alpha = 0f }
+    }
+
+    init {
+        alpha = 0f
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    fun showAt(x: Float, y: Float) {
+        val l = (x - measuredWidth / 2f).roundToInt()
+        val t = (y - measuredHeight / 2f).roundToInt()
+        layout(l, t, l + measuredWidth, t + measuredHeight)
+        removeCallbacks(hide)
+        shown.settleIn(120)
+        shown.target = 1f
+        if (Motion.on()) frames.start() else { shown.snap(1f); alpha = 1f }
+        postDelayed(hide, 900)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        pen.color = ink.ink
+        val c = width / 2f
+        val arm = 12 * ink.d
+        canvas.drawLine(c - arm, c, c + arm, c, pen)
+        canvas.drawLine(c, c - arm, c, c + arm, pen)
+    }
+
+    companion object { const val SIZE = 40f }
+}

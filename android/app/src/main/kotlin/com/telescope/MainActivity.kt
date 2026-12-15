@@ -202,6 +202,7 @@ class MainActivity : LookActivity() {
 
     override fun onResume() {
         super.onResume()
+        blackScreen.resume()
         checkPermissions()
         Updater.maybeCheck(this)
         val waiting = pendingUpdate
@@ -273,8 +274,6 @@ class MainActivity : LookActivity() {
         blackScreen.swallow(ev) || super.dispatchTouchEvent(ev)
 
     override fun onStop() {
-        // Coming back (or the power button turning the screen on again) shows the app, not a black screen nobody remembers
-        blackScreen.leave()
         setupPrefs().unregisterOnSharedPreferenceChangeListener(setupPrefsListener)
         StreamPrefs.unregister(this, streamPrefsListener)
         uiHandler.removeCallbacks(statusPoller)
@@ -726,8 +725,6 @@ class MainActivity : LookActivity() {
         btnToggle.visibility = if (streaming || busy) View.VISIBLE else View.GONE
         btnToggle.isEnabled = streaming || (busy && service != null)
         btnToggle.setText(if (busy) R.string.cancel else R.string.stop_streaming)
-        btnBlackScreen.visibility = if (streaming) View.VISIBLE else View.GONE
-        blackScreen.onStreamState(streaming, busy)
         if (streaming) {
             // The camera stays on while the computer reconnects; say so rather than claim it's getting video.
             val viewed = service?.hasViewer == true

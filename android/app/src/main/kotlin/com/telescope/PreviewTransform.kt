@@ -27,4 +27,31 @@ object PreviewTransform {
         val scale = if (cover) maxOf(fitW, fitH) else minOf(fitW, fitH)
         return Result(picW * scale / viewW, picH * scale / viewH, rotationFor(displayDegrees))
     }
+
+    /**
+     * A point (0..1) of the upright picture as a point of the camera's own frame, which is what focus and metering take: the
+     * buffer is the picture turned [sensorOrientation] clockwise. Neither is mirrored, front camera or not.
+     */
+    fun toFrame(u: Float, v: Float, sensorOrientation: Int): Pair<Float, Float> = when (((sensorOrientation % 360) + 360) % 360) {
+        90 -> v to 1f - u
+        180 -> 1f - u to 1f - v
+        270 -> 1f - v to u
+        else -> u to v
+    }
+
+    /** A touch at [x], [y] in the view as a point (0..1) in the picture, undoing [r]; null on the black bars. */
+    fun toPicture(x: Float, y: Float, viewW: Float, viewH: Float, r: Result): Pair<Float, Float>? {
+        if (viewW <= 0f || viewH <= 0f || r.scaleX == 0f || r.scaleY == 0f) return null
+        val cx = viewW / 2f
+        val cy = viewH / 2f
+        // Turn back first (the view turns after it scales), then unscale
+        val rad = Math.toRadians(-r.rotateDegrees.toDouble())
+        val c = kotlin.math.cos(rad).toFloat()
+        val s = kotlin.math.sin(rad).toFloat()
+        val dx = x - cx
+        val dy = y - cy
+        val ux = (dx * c - dy * s) / (r.scaleX * viewW) + 0.5f
+        val uy = (dx * s + dy * c) / (r.scaleY * viewH) + 0.5f
+        return if (ux in 0f..1f && uy in 0f..1f) ux to uy else null
+    }
 }

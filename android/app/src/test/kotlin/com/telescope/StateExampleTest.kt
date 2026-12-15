@@ -12,12 +12,14 @@ import java.io.File
 // docs/state.json is one /v1/state both apps' tests read: this one checks the phone still sends exactly that, and
 // rust/app/tests/state_example.rs checks the desktop still reads it. Run with UPDATE_STATE_EXAMPLE=1 to rewrite it.
 class StateExampleTest {
-    // Every field off its default, so none is left out of the JSON
+    // Every field off its default, so none is left out of the JSON. A schema fixture, not a phone: the check below needs every field set,
+    // so it holds values a real phone never reports together (manual exposure, Kelvin white balance and manual focus beside their auto locks)
     private val example = V1State(
         cameras = listOf(CameraCapability(
             id = "2", logicalId = "0", label = "Back ~24mm OIS [phys]", facing = "back", focalMm = 24, lensKind = "physical", current = true, hasOis = true,
             isoMin = 50, isoMax = 3200, shutterMinNs = 100_000L, shutterMaxNs = 1_000_000_000L,
-            supportsManualSensor = true, supportsManualWB = true, supportsManualFocus = true, minFocusDistance = 10f,
+            supportsManualSensor = true, supportsManualWB = true, supportsManualFocus = true,
+            supportsAeLock = true, supportsAwbLock = true, supportsAfLock = true, minFocusDistance = 10f,
             aeCompMin = -12, aeCompMax = 12, aeCompStep = 0.16666667f, supportsFlash = true, hwLevel = "FULL",
             supportedSizes = listOf(CameraSize(4032, 3024), CameraSize(1920, 1080)),
             h264Sizes = listOf(CameraSize(1920, 1080)),
@@ -34,8 +36,16 @@ class StateExampleTest {
             ),
         )),
         auto = false, iso = 400, shutter_ns = 16_666_666L,
-        wb_manual = true, wb_r = 2.1f, wb_ge = 1f, wb_go = 1f, wb_b = 1.8f,
-        ois = false, focus_mode = "manual", focus_distance = 2.5f, lens_focus = 2.5f,
+        wb_manual = true, wb_mode = "kelvin", wb_kelvin = 5200, wb_tint = 15f,
+        wb_r = 2.1f, wb_ge = 1f, wb_go = 1f, wb_b = 1.8f,
+        ae_lock = true, awb_lock = true, af_lock = true,
+        ois = false, focus_mode = "manual", focus_distance = 2.5f,
+        zoom_ratio = 2f, zoom_crop = 1.5f, zoom_x = 0.4f, zoom_y = 0.6f,
+        revs = mapOf("exposure" to 2, "wb" to 1, "focus" to 3, "zoom" to 1, "lens" to 1),
+        origin = mapOf("exposure" to "computer", "wb" to "phone", "focus" to "phone", "zoom" to "computer", "lens" to "computer"),
+        orientation = 90,
+        phone_controls = true,
+        lens_focus = 2.5f,
         frame_iso = 400, frame_shutter_ns = 16_666_666L, af_state = "focused", ae_state = "converged", nr_mode = 2, edge_mode = 2, ae_comp = -3,
         black_level_lock = true, torch = true, jpeg_quality = 90, phone_fps = 30, camera_fps = 29.8,
         codecs = listOf("mjpeg", "h264"), codec = "h264", bitrate = 8_087_040,

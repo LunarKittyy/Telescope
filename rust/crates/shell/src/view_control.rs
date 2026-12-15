@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use telescope_core::event::{Event, LensBox};
 use telescope_core::host::{View, ViewChange};
-use telescope_core::view::{lens_boxes, pan_for, rest_within, split_zoom_tagged, window_centre, Geometry, PhoneZoom, PhoneZoomCaps, ViewStatus, ZoomSplit};
+use telescope_core::view::{lens_boxes, pan_for, phone_window, rest_within, split_zoom_tagged, window_centre, Geometry, PhoneZoom, PhoneZoomCaps, ViewStatus, ZoomSplit};
 
 /// While steered, the phone is sent a share this much wider than the framing
 const HOLD_SLACK: f64 = 1.4;
@@ -50,9 +50,18 @@ pub struct ViewController {
     drift_since: Option<f64>,
     /// A phone share whose arriving frames the worker tracks through a zoom change.
     gate: Arc<ViewGate>,
+    /// The zoom the phone made itself, while it's taken in: sync follows it and sends nothing back.
+    adopted: Option<PhoneZoom>,
+    /// The zoom the phone reported, and the framing it was taken in as: it stays the phone's share for as long as nothing here frames differently,
+    /// so a rotation or a new lens table doesn't work out another one and send it back.
+    reported: Option<(PhoneZoom, (f32, f32, f32))>,
     /// The phone side of each stream the panels moved away from (StreamsBehind).
-    behind: HashMap<String, (u64, Option<PhoneZoomCaps>, bool, Option<PhoneZoom>, f64, View)>,
+    behind: HashMap<String, Behind>,
 }
+
+/// What is kept of a stream the panels moved away from: its session, caps, crop tags, the share sent, when its ratio was sent, the manual view and the
+/// zoom the phone reported.
+type Behind = (u64, Option<PhoneZoomCaps>, bool, Option<PhoneZoom>, f64, View, Option<(PhoneZoom, (f32, f32, f32))>);
 
 fn with_crop(view: &View, (zoom, pan_x, pan_y): (f64, f64, f64)) -> View {
     View { zoom: zoom as f32, pan_x: pan_x as f32, pan_y: pan_y as f32, ..view.clone() }
@@ -96,7 +105,7 @@ impl ViewController {
     pub fn photo_transform(&self, source: &str, use_zoom: bool) -> telescope_core::photo::PhotoTransform {
         let manual = if self.source.as_deref() == Some(source) {
             &self.manual
-        } else if let Some((_, _, _, _, _, manual)) = self.behind.get(source) {
+        } else if let Some((_, _, _, _, _, manual, _)) = self.behind.get(source) {
             manual
         } else {
             return Default::default();
@@ -113,7 +122,7 @@ impl ViewController {
         if self.source.as_deref() == Some(source) {
             self.sent
         } else {
-            self.behind.get(source).and_then(|(_, _, _, sent, _, _)| *sent)
+            self.behind.get(source).and_then(|(_, _, _, sent, _, _, _)| *sent)
         }.map_or(1.0, |p| p.ratio)
     }
 
@@ -211,6 +220,7 @@ impl ViewController {
         self.source = Some(source_id.into());
         self.session = session;
         self.sent = None; // a new connection (or a reconnect): tell the phone again
+        self.reported = None; // and what the last run reported isn't what this one has
         self.gate.follow(None); // and what the last connection's frames said about its crop says nothing of this one's
         let mut out = Vec::new();
         self.sync(view, now, &mut out);
@@ -220,11 +230,11 @@ impl ViewController {
     pub fn focus_gained(&mut self, view: &View, source_id: &str, session: u64, now: f64) -> Vec<Said> {
         // A stream that started again since has told the phone nothing yet
         let kept = self.behind.remove(source_id).filter(|k| k.0 == session);
-        let Some((_, caps, tags, sent, at, _)) = kept else { return self.stream_start(view, source_id, session, now) };
+        let Some((_, caps, tags, sent, at, _, reported)) = kept else { return self.stream_start(view, source_id, session, now) };
         // Back on a stream: the phone already crops what it was sent, so the desktop only does the rest
         self.source = Some(source_id.into());
         self.session = session;
-        (self.caps, self.crop_tags, self.sent, self.sent_ratio_at) = (caps, tags, sent, at);
+        (self.caps, self.crop_tags, self.sent, self.sent_ratio_at, self.reported) = (caps, tags, sent, at, reported);
         let mut out = Vec::new();
         self.sync(view, now, &mut out);
         out
@@ -239,18 +249,41 @@ impl ViewController {
 
     pub fn focus_lost(&mut self, view: &View, now: f64) -> Vec<Said> {
         if let Some(id) = self.source.clone() {
-            self.behind.insert(id, (self.session, self.caps.clone(), self.crop_tags, self.sent, self.sent_ratio_at, self.manual.clone()));
+            self.behind.insert(id, (self.session, self.caps.clone(), self.crop_tags, self.sent, self.sent_ratio_at, self.manual.clone(), self.reported));
         }
         self.leave(view, now)
     }
 
     fn leave(&mut self, view: &View, now: f64) -> Vec<Said> {
         self.source = None;
+        self.reported = None;
         self.caps = None;
         self.crop_tags = false;
         let mut out = Vec::new();
         self.sync(view, now, &mut out);
         out.push(self.lens_boxes(view, false));
+        out
+    }
+
+    /// The phone zoomed on its own screen: what it shows is the framing now, and it's told nothing back. Left alone while something steers the
+    /// view (its next steer says where the framing goes) and while lens correction keeps all the framing here.
+    pub fn phone_zoomed(&mut self, view: &mut View, zoom: PhoneZoom, now: f64) -> Vec<Said> {
+        let mut out = Vec::new();
+        if self.source.is_none() || !self.owner.is_empty() || view.distortion.abs() >= 1e-6 || (self.sent == Some(zoom) && self.engaged) {
+            return out;
+        }
+        let (total, px, py) = phone_window(Some(&zoom));
+        self.engaged = true;
+        self.manual = View { zoom: total as f32, pan_x: px as f32, pan_y: py as f32, ..self.manual.clone() };
+        let new = View { zoom: total as f32, pan_x: px as f32, pan_y: py as f32, ..view.clone() };
+        self.adopted = Some(zoom);
+        if new == *view {
+            self.sync(view, now, &mut out);
+        } else {
+            self.move_to(view, new, false, now, &mut out);
+        }
+        self.adopted = None;
+        self.reported = Some((zoom, (view.zoom, view.pan_x, view.pan_y)));
         out
     }
 
@@ -280,11 +313,25 @@ impl ViewController {
         let (zoom, px, py) = (view.zoom as f64, view.pan_x as f64, view.pan_y as f64);
         let split = split_zoom_tagged(zoom, px, py, caps.as_ref(), current, self.crop_tags);
         let (mut phone, mut desktop) = (split.phone, split.desktop);
-        if view.distortion.abs() >= 1e-6 {
+        // Framed differently here since: the phone's own zoom is no longer the framing, and the share is worked out again
+        let reported = match self.reported {
+            Some((p, framing)) if framing == (view.zoom, view.pan_x, view.pan_y) => Some(p),
+            _ => {
+                self.reported = None;
+                None
+            }
+        };
+        if let Some(adopted) = self.adopted {
+            phone = Some(adopted);
+            desktop = rest_within(view.zoom as f64, view.pan_x as f64, view.pan_y as f64, &adopted, true).unwrap_or((1.0, 0.0, 0.0));
+        } else if view.distortion.abs() >= 1e-6 {
             // Lens correction takes the centre of the arriving frame for the lens's and the frame's diagonal for its strength, which
             // only holds for the whole picture of the lens, so the phone keeps a neutral share and all the framing is done here
             phone = phone.map(|_| PhoneZoom { ratio: 1.0, crop: 1.0, x: 0.5, y: 0.5 });
             desktop = (zoom, px, py);
+        } else if let Some(reported) = reported.filter(|_| phone.is_some()) {
+            phone = Some(reported);
+            desktop = rest_within(zoom, px, py, &reported, true).unwrap_or((1.0, 0.0, 0.0));
         } else if !self.owner.is_empty() && phone.is_some() {
             (phone, desktop) = self.held(view, caps.as_ref(), current, split, now);
         }
@@ -309,7 +356,9 @@ impl ViewController {
             }
             out.push(Said::Restep);
             self.sent = Some(p);
-            out.push(Said::Zoom(p));
+            if self.adopted.is_none() {
+                out.push(Said::Zoom(p));
+            }
         } else if self.gate.underway() {
             match self.gate.still_for(self.sent, now) {
                 Some(old) => self.gate.retarget((with_crop(view, rest(view, &old, desktop)), with_crop(view, desktop)), view),
@@ -387,6 +436,68 @@ mod tests {
 
     fn change(zoom: Option<f32>, pan_x: Option<f32>, flip_h: Option<bool>) -> ViewChange {
         ViewChange { zoom, pan_x, flip_h, ..Default::default() }
+    }
+
+    #[test]
+    fn phone_framing_survives_rotation_until_the_computer_changes_it() {
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "p1", 1, 0.0);
+        vc.phone_state(&view, &lens(), 0.0);
+        let zoom = PhoneZoom { ratio: 1.0, crop: 2.5, x: 0.5, y: 0.5 };
+        let said = vc.phone_zoomed(&mut view, zoom, 5.0);
+        assert!(sent(&said).is_empty(), "the phone already has it: {said:?}");
+        assert_eq!(view.zoom, 2.5);
+        assert_eq!(vc.sent(), Some(zoom));
+        assert_eq!(vc.shown(&view).zoom, 1.0, "the phone crops it all, so this computer doesn't");
+        assert!(said.iter().any(|s| matches!(s, Said::Emit(Event::ViewChanged { .. }))));
+        // The same zoom again changes nothing
+        assert!(vc.phone_zoomed(&mut view, zoom, 6.0).is_empty());
+        // A pan to a corner is a framing too, and nothing is sent for it either
+        let corner = PhoneZoom { ratio: 1.0, crop: 2.0, x: 0.3, y: 0.7 };
+        let said = vc.phone_zoomed(&mut view, corner, 7.0);
+        assert!(sent(&said).is_empty());
+        assert!(view.pan_x < 0.0 && view.pan_y > 0.0, "{view:?}");
+
+        // A pinch on the phone: a longer ratio than this lens table would pick for that framing
+        let zoom = PhoneZoom { ratio: 2.0, crop: 1.0, x: 0.5, y: 0.5 };
+        let said = vc.phone_zoomed(&mut view, zoom, 8.0);
+        assert!(sent(&said).is_empty() && vc.sent() == Some(zoom));
+        assert_eq!((view.zoom, view.pan_x, view.pan_y), (2.0, 0.0, 0.0));
+        // The picture is rotated later: the framing is the same, so is the phone's share, and the phone is told nothing
+        let said = vc.set_view(&mut view, &ViewChange { rotation: Some(Some(90)), ..Default::default() }, 9.0);
+        assert!(sent(&said).is_empty(), "no other ratio goes back to the phone: {said:?}");
+        assert_eq!(vc.sent(), Some(zoom));
+        let said = vc.phone_state(&view, &lens(), 10.0);
+        assert!(sent(&said).is_empty() && vc.sent() == Some(zoom), "nor does the lens table being read again");
+        // Framed here is a new framing: the share is worked out from it
+        let said = vc.set_view(&mut view, &change(Some(3.0), None, None), 11.0);
+        assert_eq!(sent(&said).len(), 1);
+        assert_ne!(vc.sent(), Some(zoom));
+    }
+
+    #[test]
+    fn back_on_a_tile_the_zoom_the_phone_made_is_still_its_share() {
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "p1", 1, 0.0);
+        vc.phone_state(&view, &lens(), 0.0);
+        let zoom = PhoneZoom { ratio: 2.0, crop: 1.0, x: 0.5, y: 0.5 };
+        vc.phone_zoomed(&mut view, zoom, 5.0);
+        vc.focus_lost(&view, 6.0);
+        vc.focus_gained(&view, "p1", 1, 7.0);
+        vc.phone_state(&view, &lens(), 7.0);
+        let said = vc.set_view(&mut view, &ViewChange { rotation: Some(Some(180)), ..Default::default() }, 8.0);
+        assert!(sent(&said).is_empty() && vc.sent() == Some(zoom), "{said:?}");
+    }
+
+    #[test]
+    fn a_steering_owner_keeps_the_view_from_a_zoom_the_phone_made() {
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "p1", 1, 0.0);
+        vc.phone_state(&view, &zooms(), 0.0);
+        vc.set_view(&mut view, &change(Some(2.0), None, None), 1.0);
+        vc.take("Auto framing");
+        let said = vc.phone_zoomed(&mut view, PhoneZoom { ratio: 1.0, crop: 4.0, x: 0.5, y: 0.5 }, 3.0);
+        assert!(said.is_empty() && view.zoom == 2.0, "what steers the view keeps it");
     }
 
     #[test]
