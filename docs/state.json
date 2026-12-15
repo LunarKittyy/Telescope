@@ -48,6 +48,7 @@
             "cropZoomMax": 8.0,
             "freeformCrop": true,
             "cropTags": true,
+            "previewCrop": true,
             "lensZooms": [
                 3.0
             ],

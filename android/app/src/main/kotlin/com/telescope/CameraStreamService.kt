@@ -1169,7 +1169,7 @@ class CameraStreamService : Service() {
                 supportsFocusPoint = e.maxAfRegions > 0 && e.activeArray != null &&
                     CaptureRequest.CONTROL_AF_MODE_AUTO in e.afModes,
                 supportsMeterPoint = e.maxAeRegions > 0 && e.activeArray != null,
-                zoomRatioMax = e.zoomRatioMax, cropZoomMax = e.cropZoomMax, freeformCrop = e.freeformCrop, cropTags = true,
+                zoomRatioMax = e.zoomRatioMax, cropZoomMax = e.cropZoomMax, freeformCrop = e.freeformCrop, cropTags = true, previewCrop = true,
                 lensZooms = e.lensZooms,
                 maxFps = e.aeFpsRanges.maxOfOrNull { it.upper } ?: 0,
                 capabilities = e.capabilities, focusCalibration = e.focusCalibration, hyperfocal = e.hyperfocal,

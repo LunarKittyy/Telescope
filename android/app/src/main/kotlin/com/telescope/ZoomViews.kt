@@ -89,6 +89,7 @@ internal class ZoomPill(context: Context, private val ink: Ink) : View(context) 
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!isEnabled && event.actionMasked == MotionEvent.ACTION_DOWN) return false
         val r = reading ?: return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -440,6 +441,7 @@ internal class FlipButton(context: Context, private val ink: Ink) : View(context
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (!isEnabled) return false
                 parent?.requestDisallowInterceptTouchEvent(true)
                 if (!canAct()) {
                     blocked = true

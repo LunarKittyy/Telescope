@@ -219,6 +219,11 @@ class CropLog(private val capacity: Int = 64) {
         arrived.signalAll()
     }
 
+    // Preview uses the sensor clock and must not wait for a late result or change the encoder's clock selection.
+    fun forPreview(timeUs: Long): FloatArray? = lock.withLock {
+        shares.floorEntry(timeUs + TOLERANCE_US)?.takeIf { timeUs - it.key <= MAX_GAP_US }?.value
+    }
+
     /** A new encoder, whose times are on the camera's clock once [offsetsUs] (likeliest first) is added. */
     fun begin(offsetsUs: LongArray) = lock.withLock {
         shares.clear()

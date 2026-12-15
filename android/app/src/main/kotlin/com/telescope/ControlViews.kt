@@ -512,13 +512,8 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        val s = scale
-        if (s == null || !movable || !isEnabled) {
-            // The dial stopped moving under a finger that is down: its lift never reaches here
-            letGo()
-            return false
-        }
+    override fun onTouchEvent(event: MotionEvent): Boolean = routeTouch(isEnabled, movable, scale) { s ->
+        if (event.actionMasked != MotionEvent.ACTION_DOWN && !dragging) return@routeTouch
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 // A finger on a dial still gliding catches it where it is
@@ -569,10 +564,16 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
             }
             MotionEvent.ACTION_CANCEL -> letGo()
         }
-        return true
     }
 
     companion object {
+        // A hold-only ruler still owns the gesture. A closing ruler gives way to the zoom pill.
+        internal inline fun routeTouch(open: Boolean, movable: Boolean, scale: RulerScale?, turn: (RulerScale) -> Unit): Boolean {
+            if (!open) return false
+            if (movable && scale != null) turn(scale)
+            return true
+        }
+
         const val VALUE_CY = 14f
         const val TICK_BOTTOM = 52f
         /** The middle of the long ticks: the A button and zoom pill line up with it. */

@@ -41,6 +41,7 @@ interface CameraControls {
     // White balance green/magenta tint (-150..150), neutral 0 while auto or held.
     fun wbTint(): ControlReading
     fun zoom(): ZoomReading
+    fun previewZoom(): ZoomRequest = ZoomRequest()
 
     /** A on goes back to auto; A off freezes the control where auto had it (or holds it on a lens without manual). */
     fun setAuto(control: CameraControl, auto: Boolean)

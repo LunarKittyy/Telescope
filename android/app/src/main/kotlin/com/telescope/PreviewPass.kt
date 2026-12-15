@@ -56,6 +56,8 @@ class PreviewPass(
 
     @Volatile private var look = PreviewLook()
     @Volatile private var aim = MagnifyAim()
+    @Volatile var shownWindow = Magnify.Window()
+        private set
     @Volatile private var released = false
     @Volatile private var failed = false  // a draw failed: frames are still taken so the camera doesn't stall, until the session lets go
 
@@ -73,6 +75,7 @@ class PreviewPass(
     private var textureId = 0
     private val matrix = FloatArray(16)
     private val motion = PreviewMotion()
+    private val probe = PreviewProbe(::sampleCamera)
     private var haveFrame = false
     private var lastNs = 0L  // 0 while nothing moves, so the first step after a rest starts from where it stands
 
@@ -99,6 +102,7 @@ class PreviewPass(
 
     /** Magnify about [aim]'s picture point, or back out; it moves over about 220 ms and turns round from where it is. */
     fun setMagnify(aim: MagnifyAim) {
+        if (this.aim == aim) return
         this.aim = aim
         kick()
     }
@@ -174,11 +178,15 @@ class PreviewPass(
             val now = System.nanoTime()
             val seconds = if (lastNs == 0L) 0f else ((now - lastNs) / 1e9f).coerceAtMost(0.05f)
             lastNs = now
-            val frame = motion.step(seconds, aim, look, Motion.on())
-            paint(frame)
+            val current = aim
+            val frame = motion.step(seconds, current, look, Motion.on())
+            val timestamp = texture.timestamp
+            paint(frame, current.sample(frame.window, timestamp))
             // A TextureView sets its own size back when the view is resized; the next buffer is dequeued after this swap
             outputTexture.setDefaultBufferSize(outputWidth, outputHeight)
             if (!EGL14.eglSwapBuffers(display, eglSurface)) throw IllegalStateException("eglSwapBuffers ${EGL14.eglGetError()}")
+            shownWindow = frame.window
+            if (newFrame) check(!probe.failed(timestamp)) { "Preview sampled only zero YUV frames" }
             handler.removeCallbacks(tick)
             if (motion.moving) handler.postDelayed(tick, TICK_MS) else lastNs = 0L
         } catch (e: Throwable) {
@@ -186,7 +194,33 @@ class PreviewPass(
         }
     }
 
-    private fun paint(frame: PreviewMotion.Frame) {
+    // Sample the whole camera texture without the preview crop, peaking or zebras.
+    private fun sampleCamera(): ByteBuffer? {
+        val ids = IntArray(2)
+        GLES20.glGenFramebuffers(1, ids, 0)
+        GLES20.glGenTextures(1, ids, 1)
+        try {
+            if (ids[0] == 0 || ids[1] == 0) return null
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[1])
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST)
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, GRID, GRID, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, ids[0])
+            GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, ids[1], 0)
+            if (GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) != GLES20.GL_FRAMEBUFFER_COMPLETE) return null
+            GLES20.glViewport(0, 0, GRID, GRID)
+            paint(SAMPLE, SAMPLE.window)
+            val pixels = ByteBuffer.allocateDirect(GRID * GRID * 4)
+            GLES20.glReadPixels(0, 0, GRID, GRID, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
+            return pixels.takeIf { GLES20.glGetError() == GLES20.GL_NO_ERROR }
+        } finally {
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+            GLES20.glViewport(0, 0, outputWidth, outputHeight)
+            GLES20.glDeleteFramebuffers(1, ids, 0)
+            GLES20.glDeleteTextures(1, ids, 1)
+        }
+    }
+
+    private fun paint(frame: PreviewMotion.Frame, w: Magnify.Window) {
         val look = this.look
         val effects = effectsWork && (frame.edgeMix > 0f || frame.zebraMix > 0f)
         val program = (if (effects) full else plain) ?: plain!!
@@ -197,7 +231,6 @@ class PreviewPass(
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId)
         GLES20.glUniformMatrix4fv(program.uniform("uMat"), 1, false, matrix, 0)
         // The window's corner in GL's own picture space, which counts up from the bottom
-        val w = frame.window
         GLES20.glUniform2f(program.uniform("uOff"), w.left, 1f - (w.top + w.scale))
         GLES20.glUniform1f(program.uniform("uScale"), w.scale)
         if (effects) {
@@ -261,6 +294,8 @@ class PreviewPass(
     }
 
     private companion object {
+        const val GRID = 4
+        val SAMPLE = PreviewMotion.Frame(Magnify.Window(), 0f, 0f)
         const val TICK_MS = 16L
         const val WORK_WIDTH = 1280f  // cinema_tools::WORK_WIDTH
         val QUAD: java.nio.FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
@@ -346,4 +381,42 @@ class PreviewPass(
                 gl_FragColor = vec4(o, 1.0);
             }"""
     }
+}
+
+internal class PreviewProbe(private val sample: () -> ByteBuffer?) {
+    private var lastTimestamp = Long.MIN_VALUE
+    private var warmup = 3
+    private var remaining = 3
+    private var green: Int? = null
+
+    fun failed(timestampNs: Long): Boolean {
+        if (remaining == 0 || timestampNs == lastTimestamp) return false
+        lastTimestamp = timestampNs
+        if (warmup > 0) {
+            warmup--
+            return false
+        }
+        val colour = sample()?.let(::zeroYuvGreen)
+        if (colour == null || (green != null && green != colour)) {
+            remaining = 0
+            return false
+        }
+        green = colour
+        return --remaining == 0
+    }
+}
+
+// Green from zero Y, U and V in BT.601 (both ranges) or BT.709 (limited and full).
+private val ZERO_YUV_GREENS = intArrayOf(136, 77, 84)
+private const val TOLERANCE = 2
+
+internal fun zeroYuvGreen(rgba: ByteBuffer): Int? {
+    if (rgba.remaining() == 0 || rgba.remaining() % 4 != 0) return null
+    fun channel(i: Int) = rgba.get(i).toInt() and 255
+    val first = channel(rgba.position() + 1)
+    val green = ZERO_YUV_GREENS.firstOrNull { abs(first - it) <= TOLERANCE } ?: return null
+    for (i in rgba.position() until rgba.limit() step 4) {
+        if (channel(i) > TOLERANCE || abs(channel(i + 1) - green) > TOLERANCE || channel(i + 2) > TOLERANCE) return null
+    }
+    return green
 }

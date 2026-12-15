@@ -23,7 +23,7 @@ class StateExampleTest {
             aeCompMin = -12, aeCompMax = 12, aeCompStep = 0.16666667f, supportsFlash = true, hwLevel = "FULL",
             supportedSizes = listOf(CameraSize(4032, 3024), CameraSize(1920, 1080)),
             h264Sizes = listOf(CameraSize(1920, 1080)),
-            supportsFocusPoint = true, supportsMeterPoint = true, zoomRatioMax = 10f, cropZoomMax = 8f, freeformCrop = true, cropTags = true,
+            supportsFocusPoint = true, supportsMeterPoint = true, zoomRatioMax = 10f, cropZoomMax = 8f, freeformCrop = true, cropTags = true, previewCrop = true,
             lensZooms = listOf(3f), maxFps = 60,
             capabilities = listOf("BACKWARD_COMPATIBLE", "MANUAL_SENSOR", "RAW"), focusCalibration = "approximate", hyperfocal = 0.4f,
             stills = StillCapability(

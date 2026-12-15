@@ -498,7 +498,12 @@ class PhoneControls(
                 val crop = params["crop"].finite() ?: return err("bad crop")
                 val x = params["x"].finite() ?: return err("bad x")
                 val y = params["y"].finite() ?: return err("bad y")
-                target.setZoom(ZoomRequest(ratio.coerceAtLeast(1f), crop.coerceAtLeast(1f), x.coerceIn(0f, 1f), y.coerceIn(0f, 1f)))
+                val preview = PreviewCrop(
+                    (params["preview_crop"].finite() ?: 1f).coerceAtLeast(1f),
+                    (params["preview_x"].finite() ?: 0.5f).coerceIn(0f, 1f),
+                    (params["preview_y"].finite() ?: 0.5f).coerceIn(0f, 1f),
+                )
+                target.setZoom(ZoomRequest(ratio.coerceAtLeast(1f), crop.coerceAtLeast(1f), x.coerceIn(0f, 1f), y.coerceIn(0f, 1f), preview))
                 bump(ControlGroup.ZOOM)
                 ControlResult(ok = true)
             }

@@ -155,6 +155,8 @@ class PhoneCameraControlsTest {
             assertFalse(target.afLock)
             assertTrue(cc.reading(CameraControl.FOCUS).point)
             assertEquals(0.3f to 0.4f, cc.focusPoint())
+            touchFocusRuler(cc)
+            assertEquals(0.3f to 0.4f, cc.focusPoint(), "a hold-only ruler must consume the tap")
             cc.setAuto(CameraControl.FOCUS, true)
             assertTrue(cc.reading(CameraControl.FOCUS).auto)
             assertNull(cc.focusPoint())
@@ -170,8 +172,17 @@ class PhoneCameraControlsTest {
         }
     }
 
+    private fun touchFocusRuler(cc: CameraControls) {
+        val r = cc.reading(CameraControl.FOCUS)
+        val scale = ControlScales.of(CameraControl.FOCUS, r, DialFormat(EnglishStrings, java.util.Locale.ROOT))
+        val handled = RulerView.routeTouch(open = true, movable = r.manual, scale = scale) {
+            PreviewControlsView.applyDialPick(cc, CameraControl.FOCUS, PreviewControlsView.WbDial.KELVIN, it.valueAt(30))
+        }
+        if (!handled) cc.focusAt(0.5f, 0.9f)
+    }
+
     @Test
-    fun `focus switches between auto, point and manual on tap, A and dial drag`() {
+    fun `touching the open focus ruler picks manual without a picture tap and a picture tap restores point focus`() {
         val (target, controls, cc) = make()
 
         // Starts in Auto.
@@ -200,10 +211,10 @@ class PhoneCameraControlsTest {
 
         // Dragging the focus dial from point switches to Manual and clears the point.
         assertTrue(cc.focusAt(0.4f, 0.6f))
-        cc.set(CameraControl.FOCUS, 3.0)
+        touchFocusRuler(cc)
         val manualReading = cc.reading(CameraControl.FOCUS)
         assertEquals("manual", target.focusMode)
-        assertEquals(3.0f, target.focusDistance)
+        assertEquals(2.5f, target.focusDistance)
         assertFalse(manualReading.auto || manualReading.point)
         assertNull(cc.focusPoint())
         assertEquals("MF", EnglishStrings.get(PreviewControlsView.focusRowString(manualReading)))
@@ -364,12 +375,16 @@ class PhoneCameraControlsTest {
     }
 
     @Test
-    fun `zoom goes through the control handler as the phone`() {
+    fun `the zoom pill includes the desktop crop and turning it on the phone clears that crop`() {
         val (target, controls, cc) = make()
 
+        controls.handleHttp(mapOf("action" to "zoom", "ratio" to "2", "crop" to "1", "x" to "0.5", "y" to "0.5",
+            "preview_crop" to "2", "preview_x" to "0.625", "preview_y" to "0.375"))
+        assertEquals(4f, cc.zoom().ratio)
+        assertEquals(PreviewCrop(2f, 0.625f, 0.375f), cc.previewZoom().preview)
         cc.setZoom(2f)
 
-        assertEquals(2f, target.zoom.ratio)
+        assertEquals(ZoomRequest(ratio = 2f), target.zoom)
         assertEquals(ControlOrigin.PHONE, controls.state().origin[ControlGroup.ZOOM])
         assertEquals(2f, cc.zoom().ratio)
     }

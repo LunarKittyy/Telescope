@@ -70,7 +70,11 @@ data class CameraControlSnapshot(
 
 // Phone-side zoom, as the desktop splits it: a centred CONTROL_ZOOM_RATIO, then a 1/crop SCALER_CROP_REGION
 // around (x, y) in 0..1 of that view. Kept normalized, so it carries over a lens switch, clamped to the new lens.
-data class ZoomRequest(val ratio: Float = 1f, val crop: Float = 1f, val x: Float = 0.5f, val y: Float = 0.5f) {
+data class ZoomRequest(
+    val ratio: Float = 1f, val crop: Float = 1f, val x: Float = 0.5f, val y: Float = 0.5f,
+    val preview: PreviewCrop = PreviewCrop(),
+) {
+    val shown get() = ratio * crop * preview.zoom
     fun forStill(wholePhoto: Boolean): ZoomRequest = if (wholePhoto) copy(crop = 1f, x = 0.5f, y = 0.5f) else this
 }
 
@@ -730,7 +734,11 @@ class CameraSessionController(
             post { if (wasAfLock) applyAfLock(false) else applyExposure() }
         }
     }
-    fun setZoom(z: ZoomRequest)             { zoom = z;                         post { applyExposure() } }
+    fun setZoom(z: ZoomRequest) {
+        val previous = zoom
+        zoom = z
+        if (previous.copy(preview = z.preview) != z) post { applyExposure() }
+    }
 
     // Focus (and meter, when exposure is automatic) on a point of the stream frame. False if this lens
     // can't: no AF regions, no single-shot AF, or no known active array.
@@ -1035,8 +1043,8 @@ class CameraSessionController(
         val surface = previewSurface ?: return false
         val base = previewBase
         if (base != null && surface !== base && previewSized != null) {
-            // The GL pass's surface was refused, not Preview's own: Preview lets the pass go and gets the plain surface instead
-            previewSized = null
+            // The host handles refusal per lens and still needs size callbacks on later switches.
+            if (previewRefused == null) previewSized = null
             previewSurface = base
             onControlError("$op.passRefused", e ?: IllegalStateException("configure failed"))
             previewRefused?.invoke()
@@ -1268,7 +1276,7 @@ class CameraSessionController(
             return true
         }
         if (usedStreamUseCase && !streamUseCaseRefused) {
-            // The labels are only a hint: a camera that won't take them gets the session without, from now on
+            // Retry without the recording hint if the camera refuses it.
             streamUseCaseRefused = true
             onControlError("$op.streamUseCaseDropped", e ?: IllegalStateException("configure failed"))
             reconfigureSession(onComplete)
@@ -1352,11 +1360,11 @@ class CameraSessionController(
         currentTargetSurfaces().map { surface ->
             OutputConfiguration(surface).also { cfg ->
                 physId?.let { cfg.setPhysicalCameraId(it) }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    // Encoder (or its gate) frames carry the sensor's own clock, the one SENSOR_INFO_TIMESTAMP_SOURCE names; the default for video is monotonic
-                    if (encoder != null && (surface === encoder?.inputSurface || surface === gate?.inputSurface))
-                        cfg.setTimestampBase(OutputConfiguration.TIMESTAMP_BASE_SENSOR)
-                    if (!streamUseCaseRefused) applyStreamUseCase(cfg, surface)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && encoder != null &&
+                    (surface === encoder?.inputSurface || surface === gate?.inputSurface)) {
+                    // Encoder and gate frames need the sensor clock instead of video's default monotonic clock.
+                    cfg.setTimestampBase(OutputConfiguration.TIMESTAMP_BASE_SENSOR)
+                    if (!streamUseCaseRefused) applyStreamUseCase(cfg)
                 }
             }
         } + stills.map { still -> StillCapture.outputConfig(still, physId) }
@@ -1514,19 +1522,13 @@ class CameraSessionController(
         return CameraRequestSelection.shareOf(area, rect, ratio, streamWidth, streamHeight)
     }
 
-    // Labels each output with what it's for, on cameras that take that: some (a vivo) only run 60 fps for a
-    // stream marked as video recording, and otherwise stay at 30 whatever the request asks.
+    // Some cameras need VIDEO_RECORD for 60 fps. Leave Preview at the default for GPU sampling.
     @Volatile private var usedStreamUseCase = false
-    @Volatile private var streamUseCaseRefused = false  // the session failed with the labels: sessions go without
+    @Volatile private var streamUseCaseRefused = false
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun applyStreamUseCase(cfg: OutputConfiguration, surface: Surface) {
-        val useCase = when {
-            encoder != null && (surface === encoder?.inputSurface || surface === gate?.inputSurface) ->
-                CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_VIDEO_RECORD.toLong()
-            surface === previewSurface -> CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW.toLong()
-            else -> return
-        }
+    private fun applyStreamUseCase(cfg: OutputConfiguration) {
+        val useCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_VIDEO_RECORD.toLong()
         val cam = currentCamera ?: return
         val offered = try {
             (context.getSystemService(Context.CAMERA_SERVICE) as CameraManager)
@@ -1544,8 +1546,8 @@ class CameraSessionController(
         val asked = CameraRequestSelection.pickAeFpsRange(cam?.aeFpsRanges ?: emptyList(), cameraFps(), currentLowLight)
         val template = if (requestTemplate() == CameraDevice.TEMPLATE_RECORD) "record" else "preview"
         val labels = when {
-            usedStreamUseCase -> ", outputs labelled"
-            streamUseCaseRefused -> ", output labels refused"
+            usedStreamUseCase -> ", VIDEO_RECORD"
+            streamUseCaseRefused -> ", VIDEO_RECORD refused"
             else -> ""
         }
         val stepped = (frameRate?.cap?.let { ", Dynamic stepped down to $it for the link" } ?: "") +
@@ -1724,8 +1726,8 @@ class CameraSessionController(
     fun stillDevice(): CameraDevice? = cameraDevice
     fun stillCamera(): CameraEntry? = currentCamera
     fun stillSession(): CameraCaptureSession? = captureSession
-    // The stream's outputs, which a photo's request can feed too so the video doesn't stop for it
-    fun stillStreamTargets(): List<Surface> = previewRecovery.targets(currentTargetSurfaces(), previewSurface)
+    // A still must use the configured surfaces even if a failed pass is waiting for the session to close.
+    fun stillStreamTargets(): List<Surface> = previewRecovery.targets(listOfNotNull(outputSurface(), previewSurface), previewSurface)
     fun stillVideoIsJpeg(): Boolean = imageReader != null
     // Changes with every reopen: a photo started on an older camera stops there
     fun stillGeneration(): Int = cameraGeneration

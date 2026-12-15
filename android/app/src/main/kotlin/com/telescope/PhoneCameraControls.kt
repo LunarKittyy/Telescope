@@ -53,13 +53,15 @@ class PhoneCameraControls(
             PhoneControls.WB_TINT_MIN.toDouble(), PhoneControls.WB_TINT_MAX.toDouble(), manual = cam.supportsManualWB)
     }
 
+    override fun previewZoom() = controls.state().zoom
+
     override fun zoom(): ZoomReading {
         val s = controls.state()
         val family = LensZoom.family(cameras(), s.camera)
         if (family != null) return LensZoom.reading(family, s.camera, s.zoom)
         // No known focal lengths to place lenses by: one stop at the lens's own picture, which the arc then zooms from
         val max = s.camera?.let { LensZoom.maxResidual(it) }?.coerceIn(1f, LensZoom.MAX_RATIO) ?: 1f
-        return ZoomReading((s.zoom.ratio * s.zoom.crop).coerceIn(1f, max), 1f, max, listOf(LensStop(1f, 0)))
+        return ZoomReading(s.zoom.shown.coerceIn(1f, max), 1f, max, listOf(LensStop(1f, 0)))
     }
 
     // Each gesture reads the state and commits what it derives in one step, so the computer can't change the lens or mode in between

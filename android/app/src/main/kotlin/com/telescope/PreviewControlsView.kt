@@ -541,14 +541,18 @@ class PreviewControlsView(
         val lift = (1f - rs) * SLOT_LIFT * d
         auto.translationY = lift
         ruler.translationY = lift
-        val slot = if (rs > 0.01f && row > 0.5f) VISIBLE else INVISIBLE
+        val slot = if (open != null || rs > 0.01f && row > 0.5f) VISIBLE else INVISIBLE
         auto.visibility = slot
         ruler.visibility = slot
+        ruler.isEnabled = open != null
         wbSwitch.alpha = if (wbSlot) rs * row * (if (wbSwitch.isEnabled) 1f else DISABLED_ALPHA) else 0f
         wbSwitch.translationX = wbSwitchGlide.value
         wbSwitch.translationY = lift
         wbSwitch.visibility = if (wbSlot && slot == VISIBLE) VISIBLE else INVISIBLE
         val usable = controls?.available != false
+        // The pill and flip button overlap the dial until the crossfade finishes.
+        pill.isEnabled = open == null
+        flip.isEnabled = open == null
         pill.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
         pill.translationY = -rs * SLOT_LIFT * d
         pill.visibility = if (rs < 0.99f && row > 0.5f) VISIBLE else INVISIBLE
@@ -597,7 +601,7 @@ class PreviewControlsView(
         super.dispatchDraw(canvas)
     }
 
-    // --- Touches that land on nothing: close what's open, otherwise tap to focus
+    // The panel and zoom arc take an outside tap. An open ruler still allows picture taps.
 
     private val inverse = Matrix()
     private val point = FloatArray(2)
@@ -623,7 +627,6 @@ class PreviewControlsView(
                 swallow = when {
                     panel.isOpen -> { panel.open(false); true }
                     arcOpen -> { setArc(false); true }
-                    open != null -> { closeRuler(); true }
                     else -> false
                 }
             }
@@ -631,7 +634,7 @@ class PreviewControlsView(
                 val still = abs(event.x - downX) <= slop && abs(event.y - downY) <= slop
                 if (!swallow && streaming && still) {
                     performClick()
-                    onTapFocus(event.x, event.y)
+                    if (onTapFocus(event.x, event.y)) closeRuler()
                 }
             }
         }

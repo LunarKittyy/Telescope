@@ -140,6 +140,8 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
     }
 
     private fun drawFocusPoint(canvas: Canvas, t: PreviewTransform.Result, point: Pair<Float, Float>, fade: Float) {
+        val w = t.window
+        if (point.first !in w.left..(w.left + w.scale) || point.second !in w.top..(w.top + w.scale)) return
         val (cx, cy) = PreviewTransform.toView(point.first, point.second, width.toFloat(), height.toFloat(), t)
         val half = FOCUS_HALF_DP * density
         val radius = FOCUS_RADIUS_DP * density

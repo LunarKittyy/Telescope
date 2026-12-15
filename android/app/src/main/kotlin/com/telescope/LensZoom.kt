@@ -79,7 +79,7 @@ object LensZoom {
 
     /** Zoom as the pill shows it for [current] with [zoom] asked of it. */
     fun reading(family: Family, current: CameraEntry?, zoom: ZoomRequest): ZoomReading {
-        val shown = (family.baseOf(current) * zoom.ratio * zoom.crop).coerceIn(family.min, family.max)
+        val shown = (family.baseOf(current) * zoom.shown).coerceIn(family.min, family.max)
         return ZoomReading(shown, family.min, family.max, family.stops, family.mainMm)
     }
 
