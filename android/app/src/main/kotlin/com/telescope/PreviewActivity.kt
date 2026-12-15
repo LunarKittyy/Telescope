@@ -65,6 +65,7 @@ class PreviewActivity : LookActivity() {
     private var controlsView: PreviewControlsView? = null
     private var cameraControls: CameraControls? = null
     private var lastTransform: PreviewTransform.Result? = null
+    private var lastSensorOrientation = 0
     private val optionsListener = PreviewOptions.Listener {
         applyPreviewTransform(lastCameraId, lastBufferSize)
         applyOptions()
@@ -115,6 +116,10 @@ class PreviewActivity : LookActivity() {
     private var pendingSurface: Surface? = null
     // Guards tearDownPreview() from redundant calls.
     private var tornDown = false
+    // The camera and the GL pass draw to the TextureView's SurfaceTexture until the session has let go: it is released after that
+    private val textureLock = Any()
+    private var detachPending = false
+    private var textureToRelease: SurfaceTexture? = null
 
     // Waits for layout to settle before attaching; TextureView buffer size resets on resize.
     private var layoutSettled = false
@@ -189,7 +194,10 @@ class PreviewActivity : LookActivity() {
             }
             override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                 tearDownPreview()
-                return true
+                // false: the view keeps the texture alive for us while the camera still draws to it
+                return synchronized(textureLock) {
+                    if (detachPending) { textureToRelease = st; false } else true
+                }
             }
             override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
         }
@@ -278,7 +286,7 @@ class PreviewActivity : LookActivity() {
             // The stream's size or lens can change under the preview, so its buffer, pass and crop follow each new session
             val sized = { id: String, size: Size -> sessionSized(host, id, size) }
             previewSized = sized
-            svc.attachPreviewSurface(surface, sized)
+            svc.attachPreviewSurface(surface, sized, host::refuse)
             setupLensPillsFromService(streamSize)
             showOverlays(svc)
             val demo = BuildConfig.DEBUG && intent.hasExtra(DEMO_STATE)
@@ -308,7 +316,7 @@ class PreviewActivity : LookActivity() {
     // A pass failed and was let go: the session is built again with the plain surface
     private fun rebuildPlain() {
         val surface = pendingSurface ?: return
-        if (boundToRunningStream) service?.attachPreviewSurface(surface, previewSized)
+        if (boundToRunningStream) service?.attachPreviewSurface(surface, previewSized, passHost?.let { it::refuse })
     }
 
     // Guides and the level over the picture, the same size as the TextureView, below the controls
@@ -320,7 +328,10 @@ class PreviewActivity : LookActivity() {
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         overlay = view
         level = LevelDriver(svc.sensorFeed, view)
-        lastTransform?.let { view.setPictureBox(GuideGeometry.pictureBox(textureView.width.toFloat(), textureView.height.toFloat(), it)) }
+        lastTransform?.let {
+            view.setPictureBox(GuideGeometry.pictureBox(textureView.width.toFloat(), textureView.height.toFloat(), it))
+            view.setPictureTurn(lastSensorOrientation + it.rotateDegrees)
+        }
     }
 
     private fun dropOverlays() {
@@ -365,9 +376,16 @@ class PreviewActivity : LookActivity() {
             val host = passHost
             passHost = null
             previewSized = null
-            // The pass's surface is the camera's until it has let go of it
-            if (svc != null) svc.detachPreviewSurface { host?.release(); surface?.release() }
-            else { host?.release(); surface?.release() }
+            // The pass's surface is the camera's until it has let go of it, and so is the texture the view is giving up
+            val done: () -> Unit = {
+                host?.release()
+                surface?.release()
+                synchronized(textureLock) { detachPending = false; textureToRelease.also { textureToRelease = null } }?.release()
+            }
+            if (svc != null) {
+                synchronized(textureLock) { detachPending = true }
+                svc.detachPreviewSurface(done)
+            } else done()
         } else {
             closeStandaloneCamera()
             surface?.release()
@@ -416,7 +434,9 @@ class PreviewActivity : LookActivity() {
         val (shownU, shownV) = PreviewTransform.toPicture(x, y, textureView.width.toFloat(), textureView.height.toFloat(), r) ?: return false
         // Magnified, the picture shows only a window of itself
         val (u, v) = if (magnified()) Magnify.toPicture(Magnify.window(Magnify.ZOOM, focusAim.first, focusAim.second), shownU, shownV) else shownU to shownV
-        val focused = src.focusAt(u, v)
+        // Focus and metering take a point of the camera's own frame, which a sideways sensor has turned from the picture
+        val (fx, fy) = PreviewTransform.toFrame(u, v, lastSensorOrientation)
+        val focused = src.focusAt(fx, fy)
         if (focused) { focusAim = u to v; updateMagnify() }
         return focused
     }
@@ -563,7 +583,9 @@ class PreviewActivity : LookActivity() {
             val r = PreviewTransform.compute(viewWidth, viewHeight, bufferSize.width.toFloat(), bufferSize.height.toFloat(),
                 sensorOrientation, displayDegrees(), cover = !boundToRunningStream || options.fill)
             lastTransform = r
+            lastSensorOrientation = sensorOrientation
             overlay?.setPictureBox(GuideGeometry.pictureBox(viewWidth, viewHeight, r))
+            overlay?.setPictureTurn(sensorOrientation + r.rotateDegrees)
             val matrix = Matrix()
             matrix.setScale(r.scaleX, r.scaleY, viewWidth / 2f, viewHeight / 2f)
             if (r.rotateDegrees != 0f) matrix.postRotate(r.rotateDegrees, viewWidth / 2f, viewHeight / 2f)

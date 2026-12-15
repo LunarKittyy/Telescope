@@ -29,7 +29,8 @@ import kotlin.math.max
  *    hand `inputSurface` to `CameraSessionController.attachPreviewSurface` instead of `Surface(textureView.surfaceTexture)`.
  *    It sets the SurfaceTexture's buffer size itself (the picture upright, so a sideways sensor swaps the two): drop the
  *    `setDefaultBufferSize` calls. `PreviewTransform` stays as it is: the output has the shape TextureView drew before.
- *  - A new buffer size (the `sized` callback) or lens means a new pass: release the old one, then make the next.
+ *  - A new buffer size (the `sized` callback) or lens means a new pass: release the old one, then make the next, once the
+ *    session that drew to the old one has closed. A pass that failed keeps taking frames until then.
  *  - To close: `detachPreviewSurface { pass.release() }`, so the camera has let go of [inputSurface] first.
  *  - The constructor throws if GL can't be set up; fall back to the SurfaceTexture's own Surface then. [onError] is a draw that
  *    failed later (or a transform that isn't the sensor's turn): same fallback, on a new session.
@@ -56,6 +57,7 @@ class PreviewPass(
     @Volatile private var look = PreviewLook()
     @Volatile private var aim = MagnifyAim()
     @Volatile private var released = false
+    @Volatile private var failed = false  // a draw failed: frames are still taken so the camera doesn't stall, until the session lets go
 
     private val turned = sensorOrientation == 90 || sensorOrientation == 270
     private val thread = HandlerThread("preview-pass").also { it.start() }
@@ -150,6 +152,10 @@ class PreviewPass(
 
     private fun draw(newFrame: Boolean) {
         if (released) return
+        if (failed) {
+            if (newFrame) try { texture.updateTexImage() } catch (_: Throwable) {}
+            return
+        }
         try {
             if (newFrame) {
                 // Always, or the camera stalls
@@ -176,7 +182,7 @@ class PreviewPass(
             handler.removeCallbacks(tick)
             if (motion.moving) handler.postDelayed(tick, TICK_MS) else lastNs = 0L
         } catch (e: Throwable) {
-            if (!released) { released = true; onError(e) }
+            if (!released && !failed) { failed = true; onError(e) }
         }
     }
 
