@@ -865,99 +865,119 @@ mod tests {
         (7, 5, 3, 7, 5, &[173, 227, 246, 57, 15, 74, 98, 49, 46, 72, 210, 50, 221, 195, 243, 232, 72, 227, 245, 92, 183, 226, 45, 27, 173, 141, 237, 45, 215, 251, 16, 101, 131, 123, 151, 88, 92, 174, 101, 79, 44, 66, 184, 242, 114, 101, 215, 221, 215, 238, 197, 146, 62, 180, 134, 252, 107, 179, 14, 87, 26, 150, 55, 35, 50, 163, 130, 69, 230, 167, 220, 22, 45, 220, 184, 243, 213, 74, 15, 56, 238, 82, 201, 113, 153, 82, 195, 51, 128, 38, 251, 250, 10, 223, 118, 40, 44, 75, 249, 131, 140, 37, 87, 243, 183], &[173, 227, 246, 57, 15, 74, 98, 49, 46, 72, 210, 50, 221, 195, 243, 232, 72, 227, 245, 92, 183, 226, 45, 27, 173, 141, 237, 45, 215, 251, 16, 101, 131, 123, 151, 88, 92, 174, 101, 79, 44, 66, 184, 242, 114, 101, 215, 221, 215, 238, 197, 146, 62, 180, 134, 252, 107, 179, 14, 87, 26, 150, 55, 35, 50, 163, 130, 69, 230, 167, 220, 22, 45, 220, 184, 243, 213, 74, 15, 56, 238, 82, 201, 113, 153, 82, 195, 51, 128, 38, 251, 250, 10, 223, 118, 40, 44, 75, 249, 131, 140, 37, 87, 243, 183]),
     ];
 
-
     #[test]
-    fn grey_is_what_opencv_gives() {
-        // recorded from cv2.cvtColor(RGB2GRAY): the older 14-bit weights and the float ones each get some of these a level off
-        for (rgb, want) in [([126, 255, 203], 211), ([138, 167, 72], 148), ([48, 17, 212], 48), ([230, 156, 247], 188), ([125, 233, 161], 193)] {
-            assert_eq!(grey_of(rgb[0], rgb[1], rgb[2]), want, "{rgb:?}");
-        }
-        assert_eq!(Rgb { w: 1, h: 1, data: vec![138, 167, 72] }.gray().data, vec![148]);
-    }
-
-    #[test]
-    fn area_resizes_as_opencv_does_in_every_direction() {
-        for (i, (w, h, ch, w2, h2, src, want)) in AREA_CASES.iter().enumerate() {
-            assert_eq!(&resize_area(src, *w, *h, *ch, *w2, *h2), want, "case {i}: {w}x{h}x{ch} to {w2}x{h2}");
-        }
-    }
-
-    #[test]
-    fn area_averages_what_it_covers() {
-        let mut a = Rgb::new(4, 2);
-        a.set(0, 0, [100, 0, 0]);
-        a.set(1, 0, [200, 0, 0]);
-        let s = a.area(2, 1);
-        assert_eq!(s.at(0, 0), [75, 0, 0]);
-        assert_eq!(a.area(4, 2), a);
-        // not an even fit: 3 wide into 2 gives each output 1.5 pixels
-        let b = Gray { w: 3, h: 1, data: vec![0, 90, 90] }.area(2, 1);
-        assert_eq!(b.data, vec![30, 90]);
-    }
-
-    #[test]
-    fn linear_lines_up_pixel_centres() {
-        let g = Gray { w: 2, h: 1, data: vec![0, 100] };
-        assert_eq!(g.linear(4, 1).data, vec![0, 25, 75, 100]);
-        assert_eq!(g.linear(2, 1), g);
-    }
-
-    #[test]
-    fn nearest_takes_the_pixel_the_left_edge_is_in() {
-        let a = Rgb { w: 2, h: 1, data: vec![1, 1, 1, 2, 2, 2] };
-        assert_eq!(a.nearest(4, 1).data, vec![1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2]);
+    fn grey_resize_area_linear_nearest_and_shrink() {
+        crate::shared::tests::run_case("grey_is_what_opencv_gives", || {
+            // recorded from cv2.cvtColor(RGB2GRAY): the older 14-bit weights and the float ones each get some of these a level off
+            for (rgb, want) in [([126, 255, 203], 211), ([138, 167, 72], 148), ([48, 17, 212], 48), ([230, 156, 247], 188), ([125, 233, 161], 193)] {
+                assert_eq!(grey_of(rgb[0], rgb[1], rgb[2]), want, "{rgb:?}");
+            }
+            assert_eq!(Rgb { w: 1, h: 1, data: vec![138, 167, 72] }.gray().data, vec![148]);
+        });
+        crate::shared::tests::run_case("area_resizes_as_opencv_does_in_every_direction", || {
+            for (i, (w, h, ch, w2, h2, src, want)) in AREA_CASES.iter().enumerate() {
+                assert_eq!(&resize_area(src, *w, *h, *ch, *w2, *h2), want, "case {i}: {w}x{h}x{ch} to {w2}x{h2}");
+            }
+        });
+        crate::shared::tests::run_case("area_averages_what_it_covers", || {
+            let mut a = Rgb::new(4, 2);
+            a.set(0, 0, [100, 0, 0]);
+            a.set(1, 0, [200, 0, 0]);
+            let s = a.area(2, 1);
+            assert_eq!(s.at(0, 0), [75, 0, 0]);
+            assert_eq!(a.area(4, 2), a);
+            // not an even fit: 3 wide into 2 gives each output 1.5 pixels
+            let b = Gray { w: 3, h: 1, data: vec![0, 90, 90] }.area(2, 1);
+            assert_eq!(b.data, vec![30, 90]);
+        });
+        crate::shared::tests::run_case("linear_lines_up_pixel_centres", || {
+            let g = Gray { w: 2, h: 1, data: vec![0, 100] };
+            assert_eq!(g.linear(4, 1).data, vec![0, 25, 75, 100]);
+            assert_eq!(g.linear(2, 1), g);
+        });
+        crate::shared::tests::run_case("nearest_takes_the_pixel_the_left_edge_is_in", || {
+            let a = Rgb { w: 2, h: 1, data: vec![1, 1, 1, 2, 2, 2] };
+            assert_eq!(a.nearest(4, 1).data, vec![1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2]);
+        });
+        crate::shared::tests::run_case("shrink_gives_the_size_asked_for_and_looks_like_one_area_step", || {
+            let frame = scene(1920, 1080);
+            for (w, h) in [(120, 67), (240, 135), (256, 144), (128, 72), (1500, 900), (1920, 1080)] {
+                let out = frame.shrink(w, h);
+                assert_eq!((out.w, out.h, out.data.len()), (w, h, w * h * 3));
+                assert!(mean_gap(&out, &frame.area(w, h)) < 1.5, "{w} x {h}");
+            }
+        });
+        crate::shared::tests::run_case("shrink_by_powers_of_two_matches_one_area_step_to_a_level", || {
+            let frame = scene(1920, 1080);
+            let (a, b) = (frame.shrink(240, 135), frame.area(240, 135));
+            assert!(a.data.iter().zip(&b.data).all(|(x, y)| (*x as i32 - *y as i32).abs() <= 1));
+        });
+        crate::shared::tests::run_case("shrink_takes_one_channel_and_odd_sizes", || {
+            let mut mask = Gray::new(1923, 1081);
+            for y in 300..800 {
+                mask.data[y * 1923 + 600..y * 1923 + 1300].fill(255);
+            }
+            let out = mask.shrink(120, 67);
+            assert_eq!((out.w, out.h, out.data.len()), (120, 67, 120 * 67));
+        });
     }
 
     // cv2.blur of small pictures, kernels wider than the picture included, so the edges reflect more than once
     #[test]
-    fn box_blur_matches_cv2_to_the_byte() {
-        let grey = Gray { w: 6, h: 5, data: (0..30usize).map(|i| (i * i * 7 % 251) as u8).collect() };
-        assert_eq!(grey.box_blur(9, 9).data, [96, 93, 101, 94, 99, 108, 87, 86, 93, 88, 92, 100, 91, 88, 94, 89, 91, 101, 94, 91, 99, 92, 97, 106, 86, 85, 91, 87, 90, 98]);
-        assert_eq!(grey.box_blur(9, 1).data, [47, 54, 59, 63, 65, 66, 123, 111, 126, 111, 123, 133, 89, 87, 83, 78, 71, 91, 58, 65, 71, 75, 77, 78, 140, 129, 143, 129, 141, 151]);
-        assert_eq!(grey.box_blur(3, 1).data, [5, 12, 33, 68, 117, 133, 62, 97, 118, 153, 119, 163, 121, 100, 122, 74, 40, 28, 14, 22, 44, 80, 130, 146, 77, 113, 135, 171, 138, 183]);
-        let colour = Rgb { w: 7, h: 4, data: (0..84usize).map(|i| (i * i * 11 % 253) as u8).collect() };
-        assert_eq!(colour.box_blur(9, 9).data, [83, 82, 83, 78, 81, 83, 81, 81, 84, 84, 84, 81, 96, 90, 89, 89, 101, 89, 93, 103, 101, 83, 79, 86, 79, 80, 88, 81, 79, 87, 82, 84, 85, 93, 88, 93, 87, 101, 94, 93, 102, 105, 83, 82, 88, 81, 82, 91, 82, 83, 89, 83, 87, 87, 92, 90, 94, 89, 102, 97, 96, 101, 109, 82, 80, 90, 82, 81, 96, 82, 81, 92, 81, 86, 92, 89, 88, 97, 88, 103, 102, 96, 100, 113]);
-        assert_eq!(colour.box_blur(3, 1).data, [66, 121, 29, 81, 73, 88, 125, 99, 95, 114, 70, 132, 132, 70, 114, 95, 99, 125, 139, 81, 128, 22, 33, 66, 77, 26, 81, 73, 88, 125, 99, 95, 114, 70, 132, 132, 70, 114, 95, 70, 136, 139, 66, 33, 22, 77, 66, 77, 26, 81, 73, 88, 125, 99, 95, 114, 70, 132, 132, 70, 88, 110, 70, 114, 37, 66, 81, 26, 77, 66, 77, 26, 81, 73, 88, 125, 99, 95, 114, 70, 132, 110, 88, 88]);
-    }
-
-    #[test]
-    fn a_tall_picture_blurs_the_same_across_its_bands() {
-        let (w, h, k) = (40usize, 300usize, 9usize);
-        let data: Vec<u8> = (0..w * h).map(|i| (i * i % 253) as u8).collect();
-        let half = (k / 2) as isize;
-        let want: Vec<u8> = (0..w * h).map(|i| {
-            let (x, y) = ((i % w) as isize, (i / w) as isize);
-            let sum: u32 = (-half..=half).flat_map(|a| (-half..=half).map(move |b| (a, b))).map(|(a, b)| data[reflect(y + a, h) * w + reflect(x + b, w)] as u32).sum();
-            ((2 * sum + 81) / 162) as u8
-        }).collect();
-        assert_eq!(Gray { w, h, data }.box_blur(k, k).data, want);
-    }
-
-    #[test]
-    fn a_divide_is_exact_for_every_sum_of_the_kernels_used() {
-        for n in [3u32, 9, 81] {
-            let by = Divide::by(n);
-            let sums: Vec<u16> = (0..=255 * n as u16).collect();
-            let mut out = vec![0; sums.len()];
-            divided(&sums, by, &mut out);
-            for (s, o) in sums.iter().zip(&out) {
-                assert_eq!(*o as u32, (2 * *s as u32 + n) / (2 * n), "{s} / {n}");
+    fn box_blur_bands_division_and_gaussian_spread() {
+        crate::shared::tests::run_case("box_blur_matches_cv2_to_the_byte", || {
+            let grey = Gray { w: 6, h: 5, data: (0..30usize).map(|i| (i * i * 7 % 251) as u8).collect() };
+            assert_eq!(grey.box_blur(9, 9).data, [96, 93, 101, 94, 99, 108, 87, 86, 93, 88, 92, 100, 91, 88, 94, 89, 91, 101, 94, 91, 99, 92, 97, 106, 86, 85, 91, 87, 90, 98]);
+            assert_eq!(grey.box_blur(9, 1).data, [47, 54, 59, 63, 65, 66, 123, 111, 126, 111, 123, 133, 89, 87, 83, 78, 71, 91, 58, 65, 71, 75, 77, 78, 140, 129, 143, 129, 141, 151]);
+            assert_eq!(grey.box_blur(3, 1).data, [5, 12, 33, 68, 117, 133, 62, 97, 118, 153, 119, 163, 121, 100, 122, 74, 40, 28, 14, 22, 44, 80, 130, 146, 77, 113, 135, 171, 138, 183]);
+            let colour = Rgb { w: 7, h: 4, data: (0..84usize).map(|i| (i * i * 11 % 253) as u8).collect() };
+            assert_eq!(colour.box_blur(9, 9).data, [83, 82, 83, 78, 81, 83, 81, 81, 84, 84, 84, 81, 96, 90, 89, 89, 101, 89, 93, 103, 101, 83, 79, 86, 79, 80, 88, 81, 79, 87, 82, 84, 85, 93, 88, 93, 87, 101, 94, 93, 102, 105, 83, 82, 88, 81, 82, 91, 82, 83, 89, 83, 87, 87, 92, 90, 94, 89, 102, 97, 96, 101, 109, 82, 80, 90, 82, 81, 96, 82, 81, 92, 81, 86, 92, 89, 88, 97, 88, 103, 102, 96, 100, 113]);
+            assert_eq!(colour.box_blur(3, 1).data, [66, 121, 29, 81, 73, 88, 125, 99, 95, 114, 70, 132, 132, 70, 114, 95, 99, 125, 139, 81, 128, 22, 33, 66, 77, 26, 81, 73, 88, 125, 99, 95, 114, 70, 132, 132, 70, 114, 95, 70, 136, 139, 66, 33, 22, 77, 66, 77, 26, 81, 73, 88, 125, 99, 95, 114, 70, 132, 132, 70, 88, 110, 70, 114, 37, 66, 81, 26, 77, 66, 77, 26, 81, 73, 88, 125, 99, 95, 114, 70, 132, 110, 88, 88]);
+        });
+        crate::shared::tests::run_case("a_tall_picture_blurs_the_same_across_its_bands", || {
+            let (w, h, k) = (40usize, 300usize, 9usize);
+            let data: Vec<u8> = (0..w * h).map(|i| (i * i % 253) as u8).collect();
+            let half = (k / 2) as isize;
+            let want: Vec<u8> = (0..w * h).map(|i| {
+                let (x, y) = ((i % w) as isize, (i / w) as isize);
+                let sum: u32 = (-half..=half).flat_map(|a| (-half..=half).map(move |b| (a, b))).map(|(a, b)| data[reflect(y + a, h) * w + reflect(x + b, w)] as u32).sum();
+                ((2 * sum + 81) / 162) as u8
+            }).collect();
+            assert_eq!(Gray { w, h, data }.box_blur(k, k).data, want);
+        });
+        crate::shared::tests::run_case("a_divide_is_exact_for_every_sum_of_the_kernels_used", || {
+            for n in [3u32, 9, 81] {
+                let by = Divide::by(n);
+                let sums: Vec<u16> = (0..=255 * n as u16).collect();
+                let mut out = vec![0; sums.len()];
+                divided(&sums, by, &mut out);
+                for (s, o) in sums.iter().zip(&out) {
+                    assert_eq!(*o as u32, (2 * *s as u32 + n) / (2 * n), "{s} / {n}");
+                }
             }
-        }
-    }
-
-    #[test]
-    fn a_big_picture_blurs_the_same_across_its_bands() {
-        let (w, h) = (1200usize, 300usize);
-        let data: Vec<u8> = (0..w * h).map(|i| (i * i % 253) as u8).collect();
-        let k = 9isize;
-        let want: Vec<u8> = (0..w * h).filter(|i| i % 97 == 0).map(|i| {
-            let (x, y) = ((i % w) as isize, (i / w) as isize);
-            let sum: u32 = (-k / 2..=k / 2).flat_map(|a| (-k / 2..=k / 2).map(move |b| (a, b))).map(|(a, b)| data[reflect(y + a, h) * w + reflect(x + b, w)] as u32).sum();
-            ((2 * sum + 81) / 162) as u8
-        }).collect();
-        let got = Gray { w, h, data }.box_blur(9, 9);
-        assert_eq!(got.data.iter().step_by(97).copied().collect::<Vec<_>>(), want);
+        });
+        crate::shared::tests::run_case("a_big_picture_blurs_the_same_across_its_bands", || {
+            let (w, h) = (1200usize, 300usize);
+            let data: Vec<u8> = (0..w * h).map(|i| (i * i % 253) as u8).collect();
+            let k = 9isize;
+            let want: Vec<u8> = (0..w * h).filter(|i| i % 97 == 0).map(|i| {
+                let (x, y) = ((i % w) as isize, (i / w) as isize);
+                let sum: u32 = (-k / 2..=k / 2).flat_map(|a| (-k / 2..=k / 2).map(move |b| (a, b))).map(|(a, b)| data[reflect(y + a, h) * w + reflect(x + b, w)] as u32).sum();
+                ((2 * sum + 81) / 162) as u8
+            }).collect();
+            let got = Gray { w, h, data }.box_blur(9, 9);
+            assert_eq!(got.data.iter().step_by(97).copied().collect::<Vec<_>>(), want);
+        });
+        crate::shared::tests::run_case("a_blur_keeps_flat_and_spreads_a_dot", || {
+            let flat = Gray::filled(9, 9, 80).blur(1.5);
+            assert!(flat.data.iter().all(|&v| v == 80));
+            let mut dot = Gray::new(9, 9);
+            dot.data[4 * 9 + 4] = 255;
+            let b = dot.blur(1.0);
+            assert!(b.data[4 * 9 + 4] < 255 && b.data[4 * 9 + 5] > 0);
+            assert_eq!(Rgb::filled(5, 5, [9, 9, 9]).blur3().at(2, 2), [9, 9, 9]);
+            assert_eq!(Rgb::filled(5, 5, [9, 9, 9]).box_blur(3, 3).at(0, 0), [9, 9, 9]);
+        });
     }
 
     /// The four-tap sum OpenCV does for a spot, the edges repeating.
@@ -969,96 +989,88 @@ mod tests {
     }
 
     #[test]
-    fn a_remap_blends_as_opencv_does_on_every_kind_of_spot() {
-        for (sw, sh) in [(40usize, 30usize), (2, 2), (7, 1), (1, 7)] {
-            let src: Vec<u8> = (0..sw * sh * 3).map(|i| (i * i % 251) as u8).collect();
-            let (w, h) = (53, 41);
-            let places: Vec<(i32, i32)> = (0..w * h).map(|i| ((i * 37 % 3100) as i32 - 900, (i * 91 % 2400) as i32 - 700)).collect();
-            let mut out = vec![9; w * h * 3];
-            Remap::new(w, h, sw, sh, &places).run(&src, &mut out);
-            for (i, p) in places.iter().enumerate() {
-                for c in 0..3 {
-                    assert_eq!(out[i * 3 + c], tapped(&src, sw, sh, *p, c), "{sw}x{sh} spot {i}: {p:?}");
+    fn remap_and_mask_compose_soften_morphology() {
+        crate::shared::tests::run_case("a_remap_blends_as_opencv_does_on_every_kind_of_spot", || {
+            for (sw, sh) in [(40usize, 30usize), (2, 2), (7, 1), (1, 7)] {
+                let src: Vec<u8> = (0..sw * sh * 3).map(|i| (i * i % 251) as u8).collect();
+                let (w, h) = (53, 41);
+                let places: Vec<(i32, i32)> = (0..w * h).map(|i| ((i * 37 % 3100) as i32 - 900, (i * 91 % 2400) as i32 - 700)).collect();
+                let mut out = vec![9; w * h * 3];
+                Remap::new(w, h, sw, sh, &places).run(&src, &mut out);
+                for (i, p) in places.iter().enumerate() {
+                    for c in 0..3 {
+                        assert_eq!(out[i * 3 + c], tapped(&src, sw, sh, *p, c), "{sw}x{sh} spot {i}: {p:?}");
+                    }
                 }
             }
-        }
-    }
-
-    #[test]
-    fn a_remap_is_black_where_it_was_told_and_reaches_the_far_corner() {
-        let (w, h) = (6usize, 5usize);
-        let src = vec![200u8; w * h * 3];
-        let last = (((w - 1) * 32) as i32, ((h - 1) * 32) as i32);
-        let places = [vec![Remap::OUTSIDE; w], vec![last; w * 3], vec![Remap::OUTSIDE; w], vec![Remap::OUTSIDE, last, last, last, last, Remap::OUTSIDE]].concat();
-        let mut out = vec![9; w * h * 3];
-        let map = Remap::new(w, h, w, h, &places);
-        map.run(&src, &mut out);
-        for (i, p) in out.as_chunks::<3>().0.iter().enumerate() {
-            assert_eq!(*p, [if places[i] == Remap::OUTSIDE { 0 } else { 200 }; 3], "{i}");
-        }
-    }
-
-    #[test]
-    fn compose_matches_the_rounded_terms_however_the_rows_look() {
-        let (w, h) = (9usize, 300usize);
-        let top = Rgb { w, h, data: (0..w * h * 3).map(|i| (i * 7 % 256) as u8).collect() };
-        let under = Rgb { w, h, data: (0..w * h * 3).map(|i| (i * 13 % 256) as u8).collect() };
-        let mask = Gray { w, h, data: (0..w * h).map(|i| if i / w < 100 { 0 } else { (i * 3 % 256) as u8 }).collect() };
-        let got = compose(&top, &mask, &under);
-        for i in 0..w * h * 3 {
-            let m = mask.data[i / 3] as f32;
-            let term = |a: u8, b: f32| ((a as f32 * b / 255.0).round() as i32).min(255);
-            assert_eq!(got.data[i] as i32, (term(top.data[i], m) + term(under.data[i], 255.0 - m)).min(255), "{i}");
-        }
-    }
-
-    #[test]
-    fn a_blur_keeps_flat_and_spreads_a_dot() {
-        let flat = Gray::filled(9, 9, 80).blur(1.5);
-        assert!(flat.data.iter().all(|&v| v == 80));
-        let mut dot = Gray::new(9, 9);
-        dot.data[4 * 9 + 4] = 255;
-        let b = dot.blur(1.0);
-        assert!(b.data[4 * 9 + 4] < 255 && b.data[4 * 9 + 5] > 0);
-        assert_eq!(Rgb::filled(5, 5, [9, 9, 9]).blur3().at(2, 2), [9, 9, 9]);
-        assert_eq!(Rgb::filled(5, 5, [9, 9, 9]).box_blur(3, 3).at(0, 0), [9, 9, 9]);
-    }
-
-    #[test]
-    fn opening_removes_specks_and_closing_fills_gaps() {
-        let mut m = Gray::new(12, 12);
-        m.data[5 * 12 + 5] = 255;
-        assert!(m.open(3).data.iter().all(|&v| v == 0));
-        let mut m = Gray::new(12, 12);
-        for y in 2..10 {
-            for x in 2..10 {
-                m.data[y * 12 + x] = 255;
+        });
+        crate::shared::tests::run_case("a_remap_is_black_where_it_was_told_and_reaches_the_far_corner", || {
+            let (w, h) = (6usize, 5usize);
+            let src = vec![200u8; w * h * 3];
+            let last = (((w - 1) * 32) as i32, ((h - 1) * 32) as i32);
+            let places = [vec![Remap::OUTSIDE; w], vec![last; w * 3], vec![Remap::OUTSIDE; w], vec![Remap::OUTSIDE, last, last, last, last, Remap::OUTSIDE]].concat();
+            let mut out = vec![9; w * h * 3];
+            let map = Remap::new(w, h, w, h, &places);
+            map.run(&src, &mut out);
+            for (i, p) in out.as_chunks::<3>().0.iter().enumerate() {
+                assert_eq!(*p, [if places[i] == Remap::OUTSIDE { 0 } else { 200 }; 3], "{i}");
             }
-        }
-        m.data[5 * 12 + 5] = 0;
-        assert_eq!(m.close(3).data[5 * 12 + 5], 255);
-    }
-
-    #[test]
-    fn compose_lays_by_the_mask() {
-        let top = Rgb::filled(2, 1, [200, 100, 0]);
-        let under = Rgb::filled(2, 1, [0, 0, 100]);
-        let out = compose(&top, &Gray { w: 2, h: 1, data: vec![255, 0] }, &under);
-        assert_eq!((out.at(0, 0), out.at(1, 0)), ([200, 100, 0], [0, 0, 100]));
-    }
-
-    #[test]
-    fn soften_feathers_an_edge_but_zero_leaves_it() {
-        let mut m = Gray::new(160, 40);
-        for y in 0..40 {
-            for x in 80..160 {
-                m.data[y * 160 + x] = 255;
+        });
+        crate::shared::tests::run_case("compose_matches_the_rounded_terms_however_the_rows_look", || {
+            let (w, h) = (9usize, 300usize);
+            let top = Rgb { w, h, data: (0..w * h * 3).map(|i| (i * 7 % 256) as u8).collect() };
+            let under = Rgb { w, h, data: (0..w * h * 3).map(|i| (i * 13 % 256) as u8).collect() };
+            let mask = Gray { w, h, data: (0..w * h).map(|i| if i / w < 100 { 0 } else { (i * 3 % 256) as u8 }).collect() };
+            let got = compose(&top, &mask, &under);
+            for i in 0..w * h * 3 {
+                let m = mask.data[i / 3] as f32;
+                let term = |a: u8, b: f32| ((a as f32 * b / 255.0).round() as i32).min(255);
+                assert_eq!(got.data[i] as i32, (term(top.data[i], m) + term(under.data[i], 255.0 - m)).min(255), "{i}");
             }
-        }
-        assert_eq!(m.soften(0), m);
-        let s = m.soften(3);
-        let at = |x: usize| s.data[20 * 160 + x];
-        assert!(at(79) > 0 && at(79) < 255 && at(5) == 0 && at(155) == 255);
+        });
+        crate::shared::tests::run_case("opening_removes_specks_and_closing_fills_gaps", || {
+            let mut m = Gray::new(12, 12);
+            m.data[5 * 12 + 5] = 255;
+            assert!(m.open(3).data.iter().all(|&v| v == 0));
+            let mut m = Gray::new(12, 12);
+            for y in 2..10 {
+                for x in 2..10 {
+                    m.data[y * 12 + x] = 255;
+                }
+            }
+            m.data[5 * 12 + 5] = 0;
+            assert_eq!(m.close(3).data[5 * 12 + 5], 255);
+        });
+        crate::shared::tests::run_case("compose_lays_by_the_mask", || {
+            let top = Rgb::filled(2, 1, [200, 100, 0]);
+            let under = Rgb::filled(2, 1, [0, 0, 100]);
+            let out = compose(&top, &Gray { w: 2, h: 1, data: vec![255, 0] }, &under);
+            assert_eq!((out.at(0, 0), out.at(1, 0)), ([200, 100, 0], [0, 0, 100]));
+        });
+        crate::shared::tests::run_case("soften_feathers_an_edge_but_zero_leaves_it", || {
+            let mut m = Gray::new(160, 40);
+            for y in 0..40 {
+                for x in 80..160 {
+                    m.data[y * 160 + x] = 255;
+                }
+            }
+            assert_eq!(m.soften(0), m);
+            let s = m.soften(3);
+            let at = |x: usize| s.data[20 * 160 + x];
+            assert!(at(79) > 0 && at(79) < 255 && at(5) == 0 && at(155) == 255);
+        });
+        crate::shared::tests::run_case("erode_and_dilate_take_the_same_rectangle_as_a_plain_window", || {
+            let mut n = 7u32;
+            for (w, h, k) in [(1usize, 1usize, 9usize), (3, 40, 9), (40, 3, 9), (37, 29, 9), (64, 48, 3), (50, 50, 1), (20, 20, 25)] {
+                let src: Vec<u8> = (0..w * h).map(|_| {
+                    n = n.wrapping_mul(1664525).wrapping_add(1013904223);
+                    if n >> 28 == 0 { 255 } else { (n >> 24) as u8 }
+                }).collect();
+                for erode in [true, false] {
+                    assert_eq!(morph(&src, w, h, k, erode), morph_slowly(&src, w, h, k, erode), "{w}x{h} k={k} erode={erode}");
+                }
+            }
+        });
     }
 
     /// The test scene: gradients with a disc in the middle.
@@ -1078,33 +1090,6 @@ mod tests {
 
     fn mean_gap(a: &Rgb, b: &Rgb) -> f64 {
         a.data.iter().zip(&b.data).map(|(x, y)| (*x as i32 - *y as i32).abs() as f64).sum::<f64>() / a.data.len() as f64
-    }
-
-    #[test]
-    fn shrink_gives_the_size_asked_for_and_looks_like_one_area_step() {
-        let frame = scene(1920, 1080);
-        for (w, h) in [(120, 67), (240, 135), (256, 144), (128, 72), (1500, 900), (1920, 1080)] {
-            let out = frame.shrink(w, h);
-            assert_eq!((out.w, out.h, out.data.len()), (w, h, w * h * 3));
-            assert!(mean_gap(&out, &frame.area(w, h)) < 1.5, "{w} x {h}");
-        }
-    }
-
-    #[test]
-    fn shrink_by_powers_of_two_matches_one_area_step_to_a_level() {
-        let frame = scene(1920, 1080);
-        let (a, b) = (frame.shrink(240, 135), frame.area(240, 135));
-        assert!(a.data.iter().zip(&b.data).all(|(x, y)| (*x as i32 - *y as i32).abs() <= 1));
-    }
-
-    #[test]
-    fn shrink_takes_one_channel_and_odd_sizes() {
-        let mut mask = Gray::new(1923, 1081);
-        for y in 300..800 {
-            mask.data[y * 1923 + 600..y * 1923 + 1300].fill(255);
-        }
-        let out = mask.shrink(120, 67);
-        assert_eq!((out.w, out.h, out.data.len()), (120, 67, 120 * 67));
     }
 
     /// The rectangle's minimum or maximum as it was first written: a window at a time, one axis after the other.
@@ -1141,59 +1126,4 @@ mod tests {
         out
     }
 
-    #[test]
-    fn erode_and_dilate_take_the_same_rectangle_as_a_plain_window() {
-        let mut n = 7u32;
-        for (w, h, k) in [(1usize, 1usize, 9usize), (3, 40, 9), (40, 3, 9), (37, 29, 9), (64, 48, 3), (50, 50, 1), (20, 20, 25)] {
-            let src: Vec<u8> = (0..w * h).map(|_| {
-                n = n.wrapping_mul(1664525).wrapping_add(1013904223);
-                if n >> 28 == 0 { 255 } else { (n >> 24) as u8 }
-            }).collect();
-            for erode in [true, false] {
-                assert_eq!(morph(&src, w, h, k, erode), morph_slowly(&src, w, h, k, erode), "{w}x{h} k={k} erode={erode}");
-            }
-        }
-    }
-
-    #[test]
-    #[ignore = "timing bench, run with --release -- --ignored --nocapture"]
-    fn bench_dilate() {
-        for (w, h) in [(1920usize, 1080usize), (3840, 2160)] {
-            let mut m = Gray::new(w, h);
-            for y in h / 5..h * 4 / 5 {
-                m.data[y * w + w / 3..y * w + w / 2].fill(255);
-            }
-            let best = |f: &mut dyn FnMut()| (0..5).map(|_| {
-                let start = std::time::Instant::now();
-                f();
-                start.elapsed().as_secs_f64() * 1000.0
-            }).fold(f64::MAX, f64::min);
-            let before = best(&mut || { std::hint::black_box(morph_slowly(&m.data, w, h, 9, false)); });
-            let now = best(&mut || { std::hint::black_box(m.dilate(9)); });
-            println!("dilate(9) {w}x{h}: plain windows {before:.2} ms, now {now:.2} ms");
-        }
-    }
-
-    #[test]
-    #[ignore = "timing bench, run with --release -- --ignored --nocapture"]
-    fn bench_mask_work() {
-        for (w, h) in [(1920usize, 1080usize), (3840, 2160)] {
-            let mut m = Gray::new(w, h);
-            for y in 0..h {
-                for x in w / 3..2 * w / 3 {
-                    m.data[y * w + x] = 255;
-                }
-            }
-            let shared = std::sync::Arc::new(m.data.clone());
-            let best = |f: &mut dyn FnMut()| (0..5).map(|_| {
-                let start = std::time::Instant::now();
-                f();
-                start.elapsed().as_secs_f64() * 1000.0
-            }).fold(f64::MAX, f64::min);
-            let copy = best(&mut || { std::hint::black_box(Gray { w, h, data: shared.to_vec() }); });
-            let soft = best(&mut || { std::hint::black_box(m.soften(3)); });
-            let eighth = best(&mut || { std::hint::black_box(m.shrink((w / 8).max(1), (h / 8).max(1))); });
-            println!("mask {w}x{h}: owned copy {copy:.3} ms, soften(3) {soft:.3} ms, shrink to an eighth {eighth:.3} ms");
-        }
-    }
 }

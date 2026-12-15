@@ -83,54 +83,72 @@ fn merged(photos: Vec<Image>) -> Image {
 }
 
 #[test]
-fn every_part_of_the_result_comes_from_the_photo_that_is_sharp_there() {
-    // the middle photo is sharp in the middle third only
-    let photos = vec![photo(0, 0.0, (0.0, 0.0)), photo(1, 0.0, (0.0, 0.0)), photo(2, 0.0, (0.0, 0.0))];
-    let truth = truth();
-    let middle = Image { width: W, height: H, rgb: photos[1].rgb.clone() };
-    let result = merged(photos);
-    // each third, away from where the thirds meet, is nearly as sharp as the truth, where the middle photo alone is far from it
-    for rows in [(0.08, 0.25), (0.42, 0.58), (0.75, 0.92)] {
-        let (got, alone) = (error(&result, &truth, rows), error(&middle, &truth, rows));
-        assert!(got < 6.0, "rows {rows:?}: {got} from the truth");
-        if rows != (0.42, 0.58) {
-            assert!(alone > 3.0 * got, "rows {rows:?}: the middle photo alone is {alone} off, the merge {got}");
+fn focus_bracket_sharpness_alignment_and_edges() {
+    crate::shared::tests::run_case("every_part_of_the_result_comes_from_the_photo_that_is_sharp_there", || {
+        // the middle photo is sharp in the middle third only
+        let photos = vec![photo(0, 0.0, (0.0, 0.0)), photo(1, 0.0, (0.0, 0.0)), photo(2, 0.0, (0.0, 0.0))];
+        let truth = truth();
+        let middle = Image { width: W, height: H, rgb: photos[1].rgb.clone() };
+        let result = merged(photos);
+        // each third, away from where the thirds meet, is nearly as sharp as the truth, where the middle photo alone is far from it
+        for rows in [(0.08, 0.25), (0.42, 0.58), (0.75, 0.92)] {
+            let (got, alone) = (error(&result, &truth, rows), error(&middle, &truth, rows));
+            assert!(got < 6.0, "rows {rows:?}: {got} from the truth");
+            if rows != (0.42, 0.58) {
+                assert!(alone > 3.0 * got, "rows {rows:?}: the middle photo alone is {alone} off, the merge {got}");
+            }
         }
-    }
-}
-
-#[test]
-fn photos_that_grew_and_moved_as_the_focus_changed_are_lined_up_first() {
-    // focus breathing: the nearer photo is a little smaller, the farther a little bigger, and the phone moved a pixel or two
-    let photos = vec![photo(0, -0.02, (2.0, -1.0)), photo(1, 0.0, (0.0, 0.0)), photo(2, 0.025, (-1.5, 2.0))];
-    let truth = truth();
-    let result = merged(photos);
-    for rows in [(0.08, 0.25), (0.42, 0.58), (0.75, 0.92)] {
-        let got = error(&result, &truth, rows);
-        assert!(got < 9.0, "rows {rows:?}: {got} from the truth");
-    }
-}
-
-#[test]
-fn the_size_and_shift_of_a_photo_are_found() {
-    let reference = luma(&photo(1, 0.0, (0.0, 0.0)), 1).unwrap();
-    let moved = luma(&photo(1, 0.03, (3.0, -2.0)), 1).unwrap();
-    let warp = estimate(&reference, &moved).expect("a match");
-    assert!((warp.scale - 1.03).abs() < 0.004, "scale {}", warp.scale);
-    assert!((warp.shift.0 - 3.0).abs() < 1.0 && (warp.shift.1 + 2.0).abs() < 1.0, "shift {:?}", warp.shift);
-    // two pictures of nothing in common have no match
-    let blank = Plane { width: W, height: H, data: vec![0.5; W * H] };
-    assert!(estimate(&reference, &blank).is_none());
-}
-
-#[test]
-fn a_photo_that_cant_be_lined_up_is_left_out_and_too_few_is_an_error() {
-    let photos = [photo(0, 0.0, (0.0, 0.0)), photo(1, 0.0, (0.0, 0.0)), photo(2, 0.0, (0.0, 0.0))];
-    let blank = || Image { width: W, height: H, rgb: vec![128; W * H * 3] };
-    let result = merge(3, &|i| if i == 0 { Some(blank()) } else { Some(Image { width: W, height: H, rgb: photos[i].rgb.clone() }) }, Kind::Focus);
-    assert!(result.is_ok(), "the other two still merge");
-    assert!(merge(1, &|_| Some(blank()), Kind::Focus).is_err());
-    assert!(merge(2, &|i| (i == 1).then(blank), Kind::Focus).is_err());
+    });
+    crate::shared::tests::run_case("photos_that_grew_and_moved_as_the_focus_changed_are_lined_up_first", || {
+        // focus breathing: the nearer photo is a little smaller, the farther a little bigger, and the phone moved a pixel or two
+        let photos = vec![photo(0, -0.02, (2.0, -1.0)), photo(1, 0.0, (0.0, 0.0)), photo(2, 0.025, (-1.5, 2.0))];
+        let truth = truth();
+        let result = merged(photos);
+        for rows in [(0.08, 0.25), (0.42, 0.58), (0.75, 0.92)] {
+            let got = error(&result, &truth, rows);
+            assert!(got < 9.0, "rows {rows:?}: {got} from the truth");
+        }
+    });
+    crate::shared::tests::run_case("the_size_and_shift_of_a_photo_are_found", || {
+        let reference = luma(&photo(1, 0.0, (0.0, 0.0)), 1).unwrap();
+        let moved = luma(&photo(1, 0.03, (3.0, -2.0)), 1).unwrap();
+        let warp = estimate(&reference, &moved).expect("a match");
+        assert!((warp.scale - 1.03).abs() < 0.004, "scale {}", warp.scale);
+        assert!((warp.shift.0 - 3.0).abs() < 1.0 && (warp.shift.1 + 2.0).abs() < 1.0, "shift {:?}", warp.shift);
+        // two pictures of nothing in common have no match
+        let blank = Plane { width: W, height: H, data: vec![0.5; W * H] };
+        assert!(estimate(&reference, &blank).is_none());
+    });
+    crate::shared::tests::run_case("a_photo_that_cant_be_lined_up_is_left_out_and_too_few_is_an_error", || {
+        let photos = [photo(0, 0.0, (0.0, 0.0)), photo(1, 0.0, (0.0, 0.0)), photo(2, 0.0, (0.0, 0.0))];
+        let blank = || Image { width: W, height: H, rgb: vec![128; W * H * 3] };
+        let result = merge(3, &|i| if i == 0 { Some(blank()) } else { Some(Image { width: W, height: H, rgb: photos[i].rgb.clone() }) }, Kind::Focus);
+        assert!(result.is_ok(), "the other two still merge");
+        assert!(merge(1, &|_| Some(blank()), Kind::Focus).is_err());
+        assert!(merge(2, &|i| (i == 1).then(blank), Kind::Focus).is_err());
+    });
+    crate::shared::tests::run_case("a_sharp_foreground_edge_doesnt_soften_the_background_beside_it", || {
+        // the stem is sharp in photo 0 and blurred in photo 1, where the background behind it is sharp
+        let stem = |x: f64| (x - CENTRE.0).abs() < 14.0;
+        let near = render(|x, y| if stem(x) { [0.1, 0.12, 0.1] } else { scene(x, y, false) });
+        let far = render(|x, y| if stem((x / 8.0).round() * 8.0) && (x - CENTRE.0).abs() < 22.0 { [0.1 + (x - CENTRE.0).abs() * 0.004, 0.14, 0.1] } else { scene(x, y, true) });
+        let truth = render(|x, y| if stem(x) { [0.1, 0.12, 0.1] } else { scene(x, y, true) });
+        let result = merge(2, &|i| Some(if i == 0 { Image { width: W, height: H, rgb: near.rgb.clone() } } else { Image { width: W, height: H, rgb: far.rgb.clone() } }), Kind::Focus).expect("a merge").0;
+        // the background just beside the stem (4 to 18 pixels from its edge) is as sharp as the far photo has it
+        let beside = |image: &Image| {
+            let g = |x: usize, y: usize| image.rgb[(y * W + x) * 3 + 1] as f64;
+            let (mut sum, mut n) = (0.0, 0usize);
+            for y in 100..380 {
+                for x in (CENTRE.0 as usize + 16..CENTRE.0 as usize + 26).chain(CENTRE.0 as usize - 26..CENTRE.0 as usize - 16) {
+                    sum += (g(x - 1, y) + g(x + 1, y) + g(x, y - 1) + g(x, y + 1) - 4.0 * g(x, y)).abs();
+                    n += 1;
+                }
+            }
+            sum / n as f64
+        };
+        let (got, wanted) = (beside(&result), beside(&truth));
+        assert!(got > 0.99 * wanted, "next to the stem the merge has {got} of the {wanted} the scene has");
+    });
 }
 
 #[test]
@@ -258,54 +276,68 @@ fn green(image: &Image, cols: (f64, f64), rows: (f64, f64)) -> f64 {
 }
 
 #[test]
-fn an_exposure_bracket_has_detail_in_both_the_dark_and_the_bright_part() {
-    let photos = bracket();
-    let (dark, bright) = ((0.05, 0.45), (0.55, 0.95));
-    let (middle_dark, middle_bright) = (look(&photos[1], dark, (0.1, 0.9)), look(&photos[1], bright, (0.1, 0.9)));
-    let result = fused(&photos, 0);
-    let (got_dark, got_bright) = (look(&result, dark, (0.1, 0.9)), look(&result, bright, (0.1, 0.9)));
-    // the middle photo has lost the dark part's texture to the dark and the bright part's to white: the merge has both back
-    assert!(got_dark.0 > 1.5 * middle_dark.0, "dark: {got_dark:?} against {middle_dark:?}");
-    assert!(got_bright.0 > 1.5 * middle_bright.0, "bright: {got_bright:?} against {middle_bright:?}");
-}
-
-#[test]
-fn photos_that_moved_and_changed_size_a_little_are_lined_up_before_the_exposures_are_merged() {
-    let shaky = |stops: f64, grow: f64, shift: (f64, f64)| {
-        render(|x, y| {
-            let (sx, sy) = (CENTRE.0 + (x - CENTRE.0 - shift.0) / (1.0 + grow), CENTRE.1 + (y - CENTRE.1 - shift.1) / (1.0 + grow));
-            radiance(sx, sy).map(|v| (v * 2f64.powf(stops)).clamp(0.0, 1.0).powf(1.0 / 2.2))
-        })
-    };
-    let photos = vec![shaky(-2.0, -0.01, (2.0, -1.5)), shaky(0.0, 0.0, (0.0, 0.0)), shaky(2.0, 0.012, (-1.0, 2.0))];
-    let lined_up = fused(&photos, 0);
-    let (dark, bright) = ((0.05, 0.45), (0.55, 0.95));
-    let middle = look(&photos[1], dark, (0.1, 0.9));
-    // blurred by a misalignment the texture would be less than the middle photo's
-    assert!(look(&lined_up, dark, (0.1, 0.9)).0 > 1.3 * middle.0 && look(&lined_up, bright, (0.1, 0.9)).0 > 1.3 * look(&photos[1], bright, (0.1, 0.9)).0);
-}
-
-#[test]
-fn something_that_moved_between_the_exposures_is_not_in_the_result_where_the_middle_photo_has_none() {
-    // a green square is in the brightest photo only, where the others show the scene (in the dark half, where the middle photo has something to show)
-    let clean = fused(&bracket(), 0);
-    let ghosted = fused(&[exposure(-2.0, None), exposure(0.0, None), exposure(2.0, Some((160, 240)))], 0);
-    let (a, b) = (look(&clean, (0.2, 0.3), (0.4, 0.6)), look(&ghosted, (0.2, 0.3), (0.4, 0.6)));
-    let drift = (green(&clean, (0.2, 0.3), (0.4, 0.6)) - green(&ghosted, (0.2, 0.3), (0.4, 0.6))).abs();
-    assert!(drift < 8.0, "green changed by {drift}: {a:?} against {b:?}");
-    // the same square in the middle photo is the reference and does show
-    let shown = fused(&[exposure(-2.0, None), exposure(0.0, Some((160, 240))), exposure(2.0, None)], 0);
-    let c = look(&shown, (0.2, 0.3), (0.4, 0.6));
-    assert!((green(&clean, (0.2, 0.3), (0.4, 0.6)) - green(&shown, (0.2, 0.3), (0.4, 0.6))).abs() > 20.0, "the reference photo's square: {c:?}");
-}
-
-#[test]
-fn the_darker_to_lighter_setting_moves_the_merged_picture() {
-    let photos = bracket();
-    let darker = look(&fused(&photos, -100), (0.05, 0.95), (0.1, 0.9)).1;
-    let middle = look(&fused(&photos, 0), (0.05, 0.95), (0.1, 0.9)).1;
-    let lighter = look(&fused(&photos, 100), (0.05, 0.95), (0.1, 0.9)).1;
-    assert!(darker + 4.0 < middle && middle + 4.0 < lighter, "{darker} {middle} {lighter}");
+fn exposure_bracket_fusion_ghosts_and_brightness() {
+    crate::shared::tests::run_case("an_exposure_bracket_has_detail_in_both_the_dark_and_the_bright_part", || {
+        let photos = bracket();
+        let (dark, bright) = ((0.05, 0.45), (0.55, 0.95));
+        let (middle_dark, middle_bright) = (look(&photos[1], dark, (0.1, 0.9)), look(&photos[1], bright, (0.1, 0.9)));
+        let result = fused(&photos, 0);
+        let (got_dark, got_bright) = (look(&result, dark, (0.1, 0.9)), look(&result, bright, (0.1, 0.9)));
+        // the middle photo has lost the dark part's texture to the dark and the bright part's to white: the merge has both back
+        assert!(got_dark.0 > 1.5 * middle_dark.0, "dark: {got_dark:?} against {middle_dark:?}");
+        assert!(got_bright.0 > 1.5 * middle_bright.0, "bright: {got_bright:?} against {middle_bright:?}");
+    });
+    crate::shared::tests::run_case("photos_that_moved_and_changed_size_a_little_are_lined_up_before_the_exposures_are_merged", || {
+        let shaky = |stops: f64, grow: f64, shift: (f64, f64)| {
+            render(|x, y| {
+                let (sx, sy) = (CENTRE.0 + (x - CENTRE.0 - shift.0) / (1.0 + grow), CENTRE.1 + (y - CENTRE.1 - shift.1) / (1.0 + grow));
+                radiance(sx, sy).map(|v| (v * 2f64.powf(stops)).clamp(0.0, 1.0).powf(1.0 / 2.2))
+            })
+        };
+        let photos = vec![shaky(-2.0, -0.01, (2.0, -1.5)), shaky(0.0, 0.0, (0.0, 0.0)), shaky(2.0, 0.012, (-1.0, 2.0))];
+        let lined_up = fused(&photos, 0);
+        let (dark, bright) = ((0.05, 0.45), (0.55, 0.95));
+        let middle = look(&photos[1], dark, (0.1, 0.9));
+        // blurred by a misalignment the texture would be less than the middle photo's
+        assert!(look(&lined_up, dark, (0.1, 0.9)).0 > 1.3 * middle.0 && look(&lined_up, bright, (0.1, 0.9)).0 > 1.3 * look(&photos[1], bright, (0.1, 0.9)).0);
+    });
+    crate::shared::tests::run_case("something_that_moved_between_the_exposures_is_not_in_the_result_where_the_middle_photo_has_none", || {
+        // a green square is in the brightest photo only, where the others show the scene (in the dark half, where the middle photo has something to show)
+        let clean = fused(&bracket(), 0);
+        let ghosted = fused(&[exposure(-2.0, None), exposure(0.0, None), exposure(2.0, Some((160, 240)))], 0);
+        let (a, b) = (look(&clean, (0.2, 0.3), (0.4, 0.6)), look(&ghosted, (0.2, 0.3), (0.4, 0.6)));
+        let drift = (green(&clean, (0.2, 0.3), (0.4, 0.6)) - green(&ghosted, (0.2, 0.3), (0.4, 0.6))).abs();
+        assert!(drift < 8.0, "green changed by {drift}: {a:?} against {b:?}");
+        // the same square in the middle photo is the reference and does show
+        let shown = fused(&[exposure(-2.0, None), exposure(0.0, Some((160, 240))), exposure(2.0, None)], 0);
+        let c = look(&shown, (0.2, 0.3), (0.4, 0.6));
+        assert!((green(&clean, (0.2, 0.3), (0.4, 0.6)) - green(&shown, (0.2, 0.3), (0.4, 0.6))).abs() > 20.0, "the reference photo's square: {c:?}");
+    });
+    crate::shared::tests::run_case("the_darker_to_lighter_setting_moves_the_merged_picture", || {
+        let photos = bracket();
+        let darker = look(&fused(&photos, -100), (0.05, 0.95), (0.1, 0.9)).1;
+        let middle = look(&fused(&photos, 0), (0.05, 0.95), (0.1, 0.9)).1;
+        let lighter = look(&fused(&photos, 100), (0.05, 0.95), (0.1, 0.9)).1;
+        assert!(darker + 4.0 < middle && middle + 4.0 < lighter, "{darker} {middle} {lighter}");
+    });
+    crate::shared::tests::run_case("the_reference_of_an_exposure_bracket_is_the_one_with_the_middle_brightness_in_whatever_order", || {
+        let photos = [exposure(2.0, None), exposure(-2.0, None), exposure(0.0, None)];
+        let load = |i: usize| photos.get(i).map(|p| Image { width: p.width, height: p.height, rgb: p.rgb.clone() });
+        assert_eq!(reference_of(3, &load, Kind::Exposure { brightness: 0 }), 2);
+        assert_eq!(reference_of(3, &load, Kind::Focus), 1, "a focus bracket goes by position");
+    });
+    crate::shared::tests::run_case("someone_crossing_a_blown_out_part_of_the_middle_photo_is_not_in_the_result_twice", || {
+        // the person is dark in the darker photo only, where the middle photo shows white
+        let with = |stops: f64, at: Option<(usize, usize)>| render(|x, y| {
+            let v = if let Some((ox, oy)) = at.filter(|(ox, oy)| (x as usize).abs_diff(*ox) < 40 && (y as usize).abs_diff(*oy) < 60) { let _ = (ox, oy); [0.04, 0.04, 0.05] } else { radiance(x, y).map(|v| v) };
+            v.map(|v| (v * 2f64.powf(stops)).clamp(0.0, 1.0).powf(1.0 / 2.2))
+        });
+        let photos = [with(-2.0, Some((480, 240))), with(0.0, None), with(2.0, None)];
+        let result = fused(&photos, 0);
+        let (_, brightness) = look(&result, (0.7, 0.8), (0.4, 0.6));
+        let (_, plain) = look(&fused(&bracket(), 0), (0.7, 0.8), (0.4, 0.6));
+        assert!((brightness - plain).abs() < 40.0 && brightness > 120.0, "the person shows: {brightness} against {plain}");
+    });
 }
 
 /// An Exif segment as a phone writes it: a big endian TIFF with an orientation, and a thumbnail after the first block.
@@ -344,162 +376,87 @@ fn wide_photo(width: usize, height: usize, i: usize, shift: (f64, f64)) -> Image
 }
 
 #[test]
-fn a_wide_bracket_with_a_big_shift_is_lined_up_at_full_size() {
-    // 6000 pixels wide is judged on a picture 6 times smaller, so a 24 pixel shift is 4 there and has to come back as 24
-    let (w, h) = (6000, 900);
-    let photos = [wide_photo(w, h, 0, (24.0, -12.0)), wide_photo(w, h, 1, (0.0, 0.0)), wide_photo(w, h, 2, (-30.0, 10.0))];
-    let (merged, used) = merge(3, &|i| photos.get(i).map(|p| Image { width: p.width, height: p.height, rgb: p.rgb.clone() }), Kind::Focus).expect("a merge");
-    assert_eq!(used, 3);
-    // sharp detail in a band shows only when the right photo is there at the right place: the merge is as sharp there as that photo alone
-    let sharp = |image: &Image, rows: (usize, usize)| {
-        let g = |x: usize, y: usize| image.rgb[(y * w + x) * 3 + 1] as f64;
-        let (mut sum, mut n) = (0.0, 0usize);
-        for y in rows.0..rows.1 {
-            for x in (200..w - 200).step_by(3) {
-                sum += (g(x - 1, y) + g(x + 1, y) + g(x, y - 1) + g(x, y + 1) - 4.0 * g(x, y)).abs();
-                n += 1;
+fn wide_alignment_rotation_rejection_and_flat_quarters() {
+    crate::shared::tests::run_case("a_wide_bracket_with_a_big_shift_is_lined_up_at_full_size", || {
+        // 6000 pixels wide is judged on a picture 6 times smaller, so a 24 pixel shift is 4 there and has to come back as 24
+        let (w, h) = (6000, 900);
+        let photos = [wide_photo(w, h, 0, (24.0, -12.0)), wide_photo(w, h, 1, (0.0, 0.0)), wide_photo(w, h, 2, (-30.0, 10.0))];
+        let (merged, used) = merge(3, &|i| photos.get(i).map(|p| Image { width: p.width, height: p.height, rgb: p.rgb.clone() }), Kind::Focus).expect("a merge");
+        assert_eq!(used, 3);
+        // sharp detail in a band shows only when the right photo is there at the right place: the merge is as sharp there as that photo alone
+        let sharp = |image: &Image, rows: (usize, usize)| {
+            let g = |x: usize, y: usize| image.rgb[(y * w + x) * 3 + 1] as f64;
+            let (mut sum, mut n) = (0.0, 0usize);
+            for y in rows.0..rows.1 {
+                for x in (200..w - 200).step_by(3) {
+                    sum += (g(x - 1, y) + g(x + 1, y) + g(x, y - 1) + g(x, y + 1) - 4.0 * g(x, y)).abs();
+                    n += 1;
+                }
             }
+            sum / n as f64
+        };
+        for (i, rows) in [(0, (80, 220)), (1, (340, 560)), (2, (680, 820))] {
+            let (got, alone) = (sharp(&merged, rows), sharp(&photos[i], rows));
+            assert!(got > 0.8 * alone, "band {i}: merged {got} against {alone} in the sharp photo");
         }
-        sum / n as f64
-    };
-    for (i, rows) in [(0, (80, 220)), (1, (340, 560)), (2, (680, 820))] {
-        let (got, alone) = (sharp(&merged, rows), sharp(&photos[i], rows));
-        assert!(got > 0.8 * alone, "band {i}: merged {got} against {alone} in the sharp photo");
-    }
-    // a misplaced photo would show the same edges twice: the picture would be softer than the sharpest photo, which the check above catches. Here too the shift itself
-    let reference = small(&photos[1], 6).unwrap();
-    let moved = small(&photos[0], 6).unwrap();
-    let warp = estimate(&reference.luma, &moved.luma).expect("a match");
-    assert!((warp.shift.0 - 4.0).abs() < 0.7 && (warp.shift.1 + 2.0).abs() < 0.7, "{warp:?}");
-}
-
-#[test]
-fn the_strips_that_go_through_the_photos_together_fit_the_memory_the_merge_may_use() {
-    let (w, h) = (8000, 5600);
-    let rows = strip_rows(h);
-    let together = groups(&rows, w, h, 600 << 20);
-    assert!(together.len() >= 2, "a 45 megapixel photo takes more than one pass: {together:?}");
-    for (from, to) in &together {
-        let bytes: usize = rows[*from..*to].iter().map(|r| strip_bytes(w, h, *r)).sum();
-        assert!(bytes <= (600 << 20) || to - from == 1);
-    }
-    assert_eq!(together.iter().map(|(a, b)| b - a).sum::<usize>(), rows.len());
-    assert_eq!(groups(&strip_rows(480), 640, 480, 600 << 20).len(), 1);
-}
-
-#[test]
-fn a_photo_that_is_turned_against_the_others_is_not_taken_for_one_that_matches() {
-    let reference = luma(&photo(1, 0.0, (0.0, 0.0)), 1).unwrap();
-    // a quarter turn of a few degrees: the middle can be put right and the sides can't
-    let turned = luma(&render(|x, y| {
-        let (dx, dy) = (x - CENTRE.0, y - CENTRE.1);
-        let angle = 5.0f64.to_radians();
-        scene(CENTRE.0 + dx * angle.cos() - dy * angle.sin(), CENTRE.1 + dx * angle.sin() + dy * angle.cos(), true)
-    }), 1).unwrap();
-    assert!(estimate(&reference, &turned).is_none());
-    // and one that is only moved is
-    assert!(estimate(&reference, &luma(&photo(1, 0.0, (3.0, 2.0)), 1).unwrap()).is_some());
-}
-
-#[test]
-fn a_sharp_foreground_edge_doesnt_soften_the_background_beside_it() {
-    // the stem is sharp in photo 0 and blurred in photo 1, where the background behind it is sharp
-    let stem = |x: f64| (x - CENTRE.0).abs() < 14.0;
-    let near = render(|x, y| if stem(x) { [0.1, 0.12, 0.1] } else { scene(x, y, false) });
-    let far = render(|x, y| if stem((x / 8.0).round() * 8.0) && (x - CENTRE.0).abs() < 22.0 { [0.1 + (x - CENTRE.0).abs() * 0.004, 0.14, 0.1] } else { scene(x, y, true) });
-    let truth = render(|x, y| if stem(x) { [0.1, 0.12, 0.1] } else { scene(x, y, true) });
-    let result = merge(2, &|i| Some(if i == 0 { Image { width: W, height: H, rgb: near.rgb.clone() } } else { Image { width: W, height: H, rgb: far.rgb.clone() } }), Kind::Focus).expect("a merge").0;
-    // the background just beside the stem (4 to 18 pixels from its edge) is as sharp as the far photo has it
-    let beside = |image: &Image| {
-        let g = |x: usize, y: usize| image.rgb[(y * W + x) * 3 + 1] as f64;
-        let (mut sum, mut n) = (0.0, 0usize);
-        for y in 100..380 {
-            for x in (CENTRE.0 as usize + 16..CENTRE.0 as usize + 26).chain(CENTRE.0 as usize - 26..CENTRE.0 as usize - 16) {
-                sum += (g(x - 1, y) + g(x + 1, y) + g(x, y - 1) + g(x, y + 1) - 4.0 * g(x, y)).abs();
-                n += 1;
-            }
-        }
-        sum / n as f64
-    };
-    let (got, wanted) = (beside(&result), beside(&truth));
-    assert!(got > 0.99 * wanted, "next to the stem the merge has {got} of the {wanted} the scene has");
-}
-
-#[test]
-fn only_the_orientation_of_the_exif_block_is_kept() {
-    assert_eq!(orientation_exif(&exif_with_orientation(8, true)).map(|e| (e.len(), e[e.len() - 8..e.len() - 6].to_vec())), Some((36, vec![0, 8])));
-    assert!(orientation_exif(&exif_with_orientation(0, false)).is_none(), "an orientation that isn't one");
-    assert!(orientation_exif(b"junk").is_none());
-}
-
-#[test]
-fn the_reference_of_an_exposure_bracket_is_the_one_with_the_middle_brightness_in_whatever_order() {
-    let photos = [exposure(2.0, None), exposure(-2.0, None), exposure(0.0, None)];
-    let load = |i: usize| photos.get(i).map(|p| Image { width: p.width, height: p.height, rgb: p.rgb.clone() });
-    assert_eq!(reference_of(3, &load, Kind::Exposure { brightness: 0 }), 2);
-    assert_eq!(reference_of(3, &load, Kind::Focus), 1, "a focus bracket goes by position");
-}
-
-#[test]
-fn a_flat_grey_quarter_does_not_veto_a_bracket_that_lines_up() {
-    // a picture whose lower right quarter is flat sky
-    let flat = |shift: f64| render(|x, y| if x > CENTRE.0 && y > CENTRE.1 { [0.5, 0.5, 0.5] } else { scene(x - shift, y, true) });
-    let (a, b) = (luma(&flat(0.0), 1).unwrap(), luma(&flat(3.0), 1).unwrap());
-    assert!(estimate(&a, &b).is_some());
-}
-
-#[test]
-fn someone_crossing_a_blown_out_part_of_the_middle_photo_is_not_in_the_result_twice() {
-    // the person is dark in the darker photo only, where the middle photo shows white
-    let with = |stops: f64, at: Option<(usize, usize)>| render(|x, y| {
-        let v = if let Some((ox, oy)) = at.filter(|(ox, oy)| (x as usize).abs_diff(*ox) < 40 && (y as usize).abs_diff(*oy) < 60) { let _ = (ox, oy); [0.04, 0.04, 0.05] } else { radiance(x, y).map(|v| v) };
-        v.map(|v| (v * 2f64.powf(stops)).clamp(0.0, 1.0).powf(1.0 / 2.2))
+        // a misplaced photo would show the same edges twice: the picture would be softer than the sharpest photo, which the check above catches. Here too the shift itself
+        let reference = small(&photos[1], 6).unwrap();
+        let moved = small(&photos[0], 6).unwrap();
+        let warp = estimate(&reference.luma, &moved.luma).expect("a match");
+        assert!((warp.shift.0 - 4.0).abs() < 0.7 && (warp.shift.1 + 2.0).abs() < 0.7, "{warp:?}");
     });
-    let photos = [with(-2.0, Some((480, 240))), with(0.0, None), with(2.0, None)];
-    let result = fused(&photos, 0);
-    let (_, brightness) = look(&result, (0.7, 0.8), (0.4, 0.6));
-    let (_, plain) = look(&fused(&bracket(), 0), (0.7, 0.8), (0.4, 0.6));
-    assert!((brightness - plain).abs() < 40.0 && brightness > 120.0, "the person shows: {brightness} against {plain}");
+    crate::shared::tests::run_case("a_photo_that_is_turned_against_the_others_is_not_taken_for_one_that_matches", || {
+        let reference = luma(&photo(1, 0.0, (0.0, 0.0)), 1).unwrap();
+        // a quarter turn of a few degrees: the middle can be put right and the sides can't
+        let turned = luma(&render(|x, y| {
+            let (dx, dy) = (x - CENTRE.0, y - CENTRE.1);
+            let angle = 5.0f64.to_radians();
+            scene(CENTRE.0 + dx * angle.cos() - dy * angle.sin(), CENTRE.1 + dx * angle.sin() + dy * angle.cos(), true)
+        }), 1).unwrap();
+        assert!(estimate(&reference, &turned).is_none());
+        // and one that is only moved is
+        assert!(estimate(&reference, &luma(&photo(1, 0.0, (3.0, 2.0)), 1).unwrap()).is_some());
+    });
+    crate::shared::tests::run_case("a_flat_grey_quarter_does_not_veto_a_bracket_that_lines_up", || {
+        // a picture whose lower right quarter is flat sky
+        let flat = |shift: f64| render(|x, y| if x > CENTRE.0 && y > CENTRE.1 { [0.5, 0.5, 0.5] } else { scene(x - shift, y, true) });
+        let (a, b) = (luma(&flat(0.0), 1).unwrap(), luma(&flat(3.0), 1).unwrap());
+        assert!(estimate(&a, &b).is_some());
+    });
 }
 
 #[test]
-fn what_the_memory_allows_is_planned_from_the_size_of_the_photos() {
-    let (threads, strips) = memory_plan(4000, 3000, 8).expect("a 12 megapixel photo fits");
-    assert!(threads >= 2 && strips >= 100 << 20);
-    let (threads_big, strips_big) = memory_plan(8160, 6144, 8).expect("a 50 megapixel photo fits");
-    assert!(threads_big >= 1 && threads_big <= threads);
-    // everything alive at once stays inside the budget
-    let widest = strip_rows(6144).iter().map(|r| strip_bytes(8160, 6144, *r)).max().unwrap();
-    assert!(3 * 8160 * 6144 * 3 + threads_big * widest * WORKER_STRIPS + strips_big.max(widest) <= MEMORY_BUDGET + widest);
-    assert!(memory_plan(20_000, 10_000, 8).is_none(), "200 megapixels is too big");
-    // every strip of a picture has as many levels as the smallest allows
-    let rows = strip_rows(1000);
-    assert!(pyramid_depth(640, 1000, &rows) <= LEVELS && pyramid_depth(640, 1000, &rows) >= 3);
-}
-
-/// Not part of the suite: writes the three photos of a bracket and the merge as JPEGs into TELESCOPE_FOCUS_OUT, to look at.
-/// `cargo nextest run -p telescope-effects --run-ignored only render_the_merges`
-#[test]
-#[ignore]
-fn render_the_merges() {
-    let Ok(out) = std::env::var("TELESCOPE_FOCUS_OUT") else { return };
-    std::fs::create_dir_all(&out).unwrap();
-    let photos = vec![photo(0, -0.02, (2.0, -1.0)), photo(1, 0.0, (0.0, 0.0)), photo(2, 0.025, (-1.5, 2.0))];
-    for (i, p) in photos.iter().enumerate() {
-        std::fs::write(format!("{out}/photo-{i}.jpg"), encode_jpeg(p, 92, None).unwrap()).unwrap();
-    }
-    let result = merged(photos);
-    std::fs::write(format!("{out}/merged.jpg"), encode_jpeg(&result, 92, None).unwrap()).unwrap();
-    std::fs::write(format!("{out}/truth.jpg"), encode_jpeg(&truth(), 92, None).unwrap()).unwrap();
-    for (i, p) in bracket().iter().enumerate() {
-        std::fs::write(format!("{out}/exposure-{i}.jpg"), encode_jpeg(p, 92, None).unwrap()).unwrap();
-    }
-    for (name, brightness) in [("darker", -100), ("middle", 0), ("lighter", 100)] {
-        std::fs::write(format!("{out}/exposure-merged-{name}.jpg"), encode_jpeg(&fused(&bracket(), brightness), 92, None).unwrap()).unwrap();
-    }
-    let ghost = [exposure(-2.0, None), exposure(0.0, None), exposure(2.0, Some((160, 240)))];
-    std::fs::write(format!("{out}/exposure-ghost-photo.jpg"), encode_jpeg(&ghost[2], 92, None).unwrap()).unwrap();
-    std::fs::write(format!("{out}/exposure-ghost-merged.jpg"), encode_jpeg(&fused(&ghost, 0), 92, None).unwrap()).unwrap();
+fn strip_memory_planning_and_exif_orientation() {
+    crate::shared::tests::run_case("the_strips_that_go_through_the_photos_together_fit_the_memory_the_merge_may_use", || {
+        let (w, h) = (8000, 5600);
+        let rows = strip_rows(h);
+        let together = groups(&rows, w, h, 600 << 20);
+        assert!(together.len() >= 2, "a 45 megapixel photo takes more than one pass: {together:?}");
+        for (from, to) in &together {
+            let bytes: usize = rows[*from..*to].iter().map(|r| strip_bytes(w, h, *r)).sum();
+            assert!(bytes <= (600 << 20) || to - from == 1);
+        }
+        assert_eq!(together.iter().map(|(a, b)| b - a).sum::<usize>(), rows.len());
+        assert_eq!(groups(&strip_rows(480), 640, 480, 600 << 20).len(), 1);
+    });
+    crate::shared::tests::run_case("only_the_orientation_of_the_exif_block_is_kept", || {
+        assert_eq!(orientation_exif(&exif_with_orientation(8, true)).map(|e| (e.len(), e[e.len() - 8..e.len() - 6].to_vec())), Some((36, vec![0, 8])));
+        assert!(orientation_exif(&exif_with_orientation(0, false)).is_none(), "an orientation that isn't one");
+        assert!(orientation_exif(b"junk").is_none());
+    });
+    crate::shared::tests::run_case("what_the_memory_allows_is_planned_from_the_size_of_the_photos", || {
+        let (threads, strips) = memory_plan(4000, 3000, 8).expect("a 12 megapixel photo fits");
+        assert!(threads >= 2 && strips >= 100 << 20);
+        let (threads_big, strips_big) = memory_plan(8160, 6144, 8).expect("a 50 megapixel photo fits");
+        assert!(threads_big >= 1 && threads_big <= threads);
+        // everything alive at once stays inside the budget
+        let widest = strip_rows(6144).iter().map(|r| strip_bytes(8160, 6144, *r)).max().unwrap();
+        assert!(3 * 8160 * 6144 * 3 + threads_big * widest * WORKER_STRIPS + strips_big.max(widest) <= MEMORY_BUDGET + widest);
+        assert!(memory_plan(20_000, 10_000, 8).is_none(), "200 megapixels is too big");
+        // every strip of a picture has as many levels as the smallest allows
+        let rows = strip_rows(1000);
+        assert!(pyramid_depth(640, 1000, &rows) <= LEVELS && pyramid_depth(640, 1000, &rows) >= 3);
+    });
 }
 
 #[derive(Default)]
@@ -513,53 +470,53 @@ impl Poster for MergePoster {
 }
 
 #[test]
-fn merge_admission_is_bounded_across_capture_queue_and_worker() {
-    let (started, starts) = std::sync::mpsc::channel();
-    let (release, released) = std::sync::mpsc::channel();
-    let (finished, finishes) = std::sync::mpsc::channel();
-    let queue = MergeQueue::new(move |job| {
-        let request = job.request;
-        started.send(request).unwrap();
-        if released.recv().is_err() {
-            return;
-        }
-        drop(job);
-        finished.send(request).unwrap();
-    }).unwrap();
-    let poster = std::sync::Arc::new(MergePoster::default());
-    let first = queue.reserve().unwrap();
-    let second = queue.reserve().unwrap();
-    assert!(queue.reserve().is_none(), "captures reserve capacity before their files arrive");
-    first.submit(poster.clone(), vec![], 95, true, Kind::Focus, 1, 2);
-    assert_eq!(starts.recv_timeout(std::time::Duration::from_secs(5)).unwrap(), 1);
-    assert!(queue.reserve().is_none(), "the working merge still occupies its slot");
-    second.submit(poster, vec![], 95, true, Kind::Focus, 2, 2);
-    assert!(starts.try_recv().is_err(), "one worker processes the queue in order");
-    assert!(queue.reserve().is_none(), "a queued merge occupies its slot too");
-    release.send(()).unwrap();
-    assert_eq!(finishes.recv_timeout(std::time::Duration::from_secs(5)).unwrap(), 1);
-    assert_eq!(starts.recv_timeout(std::time::Duration::from_secs(5)).unwrap(), 2);
-    let cancelled = queue.reserve().expect("completion frees one slot");
-    assert!(queue.reserve().is_none());
-    drop(cancelled);
-    assert!(queue.reserve().is_some(), "a cancelled or refused capture frees its reservation");
-    release.send(()).unwrap();
-    assert_eq!(finishes.recv_timeout(std::time::Duration::from_secs(5)).unwrap(), 2);
-    assert_eq!(queue.used.load(std::sync::atomic::Ordering::SeqCst), 0);
-}
-
-#[test]
-fn a_disconnected_merge_worker_reports_failure_and_releases_capacity() {
-    let (tx, rx) = std::sync::mpsc::sync_channel(MERGE_CAPACITY);
-    drop(rx);
-    let queue = MergeQueue { tx, used: std::sync::Arc::default() };
-    let poster = std::sync::Arc::new(MergePoster::default());
-    queue.reserve().unwrap().submit(poster.clone(), vec![], 95, true, Kind::Focus, 7, 2);
-    let posted = poster.0.lock().unwrap();
-    assert_eq!(posted.len(), 1);
-    assert_eq!(posted[0]["request"], 7);
-    assert_eq!(posted[0]["ok"], false);
-    assert_eq!(queue.used.load(std::sync::atomic::Ordering::SeqCst), 0);
+fn merge_queue_admission_and_worker_disconnect() {
+    crate::shared::tests::run_case("merge_admission_is_bounded_across_capture_queue_and_worker", || {
+        let (started, starts) = std::sync::mpsc::channel();
+        let (release, released) = std::sync::mpsc::channel();
+        let (finished, finishes) = std::sync::mpsc::channel();
+        let queue = MergeQueue::new(move |job| {
+            let request = job.request;
+            started.send(request).unwrap();
+            if released.recv().is_err() {
+                return;
+            }
+            drop(job);
+            finished.send(request).unwrap();
+        }).unwrap();
+        let poster = std::sync::Arc::new(MergePoster::default());
+        let first = queue.reserve().unwrap();
+        let second = queue.reserve().unwrap();
+        assert!(queue.reserve().is_none(), "captures reserve capacity before their files arrive");
+        first.submit(poster.clone(), vec![], 95, true, Kind::Focus, 1, 2);
+        assert_eq!(starts.recv_timeout(std::time::Duration::from_secs(5)).unwrap(), 1);
+        assert!(queue.reserve().is_none(), "the working merge still occupies its slot");
+        second.submit(poster, vec![], 95, true, Kind::Focus, 2, 2);
+        assert!(starts.try_recv().is_err(), "one worker processes the queue in order");
+        assert!(queue.reserve().is_none(), "a queued merge occupies its slot too");
+        release.send(()).unwrap();
+        assert_eq!(finishes.recv_timeout(std::time::Duration::from_secs(5)).unwrap(), 1);
+        assert_eq!(starts.recv_timeout(std::time::Duration::from_secs(5)).unwrap(), 2);
+        let cancelled = queue.reserve().expect("completion frees one slot");
+        assert!(queue.reserve().is_none());
+        drop(cancelled);
+        assert!(queue.reserve().is_some(), "a cancelled or refused capture frees its reservation");
+        release.send(()).unwrap();
+        assert_eq!(finishes.recv_timeout(std::time::Duration::from_secs(5)).unwrap(), 2);
+        assert_eq!(queue.used.load(std::sync::atomic::Ordering::SeqCst), 0);
+    });
+    crate::shared::tests::run_case("a_disconnected_merge_worker_reports_failure_and_releases_capacity", || {
+        let (tx, rx) = std::sync::mpsc::sync_channel(MERGE_CAPACITY);
+        drop(rx);
+        let queue = MergeQueue { tx, used: std::sync::Arc::default() };
+        let poster = std::sync::Arc::new(MergePoster::default());
+        queue.reserve().unwrap().submit(poster.clone(), vec![], 95, true, Kind::Focus, 7, 2);
+        let posted = poster.0.lock().unwrap();
+        assert_eq!(posted.len(), 1);
+        assert_eq!(posted[0]["request"], 7);
+        assert_eq!(posted[0]["ok"], false);
+        assert_eq!(queue.used.load(std::sync::atomic::Ordering::SeqCst), 0);
+    });
 }
 
 #[test]

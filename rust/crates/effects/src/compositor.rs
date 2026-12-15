@@ -1435,7 +1435,3 @@ impl Compositor {
 #[cfg(test)]
 #[path = "compositor_tests.rs"]
 mod tests;
-
-#[cfg(test)]
-#[path = "compositor_speed_tests.rs"]
-mod speed_tests;

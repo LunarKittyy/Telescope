@@ -9,29 +9,37 @@ fn wifi(ssid: &str, password: &str, security: &str, hidden: bool) -> Option<Wifi
 }
 
 #[test]
-fn wifi_codes_are_read_with_their_escapes() {
-    assert_eq!(parse_wifi("WIFI:T:WPA;S:Home;P:hunter2;;"), wifi("Home", "hunter2", "WPA", false));
-    assert_eq!(parse_wifi(r"WIFI:S:My\;Net\:5G;T:WPA;P:pa\\ss\,word;H:true;;"), wifi("My;Net:5G", "pa\\ss,word", "WPA", true));
-    assert_eq!(parse_wifi("wifi:T:nopass;S:Cafe;;"), wifi("Cafe", "", "nopass", false));
-    assert_eq!(parse_wifi("WIFI:T:WPA;P:nameless;;"), None);
-    assert_eq!(parse_wifi("https://example.com"), None);
-    // The first of a key counts, keys are any case and the last field needs no ; after it
-    assert_eq!(parse_wifi("WIFI:S:a;S:b;P:1;P:2;;"), wifi("a", "1", "", false));
-    assert_eq!(parse_wifi("WIFI:s:lower;p:pw;t:WEP;h:TRUE"), wifi("lower", "pw", "WEP", true));
-    assert_eq!(parse_wifi("WIFI:S:\u{e9}\u{e8};P:\u{4e2d}\u{6587};;"), wifi("\u{e9}\u{e8}", "\u{4e2d}\u{6587}", "", false));
-    assert_eq!(parse_wifi("WIFI:S:;P:x;;"), None);
-}
-
-#[test]
-fn what_goes_to_the_clipboard() {
-    let (password, line, _note) = QrReaderPlugin::copy("WIFI:T:WPA;S:Home;P:hunter2;;");
-    assert!(password == "hunter2" && line.contains("Home") && !line.contains("hunter2"), "the card never shows the password");
-    let (name, line, _note) = QrReaderPlugin::copy("WIFI:T:nopass;S:Cafe;;");
-    assert!(name == "Cafe" && line.contains("no password"));
-    let (link, line, note) = QrReaderPlugin::copy("https://example.com/a");
-    assert!(link == note && link == "https://example.com/a" && line.contains("example.com"));
-    assert_eq!(QrReaderPlugin::copy("just some text").0, "just some text");
-    assert!(is_link("HTTPS://x.y") && !is_link("ftp://x.y"));
+fn wifi_and_clipboard_payload_parsing() {
+    crate::shared::tests::run_case("wifi_codes_are_read_with_their_escapes", || {
+        assert_eq!(parse_wifi("WIFI:T:WPA;S:Home;P:hunter2;;"), wifi("Home", "hunter2", "WPA", false));
+        assert_eq!(parse_wifi(r"WIFI:S:My\;Net\:5G;T:WPA;P:pa\\ss\,word;H:true;;"), wifi("My;Net:5G", "pa\\ss,word", "WPA", true));
+        assert_eq!(parse_wifi("wifi:T:nopass;S:Cafe;;"), wifi("Cafe", "", "nopass", false));
+        assert_eq!(parse_wifi("WIFI:T:WPA;P:nameless;;"), None);
+        assert_eq!(parse_wifi("https://example.com"), None);
+        // The first of a key counts, keys are any case and the last field needs no ; after it
+        assert_eq!(parse_wifi("WIFI:S:a;S:b;P:1;P:2;;"), wifi("a", "1", "", false));
+        assert_eq!(parse_wifi("WIFI:s:lower;p:pw;t:WEP;h:TRUE"), wifi("lower", "pw", "WEP", true));
+        assert_eq!(parse_wifi("WIFI:S:\u{e9}\u{e8};P:\u{4e2d}\u{6587};;"), wifi("\u{e9}\u{e8}", "\u{4e2d}\u{6587}", "", false));
+        assert_eq!(parse_wifi("WIFI:S:;P:x;;"), None);
+    });
+    crate::shared::tests::run_case("what_goes_to_the_clipboard", || {
+        let (password, line, _note) = QrReaderPlugin::copy("WIFI:T:WPA;S:Home;P:hunter2;;");
+        assert!(password == "hunter2" && line.contains("Home") && !line.contains("hunter2"), "the card never shows the password");
+        let (name, line, _note) = QrReaderPlugin::copy("WIFI:T:nopass;S:Cafe;;");
+        assert!(name == "Cafe" && line.contains("no password"));
+        let (link, line, note) = QrReaderPlugin::copy("https://example.com/a");
+        assert!(link == note && link == "https://example.com/a" && line.contains("example.com"));
+        assert_eq!(QrReaderPlugin::copy("just some text").0, "just some text");
+        assert!(is_link("HTTPS://x.y") && !is_link("ftp://x.y"));
+    });
+    crate::shared::tests::run_case("codes_are_read_from_arms_length_to_right_up_close", || {
+        for scale in [4, 8, 14] {
+            let grey = Gray { w: 1280, h: 720, data: code_picture("https://example.com", scale, (1280, 720), (400, 10), 90) }.blur(1.0).into_data();
+            let (text, corners) = read_code(&grey, 1280, 720).unwrap_or_else(|| panic!("no code at {scale}x"));
+            assert_eq!(text, "https://example.com", "{scale}x");
+            assert!(0.25 < corners.iter().map(|c| c[0]).fold(f64::INFINITY, f64::min) && corners.iter().map(|c| c[0]).fold(f64::INFINITY, f64::min) < 0.45, "{scale}x");
+        }
+    });
 }
 
 // ── Looking at a picture ─────────────────────────────────────────────────────
@@ -49,16 +57,6 @@ fn code_picture(text: &str, scale: usize, (w, h): (usize, usize), (x, y): (usize
         }
     }
     grey
-}
-
-#[test]
-fn codes_are_read_from_arms_length_to_right_up_close() {
-    for scale in [4, 8, 14] {
-        let grey = Gray { w: 1280, h: 720, data: code_picture("https://example.com", scale, (1280, 720), (400, 10), 90) }.blur(1.0).into_data();
-        let (text, corners) = read_code(&grey, 1280, 720).unwrap_or_else(|| panic!("no code at {scale}x"));
-        assert_eq!(text, "https://example.com", "{scale}x");
-        assert!(0.25 < corners.iter().map(|c| c[0]).fold(f64::INFINITY, f64::min) && corners.iter().map(|c| c[0]).fold(f64::INFINITY, f64::min) < 0.45, "{scale}x");
-    }
 }
 
 // Codes recorded from Python: the modules of qrcode's version, and what cv2's detectAndDecode gave for them.
@@ -119,75 +117,83 @@ fn read_recorded(code: Recorded) -> Result<Option<String>, Unreadable> {
 }
 
 #[test]
-fn a_latin_1_code_reads_as_latin_1_where_utf_8_fails() {
-    assert_eq!(read_recorded(LATIN1_WIFI), Ok(Some("WIFI:S:café;P:sécret;;".into())));
-    assert_eq!(read_recorded(UTF8_WIFI), Ok(Some("WIFI:S:café;P:sécret;;".into())));
-    // Bytes that stop short of what their lead byte says are Latin-1 too
-    assert_eq!(read_recorded(TRUNCATED_UTF8), Ok(Some("abcÃ".into())));
-    assert_eq!(read_code(&recorded_picture(LATIN1_WIFI), 198, 198).unwrap().0, "WIFI:S:café;P:sécret;;");
+fn qr_encodings_eci_latin1_nul_and_empty() {
+    crate::shared::tests::run_case("a_latin_1_code_reads_as_latin_1_where_utf_8_fails", || {
+        assert_eq!(read_recorded(LATIN1_WIFI), Ok(Some("WIFI:S:café;P:sécret;;".into())));
+        assert_eq!(read_recorded(UTF8_WIFI), Ok(Some("WIFI:S:café;P:sécret;;".into())));
+        // Bytes that stop short of what their lead byte says are Latin-1 too
+        assert_eq!(read_recorded(TRUNCATED_UTF8), Ok(Some("abcÃ".into())));
+        assert_eq!(read_code(&recorded_picture(LATIN1_WIFI), 198, 198).unwrap().0, "WIFI:S:café;P:sécret;;");
+    });
+    crate::shared::tests::run_case("a_code_python_cant_turn_into_text_reports_nothing", || {
+        assert_eq!(read_recorded(KANJI), Err(Unreadable));
+        assert_eq!(read_recorded(OVERLONG), Err(Unreadable));
+    });
+    crate::shared::tests::run_case("a_code_opening_with_an_eci_keeps_its_bytes", || {
+        assert_eq!(read_recorded(ECI_UTF8), Ok(Some("café".into())));
+        for broken in [ECI_UTF8_BROKEN, ECI_LATIN1, ECI_GREEK, ECI_UTF8_BLOCKS, ECI_UTF8_LONG_BLOCKS] {
+            assert_eq!(read_recorded(broken), Err(Unreadable));
+        }
+        assert_eq!(read_recorded(ECI_UTF16_DIGITS), Ok(Some("1234".into())));
+    });
+    crate::shared::tests::run_case("the_first_segment_decides_how_the_bytes_are_read", || {
+        assert_eq!(read_recorded(BYTE_THEN_KANJI), Ok(Some("abc\u{93}ú\u{96}{".into())));
+        // Seen but not read: the decode fails
+        assert_eq!(read_recorded(ALPHA_THEN_BYTES), Ok(Some(String::new())));
+    });
+    crate::shared::tests::run_case("text_stops_at_a_nul_as_a_c_string_does", || {
+        assert_eq!(read_recorded(BYTES_WITH_A_NUL), Ok(Some("ab".into())));
+        // ECI 25 stores "hi" as 00 68 00 69
+        assert_eq!(read_recorded(ECI_UTF16), Ok(Some(String::new())));
+    });
+    crate::shared::tests::run_case("no_code_is_none", || {
+        assert!(read_code(&vec![90; 160 * 90], 160, 90).is_none());
+        assert!(read_code(&[], 0, 0).is_none());
+    });
 }
 
 #[test]
-fn a_code_python_cant_turn_into_text_reports_nothing() {
-    assert_eq!(read_recorded(KANJI), Err(Unreadable));
-    assert_eq!(read_recorded(OVERLONG), Err(Unreadable));
-}
-
-#[test]
-fn a_code_opening_with_an_eci_keeps_its_bytes() {
-    assert_eq!(read_recorded(ECI_UTF8), Ok(Some("café".into())));
-    for broken in [ECI_UTF8_BROKEN, ECI_LATIN1, ECI_GREEK, ECI_UTF8_BLOCKS, ECI_UTF8_LONG_BLOCKS] {
-        assert_eq!(read_recorded(broken), Err(Unreadable));
-    }
-    assert_eq!(read_recorded(ECI_UTF16_DIGITS), Ok(Some("1234".into())));
-}
-
-#[test]
-fn the_first_segment_decides_how_the_bytes_are_read() {
-    assert_eq!(read_recorded(BYTE_THEN_KANJI), Ok(Some("abc\u{93}ú\u{96}{".into())));
-    // Seen but not read: the decode fails
-    assert_eq!(read_recorded(ALPHA_THEN_BYTES), Ok(Some(String::new())));
-}
-
-#[test]
-fn text_stops_at_a_nul_as_a_c_string_does() {
-    assert_eq!(read_recorded(BYTES_WITH_A_NUL), Ok(Some("ab".into())));
-    // ECI 25 stores "hi" as 00 68 00 69
-    assert_eq!(read_recorded(ECI_UTF16), Ok(Some(String::new())));
-}
-
-#[test]
-fn no_code_is_none() {
-    assert!(read_code(&vec![90; 160 * 90], 160, 90).is_none());
-    assert!(read_code(&[], 0, 0).is_none());
-}
-
-#[test]
-fn a_picture_is_shrunk_by_what_each_new_pixel_covers() {
-    let area_resize = |src: &[u8], w, h, dw, dh| crate::imgops::resize_area(src, w, h, 1, dw, dh);
-    assert_eq!(area_resize(&[0, 100, 200, 100], 2, 2, 1, 1), vec![100]);
-    assert_eq!(area_resize(&[10, 20, 30], 3, 1, 3, 1), vec![10, 20, 30]);
-    // A third of a pixel each side: 3 pixels into 2
-    assert_eq!(area_resize(&[0, 90, 0], 3, 1, 2, 1), vec![30, 30]);
-    assert_eq!(area_resize(&[255; 25], 5, 5, 3, 3), vec![255; 9]);
-}
-
-#[test]
-fn a_picture_goes_grey_the_way_the_viewer_sees_it() {
-    let mut y: Vec<u8> = vec![16, 126, 235, 16];
-    y.extend([128; 2]);
-    let video = Frame::new(2, 2, PixelFormat::I420, y);
-    assert_eq!(grey_of(&video), vec![0, 128, 255, 0]);
-    // cv2.cvtColor(.., COLOR_BGR2GRAY) of the colour: (255, 0, 0) and (0, 255, 0) as RGB
-    let rgba = Frame::new(1, 2, PixelFormat::Rgba, vec![255, 0, 0, 255, 0, 255, 0, 255]);
-    assert_eq!(grey_of(&rgba), vec![76, 150]);
-    let bgra = Frame::new(1, 1, PixelFormat::Bgra, vec![0, 0, 255, 255]);
-    assert_eq!(grey_of(&bgra), vec![76]);
-    // Python: Y 81, U 16, V 16 is BGR (0, 211, 0) once the red and blue are clipped, and grey 124, where luma alone says 76
-    let green = Frame::new(2, 2, PixelFormat::I420, vec![81, 81, 81, 81, 16, 16]);
-    assert_eq!(grey_of(&green), vec![124; 4]);
-    let nv12 = Frame::new(2, 2, PixelFormat::Nv12, vec![81, 81, 81, 81, 16, 16]);
-    assert_eq!(grey_of(&nv12), vec![124; 4]);
+fn image_shrinking_luma_and_4k_y_plane() {
+    crate::shared::tests::run_case("a_picture_is_shrunk_by_what_each_new_pixel_covers", || {
+        let area_resize = |src: &[u8], w, h, dw, dh| crate::imgops::resize_area(src, w, h, 1, dw, dh);
+        assert_eq!(area_resize(&[0, 100, 200, 100], 2, 2, 1, 1), vec![100]);
+        assert_eq!(area_resize(&[10, 20, 30], 3, 1, 3, 1), vec![10, 20, 30]);
+        // A third of a pixel each side: 3 pixels into 2
+        assert_eq!(area_resize(&[0, 90, 0], 3, 1, 2, 1), vec![30, 30]);
+        assert_eq!(area_resize(&[255; 25], 5, 5, 3, 3), vec![255; 9]);
+    });
+    crate::shared::tests::run_case("a_picture_goes_grey_the_way_the_viewer_sees_it", || {
+        let mut y: Vec<u8> = vec![16, 126, 235, 16];
+        y.extend([128; 2]);
+        let video = Frame::new(2, 2, PixelFormat::I420, y);
+        assert_eq!(grey_of(&video), vec![0, 128, 255, 0]);
+        // cv2.cvtColor(.., COLOR_BGR2GRAY) of the colour: (255, 0, 0) and (0, 255, 0) as RGB
+        let rgba = Frame::new(1, 2, PixelFormat::Rgba, vec![255, 0, 0, 255, 0, 255, 0, 255]);
+        assert_eq!(grey_of(&rgba), vec![76, 150]);
+        let bgra = Frame::new(1, 1, PixelFormat::Bgra, vec![0, 0, 255, 255]);
+        assert_eq!(grey_of(&bgra), vec![76]);
+        // Python: Y 81, U 16, V 16 is BGR (0, 211, 0) once the red and blue are clipped, and grey 124, where luma alone says 76
+        let green = Frame::new(2, 2, PixelFormat::I420, vec![81, 81, 81, 81, 16, 16]);
+        assert_eq!(grey_of(&green), vec![124; 4]);
+        let nv12 = Frame::new(2, 2, PixelFormat::Nv12, vec![81, 81, 81, 81, 16, 16]);
+        assert_eq!(grey_of(&nv12), vec![124; 4]);
+    });
+    crate::shared::tests::run_case("a_wide_frame_is_shrunk_before_it_is_looked_at", || {
+        let mut rig = Rig::new();
+        rig.set_config(json!({"on": true}));
+        let mut step = cpu(rig.plugin.frame_step());
+        let big = Frame::new(2560, 1440, PixelFormat::Rgba, vec![90; 2560 * 1440 * 4]);
+        let answer = look_via(&mut *step, &big, &rig.host);
+        assert_eq!((answer["text"].as_str(), answer["corners"].is_null()), (Some(""), true));
+    });
+    crate::shared::tests::run_case("a_4k_video_frame_is_read_from_its_y_plane", || {
+        let frame = sized_video_frame("https://example.com/telescope", (3840, 2160), 18);
+        let (text, _) = look(&frame).unwrap().expect("a code");
+        assert_eq!(text, "https://example.com/telescope");
+        let mut nv12 = frame.clone();
+        nv12.format = PixelFormat::Nv12;
+        assert_eq!(look(&nv12).unwrap().map(|r| r.0).as_deref(), Some("https://example.com/telescope"));
+    });
 }
 
 // ── Quads that look like codes, and ones that stay ───────────────────────────
@@ -197,56 +203,52 @@ fn quad(points: &[[f64; 2]]) -> Vec<[f64; 2]> {
 }
 
 #[test]
-fn a_quad_has_to_look_like_a_code() {
-    assert!(plausible(&quad(&[[100., 100.], [200., 100.], [200., 200.], [100., 200.]])));
-    assert!(plausible(&quad(&[[100., 100.], [200., 110.], [190., 190.], [110., 200.]])), "held at an angle");
-    assert!(!plausible(&quad(&[[100., 100.], [200., 100.], [120., 120.], [100., 200.]])), "caved in");
-    assert!(!plausible(&quad(&[[100., 100.], [200., 200.], [200., 100.], [100., 200.]])), "crossed over");
-    assert!(!plausible(&quad(&[[100., 100.], [400., 100.], [400., 112.], [100., 112.]])), "a sliver");
-    assert!(!plausible(&quad(&[[100., 100.], [108., 100.], [108., 108.], [100., 108.]])), "a speck");
-    assert!(!plausible(&quad(&[[100., 100.], [200., 100.], [200., 200.]])), "three corners");
-    assert!(!plausible(&quad(&[[f64::NAN, 0.], [100., 0.], [100., 100.], [0., 100.]])));
-    assert!(!plausible(&quad(&[[0., 0.], [1e9, 0.], [f64::INFINITY, 1e9], [0., 1e9]])));
+fn quad_validation_steadying_and_moving_outline() {
+    crate::shared::tests::run_case("a_quad_has_to_look_like_a_code", || {
+        assert!(plausible(&quad(&[[100., 100.], [200., 100.], [200., 200.], [100., 200.]])));
+        assert!(plausible(&quad(&[[100., 100.], [200., 110.], [190., 190.], [110., 200.]])), "held at an angle");
+        assert!(!plausible(&quad(&[[100., 100.], [200., 100.], [120., 120.], [100., 200.]])), "caved in");
+        assert!(!plausible(&quad(&[[100., 100.], [200., 200.], [200., 100.], [100., 200.]])), "crossed over");
+        assert!(!plausible(&quad(&[[100., 100.], [400., 100.], [400., 112.], [100., 112.]])), "a sliver");
+        assert!(!plausible(&quad(&[[100., 100.], [108., 100.], [108., 108.], [100., 108.]])), "a speck");
+        assert!(!plausible(&quad(&[[100., 100.], [200., 100.], [200., 200.]])), "three corners");
+        assert!(!plausible(&quad(&[[f64::NAN, 0.], [100., 0.], [100., 100.], [0., 100.]])));
+        assert!(!plausible(&quad(&[[0., 0.], [1e9, 0.], [f64::INFINITY, 1e9], [0., 1e9]])));
+    });
+    crate::shared::tests::run_case("one_look_at_a_stray_quad_never_counts", || {
+        let mut steady = Steady::new(3, 1);
+        assert!(steady.see("", Some(QUAD)).is_none(), "seen but not read");
+        assert!(steady.see("noise", Some(QUAD)).is_none());
+        assert!(steady.see("", None).is_none());
+        assert!(steady.see("noise", Some(QUAD)).is_none() && !steady.confirmed(), "a miss in between starts it over");
+        assert!(steady.see("other", Some(QUAD)).is_none() && steady.see("noise", Some(moved([0.5, 0.5]))).is_none(), "changed or jumped");
+    });
+    crate::shared::tests::run_case("a_steady_code_counts_after_a_few_looks_and_rides_out_a_miss", || {
+        let mut steady = Steady::new(3, 1);
+        assert!(steady.see("hi", Some(QUAD)).is_none() && steady.pending());
+        assert!(steady.see("hi", Some(moved([0.01, 0.01]))).is_none());
+        let (text, corners) = steady.see("hi", Some(moved([0.02, 0.02]))).unwrap();
+        assert!(text == "hi" && corners == moved([0.02, 0.02]) && !steady.pending());
+        assert_eq!(steady.see("", None), Some(("hi".to_string(), corners)), "one missed look keeps it");
+        assert_eq!(steady.see("hi", Some(QUAD)).unwrap().0, "hi");
+        assert!(steady.see("", None).is_some() && steady.see("", None).is_none(), "two in a row lets it go");
+    });
+    crate::shared::tests::run_case("a_moving_code_stays_outlined", || {
+        let mut steady = Steady::new(3, 1);
+        let mut found = None;
+        for i in 0..12 {
+            found = steady.see("hi", Some(moved([0.04 * i as f64, 0.0])));
+            assert_eq!(found.is_none(), i < 2, "{i}");
+        }
+        assert_eq!(found.unwrap().1, moved([0.44, 0.0]));
+        assert_eq!(steady.see("hi", Some(moved([-0.3, -0.3]))).unwrap().0, "hi", "a fast jump of the same code once it's confirmed");
+    });
 }
 
 const QUAD: Corners = [[0.4, 0.2], [0.6, 0.2], [0.6, 0.55], [0.4, 0.55]];
 
 fn moved(by: [f64; 2]) -> Corners {
     QUAD.map(|p| [p[0] + by[0], p[1] + by[1]])
-}
-
-#[test]
-fn one_look_at_a_stray_quad_never_counts() {
-    let mut steady = Steady::new(3, 1);
-    assert!(steady.see("", Some(QUAD)).is_none(), "seen but not read");
-    assert!(steady.see("noise", Some(QUAD)).is_none());
-    assert!(steady.see("", None).is_none());
-    assert!(steady.see("noise", Some(QUAD)).is_none() && !steady.confirmed(), "a miss in between starts it over");
-    assert!(steady.see("other", Some(QUAD)).is_none() && steady.see("noise", Some(moved([0.5, 0.5]))).is_none(), "changed or jumped");
-}
-
-#[test]
-fn a_steady_code_counts_after_a_few_looks_and_rides_out_a_miss() {
-    let mut steady = Steady::new(3, 1);
-    assert!(steady.see("hi", Some(QUAD)).is_none() && steady.pending());
-    assert!(steady.see("hi", Some(moved([0.01, 0.01]))).is_none());
-    let (text, corners) = steady.see("hi", Some(moved([0.02, 0.02]))).unwrap();
-    assert!(text == "hi" && corners == moved([0.02, 0.02]) && !steady.pending());
-    assert_eq!(steady.see("", None), Some(("hi".to_string(), corners)), "one missed look keeps it");
-    assert_eq!(steady.see("hi", Some(QUAD)).unwrap().0, "hi");
-    assert!(steady.see("", None).is_some() && steady.see("", None).is_none(), "two in a row lets it go");
-}
-
-#[test]
-fn a_moving_code_stays_outlined() {
-    let mut steady = Steady::new(3, 1);
-    let mut found = None;
-    for i in 0..12 {
-        found = steady.see("hi", Some(moved([0.04 * i as f64, 0.0])));
-        assert_eq!(found.is_none(), i < 2, "{i}");
-    }
-    assert_eq!(found.unwrap().1, moved([0.44, 0.0]));
-    assert_eq!(steady.see("hi", Some(moved([-0.3, -0.3]))).unwrap().0, "hi", "a fast jump of the same code once it's confirmed");
 }
 
 // ── The plugin ───────────────────────────────────────────────────────────────
@@ -362,245 +364,276 @@ fn look_via(step: &mut dyn CpuStep, frame: &Frame, host: &FakeHost) -> Value {
 }
 
 #[test]
-fn a_code_in_the_picture_goes_to_the_clipboard_once() {
-    let mut rig = Rig::new();
-    let frame = video_frame("WIFI:T:WPA;S:Telescope;P:hunter22;;");
-    let mut step = cpu(rig.plugin.frame_step());
-    // Off: nothing looked at
-    step.process(&mut frame.clone(), &NoContext);
-    std::thread::sleep(Duration::from_millis(50));
-    assert!(rig.host.take_posted().is_empty());
-    rig.set_config(json!({"on": true}));
-    assert!(rig.host.layers.contains_key(NAME));
-    // One look isn't enough to outline it
-    let answer = look_via(&mut *step, &frame, &rig.host);
-    assert_eq!(answer["text"], "WIFI:T:WPA;S:Telescope;P:hunter22;;");
-    rig.event(Event::Posted { owner: NAME.into(), token: "found".into(), data: answer });
-    assert!(rig.outline() == 0 && rig.plugin.steady.pending());
-    for _ in 0..2 {
-        // While a code waits to be confirmed it's looked at sooner
-        std::thread::sleep(Duration::from_millis(120));
+fn clipboard_delivery_wayland_and_notifications() {
+    crate::shared::tests::run_case("a_code_in_the_picture_goes_to_the_clipboard_once", || {
+        let mut rig = Rig::new();
+        let frame = video_frame("WIFI:T:WPA;S:Telescope;P:hunter22;;");
+        let mut step = cpu(rig.plugin.frame_step());
+        // Off: nothing looked at
+        step.process(&mut frame.clone(), &NoContext);
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(rig.host.take_posted().is_empty());
+        rig.set_config(json!({"on": true}));
+        assert!(rig.host.layers.contains_key(NAME));
+        // One look isn't enough to outline it
         let answer = look_via(&mut *step, &frame, &rig.host);
+        assert_eq!(answer["text"], "WIFI:T:WPA;S:Telescope;P:hunter22;;");
         rig.event(Event::Posted { owner: NAME.into(), token: "found".into(), data: answer });
-    }
-    assert_eq!(rig.host.clipboard.as_deref(), Some("hunter22"));
-    assert!(rig.host.is_scheduled("check") && rig.outline() == 2);
-    assert!(rig.props()["copy-shown"] == true);
-    rig.timer("check");
-    assert_eq!(rig.notified(), ["send_notification QR code copied"]);
-    assert_eq!(rig.host.notifications, [("QR code copied".to_string(), "Copied the password for Telescope".to_string(), false)]);
-    assert!(rig.host.calls.iter().any(|c| c == "refresh_preview"), "the outline shows on a paused preview too");
-    assert_eq!(rig.props()["status"], "Copied the password for Telescope");
-    assert_eq!(rig.props()["status-kind"], "status_ok");
-    // Still in view: not copied over and over
-    rig.host.clipboard = Some("something else".into());
-    *rig.now.lock().unwrap() += 1.0;
-    rig.found("WIFI:T:WPA;S:Telescope;P:hunter22;;", Some(QUAD));
-    assert_eq!(rig.host.clipboard.as_deref(), Some("something else"));
-    // Out of view for a while and back: copied again
-    *rig.now.lock().unwrap() += 10.0;
-    rig.found("WIFI:T:WPA;S:Telescope;P:hunter22;;", Some(QUAD));
-    assert_eq!(rig.host.clipboard.as_deref(), Some("hunter22"));
+        assert!(rig.outline() == 0 && rig.plugin.steady.pending());
+        for _ in 0..2 {
+            // While a code waits to be confirmed it's looked at sooner
+            std::thread::sleep(Duration::from_millis(120));
+            let answer = look_via(&mut *step, &frame, &rig.host);
+            rig.event(Event::Posted { owner: NAME.into(), token: "found".into(), data: answer });
+        }
+        assert_eq!(rig.host.clipboard.as_deref(), Some("hunter22"));
+        assert!(rig.host.is_scheduled("check") && rig.outline() == 2);
+        assert!(rig.props()["copy-shown"] == true);
+        rig.timer("check");
+        assert_eq!(rig.notified(), ["send_notification QR code copied"]);
+        assert_eq!(rig.host.notifications, [("QR code copied".to_string(), "Copied the password for Telescope".to_string(), false)]);
+        assert!(rig.host.calls.iter().any(|c| c == "refresh_preview"), "the outline shows on a paused preview too");
+        assert_eq!(rig.props()["status"], "Copied the password for Telescope");
+        assert_eq!(rig.props()["status-kind"], "status_ok");
+        // Still in view: not copied over and over
+        rig.host.clipboard = Some("something else".into());
+        *rig.now.lock().unwrap() += 1.0;
+        rig.found("WIFI:T:WPA;S:Telescope;P:hunter22;;", Some(QUAD));
+        assert_eq!(rig.host.clipboard.as_deref(), Some("something else"));
+        // Out of view for a while and back: copied again
+        *rig.now.lock().unwrap() += 10.0;
+        rig.found("WIFI:T:WPA;S:Telescope;P:hunter22;;", Some(QUAD));
+        assert_eq!(rig.host.clipboard.as_deref(), Some("hunter22"));
+    });
+    crate::shared::tests::run_case("notifications_can_be_switched_off", || {
+        let mut rig = Rig::new();
+        rig.set_config(json!({"on": true, "notify": false}));
+        rig.read("https://example.com");
+        rig.timer("check");
+        assert!(rig.notified().is_empty());
+        assert!(rig.props()["status"].as_str().unwrap().contains("example.com"));
+        assert_eq!(rig.plugin.get_config(), json!({"on": true, "notify": false}));
+    });
+    crate::shared::tests::run_case("a_copy_wayland_ignores_says_to_click_copy", || {
+        let mut rig = Rig::new();
+        rig.host.clipboard = Some("old".into());
+        rig.host.clipboard_deaf = true;
+        rig.set_config(json!({"on": true}));
+        rig.read("https://example.com");
+        rig.timer("check");
+        assert_eq!(rig.host.clipboard.as_deref(), Some("old"));
+        assert!(rig.props()["status"].as_str().unwrap().contains("Found a code"));
+        assert_eq!(rig.props()["status-kind"], "status_warn");
+        assert_eq!(rig.notified(), ["send_notification QR code found"]);
+        rig.host.clipboard_deaf = false;
+        rig.plugin.on_ui(&mut rig.host, &UiEvent { ui: "card".into(), callback: "copy-clicked".into(), args: vec![] });
+        assert_eq!(rig.host.clipboard.as_deref(), Some("https://example.com"));
+        assert!(rig.props()["status"].as_str().unwrap().contains("example.com"));
+    });
+    crate::shared::tests::run_case("a_host_that_cant_read_the_clipboard_is_taken_at_its_word", || {
+        let mut rig = Rig::new();
+        rig.host.clipboard_deaf = true;
+        rig.set_config(json!({"on": true}));
+        rig.read("https://example.com");
+        rig.timer("check");
+        // The fake host answers None for an empty clipboard, as one that can't say does
+        assert_eq!(rig.notified(), ["send_notification QR code copied"]);
+    });
 }
 
 #[test]
-fn a_step_dropped_with_a_picture_waiting_leaves_the_next_step_able_to_look() {
-    let mut rig = Rig::new();
-    rig.set_config(json!({"on": true}));
-    let (shared, poster) = (rig.plugin.shared.clone(), rig.plugin.poster.clone().unwrap());
-    // A picture queued but never taken, as when the step goes while its worker hasn't woken yet
-    let waiting = Reader::new(shared.clone(), poster);
-    shared.busy.store(true, Ordering::SeqCst);
-    *waiting.slot.frame.lock().unwrap() = Some((video_frame("hello"), String::new()));
-    drop(waiting);
-    assert!(!shared.busy.load(Ordering::SeqCst), "the dropped step's look is over");
-    // And through the real thing: queue a frame, drop at once, a new step still answers
-    let frame = video_frame("WIFI:T:WPA;S:Telescope;P:hunter22;;");
-    for _ in 0..20 {
-        let mut old = cpu(rig.plugin.frame_step());
-        old.process(&mut frame.clone(), &NoContext);
-        drop(old);
+fn worker_lifecycle_pacing_and_multi_stream_isolation() {
+    crate::shared::tests::run_case("a_step_dropped_with_a_picture_waiting_leaves_the_next_step_able_to_look", || {
+        let mut rig = Rig::new();
+        rig.set_config(json!({"on": true}));
+        let (shared, poster) = (rig.plugin.shared.clone(), rig.plugin.poster.clone().unwrap());
+        // A picture queued but never taken, as when the step goes while its worker hasn't woken yet
+        let waiting = Reader::new(shared.clone(), poster);
+        shared.busy.store(true, Ordering::SeqCst);
+        *waiting.slot.frame.lock().unwrap() = Some((video_frame("hello"), String::new()));
+        drop(waiting);
+        assert!(!shared.busy.load(Ordering::SeqCst), "the dropped step's look is over");
+        // And through the real thing: queue a frame, drop at once, a new step still answers
+        let frame = video_frame("WIFI:T:WPA;S:Telescope;P:hunter22;;");
+        for _ in 0..20 {
+            let mut old = cpu(rig.plugin.frame_step());
+            old.process(&mut frame.clone(), &NoContext);
+            drop(old);
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while shared.busy.load(Ordering::SeqCst) && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            rig.host.take_posted();
+            *shared.looked_at.lock().unwrap() = None;
+            let mut next = cpu(rig.plugin.frame_step());
+            assert_eq!(look_via(&mut *next, &frame, &rig.host)["text"], "WIFI:T:WPA;S:Telescope;P:hunter22;;");
+            drop(next);
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while shared.busy.load(Ordering::SeqCst) && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            rig.host.take_posted();
+            *shared.looked_at.lock().unwrap() = None;
+        }
+    });
+    crate::shared::tests::run_case("a_look_at_a_camera_no_longer_shown_is_dropped", || {
+        let mut rig = Rig::new();
+        rig.set_config(json!({"on": true}));
+        for _ in 0..3 {
+            rig.event(Event::Posted { owner: NAME.into(), token: "found".into(), data: json!({"text": "https://example.com", "corners": QUAD, "source": "the old camera"}) });
+        }
+        assert!(rig.outline() == 0 && !rig.plugin.steady.pending(), "nothing from the old camera counts");
+        rig.found("https://example.com", Some(QUAD));
+        assert!(rig.plugin.steady.pending(), "a look with no stream named still counts");
+    });
+    crate::shared::tests::run_case("a_stream_behind_the_panels_is_left_alone", || {
+        let mut rig = Rig::new();
+        rig.set_config(json!({"on": true}));
+        let mut step = cpu(rig.plugin.frame_step());
+        let frame = video_frame("https://example.com");
+        let mut copy = frame.clone();
+        step.process(&mut copy, &BehindContext);
+        assert!(!rig.plugin.shared.busy.load(Ordering::SeqCst));
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(rig.host.take_posted().is_empty());
+    });
+    crate::shared::tests::run_case("a_new_step_keeps_to_the_same_pace", || {
+        let mut rig = Rig::new();
+        rig.set_config(json!({"on": true}));
+        let frame = video_frame("https://example.com");
+        let mut step = cpu(rig.plugin.frame_step());
+        look_via(&mut *step, &frame, &rig.host);
         let deadline = Instant::now() + Duration::from_secs(5);
-        while shared.busy.load(Ordering::SeqCst) && Instant::now() < deadline {
+        while rig.plugin.shared.busy.load(Ordering::SeqCst) {
+            assert!(Instant::now() < deadline, "the look never finished");
             std::thread::sleep(Duration::from_millis(5));
         }
-        rig.host.take_posted();
-        *shared.looked_at.lock().unwrap() = None;
+        // a slow machine can take longer than the pace to get here, so the last look is dated now
+        *rig.plugin.shared.looked_at.lock().unwrap() = Some(Instant::now());
         let mut next = cpu(rig.plugin.frame_step());
-        assert_eq!(look_via(&mut *next, &frame, &rig.host)["text"], "WIFI:T:WPA;S:Telescope;P:hunter22;;");
-        drop(next);
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while shared.busy.load(Ordering::SeqCst) && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(5));
+        let mut copy = frame.clone();
+        next.process(&mut copy, &NoContext);
+        assert!(!rig.plugin.shared.busy.load(Ordering::SeqCst));
+    });
+    crate::shared::tests::run_case("the_worker_answers_every_look_and_stops_with_the_step", || {
+        let mut rig = Rig::new();
+        rig.set_config(json!({"on": true}));
+        let mut step = cpu(rig.plugin.frame_step());
+        let frame = video_frame("hello");
+        for _ in 0..3 {
+            assert_eq!(look_via(&mut *step, &frame, &rig.host)["text"], "hello");
+            std::thread::sleep(Duration::from_millis(310));
         }
-        rig.host.take_posted();
-        *shared.looked_at.lock().unwrap() = None;
-    }
+        drop(step);
+    });
+    crate::shared::tests::run_case("reading_codes_asks_for_frames_while_it_is_on", || {
+        let mut rig = Rig::new();
+        assert!(rig.host.frames_wanted.is_empty(), "off: nothing needs frames");
+        rig.set_config(json!({"on": true}));
+        assert!(rig.host.frames_wanted.contains(NAME), "a stream nobody watches would stop making the pictures codes are read from");
+        rig.set_config(json!({"on": false}));
+        assert!(rig.host.frames_wanted.is_empty());
+        rig.set_config(json!({"on": true}));
+        rig.plugin.shutdown(&mut rig.host);
+        assert!(rig.host.frames_wanted.is_empty(), "switching the plugin off lets go too");
+    });
 }
 
 #[test]
-fn a_wide_frame_is_shrunk_before_it_is_looked_at() {
-    let mut rig = Rig::new();
-    rig.set_config(json!({"on": true}));
-    let mut step = cpu(rig.plugin.frame_step());
-    let big = Frame::new(2560, 1440, PixelFormat::Rgba, vec![90; 2560 * 1440 * 4]);
-    let answer = look_via(&mut *step, &big, &rig.host);
-    assert_eq!((answer["text"].as_str(), answer["corners"].is_null()), (Some(""), true));
-}
-
-#[test]
-fn a_stray_quad_is_never_outlined() {
-    let mut rig = Rig::new();
-    rig.set_config(json!({"on": true}));
-    for _ in 0..5 {
-        rig.found("", Some(QUAD));
+fn outline_display_clearing_and_stray_rejection() {
+    crate::shared::tests::run_case("a_stray_quad_is_never_outlined", || {
+        let mut rig = Rig::new();
+        rig.set_config(json!({"on": true}));
+        for _ in 0..5 {
+            rig.found("", Some(QUAD));
+            rig.found("", None);
+        }
+        assert!(rig.outline() == 0 && rig.notified().is_empty());
+    });
+    crate::shared::tests::run_case("switching_off_takes_the_outline_off_the_preview", || {
+        let mut rig = Rig::new();
+        rig.set_config(json!({"on": true}));
+        rig.plugin.on_ui(&mut rig.host, &UiEvent { ui: "card".into(), callback: "switch-toggled-by-hand".into(), args: vec![json!(false)] });
+        assert!(!rig.host.layers.contains_key(NAME));
+        rig.read("https://example.com");
+        assert!(rig.notified().is_empty() && rig.host.clipboard.is_none(), "a result that comes in after switching off is dropped");
+        assert_eq!(rig.plugin.get_config()["on"], false);
+    });
+    crate::shared::tests::run_case("the_outline_goes_when_no_look_confirms_it", || {
+        let mut rig = Rig::new();
+        rig.set_config(json!({"on": true}));
+        rig.read("https://example.com");
+        assert_eq!(rig.outline(), 2);
+        assert!(rig.host.scheduled.contains(&(1000, "outline".to_string())));
+        rig.timer("outline");
+        assert_eq!(rig.outline(), 0, "the frames stopped coming");
+        // A miss in view takes it off at once
+        rig.read("https://example.com");
         rig.found("", None);
-    }
-    assert!(rig.outline() == 0 && rig.notified().is_empty());
+        assert_eq!(rig.outline(), 2, "one miss is ridden out");
+        rig.found("", None);
+        assert_eq!(rig.outline(), 0);
+        assert!(!rig.host.is_scheduled("outline"));
+    });
+    crate::shared::tests::run_case("the_outline_is_dark_under_green", || {
+        let mut rig = Rig::new();
+        rig.set_config(json!({"on": true}));
+        rig.read("https://example.com");
+        let shapes = &rig.host.layers[NAME].shapes;
+        let Shape::Polygon { points, stroke, width, fill } = &shapes[0] else { panic!() };
+        assert_eq!((stroke.as_str(), *width, fill.is_none(), points.len()), ("#0000008c", 5.0, true, 4));
+        let Shape::Polygon { stroke, width, .. } = &shapes[1] else { panic!() };
+        assert_eq!((stroke.as_str(), *width), ("#5fc98c", 3.0));
+    });
 }
 
 #[test]
-fn notifications_can_be_switched_off() {
-    let mut rig = Rig::new();
-    rig.set_config(json!({"on": true, "notify": false}));
-    rig.read("https://example.com");
-    rig.timer("check");
-    assert!(rig.notified().is_empty());
-    assert!(rig.props()["status"].as_str().unwrap().contains("example.com"));
-    assert_eq!(rig.plugin.get_config(), json!({"on": true, "notify": false}));
-}
-
-#[test]
-fn switching_off_takes_the_outline_off_the_preview() {
-    let mut rig = Rig::new();
-    rig.set_config(json!({"on": true}));
-    rig.plugin.on_ui(&mut rig.host, &UiEvent { ui: "card".into(), callback: "switch-toggled-by-hand".into(), args: vec![json!(false)] });
-    assert!(!rig.host.layers.contains_key(NAME));
-    rig.read("https://example.com");
-    assert!(rig.notified().is_empty() && rig.host.clipboard.is_none(), "a result that comes in after switching off is dropped");
-    assert_eq!(rig.plugin.get_config()["on"], false);
-}
-
-#[test]
-fn the_outline_goes_when_no_look_confirms_it() {
-    let mut rig = Rig::new();
-    rig.set_config(json!({"on": true}));
-    rig.read("https://example.com");
-    assert_eq!(rig.outline(), 2);
-    assert!(rig.host.scheduled.contains(&(1000, "outline".to_string())));
-    rig.timer("outline");
-    assert_eq!(rig.outline(), 0, "the frames stopped coming");
-    // A miss in view takes it off at once
-    rig.read("https://example.com");
-    rig.found("", None);
-    assert_eq!(rig.outline(), 2, "one miss is ridden out");
-    rig.found("", None);
-    assert_eq!(rig.outline(), 0);
-    assert!(!rig.host.is_scheduled("outline"));
-}
-
-#[test]
-fn the_outline_is_dark_under_green() {
-    let mut rig = Rig::new();
-    rig.set_config(json!({"on": true}));
-    rig.read("https://example.com");
-    let shapes = &rig.host.layers[NAME].shapes;
-    let Shape::Polygon { points, stroke, width, fill } = &shapes[0] else { panic!() };
-    assert_eq!((stroke.as_str(), *width, fill.is_none(), points.len()), ("#0000008c", 5.0, true, 4));
-    let Shape::Polygon { stroke, width, .. } = &shapes[1] else { panic!() };
-    assert_eq!((stroke.as_str(), *width), ("#5fc98c", 3.0));
-}
-
-#[test]
-fn a_copy_wayland_ignores_says_to_click_copy() {
-    let mut rig = Rig::new();
-    rig.host.clipboard = Some("old".into());
-    rig.host.clipboard_deaf = true;
-    rig.set_config(json!({"on": true}));
-    rig.read("https://example.com");
-    rig.timer("check");
-    assert_eq!(rig.host.clipboard.as_deref(), Some("old"));
-    assert!(rig.props()["status"].as_str().unwrap().contains("Found a code"));
-    assert_eq!(rig.props()["status-kind"], "status_warn");
-    assert_eq!(rig.notified(), ["send_notification QR code found"]);
-    rig.host.clipboard_deaf = false;
-    rig.plugin.on_ui(&mut rig.host, &UiEvent { ui: "card".into(), callback: "copy-clicked".into(), args: vec![] });
-    assert_eq!(rig.host.clipboard.as_deref(), Some("https://example.com"));
-    assert!(rig.props()["status"].as_str().unwrap().contains("example.com"));
-}
-
-#[test]
-fn a_host_that_cant_read_the_clipboard_is_taken_at_its_word() {
-    let mut rig = Rig::new();
-    rig.host.clipboard_deaf = true;
-    rig.set_config(json!({"on": true}));
-    rig.read("https://example.com");
-    rig.timer("check");
-    // The fake host answers None for an empty clipboard, as one that can't say does
-    assert_eq!(rig.notified(), ["send_notification QR code copied"]);
-}
-
-#[test]
-fn loading_settings_switches_on_once() {
-    let mut rig = Rig::new();
-    let before = rig.calls("schedule_save").len();
-    rig.set_config(json!({"on": true}));
-    assert_eq!(rig.calls("schedule_save").len() - before, 1);
-    assert!(rig.host.layers.contains_key(NAME));
-    assert_eq!(rig.props()["on"], true);
-}
-
-#[test]
-fn the_card_starts_with_the_hint_and_wakes_with_a_phone() {
-    let mut rig = Rig::new();
-    assert_eq!(rig.props()["active"], true);
-    rig.event(Event::PhonesChanged { count: 0 });
-    assert_eq!(rig.props()["active"], false);
-    rig.set_config(json!({"on": true}));
-    rig.set_config(json!({"on": false}));
-    assert_eq!(rig.props()["status"], "");
-}
-
-#[test]
-fn the_shortcut_switches_it_on_and_off() {
-    let mut rig = Rig::new();
-    let action = rig.plugin.actions().remove(0);
-    assert_eq!((action.id.as_str(), action.label.as_str(), action.group.as_str()), ("qr_reader.on", "Read QR codes", "QR code reader"));
-    let said = rig.plugin.run_action(&mut rig.host, "qr_reader.on", &json!({}));
-    assert_eq!(said.as_deref(), Some("Read QR codes: on"));
-    assert_eq!(rig.plugin.get_config()["on"], true);
-    assert!(rig.host.layers.contains_key(NAME));
-    rig.plugin.run_action(&mut rig.host, "qr_reader.on", &json!({"mode": "off"}));
-    assert_eq!(rig.plugin.get_config()["on"], false);
-    // Held down: on while held, back to where it was after
-    rig.plugin.run_action(&mut rig.host, "qr_reader.on", &json!({"mode": "hold"}));
-    assert_eq!(rig.plugin.get_config()["on"], true);
-    rig.plugin.release_action(&mut rig.host, "qr_reader.on", &json!({"mode": "hold"}));
-    assert_eq!(rig.plugin.get_config()["on"], false);
-    assert!(rig.plugin.run_action(&mut rig.host, "qr_reader.other", &json!({})).is_none());
-}
-
-#[test]
-fn what_it_says_in_diagnostics() {
-    let mut rig = Rig::new();
-    assert_eq!(rig.plugin.diagnostics(), [("QR code reader".to_string(), "off".to_string())]);
-    rig.set_config(json!({"on": true}));
-    assert_eq!(rig.plugin.diagnostics()[0].1, "on");
-    rig.plugin.shutdown(&mut rig.host);
-    assert_eq!(rig.plugin.diagnostics()[0].1, "off");
-}
-
-/// A look that finished after the panels moved to another camera says nothing about the one shown now.
-#[test]
-fn a_look_at_a_camera_no_longer_shown_is_dropped() {
-    let mut rig = Rig::new();
-    rig.set_config(json!({"on": true}));
-    for _ in 0..3 {
-        rig.event(Event::Posted { owner: NAME.into(), token: "found".into(), data: json!({"text": "https://example.com", "corners": QUAD, "source": "the old camera"}) });
-    }
-    assert!(rig.outline() == 0 && !rig.plugin.steady.pending(), "nothing from the old camera counts");
-    rig.found("https://example.com", Some(QUAD));
-    assert!(rig.plugin.steady.pending(), "a look with no stream named still counts");
+fn card_settings_shortcuts_and_diagnostics() {
+    crate::shared::tests::run_case("loading_settings_switches_on_once", || {
+        let mut rig = Rig::new();
+        let before = rig.calls("schedule_save").len();
+        rig.set_config(json!({"on": true}));
+        assert_eq!(rig.calls("schedule_save").len() - before, 1);
+        assert!(rig.host.layers.contains_key(NAME));
+        assert_eq!(rig.props()["on"], true);
+    });
+    crate::shared::tests::run_case("the_card_starts_with_the_hint_and_wakes_with_a_phone", || {
+        let mut rig = Rig::new();
+        assert_eq!(rig.props()["active"], true);
+        rig.event(Event::PhonesChanged { count: 0 });
+        assert_eq!(rig.props()["active"], false);
+        rig.set_config(json!({"on": true}));
+        rig.set_config(json!({"on": false}));
+        assert_eq!(rig.props()["status"], "");
+    });
+    crate::shared::tests::run_case("the_shortcut_switches_it_on_and_off", || {
+        let mut rig = Rig::new();
+        let action = rig.plugin.actions().remove(0);
+        assert_eq!((action.id.as_str(), action.label.as_str(), action.group.as_str()), ("qr_reader.on", "Read QR codes", "QR code reader"));
+        let said = rig.plugin.run_action(&mut rig.host, "qr_reader.on", &json!({}));
+        assert_eq!(said.as_deref(), Some("Read QR codes: on"));
+        assert_eq!(rig.plugin.get_config()["on"], true);
+        assert!(rig.host.layers.contains_key(NAME));
+        rig.plugin.run_action(&mut rig.host, "qr_reader.on", &json!({"mode": "off"}));
+        assert_eq!(rig.plugin.get_config()["on"], false);
+        // Held down: on while held, back to where it was after
+        rig.plugin.run_action(&mut rig.host, "qr_reader.on", &json!({"mode": "hold"}));
+        assert_eq!(rig.plugin.get_config()["on"], true);
+        rig.plugin.release_action(&mut rig.host, "qr_reader.on", &json!({"mode": "hold"}));
+        assert_eq!(rig.plugin.get_config()["on"], false);
+        assert!(rig.plugin.run_action(&mut rig.host, "qr_reader.other", &json!({})).is_none());
+    });
+    crate::shared::tests::run_case("what_it_says_in_diagnostics", || {
+        let mut rig = Rig::new();
+        assert_eq!(rig.plugin.diagnostics(), [("QR code reader".to_string(), "off".to_string())]);
+        rig.set_config(json!({"on": true}));
+        assert_eq!(rig.plugin.diagnostics()[0].1, "on");
+        rig.plugin.shutdown(&mut rig.host);
+        assert_eq!(rig.plugin.diagnostics()[0].1, "off");
+    });
+    crate::shared::tests::run_case("the_declared_settings_round_trip", || {
+        telescope_core::testing::settings_round_trip(&mut QrReaderPlugin::new(), &mut telescope_core::testing::FakeHost::new());
+    });
 }
 
 struct BehindContext;
@@ -617,41 +650,6 @@ impl FrameContext for BehindContext {
     }
 }
 
-/// Python gives no frame step, so a stream behind the panels is never looked at.
-#[test]
-fn a_stream_behind_the_panels_is_left_alone() {
-    let mut rig = Rig::new();
-    rig.set_config(json!({"on": true}));
-    let mut step = cpu(rig.plugin.frame_step());
-    let frame = video_frame("https://example.com");
-    let mut copy = frame.clone();
-    step.process(&mut copy, &BehindContext);
-    assert!(!rig.plugin.shared.busy.load(Ordering::SeqCst));
-    std::thread::sleep(Duration::from_millis(50));
-    assert!(rig.host.take_posted().is_empty());
-}
-
-/// A view change hands out a new step: it mustn't look any sooner for it.
-#[test]
-fn a_new_step_keeps_to_the_same_pace() {
-    let mut rig = Rig::new();
-    rig.set_config(json!({"on": true}));
-    let frame = video_frame("https://example.com");
-    let mut step = cpu(rig.plugin.frame_step());
-    look_via(&mut *step, &frame, &rig.host);
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while rig.plugin.shared.busy.load(Ordering::SeqCst) {
-        assert!(Instant::now() < deadline, "the look never finished");
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    // a slow machine can take longer than the pace to get here, so the last look is dated now
-    *rig.plugin.shared.looked_at.lock().unwrap() = Some(Instant::now());
-    let mut next = cpu(rig.plugin.frame_step());
-    let mut copy = frame.clone();
-    next.process(&mut copy, &NoContext);
-    assert!(!rig.plugin.shared.busy.load(Ordering::SeqCst));
-}
-
 /// A video frame of the given size with a code in it, luma only.
 fn sized_video_frame(text: &str, (w, h): (usize, usize), scale: usize) -> Frame {
     let grey = code_picture(text, scale, (w, h), (w * 2 / 5, h / 5), 90);
@@ -660,63 +658,3 @@ fn sized_video_frame(text: &str, (w, h): (usize, usize), scale: usize) -> Frame 
     Frame::new(w as u32, h as u32, PixelFormat::I420, data)
 }
 
-#[test]
-fn a_4k_video_frame_is_read_from_its_y_plane() {
-    let frame = sized_video_frame("https://example.com/telescope", (3840, 2160), 18);
-    let (text, _) = look(&frame).unwrap().expect("a code");
-    assert_eq!(text, "https://example.com/telescope");
-    let mut nv12 = frame.clone();
-    nv12.format = PixelFormat::Nv12;
-    assert_eq!(look(&nv12).unwrap().map(|r| r.0).as_deref(), Some("https://example.com/telescope"));
-}
-
-#[test]
-fn the_worker_answers_every_look_and_stops_with_the_step() {
-    let mut rig = Rig::new();
-    rig.set_config(json!({"on": true}));
-    let mut step = cpu(rig.plugin.frame_step());
-    let frame = video_frame("hello");
-    for _ in 0..3 {
-        assert_eq!(look_via(&mut *step, &frame, &rig.host)["text"], "hello");
-        std::thread::sleep(Duration::from_millis(310));
-    }
-    drop(step);
-}
-
-#[test]
-#[ignore = "timing"]
-fn bench_look_at_1080p_and_4k() {
-    for (name, frame) in [("1080p", sized_video_frame("bench", (1920, 1080), 9)), ("4k", sized_video_frame("bench", (3840, 2160), 18))] {
-        let t = Instant::now();
-        for _ in 0..20 {
-            look(&frame).unwrap();
-        }
-        eprintln!("{name}: {:.2} ms a look (Y plane)", t.elapsed().as_secs_f64() * 50.0);
-        let (w, h) = (frame.width as usize, frame.height as usize);
-        let (dw, dh) = (1280, (h * 1280 / w).max(1));
-        let t = Instant::now();
-        for _ in 0..20 {
-            let rgb = Rgb::from_frame(&frame).unwrap();
-            try_read_code(&rgb.area(dw, dh).gray().data, dw, dh).unwrap();
-        }
-        eprintln!("{name}: {:.2} ms a look (old, through RGB)", t.elapsed().as_secs_f64() * 50.0);
-    }
-}
-
-#[test]
-fn reading_codes_asks_for_frames_while_it_is_on() {
-    let mut rig = Rig::new();
-    assert!(rig.host.frames_wanted.is_empty(), "off: nothing needs frames");
-    rig.set_config(json!({"on": true}));
-    assert!(rig.host.frames_wanted.contains(NAME), "a stream nobody watches would stop making the pictures codes are read from");
-    rig.set_config(json!({"on": false}));
-    assert!(rig.host.frames_wanted.is_empty());
-    rig.set_config(json!({"on": true}));
-    rig.plugin.shutdown(&mut rig.host);
-    assert!(rig.host.frames_wanted.is_empty(), "switching the plugin off lets go too");
-}
-
-#[test]
-fn the_declared_settings_round_trip() {
-    telescope_core::testing::settings_round_trip(&mut QrReaderPlugin::new(), &mut telescope_core::testing::FakeHost::new());
-}

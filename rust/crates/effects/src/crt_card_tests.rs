@@ -69,57 +69,36 @@ fn difference(picture: Rgb) -> (u8, f64, f64, f64) {
 }
 
 #[test]
-fn the_crt_on_the_card_looks_like_the_one_on_the_cpu() {
-    if telescope_media::gpu::Gpu::shared().is_none() {
-        eprintln!("no graphics card here: the shader comparison is skipped");
-        return;
-    }
-    for (w, h) in [(640usize, 360usize), (1920, 1080), (3840, 2160)] {
-        let (max, psnr, mean, over) = difference(photo(w, h));
-        println!("crt {w}x{h}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.3}% of values off by more than 3", over * 100.0);
-        assert!(psnr > 38.0 && mean < 1.0, "{w}x{h}: psnr {psnr}, mean {mean}");
-    }
-}
-
-#[test]
-fn crt_card_thin_lines_and_checks_glow_as_they_do_on_the_cpu() {
-    if telescope_media::gpu::Gpu::shared().is_none() {
-        eprintln!("no graphics card here: the shader comparison is skipped");
-        return;
-    }
-    for (w, h) in [(640usize, 360usize), (1920, 1080)] {
-        let pictures: [(&str, Rgb); 3] = [
-            ("vertical stripes", pattern(w, h, |x, _| x % 2 == 0)),
-            ("horizontal stripes", pattern(w, h, |_, y| y % 2 == 0)),
-            ("checkerboard", pattern(w, h, |x, y| (x + y) % 2 == 0)),
-        ];
-        for (name, picture) in pictures {
-            let (max, psnr, mean, over) = difference(picture);
-            println!("crt {w}x{h} {name}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.3}% of values off by more than 3", over * 100.0);
-            // full-contrast 1-px lines are the worst case for the CPU's 1/32-pixel bend positions, so the bound is looser than for a picture
-            assert!(psnr > 38.0 && mean < 1.5 && over < 0.05 && max <= 12, "{w}x{h} {name}: max {max}, psnr {psnr}, mean {mean}");
+fn crt_on_the_card_matches_cpu_and_thin_lines() {
+    crate::shared::tests::run_case("the_crt_on_the_card_looks_like_the_one_on_the_cpu", || {
+        if telescope_media::gpu::Gpu::shared().is_none() {
+            eprintln!("no graphics card here: the shader comparison is skipped");
+            return;
         }
-    }
+        for (w, h) in [(640usize, 360usize), (1920, 1080), (3840, 2160)] {
+            let (max, psnr, mean, over) = difference(photo(w, h));
+            println!("crt {w}x{h}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.3}% of values off by more than 3", over * 100.0);
+            assert!(psnr > 38.0 && mean < 1.0, "{w}x{h}: psnr {psnr}, mean {mean}");
+        }
+    });
+    crate::shared::tests::run_case("crt_card_thin_lines_and_checks_glow_as_they_do_on_the_cpu", || {
+        if telescope_media::gpu::Gpu::shared().is_none() {
+            eprintln!("no graphics card here: the shader comparison is skipped");
+            return;
+        }
+        for (w, h) in [(640usize, 360usize), (1920, 1080)] {
+            let pictures: [(&str, Rgb); 3] = [
+                ("vertical stripes", pattern(w, h, |x, _| x % 2 == 0)),
+                ("horizontal stripes", pattern(w, h, |_, y| y % 2 == 0)),
+                ("checkerboard", pattern(w, h, |x, y| (x + y) % 2 == 0)),
+            ];
+            for (name, picture) in pictures {
+                let (max, psnr, mean, over) = difference(picture);
+                println!("crt {w}x{h} {name}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.3}% of values off by more than 3", over * 100.0);
+                // full-contrast 1-px lines are the worst case for the CPU's 1/32-pixel bend positions, so the bound is looser than for a picture
+                assert!(psnr > 38.0 && mean < 1.5 && over < 0.05 && max <= 12, "{w}x{h} {name}: max {max}, psnr {psnr}, mean {mean}");
+            }
+        }
+    });
 }
 
-#[test]
-#[ignore = "timing bench, run with --release -- --ignored --nocapture"]
-fn bench_crt_on_the_card() {
-    if telescope_media::gpu::Gpu::shared().is_none() {
-        eprintln!("no graphics card here");
-        return;
-    }
-    for (w, h) in [(1920usize, 1080usize), (3840, 2160)] {
-        let frame = rgba(&photo(w, h));
-        let mut run = on_the_card();
-        run(frame.clone());
-        let mut times: Vec<f64> = (0..9).map(|_| {
-            let input = frame.clone();
-            let start = std::time::Instant::now();
-            std::hint::black_box(run(input));
-            start.elapsed().as_secs_f64() * 1000.0
-        }).collect();
-        times.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        println!("crt on the card {w}x{h}: {:.2} ms through the pipeline, up and down included (median of 9)", times[4]);
-    }
-}

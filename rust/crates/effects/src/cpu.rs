@@ -148,58 +148,53 @@ mod tests {
     }
 
     #[test]
-    fn rgba_and_bgra_keep_their_colours() {
-        for format in [PixelFormat::Rgba, PixelFormat::Bgra] {
-            let fr = frame(format, 3, 2, |img| img.set(1, 1, [10, 20, 30]));
-            assert_eq!(Rgb::from_frame(&fr).unwrap().at(1, 1), [10, 20, 30]);
-            assert_eq!(rgb_at(&fr, 1, 1), Some([10, 20, 30]));
-            assert_eq!(rgb_at(&fr, 3, 0), None);
-        }
+    fn rgb_conversion_formats_odd_sizes_and_cow() {
+        crate::shared::tests::run_case("rgba_and_bgra_keep_their_colours", || {
+            for format in [PixelFormat::Rgba, PixelFormat::Bgra] {
+                let fr = frame(format, 3, 2, |img| img.set(1, 1, [10, 20, 30]));
+                assert_eq!(Rgb::from_frame(&fr).unwrap().at(1, 1), [10, 20, 30]);
+                assert_eq!(rgb_at(&fr, 1, 1), Some([10, 20, 30]));
+                assert_eq!(rgb_at(&fr, 3, 0), None);
+            }
+        });
+        crate::shared::tests::run_case("a_flat_colour_survives_yuv_to_within_a_level", || {
+            for format in [PixelFormat::I420, PixelFormat::Nv12] {
+                let fr = frame(format, 6, 4, |img| img.data.as_chunks_mut::<3>().0.iter_mut().for_each(|p| p.copy_from_slice(&[200, 60, 90])));
+                let back = Rgb::from_frame(&fr).unwrap().at(3, 2);
+                assert!((0..3).all(|c| (back[c] as i32 - [200, 60, 90][c]).abs() <= 2), "{back:?}");
+                assert_eq!(rgb_at(&fr, 3, 2), Some(back));
+            }
+        });
+        crate::shared::tests::run_case("effects_read_the_decoders_bgr_until_the_frame_changes", || {
+            let bgr = Bgr { data: vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], start: 0, stride: 6 };
+            let mut fr = frame(PixelFormat::I420, 2, 2, |img| img.data.fill(128)).with_bgr(Arc::new(bgr));
+            let seen = Rgb::from_frame(&fr).unwrap();
+            assert_eq!(seen.data, [3, 2, 1, 6, 5, 4, 9, 8, 7, 12, 11, 10]);
+            assert_eq!(rgb_at(&fr, 1, 1), Some([12, 11, 10]));
+            seen.write_to(&mut fr);
+            assert_eq!(fr.bgr(), None);
+            assert_ne!(Rgb::from_frame(&fr).unwrap().data, seen.data, "read back through I420");
+        });
+        crate::shared::tests::run_case("odd_sizes_work", || {
+            let fr = frame(PixelFormat::I420, 5, 3, |img| img.data.fill(128));
+            assert_eq!(Rgb::from_frame(&fr).unwrap().at(4, 2)[0] / 4, 32);
+        });
+        crate::shared::tests::run_case("writing_a_picture_back_leaves_what_others_hold_alone_and_matches_an_in_place_write", || {
+            for format in [PixelFormat::I420, PixelFormat::Nv12, PixelFormat::Rgba, PixelFormat::Bgra] {
+                let (w, h) = (16, 10);
+                let mut img = Rgb::new(w, h);
+                img.data.iter_mut().enumerate().for_each(|(i, v)| *v = (((i / 3) % w) * 8 + (i / 3 / w) * 4 + (i % 3) * 20) as u8);
+                let mut held = Frame::new(w as u32, h as u32, format, vec![5; format.size(w as u32, h as u32)]);
+                let kept = held.clone();
+                img.write_to(&mut held);
+                assert_eq!(kept.data[0], 5, "{format:?}: the other holder's pixels are untouched");
+                assert!(!Arc::ptr_eq(&kept.data, &held.data));
+                let back = Rgb::from_frame(&held).unwrap();
+                let worst = back.data.iter().zip(&img.data).map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap();
+                // the chroma of YUV is shared by 2 x 2 pixels
+                assert!(worst <= if matches!(format, PixelFormat::Rgba | PixelFormat::Bgra) { 0 } else { 12 }, "{format:?} {worst}");
+            }
+        });
     }
 
-    #[test]
-    fn a_flat_colour_survives_yuv_to_within_a_level() {
-        for format in [PixelFormat::I420, PixelFormat::Nv12] {
-            let fr = frame(format, 6, 4, |img| img.data.as_chunks_mut::<3>().0.iter_mut().for_each(|p| p.copy_from_slice(&[200, 60, 90])));
-            let back = Rgb::from_frame(&fr).unwrap().at(3, 2);
-            assert!((0..3).all(|c| (back[c] as i32 - [200, 60, 90][c]).abs() <= 2), "{back:?}");
-            assert_eq!(rgb_at(&fr, 3, 2), Some(back));
-        }
-    }
-
-    #[test]
-    fn effects_read_the_decoders_bgr_until_the_frame_changes() {
-        let bgr = Bgr { data: vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], start: 0, stride: 6 };
-        let mut fr = frame(PixelFormat::I420, 2, 2, |img| img.data.fill(128)).with_bgr(Arc::new(bgr));
-        let seen = Rgb::from_frame(&fr).unwrap();
-        assert_eq!(seen.data, [3, 2, 1, 6, 5, 4, 9, 8, 7, 12, 11, 10]);
-        assert_eq!(rgb_at(&fr, 1, 1), Some([12, 11, 10]));
-        seen.write_to(&mut fr);
-        assert_eq!(fr.bgr(), None);
-        assert_ne!(Rgb::from_frame(&fr).unwrap().data, seen.data, "read back through I420");
-    }
-
-    #[test]
-    fn odd_sizes_work() {
-        let fr = frame(PixelFormat::I420, 5, 3, |img| img.data.fill(128));
-        assert_eq!(Rgb::from_frame(&fr).unwrap().at(4, 2)[0] / 4, 32);
-    }
-
-    #[test]
-    fn writing_a_picture_back_leaves_what_others_hold_alone_and_matches_an_in_place_write() {
-        for format in [PixelFormat::I420, PixelFormat::Nv12, PixelFormat::Rgba, PixelFormat::Bgra] {
-            let (w, h) = (16, 10);
-            let mut img = Rgb::new(w, h);
-            img.data.iter_mut().enumerate().for_each(|(i, v)| *v = (((i / 3) % w) * 8 + (i / 3 / w) * 4 + (i % 3) * 20) as u8);
-            let mut held = Frame::new(w as u32, h as u32, format, vec![5; format.size(w as u32, h as u32)]);
-            let kept = held.clone();
-            img.write_to(&mut held);
-            assert_eq!(kept.data[0], 5, "{format:?}: the other holder's pixels are untouched");
-            assert!(!Arc::ptr_eq(&kept.data, &held.data));
-            let back = Rgb::from_frame(&held).unwrap();
-            let worst = back.data.iter().zip(&img.data).map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap();
-            // the chroma of YUV is shared by 2 x 2 pixels
-            assert!(worst <= if matches!(format, PixelFormat::Rgba | PixelFormat::Bgra) { 0 } else { 12 }, "{format:?} {worst}");
-        }
-    }
 }

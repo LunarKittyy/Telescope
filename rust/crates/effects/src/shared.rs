@@ -234,100 +234,110 @@ pub(crate) fn same(a: &str, b: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use serde_json::json;
 
-    #[test]
-    fn cut_out_requests_are_idempotent_and_independent_by_owner_and_stream() {
-        for (first, second) in [("composite", "spout_send"), ("spout_send", "composite")] {
-            let wanted = Wanted::default();
-            let step = wanted.clone();
-            assert_eq!(wanted.set_by(first, "phone", true), (true, false));
-            assert_eq!(wanted.set_by(first, "phone", true), (false, false));
-            assert_eq!(wanted.set_by(second, "phone", true), (false, false));
-            wanted.set_by(first, "other", true);
-            assert_eq!(wanted.set_by(first, "phone", false), (false, false));
-            assert!(step.has("phone"));
-            assert_eq!(wanted.set_by(second, "phone", false), (true, false));
-            assert!(!step.has("phone"));
-            assert!(step.has("other"));
-            assert_eq!(wanted.set_by(first, "other", false), (true, true));
-            assert!(!step.any());
-        }
-    }
-
-    #[test]
-    fn numbers_are_read_as_python_reads_them() {
-        assert_eq!(py_float(&json!(3)), Some(3.0));
-        assert_eq!(py_float(&json!(true)), Some(1.0));
-        assert_eq!(py_float(&json!(" 1.5 ")), Some(1.5));
-        assert_eq!(py_float(&json!("hot")), None);
-        // underscores only between digits, as float() takes them
-        assert_eq!((py_float(&json!("1_0")), py_float(&json!("1.5_5")), py_float(&json!("1e1_0"))), (Some(10.0), Some(1.55), Some(1e10)));
-        for bad in ["1__0", "_1", "1_", "1_.5", "1._5", "1_e5", "1e_5", "1e5_"] {
-            assert_eq!(py_float(&json!(bad)), None, "{bad}");
-        }
-        assert_eq!(py_float(&json!(null)), None);
-        assert_eq!(py_float(&json!([1])), None);
-        assert!(py_float(&json!("nan")).unwrap().is_nan());
-        assert_eq!(py_float(&json!("inf")), Some(f64::INFINITY));
-        assert_eq!(number_in(Some(&json!(99)), 1.0, 0.0, 2.0), 2.0);
-        assert_eq!(number_in(Some(&json!("hot")), 1.0, 0.0, 2.0), 1.0);
-        assert_eq!(number_in(None, 1.0, 0.0, 2.0), 1.0);
-        assert_eq!(number_in(Some(&json!("nan")), 1.0, 0.0, 2.0), 1.0);
-    }
-
-    #[test]
-    fn every_colour_comes_back_from_the_pad_unchanged() {
-        // a colour as the pad's three numbers and back is the colour it was
-        for r in (0..=255).step_by(15) {
-            for g in (0..=255).step_by(17) {
-                for b in (0..=255).step_by(15) {
-                    let rgb = [r as u8, g as u8, b as u8];
-                    let (h, s, v) = rgb_to_hsv(rgb, (0.0, 0.0));
-                    assert_eq!(hsv_to_rgb(h, s, v), rgb, "{rgb:?} through {h} {s} {v}");
+    /// Runs a merged sub-case and prints its name on panic without losing the line number.
+    pub(crate) fn run_case(name: &str, f: impl FnOnce()) {
+        struct Guard<'a>(&'a str);
+        impl Drop for Guard<'_> {
+            fn drop(&mut self) {
+                if std::thread::panicking() {
+                    eprintln!("failed case: {}", self.0);
                 }
             }
         }
+        let _guard = Guard(name);
+        f();
     }
 
     #[test]
-    fn the_pad_and_the_strip_make_the_colours_they_show() {
-        assert_eq!(hsv_to_rgb(0.0, 1.0, 1.0), [255, 0, 0]);
-        assert_eq!(hsv_to_rgb(1.0 / 3.0, 1.0, 1.0), [0, 255, 0]);
-        assert_eq!(hsv_to_rgb(2.0 / 3.0, 1.0, 1.0), [0, 0, 255]);
-        assert_eq!(hsv_to_rgb(1.0, 1.0, 1.0), [255, 0, 0], "the strip's two ends are one colour");
-        assert_eq!(hsv_to_rgb(0.4, 0.0, 1.0), [255, 255, 255]);
-        assert_eq!(hsv_to_rgb(0.4, 1.0, 0.0), [0, 0, 0]);
-        assert_eq!(hsv_to_rgb(0.5, 0.5, 0.5), [64, 128, 128]);
+    fn cut_out_requests_and_paired_wake_state() {
+        run_case("cut_out_requests_are_idempotent_and_independent_by_owner_and_stream", || {
+            for (first, second) in [("composite", "spout_send"), ("spout_send", "composite")] {
+                let wanted = Wanted::default();
+                let step = wanted.clone();
+                assert_eq!(wanted.set_by(first, "phone", true), (true, false));
+                assert_eq!(wanted.set_by(first, "phone", true), (false, false));
+                assert_eq!(wanted.set_by(second, "phone", true), (false, false));
+                wanted.set_by(first, "other", true);
+                assert_eq!(wanted.set_by(first, "phone", false), (false, false));
+                assert!(step.has("phone"));
+                assert_eq!(wanted.set_by(second, "phone", false), (true, false));
+                assert!(!step.has("phone"));
+                assert!(step.has("other"));
+                assert_eq!(wanted.set_by(first, "other", false), (true, true));
+                assert!(!step.any());
+            }
+        });
+        run_case("a_card_wakes_for_a_phone_or_another_source", || {
+            let mut p = Paired::default();
+            assert!(!p.on());
+            assert_eq!(p.hear(&Event::PhonesChanged { count: 1 }), Some(true));
+            assert_eq!(p.hear(&Event::PhonesChanged { count: 0 }), Some(false));
+            assert_eq!(p.hear(&Event::SourceSelected { source_id: "browser".into() }), Some(true));
+            assert_eq!(p.hear(&Event::StreamStopped), None);
+        });
     }
 
     #[test]
-    fn a_grey_or_a_black_keeps_the_hue_and_saturation_it_had() {
-        assert_eq!(rgb_to_hsv([128, 128, 128], (0.7, 0.9)), (0.7, 0.0, 128.0 / 255.0));
-        assert_eq!(rgb_to_hsv([0, 0, 0], (0.7, 0.9)), (0.7, 0.9, 0.0));
-        assert_eq!(rgb_to_hsv([255, 0, 0], (0.7, 0.9)), (0.0, 1.0, 1.0));
+    fn python_numbers_and_loose_hex_parsing() {
+        run_case("numbers_are_read_as_python_reads_them", || {
+            assert_eq!(py_float(&json!(3)), Some(3.0));
+            assert_eq!(py_float(&json!(true)), Some(1.0));
+            assert_eq!(py_float(&json!(" 1.5 ")), Some(1.5));
+            assert_eq!(py_float(&json!("hot")), None);
+            assert_eq!((py_float(&json!("1_0")), py_float(&json!("1.5_5")), py_float(&json!("1e1_0"))), (Some(10.0), Some(1.55), Some(1e10)));
+            for bad in ["1__0", "_1", "1_", "1_.5", "1._5", "1_e5", "1e_5", "1e5_"] {
+                assert_eq!(py_float(&json!(bad)), None, "{bad}");
+            }
+            assert_eq!(py_float(&json!(null)), None);
+            assert_eq!(py_float(&json!([1])), None);
+            assert!(py_float(&json!("nan")).unwrap().is_nan());
+            assert_eq!(py_float(&json!("inf")), Some(f64::INFINITY));
+            assert_eq!(number_in(Some(&json!(99)), 1.0, 0.0, 2.0), 2.0);
+            assert_eq!(number_in(Some(&json!("hot")), 1.0, 0.0, 2.0), 1.0);
+            assert_eq!(number_in(None, 1.0, 0.0, 2.0), 1.0);
+            assert_eq!(number_in(Some(&json!("nan")), 1.0, 0.0, 2.0), 1.0);
+        });
+        run_case("typed_hex_is_read_loosely", || {
+            assert_eq!(parse_hex("#1E2228"), Some([0x1e, 0x22, 0x28]));
+            assert_eq!(parse_hex(" 1e2228 "), Some([0x1e, 0x22, 0x28]));
+            assert_eq!(parse_hex("#f80"), Some([0xff, 0x88, 0x00]));
+            for bad in ["", "#", "12345", "1234567", "gg0000", "#12 456", "é12345"] {
+                assert_eq!(parse_hex(bad), None, "{bad:?}");
+            }
+        });
     }
 
     #[test]
-    fn typed_hex_is_read_loosely() {
-        assert_eq!(parse_hex("#1E2228"), Some([0x1e, 0x22, 0x28]));
-        assert_eq!(parse_hex(" 1e2228 "), Some([0x1e, 0x22, 0x28]));
-        assert_eq!(parse_hex("#f80"), Some([0xff, 0x88, 0x00]));
-        for bad in ["", "#", "12345", "1234567", "gg0000", "#12 456", "é12345"] {
-            assert_eq!(parse_hex(bad), None, "{bad:?}");
-        }
-    }
-
-    #[test]
-    fn a_card_wakes_for_a_phone_or_another_source() {
-        let mut p = Paired::default();
-        assert!(!p.on());
-        assert_eq!(p.hear(&Event::PhonesChanged { count: 1 }), Some(true));
-        assert_eq!(p.hear(&Event::PhonesChanged { count: 0 }), Some(false));
-        assert_eq!(p.hear(&Event::SourceSelected { source_id: "browser".into() }), Some(true));
-        assert_eq!(p.hear(&Event::StreamStopped), None);
+    fn hsv_rgb_round_trip_endpoints_and_greys() {
+        run_case("every_colour_comes_back_from_the_pad_unchanged", || {
+            for r in (0..=255).step_by(15) {
+                for g in (0..=255).step_by(17) {
+                    for b in (0..=255).step_by(15) {
+                        let rgb = [r as u8, g as u8, b as u8];
+                        let (h, s, v) = rgb_to_hsv(rgb, (0.0, 0.0));
+                        assert_eq!(hsv_to_rgb(h, s, v), rgb, "{rgb:?} through {h} {s} {v}");
+                    }
+                }
+            }
+        });
+        run_case("the_pad_and_the_strip_make_the_colours_they_show", || {
+            assert_eq!(hsv_to_rgb(0.0, 1.0, 1.0), [255, 0, 0]);
+            assert_eq!(hsv_to_rgb(1.0 / 3.0, 1.0, 1.0), [0, 255, 0]);
+            assert_eq!(hsv_to_rgb(2.0 / 3.0, 1.0, 1.0), [0, 0, 255]);
+            assert_eq!(hsv_to_rgb(1.0, 1.0, 1.0), [255, 0, 0], "the strip's two ends are one colour");
+            assert_eq!(hsv_to_rgb(0.4, 0.0, 1.0), [255, 255, 255]);
+            assert_eq!(hsv_to_rgb(0.4, 1.0, 0.0), [0, 0, 0]);
+            assert_eq!(hsv_to_rgb(0.5, 0.5, 0.5), [64, 128, 128]);
+        });
+        run_case("a_grey_or_a_black_keeps_the_hue_and_saturation_it_had", || {
+            assert_eq!(rgb_to_hsv([128, 128, 128], (0.7, 0.9)), (0.7, 0.0, 128.0 / 255.0));
+            assert_eq!(rgb_to_hsv([0, 0, 0], (0.7, 0.9)), (0.7, 0.9, 0.0));
+            assert_eq!(rgb_to_hsv([255, 0, 0], (0.7, 0.9)), (0.0, 1.0, 1.0));
+        });
     }
 }
 
@@ -362,44 +372,5 @@ mod small_mask_tests {
         let m = mask_small(&ctx, &frame, 160, 90).unwrap();
         assert_eq!((m.w, m.h, m.data.len(), m.data[0]), (160, 90, 160 * 90, 200));
         assert_eq!(*ctx.0.lock().unwrap(), [(160, 90)]);
-    }
-
-    /// Hands out the same Arc at each size, as the vision service's cache does.
-    struct Cached(Vec<((usize, usize), Arc<Vec<u8>>)>);
-
-    impl FrameContext for Cached {
-        fn source_id(&self) -> &str {
-            ""
-        }
-        fn person_mask(&self, frame: &Frame) -> Option<Arc<Vec<u8>>> {
-            self.person_mask_at(frame, frame.width as usize, frame.height as usize)
-        }
-        fn person_mask_at(&self, _frame: &Frame, w: usize, h: usize) -> Option<Arc<Vec<u8>>> {
-            self.0.iter().find(|(size, _)| *size == (w, h)).map(|(_, m)| m.clone())
-        }
-        fn colour_preview(&self, frame: &Frame) -> Frame {
-            frame.clone()
-        }
-    }
-
-    #[test]
-    #[ignore = "timing bench: cargo test --release -p telescope-effects --lib auto_grade_mask_cost -- --ignored --nocapture"]
-    fn auto_grade_mask_cost() {
-        for (w, h) in [(1920usize, 1080usize), (3840, 2160)] {
-            let (sw, sh) = (160, 90);
-            let ctx = Cached(vec![((w, h), Arc::new(vec![180; w * h])), ((sw, sh), Arc::new(vec![180; sw * sh]))]);
-            let frame = Frame::dark(w as u32, h as u32, telescope_core::frame::PixelFormat::I420);
-            let time = |f: &dyn Fn()| {
-                f();
-                let t = std::time::Instant::now();
-                for _ in 0..50 {
-                    f();
-                }
-                t.elapsed().as_secs_f64() * 1000.0 / 50.0
-            };
-            let old = time(&|| { std::hint::black_box(mask_of(&ctx, &frame).map(|m| m.shrink(sw, sh))); });
-            let new = time(&|| { std::hint::black_box(mask_small(&ctx, &frame, sw, sh)); });
-            println!("auto grade mask {w}x{h}: old {old:.3} ms, new {new:.3} ms a measured frame");
-        }
     }
 }

@@ -3,7 +3,7 @@ use crate::cpu::Rgb;
 use crate::sheet::{invert, perspective};
 use telescope_core::frame::PixelFormat;
 use telescope_core::balance::{Balance, Place};
-use telescope_core::media::{FramePipeline, Media, StagedStep};
+use telescope_core::media::{FramePipeline, StagedStep};
 use telescope_media::pipeline::Pipeline;
 
 struct Ctx;
@@ -101,55 +101,90 @@ fn difference(card: &Rgb, cpu: &Rgb) -> (u8, f64, f64, f64) {
 }
 
 #[test]
-fn the_desk_on_the_card_looks_like_the_one_on_the_cpu() {
-    if !real_card() {
-        eprintln!("no graphics card here: the shader comparison is skipped");
-        return;
-    }
-    let cases = [
-        ("auto", json!({})),
-        ("a4", json!({"shape": "a4"})),
-        ("fill", json!({"shape": "fill"})),
-        ("square stretched", json!({"shape": "square", "stretch": [140, 70]})),
-        ("letter squeezed", json!({"shape": "letter", "stretch": [60, 150]})),
-    ];
-    for (w, h) in [(1920usize, 1080usize), (3840, 2160), (1283, 721)] {
-        let picture = desk(w, h);
-        for (name, config) in &cases {
-            let (card, cpu) = both(config.clone(), &picture);
+fn desk_card_straightening_borders_chroma_and_sizing() {
+    crate::shared::tests::run_case("the_desk_on_the_card_looks_like_the_one_on_the_cpu", || {
+        if !real_card() {
+            eprintln!("no graphics card here: the shader comparison is skipped");
+            return;
+        }
+        let cases = [
+            ("auto", json!({})),
+            ("a4", json!({"shape": "a4"})),
+            ("fill", json!({"shape": "fill"})),
+            ("square stretched", json!({"shape": "square", "stretch": [140, 70]})),
+            ("letter squeezed", json!({"shape": "letter", "stretch": [60, 150]})),
+        ];
+        for (w, h) in [(1920usize, 1080usize), (3840, 2160), (1283, 721)] {
+            let picture = desk(w, h);
+            for (name, config) in &cases {
+                let (card, cpu) = both(config.clone(), &picture);
+                let (max, mean, psnr, over) = difference(&card, &cpu);
+                println!("desk {w}x{h} {name}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.3}% of values off by more than 3", over * 100.0);
+                assert!(psnr > 40.0 && mean < 0.5 && over < 0.01, "{w}x{h} {name}: max {max}, psnr {psnr}, mean {mean}, over {over}");
+            }
+        }
+    });
+    crate::shared::tests::run_case("the_desk_card_borders_and_edges_land_where_the_cpu_puts_them", || {
+        if telescope_media::gpu::Gpu::shared().is_none() {
+            eprintln!("no graphics card here: the shader comparison is skipped");
+            return;
+        }
+        // Sharp white and black blocks over the whole picture: the worst case for a position a 1/32 pixel off
+        let (w, h) = (1283usize, 721usize);
+        let mut blocks = Rgb::new(w, h);
+        for y in 0..h {
+            for x in 0..w {
+                let v = if (x / 3 + y / 5) % 2 == 0 { 235 } else { 25 };
+                blocks.set(x, y, [v, v, v]);
+            }
+        }
+        for config in [json!({}), json!({"shape": "fill"})] {
+            let (card, cpu) = both(config.clone(), &blocks);
             let (max, mean, psnr, over) = difference(&card, &cpu);
-            println!("desk {w}x{h} {name}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.3}% of values off by more than 3", over * 100.0);
-            assert!(psnr > 40.0 && mean < 0.5 && over < 0.01, "{w}x{h} {name}: max {max}, psnr {psnr}, mean {mean}, over {over}");
+            println!("desk blocks {config}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.3}% of values off by more than 3", over * 100.0);
+            assert!(psnr > 30.0 && mean < 3.0 && over < 0.05, "{config}: max {max}, psnr {psnr}, mean {mean}, over {over}");
+            // the grey around the sheet is the CPU's
+            for (x, y) in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)] {
+                let (a, b) = (card.data[(y * w + x) * 3], cpu.data[(y * w + x) * 3]);
+                assert!(a.abs_diff(b) <= 1, "{config} corner {x},{y}: {a} against {b}");
+            }
         }
-    }
-}
-
-#[test]
-fn the_desk_card_borders_and_edges_land_where_the_cpu_puts_them() {
-    if telescope_media::gpu::Gpu::shared().is_none() {
-        eprintln!("no graphics card here: the shader comparison is skipped");
-        return;
-    }
-    // Sharp white and black blocks over the whole picture: the worst case for a position a 1/32 pixel off
-    let (w, h) = (1283usize, 721usize);
-    let mut blocks = Rgb::new(w, h);
-    for y in 0..h {
-        for x in 0..w {
-            let v = if (x / 3 + y / 5) % 2 == 0 { 235 } else { 25 };
-            blocks.set(x, y, [v, v, v]);
+    });
+    crate::shared::tests::run_case("the_desk_on_the_card_keeps_the_cpus_chroma_for_yuv_frames", || {
+        if !real_card() {
+            eprintln!("no graphics card here: the shader comparison is skipped");
+            return;
         }
-    }
-    for config in [json!({}), json!({"shape": "fill"})] {
-        let (card, cpu) = both(config.clone(), &blocks);
-        let (max, mean, psnr, over) = difference(&card, &cpu);
-        println!("desk blocks {config}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.3}% of values off by more than 3", over * 100.0);
-        assert!(psnr > 30.0 && mean < 3.0 && over < 0.05, "{config}: max {max}, psnr {psnr}, mean {mean}, over {over}");
-        // the grey around the sheet is the CPU's
-        for (x, y) in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)] {
-            let (a, b) = (card.data[(y * w + x) * 3], cpu.data[(y * w + x) * 3]);
-            assert!(a.abs_diff(b) <= 1, "{config} corner {x},{y}: {a} against {b}");
+        for format in [PixelFormat::I420, PixelFormat::Nv12] {
+            for (w, h) in [(1920usize, 1080usize), (1283, 721)] {
+                for (name, config) in [("auto", json!({})), ("fill", json!({"shape": "fill"}))] {
+                    let (card, cpu) = both_of(config, coloured(w, h, format));
+                    let (max, mean, psnr, over) = difference(&card, &cpu);
+                    println!("desk {format:?} {w}x{h} {name}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.3}% of values off by more than 3", over * 100.0);
+                    assert!(psnr >= 52.0 && mean < 0.2 && over < 0.01, "{format:?} {w}x{h} {name}: max {max}, psnr {psnr}, mean {mean}, over {over}");
+                }
+            }
         }
-    }
+    });
+    crate::shared::tests::run_case("the_desk_card_answers_for_the_size_it_is_asked_about", || {
+        let mut p = plugin(json!({"shape": "a4"}));
+        let Some(FrameStep::Either(_, mut cpu)) = p.frame_step() else { panic!("a step") };
+        let a = cpu.card_uniforms(1920, 1080).unwrap();
+        let b = cpu.card_uniforms(1280, 720).unwrap();
+        assert_ne!(a, b, "another size of picture is another warp");
+        assert_eq!(cpu.card_uniforms(1920, 1080).unwrap(), a);
+        // too small to hold a sheet: the identity, which leaves the frame as it is
+        assert_eq!(cpu.card_uniforms(1, 40).unwrap()["rect"], json!([0, 0, 1, 40]));
+        // the cleanups go either way too, with the sizes of their passes for this picture
+        for cleanup in ["contrast", "bw"] {
+            let mut clean = plugin(json!({"cleanup": cleanup}));
+            let Some(FrameStep::Either(_, mut cpu)) = clean.frame_step() else { panic!("{cleanup} runs either way") };
+            let u = cpu.card_uniforms(1920, 1080).unwrap();
+            let rect = &u["rect"];
+            assert_eq!(u[shader::PASS_SIZES][0], json!([rect[2], rect[3]]), "{cleanup}: the first pass is the sheet at its own size");
+            assert_eq!(cpu.card_uniforms(1, 40).unwrap()["untouched"], json!(1));
+        }
+    });
 }
 
 /// The desk with saturated blocks and stripes laid over it, so chroma has sharp edges to get wrong, as a frame of the format.
@@ -169,128 +204,6 @@ fn coloured(w: usize, h: usize, format: PixelFormat) -> Frame {
     let mut f = Frame::new(w as u32, h as u32, format, vec![0; format.size(w as u32, h as u32)]);
     rgb.write_to(&mut f);
     f
-}
-
-#[test]
-fn the_desk_on_the_card_keeps_the_cpus_chroma_for_yuv_frames() {
-    if !real_card() {
-        eprintln!("no graphics card here: the shader comparison is skipped");
-        return;
-    }
-    for format in [PixelFormat::I420, PixelFormat::Nv12] {
-        for (w, h) in [(1920usize, 1080usize), (1283, 721)] {
-            for (name, config) in [("auto", json!({})), ("fill", json!({"shape": "fill"}))] {
-                let (card, cpu) = both_of(config, coloured(w, h, format));
-                let (max, mean, psnr, over) = difference(&card, &cpu);
-                println!("desk {format:?} {w}x{h} {name}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.3}% of values off by more than 3", over * 100.0);
-                assert!(psnr >= 52.0 && mean < 0.2 && over < 0.01, "{format:?} {w}x{h} {name}: max {max}, psnr {psnr}, mean {mean}, over {over}");
-            }
-        }
-    }
-}
-
-#[test]
-fn the_desk_card_answers_for_the_size_it_is_asked_about() {
-    let mut p = plugin(json!({"shape": "a4"}));
-    let Some(FrameStep::Either(_, mut cpu)) = p.frame_step() else { panic!("a step") };
-    let a = cpu.card_uniforms(1920, 1080).unwrap();
-    let b = cpu.card_uniforms(1280, 720).unwrap();
-    assert_ne!(a, b, "another size of picture is another warp");
-    assert_eq!(cpu.card_uniforms(1920, 1080).unwrap(), a);
-    // too small to hold a sheet: the identity, which leaves the frame as it is
-    assert_eq!(cpu.card_uniforms(1, 40).unwrap()["rect"], json!([0, 0, 1, 40]));
-    // the cleanups go either way too, with the sizes of their passes for this picture
-    for cleanup in ["contrast", "bw"] {
-        let mut clean = plugin(json!({"cleanup": cleanup}));
-        let Some(FrameStep::Either(_, mut cpu)) = clean.frame_step() else { panic!("{cleanup} runs either way") };
-        let u = cpu.card_uniforms(1920, 1080).unwrap();
-        let rect = &u["rect"];
-        assert_eq!(u[shader::PASS_SIZES][0], json!([rect[2], rect[3]]), "{cleanup}: the first pass is the sheet at its own size");
-        assert_eq!(cpu.card_uniforms(1, 40).unwrap()["untouched"], json!(1));
-    }
-}
-
-#[test]
-#[ignore = "timing bench, run with --release -- --ignored --nocapture"]
-fn bench_desk_on_the_card_and_the_cpu() {
-    let has_card = telescope_media::gpu::Gpu::shared().is_some();
-    for (w, h) in [(1920usize, 1080usize), (3840, 2160)] {
-        let frame = rgba(&desk(w, h));
-        let median = |mut run: Box<dyn FnMut(Frame) -> Frame>| {
-            run(frame.clone());
-            let mut times: Vec<f64> = (0..9).map(|_| {
-                let input = frame.clone();
-                let start = std::time::Instant::now();
-                std::hint::black_box(run(input));
-                start.elapsed().as_secs_f64() * 1000.0
-            }).collect();
-            times.sort_by(|a, b| a.partial_cmp(b).unwrap());
-            times[4]
-        };
-        let mut p = plugin(json!({"shape": "a4"}));
-        let Some(FrameStep::Either(_, mut cpu)) = p.frame_step() else { panic!("a step") };
-        println!("desk on the CPU {w}x{h}: {:.2} ms", median(Box::new(move |mut f| { cpu.process(&mut f, &Ctx); f })));
-        if has_card {
-            let mut p = plugin(json!({"shape": "a4"}));
-            let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
-            pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Geometry, step: p.frame_step().unwrap() }]);
-            println!("desk on the card {w}x{h}: {:.2} ms through the pipeline, up and down included", median(Box::new(move |f| pipeline.process(f, &Ctx))));
-        }
-    }
-}
-
-/// Stands in for a step that has to see the pixels on the CPU (a blur, a name tag): one pass over the frame.
-struct Touches;
-
-impl CpuStep for Touches {
-    fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
-        frame.data_mut().iter_mut().for_each(|v| *v = v.wrapping_add(1));
-    }
-}
-
-#[test]
-#[ignore = "timing bench, run with --release -- --ignored --nocapture"]
-fn bench_desk_between_other_steps() {
-    if telescope_media::gpu::Gpu::shared().is_none() {
-        return eprintln!("no graphics card here");
-    }
-    use telescope_core::media::StagedStep as S;
-    for (w, h) in [(1920usize, 1080usize), (3840, 2160)] {
-        let frame = rgba(&desk(w, h));
-        for (chain, steps) in [("desk alone", 0), ("desk, a CPU step, the CRT, a CPU step", 1)] {
-            for way in ["CPU", "card"] {
-                let mut p = plugin(json!({"shape": "a4"}));
-                let desk_step = match (p.frame_step().unwrap(), way) {
-                    (FrameStep::Either(_, cpu), "CPU") => FrameStep::Cpu(cpu),
-                    (step, _) => step,
-                };
-                let mut staged = vec![S { owner: NAME.into(), stage: FrameStage::Geometry, step: desk_step }];
-                if steps == 1 {
-                    let mut fun = crate::fun_pack::FunPackPlugin::new();
-                    fun.set_config(&json!({"effect": "crt"})).unwrap();
-                    staged.push(S { owner: "blur".into(), stage: FrameStage::Background, step: FrameStep::Cpu(Box::new(Touches)) });
-                    staged.push(S { owner: "fun_pack".into(), stage: FrameStage::Effects, step: fun.frame_step().unwrap() });
-                    staged.push(S { owner: "tag".into(), stage: FrameStage::Overlay, step: FrameStep::Cpu(Box::new(Touches)) });
-                }
-                let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
-                pipeline.set_steps(staged);
-                for _ in 0..5 {
-                    pipeline.process(frame.clone(), &Ctx);
-                }
-                let before = telescope_media::transfers::totals();
-                let mut times: Vec<f64> = (0..15).map(|_| {
-                    let input = frame.clone();
-                    let start = std::time::Instant::now();
-                    std::hint::black_box(pipeline.process(input, &Ctx));
-                    start.elapsed().as_secs_f64() * 1000.0
-                }).collect();
-                let after = telescope_media::transfers::totals();
-                times.sort_by(|a, b| a.partial_cmp(b).unwrap());
-                println!("{w}x{h} {chain}, desk on the {way}: {:.2} ms a frame, {:.2} up and {:.2} down per frame, balance says {:?}",
-                    times[7], (after.up - before.up) as f64 / 15.0, (after.down - before.down) as f64 / 15.0, telescope_core::balance::Balance::shared().place());
-            }
-        }
-    }
 }
 
 /// A page of writing under uneven light, as a phone sees a sheet on a desk: lines of words (short dark strokes), a heading, a smudge of colour and a shadow across a corner.
@@ -369,91 +282,89 @@ fn save_png(rgb: &Rgb, name: &str) {
 }
 
 #[test]
-fn contrast_on_the_card_looks_like_the_cpu_one() {
-    if !real_card() {
-        return eprintln!("no graphics card here: the shader comparison is skipped");
-    }
-    for format in [PixelFormat::I420, PixelFormat::Rgba, PixelFormat::Nv12] {
+fn desk_card_cleanup_passes_match_cpu() {
+    crate::shared::tests::run_case("contrast_on_the_card_looks_like_the_cpu_one", || {
+        if !real_card() {
+            return eprintln!("no graphics card here: the shader comparison is skipped");
+        }
+        for format in [PixelFormat::I420, PixelFormat::Rgba, PixelFormat::Nv12] {
+            for (w, h) in [(1920usize, 1080usize), (1283, 721), (3840, 2160)] {
+                if format == PixelFormat::Nv12 && w == 3840 {
+                    continue;
+                }
+                for (name, config) in [("auto", json!({"cleanup": "contrast"})), ("fill", json!({"cleanup": "contrast", "shape": "fill"})), ("a4", json!({"cleanup": "contrast", "shape": "a4"}))] {
+                    let picture = document(w, h);
+                    let (card, cpu) = cleaned_both(config.clone(), frame_of(&picture, format));
+                    let (plain_card, plain_cpu) = cleaned_both(json!({"shape": config["shape"].as_str().unwrap_or("auto")}), frame_of(&picture, format));
+                    let (max, mean, psnr, over) = difference(&card, &cpu);
+                    let (pmax, pmean, ..) = difference(&plain_card, &plain_cpu);
+                    println!("contrast {format:?} {w}x{h} {name}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.4}% off by more than 3 (plain straightening: max {pmax}, mean {pmean:.3})", over * 100.0);
+                    if w == 1920 && name == "auto" {
+                        save_png(&card, &format!("contrast-{format:?}-card"));
+                        save_png(&cpu, &format!("contrast-{format:?}-cpu"));
+                    }
+                    assert!(mean < 1.0 && over < 0.005 && psnr > 40.0, "{format:?} {w}x{h} {name}: max {max}, mean {mean}, psnr {psnr}, over {over}");
+                }
+            }
+        }
+    });
+    crate::shared::tests::run_case("black_and_white_on_the_card_looks_like_the_cpu_one", || {
+        if !real_card() {
+            return eprintln!("no graphics card here: the shader comparison is skipped");
+        }
+        for format in [PixelFormat::I420, PixelFormat::Rgba, PixelFormat::Nv12] {
+            for (w, h) in [(1920usize, 1080usize), (1283, 721), (3840, 2160)] {
+                if format == PixelFormat::Nv12 && w == 3840 {
+                    continue;
+                }
+                for (name, config) in [("auto", json!({"cleanup": "bw"})), ("fill", json!({"cleanup": "bw", "shape": "fill"}))] {
+                    let picture = document(w, h);
+                    let (card, cpu) = cleaned_both(config, frame_of(&picture, format));
+                    let (max, mean, psnr, _) = difference(&card, &cpu);
+                    // Each pixel is ink or paper: what differs is pixels that sat on the threshold and went the other way
+                    let flipped = card.data.as_chunks::<3>().0.iter().zip(cpu.data.as_chunks::<3>().0).filter(|(a, b)| a[1].abs_diff(b[1]) > 64).count() as f64 / (w * h) as f64;
+                    println!("black and white {format:?} {w}x{h} {name}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.4}% of pixels flipped", flipped * 100.0);
+                    if w == 1920 && name == "auto" {
+                        save_png(&card, &format!("bw-{format:?}-card"));
+                        save_png(&cpu, &format!("bw-{format:?}-cpu"));
+                    }
+                    assert!(mean < 1.0 && flipped < 0.002, "{format:?} {w}x{h} {name}: max {max}, mean {mean}, flipped {flipped}");
+                }
+            }
+        }
+    });
+    crate::shared::tests::run_case("the_cleanup_passes_on_the_card_give_what_the_cpu_makes_of_the_same_sheet", || {
+        if !real_card() {
+            return eprintln!("no graphics card here: the shader comparison is skipped");
+        }
+        // The straightening alone already differs a little between the two; this takes the card's own straightened sheet and cleans it up on the CPU
         for (w, h) in [(1920usize, 1080usize), (1283, 721), (3840, 2160)] {
-            if format == PixelFormat::Nv12 && w == 3840 {
-                continue;
-            }
-            for (name, config) in [("auto", json!({"cleanup": "contrast"})), ("fill", json!({"cleanup": "contrast", "shape": "fill"})), ("a4", json!({"cleanup": "contrast", "shape": "a4"}))] {
-                let picture = document(w, h);
-                let (card, cpu) = cleaned_both(config.clone(), frame_of(&picture, format));
-                let (plain_card, plain_cpu) = cleaned_both(json!({"shape": config["shape"].as_str().unwrap_or("auto")}), frame_of(&picture, format));
-                let (max, mean, psnr, over) = difference(&card, &cpu);
-                let (pmax, pmean, ..) = difference(&plain_card, &plain_cpu);
-                println!("contrast {format:?} {w}x{h} {name}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.4}% off by more than 3 (plain straightening: max {pmax}, mean {pmean:.3})", over * 100.0);
-                if w == 1920 && name == "auto" {
-                    save_png(&card, &format!("contrast-{format:?}-card"));
-                    save_png(&cpu, &format!("contrast-{format:?}-cpu"));
-                }
-                assert!(mean < 1.0 && over < 0.005 && psnr > 40.0, "{format:?} {w}x{h} {name}: max {max}, mean {mean}, psnr {psnr}, over {over}");
-            }
-        }
-    }
-}
-
-#[test]
-fn black_and_white_on_the_card_looks_like_the_cpu_one() {
-    if !real_card() {
-        return eprintln!("no graphics card here: the shader comparison is skipped");
-    }
-    for format in [PixelFormat::I420, PixelFormat::Rgba, PixelFormat::Nv12] {
-        for (w, h) in [(1920usize, 1080usize), (1283, 721), (3840, 2160)] {
-            if format == PixelFormat::Nv12 && w == 3840 {
-                continue;
-            }
-            for (name, config) in [("auto", json!({"cleanup": "bw"})), ("fill", json!({"cleanup": "bw", "shape": "fill"}))] {
-                let picture = document(w, h);
-                let (card, cpu) = cleaned_both(config, frame_of(&picture, format));
-                let (max, mean, psnr, _) = difference(&card, &cpu);
-                // Each pixel is ink or paper: what differs is pixels that sat on the threshold and went the other way
-                let flipped = card.data.as_chunks::<3>().0.iter().zip(cpu.data.as_chunks::<3>().0).filter(|(a, b)| a[1].abs_diff(b[1]) > 64).count() as f64 / (w * h) as f64;
-                println!("black and white {format:?} {w}x{h} {name}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.4}% of pixels flipped", flipped * 100.0);
-                if w == 1920 && name == "auto" {
-                    save_png(&card, &format!("bw-{format:?}-card"));
-                    save_png(&cpu, &format!("bw-{format:?}-cpu"));
-                }
-                assert!(mean < 1.0 && flipped < 0.002, "{format:?} {w}x{h} {name}: max {max}, mean {mean}, flipped {flipped}");
-            }
-        }
-    }
-}
-
-#[test]
-fn the_cleanup_passes_on_the_card_give_what_the_cpu_makes_of_the_same_sheet() {
-    if !real_card() {
-        return eprintln!("no graphics card here: the shader comparison is skipped");
-    }
-    // The straightening alone already differs a little between the two; this takes the card's own straightened sheet and cleans it up on the CPU
-    for (w, h) in [(1920usize, 1080usize), (1283, 721), (3840, 2160)] {
-        let frame = frame_of(&document(w, h), PixelFormat::Rgba);
-        for shape in ["auto", "fill"] {
-            let (plain, _) = cleaned_both(json!({"shape": shape}), frame.clone());
-            let mut p = plugin(json!({"shape": shape}));
-            let Some(FrameStep::Either(_, mut cpu)) = p.frame_step() else { panic!("a step") };
-            let rect = cpu.card_uniforms(w as u32, h as u32).unwrap()["rect"].clone();
-            let [x, y, rw, rh] = [0, 1, 2, 3].map(|i| rect[i].as_u64().unwrap() as usize);
-            let crop = |rgb: &Rgb| -> Vec<u8> { (y..y + rh).flat_map(|r| rgb.data[(r * w + x) * 3..(r * w + x + rw) * 3].to_vec()).collect() };
-            let sheet = crop(&plain);
-            for (cleanup, cpu_way) in [("contrast", sheet::whiten as fn(&[u8], usize, usize) -> Vec<u8>), ("bw", sheet::black_and_white)] {
-                let (card, _) = cleaned_both(json!({"shape": shape, "cleanup": cleanup}), frame.clone());
-                let (card, want) = (crop(&card), cpu_way(&sheet, rw, rh));
-                let diffs: Vec<u8> = card.iter().zip(&want).map(|(a, b)| a.abs_diff(*b)).collect();
-                let max = *diffs.iter().max().unwrap();
-                let mean = diffs.iter().map(|d| *d as f64).sum::<f64>() / diffs.len() as f64;
-                let off = diffs.iter().filter(|d| **d > 0).count() as f64 / diffs.len() as f64;
-                println!("{cleanup} passes {w}x{h} {shape}: max {max}, mean {mean:.4}, {:.4}% of values not exact", off * 100.0);
-                if cleanup == "contrast" {
-                    assert!(max <= 3 && mean < 0.01, "{cleanup} {w}x{h} {shape}: max {max}, mean {mean}");
-                } else {
-                    assert!(off < 0.0005, "{cleanup} {w}x{h} {shape}: {off} of values differ");
+            let frame = frame_of(&document(w, h), PixelFormat::Rgba);
+            for shape in ["auto", "fill"] {
+                let (plain, _) = cleaned_both(json!({"shape": shape}), frame.clone());
+                let mut p = plugin(json!({"shape": shape}));
+                let Some(FrameStep::Either(_, mut cpu)) = p.frame_step() else { panic!("a step") };
+                let rect = cpu.card_uniforms(w as u32, h as u32).unwrap()["rect"].clone();
+                let [x, y, rw, rh] = [0, 1, 2, 3].map(|i| rect[i].as_u64().unwrap() as usize);
+                let crop = |rgb: &Rgb| -> Vec<u8> { (y..y + rh).flat_map(|r| rgb.data[(r * w + x) * 3..(r * w + x + rw) * 3].to_vec()).collect() };
+                let sheet = crop(&plain);
+                for (cleanup, cpu_way) in [("contrast", sheet::whiten as fn(&[u8], usize, usize) -> Vec<u8>), ("bw", sheet::black_and_white)] {
+                    let (card, _) = cleaned_both(json!({"shape": shape, "cleanup": cleanup}), frame.clone());
+                    let (card, want) = (crop(&card), cpu_way(&sheet, rw, rh));
+                    let diffs: Vec<u8> = card.iter().zip(&want).map(|(a, b)| a.abs_diff(*b)).collect();
+                    let max = *diffs.iter().max().unwrap();
+                    let mean = diffs.iter().map(|d| *d as f64).sum::<f64>() / diffs.len() as f64;
+                    let off = diffs.iter().filter(|d| **d > 0).count() as f64 / diffs.len() as f64;
+                    println!("{cleanup} passes {w}x{h} {shape}: max {max}, mean {mean:.4}, {:.4}% of values not exact", off * 100.0);
+                    if cleanup == "contrast" {
+                        assert!(max <= 3 && mean < 0.01, "{cleanup} {w}x{h} {shape}: max {max}, mean {mean}");
+                    } else {
+                        assert!(off < 0.0005, "{cleanup} {w}x{h} {shape}: {off} of values differ");
+                    }
                 }
             }
         }
-    }
+    });
 }
 
 /// The mean of the first plane (luma for YUV), which a dark frame would pull down.
@@ -502,35 +413,6 @@ fn the_cleanup_never_flashes_dark_through_settings_and_the_balance_moving_it() {
     // Within one setting, frames stay the same
     for run in means.chunks(3) {
         assert!(run.windows(2).all(|p| (p[0] - p[1]).abs() < 0.5), "frames within one setting moved: {means:?}");
-    }
-}
-
-#[test]
-#[ignore = "timing bench, run with --release -- --ignored --nocapture"]
-fn bench_desk_cleanup_on_the_card_and_the_cpu() {
-    if !real_card() {
-        return eprintln!("no graphics card here");
-    }
-    for (w, h) in [(1920usize, 1080usize), (3840, 2160)] {
-        let frame = frame_of(&document(w, h), PixelFormat::I420);
-        for cleanup in ["contrast", "bw"] {
-            for place in [Place::Cpu, Place::Card] {
-                let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(place)));
-                pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Geometry, step: plugin(json!({"cleanup": cleanup})).frame_step().unwrap() }]);
-                for _ in 0..6 {
-                    pipeline.process(frame.clone(), &Ctx);
-                }
-                let mut rounds: Vec<f64> = (0..12).map(|_| {
-                    let start = std::time::Instant::now();
-                    for _ in 0..8 {
-                        std::hint::black_box(pipeline.process(frame.clone(), &Ctx));
-                    }
-                    start.elapsed().as_secs_f64() * 1000.0 / 8.0
-                }).collect();
-                rounds.sort_by(|a, b| a.partial_cmp(b).unwrap());
-                println!("desk {cleanup} {w}x{h} on the {place:?}: {:.2} ms a frame (median of 12 rounds of 8)", rounds[6]);
-            }
-        }
     }
 }
 

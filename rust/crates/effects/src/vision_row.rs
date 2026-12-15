@@ -39,27 +39,28 @@ mod tests {
     use telescope_core::vision::{VisionPack, LOADING, MISSING};
 
     #[test]
-    fn the_row_follows_the_host() {
-        let mut host = FakeHost::new();
-        host.vision = Some(LOADING.into());
-        assert_eq!(props(&host, true, ""), json!({"vision-text": "Getting ready…", "vision-download": false}));
-        assert_eq!(props(&host, false, ""), json!({"vision-text": "", "vision-download": false}));
-        host.vision = Some(MISSING.into());
-        host.pack = VisionPack { available: true, size_mb: 47, ..VisionPack::default() };
-        assert_eq!(props(&host, true, ""), json!({"vision-text": "One-time download required (about 47 MB).", "vision-download": true}));
-        assert!(changes_it(&Event::VisionDownloadProgress { done: 1, size: 2 }) && !changes_it(&Event::StreamStopped));
+    fn vision_row_and_cutout_note_follow_host() {
+        crate::shared::tests::run_case("the_row_follows_the_host", || {
+            let mut host = FakeHost::new();
+            host.vision = Some(LOADING.into());
+            assert_eq!(props(&host, true, ""), json!({"vision-text": "Getting ready…", "vision-download": false}));
+            assert_eq!(props(&host, false, ""), json!({"vision-text": "", "vision-download": false}));
+            host.vision = Some(MISSING.into());
+            host.pack = VisionPack { available: true, size_mb: 47, ..VisionPack::default() };
+            assert_eq!(props(&host, true, ""), json!({"vision-text": "One-time download required (about 47 MB).", "vision-download": true}));
+            assert!(changes_it(&Event::VisionDownloadProgress { done: 1, size: 2 }) && !changes_it(&Event::StreamStopped));
+        });
+        crate::shared::tests::run_case("the_cutout_note_follows_the_host", || {
+            let mut host = FakeHost::new();
+            host.matting = Some(MISSING.into());
+            host.matting_pack = VisionPack { available: true, size_mb: 26, ..VisionPack::default() };
+            assert_eq!(cutout_props(&host, true), json!({"cutout-text": "One-time download required (about 26 MB). Until then the normal cutout is used.", "cutout-download": true}));
+            assert_eq!(cutout_props(&host, false), json!({"cutout-text": "", "cutout-download": false}));
+            host.matting_pack.ready = true;
+            host.matting = Some("ready".into());
+            assert_eq!(cutout_props(&host, true), json!({"cutout-text": "", "cutout-download": false}));
+            assert!(changes_cutout(&Event::MattingStateChanged { state: "failed".into() }) && !changes_cutout(&Event::StreamStopped));
+        });
     }
 
-    #[test]
-    fn the_cutout_note_follows_the_host() {
-        let mut host = FakeHost::new();
-        host.matting = Some(MISSING.into());
-        host.matting_pack = VisionPack { available: true, size_mb: 26, ..VisionPack::default() };
-        assert_eq!(cutout_props(&host, true), json!({"cutout-text": "One-time download required (about 26 MB). Until then the normal cutout is used.", "cutout-download": true}));
-        assert_eq!(cutout_props(&host, false), json!({"cutout-text": "", "cutout-download": false}));
-        host.matting_pack.ready = true;
-        host.matting = Some("ready".into());
-        assert_eq!(cutout_props(&host, true), json!({"cutout-text": "", "cutout-download": false}));
-        assert!(changes_cutout(&Event::MattingStateChanged { state: "failed".into() }) && !changes_cutout(&Event::StreamStopped));
-    }
 }

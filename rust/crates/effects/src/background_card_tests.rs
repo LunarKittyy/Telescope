@@ -151,138 +151,194 @@ fn gap(card: &Frame, cpu: &Frame, mask: &[u8], margin: usize) -> (i32, f64, i32)
 }
 
 #[test]
-fn the_card_gives_the_picture_the_cpu_does_at_every_strength_and_edge() {
-    if !real_card() {
-        return;
-    }
-    let (w, h) = (1280, 720);
-    let mask = person(w, h);
-    let frame = room(w, h, &mask);
-    let ctx = Ctx::new(Some(mask.clone()));
-    let mut worst_of_all = (0, 0.0f64, 0);
-    for strength in [1, 6, 10] {
-        for edges in [0, 3] {
-            let (card, cpu) = both(&mut plugin(strength, edges), &frame, &ctx);
-            assert_eq!((card.width, card.height, card.format), (cpu.width, cpu.height, cpu.format));
-            let (max, mean, far) = gap(&card, &cpu, &mask, 24);
-            eprintln!("blur {strength} edges {edges}: card vs CPU max {max} levels, {far} away from the mask's edge, mean {mean:.3}");
-            assert!(far <= 4 && mean <= 1.0 && max <= 6, "blur {strength} edges {edges}: max {max}, far {far}, mean {mean:.3}");
-            worst_of_all = (worst_of_all.0.max(max), worst_of_all.1.max(mean), worst_of_all.2.max(far));
-            // where the mask says person the person stays, as sharp as they were
-            let mut worst_person = 0;
-            for y in (40..h - 40).step_by(3) {
-                for x in (40..w - 40).step_by(3) {
-                    let near_edge = (y.saturating_sub(24)..(y + 24).min(h)).step_by(8).any(|ny| (x.saturating_sub(24)..(x + 24).min(w)).step_by(8).any(|nx| mask[ny * w + nx] != 255));
-                    if mask[y * w + x] == 255 && !near_edge {
-                        worst_person = worst_person.max((card.data[y * w + x] as i32 - frame.data[y * w + x] as i32).abs());
+fn card_blur_matches_cpu_with_and_without_mask() {
+    crate::shared::tests::run_case("the_card_gives_the_picture_the_cpu_does_at_every_strength_and_edge", || {
+        if !real_card() {
+            return;
+        }
+        let (w, h) = (1280, 720);
+        let mask = person(w, h);
+        let frame = room(w, h, &mask);
+        let ctx = Ctx::new(Some(mask.clone()));
+        let mut worst_of_all = (0, 0.0f64, 0);
+        for strength in [1, 6, 10] {
+            for edges in [0, 3] {
+                let (card, cpu) = both(&mut plugin(strength, edges), &frame, &ctx);
+                assert_eq!((card.width, card.height, card.format), (cpu.width, cpu.height, cpu.format));
+                let (max, mean, far) = gap(&card, &cpu, &mask, 24);
+                eprintln!("blur {strength} edges {edges}: card vs CPU max {max} levels, {far} away from the mask's edge, mean {mean:.3}");
+                assert!(far <= 4 && mean <= 1.0 && max <= 6, "blur {strength} edges {edges}: max {max}, far {far}, mean {mean:.3}");
+                worst_of_all = (worst_of_all.0.max(max), worst_of_all.1.max(mean), worst_of_all.2.max(far));
+                // where the mask says person the person stays, as sharp as they were
+                let mut worst_person = 0;
+                for y in (40..h - 40).step_by(3) {
+                    for x in (40..w - 40).step_by(3) {
+                        let near_edge = (y.saturating_sub(24)..(y + 24).min(h)).step_by(8).any(|ny| (x.saturating_sub(24)..(x + 24).min(w)).step_by(8).any(|nx| mask[ny * w + nx] != 255));
+                        if mask[y * w + x] == 255 && !near_edge {
+                            worst_person = worst_person.max((card.data[y * w + x] as i32 - frame.data[y * w + x] as i32).abs());
+                        }
+                    }
+                }
+                assert!(worst_person <= 2, "blur {strength} edges {edges}: the person's luma moved by {worst_person}");
+            }
+        }
+        eprintln!("worst of all: max {} levels, {} away from edges, mean {:.3}", worst_of_all.0, worst_of_all.2, worst_of_all.1);
+    });
+    crate::shared::tests::run_case("a_frame_with_no_mask_gets_the_whole_blur_on_the_card_as_on_the_cpu", || {
+        if !real_card() {
+            return;
+        }
+        let (w, h) = (1280, 720);
+        let mask = person(w, h);
+        let frame = room(w, h, &mask);
+        let ctx = Ctx::new(None);
+        for strength in [1, 10] {
+            let (card, cpu) = both(&mut plugin(strength, 3), &frame, &ctx);
+            let (max, mean, _) = gap(&card, &cpu, &vec![0; w * h], 24);
+            eprintln!("no mask, blur {strength}: card vs CPU max {max} levels, mean {mean:.3}");
+            assert!(max <= 4 && mean <= 1.0, "no mask, blur {strength}: max {max}, mean {mean:.3}");
+            // and it is the blur: nothing of the sharp picture is left
+            let moved = (0..w * h).step_by(7).map(|i| (card.data[i] as i32 - frame.data[i] as i32).abs()).max().unwrap();
+            assert!(moved > 10, "the picture is still sharp ({moved})");
+        }
+    });
+    crate::shared::tests::run_case("the_room_next_to_the_person_stays_the_colour_of_the_room", || {
+        if !real_card() {
+            return;
+        }
+        let (w, h) = (640, 360);
+        let mask = person(w, h);
+        // a plain grey room, so any colour in it came from the person
+        let mut rgb = vec![110u8; w * h * 3];
+        for (i, m) in mask.iter().enumerate() {
+            if *m == 255 {
+                rgb[i * 3..i * 3 + 3].copy_from_slice(&[240, 30, 200]);
+            }
+        }
+        let mut data = vec![0u8; PixelFormat::I420.size(w as u32, h as u32)];
+        rgb_to_420(&rgb, w, h, &mut data, false);
+        let frame = Frame::new(w as u32, h as u32, PixelFormat::I420, data);
+        let ctx = Ctx::new(Some(mask.clone()));
+        let (card, cpu) = both(&mut plugin(10, 3), &frame, &ctx);
+        let (cw, ch) = (w / 2, h / 2);
+        let (u0, v0) = (w * h, w * h + cw * ch);
+        let (mut worst_card, mut worst_cpu) = (0, 0);
+        for y in 0..ch {
+            for x in 0..cw {
+                // room only: the mask is 0 for 20 pixels around
+                let (fx, fy) = (x * 2, y * 2);
+                let clear = (fy.saturating_sub(20)..(fy + 20).min(h)).step_by(4).all(|ny| (fx.saturating_sub(20)..(fx + 20).min(w)).step_by(4).all(|nx| mask[ny * w + nx] == 0));
+                if clear {
+                    for (frame, worst) in [(&card, &mut worst_card), (&cpu, &mut worst_cpu)] {
+                        *worst = (*worst).max((frame.data[u0 + y * cw + x] as i32 - 128).abs().max((frame.data[v0 + y * cw + x] as i32 - 128).abs()));
                     }
                 }
             }
-            assert!(worst_person <= 2, "blur {strength} edges {edges}: the person's luma moved by {worst_person}");
         }
-    }
-    eprintln!("worst of all: max {} levels, {} away from edges, mean {:.3}", worst_of_all.0, worst_of_all.2, worst_of_all.1);
+        eprintln!("room chroma off grey by {worst_card} on the card, {worst_cpu} on the CPU");
+        assert!(worst_card <= worst_cpu + 2, "the person's colour leaked into the room: {worst_card} against {worst_cpu} on the CPU");
+    });
 }
 
 #[test]
-fn a_frame_with_no_mask_gets_the_whole_blur_on_the_card_as_on_the_cpu() {
-    if !real_card() {
-        return;
-    }
-    let (w, h) = (1280, 720);
-    let mask = person(w, h);
-    let frame = room(w, h, &mask);
-    let ctx = Ctx::new(None);
-    for strength in [1, 10] {
-        let (card, cpu) = both(&mut plugin(strength, 3), &frame, &ctx);
-        let (max, mean, _) = gap(&card, &cpu, &vec![0; w * h], 24);
-        eprintln!("no mask, blur {strength}: card vs CPU max {max} levels, mean {mean:.3}");
-        assert!(max <= 4 && mean <= 1.0, "no mask, blur {strength}: max {max}, mean {mean:.3}");
-        // and it is the blur: nothing of the sharp picture is left
-        let moved = (0..w * h).step_by(7).map(|i| (card.data[i] as i32 - frame.data[i] as i32).abs()).max().unwrap();
-        assert!(moved > 10, "the picture is still sharp ({moved})");
-    }
-}
-
-#[test]
-fn the_room_next_to_the_person_stays_the_colour_of_the_room() {
-    if !real_card() {
-        return;
-    }
-    let (w, h) = (640, 360);
-    let mask = person(w, h);
-    // a plain grey room, so any colour in it came from the person
-    let mut rgb = vec![110u8; w * h * 3];
-    for (i, m) in mask.iter().enumerate() {
-        if *m == 255 {
-            rgb[i * 3..i * 3 + 3].copy_from_slice(&[240, 30, 200]);
+fn card_blur_balance_cutout_and_saturated_formats() {
+    crate::shared::tests::run_case("the_balance_can_still_move_the_step_to_the_cpu_where_it_gives_the_cpu_picture", || {
+        let (w, h) = (640, 360);
+        let mask = person(w, h);
+        let frame = room(w, h, &mask);
+        let ctx = Ctx::new(Some(mask));
+        let mut p = plugin(6, 3);
+        let Some(step @ FrameStep::Either(..)) = p.frame_step() else { panic!("Blur runs either way") };
+        // a card that keeps frames waiting for long moves the step off it
+        let balance = Arc::new(Balance::free());
+        let mut pipeline = Pipeline::with_balance(balance.clone());
+        pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Background, step }]);
+        (0..8).for_each(|_| pipeline.lane().note_wait(50_000_000));
+        assert_eq!(pipeline.lane().place(), Place::Cpu);
+        let out = pipeline.process(frame.clone(), &ctx);
+        // this pipeline's own count, so a frame another test sends to the card doesn't show here
+        assert_eq!(pipeline.last_transfers(), (0, 0), "nothing went up or came down");
+        let Some(FrameStep::Either(_, mut cpu)) = p.frame_step() else { panic!("a step") };
+        let mut want = frame.clone();
+        cpu.process(&mut want, &ctx);
+        assert_eq!(out.data, want.data, "the CPU half gave the CPU picture");
+    });
+    crate::shared::tests::run_case("the_blur_on_the_card_still_gives_a_stream_its_cut_out", || {
+        if !real_card() {
+            return;
         }
-    }
-    let mut data = vec![0u8; PixelFormat::I420.size(w as u32, h as u32)];
-    rgb_to_420(&rgb, w, h, &mut data, false);
-    let frame = Frame::new(w as u32, h as u32, PixelFormat::I420, data);
-    let ctx = Ctx::new(Some(mask.clone()));
-    let (card, cpu) = both(&mut plugin(10, 3), &frame, &ctx);
-    let (cw, ch) = (w / 2, h / 2);
-    let (u0, v0) = (w * h, w * h + cw * ch);
-    let (mut worst_card, mut worst_cpu) = (0, 0);
-    for y in 0..ch {
-        for x in 0..cw {
-            // room only: the mask is 0 for 20 pixels around
-            let (fx, fy) = (x * 2, y * 2);
-            let clear = (fy.saturating_sub(20)..(fy + 20).min(h)).step_by(4).all(|ny| (fx.saturating_sub(20)..(fx + 20).min(w)).step_by(4).all(|nx| mask[ny * w + nx] == 0));
-            if clear {
-                for (frame, worst) in [(&card, &mut worst_card), (&cpu, &mut worst_cpu)] {
-                    *worst = (*worst).max((frame.data[u0 + y * cw + x] as i32 - 128).abs().max((frame.data[v0 + y * cw + x] as i32 - 128).abs()));
+        let (w, h) = (640, 360);
+        let mask = person(w, h);
+        let frame = room(w, h, &mask);
+        let ctx = Ctx::new(Some(mask));
+        let mut p = plugin(6, 3);
+        p.wanted.set("phone", true);
+        let (card, cpu) = both(&mut p, &frame, &ctx);
+        let (on_card, on_cpu) = (card.alpha().expect("the card's frame has the cut-out"), cpu.alpha().expect("the CPU's frame has it"));
+        assert_eq!(on_card.data, on_cpu.data);
+        assert!(on_card.data.contains(&255) && on_card.data.contains(&0), "a person and a room");
+        // a stream that doesn't ask gets none
+        let mut p = plugin(6, 3);
+        assert!(both(&mut p, &frame, &ctx).0.alpha().is_none());
+    });
+    crate::shared::tests::run_case("rgba_and_bgra_frames_use_the_full_size_mask_where_the_cpu_does", || {
+        if !real_card() {
+            return;
+        }
+        let (w, h) = (640, 360);
+        // a person, and a few hairs a pixel or two wide that a quarter-size mask would lose
+        let mut mask = person(w, h);
+        for y in 20..140 {
+            for x in [100, 101, 230, 231, 232] {
+                mask[y * w + x] = 255;
+            }
+        }
+        let ctx = Ctx::new(Some(mask.clone()));
+        for format in [PixelFormat::Rgba, PixelFormat::Bgra] {
+            let frame = room_in(format, w, h, &mask);
+            let (card, cpu) = both(&mut plugin(6, 0), &frame, &ctx);
+            let worst = card.data.iter().zip(cpu.data.iter()).map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap();
+            let mean = card.data.iter().zip(cpu.data.iter()).map(|(a, b)| (*a as i32 - *b as i32).abs() as f64).sum::<f64>() / card.data.len() as f64;
+            // the hair is the room's picture as it was, on the CPU and on the card
+            let hair = (60 * w + 101) * 4;
+            let moved: i32 = (0..3).map(|c| (card.data[hair + c] as i32 - frame.data[hair + c] as i32).abs()).max().unwrap();
+            eprintln!("{format:?} with no feathering: card vs CPU max {worst}, mean {mean:.3}; the hair moved {moved} on the card");
+            assert!(worst <= 8 && mean <= 1.0, "{format:?}: max {worst}, mean {mean:.3}");
+            assert!(moved <= 3, "{format:?}: the hair was blurred away ({moved})");
+        }
+    });
+    crate::shared::tests::run_case("a_saturated_room_blurs_the_colour_the_cpu_does_and_the_person_keeps_their_own_samples", || {
+        if !real_card() {
+            return;
+        }
+        let (w, h) = (640, 360);
+        let mask = person(w, h);
+        let frame = two_tone(w, h, &mask);
+        let ctx = Ctx::new(Some(mask.clone()));
+        let (card, cpu) = both(&mut plugin(6, 3), &frame, &ctx);
+        let (max, mean, far) = gap(&card, &cpu, &mask, 24);
+        eprintln!("two saturated tones: card vs CPU max {max} levels, {far} away from the mask's edge, mean {mean:.3}");
+        assert!(far <= 3 && mean <= 1.0, "max {max}, far {far}, mean {mean:.3}");
+        // where the mask says person, far from its edge, every plane is the frame's own sample as far as the CPU leaves it: no trip through RGB
+        let (cw, ch) = (w / 2, h / 2);
+        let (mut checked, mut moved_card, mut moved_cpu) = (0, 0, 0);
+        for y in (30..h - 30).step_by(2) {
+            for x in (30..w - 30).step_by(2) {
+                let solid = (y - 12..y + 12).step_by(4).all(|ny| (x - 12..x + 12).step_by(4).all(|nx| mask[ny * w + nx] == 255));
+                if solid {
+                    for i in [y * w + x, w * h + (y / 2) * cw + x / 2, w * h + cw * ch + (y / 2) * cw + x / 2] {
+                        assert!((card.data[i] as i32 - cpu.data[i] as i32).abs() <= 1, "at {x},{y}: the card made {} where the CPU made {}", card.data[i], cpu.data[i]);
+                        moved_card = moved_card.max((card.data[i] as i32 - frame.data[i] as i32).abs());
+                        moved_cpu = moved_cpu.max((cpu.data[i] as i32 - frame.data[i] as i32).abs());
+                    }
+                    checked += 1;
                 }
             }
         }
-    }
-    eprintln!("room chroma off grey by {worst_card} on the card, {worst_cpu} on the CPU");
-    assert!(worst_card <= worst_cpu + 2, "the person's colour leaked into the room: {worst_card} against {worst_cpu} on the CPU");
-}
-
-#[test]
-fn the_balance_can_still_move_the_step_to_the_cpu_where_it_gives_the_cpu_picture() {
-    let (w, h) = (640, 360);
-    let mask = person(w, h);
-    let frame = room(w, h, &mask);
-    let ctx = Ctx::new(Some(mask));
-    let mut p = plugin(6, 3);
-    let Some(step @ FrameStep::Either(..)) = p.frame_step() else { panic!("Blur runs either way") };
-    // a card that keeps frames waiting for long moves the step off it
-    let balance = Arc::new(Balance::free());
-    let mut pipeline = Pipeline::with_balance(balance.clone());
-    pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Background, step }]);
-    (0..8).for_each(|_| pipeline.lane().note_wait(50_000_000));
-    assert_eq!(pipeline.lane().place(), Place::Cpu);
-    let out = pipeline.process(frame.clone(), &ctx);
-    // this pipeline's own count, so a frame another test sends to the card doesn't show here
-    assert_eq!(pipeline.last_transfers(), (0, 0), "nothing went up or came down");
-    let Some(FrameStep::Either(_, mut cpu)) = p.frame_step() else { panic!("a step") };
-    let mut want = frame.clone();
-    cpu.process(&mut want, &ctx);
-    assert_eq!(out.data, want.data, "the CPU half gave the CPU picture");
-}
-
-#[test]
-fn the_blur_on_the_card_still_gives_a_stream_its_cut_out() {
-    if !real_card() {
-        return;
-    }
-    let (w, h) = (640, 360);
-    let mask = person(w, h);
-    let frame = room(w, h, &mask);
-    let ctx = Ctx::new(Some(mask));
-    let mut p = plugin(6, 3);
-    p.wanted.set("phone", true);
-    let (card, cpu) = both(&mut p, &frame, &ctx);
-    let (on_card, on_cpu) = (card.alpha().expect("the card's frame has the cut-out"), cpu.alpha().expect("the CPU's frame has it"));
-    assert_eq!(on_card.data, on_cpu.data);
-    assert!(on_card.data.contains(&255) && on_card.data.contains(&0), "a person and a room");
-    // a stream that doesn't ask gets none
-    let mut p = plugin(6, 3);
-    assert!(both(&mut p, &frame, &ctx).0.alpha().is_none());
+        eprintln!("the person's samples moved by up to {moved_card} on the card and {moved_cpu} on the CPU");
+        assert!(moved_card <= moved_cpu + 1);
+        assert!(checked > 100, "{checked} samples checked");
+    });
 }
 
 /// A picture with bands, a gradient and a size of its own (not the frame's), as a chosen file would be.
@@ -306,75 +362,71 @@ fn picture_plugin(edges: i64) -> BackgroundPlugin {
 }
 
 #[test]
-fn picture_mode_runs_either_way_when_it_has_a_picture_and_stays_on_the_cpu_when_it_has_none() {
-    let mut p = BackgroundPlugin::new();
-    p.set_config(&json!({"mode": "picture", "blur": 6})).unwrap();
-    assert!(matches!(p.frame_step(), Some(FrameStep::Cpu(_))), "no picture, nothing for the card to lay over");
-    p.picture = Some(backdrop_picture());
-    assert!(matches!(p.frame_step(), Some(FrameStep::Either(..))));
-    p.set_config(&json!({"mode": "blur", "blur": 6})).unwrap();
-    assert!(matches!(p.frame_step(), Some(FrameStep::Either(..))));
-}
-
-#[test]
-fn the_card_gives_the_picture_the_cpu_does_in_picture_mode() {
-    if !real_card() {
-        return;
-    }
-    let (w, h) = (1280, 720);
-    let mask = person(w, h);
-    let frame = room(w, h, &mask);
-    let ctx = Ctx::new(Some(mask.clone()));
-    for edges in [0, 3] {
-        let (card, cpu) = both(&mut picture_plugin(edges), &frame, &ctx);
-        let (max, mean, far) = gap(&card, &cpu, &mask, 24);
-        eprintln!("picture, edges {edges}: card vs CPU max {max} levels, {far} away from the mask's edge, mean {mean:.3}");
-        assert!(far <= 4 && mean <= 1.0 && max <= 6, "picture edges {edges}: max {max}, far {far}, mean {mean:.3}");
-        let mut worst_person = 0;
-        for y in (40..h - 40).step_by(3) {
-            for x in (40..w - 40).step_by(3) {
-                let near_edge = (y.saturating_sub(24)..(y + 24).min(h)).step_by(8).any(|ny| (x.saturating_sub(24)..(x + 24).min(w)).step_by(8).any(|nx| mask[ny * w + nx] != 255));
-                if mask[y * w + x] == 255 && !near_edge {
-                    worst_person = worst_person.max((card.data[y * w + x] as i32 - frame.data[y * w + x] as i32).abs());
+fn card_picture_mode_matches_cpu_and_edge_cases() {
+    crate::shared::tests::run_case("picture_mode_runs_either_way_when_it_has_a_picture_and_stays_on_the_cpu_when_it_has_none", || {
+        let mut p = BackgroundPlugin::new();
+        p.set_config(&json!({"mode": "picture", "blur": 6})).unwrap();
+        assert!(matches!(p.frame_step(), Some(FrameStep::Cpu(_))), "no picture, nothing for the card to lay over");
+        p.picture = Some(backdrop_picture());
+        assert!(matches!(p.frame_step(), Some(FrameStep::Either(..))));
+        p.set_config(&json!({"mode": "blur", "blur": 6})).unwrap();
+        assert!(matches!(p.frame_step(), Some(FrameStep::Either(..))));
+    });
+    crate::shared::tests::run_case("the_card_gives_the_picture_the_cpu_does_in_picture_mode", || {
+        if !real_card() {
+            return;
+        }
+        let (w, h) = (1280, 720);
+        let mask = person(w, h);
+        let frame = room(w, h, &mask);
+        let ctx = Ctx::new(Some(mask.clone()));
+        for edges in [0, 3] {
+            let (card, cpu) = both(&mut picture_plugin(edges), &frame, &ctx);
+            let (max, mean, far) = gap(&card, &cpu, &mask, 24);
+            eprintln!("picture, edges {edges}: card vs CPU max {max} levels, {far} away from the mask's edge, mean {mean:.3}");
+            assert!(far <= 4 && mean <= 1.0 && max <= 6, "picture edges {edges}: max {max}, far {far}, mean {mean:.3}");
+            let mut worst_person = 0;
+            for y in (40..h - 40).step_by(3) {
+                for x in (40..w - 40).step_by(3) {
+                    let near_edge = (y.saturating_sub(24)..(y + 24).min(h)).step_by(8).any(|ny| (x.saturating_sub(24)..(x + 24).min(w)).step_by(8).any(|nx| mask[ny * w + nx] != 255));
+                    if mask[y * w + x] == 255 && !near_edge {
+                        worst_person = worst_person.max((card.data[y * w + x] as i32 - frame.data[y * w + x] as i32).abs());
+                    }
                 }
             }
+            assert!(worst_person <= 2, "picture edges {edges}: the person's luma moved by {worst_person}");
         }
-        assert!(worst_person <= 2, "picture edges {edges}: the person's luma moved by {worst_person}");
-    }
-}
-
-#[test]
-fn a_frame_with_no_mask_is_all_picture_on_the_card_as_on_the_cpu() {
-    if !real_card() {
-        return;
-    }
-    let (w, h) = (1280, 720);
-    let frame = room(w, h, &person(w, h));
-    let (card, cpu) = both(&mut picture_plugin(3), &frame, &Ctx::new(None));
-    let (max, mean, _) = gap(&card, &cpu, &vec![0; w * h], 24);
-    eprintln!("picture, no mask: card vs CPU max {max} levels, mean {mean:.3}");
-    assert!(max <= 4 && mean <= 1.0, "no mask: max {max}, mean {mean:.3}");
-    assert!(card.data.iter().step_by(11).any(|&v| v != 0), "not a dark frame");
-}
-
-#[test]
-fn picture_mode_on_rgba_and_odd_sized_frames_matches_the_cpu() {
-    if !real_card() {
-        return;
-    }
-    for (w, h) in [(1280usize, 720usize), (1281, 721)] {
-        let mask = person(w, h);
-        let mut rgba = Frame::new(w as u32, h as u32, PixelFormat::Rgba, vec![255; w * h * 4]);
-        for (o, p) in rgba.data_mut().as_chunks_mut::<4>().0.iter_mut().zip(room_rgb(w, h, &mask).as_chunks::<3>().0) {
-            o[..3].copy_from_slice(p);
+    });
+    crate::shared::tests::run_case("a_frame_with_no_mask_is_all_picture_on_the_card_as_on_the_cpu", || {
+        if !real_card() {
+            return;
         }
-        let ctx = Ctx::new(Some(mask.clone()));
-        let (card, cpu) = both(&mut picture_plugin(3), &rgba, &ctx);
-        let worst = card.data.iter().zip(cpu.data.iter()).map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap();
-        let mean = card.data.iter().zip(cpu.data.iter()).map(|(a, b)| (*a as i64 - *b as i64).abs()).sum::<i64>() as f64 / card.data.len() as f64;
-        eprintln!("picture rgba {w}x{h}: max {worst}, mean {mean:.3}");
-        assert!(worst <= 12 && mean <= 1.0, "{w}x{h}: max {worst}, mean {mean:.3}");
-    }
+        let (w, h) = (1280, 720);
+        let frame = room(w, h, &person(w, h));
+        let (card, cpu) = both(&mut picture_plugin(3), &frame, &Ctx::new(None));
+        let (max, mean, _) = gap(&card, &cpu, &vec![0; w * h], 24);
+        eprintln!("picture, no mask: card vs CPU max {max} levels, mean {mean:.3}");
+        assert!(max <= 4 && mean <= 1.0, "no mask: max {max}, mean {mean:.3}");
+        assert!(card.data.iter().step_by(11).any(|&v| v != 0), "not a dark frame");
+    });
+    crate::shared::tests::run_case("picture_mode_on_rgba_and_odd_sized_frames_matches_the_cpu", || {
+        if !real_card() {
+            return;
+        }
+        for (w, h) in [(1280usize, 720usize), (1281, 721)] {
+            let mask = person(w, h);
+            let mut rgba = Frame::new(w as u32, h as u32, PixelFormat::Rgba, vec![255; w * h * 4]);
+            for (o, p) in rgba.data_mut().as_chunks_mut::<4>().0.iter_mut().zip(room_rgb(w, h, &mask).as_chunks::<3>().0) {
+                o[..3].copy_from_slice(p);
+            }
+            let ctx = Ctx::new(Some(mask.clone()));
+            let (card, cpu) = both(&mut picture_plugin(3), &rgba, &ctx);
+            let worst = card.data.iter().zip(cpu.data.iter()).map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap();
+            let mean = card.data.iter().zip(cpu.data.iter()).map(|(a, b)| (*a as i64 - *b as i64).abs()).sum::<i64>() as f64 / card.data.len() as f64;
+            eprintln!("picture rgba {w}x{h}: max {worst}, mean {mean:.3}");
+            assert!(worst <= 12 && mean <= 1.0, "{w}x{h}: max {worst}, mean {mean:.3}");
+        }
+    });
 }
 
 /// The mean of the luma plane, which a dark frame would pull down.
@@ -471,85 +523,11 @@ fn the_card_blur_next_to_a_key_and_a_cpu_step_costs_one_trip_each_way_and_a_mask
     assert_eq!(masks, 20, "a new mask every frame sends both pictures every frame");
 }
 
-/// What a frame costs the CPU way and on the card, in ms, including the card's upload and landing. Run with
-/// cargo nextest run --release -p telescope-effects --run-ignored only background_card_tests::what_the_blur_costs
-#[test]
-#[ignore = "a measurement, needs a graphics card and a release build"]
-fn what_the_blur_costs() {
-    assert!(real_card(), "a graphics card");
-    println!("on {}", telescope_media::gpu::Gpu::shared().unwrap().adapter_name);
-    for (w, h) in [(1920, 1080), (3840, 2160)] {
-        let mask = person(w, h);
-        let frame = room(w, h, &mask);
-        for (strength, edges) in [(6, 3), (10, 3)] {
-            for fresh in [false, true] {
-                let ctx = Ctx::new(Some(mask.clone()));
-                ctx.fresh.set(fresh);
-                let mut p = plugin(strength, edges);
-                let Some(FrameStep::Either(_, mut cpu)) = p.frame_step() else { panic!("a step") };
-                let mut cpu_ms = Vec::new();
-                for i in 0..40 {
-                    let mut f = frame.clone();
-                    let began = std::time::Instant::now();
-                    cpu.process(&mut f, &ctx);
-                    if i >= 8 {
-                        cpu_ms.push(began.elapsed().as_secs_f64() * 1000.0);
-                    }
-                }
-                let Some(either) = p.frame_step() else { panic!("a step") };
-                let mut pipeline = pipeline_with(either);
-                let mut card_ms = Vec::new();
-                for i in 0..40 {
-                    let began = std::time::Instant::now();
-                    pipeline.process(frame.clone(), &ctx);
-                    if i >= 8 {
-                        card_ms.push(began.elapsed().as_secs_f64() * 1000.0);
-                    }
-                }
-                let median = |v: &mut Vec<f64>| {
-                    v.sort_by(|a, b| a.total_cmp(b));
-                    v[v.len() / 2]
-                };
-                println!("{w}x{h} blur {strength} edges {edges}, {} mask: CPU {:.2} ms a frame, card {:.2} ms (with upload and landing)",
-                         if fresh { "new" } else { "same" }, median(&mut cpu_ms), median(&mut card_ms));
-            }
-        }
-    }
-}
-
 /// The room as an RGBA or BGRA frame.
 fn room_in(format: PixelFormat, w: usize, h: usize, mask: &[u8]) -> Frame {
     let rgb = room_rgb(w, h, mask);
     let data = rgb.as_chunks::<3>().0.iter().flat_map(|p| if format == PixelFormat::Rgba { [p[0], p[1], p[2], 255] } else { [p[2], p[1], p[0], 255] }).collect();
     Frame::new(w as u32, h as u32, format, data)
-}
-
-#[test]
-fn rgba_and_bgra_frames_use_the_full_size_mask_where_the_cpu_does() {
-    if !real_card() {
-        return;
-    }
-    let (w, h) = (640, 360);
-    // a person, and a few hairs a pixel or two wide that a quarter-size mask would lose
-    let mut mask = person(w, h);
-    for y in 20..140 {
-        for x in [100, 101, 230, 231, 232] {
-            mask[y * w + x] = 255;
-        }
-    }
-    let ctx = Ctx::new(Some(mask.clone()));
-    for format in [PixelFormat::Rgba, PixelFormat::Bgra] {
-        let frame = room_in(format, w, h, &mask);
-        let (card, cpu) = both(&mut plugin(6, 0), &frame, &ctx);
-        let worst = card.data.iter().zip(cpu.data.iter()).map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap();
-        let mean = card.data.iter().zip(cpu.data.iter()).map(|(a, b)| (*a as i32 - *b as i32).abs() as f64).sum::<f64>() / card.data.len() as f64;
-        // the hair is the room's picture as it was, on the CPU and on the card
-        let hair = (60 * w + 101) * 4;
-        let moved: i32 = (0..3).map(|c| (card.data[hair + c] as i32 - frame.data[hair + c] as i32).abs()).max().unwrap();
-        eprintln!("{format:?} with no feathering: card vs CPU max {worst}, mean {mean:.3}; the hair moved {moved} on the card");
-        assert!(worst <= 8 && mean <= 1.0, "{format:?}: max {worst}, mean {mean:.3}");
-        assert!(moved <= 3, "{format:?}: the hair was blurred away ({moved})");
-    }
 }
 
 /// A frame of two flat colours too saturated for RGB (blue and red, as planes) with a person in YUV samples of their own.
@@ -573,36 +551,3 @@ fn two_tone(w: usize, h: usize, mask: &[u8]) -> Frame {
     Frame::new(w as u32, h as u32, PixelFormat::I420, data)
 }
 
-#[test]
-fn a_saturated_room_blurs_the_colour_the_cpu_does_and_the_person_keeps_their_own_samples() {
-    if !real_card() {
-        return;
-    }
-    let (w, h) = (640, 360);
-    let mask = person(w, h);
-    let frame = two_tone(w, h, &mask);
-    let ctx = Ctx::new(Some(mask.clone()));
-    let (card, cpu) = both(&mut plugin(6, 3), &frame, &ctx);
-    let (max, mean, far) = gap(&card, &cpu, &mask, 24);
-    eprintln!("two saturated tones: card vs CPU max {max} levels, {far} away from the mask's edge, mean {mean:.3}");
-    assert!(far <= 3 && mean <= 1.0, "max {max}, far {far}, mean {mean:.3}");
-    // where the mask says person, far from its edge, every plane is the frame's own sample as far as the CPU leaves it: no trip through RGB
-    let (cw, ch) = (w / 2, h / 2);
-    let (mut checked, mut moved_card, mut moved_cpu) = (0, 0, 0);
-    for y in (30..h - 30).step_by(2) {
-        for x in (30..w - 30).step_by(2) {
-            let solid = (y - 12..y + 12).step_by(4).all(|ny| (x - 12..x + 12).step_by(4).all(|nx| mask[ny * w + nx] == 255));
-            if solid {
-                for i in [y * w + x, w * h + (y / 2) * cw + x / 2, w * h + cw * ch + (y / 2) * cw + x / 2] {
-                    assert!((card.data[i] as i32 - cpu.data[i] as i32).abs() <= 1, "at {x},{y}: the card made {} where the CPU made {}", card.data[i], cpu.data[i]);
-                    moved_card = moved_card.max((card.data[i] as i32 - frame.data[i] as i32).abs());
-                    moved_cpu = moved_cpu.max((cpu.data[i] as i32 - frame.data[i] as i32).abs());
-                }
-                checked += 1;
-            }
-        }
-    }
-    eprintln!("the person's samples moved by up to {moved_card} on the card and {moved_cpu} on the CPU");
-    assert!(moved_card <= moved_cpu + 1);
-    assert!(checked > 100, "{checked} samples checked");
-}
