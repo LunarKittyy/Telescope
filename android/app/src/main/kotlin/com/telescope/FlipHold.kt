@@ -132,7 +132,7 @@ internal class FlipHold(
     }
 
     companion object {
-        const val HOLD_MS = 2000L
+        const val HOLD_MS = 1000L
         const val DRAIN_MS = 260L
         const val MIN_DRAIN_MS = 180L
         const val MIN_HINT = 0.08f

@@ -36,17 +36,17 @@ class FlipHoldTest {
     }
 
     @Test
-    fun `full hold fills over 2 s and fires once`() {
+    fun `full hold fills over 1 s and fires once`() {
         val clock = FakeClock()
         val hold = FlipHold(clock)
 
         hold.down(requireHold = true)
-        clock.advance(500L)
+        clock.advance(FlipHold.HOLD_MS / 4)
         assertFalse(hold.step())
         assertEquals(0.25f, hold.progress, 1e-5f)
         assertTrue(hold.holding)
 
-        clock.advance(1499L)
+        clock.advance(FlipHold.HOLD_MS * 3 / 4 - 1)
         assertFalse(hold.step())
         assertTrue(hold.progress < 1f)
         assertTrue(hold.holding)
@@ -72,7 +72,7 @@ class FlipHoldTest {
         val hold = FlipHold(clock)
 
         hold.down(requireHold = true)
-        clock.advance(1000L)
+        clock.advance(FlipHold.HOLD_MS / 2)
         assertFalse(hold.step())
         assertEquals(0.5f, hold.progress, 1e-5f)
 
@@ -118,7 +118,7 @@ class FlipHoldTest {
         val hold = FlipHold(clock)
 
         hold.down(requireHold = true)
-        clock.advance(1200L)
+        clock.advance(FlipHold.HOLD_MS * 3 / 5)
         hold.cancel()
         assertEquals(FlipHold.Phase.DRAINING, hold.phase)
         assertEquals(0.6f, hold.progress, 1e-5f)
