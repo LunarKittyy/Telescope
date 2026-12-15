@@ -169,3 +169,14 @@ class LevelTrackerTest {
         assertNull(t.poll(2, null, 0.1))
     }
 }
+
+class LevelOnScreenTest {
+    @Test
+    fun `a level portrait phone with a sideways sensor draws a flat line`() {
+        // The camera's frame has the horizon upright at roll -90 here; the picture is turned 90 clockwise to stand upright
+        assertEquals(0.0, LevelMath.onScreen(-90.0, 90.0), 1e-9)
+        assertEquals(0.0, LevelMath.onScreen(90.0, 270.0), 1e-9)
+        assertEquals(-170.0, LevelMath.onScreen(170.0, 20.0), 1e-9)
+        assertEquals(-12.0, LevelMath.onScreen(-12.0, 0.0), 1e-9)
+    }
+}

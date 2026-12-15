@@ -50,4 +50,18 @@ class PreviewTransformTest {
         assertEquals(up.scaleX, down.scaleX, 0f)
         assertEquals(up.scaleY, down.scaleY, 0f)
     }
+
+    @Test
+    fun `a tap on the upright picture lands on the same spot of a sideways sensor's frame`() {
+        // The frame's top left corner shows at the picture's top right on a sensor turned 90 clockwise
+        assertEquals(0f to 0f, PreviewTransform.toFrame(1f, 0f, 90))
+        assertEquals(1f to 1f, PreviewTransform.toFrame(0f, 1f, 90))
+        // ... and at its bottom left on one turned 270
+        assertEquals(0f to 0f, PreviewTransform.toFrame(0f, 1f, 270))
+        assertEquals(1f to 1f, PreviewTransform.toFrame(1f, 0f, 270))
+        assertEquals(0.25f to 0.75f, PreviewTransform.toFrame(0.25f, 0.75f, 0))
+        assertEquals(0.75f to 0.25f, PreviewTransform.toFrame(0.25f, 0.75f, 180))
+        // The picture's right edge is the frame's top edge on a sensor turned 90
+        assertEquals(0.5f to 0f, PreviewTransform.toFrame(1f, 0.5f, 90))
+    }
 }

@@ -45,6 +45,14 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
         isFocusable = false
     }
 
+    private var pictureTurn = 0.0
+
+    /** How far the picture on screen is turned from the camera's own frame (the sensor's turn and the display's), clockwise, for the level. */
+    fun setPictureTurn(degrees: Float) {
+        pictureTurn = degrees.toDouble()
+        invalidate()
+    }
+
     fun setPictureBox(box: GuideGeometry.Box?) {
         this.box = box
         segments = if (box == null) FloatArray(0) else GuideGeometry.segments(lastGuides, box)
@@ -114,7 +122,7 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
         val gap = 8f * density
         val mark = max(16f * density, half * 0.18f)
         // The two fixed marks for level on either side, then the moving line between them
-        val a = Math.toRadians(shown.roll)
+        val a = Math.toRadians(LevelMath.onScreen(shown.roll, pictureTurn))
         val dx = (half * Math.cos(a)).toFloat()
         val dy = (half * Math.sin(a)).toFloat()
         marks[0] = cx - half - gap - mark; marks[1] = cy; marks[2] = cx - half - gap; marks[3] = cy

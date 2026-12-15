@@ -28,6 +28,17 @@ object PreviewTransform {
         return Result(picW * scale / viewW, picH * scale / viewH, rotationFor(displayDegrees))
     }
 
+    /**
+     * A point (0..1) of the upright picture as a point of the camera's own frame, which is what focus and metering take: the
+     * buffer is the picture turned [sensorOrientation] clockwise. Neither is mirrored, front camera or not.
+     */
+    fun toFrame(u: Float, v: Float, sensorOrientation: Int): Pair<Float, Float> = when (((sensorOrientation % 360) + 360) % 360) {
+        90 -> v to 1f - u
+        180 -> 1f - u to 1f - v
+        270 -> 1f - v to u
+        else -> u to v
+    }
+
     /** A touch at [x], [y] in the view as a point (0..1) in the picture, undoing [r]; null on the black bars. */
     fun toPicture(x: Float, y: Float, viewW: Float, viewH: Float, r: Result): Pair<Float, Float>? {
         if (viewW <= 0f || viewH <= 0f || r.scaleX == 0f || r.scaleY == 0f) return null

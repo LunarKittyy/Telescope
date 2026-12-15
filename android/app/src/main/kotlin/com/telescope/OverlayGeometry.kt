@@ -68,6 +68,9 @@ object LevelMath {
     /** Half the length of the horizon line, and the distance the fixed marks sit from the centre (cinema_paint::paint_level). */
     fun halfLine(box: GuideGeometry.Box): Float = min(box.width, box.height * 1.6f) * 0.3f
 
+    /** The sensor's roll as it reads on a picture that was turned [turn] degrees clockwise from the camera's own frame to the screen. */
+    fun onScreen(roll: Double, turn: Double): Double = wrap(roll + turn)
+
     /** The horizon as the level shows it: [roll] is what's drawn (clockwise degrees, the held phone's own turn included), [deviation] how far from the nearest quarter turn. */
     class Shown(val roll: Double, val deviation: Double, val level: Boolean)
 }
