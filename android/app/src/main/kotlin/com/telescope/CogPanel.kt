@@ -202,6 +202,9 @@ internal class CogPanel(
             toggles += guideBlock()
             toggle(R.drawable.ic_level, R.string.preview_level, PreviewOptions.Toggle.LEVEL)
             toggle(R.drawable.ic_zebra, R.string.preview_zebras, PreviewOptions.Toggle.ZEBRAS)
+            if (BuildConfig.BUILD_TYPE == "dev") {
+                switchRow(R.drawable.ic_monitor, R.string.preview_gpu_pass, options.gpuPass) { options.gpuPass = it }
+            }
         }
         if (canFlip) {
             switchRow(R.drawable.ic_flip_camera, R.string.preview_hold_to_flip, options.holdToFlip) { options.holdToFlip = it }

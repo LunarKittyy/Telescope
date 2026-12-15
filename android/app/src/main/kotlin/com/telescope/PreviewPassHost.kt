@@ -5,11 +5,11 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Surface
 
-/** Reuse the pass while the lens and buffer match. Only lenses whose pass failed use the plain surface. */
+/** Reuse the pass while the lens and buffer match and the GPU pass is enabled. */
 class PreviewPassHost(
     private val output: () -> SurfaceTexture?,
     private val onFailed: () -> Unit,
-    private val make: (Int, Int, Int, SurfaceTexture, (Throwable) -> Unit) -> PreviewPass = { w, h, turn, st, err -> PreviewPass(w, h, turn, st, err) },
+    @Volatile var enabled: Boolean = true,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val lock = Any()
@@ -31,17 +31,18 @@ class PreviewPassHost(
         val drawPlain: Boolean
         synchronized(lock) {
             if (released) return null
-            if (lenses.reuse(key)) pass?.let { return it.inputSurface }
+            val usePass = enabled
+            if (usePass && lenses.reuse(key)) pass?.let { return it.inputSurface }
             // A failed pass keeps draining frames until the camera closes the previous session.
             old = pass
             pass = null
-            drawPlain = !lenses.begin(key)
+            drawPlain = !lenses.begin(key, usePass)
         }
         old?.release()
         if (drawPlain) return null
         val texture = output() ?: return null
         val fresh = try {
-            make(width, height, sensorOrientation, texture) { e -> failed(key, e) }
+            PreviewPass(width, height, sensorOrientation, texture, camera) { e -> failed(key, e) }
         } catch (e: Throwable) {
             synchronized(lock) { lenses.fail(key) }
             return null
@@ -101,8 +102,8 @@ class PreviewPassHost(
 
         fun reuse(key: Shape) = current == key && key.camera !in plain
 
-        fun begin(key: Shape): Boolean {
-            current = key.takeUnless { it.camera in plain }
+        fun begin(key: Shape, enabled: Boolean = true): Boolean {
+            current = key.takeIf { enabled && it.camera !in plain }
             return current != null
         }
 

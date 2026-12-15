@@ -13,8 +13,7 @@ use telescope_core::link::PhoneControl;
 
 /// Each Next or Previous counts, so these go out one by one.
 const NON_COALESCING: &[&str] = &["camera", "notes_scroll"];
-/// Actions that go out at most once in this long, the latest value: each `zoom` makes the camera rebuild its repeating request, which at
-/// 30 a second costs a third of a phone core and twice the skipped frames, and the crop this computer does covers the moves in between.
+/// Pace camera changes while the desktop crops the frames in between.
 const PACED: &[(&str, Duration)] = &[("zoom", Duration::from_millis(100))];
 /// What a phone that restarted its stream has forgotten, and gets again from resend_settings().
 const SETTINGS: &[&str] = &["auto", "iso", "shutter", "exposure", "wb_auto", "wb_gains", "wb_kelvin", "wb_hold", "ae_lock", "awb_lock", "af_lock", "ois", "focus_mode", "focus_distance", "ae_comp",
@@ -295,8 +294,12 @@ fn settings_from_state(group: &str, state: &Value) -> Vec<(String, Value)> {
             put_lock(&mut put, state, "af_lock");
         }
         "zoom" => {
-            if let (Some(ratio), Some(crop), Some(x), Some(y)) = (number("zoom_ratio"), number("zoom_crop"), number("zoom_x"), number("zoom_y")) {
-                put("zoom", serde_json::json!({"action": "zoom", "ratio": ratio, "crop": crop, "x": x, "y": y}));
+            if let Some((zoom, preview)) = telescope_core::control_groups::phone_zoom_of(state) {
+                let mut body = crate::controls::zoom(zoom.ratio, zoom.crop, zoom.x, zoom.y);
+                if preview > 1.0 {
+                    body["preview_crop"] = Value::from(preview);
+                }
+                put("zoom", body);
             }
         }
         _ => {}

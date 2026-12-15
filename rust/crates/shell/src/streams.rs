@@ -1652,7 +1652,7 @@ impl Window {
 
     /// Adopt the shown phone's controls, leaving a camera switch on the phone alone even when its zoom changes too.
     fn take_in_phone_controls(self: &Rc<Self>, state: &Value) {
-        use telescope_core::control_groups::{phone_moved, revs_of};
+        use telescope_core::control_groups::{phone_moved, phone_zoom_of, revs_of};
         let before = self.state.borrow().streams.phone_state.as_ref().map(revs_of).unwrap_or_default();
         let moved = phone_moved(&before, state);
         if moved.is_empty() {
@@ -1666,9 +1666,9 @@ impl Window {
             let mut st = self.state.borrow_mut();
             let st = &mut *st;
             if moved.contains(&"zoom") {
-                if let Some(zoom) = phone_zoom_of(state) {
+                if let Some((zoom, preview)) = phone_zoom_of(state) {
                     let auto = !moved.contains(&"lens") && camera.as_ref().and_then(|c| c.get("lensKind")).is_none_or(|kind| kind == "auto");
-                    let said = st.vc.phone_zoomed(&mut st.view, zoom, auto, crate::shell::now_s());
+                    let said = st.vc.phone_zoomed(&mut st.view, zoom, preview, auto, crate::shell::now_s());
                     if !said.is_empty() {
                         st.bus.emit(Event::ViewAdopted { zoom: st.view.zoom, pan_x: st.view.pan_x, pan_y: st.view.pan_y });
                     }
@@ -2256,12 +2256,6 @@ fn local_slot() -> Arc<dyn FrameSlot> {
         }
     }
     Arc::new(S::default())
-}
-
-/// The zoom the phone reports it was asked for (zoom_ratio, zoom_crop, zoom_x, zoom_y in its state), or None from one that doesn't.
-fn phone_zoom_of(state: &Value) -> Option<telescope_core::view::PhoneZoom> {
-    let num = |k: &str| state.get(k).and_then(Value::as_f64);
-    Some(telescope_core::view::PhoneZoom { ratio: num("zoom_ratio")?, crop: num("zoom_crop")?, x: num("zoom_x")?, y: num("zoom_y")? })
 }
 
 #[cfg(test)]

@@ -32,12 +32,14 @@ class PreviewPassTest {
     @Test
     fun `only three distinct zero frames after warmup fail the pass`() {
         var reads = 0
-        val probe = PreviewProbe { reads++; pixels(135) }
+        val reports = mutableListOf<Pair<Int, ByteBuffer?>>()
+        val probe = PreviewProbe({ frame, rgb -> reports += frame to rgb }) { reads++; pixels(135) }
         for (time in 1L..3L) assertFalse(probe.failed(time))
         assertEquals(0, reads)
         for (time in listOf(4L, 4L, 4L, 5L)) assertFalse(probe.failed(time))
         assertTrue(probe.failed(6L))
         assertEquals(3, reads)
+        assertEquals(listOf(4 to pixels(135)), reports)
     }
 
     @Test
@@ -63,6 +65,10 @@ class PreviewPassHostTest {
         assertFalse(lenses.begin(wide))
         assertTrue(lenses.begin(main))
         assertTrue(lenses.reuse(main.copy()))
+        assertFalse(lenses.begin(main, enabled = false))
+        assertFalse(lenses.reuse(main))
+        assertFalse(lenses.fail(main))
+        assertTrue(lenses.begin(main))
         assertFalse(lenses.begin(wide.copy(width = 1280, height = 720)))
         val next = main.copy()
         assertTrue(lenses.begin(next))

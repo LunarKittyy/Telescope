@@ -87,7 +87,7 @@ A short example is below. [`state.json`](../state.json) has every field and both
 
 `cropTags` is true on a phone whose H.264 frames carry the crop their camera used (see [Capture time in H.264](#capture-time-in-h264)). An older phone leaves it out.
 
-With `previewCrop` the desktop includes its own crop in the `zoom` control, even when only the pan changes. `preview_crop` is the extra zoom inside the stream frame and `preview_x`, `preview_y` are its centre before rotation (defaults 1, 0.5, 0.5). These affect Preview only. The four zoom fields in `/v1/state` still describe the camera request.
+With `previewCrop` the desktop includes its own crop in the `zoom` control, even when only the pan changes. `preview_crop` is the extra zoom inside the stream frame and `preview_x`, `preview_y` are its centre before rotation (defaults 1, 0.5, 0.5). These affect Preview only. The four zoom fields in `/v1/state` still describe the camera request. When you turn the dial on the phone, `preview_crop` in the same response tells the desktop how much more to crop around the centre (default 1).
 
 ## Texts the desktop words itself
 

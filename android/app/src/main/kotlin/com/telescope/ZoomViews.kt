@@ -186,15 +186,13 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
     // A short ease onto the stop, so the picture glides the last few ticks; the same tick under the finger as passing a stop
     private fun settleOn(stop: Float) {
         val from = shown
-        if (!Motion.on()) { shown = stop; onZoom(stop); performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); invalidate(); return }
+        if (!Motion.on()) { turnTo(stop); performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); return }
         settle = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = SETTLE_MS
             interpolator = DecelerateInterpolator()
             addUpdateListener {
                 // Moved in the log of the zoom, which is how the dial and the eye count it
-                shown = from * (stop / from).pow(it.animatedFraction)
-                onZoom(shown)
-                invalidate()
+                turnTo(if (it.animatedFraction == 1f) stop else from * (stop / from).pow(it.animatedFraction))
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 private var cancelled = false
@@ -202,10 +200,8 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
                 override fun onAnimationEnd(a: android.animation.Animator) {
                     if (settle === a) settle = null
                     if (cancelled) return
-                    shown = stop
-                    onZoom(stop)
+                    turnTo(stop)
                     performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    invalidate()
                 }
             })
             start()
@@ -248,6 +244,11 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
             next = crossed.zoom
             detentLeft = DETENT_DP * ink.d
         }
+        turnTo(next)
+    }
+
+    private fun turnTo(next: Float) {
+        if (next == shown) return
         shown = next
         onZoom(next)
         invalidate()

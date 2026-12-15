@@ -138,6 +138,7 @@ data class V1State(
     val zoom_crop: Float = 1f,
     val zoom_x: Float = 0.5f,
     val zoom_y: Float = 0.5f,
+    val preview_crop: Float = 1f,  // extra centred zoom from the phone dial
     val revs: Map<String, Int> = emptyMap(),        // per-group control revisions for this stream run
     val origin: Map<String, String> = emptyMap(),   // "phone" or "computer" per control group
     val orientation: Int? = null,                   // degrees clockwise from upright (0, 90, 180 or 270); left out until the phone has felt how it is held

@@ -220,7 +220,8 @@ class PhoneCameraControls(
 
     private fun sendZoom(z: ZoomRequest, now: ZoomRequest) {
         if (z == now) return
-        controls.apply("zoom", mapOf("ratio" to z.ratio.toString(), "crop" to z.crop.toString(), "x" to z.x.toString(), "y" to z.y.toString()))
+        controls.apply("zoom", mapOf("ratio" to z.ratio.toString(), "crop" to z.crop.toString(),
+            "x" to z.x.toString(), "y" to z.y.toString(), "preview_crop" to z.preview.zoom.toString()))
     }
 
     private fun evStep(cam: CameraEntry): Double = cam.aeCompStep.toDouble().takeIf { it > 0.0 } ?: DEFAULT_EV_STEP

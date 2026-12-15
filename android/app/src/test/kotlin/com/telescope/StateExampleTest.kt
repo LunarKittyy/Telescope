@@ -40,7 +40,7 @@ class StateExampleTest {
         wb_r = 2.1f, wb_ge = 1f, wb_go = 1f, wb_b = 1.8f,
         ae_lock = true, awb_lock = true, af_lock = true,
         ois = false, focus_mode = "manual", focus_distance = 2.5f,
-        zoom_ratio = 2f, zoom_crop = 1.5f, zoom_x = 0.4f, zoom_y = 0.6f,
+        zoom_ratio = 2f, zoom_crop = 1.5f, zoom_x = 0.4f, zoom_y = 0.6f, preview_crop = 1.25f,
         revs = mapOf("exposure" to 2, "wb" to 1, "focus" to 3, "zoom" to 1, "lens" to 1),
         origin = mapOf("exposure" to "computer", "wb" to "phone", "focus" to "phone", "zoom" to "computer", "lens" to "computer"),
         orientation = 90,

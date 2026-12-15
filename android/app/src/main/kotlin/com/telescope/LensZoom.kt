@@ -40,6 +40,12 @@ object LensZoom {
     /** The request for [residual] times the picture [camera] frames: by ratio while it reaches, a crop at ratio 1 past that. */
     fun request(camera: CameraEntry, residual: Float, keep: ZoomRequest = ZoomRequest()): ZoomRequest {
         val r = residual.coerceIn(1f, maxResidual(camera))
+        // Match the desktop slider on Auto: Camera2 gets a lens stop and both previews crop the rest.
+        if (camera.lensKind == LensLabel.AUTO && camera.lensZooms.isNotEmpty()) {
+            val lens = camera.lensZooms.lastOrNull { it <= r } ?: 1f
+            val crop = if (lens == 1f && camera.freeformCrop) minOf(r, camera.cropZoomMax) else 1f
+            return ZoomRequest(lens, crop, preview = PreviewCrop(r / (lens * crop)))
+        }
         return if (r <= camera.zoomRatioMax.coerceAtLeast(1f) || r <= 1.001f) ZoomRequest(r, 1f, 0.5f, 0.5f)
         else ZoomRequest(1f, r, keep.x, keep.y)
     }

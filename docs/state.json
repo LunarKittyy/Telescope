@@ -127,6 +127,7 @@
     "zoom_crop": 1.5,
     "zoom_x": 0.4,
     "zoom_y": 0.6,
+    "preview_crop": 1.25,
     "revs": {
         "exposure": 2,
         "wb": 1,

@@ -1210,6 +1210,7 @@ class CameraStreamService : Service() {
             zoom_crop = snap?.zoom?.crop ?: 1f,
             zoom_x = snap?.zoom?.x ?: 0.5f,
             zoom_y = snap?.zoom?.y ?: 0.5f,
+            preview_crop = snap?.zoom?.preview?.zoom ?: 1f,
             revs = changes?.revs ?: ControlGroup.zeroRevsWire(),
             origin = changes?.origin ?: ControlGroup.defaultOriginWire(),
             orientation = changes?.orientation,

@@ -322,6 +322,7 @@
     <string name="preview_turn_left">Landscape left</string>
     <string name="preview_turn_right">Landscape right</string>
     <string name="preview_level">Level</string>
+    <string name="preview_gpu_pass">GPU pass</string>
     <string name="preview_zebras">Zebras</string>
     <string name="preview_hold_to_flip">Hold to flip camera</string>
     <!-- Which hand holds the phone: the ruler's dial goes under that thumb -->

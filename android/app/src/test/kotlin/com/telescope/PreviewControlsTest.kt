@@ -240,11 +240,12 @@ class PreviewOptionsTest {
     }
 
     @Test
-    fun `defaults are right hand, fit and everything off`() {
+    fun `defaults are right hand and fit with hold to flip and the GPU pass on`() {
         val o = PreviewOptions(MapStore())
         assertEquals(PreviewOptions.Hand.RIGHT, o.hand)
         assertFalse(o.fill)
         assertTrue(o.holdToFlip)
+        assertTrue(o.gpuPass)
         assertEquals(PreviewOptions.Turn.AUTO, o.turn)
         PreviewOptions.Toggle.entries.forEach { assertFalse(o.isOn(it)) }
     }

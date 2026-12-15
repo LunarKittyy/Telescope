@@ -78,6 +78,19 @@ data class ZoomRequest(
     fun forStill(wholePhoto: Boolean): ZoomRequest = if (wholePhoto) copy(crop = 1f, x = 0.5f, y = 0.5f) else this
 }
 
+// Only the camera thread consumes changes, once per frame or as part of another control's request.
+internal class FrameZoom {
+    @Volatile var latest = ZoomRequest()
+    private var submitted = latest
+
+    fun pending(): Boolean {
+        val z = latest
+        return z.ratio != submitted.ratio || z.crop != submitted.crop || z.x != submitted.x || z.y != submitted.y
+    }
+
+    fun forRequest(): ZoomRequest = latest.also { submitted = it }
+}
+
 // A photo output next to the stream's (StillCapture), never in the repeating request; maxRes: a full resolution mode size
 class StillOutput(val surface: Surface, val maxRes: Boolean)
 
@@ -172,7 +185,8 @@ class CameraSessionController(
     @Volatile private var focusPoint: FloatArray? = null
     // Set by meter_point: like focusPoint, but only metering goes there and focus stays as it is
     @Volatile private var meterPoint: FloatArray? = null
-    @Volatile private var zoom = ZoomRequest()
+    private val frameZoom = FrameZoom()
+    private val zoom get() = frameZoom.latest
     @Volatile private var currentNrMode:         Int     = CaptureRequest.NOISE_REDUCTION_MODE_FAST
     @Volatile private var currentEdgeMode:       Int     = CaptureRequest.EDGE_MODE_FAST
     @Volatile private var currentAeComp:         Int     = 0
@@ -735,9 +749,7 @@ class CameraSessionController(
         }
     }
     fun setZoom(z: ZoomRequest) {
-        val previous = zoom
-        zoom = z
-        if (previous.copy(preview = z.preview) != z) post { applyExposure() }
+        frameZoom.latest = z
     }
 
     // Focus (and meter, when exposure is automatic) on a point of the stream frame. False if this lens
@@ -1495,8 +1507,7 @@ class CameraSessionController(
         return CameraRequestSelection.cropRect(array, crop, x, y, streamWidth, streamHeight)
     }
 
-    private fun applyZoom(builder: CaptureRequest.Builder, cam: CameraEntry, wholePhoto: Boolean = false) {
-        val z = zoom.forStill(wholePhoto)
+    private fun applyZoom(builder: CaptureRequest.Builder, cam: CameraEntry, z: ZoomRequest) {
         val ratio = CameraRequestSelection.clamp(z.ratio, 1f, cam.zoomRatioMax)
         if (ratio > 1f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
             builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, ratio)
@@ -1619,16 +1630,16 @@ class CameraSessionController(
             if (!previewRecovery.holding) previewSurface?.let { addTarget(it) }
             val fps = cameraFps()
             if (!probe) sessionFps = fps
-            applyControls(this, fps)
+            applyControls(this, fps, requestZoom = if (probe) zoom else frameZoom.forRequest())
             previewRecovery.requestTag()?.let { setTag(it) }
         }.build()
     }
 
     // Every setting the computer made: the stream's repeating request, and the photos taken from it
-    private fun applyControls(builder: CaptureRequest.Builder, fps: Int, wholePhoto: Boolean = false) {
+    private fun applyControls(builder: CaptureRequest.Builder, fps: Int, wholePhoto: Boolean = false, requestZoom: ZoomRequest = zoom) {
         builder.apply {
             val cam = currentCamera
-            if (cam != null) applyZoom(this, cam, wholePhoto)
+            if (cam != null) applyZoom(this, cam, requestZoom.forStill(wholePhoto))
 
             // Use CONTROL_MODE_AUTO even in manual AE so AF keeps running independently
             setControl(this, CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
@@ -1923,6 +1934,7 @@ class CameraSessionController(
                     result.get(CaptureResult.LENS_FOCUS_DISTANCE)?.let { lensFocus = it }
                 afState = afStateName(result.get(CaptureResult.CONTROL_AF_STATE))
                 aeState = aeStateName(ae)
+                if (frameZoom.pending() && !previewRecovery.holding) applyExposure()
             }
         }
     }

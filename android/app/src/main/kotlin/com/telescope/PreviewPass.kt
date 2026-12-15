@@ -18,29 +18,13 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.max
 
-/**
- * Preview's picture, through a GL pass that is always in the path: the camera's preview target is [inputSurface], and the pass
- * draws every frame to the preview's own SurfaceTexture, plain when nothing is on. Peaking, zebras and magnify are uniforms of
- * that one draw, so turning them on or off never adds or removes a camera output (that rebuilds the session and hitches the stream).
- * Only the preview shows them: the stream and stills never go through here.
- *
- * Wiring (from the thread that owns the preview, once the stream's buffer size is known):
- *  - Make one per camera session: `PreviewPass(bufferW, bufferH, sensorOrientation, textureView.surfaceTexture, onError)`, and
- *    hand `inputSurface` to `CameraSessionController.attachPreviewSurface` instead of `Surface(textureView.surfaceTexture)`.
- *    It sets the SurfaceTexture's buffer size itself (the picture upright, so a sideways sensor swaps the two): drop the
- *    `setDefaultBufferSize` calls. `PreviewTransform` stays as it is: the output has the shape TextureView drew before.
- *  - A new buffer size (the `sized` callback) or lens means a new pass: release the old one, then make the next, once the
- *    session that drew to the old one has closed. A pass that failed keeps taking frames until then.
- *  - To close: `detachPreviewSurface { pass.release() }`, so the camera has let go of [inputSurface] first.
- *  - The constructor throws if GL can't be set up; fall back to the SurfaceTexture's own Surface then. [onError] is a draw that
- *    failed later (or a transform that isn't the sensor's turn): same fallback, on a new session.
- *  - [setLook] and [setMagnify] can be called from any thread.
- */
+/** Draw the camera texture with Preview's crop and effects until the session releases [inputSurface]. */
 class PreviewPass(
     bufferWidth: Int,
     bufferHeight: Int,
     sensorOrientation: Int,
     output: SurfaceTexture,
+    camera: String,
     private val onError: (Throwable) -> Unit,
 ) {
     /** The camera draws here. */
@@ -75,7 +59,15 @@ class PreviewPass(
     private var textureId = 0
     private val matrix = FloatArray(16)
     private val motion = PreviewMotion()
-    private val probe = PreviewProbe(::sampleCamera)
+    private val probe = PreviewProbe({ frame, pixels ->
+        val rgb = pixels?.let { buffer ->
+            fun channel(i: Int) = buffer.get(i).toInt() and 255
+            (buffer.position() until buffer.limit() step 4).joinToString(" ") { i ->
+                "(${channel(i)},${channel(i + 1)},${channel(i + 2)})"
+            }
+        } ?: "read failed"
+        android.util.Log.i("PreviewPass", "Camera $camera frame $frame probe RGB $rgb")
+    }, ::sampleCamera)
     private var haveFrame = false
     private var lastNs = 0L  // 0 while nothing moves, so the first step after a rest starts from where it stands
 
@@ -383,26 +375,32 @@ class PreviewPass(
     }
 }
 
-internal class PreviewProbe(private val sample: () -> ByteBuffer?) {
+internal class PreviewProbe(
+    private val report: (Int, ByteBuffer?) -> Unit = { _, _ -> },
+    private val sample: () -> ByteBuffer?,
+) {
     private var lastTimestamp = Long.MIN_VALUE
-    private var warmup = 3
+    private var frames = 0
     private var remaining = 3
     private var green: Int? = null
 
     fun failed(timestampNs: Long): Boolean {
         if (remaining == 0 || timestampNs == lastTimestamp) return false
         lastTimestamp = timestampNs
-        if (warmup > 0) {
-            warmup--
-            return false
-        }
-        val colour = sample()?.let(::zeroYuvGreen)
+        if (++frames <= WARMUP) return false
+        val pixels = sample()
+        if (frames == WARMUP + 1) report(frames, pixels)
+        val colour = pixels?.let(::zeroYuvGreen)
         if (colour == null || (green != null && green != colour)) {
             remaining = 0
             return false
         }
         green = colour
         return --remaining == 0
+    }
+
+    private companion object {
+        const val WARMUP = 3
     }
 }
 

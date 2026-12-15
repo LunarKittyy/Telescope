@@ -70,6 +70,12 @@ class PreviewActivity : LookActivity() {
     private var lastSensorOrientation = 0
     private var lastFront = false
     private val optionsListener = PreviewOptions.Listener {
+        passHost?.let { host ->
+            if (host.enabled != options.gpuPass) {
+                host.enabled = options.gpuPass
+                rebuildPreview()
+            }
+        }
         applyPreviewTransform(lastCameraId, lastBufferSize)
         applyOptions()
     }
@@ -302,7 +308,7 @@ class PreviewActivity : LookActivity() {
             val streamSize = svc.getStreamSize()
             // Must be set before attaching: Camera2 needs buffer size fixed to supported size
             textureView.surfaceTexture?.setDefaultBufferSize(streamSize.width, streamSize.height)
-            val host = PreviewPassHost({ textureView.surfaceTexture }, ::rebuildPlain)
+            val host = PreviewPassHost({ textureView.surfaceTexture }, ::rebuildPreview, options.gpuPass)
             passHost = host
             // The stream's size or lens can change under the preview, so its buffer, pass and crop follow each new session
             val sized = { id: String, size: Size -> sessionSized(host, id, size) }
@@ -334,8 +340,8 @@ class PreviewActivity : LookActivity() {
         return replacement
     }
 
-    // A pass failed and was let go: the session is built again with the plain surface
-    private fun rebuildPlain() {
+    // Reuse the base surface and swap the pass only after the previous session closes.
+    private fun rebuildPreview() {
         val surface = pendingSurface ?: return
         if (boundToRunningStream) service?.attachPreviewSurface(surface, previewSized, passHost?.let { it::refuse })
     }
