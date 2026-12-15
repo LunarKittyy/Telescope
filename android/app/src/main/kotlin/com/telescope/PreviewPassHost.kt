@@ -7,8 +7,10 @@ import android.view.Surface
 
 /**
  * Keeps Preview's GL pass for the stream's session. The camera thread asks [surfaceFor] each time a session is built: the same
- * buffer shape gets the same pass back, a new shape gets a new pass (the old one is released first, as only one can draw to the
- * preview's SurfaceTexture), and null means the plain surface (GL couldn't be set up, or a pass failed before).
+ * lens and buffer shape get the same pass back, a new lens or shape gets a new pass (the old one is released first, as only one
+ * can draw to the preview's SurfaceTexture), and null means the plain surface (GL couldn't be set up, or a pass failed before).
+ * A pass is never carried over to another lens: lenses hand over their pictures in their own pixel layouts, and a GPU driver
+ * that keeps the first layout it saw on an external texture draws a later one green.
  *
  * A pass that fails while drawing keeps taking the camera's frames (so nothing stalls) and [onFailed] runs on the main thread:
  * it should attach the plain surface again. The failed pass is released the next time the camera thread asks [surfaceFor], once
@@ -24,7 +26,7 @@ class PreviewPassHost(
     private val main = Handler(Looper.getMainLooper())
     private val lock = Any()
     private var pass: PreviewPass? = null
-    private var shape: Triple<Int, Int, Int>? = null
+    private var shape: Shape? = null
     private var generation = 0
     private var plain = false
     private var released = false
@@ -34,9 +36,9 @@ class PreviewPassHost(
     /** The pass draws peaking and zebras now (false until one runs, and on a GPU that wouldn't take the shader). */
     val effectsWork: Boolean get() = synchronized(lock) { pass?.effectsWork } ?: true
 
-    /** The surface the camera draws to for a buffer of [width] x [height] on a sensor turned [sensorOrientation]; null for the plain one. */
-    fun surfaceFor(width: Int, height: Int, sensorOrientation: Int): Surface? {
-        val key = Triple(width, height, sensorOrientation)
+    /** The surface lens [camera] draws to for a buffer of [width] x [height] on a sensor turned [sensorOrientation]; null for the plain one. */
+    fun surfaceFor(camera: String, width: Int, height: Int, sensorOrientation: Int): Surface? {
+        val key = Shape(camera, width, height, sensorOrientation)
         val old: PreviewPass?
         val token: Int
         var drawPlain = false
@@ -106,6 +108,8 @@ class PreviewPassHost(
         }
         dead?.release()
     }
+
+    private data class Shape(val camera: String, val width: Int, val height: Int, val sensorOrientation: Int)
 
     private companion object {
         const val TAG = "PreviewPassHost"

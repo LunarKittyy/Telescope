@@ -306,7 +306,7 @@ class PreviewActivity : LookActivity() {
         val sensor = try {
             (getSystemService(CAMERA_SERVICE) as CameraManager).getCameraCharacteristics(id).get(CameraCharacteristics.SENSOR_ORIENTATION)
         } catch (_: Exception) { null }
-        val replacement = sensor?.let { host.surfaceFor(buffer.width, buffer.height, it) }
+        val replacement = sensor?.let { host.surfaceFor(id, buffer.width, buffer.height, it) }
         // The pass sets the buffer size of its own; the plain surface needs it here
         if (replacement == null) try { textureView.surfaceTexture?.setDefaultBufferSize(buffer.width, buffer.height) } catch (_: Exception) {}
         textureView.post { if (boundToRunningStream) applyPreviewTransform(id, size) }
