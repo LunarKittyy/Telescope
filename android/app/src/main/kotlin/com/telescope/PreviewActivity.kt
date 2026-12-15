@@ -411,15 +411,12 @@ class PreviewActivity : LookActivity() {
         lensContainer.removeAllViews()
     }
 
-    // The controls go on top of everything: the full set with a stream (or a demo), cog and flip without
+    // The controls go on top of everything: the full set with a stream (or a demo), the cog alone without
     private fun showControls(source: CameraControls?) {
         dropControls()
         val root = findViewById<FrameLayout>(R.id.root)
-        val standaloneFlip: (() -> Unit)? = if (source == null && canFlipStandalone()) {
-            { pendingSurface?.let(::flipStandaloneCamera) }
-        } else null
         val view = PreviewControlsView(this, source, options,
-            AspectOption.entries.map { it.label }, { aspectIndex }, { aspectIndex = it; applyAspectOption() }, { finish() }, standaloneFlip)
+            AspectOption.entries.map { it.label }, { aspectIndex }, { aspectIndex = it; applyAspectOption() }, { finish() })
         view.onTapFocus = { x, y -> tapFocus(source, x + view.left - textureView.left, y + view.top - textureView.top) }
         view.onFocusHeld = { held -> focusHeld = held; updateMagnify() }
         root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -496,17 +493,6 @@ class PreviewActivity : LookActivity() {
         refreshPillSelection()
         closeStandaloneCamera(keepThread = true)
         openStandaloneCamera(cam, surface)
-    }
-
-    private fun canFlipStandalone(): Boolean =
-        cameras.any { it.facing == LensLabel.FRONT } && cameras.any { it.facing == LensLabel.BACK }
-
-    private fun flipStandaloneCamera(surface: Surface) {
-        val current = cameras.find { it.id == currentCameraId }
-        val want = if (current?.facing == LensLabel.FRONT) LensLabel.BACK else LensLabel.FRONT
-        val side = cameras.filter { it.facing == want }
-        val target = side.firstOrNull { it.logicalId == null } ?: side.firstOrNull() ?: return
-        switchStandaloneCamera(target.id, surface)
     }
 
     private fun openStandaloneCamera(cam: CameraInfo, surface: Surface) {

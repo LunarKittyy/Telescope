@@ -33,7 +33,6 @@ class PreviewControlsView(
     aspectPick: () -> Int,
     onAspect: (Int) -> Unit,
     onClosePreview: () -> Unit,
-    private val standaloneFlip: (() -> Unit)? = null,
 ) : ViewGroup(context) {
 
     private val dial = context.dialFormat()
@@ -46,7 +45,7 @@ class PreviewControlsView(
     private val ink = Ink(context)
     private val d = ink.d
     private val streaming = controls != null
-    private val hasFlip get() = controls?.canFlip ?: (standaloneFlip != null)
+    private val hasFlip get() = controls?.canFlip == true
 
     private val cells = CameraControl.entries.associateWith { c ->
         when (c) {
@@ -177,7 +176,7 @@ class PreviewControlsView(
         flip.holdToFlip = options.holdToFlip
         flip.canAct = { controls?.available != false }
         flip.onBlocked = { say(R.string.preview_update_computer) }
-        flip.onFlip = { if (controls != null) controls.flipCamera() else standaloneFlip?.invoke() }
+        flip.onFlip = { controls?.flipCamera() }
         addView(flip)
         panel.onOpenChanged = { opened -> if (opened) { flip.cancelHold(); closeRuler() } }
         panel.onShut = { placePanel() }
