@@ -4,7 +4,9 @@ import json
 import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer
+from unittest.mock import patch
 
 import fake_phone
 from fake_phone import Phone, handler_for
@@ -88,48 +90,50 @@ class FakeControlsTest(unittest.TestCase):
         self.assertEqual(self.control(action="wb_hold"), {"ok": True})
         self.assertEqual(self.state()["wb_mode"], "hold")
 
-    def test_changes_answers_at_once_when_a_revision_differs(self):
+    def test_changes_answers_on_mismatch_wakes_on_edits_and_times_out_when_unchanged(self):
+        poll = "/v1/changes?revs="
         started = time.monotonic()
-        answer = self.ask("GET", "/v1/changes?revs=0,0,3,0,0")
+        answer = self.ask("GET", poll + "0,0,3,0,0")
         self.assertLess(time.monotonic() - started, 2)
         self.assertEqual(answer["revs"], {g: 0 for g in fake_phone.GROUPS})
         self.assertNotIn("locked", answer)
-        self.phone.touch("lens", "phone")
-        answer = self.ask("GET", "/v1/changes?revs=0,0,0,0,0")
-        self.assertEqual((answer["revs"]["lens"], answer["origin"]["lens"]), (1, "phone"))
+        self.assertEqual(self.state()["orientation"], 0)
 
-    def test_changes_holds_until_the_phone_changes_something(self):
-        phone_moved = threading.Timer(0.4, self.phone.by_hand, kwargs={"zoom": (1.0, 2.5, 0.5, 0.5)})
-        phone_moved.start()
-        self.addCleanup(phone_moved.cancel)
-        started = time.monotonic()
-        answer = self.ask("GET", "/v1/changes?revs=0,0,0,0,0")
-        waited = time.monotonic() - started
-        self.assertEqual(answer["revs"], {"exposure": 0, "wb": 0, "focus": 0, "zoom": 1, "lens": 0})
-        self.assertTrue(0.2 < waited < 5, waited)
+        self.phone.touch("lens", "phone")
+        answer = self.ask("GET", poll + "0,0,0,0,0")
+        self.assertEqual((answer["revs"]["lens"], answer["origin"]["lens"], answer["orientation"]), (1, "phone", 0))
+
+        waiting = threading.Event()
+        wait = self.phone.changed.wait
+
+        def mark_wait(timeout):
+            waiting.set()
+            return wait(timeout)
+
+        with patch.object(fake_phone, "CHANGES_WAIT", 3), patch.object(self.phone.changed, "wait", mark_wait):
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                for query, edit in [
+                    ("0,0,0,0,1", lambda: self.phone.by_hand(zoom=(1.0, 2.5, 0.5, 0.5))),
+                    ("0,0,0,1,1&orientation=0", lambda: self.phone.hold(180)),
+                ]:
+                    with self.subTest(query=query):
+                        waiting.clear()
+                        pending = pool.submit(self.ask, "GET", poll + query)
+                        self.assertTrue(waiting.wait(2))
+                        self.assertFalse(pending.done())
+                        edit()
+                        answer = pending.result(timeout=2)
+                        self.assertEqual(answer["revs"], {"exposure": 0, "wb": 0, "focus": 0, "zoom": 1, "lens": 1})
+                        self.assertEqual(answer["origin"]["zoom"], "phone")
+                        self.assertEqual(answer["orientation"], self.state()["orientation"])
+        self.assertEqual(answer["orientation"], 180)
         self.assertEqual(self.state()["zoom_crop"], 2.5)
 
-    def test_changes_waits_out_its_time_with_nothing_new(self):
-        fake_phone.CHANGES_WAIT = 0.5
-        self.addCleanup(setattr, fake_phone, "CHANGES_WAIT", 20.0)
-        started = time.monotonic()
-        answer = self.ask("GET", "/v1/changes?revs=0,0,0,0,0")
-        # Same revs asked for as the phone has: it holds, then answers with the same values
+        with patch.object(fake_phone, "CHANGES_WAIT", 0.5):
+            started = time.monotonic()
+            unchanged = self.ask("GET", poll + "0,0,0,1,1&orientation=180")
         self.assertGreaterEqual(time.monotonic() - started, 0.4)
-        self.assertEqual(answer["revs"]["exposure"], 0)
-
-    def test_orientation_is_in_the_state_and_a_turn_answers_the_poll(self):
-        self.assertEqual(self.state()["orientation"], 0)
-        turned = threading.Timer(0.4, self.phone.hold, args=(180,))
-        turned.start()
-        self.addCleanup(turned.cancel)
-        started = time.monotonic()
-        answer = self.ask("GET", "/v1/changes?revs=0,0,0,0,0&orientation=0")
-        self.assertTrue(0.2 < time.monotonic() - started < 5)
-        self.assertEqual(answer["orientation"], 180)
-        self.assertEqual(self.state()["orientation"], 180)
-        # A poll that leaves it out still answers on revisions and says how it's held
-        self.assertEqual(self.ask("GET", "/v1/changes?revs=1,0,0,0,0")["orientation"], 180)
+        self.assertEqual(unchanged, answer)
 
 
 if __name__ == "__main__":

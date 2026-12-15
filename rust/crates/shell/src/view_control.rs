@@ -439,10 +439,10 @@ mod tests {
     }
 
     #[test]
-    fn a_zoom_the_phone_made_is_the_framing_and_nothing_is_sent_back() {
+    fn phone_framing_survives_rotation_until_the_computer_changes_it() {
         let (mut vc, mut view) = (ViewController::new(), View::default());
         vc.stream_start(&view, "p1", 1, 0.0);
-        vc.phone_state(&view, &zooms(), 0.0);
+        vc.phone_state(&view, &lens(), 0.0);
         let zoom = PhoneZoom { ratio: 1.0, crop: 2.5, x: 0.5, y: 0.5 };
         let said = vc.phone_zoomed(&mut view, zoom, 5.0);
         assert!(sent(&said).is_empty(), "the phone already has it: {said:?}");
@@ -457,25 +457,20 @@ mod tests {
         let said = vc.phone_zoomed(&mut view, corner, 7.0);
         assert!(sent(&said).is_empty());
         assert!(view.pan_x < 0.0 && view.pan_y > 0.0, "{view:?}");
-    }
 
-    #[test]
-    fn a_zoom_the_phone_made_stays_its_share_through_a_rotation_until_this_computer_frames_differently() {
-        let (mut vc, mut view) = (ViewController::new(), View::default());
-        vc.stream_start(&view, "p1", 1, 0.0);
-        vc.phone_state(&view, &lens(), 0.0);
         // A pinch on the phone: a longer ratio than this lens table would pick for that framing
         let zoom = PhoneZoom { ratio: 2.0, crop: 1.0, x: 0.5, y: 0.5 };
-        let said = vc.phone_zoomed(&mut view, zoom, 5.0);
+        let said = vc.phone_zoomed(&mut view, zoom, 8.0);
         assert!(sent(&said).is_empty() && vc.sent() == Some(zoom));
+        assert_eq!((view.zoom, view.pan_x, view.pan_y), (2.0, 0.0, 0.0));
         // The picture is rotated later: the framing is the same, so is the phone's share, and the phone is told nothing
-        let said = vc.set_view(&mut view, &ViewChange { rotation: Some(Some(90)), ..Default::default() }, 6.0);
+        let said = vc.set_view(&mut view, &ViewChange { rotation: Some(Some(90)), ..Default::default() }, 9.0);
         assert!(sent(&said).is_empty(), "no other ratio goes back to the phone: {said:?}");
         assert_eq!(vc.sent(), Some(zoom));
-        let said = vc.phone_state(&view, &lens(), 7.0);
+        let said = vc.phone_state(&view, &lens(), 10.0);
         assert!(sent(&said).is_empty() && vc.sent() == Some(zoom), "nor does the lens table being read again");
         // Framed here is a new framing: the share is worked out from it
-        let said = vc.set_view(&mut view, &change(Some(3.0), None, None), 8.0);
+        let said = vc.set_view(&mut view, &change(Some(3.0), None, None), 11.0);
         assert_eq!(sent(&said).len(), 1);
         assert_ne!(vc.sent(), Some(zoom));
     }

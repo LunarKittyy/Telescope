@@ -788,57 +788,23 @@ fn held(degrees: i32) -> Value {
 }
 
 #[test]
-fn a_phone_turned_upside_down_flips_the_picture_with_the_default() {
-    let mut r = Rig::new();
-    r.held(held(0));
-    assert_eq!(r.turn(), None);
-    r.held(held(180));
-    assert_eq!(r.turn(), Some(180));
-    r.held(held(0));
-    assert_eq!(r.turn(), None);
-}
-
-#[test]
-fn the_default_leaves_quarter_turns_alone() {
-    let mut r = Rig::new();
-    r.held(held(0));
-    r.held(held(90));
-    assert_eq!(r.turn(), None);
-    r.held(held(270));
-    assert_eq!(r.turn(), None);
-}
-
-#[test]
-fn what_counts_is_how_the_phone_was_held_when_the_stream_started() {
-    let mut r = Rig::new();
-    r.held(held(90));
-    r.held(held(90));
-    assert_eq!(r.turn(), None, "held sideways from the start is the picture as it is");
-    r.held(held(270));
-    assert_eq!(r.turn(), Some(180));
-}
-
-#[test]
-fn any_way_follows_every_turn() {
-    let mut r = Rig::new();
-    r.ui("auto-rotate-picked", vec![json!(2)]);
-    r.held(held(0));
-    r.held(held(90));
-    assert_eq!(r.turn(), Some(90));
-    r.held(held(180));
-    assert_eq!(r.turn(), Some(180));
-    r.held(held(270));
-    assert_eq!(r.turn(), Some(270));
-}
-
-#[test]
-fn off_ignores_every_turn() {
-    let mut r = Rig::new();
-    r.ui("auto-rotate-picked", vec![json!(0)]);
-    r.held(held(0));
-    for d in [90, 180, 270] {
-        r.held(held(d));
+fn auto_rotate_follows_its_mode_relative_to_how_the_stream_started() {
+    for (mode, start, turns) in [
+        (None, 0, [(90, None), (180, Some(180)), (270, None), (0, None)]),
+        (None, 90, [(90, None), (180, None), (270, Some(180)), (90, None)]),
+        (Some(2), 0, [(90, Some(90)), (180, Some(180)), (270, Some(270)), (0, None)]),
+        (Some(0), 0, [(90, None), (180, None), (270, None), (0, None)]),
+    ] {
+        let mut r = Rig::new();
+        if let Some(mode) = mode {
+            r.ui("auto-rotate-picked", vec![json!(mode)]);
+        }
+        r.held(held(start));
         assert_eq!(r.turn(), None);
+        for (orientation, rotation) in turns {
+            r.held(held(orientation));
+            assert_eq!(r.turn(), rotation, "mode {mode:?}, started at {start}, turned to {orientation}");
+        }
     }
 }
 
