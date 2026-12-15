@@ -106,7 +106,7 @@ JSON body `{"action": "<action>", ...params}`.
 | `resolution` | `width=<int> height=<int>` | Set the capture resolution to one of the lens's reported supported sizes |
 | `auto` | - | Restore auto exposure and clear `ae_lock` (group `exposure`) |
 | `exposure` | `iso=<int> shutter=<long ns>` | Set manual ISO and shutter in one step, each fitted to the lens's range (0 or less is refused; group `exposure`) |
-| `iso` | `value=<int>` | Set ISO, fitted to the lens's `isoMin`-`isoMax` (0 or less is refused); switches AE to OFF (once shutter is also set; group `exposure`) |
+| `iso` | `value=<int>` | Set ISO, fitted to the lens's `isoMin`-`isoMax` (0 or less is refused); switches AE to OFF (once shutter is also set; until then `auto` stays `true` in `/v1/state`; group `exposure`) |
 | `shutter` | `value=<long ns>` | Set shutter in nanoseconds, fitted to `shutterMinNs`-`shutterMaxNs` (0 or less is refused); switches AE to OFF (once ISO is also set; group `exposure`) |
 | `ae_lock` | `value=1\|0` | Hold or release auto exposure with Camera2 `CONTROL_AE_LOCK` on lenses without manual exposure (group `exposure`) |
 | `wb_auto` | - | Restore auto white balance and clear `awb_lock` (group `wb`) |
@@ -168,9 +168,9 @@ Long poll so the desktop learns about phone-side control changes and rotation ri
 }
 ```
 
-If `revs` is omitted or differs from the phone's current revisions, or if `orientation` is given and differs from how the phone is held, the phone answers at once. Otherwise it holds the request for up to 20 seconds and answers as soon as any revision or the phone's orientation changes, or with the same values when the 20 seconds are up. It's cheap (no camera list) and takes one of the 16 stream slots while waiting. When the desktop sees a revision or orientation move, it fetches `/v1/state` for the new values.
+If `revs` is omitted or differs from the phone's current revisions, or if `orientation` is given and differs from the phone's current orientation, the phone answers at once. Otherwise the request is open for up to 20 seconds and is answered as soon as any revision or the phone's orientation changes, or with the same values when the 20 seconds are up. It's cheap (no camera list) and takes one of four poll slots while waiting (separate from the 16 stream slots). A newer poll with the same token, or a client that hangs up, ends the older poll within about a second. When the desktop sees a revision or orientation move, it fetches `/v1/state` for the new values.
 
-Phone controls are enabled (`phone_controls: true` in `/v1/state`) when the stream has no computer owner (standalone on the phone) or once the stream's owner has called `/v1/changes` during this stream run. While an older computer that never calls `/v1/changes` owns the stream, `phone_controls` stays `false` and the phone keeps its controls disabled with "Update Telescope on the computer".
+Phone controls are enabled (`phone_controls: true` in `/v1/state`) when the stream has no computer owner (standalone on the phone) or once the stream's owner has called `/v1/changes` during this stream run. Until then (an older computer does not call `/v1/changes`), `phone_controls` is `false`, the controls on the phone are disabled with the text "Update Telescope on the computer" and control changes made on the phone itself are refused.
 
 ## Photos: `/v1/still`
 
