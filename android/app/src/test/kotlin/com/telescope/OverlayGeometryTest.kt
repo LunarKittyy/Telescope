@@ -145,4 +145,14 @@ class LevelOnScreenTest {
         assertEquals(-170.0, LevelMath.onScreen(170.0, 20.0), 1e-9)
         assertEquals(-12.0, LevelMath.onScreen(-12.0, 0.0), 1e-9)
     }
+
+    @Test
+    fun `the gauge turns with how the phone is held`() {
+        // Held across either way, the horizon sits at a quarter turn on screen and the gauge turns to it; a small tilt stays a tilt
+        assertEquals(listOf(0, 90, 180, 270), listOf(3.0, 88.0, -178.0, -92.0).map(LevelMath::quarter))
+        // Across, the line's length follows the picture's height, which is then the person's width
+        val box = GuideGeometry.Box(0f, 0f, 1000f, 600f)
+        assertEquals(LevelMath.halfLine(box), LevelMath.halfLine(box, 180), 1e-3f)
+        assertEquals(180f, LevelMath.halfLine(box, 90), 1e-3f)
+    }
 }

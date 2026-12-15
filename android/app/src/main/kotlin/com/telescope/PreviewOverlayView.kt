@@ -53,6 +53,15 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
         invalidate()
     }
 
+    private var pinned: Int? = null
+    private var pinnedLevel = false
+
+    /** Preview's layout is pinned to a way up (anticlockwise from upright) instead of turning with the phone, or null for Auto. The gauge follows it. */
+    fun setPinnedTurn(held: Int?) {
+        pinned = held
+        invalidate()
+    }
+
     fun setPictureBox(box: GuideGeometry.Box?) {
         this.box = box
         segments = if (box == null) FloatArray(0) else GuideGeometry.segments(lastGuides, box)
@@ -116,20 +125,28 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
     }
 
     private fun drawLevel(canvas: Canvas, box: GuideGeometry.Box, shown: LevelMath.Shown, fade: Float) {
-        val half = LevelMath.halfLine(box)
+        // The gauge is drawn the way the phone is held: turned by the quarter the horizon sits at, so its ticks and number
+        // run along the screen edges that are the person's left and right, and the line is level with the real horizon
+        val onScreen = LevelMath.onScreen(shown.roll, pictureTurn)
+        // Pinned, the gauge keeps its way up and the line shows the horizon's real tilt from it, level only near that way up
+        val quarter = pinned ?: LevelMath.quarter(onScreen)
+        val half = LevelMath.halfLine(box, quarter)
         val cx = box.centreX
         val cy = box.centreY
         val gap = 8f * density
         val mark = max(16f * density, half * 0.18f)
-        // The two fixed marks for level on either side, then the moving line between them
-        val a = Math.toRadians(LevelMath.onScreen(shown.roll, pictureTurn))
+        val off = LevelMath.wrap(onScreen - quarter)
+        val a = Math.toRadians(off)
         val dx = (half * Math.cos(a)).toFloat()
         val dy = (half * Math.sin(a)).toFloat()
         marks[0] = cx - half - gap - mark; marks[1] = cy; marks[2] = cx - half - gap; marks[3] = cy
         marks[4] = cx + half + gap; marks[5] = cy; marks[6] = cx + half + gap + mark; marks[7] = cy
         marks[8] = cx - dx; marks[9] = cy - dy; marks[10] = cx + dx; marks[11] = cy + dy
-        val colour = if (shown.level) GREEN else WHITE
-        val colourAlpha = if (shown.level) 255 else 225
+        canvas.save()
+        canvas.rotate(quarter.toFloat(), cx, cy)
+        val isLevel = if (pinned == null) shown.level else (abs(off) < if (pinnedLevel) LevelMath.LEAVE else LevelMath.SNAP).also { pinnedLevel = it }
+        val colour = if (isLevel) GREEN else WHITE
+        val colourAlpha = if (isLevel) 255 else 225
         // A dark edge under the colour, like paint_level
         line.color = BLACK
         line.alpha = (110 * fade).toInt()
@@ -139,7 +156,8 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
         line.alpha = (colourAlpha * fade).toInt()
         line.strokeWidth = 2f * density
         canvas.drawLines(marks, line)
-        val tenths = Math.round(abs(shown.deviation) * 10.0).toInt()
+        val deviation = if (pinned == null) shown.deviation else off
+        val tenths = Math.round(abs(deviation) * 10.0).toInt()
         if (tenths != labelTenths) { labelTenths = tenths; label = "${tenths / 10}.${tenths % 10}°" }
         val x = cx + half + 8f * density
         val y = cy - 8f * density
@@ -151,6 +169,7 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
         text.color = colour
         text.alpha = (colourAlpha * fade).toInt()
         canvas.drawText(label, x, y, text)
+        canvas.restore()
     }
 
     private companion object {
