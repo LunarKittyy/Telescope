@@ -277,29 +277,32 @@ fn a_probe_from_before_the_stream_came_back_is_dropped() {
 }
 
 #[test]
-fn recovery_stops_the_stream_when_the_phone_stopped_streaming() {
-    let r = dropped("drop-phone-stopped", ready(wifi(), false));
-    assert!(r.streaming().is_empty());
-    assert_eq!(r.link.logged("stop pixel"), 0, "nothing to stop on the phone");
-    assert!(!r.source("pixel").recovering());
-    assert_eq!(r.banner("stopped:pixel").expect("a banner")["title"], "The phone stopped streaming");
-    let workers = r.workers_made();
-    let starts = r.link.logged("start_route pixel");
-    r.w.ui.invoke("banner-action", &[SValue::String("stopped:pixel".into()), SValue::Number(0.0)]).unwrap();
-    r.until("this phone starts", |r| r.workers_made() > workers);
-    assert_eq!(r.link.logged("start_route pixel"), starts + 1, "named, not whatever's picked");
-    assert_eq!(r.streaming(), ["pixel"]);
-}
-
-#[test]
-fn recovery_leaves_a_stream_another_computer_started_alone() {
-    let r = dropped("drop-other-computer", Resolution { streaming_for: "Office PC".into(), ..ready(wifi(), true) });
-    assert!(r.streaming().is_empty());
-    assert_eq!(r.link.log.lock().unwrap().iter().filter(|l| l.starts_with("adopt")).count(), 0);
-    assert!(!r.worker(0).log.lock().unwrap().iter().any(|l| l.starts_with("retarget")));
-    assert_eq!(r.link.logged("stop pixel"), 0);
-    assert!(!r.source("pixel").recovering());
-    assert_eq!(r.banner("stopped:pixel").expect("a banner")["title"], "The phone is streaming to Office PC");
+fn recovery_respects_a_phone_that_stopped_or_started_streaming_elsewhere() {
+    for streaming_elsewhere in [false, true] {
+        let reply = if streaming_elsewhere {
+            Resolution { streaming_for: "Office PC".into(), ..ready(wifi(), true) }
+        } else {
+            ready(wifi(), false)
+        };
+        let r = dropped("drop-remote-state", reply);
+        assert!(r.streaming().is_empty(), "streaming elsewhere: {streaming_elsewhere}");
+        assert_eq!(r.link.logged("stop pixel"), 0, "streaming elsewhere: {streaming_elsewhere}, no stop sent");
+        assert!(!r.source("pixel").recovering(), "streaming elsewhere: {streaming_elsewhere}, recovery ends");
+        let banner = r.banner("stopped:pixel").expect("a stopped stream banner");
+        if streaming_elsewhere {
+            assert_eq!(r.link.log.lock().unwrap().iter().filter(|l| l.starts_with("adopt")).count(), 0, "leave the other computer's stream alone");
+            assert!(!r.worker(0).log.lock().unwrap().iter().any(|l| l.starts_with("retarget")), "do not retarget to the other stream");
+            assert_eq!(banner["title"], "The phone is streaming to Office PC");
+        } else {
+            assert_eq!(banner["title"], "The phone stopped streaming");
+            let workers = r.workers_made();
+            let starts = r.link.logged("start_route pixel");
+            r.w.ui.invoke("banner-action", &[SValue::String("stopped:pixel".into()), SValue::Number(0.0)]).unwrap();
+            r.until("this phone starts", |r| r.workers_made() > workers);
+            assert_eq!(r.link.logged("start_route pixel"), starts + 1, "the banner starts the named phone");
+            assert_eq!(r.streaming(), ["pixel"], "the phone is streaming after retry");
+        }
+    }
 }
 
 #[test]

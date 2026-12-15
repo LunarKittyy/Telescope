@@ -947,20 +947,18 @@ mod tests {
     }
 
     #[test]
-    fn minimized_and_moved_from_come_off_the_words_like_argparse_takes_them() {
-        let mut words: Vec<String> = ["--minimized", "--moved-from=/old/Telescope", "-platform", "x"].map(String::from).to_vec();
-        let launch = take_launch(&mut words);
-        assert!(launch.minimized);
-        assert_eq!(launch.moved_from, Some(PathBuf::from("/old/Telescope")));
-        assert_eq!(words, ["-platform", "x"]);
-    }
-
-    #[test]
-    fn main_takes_the_moved_from_folder() {
-        let mut words: Vec<String> = ["--after-update", "--moved-from", r"C:\Users\l\Downloads\Telescope", "-style", "x"].map(String::from).to_vec();
-        let launch = take_launch(&mut words);
-        assert!(launch.after_update && !launch.restarted && !launch.minimized);
-        assert_eq!(launch.moved_from, Some(PathBuf::from(r"C:\Users\l\Downloads\Telescope")));
-        assert_eq!(words, ["-style", "x"]);
+    fn launch_options_take_a_moved_from_path_in_either_form() {
+        for (args, path, minimized, after_update) in [
+            (&["--minimized", "--moved-from=/old/Telescope", "-platform", "x"][..], "/old/Telescope", true, false),
+            (&["--after-update", "--moved-from", r"C:\Users\l\Downloads\Telescope", "-style", "x"][..], r"C:\Users\l\Downloads\Telescope", false, true),
+        ] {
+            let mut words: Vec<String> = args.iter().map(|arg| (*arg).into()).collect();
+            let launch = take_launch(&mut words);
+            assert_eq!(launch.minimized, minimized, "{args:?}");
+            assert_eq!(launch.after_update, after_update, "{args:?}");
+            assert!(!launch.restarted, "{args:?}");
+            assert_eq!(launch.moved_from, Some(PathBuf::from(path)), "{args:?}");
+            assert_eq!(words, args[args.len() - 2..], "{args:?}");
+        }
     }
 }

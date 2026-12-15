@@ -16,6 +16,7 @@ export component W inherits Window {
     in property <string> kind: "picture";
     in property <bool> on: true;
     in property <[float]> numbers: [];
+    in property <image> photo;
     in property <string> words;
     in-out property <int> moves;
     in-out property <int> releases;
@@ -34,6 +35,7 @@ export component W inherits Window {
             enabled: root.on;
             peek: root.kind;
             peek-values: root.numbers;
+            peek-picture: root.photo;
             peek-text: root.words;
             tip: "How loud";
             moved(v) => { root.at = v; root.moves += 1; }
@@ -165,42 +167,32 @@ fn a_bubble_is_up_only_while_the_slider_is_held() {
 }
 
 #[test]
-fn hovering_alone_brings_the_tooltip_and_never_the_bubble() {
-    let w = open();
-    w.window().dispatch_event(WindowEvent::PointerMoved { position: at(TRACK_X, TALL_Y) });
-    wait(&w, 700);
-    assert!(tip_up(&w) && !up(&w));
-}
-
-#[test]
-fn nothing_is_shown_when_the_owner_says_the_preview_does() {
-    let w = open();
-    w.set_property("kind", Value::String("".into())).unwrap();
-    press_at(&w, TRACK_X, TALL_Y);
-    assert!(!up(&w));
-    assert_eq!(number(&w, "opened"), 0.0);
-    release_at(&w, TRACK_X, TALL_Y);
-    // the rule changes mid-touch: the bubble comes up the moment there is something to show, and goes when there isn't
-    press_at(&w, TRACK_X, TALL_Y);
-    w.set_property("kind", Value::String("picture".into())).unwrap();
-    draw(&w);
-    assert!(up(&w));
-    w.set_property("kind", Value::String("".into())).unwrap();
-    draw(&w);
-    assert!(!up(&w));
-    release_at(&w, TRACK_X, TALL_Y);
-}
-
-#[test]
-fn a_disabled_slider_shows_nothing() {
+fn the_bubble_needs_a_drawable_kind_and_an_enabled_slider() {
+    {
+        let w = open();
+        w.set_property("kind", Value::String("".into())).unwrap();
+        press_at(&w, TRACK_X, TALL_Y);
+        assert!(!up(&w), "nothing to draw");
+        assert_eq!(number(&w, "opened"), 0.0, "an empty kind never opened");
+        release_at(&w, TRACK_X, TALL_Y);
+        // the rule changes mid-touch: the bubble comes up the moment there is something to show, and goes when there isn't
+        press_at(&w, TRACK_X, TALL_Y);
+        w.set_property("kind", Value::String("picture".into())).unwrap();
+        draw(&w);
+        assert!(up(&w), "adding a drawing while held opens the bubble");
+        w.set_property("kind", Value::String("".into())).unwrap();
+        draw(&w);
+        assert!(!up(&w), "nothing to draw");
+        release_at(&w, TRACK_X, TALL_Y);
+    }
     let w = open();
     w.set_property("on", Value::Bool(false)).unwrap();
     press_at(&w, TRACK_X, TALL_Y);
-    assert!(!up(&w));
+    assert!(!up(&w), "disabled slider");
     release_at(&w, TRACK_X, TALL_Y);
     key(&w, Key::Tab);
     key(&w, Key::RightArrow);
-    assert!(!up(&w));
+    assert!(!up(&w), "disabled slider");
 }
 
 #[test]
@@ -303,14 +295,15 @@ fn near_the_top_it_opens_below_and_stays_in_the_window() {
 }
 
 #[test]
-fn the_bubble_stands_in_front_of_a_tooltip_and_the_tooltip_waits_for_it() {
+fn hovering_shows_the_tooltip_until_the_slider_is_pressed() {
+    let _still = telescope_shell::offscreen::freeze_clock();
     let w = open();
     w.window().dispatch_event(WindowEvent::PointerMoved { position: at(TRACK_X, TALL_Y) });
     wait(&w, 700);
-    assert!(tip_up(&w));
+    assert!(tip_up(&w) && !up(&w), "hover alone shows only the tooltip");
     press_at(&w, TRACK_X, TALL_Y);
     wait(&w, 700);
-    assert!(up(&w) && !tip_up(&w));
+    assert!(up(&w) && !tip_up(&w), "pressing shows only the peek bubble");
     release_at(&w, TRACK_X, TALL_Y);
     wait(&w, 700);
     assert!(!up(&w) && !tip_up(&w), "a press keeps the tooltip down until the pointer leaves");
@@ -318,19 +311,26 @@ fn the_bubble_stands_in_front_of_a_tooltip_and_the_tooltip_waits_for_it() {
 
 #[test]
 fn each_kind_draws_something_of_its_own_in_the_same_box() {
-    let w = open();
-    w.set_property("numbers", Value::Model(slint::ModelRc::new(slint::VecModel::from(vec![Value::Number(0.2), Value::Number(0.8), Value::Number(0.6), Value::Number(0.4)])))).unwrap();
-    w.set_property("words", Value::String("Hello there".into())).unwrap();
-    let mut shots = Vec::new();
-    for kind in ["picture", "chase", "text"] {
+    let _still = telescope_shell::offscreen::freeze_clock();
+    // Give each drawing a fresh window so a previous kind cannot still be cross-fading.
+    let shots = ["picture", "chase", "text"].map(|kind| {
+        let w = open();
+        let mut photo = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(16, 9);
+        photo.make_mut_slice().fill(slint::Rgb8Pixel { r: 230, g: 90, b: 25 });
+        w.set_property("photo", Value::Image(slint::Image::from_rgb8(photo))).unwrap();
+        w.set_property("numbers", Value::Model(slint::ModelRc::new(slint::VecModel::from(vec![Value::Number(0.2), Value::Number(0.8), Value::Number(0.6), Value::Number(0.4)])))).unwrap();
+        w.set_property("words", Value::String("Hello there".into())).unwrap();
         w.set_property("kind", Value::String(kind.into())).unwrap();
         press_at(&w, TRACK_X, TALL_Y);
+        wait(&w, 250);
         assert!(up(&w) && peek_kind(&w) == kind, "{kind}");
-        shots.push(draw(&w));
+        let shot = draw(&w);
         release_at(&w, TRACK_X, TALL_Y);
+        shot
+    });
+    for (first, second, case) in [(&shots[0], &shots[1], "picture and chase"), (&shots[1], &shots[2], "chase and text")] {
+        assert!(differing(first, second, 0..165, 0..420) > 100, "{case}: the bubble drawings differ");
     }
-    assert!(differing(&shots[0], &shots[1], 0..330, 0..420) > 100);
-    assert!(differing(&shots[1], &shots[2], 0..330, 0..420) > 100);
 }
 
 /// The first row down the slider's column that isn't the window's own background: the bubble's top edge (or its shadow's).

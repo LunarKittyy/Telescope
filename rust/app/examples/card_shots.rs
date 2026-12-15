@@ -1,5 +1,5 @@
-// Pictures of the eight redesigned cards in their main states, in both looks, for a look by eye:
-// CARD_SHOTS=dir cargo nextest run -p telescope-app --test card_shots, each as NAME-new.png and NAME-classic.png at 2x (NAME-dot-* with the dot change mark).
+//! Draw PNGs with `CARD_SHOTS=dir cargo run --locked -p telescope-app --example card_shots`.
+
 use serde_json::{json, Value as Json};
 use slint::ComponentHandle;
 use slint_interpreter::Value;
@@ -110,7 +110,6 @@ fn out() -> Option<std::path::PathBuf> {
     Some(dir)
 }
 
-#[test]
 fn camera_shots() {
     let Some(dir) = out() else { return };
     let _english = language("en");
@@ -132,7 +131,6 @@ fn camera_shots() {
     })]);
 }
 
-#[test]
 fn phone_shots() {
     let Some(dir) = out() else { return };
     let _english = language("en");
@@ -142,7 +140,6 @@ fn phone_shots() {
     shoot(&dir, "phone-empty", &phone, &[json!({"active": true})]);
 }
 
-#[test]
 fn phototrap_shots() {
     let Some(dir) = out() else { return };
     let _english = language("en");
@@ -157,7 +154,6 @@ fn phototrap_shots() {
         "count-enabled": true, "count-text": "3", "night-enabled": false, "draw-enabled": false, "folder-text": "~/Pictures/Phototrap"})]);
 }
 
-#[test]
 fn stargazer_shots() {
     let Some(dir) = out() else { return };
     let _english = language("en");
@@ -184,7 +180,6 @@ fn stargazer_shots() {
     shoot(&dir, "stargazer-lucky-video-only", &sky, &[ready, json!({"mode-index": 0, "input-index": 0})]);
 }
 
-#[test]
 fn photos_shots() {
     let Some(dir) = out() else { return };
     let _english = language("en");
@@ -204,7 +199,6 @@ fn photos_shots() {
     shoot(&dir, "photos-idle", &photos, &[json!({"active": true, "shown": true, "take-enabled": false})]);
 }
 
-#[test]
 fn connection_shots() {
     let Some(dir) = out() else { return };
     let _english = language("en");
@@ -220,7 +214,6 @@ fn connection_shots() {
 }
 
 /// German, where the words run long: a stress test for text that is cut off.
-#[test]
 fn german_shots() {
     let Some(dir) = out() else { return };
     let _german = language("de");
@@ -249,7 +242,6 @@ fn german_shots() {
         "style-items": ["Leiste", "Kapsel", "Helle Box", "Schatten"], "position-items": ["Unten links", "Unten Mitte", "Unten rechts", "Oben links", "Oben rechts"], "size-items": ["Klein", "Mittel", "Gro\u{df}"]})]);
 }
 
-#[test]
 fn desk_shots() {
     let Some(dir) = out() else { return };
     let _english = language("en");
@@ -263,7 +255,6 @@ fn desk_shots() {
     shoot(&dir, "desk-unpaired", &desk, &[json!({"on": false, "active": false})]);
 }
 
-#[test]
 fn framing_shots() {
     let Some(dir) = out() else { return };
     let _english = language("en");
@@ -276,7 +267,6 @@ fn framing_shots() {
     shoot(&dir, "framing-status", &framing, &[json!({"on": true, "active": true, "vision-text": "Needs a one-time download (about 47 MB).", "vision-download": true})]);
 }
 
-#[test]
 fn notes_shots() {
     let Some(dir) = out() else { return };
     let _english = language("en");
@@ -288,7 +278,6 @@ fn notes_shots() {
     shoot(&dir, "notes-unpaired", &notes, &[json!({"active": false})]);
 }
 
-#[test]
 fn name_tag_shots() {
     let Some(dir) = out() else { return };
     let _english = language("en");
@@ -300,7 +289,6 @@ fn name_tag_shots() {
 }
 
 /// Start and Stop streaming in both looks, drawn at 2x, and the same size in both states.
-#[test]
 fn start_stop_shots() {
     let Some(dir) = out() else { return };
     let _english = language("en");
@@ -341,4 +329,19 @@ export component W inherits Window {
         }
         assert_eq!(sizes[0], sizes[1], "Start and Stop are the same size (classic: {classic})");
     }
+}
+
+fn main() {
+    camera_shots();
+    phone_shots();
+    phototrap_shots();
+    stargazer_shots();
+    photos_shots();
+    connection_shots();
+    german_shots();
+    desk_shots();
+    framing_shots();
+    notes_shots();
+    name_tag_shots();
+    start_stop_shots();
 }

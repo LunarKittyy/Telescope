@@ -46,12 +46,22 @@ mod tests {
     }
 
     #[test]
-    fn a_window_that_could_not_be_built_is_not_confirmed() {
-        let (n, confirm) = counter();
-        let result = run_confirming(DELAY, confirm, |_shown| Err("no GPU".to_string()));
-        std::thread::sleep(AFTER);
-        assert_eq!(result, Err("no GPU".to_string()));
-        assert_eq!(n.load(Ordering::SeqCst), 0);
+    fn a_failed_window_is_never_confirmed() {
+        for (error, shown_first, delay, wait) in [
+            ("no GPU", false, DELAY, AFTER),
+            ("died", true, Duration::from_millis(80), AFTER * 2),
+        ] {
+            let (n, confirm) = counter();
+            let result = run_confirming(delay, confirm, |shown| {
+                if shown_first {
+                    (shown.0)();
+                }
+                Err(error.to_string())
+            });
+            std::thread::sleep(wait);
+            assert_eq!(result, Err(error.to_string()), "{error}");
+            assert_eq!(n.load(Ordering::SeqCst), 0, "{error}: no confirmation after failure");
+        }
     }
 
     #[test]
@@ -68,18 +78,6 @@ mod tests {
             Ok(())
         });
         assert_eq!(result, Ok(()));
-    }
-
-    #[test]
-    fn a_window_that_fails_after_showing_is_not_confirmed_late() {
-        let (n, confirm) = counter();
-        let result = run_confirming(Duration::from_millis(80), confirm, |shown| {
-            (shown.0)();
-            Err("died".to_string())
-        });
-        std::thread::sleep(AFTER * 2);
-        assert!(result.is_err());
-        assert_eq!(n.load(Ordering::SeqCst), 0);
     }
 
     #[test]

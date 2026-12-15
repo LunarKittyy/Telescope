@@ -2225,7 +2225,12 @@ fn fit_inside(w: u32, h: u32, fw: u32, fh: u32) -> (u32, u32) {
 }
 
 #[cfg(test)]
+#[path = "../tests/worker_support/mod.rs"]
+mod worker_support;
+
+#[cfg(test)]
 mod tests {
+    use super::worker_support::*;
     use super::*;
     use std::collections::VecDeque;
     use std::sync::atomic::AtomicUsize;
@@ -2233,19 +2238,6 @@ mod tests {
     use telescope_core::output::Slot as OutSlot;
 
     type Log = Arc<Mutex<Vec<WorkerEvent>>>;
-
-    fn grey(w: u32, h: u32, y: u8) -> Frame {
-        let mut data = vec![y; (w * h) as usize];
-        data.extend(vec![128; 2 * (w.div_ceil(2) * h.div_ceil(2)) as usize]);
-        Frame::new(w, h, PixelFormat::I420, data)
-    }
-
-    #[test]
-    fn fit_frame_returns_matching_frame_without_copy() {
-        let frame = grey(6, 4, 1);
-        let fitted = fit_frame(&frame, 6, 4);
-        assert!(Arc::ptr_eq(&fitted.data, &frame.data));
-    }
 
     /// A plain colour: distinct planes, so a check can't pass on luma alone.
     fn tinted(w: u32, h: u32, y: u8, u: u8, v: u8) -> Frame {
@@ -2338,11 +2330,15 @@ mod tests {
     }
 
     #[test]
-    fn fit_frame_resizes_same_aspect_ratio() {
+    fn fit_frame_reuses_the_matching_buffer_and_scales_each_plane_when_needed() {
+        let frame = grey(6, 4, 1);
+        let fitted = fit_frame(&frame, 6, 4);
+        assert!(Arc::ptr_eq(&fitted.data, &frame.data), "the matching frame's buffer is reused");
+
         let fitted = fit_frame(&tinted(4, 2, 17, 40, 200), 8, 4);
-        assert_eq!((fitted.width, fitted.height, fitted.format), (8, 4, PixelFormat::I420));
+        assert_eq!((fitted.width, fitted.height, fitted.format), (8, 4, PixelFormat::I420), "same aspect ratio");
         let (y, u, v) = fitted.i420_planes().unwrap();
-        assert!(y.iter().all(|&p| p == 17) && u.iter().all(|&p| p == 40) && v.iter().all(|&p| p == 200));
+        assert!(y.iter().all(|&p| p == 17) && u.iter().all(|&p| p == 40) && v.iter().all(|&p| p == 200), "same aspect ratio: resized planes keep their values");
     }
 
     // What cv2.resize(.., INTER_LINEAR) makes of each plane of a 6 x 4 picture
@@ -2360,31 +2356,25 @@ mod tests {
     }
 
     #[test]
-    fn fit_frame_letterboxes() {
-        let fitted = fit_frame(&tinted(8, 4, 255, 40, 200), 8, 8);
-        assert_eq!((fitted.width, fitted.height, fitted.format), (8, 8, PixelFormat::I420));
-        let (y, u, v) = fitted.i420_planes().unwrap();
-        assert!(y[..16].iter().all(|&p| p == 16));
-        assert!(y[16..48].iter().all(|&p| p == 255));
-        assert!(y[48..].iter().all(|&p| p == 16));
-        // Black bars, so no colour in them, and the picture's colour between
-        for plane in [(u, 40), (v, 200)] {
-            assert_eq!(plane.0.chunks(4).map(|r| r[0]).collect::<Vec<_>>(), [128, plane.1, plane.1, 128]);
-            assert!(plane.0.chunks(4).all(|r| r.iter().all(|&p| p == r[0])));
-        }
-    }
-
-    #[test]
-    fn fit_frame_pillarboxes_narrow_input() {
-        let fitted = fit_frame(&tinted(4, 8, 9, 40, 200), 8, 8);
-        assert_eq!((fitted.width, fitted.height, fitted.format), (8, 8, PixelFormat::I420));
-        let (y, u, v) = fitted.i420_planes().unwrap();
-        for row in y.chunks(8) {
-            assert_eq!(row, [16, 16, 9, 9, 9, 9, 16, 16]);
-        }
-        for (plane, value) in [(u, 40), (v, 200)] {
-            for row in plane.chunks(4) {
-                assert_eq!(row, [128, value, value, 128]);
+    fn fit_frame_fills_unused_space_with_neutral_black_bars() {
+        let letterbox = [16; 16].into_iter().chain([255; 32]).chain([16; 16]).collect::<Vec<_>>();
+        let pillarbox = [16, 16, 9, 9, 9, 9, 16, 16].repeat(8);
+        for (case, input, luma, expected_y) in [
+            ("letterbox", (8, 4), 255, letterbox),
+            ("pillarbox", (4, 8), 9, pillarbox),
+        ] {
+            let fitted = fit_frame(&tinted(input.0, input.1, luma, 40, 200), 8, 8);
+            assert_eq!((fitted.width, fitted.height, fitted.format), (8, 8, PixelFormat::I420), "{case}: output dimensions and format");
+            let (y, u, v) = fitted.i420_planes().unwrap();
+            assert_eq!(y, expected_y, "{case}: luma");
+            for (channel, plane, value) in [("U", u, 40), ("V", v, 200)] {
+                let pattern = [128, value, value, 128];
+                let expected = if case == "letterbox" {
+                    pattern.map(|v| [v; 4]).concat()
+                } else {
+                    pattern.repeat(4)
+                };
+                assert_eq!(plane, expected, "{case}: {channel} plane");
             }
         }
     }
@@ -2410,36 +2400,25 @@ mod tests {
     }
 
     #[test]
-    fn the_link_is_judged_only_once_frames_have_flowed_for_a_moment_after_start() {
+    fn settling_requires_a_run_of_frames_and_only_judging_the_link_ends_it() {
         let mut clock = Clock(Instant::now());
         let mut settle = Settle::new(clock.0);
-        clock.0 += Duration::from_secs(4); // a slow phone: nothing for a while
-        settle.arrived(clock.0);
-        assert!(!settle.judges(clock.0)); // frames only just started
-        clock.flow(&mut settle, SETTLE_AFTER_FRAMES.as_secs_f32() - 0.1);
-        assert!(!settle.judges(clock.0));
-        clock.flow(&mut settle, 0.1);
-        assert!(!settle.judges(clock.0 - Duration::from_secs(1))); // a window that started while settling doesn't count
-        assert!(settle.judges(clock.0));
-        assert!(settle.since.is_none());
-    }
-
-    #[test]
-    fn settling_is_over_for_a_frame_the_same_moment_it_is_for_a_window_and_asking_ends_nothing() {
-        let mut clock = Clock(Instant::now());
-        let mut settle = Settle::new(clock.0);
-        assert!(!settle.over(clock.0));
+        assert!(!settle.over(clock.0), "no frames yet");
         clock.0 += Duration::from_secs(4);
         settle.arrived(clock.0);
+        assert!(!settle.judges(clock.0), "first frame after a slow start");
         clock.flow(&mut settle, SETTLE_AFTER_FRAMES.as_secs_f32() - 0.1);
-        assert!(!settle.over(clock.0));
+        assert!(!settle.over(clock.0), "still settling just before the threshold");
+        assert!(!settle.judges(clock.0), "the link is not judged just before the threshold");
         clock.flow(&mut settle, 0.1);
-        assert!(settle.over(clock.0));
-        assert!(settle.since.is_some(), "only the window that judges ends it");
-        assert!(settle.judges(clock.0));
-        assert!(settle.over(clock.0));
+        assert!(settle.over(clock.0), "the frames settled at the threshold");
+        assert!(settle.since.is_some(), "checking a frame leaves the settling state");
+        assert!(!settle.judges(clock.0 - Duration::from_secs(1)), "a window that began during settling still does not count");
+        assert!(settle.judges(clock.0), "a window after settling counts");
+        assert!(settle.since.is_none(), "judging the link clears the settling state");
+        assert!(settle.over(clock.0), "the frames remain settled");
         settle.restart(clock.0);
-        assert!(!settle.over(clock.0), "a lens switch starts it again");
+        assert!(!settle.over(clock.0), "switching lenses starts settling again");
     }
 
     #[test]
@@ -2485,14 +2464,6 @@ mod tests {
         endless: Option<u8>,
     }
 
-    struct Stop(Arc<AtomicBool>);
-
-    impl FeedStopper for Stop {
-        fn stop(&self) {
-            self.0.store(true, Ordering::SeqCst);
-        }
-    }
-
     impl VideoFeed for Feed {
         fn read(&mut self) -> Result<Packet, FeedEnd> {
             loop {
@@ -2535,14 +2506,6 @@ mod tests {
         }
         fn is_empty(&self) -> bool {
             true
-        }
-    }
-
-    struct Rgb;
-
-    impl Scaler for Rgb {
-        fn rgb(&mut self, _frame: &Frame, width: u32, height: u32) -> Vec<u8> {
-            vec![0; (width * height * 3) as usize]
         }
     }
 
@@ -2684,12 +2647,6 @@ mod tests {
         start(WorkerSetup { waiting_text, plugin_source, ..setup(opener) }, Arc::new(FakeMedia), &cams, &log)
     }
 
-    fn setup(opener: Opener) -> WorkerSetup {
-        WorkerSetup { label: String::new(), url: "http://phone/v1/video".into(), opener, width: None, height: None, fps: 30,
-                      canvas: (None, None), slot: 0, source_id: "p".into(), hardware_decode: false, hardware_default: false, waiting_text: None, vision: None,
-                      plugin_source: false, steps: Vec::new(), gate: None, idle: None }
-    }
-
     fn start(setup: WorkerSetup, media: Arc<dyn Media>, cams: &Arc<Cams>, log: &Log) -> StreamWorker {
         let log = log.clone();
         let events: Events = Arc::new(move |e| {
@@ -2701,41 +2658,7 @@ mod tests {
         StreamWorker::start(setup, media, Arc::new(FakeOutputs(cams.clone())), slot, events).unwrap()
     }
 
-    /// A FrameSlot without media's: the newest frame and a count. Every other publish lingers for linger once the frame is visible, as a busy machine would.
-    fn telescope_media_free_slot(linger: Duration) -> Arc<dyn FrameSlot> {
-        #[derive(Default)]
-        struct S(Mutex<(Option<Frame>, u64)>, Condvar, Duration);
-        impl FrameSlot for S {
-            fn publish(&self, frame: Frame) -> u64 {
-                let mut st = self.0.lock().unwrap();
-                st.1 += 1;
-                st.0 = Some(frame);
-                self.1.notify_all();
-                let number = st.1;
-                drop(st);
-                if number.is_multiple_of(2) {
-                    std::thread::sleep(self.2);
-                }
-                number
-            }
-            fn published(&self) -> Option<Frame> {
-                self.0.lock().unwrap().0.clone()
-            }
-            fn replace(&self, _frame: Frame, _number: u64) -> bool {
-                false
-            }
-            fn latest(&self) -> Option<(Frame, u64)> {
-                let st = self.0.lock().unwrap();
-                st.0.clone().map(|f| (f, st.1))
-            }
-            fn wait_newer(&self, seen: u64, timeout: Duration) -> bool {
-                let st = self.0.lock().unwrap();
-                self.1.wait_timeout_while(st, timeout, |st| st.1 <= seen).unwrap().0.1 > seen
-            }
-        }
-        Arc::new(S(Mutex::default(), Condvar::new(), linger))
-    }
-
+    #[track_caller]
     fn wait_for(what: impl Fn() -> bool) {
         let until = Instant::now() + Duration::from_secs(5);
         while !what() && Instant::now() < until {
@@ -3479,9 +3402,8 @@ mod tests {
     }
 
     #[test]
-    fn steps_that_hide_things_run_on_the_frame_a_stalled_feed_keeps_sending() {
+    fn hiding_a_stalled_frame_replays_its_steps_and_sends_it_at_once() {
         let (cams, log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
-        // One frame, then nothing for the rest of the test
         let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
         let asked = Arc::new(AtomicBool::new(false));
         let media = WithPipeline(Box::new({
@@ -3490,9 +3412,11 @@ mod tests {
         }));
         let w = start(setup(opener), Arc::new(media), &cams, &log);
         wait_for(|| cams.sent.lock().unwrap().contains(&200));
-        w.set_steps(vec![StagedStep { owner: "privacy".into(), stage: telescope_core::frame::FrameStage::Privacy, step: FrameStep::Cpu(Box::new(Nothing)) }]);
+        assert!(cams.urgent.lock().unwrap().is_empty(), "a frame nothing hid is sent as usual");
+        w.set_steps(privacy_step());
         wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
-        assert!(asked.load(Ordering::SeqCst));
+        assert_eq!(*cams.urgent.lock().unwrap(), [7], "the hidden frame is not thinned out, and only that one");
+        assert!(asked.load(Ordering::SeqCst), "hiding steps ran on the cached frame");
         w.stop();
     }
 
@@ -3513,7 +3437,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stalled_stream_behind_the_panels_hides_its_last_frame_when_its_steps_start_hiding() {
+    fn a_stalled_stream_behind_the_panels_changes_only_when_its_steps_start_hiding() {
         let (cams, log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
         let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
         let cue = Arc::new(AtomicBool::new(false));
@@ -3523,42 +3447,14 @@ mod tests {
         }));
         let w = start(setup(opener), Arc::new(media), &cams, &log);
         wait_for(|| cams.sent.lock().unwrap().contains(&200));
-        // Blur now on the shown stream: this one's steps are the same and no new steps are handed over
-        cue.store(true, Ordering::SeqCst);
-        w.hide_behind();
-        wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
-        w.stop();
-    }
-
-    #[test]
-    fn the_first_frame_after_a_hiding_goes_out_with_send_now_and_the_ones_after_it_do_not() {
-        let (cams, log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
-        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
-        let asked = Arc::new(AtomicBool::new(false));
-        let media = WithPipeline(Box::new({
-            let asked = asked.clone();
-            move || Box::new(HidesWhenAsked(asked.clone()))
-        }));
-        let w = start(setup(opener), Arc::new(media), &cams, &log);
-        wait_for(|| cams.sent.lock().unwrap().contains(&200));
-        assert!(cams.urgent.lock().unwrap().is_empty(), "a frame nothing hid is sent as usual");
-        w.set_steps(privacy_step());
-        wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
-        assert_eq!(*cams.urgent.lock().unwrap(), [7], "the hidden frame is not thinned out, and only that one");
-        w.stop();
-    }
-
-    #[test]
-    fn a_stream_behind_the_panels_with_nothing_to_hide_is_left_alone() {
-        let (cams, log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
-        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
-        let media = WithPipeline(Box::new(|| Box::new(HidesOnCue(Arc::new(AtomicBool::new(false))))));
-        let w = start(setup(opener), Arc::new(media), &cams, &log);
-        wait_for(|| cams.sent.lock().unwrap().contains(&200));
         let (hidings, epoch) = (w.shared.hidings.load(Ordering::SeqCst), w.shared.slot.epoch());
         w.hide_behind();
         assert_eq!(w.shared.hidings.load(Ordering::SeqCst), hidings, "nothing was published in its place");
         assert_eq!(w.shared.slot.epoch(), epoch, "the history a plugin pairing frames reads is kept");
+        // Blur now on the shown stream: this one's steps are the same and no new steps are handed over
+        cue.store(true, Ordering::SeqCst);
+        w.hide_behind();
+        wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
         w.stop();
     }
 
@@ -3638,31 +3534,47 @@ mod tests {
     }
 
     #[test]
-    fn a_new_hand_over_does_not_wait_for_a_replay_stuck_on_the_card_and_its_result_is_never_published() {
-        let (cams, log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
-        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
-        let (runs, done) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicBool::new(false)));
-        let media = WithPipeline(Box::new({
-            let (runs, done) = (runs.clone(), done.clone());
-            move || Box::new(SlowToHide(runs.clone(), done.clone()))
-        }));
-        let w = start(setup(opener), Arc::new(media), &cams, &log);
-        wait_for(|| cams.sent.lock().unwrap().contains(&200));
-        w.set_steps(privacy_step());
-        wait_for(|| cams.sent.lock().unwrap().last() == Some(&7) && runs.load(Ordering::SeqCst) == 1);
-        // The first replay is waiting on the card and holds the pipeline: another cover is handed over
-        let handed = AtomicBool::new(false);
-        std::thread::scope(|scope| {
-            scope.spawn(|| {
-                w.set_steps(privacy_step());
-                handed.store(true, Ordering::SeqCst);
-            });
-            wait_for(|| handed.load(Ordering::SeqCst));
-        });
-        wait_for(|| done.load(Ordering::SeqCst));
-        assert!(!cams.sent.lock().unwrap().contains(&9), "what the first replay made under the old steps was published: {:?}", cams.sent.lock().unwrap());
-        w.stop();
-        assert!(!cams.sent.lock().unwrap().contains(&9));
+    fn a_replay_waiting_on_the_card_is_cancelled_on_hand_over_or_stop() {
+        for hand_over in [true, false] {
+            let (cams, log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
+            let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
+            let (runs, done) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicBool::new(false)));
+            let media = WithPipeline(Box::new({
+                let (runs, done) = (runs.clone(), done.clone());
+                move || Box::new(SlowToHide(runs.clone(), done.clone()))
+            }));
+            let w = start(setup(opener), Arc::new(media), &cams, &log);
+            wait_for(|| cams.sent.lock().unwrap().contains(&200));
+            w.set_steps(privacy_step());
+            if hand_over {
+                wait_for(|| cams.sent.lock().unwrap().last() == Some(&7) && runs.load(Ordering::SeqCst) == 1);
+                // The first replay is waiting on the card and holds the pipeline: another cover is handed over
+                let handed = AtomicBool::new(false);
+                std::thread::scope(|scope| {
+                    scope.spawn(|| {
+                        w.set_steps(privacy_step());
+                        handed.store(true, Ordering::SeqCst);
+                    });
+                    wait_for(|| handed.load(Ordering::SeqCst));
+                });
+                wait_for(|| done.load(Ordering::SeqCst));
+                {
+                    let sent = cams.sent.lock().unwrap();
+                    assert!(!sent.contains(&9), "the first replay under the old steps was published: {sent:?}");
+                }
+                w.stop();
+                assert!(!cams.sent.lock().unwrap().contains(&9), "hand-over: the discarded replay stayed unpublished after stop");
+            } else {
+                wait_for(|| runs.load(Ordering::SeqCst) == 1);
+                w.stop();
+                assert!(done.load(Ordering::SeqCst), "the replay was still running after Stop returned, where the vision state is let go");
+                // One that was waiting for its turn when Stop came does nothing
+                *w.shared.replay.lock().unwrap() = Some(grey(4, 2, 200).into());
+                w.shared.replay_hidden(w.shared.handed.load(Ordering::SeqCst));
+                assert_eq!(runs.load(Ordering::SeqCst), 1, "stop: no replay starts after stop");
+                assert!(!cams.sent.lock().unwrap().contains(&9), "stop: the cancelled replay stayed unpublished");
+            }
+        }
     }
 
     /// Notes which steps a replay did, as the real pipeline does: the same steps again have nothing to hide, until the pipeline is told it can't vouch for them.
@@ -3714,28 +3626,6 @@ mod tests {
         let sent = cams.sent.lock().unwrap().clone();
         let first_dark = sent.iter().position(|v| *v == 7).expect("dark went out");
         assert!(sent[first_dark..].iter().all(|v| *v == 7), "something other than the dark frame went out after it: {sent:?}");
-    }
-
-    #[test]
-    fn stop_waits_for_the_replay_and_nothing_is_replayed_after_it() {
-        let (cams, log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
-        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
-        let (runs, done) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicBool::new(false)));
-        let media = WithPipeline(Box::new({
-            let (runs, done) = (runs.clone(), done.clone());
-            move || Box::new(SlowToHide(runs.clone(), done.clone()))
-        }));
-        let w = start(setup(opener), Arc::new(media), &cams, &log);
-        wait_for(|| cams.sent.lock().unwrap().contains(&200));
-        w.set_steps(privacy_step());
-        wait_for(|| runs.load(Ordering::SeqCst) == 1);
-        w.stop();
-        assert!(done.load(Ordering::SeqCst), "the replay was still running after Stop returned, where the vision state is let go");
-        // One that was waiting for its turn when Stop came does nothing
-        *w.shared.replay.lock().unwrap() = Some(grey(4, 2, 200).into());
-        w.shared.replay_hidden(w.shared.handed.load(Ordering::SeqCst));
-        assert_eq!(runs.load(Ordering::SeqCst), 1);
-        assert!(!cams.sent.lock().unwrap().contains(&9));
     }
 
     /// A slot that counts how often its history was let go of (FrameSlot::forget_history), the rest being the plain one's.
@@ -3882,25 +3772,42 @@ mod tests {
     }
 
     #[test]
-    fn blur_now_on_a_picture_still_on_the_card_never_puts_a_dark_frame_out() {
-        let (cams, _log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::<WorkerEvent>::new())));
-        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
-        let gate = Arc::new(AtomicBool::new(false));
-        let _opens_gate = OpensOnDrop(gate.clone());
-        let media = WithPipeline(Box::new({
-            let gate = gate.clone();
-            move || Box::new(HalvesOnTheCard(gate.clone()))
-        }));
-        let (state, seen) = (Arc::new(Mutex::new(None)), Arc::new(Mutex::new(Vec::new())));
-        let slot: Arc<dyn FrameSlot> = Arc::new(Keeps(state.clone(), seen.clone()));
-        let events: Events = Arc::new(|_| {});
-        let w = StreamWorker::start(setup(opener), Arc::new(media), Arc::new(FakeOutputs(cams.clone())), slot, events).unwrap();
-        wait_for(|| !seen.lock().unwrap().is_empty());
-        w.set_steps(privacy_step());
-        wait_for(|| seen.lock().unwrap().contains(&100));
-        w.stop();
-        let seen = seen.lock().unwrap().clone();
-        assert!(seen.iter().all(|luma| *luma == 255 || *luma >= 100), "a dark frame went out in place of the blurred picture: {seen:?}");
+    fn blur_now_on_the_card_keeps_the_window_responsive_and_the_picture_from_flashing() {
+        for card_backed_up in [false, true] {
+            let cams = Arc::new(Cams::default());
+            let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
+            let gate = Arc::new(AtomicBool::new(false));
+            let _opens_gate = OpensOnDrop(gate.clone());
+            let media = WithPipeline(Box::new({
+                let gate = gate.clone();
+                move || {
+                    if card_backed_up {
+                        Box::new(HalvesOnAStuckCard(gate.clone()))
+                    } else {
+                        Box::new(HalvesOnTheCard(gate.clone()))
+                    }
+                }
+            }));
+            let (state, seen) = (Arc::new(Mutex::new(None)), Arc::new(Mutex::new(Vec::new())));
+            let slot: Arc<dyn FrameSlot> = Arc::new(Keeps(state.clone(), seen.clone()));
+            let events: Events = Arc::new(|_| {});
+            let w = StreamWorker::start(setup(opener), Arc::new(media), Arc::new(FakeOutputs(cams.clone())), slot, events).unwrap();
+            wait_for(|| !seen.lock().unwrap().is_empty());
+            let began = Instant::now();
+            w.set_steps(privacy_step());
+            if card_backed_up {
+                w.hide_behind();
+                assert!(began.elapsed() < Duration::from_secs(2), "backed-up card: the window thread waited");
+                assert!(seen.lock().unwrap().iter().all(|luma| *luma == 255), "backed-up card: a picture went out before it landed");
+                gate.store(true, Ordering::SeqCst);
+            }
+            wait_for(|| seen.lock().unwrap().contains(&100));
+            w.stop();
+            if !card_backed_up {
+                let seen = seen.lock().unwrap().clone();
+                assert!(seen.iter().all(|luma| *luma == 255 || *luma >= 100), "available card: a dark frame went out in place of blur: {seen:?}");
+            }
+        }
     }
 
     /// A picture on the card that doesn't land on any thread until the gate opens (a backed-up card).
@@ -3939,31 +3846,6 @@ mod tests {
         fn is_empty(&self) -> bool {
             false
         }
-    }
-
-    #[test]
-    fn blur_now_doesnt_hold_the_window_thread_while_the_card_is_backed_up() {
-        let (cams, _log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::<WorkerEvent>::new())));
-        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
-        let gate = Arc::new(AtomicBool::new(false));
-        let _opens_gate = OpensOnDrop(gate.clone());
-        let media = WithPipeline(Box::new({
-            let gate = gate.clone();
-            move || Box::new(HalvesOnAStuckCard(gate.clone()))
-        }));
-        let (state, seen) = (Arc::new(Mutex::new(None)), Arc::new(Mutex::new(Vec::new())));
-        let slot: Arc<dyn FrameSlot> = Arc::new(Keeps(state.clone(), seen.clone()));
-        let events: Events = Arc::new(|_| {});
-        let w = StreamWorker::start(setup(opener), Arc::new(media), Arc::new(FakeOutputs(cams.clone())), slot, events).unwrap();
-        wait_for(|| !seen.lock().unwrap().is_empty());
-        let began = Instant::now();
-        w.set_steps(privacy_step());
-        w.hide_behind();
-        assert!(began.elapsed() < Duration::from_secs(2), "the window's thread waited for the card");
-        assert!(seen.lock().unwrap().iter().all(|luma| *luma == 255), "something was put out before the picture landed");
-        gate.store(true, Ordering::SeqCst);
-        wait_for(|| seen.lock().unwrap().contains(&100));
-        w.stop();
     }
 
     /// Makes every picture on the card.
@@ -4278,52 +4160,36 @@ mod tests {
     }
 
     #[test]
-    fn hiding_a_stalled_picture_with_only_its_scaled_copy_in_memory_hides_that_copy_at_once() {
-        let cams = Arc::new(Cams::default());
-        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(10), Step::Pause(Duration::from_secs(30))])]);
-        let (gate, cell) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicU64::new(0)));
-        let _opens_gate = OpensOnDrop(gate.clone());
-        let media = WithPipeline(Box::new({
-            let (gate, cell) = (gate.clone(), cell.clone());
-            move || Box::new(HalvesOnlyScaled(gate.clone(), cell.clone(), true))
-        }));
-        let setup = WorkerSetup { canvas: (Some(4), Some(4)), ..setup(opener) };
-        // A slot that wants no pixels in memory, so the stream doesn't read the whole picture back
-        let slot: Arc<dyn FrameSlot> = Arc::new(Keeps(Arc::new(Mutex::new(None)), Arc::new(Mutex::new(Vec::new()))));
-        let events: Events = Arc::new(|_| {});
-        let w = StreamWorker::start(setup, Arc::new(media), Arc::new(FakeOutputs(cams.clone())), slot, events).unwrap();
-        wait_for(|| cams.sent.lock().unwrap().contains(&200));
-        w.set_steps(privacy_step());
-        // The card is still backed up, so nothing but the scaled copy can be hidden: the camera must not stay on the clear one
-        wait_for(|| cams.sent.lock().unwrap().last() == Some(&100));
-        gate.store(true, Ordering::SeqCst);
-        w.stop();
-    }
-
-    #[test]
-    fn a_stalled_picture_with_nothing_of_it_in_memory_is_not_sent_clear_again_while_its_hiding_waits_for_the_card() {
-        let cams = Arc::new(Cams::default());
-        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(10), Step::Pause(Duration::from_secs(30))])]);
-        let (gate, cell) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicU64::new(0)));
-        let _opens_gate = OpensOnDrop(gate.clone());
-        let media = WithPipeline(Box::new({
-            let (gate, cell) = (gate.clone(), cell.clone());
-            move || Box::new(HalvesOnlyScaled(gate.clone(), cell.clone(), false))
-        }));
-        let setup = WorkerSetup { canvas: (Some(4), Some(4)), ..setup(opener) };
-        let slot: Arc<dyn FrameSlot> = Arc::new(Keeps(Arc::new(Mutex::new(None)), Arc::new(Mutex::new(Vec::new()))));
-        let events: Events = Arc::new(|_| {});
-        let w = StreamWorker::start(setup, Arc::new(media), Arc::new(FakeOutputs(cams.clone())), slot, events).unwrap();
-        wait_for(|| cams.sent.lock().unwrap().contains(&200));
-        w.set_steps(privacy_step());
-        // Neither the whole picture nor the scaled copy is in memory and the card is backed up: nothing is sent, not even the picture it has again, for many resend periods
-        std::thread::sleep(Duration::from_millis(100));
-        let before = cams.sent.lock().unwrap().len();
-        std::thread::sleep(Duration::from_millis(500));
-        assert_eq!(cams.sent.lock().unwrap().len(), before, "the clear picture went to the camera again before its hiding was ready");
-        gate.store(true, Ordering::SeqCst);
-        wait_for(|| cams.sent.lock().unwrap().last() == Some(&100));
-        w.stop();
+    fn hiding_a_stalled_card_picture_uses_a_scaled_copy_or_waits_without_resending() {
+        for cached in [true, false] {
+            let cams = Arc::new(Cams::default());
+            let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(10), Step::Pause(Duration::from_secs(30))])]);
+            let (gate, cell) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicU64::new(0)));
+            let _opens_gate = OpensOnDrop(gate.clone());
+            let media = WithPipeline(Box::new({
+                let (gate, cell) = (gate.clone(), cell.clone());
+                move || Box::new(HalvesOnlyScaled(gate.clone(), cell.clone(), cached))
+            }));
+            let setup = WorkerSetup { canvas: (Some(4), Some(4)), ..setup(opener) };
+            // A slot that wants no pixels in memory, so the stream doesn't read the whole picture back
+            let slot: Arc<dyn FrameSlot> = Arc::new(Keeps(Arc::new(Mutex::new(None)), Arc::new(Mutex::new(Vec::new()))));
+            let events: Events = Arc::new(|_| {});
+            let w = StreamWorker::start(setup, Arc::new(media), Arc::new(FakeOutputs(cams.clone())), slot, events).unwrap();
+            wait_for(|| cams.sent.lock().unwrap().contains(&200));
+            w.set_steps(privacy_step());
+            if cached {
+                wait_for(|| cams.sent.lock().unwrap().last() == Some(&100));
+                gate.store(true, Ordering::SeqCst);
+            } else {
+                std::thread::sleep(Duration::from_millis(100));
+                let before = cams.sent.lock().unwrap().len();
+                std::thread::sleep(Duration::from_millis(500));
+                assert_eq!(cams.sent.lock().unwrap().len(), before, "no scaled copy: a clear picture went out while hiding waited for the card");
+                gate.store(true, Ordering::SeqCst);
+                wait_for(|| cams.sent.lock().unwrap().last() == Some(&100));
+            }
+            w.stop();
+        }
     }
 
     /// Every other picture on the card (one the card fits to the camera) and the rest in memory at another size, as when the balance moves steps.
@@ -4883,20 +4749,6 @@ mod tests {
             Box::new(Stop(self.0.clone()))
         }
         fn hardware(&self) -> bool {
-            false
-        }
-    }
-
-    /// Steps that take this many ms a picture.
-    struct SlowStep(u64);
-
-    impl FramePipeline for SlowStep {
-        fn set_steps(&mut self, _steps: Vec<StagedStep>) {}
-        fn process(&mut self, frame: Frame, _ctx: &dyn FrameContext) -> Frame {
-            std::thread::sleep(Duration::from_millis(self.0));
-            frame
-        }
-        fn is_empty(&self) -> bool {
             false
         }
     }
@@ -5612,47 +5464,43 @@ mod tests {
     }
 
     #[test]
-    fn a_camera_opened_while_paused_with_hiding_on_never_gets_a_clear_frame() {
-        let gate = Arc::new(crate::idle::IdleGate::after(0));
-        let (w, cams, made, _) = idle_hiding(endless_clear(), privacy_step(), gate.clone());
-        wait_for(|| made.load(Ordering::SeqCst) >= 3);
-        gate.watched(false);
-        std::thread::sleep(Duration::from_millis(100));
-        let held = made.load(Ordering::SeqCst);
-        std::thread::sleep(Duration::from_millis(200));
-        assert_eq!(made.load(Ordering::SeqCst), held, "paused");
-        let from = cams.sent.lock().unwrap().len();
-        assert!(from > 0, "the camera kept sending the cached picture");
-        gate.watched(true);
-        wait_for(|| made.load(Ordering::SeqCst) > held);
-        std::thread::sleep(Duration::from_millis(100));
-        let sent = cams.sent.lock().unwrap().clone();
-        assert!(sent.len() > from);
-        assert!(sent.iter().all(|v| *v == 7), "a clear frame went out: {sent:?}");
-        w.stop();
-    }
-
-    #[test]
-    fn hiding_handed_over_while_paused_covers_the_cached_frame_before_and_after_the_camera_opens() {
-        let gate = Arc::new(crate::idle::IdleGate::after(0));
-        let (w, cams, made, _) = idle_hiding(endless_clear(), Vec::new(), gate.clone());
-        wait_for(|| cams.sent.lock().unwrap().contains(&200));
-        gate.watched(false);
-        std::thread::sleep(Duration::from_millis(100));
-        let held = made.load(Ordering::SeqCst);
-        *w.shared.next_steps.lock().unwrap() = Some((privacy_step(), 0));
-        w.shared.hide_cached();
-        wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
-        let from = cams.sent.lock().unwrap().len();
-        std::thread::sleep(Duration::from_millis(100));
-        assert_eq!(made.load(Ordering::SeqCst), held, "still paused");
-        gate.watched(true);
-        wait_for(|| made.load(Ordering::SeqCst) > held);
-        std::thread::sleep(Duration::from_millis(100));
-        let sent = cams.sent.lock().unwrap().clone();
-        assert!(sent.len() > from);
-        assert!(sent[from.saturating_sub(1)..].iter().all(|v| *v == 7), "a clear frame went out after the hand-over: {sent:?}");
-        w.stop();
+    fn hiding_covers_the_camera_while_paused_and_after_resume() {
+        for hiding_at_start in [true, false] {
+            let case = if hiding_at_start { "hiding from start" } else { "hiding begins while paused" };
+            let gate = Arc::new(crate::idle::IdleGate::after(0));
+            let steps = if hiding_at_start { privacy_step() } else { Vec::new() };
+            let (w, cams, made, _) = idle_hiding(endless_clear(), steps, gate.clone());
+            if hiding_at_start {
+                wait_for(|| made.load(Ordering::SeqCst) >= 3);
+            } else {
+                wait_for(|| cams.sent.lock().unwrap().contains(&200));
+            }
+            gate.watched(false);
+            std::thread::sleep(Duration::from_millis(100));
+            let held = made.load(Ordering::SeqCst);
+            let from = if hiding_at_start {
+                std::thread::sleep(Duration::from_millis(200));
+                let from = cams.sent.lock().unwrap().len();
+                assert!(from > 0, "{case}: the camera kept sending the cached picture");
+                from
+            } else {
+                *w.shared.next_steps.lock().unwrap() = Some((privacy_step(), 0));
+                w.shared.hide_cached();
+                wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
+                let from = cams.sent.lock().unwrap().len();
+                std::thread::sleep(Duration::from_millis(100));
+                from
+            };
+            assert_eq!(made.load(Ordering::SeqCst), held, "{case}: still paused");
+            gate.watched(true);
+            wait_for(|| made.load(Ordering::SeqCst) > held);
+            std::thread::sleep(Duration::from_millis(100));
+            let sent = cams.sent.lock().unwrap().clone();
+            assert!(sent.len() > from, "{case}: the camera sent another frame on resume");
+            let first_hidden = if hiding_at_start { 0 } else { from.saturating_sub(1) };
+            assert!(sent[first_hidden..].iter().all(|v| *v == 7), "{case}: a clear frame went out: {sent:?}");
+            w.stop();
+        }
     }
 
     type Queue = Arc<Mutex<VecDeque<Option<u8>>>>;
@@ -5705,17 +5553,11 @@ mod tests {
     }
 
     #[test]
-    fn a_frame_that_comes_with_a_reconnect_during_a_pause_does_not_go_through_the_steps() {
-        let (w, cams, made, forgotten, _second, _gate, held) = reconnected_while_paused();
+    fn a_reconnect_while_paused_keeps_the_hidden_picture_and_forgets_history_on_resume() {
+        let (w, cams, made, forgotten, second, gate, held) = reconnected_while_paused();
         assert_eq!(made.load(Ordering::SeqCst), held, "the reconnect's first frame ran the steps while they were paused");
-        assert_eq!(forgotten.load(Ordering::SeqCst), 0);
+        assert_eq!(forgotten.load(Ordering::SeqCst), 0, "history is held while paused");
         assert!(cams.sent.lock().unwrap().iter().all(|v| *v == 7), "the cached picture stays out, hidden");
-        w.stop();
-    }
-
-    #[test]
-    fn the_first_frame_made_after_a_reconnect_during_a_pause_has_the_history_forgotten_already() {
-        let (w, _cams, made, forgotten, second, gate, held) = reconnected_while_paused();
         gate.watched(true);
         // One frame at a time: the first one the steps see must already find the history gone
         hand_out(&second, Some(200));
@@ -5725,6 +5567,7 @@ mod tests {
         wait_for(|| made.load(Ordering::SeqCst) > held + 1);
         assert_eq!(forgotten.load(Ordering::SeqCst), 1, "what the steps kept from before the gap is dropped, once");
         w.stop();
+
     }
 
     #[test]
@@ -6114,37 +5957,30 @@ mod tests {
     }
 
     #[test]
-    fn a_30_fps_source_with_jitter_loses_no_frames() {
-        // About 33 ms apart, each gap off by up to 10 ms either way, so the mean rate is the camera's
+    fn a_30_fps_source_with_jitter_or_short_bursts_keeps_up() {
         let mut x: u32 = 12345;
-        let gaps: Vec<u64> = (0..90).map(|_| { x = x.wrapping_mul(1664525).wrapping_add(1013904223); 23 + ((x >> 16) % 21) as u64 }).collect();
-        let (received, delivered, paced) = run_with_gaps("jitter-test", &gaps);
-        assert_eq!(received, 90);
-        assert_eq!(delivered + paced, 90, "every frame went out or was counted as skipped");
-        assert_eq!(paced, 0, "jitter alone dropped {paced} of 90 frames");
-    }
-
-    #[test]
-    fn a_30_fps_source_that_delivers_in_pairs_loses_no_frames() {
-        // Two frames 4 ms apart, then 62 ms: still 30 fps in all, as a source that hands frames over in bursts does
-        let gaps: Vec<u64> = (0..90).map(|i| if i % 2 == 0 { 4 } else { 62 }).collect();
-        let (received, delivered, paced) = run_with_gaps("pairs-test", &gaps);
-        assert_eq!(received, 90);
-        assert_eq!(delivered + paced, 90);
-        assert_eq!(paced, 0, "a pair lost a frame");
-    }
-
-    #[test]
-    fn a_30_fps_source_that_hands_frames_over_in_bursts_loses_none_it_has_time_for() {
-        // Five frames 8 ms apart, then 120 ms: 30 fps in all, as a source that delivers in clumps does, and every frame fits before the next clump
-        let five: Vec<u64> = (0..90).map(|i| if i % 5 == 4 { 120 } else { 8 }).collect();
-        let (received, delivered, paced) = run_with_gaps_unstalled("five-test", &five);
-        assert_eq!((received, delivered + paced), (90, 90), "every frame went out or was counted as skipped");
-        // Windows timers tick every 15.6 ms and CI runners stall too, so the camera can fall behind a clump of five and skip some
-        assert!(if cfg!(windows) { paced <= 9 } else { paced == 0 }, "a clump of five dropped {paced} of 90 frames");
-        // Three 4 ms apart, then 92 ms
-        let three: Vec<u64> = (0..90).map(|i| if i % 3 == 2 { 92 } else { 4 }).collect();
-        assert_eq!(run_with_gaps_unstalled("three-test", &three), (90, 90, 0));
+        let jitter: Vec<_> = (0..90).map(|_| {
+            x = x.wrapping_mul(1664525).wrapping_add(1013904223);
+            23 + ((x >> 16) % 21) as u64
+        }).collect();
+        let pairs = [4, 62].repeat(45);
+        let three = [4, 4, 92].repeat(30);
+        let five = [8, 8, 8, 8, 120].repeat(18);
+        for (case, gaps, retry_stalls, max_drops) in [
+            ("jitter-test", jitter, false, 0),
+            ("pairs-test", pairs, false, 0),
+            ("three-test", three, true, 0),
+            ("five-test", five, true, if cfg!(windows) { 9 } else { 0 }),
+        ] {
+            let (received, delivered, paced) = if retry_stalls {
+                run_with_gaps_unstalled(case, &gaps)
+            } else {
+                run_with_gaps(case, &gaps)
+            };
+            assert_eq!(received, 90, "{case}: all frames arrived");
+            assert_eq!(delivered + paced, 90, "{case}: every frame was sent or counted as skipped");
+            assert!(paced <= max_drops, "{case}: dropped {paced} of 90 frames, limit {max_drops}");
+        }
     }
 
     #[test]
@@ -6254,18 +6090,31 @@ mod tests {
         }
     }
 
-    /// Decoders from the first, steps from the second.
-    struct GatedMedia(Arc<Busy>, Option<Arc<Gate>>);
+    struct Timed(u64);
+
+    impl Decoder for Timed {
+        fn decode(&mut self, packet: &Packet) -> Decoded {
+            std::thread::sleep(Duration::from_millis(self.0));
+            let mut frame = grey(4, 2, 1);
+            frame.time_ns = packet.time_ns;
+            Decoded { newest: Some(frame), count: 1 }
+        }
+        fn hardware(&self) -> bool {
+            false
+        }
+    }
+
+    struct GatedMedia(Option<Arc<Gate>>);
 
     impl Media for GatedMedia {
         fn decoder(&self, _codec: Codec, _options: &DecodeOptions) -> Result<Box<dyn Decoder>, String> {
-            Ok(if self.1.is_some() { Box::new(Timed(0, self.0.clone())) as Box<dyn Decoder> } else { Box::new(Uneven) })
+            Ok(if self.0.is_some() { Box::new(Timed(0)) as Box<dyn Decoder> } else { Box::new(Uneven) })
         }
         fn scaler(&self) -> Box<dyn Scaler> {
             FakeMedia.scaler()
         }
         fn pipeline(&self) -> Result<Box<dyn FramePipeline>, String> {
-            Ok(match &self.1 {
+            Ok(match &self.0 {
                 Some(gate) => Box::new(Held(gate.clone())),
                 None => Box::new(Pass),
             })
@@ -6294,15 +6143,15 @@ mod tests {
         let steps: Vec<Step> = (0..20u8).map(Step::Frame).collect();
         let (opener, _opens) = scripted(vec![Some(steps)]);
         let opener2 = opener.clone();
-        let (busy, gate) = (Arc::new(Busy::default()), Arc::new(Gate::default()));
+        let gate = Arc::new(Gate::default());
         let _opens = GateOpener(gate.clone());
         // One decoder of the source's own, so no picture can pass another
         let own: Opener = Arc::new(move |stop| {
             let opened = opener2(stop)?;
-            Ok(Opened { own_decoder: Some(Box::new(Timed(2, busy.clone()))), ..opened })
+            Ok(Opened { own_decoder: Some(Box::new(Timed(2))), ..opened })
         });
         let (cams, log) = (Arc::new(Cams::default()), Log::default());
-        let w = start(setup(own), Arc::new(GatedMedia(Arc::default(), Some(gate.clone()))), &cams, &log);
+        let w = start(setup(own), Arc::new(GatedMedia(Some(gate.clone()))), &cams, &log);
         wait_for(|| w.shared.frames_arrived.load(Ordering::SeqCst) == 20);
         wait_for(|| w.shared.frames_shed.load(Ordering::SeqCst) >= 1);
         gate.open();
@@ -6315,7 +6164,7 @@ mod tests {
     fn two_decoders_finishing_out_of_order_never_put_an_older_picture_in_front() {
         let opener: Opener = Arc::new(|_| Err("not opened".into()));
         let (cams, log) = (Arc::new(Cams::default()), Log::default());
-        let w = start(setup(opener), Arc::new(GatedMedia(Arc::default(), None)), &cams, &log);
+        let w = start(setup(opener), Arc::new(GatedMedia(None)), &cams, &log);
         w.stop();
         // The worker is stopped, so read_jpegs is called by hand on its state, with two decoders whatever the machine has
         w.shared.stop.store(false, Ordering::SeqCst);
@@ -6440,148 +6289,4 @@ mod tests {
         assert_eq!(sent.iter().filter(|s| s.1.is_none()).count(), 0, "a late picture waited behind a resend: {sent:?}");
     }
 
-    // Timing benches: ignored, run by hand with `cargo test -p telescope-shell --lib timing_bench -- --ignored --nocapture --test-threads 1`.
-
-    /// A feed that waits each gap (ms) in turn and hands over a packet stamped with the moment it came in, then waits to be stopped.
-    struct Stamped {
-        gaps: VecDeque<u64>,
-        stop: Arc<AtomicBool>,
-    }
-
-    impl VideoFeed for Stamped {
-        fn read(&mut self) -> Result<Packet, FeedEnd> {
-            loop {
-                if self.stop.load(Ordering::SeqCst) {
-                    return Err(FeedEnd::Stopped);
-                }
-                match self.gaps.pop_front() {
-                    Some(gap) => {
-                        std::thread::sleep(Duration::from_millis(gap));
-                        return Ok(Packet { data: vec![1], time_ns: telescope_core::time::monotonic_ns() });
-                    }
-                    None => std::thread::sleep(Duration::from_millis(5)),
-                }
-            }
-        }
-        fn stopper(&self) -> Box<dyn FeedStopper> {
-            Box::new(Stop(self.stop.clone()))
-        }
-    }
-
-    /// What the decoders of a bench did: pictures and the time spent decoding them.
-    #[derive(Default)]
-    struct Busy {
-        decodes: AtomicU64,
-        busy_ns: AtomicU64,
-    }
-
-    /// A decoder that takes this many ms a picture; its pictures carry their packet's arrival time.
-    struct Timed(u64, Arc<Busy>);
-
-    impl Decoder for Timed {
-        fn decode(&mut self, packet: &Packet) -> Decoded {
-            let began = Instant::now();
-            std::thread::sleep(Duration::from_millis(self.0));
-            self.1.decodes.fetch_add(1, Ordering::Relaxed);
-            self.1.busy_ns.fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
-            let mut frame = grey(4, 2, 1);
-            frame.time_ns = packet.time_ns;
-            Decoded { newest: Some(frame), count: 1 }
-        }
-        fn hardware(&self) -> bool {
-            false
-        }
-    }
-
-    /// Decoding takes the first number of ms a picture, the frame steps the second.
-    struct TimedMedia(u64, u64, Arc<Busy>);
-
-    impl Media for TimedMedia {
-        fn decoder(&self, _codec: Codec, _options: &DecodeOptions) -> Result<Box<dyn Decoder>, String> {
-            Ok(Box::new(Timed(self.0, self.2.clone())))
-        }
-        fn scaler(&self) -> Box<dyn Scaler> {
-            FakeMedia.scaler()
-        }
-        fn pipeline(&self) -> Result<Box<dyn FramePipeline>, String> {
-            Ok(Box::new(SlowStep(self.1)))
-        }
-    }
-
-    fn percentile(sorted: &[f64], p: f64) -> f64 {
-        if sorted.is_empty() { return 0.0; }
-        sorted[((sorted.len() - 1) as f64 * p).round() as usize]
-    }
-
-    /// What a run of the camera loop put out, after a second of settling: new pictures a second, how long they were old when sent (median, 95th percentile), and the gaps
-    /// between new pictures (median, 95th percentile) in ms.
-    struct Out { fps: f64, age: (f64, f64), gap: (f64, f64) }
-
-    fn measure(cams: &Cams, from: Instant, to: Instant) -> Out {
-        let timeline = cams.timeline.lock().unwrap();
-        let mut last = u64::MAX;
-        let mut fresh: Vec<(Instant, f64)> = Vec::new();
-        for (at, number, age) in timeline.iter() {
-            if *number != last && *at >= from && *at < to {
-                fresh.push((*at, *age));
-            }
-            last = *number;
-        }
-        let mut ages: Vec<f64> = fresh.iter().map(|f| f.1).collect();
-        let mut gaps: Vec<f64> = fresh.windows(2).map(|w| w[1].0.duration_since(w[0].0).as_secs_f64() * 1000.0).collect();
-        ages.sort_by(|a, b| a.total_cmp(b));
-        gaps.sort_by(|a, b| a.total_cmp(b));
-        Out { fps: fresh.len() as f64 / to.duration_since(from).as_secs_f64(), age: (percentile(&ages, 0.5), percentile(&ages, 0.95)), gap: (percentile(&gaps, 0.5), percentile(&gaps, 0.95)) }
-    }
-
-    /// Runs a stream of these gaps (ms) through a decoder and steps costing the given ms and a camera costing send_ms a send, for secs seconds, and reports.
-    fn run_bench(label: &str, own_decoder: bool, decode_ms: u64, steps_ms: u64, send_ms: u64, gaps: Vec<u64>, secs: u64) {
-        let busy = Arc::new(Busy::default());
-        let gaps = Mutex::new(Some(gaps));
-        let b = busy.clone();
-        let opener: Opener = Arc::new(move |_| {
-            let feed = Stamped { gaps: gaps.lock().unwrap().take().unwrap_or_default().into(), stop: Arc::default() };
-            Ok(Opened { codec: Codec::Mjpeg, feed: Box::new(feed), own_decoder: own_decoder.then(|| Box::new(Timed(decode_ms, b.clone())) as Box<dyn Decoder>), clock: None })
-        });
-        let (cams, log) = (Arc::new(Cams::default()), Log::default());
-        cams.send_cost_ms.store(send_ms, Ordering::Relaxed);
-        let w = start(setup(opener), Arc::new(TimedMedia(decode_ms, steps_ms, busy.clone())), &cams, &log);
-        std::thread::sleep(Duration::from_millis(1500));
-        let (from, d0, p0, a0, s0) = (Instant::now(), busy.decodes.load(Ordering::Relaxed), *w.shared.published.lock().unwrap(), w.shared.frames_arrived.load(Ordering::Relaxed), w.shared.frames_shed.load(Ordering::Relaxed));
-        let busy0 = busy.busy_ns.load(Ordering::Relaxed);
-        std::thread::sleep(Duration::from_secs(secs));
-        let to = Instant::now();
-        let wall = to.duration_since(from).as_secs_f64();
-        let decoders = if own_decoder { 1 } else { mjpeg_decoders() };
-        let (decodes, published, arrived, shed) = (busy.decodes.load(Ordering::Relaxed) - d0, *w.shared.published.lock().unwrap() - p0, w.shared.frames_arrived.load(Ordering::Relaxed) - a0, w.shared.frames_shed.load(Ordering::Relaxed) - s0);
-        let occupancy = (busy.busy_ns.load(Ordering::Relaxed) - busy0) as f64 / 1e9 / wall / decoders as f64 * 100.0;
-        let out = measure(&cams, from, to);
-        w.stop();
-        println!("{label}: arrived {:.1}/s, decoded {:.1}/s, published {:.1}/s, shed {:.1}/s, decoder busy {occupancy:.0}% of {decoders}, sent new {:.1}/s, age median {:.1} ms p95 {:.1} ms, gap median {:.1} ms p95 {:.1} ms",
-                 arrived as f64 / wall, decodes as f64 / wall, published as f64 / wall, shed as f64 / wall, out.fps, out.age.0, out.age.1, out.gap.0, out.gap.1);
-    }
-
-    #[test]
-    #[ignore]
-    fn timing_bench_heavy_decoders_and_frame_steps() {
-        // Stage costs typical of 1080p and 4K MJPEG on a desktop (decode, frame steps), a saturating 200 fps source and a 30 fps one
-        for (size, decode, steps) in [("1080p", 8, 6), ("4K", 35, 20), ("4K slow steps", 35, 40)] {
-            for (own, how) in [(true, "one decoder"), (false, "two decoders")] {
-                for (rate, gap) in [("200 fps", 5), ("30 fps", 33)] {
-                    run_bench(&format!("{size}, {how}, {rate}"), own, decode, steps, 0, vec![gap; 10_000 / gap as usize], 4);
-                }
-            }
-        }
-    }
-
-    #[test]
-    #[ignore]
-    fn timing_bench_virtual_camera_pacing() {
-        // 30 fps steadily, and 5 pictures 8 ms apart then 126 ms (30 fps in all), through cameras that take 1, 10, 20 and 30 ms a send
-        for send in [1, 10, 20, 30] {
-            run_bench(&format!("steady 30 fps, send {send} ms"), false, 0, 0, send, vec![33; 300], 6);
-            let clumps: Vec<u64> = (0..300).map(|i| if i % 5 == 4 { 126 } else { 8 }).collect();
-            run_bench(&format!("clumps of five, send {send} ms"), false, 0, 0, send, clumps, 6);
-        }
-    }
 }

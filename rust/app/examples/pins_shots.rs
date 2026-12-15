@@ -1,5 +1,6 @@
-// Pictures of the Stats card and the bottom bar with its pins, new look only, for a look by eye:
-// PIN_SHOTS=dir cargo nextest run -p telescope-app --test pins_shots, each as NAME.png at 2x.
+//! Draw PNGs with `PIN_SHOTS=dir cargo run --locked -p telescope-app --example pins_shots`.
+
+#[path = "../tests/rig/mod.rs"]
 mod rig;
 
 use rig::{Listener, Rig};
@@ -67,7 +68,6 @@ fn stats_card(dir: &Path, name: &str, props: &Json, width: f32) {
     ui.hide().unwrap();
 }
 
-#[test]
 fn stats_card_shots() {
     let Some(dir) = out() else { return };
     let hub = Hub::new();
@@ -137,7 +137,6 @@ fn bar_shot(r: &Rig, dir: &Path, name: &str, width: f32, tall: f32) {
     r.w.ui.window().dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: 1.0 });
 }
 
-#[test]
 fn bar_shots() {
     let Some(dir) = out() else { return };
     let r = rig();
@@ -164,7 +163,6 @@ fn bar_shots() {
     }
 }
 
-#[test]
 fn bar_drag_shot() {
     let Some(dir) = out() else { return };
     use slint::platform::{PointerEventButton, WindowEvent};
@@ -192,4 +190,10 @@ fn bar_drag_shot() {
         r.skip(50);
     }
     bar_shot(&r, &dir, "bar-drag-midway", 1100.0, 40.0);
+}
+
+fn main() {
+    stats_card_shots();
+    bar_shots();
+    bar_drag_shot();
 }

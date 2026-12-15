@@ -45,14 +45,14 @@ mod tests {
     }
 
     #[test]
-    fn two_lists_with_the_same_rows_are_equal() {
-        assert!(equal(&list(&["a", "b"]), &list(&["a", "b"])));
-        assert!(equal(&list(&[]), &list(&[])));
-    }
-
-    #[test]
-    fn a_different_row_or_length_is_not() {
-        assert!(!equal(&list(&["a", "b"]), &list(&["a", "c"])));
-        assert!(!equal(&list(&["a"]), &list(&["a", "b"])));
+    fn slint_lists_are_equal_when_all_their_rows_match() {
+        for (case, left, right, expected) in [
+            ("same rows", &["a", "b"][..], &["a", "b"][..], true),
+            ("empty lists", &[][..], &[][..], true),
+            ("different row", &["a", "b"][..], &["a", "c"][..], false),
+            ("different length", &["a"][..], &["a", "b"][..], false),
+        ] {
+            assert_eq!(equal(&list(left), &list(right)), expected, "{case}");
+        }
     }
 }

@@ -91,27 +91,15 @@ fn results(win: &Settings) -> Vec<String> {
 }
 
 #[test]
-fn a_plugins_own_section_is_searchable_without_doing_anything() {
-    let (_r, win) = opened("search-own-section");
+fn the_search_index_includes_sections_and_visible_rows_once() {
+    let (_r, win) = opened("search-index");
     assert_eq!(names(&win, "glitter"), ["Sparkles", "Max zoom", "Shown thing"], "a card's words find it, then what's under it");
     assert_eq!(names(&win, "magnify"), ["Max zoom"], "a row's own words find only that row");
     assert!(names(&win, "twinkly").contains(&"Sparkles".to_string()), "the section's words");
     assert!(!names(&win, "sparkels").is_empty());
-    settings::forget();
-}
-
-#[test]
-fn a_plugin_row_on_the_plugins_tab_is_one_search_result() {
-    let (_r, win) = opened("search-plugin-row");
     let found: Vec<_> = win.entries().into_iter().filter(|e| e.name == "Sparkly mine").collect();
     assert_eq!(found.len(), 1, "one marker for the row, not one more from its icon column: {:?}", found.iter().map(|e| (&e.tab, e.target)).collect::<Vec<_>>());
-    settings::forget();
-}
-
-#[test]
-fn hidden_rows_arent_offered() {
-    let (_r, win) = opened("search-hidden");
-    assert_eq!(names(&win, "thing"), ["Shown thing"]);
+    assert_eq!(names(&win, "thing"), ["Shown thing"], "hidden rows are excluded");
     settings::forget();
 }
 
@@ -158,7 +146,7 @@ fn opening_a_result_goes_to_its_tab_and_lights_the_setting() {
 }
 
 #[test]
-fn nothing_found_says_so_and_offers_a_way_on() {
+fn the_search_distinguishes_empty_partial_and_full_matches() {
     let (_r, win) = opened("search-nothing");
     typed(&win, "zzzzzz");
     assert!(text(&win, "results-empty").contains("Nothing matches"));
@@ -167,12 +155,7 @@ fn nothing_found_says_so_and_offers_a_way_on() {
     typed(&win, "zoom");
     assert_eq!(text(&win, "results-empty"), "");
     assert!(!results(&win).is_empty());
-    settings::forget();
-}
-
-#[test]
-fn when_no_entry_has_every_word_the_ones_with_some_are_offered_and_say_so() {
-    let (_r, win) = opened("search-partial");
+    cleared(&win);
     assert_eq!(names(&win, "zoom meeting")[..1], ["Max zoom"]);
     typed(&win, "zoom meeting");
     assert_eq!(text(&win, "results-note"), "Nothing matches every word. These match some of the words.");

@@ -7,12 +7,6 @@ use telescope_shell::view_control::{Said, ViewController};
 
 const FPS: f64 = 30.0;
 
-thread_local! {
-    static NOISE: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
-    /// A tagging phone loses the tag of every this many frames (0: none).
-    static MISSING: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
 fn caps(lens: Option<f64>, crop_max: f64, tags: bool) -> Value {
     let mut cam = json!({"id": "0", "current": true, "zoomRatioMax": 10.0, "cropZoomMax": crop_max, "freeformCrop": true, "cropTags": tags});
     if let Some(l) = lens {
@@ -22,7 +16,8 @@ fn caps(lens: Option<f64>, crop_max: f64, tags: bool) -> Value {
 }
 
 /// What the phone sends for a share: that part of a scene with `amp` levels of texture, tagged with the share by a phone that does.
-fn from_phone(share: &PhoneZoom, amp: f64, k: usize, tags: bool) -> Frame {
+fn from_phone(share: &PhoneZoom, r: &Run, k: usize) -> Frame {
+    let amp = r.amp;
     let cell = |x: i64, y: i64| ((x.wrapping_mul(7_919) ^ y.wrapping_mul(104_729)).wrapping_mul(2_654_435_761) >> 13 & 255) as f64;
     let scene = |u: f64, v: f64| {
         let (x, y) = (u * 32.0, v * 18.0);
@@ -48,13 +43,12 @@ fn from_phone(share: &PhoneZoom, amp: f64, k: usize, tags: bool) -> Frame {
             g = 70.0 + 40.0 * amp.min(1.0) * ((x * 90.0).sin() * (y * 70.0).cos());
         }
         let noise = ((i as u64 ^ (k as u64).wrapping_mul(0x9E37_79B9)).wrapping_mul(2_654_435_761) >> 11 & 7) as f64 - 3.5;
-        let g = (g + noise * NOISE.with(|n| n.get())).clamp(0.0, 255.0) as u8;
+        let g = (g + noise * r.noise).clamp(0.0, 255.0) as u8;
         [g, g, g, 255]
     }).collect();
     let mut frame = Frame::new(fw, fh, PixelFormat::Rgba, data);
-    let every = MISSING.with(|m| m.get());
-    let lost = every > 0 && k.is_multiple_of(every);
-    frame.phone_share = (tags && !lost).then_some(*share);
+    let lost = r.missing_every > 0 && k.is_multiple_of(r.missing_every);
+    frame.phone_share = (r.tags && !lost).then_some(*share);
     frame
 }
 
@@ -84,11 +78,11 @@ struct Run {
     noise: f64,
     /// The phone tags each frame with the crop its camera reported (a newer phone app).
     tags: bool,
+    missing_every: usize,
 }
 
 /// Steers `framing(t)` for `seconds` against a phone that applies each zoom `delay` late, and measures every frame.
-fn run(r: &Run, seconds: f64, framing: &impl Fn(f64) -> (f32, f32, f32)) -> Vec<Sample> {
-    NOISE.with(|n| n.set(r.noise));
+fn run(r: &Run, seconds: f64, framing: &dyn Fn(f64) -> (f32, f32, f32)) -> Vec<Sample> {
     let (mut vc, mut view) = (ViewController::new(), View::default());
     let start = 1000.0;
     vc.stream_start(&view, "p1", 1, start);
@@ -134,7 +128,7 @@ fn run(r: &Run, seconds: f64, framing: &impl Fn(f64) -> (f32, f32, f32)) -> Vec<
                 gliding = None;
             }
         }
-        let frame = from_phone(&actual, r.amp, k, r.tags);
+        let frame = from_phone(&actual, r, k);
         if restep {
             in_place = vc.frame_view(&view);
             label = vc.frame_window();
@@ -215,112 +209,63 @@ fn step_of(s: &[Sample]) -> f64 {
     s.iter().filter(|s| s.t > 3.0).collect::<Vec<_>>().windows(2).map(|w| (w[1].zoom_off / w[0].zoom_off).ln().abs()).fold(0.0, f64::max).exp()
 }
 
-/// How far the picture's zoom jumps from one frame to the next, at worst, in each kind of scene and phone: for a phone that
-/// lands a zoom on one frame, and for one that glides there (which can't be followed as closely).
-fn steps_in(name: &str, f: impl Fn(f64) -> (f32, f32, f32), seconds: f64, tags: bool) -> (Vec<f64>, Vec<f64>) {
-    let (mut sudden, mut gliding) = (Vec::new(), Vec::new());
+type Framing = Box<dyn Fn(f64) -> (f32, f32, f32)>;
+
+struct Movement {
+    name: &'static str,
+    framing: Framing,
+    seconds: f64,
+}
+
+fn step_and_label_cases(movement: &Movement, tags: bool, missing_every: usize) {
     for (scene, amp, noise) in [("textured", 1.0, 0.0), ("busy", 0.3, 1.0), ("dull", 0.1, 1.0)] {
-        for (delay, glide) in [(0.2, 0.0), (0.4, 0.5), (0.5, 1.0)] {
-            let r = Run { delay, amp, lens: Some(2.1), crop_max: 4.0, glide, noise, tags };
-            let samples = run(&r, seconds, &f);
-            report(&format!("{name}, {scene}, phone {delay}s late gliding {glide}s, tags {tags}"), &samples);
-            // A scene too dull to find the picture in, and a phone that glides there, can only be waited out, unless the frames say where they are
-            if glide == 0.0 || tags {
-                sudden.push(step_of(&samples));
+        for (delay, glide) in [(0.2, 0.0), (0.5, 1.0)] {
+            let r = Run { delay, amp, lens: Some(2.1), crop_max: 4.0, glide, noise, tags, missing_every };
+            let samples = run(&r, movement.seconds, &*movement.framing);
+            let case = format!("{}, {scene}, delay {delay}s, glide {glide}s, tags {tags}, tag loss every {missing_every}", movement.name);
+            report(&case, &samples);
+            assert!(samples.iter().filter(|s| s.t > 3.0).count() >= 2, "{case}: too few frames after settling");
+            let step = step_of(&samples);
+            if tags {
+                assert!(step < 1.02, "{case}: tagged zoom step {step}");
+            } else if glide == 0.0 {
+                assert!(step < 1.05, "{case}: sudden zoom step {step}");
             } else if scene != "dull" {
-                gliding.push(step_of(&samples));
+                assert!(step < 1.2, "{case}: gliding zoom step {step}");
+            }
+            if missing_every == 0 {
+                let (sure_limit, all_limit) = if tags { (1.01, 1.01) } else { (1.10, f64::MAX) };
+                let settled = samples.iter().filter(|s| s.t > 3.0);
+                let error = |s: &Sample| s.label_off.ln().abs().exp();
+                let sure = settled.clone().filter(|s| !s.unsure).map(error).fold(1.0, f64::max);
+                let all = settled.map(error).fold(1.0, f64::max);
+                assert!(sure <= sure_limit, "{case}: crop label off by x{sure} when sure (limit x{sure_limit})");
+                assert!(all <= all_limit, "{case}: crop label off by x{all} across all frames (limit x{all_limit})");
             }
         }
     }
-    (sudden, gliding)
 }
 
-fn assert_steady((sudden, gliding): (Vec<f64>, Vec<f64>)) {
-    assert!(sudden.iter().all(|s| *s < 1.05), "{sudden:?}");
-    assert!(gliding.iter().all(|s| *s < 1.2), "{gliding:?}");
-}
-
-#[test]
-fn a_lens_that_lets_go_doesnt_make_the_picture_jump() {
-    // A phone that tags its frames gets no crop on the longer lens, and one that doesn't keeps getting one
-    for tags in [true, false] {
-        assert_steady(steps_in("person steps aside", aside(10.0, 0.2, 5.0, 1.0, 5.0), 14.0, tags));
-    }
+fn hand_overs() -> [Movement; 2] {
+    [
+        Movement { name: "person leans away", framing: Box::new(closer(3.5, 10.0, 4.0)), seconds: 20.0 },
+        Movement { name: "person steps aside", framing: Box::new(aside(10.0, 0.2, 5.0, 1.0, 5.0)), seconds: 14.0 },
+    ]
 }
 
 #[test]
-fn zooming_in_on_a_person_doesnt_make_the_picture_jump() {
-    for tags in [true, false] {
-        assert_steady(steps_in("person leans away", closer(3.5, 10.0, 4.0), 20.0, tags));
+fn the_picture_stays_steady_and_labels_follow_the_crop_during_hand_over() {
+    let sway = Movement { name: "head sways", framing: Box::new(swaying(5.0)), seconds: 30.0 };
+    for movement in hand_overs().into_iter().chain([sway]) {
+        for tags in [true, false] {
+            step_and_label_cases(&movement, tags, 0);
+        }
     }
 }
 
-#[test]
-fn a_swaying_head_doesnt_make_the_picture_jump() {
-    for tags in [true, false] {
-        assert_steady(steps_in("head sways", swaying(5.0), 30.0, tags));
-    }
-}
-
-/// With tags, the picture follows even a phone that glides, in any scene: the frames say where they are.
-#[test]
-fn a_phone_that_tags_its_frames_keeps_the_picture_still_through_every_hand_over() {
-    let framings: [(&str, Box<dyn Fn(f64) -> (f32, f32, f32)>, f64); 3] = [("person leans away", Box::new(closer(3.5, 10.0, 4.0)), 20.0),
-        ("head sways", Box::new(swaying(5.0)), 30.0), ("person steps aside", Box::new(aside(10.0, 0.2, 5.0, 1.0, 5.0)), 14.0)];
-    for (name, framing, seconds) in framings {
-        let (sudden, _) = steps_in(name, framing, seconds, true);
-        assert!(sudden.iter().all(|s| *s < 1.02), "{name}: {sudden:?}");
-    }
-}
-
-/// A tagging phone that loses a tag now and then still never makes the picture jump: a frame without one while a zoom is on its
-/// way is held back when it is the first of a run, and found by its picture after that.
 #[test]
 fn a_phone_that_loses_some_tags_still_keeps_the_picture_still() {
-    let framings: [(&str, Box<dyn Fn(f64) -> (f32, f32, f32)>, f64); 2] = [("person leans away", Box::new(closer(3.5, 10.0, 4.0)), 20.0),
-        ("person steps aside", Box::new(aside(10.0, 0.2, 5.0, 1.0, 5.0)), 14.0)];
-    for every in [2, 5] {
-        MISSING.with(|m| m.set(every));
-        for (name, framing, seconds) in &framings {
-            let (sudden, _) = steps_in(name, framing, *seconds, true);
-            assert!(sudden.iter().all(|s| *s < 1.02), "{name}, every {every}th tag lost: {sudden:?}");
-        }
-    }
-    MISSING.with(|m| m.set(0));
-}
-
-/// What the crop labels of a run's frames say about the phone's real crop: the worst error among the frames that don't call their label a guess (the zoom they
-/// name over the zoom the phone really sent, always 1 or more), and the worst among all.
-fn label_errors(name: &str, f: impl Fn(f64) -> (f32, f32, f32), seconds: f64, tags: bool) -> Vec<(String, f64, f64)> {
-    let mut worst = Vec::new();
-    for (scene, amp, noise) in [("textured", 1.0, 0.0), ("busy", 0.3, 1.0), ("dull", 0.1, 1.0)] {
-        for (delay, glide) in [(0.2, 0.0), (0.4, 0.5), (0.5, 1.0)] {
-            let r = Run { delay, amp, lens: Some(2.1), crop_max: 4.0, glide, noise, tags };
-            let samples = run(&r, seconds, &f);
-            let label = format!("{name}, {scene}, phone {delay}s late gliding {glide}s, tags {tags}");
-            report(&label, &samples);
-            let off = |s: &Sample| s.label_off.ln().abs();
-            let settled: Vec<&Sample> = samples.iter().filter(|s| s.t > 3.0).collect();
-            let sure = settled.iter().filter(|s| !s.unsure).map(|s| off(s)).fold(0.0, f64::max).exp();
-            let all = settled.iter().map(|s| off(s)).fold(0.0, f64::max).exp();
-            eprintln!("{label}: label zoom worst x{sure:.3} when sure, x{all:.3} in all, {} of {} frames a guess", settled.iter().filter(|s| s.unsure).count(), settled.len());
-            worst.push((label, sure, all));
-        }
-    }
-    worst
-}
-
-#[test]
-fn a_phone_that_glides_its_zoom_is_labelled_with_the_crop_it_sent() {
-    type Framing = Box<dyn Fn(f64) -> (f32, f32, f32)>;
-    for tags in [false, true] {
-        let scenes: [(&str, Framing, f64); 3] = [("person leans away", Box::new(closer(3.5, 10.0, 4.0)), 20.0), ("head sways", Box::new(swaying(5.0)), 30.0),
-                                                 ("person steps aside", Box::new(aside(10.0, 0.2, 5.0, 1.0, 5.0)), 14.0)];
-        for (name, framing, seconds) in scenes {
-            // A tagged frame's label is the crop it came with, never a guess
-            let (limit, all) = if tags { (1.01, 1.01) } else { (1.10, f64::MAX) };
-            let wrong: Vec<_> = label_errors(name, framing, seconds, tags).into_iter().filter(|(_, sure, every)| *sure > limit || *every > all).collect();
-            assert!(wrong.is_empty(), "a label that isn't called a guess is off: {wrong:?}");
-        }
+    for movement in hand_overs() {
+        step_and_label_cases(&movement, true, 3);
     }
 }

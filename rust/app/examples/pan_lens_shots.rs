@@ -1,4 +1,5 @@
-// Pictures of the pan map with lens outlines, cropped to the map at 3x: PAN_LENS_SHOTS=dir cargo nextest run -p telescope-app --test pan_lens_shots
+//! Draw PNGs with `PAN_LENS_SHOTS=dir cargo run --locked -p telescope-app --example pan_lens_shots`.
+
 use i_slint_backend_testing::ElementHandle;
 use serde_json::{json, Value as Json};
 use slint::platform::{PointerEventButton, WindowEvent};
@@ -76,8 +77,7 @@ fn shoot(dir: &std::path::Path, name: &str, zoom: f64, pan: (f64, f64), lenses: 
     ui.hide().unwrap();
 }
 
-#[test]
-fn pan_lens_shots() {
+fn main() {
     let Ok(dir) = std::env::var("PAN_LENS_SHOTS") else { return };
     let dir = std::path::PathBuf::from(dir);
     std::fs::create_dir_all(&dir).unwrap();

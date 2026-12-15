@@ -1,5 +1,5 @@
-// Pictures of the Transforms card (the zoom and pan map) and the Colour grading card (the wheels), open and closed, in both looks:
-// CARD_SHOTS=dir cargo nextest run -p telescope-app --test map_wheel_shots, each as NAME-new.png and NAME-classic.png at 2x.
+//! Draw PNGs with `CARD_SHOTS=dir cargo run --locked -p telescope-app --example map_wheel_shots`.
+
 use i_slint_backend_testing::ElementHandle;
 use serde_json::{json, Value as Json};
 use slint::ComponentHandle;
@@ -116,7 +116,6 @@ fn zoomed(zoom: f64, pan_x: f64, pan_y: f64) -> Json {
     json!({"active": true, "zoom": zoom, "pan-x": pan_x, "pan-y": pan_y, "pan-enabled": zoom > 1.0, "zoom-text": format!("{zoom:.1}\u{d7}")})
 }
 
-#[test]
 fn map_shots() {
     let Some(dir) = out() else { return };
     let card = card_of(&mut TransformsPlugin::new(), "camera");
@@ -128,7 +127,6 @@ fn map_shots() {
     shoot(&dir, "map-taken", &card, &[json!({"active": true, "zoom": 2.0, "pan-x": 0.3, "pan-y": 0.0, "pan-enabled": false, "zoom-free": false})]);
 }
 
-#[test]
 fn map_held_shots() {
     let Some(dir) = out() else { return };
     let card = card_of(&mut TransformsPlugin::new(), "camera");
@@ -150,7 +148,6 @@ fn graded() -> Json {
     })
 }
 
-#[test]
 fn grading_wheels_shots() {
     let Some(dir) = out() else { return };
     let card = card_of(&mut ColourGradingPlugin::new(), "look");
@@ -161,4 +158,10 @@ fn grading_wheels_shots() {
     let centre = |(x, y, w, h): (f64, f64, f64, f64)| (x + w / 2.0, y + h / 2.0);
     shoot_held(&dir, "wheels-held", "ColourWheel", 1, &card, &[graded()], &[], &centre, false);
     shoot_held(&dir, "wheels-held-fine", "ColourWheel", 1, &card, &[graded()], &[], &centre, true);
+}
+
+fn main() {
+    map_shots();
+    map_held_shots();
+    grading_wheels_shots();
 }

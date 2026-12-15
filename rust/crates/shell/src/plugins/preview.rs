@@ -603,25 +603,22 @@ mod tests {
     }
 
     #[test]
-    fn preview_placeholder_says_waiting_while_a_stream_is_up() {
+    fn the_preview_waits_on_stream_start_or_when_reopened_and_returns_to_idle_on_stop() {
         let (mut p, mut host) = ready();
         host.streaming = true;
         click(&mut p, &mut host, "toggle");
         click(&mut p, &mut host, "toggle");
-        assert_eq!(card(&host)["stage-text"], WAITING_TEXT);
-    }
+        assert_eq!(card(&host)["stage-text"], WAITING_TEXT, "reopened while streaming");
 
-    #[test]
-    fn stream_start_and_stop_swap_the_placeholder() {
         let (mut p, mut host) = ready();
         host.streaming = true;
         let stream = telescope_core::plugin::StreamInfo { url: "http://phone/".into(), source_id: "phone-1".into(), session: 0 };
         p.on_stream_start(&mut host, &stream);
-        assert_eq!(card(&host)["stage-text"], WAITING_TEXT);
+        assert_eq!(card(&host)["stage-text"], WAITING_TEXT, "stream starting");
         host.streaming = false;
         p.on_stream_stop(&mut host);
         let c = card(&host);
-        assert_eq!((c["stage-text"].as_str(), c["has-frame"].as_bool()), (Some(IDLE_TEXT), Some(false)));
+        assert_eq!((c["stage-text"].as_str(), c["has-frame"].as_bool()), (Some(IDLE_TEXT), Some(false)), "stream stopped");
     }
 
     #[test]
@@ -657,35 +654,31 @@ mod tests {
     }
 
     #[test]
-    fn open_and_close_popout_disables_then_restores_toggle() {
-        let (mut p, mut host) = ready();
-        click(&mut p, &mut host, "pop-out");
-        let c = card(&host);
-        assert_eq!((c["showing"].as_bool(), c["popout"].as_bool()), (Some(false), Some(true)));
-        click(&mut p, &mut host, "toggle");
-        assert_eq!(card(&host)["showing"], false, "Hide is disabled while the window is open");
-        click(&mut p, &mut host, "popout-closed");
-        let c = card(&host);
-        assert_eq!((c["showing"].as_bool(), c["popout"].as_bool()), (Some(true), Some(false)), "the card it hid comes back");
-    }
+    fn the_popout_reopens_on_request_and_restores_the_cards_visibility_on_close() {
+        for showing in [true, false] {
+            let (mut p, mut host) = ready();
+            if !showing {
+                click(&mut p, &mut host, "toggle");
+            }
+            click(&mut p, &mut host, "pop-out");
+            if showing {
+                let c = card(&host);
+                assert_eq!((c["showing"].as_bool(), c["popout"].as_bool()), (Some(false), Some(true)), "open with card initially visible");
+                click(&mut p, &mut host, "toggle");
+                assert_eq!(card(&host)["showing"], false, "Hide is disabled while the window is open");
 
-    #[test]
-    fn a_popout_opened_with_the_card_hidden_leaves_it_hidden() {
-        let (mut p, mut host) = ready();
-        click(&mut p, &mut host, "toggle");
-        click(&mut p, &mut host, "pop-out");
-        click(&mut p, &mut host, "popout-closed");
-        assert_eq!(card(&host)["showing"], false);
-    }
-
-    #[test]
-    fn second_popout_request_reuses_visible_window() {
-        let (mut p, mut host) = ready();
-        click(&mut p, &mut host, "pop-out");
-        let before = card(&host)["popout-asks"].as_i64();
-        click(&mut p, &mut host, "pop-out");
-        let c = card(&host);
-        assert_eq!((c["popout"].as_bool(), c["popout-asks"].as_i64()), (Some(true), before.map(|n| n + 1)));
+                let before = card(&host)["popout-asks"].as_i64();
+                click(&mut p, &mut host, "pop-out");
+                let c = card(&host);
+                assert_eq!((c["popout"].as_bool(), c["popout-asks"].as_i64()), (Some(true), before.map(|n| n + 1)), "another request while open");
+            }
+            click(&mut p, &mut host, "popout-closed");
+            let c = card(&host);
+            assert_eq!(c["showing"], showing, "restored visibility after closing the pop-out");
+            if showing {
+                assert_eq!(c["popout"], false, "the card is back in the main window");
+            }
+        }
     }
 
     fn mouse(p: &mut Preview, host: &mut FakeHost, kind: &str, at: (f64, f64)) {
@@ -834,6 +827,11 @@ mod tests {
         assert_eq!(host.scheduled.iter().find(|(_, t)| t == BOXES_HOLD_TIMER).map(|(ms, _)| *ms), Some(1000));
         fire(&mut p, &mut host, BOXES_HOLD_TIMER);
         assert_eq!(card(&host)["boxes-opacity"], 1.0, "the fade starts here");
+        fire(&mut p, &mut host, BOXES_FADE_TIMER);
+        p.on_event(&mut host, &Event::LensBoxes { boxes: boxes(), moved: true });
+        assert_eq!(card(&host)["boxes-opacity"], 1.0, "another move restores full opacity");
+        assert!(!host.is_scheduled(BOXES_FADE_TIMER) && host.is_scheduled(BOXES_HOLD_TIMER), "another move restarts the hold");
+        fire(&mut p, &mut host, BOXES_HOLD_TIMER);
         let mut steps = 0;
         while host.is_scheduled(BOXES_FADE_TIMER) {
             let before = card(&host)["boxes-opacity"].as_f64().unwrap();
@@ -873,17 +871,6 @@ mod tests {
         next.set_config(&json!({})).unwrap();
         next.on_profile_applied(&mut host);
         assert_eq!(card(&host)["smooth-on"], false);
-    }
-
-    #[test]
-    fn another_move_starts_the_moment_over() {
-        let (mut p, mut host) = ready();
-        p.on_event(&mut host, &Event::LensBoxes { boxes: boxes(), moved: true });
-        fire(&mut p, &mut host, BOXES_HOLD_TIMER);
-        fire(&mut p, &mut host, BOXES_FADE_TIMER);
-        p.on_event(&mut host, &Event::LensBoxes { boxes: boxes(), moved: true });
-        assert_eq!(card(&host)["boxes-opacity"], 1.0);
-        assert!(!host.is_scheduled(BOXES_FADE_TIMER) && host.is_scheduled(BOXES_HOLD_TIMER));
     }
 
     #[test]

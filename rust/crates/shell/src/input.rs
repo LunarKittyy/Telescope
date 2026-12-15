@@ -247,37 +247,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_press_ends_on_its_release() {
+    fn a_press_ends_on_release_or_when_the_button_or_window_is_lost() {
         let p = Press::default();
-        assert!(!p.seen(Pointer::Pressed) && p.held());
-        assert!(!p.seen(Pointer::Moved { button_down: None }));
-        assert!(!p.seen(Pointer::Moved { button_down: Some(true) }));
-        assert!(!p.seen(Pointer::Released) && !p.held());
-    }
+        assert!(!p.seen(Pointer::Pressed) && p.held(), "press starts");
+        assert!(!p.seen(Pointer::Moved { button_down: None }), "move without a known button");
+        assert!(!p.seen(Pointer::Moved { button_down: Some(true) }), "move with the button down");
+        assert!(!p.seen(Pointer::Released) && !p.held(), "explicit release");
 
-    #[test]
-    fn a_move_with_no_button_down_ends_a_press() {
-        let p = Press::default();
         p.seen(Pointer::Pressed);
-        assert!(p.seen(Pointer::Moved { button_down: Some(false) }));
-        assert!(!p.held());
-        assert!(!p.seen(Pointer::Moved { button_down: Some(false) }), "once is enough");
-    }
+        assert!(p.seen(Pointer::Moved { button_down: Some(false) }), "move with the button up");
+        assert!(!p.held(), "move with the button up ended the press");
+        assert!(!p.seen(Pointer::Moved { button_down: Some(false) }), "one end is enough");
 
-    #[test]
-    fn leaving_ends_a_press_only_where_it_means_the_press_was_taken() {
-        let p = Press::default();
         p.seen(Pointer::Pressed);
         assert!(!p.seen(Pointer::Left { taken: false }), "a drag past the window's edge carries on");
-        assert!(p.held());
-        assert!(p.seen(Pointer::Left { taken: true }));
-    }
+        assert!(p.held(), "leaving without losing the press");
+        assert!(p.seen(Pointer::Left { taken: true }), "leaving with the press taken");
 
-    #[test]
-    fn losing_the_window_ends_a_press() {
-        let p = Press::default();
-        assert!(!p.seen(Pointer::Unfocused), "nothing to end");
+        assert!(!p.seen(Pointer::Unfocused), "no press to end");
         p.seen(Pointer::Pressed);
-        assert!(p.seen(Pointer::Unfocused));
+        assert!(p.seen(Pointer::Unfocused), "losing focus ends the press");
     }
 }

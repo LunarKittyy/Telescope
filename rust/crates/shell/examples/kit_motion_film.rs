@@ -1,5 +1,6 @@
-// Filmstrips and curves of the kit's motions, for looking at the feel: MOTION_SHOTS=dir cargo nextest run -p telescope-shell --test kit_motion_film
-// With the variable unset every test here passes without drawing anything.
+//! Draw motion filmstrips with `MOTION_SHOTS=dir cargo run --locked -p telescope-shell --example kit_motion_film`.
+
+#[path = "../tests/motion_film/mod.rs"]
 mod motion_film;
 
 use motion_film::*;
@@ -29,7 +30,6 @@ export component T inherits Window {
 }
 "#;
 
-#[test]
 fn shots_of_the_curves() {
     let Some(dir) = shots() else { return };
     let _still = offscreen::freeze_clock();
@@ -70,7 +70,6 @@ export component T inherits Window {
 }
 "#;
 
-#[test]
 fn shots_of_the_switch() {
     let Some(dir) = shots() else { return };
     let _still = offscreen::freeze_clock();
@@ -99,7 +98,6 @@ export component T inherits Window {
 }
 "#;
 
-#[test]
 fn shots_of_the_slider() {
     let Some(dir) = shots() else { return };
     let _still = offscreen::freeze_clock();
@@ -141,7 +139,6 @@ export component T inherits Window {
 }
 "#;
 
-#[test]
 fn shots_of_the_pad_path() {
     let Some(dir) = shots() else { return };
     let _still = offscreen::freeze_clock();
@@ -196,7 +193,6 @@ export component T inherits Window {
 }
 "#;
 
-#[test]
 fn shots_of_a_card_folding() {
     use std::cell::Cell;
     use std::rc::Rc;
@@ -240,7 +236,6 @@ export component T inherits Window {
 }
 "#;
 
-#[test]
 fn shots_of_a_held_bubble() {
     let Some(dir) = shots() else { return };
     let _still = offscreen::freeze_clock();
@@ -251,4 +246,13 @@ fn shots_of_a_held_bubble() {
     release(&ui, 100.0, 146.0);
     frames.extend(film(&ui, (340.0, 200.0), 1.5, 8, |_| {}));
     save(&dir, "bubble-in-and-out.png", &strip(&frames, (0.0, 20.0, 340.0, 180.0), 1.5, 6));
+}
+
+fn main() {
+    shots_of_the_curves();
+    shots_of_the_switch();
+    shots_of_the_slider();
+    shots_of_the_pad_path();
+    shots_of_a_card_folding();
+    shots_of_a_held_bubble();
 }

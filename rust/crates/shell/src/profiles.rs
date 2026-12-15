@@ -217,27 +217,22 @@ mod tests {
     }
 
     #[test]
-    fn the_picked_phone_gets_the_shared_copy_even_without_settings_of_its_own() {
+    fn legacy_shared_settings_reach_the_picked_and_paired_phones_at_migration() {
         let mut cfg = json!({"selected_device": "New", "plugin_configs": {"fun_pack": {"effect": "vhs"}}, "devices": {}});
         spread_shared_settings(&mut cfg, &["fun_pack".into()]);
-        assert_eq!(cfg["devices"]["New"]["plugin_configs"]["fun_pack"], json!({"effect": "vhs"}));
-    }
+        assert_eq!(cfg["devices"]["New"]["plugin_configs"]["fun_pack"], json!({"effect": "vhs"}), "picked but absent from the paired list");
 
-    #[test]
-    fn a_paired_phone_without_settings_gets_the_shared_copy_too() {
         let mut cfg = json!({"selected_device": "A", "plugin_configs": {"fun_pack": {"effect": "vhs"}, "connection": {"phones": [{"id": "A"}, {"id": "P2", "name": "x"}]}}, "devices": {}});
         spread_shared_settings(&mut cfg, &["fun_pack".into()]);
-        assert_eq!(cfg["devices"]["P2"]["plugin_configs"]["fun_pack"], json!({"effect": "vhs"}));
-        assert_eq!(cfg["devices"]["A"]["plugin_configs"]["fun_pack"], json!({"effect": "vhs"}));
-    }
+        for id in ["A", "P2"] {
+            assert_eq!(cfg["devices"][id]["plugin_configs"]["fun_pack"], json!({"effect": "vhs"}), "paired phone {id}");
+        }
 
-    #[test]
-    fn a_phone_paired_after_the_move_starts_without_the_old_copy() {
         let mut cfg = json!({"selected_device": "A", "plugin_configs": {"fun_pack": {"effect": "vhs"}, "connection": {"phones": [{"id": "A"}]}}});
         spread_shared_settings(&mut cfg, &["fun_pack".into()]);
         cfg["plugin_configs"]["connection"]["phones"].as_array_mut().unwrap().push(json!({"id": "Later"}));
-        assert!(!spread_shared_settings(&mut cfg, &["fun_pack".into()]));
-        assert!(cfg["devices"].get("Later").is_none());
+        assert!(!spread_shared_settings(&mut cfg, &["fun_pack".into()]), "migration is complete before the next pairing");
+        assert!(cfg["devices"].get("Later").is_none(), "a phone paired after migration inherits no old settings");
     }
 
     #[test]
@@ -293,27 +288,17 @@ mod tests {
     }
 
     #[test]
-    fn nothing_is_dropped_without_a_list_of_paired_phones_to_go_by() {
+    fn cleanup_preserves_settings_without_a_valid_nonempty_phone_list() {
         let mut cfg = json!({"version": 3, "plugin_configs": {}, "devices": {"a": {}}, "output_slots": {"a": 1}});
         let before = cfg.clone();
         drop_unpaired_phones(&mut cfg);
-        cfg["plugin_configs"]["connection"] = json!({"phones": "damaged"});
-        drop_unpaired_phones(&mut cfg);
-        assert_eq!(cfg["devices"], before["devices"]);
-        assert_eq!(cfg["output_slots"], before["output_slots"]);
-    }
+        for (case, phones) in [("damaged list", json!("damaged")), ("reset list", json!([]))] {
+            cfg["plugin_configs"]["connection"] = json!({"phones": phones});
+            drop_unpaired_phones(&mut cfg);
+            assert_eq!(cfg["devices"], before["devices"], "{case}: settings");
+            assert_eq!(cfg["output_slots"], before["output_slots"], "{case}: virtual cameras");
+        }
 
-    #[test]
-    fn an_empty_list_drops_nothing_because_it_is_what_a_reset_section_looks_like() {
-        let mut cfg = json!({"version": 3, "plugin_configs": {"connection": {"phones": []}}, "devices": {"a": {}}, "output_slots": {"a": 1}});
-        let before = cfg.clone();
-        drop_unpaired_phones(&mut cfg);
-        assert_eq!(cfg["devices"], before["devices"]);
-        assert_eq!(cfg["output_slots"], before["output_slots"]);
-    }
-
-    #[test]
-    fn a_list_with_an_entry_connection_cannot_read_drops_nothing() {
         let bad = [json!({"name": "no id", "token": "t"}), json!("junk"), json!({"id": "", "name": "n", "token": "t"}), json!({"id": 5}),
                    json!({"id": "b"}), json!({"id": "b", "name": "n"}), json!({"id": "b", "name": "n", "token": "t", "ips": "10.0.0.5"})];
         for entry in bad {
@@ -321,8 +306,8 @@ mod tests {
                                  "devices": {"a": {}, "b": {}}, "output_slots": {"b": 1}});
             let before = cfg.clone();
             drop_unpaired_phones(&mut cfg);
-            assert_eq!(cfg["devices"], before["devices"], "{entry}");
-            assert_eq!(cfg["output_slots"], before["output_slots"], "{entry}");
+            assert_eq!(cfg["devices"], before["devices"], "{entry}: settings");
+            assert_eq!(cfg["output_slots"], before["output_slots"], "{entry}: virtual cameras");
         }
     }
 

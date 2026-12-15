@@ -200,38 +200,42 @@ fn a_browser_whose_camera_makes_no_more_is_not_behind() {
 }
 
 #[test]
-fn frames_lost_between_camera_and_computer_are_a_slow_link() {
-    let r = streaming("link-rate");
-    arrives(&r, 12.0, json!({"camera_fps": 30.0}));
-    report_slow(&r);
-    r.until("the note", |r| r.did_hear("panel behind pixel true"));
-    assert_eq!(r.text("net-tone"), "warn");
-    assert_eq!(r.text("fps-tip"), "");
+fn missing_frames_are_a_slow_link_when_the_phone_makes_them_or_cannot_report_its_rate() {
+    for (case, state) in [
+        ("link-rate", Some(json!({"camera_fps": 30.0}))),
+        ("no-rate", None),
+        ("rate-zero", Some(json!({"camera_fps": 0.0}))),
+    ] {
+        let r = streaming(case);
+        if let Some(state) = state {
+            arrives(&r, 12.0, state);
+        } else {
+            *r.worker(0).arrival.lock().unwrap() = 12.0;
+        }
+        report_slow(&r);
+        r.until(case, |r| behind_events(r) == ["true"]);
+        if case == "link-rate" {
+            assert_eq!(r.text("net-tone"), "warn", "{case}: throughput warning");
+            assert_eq!(r.text("fps-tip"), "", "{case}: no camera warning");
+        }
+    }
 }
 
 #[test]
-fn without_the_camera_rate_a_slow_stream_is_behind_as_before() {
-    let r = streaming("no-rate");
-    *r.worker(0).arrival.lock().unwrap() = 12.0; // no answer at all
-    report_slow(&r);
-    r.until("the note", |r| behind_events(r) == ["true"]);
-    drop(r);
-    let r = streaming("rate-zero");
-    arrives(&r, 12.0, json!({"camera_fps": 0.0})); // a phone too old to say
-    report_slow(&r);
-    r.until("the note", |r| behind_events(r) == ["true"]);
-}
-
-#[test]
-fn a_frame_rate_dynamic_lowered_says_so_instead_of_blaming_the_light() {
-    let r = streaming("dynamic-rate");
-    arrives(&r, 15.0, json!({"camera_fps": 15.0, "dynamic_fps": 15}));
-    report_slow(&r);
-    r.until("the tip", |r| !r.text("fps-tip").is_empty());
-    report_slow(&r);
-    assert_eq!(r.text("fps-tip"), "Dynamic lowered the frame rate to 15 fps to keep up with a slow connection.");
-    assert!(behind_events(&r).is_empty());
-    assert_eq!(r.text("net-tone"), "");
+fn a_lowered_frame_rate_names_the_dynamic_or_heat_limit() {
+    for (case, fps, state, tip) in [
+        ("dynamic", 15.0, json!({"camera_fps": 15.0, "dynamic_fps": 15}), "Dynamic lowered the frame rate to 15 fps to keep up with a slow connection."),
+        ("heat", 20.0, json!({"camera_fps": 20.0, "dynamic_fps": 24, "heat_fps": 20}), "The phone got hot and lowered the frame rate to 20 fps."),
+    ] {
+        let r = streaming(case);
+        arrives(&r, fps, state);
+        report_slow(&r);
+        r.until("the tip", |r| !r.text("fps-tip").is_empty());
+        report_slow(&r);
+        assert_eq!(r.text("fps-tip"), tip, "{case}");
+        assert!(behind_events(&r).is_empty(), "{case}: the link kept up");
+        assert_eq!(r.text("net-tone"), "", "{case}");
+    }
 }
 
 #[test]
@@ -244,18 +248,6 @@ fn without_a_dynamic_step_the_camera_is_blamed_as_before() {
         assert!(r.text("fps-tip").contains("Dim light"), "{step}");
         assert_eq!(r.source("pixel").kind.as_phone().unwrap().rates_now().map(|x| x.dynamic), Some(0), "{step}");
     }
-}
-
-#[test]
-fn a_frame_rate_lowered_for_the_heat_says_so() {
-    let r = streaming("heat-rate");
-    arrives(&r, 20.0, json!({"camera_fps": 20.0, "dynamic_fps": 24, "heat_fps": 20}));
-    report_slow(&r);
-    r.until("the tip", |r| !r.text("fps-tip").is_empty());
-    report_slow(&r);
-    assert_eq!(r.text("fps-tip"), "The phone got hot and lowered the frame rate to 20 fps.");
-    assert!(behind_events(&r).is_empty());
-    assert_eq!(r.text("net-tone"), "");
 }
 
 #[test]

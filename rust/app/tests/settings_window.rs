@@ -75,23 +75,16 @@ fn text(win: &Settings, name: &str) -> String {
 }
 
 #[test]
-fn show_tab_switches_and_refuses_one_that_isnt_there() {
-    let (_r, win, _) = opened("settings-show-tab", vec![("one", "general"), ("two", "video")]);
-    assert_eq!(win.current_tab(), "general");
-    assert!(win.show_tab("video"));
-    assert_eq!(win.current_tab(), "video");
-    assert_eq!(text(&win, "page-title"), "Video");
-    assert!(!win.show_tab("audio"));
-    assert_eq!(win.current_tab(), "video");
-    settings::forget();
-}
-
-#[test]
-fn a_section_hears_when_its_tab_comes_on_screen() {
+fn switching_settings_tabs_refreshes_only_the_section_that_becomes_visible() {
     let (r, win, heard) = opened("settings-hears", vec![("one", "general"), ("two", "video")]);
-    assert_eq!(shown(&heard), ["one"], "the one on screen, not the one behind it");
-    win.show_tab("video");
-    assert_eq!(shown(&heard), ["one", "two"]);
+    assert_eq!(win.current_tab(), "general", "initial tab");
+    assert_eq!(shown(&heard), ["one"], "only General has come on screen");
+    assert!(win.show_tab("video"), "Video exists");
+    assert_eq!(win.current_tab(), "video", "after switching");
+    assert_eq!(text(&win, "page-title"), "Video", "visible page title");
+    assert_eq!(shown(&heard), ["one", "two"], "Video has come on screen");
+    assert!(!win.show_tab("audio"), "Audio does not exist in this window");
+    assert_eq!(win.current_tab(), "video", "a missing tab leaves Video open");
     win.show_tab("video");
     assert_eq!(shown(&heard), ["one", "two"], "it was on screen already");
     settings::open(&r.w, "");

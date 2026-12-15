@@ -454,22 +454,10 @@ fn every_window_of_the_shell_has_the_apps_icon() {
     assert!(wide(s.pop_out().get_property("app-icon").unwrap()));
 }
 
-#[test]
-fn the_popout_goes_blank_when_the_stream_stops() {
-    let s = on_air("stage-popout-stop");
-    let p = s.pop_out();
-    s.show(0, grey(64, 36));
-    assert_eq!(p.get_property("has-frame").unwrap(), SValue::Bool(true));
-    s.r.stop(None);
-    s.r.pump();
-    s.r.w.paint_preview();
-    assert_eq!(p.get_property("has-frame").unwrap(), SValue::Bool(false));
-}
-
 // Python scales on the stream thread and signals the UI; here the window pulls the newest frame and scales it as it paints,
 // so the stream keeps its full frame and is never held up by the preview
 #[test]
-fn frames_are_scaled_to_the_view_as_they_are_painted() {
+fn the_preview_scales_frames_and_repaints_a_stalled_frame_after_resize() {
     let s = on_air("stage-scaled");
     let frame = grey(1920, 1080);
     let sent = frame.clone();
@@ -486,20 +474,10 @@ fn frames_are_scaled_to_the_view_as_they_are_painted() {
     s.show(0, grey(1920, 1080));
     let SValue::Image(image) = p.get_property("frame").unwrap() else { panic!("no picture") };
     assert_eq!((image.size().width, image.size().height), (800, 450));
-}
-
-// A stream that stopped sending still gets its last picture redrawn when the window it fills is resized
-#[test]
-fn a_stalled_stream_is_painted_again_at_the_new_size_of_the_popout() {
-    let s = on_air("stage-stalled-resize");
-    let p = s.pop_out();
-    p.window().set_size(slint::PhysicalSize::new(800, 600));
-    s.show(0, grey(1920, 1080));
     let size = |p: &ComponentInstance| match p.get_property("frame").unwrap() {
         SValue::Image(i) => (i.size().width, i.size().height),
         other => panic!("frame is {other:?}"),
     };
-    assert_eq!(size(&p), (800, 450));
     p.window().set_size(slint::PhysicalSize::new(400, 300));
     s.r.w.paint_preview();
     assert_eq!(size(&p), (400, 225), "no new frame came, the same one is drawn for the new size");
@@ -552,26 +530,6 @@ fn a_stalled_stream_whose_last_frame_was_skipped_is_painted_at_the_new_size() {
 }
 
 #[test]
-#[ignore = "bench: cargo test --release -p telescope-app --test preview_stage compare_split_cost -- --ignored --nocapture"]
-fn compare_split_cost() {
-    for (w, h) in [(1920, 1080), (3840, 2160)] {
-        let (before, after) = (grey(w, h), blue(w, h));
-        let before = Frame::new(w, h, PixelFormat::I420, before.data.iter().step_by(4).copied().chain(std::iter::repeat(128)).take((w * h * 3 / 2) as usize).collect());
-        let t = std::time::Instant::now();
-        for _ in 0..10 {
-            std::hint::black_box(telescope_core::colour::with_split(&before, &after, 0.5));
-        }
-        println!("with_split {w}x{h} I420: {:.2} ms", t.elapsed().as_secs_f64() * 100.0);
-        let (before, after) = (grey(w, h), grey(w, h));
-        let t = std::time::Instant::now();
-        for _ in 0..10 {
-            std::hint::black_box(telescope_core::colour::with_split(&before, &after, 0.5));
-        }
-        println!("with_split {w}x{h} RGBA: {:.2} ms", t.elapsed().as_secs_f64() * 100.0);
-    }
-}
-
-#[test]
 fn card_preview_downscales_large_frame_before_signal() {
     let s = on_air("stage-large");
     s.show(0, grey(1200, 600));
@@ -598,22 +556,17 @@ fn card_preview_copies_small_frame_and_popout_keeps_full_resolution() {
 }
 
 #[test]
-fn a_frame_sized_for_the_view_goes_up_unscaled_and_keeps_its_colours() {
-    let s = on_air("stage-colours");
+fn successive_frames_update_the_preview_and_keep_their_colours() {
+    let s = on_air("stage-frames");
+    assert!(!s.has_frame(), "before the first frame");
+    s.show(0, blue(32, 18));
+    assert!(s.has_frame(), "the first frame clears the placeholder");
+    s.show(0, grey(64, 36));
+    assert_eq!(s.image_size(), (64, 36), "the next frame goes up too");
     s.show(0, blue(320, 180));
     assert_eq!(s.image_size(), (320, 180));
     let (r, g, b) = s.pixel();
     assert!(r < 12 && g < 12 && b > 240, "blue stays blue: {:?}", (r, g, b));
-}
-
-#[test]
-fn on_frame_updates_card_pixmap_and_clears_busy() {
-    let s = on_air("stage-frames");
-    assert!(!s.has_frame());
-    s.show(0, blue(32, 18));
-    assert!(s.has_frame());
-    s.show(0, grey(64, 36));
-    assert_eq!(s.image_size(), (64, 36), "the next frame goes up too");
 }
 
 #[test]
@@ -804,19 +757,6 @@ fn with_mic(name: &str, on: bool) -> Stage {
 }
 
 #[test]
-fn preview_starts_active_and_toggles_off_and_back_on() {
-    let s = stage("stage-toggle");
-    assert!(s.on("showing") && s.element("Hide").is_some());
-    assert!(s.says(IDLE));
-    s.press_button("Hide");
-    assert!(!s.on("showing") && s.element("Hide").is_none());
-    assert!(s.says("Preview hidden"));
-    s.press_button("Show");
-    assert!(s.on("showing") && s.element("Hide").is_some());
-    assert!(s.says(IDLE));
-}
-
-#[test]
 fn the_idle_text_names_the_browser_while_a_browser_source_is_picked() {
     let s = stage("stage-idle");
     let browser = "Not streaming";
@@ -827,26 +767,30 @@ fn the_idle_text_names_the_browser_while_a_browser_source_is_picked() {
 }
 
 #[test]
-fn preview_placeholder_says_waiting_while_a_stream_is_up() {
-    let s = on_air("stage-waiting");
-    s.press_button("Hide");
-    s.press_button("Show");
-    assert!(s.says(WAITING));
-}
-
-#[test]
-fn stream_start_and_stop_swap_the_placeholder() {
+fn the_preview_placeholder_follows_the_stream_and_the_preview_toggle() {
     let s = stage("stage-swap");
+    assert!(s.on("showing") && s.element("Hide").is_some(), "the preview starts visible");
+    assert!(s.says(IDLE), "before streaming");
+    s.press_button("Hide");
+    assert!(!s.on("showing") && s.element("Hide").is_none(), "the preview was hidden");
+    assert!(s.says("Preview hidden"), "the hidden preview's placeholder");
+    s.press_button("Show");
+    assert!(s.on("showing") && s.element("Hide").is_some(), "the preview was restored");
+    assert!(s.says(IDLE), "the restored preview still has no stream");
+
     s.r.start();
     s.r.pump();
-    assert!(s.says(WAITING));
+    assert!(s.says(WAITING), "stream starting");
     s.r.worker(0).says("ok", "Streaming");
     s.r.pump();
+    s.press_button("Hide");
+    s.press_button("Show");
+    assert!(s.says(WAITING), "reopening the preview while streaming still waits for the frame");
     s.show(0, grey(32, 18));
     assert!(s.has_frame() && !s.says(WAITING), "the picture takes its place");
     s.r.stop(None);
     s.r.pump();
-    assert!(s.says(IDLE));
+    assert!(s.says(IDLE), "after stopping");
     assert!(!s.has_frame(), "the last picture goes with it");
 }
 
@@ -916,27 +860,27 @@ fn the_camera_can_only_go_off_with_the_mic_on() {
 }
 
 #[test]
-fn open_and_close_popout_disables_then_restores_toggle() {
-    let s = stage("stage-popout-open");
-    let p = s.pop_out();
-    assert!(!s.on("showing") && s.on("popout"));
-    s.press_button("Show");
-    assert!(!s.on("showing"), "the button is disabled while the window is open");
-    s.close_pop_out(&p);
-    assert!(s.r.w.popout_window().is_none());
-    assert!(s.on("showing") && !s.on("popout"), "the card it hid comes back");
-    s.press_button("Hide");
-    assert!(!s.on("showing"), "and the button works again");
-}
-
-#[test]
-fn a_popout_opened_with_the_card_hidden_leaves_it_hidden() {
-    let s = stage("stage-popout-hidden");
-    s.press_button("Hide");
-    let p = s.pop_out();
-    s.close_pop_out(&p);
-    assert!(s.r.w.popout_window().is_none());
-    assert!(!s.on("showing"));
+fn closing_the_popout_restores_the_card_to_its_previous_visibility() {
+    for showing in [true, false] {
+        let s = stage(if showing { "stage-popout-open" } else { "stage-popout-hidden" });
+        if !showing {
+            s.press_button("Hide");
+        }
+        let p = s.pop_out();
+        if showing {
+            assert!(!s.on("showing") && s.on("popout"), "opening the pop-out hides the visible card");
+            s.press_button("Show");
+            assert!(!s.on("showing"), "the button is disabled while the window is open");
+        }
+        s.close_pop_out(&p);
+        assert!(s.r.w.popout_window().is_none(), "pop-out closed with card initially visible: {showing}");
+        assert_eq!(s.on("showing"), showing, "card visibility after closing the pop-out");
+        if showing {
+            assert!(!s.on("popout"), "the restored card is out of pop-out mode");
+            s.press_button("Hide");
+            assert!(!s.on("showing"), "the button works again");
+        }
+    }
 }
 
 // What's checked here stops at the window: focus_window itself needs a real desktop
@@ -1002,7 +946,7 @@ fn the_pop_out_shows_every_frame_with_smooth_off() {
 }
 
 #[test]
-fn popout_set_frame_and_resize_guards() {
+fn the_popout_fits_the_picture_until_the_stream_stops() {
     let s = on_air("stage-popout-frame");
     let p = s.pop_out();
     p.window().set_size(slint::PhysicalSize::new(640, 400));
@@ -1016,6 +960,8 @@ fn popout_set_frame_and_resize_guards() {
     assert_eq!(p.window().size().height, 362, "within 4 px it stays");
     s.r.stop(None);
     s.r.pump();
+    s.r.w.paint_preview();
+    assert_eq!(p.get_property("has-frame").unwrap(), SValue::Bool(false), "the pop-out clears when the stream stops");
     p.window().set_size(slint::PhysicalSize::new(500, 300));
     s.r.w.paint_preview();
     assert_eq!((p.window().size().width, p.window().size().height), (500, 300), "no picture, no shape to take");

@@ -163,19 +163,14 @@ mod tests {
     }
 
     #[test]
-    fn a_row_that_says_the_same_is_left_alone() {
+    fn only_a_changed_message_revises_its_banner_in_place() {
         let mut view = View::default();
-        assert_eq!(view.sync(&shown(&[("a", "One")])), [Edit::Insert(0)]);
-        assert_eq!(view.sync(&shown(&[("a", "One")])), []);
-    }
-
-    #[test]
-    fn a_new_message_under_the_same_key_is_a_revision_in_the_same_place() {
-        let mut view = View::default();
+        assert_eq!(view.sync(&shown(&[("a", "One")])), [Edit::Insert(0)], "first message");
+        assert_eq!(view.sync(&shown(&[("a", "One")])), [], "same message");
         view.sync(&shown(&[("a", "One"), ("b", "Two")]));
-        assert_eq!(view.sync(&shown(&[("b", "Two"), ("a", "Other")])), [Edit::Set(0)]);
-        assert_eq!((view.rows()[0].key.as_str(), view.rows()[0].rev), ("a", 1));
-        assert_eq!(view.rows()[1].rev, 0);
+        assert_eq!(view.sync(&shown(&[("b", "Two"), ("a", "Other")])), [Edit::Set(0)], "new message under the same key");
+        assert_eq!((view.rows()[0].key.as_str(), view.rows()[0].rev), ("a", 1), "changed banner");
+        assert_eq!(view.rows()[1].rev, 0, "untouched banner");
     }
 
     #[test]

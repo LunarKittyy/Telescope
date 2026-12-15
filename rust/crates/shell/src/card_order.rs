@@ -253,65 +253,43 @@ mod tests {
     }
 
     #[test]
-    fn a_card_moves_down_its_rail() {
-        // at counts the other cards: after b and c, c ends the list
-        assert_eq!(moved(&layout(&["a", "b", "c"], &[]), "a", 0, 2), Some(layout(&["b", "c", "a"], &[])));
-        assert_eq!(moved(&layout(&["a", "b", "c"], &[]), "a", 0, 1), Some(layout(&["b", "a", "c"], &[])));
+    fn cards_move_to_the_requested_rail_and_position() {
+        for (start, name, side, at, expected) in [
+            (layout(&["a", "b", "c"], &[]), "a", 0, 2, layout(&["b", "c", "a"], &[])),
+            (layout(&["a", "b", "c"], &[]), "a", 0, 1, layout(&["b", "a", "c"], &[])),
+            (layout(&["a", "b", "c"], &[]), "c", 0, 0, layout(&["c", "a", "b"], &[])),
+            (layout(&["a", "b", "c"], &[]), "c", 0, 1, layout(&["a", "c", "b"], &[])),
+            (layout(&["a", "b"], &["c", "d"]), "a", 1, 1, layout(&["b"], &["c", "a", "d"])),
+            (layout(&["a", "b"], &["c", "d"]), "d", 0, 0, layout(&["d", "a", "b"], &["c"])),
+            (layout(&["a"], &[]), "a", 1, 0, layout(&[], &["a"])),
+            (layout(&["a", "b"], &[]), "b", 1, 5, layout(&["a"], &["b"])),
+        ] {
+            assert_eq!(moved(&start, name, side, at), Some(expected), "move {name} to rail {side} at {at} from {start:?}");
+        }
     }
 
     #[test]
-    fn a_card_moves_up_its_rail() {
-        assert_eq!(moved(&layout(&["a", "b", "c"], &[]), "c", 0, 0), Some(layout(&["c", "a", "b"], &[])));
-        assert_eq!(moved(&layout(&["a", "b", "c"], &[]), "c", 0, 1), Some(layout(&["a", "c", "b"], &[])));
+    fn drops_at_the_old_position_or_with_an_unknown_card_or_rail_leave_the_order_alone() {
+        for (start, name, side, at) in [
+            (layout(&["a", "b"], &["c"]), "b", 0, 1),
+            (layout(&["a", "b"], &["c"]), "c", 1, 0),
+            (layout(&["a", "b"], &["c"]), "a", 0, 0),
+            (layout(&["a"], &[]), "ghost", 0, 0),
+            (layout(&["a"], &[]), "a", 2, 0),
+        ] {
+            assert_eq!(moved(&start, name, side, at), None, "drop {name} at rail {side} position {at} from {start:?}");
+        }
     }
 
     #[test]
-    fn a_card_moves_into_the_other_rail() {
-        assert_eq!(moved(&layout(&["a", "b"], &["c", "d"]), "a", 1, 1), Some(layout(&["b"], &["c", "a", "d"])));
-        assert_eq!(moved(&layout(&["a", "b"], &["c", "d"]), "d", 0, 0), Some(layout(&["d", "a", "b"], &["c"])));
-    }
-
-    #[test]
-    fn an_empty_rail_takes_a_drop_and_one_can_be_emptied() {
-        assert_eq!(moved(&layout(&["a"], &[]), "a", 1, 0), Some(layout(&[], &["a"])));
-        assert_eq!(moved(&layout(&["a", "b"], &[]), "b", 1, 5), Some(layout(&["a"], &["b"])));
-    }
-
-    #[test]
-    fn a_drop_where_it_was_changes_nothing() {
-        assert_eq!(moved(&layout(&["a", "b"], &["c"]), "b", 0, 1), None);
-        assert_eq!(moved(&layout(&["a", "b"], &["c"]), "c", 1, 0), None);
-        assert_eq!(moved(&layout(&["a", "b"], &["c"]), "a", 0, 0), None);
-    }
-
-    #[test]
-    fn an_unknown_card_or_rail_changes_nothing() {
-        assert_eq!(moved(&layout(&["a"], &[]), "ghost", 0, 0), None);
-        assert_eq!(moved(&layout(&["a"], &[]), "a", 2, 0), None);
-    }
-
-    #[test]
-    fn names_of_plugins_that_are_off_come_back_after_the_card_before_them() {
-        let file = layout(&["a", "off", "b"], &["c", "gone"]);
-        let all = with_absent(layout(&["b", "a"], &["c"]), Some(&file));
-        // off followed a, which is now second on the left; gone followed c
-        assert_eq!(all, layout(&["b", "a", "off"], &["c", "gone"]));
-    }
-
-    #[test]
-    fn an_absent_name_follows_its_card_into_the_other_rail() {
-        let file = layout(&["a", "off"], &["c"]);
-        assert_eq!(with_absent(layout(&["c"], &["a"]), Some(&file)), layout(&["c"], &["a", "off"]));
-    }
-
-    #[test]
-    fn an_absent_name_with_nothing_before_it_goes_to_the_top_of_its_rail_and_several_keep_their_order() {
-        let file = layout(&["x", "y", "a"], &["z"]);
-        assert_eq!(with_absent(layout(&["a", "b"], &["c"]), Some(&file)), layout(&["x", "y", "a", "b"], &["z", "c"]));
-    }
-
-    #[test]
-    fn without_a_file_order_nothing_is_added() {
-        assert_eq!(with_absent(layout(&["a"], &["b"]), None), layout(&["a"], &["b"]));
+    fn switched_off_cards_follow_their_saved_neighbours() {
+        for (shown, file, expected) in [
+            (layout(&["b", "a"], &["c"]), Some(layout(&["a", "off", "b"], &["c", "gone"])), layout(&["b", "a", "off"], &["c", "gone"])),
+            (layout(&["c"], &["a"]), Some(layout(&["a", "off"], &["c"])), layout(&["c"], &["a", "off"])),
+            (layout(&["a", "b"], &["c"]), Some(layout(&["x", "y", "a"], &["z"])), layout(&["x", "y", "a", "b"], &["z", "c"])),
+            (layout(&["a"], &["b"]), None, layout(&["a"], &["b"])),
+        ] {
+            assert_eq!(with_absent(shown.clone(), file.as_ref()), expected, "shown {shown:?}, saved {file:?}");
+        }
     }
 }

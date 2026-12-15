@@ -286,31 +286,15 @@ fn a_start_is_not_started_while_the_last_one_still_finds_the_phone() {
 }
 
 #[test]
-fn a_wake_that_lands_after_the_user_gave_up_is_discarded() {
-    let r = waking("wake-gave-up");
-    r.w.toggle_stream(); // Stop while the phone is still starting
-    r.link.hold_wakes(false);
-    r.until("the wake landed, and the phone was stopped again", |r| stops(r, "pixel") == 2);
-    r.pump();
-    assert_eq!(r.workers_made(), 0);
-    assert!(r.streaming().is_empty());
-}
-
-#[test]
-fn a_wake_that_finishes_after_stop_stops_the_phone_again() {
+fn cancelling_a_wake_stops_the_phone_and_discards_its_late_start() {
     let r = waking("wake-after-stop");
-    r.w.toggle_stream(); // its stop can reach the phone before the wake's start does
-    r.until("the first stop", |r| stops(r, "pixel") == 1);
-    r.link.hold_wakes(false);
-    r.until("the second stop", |r| stops(r, "pixel") == 2);
-}
-
-#[test]
-fn a_cancelled_wake_still_stops_a_phone_that_may_be_mid_start() {
-    let r = waking("wake-cancelled");
     r.w.toggle_stream();
-    r.until("the stop", |r| stops(r, "pixel") == 1);
+    r.until("cancelling sends a stop before the wake returns", |r| stops(r, "pixel") == 1);
     r.link.hold_wakes(false);
+    r.until("the late wake triggers a second stop", |r| stops(r, "pixel") == 2);
+    r.pump();
+    assert_eq!(r.workers_made(), 0, "the cancelled wake must not start a worker");
+    assert!(r.streaming().is_empty(), "the cancelled wake leaves no session");
 }
 
 #[test]
@@ -373,20 +357,13 @@ fn stop_takes_the_phone_s_camera_down_with_it() {
 }
 
 #[test]
-fn stop_leaves_an_idle_phone_alone() {
+fn stopping_an_idle_stream_only_resets_its_status() {
     let r = Rig::new("stop-idle");
-    r.w.with_flow(|flow, host| flow.stop(host, true, None, false));
-    r.pump();
-    assert_eq!(stops(&r, "pixel"), 0);
-}
-
-#[test]
-fn stop_is_safe_when_already_stopped() {
-    let r = Rig::new("stop-twice");
     r.w.set_status("something else", "dim");
     r.w.with_flow(|flow, host| flow.stop(host, true, None, false));
     r.pump();
-    assert_eq!(r.text("status"), "Not streaming");
+    assert_eq!(stops(&r, "pixel"), 0, "the idle phone is untouched");
+    assert_eq!(r.text("status"), "Not streaming", "the idle status is restored");
 }
 
 #[test]
@@ -470,28 +447,22 @@ fn drain_phone_stops_is_bounded() {
 }
 
 #[test]
-fn wake_progress_updates_status_while_waking() {
+fn wake_progress_updates_only_the_current_wake() {
     let r = waking("wake-progress");
-    r.w.phone_report(Report::WakeProgress { source_id: "pixel".into(), wake_id: wake_id(&r), text: "Phone's camera is opening... (3s)".into() });
-    r.pump();
-    assert_eq!(r.text("status"), "Phone's camera is opening... (3s)");
-    r.link.hold_wakes(false);
-}
-
-#[test]
-fn wake_progress_ignores_a_stale_or_cancelled_wake() {
-    let r = waking("wake-progress-stale");
     let id = wake_id(&r);
-    let before = r.text("status");
+    let status = "Phone's camera is opening... (3s)";
+    r.w.phone_report(Report::WakeProgress { source_id: "pixel".into(), wake_id: id, text: status.into() });
+    r.pump();
+    assert_eq!(r.text("status"), status, "current wake");
     r.w.phone_report(Report::WakeProgress { source_id: "pixel".into(), wake_id: id - 1, text: "stale tick".into() });
     r.pump();
-    assert_eq!(r.text("status"), before);
+    assert_eq!(r.text("status"), status, "an older wake leaves the current status alone");
     r.w.toggle_stream();
     r.pump();
     let before = r.text("status");
     r.w.phone_report(Report::WakeProgress { source_id: "pixel".into(), wake_id: wake_id(&r), text: "too late".into() });
     r.pump();
-    assert_eq!(r.text("status"), before);
+    assert_eq!(r.text("status"), before, "a cancelled wake leaves the idle status alone");
     r.link.hold_wakes(false);
 }
 
@@ -504,77 +475,61 @@ fn bus_states(r: &Rig) -> Vec<String> {
 }
 
 #[test]
-fn apply_state_emits_bus_and_calls_plugins() {
-    let r = on_air("state-applied");
+fn phone_state_is_sent_to_the_bus_and_plugins_only_for_valid_reports_on_the_current_session() {
+    let r = on_air("phone-state");
+    r.forget_heard();
     let state = state_with(json!({}));
-    r.phone_says("pixel", state.clone());
-    r.pump();
-    assert_eq!(r.w.state.borrow().streams.phone_state, Some(state.clone()));
-    assert_eq!(r.times_heard(&format!("panel state {state}")), 1);
-    assert_eq!(r.times_heard(&format!("panel bus state {state}")), 1);
-}
-
-#[test]
-fn apply_state_discards_result_for_inactive_session() {
-    let r = on_air("state-stale");
-    r.forget_heard();
     let session_id = r.session_id("pixel") + 1;
-    r.w.phone_report(Report::State { source_id: "pixel".into(), session_id, state: state_with(json!({})) });
+    r.w.phone_report(Report::State { source_id: "pixel".into(), session_id, state: state.clone() });
     r.pump();
-    assert!(phone_states(&r).is_empty() && bus_states(&r).is_empty());
-    assert_eq!(r.w.state.borrow().streams.phone_state, None);
-}
+    assert!(phone_states(&r).is_empty() && bus_states(&r).is_empty(), "inactive session");
+    assert_eq!(r.w.state.borrow().streams.phone_state, None, "inactive session");
 
-#[test]
-fn apply_state_rejects_malformed_non_empty_state() {
-    let r = on_air("state-malformed");
-    r.forget_heard();
-    r.phone_says("pixel", json!({"battery": 50})); // missing every other required field
+    r.phone_says("pixel", json!({"battery": 50}));
     r.pump();
-    assert!(phone_states(&r).is_empty() && bus_states(&r).is_empty());
-    assert_eq!(r.w.state.borrow().streams.phone_state, None);
-    assert!(r.text("status").contains("can't read"), "{}", r.text("status"));
-}
+    assert!(phone_states(&r).is_empty() && bus_states(&r).is_empty(), "malformed state is not sent");
+    assert_eq!(r.w.state.borrow().streams.phone_state, None, "malformed state is not saved");
+    assert!(r.text("status").contains("can't read"), "malformed state: {}", r.text("status"));
 
-#[test]
-fn apply_state_accepts_empty_state() {
-    let r = on_air("state-empty");
     r.forget_heard();
     r.phone_says("pixel", json!({}));
     r.pump();
-    assert_eq!(phone_states(&r), ["panel state {}"]);
-    assert_eq!(bus_states(&r), ["panel bus state {}"]);
-    assert_eq!(r.w.state.borrow().streams.phone_state, Some(json!({})));
+    assert_eq!(phone_states(&r), ["panel state {}"], "empty state reaches plugins");
+    assert_eq!(bus_states(&r), ["panel bus state {}"], "empty state reaches the bus");
+    assert_eq!(r.w.state.borrow().streams.phone_state, Some(json!({})), "empty state is accepted");
+
+    r.phone_says("pixel", state.clone());
+    r.pump();
+    assert_eq!(r.w.state.borrow().streams.phone_state, Some(state.clone()), "valid state is saved");
+    assert_eq!(r.times_heard(&format!("panel state {state}")), 1, "valid state reaches plugins once");
+    assert_eq!(r.times_heard(&format!("panel bus state {state}")), 1, "valid state reaches the bus once");
 }
 
 #[test]
-fn a_critically_hot_phone_says_the_smaller_size_until_it_cools() {
+fn the_heat_banner_tracks_limits_pause_cooling_and_stop() {
     let r = on_air("heat-says");
-    let hot = |fps: u32| state_with(json!({"heat_width": 1280, "heat_height": 720, "heat_fps": fps}));
-    r.phone_says("pixel", hot(15));
+    for (case, limits, text) in [
+        ("smaller and slower", json!({"heat_width": 1280, "heat_height": 720, "heat_fps": 15}), "Streaming at 1280 × 720 and 15 fps until the phone cools down."),
+        ("smaller only", json!({"heat_width": 1280, "heat_height": 720, "heat_fps": 0}), "Streaming at 1280 × 720 until the phone cools down."),
+        ("paused", json!({"heat_paused": true}), "The camera is paused and the picture is frozen until the phone cools down."),
+    ] {
+        r.phone_says("pixel", state_with(limits));
+        r.pump();
+        let banner = r.banner("heat:pixel").unwrap_or_else(|| panic!("{case}: missing heat banner"));
+        assert_eq!(banner["title"], "The phone is very hot", "{case}");
+        assert_eq!(banner["text"], text, "{case}");
+        if case != "smaller and slower" {
+            r.phone_says("pixel", state_with(json!({})));
+            r.pump();
+            assert!(r.banner("heat:pixel").is_none(), "{case}: cooling clears the banner");
+        }
+    }
+    r.phone_says("pixel", state_with(json!({"heat_width": 1280, "heat_height": 720})));
     r.pump();
-    let banner = r.banner("heat:pixel").expect("a banner");
-    assert_eq!(banner["title"], "The phone is very hot");
-    assert_eq!(banner["text"], "Streaming at 1280 × 720 and 15 fps until the phone cools down.");
-    r.phone_says("pixel", hot(0)); // asked for 15 fps or less: only the size dropped
+    assert!(r.banner("heat:pixel").is_some(), "overheating again before stop");
+    r.stop(None);
     r.pump();
-    assert_eq!(r.banner("heat:pixel").unwrap()["text"], "Streaming at 1280 × 720 until the phone cools down.");
-    r.phone_says("pixel", state_with(json!({})));
-    r.pump();
-    assert!(r.banner("heat:pixel").is_none());
-}
-
-#[test]
-fn a_phone_paused_for_heat_says_so_until_it_resumes() {
-    let r = on_air("heat-paused");
-    r.phone_says("pixel", state_with(json!({"heat_paused": true})));
-    r.pump();
-    let banner = r.banner("heat:pixel").expect("a banner");
-    assert_eq!(banner["title"], "The phone is very hot");
-    assert_eq!(banner["text"], "The camera is paused and the picture is frozen until the phone cools down.");
-    r.phone_says("pixel", state_with(json!({})));
-    r.pump();
-    assert!(r.banner("heat:pixel").is_none());
+    assert!(r.banner("heat:pixel").is_none(), "stop clears the banner");
 }
 
 #[test]
@@ -590,17 +545,6 @@ fn heat_that_comes_mid_stream_shows_and_goes_with_the_regular_check() {
     answer(session_id + 1, state_with(json!({}))); // an answer for a stream that's gone changes nothing
     assert!(r.banner("heat:pixel").is_some());
     answer(session_id, state_with(json!({})));
-    assert!(r.banner("heat:pixel").is_none());
-}
-
-#[test]
-fn the_heat_note_goes_when_the_stream_stops() {
-    let r = on_air("heat-stop");
-    r.phone_says("pixel", state_with(json!({"heat_width": 1280, "heat_height": 720})));
-    r.pump();
-    assert!(r.banner("heat:pixel").is_some());
-    r.stop(None);
-    r.pump();
     assert!(r.banner("heat:pixel").is_none());
 }
 

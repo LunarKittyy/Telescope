@@ -1,5 +1,5 @@
-// Pictures for the 12:26 fixes, for a look by eye: FIX_SHOTS=dir cargo nextest run -p telescope-app --test fix0912_shots
-// The Stats card with a hovered row (its star shows, the others' room stays), and the Preview card's button row at a wide and a narrow card.
+//! Draw PNGs with `FIX_SHOTS=dir cargo run --locked -p telescope-app --example fix0912_shots`.
+
 use serde_json::json;
 use slint::platform::WindowEvent;
 use slint::ComponentHandle;
@@ -16,7 +16,6 @@ fn out() -> Option<PathBuf> {
     Some(dir)
 }
 
-#[test]
 fn the_stats_card_with_a_hovered_row() {
     let Some(dir) = out() else { return };
     offscreen::install();
@@ -68,7 +67,6 @@ fn the_stats_card_with_a_hovered_row() {
     }
 }
 
-#[test]
 fn the_preview_buttons_with_smooth_on_and_off_at_two_widths() {
     let Some(dir) = out() else { return };
     offscreen::install();
@@ -94,8 +92,14 @@ fn the_preview_buttons_with_smooth_on_and_off_at_two_widths() {
     }
 }
 
-#[test]
 fn the_specimen_sheet_for_a_look_at_every_segmented() {
     let Some(dir) = out() else { return };
     assert_eq!(telescope_shell::specimen::render(&dir.join("specimen")), Ok(4));
+}
+
+fn main() {
+    // The scene renderer needs to install the offscreen platform before the other captures.
+    the_specimen_sheet_for_a_look_at_every_segmented();
+    the_stats_card_with_a_hovered_row();
+    the_preview_buttons_with_smooth_on_and_off_at_two_widths();
 }

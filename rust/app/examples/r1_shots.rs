@@ -1,5 +1,5 @@
-// Pictures of what round 1 changed, in both looks, for a look by eye:
-// CARD_SHOTS=dir cargo nextest run -p telescope-app --test r1_shots, each as NAME-new.png and NAME-classic.png at 2x.
+//! Draw PNGs with `CARD_SHOTS=dir cargo run --locked -p telescope-app --example r1_shots`.
+
 use i_slint_backend_testing::ElementHandle;
 use serde_json::{json, Value as Json};
 use slint::platform::{PointerEventButton, WindowEvent};
@@ -122,7 +122,6 @@ fn file_card(dir: &Path, name: &str, file: &str, component: &str, props: &str, s
     }
 }
 
-#[test]
 fn transforms_and_grading_shots() {
     let Some(dir) = out() else { return };
     let card = card_of(&mut TransformsPlugin::new(), "camera");
@@ -135,7 +134,6 @@ fn transforms_and_grading_shots() {
     shoot(&dir, "grading-lut", &grading, 406.0, &[json!({"active": true, "on": true, "page": 2})], &nothing);
 }
 
-#[test]
 fn desk_shots() {
     let Some(dir) = out() else { return };
     let card = card_of(&mut DeskPlugin::new(), "camera");
@@ -143,7 +141,6 @@ fn desk_shots() {
     shoot(&dir, "desk", &card, 406.0, &[props], &nothing);
 }
 
-#[test]
 fn chroma_key_picker_shots() {
     let Some(dir) = out() else { return };
     let card = card_of(&mut ChromaKeyPlugin::new(), "look");
@@ -167,7 +164,6 @@ fn chroma_key_picker_shots() {
     shoot(&dir, "chroma-picker-values", &card, 406.0, &[base], &values);
 }
 
-#[test]
 fn file_card_shots() {
     let Some(dir) = out() else { return };
     let missing = "RNNoise is missing from this copy of Telescope. Reinstalling brings it back.";
@@ -201,7 +197,6 @@ fn file_card_shots() {
 }
 
 /// The preview next to a card, the way the main window sets them: the same radius, no line round either, one tone step apart.
-#[test]
 fn preview_beside_a_card_shot() {
     let Some(dir) = out() else { return };
     offscreen::install();
@@ -234,7 +229,6 @@ fn preview_beside_a_card_shot() {
 }
 
 /// A few of the approved tooltips as the kit draws them: a card header, a slider with a hint, a title-only one, a disabled reason.
-#[test]
 fn tooltip_shots() {
     let Some(dir) = out() else { return };
     offscreen::install();
@@ -260,4 +254,13 @@ export component W inherits Window {
         pic.save_png(&dir.join(format!("tips-{}.png", if classic { "classic" } else { "new" }))).unwrap();
         ui.hide().unwrap();
     }
+}
+
+fn main() {
+    transforms_and_grading_shots();
+    desk_shots();
+    chroma_key_picker_shots();
+    file_card_shots();
+    preview_beside_a_card_shot();
+    tooltip_shots();
 }

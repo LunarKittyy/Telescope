@@ -150,25 +150,22 @@ fn shift_with_an_arrow_and_the_page_keys_step_by_a_tenth_of_the_range() {
 }
 
 #[test]
-fn the_keys_stop_at_the_ends_and_say_nothing_when_nothing_moved() {
+fn keys_respect_the_slider_bounds() {
     let ui = rig(&[("start", Value::Number(95.0))]);
     press(&ui, Key::PageUp);
-    assert_eq!((value(&ui), said(&ui).0), (100.0, 1.0));
+    assert_eq!((value(&ui), said(&ui).0), (100.0, 1.0), "PageUp lands at the upper bound");
     press(&ui, Key::PageUp);
     press(&ui, Key::RightArrow);
     assert_eq!((value(&ui), said(&ui).0), (100.0, 1.0), "already at the end");
     let low = rig(&[("start", Value::Number(4.0))]);
     press(&low, Key::PageDown);
-    assert_eq!(value(&low), 0.0);
-}
+    assert_eq!(value(&low), 0.0, "PageDown lands at the lower bound");
 
-#[test]
-fn home_and_end_go_to_the_ends() {
-    let ui = rig(&[("lo", Value::Number(-24.0)), ("hi", Value::Number(24.0)), ("start", Value::Number(3.0))]);
-    press(&ui, Key::End);
-    assert_eq!((value(&ui), said(&ui)), (24.0, (1.0, 1.0, 24.0, 24.0)));
-    press(&ui, Key::Home);
-    assert_eq!((value(&ui), said(&ui)), (-24.0, (2.0, 2.0, -24.0, -24.0)));
+    let bounded = rig(&[("lo", Value::Number(-24.0)), ("hi", Value::Number(24.0)), ("start", Value::Number(3.0))]);
+    press(&bounded, Key::End);
+    assert_eq!((value(&bounded), said(&bounded)), (24.0, (1.0, 1.0, 24.0, 24.0)), "End");
+    press(&bounded, Key::Home);
+    assert_eq!((value(&bounded), said(&bounded)), (-24.0, (2.0, 2.0, -24.0, -24.0)), "Home");
 }
 
 #[test]
@@ -316,34 +313,25 @@ fn wait(ms: u64) {
 }
 
 #[test]
-fn a_key_pressed_while_a_track_click_waits_is_not_overwritten_by_the_click() {
-    let ui = rig(&[("resets", Value::Bool(true))]);
-    // A click on the track away from the handle waits for a possible double-click before it moves anything
-    click(&ui, LogicalPosition::new(30.0, 26.0));
-    press(&ui, Key::Home);
-    assert_eq!(said(&ui).3, 0.0);
-    wait(500);
-    assert_eq!((value(&ui), said(&ui).0), (0.0, 1.0), "the waiting click was dropped, not applied after Home");
-}
-
-#[test]
-fn a_typed_value_also_drops_a_waiting_track_click() {
-    let ui = rig(&[("resets", Value::Bool(true))]);
-    click(&ui, LogicalPosition::new(30.0, 26.0));
-    press(&ui, "\n");
-    type_in(&ui, "72");
-    press(&ui, "\n");
-    wait(500);
-    assert_eq!((value(&ui), said(&ui).0), (72.0, 1.0));
-}
-
-#[test]
-fn a_track_click_that_waits_while_the_slider_is_disabled_moves_nothing() {
-    let ui = rig(&[("resets", Value::Bool(true))]);
-    click(&ui, LogicalPosition::new(30.0, 26.0));
-    ui.set_property("on", Value::Bool(false)).unwrap();
-    wait(500);
-    assert_eq!((value(&ui), said(&ui).0), (50.0, 0.0));
+fn a_waiting_track_click_is_dropped_on_keyboard_input_or_disable() {
+    for (case, expected) in [("Home", (0.0, 1.0)), ("typed value", (72.0, 1.0)), ("disable", (50.0, 0.0))] {
+        let ui = rig(&[("resets", Value::Bool(true))]);
+        click(&ui, LogicalPosition::new(30.0, 26.0));
+        match case {
+            "Home" => {
+                press(&ui, Key::Home);
+                assert_eq!(said(&ui).3, 0.0, "Home reports the new value immediately");
+            }
+            "typed value" => {
+                press(&ui, "\n");
+                type_in(&ui, "72");
+                press(&ui, "\n");
+            }
+            _ => ui.set_property("on", Value::Bool(false)).unwrap(),
+        }
+        wait(500);
+        assert_eq!((value(&ui), said(&ui).0), expected, "{case}: the waiting track click was dropped");
+    }
 }
 
 #[test]

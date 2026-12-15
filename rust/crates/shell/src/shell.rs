@@ -3858,7 +3858,7 @@ mod tests {
     }
 
     #[test]
-    fn the_picture_is_hidden_while_a_step_that_hides_is_in_the_pipeline_and_a_photo_can_ask_to_be_skipped() {
+    fn photo_skips_follow_hiding_at_dispatch() {
         use serde_json::json;
         use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep};
         use telescope_core::host::HostStills;
@@ -3908,7 +3908,7 @@ mod tests {
         let mut s = state();
         s.register(Box::new(Gives("gives", FrameStage::Privacy, Some(Box::new(Step(false)))))).unwrap();
         s.pipeline_steps(None);
-        assert!(s.picture_hidden_for("other"));
+        assert!(s.picture_hidden_for("other"), "the default steps apply before per-stream steps are built");
         // The steps going away lets the picture out again
         s.pipeline_steps(None);
         assert!(!s.picture_hidden_for("other"), "the plugin has no step any more");
@@ -3919,6 +3919,14 @@ mod tests {
         assert!(!hidden.still_skipped(&json!({}), "phone"), "Photos doesn't ask");
         assert!(!hidden.still_skipped(&json!({"skip_if_hidden": false}), "phone"));
         assert!(!plain.still_skipped(&json!({"skip_if_hidden": true}), "phone"));
+        let options = json!({"skip_if_hidden": true});
+        assert!(!plain.still_skipped(&options, "phone"), "when the photo is requested, the stream is clear");
+        let mut plain = plain;
+        plain.set_hiding("wait_screen", None, true);
+        assert!(plain.still_skipped(&options, "phone"), "on dispatch, the new cover hides the stream");
+        plain.set_hiding("wait_screen", None, false);
+        assert!(!plain.still_skipped(&options, "phone"), "the photo can be taken once the cover is lifted");
+
         // And the host's own answer for a stream, asked about it by id or as the panels' one
         let mut hidden = hidden;
         hidden.streams.source_id = Some("phone".into());
@@ -4013,22 +4021,7 @@ mod tests {
     }
 
     #[test]
-    fn a_plugin_that_stops_leaves_no_stream_hidden_behind_it() {
-        use std::sync::atomic::Ordering::SeqCst;
-        let mut s = state();
-        s.register(stub("background", json!({}), true).0).unwrap();
-        let (a, b) = (s.hidden_flag("a"), s.hidden_flag("b"));
-        s.set_hiding("background", Some("a"), true);
-        s.set_hiding("background", Some("b"), true);
-        // Its shutdown only reports on the shown stream, b
-        s.set_hiding("background", Some("b"), false);
-        assert!(a.load(SeqCst));
-        crate::host::Ctx { state: &mut s, me: "background".into() }.release_everything();
-        assert!(!a.load(SeqCst) && !b.load(SeqCst) && !s.picture_hidden_for("a"), "a isn't left hidden by a plugin that's gone");
-    }
-
-    #[test]
-    fn one_streams_hiding_report_never_clears_anothers() {
+    fn hiding_reports_follow_their_streams_and_end_when_the_plugin_stops() {
         use std::sync::atomic::Ordering::SeqCst;
         let mut s = state();
         s.register(stub("background", json!({}), true).0).unwrap();
@@ -4038,7 +4031,8 @@ mod tests {
         s.streams.source_id = Some("a".into());
         s.set_hiding("background", None, true);
         s.set_hiding("blur", None, false);
-        assert!(a.load(SeqCst) && s.picture_hidden_for("a"));
+        assert!(a.load(SeqCst) && s.picture_hidden_for("a"), "first report hides a");
+        assert!(!b.load(SeqCst), "b has not been told about");
         // The panels move to a stream it isn't hiding: its report is about that one
         s.streams.source_id = Some("b".into());
         s.set_hiding("background", None, false);
@@ -4046,54 +4040,31 @@ mod tests {
         assert!(!b.load(SeqCst) && !s.picture_hidden_for("b"), "b is not hidden");
         // One that hides every stream still does, and ends for all of them
         s.set_hiding("blur", None, true);
-        assert!(a.load(SeqCst) && b.load(SeqCst));
+        assert!(a.load(SeqCst) && b.load(SeqCst), "global blur hides both streams");
         s.set_hiding("blur", None, false);
         assert!(a.load(SeqCst) && !b.load(SeqCst), "blur ending leaves a to background");
         // Back on a: what it says there is a's
         s.streams.source_id = Some("a".into());
         s.set_hiding("background", None, true);
         s.set_hiding("background", None, false);
-        assert!(!a.load(SeqCst) && !s.picture_hidden_for("a") && !b.load(SeqCst));
-        // A stream asked about by name is unaffected by the others, too
+        assert!(!a.load(SeqCst) && !s.picture_hidden_for("a") && !b.load(SeqCst), "the shown stream a reports clear");
         s.set_hiding("background", Some("b"), true);
-        assert!(!a.load(SeqCst) && b.load(SeqCst));
-    }
-
-    #[test]
-    fn a_device_local_plugin_speaks_only_for_the_camera_it_was_shown_on() {
-        use std::sync::atomic::Ordering::SeqCst;
-        let mut s = state();
-        s.register(stub("background", json!({}), true).0).unwrap();
-        let (a, b) = (s.hidden_flag("a"), s.hidden_flag("b"));
-        // Both cameras blur: a's report, then the panels move to b, which says the same
+        assert!(!a.load(SeqCst) && b.load(SeqCst), "a named report affects only b");
         s.streams.source_id = Some("a".into());
         s.set_hiding("background", None, true);
-        assert!(a.load(SeqCst) && !b.load(SeqCst), "b has not been told about");
-        s.streams.source_id = Some("b".into());
-        s.set_hiding("background", None, true);
-        assert!(a.load(SeqCst) && b.load(SeqCst));
-        // Back on a, its blur goes off: b keeps its own
-        s.streams.source_id = Some("a".into());
+        assert!(a.load(SeqCst) && b.load(SeqCst), "both cameras report hiding");
         s.set_hiding("background", None, false);
-        assert!(!a.load(SeqCst) && b.load(SeqCst) && s.picture_hidden_for("b"), "b is still blurred");
-        // With no camera shown, the report is everyone's
+        assert!(!a.load(SeqCst) && b.load(SeqCst) && s.picture_hidden_for("b"), "b stays hidden when a reports clear");
         s.streams.source_id = None;
         s.set_hiding("background", None, false);
         s.set_hiding("background", Some("b"), true);
-        assert!(!a.load(SeqCst) && b.load(SeqCst));
-    }
+        assert!(!a.load(SeqCst) && b.load(SeqCst), "with no camera shown, the report is for all cameras");
 
-    #[test]
-    fn a_cover_that_lands_after_the_photo_was_asked_for_is_seen_when_the_window_dispatches_it() {
-        use serde_json::json;
-        let mut s = state();
-        let options = json!({"skip_if_hidden": true});
-        assert!(!s.still_skipped(&options, "phone"));
-        // Nothing has rebuilt the steps since: what the plugin said is what counts
-        s.set_hiding("wait_screen", None, true);
-        assert!(s.still_skipped(&options, "phone"));
-        s.set_hiding("wait_screen", None, false);
-        assert!(!s.still_skipped(&options, "phone"));
+        s.set_hiding("background", Some("a"), true);
+        s.set_hiding("background", Some("b"), false);
+        assert!(a.load(SeqCst), "the plugin's shutdown only reported on b");
+        crate::host::Ctx { state: &mut s, me: "background".into() }.release_everything();
+        assert!(!a.load(SeqCst) && !b.load(SeqCst) && !s.picture_hidden_for("a"), "a isn't left hidden by a plugin that's gone");
     }
 
     #[test]
@@ -4183,72 +4154,30 @@ mod tests {
         assert!(s.colour_before.lock().unwrap().is_empty());
     }
 
-    #[test]
-    fn comparing_shows_no_clear_picture_while_a_step_that_hides_things_is_hiding() {
-        use telescope_core::frame::{CpuStep, FrameContext, FrameStage, FrameStep, Touch};
-        struct Hides(Arc<std::sync::atomic::AtomicBool>);
-        impl CpuStep for Hides {
-            fn touch(&self, _ctx: &dyn FrameContext) -> Touch {
-                if self.0.load(std::sync::atomic::Ordering::Relaxed) { Touch::Changes } else { Touch::Nothing }
-            }
-            fn process(&mut self, _frame: &mut telescope_core::Frame, _ctx: &dyn FrameContext) {}
-        }
-        struct Privacy(Arc<std::sync::atomic::AtomicBool>);
-        impl Plugin for Privacy {
-            fn info(&self) -> PluginInfo {
-                PluginInfo { name: "privacy".into(), frame_stage: FrameStage::Privacy, ..Default::default() }
-            }
-            fn frame_step(&mut self) -> Option<FrameStep> {
-                Some(FrameStep::Cpu(Box::new(Hides(self.0.clone()))))
-            }
-        }
-        let hiding = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let mut s = state();
-        s.register(Box::new(Privacy(hiding.clone()))).unwrap();
-        let warm = telescope_core::host::ColourStage::new(2, Arc::new(telescope_core::colour::lattice(2).iter().map(|v| v * 0.5).collect()), None);
-        s.colour.set_stage("grade", Some(warm), 0, None);
-        s.colour.set_split("grade", Some(0.5));
-        let mut steps = s.pipeline_steps(None);
-        let run = |steps: &mut Vec<telescope_core::media::StagedStep>| {
-            let mut frame = telescope_core::Frame::new(2, 1, telescope_core::frame::PixelFormat::Rgba, vec![9; 8]);
-            for st in steps.iter_mut().filter(|st| matches!(st.step, FrameStep::Cpu(_))) {
-                let FrameStep::Cpu(step) = &mut st.step else { unreachable!() };
-                if step.touch(&NoCtx) != Touch::Nothing {
-                    step.process(&mut frame, &NoCtx);
-                }
-            }
-        };
-        run(&mut steps);
-        assert!(s.colour_before.lock().unwrap().contains_key("p1"), "nothing hidden: the compare has its picture");
-        hiding.store(true, std::sync::atomic::Ordering::Relaxed);
-        run(&mut steps);
-        assert!(s.colour_before.lock().unwrap().is_empty(), "hiding: no clear picture left for the compare");
-    }
-
     /// A compare with a Privacy plugin whose step says whether it has something to hide, and the steps the pipeline would run for a stream in the order it would.
-    fn comparing_with_privacy(hiding: Arc<std::sync::atomic::AtomicBool>) -> (State, Vec<telescope_core::media::StagedStep>) {
+    fn comparing_with_privacy(hiding: Arc<std::sync::atomic::AtomicBool>, reports_hides: bool) -> (State, Vec<telescope_core::media::StagedStep>) {
         use telescope_core::frame::{CpuStep, FrameContext, FrameStage, FrameStep, Touch};
-        struct Hides(Arc<std::sync::atomic::AtomicBool>);
+        struct Hides(Arc<std::sync::atomic::AtomicBool>, bool);
         impl CpuStep for Hides {
             fn hides(&self) -> bool {
-                true
+                self.1
             }
             fn touch(&self, _ctx: &dyn FrameContext) -> Touch {
                 if self.0.load(std::sync::atomic::Ordering::Relaxed) { Touch::Changes } else { Touch::Nothing }
             }
             fn process(&mut self, _frame: &mut telescope_core::Frame, _ctx: &dyn FrameContext) {}
         }
-        struct Privacy(Arc<std::sync::atomic::AtomicBool>);
+        struct Privacy(Arc<std::sync::atomic::AtomicBool>, bool);
         impl Plugin for Privacy {
             fn info(&self) -> PluginInfo {
                 PluginInfo { name: "privacy".into(), frame_stage: FrameStage::Privacy, ..Default::default() }
             }
             fn frame_step(&mut self) -> Option<FrameStep> {
-                Some(FrameStep::Cpu(Box::new(Hides(self.0.clone()))))
+                Some(FrameStep::Cpu(Box::new(Hides(self.0.clone(), self.1))))
             }
         }
         let mut s = state();
-        s.register(Box::new(Privacy(hiding))).unwrap();
+        s.register(Box::new(Privacy(hiding, reports_hides))).unwrap();
         let warm = telescope_core::host::ColourStage::new(2, Arc::new(telescope_core::colour::lattice(2).iter().map(|v| v * 0.5).collect()), None);
         s.colour.set_stage("grade", Some(warm), 0, None);
         s.colour.set_split("grade", Some(0.5));
@@ -4257,47 +4186,57 @@ mod tests {
     }
 
     #[test]
-    fn comparing_shows_nothing_of_a_frame_until_the_steps_that_hide_things_have_had_their_turn() {
-        use telescope_core::frame::{FrameStage, FrameStep};
-        let hiding = Arc::new(std::sync::atomic::AtomicBool::new(true));
-        let (s, mut steps) = comparing_with_privacy(hiding);
-        let mut frame = telescope_core::Frame::new(2, 1, telescope_core::frame::PixelFormat::Rgba, vec![9; 8]);
-        let mut in_order = Vec::new();
-        for st in steps.iter_mut().filter(|st| matches!(st.step, FrameStep::Cpu(_))) {
-            let FrameStep::Cpu(step) = &mut st.step else { unreachable!() };
-            if step.touch(&NoCtx) != telescope_core::frame::Touch::Nothing {
-                step.process(&mut frame, &NoCtx);
-            }
-            // What the preview could read between any two steps
-            in_order.push((st.stage, s.colour_before.lock().unwrap().contains_key("p1")));
+    fn compare_never_shows_a_clear_frame_when_privacy_runs_or_is_skipped() {
+        use telescope_core::frame::{FrameStage, FrameStep, Touch};
+        enum Scenario {
+            Active,
+            Skipped,
+            StartsHiding,
         }
-        assert!(in_order.iter().any(|(stage, _)| *stage == FrameStage::Final), "the last step ran");
-        assert!(in_order.iter().all(|(_, shown)| !shown), "the clear picture is never on show: {in_order:?}");
-    }
-
-    #[test]
-    fn comparing_shows_nothing_once_a_step_that_hides_things_is_skipped() {
-        use telescope_core::frame::{FrameStage, FrameStep};
-        let hiding = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let (s, mut steps) = comparing_with_privacy(hiding);
-        let mut frame = telescope_core::Frame::new(2, 1, telescope_core::frame::PixelFormat::Rgba, vec![9; 8]);
-        let mut run = |steps: &mut Vec<telescope_core::media::StagedStep>, skipped: bool| {
-            for st in steps.iter_mut().filter(|st| matches!(st.step, FrameStep::Cpu(_))) {
-                let FrameStep::Cpu(step) = &mut st.step else { unreachable!() };
-                if skipped && st.stage == FrameStage::Privacy {
-                    // The pipeline sends a dark frame for a skipped one and doesn't ask it to touch or process
-                    step.withheld(&NoCtx);
-                } else if step.touch(&NoCtx) != telescope_core::frame::Touch::Nothing {
-                    step.process(&mut frame, &NoCtx);
+        for (case, scenario) in [
+            ("privacy active from start", Scenario::Active),
+            ("privacy skipped", Scenario::Skipped),
+            ("privacy starts hiding", Scenario::StartsHiding),
+        ] {
+            let hiding = Arc::new(std::sync::atomic::AtomicBool::new(matches!(scenario, Scenario::Active)));
+            let (s, mut steps) = comparing_with_privacy(hiding.clone(), !matches!(scenario, Scenario::StartsHiding));
+            let mut frame = telescope_core::Frame::new(2, 1, telescope_core::frame::PixelFormat::Rgba, vec![9; 8]);
+            let mut run = |withhold: bool| {
+                let mut in_order = Vec::new();
+                for st in steps.iter_mut().filter(|st| matches!(st.step, FrameStep::Cpu(_))) {
+                    let FrameStep::Cpu(step) = &mut st.step else { unreachable!() };
+                    if withhold && st.stage == FrameStage::Privacy {
+                        step.withheld(&NoCtx);
+                    } else if step.touch(&NoCtx) != Touch::Nothing {
+                        step.process(&mut frame, &NoCtx);
+                    }
+                    in_order.push((st.stage, s.colour_before.lock().unwrap().contains_key("p1")));
+                }
+                in_order
+            };
+            match scenario {
+                Scenario::Active => {
+                    let in_order = run(false);
+                    assert!(in_order.iter().any(|(stage, _)| *stage == FrameStage::Final), "{case}: the final step ran");
+                    assert!(in_order.iter().all(|(_, shown)| !shown), "{case}: the clear picture was visible: {in_order:?}");
+                }
+                Scenario::Skipped => {
+                    run(false);
+                    assert!(s.colour_before.lock().unwrap().contains_key("p1"), "{case}: before skipping, compare has its picture");
+                    for turn in 1..=2 {
+                        run(true);
+                        assert!(s.colour_before.lock().unwrap().is_empty(), "{case}: no clear comparison after skipped frame {turn}");
+                    }
+                }
+                Scenario::StartsHiding => {
+                    run(false);
+                    assert!(s.colour_before.lock().unwrap().contains_key("p1"), "{case}: the comparison is visible before hiding starts");
+                    hiding.store(true, std::sync::atomic::Ordering::Relaxed);
+                    run(false);
+                    assert!(s.colour_before.lock().unwrap().is_empty(), "{case}: the comparison is clear of old frames after hiding starts");
                 }
             }
-        };
-        run(&mut steps, false);
-        assert!(s.colour_before.lock().unwrap().contains_key("p1"), "nothing hidden: the compare has its picture");
-        run(&mut steps, true);
-        assert!(s.colour_before.lock().unwrap().is_empty(), "skipped, so dark: no clear picture left for the compare");
-        run(&mut steps, true);
-        assert!(s.colour_before.lock().unwrap().is_empty(), "and none stored again every frame after");
+        }
     }
 
     #[test]

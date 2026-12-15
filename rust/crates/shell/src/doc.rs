@@ -738,7 +738,7 @@ export component Wide inherits Rectangle {
     }
 
     #[test]
-    fn a_narrow_window_stacks_every_card_in_one_column_the_stage_first() {
+    fn the_window_stacks_cards_when_narrow_and_keeps_even_gutters_when_wide() {
         i_slint_backend_testing::init_no_event_loop();
         let (p0, f0) = piece("p0", "plugins/a/card.slint", "Stage", STAGE);
         let (p1, f1) = piece("p1", "plugins/b/card.slint", "Stage", STAGE);
@@ -754,8 +754,8 @@ export component Wide inherits Rectangle {
         let win = def.create().unwrap();
         win.set_global_callback("Folds", "is-folded", |_| Value::Bool(false)).unwrap();
         win.window().set_size(slint::LogicalSize::new(700.0, 800.0));
-        assert_eq!(win.get_property("mode").unwrap(), Value::Number(2.0));
-        assert_eq!(panels.columns(Mode::One).map(|c| c.0), [vec![1, 0, 2], vec![], vec![]]);
+        assert_eq!(win.get_property("mode").unwrap(), Value::Number(2.0), "narrow window mode");
+        assert_eq!(panels.columns(Mode::One).map(|c| c.0), [vec![1, 0, 2], vec![], vec![]], "narrow window card order");
         let at = |id: &str| {
             let e = i_slint_backend_testing::ElementHandle::find_by_element_id(&win, &format!("TelescopeWindow::{id}")).next().unwrap();
             let p = e.absolute_position();
@@ -764,24 +764,6 @@ export component Wide inherits Rectangle {
         let (b, a, c) = (at("p1"), at("p0"), at("p2"));
         assert!(b.0 == a.0 && a.0 == c.0, "one column: {a:?} {b:?} {c:?}");
         assert!(b.1 < a.1 && a.1 < c.1, "the stage, then left, then right: {a:?} {b:?} {c:?}");
-    }
-
-    #[test]
-    fn the_gaps_around_the_scroll_bars_are_one_width_and_the_margins_are_equal() {
-        i_slint_backend_testing::init_no_event_loop();
-        let (p0, f0) = piece("p0", "plugins/a/card.slint", "Stage", STAGE);
-        let (p1, f1) = piece("p1", "plugins/b/card.slint", "Stage", STAGE);
-        let (p2, f2) = piece("p2", "plugins/c/card.slint", "Stage", STAGE);
-        let place = |piece, region, name: &str| CardPlace { piece, region, fold_key: format!("{name}/Stage"), category: "preview".into() };
-        let cards = vec![place(p0, Region::Left, "a"), place(p1, Region::Center, "b"), place(p2, Region::Right, "c")];
-        let mut panels = Panels::default();
-        panels.place(Region::Left, 0, false, "preview");
-        panels.place(Region::Center, 1, false, "preview");
-        panels.place(Region::Right, 2, false, "preview");
-        let text = window(&cards, &panels, &[]);
-        let def = crate::compile::compile("window.slint", &text, vec![f0, f1, f2], "TelescopeWindow").unwrap_or_else(|e| panic!("{e}\n{text}"));
-        let win = def.create().unwrap();
-        win.set_global_callback("Folds", "is-folded", |_| Value::Bool(false)).unwrap();
         let edges = |id: &str| {
             let e = i_slint_backend_testing::ElementHandle::find_by_element_id(&win, &format!("TelescopeWindow::{id}")).next().unwrap();
             (e.absolute_position().x, e.absolute_position().x + e.size().width)

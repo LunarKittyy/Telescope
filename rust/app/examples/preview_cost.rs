@@ -1,8 +1,6 @@
-// What the preview and the stream thumbnails cost the UI thread, headless: `cargo test --release -p telescope-app --test preview_cost -- --ignored --nocapture`.
-// Every scenario prints its mean and best time and a hash of the pictures it handed Slint, so a change can be checked byte for byte against an older run.
-// `what_the_card_route_costs` runs the real window with the graphics card's painter (tints and scopes on the card) and with the CPU's, and prints the process's CPU time
-// per frame and the longest the UI thread was held by a paint: `SLINT_BACKEND=testing cargo test --release -p telescope-app --test preview_cost what_the_card_route_costs -- --ignored --nocapture`
-// (PREVIEW_COST_ONLY=zebras keeps to the runs whose label has that in it).
+//! Measure preview and thumbnail costs with `SLINT_BACKEND=testing cargo run --release --locked -p telescope-app --example preview_cost -- [case]`.
+
+#[path = "../tests/rig/mod.rs"]
 mod rig;
 
 use i_slint_backend_testing::ElementHandle;
@@ -221,8 +219,6 @@ fn cases() -> Vec<Case> {
     ]
 }
 
-#[test]
-#[ignore]
 fn what_painting_the_preview_costs() {
     for (frame, at) in [
         ((1920, 1080), Where::Card),
@@ -236,8 +232,6 @@ fn what_painting_the_preview_costs() {
     }
 }
 
-#[test]
-#[ignore]
 fn what_the_thumbnails_cost() {
     for (frame, streams) in [((1920, 1080), 2usize), ((1920, 1080), 4), ((3840, 2160), 2), ((3840, 2160), 4)] {
         let r = Rig::new("thumb-cost");
@@ -298,8 +292,6 @@ fn passes_of(layer: &Arc<CinemaLayer>) -> Passes {
 }
 
 /// The pieces of one paint, each alone, at the size the picture is shown at.
-#[test]
-#[ignore]
 fn what_the_pieces_of_a_paint_cost() {
     use telescope_shell::preview_passes::PassWork;
     for (w, h) in [(1920u32, 1080u32), (3840, 2160)] {
@@ -382,8 +374,6 @@ fn what_the_pieces_of_a_paint_cost() {
 }
 
 /// What the window spends when a frame wakes it and the card has nothing to paint (a frame the cadence skips, or one already shown), and on a tick of its 10 Hz timer.
-#[test]
-#[ignore]
 fn what_a_wake_and_a_tick_cost() {
     for frame in [(1920, 1080), (3840, 2160)] {
         let s = Stage::on_air("wake-cost");
@@ -510,8 +500,6 @@ fn route_cost(frame: (u32, u32), at: Where, case: &Case, card: bool) {
     );
 }
 
-#[test]
-#[ignore]
 fn what_the_card_route_costs() {
     for (frame, at) in [
         ((1920, 1080), Where::Card),
@@ -523,6 +511,23 @@ fn what_the_card_route_costs() {
             // The CPU's route first, as the baseline the card's is read against
             route_cost(frame, at, &case, false);
             route_cost(frame, at, &case, true);
+        }
+    }
+}
+
+fn main() {
+    let selected = std::env::args().nth(1);
+    let cases: [(&str, fn()); 5] = [
+        ("what_painting_the_preview_costs", what_painting_the_preview_costs),
+        ("what_the_thumbnails_cost", what_the_thumbnails_cost),
+        ("what_the_pieces_of_a_paint_cost", what_the_pieces_of_a_paint_cost),
+        ("what_a_wake_and_a_tick_cost", what_a_wake_and_a_tick_cost),
+        ("what_the_card_route_costs", what_the_card_route_costs),
+    ];
+    assert!(selected.as_ref().is_none_or(|name| cases.iter().any(|(case, _)| case == name)), "unknown case {selected:?}");
+    for (name, measure) in cases {
+        if selected.as_deref().is_none_or(|case| case == name) {
+            measure();
         }
     }
 }

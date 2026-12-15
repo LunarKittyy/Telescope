@@ -237,44 +237,23 @@ mod tests {
     }
 
     #[test]
-    fn names_of_plugins_that_are_not_loaded_are_ignored() {
-        let mut p = named();
-        p.apply_layout(&saved(&["ghost", "b", "a", "c"], &["e", "gone", "d"]));
-        assert_eq!((p.left.clone(), p.right.clone()), (vec![1, 0, 2], vec![4, 3]));
-        assert_eq!(p.layout(), saved(&["b", "a", "c"], &["e", "d"]));
-    }
-
-    #[test]
-    fn a_card_the_layout_lacks_goes_after_its_default_neighbour() {
-        let mut p = named();
-        p.apply_layout(&saved(&["c", "a"], &["d", "e"]));
-        // b follows a (the card before it in the default order), wherever a is
-        assert_eq!((p.left.clone(), p.right.clone()), (vec![2, 0, 1], vec![3, 4]));
-    }
-
-    #[test]
-    fn a_new_card_follows_its_neighbour_into_the_other_rail() {
-        let mut p = named();
-        p.apply_layout(&saved(&["c"], &["d", "a", "e"]));
-        assert_eq!((p.left.clone(), p.right.clone()), (vec![2], vec![3, 0, 1, 4]));
-    }
-
-    #[test]
-    fn new_cards_in_a_row_keep_their_default_order() {
-        let mut p = named();
-        p.apply_layout(&saved(&["a"], &["e"]));
-        assert_eq!((p.left.clone(), p.right.clone()), (vec![0, 1, 2, 3], vec![4]));
-    }
-
-    #[test]
-    fn a_new_card_with_no_known_neighbour_goes_to_the_bottom_of_its_own_rail() {
-        let mut p = named();
-        p.apply_layout(&saved(&["e"], &["b"]));
-        // a has nothing before it: bottom of the left rail. c follows b (right rail), d follows c
-        assert_eq!((p.left.clone(), p.right.clone()), (vec![4, 0], vec![1, 2, 3]));
-        let mut q = named();
-        q.apply_layout(&saved(&[], &["e", "d"]));
-        assert_eq!((q.left.clone(), q.right.clone()), (vec![0, 1, 2], vec![4, 3]));
+    fn saved_layouts_ignore_unknown_cards_and_insert_new_ones_in_order() {
+        let known = saved(&["ghost", "b", "a", "c"], &["e", "gone", "d"]);
+        for (case, file, left, right) in [
+            ("unknown names", known, vec![1, 0, 2], vec![4, 3]),
+            ("new card after its default neighbour", saved(&["c", "a"], &["d", "e"]), vec![2, 0, 1], vec![3, 4]),
+            ("new card follows neighbour to other rail", saved(&["c"], &["d", "a", "e"]), vec![2], vec![3, 0, 1, 4]),
+            ("new cards keep default order", saved(&["a"], &["e"]), vec![0, 1, 2, 3], vec![4]),
+            ("no preceding neighbour", saved(&["e"], &["b"]), vec![4, 0], vec![1, 2, 3]),
+            ("empty saved left rail", saved(&[], &["e", "d"]), vec![0, 1, 2], vec![4, 3]),
+        ] {
+            let mut p = named();
+            p.apply_layout(&file);
+            assert_eq!((&p.left, &p.right), (&left, &right), "{case}");
+            if case == "unknown names" {
+                assert_eq!(p.layout(), saved(&["b", "a", "c"], &["e", "d"]), "{case}: saved names");
+            }
+        }
     }
 
     #[test]

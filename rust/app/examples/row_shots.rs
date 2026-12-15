@@ -1,4 +1,4 @@
-//! Pictures of rows whose note wraps, for a look by eye: SHOTS=dir cargo test --test row_shots, at 1x and 2x.
+//! Draw PNGs with `SHOTS=dir cargo run --locked -p telescope-app --example row_shots`.
 
 use slint_interpreter::{Compiler, ComponentHandle};
 use std::path::{Path, PathBuf};
@@ -37,8 +37,7 @@ fn shoot(dir: &Path, name: &str, file: &str, component: &str, props: &str, size:
     }
 }
 
-#[test]
-fn shots() {
+fn main() {
     let Ok(dir) = std::env::var("SHOTS") else { return };
     let dir = PathBuf::from(dir);
     std::fs::create_dir_all(&dir).unwrap();

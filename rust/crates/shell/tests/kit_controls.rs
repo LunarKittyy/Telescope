@@ -273,25 +273,28 @@ fn size_of(ui: &ComponentInstance, label: &str) -> (f32, f32) {
 // ---- toggle tile
 
 #[test]
-fn a_toggle_tile_flips_on_a_click_and_says_so() {
-    let ui = rig(TILE, (220.0, 60.0), &[]);
-    assert!(!truth(&ui, "now"));
-    click(&ui, at(100.0, 30.0));
-    assert_eq!((number(&ui, "flips"), truth(&ui, "last"), truth(&ui, "now")), (1.0, true, true));
-    let tile = ElementHandle::find_by_accessible_label(&ui, "Torch").next().expect("the tile");
-    assert_eq!(tile.accessible_checked(), Some(true));
-    click(&ui, at(100.0, 30.0));
-    assert_eq!((number(&ui, "flips"), truth(&ui, "last"), truth(&ui, "now")), (2.0, false, false));
-}
-
-#[test]
-fn a_toggle_tile_flips_on_space_and_enter() {
-    let ui = rig(TILE, (220.0, 60.0), &[]);
-    press(&ui, Key::Tab);
-    press(&ui, " ");
-    assert_eq!((number(&ui, "flips"), truth(&ui, "now")), (1.0, true));
-    press(&ui, "\n");
-    assert_eq!((number(&ui, "flips"), truth(&ui, "now")), (2.0, false));
+fn a_toggle_tile_flips_on_click_space_and_enter() {
+    for case in ["pointer", "keyboard"] {
+        let ui = rig(TILE, (220.0, 60.0), &[]);
+        if case == "keyboard" {
+            press(&ui, Key::Tab);
+        } else {
+            assert!(!truth(&ui, "now"), "{case}: initially off");
+        }
+        for (count, on, key) in [(1.0, true, " "), (2.0, false, "\n")] {
+            if case == "keyboard" {
+                press(&ui, key);
+            } else {
+                click(&ui, at(100.0, 30.0));
+                assert_eq!(truth(&ui, "last"), on, "{case}: callback after flip {count}");
+                if on {
+                    let tile = ElementHandle::find_by_accessible_label(&ui, "Torch").next().expect("the tile");
+                    assert_eq!(tile.accessible_checked(), Some(true), "{case}: accessibility after turning on");
+                }
+            }
+            assert_eq!((number(&ui, "flips"), truth(&ui, "now")), (count, on), "{case}: state after flip {count}");
+        }
+    }
 }
 
 #[test]
@@ -763,32 +766,32 @@ fn a_threshold_bars_live_value_and_handle_number_stay_clear_of_the_handle_at_bot
 }
 
 #[test]
-fn a_threshold_bar_takes_a_typed_number_beside_the_handle() {
-    let ui = rig(BAR, (340.0, 60.0), &[]);
-    press(&ui, Key::Tab);
-    press(&ui, "\n");
-    press(&ui, "3");
-    press(&ui, "5");
-    press(&ui, "\n");
-    assert_eq!((number(&ui, "now"), number(&ui, "moves"), number(&ui, "releases")), (35.0, 1.0, 1.0));
-}
-
-#[test]
-fn a_click_on_a_threshold_bars_number_opens_the_box_and_a_double_click_on_the_track_resets() {
-    let ui = rig(BAR, (340.0, 60.0), &[]);
-    // The handle's number sits just right of the handle: the handle's centre is 7 + 0.2 * 306 in, the number 4 px beyond its edge
-    click(&ui, at(10.0 + 7.0 + 0.2 * 306.0 + 7.0 + 4.0 + 12.0, 26.0));
-    press(&ui, "3");
-    press(&ui, "5");
-    press(&ui, "\n");
-    assert_eq!((number(&ui, "now"), number(&ui, "moves")), (35.0, 1.0), "a click on the number typed it");
-    press(&ui, Key::Tab);
-    press(&ui, Key::End);
-    assert_eq!(number(&ui, "now"), 100.0);
-    for _ in 0..2 {
-        click(&ui, at(250.0, 26.0));
+fn a_threshold_bars_value_can_be_typed_and_the_track_can_reset_it() {
+    for case in ["keyboard", "pointer"] {
+        let ui = rig(BAR, (340.0, 60.0), &[]);
+        if case == "keyboard" {
+            press(&ui, Key::Tab);
+            press(&ui, "\n");
+        } else {
+            // The number is just right of the handle at 20%.
+            click(&ui, at(10.0 + 7.0 + 0.2 * 306.0 + 7.0 + 4.0 + 12.0, 26.0));
+        }
+        press(&ui, "3");
+        press(&ui, "5");
+        press(&ui, "\n");
+        assert_eq!((number(&ui, "now"), number(&ui, "moves")), (35.0, 1.0), "{case}: the typed value was committed");
+        if case == "keyboard" {
+            assert_eq!(number(&ui, "releases"), 1.0, "{case}: commit sent a release");
+        } else {
+            press(&ui, Key::Tab);
+            press(&ui, Key::End);
+            assert_eq!(number(&ui, "now"), 100.0, "{case}: End reaches the maximum");
+            for _ in 0..2 {
+                click(&ui, at(250.0, 26.0));
+            }
+            assert_eq!(number(&ui, "now"), 20.0, "{case}: double-clicking the track restores the default");
+        }
     }
-    assert_eq!(number(&ui, "now"), 20.0, "a double-click on the track goes back to the default");
 }
 
 // ---- icon rail

@@ -1,63 +1,14 @@
-// The banners' motion: a strip grows open and shuts again with everything under it following, a banner that is dismissed mid-way
-// closes from where it is, several banners open and close each on its own while the others slide, and a banner that says something
-// new cross-fades and moves its height instead of closing and opening. BANNER_SHOTS=dir (or MOTION_SHOTS) draws the film strips.
 mod motion_film;
 
 use motion_film::*;
 use slint::ComponentHandle;
-use slint::{Model, ModelRc, VecModel};
-use slint_interpreter::{Struct, Value};
-use std::rc::Rc;
+use slint::Model;
+use slint_interpreter::Value;
 use telescope_shell::offscreen;
 
-const DOC: &str = r#"
-import { BannerArea, BannerData } from "shell/frame.slint";
-import { Theme } from "@ui-kit/ui-kit.slint";
-export component T inherits Window {
-    width: 900px;
-    height: 300px;
-    background: Theme.ground;
-    in property <[BannerData]> banners;
-    out property <length> tail-y: tail.y;
-    out property <int> closed-count;
-    out property <string> closed-key;
-    area := BannerArea {
-        x: 0;
-        y: 0;
-        width: root.width;
-        height: self.preferred-height;
-        banners: root.banners;
-        closed(key) => { root.closed-count += 1; root.closed-key = key; }
-    }
-    tail := Rectangle { y: area.preferred-height; x: 20px; width: 200px; height: 30px; background: #6a5acd; }
-}
-"#;
-
-fn row(key: &str, title: &str, text: &str, open: bool, rev: i32) -> Value {
-    let actions: Vec<Value> = vec![Value::String("Try again".into())];
-    Value::Struct(Struct::from_iter([
-        ("key".to_string(), Value::String(key.into())),
-        ("title".to_string(), Value::String(title.into())),
-        ("text".to_string(), Value::String(text.into())),
-        ("details".to_string(), Value::String("".into())),
-        ("from".to_string(), Value::String("".into())),
-        ("kind".to_string(), Value::String("err".into())),
-        ("actions".to_string(), Value::Model(ModelRc::new(VecModel::from(actions)))),
-        ("open".to_string(), Value::Bool(open)),
-        ("rev".to_string(), Value::Number(f64::from(rev))),
-    ]))
-}
-
-const SHORT: &str = "Open Telescope on the phone and keep it on screen.";
-const LONG: &str = "Open Telescope on the phone and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable, and it has to stay awake the whole time you stream. If the phone sleeps the picture stops until you wake it.";
-
-fn up() -> (slint_interpreter::ComponentInstance, Rc<VecModel<Value>>) {
-    let ui = make(DOC, 900.0, 300.0);
-    let model = Rc::new(VecModel::<Value>::default());
-    set(&ui, "banners", Value::Model(ModelRc::from(model.clone())));
-    step(FRAME);
-    (ui, model)
-}
+#[path = "banner_motion/fixture.rs"]
+mod fixture;
+use fixture::*;
 
 /// Where the content under the banners is, read as the window is drawn (a banner is made when it is first laid out).
 fn tail(ui: &slint_interpreter::ComponentInstance) -> f32 {
@@ -203,52 +154,6 @@ fn a_banner_that_says_something_new_cross_fades_and_moves_its_height_and_never_c
     assert_eq!(num(&ui, "closed-count") as i32, 0);
 }
 
-#[test]
-fn film_strips() {
-    let Some(dir) = std::env::var_os("BANNER_SHOTS").map(std::path::PathBuf::from).or_else(shots) else { return };
-    std::fs::create_dir_all(&dir).unwrap();
-    let _still = offscreen::freeze_clock();
-    let (ui, model) = up();
-    let crop = (0.0, 0.0, 900.0, 170.0);
-    let draw = |name: &str, pics: Vec<offscreen::Picture>| {
-        let every: Vec<_> = pics.into_iter().step_by(2).collect();
-        save(&dir, &format!("banner-{name}.png"), &strip(&every, crop, 1.0, 2));
-    };
-    let a = |on: bool, text: &str, rev: i32| row("a", "Can't connect to the phone", text, on, rev);
-    let pics = film(&ui, (900.0, 300.0), 1.0, 24, |i| {
-        if i == 0 {
-            model.push(a(true, SHORT, 0));
-        }
-    });
-    draw("open", pics);
-    step(600);
-    let pics = film(&ui, (900.0, 300.0), 1.0, 24, |i| {
-        if i == 0 {
-            model.set_row_data(0, a(false, SHORT, 0));
-        }
-    });
-    draw("close", pics);
-    step(600);
-    model.set_row_data(0, a(true, SHORT, 0));
-    step(600);
-    let pics = film(&ui, (900.0, 300.0), 1.0, 28, |i| {
-        if i == 0 {
-            model.set_row_data(0, a(true, LONG, 1));
-        }
-    });
-    save(&dir, "banner-text-change-early.png", &strip(&pics[..8], crop, 1.0, 2));
-    draw("text-change", pics);
-    step(600);
-    model.push(row("b", "The phone stopped streaming", SHORT, true, 0));
-    step(600);
-    let pics = film(&ui, (900.0, 300.0), 1.0, 28, |i| {
-        if i == 0 {
-            model.set_row_data(0, a(false, LONG, 1));
-        }
-    });
-    draw("two-one-leaves", pics);
-}
-
 /// A banner of an added plugin says who it is from over its title (a banner of the app's own doesn't), and that line costs it height.
 #[test]
 fn a_plugin_banner_says_which_plugin_it_is_from() {
@@ -272,17 +177,4 @@ fn a_plugin_banner_says_which_plugin_it_is_from() {
     assert!(plugin > own, "the line adds height: {own} to {plugin}");
     use i_slint_backend_testing::ElementHandle;
     assert!(ElementHandle::find_by_accessible_label(&ui, "From the plugin \u{201c}Telescope\u{201d}").next().is_some(), "the line is read out");
-    if let Some(dir) = std::env::var_os("BANNER_SHOTS").map(std::path::PathBuf::from) {
-        std::fs::create_dir_all(&dir).unwrap();
-        for (look, name) in [(3, "light"), (0, "dark")] {
-            for (w, h) in [(900.0, 300.0), (320.0, 300.0)] {
-                let (ui, model) = up();
-                ui.set_global_property("Theme", "look", Value::Number(look as f64)).ok();
-                model.push(from("From the plugin \u{201c}Telescope\u{201d}"));
-                frames(&ui, 60);
-                ui.window().set_size(slint::LogicalSize::new(w, h));
-                offscreen::draw(ui.window(), w, h, 1.0).unwrap().save_png(&dir.join(format!("plugin-banner-{name}-{w}.png"))).unwrap();
-            }
-        }
-    }
 }

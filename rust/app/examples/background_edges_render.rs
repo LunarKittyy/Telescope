@@ -1,7 +1,4 @@
-//! Renders Background on a short moving sequence with the real person model, as the vision service feeds it (the fresh mask, then
-//! the blend with the last one), through the real frame step in both frame formats and with both backdrops, once without the mask
-//! firming and once with it, to judge by eye. Does nothing unless TELESCOPE_EDGE_FRAMES (a folder of numbered 1280x720 .rgb files)
-//! and TELESCOPE_EDGE_OUT (where the .ppm files go) are set.
+//! Render numbered 1280x720 RGB input frames with the installed vision pack using `TELESCOPE_EDGE_FRAMES=frames TELESCOPE_EDGE_OUT=dir cargo run --locked -p telescope-app --example background_edges_render`.
 
 use serde_json::json;
 use std::sync::Arc;
@@ -41,13 +38,13 @@ fn frame_of(rgb: &Rgb, format: PixelFormat) -> Frame {
     frame
 }
 
-#[test]
-fn render_a_sequence_through_background() {
+fn main() {
     let (Some(frames), Some(out)) = (std::env::var_os("TELESCOPE_EDGE_FRAMES"), std::env::var_os("TELESCOPE_EDGE_OUT")) else { return };
     let (dir, info) = (telescope_vision::pack::default_dir(), telescope_vision::pack::PackInfo::current());
     assert!(info.installed(&dir), "no vision pack");
     let backend = telescope_vision::mediapipe::MediaPipe::load(&info.folder(&dir)).unwrap_or_else(|e| panic!("{e:?}"));
     let out = std::path::PathBuf::from(out);
+    std::fs::create_dir_all(&out).unwrap();
     let mut names: Vec<_> = std::fs::read_dir(frames).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "rgb")).collect();
     names.sort();
     let (w, h) = (1280, 720);

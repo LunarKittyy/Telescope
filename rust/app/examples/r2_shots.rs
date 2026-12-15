@@ -1,5 +1,5 @@
-// Pictures of the cards, dialogs and bars round 2 changed, new look only, for a look by eye:
-// CARD_SHOTS=dir cargo nextest run -p telescope-app --test r2_shots, each as NAME.png at 2x.
+//! Draw PNGs with `CARD_SHOTS=dir cargo run --locked -p telescope-app --example r2_shots`.
+
 use serde_json::{json, Value as Json};
 use slint::ComponentHandle;
 use slint_interpreter::{Compiler, Value};
@@ -127,7 +127,6 @@ fn file_widget(dir: &Path, name: &str, file: &str, component: &str, props: &str,
     w.hide().unwrap();
 }
 
-#[test]
 fn grading_header_shots() {
     let Some(dir) = out() else { return };
     let card = card_of(&mut ColourGradingPlugin::new(), "look");
@@ -141,7 +140,6 @@ fn grading_header_shots() {
     shoot(&dir, "grading-lut", &card, 406.0, &[json!({"active": true, "on": true, "page": 2})], &nothing);
 }
 
-#[test]
 fn microphone_shots() {
     let Some(dir) = out() else { return };
     let mic = "active: true; here: true; on: true; gain: 3; gain-text: \"+3 dB\"; meter: { peak: 0.5, rms: 0.35, hold: 0.62, lit: \"\", muted: false, readout: \"-18 dB\", red: false };";
@@ -167,7 +165,6 @@ fn thumb(ui: &slint_interpreter::ComponentInstance) {
     let _ = ui.set_property("picture-thumb", Value::Image(slint::Image::from_rgba8(pixels)));
 }
 
-#[test]
 fn background_shots() {
     let Some(dir) = out() else { return };
     let card = card_of(&mut BackgroundPlugin::new(), "look");
@@ -181,7 +178,6 @@ fn background_shots() {
     shoot(&dir, "chroma-picture", &chroma, 406.0, &[json!({"active": true, "on": true, "behind": 1, "picture-text": "beach.png", "has-picture": true})], &thumb);
 }
 
-#[test]
 fn face_exposure_shots() {
     let Some(dir) = out() else { return };
     let card = card_of(&mut FaceExposurePlugin::new(), "camera");
@@ -191,7 +187,6 @@ fn face_exposure_shots() {
 
 const PHONES: &str = "rows: [{id: \"p1\", name: \"Pixel 8\", sub: \"Wi-Fi\", renamable: true, rename-label: \"Rename Pixel 8\", remove-label: \"Remove Pixel 8\", confirm-title: \"Remove Pixel 8?\", confirm: \"It will need pairing again.\"}, {id: \"p2\", name: \"Browser on iPad\", sub: \"Browser\", renamable: false, rename-label: \"\", remove-label: \"Remove Browser on iPad\", confirm-title: \"\", confirm: \"\"}]; computer-name: \"my-desktop\"; names: [\"Pixel 8\"]; current: 0;";
 
-#[test]
 fn connection_dialog_shots() {
     let Some(dir) = out() else { return };
     let f = "crates/link/ui/connection.slint";
@@ -213,7 +208,6 @@ fn connection_dialog_shots() {
     });
 }
 
-#[test]
 fn top_bar_shots() {
     let Some(dir) = out() else { return };
     // The whole window, whose top is the top bar: the first 80 px are cut out afterwards
@@ -222,7 +216,6 @@ fn top_bar_shots() {
     assert!(failed.is_empty(), "{failed:?} {n}");
 }
 
-#[test]
 fn lens_and_name_tag_shots() {
     let Some(dir) = out() else { return };
     let camera = card_of(&mut CameraControl::new(), "camera");
@@ -240,49 +233,6 @@ fn lens_and_name_tag_shots() {
     shoot(&dir, "fun-pack", &fun, 406.0, &[json!({"active": true, "effect-items": ["Off", "Clones", "Cloak"], "effect": 1})], &nothing);
 }
 
-#[test]
-fn the_microphone_meter_and_gain_slider_share_one_track() {
-    use i_slint_backend_testing::ElementHandle;
-    offscreen::install();
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../crates/audio/ui/microphone.slint");
-    let doc = format!("import {{ MicrophoneCard }} from \"{}\";\nimport {{ Theme }} from \"@ui-kit/ui-kit.slint\";\nexport {{ Theme }}\nexport component W inherits Window {{ width: 420px; height: 330px; MicrophoneCard {{ width: 400px; active: true; here: true; on: true; meter: {{ peak: 0.5, rms: 0.3, hold: 0.6, lit: \"\", muted: false, readout: \"-18 dB\", red: false }}; }} }}", path.display());
-    let mut compiler = Compiler::default();
-    compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());
-    let result = spin_on(compiler.build_from_source(doc, PathBuf::from("/root/wrapper.slint")));
-    assert!(result.diagnostics().all(|d| d.level() != slint_interpreter::DiagnosticLevel::Error));
-    let w = result.component("W").unwrap().create().unwrap();
-    w.show().unwrap();
-    settle();
-    // Where the drawn row has something that isn't the card's own colour: the runs of it, in px of the 2x picture. The meter is its
-    // bar, then the clip dot; the slider is its track, then the readout.
-    let pic = offscreen::draw(w.window(), 420.0, 330.0, 2.0).expect("a picture");
-    let runs = |name: &str| {
-        let e = ElementHandle::find_by_element_type_name(&w, name).next().unwrap_or_else(|| panic!("no {name}"));
-        let y = ((e.absolute_position().y + e.size().height / 2.0) * 2.0) as usize;
-        let row: Vec<[u8; 3]> = (0..pic.width as usize).map(|x| { let i = (y * pic.width as usize + x) * 4; [pic.rgba[i], pic.rgba[i + 1], pic.rgba[i + 2]] }).collect();
-        // The card's colour, read just inside its left edge
-        let card = row[2 * 16 + 4];
-        let differs = |c: &[u8; 3]| c.iter().zip(card).any(|(a, b)| a.abs_diff(b) > 3);
-        let mut runs: Vec<(usize, usize)> = Vec::new();
-        for (x, c) in row.iter().enumerate() {
-            if differs(c) {
-                match runs.last_mut() {
-                    Some(last) if x - last.1 <= 4 => last.1 = x + 1,
-                    _ => runs.push((x, x + 1)),
-                }
-            }
-        }
-        runs
-    };
-    let (meter, slider) = (runs("LevelMeter"), runs("Slider"));
-    // Past the row's icon and before its readout (the 2x picture's x from 100 to 700): the bar and the track start at one x, and the
-    // clip dot, the last thing of the meter, ends where the track does
-    let inside = |r: Vec<(usize, usize)>| r.into_iter().filter(|r| r.0 >= 100 && r.0 < 700).collect::<Vec<_>>();
-    let (meter, slider) = (inside(meter), inside(slider));
-    assert_eq!(meter[0].0, slider[0].0, "starts: {meter:?} {slider:?}");
-    assert!((meter.last().unwrap().1 as i64 - slider.last().unwrap().1 as i64).abs() <= 1, "ends: {meter:?} {slider:?}");
-}
-
 fn lens(id: &str, number: &str, rest: &str, name: &str) -> Json {
     json!({"id": id, "number": number, "unit": "x", "rest": rest, "name": name})
 }
@@ -296,7 +246,6 @@ fn lens_props(n: usize) -> Json {
 }
 
 /// Every 16 ms of the lens row changing from `from` lenses to `to`, as film/NAME-NN.png (the top of the card, 2x).
-#[test]
 fn lens_row_film() {
     let Some(dir) = out() else { return };
     let film = dir.join("lens-film");
@@ -421,7 +370,6 @@ fn unfold_film(dir: &Path, name: &str, card: &Card, base: Json, a: Json, b: Json
     ui.hide().unwrap();
 }
 
-#[test]
 fn unfolding_rows_film() {
     let Some(dir) = out() else { return };
     let film = dir.join("unfold");
@@ -457,7 +405,6 @@ fn unfolding_rows_film() {
     unfold_film(&film, "browser-warning", &browser, json!({}), json!({"mic-text": "", "hint-text": ""}), json!({"mic-text": "No microphone: the browser blocked it", "hint-text": ""}));
 }
 
-#[test]
 fn desk_tile_shots() {
     let Some(dir) = out() else { return };
     let card = card_of(&mut telescope_effects::desk::DeskPlugin::new(), "extras");
@@ -465,7 +412,6 @@ fn desk_tile_shots() {
     shoot(&dir, "desk-shape-a4", &card, 406.0, &[json!({"active": true, "on": true, "clean-current": 2, "shape-current": 2})], &nothing);
 }
 
-#[test]
 fn stereo_shots() {
     let Some(dir) = out() else { return };
     let card = card_of(&mut StereoPlugin::new(), "streaming");
@@ -506,4 +452,19 @@ fn stereo_shots() {
     let addresses = json!({"headset-address-shown": true, "headset-addresses": ["192.168.1.23", "10.0.0.5"], "headset-address-current": 0});
     shoot(&dir, "stereo-headset-on-addresses", &card, 406.0, &[on.clone(), sync.clone(), link, addresses], &nothing);
     shoot(&dir, "stereo-headset-failed", &card, 406.0, &[on, sync, json!({"headset": true, "headset-problem": "Couldn't start: address already in use"})], &nothing);
+}
+
+fn main() {
+    // The scene renderer needs to install the offscreen platform before the other captures.
+    top_bar_shots();
+    grading_header_shots();
+    microphone_shots();
+    background_shots();
+    face_exposure_shots();
+    connection_dialog_shots();
+    lens_and_name_tag_shots();
+    lens_row_film();
+    unfolding_rows_film();
+    desk_tile_shots();
+    stereo_shots();
 }

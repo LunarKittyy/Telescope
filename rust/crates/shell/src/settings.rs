@@ -1248,34 +1248,23 @@ mod tests {
     }
 
     #[test]
-    fn only_tabs_with_something_in_them_show_in_the_fixed_order() {
-        // Python's test window has no Plugins tab because the app is what adds it; here ordered_tabs does
-        let tabs = ordered_tabs(&[section("a", "about", 0), section("b", "general", 0), section("c", "video", 0)], "");
-        let ids: Vec<&str> = tabs.iter().map(|t| t.0.as_str()).collect();
-        assert_eq!(ids, ["general", "video", "plugins", "about"]);
-        assert_eq!(tabs[3].1, "Updates & About");
-    }
-
-    #[test]
-    fn a_tab_a_plugin_makes_goes_before_plugins() {
+    fn settings_tabs_follow_the_fixed_order_and_put_plugin_tabs_before_plugins() {
         let mut mine = section("c", "mine", 0);
         mine.1.tab_title = "My thing".into();
-        let tabs = ordered_tabs(&[section("a", "shortcuts", 0), mine, section("b", "general", 0)], "");
-        let ids: Vec<&str> = tabs.iter().map(|t| t.0.as_str()).collect();
-        assert_eq!(ids, ["general", "shortcuts", "mine", "plugins"]);
-        assert_eq!(tabs[2].1, "My thing");
-        let tabs = ordered_tabs(&[section("a", "on_air", 0), section("b", "about", 0)], "");
-        let ids: Vec<&str> = tabs.iter().map(|t| t.0.as_str()).collect();
-        assert_eq!(ids, ["on_air", "plugins", "about"]);
-        assert_eq!(tabs[0].1, "On air");
-    }
+        for (case, sections, ids, title_at, title) in [
+            ("built-in tabs", vec![section("a", "about", 0), section("b", "general", 0), section("c", "video", 0)], ["general", "video", "plugins", "about"].as_slice(), 3, "Updates & About"),
+            ("custom tab", vec![section("a", "shortcuts", 0), mine, section("b", "general", 0)], &["general", "shortcuts", "mine", "plugins"], 2, "My thing"),
+            ("built-in plugin tab", vec![section("a", "on_air", 0), section("b", "about", 0)], &["on_air", "plugins", "about"], 0, "On air"),
+        ] {
+            let tabs = ordered_tabs(&sections, "");
+            assert_eq!(tabs.iter().map(|t| t.0.as_str()).collect::<Vec<_>>(), ids, "{case}: tab order");
+            assert_eq!(tabs[title_at].1, title, "{case}: title");
+        }
 
-    #[test]
-    fn a_tab_title_replaces_the_usual_name() {
-        let mut s = section("a", "general", 0);
-        s.1.tab_title = "Mine".into();
-        assert_eq!(ordered_tabs(&[s], "")[0].1, "Mine");
-        assert_eq!(ordered_tabs(&[], "Plugins (3 off)")[0].1, "Plugins (3 off)");
+        let mut general = section("a", "general", 0);
+        general.1.tab_title = "Mine".into();
+        assert_eq!(ordered_tabs(&[general], "")[0].1, "Mine", "a tab can override its usual title");
+        assert_eq!(ordered_tabs(&[], "Plugins (3 off)")[0].1, "Plugins (3 off)", "Plugins uses the supplied title");
     }
 
     #[test]

@@ -1,89 +1,20 @@
 //! Tests of what's on screen: the card in a real offscreen window, the plugin among the real built-ins.
 
+#[path = "colour_grading_ui/fixture.rs"]
+mod fixture;
+
 use i_slint_backend_testing::ElementHandle;
 use serde_json::{json, Value as Json};
-use slint_interpreter::{Compiler, ComponentHandle, ComponentInstance};
+use slint_interpreter::{ComponentHandle, ComponentInstance};
 use std::path::{Path, PathBuf};
 use telescope_core::event::Event;
 use telescope_core::plugin::Plugin;
 use telescope_core::testing::FakeHost;
-use telescope_core::ui::{SlintSource, UiEvent};
 use telescope_effects::colour_grading::ColourGradingPlugin;
 use telescope_effects::grade::monotone_curve;
 use telescope_shell::offscreen;
-use telescope_shell::slint_source::from_json;
 
-/// The card's width; CARD_WIDTH tries another for a look at how it lays out.
-fn width() -> f32 {
-    std::env::var("CARD_WIDTH").ok().and_then(|v| v.parse().ok()).unwrap_or(460.0)
-}
-const HEIGHT: f32 = 900.0;
-
-fn spin_on<F: std::future::Future>(f: F) -> F::Output {
-    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
-    let mut f = std::pin::pin!(f);
-    loop {
-        if let std::task::Poll::Ready(v) = f.as_mut().poll(&mut cx) {
-            return v;
-        }
-    }
-}
-
-/// The card in a window; a wrapper hands down the properties these tests set.
-fn window(plugin: &mut ColourGradingPlugin) -> ComponentInstance {
-    offscreen::install();
-    let card = plugin.card().expect("a card");
-    let SlintSource::Text(source) = card.ui.source.clone() else { panic!("source text") };
-    let doc = format!(
-        "import {{ Theme }} from \"@ui-kit/ui-kit.slint\";\nimport {{ {c}, CurvePoint }} from \"plugin/card.slint\";\n\
-         export component W inherits Window {{\n    width: {width}px;\n    height: {HEIGHT}px;\n    \
-         in-out property <int> page;\n    in-out property <int> curve;\n    in-out property <int> channel;\n    in-out property <string> curve-line;\n    in-out property <[CurvePoint]> curve-points;\n    in-out property <int> curve-picked;\n    out property <length> card-h: card.preferred-height;\n    \
-         card := {c} {{ hue: Theme.hue-camera; page: root.page; curve: root.curve; channel: root.channel; curve-line: root.curve-line; curve-points: root.curve-points; curve-picked: root.curve-picked; }}\n}}",
-        c = card.ui.component,
-        width = width()
-    );
-    let mut compiler = Compiler::default();
-    compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());
-    compiler.set_file_loader(move |path: &Path| {
-        let found = path.ends_with("plugin/card.slint").then(|| Ok(source.clone()));
-        Box::pin(async move { found })
-    });
-    let result = spin_on(compiler.build_from_source(doc, Path::new("/root/wrapper.slint").to_path_buf()));
-    let errors: Vec<String> = result.diagnostics().filter(|d| d.level() == slint_interpreter::DiagnosticLevel::Error).map(|d| d.to_string()).collect();
-    assert!(errors.is_empty(), "{}", errors.join("\n"));
-    let w = result.component("W").unwrap().create().unwrap();
-    w.show().unwrap();
-    w
-}
-
-fn card() -> (ColourGradingPlugin, FakeHost) {
-    let (mut plugin, mut host) = (ColourGradingPlugin::new(), FakeHost::new());
-    plugin.setup(&mut host);
-    plugin.set_config(&json!({})).unwrap();
-    plugin.on_event(&mut host, &Event::PhonesChanged { count: 1 });
-    (plugin, host)
-}
-
-fn ui(plugin: &mut ColourGradingPlugin, host: &mut FakeHost, callback: &str, arg: usize) {
-    plugin.on_ui(host, &UiEvent { ui: "card".into(), callback: callback.into(), args: vec![json!(arg)] });
-}
-
-/// What the plugin last told the card for a property.
-fn told(host: &FakeHost, key: &str) -> Json {
-    host.calls.iter().rev().filter_map(|c| c.strip_prefix("set_ui_props card ")).filter_map(|j| serde_json::from_str::<Json>(j).ok())
-        .find_map(|v| v.get(key).cloned()).unwrap_or(Json::Null)
-}
-
-/// Hands the card what the plugin told it.
-fn feed(w: &ComponentInstance, host: &FakeHost) {
-    for key in ["page", "curve", "channel", "curve-line", "curve-points", "curve-picked"] {
-        let value = told(host, key);
-        if value.is_null() {
-            continue;
-        }
-        w.set_property(key, from_json(&value)).unwrap();
-    }
-}
+use fixture::*;
 
 /// Hands the card what the plugin told it, and lets it lay out and finish the move a page switch starts (the pages cross-fade).
 fn show(w: &ComponentInstance, host: &FakeHost) -> Vec<u8> {
@@ -224,44 +155,6 @@ fn it_is_an_optional_built_in_that_rides_in_presets_per_phone() {
     assert!(info.optional && info.in_presets && info.device_local && !info.needs_vision);
 }
 
-/// Pictures of the card for a look by eye: SHOTS=dir cargo test --test colour_grading_ui shots, at 1x and 2x.
-#[test]
-fn shots() {
-    let Ok(dir) = std::env::var("SHOTS") else { return };
-    let dir = PathBuf::from(dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let bent = json!({
-        "curves": {"all": [[0.0, 0.1], [0.3, 0.2], [0.7, 0.9], [1.0, 0.9]], "r": [[0.0, 0.0], [0.5, 0.8], [1.0, 1.0]], "g": [[0.0, 0.2], [0.4, 0.3], [1.0, 1.0]], "b": [[0.0, 0.0], [0.6, 0.3], [1.0, 0.8]]},
-        "hue_sat": [[0.0, 0.5], [0.2, 0.9], [0.5, 0.1], [0.8, 0.5]],
-        "hue_hue": [[0.0, 0.5], [0.5, 0.5], [0.55, 1.0], [0.6, 0.5], [0.8, 0.0]],
-    });
-    for (name, config) in [("flat", json!({})), ("bent", bent)] {
-        let (mut plugin, mut host) = card();
-        plugin.set_config(&config).unwrap();
-        plugin.on_event(&mut host, &Event::StreamStopped);
-        let w = window(&mut plugin);
-        let take = |host: &FakeHost, file: &str| {
-            feed(&w, host);
-            for scale in [1.0f32, 2.0] {
-                let pic = offscreen::draw(w.window(), width(), HEIGHT, scale).expect("a picture");
-                pic.save_png(&dir.join(format!("{name}-{file}-{scale}x.png"))).unwrap();
-            }
-        };
-        take(&host, "primaries");
-        if std::env::var("PRIMARIES_ONLY").is_ok() {
-            continue;
-        }
-        ui(&mut plugin, &mut host, "page-picked", 1);
-        for ch in 0..4 {
-            ui(&mut plugin, &mut host, "channel-picked", ch);
-            take(&host, &format!("rgb{ch}"));
-        }
-        for c in [1, 2] {
-            ui(&mut plugin, &mut host, "curve-picked-by-hand", c);
-            take(&host, &format!("hue{c}"));
-        }
-    }
-}
 
 /// The card's height in each frame after Primaries is switched for another page (pictured when COLOUR_SHOTS names a folder).
 fn page_switch(from: usize, to: usize, shots: Option<&Path>, name: &str) -> Vec<f32> {

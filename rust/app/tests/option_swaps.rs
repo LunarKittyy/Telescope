@@ -106,32 +106,26 @@ fn biggest_step(v: &[f32]) -> f32 {
 }
 
 #[test]
-fn blur_to_picture_goes_straight_from_one_height_to_the_other() {
-    let h = swap(&background, "mode", 1, 2, "background-blur-to-picture");
-    let (start, end) = (h[0], *h.last().unwrap());
-    let (low, high) = (start.min(end), start.max(end));
-    assert!(h.iter().all(|v| *v >= low - 0.5 && *v <= high + 0.5), "never through a smaller or a bigger height than either: {h:?}");
-    assert!(biggest_step(&h) <= (high - low) * 0.3 + 0.5, "{h:?}");
-}
+fn background_and_chroma_key_choices_change_height_without_jumps() {
+    for (make, prop, from, to, name) in [
+        (background as fn() -> Box<dyn Plugin>, "mode", 1, 2, "background-blur-to-picture"),
+        (chroma, "behind", 0, 1, "chroma-colour-to-picture"),
+        (chroma, "behind", 1, 0, "chroma-picture-to-colour"),
+    ] {
+        let h = swap(&make, prop, from, to, name);
+        let (start, end) = (h[0], *h.last().unwrap());
+        let (low, high) = (start.min(end), start.max(end));
+        assert!(h.iter().all(|v| *v >= low - 0.5 && *v <= high + 0.5), "{name}: stays between the old and new heights: {h:?}");
+        if prop == "mode" {
+            assert!(biggest_step(&h) <= (high - low) * 0.3 + 0.5, "{name}: no jump: {h:?}");
+        }
+    }
 
-#[test]
-fn off_to_blur_and_back_move_the_height_without_a_jump() {
     let h = swap(&background, "mode", 0, 1, "background-off-to-blur");
     let (start, end) = (h[0], *h.last().unwrap());
-    assert!(end > start + 20.0, "{start} {end}");
-    assert!(h.windows(2).all(|w| w[1] >= w[0] - 0.01), "only grows: {h:?}");
-    assert!(biggest_step(&h) < (end - start) * 0.3, "{h:?}");
+    assert!(end > start + 20.0, "off to blur grows: {start} to {end}");
+    assert!(h.windows(2).all(|w| w[1] >= w[0] - 0.01), "off to blur only grows: {h:?}");
+    assert!(biggest_step(&h) < (end - start) * 0.3, "off to blur has no jump: {h:?}");
     let h = swap(&background, "mode", 1, 0, "background-blur-to-off");
-    assert!(h.windows(2).all(|w| w[1] <= w[0] + 0.01), "only shrinks: {h:?}");
-}
-
-#[test]
-fn colour_to_picture_in_chroma_key_never_bounces() {
-    let h = swap(&chroma, "behind", 0, 1, "chroma-colour-to-picture");
-    let (start, end) = (h[0], *h.last().unwrap());
-    let (low, high) = (start.min(end), start.max(end));
-    assert!(h.iter().all(|v| *v >= low - 0.5 && *v <= high + 0.5), "{h:?}");
-    let h = swap(&chroma, "behind", 1, 0, "chroma-picture-to-colour");
-    let (low, high) = (h[0].min(*h.last().unwrap()), h[0].max(*h.last().unwrap()));
-    assert!(h.iter().all(|v| *v >= low - 0.5 && *v <= high + 0.5), "{h:?}");
+    assert!(h.windows(2).all(|w| w[1] <= w[0] + 0.01), "blur to off only shrinks: {h:?}");
 }

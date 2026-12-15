@@ -1,4 +1,5 @@
-// One picture under load through real stream workers, one thread each: `cargo test --release -p telescope-app --test composite_cost -- --ignored --nocapture --test-threads=1` (COMPOSITE_COST_CASE=text runs only the cases with it in their name).
+//! Measure the compositor under load with `cargo run --release --locked -p telescope-app --example composite_cost`. Set `COMPOSITE_COST_CASE` to filter by case name.
+
 use serde_json::json;
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -501,9 +502,7 @@ fn run(case: &Case) {
              (transfers1.up - transfers0.up) as f64 / frames, (transfers1.down - transfers0.down) as f64 / frames);
 }
 
-#[test]
-#[ignore]
-fn one_picture_under_load() {
+fn main() {
     let filter = std::env::var("COMPOSITE_COST_CASE").unwrap_or_default();
     let card = real_card();
     println!("machine: {} threads; graphics card: {}; ms, p50/p90/max over {FRAMES} target frames after {} s warm-up; Background and the other effects run on the CPU unless the name says card",

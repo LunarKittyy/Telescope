@@ -9,6 +9,8 @@ fn preparing_settings_makes_no_window_until_it_opens() {
     i_slint_backend_testing::init_no_event_loop();
     let dir = telescope_core::testing::scratch_dir("settings-prepare");
     let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |_| Vec::<Box<dyn Plugin>>::new(), None, None).unwrap();
+    w.process();
+    assert!(!settings::prepared() && settings::current().is_none(), "starting without opening Settings holds no Settings page");
     settings::prepare(&w);
     assert!(settings::prepared(), "the page is compiled and waiting");
     assert!(settings::current().is_none() && settings::window().is_none(), "but no window exists yet");

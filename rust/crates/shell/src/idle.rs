@@ -115,55 +115,42 @@ mod tests {
     const S: u64 = 1_000_000_000;
 
     #[test]
-    fn nothing_pauses_before_the_watch_has_said_anything() {
+    fn idle_requires_a_watch_signal_and_an_uninterrupted_quiet_period() {
         let gate = IdleGate::default();
         gate.reliable_at(true, 0);
         gate.wanted_at(false, S);
-        assert!(!gate.idle_at(100 * S), "no signal, no pause");
-    }
+        assert!(!gate.idle_at(100 * S), "no watch signal, no pause");
 
-    #[test]
-    fn it_pauses_after_the_quiet_has_lasted_long_enough() {
         let gate = IdleGate::default();
         gate.reliable_at(true, 0);
         gate.watched_at(false, 10 * S);
-        assert!(!gate.idle_at(17 * S));
-        assert!(gate.idle_at(18 * S));
-    }
+        assert!(!gate.idle_at(17 * S), "seven seconds since the last reader left");
+        assert!(gate.idle_at(18 * S), "eight seconds since the last reader left");
 
-    #[test]
-    fn a_reader_ends_the_pause_at_once() {
-        let gate = IdleGate::default();
-        gate.reliable_at(true, 0);
-        gate.watched_at(false, 0);
-        assert!(gate.idle_at(20 * S));
-        gate.watched_at(true, 20 * S);
-        assert!(!gate.idle_at(20 * S));
-        gate.watched_at(false, 21 * S);
-        assert!(!gate.idle_at(25 * S), "the count starts again once they leave");
-        assert!(gate.idle_at(29 * S));
-    }
-
-    #[test]
-    fn something_that_wants_frames_ends_the_pause_and_the_count_starts_again_after_it() {
-        let gate = IdleGate::default();
-        gate.reliable_at(true, 0);
-        gate.watched_at(false, 0);
-        gate.wanted_at(true, 30 * S);
-        assert!(!gate.idle_at(30 * S));
-        gate.wanted_at(false, 40 * S);
-        assert!(!gate.idle_at(47 * S));
-        assert!(gate.idle_at(48 * S));
-    }
-
-    #[test]
-    fn saying_the_same_thing_again_does_not_restart_the_count() {
         let gate = IdleGate::default();
         gate.reliable_at(true, 0);
         gate.watched_at(false, 5 * S);
         gate.watched_at(false, 12 * S);
         gate.wanted_at(false, 13 * S);
-        assert!(gate.idle_at(13 * S));
+        assert!(gate.idle_at(13 * S), "repeating the same status leaves the original deadline");
+    }
+
+    #[test]
+    fn a_reader_or_frame_request_ends_idle_and_restarts_the_quiet_period_when_it_leaves() {
+        for (case, set, returns, leaves, before_deadline, deadline) in [
+            ("camera reader", IdleGate::watched_at as fn(&IdleGate, bool, u64), 20, 21, 25, 29),
+            ("frame request", IdleGate::wanted_at, 30, 40, 47, 48),
+        ] {
+            let gate = IdleGate::default();
+            gate.reliable_at(true, 0);
+            gate.watched_at(false, 0);
+            assert!(gate.idle_at(returns * S), "{case}: idle before it arrives");
+            set(&gate, true, returns * S);
+            assert!(!gate.idle_at(returns * S), "{case}: immediately awake");
+            set(&gate, false, leaves * S);
+            assert!(!gate.idle_at(before_deadline * S), "{case}: still inside the quiet period");
+            assert!(gate.idle_at(deadline * S), "{case}: quiet period over");
+        }
     }
 
     #[test]
