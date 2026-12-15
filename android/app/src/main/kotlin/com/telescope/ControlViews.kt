@@ -7,15 +7,23 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withRotation
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.sign
+import kotlin.math.sin
 
 // The pieces of Preview's camera controls, drawn by hand so text and icons can turn in place when the phone does
 
@@ -167,8 +175,9 @@ internal class AutoButton(context: Context, private val ink: Ink) : View(context
 }
 
 /**
- * A ruler of a control's stops with a violet needle at the value, written above it.
- * Dragging moves the needle by as much as the finger moves, a tick at each stop. Its texts turn in place by [textAngle].
+ * A control's stops as a dial, the way the desktop's dial works: a fixed violet mark at the centre with the value
+ * written big over it, and a strip of ticks (one per stop, full stops taller and named) that slides under the mark
+ * as the finger drags it. A fling carries on and settles on a tick. Its texts turn in place by [textAngle].
  */
 @SuppressLint("ViewConstructor")
 internal class RulerView(context: Context, private val ink: Ink) : View(context) {
@@ -178,12 +187,13 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
         set(v) { if (field != v) { field = v; invalidate() } }
     var textAngle = 0f
         set(v) { if (field != v) { field = v; invalidate() } }
+    /** Names the first stop instead of its value ("Near" on focus). */
     var startLabel: String? = null
-    var endLabel: String? = null
-    /** Off on a lens that can only hold: the needle shows without moving. A finger still down lets go. */
+        set(v) { if (field != v) { field = v; invalidate() } }
+    /** Off on a lens that can only hold: the strip shows without moving. A finger still down lets go. */
     var movable = true
         set(v) { field = v; if (!v) letGo() }
-    /** On auto the needle follows the camera, drawn quieter until a drag takes over. */
+    /** On auto the strip follows the camera and the mark is quieter until a drag takes over. */
     var following = false
         set(v) { if (field != v) { field = v; invalidate() } }
     var valueText = ""
@@ -192,97 +202,169 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
     var onPick: (Int) -> Unit = {}
     var onHeld: (Boolean) -> Unit = {}
 
-    private val needle = Spring.settling(180)
-    private val frames = Frames(this) { dt -> needle.step(dt); invalidate(); !needle.atRest }
+    // The strip's place in stops: the stop under the mark, fractional while it moves
+    private val strip = Spring.settling(SLIDE_MS)
+    // 1 when the readout is at its full size, 0 while the dial moves
+    private val settled = Spring.settling(SWELL_MS, start = 1f)
+    private var gliding = false
+    private var glideFrom = 0f
+    private var glideEnd = 0f
+    private var glideTau = 0f
+    private var glideT = 0f
+    private var recentUntil = 0L
+    private val frames = Frames(this) { dt -> frame(dt) }
+
     private var dragging = false
-    private var lastX = 0f
+    private var downX = 0f
+    private var downPos = 0f
+    private var moved = false
     private var picked = -1
+    private var velocity: VelocityTracker? = null
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
 
     private val tick = with(ink) { stroke(1.5f).shadowed() }
-    private val needlePaint = with(ink) { stroke(3f).shadowed() }
-    private val valuePaint = with(ink) { text(17f, bold = true).shadowed() }
-    private val endPaint = with(ink) { text(11f).shadowed() }
+    private val markPaint = with(ink) { stroke(3f).shadowed() }
+    private val valuePaint = with(ink) { text(BIG_SP, bold = true).shadowed() }
+    private val namePaint = with(ink) { text(11f).shadowed() }
 
-    // Room either side of the ends for the needle and the end labels
+    // Room either side of the cells the dial lines up with
     val inset get() = 26 * ink.d
+    private val pitch get() = TICK_PITCH * ink.d
+    private val sign get() = if (reversed) -1f else 1f
 
-    /** Moves the needle to [value] (a spring unless it's the first placement). Ignored mid-drag. */
+    /** Slides the strip to [value] (at once on the first placement). Ignored while a finger or a fling moves it. */
     fun show(value: Double, animate: Boolean) {
         val s = scale ?: return
-        if (dragging) return
-        needle.target = s.position(value)
-        if (animate && Motion.on() && isAttachedToWindow) frames.start() else { needle.snap(needle.target); invalidate() }
+        if (dragging || gliding) return
+        strip.target = s.position(value)
+        if (animate && Motion.on() && isAttachedToWindow) frames.start() else { strip.snap(strip.target); invalidate() }
     }
 
-    private fun xAt(pos: Float): Float {
-        val s = scale ?: return width / 2f
-        val f = if (s.last == 0) 0.5f else pos / s.last
-        val t = if (reversed) 1f - f else f
-        return inset + t * (width - 2 * inset)
+    private fun moving() = dragging || gliding || SystemClock.uptimeMillis() < recentUntil
+
+    private fun frame(dt: Float): Boolean {
+        val s = scale
+        if (gliding && s != null) {
+            glideT += dt
+            val p = glideEnd - (glideEnd - glideFrom) * exp(-glideT / glideTau)
+            strip.snap(if (abs(glideEnd - p) < 0.002f) glideEnd else p)
+            pickAt(strip.value)
+            if (strip.value == glideEnd) { gliding = false; recentUntil = SystemClock.uptimeMillis() + RECENT_MS }
+        } else {
+            strip.step(dt)
+        }
+        settled.target = if (moving()) 0f else 1f
+        settled.settleIn(if (settled.target > settled.value) SWELL_MS else SHRINK_MS)
+        settled.step(dt)
+        invalidate()
+        return gliding || dragging || !strip.atRest || !settled.atRest || SystemClock.uptimeMillis() < recentUntil
     }
 
-    private fun spacing(): Float {
-        val s = scale ?: return 1f
-        return (width - 2 * inset) / maxOf(1, s.last)
+    // Says each stop the mark passes, with a tick under the finger
+    private fun pickAt(pos: Float) {
+        val s = scale ?: return
+        val at = pos.roundToInt().coerceIn(0, s.last)
+        if (at != picked) {
+            picked = at
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            onPick(at)
+        }
     }
+
+    private fun nameAt(s: RulerScale, i: Int): String =
+        if (i == 0 && startLabel != null) startLabel!! else s.format(s.stops[i])
 
     override fun onDraw(canvas: Canvas) {
         val s = scale ?: return
         val d = ink.d
+        val mid = width / 2f
+        val half = width / 2f
+        val pos = strip.value
         val tickBottom = TICK_BOTTOM * d
-        // Every stop gets a tick unless they'd crowd closer than 6 dp; long ticks mark full stops
-        val every = maxOf(1, ceil(6 * d / spacing()).toInt())
-        for (i in 0..s.last) {
+        val tickTop = tickBottom - MAJOR * d
+        // Ticks and names fade toward the ends of the dial
+        fun near(x: Float) = ((1f - abs(x - mid) / half) / 0.45f).coerceIn(0f, 1f)
+        fun xOf(i: Int) = mid + (i - pos) * pitch * sign
+
+        val first = maxOf(0, floor(pos - half / pitch).toInt() - 1)
+        val lastShown = minOf(s.last, ceil(pos + half / pitch).toInt() + 1)
+        for (i in first..lastShown) {
+            val x = xOf(i)
             val major = i in s.majors
-            if (!major && i % every != 0) continue
-            val x = xAt(i.toFloat())
-            tick.color = if (major) ink.ink else ColorUtils.setAlphaComponent(ink.ink, 150)
-            canvas.drawLine(x, tickBottom - (if (major) 20 else 11) * d, x, tickBottom, tick)
+            val a = near(x) * if (major) 0.95f else 0.55f
+            if (a <= 0f) continue
+            tick.color = ColorUtils.setAlphaComponent(ink.ink, (255 * a).roundToInt())
+            canvas.drawLine(x, tickBottom - (if (major) MAJOR else MINOR) * d, x, tickBottom, tick)
         }
+
+        // Turned text stands as tall as it was wide: its size along the strip and across it swap as it turns
+        val turn = abs(sin(Math.toRadians(textAngle.toDouble()))).toFloat()
+        fun along(p: Paint, text: String) = (1 - turn) * p.measureText(text) / 2f + turn * p.textSize * 0.36f
+        fun across(p: Paint, text: String) = turn * p.measureText(text) / 2f + (1 - turn) * p.textSize * 0.36f
+
+        // The readout: the stop under the mark while it moves, the camera's own reading once it rests
+        val grown = (SMALL_SP + (BIG_SP - SMALL_SP) * settled.value) / BIG_SP
+        val shown = if (moving()) nameAt(s, pos.roundToInt().coerceIn(0, s.last)) else valueText
+        valuePaint.textSize = BIG_SP * ink.sp * grown
+        valuePaint.color = ink.ink
+        val readHalf = along(valuePaint, shown)
+        // Upright on one line with the names; turned, each sits just above the ticks (the readout above the mark) by its own height
+        val line = VALUE_CY * d
+        val vy = minOf(line, tickBottom - (MARK + 5) * d - across(valuePaint, shown))
+        canvas.uprightText(shown, mid, vy, valuePaint, textAngle)
+
+        // The names of the full stops slide with their ticks and fade out before they reach the readout; long names that
+        // would touch their neighbours are given to every second or third full stop instead
+        val majors = s.majors.sorted()
+        val gap = majors.zipWithNext { a, b -> b - a }.minOrNull()?.times(pitch) ?: Float.MAX_VALUE
+        val widest = majors.maxOfOrNull { 2 * along(namePaint, nameAt(s, it)) } ?: 0f
+        val stride = maxOf(1, ceil((widest + 8 * d) / gap).toInt())
+        majors.forEachIndexed { n, i ->
+            if (i < first || i > lastShown || n % stride != 0) return@forEachIndexed
+            val x = xOf(i)
+            val name = nameAt(s, i)
+            val inner = readHalf + along(namePaint, name) + 2 * d
+            val clear = ((abs(x - mid) - inner) / (6 * d)).coerceIn(0f, 1f)
+            val a = near(x) * clear * 0.75f
+            if (a <= 0f) return@forEachIndexed
+            namePaint.color = ColorUtils.setAlphaComponent(ink.ink, (255 * a).roundToInt())
+            val ny = minOf(line, tickTop - 6 * d - across(namePaint, name))
+            canvas.uprightText(name, x, ny, namePaint, textAngle)
+        }
+
+        // The mark the stop under it is read against
         val quiet = following && !dragging
-        val nx = xAt(needle.value)
-        needlePaint.color = if (quiet) mix(ink.accent, ink.ink2, 0.45f) else ink.accent
-        canvas.drawLine(nx, tickBottom - 26 * d, nx, tickBottom + 4 * d, needlePaint)
-
-        // Turned text stands as tall as it was wide: it keeps clear of the ticks by its turned size
-        val turn = kotlin.math.abs(kotlin.math.sin(Math.toRadians(textAngle.toDouble()))).toFloat()
-        val tickTop = tickBottom - 26 * d
-        fun extent(p: Paint, text: String): Float {
-            val half = p.measureText(text) / 2f
-            return turn * half + (1 - turn) * p.textSize * 0.36f
-        }
-
-        // The value rides above the needle, kept inside the ruler
-        valuePaint.color = if (quiet) ink.ink else ink.accent
-        val half = valuePaint.measureText(valueText) / 2f
-        val sideways = turn * valuePaint.textSize * 0.4f + (1 - turn) * half
-        val vx = if (width > 2 * sideways) nx.coerceIn(sideways, width - sideways) else width / 2f
-        val vy = minOf(VALUE_CY * d, tickTop - 6 * d - extent(valuePaint, valueText))
-        canvas.uprightText(valueText, vx, vy, valuePaint, textAngle)
-
-        // End labels sit under the ends upright; turned, they move above the ticks beside the value, giving way to it
-        fun drawEnd(text: String, x: Float) {
-            val below = tickBottom + 8 * d + extent(endPaint, text)
-            val above = tickTop - 6 * d - extent(endPaint, text)
-            val y = below + (above - below) * turn
-            val clear = kotlin.math.abs(x - vx) - (sideways + endPaint.textSize)
-            val fade = if (turn > 0f) (clear / (12 * d)).coerceIn(0f, 1f) else 1f
-            endPaint.color = ColorUtils.setAlphaComponent(ink.ink2, (255 * (1f - turn * (1f - fade))).roundToInt())
-            canvas.uprightText(text, x, y, endPaint, textAngle)
-        }
-        startLabel?.let { drawEnd(it, xAt(0f)) }
-        endLabel?.let { drawEnd(it, xAt(s.last.toFloat())) }
+        markPaint.color = if (quiet) mix(ink.accent, ink.ink2, 0.45f) else ink.accent
+        canvas.drawLine(mid, tickBottom - MARK * d, mid, tickBottom + 4 * d, markPaint)
     }
 
-    /** The finger is done with the ruler, however it got there (lifted, or the ruler closed or stopped moving under it). */
+    /** The finger is done with the dial, however it got there (lifted, or the dial closed or stopped moving under it). */
     fun letGo() {
+        velocity?.recycle()
+        velocity = null
         if (!dragging) return
         dragging = false
-        // Settle onto the stop that was sent
-        needle.target = picked.toFloat()
-        if (Motion.on() && isAttachedToWindow) frames.start() else needle.snap(needle.target)
+        glideTo(picked.toFloat(), 0f)
         onHeld(false)
-        invalidate()
+    }
+
+    // Carries the strip from where it is to the stop [to], leaving at [speed] stops a second
+    private fun glideTo(to: Float, speed: Float) {
+        val from = strip.value
+        if (!Motion.on() || !isAttachedToWindow || abs(to - from) < 0.002f) {
+            strip.snap(to)
+            pickAt(to)
+            recentUntil = SystemClock.uptimeMillis() + RECENT_MS
+            if (isAttachedToWindow) frames.start()
+            invalidate()
+            return
+        }
+        glideFrom = from
+        glideEnd = to
+        glideT = 0f
+        glideTau = DialFling.tau(to - from, speed)
+        gliding = true
+        frames.start()
     }
 
     override fun onDetachedFromWindow() {
@@ -294,34 +376,52 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val s = scale
         if (s == null || !movable || !isEnabled) {
-            // The ruler stopped moving under a finger that is down: its lift never reaches here
+            // The dial stopped moving under a finger that is down: its lift never reaches here
             letGo()
             return false
         }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                // A finger on a dial still gliding catches it where it is
+                gliding = false
                 dragging = true
-                lastX = event.x
-                picked = needle.value.roundToInt()
-                needle.snap(needle.value)
+                moved = false
+                downX = event.x
+                downPos = strip.value
+                strip.snap(strip.value)
+                picked = strip.value.roundToInt()
+                velocity = VelocityTracker.obtain().also { it.addMovement(event) }
                 parent?.requestDisallowInterceptTouchEvent(true)
                 onHeld(true)
-                invalidate()
+                frames.start()
             }
             MotionEvent.ACTION_MOVE -> {
-                val dx = event.x - lastX
-                lastX = event.x
-                val move = dx / spacing() * if (reversed) -1f else 1f
-                needle.snap((needle.value + move).coerceIn(0f, s.last.toFloat()))
-                val at = needle.value.roundToInt()
-                if (at != picked) {
-                    picked = at
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    onPick(at)
+                velocity?.addMovement(event)
+                if (!moved && abs(event.x - downX) > slop) moved = true
+                if (moved) {
+                    strip.snap((downPos - (event.x - downX) / (pitch * sign)).coerceIn(0f, s.last.toFloat()))
+                    pickAt(strip.value)
+                    invalidate()
                 }
-                invalidate()
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> letGo()
+            MotionEvent.ACTION_UP -> {
+                val v = velocity
+                v?.addMovement(event)
+                v?.computeCurrentVelocity(1000)
+                val speed = -(v?.xVelocity ?: 0f) / (pitch * sign)
+                velocity?.recycle()
+                velocity = null
+                dragging = false
+                onHeld(false)
+                if (!moved) {
+                    // A tap beside the mark picks the stop that was tapped
+                    val to = (downPos + (event.x - width / 2f) / (pitch * sign)).roundToInt().coerceIn(0, s.last)
+                    glideTo(to.toFloat(), 0f)
+                } else {
+                    glideTo(DialFling.target(strip.value, speed, s.last).toFloat(), speed)
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> letGo()
         }
         return true
     }
@@ -332,7 +432,36 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
         /** The middle of the long ticks: the A button and zoom pill line up with it. */
         const val TICKS_CY = 42f
         const val HEIGHT = 80f
+        private const val MAJOR = 20f
+        private const val MINOR = 10f
+        private const val MARK = 26f
+        // Every stop gets a tick this far apart, so thin and thick ticks keep one rhythm
+        const val TICK_PITCH = 11f
+        private const val BIG_SP = 20f
+        private const val SMALL_SP = 15f
+        private const val SLIDE_MS = 200
+        private const val SWELL_MS = 260
+        private const val SHRINK_MS = 120
+        private const val RECENT_MS = 200L
     }
+}
+
+/** Where a flung dial comes to rest: always on a stop. */
+internal object DialFling {
+    // How long a fling carries on, as the time constant of its slowing down
+    private const val CARRY_S = 0.28f
+
+    /** The stop a dial at [pos] leaving at [speed] stops a second settles on, inside 0..[last]. */
+    fun target(pos: Float, speed: Float, last: Int): Int =
+        (pos + speed * CARRY_S).roundToInt().coerceIn(0, last)
+
+    /** The time constant that takes it [distance] stops while leaving at [speed]: a slow let-go just settles. */
+    fun tau(distance: Float, speed: Float): Float {
+        if (distance == 0f || speed == 0f || sign(distance) != sign(speed)) return SETTLE_S
+        return (distance / speed).coerceIn(SETTLE_S, 0.6f)
+    }
+
+    private const val SETTLE_S = 0.06f
 }
 
 internal fun Context.lineIcon(id: Int): Drawable = ContextCompat.getDrawable(this, id)!!.mutate()

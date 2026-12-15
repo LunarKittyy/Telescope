@@ -75,13 +75,17 @@ class PreviewControlsView(
     private val cogX = Spring.settling(GLIDE_MS)
     private val autoGlide = Spring.settling(GLIDE_MS)
     private val rulerGlide = Spring.settling(GLIDE_MS)
-    private val springs = listOf(angle, rulerShown, arcShown, toastShown, cogX, autoGlide, rulerGlide)
+    // The panel turns and moves only once it is back to the cog: an open panel closes first on a turn
+    private val panelAngle = Spring.settling(ROTATE_MS)
+    private val springs = listOf(angle, rulerShown, arcShown, toastShown, cogX, autoGlide, rulerGlide, panelAngle)
     private val frames = Frames(this) { dt ->
         springs.forEach { it.step(dt) }
         apply()
         !springs.all { it.atRest }
     }
     private var cogPlaced = false
+    private var cogGoal = 0f
+    private var panelFromEnd = true
 
     private val fade = Paint()
     private var fadeTop = 0f
@@ -161,6 +165,7 @@ class PreviewControlsView(
             controls.addListener(listener)
         }
         panel.onOpenChanged = { opened -> if (opened) closeRuler() }
+        panel.onShut = { placePanel() }
         addView(panel)
         options.addListener(optionsListener)
         refresh()
@@ -229,13 +234,12 @@ class PreviewControlsView(
         val r = src.reading(c)
         if (!r.enabled) { closeRuler(); return }
         val fresh = ControlScales.of(c, r)
-        val scale = openScale?.takeIf { it.stops == fresh.stops } ?: fresh.also {
-            openScale = it
-            ruler.scale = it
+        if (openScale?.stops != fresh.stops) {
+            openScale = fresh
+            ruler.scale = fresh
             ruler.show(r.value, animate = false)
         }
-        ruler.startLabel = if (c == CameraControl.FOCUS) context.getString(R.string.preview_near) else format(c, scale.stops.first())
-        ruler.endLabel = format(c, scale.stops.last())
+        ruler.startLabel = if (c == CameraControl.FOCUS) context.getString(R.string.preview_near) else null
         ruler.following = r.auto && c != CameraControl.EV
         ruler.movable = r.manual && r.enabled
         ruler.valueText = if (r.value.isNaN()) context.getString(R.string.preview_auto) else format(c, r.value)
@@ -325,6 +329,7 @@ class PreviewControlsView(
         uiAngle = next
         if (panel.isOpen) panel.open(false, animate)
         angle.target = next.toFloat()
+        if (panel.isShut) panelAngle.target = next.toFloat()
         ruler.reversed = HandLayout.rulerReversed(next)
         arc.reversed = HandLayout.rulerReversed(next)
         requestLayout()
@@ -371,13 +376,12 @@ class PreviewControlsView(
         val w = r - l
         val h = b - t
         val hand = options.hand
-        panel.fromEnd = HandLayout.panelFromEnd(hand, uiAngle)
-        panel.layout(0, 0, panel.measuredWidth, panel.measuredHeight)
         val margin = MARGIN * d
         val button = CogPanel.BUTTON * d
-        val cogTarget = if (HandLayout.cogAtEnd(hand, uiAngle)) w - margin - button / 2f else margin + button / 2f
-        if (!cogPlaced) { cogX.snap(cogTarget); cogPlaced = true }
-        else if (cogX.target != cogTarget) { cogX.target = cogTarget; animateOrSnap() }
+        panelFromEnd = HandLayout.panelFromEnd(hand, uiAngle)
+        cogGoal = if (HandLayout.cogAtEnd(hand, uiAngle)) w - margin - button / 2f else margin + button / 2f
+        if (panel.isShut || !cogPlaced) placePanel()
+        panel.layout(0, 0, panel.measuredWidth, panel.measuredHeight)
         if (!streaming) { apply(); return }
 
         val rowBottom = h - ROW_BOTTOM * d
@@ -408,6 +412,15 @@ class PreviewControlsView(
             fade.shader = gradient(top, h.toFloat())
         }
         apply()
+    }
+
+    // Sends the cog to its corner and turn, gliding unless it is the first placement
+    private fun placePanel() {
+        panel.fromEnd = panelFromEnd
+        panelAngle.target = angle.target
+        if (!cogPlaced) { cogX.snap(cogGoal); panelAngle.snap(angle.target); cogPlaced = true }
+        else cogX.target = cogGoal
+        animateOrSnap()
     }
 
     // Lays a view out at its new place while starting it from where it was: a side swap slides instead of jumping
@@ -472,7 +485,7 @@ class PreviewControlsView(
         // The panel turns about its cog, which sits in the corner the layout rules pick
         panel.pivotX = panel.cogX
         panel.pivotY = panel.cogY
-        panel.rotation = a
+        panel.rotation = panelAngle.value
         panel.translationX = cogX.value - panel.cogX
         panel.translationY = MARGIN * d + CogPanel.BUTTON * d / 2f - panel.cogY
         invalidate()

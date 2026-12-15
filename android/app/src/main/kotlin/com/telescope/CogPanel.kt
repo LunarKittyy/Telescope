@@ -42,7 +42,7 @@ internal class CogPanel(
         progress.step(dt)
         applyProgress()
         // Shut, it can take the shape the room asked for while it was open
-        if (progress.atRest && progress.value <= 0f && pendingShape) requestLayout()
+        if (progress.atRest && progress.value <= 0f) shut()
         !progress.atRest
     }
     private val surface = RectF()
@@ -63,9 +63,21 @@ internal class CogPanel(
 
     /** The most height the parent can give it, before it goes to two columns, then tightens, then scrolls. */
     var maxHeight = Int.MAX_VALUE
+        // The parent measures it with the same specs every time, so a new room has to ask for a new measure itself
+        set(v) { if (field != v) { field = v; forceLayout() } }
 
     /** The most width the parent can give it, which decides whether two columns fit. */
     var maxWidth = Int.MAX_VALUE
+        set(v) { if (field != v) { field = v; forceLayout() } }
+
+    /** Called once it has shrunk back to the cog, to put it where a turn moved it meanwhile. */
+    var onShut: () -> Unit = {}
+
+    // Shut, it takes the shape the room asked for while it was open, then the parent places it
+    private fun shut() {
+        if (pendingShape) requestLayout()
+        onShut()
+    }
 
     private var wide = false
     private var compact = false
@@ -73,6 +85,8 @@ internal class CogPanel(
     private var room = 0 to 0
 
     val isOpen get() = progress.target == 1f
+    /** Closed and back to the round cog, so it can move and turn without showing a tilted panel. */
+    val isShut get() = progress.target == 0f && progress.value <= 0f
     var onOpenChanged: (Boolean) -> Unit = {}
 
     init {
@@ -207,7 +221,7 @@ internal class CogPanel(
             return
         }
         pendingShape = false
-        val narrow = px(WIDTH)
+        val narrow = minOf(px(WIDTH), maxWidth)
         val twoColumns = px(2 * COLUMN + COLUMN_GAP + 32)
         var w = if (wide) twoColumns else narrow
         // The same room as last time keeps the same shape, so the rows aren't moved about on every layout
@@ -240,7 +254,11 @@ internal class CogPanel(
         if (progress.target == goal) return
         progress.target = goal
         onOpenChanged(open)
-        if (animate && Motion.on() && isAttachedToWindow) frames.start() else { progress.snap(goal); applyProgress() }
+        if (animate && Motion.on() && isAttachedToWindow) frames.start() else {
+            progress.snap(goal)
+            applyProgress()
+            if (!open) shut()
+        }
     }
 
     private fun applyProgress() {

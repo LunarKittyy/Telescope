@@ -10,6 +10,8 @@ import android.view.View
 import android.view.ViewConfiguration
 import androidx.core.graphics.ColorUtils
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.pow
@@ -143,6 +145,7 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
     private var held = false
     private val face = ink.fill()
     private val tick = ink.stroke(1.5f)
+    private val dot = ink.fill()
     private val mark = ink.stroke(3f)
     private val stopText = ink.text(13f, bold = true)
     private val mmText = ink.text(10.5f)
@@ -198,34 +201,51 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
             return (cx + rr * sin(a).toFloat()) to (cy - rr * cos(a).toFloat())
         }
 
-        // A tick every twelfth of a doubling across the lens's range, the visible ones only
-        val steps = (log2(r.max / r.min) * 12).roundToInt()
-        for (i in 0..steps) {
-            val z = r.min * 2f.pow(i / 12f)
-            val deg = angleOf(z)
-            if (abs(deg) > 40f) continue
+        // Ticks fade out toward the ends of the arc
+        fun fade(deg: Float) = ((EDGE_DEG - abs(deg)) / 12f).coerceIn(0f, 1f)
+        // One tick every twelfth of a doubling counted from 1x, so they keep one spacing; every sixth (1x, 1.4x, 2x...) is long
+        val from = ceil(log2(r.min) * TICKS_PER_DOUBLING - 0.001f).toInt()
+        val to = floor(log2(r.max) * TICKS_PER_DOUBLING + 0.001f).toInt()
+        for (k in from..to) {
+            val deg = angleOf(2f.pow(k / TICKS_PER_DOUBLING.toFloat()))
+            val a = fade(deg)
+            if (a <= 0f) continue
+            val long = Math.floorMod(k, LONG_EVERY) == 0
             val (x1, y1) = at(deg, radius - 6 * d)
-            val (x2, y2) = at(deg, radius - 15 * d)
-            tick.color = ColorUtils.setAlphaComponent(ink.ink, 170)
+            val (x2, y2) = at(deg, radius - (if (long) 20 else 13) * d)
+            tick.color = ColorUtils.setAlphaComponent(ink.ink, (255 * a * if (long) 0.95f else 0.55f).roundToInt())
             canvas.drawLine(x1, y1, x2, y2, tick)
         }
-        // Lens stops and the far end get a long tick with the ratio and its mm under it
+
+        // Turned labels stand as tall as they were wide: each keeps clear of the ticks and the one above by its own height
+        val turn = abs(sin(Math.toRadians(textAngle.toDouble()))).toFloat()
+        fun depth(p: android.graphics.Paint, text: String) = turn * p.measureText(text) / 2f + (1 - turn) * p.textSize * 0.36f
+        fun across(p: android.graphics.Paint, text: String) = (1 - turn) * p.measureText(text) / 2f + turn * p.textSize * 0.36f
+
+        // The lenses (and the far end) get a dot under the ticks with the ratio and its mm below, wherever they fall between ticks
         val labelled = r.stops.map { it.zoom to it.mm } + (r.max to 0)
         for ((z, mm) in labelled) {
             val deg = angleOf(z)
-            if (abs(deg) > 40f) continue
-            val (x1, y1) = at(deg, radius - 6 * d)
-            val (x2, y2) = at(deg, radius - 22 * d)
-            tick.color = ink.ink
-            canvas.drawLine(x1, y1, x2, y2, tick)
-            val (lx, ly) = at(deg, radius - 36 * d)
-            stopText.color = ink.ink
-            canvas.uprightText(ControlScales.formatZoom(z), lx, ly, stopText, textAngle)
+            val ratio = ControlScales.formatZoom(z)
             val focal = if (mm > 0) mm else (r.mainMm * z).roundToInt()
+            val mmLabel = if (focal > 0) context.getString(R.string.preview_zoom_mm, focal) else ""
+            // A stop's labels fade out before they would run off the side of the screen
+            val (dx, dy) = at(deg, radius - DOT_R * d)
+            val wide = maxOf(across(stopText, ratio), across(mmText, mmLabel))
+            val inside = ((minOf(dx, width - dx) - wide) / (8 * d)).coerceIn(0f, 1f)
+            if (fade(deg) <= 0f) continue
+            dot.color = ColorUtils.setAlphaComponent(ink.ink, (255 * fade(deg)).roundToInt())
+            canvas.drawCircle(dx, dy, 2.5f * d, dot)
+            val alpha = (255 * fade(deg) * inside).roundToInt()
+            if (alpha <= 0) continue
+            val ratioR = radius - (DOT_R + 8) * d - depth(stopText, ratio)
+            val (lx, ly) = at(deg, ratioR)
+            stopText.color = ColorUtils.setAlphaComponent(ink.ink, alpha)
+            canvas.uprightText(ratio, lx, ly, stopText, textAngle)
             if (focal > 0) {
-                val (mx, my) = at(deg, radius - 52 * d)
-                mmText.color = ink.ink2
-                canvas.uprightText(context.getString(R.string.preview_zoom_mm, focal), mx, my, mmText, textAngle)
+                val (mx, my) = at(deg, ratioR - depth(stopText, ratio) - 5 * d - depth(mmText, mmLabel))
+                mmText.color = ColorUtils.setAlphaComponent(ink.ink2, alpha)
+                canvas.uprightText(mmLabel, mx, my, mmText, textAngle)
             }
         }
         mark.color = ink.accent
@@ -237,6 +257,10 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
     companion object {
         const val ARC_TOP = 56f
         const val DEG_PER_DOUBLING = 22f
+        private const val TICKS_PER_DOUBLING = 12
+        private const val LONG_EVERY = 6
+        private const val EDGE_DEG = 40f
+        private const val DOT_R = 28f
         const val HEIGHT = 250f
     }
 }

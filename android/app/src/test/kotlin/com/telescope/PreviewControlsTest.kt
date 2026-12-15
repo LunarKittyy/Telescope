@@ -132,6 +132,37 @@ class UiRotationTest {
         assertEquals(270, tilted(0, -70.0))
     }
 
+    // Feeds readings along [path] (degrees anticlockwise from upright), [samples] per point, smoothed the way Preview does, then holds the last
+    private fun swing(from: Int, path: List<Double>, samples: Int): Int {
+        var held = from
+        val gx = sin(Math.toRadians(path.first())).toFloat() * g
+        val gy = cos(Math.toRadians(path.first())).toFloat() * g
+        val gravity = floatArrayOf(gx, gy, 0f)
+        (path + List(30) { path.last() }).forEach { deg ->
+            val a = Math.toRadians(deg)
+            repeat(samples) {
+                gravity[0] = gravity[0] * 0.8f + sin(a).toFloat() * g * 0.2f
+                gravity[1] = gravity[1] * 0.8f + cos(a).toFloat() * g * 0.2f
+                held = UiRotation.next(held, gravity[0], gravity[1], gravity[2])
+            }
+        }
+        return held
+    }
+
+    @Test
+    fun `a swing from one side to the other lands there, over the top or under`() {
+        for (step in listOf(5, 30, 90, 180)) {
+            val overTop = (90 downTo -90 step step).map { it.toDouble() } + -90.0
+            val underneath = (90..270 step step).map { it.toDouble() } + 270.0
+            assertEquals(270, swing(90, overTop, 1), "over the top in steps of $step")
+            assertEquals(270, swing(90, underneath, 1), "underneath in steps of $step")
+            assertEquals(90, swing(270, overTop.reversed(), 1), "back over the top in steps of $step")
+        }
+        // A jump straight across with nothing between
+        assertEquals(270, UiRotation.next(90, -g, 0f, 0f))
+        assertEquals(90, UiRotation.next(270, g, 0f, 0f))
+    }
+
     @Test
     fun `icons turn clockwise for anticlockwise phones and ignore upside down`() {
         assertEquals(0, UiRotation.uiAngle(0, 90))
@@ -287,5 +318,15 @@ class PreviewOptionsTest {
         assertEquals(2, heard)
         assertTrue(PreviewOptions(store).isOn(PreviewOptions.Toggle.PEAKING))
         assertEquals(PreviewOptions.Hand.LEFT, PreviewOptions(store).hand)
+    }
+}
+
+class DialFlingTest {
+    @Test
+    fun `a fling carries on and settles on a stop inside the dial`() {
+        assertEquals(4, DialFling.target(3.6f, 0f, 10))
+        assertTrue(DialFling.target(3f, 20f, 40) > 6)
+        assertEquals(0, DialFling.target(2f, -100f, 10))
+        assertEquals(10, DialFling.target(8f, 100f, 10))
     }
 }

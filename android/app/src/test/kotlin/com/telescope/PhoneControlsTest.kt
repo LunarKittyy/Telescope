@@ -436,6 +436,16 @@ class PhoneControlsTest {
         val (d270x, d270y, d270z) = gravity(270.0)
         assertEquals(270, tracker.update(d270x, d270y, d270z))
 
+        // A swing from one side to the other across upright, in big jumps, lands on the other side
+        val swung = DeviceOrientation()
+        for (deg in listOf(90.0, 30.0, -30.0, -90.0)) {
+            val (x, y, z) = gravity(deg)
+            swung.update(x, y, z)
+        }
+        assertEquals(270, swung.degrees)
+        val (bx, by, bz) = gravity(90.0)
+        assertEquals(90, swung.update(bx, by, bz))
+
         // First non-flat reading snaps immediately to its quadrant without hysteresis lag.
         val fresh = DeviceOrientation()
         val (sx, sy, sz) = gravity(270.0)
