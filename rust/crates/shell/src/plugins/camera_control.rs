@@ -5,7 +5,7 @@
 use telescope_core::i18n::Fields;
 use serde_json::{json, Value};
 use telescope_core::actions::{self, Choice, LogSliderSpec, SliderSpec};
-use telescope_core::control_groups::{phone_moved, revs_of, Revs};
+use telescope_core::control_groups::{phone_moved, revs_of, Revs, REFUSED};
 use telescope_core::event::Event;
 use telescope_core::i18n::{n_, number, tr, tr_ctx};
 use telescope_core::lens::{lens_label, lens_name, shorten_lens_label};
@@ -639,6 +639,8 @@ pub struct CameraControl {
     config_in: Value,
     /// Each stream the panels moved away from: its last state and whether it focused on a point.
     behind: StreamsBehind<(Value, bool)>,
+    /// The newest whole state of each stream, by source id, with its session when it came with one: the streams behind the panels keep changing.
+    latest: std::collections::HashMap<String, (Option<u64>, Value)>,
     /// The lens takes meter_point.
     meter_ok: bool,
     torch_on: bool,
@@ -717,6 +719,7 @@ impl CameraControl {
             last_state: None,
             config_in: json!({}),
             behind: StreamsBehind::default(),
+            latest: Default::default(),
             meter_ok: false,
             torch_on: false,
             held: [None; 4],
@@ -958,6 +961,13 @@ impl CameraControl {
         self.live = self.config();
     }
 
+    /// A stream's whole state, as the newest the card knows of it.
+    fn keep_latest(&mut self, source_id: &str, session: Option<u64>, state: &Value) {
+        if state.get("cameras").is_some() {
+            self.latest.insert(source_id.to_string(), (session, state.clone()));
+        }
+    }
+
     /// The revisions of a state, as what later polls are told apart from.
     fn take_in_groups(&mut self, state: &Value) {
         let revs = revs_of(state);
@@ -1012,8 +1022,11 @@ impl CameraControl {
     fn adopt(&mut self, state: &Value, groups: &[&str]) {
         let Some(view) = derive_camera_control_view(state) else { return };
         self.last_state = Some(state.clone());
+        // The lens first: what it can do (Hold in place of Manual) resets the modes, and the values the phone shows with it come after
+        let mut groups = groups.to_vec();
+        groups.sort_by_key(|g| *g != "lens");
         for group in groups {
-            match *group {
+            match group {
                 "exposure" => {
                     self.show_exposure(&view);
                     self.set_ae(view.ae_comp, true);
@@ -1033,6 +1046,8 @@ impl CameraControl {
 
     /// A poll of the shown stream: what the phone changed itself is taken in. True when the card shows something new.
     fn polled(&mut self, host: &mut dyn Host, state: &Value) -> bool {
+        self.take_live(state);
+        let held_refused = state.get(REFUSED).and_then(|r| r.get("action")).and_then(Value::as_str) == Some("wb_hold");
         let moved = self.revs.as_ref().map(|before| phone_moved(before, state)).unwrap_or_default();
         let mut groups = moved.clone();
         // Something else on this computer set the exposure (3D's Match): no revision says the phone did it, but the state does
@@ -1049,7 +1064,25 @@ impl CameraControl {
             self.adopt(state, &groups);
         }
         self.take_in_groups(state);
-        !groups.is_empty()
+        // The phone had nothing to hold yet: the white balance is still automatic there, and the card says so
+        let reverted = held_refused && self.manual_wb && !self.hold_wb;
+        if reverted {
+            self.set_wb_mode(false);
+            self.set_manual_wb_widgets(false);
+            self.out.saves += 1;
+        }
+        !groups.is_empty() || reverted
+    }
+
+    /// What the frames say now (the readings Manual starts from) from a poll of the lens the card shows, which no revision announces.
+    fn take_live(&mut self, state: &Value) {
+        let now = state.get("cameras").and_then(Value::as_array).and_then(|c| c.iter().find(|c| c.get("current").is_some_and(truthy)))
+            .and_then(|c| c.get("id")).and_then(Value::as_str);
+        // Readings of another lens say nothing about this one's
+        if now.is_some_and(|id| self.lens_id.as_deref().is_some_and(|mine| mine != id)) {
+            return;
+        }
+        crate::streams::refresh_live(&mut self.last_state, state);
     }
 
     /// The lens's ranges and what it can do, from its entry in the phone's state.
@@ -1491,7 +1524,12 @@ impl CameraControl {
     /// Back to the phone's automatic exposure, focus and white balance and the defaults for the rest, sent like a preset.
     fn reset(&mut self) {
         let cfg = reset_config(&self.config(), &CameraControl::new().config(), Self::RESET_KEPT);
+        // The lens the phone is on is where it is now, not what the person picked: that stays what is saved
+        let picked = self.person.get("lens").cloned();
         let _ = self.preset(&cfg);
+        if let (Value::Object(person), Some(picked)) = (&mut self.person, picked) {
+            person.insert("lens".into(), picked);
+        }
         self.out.saves += 1;
     }
 
@@ -1858,6 +1896,14 @@ impl Plugin for CameraControl {
 
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         match event {
+            Event::StreamState { source_id, state } => {
+                self.keep_latest(source_id, None, state);
+                return;
+            }
+            Event::PhonePolled { source_id, session, state, .. } => self.keep_latest(source_id, Some(*session), state),
+            _ => {}
+        }
+        match event {
             Event::PhonesChanged { count } => self.phones = *count,
             Event::SourceSelected { source_id } => self.source = source_id.clone(),
             Event::FocusPoint { x, y } => self.on_focus_point(f64::from(*x), f64::from(*y)),
@@ -1886,7 +1932,15 @@ impl Plugin for CameraControl {
     }
 
     fn on_focus_gained(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
-        let Some((state, point)) = self.behind.take(&*host, stream.session) else {
+        let kept = self.behind.take(&*host, stream.session);
+        // What the phone said last, which is newer than what the card had when the panels left (and all there is for a stream they never showed)
+        let latest = self.latest.get(&stream.source_id).filter(|(session, _)| session.is_none_or(|s| s == stream.session)).map(|(_, state)| state.clone());
+        let Some((state, point)) = (match (kept, latest) {
+            (Some((_, point)), Some(state)) => Some((state, point)),
+            (Some(kept), None) => Some(kept),
+            (None, Some(state)) => Some((state, false)),
+            (None, None) => None,
+        }) else {
             self.on_stream_start(host, stream);
             return;
         };
@@ -1906,7 +1960,12 @@ impl Plugin for CameraControl {
 
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
         self.behind.drop_shown(&*host);
+        self.latest.remove(&host.focused_source_id().unwrap_or_default());
         self.leave_stream();
+        // What the phone had changed was its own: the next run starts from what the person set
+        let (person, saves) = (self.person.clone(), self.out.saves);
+        let _ = self.load_config(&person);
+        self.out.saves = saves;
         self.refresh(host);
     }
 

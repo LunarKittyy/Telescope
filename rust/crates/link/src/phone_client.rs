@@ -8,7 +8,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
-use telescope_core::control_groups::{group_of, phone_moved, revs_of, Revs, GROUPS};
+use telescope_core::control_groups::{group_of, phone_moved, revs_of, Revs, GROUPS, REFUSED};
 use telescope_core::link::PhoneControl;
 
 /// Each Next or Previous counts, so these go out one by one.
@@ -19,9 +19,6 @@ const PACED: &[(&str, Duration)] = &[("zoom", Duration::from_millis(100))];
 /// What a phone that restarted its stream has forgotten, and gets again from resend_settings().
 const SETTINGS: &[&str] = &["auto", "iso", "shutter", "exposure", "wb_auto", "wb_gains", "wb_kelvin", "wb_hold", "ae_lock", "awb_lock", "af_lock", "ois", "focus_mode", "focus_distance", "ae_comp",
                             "nr_mode", "edge_mode", "black_level_lock", "jpeg_quality", "bitrate", "fps_target", "zoom", "low_light"];
-
-/// The field of a state handed over after the phone refused a control: {"action", "error"} (see Event::PhonePolled).
-pub const REFUSED: &str = "refused";
 
 /// The field get_state puts in a state it read: how many sends there were when the read began.
 const ASKED: &str = "asked_after_send";

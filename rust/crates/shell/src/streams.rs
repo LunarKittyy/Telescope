@@ -2265,7 +2265,7 @@ fn phone_zoom_of(state: &Value) -> Option<telescope_core::view::PhoneZoom> {
 const LIVE_FIELDS: [&str; 5] = ["lens_focus", "frame_iso", "frame_shutter_ns", "af_state", "ae_state"];
 
 /// Copies a poll's live readings into the state plugins read (host.phone_state); one the poll left out is gone from it too.
-fn refresh_live(kept: &mut Option<Value>, polled: &Value) {
+pub(crate) fn refresh_live(kept: &mut Option<Value>, polled: &Value) {
     let Some(Value::Object(kept)) = kept else { return };
     for field in LIVE_FIELDS {
         match polled.get(field) {

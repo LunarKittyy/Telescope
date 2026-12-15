@@ -1582,3 +1582,171 @@ fn manual_exposure_and_white_balance_go_out_in_one_control_each() {
     r.ui("kelvin-moved", vec![json!(4200.0)]);
     assert_eq!(r.sent_raw(), [json!({"action": "wb_kelvin", "kelvin": 4200, "tint": 0})]);
 }
+
+// ── Streams the panels leave and come back to ──
+
+fn polled_behind(state: Value) -> Event {
+    Event::PhonePolled { source_id: String::new(), session: 0, shown: false, state }
+}
+
+#[test]
+fn back_on_a_tile_the_card_shows_what_the_phone_did_meanwhile() {
+    let mut r = Rig::new();
+    r.start();
+    r.state(grouped_state([0; 5], &[], json!({})));
+    r.cam.on_focus_lost(&mut r.host);
+    // The phone person went manual with ISO and shutter while the panels showed another stream
+    r.event(polled_behind(grouped_state([1, 0, 0, 0, 0], &["exposure"], json!({"auto": false, "iso": 640, "shutter_ns": 8_000_000}))));
+    r.clear();
+    r.gained();
+    assert!(r.cam.manual_exp && close(r.cam.iso.get_value(), 640.0, 0.01), "the card shows the state from after it left");
+    assert!(r.sent().is_empty());
+}
+
+#[test]
+fn the_first_focus_on_a_stream_already_running_shows_its_state_and_sends_nothing() {
+    let mut r = Rig::new();
+    r.cam.set_config(&json!({"exp_manual": false, "iso": 100, "ois": true, "nr_mode": 2})).unwrap();
+    // A stream that started behind the panels: its state came in, and the card never heard it start
+    r.event(Event::StreamState { source_id: String::new(), state: grouped_state([3, 0, 0, 0, 0], &["exposure"], json!({"auto": false, "iso": 800, "shutter_ns": 4_000_000})) });
+    r.clear();
+    r.gained();
+    assert!(r.sent().is_empty(), "the phone has its own values, the saved profile doesn't go over them: {:?}", r.sent());
+    assert!(r.cam.manual_exp && close(r.cam.iso.get_value(), 800.0, 0.01));
+    assert_eq!(r.cam.get_config()["iso"].as_f64().map(|v| v.round()), Some(100.0), "and none of it is saved");
+}
+
+#[test]
+fn the_first_focus_on_a_stream_nothing_is_known_of_starts_it_as_before() {
+    let mut r = Rig::new();
+    r.clear();
+    r.gained();
+    assert!(!r.sent().is_empty(), "no state yet, so the card starts it from the person's settings");
+}
+
+// ── What a stop leaves behind ──
+
+#[test]
+fn what_the_phone_changed_isnt_sent_back_as_startup_settings_after_a_stop() {
+    let mut r = Rig::new();
+    r.start();
+    r.state(grouped_state([0; 5], &[], json!({})));
+    r.event(polled(grouped_state([1, 0, 0, 0, 0], &["exposure"], json!({"auto": false, "iso": 800, "shutter_ns": 8_000_000}))));
+    assert!(r.cam.manual_exp, "adopted while it ran");
+    r.cam.on_stream_stop(&mut r.host);
+    assert!(!r.cam.manual_exp && !r.cam.iso.enabled, "the card is back to what the person set");
+    r.clear();
+    r.start();
+    let sent = r.actions_sent();
+    assert!(sent.contains(&"auto".to_string()) && !sent.contains(&"exposure".to_string()), "{sent:?}");
+}
+
+#[test]
+fn a_stop_keeps_what_the_person_set() {
+    let mut r = Rig::new();
+    r.start();
+    r.state(grouped_state([0; 5], &[], json!({})));
+    r.ui("ae-moved", vec![json!(3.0)]);
+    r.flush();
+    r.cam.on_stream_stop(&mut r.host);
+    assert_eq!(r.cam.ae.value, 3);
+    assert_eq!(r.cam.get_config()["ae_comp"], 3);
+}
+
+// ── Readings Manual starts from ──
+
+#[test]
+fn manual_starts_from_the_readings_of_the_latest_poll_not_the_start() {
+    let mut r = Rig::new();
+    r.start();
+    r.state(grouped_state([0; 5], &[], json!({"frame_iso": 100, "frame_shutter_ns": 20_000_000, "lens_focus": 0.5})));
+    // Auto moves along as the light does; no revision says so, and the answers have nothing new for the card
+    r.event(polled(grouped_state([0; 5], &[], json!({"frame_iso": 800, "frame_shutter_ns": 2_000_000, "lens_focus": 3.0}))));
+    r.clear();
+    r.ui("exposure-picked", vec![json!(1)]);
+    let exposure = r.sent_raw().pop().unwrap();
+    assert!(close(exposure["iso"].as_f64().unwrap(), 800.0, 0.02) && close(exposure["shutter"].as_f64().unwrap(), 2_000_000.0, 0.02), "{exposure}");
+    r.clear();
+    r.ui("focus-picked", vec![json!(2)]);
+    assert!(close(r.sent_raw()[1]["value"].as_f64().unwrap(), 3.0, 0.05), "{:?}", r.sent_raw());
+}
+
+#[test]
+fn readings_of_another_lens_dont_move_manuals_start() {
+    let mut r = Rig::new();
+    r.start();
+    r.state(grouped_state([0; 5], &[], json!({"frame_iso": 100, "frame_shutter_ns": 20_000_000})));
+    let mut other = grouped_state([0; 5], &[], json!({"frame_iso": 1600, "frame_shutter_ns": 1_000_000}));
+    other["cameras"][0]["id"] = json!("tele");
+    r.event(polled(other));
+    r.clear();
+    r.ui("exposure-picked", vec![json!(1)]);
+    let exposure = r.sent_raw().pop().unwrap();
+    assert!(close(exposure["iso"].as_f64().unwrap(), 100.0, 0.02), "{exposure}");
+}
+
+// ── A lens the phone switched while holding ──
+
+#[test]
+fn a_lens_switch_and_a_hold_in_the_same_state_leave_hold_selected() {
+    let mut r = Rig::new();
+    r.start();
+    r.state(grouped_state([0; 5], &[], json!({})));
+    r.clear();
+    // Revisions rose for exposure and lens together: the lens can't go manual and the phone holds the exposure on it
+    r.event(polled(with_cams(grouped_state([1, 0, 0, 0, 1], &["exposure", "lens"], json!({"ae_lock": true})), hold_cam())));
+    assert!(r.cam.hold_exp && r.cam.exp.index == 1, "Hold is what the card shows: {}", r.cam.exp.index);
+    assert!(r.sent().is_empty());
+}
+
+// ── White balance Hold the phone couldn't take ──
+
+#[test]
+fn a_hold_the_phone_refused_puts_the_card_back_to_automatic() {
+    let mut r = Rig::new();
+    r.start();
+    r.state(grouped_state([0; 5], &[], json!({})));
+    r.ui("wb-picked", vec![json!(1)]);
+    assert!(r.cam.manual_wb && r.sent_raw().contains(&json!({"action": "wb_hold"})));
+    r.clear();
+    // Nothing measured yet: the phone said no, and its state shows automatic
+    let mut state = grouped_state([0; 5], &[], json!({"wb_mode": "auto", "wb_manual": false}));
+    state[REFUSED] = json!({"action": "wb_hold", "error": "no_measurement"});
+    r.event(polled(state));
+    assert!(!r.cam.manual_wb && r.cam.wb.index == 0 && !r.cam.kelvin.enabled, "Auto again");
+    assert_eq!(r.cam.get_config()["wb_manual"], false);
+    assert!(r.sent().is_empty());
+    assert!(r.saves() >= 1, "the person's mode is automatic again, and that is saved");
+}
+
+#[test]
+fn a_poll_without_a_refusal_leaves_the_manual_white_balance_alone() {
+    let mut r = Rig::new();
+    r.start();
+    r.state(grouped_state([0; 5], &[], json!({})));
+    r.ui("wb-picked", vec![json!(1)]);
+    r.event(polled(grouped_state([0; 5], &[], json!({"wb_mode": "auto", "wb_manual": false}))));
+    assert!(r.cam.manual_wb, "the phone may only not have taken the hold yet");
+}
+
+// ── Reset ──
+
+#[test]
+fn reset_leaves_the_saved_lens_alone_when_the_phone_is_on_another() {
+    let mut r = Rig::new();
+    r.start();
+    let two = |current: usize| {
+        let mut s = grouped_state([0, 0, 0, 0, current as u64], if current == 1 { &["lens"] } else { &[] }, json!({}));
+        s["cameras"] = json!([{"id": "wide", "label": "Back camera", "current": current == 0}, {"id": "tele", "label": "Back camera (tele)", "current": current == 1}]);
+        s
+    };
+    r.state(two(0));
+    r.cam.set_config(&json!({"lens": "wide", "ae_comp": 2})).unwrap();
+    r.event(polled(two(1)));
+    assert_eq!(r.cam.lens_id.as_deref(), Some("tele"), "the phone is on the tele");
+    r.clear();
+    r.cam.reset();
+    r.flush();
+    assert_eq!(r.cam.get_config()["lens"], "wide", "the lens the person picked is still the saved one");
+    assert!(!r.sent_raw().iter().any(|b| b["action"] == "camera"), "and the phone isn't switched back");
+}
