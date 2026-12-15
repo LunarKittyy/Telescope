@@ -202,6 +202,7 @@ class MainActivity : LookActivity() {
 
     override fun onResume() {
         super.onResume()
+        blackScreen.resume()
         checkPermissions()
         Updater.maybeCheck(this)
         val waiting = pendingUpdate
@@ -273,8 +274,6 @@ class MainActivity : LookActivity() {
         blackScreen.swallow(ev) || super.dispatchTouchEvent(ev)
 
     override fun onStop() {
-        // Coming back (or the power button turning the screen on again) shows the app, not a black screen nobody remembers
-        blackScreen.leave()
         setupPrefs().unregisterOnSharedPreferenceChangeListener(setupPrefsListener)
         StreamPrefs.unregister(this, streamPrefsListener)
         uiHandler.removeCallbacks(statusPoller)

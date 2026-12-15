@@ -23,6 +23,7 @@ private fun log2(v: Float) = ln(v) / ln(2f)
 /** The lens stops between the row and the picture. A tap picks a stop; a sideways drag hands over to the arc. */
 @SuppressLint("ViewConstructor")
 internal class ZoomPill(context: Context, private val ink: Ink) : View(context) {
+    private val dial = context.dialFormat()
     var reading: ZoomReading? = null
         set(v) { field = v; requestLayout(); invalidate() }
     var textAngle = 0f
@@ -67,7 +68,7 @@ internal class ZoomPill(context: Context, private val ink: Ink) : View(context) 
                 chip.color = ColorUtils.setAlphaComponent(ink.scrim, 150)
                 canvas.drawCircle(x, cy, 17 * d, chip)
                 label.color = ink.accent
-                val text = ControlScales.formatZoom(r.ratio) + "×"
+                val text = dial.zoomTimes(r.ratio)
                 // A longer reading like 1.3× shrinks a little to stay inside its circle
                 val base = 13f * ink.sp
                 label.textSize = base
@@ -77,7 +78,7 @@ internal class ZoomPill(context: Context, private val ink: Ink) : View(context) 
                 label.textSize = base
             } else {
                 label.color = ink.ink2
-                canvas.uprightText(ControlScales.formatZoom(s.zoom), x, cy, label, textAngle)
+                canvas.uprightText(dial.zoom(s.zoom), x, cy, label, textAngle)
             }
         }
     }
@@ -132,6 +133,7 @@ internal class ZoomPill(context: Context, private val ink: Ink) : View(context) 
  */
 @SuppressLint("ViewConstructor")
 internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
+    private val dial = context.dialFormat()
     var reading: ZoomReading? = null
         set(v) { field = v; if (!held) shown = v?.ratio ?: shown; invalidate() }
     var textAngle = 0f
@@ -226,7 +228,7 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
         val labelled = r.stops.map { it.zoom to it.mm } + (r.max to 0)
         for ((z, mm) in labelled) {
             val deg = angleOf(z)
-            val ratio = ControlScales.formatZoom(z)
+            val ratio = dial.zoom(z)
             val focal = if (mm > 0) mm else (r.mainMm * z).roundToInt()
             val mmLabel = if (focal > 0) context.getString(R.string.preview_zoom_mm, focal) else ""
             // A stop's labels fade out before they would run off the side of the screen
@@ -251,7 +253,7 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
         mark.color = ink.accent
         canvas.drawLine(cx, top - 4 * d, cx, top + 20 * d, mark)
         valueText.color = ink.accent
-        canvas.uprightText(ControlScales.formatZoom(shown) + "×", cx, top - 30 * d, valueText, textAngle)
+        canvas.uprightText(dial.zoomTimes(shown), cx, top - 30 * d, valueText, textAngle)
     }
 
     companion object {

@@ -285,6 +285,12 @@
     <string name="preview_mf">MF</string>
     <!-- The near end of the focus ruler; the far end is the infinity sign -->
     <string name="preview_near">Near</string>
+    <!-- How the dials write a value with its unit; the number inside is already in the language's digits and decimal mark -->
+    <string name="preview_shutter_fraction">1/%1$s</string>
+    <string name="preview_shutter_seconds">%1$ss</string>
+    <string name="preview_kelvin">%1$sK</string>
+    <string name="preview_metres">%1$s m</string>
+    <string name="preview_zoom_times">%1$s×</string>
     <!-- A lens's 35 mm focal length on the zoom arc -->
     <string name="preview_zoom_mm">%1$d mm</string>
     <!-- A short note when the computer changes a control -->

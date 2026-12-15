@@ -35,6 +35,8 @@ class PreviewControlsView(
     onClosePreview: () -> Unit,
 ) : ViewGroup(context) {
 
+    private val dial = context.dialFormat()
+
     /** A tap on the picture at a point in this view; true when it focused there. */
     var onTapFocus: (Float, Float) -> Boolean = { _, _ -> false }
     /** A finger went down on (true) or left (false) the focus ruler: Magnify follows it. */
@@ -203,18 +205,18 @@ class PreviewControlsView(
 
     private fun rowText(c: CameraControl, r: ControlReading): String = when {
         c == CameraControl.FOCUS -> context.getString(if (r.auto) R.string.preview_af else R.string.preview_mf)
-        c == CameraControl.EV -> ControlScales.formatEv(if (r.value.isNaN()) 0.0 else r.value)
+        c == CameraControl.EV -> dial.ev(if (r.value.isNaN()) 0.0 else r.value)
         r.auto -> context.getString(R.string.preview_auto)
         r.value.isNaN() -> context.getString(R.string.preview_hold)
         else -> format(c, r.value)
     }
 
     private fun format(c: CameraControl, v: Double): String = when (c) {
-        CameraControl.EV -> ControlScales.formatEv(v)
-        CameraControl.ISO -> ControlScales.formatIso(v)
-        CameraControl.SHUTTER -> ControlScales.formatShutter(v)
-        CameraControl.WB -> ControlScales.formatKelvin(v)
-        CameraControl.FOCUS -> ControlScales.formatFocus(v)
+        CameraControl.EV -> dial.ev(v)
+        CameraControl.ISO -> dial.iso(v)
+        CameraControl.SHUTTER -> dial.shutter(v)
+        CameraControl.WB -> dial.kelvin(v)
+        CameraControl.FOCUS -> dial.focus(v)
     }
 
     private fun refresh() {
@@ -233,7 +235,7 @@ class PreviewControlsView(
         val c = open ?: return
         val r = src.reading(c)
         if (!r.enabled) { closeRuler(); return }
-        val fresh = ControlScales.of(c, r)
+        val fresh = ControlScales.of(c, r, dial)
         if (openScale?.stops != fresh.stops) {
             openScale = fresh
             ruler.scale = fresh

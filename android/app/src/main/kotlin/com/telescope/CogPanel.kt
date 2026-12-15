@@ -195,7 +195,7 @@ internal class CogPanel(
             return
         }
         rows.orientation = LinearLayout.HORIZONTAL
-        rows.setPadding(px(16), px(10), px(16), px(16))
+        if (compact) rows.setPadding(px(16), px(4), px(16), px(10)) else rows.setPadding(px(16), px(10), px(16), px(16))
         val first = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; rowsOf(toggles, toggleH) }
         val second = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -229,14 +229,16 @@ internal class CogPanel(
             room = maxWidth to maxHeight
             arrange(wide = false, compact = false)
             w = narrow
-            if (measureRows(w) > maxHeight && twoColumns <= maxWidth) {
-                // Turned sideways the panel's height runs along the screen's width, so the switches and the choices sit side by side
-                arrange(wide = true, compact = false)
-                w = twoColumns
-            }
             if (measureRows(w) > maxHeight) {
-                arrange(wide = false, compact = true)
-                w = narrow
+                if (twoColumns <= maxWidth) {
+                    // Turned sideways the panel's height runs along the screen's width, so the switches and the choices sit side by side,
+                    // tightened before it gives in to scrolling (two columns are never taller than one)
+                    arrange(wide = true, compact = false)
+                    w = twoColumns
+                    if (measureRows(w) > maxHeight) arrange(wide = true, compact = true)
+                } else {
+                    arrange(wide = false, compact = true)
+                }
             }
         }
         measureRows(w)

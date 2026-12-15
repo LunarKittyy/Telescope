@@ -182,7 +182,7 @@ internal class AutoButton(context: Context, private val ink: Ink) : View(context
 @SuppressLint("ViewConstructor")
 internal class RulerView(context: Context, private val ink: Ink) : View(context) {
     var scale: RulerScale? = null
-        set(v) { field = v; invalidate() }
+        set(v) { if (field !== v) stopGlide(); field = v; invalidate() }
     var reversed = false
         set(v) { if (field != v) { field = v; invalidate() } }
     var textAngle = 0f
@@ -206,11 +206,7 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
     private val strip = Spring.settling(SLIDE_MS)
     // 1 when the readout is at its full size, 0 while the dial moves
     private val settled = Spring.settling(SWELL_MS, start = 1f)
-    private var gliding = false
-    private var glideFrom = 0f
-    private var glideEnd = 0f
-    private var glideTau = 0f
-    private var glideT = 0f
+    private val glide = DialGlide()
     private var recentUntil = 0L
     private val frames = Frames(this) { dt -> frame(dt) }
 
@@ -235,21 +231,19 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
     /** Slides the strip to [value] (at once on the first placement). Ignored while a finger or a fling moves it. */
     fun show(value: Double, animate: Boolean) {
         val s = scale ?: return
-        if (dragging || gliding) return
+        if (dragging || glide.active) return
         strip.target = s.position(value)
         if (animate && Motion.on() && isAttachedToWindow) frames.start() else { strip.snap(strip.target); invalidate() }
     }
 
-    private fun moving() = dragging || gliding || SystemClock.uptimeMillis() < recentUntil
+    private fun moving() = dragging || glide.active || SystemClock.uptimeMillis() < recentUntil
 
     private fun frame(dt: Float): Boolean {
         val s = scale
-        if (gliding && s != null) {
-            glideT += dt
-            val p = glideEnd - (glideEnd - glideFrom) * exp(-glideT / glideTau)
-            strip.snap(if (abs(glideEnd - p) < 0.002f) glideEnd else p)
+        if (glide.active && s != null) {
+            strip.snap(glide.step(dt))
             pickAt(strip.value)
-            if (strip.value == glideEnd) { gliding = false; recentUntil = SystemClock.uptimeMillis() + RECENT_MS }
+            if (!glide.active) recentUntil = SystemClock.uptimeMillis() + RECENT_MS
         } else {
             strip.step(dt)
         }
@@ -257,7 +251,7 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
         settled.settleIn(if (settled.target > settled.value) SWELL_MS else SHRINK_MS)
         settled.step(dt)
         invalidate()
-        return gliding || dragging || !strip.atRest || !settled.atRest || SystemClock.uptimeMillis() < recentUntil
+        return glide.active || dragging || !strip.atRest || !settled.atRest || SystemClock.uptimeMillis() < recentUntil
     }
 
     // Says each stop the mark passes, with a tick under the finger
@@ -338,11 +332,18 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
         canvas.drawLine(mid, tickBottom - MARK * d, mid, tickBottom + 4 * d, markPaint)
     }
 
-    /** The finger is done with the dial, however it got there (lifted, or the dial closed or stopped moving under it). */
+    // A fling in flight stops where it is: its stops belong to the scale it started on
+    private fun stopGlide() {
+        if (!glide.active) return
+        glide.cancel()
+        strip.snap(strip.value)
+    }
+
+    /** The finger is done with the dial, however it got there (lifted, or the dial closed or stopped moving under it); a fling stops. */
     fun letGo() {
         velocity?.recycle()
         velocity = null
-        if (!dragging) return
+        if (!dragging) { stopGlide(); return }
         dragging = false
         glideTo(picked.toFloat(), 0f)
         onHeld(false)
@@ -359,11 +360,7 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
             invalidate()
             return
         }
-        glideFrom = from
-        glideEnd = to
-        glideT = 0f
-        glideTau = DialFling.tau(to - from, speed)
-        gliding = true
+        glide.start(from, to, speed)
         frames.start()
     }
 
@@ -383,7 +380,7 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 // A finger on a dial still gliding catches it where it is
-                gliding = false
+                glide.cancel()
                 dragging = true
                 moved = false
                 downX = event.x
@@ -443,6 +440,39 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
         private const val SWELL_MS = 260
         private const val SHRINK_MS = 120
         private const val RECENT_MS = 200L
+    }
+}
+
+/** A fling in flight: carries the strip from one place to a stop, slowing down, until it arrives or is cancelled. */
+internal class DialGlide {
+    var active = false
+        private set
+    private var from = 0f
+    private var end = 0f
+    private var tau = 0f
+    private var time = 0f
+
+    /** Leaves [from] for the stop [to] at [speed] stops a second. */
+    fun start(from: Float, to: Float, speed: Float) {
+        this.from = from
+        end = to
+        time = 0f
+        tau = DialFling.tau(to - from, speed)
+        active = true
+    }
+
+    /** The strip's place [dt] seconds on; arriving ends the fling. */
+    fun step(dt: Float): Float {
+        time += dt
+        val p = end - (end - from) * exp(-time / tau)
+        if (abs(end - p) >= 0.002f) return p
+        active = false
+        return end
+    }
+
+    /** Whoever moves the strip next (a finger, another scale) takes over from where it is. */
+    fun cancel() {
+        active = false
     }
 }
 

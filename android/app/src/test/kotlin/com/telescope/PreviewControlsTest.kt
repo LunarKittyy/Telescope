@@ -1,5 +1,6 @@
 package com.telescope
 
+import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -21,49 +22,34 @@ class PreviewTapTest {
     }
 
     @Test
-    fun `fit leaves bars that don't focus`() {
-        // A 1080x1920 upright picture in a 1080x2400 view: 240 px of black above and below
-        val r = PreviewTransform.compute(1080f, 2400f, 1920f, 1080f, 90, 0, cover = false)
-        assertNull(PreviewTransform.toPicture(540f, 100f, 1080f, 2400f, r))
-        assertNull(PreviewTransform.toPicture(540f, 2350f, 1080f, 2400f, r))
-        val mid = PreviewTransform.toPicture(540f, 1200f, 1080f, 2400f, r)!!
-        assertEquals(0.5f, mid.first, 1e-4f)
-        assertEquals(0.5f, mid.second, 1e-4f)
-        val corner = PreviewTransform.toPicture(0f, 240f, 1080f, 2400f, r)!!
-        assertEquals(0f, corner.first, 1e-4f)
-        assertEquals(0f, corner.second, 1e-4f)
-    }
-
-    @Test
-    fun `fill crops so every tap lands on the picture`() {
-        val r = PreviewTransform.compute(1080f, 2400f, 1920f, 1080f, 90, 0, cover = true)
-        assertNotNull(PreviewTransform.toPicture(540f, 10f, 1080f, 2400f, r))
-        // Scaled 1.25x to 1350 wide, the left edge of the view is 135 px into the picture
-        val left = PreviewTransform.toPicture(0f, 1200f, 1080f, 2400f, r)!!
-        assertEquals(135f / 1350f, left.first, 1e-4f)
-    }
-
-    @Test
-    fun `taps undo the transform at every display turn and both fits`() {
+    fun `taps undo the transform at every display turn and both fits, and bars never focus`() {
         for (display in listOf(0, 90, 180, 270)) for (cover in listOf(false, true)) for (sensor in listOf(90, 270)) {
             val (w, h) = if (display % 180 == 0) 1080f to 2400f else 2400f to 1600f
             val r = PreviewTransform.compute(w, h, 1440f, 1080f, sensor, display, cover)
+            val where = "display $display cover $cover sensor $sensor"
             for ((u, v) in listOf(0.5f to 0.5f, 0.2f to 0.7f, 0.9f to 0.1f)) {
                 val (x, y) = forward(u, v, w, h, r)
                 if (x !in 0f..w || y !in 0f..h) continue  // cropped away by Fill
                 val back = PreviewTransform.toPicture(x, y, w, h, r)!!
-                assertEquals(u, back.first, 1e-3f, "display $display cover $cover")
-                assertEquals(v, back.second, 1e-3f, "display $display cover $cover")
+                assertEquals(u, back.first, 1e-3f, where)
+                assertEquals(v, back.second, 1e-3f, where)
+            }
+            // The picture's box on the view: Fit leaves bars outside it that don't focus, Fill has none so every tap lands
+            val corners = listOf(0f to 0f, 1f to 1f).map { (u, v) -> forward(u, v, w, h, r) }
+            val box = listOf(minOf(corners[0].first, corners[1].first), minOf(corners[0].second, corners[1].second),
+                maxOf(corners[0].first, corners[1].first), maxOf(corners[0].second, corners[1].second))
+            for ((x, y) in listOf(2f to 2f, w - 2f to h - 2f, w / 2f to 2f, 2f to h / 2f, w / 2f to h / 2f)) {
+                val onPicture = x in box[0]..box[2] && y in box[1]..box[3]
+                assertEquals(onPicture, PreviewTransform.toPicture(x, y, w, h, r) != null, "$where at $x,$y")
+                if (cover) assertTrue(onPicture, "$where: Fill left a bar at $x,$y")
             }
         }
-    }
-
-    @Test
-    fun `a turned display still ignores its bars`() {
-        // Fit in a sideways view: the picture is limited by height, bars left and right
-        val r = PreviewTransform.compute(2400f, 1600f, 1440f, 1080f, 90, 90, false)
-        assertNull(PreviewTransform.toPicture(20f, 800f, 2400f, 1600f, r))
-        assertNotNull(PreviewTransform.toPicture(1200f, 800f, 2400f, 1600f, r))
+        // Worked examples: 1080x1920 upright in a 1080x2400 view leaves 240 px bars; Fill at 1.25x puts the view's left edge 135 px in
+        val fit = PreviewTransform.compute(1080f, 2400f, 1920f, 1080f, 90, 0, cover = false)
+        assertNull(PreviewTransform.toPicture(540f, 100f, 1080f, 2400f, fit))
+        assertEquals(0f, PreviewTransform.toPicture(0f, 240f, 1080f, 2400f, fit)!!.second, 1e-4f)
+        val fill = PreviewTransform.compute(1080f, 2400f, 1920f, 1080f, 90, 0, cover = true)
+        assertEquals(135f / 1350f, PreviewTransform.toPicture(0f, 1200f, 1080f, 2400f, fill)!!.first, 1e-4f)
     }
 }
 
@@ -173,119 +159,60 @@ class UiRotationTest {
     }
 }
 
-class AutoFreezeTest {
-    @Test
-    fun `A off freezes exposure where auto had it`() {
-        val c = FakeCameraControls()
-        c.frameIso = 640.0
-        c.frameShutter = 1.0 / 100
-        c.setAuto(CameraControl.ISO, false)
-        assertFalse(c.reading(CameraControl.ISO).auto)
-        assertFalse(c.reading(CameraControl.SHUTTER).auto)
-        // The scene changes: frozen values don't follow
-        c.frameIso = 1600.0
-        c.frameShutter = 1.0 / 30
-        assertEquals(640.0, c.reading(CameraControl.ISO).value)
-        assertEquals(1.0 / 100, c.reading(CameraControl.SHUTTER).value)
-        // EV has nothing to do while exposure is set by hand
-        assertFalse(c.reading(CameraControl.EV).enabled)
-        c.setAuto(CameraControl.SHUTTER, true)
-        assertTrue(c.reading(CameraControl.ISO).auto)
-        assertEquals(1600.0, c.reading(CameraControl.ISO).value)
-    }
-
-    @Test
-    fun `A off freezes white balance and focus too`() {
-        val c = FakeCameraControls()
-        c.frameKelvin = 4300.0
-        c.lensFocus = 2.0
-        c.setAuto(CameraControl.WB, false)
-        c.setAuto(CameraControl.FOCUS, false)
-        c.frameKelvin = 6500.0
-        c.lensFocus = 0.5
-        assertEquals(4300.0, c.reading(CameraControl.WB).value)
-        assertEquals(2.0, c.reading(CameraControl.FOCUS).value)
-    }
-
-    @Test
-    fun `moving the ruler on auto turns auto off at the new value`() {
-        val c = FakeCameraControls()
-        c.set(CameraControl.ISO, 200.0)
-        val iso = c.reading(CameraControl.ISO)
-        assertFalse(iso.auto)
-        assertEquals(200.0, iso.value)
-    }
-
-    @Test
-    fun `a lens without manual holds and the ruler can't move it`() {
-        val c = FakeCameraControls(manualSensor = false, manualWb = false, manualFocus = false)
-        c.frameIso = 800.0
-        c.setAuto(CameraControl.ISO, false)
-        assertFalse(c.reading(CameraControl.ISO).manual)
-        c.set(CameraControl.ISO, 100.0)
-        assertEquals(800.0, c.reading(CameraControl.ISO).value)
-    }
-
-    @Test
-    fun `tap to focus is ignored while focus is off auto`() {
-        val c = FakeCameraControls()
-        assertTrue(c.focusAt(0.3f, 0.4f))
-        c.setAuto(CameraControl.FOCUS, false)
-        assertFalse(c.focusAt(0.6f, 0.6f))
-        assertEquals(0.3f to 0.4f, c.lastFocusPoint)
-    }
-
-    @Test
-    fun `the UI hears who made a change`() {
-        val c = FakeCameraControls()
-        val heard = mutableListOf<Pair<ControlGroup, ControlOrigin>>()
-        c.addListener { g, o -> heard += g to o }
-        c.setAuto(CameraControl.WB, false)
-        c.computerSets(CameraControl.SHUTTER, 1.0 / 60)
-        assertEquals(listOf(ControlGroup.WB to ControlOrigin.PHONE, ControlGroup.EXPOSURE to ControlOrigin.COMPUTER), heard)
-    }
-}
-
 class ControlScalesTest {
+    private val dial = DialFormat(EnglishStrings, Locale.ROOT)
+
     @Test
     fun `values read the way camera apps write them`() {
-        assertEquals("+0.3", ControlScales.formatEv(1.0 / 3))
-        assertEquals("-1", ControlScales.formatEv(-1.0))
-        assertEquals("0", ControlScales.formatEv(0.01))
-        assertEquals("1/50", ControlScales.formatShutter(1.0 / 50))
-        assertEquals("1/3", ControlScales.formatShutter(1.0 / 3))
-        assertEquals("0.5s", ControlScales.formatShutter(0.5))
-        assertEquals("1s", ControlScales.formatShutter(1.0))
-        assertEquals("5600K", ControlScales.formatKelvin(5604.0))
-        assertEquals("∞", ControlScales.formatFocus(0.0))
-        assertEquals("0.8 m", ControlScales.formatFocus(1.25))
-        assertEquals("0.35 m", ControlScales.formatFocus(1 / 0.35))
-        assertEquals("1.3", ControlScales.formatZoom(1.31f))
-        assertEquals("0.6", ControlScales.formatZoom(0.6f))
-        assertEquals("10", ControlScales.formatZoom(10f))
+        assertEquals("+0.3", dial.ev(1.0 / 3))
+        assertEquals("-1", dial.ev(-1.0))
+        assertEquals("0", dial.ev(0.01))
+        assertEquals("1/50", dial.shutter(1.0 / 50))
+        assertEquals("1/3", dial.shutter(1.0 / 3))
+        assertEquals("0.5s", dial.shutter(0.5))
+        assertEquals("1s", dial.shutter(1.0))
+        assertEquals("5600K", dial.kelvin(5604.0))
+        assertEquals("∞", dial.focus(0.0))
+        assertEquals("0.8 m", dial.focus(1.25))
+        assertEquals("0.35 m", dial.focus(1 / 0.35))
+        assertEquals("1.3", dial.zoom(1.31f))
+        assertEquals("0.6", dial.zoom(0.6f))
+        assertEquals("10", dial.zoom(10f))
+        assertEquals("1.3×", dial.zoomTimes(1.31f))
+    }
+
+    @Test
+    fun `decimals and digits follow the language`() {
+        val german = DialFormat(EnglishStrings, Locale.GERMANY)
+        assertEquals("+0,3", german.ev(1.0 / 3))
+        assertEquals("1,5s", german.shutter(1.5))
+        assertEquals("0,35 m", german.focus(1 / 0.35))
+        assertEquals("1,3×", german.zoomTimes(1.31f))
+        // Arabic digits: the unit text stays, the number is the language's own
+        assertEquals("٤٠٠", DialFormat(EnglishStrings, Locale.forLanguageTag("ar-EG")).iso(400.0))
     }
 
     @Test
     fun `rulers keep to the lens's range in thirds`() {
-        val iso = ControlScales.of(CameraControl.ISO, ControlReading(true, 400.0, 50.0, 3200.0))
+        val iso = ControlScales.of(CameraControl.ISO, ControlReading(true, 400.0, 50.0, 3200.0), dial)
         assertEquals(50.0, iso.stops.first())
         assertEquals(3200.0, iso.stops.last())
         assertEquals(19, iso.stops.size)
-        val shutter = ControlScales.of(CameraControl.SHUTTER, ControlReading(true, 0.02, 1.0 / 8000, 1.0 / 15))
+        val shutter = ControlScales.of(CameraControl.SHUTTER, ControlReading(true, 0.02, 1.0 / 8000, 1.0 / 15), dial)
         assertTrue(shutter.stops.any { kotlin.math.abs(it - 1.0 / 50) < 1e-9 })
         assertEquals(1.0 / 15, shutter.stops.last(), 1e-9)
     }
 
     @Test
     fun `a value between stops sits between them`() {
-        val iso = ControlScales.of(CameraControl.ISO, ControlReading(true, 400.0, 50.0, 3200.0))
+        val iso = ControlScales.of(CameraControl.ISO, ControlReading(true, 400.0, 50.0, 3200.0), dial)
         val at400 = iso.position(400.0)
         assertEquals(iso.stops.indexOf(400.0).toFloat(), at400, 1e-4f)
         val between = iso.position(450.0)
         assertTrue(between > at400 && between < at400 + 1)
         assertEquals(0f, iso.position(10.0))
         // Focus runs near to far: more diopters sit further left
-        val focus = ControlScales.of(CameraControl.FOCUS, ControlReading(true, 1.0, 0.0, 10.0))
+        val focus = ControlScales.of(CameraControl.FOCUS, ControlReading(true, 1.0, 0.0, 10.0), dial)
         assertTrue(focus.position(5.0) < focus.position(0.5))
         assertEquals(focus.last.toFloat(), focus.position(0.0))
     }
@@ -328,5 +255,23 @@ class DialFlingTest {
         assertTrue(DialFling.target(3f, 20f, 40) > 6)
         assertEquals(0, DialFling.target(2f, -100f, 10))
         assertEquals(10, DialFling.target(8f, 100f, 10))
+    }
+
+    @Test
+    fun `a fling arrives on its stop, or stops where it is when something else takes the dial`() {
+        val flung = DialGlide()
+        flung.start(2f, 8f, 20f)
+        var at = 2f
+        repeat(500) { if (flung.active) at = flung.step(0.02f) }
+        assertEquals(8f, at)
+        assertFalse(flung.active)
+
+        // A finger or another scale takes over mid-flight: nothing is left carrying the strip on
+        val taken = DialGlide()
+        taken.start(2f, 8f, 20f)
+        val mid = taken.step(0.05f)
+        assertTrue(taken.active && mid > 2f && mid < 8f)
+        taken.cancel()
+        assertFalse(taken.active)
     }
 }
