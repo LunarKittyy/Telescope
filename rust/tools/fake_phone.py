@@ -506,6 +506,8 @@ class Phone:
         self.state.update({"wb_mode": "auto", "wb_kelvin": None, "wb_tint": None, "zoom_ratio": 1.0, "zoom_crop": 1.0, "zoom_x": 0.5,
                            "zoom_y": 0.5, "phone_controls": True,
                            "ae_lock": False, "awb_lock": False, "af_lock": False})
+        # How the phone is held (0, 90, 180 or 270); hold() turns it, and lying flat just keeps the last value
+        self.state["orientation"] = 0
         # Photos are plain JPEGs at the size of the picture in fake_phone_still.jpg
         for cam in self.state["cameras"]:
             cam["stills"] = {"formats": ["jpeg"], "width": 160, "height": 120, "burstMax": Stills.MAX_SHOTS}
@@ -562,19 +564,25 @@ class Phone:
                 self.state[key] = value
             self.touch(GROUP_OF.get(key, "exposure"), "phone")
 
-    def changes(self, revs: list) -> dict:
-        """GET /v1/changes: answers at once when a revision differs from the asker's, else holds up to 20 s."""
+    def hold(self, degrees: int):
+        """The phone is held another way: /v1/changes answers a poll that asked with the old way."""
+        with self.changed:
+            self.state["orientation"] = degrees
+            self.changed.notify_all()
+
+    def changes(self, revs: list, orientation: int = None) -> dict:
+        """GET /v1/changes: answers at once when a revision or the way it's held differs from the asker's, else holds up to 20 s."""
         deadline = time.monotonic() + CHANGES_WAIT
         with self.changed:
             while True:
                 now = [self.revs[g] for g in GROUPS]
-                if now != revs or self.down:
+                if now != revs or self.down or (orientation is not None and orientation != self.state["orientation"]):
                     break
                 left = deadline - time.monotonic()
                 if left <= 0:
                     break
                 self.changed.wait(min(left, 0.25))
-            return {"revs": dict(self.revs), "origin": dict(self.origin)}
+            return {"revs": dict(self.revs), "origin": dict(self.origin), "orientation": self.state["orientation"]}
 
     def control(self, body: dict) -> dict:
         """POST /v1/control: the computer is above the phone, so nothing is refused for a group's sake; last change wins."""
@@ -722,7 +730,11 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
                     revs = [int(n) for n in query.get("revs", [""])[0].split(",")]
                 except ValueError:
                     revs = []
-                return self._json(phone.changes(revs))
+                try:
+                    held = int(query["orientation"][0])
+                except (KeyError, ValueError):
+                    held = None
+                return self._json(phone.changes(revs, held))
             if path in ("/v1/still", "/v1/still/file") and self._port() == self.server.stream_port:
                 return self._still(path, parse_qs(urlsplit(self.path).query))
             if path == "/v1/video.h264" and phone.streaming:

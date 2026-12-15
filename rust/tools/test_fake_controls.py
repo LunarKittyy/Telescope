@@ -118,6 +118,19 @@ class FakeControlsTest(unittest.TestCase):
         self.assertGreaterEqual(time.monotonic() - started, 0.4)
         self.assertEqual(answer["revs"]["exposure"], 0)
 
+    def test_orientation_is_in_the_state_and_a_turn_answers_the_poll(self):
+        self.assertEqual(self.state()["orientation"], 0)
+        turned = threading.Timer(0.4, self.phone.hold, args=(180,))
+        turned.start()
+        self.addCleanup(turned.cancel)
+        started = time.monotonic()
+        answer = self.ask("GET", "/v1/changes?revs=0,0,0,0,0&orientation=0")
+        self.assertTrue(0.2 < time.monotonic() - started < 5)
+        self.assertEqual(answer["orientation"], 180)
+        self.assertEqual(self.state()["orientation"], 180)
+        # A poll that leaves it out still answers on revisions and says how it's held
+        self.assertEqual(self.ask("GET", "/v1/changes?revs=1,0,0,0,0")["orientation"], 180)
+
 
 if __name__ == "__main__":
     unittest.main()
