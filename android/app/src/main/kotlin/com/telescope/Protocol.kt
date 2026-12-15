@@ -186,6 +186,16 @@ data class ControlResult(
     val ok: Boolean,
     val error: String? = null,
     val computer: String? = null,  // with busy_other: the computer the stream belongs to
+    val group: String? = null,     // with locked or stale: the control group that refused it
+    val rev: Int? = null,          // with stale: the phone's current revision for that group
+)
+
+// GET /v1/changes answer: always carries revs, origin and locked.
+@Serializable
+data class ChangesResult(
+    val revs: Map<String, Int>,
+    val origin: Map<String, String>,
+    val locked: List<String>,
 )
 
 @Serializable
