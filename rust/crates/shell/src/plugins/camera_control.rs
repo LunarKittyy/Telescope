@@ -5,7 +5,7 @@
 use telescope_core::i18n::Fields;
 use serde_json::{json, Value};
 use telescope_core::actions::{self, Choice, LogSliderSpec, SliderSpec};
-use telescope_core::control_groups::{phone_moved, revs_of, Revs, REFUSED};
+use telescope_core::control_groups::{phone_moved, revs_of, Revs};
 use telescope_core::event::Event;
 use telescope_core::i18n::{n_, number, tr, tr_ctx};
 use telescope_core::lens::{lens_label, lens_name, shorten_lens_label};
@@ -1047,7 +1047,6 @@ impl CameraControl {
     /// A poll of the shown stream: what the phone changed itself is taken in. True when the card shows something new.
     fn polled(&mut self, host: &mut dyn Host, state: &Value) -> bool {
         self.take_live(state);
-        let held_refused = state.get(REFUSED).and_then(|r| r.get("action")).and_then(Value::as_str) == Some("wb_hold");
         let moved = self.revs.as_ref().map(|before| phone_moved(before, state)).unwrap_or_default();
         let mut groups = moved.clone();
         // Something else on this computer set the exposure (3D's Match): no revision says the phone did it, but the state does
@@ -1064,14 +1063,7 @@ impl CameraControl {
             self.adopt(state, &groups);
         }
         self.take_in_groups(state);
-        // The phone had nothing to hold yet: the white balance is still automatic there, and the card says so
-        let reverted = held_refused && self.manual_wb && !self.hold_wb;
-        if reverted {
-            self.set_wb_mode(false);
-            self.set_manual_wb_widgets(false);
-            self.out.saves += 1;
-        }
-        !groups.is_empty() || reverted
+        !groups.is_empty()
     }
 
     /// What the frames say now (the readings Manual starts from) from a poll of the lens the card shows, which no revision announces.
@@ -1940,6 +1932,11 @@ impl Plugin for CameraControl {
                 if !self.polled(host, state) {
                     return;
                 }
+            }
+            Event::PhoneControlRefused { shown: true, action, .. } if action == "wb_hold" && self.manual_wb && !self.hold_wb => {
+                self.set_wb_mode(false);
+                self.set_manual_wb_widgets(false);
+                self.out.saves += 1;
             }
             Event::TimerFired { owner, token } if owner == "camera_control" && token == REPOLL => {
                 host.request_phone_state(None);

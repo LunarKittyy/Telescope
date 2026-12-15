@@ -1391,6 +1391,14 @@ impl Window {
                 let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
                 self.state_polled(&source, session_id, state);
             }
+            Report::ControlRefused { source_id, session_id, action, error } => {
+                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
+                if source.session().is_some_and(|s| s.id == session_id) {
+                    let shown = crate::session::same(&self.streams.flow.borrow().sessions.focus, &source);
+                    self.state.borrow().bus.emit(Event::PhoneControlRefused { source_id, session: session_id, shown, action, error });
+                    self.process();
+                }
+            }
             Report::RecoveryProbed { source_id, session_id, generation, resolution } => {
                 let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
                 recovery_probed(self, &source, session_id, generation, &resolution);
@@ -1454,8 +1462,8 @@ impl Window {
             }
             Report::Heat { source_id, session_id, state } => {
                 let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
-                if let Some(state) = state.filter(|_| source.session().is_some_and(|s| s.id == session_id)) {
-                    show_heat(self, &source, &state);
+                if let Some(state) = state {
+                    show_heat(self, &source, session_id, &state);
                 }
             }
             Report::CameraRate { source_id, session_id, arrival, rates } => {
@@ -2306,8 +2314,21 @@ mod live_tests {
         w.phone_report(Report::Polled { source_id: "phone".into(), session_id: 1, state: newest.clone() });
         w.phone_report(Report::State { source_id: "phone".into(), session_id: 1, state: state(2, 2, 200) });
         w.phone_report(Report::Polled { source_id: "phone".into(), session_id: 1, state: state(3, 3, 400) });
+        let heat = |ticket| Report::Heat {
+            source_id: "phone".into(), session_id: 1, state: Some(json!({STATE_READ_TICKET: ticket, "heat_paused": true})),
+        };
+        w.phone_report(heat(3));
+        assert!(w.state.borrow().banners.issue("heat:phone").is_none());
+        w.phone_report(heat(6));
+        let hot = w.state.borrow().banners.issue("heat:phone").unwrap().text.clone();
         assert_eq!(w.state.borrow().streams.phone_state, Some(newest));
         assert_eq!(client.0.get(), 4);
+        let mut cooler = state(5, 5, 800);
+        cooler["heat_width"] = json!(1280);
+        cooler["heat_height"] = json!(720);
+        w.phone_report(Report::State { source_id: "phone".into(), session_id: 1, state: cooler });
+        assert_eq!(client.0.get(), 5);
+        assert_eq!(w.state.borrow().banners.issue("heat:phone").unwrap().text, hot);
 
         w.streams.flow.borrow_mut().sessions.add(&source, session(2));
         let restarted = state(1, 1, 200);

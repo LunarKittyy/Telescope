@@ -210,6 +210,8 @@ events! {
     /// The answer to host.request_phone_state, to whoever polls and nobody else: the stream's session, and whether the panels show it. It also comes
     /// when the phone says a control group moved or was locked there (its /v1/changes), with the whole state.
     "phone_polled" => PhonePolled { source_id: String, session: u64, shown: bool, state: Value },
+    /// The phone refused a camera control.
+    "phone_control_refused" => PhoneControlRefused { source_id: String, session: u64, shown: bool, action: String, error: String },
     /// A timer from Host::schedule went off; only the plugin that scheduled it (owner) hears it.
     "timer_fired" => TimerFired { owner: String, token: String },
     /// A Poster's post arrived on the host thread; only the plugin it belongs to (owner) hears it.

@@ -441,8 +441,7 @@ impl ControlClient {
         *cv.wait_timeout_while(lock.lock().unwrap(), wait, |closed| !*closed).unwrap().0
     }
 
-    /// Asks the phone what changed, over and over until closed, and hands `on_change` the whole /v1/state each time a revision or a lock moved.
-    /// The first ask also tells the phone this computer is the one listening.
+    /// Polls /v1/changes until closed, reporting full states on changes and control refusals as they arrive.
     pub fn watch_changes(&self, on_change: Box<dyn Fn(Value) + Send + Sync>) {
         if self.closed() || self.inner.watching.swap(true, Ordering::SeqCst) {
             return;
@@ -729,12 +728,13 @@ impl ControlClient {
             retrying = true;
             wait = (wait * 2).min(retry.max_wait);
         }
-        if let Some(why) = self.inner.refusal.lock().unwrap().take() {
+        let refusal = self.inner.refusal.lock().unwrap().take();
+        if let Some(why) = refusal {
             self.refused(params, &why);
         }
     }
 
-    /// The phone got a control and said no: it isn't a setting to put back, and what listens is told with a state read after the answer.
+    /// A refused control is removed from the settings and reported independently of state reads.
     fn refused(&self, params: &Value, why: &str) {
         let Some(action) = action_of(params).map(str::to_string) else { return };
         log::info!("The phone refused {action}: {why}");
@@ -745,14 +745,10 @@ impl ControlClient {
             }
             st.resent.remove(&action);
         }
-        let Some(watcher) = self.inner.watcher.lock().unwrap().clone() else { return };
-        let (me, why) = (self.clone(), why.to_string());
-        let _ = std::thread::Builder::new().name("phone-refused".into()).spawn(move || {
-            if let Some(mut state) = me.get_state().filter(|_| !me.closed()) {
-                state[REFUSED] = serde_json::json!({"action": action, "error": why});
-                watcher(state);
-            }
-        });
+        let watcher = self.inner.watcher.lock().unwrap().clone();
+        if let Some(watcher) = watcher.filter(|_| !self.closed()) {
+            watcher(serde_json::json!({REFUSED: {"action": action, "error": why}}));
+        }
     }
 }
 
@@ -1697,7 +1693,7 @@ mod tests {
 
     #[test]
     fn a_hold_the_phone_refused_isnt_kept_and_the_listener_hears_it() {
-        let (client, _server) = answering(json!({"ok": false, "error": "no_measurement"}), with(json!({"wb_mode": "auto", "wb_manual": false})));
+        let (client, _server) = answering(json!({"ok": false, "error": "no_measurement"}), Value::Null);
         let (tx, rx) = std::sync::mpsc::channel();
         *client.inner.watcher.lock().unwrap() = Some(Arc::new(move |state| { let _ = tx.send(state); }));
         client.send(&json!({"action": "wb_auto"}));
@@ -1705,7 +1701,7 @@ mod tests {
         client.end_queue();
         client.run_worker();
         let heard = rx.recv_timeout(Duration::from_secs(5)).expect("told it was refused");
-        assert_eq!(heard[REFUSED], json!({"action": "wb_hold", "error": "no_measurement"}));
+        assert_eq!(heard, json!({REFUSED: {"action": "wb_hold", "error": "no_measurement"}}));
         assert_eq!(client.settings(), [json!({"action": "wb_auto"})], "the earlier white balance is the setting again");
     }
 

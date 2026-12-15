@@ -1705,10 +1705,9 @@ fn a_hold_the_phone_refused_puts_the_card_back_to_automatic() {
     r.ui("wb-picked", vec![json!(1)]);
     assert!(r.cam.manual_wb && r.sent().contains(&json!({"action": "wb_hold"})));
     r.clear();
-    // Nothing measured yet: the phone said no, and its state shows automatic
-    let mut state = grouped_state([0; 5], &[], json!({"wb_mode": "auto", "wb_manual": false}));
-    state[REFUSED] = json!({"action": "wb_hold", "error": "no_measurement"});
-    r.event(polled(state));
+    r.event(Event::PhoneControlRefused {
+        source_id: String::new(), session: 1, shown: true, action: "wb_hold".into(), error: "no_measurement".into(),
+    });
     assert!(!r.cam.manual_wb && r.cam.wb.index == 0 && !r.cam.kelvin.enabled, "Auto again");
     assert_eq!(r.cam.get_config()["wb_manual"], false);
     assert!(r.sent().is_empty());

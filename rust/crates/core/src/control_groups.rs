@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 /// The groups a control can belong to. Every other control is the computer's alone with no revision.
 pub const GROUPS: [&str; 5] = ["exposure", "wb", "focus", "zoom", "lens"];
 
-/// The field of a state handed over after the phone refused a control: `{"action": ..., "error": ...}` (see Event::PhonePolled).
+/// The watcher's notification that the phone refused a control: `{"action": ..., "error": ...}`.
 pub const REFUSED: &str = "refused";
 
 /// The desktop's read ticket on a /v1/state response, kept through dispatch to the window.

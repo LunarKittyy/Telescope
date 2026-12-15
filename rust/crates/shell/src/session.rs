@@ -53,6 +53,8 @@ pub struct SourceState {
     pub session: Option<StreamSession>,
     /// Session id and the latest phone read accepted by the window.
     last_state_read: Option<(u64, u64)>,
+    /// Session id and the latest read shown in the heat banner.
+    last_heat_read: Option<(u64, u64)>,
     /// Which virtual camera it streams to.
     pub slot: u32,
     /// The slot a restart comes back to.
@@ -82,7 +84,7 @@ pub struct SourceState {
 impl Default for SourceState {
     fn default() -> Self {
         let mut st = SourceState {
-            session: None, last_state_read: None, slot: 0, keep_slot: None, camera_off: false, camera_off_auto: false, camera_toggle: None,
+            session: None, last_state_read: None, last_heat_read: None, slot: 0, keep_slot: None, camera_off: false, camera_off_auto: false, camera_toggle: None,
             recovering: false, behind: false, settling_reports: 0, arrival_slow: false, status: Default::default(),
             fps_text: String::new(), net_text: String::new(), connected: false, pending_resolution: None,
         };
@@ -145,16 +147,34 @@ impl Source {
     pub(crate) fn session_for_state(&self, id: u64, state: &Value) -> Option<StreamSession> {
         let mut st = self.state.borrow_mut();
         let session = st.session.as_ref().filter(|s| s.id == id)?.clone();
-        let last = st.last_state_read.filter(|(run, _)| *run == id).map(|(_, ticket)| ticket);
+        Self::accept_read(&mut st.last_state_read, id, state).then_some(session)
+    }
+
+    /// A heat check only updates the banner, so its ticket must leave full state and polls eligible for dispatch.
+    pub(crate) fn accept_heat(&self, id: u64, state: &Value) -> bool {
+        let mut st = self.state.borrow_mut();
+        if st.session.as_ref().is_none_or(|s| s.id != id) {
+            return false;
+        }
+        let mut last = st.last_state_read.max(st.last_heat_read);
+        if !Self::accept_read(&mut last, id, state) {
+            return false;
+        }
+        st.last_heat_read = last;
+        true
+    }
+
+    fn accept_read(last_read: &mut Option<(u64, u64)>, id: u64, state: &Value) -> bool {
+        let last = last_read.filter(|(run, _)| *run == id).map(|(_, ticket)| ticket);
         if let Some(ticket) = state.get(telescope_core::control_groups::STATE_READ_TICKET).and_then(Value::as_u64) {
             if last.is_some_and(|last| ticket < last) {
-                return None;
+                return false;
             }
-            st.last_state_read = Some((id, ticket));
+            *last_read = Some((id, ticket));
         } else if last.is_some() && state.as_object().is_some_and(|obj| obj.is_empty()) {
-            return None; // a startup fetch failed after a read already reached the window
+            return false; // a startup fetch failed after a read already reached the window
         }
-        Some(session)
+        true
     }
 
     pub fn has_session(&self) -> bool {
