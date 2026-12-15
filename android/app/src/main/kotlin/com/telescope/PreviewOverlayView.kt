@@ -40,7 +40,7 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
     private val plateRect = RectF()
 
     init {
-        importantForAccessibility = IMPORTANT_NO
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         isClickable = false
         isFocusable = false
     }
