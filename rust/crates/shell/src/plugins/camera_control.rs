@@ -1093,6 +1093,31 @@ impl CameraControl {
         self.ae.set_range(ae_range.0, ae_range.1); // signals blocked
         self.update_cam_info(cam);
         self.update_camera_caps(Caps::of(cam));
+        self.update_hold_caps(cam);
+    }
+
+    /// A lens that can't go manual holds with Camera2's lock, and some have no lock either: Hold is then greyed out, not left to be ignored.
+    /// A phone that doesn't say (the keys are always there on this version) is taken to hold.
+    fn update_hold_caps(&mut self, cam: &Value) {
+        let can = |key: &str| get_bool(cam, key, true);
+        if self.hold_exp && !can("supportsAeLock") {
+            self.exp.enabled[1] = false;
+            self.exp.tips[1] = tr("This lens can't set or hold exposure.");
+        } else {
+            self.exp.enabled[1] = true;
+        }
+        if self.hold_wb && !can("supportsAwbLock") {
+            self.wb.enabled[1] = false;
+            self.wb.tips[1] = tr("This lens can't set or hold white balance.");
+        } else {
+            self.wb.enabled[1] = true;
+        }
+        if self.hold_focus && !can("supportsAfLock") {
+            self.focus.enabled[2] = false;
+            self.focus.tips[2] = tr("This lens can't set or hold focus.");
+        } else {
+            self.focus.enabled[2] = true;
+        }
     }
 
     // ── What the lens can do ──
@@ -2171,3 +2196,28 @@ mod tests;
 #[cfg(test)]
 #[path = "camera_shortcut_tests.rs"]
 mod shortcut_tests;
+
+#[cfg(test)]
+mod hold_tests {
+    use super::*;
+
+    #[test]
+    fn hold_is_greyed_out_only_where_the_lens_can_neither_go_manual_nor_lock() {
+        let mut c = CameraControl::new();
+        let lens = |manual: bool, locks: bool| {
+            json!({"supportsManualSensor": manual, "supportsManualWB": manual, "supportsManualFocus": manual,
+                   "supportsAeLock": locks, "supportsAwbLock": locks, "supportsAfLock": locks})
+        };
+        // Neither: Hold has nothing to send, so it can't be picked
+        c.set_lens_ranges(&lens(false, false), 0.167, (-8, 8));
+        assert!(!c.exp.enabled[1] && !c.wb.enabled[1] && !c.focus.enabled[2]);
+        assert!(!c.exp.tips[1].is_empty() && !c.wb.tips[1].is_empty() && !c.focus.tips[2].is_empty());
+        // Locks only: Hold works; manual only: Manual works; and a lens that says nothing is taken to lock
+        c.set_lens_ranges(&lens(false, true), 0.167, (-8, 8));
+        assert!(c.exp.enabled[1] && c.wb.enabled[1] && c.focus.enabled[2]);
+        c.set_lens_ranges(&lens(true, false), 0.167, (-8, 8));
+        assert!(c.exp.enabled[1] && c.wb.enabled[1] && c.focus.enabled[2]);
+        c.set_lens_ranges(&json!({"supportsManualSensor": false}), 0.167, (-8, 8));
+        assert!(c.exp.enabled[1]);
+    }
+}
