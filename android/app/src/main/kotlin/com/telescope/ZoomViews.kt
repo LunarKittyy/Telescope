@@ -231,7 +231,7 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
         mark.color = ink.accent
         canvas.drawLine(cx, top - 4 * d, cx, top + 20 * d, mark)
         valueText.color = ink.accent
-        canvas.uprightText(ControlScales.formatZoom(shown) + "×", cx, top - 24 * d, valueText, textAngle)
+        canvas.uprightText(ControlScales.formatZoom(shown) + "×", cx, top - 30 * d, valueText, textAngle)
     }
 
     companion object {

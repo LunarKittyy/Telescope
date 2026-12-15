@@ -54,8 +54,12 @@ internal class CogPanel(
     var fromEnd = true
         set(v) { if (field != v) { field = v; invalidate() } }
 
-    /** The most height the parent can give it, before the rows scroll. */
+    /** The most height the parent can give it, before the rows tighten and then scroll. */
     var maxHeight = Int.MAX_VALUE
+
+    // Turned sideways the panel's height runs along the screen's width: rows tighten so Close preview still shows
+    private var compact = false
+    private val rowViews = mutableListOf<Pair<View, Int>>()
 
     val isOpen get() = progress.target == 1f
     var onOpenChanged: (Boolean) -> Unit = {}
@@ -95,6 +99,7 @@ internal class CogPanel(
                 setOnCheckedChangeListener { _, on -> options.set(which, on) }
             }
             rows.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(48)))
+            rowViews += row to 48
         }
         fun choice(text: Int, labels: List<String>, pick: Int, onPick: (Int) -> Unit) {
             val row = LinearLayout(context).apply {
@@ -145,9 +150,22 @@ internal class CogPanel(
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(48)).apply { topMargin = px(10) })
     }
 
+    private fun tighten(on: Boolean) {
+        if (compact == on) return
+        compact = on
+        // Toggles go from 48 to 40 dp, still a full row wide to hit; the choices keep their size
+        rowViews.forEach { (v, tall) -> v.layoutParams.height = px(if (on) tall - 8 else tall) }
+        if (on) rows.setPadding(px(16), px(4), px(16), px(10)) else rows.setPadding(px(16), px(10), px(16), px(16))
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = px(WIDTH)
+        tighten(false)
         scroller.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        if (scroller.measuredHeight > maxHeight) {
+            tighten(true)
+            scroller.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        }
         val h = minOf(scroller.measuredHeight, maxHeight)
         scroller.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
         setMeasuredDimension(w, h)

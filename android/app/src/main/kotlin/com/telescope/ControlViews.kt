@@ -254,7 +254,7 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
         valuePaint.color = if (quiet) ink.ink else ink.accent
         val half = valuePaint.measureText(valueText) / 2f
         val sideways = turn * valuePaint.textSize * 0.4f + (1 - turn) * half
-        val vx = nx.coerceIn(sideways, width - sideways)
+        val vx = if (width > 2 * sideways) nx.coerceIn(sideways, width - sideways) else width / 2f
         val vy = minOf(VALUE_CY * d, tickTop - 6 * d - extent(valuePaint, valueText))
         canvas.uprightText(valueText, vx, vy, valuePaint, textAngle)
 

@@ -272,7 +272,7 @@ class PreviewActivity : LookActivity() {
         } else {
             unbind()
             startStandalone(surface)
-            showControls(if (BuildConfig.DEBUG && intent.hasExtra(DEMO_STATE)) FakeCameraControls() else null)
+            showControls(if (BuildConfig.DEBUG && intent.hasExtra(DEMO_STATE)) FakeCameraControls(available = intent.getStringExtra(DEMO_STATE) != "unavailable") else null)
         }
     }
 
@@ -317,6 +317,8 @@ class PreviewActivity : LookActivity() {
             AspectOption.entries.map { it.label }, { aspectIndex }, { aspectIndex = it; applyAspectOption() }, { finish() })
         view.onTapFocus = { x, y -> tapFocus(source, x + view.left - textureView.left, y + view.top - textureView.top) }
         root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        // This can run inside a layout pass (the standalone box settling), which drops the new view's own layout request
+        root.post { root.requestLayout() }
         controlsView = view
         cameraControls = source
         // A demo stands in for a stream, whose lenses live in the zoom pill
