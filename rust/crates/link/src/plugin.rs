@@ -2134,178 +2134,175 @@ mod tests {
     }
 
     #[test]
-    fn app_version_notice_is_informational_and_stays_dismissed_between_checks() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.plugin.desktop_version = "3.6.0".into();
-        let res = Resolution { phone_version: "3.5.0".into(), ..ready(wifi()) };
-        e.resolve(res.clone());
-        let issue = e.issue("app_version").unwrap();
-        assert_eq!(issue.kind, "info");
-        assert!(issue.text.contains("Pixel is older"));
-        assert!(issue.actions.is_empty());
-        assert_eq!(e.shared.conn().resolution.as_ref().unwrap().status, PhoneStatus::Ready);
+    fn phone_version_notices_follow_start_presence_and_recovery() {
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.plugin.desktop_version = "3.6.0".into();
+            let res = Resolution { phone_version: "3.5.0".into(), ..ready(wifi()) };
+            e.resolve(res.clone());
+            let issue = e.issue("app_version").unwrap();
+            assert_eq!(issue.kind, "info", "dismissed notice");
+            assert!(issue.text.contains("Pixel is older"), "dismissed notice");
+            assert!(issue.actions.is_empty(), "dismissed notice");
+            assert_eq!(e.shared.conn().resolution.as_ref().unwrap().status, PhoneStatus::Ready, "dismissed notice");
 
-        e.host.issues.retain(|(key, _)| key != "app_version");
-        e.resolve(res);
-        assert!(e.issue("app_version").is_none());
-        assert_eq!(e.count("show_issue app_version"), 1);
+            e.host.issues.retain(|(key, _)| key != "app_version");
+            e.resolve(res);
+            assert!(e.issue("app_version").is_none(), "dismissed notice");
+            assert_eq!(e.count("show_issue app_version"), 1, "dismissed notice");
 
-        e.resolve(Resolution { phone_version: "3.6.0".into(), ..ready(wifi()) });
-        assert!(e.issue("app_version").is_none());
-        for status in [PhoneStatus::PhoneOutdated, PhoneStatus::DesktopOutdated] {
-            e.resolve(Resolution { phone_version: "3.5.0".into(), ..Resolution::new(status) });
-            assert!(e.issue("app_version").is_none());
+            e.resolve(Resolution { phone_version: "3.6.0".into(), ..ready(wifi()) });
+            assert!(e.issue("app_version").is_none(), "dismissed notice");
+            for status in [PhoneStatus::PhoneOutdated, PhoneStatus::DesktopOutdated] {
+                e.resolve(Resolution { phone_version: "3.5.0".into(), ..Resolution::new(status) });
+                assert!(e.issue("app_version").is_none(), "dismissed notice");
+            }
+            // Unreachable still shows it: a phone from before the port move is only heard over presence
+            e.resolve(Resolution { phone_version: "3.5.0".into(), ..Resolution::new(PhoneStatus::Unreachable) });
+            assert!(e.issue("app_version").unwrap().text.contains("Pixel is older"), "dismissed notice");
+            e.resolve(Resolution::new(PhoneStatus::Unreachable));
+            assert!(e.issue("app_version").is_none(), "dismissed notice");
+            e.resolve(Resolution { phone_version: "3.7.0".into(), ..ready(wifi()) });
+            assert!(e.issue("app_version").unwrap().text.contains("Pixel is newer"), "dismissed notice");
+            e.resolve(ready(wifi()));
+            assert!(e.issue("app_version").is_none(), "dismissed notice");
+            e.resolve(Resolution { phone_version: "3.7.0".into(), ..ready(wifi()) });
+            e.plugin.select(&mut e.host, Some("browser"), false, false);
+            assert!(e.issue("app_version").is_none(), "dismissed notice");
         }
-        // Unreachable still shows it: a phone from before the port move is only heard over presence
-        e.resolve(Resolution { phone_version: "3.5.0".into(), ..Resolution::new(PhoneStatus::Unreachable) });
-        assert!(e.issue("app_version").unwrap().text.contains("Pixel is older"));
-        e.resolve(Resolution::new(PhoneStatus::Unreachable));
-        assert!(e.issue("app_version").is_none());
-        e.resolve(Resolution { phone_version: "3.7.0".into(), ..ready(wifi()) });
-        assert!(e.issue("app_version").unwrap().text.contains("Pixel is newer"));
-        e.resolve(ready(wifi()));
-        assert!(e.issue("app_version").is_none());
-        e.resolve(Resolution { phone_version: "3.7.0".into(), ..ready(wifi()) });
-        e.plugin.select(&mut e.host, Some("browser"), false, false);
-        assert!(e.issue("app_version").is_none());
+
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.plugin.desktop_version = "5.1.4".into();
+            e.stream_over(wifi());
+            e.resolve(Resolution { phone_version: "5.1.3".into(), ..ready(wifi()) });
+            assert!(e.issue("app_version").is_some(), "accepted recovery");
+            assert!(e.shared.conn().check_status(0.0).is_none(), "accepted recovery");
+
+            let res = Resolution { phone_version: "5.1.4".into(), streaming: true, ..ready(wifi()) };
+            e.shared.accept_recovery(Some("id-a"), &res);
+            e.settle();
+            assert_eq!(e.shared.conn().resolution, Some(res), "accepted recovery");
+            assert!(e.issue("app_version").is_none(), "accepted recovery");
+        }
+
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.plugin.desktop_version = "5.1.4".into();
+            e.stream_over(wifi());
+            e.resolve(Resolution { phone_version: "5.1.3".into(), ..ready(wifi()) });
+            assert!(e.issue("app_version").is_some(), "presence refresh");
+            assert!(e.shared.conn().check_status(0.0).is_none(), "presence refresh");
+
+            e.shared.presence_version("id-b", "5.1.4");
+            e.settle();
+            assert!(e.issue("app_version").is_some(), "presence refresh");
+            e.shared.presence_version("id-a", "5.1.4");
+            e.settle();
+            assert!(e.issue("app_version").is_none(), "presence refresh");
+            e.shared.presence_version("id-a", "5.1.5");
+            e.settle();
+            assert!(e.issue("app_version").unwrap().text.contains("Pixel is newer"), "presence refresh");
+        }
+
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.plugin.desktop_version = "3.6.0 nightly 123".into();
+            e.link.answer(Resolution { phone_version: "3.6.0".into(), ..ready(wifi()) });
+            assert!(e.ask_start().is_some(), "version mismatch at start");
+            assert!(e.issue("app_version").unwrap().text.contains("different app versions"), "version mismatch at start");
+            e.resolve(Resolution { phone_version: "3.6.0-nightly.123".into(), ..ready(wifi()) });
+            assert!(e.issue("app_version").is_none(), "version mismatch at start");
+        }
     }
 
     #[test]
-    fn accepted_recovery_clears_the_version_notice_while_streaming() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.plugin.desktop_version = "5.1.4".into();
-        e.stream_over(wifi());
-        e.resolve(Resolution { phone_version: "5.1.3".into(), ..ready(wifi()) });
-        assert!(e.issue("app_version").is_some());
-        assert!(e.shared.conn().check_status(0.0).is_none());
+    fn linux_camera_checks_only_prompt_when_the_stream_can_use_the_result() {
+        {
+            let _lock = linux();
+            let outputs = FakeOutputs::new(true);
+            let mut e = vcam_env(&outputs);
+            assert!(!e.start(true), "cancel conflict prompt");
+            let issue = e.start_issue().unwrap();
+            assert_eq!(issue.title, "Virtual camera is set up differently", "cancel conflict prompt");
+            assert_eq!(issue.details, "sudo modprobe -r v4l2loopback", "cancel conflict prompt");
+            assert!(issue.text.contains(V4L2_PHONE_DEV), "cancel conflict prompt");
+            assert_eq!(issue.actions[0].label, "Copy command", "cancel conflict prompt");
+            assert!(matches!(&issue.actions[0].does, IssueDoes::OpenUrl { url } if url == "copy:sudo modprobe -r v4l2loopback"), "cancel conflict prompt");
 
-        let res = Resolution { phone_version: "5.1.4".into(), streaming: true, ..ready(wifi()) };
-        e.shared.accept_recovery(Some("id-a"), &res);
-        e.settle();
-        assert_eq!(e.shared.conn().resolution, Some(res));
-        assert!(e.issue("app_version").is_none());
-    }
+            e.host.issues.clear();
+            outputs.status.lock().unwrap().loaded = false;
+            assert!(!e.start(true), "cancel conflict prompt");
+            assert!(e.vcam_open(), "cancel conflict prompt");
+            e.answer_vcam(false, false);
+            assert!(!e.vcam_open(), "cancel conflict prompt");
+            assert!(outputs.asked.lock().unwrap().is_empty(), "cancel conflict prompt"); // no password prompt after Cancel
+            assert!(e.start_issue().is_none(), "cancel conflict prompt");
+        }
 
-    #[test]
-    fn presence_versions_clear_and_refresh_the_notice_while_streaming() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.plugin.desktop_version = "5.1.4".into();
-        e.stream_over(wifi());
-        e.resolve(Resolution { phone_version: "5.1.3".into(), ..ready(wifi()) });
-        assert!(e.issue("app_version").is_some());
-        assert!(e.shared.conn().check_status(0.0).is_none());
+        {
+            let _lock = linux();
+            let outputs = FakeOutputs::new(false);
+            let mut e = vcam_env(&outputs);
+            outputs.answers(false, "denied", None);
+            assert!(!e.start(true), "startup choice");
+            e.answer_vcam(true, true);
+            assert_eq!(*outputs.asked.lock().unwrap(), vec![true], "startup choice");
+            assert_eq!(e.start_issue().unwrap().title, "Couldn't set up the virtual camera", "startup choice");
+            assert!(!e.called("start_again"), "startup choice");
 
-        e.shared.presence_version("id-b", "5.1.4");
-        e.settle();
-        assert!(e.issue("app_version").is_some());
-        e.shared.presence_version("id-a", "5.1.4");
-        e.settle();
-        assert!(e.issue("app_version").is_none());
-        e.shared.presence_version("id-a", "5.1.5");
-        e.settle();
-        assert!(e.issue("app_version").unwrap().text.contains("Pixel is newer"));
-    }
+            e.host.issues.clear();
+            outputs.answers(false, SETUP_CANCELLED, None);
+            e.start(true);
+            e.answer_vcam(true, true);
+            assert!(e.start_issue().is_none(), "startup choice"); // the person said no; nothing to explain
 
-    #[test]
-    fn starts_with_different_app_versions_and_shows_the_notice() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.plugin.desktop_version = "3.6.0 nightly 123".into();
-        e.link.answer(Resolution { phone_version: "3.6.0".into(), ..ready(wifi()) });
-        assert!(e.ask_start().is_some());
-        assert!(e.issue("app_version").unwrap().text.contains("different app versions"));
-        e.resolve(Resolution { phone_version: "3.6.0-nightly.123".into(), ..ready(wifi()) });
-        assert!(e.issue("app_version").is_none());
-    }
+            outputs.answers(true, "ok", None);
+            e.start(true);
+            e.answer_vcam(true, false);
+            assert_eq!(outputs.asked.lock().unwrap().last(), Some(&false), "startup choice");
+            assert!(e.called("start_again Some(\"id-a\")"), "startup choice"); // goes on with the Start the question ended
+        }
 
-    #[test]
-    fn linux_virtual_camera_conflict_and_cancel() {
-        let _lock = linux();
-        let outputs = FakeOutputs::new(true);
-        let mut e = vcam_env(&outputs);
-        assert!(!e.start(true));
-        let issue = e.start_issue().unwrap();
-        assert_eq!(issue.title, "Virtual camera is set up differently");
-        assert_eq!(issue.details, "sudo modprobe -r v4l2loopback");
-        assert!(issue.text.contains(V4L2_PHONE_DEV));
-        assert_eq!(issue.actions[0].label, "Copy command");
-        assert!(matches!(&issue.actions[0].does, IssueDoes::OpenUrl { url } if url == "copy:sudo modprobe -r v4l2loopback"));
+        {
+            let _lock = linux();
+            let outputs = FakeOutputs::new(false);
+            let mut e = vcam_env(&outputs);
+            outputs.answers(false, "no prompt", Some("sudo modprobe v4l2loopback"));
+            e.start(true);
+            e.answer_vcam(true, true);
+            let issue = e.start_issue().unwrap();
+            assert_eq!(issue.details, "sudo modprobe v4l2loopback", "manual command");
+            assert_eq!(issue.actions.iter().map(|a| a.label.as_str()).collect::<Vec<_>>(), ["Copy command"], "manual command");
+        }
 
-        e.host.issues.clear();
-        outputs.status.lock().unwrap().loaded = false;
-        assert!(!e.start(true));
-        assert!(e.vcam_open());
-        e.answer_vcam(false, false);
-        assert!(!e.vcam_open());
-        assert!(outputs.asked.lock().unwrap().is_empty()); // no password prompt after Cancel
-        assert!(e.start_issue().is_none());
-    }
+        {
+            let _lock = linux();
+            let outputs = FakeOutputs::new(false);
+            let mut e = vcam_env(&outputs);
+            assert!(!e.start(false), "unsolicited start");
+            assert!(!e.vcam_open(), "unsolicited start");
+            let issue = e.start_issue().unwrap();
+            assert_eq!(issue.title, "The virtual camera is off", "unsolicited start");
+            assert!(matches!(&issue.actions[0].does, IssueDoes::StartAgain { source_id: Some(s), before: None } if s == "id-a"), "unsolicited start");
+        }
 
-    #[test]
-    fn linux_virtual_camera_one_prompt_with_the_startup_choice() {
-        let _lock = linux();
-        let outputs = FakeOutputs::new(false);
-        let mut e = vcam_env(&outputs);
-        outputs.answers(false, "denied", None);
-        assert!(!e.start(true));
-        e.answer_vcam(true, true);
-        assert_eq!(*outputs.asked.lock().unwrap(), vec![true]);
-        assert_eq!(e.start_issue().unwrap().title, "Couldn't set up the virtual camera");
-        assert!(!e.called("start_again"));
-
-        e.host.issues.clear();
-        outputs.answers(false, SETUP_CANCELLED, None);
-        e.start(true);
-        e.answer_vcam(true, true);
-        assert!(e.start_issue().is_none()); // the person said no; nothing to explain
-
-        outputs.answers(true, "ok", None);
-        e.start(true);
-        e.answer_vcam(true, false);
-        assert_eq!(outputs.asked.lock().unwrap().last(), Some(&false));
-        assert!(e.called("start_again Some(\"id-a\")")); // goes on with the Start the question ended
-    }
-
-    #[test]
-    fn linux_virtual_camera_without_a_password_prompt_shows_the_command() {
-        let _lock = linux();
-        let outputs = FakeOutputs::new(false);
-        let mut e = vcam_env(&outputs);
-        outputs.answers(false, "no prompt", Some("sudo modprobe v4l2loopback"));
-        e.start(true);
-        e.answer_vcam(true, true);
-        let issue = e.start_issue().unwrap();
-        assert_eq!(issue.details, "sudo modprobe v4l2loopback");
-        assert_eq!(issue.actions.iter().map(|a| a.label.as_str()).collect::<Vec<_>>(), ["Copy command"]);
-    }
-
-    #[test]
-    fn a_start_nobody_asked_for_never_prompts_for_a_password() {
-        let _lock = linux();
-        let outputs = FakeOutputs::new(false);
-        let mut e = vcam_env(&outputs);
-        assert!(!e.start(false));
-        assert!(!e.vcam_open());
-        let issue = e.start_issue().unwrap();
-        assert_eq!(issue.title, "The virtual camera is off");
-        assert!(matches!(&issue.actions[0].does, IssueDoes::StartAgain { source_id: Some(s), before: None } if s == "id-a"));
-    }
-
-    #[test]
-    fn a_ready_camera_or_windows_needs_no_check() {
-        let _lock = linux();
-        let outputs = FakeOutputs::new(false);
-        outputs.status.lock().unwrap().ready = true;
-        let mut e = vcam_env(&outputs);
-        assert!(e.start(true));
-        outputs.status.lock().unwrap().ready = false;
-        crate::platform::set_windows(Some(true));
-        assert!(e.start(true));
-        crate::platform::set_windows(None);
-        assert!(e.host.issues.is_empty() && !e.vcam_open());
+        {
+            let _lock = linux();
+            let outputs = FakeOutputs::new(false);
+            outputs.status.lock().unwrap().ready = true;
+            let mut e = vcam_env(&outputs);
+            assert!(e.start(true), "ready camera or Windows");
+            outputs.status.lock().unwrap().ready = false;
+            crate::platform::set_windows(Some(true));
+            assert!(e.start(true), "ready camera or Windows");
+            crate::platform::set_windows(None);
+            assert!(e.host.issues.is_empty() && !e.vcam_open(), "ready camera or Windows");
+        }
     }
 
     #[test]
@@ -2423,30 +2420,42 @@ mod tests {
     }
 
     #[test]
-    fn a_saved_source_pick_is_restored_when_its_source_registers_after_startup() {
-        let mut e = env();
-        let source = |id: &str, name: &str| telescope_core::event::SourceName { id: id.into(), name: name.into() };
-        let cfg = json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}], "selected_phone": "webcam:cam1"});
-        e.plugin.set_config(&cfg).unwrap();
-        // Source plugin switched off or not there yet: the first phone shows and the pick stays saved
-        assert_eq!(e.shared.conn().selected_id.as_deref(), Some("id-a"));
-        assert_eq!(e.plugin.get_config()["selected_phone"], "webcam:cam1");
-        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![source("webcam:other", "Other")] });
-        assert_eq!(e.plugin.get_config()["selected_phone"], "webcam:cam1");
-        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![source("webcam:cam1", "HD Webcam")] });
-        assert_eq!(e.shared.conn().selected_id.as_deref(), Some("webcam:cam1"));
-        assert_eq!(e.plugin.get_config()["selected_phone"], "webcam:cam1");
-    }
+    fn source_selection_is_restored_only_until_the_user_picks_a_source() {
+        {
+            let mut e = env();
+            let source = |id: &str, name: &str| telescope_core::event::SourceName { id: id.into(), name: name.into() };
+            let cfg = json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}], "selected_phone": "webcam:cam1"});
+            e.plugin.set_config(&cfg).unwrap();
+            // Source plugin switched off or not there yet: the first phone shows and the pick stays saved
+            assert_eq!(e.shared.conn().selected_id.as_deref(), Some("id-a"), "late source registration");
+            assert_eq!(e.plugin.get_config()["selected_phone"], "webcam:cam1", "late source registration");
+            e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![source("webcam:other", "Other")] });
+            assert_eq!(e.plugin.get_config()["selected_phone"], "webcam:cam1", "late source registration");
+            e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![source("webcam:cam1", "HD Webcam")] });
+            assert_eq!(e.shared.conn().selected_id.as_deref(), Some("webcam:cam1"), "late source registration");
+            assert_eq!(e.plugin.get_config()["selected_phone"], "webcam:cam1", "late source registration");
+        }
 
-    #[test]
-    fn a_pick_made_before_the_saved_source_shows_up_wins() {
-        let mut e = env();
-        let source = |id: &str, name: &str| telescope_core::event::SourceName { id: id.into(), name: name.into() };
-        e.plugin.set_config(&json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}], "selected_phone": "browser"})).unwrap();
-        e.plugin.on_event(&mut e.host, &Event::SelectSource { source_id: "id-a".into() });
-        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![source("browser", "Browser camera")] });
-        assert_eq!(e.shared.conn().selected_id.as_deref(), Some("id-a"));
-        assert_eq!(e.plugin.get_config()["selected_phone"], "id-a");
+        {
+            let mut e = env();
+            let source = |id: &str, name: &str| telescope_core::event::SourceName { id: id.into(), name: name.into() };
+            e.plugin.set_config(&json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}], "selected_phone": "browser"})).unwrap();
+            e.plugin.on_event(&mut e.host, &Event::SelectSource { source_id: "id-a".into() });
+            e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![source("browser", "Browser camera")] });
+            assert_eq!(e.shared.conn().selected_id.as_deref(), Some("id-a"), "new pick before registration");
+            assert_eq!(e.plugin.get_config()["selected_phone"], "id-a", "new pick before registration");
+        }
+
+        {
+            let mut e = env();
+            browser_camera_offered(&mut e);
+            e.add("id-a", "Pixel");
+            let mut cfg = e.plugin.get_config();
+            cfg["selected_phone"] = json!("browser");
+            e.plugin.set_config(&cfg).unwrap();
+            e.settle();
+            assert_eq!(e.shared.picked_source().as_deref(), Some("browser"), "saved source restored");
+        }
     }
 
     #[test]
@@ -2461,62 +2470,61 @@ mod tests {
     }
 
     #[test]
-    fn forgetting_a_phone_revokes_it_and_drops_its_settings() {
-        let mut e = env();
-        e.add("id-a", "A");
-        e.add("id-b", "B");
-        e.plugin.forget_phone(&mut e.host, "id-b");
-        std::thread::sleep(Duration::from_millis(50));
-        assert_eq!(e.ids(), ["id-a"]);
-        assert_eq!(e.shared.picked_source().as_deref(), Some("id-a"));
-        assert_eq!(e.count("forget_device_settings"), 1);
-        assert!(e.called("forget_device_settings id-b"));
-        assert_eq!(*e.link.unpaired.lock().unwrap(), vec!["id-b".to_string()]);
+    fn forgetting_a_phone_releases_its_settings_and_live_routes() {
+        {
+            let mut e = env();
+            e.add("id-a", "A");
+            e.add("id-b", "B");
+            e.plugin.forget_phone(&mut e.host, "id-b");
+            std::thread::sleep(Duration::from_millis(50));
+            assert_eq!(e.ids(), ["id-a"], "paired phone");
+            assert_eq!(e.shared.picked_source().as_deref(), Some("id-a"), "paired phone");
+            assert_eq!(e.count("forget_device_settings"), 1, "paired phone");
+            assert!(e.called("forget_device_settings id-b"), "paired phone");
+            assert_eq!(*e.link.unpaired.lock().unwrap(), vec!["id-b".to_string()], "paired phone");
 
-        e.plugin.forget_phone(&mut e.host, "id-a");
-        assert_eq!(e.shared.picked_source(), None);
-        assert_eq!(e.status(), "No device yet");
-    }
+            e.plugin.forget_phone(&mut e.host, "id-a");
+            assert_eq!(e.shared.picked_source(), None, "paired phone");
+            assert_eq!(e.status(), "No device yet", "paired phone");
+        }
 
-    #[test]
-    fn forgetting_an_unselected_phone_revokes_presence_without_a_redraw() {
-        let mut e = env();
-        e.add("id-a", "A");
-        e.add("id-b", "B");
-        e.plugin.on_event(&mut e.host, &Event::SelectSource { source_id: "id-a".into() });
-        e.shared.conn().set_stream_route(Some(usb()));
-        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://127.0.0.1:8080/v1/video.h264".into(), session: 0 });
-        assert_eq!(e.link.presence_credentials.lock().unwrap().len(), 2);
-        let redraws = e.count("set_ui_props card ");
+        {
+            let mut e = env();
+            e.add("id-a", "A");
+            e.add("id-b", "B");
+            e.plugin.on_event(&mut e.host, &Event::SelectSource { source_id: "id-a".into() });
+            e.shared.conn().set_stream_route(Some(usb()));
+            e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://127.0.0.1:8080/v1/video.h264".into(), session: 0 });
+            assert_eq!(e.link.presence_credentials.lock().unwrap().len(), 2, "unselected presence");
+            let redraws = e.count("set_ui_props card ");
 
-        e.plugin.forget_phone(&mut e.host, "id-b");
+            e.plugin.forget_phone(&mut e.host, "id-b");
 
-        assert_eq!(*e.link.presence_credentials.lock().unwrap(), vec![("id-a".to_string(), phone("id-a", "A").token)]);
-        assert_eq!(e.count("set_ui_props card "), redraws);
-        assert!(e.shared.conn().streaming);
-        assert_eq!(e.shared.picked_source().as_deref(), Some("id-a"));
-    }
+            assert_eq!(*e.link.presence_credentials.lock().unwrap(), vec![("id-a".to_string(), phone("id-a", "A").token)], "unselected presence");
+            assert_eq!(e.count("set_ui_props card "), redraws, "unselected presence");
+            assert!(e.shared.conn().streaming, "unselected presence");
+            assert_eq!(e.shared.picked_source().as_deref(), Some("id-a"), "unselected presence");
+        }
 
-    #[test]
-    fn removing_a_phone_deletes_its_stored_settings() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.add("id-b", "Galaxy");
-        e.ui("header", "remove", vec![json!("id-a")]);
-        assert!(e.called("forget_device_settings id-a"));
-        assert_eq!(e.plugin.get_config()["phones"].as_array().unwrap().len(), 1);
-    }
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.add("id-b", "Galaxy");
+            e.ui("header", "remove", vec![json!("id-a")]);
+            assert!(e.called("forget_device_settings id-a"), "stored settings removed");
+            assert_eq!(e.plugin.get_config()["phones"].as_array().unwrap().len(), 1, "stored settings removed");
+        }
 
-    #[test]
-    fn forgetting_the_phone_being_streamed_stops_it_while_it_can_still_be_reached() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video.h264".into(), session: 0 });
-        let seen = Arc::new(Mutex::new(Vec::new()));
-        let (noted, shared) = (seen.clone(), e.shared.clone());
-        e.host.on_stop = Some(Box::new(move || noted.lock().unwrap().push(shared.conn().session_target(None).0.is_some_and(|p| !p.token.is_empty()))));
-        e.plugin.forget_phone(&mut e.host, "id-a");
-        assert_eq!(seen.lock().unwrap().first(), Some(&true));
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video.h264".into(), session: 0 });
+            let seen = Arc::new(Mutex::new(Vec::new()));
+            let (noted, shared) = (seen.clone(), e.shared.clone());
+            e.host.on_stop = Some(Box::new(move || noted.lock().unwrap().push(shared.conn().session_target(None).0.is_some_and(|p| !p.token.is_empty()))));
+            e.plugin.forget_phone(&mut e.host, "id-a");
+            assert_eq!(seen.lock().unwrap().first(), Some(&true), "active stream cleanup");
+        }
     }
 
     #[test]
@@ -2534,12 +2542,54 @@ mod tests {
     }
 
     #[test]
-    fn start_without_a_phone_explains_and_refuses() {
-        let mut e = env();
-        assert_eq!(e.ask_start(), None);
-        assert_eq!(e.issue("start").unwrap().title, "No device yet");
-        e.press("start", 0);
-        assert_eq!(e.props("card")["add-open"], true);
+    fn an_unavailable_phone_shows_the_fix_for_its_start_failure() {
+        {
+            let mut e = env();
+            assert_eq!(e.ask_start(), None, "no phone");
+            assert_eq!(e.issue("start").unwrap().title, "No device yet", "no phone");
+            e.press("start", 0);
+            assert_eq!(e.props("card")["add-open"], true, "no phone");
+        }
+
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            assert_eq!(e.ask_start(), None, "unreachable phone");
+            assert!(e.issue("start").unwrap().text.contains("Open Telescope on Pixel"), "unreachable phone");
+            assert_eq!(e.labels("start"), ["Try again"], "unreachable phone");
+            e.press("start", 0);
+            assert!(e.called("start_again Some(\"id-a\")"), "unreachable phone");
+        }
+
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.link.answer(Resolution::new(PhoneStatus::NotPaired));
+            e.ask_start();
+            assert_eq!(e.labels("start"), ["Add device"], "phone refusal reasons");
+
+            e.shared.conn().route_pref = RoutePreference::Usb;
+            e.link.answer(Resolution::new(PhoneStatus::UsbNeedsAttention));
+            e.ask_start();
+            assert_eq!(e.labels("start"), ["Switch to Automatic", "Try again"], "phone refusal reasons");
+            e.press("start", 0);
+            assert_eq!(e.shared.conn().route_pref, RoutePreference::Auto, "phone refusal reasons");
+            assert_eq!(e.count("start_again"), 1, "phone refusal reasons");
+
+            e.link.answer(Resolution::new(PhoneStatus::DesktopOutdated));
+            e.ask_start();
+            assert_eq!(e.labels("start"), ["Update this app"], "phone refusal reasons");
+        }
+
+        {
+            let tunnels = Arc::new(HeldTunnels::default());
+            *tunnels.refuse.lock().unwrap() = true;
+            let mut e = env_over(tunnels);
+            e.add("id-a", "Pixel");
+            e.link.answer(ready(usb()));
+            assert_eq!(e.ask_start(), None, "failed USB forward");
+            assert!(e.issue("start").unwrap().text.contains("adb"), "failed USB forward");
+        }
     }
 
     #[test]
@@ -2551,49 +2601,6 @@ mod tests {
         e.ask_start(); // a later problem with the phone stays up when another phone pairs
         e.add("id-b", "Galaxy");
         assert_eq!(e.issue("start").unwrap().title, "Can't connect to the phone");
-    }
-
-    #[test]
-    fn start_on_an_unreachable_phone_shows_the_fix() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        assert_eq!(e.ask_start(), None);
-        assert!(e.issue("start").unwrap().text.contains("Open Telescope on Pixel"));
-        assert_eq!(e.labels("start"), ["Try again"]);
-        e.press("start", 0);
-        assert!(e.called("start_again Some(\"id-a\")"));
-    }
-
-    #[test]
-    fn start_failures_offer_the_matching_fix() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.link.answer(Resolution::new(PhoneStatus::NotPaired));
-        e.ask_start();
-        assert_eq!(e.labels("start"), ["Add device"]);
-
-        e.shared.conn().route_pref = RoutePreference::Usb;
-        e.link.answer(Resolution::new(PhoneStatus::UsbNeedsAttention));
-        e.ask_start();
-        assert_eq!(e.labels("start"), ["Switch to Automatic", "Try again"]);
-        e.press("start", 0);
-        assert_eq!(e.shared.conn().route_pref, RoutePreference::Auto);
-        assert_eq!(e.count("start_again"), 1);
-
-        e.link.answer(Resolution::new(PhoneStatus::DesktopOutdated));
-        e.ask_start();
-        assert_eq!(e.labels("start"), ["Update this app"]);
-    }
-
-    #[test]
-    fn start_over_usb_reports_a_failed_forward() {
-        let tunnels = Arc::new(HeldTunnels::default());
-        *tunnels.refuse.lock().unwrap() = true;
-        let mut e = env_over(tunnels);
-        e.add("id-a", "Pixel");
-        e.link.answer(ready(usb()));
-        assert_eq!(e.ask_start(), None);
-        assert!(e.issue("start").unwrap().text.contains("adb"));
     }
 
     #[test]
@@ -2707,65 +2714,64 @@ mod tests {
     }
 
     #[test]
-    fn an_outdated_phone_on_usb_can_be_updated_from_here() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        let outdated = |route| Resolution { route: Some(route), ..Resolution::new(PhoneStatus::PhoneOutdated) };
-        e.resolve(outdated(wifi()));
-        assert_eq!(e.props("card")["update-shown"], false); // over Wi-Fi the phone updates itself
-        e.resolve(outdated(usb()));
-        assert_eq!(e.props("card")["update-shown"], true);
-        assert_eq!(e.props("card")["update-text"], "Update over USB");
-        e.link.checks.lock().unwrap().clear();
-        e.ui("card", "update", vec![]);
-        std::thread::sleep(Duration::from_millis(50));
-        e.settle();
-        assert_eq!(*e.link.installs.lock().unwrap(), [("serial-1".to_string(), "Telescope.apk".to_string())]);
-        assert_eq!(e.props("card")["note-text"], "Phone app updated. Open Telescope on the phone.");
-        assert_eq!(*e.link.checks.lock().unwrap(), ["id-a"]); // how the phone is doing now
-        e.resolve(ready(usb()));
-        assert_eq!(e.props("card")["update-shown"], false);
-        assert_eq!(e.props("card")["note-text"], "");
-    }
+    fn phone_updates_are_offered_for_the_current_phone_and_report_errors() {
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            let outdated = |route| Resolution { route: Some(route), ..Resolution::new(PhoneStatus::PhoneOutdated) };
+            e.resolve(outdated(wifi()));
+            assert_eq!(e.props("card")["update-shown"], false, "USB update"); // over Wi-Fi the phone updates itself
+            e.resolve(outdated(usb()));
+            assert_eq!(e.props("card")["update-shown"], true, "USB update");
+            assert_eq!(e.props("card")["update-text"], "Update over USB", "USB update");
+            e.link.checks.lock().unwrap().clear();
+            e.ui("card", "update", vec![]);
+            std::thread::sleep(Duration::from_millis(50));
+            e.settle();
+            assert_eq!(*e.link.installs.lock().unwrap(), [("serial-1".to_string(), "Telescope.apk".to_string())], "USB update");
+            assert_eq!(e.props("card")["note-text"], "Phone app updated. Open Telescope on the phone.", "USB update");
+            assert_eq!(*e.link.checks.lock().unwrap(), ["id-a"], "USB update"); // how the phone is doing now
+            e.resolve(ready(usb()));
+            assert_eq!(e.props("card")["update-shown"], false, "USB update");
+            assert_eq!(e.props("card")["note-text"], "", "USB update");
+        }
 
-    #[test]
-    fn a_stale_check_leaves_the_update_note_and_starts_own_check_clears_it() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.resolve(Resolution { route: Some(usb()), ..Resolution::new(PhoneStatus::PhoneOutdated) });
-        e.ui("card", "update", vec![]);
-        std::thread::sleep(Duration::from_millis(50));
-        e.settle();
-        let stale = json!({"check_id": 0, "phone_id": "id-a", "resolution": ready(wifi())});
-        e.plugin.on_event(&mut e.host, &Event::Posted { owner: NAME.into(), token: P_RESOLVED.into(), data: stale });
-        assert_eq!(e.props("card")["note-text"], "Phone app updated. Open Telescope on the phone.");
-        e.link.answer(ready(wifi()));
-        e.ask_start();
-        assert_eq!(e.props("card")["note-text"], "");
-    }
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.resolve(Resolution { route: Some(usb()), ..Resolution::new(PhoneStatus::PhoneOutdated) });
+            e.ui("card", "update", vec![]);
+            std::thread::sleep(Duration::from_millis(50));
+            e.settle();
+            let stale = json!({"check_id": 0, "phone_id": "id-a", "resolution": ready(wifi())});
+            e.plugin.on_event(&mut e.host, &Event::Posted { owner: NAME.into(), token: P_RESOLVED.into(), data: stale });
+            assert_eq!(e.props("card")["note-text"], "Phone app updated. Open Telescope on the phone.", "stale check");
+            e.link.answer(ready(wifi()));
+            e.ask_start();
+            assert_eq!(e.props("card")["note-text"], "", "stale check");
+        }
 
-    #[test]
-    fn a_failed_phone_update_says_why() {
-        let mut e = env();
-        e.link.answer(Resolution { route: Some(usb()), ..Resolution::new(PhoneStatus::PhoneOutdated) });
-        *e.link.install.lock().unwrap() = Err("The phone said no".into());
-        e.add("id-a", "Pixel");
-        e.ui("card", "update", vec![]);
-        e.settle_until(|e| e.props("card")["note-text"] == "The phone said no");
-        assert_eq!(e.props("card")["note-kind"], "status_err");
-    }
+        {
+            let mut e = env();
+            e.link.answer(Resolution { route: Some(usb()), ..Resolution::new(PhoneStatus::PhoneOutdated) });
+            *e.link.install.lock().unwrap() = Err("The phone said no".into());
+            e.add("id-a", "Pixel");
+            e.ui("card", "update", vec![]);
+            e.settle_until(|e| e.props("card")["note-text"] == "The phone said no");
+            assert_eq!(e.props("card")["note-kind"], "status_err", "phone update failure");
+        }
 
-    #[test]
-    fn a_phone_update_that_blows_up_still_reports_back() {
-        let mut e = env();
-        e.link.answer(Resolution { route: Some(usb()), ..Resolution::new(PhoneStatus::PhoneOutdated) });
-        *e.link.install_panics.lock().unwrap() = true;
-        e.add("id-a", "Pixel");
-        e.ui("card", "update", vec![]);
-        std::thread::sleep(Duration::from_millis(50));
-        e.settle();
-        assert_eq!(e.props("card")["note-text"], "Couldn't update the phone app: no space left");
-        assert!(!e.plugin.updating_phone);
+        {
+            let mut e = env();
+            e.link.answer(Resolution { route: Some(usb()), ..Resolution::new(PhoneStatus::PhoneOutdated) });
+            *e.link.install_panics.lock().unwrap() = true;
+            e.add("id-a", "Pixel");
+            e.ui("card", "update", vec![]);
+            std::thread::sleep(Duration::from_millis(50));
+            e.settle();
+            assert_eq!(e.props("card")["note-text"], "Couldn't update the phone app: no space left", "update panic");
+            assert!(!e.plugin.updating_phone, "update panic");
+        }
     }
 
     #[test]
@@ -2831,59 +2837,46 @@ mod tests {
     }
 
     #[test]
-    fn a_saved_source_selection_is_restored() {
-        let mut e = env();
-        browser_camera_offered(&mut e);
-        e.add("id-a", "Pixel");
-        let mut cfg = e.plugin.get_config();
-        cfg["selected_phone"] = json!("browser");
-        e.plugin.set_config(&cfg).unwrap();
-        e.settle();
-        assert_eq!(e.shared.picked_source().as_deref(), Some("browser"));
-    }
+    fn active_phone_selection_changes_only_with_the_requested_switch() {
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.add("id-b", "Galaxy");
+            e.ui("header", "picked", vec![json!(0)]);
+            assert_eq!(e.shared.picked_source().as_deref(), Some("id-a"), "selection while idle");
+            assert!(!e.called("stop_stream") && !e.called("start_stream"), "selection while idle");
+        }
 
-    #[test]
-    fn picking_another_phone_while_idle_does_not_start_it() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.add("id-b", "Galaxy");
-        e.ui("header", "picked", vec![json!(0)]);
-        assert_eq!(e.shared.picked_source().as_deref(), Some("id-a"));
-        assert!(!e.called("stop_stream") && !e.called("start_stream"));
-    }
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.add("id-b", "Galaxy");
+            e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-b".into(), url: "u".into(), session: 0 });
+            e.host.calls.clear();
+            e.ui("header", "picked", vec![json!(0)]);
+            assert_eq!((e.count("stop_stream"), e.count("start_stream")), (1, 1), "live manual selection");
+            assert_eq!(e.shared.picked_source().as_deref(), Some("id-a"), "live manual selection");
+            assert_eq!(e.switches(), ["switch_device Some(\"id-b\") Some(\"id-a\")"], "live manual selection");
+        }
 
-    #[test]
-    fn picking_another_phone_by_hand_mid_stream_streams_that_one() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.add("id-b", "Galaxy");
-        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-b".into(), url: "u".into(), session: 0 });
-        e.host.calls.clear();
-        e.ui("header", "picked", vec![json!(0)]);
-        assert_eq!((e.count("stop_stream"), e.count("start_stream")), (1, 1));
-        assert_eq!(e.shared.picked_source().as_deref(), Some("id-a"));
-        assert_eq!(e.switches(), ["switch_device Some(\"id-b\") Some(\"id-a\")"]);
-    }
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.add("id-b", "Galaxy");
+            e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-b".into(), url: "u".into(), session: 0 });
+            e.plugin.select(&mut e.host, Some("id-a"), false, false);
+            assert!(e.called("stop_stream None") && !e.called("start_stream"), "selection stops earlier stream");
+        }
 
-    #[test]
-    fn switching_phones_mid_stream_stops_the_stream() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.add("id-b", "Galaxy");
-        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-b".into(), url: "u".into(), session: 0 });
-        e.plugin.select(&mut e.host, Some("id-a"), false, false);
-        assert!(e.called("stop_stream None") && !e.called("start_stream"));
-    }
-
-    #[test]
-    fn selecting_another_phone_switches_its_settings_profile() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.add("id-b", "Galaxy");
-        e.host.calls.clear();
-        e.ui("header", "picked", vec![json!(0)]);
-        assert_eq!(e.shared.picked_source().as_deref(), Some("id-a"));
-        assert_eq!(e.switches(), ["switch_device Some(\"id-b\") Some(\"id-a\")"]);
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.add("id-b", "Galaxy");
+            e.host.calls.clear();
+            e.ui("header", "picked", vec![json!(0)]);
+            assert_eq!(e.shared.picked_source().as_deref(), Some("id-a"), "phone settings profile");
+            assert_eq!(e.switches(), ["switch_device Some(\"id-b\") Some(\"id-a\")"], "phone settings profile");
+        }
     }
 
     #[test]
@@ -2901,114 +2894,166 @@ mod tests {
     }
 
     #[test]
-    fn pairing_while_the_shown_card_streams_leaves_the_stream_alone() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.host.streaming = true;
-        e.host.focused = Some("id-a".into());
-        e.host.calls.clear();
-        e.add("id-b", "Galaxy");
-        assert_eq!(e.shared.picked_source().as_deref(), Some("id-a"));
-        assert!(!e.called("stop_stream"));
-        assert_eq!(e.switches(), Vec::<&str>::new());
-        assert_eq!(e.props("header")["names"], json!(["Pixel", "Galaxy"]));
-        assert_eq!(e.props("header")["current"], 0);
+    fn pairing_selects_only_when_it_does_not_steal_a_stream() {
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.host.streaming = true;
+            e.host.focused = Some("id-a".into());
+            e.host.calls.clear();
+            e.add("id-b", "Galaxy");
+            assert_eq!(e.shared.picked_source().as_deref(), Some("id-a"), "pair during stream");
+            assert!(!e.called("stop_stream"), "pair during stream");
+            assert_eq!(e.switches(), Vec::<&str>::new(), "pair during stream");
+            assert_eq!(e.props("header")["names"], json!(["Pixel", "Galaxy"]), "pair during stream");
+            assert_eq!(e.props("header")["current"], 0, "pair during stream");
+        }
+
+        {
+            let mut e = env();
+            e.pair(repaired("id-a", "Pixel", "old", "10.0.0.5"));
+            e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "u".into(), session: 0 });
+            e.host.live = vec!["id-a".into()];
+            e.pair(repaired("id-a", "Pixel", "new", "10.0.0.5"));
+            assert_eq!(e.shared.phones()[0].token, "new", "active phone repaired");
+            assert_eq!(e.count("reconnect_source id-a"), 1, "active phone repaired");
+            e.add("id-b", "Other"); // pairing a different phone doesn't touch the stream
+            assert_eq!(e.host.calls.iter().filter(|c| c.starts_with("reconnect")).count(), 1, "active phone repaired");
+        }
+
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.host.focused = Some("id-a".into());
+            e.add("id-b", "Galaxy");
+            assert_eq!(e.shared.picked_source().as_deref(), Some("id-b"), "pair while idle");
+            assert_eq!(e.props("header")["current"], 1, "pair while idle");
+        }
     }
 
     #[test]
-    fn re_pairing_the_streaming_phone_reconnects_with_the_new_token() {
-        let mut e = env();
-        e.pair(repaired("id-a", "Pixel", "old", "10.0.0.5"));
-        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "u".into(), session: 0 });
-        e.host.live = vec!["id-a".into()];
-        e.pair(repaired("id-a", "Pixel", "new", "10.0.0.5"));
-        assert_eq!(e.shared.phones()[0].token, "new");
-        assert_eq!(e.count("reconnect_source id-a"), 1);
-        e.add("id-b", "Other"); // pairing a different phone doesn't touch the stream
-        assert_eq!(e.host.calls.iter().filter(|c| c.starts_with("reconnect")).count(), 1);
+    fn reinstallation_prompts_only_for_an_old_unreachable_phone() {
+        {
+            let mut e = env();
+            e.add("id-old", "Pixel");
+            e.add("id-b", "Other");
+            e.link.answer(Resolution::new(PhoneStatus::NotPaired)); // the old id: the phone doesn't know this computer anymore
+            e.host.calls.clear();
+            e.pair(repaired("id-new", "Pixel", "tok-new", "10.0.0.7"));
+            assert_eq!(e.count("show_issue same_phone"), 1, "accept replacement");
+            assert!(e.issue("same_phone").unwrap().text.starts_with("Is this Pixel again?"), "accept replacement");
+            assert_eq!(e.ids(), ["id-old", "id-b"], "accept replacement: nothing moves until it's answered");
+            e.press("same_phone", 0);
+            assert_eq!(e.ids(), ["id-new", "id-b"], "accept replacement"); // in the old one's place
+            assert_eq!(e.shared.phones()[0].token, "tok-new", "accept replacement");
+            assert_eq!(e.count("move_device_settings"), 1, "accept replacement");
+            assert!(e.called("move_device_settings id-old id-new"), "accept replacement");
+            assert_eq!(e.shared.picked_source().as_deref(), Some("id-new"), "accept replacement");
+            assert_eq!(e.switches(), ["switch_device Some(\"id-b\") Some(\"id-new\")"], "accept replacement");
+            std::thread::sleep(Duration::from_millis(50));
+            assert!(e.link.unpaired.lock().unwrap().is_empty(), "accept replacement"); // nothing to unpair: the phone forgot it already
+        }
+
+        {
+            let mut e = env();
+            e.add("id-old", "Pixel");
+            e.pair(repaired("id-new", "Pixel", "tok-new", "10.0.0.7"));
+            assert!(e.called("show_issue same_phone Same phone?"), "decline replacement");
+            e.press("same_phone", 1);
+            assert_eq!(e.ids(), ["id-old", "id-new"], "decline replacement");
+            assert!(!e.called("move_device_settings"), "decline replacement");
+        }
+
+        {
+            let mut e = env();
+            e.add("id-old", "Pixel");
+            e.resolve(ready(wifi()));
+            e.pair(repaired("id-new", "Pixel", "tok-new", "10.0.0.7"));
+            assert!(!e.called("show_issue same_phone"), "existing phone reachable");
+            assert_eq!(e.ids(), ["id-old", "id-new"], "existing phone reachable");
+        }
+
+        {
+            let mut e = env();
+            e.add("id-old", "Pixel");
+            e.resolve(Resolution::new(PhoneStatus::Unreachable)); // its last check
+            e.host.calls.clear();
+            e.link.checks.lock().unwrap().clear();
+            e.pair(repaired("id-new", "Pixel", "tok-new", "10.0.0.7"));
+            e.press("same_phone", 0);
+            assert!(!e.link.checks.lock().unwrap().iter().any(|id| id == "id-old"), "keep selected phone settings"); // the last check was enough
+            assert_eq!(e.ids(), ["id-new"], "keep selected phone settings");
+            assert_eq!(e.shared.picked_source().as_deref(), Some("id-new"), "keep selected phone settings");
+            assert_eq!(e.switches(), Vec::<&str>::new(), "keep selected phone settings"); // the panels hold its settings already
+        }
     }
 
     #[test]
-    fn pairing_while_idle_still_picks_the_new_phone() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.host.focused = Some("id-a".into());
-        e.add("id-b", "Galaxy");
-        assert_eq!(e.shared.picked_source().as_deref(), Some("id-b"));
-        assert_eq!(e.props("header")["current"], 1);
-    }
+    fn route_changes_update_the_selected_card_without_moving_another_stream() {
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "u".into(), session: 0 });
+            e.host.streaming = true;
+            e.host.focused = Some("id-a".into());
+            e.link.answer(Resolution::new(PhoneStatus::Unreachable));
+            e.ui("card", "route-picked", vec![json!(1)]);
+            std::thread::sleep(Duration::from_millis(50));
+            e.settle();
+            assert!(e.called("show_issue route Can't reach Pixel over USB"), "offer route back");
+            assert_eq!(e.plugin.get_config()["route"], "auto", "offer route back");
+        }
 
-    #[test]
-    fn a_reinstalled_phone_takes_the_old_ones_place_once_confirmed() {
-        let mut e = env();
-        e.add("id-old", "Pixel");
-        e.add("id-b", "Other");
-        e.link.answer(Resolution::new(PhoneStatus::NotPaired)); // the old id: the phone doesn't know this computer anymore
-        e.host.calls.clear();
-        e.pair(repaired("id-new", "Pixel", "tok-new", "10.0.0.7"));
-        assert_eq!(e.count("show_issue same_phone"), 1);
-        assert!(e.issue("same_phone").unwrap().text.starts_with("Is this Pixel again?"));
-        assert_eq!(e.ids(), ["id-old", "id-b"], "nothing moves until it's answered");
-        e.press("same_phone", 0);
-        assert_eq!(e.ids(), ["id-new", "id-b"]); // in the old one's place
-        assert_eq!(e.shared.phones()[0].token, "tok-new");
-        assert_eq!(e.count("move_device_settings"), 1);
-        assert!(e.called("move_device_settings id-old id-new"));
-        assert_eq!(e.shared.picked_source().as_deref(), Some("id-new"));
-        assert_eq!(e.switches(), ["switch_device Some(\"id-b\") Some(\"id-new\")"]);
-        std::thread::sleep(Duration::from_millis(50));
-        assert!(e.link.unpaired.lock().unwrap().is_empty()); // nothing to unpair: the phone forgot it already
-    }
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            streaming_on(&mut e, usb());
+            pick_route(&mut e, 2);
+            assert!(!e.called("reconnect_stream") && !e.called("stop_stream"), "unreachable route keeps stream");
+            assert_eq!(e.plugin.get_config()["route"], "auto", "unreachable route keeps stream");
+            assert_eq!(e.props("card")["route-current"], 0, "unreachable route keeps stream");
+            let issue = e.issue("route").unwrap();
+            assert_eq!(issue.title, "Can't reach Pixel over Wi-Fi", "unreachable route keeps stream");
+            assert!(issue.text.contains("The stream is still running over USB and Connect via is still set to Automatic."), "unreachable route keeps stream");
+            e.link.answer(ready(wifi())); // on the same Wi-Fi now
+            e.press("route", 0);
+            std::thread::sleep(Duration::from_millis(50));
+            e.settle();
+            assert_eq!(e.count("reconnect_stream"), 1, "unreachable route keeps stream");
+            assert_eq!(e.plugin.get_config()["route"], "wifi", "unreachable route keeps stream");
+            assert!(e.issue("route").is_none(), "unreachable route keeps stream");
+        }
 
-    #[test]
-    fn saying_no_to_a_reinstalled_phone_adds_it_next_to_the_old_one() {
-        let mut e = env();
-        e.add("id-old", "Pixel");
-        e.pair(repaired("id-new", "Pixel", "tok-new", "10.0.0.7"));
-        assert!(e.called("show_issue same_phone Same phone?"));
-        e.press("same_phone", 1);
-        assert_eq!(e.ids(), ["id-old", "id-new"]);
-        assert!(!e.called("move_device_settings"));
-    }
+        {
+            for res in [Resolution::new(PhoneStatus::Unreachable), ready(usb())] {
+                // USB picked for A, then the panels move to B streaming over Wi-Fi: A's answer mustn't reconnect B
+                let mut e = env();
+                e.add("id-b", "B");
+                e.add("id-a", "A");
+                streaming_on(&mut e, wifi());
+                e.link.answer(res);
+                e.plugin.on_ui(&mut e.host, &UiEvent { ui: "card".into(), callback: "route-picked".into(), args: vec![json!(1)] });
+                e.plugin.show_selected(&mut e.host, Some("id-b"));
+                assert_eq!(e.props("card")["route-current"], 0, "route result for unselected phone");
+                std::thread::sleep(Duration::from_millis(50));
+                e.settle();
+                assert!(!e.called("reconnect_stream"), "route result for unselected phone");
+                assert_eq!(e.plugin.get_config()["route"], "auto", "route result for unselected phone");
+                assert!(e.issue("route").is_none(), "route result for unselected phone");
+            }
+        }
 
-    #[test]
-    fn a_second_phone_with_the_same_name_that_still_answers_is_not_asked_about() {
-        let mut e = env();
-        e.add("id-old", "Pixel");
-        e.resolve(ready(wifi()));
-        e.pair(repaired("id-new", "Pixel", "tok-new", "10.0.0.7"));
-        assert!(!e.called("show_issue same_phone"));
-        assert_eq!(e.ids(), ["id-old", "id-new"]);
-    }
-
-    #[test]
-    fn a_reinstalled_phone_that_was_picked_keeps_the_settings_on_screen() {
-        let mut e = env();
-        e.add("id-old", "Pixel");
-        e.resolve(Resolution::new(PhoneStatus::Unreachable)); // its last check
-        e.host.calls.clear();
-        e.link.checks.lock().unwrap().clear();
-        e.pair(repaired("id-new", "Pixel", "tok-new", "10.0.0.7"));
-        e.press("same_phone", 0);
-        assert!(!e.link.checks.lock().unwrap().iter().any(|id| id == "id-old")); // the last check was enough
-        assert_eq!(e.ids(), ["id-new"]);
-        assert_eq!(e.shared.picked_source().as_deref(), Some("id-new"));
-        assert_eq!(e.switches(), Vec::<&str>::new()); // the panels hold its settings already
-    }
-
-    #[test]
-    fn a_new_connect_via_is_offered_back_when_the_phone_cant_be_reached_that_way() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "u".into(), session: 0 });
-        e.host.streaming = true;
-        e.host.focused = Some("id-a".into());
-        e.link.answer(Resolution::new(PhoneStatus::Unreachable));
-        e.ui("card", "route-picked", vec![json!(1)]);
-        std::thread::sleep(Duration::from_millis(50));
-        e.settle();
-        assert!(e.called("show_issue route Can't reach Pixel over USB"));
-        assert_eq!(e.plugin.get_config()["route"], "auto");
+        {
+            let mut e = env();
+            e.add("id-a", "Pixel");
+            e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "u".into(), session: 0 });
+            e.ui("card", "route-picked", vec![json!(1)]);
+            assert_eq!(e.plugin.get_config()["route"], "usb", "route change and reconnect");
+            assert_eq!(e.count("reconnect_stream"), 1, "route change and reconnect");
+            e.plugin.set_route_preference(&mut e.host, RoutePreference::Wifi);
+            assert_eq!(e.props("card")["route-current"], 2, "route change and reconnect");
+            assert_eq!(connection::route_choice_label(e.shared.conn().route_pref), "Wi-Fi only", "route change and reconnect");
+        }
     }
 
     /// As _probe_now: the check answers with what the link says.
@@ -3023,60 +3068,6 @@ mod tests {
         e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "u".into(), session: 0 });
         e.host.streaming = true;
         e.host.focused = e.shared.picked_source();
-    }
-
-    #[test]
-    fn a_connect_via_the_phone_cant_be_reached_on_keeps_the_stream() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        streaming_on(&mut e, usb());
-        pick_route(&mut e, 2);
-        assert!(!e.called("reconnect_stream") && !e.called("stop_stream"));
-        assert_eq!(e.plugin.get_config()["route"], "auto");
-        assert_eq!(e.props("card")["route-current"], 0);
-        let issue = e.issue("route").unwrap();
-        assert_eq!(issue.title, "Can't reach Pixel over Wi-Fi");
-        assert!(issue.text.contains("The stream is still running over USB and Connect via is still set to Automatic."));
-        e.link.answer(ready(wifi())); // on the same Wi-Fi now
-        e.press("route", 0);
-        std::thread::sleep(Duration::from_millis(50));
-        e.settle();
-        assert_eq!(e.count("reconnect_stream"), 1);
-        assert_eq!(e.plugin.get_config()["route"], "wifi");
-        assert!(e.issue("route").is_none());
-    }
-
-    #[test]
-    fn a_connect_via_check_for_one_phone_leaves_the_next_one_shown_alone() {
-        for res in [Resolution::new(PhoneStatus::Unreachable), ready(usb())] {
-            // USB picked for A, then the panels move to B streaming over Wi-Fi: A's answer mustn't reconnect B
-            let mut e = env();
-            e.add("id-b", "B");
-            e.add("id-a", "A");
-            streaming_on(&mut e, wifi());
-            e.link.answer(res);
-            e.plugin.on_ui(&mut e.host, &UiEvent { ui: "card".into(), callback: "route-picked".into(), args: vec![json!(1)] });
-            e.plugin.show_selected(&mut e.host, Some("id-b"));
-            assert_eq!(e.props("card")["route-current"], 0);
-            std::thread::sleep(Duration::from_millis(50));
-            e.settle();
-            assert!(!e.called("reconnect_stream"));
-            assert_eq!(e.plugin.get_config()["route"], "auto");
-            assert!(e.issue("route").is_none());
-        }
-    }
-
-    #[test]
-    fn changing_the_route_saves_and_reconnects_a_live_stream() {
-        let mut e = env();
-        e.add("id-a", "Pixel");
-        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "u".into(), session: 0 });
-        e.ui("card", "route-picked", vec![json!(1)]);
-        assert_eq!(e.plugin.get_config()["route"], "usb");
-        assert_eq!(e.count("reconnect_stream"), 1);
-        e.plugin.set_route_preference(&mut e.host, RoutePreference::Wifi);
-        assert_eq!(e.props("card")["route-current"], 2);
-        assert_eq!(connection::route_choice_label(e.shared.conn().route_pref), "Wi-Fi only");
     }
 
     #[test]
@@ -3402,50 +3393,49 @@ mod tests {
     }
 
     #[test]
-    fn with_several_phones_plugged_in_only_the_picked_one_pairs() {
-        let mut e = env();
-        e.ui("card", "add-phone", vec![]);
-        let two = json!([{"serial": "s1", "state": "device", "model": "Pixel 8"}, {"serial": "s2", "state": "device", "model": "Galaxy"}]);
-        usb_state(&mut e, two.clone());
-        assert!(offered(&e).is_empty()); // a phone left plugged in never pairs by itself
-        e.ui("card", "pick", vec![json!("s2")]);
-        assert_eq!(offered(&e), vec!["s2".to_string()]);
-        assert_eq!(e.props("card")["picks"][1]["enabled"], false);
-    }
+    fn pairing_dialog_tracks_the_usb_pick_and_the_phone_that_answers() {
+        {
+            let mut e = env();
+            e.ui("card", "add-phone", vec![]);
+            let two = json!([{"serial": "s1", "state": "device", "model": "Pixel 8"}, {"serial": "s2", "state": "device", "model": "Galaxy"}]);
+            usb_state(&mut e, two.clone());
+            assert!(offered(&e).is_empty(), "multiple phones plugged in"); // a phone left plugged in never pairs by itself
+            e.ui("card", "pick", vec![json!("s2")]);
+            assert_eq!(offered(&e), vec!["s2".to_string()], "multiple phones plugged in");
+            assert_eq!(e.props("card")["picks"][1]["enabled"], false, "multiple phones plugged in");
+        }
 
-    #[test]
-    fn a_picked_phone_gets_the_pairing_offer_over_usb() {
-        let mut e = env();
-        e.ui("card", "add-phone", vec![]);
-        usb_state(&mut e, json!([{"serial": "s1", "state": "device", "model": "Pixel 8"}]));
-        e.ui("card", "pick", vec![json!("s1")]);
-        // Sent again only after a few seconds: the next poll doesn't repeat it straight away
-        usb_state(&mut e, json!([{"serial": "s1", "state": "device", "model": "Pixel 8"}]));
-        assert_eq!(offered(&e), vec!["s1".to_string()]);
-    }
+        {
+            let mut e = env();
+            e.ui("card", "add-phone", vec![]);
+            usb_state(&mut e, json!([{"serial": "s1", "state": "device", "model": "Pixel 8"}]));
+            e.ui("card", "pick", vec![json!("s1")]);
+            // Sent again only after a few seconds: the next poll doesn't repeat it straight away
+            usb_state(&mut e, json!([{"serial": "s1", "state": "device", "model": "Pixel 8"}]));
+            assert_eq!(offered(&e), vec!["s1".to_string()], "offer to selected USB phone");
+        }
 
-    #[test]
-    fn unplugging_the_picked_phone_forgets_the_pick() {
-        let mut e = env();
-        e.ui("card", "add-phone", vec![]);
-        usb_state(&mut e, json!([{"serial": "s1", "state": "device", "model": "Pixel 8"}]));
-        e.ui("card", "pick", vec![json!("s1")]);
-        usb_state(&mut e, json!([]));
-        assert_eq!(e.props("card")["usb-text"], "Or plug the phone in over USB.");
-        usb_state(&mut e, json!([{"serial": "s1", "state": "device", "model": "Pixel 8"}]));
-        assert_eq!(e.props("card")["usb-text"], "Pick a phone to pair over USB.");
-    }
+        {
+            let mut e = env();
+            e.ui("card", "add-phone", vec![]);
+            usb_state(&mut e, json!([{"serial": "s1", "state": "device", "model": "Pixel 8"}]));
+            e.ui("card", "pick", vec![json!("s1")]);
+            usb_state(&mut e, json!([]));
+            assert_eq!(e.props("card")["usb-text"], "Or plug the phone in over USB.", "selected phone unplugged");
+            usb_state(&mut e, json!([{"serial": "s1", "state": "device", "model": "Pixel 8"}]));
+            assert_eq!(e.props("card")["usb-text"], "Pick a phone to pair over USB.", "selected phone unplugged");
+        }
 
-    #[test]
-    fn a_scanned_phone_pairs_while_another_is_plugged_in() {
-        let mut e = env();
-        e.ui("card", "add-phone", vec![]);
-        usb_state(&mut e, json!([{"serial": "s1", "state": "device", "model": "Galaxy"}]));
-        *offer(&e).paired.lock().unwrap() = Some(phone("id-a", "Pixel"));
-        e.plugin.on_event(&mut e.host, &Event::TimerFired { owner: NAME.into(), token: T_PAIR_POLL.into() });
-        e.settle();
-        assert_eq!(e.props("card")["result-text"], "Paired with Pixel");
-        assert!(offered(&e).is_empty());
+        {
+            let mut e = env();
+            e.ui("card", "add-phone", vec![]);
+            usb_state(&mut e, json!([{"serial": "s1", "state": "device", "model": "Galaxy"}]));
+            *offer(&e).paired.lock().unwrap() = Some(phone("id-a", "Pixel"));
+            e.plugin.on_event(&mut e.host, &Event::TimerFired { owner: NAME.into(), token: T_PAIR_POLL.into() });
+            e.settle();
+            assert_eq!(e.props("card")["result-text"], "Paired with Pixel", "QR scan with a USB phone attached");
+            assert!(offered(&e).is_empty(), "QR scan with a USB phone attached");
+        }
     }
 
     #[test]
@@ -3536,79 +3526,79 @@ mod tests {
     }
 
     #[test]
-    fn asking_while_a_download_runs_doesn_t_ask_or_start_another() {
-        let link = FakeLink::new();
-        *link.adb.lock().unwrap() = false;
-        let shared = Shared::new(Arc::new(NoTunnels));
-        let calls = Arc::new(Mutex::new(0));
-        let (release, held) = std::sync::mpsc::channel::<()>();
-        let held = Mutex::new(held);
-        let counted = calls.clone();
-        let downloader = adb_download::AdbDownloader::new(Arc::new(move |_say| {
-            *counted.lock().unwrap() += 1;
-            held.lock().unwrap().recv_timeout(Duration::from_secs(5)).ok();
-            Ok("37.0.1".into())
-        }));
-        let mut e = Env { plugin: ConnectionPlugin::new(link.clone(), shared.clone()).with_downloader(downloader), host: FakeHost::new(), link, shared };
-        e.plugin.setup(&mut e.host);
-        e.ui("card", "add-phone", vec![]);
-        e.ui("card", "usb-action-clicked", vec![]);
-        assert_eq!(e.props("card")["usb-action"], "Agree and download", "it asks first");
-        std::thread::sleep(Duration::from_millis(20));
-        assert_eq!(*calls.lock().unwrap(), 0, "nothing starts before the answer");
-        e.ui("card", "usb-action-clicked", vec![]);
-        assert!(e.plugin.downloader.running());
-        // Asking again while it runs: no question and no second download
-        e.ui("card", "usb-action-clicked", vec![]);
-        assert_eq!(e.props("card")["usb-action"], "");
-        assert_eq!(e.props("card")["usb-text"], "Getting adb from Google…");
-        *e.link.adb.lock().unwrap() = true;
-        release.send(()).unwrap();
-        for _ in 0..200 {
-            if !e.plugin.downloader.running() {
-                break;
+    fn adb_download_state_survives_reopening_or_closing_pairing() {
+        {
+            let link = FakeLink::new();
+            *link.adb.lock().unwrap() = false;
+            let shared = Shared::new(Arc::new(NoTunnels));
+            let calls = Arc::new(Mutex::new(0));
+            let (release, held) = std::sync::mpsc::channel::<()>();
+            let held = Mutex::new(held);
+            let counted = calls.clone();
+            let downloader = adb_download::AdbDownloader::new(Arc::new(move |_say| {
+                *counted.lock().unwrap() += 1;
+                held.lock().unwrap().recv_timeout(Duration::from_secs(5)).ok();
+                Ok("37.0.1".into())
+            }));
+            let mut e = Env { plugin: ConnectionPlugin::new(link.clone(), shared.clone()).with_downloader(downloader), host: FakeHost::new(), link, shared };
+            e.plugin.setup(&mut e.host);
+            e.ui("card", "add-phone", vec![]);
+            e.ui("card", "usb-action-clicked", vec![]);
+            assert_eq!(e.props("card")["usb-action"], "Agree and download", "repeat download request: it asks first");
+            std::thread::sleep(Duration::from_millis(20));
+            assert_eq!(*calls.lock().unwrap(), 0, "repeat download request: nothing starts before the answer");
+            e.ui("card", "usb-action-clicked", vec![]);
+            assert!(e.plugin.downloader.running(), "repeat download request");
+            // Asking again while it runs: no question and no second download
+            e.ui("card", "usb-action-clicked", vec![]);
+            assert_eq!(e.props("card")["usb-action"], "", "repeat download request");
+            assert_eq!(e.props("card")["usb-text"], "Getting adb from Google…", "repeat download request");
+            *e.link.adb.lock().unwrap() = true;
+            release.send(()).unwrap();
+            for _ in 0..200 {
+                if !e.plugin.downloader.running() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(5));
             }
-            std::thread::sleep(Duration::from_millis(5));
+            assert!(!e.plugin.downloader.running(), "repeat download request");
+            assert_eq!(*calls.lock().unwrap(), 1, "repeat download request");
         }
-        assert!(!e.plugin.downloader.running());
-        assert_eq!(*calls.lock().unwrap(), 1);
-    }
 
-    #[test]
-    fn reopened_mid_download_it_says_so_instead_of_offering_it_again() {
-        let link = FakeLink::new();
-        *link.adb.lock().unwrap() = false;
-        let shared = Shared::new(Arc::new(NoTunnels));
-        let (downloader, release) = held_downloader();
-        let mut e = Env { plugin: ConnectionPlugin::new(link.clone(), shared.clone()).with_downloader(downloader), host: FakeHost::new(), link, shared };
-        e.plugin.setup(&mut e.host);
-        e.ui("card", "add-phone", vec![]);
-        e.ui("card", "usb-action-clicked", vec![]);
-        e.plugin.on_ui(&mut e.host, &UiEvent { ui: "card".into(), callback: "usb-action-clicked".into(), args: vec![] });
-        e.plugin.on_ui(&mut e.host, &UiEvent { ui: "card".into(), callback: "add-closed".into(), args: vec![] });
-        e.plugin.on_ui(&mut e.host, &UiEvent { ui: "card".into(), callback: "add-phone".into(), args: vec![] });
-        assert_eq!(e.props("card")["usb-text"], "Getting adb from Google…");
-        assert_eq!(e.props("card")["usb-action"], "");
-        release.send(()).unwrap();
-    }
+        {
+            let link = FakeLink::new();
+            *link.adb.lock().unwrap() = false;
+            let shared = Shared::new(Arc::new(NoTunnels));
+            let (downloader, release) = held_downloader();
+            let mut e = Env { plugin: ConnectionPlugin::new(link.clone(), shared.clone()).with_downloader(downloader), host: FakeHost::new(), link, shared };
+            e.plugin.setup(&mut e.host);
+            e.ui("card", "add-phone", vec![]);
+            e.ui("card", "usb-action-clicked", vec![]);
+            e.plugin.on_ui(&mut e.host, &UiEvent { ui: "card".into(), callback: "usb-action-clicked".into(), args: vec![] });
+            e.plugin.on_ui(&mut e.host, &UiEvent { ui: "card".into(), callback: "add-closed".into(), args: vec![] });
+            e.plugin.on_ui(&mut e.host, &UiEvent { ui: "card".into(), callback: "add-phone".into(), args: vec![] });
+            assert_eq!(e.props("card")["usb-text"], "Getting adb from Google…", "reopen during download");
+            assert_eq!(e.props("card")["usb-action"], "", "reopen during download");
+            release.send(()).unwrap();
+        }
 
-    #[test]
-    fn an_adb_download_that_ends_after_closing_doesn_t_poll_usb() {
-        let link = FakeLink::new();
-        *link.adb.lock().unwrap() = false;
-        let shared = Shared::new(Arc::new(NoTunnels));
-        let (downloader, release) = held_downloader();
-        let mut e = Env { plugin: ConnectionPlugin::new(link.clone(), shared.clone()).with_downloader(downloader), host: FakeHost::new(), link, shared };
-        e.plugin.setup(&mut e.host);
-        e.ui("card", "add-phone", vec![]);
-        e.ui("card", "usb-action-clicked", vec![]);
-        e.plugin.on_ui(&mut e.host, &UiEvent { ui: "card".into(), callback: "usb-action-clicked".into(), args: vec![] });
-        e.plugin.on_ui(&mut e.host, &UiEvent { ui: "card".into(), callback: "add-closed".into(), args: vec![] });
-        *e.link.adb.lock().unwrap() = true;
-        release.send(()).unwrap();
-        e.settle_until(|e| !e.plugin.downloader.running());
-        e.settle();
-        assert!(!e.host.is_scheduled(T_PAIR_USB));
+        {
+            let link = FakeLink::new();
+            *link.adb.lock().unwrap() = false;
+            let shared = Shared::new(Arc::new(NoTunnels));
+            let (downloader, release) = held_downloader();
+            let mut e = Env { plugin: ConnectionPlugin::new(link.clone(), shared.clone()).with_downloader(downloader), host: FakeHost::new(), link, shared };
+            e.plugin.setup(&mut e.host);
+            e.ui("card", "add-phone", vec![]);
+            e.ui("card", "usb-action-clicked", vec![]);
+            e.plugin.on_ui(&mut e.host, &UiEvent { ui: "card".into(), callback: "usb-action-clicked".into(), args: vec![] });
+            e.plugin.on_ui(&mut e.host, &UiEvent { ui: "card".into(), callback: "add-closed".into(), args: vec![] });
+            *e.link.adb.lock().unwrap() = true;
+            release.send(()).unwrap();
+            e.settle_until(|e| !e.plugin.downloader.running());
+            e.settle();
+            assert!(!e.host.is_scheduled(T_PAIR_USB), "download finishes after closing");
+        }
     }
 
     #[test]

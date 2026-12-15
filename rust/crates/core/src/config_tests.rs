@@ -29,9 +29,26 @@ fn mode(path: &Path) -> u32 {
 }
 
 #[test]
-fn fresh_config_is_empty_current_version() {
-    let dir = scratch_dir("config");
-    assert_eq!(file_in(&dir).load(), json!({"version": 3, "selected_device": null, "plugin_configs": {}, "devices": {}}));
+fn a_fresh_install_has_current_defaults_and_creates_no_backup() {
+    {
+        let dir = scratch_dir("config");
+        assert_eq!(file_in(&dir).load(), json!({"version": 3, "selected_device": null, "plugin_configs": {}, "devices": {}}), "fresh defaults");
+    }
+
+    {
+        let dir = scratch_dir("config");
+        let cfg = ConfigFile::at(dir.join(CONFIG_FILENAME)).load();
+        assert_eq!(cfg, empty(), "empty file and JSON format");
+        assert_eq!(json::dumps(&cfg, Style::CONFIG),
+                   "{\n  \"version\": 3,\n  \"selected_device\": null,\n  \"plugin_configs\": {},\n  \"devices\": {}\n}", "empty file and JSON format");
+    }
+
+    {
+        // No file exists yet: nothing to preserve, and no folder is made just by looking
+        let dir = scratch_dir("config").join("never-made");
+        file_in(&dir).load();
+        assert!(!dir.exists(), "uncreated folder");
+    }
 }
 
 #[test]
@@ -45,11 +62,30 @@ fn save_and_reload_roundtrip() {
 }
 
 #[test]
-fn save_is_atomic_no_leftover_tmp_file() {
-    let f = file_in(&scratch_dir("config"));
-    let mut cfg = f.load();
-    f.save(&mut cfg);
-    assert!(!f.path().with_extension("json.tmp").exists());
+fn saving_is_atomic_and_uses_private_permissions() {
+    {
+        let f = file_in(&scratch_dir("config"));
+        let mut cfg = f.load();
+        f.save(&mut cfg);
+        assert!(!f.path().with_extension("json.tmp").exists(), "saving the current defaults");
+    }
+
+    {
+        let dir = scratch_dir("config").join("nested");
+        let f = ConfigFile::at(dir.join(CONFIG_FILENAME));
+        let mut cfg = json!({"selected_device": null, "version": 1});
+        assert!(f.save(&mut cfg), "saving an old version into a new folder");
+        let want = "{\n  \"selected_device\": null,\n  \"version\": 3\n}";
+        let want = if cfg!(windows) { want.replace('\n', "\r\n") } else { want.to_string() };
+        assert_eq!(fs::read_to_string(f.path()).unwrap(), want, "saving an old version into a new folder");
+        assert!(!dir.join("telescope_config.json.tmp").exists(), "saving an old version into a new folder");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(fs::metadata(f.path()).unwrap().permissions().mode() & 0o777, 0o600, "saving an old version into a new folder");
+            assert_eq!(fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700, "saving an old version into a new folder");
+        }
+    }
 }
 
 #[cfg(unix)]
@@ -99,51 +135,41 @@ fn a_filesystem_that_refuses_chmod_still_saves() {
 }
 
 #[test]
-fn malformed_json_falls_back_to_empty() {
-    let (_, f) = file_with(b"not valid json");
-    assert_eq!(f.load()["version"], json!(3));
+fn invalid_files_reset_and_back_up_the_original_bytes() {
+    let nested = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
+    let inputs: &[(&str, &[u8])] = &[
+        ("malformed JSON", b"not valid json"),
+        ("Latin-1", b"{\"version\": 3, \"selected_device\": \"Caf\xe9\"}"),
+        ("stale version", br#"{"version": 1, "selected_device": "Old"}"#),
+        ("deep nesting", nested.as_bytes()),
+        ("minimal stale version", br#"{"version": 1}"#),
+        ("array", b"[]"),
+        ("missing version", b"{}"),
+        ("boolean version", br#"{"version": true}"#),
+        ("current version as a float", br#"{"version": 3.0}"#),
+        ("string", br#""x""#),
+    ];
+    for &(name, input) in inputs {
+        let (dir, f) = file_with(input);
+        assert_eq!(f.load(), empty(), "{name}");
+        let copies = backups(&dir);
+        assert_eq!(copies.len(), 1, "{name}");
+        assert_eq!(fs::read(&copies[0]).unwrap(), input, "{name}");
+    }
 }
 
 #[test]
-fn malformed_json_is_backed_up_before_reset() {
-    let (dir, f) = file_with(b"not valid json");
-    f.load();
-    let copies = backups(&dir);
-    assert_eq!(copies.len(), 1);
-    assert_eq!(fs::read(&copies[0]).unwrap(), b"not valid json");
-}
+fn a_utf8_byte_order_mark_is_accepted_without_a_backup() {
+    {
+        let (_, f) = file_with(b"\xef\xbb\xbf{\"version\": 3, \"selected_device\": \"Pixel\"}");
+        assert_eq!(f.load()["selected_device"], json!("Pixel"), "selected phone");
+    }
 
-#[test]
-fn a_config_that_is_not_utf8_is_backed_up_not_fatal() {
-    // "Café" in Latin-1
-    let raw = b"{\"version\": 3, \"selected_device\": \"Caf\xe9\"}";
-    let (dir, f) = file_with(raw);
-    assert_eq!(f.load()["selected_device"], Value::Null);
-    assert_eq!(fs::read(&backups(&dir)[0]).unwrap(), raw);
-}
-
-#[test]
-fn a_config_saved_with_a_byte_order_mark_still_loads() {
-    let (_, f) = file_with(b"\xef\xbb\xbf{\"version\": 3, \"selected_device\": \"Pixel\"}");
-    assert_eq!(f.load()["selected_device"], json!("Pixel"));
-}
-
-#[test]
-fn stale_version_config_is_backed_up_before_reset() {
-    let original = br#"{"version": 1, "selected_device": "Old"}"#;
-    let (dir, f) = file_with(original);
-    assert_eq!(f.load(), empty());
-    let copies = backups(&dir);
-    assert_eq!(copies.len(), 1);
-    assert_eq!(fs::read(&copies[0]).unwrap(), original);
-}
-
-#[test]
-fn fresh_install_is_not_backed_up() {
-    // No file exists yet: nothing to preserve, and no folder is made just by looking
-    let dir = scratch_dir("config").join("never-made");
-    file_in(&dir).load();
-    assert!(!dir.exists());
+    {
+        let (dir, f) = file_with(b"\xef\xbb\xbf{\"version\": 3, \"plugin_configs\": {\"a\": {}}}");
+        assert_eq!(f.load()["plugin_configs"], json!({"a": {}}), "plugin section");
+        assert!(backups(&dir).is_empty(), "plugin section");
+    }
 }
 
 #[test]
@@ -225,46 +251,53 @@ fn malformed_legacy_device_entry_does_not_crash_and_resets_to_empty() {
 }
 
 #[test]
-fn malformed_plugin_configs_section_resets_alone() {
-    let result = migrate(json!({
-        "version": 3,
-        "plugin_configs": ["not", "a", "dict"],
-        "devices": {"Phone": {"active_ip": "1.2.3.4"}},
-        "selected_device": "Phone",
-    }));
-    assert_eq!(result["plugin_configs"], json!({}));
-    assert_eq!(result["devices"], json!({"Phone": {"active_ip": "1.2.3.4"}}));
-    assert_eq!(result["selected_device"], json!("Phone"));
-}
+fn malformed_config_sections_reset_independently() {
+    {
+        let result = migrate(json!({
+            "version": 3,
+            "plugin_configs": ["not", "a", "dict"],
+            "devices": {"Phone": {"active_ip": "1.2.3.4"}},
+            "selected_device": "Phone",
+        }));
+        assert_eq!(result["plugin_configs"], json!({}), "plugin configs section");
+        assert_eq!(result["devices"], json!({"Phone": {"active_ip": "1.2.3.4"}}), "plugin configs section");
+        assert_eq!(result["selected_device"], json!("Phone"), "plugin configs section");
+    }
 
-#[test]
-fn malformed_devices_section_resets_alone() {
-    let result = migrate(json!({
-        "version": 3,
-        "plugin_configs": {"connection": {"mode": "wifi"}},
-        "devices": {"Phone": {"active_ip": 12345}},
-        "selected_device": "Phone",
-    }));
-    assert_eq!(result["plugin_configs"], json!({"connection": {"mode": "wifi"}}));
-    assert_eq!(result["devices"], json!({}));
-    assert_eq!(result["selected_device"], json!("Phone"));
-}
+    {
+        let result = migrate(json!({
+            "version": 3,
+            "plugin_configs": {"connection": {"mode": "wifi"}},
+            "devices": {"Phone": {"active_ip": 12345}},
+            "selected_device": "Phone",
+        }));
+        assert_eq!(result["plugin_configs"], json!({"connection": {"mode": "wifi"}}), "devices section");
+        assert_eq!(result["devices"], json!({}), "devices section");
+        assert_eq!(result["selected_device"], json!("Phone"), "devices section");
+    }
 
-#[test]
-fn devices_section_with_non_dict_entry_resets_alone() {
-    assert_eq!(migrate(json!({"version": 3, "devices": {"Phone": "not-a-dict"}}))["devices"], json!({}));
-}
+    {
+        assert_eq!(migrate(json!({"version": 3, "devices": {"Phone": "not-a-dict"}}))["devices"], json!({}), "devices section with non dict entry");
+    }
 
-#[test]
-fn malformed_selected_device_resets_alone() {
-    let result = migrate(json!({
-        "version": 3,
-        "plugin_configs": {"connection": {"mode": "wifi"}},
-        "devices": {},
-        "selected_device": 42,
-    }));
-    assert_eq!(result["selected_device"], Value::Null);
-    assert_eq!(result["plugin_configs"], json!({"connection": {"mode": "wifi"}}));
+    {
+        let result = migrate(json!({
+            "version": 3,
+            "plugin_configs": {"connection": {"mode": "wifi"}},
+            "devices": {},
+            "selected_device": 42,
+        }));
+        assert_eq!(result["selected_device"], Value::Null, "selected device");
+        assert_eq!(result["plugin_configs"], json!({"connection": {"mode": "wifi"}}), "selected device");
+    }
+
+    {
+        let (_, f) = file_with(br#"{"version": 4, "selected_device": 5, "plugin_configs": [], "devices": {"a": {"active_ip": 3}}, "collapsed": "x", "new": {"keep": 1}}"#);
+        let cfg = f.load();
+        assert_eq!(cfg, json!({"version": 4, "selected_device": null, "plugin_configs": {}, "devices": {}, "collapsed": [], "new": {"keep": 1}}), "future version with multiple malformed sections");
+        let keys: Vec<&String> = cfg.as_object().unwrap().keys().collect();
+        assert_eq!(keys, ["version", "selected_device", "plugin_configs", "devices", "collapsed", "new"], "future version with multiple malformed sections");
+    }
 }
 
 #[test]
@@ -290,18 +323,25 @@ fn save_failure_returns_false_and_sets_version() {
 }
 
 #[test]
-fn v2_config_keeps_global_settings_but_drops_pairing_and_per_phone_settings() {
-    let (_, f) = file_with(br#"{
-        "version": 2,
-        "selected_device": "Pixel",
-        "plugin_configs": {"connection": {"devices": [{"name": "Pixel"}]}, "setup": {"canvas": [1920, 1080]}},
-        "devices": {"Pixel": {"plugin_configs": {"camera_control": {"iso": 100}}}}
-    }"#);
-    let cfg = f.load();
-    assert_eq!(cfg["version"], json!(3));
-    assert_eq!(cfg["plugin_configs"], json!({"setup": {"canvas": [1920, 1080]}}));
-    assert_eq!(cfg["devices"], json!({}));
-    assert_eq!(cfg["selected_device"], Value::Null);
+fn version_two_keeps_global_settings_and_drops_phone_data() {
+    {
+        let (_, f) = file_with(br#"{
+            "version": 2,
+            "selected_device": "Pixel",
+            "plugin_configs": {"connection": {"devices": [{"name": "Pixel"}]}, "setup": {"canvas": [1920, 1080]}},
+            "devices": {"Pixel": {"plugin_configs": {"camera_control": {"iso": 100}}}}
+        }"#);
+        let cfg = f.load();
+        assert_eq!(cfg["version"], json!(3), "integer version with pairing data");
+        assert_eq!(cfg["plugin_configs"], json!({"setup": {"canvas": [1920, 1080]}}), "integer version with pairing data");
+        assert_eq!(cfg["devices"], json!({}), "integer version with pairing data");
+        assert_eq!(cfg["selected_device"], Value::Null, "integer version with pairing data");
+    }
+
+    {
+        let (_, f) = file_with(br#"{"version": 2.0, "selected_device": "Pixel", "plugin_configs": {"connection": {}, "setup": {"x": 1}}, "devices": {"Pixel": {}}}"#);
+        assert_eq!(f.load(), json!({"version": 3, "selected_device": null, "plugin_configs": {"setup": {"x": 1}}, "devices": {}}), "float version with global settings");
+    }
 }
 
 #[test]
@@ -341,23 +381,39 @@ fn a_config_that_stays_locked_at_start_is_never_saved_over_and_is_taken_in_once_
 }
 
 #[test]
-fn a_config_nested_too_deep_is_backed_up_not_fatal() {
-    let text = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
-    let (dir, f) = file_with(text.as_bytes());
-    assert_eq!(f.load(), empty());
-    assert_eq!(backups(&dir).len(), 1);
-}
-
-#[test]
-fn loading_a_bad_config_again_before_saving_backs_it_up_once() {
-    let (dir, mut f) = file_with(b"not valid json");
-    thread_local!(static N: Cell<u32> = const { Cell::new(0) });
-    // A different stamp each time, so a second copy would show as a second file
-    f.clock = || N.with(|n| { n.set(n.get() + 1); format!("20250101T00000{}", n.get()) });
-    for _ in 0..3 {
-        f.load();
+fn a_bad_file_is_backed_up_once_and_reports_where_it_went() {
+    {
+        let (dir, mut f) = file_with(b"not valid json");
+        thread_local!(static N: Cell<u32> = const { Cell::new(0) });
+        // A different stamp each time, so a second copy would show as a second file
+        f.clock = || N.with(|n| { n.set(n.get() + 1); format!("20250101T00000{}", n.get()) });
+        for _ in 0..3 {
+            f.load();
+        }
+        assert_eq!(backups(&dir).len(), 1, "repeated load with a changing clock");
     }
-    assert_eq!(backups(&dir).len(), 1);
+
+    {
+        let (dir, f) = file_with(b"{\"version\": 3,");
+        assert_eq!(f.load(), empty(), "truncated JSON");
+        assert_eq!(f.load(), empty(), "truncated JSON");
+        let copies = backups(&dir);
+        assert_eq!(copies.len(), 1, "truncated JSON");
+        assert_eq!(fs::read(&copies[0]).unwrap(), b"{\"version\": 3,", "truncated JSON");
+        assert_eq!(f.take_reset_notice(), Some(copies[0].display().to_string()), "truncated JSON");
+        assert_eq!(f.take_reset_notice(), None, "truncated JSON");
+    }
+
+    {
+        let (_, f) = file_with(b"");
+        assert_eq!(f.take_reset_notice(), None, "reset notice lifecycle");
+        fs::write(f.path(), "not valid json").unwrap();
+        f.load();
+        f.load();
+        let notice = f.take_reset_notice().unwrap();
+        assert!(notice.contains(".invalid-"), "reset notice lifecycle: {notice}");
+        assert_eq!(f.take_reset_notice(), None, "reset notice lifecycle");
+    }
 }
 
 #[test]
@@ -379,18 +435,6 @@ fn a_bad_config_whose_backup_failed_is_never_saved_over() {
     assert_eq!(f.reread_after_unread_start().unwrap().unwrap(), empty());
     assert_eq!(fs::read(&blocker).unwrap(), b"not valid json");
     assert!(f.update(|c| c["selected_device"] = json!("Phone1")));
-}
-
-#[test]
-fn a_reset_is_reported_once_with_where_the_copy_went() {
-    let (_, f) = file_with(b"");
-    assert_eq!(f.take_reset_notice(), None);
-    fs::write(f.path(), "not valid json").unwrap();
-    f.load();
-    f.load();
-    let notice = f.take_reset_notice().unwrap();
-    assert!(notice.contains(".invalid-"), "{notice}");
-    assert_eq!(f.take_reset_notice(), None);
 }
 
 #[test]
@@ -426,4 +470,30 @@ fn saves_never_share_a_temp_file() {
     std::fs::write(&other, "half").unwrap();
     assert!(f.save(&mut cfg));
     assert_eq!(std::fs::read_to_string(&other).unwrap(), "half");
+}
+
+#[test]
+fn config_and_profile_paths_follow_linux_and_windows_environment_rules() {
+    for (windows, appdata, xdg, dev, config, profile) in [
+        (false, None, None, None, "/home/luna/.config/telescope/telescope_config.json", Some("/home/luna/.config/telescope-rs")),
+        (false, None, Some("/data/cfg"), None, "/data/cfg/telescope/telescope_config.json", Some("/data/cfg/telescope-rs")),
+        (true, None, None, None, "C:/Users/luna/Telescope/telescope_config.json", None),
+        (true, Some("C:/Users/luna/AppData/Roaming"), None, None, "C:/Users/luna/AppData/Roaming/Telescope/telescope_config.json", Some("C:/Users/luna/AppData/Roaming/telescope-rs")),
+        (true, Some("C:/Users/luna/AppData/Roaming"), Some("/data/cfg"), None, "C:/Users/luna/AppData/Roaming/Telescope/telescope_config.json", None),
+        (false, None, None, Some("/tmp/dev"), "/tmp/dev/telescope_config.json", None),
+        (true, None, None, Some("/tmp/dev"), "/tmp/dev/telescope_config.json", None),
+    ] {
+        let env = PathEnv {
+            windows,
+            dev_profile: dev.map(PathBuf::from),
+            appdata: appdata.map(str::to_string),
+            xdg_config_home: xdg.map(str::to_string),
+            home: PathBuf::from(if windows { "C:/Users/luna" } else { "/home/luna" }),
+        };
+        let key = format!("Windows={windows}, APPDATA={appdata:?}, XDG_CONFIG_HOME={xdg:?}, dev profile={dev:?}");
+        assert_eq!(env.config_path(), PathBuf::from(config), "{key}");
+        if let Some(profile) = profile {
+            assert_eq!(env.own_profile_folder(), PathBuf::from(profile), "{key}");
+        }
+    }
 }

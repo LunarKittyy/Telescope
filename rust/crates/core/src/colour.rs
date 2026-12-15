@@ -634,16 +634,39 @@ mod tests {
     }
 
     #[test]
-    fn removing_an_owner_takes_its_stages_off_every_stream() {
-        let mut p = ColourPipeline::inline();
-        let s = stage(|v| v, false, 17);
-        p.set_stage("gone", Some(s.clone()), 0, None);
-        p.set_stage("gone", Some(s.clone()), 0, Some("phone"));
-        p.set_stage("kept", Some(s), 0, Some("phone"));
-        p.set_split("gone", Some(0.5));
-        p.remove_owner("gone");
-        assert_eq!(p.stages(Some("phone")).len(), 1);
-        assert!(p.stages(None).is_empty() && p.split().is_none());
+    fn streams_apply_the_lut_for_their_own_stages() {
+        {
+            let mut p = ColourPipeline::inline();
+            let s = stage(|v| v, false, 17);
+            p.set_stage("gone", Some(s.clone()), 0, None);
+            p.set_stage("gone", Some(s.clone()), 0, Some("phone"));
+            p.set_stage("kept", Some(s), 0, Some("phone"));
+            p.set_split("gone", Some(0.5));
+            p.remove_owner("gone");
+            assert_eq!(p.stages(Some("phone")).len(), 1, "remove owner");
+            assert!(p.stages(None).is_empty() && p.split().is_none(), "remove owner");
+        }
+
+        {
+            let mut p = ColourPipeline::inline();
+            p.set_stage("grade", Some(stage(|v| v * 0.5, true, 33)), 0, None);
+            p.set_stage("match", Some(stage(|v| 1.0 - v, true, 33)), -1, Some("b"));
+            let at = |p: &mut ColourPipeline, id: &str| p.lut(Some(id)).unwrap().apply([200, 200, 200])[0] as i32;
+            assert!((at(&mut p, "a") - 100).abs() <= 1, "stream-specific stages");
+            assert!((at(&mut p, "b") - 28).abs() <= 1, "stream-specific stages"); // 55 inverted, then halved
+            p.set_stage("match", None, -1, Some("b"));
+            assert_eq!(p.stages(Some("b")), p.stages(Some("a")), "stream-specific stages");
+        }
+
+        {
+            let mut p = ColourPipeline::inline();
+            p.set_stage("grade", Some(stage(|v| 1.0 - v, true, 33)), 0, None);
+            let Some(FrameStep::Either(frozen, _)) = p.step(None) else { panic!("no step") };
+            p.set_stage("grade", None, 0, None); // the panels moved on to a phone without a grade
+            assert!(p.step(None).is_none(), "background stream");
+            let (_, lo) = (&frozen.textures[0], &frozen.textures[1]);
+            assert_eq!((frozen.textures[0].1.data[0], lo.1.data[0]), (255, 255), "background stream: the step it runs still inverts");
+        }
     }
 
     #[test]
@@ -731,12 +754,37 @@ mod tests {
     }
 
     #[test]
-    fn stages_run_in_order_and_values_are_clipped_between_them() {
-        let (double, half) = (stage(|v| v * 2.0, false, 33), stage(|v| v * 0.5, false, 33));
-        let a = bake(&[&double, &half], None).unwrap().apply([200, 200, 200])[0] as i32;
-        let b = bake(&[&half, &double], None).unwrap().apply([200, 200, 200])[0] as i32;
-        assert!((a - 128).abs() <= 1, "{a}"); // 200 doubled clips to 255, then halves
-        assert!((b - 200).abs() <= 1, "{b}");
+    fn colour_stages_keep_their_order_and_owner() {
+        {
+            let mut p = ColourPipeline::inline();
+            let (a, b, c, d) = (stage(|v| v, false, 33), stage(|v| v * 0.9, false, 33), stage(|v| v * 0.8, false, 33), stage(|v| v * 0.7, false, 33));
+            p.set_stage("zeta", Some(a.clone()), 0, None);
+            p.set_stage("alpha", Some(b.clone()), 0, None);
+            p.set_stage("match", Some(c.clone()), -100, None);
+            assert_eq!(p.stages(Some("phone")), [&c, &b, &a], "stage ownership");
+            p.set_stage("zeta", Some(d.clone()), -200, None);
+            assert_eq!(p.stages(Some("phone")), [&d, &c, &b], "stage ownership");
+            p.set_stage("zeta", None, 0, None);
+            assert_eq!(p.stages(Some("phone")), [&c, &b], "stage ownership");
+        }
+
+        {
+            let (double, half) = (stage(|v| v * 2.0, false, 33), stage(|v| v * 0.5, false, 33));
+            let a = bake(&[&double, &half], None).unwrap().apply([200, 200, 200])[0] as i32;
+            let b = bake(&[&half, &double], None).unwrap().apply([200, 200, 200])[0] as i32;
+            assert!((a - 128).abs() <= 1, "stage order and clipping: {a}"); // 200 doubled clips to 255, then halves
+            assert!((b - 200).abs() <= 1, "stage order and clipping: {b}");
+        }
+
+        {
+            let mut p = ColourPipeline::inline();
+            p.set_stage("gamma", Some(stage(|v| v * v, true, 33)), 0, None);
+            p.set_stage("invert", Some(stage(|v| 1.0 - v, true, 33)), -1, None);
+            let lut = p.lut(None).unwrap();
+            for px in pixels() {
+                assert_eq!(lut.apply(px), graded(|v| (1.0 - v) * (1.0 - v), px), "composed order: {px:?}");
+            }
+        }
     }
 
     #[test]
@@ -752,56 +800,65 @@ mod tests {
     }
 
     #[test]
-    fn stages_sort_by_order_then_owner_and_an_owner_replaces_its_own() {
-        let mut p = ColourPipeline::inline();
-        let (a, b, c, d) = (stage(|v| v, false, 33), stage(|v| v * 0.9, false, 33), stage(|v| v * 0.8, false, 33), stage(|v| v * 0.7, false, 33));
-        p.set_stage("zeta", Some(a.clone()), 0, None);
-        p.set_stage("alpha", Some(b.clone()), 0, None);
-        p.set_stage("match", Some(c.clone()), -100, None);
-        assert_eq!(p.stages(Some("phone")), [&c, &b, &a]);
-        p.set_stage("zeta", Some(d.clone()), -200, None);
-        assert_eq!(p.stages(Some("phone")), [&d, &c, &b]);
-        p.set_stage("zeta", None, 0, None);
-        assert_eq!(p.stages(Some("phone")), [&c, &b]);
-    }
-
-    #[test]
-    fn the_composed_lut_follows_the_order() {
-        let mut p = ColourPipeline::inline();
-        p.set_stage("gamma", Some(stage(|v| v * v, true, 33)), 0, None);
-        p.set_stage("invert", Some(stage(|v| 1.0 - v, true, 33)), -1, None);
-        let lut = p.lut(None).unwrap();
-        for px in pixels() {
-            assert_eq!(lut.apply(px), graded(|v| (1.0 - v) * (1.0 - v), px), "{px:?}");
-        }
-    }
-
-    #[test]
-    fn a_stream_gets_its_own_stages_next_to_the_shown_ones() {
-        let mut p = ColourPipeline::inline();
-        p.set_stage("grade", Some(stage(|v| v * 0.5, true, 33)), 0, None);
-        p.set_stage("match", Some(stage(|v| 1.0 - v, true, 33)), -1, Some("b"));
-        let at = |p: &mut ColourPipeline, id: &str| p.lut(Some(id)).unwrap().apply([200, 200, 200])[0] as i32;
-        assert!((at(&mut p, "a") - 100).abs() <= 1);
-        assert!((at(&mut p, "b") - 28).abs() <= 1); // 55 inverted, then halved
-        p.set_stage("match", None, -1, Some("b"));
-        assert_eq!(p.stages(Some("b")), p.stages(Some("a")));
-    }
-
-    #[test]
     fn without_stages_frames_go_through_untouched() {
         let mut p = ColourPipeline::inline();
         assert!(p.step(None).is_none() && p.lut(Some("phone")).is_none());
     }
 
     #[test]
-    fn the_same_stages_are_baked_once() {
-        let mut p = ColourPipeline::inline();
-        p.set_stage("grade", Some(stage(|v| 1.0 - v, false, 33)), 0, None);
-        let (a, b) = (p.lut(None).unwrap(), p.lut(None).unwrap());
-        assert!(Arc::ptr_eq(&a, &b));
-        p.set_stage("grade", Some(stage(|v| v, false, 33)), 0, None);
-        assert!(!Arc::ptr_eq(&a, &p.lut(None).unwrap()));
+    fn colour_cache_keeps_only_the_luts_still_needed() {
+        {
+            let mut p = ColourPipeline::inline();
+            p.set_stage("grade", Some(stage(|v| 1.0 - v, false, 33)), 0, None);
+            let (a, b) = (p.lut(None).unwrap(), p.lut(None).unwrap());
+            assert!(Arc::ptr_eq(&a, &b), "one bake for repeated stages");
+            p.set_stage("grade", Some(stage(|v| v, false, 33)), 0, None);
+            assert!(!Arc::ptr_eq(&a, &p.lut(None).unwrap()), "one bake for repeated stages");
+        }
+
+        {
+            let mut p = ColourPipeline::inline();
+            p.set_stage("grade", Some(stage(|v| v * 0.5, false, 33)), 0, None);
+            assert!((p.lut(None).unwrap().apply([200, 200, 200])[0] as i32 - 100).abs() <= 1, "stage replaced");
+            p.set_stage("grade", None, 0, None);
+            assert!(p.lut(None).is_none(), "stage replaced");
+            // the first stage is gone and its memory free for the next one
+            p.set_stage("grade", Some(stage(|v| 1.0 - v, false, 33)), 0, None);
+            assert!((p.lut(None).unwrap().apply([200, 200, 200])[0] as i32 - 55).abs() <= 1, "stage replaced");
+        }
+
+        {
+            let p = ColourPipeline::with(true, 4, Box::new(bake_owned));
+            let shown = lut_of(&[&stage(|v| 1.0 - v, true, 33)]);
+            p.lut_of(&shown, Some("a"));
+            let o = grades(&[0.1, 0.2, 0.3, 0.4, 0.5]);
+            for i in [0, 1, 0, 2, 3] {
+                p.lut_of(&o[i], Some("b")); // o[0] used again before o[2]
+            }
+            assert!(holds(&p, &shown), "LRU protects hits: stream a still shows it, though it's the oldest");
+            assert!(holds(&p, &o[0]) && !holds(&p, &o[1]), "LRU protects hits");
+            p.lut_of(&o[4], Some("b"));
+            assert!(holds(&p, &shown) && holds(&p, &o[3]), "LRU protects hits");
+            assert_eq!(p.bakery.bakes.lock().unwrap().baked.len(), 4, "LRU protects hits");
+        }
+
+        {
+            let p = ColourPipeline::with(true, 2, Box::new(bake_owned));
+            let g = grades(&[0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
+            for (sid, stages) in ["a", "b", "c", "d"].iter().zip(&g) {
+                p.lut_of(stages, Some(sid));
+            }
+            p.set_streams(["d"]); // the others stopped
+            p.lut_of(&g[0], Some("a")); // a last frame of one of them, still on its way
+            p.lut_of(&g[4], Some("d"));
+            p.lut_of(&g[5], Some("d"));
+            assert!(holds(&p, &g[4]) && holds(&p, &g[5]), "stopped stream becomes evictable");
+            assert_eq!(p.bakery.bakes.lock().unwrap().baked.len(), 2, "stopped stream becomes evictable");
+            assert_eq!(p.bakery.bakes.lock().unwrap().current.keys().cloned().collect::<Vec<_>>(), [Some("d".to_string())], "stopped stream becomes evictable");
+            p.set_streams(["a", "d"]); // streaming again
+            let lut = p.lut_of(&g[0], Some("a")).unwrap();
+            assert!(Arc::ptr_eq(p.bakery.bakes.lock().unwrap().current[&Some("a".to_string())].as_ref().unwrap(), &lut), "stopped stream becomes evictable");
+        }
     }
 
     #[test]
@@ -822,18 +879,6 @@ mod tests {
     }
 
     #[test]
-    fn a_stage_that_took_a_freed_ones_place_is_baked_afresh() {
-        let mut p = ColourPipeline::inline();
-        p.set_stage("grade", Some(stage(|v| v * 0.5, false, 33)), 0, None);
-        assert!((p.lut(None).unwrap().apply([200, 200, 200])[0] as i32 - 100).abs() <= 1);
-        p.set_stage("grade", None, 0, None);
-        assert!(p.lut(None).is_none());
-        // the first stage is gone and its memory free for the next one
-        p.set_stage("grade", Some(stage(|v| 1.0 - v, false, 33)), 0, None);
-        assert!((p.lut(None).unwrap().apply([200, 200, 200])[0] as i32 - 55).abs() <= 1);
-    }
-
-    #[test]
     fn the_shader_steps_carry_the_lut_as_two_pictures() {
         let step = bake(&[&stage(|v| 1.0 - v, true, 33)], None).unwrap().shader();
         assert_eq!(step.textures.len(), 2);
@@ -844,17 +889,49 @@ mod tests {
     }
 
     #[test]
-    fn the_compare_line_is_the_newest_ask_and_clamped() {
-        let mut p = ColourPipeline::inline();
-        assert_eq!(p.split(), None);
-        p.set_split("grade", Some(1.5));
-        assert_eq!(p.split(), Some(1.0));
-        p.set_split("other", Some(0.25));
-        assert_eq!(p.split(), Some(0.25));
-        p.set_split("other", None);
-        assert_eq!(p.split(), Some(1.0));
-        p.set_split("grade", None);
-        assert_eq!(p.split(), None);
+    fn colour_compare_is_clamped_and_applies_to_the_requested_stream() {
+        {
+            let mut p = ColourPipeline::inline();
+            assert_eq!(p.split(), None, "latest compare request");
+            p.set_split("grade", Some(1.5));
+            assert_eq!(p.split(), Some(1.0), "latest compare request");
+            p.set_split("other", Some(0.25));
+            assert_eq!(p.split(), Some(0.25), "latest compare request");
+            p.set_split("other", None);
+            assert_eq!(p.split(), Some(1.0), "latest compare request");
+            p.set_split("grade", None);
+            assert_eq!(p.split(), None, "latest compare request");
+        }
+
+        {
+            let before = Frame::new(80, 40, PixelFormat::Rgba, vec![0; 80 * 40 * 4]);
+            let tall = Frame::new(40, 80, PixelFormat::Rgba, vec![7; 40 * 80 * 4]);
+            assert_eq!(with_split(&before, &tall, 0.5).data, tall.data, "stream selection");
+        }
+
+        {
+            let mut p = ColourPipeline::inline();
+            p.set_stage("grade", Some(stage(|v| 1.0 - v, true, 33)), 0, None);
+            let rgba = |v: u8| Frame::new(80, 40, PixelFormat::Rgba, [v, v, v, 255].repeat(80 * 40));
+            let before = rgba(10);
+            let after = rgba(p.lut(None).unwrap().apply([10; 3])[0]);
+            assert_eq!(p.split(), None, "ungraded pixels: no split asked for");
+            p.set_split("grade", Some(0.5));
+            let shown = with_split(&before, &after, p.split().unwrap());
+            assert!(after.data.chunks(4).all(|px| px[..3] == [245; 3]), "ungraded pixels: drawn on a copy");
+            for row in shown.data.chunks(80 * 4) {
+                let grey: Vec<u8> = row.chunks(4).map(|px| px[0]).collect();
+                assert!(grey[..39].iter().all(|v| *v == 10) && grey[41..].iter().all(|v| *v == 245), "ungraded pixels: {grey:?}");
+                assert_eq!(grey[39..41], [SPLIT_LINE; 2], "ungraded pixels: the line between them");
+            }
+            p.set_split("grade", None);
+            assert_eq!(p.split(), None, "ungraded pixels");
+            let tall = Frame::new(40, 80, PixelFormat::Rgba, vec![0; 40 * 80 * 4]);
+            assert_eq!(with_split(&tall, &after, 0.5).data, after.data, "ungraded pixels");
+            let yuv = |y: u8| Frame::new(80, 40, PixelFormat::I420, [vec![y; 80 * 40], vec![128; 2 * 40 * 20]].concat());
+            let shown = with_split(&yuv(40), &yuv(200), 0.25);
+            assert!(shown.data[0] == 40 && shown.data[60] == 200 && shown.data.len() == 80 * 40 * 3 / 2, "ungraded pixels");
+        }
     }
 
     fn lut_of(stages: &[&ColourStage]) -> Vec<ColourStage> {
@@ -887,17 +964,6 @@ mod tests {
         assert_eq!(lut.apply([0, 0, 0]), [255, 255, 255]);
         let me = std::thread::current().id();
         assert!(LOGGED.lock().unwrap().iter().any(|(who, text)| *who == me && text.contains("colour stage failed")));
-    }
-
-    #[test]
-    fn a_stream_behind_the_panels_keeps_the_stages_it_had() {
-        let mut p = ColourPipeline::inline();
-        p.set_stage("grade", Some(stage(|v| 1.0 - v, true, 33)), 0, None);
-        let Some(FrameStep::Either(frozen, _)) = p.step(None) else { panic!("no step") };
-        p.set_stage("grade", None, 0, None); // the panels moved on to a phone without a grade
-        assert!(p.step(None).is_none());
-        let (_, lo) = (&frozen.textures[0], &frozen.textures[1]);
-        assert_eq!((frozen.textures[0].1.data[0], lo.1.data[0]), (255, 255), "the step it runs still inverts");
     }
 
     #[test]
@@ -972,41 +1038,6 @@ mod tests {
     }
 
     #[test]
-    fn baked_luts_in_use_stay_and_a_hit_keeps_one_longer() {
-        let p = ColourPipeline::with(true, 4, Box::new(bake_owned));
-        let shown = lut_of(&[&stage(|v| 1.0 - v, true, 33)]);
-        p.lut_of(&shown, Some("a"));
-        let o = grades(&[0.1, 0.2, 0.3, 0.4, 0.5]);
-        for i in [0, 1, 0, 2, 3] {
-            p.lut_of(&o[i], Some("b")); // o[0] used again before o[2]
-        }
-        assert!(holds(&p, &shown), "stream a still shows it, though it's the oldest");
-        assert!(holds(&p, &o[0]) && !holds(&p, &o[1]));
-        p.lut_of(&o[4], Some("b"));
-        assert!(holds(&p, &shown) && holds(&p, &o[3]));
-        assert_eq!(p.bakery.bakes.lock().unwrap().baked.len(), 4);
-    }
-
-    #[test]
-    fn a_stopped_streams_lut_isnt_kept_from_the_cache_limit() {
-        let p = ColourPipeline::with(true, 2, Box::new(bake_owned));
-        let g = grades(&[0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
-        for (sid, stages) in ["a", "b", "c", "d"].iter().zip(&g) {
-            p.lut_of(stages, Some(sid));
-        }
-        p.set_streams(["d"]); // the others stopped
-        p.lut_of(&g[0], Some("a")); // a last frame of one of them, still on its way
-        p.lut_of(&g[4], Some("d"));
-        p.lut_of(&g[5], Some("d"));
-        assert!(holds(&p, &g[4]) && holds(&p, &g[5]));
-        assert_eq!(p.bakery.bakes.lock().unwrap().baked.len(), 2);
-        assert_eq!(p.bakery.bakes.lock().unwrap().current.keys().cloned().collect::<Vec<_>>(), [Some("d".to_string())]);
-        p.set_streams(["a", "d"]); // streaming again
-        let lut = p.lut_of(&g[0], Some("a")).unwrap();
-        assert!(Arc::ptr_eq(p.bakery.bakes.lock().unwrap().current[&Some("a".to_string())].as_ref().unwrap(), &lut));
-    }
-
-    #[test]
     fn a_bake_that_fails_doesnt_leave_the_baking_thread_stuck() {
         let calls = Arc::new(Mutex::new(0));
         let counted = calls.clone();
@@ -1030,38 +1061,6 @@ mod tests {
         let said = p.diagnostics();
         assert_eq!(said[0].0, "Colour pipeline");
         assert!(said[0].1.starts_with("3D 33, "), "{}", said[0].1);
-    }
-
-    #[test]
-    fn the_split_is_only_drawn_on_the_stream_it_came_from() {
-        let before = Frame::new(80, 40, PixelFormat::Rgba, vec![0; 80 * 40 * 4]);
-        let tall = Frame::new(40, 80, PixelFormat::Rgba, vec![7; 40 * 80 * 4]);
-        assert_eq!(with_split(&before, &tall, 0.5).data, tall.data);
-    }
-
-    #[test]
-    fn the_picture_before_the_colour_step_shows_left_of_the_split() {
-        let mut p = ColourPipeline::inline();
-        p.set_stage("grade", Some(stage(|v| 1.0 - v, true, 33)), 0, None);
-        let rgba = |v: u8| Frame::new(80, 40, PixelFormat::Rgba, [v, v, v, 255].repeat(80 * 40));
-        let before = rgba(10);
-        let after = rgba(p.lut(None).unwrap().apply([10; 3])[0]);
-        assert_eq!(p.split(), None, "no split asked for");
-        p.set_split("grade", Some(0.5));
-        let shown = with_split(&before, &after, p.split().unwrap());
-        assert!(after.data.chunks(4).all(|px| px[..3] == [245; 3]), "drawn on a copy");
-        for row in shown.data.chunks(80 * 4) {
-            let grey: Vec<u8> = row.chunks(4).map(|px| px[0]).collect();
-            assert!(grey[..39].iter().all(|v| *v == 10) && grey[41..].iter().all(|v| *v == 245), "{grey:?}");
-            assert_eq!(grey[39..41], [SPLIT_LINE; 2], "the line between them");
-        }
-        p.set_split("grade", None);
-        assert_eq!(p.split(), None);
-        let tall = Frame::new(40, 80, PixelFormat::Rgba, vec![0; 40 * 80 * 4]);
-        assert_eq!(with_split(&tall, &after, 0.5).data, after.data);
-        let yuv = |y: u8| Frame::new(80, 40, PixelFormat::I420, [vec![y; 80 * 40], vec![128; 2 * 40 * 20]].concat());
-        let shown = with_split(&yuv(40), &yuv(200), 0.25);
-        assert!(shown.data[0] == 40 && shown.data[60] == 200 && shown.data.len() == 80 * 40 * 3 / 2);
     }
 
     // Python's round(): a tie goes to the even neighbour

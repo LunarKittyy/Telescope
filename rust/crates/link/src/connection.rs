@@ -1550,44 +1550,59 @@ mod tests {
     }
 
     #[test]
-    fn a_connect_via_the_phone_cant_be_reached_on_keeps_the_stream() {
-        let (mut c, _) = model();
-        add(&mut c, "id-a");
-        c.streaming = true;
-        c.set_stream_route(Some(usb()));
-        let RouteChange::Probe { probe_id, phone, preference } = c.set_route_preference(RoutePreference::Wifi, true, 0.0) else { panic!() };
-        assert_eq!(c.route_pref, RoutePreference::Auto);
-        let outcome = c.on_route_probed(probe_id, &phone.id, preference, &Resolution::new(PhoneStatus::Unreachable), true, 1.0);
-        let ProbeOutcome::Refuse { title, text, .. } = outcome else { panic!("{outcome:?}") };
-        assert_eq!(title, "Can't reach Pixel over Wi-Fi");
-        assert!(text.contains("The stream is still running over USB and Connect via is still set to Automatic."));
-        assert_eq!(c.route_pref, RoutePreference::Auto);
-        // Try again, on the same Wi-Fi now
-        let RouteChange::Probe { probe_id, phone, preference } = c.set_route_preference(RoutePreference::Wifi, true, 2.0) else { panic!() };
-        assert_eq!(c.on_route_probed(probe_id, &phone.id, preference, &ready(wifi()), true, 3.0), ProbeOutcome::Use(UseRoute::Reconnect));
-        assert_eq!(c.route_pref, RoutePreference::Wifi);
-    }
+    fn route_checks_keep_the_stream_and_selection_until_a_current_check_succeeds() {
+        {
+            let (mut c, _) = model();
+            add(&mut c, "id-a");
+            c.streaming = true;
+            c.set_stream_route(Some(usb()));
+            let RouteChange::Probe { probe_id, phone, preference } = c.set_route_preference(RoutePreference::Wifi, true, 0.0) else { panic!() };
+            assert_eq!(c.route_pref, RoutePreference::Auto, "unreachable route");
+            let outcome = c.on_route_probed(probe_id, &phone.id, preference, &Resolution::new(PhoneStatus::Unreachable), true, 1.0);
+            let ProbeOutcome::Refuse { title, text, .. } = outcome else { panic!("{outcome:?}") };
+            assert_eq!(title, "Can't reach Pixel over Wi-Fi", "unreachable route");
+            assert!(text.contains("The stream is still running over USB and Connect via is still set to Automatic."), "unreachable route");
+            assert_eq!(c.route_pref, RoutePreference::Auto, "unreachable route");
+            // Try again, on the same Wi-Fi now
+            let RouteChange::Probe { probe_id, phone, preference } = c.set_route_preference(RoutePreference::Wifi, true, 2.0) else { panic!() };
+            assert_eq!(c.on_route_probed(probe_id, &phone.id, preference, &ready(wifi()), true, 3.0), ProbeOutcome::Use(UseRoute::Reconnect), "unreachable route");
+            assert_eq!(c.route_pref, RoutePreference::Wifi, "unreachable route");
+        }
 
-    #[test]
-    fn picking_the_old_connect_via_back_cancels_the_check() {
-        let (mut c, _) = model();
-        add(&mut c, "id-a");
-        c.streaming = true;
-        let RouteChange::Probe { probe_id, phone, preference } = c.set_route_preference(RoutePreference::Usb, true, 0.0) else { panic!() };
-        assert_eq!(c.set_route_preference(RoutePreference::Auto, true, 1.0), RouteChange::Cancelled);
-        assert_eq!(c.on_route_probed(probe_id, &phone.id, preference, &ready(usb()), true, 2.0), ProbeOutcome::Stale);
-        assert_eq!(c.route_pref, RoutePreference::Auto);
-    }
+        {
+            let (mut c, _) = model();
+            add(&mut c, "id-a");
+            c.streaming = true;
+            let RouteChange::Probe { probe_id, phone, preference } = c.set_route_preference(RoutePreference::Usb, true, 0.0) else { panic!() };
+            assert_eq!(c.set_route_preference(RoutePreference::Auto, true, 1.0), RouteChange::Cancelled, "restore old choice");
+            assert_eq!(c.on_route_probed(probe_id, &phone.id, preference, &ready(usb()), true, 2.0), ProbeOutcome::Stale, "restore old choice");
+            assert_eq!(c.route_pref, RoutePreference::Auto, "restore old choice");
+        }
 
-    #[test]
-    fn a_connect_via_check_for_one_phone_leaves_the_next_one_shown_alone() {
-        let (mut c, _) = model();
-        add(&mut c, "id-a");
-        c.on_phone_paired(phone("id-b", "Other", &[]), |_| false);
-        c.streaming = true;
-        let RouteChange::Probe { probe_id, preference, .. } = c.set_route_preference(RoutePreference::Usb, true, 0.0) else { panic!() };
-        c.mark_selected(Some("id-b"));
-        assert_eq!(c.on_route_probed(probe_id, "id-a", preference, &ready(usb()), true, 1.0), ProbeOutcome::Stale);
+        {
+            let (mut c, _) = model();
+            add(&mut c, "id-a");
+            c.on_phone_paired(phone("id-b", "Other", &[]), |_| false);
+            c.streaming = true;
+            let RouteChange::Probe { probe_id, preference, .. } = c.set_route_preference(RoutePreference::Usb, true, 0.0) else { panic!() };
+            c.mark_selected(Some("id-b"));
+            assert_eq!(c.on_route_probed(probe_id, "id-a", preference, &ready(usb()), true, 1.0), ProbeOutcome::Stale, "selection changed");
+        }
+
+        {
+            let (mut c, _) = model();
+            add(&mut c, "id-a");
+            c.streaming = true;
+            let RouteChange::Probe { probe_id: old_id, .. } = c.set_route_preference(RoutePreference::Usb, true, 0.0) else { panic!() };
+            // What was picked shows meanwhile, but nothing moves yet
+            assert_eq!(c.pending_route, Some(RoutePreference::Usb), "probe before change");
+            let RouteChange::Probe { probe_id: new_id, .. } = c.set_route_preference(RoutePreference::Wifi, true, 0.0) else { panic!() };
+            assert_eq!(c.on_route_probed(old_id, "id-a", RoutePreference::Usb, &ready(usb()), true, 0.0), ProbeOutcome::Stale, "probe before change");
+            assert_eq!(c.get_config()["route"], "auto", "probe before change");
+            assert_eq!(c.on_route_probed(new_id, "id-a", RoutePreference::Wifi, &ready(wifi()), true, 0.0),
+                       ProbeOutcome::Use(UseRoute::Reconnect), "probe before change");
+            assert_eq!(c.get_config()["route"], "wifi", "probe before change");
+        }
     }
 
     #[test]
@@ -1600,34 +1615,71 @@ mod tests {
     }
 
     #[test]
-    fn a_new_connect_via_is_checked_before_the_stream_moves() {
-        let (mut c, _) = model();
-        add(&mut c, "id-a");
-        c.streaming = true;
-        let RouteChange::Probe { probe_id: old_id, .. } = c.set_route_preference(RoutePreference::Usb, true, 0.0) else { panic!() };
-        // What was picked shows meanwhile, but nothing moves yet
-        assert_eq!(c.pending_route, Some(RoutePreference::Usb));
-        let RouteChange::Probe { probe_id: new_id, .. } = c.set_route_preference(RoutePreference::Wifi, true, 0.0) else { panic!() };
-        assert_eq!(c.on_route_probed(old_id, "id-a", RoutePreference::Usb, &ready(usb()), true, 0.0), ProbeOutcome::Stale);
-        assert_eq!(c.get_config()["route"], "auto");
-        assert_eq!(c.on_route_probed(new_id, "id-a", RoutePreference::Wifi, &ready(wifi()), true, 0.0),
-                   ProbeOutcome::Use(UseRoute::Reconnect));
-        assert_eq!(c.get_config()["route"], "wifi");
-    }
+    fn usb_watch_requests_are_ignored_when_they_no_longer_match_the_stream() {
+        {
+            let (mut c, _) = model();
+            add(&mut c, "id-a");
+            c.set_stream_route(Some(wifi()));
+            c.on_stream_start("url");
+            let (stale, _) = c.watch_usb().unwrap();
+            // The hand-over moved it meanwhile
+            c.set_hold("id-a", Some(usb()), Some("serial-1".into()));
+            c.on_stream_start("url");
+            assert_eq!(c.on_usb_available(stale, Some(usb()), 100.0), UsbWatch::Ignore, "old result after handover");
+            // It's on that one already
+            assert_eq!(c.prepare_stream_route(&usb(), "id-a", h264()), None, "old result after handover");
+        }
 
-    #[test]
-    fn a_usb_check_that_finishes_after_the_move_doesnt_start_another() {
-        let (mut c, _) = model();
-        add(&mut c, "id-a");
-        c.set_stream_route(Some(wifi()));
-        c.on_stream_start("url");
-        let (stale, _) = c.watch_usb().unwrap();
-        // The hand-over moved it meanwhile
-        c.set_hold("id-a", Some(usb()), Some("serial-1".into()));
-        c.on_stream_start("url");
-        assert_eq!(c.on_usb_available(stale, Some(usb()), 100.0), UsbWatch::Ignore);
-        // It's on that one already
-        assert_eq!(c.prepare_stream_route(&usb(), "id-a", h264()), None);
+        {
+            let (mut c, _) = model();
+            add(&mut c, "id-a");
+            c.route_pref = RoutePreference::Wifi;
+            c.set_stream_route(Some(wifi()));
+            c.on_stream_start("url");
+            assert!(!c.usb_watch_active, "watch eligibility");
+            c.on_stream_stop(|_| true, 1.0);
+            c.route_pref = RoutePreference::Auto;
+            c.set_stream_route(Some(usb()));
+            c.on_stream_start("url");
+            assert!(!c.usb_watch_active, "watch eligibility");
+        }
+
+        {
+            let (mut c, _) = model();
+            add(&mut c, "id-a");
+            c.set_stream_route(Some(wifi()));
+            c.on_stream_start("url");
+            let (id, _) = c.watch_usb().unwrap();
+            assert!(c.watch_usb().is_none(), "pending USB check: a second check started while the first still ran");
+            assert_eq!(c.on_usb_available(id, Some(usb()), 100.0), UsbWatch::HandOver(usb()), "pending USB check");
+            assert!(c.watch_usb().is_some(), "pending USB check: the next tick can check again once the answer is in");
+        }
+
+        {
+            let (mut c, _) = model();
+            add(&mut c, "id-a");
+            c.set_stream_route(Some(wifi()));
+            c.on_stream_start("url");
+            let (id, _) = c.watch_usb().unwrap();
+            assert!(c.usb_watch_current(id), "stale after route change");
+            c.use_route_preference(RoutePreference::Wifi, 1.0);
+            assert!(!c.usb_watch_current(id), "stale after route change");
+            assert_eq!(c.on_usb_available(id, Some(usb()), 100.0), UsbWatch::Ignore, "stale after route change");
+            c.use_route_preference(RoutePreference::Auto, 1.0);
+            c.on_stream_start("url");
+            assert!(c.watch_usb().is_some(), "stale after route change: the old check no longer blocks the new stream's");
+        }
+
+        {
+            let (mut c, _) = model();
+            add(&mut c, "id-a");
+            c.set_stream_route(Some(wifi()));
+            c.on_stream_start("url");
+            c.watch_id = 4;
+            c.on_stream_stop(|_| false, 1.0);
+            assert_eq!(c.on_usb_available(4, Some(usb()), 100.0), UsbWatch::Ignore, "stale after stop");
+            assert!(!c.switch_usb_visible, "stale after stop");
+        }
     }
 
     #[test]
@@ -1650,40 +1702,39 @@ mod tests {
     }
 
     #[test]
-    fn start_over_wifi_uses_the_resolved_address() {
-        let (mut c, _) = model();
-        add(&mut c, "id-a");
-        c.took_start_check(None, ready(wifi()));
-        assert_eq!(c.hold_stream_route(&wifi(), None, StreamFormat::default()).as_deref(), Some("https://10.0.0.5:8080/v1/video"));
-        assert_eq!(c.session_target(None), (Some(phone("id-a", "Pixel", &["10.0.0.5"])), Some(wifi())));
-    }
+    fn starting_a_connection_opens_the_resolved_route_and_format() {
+        {
+            let (mut c, _) = model();
+            add(&mut c, "id-a");
+            c.took_start_check(None, ready(wifi()));
+            assert_eq!(c.hold_stream_route(&wifi(), None, StreamFormat::default()).as_deref(), Some("https://10.0.0.5:8080/v1/video"), "Wi-Fi address");
+            assert_eq!(c.session_target(None), (Some(phone("id-a", "Pixel", &["10.0.0.5"])), Some(wifi())), "Wi-Fi address");
+        }
 
-    #[test]
-    fn start_over_usb_holds_a_forward_until_the_stream_stops() {
-        let (mut c, tunnels) = model();
-        add(&mut c, "id-a");
-        assert_eq!(c.hold_stream_route(&usb(), None, StreamFormat::default()).as_deref(), Some("https://127.0.0.1:41000/v1/video"));
-        assert_eq!(tunnels.held(), [(("serial-1".into(), 8080), 1)]);
-        c.on_stream_start("url");
-        c.on_stream_stop(|_| false, 1.0);
-        assert!(tunnels.held().is_empty());
-    }
+        {
+            let (mut c, tunnels) = model();
+            add(&mut c, "id-a");
+            assert_eq!(c.hold_stream_route(&usb(), None, StreamFormat::default()).as_deref(), Some("https://127.0.0.1:41000/v1/video"), "USB forward lifetime");
+            assert_eq!(tunnels.held(), [(("serial-1".into(), 8080), 1)], "USB forward lifetime");
+            c.on_stream_start("url");
+            c.on_stream_stop(|_| false, 1.0);
+            assert!(tunnels.held().is_empty(), "USB forward lifetime");
+        }
 
-    #[test]
-    fn start_uses_the_h264_route_only_when_chosen_and_decodable() {
-        let (mut c, _) = model();
-        add(&mut c, "id-a");
-        let cfg = json!({"format": "h264"});
-        assert!(c.hold_stream_route(&wifi(), None, stream_format(Some(&cfg), true)).unwrap().ends_with("/v1/video.h264"));
-        assert!(c.hold_stream_route(&wifi(), None, stream_format(Some(&cfg), false)).unwrap().ends_with("/v1/video"));
-    }
+        {
+            let (mut c, _) = model();
+            add(&mut c, "id-a");
+            let cfg = json!({"format": "h264"});
+            assert!(c.hold_stream_route(&wifi(), None, stream_format(Some(&cfg), true)).unwrap().ends_with("/v1/video.h264"), "H.264 availability");
+            assert!(c.hold_stream_route(&wifi(), None, stream_format(Some(&cfg), false)).unwrap().ends_with("/v1/video"), "H.264 availability");
+        }
 
-    #[test]
-    fn start_over_usb_reports_a_failed_forward() {
-        let (mut c, tunnels) = model();
-        add(&mut c, "id-a");
-        *tunnels.local.lock().unwrap() = None;
-        assert_eq!(c.hold_stream_route(&usb(), None, StreamFormat::default()), None);
+        {
+            let (mut c, tunnels) = model();
+            add(&mut c, "id-a");
+            *tunnels.local.lock().unwrap() = None;
+            assert_eq!(c.hold_stream_route(&usb(), None, StreamFormat::default()), None, "failed forward");
+        }
     }
 
     #[test]
@@ -1746,61 +1797,6 @@ mod tests {
     }
 
     #[test]
-    fn no_usb_watch_when_wifi_was_chosen_explicitly_or_already_on_usb() {
-        let (mut c, _) = model();
-        add(&mut c, "id-a");
-        c.route_pref = RoutePreference::Wifi;
-        c.set_stream_route(Some(wifi()));
-        c.on_stream_start("url");
-        assert!(!c.usb_watch_active);
-        c.on_stream_stop(|_| true, 1.0);
-        c.route_pref = RoutePreference::Auto;
-        c.set_stream_route(Some(usb()));
-        c.on_stream_start("url");
-        assert!(!c.usb_watch_active);
-    }
-
-    #[test]
-    fn a_slow_usb_check_is_not_started_over_or_invalidated_by_the_next_tick() {
-        let (mut c, _) = model();
-        add(&mut c, "id-a");
-        c.set_stream_route(Some(wifi()));
-        c.on_stream_start("url");
-        let (id, _) = c.watch_usb().unwrap();
-        assert!(c.watch_usb().is_none(), "a second check started while the first still ran");
-        assert_eq!(c.on_usb_available(id, Some(usb()), 100.0), UsbWatch::HandOver(usb()));
-        assert!(c.watch_usb().is_some(), "the next tick can check again once the answer is in");
-    }
-
-    #[test]
-    fn a_usb_check_started_before_the_stream_or_route_changed_is_stale() {
-        let (mut c, _) = model();
-        add(&mut c, "id-a");
-        c.set_stream_route(Some(wifi()));
-        c.on_stream_start("url");
-        let (id, _) = c.watch_usb().unwrap();
-        assert!(c.usb_watch_current(id));
-        c.use_route_preference(RoutePreference::Wifi, 1.0);
-        assert!(!c.usb_watch_current(id));
-        assert_eq!(c.on_usb_available(id, Some(usb()), 100.0), UsbWatch::Ignore);
-        c.use_route_preference(RoutePreference::Auto, 1.0);
-        c.on_stream_start("url");
-        assert!(c.watch_usb().is_some(), "the old check no longer blocks the new stream's");
-    }
-
-    #[test]
-    fn a_usb_answer_after_the_stream_stopped_is_ignored() {
-        let (mut c, _) = model();
-        add(&mut c, "id-a");
-        c.set_stream_route(Some(wifi()));
-        c.on_stream_start("url");
-        c.watch_id = 4;
-        c.on_stream_stop(|_| false, 1.0);
-        assert_eq!(c.on_usb_available(4, Some(usb()), 100.0), UsbWatch::Ignore);
-        assert!(!c.switch_usb_visible);
-    }
-
-    #[test]
     fn a_lost_stream_says_reconnecting_until_frames_return() {
         let (mut c, _) = model();
         add(&mut c, "id-a");
@@ -1823,54 +1819,52 @@ mod tests {
     }
 
     #[test]
-    fn recovery_moves_a_usb_stream_to_wifi_and_lets_go_of_the_forward() {
-        let (mut c, tunnels) = model();
-        add(&mut c, "id-a");
-        streaming_over(&mut c, usb(), StreamFormat::default());
-        assert_eq!(tunnels.held(), [(("serial-1".into(), 8080), 1)]);
-        assert_eq!(c.adopt_stream_route(&wifi(), None, StreamFormat::default()).as_deref(), Some("https://10.0.0.5:8080/v1/video"));
-        assert!(tunnels.held().is_empty());
-        assert_eq!(route_text(c.stream_route().as_ref()), "Wi-Fi · 10.0.0.5");
-        c.on_stream_stop(|_| false, 1.0);
-        assert!(tunnels.held().is_empty());
-    }
+    fn recovering_a_live_connection_replaces_the_forward_and_preserves_format() {
+        {
+            let (mut c, tunnels) = model();
+            add(&mut c, "id-a");
+            streaming_over(&mut c, usb(), StreamFormat::default());
+            assert_eq!(tunnels.held(), [(("serial-1".into(), 8080), 1)], "move recovery to Wi-Fi");
+            assert_eq!(c.adopt_stream_route(&wifi(), None, StreamFormat::default()).as_deref(), Some("https://10.0.0.5:8080/v1/video"), "move recovery to Wi-Fi");
+            assert!(tunnels.held().is_empty(), "move recovery to Wi-Fi");
+            assert_eq!(route_text(c.stream_route().as_ref()), "Wi-Fi · 10.0.0.5", "move recovery to Wi-Fi");
+            c.on_stream_stop(|_| false, 1.0);
+            assert!(tunnels.held().is_empty(), "move recovery to Wi-Fi");
+        }
 
-    #[test]
-    fn recovery_keeps_the_format_the_stream_opened() {
-        let (mut c, _) = model();
-        add(&mut c, "id-a");
-        streaming_over(&mut c, usb(), h264());
-        c.selected_id = Some("id-b".into()); // the panels moved to another phone, on Heavy
-        assert_eq!(c.adopt_stream_route(&wifi(), Some("id-a"), StreamFormat::default()).as_deref(), Some("https://10.0.0.5:8080/v1/video.h264"));
-    }
+        {
+            let (mut c, _) = model();
+            add(&mut c, "id-a");
+            streaming_over(&mut c, usb(), h264());
+            c.selected_id = Some("id-b".into()); // the panels moved to another phone, on Heavy
+            assert_eq!(c.adopt_stream_route(&wifi(), Some("id-a"), StreamFormat::default()).as_deref(), Some("https://10.0.0.5:8080/v1/video.h264"), "original stream format");
+        }
 
-    #[test]
-    fn recovery_over_the_same_cable_opens_a_fresh_forward() {
-        let (mut c, tunnels) = model();
-        add(&mut c, "id-a");
-        streaming_over(&mut c, usb(), StreamFormat::default());
-        assert_eq!(c.adopt_stream_route(&usb(), None, StreamFormat::default()).as_deref(), Some("https://127.0.0.1:41000/v1/video"));
-        assert_eq!(*tunnels.acquires.lock().unwrap(), 2);
-        assert_eq!(tunnels.held(), [(("serial-1".into(), 8080), 1)]);
-    }
+        {
+            let (mut c, tunnels) = model();
+            add(&mut c, "id-a");
+            streaming_over(&mut c, usb(), StreamFormat::default());
+            assert_eq!(c.adopt_stream_route(&usb(), None, StreamFormat::default()).as_deref(), Some("https://127.0.0.1:41000/v1/video"), "refresh the same cable");
+            assert_eq!(*tunnels.acquires.lock().unwrap(), 2, "refresh the same cable");
+            assert_eq!(tunnels.held(), [(("serial-1".into(), 8080), 1)], "refresh the same cable");
+        }
 
-    #[test]
-    fn recovery_tries_again_after_a_usb_forward_failed() {
-        let (mut c, tunnels) = model();
-        add(&mut c, "id-a");
-        streaming_over(&mut c, usb(), StreamFormat::default());
-        *tunnels.local.lock().unwrap() = None;
-        assert_eq!(c.adopt_stream_route(&usb(), None, StreamFormat::default()), None);
-        *tunnels.local.lock().unwrap() = Some(41000);
-        assert_eq!(c.adopt_stream_route(&usb(), None, StreamFormat::default()).as_deref(), Some("https://127.0.0.1:41000/v1/video"));
-        assert_eq!(tunnels.held(), [(("serial-1".into(), 8080), 1)]);
-    }
+        {
+            let (mut c, tunnels) = model();
+            add(&mut c, "id-a");
+            streaming_over(&mut c, usb(), StreamFormat::default());
+            *tunnels.local.lock().unwrap() = None;
+            assert_eq!(c.adopt_stream_route(&usb(), None, StreamFormat::default()), None, "retry failed forward");
+            *tunnels.local.lock().unwrap() = Some(41000);
+            assert_eq!(c.adopt_stream_route(&usb(), None, StreamFormat::default()).as_deref(), Some("https://127.0.0.1:41000/v1/video"), "retry failed forward");
+            assert_eq!(tunnels.held(), [(("serial-1".into(), 8080), 1)], "retry failed forward");
+        }
 
-    #[test]
-    fn no_route_is_adopted_once_the_stream_stopped() {
-        let (mut c, _) = model();
-        add(&mut c, "id-a");
-        assert_eq!(c.adopt_stream_route(&wifi(), None, StreamFormat::default()), None);
+        {
+            let (mut c, _) = model();
+            add(&mut c, "id-a");
+            assert_eq!(c.adopt_stream_route(&wifi(), None, StreamFormat::default()), None, "stop before recovery");
+        }
     }
 
     #[test]
@@ -1966,104 +1960,99 @@ mod tests {
     }
 
     #[test]
-    fn ensure_streaming_is_a_no_op_when_already_streaming() {
-        let s = Script::new(vec![ping(true, false)]);
-        assert_eq!(ensure(&s, false, &FakePace::new(0.0)), Ok(()));
-        assert_eq!(*s.calls.borrow(), ["ping"]);
+    fn ensure_streaming_can_open_or_rejoin_the_camera() {
+        {
+            let s = Script::new(vec![ping(true, false)]);
+            assert_eq!(ensure(&s, false, &FakePace::new(0.0)), Ok(()), "already streaming");
+            assert_eq!(*s.calls.borrow(), ["ping"], "already streaming");
+        }
+
+        {
+            let s = Script::new(vec![ping(false, false), ping(false, true), ping(true, false)]);
+            let progress = RefCell::new(Vec::new());
+            assert_eq!(ensure_streaming(Some(&s), None, false, &|p| progress.borrow_mut().push(p.to_string()), &FakePace::new(0.0)), Ok(()), "wait for a new camera");
+            assert_eq!(*s.calls.borrow(), ["ping", "start", "ping", "ping"], "wait for a new camera");
+            assert_eq!(progress.borrow()[0], "Starting the phone's camera...", "wait for a new camera");
+        }
+
+        {
+            let s = Script::new(vec![ping(true, false), ping(false, true), ping(false, false), ping(false, true), ping(true, false)]);
+            assert_eq!(ensure(&s, true, &FakePace::new(0.0)), Ok(()), "restart after stop");
+            assert_eq!(*s.calls.borrow(), ["ping", "ping", "ping", "start", "ping", "ping"], "restart after stop");
+        }
+
+        {
+            let s = Script::new(vec![ping(true, false)]);
+            assert_eq!(ensure(&s, true, &FakePace::new(1.0)), Ok(()), "rejoin after stop");
+            assert!(!s.calls.borrow().contains(&"start"), "rejoin after stop");
+        }
+
+        {
+            let s = Script::new(vec![ping(false, false), ping(true, false)]);
+            let opening = opening_of(1280, 720, 60);
+            assert_eq!(ensure_streaming(Some(&s), Some(&opening), false, &|_| {}, &FakePace::new(0.0)), Ok(()), "selected size");
+            assert_eq!(s.opening.borrow().as_ref(), Some(&opening), "selected size");
+        }
     }
 
     #[test]
-    fn ensure_streaming_starts_then_waits_for_the_camera() {
-        let s = Script::new(vec![ping(false, false), ping(false, true), ping(true, false)]);
-        let progress = RefCell::new(Vec::new());
-        assert_eq!(ensure_streaming(Some(&s), None, false, &|p| progress.borrow_mut().push(p.to_string()), &FakePace::new(0.0)), Ok(()));
-        assert_eq!(*s.calls.borrow(), ["ping", "start", "ping", "ping"]);
-        assert_eq!(progress.borrow()[0], "Starting the phone's camera...");
+    fn ensure_streaming_reports_refusals_and_leaves_other_clients_alone() {
+        {
+            let s = Script::refusing(vec![ping(false, false)], "no_camera_permission", None);
+            assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("camera access"), "refused start");
+        }
+
+        {
+            let s = Script::new(vec![Ping { streaming_for: Some("Office PC".into()), ..ping(true, false) }]);
+            assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("streaming to Office PC"), "other computer already streaming");
+            assert_eq!(*s.calls.borrow(), ["ping"], "other computer already streaming");
+        }
+
+        {
+            let s = Script::refusing(vec![ping(false, false)], "busy_other", Some("Office PC"));
+            assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("streaming to Office PC"), "other computer refusal");
+        }
+
+        {
+            let s = Script::new(vec![ping(false, false), Ping { streaming_for: Some("Office PC".into()), ..ping(false, true) }]);
+            assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("streaming to Office PC"), "another computer won the start race");
+        }
     }
 
     #[test]
-    fn ensure_streaming_right_after_a_stop_starts_again_once_the_old_stream_ends() {
-        let s = Script::new(vec![ping(true, false), ping(false, true), ping(false, false), ping(false, true), ping(true, false)]);
-        assert_eq!(ensure(&s, true, &FakePace::new(0.0)), Ok(()));
-        assert_eq!(*s.calls.borrow(), ["ping", "ping", "ping", "start", "ping", "ping"]);
-    }
+    fn ensure_streaming_handles_missing_or_slow_camera_responses() {
+        {
+            let s = Script::new(vec![ping(false, false), ping(false, true), ping(false, false)]);
+            assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("stopped before it finished"), "camera returns to idle");
+        }
 
-    #[test]
-    fn ensure_streaming_after_a_stop_joins_a_stream_that_doesnt_end() {
-        let s = Script::new(vec![ping(true, false)]);
-        assert_eq!(ensure(&s, true, &FakePace::new(1.0)), Ok(()));
-        assert!(!s.calls.borrow().contains(&"start"));
-    }
+        {
+            let gone = Ping::status(PingStatus::Unreachable);
+            let s = Script::new(vec![ping(false, false), gone.clone(), ping(false, true), ping(true, false)]);
+            assert_eq!(ensure(&s, false, &FakePace::new(0.0)), Ok(()), "brief and sustained outage");
+            let s = Script::new(vec![ping(false, false), gone.clone(), gone.clone(), gone]);
+            assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("Lost contact"), "brief and sustained outage");
+        }
 
-    #[test]
-    fn ensure_streaming_asks_the_phone_to_open_at_the_size_picked() {
-        let s = Script::new(vec![ping(false, false), ping(true, false)]);
-        let opening = opening_of(1280, 720, 60);
-        assert_eq!(ensure_streaming(Some(&s), Some(&opening), false, &|_| {}, &FakePace::new(0.0)), Ok(()));
-        assert_eq!(s.opening.borrow().as_ref(), Some(&opening));
-    }
+        {
+            let gone = Ping::status(PingStatus::Unreachable);
+            let s = Script::new(vec![ping(false, false), ping(false, true), gone, ping(false, true), ping(true, false)]);
+            let pace = FakePace::new(0.0);
+            assert_eq!(ensure(&s, false, &pace), Ok(()), "polling backoff");
+            let (fast, slow) = (START_FAST_POLL_INTERVAL, START_POLL_INTERVAL);
+            assert_eq!(*pace.sleeps.borrow(), [fast, fast, slow, fast], "polling backoff");
+        }
 
-    #[test]
-    fn ensure_streaming_reports_a_refused_start() {
-        let s = Script::refusing(vec![ping(false, false)], "no_camera_permission", None);
-        assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("camera access"));
-    }
+        {
+            let s = Script::new(vec![ping(false, false)]);
+            assert!(ensure(&s, false, &FakePace::new(5.0)).unwrap_err().contains("didn't finish starting in time"), "timeout");
+        }
 
-    #[test]
-    fn ensure_streaming_leaves_another_computer_s_stream_alone() {
-        let s = Script::new(vec![Ping { streaming_for: Some("Office PC".into()), ..ping(true, false) }]);
-        assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("streaming to Office PC"));
-        assert_eq!(*s.calls.borrow(), ["ping"]);
-    }
-
-    #[test]
-    fn ensure_streaming_names_the_computer_when_the_start_is_refused_for_it() {
-        let s = Script::refusing(vec![ping(false, false)], "busy_other", Some("Office PC"));
-        assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("streaming to Office PC"));
-    }
-
-    #[test]
-    fn ensure_streaming_stops_waiting_when_another_computer_s_start_won() {
-        let s = Script::new(vec![ping(false, false), Ping { streaming_for: Some("Office PC".into()), ..ping(false, true) }]);
-        assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("streaming to Office PC"));
-    }
-
-    #[test]
-    fn ensure_streaming_gives_up_when_the_camera_falls_back_to_idle() {
-        let s = Script::new(vec![ping(false, false), ping(false, true), ping(false, false)]);
-        assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("stopped before it finished"));
-    }
-
-    #[test]
-    fn ensure_streaming_tolerates_a_blip_but_not_a_sustained_outage() {
-        let gone = Ping::status(PingStatus::Unreachable);
-        let s = Script::new(vec![ping(false, false), gone.clone(), ping(false, true), ping(true, false)]);
-        assert_eq!(ensure(&s, false, &FakePace::new(0.0)), Ok(()));
-        let s = Script::new(vec![ping(false, false), gone.clone(), gone.clone(), gone]);
-        assert!(ensure(&s, false, &FakePace::new(0.0)).unwrap_err().contains("Lost contact"));
-    }
-
-    #[test]
-    fn ensure_streaming_checks_often_at_first_and_slows_down_when_the_phone_goes_quiet() {
-        let gone = Ping::status(PingStatus::Unreachable);
-        let s = Script::new(vec![ping(false, false), ping(false, true), gone, ping(false, true), ping(true, false)]);
-        let pace = FakePace::new(0.0);
-        assert_eq!(ensure(&s, false, &pace), Ok(()));
-        let (fast, slow) = (START_FAST_POLL_INTERVAL, START_POLL_INTERVAL);
-        assert_eq!(*pace.sleeps.borrow(), [fast, fast, slow, fast]);
-    }
-
-    #[test]
-    fn ensure_streaming_times_out_rather_than_hanging() {
-        let s = Script::new(vec![ping(false, false)]);
-        assert!(ensure(&s, false, &FakePace::new(5.0)).unwrap_err().contains("didn't finish starting in time"));
-    }
-
-    #[test]
-    fn ensure_streaming_explains_unreachable_and_unpaired() {
-        assert!(ensure(&Script::new(vec![Ping::status(PingStatus::Unreachable)]), false, &FakePace::new(0.0)).unwrap_err().contains("Couldn't reach"));
-        assert!(ensure(&Script::new(vec![Ping::status(PingStatus::NotPaired)]), false, &FakePace::new(0.0)).unwrap_err().contains("Add device"));
-        assert!(ensure_streaming(None, None, false, &|_| {}, &FakePace::new(0.0)).unwrap_err().contains("Lost the connection"));
+        {
+            assert!(ensure(&Script::new(vec![Ping::status(PingStatus::Unreachable)]), false, &FakePace::new(0.0)).unwrap_err().contains("Couldn't reach"), "failed contact and pairing");
+            assert!(ensure(&Script::new(vec![Ping::status(PingStatus::NotPaired)]), false, &FakePace::new(0.0)).unwrap_err().contains("Add device"), "failed contact and pairing");
+            assert!(ensure_streaming(None, None, false, &|_| {}, &FakePace::new(0.0)).unwrap_err().contains("Lost the connection"), "failed contact and pairing");
+        }
     }
 
     #[test]

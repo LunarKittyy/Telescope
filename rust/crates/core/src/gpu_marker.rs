@@ -468,67 +468,81 @@ mod tests {
     }
 
     #[test]
-    fn a_skipped_card_comes_back_after_a_few_starts_and_waits_longer_each_time_it_fails() {
-        let mut list = after_start(Some(card("A", "1")), vec![], T0).0;
-        assert!(!list[0].due(T0));
-        let mut waits = vec![];
-        for _ in 0..7 {
-            waits.push(starts_until_due(list.clone()));
-            // Given another try, and it fails again
-            list = after_start(Some(card("A", "1")), list, T0).0;
+    fn graphics_card_retry_requires_enough_starts_or_elapsed_time() {
+        {
+            let mut list = after_start(Some(card("A", "1")), vec![], T0).0;
+            assert!(!list[0].due(T0), "start count backoff");
+            let mut waits = vec![];
+            for _ in 0..7 {
+                waits.push(starts_until_due(list.clone()));
+                // Given another try, and it fails again
+                list = after_start(Some(card("A", "1")), list, T0).0;
+            }
+            // Doubling, up to a limit
+            assert_eq!(waits, [3, 6, 12, 24, 48, 48, 48], "start count backoff");
+            assert_eq!(list[0].strikes, 8, "start count backoff");
         }
-        // Doubling, up to a limit
-        assert_eq!(waits, [3, 6, 12, 24, 48, 48, 48]);
-        assert_eq!(list[0].strikes, 8);
+
+        {
+            let list = after_start(Some(card("A", "1")), vec![], T0).0;
+            assert!(!list[0].due(T0 + DAY - 1) && list[0].due(T0 + DAY), "time backoff");
+            let twice = after_start(Some(card("A", "1")), list, T0 + DAY).0;
+            assert!(!twice[0].due(T0 + 3 * DAY - 1) && twice[0].due(T0 + 3 * DAY), "time backoff: two days after the second failure");
+            let capped = entry(card("A", "1"), 99, 0, T0);
+            assert!(!capped.due(T0 + 16 * DAY - 1) && capped.due(T0 + 16 * DAY), "time backoff");
+        }
+
+        {
+            assert!(!entry(card("A", "1"), 1, 0, T0).due(T0 - 10 * DAY), "unreliable clock");
+            assert!(!entry(card("A", "1"), 1, 0, 0).due(T0), "unreliable clock: no time known: only starts count");
+            assert!(entry(card("A", "1"), 1, 3, 0).due(T0), "unreliable clock");
+        }
+
+        {
+            let old: Vec<Skipped> = serde_json::from_str(r#"[{"name":"A","backend":"Vulkan","driver":"1"},{"name":"B","backend":"Vulkan","driver":"2","bus":"0000:01:00.0"}]"#).unwrap();
+            assert_eq!(old[0], entry(card("A", "1"), 1, 0, 0), "legacy entry");
+            assert_eq!(old[1].card.bus, "0000:01:00.0", "legacy entry");
+            let (list, _) = after_start(None, old, T0);
+            assert!(list.iter().all(|s| s.since == T0 && !s.due(T0)), "legacy entry: {list:?}");
+            // What is written is read back the same
+            assert_eq!(serde_json::from_str::<Vec<Skipped>>(&serde_json::to_string(&list).unwrap()).unwrap(), list, "legacy entry");
+        }
     }
 
     #[test]
-    fn a_skipped_card_comes_back_after_a_day_even_without_starts_and_a_repeat_waits_longer() {
-        let list = after_start(Some(card("A", "1")), vec![], T0).0;
-        assert!(!list[0].due(T0 + DAY - 1) && list[0].due(T0 + DAY));
-        let twice = after_start(Some(card("A", "1")), list, T0 + DAY).0;
-        assert!(!twice[0].due(T0 + 3 * DAY - 1) && twice[0].due(T0 + 3 * DAY), "two days after the second failure");
-        let capped = entry(card("A", "1"), 99, 0, T0);
-        assert!(!capped.due(T0 + 16 * DAY - 1) && capped.due(T0 + 16 * DAY));
-    }
+    fn skip_entries_match_only_the_driver_and_device_they_describe() {
+        {
+            let skipped = [card("A", "21.5.2")];
+            assert_eq!(without_skipped(vec![card("A", "21.5.2"), card("A", "22.1.0"), card("B", "21.5.2")], |c| c.clone(), &skipped), [card("A", "22.1.0"), card("B", "21.5.2")], "new version");
+        }
 
-    #[test]
-    fn a_clock_set_back_or_an_unknown_time_never_ends_the_wait_early() {
-        assert!(!entry(card("A", "1"), 1, 0, T0).due(T0 - 10 * DAY));
-        assert!(!entry(card("A", "1"), 1, 0, 0).due(T0), "no time known: only starts count");
-        assert!(entry(card("A", "1"), 1, 3, 0).due(T0));
-    }
+        {
+            let skipped = [card("A", "Intel driver")];
+            let list = vec![card("A", "Intel driver 31.0.101.2141"), card("A", "Other 31.0.101.2141"), card("A", "Intel driver"), card("B", "Intel driver 1.2")];
+            assert_eq!(without_skipped(list, |c| c.clone(), &skipped), [card("A", "Other 31.0.101.2141"), card("B", "Intel driver 1.2")], "old versionless entry");
+            let (list, _) = after_start(Some(card("A", "Intel driver 31.0.101.2141")), vec![entry(skipped[0].clone(), 1, 0, T0)], T0);
+            assert_eq!(list.len(), 1, "old versionless entry");
+        }
 
-    #[test]
-    fn an_entry_from_before_the_wait_existed_starts_waiting_at_its_first_start() {
-        let old: Vec<Skipped> = serde_json::from_str(r#"[{"name":"A","backend":"Vulkan","driver":"1"},{"name":"B","backend":"Vulkan","driver":"2","bus":"0000:01:00.0"}]"#).unwrap();
-        assert_eq!(old[0], entry(card("A", "1"), 1, 0, 0));
-        assert_eq!(old[1].card.bus, "0000:01:00.0");
-        let (list, _) = after_start(None, old, T0);
-        assert!(list.iter().all(|s| s.since == T0 && !s.due(T0)), "{list:?}");
-        // What is written is read back the same
-        assert_eq!(serde_json::from_str::<Vec<Skipped>>(&serde_json::to_string(&list).unwrap()).unwrap(), list);
-    }
+        {
+            let skipped = [card("A", "Intel driver 31.0.1")];
+            assert_eq!(without_skipped(vec![card("A", "Intel driver 31.0.1 b")], |c| c.clone(), &skipped).len(), 1, "prefix match");
+        }
 
-    #[test]
-    fn a_new_driver_version_is_another_card() {
-        let skipped = [card("A", "21.5.2")];
-        assert_eq!(without_skipped(vec![card("A", "21.5.2"), card("A", "22.1.0"), card("B", "21.5.2")], |c| c.clone(), &skipped), [card("A", "22.1.0"), card("B", "21.5.2")]);
-    }
+        {
+            let a = Card::new("A", "Vulkan", "1").with_bus("0000:01:00.0");
+            let b = Card::new("A", "Vulkan", "1").with_bus("0000:02:00.0");
+            let unknown = Card::new("A", "Vulkan", "1");
+            assert!(!b.is_listed_as(&a) && a.is_listed_as(&a), "PCI bus");
+            assert!(unknown.is_listed_as(&a) && a.is_listed_as(&unknown), "PCI bus: an entry without a bus still matches");
+            assert_eq!(without_skipped(vec![a.clone(), b.clone()], |c| c.clone(), std::slice::from_ref(&a)), [b], "PCI bus");
+        }
 
-    #[test]
-    fn an_old_entry_without_a_version_still_skips_the_card_once_a_version_is_found() {
-        let skipped = [card("A", "Intel driver")];
-        let list = vec![card("A", "Intel driver 31.0.101.2141"), card("A", "Other 31.0.101.2141"), card("A", "Intel driver"), card("B", "Intel driver 1.2")];
-        assert_eq!(without_skipped(list, |c| c.clone(), &skipped), [card("A", "Other 31.0.101.2141"), card("B", "Intel driver 1.2")]);
-        let (list, _) = after_start(Some(card("A", "Intel driver 31.0.101.2141")), vec![entry(skipped[0].clone(), 1, 0, T0)], T0);
-        assert_eq!(list.len(), 1);
-    }
-
-    #[test]
-    fn an_entry_with_a_version_does_not_match_a_newer_one_that_starts_the_same() {
-        let skipped = [card("A", "Intel driver 31.0.1")];
-        assert_eq!(without_skipped(vec![card("A", "Intel driver 31.0.1 b")], |c| c.clone(), &skipped).len(), 1);
+        {
+            let skipped = [Card::new("A", "Vulkan", "1")];
+            let list = vec![Card::new("A", "Vulkan", "1"), Card::new("A", "Dx12", "1")];
+            assert_eq!(without_skipped(list, |c| c.clone(), &skipped), [Card::new("A", "Dx12", "1")], "graphics backend");
+        }
     }
 
     #[test]
@@ -541,27 +555,10 @@ mod tests {
     }
 
     #[test]
-    fn twins_on_different_buses_are_different_cards() {
-        let a = Card::new("A", "Vulkan", "1").with_bus("0000:01:00.0");
-        let b = Card::new("A", "Vulkan", "1").with_bus("0000:02:00.0");
-        let unknown = Card::new("A", "Vulkan", "1");
-        assert!(!b.is_listed_as(&a) && a.is_listed_as(&a));
-        assert!(unknown.is_listed_as(&a) && a.is_listed_as(&unknown), "an entry without a bus still matches");
-        assert_eq!(without_skipped(vec![a.clone(), b.clone()], |c| c.clone(), std::slice::from_ref(&a)), [b]);
-    }
-
-    #[test]
     fn a_driver_or_renderer_panic_blames_the_card() {
         assert!(panic_blames_card("panicked at wgpu-core/src/present.rs: Surface configuration failed"));
         assert!(panic_blames_card("failed to create swapchain"));
         assert!(!panic_blames_card("panicked at crates/shell/src/shell.rs:10: index out of bounds"));
-    }
-
-    #[test]
-    fn the_backend_is_part_of_the_card() {
-        let skipped = [Card::new("A", "Vulkan", "1")];
-        let list = vec![Card::new("A", "Vulkan", "1"), Card::new("A", "Dx12", "1")];
-        assert_eq!(without_skipped(list, |c| c.clone(), &skipped), [Card::new("A", "Dx12", "1")]);
     }
 
     // One test for the files and the shared state, since they are the same process-wide state

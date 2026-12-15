@@ -648,184 +648,182 @@ mod tests {
     }
 
     #[test]
-    fn a_quick_card_stays_in_use() {
-        let mut s = Sim::new();
-        s.frames(0, 10_000, 3 * MS);
-        assert_eq!((s.place(), s.moves.len()), (Place::Card, 0));
-    }
-
-    #[test]
-    fn a_hiccup_is_not_a_busy_card() {
-        let mut s = Sim::new();
-        let mut t = 0;
-        for _ in 0..200 {
-            t = s.frames(t, 3, 40 * MS);
-            t = s.frames(t, 40, 3 * MS);
+    fn balance_moves_a_stream_off_only_after_sustained_card_lateness() {
+        {
+            let mut s = Sim::new();
+            s.frames(0, 10_000, 3 * MS);
+            assert_eq!((s.place(), s.moves.len()), (Place::Card, 0), "quick card");
         }
-        assert_eq!(s.place(), Place::Card);
-    }
 
-    #[test]
-    fn a_busy_card_is_left_within_a_few_frames() {
-        let mut s = Sim::new();
-        s.frames(0, 4, 40 * MS);
-        assert_eq!(s.place(), Place::Cpu);
-    }
-
-    #[test]
-    fn frames_come_back_only_after_a_clear_stretch() {
-        let mut s = Sim::new();
-        let mut t = s.frames(LATER, 4, 40 * MS) + FRAME;
-        for _ in 0..(CLEAR_FOR / TRIAL_EVERY) {
-            s.trial(2 * MS, t);
-            t += TRIAL_EVERY;
+        {
+            let mut s = Sim::new();
+            let mut t = 0;
+            for _ in 0..200 {
+                t = s.frames(t, 3, 40 * MS);
+                t = s.frames(t, 40, 3 * MS);
+            }
+            assert_eq!(s.place(), Place::Card, "one hiccup");
         }
-        assert_eq!(s.place(), Place::Cpu, "not quite long enough");
-        s.trial(2 * MS, t);
-        assert_eq!(s.place(), Place::Card);
-    }
 
-    #[test]
-    fn one_slow_trial_starts_the_stretch_over() {
-        let mut s = Sim::new();
-        let mut t = s.frames(0, 4, 40 * MS);
-        for i in 0..100 {
-            s.trial(if i % 10 == 9 { 20 * MS } else { 2 * MS }, t);
-            t += TRIAL_EVERY;
+        {
+            let mut s = Sim::new();
+            s.frames(0, 4, 40 * MS);
+            assert_eq!(s.place(), Place::Cpu, "busy card");
         }
-        assert_eq!(s.place(), Place::Cpu);
     }
 
     #[test]
-    fn a_return_that_fails_waits_longer_next_time_and_a_stay_clears_that() {
-        let mut s = Sim::new();
-        let mut t = LATER;
-        let mut waits = Vec::new();
-        for _ in 0..6 {
-            t = s.frames(t, 4, 40 * MS);
-            assert_eq!(s.place(), Place::Cpu);
-            waits.push(s.w.clear_for);
-            t += FRAME;
-            let began = t;
-            while s.place() == Place::Cpu {
+    fn balance_requires_successful_trials_before_returning_to_the_card() {
+        {
+            let mut s = Sim::new();
+            let mut t = s.frames(LATER, 4, 40 * MS) + FRAME;
+            for _ in 0..(CLEAR_FOR / TRIAL_EVERY) {
                 s.trial(2 * MS, t);
                 t += TRIAL_EVERY;
             }
-            assert!(t - began >= *waits.last().unwrap());
+            assert_eq!(s.place(), Place::Cpu, "clear stretch: not quite long enough");
+            s.trial(2 * MS, t);
+            assert_eq!(s.place(), Place::Card, "clear stretch");
         }
-        assert_eq!(waits[..2], [CLEAR_FOR, CLEAR_FOR * 2]);
-        assert_eq!(*waits.last().unwrap(), CLEAR_FOR_MOST);
-        t = s.frames(t, STAYED / FRAME + 1, 3 * MS);
-        s.frames(t, 4, 40 * MS);
-        assert_eq!(s.w.clear_for, CLEAR_FOR);
-    }
 
-    #[test]
-    fn trials_come_at_their_pace_and_only_off_the_card() {
-        let mut s = Sim::new();
-        assert_eq!(s.w.trial_due(0).0, None);
-        let t = s.frames(0, 4, 40 * MS);
-        assert_eq!(s.w.trial_due(t).0, None);
-        let ticket = s.w.trial_due(t + TRIAL_EVERY).0.unwrap();
-        assert_eq!(s.w.trial_due(t + TRIAL_EVERY + MS).0, None);
-        s.w.trial_done(ticket, Some(2 * MS), t + TRIAL_EVERY + MS);
-        assert!(s.w.trial_due(t + 2 * TRIAL_EVERY).0.is_some());
-    }
-
-    #[test]
-    fn a_trial_that_doesnt_finish_is_the_only_one_and_counts_as_failed() {
-        let mut s = Sim::new();
-        let t = s.frames(0, 4, 40 * MS);
-        let ticket = s.w.trial_due(t + TRIAL_EVERY).0.unwrap();
-        s.w.clear_since = Some(t);
-        for i in 2..1000 {
-            assert_eq!(s.w.trial_due(t + i * TRIAL_EVERY).0, None, "one at a time");
+        {
+            let mut s = Sim::new();
+            let mut t = s.frames(0, 4, 40 * MS);
+            for i in 0..100 {
+                s.trial(if i % 10 == 9 { 20 * MS } else { 2 * MS }, t);
+                t += TRIAL_EVERY;
+            }
+            assert_eq!(s.place(), Place::Cpu, "slow trial");
         }
-        assert_eq!((s.w.clear_since, s.place()), (None, Place::Cpu), "the stretch starts over");
-        s.w.trial_called_off(ticket);
-        assert!(s.w.trial_due(t + 1000 * TRIAL_EVERY).0.is_some(), "the next once it's back");
+
+        {
+            let mut s = Sim::new();
+            let mut t = LATER;
+            let mut waits = Vec::new();
+            for _ in 0..6 {
+                t = s.frames(t, 4, 40 * MS);
+                assert_eq!(s.place(), Place::Cpu, "return backoff");
+                waits.push(s.w.clear_for);
+                t += FRAME;
+                let began = t;
+                while s.place() == Place::Cpu {
+                    s.trial(2 * MS, t);
+                    t += TRIAL_EVERY;
+                }
+                assert!(t - began >= *waits.last().unwrap(), "return backoff");
+            }
+            assert_eq!(waits[..2], [CLEAR_FOR, CLEAR_FOR * 2], "return backoff");
+            assert_eq!(*waits.last().unwrap(), CLEAR_FOR_MOST, "return backoff");
+            t = s.frames(t, STAYED / FRAME + 1, 3 * MS);
+            s.frames(t, 4, 40 * MS);
+            assert_eq!(s.w.clear_for, CLEAR_FOR, "return backoff");
+        }
     }
 
     #[test]
-    fn a_trial_that_comes_back_lets_the_next_one_go_and_a_failed_one_isnt_clear() {
-        let b = Balance::free();
-        (0..4).for_each(|_| b.note_wait(40 * MS));
-        let due = |b: &Balance| {
-            b.lanes.lock().unwrap_or_else(|e| e.into_inner()).watch(NO_STREAM).next_trial = 0;
-            b.trial_due()
-        };
-        assert!(due(&b));
-        b.trial_done(Some(2 * MS));
-        assert!(b.lanes.lock().unwrap_or_else(|e| e.into_inner()).watch(NO_STREAM).clear_since.is_some());
-        assert!(due(&b));
-        b.trial_done(None);
-        assert_eq!(b.lanes.lock().unwrap_or_else(|e| e.into_inner()).watch(NO_STREAM).clear_since, None);
-        assert!(due(&b));
-        b.trial_called_off();
-        assert!(due(&b), "called off lets the next go");
+    fn trial_scheduling_handles_outstanding_and_stale_trials() {
+        {
+            let mut s = Sim::new();
+            assert_eq!(s.w.trial_due(0).0, None, "trial cadence");
+            let t = s.frames(0, 4, 40 * MS);
+            assert_eq!(s.w.trial_due(t).0, None, "trial cadence");
+            let ticket = s.w.trial_due(t + TRIAL_EVERY).0.unwrap();
+            assert_eq!(s.w.trial_due(t + TRIAL_EVERY + MS).0, None, "trial cadence");
+            s.w.trial_done(ticket, Some(2 * MS), t + TRIAL_EVERY + MS);
+            assert!(s.w.trial_due(t + 2 * TRIAL_EVERY).0.is_some(), "trial cadence");
+        }
+
+        {
+            let mut s = Sim::new();
+            let t = s.frames(0, 4, 40 * MS);
+            let ticket = s.w.trial_due(t + TRIAL_EVERY).0.unwrap();
+            s.w.clear_since = Some(t);
+            for i in 2..1000 {
+                assert_eq!(s.w.trial_due(t + i * TRIAL_EVERY).0, None, "unfinished trial: one at a time");
+            }
+            assert_eq!((s.w.clear_since, s.place()), (None, Place::Cpu), "unfinished trial: the stretch starts over");
+            s.w.trial_called_off(ticket);
+            assert!(s.w.trial_due(t + 1000 * TRIAL_EVERY).0.is_some(), "unfinished trial: the next once it's back");
+        }
+
+        {
+            let b = Balance::free();
+            (0..4).for_each(|_| b.note_wait(40 * MS));
+            let due = |b: &Balance| {
+                b.lanes.lock().unwrap_or_else(|e| e.into_inner()).watch(NO_STREAM).next_trial = 0;
+                b.trial_due()
+            };
+            assert!(due(&b), "next trial after completion");
+            b.trial_done(Some(2 * MS));
+            assert!(b.lanes.lock().unwrap_or_else(|e| e.into_inner()).watch(NO_STREAM).clear_since.is_some(), "next trial after completion");
+            assert!(due(&b), "next trial after completion");
+            b.trial_done(None);
+            assert_eq!(b.lanes.lock().unwrap_or_else(|e| e.into_inner()).watch(NO_STREAM).clear_since, None, "next trial after completion");
+            assert!(due(&b), "next trial after completion");
+            b.trial_called_off();
+            assert!(due(&b), "next trial after completion: called off lets the next go");
+        }
+
+        {
+            let mut s = Sim::new();
+            let t = s.frames(0, 4, 40 * MS);
+            let ticket = s.w.trial_due(t + TRIAL_EVERY).0.unwrap();
+            // Frames went back to the card while this trial was still on its way
+            s.w.place = Place::Card;
+            s.w.trial_done(ticket, Some(50 * MS), t + TRIAL_EVERY + MS);
+            assert_eq!((s.place(), s.w.trial), (Place::Card, None), "late trial after return");
+            assert!(s.w.recent.iter().all(|s| !s.late), "late trial after return: the trial's wait isn't one of the card's frames");
+        }
+
+        {
+            let b = Arc::new(Balance::free());
+            let lane = b.lane();
+            (0..4).for_each(|_| lane.note_wait(40 * MS));
+            lane.with(|w| w.next_trial = 0);
+            let ticket = lane.trial_due().unwrap();
+            b.keep_on_card(true);
+            b.keep_on_card(false);
+            (0..4).for_each(|_| lane.note_wait(40 * MS));
+            assert_eq!(lane.place(), Place::Cpu, "late trial after pin");
+            lane.with(|w| w.next_trial = 0);
+            assert_eq!(lane.trial_due(), None, "late trial after pin: the old one is still out, so a new one doesn't wait on it");
+            lane.trial_done(ticket, Some(2 * MS));
+            assert_eq!(lane.with(|w| w.clear_since), None, "late trial after pin: and what it saw was before the setting");
+            lane.with(|w| w.next_trial = 0);
+            assert!(lane.trial_due().is_some(), "late trial after pin");
+        }
     }
 
     #[test]
-    fn a_trial_back_after_frames_returned_isnt_taken_for_a_frame() {
-        let mut s = Sim::new();
-        let t = s.frames(0, 4, 40 * MS);
-        let ticket = s.w.trial_due(t + TRIAL_EVERY).0.unwrap();
-        // Frames went back to the card while this trial was still on its way
-        s.w.place = Place::Card;
-        s.w.trial_done(ticket, Some(50 * MS), t + TRIAL_EVERY + MS);
-        assert_eq!((s.place(), s.w.trial), (Place::Card, None));
-        assert!(s.w.recent.iter().all(|s| !s.late), "the trial's wait isn't one of the card's frames");
-    }
+    fn balance_pinning_follows_configuration_precedence() {
+        {
+            let b = Balance::pinned_to(Place::Card);
+            (0..100).for_each(|_| b.note_wait(90 * MS));
+            assert_eq!(b.place(), Place::Card, "pinned mode");
+            assert!(!b.trial_due(), "pinned mode");
+            assert_eq!(Balance::pinned_to(Place::Cpu).place(), Place::Cpu, "pinned mode");
+            assert_eq!(b.last_wait(), 90 * MS, "pinned mode");
+        }
 
-    #[test]
-    fn a_trial_sent_before_the_setting_held_frames_says_nothing_after_it_let_go() {
-        let b = Arc::new(Balance::free());
-        let lane = b.lane();
-        (0..4).for_each(|_| lane.note_wait(40 * MS));
-        lane.with(|w| w.next_trial = 0);
-        let ticket = lane.trial_due().unwrap();
-        b.keep_on_card(true);
-        b.keep_on_card(false);
-        (0..4).for_each(|_| lane.note_wait(40 * MS));
-        assert_eq!(lane.place(), Place::Cpu);
-        lane.with(|w| w.next_trial = 0);
-        assert_eq!(lane.trial_due(), None, "the old one is still out, so a new one doesn't wait on it");
-        lane.trial_done(ticket, Some(2 * MS));
-        assert_eq!(lane.with(|w| w.clear_since), None, "and what it saw was before the setting");
-        lane.with(|w| w.next_trial = 0);
-        assert!(lane.trial_due().is_some());
-    }
+        {
+            let b = Arc::new(Balance::free());
+            let lane = b.lane();
+            (0..100).for_each(|_| lane.note_wait(40 * MS));
+            assert_eq!((lane.place(), b.all_on_card()), (Place::Cpu, false), "release setting");
+            b.keep_on_card(true);
+            assert_eq!((lane.place(), b.is_kept_on_card(), b.is_pinned(), b.all_on_card()), (Place::Card, true, false, true), "release setting");
+            lane.note_wait(100 * MS);
+            assert_eq!(lane.place(), Place::Card, "release setting: nothing moves it while it is held");
+            assert_eq!(lane.trial_due(), None, "release setting");
+            b.keep_on_card(false);
+            assert_eq!((lane.place(), b.is_kept_on_card()), (Place::Card, false), "release setting");
+        }
 
-    #[test]
-    fn a_pinned_one_never_moves() {
-        let b = Balance::pinned_to(Place::Card);
-        (0..100).for_each(|_| b.note_wait(90 * MS));
-        assert_eq!(b.place(), Place::Card);
-        assert!(!b.trial_due());
-        assert_eq!(Balance::pinned_to(Place::Cpu).place(), Place::Cpu);
-        assert_eq!(b.last_wait(), 90 * MS);
-    }
-
-    #[test]
-    fn a_setting_keeps_frames_on_the_card_and_letting_go_starts_from_the_card() {
-        let b = Arc::new(Balance::free());
-        let lane = b.lane();
-        (0..100).for_each(|_| lane.note_wait(40 * MS));
-        assert_eq!((lane.place(), b.all_on_card()), (Place::Cpu, false));
-        b.keep_on_card(true);
-        assert_eq!((lane.place(), b.is_kept_on_card(), b.is_pinned(), b.all_on_card()), (Place::Card, true, false, true));
-        lane.note_wait(100 * MS);
-        assert_eq!(lane.place(), Place::Card, "nothing moves it while it is held");
-        assert_eq!(lane.trial_due(), None);
-        b.keep_on_card(false);
-        assert_eq!((lane.place(), b.is_kept_on_card()), (Place::Card, false));
-    }
-
-    #[test]
-    fn the_environment_pin_wins_over_a_setting() {
-        let b = Arc::new(Balance::pinned_to(Place::Cpu));
-        b.keep_on_card(true);
-        assert_eq!((b.lane().place(), b.is_kept_on_card(), b.all_on_card()), (Place::Cpu, false, false));
+        {
+            let b = Arc::new(Balance::pinned_to(Place::Cpu));
+            b.keep_on_card(true);
+            assert_eq!((b.lane().place(), b.is_kept_on_card(), b.all_on_card()), (Place::Cpu, false, false), "environment override");
+        }
     }
 
     #[test]
@@ -849,92 +847,92 @@ mod tests {
     }
 
     #[test]
-    fn a_card_that_keeps_time_for_the_frame_rate_stays_in_use() {
-        let mut s = Sim::new();
-        s.frames(0, 10_000, 20 * MS);
-        assert_eq!((s.place(), s.moves.len()), (Place::Card, 0), "20 ms fits 30 frames a second, so the CPU is saved");
-    }
-
-    #[test]
-    fn a_faster_stream_has_less_time_for_the_card() {
-        let mut s = Sim::at(AT_60);
-        s.frames(0, 8, 20 * MS);
-        assert_eq!(s.place(), Place::Cpu, "20 ms is late at 60 frames a second");
-        assert_eq!(Watch::new(1_000 * MS).late(), 750 * MS);
-        assert_eq!(Watch::new(4 * MS).late(), LATE_LEAST, "never under the least");
-    }
-
-    #[test]
-    fn a_frame_is_late_by_the_rate_it_came_at_and_a_move_says_what_late_frames_waited() {
-        let mut s = Sim::new();
-        let t = s.frames(0, LOOKED_AT as u64, 20 * MS);
-        s.w.interval = AT_60;
-        s.frame(2 * MS, t);
-        assert_eq!(s.place(), Place::Card, "the frames before kept time for the rate they came at");
-        for (i, wait) in [20, 22, 24, 26].into_iter().enumerate() {
-            s.frame(wait * MS, t + (i as u64 + 1) * FRAME);
+    fn card_lateness_is_relative_to_frame_rate() {
+        {
+            let mut s = Sim::new();
+            s.frames(0, 10_000, 20 * MS);
+            assert_eq!((s.place(), s.moves.len()), (Place::Card, 0), "normal frame rate: 20 ms fits 30 frames a second, so the CPU is saved");
         }
-        assert_eq!(s.place(), Place::Cpu);
-        assert_eq!(s.moves.last().unwrap().wait_ns, 24 * MS, "the middle of the late frames, not the last one");
+
+        {
+            let mut s = Sim::at(AT_60);
+            s.frames(0, 8, 20 * MS);
+            assert_eq!(s.place(), Place::Cpu, "faster stream: 20 ms is late at 60 frames a second");
+            assert_eq!(Watch::new(1_000 * MS).late(), 750 * MS, "faster stream");
+            assert_eq!(Watch::new(4 * MS).late(), LATE_LEAST, "faster stream: never under the least");
+        }
+
+        {
+            let mut s = Sim::new();
+            let t = s.frames(0, LOOKED_AT as u64, 20 * MS);
+            s.w.interval = AT_60;
+            s.frame(2 * MS, t);
+            assert_eq!(s.place(), Place::Card, "report for late frames: the frames before kept time for the rate they came at");
+            for (i, wait) in [20, 22, 24, 26].into_iter().enumerate() {
+                s.frame(wait * MS, t + (i as u64 + 1) * FRAME);
+            }
+            assert_eq!(s.place(), Place::Cpu, "report for late frames");
+            assert_eq!(s.moves.last().unwrap().wait_ns, 24 * MS, "report for late frames: the middle of the late frames, not the last one");
+        }
     }
 
     #[test]
-    fn frames_stay_off_a_late_card_while_the_cpu_keeps_time() {
-        let mut s = Sim::new();
-        let t = s.frames(0, 4, 40 * MS);
-        assert_eq!(s.place(), Place::Cpu);
-        s.off_card(t, 60_000 * MS, 6 * MS, 40 * MS);
-        assert_eq!((s.place(), s.moves.len()), (Place::Cpu, 1));
-        assert_eq!(s.w.cpu_cost(t + 60_000 * MS), Some(6 * MS));
-    }
+    fn balance_compares_card_and_cpu_lateness_before_returning() {
+        {
+            let mut s = Sim::new();
+            let t = s.frames(0, 4, 40 * MS);
+            assert_eq!(s.place(), Place::Cpu, "CPU keeps up");
+            s.off_card(t, 60_000 * MS, 6 * MS, 40 * MS);
+            assert_eq!((s.place(), s.moves.len()), (Place::Cpu, 1), "CPU keeps up");
+            assert_eq!(s.w.cpu_cost(t + 60_000 * MS), Some(6 * MS), "CPU keeps up");
+        }
 
-    #[test]
-    fn frames_go_back_to_the_card_when_the_cpu_is_late_too_and_no_quicker() {
-        let mut s = Sim::new();
-        let mut t = s.frames(LATER, 4, 33 * MS);
-        assert_eq!(s.place(), Place::Cpu, "not measured yet, so the CPU is tried");
-        let left = t;
-        t = s.off_card(t, 10_000 * MS, 30 * MS, 33 * MS);
-        assert_eq!(s.place(), Place::Card);
-        assert_eq!(s.moves.last().unwrap().why, Why::CpuSlower);
-        assert!(t - left < NO_WORSE_FOR + 2 * TRIAL_EVERY + CPU_SEEN as u64 * FRAME + 10 * FRAME, "back soon, not after a clear stretch");
-        // Late again on the card, but the CPU was measured no quicker, so frames stay where they cost it nothing
-        t = s.frames(t, 1_000, 33 * MS);
-        assert_eq!((s.place(), s.moves.len()), (Place::Card, 2));
-        // Until what the CPU cost is too old to trust (twice the first time, since the first try found it no quicker): it is tried again
-        assert_eq!(s.w.cpu_kept, CPU_KEPT * 2);
-        t = s.frames(t, 2 * CPU_KEPT / FRAME, 33 * MS);
-        assert_eq!(s.place(), Place::Cpu);
-        s.off_card(t, 10_000 * MS, 30 * MS, 33 * MS);
-        assert_eq!((s.place(), s.w.cpu_kept), (Place::Card, CPU_KEPT * 4));
-    }
+        {
+            let mut s = Sim::new();
+            let mut t = s.frames(LATER, 4, 33 * MS);
+            assert_eq!(s.place(), Place::Cpu, "CPU just as late: not measured yet, so the CPU is tried");
+            let left = t;
+            t = s.off_card(t, 10_000 * MS, 30 * MS, 33 * MS);
+            assert_eq!(s.place(), Place::Card, "CPU just as late");
+            assert_eq!(s.moves.last().unwrap().why, Why::CpuSlower, "CPU just as late");
+            assert!(t - left < NO_WORSE_FOR + 2 * TRIAL_EVERY + CPU_SEEN as u64 * FRAME + 10 * FRAME, "CPU just as late: back soon, not after a clear stretch");
+            // Late again on the card, but the CPU was measured no quicker, so frames stay where they cost it nothing
+            t = s.frames(t, 1_000, 33 * MS);
+            assert_eq!((s.place(), s.moves.len()), (Place::Card, 2), "CPU just as late");
+            // Until what the CPU cost is too old to trust (twice the first time, since the first try found it no quicker): it is tried again
+            assert_eq!(s.w.cpu_kept, CPU_KEPT * 2, "CPU just as late");
+            t = s.frames(t, 2 * CPU_KEPT / FRAME, 33 * MS);
+            assert_eq!(s.place(), Place::Cpu, "CPU just as late");
+            s.off_card(t, 10_000 * MS, 30 * MS, 33 * MS);
+            assert_eq!((s.place(), s.w.cpu_kept), (Place::Card, CPU_KEPT * 4), "CPU just as late");
+        }
 
-    #[test]
-    fn coming_back_because_the_cpu_is_late_too_waits_longer_each_time_it_didnt_last() {
-        // Trials are lighter than a whole frame's work, so they look quick while the frames themselves are late on the card
-        let mut s = Sim::new();
-        let (mut t, mut next, mut left) = (LATER, 0, 0);
-        let mut stays = Vec::new();
-        while t < LATER + 120_000 * MS {
-            if s.place() == Place::Card {
-                s.frame(50 * MS, t);
-                (left, next) = (t, t + TRIAL_EVERY);
-            } else {
-                s.w.note_cpu(30 * MS, t);
-                if t >= next {
-                    s.trial(10 * MS, t);
-                    next += TRIAL_EVERY;
-                    if s.place() == Place::Card {
-                        stays.push(t - left);
+        {
+            // Trials are lighter than a whole frame's work, so they look quick while the frames themselves are late on the card
+            let mut s = Sim::new();
+            let (mut t, mut next, mut left) = (LATER, 0, 0);
+            let mut stays = Vec::new();
+            while t < LATER + 120_000 * MS {
+                if s.place() == Place::Card {
+                    s.frame(50 * MS, t);
+                    (left, next) = (t, t + TRIAL_EVERY);
+                } else {
+                    s.w.note_cpu(30 * MS, t);
+                    if t >= next {
+                        s.trial(10 * MS, t);
+                        next += TRIAL_EVERY;
+                        if s.place() == Place::Card {
+                            stays.push(t - left);
+                        }
                     }
                 }
+                t += FRAME;
             }
-            t += FRAME;
-        }
-        assert!(stays.len() >= 3, "{stays:?}");
-        for (i, stay) in stays.iter().enumerate() {
-            let most = CLEAR_FOR_MOST / CLEAR_FOR;
-            assert!(*stay >= NO_WORSE_FOR * (1 << i).min(most), "stay {i} of {stays:?}");
+            assert!(stays.len() >= 3, "failed return backoff: {stays:?}");
+            for (i, stay) in stays.iter().enumerate() {
+                let most = CLEAR_FOR_MOST / CLEAR_FOR;
+                assert!(*stay >= NO_WORSE_FOR * (1 << i).min(most), "failed return backoff: stay {i} of {stays:?}");
+            }
         }
     }
 
@@ -979,60 +977,60 @@ mod tests {
     }
 
     #[test]
-    fn what_the_cpu_cost_is_forgotten_when_the_work_changes() {
-        let b = Arc::new(Balance::free());
-        let lane = b.lane();
-        (0..4).for_each(|_| lane.note_wait(60 * MS));
-        (0..CPU_SEEN).for_each(|_| lane.note_cpu(55 * MS));
-        lane.with(|w| w.place = Place::Card);
-        (0..100).for_each(|_| lane.note_wait(40 * MS));
-        assert_eq!(lane.place(), Place::Card, "55 ms on the CPU is no better than 40 ms on the card");
-        lane.work_changed();
-        assert_eq!(lane.cpu_cost(), None);
-        (0..4).for_each(|_| lane.note_wait(40 * MS));
-        assert_eq!(lane.place(), Place::Cpu, "other steps or another size, so the CPU is tried again");
-    }
-
-    #[test]
-    fn a_pause_starts_the_trials_stretches_over() {
-        let mut s = Sim::new();
-        let t = s.frames(LATER, 4, 40 * MS);
-        (0..CPU_SEEN as u64).for_each(|i| s.w.note_cpu(30 * MS, t + i));
-        s.trial(35 * MS, t + TRIAL_EVERY);
-        s.trial(35 * MS, t + 2 * TRIAL_EVERY);
-        // Frames stop for less than the gap a missing trial is noticed after, and the stream says when they come again
-        let resumed = t + 2 * TRIAL_EVERY + 1_200 * MS;
-        s.w.resumed();
-        s.trial(35 * MS, resumed);
-        assert_eq!(s.place(), Place::Cpu, "the time paused says nothing of the card");
-        let mut t = resumed;
-        while s.place() == Place::Cpu {
-            t += TRIAL_EVERY;
-            s.trial(35 * MS, t);
+    fn balance_resets_the_evidence_after_a_pause_or_work_change() {
+        {
+            let b = Arc::new(Balance::free());
+            let lane = b.lane();
+            (0..4).for_each(|_| lane.note_wait(60 * MS));
+            (0..CPU_SEEN).for_each(|_| lane.note_cpu(55 * MS));
+            lane.with(|w| w.place = Place::Card);
+            (0..100).for_each(|_| lane.note_wait(40 * MS));
+            assert_eq!(lane.place(), Place::Card, "work changes: 55 ms on the CPU is no better than 40 ms on the card");
+            lane.work_changed();
+            assert_eq!(lane.cpu_cost(), None, "work changes");
+            (0..4).for_each(|_| lane.note_wait(40 * MS));
+            assert_eq!(lane.place(), Place::Cpu, "work changes: other steps or another size, so the CPU is tried again");
         }
-        assert_eq!(t - resumed, NO_WORSE_FOR);
-        // A longer gap is noticed without being told
-        let mut s = Sim::new();
-        let t = s.frames(LATER, 4, 40 * MS);
-        (0..CPU_SEEN as u64).for_each(|i| s.w.note_cpu(30 * MS, t + i));
-        s.trial(35 * MS, t + TRIAL_EVERY);
-        s.trial(35 * MS, t + 10_000 * MS);
-        assert_eq!(s.place(), Place::Cpu);
-    }
 
-    #[test]
-    fn a_pause_on_the_card_isnt_a_stay_that_worked() {
-        let mut s = Sim::new();
-        let mut t = s.frames(LATER, 4, 40 * MS);
-        while s.place() == Place::Cpu {
-            s.trial(2 * MS, t);
-            t += TRIAL_EVERY;
+        {
+            let mut s = Sim::new();
+            let t = s.frames(LATER, 4, 40 * MS);
+            (0..CPU_SEEN as u64).for_each(|i| s.w.note_cpu(30 * MS, t + i));
+            s.trial(35 * MS, t + TRIAL_EVERY);
+            s.trial(35 * MS, t + 2 * TRIAL_EVERY);
+            // Frames stop for less than the gap a missing trial is noticed after, and the stream says when they come again
+            let resumed = t + 2 * TRIAL_EVERY + 1_200 * MS;
+            s.w.resumed();
+            s.trial(35 * MS, resumed);
+            assert_eq!(s.place(), Place::Cpu, "CPU pause: the time paused says nothing of the card");
+            let mut t = resumed;
+            while s.place() == Place::Cpu {
+                t += TRIAL_EVERY;
+                s.trial(35 * MS, t);
+            }
+            assert_eq!(t - resumed, NO_WORSE_FOR, "CPU pause");
+            // A longer gap is noticed without being told
+            let mut s = Sim::new();
+            let t = s.frames(LATER, 4, 40 * MS);
+            (0..CPU_SEEN as u64).for_each(|i| s.w.note_cpu(30 * MS, t + i));
+            s.trial(35 * MS, t + TRIAL_EVERY);
+            s.trial(35 * MS, t + 10_000 * MS);
+            assert_eq!(s.place(), Place::Cpu, "CPU pause");
         }
-        let back = s.w.clear_for;
-        // Frames stop for a minute (a lost link) without anyone saying so
-        t = s.frames(t, 10, 3 * MS) + 60_000 * MS;
-        s.frames(t, 4, 40 * MS);
-        assert_eq!(s.w.clear_for, (back * 2).min(CLEAR_FOR_MOST), "a minute without frames isn't a minute on the card");
+
+        {
+            let mut s = Sim::new();
+            let mut t = s.frames(LATER, 4, 40 * MS);
+            while s.place() == Place::Cpu {
+                s.trial(2 * MS, t);
+                t += TRIAL_EVERY;
+            }
+            let back = s.w.clear_for;
+            // Frames stop for a minute (a lost link) without anyone saying so
+            t = s.frames(t, 10, 3 * MS) + 60_000 * MS;
+            s.frames(t, 4, 40 * MS);
+            assert_eq!(s.w.clear_for, (back * 2).min(CLEAR_FOR_MOST), "card pause: a minute without frames isn't a minute on the card");
+        }
     }
 
     #[test]

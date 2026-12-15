@@ -68,97 +68,105 @@ fn webcams_are_listed_by_name() {
 }
 
 #[test]
-fn a_webcam_plugged_in_joins_the_picker_and_one_pulled_out_leaves() {
-    let mut env = cams();
-    env.plugged.lock().unwrap().push(brio());
-    env.plugin.rescan(&mut env.host);
-    assert!(env.plugin.sources.contains_key("usb-brio"));
-    env.plugged.lock().unwrap().retain(|d| d.key != "usb-brio");
-    env.plugin.rescan(&mut env.host);
-    assert!(!env.plugin.sources.contains_key("usb-brio"));
-    assert!(env.host.calls.contains(&"remove_stream_source webcam:usb-brio".to_string()), "{:?}", env.host.calls);
+fn webcam_picker_updates_on_plug_remove_and_rename() {
+    {
+        let mut env = cams();
+        env.plugged.lock().unwrap().push(brio());
+        env.plugin.rescan(&mut env.host);
+        assert!(env.plugin.sources.contains_key("usb-brio"), "plug and remove");
+        env.plugged.lock().unwrap().retain(|d| d.key != "usb-brio");
+        env.plugin.rescan(&mut env.host);
+        assert!(!env.plugin.sources.contains_key("usb-brio"), "plug and remove");
+        assert!(env.host.calls.contains(&"remove_stream_source webcam:usb-brio".to_string()), "plug and remove: {:?}", env.host.calls);
+    }
+
+    {
+        let mut env = cams();
+        env.plugged.lock().unwrap().push(Device { key: "usb-c920-2".into(), name: "HD Pro Webcam C920 (2)".into(), location: "/dev/video4".into(), modes: modes() });
+        env.plugin.rescan(&mut env.host);
+        assert_eq!(env.plugin.sources["usb-c920-2"].name(), "HD Pro Webcam C920 (2)", "renamed webcam returns");
+    }
+
+    {
+        let mut env = cams();
+        env.plugged.lock().unwrap()[0].name = "HD Pro Webcam C920 (2)".into();
+        env.plugin.rescan(&mut env.host);
+        assert_eq!(env.plugin.sources["usb-c920"].name(), "HD Pro Webcam C920 (2)", "same key new name");
+        assert_eq!(env.host.calls.iter().filter(|c| *c == "add_stream_source webcam:usb-c920").count(), 2, "same key new name");
+    }
+
+    {
+        let mut env = cams();
+        env.plugin.scan = Box::new(|| Err("broken".into()));
+        env.plugin.rescan(&mut env.host);
+        assert!(env.plugin.sources.contains_key("usb-c920"), "failed rescan");
+    }
 }
 
 #[test]
-fn a_renamed_webcam_is_offered_again_under_its_new_name() {
-    let mut env = cams();
-    env.plugged.lock().unwrap().push(Device { key: "usb-c920-2".into(), name: "HD Pro Webcam C920 (2)".into(), location: "/dev/video4".into(), modes: modes() });
-    env.plugin.rescan(&mut env.host);
-    assert_eq!(env.plugin.sources["usb-c920-2"].name(), "HD Pro Webcam C920 (2)");
+fn unplugged_webcam_stream_recovers_or_leaves_when_stopped() {
+    {
+        let mut env = cams();
+        stream(&mut env, "usb-c920");
+        pick(&mut env, Some("usb-c920"));
+        env.plugged.lock().unwrap().clear();
+        env.plugin.rescan(&mut env.host);
+        assert!(env.plugin.sources.contains_key("usb-c920"), "replug active stream");
+        assert_eq!(status(&env), "Not plugged in", "replug active stream");
+        let src = env.plugin.sources["usb-c920"].clone();
+        assert!(src.open_feed().is_err(), "replug active stream");
+        env.plugged.lock().unwrap().push(c920());
+        env.plugin.rescan(&mut env.host);
+        assert!(env.plugin.shared.device("usb-c920").is_some(), "replug active stream");
+        assert!(!env.plugin.states.contains_key("usb-c920"), "replug active stream");
+    }
+
+    {
+        let mut env = cams();
+        stream(&mut env, "usb-c920");
+        env.plugged.lock().unwrap().clear();
+        env.plugin.rescan(&mut env.host);
+        env.host.streaming = false;
+        env.plugin.on_event(&mut env.host, &Event::StreamsChanged { count: 0 });
+        assert!(!env.plugin.sources.contains_key("usb-c920"), "stop while unplugged");
+    }
+
+    {
+        let env = cams();
+        let src = env.plugin.sources["usb-c920"].clone();
+        assert!(src.prepare(true), "unplugged before start");
+        env.plugin.shared.devices.lock().unwrap().clear();
+        assert!(!src.prepare(true), "unplugged before start");
+        let posted = env.host.take_posted();
+        assert!(posted.iter().any(|(t, _)| t == P_UNPLUGGED), "unplugged before start: {posted:?}");
+        let mut env = env;
+        env.plugin.on_event(&mut env.host, &Event::Posted { owner: NAME.into(), token: P_UNPLUGGED.into(), data: json!("HD Pro Webcam C920") });
+        assert!(env.host.calls.iter().any(|c| c == "show_issue start HD Pro Webcam C920 isn't plugged in"), "unplugged before start");
+    }
 }
 
 #[test]
-fn a_webcam_whose_name_changes_under_the_same_key_is_named_afresh() {
-    let mut env = cams();
-    env.plugged.lock().unwrap()[0].name = "HD Pro Webcam C920 (2)".into();
-    env.plugin.rescan(&mut env.host);
-    assert_eq!(env.plugin.sources["usb-c920"].name(), "HD Pro Webcam C920 (2)");
-    assert_eq!(env.host.calls.iter().filter(|c| *c == "add_stream_source webcam:usb-c920").count(), 2);
-}
+fn a_busy_webcam_reports_what_is_known_about_its_holder() {
+    {
+        let mut env = cams();
+        stream(&mut env, "usb-c920");
+        pick(&mut env, Some("usb-c920"));
+        report(&mut env, "usb-c920", "busy", "zoom");
+        let issue = &env.host.issues.iter().find(|(k, _)| k == "webcam:usb-c920").expect("a banner").1;
+        assert!(issue.title.contains("HD Pro Webcam C920") && issue.text.contains("zoom"), "known holder: {issue:?}");
+        assert_eq!(status(&env), "In use by zoom", "known holder");
+        report(&mut env, "usb-c920", "ok", "1280×720, MJPEG, 30 fps");
+        assert!(!env.host.issues.iter().any(|(k, _)| k == "webcam:usb-c920"), "known holder");
+        assert_eq!(status(&env), "1280×720, MJPEG, 30 fps", "known holder");
+    }
 
-#[test]
-fn a_streaming_webcam_that_is_unplugged_waits_for_it_and_carries_on() {
-    let mut env = cams();
-    stream(&mut env, "usb-c920");
-    pick(&mut env, Some("usb-c920"));
-    env.plugged.lock().unwrap().clear();
-    env.plugin.rescan(&mut env.host);
-    assert!(env.plugin.sources.contains_key("usb-c920"));
-    assert_eq!(status(&env), "Not plugged in");
-    let src = env.plugin.sources["usb-c920"].clone();
-    assert!(src.open_feed().is_err());
-    env.plugged.lock().unwrap().push(c920());
-    env.plugin.rescan(&mut env.host);
-    assert!(env.plugin.shared.device("usb-c920").is_some());
-    assert!(!env.plugin.states.contains_key("usb-c920"));
-}
-
-#[test]
-fn an_unplugged_webcam_leaves_once_its_stream_stops() {
-    let mut env = cams();
-    stream(&mut env, "usb-c920");
-    env.plugged.lock().unwrap().clear();
-    env.plugin.rescan(&mut env.host);
-    env.host.streaming = false;
-    env.plugin.on_event(&mut env.host, &Event::StreamsChanged { count: 0 });
-    assert!(!env.plugin.sources.contains_key("usb-c920"));
-}
-
-#[test]
-fn start_on_a_webcam_unplugged_since_it_was_picked_says_so() {
-    let env = cams();
-    let src = env.plugin.sources["usb-c920"].clone();
-    assert!(src.prepare(true));
-    env.plugin.shared.devices.lock().unwrap().clear();
-    assert!(!src.prepare(true));
-    let posted = env.host.take_posted();
-    assert!(posted.iter().any(|(t, _)| t == P_UNPLUGGED), "{posted:?}");
-    let mut env = env;
-    env.plugin.on_event(&mut env.host, &Event::Posted { owner: NAME.into(), token: P_UNPLUGGED.into(), data: json!("HD Pro Webcam C920") });
-    assert!(env.host.calls.iter().any(|c| c == "show_issue start HD Pro Webcam C920 isn't plugged in"));
-}
-
-#[test]
-fn a_busy_webcam_gets_a_banner_naming_the_app_until_it_opens() {
-    let mut env = cams();
-    stream(&mut env, "usb-c920");
-    pick(&mut env, Some("usb-c920"));
-    report(&mut env, "usb-c920", "busy", "zoom");
-    let issue = &env.host.issues.iter().find(|(k, _)| k == "webcam:usb-c920").expect("a banner").1;
-    assert!(issue.title.contains("HD Pro Webcam C920") && issue.text.contains("zoom"), "{issue:?}");
-    assert_eq!(status(&env), "In use by zoom");
-    report(&mut env, "usb-c920", "ok", "1280×720, MJPEG, 30 fps");
-    assert!(!env.host.issues.iter().any(|(k, _)| k == "webcam:usb-c920"));
-    assert_eq!(status(&env), "1280×720, MJPEG, 30 fps");
-}
-
-#[test]
-fn a_busy_webcam_without_a_known_app_still_says_what_to_do() {
-    let mut env = cams();
-    stream(&mut env, "usb-c920");
-    report(&mut env, "usb-c920", "busy", "");
-    let issue = &env.host.issues.iter().find(|(k, _)| k == "webcam:usb-c920").expect("a banner").1;
-    assert!(issue.text.contains("Another app"), "{issue:?}");
+    {
+        let mut env = cams();
+        stream(&mut env, "usb-c920");
+        report(&mut env, "usb-c920", "busy", "");
+        let issue = &env.host.issues.iter().find(|(k, _)| k == "webcam:usb-c920").expect("a banner").1;
+        assert!(issue.text.contains("Another app"), "unknown holder: {issue:?}");
+    }
 }
 
 #[test]
@@ -172,13 +180,36 @@ fn the_card_shows_only_while_a_webcam_is_picked() {
 }
 
 #[test]
-fn the_card_offers_the_cameras_sizes_and_the_rates_at_each() {
-    let mut env = cams();
-    pick(&mut env, Some("usb-c920"));
-    assert_eq!(env.plugin.props(false)["size-items"], json!(["Auto", "1920×1080", "1280×720", "640×480"]));
-    assert_eq!(env.plugin.fps_items().0, [60, 30, 5]);
-    env.plugin.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "size-picked".into(), args: vec![json!(3)] });
-    assert_eq!(env.plugin.fps_items().0, [30]);
+fn webcam_cards_respect_the_selected_cameras_mode_list() {
+    {
+        let mut env = cams();
+        pick(&mut env, Some("usb-c920"));
+        assert_eq!(env.plugin.props(false)["size-items"], json!(["Auto", "1920×1080", "1280×720", "640×480"]), "advertised sizes and rates");
+        assert_eq!(env.plugin.fps_items().0, [60, 30, 5], "advertised sizes and rates");
+        env.plugin.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "size-picked".into(), args: vec![json!(3)] });
+        assert_eq!(env.plugin.fps_items().0, [30], "advertised sizes and rates");
+    }
+
+    {
+        let mut env = cams();
+        env.plugin.set_config(&json!({"cameras": {"usb-c920": {"size": [800, 600], "fps": 30}}})).unwrap();
+        pick(&mut env, Some("usb-c920"));
+        let p = env.plugin.props(false);
+        assert_eq!(p["size-items"][p["size-current"].as_u64().unwrap() as usize], "800×600", "saved unlisted size");
+    }
+
+    {
+        let env = cams_with(vec![], Box::new(|_| None));
+        let bare = Device { key: "bare".into(), name: "Capture".into(), location: "0".into(), modes: vec![] };
+        assert_eq!(env.plugin.shared.choice(&bare), Some(Choice { fourcc: "RAW".into(), width: 1280, height: 720, fps: 30.0 }), "no modes advertised");
+    }
+
+    {
+        let (mut env, _backend) = card();
+        env.plugin.set_config(&json!({"cameras": {"cam": {"size": [4294967296u64, 720]}, "other": {"size": [0, 720]}}})).unwrap();
+        assert_eq!(env.plugin.shared.wanted("cam").0, None, "invalid dimensions");
+        assert_eq!(env.plugin.shared.wanted("other").0, None, "invalid dimensions");
+    }
 }
 
 #[test]
@@ -211,28 +242,12 @@ fn changing_a_streaming_webcams_settings_reopens_it() {
 }
 
 #[test]
-fn a_saved_size_the_camera_no_longer_offers_stays_shown() {
-    let mut env = cams();
-    env.plugin.set_config(&json!({"cameras": {"usb-c920": {"size": [800, 600], "fps": 30}}})).unwrap();
-    pick(&mut env, Some("usb-c920"));
-    let p = env.plugin.props(false);
-    assert_eq!(p["size-items"][p["size-current"].as_u64().unwrap() as usize], "800×600");
-}
-
-#[test]
 fn bad_config_is_ignored() {
     let mut env = cams();
     env.plugin.set_config(&json!({"cameras": {"usb-c920": {"size": "big", "fps": -3}, "5": {}, "x": "y"}})).unwrap();
     assert_eq!(env.plugin.shared.wanted("usb-c920"), (None, 30));
     env.plugin.set_config(&json!({"cameras": []})).unwrap();
     assert_eq!(env.plugin.get_config(), json!({"cameras": {}}));
-}
-
-#[test]
-fn a_camera_that_lists_no_modes_gets_what_was_picked() {
-    let env = cams_with(vec![], Box::new(|_| None));
-    let bare = Device { key: "bare".into(), name: "Capture".into(), location: "0".into(), modes: vec![] };
-    assert_eq!(env.plugin.shared.choice(&bare), Some(Choice { fourcc: "RAW".into(), width: 1280, height: 720, fps: 30.0 }));
 }
 
 #[test]
@@ -284,14 +299,6 @@ fn the_source_opens_a_feed_of_the_cameras_frames() {
     let (codec, mut feed) = src.open_feed().expect("a feed from the camera");
     assert_eq!(codec, telescope_core::media::Codec::Mjpeg);
     assert_eq!(feed.read().map(|p| p.data).unwrap(), [0xFF, 0xD8, 0xFF, 0xD9]);
-}
-
-#[test]
-fn a_failing_scan_keeps_what_was_found() {
-    let mut env = cams();
-    env.plugin.scan = Box::new(|| Err("broken".into()));
-    env.plugin.rescan(&mut env.host);
-    assert!(env.plugin.sources.contains_key("usb-c920"));
 }
 
 #[test]
@@ -590,64 +597,64 @@ fn picking_from_the_list_goes_straight_to_that_entry() {
 }
 
 #[test]
-fn a_held_arrow_steps_at_once_then_repeats_but_only_when_the_camera_is_ready() {
-    let (mut env, backend) = dslr_card();
-    ui(&mut env, "hold-down", vec![json!("dslr_aperture"), json!(1)]);
-    assert_eq!(backend.names(), [("dslr_aperture".to_string(), 5)], "one step as it goes down");
-    assert!(env.host.is_scheduled(T_HOLD));
-    // Nothing more through the first pause, so a click is one step
-    for _ in 0..8 {
+fn held_dslr_arrows_repeat_only_while_steps_are_possible() {
+    {
+        let (mut env, backend) = dslr_card();
+        ui(&mut env, "hold-down", vec![json!("dslr_aperture"), json!(1)]);
+        assert_eq!(backend.names(), [("dslr_aperture".to_string(), 5)], "initial and repeated step: one step as it goes down");
+        assert!(env.host.is_scheduled(T_HOLD), "initial and repeated step");
+        // Nothing more through the first pause, so a click is one step
+        for _ in 0..8 {
+            tick(&mut env);
+        }
+        assert_eq!(backend.names().len(), 1, "initial and repeated step");
+        // The first repeat, and the camera still busy for the ones after
+        backend.working(true);
+        for _ in 0..30 {
+            tick(&mut env);
+        }
+        assert_eq!(backend.names().len(), 1, "initial and repeated step: no backlog on a camera that is still working: {:?}", backend.names());
+        backend.working(false);
         tick(&mut env);
+        assert_eq!(backend.names().len(), 2, "initial and repeated step");
+        for _ in 0..4 {
+            tick(&mut env);
+        }
+        assert_eq!(backend.value("dslr_aperture"), 5 + backend.names().len() as i64 - 1, "initial and repeated step");
+        ui(&mut env, "hold-up", vec![]);
+        let before = backend.names().len();
+        for _ in 0..20 {
+            tick(&mut env);
+        }
+        assert_eq!(backend.names().len(), before, "initial and repeated step: let go, so nothing more");
+        assert!(!env.host.is_scheduled(T_HOLD), "initial and repeated step");
     }
-    assert_eq!(backend.names().len(), 1);
-    // The first repeat, and the camera still busy for the ones after
-    backend.working(true);
-    for _ in 0..30 {
-        tick(&mut env);
-    }
-    assert_eq!(backend.names().len(), 1, "no backlog on a camera that is still working: {:?}", backend.names());
-    backend.working(false);
-    tick(&mut env);
-    assert_eq!(backend.names().len(), 2);
-    for _ in 0..4 {
-        tick(&mut env);
-    }
-    assert_eq!(backend.value("dslr_aperture"), 5 + backend.names().len() as i64 - 1);
-    ui(&mut env, "hold-up", vec![]);
-    let before = backend.names().len();
-    for _ in 0..20 {
-        tick(&mut env);
-    }
-    assert_eq!(backend.names().len(), before, "let go, so nothing more");
-    assert!(!env.host.is_scheduled(T_HOLD));
-}
 
-#[test]
-fn a_held_arrow_stops_at_the_end_of_its_list() {
-    let (mut env, backend) = dslr_card();
-    ui(&mut env, "hold-down", vec![json!("dslr_aperture"), json!(1)]);
-    for _ in 0..300 {
-        tick(&mut env);
+    {
+        let (mut env, backend) = dslr_card();
+        ui(&mut env, "hold-down", vec![json!("dslr_aperture"), json!(1)]);
+        for _ in 0..300 {
+            tick(&mut env);
+        }
+        assert_eq!(backend.value("dslr_aperture"), 16, "end of choice list: f/22 is the last");
+        assert!(!env.host.is_scheduled(T_HOLD), "end of choice list: nothing left to wait for");
     }
-    assert_eq!(backend.value("dslr_aperture"), 16, "f/22 is the last");
-    assert!(!env.host.is_scheduled(T_HOLD), "nothing left to wait for");
-}
 
-#[test]
-fn held_long_enough_exposure_jumps_a_whole_stop_at_a_time() {
-    let (mut env, backend) = dslr_card();
-    ui(&mut env, "hold-down", vec![json!("dslr_exposure_comp"), json!(1)]);
-    for _ in 0..27 {
+    {
+        let (mut env, backend) = dslr_card();
+        ui(&mut env, "hold-down", vec![json!("dslr_exposure_comp"), json!(1)]);
+        for _ in 0..27 {
+            tick(&mut env);
+        }
+        let thirds = backend.value("dslr_exposure_comp");
+        assert!(thirds > 15 && thirds <= 15 + 12, "whole exposure stops: one third a step so far: {thirds}");
+        let at = backend.names().len();
         tick(&mut env);
+        tick(&mut env);
+        tick(&mut env);
+        let jumped: Vec<i64> = backend.names()[at..].iter().map(|(_, v)| *v).collect();
+        assert_eq!(jumped.first().map(|v| v - thirds), Some(3), "whole exposure stops: a stop is three thirds: {jumped:?}");
     }
-    let thirds = backend.value("dslr_exposure_comp");
-    assert!(thirds > 15 && thirds <= 15 + 12, "one third a step so far: {thirds}");
-    let at = backend.names().len();
-    tick(&mut env);
-    tick(&mut env);
-    tick(&mut env);
-    let jumped: Vec<i64> = backend.names()[at..].iter().map(|(_, v)| *v).collect();
-    assert_eq!(jumped.first().map(|v| v - thirds), Some(3), "a stop is three thirds: {jumped:?}");
 }
 
 /// What the jog sends for a handle `offset` of the way out.
@@ -656,82 +663,81 @@ fn jogged(offset: f64) -> i64 {
 }
 
 #[test]
-fn the_jog_steps_at_once_and_keeps_going_at_the_size_of_how_far_it_is_out_but_only_when_the_camera_is_ready() {
-    let (mut env, backend) = dslr_card();
-    ui(&mut env, "jog", vec![json!("dslr_focus"), json!(0.3)]);
-    assert_eq!(backend.names(), [("dslr_focus".to_string(), jogged(0.3))], "one step as the handle leaves the middle");
-    assert!(env.host.is_scheduled(T_JOG));
-    // The camera answers at once, so a step every other tick (0.1 s) at the size it was
-    for _ in 0..4 {
+fn focus_jog_repeats_at_camera_pace_until_the_handle_is_released() {
+    {
+        let (mut env, backend) = dslr_card();
+        ui(&mut env, "jog", vec![json!("dslr_focus"), json!(0.3)]);
+        assert_eq!(backend.names(), [("dslr_focus".to_string(), jogged(0.3))], "jog step size and timing: one step as the handle leaves the middle");
+        assert!(env.host.is_scheduled(T_JOG), "jog step size and timing");
+        // The camera answers at once, so a step every other tick (0.1 s) at the size it was
+        for _ in 0..4 {
+            jog_tick(&mut env);
+        }
+        let sent: Vec<i64> = backend.names().iter().map(|(_, v)| *v).collect();
+        assert_eq!(sent, vec![jogged(0.3); 3], "jog step size and timing");
+        // Pulled further out, the next step is bigger; the handle doesn't have to move for the steps to keep coming
+        ui(&mut env, "jog", vec![json!("dslr_focus"), json!(0.9)]);
+        for _ in 0..4 {
+            jog_tick(&mut env);
+        }
+        let sent: Vec<i64> = backend.names().iter().map(|(_, v)| *v).collect();
+        assert!(sent[3..].iter().all(|v| *v == jogged(0.9)) && sent.len() == 5, "jog step size and timing: {sent:?}");
+        assert!(jogged(0.9) > jogged(0.3), "jog step size and timing: further out is a bigger step");
+        // And the other way is a step toward Near
+        ui(&mut env, "jog", vec![json!("dslr_focus"), json!(-0.9)]);
         jog_tick(&mut env);
-    }
-    let sent: Vec<i64> = backend.names().iter().map(|(_, v)| *v).collect();
-    assert_eq!(sent, vec![jogged(0.3); 3]);
-    // Pulled further out, the next step is bigger; the handle doesn't have to move for the steps to keep coming
-    ui(&mut env, "jog", vec![json!("dslr_focus"), json!(0.9)]);
-    for _ in 0..4 {
         jog_tick(&mut env);
+        assert_eq!(backend.names().last().map(|(_, v)| *v), Some(-jogged(0.9)), "jog step size and timing");
     }
-    let sent: Vec<i64> = backend.names().iter().map(|(_, v)| *v).collect();
-    assert!(sent[3..].iter().all(|v| *v == jogged(0.9)) && sent.len() == 5, "{sent:?}");
-    assert!(jogged(0.9) > jogged(0.3), "further out is a bigger step");
-    // And the other way is a step toward Near
-    ui(&mut env, "jog", vec![json!("dslr_focus"), json!(-0.9)]);
-    jog_tick(&mut env);
-    jog_tick(&mut env);
-    assert_eq!(backend.names().last().map(|(_, v)| *v), Some(-jogged(0.9)));
-}
 
-#[test]
-fn a_jog_asks_for_nothing_inside_the_dead_zone_and_springing_back_stops_it() {
-    let (mut env, backend) = dslr_card();
-    ui(&mut env, "jog", vec![json!("dslr_focus"), json!(0.04)]);
-    assert!(backend.names().is_empty() && !env.host.is_scheduled(T_JOG), "a resting hand's wobble");
-    ui(&mut env, "jog", vec![json!("dslr_focus"), json!(1.0)]);
-    jog_tick(&mut env);
-    jog_tick(&mut env);
-    assert!(backend.names().len() >= 2);
-    // The handle sprang back to the middle: nothing more, and nothing left waiting
-    ui(&mut env, "jog", vec![json!("dslr_focus"), json!(0.0)]);
-    let before = backend.names().len();
-    for _ in 0..40 {
+    {
+        let (mut env, backend) = dslr_card();
+        ui(&mut env, "jog", vec![json!("dslr_focus"), json!(0.04)]);
+        assert!(backend.names().is_empty() && !env.host.is_scheduled(T_JOG), "dead zone and release: a resting hand's wobble");
+        ui(&mut env, "jog", vec![json!("dslr_focus"), json!(1.0)]);
         jog_tick(&mut env);
+        jog_tick(&mut env);
+        assert!(backend.names().len() >= 2, "dead zone and release");
+        // The handle sprang back to the middle: nothing more, and nothing left waiting
+        ui(&mut env, "jog", vec![json!("dslr_focus"), json!(0.0)]);
+        let before = backend.names().len();
+        for _ in 0..40 {
+            jog_tick(&mut env);
+        }
+        assert_eq!(backend.names().len(), before, "dead zone and release: let go, so nothing more");
+        assert!(!env.host.is_scheduled(T_JOG), "dead zone and release");
     }
-    assert_eq!(backend.names().len(), before, "let go, so nothing more");
-    assert!(!env.host.is_scheduled(T_JOG));
-}
 
-#[test]
-fn a_jog_held_out_on_a_slow_camera_gets_one_step_at_a_time_and_no_backlog() {
-    let (mut env, backend) = dslr_card();
-    ui(&mut env, "jog", vec![json!("dslr_focus"), json!(1.0)]);
-    // The first step goes at once, the camera then stays busy through a hundred ticks
-    backend.working(true);
-    for _ in 0..100 {
+    {
+        let (mut env, backend) = dslr_card();
+        ui(&mut env, "jog", vec![json!("dslr_focus"), json!(1.0)]);
+        // The first step goes at once, the camera then stays busy through a hundred ticks
+        backend.working(true);
+        for _ in 0..100 {
+            jog_tick(&mut env);
+        }
+        assert_eq!(backend.names().len(), 1, "busy camera: no steps stacked up behind a camera that is working: {:?}", backend.names());
+        backend.working(false);
         jog_tick(&mut env);
+        assert_eq!(backend.names().len(), 2, "busy camera: one the moment it is ready");
+        backend.working(true);
+        for _ in 0..20 {
+            jog_tick(&mut env);
+        }
+        assert_eq!(backend.names().len(), 2, "busy camera");
     }
-    assert_eq!(backend.names().len(), 1, "no steps stacked up behind a camera that is working: {:?}", backend.names());
-    backend.working(false);
-    jog_tick(&mut env);
-    assert_eq!(backend.names().len(), 2, "one the moment it is ready");
-    backend.working(true);
-    for _ in 0..20 {
-        jog_tick(&mut env);
-    }
-    assert_eq!(backend.names().len(), 2);
-}
 
-#[test]
-fn a_click_beside_the_jog_is_one_small_step_that_way_and_the_middle_button_is_autofocus() {
-    let (mut env, backend) = dslr_card();
-    ui(&mut env, "control-step", vec![json!("dslr_focus"), json!(-1)]);
-    ui(&mut env, "control-step", vec![json!("dslr_focus"), json!(1)]);
-    assert_eq!(backend.names(), [("dslr_focus".to_string(), 0), ("dslr_focus".to_string(), 2)], "Near and Far, the small step each");
-    assert!(!env.host.is_scheduled(T_JOG));
-    // Focus runs autofocus once, not stepping
-    backend.sets.lock().unwrap().clear();
-    ui(&mut env, "control-set", vec![json!("dslr_focus"), json!(1.0)]);
-    assert_eq!(backend.names(), [("dslr_focus".to_string(), 1)]);
+    {
+        let (mut env, backend) = dslr_card();
+        ui(&mut env, "control-step", vec![json!("dslr_focus"), json!(-1)]);
+        ui(&mut env, "control-step", vec![json!("dslr_focus"), json!(1)]);
+        assert_eq!(backend.names(), [("dslr_focus".to_string(), 0), ("dslr_focus".to_string(), 2)], "tap and autofocus: Near and Far, the small step each");
+        assert!(!env.host.is_scheduled(T_JOG), "tap and autofocus");
+        // Focus runs autofocus once, not stepping
+        backend.sets.lock().unwrap().clear();
+        ui(&mut env, "control-set", vec![json!("dslr_focus"), json!(1.0)]);
+        assert_eq!(backend.names(), [("dslr_focus".to_string(), 1)], "tap and autofocus");
+    }
 }
 
 #[test]
@@ -786,12 +792,62 @@ fn stepping_and_holding_send_no_new_tiles_that_would_rebuild_the_arrow_under_the
 }
 
 #[test]
-fn a_webcam_is_only_written_to_once_its_stream_opens_and_gets_anti_flicker_for_the_local_mains() {
-    let (mut env, backend) = card();
-    assert!(backend.sets.lock().unwrap().is_empty());
-    stream(&mut env, "cam");
-    report(&mut env, "cam", "ok", "1280×720, MJPEG, 30 fps");
-    assert_eq!(*backend.sets.lock().unwrap(), [("anti_flicker".to_string(), 1)]);
+fn webcam_controls_are_restored_only_when_the_camera_opens() {
+    {
+        let (mut env, backend) = card();
+        assert!(backend.sets.lock().unwrap().is_empty(), "stream open and anti-flicker");
+        stream(&mut env, "cam");
+        report(&mut env, "cam", "ok", "1280×720, MJPEG, 30 fps");
+        assert_eq!(*backend.sets.lock().unwrap(), [("anti_flicker".to_string(), 1)], "stream open and anti-flicker");
+    }
+
+    {
+        let (mut env, backend) = card();
+        set(&mut env, "exposure_auto", 0);
+        set(&mut env, "exposure_time", 166);
+        set(&mut env, "gain", 40);
+        assert_eq!(env.plugin.get_config()["cameras"]["cam"]["controls"], json!({"exposure_auto": 0, "exposure_time": 166, "gain": 40}), "per-camera settings");
+        backend.values.lock().unwrap().extend([("exposure_auto".to_string(), 1), ("exposure_time".into(), 250), ("gain".into(), 0)]);
+        backend.sets.lock().unwrap().clear();
+        stream(&mut env, "cam");
+        report(&mut env, "cam", "ok", "1280×720, MJPEG, 30 fps");
+        let sets = backend.sets.lock().unwrap().clone();
+        assert_eq!(sets[0], ("exposure_auto".to_string(), 0), "per-camera settings");
+        assert!(sets.contains(&("exposure_time".to_string(), 166)) && sets.contains(&("gain".to_string(), 40)), "per-camera settings");
+    }
+
+    {
+        let (mut env, backend) = card();
+        set(&mut env, "gain", 40);
+        stream(&mut env, "cam");
+        report(&mut env, "cam", "ok", "1280×720, MJPEG, 30 fps");
+        backend.values.lock().unwrap().insert("gain".into(), 0);
+        backend.sets.lock().unwrap().clear();
+        report(&mut env, "cam", "ok", "1280×720, MJPEG, 30 fps");
+        assert!(backend.sets.lock().unwrap().contains(&("gain".to_string(), 40)), "same control list on reopen");
+    }
+
+    {
+        let made: Arc<Mutex<Vec<Backend>>> = Arc::default();
+        let m = made.clone();
+        let mut env = cams_with(vec![cam()], Box::new(move |_| {
+            let b = Backend::new();
+            m.lock().unwrap().push(b.clone());
+            Some(Box::new(b) as Box<dyn Controls>)
+        }));
+        env.plugin.read_controls("cam");
+        stream(&mut env, "cam");
+        env.plugged.lock().unwrap().clear();
+        env.plugin.rescan(&mut env.host);
+        assert!(*made.lock().unwrap()[0].closed.lock().unwrap(), "replug handle");
+        env.plugged.lock().unwrap().push(cam());
+        env.plugin.rescan(&mut env.host);
+        env.plugin.read_controls("cam");
+        assert_eq!(made.lock().unwrap().len(), 2, "replug handle");
+        assert!(!*made.lock().unwrap()[1].closed.lock().unwrap(), "replug handle");
+        env.plugin.shutdown(&mut env.host);
+        assert!(*made.lock().unwrap()[1].closed.lock().unwrap(), "replug handle");
+    }
 }
 
 #[test]
@@ -802,34 +858,6 @@ fn the_card_shows_only_what_the_camera_offers_and_greys_manual_ones_under_auto()
     assert!(!row_enabled(&env, "exposure_time"));
     set(&mut env, "exposure_auto", 0);
     assert!(row_enabled(&env, "exposure_time"));
-}
-
-#[test]
-fn picked_settings_are_kept_per_camera_and_put_back_when_it_opens_again() {
-    let (mut env, backend) = card();
-    set(&mut env, "exposure_auto", 0);
-    set(&mut env, "exposure_time", 166);
-    set(&mut env, "gain", 40);
-    assert_eq!(env.plugin.get_config()["cameras"]["cam"]["controls"], json!({"exposure_auto": 0, "exposure_time": 166, "gain": 40}));
-    backend.values.lock().unwrap().extend([("exposure_auto".to_string(), 1), ("exposure_time".into(), 250), ("gain".into(), 0)]);
-    backend.sets.lock().unwrap().clear();
-    stream(&mut env, "cam");
-    report(&mut env, "cam", "ok", "1280×720, MJPEG, 30 fps");
-    let sets = backend.sets.lock().unwrap().clone();
-    assert_eq!(sets[0], ("exposure_auto".to_string(), 0));
-    assert!(sets.contains(&("exposure_time".to_string(), 166)) && sets.contains(&("gain".to_string(), 40)));
-}
-
-#[test]
-fn an_opening_that_reads_like_the_last_one_still_puts_the_settings_back() {
-    let (mut env, backend) = card();
-    set(&mut env, "gain", 40);
-    stream(&mut env, "cam");
-    report(&mut env, "cam", "ok", "1280×720, MJPEG, 30 fps");
-    backend.values.lock().unwrap().insert("gain".into(), 0);
-    backend.sets.lock().unwrap().clear();
-    report(&mut env, "cam", "ok", "1280×720, MJPEG, 30 fps");
-    assert!(backend.sets.lock().unwrap().contains(&("gain".to_string(), 40)));
 }
 
 #[test]
@@ -845,18 +873,19 @@ fn reset_puts_the_cameras_defaults_back_and_forgets_what_was_picked() {
 }
 
 #[test]
-fn saved_settings_that_arent_numbers_are_ignored() {
-    let (mut env, _backend) = card();
-    env.plugin.set_config(&json!({"cameras": {"cam": {"controls": {"gain": "lots", "zoom": 2, "3": 4.5}}}})).unwrap();
-    assert_eq!(env.plugin.get_config()["cameras"]["cam"]["controls"], json!({"zoom": 2}));
-}
+fn webcam_controls_reject_unreadable_or_non_numeric_values() {
+    {
+        let (mut env, _backend) = card();
+        env.plugin.set_config(&json!({"cameras": {"cam": {"controls": {"gain": "lots", "zoom": 2, "3": 4.5}}}})).unwrap();
+        assert_eq!(env.plugin.get_config()["cameras"]["cam"]["controls"], json!({"zoom": 2}), "non-numeric saved values");
+    }
 
-#[test]
-fn a_camera_whose_settings_cant_be_reached_shows_none() {
-    let mut env = cams_with(vec![cam()], Box::new(|_| None));
-    pick(&mut env, Some("cam"));
-    assert!(env.plugin.rows().is_empty());
-    assert_eq!(env.plugin.props(false)["has-controls"], false);
+    {
+        let mut env = cams_with(vec![cam()], Box::new(|_| None));
+        pick(&mut env, Some("cam"));
+        assert!(env.plugin.rows().is_empty(), "missing controls");
+        assert_eq!(env.plugin.props(false)["has-controls"], false, "missing controls");
+    }
 }
 
 #[test]
@@ -867,29 +896,6 @@ fn the_card_declares_everything_it_is_given() {
     for name in props.as_object().unwrap().keys().filter(|k| *k != "visible") {
         assert!(card.contains(&format!("> {name}")), "{name} isn't a property of the card");
     }
-}
-
-#[test]
-fn a_replugged_webcam_gets_a_fresh_handle_on_its_settings() {
-    let made: Arc<Mutex<Vec<Backend>>> = Arc::default();
-    let m = made.clone();
-    let mut env = cams_with(vec![cam()], Box::new(move |_| {
-        let b = Backend::new();
-        m.lock().unwrap().push(b.clone());
-        Some(Box::new(b) as Box<dyn Controls>)
-    }));
-    env.plugin.read_controls("cam");
-    stream(&mut env, "cam");
-    env.plugged.lock().unwrap().clear();
-    env.plugin.rescan(&mut env.host);
-    assert!(*made.lock().unwrap()[0].closed.lock().unwrap());
-    env.plugged.lock().unwrap().push(cam());
-    env.plugin.rescan(&mut env.host);
-    env.plugin.read_controls("cam");
-    assert_eq!(made.lock().unwrap().len(), 2);
-    assert!(!*made.lock().unwrap()[1].closed.lock().unwrap());
-    env.plugin.shutdown(&mut env.host);
-    assert!(*made.lock().unwrap()[1].closed.lock().unwrap());
 }
 
 #[test]
@@ -1374,88 +1380,78 @@ fn a_choice_the_camera_refuses_leaves_the_card_where_the_camera_is() {
 }
 
 #[test]
-fn webcams_ride_in_presets_and_a_preset_brings_back_the_picked_cameras_size_rate_and_pictures() {
-    assert!(WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), System { opener: Arc::new(|_, _| Err((false, String::new()))), users: Arc::new(|_| String::new()), exists: Arc::new(|_| true) }).info().in_presets);
-    let (mut env, backend) = card();
-    set(&mut env, "gain", 40);
-    env.plugin.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "size-picked".into(), args: vec![json!(2)] });
-    let saved = env.plugin.get_config();
-    let want = env.plugin.shared.choice(&cam());
-    // Everything moves on: another size, another gain, one more picture setting
-    env.plugin.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "size-picked".into(), args: vec![json!(0)] });
-    set(&mut env, "gain", 200);
-    set(&mut env, "anti_flicker", 0);
-    assert_ne!(env.plugin.shared.choice(&cam()), want);
-    env.plugin.apply_preset(&mut env.host, &saved).unwrap();
-    assert_eq!(env.plugin.shared.choice(&cam()), want);
-    assert_eq!(backend.v("gain"), 40);
-    assert_eq!(env.plugin.get_config()["cameras"]["cam"]["size"], saved["cameras"]["cam"]["size"]);
-    let _ = backend;
-}
+fn webcam_presets_restore_only_the_settings_they_contain() {
+    {
+        assert!(WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), System { opener: Arc::new(|_, _| Err((false, String::new()))), users: Arc::new(|_| String::new()), exists: Arc::new(|_| true) }).info().in_presets, "full round trip");
+        let (mut env, backend) = card();
+        set(&mut env, "gain", 40);
+        env.plugin.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "size-picked".into(), args: vec![json!(2)] });
+        let saved = env.plugin.get_config();
+        let want = env.plugin.shared.choice(&cam());
+        // Everything moves on: another size, another gain, one more picture setting
+        env.plugin.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "size-picked".into(), args: vec![json!(0)] });
+        set(&mut env, "gain", 200);
+        set(&mut env, "anti_flicker", 0);
+        assert_ne!(env.plugin.shared.choice(&cam()), want, "full round trip");
+        env.plugin.apply_preset(&mut env.host, &saved).unwrap();
+        assert_eq!(env.plugin.shared.choice(&cam()), want, "full round trip");
+        assert_eq!(backend.v("gain"), 40, "full round trip");
+        assert_eq!(env.plugin.get_config()["cameras"]["cam"]["size"], saved["cameras"]["cam"]["size"], "full round trip");
+        let _ = backend;
+    }
 
-#[test]
-fn a_preset_changes_only_what_it_says_and_keeps_picture_settings_for_a_camera_that_is_away() {
-    let (mut env, backend) = card();
-    set(&mut env, "gain", 40);
-    env.plugin.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "size-picked".into(), args: vec![json!(2)] });
-    let size = env.plugin.shared.choice(&cam());
-    // A preset that only has a rate leaves the size and the gain alone
-    env.plugin.apply_preset(&mut env.host, &json!({"cameras": {"cam": {"fps": 60}}})).unwrap();
-    assert_eq!(env.plugin.shared.wanted("cam").1, 60);
-    assert_eq!(env.plugin.shared.choice(&cam()).map(|c| (c.width, c.height)), size.map(|c| (c.width, c.height)));
-    assert_eq!(backend.v("gain"), 40);
-    // One that says Auto puts the size back to Auto
-    env.plugin.apply_preset(&mut env.host, &json!({"cameras": {"cam": {"size": null}}})).unwrap();
-    assert_eq!(env.plugin.shared.wanted("cam").0, None);
-    // With the camera unplugged the picture settings are kept, and no restart cancels the wait for it
-    env.plugged.lock().unwrap().clear();
-    env.plugin.rescan(&mut env.host);
-    stream(&mut env, "cam");
-    env.host.calls.clear();
-    env.plugin.apply_preset(&mut env.host, &json!({"cameras": {"cam": {"size": [1280, 720], "controls": {"gain": 90}}}})).unwrap();
-    assert!(!env.host.calls.contains(&"reconnect_stream".to_string()), "{:?}", env.host.calls);
-    let kept = env.plugin.get_config();
-    assert_eq!(kept["cameras"]["cam"]["controls"]["gain"], 90);
-}
+    {
+        let (mut env, backend) = card();
+        set(&mut env, "gain", 40);
+        env.plugin.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "size-picked".into(), args: vec![json!(2)] });
+        let size = env.plugin.shared.choice(&cam());
+        // A preset that only has a rate leaves the size and the gain alone
+        env.plugin.apply_preset(&mut env.host, &json!({"cameras": {"cam": {"fps": 60}}})).unwrap();
+        assert_eq!(env.plugin.shared.wanted("cam").1, 60, "partial preset and absent camera");
+        assert_eq!(env.plugin.shared.choice(&cam()).map(|c| (c.width, c.height)), size.map(|c| (c.width, c.height)), "partial preset and absent camera");
+        assert_eq!(backend.v("gain"), 40, "partial preset and absent camera");
+        // One that says Auto puts the size back to Auto
+        env.plugin.apply_preset(&mut env.host, &json!({"cameras": {"cam": {"size": null}}})).unwrap();
+        assert_eq!(env.plugin.shared.wanted("cam").0, None, "partial preset and absent camera");
+        // With the camera unplugged the picture settings are kept, and no restart cancels the wait for it
+        env.plugged.lock().unwrap().clear();
+        env.plugin.rescan(&mut env.host);
+        stream(&mut env, "cam");
+        env.host.calls.clear();
+        env.plugin.apply_preset(&mut env.host, &json!({"cameras": {"cam": {"size": [1280, 720], "controls": {"gain": 90}}}})).unwrap();
+        assert!(!env.host.calls.contains(&"reconnect_stream".to_string()), "partial preset and absent camera: {:?}", env.host.calls);
+        let kept = env.plugin.get_config();
+        assert_eq!(kept["cameras"]["cam"]["controls"]["gain"], 90, "partial preset and absent camera");
+    }
 
-#[test]
-fn a_manual_value_in_a_preset_is_not_sent_while_its_auto_setting_is_on() {
-    let (mut env, backend) = card();
-    // exposure_time is manual and exposure_auto is on in the preset: the time is kept but the camera isn't told, so auto stays on
-    env.plugin.apply_preset(&mut env.host, &json!({"cameras": {"cam": {"controls": {"exposure_auto": 1, "exposure_time": 100}}}})).unwrap();
-    assert_eq!(backend.v("exposure_auto"), 1);
-    assert!(!backend.sets.lock().unwrap().iter().any(|(n, _)| n == "exposure_time"));
-}
+    {
+        let (mut env, backend) = card();
+        // exposure_time is manual and exposure_auto is on in the preset: the time is kept but the camera isn't told, so auto stays on
+        env.plugin.apply_preset(&mut env.host, &json!({"cameras": {"cam": {"controls": {"exposure_auto": 1, "exposure_time": 100}}}})).unwrap();
+        assert_eq!(backend.v("exposure_auto"), 1, "manual value under auto");
+        assert!(!backend.sets.lock().unwrap().iter().any(|(n, _)| n == "exposure_time"), "manual value under auto");
+    }
 
-#[test]
-fn webcam_sizes_that_overflow_or_are_zero_are_ignored() {
-    let (mut env, _backend) = card();
-    env.plugin.set_config(&json!({"cameras": {"cam": {"size": [4294967296u64, 720]}, "other": {"size": [0, 720]}}})).unwrap();
-    assert_eq!(env.plugin.shared.wanted("cam").0, None);
-    assert_eq!(env.plugin.shared.wanted("other").0, None);
-}
+    {
+        let (mut env, _backend) = card();
+        env.plugged.lock().unwrap().push(brio());
+        env.plugin.rescan(&mut env.host);
+        pick(&mut env, Some("usb-brio"));
+        env.plugin.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "size-picked".into(), args: vec![json!(2)] });
+        pick(&mut env, Some("cam"));
+        let before = env.plugin.get_config();
+        // A preset that holds only the brio's settings, applied with the other camera picked, or one without any camera section
+        env.plugin.apply_preset(&mut env.host, &json!({"cameras": {"usb-brio": {"fps": 60}}})).unwrap();
+        env.plugin.apply_preset(&mut env.host, &json!({})).unwrap();
+        assert_eq!(env.plugin.get_config(), before, "other cameras and legacy presets");
+    }
 
-#[test]
-fn a_webcam_preset_leaves_the_other_cameras_alone_and_an_older_preset_changes_nothing() {
-    let (mut env, _backend) = card();
-    env.plugged.lock().unwrap().push(brio());
-    env.plugin.rescan(&mut env.host);
-    pick(&mut env, Some("usb-brio"));
-    env.plugin.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "size-picked".into(), args: vec![json!(2)] });
-    pick(&mut env, Some("cam"));
-    let before = env.plugin.get_config();
-    // A preset that holds only the brio's settings, applied with the other camera picked, or one without any camera section
-    env.plugin.apply_preset(&mut env.host, &json!({"cameras": {"usb-brio": {"fps": 60}}})).unwrap();
-    env.plugin.apply_preset(&mut env.host, &json!({})).unwrap();
-    assert_eq!(env.plugin.get_config(), before);
-}
-
-#[test]
-fn a_preset_that_changes_the_size_of_a_streaming_webcam_reopens_it() {
-    let (mut env, _backend) = card();
-    stream(&mut env, "cam");
-    env.plugin.apply_preset(&mut env.host, &json!({"cameras": {"cam": {"size": [1280, 720], "fps": 60}}})).unwrap();
-    assert!(env.host.calls.contains(&"reconnect_stream".to_string()));
+    {
+        let (mut env, _backend) = card();
+        stream(&mut env, "cam");
+        env.plugin.apply_preset(&mut env.host, &json!({"cameras": {"cam": {"size": [1280, 720], "fps": 60}}})).unwrap();
+        assert!(env.host.calls.contains(&"reconnect_stream".to_string()), "stream size change");
+    }
 }
 
 #[test]

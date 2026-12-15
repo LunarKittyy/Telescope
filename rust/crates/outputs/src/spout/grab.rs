@@ -141,46 +141,44 @@ mod tests {
     }
 
     #[test]
-    fn the_cpu_takes_the_bgra_way_and_the_card_is_never_asked() {
-        let balance = Balance::pinned_to(Place::Cpu);
-        let mut mock = Mock { wait: Some(Duration::from_millis(1)), ..Mock::default() };
-        let picture = grab(&balance, &mut mock).unwrap().unwrap();
-        assert_eq!((picture.fourcc, mock.bgra, mock.card), ("BGRA", 1, 0));
-        assert_eq!(balance.last_wait(), 0);
-    }
-
-    #[test]
-    fn the_card_gives_planes_and_its_wait_is_told_back() {
-        let balance = Balance::pinned_to(Place::Card);
-        let mut mock = Mock { wait: Some(Duration::from_micros(2500)), ..Mock::default() };
-        let picture = grab(&balance, &mut mock).unwrap().unwrap();
-        assert_eq!((picture.fourcc, mock.bgra, mock.card), (I420, 0, 1));
-        assert_eq!(balance.last_wait(), 2_500_000);
-    }
-
-    #[test]
-    fn a_frame_the_card_fell_back_on_comes_as_bgra_and_tells_no_wait() {
-        let balance = Balance::pinned_to(Place::Card);
-        let mut mock = Mock::default();
-        let picture = grab(&balance, &mut mock).unwrap().unwrap();
-        assert_eq!(picture.fourcc, "BGRA");
-        assert_eq!(balance.last_wait(), 0);
-    }
-
-    #[test]
-    fn a_sender_holding_its_texture_gives_nothing_either_way() {
-        for place in [Place::Cpu, Place::Card] {
-            let mut mock = Mock { busy: true, wait: Some(Duration::from_millis(9)), ..Mock::default() };
-            let balance = Balance::pinned_to(place);
-            assert!(grab(&balance, &mut mock).unwrap().is_none());
-            assert_eq!(balance.last_wait(), 0);
+    fn spout_grabs_follow_the_chosen_path_and_report_waits() {
+        {
+            let balance = Balance::pinned_to(Place::Cpu);
+            let mut mock = Mock { wait: Some(Duration::from_millis(1)), ..Mock::default() };
+            let picture = grab(&balance, &mut mock).unwrap().unwrap();
+            assert_eq!((picture.fourcc, mock.bgra, mock.card), ("BGRA", 1, 0), "CPU path");
+            assert_eq!(balance.last_wait(), 0, "CPU path");
         }
-    }
 
-    #[test]
-    fn an_error_from_the_reader_reaches_the_caller() {
-        let mut mock = Mock { fail: true, ..Mock::default() };
-        assert_eq!(grab(&Balance::pinned_to(Place::Card), &mut mock).unwrap_err(), "gone");
+        {
+            let balance = Balance::pinned_to(Place::Card);
+            let mut mock = Mock { wait: Some(Duration::from_micros(2500)), ..Mock::default() };
+            let picture = grab(&balance, &mut mock).unwrap().unwrap();
+            assert_eq!((picture.fourcc, mock.bgra, mock.card), (I420, 0, 1), "card path");
+            assert_eq!(balance.last_wait(), 2_500_000, "card path");
+        }
+
+        {
+            let balance = Balance::pinned_to(Place::Card);
+            let mut mock = Mock::default();
+            let picture = grab(&balance, &mut mock).unwrap().unwrap();
+            assert_eq!(picture.fourcc, "BGRA", "card fallback");
+            assert_eq!(balance.last_wait(), 0, "card fallback");
+        }
+
+        {
+            for place in [Place::Cpu, Place::Card] {
+                let mut mock = Mock { busy: true, wait: Some(Duration::from_millis(9)), ..Mock::default() };
+                let balance = Balance::pinned_to(place);
+                assert!(grab(&balance, &mut mock).unwrap().is_none(), "texture locked");
+                assert_eq!(balance.last_wait(), 0, "texture locked");
+            }
+        }
+
+        {
+            let mut mock = Mock { fail: true, ..Mock::default() };
+            assert_eq!(grab(&Balance::pinned_to(Place::Card), &mut mock).unwrap_err(), "gone", "reader error");
+        }
     }
 
     #[test]
@@ -207,76 +205,76 @@ mod tests {
     }
 
     #[test]
-    fn off_the_card_a_trial_runs_when_the_balance_asks_and_its_wait_is_told_back() {
-        let balance = off_the_card();
-        let mut mock = Mock { trial_wait: Some(Duration::from_millis(2)), ..Mock::default() };
-        let picture = grab(&balance, &mut mock).unwrap().unwrap();
-        assert_eq!((picture.fourcc, mock.trials, mock.bgra, mock.card), ("BGRA", 1, 1, 0));
-        assert_eq!(balance.last_wait(), 2_000_000);
-        // The next one isn't due yet, and the frames go on the BGRA way
-        grab(&balance, &mut mock).unwrap();
-        assert_eq!((mock.trials, mock.bgra), (1, 2));
-    }
-
-    #[test]
-    fn a_trial_that_couldnt_be_done_is_told_as_failed_so_the_next_can_go() {
-        let balance = off_the_card();
-        let mut mock = Mock::default();
-        grab(&balance, &mut mock).unwrap();
-        assert_eq!((mock.trials, balance.last_wait()), (1, u64::MAX));
-        std::thread::sleep(Duration::from_millis(520));
-        grab(&balance, &mut mock).unwrap();
-        assert_eq!(mock.trials, 2, "the failed one was ended, so the next could be asked");
-    }
-
-    #[test]
-    fn a_trial_that_panics_still_ends() {
-        struct Panics;
-        impl Grabber for Panics {
-            fn bgra(&mut self) -> Result<Option<Picture>, String> {
-                Ok(None)
-            }
-            fn card(&mut self) -> Result<Option<(Picture, Option<Duration>)>, String> {
-                Ok(None)
-            }
-            fn trial(&mut self) -> Option<Duration> {
-                panic!("boom")
-            }
+    fn spout_card_trials_finish_and_report_the_outcome_to_the_balance() {
+        {
+            let balance = off_the_card();
+            let mut mock = Mock { trial_wait: Some(Duration::from_millis(2)), ..Mock::default() };
+            let picture = grab(&balance, &mut mock).unwrap().unwrap();
+            assert_eq!((picture.fourcc, mock.trials, mock.bgra, mock.card), ("BGRA", 1, 1, 0), "complete trial with wait");
+            assert_eq!(balance.last_wait(), 2_000_000, "complete trial with wait");
+            // The next one isn't due yet, and the frames go on the BGRA way
+            grab(&balance, &mut mock).unwrap();
+            assert_eq!((mock.trials, mock.bgra), (1, 2), "complete trial with wait");
         }
-        let balance = off_the_card();
-        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| grab(&balance, &mut Panics))).is_err());
-        std::thread::sleep(Duration::from_millis(520));
-        assert!(balance.trial_due(), "the trial that panicked must not stay out");
+
+        {
+            let balance = off_the_card();
+            let mut mock = Mock::default();
+            grab(&balance, &mut mock).unwrap();
+            assert_eq!((mock.trials, balance.last_wait()), (1, u64::MAX), "failed trial");
+            std::thread::sleep(Duration::from_millis(520));
+            grab(&balance, &mut mock).unwrap();
+            assert_eq!(mock.trials, 2, "failed trial: the failed one was ended, so the next could be asked");
+        }
+
+        {
+            struct Panics;
+            impl Grabber for Panics {
+                fn bgra(&mut self) -> Result<Option<Picture>, String> {
+                    Ok(None)
+                }
+                fn card(&mut self) -> Result<Option<(Picture, Option<Duration>)>, String> {
+                    Ok(None)
+                }
+                fn trial(&mut self) -> Option<Duration> {
+                    panic!("boom")
+                }
+            }
+            let balance = off_the_card();
+            assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| grab(&balance, &mut Panics))).is_err(), "panicking trial");
+            std::thread::sleep(Duration::from_millis(520));
+            assert!(balance.trial_due(), "panicking trial: the trial that panicked must not stay out");
+        }
+
+        {
+            let mut mock = Mock { wait: Some(Duration::from_millis(1)), trial_wait: Some(Duration::from_millis(1)), ..Mock::default() };
+            grab(&Balance::free(), &mut mock).unwrap();
+            grab(&Balance::pinned_to(Place::Cpu), &mut mock).unwrap();
+            assert_eq!(mock.trials, 0, "not eligible for trial");
+        }
     }
 
     #[test]
-    fn on_the_card_or_pinned_no_trial_runs() {
-        let mut mock = Mock { wait: Some(Duration::from_millis(1)), trial_wait: Some(Duration::from_millis(1)), ..Mock::default() };
-        grab(&Balance::free(), &mut mock).unwrap();
-        grab(&Balance::pinned_to(Place::Cpu), &mut mock).unwrap();
-        assert_eq!(mock.trials, 0);
-    }
+    fn spout_conversion_failures_have_a_limited_lifetime_across_readers() {
+        {
+            let troubles = Troubles::default();
+            let now = Instant::now();
+            assert_eq!(troubles.fails("Cam", now), 0, "new reader and recovered frame");
+            assert_eq!((troubles.failed("Cam", now), troubles.failed("Cam", now)), (1, 2), "new reader and recovered frame");
+            assert_eq!((troubles.fails("Cam", now), troubles.fails("Other", now)), (2, 0), "new reader and recovered frame");
+            troubles.worked("Cam");
+            assert_eq!(troubles.fails("Cam", now), 0, "new reader and recovered frame");
+        }
 
-    #[test]
-    fn a_failure_is_remembered_beyond_a_reader_and_a_good_frame_ends_the_run() {
-        let troubles = Troubles::default();
-        let now = Instant::now();
-        assert_eq!(troubles.fails("Cam", now), 0);
-        assert_eq!((troubles.failed("Cam", now), troubles.failed("Cam", now)), (1, 2));
-        assert_eq!((troubles.fails("Cam", now), troubles.fails("Other", now)), (2, 0));
-        troubles.worked("Cam");
-        assert_eq!(troubles.fails("Cam", now), 0);
-    }
-
-    #[test]
-    fn a_failure_is_forgotten_after_a_while() {
-        let troubles = Troubles::default();
-        let now = Instant::now();
-        troubles.failed("Cam", now);
-        troubles.failed("Cam", now);
-        assert_eq!(troubles.fails("Cam", now + TROUBLE_KEPT - Duration::from_secs(1)), 2);
-        assert_eq!(troubles.fails("Cam", now + TROUBLE_KEPT), 0);
-        assert_eq!(troubles.failed("Cam", now + TROUBLE_KEPT), 1, "a new run starts over");
+        {
+            let troubles = Troubles::default();
+            let now = Instant::now();
+            troubles.failed("Cam", now);
+            troubles.failed("Cam", now);
+            assert_eq!(troubles.fails("Cam", now + TROUBLE_KEPT - Duration::from_secs(1)), 2, "elapsed expiry");
+            assert_eq!(troubles.fails("Cam", now + TROUBLE_KEPT), 0, "elapsed expiry");
+            assert_eq!(troubles.failed("Cam", now + TROUBLE_KEPT), 1, "elapsed expiry: a new run starts over");
+        }
     }
 
     #[test]

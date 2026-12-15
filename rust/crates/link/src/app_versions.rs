@@ -50,53 +50,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn same_release() {
-        assert_eq!(compare("3.6.0", "3.6.0"), None);
-    }
-
-    #[test]
-    fn older_phone() {
-        assert_eq!(compare("3.9.0", "3.10.0"), Some(Difference::PhoneOlder));
-        assert_eq!(compare("3.6.0", "3.6.1"), Some(Difference::PhoneOlder));
-    }
-
-    #[test]
-    fn older_desktop() {
-        assert_eq!(compare("4.0.0", "3.10.0"), Some(Difference::DesktopOlder));
-    }
-
-    #[test]
-    fn nightlies_compare_build_numbers_in_both_formats() {
-        assert_eq!(compare("3.6.0-nightly.123", "3.6.0 nightly 123"), None);
-        assert_eq!(compare("3.5.0-nightly.123", "3.6.0 nightly 123"), None);
-        assert_eq!(compare("3.6.0-nightly.99", "3.6.0 nightly 123"), Some(Difference::PhoneOlder));
-        assert_eq!(compare("3.6.0-nightly.124", "3.6.0 nightly 123"), Some(Difference::DesktopOlder));
-        assert_eq!(compare("3.6.0-nightly.124", "3.6.0-nightly.123"), Some(Difference::DesktopOlder));
-    }
-
-    #[test]
-    fn release_and_nightly_only_differ() {
-        assert_eq!(compare("3.6.0", "3.6.0 nightly 123"), Some(Difference::Different));
-        assert_eq!(compare("3.6.0-nightly.123", "3.6.0"), Some(Difference::Different));
-    }
-
-    #[test]
-    fn empty_phone_version_has_no_notice() {
-        assert_eq!(compare("", "3.6.0"), None);
-        assert_eq!(compare("  ", "3.6.0 nightly 123"), None);
-    }
-
-    #[test]
-    fn dev_builds_have_no_notice() {
-        assert_eq!(compare("3.6.0-dev.1", "3.6.0 dev"), None);
-        assert_eq!(compare("3.6.0-nightly.123", "3.6.0 dev"), None);
-        assert_eq!(compare("3.5.0-dev.1", "3.6.0"), None);
-    }
-
-    #[test]
-    fn unknown_formats_only_differ() {
-        assert_eq!(compare("3.6.0-nightly.bad", "3.6.0 nightly 123"), Some(Difference::Different));
-        assert_eq!(compare("unknown", "unknown"), None);
-        assert_eq!(compare("3.6.0", ""), None);
+    fn compares_releases_nightlies_and_unrecognised_versions() {
+        use Difference::*;
+        for (phone, desktop, expected) in [
+            ("3.6.0", "3.6.0", None),
+            ("3.9.0", "3.10.0", Some(PhoneOlder)),
+            ("3.6.0", "3.6.1", Some(PhoneOlder)),
+            ("4.0.0", "3.10.0", Some(DesktopOlder)),
+            ("3.6.0-nightly.123", "3.6.0 nightly 123", None),
+            ("3.5.0-nightly.123", "3.6.0 nightly 123", None),
+            ("3.6.0-nightly.99", "3.6.0 nightly 123", Some(PhoneOlder)),
+            ("3.6.0-nightly.124", "3.6.0 nightly 123", Some(DesktopOlder)),
+            ("3.6.0-nightly.124", "3.6.0-nightly.123", Some(DesktopOlder)),
+            ("3.6.0", "3.6.0 nightly 123", Some(Different)),
+            ("3.6.0-nightly.123", "3.6.0", Some(Different)),
+            ("", "3.6.0", None),
+            ("  ", "3.6.0 nightly 123", None),
+            ("3.6.0-dev.1", "3.6.0 dev", None),
+            ("3.6.0-nightly.123", "3.6.0 dev", None),
+            ("3.5.0-dev.1", "3.6.0", None),
+            ("3.6.0-nightly.bad", "3.6.0 nightly 123", Some(Different)),
+            ("unknown", "unknown", None),
+            ("3.6.0", "", None),
+        ] {
+            assert_eq!(compare(phone, desktop), expected, "phone {phone:?}, desktop {desktop:?}");
+        }
     }
 }

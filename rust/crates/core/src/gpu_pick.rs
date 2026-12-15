@@ -339,10 +339,35 @@ mod tests {
     }
 
     #[test]
-    fn the_window_tries_intel_vulkan_first_and_the_pipeline_tries_dx12_first_on_windows() {
-        let list = [intel(Api::Vulkan, 0, true), intel(Api::Dx12, 1, true), c(Api::Vulkan, Kind::Discrete, 2)];
-        assert_eq!(order(&list, Prefer::Unchanged, Role::Window), [0, 2, 1], "the Intel DX12 adapter stays behind every Vulkan one");
-        assert_eq!(order(&list, Prefer::Unchanged, Role::Pipeline), [1, 2, 0], "card sharing of decoded pictures needs DX12");
+    fn windows_api_ranking_keeps_intel_on_the_right_api_for_each_role() {
+        {
+            let list = [intel(Api::Vulkan, 0, true), intel(Api::Dx12, 1, true), c(Api::Vulkan, Kind::Discrete, 2)];
+            assert_eq!(order(&list, Prefer::Unchanged, Role::Window), [0, 2, 1], "Windows Intel by role: the Intel DX12 adapter stays behind every Vulkan one");
+            assert_eq!(order(&list, Prefer::Unchanged, Role::Pipeline), [1, 2, 0], "Windows Intel by role: card sharing of decoded pictures needs DX12");
+        }
+
+        {
+            let list = [intel(Api::Dx12, 0, false), intel(Api::Vulkan, 1, false)];
+            assert_eq!(order_by(&list, Prefer::Unchanged, Role::Pipeline, false), [1, 0], "other vendors and systems");
+            let nvidia = |api, index| Candidate { api, kind: Kind::Discrete, index, vendor: 0x10de, device: 0x1c20, windows: true };
+            let cards = [nvidia(Api::Vulkan, 0), nvidia(Api::Dx12, 1)];
+            for role in [Role::Window, Role::Pipeline] {
+                assert_eq!(order_by(&cards, Prefer::Unchanged, role, false), [1, 0], "other vendors and systems");
+                assert_eq!(order_by(&cards, Prefer::Unchanged, role, true), [0, 1], "other vendors and systems: without the request Vulkan is first");
+            }
+        }
+
+        {
+            for vulkan_first in [false, true] {
+                for prefer in [Prefer::Unchanged, Prefer::HighPerformance, Prefer::PowerSaving] {
+                    let list = [intel(Api::Vulkan, 0, true), intel(Api::Dx12, 1, true)];
+                    assert_eq!(order_by(&list, prefer, Role::Window, vulkan_first)[0], 0, "driver order override: Intel's window stays on Vulkan");
+                    assert_eq!(order_by(&list, prefer, Role::Pipeline, vulkan_first)[0], 1, "driver order override: Intel's pipeline stays on DX12");
+                }
+            }
+            let linux = [c(Api::Dx12, Kind::Discrete, 0), c(Api::Vulkan, Kind::Discrete, 1)];
+            assert_eq!(order_by(&linux, Prefer::Unchanged, Role::Window, true), order_by(&linux, Prefer::Unchanged, Role::Window, false), "driver order override: nothing changes off Windows");
+        }
     }
 
     #[test]
@@ -354,115 +379,69 @@ mod tests {
     }
 
     #[test]
-    fn intel_elsewhere_keeps_vulkan_first_and_other_vendors_on_windows_go_dx12_first_only_when_asked_for_both_roles() {
-        let list = [intel(Api::Dx12, 0, false), intel(Api::Vulkan, 1, false)];
-        assert_eq!(order_by(&list, Prefer::Unchanged, Role::Pipeline, false), [1, 0]);
-        let nvidia = |api, index| Candidate { api, kind: Kind::Discrete, index, vendor: 0x10de, device: 0x1c20, windows: true };
-        let cards = [nvidia(Api::Vulkan, 0), nvidia(Api::Dx12, 1)];
-        for role in [Role::Window, Role::Pipeline] {
-            assert_eq!(order_by(&cards, Prefer::Unchanged, role, false), [1, 0]);
-            assert_eq!(order_by(&cards, Prefer::Unchanged, role, true), [0, 1], "without the request Vulkan is first");
-        }
-    }
-
-    #[test]
-    fn asking_for_dx12_first_never_moves_intel() {
-        for vulkan_first in [false, true] {
-            for prefer in [Prefer::Unchanged, Prefer::HighPerformance, Prefer::PowerSaving] {
-                let list = [intel(Api::Vulkan, 0, true), intel(Api::Dx12, 1, true)];
-                assert_eq!(order_by(&list, prefer, Role::Window, vulkan_first)[0], 0, "Intel's window stays on Vulkan");
-                assert_eq!(order_by(&list, prefer, Role::Pipeline, vulkan_first)[0], 1, "Intel's pipeline stays on DX12");
-            }
-        }
-        let linux = [c(Api::Dx12, Kind::Discrete, 0), c(Api::Vulkan, Kind::Discrete, 1)];
-        assert_eq!(order_by(&linux, Prefer::Unchanged, Role::Window, true), order_by(&linux, Prefer::Unchanged, Role::Window, false), "nothing changes off Windows");
-    }
-
-    #[test]
     fn only_a_saved_dx12_choice_asks_for_dx12_first() {
         assert!(dx12_first_for("dx12") && dx12_first_for(" dx12 "));
         assert!(!dx12_first_for("") && !dx12_first_for("vulkan") && !dx12_first_for("nonsense"));
     }
 
     #[test]
-    fn the_windows_card_goes_dx12_first_on_other_vendors_when_asked() {
-        let gtx = |api, index| Candidate { api, kind: Kind::Discrete, index, vendor: 0x10de, device: 0x1c20, windows: true };
-        let list = [gtx(Api::Vulkan, 0), intel(Api::Vulkan, 1, true), intel(Api::Dx12, 2, true), gtx(Api::Dx12, 3)];
-        assert_eq!(order_by(&list, Prefer::HighPerformance, Role::Window, false), [3, 0, 1, 2]);
-        assert_eq!(order_by(&list, Prefer::HighPerformance, Role::Pipeline, false), [3, 0, 2, 1]);
+    fn ranking_a_hybrid_windows_gpu_follows_user_preference_and_pipeline_role() {
+        use Prefer::*;
+        use Role::*;
+        let list = laptop();
+        for (prefer, vulkan_first, window, pipeline) in [
+            (HighPerformance, false, [3, 0, 1, 2], [3, 0, 2, 1]),
+            (HighPerformance, true, [0, 3, 1, 2], [0, 3, 2, 1]),
+            (PowerSaving, true, [1, 2, 0, 3], [2, 1, 0, 3]),
+            (Unchanged, true, [0, 1, 2, 3], [0, 2, 1, 3]),
+        ] {
+            assert_eq!(order_by(&list, prefer, Window, vulkan_first), window, "window {prefer:?}, Vulkan first {vulkan_first}");
+            assert_eq!(order_by(&list, prefer, Pipeline, vulkan_first), pipeline, "pipeline {prefer:?}, Vulkan first {vulkan_first}");
+        }
     }
 
     #[test]
-    fn a_driver_without_a_version_takes_it_from_the_same_card_on_another_api() {
+    fn driver_versions_are_only_borrowed_from_the_same_card() {
         let vulkan = info(0x8086, 0x591b, "Intel Corporation", "Intel driver");
         let dx12 = info(0x8086, 0x591b, "Intel", "31.0.101.2141");
         let other = info(0x8086, 0x1234, "Intel", "1.2.3.4");
-        assert_eq!(driver_text(&vulkan, &[vulkan.clone(), other, dx12.clone()]), "Intel Corporation 31.0.101.2141");
-        assert_eq!(driver_text(&vulkan, std::slice::from_ref(&vulkan)), "Intel Corporation Intel driver");
-        assert_eq!(driver_text(&dx12, &[vulkan, dx12.clone()]), "Intel 31.0.101.2141");
+        let different_vendor = info(0x10de, 0x591b, "NVIDIA", "546.33");
+        for (name, card, adapters, expected) in [
+            ("same card with DX12 version", &vulkan, vec![vulkan.clone(), other, dx12.clone()], "Intel Corporation 31.0.101.2141"),
+            ("only the Vulkan card", &vulkan, vec![vulkan.clone()], "Intel Corporation Intel driver"),
+            ("DX12 already has a version", &dx12, vec![vulkan.clone(), dx12.clone()], "Intel 31.0.101.2141"),
+            ("same device ID from another vendor", &vulkan, vec![vulkan.clone(), different_vendor], "Intel Corporation Intel driver"),
+        ] {
+            assert_eq!(driver_text(card, &adapters), expected, "{name}");
+        }
     }
 
     #[test]
-    fn another_vendors_version_is_not_borrowed() {
-        let own = info(0x8086, 0x591b, "Intel Corporation", "Intel driver");
-        let nvidia = info(0x10de, 0x591b, "NVIDIA", "546.33");
-        assert_eq!(driver_text(&own, &[own.clone(), nvidia]), "Intel Corporation Intel driver");
-    }
-
-    #[test]
-    fn real_gpus_come_before_software_and_odd_ones() {
-        let list = [c(Api::Vulkan, Kind::Cpu, 0), c(Api::Vulkan, Kind::Other, 1), c(Api::Vulkan, Kind::Virtual, 2), c(Api::Vulkan, Kind::Integrated, 3)];
-        assert_eq!(order(&list, Prefer::Unchanged, Role::Window), [3, 1, 2, 0]);
-    }
-
-    #[test]
-    fn the_drivers_order_among_real_gpus_stays() {
-        let list = [c(Api::Vulkan, Kind::Integrated, 0), c(Api::Vulkan, Kind::Discrete, 1)];
-        assert_eq!(order(&list, Prefer::Unchanged, Role::Window), [0, 1]);
-        let list = [c(Api::Vulkan, Kind::Discrete, 0), c(Api::Vulkan, Kind::Integrated, 1)];
-        assert_eq!(order(&list, Prefer::Unchanged, Role::Window), [0, 1]);
-    }
-
-    #[test]
-    fn vulkan_goes_before_dx12() {
-        let list = [c(Api::Dx12, Kind::Integrated, 0), c(Api::Dx12, Kind::Discrete, 1), c(Api::Vulkan, Kind::Discrete, 2)];
-        assert_eq!(order(&list, Prefer::Unchanged, Role::Window), [2, 0, 1]);
-    }
-
-    #[test]
-    fn a_real_vulkan_gpu_beats_a_dx12_software_adapter() {
-        let list = [c(Api::Dx12, Kind::Cpu, 0), c(Api::Vulkan, Kind::Integrated, 1)];
-        assert_eq!(order(&list, Prefer::Unchanged, Role::Window), [1, 0]);
+    fn adapter_order_keeps_renderable_cards_first() {
+        use Api::{Dx12, Vulkan};
+        use Kind::*;
+        use Prefer::*;
+        let cases = [
+            ("hardware before software and other adapters", [(Vulkan, Cpu), (Vulkan, Other), (Vulkan, Virtual), (Vulkan, Integrated)].as_slice(), [3, 1, 2, 0].as_slice()),
+            ("integrated first in driver order", &[(Vulkan, Integrated), (Vulkan, Discrete)], &[0, 1]),
+            ("discrete first in driver order", &[(Vulkan, Discrete), (Vulkan, Integrated)], &[0, 1]),
+            ("Vulkan before DX12", &[(Dx12, Integrated), (Dx12, Discrete), (Vulkan, Discrete)], &[2, 0, 1]),
+            ("Vulkan hardware before DX12 software", &[(Dx12, Cpu), (Vulkan, Integrated)], &[1, 0]),
+            ("no adapters", &[], &[]),
+        ];
+        for (name, adapters, expected) in cases {
+            let list: Vec<_> = adapters.iter().enumerate().map(|(i, &(api, kind))| c(api, kind, i)).collect();
+            assert_eq!(order(&list, Unchanged, Role::Window), expected, "{name}");
+        }
+        let software = [c(Vulkan, Cpu, 0), c(Vulkan, Integrated, 1), c(Vulkan, Discrete, 2)];
+        for (prefer, expected) in [(HighPerformance, [2, 1, 0]), (PowerSaving, [1, 2, 0])] {
+            assert_eq!(order_by(&software, prefer, Role::Window, true), expected, "software stays last under {prefer:?}");
+        }
     }
 
     fn laptop() -> [Candidate; 4] {
         let gtx = |api, index| Candidate { api, kind: Kind::Discrete, index, vendor: 0x10de, device: 0x1c20, windows: true };
         [gtx(Api::Vulkan, 0), intel(Api::Vulkan, 1, true), intel(Api::Dx12, 2, true), gtx(Api::Dx12, 3)]
-    }
-
-    #[test]
-    fn high_performance_puts_the_discrete_card_before_intel() {
-        assert_eq!(order_by(&laptop(), Prefer::HighPerformance, Role::Window, true), [0, 3, 1, 2]);
-        assert_eq!(order_by(&laptop(), Prefer::HighPerformance, Role::Pipeline, true), [0, 3, 2, 1]);
-    }
-
-    #[test]
-    fn power_saving_puts_intel_before_the_discrete_card() {
-        assert_eq!(order_by(&laptop(), Prefer::PowerSaving, Role::Window, true), [1, 2, 0, 3]);
-        assert_eq!(order_by(&laptop(), Prefer::PowerSaving, Role::Pipeline, true), [2, 1, 0, 3]);
-    }
-
-    #[test]
-    fn unchanged_keeps_the_old_order() {
-        assert_eq!(order_by(&laptop(), Prefer::Unchanged, Role::Window, true), [0, 1, 2, 3]);
-        assert_eq!(order_by(&laptop(), Prefer::Unchanged, Role::Pipeline, true), [0, 2, 1, 3]);
-    }
-
-    #[test]
-    fn a_preference_still_keeps_software_cards_last() {
-        let list = [c(Api::Vulkan, Kind::Cpu, 0), c(Api::Vulkan, Kind::Integrated, 1), c(Api::Vulkan, Kind::Discrete, 2)];
-        assert_eq!(order_by(&list, Prefer::HighPerformance, Role::Window, true), [2, 1, 0]);
-        assert_eq!(order_by(&list, Prefer::PowerSaving, Role::Window, true), [1, 2, 0]);
     }
 
     #[test]
@@ -475,39 +454,46 @@ mod tests {
     }
 
     #[test]
-    fn a_chosen_card_goes_first_and_keeps_its_own_order() {
-        let ordered = order_by(&laptop(), Prefer::HighPerformance, Role::Window, true);
-        assert_eq!(ordered, [0, 3, 1, 2]);
-        assert_eq!(with_choice(ordered.clone(), &laptop(), "8086:591b"), [1, 2, 0, 3], "both Intel adapters first, Vulkan before DX12");
-        assert_eq!(with_choice(ordered.clone(), &laptop(), "10DE:1C20"), ordered);
-    }
+    fn selected_adapter_groups_keep_their_per_role_api_order() {
+        {
+            let ordered = order_by(&laptop(), Prefer::HighPerformance, Role::Window, true);
+            assert_eq!(ordered, [0, 3, 1, 2], "window picks a card");
+            assert_eq!(with_choice(ordered.clone(), &laptop(), "8086:591b"), [1, 2, 0, 3], "window picks a card: both Intel adapters first, Vulkan before DX12");
+            assert_eq!(with_choice(ordered.clone(), &laptop(), "10DE:1C20"), ordered, "window picks a card");
+        }
 
-    #[test]
-    fn a_chosen_intel_card_keeps_dx12_first_for_the_pipeline() {
-        let ordered = order_by(&laptop(), Prefer::HighPerformance, Role::Pipeline, true);
-        assert_eq!(with_choice(ordered, &laptop(), "8086:591b"), [2, 1, 0, 3]);
-    }
+        {
+            let ordered = order_by(&laptop(), Prefer::HighPerformance, Role::Pipeline, true);
+            assert_eq!(with_choice(ordered, &laptop(), "8086:591b"), [2, 1, 0, 3], "pipeline picks Intel");
+        }
 
-    #[test]
-    fn the_pipeline_follows_the_windows_card_between_two_discrete_cards() {
-        let card = |api, index, vendor| Candidate { api, kind: Kind::Discrete, index, vendor, device: 0x1, windows: true };
-        let list = [card(Api::Vulkan, 0, VENDOR_INTEL), card(Api::Vulkan, 1, 0x10de), card(Api::Dx12, 2, VENDOR_INTEL), card(Api::Dx12, 3, 0x10de)];
-        let ordered = order_by(&list, Prefer::HighPerformance, Role::Pipeline, true);
-        assert_eq!(ordered, [1, 2, 0, 3], "alone, the other vendor's Vulkan adapter sorts before Intel's DX12 one");
-        assert_eq!(with_choice(ordered, &list, &card_id(VENDOR_INTEL, 0x1)), [2, 0, 1, 3], "the window's card goes first");
-    }
+        {
+            let card = |api, index, vendor| Candidate { api, kind: Kind::Discrete, index, vendor, device: 0x1, windows: true };
+            let list = [card(Api::Vulkan, 0, VENDOR_INTEL), card(Api::Vulkan, 1, 0x10de), card(Api::Dx12, 2, VENDOR_INTEL), card(Api::Dx12, 3, 0x10de)];
+            let ordered = order_by(&list, Prefer::HighPerformance, Role::Pipeline, true);
+            assert_eq!(ordered, [1, 2, 0, 3], "pipeline follows the window: alone, the other vendor's Vulkan adapter sorts before Intel's DX12 one");
+            assert_eq!(with_choice(ordered, &list, &card_id(VENDOR_INTEL, 0x1)), [2, 0, 1, 3], "pipeline follows the window: the window's card goes first");
+        }
 
-    #[test]
-    fn automatic_and_a_missing_card_change_nothing() {
-        assert_eq!(with_choice(vec![3, 1], &laptop(), ""), [3, 1]);
-        assert_eq!(with_choice(vec![3, 1], &laptop(), "  "), [3, 1]);
-        assert_eq!(with_choice(vec![3, 1], &laptop(), "1234:5678"), [3, 1]);
-        assert!(chosen(&laptop(), "1234:5678").is_empty());
-    }
+        {
+            assert_eq!(with_choice(vec![3, 1], &laptop(), ""), [3, 1], "automatic and missing selections");
+            assert_eq!(with_choice(vec![3, 1], &laptop(), "  "), [3, 1], "automatic and missing selections");
+            assert_eq!(with_choice(vec![3, 1], &laptop(), "1234:5678"), [3, 1], "automatic and missing selections");
+            assert!(chosen(&laptop(), "1234:5678").is_empty(), "automatic and missing selections");
+        }
 
-    #[test]
-    fn a_chosen_card_matches_its_adapters_on_every_api() {
-        assert_eq!(chosen(&laptop(), "8086:591b"), [1, 2]);
+        {
+            assert_eq!(chosen(&laptop(), "8086:591b"), [1, 2], "all adapters on one device");
+        }
+
+        {
+            let list = laptop();
+            assert_eq!(move_to_front(vec![2, 0, 3], &list, 3), [0, 3, 2], "move a card by adapter index: the whole card moves, in its own order");
+            assert_eq!(move_to_front(vec![2, 0, 3], &list, 9), [2, 0, 3], "move a card by adapter index");
+            assert_eq!(move_to_front(vec![2, 1, 0, 3], &list, 1), [2, 1, 0, 3], "move a card by adapter index: picking Intel's Vulkan adapter keeps the pipeline's DX12 first");
+            let soft = [c(Api::Vulkan, Kind::Discrete, 0), c(Api::Vulkan, Kind::Cpu, 1)];
+            assert_eq!(move_to_front(vec![0, 1], &soft, 1), [0, 1], "move a card by adapter index: software never goes first");
+        }
     }
 
     #[test]
@@ -519,18 +505,5 @@ mod tests {
         assert_eq!(listed(), [Listed { id: "10de:1c20".into(), name: "GTX".into() }, Listed { id: "8086:591b".into(), name: "Intel (R)".into() }]);
     }
 
-    #[test]
-    fn one_adapter_can_be_moved_first() {
-        let list = laptop();
-        assert_eq!(move_to_front(vec![2, 0, 3], &list, 3), [0, 3, 2], "the whole card moves, in its own order");
-        assert_eq!(move_to_front(vec![2, 0, 3], &list, 9), [2, 0, 3]);
-        assert_eq!(move_to_front(vec![2, 1, 0, 3], &list, 1), [2, 1, 0, 3], "picking Intel's Vulkan adapter keeps the pipeline's DX12 first");
-        let soft = [c(Api::Vulkan, Kind::Discrete, 0), c(Api::Vulkan, Kind::Cpu, 1)];
-        assert_eq!(move_to_front(vec![0, 1], &soft, 1), [0, 1], "software never goes first");
-    }
 
-    #[test]
-    fn nothing_in_nothing_out() {
-        assert!(order(&[], Prefer::Unchanged, Role::Window).is_empty());
-    }
 }

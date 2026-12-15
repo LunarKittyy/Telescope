@@ -914,52 +914,52 @@ mod tests {
     }
 
     #[test]
-    fn a_line_that_never_ends_is_refused_by_size() {
-        let port = odd_peer(|conn| {
-            let _ = conn.write_all(b"HTTP/1.1 200 OK\r\nX-Long: ");
-            let chunk = [b'a'; 4096];
-            for _ in 0..64 {
-                if conn.write_all(&chunk).is_err() {
-                    break;
+    fn response_limits_apply_to_headers_and_chunk_sizes() {
+        {
+            let port = odd_peer(|conn| {
+                let _ = conn.write_all(b"HTTP/1.1 200 OK\r\nX-Long: ");
+                let chunk = [b'a'; 4096];
+                for _ in 0..64 {
+                    if conn.write_all(&chunk).is_err() {
+                        break;
+                    }
                 }
-            }
-        });
-        let started = Instant::now();
-        let err = PhoneAuth::new("t", "").open(Request::get(&format!("http://127.0.0.1:{port}/"), Duration::from_secs(30))).err().unwrap();
-        assert!(matches!(err, Error::Bad(_)), "{err}");
-        assert!(started.elapsed() < Duration::from_secs(5));
-    }
+            });
+            let started = Instant::now();
+            let err = PhoneAuth::new("t", "").open(Request::get(&format!("http://127.0.0.1:{port}/"), Duration::from_secs(30))).err().unwrap();
+            assert!(matches!(err, Error::Bad(_)), "oversized line: {err}");
+            assert!(started.elapsed() < Duration::from_secs(5), "oversized line");
+        }
 
-    #[test]
-    fn a_chunk_size_line_that_never_ends_is_refused_by_size() {
-        let port = odd_peer(|conn| {
-            let _ = conn.write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n");
-            let chunk = [b'a'; 4096];
-            for _ in 0..64 {
-                if conn.write_all(&chunk).is_err() {
-                    break;
+        {
+            let port = odd_peer(|conn| {
+                let _ = conn.write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n");
+                let chunk = [b'a'; 4096];
+                for _ in 0..64 {
+                    if conn.write_all(&chunk).is_err() {
+                        break;
+                    }
                 }
-            }
-        });
-        let mut resp = PhoneAuth::new("t", "").open(Request::get(&format!("http://127.0.0.1:{port}/"), Duration::from_secs(30))).unwrap();
-        let started = Instant::now();
-        let err = resp.read_capped(1024).err().unwrap();
-        assert!(err.to_string().contains("too long"), "{err}");
-        assert!(started.elapsed() < Duration::from_secs(5));
-    }
+            });
+            let mut resp = PhoneAuth::new("t", "").open(Request::get(&format!("http://127.0.0.1:{port}/"), Duration::from_secs(30))).unwrap();
+            let started = Instant::now();
+            let err = resp.read_capped(1024).err().unwrap();
+            assert!(err.to_string().contains("too long"), "oversized chunk size: {err}");
+            assert!(started.elapsed() < Duration::from_secs(5), "oversized chunk size");
+        }
 
-    #[test]
-    fn a_head_dribbled_forever_runs_out_of_time() {
-        let port = odd_peer(|conn| {
-            let _ = conn.write_all(b"HTTP/1.1 200 OK\r\nX: ");
-            while conn.write_all(b"a").is_ok() {
-                std::thread::sleep(Duration::from_millis(20));
-            }
-        });
-        let started = Instant::now();
-        let err = PhoneAuth::new("t", "").open(Request::get(&format!("http://127.0.0.1:{port}/"), Duration::from_millis(500))).err().unwrap();
-        assert!(matches!(&err, Error::Io(e) if e.kind() == io::ErrorKind::TimedOut), "{err}");
-        assert!(started.elapsed() < Duration::from_secs(3));
+        {
+            let port = odd_peer(|conn| {
+                let _ = conn.write_all(b"HTTP/1.1 200 OK\r\nX: ");
+                while conn.write_all(b"a").is_ok() {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+            });
+            let started = Instant::now();
+            let err = PhoneAuth::new("t", "").open(Request::get(&format!("http://127.0.0.1:{port}/"), Duration::from_millis(500))).err().unwrap();
+            assert!(matches!(&err, Error::Io(e) if e.kind() == io::ErrorKind::TimedOut), "slow response headers: {err}");
+            assert!(started.elapsed() < Duration::from_secs(3), "slow response headers");
+        }
     }
 
     #[test]

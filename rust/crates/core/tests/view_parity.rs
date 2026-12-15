@@ -39,7 +39,7 @@ fn geometry(row: &Value) -> Geometry {
 }
 
 #[test]
-fn the_zoom_is_split_between_phone_and_computer_as_python_does() {
+fn framing_matches_the_python_geometry_fixture() {
     let data = data();
     for row in data["splits"].as_array().unwrap() {
         let caps = caps_of(&data, row["caps"].as_str().unwrap());
@@ -60,11 +60,8 @@ fn the_zoom_is_split_between_phone_and_computer_as_python_does() {
             near(got, f(want), &what);
         }
     }
-}
 
-#[test]
-fn points_map_between_the_picture_as_shown_and_the_phone_as_python_does() {
-    for row in data()["points"].as_array().unwrap() {
+    for row in data["points"].as_array().unwrap() {
         let g = geometry(row);
         let (u, v) = pair(&row["at"]);
         let what = format!("{row}");
@@ -81,20 +78,16 @@ fn points_map_between_the_picture_as_shown_and_the_phone_as_python_does() {
         near(x, want.0, &what);
         near(y, want.1, &what);
     }
-}
 
-#[test]
-fn lens_boxes_zoom_steps_and_pans_match_python() {
-    let data = data();
     for row in data["lens_boxes"].as_array().unwrap() {
         let caps = caps_of(&data, row["caps"].as_str().unwrap());
         let (pan_x, pan_y) = pair(&row["pan"]);
         let g = Geometry { zoom: f(&row["zoom"]), pan_x, pan_y, rotation: row["rotation"].as_i64().map(|r| r as i32), ..Geometry::default() };
         let got = lens_boxes(caps.as_ref(), &g);
         let want = row["boxes"].as_array().unwrap();
-        assert_eq!(got.len(), want.len());
+        assert_eq!(got.len(), want.len(), "lens boxes for {row}");
         for ((label, x0, y0, x1, y1), want) in got.into_iter().zip(want) {
-            assert_eq!(label, want[0].as_str().unwrap());
+            assert_eq!(label, want[0].as_str().unwrap(), "lens box label for {row}");
             for (got, want) in [x0, y0, x1, y1].into_iter().zip(&want.as_array().unwrap()[1..]) {
                 near(got, f(want), &row.to_string());
             }
@@ -105,11 +98,11 @@ fn lens_boxes_zoom_steps_and_pans_match_python() {
     }
     for row in data["zoom_detent"].as_array().unwrap() {
         let marks: Vec<i32> = row[2].as_array().unwrap().iter().map(|m| m.as_i64().unwrap() as i32).collect();
-        assert_eq!(zoom_detent(row[0].as_i64().unwrap() as i32, row[1].as_i64().unwrap() as i32, &marks) as i64, row[3].as_i64().unwrap());
+        assert_eq!(zoom_detent(row[0].as_i64().unwrap() as i32, row[1].as_i64().unwrap() as i32, &marks) as i64, row[3].as_i64().unwrap(), "zoom detent for {row}");
     }
     for row in data["lens_step"].as_array().unwrap() {
-        assert_eq!(lens_step(f(&row[0])) as i64, row[1].as_i64().unwrap());
+        assert_eq!(lens_step(f(&row[0])) as i64, row[1].as_i64().unwrap(), "lens step for {row}");
     }
     let (x, y) = inverse_map(1.2, -0.1, 0.0, 0.0, &Geometry { zoom: 2.0, ..Geometry::default() });
-    assert_eq!((x, y), (f(&data["unknown_size"][0]), f(&data["unknown_size"][1])));
+    assert_eq!((x, y), (f(&data["unknown_size"][0]), f(&data["unknown_size"][1])), "inverse map without a known size");
 }

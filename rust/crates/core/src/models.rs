@@ -283,102 +283,88 @@ mod tests {
     }
 
     #[test]
-    fn camera_capabilities_from_dict_round_trips_all_fields() {
-        let cam = CameraCapabilities::from_value(&camera()).unwrap();
-        assert_eq!(cam.id, "0");
-        assert_eq!(cam.logical_id, None);
-        assert!(cam.has_ois);
-        assert_eq!(cam.iso_min, 50);
-        assert_eq!(cam.hw_level, "FULL");
-        assert_eq!((cam.shutter_max_ns, cam.ae_comp_min, cam.ae_comp_step), (1_000_000_000, -8, 0.167));
-    }
+    fn camera_capabilities_decodes_fields_and_optional_zoom_information() {
+        {
+            let cam = CameraCapabilities::from_value(&camera()).unwrap();
+            assert_eq!(cam.id, "0", "required fields");
+            assert_eq!(cam.logical_id, None, "required fields");
+            assert!(cam.has_ois, "required fields");
+            assert_eq!(cam.iso_min, 50, "required fields");
+            assert_eq!(cam.hw_level, "FULL", "required fields");
+            assert_eq!((cam.shutter_max_ns, cam.ae_comp_min, cam.ae_comp_step), (1_000_000_000, -8, 0.167), "required fields");
+        }
 
-    #[test]
-    fn camera_capabilities_rejects_missing_field() {
-        assert_eq!(CameraCapabilities::from_value(&without(camera(), "isoMin")), Err(PhoneStateError("camera entry: missing 'isoMin'".into())));
-    }
-
-    #[test]
-    fn camera_capabilities_rejects_wrong_type() {
-        let bad = with(camera(), json!({"isoMin": "50"})); // must be an int, not a string
-        assert_eq!(CameraCapabilities::from_value(&bad), Err(PhoneStateError("camera entry: 'isoMin' has wrong type (str)".into())));
-    }
-
-    #[test]
-    fn camera_capabilities_rejects_bool_where_int_expected() {
-        let bad = with(camera(), json!({"isoMin": true}));
-        assert_eq!(CameraCapabilities::from_value(&bad), Err(PhoneStateError("camera entry: 'isoMin' has wrong type (bool)".into())));
-        // And a whole number where a flag is expected is no flag either
-        assert!(CameraCapabilities::from_value(&with(camera(), json!({"current": 1}))).is_err());
-        // A float where an int is wanted
-        assert!(CameraCapabilities::from_value(&with(camera(), json!({"isoMax": 3200.0}))).is_err());
-    }
-
-    #[test]
-    fn camera_capabilities_reads_phone_zoom_fields_and_defaults_them() {
-        let cam = CameraCapabilities::from_value(&with(camera(), json!({"zoomRatioMax": 10.0, "cropZoomMax": 4, "freeformCrop": true, "lensZooms": [3.7]}))).unwrap();
-        assert_eq!((cam.zoom_ratio_max, cam.crop_zoom_max, cam.freeform_crop, cam.lens_zooms), (10.0, 4.0, true, vec![3.7]));
-        let old = CameraCapabilities::from_value(&camera()).unwrap(); // an older phone app
-        assert_eq!((old.zoom_ratio_max, old.crop_zoom_max, old.freeform_crop, old.lens_zooms), (1.0, 1.0, false, vec![]));
-        // A zero stands in for nothing, as Python's `or 1.0` has it
-        assert_eq!(CameraCapabilities::from_value(&with(camera(), json!({"zoomRatioMax": 0}))).unwrap().zoom_ratio_max, 1.0);
-        // The newer phone apps' flags are only true when they say true
-        let flags = CameraCapabilities::from_value(&with(camera(), json!({"supportsFocusPoint": true, "supportsMeterPoint": 1}))).unwrap();
-        assert_eq!((flags.supports_focus_point, flags.supports_meter_point), (true, false));
-    }
-
-    #[test]
-    fn camera_capabilities_rejects_lens_zooms_that_arent_numbers() {
-        assert!(CameraCapabilities::from_value(&with(camera(), json!({"lensZooms": ["3.7"]}))).is_err());
-        assert!(CameraCapabilities::from_value(&with(camera(), json!({"lensZooms": [true]}))).is_err());
-        assert!(CameraCapabilities::from_value(&with(camera(), json!({"logicalId": 3}))).is_err());
-    }
-
-    #[test]
-    fn phone_state_empty_dict_is_not_an_error() {
-        let decoded = PhoneState::from_value(&json!({})).unwrap();
-        assert!(decoded.is_empty());
-        assert_eq!(decoded, PhoneState::empty());
-        // null is no data either, and a payload that isn't an object is an error
-        assert_eq!(PhoneState::from_value(&Value::Null), Ok(PhoneState::empty()));
-        assert_eq!(PhoneState::from_value(&json!([1])), Err(PhoneStateError("state is not an object (list)".into())));
-    }
-
-    #[test]
-    fn phone_state_decodes_full_valid_payload() {
-        let decoded = PhoneState::from_value(&state()).unwrap();
-        assert!(!decoded.is_empty());
-        assert_eq!(decoded.cameras.len(), 1);
-        assert_eq!(decoded.cameras[0].id, "0");
-        assert_eq!(decoded.battery, Some(80));
-        assert_eq!(decoded.raw, state());
-    }
-
-    #[test]
-    fn phone_state_rejects_missing_required_field() {
-        for key in ["auto", "wb_manual", "battery", "focus_mode"] {
-            assert_eq!(PhoneState::from_value(&without(state(), key)), Err(PhoneStateError(format!("state: missing '{key}'"))), "{key}");
+        {
+            let cam = CameraCapabilities::from_value(&with(camera(), json!({"zoomRatioMax": 10.0, "cropZoomMax": 4, "freeformCrop": true, "lensZooms": [3.7]}))).unwrap();
+            assert_eq!((cam.zoom_ratio_max, cam.crop_zoom_max, cam.freeform_crop, cam.lens_zooms), (10.0, 4.0, true, vec![3.7]), "optional zoom and focus fields");
+            let old = CameraCapabilities::from_value(&camera()).unwrap(); // an older phone app
+            assert_eq!((old.zoom_ratio_max, old.crop_zoom_max, old.freeform_crop, old.lens_zooms), (1.0, 1.0, false, vec![]), "optional zoom and focus fields");
+            // A zero stands in for nothing, as Python's `or 1.0` has it
+            assert_eq!(CameraCapabilities::from_value(&with(camera(), json!({"zoomRatioMax": 0}))).unwrap().zoom_ratio_max, 1.0, "optional zoom and focus fields");
+            // The newer phone apps' flags are only true when they say true
+            let flags = CameraCapabilities::from_value(&with(camera(), json!({"supportsFocusPoint": true, "supportsMeterPoint": 1}))).unwrap();
+            assert_eq!((flags.supports_focus_point, flags.supports_meter_point), (true, false), "optional zoom and focus fields");
         }
     }
 
     #[test]
-    fn phone_state_rejects_non_list_cameras() {
-        let bad = with(state(), json!({"cameras": "not-a-list"}));
-        assert_eq!(PhoneState::from_value(&bad), Err(PhoneStateError("state: 'cameras' has wrong type (str)".into())));
+    fn camera_capabilities_checks_required_fields_and_value_types() {
+        for (input, message) in [
+            (without(camera(), "isoMin"), "camera entry: missing 'isoMin'"),
+            (with(camera(), json!({"isoMin": "50"})), "camera entry: 'isoMin' has wrong type (str)"),
+            (with(camera(), json!({"isoMin": true})), "camera entry: 'isoMin' has wrong type (bool)"),
+        ] {
+            assert_eq!(CameraCapabilities::from_value(&input), Err(PhoneStateError(message.into())), "{input}");
+        }
+        for change in [json!({"current": 1}), json!({"isoMax": 3200.0}), json!({"lensZooms": ["3.7"]}), json!({"lensZooms": [true]}), json!({"logicalId": 3})] {
+            let input = with(camera(), change);
+            assert!(CameraCapabilities::from_value(&input).is_err(), "{input}");
+        }
     }
 
     #[test]
-    fn phone_state_rejects_malformed_camera_entry() {
-        assert!(PhoneState::from_value(&with(state(), json!({"cameras": [{"id": "0"}]}))).is_err());
-        assert_eq!(PhoneState::from_value(&with(state(), json!({"cameras": [5]}))), Err(PhoneStateError("camera entry is not an object (int)".into())));
+    fn phone_state_decodes_empty_and_populated_payloads() {
+        {
+            let decoded = PhoneState::from_value(&json!({})).unwrap();
+            assert!(decoded.is_empty(), "empty and invalid root values");
+            assert_eq!(decoded, PhoneState::empty(), "empty and invalid root values");
+            // null is no data either, and a payload that isn't an object is an error
+            assert_eq!(PhoneState::from_value(&Value::Null), Ok(PhoneState::empty()), "empty and invalid root values");
+            assert_eq!(PhoneState::from_value(&json!([1])), Err(PhoneStateError("state is not an object (list)".into())), "empty and invalid root values");
+        }
+
+        {
+            let decoded = PhoneState::from_value(&state()).unwrap();
+            assert!(!decoded.is_empty(), "full payload");
+            assert_eq!(decoded.cameras.len(), 1, "full payload");
+            assert_eq!(decoded.cameras[0].id, "0", "full payload");
+            assert_eq!(decoded.battery, Some(80), "full payload");
+            assert_eq!(decoded.raw, state(), "full payload");
+        }
+
+        {
+            let decoded = PhoneState::from_value(&state()).unwrap();
+            assert_eq!((decoded.iso, decoded.shutter_ns), (None, None), "manual exposure fields");
+            let manual = PhoneState::from_value(&with(state(), json!({"iso": 400, "shutter_ns": 8_000_000}))).unwrap();
+            assert_eq!((manual.iso, manual.shutter_ns), (Some(400), Some(8_000_000)), "manual exposure fields");
+            assert!(PhoneState::from_value(&with(state(), json!({"iso": 400.5}))).is_err(), "manual exposure fields");
+        }
     }
 
     #[test]
-    fn phone_state_optional_iso_and_shutter_default_to_none() {
-        let decoded = PhoneState::from_value(&state()).unwrap();
-        assert_eq!((decoded.iso, decoded.shutter_ns), (None, None));
-        let manual = PhoneState::from_value(&with(state(), json!({"iso": 400, "shutter_ns": 8_000_000}))).unwrap();
-        assert_eq!((manual.iso, manual.shutter_ns), (Some(400), Some(8_000_000)));
-        assert!(PhoneState::from_value(&with(state(), json!({"iso": 400.5}))).is_err());
+    fn phone_state_checks_required_fields_and_camera_entries() {
+        for key in ["auto", "wb_manual", "battery", "focus_mode"] {
+            assert_eq!(PhoneState::from_value(&without(state(), key)), Err(PhoneStateError(format!("state: missing '{key}'"))), "{key}");
+        }
+        for (cameras, expected) in [
+            (json!("not-a-list"), "state: 'cameras' has wrong type (str)"),
+            (json!([5]), "camera entry is not an object (int)"),
+        ] {
+            let input = with(state(), json!({"cameras": cameras}));
+            assert_eq!(PhoneState::from_value(&input), Err(PhoneStateError(expected.into())), "{input}");
+        }
+        assert!(PhoneState::from_value(&with(state(), json!({"cameras": [{"id": "0"}]}))).is_err(), "camera entry with missing fields");
     }
+
+
 }

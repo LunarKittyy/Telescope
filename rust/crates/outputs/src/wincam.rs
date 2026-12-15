@@ -356,38 +356,37 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn windows_slots_need_their_numbered_registration() {
-        let reg = FakeRegistry::uc(&[(0, "Telescope"), (2, "Telescope #2")]);
-        assert_eq!(slot_label(1), "Telescope #2");
-        assert!(slot_ready(&reg, 1) && !slot_ready(&reg, 2));
-    }
+    fn unitycapture_selects_only_the_registration_for_its_slot() {
+        {
+            let reg = FakeRegistry::uc(&[(0, "Telescope"), (2, "Telescope #2")]);
+            assert_eq!(slot_label(1), "Telescope #2", "slot registration");
+            assert!(slot_ready(&reg, 1) && !slot_ready(&reg, 2), "slot registration");
+        }
 
-    #[test]
-    fn windows_opens_the_camera_named_telescope_or_its_own_older_registration() {
-        let dir = Path::new(r"C:\Telescope\UnityCapture");
-        let dll = dir.join(UC_DLL_64);
-        assert_eq!(uc_filter_for(&FakeRegistry::uc(&[(0, "OBS"), (3, "Telescope")]), dir, 0), Some(3));
-        assert_eq!(uc_filter_for(&FakeRegistry::uc(&[(2, "Telescope Webcam"), (5, "Other")]).with_uc_dll(2, &dll), dir, 0), Some(2));
-        assert_eq!(uc_filter_for(&FakeRegistry::uc(&[(2, "Telescope Webcam"), (5, "Other")]), dir, 0), None, "never another app's");
-        assert_eq!(uc_filter_for(&FakeRegistry::uc(&[]), dir, 0), None);
-        assert_eq!(uc_filter_for(&FakeRegistry::uc(&[(0, "Telescope")]), dir, 1), None);
-    }
+        {
+            let dir = Path::new(r"C:\Telescope\UnityCapture");
+            let dll = dir.join(UC_DLL_64);
+            assert_eq!(uc_filter_for(&FakeRegistry::uc(&[(0, "OBS"), (3, "Telescope")]), dir, 0), Some(3), "registered name and legacy DLL");
+            assert_eq!(uc_filter_for(&FakeRegistry::uc(&[(2, "Telescope Webcam"), (5, "Other")]).with_uc_dll(2, &dll), dir, 0), Some(2), "registered name and legacy DLL");
+            assert_eq!(uc_filter_for(&FakeRegistry::uc(&[(2, "Telescope Webcam"), (5, "Other")]), dir, 0), None, "registered name and legacy DLL: never another app's");
+            assert_eq!(uc_filter_for(&FakeRegistry::uc(&[]), dir, 0), None, "registered name and legacy DLL");
+            assert_eq!(uc_filter_for(&FakeRegistry::uc(&[(0, "Telescope")]), dir, 1), None, "registered name and legacy DLL");
+        }
 
-    #[test]
-    fn the_filter_to_watch_is_the_one_the_writer_picks() {
-        // Another app's filter first, Telescope's own older one at a higher number
-        let dir = Path::new(r"C:\Telescope\UnityCapture");
-        let reg = FakeRegistry::uc(&[(0, "Unity Video Capture"), (3, "Telescope Webcam")]).with_uc_dll(3, &dir.join(UC_DLL_64));
-        assert_eq!(uc_filter_for(&reg, dir, 0), Some(3));
-    }
+        {
+            // Another app's filter first, Telescope's own older one at a higher number
+            let dir = Path::new(r"C:\Telescope\UnityCapture");
+            let reg = FakeRegistry::uc(&[(0, "Unity Video Capture"), (3, "Telescope Webcam")]).with_uc_dll(3, &dir.join(UC_DLL_64));
+            assert_eq!(uc_filter_for(&reg, dir, 0), Some(3), "watch uses same filter");
+        }
 
-    #[test]
-    fn unitycapture_objects_follow_the_camera_number() {
-        let dir = Path::new("");
-        let reg = FakeRegistry::uc(&[(0, "Unity Video Capture"), (1, "Telescope")]);
-        assert_eq!(uc_object_name("Want", uc_filter_for(&reg, dir, 0).unwrap()), "UnityCapture_Want1");
-        assert_eq!(uc_object_name("Data", 0), "UnityCapture_Data");
-        assert_eq!(uc_object_name("Want", 1), "UnityCapture_Want1");
+        {
+            let dir = Path::new("");
+            let reg = FakeRegistry::uc(&[(0, "Unity Video Capture"), (1, "Telescope")]);
+            assert_eq!(uc_object_name("Want", uc_filter_for(&reg, dir, 0).unwrap()), "UnityCapture_Want1", "numbered objects");
+            assert_eq!(uc_object_name("Data", 0), "UnityCapture_Data", "numbered objects");
+            assert_eq!(uc_object_name("Want", 1), "UnityCapture_Want1", "numbered objects");
+        }
     }
 
     #[test]

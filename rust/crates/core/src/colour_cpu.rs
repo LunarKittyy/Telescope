@@ -603,28 +603,4 @@ mod tests {
         }
     }
 
-    #[test]
-    #[ignore = "timing bench, run with --release -- --ignored --nocapture --test-threads 1"]
-    fn bench_spread_and_grade() {
-        let (near, far) = (noise(1920), noise(1920));
-        let (mut side, mut out) = (vec![0u16; 1920], vec![0u16; 3840]);
-        let t = std::time::Instant::now();
-        for _ in 0..2000 {
-            spread(&near, &far, &mut side, &mut out);
-            std::hint::black_box(&out);
-        }
-        println!("spread of a 4K row: {:.2} us", t.elapsed().as_secs_f64() * 1e6 / 2000.0);
-        let lut = cube(|v| v.sqrt(), false);
-        let mut graded = Graded::new(&lut);
-        let (w, h) = (3840usize, 2160usize);
-        let source = Frame::new(w as u32, h as u32, PixelFormat::I420, noise(w * h * 3 / 2));
-        let best = (0..12).map(|_| {
-            let mut f = Frame::new(w as u32, h as u32, PixelFormat::I420, source.data.to_vec());
-            let t = std::time::Instant::now();
-            graded.process(&mut f, &Nothing);
-            std::hint::black_box(&f);
-            t.elapsed().as_secs_f64() * 1000.0
-        }).fold(f64::MAX, f64::min);
-        println!("4K I420 grade: {best:.2} ms");
-    }
 }

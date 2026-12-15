@@ -751,51 +751,67 @@ mod tests {
     }
 
     #[test]
-    fn changing_a_shared_frame_copies_it() {
-        let a = Frame::new(2, 2, PixelFormat::I420, vec![1; 6]);
-        let mut b = a.clone();
-        b.data_mut()[0] = 9;
-        assert_eq!(a.data[0], 1);
-        assert_eq!(b.data[0], 9);
-        assert_eq!(b.i420_planes().unwrap().1, &[1]);
+    fn frame_pixel_mutation_preserves_other_holders() {
+        {
+            let a = Frame::new(2, 2, PixelFormat::I420, vec![1; 6]);
+            let mut b = a.clone();
+            b.data_mut()[0] = 9;
+            assert_eq!(a.data[0], 1, "shared copy-on-write");
+            assert_eq!(b.data[0], 9, "shared copy-on-write");
+            assert_eq!(b.i420_planes().unwrap().1, &[1], "shared copy-on-write");
+        }
+
+        {
+            let mut a = Frame::new(2, 2, PixelFormat::Rgba, vec![1; 16]);
+            let b = a.clone();
+            a.replace_data(vec![2; 16]);
+            assert_eq!((a.data[0], b.data[0]), (2, 1), "replace shared and owned pixels");
+            let mut lent = Vec::new();
+            crate::image::with_spares(&mut lent, || {
+                let mut sole = Frame::new(200, 100, PixelFormat::Rgba, vec![1; 80_000]);
+                sole.replace_data(vec![3; 80_000]);
+                assert_eq!(crate::image::spare_bytes(80_000).capacity(), 80_000, "replace shared and owned pixels: the old buffer comes back out");
+            });
+        }
     }
 
     #[test]
-    fn the_decoders_bgr_stays_only_while_the_pixels_are_its_picture() {
-        let picture = Arc::new(Bgr { data: vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], start: 1, stride: 6 });
-        let frame = Frame::new(2, 2, PixelFormat::I420, vec![1; 6]).with_bgr(picture.clone());
-        assert_eq!(frame.bgr().unwrap().row(1, 2), [8, 9, 10, 11, 12, 13]);
-        let shared = frame.clone();
-        assert_eq!(shared.bgr(), Some(&*picture), "a clone is the same picture");
+    fn bgr_cache_only_belongs_to_the_original_pixels() {
+        {
+            let picture = Arc::new(Bgr { data: vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], start: 1, stride: 6 });
+            let frame = Frame::new(2, 2, PixelFormat::I420, vec![1; 6]).with_bgr(picture.clone());
+            assert_eq!(frame.bgr().unwrap().row(1, 2), [8, 9, 10, 11, 12, 13], "stale cache invalidation");
+            let shared = frame.clone();
+            assert_eq!(shared.bgr(), Some(&*picture), "stale cache invalidation: a clone is the same picture");
 
-        let mut changed = frame.clone();
-        changed.data_mut()[0] = 9;
-        assert_eq!(changed.bgr(), None);
-        assert_eq!(frame.bgr(), Some(&*picture), "the other holders still see the old pixels");
+            let mut changed = frame.clone();
+            changed.data_mut()[0] = 9;
+            assert_eq!(changed.bgr(), None, "stale cache invalidation");
+            assert_eq!(frame.bgr(), Some(&*picture), "stale cache invalidation: the other holders still see the old pixels");
 
-        let mut replaced = frame.clone();
-        replaced.data = Arc::new(vec![2; 6]);
-        assert_eq!(replaced.bgr(), None, "even if it went round data_mut");
-        let mut alone = Frame::new(2, 2, PixelFormat::I420, vec![1; 6]).with_bgr(picture.clone());
-        Arc::make_mut(&mut alone.data)[0] = 9;
-        assert_eq!(alone.bgr(), None, "the only holder, changed in place");
-    }
+            let mut replaced = frame.clone();
+            replaced.data = Arc::new(vec![2; 6]);
+            assert_eq!(replaced.bgr(), None, "stale cache invalidation: even if it went round data_mut");
+            let mut alone = Frame::new(2, 2, PixelFormat::I420, vec![1; 6]).with_bgr(picture.clone());
+            Arc::make_mut(&mut alone.data)[0] = 9;
+            assert_eq!(alone.bgr(), None, "stale cache invalidation: the only holder, changed in place");
+        }
 
-    #[test]
-    fn a_lazy_bgr_is_made_once_on_first_use_and_shared() {
-        let made = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let counter = made.clone();
-        let lazy = Arc::new(LazyBgr::new(move || {
-            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            Bgr { data: vec![7; 12], start: 0, stride: 6 }
-        }));
-        let frame = Frame::new(2, 2, PixelFormat::I420, vec![1; 6]).with_lazy_bgr(lazy);
-        let clone = frame.clone();
-        assert!(frame.has_bgr());
-        assert_eq!(made.load(std::sync::atomic::Ordering::SeqCst), 0, "nothing asked yet");
-        assert_eq!(frame.bgr().unwrap().row(1, 2), [7; 6]);
-        assert_eq!(clone.bgr().unwrap().row(0, 2), [7; 6]);
-        assert_eq!(made.load(std::sync::atomic::Ordering::SeqCst), 1, "made once for both");
+        {
+            let made = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let counter = made.clone();
+            let lazy = Arc::new(LazyBgr::new(move || {
+                counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Bgr { data: vec![7; 12], start: 0, stride: 6 }
+            }));
+            let frame = Frame::new(2, 2, PixelFormat::I420, vec![1; 6]).with_lazy_bgr(lazy);
+            let clone = frame.clone();
+            assert!(frame.has_bgr(), "lazy cache reuse");
+            assert_eq!(made.load(std::sync::atomic::Ordering::SeqCst), 0, "lazy cache reuse: nothing asked yet");
+            assert_eq!(frame.bgr().unwrap().row(1, 2), [7; 6], "lazy cache reuse");
+            assert_eq!(clone.bgr().unwrap().row(0, 2), [7; 6], "lazy cache reuse");
+            assert_eq!(made.load(std::sync::atomic::Ordering::SeqCst), 1, "lazy cache reuse: made once for both");
+        }
     }
 
     #[test]
@@ -807,20 +823,6 @@ mod tests {
         assert_eq!(serde_json::to_value(FrameStage::Colour).unwrap(), "colour");
     }
 
-    #[test]
-    fn replacing_the_pixels_leaves_other_holders_alone_and_recycles_a_sole_buffer() {
-        let mut a = Frame::new(2, 2, PixelFormat::Rgba, vec![1; 16]);
-        let b = a.clone();
-        a.replace_data(vec![2; 16]);
-        assert_eq!((a.data[0], b.data[0]), (2, 1));
-        let mut lent = Vec::new();
-        crate::image::with_spares(&mut lent, || {
-            let mut sole = Frame::new(200, 100, PixelFormat::Rgba, vec![1; 80_000]);
-            sole.replace_data(vec![3; 80_000]);
-            assert_eq!(crate::image::spare_bytes(80_000).capacity(), 80_000, "the old buffer comes back out");
-        });
-    }
-
     fn with_alpha(mut f: Frame, a: u8, premultiplied: bool) -> Frame {
         let n = f.width as usize * f.height as usize;
         assert!(f.set_alpha(Arc::new(Alpha::new(f.width, f.height, vec![a; n], premultiplied))));
@@ -828,127 +830,135 @@ mod tests {
     }
 
     #[test]
-    fn the_alpha_stays_through_changes_to_the_pixels_and_clones_and_is_not_serialised() {
-        let mut f = with_alpha(Frame::new(2, 2, PixelFormat::I420, vec![1; 6]), 90, false);
-        let clone = f.clone();
-        assert!(Arc::ptr_eq(f.alpha().unwrap(), clone.alpha().unwrap()), "a clone shares it");
-        f.data_mut()[0] = 9;
-        assert!(f.alpha().is_some());
-        f.replace_data(vec![3; 6]);
-        assert!(f.alpha().is_some());
-        f.share_data(Arc::new(vec![4; 6]));
-        assert_eq!(f.alpha().unwrap().data, [90; 4]);
-        assert_ne!(f, clone, "a different picture");
-        let json = serde_json::to_value(&f).unwrap();
-        assert_eq!(json.as_object().unwrap().keys().len(), 4);
-        let back: Frame = serde_json::from_value(json).unwrap();
-        assert!(back.alpha().is_none());
-        f.clear_alpha();
-        assert!(f.alpha().is_none());
-    }
+    fn alpha_survives_pixel_updates_only_while_the_dimensions_match() {
+        {
+            let mut f = with_alpha(Frame::new(2, 2, PixelFormat::I420, vec![1; 6]), 90, false);
+            let clone = f.clone();
+            assert!(Arc::ptr_eq(f.alpha().unwrap(), clone.alpha().unwrap()), "alpha on metadata and clones: a clone shares it");
+            f.data_mut()[0] = 9;
+            assert!(f.alpha().is_some(), "alpha on metadata and clones");
+            f.replace_data(vec![3; 6]);
+            assert!(f.alpha().is_some(), "alpha on metadata and clones");
+            f.share_data(Arc::new(vec![4; 6]));
+            assert_eq!(f.alpha().unwrap().data, [90; 4], "alpha on metadata and clones");
+            assert_ne!(f, clone, "alpha on metadata and clones: a different picture");
+            let json = serde_json::to_value(&f).unwrap();
+            assert_eq!(json.as_object().unwrap().keys().len(), 4, "alpha on metadata and clones");
+            let back: Frame = serde_json::from_value(json).unwrap();
+            assert!(back.alpha().is_none(), "alpha on metadata and clones");
+            f.clear_alpha();
+            assert!(f.alpha().is_none(), "alpha on metadata and clones");
+        }
 
-    #[test]
-    fn an_alpha_plane_of_another_size_is_refused_and_one_left_behind_by_a_size_change_reads_as_none() {
-        let mut f = Frame::new(4, 2, PixelFormat::Rgba, vec![0; 32]);
-        assert!(!f.set_alpha(Arc::new(Alpha::new(2, 2, vec![255; 4], false))));
-        assert!(f.alpha().is_none());
-        let mut f = with_alpha(f, 255, false);
-        (f.width, f.height) = (2, 2);
-        f.replace_data(vec![0; 16]);
-        assert!(f.alpha().is_none());
-        assert!(f.flattened([0, 0, 0]).alpha().is_none());
-    }
-
-    #[test]
-    fn flattening_a_frame_with_no_alpha_gives_the_same_pixels() {
-        for format in [PixelFormat::I420, PixelFormat::Nv12, PixelFormat::Bgra, PixelFormat::Rgba] {
-            let f = Frame::new(5, 3, format, (0..format.size(5, 3)).map(|i| i as u8).collect());
-            let flat = f.flattened([200, 100, 50]);
-            assert!(Arc::ptr_eq(&f.data, &flat.data), "{format:?} shares the pixels");
-            assert_eq!(*flat.data, *f.data);
+        {
+            let mut f = Frame::new(4, 2, PixelFormat::Rgba, vec![0; 32]);
+            assert!(!f.set_alpha(Arc::new(Alpha::new(2, 2, vec![255; 4], false))), "wrong alpha dimensions");
+            assert!(f.alpha().is_none(), "wrong alpha dimensions");
+            let mut f = with_alpha(f, 255, false);
+            (f.width, f.height) = (2, 2);
+            f.replace_data(vec![0; 16]);
+            assert!(f.alpha().is_none(), "wrong alpha dimensions");
+            assert!(f.flattened([0, 0, 0]).alpha().is_none(), "wrong alpha dimensions");
         }
     }
 
     #[test]
-    fn an_empty_background_cutout_keeps_the_backdrop_only_on_opaque_outputs() {
-        for format in [PixelFormat::I420, PixelFormat::Nv12, PixelFormat::Bgra, PixelFormat::Rgba] {
-            let mut frame = Frame::new(4, 4, format, vec![180; format.size(4, 4)]);
-            let ordinary = with_alpha(frame.clone(), 0, false).flattened([0, 0, 0]);
-            let alpha = Alpha::new(4, 4, vec![0; 16], false).keep_opaque_when_empty();
-            frame.set_alpha(Arc::new(alpha));
-            let flat = frame.flattened([0, 0, 0]);
-            assert!(frame.alpha().unwrap().data.iter().all(|&a| a == 0), "transparent outputs still have the empty cutout");
-            assert!(flat.alpha().is_none());
-            assert_eq!(flat.data, frame.data, "{format:?} keeps the rendered backdrop");
-            assert_ne!(ordinary.data, flat.data, "other empty cutouts still flatten normally");
-            let covered = Alpha::new(4, 4, vec![128; 16], false).keep_opaque_when_empty();
-            frame.clear_alpha();
-            frame.set_alpha(Arc::new(covered));
-            assert_ne!(frame.flattened([0, 0, 0]).data, frame.data, "a visible person still flattens normally");
-        }
-    }
-
-    #[test]
-    fn flattening_puts_the_alpha_over_the_background_in_every_format() {
-        let (w, h) = (4usize, 4usize);
-        // Half of each pixel is the picture; the colour is stored as it is, or already multiplied by the alpha
-        for premultiplied in [false, true] {
-            let scale = |v: u8| if premultiplied { (v as u32 * 128 + 127) / 255 } else { v as u32 } as u8;
-            // Either way it is half the colour over half the background, to within the rounding
-            let expect = |c: u8, bg: u8| c as f32 * 128.0 / 255.0 + bg as f32 * 127.0 / 255.0;
-            for (format, order) in [(PixelFormat::Rgba, [0, 1, 2]), (PixelFormat::Bgra, [2, 1, 0])] {
-                let px = [200u8, 100, 50];
-                let mut data = Vec::new();
-                for _ in 0..w * h {
-                    let mut p = [0u8, 0, 0, 77];
-                    for c in 0..3 {
-                        p[order[c]] = scale(px[c]);
-                    }
-                    data.extend(p);
-                }
-                let f = with_alpha(Frame::new(w as u32, h as u32, format, data), 128, premultiplied);
-                let out = f.flattened([10, 20, 30]);
-                assert!(out.alpha().is_none());
-                for p in out.data.chunks(4) {
-                    for (c, bg) in [(0, 10u8), (1, 20), (2, 30)] {
-                        let got = p[order[c]] as f32;
-                        assert!((got - expect(px[c], bg)).abs() <= 1.5, "{format:?} channel {c}: {got}");
-                    }
-                    assert_eq!(p[3], 255, "nothing is left transparent");
-                }
-            }
-            // I420 and NV12 over black (Y 16, U and V 128): every plane value is blended on its own, chroma by its block's alpha
-            for format in [PixelFormat::I420, PixelFormat::Nv12] {
-                let n = format.size(w as u32, h as u32);
-                let data: Vec<u8> = (0..n).map(|i| if i < w * h { scale(180) } else { scale(60) }).collect();
-                let out = with_alpha(Frame::new(w as u32, h as u32, format, data), 128, premultiplied).flattened([0, 0, 0]);
-                let want = |c: u8, bg: f32| c as f32 * 128.0 / 255.0 + bg * 127.0 / 255.0;
-                for (i, v) in out.data.iter().enumerate() {
-                    let expected = if i < w * h { want(180, 16.0) } else { want(60, 128.0) };
-                    assert!((*v as f32 - expected).abs() <= 1.5, "{format:?} byte {i}: {v} against {expected}");
-                }
+    fn opaque_output_compositing_preserves_the_right_pixels_and_colours() {
+        {
+            for format in [PixelFormat::I420, PixelFormat::Nv12, PixelFormat::Bgra, PixelFormat::Rgba] {
+                let f = Frame::new(5, 3, format, (0..format.size(5, 3)).map(|i| i as u8).collect());
+                let flat = f.flattened([200, 100, 50]);
+                assert!(Arc::ptr_eq(&f.data, &flat.data), "no alpha plane: {format:?} shares the pixels");
+                assert_eq!(*flat.data, *f.data, "no alpha plane");
             }
         }
-    }
 
-    #[test]
-    fn a_chroma_sample_is_as_opaque_as_its_block_and_fully_opaque_pixels_are_untouched() {
-        // 4 x 2: the left 2 x 2 block is the picture, the right one is all background
-        let mut a = vec![255, 255, 0, 0, 255, 255, 0, 0];
-        let f = Frame::new(4, 2, PixelFormat::I420, vec![200, 200, 200, 200, 200, 200, 200, 200, 60, 60, 90, 90]);
-        let out = {
-            let mut f = f.clone();
-            assert!(f.set_alpha(Arc::new(Alpha::new(4, 2, a.clone(), false))));
-            f.flattened([0, 0, 0])
-        };
-        assert_eq!(out.data[..8], [200, 200, 16, 16, 200, 200, 16, 16]);
-        assert_eq!(out.data[8..], [60, 128, 90, 128]);
-        a[0] = 0;
-        let mut half = f.clone();
-        half.set_alpha(Arc::new(Alpha::new(4, 2, a, false)));
-        // one transparent pixel of the four: the chroma is three quarters picture
-        let chroma = half.flattened([0, 0, 0]).data[8] as f32;
-        assert!((chroma - (60.0 * 0.75 + 128.0 * 0.25)).abs() <= 1.0, "{chroma}");
+        {
+            for format in [PixelFormat::I420, PixelFormat::Nv12, PixelFormat::Bgra, PixelFormat::Rgba] {
+                let mut frame = Frame::new(4, 4, format, vec![180; format.size(4, 4)]);
+                let ordinary = with_alpha(frame.clone(), 0, false).flattened([0, 0, 0]);
+                let alpha = Alpha::new(4, 4, vec![0; 16], false).keep_opaque_when_empty();
+                frame.set_alpha(Arc::new(alpha));
+                let flat = frame.flattened([0, 0, 0]);
+                assert!(frame.alpha().unwrap().data.iter().all(|&a| a == 0), "empty cutout: transparent outputs still have the empty cutout");
+                assert!(flat.alpha().is_none(), "empty cutout");
+                assert_eq!(flat.data, frame.data, "empty cutout: {format:?} keeps the rendered backdrop");
+                assert_ne!(ordinary.data, flat.data, "empty cutout: other empty cutouts still flatten normally");
+                let covered = Alpha::new(4, 4, vec![128; 16], false).keep_opaque_when_empty();
+                frame.clear_alpha();
+                frame.set_alpha(Arc::new(covered));
+                assert_ne!(frame.flattened([0, 0, 0]).data, frame.data, "empty cutout: a visible person still flattens normally");
+            }
+        }
+
+        {
+            let (w, h) = (4usize, 4usize);
+            // Half of each pixel is the picture; the colour is stored as it is, or already multiplied by the alpha
+            for premultiplied in [false, true] {
+                let scale = |v: u8| if premultiplied { (v as u32 * 128 + 127) / 255 } else { v as u32 } as u8;
+                // Either way it is half the colour over half the background, to within the rounding
+                let expect = |c: u8, bg: u8| c as f32 * 128.0 / 255.0 + bg as f32 * 127.0 / 255.0;
+                for (format, order) in [(PixelFormat::Rgba, [0, 1, 2]), (PixelFormat::Bgra, [2, 1, 0])] {
+                    let px = [200u8, 100, 50];
+                    let mut data = Vec::new();
+                    for _ in 0..w * h {
+                        let mut p = [0u8, 0, 0, 77];
+                        for c in 0..3 {
+                            p[order[c]] = scale(px[c]);
+                        }
+                        data.extend(p);
+                    }
+                    let f = with_alpha(Frame::new(w as u32, h as u32, format, data), 128, premultiplied);
+                    let out = f.flattened([10, 20, 30]);
+                    assert!(out.alpha().is_none(), "all formats");
+                    for p in out.data.chunks(4) {
+                        for (c, bg) in [(0, 10u8), (1, 20), (2, 30)] {
+                            let got = p[order[c]] as f32;
+                            assert!((got - expect(px[c], bg)).abs() <= 1.5, "all formats: {format:?} channel {c}: {got}");
+                        }
+                        assert_eq!(p[3], 255, "all formats: nothing is left transparent");
+                    }
+                }
+                // I420 and NV12 over black (Y 16, U and V 128): every plane value is blended on its own, chroma by its block's alpha
+                for format in [PixelFormat::I420, PixelFormat::Nv12] {
+                    let n = format.size(w as u32, h as u32);
+                    let data: Vec<u8> = (0..n).map(|i| if i < w * h { scale(180) } else { scale(60) }).collect();
+                    let out = with_alpha(Frame::new(w as u32, h as u32, format, data), 128, premultiplied).flattened([0, 0, 0]);
+                    let want = |c: u8, bg: f32| c as f32 * 128.0 / 255.0 + bg * 127.0 / 255.0;
+                    for (i, v) in out.data.iter().enumerate() {
+                        let expected = if i < w * h { want(180, 16.0) } else { want(60, 128.0) };
+                        assert!((*v as f32 - expected).abs() <= 1.5, "all formats: {format:?} byte {i}: {v} against {expected}");
+                    }
+                }
+            }
+        }
+
+        {
+            // 4 x 2: the left 2 x 2 block is the picture, the right one is all background
+            let mut a = vec![255, 255, 0, 0, 255, 255, 0, 0];
+            let f = Frame::new(4, 2, PixelFormat::I420, vec![200, 200, 200, 200, 200, 200, 200, 200, 60, 60, 90, 90]);
+            let out = {
+                let mut f = f.clone();
+                assert!(f.set_alpha(Arc::new(Alpha::new(4, 2, a.clone(), false))), "YUV chroma");
+                f.flattened([0, 0, 0])
+            };
+            assert_eq!(out.data[..8], [200, 200, 16, 16, 200, 200, 16, 16], "YUV chroma");
+            assert_eq!(out.data[8..], [60, 128, 90, 128], "YUV chroma");
+            a[0] = 0;
+            let mut half = f.clone();
+            half.set_alpha(Arc::new(Alpha::new(4, 2, a, false)));
+            // one transparent pixel of the four: the chroma is three quarters picture
+            let chroma = half.flattened([0, 0, 0]).data[8] as f32;
+            assert!((chroma - (60.0 * 0.75 + 128.0 * 0.25)).abs() <= 1.0, "YUV chroma: {chroma}");
+        }
+
+        {
+            let clear = with_alpha(Frame::new(2, 2, PixelFormat::I420, vec![90; 6]), 0, false);
+            assert_eq!(*clear.flattened([255, 255, 255]).data, [235, 235, 235, 235, 128, 128], "YUV background colour");
+            assert_eq!(*clear.flattened([0, 0, 0]).data, [16, 16, 16, 16, 128, 128], "YUV background colour");
+            let red = clear.flattened([255, 0, 0]).data.clone();
+            assert!(red[0].abs_diff(81) <= 1 && red[4].abs_diff(90) <= 1 && red[5].abs_diff(240) <= 1, "YUV background colour: {red:?}");
+        }
     }
 
     #[test]
@@ -967,12 +977,5 @@ mod tests {
         assert!(plain.alpha().is_none());
     }
 
-    #[test]
-    fn a_background_colour_is_converted_for_the_yuv_planes() {
-        let clear = with_alpha(Frame::new(2, 2, PixelFormat::I420, vec![90; 6]), 0, false);
-        assert_eq!(*clear.flattened([255, 255, 255]).data, [235, 235, 235, 235, 128, 128]);
-        assert_eq!(*clear.flattened([0, 0, 0]).data, [16, 16, 16, 16, 128, 128]);
-        let red = clear.flattened([255, 0, 0]).data.clone();
-        assert!(red[0].abs_diff(81) <= 1 && red[4].abs_diff(90) <= 1 && red[5].abs_diff(240) <= 1, "{red:?}");
-    }
+
 }

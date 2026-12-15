@@ -272,44 +272,57 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_switch_toggles_turns_on_or_off_and_flips_while_held() {
-        let mut held = None;
-        assert!(toggle_wanted(&json!({"mode": "toggle"}), false, &mut held));
-        assert!(!toggle_wanted(&json!({"mode": "off"}), true, &mut held));
-        assert!(toggle_wanted(&json!({}), false, &mut held));
-        // A hold is the opposite of where it began, however often the key repeats
-        let hold = json!({"mode": "hold"});
-        assert!(toggle_wanted(&hold, false, &mut held));
-        assert!(toggle_wanted(&hold, true, &mut held));
-        assert_eq!(hold_released(&hold, &mut held), Some(false));
-        assert_eq!(hold_released(&hold, &mut held), None);
-        assert_eq!(hold_released(&json!({"mode": "on"}), &mut Some(true)), None);
+    fn switch_shortcuts_expose_the_same_operations_they_apply() {
+        {
+            let mut held = None;
+            assert!(toggle_wanted(&json!({"mode": "toggle"}), false, &mut held), "switch target");
+            assert!(!toggle_wanted(&json!({"mode": "off"}), true, &mut held), "switch target");
+            assert!(toggle_wanted(&json!({}), false, &mut held), "switch target");
+            // A hold is the opposite of where it began, however often the key repeats
+            let hold = json!({"mode": "hold"});
+            assert!(toggle_wanted(&hold, false, &mut held), "switch target");
+            assert!(toggle_wanted(&hold, true, &mut held), "switch target");
+            assert_eq!(hold_released(&hold, &mut held), Some(false), "switch target");
+            assert_eq!(hold_released(&hold, &mut held), None, "switch target");
+            assert_eq!(hold_released(&json!({"mode": "on"}), &mut Some(true)), None, "switch target");
+        }
+
+        {
+            let a = toggle_action("x.on", "X", "G", "", &[("on", "Mute".into())]);
+            assert!(a.on_release && !a.repeats, "action description");
+            let choices = a.params[0]["choices"].as_array().unwrap();
+            assert_eq!(choices[0], json!(["toggle", "Switch on or off"]), "action description");
+            assert_eq!(choices[1], json!(["on", "Mute"]), "action description");
+            assert_eq!(toggle_text("Colour grading", true), "Colour grading: on", "action description");
+        }
     }
 
     #[test]
-    fn the_switch_action_asks_how_to_flip_it() {
-        let a = toggle_action("x.on", "X", "G", "", &[("on", "Mute".into())]);
-        assert!(a.on_release && !a.repeats);
-        let choices = a.params[0]["choices"].as_array().unwrap();
-        assert_eq!(choices[0], json!(["toggle", "Switch on or off"]));
-        assert_eq!(choices[1], json!(["on", "Mute"]));
-        assert_eq!(toggle_text("Colour grading", true), "Colour grading: on");
-    }
+    fn slider_shortcuts_expose_their_current_value_and_step_through_the_range() {
+        {
+            let at = |p: Value, cur: i64| slider_target(&p, cur, 1.0, -100, 100, Some(0));
+            assert_eq!(at(json!({"op": "up", "amount": 5.0}), 10), Some(15), "linear slider target");
+            assert_eq!(at(json!({"op": "down", "amount": 5.0}), -98), Some(-100), "linear slider target");
+            assert_eq!(at(json!({"op": "set", "value": 30.0}), 0), Some(30), "linear slider target");
+            assert_eq!(at(json!({"op": "set"}), 0), None, "linear slider target");
+            assert_eq!(at(json!({"op": "reset"}), 40), Some(0), "linear slider target");
+            assert_eq!(at(json!({"op": "up", "amount": 0.2}), 3), Some(4), "linear slider target: a step is at least one");
+            // Contrast shows hundredths of the slider's steps
+            assert_eq!(slider_target(&json!({"op": "up", "amount": 0.05}), 100, 0.01, 0, 200, Some(100)), Some(105), "linear slider target");
+            assert_eq!(round_half_even(2.5), 2.0, "linear slider target");
+            assert_eq!(round_half_even(3.5), 4.0, "linear slider target");
+            assert_eq!(round_half_even(-2.5), -2.0, "linear slider target");
+        }
 
-    #[test]
-    fn a_slider_goes_up_down_to_a_value_or_back() {
-        let at = |p: Value, cur: i64| slider_target(&p, cur, 1.0, -100, 100, Some(0));
-        assert_eq!(at(json!({"op": "up", "amount": 5.0}), 10), Some(15));
-        assert_eq!(at(json!({"op": "down", "amount": 5.0}), -98), Some(-100));
-        assert_eq!(at(json!({"op": "set", "value": 30.0}), 0), Some(30));
-        assert_eq!(at(json!({"op": "set"}), 0), None);
-        assert_eq!(at(json!({"op": "reset"}), 40), Some(0));
-        assert_eq!(at(json!({"op": "up", "amount": 0.2}), 3), Some(4), "a step is at least one");
-        // Contrast shows hundredths of the slider's steps
-        assert_eq!(slider_target(&json!({"op": "up", "amount": 0.05}), 100, 0.01, 0, 200, Some(100)), Some(105));
-        assert_eq!(round_half_even(2.5), 2.0);
-        assert_eq!(round_half_even(3.5), 4.0);
-        assert_eq!(round_half_even(-2.5), -2.0);
+        {
+            let spec = SliderSpec { id: "x.zoom", label: "Zoom", group: "G", keywords: "", minimum: 1.0, maximum: 10.0, step: 0.25, decimals: 2, suffix: "\u{d7}", has_default: true };
+            let a = slider_action(&spec, 2.5);
+            assert!(a.repeats && a.current == Some(2.5), "linear slider description");
+            assert_eq!(a.params[0]["choices"].as_array().unwrap().len(), 4, "linear slider description");
+            assert_eq!(a.params[1]["maximum"], json!(9.0), "linear slider description");
+            assert_eq!(shown(1.5, 2, "\u{d7}", false), "1.50\u{d7}", "linear slider description");
+            assert_eq!(shown(80.0, 0, "%", false), "80%", "linear slider description");
+        }
     }
 
     #[test]
@@ -331,17 +344,6 @@ mod tests {
     }
 
     #[test]
-    fn the_slider_action_says_where_it_is() {
-        let spec = SliderSpec { id: "x.zoom", label: "Zoom", group: "G", keywords: "", minimum: 1.0, maximum: 10.0, step: 0.25, decimals: 2, suffix: "\u{d7}", has_default: true };
-        let a = slider_action(&spec, 2.5);
-        assert!(a.repeats && a.current == Some(2.5));
-        assert_eq!(a.params[0]["choices"].as_array().unwrap().len(), 4);
-        assert_eq!(a.params[1]["maximum"], json!(9.0));
-        assert_eq!(shown(1.5, 2, "\u{d7}", false), "1.50\u{d7}");
-        assert_eq!(shown(80.0, 0, "%", false), "80%");
-    }
-
-    #[test]
     fn a_log_slider_steps_in_stops_and_sets_in_shown_units() {
         let spec = LogSliderSpec { id: "camera.shutter", label: "Shutter", group: "Camera", keywords: "", minimum: 0.1,
                                    maximum: 1000.0, decimals: 2, suffix: " ms" };
@@ -354,48 +356,47 @@ mod tests {
     }
 
     #[test]
-    fn log_positions_go_both_ways_and_a_flat_range_stays_put() {
-        assert_eq!(val_to_log_pos(400.0, 2000.0, 50.0, 6400.0), 857.0);
-        assert!((log_pos_to_val(857.0, 2000.0, 50.0, 6400.0) - 400.0).abs() < 1.0);
-        assert_eq!((log_pos_to_val(5.0, 2000.0, 80.0, 80.0), val_to_log_pos(80.0, 2000.0, 80.0, 80.0)), (80.0, 0.0));
+    fn logarithmic_slider_maps_positions_and_values_throughout_its_range() {
+        for (value, positions, min, max, expected) in [
+            (400.0, 2000.0, 50.0, 6400.0, 857.0),
+            (80.0, 2000.0, 80.0, 80.0, 0.0),
+            (10.0, 100.0, 10.0, 1000.0, 0.0),
+            (1000.0, 100.0, 10.0, 1000.0, 100.0),
+            (100.0, 100.0, 10.0, 1000.0, 50.0),
+            (-1.0, 100.0, 10.0, 1000.0, 0.0),
+            (50.0, 100.0, 0.0, 1000.0, 0.0),
+            (100.0, 100.0, 100.0, 100.0, 0.0),
+            (100.0, 100.0, 50.0, 0.0, 0.0),
+        ] {
+            assert_eq!(val_to_log_pos(value, positions, min, max), expected, "value {value}, {positions} positions in {min}..{max}");
+        }
+        for (pos, positions, min, max, expected) in [
+            (5.0, 2000.0, 80.0, 80.0, 80.0),
+            (50.0, 100.0, 50.0, 0.0, 50.0),
+            (50.0, 100.0, 100.0, 100.0, 100.0),
+        ] {
+            assert_eq!(log_pos_to_val(pos, positions, min, max), expected, "position {pos}/{positions} in {min}..{max}");
+        }
+        for (pos, positions, min, max, expected) in [
+            (0.0, 100.0, 10.0, 1000.0, 10.0),
+            (100.0, 100.0, 10.0, 1000.0, 1000.0),
+            (50.0, 100.0, 10.0, 1000.0, 100.0),
+            (-20.0, 100.0, 10.0, 1000.0, 10.0),
+            (120.0, 100.0, 10.0, 1000.0, 1000.0),
+            (0.0, 0.0, 0.0, 100.0, 1.0),
+        ] {
+            assert!(near(log_pos_to_val(pos, positions, min, max), expected, 1e-6), "position {pos}/{positions} in {min}..{max}");
+        }
+        assert!((log_pos_to_val(857.0, 2000.0, 50.0, 6400.0) - 400.0).abs() < 1.0, "position 857/2000");
+        for value in [50.0, 100.0, 400.0, 1600.0, 6400.0] {
+            let pos = val_to_log_pos(value, 2000.0, 50.0, 6400.0);
+            assert!(near(log_pos_to_val(pos, 2000.0, 50.0, 6400.0), value, 0.003), "round trip at {value}");
+        }
     }
 
     fn near(a: f64, b: f64, rel: f64) -> bool {
         (a - b).abs() <= b.abs() * rel + 1e-9
     }
 
-    #[test]
-    fn log_scale_endpoints_midpoint_and_clamping() {
-        assert!(near(log_pos_to_val(0.0, 100.0, 10.0, 1000.0), 10.0, 1e-6));
-        assert!(near(log_pos_to_val(100.0, 100.0, 10.0, 1000.0), 1000.0, 1e-6));
-        assert!(near(log_pos_to_val(50.0, 100.0, 10.0, 1000.0), 100.0, 1e-6));
-        assert!(near(log_pos_to_val(-20.0, 100.0, 10.0, 1000.0), 10.0, 1e-6));
-        assert!(near(log_pos_to_val(120.0, 100.0, 10.0, 1000.0), 1000.0, 1e-6));
-        assert!(near(log_pos_to_val(0.0, 0.0, 0.0, 100.0), 1.0, 1e-6));
-    }
 
-    #[test]
-    fn value_to_log_position_endpoints_and_invalid_values() {
-        assert_eq!(val_to_log_pos(10.0, 100.0, 10.0, 1000.0), 0.0);
-        assert_eq!(val_to_log_pos(1000.0, 100.0, 10.0, 1000.0), 100.0);
-        assert_eq!(val_to_log_pos(100.0, 100.0, 10.0, 1000.0), 50.0);
-        assert_eq!(val_to_log_pos(-1.0, 100.0, 10.0, 1000.0), 0.0);
-        assert_eq!(val_to_log_pos(50.0, 100.0, 0.0, 1000.0), 0.0);
-    }
-
-    #[test]
-    fn log_scale_survives_a_camera_reporting_an_empty_or_single_value_range() {
-        assert_eq!(log_pos_to_val(50.0, 100.0, 50.0, 0.0), 50.0);
-        assert_eq!(log_pos_to_val(50.0, 100.0, 100.0, 100.0), 100.0);
-        assert_eq!(val_to_log_pos(100.0, 100.0, 100.0, 100.0), 0.0);
-        assert_eq!(val_to_log_pos(100.0, 100.0, 50.0, 0.0), 0.0);
-    }
-
-    #[test]
-    fn log_scale_round_trip_is_close_across_range() {
-        for value in [50.0, 100.0, 400.0, 1600.0, 6400.0] {
-            let pos = val_to_log_pos(value, 2000.0, 50.0, 6400.0);
-            assert!(near(log_pos_to_val(pos, 2000.0, 50.0, 6400.0), value, 0.003), "{value}");
-        }
-    }
 }

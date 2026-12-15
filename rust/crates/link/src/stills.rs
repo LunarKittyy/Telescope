@@ -876,65 +876,73 @@ mod tests {
     }
 
     #[test]
-    fn a_phone_that_says_its_limits_gets_them_and_an_older_one_keeps_the_old_ones() {
-        let old = caps(full()).unwrap();
-        assert_eq!((old.bracket_max, old.ev_max, old.focus_steps_max, old.exposure_min_ns, old.focus_near_max), (9, 6, 30, 0, 0.0));
-        let mut newer = full();
-        newer["bracketMax"] = json!(15);
-        newer["focusStepsMax"] = json!(100);
-        newer["exposureMinNs"] = json!(125_000);
-        let mut state = state_with(newer, Some(1), true);
-        state["cameras"][1]["minFocusDistance"] = json!(10.0);
-        let c = StillCaps::from_state(Some(&state)).unwrap();
-        assert_eq!((c.bracket_max, c.ev_max, c.focus_steps_max, c.exposure_min_ns, c.focus_near_max), (15, 12, 100, 125_000, 10.0));
-        // a limit that makes no sense is fitted
-        let mut odd = full();
-        odd["bracketMax"] = json!(1000);
-        odd["focusStepsMax"] = json!(0);
-        let c = caps(odd).unwrap();
-        assert_eq!((c.bracket_max, c.focus_steps_max), (100, 2));
-    }
+    fn phone_photo_options_follow_the_current_lenses_capabilities() {
+        {
+            let old = caps(full()).unwrap();
+            assert_eq!((old.bracket_max, old.ev_max, old.focus_steps_max, old.exposure_min_ns, old.focus_near_max), (9, 6, 30, 0, 0.0), "phone limits");
+            let mut newer = full();
+            newer["bracketMax"] = json!(15);
+            newer["focusStepsMax"] = json!(100);
+            newer["exposureMinNs"] = json!(125_000);
+            let mut state = state_with(newer, Some(1), true);
+            state["cameras"][1]["minFocusDistance"] = json!(10.0);
+            let c = StillCaps::from_state(Some(&state)).unwrap();
+            assert_eq!((c.bracket_max, c.ev_max, c.focus_steps_max, c.exposure_min_ns, c.focus_near_max), (15, 12, 100, 125_000, 10.0), "phone limits");
+            // a limit that makes no sense is fitted
+            let mut odd = full();
+            odd["bracketMax"] = json!(1000);
+            odd["focusStepsMax"] = json!(0);
+            let c = caps(odd).unwrap();
+            assert_eq!((c.bracket_max, c.focus_steps_max), (100, 2), "phone limits");
+        }
 
-    #[test]
-    fn one_focus_for_a_photo_needs_the_phone_to_say_so() {
-        let mut state = state_with(full(), Some(1), true);
-        state["cameras"][1]["minFocusDistance"] = json!(10.0);
-        assert!(!StillCaps::from_state(Some(&state)).unwrap().focus_distance, "an older phone");
-        state["cameras"][1]["stills"]["focusDistance"] = json!(true);
-        let c = StillCaps::from_state(Some(&state)).unwrap();
-        assert!(c.focus_distance && c.focus_near_max == 10.0);
-        state["cameras"][1]["minFocusDistance"] = json!(0.0);
-        assert!(!StillCaps::from_state(Some(&state)).unwrap().focus_distance, "a fixed-focus lens");
-    }
+        {
+            let mut state = state_with(full(), Some(1), true);
+            state["cameras"][1]["minFocusDistance"] = json!(10.0);
+            assert!(!StillCaps::from_state(Some(&state)).unwrap().focus_distance, "one focus support: an older phone");
+            state["cameras"][1]["stills"]["focusDistance"] = json!(true);
+            let c = StillCaps::from_state(Some(&state)).unwrap();
+            assert!(c.focus_distance && c.focus_near_max == 10.0, "one focus support");
+            state["cameras"][1]["minFocusDistance"] = json!(0.0);
+            assert!(!StillCaps::from_state(Some(&state)).unwrap().focus_distance, "one focus support: a fixed-focus lens");
+        }
 
-    #[test]
-    fn the_lens_says_its_iso_range() {
-        let mut state = state_with(full(), Some(1), true);
-        state["cameras"][1]["isoMin"] = json!(50);
-        state["cameras"][1]["isoMax"] = json!(3200);
-        let c = StillCaps::from_state(Some(&state)).unwrap();
-        assert_eq!((c.iso_min, c.iso_max), (50, 3200));
-        assert_eq!((caps(full()).unwrap().iso_min, caps(full()).unwrap().iso_max), (0, 0));
-    }
+        {
+            let mut state = state_with(full(), Some(1), true);
+            state["cameras"][1]["isoMin"] = json!(50);
+            state["cameras"][1]["isoMax"] = json!(3200);
+            let c = StillCaps::from_state(Some(&state)).unwrap();
+            assert_eq!((c.iso_min, c.iso_max), (50, 3200), "lens ISO range");
+            assert_eq!((caps(full()).unwrap().iso_min, caps(full()).unwrap().iso_max), (0, 0), "lens ISO range");
+        }
 
-    #[test]
-    fn the_current_lens_says_what_it_takes() {
-        let c = caps(full()).unwrap();
-        assert_eq!(c.formats, ["jpeg", "heic", "ultrahdr", "raw"]);
-        assert_eq!((c.size, c.max_res, c.max_res_raw), (Some((4080, 3072)), Some((8160, 6144)), true));
-        assert_eq!((c.extensions.clone(), c.exposure_max_ns), (vec!["night".to_string(), "hdr".into()], 30_000_000_000));
-        assert!(c.bracketing && c.focus_bracketing && c.distortion && c.burst_max == 60);
-    }
+        {
+            let c = caps(full()).unwrap();
+            assert_eq!(c.formats, ["jpeg", "heic", "ultrahdr", "raw"], "current lens photo formats");
+            assert_eq!((c.size, c.max_res, c.max_res_raw), (Some((4080, 3072)), Some((8160, 6144)), true), "current lens photo formats");
+            assert_eq!((c.extensions.clone(), c.exposure_max_ns), (vec!["night".to_string(), "hdr".into()], 30_000_000_000), "current lens photo formats");
+            assert!(c.bracketing && c.focus_bracketing && c.distortion && c.burst_max == 60, "current lens photo formats");
+        }
 
-    #[test]
-    fn a_makers_mode_says_its_own_size_and_an_older_phone_falls_back_to_the_plain_one() {
-        let mut stills = full();
-        stills["extensionSizes"] = json!({"night": {"width": 3840, "height": 2160}, "hdr": {"width": "x"}, "bokeh": 5});
-        let c = caps(stills).unwrap();
-        assert_eq!((c.size_for("night"), c.size_for("hdr")), (Some((3840, 2160)), Some((4080, 3072))));
-        assert_eq!((c.size_for("normal"), c.size_for("max_res")), (Some((4080, 3072)), Some((8160, 6144))));
-        let older = caps(full()).unwrap();
-        assert!(older.extension_sizes.is_empty() && older.size_for("night") == Some((4080, 3072)));
+        {
+            let mut stills = full();
+            stills["extensionSizes"] = json!({"night": {"width": 3840, "height": 2160}, "hdr": {"width": "x"}, "bokeh": 5});
+            let c = caps(stills).unwrap();
+            assert_eq!((c.size_for("night"), c.size_for("hdr")), (Some((3840, 2160)), Some((4080, 3072))), "vendor mode size");
+            assert_eq!((c.size_for("normal"), c.size_for("max_res")), (Some((4080, 3072)), Some((8160, 6144))), "vendor mode size");
+            let older = caps(full()).unwrap();
+            assert!(older.extension_sizes.is_empty() && older.size_for("night") == Some((4080, 3072)), "vendor mode size");
+        }
+
+        {
+            let stills = Stills::new();
+            stills.note_state(Some("p"), &state_with(full(), Some(1), false));
+            assert!(stills.caps(Some("p")).is_none(), "lens switch");
+            stills.note_lens(Some("p"), &json!({"id": "2"}));
+            assert_eq!(stills.caps(Some("p")).unwrap().burst_max, 60, "lens switch");
+            stills.note_state(Some("p"), &json!({"stills": 1}));
+            assert!(stills.caps(Some("p")).is_some(), "lens switch");
+        }
     }
 
     #[test]
@@ -960,69 +968,76 @@ mod tests {
     }
 
     #[test]
-    fn a_name_already_taken_gets_a_number() {
-        let dir = telescope_core::testing::scratch_dir("stills-names");
-        assert_eq!(free_path(&dir, "IMG_1.jpg"), dir.join("IMG_1.jpg"));
-        std::fs::write(dir.join("IMG_1.jpg"), b"x").unwrap();
-        assert_eq!(free_path(&dir, "IMG_1.jpg"), dir.join("IMG_1 (2).jpg"));
-        std::fs::write(dir.join("IMG_1 (2).jpg.part"), b"x").unwrap();
-        assert_eq!(free_path(&dir, "IMG_1.jpg"), dir.join("IMG_1 (3).jpg"));
-        assert_eq!(free_path(&dir, "notes"), dir.join("notes"));
-    }
-
-    #[test]
-    fn names_from_the_phone_stay_in_the_folder() {
-        assert_eq!(safe_name("../../etc/passwd", 0), "passwd");
-        assert_eq!(safe_name("IMG_20261026_142501_01.dng", 0), "IMG_20261026_142501_01.dng");
-        assert_eq!(safe_name("a b<c>.jpg", 0), "a_b_c_.jpg");
-        assert_eq!(safe_name("IMG 1.jpg", 0), "IMG_1.jpg");
-        assert_eq!(safe_name("", 2), "photo_3.jpg");
-        assert_eq!(safe_name("...", 0), "photo_1.jpg");
-    }
-
-    #[test]
-    fn names_windows_wont_make_a_file_of_are_changed() {
-        for reserved in ["CON.jpg", "nul.dng", "Com1.jpg", "LPT9.jpg", "aux", "PRN.tar.gz"] {
-            let name = safe_name(reserved, 0);
-            assert!(name != reserved && name.ends_with(&reserved[reserved.find('.').unwrap_or(reserved.len())..]), "{reserved} became {name}");
+    fn phone_photo_names_stay_in_the_folder_and_avoid_collisions() {
+        {
+            let dir = telescope_core::testing::scratch_dir("stills-names");
+            assert_eq!(free_path(&dir, "IMG_1.jpg"), dir.join("IMG_1.jpg"), "existing name");
+            std::fs::write(dir.join("IMG_1.jpg"), b"x").unwrap();
+            assert_eq!(free_path(&dir, "IMG_1.jpg"), dir.join("IMG_1 (2).jpg"), "existing name");
+            std::fs::write(dir.join("IMG_1 (2).jpg.part"), b"x").unwrap();
+            assert_eq!(free_path(&dir, "IMG_1.jpg"), dir.join("IMG_1 (3).jpg"), "existing name");
+            assert_eq!(free_path(&dir, "notes"), dir.join("notes"), "existing name");
         }
-        assert_eq!(safe_name("CON.jpg", 0), "CON_.jpg");
-        assert_eq!(safe_name("CONSOLE.jpg", 0), "CONSOLE.jpg");
-        assert_eq!(safe_name("COM10.jpg", 0), "COM10.jpg");
-        assert_eq!(safe_name("IMG_1.", 0), "IMG_1");
+
+        {
+            assert_eq!(safe_name("../../etc/passwd", 0), "passwd", "path containment");
+            assert_eq!(safe_name("IMG_20261026_142501_01.dng", 0), "IMG_20261026_142501_01.dng", "path containment");
+            assert_eq!(safe_name("a b<c>.jpg", 0), "a_b_c_.jpg", "path containment");
+            assert_eq!(safe_name("IMG 1.jpg", 0), "IMG_1.jpg", "path containment");
+            assert_eq!(safe_name("", 2), "photo_3.jpg", "path containment");
+            assert_eq!(safe_name("...", 0), "photo_1.jpg", "path containment");
+        }
+
+        {
+            for reserved in ["CON.jpg", "nul.dng", "Com1.jpg", "LPT9.jpg", "aux", "PRN.tar.gz"] {
+                let name = safe_name(reserved, 0);
+                assert!(name != reserved && name.ends_with(&reserved[reserved.find('.').unwrap_or(reserved.len())..]), "invalid Windows names: {reserved} became {name}");
+            }
+            assert_eq!(safe_name("CON.jpg", 0), "CON_.jpg", "invalid Windows names");
+            assert_eq!(safe_name("CONSOLE.jpg", 0), "CONSOLE.jpg", "invalid Windows names");
+            assert_eq!(safe_name("COM10.jpg", 0), "COM10.jpg", "invalid Windows names");
+            assert_eq!(safe_name("IMG_1.", 0), "IMG_1", "invalid Windows names");
+        }
+
+        {
+            let name = safe_name(&format!("{}.dng", "a".repeat(300)), 0);
+            assert!(name.len() <= 120 && name.ends_with(".dng"), "long file name: {name}");
+            assert!(name.starts_with("aaaa"), "long file name");
+            let no_ext = safe_name(&"b".repeat(300), 0);
+            assert_eq!(no_ext.len(), 120, "long file name");
+        }
+
+        {
+            let dir = telescope_core::testing::scratch_dir("stills-reserve");
+            let (first, second) = (reserve_path(&dir, "IMG_1.jpg").unwrap(), reserve_path(&dir, "IMG_1.jpg").unwrap());
+            assert_eq!((first.file_name().unwrap(), second.file_name().unwrap()), ("IMG_1.jpg".as_ref(), "IMG_1 (2).jpg".as_ref()), "reserve a name");
+            assert!(first.exists() && second.exists(), "reserve a name");
+        }
     }
 
     #[test]
-    fn a_long_name_is_cut_before_its_extension_not_through_it() {
-        let name = safe_name(&format!("{}.dng", "a".repeat(300)), 0);
-        assert!(name.len() <= 120 && name.ends_with(".dng"), "{name}");
-        assert!(name.starts_with("aaaa"));
-        let no_ext = safe_name(&"b".repeat(300), 0);
-        assert_eq!(no_ext.len(), 120);
-    }
+    fn raw_and_jpeg_photo_names_stay_paired() {
+        {
+            for taken in ["IMG_1.jpg", "IMG_1.dng"] {
+                let dir = telescope_core::testing::scratch_dir("stills-pair").join("Photos");
+                std::fs::create_dir_all(&dir).unwrap();
+                std::fs::write(dir.join(taken), b"old").unwrap();
+                let phone = Phone { files: vec![("IMG_1.jpg".into(), b"jpeg".repeat(10)), ("IMG_1.dng".into(), b"dng!".repeat(10))], ..Phone::default() };
+                let (r, _, _) = take(phone, &dir);
+                assert!(r.ok, "rename paired files after collision: {r:?}");
+                assert_eq!(names(&r.files), ["IMG_1 (2).jpg", "IMG_1 (2).dng"], "rename paired files after collision: with {taken} there already");
+                assert_eq!(std::fs::read(dir.join(taken)).unwrap(), b"old", "rename paired files after collision");
+            }
+        }
 
-    #[test]
-    fn a_raw_and_its_jpeg_share_a_name_when_the_name_of_one_is_taken() {
-        for taken in ["IMG_1.jpg", "IMG_1.dng"] {
-            let dir = telescope_core::testing::scratch_dir("stills-pair").join("Photos");
+        {
+            let dir = telescope_core::testing::scratch_dir("stills-unpaired").join("Photos");
             std::fs::create_dir_all(&dir).unwrap();
-            std::fs::write(dir.join(taken), b"old").unwrap();
-            let phone = Phone { files: vec![("IMG_1.jpg".into(), b"jpeg".repeat(10)), ("IMG_1.dng".into(), b"dng!".repeat(10))], ..Phone::default() };
+            std::fs::write(dir.join("IMG_1.jpg"), b"old").unwrap();
+            let phone = Phone { files: vec![("IMG_1.jpg".into(), b"jpeg".repeat(10)), ("IMG_2.jpg".into(), b"jpeg".repeat(10))], ..Phone::default() };
             let (r, _, _) = take(phone, &dir);
-            assert!(r.ok, "{r:?}");
-            assert_eq!(names(&r.files), ["IMG_1 (2).jpg", "IMG_1 (2).dng"], "with {taken} there already");
-            assert_eq!(std::fs::read(dir.join(taken)).unwrap(), b"old");
+            assert_eq!(names(&r.files), ["IMG_1 (2).jpg", "IMG_2.jpg"], "preserve paired names without collision");
         }
-    }
-
-    #[test]
-    fn photos_that_share_a_name_with_nothing_else_keep_their_own() {
-        let dir = telescope_core::testing::scratch_dir("stills-unpaired").join("Photos");
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("IMG_1.jpg"), b"old").unwrap();
-        let phone = Phone { files: vec![("IMG_1.jpg".into(), b"jpeg".repeat(10)), ("IMG_2.jpg".into(), b"jpeg".repeat(10))], ..Phone::default() };
-        let (r, _, _) = take(phone, &dir);
-        assert_eq!(names(&r.files), ["IMG_1 (2).jpg", "IMG_2.jpg"]);
     }
 
     #[test]
@@ -1031,14 +1046,6 @@ mod tests {
         assert_eq!(reason_text("new_code", "Something new"), "Something new");
         assert_eq!(reason_text("new_code", ""), "The phone couldn't take the photo.");
         assert_eq!(reason_text("interrupted", "The lens changed during the photo"), "The photo was stopped before it finished.");
-    }
-
-    #[test]
-    fn reserving_a_name_takes_it_for_this_photo() {
-        let dir = telescope_core::testing::scratch_dir("stills-reserve");
-        let (first, second) = (reserve_path(&dir, "IMG_1.jpg").unwrap(), reserve_path(&dir, "IMG_1.jpg").unwrap());
-        assert_eq!((first.file_name().unwrap(), second.file_name().unwrap()), ("IMG_1.jpg".as_ref(), "IMG_1 (2).jpg".as_ref()));
-        assert!(first.exists() && second.exists());
     }
 
     #[test]
@@ -1198,70 +1205,70 @@ mod tests {
     }
 
     #[test]
-    fn a_burst_whose_picture_goes_hidden_part_way_keeps_what_was_saved_and_drops_the_rest() {
-        let dir = telescope_core::testing::scratch_dir("stills-hidden-burst");
-        let stills = Stills::new();
-        stills.set_timings(quick());
-        let (server, state) = phone(Phone { early: true, ..Phone::default() });
-        let hidden = Arc::new(AtomicBool::new(false));
-        let cover = hidden.clone();
-        // The first shot is saved; the cover lands while the phone is still on the second
-        let on_progress: Progress = Box::new(move |p| {
-            if !p.saved.is_empty() {
+    fn a_cover_during_a_phone_photo_only_keeps_files_already_saved() {
+        {
+            let dir = telescope_core::testing::scratch_dir("stills-hidden-burst");
+            let stills = Stills::new();
+            stills.set_timings(quick());
+            let (server, state) = phone(Phone { early: true, ..Phone::default() });
+            let hidden = Arc::new(AtomicBool::new(false));
+            let cover = hidden.clone();
+            // The first shot is saved; the cover lands while the phone is still on the second
+            let on_progress: Progress = Box::new(move |p| {
+                if !p.saved.is_empty() {
+                    cover.store(true, Ordering::SeqCst);
+                }
+            });
+            let r = take_guarded(&stills, &server, &dir, hidden, Some(on_progress));
+            assert!(!r.ok && r.code == "hidden", "cover during a burst: {r:?}");
+            assert_eq!(names(&r.files), ["IMG_1.jpg"], "cover during a burst");
+            let mut left: Vec<String> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+            left.sort();
+            assert_eq!(left, ["IMG_1.jpg"], "cover during a burst: the second shot was never saved");
+            assert_eq!(state.lock().unwrap().forgotten, ["abc"], "cover during a burst: the phone lets go of the rest");
+        }
+
+        {
+            let dir = telescope_core::testing::scratch_dir("stills-hidden-shot");
+            let stills = Stills::new();
+            stills.set_timings(quick());
+            let hidden = Arc::new(AtomicBool::new(false));
+            let cover = hidden.clone();
+            // After the file was asked for and before it is kept
+            stills.set_before_fetch(Some(Arc::new(move || {
                 cover.store(true, Ordering::SeqCst);
-            }
-        });
-        let r = take_guarded(&stills, &server, &dir, hidden, Some(on_progress));
-        assert!(!r.ok && r.code == "hidden", "{r:?}");
-        assert_eq!(names(&r.files), ["IMG_1.jpg"]);
-        let mut left: Vec<String> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
-        left.sort();
-        assert_eq!(left, ["IMG_1.jpg"], "the second shot was never saved");
-        assert_eq!(state.lock().unwrap().forgotten, ["abc"], "the phone lets go of the rest");
-    }
+                true
+            })));
+            let (server, state) = phone(Phone::default());
+            let r = take_guarded(&stills, &server, &dir, hidden, None);
+            assert!(!r.ok && r.code == "hidden" && r.files.is_empty(), "cover during a download: {r:?}");
+            assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "cover during a download: no file and no partial one");
+            assert_eq!(state.lock().unwrap().forgotten, ["abc"], "cover during a download");
+        }
 
-    #[test]
-    fn a_shot_whose_picture_goes_hidden_while_it_downloads_is_not_saved() {
-        let dir = telescope_core::testing::scratch_dir("stills-hidden-shot");
-        let stills = Stills::new();
-        stills.set_timings(quick());
-        let hidden = Arc::new(AtomicBool::new(false));
-        let cover = hidden.clone();
-        // After the file was asked for and before it is kept
-        stills.set_before_fetch(Some(Arc::new(move || {
-            cover.store(true, Ordering::SeqCst);
-            true
-        })));
-        let (server, state) = phone(Phone::default());
-        let r = take_guarded(&stills, &server, &dir, hidden, None);
-        assert!(!r.ok && r.code == "hidden" && r.files.is_empty(), "{r:?}");
-        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "no file and no partial one");
-        assert_eq!(state.lock().unwrap().forgotten, ["abc"]);
-    }
-
-    #[test]
-    fn a_download_the_watcher_cut_is_never_promoted_to_a_photo() {
-        let dir = telescope_core::testing::scratch_dir("stills-promote");
-        let (part, path) = (dir.join("a.jpg.part"), dir.join("a.jpg"));
-        let cut = AtomicBool::new(false);
-        std::fs::write(&part, b"x").unwrap();
-        promote(&part, &path, &cut).unwrap();
-        assert!(path.is_file() && !part.exists());
-        // Cut before the rename: the part stays where the caller removes it, and no photo appears
-        std::fs::remove_file(&path).unwrap();
-        std::fs::write(&part, b"x").unwrap();
-        cut.store(true, Ordering::SeqCst);
-        assert_eq!(promote(&part, &path, &cut), Err("hidden".to_string()));
-        assert!(!path.exists());
-        // Cut by the watcher right after the rename won: the photo is taken back out
-        cut.store(false, Ordering::SeqCst);
-        std::fs::write(&part, b"x").unwrap();
-        let raced = || {
-            assert!(path.is_file(), "the rename had won");
+        {
+            let dir = telescope_core::testing::scratch_dir("stills-promote");
+            let (part, path) = (dir.join("a.jpg.part"), dir.join("a.jpg"));
+            let cut = AtomicBool::new(false);
+            std::fs::write(&part, b"x").unwrap();
+            promote(&part, &path, &cut).unwrap();
+            assert!(path.is_file() && !part.exists(), "cover at file promotion");
+            // Cut before the rename: the part stays where the caller removes it, and no photo appears
+            std::fs::remove_file(&path).unwrap();
+            std::fs::write(&part, b"x").unwrap();
             cut.store(true, Ordering::SeqCst);
-        };
-        assert_eq!(promote_with(&part, &path, &cut, &raced), Err("hidden".to_string()));
-        assert!(!path.exists() && !part.exists());
+            assert_eq!(promote(&part, &path, &cut), Err("hidden".to_string()), "cover at file promotion");
+            assert!(!path.exists(), "cover at file promotion");
+            // Cut by the watcher right after the rename won: the photo is taken back out
+            cut.store(false, Ordering::SeqCst);
+            std::fs::write(&part, b"x").unwrap();
+            let raced = || {
+                assert!(path.is_file(), "cover at file promotion: the rename had won");
+                cut.store(true, Ordering::SeqCst);
+            };
+            assert_eq!(promote_with(&part, &path, &cut, &raced), Err("hidden".to_string()), "cover at file promotion");
+            assert!(!path.exists() && !part.exists(), "cover at file promotion");
+        }
     }
 
     #[test]
@@ -1640,14 +1647,5 @@ mod tests {
         assert_eq!(r.code, "interrupted");
     }
 
-    #[test]
-    fn a_lens_switch_moves_what_caps_describes() {
-        let stills = Stills::new();
-        stills.note_state(Some("p"), &state_with(full(), Some(1), false));
-        assert!(stills.caps(Some("p")).is_none());
-        stills.note_lens(Some("p"), &json!({"id": "2"}));
-        assert_eq!(stills.caps(Some("p")).unwrap().burst_max, 60);
-        stills.note_state(Some("p"), &json!({"stills": 1}));
-        assert!(stills.caps(Some("p")).is_some());
-    }
+
 }

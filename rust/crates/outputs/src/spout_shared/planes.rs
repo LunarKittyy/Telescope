@@ -55,11 +55,19 @@ mod tests {
     use telescope_core::frame::PixelFormat;
 
     #[test]
-    fn odd_sizes_round_the_chroma_up_like_the_cpu() {
-        assert_eq!(chroma_size(1920, 1080), (960, 540));
-        assert_eq!(chroma_size(1, 1), (1, 1));
-        assert_eq!(chroma_size(5, 3), (3, 2));
-        assert_eq!(chroma_size(4, 7), (2, 4));
+    fn spout_plane_sizes_match_the_shared_i420_layout() {
+        {
+            assert_eq!(chroma_size(1920, 1080), (960, 540), "odd dimensions");
+            assert_eq!(chroma_size(1, 1), (1, 1), "odd dimensions");
+            assert_eq!(chroma_size(5, 3), (3, 2), "odd dimensions");
+            assert_eq!(chroma_size(4, 7), (2, 4), "odd dimensions");
+        }
+
+        {
+            for (w, h) in [(1, 1), (2, 2), (3, 5), (17, 9), (1920, 1080), (1919, 1079)] {
+                assert_eq!(i420_len(w, h), PixelFormat::I420.size(w, h), "layout length: {w}x{h}");
+            }
+        }
     }
 
     #[test]
@@ -76,51 +84,44 @@ mod tests {
     }
 
     #[test]
-    fn the_length_is_what_the_frame_format_says() {
-        for (w, h) in [(1, 1), (2, 2), (3, 5), (17, 9), (1920, 1080), (1919, 1079)] {
-            assert_eq!(i420_len(w, h), PixelFormat::I420.size(w, h), "{w}x{h}");
+    fn spout_plane_copy_removes_padding_and_checks_source_bounds() {
+        {
+            // 3 rows of 5 bytes, 8 apart
+            let src: Vec<u8> = (0..21).collect();
+            let mut out = vec![99];
+            assert_eq!(pack_rows(&src, 8, 5, 3, &mut out), Some(()), "padded rows");
+            assert_eq!(out, [99, 0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 16, 17, 18, 19, 20], "padded rows");
+        }
+
+        {
+            let src: Vec<u8> = (0..12).collect();
+            let mut out = Vec::new();
+            assert_eq!(pack_rows(&src, 4, 4, 3, &mut out), Some(()), "tight rows");
+            assert_eq!(out, src, "tight rows");
+        }
+
+        {
+            assert_eq!(mapped_len(8, 5, 3), 21, "unpadded final row");
+            assert_eq!(mapped_len(8, 5, 0), 0, "unpadded final row");
+            let src = vec![7u8; 21];
+            assert_eq!(pack_rows(&src, 8, 5, 3, &mut Vec::new()), Some(()), "unpadded final row");
+            assert_eq!(pack_rows(&src[..20], 8, 5, 3, &mut Vec::new()), None, "unpadded final row");
+        }
+
+        {
+            let mut out = vec![1, 2];
+            assert_eq!(pack_rows(&[0; 100], 3, 5, 2, &mut out), None, "invalid pitch and source length");
+            assert_eq!(pack_rows(&[0; 4], 5, 5, 1, &mut out), None, "invalid pitch and source length");
+            assert_eq!(out, [1, 2], "invalid pitch and source length");
+        }
+
+        {
+            let src = [10u8, 0, 0, 0, 11, 0, 0, 0, 12];
+            let mut out = Vec::new();
+            assert_eq!(pack_rows(&src, 4, 1, 3, &mut out), Some(()), "one pixel wide");
+            assert_eq!(out, [10, 11, 12], "one pixel wide");
         }
     }
 
-    #[test]
-    fn padded_rows_are_packed_without_the_padding() {
-        // 3 rows of 5 bytes, 8 apart
-        let src: Vec<u8> = (0..21).collect();
-        let mut out = vec![99];
-        assert_eq!(pack_rows(&src, 8, 5, 3, &mut out), Some(()));
-        assert_eq!(out, [99, 0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 16, 17, 18, 19, 20]);
-    }
 
-    #[test]
-    fn rows_with_no_padding_are_one_copy() {
-        let src: Vec<u8> = (0..12).collect();
-        let mut out = Vec::new();
-        assert_eq!(pack_rows(&src, 4, 4, 3, &mut out), Some(()));
-        assert_eq!(out, src);
-    }
-
-    #[test]
-    fn the_last_row_needs_no_padding_after_it() {
-        assert_eq!(mapped_len(8, 5, 3), 21);
-        assert_eq!(mapped_len(8, 5, 0), 0);
-        let src = vec![7u8; 21];
-        assert_eq!(pack_rows(&src, 8, 5, 3, &mut Vec::new()), Some(()));
-        assert_eq!(pack_rows(&src[..20], 8, 5, 3, &mut Vec::new()), None);
-    }
-
-    #[test]
-    fn a_pitch_shorter_than_the_row_or_a_short_source_is_refused_and_leaves_out_alone() {
-        let mut out = vec![1, 2];
-        assert_eq!(pack_rows(&[0; 100], 3, 5, 2, &mut out), None);
-        assert_eq!(pack_rows(&[0; 4], 5, 5, 1, &mut out), None);
-        assert_eq!(out, [1, 2]);
-    }
-
-    #[test]
-    fn a_one_pixel_wide_plane_packs() {
-        let src = [10u8, 0, 0, 0, 11, 0, 0, 0, 12];
-        let mut out = Vec::new();
-        assert_eq!(pack_rows(&src, 4, 1, 3, &mut out), Some(()));
-        assert_eq!(out, [10, 11, 12]);
-    }
 }

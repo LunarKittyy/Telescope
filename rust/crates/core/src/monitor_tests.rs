@@ -319,44 +319,6 @@ fn the_computer_can_be_read_here() {
     assert!(two.gpu_percent.is_none_or(|g| (0.0..=100.0).contains(&g)));
 }
 
-/// Prints one reading of this computer after a second, for a person to look at (run with --ignored --nocapture).
-#[test]
-#[ignore]
-fn print_a_reading() {
-    let mut monitor = Monitor::new();
-    monitor.read();
-    std::thread::sleep(std::time::Duration::from_millis(1000));
-    let reading = monitor.read();
-    println!("{reading:#?}");
-    println!("{:?}", likely_cause(&reading));
-}
-
-/// Prints the graphics part of one reading and how long its scan takes, with no program names (run with --ignored --nocapture).
-#[test]
-#[ignore]
-#[cfg(target_os = "linux")]
-fn print_the_graphics_part_and_scan_time() {
-    let mut reader = os::Reader::new();
-    let procs = reader.processes();
-    reader.gpu(None);
-    std::thread::sleep(std::time::Duration::from_millis(1000));
-    let load = reader.gpu(None);
-    let names: HashMap<u32, usize> = procs.iter().enumerate().map(|(i, p)| (p.pid, i)).collect();
-    let shares: Vec<String> = load.iter().flat_map(|l| &l.per_pid).map(|(pid, v)| format!("process {} at {v:.1}%", names.get(pid).map_or("(this one)".to_string(), |i| i.to_string()))).collect();
-    println!("user processes: {}, total: {:?}, per process: {shares:?}", procs.len(), load.as_ref().map(|l| l.total));
-    let runs = 50;
-    let (mut listing, mut scan) = (std::time::Duration::ZERO, std::time::Duration::ZERO);
-    for _ in 0..runs {
-        let t = std::time::Instant::now();
-        reader.processes();
-        listing += t.elapsed();
-        let t = std::time::Instant::now();
-        reader.gpu(None);
-        scan += t.elapsed();
-    }
-    println!("process listing {:?} per look, graphics scan {:?} per look", listing / runs, scan / runs);
-}
-
 #[test]
 fn the_power_state_can_be_asked_here_without_waiting_long() {
     let began = std::time::Instant::now();
