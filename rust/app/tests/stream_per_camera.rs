@@ -520,6 +520,37 @@ fn two_lenses(current: usize, lens_rev: u64, origin: &str) -> Value {
 }
 
 #[test]
+fn a_phone_zoom_crossing_an_auto_lens_stop_keeps_the_framing_without_echoing_the_switch() {
+    let r = with_camera("phone-auto-zoom");
+    let state = |rev: u64, origin: &str, ratio: f64| camera_state(
+        json!({"lensKind": "auto", "zoomRatioMax": 10.0, "lensZooms": [3.0], "cropTags": true, "freeformCrop": true, "cropZoomMax": 4.0}),
+        json!({"revs": {"zoom": rev}, "origin": {"zoom": origin}, "zoom_ratio": ratio, "zoom_crop": 1.0, "zoom_x": 0.5, "zoom_y": 0.5}),
+    );
+    r.start();
+    r.phone_says("pixel", state(0, "computer", 1.0));
+    r.pump();
+    forget_sent(&r, "pixel");
+    let poll = |state| {
+        r.w.phone_report(telescope_shell::sources::Report::Polled { source_id: "pixel".into(), session_id: r.session_id("pixel"), state });
+        r.pump();
+    };
+    poll(state(1, "phone", 2.5));
+    assert!(sent(&r, "pixel").is_empty());
+    poll(state(2, "phone", 4.5));
+    poll(state(3, "computer", 3.0));
+    assert_eq!(sent(&r, "pixel"), [json!({"action": "zoom", "ratio": 3.0, "crop": 1.0, "x": 0.5, "y": 0.5})]);
+    {
+        let s = r.w.state.borrow();
+        assert_eq!((s.view.zoom, s.vc.shown(&s.view).zoom), (4.5, 1.5));
+    }
+    forget_sent(&r, "pixel");
+    poll(state(4, "phone", 2.5));
+    assert_eq!(sent(&r, "pixel"), [json!({"action": "zoom", "ratio": 1.0, "crop": 2.5, "x": 0.5, "y": 0.5})]);
+    r.w.stop_all_streams();
+    r.pump();
+}
+
+#[test]
 fn a_lens_switched_on_the_phone_is_a_camera_switch_here_and_nothing_is_sent_back() {
     let r = with_camera("phone-lens");
     r.start();

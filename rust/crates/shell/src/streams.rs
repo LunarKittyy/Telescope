@@ -1650,8 +1650,7 @@ impl Window {
         self.process();
     }
 
-    /// What the phone's own controls did since the last state of the shown stream: a lens switched there is a camera switch here, a zoom made
-    /// there is the framing here, and any other moved group is in the state the plugins read. Nothing goes back to the phone.
+    /// Adopt the shown phone's controls, leaving a camera switch on the phone alone even when its zoom changes too.
     fn take_in_phone_controls(self: &Rc<Self>, state: &Value) {
         use telescope_core::control_groups::{phone_moved, revs_of};
         let before = self.state.borrow().streams.phone_state.as_ref().map(revs_of).unwrap_or_default();
@@ -1668,7 +1667,8 @@ impl Window {
             let st = &mut *st;
             if moved.contains(&"zoom") {
                 if let Some(zoom) = phone_zoom_of(state) {
-                    let said = st.vc.phone_zoomed(&mut st.view, zoom, crate::shell::now_s());
+                    let auto = !moved.contains(&"lens") && camera.as_ref().and_then(|c| c.get("lensKind")).is_none_or(|kind| kind == "auto");
+                    let said = st.vc.phone_zoomed(&mut st.view, zoom, auto, crate::shell::now_s());
                     if !said.is_empty() {
                         st.bus.emit(Event::ViewAdopted { zoom: st.view.zoom, pan_x: st.view.pan_x, pan_y: st.view.pan_y });
                     }
