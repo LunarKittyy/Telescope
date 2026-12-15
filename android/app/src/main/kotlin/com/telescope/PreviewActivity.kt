@@ -66,6 +66,7 @@ class PreviewActivity : LookActivity() {
     private var cameraControls: CameraControls? = null
     private var lastTransform: PreviewTransform.Result? = null
     private var lastSensorOrientation = 0
+    private var lastFront = false
     private val optionsListener = PreviewOptions.Listener {
         applyPreviewTransform(lastCameraId, lastBufferSize)
         applyOptions()
@@ -339,7 +340,7 @@ class PreviewActivity : LookActivity() {
         level = LevelDriver(svc.sensorFeed, view)
         lastTransform?.let {
             view.setPictureBox(GuideGeometry.pictureBox(textureView.width.toFloat(), textureView.height.toFloat(), it))
-            view.setPictureTurn(lastSensorOrientation + it.rotateDegrees)
+            view.setPictureTurn(lastSensorOrientation, it.rotateDegrees, lastFront)
         }
     }
 
@@ -601,15 +602,17 @@ class PreviewActivity : LookActivity() {
         if (viewWidth == 0f || viewHeight == 0f) return
         try {
             val manager = getSystemService(CAMERA_SERVICE) as CameraManager
-            val sensorOrientation = manager.getCameraCharacteristics(cameraId)
-                .get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+            val chars = manager.getCameraCharacteristics(cameraId)
+            val sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+            val front = chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
             // Standalone crops to its box (cover); a running stream shows whole (contain) unless the panel says Fill
             val r = PreviewTransform.compute(viewWidth, viewHeight, bufferSize.width.toFloat(), bufferSize.height.toFloat(),
                 sensorOrientation, displayDegrees(), cover = !boundToRunningStream || options.fill)
             lastTransform = r
             lastSensorOrientation = sensorOrientation
+            lastFront = front
             overlay?.setPictureBox(GuideGeometry.pictureBox(viewWidth, viewHeight, r))
-            overlay?.setPictureTurn(sensorOrientation + r.rotateDegrees)
+            overlay?.setPictureTurn(sensorOrientation, r.rotateDegrees, front)
             val matrix = Matrix()
             matrix.setScale(r.scaleX, r.scaleY, viewWidth / 2f, viewHeight / 2f)
             if (r.rotateDegrees != 0f) matrix.postRotate(r.rotateDegrees, viewWidth / 2f, viewHeight / 2f)

@@ -45,11 +45,15 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
         isFocusable = false
     }
 
-    private var pictureTurn = 0.0
+    private var sensorTurn = 0.0
+    private var displayTurn = 0.0
+    private var frontCamera = false
 
-    /** How far the picture on screen is turned from the camera's own frame (the sensor's turn and the display's), clockwise, for the level. */
-    fun setPictureTurn(degrees: Float) {
-        pictureTurn = degrees.toDouble()
+    /** How the camera's frame turns to the screen (sensor turn, display turn, and front lens mirror), for the level. */
+    fun setPictureTurn(sensorOrientation: Int, displayDegrees: Float = 0f, front: Boolean = false) {
+        sensorTurn = sensorOrientation.toDouble()
+        displayTurn = displayDegrees.toDouble()
+        frontCamera = front
         invalidate()
     }
 
@@ -127,7 +131,7 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
     private fun drawLevel(canvas: Canvas, box: GuideGeometry.Box, shown: LevelMath.Shown, fade: Float) {
         // The gauge is drawn the way the phone is held: turned by the quarter the horizon sits at, so its ticks and number
         // run along the screen edges that are the person's left and right, and the line is level with the real horizon
-        val onScreen = LevelMath.onScreen(shown.roll, pictureTurn)
+        val onScreen = LevelMath.onScreen(shown.roll, sensorTurn, frontCamera, displayTurn)
         // Pinned, the gauge keeps its way up and the line shows the horizon's real tilt from it, level only near that way up
         val quarter = pinned ?: LevelMath.quarter(onScreen)
         val half = LevelMath.halfLine(box, quarter)

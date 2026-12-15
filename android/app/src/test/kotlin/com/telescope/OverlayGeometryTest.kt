@@ -155,4 +155,20 @@ class LevelOnScreenTest {
         assertEquals(LevelMath.halfLine(box), LevelMath.halfLine(box, 180), 1e-3f)
         assertEquals(180f, LevelMath.halfLine(box, 90), 1e-3f)
     }
+
+    @Test
+    fun `a front camera mirrors the horizon roll so landscape turns and tilts match the screen`() {
+        // Front camera (sensor 270) held upright, tilted 10 CW, landscape left, landscape right, and on a turned display
+        val portrait = PictureOrientation.of(floatArrayOf(0f, 9.8f, 0f), LensLabel.FRONT, 270)!!.roll!!.toDouble()
+        val tiltCw = PictureOrientation.of(floatArrayOf(-1.7f, 9.65f, 0f), LensLabel.FRONT, 270)!!.roll!!.toDouble()
+        val left = PictureOrientation.of(floatArrayOf(9.8f, 0f, 0f), LensLabel.FRONT, 270)!!.roll!!.toDouble()
+        val right = PictureOrientation.of(floatArrayOf(-9.8f, 0f, 0f), LensLabel.FRONT, 270)!!.roll!!.toDouble()
+        assertEquals(0.0, LevelMath.onScreen(portrait, 270.0, front = true), 1e-6)
+        assertTrue(LevelMath.onScreen(tiltCw, 270.0, front = true) < -5.0)
+        assertEquals(90.0, LevelMath.onScreen(left, 270.0, front = true), 1e-6)
+        assertEquals(90, LevelMath.quarter(LevelMath.onScreen(left, 270.0, front = true)))
+        assertEquals(-90.0, LevelMath.onScreen(right, 270.0, front = true), 1e-6)
+        assertEquals(270, LevelMath.quarter(LevelMath.onScreen(right, 270.0, front = true)))
+        assertEquals(0.0, LevelMath.onScreen(left, 270.0, front = true, displayTurn = -90.0), 1e-6)
+    }
 }
