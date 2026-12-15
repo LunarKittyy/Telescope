@@ -22,7 +22,7 @@ data class PreviewLook(
 }
 
 object Magnify {
-    const val ZOOM = 3f
+    const val ZOOM = 5f
 
     /** The part of the picture on show: [scale] of it across and down, from [left] and [top], all shares with the origin top left. */
     class Window(val scale: Float, val left: Float, val top: Float)

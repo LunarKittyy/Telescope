@@ -26,7 +26,7 @@ The controls are greyed out with **Update Telescope on the computer** when the c
 The cog opens a small panel with settings for this phone's Preview. They don't touch the stream and are remembered.
 
 - **Peaking** outlines the sharp edges in red, the way the [Cinema tools](effects.md#cinema-tools) do on the computer
-- **Magnify while focusing** zooms Preview in about 3x around the focus point for as long as a finger is on the focus ruler, then eases back out
+- **Magnify while focusing** zooms Preview in about 5x around the focus point for as long as a finger is on the focus ruler, then eases back out
 - **Guides** draw lines over the picture. Turning them on shows a switch for each of **Thirds**, **Centre cross** and **Safe area**, all on until you turn one off
 - **Level** shows a line that turns with the horizon and goes green when the phone is level. Held sideways, the line stays level with the real horizon and its marks and angle sit along the edges that are your left and right
 - **Zebras** put diagonal stripes on anything brighter than 95% of white
