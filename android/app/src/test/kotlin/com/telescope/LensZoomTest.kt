@@ -112,6 +112,19 @@ class LensZoomTest {
     }
 
     @Test
+    fun `a dial let go within a few ticks of a stop settles on it`() {
+        val stops = listOf(0.5f, 1f, 3f)
+        // 3 ticks is a quarter of a doubling: 1.18x either side of a stop
+        assertEquals(1f, LensZoom.snapTarget(1.1f, stops, 3f))
+        assertEquals(1f, LensZoom.snapTarget(0.9f, stops, 3f))
+        assertEquals(3f, LensZoom.snapTarget(3.4f, stops, 3f))
+        assertNull(LensZoom.snapTarget(1.3f, stops, 3f))
+        assertNull(LensZoom.snapTarget(2f, stops, 3f))
+        // Already on a stop: nothing to settle
+        assertNull(LensZoom.snapTarget(3f, stops, 3f))
+    }
+
+    @Test
     fun `a camera with no known focal length still gets a stop to tap`() {
         val external = entry("9", 0, facing = LensLabel.EXTERNAL, zoomMax = 4f)
         val cameras = listOf(external)

@@ -1,5 +1,6 @@
 package com.telescope
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
@@ -8,6 +9,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.animation.DecelerateInterpolator
 import androidx.core.graphics.ColorUtils
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -135,7 +137,7 @@ internal class ZoomPill(context: Context, private val ink: Ink) : View(context) 
 internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
     private val dial = context.dialFormat()
     var reading: ZoomReading? = null
-        set(v) { field = v; if (!held) shown = v?.ratio ?: shown; invalidate() }
+        set(v) { field = v; if (!held && settle == null) shown = v?.ratio ?: shown; invalidate() }
     var textAngle = 0f
         set(v) { if (field != v) { field = v; invalidate() } }
     var reversed = false
@@ -145,6 +147,9 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
 
     private var shown = 1f
     private var held = false
+    private var dragged = false  // the dial turned since it was last let go
+    private var detentLeft = 0f  // drag still to spend before the dial moves on from a stop it was held on
+    private var settle: ValueAnimator? = null
     private val face = ink.fill()
     private val tick = ink.stroke(1.5f)
     private val dot = ink.fill()
@@ -160,8 +165,49 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
     // Where on the dial a zoom sits, in degrees from the mark
     private fun angleOf(ratio: Float) = (log2(ratio) - log2(shown)) * DEG_PER_DOUBLING * sign
 
-    fun begin() { held = true }
-    fun end() { held = false }
+    fun begin() { held = true; dragged = false; stopSettling() }
+
+    /** The finger is off: a dial let go close to a lens stop settles on it. */
+    fun end() {
+        held = false
+        detentLeft = 0f
+        if (!dragged) return
+        dragged = false
+        val r = reading ?: return
+        val stop = LensZoom.snapTarget(shown, r.stops.map { it.zoom }, SNAP_TICKS * 1f) ?: return
+        settleOn(stop)
+    }
+
+    private fun stopSettling() { settle?.cancel(); settle = null }
+
+    // A short ease onto the stop, so the picture glides the last few ticks; the same tick under the finger as passing a stop
+    private fun settleOn(stop: Float) {
+        val from = shown
+        if (!Motion.on()) { shown = stop; onZoom(stop); performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); invalidate(); return }
+        settle = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = SETTLE_MS
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                // Moved in the log of the zoom, which is how the dial and the eye count it
+                shown = from * (stop / from).pow(it.animatedFraction)
+                onZoom(shown)
+                invalidate()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+                override fun onAnimationEnd(a: android.animation.Animator) {
+                    if (settle === a) settle = null
+                    if (cancelled) return
+                    shown = stop
+                    onZoom(stop)
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    invalidate()
+                }
+            })
+            start()
+        }
+    }
 
     /** A finger on the open arc turns it too: [onGrab] when it lands, [onRelease] when it lifts. */
     var onGrab: () -> Unit = {}
@@ -181,10 +227,24 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
     /** A drag of [dx] pixels turns the dial as if a finger rolled its rim. */
     fun drag(dx: Float) {
         val r = reading ?: return
-        val degrees = Math.toDegrees((-dx / radius).toDouble()).toFloat() * sign
-        val next = (shown * 2f.pow(degrees / DEG_PER_DOUBLING)).coerceIn(r.min, r.max)
-        val crossed = r.stops.any { s -> (shown - s.zoom) * (next - s.zoom) < 0f }
-        if (crossed) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        stopSettling()
+        dragged = true
+        // A stop holds the dial for a few pixels of drag (less than a tick), then lets go: fine zoom stays fine
+        var move = dx
+        if (detentLeft > 0f) {
+            val spent = minOf(abs(move), detentLeft)
+            detentLeft -= spent
+            move -= spent * Math.signum(move)
+            if (detentLeft > 0f || move == 0f) return
+        }
+        val degrees = Math.toDegrees((-move / radius).toDouble()).toFloat() * sign
+        var next = (shown * 2f.pow(degrees / DEG_PER_DOUBLING)).coerceIn(r.min, r.max)
+        val crossed = r.stops.firstOrNull { s -> (shown - s.zoom) * (next - s.zoom) < 0f }
+        if (crossed != null) {
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            next = crossed.zoom
+            detentLeft = DETENT_DP * ink.d
+        }
         shown = next
         onZoom(next)
         invalidate()
@@ -260,6 +320,10 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
         const val ARC_TOP = 56f
         const val DEG_PER_DOUBLING = 22f
         private const val TICKS_PER_DOUBLING = 12
+        // Let go within this many ticks of a stop and the dial settles on it; a stop holds the dial for this much drag on the way past
+        const val SNAP_TICKS = 3
+        private const val DETENT_DP = 7f
+        private const val SETTLE_MS = 140L
         private const val LONG_EVERY = 6
         private const val EDGE_DEG = 40f
         private const val DOT_R = 28f

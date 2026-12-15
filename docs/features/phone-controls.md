@@ -9,7 +9,7 @@ While a stream runs, Preview shows a row of controls over the picture: **EV**, *
 
 - **Tap a control** to open its ruler beside the row. Drag the dial to change the value and tap elsewhere to close it
 - **A** on the ruler switches that control between auto and manual. Turning auto off freezes the value auto had, and manual starts from what the picture shows now. On a lens that can't be set by hand the label reads **Hold** and A holds auto's last value instead
-- **Zoom**: tap a lens stop, or drag the pill to open an arc marked in millimetres
+- **Zoom**: tap a lens stop, or drag the pill to open an arc marked in millimetres. The arc ticks when it passes a lens stop and holds there for a moment, and if you let go within a few ticks of a stop it settles exactly on it
 - **Tap to focus**: tap the picture to focus and meter there. A tap on the black bars is ignored and so is any tap while focus is off auto
 - **Back** closes what's open first and then Preview
 
@@ -27,11 +27,12 @@ The cog opens a small panel with settings for this phone's Preview. They don't t
 
 - **Peaking** outlines the sharp edges in red, the way the [Cinema tools](effects.md#cinema-tools) do on the computer
 - **Magnify while focusing** zooms Preview in about 3x around the focus point for as long as a finger is on the focus ruler, then eases back out
-- **Guides** draw thirds, a centre cross and a safe area over the picture
-- **Level** shows a line that turns with the horizon and goes green when the phone is level
+- **Guides** draw lines over the picture. Turning them on shows a switch for each of **Thirds**, **Centre cross** and **Safe area**, all on until you turn one off
+- **Level** shows a line that turns with the horizon and goes green when the phone is level. Held sideways, the line stays level with the real horizon and its marks and angle sit along the edges that are your left and right
 - **Zebras** put diagonal stripes on anything brighter than 95% of white
 - **Hand** moves the ruler's dial and the A button to suit the thumb you use: right is the default, and in portrait left swaps them. In landscape the side follows how you turn the phone
 - **Picture** is **Fit** to show the whole picture or **Fill** to crop it to the screen
+- **Orientation** is **Auto** (the controls turn with the phone), **Portrait**, **Landscape left** or **Landscape right**. A pick keeps Preview's controls, panel and level that way up however the phone is held. It only changes the phone's own screen: the orientation sent to the computer for auto-rotate stays the way the phone is really held
 - **Close preview** ends Preview
 
 Peaking, zebras, guides, the level and magnify only change what you see on the phone. None of it reaches the computer or the apps using the camera.
