@@ -407,9 +407,14 @@ impl ControlClient {
     /// The /v1/changes loop: what it last reported goes in the query, so the phone answers at once when anything differs from it.
     pub fn run_changes(&self, on_change: &dyn Fn(Value)) {
         let mut revs = Revs::new();
+        // How the phone is held, once it has said: a turn answers the poll like a revision does
+        let mut held: Option<i64> = None;
         while !self.closed() {
             let list: Vec<String> = GROUPS.iter().map(|g| revs.get(*g).copied().unwrap_or(0).to_string()).collect();
-            let url = format!("{}/changes?revs={}", self.base(), list.join(","));
+            let mut url = format!("{}/changes?revs={}", self.base(), list.join(","));
+            if let Some(h) = held {
+                url.push_str(&format!("&orientation={h}"));
+            }
             let asked = Instant::now();
             let reply = match self.inner.auth.open(Request::get(&url, CHANGES_WAIT)) {
                 Ok(mut r) => r.read_capped(MAX_REPLY_BYTES).ok().and_then(|raw| serde_json::from_slice::<Value>(&raw).ok()).filter(|v| v.get("revs").is_some()),
@@ -432,7 +437,9 @@ impl ControlClient {
                 continue;
             };
             let now_revs = revs_of(&reply);
-            if now_revs == revs {
+            // A reply without it (an older phone, or lying flat) leaves what was last said
+            let now_held = py_int(reply.get("orientation")).or(held);
+            if now_revs == revs && now_held == held {
                 // The hold ran out with nothing new; one that came back at once would otherwise spin
                 if asked.elapsed() < Duration::from_millis(200) && self.pause(Duration::from_secs(1)) {
                     return;
@@ -442,6 +449,7 @@ impl ControlClient {
             match self.get_state() {
                 Some(state) if !self.closed() => {
                     revs = now_revs;
+                    held = now_held;
                     on_change(state);
                 }
                 _ => {
@@ -1327,6 +1335,23 @@ mod tests {
         assert_eq!(heard.lock().unwrap().len(), 2, "one for each revision that moved; the answer that changed nothing handed over none");
         let asked: Vec<String> = server.seen.lock().unwrap().iter().filter(|s| s.path.starts_with("/changes")).map(|s| s.path.clone()).collect();
         assert_eq!(asked, ["/changes?revs=0,0,0,0,0", "/changes?revs=1,0,0,0,0", "/changes?revs=1,0,0,0,0"]);
+    }
+
+    #[test]
+    fn a_turn_of_the_phone_answers_the_poll_and_is_asked_with_next_time() {
+        let at = |held: i64| json!({"revs": {"exposure": 1, "wb": 0, "focus": 0, "zoom": 0, "lens": 0}, "origin": {}, "orientation": held});
+        let (client, server) = changing(vec![at(0), at(180), at(180)], quiet(1, "phone"));
+        let (record, stop) = (Arc::new(Mutex::new(0)), client.clone());
+        let heard = record.clone();
+        client.run_changes(&move |_| {
+            *heard.lock().unwrap() += 1;
+            if *heard.lock().unwrap() == 2 {
+                stop.close();
+            }
+        });
+        assert_eq!(*record.lock().unwrap(), 2, "once for the revision and once for the turn alone");
+        let asked: Vec<String> = server.seen.lock().unwrap().iter().filter(|s| s.path.starts_with("/changes")).map(|s| s.path.clone()).collect();
+        assert_eq!(asked, ["/changes?revs=0,0,0,0,0", "/changes?revs=1,0,0,0,0&orientation=0"]);
     }
 
     #[test]
