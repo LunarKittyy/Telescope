@@ -1,0 +1,240 @@
+package com.telescope
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class PhoneCameraControlsTest {
+    private val cameras = listOf(TestCameras.backFull, TestCameras.limitedWithLocks, TestCameras.frontFixedNoLocks)
+
+    private fun make(initial: CameraEntry = TestCameras.backFull): Triple<FakeTarget, PhoneControls, PhoneCameraControls> {
+        val target = FakeTarget(cameras, initial)
+        val controls = PhoneControls(target)
+        return Triple(target, controls, PhoneCameraControls(controls, { cameras }))
+    }
+
+    private class Heard : CameraControls.Listener {
+        val calls = mutableListOf<Pair<ControlGroup, ControlOrigin>>()
+        override fun changed(group: ControlGroup, origin: ControlOrigin) { calls += group to origin }
+    }
+
+    @Test
+    fun `auto off seeds manual exposure from the last frame in one step`() {
+        val (target, controls, cc) = make()
+        target.frameIso = 640
+        target.frameShutterNs = 12_500_000L
+
+        cc.setAuto(CameraControl.ISO, false)
+
+        assertEquals(640, target.iso)
+        assertEquals(12_500_000L, target.shutterNs)
+        assertEquals(1, controls.state().revs[ControlGroup.EXPOSURE])
+        assertEquals(ControlOrigin.PHONE, controls.state().origin[ControlGroup.EXPOSURE])
+        assertFalse(cc.reading(CameraControl.ISO).auto)
+        assertEquals(640.0, cc.reading(CameraControl.ISO).value)
+        assertEquals(0.0125, cc.reading(CameraControl.SHUTTER).value, 1e-9)
+        // EV can't move while exposure is by hand
+        assertFalse(cc.reading(CameraControl.EV).enabled)
+
+        cc.setAuto(CameraControl.SHUTTER, true)
+        assertNull(target.iso)
+        assertNull(target.shutterNs)
+        assertTrue(cc.reading(CameraControl.ISO).auto)
+    }
+
+    @Test
+    fun `a ruler value keeps the other half of exposure from the frame`() {
+        val (target, _, cc) = make()
+        target.frameIso = 400
+        target.frameShutterNs = 10_000_000L
+
+        cc.set(CameraControl.ISO, 800.0)
+        assertEquals(800, target.iso)
+        assertEquals(10_000_000L, target.shutterNs)
+
+        cc.set(CameraControl.SHUTTER, 1.0 / 100)
+        assertEquals(800, target.iso)
+        assertEquals(10_000_000L, target.shutterNs)
+    }
+
+    @Test
+    fun `auto off holds focus at the lens and white balance at the measured gains`() {
+        val (target, _, cc) = make()
+        target.lensFocus = 2.5f
+
+        cc.setAuto(CameraControl.FOCUS, false)
+        assertEquals("manual", target.focusMode)
+        assertEquals(2.5f, target.focusDistance)
+        assertFalse(cc.reading(CameraControl.FOCUS).auto)
+        assertEquals(2.5, cc.reading(CameraControl.FOCUS).value, 1e-6)
+
+        // Nothing measured yet: the hold is refused and white balance stays auto
+        cc.setAuto(CameraControl.WB, false)
+        assertEquals(PhoneControls.WB_MODE_AUTO, target.wbMode)
+        target.hasMeasurement = true
+        cc.setAuto(CameraControl.WB, false)
+        assertEquals(PhoneControls.WB_MODE_HOLD, target.wbMode)
+        assertFalse(cc.reading(CameraControl.WB).auto)
+
+        cc.setAuto(CameraControl.FOCUS, true)
+        cc.setAuto(CameraControl.WB, true)
+        assertEquals("continuous", target.focusMode)
+        assertEquals(PhoneControls.WB_MODE_AUTO, target.wbMode)
+    }
+
+    @Test
+    fun `a lens without manual uses Camera2 locks for auto off`() {
+        val (target, controls, cc) = make(TestCameras.limitedWithLocks)
+
+        cc.setAuto(CameraControl.ISO, false)
+        cc.setAuto(CameraControl.WB, false)
+        cc.setAuto(CameraControl.FOCUS, false)
+
+        assertTrue(target.aeLock)
+        assertTrue(target.awbLock)
+        assertTrue(target.afLock)
+        assertNull(target.iso)
+        assertEquals(PhoneControls.WB_MODE_AUTO, target.wbMode)
+        assertEquals(1, controls.state().revs[ControlGroup.EXPOSURE])
+        val iso = cc.reading(CameraControl.ISO)
+        assertFalse(iso.auto)
+        assertFalse(iso.manual)
+        assertFalse(cc.reading(CameraControl.WB).auto)
+        assertFalse(cc.reading(CameraControl.FOCUS).auto)
+        assertFalse(cc.reading(CameraControl.EV).enabled)
+        // Focus off auto: a tap on the picture moves nothing
+        assertFalse(cc.focusAt(0.3f, 0.4f))
+        assertNull(target.focusPoint)
+        // The ruler can't move what is only held
+        cc.set(CameraControl.ISO, 1600.0)
+        assertNull(target.iso)
+
+        cc.setAuto(CameraControl.ISO, true)
+        cc.setAuto(CameraControl.WB, true)
+        cc.setAuto(CameraControl.FOCUS, true)
+        assertFalse(target.aeLock)
+        assertFalse(target.awbLock)
+        assertFalse(target.afLock)
+    }
+
+    @Test
+    fun `a lens with neither manual nor locks leaves auto alone`() {
+        val (target, controls, cc) = make(TestCameras.frontFixedNoLocks)
+
+        cc.setAuto(CameraControl.ISO, false)
+        cc.setAuto(CameraControl.WB, false)
+        cc.setAuto(CameraControl.FOCUS, false)
+
+        assertFalse(target.aeLock)
+        assertFalse(target.awbLock)
+        assertFalse(target.afLock)
+        assertEquals(ControlGroup.entries.associateWith { 0 }, controls.state().revs)
+        assertTrue(cc.reading(CameraControl.ISO).auto)
+    }
+
+    @Test
+    fun `a tap focuses while focus is auto`() {
+        val (target, _, cc) = make()
+
+        assertTrue(cc.focusAt(0.25f, 0.75f))
+        assertEquals(0.25f, target.focusPoint?.get(0))
+        assertEquals(0.75f, target.focusPoint?.get(1))
+        // Still auto after a tap to focus
+        assertTrue(cc.reading(CameraControl.FOCUS).auto)
+    }
+
+    @Test
+    fun `listeners hear every group change with who made it`() {
+        val (_, controls, cc) = make()
+        val heard = Heard()
+        cc.addListener(heard)
+
+        cc.set(CameraControl.EV, 0.5)
+        controls.handleHttp(mapOf("action" to "wb_kelvin", "kelvin" to "6000", "tint" to "0"))
+        controls.handleHttp(mapOf("action" to "zoom", "ratio" to "2", "crop" to "1", "x" to "0.5", "y" to "0.5"))
+        // A lens switch from the computer that drops what the new lens can't do bumps those groups as well
+        controls.handleHttp(mapOf("action" to "camera", "id" to "2"))
+
+        assertEquals(
+            listOf(
+                ControlGroup.EXPOSURE to ControlOrigin.PHONE,
+                ControlGroup.WB to ControlOrigin.COMPUTER,
+                ControlGroup.ZOOM to ControlOrigin.COMPUTER,
+                ControlGroup.WB to ControlOrigin.COMPUTER,
+                ControlGroup.LENS to ControlOrigin.COMPUTER,
+            ),
+            heard.calls,
+        )
+
+        cc.removeListener(heard)
+        heard.calls.clear()
+        controls.handleHttp(mapOf("action" to "auto"))
+        assertTrue(heard.calls.isEmpty())
+    }
+
+    @Test
+    fun `controls grey out when the computer can't follow and come back`() {
+        val (_, controls, cc) = make()
+        val heard = Heard()
+        cc.addListener(heard)
+
+        controls.setEnabled(false)
+        assertFalse(cc.available)
+        assertEquals(ControlGroup.entries.toSet(), heard.calls.map { it.first }.toSet())
+        assertTrue(heard.calls.all { it.second == ControlOrigin.PHONE })
+
+        heard.calls.clear()
+        controls.setEnabled(true)
+        assertTrue(cc.available)
+        assertEquals(ControlGroup.entries.size, heard.calls.size)
+    }
+
+    @Test
+    fun `white balance reads kelvin from the ruler's own value and the measured one on auto`() {
+        val target = FakeTarget(cameras, TestCameras.backFull)
+        val controls = PhoneControls(target)
+        val cc = PhoneCameraControls(controls, { cameras }, { 4300.0 })
+
+        assertEquals(4300.0, cc.reading(CameraControl.WB).value)
+        cc.set(CameraControl.WB, 6100.0)
+        assertEquals(6100, target.wbKelvin)
+        assertEquals(6100.0, cc.reading(CameraControl.WB).value)
+        assertFalse(cc.reading(CameraControl.WB).auto)
+    }
+
+    @Test
+    fun `exposure compensation moves in the lens's own steps`() {
+        val (target, _, cc) = make()
+
+        cc.set(CameraControl.EV, 0.5)
+        assertEquals(3, target.aeComp)
+        assertEquals(3 * 0.167, cc.reading(CameraControl.EV).value, 1e-6)
+        assertFalse(cc.reading(CameraControl.EV).auto)
+
+        cc.setAuto(CameraControl.EV, true)
+        assertEquals(0, target.aeComp)
+    }
+
+    @Test
+    fun `zoom goes through the control handler as the phone`() {
+        val (target, controls, cc) = make()
+
+        cc.setZoom(2f)
+
+        assertEquals(2f, target.zoom.ratio)
+        assertEquals(ControlOrigin.PHONE, controls.state().origin[ControlGroup.ZOOM])
+        assertEquals(2f, cc.zoom().ratio)
+    }
+
+    @Test
+    fun `white balance estimate runs the desktop's kelvin formula backwards`() {
+        for (k in listOf(2500.0, 4000.0, 5500.0, 7000.0, 9000.0)) {
+            val gains = PhoneControls.kelvinToRggb(k, 0.0)
+            assertEquals(k, WbEstimate.kelvin(gains[0], gains[3])!!, 1.0)
+        }
+        assertNull(WbEstimate.kelvin(0f, 1f))
+        assertNull(WbEstimate.kelvin(1f, Float.NaN))
+    }
+}

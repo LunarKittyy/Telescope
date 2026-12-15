@@ -15,212 +15,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 class PhoneControlsTest {
-
-    private val backFull = CameraEntry(
-        id = "0", logicalId = null, label = "Back ~24mm OIS", hasOis = true,
-        isoMin = 50, isoMax = 6400, shutterMinNs = 100_000L, shutterMaxNs = 1_000_000_000L,
-        supportsManualSensor = true, supportsManualWB = true, supportsManualFocus = true,
-        supportsAeLock = true, supportsAwbLock = true, supportsAfLock = true,
-        minFocusDistance = 10f, aeCompMin = -12, aeCompMax = 12, supportsFlash = true,
-        afModes = setOf(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO, CaptureRequest.CONTROL_AF_MODE_AUTO),
-        maxAfRegions = 1, maxAeRegions = 1, activeArray = SensorBox(0, 0, 4000, 3000),
-        zoomRatioMax = 10f, cropZoomMax = 8f, freeformCrop = true,
-    )
-
-    private val limitedWithLocks = CameraEntry(
-        id = "2", logicalId = null, label = "Back ~13mm", hasOis = false,
-        isoMin = 50, isoMax = 3200, shutterMinNs = 100_000L, shutterMaxNs = 500_000_000L,
-        supportsManualSensor = false, supportsManualWB = false, supportsManualFocus = false,
-        supportsAeLock = true, supportsAwbLock = true, supportsAfLock = true,
-        minFocusDistance = 5f, aeCompMin = -8, aeCompMax = 8, supportsFlash = false,
-        afModes = setOf(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO, CaptureRequest.CONTROL_AF_MODE_AUTO),
-        maxAfRegions = 1, maxAeRegions = 1, activeArray = SensorBox(0, 0, 3200, 2400),
-    )
-
-    private val frontFixedNoLocks = CameraEntry(
-        id = "1", logicalId = null, label = "Front ~25mm", hasOis = false,
-        isoMin = 50, isoMax = 3200, shutterMinNs = 100_000L, shutterMaxNs = 500_000_000L,
-        supportsManualSensor = false, supportsManualWB = false, supportsManualFocus = false,
-        supportsAeLock = false, supportsAwbLock = false, supportsAfLock = false,
-        minFocusDistance = 0f, aeCompMin = -8, aeCompMax = 8, supportsFlash = false,
-        afModes = setOf(CaptureRequest.CONTROL_AF_MODE_OFF),
-        maxAfRegions = 0, maxAeRegions = 1, activeArray = SensorBox(0, 0, 3200, 2400),
-    )
-
-    private class FakeTarget(private val list: List<CameraEntry>, initial: CameraEntry = list.first()) : ControlTarget {
-        var camera: CameraEntry? = initial
-            private set
-        var iso: Int? = null
-            private set
-        var shutterNs: Long? = null
-            private set
-        var frameIso: Int? = 200
-            private set
-        var frameShutterNs: Long? = 8_333_333L
-            private set
-        var aeComp: Int = 0
-            private set
-        var aeLock: Boolean = false
-            private set
-        var wbMode: String = PhoneControls.WB_MODE_AUTO
-            private set
-        var wbKelvin: Int? = null
-            private set
-        var wbTint: Float? = null
-            private set
-        var wbGains: FloatArray? = null
-            private set
-        var awbLock: Boolean = false
-            private set
-        var hasMeasurement: Boolean = false
-        var focusMode: String = "continuous"
-            private set
-        var focusDistance: Float = 0f
-            private set
-        var lensFocus: Float? = 1.2f
-            private set
-        var afLock: Boolean = false
-            private set
-        var focusPoint: FloatArray? = null
-            private set
-        var meterPoint: FloatArray? = null
-            private set
-        var zoom: ZoomRequest = ZoomRequest()
-            private set
-        var torch: Boolean = false
-            private set
-        var ois: Boolean = true
-            private set
-
-        override fun cameras(): List<CameraEntry> = list
-
-        override fun snapshot() = TargetSnapshot(
-            camera = camera,
-            iso = iso,
-            shutterNs = shutterNs,
-            frameIso = frameIso,
-            frameShutterNs = frameShutterNs,
-            aeComp = aeComp,
-            aeLock = aeLock,
-            wbMode = wbMode,
-            wbKelvin = wbKelvin,
-            wbTint = wbTint,
-            awbLock = awbLock,
-            focusMode = focusMode,
-            focusDistance = focusDistance,
-            lensFocus = lensFocus,
-            afLock = afLock,
-            hasMeterPoint = meterPoint != null,
-            zoom = zoom,
-        )
-
-        override fun switchCamera(entry: CameraEntry) {
-            if (!entry.supportsFlash) torch = false
-            if (!entry.supportsManualSensor) { iso = null; shutterNs = null }
-            if (!entry.supportsAeLock) aeLock = false
-            if (!entry.supportsManualWB) {
-                wbMode = PhoneControls.WB_MODE_AUTO; wbKelvin = null; wbTint = null; wbGains = null
-            }
-            if (!entry.supportsAwbLock) awbLock = false
-            if (!entry.supportsManualFocus && focusMode == "manual") focusMode = "continuous"
-            if (!entry.supportsAfLock) afLock = false
-            if (focusMode == "point") { focusMode = "continuous"; focusPoint = null }
-            meterPoint = null
-            hasMeasurement = false
-            camera = entry
-        }
-
-        override fun switchResolution(width: Int, height: Int) {}
-        override fun setIso(iso: Int) { aeLock = false; this.iso = iso }
-        override fun setShutter(ns: Long) { aeLock = false; this.shutterNs = ns }
-        override fun setExposure(iso: Int, ns: Long) { aeLock = false; this.iso = iso; this.shutterNs = ns }
-        override fun setAuto() { aeLock = false; iso = null; shutterNs = null }
-        override fun setAeComp(steps: Int) { aeComp = steps }
-
-        override fun setAeLock(on: Boolean) {
-            if (on && camera?.supportsAeLock == true) {
-                iso = null; shutterNs = null; aeLock = true
-            } else {
-                aeLock = false
-            }
-        }
-
-        override fun setMeterPoint(x: Float, y: Float, size: Float): Boolean {
-            val cam = camera ?: return false
-            if (cam.activeArray == null || cam.maxAeRegions <= 0) return false
-            meterPoint = floatArrayOf(x, y, size)
-            return true
-        }
-
-        override fun setWbAuto() {
-            awbLock = false; wbMode = PhoneControls.WB_MODE_AUTO; wbKelvin = null; wbTint = null; wbGains = null
-        }
-
-        override fun setWbGains(r: Float, ge: Float, go: Float, b: Float) {
-            awbLock = false; wbMode = PhoneControls.WB_MODE_GAINS; wbKelvin = null; wbTint = null; wbGains = floatArrayOf(r, ge, go, b)
-        }
-
-        override fun setWbKelvin(kelvin: Int, tint: Float, gains: FloatArray) {
-            awbLock = false; wbMode = PhoneControls.WB_MODE_KELVIN; wbKelvin = kelvin; wbTint = tint; wbGains = gains
-        }
-
-        override fun holdWb(): Boolean {
-            if (!hasMeasurement) return false
-            awbLock = false; wbMode = PhoneControls.WB_MODE_HOLD; wbKelvin = null; wbTint = null
-            wbGains = floatArrayOf(1.9f, 1.0f, 1.0f, 1.7f)
-            return true
-        }
-
-        override fun setAwbLock(on: Boolean) {
-            if (on && camera?.supportsAwbLock == true) {
-                wbMode = PhoneControls.WB_MODE_AUTO; wbKelvin = null; wbTint = null; wbGains = null; awbLock = true
-            } else {
-                awbLock = false
-            }
-        }
-
-        override fun setFocusMode(mode: String) {
-            afLock = false
-            focusMode = mode
-            focusPoint = null
-            meterPoint = null
-        }
-
-        override fun setFocusDistance(diopters: Float) { focusDistance = diopters }
-
-        override fun setAfLock(on: Boolean) {
-            if (on && camera?.supportsAfLock == true) {
-                if (focusMode == "manual") focusMode = "continuous"
-                afLock = true
-            } else {
-                afLock = false
-            }
-        }
-
-        override fun setFocusPoint(x: Float, y: Float, size: Float): Boolean {
-            val cam = camera ?: return false
-            if (cam.activeArray == null || cam.maxAfRegions <= 0 || CaptureRequest.CONTROL_AF_MODE_AUTO !in cam.afModes) return false
-            afLock = false
-            focusPoint = floatArrayOf(x, y, size)
-            meterPoint = if (cam.maxAeRegions > 0 && iso == null) floatArrayOf(x, y, size) else null
-            focusMode = "point"
-            return true
-        }
-
-        override fun setZoom(zoom: ZoomRequest) { this.zoom = zoom }
-        override fun setLowLight(on: Boolean) {}
-        override fun setOis(on: Boolean) { ois = on }
-        override fun setJpegQuality(quality: Int) {}
-        override fun setFpsTarget(fps: Int) {}
-        override fun setBitrate(bps: Int) {}
-        override fun setCleanVideo(on: Boolean) {}
-        override fun setNrMode(mode: Int) {}
-        override fun setEdgeMode(mode: Int) {}
-        override fun setBlackLevelLock(on: Boolean) {}
-        override fun setTorch(on: Boolean) { torch = on }
-        override fun setCameraOn(on: Boolean) {}
-        override fun requestKeyFrame() {}
-    }
+    private val backFull = TestCameras.backFull
+    private val limitedWithLocks = TestCameras.limitedWithLocks
+    private val frontFixedNoLocks = TestCameras.frontFixedNoLocks
 
     private fun makeControls(initial: CameraEntry = backFull): Pair<FakeTarget, PhoneControls> {
         val target = FakeTarget(listOf(backFull, limitedWithLocks, frontFixedNoLocks), initial)
@@ -552,4 +349,211 @@ class PhoneControlsTest {
         val (sx, sy, sz) = gravity(270.0)
         assertEquals(270, fresh.update(sx, sy, sz))
     }
+}
+
+// Three lenses to try controls against: one with every manual control and lock, one with locks only, a front one with neither
+internal object TestCameras {
+    val backFull = CameraEntry(
+        id = "0", logicalId = null, label = "Back ~24mm OIS", hasOis = true,
+        isoMin = 50, isoMax = 6400, shutterMinNs = 100_000L, shutterMaxNs = 1_000_000_000L,
+        supportsManualSensor = true, supportsManualWB = true, supportsManualFocus = true,
+        supportsAeLock = true, supportsAwbLock = true, supportsAfLock = true,
+        minFocusDistance = 10f, aeCompMin = -12, aeCompMax = 12, supportsFlash = true,
+        afModes = setOf(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO, CaptureRequest.CONTROL_AF_MODE_AUTO),
+        maxAfRegions = 1, maxAeRegions = 1, activeArray = SensorBox(0, 0, 4000, 3000),
+        zoomRatioMax = 10f, cropZoomMax = 8f, freeformCrop = true,
+    )
+
+    val limitedWithLocks = CameraEntry(
+        id = "2", logicalId = null, label = "Back ~13mm", hasOis = false,
+        isoMin = 50, isoMax = 3200, shutterMinNs = 100_000L, shutterMaxNs = 500_000_000L,
+        supportsManualSensor = false, supportsManualWB = false, supportsManualFocus = false,
+        supportsAeLock = true, supportsAwbLock = true, supportsAfLock = true,
+        minFocusDistance = 5f, aeCompMin = -8, aeCompMax = 8, supportsFlash = false,
+        afModes = setOf(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO, CaptureRequest.CONTROL_AF_MODE_AUTO),
+        maxAfRegions = 1, maxAeRegions = 1, activeArray = SensorBox(0, 0, 3200, 2400),
+    )
+
+    val frontFixedNoLocks = CameraEntry(
+        id = "1", logicalId = null, label = "Front ~25mm", hasOis = false,
+        isoMin = 50, isoMax = 3200, shutterMinNs = 100_000L, shutterMaxNs = 500_000_000L,
+        supportsManualSensor = false, supportsManualWB = false, supportsManualFocus = false,
+        supportsAeLock = false, supportsAwbLock = false, supportsAfLock = false,
+        minFocusDistance = 0f, aeCompMin = -8, aeCompMax = 8, supportsFlash = false,
+        afModes = setOf(CaptureRequest.CONTROL_AF_MODE_OFF),
+        maxAfRegions = 0, maxAeRegions = 1, activeArray = SensorBox(0, 0, 3200, 2400),
+    )
+}
+
+// A camera for PhoneControls to drive; the frame values stand for what auto has the camera at and tests move them
+internal class FakeTarget(private val list: List<CameraEntry>, initial: CameraEntry = list.first()) : ControlTarget {
+    var camera: CameraEntry? = initial
+        private set
+    var iso: Int? = null
+        private set
+    var shutterNs: Long? = null
+        private set
+    var frameIso: Int? = 200
+    var frameShutterNs: Long? = 8_333_333L
+    var aeComp: Int = 0
+        private set
+    var aeLock: Boolean = false
+        private set
+    var wbMode: String = PhoneControls.WB_MODE_AUTO
+        private set
+    var wbKelvin: Int? = null
+        private set
+    var wbTint: Float? = null
+        private set
+    var wbGains: FloatArray? = null
+        private set
+    var awbLock: Boolean = false
+        private set
+    var hasMeasurement: Boolean = false
+    var focusMode: String = "continuous"
+        private set
+    var focusDistance: Float = 0f
+        private set
+    var lensFocus: Float? = 1.2f
+    var afLock: Boolean = false
+        private set
+    var focusPoint: FloatArray? = null
+        private set
+    var meterPoint: FloatArray? = null
+        private set
+    var zoom: ZoomRequest = ZoomRequest()
+        private set
+    var torch: Boolean = false
+        private set
+    var ois: Boolean = true
+        private set
+
+    override fun cameras(): List<CameraEntry> = list
+
+    override fun snapshot() = TargetSnapshot(
+        camera = camera,
+        iso = iso,
+        shutterNs = shutterNs,
+        frameIso = frameIso,
+        frameShutterNs = frameShutterNs,
+        aeComp = aeComp,
+        aeLock = aeLock,
+        wbMode = wbMode,
+        wbKelvin = wbKelvin,
+        wbTint = wbTint,
+        awbLock = awbLock,
+        focusMode = focusMode,
+        focusDistance = focusDistance,
+        lensFocus = lensFocus,
+        afLock = afLock,
+        hasMeterPoint = meterPoint != null,
+        zoom = zoom,
+    )
+
+    override fun switchCamera(entry: CameraEntry) {
+        if (!entry.supportsFlash) torch = false
+        if (!entry.supportsManualSensor) { iso = null; shutterNs = null }
+        if (!entry.supportsAeLock) aeLock = false
+        if (!entry.supportsManualWB) {
+            wbMode = PhoneControls.WB_MODE_AUTO; wbKelvin = null; wbTint = null; wbGains = null
+        }
+        if (!entry.supportsAwbLock) awbLock = false
+        if (!entry.supportsManualFocus && focusMode == "manual") focusMode = "continuous"
+        if (!entry.supportsAfLock) afLock = false
+        if (focusMode == "point") { focusMode = "continuous"; focusPoint = null }
+        meterPoint = null
+        hasMeasurement = false
+        camera = entry
+    }
+
+    override fun switchResolution(width: Int, height: Int) {}
+    override fun setIso(iso: Int) { aeLock = false; this.iso = iso }
+    override fun setShutter(ns: Long) { aeLock = false; this.shutterNs = ns }
+    override fun setExposure(iso: Int, ns: Long) { aeLock = false; this.iso = iso; this.shutterNs = ns }
+    override fun setAuto() { aeLock = false; iso = null; shutterNs = null }
+    override fun setAeComp(steps: Int) { aeComp = steps }
+
+    override fun setAeLock(on: Boolean) {
+        if (on && camera?.supportsAeLock == true) {
+            iso = null; shutterNs = null; aeLock = true
+        } else {
+            aeLock = false
+        }
+    }
+
+    override fun setMeterPoint(x: Float, y: Float, size: Float): Boolean {
+        val cam = camera ?: return false
+        if (cam.activeArray == null || cam.maxAeRegions <= 0) return false
+        meterPoint = floatArrayOf(x, y, size)
+        return true
+    }
+
+    override fun setWbAuto() {
+        awbLock = false; wbMode = PhoneControls.WB_MODE_AUTO; wbKelvin = null; wbTint = null; wbGains = null
+    }
+
+    override fun setWbGains(r: Float, ge: Float, go: Float, b: Float) {
+        awbLock = false; wbMode = PhoneControls.WB_MODE_GAINS; wbKelvin = null; wbTint = null; wbGains = floatArrayOf(r, ge, go, b)
+    }
+
+    override fun setWbKelvin(kelvin: Int, tint: Float, gains: FloatArray) {
+        awbLock = false; wbMode = PhoneControls.WB_MODE_KELVIN; wbKelvin = kelvin; wbTint = tint; wbGains = gains
+    }
+
+    override fun holdWb(): Boolean {
+        if (!hasMeasurement) return false
+        awbLock = false; wbMode = PhoneControls.WB_MODE_HOLD; wbKelvin = null; wbTint = null
+        wbGains = floatArrayOf(1.9f, 1.0f, 1.0f, 1.7f)
+        return true
+    }
+
+    override fun setAwbLock(on: Boolean) {
+        if (on && camera?.supportsAwbLock == true) {
+            wbMode = PhoneControls.WB_MODE_AUTO; wbKelvin = null; wbTint = null; wbGains = null; awbLock = true
+        } else {
+            awbLock = false
+        }
+    }
+
+    override fun setFocusMode(mode: String) {
+        afLock = false
+        focusMode = mode
+        focusPoint = null
+        meterPoint = null
+    }
+
+    override fun setFocusDistance(diopters: Float) { focusDistance = diopters }
+
+    override fun setAfLock(on: Boolean) {
+        if (on && camera?.supportsAfLock == true) {
+            if (focusMode == "manual") focusMode = "continuous"
+            afLock = true
+        } else {
+            afLock = false
+        }
+    }
+
+    override fun setFocusPoint(x: Float, y: Float, size: Float): Boolean {
+        val cam = camera ?: return false
+        if (cam.activeArray == null || cam.maxAfRegions <= 0 || CaptureRequest.CONTROL_AF_MODE_AUTO !in cam.afModes) return false
+        afLock = false
+        focusPoint = floatArrayOf(x, y, size)
+        meterPoint = if (cam.maxAeRegions > 0 && iso == null) floatArrayOf(x, y, size) else null
+        focusMode = "point"
+        return true
+    }
+
+    override fun setZoom(zoom: ZoomRequest) { this.zoom = zoom }
+    override fun setLowLight(on: Boolean) {}
+    override fun setOis(on: Boolean) { ois = on }
+    override fun setJpegQuality(quality: Int) {}
+    override fun setFpsTarget(fps: Int) {}
+    override fun setBitrate(bps: Int) {}
+    override fun setCleanVideo(on: Boolean) {}
+    override fun setNrMode(mode: Int) {}
+    override fun setEdgeMode(mode: Int) {}
+    override fun setBlackLevelLock(on: Boolean) {}
+    override fun setTorch(on: Boolean) { torch = on }
+    override fun setCameraOn(on: Boolean) {}
+    override fun requestKeyFrame() {}
 }
