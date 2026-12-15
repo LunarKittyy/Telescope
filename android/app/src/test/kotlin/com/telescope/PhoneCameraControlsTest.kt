@@ -260,6 +260,31 @@ class PhoneCameraControlsTest {
     }
 
     @Test
+    fun `flip camera switches between back and front through the control handler and resets zoom`() {
+        val back = TestCameras.backFull.copy(facing = LensLabel.BACK, focalMm = 24)
+        val ultra = TestCameras.limitedWithLocks.copy(facing = LensLabel.BACK, focalMm = 13)
+        val front = TestCameras.frontFixedNoLocks.copy(facing = LensLabel.FRONT, focalMm = 25, zoomRatioMax = 4f)
+        val list = listOf(back, ultra, front)
+        val target = FakeTarget(list, back)
+        val controls = PhoneControls(target)
+        val cc = PhoneCameraControls(controls, { list })
+        assertTrue(cc.canFlip)
+        assertEquals(2, cc.zoom().stops.size)
+
+        cc.setZoom(2f)
+        cc.flipCamera()
+
+        assertEquals(front.id, target.camera?.id)
+        assertEquals(ZoomRequest(), target.zoom)
+        assertEquals(ControlOrigin.PHONE, controls.state().origin[ControlGroup.LENS])
+        assertEquals(listOf(1f), cc.zoom().stops.map { it.zoom })
+
+        cc.flipCamera()
+        assertEquals(back.id, target.camera?.id)
+        assertEquals(2, cc.zoom().stops.size)
+    }
+
+    @Test
     fun `white balance estimate runs the desktop's kelvin formula backwards`() {
         for (k in listOf(2500.0, 4000.0, 5500.0, 7000.0, 9000.0)) {
             val gains = PhoneControls.kelvinToRggb(k, 0.0)

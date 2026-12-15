@@ -61,6 +61,14 @@ class PreviewOptions(private val store: Store) {
         get() = store.getBoolean(KEY_FILL, false)
         set(value) = put(KEY_FILL, value)
 
+    // Require a 2 s hold on the flip button before switching camera; on by default.
+    var holdToFlip: Boolean
+        get() = store.getBoolean(KEY_HOLD_TO_FLIP, true)
+        set(value) {
+            if (value == holdToFlip) return
+            put(KEY_HOLD_TO_FLIP, value)
+        }
+
     fun addListener(listener: Listener) { listeners += listener }
     fun removeListener(listener: Listener) { listeners -= listener }
 
@@ -74,6 +82,7 @@ class PreviewOptions(private val store: Store) {
         private const val KEY_LEFT_HAND = "preview_left_hand"
         private const val KEY_FILL = "preview_fill"
         private const val KEY_TURN = "preview_turn"
+        private const val KEY_HOLD_TO_FLIP = "preview_hold_to_flip"
 
         private fun guideKey(guide: Guide) = "preview_guide_" + guide.name.lowercase()
 

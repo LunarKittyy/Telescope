@@ -33,6 +33,7 @@ class PreviewControlsView(
     aspectPick: () -> Int,
     onAspect: (Int) -> Unit,
     onClosePreview: () -> Unit,
+    private val standaloneFlip: (() -> Unit)? = null,
 ) : ViewGroup(context) {
 
     private val dial = context.dialFormat()
@@ -45,6 +46,7 @@ class PreviewControlsView(
     private val ink = Ink(context)
     private val d = ink.d
     private val streaming = controls != null
+    private val hasFlip get() = controls?.canFlip ?: (standaloneFlip != null)
 
     private val cells = CameraControl.entries.associateWith { c ->
         when (c) {
@@ -59,10 +61,11 @@ class PreviewControlsView(
     private val auto = AutoButton(context, ink)
     private val ruler = RulerView(context, ink)
     private val pill = ZoomPill(context, ink)
+    private val flip = FlipButton(context, ink)
     private val arc = ZoomArc(context, ink)
     private val toast = TextView(context)
     private val mark = FocusMark(context, ink)
-    private val panel = CogPanel(context, ink, options, streaming, aspectLabels, aspectPick, onAspect, onClosePreview)
+    private val panel = CogPanel(context, ink, options, streaming, hasFlip, aspectLabels, aspectPick, onAspect, onClosePreview)
 
     private var open: CameraControl? = null
     private var openScale: RulerScale? = null
@@ -77,9 +80,10 @@ class PreviewControlsView(
     private val cogX = Spring.settling(GLIDE_MS)
     private val autoGlide = Spring.settling(GLIDE_MS)
     private val rulerGlide = Spring.settling(GLIDE_MS)
+    private val flipGlide = Spring.settling(GLIDE_MS)
     // The panel turns and moves only once it is back to the cog: an open panel closes first on a turn
     private val panelAngle = Spring.settling(ROTATE_MS)
-    private val springs = listOf(angle, rulerShown, arcShown, toastShown, cogX, autoGlide, rulerGlide, panelAngle)
+    private val springs = listOf(angle, rulerShown, arcShown, toastShown, cogX, autoGlide, rulerGlide, flipGlide, panelAngle)
     private val frames = Frames(this) { dt ->
         springs.forEach { it.step(dt) }
         apply()
@@ -118,7 +122,10 @@ class PreviewControlsView(
             if (origin == ControlOrigin.COMPUTER) say(toastFor(group))
         }
     }
-    private val optionsListener = PreviewOptions.Listener { requestLayout() }
+    private val optionsListener = PreviewOptions.Listener {
+        flip.holdToFlip = options.holdToFlip
+        requestLayout()
+    }
 
     init {
         clipChildren = false
@@ -166,7 +173,13 @@ class PreviewControlsView(
             addView(toast)
             controls.addListener(listener)
         }
-        panel.onOpenChanged = { opened -> if (opened) closeRuler() }
+        flip.contentDescription = context.getString(R.string.preview_flip_camera)
+        flip.holdToFlip = options.holdToFlip
+        flip.canAct = { controls?.available != false }
+        flip.onBlocked = { say(R.string.preview_update_computer) }
+        flip.onFlip = { if (controls != null) controls.flipCamera() else standaloneFlip?.invoke() }
+        addView(flip)
+        panel.onOpenChanged = { opened -> if (opened) { flip.cancelHold(); closeRuler() } }
         panel.onShut = { placePanel() }
         addView(panel)
         options.addListener(optionsListener)
@@ -178,6 +191,7 @@ class PreviewControlsView(
 
     fun release() {
         ruler.letGo()
+        flip.cancelHold()
         controls?.removeListener(listener)
         options.removeListener(optionsListener)
         removeCallbacks(hideToast)
@@ -262,6 +276,7 @@ class PreviewControlsView(
         if (!src.reading(c).enabled) return
         if (arcOpen) setArc(false)
         if (open == c) { closeRuler(); return }
+        flip.cancelHold()
         ruler.letGo()
         open = c
         openScale = null
@@ -291,6 +306,7 @@ class PreviewControlsView(
     private fun setArc(show: Boolean) {
         removeCallbacks(closeArc)
         if (show) {
+            flip.cancelHold()
             closeRuler()
             arc.reading = controls?.zoom()
             arc.begin()
@@ -359,6 +375,8 @@ class PreviewControlsView(
         panel.maxHeight = (room - 2 * MARGIN * d).roundToInt()
         panel.maxWidth = ((if (uiAngle != 0) above else w.toFloat()) - 2 * MARGIN * d).roundToInt()
         panel.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+        val f = (FlipButton.SIZE * d).roundToInt()
+        flip.measure(exactly(f), exactly(f))
         if (!streaming) return
         val cellW = ((w - 2 * ROW_SIDE * d) / CameraControl.entries.size).roundToInt()
         cells.values.forEach { it.measure(exactly(cellW), exactly((ROW_H * d).roundToInt())) }
@@ -384,25 +402,42 @@ class PreviewControlsView(
         cogGoal = if (HandLayout.cogAtEnd(hand, uiAngle)) w - margin - button / 2f else margin + button / 2f
         if (panel.isShut || !cogPlaced) placePanel()
         panel.layout(0, 0, panel.measuredWidth, panel.measuredHeight)
-        if (!streaming) { apply(); return }
-
         val rowBottom = h - ROW_BOTTOM * d
         val rowTop = (rowBottom - ROW_H * d).roundToInt()
+        val rulerTop = (rowTop - (ROW_GAP + RULER_H) * d).roundToInt()
+        val ticksCy = rulerTop + RulerView.TICKS_CY * d
+        val flipStart = HandLayout.flipAtStart(hand, uiAngle)
+        if (!streaming) {
+            val flipCx = if (flipStart) margin + FlipButton.BUBBLE * d / 2f else w - margin - FlipButton.BUBBLE * d / 2f
+            glide(flip, flipGlide, (flipCx - flip.measuredWidth / 2f).roundToInt(), (ticksCy - flip.measuredHeight / 2f).roundToInt())
+            apply()
+            return
+        }
+
         CameraControl.entries.forEachIndexed { i, c ->
             val cell = cells.getValue(c)
             val left = (cellCx(i) - cell.measuredWidth / 2f).roundToInt()
             cell.layout(left, rowTop, left + cell.measuredWidth, rowTop + cell.measuredHeight)
         }
-        val rulerTop = (rowTop - (ROW_GAP + RULER_H) * d).roundToInt()
-        val ticksCy = rulerTop + RulerView.TICKS_CY * d
         val autoStart = HandLayout.autoAtStart(hand, uiAngle)
         val autoCx = cellCx(if (autoStart) 0 else 4)
         glide(auto, autoGlide, (autoCx - auto.measuredWidth / 2f).roundToInt(), (ticksCy - AutoButton.CIRCLE_CY * d).roundToInt())
         val dialStart = cellCx(if (autoStart) 1 else 0) - ruler.inset
         glide(ruler, rulerGlide, dialStart.roundToInt(), rulerTop)
-        val pillLeft = ((w - pill.measuredWidth) / 2f).roundToInt()
+        val pillW = pill.measuredWidth
+        var pillLeft = ((w - pillW) / 2f).roundToInt()
+        val flipOffset = (FLIP_GAP + FlipButton.BUBBLE / 2f) * d
+        // Shift the pill only if needed so the flip bubble stays inside the screen margin.
+        if (hasFlip) {
+            val minCx = margin + FlipButton.BUBBLE * d / 2f
+            val maxCx = w - margin - FlipButton.BUBBLE * d / 2f
+            if (flipStart && pillLeft - flipOffset < minCx) pillLeft = (minCx + flipOffset).roundToInt()
+            if (!flipStart && pillLeft + pillW + flipOffset > maxCx) pillLeft = (maxCx - flipOffset - pillW).roundToInt()
+        }
         val pillTop = (ticksCy - pill.measuredHeight / 2f).roundToInt()
-        pill.layout(pillLeft, pillTop, pillLeft + pill.measuredWidth, pillTop + pill.measuredHeight)
+        pill.layout(pillLeft, pillTop, pillLeft + pillW, pillTop + pill.measuredHeight)
+        val flipCx = if (flipStart) pillLeft - flipOffset else pillLeft + pillW + flipOffset
+        glide(flip, flipGlide, (flipCx - flip.measuredWidth / 2f).roundToInt(), (ticksCy - flip.measuredHeight / 2f).roundToInt())
         arc.layout(0, h - arc.measuredHeight, w, h)
         val toastLeft = ((w - toast.measuredWidth) / 2f).roundToInt()
         val toastTop = (margin + (button - toast.measuredHeight) / 2f).roundToInt()
@@ -445,6 +480,7 @@ class PreviewControlsView(
         auto.rotation = a
         ruler.textAngle = a
         pill.textAngle = a
+        flip.textAngle = a
         arc.textAngle = a
 
         val rs = rulerShown.value.coerceIn(0f, 1f)
@@ -464,6 +500,14 @@ class PreviewControlsView(
         pill.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
         pill.translationY = -rs * SLOT_LIFT * d
         pill.visibility = if (rs < 0.99f && row > 0.5f) VISIBLE else INVISIBLE
+        flip.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
+        flip.translationX = flipGlide.value
+        flip.translationY = -rs * SLOT_LIFT * d
+        flip.visibility = when {
+            !hasFlip -> GONE
+            rs < 0.99f && row > 0.5f -> VISIBLE
+            else -> INVISIBLE
+        }
         cells.forEach { (c, cell) ->
             cell.alpha = cellAlpha.getValue(c) * row
             cell.translationY = arcs * SLOT_LIFT * d
@@ -571,6 +615,7 @@ class PreviewControlsView(
         private const val ROW_GAP = 6f
         private const val RULER_H = RulerView.HEIGHT
         private const val MARGIN = 16f
+        private const val FLIP_GAP = 10f
         private const val SLOT_LIFT = 8f
     }
 }

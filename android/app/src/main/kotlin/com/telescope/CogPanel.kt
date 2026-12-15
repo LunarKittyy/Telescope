@@ -29,6 +29,7 @@ internal class CogPanel(
     private val ink: Ink,
     private val options: PreviewOptions,
     private val streaming: Boolean,
+    private val canFlip: Boolean,
     private val aspectLabels: List<String>,
     private val aspectPick: () -> Int,
     private val onAspect: (Int) -> Unit,
@@ -128,23 +129,26 @@ internal class CogPanel(
     private fun px(dp: Int) = (dp * d).roundToInt()
 
     private fun buildRows() {
-        fun toggle(icon: Int, text: Int, which: PreviewOptions.Toggle) {
+        fun switchRow(icon: Int, text: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
             val row = LookSwitch(context).apply {
                 setText(text)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setTextColor(ink.ink)
                 typeface = ink.medium
                 includeFontPadding = false
-                isChecked = options.isOn(which)
+                isChecked = checked
                 compoundDrawablePadding = px(12)
                 val glyph = context.lineIcon(icon).apply { setTint(ink.ink2); setBounds(0, 0, px(20), px(20)) }
                 setCompoundDrawablesRelative(glyph, null, null, null)
-                setOnCheckedChangeListener { _, on ->
-                    options.set(which, on)
-                    if (which == PreviewOptions.Toggle.GUIDES) slideGuides()
-                }
+                setOnCheckedChangeListener { _, on -> onChange(on) }
             }
             toggles += row
+        }
+        fun toggle(icon: Int, text: Int, which: PreviewOptions.Toggle) {
+            switchRow(icon, text, options.isOn(which)) { on ->
+                options.set(which, on)
+                if (which == PreviewOptions.Toggle.GUIDES) slideGuides()
+            }
         }
         fun choice(text: Int, labels: List<String>, pick: Int, onPick: (Int) -> Unit) {
             val row = LinearLayout(context).apply {
@@ -198,6 +202,9 @@ internal class CogPanel(
             toggles += guideBlock()
             toggle(R.drawable.ic_level, R.string.preview_level, PreviewOptions.Toggle.LEVEL)
             toggle(R.drawable.ic_zebra, R.string.preview_zebras, PreviewOptions.Toggle.ZEBRAS)
+        }
+        if (canFlip) {
+            switchRow(R.drawable.ic_flip_camera, R.string.preview_hold_to_flip, options.holdToFlip) { options.holdToFlip = it }
         }
         if (streaming) {
             choice(R.string.preview_hand, listOf(context.getString(R.string.preview_hand_left), context.getString(R.string.preview_hand_right)),

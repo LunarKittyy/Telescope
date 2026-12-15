@@ -33,6 +33,9 @@ interface CameraControls {
     /** False while the computer's Telescope is too old to follow phone changes: the row shows disabled. */
     val available: Boolean
 
+    // True when the phone has both a back and a front camera to flip between.
+    val canFlip: Boolean
+
     fun reading(control: CameraControl): ControlReading
     fun zoom(): ZoomReading
 
@@ -44,6 +47,9 @@ interface CameraControls {
 
     /** Zoom relative to the main lens; the stream picks the lens that covers it. */
     fun setZoom(ratio: Float)
+
+    // Switches between the back and front camera through the lens switch path.
+    fun flipCamera()
 
     /** Tap to focus at [x], [y] (0..1) in the picture as Preview shows it upright. False when ignored (focus off auto). */
     fun focusAt(x: Float, y: Float): Boolean

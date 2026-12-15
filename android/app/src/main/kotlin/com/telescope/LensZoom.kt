@@ -97,4 +97,15 @@ object LensZoom {
         val lens = family.lenses.lastOrNull { it.base <= r * 1.001f } ?: family.lenses.first()
         return Plan(lens.camera, request(lens.camera, r / lens.base, keep))
     }
+
+    // True when the phone has both a front and a back camera to flip between.
+    fun canFlip(cameras: List<CameraEntry>): Boolean =
+        cameras.any { it.facing == LensLabel.FRONT } && cameras.any { it.facing == LensLabel.BACK }
+
+    // Main camera on the opposite side of [current], preferring the logical auto lens when present.
+    fun flipTarget(cameras: List<CameraEntry>, current: CameraEntry?): CameraEntry? {
+        val want = if (current?.facing == LensLabel.FRONT) LensLabel.BACK else LensLabel.FRONT
+        val side = cameras.filter { it.facing == want }
+        return side.firstOrNull { it.lensKind == LensLabel.AUTO } ?: side.firstOrNull { it.logicalId == null } ?: side.firstOrNull()
+    }
 }

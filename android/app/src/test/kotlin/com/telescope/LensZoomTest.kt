@@ -136,4 +136,14 @@ class LensZoomTest {
         controls.setZoom(3f)
         assertEquals(ZoomRequest(3f, 1f, 0.5f, 0.5f), target.zoom)
     }
+
+    @Test
+    fun `flip switches between back and front and hides without a front camera`() {
+        assertEquals(true, LensZoom.canFlip(phone))
+        assertEquals(false, LensZoom.canFlip(listOf(main, ultra, tele)))
+        assertEquals(false, LensZoom.canFlip(listOf(front)))
+        assertEquals("1", LensZoom.flipTarget(phone, main)?.id)
+        assertEquals("1", LensZoom.flipTarget(phone, ultra)?.id)
+        assertEquals("0", LensZoom.flipTarget(phone, front)?.id)
+    }
 }

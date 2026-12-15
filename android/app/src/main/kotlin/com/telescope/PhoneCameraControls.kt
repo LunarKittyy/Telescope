@@ -14,6 +14,7 @@ class PhoneCameraControls(
 ) : CameraControls {
 
     override val available: Boolean get() = controls.state().enabled
+    override val canFlip: Boolean get() = LensZoom.canFlip(cameras())
 
     override fun reading(control: CameraControl): ControlReading {
         val s = controls.state()
@@ -54,6 +55,7 @@ class PhoneCameraControls(
     override fun setAuto(control: CameraControl, auto: Boolean) = controls.transaction { setAutoNow(control, auto) }
     override fun set(control: CameraControl, value: Double) = controls.transaction { setNow(control, value) }
     override fun setZoom(ratio: Float) = controls.transaction { setZoomNow(ratio) }
+    override fun flipCamera() = controls.transaction { flipCameraNow() }
     override fun focusAt(x: Float, y: Float): Boolean = controls.transaction { focusAtNow(x, y) }
 
     private fun setAutoNow(control: CameraControl, auto: Boolean) {
@@ -125,6 +127,13 @@ class PhoneCameraControls(
         // The lens goes first: its session is rebuilt with the zoom asked of it next, which the stream carries over
         if (plan.camera.id != s.camera?.id) controls.apply("camera", mapOf("id" to plan.camera.id))
         sendZoom(plan.zoom, s.zoom)
+    }
+
+    private fun flipCameraNow() {
+        val s = controls.state()
+        val target = LensZoom.flipTarget(cameras(), s.camera) ?: return
+        controls.apply("camera", mapOf("id" to target.id))
+        sendZoom(ZoomRequest(), s.zoom)
     }
 
     private fun focusAtNow(x: Float, y: Float): Boolean {

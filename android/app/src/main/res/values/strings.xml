@@ -270,6 +270,7 @@
     <string name="preview_wb">White balance</string>
     <string name="preview_focus">Focus</string>
     <string name="preview_zoom">Zoom</string>
+    <string name="preview_flip_camera">Flip camera</string>
     <!-- The letters on the row's buttons for shutter speed and white balance (ISO's is its name above) and on the auto button -->
     <string name="preview_shutter_short">S</string>
     <string name="preview_wb_short">WB</string>
@@ -315,6 +316,7 @@
     <string name="preview_turn_right">Landscape right</string>
     <string name="preview_level">Level</string>
     <string name="preview_zebras">Zebras</string>
+    <string name="preview_hold_to_flip">Hold to flip camera</string>
     <!-- Which hand holds the phone: the ruler's dial goes under that thumb -->
     <string name="preview_hand">Hand</string>
     <string name="preview_hand_left">Left</string>

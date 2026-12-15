@@ -61,9 +61,11 @@ class HandLayoutTest {
     fun `portrait follows the hand`() {
         // Right hand: A on the left, the dial under the right thumb, the cog top right
         assertTrue(HandLayout.autoAtStart(right, 0))
+        assertTrue(HandLayout.flipAtStart(right, 0))
         assertTrue(HandLayout.cogAtEnd(right, 0))
         assertTrue(HandLayout.panelFromEnd(right, 0))
         assertFalse(HandLayout.autoAtStart(left, 0))
+        assertFalse(HandLayout.flipAtStart(left, 0))
         assertFalse(HandLayout.cogAtEnd(left, 0))
         assertFalse(HandLayout.panelFromEnd(left, 0))
         assertFalse(HandLayout.rulerReversed(0))
@@ -74,9 +76,11 @@ class HandLayoutTest {
         for (hand in listOf(right, left)) {
             // Turned anticlockwise the screen's right edge is up: A there, cog top right, panel from its own left
             assertFalse(HandLayout.autoAtStart(hand, 90))
+            assertFalse(HandLayout.flipAtStart(hand, 90))
             assertTrue(HandLayout.cogAtEnd(hand, 90))
             assertFalse(HandLayout.panelFromEnd(hand, 90))
             assertTrue(HandLayout.autoAtStart(hand, -90))
+            assertTrue(HandLayout.flipAtStart(hand, -90))
             assertFalse(HandLayout.cogAtEnd(hand, -90))
             assertTrue(HandLayout.panelFromEnd(hand, -90))
         }
@@ -233,6 +237,7 @@ class PreviewOptionsTest {
         val o = PreviewOptions(MapStore())
         assertEquals(PreviewOptions.Hand.RIGHT, o.hand)
         assertFalse(o.fill)
+        assertTrue(o.holdToFlip)
         assertEquals(PreviewOptions.Turn.AUTO, o.turn)
         PreviewOptions.Toggle.entries.forEach { assertFalse(o.isOn(it)) }
     }
@@ -253,6 +258,11 @@ class PreviewOptionsTest {
         o.turn = PreviewOptions.Turn.LANDSCAPE_RIGHT
         assertEquals(3, heard)
         assertEquals(270, PreviewOptions(store).turn.held)
+        o.holdToFlip = true
+        o.holdToFlip = false
+        o.holdToFlip = false
+        assertEquals(4, heard)
+        assertFalse(PreviewOptions(store).holdToFlip)
     }
 
     @Test

@@ -6,6 +6,7 @@ class FakeCameraControls(
     private val manualWb: Boolean = true,
     private val manualFocus: Boolean = true,
     override var available: Boolean = true,
+    override val canFlip: Boolean = true,
 ) : CameraControls {
 
     // What auto has the camera at right now: the last frame's numbers, which tests move to stand for a changing scene
@@ -23,6 +24,7 @@ class FakeCameraControls(
     private var focusAuto = true
     private var focus = lensFocus
     private var ratio = 1f
+    private var front = false
 
     var lastFocusPoint: Pair<Float, Float>? = null
         private set
@@ -39,7 +41,8 @@ class FakeCameraControls(
         CameraControl.FOCUS -> ControlReading(focusAuto, if (focusAuto) lensFocus else focus, 0.0, 10.0, manual = manualFocus)
     }
 
-    override fun zoom() = ZoomReading(ratio, 0.6f, 10f, listOf(LensStop(0.6f, 15), LensStop(1f, 24), LensStop(3f, 77)), 24)
+    override fun zoom() = if (front) ZoomReading(ratio, 1f, 4f, listOf(LensStop(1f, 24)), 24)
+        else ZoomReading(ratio, 0.6f, 10f, listOf(LensStop(0.6f, 15), LensStop(1f, 24), LensStop(3f, 77)), 24)
 
     // Off freezes where auto had it (a lens without manual holds there instead, which looks the same from here)
     override fun setAuto(control: CameraControl, auto: Boolean) {
@@ -81,8 +84,16 @@ class FakeCameraControls(
     }
 
     override fun setZoom(ratio: Float) {
-        this.ratio = ratio.coerceIn(0.6f, 10f)
+        val z = zoom()
+        this.ratio = ratio.coerceIn(z.min, z.max)
         fire(ControlGroup.ZOOM)
+    }
+
+    override fun flipCamera() {
+        if (!canFlip) return
+        front = !front
+        ratio = 1f
+        fire(ControlGroup.LENS)
     }
 
     override fun focusAt(x: Float, y: Float): Boolean {

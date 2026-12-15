@@ -10,6 +10,7 @@ While a stream runs, Preview shows a row of controls over the picture: **EV**, *
 - **Tap a control** to open its ruler beside the row. Drag the dial to change the value and tap elsewhere to close it
 - **A** on the ruler switches that control between auto and manual. Turning auto off freezes the value auto had, and manual starts from what the picture shows now. On a lens that can't be set by hand the label reads **Hold** and A holds auto's last value instead
 - **Zoom**: tap a lens stop, or drag the pill to open an arc marked in millimetres. The arc ticks when it passes a lens stop and holds there for a moment, and if you let go within a few ticks of a stop it settles exactly on it
+- **Flip camera**: hold the flip button beside the zoom pill for 2 s to switch between the back and front cameras (works without a stream too; **Hold to flip camera** in the cog panel switches to a single tap)
 - **Tap to focus**: tap the picture to focus and meter there. A tap on the black bars is ignored and so is any tap while focus is off auto
 - **Back** closes what's open first and then Preview
 
