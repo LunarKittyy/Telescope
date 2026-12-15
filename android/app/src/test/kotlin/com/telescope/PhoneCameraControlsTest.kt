@@ -106,9 +106,6 @@ class PhoneCameraControlsTest {
         assertEquals(2.5f, target.focusDistance)
         assertFalse(cc.reading(CameraControl.FOCUS).auto)
         assertEquals(2.5, cc.reading(CameraControl.FOCUS).value, 1e-6)
-        // Focus off auto: a tap on the picture moves nothing
-        assertFalse(cc.focusAt(0.6f, 0.6f))
-        assertNull(target.focusPoint)
 
         // Nothing measured yet: the hold is refused and white balance stays auto
         cc.setAuto(CameraControl.WB, false)
@@ -149,12 +146,22 @@ class PhoneCameraControlsTest {
             assertFalse(cc.reading(CameraControl.WB).auto)
             assertFalse(cc.reading(CameraControl.FOCUS).auto)
             assertFalse(cc.reading(CameraControl.EV).enabled)
-            // Focus off auto: a tap on the picture moves nothing
-            assertFalse(cc.focusAt(0.3f, 0.4f))
-            assertNull(target.focusPoint)
             // The ruler can't move what is only held
             cc.set(CameraControl.ISO, 1600.0)
             assertNull(target.iso)
+
+            // Tapping on a Hold lens leaves AF lock for point, and A returns to auto.
+            assertTrue(cc.focusAt(0.3f, 0.4f))
+            assertFalse(target.afLock)
+            assertTrue(cc.reading(CameraControl.FOCUS).point)
+            assertEquals(0.3f to 0.4f, cc.focusPoint())
+            touchFocusRuler(cc)
+            assertEquals(0.3f to 0.4f, cc.focusPoint(), "a hold-only ruler must consume the tap")
+            cc.setAuto(CameraControl.FOCUS, true)
+            assertTrue(cc.reading(CameraControl.FOCUS).auto)
+            assertNull(cc.focusPoint())
+            cc.setAuto(CameraControl.FOCUS, false)
+            assertTrue(target.afLock)
 
             cc.setAuto(CameraControl.ISO, true)
             cc.setAuto(CameraControl.WB, true)
@@ -165,15 +172,66 @@ class PhoneCameraControlsTest {
         }
     }
 
-    @Test
-    fun `a tap focuses while focus is auto`() {
-        val (target, _, cc) = make()
+    private fun touchFocusRuler(cc: CameraControls) {
+        val r = cc.reading(CameraControl.FOCUS)
+        val scale = ControlScales.of(CameraControl.FOCUS, r, DialFormat(EnglishStrings, java.util.Locale.ROOT))
+        val handled = RulerView.routeTouch(open = true, movable = r.manual, scale = scale) {
+            PreviewControlsView.applyDialPick(cc, CameraControl.FOCUS, PreviewControlsView.WbDial.KELVIN, it.valueAt(30))
+        }
+        if (!handled) cc.focusAt(0.5f, 0.9f)
+    }
 
+    @Test
+    fun `touching the open focus ruler picks manual without a picture tap and a picture tap restores point focus`() {
+        val (target, controls, cc) = make()
+
+        // Starts in Auto.
+        val autoReading = cc.reading(CameraControl.FOCUS)
+        assertTrue(autoReading.auto && !autoReading.point)
+        assertNull(cc.focusPoint())
+        assertEquals("AF", EnglishStrings.get(PreviewControlsView.focusRowString(autoReading)))
+        assertEquals("Auto", EnglishStrings.get(PreviewControlsView.autoLabelString(autoReading)))
+
+        // Tap from Auto enters point focus with "Tap" and holds the point.
         assertTrue(cc.focusAt(0.25f, 0.75f))
-        assertEquals(0.25f, target.focusPoint?.get(0))
-        assertEquals(0.75f, target.focusPoint?.get(1))
-        // Still auto after a tap to focus
+        val pointReading = cc.reading(CameraControl.FOCUS)
+        assertEquals("point", target.focusMode)
+        assertFalse(pointReading.auto)
+        assertTrue(pointReading.point)
+        assertEquals(0.25f to 0.75f, cc.focusPoint())
+        assertEquals("Tap", EnglishStrings.get(PreviewControlsView.focusRowString(pointReading)))
+        assertEquals("Tap", EnglishStrings.get(PreviewControlsView.autoLabelString(pointReading)))
+
+        // Pressing A from point returns to Auto and clears the point.
+        cc.setAuto(CameraControl.FOCUS, true)
+        assertEquals("continuous", target.focusMode)
         assertTrue(cc.reading(CameraControl.FOCUS).auto)
+        assertFalse(cc.reading(CameraControl.FOCUS).point)
+        assertNull(cc.focusPoint())
+
+        // Dragging the focus dial from point switches to Manual and clears the point.
+        assertTrue(cc.focusAt(0.4f, 0.6f))
+        touchFocusRuler(cc)
+        val manualReading = cc.reading(CameraControl.FOCUS)
+        assertEquals("manual", target.focusMode)
+        assertEquals(2.5f, target.focusDistance)
+        assertFalse(manualReading.auto || manualReading.point)
+        assertNull(cc.focusPoint())
+        assertEquals("MF", EnglishStrings.get(PreviewControlsView.focusRowString(manualReading)))
+        assertEquals("Manual", EnglishStrings.get(PreviewControlsView.autoLabelString(manualReading)))
+
+        // Tapping from Manual leaves Manual for point focus.
+        assertTrue(cc.focusAt(0.8f, 0.2f))
+        assertEquals("point", target.focusMode)
+        assertTrue(cc.reading(CameraControl.FOCUS).point)
+        assertEquals(0.8f to 0.2f, cc.focusPoint())
+
+        // Switching camera clears point focus back to Auto.
+        assertTrue(controls.apply("camera", mapOf("id" to "2")).ok)
+        assertEquals("continuous", target.focusMode)
+        assertTrue(cc.reading(CameraControl.FOCUS).auto)
+        assertFalse(cc.reading(CameraControl.FOCUS).point)
+        assertNull(cc.focusPoint())
     }
 
     @Test
@@ -236,6 +294,74 @@ class PhoneCameraControlsTest {
     }
 
     @Test
+    fun `white balance tint sends the right kelvin from auto, hold and kelvin mode and follows computer updates`() {
+        val target = FakeTarget(cameras, TestCameras.backFull)
+        target.hasMeasurement = true
+        val controls = PhoneControls(target)
+        var live: Double? = 4300.0
+        val cc = PhoneCameraControls(controls, { cameras }, { live })
+        val heard = Heard()
+        cc.addListener(heard)
+
+        // From auto, moving tint leaves auto with the live measured kelvin.
+        assertTrue(cc.wbTint().auto)
+        assertEquals(0.0, cc.wbTint().value)
+        cc.setWbTint(12.0)
+        assertEquals(PhoneControls.WB_MODE_KELVIN, target.wbMode)
+        assertEquals(4300, target.wbKelvin)
+        assertEquals(12f, target.wbTint)
+        assertFalse(cc.wbTint().auto)
+        assertEquals(12.0, cc.wbTint().value)
+
+        // From kelvin mode, moving kelvin keeps tint and moving tint keeps the set kelvin rather than liveKelvin.
+        cc.set(CameraControl.WB, 6100.0)
+        assertEquals(6100, target.wbKelvin)
+        assertEquals(12f, target.wbTint)
+        live = 3200.0
+        cc.setWbTint(-40.0)
+        assertEquals(6100, target.wbKelvin)
+        assertEquals(-40f, target.wbTint)
+        assertEquals(-40.0, cc.wbTint().value)
+
+        // Resetting tint to 0 in kelvin mode keeps the set kelvin.
+        cc.setWbTint(0.0)
+        assertEquals(6100, target.wbKelvin)
+        assertEquals(0f, target.wbTint)
+
+        // Returning to auto clears tint, and moving tint from hold leaves hold with liveKelvin.
+        cc.setAuto(CameraControl.WB, true)
+        assertTrue(cc.wbTint().auto)
+        assertEquals(0.0, cc.wbTint().value)
+        assertNull(target.wbTint)
+        cc.setAuto(CameraControl.WB, false)
+        assertEquals(PhoneControls.WB_MODE_HOLD, target.wbMode)
+        cc.setWbTint(-1.0)
+        assertEquals(PhoneControls.WB_MODE_KELVIN, target.wbMode)
+        assertEquals(3200, target.wbKelvin)
+        assertEquals(-1f, target.wbTint)
+
+        // Without a live measurement yet, leaving auto via tint falls back to neutral kelvin.
+        cc.setAuto(CameraControl.WB, true)
+        live = null
+        cc.setWbTint(7.0)
+        assertEquals(PhoneControls.WB_NEUTRAL_K, target.wbKelvin)
+        assertEquals(7f, target.wbTint)
+
+        // A tint change from the computer updates the reading and notifies listeners as COMPUTER.
+        heard.calls.clear()
+        controls.handleHttp(mapOf("action" to "wb_kelvin", "kelvin" to "5800", "tint" to "-25"))
+        assertEquals(5800.0, cc.reading(CameraControl.WB).value)
+        assertEquals(-25.0, cc.wbTint().value)
+        assertEquals(listOf(ControlGroup.WB to ControlOrigin.COMPUTER), heard.calls)
+
+        // A lens without manual WB ignores tint changes.
+        val (limited, _, limitedCc) = make(TestCameras.limitedWithLocks)
+        limitedCc.setWbTint(15.0)
+        assertEquals(PhoneControls.WB_MODE_AUTO, limited.wbMode)
+        assertNull(limited.wbTint)
+    }
+
+    @Test
     fun `exposure compensation moves in the lens's own steps`() {
         val (target, _, cc) = make()
 
@@ -249,14 +375,43 @@ class PhoneCameraControlsTest {
     }
 
     @Test
-    fun `zoom goes through the control handler as the phone`() {
+    fun `the zoom pill includes the desktop crop and turning it on the phone clears that crop`() {
         val (target, controls, cc) = make()
 
+        controls.handleHttp(mapOf("action" to "zoom", "ratio" to "2", "crop" to "1", "x" to "0.5", "y" to "0.5",
+            "preview_crop" to "2", "preview_x" to "0.625", "preview_y" to "0.375"))
+        assertEquals(4f, cc.zoom().ratio)
+        assertEquals(PreviewCrop(2f, 0.625f, 0.375f), cc.previewZoom().preview)
         cc.setZoom(2f)
 
-        assertEquals(2f, target.zoom.ratio)
+        assertEquals(ZoomRequest(ratio = 2f), target.zoom)
         assertEquals(ControlOrigin.PHONE, controls.state().origin[ControlGroup.ZOOM])
         assertEquals(2f, cc.zoom().ratio)
+    }
+
+    @Test
+    fun `flip camera switches between back and front through the control handler and resets zoom`() {
+        val back = TestCameras.backFull.copy(facing = LensLabel.BACK, focalMm = 24)
+        val ultra = TestCameras.limitedWithLocks.copy(facing = LensLabel.BACK, focalMm = 13)
+        val front = TestCameras.frontFixedNoLocks.copy(facing = LensLabel.FRONT, focalMm = 25, zoomRatioMax = 4f)
+        val list = listOf(back, ultra, front)
+        val target = FakeTarget(list, back)
+        val controls = PhoneControls(target)
+        val cc = PhoneCameraControls(controls, { list })
+        assertTrue(cc.canFlip)
+        assertEquals(2, cc.zoom().stops.size)
+
+        cc.setZoom(2f)
+        cc.flipCamera()
+
+        assertEquals(front.id, target.camera?.id)
+        assertEquals(ZoomRequest(), target.zoom)
+        assertEquals(ControlOrigin.PHONE, controls.state().origin[ControlGroup.LENS])
+        assertEquals(listOf(1f), cc.zoom().stops.map { it.zoom })
+
+        cc.flipCamera()
+        assertEquals(back.id, target.camera?.id)
+        assertEquals(2, cc.zoom().stops.size)
     }
 
     @Test

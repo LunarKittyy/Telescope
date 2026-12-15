@@ -270,17 +270,25 @@
     <string name="preview_wb">White balance</string>
     <string name="preview_focus">Focus</string>
     <string name="preview_zoom">Zoom</string>
+    <string name="preview_flip_camera">Flip camera</string>
     <!-- The letters on the row's buttons for shutter speed and white balance (ISO's is its name above) and on the auto button -->
     <string name="preview_shutter_short">S</string>
     <string name="preview_wb_short">WB</string>
     <string name="preview_auto_letter">A</string>
+    <!-- The two-way switch on the white balance ruler: temperature in kelvin or green/magenta tint -->
+    <string name="preview_wb_kelvin">K</string>
+    <string name="preview_wb_tint">Tint</string>
+    <!-- The green and magenta ends of the tint ruler -->
+    <string name="preview_tint_green">G</string>
+    <string name="preview_tint_magenta">M</string>
     <!-- A control's value while the camera sets it itself -->
     <string name="preview_auto">Auto</string>
     <!-- Under the A button when auto is off: set by hand, or held where it was on a lens that can't be set by hand -->
     <string name="preview_manual">Manual</string>
     <string name="preview_hold">Hold</string>
-    <!-- Focus in the row: automatic or manual, as camera apps write it -->
+    <!-- Focus in the row: automatic, point or manual -->
     <string name="preview_af">AF</string>
+    <string name="preview_tap">Tap</string>
     <string name="preview_mf">MF</string>
     <!-- The near end of the focus ruler; the far end is the infinity sign -->
     <string name="preview_near">Near</string>
@@ -305,8 +313,18 @@
     <string name="preview_peaking">Peaking</string>
     <string name="preview_magnify">Magnify while focusing</string>
     <string name="preview_guides">Guides</string>
+    <string name="preview_guide_thirds">Thirds</string>
+    <string name="preview_guide_centre">Centre cross</string>
+    <string name="preview_guide_safe">Safe area</string>
+    <string name="preview_turn">Orientation</string>
+    <string name="preview_turn_auto">Auto</string>
+    <string name="preview_turn_portrait">Portrait</string>
+    <string name="preview_turn_left">Landscape left</string>
+    <string name="preview_turn_right">Landscape right</string>
     <string name="preview_level">Level</string>
+    <string name="preview_gpu_pass">GPU pass</string>
     <string name="preview_zebras">Zebras</string>
+    <string name="preview_hold_to_flip">Hold to flip camera</string>
     <!-- Which hand holds the phone: the ruler's dial goes under that thumb -->
     <string name="preview_hand">Hand</string>
     <string name="preview_hand_left">Left</string>

@@ -11,16 +11,6 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 class PreviewTapTest {
-    // What the TextureView's matrix does to a point of the picture: scale about the centre, then turn about it
-    private fun forward(u: Float, v: Float, w: Float, h: Float, r: PreviewTransform.Result): Pair<Float, Float> {
-        val sx = (u - 0.5f) * r.scaleX * w
-        val sy = (v - 0.5f) * r.scaleY * h
-        val a = Math.toRadians(r.rotateDegrees.toDouble())
-        val x = sx * cos(a).toFloat() - sy * sin(a).toFloat()
-        val y = sx * sin(a).toFloat() + sy * cos(a).toFloat()
-        return (x + w / 2f) to (y + h / 2f)
-    }
-
     @Test
     fun `taps undo the transform at every display turn and both fits, and bars never focus`() {
         for (display in listOf(0, 90, 180, 270)) for (cover in listOf(false, true)) for (sensor in listOf(90, 270)) {
@@ -28,14 +18,14 @@ class PreviewTapTest {
             val r = PreviewTransform.compute(w, h, 1440f, 1080f, sensor, display, cover)
             val where = "display $display cover $cover sensor $sensor"
             for ((u, v) in listOf(0.5f to 0.5f, 0.2f to 0.7f, 0.9f to 0.1f)) {
-                val (x, y) = forward(u, v, w, h, r)
+                val (x, y) = PreviewTransform.toView(u, v, w, h, r)
                 if (x !in 0f..w || y !in 0f..h) continue  // cropped away by Fill
                 val back = PreviewTransform.toPicture(x, y, w, h, r)!!
                 assertEquals(u, back.first, 1e-3f, where)
                 assertEquals(v, back.second, 1e-3f, where)
             }
             // The picture's box on the view: Fit leaves bars outside it that don't focus, Fill has none so every tap lands
-            val corners = listOf(0f to 0f, 1f to 1f).map { (u, v) -> forward(u, v, w, h, r) }
+            val corners = listOf(0f to 0f, 1f to 1f).map { (u, v) -> PreviewTransform.toView(u, v, w, h, r) }
             val box = listOf(minOf(corners[0].first, corners[1].first), minOf(corners[0].second, corners[1].second),
                 maxOf(corners[0].first, corners[1].first), maxOf(corners[0].second, corners[1].second))
             for ((x, y) in listOf(2f to 2f, w - 2f to h - 2f, w / 2f to 2f, 2f to h / 2f, w / 2f to h / 2f)) {
@@ -61,9 +51,11 @@ class HandLayoutTest {
     fun `portrait follows the hand`() {
         // Right hand: A on the left, the dial under the right thumb, the cog top right
         assertTrue(HandLayout.autoAtStart(right, 0))
+        assertTrue(HandLayout.flipAtStart(right, 0))
         assertTrue(HandLayout.cogAtEnd(right, 0))
         assertTrue(HandLayout.panelFromEnd(right, 0))
         assertFalse(HandLayout.autoAtStart(left, 0))
+        assertFalse(HandLayout.flipAtStart(left, 0))
         assertFalse(HandLayout.cogAtEnd(left, 0))
         assertFalse(HandLayout.panelFromEnd(left, 0))
         assertFalse(HandLayout.rulerReversed(0))
@@ -74,9 +66,11 @@ class HandLayoutTest {
         for (hand in listOf(right, left)) {
             // Turned anticlockwise the screen's right edge is up: A there, cog top right, panel from its own left
             assertFalse(HandLayout.autoAtStart(hand, 90))
+            assertFalse(HandLayout.flipAtStart(hand, 90))
             assertTrue(HandLayout.cogAtEnd(hand, 90))
             assertFalse(HandLayout.panelFromEnd(hand, 90))
             assertTrue(HandLayout.autoAtStart(hand, -90))
+            assertTrue(HandLayout.flipAtStart(hand, -90))
             assertFalse(HandLayout.cogAtEnd(hand, -90))
             assertTrue(HandLayout.panelFromEnd(hand, -90))
         }
@@ -172,6 +166,12 @@ class ControlScalesTest {
         assertEquals("0.5s", dial.shutter(0.5))
         assertEquals("1s", dial.shutter(1.0))
         assertEquals("5600K", dial.kelvin(5604.0))
+        assertEquals("+0", dial.tint(0.0))
+        assertEquals("+0", dial.tint(-0.0))
+        assertEquals("+12", dial.tint(12.0))
+        assertEquals("-40", dial.tint(-40.0))
+        assertEquals("+150", dial.tint(150.0))
+        assertEquals("-150", dial.tint(-150.0))
         assertEquals("∞", dial.focus(0.0))
         assertEquals("0.8 m", dial.focus(1.25))
         assertEquals("0.35 m", dial.focus(1 / 0.35))
@@ -190,6 +190,7 @@ class ControlScalesTest {
         assertEquals("1,3×", german.zoomTimes(1.31f))
         // Arabic digits: the unit text stays, the number is the language's own
         assertEquals("٤٠٠", DialFormat(EnglishStrings, Locale.forLanguageTag("ar-EG")).iso(400.0))
+        assertEquals("+١٢", DialFormat(EnglishStrings, Locale.forLanguageTag("ar-EG")).tint(12.0))
     }
 
     @Test
@@ -215,6 +216,16 @@ class ControlScalesTest {
         val focus = ControlScales.of(CameraControl.FOCUS, ControlReading(true, 1.0, 0.0, 10.0), dial)
         assertTrue(focus.position(5.0) < focus.position(0.5))
         assertEquals(focus.last.toFloat(), focus.position(0.0))
+        // Tint runs -150 to +150 in single-unit steps with 0 in the middle as a major tick.
+        val tint = ControlScales.tint(ControlReading(true, 0.0, -150.0, 150.0), dial)
+        assertEquals(-150.0, tint.stops.first())
+        assertEquals(150.0, tint.stops.last())
+        assertEquals(301, tint.stops.size)
+        assertEquals(150f, tint.position(0.0), 1e-4f)
+        assertTrue(150 in tint.majors)
+        assertEquals(151f, tint.position(1.0), 1e-4f)
+        assertEquals(149f, tint.position(-1.0), 1e-4f)
+        assertEquals(1.0, tint.valueAt(151))
     }
 }
 
@@ -223,13 +234,19 @@ class PreviewOptionsTest {
         val map = mutableMapOf<String, Boolean>()
         override fun getBoolean(key: String, default: Boolean) = map[key] ?: default
         override fun putBoolean(key: String, value: Boolean) { map[key] = value }
+        val ints = mutableMapOf<String, Int>()
+        override fun getInt(key: String, default: Int) = ints[key] ?: default
+        override fun putInt(key: String, value: Int) { ints[key] = value }
     }
 
     @Test
-    fun `defaults are right hand, fit and everything off`() {
+    fun `defaults are right hand and fit with hold to flip and the GPU pass on`() {
         val o = PreviewOptions(MapStore())
         assertEquals(PreviewOptions.Hand.RIGHT, o.hand)
         assertFalse(o.fill)
+        assertTrue(o.holdToFlip)
+        assertTrue(o.gpuPass)
+        assertEquals(PreviewOptions.Turn.AUTO, o.turn)
         PreviewOptions.Toggle.entries.forEach { assertFalse(o.isOn(it)) }
     }
 
@@ -245,6 +262,28 @@ class PreviewOptionsTest {
         assertEquals(2, heard)
         assertTrue(PreviewOptions(store).isOn(PreviewOptions.Toggle.PEAKING))
         assertEquals(PreviewOptions.Hand.LEFT, PreviewOptions(store).hand)
+        o.turn = PreviewOptions.Turn.LANDSCAPE_RIGHT
+        o.turn = PreviewOptions.Turn.LANDSCAPE_RIGHT
+        assertEquals(3, heard)
+        assertEquals(270, PreviewOptions(store).turn.held)
+        o.holdToFlip = true
+        o.holdToFlip = false
+        o.holdToFlip = false
+        assertEquals(4, heard)
+        assertFalse(PreviewOptions(store).holdToFlip)
+    }
+
+    @Test
+    fun `guides draw all three until one is turned off, and none while Guides is off`() {
+        val o = PreviewOptions(MapStore())
+        assertTrue(o.guides().isEmpty())
+        o.set(PreviewOptions.Toggle.GUIDES, true)
+        assertEquals(setOf(Guide.THIRDS, Guide.CENTRE, Guide.SAFE_AREA), o.guides())
+        o.setGuide(Guide.CENTRE, false)
+        assertEquals(setOf(Guide.THIRDS, Guide.SAFE_AREA), o.guides())
+        o.set(PreviewOptions.Toggle.GUIDES, false)
+        assertTrue(o.guides().isEmpty())
+        assertFalse(o.isGuideOn(Guide.CENTRE))
     }
 }
 
@@ -273,5 +312,73 @@ class DialFlingTest {
         assertTrue(taken.active && mid > 2f && mid < 8f)
         taken.cancel()
         assertFalse(taken.active)
+    }
+}
+
+class DialDoubleTapTest {
+    private val dial = DialFormat(EnglishStrings, Locale.ROOT)
+
+    @Test
+    fun `double tap resets EV and tint to zero with glide and does nothing on other dials`() {
+        val cameras = listOf(TestCameras.backFull)
+        val target = FakeTarget(cameras, TestCameras.backFull)
+        val cc = PhoneCameraControls(PhoneControls(target), { cameras }, { 4300.0 })
+        val detector = DialDoubleTap(timeoutMs = 300L, maxDistancePx = 40f)
+
+        // EV double tap glides back to 0 and resets aeComp.
+        cc.set(CameraControl.EV, 1.0)
+        assertEquals(6, target.aeComp)
+        val evScale = ControlScales.of(CameraControl.EV, cc.reading(CameraControl.EV), dial)
+        val evResetVal = PreviewControlsView.dialResetValue(CameraControl.EV)
+        assertEquals(0.0, evResetVal)
+        assertNull(detector.resetStop(100f, 20f, 1000L, evScale, evResetVal))
+        val evStop = detector.resetStop(105f, 22f, 1180L, evScale, evResetVal)
+        assertNotNull(evStop)
+        val evGlide = DialGlide()
+        evGlide.start(evScale.position(cc.reading(CameraControl.EV).value), evStop!!.toFloat(), 0f)
+        var pos = 0f
+        repeat(500) { if (evGlide.active) pos = evGlide.step(0.02f) }
+        assertFalse(evGlide.active)
+        PreviewControlsView.applyDialPick(cc, CameraControl.EV, PreviewControlsView.WbDial.KELVIN, evScale.valueAt(pos.toInt()))
+        assertEquals(0, target.aeComp)
+
+        // Tint double tap glides back to 0 and sends wb_kelvin with the current kelvin.
+        cc.set(CameraControl.WB, 6100.0)
+        cc.setWbTint(40.0)
+        val tintScale = ControlScales.tint(cc.wbTint(), dial)
+        val tintResetVal = PreviewControlsView.dialResetValue(CameraControl.WB, PreviewControlsView.WbDial.TINT)
+        assertEquals(0.0, tintResetVal)
+        assertNull(detector.resetStop(100f, 20f, 2000L, tintScale, tintResetVal))
+        val tintStop = detector.resetStop(102f, 20f, 2150L, tintScale, tintResetVal)
+        assertEquals(150, tintStop)
+        val tintGlide = DialGlide()
+        tintGlide.start(tintScale.position(40.0), tintStop!!.toFloat(), 0f)
+        repeat(500) { if (tintGlide.active) pos = tintGlide.step(0.02f) }
+        assertFalse(tintGlide.active)
+        PreviewControlsView.applyDialPick(cc, CameraControl.WB, PreviewControlsView.WbDial.TINT, tintScale.valueAt(pos.toInt()))
+        assertEquals(6100, target.wbKelvin)
+        assertEquals(0f, target.wbTint)
+
+        // ISO, shutter, WB kelvin and focus have no neutral stop, so double tap does nothing.
+        val noReset = listOf(
+            CameraControl.ISO to PreviewControlsView.WbDial.KELVIN,
+            CameraControl.SHUTTER to PreviewControlsView.WbDial.KELVIN,
+            CameraControl.WB to PreviewControlsView.WbDial.KELVIN,
+            CameraControl.FOCUS to PreviewControlsView.WbDial.KELVIN,
+        )
+        for ((control, wbDial) in noReset) {
+            val reset = PreviewControlsView.dialResetValue(control, wbDial)
+            assertNull(reset, "$control $wbDial")
+            val scale = ControlScales.of(control, cc.reading(control), dial)
+            assertNull(detector.resetStop(100f, 20f, 3000L, scale, reset))
+            assertNull(detector.resetStop(100f, 20f, 3100L, scale, reset))
+        }
+
+        // Slow, far apart, or interrupted taps do not count as a double tap.
+        assertNull(detector.resetStop(100f, 20f, 4000L, tintScale, 0.0))
+        assertNull(detector.resetStop(100f, 20f, 4400L, tintScale, 0.0))
+        assertNull(detector.resetStop(200f, 20f, 4500L, tintScale, 0.0))
+        detector.clear()
+        assertNull(detector.resetStop(200f, 20f, 4600L, tintScale, 0.0))
     }
 }

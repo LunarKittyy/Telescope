@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.graphics.Matrix
+import android.graphics.Rect
 import android.graphics.SurfaceTexture
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -40,6 +41,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
 import java.util.concurrent.Executor
+import kotlin.math.roundToInt
 
 // Fullscreen live preview; attaches to running stream or opens standalone Camera2 session
 // One lens tile in the preview: its id, its label split for the tile, and its whole name for screen readers
@@ -66,7 +68,14 @@ class PreviewActivity : LookActivity() {
     private var cameraControls: CameraControls? = null
     private var lastTransform: PreviewTransform.Result? = null
     private var lastSensorOrientation = 0
+    private var lastFront = false
     private val optionsListener = PreviewOptions.Listener {
+        passHost?.let { host ->
+            if (host.enabled != options.gpuPass) {
+                host.enabled = options.gpuPass
+                rebuildPreview()
+            }
+        }
         applyPreviewTransform(lastCameraId, lastBufferSize)
         applyOptions()
     }
@@ -78,6 +87,14 @@ class PreviewActivity : LookActivity() {
     private var previewSized: ((String, Size) -> Surface?)? = null
     private var focusAim = 0.5f to 0.5f  // the picture point magnify centres on: where focus was last put
     private var focusHeld = false
+    private var aim = MagnifyAim()
+    private val fullWindow = Magnify.Window()
+    private var textureWindow = fullWindow
+    private val pictureListener = CameraControls.Listener { group, _ ->
+        if (group == ControlGroup.FOCUS || group == ControlGroup.LENS || group == ControlGroup.ZOOM) {
+            textureView.post { syncFocusOverlay() }
+        }
+    }
 
     // Which way the phone is held, from gravity: Preview stays portrait and turns its icons to match
     private var held = 0
@@ -91,12 +108,20 @@ class PreviewActivity : LookActivity() {
             val next = UiRotation.next(held, gravity[0], gravity[1], gravity[2])
             if (next != held) {
                 held = next
-                controlsView?.setOrientation((held - displayDegrees() + 360) % 360)
+                applyHeld()
             }
         }
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
     }
     private var heldRegistered = false
+
+    // The way Preview's layout is turned: the phone's own, or the one the cog panel pinned
+    private fun shownHeld() = options.turn.held ?: held
+
+    private fun applyHeld(animate: Boolean = true) {
+        controlsView?.setOrientation((shownHeld() - displayDegrees() + 360) % 360, animate)
+        overlay?.setPinnedTurn(options.turn.held)
+    }
 
     private var service: CameraStreamService? = null
     private var bound = false
@@ -199,7 +224,9 @@ class PreviewActivity : LookActivity() {
                     if (detachPending) { textureToRelease = st; false } else true
                 }
             }
-            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
+                if (boundToRunningStream) syncWindow()
+            }
         }
     }
 
@@ -281,7 +308,7 @@ class PreviewActivity : LookActivity() {
             val streamSize = svc.getStreamSize()
             // Must be set before attaching: Camera2 needs buffer size fixed to supported size
             textureView.surfaceTexture?.setDefaultBufferSize(streamSize.width, streamSize.height)
-            val host = PreviewPassHost({ textureView.surfaceTexture }, ::rebuildPlain)
+            val host = PreviewPassHost({ textureView.surfaceTexture }, ::rebuildPreview, options.gpuPass)
             passHost = host
             // The stream's size or lens can change under the preview, so its buffer, pass and crop follow each new session
             val sized = { id: String, size: Size -> sessionSized(host, id, size) }
@@ -306,15 +333,15 @@ class PreviewActivity : LookActivity() {
         val sensor = try {
             (getSystemService(CAMERA_SERVICE) as CameraManager).getCameraCharacteristics(id).get(CameraCharacteristics.SENSOR_ORIENTATION)
         } catch (_: Exception) { null }
-        val replacement = sensor?.let { host.surfaceFor(buffer.width, buffer.height, it) }
+        val replacement = sensor?.let { host.surfaceFor(id, buffer.width, buffer.height, it) }
         // The pass sets the buffer size of its own; the plain surface needs it here
         if (replacement == null) try { textureView.surfaceTexture?.setDefaultBufferSize(buffer.width, buffer.height) } catch (_: Exception) {}
         textureView.post { if (boundToRunningStream) applyPreviewTransform(id, size) }
         return replacement
     }
 
-    // A pass failed and was let go: the session is built again with the plain surface
-    private fun rebuildPlain() {
+    // Reuse the base surface and swap the pass only after the previous session closes.
+    private fun rebuildPreview() {
         val surface = pendingSurface ?: return
         if (boundToRunningStream) service?.attachPreviewSurface(surface, previewSized, passHost?.let { it::refuse })
     }
@@ -327,11 +354,14 @@ class PreviewActivity : LookActivity() {
         root.addView(view, root.indexOfChild(textureView) + 1,
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         overlay = view
+        view.setPinnedTurn(options.turn.held)
         level = LevelDriver(svc.sensorFeed, view)
         lastTransform?.let {
             view.setPictureBox(GuideGeometry.pictureBox(textureView.width.toFloat(), textureView.height.toFloat(), it))
-            view.setPictureTurn(lastSensorOrientation + it.rotateDegrees)
+            view.setPictureTransform(it)
+            view.setPictureTurn(lastSensorOrientation, it.rotateDegrees, lastFront)
         }
+        syncFocusOverlay()
     }
 
     private fun dropOverlays() {
@@ -345,15 +375,19 @@ class PreviewActivity : LookActivity() {
     // The cog panel's choices: peaking and zebras in the pass, guides and the level over it, magnify while focus is held
     private fun applyOptions() {
         passHost?.setLook(PreviewLook(peaking = options.isOn(PreviewOptions.Toggle.PEAKING), zebras = options.isOn(PreviewOptions.Toggle.ZEBRAS)))
-        overlay?.setGuides(if (options.isOn(PreviewOptions.Toggle.GUIDES)) setOf(Guide.THIRDS, Guide.CENTRE, Guide.SAFE_AREA) else emptySet())
+        overlay?.setGuides(options.guides())
+        applyHeld()
         level?.let { if (options.isOn(PreviewOptions.Toggle.LEVEL)) it.start() else if (it.running) it.stop() }
         updateMagnify()
     }
 
     private fun magnified() = focusHeld && options.isOn(PreviewOptions.Toggle.MAGNIFY)
 
-    private fun updateMagnify() {
-        passHost?.setMagnify(MagnifyAim(magnified(), focusAim.first, focusAim.second))
+    private fun updateMagnify(forceTransform: Boolean = false) {
+        val zoom = cameraControls?.previewZoom() ?: ZoomRequest()
+        aim = MagnifyAim(magnified(), focusAim.first, focusAim.second, zoom, lastSensorOrientation)
+        passHost?.setMagnify(aim)
+        syncWindow(forceTransform)
     }
 
     // The stream's size, or a smaller one of the same shape when the screen shows no more of it, so the camera moves less
@@ -400,7 +434,7 @@ class PreviewActivity : LookActivity() {
         lensContainer.removeAllViews()
     }
 
-    // The controls go on top of everything: the full set with a stream (or a demo), only the cog without
+    // The controls go on top of everything: the full set with a stream (or a demo), the cog alone without
     private fun showControls(source: CameraControls?) {
         dropControls()
         val root = findViewById<FrameLayout>(R.id.root)
@@ -413,31 +447,64 @@ class PreviewActivity : LookActivity() {
         root.post { root.requestLayout() }
         controlsView = view
         cameraControls = source
+        source?.addListener(pictureListener)
+        syncFocusOverlay()
         // A demo stands in for a stream, whose lenses live in the zoom pill
         if (source != null) (lensContainer.parent as? View)?.visibility = View.GONE
         val demo = demoOrientation()
         if (demo != null) view.setOrientation(demo, animate = false)
-        else if (held != 0) view.setOrientation((held - displayDegrees() + 360) % 360, animate = false)
+        else if (shownHeld() != 0) view.setOrientation((shownHeld() - displayDegrees() + 360) % 360, animate = false)
         if (BuildConfig.DEBUG) intent.getStringExtra(DEMO_STATE)?.let { state -> view.postDelayed({ view.demo(state) }, DEMO_SETTLE_MS) }
+        if (BuildConfig.DEBUG && intent.hasExtra(DEMO_LEVEL)) view.postDelayed({ showDemoLevel(intent.getFloatExtra(DEMO_LEVEL, 0f)) }, DEMO_SETTLE_MS)
+    }
+
+    // Debug builds only: the level over a made-up reading (this many degrees of tilt, held the way demo_orientation says)
+    private fun showDemoLevel(tilt: Float) {
+        val root = findViewById<FrameLayout>(R.id.root)
+        val view = PreviewOverlayView(this)
+        root.addView(view, root.indexOfChild(textureView) + 1, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        overlay = view
+        view.setPinnedTurn(options.turn.held)
+        view.setPictureBox(GuideGeometry.Box(0f, 0f, root.width.toFloat(), root.height.toFloat()))
+        val roll = (demoOrientation() ?: 0) + tilt.toDouble()
+        view.setLevelOn(true)
+        view.showLevel(LevelMath.Shown(roll, tilt.toDouble(), false))
     }
 
     private fun dropControls() {
+        cameraControls?.removeListener(pictureListener)
         controlsView?.let { it.release(); (it.parent as? android.view.ViewGroup)?.removeView(it) }
         controlsView = null
         cameraControls = null
+        overlay?.setFocusPoint(null)
+    }
+
+    // Mirrors the active point focus onto the overlay square, or hides it when focus leaves point.
+    private fun syncFocusOverlay(forceTransform: Boolean = false) {
+        val fp = cameraControls?.focusPoint()
+        if (fp == null) {
+            overlay?.setFocusPoint(null)
+        } else {
+            val (u, v) = PreviewTransform.fromFrame(fp.first, fp.second, lastSensorOrientation)
+            focusAim = u to v
+            overlay?.setFocusPoint(u to v)
+        }
+        updateMagnify(forceTransform)
     }
 
     // A tap on the picture, undone through the preview's transform; the black bars around it don't focus
     private fun tapFocus(source: CameraControls?, x: Float, y: Float): Boolean {
         val src = source ?: return false
         val r = lastTransform ?: return false
-        val (shownU, shownV) = PreviewTransform.toPicture(x, y, textureView.width.toFloat(), textureView.height.toFloat(), r) ?: return false
-        // Magnified, the picture shows only a window of itself
-        val (u, v) = if (magnified()) Magnify.toPicture(Magnify.window(Magnify.ZOOM, focusAim.first, focusAim.second), shownU, shownV) else shownU to shownV
+        val (u, v) = PreviewTransform.toPicture(x, y, textureView.width.toFloat(), textureView.height.toFloat(), r) ?: return false
         // Focus and metering take a point of the camera's own frame, which a sideways sensor has turned from the picture
         val (fx, fy) = PreviewTransform.toFrame(u, v, lastSensorOrientation)
         val focused = src.focusAt(fx, fy)
-        if (focused) { focusAim = u to v; updateMagnify() }
+        if (focused) {
+            focusAim = u to v
+            overlay?.setFocusPoint(u to v)
+            updateMagnify()
+        }
         return focused
     }
 
@@ -577,19 +644,18 @@ class PreviewActivity : LookActivity() {
         if (viewWidth == 0f || viewHeight == 0f) return
         try {
             val manager = getSystemService(CAMERA_SERVICE) as CameraManager
-            val sensorOrientation = manager.getCameraCharacteristics(cameraId)
-                .get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+            val chars = manager.getCameraCharacteristics(cameraId)
+            val sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+            val front = chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
             // Standalone crops to its box (cover); a running stream shows whole (contain) unless the panel says Fill
             val r = PreviewTransform.compute(viewWidth, viewHeight, bufferSize.width.toFloat(), bufferSize.height.toFloat(),
                 sensorOrientation, displayDegrees(), cover = !boundToRunningStream || options.fill)
             lastTransform = r
             lastSensorOrientation = sensorOrientation
+            lastFront = front
             overlay?.setPictureBox(GuideGeometry.pictureBox(viewWidth, viewHeight, r))
-            overlay?.setPictureTurn(sensorOrientation + r.rotateDegrees)
-            val matrix = Matrix()
-            matrix.setScale(r.scaleX, r.scaleY, viewWidth / 2f, viewHeight / 2f)
-            if (r.rotateDegrees != 0f) matrix.postRotate(r.rotateDegrees, viewWidth / 2f, viewHeight / 2f)
-            textureView.setTransform(matrix)
+            overlay?.setPictureTurn(sensorOrientation, r.rotateDegrees, front)
+            syncFocusOverlay(forceTransform = true)
         } catch (e: Exception) {
             Log.w(TAG, "Preview transform failed for camera $cameraId (attempt ${retryCount + 1})", e)
             if (retryCount < MAX_TRANSFORM_RETRIES) {
@@ -606,6 +672,36 @@ class PreviewActivity : LookActivity() {
                     Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    // The GL pass has already sampled its window. On a plain surface the TextureView must do it.
+    private fun syncWindow(force: Boolean = false) {
+        val r = lastTransform ?: return
+        val drawn = passHost?.shownWindow
+        val window = drawn ?: if (aim.on) aim.crop.magnified(Magnify.ZOOM, aim.x, aim.y) else aim.crop
+        if (force || r.window != window) {
+            lastTransform = r.copy(window = window)
+            overlay?.setPictureTransform(lastTransform)
+        }
+        val sample = if (drawn == null && boundToRunningStream) {
+            aim.sample(window, textureView.surfaceTexture?.timestamp ?: 0L)
+        } else fullWindow
+        if (!force && textureWindow == sample) return
+        textureWindow = sample
+        val width = textureView.width.toFloat()
+        val height = textureView.height.toFloat()
+        val matrix = Matrix()
+        if (sample.scale < 1f) {
+            matrix.setTranslate(-sample.left * width, -sample.top * height)
+            matrix.postScale(1f / sample.scale, 1f / sample.scale)
+            val box = GuideGeometry.pictureBox(width, height, r)
+            textureView.clipBounds = Rect(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt())
+        } else {
+            textureView.clipBounds = null
+        }
+        matrix.postScale(r.scaleX, r.scaleY, width / 2f, height / 2f)
+        if (r.rotateDegrees != 0f) matrix.postRotate(r.rotateDegrees, width / 2f, height / 2f)
+        textureView.setTransform(matrix)
     }
 
     // Phones stay portrait, but on a screen of 600dp or more Android 16 ignores the lock and the display can turn
@@ -744,6 +840,7 @@ class PreviewActivity : LookActivity() {
         // Debug builds only: open in a state for screenshots (adb shell am start ... --es demo_state ruler:ISO)
         private const val DEMO_STATE = "demo_state"
         private const val DEMO_ORIENTATION = "demo_orientation"
+        private const val DEMO_LEVEL = "demo_level"
         private const val DEMO_LOOK = "demo_look"
         private const val DEMO_SETTLE_MS = 600L
         private val ATTACHABLE = setOf(

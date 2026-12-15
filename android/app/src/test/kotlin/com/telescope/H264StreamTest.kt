@@ -276,6 +276,8 @@ class H264StreamTest {
         assertArrayEquals(crop(1f), log.take(10_000, 0))
         assertNull(log.take(12_000, 0), "a frame between two results gets neither")
         assertNull(log.take(80_000, 0), "a frame whose result hasn't come gets none")
+        assertArrayEquals(crop(2f), log.forPreview(80_000), "Preview can use the latest result without waiting")
+        assertNull(log.forPreview(1_000_000), "a stale crop must not carry over to another session")
         for (t in 1..3) log.put(43_333L + t * 33_333, crop(3f))
         assertNull(log.take(10_000, 0), "the oldest go once it's full")
     }

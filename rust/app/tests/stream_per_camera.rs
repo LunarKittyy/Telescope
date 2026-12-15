@@ -520,6 +520,50 @@ fn two_lenses(current: usize, lens_rev: u64, origin: &str) -> Value {
 }
 
 #[test]
+fn a_phone_zoom_crossing_an_auto_lens_stop_keeps_the_framing_without_echoing_the_switch() {
+    let r = with_camera("phone-auto-zoom");
+    r.w.state.borrow_mut().register(Box::new(telescope_effects::transforms::TransformsPlugin::new())).unwrap();
+    let state = |rev: u64, origin: &str, mut fields: Value| {
+        fields["revs"] = json!({"zoom": rev});
+        fields["origin"] = json!({"zoom": origin});
+        camera_state(
+            json!({"lensKind": "auto", "zoomRatioMax": 10.0, "lensZooms": [3.0], "cropTags": true, "previewCrop": true, "freeformCrop": true, "cropZoomMax": 4.0}),
+            fields,
+        )
+    };
+    r.start();
+    r.phone_says("pixel", state(0, "computer", json!({})));
+    r.pump();
+    forget_sent(&r, "pixel");
+    let poll = |state| {
+        r.w.phone_report(telescope_shell::sources::Report::Polled { source_id: "pixel".into(), session_id: r.session_id("pixel"), state });
+        r.pump();
+        let s = r.w.state.borrow();
+        (s.view.zoom, s.vc.shown(&s.view).zoom)
+    };
+    // Android omits every field at its default, including both centre coordinates.
+    assert_eq!(poll(state(1, "phone", json!({"zoom_crop": 2.5}))), (2.5, 1.0));
+    assert_eq!(poll(state(2, "phone", json!({"zoom_ratio": 3.0}))), (3.0, 1.0));
+    assert_eq!(poll(state(3, "phone", json!({"zoom_ratio": 3.0, "preview_crop": 1.5}))), (4.5, 1.5));
+    assert_eq!(poll(state(4, "phone", json!({"zoom_ratio": 3.0, "preview_crop": 2.0}))), (6.0, 2.0));
+    assert_eq!(poll(state(5, "phone", json!({}))), (1.0, 1.0));
+    assert!(sent(&r, "pixel").is_empty());
+
+    // A dial that sends continuous ratios needs the lens choice just once in each direction.
+    assert_eq!(poll(state(6, "phone", json!({"zoom_ratio": 4.5}))), (4.5, 1.5));
+    assert_eq!(poll(state(7, "computer", json!({"zoom_ratio": 3.0, "preview_crop": 1.5}))), (4.5, 1.5));
+    assert_eq!(poll(state(8, "phone", json!({"zoom_ratio": 4.75}))), (4.75, 1.0));
+    assert_eq!(poll(state(9, "phone", json!({"zoom_ratio": 5.0}))), (5.0, 1.0));
+    assert_eq!(poll(state(10, "phone", json!({"zoom_ratio": 2.5}))), (2.5, 1.0));
+    assert_eq!(sent(&r, "pixel"), [
+        json!({"action": "zoom", "ratio": 3.0, "crop": 1.0, "x": 0.5, "y": 0.5, "preview_crop": 1.5, "preview_x": 0.5, "preview_y": 0.5}),
+        json!({"action": "zoom", "ratio": 1.0, "crop": 2.5, "x": 0.5, "y": 0.5, "preview_crop": 1.0, "preview_x": 0.5, "preview_y": 0.5}),
+    ]);
+    r.w.stop_all_streams();
+    r.pump();
+}
+
+#[test]
 fn a_lens_switched_on_the_phone_is_a_camera_switch_here_and_nothing_is_sent_back() {
     let r = with_camera("phone-lens");
     r.start();

@@ -1448,7 +1448,7 @@ impl State {
                     }
                     self.bus.emit(event)
                 }
-                Said::Zoom(p) => self.effects.push(Effect::PhoneControl { source_id: None, body: crate::view_control::zoom_body(&p) }),
+                Said::Zoom(p, preview) => self.effects.push(Effect::PhoneControl { source_id: None, body: crate::view_control::zoom_body(&p, preview) }),
                 Said::Restep => {
                     if !self.effects.contains(&Effect::FrameStep("view".into())) {
                         self.effects.push(Effect::FrameStep("view".into()));
@@ -4108,7 +4108,7 @@ mod tests {
         assert_eq!(s.upright.lock().unwrap().sent, (1.0, 0.0, 0.0));
         let caps = json!({"cameras": [{"id": "0", "current": true, "zoomRatioMax": 10.0, "cropZoomMax": 4.0, "freeformCrop": true}]});
         let said = s.vc.phone_state(&s.view, &caps, 0.0);
-        assert!(said.iter().any(|x| matches!(x, Said::Zoom(_))), "the phone takes the crop over");
+        assert!(said.iter().any(|x| matches!(x, Said::Zoom(..))), "the phone takes the crop over");
         assert!(!said.iter().any(|x| matches!(x, Said::Emit(Event::ViewChanged { .. }))), "and the view itself didn't change");
         s.apply_said(said);
         let sent = telescope_core::view::phone_window(s.vc.sent().as_ref());

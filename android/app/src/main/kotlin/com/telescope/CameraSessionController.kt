@@ -62,6 +62,7 @@ data class CameraControlSnapshot(
     val afLock:            Boolean = false,
     val zoom:              ZoomRequest = ZoomRequest(),
     val hasMeterPoint:     Boolean = false,
+    val focusPoint:        Pair<Float, Float>? = null,
 ) {
     /** By hand only with both halves set on a lens that takes them; one half alone leaves AE running. */
     val manualExposure: Boolean get() = iso != null && shutterNs != null && currentCamera?.supportsManualSensor == true
@@ -69,8 +70,25 @@ data class CameraControlSnapshot(
 
 // Phone-side zoom, as the desktop splits it: a centred CONTROL_ZOOM_RATIO, then a 1/crop SCALER_CROP_REGION
 // around (x, y) in 0..1 of that view. Kept normalized, so it carries over a lens switch, clamped to the new lens.
-data class ZoomRequest(val ratio: Float = 1f, val crop: Float = 1f, val x: Float = 0.5f, val y: Float = 0.5f) {
+data class ZoomRequest(
+    val ratio: Float = 1f, val crop: Float = 1f, val x: Float = 0.5f, val y: Float = 0.5f,
+    val preview: PreviewCrop = PreviewCrop(),
+) {
+    val shown get() = ratio * crop * preview.zoom
     fun forStill(wholePhoto: Boolean): ZoomRequest = if (wholePhoto) copy(crop = 1f, x = 0.5f, y = 0.5f) else this
+}
+
+// Only the camera thread consumes changes, once per frame or as part of another control's request.
+internal class FrameZoom {
+    @Volatile var latest = ZoomRequest()
+    private var submitted = latest
+
+    fun pending(): Boolean {
+        val z = latest
+        return z.ratio != submitted.ratio || z.crop != submitted.crop || z.x != submitted.x || z.y != submitted.y
+    }
+
+    fun forRequest(): ZoomRequest = latest.also { submitted = it }
 }
 
 // A photo output next to the stream's (StillCapture), never in the repeating request; maxRes: a full resolution mode size
@@ -167,7 +185,8 @@ class CameraSessionController(
     @Volatile private var focusPoint: FloatArray? = null
     // Set by meter_point: like focusPoint, but only metering goes there and focus stays as it is
     @Volatile private var meterPoint: FloatArray? = null
-    @Volatile private var zoom = ZoomRequest()
+    private val frameZoom = FrameZoom()
+    private val zoom get() = frameZoom.latest
     @Volatile private var currentNrMode:         Int     = CaptureRequest.NOISE_REDUCTION_MODE_FAST
     @Volatile private var currentEdgeMode:       Int     = CaptureRequest.EDGE_MODE_FAST
     @Volatile private var currentAeComp:         Int     = 0
@@ -261,49 +280,53 @@ class CameraSessionController(
         return snapshotOf(frame)
     }
 
-    private fun snapshotOf(frame: FrameExposure?): CameraControlSnapshot = CameraControlSnapshot(
-        currentCamera   = getCurrentCamera(),
-        iso             = currentIso,
-        shutterNs       = currentShutterNs,
-        ois             = currentOis,
-        wbGains         = currentWbGains,
-        measuredGains   = lastMeasuredGains,
-        focusMode       = currentFocusMode,
-        focusDistance   = currentFocusDistance,
-        nrMode          = currentNrMode,
-        edgeMode        = currentEdgeMode,
-        aeComp          = currentAeComp,
-        blackLevelLock  = currentBlackLevelLock,
-        torch           = currentTorch,
-        jpegQuality     = currentJpegQuality,
-        phoneFps        = currentPhoneFps,
-        streamWidth     = askedWidth,
-        streamHeight    = askedHeight,
-        codec           = codec,
-        bitrate         = currentBitrate(),
-        codecFailure    = codecFailure,
-        activeLens      = activeLens,
-        lensFocus       = lensFocus,
-        frameIso        = frame?.effectiveIso,
-        frameShutterNs  = frame?.shutterNs,
-        afState         = afState,
-        aeState         = aeState,
-        dynamicFps      = frameRate?.cap ?: 0,
-        lowLight        = currentLowLight,
-        h264Profile     = encoder?.profile?.wire,
-        intraRefresh    = encoder?.intraRefresh == true,
-        heatFps         = heatCap()?.takeIf { it < (frameRate?.cap ?: currentPhoneFps) } ?: 0,
-        heatWidth       = if (heated()) streamWidth else 0,
-        heatHeight      = if (heated()) streamHeight else 0,
-        wbMode          = currentWbMode,
-        wbKelvin        = currentWbKelvin,
-        wbTint          = currentWbTint,
-        aeLock          = currentAeLock,
-        awbLock         = currentAwbLock,
-        afLock          = currentAfLock,
-        zoom            = zoom,
-        hasMeterPoint   = meterPoint != null,
-    )
+    private fun snapshotOf(frame: FrameExposure?): CameraControlSnapshot {
+        val fp = focusPoint
+        return CameraControlSnapshot(
+            currentCamera   = getCurrentCamera(),
+            iso             = currentIso,
+            shutterNs       = currentShutterNs,
+            ois             = currentOis,
+            wbGains         = currentWbGains,
+            measuredGains   = lastMeasuredGains,
+            focusMode       = currentFocusMode,
+            focusDistance   = currentFocusDistance,
+            nrMode          = currentNrMode,
+            edgeMode        = currentEdgeMode,
+            aeComp          = currentAeComp,
+            blackLevelLock  = currentBlackLevelLock,
+            torch           = currentTorch,
+            jpegQuality     = currentJpegQuality,
+            phoneFps        = currentPhoneFps,
+            streamWidth     = askedWidth,
+            streamHeight    = askedHeight,
+            codec           = codec,
+            bitrate         = currentBitrate(),
+            codecFailure    = codecFailure,
+            activeLens      = activeLens,
+            lensFocus       = lensFocus,
+            frameIso        = frame?.effectiveIso,
+            frameShutterNs  = frame?.shutterNs,
+            afState         = afState,
+            aeState         = aeState,
+            dynamicFps      = frameRate?.cap ?: 0,
+            lowLight        = currentLowLight,
+            h264Profile     = encoder?.profile?.wire,
+            intraRefresh    = encoder?.intraRefresh == true,
+            heatFps         = heatCap()?.takeIf { it < (frameRate?.cap ?: currentPhoneFps) } ?: 0,
+            heatWidth       = if (heated()) streamWidth else 0,
+            heatHeight      = if (heated()) streamHeight else 0,
+            wbMode          = currentWbMode,
+            wbKelvin        = currentWbKelvin,
+            wbTint          = currentWbTint,
+            aeLock          = currentAeLock,
+            awbLock         = currentAwbLock,
+            afLock          = currentAfLock,
+            zoom            = zoom,
+            hasMeterPoint   = meterPoint != null,
+            focusPoint      = if (currentFocusMode == "point" && fp != null) fp[0] to fp[1] else null,
+        )
+    }
 
     private fun heated() = streamWidth != askedWidth || streamHeight != askedHeight
 
@@ -710,7 +733,13 @@ class CameraSessionController(
     fun setAfLock(on: Boolean) {
         val cam = getCurrentCamera()
         if (on && cam?.supportsAfLock == true) {
-            if (currentFocusMode == "manual") currentFocusMode = "continuous"
+            if (currentFocusMode == "point") {
+                currentFocusMode = "continuous"
+                focusPoint = null
+                meterPoint = null
+            } else if (currentFocusMode == "manual") {
+                currentFocusMode = "continuous"
+            }
             currentAfLock = true
             post { applyAfLock(true) }
         } else {
@@ -719,7 +748,9 @@ class CameraSessionController(
             post { if (wasAfLock) applyAfLock(false) else applyExposure() }
         }
     }
-    fun setZoom(z: ZoomRequest)             { zoom = z;                         post { applyExposure() } }
+    fun setZoom(z: ZoomRequest) {
+        frameZoom.latest = z
+    }
 
     // Focus (and meter, when exposure is automatic) on a point of the stream frame. False if this lens
     // can't: no AF regions, no single-shot AF, or no known active array.
@@ -1024,8 +1055,8 @@ class CameraSessionController(
         val surface = previewSurface ?: return false
         val base = previewBase
         if (base != null && surface !== base && previewSized != null) {
-            // The GL pass's surface was refused, not Preview's own: Preview lets the pass go and gets the plain surface instead
-            previewSized = null
+            // The host handles refusal per lens and still needs size callbacks on later switches.
+            if (previewRefused == null) previewSized = null
             previewSurface = base
             onControlError("$op.passRefused", e ?: IllegalStateException("configure failed"))
             previewRefused?.invoke()
@@ -1257,7 +1288,7 @@ class CameraSessionController(
             return true
         }
         if (usedStreamUseCase && !streamUseCaseRefused) {
-            // The labels are only a hint: a camera that won't take them gets the session without, from now on
+            // Retry without the recording hint if the camera refuses it.
             streamUseCaseRefused = true
             onControlError("$op.streamUseCaseDropped", e ?: IllegalStateException("configure failed"))
             reconfigureSession(onComplete)
@@ -1337,18 +1368,25 @@ class CameraSessionController(
     }
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.P)
-    private fun sessionOutputs(physId: String?, stills: List<StillOutput>): List<OutputConfiguration> =
-        currentTargetSurfaces().map { surface ->
+    private fun sessionOutputs(physId: String?, stills: List<StillOutput>): List<OutputConfiguration> {
+        val targets = currentTargetSurfaces()
+        val video = encoder?.let { gate?.inputSurface ?: it.inputSurface }
+        val preview = previewSurface
+        // Some lenses feed only one of two video outputs, so Preview shares the encoder's stream
+        val shared = video != null && preview != null && video in targets && preview in targets
+        return (if (shared) targets - preview!! else targets).map { surface ->
             OutputConfiguration(surface).also { cfg ->
+                if (shared && surface === video) { cfg.enableSurfaceSharing(); cfg.addSurface(preview!!) }
                 physId?.let { cfg.setPhysicalCameraId(it) }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    // Encoder (or its gate) frames carry the sensor's own clock, the one SENSOR_INFO_TIMESTAMP_SOURCE names; the default for video is monotonic
-                    if (encoder != null && (surface === encoder?.inputSurface || surface === gate?.inputSurface))
-                        cfg.setTimestampBase(OutputConfiguration.TIMESTAMP_BASE_SENSOR)
-                    if (!streamUseCaseRefused) applyStreamUseCase(cfg, surface)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && encoder != null &&
+                    (surface === encoder?.inputSurface || surface === gate?.inputSurface)) {
+                    // Encoder and gate frames need the sensor clock instead of video's default monotonic clock.
+                    cfg.setTimestampBase(OutputConfiguration.TIMESTAMP_BASE_SENSOR)
+                    if (!streamUseCaseRefused) applyStreamUseCase(cfg)
                 }
             }
         } + stills.map { still -> StillCapture.outputConfig(still, physId) }
+    }
 
     @Suppress("DEPRECATION")
     private fun createLegacySession(
@@ -1476,8 +1514,7 @@ class CameraSessionController(
         return CameraRequestSelection.cropRect(array, crop, x, y, streamWidth, streamHeight)
     }
 
-    private fun applyZoom(builder: CaptureRequest.Builder, cam: CameraEntry, wholePhoto: Boolean = false) {
-        val z = zoom.forStill(wholePhoto)
+    private fun applyZoom(builder: CaptureRequest.Builder, cam: CameraEntry, z: ZoomRequest) {
         val ratio = CameraRequestSelection.clamp(z.ratio, 1f, cam.zoomRatioMax)
         if (ratio > 1f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
             builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, ratio)
@@ -1503,19 +1540,13 @@ class CameraSessionController(
         return CameraRequestSelection.shareOf(area, rect, ratio, streamWidth, streamHeight)
     }
 
-    // Labels each output with what it's for, on cameras that take that: some (a vivo) only run 60 fps for a
-    // stream marked as video recording, and otherwise stay at 30 whatever the request asks.
+    // Some cameras need VIDEO_RECORD for 60 fps. Leave Preview at the default for GPU sampling.
     @Volatile private var usedStreamUseCase = false
-    @Volatile private var streamUseCaseRefused = false  // the session failed with the labels: sessions go without
+    @Volatile private var streamUseCaseRefused = false
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun applyStreamUseCase(cfg: OutputConfiguration, surface: Surface) {
-        val useCase = when {
-            encoder != null && (surface === encoder?.inputSurface || surface === gate?.inputSurface) ->
-                CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_VIDEO_RECORD.toLong()
-            surface === previewSurface -> CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW.toLong()
-            else -> return
-        }
+    private fun applyStreamUseCase(cfg: OutputConfiguration) {
+        val useCase = CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_VIDEO_RECORD.toLong()
         val cam = currentCamera ?: return
         val offered = try {
             (context.getSystemService(Context.CAMERA_SERVICE) as CameraManager)
@@ -1533,8 +1564,8 @@ class CameraSessionController(
         val asked = CameraRequestSelection.pickAeFpsRange(cam?.aeFpsRanges ?: emptyList(), cameraFps(), currentLowLight)
         val template = if (requestTemplate() == CameraDevice.TEMPLATE_RECORD) "record" else "preview"
         val labels = when {
-            usedStreamUseCase -> ", outputs labelled"
-            streamUseCaseRefused -> ", output labels refused"
+            usedStreamUseCase -> ", VIDEO_RECORD"
+            streamUseCaseRefused -> ", VIDEO_RECORD refused"
             else -> ""
         }
         val stepped = (frameRate?.cap?.let { ", Dynamic stepped down to $it for the link" } ?: "") +
@@ -1606,16 +1637,16 @@ class CameraSessionController(
             if (!previewRecovery.holding) previewSurface?.let { addTarget(it) }
             val fps = cameraFps()
             if (!probe) sessionFps = fps
-            applyControls(this, fps)
+            applyControls(this, fps, requestZoom = if (probe) zoom else frameZoom.forRequest())
             previewRecovery.requestTag()?.let { setTag(it) }
         }.build()
     }
 
     // Every setting the computer made: the stream's repeating request, and the photos taken from it
-    private fun applyControls(builder: CaptureRequest.Builder, fps: Int, wholePhoto: Boolean = false) {
+    private fun applyControls(builder: CaptureRequest.Builder, fps: Int, wholePhoto: Boolean = false, requestZoom: ZoomRequest = zoom) {
         builder.apply {
             val cam = currentCamera
-            if (cam != null) applyZoom(this, cam, wholePhoto)
+            if (cam != null) applyZoom(this, cam, requestZoom.forStill(wholePhoto))
 
             // Use CONTROL_MODE_AUTO even in manual AE so AF keeps running independently
             setControl(this, CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
@@ -1713,8 +1744,8 @@ class CameraSessionController(
     fun stillDevice(): CameraDevice? = cameraDevice
     fun stillCamera(): CameraEntry? = currentCamera
     fun stillSession(): CameraCaptureSession? = captureSession
-    // The stream's outputs, which a photo's request can feed too so the video doesn't stop for it
-    fun stillStreamTargets(): List<Surface> = previewRecovery.targets(currentTargetSurfaces(), previewSurface)
+    // A still must use the configured surfaces even if a failed pass is waiting for the session to close.
+    fun stillStreamTargets(): List<Surface> = previewRecovery.targets(listOfNotNull(outputSurface(), previewSurface), previewSurface)
     fun stillVideoIsJpeg(): Boolean = imageReader != null
     // Changes with every reopen: a photo started on an older camera stops there
     fun stillGeneration(): Int = cameraGeneration
@@ -1910,6 +1941,7 @@ class CameraSessionController(
                     result.get(CaptureResult.LENS_FOCUS_DISTANCE)?.let { lensFocus = it }
                 afState = afStateName(result.get(CaptureResult.CONTROL_AF_STATE))
                 aeState = aeStateName(ae)
+                if (frameZoom.pending() && !previewRecovery.holding) applyExposure()
             }
         }
     }

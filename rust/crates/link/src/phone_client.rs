@@ -13,8 +13,7 @@ use telescope_core::link::PhoneControl;
 
 /// Each Next or Previous counts, so these go out one by one.
 const NON_COALESCING: &[&str] = &["camera", "notes_scroll"];
-/// Actions that go out at most once in this long, the latest value: each `zoom` makes the camera rebuild its repeating request, which at
-/// 30 a second costs a third of a phone core and twice the skipped frames, and the crop this computer does covers the moves in between.
+/// Pace camera changes while the desktop crops the frames in between.
 const PACED: &[(&str, Duration)] = &[("zoom", Duration::from_millis(100))];
 /// What a phone that restarted its stream has forgotten, and gets again from resend_settings().
 const SETTINGS: &[&str] = &["auto", "iso", "shutter", "exposure", "wb_auto", "wb_gains", "wb_kelvin", "wb_hold", "ae_lock", "awb_lock", "af_lock", "ois", "focus_mode", "focus_distance", "ae_comp",
@@ -295,8 +294,12 @@ fn settings_from_state(group: &str, state: &Value) -> Vec<(String, Value)> {
             put_lock(&mut put, state, "af_lock");
         }
         "zoom" => {
-            if let (Some(ratio), Some(crop), Some(x), Some(y)) = (number("zoom_ratio"), number("zoom_crop"), number("zoom_x"), number("zoom_y")) {
-                put("zoom", serde_json::json!({"action": "zoom", "ratio": ratio, "crop": crop, "x": x, "y": y}));
+            if let Some((zoom, preview)) = telescope_core::control_groups::phone_zoom_of(state) {
+                let mut body = crate::controls::zoom(zoom.ratio, zoom.crop, zoom.x, zoom.y);
+                if preview > 1.0 {
+                    body["preview_crop"] = Value::from(preview);
+                }
+                put("zoom", body);
             }
         }
         _ => {}
@@ -455,10 +458,11 @@ impl ControlClient {
     /// The /v1/changes loop: what it last reported goes in the query, so the phone answers at once when anything differs from it.
     pub fn run_changes(&self, on_change: &dyn Fn(Value)) {
         let mut revs = Revs::new();
-        // How the phone is held, once it has said: a turn answers the poll like a revision does. The first ask already says, from the state, or a
-        // turn before the phone's first answer would go unnoticed for the whole hold
+        // How the phone is held, once it has said: forward an orientation found here so Transforms turns without waiting for a move
         if self.inner.state.lock().unwrap().held.is_none() {
-            self.get_state();
+            if let Some(state) = self.get_state().filter(|s| !self.closed() && py_int(s.get("orientation")).is_some()) {
+                on_change(state);
+            }
         }
         let mut held: Option<i64> = self.inner.state.lock().unwrap().held;
         while !self.closed() {
@@ -1461,6 +1465,7 @@ mod tests {
         let wb = reply(1, 90);
         let unchanged = json!({"revs": first["revs"]});
         let changes = Mutex::new(VecDeque::from([first.clone(), unchanged, turn.clone(), wb.clone()]));
+        let start = json!({"revs": null, "orientation": 180});
         let states = Mutex::new(VecDeque::from([json!({"orientation": 180}), first.clone(), turn.clone(), wb.clone()]));
         let server = serve(None, Arc::new(move |req| {
             let script = if req.path.starts_with("/changes") { &changes } else { &states };
@@ -1472,11 +1477,11 @@ mod tests {
         client.run_changes(&|state| {
             let mut heard = heard.lock().unwrap();
             heard.push(json!({"revs": state["revs"], "orientation": state["orientation"]}));
-            if heard.len() == 3 {
+            if heard.len() == 4 {
                 client.close();
             }
         });
-        assert_eq!(heard.into_inner().unwrap(), [first, turn, wb]);
+        assert_eq!(heard.into_inner().unwrap(), [start, first, turn, wb]);
         let asked: Vec<String> = server.seen.lock().unwrap().iter().map(|s| s.path.clone()).collect();
         assert_eq!(asked, ["/state", "/changes?revs=0,0,0,0,0&orientation=180", "/state",
                            "/changes?revs=1,0,0,0,0&orientation=180", "/changes?revs=1,0,0,0,0&orientation=180", "/state",

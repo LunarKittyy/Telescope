@@ -45,6 +45,7 @@ class PreviewControlsView(
     private val ink = Ink(context)
     private val d = ink.d
     private val streaming = controls != null
+    private val hasFlip get() = controls?.canFlip == true
 
     private val cells = CameraControl.entries.associateWith { c ->
         when (c) {
@@ -57,15 +58,19 @@ class PreviewControlsView(
     }
     private val cellAlpha = CameraControl.entries.associateWith { 1f }.toMutableMap()
     private val auto = AutoButton(context, ink)
+    private val wbSwitch = WbSwitch(context, ink,
+        context.getString(R.string.preview_wb_kelvin), context.getString(R.string.preview_wb_tint))
     private val ruler = RulerView(context, ink)
     private val pill = ZoomPill(context, ink)
+    private val flip = FlipButton(context, ink)
     private val arc = ZoomArc(context, ink)
     private val toast = TextView(context)
-    private val mark = FocusMark(context, ink)
-    private val panel = CogPanel(context, ink, options, streaming, aspectLabels, aspectPick, onAspect, onClosePreview)
+    private val panel = CogPanel(context, ink, options, streaming, hasFlip, aspectLabels, aspectPick, onAspect, onClosePreview)
 
     private var open: CameraControl? = null
     private var openScale: RulerScale? = null
+    private var wbDial = WbDial.KELVIN
+    private var wbSlot = false
     private var uiAngle = 0
     private var arcOpen = false
 
@@ -76,10 +81,12 @@ class PreviewControlsView(
     private val toastShown = Spring.settling(SLOT_MS)
     private val cogX = Spring.settling(GLIDE_MS)
     private val autoGlide = Spring.settling(GLIDE_MS)
+    private val wbSwitchGlide = Spring.settling(GLIDE_MS)
     private val rulerGlide = Spring.settling(GLIDE_MS)
+    private val flipGlide = Spring.settling(GLIDE_MS)
     // The panel turns and moves only once it is back to the cog: an open panel closes first on a turn
     private val panelAngle = Spring.settling(ROTATE_MS)
-    private val springs = listOf(angle, rulerShown, arcShown, toastShown, cogX, autoGlide, rulerGlide, panelAngle)
+    private val springs = listOf(angle, rulerShown, arcShown, toastShown, cogX, autoGlide, wbSwitchGlide, rulerGlide, flipGlide, panelAngle)
     private val frames = Frames(this) { dt ->
         springs.forEach { it.step(dt) }
         apply()
@@ -106,7 +113,8 @@ class PreviewControlsView(
     private val liveTick = object : Runnable {
         override fun run() {
             val c = open ?: return
-            if (controls?.reading(c)?.auto == true) refresh()
+            val r = controls?.reading(c)
+            if (r != null && (r.auto || r.point)) refresh()
             postDelayed(this, LIVE_MS)
         }
     }
@@ -118,7 +126,10 @@ class PreviewControlsView(
             if (origin == ControlOrigin.COMPUTER) say(toastFor(group))
         }
     }
-    private val optionsListener = PreviewOptions.Listener { requestLayout() }
+    private val optionsListener = PreviewOptions.Listener {
+        flip.holdToFlip = options.holdToFlip
+        requestLayout()
+    }
 
     init {
         clipChildren = false
@@ -130,7 +141,8 @@ class PreviewControlsView(
             }
             auto.setOnClickListener { autoTapped() }
             auto.contentDescription = context.getString(R.string.preview_auto)
-            ruler.onPick = { i -> open?.let { c -> openScale?.let { controls.set(c, it.valueAt(i)) } } }
+            wbSwitch.onSelect = { i -> switchWbDial(if (i == 1) WbDial.TINT else WbDial.KELVIN) }
+            ruler.onPick = { i -> open?.let { c -> openScale?.let { applyDialPick(controls, c, wbDial, it.valueAt(i)) } } }
             // A finger that goes down on the focus ruler holds it until it lifts, even if the ruler closes under it
             ruler.onHeld = { held ->
                 if (held && open == CameraControl.FOCUS) { focusRulerHeld = true; onFocusHeld(true) }
@@ -146,9 +158,9 @@ class PreviewControlsView(
             arc.onRelease = { removeCallbacks(closeArc); postDelayed(closeArc, ARC_LINGER_MS) }
             addView(arc)
             addView(ruler)
+            addView(wbSwitch)
             addView(auto)
             addView(pill)
-            addView(mark)
             toast.apply {
                 setTextColor(ink.ink)
                 typeface = ink.medium
@@ -166,7 +178,13 @@ class PreviewControlsView(
             addView(toast)
             controls.addListener(listener)
         }
-        panel.onOpenChanged = { opened -> if (opened) closeRuler() }
+        flip.contentDescription = context.getString(R.string.preview_flip_camera)
+        flip.holdToFlip = options.holdToFlip
+        flip.canAct = { controls?.available != false }
+        flip.onBlocked = { say(R.string.preview_update_computer) }
+        flip.onFlip = { controls?.flipCamera() }
+        addView(flip)
+        panel.onOpenChanged = { opened -> if (opened) { flip.cancelHold(); closeRuler() } }
         panel.onShut = { placePanel() }
         addView(panel)
         options.addListener(optionsListener)
@@ -178,6 +196,7 @@ class PreviewControlsView(
 
     fun release() {
         ruler.letGo()
+        flip.cancelHold()
         controls?.removeListener(listener)
         options.removeListener(optionsListener)
         removeCallbacks(hideToast)
@@ -204,7 +223,7 @@ class PreviewControlsView(
     // --- What the controls say
 
     private fun rowText(c: CameraControl, r: ControlReading): String = when {
-        c == CameraControl.FOCUS -> context.getString(if (r.auto) R.string.preview_af else R.string.preview_mf)
+        c == CameraControl.FOCUS -> context.getString(focusRowString(r))
         c == CameraControl.EV -> dial.ev(if (r.value.isNaN()) 0.0 else r.value)
         r.auto -> context.getString(R.string.preview_auto)
         r.value.isNaN() -> context.getString(R.string.preview_hold)
@@ -231,27 +250,44 @@ class PreviewControlsView(
         }
         pill.reading = src.zoom()
         if (!arcOpen) arc.reading = src.zoom()
+        val c = open
+        if (c == null) {
+            apply()
+            return
+        }
+        if (c == CameraControl.WB) {
+            val wbReading = src.reading(CameraControl.WB)
+            wbSwitch.isEnabled = wbReading.manual && wbReading.enabled
+            if (!wbReading.manual && wbDial == WbDial.TINT) {
+                wbDial = WbDial.KELVIN
+                wbSwitch.select(0, animate = false)
+            }
+        }
         apply()
-        val c = open ?: return
-        val r = src.reading(c)
+        val tintActive = c == CameraControl.WB && wbDial == WbDial.TINT
+        val r = if (tintActive) src.wbTint() else src.reading(c)
         if (!r.enabled) { closeRuler(); return }
-        val fresh = ControlScales.of(c, r, dial)
+        val fresh = if (tintActive) ControlScales.tint(r, dial) else ControlScales.of(c, r, dial)
         if (openScale?.stops != fresh.stops) {
             openScale = fresh
             ruler.scale = fresh
             ruler.show(r.value, animate = false)
         }
         ruler.startLabel = if (c == CameraControl.FOCUS) context.getString(R.string.preview_near) else null
-        ruler.following = r.auto && c != CameraControl.EV
+        ruler.edgeStartLabel = if (tintActive) context.getString(R.string.preview_tint_green) else null
+        ruler.edgeEndLabel = if (tintActive) context.getString(R.string.preview_tint_magenta) else null
+        ruler.resetValue = dialResetValue(c, wbDial)
+        ruler.following = (r.auto || r.point) && c != CameraControl.EV
         ruler.movable = r.manual && r.enabled
-        ruler.valueText = if (r.value.isNaN()) context.getString(R.string.preview_auto) else format(c, r.value)
+        ruler.valueText = when {
+            tintActive -> dial.tint(if (r.value.isNaN()) 0.0 else r.value)
+            !r.value.isNaN() -> format(c, r.value)
+            r.point -> context.getString(R.string.preview_tap)
+            else -> context.getString(R.string.preview_auto)
+        }
         ruler.show(r.value, animate = true)
         auto.on = r.auto
-        auto.label = context.getString(when {
-            r.auto -> R.string.preview_auto
-            !r.manual -> R.string.preview_hold
-            else -> R.string.preview_manual
-        })
+        auto.label = context.getString(autoLabelString(r))
     }
 
     // --- Taps
@@ -262,14 +298,32 @@ class PreviewControlsView(
         if (!src.reading(c).enabled) return
         if (arcOpen) setArc(false)
         if (open == c) { closeRuler(); return }
+        flip.cancelHold()
         ruler.letGo()
         open = c
+        val nextWb = c == CameraControl.WB
+        if (nextWb) {
+            wbDial = WbDial.KELVIN
+            wbSwitch.select(0, animate = false)
+        }
+        if (wbSlot != nextWb) {
+            wbSlot = nextWb
+            requestLayout()
+        }
         openScale = null
         refresh()
         removeCallbacks(liveTick)
         postDelayed(liveTick, LIVE_MS)
         rulerShown.target = 1f
         animateOrSnap()
+    }
+
+    private fun switchWbDial(next: WbDial) {
+        if (open != CameraControl.WB || wbDial == next) return
+        ruler.letGo()
+        wbDial = next
+        openScale = null
+        refresh()
     }
 
     private fun autoTapped() {
@@ -291,6 +345,7 @@ class PreviewControlsView(
     private fun setArc(show: Boolean) {
         removeCallbacks(closeArc)
         if (show) {
+            flip.cancelHold()
             closeRuler()
             arc.reading = controls?.zoom()
             arc.begin()
@@ -359,17 +414,20 @@ class PreviewControlsView(
         panel.maxHeight = (room - 2 * MARGIN * d).roundToInt()
         panel.maxWidth = ((if (uiAngle != 0) above else w.toFloat()) - 2 * MARGIN * d).roundToInt()
         panel.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+        val f = (FlipButton.SIZE * d).roundToInt()
+        flip.measure(exactly(f), exactly(f))
         if (!streaming) return
         val cellW = ((w - 2 * ROW_SIDE * d) / CameraControl.entries.size).roundToInt()
         cells.values.forEach { it.measure(exactly(cellW), exactly((ROW_H * d).roundToInt())) }
         auto.measure(exactly(cellW), exactly((AutoButton.HEIGHT * d).roundToInt()))
-        val dial = (cellW * 3 + 2 * ruler.inset).roundToInt()
+        val swMax = (cellW - 8 * d).roundToInt().coerceAtLeast(1)
+        wbSwitch.measure(exactly(wbSwitch.wantedWidth(swMax)), exactly((WbSwitch.HEIGHT * d).roundToInt()))
+        val dialCells = if (wbSlot) 2 else 3
+        val dial = (cellW * dialCells + 2 * ruler.inset).roundToInt()
         ruler.measure(exactly(dial), exactly((RulerView.HEIGHT * d).roundToInt()))
         pill.measure(exactly(pill.wantedWidth.roundToInt()), exactly((ZoomPill.HEIGHT * d).roundToInt()))
         arc.measure(exactly(w), exactly((ZoomArc.HEIGHT * d).roundToInt()))
         toast.measure(MeasureSpec.makeMeasureSpec((w * 0.8f).roundToInt(), MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
-        val m = (FocusMark.SIZE * d).roundToInt()
-        mark.measure(exactly(m), exactly(m))
     }
 
     private fun exactly(px: Int) = MeasureSpec.makeMeasureSpec(px, MeasureSpec.EXACTLY)
@@ -384,25 +442,45 @@ class PreviewControlsView(
         cogGoal = if (HandLayout.cogAtEnd(hand, uiAngle)) w - margin - button / 2f else margin + button / 2f
         if (panel.isShut || !cogPlaced) placePanel()
         panel.layout(0, 0, panel.measuredWidth, panel.measuredHeight)
-        if (!streaming) { apply(); return }
-
         val rowBottom = h - ROW_BOTTOM * d
         val rowTop = (rowBottom - ROW_H * d).roundToInt()
+        val rulerTop = (rowTop - (ROW_GAP + RULER_H) * d).roundToInt()
+        val ticksCy = rulerTop + RulerView.TICKS_CY * d
+        val flipStart = HandLayout.flipAtStart(hand, uiAngle)
+        if (!streaming) {
+            val flipCx = if (flipStart) margin + FlipButton.BUBBLE * d / 2f else w - margin - FlipButton.BUBBLE * d / 2f
+            glide(flip, flipGlide, (flipCx - flip.measuredWidth / 2f).roundToInt(), (ticksCy - flip.measuredHeight / 2f).roundToInt())
+            apply()
+            return
+        }
+
         CameraControl.entries.forEachIndexed { i, c ->
             val cell = cells.getValue(c)
             val left = (cellCx(i) - cell.measuredWidth / 2f).roundToInt()
             cell.layout(left, rowTop, left + cell.measuredWidth, rowTop + cell.measuredHeight)
         }
-        val rulerTop = (rowTop - (ROW_GAP + RULER_H) * d).roundToInt()
-        val ticksCy = rulerTop + RulerView.TICKS_CY * d
         val autoStart = HandLayout.autoAtStart(hand, uiAngle)
         val autoCx = cellCx(if (autoStart) 0 else 4)
         glide(auto, autoGlide, (autoCx - auto.measuredWidth / 2f).roundToInt(), (ticksCy - AutoButton.CIRCLE_CY * d).roundToInt())
-        val dialStart = cellCx(if (autoStart) 1 else 0) - ruler.inset
-        glide(ruler, rulerGlide, dialStart.roundToInt(), rulerTop)
-        val pillLeft = ((w - pill.measuredWidth) / 2f).roundToInt()
+        val switchCx = cellCx(if (autoStart) 1 else 3)
+        glide(wbSwitch, wbSwitchGlide, (switchCx - wbSwitch.measuredWidth / 2f).roundToInt(),
+            (ticksCy - wbSwitch.measuredHeight / 2f).roundToInt(), animate = wbSlot && rulerShown.value > 0.05f)
+        val dialStart = cellCx(if (autoStart) (if (wbSlot) 2 else 1) else 0) - ruler.inset
+        glide(ruler, rulerGlide, dialStart.roundToInt(), rulerTop, animate = rulerShown.value > 0.05f)
+        val pillW = pill.measuredWidth
+        var pillLeft = ((w - pillW) / 2f).roundToInt()
+        val flipOffset = (FLIP_GAP + FlipButton.BUBBLE / 2f) * d
+        // Shift the pill only if needed so the flip bubble stays inside the screen margin.
+        if (hasFlip) {
+            val minCx = margin + FlipButton.BUBBLE * d / 2f
+            val maxCx = w - margin - FlipButton.BUBBLE * d / 2f
+            if (flipStart && pillLeft - flipOffset < minCx) pillLeft = (minCx + flipOffset).roundToInt()
+            if (!flipStart && pillLeft + pillW + flipOffset > maxCx) pillLeft = (maxCx - flipOffset - pillW).roundToInt()
+        }
         val pillTop = (ticksCy - pill.measuredHeight / 2f).roundToInt()
-        pill.layout(pillLeft, pillTop, pillLeft + pill.measuredWidth, pillTop + pill.measuredHeight)
+        pill.layout(pillLeft, pillTop, pillLeft + pillW, pillTop + pill.measuredHeight)
+        val flipCx = if (flipStart) pillLeft - flipOffset else pillLeft + pillW + flipOffset
+        glide(flip, flipGlide, (flipCx - flip.measuredWidth / 2f).roundToInt(), (ticksCy - flip.measuredHeight / 2f).roundToInt())
         arc.layout(0, h - arc.measuredHeight, w, h)
         val toastLeft = ((w - toast.measuredWidth) / 2f).roundToInt()
         val toastTop = (margin + (button - toast.measuredHeight) / 2f).roundToInt()
@@ -426,14 +504,18 @@ class PreviewControlsView(
     }
 
     // Lays a view out at its new place while starting it from where it was: a side swap slides instead of jumping
-    private fun glide(v: View, spring: Spring, left: Int, top: Int) {
+    private fun glide(v: View, spring: Spring, left: Int, top: Int, animate: Boolean = true) {
         val was = v.left
         val placed = v.width > 0
         v.layout(left, top, left + v.measuredWidth, top + v.measuredHeight)
         if (placed && was != left) {
-            spring.snap(spring.value + (was - left))
-            spring.target = 0f
-            animateOrSnap()
+            if (animate) {
+                spring.snap(spring.value + (was - left))
+                spring.target = 0f
+                animateOrSnap()
+            } else {
+                spring.snap(0f)
+            }
         }
     }
 
@@ -443,8 +525,10 @@ class PreviewControlsView(
         val turn = a / 90f
         cells.values.forEach { it.rotation = a }
         auto.rotation = a
+        wbSwitch.rotation = a
         ruler.textAngle = a
         pill.textAngle = a
+        flip.textAngle = a
         arc.textAngle = a
 
         val rs = rulerShown.value.coerceIn(0f, 1f)
@@ -457,13 +541,29 @@ class PreviewControlsView(
         val lift = (1f - rs) * SLOT_LIFT * d
         auto.translationY = lift
         ruler.translationY = lift
-        val slot = if (rs > 0.01f && row > 0.5f) VISIBLE else INVISIBLE
+        val slot = if (open != null || rs > 0.01f && row > 0.5f) VISIBLE else INVISIBLE
         auto.visibility = slot
         ruler.visibility = slot
+        ruler.isEnabled = open != null
+        wbSwitch.alpha = if (wbSlot) rs * row * (if (wbSwitch.isEnabled) 1f else DISABLED_ALPHA) else 0f
+        wbSwitch.translationX = wbSwitchGlide.value
+        wbSwitch.translationY = lift
+        wbSwitch.visibility = if (wbSlot && slot == VISIBLE) VISIBLE else INVISIBLE
         val usable = controls?.available != false
+        // The pill and flip button overlap the dial until the crossfade finishes.
+        pill.isEnabled = open == null
+        flip.isEnabled = open == null
         pill.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
         pill.translationY = -rs * SLOT_LIFT * d
         pill.visibility = if (rs < 0.99f && row > 0.5f) VISIBLE else INVISIBLE
+        flip.alpha = (1f - rs) * row * (if (usable) 1f else DISABLED_ALPHA)
+        flip.translationX = flipGlide.value
+        flip.translationY = -rs * SLOT_LIFT * d
+        flip.visibility = when {
+            !hasFlip -> GONE
+            rs < 0.99f && row > 0.5f -> VISIBLE
+            else -> INVISIBLE
+        }
         cells.forEach { (c, cell) ->
             cell.alpha = cellAlpha.getValue(c) * row
             cell.translationY = arcs * SLOT_LIFT * d
@@ -501,7 +601,7 @@ class PreviewControlsView(
         super.dispatchDraw(canvas)
     }
 
-    // --- Touches that land on nothing: close what's open, otherwise tap to focus
+    // The panel and zoom arc take an outside tap. An open ruler still allows picture taps.
 
     private val inverse = Matrix()
     private val point = FloatArray(2)
@@ -527,7 +627,6 @@ class PreviewControlsView(
                 swallow = when {
                     panel.isOpen -> { panel.open(false); true }
                     arcOpen -> { setArc(false); true }
-                    open != null -> { closeRuler(); true }
                     else -> false
                 }
             }
@@ -535,7 +634,7 @@ class PreviewControlsView(
                 val still = abs(event.x - downX) <= slop && abs(event.y - downY) <= slop
                 if (!swallow && streaming && still) {
                     performClick()
-                    if (onTapFocus(event.x, event.y)) mark.showAt(event.x, event.y)
+                    if (onTapFocus(event.x, event.y)) closeRuler()
                 }
             }
         }
@@ -571,45 +670,35 @@ class PreviewControlsView(
         private const val ROW_GAP = 6f
         private const val RULER_H = RulerView.HEIGHT
         private const val MARGIN = 16f
+        private const val FLIP_GAP = 10f
         private const val SLOT_LIFT = 8f
-    }
-}
 
-/** Where a tap focused: a thin cross that fades in, waits a moment and fades out. */
-@SuppressLint("ViewConstructor")
-internal class FocusMark(context: Context, private val ink: Ink) : View(context) {
-    private val pen = ink.stroke(1.5f)
-    private val shown = Spring.settling(120)
-    private val frames = Frames(this) { dt -> shown.step(dt); alpha = shown.value; !shown.atRest }
-    private val hide = Runnable {
-        shown.settleIn(300)
-        shown.target = 0f
-        if (Motion.on()) frames.start() else { shown.snap(0f); alpha = 0f }
-    }
+        internal fun focusRowString(r: ControlReading): Int = when {
+            r.auto -> R.string.preview_af
+            r.point -> R.string.preview_tap
+            else -> R.string.preview_mf
+        }
 
-    init {
-        alpha = 0f
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
+        internal fun autoLabelString(r: ControlReading): Int = when {
+            r.auto -> R.string.preview_auto
+            r.point -> R.string.preview_tap
+            !r.manual -> R.string.preview_hold
+            else -> R.string.preview_manual
+        }
 
-    fun showAt(x: Float, y: Float) {
-        val l = (x - measuredWidth / 2f).roundToInt()
-        val t = (y - measuredHeight / 2f).roundToInt()
-        layout(l, t, l + measuredWidth, t + measuredHeight)
-        removeCallbacks(hide)
-        shown.settleIn(120)
-        shown.target = 1f
-        if (Motion.on()) frames.start() else { shown.snap(1f); alpha = 1f }
-        postDelayed(hide, 900)
+        // Neutral stop value a double tap glides back to (EV and WB tint only).
+        internal fun dialResetValue(control: CameraControl, wbDial: WbDial = WbDial.KELVIN): Double? = when {
+            control == CameraControl.EV -> 0.0
+            control == CameraControl.WB && wbDial == WbDial.TINT -> 0.0
+            else -> null
+        }
+
+        // Routes a ruler pick to tint when the WB ruler is switched to tint.
+        internal fun applyDialPick(controls: CameraControls, control: CameraControl, wbDial: WbDial, value: Double) {
+            if (control == CameraControl.WB && wbDial == WbDial.TINT) controls.setWbTint(value)
+            else controls.set(control, value)
+        }
     }
 
-    override fun onDraw(canvas: Canvas) {
-        pen.color = ink.ink
-        val c = width / 2f
-        val arm = 12 * ink.d
-        canvas.drawLine(c - arm, c, c + arm, c, pen)
-        canvas.drawLine(c, c - arm, c, c + arm, pen)
-    }
-
-    companion object { const val SIZE = 40f }
+    internal enum class WbDial { KELVIN, TINT }
 }

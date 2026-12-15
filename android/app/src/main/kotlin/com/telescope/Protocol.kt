@@ -18,6 +18,7 @@ data class CameraCapability(
     val facing: String = "",  // "back", "front" or "external"
     val focalMm: Int = 0,  // 35 mm equivalent; 0 = not known
     val lensKind: String = "",  // "physical" for one lens of a multi-lens camera, "auto" for the camera itself
+    val sensorOrientation: Int? = null,  // SENSOR_ORIENTATION: the clockwise turn that makes its picture upright with the phone held upright
     val current: Boolean,
     val hasOis: Boolean,
     val isoMin: Int,
@@ -44,6 +45,7 @@ data class CameraCapability(
     val cropZoomMax: Float = 1f,
     val freeformCrop: Boolean = false,
     val cropTags: Boolean = false,  // each H.264 frame carries the crop its camera used, after its capture time
+    val previewCrop: Boolean = false,
     val lensZooms: List<Float> = emptyList(),
     val maxFps: Int = 0,  // the fastest AE target FPS range this camera lists; 0 = none listed
     val stills: StillCapability? = null,  // what POST /v1/still can take with this lens; null = no photos here
@@ -136,9 +138,10 @@ data class V1State(
     val zoom_crop: Float = 1f,
     val zoom_x: Float = 0.5f,
     val zoom_y: Float = 0.5f,
+    val preview_crop: Float = 1f,  // extra centred zoom from the phone dial
     val revs: Map<String, Int> = emptyMap(),        // per-group control revisions for this stream run
     val origin: Map<String, String> = emptyMap(),   // "phone" or "computer" per control group
-    val orientation: Int? = null,                   // degrees clockwise from upright (0, 90, 180 or 270); always sent while streaming
+    val orientation: Int? = null,                   // degrees clockwise from upright (0, 90, 180 or 270); left out until the phone has felt how it is held
     val phone_controls: Boolean = false,            // true when phone UI controls are enabled for this stream
     val lens_focus: Float? = null,  // diopters where the lens is focused now, from the camera's results, on auto too; an older phone leaves it out
     val frame_iso: Int? = null,  // the ISO the last frame used, on auto exposure too (iso is only the manual one); an older phone leaves it out
@@ -205,12 +208,12 @@ data class ControlResult(
     val computer: String? = null,  // with busy_other: the computer the stream belongs to
 )
 
-// GET /v1/changes answer: always carries revs, origin and orientation.
+// GET /v1/changes answer: carries revs and origin, and orientation once the phone knows it.
 @Serializable
 data class ChangesResult(
     val revs: Map<String, Int>,
     val origin: Map<String, String>,
-    val orientation: Int,
+    val orientation: Int? = null,  // left out until the phone knows how it is held
 )
 
 @Serializable

@@ -1101,6 +1101,7 @@ class MjpegServerTest {
             assertEquals(404, authGet(actualPort(noChanges), "/v1/changes", "t").status)
 
             // Nothing changes: the answer comes at the timeout with the same values
+            controls.setOrientation(0)
             val startTimeout = System.nanoTime()
             val timedOut = authGet(port, "/v1/changes?revs=0,0,0,0,0&orientation=0", "t")
             assertEquals(200, timedOut.status)

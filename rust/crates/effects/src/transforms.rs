@@ -86,14 +86,39 @@ pub fn lens_note(zoom: f64, sent_ratio: f64, caps: Option<&PhoneZoomCaps>, live:
     (level, lines.join("\n"))
 }
 
-/// The turn in degrees clockwise a held phone asks of the picture: `held` against the way it was held when the stream started.
-/// Off asks for none, "Flip upside down" only for a half turn and "Any way" for whatever the difference is.
-fn auto_turn(mode: usize, base: i32, held: i32) -> i32 {
-    let delta = (held - base).rem_euclid(360);
+/// How the phone is held and which camera is looking: the turn to the picture's up comes from these alone.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Held {
+    /// Degrees clockwise the phone is turned from upright.
+    degrees: i32,
+    /// The camera looks at the person: it sees the scene the other way round from a back one, so a turn of the phone turns its picture the opposite way.
+    front: bool,
+    /// Degrees clockwise the camera's picture is turned from upright with the phone held upright.
+    sensor: i32,
+}
+
+impl Held {
+    /// Current camera and hold from a phone state, or None for an external camera whose mounting isn't tied to the phone.
+    fn read(degrees: i32, state: &Value) -> Option<Held> {
+        let current = state.get("cameras").and_then(Value::as_array).and_then(|all| all.iter().find(|c| c.get("current") == Some(&Value::Bool(true))));
+        let facing = current.and_then(|c| c.get("facing")).and_then(Value::as_str);
+        if facing == Some("external") {
+            return None;
+        }
+        let front = facing == Some("front");
+        let sensor = current.and_then(|c| c.get("sensorOrientation")).and_then(Value::as_i64).map_or(0, |s| (s as i32).rem_euclid(360));
+        Some(Held { degrees, front, sensor })
+    }
+}
+
+/// The turn in degrees clockwise that makes the phone's picture upright as it is held now (up is where gravity points). Off asks for none,
+/// "Flip upside down" only for a half turn and "Any way" for whatever it takes.
+fn auto_turn(mode: usize, held: Held) -> i32 {
+    let turn = (held.sensor + if held.front { -held.degrees } else { held.degrees }).rem_euclid(360);
     match mode {
-        1 if delta != 180 => 0,
+        1 if turn != 180 => 0,
         0 => 0,
-        _ => delta,
+        _ => turn,
     }
 }
 
@@ -111,9 +136,8 @@ pub struct TransformsPlugin {
     rotation: Option<i32>,
     /// Which AUTO_ROTATES choice follows the phone being turned.
     auto_rotate: usize,
-    /// How the phone was held when the stream started, how it is held now, and the turn the picture has for it (not the person's own rotation, never saved).
-    held_at_start: Option<i32>,
-    held_now: Option<i32>,
+    /// How the phone is held now and the turn the picture has for it (not the person's own rotation, never saved).
+    phone_held: Option<Held>,
     auto_turn: i32,
     zoom: f64,
     pan_x: f64,
@@ -149,7 +173,7 @@ pub struct TransformsPlugin {
     session: Option<u64>,
     behind: StreamsBehind<(String, String, String)>,
     /// How each stream the panels moved away from was held when it started and when last heard, for coming back to it.
-    held_behind: StreamsBehind<(Option<i32>, Option<i32>)>,
+    held_behind: StreamsBehind<Option<Held>>,
     /// A preview drag's pan before the centre snap (see view_dragged).
     raw_pan: Option<(f64, f64)>,
     /// The scroll wheel's zoom, finer than the slider's 0.01 steps (trackpads).
@@ -175,8 +199,7 @@ impl TransformsPlugin {
             flip_v: false,
             rotation: None,
             auto_rotate: AUTO_ROTATE_DEFAULT,
-            held_at_start: None,
-            held_now: None,
+            phone_held: None,
             auto_turn: 0,
             zoom: 1.0,
             pan_x: 0.0,
@@ -439,21 +462,15 @@ impl TransformsPlugin {
         self.follow_held(host);
     }
 
-    /// The phone's state says how it is held: the picture turns with it as far as the choice allows. A state that doesn't say (an older phone,
-    /// or one lying flat) leaves the turn as it was.
+    /// The phone's state says how it is held: the picture turns upright with it as far as the choice allows.
     fn take_held(&mut self, host: &mut dyn Host, state: &Value) {
         let Some(held) = state.get("orientation").and_then(Value::as_f64) else { return };
-        let held = ((held / 90.0).round() as i32 * 90).rem_euclid(360);
-        self.held_now = Some(held);
-        self.held_at_start.get_or_insert(held);
+        self.phone_held = Held::read(((held / 90.0).round() as i32 * 90).rem_euclid(360), state);
         self.follow_held(host);
     }
 
     fn wanted_turn(&self) -> i32 {
-        match (self.held_at_start, self.held_now) {
-            (Some(base), Some(now)) => auto_turn(self.auto_rotate, base, now),
-            _ => 0,
-        }
+        self.phone_held.map_or(0, |held| auto_turn(self.auto_rotate, held))
     }
 
     fn follow_held(&mut self, host: &mut dyn Host) {
@@ -471,8 +488,7 @@ impl TransformsPlugin {
 
     /// A different stream is the one shown, or none: how its phone is held is read afresh.
     fn forget_held(&mut self, host: &mut dyn Host) {
-        self.held_at_start = None;
-        self.held_now = None;
+        self.phone_held = None;
         self.set_auto_turn(host, 0);
     }
 
@@ -916,8 +932,8 @@ impl Plugin for TransformsPlugin {
     fn on_focus_gained(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
         // A stream that kept going is still held the way it was: its picture keeps the turn it had, without turning back and forth on the way
         match self.held_behind.take(host, stream.session) {
-            Some((start, now)) => {
-                (self.held_at_start, self.held_now) = (start, now);
+            Some(held) => {
+                self.phone_held = held;
                 self.follow_held(host);
             }
             None => self.forget_held(host),
@@ -956,7 +972,7 @@ impl Plugin for TransformsPlugin {
     }
 
     fn on_focus_lost(&mut self, host: &mut dyn Host) {
-        self.held_behind.keep(host, self.session, (self.held_at_start, self.held_now));
+        self.held_behind.keep(host, self.session, self.phone_held);
         self.forget_held(host);
         let kept = (self.live_lens.clone(), self.default_lens.clone(), self.tele_lens.clone());
         self.behind.keep(host, self.session, kept);
@@ -1041,9 +1057,7 @@ impl Plugin for TransformsPlugin {
             }
         }
         self.auto_rotate = cfg.get("auto_rotate").and_then(Value::as_str).and_then(|n| AUTO_ROTATES.iter().position(|a| *a == n)).unwrap_or(AUTO_ROTATE_DEFAULT);
-        self.held_at_start = None;
-        self.held_now = None;
-        self.auto_turn = 0;
+        self.auto_turn = self.wanted_turn();
         // the slider holds it to Max zoom
         let zoom = number_of(cfg.get("zoom"), 1.0, 1.0, 30.0);
         self.zoom_steps = ((zoom * 100.0).round_ties_even() as i32).clamp(100, self.max_zoom_steps.max(100));

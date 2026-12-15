@@ -48,6 +48,18 @@ pub fn phone_moved(before: &Revs, state: &Value) -> Vec<&'static str> {
         .collect()
 }
 
+/// A changed zoom group can be entirely absent from the JSON when the phone returns to 1x.
+pub fn phone_zoom_of(state: &Value) -> Option<(crate::view::PhoneZoom, f64)> {
+    let num = |key: &str, default| state.get(key).map_or(Some(default), Value::as_f64);
+    let zoom = crate::view::PhoneZoom {
+        ratio: num("zoom_ratio", 1.0)?,
+        crop: num("zoom_crop", 1.0)?,
+        x: num("zoom_x", 0.5)?,
+        y: num("zoom_y", 0.5)?,
+    };
+    Some((zoom, num("preview_crop", 1.0)?))
+}
+
 /// What a frame says about the camera right now, which a poll brings up to date in the shown stream's state without the rest of it.
 const LIVE_FIELDS: [&str; 5] = ["lens_focus", "frame_iso", "frame_shutter_ns", "af_state", "ae_state"];
 

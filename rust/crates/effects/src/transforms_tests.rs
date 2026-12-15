@@ -784,47 +784,94 @@ impl Rig {
 }
 
 fn held(degrees: i32) -> Value {
-    json!({"battery": 80, "orientation": degrees})
+    held_with(degrees, "back", 90)
+}
+
+/// A state of a phone held `degrees` whose current camera faces `facing` with its sensor turned `sensor`.
+fn held_with(degrees: i32, facing: &str, sensor: i32) -> Value {
+    json!({"battery": 80, "orientation": degrees, "cameras": [
+        {"id": "9", "facing": "back", "sensorOrientation": 90, "current": false},
+        {"id": "1", "facing": facing, "sensorOrientation": sensor, "current": true},
+    ]})
 }
 
 #[test]
-fn auto_rotate_follows_its_mode_relative_to_how_the_stream_started() {
-    for (mode, start, turns) in [
-        (None, 0, [(90, None), (180, Some(180)), (270, None), (0, None)]),
-        (None, 90, [(90, None), (180, None), (270, Some(180)), (90, None)]),
-        (Some(2), 0, [(90, Some(90)), (180, Some(180)), (270, Some(270)), (0, None)]),
-        (Some(0), 0, [(90, None), (180, None), (270, None), (0, None)]),
+fn auto_rotate_makes_the_picture_upright_as_the_phone_is_held_now() {
+    // A back camera's picture is upright with the phone on its side the way its sensor lies (270), and a front camera's with it turned the other way (90 from its 270)
+    for (mode, facing, sensor, turns) in [
+        (None, "back", 90, [(0, None), (90, Some(180)), (180, None), (270, None)]),
+        (None, "front", 270, [(0, None), (90, Some(180)), (180, None), (270, None)]),
+        (Some(2), "back", 90, [(0, Some(90)), (90, Some(180)), (180, Some(270)), (270, None)]),
+        (Some(2), "front", 270, [(0, Some(270)), (90, Some(180)), (180, Some(90)), (270, None)]),
+        (Some(2), "back", 270, [(0, Some(270)), (90, None), (180, Some(90)), (270, Some(180))]),
+        (Some(0), "back", 90, [(0, None), (90, None), (180, None), (270, None)]),
     ] {
         let mut r = Rig::new();
         if let Some(mode) = mode {
             r.ui("auto-rotate-picked", vec![json!(mode)]);
         }
-        r.held(held(start));
-        assert_eq!(r.turn(), None);
         for (orientation, rotation) in turns {
-            r.held(held(orientation));
-            assert_eq!(r.turn(), rotation, "mode {mode:?}, started at {start}, turned to {orientation}");
+            r.held(held_with(orientation, facing, sensor));
+            assert_eq!(r.turn(), rotation, "mode {mode:?}, {facing} camera with its sensor at {sensor}, phone held at {orientation}");
         }
     }
 }
 
 #[test]
+fn missing_or_zero_sensor_defaults_to_zero_and_external_cameras_never_auto_rotate() {
+    let mut r = Rig::new();
+    r.ui("auto-rotate-picked", vec![json!(2)]);
+    r.held(held_with(0, "back", 0));
+    assert_eq!(r.turn(), None);
+    r.held(json!({"orientation": 90, "cameras": [{"id": "1", "facing": "back", "current": true}]}));
+    assert_eq!(r.turn(), Some(90), "missing sensorOrientation defaults to 0");
+    r.held(held_with(90, "external", 0));
+    assert_eq!(r.turn(), None, "external camera clears and ignores auto-rotate");
+    r.held(held_with(180, "external", 90));
+    assert_eq!(r.turn(), None);
+}
+
+#[test]
+fn applying_a_preset_keeps_the_phones_turn() {
+    let mut r = Rig::new();
+    r.held(held(90));
+    assert_eq!(r.turn(), Some(180));
+    r.plugin.apply_preset(&mut r.host, &json!({"zoom": 2.0})).unwrap();
+    assert_eq!(r.turn(), Some(180));
+    r.plugin.apply_preset(&mut r.host, &json!({"auto_rotate": "Off"})).unwrap();
+    assert_eq!(r.turn(), None);
+    r.plugin.apply_preset(&mut r.host, &json!({"auto_rotate": "Any way", "rotation": "90 CW"})).unwrap();
+    assert_eq!(r.turn(), Some(270));
+}
+
+#[test]
+fn switching_to_the_front_camera_turns_the_picture_the_other_way() {
+    let mut r = Rig::new();
+    r.ui("auto-rotate-picked", vec![json!(2)]);
+    r.held(held_with(90, "back", 90));
+    assert_eq!(r.turn(), Some(180));
+    r.held(held_with(180, "back", 90));
+    assert_eq!(r.turn(), Some(270));
+    r.held(held_with(180, "front", 270));
+    assert_eq!(r.turn(), Some(90));
+}
+
+#[test]
 fn a_state_that_doesnt_say_how_it_is_held_keeps_the_last_turn() {
     let mut r = Rig::new();
-    r.held(held(0));
-    r.held(held(180));
+    r.held(held(90));
     r.held(json!({"battery": 80}));
     r.held(json!({"battery": 80, "orientation": null}));
     r.event(Event::PhoneStateUpdated { state: json!({}) });
     assert_eq!(r.turn(), Some(180));
+    assert_eq!(Rig::new().turn(), None, "and none before the first reading");
 }
 
 #[test]
 fn the_phone_turn_goes_on_top_of_the_persons_rotation_and_isnt_saved() {
     let mut r = Rig::new();
     r.ui("rotation-picked", vec![json!(1)]);
-    r.held(held(0));
-    r.held(held(180));
+    r.held(held(90));
     assert_eq!(r.turn(), Some(270));
     assert_eq!(r.plugin.rotation(), Some(90));
     assert_eq!(r.plugin.get_config()["rotation"], json!("90 CW"));
@@ -846,18 +893,17 @@ fn the_choice_is_saved_only_when_it_isnt_the_default() {
 }
 
 #[test]
-fn switching_to_off_turns_the_picture_back_and_a_new_stream_starts_afresh() {
+fn switching_to_off_turns_the_picture_back_and_a_new_stream_is_read_afresh() {
     let mut r = Rig::new();
-    r.held(held(0));
-    r.held(held(180));
+    r.held(held(90));
     r.ui("auto-rotate-picked", vec![json!(0)]);
     assert_eq!(r.turn(), None);
     r.ui("auto-rotate-picked", vec![json!(1)]);
     assert_eq!(r.turn(), Some(180));
     r.plugin.on_stream_stop(&mut r.host);
     assert_eq!(r.turn(), None);
-    r.held(held(180));
-    assert_eq!(r.turn(), None, "held that way when it started");
+    r.held(held(90));
+    assert_eq!(r.turn(), Some(180), "up is up, however the phone was held when the stream started");
 }
 
 // ── What the phone framed and what is saved ──
@@ -902,17 +948,16 @@ fn a_stop_gives_back_the_persons_zoom_even_after_a_pan() {
 fn back_on_a_tile_the_phone_still_held_upside_down_keeps_its_turn() {
     let mut r = Rig::new();
     r.plugin.on_stream_start(&mut r.host, &stream());
-    r.held(held(0));
-    r.held(held(180));
+    r.held(held(90));
     assert_eq!(r.turn(), Some(180));
     r.plugin.on_focus_lost(&mut r.host);
     r.plugin.on_focus_gained(&mut r.host, &stream());
     assert_eq!(r.turn(), Some(180), "the correction stays through the round trip");
     // The state that comes in for the stream says the same, and the picture stays
-    r.held(held(180));
+    r.held(held(90));
     assert_eq!(r.turn(), Some(180));
-    // A phone turned back while it was behind is followed from the way it started
-    r.held(held(0));
+    // A phone turned back while it was behind is followed
+    r.held(held(270));
     assert_eq!(r.turn(), None);
 }
 
@@ -920,11 +965,10 @@ fn back_on_a_tile_the_phone_still_held_upside_down_keeps_its_turn() {
 fn a_stream_that_started_again_is_read_afresh_on_its_tile() {
     let mut r = Rig::new();
     r.plugin.on_stream_start(&mut r.host, &stream());
-    r.held(held(0));
-    r.held(held(180));
+    r.held(held(90));
     r.plugin.on_focus_lost(&mut r.host);
     r.plugin.on_focus_gained(&mut r.host, &StreamInfo { session: 9, ..stream() });
     assert_eq!(r.turn(), None);
-    r.held(held(180));
-    assert_eq!(r.turn(), None, "held that way when it started");
+    r.held(held(90));
+    assert_eq!(r.turn(), Some(180));
 }

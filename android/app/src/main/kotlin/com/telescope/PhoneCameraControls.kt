@@ -14,6 +14,7 @@ class PhoneCameraControls(
 ) : CameraControls {
 
     override val available: Boolean get() = controls.state().enabled
+    override val canFlip: Boolean get() = LensZoom.canFlip(cameras())
 
     override fun reading(control: CameraControl): ControlReading {
         val s = controls.state()
@@ -34,12 +35,25 @@ class PhoneCameraControls(
                 if (s.wbMode == PhoneControls.WB_MODE_KELVIN && s.wbKelvin != null) s.wbKelvin.toDouble() else liveKelvin() ?: Double.NaN,
                 PhoneControls.WB_MIN_K.toDouble(), PhoneControls.WB_MAX_K.toDouble(), manual = cam.supportsManualWB)
             CameraControl.FOCUS -> {
-                val auto = s.focusMode != "manual" && !s.afLock
-                ControlReading(auto, if (auto) s.lensFocus?.toDouble() ?: Double.NaN else s.focusDistance.toDouble(),
-                    0.0, cam.minFocusDistance.toDouble(), manual = cam.supportsManualFocus)
+                val auto = s.focusMode == "continuous" && !s.afLock
+                val point = s.focusMode == "point" && !s.afLock
+                val value = if (s.focusMode == "manual") s.focusDistance.toDouble() else s.lensFocus?.toDouble() ?: Double.NaN
+                ControlReading(auto, value, 0.0, cam.minFocusDistance.toDouble(), manual = cam.supportsManualFocus, point = point)
             }
         }
     }
+
+    override fun wbTint(): ControlReading {
+        val s = controls.state()
+        val cam = s.camera ?: return ControlReading(auto = true, value = 0.0,
+            min = PhoneControls.WB_TINT_MIN.toDouble(), max = PhoneControls.WB_TINT_MAX.toDouble(),
+            manual = false, enabled = false)
+        val tint = if (s.wbMode == PhoneControls.WB_MODE_KELVIN && s.wbTint != null) s.wbTint.toDouble() else 0.0
+        return ControlReading(s.wbMode == PhoneControls.WB_MODE_AUTO && !s.awbLock, tint,
+            PhoneControls.WB_TINT_MIN.toDouble(), PhoneControls.WB_TINT_MAX.toDouble(), manual = cam.supportsManualWB)
+    }
+
+    override fun previewZoom() = controls.state().zoom
 
     override fun zoom(): ZoomReading {
         val s = controls.state()
@@ -47,14 +61,17 @@ class PhoneCameraControls(
         if (family != null) return LensZoom.reading(family, s.camera, s.zoom)
         // No known focal lengths to place lenses by: one stop at the lens's own picture, which the arc then zooms from
         val max = s.camera?.let { LensZoom.maxResidual(it) }?.coerceIn(1f, LensZoom.MAX_RATIO) ?: 1f
-        return ZoomReading((s.zoom.ratio * s.zoom.crop).coerceIn(1f, max), 1f, max, listOf(LensStop(1f, 0)))
+        return ZoomReading(s.zoom.shown.coerceIn(1f, max), 1f, max, listOf(LensStop(1f, 0)))
     }
 
     // Each gesture reads the state and commits what it derives in one step, so the computer can't change the lens or mode in between
     override fun setAuto(control: CameraControl, auto: Boolean) = controls.transaction { setAutoNow(control, auto) }
     override fun set(control: CameraControl, value: Double) = controls.transaction { setNow(control, value) }
+    override fun setWbTint(value: Double) = controls.transaction { setWbTintNow(value) }
     override fun setZoom(ratio: Float) = controls.transaction { setZoomNow(ratio) }
+    override fun flipCamera() = controls.transaction { flipCameraNow() }
     override fun focusAt(x: Float, y: Float): Boolean = controls.transaction { focusAtNow(x, y) }
+    override fun focusPoint(): Pair<Float, Float>? = controls.state().focusPoint
 
     private fun setAutoNow(control: CameraControl, auto: Boolean) {
         val s = controls.state()
@@ -79,10 +96,11 @@ class PhoneCameraControls(
                 }
             }
             CameraControl.FOCUS -> {
-                val held = s.focusMode == "manual" || s.afLock
+                val isAuto = s.focusMode == "continuous" && !s.afLock
+                val manualOrLock = s.focusMode == "manual" || s.afLock
                 if (auto) {
-                    if (held) controls.apply("focus_mode", mapOf("value" to "continuous"))
-                } else if (!held) {
+                    if (!isAuto) controls.apply("focus_mode", mapOf("value" to "continuous"))
+                } else if (!manualOrLock) {
                     if (cam.supportsManualFocus) freezeFocus(s.lensFocus ?: s.focusDistance) else if (cam.supportsAfLock) controls.apply("af_lock", mapOf("value" to "1"))
                 }
             }
@@ -113,6 +131,17 @@ class PhoneCameraControls(
         }
     }
 
+    private fun setWbTintNow(value: Double) {
+        if (!value.isFinite()) return
+        val s = controls.state()
+        val cam = s.camera ?: return
+        if (!cam.supportsManualWB) return
+        val kelvin = if (s.wbMode == PhoneControls.WB_MODE_KELVIN && s.wbKelvin != null) s.wbKelvin
+            else (liveKelvin() ?: PhoneControls.WB_NEUTRAL_K.toDouble()).roundToInt()
+        val tint = value.toFloat().let { if (it == 0f) 0f else it }
+        controls.apply("wb_kelvin", mapOf("kelvin" to kelvin.toString(), "tint" to tint.toString()))
+    }
+
     private fun setZoomNow(ratio: Float) {
         val s = controls.state()
         val family = LensZoom.family(cameras(), s.camera)
@@ -127,11 +156,15 @@ class PhoneCameraControls(
         sendZoom(plan.zoom, s.zoom)
     }
 
-    private fun focusAtNow(x: Float, y: Float): Boolean {
+    private fun flipCameraNow() {
         val s = controls.state()
-        if (s.focusMode == "manual" || s.afLock) return false
-        return controls.apply("focus_point", mapOf("x" to x.toString(), "y" to y.toString(), "size" to FOCUS_SIZE.toString())).ok
+        val target = LensZoom.flipTarget(cameras(), s.camera) ?: return
+        controls.apply("camera", mapOf("id" to target.id))
+        sendZoom(ZoomRequest(), s.zoom)
     }
+
+    private fun focusAtNow(x: Float, y: Float): Boolean =
+        controls.apply("focus_point", mapOf("x" to x.toString(), "y" to y.toString(), "size" to FOCUS_SIZE.toString())).ok
 
     // Listeners: one relay on PhoneControls while anybody listens, turned into a call per group whose revision moved
 
@@ -187,7 +220,8 @@ class PhoneCameraControls(
 
     private fun sendZoom(z: ZoomRequest, now: ZoomRequest) {
         if (z == now) return
-        controls.apply("zoom", mapOf("ratio" to z.ratio.toString(), "crop" to z.crop.toString(), "x" to z.x.toString(), "y" to z.y.toString()))
+        controls.apply("zoom", mapOf("ratio" to z.ratio.toString(), "crop" to z.crop.toString(),
+            "x" to z.x.toString(), "y" to z.y.toString(), "preview_crop" to z.preview.zoom.toString()))
     }
 
     private fun evStep(cam: CameraEntry): Double = cam.aeCompStep.toDouble().takeIf { it > 0.0 } ?: DEFAULT_EV_STEP

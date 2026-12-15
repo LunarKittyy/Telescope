@@ -31,14 +31,35 @@ class LensZoomTest {
     }
 
     @Test
-    fun `a ratio the logical camera covers stays on it`() {
+    fun `Auto uses the slider lens stops and crops between them without changing camera id`() {
         val family = LensZoom.family(phone, main)!!
+        val target = FakeTarget(phone, main)
+        val controls = PhoneCameraControls(PhoneControls(target), { phone })
 
-        val plan = LensZoom.plan(family, 2f)
-        assertEquals("0", plan.camera.id)
-        assertEquals(ZoomRequest(2f, 1f, 0.5f, 0.5f), plan.zoom)
-        assertEquals("0", LensZoom.plan(family, 3f).camera.id)
-        assertEquals(3f, LensZoom.plan(family, 3f).zoom.ratio)
+        for ((dial, lens) in listOf(2f to 1f, 3f to 3f, 4.5f to 3f, 6f to 3f, 2.5f to 1f)) {
+            controls.setZoom(dial)
+            assertEquals(family.main.id, target.camera?.id)
+            assertEquals(ZoomRequest(ratio = lens, preview = PreviewCrop(dial / lens)), target.zoom)
+            assertEquals(dial, controls.zoom().ratio)
+        }
+    }
+
+    @Test
+    fun `a frame takes the latest dial position and ignores changes confined to Preview`() {
+        val camera = main.copy(freeformCrop = true)
+        val zoom = FrameZoom()
+        for (dial in listOf(1.5f, 2f, 2.5f)) zoom.latest = LensZoom.request(camera, dial)
+        assertEquals(true, zoom.pending())
+        assertEquals(ZoomRequest(crop = 2.5f), zoom.forRequest())
+        assertEquals(false, zoom.pending())
+        zoom.latest = zoom.latest.copy(preview = PreviewCrop(2f, 0.6f, 0.4f))
+        assertEquals(false, zoom.pending())
+        zoom.latest = LensZoom.request(camera, 3f)
+        assertEquals(true, zoom.pending())
+        assertEquals(ZoomRequest(ratio = 3f), zoom.forRequest())
+        zoom.latest = LensZoom.request(camera, 4.5f)
+        assertEquals(false, zoom.pending())
+        assertEquals(4.5f, zoom.latest.shown)
     }
 
     @Test
@@ -112,6 +133,19 @@ class LensZoomTest {
     }
 
     @Test
+    fun `a dial let go within a few ticks of a stop settles on it`() {
+        val stops = listOf(0.5f, 1f, 3f)
+        // 3 ticks is a quarter of a doubling: 1.18x either side of a stop
+        assertEquals(1f, LensZoom.snapTarget(1.1f, stops, 3f))
+        assertEquals(1f, LensZoom.snapTarget(0.9f, stops, 3f))
+        assertEquals(3f, LensZoom.snapTarget(3.4f, stops, 3f))
+        assertNull(LensZoom.snapTarget(1.3f, stops, 3f))
+        assertNull(LensZoom.snapTarget(2f, stops, 3f))
+        // Already on a stop: nothing to settle
+        assertNull(LensZoom.snapTarget(3f, stops, 3f))
+    }
+
+    @Test
     fun `a camera with no known focal length still gets a stop to tap`() {
         val external = entry("9", 0, facing = LensLabel.EXTERNAL, zoomMax = 4f)
         val cameras = listOf(external)
@@ -122,5 +156,15 @@ class LensZoomTest {
         assertEquals(4f, controls.zoom().max)
         controls.setZoom(3f)
         assertEquals(ZoomRequest(3f, 1f, 0.5f, 0.5f), target.zoom)
+    }
+
+    @Test
+    fun `flip switches between back and front and hides without a front camera`() {
+        assertEquals(true, LensZoom.canFlip(phone))
+        assertEquals(false, LensZoom.canFlip(listOf(main, ultra, tele)))
+        assertEquals(false, LensZoom.canFlip(listOf(front)))
+        assertEquals("1", LensZoom.flipTarget(phone, main)?.id)
+        assertEquals("1", LensZoom.flipTarget(phone, ultra)?.id)
+        assertEquals("0", LensZoom.flipTarget(phone, front)?.id)
     }
 }

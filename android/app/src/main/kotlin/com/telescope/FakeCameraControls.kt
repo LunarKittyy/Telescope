@@ -6,6 +6,7 @@ class FakeCameraControls(
     private val manualWb: Boolean = true,
     private val manualFocus: Boolean = true,
     override var available: Boolean = true,
+    override val canFlip: Boolean = true,
 ) : CameraControls {
 
     // What auto has the camera at right now: the last frame's numbers, which tests move to stand for a changing scene
@@ -20,9 +21,11 @@ class FakeCameraControls(
     private var ev = 0.0
     private var wbAuto = true
     private var kelvin = frameKelvin
-    private var focusAuto = true
+    private var tint = 0.0
+    private var focusMode = "continuous"
     private var focus = lensFocus
     private var ratio = 1f
+    private var front = false
 
     var lastFocusPoint: Pair<Float, Float>? = null
         private set
@@ -36,10 +39,15 @@ class FakeCameraControls(
         CameraControl.SHUTTER -> ControlReading(exposureAuto, if (exposureAuto) frameShutter else shutter, 1.0 / 8000, 1.0 / 15,
             manual = manualSensor)
         CameraControl.WB -> ControlReading(wbAuto, if (wbAuto) frameKelvin else kelvin, 2000.0, 10000.0, manual = manualWb)
-        CameraControl.FOCUS -> ControlReading(focusAuto, if (focusAuto) lensFocus else focus, 0.0, 10.0, manual = manualFocus)
+        CameraControl.FOCUS -> ControlReading(focusMode == "continuous", if (focusMode == "manual") focus else lensFocus,
+            0.0, 10.0, manual = manualFocus, point = focusMode == "point")
     }
 
-    override fun zoom() = ZoomReading(ratio, 0.6f, 10f, listOf(LensStop(0.6f, 15), LensStop(1f, 24), LensStop(3f, 77)), 24)
+    override fun wbTint(): ControlReading =
+        ControlReading(wbAuto, if (wbAuto) 0.0 else tint, -150.0, 150.0, manual = manualWb)
+
+    override fun zoom() = if (front) ZoomReading(ratio, 1f, 4f, listOf(LensStop(1f, 24)), 24)
+        else ZoomReading(ratio, 0.6f, 10f, listOf(LensStop(0.6f, 15), LensStop(1f, 24), LensStop(3f, 77)), 24)
 
     // Off freezes where auto had it (a lens without manual holds there instead, which looks the same from here)
     override fun setAuto(control: CameraControl, auto: Boolean) {
@@ -54,12 +62,14 @@ class FakeCameraControls(
             CameraControl.WB -> {
                 if (auto == wbAuto) return
                 wbAuto = auto
-                if (!auto) kelvin = frameKelvin
+                if (auto) tint = 0.0 else kelvin = frameKelvin
                 fire(ControlGroup.WB)
             }
             CameraControl.FOCUS -> {
-                if (auto == focusAuto) return
-                focusAuto = auto
+                val next = if (auto) "continuous" else "manual"
+                if (next == focusMode) return
+                focusMode = next
+                lastFocusPoint = null
                 if (!auto) focus = lensFocus
                 fire(ControlGroup.FOCUS)
             }
@@ -69,27 +79,51 @@ class FakeCameraControls(
     override fun set(control: CameraControl, value: Double) {
         val r = reading(control)
         if (!r.manual || !r.enabled) return
-        if (control != CameraControl.EV && r.auto) setAuto(control, false)
+        if (control != CameraControl.EV && control != CameraControl.FOCUS && r.auto) setAuto(control, false)
         val v = value.coerceIn(r.min, r.max)
         when (control) {
             CameraControl.EV -> { ev = v; fire(ControlGroup.EXPOSURE) }
             CameraControl.ISO -> { iso = v; fire(ControlGroup.EXPOSURE) }
             CameraControl.SHUTTER -> { shutter = v; fire(ControlGroup.EXPOSURE) }
             CameraControl.WB -> { kelvin = v; fire(ControlGroup.WB) }
-            CameraControl.FOCUS -> { focus = v; fire(ControlGroup.FOCUS) }
+            CameraControl.FOCUS -> { focusMode = "manual"; lastFocusPoint = null; focus = v; fire(ControlGroup.FOCUS) }
         }
     }
 
+    override fun setWbTint(value: Double) {
+        val r = wbTint()
+        if (!r.manual || !r.enabled) return
+        if (wbAuto) { wbAuto = false; kelvin = frameKelvin }
+        tint = value.coerceIn(r.min, r.max)
+        fire(ControlGroup.WB)
+    }
+
     override fun setZoom(ratio: Float) {
-        this.ratio = ratio.coerceIn(0.6f, 10f)
+        val z = zoom()
+        this.ratio = ratio.coerceIn(z.min, z.max)
         fire(ControlGroup.ZOOM)
     }
 
+    override fun flipCamera() {
+        if (!canFlip) return
+        front = !front
+        ratio = 1f
+        if (focusMode == "point") {
+            focusMode = "continuous"
+            lastFocusPoint = null
+            fire(ControlGroup.FOCUS)
+        }
+        fire(ControlGroup.LENS)
+    }
+
     override fun focusAt(x: Float, y: Float): Boolean {
-        if (!focusAuto) return false
+        focusMode = "point"
         lastFocusPoint = x to y
+        fire(ControlGroup.FOCUS)
         return true
     }
+
+    override fun focusPoint(): Pair<Float, Float>? = if (focusMode == "point") lastFocusPoint else null
 
     /** What the computer does: a change the phone's UI hears about with origin COMPUTER. */
     fun computerSets(control: CameraControl, value: Double) {
@@ -98,9 +132,16 @@ class FakeCameraControls(
             CameraControl.ISO -> { exposureAuto = false; iso = value }
             CameraControl.SHUTTER -> { exposureAuto = false; shutter = value }
             CameraControl.WB -> { wbAuto = false; kelvin = value }
-            CameraControl.FOCUS -> { focusAuto = false; focus = value }
+            CameraControl.FOCUS -> { focusMode = "manual"; lastFocusPoint = null; focus = value }
         }
         fire(groupOf(control), ControlOrigin.COMPUTER)
+    }
+
+    // Computer-side tint change, leaving auto with the current frame kelvin.
+    fun computerSetsTint(value: Double) {
+        if (wbAuto) { wbAuto = false; kelvin = frameKelvin }
+        tint = value.coerceIn(-150.0, 150.0)
+        fire(ControlGroup.WB, ControlOrigin.COMPUTER)
     }
 
     override fun addListener(listener: CameraControls.Listener) { listeners += listener }

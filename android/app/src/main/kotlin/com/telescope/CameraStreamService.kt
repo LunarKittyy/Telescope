@@ -1155,7 +1155,7 @@ class CameraStreamService : Service() {
         val built = cameras.map { e ->
             CameraCapability(
                 id = e.id, logicalId = e.logicalId, label = e.label,
-                facing = e.facing, focalMm = e.focalMm, lensKind = e.lensKind, current = false,
+                facing = e.facing, focalMm = e.focalMm, lensKind = e.lensKind, sensorOrientation = e.sensorOrientation, current = false,
                 hasOis = e.hasOis, isoMin = e.isoMin, isoMax = e.isoMax,
                 shutterMinNs = e.shutterMinNs, shutterMaxNs = e.shutterMaxNs,
                 supportsManualSensor = e.supportsManualSensor, supportsManualWB = e.supportsManualWB,
@@ -1169,7 +1169,7 @@ class CameraStreamService : Service() {
                 supportsFocusPoint = e.maxAfRegions > 0 && e.activeArray != null &&
                     CaptureRequest.CONTROL_AF_MODE_AUTO in e.afModes,
                 supportsMeterPoint = e.maxAeRegions > 0 && e.activeArray != null,
-                zoomRatioMax = e.zoomRatioMax, cropZoomMax = e.cropZoomMax, freeformCrop = e.freeformCrop, cropTags = true,
+                zoomRatioMax = e.zoomRatioMax, cropZoomMax = e.cropZoomMax, freeformCrop = e.freeformCrop, cropTags = true, previewCrop = true,
                 lensZooms = e.lensZooms,
                 maxFps = e.aeFpsRanges.maxOfOrNull { it.upper } ?: 0,
                 capabilities = e.capabilities, focusCalibration = e.focusCalibration, hyperfocal = e.hyperfocal,
@@ -1210,9 +1210,10 @@ class CameraStreamService : Service() {
             zoom_crop = snap?.zoom?.crop ?: 1f,
             zoom_x = snap?.zoom?.x ?: 0.5f,
             zoom_y = snap?.zoom?.y ?: 0.5f,
+            preview_crop = snap?.zoom?.preview?.zoom ?: 1f,
             revs = changes?.revs ?: ControlGroup.zeroRevsWire(),
             origin = changes?.origin ?: ControlGroup.defaultOriginWire(),
-            orientation = changes?.orientation ?: 0,
+            orientation = changes?.orientation,
             phone_controls = phoneControlsEnabled(),
             lens_focus = snap?.lensFocus,
             frame_iso = snap?.frameIso, frame_shutter_ns = snap?.frameShutterNs,
@@ -1312,6 +1313,7 @@ class CameraStreamService : Service() {
                 lensFocus = snap?.lensFocus,
                 afLock = snap?.afLock ?: false,
                 hasMeterPoint = snap?.hasMeterPoint == true,
+                focusPoint = snap?.focusPoint,
                 zoom = snap?.zoom ?: ZoomRequest(),
             )
         }

@@ -1,6 +1,7 @@
 package com.telescope
 
 import kotlin.math.abs
+import kotlin.math.ln
 import kotlin.math.roundToInt
 
 // The zoom pill's maths, pure so it's tested without a phone. Lens stops sit relative to the main lens. A lens crops digitally
@@ -39,6 +40,12 @@ object LensZoom {
     /** The request for [residual] times the picture [camera] frames: by ratio while it reaches, a crop at ratio 1 past that. */
     fun request(camera: CameraEntry, residual: Float, keep: ZoomRequest = ZoomRequest()): ZoomRequest {
         val r = residual.coerceIn(1f, maxResidual(camera))
+        // Match the desktop slider on Auto: Camera2 gets a lens stop and both previews crop the rest.
+        if (camera.lensKind == LensLabel.AUTO && camera.lensZooms.isNotEmpty()) {
+            val lens = camera.lensZooms.lastOrNull { it <= r } ?: 1f
+            val crop = if (lens == 1f && camera.freeformCrop) minOf(r, camera.cropZoomMax) else 1f
+            return ZoomRequest(lens, crop, preview = PreviewCrop(r / (lens * crop)))
+        }
         return if (r <= camera.zoomRatioMax.coerceAtLeast(1f) || r <= 1.001f) ZoomRequest(r, 1f, 0.5f, 0.5f)
         else ZoomRequest(1f, r, keep.x, keep.y)
     }
@@ -78,8 +85,16 @@ object LensZoom {
 
     /** Zoom as the pill shows it for [current] with [zoom] asked of it. */
     fun reading(family: Family, current: CameraEntry?, zoom: ZoomRequest): ZoomReading {
-        val shown = (family.baseOf(current) * zoom.ratio * zoom.crop).coerceIn(family.min, family.max)
+        val shown = (family.baseOf(current) * zoom.shown).coerceIn(family.min, family.max)
         return ZoomReading(shown, family.min, family.max, family.stops, family.mainMm)
+    }
+
+    /** The stop to settle on when a dial is let go at [zoom]: the nearest of [stops] within [ticks] twelfths of a doubling, null when none is or it sits on one. */
+    fun snapTarget(zoom: Float, stops: List<Float>, ticks: Float): Float? {
+        if (zoom <= 0f) return null
+        val near = stops.filter { it > 0f }.minByOrNull { abs(ln(zoom / it)) } ?: return null
+        val away = abs(ln(zoom / near)) / ln(2f) * 12f
+        return near.takeIf { away <= ticks && away > 1e-3f }
     }
 
     /** The lens and zoom for [ratio]; [keep] says where a crop sits (x, y), which only matters once it crops. */
@@ -87,5 +102,16 @@ object LensZoom {
         val r = ratio.coerceIn(family.min, family.max)
         val lens = family.lenses.lastOrNull { it.base <= r * 1.001f } ?: family.lenses.first()
         return Plan(lens.camera, request(lens.camera, r / lens.base, keep))
+    }
+
+    // True when the phone has both a front and a back camera to flip between.
+    fun canFlip(cameras: List<CameraEntry>): Boolean =
+        cameras.any { it.facing == LensLabel.FRONT } && cameras.any { it.facing == LensLabel.BACK }
+
+    // Main camera on the opposite side of [current], preferring the logical auto lens when present.
+    fun flipTarget(cameras: List<CameraEntry>, current: CameraEntry?): CameraEntry? {
+        val want = if (current?.facing == LensLabel.FRONT) LensLabel.BACK else LensLabel.FRONT
+        val side = cameras.filter { it.facing == want }
+        return side.firstOrNull { it.lensKind == LensLabel.AUTO } ?: side.firstOrNull { it.logicalId == null } ?: side.firstOrNull()
     }
 }

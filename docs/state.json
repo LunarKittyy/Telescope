@@ -7,6 +7,7 @@
             "facing": "back",
             "focalMm": 24,
             "lensKind": "physical",
+            "sensorOrientation": 90,
             "current": true,
             "hasOis": true,
             "isoMin": 50,
@@ -47,6 +48,7 @@
             "cropZoomMax": 8.0,
             "freeformCrop": true,
             "cropTags": true,
+            "previewCrop": true,
             "lensZooms": [
                 3.0
             ],
@@ -125,6 +127,7 @@
     "zoom_crop": 1.5,
     "zoom_x": 0.4,
     "zoom_y": 0.6,
+    "preview_crop": 1.25,
     "revs": {
         "exposure": 2,
         "wb": 1,

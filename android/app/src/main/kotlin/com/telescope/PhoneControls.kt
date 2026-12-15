@@ -49,6 +49,7 @@ data class PhoneControlState(
     val origin: Map<ControlGroup, ControlOrigin>,
     val orientation: Int,
     val enabled: Boolean,
+    val focusPoint: Pair<Float, Float>? = null,
 ) {
     /** Exposure is by hand: both halves set on a lens that takes them. One half alone leaves AE running. */
     val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
@@ -73,6 +74,7 @@ data class TargetSnapshot(
     val afLock: Boolean,
     val hasMeterPoint: Boolean,
     val zoom: ZoomRequest,
+    val focusPoint: Pair<Float, Float>? = null,
 ) {
     /** Same predicate the camera requests use: both halves set on a lens that takes them. */
     val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
@@ -149,7 +151,8 @@ class PhoneControls(
     private val changed = lock.newCondition()
     private val revs = IntArray(ControlGroup.entries.size)
     private val origins = Array(ControlGroup.entries.size) { ControlOrigin.COMPUTER }
-    private var orientation = 0
+    // Null until the phone has said how it is held, so the computer never takes a guess for the way the stream started
+    private var orientation: Int? = null
     private var enabled = initialEnabled
     private var closed = false
     private val listeners = mutableSetOf<(PhoneControlState) -> Unit>()
@@ -197,7 +200,7 @@ class PhoneControls(
     }
 
     // Current quantized orientation (0, 90, 180 or 270 degrees clockwise from upright).
-    fun orientation(): Int = lock.withLock { orientation }
+    fun orientation(): Int? = lock.withLock { orientation }
 
     // Update whether phone UI controls are enabled for this stream; notifies listeners on change.
     fun setEnabled(isEnabled: Boolean) {
@@ -261,8 +264,8 @@ class PhoneControls(
         val parsed = ChangesQuery.parse(query)
         val deadlineMs = clock() + timeoutMs
         lock.withLock {
-            // If the caller omitted orientation, wake if orientation changes during the hold rather than spinning immediately.
-            val expectedOrientation = parsed.orientation ?: orientation
+            // Omitted orientation means the caller has none yet, so wait while unknown and answer at once once a reading exists.
+            val expectedOrientation = parsed.orientation
             while (!closed && stillAllowed() && matchesLocked(parsed.revs, expectedOrientation)) {
                 val remaining = deadlineMs - clock()
                 if (remaining <= 0L) break
@@ -471,15 +474,14 @@ class PhoneControls(
                 ControlResult(ok = true)
             }
             "af_lock" -> {
-                target.setAfLock(params["value"] == "1")
+                val on = params["value"] == "1"
+                val meterCleared = on && snap.focusMode == "point" && snap.hasMeterPoint
+                target.setAfLock(on)
                 bump(ControlGroup.FOCUS)
+                if (meterCleared) bump(ControlGroup.EXPOSURE)
                 ControlResult(ok = true)
             }
             "focus_point" -> {
-                // Focus off auto (manual or af_lock): taps on the phone picture are a no-op.
-                if (origin == ControlOrigin.PHONE && (snap.focusMode == "manual" || snap.afLock)) {
-                    return ControlResult(ok = true)
-                }
                 val x = params["x"].finite() ?: return err("bad x")
                 val y = params["y"].finite() ?: return err("bad y")
                 val size = params["size"].finite() ?: 0.1f
@@ -496,7 +498,12 @@ class PhoneControls(
                 val crop = params["crop"].finite() ?: return err("bad crop")
                 val x = params["x"].finite() ?: return err("bad x")
                 val y = params["y"].finite() ?: return err("bad y")
-                target.setZoom(ZoomRequest(ratio.coerceAtLeast(1f), crop.coerceAtLeast(1f), x.coerceIn(0f, 1f), y.coerceIn(0f, 1f)))
+                val preview = PreviewCrop(
+                    (params["preview_crop"].finite() ?: 1f).coerceAtLeast(1f),
+                    (params["preview_x"].finite() ?: 0.5f).coerceIn(0f, 1f),
+                    (params["preview_y"].finite() ?: 0.5f).coerceIn(0f, 1f),
+                )
+                target.setZoom(ZoomRequest(ratio.coerceAtLeast(1f), crop.coerceAtLeast(1f), x.coerceIn(0f, 1f), y.coerceIn(0f, 1f), preview))
                 bump(ControlGroup.ZOOM)
                 ControlResult(ok = true)
             }
@@ -558,12 +565,13 @@ class PhoneControls(
         }
     }
 
-    private fun matchesLocked(wantedRevs: IntArray?, expectedOrientation: Int): Boolean {
+    private fun matchesLocked(wantedRevs: IntArray?, expectedOrientation: Int?): Boolean {
         val wanted = wantedRevs ?: return false
         for (i in wanted.indices) {
             if (revs[i] != wanted[i]) return false
         }
-        return orientation == expectedOrientation
+        // Not known yet: nothing to wake for
+        return orientation == null || orientation == expectedOrientation
     }
 
     private fun changesLocked(): ChangesResult = ChangesResult(
@@ -594,8 +602,9 @@ class PhoneControls(
             zoom = snap.zoom,
             revs = ControlGroup.entries.associateWith { revs[it.ordinal] },
             origin = ControlGroup.entries.associateWith { origins[it.ordinal] },
-            orientation = orientation,
+            orientation = orientation ?: 0,
             enabled = enabled,
+            focusPoint = if (snap.focusMode == "point") snap.focusPoint else null,
         )
     }
 

@@ -22,10 +22,17 @@ data class PreviewLook(
 }
 
 object Magnify {
-    const val ZOOM = 3f
+    const val ZOOM = 5f
 
     /** The part of the picture on show: [scale] of it across and down, from [left] and [top], all shares with the origin top left. */
-    class Window(val scale: Float, val left: Float, val top: Float)
+    data class Window(val scale: Float = 1f, val left: Float = 0f, val top: Float = 0f) {
+        // Keep magnify inside the desktop crop, even when the last focus point is outside it.
+        fun magnified(zoom: Float, x: Float, y: Float): Window {
+            if (zoom <= 1f) return this
+            val inner = Magnify.window(zoom, (x - left) / scale, (y - top) / scale)
+            return Window(scale * inner.scale, left + inner.left * scale, top + inner.top * scale)
+        }
+    }
 
     // Centred on the point and held inside the picture, so the zoom out is just the window growing back (no point to jump from)
     fun window(zoom: Float, centreX: Float, centreY: Float): Window {
@@ -39,7 +46,15 @@ object Magnify {
 }
 
 /** Whether magnify is on and the picture point it centres on, shares of the upright picture with the origin top left. */
-data class MagnifyAim(val on: Boolean = false, val x: Float = 0.5f, val y: Float = 0.5f)
+data class MagnifyAim(
+    val on: Boolean = false, val x: Float = 0.5f, val y: Float = 0.5f,
+    val zoom: ZoomRequest = ZoomRequest(), val sensor: Int = 0,
+) {
+    val crop = zoom.preview.upright(sensor)
+
+    fun sample(window: Magnify.Window, timestampNs: Long): Magnify.Window =
+        PreviewTransform.sample(window, zoom, CropLog.shared.forPreview(timestampNs / 1000), sensor)
+}
 
 // The pass's moving parts: magnify's zoom, and the fades of peaking and zebras. Springs keep their speed when turned back, so
 // nothing snaps or flashes (the no-flashing rule). Only the pass's GL thread touches it.
@@ -68,7 +83,7 @@ class PreviewMotion {
         if (animate) all.forEach { it.step(seconds) } else all.forEach { it.snap(it.target) }
         // Steady in the eye: each frame zooms by the same factor, not the same amount
         val z = Math.pow(Magnify.ZOOM.toDouble(), zoom.value.coerceIn(0f, 1f).toDouble()).toFloat()
-        return Frame(Magnify.window(z, centreX.value, centreY.value), edge.value.coerceIn(0f, 1f), stripes.value.coerceIn(0f, 1f))
+        return Frame(aim.crop.magnified(z, centreX.value, centreY.value), edge.value.coerceIn(0f, 1f), stripes.value.coerceIn(0f, 1f))
     }
 
     private companion object {

@@ -42,6 +42,7 @@ A short example is below. [`state.json`](../state.json) has every field and both
       "cropZoomMax": 10.0,
       "freeformCrop": true,
       "cropTags": true,
+      "previewCrop": true,
       "lensZooms": [3.0],
       "maxFps": 60
     }
@@ -86,13 +87,15 @@ A short example is below. [`state.json`](../state.json) has every field and both
 
 `cropTags` is true on a phone whose H.264 frames carry the crop their camera used (see [Capture time in H.264](#capture-time-in-h264)). An older phone leaves it out.
 
+With `previewCrop` the desktop includes its own crop in the `zoom` control, even when only the pan changes. `preview_crop` is the extra zoom inside the stream frame and `preview_x`, `preview_y` are its centre before rotation (defaults 1, 0.5, 0.5). These affect Preview only. The four zoom fields in `/v1/state` still describe the camera request. When you turn the dial on the phone, `preview_crop` in the same response tells the desktop how much more to crop around the centre (default 1).
+
 ## Texts the desktop words itself
 
 The desktop is translated and the phone's English isn't. Where the phone has something to show it sends a fixed code and the numbers the sentence needs and the desktop words it in its own language. The English text goes along next to them. An older desktop shows that and a desktop shows it for a code it doesn't know. A phone that sends no code is read the same way. Either side can be a version behind. Neither breaks, it shows English.
 
 | Where | English text | Code and fields | Codes |
 |---|---|---|---|
-| `/v1/state` `cameras[]` | `label`, like `Back ~24mm OIS [auto]` | `facing`, `focalMm` (35 mm equivalent, left out when not known) and `lensKind` (left out for a camera that is just one lens). `hasOis` is the OIS part | `facing`: `back`, `front`, `external`. `lensKind`: `physical` (one lens of a multi-lens camera), `auto` (the multi-lens camera itself) |
+| `/v1/state` `cameras[]` | `label`, like `Back ~24mm OIS [auto]` | `facing`, `focalMm` (35 mm equivalent, left out when not known), `sensorOrientation` (degrees clockwise the camera's picture is turned from upright with the phone held upright, always sent including 0) and `lensKind` (left out for a camera that is just one lens). `hasOis` is the OIS part | `facing`: `back`, `front`, `external`. `lensKind`: `physical` (one lens of a multi-lens camera), `auto` (the multi-lens camera itself) |
 | `/v1/state` | `codec_error` | `codec_error_code`, and `codec_error_width` and `codec_error_height` for the size it is about | `h264_unavailable`, `camera_cant_feed`, `camera_stopped` (all three: this size or rate won't work here, which `codec_unsupported` says too), `encoder_stopped` (a crash) |
 | `/v1/state` | `camera_error` | `camera_error_code` | `camera_in_use` |
 | `/v1/audio` refusal | `error` | `code`, in the same body: `{"error": "The phone's microphone is in use", "code": "mic_in_use"}` | `mic_none`, `mic_not_streaming`, `mic_permission`, `mic_open_app`, `mic_in_use` |
@@ -120,7 +123,7 @@ JSON body `{"action": "<action>", ...params}`.
 | `ois` | `value=1\|0` | Toggle OIS |
 | `focus_mode` | `value=continuous\|manual` | Switch autofocus / manual focus (also ends point focus and clears `af_lock` and `meter_point`; group `focus`) |
 | `af_lock` | `value=1\|0` | Hold or release autofocus via Camera2 AF trigger on lenses without manual focus (group `focus`) |
-| `focus_point` | `x=<0..1> y=<0..1> [size=<0..1>]` | Focus on a point of the stream frame (group `focus`), and meter exposure there while it's automatic (group `exposure`). `size` is the region's side as a fraction of the frame's shorter side (default 0.1). Refused on a lens without `supportsFocusPoint`. `/v1/state` then reports `focus_mode: "point"`. On the phone itself, taps are a no-op while focus is off auto (`manual` or `af_lock`) |
+| `focus_point` | `x=<0..1> y=<0..1> [size=<0..1>]` | Focus on a point of the stream frame (group `focus`), and meter exposure there while it's automatic (group `exposure`). `size` is the region's side as a fraction of the frame's shorter side (default 0.1). Refused on a lens without `supportsFocusPoint`. `/v1/state` then reports `focus_mode: "point"` |
 | `meter_point` | `x=<0..1> y=<0..1> [size=<0..1>]` | Meter exposure on a point of the stream frame while it's automatic and leave focus as it is, for a lens that can't focus on a point (group `exposure`). Same `size` as `focus_point`. Refused on a lens without `supportsMeterPoint`. Ends with `focus_point`, `focus_mode` or a lens switch |
 | `focus_distance` | `value=<float diopters>` | Set manual focus distance, fitted to 0-`minFocusDistance` (group `focus`) |
 | `zoom` | `ratio=<float> crop=<float> x=<0..1> y=<0..1>` | Zoom on the phone (group `zoom`): `ratio` is the centred zoom (a multi-lens camera switches lens on it), `crop` extra zoom inside that, centred on `x`, `y` of the view. Android only crops inside the picture at `ratio` 1 and ignores the crop above it, so to a phone with `cropTags` the desktop sends `crop` 1 with a longer lens and crops the rest itself. The desktop sends at most ten a second, the latest framing |
@@ -171,7 +174,9 @@ Long poll so the desktop learns about phone-side control changes and rotation ri
 }
 ```
 
-If `revs` is omitted or differs from the phone's current revisions, or if `orientation` is given and differs from the phone's current orientation, the phone answers at once. Otherwise the request is open for up to 20 seconds and is answered as soon as any revision or the phone's orientation changes, or with the same values when the 20 seconds are up. It's cheap (no camera list) and takes one of four poll slots while waiting (separate from the 16 stream slots). A newer poll with the same token, or a client that hangs up, ends the older poll within about a second. When the desktop sees a revision or orientation move, it fetches `/v1/state` for the new values.
+If `revs` is omitted or differs from the phone's current revisions, or if the phone's orientation is known and differs from `orientation` (or `orientation` was omitted), the phone answers at once. Otherwise the request is open for up to 20 seconds and is answered as soon as any revision or the phone's orientation changes, or with the same values when the 20 seconds are up. It's cheap (no camera list) and takes one of four poll slots while waiting (separate from the 16 stream slots). A newer poll with the same token, or a client that hangs up, ends the older poll within about a second. When the desktop sees a revision or orientation move, it fetches `/v1/state` for the new values.
+
+Until the phone has a reading (a stream that starts lying flat has none yet), `orientation` is left out of this answer and of `/v1/state`. The poll isn't woken for it either.
 
 `phone_controls` in `/v1/state` is true when the stream has no computer owner (standalone on the phone) or once the stream's owner has called `/v1/changes` during this stream run. Until then (an older computer doesn't call it) it's false, the controls on the phone are greyed out with "Update Telescope on the computer" and control changes made on the phone itself are refused.
 

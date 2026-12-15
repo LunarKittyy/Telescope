@@ -66,4 +66,7 @@ object HandLayout {
 
     /** Rulers run high values towards whichever screen edge is up for the person holding it. */
     fun rulerReversed(uiAngle: Int): Boolean = uiAngle == -90
+
+    // The flip button sits at the pill's left in right-hand portrait, mirrored for left-hand, and above the pill in landscape.
+    fun flipAtStart(hand: PreviewOptions.Hand, uiAngle: Int): Boolean = autoAtStart(hand, uiAngle)
 }

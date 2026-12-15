@@ -17,6 +17,9 @@ class DeviceOrientation(initial: Int = 0) {
 
     val degrees: Int get() = current
 
+    // False until a reading has said how the phone is held (a phone that starts lying flat has no answer yet).
+    val known: Boolean get() = initialized
+
     // Feeds a gravity (or smoothed accelerometer) reading in device axes (x right, y up, z out of screen) and returns the held angle.
     fun update(gx: Float, gy: Float, gz: Float): Int {
         if (!gx.isFinite() || !gy.isFinite() || !gz.isFinite()) return current
@@ -65,7 +68,7 @@ class OrientationWatcher(
     private var thread: HandlerThread? = null
     private var activeSensor: Sensor? = null
     private var smoothedAccel: FloatArray? = null
-    private var lastReported = 0
+    private var lastReported: Int? = null
 
     private val listener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
@@ -87,7 +90,7 @@ class OrientationWatcher(
                     v
                 }
                 val deg = tracker.update(reading[0], reading[1], reading[2])
-                if (deg == lastReported) return
+                if (!tracker.known || deg == lastReported) return
                 lastReported = deg
                 deg
             }

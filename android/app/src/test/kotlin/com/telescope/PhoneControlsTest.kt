@@ -142,37 +142,29 @@ class PhoneControlsTest {
     }
 
     @Test
-    fun `phone tap-to-focus is a no-op when focus is off auto (manual or af_lock) while computer still overrides`() {
+    fun `phone tap-to-focus switches to point from auto, manual and af_lock`() {
         val (target, controls) = makeControls()
 
-        // Manual focus: phone focus_point is a no-op (does not move focus or bump revs).
+        // Manual focus: phone focus_point leaves manual for point and bumps the focus rev.
         assertTrue(controls.apply("focus_mode", mapOf("value" to "manual")).ok)
-        val manualRevs = controls.state().revs
+        val manualRev = controls.state().revs[ControlGroup.FOCUS]!!
         assertTrue(controls.apply("focus_point", mapOf("x" to "0.3", "y" to "0.4")).ok)
-        assertEquals("manual", target.focusMode)
-        assertNull(target.focusPoint)
-        assertEquals(manualRevs, controls.state().revs)
-
-        // Computer focus_point still works from manual focus (computer stays above phone).
-        assertTrue(controls.handleHttp(mapOf("action" to "focus_point", "x" to "0.3", "y" to "0.4")).ok)
         assertEquals("point", target.focusMode)
-        assertEquals(0.3f, target.focusPoint!![0])
+        assertEquals(0.3f to 0.4f, controls.state().focusPoint)
+        assertEquals(manualRev + 1, controls.state().revs[ControlGroup.FOCUS])
+        assertEquals(ControlOrigin.PHONE, controls.state().origin[ControlGroup.FOCUS])
 
-        // Back to continuous + af_lock: phone focus_point is a no-op.
-        assertTrue(controls.apply("focus_mode", mapOf("value" to "continuous")).ok)
+        // AF lock clears point, and a phone tap leaves AF lock for point again.
         assertTrue(controls.apply("af_lock", mapOf("value" to "1")).ok)
-        val lockedRevs = controls.state().revs
-        assertTrue(controls.apply("focus_point", mapOf("x" to "0.7", "y" to "0.8")).ok)
         assertTrue(target.afLock)
         assertEquals("continuous", target.focusMode)
-        assertNull(target.focusPoint)
-        assertEquals(lockedRevs, controls.state().revs)
-
-        // Computer focus_point overrides af_lock and clears it.
-        assertTrue(controls.handleHttp(mapOf("action" to "focus_point", "x" to "0.7", "y" to "0.8")).ok)
+        assertNull(controls.state().focusPoint)
+        val lockedRev = controls.state().revs[ControlGroup.FOCUS]!!
+        assertTrue(controls.apply("focus_point", mapOf("x" to "0.7", "y" to "0.8")).ok)
         assertFalse(target.afLock)
         assertEquals("point", target.focusMode)
-        assertEquals(0.7f, target.focusPoint!![0])
+        assertEquals(0.7f to 0.8f, controls.state().focusPoint)
+        assertEquals(lockedRev + 1, controls.state().revs[ControlGroup.FOCUS])
     }
 
     @Test
@@ -254,21 +246,24 @@ class PhoneControlsTest {
         val immediate = controls.waitForChanges("revs=1,0,0,0,0", timeoutMs = 5_000L)
         assertNotNull(immediate)
         assertEquals(0, immediate!!.revs["exposure"])
-        assertEquals(0, immediate.orientation)
+        assertNull(immediate.orientation)
+        assertFalse(Json.encodeToString(ChangesResult.serializer(), immediate).contains("orientation"))
         assertFalse(Json.encodeToString(ChangesResult.serializer(), immediate).contains("locked"))
         controls.setOrientation(90)
         assertEquals(90, controls.waitForChanges("revs=0,0,0,0,0&orientation=0", timeoutMs = 5_000L)?.orientation)
+        // A poll with no orientation answers immediately once the phone has a reading
+        assertEquals(90, controls.waitForChanges("revs=0,0,0,0,0", timeoutMs = 5_000L)?.orientation)
 
         // A matching query holds until a rev or the orientation moves
         val rev = pollAcross("revs=0,0,0,0,0&orientation=0") { it.apply("ae_comp", mapOf("value" to "1")) }
         assertEquals(1, rev?.revs?.get("exposure"))
-        val turned = pollAcross("revs=0,0,0,0,0&orientation=0") { it.setOrientation(90) }
+        val turned = pollAcross("revs=0,0,0,0,0") { it.setOrientation(90) }
         assertEquals(90, turned?.orientation)
 
         // With nothing changing it holds to the timeout (a clock that jumps past it: the answer, not a real wait)
         var now = 0L
         val late = PhoneControls(FakeTarget(listOf(backFull), backFull), clock = { now.also { now += 500 } })
-        assertEquals(0, late.waitForChanges("revs=0,0,0,0,0&orientation=0", timeoutMs = 120L)?.orientation)
+        assertNull(late.waitForChanges("revs=0,0,0,0,0&orientation=0", timeoutMs = 120L)?.orientation)
     }
 
     @Test
@@ -390,6 +385,19 @@ class PhoneControlsTest {
         assertEquals("1", target.camera?.id)
         assertEquals(2, heard.size)
         assertTrue(heard.any { it.revs[ControlGroup.ZOOM] == 1 && it.revs[ControlGroup.LENS] == 1 && it.camera?.id == "2" })
+    }
+
+    @Test
+    fun `a phone that has not said how it is held is not taken for upright`() {
+        val flat = DeviceOrientation()
+        flat.update(0.2f, 0.1f, 9.8f)
+        assertFalse(flat.known)
+        flat.update(0f, 9.8f, 0f)
+        assertTrue(flat.known)
+        val (_, controls) = makeControls()
+        assertNull(controls.orientation())
+        controls.setOrientation(0)
+        assertEquals(0, controls.orientation())
     }
 
     @Test
@@ -542,6 +550,7 @@ internal class FakeTarget(private val list: List<CameraEntry>, initial: CameraEn
         afLock = afLock,
         hasMeterPoint = meterPoint != null,
         zoom = zoom,
+        focusPoint = if (focusMode == "point") focusPoint?.let { it[0] to it[1] } else null,
     )
 
     override fun switchCamera(entry: CameraEntry) {
@@ -636,7 +645,13 @@ internal class FakeTarget(private val list: List<CameraEntry>, initial: CameraEn
 
     override fun setAfLock(on: Boolean) {
         if (on && camera?.supportsAfLock == true) {
-            if (focusMode == "manual") focusMode = "continuous"
+            if (focusMode == "point") {
+                focusMode = "continuous"
+                focusPoint = null
+                meterPoint = null
+            } else if (focusMode == "manual") {
+                focusMode = "continuous"
+            }
             afLock = true
         } else {
             afLock = false

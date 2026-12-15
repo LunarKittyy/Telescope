@@ -21,6 +21,7 @@ data class ControlReading(
     val manual: Boolean = true,
     val enabled: Boolean = true,
     val step: Double = 0.0,
+    val point: Boolean = false,
 )
 
 /** A lens stop on the zoom pill: [zoom] relative to the main lens (1), its 35 mm [mm] (0 if not known). */
@@ -33,8 +34,14 @@ interface CameraControls {
     /** False while the computer's Telescope is too old to follow phone changes: the row shows disabled. */
     val available: Boolean
 
+    // True when the phone has both a back and a front camera to flip between.
+    val canFlip: Boolean
+
     fun reading(control: CameraControl): ControlReading
+    // White balance green/magenta tint (-150..150), neutral 0 while auto or held.
+    fun wbTint(): ControlReading
     fun zoom(): ZoomReading
+    fun previewZoom(): ZoomRequest = ZoomRequest()
 
     /** A on goes back to auto; A off freezes the control where auto had it (or holds it on a lens without manual). */
     fun setAuto(control: CameraControl, auto: Boolean)
@@ -42,11 +49,20 @@ interface CameraControls {
     /** A value from the ruler, in the reading's unit. Turns auto off for that control first if it was on. */
     fun set(control: CameraControl, value: Double)
 
+    // Sets white balance tint (-150..150) while keeping the current kelvin temperature.
+    fun setWbTint(value: Double)
+
     /** Zoom relative to the main lens; the stream picks the lens that covers it. */
     fun setZoom(ratio: Float)
 
-    /** Tap to focus at [x], [y] (0..1) in the picture as Preview shows it upright. False when ignored (focus off auto). */
+    // Switches between the back and front camera through the lens switch path.
+    fun flipCamera()
+
+    // Tap to focus at [x], [y] (0..1) in the camera frame; false when the lens can't or controls are disabled.
     fun focusAt(x: Float, y: Float): Boolean
+
+    // Held focus point (0..1) in the camera frame while in point focus, or null otherwise.
+    fun focusPoint(): Pair<Float, Float>?
 
     fun addListener(listener: Listener)
     fun removeListener(listener: Listener)

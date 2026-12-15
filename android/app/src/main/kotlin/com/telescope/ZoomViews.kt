@@ -1,14 +1,18 @@
 package com.telescope
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.RectF
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.animation.DecelerateInterpolator
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.withRotation
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -85,6 +89,7 @@ internal class ZoomPill(context: Context, private val ink: Ink) : View(context) 
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!isEnabled && event.actionMasked == MotionEvent.ACTION_DOWN) return false
         val r = reading ?: return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -135,7 +140,7 @@ internal class ZoomPill(context: Context, private val ink: Ink) : View(context) 
 internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
     private val dial = context.dialFormat()
     var reading: ZoomReading? = null
-        set(v) { field = v; if (!held) shown = v?.ratio ?: shown; invalidate() }
+        set(v) { field = v; if (!held && settle == null) shown = v?.ratio ?: shown; invalidate() }
     var textAngle = 0f
         set(v) { if (field != v) { field = v; invalidate() } }
     var reversed = false
@@ -145,6 +150,9 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
 
     private var shown = 1f
     private var held = false
+    private var dragged = false  // the dial turned since it was last let go
+    private var detentLeft = 0f  // drag still to spend before the dial moves on from a stop it was held on
+    private var settle: ValueAnimator? = null
     private val face = ink.fill()
     private val tick = ink.stroke(1.5f)
     private val dot = ink.fill()
@@ -160,8 +168,45 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
     // Where on the dial a zoom sits, in degrees from the mark
     private fun angleOf(ratio: Float) = (log2(ratio) - log2(shown)) * DEG_PER_DOUBLING * sign
 
-    fun begin() { held = true }
-    fun end() { held = false }
+    fun begin() { held = true; dragged = false; stopSettling() }
+
+    /** The finger is off: a dial let go close to a lens stop settles on it. */
+    fun end() {
+        held = false
+        detentLeft = 0f
+        if (!dragged) return
+        dragged = false
+        val r = reading ?: return
+        val stop = LensZoom.snapTarget(shown, r.stops.map { it.zoom }, SNAP_TICKS * 1f) ?: return
+        settleOn(stop)
+    }
+
+    private fun stopSettling() { settle?.cancel(); settle = null }
+
+    // A short ease onto the stop, so the picture glides the last few ticks; the same tick under the finger as passing a stop
+    private fun settleOn(stop: Float) {
+        val from = shown
+        if (!Motion.on()) { turnTo(stop); performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); return }
+        settle = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = SETTLE_MS
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                // Moved in the log of the zoom, which is how the dial and the eye count it
+                turnTo(if (it.animatedFraction == 1f) stop else from * (stop / from).pow(it.animatedFraction))
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(a: android.animation.Animator) { cancelled = true }
+                override fun onAnimationEnd(a: android.animation.Animator) {
+                    if (settle === a) settle = null
+                    if (cancelled) return
+                    turnTo(stop)
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                }
+            })
+            start()
+        }
+    }
 
     /** A finger on the open arc turns it too: [onGrab] when it lands, [onRelease] when it lifts. */
     var onGrab: () -> Unit = {}
@@ -181,10 +226,29 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
     /** A drag of [dx] pixels turns the dial as if a finger rolled its rim. */
     fun drag(dx: Float) {
         val r = reading ?: return
-        val degrees = Math.toDegrees((-dx / radius).toDouble()).toFloat() * sign
-        val next = (shown * 2f.pow(degrees / DEG_PER_DOUBLING)).coerceIn(r.min, r.max)
-        val crossed = r.stops.any { s -> (shown - s.zoom) * (next - s.zoom) < 0f }
-        if (crossed) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        stopSettling()
+        dragged = true
+        // A stop holds the dial for a few pixels of drag (less than a tick), then lets go: fine zoom stays fine
+        var move = dx
+        if (detentLeft > 0f) {
+            val spent = minOf(abs(move), detentLeft)
+            detentLeft -= spent
+            move -= spent * Math.signum(move)
+            if (detentLeft > 0f || move == 0f) return
+        }
+        val degrees = Math.toDegrees((-move / radius).toDouble()).toFloat() * sign
+        var next = (shown * 2f.pow(degrees / DEG_PER_DOUBLING)).coerceIn(r.min, r.max)
+        val crossed = r.stops.firstOrNull { s -> (shown - s.zoom) * (next - s.zoom) < 0f }
+        if (crossed != null) {
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            next = crossed.zoom
+            detentLeft = DETENT_DP * ink.d
+        }
+        turnTo(next)
+    }
+
+    private fun turnTo(next: Float) {
+        if (next == shown) return
         shown = next
         onZoom(next)
         invalidate()
@@ -260,9 +324,205 @@ internal class ZoomArc(context: Context, private val ink: Ink) : View(context) {
         const val ARC_TOP = 56f
         const val DEG_PER_DOUBLING = 22f
         private const val TICKS_PER_DOUBLING = 12
+        // Let go within this many ticks of a stop and the dial settles on it; a stop holds the dial for this much drag on the way past
+        const val SNAP_TICKS = 3
+        private const val DETENT_DP = 7f
+        private const val SETTLE_MS = 140L
         private const val LONG_EVERY = 6
         private const val EDGE_DEG = 40f
         private const val DOT_R = 28f
         const val HEIGHT = 250f
+    }
+}
+
+// Round flip-camera bubble beside the zoom pill: holds 2 s with a filling ring and 8% swell, or flips on tap when hold is off.
+@SuppressLint("ViewConstructor")
+internal class FlipButton(context: Context, private val ink: Ink) : View(context) {
+    var holdToFlip = true
+    var textAngle = 0f
+        set(v) { if (field != v) { field = v; invalidate() } }
+    var canAct: () -> Boolean = { true }
+    var onBlocked: () -> Unit = {}
+    var onFlip: () -> Unit = {}
+
+    private val hold = FlipHold(SystemClock::uptimeMillis)
+    private val icon = context.lineIcon(R.drawable.ic_flip_camera)
+    private val swell = Spring.settling(SWELL_MS)
+    private val spin = Spring.settling(FLIP_MS)
+    private val ringFade = Spring.settling(Motion.FADE_OUT_MS)
+    private val bg = ink.fill()
+    private val ring = ink.stroke(RING_W)
+    private val ringRect = RectF()
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private val frames = Frames(this) { dt -> frame(dt) }
+    private var blocked = false
+    private var fromTouch = false
+
+    init {
+        isClickable = true
+        isFocusable = true
+    }
+
+    // Stops any in-flight hold and clears the ring without flipping.
+    fun cancelHold() {
+        blocked = false
+        hold.reset()
+        swell.snap(0f)
+        ringFade.snap(0f)
+        invalidate()
+    }
+
+    private fun frame(dt: Float): Boolean {
+        if (hold.step()) completeFlip(fromHold = true)
+        swell.target = if (hold.holding) 1f else 0f
+        swell.settleIn(if (hold.holding) SWELL_MS else SHRINK_MS)
+        if (Motion.on()) {
+            swell.step(dt)
+            spin.step(dt)
+            ringFade.step(dt)
+        } else {
+            swell.snap(swell.target)
+            spin.snap(spin.target)
+            ringFade.snap(ringFade.target)
+        }
+        invalidate()
+        return hold.active || !swell.atRest || !spin.atRest || !ringFade.atRest
+    }
+
+    private fun completeFlip(fromHold: Boolean) {
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        spin.target += 180f
+        if (fromHold) {
+            ringFade.snap(1f)
+            ringFade.target = 0f
+        }
+        if (!Motion.on()) {
+            spin.snap(spin.target)
+            ringFade.snap(0f)
+            swell.snap(0f)
+        }
+        onFlip()
+        if (isAttachedToWindow) frames.start()
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val d = ink.d
+        val cx = width / 2f
+        val cy = height / 2f
+        val scale = 1f + HOLD_GROW * swell.value
+        val r = (BUBBLE / 2f) * d * scale
+        bg.color = ink.overlay
+        canvas.drawCircle(cx, cy, r, bg)
+
+        val s = (ICON * d * scale).roundToInt()
+        canvas.withRotation(textAngle + spin.value, cx, cy) {
+            icon.setBounds((cx - s / 2f).roundToInt(), (cy - s / 2f).roundToInt(),
+                (cx + s / 2f).roundToInt(), (cy + s / 2f).roundToInt())
+            icon.setTint(ink.ink)
+            icon.draw(canvas)
+        }
+
+        val ringR = r + RING_GAP * d + RING_W * d / 2f
+        ringRect.set(cx - ringR, cy - ringR, cx + ringR, cy + ringR)
+        val start = -90f + textAngle
+        if (hold.active && hold.progress > 0f) {
+            ring.color = ink.accent
+            canvas.drawArc(ringRect, start, hold.progress * 360f, false, ring)
+        } else if (ringFade.value > 0.01f) {
+            ring.color = ColorUtils.setAlphaComponent(ink.accent, (255 * ringFade.value).roundToInt())
+            canvas.drawArc(ringRect, start, 360f, false, ring)
+        }
+    }
+
+    private fun outside(x: Float, y: Float) =
+        x < -slop || x > width + slop || y < -slop || y > height + slop
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (!isEnabled) return false
+                parent?.requestDisallowInterceptTouchEvent(true)
+                if (!canAct()) {
+                    blocked = true
+                    return true
+                }
+                blocked = false
+                ringFade.snap(0f)
+                hold.down(holdToFlip)
+                if (hold.holding) {
+                    swell.target = 1f
+                    swell.settleIn(SWELL_MS)
+                }
+                frames.start()
+                invalidate()
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (blocked) return true
+                if (outside(event.x, event.y)) {
+                    hold.cancel()
+                    swell.target = 0f
+                    frames.start()
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                val out = outside(event.x, event.y)
+                if (blocked) {
+                    blocked = false
+                    if (!out) {
+                        fromTouch = true
+                        performClick()
+                        fromTouch = false
+                        onBlocked()
+                    }
+                    return true
+                }
+                if (out) {
+                    hold.cancel()
+                } else {
+                    fromTouch = true
+                    performClick()
+                    fromTouch = false
+                    if (hold.up()) completeFlip(fromHold = holdToFlip)
+                }
+                swell.target = 0f
+                frames.start()
+                invalidate()
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                blocked = false
+                hold.cancel()
+                swell.target = 0f
+                frames.start()
+                invalidate()
+            }
+        }
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        val handled = super.performClick()
+        if (!fromTouch) {
+            if (canAct()) completeFlip(fromHold = false) else onBlocked()
+        }
+        return handled
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelHold()
+        super.onDetachedFromWindow()
+    }
+
+    companion object {
+        const val BUBBLE = ZoomPill.HEIGHT
+        const val SIZE = 54f
+        private const val ICON = 22f
+        private const val HOLD_GROW = 0.08f
+        private const val RING_W = 2.5f
+        private const val RING_GAP = 1.5f
+        private const val SWELL_MS = 180
+        private const val SHRINK_MS = Motion.TONE_DOWN_MS
+        private const val FLIP_MS = 320
     }
 }
