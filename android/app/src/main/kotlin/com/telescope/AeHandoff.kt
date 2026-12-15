@@ -6,11 +6,11 @@ data class HeldExposure(val iso: Int, val shutterNs: Long, val boostPercent: Int
     val effectiveIso: Int get() = (iso.toLong() * boostPercent.coerceAtLeast(100) / 100).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 }
 
-// How a step of the handoff ended: still waiting, the manual exposure is in, or AE was left running
+// How a step of the handoff ended: still waiting, the manual exposure is in, or it gave up and AE stays locked
 enum class AeEnd { NONE, SETTLED, GAVE_UP }
 
 // Turning auto exposure off without a jump: lock AE, wait for a frame that says it is locked, then take the exposure from that one frame.
-// After TIMEOUT_MS with no locked frame it gives up and AE keeps running: an unlocked frame is still moving. Safe from any thread.
+// After TIMEOUT_MS with no locked frame it gives up: an unlocked frame is still moving, so the AE lock simply stays on (Hold). Safe from any thread.
 class AeHandoff(private val timeoutMs: Long = TIMEOUT_MS) {
     private val lock = Any()
     private var startedMs = 0L
@@ -34,8 +34,8 @@ class AeHandoff(private val timeoutMs: Long = TIMEOUT_MS) {
         change()
     }
 
-    // One frame: a locked one with its exposure runs settle; anything else past the deadline gives up
-    fun onFrame(nowMs: Long, lockedByRequest: Boolean, frame: HeldExposure?, settle: (HeldExposure) -> Unit): AeEnd = synchronized(lock) {
+    // One frame: a locked one with its exposure runs settle; anything else past the deadline runs giveUp
+    fun onFrame(nowMs: Long, lockedByRequest: Boolean, frame: HeldExposure?, settle: (HeldExposure) -> Unit, giveUp: () -> Unit): AeEnd = synchronized(lock) {
         if (!active) return AeEnd.NONE
         if (lockedByRequest && frame != null) {
             active = false
@@ -44,13 +44,15 @@ class AeHandoff(private val timeoutMs: Long = TIMEOUT_MS) {
         }
         if (nowMs - startedMs < timeoutMs) return AeEnd.NONE
         active = false
+        giveUp()
         AeEnd.GAVE_UP
     }
 
-    // The timer of wait id fired with no locked frame: AE keeps running. True if it was still this wait
-    fun onTimeout(id: Int): AeEnd = synchronized(lock) {
+    // The timer of wait id fired with no locked frame: giveUp runs, if it was still this wait
+    fun onTimeout(id: Int, giveUp: () -> Unit): AeEnd = synchronized(lock) {
         if (!active || id != generation) return AeEnd.NONE
         active = false
+        giveUp()
         AeEnd.GAVE_UP
     }
 

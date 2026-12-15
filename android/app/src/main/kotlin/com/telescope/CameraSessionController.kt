@@ -612,7 +612,7 @@ class CameraSessionController(
         post { applyExposure() }
         handler?.postDelayed({
             if (stopped) return@postDelayed
-            endHandoff { aeHandoff.onTimeout(id) }
+            endHandoff { aeHandoff.onTimeout(id, ::holdAfterGiveUp) }
         }, AeHandoff.TIMEOUT_MS)
         return ExposureHold.PENDING
     }
@@ -629,7 +629,12 @@ class CameraSessionController(
         currentAeLock = false
     }
 
-    // One handoff step run under the phone controls' lock; a step that ended the wait gets one request with the manual exposure (or AE running) and no lock
+    // No locked frame came: the lock the wait had on stays on, as on a lens with no manual exposure, so A off is Hold and the picture doesn't move
+    private fun holdAfterGiveUp() {
+        currentAeLock = true
+    }
+
+    // One handoff step run under the phone controls' lock; a step that ended the wait gets one request with the manual exposure and no lock, or with the lock held
     private fun endHandoff(step: () -> AeEnd) {
         var end = AeEnd.NONE
         val run = handoffRunner
@@ -1896,7 +1901,7 @@ class CameraSessionController(
                 frameExposure = frame
                 if (aeHandoff.waiting) {
                     val locked = ae == CaptureResult.CONTROL_AE_STATE_LOCKED && request.get(CaptureRequest.CONTROL_AE_LOCK) == true
-                    endHandoff { aeHandoff.onFrame(android.os.SystemClock.elapsedRealtime(), locked, frame.held, ::settleHandoff) }
+                    endHandoff { aeHandoff.onFrame(android.os.SystemClock.elapsedRealtime(), locked, frame.held, ::settleHandoff, ::holdAfterGiveUp) }
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
                     activeLens = result.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID)

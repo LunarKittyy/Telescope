@@ -166,12 +166,12 @@ class PhoneControls(
         execute(params, ControlOrigin.COMPUTER)
 
     // A step of an AE handoff that holdExposure left pending (a frame or the timer), run under the control lock so a computer's write
-    // can't land between the camera taking the exposure and its revision. Settling is the exposure group changing after the gesture returned.
+    // can't land between the camera taking the exposure (or holding it with the AE lock) and its revision. Either is the exposure group changing after the gesture returned.
     fun settleExposure(step: () -> AeEnd) {
         val snapshot: PhoneControlState
         val notify: List<(PhoneControlState) -> Unit>
         lock.withLock {
-            if (step() != AeEnd.SETTLED) return
+            if (step() == AeEnd.NONE) return
             revs[ControlGroup.EXPOSURE.ordinal]++
             origins[ControlGroup.EXPOSURE.ordinal] = ControlOrigin.PHONE
             changed.signalAll()
