@@ -978,4 +978,28 @@ mod tests {
         assert!((total(shown.clone()) - 3.0).abs() < 1e-3, "{shown:?}");
         assert_eq!(shown.1, telescope_core::view::phone_window(Some(&got)));
     }
+
+    #[test]
+    fn a_dial_that_switches_lens_on_the_phone_sends_nothing_back_either_way_round() {
+        let cam = |id: &str, zoom_max: f64| json!({"cameras": [{"id": id, "current": true, "zoomRatioMax": zoom_max, "cropZoomMax": 4.0, "freeformCrop": true}]});
+        let (main, tele, wide) = (cam("0", 10.0), cam("2", 8.0), cam("3", 4.0));
+        let share = |ratio: f64| PhoneZoom { ratio, crop: 1.0, x: 0.5, y: 0.5 };
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "p1", 1, 0.0);
+        vc.phone_state(&view, &main, 0.0);
+        let mut said = vc.phone_zoomed(&mut view, share(1.96), 1.0);
+        // The phone hops to its telephoto lens: its zoom is the lens's own, and the picture it sends is that lens's
+        said.extend(vc.phone_zoomed(&mut view, share(1.02), 2.0));
+        said.extend(vc.phone_state(&view, &tele, 2.0));
+        said.extend(vc.set_view(&mut view, &ViewChange { rotation: Some(Some(90)), ..Default::default() }, 3.0));
+        assert!(sent(&said).is_empty(), "{said:?}");
+        assert_eq!((vc.sent(), view.zoom), (Some(share(1.02)), 1.02), "the frame of that lens is what the zoom is of");
+        assert_eq!(vc.shown(&view).zoom, 1.0, "and this computer crops nothing more of it");
+        // A lens table that arrives first (the lens group moved before the zoom) changes nothing either
+        let mut said = vc.phone_state(&view, &wide, 4.0);
+        said.extend(vc.phone_zoomed(&mut view, share(1.0), 5.0));
+        said.extend(vc.phone_state(&view, &main, 6.0));
+        assert!(sent(&said).is_empty(), "{said:?}");
+        assert_eq!((vc.sent(), view.zoom, vc.shown(&view).zoom), (Some(share(1.0)), 1.0, 1.0));
+    }
 }
