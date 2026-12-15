@@ -47,9 +47,9 @@ class PreviewControlsView(
     private val cells = CameraControl.entries.associateWith { c ->
         when (c) {
             CameraControl.EV -> ControlCell(context, ink, context.lineIcon(R.drawable.ic_ev), null)
-            CameraControl.ISO -> ControlCell(context, ink, null, "ISO")
-            CameraControl.SHUTTER -> ControlCell(context, ink, null, "S")
-            CameraControl.WB -> ControlCell(context, ink, null, "WB")
+            CameraControl.ISO -> ControlCell(context, ink, null, context.getString(R.string.preview_iso))
+            CameraControl.SHUTTER -> ControlCell(context, ink, null, context.getString(R.string.preview_shutter_short))
+            CameraControl.WB -> ControlCell(context, ink, null, context.getString(R.string.preview_wb_short))
             CameraControl.FOCUS -> ControlCell(context, ink, context.lineIcon(R.drawable.ic_focus), null)
         }
     }
@@ -125,7 +125,11 @@ class PreviewControlsView(
             auto.setOnClickListener { autoTapped() }
             auto.contentDescription = context.getString(R.string.preview_auto)
             ruler.onPick = { i -> open?.let { c -> openScale?.let { controls.set(c, it.valueAt(i)) } } }
-            ruler.onHeld = { held -> if (open == CameraControl.FOCUS) onFocusHeld(held) }
+            // A finger that goes down on the focus ruler holds it until it lifts, even if the ruler closes under it
+            ruler.onHeld = { held ->
+                if (held && open == CameraControl.FOCUS) { focusRulerHeld = true; onFocusHeld(true) }
+                else if (!held && focusRulerHeld) { focusRulerHeld = false; onFocusHeld(false) }
+            }
             pill.contentDescription = context.getString(R.string.preview_zoom)
             pill.onStop = { z -> if (controls.available) controls.setZoom(z) else say(R.string.preview_update_computer) }
             pill.onDragBegin = { if (controls.available) setArc(true) }
@@ -163,7 +167,10 @@ class PreviewControlsView(
         apply()
     }
 
+    private var focusRulerHeld = false
+
     fun release() {
+        ruler.letGo()
         controls?.removeListener(listener)
         options.removeListener(optionsListener)
         removeCallbacks(hideToast)
@@ -249,6 +256,7 @@ class PreviewControlsView(
         if (!src.reading(c).enabled) return
         if (arcOpen) setArc(false)
         if (open == c) { closeRuler(); return }
+        ruler.letGo()
         open = c
         openScale = null
         refresh()
@@ -266,6 +274,7 @@ class PreviewControlsView(
 
     private fun closeRuler() {
         if (open == null) return
+        ruler.letGo()
         open = null
         removeCallbacks(liveTick)
         cells.values.forEach { it.open = false }

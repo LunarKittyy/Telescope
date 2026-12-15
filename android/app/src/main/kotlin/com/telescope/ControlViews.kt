@@ -131,6 +131,7 @@ internal class AutoButton(context: Context, private val ink: Ink) : View(context
     private val ring = with(ink) { stroke(2f).shadowed() }
     private val letter = with(ink) { text(15f, bold = true).shadowed() }
     private val labelPaint = with(ink) { text(11f).shadowed() }
+    private val autoLetter = context.getString(R.string.preview_auto_letter)
 
     var on = false
         set(v) {
@@ -153,7 +154,7 @@ internal class AutoButton(context: Context, private val ink: Ink) : View(context
         ring.color = colour
         canvas.drawCircle(cx, cy, 15 * ink.d, ring)
         letter.color = colour
-        canvas.uprightText("A", cx, cy, letter)
+        canvas.uprightText(autoLetter, cx, cy, letter)
         labelPaint.color = mix(ink.ink2, ink.accent, tone.value)
         canvas.uprightText(label, cx, cy + 27 * ink.d, labelPaint)
     }
@@ -179,8 +180,9 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
         set(v) { if (field != v) { field = v; invalidate() } }
     var startLabel: String? = null
     var endLabel: String? = null
-    /** Off on a lens that can only hold: the needle shows without moving. */
+    /** Off on a lens that can only hold: the needle shows without moving. A finger still down lets go. */
     var movable = true
+        set(v) { field = v; if (!v) letGo() }
     /** On auto the needle follows the camera, drawn quieter until a drag takes over. */
     var following = false
         set(v) { if (field != v) { field = v; invalidate() } }
@@ -272,10 +274,30 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
         endLabel?.let { drawEnd(it, xAt(s.last.toFloat())) }
     }
 
+    /** The finger is done with the ruler, however it got there (lifted, or the ruler closed or stopped moving under it). */
+    fun letGo() {
+        if (!dragging) return
+        dragging = false
+        // Settle onto the stop that was sent
+        needle.target = picked.toFloat()
+        if (Motion.on() && isAttachedToWindow) frames.start() else needle.snap(needle.target)
+        onHeld(false)
+        invalidate()
+    }
+
+    override fun onDetachedFromWindow() {
+        letGo()
+        super.onDetachedFromWindow()
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        val s = scale ?: return false
-        if (!movable || !isEnabled) return false
+        val s = scale
+        if (s == null || !movable || !isEnabled) {
+            // The ruler stopped moving under a finger that is down: its lift never reaches here
+            letGo()
+            return false
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 dragging = true
@@ -299,14 +321,7 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
                 }
                 invalidate()
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                dragging = false
-                // Settle onto the stop that was sent
-                needle.target = picked.toFloat()
-                if (Motion.on()) frames.start() else needle.snap(needle.target)
-                onHeld(false)
-                invalidate()
-            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> letGo()
         }
         return true
     }

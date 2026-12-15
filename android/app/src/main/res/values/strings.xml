@@ -271,6 +271,10 @@
     <string name="preview_wb">White balance</string>
     <string name="preview_focus">Focus</string>
     <string name="preview_zoom">Zoom</string>
+    <!-- The letters on the row's buttons for shutter speed and white balance (ISO's is its name above) and on the auto button -->
+    <string name="preview_shutter_short">S</string>
+    <string name="preview_wb_short">WB</string>
+    <string name="preview_auto_letter">A</string>
     <!-- A control's value while the camera sets it itself -->
     <string name="preview_auto">Auto</string>
     <!-- Under the A button when auto is off: set by hand, or held where it was on a lens that can't be set by hand -->
