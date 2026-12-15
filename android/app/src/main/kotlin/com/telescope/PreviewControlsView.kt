@@ -347,8 +347,10 @@ class PreviewControlsView(
         val h = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(w, h)
         // Turned, the panel's height runs along the screen's width
-        val room = if (uiAngle != 0) w.toFloat() else h - (ROW_H + RULER_H + 2 * MARGIN) * d
+        val above = h - (ROW_H + RULER_H + 2 * MARGIN) * d
+        val room = if (uiAngle != 0) w.toFloat() else above
         panel.maxHeight = (room - 2 * MARGIN * d).roundToInt()
+        panel.maxWidth = ((if (uiAngle != 0) above else w.toFloat()) - 2 * MARGIN * d).roundToInt()
         panel.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         if (!streaming) return
         val cellW = ((w - 2 * ROW_SIDE * d) / CameraControl.entries.size).roundToInt()
