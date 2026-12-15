@@ -96,6 +96,14 @@ class PreviewControlsView(
     private var downY = 0f
     private var swallow = false
     private val hideToast = Runnable { toastShown.target = 0f; animateOrSnap() }
+    // Auto's readings (ISO, shutter, white balance, focus) move with the scene: while a ruler is open they are read about 4 times a second
+    private val liveTick = object : Runnable {
+        override fun run() {
+            val c = open ?: return
+            if (controls?.reading(c)?.auto == true) refresh()
+            postDelayed(this, LIVE_MS)
+        }
+    }
     private val closeArc = Runnable { setArc(false) }
 
     private val listener = CameraControls.Listener { group, origin ->
@@ -160,6 +168,7 @@ class PreviewControlsView(
         options.removeListener(optionsListener)
         removeCallbacks(hideToast)
         removeCallbacks(closeArc)
+        removeCallbacks(liveTick)
     }
 
     private fun nameOf(c: CameraControl) = when (c) {
@@ -243,6 +252,8 @@ class PreviewControlsView(
         open = c
         openScale = null
         refresh()
+        removeCallbacks(liveTick)
+        postDelayed(liveTick, LIVE_MS)
         rulerShown.target = 1f
         animateOrSnap()
     }
@@ -256,6 +267,7 @@ class PreviewControlsView(
     private fun closeRuler() {
         if (open == null) return
         open = null
+        removeCallbacks(liveTick)
         cells.values.forEach { it.open = false }
         rulerShown.target = 0f
         animateOrSnap()
@@ -524,6 +536,7 @@ class PreviewControlsView(
         private const val SLOT_MS = 200
         private const val GLIDE_MS = 280
         private const val TOAST_MS = 2500L
+        private const val LIVE_MS = 250L
         private const val ARC_LINGER_MS = 1200L
         private const val DISABLED_ALPHA = 0.4f
         private const val ROW_H = 60f

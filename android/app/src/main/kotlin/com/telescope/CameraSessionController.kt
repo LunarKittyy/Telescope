@@ -114,8 +114,11 @@ class CameraSessionController(
     private var handlerThread: HandlerThread? = null
     private var handler: Handler? = null
     @Volatile private var previewSurface: Surface? = null
-    // Told the lens and stream size each time a session is set up with the preview, so its buffer is the right size first
-    @Volatile private var previewSized: ((String, android.util.Size) -> Unit)? = null
+    // The surface Preview gave: previewSurface is this or what previewSized swapped it for (Preview's GL pass in front of it)
+    @Volatile private var previewBase: Surface? = null
+    // Told the lens and stream size each time a session is set up with the preview, so its buffer is the right size first.
+    // It may answer with a surface to use in place of the one given; null keeps the given one.
+    @Volatile private var previewSized: ((String, android.util.Size) -> Surface?)? = null
 
     private data class MeasuredWb(val gains: RggbChannelVector, val ccm: ColorSpaceTransform)
 
@@ -878,8 +881,8 @@ class CameraSessionController(
     }
 
     // Adds extra output surface for live preview without interrupting MJPEG stream
-    fun attachPreviewSurface(surface: Surface, sized: ((String, android.util.Size) -> Unit)? = null) {
-        post { previewSurface = surface; previewSized = sized; reconfigureSession() }
+    fun attachPreviewSurface(surface: Surface, sized: ((String, android.util.Size) -> Surface?)? = null) {
+        post { previewBase = surface; previewSurface = surface; previewSized = sized; reconfigureSession() }
     }
 
     // onDetached fires after surface is dropped and session rebuilt
@@ -887,10 +890,11 @@ class CameraSessionController(
         val h = handler
         val posted = !stopped && h != null && h.post {
             previewSurface = null
+            previewBase = null
             previewSized = null
             if (stopped) onDetached?.invoke() else reconfigureSession(onDetached)
         }
-        if (!posted) { previewSurface = null; previewSized = null; onDetached?.invoke() }
+        if (!posted) { previewSurface = null; previewBase = null; previewSized = null; onDetached?.invoke() }
     }
 
     // Everything on the camera thread runs through here: an uncaught throw ends the stream, recorded, not the whole app.
@@ -909,6 +913,7 @@ class CameraSessionController(
     private fun retryWithoutPreview(op: String, e: Throwable?, onComplete: (() -> Unit)?): Boolean {
         if (previewSurface == null) return false
         previewSurface = null
+        previewBase = null
         onControlError("$op.previewDropped", e ?: IllegalStateException("configure failed"))
         reconfigureSession(onComplete)
         return true
@@ -1157,7 +1162,10 @@ class CameraSessionController(
     private fun currentTargetSurfaces(): List<Surface> {
         // The preview's buffer follows a lens or size change, or this lens may not offer the old one
         val cam = currentCamera
-        if (previewSurface != null && cam != null) previewSized?.invoke(cam.id, android.util.Size(streamWidth, streamHeight))
+        val base = previewBase
+        if (base != null && cam != null) {
+            previewSurface = previewSized?.invoke(cam.id, android.util.Size(streamWidth, streamHeight)) ?: base
+        }
         return listOfNotNull(outputSurface(), previewSurface)
     }
 

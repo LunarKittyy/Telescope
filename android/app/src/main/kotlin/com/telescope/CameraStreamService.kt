@@ -552,6 +552,8 @@ class CameraStreamService : Service() {
         }
     }
     private val sensors by sensorsMade
+    // The phone's motion sensors as /v1/sensors reads them, for Preview's level
+    val sensorFeed: SensorFeed get() = sensors
     @Volatile private var micForeground = false
     // In the foreground on its own; false while running under WaitingService.
     private var inForeground = false
@@ -726,6 +728,13 @@ class CameraStreamService : Service() {
         return minOf(size.width, size.height) to fps
     }
 
+    // The white balance as kelvin for Preview's ruler: the gains held, or what auto measured; null before a frame
+    fun liveKelvin(): Double? {
+        val snap = controller?.snapshot() ?: return null
+        val gains = snap.wbGains ?: snap.measuredGains ?: return null
+        return WbEstimate.kelvin(gains.red, gains.blue)
+    }
+
     fun getStreamSize(): android.util.Size =
         controller?.getStreamSize() ?: android.util.Size(streamWidth, streamHeight)
 
@@ -754,8 +763,9 @@ class CameraStreamService : Service() {
         }
     }
 
-    // sized: told (on the camera thread) the lens and stream size whenever the preview's session is set up
-    fun attachPreviewSurface(surface: Surface, sized: ((String, android.util.Size) -> Unit)? = null) {
+    // sized: told (on the camera thread) the lens and stream size whenever the preview's session is set up; it may answer with
+    // a surface to use instead of [surface]
+    fun attachPreviewSurface(surface: Surface, sized: ((String, android.util.Size) -> Surface?)? = null) {
         controller?.attachPreviewSurface(surface, sized)
     }
 
