@@ -1628,14 +1628,13 @@ impl Window {
     /// A poll's answer goes to the poller as it is: a reading from a stream that has since stopped or restarted is dropped,
     /// and the rest of the app doesn't hear it, or the Camera card would reload from the phone every poll.
     fn state_polled(self: &Rc<Self>, source: &SourceRef, session_id: u64, state: Value) {
-        if source.session().is_none_or(|s| s.id != session_id) || state.get("battery").is_none() {
+        if state.get("battery").is_none() {
             return;
         }
+        let Some(session) = source.session_for_state(session_id, &state) else { return };
         let shown = crate::session::same(&self.streams.flow.borrow().sessions.focus, source);
         // From here on a control carries the revisions this state shows
-        if let Some(session) = source.session() {
-            session.client.note_state(&state);
-        }
+        session.client.note_state(&state);
         if shown {
             self.take_in_phone_controls(&state);
         }
@@ -1680,9 +1679,7 @@ impl Window {
 
     /// _apply_state: the phone's state, to the plugins that hear about its stream.
     fn apply_state(self: &Rc<Self>, source: &SourceRef, session_id: u64, state: Value) {
-        if source.session().is_none_or(|s| s.id != session_id) {
-            return; // a session stopped or switched since the fetch began: its state isn't this stream's
-        }
+        let Some(session) = source.session_for_state(session_id, &state) else { return };
         if let Err(e) = telescope_core::models::PhoneState::from_value(&state) {
             log::error!("Phone sent a malformed /v1/state response - not applying it: {e}");
             self.set_status(&tr("The phone sent data this version can't read. Update both apps to the same version."), "err");
@@ -1700,9 +1697,7 @@ impl Window {
             }
         }
         let focused = crate::session::same(&self.streams.flow.borrow().sessions.focus, source);
-        if let Some(session) = source.session() {
-            session.client.note_state(&state);
-        }
+        session.client.note_state(&state);
         self.state.borrow().bus.emit(Event::StreamState { source_id: source.id_str().into(), state: state.clone() });
         // What each lens can take, from every stream's state and not only the shown one's
         if let Some(stills) = self.state.borrow().link.as_ref().and_then(|l| l.stills()) {
@@ -2263,14 +2258,64 @@ fn phone_zoom_of(state: &Value) -> Option<telescope_core::view::PhoneZoom> {
 
 #[cfg(test)]
 mod live_tests {
-    use telescope_core::control_groups::refresh_live;
+    use super::*;
+    use crate::session::{Client, StreamSession};
     use serde_json::json;
+    use telescope_core::control_groups::{refresh_live, STATE_READ_TICKET};
 
     #[test]
     fn a_poll_moves_the_lens_focus_and_leaves_the_rest() {
         let mut kept = Some(json!({"lens_focus": 2.0, "af_state": "focused", "focus_mode": "continuous"}));
         refresh_live(&mut kept, &json!({"lens_focus": 0.5, "focus_mode": "manual", "battery": 80}));
         assert_eq!(kept, Some(json!({"lens_focus": 0.5, "focus_mode": "continuous"})));
+    }
+
+    #[test]
+    fn late_dispatch_cannot_roll_back_the_shown_state_or_the_clients_revisions() {
+        #[derive(Default)]
+        struct Revision(Cell<u64>);
+
+        impl Client for Revision {
+            fn close(&self) {}
+            fn note_state(&self, state: &Value) {
+                self.0.set(state["revs"]["exposure"].as_u64().unwrap());
+            }
+        }
+
+        i_slint_backend_testing::init_no_event_loop();
+        let dir = telescope_core::testing::scratch_dir("state-dispatch");
+        let file = telescope_core::config::ConfigFile::at(dir.join("config.json"));
+        let w = crate::window::build(file, |_| Vec::new(), None, None).unwrap();
+        let source = w.source(Some("phone"));
+        let client = Rc::new(Revision::default());
+        let session = |id| StreamSession { id, url: "http://phone/v1/video".into(), client: client.clone(), worker: None };
+        let state = |ticket, rev, iso| json!({
+            STATE_READ_TICKET: ticket, "revs": {"exposure": rev}, "origin": {"exposure": "phone"},
+            "cameras": [], "auto": false, "iso": iso, "frame_iso": iso, "shutter_ns": 10_000_000,
+            "wb_manual": false, "ois": true, "focus_mode": "continuous", "focus_distance": 0.0,
+            "ae_comp": 0, "nr_mode": 1, "edge_mode": 1, "black_level_lock": false, "torch": false,
+            "battery": 80, "charging": false, "battery_temp_c": 25.0,
+        });
+        {
+            let mut flow = w.streams.flow.borrow_mut();
+            flow.sessions.add(&source, session(1));
+            flow.sessions.focus = Some(source.clone());
+        }
+        w.phone_report(Report::State { source_id: "phone".into(), session_id: 1, state: state(1, 1, 100) });
+        let newest = state(4, 4, 800);
+        w.phone_report(Report::Polled { source_id: "phone".into(), session_id: 1, state: newest.clone() });
+        w.phone_report(Report::State { source_id: "phone".into(), session_id: 1, state: state(2, 2, 200) });
+        w.phone_report(Report::Polled { source_id: "phone".into(), session_id: 1, state: state(3, 3, 400) });
+        assert_eq!(w.state.borrow().streams.phone_state, Some(newest));
+        assert_eq!(client.0.get(), 4);
+
+        w.streams.flow.borrow_mut().sessions.add(&source, session(2));
+        let restarted = state(1, 1, 200);
+        w.phone_report(Report::State { source_id: "phone".into(), session_id: 2, state: restarted.clone() });
+        w.phone_report(Report::Polled { source_id: "phone".into(), session_id: 1, state: state(5, 5, 1600) });
+        assert_eq!(w.state.borrow().streams.phone_state, Some(restarted));
+        assert_eq!(client.0.get(), 1);
+        crate::window::forget();
     }
 }
 

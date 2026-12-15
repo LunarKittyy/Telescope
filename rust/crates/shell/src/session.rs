@@ -51,6 +51,8 @@ pub fn fps_reading(msg: &str) -> String {
 /// What a source keeps about its own stream (Source's attributes).
 pub struct SourceState {
     pub session: Option<StreamSession>,
+    /// Session id and the latest phone read accepted by the window.
+    last_state_read: Option<(u64, u64)>,
     /// Which virtual camera it streams to.
     pub slot: u32,
     /// The slot a restart comes back to.
@@ -80,7 +82,7 @@ pub struct SourceState {
 impl Default for SourceState {
     fn default() -> Self {
         let mut st = SourceState {
-            session: None, slot: 0, keep_slot: None, camera_off: false, camera_off_auto: false, camera_toggle: None,
+            session: None, last_state_read: None, slot: 0, keep_slot: None, camera_off: false, camera_off_auto: false, camera_toggle: None,
             recovering: false, behind: false, settling_reports: 0, arrival_slow: false, status: Default::default(),
             fps_text: String::new(), net_text: String::new(), connected: false, pending_resolution: None,
         };
@@ -137,6 +139,22 @@ impl Source {
 
     pub fn session(&self) -> Option<StreamSession> {
         self.state.borrow().session.clone()
+    }
+
+    /// Full states and polls share one read order, including full states deferred while another stream starts.
+    pub(crate) fn session_for_state(&self, id: u64, state: &Value) -> Option<StreamSession> {
+        let mut st = self.state.borrow_mut();
+        let session = st.session.as_ref().filter(|s| s.id == id)?.clone();
+        let last = st.last_state_read.filter(|(run, _)| *run == id).map(|(_, ticket)| ticket);
+        if let Some(ticket) = state.get(telescope_core::control_groups::STATE_READ_TICKET).and_then(Value::as_u64) {
+            if last.is_some_and(|last| ticket < last) {
+                return None;
+            }
+            st.last_state_read = Some((id, ticket));
+        } else if last.is_some() && state.as_object().is_some_and(|obj| obj.is_empty()) {
+            return None; // a startup fetch failed after a read already reached the window
+        }
+        Some(session)
     }
 
     pub fn has_session(&self) -> bool {

@@ -10,6 +10,9 @@ pub const GROUPS: [&str; 5] = ["exposure", "wb", "focus", "zoom", "lens"];
 /// The field of a state handed over after the phone refused a control: `{"action": ..., "error": ...}` (see Event::PhonePolled).
 pub const REFUSED: &str = "refused";
 
+/// The desktop's read ticket on a /v1/state response, kept through dispatch to the window.
+pub const STATE_READ_TICKET: &str = "state_read_ticket";
+
 /// A group's revision, by group name.
 pub type Revs = BTreeMap<String, u64>;
 
@@ -71,16 +74,5 @@ mod tests {
                            "origin": {"exposure": "phone", "wb": "phone", "focus": "computer", "zoom": "phone", "lens": "phone"}});
         assert_eq!(phone_moved(&before, &state), ["exposure"]);
         assert!(phone_moved(&before, &json!({"battery": 50})).is_empty());
-    }
-
-    #[test]
-    fn controls_belong_to_their_group() {
-        assert_eq!(group_of("shutter"), Some("exposure"));
-        assert_eq!(group_of("wb_kelvin"), Some("wb"));
-        assert_eq!(group_of("focus_point"), Some("focus"));
-        assert_eq!(group_of("camera"), Some("lens"));
-        assert_eq!([group_of("ae_lock"), group_of("awb_lock"), group_of("af_lock")], [Some("exposure"), Some("wb"), Some("focus")]);
-        assert_eq!(group_of("bitrate"), None);
-        assert_eq!(group_of("ois"), None);
     }
 }
