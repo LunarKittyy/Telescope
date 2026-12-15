@@ -78,6 +78,9 @@ data class TargetSnapshot(
     val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
 }
 
+// What holdExposure did: nothing to hold from, the manual pair is in, or it is waiting on the camera (the target then calls exposureSettled)
+enum class ExposureHold { FAILED, DONE, PENDING }
+
 // Camera operations driven by PhoneControls; implemented by CameraStreamService and faked in unit tests.
 interface ControlTarget {
     fun cameras(): List<CameraEntry>
@@ -95,6 +98,7 @@ interface ControlTarget {
     fun setWbGains(r: Float, ge: Float, go: Float, b: Float)
     fun setWbKelvin(kelvin: Int, tint: Float, gains: FloatArray)
     fun holdWb(): Boolean
+    fun holdExposure(): ExposureHold
     fun setAwbLock(on: Boolean)
     fun setFocusMode(mode: String)
     fun setFocusDistance(diopters: Float)
@@ -160,6 +164,20 @@ class PhoneControls(
     // Apply a control from HTTP /v1/control (never refused for group revs or locks; last change wins).
     fun handleHttp(params: Map<String, String>): ControlResult =
         execute(params, ControlOrigin.COMPUTER)
+
+    // The camera finished an AE handoff that holdExposure left pending: the exposure group changed after the gesture returned.
+    fun exposureSettled() {
+        val snapshot: PhoneControlState
+        val notify: List<(PhoneControlState) -> Unit>
+        lock.withLock {
+            revs[ControlGroup.EXPOSURE.ordinal]++
+            origins[ControlGroup.EXPOSURE.ordinal] = ControlOrigin.PHONE
+            changed.signalAll()
+            snapshot = stateLocked()
+            notify = listeners.toList()
+        }
+        notify.forEach { it(snapshot) }
+    }
 
     // Update the phone's quantized orientation (0, 90, 180 or 270); wakes /v1/changes and notifies listeners on change.
     fun setOrientation(degrees: Int) {
@@ -345,6 +363,15 @@ class PhoneControls(
                 target.setExposure(iso, ns)
                 bump(ControlGroup.EXPOSURE)
                 ControlResult(ok = true)
+            }
+            // Phone only, so the wire has no new action: A off for exposure, keeping what auto had without a brightness jump
+            "exposure_hold" -> {
+                if (origin != ControlOrigin.PHONE) return err("unknown action 'exposure_hold'")
+                when (target.holdExposure()) {
+                    ExposureHold.FAILED -> err("no_measurement")
+                    ExposureHold.DONE -> { bump(ControlGroup.EXPOSURE); ControlResult(ok = true) }
+                    ExposureHold.PENDING -> ControlResult(ok = true)
+                }
             }
             "iso" -> {
                 val cam = snap.camera ?: return err("camera not ready")

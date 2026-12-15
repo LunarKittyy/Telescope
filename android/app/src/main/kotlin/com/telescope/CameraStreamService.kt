@@ -934,6 +934,7 @@ class CameraStreamService : Service() {
             onCodecFailed  = { server?.closeH264Clients() },
         )
         controller = ctrl
+        ctrl.onExposureHandoff = { if (controller === ctrl) phoneControls?.exposureSettled() }
         controllerGate.begin(ctrl)
         // Before the first open: the video request that follows then finds the codec it wants and doesn't reopen the camera
         intent?.getStringExtra(EXTRA_CODEC)?.takeIf { it == H264Stream.CODEC_H264 && h264Available }?.let { ctrl.presetCodec(it) }
@@ -1320,6 +1321,7 @@ class CameraStreamService : Service() {
             requireCtrl().setWbKelvin(kelvin, tint, RggbChannelVector(gains[0], gains[1], gains[2], gains[3]))
         }
         override fun holdWb(): Boolean = requireCtrl().holdWb()
+        override fun holdExposure(): ExposureHold = requireCtrl().holdExposure()
         override fun setAwbLock(on: Boolean) { requireCtrl().setAwbLock(on) }
         override fun setFocusMode(mode: String) { requireCtrl().setFocusMode(mode) }
         override fun setFocusDistance(diopters: Float) { requireCtrl().setFocusDistance(diopters) }

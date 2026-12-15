@@ -131,6 +131,9 @@ class CameraSessionController(
     @Volatile private var currentIso:       Int?  = null  // null = auto AE
     @Volatile private var currentShutterNs: Long? = null  // null = auto AE
     @Volatile private var currentAeLock:    Boolean = false
+    private val aeHandoff = AeHandoff()
+    // Told on the camera thread when an AE handoff from holdExposure has put its manual exposure in
+    @Volatile var onExposureHandoff: (() -> Unit)? = null
     @Volatile private var currentAwbLock:   Boolean = false
     @Volatile private var currentAfLock:    Boolean = false
     @Volatile private var currentOis:       Boolean = true
@@ -568,20 +571,59 @@ class CameraSessionController(
     private fun manualExposure(cam: CameraEntry?): Boolean =
         currentIso != null && currentShutterNs != null && cam?.supportsManualSensor == true
 
-    fun setIso(iso: Int)                    { currentAeLock = false; currentIso = iso;                 post { applyExposure() } }
-    fun setShutter(ns: Long)                { currentAeLock = false; currentShutterNs = ns;            post { applyExposure() } }
-    fun setExposure(iso: Int, ns: Long)     { currentAeLock = false; currentIso = iso; currentShutterNs = ns; post { applyExposure() } }
-    fun setAuto()                           { currentAeLock = false; currentIso = null; currentShutterNs = null; post { applyExposure() } }
+    // Each of these ends an AE handoff in progress in the same step, so a frame can't settle over the new setting
+    fun setIso(iso: Int)                    { aeHandoff.override { currentAeLock = false; currentIso = iso };                 post { applyExposure() } }
+    fun setShutter(ns: Long)                { aeHandoff.override { currentAeLock = false; currentShutterNs = ns };            post { applyExposure() } }
+    fun setExposure(iso: Int, ns: Long)     { aeHandoff.override { currentAeLock = false; currentIso = iso; currentShutterNs = ns }; post { applyExposure() } }
+    fun setAuto()                           { aeHandoff.override { currentAeLock = false; currentIso = null; currentShutterNs = null }; post { applyExposure() } }
     fun setAeLock(on: Boolean) {
         val cam = getCurrentCamera()
-        if (on && cam?.supportsAeLock == true) {
-            currentIso = null
-            currentShutterNs = null
-            currentAeLock = true
-        } else {
-            currentAeLock = false
+        aeHandoff.override {
+            if (on && cam?.supportsAeLock == true) {
+                currentIso = null
+                currentShutterNs = null
+                currentAeLock = true
+            } else {
+                currentAeLock = false
+            }
         }
         post { applyExposure() }
+    }
+
+    // A off for exposure without a jump: AE locks, and the manual pair comes from the first frame that reports it locked (see AeHandoff).
+    // PENDING answers before that; onExposureHandoff says when the pair is in. A lens with no AE lock takes the current frame's pair at once.
+    fun holdExposure(): ExposureHold {
+        val cam = getCurrentCamera()
+        val frame = frameExposure
+        val iso = frame?.iso
+        val ns = frame?.shutterNs
+        if (cam == null || !cam.supportsManualSensor || iso == null || ns == null) return ExposureHold.FAILED
+        if (!cam.supportsAeLock) {
+            setExposure(CameraRequestSelection.fitIso(iso, cam) ?: iso, CameraRequestSelection.fitShutter(ns, cam) ?: ns)
+            return ExposureHold.DONE
+        }
+        val id = aeHandoff.begin(android.os.SystemClock.elapsedRealtime()) ?: return ExposureHold.PENDING
+        post { applyExposure() }
+        handler?.postDelayed({
+            if (stopped) return@postDelayed
+            val last = frameExposure
+            if (aeHandoff.onTimeout(id, last?.iso, last?.shutterNs, ::settleHandoff)) handoffEnded()
+        }, AeHandoff.TIMEOUT_MS)
+        return ExposureHold.PENDING
+    }
+
+    // Runs inside AeHandoff's step: the pair becomes the manual exposure and the lock is let go with it
+    private fun settleHandoff(iso: Int, ns: Long) {
+        val cam = getCurrentCamera()
+        currentIso = cam?.let { CameraRequestSelection.fitIso(iso, it) } ?: iso
+        currentShutterNs = cam?.let { CameraRequestSelection.fitShutter(ns, it) } ?: ns
+        currentAeLock = false
+    }
+
+    // One request carries the manual exposure and no AE lock, then the phone's controls hear of it
+    private fun handoffEnded() {
+        applyExposure()
+        onExposureHandoff?.invoke()
     }
     fun setOis(on: Boolean)                 { currentOis = on;                  post { applyExposure() } }
     private fun clearManualWb() {
@@ -887,8 +929,11 @@ class CameraSessionController(
         wantedLens = entry
         // Drop unsupported controls and old lens measurements synchronously so state and subsequent controls see them immediately.
         if (!entry.supportsFlash) currentTorch = false
-        if (!entry.supportsManualSensor) { currentIso = null; currentShutterNs = null }
-        if (!entry.supportsAeLock) currentAeLock = false
+        // The frame pair a handoff waits for belongs to the old lens
+        aeHandoff.override {
+            if (!entry.supportsManualSensor) { currentIso = null; currentShutterNs = null }
+            if (!entry.supportsAeLock) currentAeLock = false
+        }
         if (!entry.supportsManualWB) clearManualWb()
         if (!entry.supportsAwbLock) currentAwbLock = false
         if (!entry.supportsManualFocus && currentFocusMode == "manual") currentFocusMode = "continuous"
@@ -1559,7 +1604,7 @@ class CameraSessionController(
             } else {
                 setControl(this, CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
                 if (cam?.supportsAeLock == true) {
-                    setControl(this, CaptureRequest.CONTROL_AE_LOCK, currentAeLock)
+                    setControl(this, CaptureRequest.CONTROL_AE_LOCK, currentAeLock || aeHandoff.waiting)
                 }
             }
 
@@ -1811,6 +1856,14 @@ class CameraSessionController(
                 if (gains != null) lastMeasuredGains = gains
                 if (ccm != null && gains != null) lastMeasuredWb = MeasuredWb(gains, ccm)
                 frameExposure = FrameExposure(result.get(CaptureResult.SENSOR_SENSITIVITY), result.get(CaptureResult.SENSOR_EXPOSURE_TIME))
+                if (aeHandoff.waiting) {
+                    val locked = ae == CaptureResult.CONTROL_AE_STATE_LOCKED && request.get(CaptureRequest.CONTROL_AE_LOCK) == true
+                    val settled = aeHandoff.onFrame(
+                        android.os.SystemClock.elapsedRealtime(), locked,
+                        result.get(CaptureResult.SENSOR_SENSITIVITY), result.get(CaptureResult.SENSOR_EXPOSURE_TIME), ::settleHandoff,
+                    )
+                    if (settled) handoffEnded()
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
                     activeLens = result.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID)
                 // Only once the lens has settled, so the desktop's mark doesn't jump about while autofocus hunts

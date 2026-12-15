@@ -45,6 +45,42 @@ class PhoneCameraControlsTest {
     }
 
     @Test
+    fun `auto off waits for the camera's locked pair and then tells the listeners`() {
+        val (target, controls, cc) = make()
+        target.holdPending = true
+        target.frameIso = 640
+        target.frameShutterNs = 12_500_000L
+        val heard = Heard()
+        cc.addListener(heard)
+
+        cc.setAuto(CameraControl.ISO, false)
+
+        // Nothing changed yet: no half-way state, no change heard
+        assertNull(target.iso)
+        assertEquals(0, controls.state().revs[ControlGroup.EXPOSURE])
+        assertTrue(heard.calls.isEmpty())
+
+        // The locked frame's pair differs from the frame the tap saw
+        target.settleHold(660, 12_000_000L)
+        controls.exposureSettled()
+
+        assertEquals(660, target.iso)
+        assertEquals(12_000_000L, target.shutterNs)
+        assertEquals(1, controls.state().revs[ControlGroup.EXPOSURE])
+        assertEquals(ControlOrigin.PHONE, controls.state().origin[ControlGroup.EXPOSURE])
+        assertEquals(listOf(ControlGroup.EXPOSURE to ControlOrigin.PHONE), heard.calls)
+        assertFalse(cc.reading(CameraControl.ISO).auto)
+    }
+
+    @Test
+    fun `the computer can't start an exposure hold`() {
+        val (target, controls, _) = make()
+        val r = controls.handleHttp(mapOf("action" to "exposure_hold"))
+        assertFalse(r.ok)
+        assertEquals(0, target.holds)
+    }
+
+    @Test
     fun `a ruler value keeps the other half of exposure from the frame`() {
         val (target, _, cc) = make()
         target.frameIso = 400

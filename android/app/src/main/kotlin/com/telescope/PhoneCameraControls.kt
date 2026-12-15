@@ -67,7 +67,7 @@ class PhoneCameraControls(
                     // One half set alone is no manual exposure but stays until auto clears it
                     if (held || s.iso != null || s.shutterNs != null) controls.apply("auto")
                 } else if (!held) {
-                    if (cam.supportsManualSensor) freezeExposure(s) else if (cam.supportsAeLock) controls.apply("ae_lock", mapOf("value" to "1"))
+                    if (cam.supportsManualSensor) freezeExposure() else if (cam.supportsAeLock) controls.apply("ae_lock", mapOf("value" to "1"))
                 }
             }
             CameraControl.WB -> {
@@ -174,10 +174,9 @@ class PhoneCameraControls(
 
     // Freezing: A off keeps what auto had
 
-    private fun freezeExposure(s: PhoneControlState) {
-        val iso = s.frameIso ?: return
-        val ns = s.frameShutterNs ?: return
-        controls.apply("exposure", mapOf("iso" to iso.toString(), "shutter" to ns.toString()))
+    // The camera locks AE and takes ISO and shutter from one locked frame, so the picture doesn't jump; the change lands a few frames later
+    private fun freezeExposure() {
+        controls.apply("exposure_hold")
     }
 
     // The distance goes first: it only counts once the mode is manual, and the lens then moves straight to it

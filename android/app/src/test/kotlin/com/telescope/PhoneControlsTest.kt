@@ -592,6 +592,22 @@ internal class FakeTarget(private val list: List<CameraEntry>, initial: CameraEn
         awbLock = false; wbMode = PhoneControls.WB_MODE_KELVIN; wbKelvin = kelvin; wbTint = tint; wbGains = gains
     }
 
+    // A camera that takes a few frames to hand off: the pair lands only when settleHold runs
+    var holdPending = false
+    var holds = 0
+        private set
+
+    override fun holdExposure(): ExposureHold {
+        val i = frameIso ?: return ExposureHold.FAILED
+        val ns = frameShutterNs ?: return ExposureHold.FAILED
+        holds++
+        if (holdPending) return ExposureHold.PENDING
+        setExposure(i, ns)
+        return ExposureHold.DONE
+    }
+
+    fun settleHold(iso: Int, ns: Long) { setExposure(iso, ns) }
+
     override fun holdWb(): Boolean {
         if (!hasMeasurement) return false
         awbLock = false; wbMode = PhoneControls.WB_MODE_HOLD; wbKelvin = null; wbTint = null
