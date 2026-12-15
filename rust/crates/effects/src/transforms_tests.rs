@@ -893,3 +893,72 @@ fn switching_to_off_turns_the_picture_back_and_a_new_stream_starts_afresh() {
     r.held(held(180));
     assert_eq!(r.turn(), None, "held that way when it started");
 }
+
+// ── What the phone framed and what is saved ──
+
+#[test]
+fn a_pan_after_a_phone_zoom_saves_the_pan_and_not_the_zoom() {
+    let mut r = Rig::new();
+    r.plugin.on_stream_start(&mut r.host, &stream());
+    r.event(Event::ViewAdopted { zoom: 2.5, pan_x: 0.4, pan_y: -0.2 });
+    assert_eq!(r.plugin.zoom(), 2.5, "the card shows the phone's zoom");
+    assert_eq!(r.plugin.get_config()["zoom"], 1.0, "which isn't what is saved");
+    r.plugin.on_pan_pad(&mut r.host, 0.6, 0.1);
+    let saved = r.plugin.get_config();
+    assert_eq!(saved["zoom"], 1.0, "panning didn't make the phone's zoom the person's: {saved}");
+    assert_eq!(saved["pan_x"], 0.6);
+}
+
+#[test]
+fn a_zoom_after_a_phone_zoom_saves_the_zoom_and_keeps_the_saved_pan() {
+    let mut r = Rig::new();
+    r.plugin.on_stream_start(&mut r.host, &stream());
+    r.event(Event::ViewAdopted { zoom: 2.5, pan_x: 0.4, pan_y: -0.2 });
+    r.ui("zoom-moved", vec![json!(3.0)]);
+    let saved = r.plugin.get_config();
+    assert_eq!(saved["zoom"], 3.0);
+    assert_eq!(saved["pan_x"], 0.0, "the pan the phone made isn't the person's: {saved}");
+}
+
+#[test]
+fn a_stop_gives_back_the_persons_zoom_even_after_a_pan() {
+    let mut r = Rig::new();
+    r.plugin.on_stream_start(&mut r.host, &stream());
+    r.event(Event::ViewAdopted { zoom: 2.5, pan_x: 0.4, pan_y: -0.2 });
+    r.plugin.on_pan_pad(&mut r.host, 0.6, 0.1);
+    r.plugin.on_stream_stop(&mut r.host);
+    assert_eq!(r.plugin.zoom(), 1.0);
+}
+
+// ── A tile round trip with the phone upside down ──
+
+#[test]
+fn back_on_a_tile_the_phone_still_held_upside_down_keeps_its_turn() {
+    let mut r = Rig::new();
+    r.plugin.on_stream_start(&mut r.host, &stream());
+    r.held(held(0));
+    r.held(held(180));
+    assert_eq!(r.turn(), Some(180));
+    r.plugin.on_focus_lost(&mut r.host);
+    r.plugin.on_focus_gained(&mut r.host, &stream());
+    assert_eq!(r.turn(), Some(180), "the correction stays through the round trip");
+    // The state that comes in for the stream says the same, and the picture stays
+    r.held(held(180));
+    assert_eq!(r.turn(), Some(180));
+    // A phone turned back while it was behind is followed from the way it started
+    r.held(held(0));
+    assert_eq!(r.turn(), None);
+}
+
+#[test]
+fn a_stream_that_started_again_is_read_afresh_on_its_tile() {
+    let mut r = Rig::new();
+    r.plugin.on_stream_start(&mut r.host, &stream());
+    r.held(held(0));
+    r.held(held(180));
+    r.plugin.on_focus_lost(&mut r.host);
+    r.plugin.on_focus_gained(&mut r.host, &StreamInfo { session: 9, ..stream() });
+    assert_eq!(r.turn(), None);
+    r.held(held(180));
+    assert_eq!(r.turn(), None, "held that way when it started");
+}

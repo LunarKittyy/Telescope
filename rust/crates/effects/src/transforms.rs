@@ -130,8 +130,10 @@ pub struct TransformsPlugin {
     status: ViewStatus,
     /// What moves zoom and pan instead of this card ("" = nobody).
     taken_by: String,
-    /// The zoom and pan the person set (steps, zoom, pan, pan steps), while what the card shows is the phone's own: that is what gets saved.
-    person_framing: Option<(i32, f64, f64, f64, [i32; 2])>,
+    /// The zoom (steps, zoom) and the pan (x, y, steps) the person set, while what the card shows is the phone's own: that is what gets saved.
+    /// Each stays until the person moves that one.
+    person_zoom: Option<(i32, f64)>,
+    person_pan: Option<(f64, f64, [i32; 2])>,
     /// The tooltip's first line: where the zoom happens (from the last split).
     zoom_where: String,
     /// The lens a multi-lens camera streams from right now, as the lens picker names it.
@@ -146,6 +148,8 @@ pub struct TransformsPlugin {
     /// StreamInfo::session of that stream.
     session: Option<u64>,
     behind: StreamsBehind<(String, String, String)>,
+    /// How each stream the panels moved away from was held when it started and when last heard, for coming back to it.
+    held_behind: StreamsBehind<(Option<i32>, Option<i32>)>,
     /// A preview drag's pan before the centre snap (see view_dragged).
     raw_pan: Option<(f64, f64)>,
     /// The scroll wheel's zoom, finer than the slider's 0.01 steps (trackpads).
@@ -186,7 +190,8 @@ impl TransformsPlugin {
             lens_steps: 0,
             status: ViewStatus::default(),
             taken_by: String::new(),
-            person_framing: None,
+            person_zoom: None,
+            person_pan: None,
             zoom_where: String::new(),
             live_lens: String::new(),
             default_lens: String::new(),
@@ -195,6 +200,7 @@ impl TransformsPlugin {
             stream: None,
             session: None,
             behind: StreamsBehind::default(),
+            held_behind: StreamsBehind::default(),
             raw_pan: None,
             wheel_zoom: 1.0,
             paired: Paired::default(),
@@ -472,6 +478,11 @@ impl TransformsPlugin {
 
     /// The zoom slider moved to this many hundredths (the slider holds it between 1x and Max zoom).
     fn on_zoom_changed(&mut self, host: &mut dyn Host, steps: i32) {
+        self.zoom_to(host, steps, false);
+    }
+
+    /// The zoom moved; `with_pan` when the pan was set along with it (a scroll keeps the point under the mouse).
+    fn zoom_to(&mut self, host: &mut dyn Host, steps: i32, with_pan: bool) {
         let steps = steps.clamp(100, self.max_zoom_steps.max(100));
         self.zoom_steps = steps;
         self.zoom = steps as f64 / 100.0;
@@ -479,7 +490,7 @@ impl TransformsPlugin {
             self.pan_x = 0.0;
             self.pan_y = 0.0;
         }
-        self.framing_changed(host, false);
+        self.framing_changed(host, false, true, with_pan || self.zoom <= 1.0);
     }
 
     fn on_stretch_changed(&mut self, host: &mut dyn Host) {
@@ -500,7 +511,7 @@ impl TransformsPlugin {
     fn on_pan_changed(&mut self, host: &mut dyn Host) {
         self.pan_x = self.pan_steps[0] as f64 / PAN_STEPS;
         self.pan_y = self.pan_steps[1] as f64 / PAN_STEPS;
-        self.framing_changed(host, false);
+        self.framing_changed(host, false, false, true);
     }
 
     /// The sliders follow a pan: whole steps towards zero, as int() does.
@@ -519,9 +530,15 @@ impl TransformsPlugin {
         self.on_pan_pad(host, pan_for(cx, self.zoom), pan_for(cy, self.zoom));
     }
 
-    /// Zoom or pan changed: the sliders follow and the window's view moves (the phone hears, the lens boxes move).
-    fn framing_changed(&mut self, host: &mut dyn Host, keep_raw: bool) {
-        self.person_framing = None;
+    /// Zoom or pan changed (`zoom` and `pan` say which the person moved): the sliders follow and the window's view moves (the phone hears,
+    /// the lens boxes move). What the person didn't move stays what is saved, even where the phone's own framing is shown.
+    fn framing_changed(&mut self, host: &mut dyn Host, keep_raw: bool, zoom: bool, pan: bool) {
+        if zoom {
+            self.person_zoom = None;
+        }
+        if pan {
+            self.person_pan = None;
+        }
         if !keep_raw {
             // moved some other way: a drag starts from where the picture is
             self.raw_pan = None;
@@ -538,7 +555,8 @@ impl TransformsPlugin {
     }
 
     fn reset_all(&mut self, host: &mut dyn Host) {
-        self.person_framing = None;
+        self.person_zoom = None;
+        self.person_pan = None;
         self.flip_h = false;
         self.flip_v = false;
         self.rotation = None;
@@ -576,7 +594,7 @@ impl TransformsPlugin {
         let off_centre = (self.zoom - 1.0) / 2.0;
         self.pan_x = if raw_x.abs() * off_centre <= PAN_SNAP { 0.0 } else { raw_x };
         self.pan_y = if raw_y.abs() * off_centre <= PAN_SNAP { 0.0 } else { raw_y };
-        self.framing_changed(host, true);
+        self.framing_changed(host, true, false, true);
         self.raw_pan = Some((raw_x, raw_y));
     }
 
@@ -605,7 +623,7 @@ impl TransformsPlugin {
         self.pan_x = pan_for(px - (px - x0) / w * size + size / 2.0, zoom);
         self.pan_y = pan_for(py - (py - y0) / h * size + size / 2.0, zoom);
         // the zoom path does the rest, with the pan set above
-        self.on_zoom_changed(host, new);
+        self.zoom_to(host, new, true);
     }
 
     fn view_status(&mut self, host: &mut dyn Host, status: &Value) {
@@ -640,9 +658,8 @@ impl TransformsPlugin {
 
     /// The phone was zoomed on the phone: the card shows where the framing is now, and what gets saved stays what the person set.
     fn view_adopted(&mut self, host: &mut dyn Host, zoom: f64, pan_x: f64, pan_y: f64) {
-        if self.person_framing.is_none() {
-            self.person_framing = Some((self.zoom_steps, self.zoom, self.pan_x, self.pan_y, self.pan_steps));
-        }
+        self.person_zoom.get_or_insert((self.zoom_steps, self.zoom));
+        self.person_pan.get_or_insert((self.pan_x, self.pan_y, self.pan_steps));
         self.zoom_steps = ((zoom * 100.0).round() as i32).clamp(100, self.max_zoom_steps.max(100));
         self.zoom = self.zoom_steps as f64 / 100.0;
         (self.pan_x, self.pan_y) = if self.zoom > 1.0 { (pan_x, pan_y) } else { (0.0, 0.0) };
@@ -897,7 +914,14 @@ impl Plugin for TransformsPlugin {
     }
 
     fn on_focus_gained(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
-        self.forget_held(host);
+        // A stream that kept going is still held the way it was: its picture keeps the turn it had, without turning back and forth on the way
+        match self.held_behind.take(host, stream.session) {
+            Some((start, now)) => {
+                (self.held_at_start, self.held_now) = (start, now);
+                self.follow_held(host);
+            }
+            None => self.forget_held(host),
+        }
         self.stream = Some(stream.url.clone());
         self.session = Some(stream.session);
         self.show_map_aspect(host);
@@ -912,16 +936,27 @@ impl Plugin for TransformsPlugin {
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
         self.forget_held(host);
         self.behind.drop_shown(host);
+        self.held_behind.drop_shown(host);
         self.leave_stream(host);
         // The framing the phone made on its own was that stream's: the person's own is back
-        if let Some((steps, zoom, pan_x, pan_y, pan_steps)) = self.person_framing.take() {
-            (self.zoom_steps, self.zoom, self.pan_x, self.pan_y, self.pan_steps) = (steps, zoom, pan_x, pan_y, pan_steps);
+        let (zoom, pan) = (self.person_zoom.take(), self.person_pan.take());
+        if zoom.is_some() || pan.is_some() {
+            if let Some((steps, zoom)) = zoom {
+                (self.zoom_steps, self.zoom) = (steps, zoom);
+            }
+            if let Some((pan_x, pan_y, pan_steps)) = pan {
+                (self.pan_x, self.pan_y, self.pan_steps) = (pan_x, pan_y, pan_steps);
+            }
+            if self.zoom <= 1.0 {
+                (self.pan_x, self.pan_y, self.pan_steps) = (0.0, 0.0, [0, 0]);
+            }
             host.set_view(self.manual_view());
             self.show_all_framing(host);
         }
     }
 
     fn on_focus_lost(&mut self, host: &mut dyn Host) {
+        self.held_behind.keep(host, self.session, (self.held_at_start, self.held_now));
         self.forget_held(host);
         let kept = (self.live_lens.clone(), self.default_lens.clone(), self.tele_lens.clone());
         self.behind.keep(host, self.session, kept);
@@ -964,10 +999,9 @@ impl Plugin for TransformsPlugin {
     }
 
     fn get_config(&self) -> Value {
-        let (zoom_steps, pan_x, pan_y, stretch) = match self.person_framing {
-            Some((steps, _, x, y, _)) => (steps, x, y, self.stretch_steps),
-            None => (self.zoom_steps, self.pan_x, self.pan_y, self.stretch_steps),
-        };
+        let zoom_steps = self.person_zoom.map_or(self.zoom_steps, |(steps, _)| steps);
+        let (pan_x, pan_y) = self.person_pan.map_or((self.pan_x, self.pan_y), |(x, y, _)| (x, y));
+        let stretch = self.stretch_steps;
         let mut cfg = json!({
             "flip_h": self.flip_h,
             "flip_v": self.flip_v,
@@ -1031,7 +1065,8 @@ impl Plugin for TransformsPlugin {
         self.stretch_y = self.stretch_steps[1] as f64 / 100.0;
         self.lens_steps = (number_in(cfg.get("distortion"), 0.0, LENS_RANGE.0 as f64 / 100.0, LENS_RANGE.1 as f64 / 100.0) * 100.0).round_ties_even() as i32;
         self.pending_view = true;
-        self.person_framing = None;
+        self.person_zoom = None;
+        self.person_pan = None;
         Ok(())
     }
 
