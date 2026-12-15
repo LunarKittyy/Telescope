@@ -764,9 +764,13 @@ class CameraStreamService : Service() {
     }
 
     // sized: told (on the camera thread) the lens and stream size whenever the preview's session is set up; it may answer with
-    // a surface to use instead of [surface]
-    fun attachPreviewSurface(surface: Surface, sized: ((String, android.util.Size) -> Surface?)? = null) {
-        controller?.attachPreviewSurface(surface, sized)
+    // a surface to use instead of [surface]; refused: the session wouldn't take that one and used [surface] instead
+    fun attachPreviewSurface(
+        surface: Surface,
+        sized: ((String, android.util.Size) -> Surface?)? = null,
+        refused: (() -> Unit)? = null,
+    ) {
+        controller?.attachPreviewSurface(surface, sized, refused)
     }
 
     fun detachPreviewSurface(onDetached: (() -> Unit)? = null) {
@@ -1161,16 +1165,18 @@ class CameraStreamService : Service() {
     }
 
     private fun buildCamerasJson(): String {
-        val snap = controller?.snapshot()
+        // Values and revisions from the same moment, or the computer adopts old values under a new revision
+        val pc = phoneControls
+        val (snap, changes) = if (pc != null) pc.consistent { controller?.snapshot() to pc.changesSnapshot() }
+            else controller?.snapshot() to null
         val cams = staticCapabilities().map { it.copy(current = it.id == snap?.currentCamera?.id, stills = stillCaps[it.id]?.capability()) }
         val (battLevel, battCharging, battTempC) = getBatteryInfo()
         // The size the computer asked for, even while the heat streams a smaller one (heat_width), so it keeps its pick
         val liveSize = controller?.getAskedSize() ?: android.util.Size(streamWidth, streamHeight)
         val wifi = WifiLink.current(this)
-        val changes = phoneControls?.changesSnapshot()
         val state = V1State(
             cameras = cams,
-            auto = snap?.iso == null,
+            auto = snap?.let { !it.manualExposure } ?: true,
             iso = snap?.iso,
             shutter_ns = snap?.shutterNs,
             wb_manual = snap?.wbGains != null,

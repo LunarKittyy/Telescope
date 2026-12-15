@@ -103,7 +103,7 @@ internal class ZoomPill(context: Context, private val ink: Ink) : View(context) 
             }
             MotionEvent.ACTION_UP -> {
                 if (dragging) onDragEnd()
-                else {
+                else if (r.stops.isNotEmpty()) {
                     val i = ((event.x / ink.d - PAD) / STOP).toInt().coerceIn(0, r.stops.size - 1)
                     performClick()
                     onStop(r.stops[i].zoom)

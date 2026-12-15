@@ -295,7 +295,7 @@ class PhoneControlsTest {
 
         controls.setEnabled(false)
         controls.setOrientation(270)
-        controls.apply("ae_comp", mapOf("value" to "-2"))
+        controls.handleHttp(mapOf("action" to "ae_comp", "value" to "-2"))
 
         assertEquals(3, seen.size)
         assertFalse(seen[0].enabled)
@@ -306,6 +306,98 @@ class PhoneControlsTest {
         controls.removeListener(listener)
         controls.setOrientation(180)
         assertEquals(3, seen.size)
+    }
+
+    @Test
+    fun `phone commands are refused while the controls are disabled, the computer's are not`() {
+        val (target, controls) = makeControls()
+        controls.setEnabled(false)
+
+        val refused = controls.apply("ae_comp", mapOf("value" to "3"))
+        assertFalse(refused.ok)
+        assertEquals(0, target.aeComp)
+        assertEquals(0, controls.state().revs[ControlGroup.EXPOSURE])
+
+        assertTrue(controls.handleHttp(mapOf("action" to "ae_comp", "value" to "3")).ok)
+        assertEquals(3, target.aeComp)
+
+        controls.setEnabled(true)
+        assertTrue(controls.apply("ae_comp", mapOf("value" to "4")).ok)
+        assertEquals(4, target.aeComp)
+    }
+
+    @Test
+    fun `iso alone leaves auto exposure on until the shutter is set too`() {
+        val (target, controls) = makeControls()
+        val cc = PhoneCameraControls(controls, { listOf(backFull) })
+
+        assertTrue(controls.apply("iso", mapOf("value" to "800")).ok)
+        assertTrue(controls.state().autoExposure)
+        assertFalse(controls.state().manualExposure)
+        assertTrue(cc.reading(CameraControl.ISO).auto)
+        assertTrue(cc.reading(CameraControl.EV).enabled)
+        // The ruler follows the frame, not the half that was typed in
+        assertEquals(200.0, cc.reading(CameraControl.ISO).value)
+
+        assertTrue(controls.apply("shutter", mapOf("value" to "10000000")).ok)
+        assertFalse(controls.state().autoExposure)
+        assertEquals(800.0, cc.reading(CameraControl.ISO).value)
+        assertFalse(cc.reading(CameraControl.EV).enabled)
+
+        // Auto clears a half that was left too
+        controls.apply("auto")
+        controls.apply("iso", mapOf("value" to "400"))
+        cc.setAuto(CameraControl.ISO, true)
+        assertNull(target.iso)
+    }
+
+    @Test
+    fun `a lens without manual exposure never reports it manual`() {
+        val (_, controls) = makeControls(limitedWithLocks)
+        controls.apply("exposure", mapOf("iso" to "400", "shutter" to "10000000"))
+        assertTrue(controls.state().autoExposure)
+    }
+
+    @Test
+    fun `state and revisions read inside consistent come from the same moment`() {
+        val (_, controls) = makeControls()
+        val racer = Thread { controls.handleHttp(mapOf("action" to "ae_comp", "value" to "5")) }
+        val seen = controls.consistent {
+            val before = controls.state().aeComp to controls.changesSnapshot().revs["exposure"]
+            racer.start()
+            Thread.sleep(150)
+            val after = controls.state().aeComp to controls.changesSnapshot().revs["exposure"]
+            assertEquals(before, after)
+            after
+        }
+        racer.join(2_000)
+        assertEquals(0 to 0, seen)
+        assertEquals(5, controls.state().aeComp)
+        assertEquals(1, controls.state().revs[ControlGroup.EXPOSURE])
+    }
+
+    @Test
+    fun `a transaction holds off the computer and tells listeners once`() {
+        val (target, controls) = makeControls()
+        val heard = mutableListOf<PhoneControlState>()
+        controls.addListener { heard += it }
+        val racer = Thread { controls.handleHttp(mapOf("action" to "camera", "id" to "1")) }
+
+        controls.transaction {
+            controls.apply("camera", mapOf("id" to "2"))
+            racer.start()
+            Thread.sleep(150)
+            // The computer's lens switch waits: this gesture's zoom lands on the lens it chose
+            assertEquals("2", controls.state().camera?.id)
+            controls.apply("zoom", mapOf("ratio" to "2", "crop" to "1", "x" to "0.5", "y" to "0.5"))
+            assertEquals(0, heard.size)
+        }
+        racer.join(2_000)
+
+        assertEquals(2f, target.zoom.ratio)
+        assertEquals("1", target.camera?.id)
+        assertEquals(2, heard.size)
+        assertTrue(heard.any { it.revs[ControlGroup.ZOOM] == 1 && it.revs[ControlGroup.LENS] == 1 && it.camera?.id == "2" })
     }
 
     @Test

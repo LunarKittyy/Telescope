@@ -18,17 +18,17 @@ class PhoneCameraControls(
     override fun reading(control: CameraControl): ControlReading {
         val s = controls.state()
         val cam = s.camera ?: return ControlReading(auto = true, value = Double.NaN, min = 0.0, max = 1.0, manual = false, enabled = false)
-        val manualExposure = s.iso != null || s.shutterNs != null
+        val manualExposure = s.manualExposure
         return when (control) {
             CameraControl.EV -> {
                 val step = evStep(cam)
                 ControlReading(s.aeComp == 0, s.aeComp * step, cam.aeCompMin * step, cam.aeCompMax * step,
                     enabled = !manualExposure && !s.aeLock, step = step)
             }
-            CameraControl.ISO -> ControlReading(!manualExposure && !s.aeLock, (s.iso ?: s.frameIso)?.toDouble() ?: Double.NaN,
+            CameraControl.ISO -> ControlReading(!manualExposure && !s.aeLock, (if (manualExposure) s.iso else s.frameIso)?.toDouble() ?: Double.NaN,
                 cam.isoMin.toDouble(), cam.isoMax.toDouble(), manual = cam.supportsManualSensor)
             CameraControl.SHUTTER -> ControlReading(!manualExposure && !s.aeLock,
-                (s.shutterNs ?: s.frameShutterNs)?.let { it / NS } ?: Double.NaN,
+                (if (manualExposure) s.shutterNs else s.frameShutterNs)?.let { it / NS } ?: Double.NaN,
                 cam.shutterMinNs / NS, minOf(cam.shutterMaxNs / NS, SHUTTER_CAP_S), manual = cam.supportsManualSensor)
             CameraControl.WB -> ControlReading(s.wbMode == PhoneControls.WB_MODE_AUTO && !s.awbLock,
                 if (s.wbMode == PhoneControls.WB_MODE_KELVIN && s.wbKelvin != null) s.wbKelvin.toDouble() else liveKelvin() ?: Double.NaN,
@@ -45,19 +45,27 @@ class PhoneCameraControls(
         val s = controls.state()
         val family = LensZoom.family(cameras(), s.camera)
         if (family != null) return LensZoom.reading(family, s.camera, s.zoom)
-        val max = s.camera?.let { it.zoomRatioMax * it.cropZoomMax }?.coerceIn(1f, LensZoom.MAX_RATIO) ?: 1f
-        return ZoomReading((s.zoom.ratio * s.zoom.crop).coerceIn(1f, max), 1f, max, emptyList())
+        // No known focal lengths to place lenses by: one stop at the lens's own picture, which the arc then zooms from
+        val max = s.camera?.let { LensZoom.maxResidual(it) }?.coerceIn(1f, LensZoom.MAX_RATIO) ?: 1f
+        return ZoomReading((s.zoom.ratio * s.zoom.crop).coerceIn(1f, max), 1f, max, listOf(LensStop(1f, 0)))
     }
 
-    override fun setAuto(control: CameraControl, auto: Boolean) {
+    // Each gesture reads the state and commits what it derives in one step, so the computer can't change the lens or mode in between
+    override fun setAuto(control: CameraControl, auto: Boolean) = controls.transaction { setAutoNow(control, auto) }
+    override fun set(control: CameraControl, value: Double) = controls.transaction { setNow(control, value) }
+    override fun setZoom(ratio: Float) = controls.transaction { setZoomNow(ratio) }
+    override fun focusAt(x: Float, y: Float): Boolean = controls.transaction { focusAtNow(x, y) }
+
+    private fun setAutoNow(control: CameraControl, auto: Boolean) {
         val s = controls.state()
         val cam = s.camera ?: return
         when (control) {
             CameraControl.EV -> if (auto && s.aeComp != 0) controls.apply("ae_comp", mapOf("value" to "0"))
             CameraControl.ISO, CameraControl.SHUTTER -> {
-                val held = s.iso != null || s.shutterNs != null || s.aeLock
+                val held = s.manualExposure || s.aeLock
                 if (auto) {
-                    if (held) controls.apply("auto")
+                    // One half set alone is no manual exposure but stays until auto clears it
+                    if (held || s.iso != null || s.shutterNs != null) controls.apply("auto")
                 } else if (!held) {
                     if (cam.supportsManualSensor) freezeExposure(s) else if (cam.supportsAeLock) controls.apply("ae_lock", mapOf("value" to "1"))
                 }
@@ -81,13 +89,13 @@ class PhoneCameraControls(
         }
     }
 
-    override fun set(control: CameraControl, value: Double) {
+    private fun setNow(control: CameraControl, value: Double) {
         if (value.isNaN()) return
         val s = controls.state()
         val cam = s.camera ?: return
         when (control) {
             CameraControl.EV -> {
-                if (s.iso != null || s.shutterNs != null || s.aeLock) return
+                if (s.manualExposure || s.aeLock) return
                 controls.apply("ae_comp", mapOf("value" to (value / evStep(cam)).roundToInt().toString()))
             }
             CameraControl.ISO -> if (cam.supportsManualSensor) {
@@ -105,11 +113,12 @@ class PhoneCameraControls(
         }
     }
 
-    override fun setZoom(ratio: Float) {
+    private fun setZoomNow(ratio: Float) {
         val s = controls.state()
         val family = LensZoom.family(cameras(), s.camera)
         if (family == null) {
-            sendZoom(ZoomRequest(ratio.coerceIn(1f, LensZoom.MAX_RATIO), 1f, 0.5f, 0.5f), s.zoom)
+            val cam = s.camera ?: return
+            sendZoom(LensZoom.request(cam, ratio.coerceIn(1f, LensZoom.MAX_RATIO), s.zoom), s.zoom)
             return
         }
         val plan = LensZoom.plan(family, ratio, s.zoom)
@@ -118,7 +127,7 @@ class PhoneCameraControls(
         sendZoom(plan.zoom, s.zoom)
     }
 
-    override fun focusAt(x: Float, y: Float): Boolean {
+    private fun focusAtNow(x: Float, y: Float): Boolean {
         val s = controls.state()
         if (s.focusMode == "manual" || s.afLock) return false
         return controls.apply("focus_point", mapOf("x" to x.toString(), "y" to y.toString(), "size" to FOCUS_SIZE.toString())).ok

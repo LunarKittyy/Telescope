@@ -49,7 +49,10 @@ data class PhoneControlState(
     val origin: Map<ControlGroup, ControlOrigin>,
     val orientation: Int,
     val enabled: Boolean,
-)
+) {
+    /** Exposure is by hand: both halves set on a lens that takes them. One half alone leaves AE running. */
+    val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
+}
 
 // Snapshot of camera control values needed by PhoneControls for side effects and UI state.
 data class TargetSnapshot(
@@ -70,7 +73,10 @@ data class TargetSnapshot(
     val afLock: Boolean,
     val hasMeterPoint: Boolean,
     val zoom: ZoomRequest,
-)
+) {
+    /** Same predicate the camera requests use: both halves set on a lens that takes them. */
+    val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
+}
 
 // Camera operations driven by PhoneControls; implemented by CameraStreamService and faked in unit tests.
 interface ControlTarget {
@@ -143,6 +149,9 @@ class PhoneControls(
     private var enabled = initialEnabled
     private var closed = false
     private val listeners = mutableSetOf<(PhoneControlState) -> Unit>()
+    // Inside transaction(): listeners hear the last change once, after it, not each step with the lock held
+    private var transactionDepth = 0
+    private var transactionSnapshot: PhoneControlState? = null
 
     // Apply a control as the phone, bumping revisions with origin "phone" and waking /v1/changes.
     fun apply(action: String, params: Map<String, String> = emptyMap()): ControlResult =
@@ -199,6 +208,30 @@ class PhoneControls(
     // Current revisions, origins and orientation for /v1/state and /v1/changes.
     fun changesSnapshot(): ChangesResult = lock.withLock { changesLocked() }
 
+    // One phone gesture as a single step: block reads state and applies several controls with no HTTP command in between.
+    fun <T> transaction(block: () -> T): T {
+        var snapshot: PhoneControlState? = null
+        var notify: List<(PhoneControlState) -> Unit> = emptyList()
+        val result = lock.withLock {
+            transactionDepth++
+            try {
+                block()
+            } finally {
+                transactionDepth--
+                if (transactionDepth == 0) {
+                    snapshot = transactionSnapshot
+                    transactionSnapshot = null
+                    notify = listeners.toList()
+                }
+            }
+        }
+        snapshot?.let { snap -> notify.forEach { it(snap) } }
+        return result
+    }
+
+    // Runs block with no control change in between, so values read inside it match the revisions read inside it.
+    fun <T> consistent(block: () -> T): T = lock.withLock(block)
+
     // Long poll for GET /v1/changes: answers immediately if revs or orientation differ, else holds up to timeoutMs.
     fun waitForChanges(
         query: String,
@@ -245,14 +278,20 @@ class PhoneControls(
                 bumped = true
             }
             val outcome = try {
-                applyLocked(params, origin, ::bump)
+                // The row greys out, but a tap or open ruler can still arrive: the computer's old version can't follow the phone
+                if (origin == ControlOrigin.PHONE && !enabled) err("controls_disabled")
+                else applyLocked(params, origin, ::bump)
             } catch (e: Exception) {
                 err(e.message ?: "exception")
             }
             if (bumped) {
                 changed.signalAll()
-                snapshot = stateLocked()
-                notify = listeners.toList()
+                if (transactionDepth > 0) {
+                    transactionSnapshot = stateLocked()
+                } else {
+                    snapshot = stateLocked()
+                    notify = listeners.toList()
+                }
             }
             outcome
         }
@@ -418,7 +457,7 @@ class PhoneControls(
                 val cam = snap.camera ?: return err("camera not ready")
                 if (!target.setFocusPoint(x, y, size)) return err("this lens can't focus on a point")
                 bump(ControlGroup.FOCUS)
-                if ((cam.maxAeRegions > 0 && snap.iso == null) || snap.hasMeterPoint) {
+                if ((cam.maxAeRegions > 0 && !snap.manualExposure) || snap.hasMeterPoint) {
                     bump(ControlGroup.EXPOSURE)
                 }
                 ControlResult(ok = true)
@@ -508,7 +547,7 @@ class PhoneControls(
         val snap = target.snapshot()
         return PhoneControlState(
             camera = snap.camera,
-            autoExposure = snap.iso == null,
+            autoExposure = !snap.manualExposure,
             iso = snap.iso,
             shutterNs = snap.shutterNs,
             frameIso = snap.frameIso,

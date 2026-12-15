@@ -29,7 +29,19 @@ object LensZoom {
     /** What to ask for: this lens with this zoom on it. */
     class Plan(val camera: CameraEntry, val zoom: ZoomRequest)
 
-    private fun reach(lens: Lens) = lens.base * lens.camera.zoomRatioMax.coerceAtLeast(1f) * lens.camera.cropZoomMax.coerceAtLeast(1f)
+    // Camera2 only crops inside the picture at a zoom ratio of 1 (a crop that shrinks both sides is dropped above it), so a lens
+    // reaches as far as its zoom ratio or its crop does, not the two together
+    private fun reach(lens: Lens) = lens.base * maxResidual(lens.camera)
+
+    /** How far [camera] zooms on its own picture: by ratio or, past that, by crop. */
+    fun maxResidual(camera: CameraEntry): Float = maxOf(camera.zoomRatioMax.coerceAtLeast(1f), camera.cropZoomMax.coerceAtLeast(1f))
+
+    /** The request for [residual] times the picture [camera] frames: by ratio while it reaches, a crop at ratio 1 past that. */
+    fun request(camera: CameraEntry, residual: Float, keep: ZoomRequest = ZoomRequest()): ZoomRequest {
+        val r = residual.coerceIn(1f, maxResidual(camera))
+        return if (r <= camera.zoomRatioMax.coerceAtLeast(1f) || r <= 1.001f) ZoomRequest(r, 1f, 0.5f, 0.5f)
+        else ZoomRequest(1f, r, keep.x, keep.y)
+    }
 
     /** The lenses on the side of [current] and their stops; null when that side has no known focal lengths (an external camera). */
     fun family(cameras: List<CameraEntry>, current: CameraEntry?): Family? {
@@ -74,10 +86,6 @@ object LensZoom {
     fun plan(family: Family, ratio: Float, keep: ZoomRequest = ZoomRequest()): Plan {
         val r = ratio.coerceIn(family.min, family.max)
         val lens = family.lenses.lastOrNull { it.base <= r * 1.001f } ?: family.lenses.first()
-        val residual = (r / lens.base).coerceAtLeast(1f)
-        val optical = residual.coerceAtMost(lens.camera.zoomRatioMax.coerceAtLeast(1f))
-        val crop = (residual / optical).coerceIn(1f, lens.camera.cropZoomMax.coerceAtLeast(1f))
-        return if (crop > 1.001f) Plan(lens.camera, ZoomRequest(optical, crop, keep.x, keep.y))
-        else Plan(lens.camera, ZoomRequest(optical, 1f, 0.5f, 0.5f))
+        return Plan(lens.camera, request(lens.camera, r / lens.base, keep))
     }
 }

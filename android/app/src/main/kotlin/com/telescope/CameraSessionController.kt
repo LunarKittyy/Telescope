@@ -62,7 +62,10 @@ data class CameraControlSnapshot(
     val afLock:            Boolean = false,
     val zoom:              ZoomRequest = ZoomRequest(),
     val hasMeterPoint:     Boolean = false,
-)
+) {
+    /** By hand only with both halves set on a lens that takes them; one half alone leaves AE running. */
+    val manualExposure: Boolean get() = iso != null && shutterNs != null && currentCamera?.supportsManualSensor == true
+}
 
 // Phone-side zoom, as the desktop splits it: a centred CONTROL_ZOOM_RATIO, then a 1/crop SCALER_CROP_REGION
 // around (x, y) in 0..1 of that view. Kept normalized, so it carries over a lens switch, clamped to the new lens.
@@ -95,6 +98,7 @@ class CameraSessionController(
         private const val REOPEN_TRIES = 8        // after the camera failed: up to about 4 s for it to come back
         private const val REOPEN_RETRY_MS = 500L
         private const val OPEN_SETTLE_MS = 5_000L  // how long stop() waits for an open to answer
+        private const val CLOSE_WAIT_MS = 1_000L  // how long a session rebuild waits for the old one to say it closed
         private const val ENCODER_CAP_CHECK_MS = 3_000L
         private const val COOL_DOWN_MS = 30_000L
         // False once this phone's encoder was caught ignoring KEY_MAX_FPS_TO_ENCODER; every step is checked until then
@@ -119,6 +123,8 @@ class CameraSessionController(
     // Told the lens and stream size each time a session is set up with the preview, so its buffer is the right size first.
     // It may answer with a surface to use in place of the one given; null keeps the given one.
     @Volatile private var previewSized: ((String, android.util.Size) -> Surface?)? = null
+    // Told when the session refused what previewSized gave (Preview's GL pass): Preview then lets it go and draws plain
+    @Volatile private var previewRefused: (() -> Unit)? = null
 
     private data class MeasuredWb(val gains: RggbChannelVector, val ccm: ColorSpaceTransform)
 
@@ -139,10 +145,11 @@ class CameraSessionController(
     // From capture results, for diagnostics: what the camera really did, as opposed to what it was asked for.
     private val frameDurations = ArrayDeque<Long>()  // SENSOR_FRAME_DURATION of the last frames, guarded by itself
     @Volatile private var appliedFpsRange: android.util.Range<Int>? = null
-    @Volatile private var exposureNs: Long? = null
+    // The last frame's ISO and shutter, from one capture result: read apart they could come from two frames
+    private class FrameExposure(val iso: Int?, val shutterNs: Long?)
+    @Volatile private var frameExposure: FrameExposure? = null
     @Volatile private var activeLens: String? = null  // which lens a multi-lens camera is using (capture results)
     @Volatile private var lensFocus: Float? = null  // where the lens is focused (capture results), kept while it moves
-    @Volatile private var frameIso: Int? = null  // the last frame's ISO and focus and exposure states (capture results)
     @Volatile private var afState: String? = null
     @Volatile private var aeState: String? = null
     @Volatile private var currentFocusMode:     String = "continuous"
@@ -240,7 +247,12 @@ class CameraSessionController(
      *  state transition it's told about via [onStateChanged]. */
     fun currentGeneration(): Int = cameraGeneration
 
-    fun snapshot(): CameraControlSnapshot = CameraControlSnapshot(
+    fun snapshot(): CameraControlSnapshot {
+        val frame = frameExposure  // read once: its ISO and shutter belong to one frame
+        return snapshotOf(frame)
+    }
+
+    private fun snapshotOf(frame: FrameExposure?): CameraControlSnapshot = CameraControlSnapshot(
         currentCamera   = getCurrentCamera(),
         iso             = currentIso,
         shutterNs       = currentShutterNs,
@@ -263,8 +275,8 @@ class CameraSessionController(
         codecFailure    = codecFailure,
         activeLens      = activeLens,
         lensFocus       = lensFocus,
-        frameIso        = frameIso,
-        frameShutterNs  = exposureNs,
+        frameIso        = frame?.iso,
+        frameShutterNs  = frame?.shutterNs,
         afState         = afState,
         aeState         = aeState,
         dynamicFps      = frameRate?.cap ?: 0,
@@ -552,6 +564,10 @@ class CameraSessionController(
 
     fun requestKeyFrame() { encoder?.requestKeyFrame() }
 
+    // Exposure is by hand only with both halves set on a lens that takes them; one half alone leaves AE running
+    private fun manualExposure(cam: CameraEntry?): Boolean =
+        currentIso != null && currentShutterNs != null && cam?.supportsManualSensor == true
+
     fun setIso(iso: Int)                    { currentAeLock = false; currentIso = iso;                 post { applyExposure() } }
     fun setShutter(ns: Long)                { currentAeLock = false; currentShutterNs = ns;            post { applyExposure() } }
     fun setExposure(iso: Int, ns: Long)     { currentAeLock = false; currentIso = iso; currentShutterNs = ns; post { applyExposure() } }
@@ -654,7 +670,7 @@ class CameraSessionController(
         if (cam.maxAfRegions <= 0 || CaptureRequest.CONTROL_AF_MODE_AUTO !in cam.afModes) return false
         currentAfLock = false
         focusPoint = floatArrayOf(x, y, size)
-        meterPoint = if (cam.maxAeRegions > 0 && currentIso == null) floatArrayOf(x, y, size) else null
+        meterPoint = if (cam.maxAeRegions > 0 && !manualExposure(cam)) floatArrayOf(x, y, size) else null
         currentFocusMode = "point"
         post { triggerFocus() }
         return true
@@ -695,17 +711,25 @@ class CameraSessionController(
     }
 
     // AUTO mode holds focus once it locks, so the repeating request keeps it; the trigger starts the sweep.
+    // A session being rebuilt can't take the trigger: it goes out once the next one is running (startRepeating)
+    private var focusTriggerWaiting = false
+
     private fun triggerFocus() {
-        val s = captureSession ?: return
-        val c = cameraDevice ?: return
+        val s = captureSession
+        val c = cameraDevice
+        if (s == null || c == null) { focusTriggerWaiting = true; return }
+        focusTriggerWaiting = false
+        sendFocusTrigger(c, s)
+    }
+
+    private fun sendFocusTrigger(c: CameraDevice, s: CameraCaptureSession) {
         try {
             s.setRepeatingRequest(buildRequest(c), ccmCaptureCallback, handler)
+            // Built from every current setting: this frame reaches the stream, so template exposure or white balance would flash it
             val trigger = newRequest(c, requestTemplate()).apply {
                 addTarget(outputSurface()!!)
                 if (!previewRecovery.holding) previewSurface?.let { addTarget(it) }
-                currentCamera?.let { applyZoom(this, it) }  // this frame reaches the stream too
-                applyFocusRegion(this)
-                applyMeterRegion(this)
+                applyControls(this, cameraFps())
                 set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
             }.build()
             s.capture(trigger, null, handler)
@@ -724,10 +748,10 @@ class CameraSessionController(
         return true
     }
 
-    private fun applyMeterRegion(builder: CaptureRequest.Builder) {
+    private fun applyMeterRegion(builder: CaptureRequest.Builder, manual: Boolean) {
         val point = meterPoint ?: return
         val cam = currentCamera ?: return
-        if (cam.maxAeRegions <= 0 || currentIso != null) return
+        if (cam.maxAeRegions <= 0 || manual) return
         setControl(builder, CaptureRequest.CONTROL_AE_REGIONS, arrayOf(meteringRect(point, cam) ?: return))
     }
 
@@ -877,12 +901,16 @@ class CameraSessionController(
 
     private fun clearMeasurements() {
         lastResult = null; lastCCM = null; lastMeasuredGains = null; lastMeasuredWb = null
-        activeLens = null; lensFocus = null; frameIso = null; exposureNs = null; afState = null; aeState = null
+        activeLens = null; lensFocus = null; frameExposure = null; afState = null; aeState = null
     }
 
     // Adds extra output surface for live preview without interrupting MJPEG stream
-    fun attachPreviewSurface(surface: Surface, sized: ((String, android.util.Size) -> Surface?)? = null) {
-        post { previewBase = surface; previewSurface = surface; previewSized = sized; reconfigureSession() }
+    fun attachPreviewSurface(
+        surface: Surface,
+        sized: ((String, android.util.Size) -> Surface?)? = null,
+        refused: (() -> Unit)? = null,
+    ) {
+        post { previewBase = surface; previewSurface = surface; previewSized = sized; previewRefused = refused; reconfigureSession() }
     }
 
     // onDetached fires after surface is dropped and session rebuilt
@@ -892,9 +920,10 @@ class CameraSessionController(
             previewSurface = null
             previewBase = null
             previewSized = null
+            previewRefused = null
             if (stopped) onDetached?.invoke() else reconfigureSession(onDetached)
         }
-        if (!posted) { previewSurface = null; previewBase = null; previewSized = null; onDetached?.invoke() }
+        if (!posted) { previewSurface = null; previewBase = null; previewSized = null; previewRefused = null; onDetached?.invoke() }
     }
 
     // Everything on the camera thread runs through here: an uncaught throw ends the stream, recorded, not the whole app.
@@ -911,7 +940,17 @@ class CameraSessionController(
 
     // A dead preview surface (Preview closing as the session is rebuilt) mustn't end the stream: rebuild once without it.
     private fun retryWithoutPreview(op: String, e: Throwable?, onComplete: (() -> Unit)?): Boolean {
-        if (previewSurface == null) return false
+        val surface = previewSurface ?: return false
+        val base = previewBase
+        if (base != null && surface !== base && previewSized != null) {
+            // The GL pass's surface was refused, not Preview's own: Preview lets the pass go and gets the plain surface instead
+            previewSized = null
+            previewSurface = base
+            onControlError("$op.passRefused", e ?: IllegalStateException("configure failed"))
+            previewRefused?.invoke()
+            reconfigureSession(onComplete)
+            return true
+        }
         previewSurface = null
         previewBase = null
         onControlError("$op.previewDropped", e ?: IllegalStateException("configure failed"))
@@ -1199,6 +1238,7 @@ class CameraSessionController(
                         }
                         onComplete?.invoke()
                     }
+                    override fun onClosed(s: CameraCaptureSession) { sessionClosed(s) }
                 }
             ).apply {
                 // The frame rate is picked when the session is set up: without it here, a phone can choose a
@@ -1252,6 +1292,7 @@ class CameraSessionController(
                         }
                         onComplete?.invoke()
                     }
+                    override fun onClosed(s: CameraCaptureSession) { sessionClosed(s) }
                 }, handler)
         } catch (e: Exception) {
             if (generation == cameraGeneration && mySession == sessionGeneration) {
@@ -1269,14 +1310,40 @@ class CameraSessionController(
         if (stillPaused && !resumingStill) { onComplete?.invoke(); return }
         stillPaused = false
         stillRebuilding(StillRebuild.Cause.SESSION)
-        try { captureSession?.stopRepeating() } catch (_: Exception) {}
-        try { captureSession?.close() } catch (_: Exception) {}
+        val old = captureSession
         captureSession = null
 
         val mySession = ++sessionGeneration
-        val cam    = currentCamera
-        val physId = if (cam?.logicalId != null) cam.id else null
-        createSession(camera, physId, cameraGeneration, mySession, onComplete)
+        val generation = cameraGeneration
+        // The new session builds its outputs (and Preview swaps or lets go of its GL pass) only once the old one has stopped drawing to them
+        whenClosed(old) {
+            if (stopped || generation != cameraGeneration || mySession != sessionGeneration) { onComplete?.invoke(); return@whenClosed }
+            val cam    = currentCamera
+            val physId = if (cam?.logicalId != null) cam.id else null
+            createSession(camera, physId, generation, mySession, onComplete)
+        }
+    }
+
+    // Sessions closing and the session builds waiting for them; only the camera thread touches these
+    private val closingSessions = HashSet<CameraCaptureSession>()
+    private val afterClosing = ArrayList<() -> Unit>()
+
+    private fun whenClosed(old: CameraCaptureSession?, next: () -> Unit) {
+        if (old != null) {
+            closingSessions += old
+            try { old.stopRepeating() } catch (_: Exception) {}
+            try { old.close() } catch (_: Exception) { closingSessions -= old }
+            // A session that was closed already never says so again
+            handler?.postDelayed({ sessionClosed(old) }, CLOSE_WAIT_MS)
+        }
+        if (closingSessions.isEmpty()) next() else afterClosing += next
+    }
+
+    private fun sessionClosed(session: CameraCaptureSession) {
+        if (!closingSessions.remove(session) || closingSessions.isNotEmpty()) return
+        val waiting = afterClosing.toList()
+        afterClosing.clear()
+        waiting.forEach { it() }
     }
 
     // Tells StillCapture: a photo in flight ends unless only the session is rebuilt
@@ -1298,6 +1365,11 @@ class CameraSessionController(
             session.setRepeatingRequest(buildRequest(camera), ccmCaptureCallback, handler)
             if (currentAfLock && currentCamera?.supportsAfLock == true) {
                 sendAfTrigger(camera, session, CaptureRequest.CONTROL_AF_TRIGGER_START)
+            }
+            // A tap that arrived while this session was being built: the repeating request has its region, the sweep still has to start
+            if (focusTriggerWaiting) {
+                focusTriggerWaiting = false
+                if (currentFocusMode == "point" && focusPoint != null) sendFocusTrigger(camera, session)
             }
             if (previewRecovery.recovering()) { previewRecovery.restartDeadline(); armPreviewRecovery() }
             turningOn = false
@@ -1391,7 +1463,7 @@ class CameraSessionController(
         if (durations.isNotEmpty()) {
             append("Camera did: frame time ${ms(durations.average().toLong())} ms (${ms(durations.min())}-${ms(durations.max())})")
             append(", range ${appliedFpsRange ?: "?"}")
-            exposureNs?.let { append(", exposure ${ms(it)} ms") }
+            frameExposure?.shutterNs?.let { append(", exposure ${ms(it)} ms") }
             appendLine()
         }
         val map = try {
@@ -1475,9 +1547,10 @@ class CameraSessionController(
             // Read once: Auto can clear either from another thread between the check and the use
             val manualIso = currentIso
             val manualShutter = currentShutterNs
-            if (manualIso != null && manualShutter != null && cam != null && cam.supportsManualSensor) {
-                val iso = CameraRequestSelection.clamp(manualIso, cam.isoMin, cam.isoMax)
-                val sht = CameraRequestSelection.clamp(manualShutter, cam.shutterMinNs, cam.shutterMaxNs)
+            val manual = manualIso != null && manualShutter != null && cam != null && cam.supportsManualSensor
+            if (manual) {
+                val iso = CameraRequestSelection.clamp(manualIso!!, cam!!.isoMin, cam.isoMax)
+                val sht = CameraRequestSelection.clamp(manualShutter!!, cam.shutterMinNs, cam.shutterMaxNs)
                 setControl(this, CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
                 setControl(this, CaptureRequest.SENSOR_SENSITIVITY,   iso)
                 setControl(this, CaptureRequest.SENSOR_EXPOSURE_TIME, sht)
@@ -1500,7 +1573,7 @@ class CameraSessionController(
                 setControl(this, CaptureRequest.CONTROL_AF_MODE,
                     CameraRequestSelection.pickAfMode(cam?.afModes ?: emptySet(), wantContinuousVideo = true))
             }
-            applyMeterRegion(this)
+            applyMeterRegion(this, manual)
 
             setControl(this, CaptureRequest.JPEG_QUALITY, currentJpegQuality.toByte())
 
@@ -1535,7 +1608,7 @@ class CameraSessionController(
             }
 
             // AE exposure compensation (only meaningful in auto AE)
-            if (currentIso == null) {
+            if (!manual) {
                 val comp = if (cam != null) CameraRequestSelection.clamp(currentAeComp, cam.aeCompMin, cam.aeCompMax)
                            else currentAeComp
                 setControl(this, CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, comp)
@@ -1737,13 +1810,12 @@ class CameraSessionController(
                 if (ccm != null) lastCCM = ccm
                 if (gains != null) lastMeasuredGains = gains
                 if (ccm != null && gains != null) lastMeasuredWb = MeasuredWb(gains, ccm)
-                exposureNs = result.get(CaptureResult.SENSOR_EXPOSURE_TIME)
+                frameExposure = FrameExposure(result.get(CaptureResult.SENSOR_SENSITIVITY), result.get(CaptureResult.SENSOR_EXPOSURE_TIME))
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
                     activeLens = result.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID)
                 // Only once the lens has settled, so the desktop's mark doesn't jump about while autofocus hunts
                 if (result.get(CaptureResult.LENS_STATE) != CaptureResult.LENS_STATE_MOVING)
                     result.get(CaptureResult.LENS_FOCUS_DISTANCE)?.let { lensFocus = it }
-                frameIso = result.get(CaptureResult.SENSOR_SENSITIVITY)
                 afState = afStateName(result.get(CaptureResult.CONTROL_AF_STATE))
                 aeState = aeStateName(ae)
             }

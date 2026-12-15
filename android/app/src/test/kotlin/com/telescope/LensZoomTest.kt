@@ -84,4 +84,45 @@ class LensZoomTest {
         assertNull(LensZoom.family(listOf(entry("9", 0, facing = LensLabel.EXTERNAL)), entry("9", 0, facing = LensLabel.EXTERNAL)))
         assertNotNull(LensZoom.family(phone, ultra))
     }
+
+    @Test
+    fun `a lens never asks for a crop on top of a zoom ratio`() {
+        // Camera2 drops a crop that shrinks both sides once the ratio is above 1: past its ratio a lens crops at ratio 1 instead
+        val cam = entry("0", 24, kind = LensLabel.AUTO, zoomMax = 5f, cropMax = 8f)
+        val family = LensZoom.family(listOf(cam), cam)!!
+
+        assertEquals(ZoomRequest(4f, 1f, 0.5f, 0.5f), LensZoom.plan(family, 4f).zoom)
+        val past = LensZoom.plan(family, 7f, ZoomRequest(1f, 1f, 0.2f, 0.9f)).zoom
+        assertEquals(1f, past.ratio)
+        assertEquals(7f, past.crop, 1e-5f)
+        assertEquals(0.2f, past.x)
+        // The dial stops where a request can still be applied
+        assertEquals(8f, family.max, 1e-5f)
+        for (z in listOf(1f, 2f, 5f, 5.5f, 8f, 10f)) {
+            val plan = LensZoom.plan(family, z).zoom
+            assertEquals(true, plan.ratio == 1f || plan.crop == 1f, "$z gave $plan")
+        }
+    }
+
+    @Test
+    fun `a lens with a ratio and a short crop reaches only as far as the ratio`() {
+        val cam = entry("0", 24, kind = LensLabel.AUTO, zoomMax = 6f, cropMax = 2f)
+        val family = LensZoom.family(listOf(cam), cam)!!
+
+        assertEquals(6f, family.max, 1e-5f)
+        assertEquals(6f, LensZoom.plan(family, 9f).zoom.ratio, 1e-5f)
+    }
+
+    @Test
+    fun `a camera with no known focal length still gets a stop to tap`() {
+        val external = entry("9", 0, facing = LensLabel.EXTERNAL, zoomMax = 4f)
+        val cameras = listOf(external)
+        val target = FakeTarget(cameras, external)
+        val controls = PhoneCameraControls(PhoneControls(target), { cameras })
+
+        assertEquals(1, controls.zoom().stops.size)
+        assertEquals(4f, controls.zoom().max)
+        controls.setZoom(3f)
+        assertEquals(ZoomRequest(3f, 1f, 0.5f, 0.5f), target.zoom)
+    }
 }
