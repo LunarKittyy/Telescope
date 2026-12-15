@@ -40,6 +40,9 @@ data class CameraEntry(
     val supportsManualSensor: Boolean = false,
     val supportsManualWB: Boolean = false,
     val supportsManualFocus: Boolean = false,
+    val supportsAeLock: Boolean = false,
+    val supportsAwbLock: Boolean = false,
+    val supportsAfLock: Boolean = false,
     val minFocusDistance: Float = 0f,
     val hwLevel: String = "UNKNOWN",
     val aeCompMin: Int = -8,
@@ -422,6 +425,13 @@ class CameraStreamService : Service() {
                 val aeFpsRanges = chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
                     ?.toList() ?: emptyList()
                 val afModes   = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)?.toSet() ?: emptySet()
+                val supportsAeLock = chars.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true
+                val supportsAwbLock = chars.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE) == true
+                val supportsAfLock = afModes.any {
+                    it == CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO ||
+                        it == CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE ||
+                        it == CaptureRequest.CONTROL_AF_MODE_AUTO
+                }
                 val nrModes   = chars.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES)
                     ?.toSet() ?: emptySet()
                 val edgeModes = chars.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES)?.toSet() ?: emptySet()
@@ -482,7 +492,8 @@ class CameraStreamService : Service() {
                 val kind = if (logicalParent != null) LensLabel.PHYSICAL else if (multiLens) LensLabel.AUTO else ""
                 CameraEntry(id, logicalParent, LensLabel.english(facing, focalEq, hasOis, kind), hasOis,
                             isoMin, isoMax, shtMinNs, shtMaxNs,
-                            supportsManualSensor, supportsManualWB, supportsManualFocus, minFocusDist, hwLevel,
+                            supportsManualSensor, supportsManualWB, supportsManualFocus,
+                            supportsAeLock, supportsAwbLock, supportsAfLock, minFocusDist, hwLevel,
                             aeCompMin, aeCompMax, aeCompStep, supportsFlash,
                             aeFpsRanges, afModes, nrModes, edgeModes, supportedSizes,
                             maxAfRegions, maxAeRegions, activeArray,
@@ -615,11 +626,27 @@ class CameraStreamService : Service() {
         return StreamOwner.other(ownerId, caller, PairedComputers.list(this))
     }
 
+    // Serialized control handler shared by HTTP /v1/control and phone UI; fresh per stream run.
+    @Volatile private var phoneControls: PhoneControls? = null
+    // Watches the gravity/accelerometer sensor while streaming for /v1/state and /v1/changes orientation.
+    private var orientationWatcher: OrientationWatcher? = null
+    // Controls API for PreviewActivity and future phone UI; null when no stream is active.
+    val controls: PhoneControls? get() = phoneControls
+    // Paired computer IDs that have called GET /v1/changes during this stream run.
+    private val changesCallers = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    // Enabled when standalone (no computer owns the stream) or the stream's owner has called /v1/changes this run.
+    private fun phoneControlsEnabled(): Boolean {
+        val owner = ownerId ?: return true
+        return owner in changesCallers
+    }
+
     // Takes a stream nobody else has for caller; false when another computer has it.
     @Synchronized
     fun claim(caller: PairedComputer): Boolean {
         if (otherOwner(caller) != null) return false
         ownerId = caller.id
+        phoneControls?.setEnabled(phoneControlsEnabled())
         return true
     }
 
@@ -702,10 +729,9 @@ class CameraStreamService : Service() {
     fun getStreamSize(): android.util.Size =
         controller?.getStreamSize() ?: android.util.Size(streamWidth, streamHeight)
 
-    fun switchCamera(id: String) {
-        val entry = allCameras.find { it.id == id } ?: return
-        controller?.let { selectCamera(it, entry) }
-    }
+    // Switches the streaming lens through the serialized control handler (bumps revs for adoption).
+    fun switchCamera(id: String): ControlResult =
+        phoneControls?.apply("camera", mapOf("id" to id)) ?: ControlResult(ok = false, error = "camera not ready")
 
     // A lens that doesn't list the current size gets the closest one it does, or its session would fail
     private fun selectCamera(ctrl: CameraSessionController, entry: CameraEntry) {
@@ -803,6 +829,11 @@ class CameraStreamService : Service() {
         startedRemotely = intent?.getBooleanExtra(EXTRA_REMOTE, false) ?: false
         remoteStartNotice.started(startedRemotely)
         ownerId = intent?.getStringExtra(EXTRA_OWNER)
+        changesCallers.clear()
+        phoneControls?.close()
+        phoneControls = PhoneControls(ServiceControlTarget(), initialEnabled = phoneControlsEnabled())
+        orientationWatcher?.stop()
+        orientationWatcher = OrientationWatcher(this) { deg -> phoneControls?.setOrientation(deg) }.also { it.start() }
         val startOff  = intent?.getBooleanExtra(EXTRA_CAMERA_OFF, false) ?: false
         covered = (intent?.getBooleanExtra(EXTRA_COVERED, false) ?: false) && WaitingService.covering
 
@@ -834,6 +865,11 @@ class CameraStreamService : Service() {
             startServer()
         } catch (e: Exception) {
             // A start failure is e.g. EADDRINUSE if a just-stopped instance's port hasn't been released yet.
+            orientationWatcher?.stop()
+            orientationWatcher = null
+            phoneControls?.close()
+            phoneControls = null
+            changesCallers.clear()
             setState(StreamState.Failed, failedOp, e)
             stopForeground(STOP_FOREGROUND_REMOVE)
             // onDestroy can wait on a bound activity, so give back the endpoint and the waiting notification now
@@ -923,9 +959,6 @@ class CameraStreamService : Service() {
         if (lease != 0L) CameraOwnership.release(lease)
     }
 
-    // NaN and infinity parse as floats but slip through every clamp
-    private fun String?.finite(): Float? = this?.toFloatOrNull()?.takeIf { it.isFinite() }
-
     private fun fitSize(entry: CameraEntry, w: Int, h: Int): Pair<Int, Int> =
         CameraRequestSelection.closestSize(w, h, entry.supportedSizes.map { it.width to it.height })
 
@@ -970,10 +1003,28 @@ class CameraStreamService : Service() {
             handleStill    = ::handleStill,
             stillStatus    = { id -> stillJobs.status(id)?.let { Json.encodeToString(StillStatus.serializer(), it) } },
             stillFile      = { id, n -> stillJobs.file(id, n)?.let { it to stillJobs.publicName(it) } },
+            handleChanges  = ::handleChangesRequest,
+            onAuthenticated = ::recordAuthenticatedContact,
         )
         server = serving
         serving.start()
         startIdleWatchdog()
+    }
+
+    private fun recordAuthenticatedContact(token: String, headers: Map<String, String>, address: String?) {
+        PairedComputers.list(this).matchToken(token)?.let { computer ->
+            PairedComputers.authenticatedContact(this, computer, headers, address)
+        }
+    }
+
+    private fun handleChangesRequest(query: String, token: String?, stillAllowed: () -> Boolean): String? {
+        PairedComputers.list(this).matchToken(token)?.let { computer ->
+            if (changesCallers.add(computer.id)) {
+                phoneControls?.setEnabled(phoneControlsEnabled())
+            }
+        }
+        val result = phoneControls?.waitForChanges(query, stillAllowed = stillAllowed) ?: return null
+        return Json.encodeToString(ChangesResult.serializer(), result)
     }
 
     // Null when the mic is recording; otherwise the reason the desktop shows.
@@ -1106,17 +1157,32 @@ class CameraStreamService : Service() {
         // The size the computer asked for, even while the heat streams a smaller one (heat_width), so it keeps its pick
         val liveSize = controller?.getAskedSize() ?: android.util.Size(streamWidth, streamHeight)
         val wifi = WifiLink.current(this)
+        val changes = phoneControls?.changesSnapshot()
         val state = V1State(
             cameras = cams,
             auto = snap?.iso == null,
             iso = snap?.iso,
             shutter_ns = snap?.shutterNs,
             wb_manual = snap?.wbGains != null,
+            wb_mode = snap?.wbMode ?: PhoneControls.WB_MODE_AUTO,
+            wb_kelvin = snap?.wbKelvin,
+            wb_tint = snap?.wbTint,
             wb_r = snap?.measuredGains?.red, wb_ge = snap?.measuredGains?.greenEven,
             wb_go = snap?.measuredGains?.greenOdd, wb_b = snap?.measuredGains?.blue,
+            ae_lock = snap?.aeLock ?: false,
+            awb_lock = snap?.awbLock ?: false,
+            af_lock = snap?.afLock ?: false,
             ois = snap?.ois ?: true,
             focus_mode = snap?.focusMode ?: "continuous",
             focus_distance = snap?.focusDistance ?: 0f,
+            zoom_ratio = snap?.zoom?.ratio ?: 1f,
+            zoom_crop = snap?.zoom?.crop ?: 1f,
+            zoom_x = snap?.zoom?.x ?: 0.5f,
+            zoom_y = snap?.zoom?.y ?: 0.5f,
+            revs = changes?.revs ?: ControlGroup.zeroRevsWire(),
+            origin = changes?.origin ?: ControlGroup.defaultOriginWire(),
+            orientation = changes?.orientation ?: 0,
+            phone_controls = phoneControlsEnabled(),
             lens_focus = snap?.lensFocus,
             frame_iso = snap?.frameIso, frame_shutter_ns = snap?.frameShutterNs,
             af_state = snap?.afState, ae_state = snap?.aeState,
@@ -1185,163 +1251,89 @@ class CameraStreamService : Service() {
             PhoneStats.shared.ask(params["value"] == "1")
             return ok()
         }
-        val ctrl = controller ?: return err("camera not ready")
-        return try {
-            when (params["action"]) {
-                "camera" -> {
-                    val id    = params["id"] ?: return err("no id")
-                    val entry = allCameras.find { it.id == id } ?: return err("unknown id $id")
-                    selectCamera(ctrl, entry)
-                    ok()
-                }
-                "resolution" -> {
-                    val w = params["width"]?.toIntOrNull()  ?: return err("bad width")
-                    val h = params["height"]?.toIntOrNull() ?: return err("bad height")
-                    if (w <= 0 || h <= 0) return err("bad size")
-                    val cam = ctrl.snapshot().currentCamera ?: return err("camera not ready")
-                    val (fw, fh) = fitSize(cam, w, h)  // a size from another lens's list would fail the session
-                    ctrl.switchResolution(fw, fh)
-                    ok()
-                }
-                "iso" -> {
-                    val cam = ctrl.snapshot().currentCamera ?: return err("camera not ready")
-                    val iso = params["value"]?.toIntOrNull()?.let { CameraRequestSelection.fitIso(it, cam) }
-                        ?: return err("bad iso")
-                    ctrl.setIso(iso)
-                    ok()
-                }
-                "shutter" -> {
-                    val cam = ctrl.snapshot().currentCamera ?: return err("camera not ready")
-                    val ns = params["value"]?.toLongOrNull()?.let { CameraRequestSelection.fitShutter(it, cam) }
-                        ?: return err("bad shutter")
-                    ctrl.setShutter(ns)
-                    ok()
-                }
-                "auto" -> {
-                    ctrl.setAuto()
-                    ok()
-                }
-                "low_light" -> {
-                    ctrl.setLowLight(params["value"] == "1")
-                    ok()
-                }
-                "ois" -> {
-                    ctrl.setOis(params["value"] == "1")
-                    StreamPrefs.updateSelection(this) { it.copy(ois = params["value"] == "1") }
-                    ok()
-                }
-                "wb_gains" -> {
-                    val r  = params["r"].finite()  ?: return err("bad r")
-                    val ge = params["ge"].finite() ?: return err("bad ge")
-                    val go = params["go"].finite() ?: return err("bad go")
-                    val b  = params["b"].finite()  ?: return err("bad b")
-                    if (!listOf(r, ge, go, b).all(CameraRequestSelection::validWbGain)) return err("bad gains")
-                    ctrl.setWbGains(RggbChannelVector(r, ge, go, b))
-                    ok()
-                }
-                "wb_auto" -> {
-                    ctrl.setWbAuto()
-                    ok()
-                }
-                "jpeg_quality" -> {
-                    val q = params["value"]?.toIntOrNull() ?: return err("bad value")
-                    ctrl.setJpegQuality(q.coerceIn(1, 100))
-                    ok()
-                }
-                "fps_target" -> {
-                    val fps = params["value"]?.toIntOrNull() ?: return err("bad value")
-                    ctrl.setFpsTarget(fps.coerceIn(1, 120))
-                    ok()
-                }
-                "bitrate" -> {
-                    // bits per second; 0 sizes it from the resolution and fps, -1 is Dynamic
-                    val bps = params["value"]?.toIntOrNull() ?: return err("bad value")
-                    val dynamic = bps == H264Stream.DYNAMIC
-                    ctrl.setBitrate(if (dynamic) bps else bps.coerceAtLeast(0))
-                    server?.dynamicH264 = ctrl.dynamicOn
-                    ok()
-                }
-                "clean_video" -> {
-                    // 1 while a run stacks the video: Dynamic up to the encoder's top; 0 back to the bitrate asked for
-                    ctrl.setCleanVideo(params["value"] == "1")
-                    server?.dynamicH264 = ctrl.dynamicOn
-                    ok()
-                }
-                "focus_point" -> {
-                    // x, y: 0..1 in the stream frame as the phone sends it; size: fraction of its shorter side
-                    val x = params["x"].finite() ?: return err("bad x")
-                    val y = params["y"].finite() ?: return err("bad y")
-                    val size = params["size"].finite() ?: 0.1f
-                    if (!ctrl.setFocusPoint(x, y, size)) return err("this lens can't focus on a point")
-                    ok()
-                }
-                "meter_point" -> {
-                    // like focus_point, but only exposure is metered there and focus is left alone
-                    val x = params["x"].finite() ?: return err("bad x")
-                    val y = params["y"].finite() ?: return err("bad y")
-                    val size = params["size"].finite() ?: 0.1f
-                    if (!ctrl.setMeterPoint(x, y, size)) return err("this lens can't meter on a point")
-                    ok()
-                }
-                "zoom" -> {
-                    // ratio: centred zoom; crop: extra zoom inside that; x, y: the crop's centre, 0..1 of the view
-                    val ratio = params["ratio"].finite() ?: return err("bad ratio")
-                    val crop  = params["crop"].finite()  ?: return err("bad crop")
-                    val x     = params["x"].finite()     ?: return err("bad x")
-                    val y     = params["y"].finite()     ?: return err("bad y")
-                    ctrl.setZoom(ZoomRequest(ratio.coerceAtLeast(1f), crop.coerceAtLeast(1f),
-                                             x.coerceIn(0f, 1f), y.coerceIn(0f, 1f)))
-                    ok()
-                }
-                "focus_mode" -> {
-                    val mode = params["value"] ?: return err("no value")
-                    if (mode != "continuous" && mode != "manual") return err("bad mode")
-                    ctrl.setFocusMode(mode)
-                    ok()
-                }
-                "focus_distance" -> {
-                    val d = params["value"].finite() ?: return err("bad distance")
-                    val cam = ctrl.snapshot().currentCamera ?: return err("camera not ready")
-                    ctrl.setFocusDistance(CameraRequestSelection.fitFocusDistance(d, cam))
-                    ok()
-                }
-                "nr_mode" -> {
-                    val m = params["value"]?.toIntOrNull() ?: return err("bad value")
-                    ctrl.setNrMode(m.coerceIn(0, 4))
-                    ok()
-                }
-                "edge_mode" -> {
-                    val m = params["value"]?.toIntOrNull() ?: return err("bad value")
-                    ctrl.setEdgeMode(m.coerceIn(0, 3))
-                    ok()
-                }
-                "ae_comp" -> {
-                    val v = params["value"]?.toIntOrNull() ?: return err("bad value")
-                    val cam = ctrl.snapshot().currentCamera ?: return err("camera not ready")
-                    ctrl.setAeComp(CameraRequestSelection.fitAeComp(v, cam))
-                    ok()
-                }
-                "black_level_lock" -> {
-                    ctrl.setBlackLevelLock(params["value"] == "1")
-                    ok()
-                }
-                "torch" -> {
-                    ctrl.setTorch(params["value"] == "1")
-                    ok()
-                }
-                "camera_on" -> {
-                    // Off: the camera closes and the mic carries on; on: it opens again as it was
-                    ctrl.setCameraOn(params["value"] == "1")
-                    ok()
-                }
-                "keyframe" -> {
-                    // A desktop plugin that changed the H.264 before decoding it stopped: this brings the picture back
-                    ctrl.requestKeyFrame()
-                    ok()
-                }
-                else -> err("unknown action '${params["action"]}'")
-            }
-        } catch (e: Exception) { err(e.message ?: "exception") }
+        if (controller == null) return err("camera not ready")
+        val controls = phoneControls ?: return err("camera not ready")
+        return Json.encodeToString(ControlResult.serializer(), controls.handleHttp(params))
+    }
+
+    private inner class ServiceControlTarget : ControlTarget {
+        private fun requireCtrl(): CameraSessionController =
+            controller ?: throw IllegalStateException("camera not ready")
+
+        override fun cameras(): List<CameraEntry> = allCameras
+
+        override fun snapshot(): TargetSnapshot {
+            val snap = controller?.snapshot()
+            return TargetSnapshot(
+                camera = snap?.currentCamera,
+                iso = snap?.iso,
+                shutterNs = snap?.shutterNs,
+                frameIso = snap?.frameIso,
+                frameShutterNs = snap?.frameShutterNs,
+                aeComp = snap?.aeComp ?: 0,
+                aeLock = snap?.aeLock ?: false,
+                wbMode = snap?.wbMode ?: PhoneControls.WB_MODE_AUTO,
+                wbKelvin = snap?.wbKelvin,
+                wbTint = snap?.wbTint,
+                awbLock = snap?.awbLock ?: false,
+                focusMode = snap?.focusMode ?: "continuous",
+                focusDistance = snap?.focusDistance ?: 0f,
+                lensFocus = snap?.lensFocus,
+                afLock = snap?.afLock ?: false,
+                hasMeterPoint = snap?.hasMeterPoint == true,
+                zoom = snap?.zoom ?: ZoomRequest(),
+            )
+        }
+
+        override fun switchCamera(entry: CameraEntry) {
+            selectCamera(requireCtrl(), entry)
+        }
+        override fun switchResolution(width: Int, height: Int) { requireCtrl().switchResolution(width, height) }
+        override fun setIso(iso: Int) { requireCtrl().setIso(iso) }
+        override fun setShutter(ns: Long) { requireCtrl().setShutter(ns) }
+        override fun setExposure(iso: Int, ns: Long) { requireCtrl().setExposure(iso, ns) }
+        override fun setAuto() { requireCtrl().setAuto() }
+        override fun setAeComp(steps: Int) { requireCtrl().setAeComp(steps) }
+        override fun setAeLock(on: Boolean) { requireCtrl().setAeLock(on) }
+        override fun setMeterPoint(x: Float, y: Float, size: Float): Boolean = requireCtrl().setMeterPoint(x, y, size)
+        override fun setWbAuto() { requireCtrl().setWbAuto() }
+        override fun setWbGains(r: Float, ge: Float, go: Float, b: Float) {
+            requireCtrl().setWbGains(RggbChannelVector(r, ge, go, b))
+        }
+        override fun setWbKelvin(kelvin: Int, tint: Float, gains: FloatArray) {
+            requireCtrl().setWbKelvin(kelvin, tint, RggbChannelVector(gains[0], gains[1], gains[2], gains[3]))
+        }
+        override fun holdWb(): Boolean = requireCtrl().holdWb()
+        override fun setAwbLock(on: Boolean) { requireCtrl().setAwbLock(on) }
+        override fun setFocusMode(mode: String) { requireCtrl().setFocusMode(mode) }
+        override fun setFocusDistance(diopters: Float) { requireCtrl().setFocusDistance(diopters) }
+        override fun setAfLock(on: Boolean) { requireCtrl().setAfLock(on) }
+        override fun setFocusPoint(x: Float, y: Float, size: Float): Boolean =
+            requireCtrl().setFocusPoint(x, y, size)
+        override fun setZoom(zoom: ZoomRequest) { requireCtrl().setZoom(zoom) }
+        override fun setLowLight(on: Boolean) { requireCtrl().setLowLight(on) }
+        override fun setOis(on: Boolean) {
+            requireCtrl().setOis(on)
+            StreamPrefs.updateSelection(this@CameraStreamService) { it.copy(ois = on) }
+        }
+        override fun setJpegQuality(quality: Int) { requireCtrl().setJpegQuality(quality) }
+        override fun setFpsTarget(fps: Int) { requireCtrl().setFpsTarget(fps) }
+        override fun setBitrate(bps: Int) {
+            val ctrl = requireCtrl()
+            ctrl.setBitrate(bps)
+            server?.dynamicH264 = ctrl.dynamicOn
+        }
+        override fun setCleanVideo(on: Boolean) {
+            val ctrl = requireCtrl()
+            ctrl.setCleanVideo(on)
+            server?.dynamicH264 = ctrl.dynamicOn
+        }
+        override fun setNrMode(mode: Int) { requireCtrl().setNrMode(mode) }
+        override fun setEdgeMode(mode: Int) { requireCtrl().setEdgeMode(mode) }
+        override fun setBlackLevelLock(on: Boolean) { requireCtrl().setBlackLevelLock(on) }
+        override fun setTorch(on: Boolean) { requireCtrl().setTorch(on) }
+        override fun setCameraOn(on: Boolean) { requireCtrl().setCameraOn(on) }
+        override fun requestKeyFrame() { requireCtrl().requestKeyFrame() }
     }
 
     // Notes don't touch the camera, so they work with it off too
@@ -1403,6 +1395,11 @@ class CameraStreamService : Service() {
         stills?.stop()
         stills = null
         stillJobs.clear()
+        orientationWatcher?.stop()
+        orientationWatcher = null
+        phoneControls?.close()
+        phoneControls = null
+        changesCallers.clear()
         server?.stop()
         if (sensorsMade.isInitialized()) sensors.stopAll()
         audio?.stop()

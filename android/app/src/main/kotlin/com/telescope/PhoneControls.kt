@@ -1,0 +1,561 @@
+package com.telescope
+
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+import kotlin.math.pow
+
+// Control groups shared between the phone UI and the computer; desktop-only settings have no group.
+enum class ControlGroup(val wire: String) {
+    EXPOSURE("exposure"),
+    WB("wb"),
+    FOCUS("focus"),
+    ZOOM("zoom"),
+    LENS("lens");
+
+    companion object {
+        fun fromWire(name: String): ControlGroup? = entries.firstOrNull { it.wire == name }
+        fun zeroRevsWire(): Map<String, Int> = entries.associate { it.wire to 0 }
+        fun defaultOriginWire(): Map<String, String> = entries.associate { it.wire to ControlOrigin.COMPUTER.wire }
+    }
+}
+
+// Who made the last change to a control group.
+enum class ControlOrigin(val wire: String) {
+    PHONE("phone"),
+    COMPUTER("computer"),
+}
+
+// Current values, revisions, origins, Camera2 auto-hold locks, orientation and availability for the phone UI.
+data class PhoneControlState(
+    val camera: CameraEntry?,
+    val autoExposure: Boolean,
+    val iso: Int?,
+    val shutterNs: Long?,
+    val frameIso: Int?,
+    val frameShutterNs: Long?,
+    val aeComp: Int,
+    val aeLock: Boolean,
+    val wbMode: String,
+    val wbKelvin: Int?,
+    val wbTint: Float?,
+    val awbLock: Boolean,
+    val focusMode: String,
+    val focusDistance: Float,
+    val lensFocus: Float?,
+    val afLock: Boolean,
+    val zoom: ZoomRequest,
+    val revs: Map<ControlGroup, Int>,
+    val origin: Map<ControlGroup, ControlOrigin>,
+    val orientation: Int,
+    val enabled: Boolean,
+)
+
+// Snapshot of camera control values needed by PhoneControls for side effects and UI state.
+data class TargetSnapshot(
+    val camera: CameraEntry?,
+    val iso: Int?,
+    val shutterNs: Long?,
+    val frameIso: Int?,
+    val frameShutterNs: Long?,
+    val aeComp: Int,
+    val aeLock: Boolean,
+    val wbMode: String,
+    val wbKelvin: Int?,
+    val wbTint: Float?,
+    val awbLock: Boolean,
+    val focusMode: String,
+    val focusDistance: Float,
+    val lensFocus: Float?,
+    val afLock: Boolean,
+    val hasMeterPoint: Boolean,
+    val zoom: ZoomRequest,
+)
+
+// Camera operations driven by PhoneControls; implemented by CameraStreamService and faked in unit tests.
+interface ControlTarget {
+    fun cameras(): List<CameraEntry>
+    fun snapshot(): TargetSnapshot
+    fun switchCamera(entry: CameraEntry)
+    fun switchResolution(width: Int, height: Int)
+    fun setIso(iso: Int)
+    fun setShutter(ns: Long)
+    fun setExposure(iso: Int, ns: Long)
+    fun setAuto()
+    fun setAeComp(steps: Int)
+    fun setAeLock(on: Boolean)
+    fun setMeterPoint(x: Float, y: Float, size: Float): Boolean
+    fun setWbAuto()
+    fun setWbGains(r: Float, ge: Float, go: Float, b: Float)
+    fun setWbKelvin(kelvin: Int, tint: Float, gains: FloatArray)
+    fun holdWb(): Boolean
+    fun setAwbLock(on: Boolean)
+    fun setFocusMode(mode: String)
+    fun setFocusDistance(diopters: Float)
+    fun setAfLock(on: Boolean)
+    fun setFocusPoint(x: Float, y: Float, size: Float): Boolean
+    fun setZoom(zoom: ZoomRequest)
+    fun setLowLight(on: Boolean)
+    fun setOis(on: Boolean)
+    fun setJpegQuality(quality: Int)
+    fun setFpsTarget(fps: Int)
+    fun setBitrate(bps: Int)
+    fun setCleanVideo(on: Boolean)
+    fun setNrMode(mode: Int)
+    fun setEdgeMode(mode: Int)
+    fun setBlackLevelLock(on: Boolean)
+    fun setTorch(on: Boolean)
+    fun setCameraOn(on: Boolean)
+    fun requestKeyFrame()
+}
+
+// Parsed GET /v1/changes query (?revs=<e>,<w>,<f>,<z>,<l>[&orientation=N]); null revs answers immediately.
+internal data class ChangesQuery(val revs: IntArray?, val orientation: Int?) {
+    companion object {
+        fun parse(query: String): ChangesQuery {
+            val rawRevs = MjpegServer.queryParam(query, "revs")?.let(::decodeCommas)
+            val parsedRevs = rawRevs?.split(',')?.takeIf { it.size == ControlGroup.entries.size }?.let { parts ->
+                val out = IntArray(parts.size)
+                for (i in parts.indices) {
+                    out[i] = parts[i].toIntOrNull() ?: return@let null
+                }
+                out
+            }
+            val orientation = MjpegServer.queryParam(query, "orientation")?.toIntOrNull()
+            return ChangesQuery(parsedRevs, orientation)
+        }
+
+        private fun decodeCommas(text: String): String = text.replace("%2C", ",", ignoreCase = true)
+    }
+}
+
+// Serialized control handler shared by HTTP /v1/control and the phone UI; last change wins, revs are for adoption only.
+class PhoneControls(
+    private val target: ControlTarget,
+    initialEnabled: Boolean = true,
+    private val clock: () -> Long = IntervalClock::nowMs,
+) {
+    private val lock = ReentrantLock()
+    private val changed = lock.newCondition()
+    private val revs = IntArray(ControlGroup.entries.size)
+    private val origins = Array(ControlGroup.entries.size) { ControlOrigin.COMPUTER }
+    private var orientation = 0
+    private var enabled = initialEnabled
+    private var closed = false
+    private val listeners = mutableSetOf<(PhoneControlState) -> Unit>()
+
+    // Apply a control as the phone, bumping revisions with origin "phone" and waking /v1/changes.
+    fun apply(action: String, params: Map<String, String> = emptyMap()): ControlResult =
+        execute(params + ("action" to action), ControlOrigin.PHONE)
+
+    // Apply a control from HTTP /v1/control (never refused for group revs or locks; last change wins).
+    fun handleHttp(params: Map<String, String>): ControlResult =
+        execute(params, ControlOrigin.COMPUTER)
+
+    // Update the phone's quantized orientation (0, 90, 180 or 270); wakes /v1/changes and notifies listeners on change.
+    fun setOrientation(degrees: Int) {
+        val normalized = DeviceOrientation.normalize(degrees)
+        val snapshot: PhoneControlState
+        val notify: List<(PhoneControlState) -> Unit>
+        lock.withLock {
+            if (orientation == normalized) return
+            orientation = normalized
+            changed.signalAll()
+            snapshot = stateLocked()
+            notify = listeners.toList()
+        }
+        notify.forEach { it(snapshot) }
+    }
+
+    // Current quantized orientation (0, 90, 180 or 270 degrees clockwise from upright).
+    fun orientation(): Int = lock.withLock { orientation }
+
+    // Update whether phone UI controls are enabled for this stream; notifies listeners on change.
+    fun setEnabled(isEnabled: Boolean) {
+        val snapshot: PhoneControlState
+        val notify: List<(PhoneControlState) -> Unit>
+        lock.withLock {
+            if (enabled == isEnabled) return
+            enabled = isEnabled
+            snapshot = stateLocked()
+            notify = listeners.toList()
+        }
+        notify.forEach { it(snapshot) }
+    }
+
+    // Read the current values, revisions, origins, orientation and enabled flag.
+    fun state(): PhoneControlState = lock.withLock { stateLocked() }
+
+    // Register a listener called when control values, revisions, orientation or enabled state change.
+    fun addListener(listener: (PhoneControlState) -> Unit) {
+        lock.withLock { listeners += listener }
+    }
+
+    // Remove a previously registered change listener.
+    fun removeListener(listener: (PhoneControlState) -> Unit) {
+        lock.withLock { listeners -= listener }
+    }
+
+    // Current revisions, origins and orientation for /v1/state and /v1/changes.
+    fun changesSnapshot(): ChangesResult = lock.withLock { changesLocked() }
+
+    // Long poll for GET /v1/changes: answers immediately if revs or orientation differ, else holds up to timeoutMs.
+    fun waitForChanges(
+        query: String,
+        timeoutMs: Long = CHANGES_TIMEOUT_MS,
+        stillAllowed: () -> Boolean = { true },
+    ): ChangesResult? {
+        val parsed = ChangesQuery.parse(query)
+        val deadlineMs = clock() + timeoutMs
+        lock.withLock {
+            // If the caller omitted orientation, wake if orientation changes during the hold rather than spinning immediately.
+            val expectedOrientation = parsed.orientation ?: orientation
+            while (!closed && stillAllowed() && matchesLocked(parsed.revs, expectedOrientation)) {
+                val remaining = deadlineMs - clock()
+                if (remaining <= 0L) break
+                try {
+                    changed.await(minOf(remaining, POLL_SLICE_MS), TimeUnit.MILLISECONDS)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return null
+                }
+            }
+            if (closed) return null
+            return changesLocked()
+        }
+    }
+
+    // End this stream's control session and wake any waiting /v1/changes calls.
+    fun close() {
+        lock.withLock {
+            closed = true
+            listeners.clear()
+            changed.signalAll()
+        }
+    }
+
+    private fun execute(params: Map<String, String>, origin: ControlOrigin): ControlResult {
+        var snapshot: PhoneControlState? = null
+        var notify: List<(PhoneControlState) -> Unit> = emptyList()
+        val result = lock.withLock {
+            var bumped = false
+            fun bump(group: ControlGroup) {
+                revs[group.ordinal]++
+                origins[group.ordinal] = origin
+                bumped = true
+            }
+            val outcome = try {
+                applyLocked(params, origin, ::bump)
+            } catch (e: Exception) {
+                err(e.message ?: "exception")
+            }
+            if (bumped) {
+                changed.signalAll()
+                snapshot = stateLocked()
+                notify = listeners.toList()
+            }
+            outcome
+        }
+        snapshot?.let { snap -> notify.forEach { it(snap) } }
+        return result
+    }
+
+    private fun applyLocked(
+        params: Map<String, String>,
+        origin: ControlOrigin,
+        bump: (ControlGroup) -> Unit,
+    ): ControlResult {
+        val snap = target.snapshot()
+        return when (val action = params["action"]) {
+            "camera" -> {
+                val id = params["id"] ?: return err("no id")
+                val entry = target.cameras().find { it.id == id } ?: return err("unknown id $id")
+                val cur = snap.camera
+                if (cur != null && cur.id == entry.id) return ControlResult(ok = true)
+                val manualExp = snap.iso != null || snap.shutterNs != null
+                val expDropped = (manualExp && !entry.supportsManualSensor) ||
+                    (snap.aeLock && !entry.supportsAeLock) ||
+                    snap.hasMeterPoint
+                val wbDropped = (snap.wbMode != WB_MODE_AUTO && !entry.supportsManualWB) ||
+                    (snap.awbLock && !entry.supportsAwbLock)
+                val focusDropped = (snap.focusMode == "manual" && !entry.supportsManualFocus) ||
+                    snap.focusMode == "point" ||
+                    (snap.afLock && !entry.supportsAfLock)
+                target.switchCamera(entry)
+                bump(ControlGroup.LENS)
+                if (expDropped) bump(ControlGroup.EXPOSURE)
+                if (wbDropped) bump(ControlGroup.WB)
+                if (focusDropped) bump(ControlGroup.FOCUS)
+                ControlResult(ok = true)
+            }
+            "resolution" -> {
+                val w = params["width"]?.toIntOrNull() ?: return err("bad width")
+                val h = params["height"]?.toIntOrNull() ?: return err("bad height")
+                if (w <= 0 || h <= 0) return err("bad size")
+                val cam = snap.camera ?: return err("camera not ready")
+                val (fw, fh) = CameraRequestSelection.closestSize(w, h, cam.supportedSizes.map { it.width to it.height })
+                target.switchResolution(fw, fh)
+                ControlResult(ok = true)
+            }
+            "exposure" -> {
+                val cam = snap.camera ?: return err("camera not ready")
+                val iso = params["iso"]?.toIntOrNull()?.let { CameraRequestSelection.fitIso(it, cam) }
+                    ?: return err("bad iso")
+                val ns = params["shutter"]?.toLongOrNull()?.let { CameraRequestSelection.fitShutter(it, cam) }
+                    ?: return err("bad shutter")
+                target.setExposure(iso, ns)
+                bump(ControlGroup.EXPOSURE)
+                ControlResult(ok = true)
+            }
+            "iso" -> {
+                val cam = snap.camera ?: return err("camera not ready")
+                val iso = params["value"]?.toIntOrNull()?.let { CameraRequestSelection.fitIso(it, cam) }
+                    ?: return err("bad iso")
+                target.setIso(iso)
+                bump(ControlGroup.EXPOSURE)
+                ControlResult(ok = true)
+            }
+            "shutter" -> {
+                val cam = snap.camera ?: return err("camera not ready")
+                val ns = params["value"]?.toLongOrNull()?.let { CameraRequestSelection.fitShutter(it, cam) }
+                    ?: return err("bad shutter")
+                target.setShutter(ns)
+                bump(ControlGroup.EXPOSURE)
+                ControlResult(ok = true)
+            }
+            "auto" -> {
+                target.setAuto()
+                bump(ControlGroup.EXPOSURE)
+                ControlResult(ok = true)
+            }
+            "ae_comp" -> {
+                val v = params["value"]?.toIntOrNull() ?: return err("bad value")
+                val cam = snap.camera ?: return err("camera not ready")
+                target.setAeComp(CameraRequestSelection.fitAeComp(v, cam))
+                bump(ControlGroup.EXPOSURE)
+                ControlResult(ok = true)
+            }
+            "ae_lock" -> {
+                target.setAeLock(params["value"] == "1")
+                bump(ControlGroup.EXPOSURE)
+                ControlResult(ok = true)
+            }
+            "meter_point" -> {
+                val x = params["x"].finite() ?: return err("bad x")
+                val y = params["y"].finite() ?: return err("bad y")
+                val size = params["size"].finite() ?: 0.1f
+                if (!target.setMeterPoint(x, y, size)) return err("this lens can't meter on a point")
+                bump(ControlGroup.EXPOSURE)
+                ControlResult(ok = true)
+            }
+            "wb_gains" -> {
+                val r = params["r"].finite() ?: return err("bad r")
+                val ge = params["ge"].finite() ?: return err("bad ge")
+                val go = params["go"].finite() ?: return err("bad go")
+                val b = params["b"].finite() ?: return err("bad b")
+                if (!listOf(r, ge, go, b).all(CameraRequestSelection::validWbGain)) return err("bad gains")
+                target.setWbGains(r, ge, go, b)
+                bump(ControlGroup.WB)
+                ControlResult(ok = true)
+            }
+            "wb_kelvin" -> {
+                val kelvin = params["kelvin"]?.toIntOrNull()?.coerceIn(WB_MIN_K, WB_MAX_K)
+                    ?: return err("bad kelvin")
+                val tint = if ("tint" in params) {
+                    params["tint"].finite()?.coerceIn(WB_TINT_MIN, WB_TINT_MAX) ?: return err("bad tint")
+                } else {
+                    0f
+                }
+                val gains = kelvinToRggb(kelvin.toDouble(), tint.toDouble())
+                target.setWbKelvin(kelvin, tint, gains)
+                bump(ControlGroup.WB)
+                ControlResult(ok = true)
+            }
+            "wb_hold" -> {
+                if (!target.holdWb()) return err("no_measurement")
+                bump(ControlGroup.WB)
+                ControlResult(ok = true)
+            }
+            "wb_auto" -> {
+                target.setWbAuto()
+                bump(ControlGroup.WB)
+                ControlResult(ok = true)
+            }
+            "awb_lock" -> {
+                target.setAwbLock(params["value"] == "1")
+                bump(ControlGroup.WB)
+                ControlResult(ok = true)
+            }
+            "focus_mode" -> {
+                val mode = params["value"] ?: return err("no value")
+                if (mode != "continuous" && mode != "manual") return err("bad mode")
+                val meterCleared = snap.hasMeterPoint
+                target.setFocusMode(mode)
+                bump(ControlGroup.FOCUS)
+                if (meterCleared) bump(ControlGroup.EXPOSURE)
+                ControlResult(ok = true)
+            }
+            "focus_distance" -> {
+                val d = params["value"].finite() ?: return err("bad distance")
+                val cam = snap.camera ?: return err("camera not ready")
+                target.setFocusDistance(CameraRequestSelection.fitFocusDistance(d, cam))
+                bump(ControlGroup.FOCUS)
+                ControlResult(ok = true)
+            }
+            "af_lock" -> {
+                target.setAfLock(params["value"] == "1")
+                bump(ControlGroup.FOCUS)
+                ControlResult(ok = true)
+            }
+            "focus_point" -> {
+                // Focus off auto (manual or af_lock): taps on the phone picture are a no-op.
+                if (origin == ControlOrigin.PHONE && (snap.focusMode == "manual" || snap.afLock)) {
+                    return ControlResult(ok = true)
+                }
+                val x = params["x"].finite() ?: return err("bad x")
+                val y = params["y"].finite() ?: return err("bad y")
+                val size = params["size"].finite() ?: 0.1f
+                val cam = snap.camera ?: return err("camera not ready")
+                if (!target.setFocusPoint(x, y, size)) return err("this lens can't focus on a point")
+                bump(ControlGroup.FOCUS)
+                if ((cam.maxAeRegions > 0 && snap.iso == null) || snap.hasMeterPoint) {
+                    bump(ControlGroup.EXPOSURE)
+                }
+                ControlResult(ok = true)
+            }
+            "zoom" -> {
+                val ratio = params["ratio"].finite() ?: return err("bad ratio")
+                val crop = params["crop"].finite() ?: return err("bad crop")
+                val x = params["x"].finite() ?: return err("bad x")
+                val y = params["y"].finite() ?: return err("bad y")
+                target.setZoom(ZoomRequest(ratio.coerceAtLeast(1f), crop.coerceAtLeast(1f), x.coerceIn(0f, 1f), y.coerceIn(0f, 1f)))
+                bump(ControlGroup.ZOOM)
+                ControlResult(ok = true)
+            }
+            "low_light" -> {
+                target.setLowLight(params["value"] == "1")
+                ControlResult(ok = true)
+            }
+            "ois" -> {
+                target.setOis(params["value"] == "1")
+                ControlResult(ok = true)
+            }
+            "jpeg_quality" -> {
+                val q = params["value"]?.toIntOrNull() ?: return err("bad value")
+                target.setJpegQuality(q.coerceIn(1, 100))
+                ControlResult(ok = true)
+            }
+            "fps_target" -> {
+                val fps = params["value"]?.toIntOrNull() ?: return err("bad value")
+                target.setFpsTarget(fps.coerceIn(1, 120))
+                ControlResult(ok = true)
+            }
+            "bitrate" -> {
+                val bps = params["value"]?.toIntOrNull() ?: return err("bad value")
+                val dynamic = bps == H264Stream.DYNAMIC
+                target.setBitrate(if (dynamic) bps else bps.coerceAtLeast(0))
+                ControlResult(ok = true)
+            }
+            "clean_video" -> {
+                target.setCleanVideo(params["value"] == "1")
+                ControlResult(ok = true)
+            }
+            "nr_mode" -> {
+                val m = params["value"]?.toIntOrNull() ?: return err("bad value")
+                target.setNrMode(m.coerceIn(0, 4))
+                ControlResult(ok = true)
+            }
+            "edge_mode" -> {
+                val m = params["value"]?.toIntOrNull() ?: return err("bad value")
+                target.setEdgeMode(m.coerceIn(0, 3))
+                ControlResult(ok = true)
+            }
+            "black_level_lock" -> {
+                target.setBlackLevelLock(params["value"] == "1")
+                ControlResult(ok = true)
+            }
+            "torch" -> {
+                target.setTorch(params["value"] == "1")
+                ControlResult(ok = true)
+            }
+            "camera_on" -> {
+                target.setCameraOn(params["value"] == "1")
+                ControlResult(ok = true)
+            }
+            "keyframe" -> {
+                target.requestKeyFrame()
+                ControlResult(ok = true)
+            }
+            else -> err("unknown action '$action'")
+        }
+    }
+
+    private fun matchesLocked(wantedRevs: IntArray?, expectedOrientation: Int): Boolean {
+        val wanted = wantedRevs ?: return false
+        for (i in wanted.indices) {
+            if (revs[i] != wanted[i]) return false
+        }
+        return orientation == expectedOrientation
+    }
+
+    private fun changesLocked(): ChangesResult = ChangesResult(
+        revs = ControlGroup.entries.associate { it.wire to revs[it.ordinal] },
+        origin = ControlGroup.entries.associate { it.wire to origins[it.ordinal].wire },
+        orientation = orientation,
+    )
+
+    private fun stateLocked(): PhoneControlState {
+        val snap = target.snapshot()
+        return PhoneControlState(
+            camera = snap.camera,
+            autoExposure = snap.iso == null,
+            iso = snap.iso,
+            shutterNs = snap.shutterNs,
+            frameIso = snap.frameIso,
+            frameShutterNs = snap.frameShutterNs,
+            aeComp = snap.aeComp,
+            aeLock = snap.aeLock,
+            wbMode = snap.wbMode,
+            wbKelvin = snap.wbKelvin,
+            wbTint = snap.wbTint,
+            awbLock = snap.awbLock,
+            focusMode = snap.focusMode,
+            focusDistance = snap.focusDistance,
+            lensFocus = snap.lensFocus,
+            afLock = snap.afLock,
+            zoom = snap.zoom,
+            revs = ControlGroup.entries.associateWith { revs[it.ordinal] },
+            origin = ControlGroup.entries.associateWith { origins[it.ordinal] },
+            orientation = orientation,
+            enabled = enabled,
+        )
+    }
+
+    private fun err(msg: String) = ControlResult(ok = false, error = msg)
+    private fun String?.finite(): Float? = this?.toFloatOrNull()?.takeIf { it.isFinite() }
+
+    companion object {
+        const val WB_MODE_AUTO = "auto"
+        const val WB_MODE_KELVIN = "kelvin"
+        const val WB_MODE_HOLD = "hold"
+        const val WB_MODE_GAINS = "gains"
+
+        const val WB_MIN_K = 2000
+        const val WB_MAX_K = 10000
+        const val WB_NEUTRAL_K = 5500
+        const val WB_TINT_MIN = -150f
+        const val WB_TINT_MAX = 150f
+
+        const val CHANGES_TIMEOUT_MS = 20_000L
+        private const val POLL_SLICE_MS = 1_000L
+
+        // Camera2 RGGB channel gains for a temperature (K) and tint (-150 green to +150 magenta); matches Rust kelvin_to_rggb.
+        fun kelvinToRggb(kelvin: Double, tint: Double): FloatArray {
+            val t = ((kelvin - WB_NEUTRAL_K.toDouble()) / WB_NEUTRAL_K.toDouble()).coerceIn(-1.0, 1.0)
+            val r = maxOf(2.0 * 2.0.pow(t), 0.3)
+            val b = maxOf(2.0 * 2.0.pow(-t), 0.3)
+            val g = (1.0 - tint / 500.0).coerceIn(0.5, 2.5)
+            return floatArrayOf(r.toFloat(), g.toFloat(), g.toFloat(), b.toFloat())
+        }
+    }
+}

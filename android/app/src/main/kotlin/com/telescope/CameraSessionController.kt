@@ -54,6 +54,14 @@ data class CameraControlSnapshot(
     val heatFps:           Int = 0,  // the rate the phone's heat capped the camera at; 0 = not capped
     val heatWidth:         Int = 0,  // the size the phone's heat dropped the stream to; 0 = the size asked for
     val heatHeight:        Int = 0,
+    val wbMode:            String = PhoneControls.WB_MODE_AUTO,
+    val wbKelvin:          Int? = null,
+    val wbTint:            Float? = null,
+    val aeLock:            Boolean = false,
+    val awbLock:           Boolean = false,
+    val afLock:            Boolean = false,
+    val zoom:              ZoomRequest = ZoomRequest(),
+    val hasMeterPoint:     Boolean = false,
 )
 
 // Phone-side zoom, as the desktop splits it: a centred CONTROL_ZOOM_RATIO, then a 1/crop SCALER_CROP_REGION
@@ -109,12 +117,22 @@ class CameraSessionController(
     // Told the lens and stream size each time a session is set up with the preview, so its buffer is the right size first
     @Volatile private var previewSized: ((String, android.util.Size) -> Unit)? = null
 
+    private data class MeasuredWb(val gains: RggbChannelVector, val ccm: ColorSpaceTransform)
+
     @Volatile private var currentIso:       Int?  = null  // null = auto AE
     @Volatile private var currentShutterNs: Long? = null  // null = auto AE
+    @Volatile private var currentAeLock:    Boolean = false
+    @Volatile private var currentAwbLock:   Boolean = false
+    @Volatile private var currentAfLock:    Boolean = false
     @Volatile private var currentOis:       Boolean = true
     @Volatile private var currentWbGains: RggbChannelVector? = null  // null = auto AWB
+    @Volatile private var currentWbMode:  String = PhoneControls.WB_MODE_AUTO
+    @Volatile private var currentWbKelvin: Int? = null
+    @Volatile private var currentWbTint:  Float? = null
+    @Volatile private var heldCCM:        ColorSpaceTransform? = null  // frozen by wb_hold from the same frame as currentWbGains
     @Volatile private var lastCCM:        ColorSpaceTransform? = null
     @Volatile private var lastMeasuredGains: RggbChannelVector? = null
+    @Volatile private var lastMeasuredWb: MeasuredWb? = null
     // From capture results, for diagnostics: what the camera really did, as opposed to what it was asked for.
     private val frameDurations = ArrayDeque<Long>()  // SENSOR_FRAME_DURATION of the last frames, guarded by itself
     @Volatile private var appliedFpsRange: android.util.Range<Int>? = null
@@ -203,8 +221,8 @@ class CameraSessionController(
     // Guards against stale onConfigured callbacks from rapid reconfigureSession() calls.
     @Volatile private var sessionGeneration = 0
 
-    fun getCurrentCameraId(): String? = currentCamera?.id
-    fun getCurrentCamera(): CameraEntry? = currentCamera
+    fun getCurrentCameraId(): String? = getCurrentCamera()?.id
+    fun getCurrentCamera(): CameraEntry? = wantedLens ?: currentCamera
     fun isCameraOff(): Boolean = cameraOff
     fun isCameraTaken(): Boolean = taken
     fun isHeatPaused(): Boolean = heatPaused
@@ -220,7 +238,7 @@ class CameraSessionController(
     fun currentGeneration(): Int = cameraGeneration
 
     fun snapshot(): CameraControlSnapshot = CameraControlSnapshot(
-        currentCamera   = currentCamera,
+        currentCamera   = getCurrentCamera(),
         iso             = currentIso,
         shutterNs       = currentShutterNs,
         ois             = currentOis,
@@ -253,6 +271,14 @@ class CameraSessionController(
         heatFps         = heatCap()?.takeIf { it < (frameRate?.cap ?: currentPhoneFps) } ?: 0,
         heatWidth       = if (heated()) streamWidth else 0,
         heatHeight      = if (heated()) streamHeight else 0,
+        wbMode          = currentWbMode,
+        wbKelvin        = currentWbKelvin,
+        wbTint          = currentWbTint,
+        aeLock          = currentAeLock,
+        awbLock         = currentAwbLock,
+        afLock          = currentAfLock,
+        zoom            = zoom,
+        hasMeterPoint   = meterPoint != null,
     )
 
     private fun heated() = streamWidth != askedWidth || streamHeight != askedHeight
@@ -523,12 +549,70 @@ class CameraSessionController(
 
     fun requestKeyFrame() { encoder?.requestKeyFrame() }
 
-    fun setIso(iso: Int)                    { currentIso = iso;                 post { applyExposure() } }
-    fun setShutter(ns: Long)                { currentShutterNs = ns;            post { applyExposure() } }
-    fun setAuto()                           { currentIso = null; currentShutterNs = null; post { applyExposure() } }
+    fun setIso(iso: Int)                    { currentAeLock = false; currentIso = iso;                 post { applyExposure() } }
+    fun setShutter(ns: Long)                { currentAeLock = false; currentShutterNs = ns;            post { applyExposure() } }
+    fun setExposure(iso: Int, ns: Long)     { currentAeLock = false; currentIso = iso; currentShutterNs = ns; post { applyExposure() } }
+    fun setAuto()                           { currentAeLock = false; currentIso = null; currentShutterNs = null; post { applyExposure() } }
+    fun setAeLock(on: Boolean) {
+        val cam = getCurrentCamera()
+        if (on && cam?.supportsAeLock == true) {
+            currentIso = null
+            currentShutterNs = null
+            currentAeLock = true
+        } else {
+            currentAeLock = false
+        }
+        post { applyExposure() }
+    }
     fun setOis(on: Boolean)                 { currentOis = on;                  post { applyExposure() } }
-    fun setWbGains(gains: RggbChannelVector) { currentWbGains = gains;          post { applyExposure() } }
-    fun setWbAuto()                         { currentWbGains = null;            post { applyExposure() } }
+    private fun clearManualWb() {
+        currentWbGains = null
+        currentWbMode = PhoneControls.WB_MODE_AUTO
+        currentWbKelvin = null
+        currentWbTint = null
+        heldCCM = null
+    }
+    fun setWbGains(gains: RggbChannelVector) {
+        currentAwbLock = false
+        currentWbGains = gains
+        currentWbMode = PhoneControls.WB_MODE_GAINS
+        currentWbKelvin = null
+        currentWbTint = null
+        heldCCM = null
+        post { applyExposure() }
+    }
+    fun setWbKelvin(kelvin: Int, tint: Float, gains: RggbChannelVector) {
+        currentAwbLock = false
+        currentWbGains = gains
+        currentWbMode = PhoneControls.WB_MODE_KELVIN
+        currentWbKelvin = kelvin
+        currentWbTint = tint
+        heldCCM = null
+        post { applyExposure() }
+    }
+    // Freeze the measured gains and colour matrix from the same frame; false until a frame has reported both.
+    fun holdWb(): Boolean {
+        val measured = lastMeasuredWb ?: return false
+        currentAwbLock = false
+        currentWbGains = measured.gains
+        heldCCM = measured.ccm
+        currentWbMode = PhoneControls.WB_MODE_HOLD
+        currentWbKelvin = null
+        currentWbTint = null
+        post { applyExposure() }
+        return true
+    }
+    fun setWbAuto()                         { currentAwbLock = false; clearManualWb();                  post { applyExposure() } }
+    fun setAwbLock(on: Boolean) {
+        val cam = getCurrentCamera()
+        if (on && cam?.supportsAwbLock == true) {
+            clearManualWb()
+            currentAwbLock = true
+        } else {
+            currentAwbLock = false
+        }
+        post { applyExposure() }
+    }
     fun setJpegQuality(q: Int)              { currentJpegQuality = q;           post { applyExposure() } }
     fun setFpsTarget(fps: Int) {
         val changed = fps != currentPhoneFps || frameRate?.cap != null
@@ -537,17 +621,37 @@ class CameraSessionController(
         // A new rate goes in the session's own setup too (see createSession), so the session is rebuilt for it
         post { if (changed) reconfigureSession() else applyExposure(); encoder?.setBitrate(currentBitrate()) }
     }
-    fun setFocusMode(mode: String)          { currentFocusMode = mode; focusPoint = null; meterPoint = null; post { applyExposure() } }
+    fun setFocusMode(mode: String) {
+        val wasAfLock = currentAfLock
+        currentAfLock = false
+        currentFocusMode = mode
+        focusPoint = null
+        meterPoint = null
+        post { if (wasAfLock && mode == "continuous") applyAfLock(false) else applyExposure() }
+    }
+    fun setAfLock(on: Boolean) {
+        val cam = getCurrentCamera()
+        if (on && cam?.supportsAfLock == true) {
+            if (currentFocusMode == "manual") currentFocusMode = "continuous"
+            currentAfLock = true
+            post { applyAfLock(true) }
+        } else {
+            val wasAfLock = currentAfLock
+            currentAfLock = false
+            post { if (wasAfLock) applyAfLock(false) else applyExposure() }
+        }
+    }
     fun setZoom(z: ZoomRequest)             { zoom = z;                         post { applyExposure() } }
 
     // Focus (and meter, when exposure is automatic) on a point of the stream frame. False if this lens
     // can't: no AF regions, no single-shot AF, or no known active array.
     fun setFocusPoint(x: Float, y: Float, size: Float): Boolean {
-        val cam = currentCamera ?: return false
+        val cam = getCurrentCamera() ?: return false
         if (cam.activeArray == null) return false
         if (cam.maxAfRegions <= 0 || CaptureRequest.CONTROL_AF_MODE_AUTO !in cam.afModes) return false
+        currentAfLock = false
         focusPoint = floatArrayOf(x, y, size)
-        meterPoint = null
+        meterPoint = if (cam.maxAeRegions > 0 && currentIso == null) floatArrayOf(x, y, size) else null
         currentFocusMode = "point"
         post { triggerFocus() }
         return true
@@ -555,11 +659,36 @@ class CameraSessionController(
 
     // Meters on a point while exposure is automatic and leaves focus alone; false without AE regions or an active array
     fun setMeterPoint(x: Float, y: Float, size: Float): Boolean {
-        val cam = currentCamera ?: return false
+        val cam = getCurrentCamera() ?: return false
         if (cam.activeArray == null || cam.maxAeRegions <= 0) return false
         meterPoint = floatArrayOf(x, y, size)
         post { applyExposure() }
         return true
+    }
+
+    private fun sendAfTrigger(camera: CameraDevice, session: CameraCaptureSession, triggerMode: Int) {
+        val trigger = newRequest(camera, requestTemplate()).apply {
+            addTarget(outputSurface()!!)
+            if (!previewRecovery.holding) previewSurface?.let { addTarget(it) }
+            applyControls(this, cameraFps())
+            set(CaptureRequest.CONTROL_AF_TRIGGER, triggerMode)
+        }.build()
+        session.capture(trigger, null, handler)
+    }
+
+    private fun applyAfLock(lock: Boolean) {
+        val s = captureSession ?: return
+        val c = cameraDevice ?: return
+        try {
+            s.setRepeatingRequest(buildRequest(c), ccmCaptureCallback, handler)
+            sendAfTrigger(
+                c,
+                s,
+                if (lock) CaptureRequest.CONTROL_AF_TRIGGER_START else CaptureRequest.CONTROL_AF_TRIGGER_CANCEL,
+            )
+        } catch (e: Exception) {
+            onControlError("applyAfLock", e)
+        }
     }
 
     // AUTO mode holds focus once it locks, so the repeating request keeps it; the trigger starts the sweep.
@@ -573,6 +702,7 @@ class CameraSessionController(
                 if (!previewRecovery.holding) previewSurface?.let { addTarget(it) }
                 currentCamera?.let { applyZoom(this, it) }  // this frame reaches the stream too
                 applyFocusRegion(this)
+                applyMeterRegion(this)
                 set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
             }.build()
             s.capture(trigger, null, handler)
@@ -588,7 +718,6 @@ class CameraSessionController(
         setControl(builder, CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
         setControl(builder, CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO)
         setControl(builder, CaptureRequest.CONTROL_AF_REGIONS, arrayOf(rect))
-        if (cam.maxAeRegions > 0 && currentIso == null) setControl(builder, CaptureRequest.CONTROL_AE_REGIONS, arrayOf(rect))
         return true
     }
 
@@ -729,7 +858,23 @@ class CameraSessionController(
         // Asked again for the lens it's on or going to (the computer resends when a bad link lost the reply): no reopen
         if ((wantedLens ?: currentCamera) == entry) return
         wantedLens = entry
+        // Drop unsupported controls and old lens measurements synchronously so state and subsequent controls see them immediately.
+        if (!entry.supportsFlash) currentTorch = false
+        if (!entry.supportsManualSensor) { currentIso = null; currentShutterNs = null }
+        if (!entry.supportsAeLock) currentAeLock = false
+        if (!entry.supportsManualWB) clearManualWb()
+        if (!entry.supportsAwbLock) currentAwbLock = false
+        if (!entry.supportsManualFocus && currentFocusMode == "manual") currentFocusMode = "continuous"
+        if (!entry.supportsAfLock) currentAfLock = false
+        if (currentFocusMode == "point") { currentFocusMode = "continuous"; focusPoint = null }
+        meterPoint = null
+        clearMeasurements()
         post { if (wantedLens === entry) switchCameraTo(entry) }
+    }
+
+    private fun clearMeasurements() {
+        lastResult = null; lastCCM = null; lastMeasuredGains = null; lastMeasuredWb = null
+        activeLens = null; lensFocus = null; frameIso = null; exposureNs = null; afState = null; aeState = null
     }
 
     // Adds extra output surface for live preview without interrupting MJPEG stream
@@ -928,8 +1073,7 @@ class CameraSessionController(
     }
 
     private fun openCamera(openCameraId: String, physicalCameraId: String?) {
-        activeLens = null
-        lensFocus = null; frameIso = null; afState = null; aeState = null
+        clearMeasurements()
         startThread()
         buildOutputs()
 
@@ -1144,6 +1288,9 @@ class CameraSessionController(
     private fun startRepeating(camera: CameraDevice, session: CameraCaptureSession) {
         try {
             session.setRepeatingRequest(buildRequest(camera), ccmCaptureCallback, handler)
+            if (currentAfLock && currentCamera?.supportsAfLock == true) {
+                sendAfTrigger(camera, session, CaptureRequest.CONTROL_AF_TRIGGER_START)
+            }
             if (previewRecovery.recovering()) { previewRecovery.restartDeadline(); armPreviewRecovery() }
             turningOn = false
             streamedOnce = true
@@ -1330,6 +1477,9 @@ class CameraSessionController(
                 setControl(this, CaptureRequest.SENSOR_FRAME_DURATION, targetFrameNs.coerceAtLeast(sht))
             } else {
                 setControl(this, CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                if (cam?.supportsAeLock == true) {
+                    setControl(this, CaptureRequest.CONTROL_AE_LOCK, currentAeLock)
+                }
             }
 
             if (currentFocusMode == "point" && applyFocusRegion(this)) {
@@ -1346,17 +1496,20 @@ class CameraSessionController(
 
             setControl(this, CaptureRequest.JPEG_QUALITY, currentJpegQuality.toByte())
 
-            // White balance - desktop sends pre-computed RGGB gains
+            // White balance - gains from Kelvin, wb_hold, or raw wb_gains
             val gains = currentWbGains
             if (gains != null && cam?.supportsManualWB == true) {
                 setControl(this, CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF)
                 setControl(this, CaptureRequest.COLOR_CORRECTION_MODE,
                     CameraMetadata.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX)
                 setControl(this, CaptureRequest.COLOR_CORRECTION_GAINS, gains)
-                lastCCM?.let { setControl(this, CaptureRequest.COLOR_CORRECTION_TRANSFORM, it) }
+                (heldCCM ?: lastCCM)?.let { setControl(this, CaptureRequest.COLOR_CORRECTION_TRANSFORM, it) }
             } else {
                 setControl(this, CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_AUTO)
                 setControl(this, CaptureRequest.COLOR_CORRECTION_MODE, CameraMetadata.COLOR_CORRECTION_MODE_FAST)
+                if (cam?.supportsAwbLock == true) {
+                    setControl(this, CaptureRequest.CONTROL_AWB_LOCK, currentAwbLock)
+                }
             }
 
             // OIS - only ever requested ON if this camera actually advertises it.
@@ -1557,13 +1710,11 @@ class CameraSessionController(
                     previewRecovered()
                 }
             }
-            lastResult = result
+            val switching = wantedLens != null && wantedLens !== currentCamera
             val cam = currentCamera
             val area = cam?.activeArray
             val taken = result.get(CaptureResult.SENSOR_TIMESTAMP)
             if (cam != null && area != null && taken != null) CropLog.shared.put(taken / 1000, reportedShare(result, cam, area))
-            result.get(CaptureResult.COLOR_CORRECTION_TRANSFORM)?.let { lastCCM = it }
-            result.get(CaptureResult.COLOR_CORRECTION_GAINS)?.let { lastMeasuredGains = it }
             result.get(CaptureResult.SENSOR_FRAME_DURATION)?.let { ns ->
                 synchronized(frameDurations) {
                     frameDurations.addLast(ns)
@@ -1571,15 +1722,23 @@ class CameraSessionController(
                 }
             }
             appliedFpsRange = result.get(CaptureResult.CONTROL_AE_TARGET_FPS_RANGE)
-            exposureNs = result.get(CaptureResult.SENSOR_EXPOSURE_TIME)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
-                activeLens = result.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID)
-            // Only once the lens has settled, so the desktop's mark doesn't jump about while autofocus hunts
-            if (result.get(CaptureResult.LENS_STATE) != CaptureResult.LENS_STATE_MOVING)
-                result.get(CaptureResult.LENS_FOCUS_DISTANCE)?.let { lensFocus = it }
-            frameIso = result.get(CaptureResult.SENSOR_SENSITIVITY)
-            afState = afStateName(result.get(CaptureResult.CONTROL_AF_STATE))
-            aeState = aeStateName(ae)
+            if (!switching) {
+                lastResult = result
+                val ccm = result.get(CaptureResult.COLOR_CORRECTION_TRANSFORM)
+                val gains = result.get(CaptureResult.COLOR_CORRECTION_GAINS)
+                if (ccm != null) lastCCM = ccm
+                if (gains != null) lastMeasuredGains = gains
+                if (ccm != null && gains != null) lastMeasuredWb = MeasuredWb(gains, ccm)
+                exposureNs = result.get(CaptureResult.SENSOR_EXPOSURE_TIME)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+                    activeLens = result.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID)
+                // Only once the lens has settled, so the desktop's mark doesn't jump about while autofocus hunts
+                if (result.get(CaptureResult.LENS_STATE) != CaptureResult.LENS_STATE_MOVING)
+                    result.get(CaptureResult.LENS_FOCUS_DISTANCE)?.let { lensFocus = it }
+                frameIso = result.get(CaptureResult.SENSOR_SENSITIVITY)
+                afState = afStateName(result.get(CaptureResult.CONTROL_AF_STATE))
+                aeState = aeStateName(ae)
+            }
         }
     }
 
@@ -1595,17 +1754,11 @@ class CameraSessionController(
     }
 
     private fun switchCameraTo(entry: CameraEntry) {
-        // Drop unsupported manual/flash/focus; preserve OIS toggle for auto-resume.
-        if (!entry.supportsFlash) currentTorch = false
-        if (!entry.supportsManualSensor) { currentIso = null; currentShutterNs = null }
-        if (!entry.supportsManualFocus && currentFocusMode == "manual") currentFocusMode = "continuous"
-        if (currentFocusMode == "point") { currentFocusMode = "continuous"; focusPoint = null }  // another sensor
-        meterPoint = null
         dropFrameRate()  // its rungs came from the old lens's ranges; the next link sample builds the new lens's
         // What the old lens last measured isn't this lens's: its colour matrix, gains and metered exposure
-        lastResult = null; lastCCM = null; lastMeasuredGains = null; lensFocus = null
-        frameIso = null; afState = null; aeState = null
+        clearMeasurements()
         currentCamera = entry
+        if (wantedLens === entry) wantedLens = null
         // The heat's smaller size may not exist on this lens, or may now: the reader is rebuilt if the size moves
         val (w, h) = effectiveSize()
         val resized = w != streamWidth || h != streamHeight
