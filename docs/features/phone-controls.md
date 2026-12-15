@@ -19,7 +19,7 @@ The computer stays in charge and the phone reports what it did. A change on the 
 
 Bitrate, frame rate, noise reduction and the other settings that only the computer has are changed there.
 
-The controls are greyed out with **Update Telescope on the computer** when the computer's version doesn't take phone changes. They work on their own when no computer is controlling the phone. The wire details are in [Control API](../development/protocol.md#control-groups-and-revisions).
+The controls are greyed out with **Update Telescope on the computer** when the computer's version doesn't take phone changes. The wire details are in [Control API](../development/protocol.md#control-groups-and-revisions).
 
 ## The cog
 
