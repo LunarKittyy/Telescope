@@ -726,8 +726,6 @@ class MainActivity : LookActivity() {
         btnToggle.visibility = if (streaming || busy) View.VISIBLE else View.GONE
         btnToggle.isEnabled = streaming || (busy && service != null)
         btnToggle.setText(if (busy) R.string.cancel else R.string.stop_streaming)
-        btnBlackScreen.visibility = if (streaming) View.VISIBLE else View.GONE
-        blackScreen.onStreamState(streaming, busy)
         if (streaming) {
             // The camera stays on while the computer reconnects; say so rather than claim it's getting video.
             val viewed = service?.hasViewer == true

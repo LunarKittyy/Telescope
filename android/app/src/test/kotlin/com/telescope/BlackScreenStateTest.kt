@@ -55,14 +55,4 @@ class BlackScreenStateTest {
         state.leave()
         assertFalse(state.justWoke(10))
     }
-
-    @Test
-    fun `only a stream that ended wakes the screen`() {
-        val state = BlackScreenState()
-        assertFalse(state.shouldLeave(streaming = false, busy = false))
-        state.enter()
-        assertFalse(state.shouldLeave(streaming = true, busy = false))
-        assertFalse(state.shouldLeave(streaming = false, busy = true))
-        assertTrue(state.shouldLeave(streaming = false, busy = false))
-    }
 }

@@ -4,7 +4,6 @@
     <string name="preview_button">Предпросмотр</string>
     <string name="close_preview">Закрыть предпросмотр</string>
     <string name="black_screen_button">Черный экран</string>
-    <string name="black_screen_description">Сделать экран черным, пока камера продолжает работать</string>
     <string name="black_screen_hint">Дважды коснись, чтобы разбудить</string>
     <string name="update_available">Доступно обновление</string>
     <string name="update_failed_title">Обновление не завершилось</string>

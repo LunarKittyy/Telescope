@@ -4,7 +4,6 @@
     <string name="preview_button">Önizleme</string>
     <string name="close_preview">Önizlemeyi kapat</string>
     <string name="black_screen_button">Siyah ekran</string>
-    <string name="black_screen_description">Kamera çalışmaya devam ederken ekranı karart</string>
     <string name="black_screen_hint">Uyandırmak için çift dokun</string>
     <string name="update_available">Güncelleme mevcut</string>
     <string name="update_failed_title">Güncelleme tamamlanamadı</string>

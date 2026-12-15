@@ -54,7 +54,6 @@
             android:insetTop="4dp"
             android:insetBottom="4dp"
             android:contentDescription="@string/black_screen_button"
-            android:visibility="gone"
             app:icon="@drawable/ic_moon"
             app:iconSize="16dp"
             app:iconPadding="0dp"

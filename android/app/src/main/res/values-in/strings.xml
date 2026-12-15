@@ -4,7 +4,6 @@
     <string name="preview_button">Pratinjau</string>
     <string name="close_preview">Tutup pratinjau</string>
     <string name="black_screen_button">Layar hitam</string>
-    <string name="black_screen_description">Ubah layar menjadi hitam saat kamera tetap berjalan</string>
     <string name="black_screen_hint">Ketuk dua kali untuk mengaktifkan layar</string>
     <string name="update_available">Pembaruan tersedia</string>
     <string name="update_failed_title">Pembaruan tidak selesai</string>

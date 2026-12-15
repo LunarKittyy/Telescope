@@ -71,9 +71,6 @@ class BlackScreen(private val activity: AppCompatActivity, private val status: (
         hidden.clear()
     }
 
-    fun onStreamState(streaming: Boolean, busy: Boolean) {
-        if (state.shouldLeave(streaming, busy)) leave()
-    }
 
     // Whole gestures that start just after a double tap woke the screen are dropped, so a third tap can't press Stop
     fun swallow(ev: MotionEvent): Boolean {

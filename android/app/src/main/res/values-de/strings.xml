@@ -4,7 +4,6 @@
     <string name="preview_button">Vorschau</string>
     <string name="close_preview">Vorschau schließen</string>
     <string name="black_screen_button">Schwarzer Bildschirm</string>
-    <string name="black_screen_description">Bildschirm schwarz schalten, während die Kamera weiterläuft</string>
     <string name="black_screen_hint">Zum Aufwecken doppelt tippen</string>
     <string name="update_available">Update verfügbar</string>
     <string name="update_failed_title">Update wurde nicht abgeschlossen</string>
