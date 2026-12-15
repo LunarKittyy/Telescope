@@ -29,11 +29,11 @@ The cog opens a small panel with settings for this phone's Preview. They don't t
 - **Peaking** outlines the sharp edges in red, the way the [Cinema tools](effects.md#cinema-tools) do on the computer
 - **Magnify while focusing** zooms Preview in about 5x around the focus point for as long as a finger is on the focus ruler, then eases back out
 - **Guides** draw lines over the picture. Turning them on shows a switch for each of **Thirds**, **Centre cross** and **Safe area**, all on until you turn one off
-- **Level** shows a line that turns with the horizon and goes green when the phone is level. Held sideways, the line stays level with the real horizon and its marks and angle sit along the edges that are your left and right
+- **Level** shows a line that turns with the horizon and goes green when the phone is level. Held sideways, the line still follows the real horizon and its marks and angle sit along the edges that are your left and right
 - **Zebras** put diagonal stripes on anything brighter than 95% of white
 - **Hand** moves the ruler's dial and the A button to suit the thumb you use: right is the default, and in portrait left swaps them. In landscape the side follows how you turn the phone
 - **Picture** is **Fit** to show the whole picture or **Fill** to crop it to the screen
-- **Orientation** is **Auto** (the controls turn with the phone), **Portrait**, **Landscape left** or **Landscape right**. With a fixed pick, Preview's controls, panel and level stay that way up however you turn the phone. Only the phone's own screen changes. The computer still gets the phone's real orientation for auto-rotate
+- **Orientation** is **Auto** (the controls turn with the phone), **Portrait**, **Landscape left** or **Landscape right**. With a fixed pick, Preview's controls, panel and level face that way however you turn the phone. Only the phone's own screen changes. The computer still gets the phone's real orientation for auto-rotate
 - **Close preview** ends Preview
 
 Opened without a stream, to aim and see the lens, the panel shows only **Picture**, **Orientation** and **Close preview**, since the rest need the streaming picture.
@@ -48,6 +48,6 @@ Preview doesn't rotate when you turn the phone and only its icons turn. The comp
 - **Flip upside down** (the default) turns the picture over when it would otherwise come out upside down
 - **Any way** turns the picture upright for every quarter turn. The picture changes shape mid-stream when it does
 
-The picture follows where gravity points, however the phone was held when the stream started. The front camera turns the opposite way to the back ones. A phone lying flat, or one with no sensor reading yet, stays at the last turn. A rotation you pick on the card is added on top.
+The picture follows where gravity points, however the phone was held when the stream started. The front camera turns the opposite way to the back ones. A phone lying flat, or one with no sensor reading yet, leaves the last turn in place. A rotation you pick on the card is added on top.
 
 The picture follows a few frames after the phone, because the computer hears about the turn from the phone's report.
