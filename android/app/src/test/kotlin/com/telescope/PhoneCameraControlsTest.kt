@@ -106,9 +106,6 @@ class PhoneCameraControlsTest {
         assertEquals(2.5f, target.focusDistance)
         assertFalse(cc.reading(CameraControl.FOCUS).auto)
         assertEquals(2.5, cc.reading(CameraControl.FOCUS).value, 1e-6)
-        // Focus off auto: a tap on the picture moves nothing
-        assertFalse(cc.focusAt(0.6f, 0.6f))
-        assertNull(target.focusPoint)
 
         // Nothing measured yet: the hold is refused and white balance stays auto
         cc.setAuto(CameraControl.WB, false)
@@ -149,12 +146,20 @@ class PhoneCameraControlsTest {
             assertFalse(cc.reading(CameraControl.WB).auto)
             assertFalse(cc.reading(CameraControl.FOCUS).auto)
             assertFalse(cc.reading(CameraControl.EV).enabled)
-            // Focus off auto: a tap on the picture moves nothing
-            assertFalse(cc.focusAt(0.3f, 0.4f))
-            assertNull(target.focusPoint)
             // The ruler can't move what is only held
             cc.set(CameraControl.ISO, 1600.0)
             assertNull(target.iso)
+
+            // Tapping on a Hold lens leaves AF lock for point, and A returns to auto.
+            assertTrue(cc.focusAt(0.3f, 0.4f))
+            assertFalse(target.afLock)
+            assertTrue(cc.reading(CameraControl.FOCUS).point)
+            assertEquals(0.3f to 0.4f, cc.focusPoint())
+            cc.setAuto(CameraControl.FOCUS, true)
+            assertTrue(cc.reading(CameraControl.FOCUS).auto)
+            assertNull(cc.focusPoint())
+            cc.setAuto(CameraControl.FOCUS, false)
+            assertTrue(target.afLock)
 
             cc.setAuto(CameraControl.ISO, true)
             cc.setAuto(CameraControl.WB, true)
@@ -166,14 +171,56 @@ class PhoneCameraControlsTest {
     }
 
     @Test
-    fun `a tap focuses while focus is auto`() {
-        val (target, _, cc) = make()
+    fun `focus switches between auto, point and manual on tap, A and dial drag`() {
+        val (target, controls, cc) = make()
 
+        // Starts in Auto.
+        val autoReading = cc.reading(CameraControl.FOCUS)
+        assertTrue(autoReading.auto && !autoReading.point)
+        assertNull(cc.focusPoint())
+        assertEquals("AF", EnglishStrings.get(PreviewControlsView.focusRowString(autoReading)))
+        assertEquals("Auto", EnglishStrings.get(PreviewControlsView.autoLabelString(autoReading)))
+
+        // Tap from Auto enters point focus with "Tap" and holds the point.
         assertTrue(cc.focusAt(0.25f, 0.75f))
-        assertEquals(0.25f, target.focusPoint?.get(0))
-        assertEquals(0.75f, target.focusPoint?.get(1))
-        // Still auto after a tap to focus
+        val pointReading = cc.reading(CameraControl.FOCUS)
+        assertEquals("point", target.focusMode)
+        assertFalse(pointReading.auto)
+        assertTrue(pointReading.point)
+        assertEquals(0.25f to 0.75f, cc.focusPoint())
+        assertEquals("Tap", EnglishStrings.get(PreviewControlsView.focusRowString(pointReading)))
+        assertEquals("Tap", EnglishStrings.get(PreviewControlsView.autoLabelString(pointReading)))
+
+        // Pressing A from point returns to Auto and clears the point.
+        cc.setAuto(CameraControl.FOCUS, true)
+        assertEquals("continuous", target.focusMode)
         assertTrue(cc.reading(CameraControl.FOCUS).auto)
+        assertFalse(cc.reading(CameraControl.FOCUS).point)
+        assertNull(cc.focusPoint())
+
+        // Dragging the focus dial from point switches to Manual and clears the point.
+        assertTrue(cc.focusAt(0.4f, 0.6f))
+        cc.set(CameraControl.FOCUS, 3.0)
+        val manualReading = cc.reading(CameraControl.FOCUS)
+        assertEquals("manual", target.focusMode)
+        assertEquals(3.0f, target.focusDistance)
+        assertFalse(manualReading.auto || manualReading.point)
+        assertNull(cc.focusPoint())
+        assertEquals("MF", EnglishStrings.get(PreviewControlsView.focusRowString(manualReading)))
+        assertEquals("Manual", EnglishStrings.get(PreviewControlsView.autoLabelString(manualReading)))
+
+        // Tapping from Manual leaves Manual for point focus.
+        assertTrue(cc.focusAt(0.8f, 0.2f))
+        assertEquals("point", target.focusMode)
+        assertTrue(cc.reading(CameraControl.FOCUS).point)
+        assertEquals(0.8f to 0.2f, cc.focusPoint())
+
+        // Switching camera clears point focus back to Auto.
+        assertTrue(controls.apply("camera", mapOf("id" to "2")).ok)
+        assertEquals("continuous", target.focusMode)
+        assertTrue(cc.reading(CameraControl.FOCUS).auto)
+        assertFalse(cc.reading(CameraControl.FOCUS).point)
+        assertNull(cc.focusPoint())
     }
 
     @Test

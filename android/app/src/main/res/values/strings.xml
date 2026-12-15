@@ -280,8 +280,9 @@
     <!-- Under the A button when auto is off: set by hand, or held where it was on a lens that can't be set by hand -->
     <string name="preview_manual">Manual</string>
     <string name="preview_hold">Hold</string>
-    <!-- Focus in the row: automatic or manual, as camera apps write it -->
+    <!-- Focus in the row: automatic, point or manual -->
     <string name="preview_af">AF</string>
+    <string name="preview_tap">Tap</string>
     <string name="preview_mf">MF</string>
     <!-- The near end of the focus ruler; the far end is the infinity sign -->
     <string name="preview_near">Near</string>

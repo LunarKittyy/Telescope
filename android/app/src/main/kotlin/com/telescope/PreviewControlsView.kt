@@ -63,7 +63,6 @@ class PreviewControlsView(
     private val flip = FlipButton(context, ink)
     private val arc = ZoomArc(context, ink)
     private val toast = TextView(context)
-    private val mark = FocusMark(context, ink)
     private val panel = CogPanel(context, ink, options, streaming, hasFlip, aspectLabels, aspectPick, onAspect, onClosePreview)
 
     private var open: CameraControl? = null
@@ -109,7 +108,8 @@ class PreviewControlsView(
     private val liveTick = object : Runnable {
         override fun run() {
             val c = open ?: return
-            if (controls?.reading(c)?.auto == true) refresh()
+            val r = controls?.reading(c)
+            if (r != null && (r.auto || r.point)) refresh()
             postDelayed(this, LIVE_MS)
         }
     }
@@ -154,7 +154,6 @@ class PreviewControlsView(
             addView(ruler)
             addView(auto)
             addView(pill)
-            addView(mark)
             toast.apply {
                 setTextColor(ink.ink)
                 typeface = ink.medium
@@ -217,7 +216,7 @@ class PreviewControlsView(
     // --- What the controls say
 
     private fun rowText(c: CameraControl, r: ControlReading): String = when {
-        c == CameraControl.FOCUS -> context.getString(if (r.auto) R.string.preview_af else R.string.preview_mf)
+        c == CameraControl.FOCUS -> context.getString(focusRowString(r))
         c == CameraControl.EV -> dial.ev(if (r.value.isNaN()) 0.0 else r.value)
         r.auto -> context.getString(R.string.preview_auto)
         r.value.isNaN() -> context.getString(R.string.preview_hold)
@@ -255,16 +254,16 @@ class PreviewControlsView(
             ruler.show(r.value, animate = false)
         }
         ruler.startLabel = if (c == CameraControl.FOCUS) context.getString(R.string.preview_near) else null
-        ruler.following = r.auto && c != CameraControl.EV
+        ruler.following = (r.auto || r.point) && c != CameraControl.EV
         ruler.movable = r.manual && r.enabled
-        ruler.valueText = if (r.value.isNaN()) context.getString(R.string.preview_auto) else format(c, r.value)
+        ruler.valueText = when {
+            !r.value.isNaN() -> format(c, r.value)
+            r.point -> context.getString(R.string.preview_tap)
+            else -> context.getString(R.string.preview_auto)
+        }
         ruler.show(r.value, animate = true)
         auto.on = r.auto
-        auto.label = context.getString(when {
-            r.auto -> R.string.preview_auto
-            !r.manual -> R.string.preview_hold
-            else -> R.string.preview_manual
-        })
+        auto.label = context.getString(autoLabelString(r))
     }
 
     // --- Taps
@@ -385,8 +384,6 @@ class PreviewControlsView(
         pill.measure(exactly(pill.wantedWidth.roundToInt()), exactly((ZoomPill.HEIGHT * d).roundToInt()))
         arc.measure(exactly(w), exactly((ZoomArc.HEIGHT * d).roundToInt()))
         toast.measure(MeasureSpec.makeMeasureSpec((w * 0.8f).roundToInt(), MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
-        val m = (FocusMark.SIZE * d).roundToInt()
-        mark.measure(exactly(m), exactly(m))
     }
 
     private fun exactly(px: Int) = MeasureSpec.makeMeasureSpec(px, MeasureSpec.EXACTLY)
@@ -578,7 +575,7 @@ class PreviewControlsView(
                 val still = abs(event.x - downX) <= slop && abs(event.y - downY) <= slop
                 if (!swallow && streaming && still) {
                     performClick()
-                    if (onTapFocus(event.x, event.y)) mark.showAt(event.x, event.y)
+                    onTapFocus(event.x, event.y)
                 }
             }
         }
@@ -616,44 +613,18 @@ class PreviewControlsView(
         private const val MARGIN = 16f
         private const val FLIP_GAP = 10f
         private const val SLOT_LIFT = 8f
-    }
-}
 
-/** Where a tap focused: a thin cross that fades in, waits a moment and fades out. */
-@SuppressLint("ViewConstructor")
-internal class FocusMark(context: Context, private val ink: Ink) : View(context) {
-    private val pen = ink.stroke(1.5f)
-    private val shown = Spring.settling(120)
-    private val frames = Frames(this) { dt -> shown.step(dt); alpha = shown.value; !shown.atRest }
-    private val hide = Runnable {
-        shown.settleIn(300)
-        shown.target = 0f
-        if (Motion.on()) frames.start() else { shown.snap(0f); alpha = 0f }
-    }
+        internal fun focusRowString(r: ControlReading): Int = when {
+            r.auto -> R.string.preview_af
+            r.point -> R.string.preview_tap
+            else -> R.string.preview_mf
+        }
 
-    init {
-        alpha = 0f
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        internal fun autoLabelString(r: ControlReading): Int = when {
+            r.auto -> R.string.preview_auto
+            r.point -> R.string.preview_tap
+            !r.manual -> R.string.preview_hold
+            else -> R.string.preview_manual
+        }
     }
-
-    fun showAt(x: Float, y: Float) {
-        val l = (x - measuredWidth / 2f).roundToInt()
-        val t = (y - measuredHeight / 2f).roundToInt()
-        layout(l, t, l + measuredWidth, t + measuredHeight)
-        removeCallbacks(hide)
-        shown.settleIn(120)
-        shown.target = 1f
-        if (Motion.on()) frames.start() else { shown.snap(1f); alpha = 1f }
-        postDelayed(hide, 900)
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        pen.color = ink.ink
-        val c = width / 2f
-        val arm = 12 * ink.d
-        canvas.drawLine(c - arm, c, c + arm, c, pen)
-        canvas.drawLine(c, c - arm, c, c + arm, pen)
-    }
-
-    companion object { const val SIZE = 40f }
 }

@@ -21,7 +21,7 @@ class FakeCameraControls(
     private var ev = 0.0
     private var wbAuto = true
     private var kelvin = frameKelvin
-    private var focusAuto = true
+    private var focusMode = "continuous"
     private var focus = lensFocus
     private var ratio = 1f
     private var front = false
@@ -38,7 +38,8 @@ class FakeCameraControls(
         CameraControl.SHUTTER -> ControlReading(exposureAuto, if (exposureAuto) frameShutter else shutter, 1.0 / 8000, 1.0 / 15,
             manual = manualSensor)
         CameraControl.WB -> ControlReading(wbAuto, if (wbAuto) frameKelvin else kelvin, 2000.0, 10000.0, manual = manualWb)
-        CameraControl.FOCUS -> ControlReading(focusAuto, if (focusAuto) lensFocus else focus, 0.0, 10.0, manual = manualFocus)
+        CameraControl.FOCUS -> ControlReading(focusMode == "continuous", if (focusMode == "manual") focus else lensFocus,
+            0.0, 10.0, manual = manualFocus, point = focusMode == "point")
     }
 
     override fun zoom() = if (front) ZoomReading(ratio, 1f, 4f, listOf(LensStop(1f, 24)), 24)
@@ -61,8 +62,10 @@ class FakeCameraControls(
                 fire(ControlGroup.WB)
             }
             CameraControl.FOCUS -> {
-                if (auto == focusAuto) return
-                focusAuto = auto
+                val next = if (auto) "continuous" else "manual"
+                if (next == focusMode) return
+                focusMode = next
+                lastFocusPoint = null
                 if (!auto) focus = lensFocus
                 fire(ControlGroup.FOCUS)
             }
@@ -72,14 +75,14 @@ class FakeCameraControls(
     override fun set(control: CameraControl, value: Double) {
         val r = reading(control)
         if (!r.manual || !r.enabled) return
-        if (control != CameraControl.EV && r.auto) setAuto(control, false)
+        if (control != CameraControl.EV && control != CameraControl.FOCUS && r.auto) setAuto(control, false)
         val v = value.coerceIn(r.min, r.max)
         when (control) {
             CameraControl.EV -> { ev = v; fire(ControlGroup.EXPOSURE) }
             CameraControl.ISO -> { iso = v; fire(ControlGroup.EXPOSURE) }
             CameraControl.SHUTTER -> { shutter = v; fire(ControlGroup.EXPOSURE) }
             CameraControl.WB -> { kelvin = v; fire(ControlGroup.WB) }
-            CameraControl.FOCUS -> { focus = v; fire(ControlGroup.FOCUS) }
+            CameraControl.FOCUS -> { focusMode = "manual"; lastFocusPoint = null; focus = v; fire(ControlGroup.FOCUS) }
         }
     }
 
@@ -93,14 +96,22 @@ class FakeCameraControls(
         if (!canFlip) return
         front = !front
         ratio = 1f
+        if (focusMode == "point") {
+            focusMode = "continuous"
+            lastFocusPoint = null
+            fire(ControlGroup.FOCUS)
+        }
         fire(ControlGroup.LENS)
     }
 
     override fun focusAt(x: Float, y: Float): Boolean {
-        if (!focusAuto) return false
+        focusMode = "point"
         lastFocusPoint = x to y
+        fire(ControlGroup.FOCUS)
         return true
     }
+
+    override fun focusPoint(): Pair<Float, Float>? = if (focusMode == "point") lastFocusPoint else null
 
     /** What the computer does: a change the phone's UI hears about with origin COMPUTER. */
     fun computerSets(control: CameraControl, value: Double) {
@@ -109,7 +120,7 @@ class FakeCameraControls(
             CameraControl.ISO -> { exposureAuto = false; iso = value }
             CameraControl.SHUTTER -> { exposureAuto = false; shutter = value }
             CameraControl.WB -> { wbAuto = false; kelvin = value }
-            CameraControl.FOCUS -> { focusAuto = false; focus = value }
+            CameraControl.FOCUS -> { focusMode = "manual"; lastFocusPoint = null; focus = value }
         }
         fire(groupOf(control), ControlOrigin.COMPUTER)
     }

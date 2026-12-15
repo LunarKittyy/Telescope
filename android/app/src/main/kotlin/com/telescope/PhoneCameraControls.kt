@@ -35,9 +35,10 @@ class PhoneCameraControls(
                 if (s.wbMode == PhoneControls.WB_MODE_KELVIN && s.wbKelvin != null) s.wbKelvin.toDouble() else liveKelvin() ?: Double.NaN,
                 PhoneControls.WB_MIN_K.toDouble(), PhoneControls.WB_MAX_K.toDouble(), manual = cam.supportsManualWB)
             CameraControl.FOCUS -> {
-                val auto = s.focusMode != "manual" && !s.afLock
-                ControlReading(auto, if (auto) s.lensFocus?.toDouble() ?: Double.NaN else s.focusDistance.toDouble(),
-                    0.0, cam.minFocusDistance.toDouble(), manual = cam.supportsManualFocus)
+                val auto = s.focusMode == "continuous" && !s.afLock
+                val point = s.focusMode == "point" && !s.afLock
+                val value = if (s.focusMode == "manual") s.focusDistance.toDouble() else s.lensFocus?.toDouble() ?: Double.NaN
+                ControlReading(auto, value, 0.0, cam.minFocusDistance.toDouble(), manual = cam.supportsManualFocus, point = point)
             }
         }
     }
@@ -57,6 +58,7 @@ class PhoneCameraControls(
     override fun setZoom(ratio: Float) = controls.transaction { setZoomNow(ratio) }
     override fun flipCamera() = controls.transaction { flipCameraNow() }
     override fun focusAt(x: Float, y: Float): Boolean = controls.transaction { focusAtNow(x, y) }
+    override fun focusPoint(): Pair<Float, Float>? = controls.state().focusPoint
 
     private fun setAutoNow(control: CameraControl, auto: Boolean) {
         val s = controls.state()
@@ -81,10 +83,11 @@ class PhoneCameraControls(
                 }
             }
             CameraControl.FOCUS -> {
-                val held = s.focusMode == "manual" || s.afLock
+                val isAuto = s.focusMode == "continuous" && !s.afLock
+                val manualOrLock = s.focusMode == "manual" || s.afLock
                 if (auto) {
-                    if (held) controls.apply("focus_mode", mapOf("value" to "continuous"))
-                } else if (!held) {
+                    if (!isAuto) controls.apply("focus_mode", mapOf("value" to "continuous"))
+                } else if (!manualOrLock) {
                     if (cam.supportsManualFocus) freezeFocus(s.lensFocus ?: s.focusDistance) else if (cam.supportsAfLock) controls.apply("af_lock", mapOf("value" to "1"))
                 }
             }
@@ -136,11 +139,8 @@ class PhoneCameraControls(
         sendZoom(ZoomRequest(), s.zoom)
     }
 
-    private fun focusAtNow(x: Float, y: Float): Boolean {
-        val s = controls.state()
-        if (s.focusMode == "manual" || s.afLock) return false
-        return controls.apply("focus_point", mapOf("x" to x.toString(), "y" to y.toString(), "size" to FOCUS_SIZE.toString())).ok
-    }
+    private fun focusAtNow(x: Float, y: Float): Boolean =
+        controls.apply("focus_point", mapOf("x" to x.toString(), "y" to y.toString(), "size" to FOCUS_SIZE.toString())).ok
 
     // Listeners: one relay on PhoneControls while anybody listens, turned into a call per group whose revision moved
 

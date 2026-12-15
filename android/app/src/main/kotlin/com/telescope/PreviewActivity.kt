@@ -79,6 +79,9 @@ class PreviewActivity : LookActivity() {
     private var previewSized: ((String, Size) -> Surface?)? = null
     private var focusAim = 0.5f to 0.5f  // the picture point magnify centres on: where focus was last put
     private var focusHeld = false
+    private val focusListener = CameraControls.Listener { group, _ ->
+        if (group == ControlGroup.FOCUS || group == ControlGroup.LENS) textureView.post { syncFocusOverlay() }
+    }
 
     // Which way the phone is held, from gravity: Preview stays portrait and turns its icons to match
     private var held = 0
@@ -340,8 +343,10 @@ class PreviewActivity : LookActivity() {
         level = LevelDriver(svc.sensorFeed, view)
         lastTransform?.let {
             view.setPictureBox(GuideGeometry.pictureBox(textureView.width.toFloat(), textureView.height.toFloat(), it))
+            view.setPictureTransform(it)
             view.setPictureTurn(lastSensorOrientation, it.rotateDegrees, lastFront)
         }
+        syncFocusOverlay()
     }
 
     private fun dropOverlays() {
@@ -424,6 +429,8 @@ class PreviewActivity : LookActivity() {
         root.post { root.requestLayout() }
         controlsView = view
         cameraControls = source
+        source?.addListener(focusListener)
+        syncFocusOverlay()
         // A demo stands in for a stream, whose lenses live in the zoom pill
         if (source != null) (lensContainer.parent as? View)?.visibility = View.GONE
         val demo = demoOrientation()
@@ -447,9 +454,24 @@ class PreviewActivity : LookActivity() {
     }
 
     private fun dropControls() {
+        cameraControls?.removeListener(focusListener)
         controlsView?.let { it.release(); (it.parent as? android.view.ViewGroup)?.removeView(it) }
         controlsView = null
         cameraControls = null
+        overlay?.setFocusPoint(null)
+    }
+
+    // Mirrors the active point focus onto the overlay square, or hides it when focus leaves point.
+    private fun syncFocusOverlay() {
+        val fp = cameraControls?.focusPoint()
+        if (fp == null) {
+            overlay?.setFocusPoint(null)
+        } else {
+            val (u, v) = PreviewTransform.fromFrame(fp.first, fp.second, lastSensorOrientation)
+            focusAim = u to v
+            overlay?.setFocusPoint(u to v)
+            updateMagnify()
+        }
     }
 
     // A tap on the picture, undone through the preview's transform; the black bars around it don't focus
@@ -462,7 +484,11 @@ class PreviewActivity : LookActivity() {
         // Focus and metering take a point of the camera's own frame, which a sideways sensor has turned from the picture
         val (fx, fy) = PreviewTransform.toFrame(u, v, lastSensorOrientation)
         val focused = src.focusAt(fx, fy)
-        if (focused) { focusAim = u to v; updateMagnify() }
+        if (focused) {
+            focusAim = u to v
+            overlay?.setFocusPoint(u to v)
+            updateMagnify()
+        }
         return focused
     }
 
@@ -612,7 +638,9 @@ class PreviewActivity : LookActivity() {
             lastSensorOrientation = sensorOrientation
             lastFront = front
             overlay?.setPictureBox(GuideGeometry.pictureBox(viewWidth, viewHeight, r))
+            overlay?.setPictureTransform(r)
             overlay?.setPictureTurn(sensorOrientation, r.rotateDegrees, front)
+            syncFocusOverlay()
             val matrix = Matrix()
             matrix.setScale(r.scaleX, r.scaleY, viewWidth / 2f, viewHeight / 2f)
             if (r.rotateDegrees != 0f) matrix.postRotate(r.rotateDegrees, viewWidth / 2f, viewHeight / 2f)

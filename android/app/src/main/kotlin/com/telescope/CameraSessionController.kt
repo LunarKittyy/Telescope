@@ -62,6 +62,7 @@ data class CameraControlSnapshot(
     val afLock:            Boolean = false,
     val zoom:              ZoomRequest = ZoomRequest(),
     val hasMeterPoint:     Boolean = false,
+    val focusPoint:        Pair<Float, Float>? = null,
 ) {
     /** By hand only with both halves set on a lens that takes them; one half alone leaves AE running. */
     val manualExposure: Boolean get() = iso != null && shutterNs != null && currentCamera?.supportsManualSensor == true
@@ -261,49 +262,53 @@ class CameraSessionController(
         return snapshotOf(frame)
     }
 
-    private fun snapshotOf(frame: FrameExposure?): CameraControlSnapshot = CameraControlSnapshot(
-        currentCamera   = getCurrentCamera(),
-        iso             = currentIso,
-        shutterNs       = currentShutterNs,
-        ois             = currentOis,
-        wbGains         = currentWbGains,
-        measuredGains   = lastMeasuredGains,
-        focusMode       = currentFocusMode,
-        focusDistance   = currentFocusDistance,
-        nrMode          = currentNrMode,
-        edgeMode        = currentEdgeMode,
-        aeComp          = currentAeComp,
-        blackLevelLock  = currentBlackLevelLock,
-        torch           = currentTorch,
-        jpegQuality     = currentJpegQuality,
-        phoneFps        = currentPhoneFps,
-        streamWidth     = askedWidth,
-        streamHeight    = askedHeight,
-        codec           = codec,
-        bitrate         = currentBitrate(),
-        codecFailure    = codecFailure,
-        activeLens      = activeLens,
-        lensFocus       = lensFocus,
-        frameIso        = frame?.effectiveIso,
-        frameShutterNs  = frame?.shutterNs,
-        afState         = afState,
-        aeState         = aeState,
-        dynamicFps      = frameRate?.cap ?: 0,
-        lowLight        = currentLowLight,
-        h264Profile     = encoder?.profile?.wire,
-        intraRefresh    = encoder?.intraRefresh == true,
-        heatFps         = heatCap()?.takeIf { it < (frameRate?.cap ?: currentPhoneFps) } ?: 0,
-        heatWidth       = if (heated()) streamWidth else 0,
-        heatHeight      = if (heated()) streamHeight else 0,
-        wbMode          = currentWbMode,
-        wbKelvin        = currentWbKelvin,
-        wbTint          = currentWbTint,
-        aeLock          = currentAeLock,
-        awbLock         = currentAwbLock,
-        afLock          = currentAfLock,
-        zoom            = zoom,
-        hasMeterPoint   = meterPoint != null,
-    )
+    private fun snapshotOf(frame: FrameExposure?): CameraControlSnapshot {
+        val fp = focusPoint
+        return CameraControlSnapshot(
+            currentCamera   = getCurrentCamera(),
+            iso             = currentIso,
+            shutterNs       = currentShutterNs,
+            ois             = currentOis,
+            wbGains         = currentWbGains,
+            measuredGains   = lastMeasuredGains,
+            focusMode       = currentFocusMode,
+            focusDistance   = currentFocusDistance,
+            nrMode          = currentNrMode,
+            edgeMode        = currentEdgeMode,
+            aeComp          = currentAeComp,
+            blackLevelLock  = currentBlackLevelLock,
+            torch           = currentTorch,
+            jpegQuality     = currentJpegQuality,
+            phoneFps        = currentPhoneFps,
+            streamWidth     = askedWidth,
+            streamHeight    = askedHeight,
+            codec           = codec,
+            bitrate         = currentBitrate(),
+            codecFailure    = codecFailure,
+            activeLens      = activeLens,
+            lensFocus       = lensFocus,
+            frameIso        = frame?.effectiveIso,
+            frameShutterNs  = frame?.shutterNs,
+            afState         = afState,
+            aeState         = aeState,
+            dynamicFps      = frameRate?.cap ?: 0,
+            lowLight        = currentLowLight,
+            h264Profile     = encoder?.profile?.wire,
+            intraRefresh    = encoder?.intraRefresh == true,
+            heatFps         = heatCap()?.takeIf { it < (frameRate?.cap ?: currentPhoneFps) } ?: 0,
+            heatWidth       = if (heated()) streamWidth else 0,
+            heatHeight      = if (heated()) streamHeight else 0,
+            wbMode          = currentWbMode,
+            wbKelvin        = currentWbKelvin,
+            wbTint          = currentWbTint,
+            aeLock          = currentAeLock,
+            awbLock         = currentAwbLock,
+            afLock          = currentAfLock,
+            zoom            = zoom,
+            hasMeterPoint   = meterPoint != null,
+            focusPoint      = if (currentFocusMode == "point" && fp != null) fp[0] to fp[1] else null,
+        )
+    }
 
     private fun heated() = streamWidth != askedWidth || streamHeight != askedHeight
 
@@ -710,7 +715,13 @@ class CameraSessionController(
     fun setAfLock(on: Boolean) {
         val cam = getCurrentCamera()
         if (on && cam?.supportsAfLock == true) {
-            if (currentFocusMode == "manual") currentFocusMode = "continuous"
+            if (currentFocusMode == "point") {
+                currentFocusMode = "continuous"
+                focusPoint = null
+                meterPoint = null
+            } else if (currentFocusMode == "manual") {
+                currentFocusMode = "continuous"
+            }
             currentAfLock = true
             post { applyAfLock(true) }
         } else {

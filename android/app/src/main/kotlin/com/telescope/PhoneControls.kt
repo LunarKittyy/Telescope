@@ -49,6 +49,7 @@ data class PhoneControlState(
     val origin: Map<ControlGroup, ControlOrigin>,
     val orientation: Int,
     val enabled: Boolean,
+    val focusPoint: Pair<Float, Float>? = null,
 ) {
     /** Exposure is by hand: both halves set on a lens that takes them. One half alone leaves AE running. */
     val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
@@ -73,6 +74,7 @@ data class TargetSnapshot(
     val afLock: Boolean,
     val hasMeterPoint: Boolean,
     val zoom: ZoomRequest,
+    val focusPoint: Pair<Float, Float>? = null,
 ) {
     /** Same predicate the camera requests use: both halves set on a lens that takes them. */
     val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
@@ -472,15 +474,14 @@ class PhoneControls(
                 ControlResult(ok = true)
             }
             "af_lock" -> {
-                target.setAfLock(params["value"] == "1")
+                val on = params["value"] == "1"
+                val meterCleared = on && snap.focusMode == "point" && snap.hasMeterPoint
+                target.setAfLock(on)
                 bump(ControlGroup.FOCUS)
+                if (meterCleared) bump(ControlGroup.EXPOSURE)
                 ControlResult(ok = true)
             }
             "focus_point" -> {
-                // Focus off auto (manual or af_lock): taps on the phone picture are a no-op.
-                if (origin == ControlOrigin.PHONE && (snap.focusMode == "manual" || snap.afLock)) {
-                    return ControlResult(ok = true)
-                }
                 val x = params["x"].finite() ?: return err("bad x")
                 val y = params["y"].finite() ?: return err("bad y")
                 val size = params["size"].finite() ?: 0.1f
@@ -598,6 +599,7 @@ class PhoneControls(
             origin = ControlGroup.entries.associateWith { origins[it.ordinal] },
             orientation = orientation ?: 0,
             enabled = enabled,
+            focusPoint = if (snap.focusMode == "point") snap.focusPoint else null,
         )
     }
 

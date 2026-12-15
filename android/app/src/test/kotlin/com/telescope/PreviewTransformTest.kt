@@ -63,5 +63,12 @@ class PreviewTransformTest {
         assertEquals(0.75f to 0.25f, PreviewTransform.toFrame(0.25f, 0.75f, 180))
         // The picture's right edge is the frame's top edge on a sensor turned 90
         assertEquals(0.5f to 0f, PreviewTransform.toFrame(1f, 0.5f, 90))
+        // fromFrame undoes toFrame at every sensor turn.
+        for (sensor in listOf(0, 90, 180, 270)) {
+            val (fx, fy) = PreviewTransform.toFrame(0.2f, 0.7f, sensor)
+            val (u, v) = PreviewTransform.fromFrame(fx, fy, sensor)
+            assertEquals(0.2f, u, 1e-5f)
+            assertEquals(0.7f, v, 1e-5f)
+        }
     }
 }

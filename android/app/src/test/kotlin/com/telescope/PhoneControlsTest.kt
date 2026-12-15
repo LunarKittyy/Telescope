@@ -142,37 +142,29 @@ class PhoneControlsTest {
     }
 
     @Test
-    fun `phone tap-to-focus is a no-op when focus is off auto (manual or af_lock) while computer still overrides`() {
+    fun `phone tap-to-focus switches to point from auto, manual and af_lock`() {
         val (target, controls) = makeControls()
 
-        // Manual focus: phone focus_point is a no-op (does not move focus or bump revs).
+        // Manual focus: phone focus_point leaves manual for point and bumps the focus rev.
         assertTrue(controls.apply("focus_mode", mapOf("value" to "manual")).ok)
-        val manualRevs = controls.state().revs
+        val manualRev = controls.state().revs[ControlGroup.FOCUS]!!
         assertTrue(controls.apply("focus_point", mapOf("x" to "0.3", "y" to "0.4")).ok)
-        assertEquals("manual", target.focusMode)
-        assertNull(target.focusPoint)
-        assertEquals(manualRevs, controls.state().revs)
-
-        // Computer focus_point still works from manual focus (computer stays above phone).
-        assertTrue(controls.handleHttp(mapOf("action" to "focus_point", "x" to "0.3", "y" to "0.4")).ok)
         assertEquals("point", target.focusMode)
-        assertEquals(0.3f, target.focusPoint!![0])
+        assertEquals(0.3f to 0.4f, controls.state().focusPoint)
+        assertEquals(manualRev + 1, controls.state().revs[ControlGroup.FOCUS])
+        assertEquals(ControlOrigin.PHONE, controls.state().origin[ControlGroup.FOCUS])
 
-        // Back to continuous + af_lock: phone focus_point is a no-op.
-        assertTrue(controls.apply("focus_mode", mapOf("value" to "continuous")).ok)
+        // AF lock clears point, and a phone tap leaves AF lock for point again.
         assertTrue(controls.apply("af_lock", mapOf("value" to "1")).ok)
-        val lockedRevs = controls.state().revs
-        assertTrue(controls.apply("focus_point", mapOf("x" to "0.7", "y" to "0.8")).ok)
         assertTrue(target.afLock)
         assertEquals("continuous", target.focusMode)
-        assertNull(target.focusPoint)
-        assertEquals(lockedRevs, controls.state().revs)
-
-        // Computer focus_point overrides af_lock and clears it.
-        assertTrue(controls.handleHttp(mapOf("action" to "focus_point", "x" to "0.7", "y" to "0.8")).ok)
+        assertNull(controls.state().focusPoint)
+        val lockedRev = controls.state().revs[ControlGroup.FOCUS]!!
+        assertTrue(controls.apply("focus_point", mapOf("x" to "0.7", "y" to "0.8")).ok)
         assertFalse(target.afLock)
         assertEquals("point", target.focusMode)
-        assertEquals(0.7f, target.focusPoint!![0])
+        assertEquals(0.7f to 0.8f, controls.state().focusPoint)
+        assertEquals(lockedRev + 1, controls.state().revs[ControlGroup.FOCUS])
     }
 
     @Test
@@ -558,6 +550,7 @@ internal class FakeTarget(private val list: List<CameraEntry>, initial: CameraEn
         afLock = afLock,
         hasMeterPoint = meterPoint != null,
         zoom = zoom,
+        focusPoint = if (focusMode == "point") focusPoint?.let { it[0] to it[1] } else null,
     )
 
     override fun switchCamera(entry: CameraEntry) {
@@ -652,7 +645,13 @@ internal class FakeTarget(private val list: List<CameraEntry>, initial: CameraEn
 
     override fun setAfLock(on: Boolean) {
         if (on && camera?.supportsAfLock == true) {
-            if (focusMode == "manual") focusMode = "continuous"
+            if (focusMode == "point") {
+                focusMode = "continuous"
+                focusPoint = null
+                meterPoint = null
+            } else if (focusMode == "manual") {
+                focusMode = "continuous"
+            }
             afLock = true
         } else {
             afLock = false

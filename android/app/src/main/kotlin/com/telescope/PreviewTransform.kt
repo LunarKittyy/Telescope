@@ -39,6 +39,24 @@ object PreviewTransform {
         else -> u to v
     }
 
+    // A point (0..1) of the camera's own frame back to the upright picture, undoing toFrame.
+    fun fromFrame(fx: Float, fy: Float, sensorOrientation: Int): Pair<Float, Float> = when (((sensorOrientation % 360) + 360) % 360) {
+        90 -> 1f - fy to fx
+        180 -> 1f - fx to 1f - fy
+        270 -> fy to 1f - fx
+        else -> fx to fy
+    }
+
+    // A point (0..1) in the upright picture mapped onto the view through [r], undoing toPicture.
+    fun toView(u: Float, v: Float, viewW: Float, viewH: Float, r: Result): Pair<Float, Float> {
+        val sx = (u - 0.5f) * r.scaleX * viewW
+        val sy = (v - 0.5f) * r.scaleY * viewH
+        val rad = Math.toRadians(r.rotateDegrees.toDouble())
+        val c = kotlin.math.cos(rad).toFloat()
+        val s = kotlin.math.sin(rad).toFloat()
+        return (sx * c - sy * s + viewW / 2f) to (sx * s + sy * c + viewH / 2f)
+    }
+
     /** A touch at [x], [y] in the view as a point (0..1) in the picture, undoing [r]; null on the black bars. */
     fun toPicture(x: Float, y: Float, viewW: Float, viewH: Float, r: Result): Pair<Float, Float>? {
         if (viewW <= 0f || viewH <= 0f || r.scaleX == 0f || r.scaleY == 0f) return null

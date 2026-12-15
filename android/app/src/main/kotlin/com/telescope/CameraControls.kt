@@ -21,6 +21,7 @@ data class ControlReading(
     val manual: Boolean = true,
     val enabled: Boolean = true,
     val step: Double = 0.0,
+    val point: Boolean = false,
 )
 
 /** A lens stop on the zoom pill: [zoom] relative to the main lens (1), its 35 mm [mm] (0 if not known). */
@@ -51,8 +52,11 @@ interface CameraControls {
     // Switches between the back and front camera through the lens switch path.
     fun flipCamera()
 
-    /** Tap to focus at [x], [y] (0..1) in the picture as Preview shows it upright. False when ignored (focus off auto). */
+    // Tap to focus at [x], [y] (0..1) in the camera frame; false when the lens can't or controls are disabled.
     fun focusAt(x: Float, y: Float): Boolean
+
+    // Held focus point (0..1) in the camera frame while in point focus, or null otherwise.
+    fun focusPoint(): Pair<Float, Float>?
 
     fun addListener(listener: Listener)
     fun removeListener(listener: Listener)

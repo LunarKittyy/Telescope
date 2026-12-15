@@ -22,15 +22,18 @@ import kotlin.math.max
 class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
     private val density = resources.displayMetrics.density
     private var box: GuideGeometry.Box? = null
+    private var transform: PreviewTransform.Result? = null
     private var guides: Set<Guide> = emptySet()
     private var segments = FloatArray(0)
     private var level: LevelMath.Shown? = null
     private var levelOn = false
+    private var lastFocus: Pair<Float, Float>? = null
     private var label = ""
     private var labelTenths = Int.MIN_VALUE
 
     private val guideFade = Spring.settling(FADE_MS)
     private val levelFade = Spring.settling(FADE_MS)
+    private val focusFade = Spring.settling(FADE_MS)
     private val frames = Frames(this, ::onFrame)
 
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.BUTT }
@@ -38,6 +41,7 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
     private val plate = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BLACK }
     private val marks = FloatArray(12)
     private val plateRect = RectF()
+    private val focusRect = RectF()
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -69,6 +73,21 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
     fun setPictureBox(box: GuideGeometry.Box?) {
         this.box = box
         segments = if (box == null) FloatArray(0) else GuideGeometry.segments(lastGuides, box)
+        invalidate()
+    }
+
+    // Stores Preview's transform so the focus marker tracks rotation and fit changes.
+    fun setPictureTransform(transform: PreviewTransform.Result?) {
+        this.transform = transform
+        invalidate()
+    }
+
+    // Held focus point (0..1) in the upright picture, or null when focus leaves point.
+    fun setFocusPoint(point: Pair<Float, Float>?) {
+        if (point != null) lastFocus = point
+        focusFade.target = if (point != null) 1f else 0f
+        if (!Motion.on()) focusFade.snap(focusFade.target)
+        if (!focusFade.atRest) frames.start()
         invalidate()
     }
 
@@ -105,8 +124,9 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
     private fun onFrame(seconds: Float): Boolean {
         guideFade.step(seconds)
         levelFade.step(seconds)
+        focusFade.step(seconds)
         invalidate()
-        return !(guideFade.atRest && levelFade.atRest)
+        return !(guideFade.atRest && levelFade.atRest && focusFade.atRest)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -114,6 +134,24 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
         if (guideFade.value > 0f && segments.isNotEmpty()) drawGuides(canvas, guideFade.value)
         val shown = level
         if (levelFade.value > 0f && shown != null) drawLevel(canvas, box, shown, levelFade.value)
+        val focus = lastFocus
+        val t = transform
+        if (focusFade.value > 0f && focus != null && t != null) drawFocusPoint(canvas, t, focus, focusFade.value)
+    }
+
+    private fun drawFocusPoint(canvas: Canvas, t: PreviewTransform.Result, point: Pair<Float, Float>, fade: Float) {
+        val (cx, cy) = PreviewTransform.toView(point.first, point.second, width.toFloat(), height.toFloat(), t)
+        val half = FOCUS_HALF_DP * density
+        val radius = FOCUS_RADIUS_DP * density
+        focusRect.set(cx - half, cy - half, cx + half, cy + half)
+        line.color = BLACK
+        line.alpha = (110 * fade).toInt()
+        line.strokeWidth = 3.5f * density
+        canvas.drawRoundRect(focusRect, radius, radius, line)
+        line.color = WHITE
+        line.alpha = (225 * fade).toInt()
+        line.strokeWidth = 1.5f * density
+        canvas.drawRoundRect(focusRect, radius, radius, line)
     }
 
     private fun drawGuides(canvas: Canvas, fade: Float) {
@@ -181,6 +219,8 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
         const val BLACK = 0xFF000000.toInt()
         const val GREEN = 0xFF5AE178.toInt()  // LEVEL_GREEN, 90 225 120
         const val FADE_MS = 150
+        const val FOCUS_HALF_DP = 18f
+        const val FOCUS_RADIUS_DP = 4f
     }
 }
 

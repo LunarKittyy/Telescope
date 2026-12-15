@@ -11,16 +11,6 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 class PreviewTapTest {
-    // What the TextureView's matrix does to a point of the picture: scale about the centre, then turn about it
-    private fun forward(u: Float, v: Float, w: Float, h: Float, r: PreviewTransform.Result): Pair<Float, Float> {
-        val sx = (u - 0.5f) * r.scaleX * w
-        val sy = (v - 0.5f) * r.scaleY * h
-        val a = Math.toRadians(r.rotateDegrees.toDouble())
-        val x = sx * cos(a).toFloat() - sy * sin(a).toFloat()
-        val y = sx * sin(a).toFloat() + sy * cos(a).toFloat()
-        return (x + w / 2f) to (y + h / 2f)
-    }
-
     @Test
     fun `taps undo the transform at every display turn and both fits, and bars never focus`() {
         for (display in listOf(0, 90, 180, 270)) for (cover in listOf(false, true)) for (sensor in listOf(90, 270)) {
@@ -28,14 +18,14 @@ class PreviewTapTest {
             val r = PreviewTransform.compute(w, h, 1440f, 1080f, sensor, display, cover)
             val where = "display $display cover $cover sensor $sensor"
             for ((u, v) in listOf(0.5f to 0.5f, 0.2f to 0.7f, 0.9f to 0.1f)) {
-                val (x, y) = forward(u, v, w, h, r)
+                val (x, y) = PreviewTransform.toView(u, v, w, h, r)
                 if (x !in 0f..w || y !in 0f..h) continue  // cropped away by Fill
                 val back = PreviewTransform.toPicture(x, y, w, h, r)!!
                 assertEquals(u, back.first, 1e-3f, where)
                 assertEquals(v, back.second, 1e-3f, where)
             }
             // The picture's box on the view: Fit leaves bars outside it that don't focus, Fill has none so every tap lands
-            val corners = listOf(0f to 0f, 1f to 1f).map { (u, v) -> forward(u, v, w, h, r) }
+            val corners = listOf(0f to 0f, 1f to 1f).map { (u, v) -> PreviewTransform.toView(u, v, w, h, r) }
             val box = listOf(minOf(corners[0].first, corners[1].first), minOf(corners[0].second, corners[1].second),
                 maxOf(corners[0].first, corners[1].first), maxOf(corners[0].second, corners[1].second))
             for ((x, y) in listOf(2f to 2f, w - 2f to h - 2f, w / 2f to 2f, 2f to h / 2f, w / 2f to h / 2f)) {
