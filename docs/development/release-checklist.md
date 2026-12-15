@@ -130,6 +130,17 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] With Point focus, clicking a near and a far object in the preview focuses each (with and without zoom, flip and rotation), exposure follows the point in auto and Auto returns to continuous. The pop-out works the same.
 - [ ] With Presets, switching between two presets while streaming changes lens, exposure, WB, zoom and fps together. A second phone doesn't see the first one's presets.
 
+### Phone camera controls
+
+<!-- due: android/app/src/main/kotlin/com/telescope/CameraControls.kt android/app/src/main/kotlin/com/telescope/CogPanel.kt android/app/src/main/kotlin/com/telescope/ControlScales.kt android/app/src/main/kotlin/com/telescope/ControlViews.kt android/app/src/main/kotlin/com/telescope/DeviceOrientation.kt android/app/src/main/kotlin/com/telescope/FakeCameraControls.kt android/app/src/main/kotlin/com/telescope/LensZoom.kt android/app/src/main/kotlin/com/telescope/OverlayGeometry.kt android/app/src/main/kotlin/com/telescope/PhoneCameraControls.kt android/app/src/main/kotlin/com/telescope/PhoneControls.kt android/app/src/main/kotlin/com/telescope/PreviewControlsView.kt android/app/src/main/kotlin/com/telescope/PreviewLayoutRules.kt android/app/src/main/kotlin/com/telescope/PreviewLook.kt android/app/src/main/kotlin/com/telescope/PreviewOptions.kt android/app/src/main/kotlin/com/telescope/PreviewOverlayView.kt android/app/src/main/kotlin/com/telescope/PreviewPass.kt android/app/src/main/kotlin/com/telescope/PreviewPassHost.kt android/app/src/main/kotlin/com/telescope/ZoomViews.kt rust/tools/test_fake_controls.py rust/crates/effects/src/transforms.rs -->
+
+- [ ] On a real phone, tapping to focus and switching A off on any control never flashes the picture dark, also with Peaking on.
+- [ ] Tap to focus lands where you tapped with the phone held upright and sideways. Nothing moves while focus is off auto.
+- [ ] Peaking sits on what's sharp and Magnify eases in while a finger is on the focus ruler and out again when it lifts. Zebras show on a bright window.
+- [ ] The level reads level on a table and turns green when the phone is level.
+- [ ] With Transforms set to Flip upside down and then Any way, turning the phone changes the picture on the desktop to match.
+- [ ] A lens switched on the phone shows on the desktop. A change made on the desktop shows on the phone with its toast.
+
 ### Photos
 
 <!-- due: android/app/src/main/kotlin/com/telescope/StillCapture.kt android/app/src/main/kotlin/com/telescope/StillCatalog.kt android/app/src/main/kotlin/com/telescope/StillJobs.kt android/app/src/main/kotlin/com/telescope/StillOptions.kt android/app/src/main/kotlin/com/telescope/StillRebuild.kt android/app/src/main/kotlin/com/telescope/CameraSessionController.kt android/app/src/main/kotlin/com/telescope/PreviewRecovery.kt android/app/src/main/kotlin/com/telescope/MjpegServer.kt rust/crates/effects/src/photos.rs rust/tools/fake_phone_still.jpg rust/tools/test_fake_still.py -->

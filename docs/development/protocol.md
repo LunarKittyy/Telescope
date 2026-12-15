@@ -146,11 +146,11 @@ All responses: `{"ok": true}` or `{"ok": false, "error": "..."}`.
 
 ### Control groups and revisions
 
-Five control groups can be changed on both the phone and the computer: `exposure` (`auto`, `iso`, `shutter`, `exposure`, `ae_comp`, `ae_lock`, `meter_point`, and the metering part of `focus_point`), `wb` (`wb_auto`, `wb_gains`, `wb_kelvin`, `wb_hold`, `awb_lock`), `focus` (`focus_mode`, `focus_distance`, `af_lock`, and the focus part of `focus_point`), `zoom` (`zoom`) and `lens` (`camera`). All other controls (`bitrate`, `fps_target`, `jpeg_quality`, `nr_mode`, `edge_mode`, `ois`, `torch`, `low_light`, `clean_video`, `black_level_lock`, `resolution`, `notes`, `stats`, `camera_on`, `keyframe`) are desktop-only: they have no group and no revision.
+Five control groups can be changed on both the phone and the computer. `exposure` (`auto`, `iso`, `shutter`, `exposure`, `ae_comp`, `ae_lock`, `meter_point` and the metering part of `focus_point`), `wb` (`wb_auto`, `wb_gains`, `wb_kelvin`, `wb_hold`, `awb_lock`), `focus` (`focus_mode`, `focus_distance`, `af_lock` and the focus part of `focus_point`), `zoom` (`zoom`) and `lens` (`camera`). The other controls (`bitrate`, `fps_target`, `jpeg_quality`, `nr_mode`, `edge_mode`, `ois`, `torch`, `low_light`, `clean_video`, `black_level_lock`, `resolution`, `notes`, `stats`, `camera_on`, `keyframe`) are desktop-only and have no group or revision.
 
 Every applied change to a group bumps its revision number (starting at 0 per stream run) and records its `origin` (`phone` or `computer`). Side effects bump too, for example a lens switch that drops manual focus or `af_lock` bumps both `lens` and `focus`. All controls from HTTP and from the phone UI go through one serialized handler.
 
-Revisions are for adoption only. The computer stays above the phone and the phone never refuses a computer's change (no lock refusals, no stale refusals); last change wins. Controls do not need to carry a revision.
+Revisions are only for adoption. The computer is above the phone and the phone does not refuse its changes (no lock or stale refusals). The last change wins. A control doesn't carry a revision.
 
 The desktop checks each `/v1/state` it reads against the settings it last sent (exposure, white balance mode, focus, `ae_comp`, `fps_target`, `jpeg_quality`, OIS, noise reduction, sharpening, black level lock and Low light on a phone that takes it) and sends one that doesn't show again. It does that once per value. A phone that fitted a value to the lens continues reporting the fitted one and that's left alone.
 
@@ -170,7 +170,7 @@ Long poll so the desktop learns about phone-side control changes and rotation ri
 
 If `revs` is omitted or differs from the phone's current revisions, or if `orientation` is given and differs from the phone's current orientation, the phone answers at once. Otherwise the request is open for up to 20 seconds and is answered as soon as any revision or the phone's orientation changes, or with the same values when the 20 seconds are up. It's cheap (no camera list) and takes one of four poll slots while waiting (separate from the 16 stream slots). A newer poll with the same token, or a client that hangs up, ends the older poll within about a second. When the desktop sees a revision or orientation move, it fetches `/v1/state` for the new values.
 
-Phone controls are enabled (`phone_controls: true` in `/v1/state`) when the stream has no computer owner (standalone on the phone) or once the stream's owner has called `/v1/changes` during this stream run. Until then (an older computer does not call `/v1/changes`), `phone_controls` is `false`, the controls on the phone are disabled with the text "Update Telescope on the computer" and control changes made on the phone itself are refused.
+`phone_controls` in `/v1/state` is true when the stream has no computer owner (standalone on the phone) or once the stream's owner has called `/v1/changes` during this stream run. Until then (an older computer doesn't call it) it's false, the controls on the phone are greyed out with "Update Telescope on the computer" and control changes made on the phone itself are refused.
 
 ## Photos: `/v1/still`
 
