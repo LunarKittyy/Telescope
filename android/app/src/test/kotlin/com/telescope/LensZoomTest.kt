@@ -86,31 +86,29 @@ class LensZoomTest {
     }
 
     @Test
-    fun `a lens never asks for a crop on top of a zoom ratio`() {
+    fun `a lens never asks for a crop on top of a zoom ratio and the dial ends where a request still applies`() {
         // Camera2 drops a crop that shrinks both sides once the ratio is above 1: past its ratio a lens crops at ratio 1 instead
-        val cam = entry("0", 24, kind = LensLabel.AUTO, zoomMax = 5f, cropMax = 8f)
-        val family = LensZoom.family(listOf(cam), cam)!!
-
-        assertEquals(ZoomRequest(4f, 1f, 0.5f, 0.5f), LensZoom.plan(family, 4f).zoom)
-        val past = LensZoom.plan(family, 7f, ZoomRequest(1f, 1f, 0.2f, 0.9f)).zoom
-        assertEquals(1f, past.ratio)
-        assertEquals(7f, past.crop, 1e-5f)
-        assertEquals(0.2f, past.x)
-        // The dial stops where a request can still be applied
-        assertEquals(8f, family.max, 1e-5f)
-        for (z in listOf(1f, 2f, 5f, 5.5f, 8f, 10f)) {
-            val plan = LensZoom.plan(family, z).zoom
-            assertEquals(true, plan.ratio == 1f || plan.crop == 1f, "$z gave $plan")
+        // (ratio max, crop max, where the dial ends, a request past the ratio, and what it asks for: ratio then crop)
+        val cases = listOf(
+            listOf(5f, 8f, 8f, 7f, 1f, 7f),   // the crop reaches further: it takes over past the ratio
+            listOf(6f, 2f, 6f, 9f, 6f, 1f),   // the ratio reaches further: a short crop adds nothing
+        )
+        for ((n, c) in cases.withIndex()) {
+            val cam = entry("0", 24, kind = LensLabel.AUTO, zoomMax = c[0], cropMax = c[1])
+            val family = LensZoom.family(listOf(cam), cam)!!
+            assertEquals(c[2], family.max, 1e-5f, "case $n")
+            val past = LensZoom.plan(family, c[3], ZoomRequest(1f, 1f, 0.2f, 0.9f)).zoom
+            assertEquals(c[4], past.ratio, 1e-5f, "case $n")
+            assertEquals(c[5], past.crop, 1e-5f, "case $n")
+            if (c[5] > 1f) assertEquals(0.2f, past.x, "the crop keeps its place")
+            for (z in listOf(1f, 2f, 4f, 5f, 5.5f, 8f, 10f)) {
+                val plan = LensZoom.plan(family, z).zoom
+                assertEquals(true, plan.ratio == 1f || plan.crop == 1f, "case $n: $z gave $plan")
+            }
         }
-    }
-
-    @Test
-    fun `a lens with a ratio and a short crop reaches only as far as the ratio`() {
-        val cam = entry("0", 24, kind = LensLabel.AUTO, zoomMax = 6f, cropMax = 2f)
-        val family = LensZoom.family(listOf(cam), cam)!!
-
-        assertEquals(6f, family.max, 1e-5f)
-        assertEquals(6f, LensZoom.plan(family, 9f).zoom.ratio, 1e-5f)
+        // Inside the ratio's reach it's the ratio that moves
+        val ratioFirst = entry("0", 24, kind = LensLabel.AUTO, zoomMax = 5f, cropMax = 8f)
+        assertEquals(ZoomRequest(4f, 1f, 0.5f, 0.5f), LensZoom.plan(LensZoom.family(listOf(ratioFirst), ratioFirst)!!, 4f).zoom)
     }
 
     @Test

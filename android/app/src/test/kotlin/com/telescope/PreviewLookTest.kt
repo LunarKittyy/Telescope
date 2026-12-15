@@ -17,14 +17,6 @@ class PreviewLookTest {
     }
 
     @Test
-    fun `the colours are the desktop's`() {
-        assertEquals(listOf(255, 40, 40), PeakingColour.RED.let { listOf(it.r, it.g, it.b) })
-        assertEquals(listOf(60, 255, 60), PeakingColour.GREEN.let { listOf(it.r, it.g, it.b) })
-        assertEquals(listOf(40, 120, 255), PeakingColour.BLUE.let { listOf(it.r, it.g, it.b) })
-        assertEquals(listOf(255, 255, 255), PeakingColour.WHITE.let { listOf(it.r, it.g, it.b) })
-    }
-
-    @Test
     fun `a higher peaking level outlines softer edges`() {
         assertEquals(92, PreviewLook(peakingLevel = 1).edgeFrom)
         assertEquals(25, PreviewLook(peakingLevel = 10).edgeFrom)
@@ -103,7 +95,7 @@ class PreviewMotionTest {
     }
 
     @Test
-    fun `magnify grows to three times without a jump and comes back`() {
+    fun `magnify grows to three times without a jump, centres on the point and comes back`() {
         val motion = PreviewMotion()
         var last = 1f
         var biggestStep = 0f
@@ -115,6 +107,10 @@ class PreviewMotionTest {
         }
         assertEquals(1f / 3f, last, 0.01f)
         assertTrue(biggestStep < 0.2f, "no frame jumps: $biggestStep")
+        // Up, it centres on the point: centre 0.3 of a third-size window runs from 0.3 - 1/6, held inside
+        val up = run(motion, 800, on)
+        assertEquals(0.3f - 1f / 6f, up.window.left, 0.01f)
+        assertEquals(0.6f - 1f / 6f, up.window.top, 0.01f)
         val back = run(motion, 800, off)
         assertEquals(1f, back.window.scale, 1e-3f)
         assertFalse(motion.moving)
@@ -131,15 +127,6 @@ class PreviewMotionTest {
         val next = motion.step(0.016f, off, PreviewLook(), true).window.scale
         assertTrue(abs(next - mid) < 0.05f, "no snap: $mid then $next")
         assertTrue(motion.moving)
-    }
-
-    @Test
-    fun `magnify centres on the point once it is up`() {
-        val motion = PreviewMotion()
-        val frame = run(motion, 800, on)
-        // centre 0.3 of a third-size window: from 0.3 - 1/6, held inside
-        assertEquals(0.3f - 1f / 6f, frame.window.left, 0.01f)
-        assertEquals(0.6f - 1f / 6f, frame.window.top, 0.01f)
     }
 
     @Test

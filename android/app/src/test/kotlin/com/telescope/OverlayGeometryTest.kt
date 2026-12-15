@@ -31,37 +31,19 @@ class GuideGeometryTest {
     }
 
     @Test
-    fun `thirds are two lines each way`() {
-        val s = GuideGeometry.segments(setOf(Guide.THIRDS), box)
-        assertEquals(16, s.size)  // 4 lines of 4 numbers each way
-        // the first pair: down at a third of the width, along at a third of the height
-        assertEquals(360.5f, s[0], 0.01f)
-        assertEquals(300f, s[1], 0.01f)
-        assertEquals(360.5f, s[2], 0.01f)
-        assertEquals(1500f, s[3], 0.01f)
-        assertEquals(700.5f, s[5], 0.01f)  // 300 + 400
-    }
-
-    @Test
-    fun `centre is one line each way through the middle`() {
-        val s = GuideGeometry.segments(setOf(Guide.CENTRE), box)
-        assertEquals(8, s.size)
-        assertEquals(540.5f, s[0], 0.01f)
-        assertEquals(900.5f, s[5], 0.01f)
-    }
-
-    @Test
-    fun `safe area is a rectangle at 90 percent`() {
-        val s = GuideGeometry.segments(setOf(Guide.SAFE_AREA), box)
-        assertEquals(16, s.size)
-        assertEquals(54f, s[0], 0.01f)  // left
-        assertEquals(360f, s[1], 0.01f)  // top
-        assertEquals(1026f, s[2], 0.01f)  // right
-    }
-
-    @Test
-    fun `no guides draw nothing`() {
-        assertEquals(0, GuideGeometry.segments(emptySet(), box).size)
+    fun `each guide draws its own lines inside the picture's box`() {
+        // (guides, the number of coordinates, and spot checks: index to value)
+        val cases = listOf(
+            Triple(setOf(Guide.THIRDS), 16, mapOf(0 to 360.5f, 1 to 300f, 2 to 360.5f, 3 to 1500f, 5 to 700.5f)),  // two lines each way
+            Triple(setOf(Guide.CENTRE), 8, mapOf(0 to 540.5f, 5 to 900.5f)),  // one line each way through the middle
+            Triple(setOf(Guide.SAFE_AREA), 16, mapOf(0 to 54f, 1 to 360f, 2 to 1026f)),  // a rectangle at 90 percent
+            Triple(emptySet<Guide>(), 0, emptyMap()),
+        )
+        for ((guides, count, spots) in cases) {
+            val s = GuideGeometry.segments(guides, box)
+            assertEquals(count, s.size, "$guides")
+            for ((at, value) in spots) assertEquals(value, s[at], 0.01f, "$guides at $at")
+        }
     }
 }
 
@@ -141,32 +123,16 @@ class LevelFilterTest {
 
 class LevelTrackerTest {
     @Test
-    fun `a new reading shows, the same one again changes nothing`() {
+    fun `readings show once, go quiet, hide without a roll or a feed, and start again`() {
         val t = LevelTracker()
+        assertNull(t.poll(null, null, 0.0))  // no feed means nothing
         val first = t.poll(1, 10.0, 0.0)
         assertNotNull(first)
-        assertEquals(first, t.poll(1, 50.0, 0.1))
-    }
-
-    @Test
-    fun `readings gone quiet stop showing and a new one starts again`() {
-        val t = LevelTracker()
-        t.poll(1, 10.0, 0.0)
+        assertEquals(first, t.poll(1, 50.0, 0.1))  // the same reading again changes nothing
         assertNotNull(t.poll(1, 10.0, 1.4))
-        assertNull(t.poll(1, 10.0, 1.6))
-        assertEquals(20.0, t.poll(2, 20.0, 2.0)!!.roll, 1e-9)
-    }
-
-    @Test
-    fun `no feed means nothing`() {
-        assertNull(LevelTracker().poll(null, null, 5.0))
-    }
-
-    @Test
-    fun `a reading with no roll hides the line`() {
-        val t = LevelTracker()
-        t.poll(1, 10.0, 0.0)
-        assertNull(t.poll(2, null, 0.1))
+        assertNull(t.poll(1, 10.0, 1.6))  // gone quiet
+        assertEquals(20.0, t.poll(2, 20.0, 2.0)!!.roll, 1e-9)  // a new reading starts again
+        assertNull(t.poll(3, null, 2.1))  // a reading with no roll hides the line
     }
 }
 
