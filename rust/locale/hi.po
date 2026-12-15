@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "एंटी-फ़्लिकर"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "अपर्चर"
 
@@ -432,6 +435,9 @@ msgstr "ऑटो फ़्रेमिंग: आपका कितना ह�
 
 msgid "Auto level"
 msgstr "ऑटो लेवल"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "ऑटोमैटिक"
@@ -1917,6 +1923,9 @@ msgstr "तस्वीर को ऊपर से नीचे पलटें.
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "वेट स्क्रीन को पलटें ताकि यह कैमरा मिरर करने वाले ऐप्स में सही दिशा में दिखे"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "वर्टिकल पलटें"
 
@@ -2607,6 +2616,9 @@ msgstr "रोशनी बदलने पर काले रंग के स
 
 msgid "Keep the phone's flash on as a light."
 msgstr "रोशनी के लिए फ़ोन का फ़्लैश चालू रखें."
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "जब कोई अन्य ऐप सामने हो तब भी शॉर्टकट को काम करने दें"
@@ -7221,6 +7233,12 @@ msgstr "फ़ोन का कैमरा फिर से चालू कर
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "फ़ोन का कैमरा बंद करें और उसका माइक स्ट्रीम करते रहें."
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""

@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "Anticintilação"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "Abertura"
 
@@ -432,6 +435,9 @@ msgstr "Enquadramento automático: quanto do corpo"
 
 msgid "Auto level"
 msgstr "Nível automático"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "Automático"
@@ -1917,6 +1923,9 @@ msgstr "Inverte a imagem de cima para baixo."
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "Inverta a tela de espera para que ela apareça na orientação correta em apps que espelham a câmera"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "Inverter verticalmente"
 
@@ -2607,6 +2616,9 @@ msgstr "Impede que o nível de preto mude conforme a luz muda."
 
 msgid "Keep the phone's flash on as a light."
 msgstr "Mantém o flash do celular aceso como lanterna."
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "Mantenha o atalho funcionando quando outro app estiver em primeiro plano"
@@ -7221,6 +7233,12 @@ msgstr "Ligar a câmera do celular novamente."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Desliga a câmera do celular e continua transmitindo o microfone."
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""

@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "Antiscintillement"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "Ouverture"
 
@@ -432,6 +435,9 @@ msgstr "Cadrage automatique : cadrage"
 
 msgid "Auto level"
 msgstr "Niveau automatique"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "Automatique"
@@ -1917,6 +1923,9 @@ msgstr "Retourner l'image verticalement."
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "Retourner l'écran d'attente pour qu'il s'affiche dans le bon sens dans les applications qui appliquent un miroir à la caméra"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "Retourner verticalement"
 
@@ -2607,6 +2616,9 @@ msgstr "Empêchez le niveau de noir de varier lorsque la lumière change."
 
 msgid "Keep the phone's flash on as a light."
 msgstr "Gardez le flash du téléphone allumé pour éclairer."
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "Maintenir le raccourci actif lorsqu'une autre application est au premier plan"
@@ -7221,6 +7233,12 @@ msgstr "Réactiver la caméra du téléphone."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Désactivez la caméra du téléphone et continuez à diffuser son micro."
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""

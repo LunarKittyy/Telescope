@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "Antikedip"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "Bukaan"
 
@@ -431,6 +434,9 @@ msgstr "Pembingkaian otomatis: porsi tubuh"
 
 msgid "Auto level"
 msgstr "Level otomatis"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "Otomatis"
@@ -1914,6 +1920,9 @@ msgstr "Balik gambar dari atas ke bawah."
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "Balik layar tunggu agar ditampilkan ke arah yang benar di aplikasi yang mencerminkan kamera"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "Balik vertikal"
 
@@ -2601,6 +2610,9 @@ msgstr "Jaga tingkat warna hitam agar tidak berubah saat cahaya berubah."
 
 msgid "Keep the phone's flash on as a light."
 msgstr "Nyalakan terus lampu kilat ponsel sebagai penerangan."
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "Pertahankan pintasan tetap berfungsi saat aplikasi lain berada di depan"
@@ -7203,6 +7215,12 @@ msgstr "Aktifkan kembali kamera ponsel."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Matikan kamera ponsel dan tetap streaming mikrofonnya."
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""

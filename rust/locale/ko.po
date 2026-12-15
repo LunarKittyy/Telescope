@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "깜빡임 방지"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "조리개"
 
@@ -431,6 +434,9 @@ msgstr "자동 프레이밍: 인물 범위"
 
 msgid "Auto level"
 msgstr "자동 레벨"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "자동"
@@ -1914,6 +1920,9 @@ msgstr "화면을 상하 반전해요."
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "카메라를 좌우 반전시키는 앱에서 올바른 방향으로 표시되도록 대기 화면 반전"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "상하 반전"
 
@@ -2601,6 +2610,9 @@ msgstr "조명이 바뀌어도 블랙 레벨이 변하지 않게 유지해요."
 
 msgid "Keep the phone's flash on as a light."
 msgstr "휴대폰 플래시를 조명으로 계속 켜 두어요."
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "다른 앱이 앞에 있을 때도 단축키 작동 유지"
@@ -7203,6 +7215,12 @@ msgstr "휴대폰 카메라를 다시 켜요."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "휴대폰의 카메라를 끄고 마이크만 계속 스트리밍해요."
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""

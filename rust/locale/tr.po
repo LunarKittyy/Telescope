@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "Titreşim önleme"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "Diyafram"
 
@@ -432,6 +435,9 @@ msgstr "Otomatik kadrajlama: kadraj genişliği"
 
 msgid "Auto level"
 msgstr "Otomatik seviye"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "Otomatik"
@@ -1917,6 +1923,9 @@ msgstr "Görüntüyü yukarıdan aşağıya ters çevir."
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "Kamerayı aynalayan uygulamalarda doğru yönde görünmesi için bekleme ekranını ters çevir"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "Dikey ters çevir"
 
@@ -2607,6 +2616,9 @@ msgstr "Işık değiştikçe siyah seviyesinin değişmesini önle."
 
 msgid "Keep the phone's flash on as a light."
 msgstr "Telefonun flaşını ışık olarak açık tut."
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "Önde başka bir uygulama varken kısayolun çalışmaya devam etmesini sağla"
@@ -7221,6 +7233,12 @@ msgstr "Telefonun kamerasını tekrar aç."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Telefonun kamerasını kapat ve mikrofonundan yayın yapmaya devam et."
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""

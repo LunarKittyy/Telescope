@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "防闪烁"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "光圈"
 
@@ -431,6 +434,9 @@ msgstr "自动构图：包含你的多少部分"
 
 msgid "Auto level"
 msgstr "自动电平"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "自动"
@@ -1914,6 +1920,9 @@ msgstr "上下翻转画面。"
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "翻转等待画面，使其在镜像相机的应用中正常显示"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "垂直翻转"
 
@@ -2601,6 +2610,9 @@ msgstr "防止黑电平随光线变化而浮动。"
 
 msgid "Keep the phone's flash on as a light."
 msgstr "使手机闪光灯常亮以充当补光灯。"
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "在其他应用处于前台时仍保持快捷键有效"
@@ -7203,6 +7215,12 @@ msgstr "重新开启手机相机。"
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "关闭手机相机，仅继续串流麦克风。"
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""

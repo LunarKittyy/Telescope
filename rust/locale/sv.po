@@ -343,6 +343,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "Antiflimmer"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "Bländare"
 
@@ -431,6 +434,9 @@ msgstr "Automatisk inramning: hur mycket av dig"
 
 msgid "Auto level"
 msgstr "Automatisk nivå"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "Automatiskt"
@@ -1916,6 +1922,9 @@ msgstr "Vänd bilden lodrätt."
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "Vänd väntebilden så att den visas åt rätt håll i appar som spegelvänder kameran"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "Vänd vertikalt"
 
@@ -2606,6 +2615,9 @@ msgstr "Håll svärtan från att ändras när ljuset skiftar."
 
 msgid "Keep the phone's flash on as a light."
 msgstr "Håll telefonens blixt tänd som belysning."
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "Låt kortkommandot fortsätta fungera när en annan app är i förgrunden"
@@ -7220,6 +7232,12 @@ msgstr "Slå på telefonens kamera igen."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Stäng av telefonens kamera och fortsätt strömma dess mikrofon."
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""
