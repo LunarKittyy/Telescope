@@ -21,6 +21,9 @@ const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("
 
 /// Rotation's segments, by the names saved settings and the shortcut use.
 const ROTATION_SEGMENTS: [(&str, &str); 4] = [("None", "0\u{b0}"), ("90 CW", "90\u{b0}"), ("180", "180\u{b0}"), ("90 CCW", "270\u{b0}")];
+/// Auto-rotate's choices by the names saved settings use, in the card's order. "Flip upside down" is the default and isn't saved.
+const AUTO_ROTATES: [&str; 3] = ["Off", "Flip upside down", "Any way"];
+const AUTO_ROTATE_DEFAULT: usize = 1;
 /// A preview drag sticks at the centre within this much of the frame, on each axis.
 const PAN_SNAP: f64 = 0.02;
 /// Width and Height, in percent of the picture's own shape.
@@ -83,10 +86,35 @@ pub fn lens_note(zoom: f64, sent_ratio: f64, caps: Option<&PhoneZoomCaps>, live:
     (level, lines.join("\n"))
 }
 
+/// The turn in degrees clockwise a held phone asks of the picture: `held` against the way it was held when the stream started.
+/// Off asks for none, "Flip upside down" only for a half turn and "Any way" for whatever the difference is.
+fn auto_turn(mode: usize, base: i32, held: i32) -> i32 {
+    let delta = (held - base).rem_euclid(360);
+    match mode {
+        1 if delta != 180 => 0,
+        0 => 0,
+        _ => delta,
+    }
+}
+
+/// A rotation with the auto-rotate turn on top, as the window turns the picture.
+fn turned(rotation: Option<i32>, turn: i32) -> Option<i32> {
+    match (rotation.unwrap_or(0) + turn).rem_euclid(360) {
+        0 => None,
+        r => Some(r),
+    }
+}
+
 pub struct TransformsPlugin {
     flip_h: bool,
     flip_v: bool,
     rotation: Option<i32>,
+    /// Which AUTO_ROTATES choice follows the phone being turned.
+    auto_rotate: usize,
+    /// How the phone was held when the stream started, how it is held now, and the turn the picture has for it (not the person's own rotation, never saved).
+    held_at_start: Option<i32>,
+    held_now: Option<i32>,
+    auto_turn: i32,
     zoom: f64,
     pan_x: f64,
     pan_y: f64,
@@ -142,6 +170,10 @@ impl TransformsPlugin {
             flip_h: false,
             flip_v: false,
             rotation: None,
+            auto_rotate: AUTO_ROTATE_DEFAULT,
+            held_at_start: None,
+            held_now: None,
+            auto_turn: 0,
             zoom: 1.0,
             pan_x: 0.0,
             pan_y: 0.0,
@@ -198,8 +230,13 @@ impl TransformsPlugin {
     }
 
     fn geometry(&self) -> Geometry {
-        Geometry { zoom: self.zoom, pan_x: self.pan_x, pan_y: self.pan_y, flip_h: self.flip_h, flip_v: self.flip_v, rotation: self.rotation,
+        Geometry { zoom: self.zoom, pan_x: self.pan_x, pan_y: self.pan_y, flip_h: self.flip_h, flip_v: self.flip_v, rotation: self.view_rotation(),
                    stretch_x: self.stretch_x, stretch_y: self.stretch_y, distortion: self.distortion() }
+    }
+
+    /// The rotation the picture has: the person's own with the phone's turn on top.
+    fn view_rotation(&self) -> Option<i32> {
+        turned(self.rotation, self.auto_turn)
     }
 
     fn free(&self) -> bool {
@@ -219,7 +256,7 @@ impl TransformsPlugin {
             pan_y: Some(self.pan_y as f32),
             flip_h: Some(self.flip_h),
             flip_v: Some(self.flip_v),
-            rotation: Some(self.rotation),
+            rotation: Some(self.view_rotation()),
             stretch_x: Some(self.stretch_x as f32),
             stretch_y: Some(self.stretch_y as f32),
             distortion: Some(self.distortion() as f32),
@@ -318,7 +355,7 @@ impl TransformsPlugin {
         if shown <= 0.0 {
             return 16.0 / 9.0;
         }
-        if matches!(self.rotation, Some(90 | 270)) { 1.0 / shown } else { shown }
+        if matches!(self.view_rotation(), Some(90 | 270)) { 1.0 / shown } else { shown }
     }
 
     fn stretch_props(&self) -> Value {
@@ -339,7 +376,7 @@ impl TransformsPlugin {
     }
 
     fn flip_props(&self) -> Value {
-        json!({"flips": [self.flip_h, self.flip_v], "rotation": self.rotation_index()})
+        json!({"flips": [self.flip_h, self.flip_v], "rotation": self.rotation_index(), "auto-rotate": self.auto_rotate})
     }
 
     fn fixed_props() -> Value {
@@ -383,9 +420,54 @@ impl TransformsPlugin {
 
     fn on_rotate(&mut self, host: &mut dyn Host, index: usize) {
         self.rotation = ROTATIONS.get(index).and_then(|(_, r)| *r);
-        host.set_view(ViewChange { rotation: Some(self.rotation), ..Default::default() });
+        host.set_view(ViewChange { rotation: Some(self.view_rotation()), ..Default::default() });
         host.schedule_save();
         self.show(host, &self.flip_props());
+        self.follow_map_aspect(host);
+    }
+
+    fn on_auto_rotate(&mut self, host: &mut dyn Host, index: usize) {
+        self.auto_rotate = index.min(AUTO_ROTATES.len() - 1);
+        host.schedule_save();
+        self.show(host, &self.flip_props());
+        self.follow_held(host);
+    }
+
+    /// The phone's state says how it is held: the picture turns with it as far as the choice allows. A state that doesn't say (an older phone,
+    /// or one lying flat) leaves the turn as it was.
+    fn take_held(&mut self, host: &mut dyn Host, state: &Value) {
+        let Some(held) = state.get("orientation").and_then(Value::as_f64) else { return };
+        let held = ((held / 90.0).round() as i32 * 90).rem_euclid(360);
+        self.held_now = Some(held);
+        self.held_at_start.get_or_insert(held);
+        self.follow_held(host);
+    }
+
+    fn wanted_turn(&self) -> i32 {
+        match (self.held_at_start, self.held_now) {
+            (Some(base), Some(now)) => auto_turn(self.auto_rotate, base, now),
+            _ => 0,
+        }
+    }
+
+    fn follow_held(&mut self, host: &mut dyn Host) {
+        self.set_auto_turn(host, self.wanted_turn());
+    }
+
+    fn set_auto_turn(&mut self, host: &mut dyn Host, turn: i32) {
+        if turn == self.auto_turn {
+            return;
+        }
+        self.auto_turn = turn;
+        host.set_view(ViewChange { rotation: Some(self.view_rotation()), ..Default::default() });
+        self.follow_map_aspect(host);
+    }
+
+    /// A different stream is the one shown, or none: how its phone is held is read afresh.
+    fn forget_held(&mut self, host: &mut dyn Host) {
+        self.held_at_start = None;
+        self.held_now = None;
+        self.set_auto_turn(host, 0);
     }
 
     /// The zoom slider moved to this many hundredths (the slider holds it between 1x and Max zoom).
@@ -460,6 +542,8 @@ impl TransformsPlugin {
         self.flip_h = false;
         self.flip_v = false;
         self.rotation = None;
+        self.auto_rotate = AUTO_ROTATE_DEFAULT;
+        self.auto_turn = self.wanted_turn();
         self.zoom_steps = 100;
         self.zoom = 1.0;
         self.pan_x = 0.0;
@@ -630,7 +714,17 @@ impl Plugin for TransformsPlugin {
                 self.follow_map_aspect(host);
             }
             // A new decoded size says so for every kind of source, the phone readings are the older stand-in for a phone's
-            Event::FrameSizeChanged { .. } | Event::CameraOpened { .. } | Event::PhonePolled { .. } | Event::PhoneStateUpdated { .. } => self.follow_map_aspect(host),
+            Event::PhonePolled { shown, state, .. } => {
+                if *shown {
+                    self.take_held(host, state);
+                }
+                self.follow_map_aspect(host);
+            }
+            Event::PhoneStateUpdated { state } => {
+                self.take_held(host, state);
+                self.follow_map_aspect(host);
+            }
+            Event::FrameSizeChanged { .. } | Event::CameraOpened { .. } => self.follow_map_aspect(host),
             Event::ViewAdopted { zoom, pan_x, pan_y } => self.view_adopted(host, f64::from(*zoom), f64::from(*pan_x), f64::from(*pan_y)),
             Event::ViewTaken { owner } => self.view_taken(host, owner),
             Event::TimerFired { owner, token } if owner == NAME && token == T_SETTLE => {
@@ -659,6 +753,7 @@ impl Plugin for TransformsPlugin {
             "reset-clicked" => self.reset_all(host),
             "flip-toggled" => self.on_flip(host, n(0) as usize, b(1)),
             "rotation-picked" => self.on_rotate(host, n(0) as usize),
+            "auto-rotate-picked" => self.on_auto_rotate(host, n(0) as usize),
             "zoom-moved" => {
                 if self.free() {
                     self.on_zoom_changed(host, (n(0) * 100.0).round() as i32);
@@ -802,6 +897,7 @@ impl Plugin for TransformsPlugin {
     }
 
     fn on_focus_gained(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
+        self.forget_held(host);
         self.stream = Some(stream.url.clone());
         self.session = Some(stream.session);
         self.show_map_aspect(host);
@@ -814,6 +910,7 @@ impl Plugin for TransformsPlugin {
     }
 
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
+        self.forget_held(host);
         self.behind.drop_shown(host);
         self.leave_stream(host);
         // The framing the phone made on its own was that stream's: the person's own is back
@@ -825,6 +922,7 @@ impl Plugin for TransformsPlugin {
     }
 
     fn on_focus_lost(&mut self, host: &mut dyn Host) {
+        self.forget_held(host);
         let kept = (self.live_lens.clone(), self.default_lens.clone(), self.tele_lens.clone());
         self.behind.keep(host, self.session, kept);
         self.leave_stream(host);
@@ -849,11 +947,13 @@ impl Plugin for TransformsPlugin {
     }
 
     fn settings(&self) -> Vec<SettingSpec> {
+        let auto: Vec<(&str, &str)> = AUTO_ROTATES.iter().map(|n| (*n, *n)).collect();
         let turns: Vec<(&str, &str)> = view::ROTATIONS.iter().map(|(name, _)| (*name, *name)).collect();
         vec![
             SettingSpec::switch("flip_h", "Mirrors the picture left to right", false),
             SettingSpec::switch("flip_v", "Turns the picture upside down by mirroring top to bottom", false),
             SettingSpec::choice("rotation", "Turns the picture a quarter or half turn", &turns, "None"),
+            SettingSpec::choice("auto_rotate", "Turns the picture when the phone is turned", &auto, AUTO_ROTATES[AUTO_ROTATE_DEFAULT]),
             SettingSpec::number("zoom", "How far in the view is (the phone's own zoom may hold it lower)", 1.0, 30.0, 2, 1.0).unit("times"),
             SettingSpec::number("pan_x", "Moves the zoomed view left (-1) or right (1)", -1.0, 1.0, 3, 0.0),
             SettingSpec::number("pan_y", "Moves the zoomed view up (-1) or down (1)", -1.0, 1.0, 3, 0.0),
@@ -879,6 +979,9 @@ impl Plugin for TransformsPlugin {
             "stretch_x": stretch[0] as f64 / 100.0,
             "stretch_y": stretch[1] as f64 / 100.0,
         });
+        if self.auto_rotate != AUTO_ROTATE_DEFAULT {
+            cfg["auto_rotate"] = json!(AUTO_ROTATES[self.auto_rotate]);
+        }
         // Saved only once used, so a config that never touched it stays as older versions wrote it
         if self.lens_steps != 0 {
             cfg["distortion"] = json!(self.lens_steps as f64 / 100.0);
@@ -903,6 +1006,10 @@ impl Plugin for TransformsPlugin {
                 self.rotation = r;
             }
         }
+        self.auto_rotate = cfg.get("auto_rotate").and_then(Value::as_str).and_then(|n| AUTO_ROTATES.iter().position(|a| *a == n)).unwrap_or(AUTO_ROTATE_DEFAULT);
+        self.held_at_start = None;
+        self.held_now = None;
+        self.auto_turn = 0;
         // the slider holds it to Max zoom
         let zoom = number_of(cfg.get("zoom"), 1.0, 1.0, 30.0);
         self.zoom_steps = ((zoom * 100.0).round_ties_even() as i32).clamp(100, self.max_zoom_steps.max(100));

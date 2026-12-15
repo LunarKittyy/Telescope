@@ -769,3 +769,127 @@ fn the_outlines_are_not_sent_again_for_a_status_that_changes_nothing_about_them(
     r.view_status(&status(1.0, now_s()));
     assert_eq!(sent(&r), before);
 }
+
+// ── Auto-rotate ──
+
+impl Rig {
+    /// The phone says how it is held, in a poll of the shown stream.
+    fn held(&mut self, state: Value) {
+        self.event(Event::PhonePolled { source_id: "p".into(), session: 1, shown: true, state });
+    }
+
+    fn turn(&self) -> Option<i32> {
+        self.host.view.rotation
+    }
+}
+
+fn held(degrees: i32) -> Value {
+    json!({"battery": 80, "orientation": degrees})
+}
+
+#[test]
+fn a_phone_turned_upside_down_flips_the_picture_with_the_default() {
+    let mut r = Rig::new();
+    r.held(held(0));
+    assert_eq!(r.turn(), None);
+    r.held(held(180));
+    assert_eq!(r.turn(), Some(180));
+    r.held(held(0));
+    assert_eq!(r.turn(), None);
+}
+
+#[test]
+fn the_default_leaves_quarter_turns_alone() {
+    let mut r = Rig::new();
+    r.held(held(0));
+    r.held(held(90));
+    assert_eq!(r.turn(), None);
+    r.held(held(270));
+    assert_eq!(r.turn(), None);
+}
+
+#[test]
+fn what_counts_is_how_the_phone_was_held_when_the_stream_started() {
+    let mut r = Rig::new();
+    r.held(held(90));
+    r.held(held(90));
+    assert_eq!(r.turn(), None, "held sideways from the start is the picture as it is");
+    r.held(held(270));
+    assert_eq!(r.turn(), Some(180));
+}
+
+#[test]
+fn any_way_follows_every_turn() {
+    let mut r = Rig::new();
+    r.ui("auto-rotate-picked", vec![json!(2)]);
+    r.held(held(0));
+    r.held(held(90));
+    assert_eq!(r.turn(), Some(90));
+    r.held(held(180));
+    assert_eq!(r.turn(), Some(180));
+    r.held(held(270));
+    assert_eq!(r.turn(), Some(270));
+}
+
+#[test]
+fn off_ignores_every_turn() {
+    let mut r = Rig::new();
+    r.ui("auto-rotate-picked", vec![json!(0)]);
+    r.held(held(0));
+    for d in [90, 180, 270] {
+        r.held(held(d));
+        assert_eq!(r.turn(), None);
+    }
+}
+
+#[test]
+fn a_state_that_doesnt_say_how_it_is_held_keeps_the_last_turn() {
+    let mut r = Rig::new();
+    r.held(held(0));
+    r.held(held(180));
+    r.held(json!({"battery": 80}));
+    r.held(json!({"battery": 80, "orientation": null}));
+    r.event(Event::PhoneStateUpdated { state: json!({}) });
+    assert_eq!(r.turn(), Some(180));
+}
+
+#[test]
+fn the_phone_turn_goes_on_top_of_the_persons_rotation_and_isnt_saved() {
+    let mut r = Rig::new();
+    r.ui("rotation-picked", vec![json!(1)]);
+    r.held(held(0));
+    r.held(held(180));
+    assert_eq!(r.turn(), Some(270));
+    assert_eq!(r.plugin.rotation(), Some(90));
+    assert_eq!(r.plugin.get_config()["rotation"], json!("90 CW"));
+    assert_eq!(r.shown("rotation"), json!(1));
+}
+
+#[test]
+fn the_choice_is_saved_only_when_it_isnt_the_default() {
+    let mut r = Rig::new();
+    assert!(r.plugin.get_config().get("auto_rotate").is_none());
+    assert_eq!(r.shown("auto-rotate"), json!(1));
+    r.ui("auto-rotate-picked", vec![json!(2)]);
+    assert_eq!(r.plugin.get_config()["auto_rotate"], json!("Any way"));
+    let cfg = r.plugin.get_config();
+    r.plugin.set_config(&json!({})).unwrap();
+    assert!(r.plugin.get_config().get("auto_rotate").is_none());
+    r.plugin.set_config(&cfg).unwrap();
+    assert_eq!(r.plugin.get_config()["auto_rotate"], json!("Any way"));
+}
+
+#[test]
+fn switching_to_off_turns_the_picture_back_and_a_new_stream_starts_afresh() {
+    let mut r = Rig::new();
+    r.held(held(0));
+    r.held(held(180));
+    r.ui("auto-rotate-picked", vec![json!(0)]);
+    assert_eq!(r.turn(), None);
+    r.ui("auto-rotate-picked", vec![json!(1)]);
+    assert_eq!(r.turn(), Some(180));
+    r.plugin.on_stream_stop(&mut r.host);
+    assert_eq!(r.turn(), None);
+    r.held(held(180));
+    assert_eq!(r.turn(), None, "held that way when it started");
+}
