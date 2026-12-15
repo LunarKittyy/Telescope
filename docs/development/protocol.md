@@ -92,7 +92,7 @@ The desktop is translated and the phone's English isn't. Where the phone has som
 
 | Where | English text | Code and fields | Codes |
 |---|---|---|---|
-| `/v1/state` `cameras[]` | `label`, like `Back ~24mm OIS [auto]` | `facing`, `focalMm` (35 mm equivalent, left out when not known) and `lensKind` (left out for a camera that is just one lens). `hasOis` is the OIS part | `facing`: `back`, `front`, `external`. `lensKind`: `physical` (one lens of a multi-lens camera), `auto` (the multi-lens camera itself) |
+| `/v1/state` `cameras[]` | `label`, like `Back ~24mm OIS [auto]` | `facing`, `focalMm` (35 mm equivalent, left out when not known), `sensorOrientation` (degrees clockwise the camera's picture is turned from upright with the phone held upright, left out at 0 and by an older phone) and `lensKind` (left out for a camera that is just one lens). `hasOis` is the OIS part | `facing`: `back`, `front`, `external`. `lensKind`: `physical` (one lens of a multi-lens camera), `auto` (the multi-lens camera itself) |
 | `/v1/state` | `codec_error` | `codec_error_code`, and `codec_error_width` and `codec_error_height` for the size it is about | `h264_unavailable`, `camera_cant_feed`, `camera_stopped` (all three: this size or rate won't work here, which `codec_unsupported` says too), `encoder_stopped` (a crash) |
 | `/v1/state` | `camera_error` | `camera_error_code` | `camera_in_use` |
 | `/v1/audio` refusal | `error` | `code`, in the same body: `{"error": "The phone's microphone is in use", "code": "mic_in_use"}` | `mic_none`, `mic_not_streaming`, `mic_permission`, `mic_open_app`, `mic_in_use` |

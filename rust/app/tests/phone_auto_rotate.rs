@@ -45,7 +45,7 @@ fn turning_the_phone_turns_the_picture_when_a_poll_reports_it() {
     let r = Rig::with("auto-rotate", |link, heard| vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>, Box::new(rig::Picker(link.clone()))]);
     r.w.state.borrow_mut().register(Box::new(TransformsPlugin::new())).unwrap();
     r.start();
-    r.phone_says("pixel", state_with(json!({"orientation": 0})));
+    r.phone_says("pixel", state_with(json!({"orientation": 270})));
     r.pump();
     let poll = |orientation: i32| {
         r.w.phone_report(Report::Polled { source_id: "pixel".into(), session_id: r.session_id("pixel"), state: state_with(json!({"orientation": orientation})) });
@@ -53,13 +53,13 @@ fn turning_the_phone_turns_the_picture_when_a_poll_reports_it() {
         r.w.state.borrow().view.rotation
     };
     let upright = through(&r);
-    assert_eq!(poll(90), None, "the default only follows a half turn");
+    assert_eq!(poll(180), None, "the default only follows a half turn");
     assert_eq!(through(&r), upright);
-    assert_eq!(poll(180), Some(180));
+    assert_eq!(poll(90), Some(180));
     assert_ne!(through(&r), upright, "the worker turns the picture");
     r.w.state.borrow_mut().ui_event("transforms", UiEvent { ui: "card".into(), callback: "auto-rotate-picked".into(), args: vec![json!(2)] });
     r.pump();
-    assert_eq!(poll(90), Some(90));
+    assert_eq!(poll(180), Some(270));
     r.w.stop_all_streams();
     r.pump();
 }

@@ -44,7 +44,9 @@ Peaking, zebras, guides, the level and magnify only change what you see on the p
 Preview doesn't rotate when you turn the phone and only its icons turn. The computer is told how the phone is held, and the **Transforms** card has an **Auto-rotate** choice per camera:
 
 - **Off** leaves the picture as it is
-- **Flip upside down** (the default) turns the picture over when the phone is turned upside down from how it was held when the stream started
-- **Any way** follows every quarter turn, and the picture changes shape mid-stream
+- **Flip upside down** (the default) turns the picture over when the phone is held so that its picture would otherwise be upside down
+- **Any way** keeps the picture upright for every quarter turn, and the picture changes shape mid-stream
+
+Up is up: the picture follows where gravity points, however the phone was held when the stream started, and the front camera turns the opposite way to the back ones. A phone lying flat, or one that hasn't read how it is held yet, keeps the last turn. A rotation you pick on the card is added on top.
 
 The picture follows a few frames after the phone, because the computer hears about the turn from the phone's report.

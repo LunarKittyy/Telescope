@@ -16,7 +16,7 @@ class StateExampleTest {
     // so it holds values a real phone never reports together (manual exposure, Kelvin white balance and manual focus beside their auto locks)
     private val example = V1State(
         cameras = listOf(CameraCapability(
-            id = "2", logicalId = "0", label = "Back ~24mm OIS [phys]", facing = "back", focalMm = 24, lensKind = "physical", current = true, hasOis = true,
+            id = "2", logicalId = "0", label = "Back ~24mm OIS [phys]", facing = "back", focalMm = 24, lensKind = "physical", sensorOrientation = 90, current = true, hasOis = true,
             isoMin = 50, isoMax = 3200, shutterMinNs = 100_000L, shutterMaxNs = 1_000_000_000L,
             supportsManualSensor = true, supportsManualWB = true, supportsManualFocus = true,
             supportsAeLock = true, supportsAwbLock = true, supportsAfLock = true, minFocusDistance = 10f,

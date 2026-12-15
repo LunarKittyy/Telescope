@@ -1155,7 +1155,7 @@ class CameraStreamService : Service() {
         val built = cameras.map { e ->
             CameraCapability(
                 id = e.id, logicalId = e.logicalId, label = e.label,
-                facing = e.facing, focalMm = e.focalMm, lensKind = e.lensKind, current = false,
+                facing = e.facing, focalMm = e.focalMm, lensKind = e.lensKind, sensorOrientation = e.sensorOrientation, current = false,
                 hasOis = e.hasOis, isoMin = e.isoMin, isoMax = e.isoMax,
                 shutterMinNs = e.shutterMinNs, shutterMaxNs = e.shutterMaxNs,
                 supportsManualSensor = e.supportsManualSensor, supportsManualWB = e.supportsManualWB,
