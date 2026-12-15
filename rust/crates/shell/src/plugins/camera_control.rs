@@ -1082,7 +1082,7 @@ impl CameraControl {
         if now.is_some_and(|id| self.lens_id.as_deref().is_some_and(|mine| mine != id)) {
             return;
         }
-        crate::streams::refresh_live(&mut self.last_state, state);
+        telescope_core::control_groups::refresh_live(&mut self.last_state, state);
     }
 
     /// The lens's ranges and what it can do, from its entry in the phone's state.

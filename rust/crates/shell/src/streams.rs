@@ -1650,7 +1650,7 @@ impl Window {
         let before = self.state.borrow().streams.phone_state.as_ref().map(revs_of).unwrap_or_default();
         let moved = phone_moved(&before, state);
         if moved.is_empty() {
-            refresh_live(&mut self.state.borrow_mut().streams.phone_state, state);
+            telescope_core::control_groups::refresh_live(&mut self.state.borrow_mut().streams.phone_state, state);
             return;
         }
         // A whole state: the plugins that read it see the groups and lens as the phone has them
@@ -2261,23 +2261,9 @@ fn phone_zoom_of(state: &Value) -> Option<telescope_core::view::PhoneZoom> {
     Some(telescope_core::view::PhoneZoom { ratio: num("zoom_ratio")?, crop: num("zoom_crop")?, x: num("zoom_x")?, y: num("zoom_y")? })
 }
 
-/// What a frame says about the camera right now, which a poll brings up to date in the shown stream's state without the rest of it.
-const LIVE_FIELDS: [&str; 5] = ["lens_focus", "frame_iso", "frame_shutter_ns", "af_state", "ae_state"];
-
-/// Copies a poll's live readings into the state plugins read (host.phone_state); one the poll left out is gone from it too.
-pub(crate) fn refresh_live(kept: &mut Option<Value>, polled: &Value) {
-    let Some(Value::Object(kept)) = kept else { return };
-    for field in LIVE_FIELDS {
-        match polled.get(field) {
-            Some(v) => { kept.insert(field.into(), v.clone()); }
-            None => { kept.remove(field); }
-        }
-    }
-}
-
 #[cfg(test)]
 mod live_tests {
-    use super::*;
+    use telescope_core::control_groups::refresh_live;
     use serde_json::json;
 
     #[test]
