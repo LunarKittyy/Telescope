@@ -40,6 +40,9 @@ data class CameraEntry(
     val supportsManualSensor: Boolean = false,
     val supportsManualWB: Boolean = false,
     val supportsManualFocus: Boolean = false,
+    val supportsAeLock: Boolean = false,
+    val supportsAwbLock: Boolean = false,
+    val supportsAfLock: Boolean = false,
     val minFocusDistance: Float = 0f,
     val hwLevel: String = "UNKNOWN",
     val aeCompMin: Int = -8,
@@ -422,6 +425,13 @@ class CameraStreamService : Service() {
                 val aeFpsRanges = chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
                     ?.toList() ?: emptyList()
                 val afModes   = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)?.toSet() ?: emptySet()
+                val supportsAeLock = chars.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true
+                val supportsAwbLock = chars.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE) == true
+                val supportsAfLock = afModes.any {
+                    it == CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO ||
+                        it == CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE ||
+                        it == CaptureRequest.CONTROL_AF_MODE_AUTO
+                }
                 val nrModes   = chars.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES)
                     ?.toSet() ?: emptySet()
                 val edgeModes = chars.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES)?.toSet() ?: emptySet()
@@ -482,7 +492,8 @@ class CameraStreamService : Service() {
                 val kind = if (logicalParent != null) LensLabel.PHYSICAL else if (multiLens) LensLabel.AUTO else ""
                 CameraEntry(id, logicalParent, LensLabel.english(facing, focalEq, hasOis, kind), hasOis,
                             isoMin, isoMax, shtMinNs, shtMaxNs,
-                            supportsManualSensor, supportsManualWB, supportsManualFocus, minFocusDist, hwLevel,
+                            supportsManualSensor, supportsManualWB, supportsManualFocus,
+                            supportsAeLock, supportsAwbLock, supportsAfLock, minFocusDist, hwLevel,
                             aeCompMin, aeCompMax, aeCompStep, supportsFlash,
                             aeFpsRanges, afModes, nrModes, edgeModes, supportedSizes,
                             maxAfRegions, maxAeRegions, activeArray,
@@ -617,6 +628,8 @@ class CameraStreamService : Service() {
 
     // Serialized control handler shared by HTTP /v1/control and phone UI; fresh per stream run.
     @Volatile private var phoneControls: PhoneControls? = null
+    // Watches the gravity/accelerometer sensor while streaming for /v1/state and /v1/changes orientation.
+    private var orientationWatcher: OrientationWatcher? = null
     // Controls API for PreviewActivity and future phone UI; null when no stream is active.
     val controls: PhoneControls? get() = phoneControls
     // Paired computer IDs that have called GET /v1/changes during this stream run.
@@ -716,16 +729,16 @@ class CameraStreamService : Service() {
     fun getStreamSize(): android.util.Size =
         controller?.getStreamSize() ?: android.util.Size(streamWidth, streamHeight)
 
-    // Switches the streaming lens through the serialized control handler (respects locks and bumps revs).
+    // Switches the streaming lens through the serialized control handler (bumps revs for adoption).
     fun switchCamera(id: String): ControlResult =
         phoneControls?.apply("camera", mapOf("id" to id)) ?: ControlResult(ok = false, error = "camera not ready")
 
     // A lens that doesn't list the current size gets the closest one it does, or its session would fail
-    private fun selectCamera(ctrl: CameraSessionController, entry: CameraEntry, clearMeterPoint: Boolean = true) {
+    private fun selectCamera(ctrl: CameraSessionController, entry: CameraEntry) {
         keepSavedSelection = false
         val size = ctrl.getAskedSize()
         val (w, h) = fitSize(entry, size.width, size.height)
-        ctrl.switchTo(entry, clearMeterPoint)
+        ctrl.switchTo(entry)
         stills?.lensChanged()
         if (w != size.width || h != size.height) ctrl.switchResolution(w, h)
     }
@@ -819,6 +832,8 @@ class CameraStreamService : Service() {
         changesCallers.clear()
         phoneControls?.close()
         phoneControls = PhoneControls(ServiceControlTarget(), initialEnabled = phoneControlsEnabled())
+        orientationWatcher?.stop()
+        orientationWatcher = OrientationWatcher(this) { deg -> phoneControls?.setOrientation(deg) }.also { it.start() }
         val startOff  = intent?.getBooleanExtra(EXTRA_CAMERA_OFF, false) ?: false
         covered = (intent?.getBooleanExtra(EXTRA_COVERED, false) ?: false) && WaitingService.covering
 
@@ -850,6 +865,8 @@ class CameraStreamService : Service() {
             startServer()
         } catch (e: Exception) {
             // A start failure is e.g. EADDRINUSE if a just-stopped instance's port hasn't been released yet.
+            orientationWatcher?.stop()
+            orientationWatcher = null
             phoneControls?.close()
             phoneControls = null
             changesCallers.clear()
@@ -1152,6 +1169,9 @@ class CameraStreamService : Service() {
             wb_tint = snap?.wbTint,
             wb_r = snap?.measuredGains?.red, wb_ge = snap?.measuredGains?.greenEven,
             wb_go = snap?.measuredGains?.greenOdd, wb_b = snap?.measuredGains?.blue,
+            ae_lock = snap?.aeLock ?: false,
+            awb_lock = snap?.awbLock ?: false,
+            af_lock = snap?.afLock ?: false,
             ois = snap?.ois ?: true,
             focus_mode = snap?.focusMode ?: "continuous",
             focus_distance = snap?.focusDistance ?: 0f,
@@ -1161,7 +1181,7 @@ class CameraStreamService : Service() {
             zoom_y = snap?.zoom?.y ?: 0.5f,
             revs = changes?.revs ?: ControlGroup.zeroRevsWire(),
             origin = changes?.origin ?: ControlGroup.defaultOriginWire(),
-            locked = changes?.locked ?: emptyList(),
+            orientation = changes?.orientation ?: 0,
             phone_controls = phoneControlsEnabled(),
             lens_focus = snap?.lensFocus,
             frame_iso = snap?.frameIso, frame_shutter_ns = snap?.frameShutterNs,
@@ -1251,19 +1271,22 @@ class CameraStreamService : Service() {
                 frameIso = snap?.frameIso,
                 frameShutterNs = snap?.frameShutterNs,
                 aeComp = snap?.aeComp ?: 0,
+                aeLock = snap?.aeLock ?: false,
                 wbMode = snap?.wbMode ?: PhoneControls.WB_MODE_AUTO,
                 wbKelvin = snap?.wbKelvin,
                 wbTint = snap?.wbTint,
+                awbLock = snap?.awbLock ?: false,
                 focusMode = snap?.focusMode ?: "continuous",
                 focusDistance = snap?.focusDistance ?: 0f,
                 lensFocus = snap?.lensFocus,
+                afLock = snap?.afLock ?: false,
                 hasMeterPoint = snap?.hasMeterPoint == true,
                 zoom = snap?.zoom ?: ZoomRequest(),
             )
         }
 
-        override fun switchCamera(entry: CameraEntry, clearMeterPoint: Boolean) {
-            selectCamera(requireCtrl(), entry, clearMeterPoint)
+        override fun switchCamera(entry: CameraEntry) {
+            selectCamera(requireCtrl(), entry)
         }
         override fun switchResolution(width: Int, height: Int) { requireCtrl().switchResolution(width, height) }
         override fun setIso(iso: Int) { requireCtrl().setIso(iso) }
@@ -1271,6 +1294,7 @@ class CameraStreamService : Service() {
         override fun setExposure(iso: Int, ns: Long) { requireCtrl().setExposure(iso, ns) }
         override fun setAuto() { requireCtrl().setAuto() }
         override fun setAeComp(steps: Int) { requireCtrl().setAeComp(steps) }
+        override fun setAeLock(on: Boolean) { requireCtrl().setAeLock(on) }
         override fun setMeterPoint(x: Float, y: Float, size: Float): Boolean = requireCtrl().setMeterPoint(x, y, size)
         override fun setWbAuto() { requireCtrl().setWbAuto() }
         override fun setWbGains(r: Float, ge: Float, go: Float, b: Float) {
@@ -1280,12 +1304,12 @@ class CameraStreamService : Service() {
             requireCtrl().setWbKelvin(kelvin, tint, RggbChannelVector(gains[0], gains[1], gains[2], gains[3]))
         }
         override fun holdWb(): Boolean = requireCtrl().holdWb()
-        override fun setFocusMode(mode: String, clearMeterPoint: Boolean) {
-            requireCtrl().setFocusMode(mode, clearMeterPoint)
-        }
+        override fun setAwbLock(on: Boolean) { requireCtrl().setAwbLock(on) }
+        override fun setFocusMode(mode: String) { requireCtrl().setFocusMode(mode) }
         override fun setFocusDistance(diopters: Float) { requireCtrl().setFocusDistance(diopters) }
-        override fun setFocusPoint(x: Float, y: Float, size: Float, alsoMeter: Boolean): Boolean =
-            requireCtrl().setFocusPoint(x, y, size, alsoMeter)
+        override fun setAfLock(on: Boolean) { requireCtrl().setAfLock(on) }
+        override fun setFocusPoint(x: Float, y: Float, size: Float): Boolean =
+            requireCtrl().setFocusPoint(x, y, size)
         override fun setZoom(zoom: ZoomRequest) { requireCtrl().setZoom(zoom) }
         override fun setLowLight(on: Boolean) { requireCtrl().setLowLight(on) }
         override fun setOis(on: Boolean) {
@@ -1371,6 +1395,8 @@ class CameraStreamService : Service() {
         stills?.stop()
         stills = null
         stillJobs.clear()
+        orientationWatcher?.stop()
+        orientationWatcher = null
         phoneControls?.close()
         phoneControls = null
         changesCallers.clear()

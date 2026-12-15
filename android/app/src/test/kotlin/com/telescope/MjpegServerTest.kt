@@ -1078,23 +1078,26 @@ class MjpegServerTest {
     }
 
     @Test
-    fun `v1 changes requires auth and GET, answers on change, and answers at timeout`() {
+    fun `v1 changes requires auth and GET, answers on rev or orientation change, and answers at timeout`() {
         val gate = java.util.concurrent.locks.ReentrantLock()
         val changed = gate.newCondition()
         var rev = 0
+        var orientation = 0
         val server = MjpegServer(
             0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
             handleChanges = { query, _, stillAllowed ->
                 val wanted = MjpegServer.queryParam(query, "revs")
+                val wantedOri = MjpegServer.queryParam(query, "orientation")?.toIntOrNull()
                 gate.lock()
                 try {
+                    val expectedOri = wantedOri ?: orientation
                     val deadline = System.nanoTime() + 200_000_000L
-                    while (stillAllowed() && wanted == "$rev,0,0,0,0") {
+                    while (stillAllowed() && wanted == "$rev,0,0,0,0" && orientation == expectedOri) {
                         val rem = (deadline - System.nanoTime()) / 1_000_000L
                         if (rem <= 0L) break
                         changed.await(rem, java.util.concurrent.TimeUnit.MILLISECONDS)
                     }
-                    """{"revs":{"exposure":$rev,"wb":0,"focus":0,"zoom":0,"lens":0},"origin":{"exposure":"phone","wb":"computer","focus":"computer","zoom":"computer","lens":"computer"},"locked":[]}"""
+                    """{"revs":{"exposure":$rev,"wb":0,"focus":0,"zoom":0,"lens":0},"origin":{"exposure":"phone","wb":"computer","focus":"computer","zoom":"computer","lens":"computer"},"orientation":$orientation}"""
                 } finally {
                     gate.unlock()
                 }
@@ -1105,20 +1108,21 @@ class MjpegServerTest {
         noChanges.start()
         try {
             val port = actualPort(server)
-            assertEquals(401, authGet(port, "/v1/changes?revs=0,0,0,0,0&locks=", null).status)
+            assertEquals(401, authGet(port, "/v1/changes?revs=0,0,0,0,0", null).status)
             assertEquals(405, authPost(port, "/v1/changes", "t", "{}").status)
             assertEquals(404, authGet(actualPort(noChanges), "/v1/changes", "t").status)
 
             // Timeout when nothing changes.
             val startTimeout = System.nanoTime()
-            val timedOut = authGet(port, "/v1/changes?revs=0,0,0,0,0&locks=", "t")
+            val timedOut = authGet(port, "/v1/changes?revs=0,0,0,0,0&orientation=0", "t")
             assertEquals(200, timedOut.status)
             assertTrue((System.nanoTime() - startTimeout) / 1_000_000L >= 150L)
             assertTrue(timedOut.body.toString(StandardCharsets.UTF_8).contains("\"exposure\":0"))
+            assertTrue(timedOut.body.toString(StandardCharsets.UTF_8).contains("\"orientation\":0"))
 
-            // Wakes promptly when a change arrives mid-hold.
+            // Wakes promptly when a rev changes mid-hold.
             val reply = AtomicReference<Response>()
-            val waiter = Thread { reply.set(authGet(port, "/v1/changes?revs=0,0,0,0,0&locks=", "t")) }
+            val waiter = Thread { reply.set(authGet(port, "/v1/changes?revs=0,0,0,0,0&orientation=0", "t")) }
             waiter.start()
             Thread.sleep(40)
             gate.lock()
@@ -1131,6 +1135,22 @@ class MjpegServerTest {
             waiter.join(2_000)
             assertEquals(200, reply.get().status)
             assertTrue(reply.get().body.toString(StandardCharsets.UTF_8).contains("\"exposure\":1"))
+
+            // Wakes promptly when orientation changes mid-hold.
+            val oriReply = AtomicReference<Response>()
+            val oriWaiter = Thread { oriReply.set(authGet(port, "/v1/changes?revs=1,0,0,0,0&orientation=0", "t")) }
+            oriWaiter.start()
+            Thread.sleep(40)
+            gate.lock()
+            try {
+                orientation = 180
+                changed.signalAll()
+            } finally {
+                gate.unlock()
+            }
+            oriWaiter.join(2_000)
+            assertEquals(200, oriReply.get().status)
+            assertTrue(oriReply.get().body.toString(StandardCharsets.UTF_8).contains("\"orientation\":180"))
         } finally {
             server.stop()
             noChanges.stop()

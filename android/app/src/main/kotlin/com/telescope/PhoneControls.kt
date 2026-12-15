@@ -26,7 +26,7 @@ enum class ControlOrigin(val wire: String) {
     COMPUTER("computer"),
 }
 
-// Current values, revisions, origins, locks and availability for the phone UI.
+// Current values, revisions, origins, Camera2 auto-hold locks, orientation and availability for the phone UI.
 data class PhoneControlState(
     val camera: CameraEntry?,
     val autoExposure: Boolean,
@@ -35,20 +35,23 @@ data class PhoneControlState(
     val frameIso: Int?,
     val frameShutterNs: Long?,
     val aeComp: Int,
+    val aeLock: Boolean,
     val wbMode: String,
     val wbKelvin: Int?,
     val wbTint: Float?,
+    val awbLock: Boolean,
     val focusMode: String,
     val focusDistance: Float,
     val lensFocus: Float?,
+    val afLock: Boolean,
     val zoom: ZoomRequest,
     val revs: Map<ControlGroup, Int>,
     val origin: Map<ControlGroup, ControlOrigin>,
-    val locked: Set<ControlGroup>,
+    val orientation: Int,
     val enabled: Boolean,
 )
 
-// Snapshot of camera control values needed by PhoneControls for lock checks, side effects and UI state.
+// Snapshot of camera control values needed by PhoneControls for side effects and UI state.
 data class TargetSnapshot(
     val camera: CameraEntry?,
     val iso: Int?,
@@ -56,12 +59,15 @@ data class TargetSnapshot(
     val frameIso: Int?,
     val frameShutterNs: Long?,
     val aeComp: Int,
+    val aeLock: Boolean,
     val wbMode: String,
     val wbKelvin: Int?,
     val wbTint: Float?,
+    val awbLock: Boolean,
     val focusMode: String,
     val focusDistance: Float,
     val lensFocus: Float?,
+    val afLock: Boolean,
     val hasMeterPoint: Boolean,
     val zoom: ZoomRequest,
 )
@@ -70,21 +76,24 @@ data class TargetSnapshot(
 interface ControlTarget {
     fun cameras(): List<CameraEntry>
     fun snapshot(): TargetSnapshot
-    fun switchCamera(entry: CameraEntry, clearMeterPoint: Boolean)
+    fun switchCamera(entry: CameraEntry)
     fun switchResolution(width: Int, height: Int)
     fun setIso(iso: Int)
     fun setShutter(ns: Long)
     fun setExposure(iso: Int, ns: Long)
     fun setAuto()
     fun setAeComp(steps: Int)
+    fun setAeLock(on: Boolean)
     fun setMeterPoint(x: Float, y: Float, size: Float): Boolean
     fun setWbAuto()
     fun setWbGains(r: Float, ge: Float, go: Float, b: Float)
     fun setWbKelvin(kelvin: Int, tint: Float, gains: FloatArray)
     fun holdWb(): Boolean
-    fun setFocusMode(mode: String, clearMeterPoint: Boolean)
+    fun setAwbLock(on: Boolean)
+    fun setFocusMode(mode: String)
     fun setFocusDistance(diopters: Float)
-    fun setFocusPoint(x: Float, y: Float, size: Float, alsoMeter: Boolean): Boolean
+    fun setAfLock(on: Boolean)
+    fun setFocusPoint(x: Float, y: Float, size: Float): Boolean
     fun setZoom(zoom: ZoomRequest)
     fun setLowLight(on: Boolean)
     fun setOis(on: Boolean)
@@ -100,8 +109,8 @@ interface ControlTarget {
     fun requestKeyFrame()
 }
 
-// Parsed GET /v1/changes query (?revs=<e>,<w>,<f>,<z>,<l>&locks=<comma list>); null revs answers immediately.
-internal data class ChangesQuery(val revs: IntArray?, val locks: Set<String>) {
+// Parsed GET /v1/changes query (?revs=<e>,<w>,<f>,<z>,<l>[&orientation=N]); null revs answers immediately.
+internal data class ChangesQuery(val revs: IntArray?, val orientation: Int?) {
     companion object {
         fun parse(query: String): ChangesQuery {
             val rawRevs = MjpegServer.queryParam(query, "revs")?.let(::decodeCommas)
@@ -112,16 +121,15 @@ internal data class ChangesQuery(val revs: IntArray?, val locks: Set<String>) {
                 }
                 out
             }
-            val rawLocks = MjpegServer.queryParam(query, "locks")?.let(::decodeCommas).orEmpty()
-            val locks = rawLocks.split(',').filter { it.isNotEmpty() }.toSet()
-            return ChangesQuery(parsedRevs, locks)
+            val orientation = MjpegServer.queryParam(query, "orientation")?.toIntOrNull()
+            return ChangesQuery(parsedRevs, orientation)
         }
 
         private fun decodeCommas(text: String): String = text.replace("%2C", ",", ignoreCase = true)
     }
 }
 
-// Serialized control handler shared by HTTP /v1/control and the phone UI.
+// Serialized control handler shared by HTTP /v1/control and the phone UI; last change wins, revs are for adoption only.
 class PhoneControls(
     private val target: ControlTarget,
     initialEnabled: Boolean = true,
@@ -131,32 +139,36 @@ class PhoneControls(
     private val changed = lock.newCondition()
     private val revs = IntArray(ControlGroup.entries.size)
     private val origins = Array(ControlGroup.entries.size) { ControlOrigin.COMPUTER }
-    private val locked = mutableSetOf<ControlGroup>()
+    private var orientation = 0
     private var enabled = initialEnabled
     private var closed = false
     private val listeners = mutableSetOf<(PhoneControlState) -> Unit>()
 
-    // Apply a control as the phone, going through the same lock checks and revision bumps as HTTP.
+    // Apply a control as the phone, bumping revisions with origin "phone" and waking /v1/changes.
     fun apply(action: String, params: Map<String, String> = emptyMap()): ControlResult =
         execute(params + ("action" to action), ControlOrigin.PHONE)
 
-    // Apply a control from HTTP /v1/control (subject to locks and optional stale rev checks).
+    // Apply a control from HTTP /v1/control (never refused for group revs or locks; last change wins).
     fun handleHttp(params: Map<String, String>): ControlResult =
         execute(params, ControlOrigin.COMPUTER)
 
-    // Lock or unlock a control group from the phone UI; wakes /v1/changes and notifies listeners.
-    fun setLocked(group: ControlGroup, isLocked: Boolean) {
+    // Update the phone's quantized orientation (0, 90, 180 or 270); wakes /v1/changes and notifies listeners on change.
+    fun setOrientation(degrees: Int) {
+        val normalized = DeviceOrientation.normalize(degrees)
         val snapshot: PhoneControlState
         val notify: List<(PhoneControlState) -> Unit>
         lock.withLock {
-            val moved = if (isLocked) locked.add(group) else locked.remove(group)
-            if (!moved) return
+            if (orientation == normalized) return
+            orientation = normalized
             changed.signalAll()
             snapshot = stateLocked()
             notify = listeners.toList()
         }
         notify.forEach { it(snapshot) }
     }
+
+    // Current quantized orientation (0, 90, 180 or 270 degrees clockwise from upright).
+    fun orientation(): Int = lock.withLock { orientation }
 
     // Update whether phone UI controls are enabled for this stream; notifies listeners on change.
     fun setEnabled(isEnabled: Boolean) {
@@ -171,10 +183,10 @@ class PhoneControls(
         notify.forEach { it(snapshot) }
     }
 
-    // Read the current values, revisions, origins, locks and enabled flag.
+    // Read the current values, revisions, origins, orientation and enabled flag.
     fun state(): PhoneControlState = lock.withLock { stateLocked() }
 
-    // Register a listener called when control values, revisions, locks or enabled state change.
+    // Register a listener called when control values, revisions, orientation or enabled state change.
     fun addListener(listener: (PhoneControlState) -> Unit) {
         lock.withLock { listeners += listener }
     }
@@ -184,10 +196,10 @@ class PhoneControls(
         lock.withLock { listeners -= listener }
     }
 
-    // Current revisions, origins and locks as wire maps/lists for /v1/state and /v1/changes.
+    // Current revisions, origins and orientation for /v1/state and /v1/changes.
     fun changesSnapshot(): ChangesResult = lock.withLock { changesLocked() }
 
-    // Long poll for GET /v1/changes: answers immediately if query differs, else holds up to timeoutMs.
+    // Long poll for GET /v1/changes: answers immediately if revs or orientation differ, else holds up to timeoutMs.
     fun waitForChanges(
         query: String,
         timeoutMs: Long = CHANGES_TIMEOUT_MS,
@@ -196,7 +208,9 @@ class PhoneControls(
         val parsed = ChangesQuery.parse(query)
         val deadlineMs = clock() + timeoutMs
         lock.withLock {
-            while (!closed && stillAllowed() && matchesLocked(parsed)) {
+            // If the caller omitted orientation, wake if orientation changes during the hold rather than spinning immediately.
+            val expectedOrientation = parsed.orientation ?: orientation
+            while (!closed && stillAllowed() && matchesLocked(parsed.revs, expectedOrientation)) {
                 val remaining = deadlineMs - clock()
                 if (remaining <= 0L) break
                 try {
@@ -215,7 +229,6 @@ class PhoneControls(
     fun close() {
         lock.withLock {
             closed = true
-            locked.clear()
             listeners.clear()
             changed.signalAll()
         }
@@ -255,27 +268,22 @@ class PhoneControls(
         val snap = target.snapshot()
         return when (val action = params["action"]) {
             "camera" -> {
-                if (ControlGroup.LENS in locked) return lockedResult(ControlGroup.LENS)
                 val id = params["id"] ?: return err("no id")
                 val entry = target.cameras().find { it.id == id } ?: return err("unknown id $id")
                 val cur = snap.camera
-                val switching = cur == null || cur.id != entry.id
+                if (cur != null && cur.id == entry.id) return ControlResult(ok = true)
                 val manualExp = snap.iso != null || snap.shutterNs != null
-                val expDropped = switching && manualExp && !entry.supportsManualSensor
-                val wbDropped = switching && snap.wbMode != WB_MODE_AUTO && !entry.supportsManualWB
-                val focusDropped = switching && ((snap.focusMode == "manual" && !entry.supportsManualFocus) || snap.focusMode == "point")
-                if (switching) {
-                    if (ControlGroup.EXPOSURE in locked && expDropped) return lockedResult(ControlGroup.EXPOSURE)
-                    if (ControlGroup.WB in locked && wbDropped) return lockedResult(ControlGroup.WB)
-                    if (ControlGroup.FOCUS in locked && focusDropped) return lockedResult(ControlGroup.FOCUS)
-                }
-                checkStaleLocked(ControlGroup.LENS, params, origin)?.let { return it }
-                if (!switching) return ControlResult(ok = true)
-                val clearMeter = ControlGroup.EXPOSURE !in locked
-                val meterCleared = clearMeter && snap.hasMeterPoint
-                target.switchCamera(entry, clearMeter)
+                val expDropped = (manualExp && !entry.supportsManualSensor) ||
+                    (snap.aeLock && !entry.supportsAeLock) ||
+                    snap.hasMeterPoint
+                val wbDropped = (snap.wbMode != WB_MODE_AUTO && !entry.supportsManualWB) ||
+                    (snap.awbLock && !entry.supportsAwbLock)
+                val focusDropped = (snap.focusMode == "manual" && !entry.supportsManualFocus) ||
+                    snap.focusMode == "point" ||
+                    (snap.afLock && !entry.supportsAfLock)
+                target.switchCamera(entry)
                 bump(ControlGroup.LENS)
-                if (expDropped || meterCleared) bump(ControlGroup.EXPOSURE)
+                if (expDropped) bump(ControlGroup.EXPOSURE)
                 if (wbDropped) bump(ControlGroup.WB)
                 if (focusDropped) bump(ControlGroup.FOCUS)
                 ControlResult(ok = true)
@@ -290,7 +298,6 @@ class PhoneControls(
                 ControlResult(ok = true)
             }
             "exposure" -> {
-                checkGroupLocked(ControlGroup.EXPOSURE, params, origin)?.let { return it }
                 val cam = snap.camera ?: return err("camera not ready")
                 val iso = params["iso"]?.toIntOrNull()?.let { CameraRequestSelection.fitIso(it, cam) }
                     ?: return err("bad iso")
@@ -301,7 +308,6 @@ class PhoneControls(
                 ControlResult(ok = true)
             }
             "iso" -> {
-                checkGroupLocked(ControlGroup.EXPOSURE, params, origin)?.let { return it }
                 val cam = snap.camera ?: return err("camera not ready")
                 val iso = params["value"]?.toIntOrNull()?.let { CameraRequestSelection.fitIso(it, cam) }
                     ?: return err("bad iso")
@@ -310,7 +316,6 @@ class PhoneControls(
                 ControlResult(ok = true)
             }
             "shutter" -> {
-                checkGroupLocked(ControlGroup.EXPOSURE, params, origin)?.let { return it }
                 val cam = snap.camera ?: return err("camera not ready")
                 val ns = params["value"]?.toLongOrNull()?.let { CameraRequestSelection.fitShutter(it, cam) }
                     ?: return err("bad shutter")
@@ -319,21 +324,23 @@ class PhoneControls(
                 ControlResult(ok = true)
             }
             "auto" -> {
-                checkGroupLocked(ControlGroup.EXPOSURE, params, origin)?.let { return it }
                 target.setAuto()
                 bump(ControlGroup.EXPOSURE)
                 ControlResult(ok = true)
             }
             "ae_comp" -> {
-                checkGroupLocked(ControlGroup.EXPOSURE, params, origin)?.let { return it }
                 val v = params["value"]?.toIntOrNull() ?: return err("bad value")
                 val cam = snap.camera ?: return err("camera not ready")
                 target.setAeComp(CameraRequestSelection.fitAeComp(v, cam))
                 bump(ControlGroup.EXPOSURE)
                 ControlResult(ok = true)
             }
+            "ae_lock" -> {
+                target.setAeLock(params["value"] == "1")
+                bump(ControlGroup.EXPOSURE)
+                ControlResult(ok = true)
+            }
             "meter_point" -> {
-                checkGroupLocked(ControlGroup.EXPOSURE, params, origin)?.let { return it }
                 val x = params["x"].finite() ?: return err("bad x")
                 val y = params["y"].finite() ?: return err("bad y")
                 val size = params["size"].finite() ?: 0.1f
@@ -342,7 +349,6 @@ class PhoneControls(
                 ControlResult(ok = true)
             }
             "wb_gains" -> {
-                checkGroupLocked(ControlGroup.WB, params, origin)?.let { return it }
                 val r = params["r"].finite() ?: return err("bad r")
                 val ge = params["ge"].finite() ?: return err("bad ge")
                 val go = params["go"].finite() ?: return err("bad go")
@@ -353,7 +359,6 @@ class PhoneControls(
                 ControlResult(ok = true)
             }
             "wb_kelvin" -> {
-                checkGroupLocked(ControlGroup.WB, params, origin)?.let { return it }
                 val kelvin = params["kelvin"]?.toIntOrNull()?.coerceIn(WB_MIN_K, WB_MAX_K)
                     ?: return err("bad kelvin")
                 val tint = if ("tint" in params) {
@@ -367,61 +372,58 @@ class PhoneControls(
                 ControlResult(ok = true)
             }
             "wb_hold" -> {
-                checkGroupLocked(ControlGroup.WB, params, origin)?.let { return it }
                 if (!target.holdWb()) return err("no_measurement")
                 bump(ControlGroup.WB)
                 ControlResult(ok = true)
             }
             "wb_auto" -> {
-                checkGroupLocked(ControlGroup.WB, params, origin)?.let { return it }
                 target.setWbAuto()
                 bump(ControlGroup.WB)
                 ControlResult(ok = true)
             }
+            "awb_lock" -> {
+                target.setAwbLock(params["value"] == "1")
+                bump(ControlGroup.WB)
+                ControlResult(ok = true)
+            }
             "focus_mode" -> {
-                checkGroupLocked(ControlGroup.FOCUS, params, origin)?.let { return it }
                 val mode = params["value"] ?: return err("no value")
                 if (mode != "continuous" && mode != "manual") return err("bad mode")
-                val clearMeter = ControlGroup.EXPOSURE !in locked
-                val meterCleared = clearMeter && snap.hasMeterPoint
-                target.setFocusMode(mode, clearMeter)
+                val meterCleared = snap.hasMeterPoint
+                target.setFocusMode(mode)
                 bump(ControlGroup.FOCUS)
                 if (meterCleared) bump(ControlGroup.EXPOSURE)
                 ControlResult(ok = true)
             }
             "focus_distance" -> {
-                checkGroupLocked(ControlGroup.FOCUS, params, origin)?.let { return it }
                 val d = params["value"].finite() ?: return err("bad distance")
                 val cam = snap.camera ?: return err("camera not ready")
                 target.setFocusDistance(CameraRequestSelection.fitFocusDistance(d, cam))
                 bump(ControlGroup.FOCUS)
                 ControlResult(ok = true)
             }
+            "af_lock" -> {
+                target.setAfLock(params["value"] == "1")
+                bump(ControlGroup.FOCUS)
+                ControlResult(ok = true)
+            }
             "focus_point" -> {
-                val focusLocked = ControlGroup.FOCUS in locked
-                val expLocked = ControlGroup.EXPOSURE in locked
-                if (focusLocked && expLocked) return lockedResult(ControlGroup.FOCUS)
-                if (!focusLocked) checkStaleLocked(ControlGroup.FOCUS, params, origin)?.let { return it }
+                // Focus off auto (manual or af_lock): taps on the phone picture are a no-op.
+                if (origin == ControlOrigin.PHONE && (snap.focusMode == "manual" || snap.afLock)) {
+                    return ControlResult(ok = true)
+                }
                 val x = params["x"].finite() ?: return err("bad x")
                 val y = params["y"].finite() ?: return err("bad y")
                 val size = params["size"].finite() ?: 0.1f
-                if (focusLocked) {
-                    if (!target.setMeterPoint(x, y, size)) return lockedResult(ControlGroup.FOCUS)
+                val cam = snap.camera ?: return err("camera not ready")
+                if (!target.setFocusPoint(x, y, size)) return err("this lens can't focus on a point")
+                bump(ControlGroup.FOCUS)
+                if ((cam.maxAeRegions > 0 && snap.iso == null) || snap.hasMeterPoint) {
                     bump(ControlGroup.EXPOSURE)
-                    ControlResult(ok = true)
-                } else {
-                    val cam = snap.camera ?: return err("camera not ready")
-                    val alsoMeter = !expLocked
-                    if (!target.setFocusPoint(x, y, size, alsoMeter)) return err("this lens can't focus on a point")
-                    bump(ControlGroup.FOCUS)
-                    if (alsoMeter && ((cam.maxAeRegions > 0 && snap.iso == null) || snap.hasMeterPoint)) {
-                        bump(ControlGroup.EXPOSURE)
-                    }
-                    ControlResult(ok = true)
                 }
+                ControlResult(ok = true)
             }
             "zoom" -> {
-                checkGroupLocked(ControlGroup.ZOOM, params, origin)?.let { return it }
                 val ratio = params["ratio"].finite() ?: return err("bad ratio")
                 val crop = params["crop"].finite() ?: return err("bad crop")
                 val x = params["x"].finite() ?: return err("bad x")
@@ -488,35 +490,18 @@ class PhoneControls(
         }
     }
 
-    private fun checkGroupLocked(group: ControlGroup, params: Map<String, String>, origin: ControlOrigin): ControlResult? {
-        if (group in locked) return lockedResult(group)
-        return checkStaleLocked(group, params, origin)
-    }
-
-    private fun checkStaleLocked(group: ControlGroup, params: Map<String, String>, origin: ControlOrigin): ControlResult? {
-        if (origin != ControlOrigin.COMPUTER) return null
-        val raw = params["rev"] ?: return null
-        val clientRev = raw.toIntOrNull() ?: return err("bad rev")
-        val current = revs[group.ordinal]
-        if (current > clientRev && origins[group.ordinal] == ControlOrigin.PHONE) {
-            return ControlResult(ok = false, error = "stale", group = group.wire, rev = current)
-        }
-        return null
-    }
-
-    private fun matchesLocked(query: ChangesQuery): Boolean {
-        val wanted = query.revs ?: return false
+    private fun matchesLocked(wantedRevs: IntArray?, expectedOrientation: Int): Boolean {
+        val wanted = wantedRevs ?: return false
         for (i in wanted.indices) {
             if (revs[i] != wanted[i]) return false
         }
-        if (query.locks.size != locked.size) return false
-        return locked.all { it.wire in query.locks }
+        return orientation == expectedOrientation
     }
 
     private fun changesLocked(): ChangesResult = ChangesResult(
         revs = ControlGroup.entries.associate { it.wire to revs[it.ordinal] },
         origin = ControlGroup.entries.associate { it.wire to origins[it.ordinal].wire },
-        locked = ControlGroup.entries.filter { it in locked }.map { it.wire },
+        orientation = orientation,
     )
 
     private fun stateLocked(): PhoneControlState {
@@ -529,21 +514,23 @@ class PhoneControls(
             frameIso = snap.frameIso,
             frameShutterNs = snap.frameShutterNs,
             aeComp = snap.aeComp,
+            aeLock = snap.aeLock,
             wbMode = snap.wbMode,
             wbKelvin = snap.wbKelvin,
             wbTint = snap.wbTint,
+            awbLock = snap.awbLock,
             focusMode = snap.focusMode,
             focusDistance = snap.focusDistance,
             lensFocus = snap.lensFocus,
+            afLock = snap.afLock,
             zoom = snap.zoom,
             revs = ControlGroup.entries.associateWith { revs[it.ordinal] },
             origin = ControlGroup.entries.associateWith { origins[it.ordinal] },
-            locked = locked.toSet(),
+            orientation = orientation,
             enabled = enabled,
         )
     }
 
-    private fun lockedResult(group: ControlGroup) = ControlResult(ok = false, error = "locked", group = group.wire)
     private fun err(msg: String) = ControlResult(ok = false, error = msg)
     private fun String?.finite(): Float? = this?.toFloatOrNull()?.takeIf { it.isFinite() }
 

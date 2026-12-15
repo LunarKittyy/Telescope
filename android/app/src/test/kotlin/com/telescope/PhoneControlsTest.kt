@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.cos
+import kotlin.math.sin
 
 class PhoneControlsTest {
 
@@ -18,24 +20,32 @@ class PhoneControlsTest {
         id = "0", logicalId = null, label = "Back ~24mm OIS", hasOis = true,
         isoMin = 50, isoMax = 6400, shutterMinNs = 100_000L, shutterMaxNs = 1_000_000_000L,
         supportsManualSensor = true, supportsManualWB = true, supportsManualFocus = true,
+        supportsAeLock = true, supportsAwbLock = true, supportsAfLock = true,
         minFocusDistance = 10f, aeCompMin = -12, aeCompMax = 12, supportsFlash = true,
         afModes = setOf(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO, CaptureRequest.CONTROL_AF_MODE_AUTO),
         maxAfRegions = 1, maxAeRegions = 1, activeArray = SensorBox(0, 0, 4000, 3000),
         zoomRatioMax = 10f, cropZoomMax = 8f, freeformCrop = true,
     )
 
-    private val teleFull = backFull.copy(id = "2", label = "Back ~70mm OIS")
+    private val limitedWithLocks = CameraEntry(
+        id = "2", logicalId = null, label = "Back ~13mm", hasOis = false,
+        isoMin = 50, isoMax = 3200, shutterMinNs = 100_000L, shutterMaxNs = 500_000_000L,
+        supportsManualSensor = false, supportsManualWB = false, supportsManualFocus = false,
+        supportsAeLock = true, supportsAwbLock = true, supportsAfLock = true,
+        minFocusDistance = 5f, aeCompMin = -8, aeCompMax = 8, supportsFlash = false,
+        afModes = setOf(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO, CaptureRequest.CONTROL_AF_MODE_AUTO),
+        maxAfRegions = 1, maxAeRegions = 1, activeArray = SensorBox(0, 0, 3200, 2400),
+    )
 
-    private val frontFixed = CameraEntry(
+    private val frontFixedNoLocks = CameraEntry(
         id = "1", logicalId = null, label = "Front ~25mm", hasOis = false,
         isoMin = 50, isoMax = 3200, shutterMinNs = 100_000L, shutterMaxNs = 500_000_000L,
         supportsManualSensor = false, supportsManualWB = false, supportsManualFocus = false,
+        supportsAeLock = false, supportsAwbLock = false, supportsAfLock = false,
         minFocusDistance = 0f, aeCompMin = -8, aeCompMax = 8, supportsFlash = false,
         afModes = setOf(CaptureRequest.CONTROL_AF_MODE_OFF),
         maxAfRegions = 0, maxAeRegions = 1, activeArray = SensorBox(0, 0, 3200, 2400),
     )
-
-    private val noMeterLens = backFull.copy(id = "3", label = "Fixed no meter", maxAeRegions = 0)
 
     private class FakeTarget(private val list: List<CameraEntry>, initial: CameraEntry = list.first()) : ControlTarget {
         var camera: CameraEntry? = initial
@@ -50,6 +60,8 @@ class PhoneControlsTest {
             private set
         var aeComp: Int = 0
             private set
+        var aeLock: Boolean = false
+            private set
         var wbMode: String = PhoneControls.WB_MODE_AUTO
             private set
         var wbKelvin: Int? = null
@@ -58,12 +70,16 @@ class PhoneControlsTest {
             private set
         var wbGains: FloatArray? = null
             private set
+        var awbLock: Boolean = false
+            private set
         var hasMeasurement: Boolean = false
         var focusMode: String = "continuous"
             private set
         var focusDistance: Float = 0f
             private set
         var lensFocus: Float? = 1.2f
+            private set
+        var afLock: Boolean = false
             private set
         var focusPoint: FloatArray? = null
             private set
@@ -75,8 +91,6 @@ class PhoneControlsTest {
             private set
         var ois: Boolean = true
             private set
-        var lastFocusPointAlsoMeter: Boolean? = null
-            private set
 
         override fun cameras(): List<CameraEntry> = list
 
@@ -87,35 +101,49 @@ class PhoneControlsTest {
             frameIso = frameIso,
             frameShutterNs = frameShutterNs,
             aeComp = aeComp,
+            aeLock = aeLock,
             wbMode = wbMode,
             wbKelvin = wbKelvin,
             wbTint = wbTint,
+            awbLock = awbLock,
             focusMode = focusMode,
             focusDistance = focusDistance,
             lensFocus = lensFocus,
+            afLock = afLock,
             hasMeterPoint = meterPoint != null,
             zoom = zoom,
         )
 
-        override fun switchCamera(entry: CameraEntry, clearMeterPoint: Boolean) {
+        override fun switchCamera(entry: CameraEntry) {
             if (!entry.supportsFlash) torch = false
             if (!entry.supportsManualSensor) { iso = null; shutterNs = null }
+            if (!entry.supportsAeLock) aeLock = false
             if (!entry.supportsManualWB) {
                 wbMode = PhoneControls.WB_MODE_AUTO; wbKelvin = null; wbTint = null; wbGains = null
             }
+            if (!entry.supportsAwbLock) awbLock = false
             if (!entry.supportsManualFocus && focusMode == "manual") focusMode = "continuous"
+            if (!entry.supportsAfLock) afLock = false
             if (focusMode == "point") { focusMode = "continuous"; focusPoint = null }
-            if (clearMeterPoint) meterPoint = null
+            meterPoint = null
             hasMeasurement = false
             camera = entry
         }
 
         override fun switchResolution(width: Int, height: Int) {}
-        override fun setIso(iso: Int) { this.iso = iso }
-        override fun setShutter(ns: Long) { this.shutterNs = ns }
-        override fun setExposure(iso: Int, ns: Long) { this.iso = iso; this.shutterNs = ns }
-        override fun setAuto() { iso = null; shutterNs = null }
+        override fun setIso(iso: Int) { aeLock = false; this.iso = iso }
+        override fun setShutter(ns: Long) { aeLock = false; this.shutterNs = ns }
+        override fun setExposure(iso: Int, ns: Long) { aeLock = false; this.iso = iso; this.shutterNs = ns }
+        override fun setAuto() { aeLock = false; iso = null; shutterNs = null }
         override fun setAeComp(steps: Int) { aeComp = steps }
+
+        override fun setAeLock(on: Boolean) {
+            if (on && camera?.supportsAeLock == true) {
+                iso = null; shutterNs = null; aeLock = true
+            } else {
+                aeLock = false
+            }
+        }
 
         override fun setMeterPoint(x: Float, y: Float, size: Float): Boolean {
             val cam = camera ?: return false
@@ -125,40 +153,56 @@ class PhoneControlsTest {
         }
 
         override fun setWbAuto() {
-            wbMode = PhoneControls.WB_MODE_AUTO; wbKelvin = null; wbTint = null; wbGains = null
+            awbLock = false; wbMode = PhoneControls.WB_MODE_AUTO; wbKelvin = null; wbTint = null; wbGains = null
         }
 
         override fun setWbGains(r: Float, ge: Float, go: Float, b: Float) {
-            wbMode = PhoneControls.WB_MODE_GAINS; wbKelvin = null; wbTint = null; wbGains = floatArrayOf(r, ge, go, b)
+            awbLock = false; wbMode = PhoneControls.WB_MODE_GAINS; wbKelvin = null; wbTint = null; wbGains = floatArrayOf(r, ge, go, b)
         }
 
         override fun setWbKelvin(kelvin: Int, tint: Float, gains: FloatArray) {
-            wbMode = PhoneControls.WB_MODE_KELVIN; wbKelvin = kelvin; wbTint = tint; wbGains = gains
+            awbLock = false; wbMode = PhoneControls.WB_MODE_KELVIN; wbKelvin = kelvin; wbTint = tint; wbGains = gains
         }
 
         override fun holdWb(): Boolean {
             if (!hasMeasurement) return false
-            wbMode = PhoneControls.WB_MODE_HOLD; wbKelvin = null; wbTint = null
+            awbLock = false; wbMode = PhoneControls.WB_MODE_HOLD; wbKelvin = null; wbTint = null
             wbGains = floatArrayOf(1.9f, 1.0f, 1.0f, 1.7f)
             return true
         }
 
-        override fun setFocusMode(mode: String, clearMeterPoint: Boolean) {
+        override fun setAwbLock(on: Boolean) {
+            if (on && camera?.supportsAwbLock == true) {
+                wbMode = PhoneControls.WB_MODE_AUTO; wbKelvin = null; wbTint = null; wbGains = null; awbLock = true
+            } else {
+                awbLock = false
+            }
+        }
+
+        override fun setFocusMode(mode: String) {
+            afLock = false
             focusMode = mode
             focusPoint = null
-            if (clearMeterPoint) meterPoint = null
+            meterPoint = null
         }
 
         override fun setFocusDistance(diopters: Float) { focusDistance = diopters }
 
-        override fun setFocusPoint(x: Float, y: Float, size: Float, alsoMeter: Boolean): Boolean {
+        override fun setAfLock(on: Boolean) {
+            if (on && camera?.supportsAfLock == true) {
+                if (focusMode == "manual") focusMode = "continuous"
+                afLock = true
+            } else {
+                afLock = false
+            }
+        }
+
+        override fun setFocusPoint(x: Float, y: Float, size: Float): Boolean {
             val cam = camera ?: return false
             if (cam.activeArray == null || cam.maxAfRegions <= 0 || CaptureRequest.CONTROL_AF_MODE_AUTO !in cam.afModes) return false
-            lastFocusPointAlsoMeter = alsoMeter
+            afLock = false
             focusPoint = floatArrayOf(x, y, size)
-            if (alsoMeter) {
-                meterPoint = if (cam.maxAeRegions > 0 && iso == null) floatArrayOf(x, y, size) else null
-            }
+            meterPoint = if (cam.maxAeRegions > 0 && iso == null) floatArrayOf(x, y, size) else null
             focusMode = "point"
             return true
         }
@@ -179,37 +223,12 @@ class PhoneControlsTest {
     }
 
     private fun makeControls(initial: CameraEntry = backFull): Pair<FakeTarget, PhoneControls> {
-        val target = FakeTarget(listOf(backFull, teleFull, frontFixed, noMeterLens), initial)
+        val target = FakeTarget(listOf(backFull, limitedWithLocks, frontFixedNoLocks), initial)
         return target to PhoneControls(target)
     }
 
     @Test
-    fun `locked group refuses both computer and phone controls naming the group`() {
-        val (target, controls) = makeControls()
-        controls.setLocked(ControlGroup.WB, true)
-
-        val computerRefused = controls.handleHttp(mapOf("action" to "wb_kelvin", "kelvin" to "4500", "tint" to "0"))
-        assertEquals(ControlResult(ok = false, error = "locked", group = "wb"), computerRefused)
-        assertEquals("""{"ok":false,"error":"locked","group":"wb"}""", Json.encodeToString(ControlResult.serializer(), computerRefused))
-
-        val phoneRefused = controls.apply("wb_auto")
-        assertEquals(ControlResult(ok = false, error = "locked", group = "wb"), phoneRefused)
-        assertEquals(0, controls.state().revs[ControlGroup.WB])
-
-        // Other unlocked groups and desktop-only settings still work.
-        assertTrue(controls.handleHttp(mapOf("action" to "ae_comp", "value" to "2")).ok)
-        assertTrue(controls.handleHttp(mapOf("action" to "torch", "value" to "1")).ok)
-        assertEquals(2, target.aeComp)
-        assertTrue(target.torch)
-
-        // Unlocking allows the control again.
-        controls.setLocked(ControlGroup.WB, false)
-        assertTrue(controls.handleHttp(mapOf("action" to "wb_kelvin", "kelvin" to "4500", "tint" to "10")).ok)
-        assertEquals(4500, target.wbKelvin)
-    }
-
-    @Test
-    fun `stale check refuses computer edits behind phone edits but allows computer edits and unversioned calls`() {
+    fun `computer always wins over phone edits with no lock or stale refusals`() {
         val (target, controls) = makeControls()
 
         // Phone edits wb -> rev 1, origin phone.
@@ -217,32 +236,17 @@ class PhoneControlsTest {
         assertEquals(1, controls.state().revs[ControlGroup.WB])
         assertEquals(ControlOrigin.PHONE, controls.state().origin[ControlGroup.WB])
 
-        // Computer sends stale rev 0 -> refused with stale, group, rev.
-        val stale = controls.handleHttp(mapOf("action" to "wb_kelvin", "kelvin" to "6000", "tint" to "0", "rev" to "0"))
-        assertEquals(ControlResult(ok = false, error = "stale", group = "wb", rev = 1), stale)
-        assertEquals("""{"ok":false,"error":"stale","group":"wb","rev":1}""", Json.encodeToString(ControlResult.serializer(), stale))
-        assertEquals(4200, target.wbKelvin)
-
-        // Computer sends matching rev 1 -> accepted, rev becomes 2, origin becomes computer.
-        assertTrue(controls.handleHttp(mapOf("action" to "wb_kelvin", "kelvin" to "6000", "tint" to "0", "rev" to "1")).ok)
+        // Computer overwrites wb even without rev or with an older rev: never refused.
+        assertTrue(controls.handleHttp(mapOf("action" to "wb_kelvin", "kelvin" to "6000", "tint" to "0", "rev" to "0")).ok)
         assertEquals(6000, target.wbKelvin)
         assertEquals(2, controls.state().revs[ControlGroup.WB])
         assertEquals(ControlOrigin.COMPUTER, controls.state().origin[ControlGroup.WB])
 
-        // Computer sends another edit with older rev 1 while origin is computer -> accepted (rapid slider drags).
-        assertTrue(controls.handleHttp(mapOf("action" to "wb_kelvin", "kelvin" to "6200", "tint" to "0", "rev" to "1")).ok)
-        assertEquals(6200, target.wbKelvin)
-        assertEquals(3, controls.state().revs[ControlGroup.WB])
-
-        // Phone edits again -> rev 4, origin phone.
-        assertTrue(controls.apply("wb_kelvin", mapOf("kelvin" to "5000", "tint" to "0")).ok)
-        assertEquals(4, controls.state().revs[ControlGroup.WB])
-
-        // Control without rev (scripts, MCP) is applied even when phone moved rev.
-        assertTrue(controls.handleHttp(mapOf("action" to "wb_kelvin", "kelvin" to "5300", "tint" to "0")).ok)
-        assertEquals(5300, target.wbKelvin)
-        assertEquals(5, controls.state().revs[ControlGroup.WB])
-        assertEquals(ControlOrigin.COMPUTER, controls.state().origin[ControlGroup.WB])
+        // Camera2 auto-hold locks also never block computer controls.
+        assertTrue(controls.apply("ae_lock", mapOf("value" to "1")).ok)
+        assertTrue(controls.state().aeLock)
+        assertTrue(controls.handleHttp(mapOf("action" to "auto")).ok)
+        assertFalse(controls.state().aeLock)
     }
 
     @Test
@@ -253,7 +257,7 @@ class PhoneControlsTest {
         assertEquals(1, controls.state().revs[ControlGroup.EXPOSURE])
         assertEquals(ControlOrigin.PHONE, controls.state().origin[ControlGroup.EXPOSURE])
 
-        assertTrue(controls.handleHttp(mapOf("action" to "auto", "rev" to "1")).ok)
+        assertTrue(controls.handleHttp(mapOf("action" to "auto")).ok)
         assertEquals(2, controls.state().revs[ControlGroup.EXPOSURE])
         assertEquals(ControlOrigin.COMPUTER, controls.state().origin[ControlGroup.EXPOSURE])
 
@@ -283,119 +287,99 @@ class PhoneControlsTest {
     }
 
     @Test
-    fun `focus_point respects exposure and focus locks`() {
-        val (target, controls) = makeControls()
+    fun `ae_lock, awb_lock and af_lock update state, bump group revs, and drop on a lens without them`() {
+        val (target, controls) = makeControls(initial = limitedWithLocks)
 
-        // Seed a meter point first, then lock exposure.
-        assertTrue(controls.apply("meter_point", mapOf("x" to "0.2", "y" to "0.3")).ok)
-        val expRevBefore = controls.state().revs[ControlGroup.EXPOSURE]!!
-        controls.setLocked(ControlGroup.EXPOSURE, true)
-
-        // focus_point with exposure locked focuses without moving AE regions or bumping exposure rev.
-        assertTrue(controls.apply("focus_point", mapOf("x" to "0.8", "y" to "0.7")).ok)
-        assertEquals(false, target.lastFocusPointAlsoMeter)
-        assertEquals("point", target.focusMode)
-        assertEquals(0.8f, target.focusPoint!![0])
-        assertEquals(0.2f, target.meterPoint!![0])
+        assertTrue(controls.apply("ae_lock", mapOf("value" to "1")).ok)
+        assertTrue(controls.apply("awb_lock", mapOf("value" to "1")).ok)
+        assertTrue(controls.apply("af_lock", mapOf("value" to "1")).ok)
+        assertTrue(controls.state().aeLock)
+        assertTrue(controls.state().awbLock)
+        assertTrue(controls.state().afLock)
+        assertEquals(1, controls.state().revs[ControlGroup.EXPOSURE])
+        assertEquals(1, controls.state().revs[ControlGroup.WB])
         assertEquals(1, controls.state().revs[ControlGroup.FOCUS])
-        assertEquals(expRevBefore, controls.state().revs[ControlGroup.EXPOSURE])
 
-        // focus_mode with exposure locked also keeps meterPoint untouched.
-        assertTrue(controls.apply("focus_mode", mapOf("value" to "continuous")).ok)
-        assertEquals(0.2f, target.meterPoint!![0])
-        assertEquals(expRevBefore, controls.state().revs[ControlGroup.EXPOSURE])
+        // Switching to backFull (which supports all three locks) keeps them without bumping their group revs.
+        assertTrue(controls.apply("camera", mapOf("id" to "0")).ok)
+        assertEquals("0", target.camera?.id)
+        assertTrue(controls.state().aeLock)
+        assertTrue(controls.state().awbLock)
+        assertTrue(controls.state().afLock)
+        assertEquals(1, controls.state().revs[ControlGroup.LENS])
+        assertEquals(1, controls.state().revs[ControlGroup.EXPOSURE])
+        assertEquals(1, controls.state().revs[ControlGroup.WB])
+        assertEquals(1, controls.state().revs[ControlGroup.FOCUS])
 
-        // Unlock exposure, lock focus: focus_point only meters when the lens can.
-        controls.setLocked(ControlGroup.EXPOSURE, false)
-        controls.setLocked(ControlGroup.FOCUS, true)
-        val focusRevBefore = controls.state().revs[ControlGroup.FOCUS]!!
-        assertTrue(controls.apply("focus_point", mapOf("x" to "0.6", "y" to "0.4")).ok)
-        assertEquals("continuous", target.focusMode)
-        assertNull(target.focusPoint)
-        assertEquals(0.6f, target.meterPoint!![0])
-        assertEquals(focusRevBefore, controls.state().revs[ControlGroup.FOCUS])
-        assertEquals(expRevBefore + 1, controls.state().revs[ControlGroup.EXPOSURE])
-
-        // Both focus and exposure locked -> refused with locked on focus.
-        controls.setLocked(ControlGroup.EXPOSURE, true)
-        assertEquals(
-            ControlResult(ok = false, error = "locked", group = "focus"),
-            controls.handleHttp(mapOf("action" to "focus_point", "x" to "0.5", "y" to "0.5")),
-        )
-
-        // On a lens that cannot meter, focus_point with focus locked is refused with locked on focus.
-        val (_, noMeterControls) = makeControls(initial = noMeterLens)
-        noMeterControls.setLocked(ControlGroup.FOCUS, true)
-        assertEquals(
-            ControlResult(ok = false, error = "locked", group = "focus"),
-            noMeterControls.apply("focus_point", mapOf("x" to "0.5", "y" to "0.5")),
-        )
+        // Switching to frontFixedNoLocks drops all three locks and bumps exposure, wb and focus revs.
+        assertTrue(controls.apply("camera", mapOf("id" to "1")).ok)
+        assertEquals("1", target.camera?.id)
+        assertFalse(controls.state().aeLock)
+        assertFalse(controls.state().awbLock)
+        assertFalse(controls.state().afLock)
+        assertEquals(2, controls.state().revs[ControlGroup.LENS])
+        assertEquals(2, controls.state().revs[ControlGroup.EXPOSURE])
+        assertEquals(2, controls.state().revs[ControlGroup.WB])
+        assertEquals(2, controls.state().revs[ControlGroup.FOCUS])
     }
 
     @Test
-    fun `lens switch is refused when the new lens cannot keep a locked manual value`() {
+    fun `lens switch drops unsupported manual modes and bumps side-effect group revs`() {
         val (target, controls) = makeControls()
 
-        // Locked manual focus blocks switch to fixed-focus front lens, but allows tele lens with manual focus.
-        assertTrue(controls.apply("focus_mode", mapOf("value" to "manual")).ok)
-        controls.setLocked(ControlGroup.FOCUS, true)
-        assertEquals(
-            ControlResult(ok = false, error = "locked", group = "focus"),
-            controls.handleHttp(mapOf("action" to "camera", "id" to "1")),
-        )
-        assertEquals("0", target.camera?.id)
-        assertTrue(controls.handleHttp(mapOf("action" to "camera", "id" to "2")).ok)
-        assertEquals("2", target.camera?.id)
-        controls.setLocked(ControlGroup.FOCUS, false)
-
-        // Locked manual exposure blocks switch to front lens without manual sensor.
         assertTrue(controls.apply("exposure", mapOf("iso" to "400", "shutter" to "10000000")).ok)
-        controls.setLocked(ControlGroup.EXPOSURE, true)
-        assertEquals(
-            ControlResult(ok = false, error = "locked", group = "exposure"),
-            controls.apply("camera", mapOf("id" to "1")),
-        )
-        controls.setLocked(ControlGroup.EXPOSURE, false)
-
-        // Locked Kelvin WB blocks switch to front lens without manual WB.
         assertTrue(controls.apply("wb_kelvin", mapOf("kelvin" to "5000", "tint" to "0")).ok)
-        controls.setLocked(ControlGroup.WB, true)
-        assertEquals(
-            ControlResult(ok = false, error = "locked", group = "wb"),
-            controls.apply("camera", mapOf("id" to "1")),
-        )
-        controls.setLocked(ControlGroup.WB, false)
+        assertTrue(controls.apply("focus_mode", mapOf("value" to "manual")).ok)
+        val before = controls.state().revs
 
-        // With locks cleared, switching to front drops manual focus, manual exposure and manual WB and bumps all their revs.
-        val revsBefore = controls.state().revs
         assertTrue(controls.apply("camera", mapOf("id" to "1")).ok)
-        assertEquals("1", target.camera?.id)
         assertNull(target.iso)
         assertNull(target.shutterNs)
         assertEquals(PhoneControls.WB_MODE_AUTO, target.wbMode)
         assertEquals("continuous", target.focusMode)
-        val revsAfter = controls.state().revs
-        assertEquals(revsBefore[ControlGroup.LENS]!! + 1, revsAfter[ControlGroup.LENS])
-        assertEquals(revsBefore[ControlGroup.EXPOSURE]!! + 1, revsAfter[ControlGroup.EXPOSURE])
-        assertEquals(revsBefore[ControlGroup.WB]!! + 1, revsAfter[ControlGroup.WB])
-        assertEquals(revsBefore[ControlGroup.FOCUS]!! + 1, revsAfter[ControlGroup.FOCUS])
+        val after = controls.state().revs
+        assertEquals(before[ControlGroup.LENS]!! + 1, after[ControlGroup.LENS])
+        assertEquals(before[ControlGroup.EXPOSURE]!! + 1, after[ControlGroup.EXPOSURE])
+        assertEquals(before[ControlGroup.WB]!! + 1, after[ControlGroup.WB])
+        assertEquals(before[ControlGroup.FOCUS]!! + 1, after[ControlGroup.FOCUS])
     }
 
     @Test
-    fun `lens switch with locked point focus is refused because another sensor drops point focus`() {
+    fun `phone tap-to-focus is a no-op when focus is off auto (manual or af_lock) while computer still overrides`() {
         val (target, controls) = makeControls()
-        assertTrue(controls.apply("focus_point", mapOf("x" to "0.5", "y" to "0.5")).ok)
-        controls.setLocked(ControlGroup.FOCUS, true)
-        assertEquals(
-            ControlResult(ok = false, error = "locked", group = "focus"),
-            controls.apply("camera", mapOf("id" to "2")),
-        )
-        assertEquals("0", target.camera?.id)
+
+        // Manual focus: phone focus_point is a no-op (does not move focus or bump revs).
+        assertTrue(controls.apply("focus_mode", mapOf("value" to "manual")).ok)
+        val manualRevs = controls.state().revs
+        assertTrue(controls.apply("focus_point", mapOf("x" to "0.3", "y" to "0.4")).ok)
+        assertEquals("manual", target.focusMode)
+        assertNull(target.focusPoint)
+        assertEquals(manualRevs, controls.state().revs)
+
+        // Computer focus_point still works from manual focus (computer stays above phone).
+        assertTrue(controls.handleHttp(mapOf("action" to "focus_point", "x" to "0.3", "y" to "0.4")).ok)
+        assertEquals("point", target.focusMode)
+        assertEquals(0.3f, target.focusPoint!![0])
+
+        // Back to continuous + af_lock: phone focus_point is a no-op.
+        assertTrue(controls.apply("focus_mode", mapOf("value" to "continuous")).ok)
+        assertTrue(controls.apply("af_lock", mapOf("value" to "1")).ok)
+        val lockedRevs = controls.state().revs
+        assertTrue(controls.apply("focus_point", mapOf("x" to "0.7", "y" to "0.8")).ok)
+        assertTrue(target.afLock)
+        assertEquals("continuous", target.focusMode)
+        assertNull(target.focusPoint)
+        assertEquals(lockedRevs, controls.state().revs)
+
+        // Computer focus_point overrides af_lock and clears it.
+        assertTrue(controls.handleHttp(mapOf("action" to "focus_point", "x" to "0.7", "y" to "0.8")).ok)
+        assertFalse(target.afLock)
+        assertEquals("point", target.focusMode)
+        assertEquals(0.7f, target.focusPoint!![0])
     }
 
     @Test
     fun `kelvin conversion matches Rust kelvin_to_rggb formula`() {
-        // Expected values computed directly from rust/crates/shell/src/plugins/camera_control.rs kelvin_to_rggb.
         fun assertGains(kelvin: Double, tint: Double, r: Double, g: Double, b: Double) {
             val got = PhoneControls.kelvinToRggb(kelvin, tint)
             assertEquals(4, got.size)
@@ -405,18 +389,12 @@ class PhoneControlsTest {
             assertEquals(b.toFloat(), got[3], 1e-5f, "b for ($kelvin, $tint)")
         }
 
-        // Neutral 5500 K, tint 0 -> (2.0, 1.0, 1.0, 2.0)
         assertGains(5500.0, 0.0, 2.0, 1.0, 2.0)
-        // Warm 2000 K, tint 0 -> t = -3500/5500 = -7/11
         assertGains(2000.0, 0.0, 1.2866648980094317, 1.0, 3.1088125635418384)
-        // Cool 10000 K, tint 0 -> t = 4500/5500 = 9/11
         assertGains(10000.0, 0.0, 3.5263650199840848, 1.0, 1.1343125221954626)
-        // 3200 K, tint -150 -> t = -2300/5500, g = 1.0 - (-150/500) = 1.3
         assertGains(3200.0, -150.0, 1.4967343463256670, 1.3, 2.6724849401763242)
-        // 7500 K, tint +150 -> t = 2000/5500 = 4/11, g = 1.0 - (150/500) = 0.7
         assertGains(7500.0, 150.0, 2.5733297960188635, 0.7, 1.5544062817709192)
 
-        // wb_kelvin clamps inputs and stores wb_mode, wb_kelvin and wb_tint.
         val (target, controls) = makeControls()
         assertTrue(controls.handleHttp(mapOf("action" to "wb_kelvin", "kelvin" to "15000", "tint" to "300")).ok)
         assertEquals(PhoneControls.WB_MODE_KELVIN, target.wbMode)
@@ -430,12 +408,10 @@ class PhoneControlsTest {
     fun `wb_hold is refused without a measurement and after a lens switch`() {
         val (target, controls) = makeControls()
 
-        // No measurement yet -> refused with no_measurement and rev stays 0.
         val missing = controls.apply("wb_hold")
         assertEquals(ControlResult(ok = false, error = "no_measurement"), missing)
         assertEquals(0, controls.state().revs[ControlGroup.WB])
 
-        // Once a frame has measured gains + CCM, wb_hold succeeds.
         target.hasMeasurement = true
         assertTrue(controls.apply("wb_hold").ok)
         assertEquals(PhoneControls.WB_MODE_HOLD, target.wbMode)
@@ -443,7 +419,6 @@ class PhoneControlsTest {
         assertNull(target.wbTint)
         assertEquals(1, controls.state().revs[ControlGroup.WB])
 
-        // Switching lenses clears measurements so a fresh wb_hold is refused until a new frame arrives.
         assertTrue(controls.apply("camera", mapOf("id" to "2")).ok)
         assertEquals(ControlResult(ok = false, error = "no_measurement"), controls.apply("wb_hold"))
     }
@@ -452,12 +427,10 @@ class PhoneControlsTest {
     fun `exposure action sets iso and shutter atomically and clamps to lens range`() {
         val (target, controls) = makeControls()
 
-        // Bad shutter leaves iso untouched and does not bump rev.
         assertFalse(controls.handleHttp(mapOf("action" to "exposure", "iso" to "400", "shutter" to "0")).ok)
         assertNull(target.iso)
         assertEquals(0, controls.state().revs[ControlGroup.EXPOSURE])
 
-        // Out-of-range positive values are clamped to the lens range.
         assertTrue(controls.handleHttp(mapOf("action" to "exposure", "iso" to "99999", "shutter" to "50000")).ok)
         assertEquals(6400, target.iso)
         assertEquals(100_000L, target.shutterNs)
@@ -465,57 +438,118 @@ class PhoneControlsTest {
     }
 
     @Test
-    fun `long poll answers immediately on mismatch, wakes on change, and answers at timeout`() {
+    fun `long poll answers on rev or orientation mismatch, wakes on change, and answers at timeout`() {
         val (_, controls) = makeControls()
 
-        // Missing or different revs answers immediately.
-        val immediate = controls.waitForChanges("revs=1,0,0,0,0&locks=", timeoutMs = 5_000L)
+        // Different revs answers immediately.
+        val immediate = controls.waitForChanges("revs=1,0,0,0,0", timeoutMs = 5_000L)
         assertNotNull(immediate)
         assertEquals(0, immediate!!.revs["exposure"])
+        assertEquals(0, immediate.orientation)
+        assertFalse(Json.encodeToString(ChangesResult.serializer(), immediate).contains("locked"))
 
-        // Matching query holds until a change arrives and wakes promptly.
-        val resultRef = AtomicReference<ChangesResult?>()
-        val done = CountDownLatch(1)
-        val startedAt = System.nanoTime()
+        // Matching query holds until a rev bumps and wakes promptly.
+        val revReply = AtomicReference<ChangesResult?>()
+        val revDone = CountDownLatch(1)
+        val revStart = System.nanoTime()
         Thread {
-            resultRef.set(controls.waitForChanges("revs=0,0,0,0,0&locks=", timeoutMs = 5_000L))
-            done.countDown()
+            revReply.set(controls.waitForChanges("revs=0,0,0,0,0&orientation=0", timeoutMs = 5_000L))
+            revDone.countDown()
         }.start()
         Thread.sleep(50)
-        controls.setLocked(ControlGroup.ZOOM, true)
-        assertTrue(done.await(2, TimeUnit.SECONDS))
-        val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000L
-        assertTrue(elapsedMs < 2_000L, "expected prompt wakeup, took ${elapsedMs}ms")
-        assertEquals(listOf("zoom"), resultRef.get()?.locked)
+        controls.apply("ae_comp", mapOf("value" to "1"))
+        assertTrue(revDone.await(2, TimeUnit.SECONDS))
+        assertTrue((System.nanoTime() - revStart) / 1_000_000L < 2_000L)
+        assertEquals(1, revReply.get()?.revs?.get("exposure"))
 
-        // Matching query with no change holds until timeout and returns the same state.
+        // Matching revs and orientation holds until orientation changes and wakes promptly.
+        val oriReply = AtomicReference<ChangesResult?>()
+        val oriDone = CountDownLatch(1)
+        val oriStart = System.nanoTime()
+        Thread {
+            oriReply.set(controls.waitForChanges("revs=1,0,0,0,0&orientation=0", timeoutMs = 5_000L))
+            oriDone.countDown()
+        }.start()
+        Thread.sleep(50)
+        controls.setOrientation(90)
+        assertTrue(oriDone.await(2, TimeUnit.SECONDS))
+        assertTrue((System.nanoTime() - oriStart) / 1_000_000L < 2_000L)
+        assertEquals(90, oriReply.get()?.orientation)
+
+        // Query carrying stale orientation=0 answers immediately once phone is at 90.
+        val staleOri = controls.waitForChanges("revs=1,0,0,0,0&orientation=0", timeoutMs = 5_000L)
+        assertEquals(90, staleOri?.orientation)
+
+        // Matching revs and orientation with no change holds until timeout.
         val timeoutStart = System.nanoTime()
-        val timedOut = controls.waitForChanges("revs=0,0,0,0,0&locks=zoom", timeoutMs = 120L)
+        val timedOut = controls.waitForChanges("revs=1,0,0,0,0&orientation=90", timeoutMs = 120L)
         val waitedMs = (System.nanoTime() - timeoutStart) / 1_000_000L
         assertNotNull(timedOut)
         assertTrue(waitedMs >= 100L, "expected wait near timeout, waited ${waitedMs}ms")
-        assertEquals(listOf("zoom"), timedOut!!.locked)
+        assertEquals(90, timedOut!!.orientation)
     }
 
     @Test
-    fun `UI listener hears control, lock and enabled updates until removed`() {
+    fun `UI listener hears control, orientation and enabled updates until removed`() {
         val (_, controls) = makeControls()
         val seen = mutableListOf<PhoneControlState>()
         val listener: (PhoneControlState) -> Unit = { seen += it }
         controls.addListener(listener)
 
         controls.setEnabled(false)
-        controls.setLocked(ControlGroup.LENS, true)
+        controls.setOrientation(270)
         controls.apply("ae_comp", mapOf("value" to "-2"))
 
         assertEquals(3, seen.size)
         assertFalse(seen[0].enabled)
-        assertEquals(setOf(ControlGroup.LENS), seen[1].locked)
+        assertEquals(270, seen[1].orientation)
         assertEquals(-2, seen[2].aeComp)
         assertEquals(1, seen[2].revs[ControlGroup.EXPOSURE])
 
         controls.removeListener(listener)
-        controls.setLocked(ControlGroup.LENS, false)
+        controls.setOrientation(180)
         assertEquals(3, seen.size)
+    }
+
+    @Test
+    fun `device orientation quantizes with hysteresis and keeps last value while flat`() {
+        // Gravity vector for a phone turned `deg` clockwise from upright (looking at the screen).
+        fun gravity(deg: Double, z: Float = 0f): Triple<Float, Float, Float> {
+            val rad = Math.toRadians(deg)
+            val g = 9.81
+            return Triple((-g * sin(rad)).toFloat(), (g * cos(rad)).toFloat(), z)
+        }
+
+        val tracker = DeviceOrientation()
+        // Initial upright reading -> 0.
+        val (ux, uy, uz) = gravity(0.0)
+        assertEquals(0, tracker.update(ux, uy, uz))
+
+        // 50 degrees CW is past 45 but inside the 60 degree hysteresis band: stays 0.
+        val (h1x, h1y, h1z) = gravity(50.0)
+        assertEquals(0, tracker.update(h1x, h1y, h1z))
+
+        // 65 degrees CW crosses hysteresis: switches to 90.
+        val (h2x, h2y, h2z) = gravity(65.0)
+        assertEquals(90, tracker.update(h2x, h2y, h2z))
+
+        // Bouncing back to 40 degrees CW stays 90 (50 degrees away from 90 < 60).
+        val (h3x, h3y, h3z) = gravity(40.0)
+        assertEquals(90, tracker.update(h3x, h3y, h3z))
+
+        // Lying flat on a table keeps the last held value (90).
+        assertEquals(90, tracker.update(0.5f, 0.2f, 9.8f))
+        assertEquals(90, tracker.update(-0.5f, -0.3f, -9.8f))
+
+        // Upside down (180) and 90 CCW (270).
+        val (d180x, d180y, d180z) = gravity(180.0)
+        assertEquals(180, tracker.update(d180x, d180y, d180z))
+        val (d270x, d270y, d270z) = gravity(270.0)
+        assertEquals(270, tracker.update(d270x, d270y, d270z))
+
+        // First non-flat reading snaps immediately to its quadrant without hysteresis lag.
+        val fresh = DeviceOrientation()
+        val (sx, sy, sz) = gravity(270.0)
+        assertEquals(270, fresh.update(sx, sy, sz))
     }
 }

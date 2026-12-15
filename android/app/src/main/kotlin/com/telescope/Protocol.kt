@@ -123,6 +123,9 @@ data class V1State(
     val wb_ge: Float? = null,
     val wb_go: Float? = null,
     val wb_b: Float? = null,
+    val ae_lock: Boolean = false,  // Camera2 CONTROL_AE_LOCK, used when a lens can't go manual
+    val awb_lock: Boolean = false, // Camera2 CONTROL_AWB_LOCK, used when a lens can't go manual
+    val af_lock: Boolean = false,  // Camera2 AF trigger hold, used when a lens can't go manual
     val ois: Boolean,
     val focus_mode: String,
     val focus_distance: Float,
@@ -132,7 +135,7 @@ data class V1State(
     val zoom_y: Float = 0.5f,
     val revs: Map<String, Int> = emptyMap(),        // per-group control revisions for this stream run
     val origin: Map<String, String> = emptyMap(),   // "phone" or "computer" per control group
-    val locked: List<String> = emptyList(),         // control groups locked on the phone
+    val orientation: Int? = null,                   // degrees clockwise from upright (0, 90, 180 or 270); always sent while streaming
     val phone_controls: Boolean = false,            // true when phone UI controls are enabled for this stream
     val lens_focus: Float? = null,  // diopters where the lens is focused now, from the camera's results, on auto too; an older phone leaves it out
     val frame_iso: Int? = null,  // the ISO the last frame used, on auto exposure too (iso is only the manual one); an older phone leaves it out
@@ -197,16 +200,14 @@ data class ControlResult(
     val ok: Boolean,
     val error: String? = null,
     val computer: String? = null,  // with busy_other: the computer the stream belongs to
-    val group: String? = null,     // with locked or stale: the control group that refused it
-    val rev: Int? = null,          // with stale: the phone's current revision for that group
 )
 
-// GET /v1/changes answer: always carries revs, origin and locked.
+// GET /v1/changes answer: always carries revs, origin and orientation.
 @Serializable
 data class ChangesResult(
     val revs: Map<String, Int>,
     val origin: Map<String, String>,
-    val locked: List<String>,
+    val orientation: Int,
 )
 
 @Serializable

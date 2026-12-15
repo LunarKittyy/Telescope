@@ -57,6 +57,9 @@ data class CameraControlSnapshot(
     val wbMode:            String = PhoneControls.WB_MODE_AUTO,
     val wbKelvin:          Int? = null,
     val wbTint:            Float? = null,
+    val aeLock:            Boolean = false,
+    val awbLock:           Boolean = false,
+    val afLock:            Boolean = false,
     val zoom:              ZoomRequest = ZoomRequest(),
     val hasMeterPoint:     Boolean = false,
 )
@@ -118,6 +121,9 @@ class CameraSessionController(
 
     @Volatile private var currentIso:       Int?  = null  // null = auto AE
     @Volatile private var currentShutterNs: Long? = null  // null = auto AE
+    @Volatile private var currentAeLock:    Boolean = false
+    @Volatile private var currentAwbLock:   Boolean = false
+    @Volatile private var currentAfLock:    Boolean = false
     @Volatile private var currentOis:       Boolean = true
     @Volatile private var currentWbGains: RggbChannelVector? = null  // null = auto AWB
     @Volatile private var currentWbMode:  String = PhoneControls.WB_MODE_AUTO
@@ -268,6 +274,9 @@ class CameraSessionController(
         wbMode          = currentWbMode,
         wbKelvin        = currentWbKelvin,
         wbTint          = currentWbTint,
+        aeLock          = currentAeLock,
+        awbLock         = currentAwbLock,
+        afLock          = currentAfLock,
         zoom            = zoom,
         hasMeterPoint   = meterPoint != null,
     )
@@ -540,10 +549,21 @@ class CameraSessionController(
 
     fun requestKeyFrame() { encoder?.requestKeyFrame() }
 
-    fun setIso(iso: Int)                    { currentIso = iso;                 post { applyExposure() } }
-    fun setShutter(ns: Long)                { currentShutterNs = ns;            post { applyExposure() } }
-    fun setExposure(iso: Int, ns: Long)     { currentIso = iso; currentShutterNs = ns; post { applyExposure() } }
-    fun setAuto()                           { currentIso = null; currentShutterNs = null; post { applyExposure() } }
+    fun setIso(iso: Int)                    { currentAeLock = false; currentIso = iso;                 post { applyExposure() } }
+    fun setShutter(ns: Long)                { currentAeLock = false; currentShutterNs = ns;            post { applyExposure() } }
+    fun setExposure(iso: Int, ns: Long)     { currentAeLock = false; currentIso = iso; currentShutterNs = ns; post { applyExposure() } }
+    fun setAuto()                           { currentAeLock = false; currentIso = null; currentShutterNs = null; post { applyExposure() } }
+    fun setAeLock(on: Boolean) {
+        val cam = getCurrentCamera()
+        if (on && cam?.supportsAeLock == true) {
+            currentIso = null
+            currentShutterNs = null
+            currentAeLock = true
+        } else {
+            currentAeLock = false
+        }
+        post { applyExposure() }
+    }
     fun setOis(on: Boolean)                 { currentOis = on;                  post { applyExposure() } }
     private fun clearManualWb() {
         currentWbGains = null
@@ -553,6 +573,7 @@ class CameraSessionController(
         heldCCM = null
     }
     fun setWbGains(gains: RggbChannelVector) {
+        currentAwbLock = false
         currentWbGains = gains
         currentWbMode = PhoneControls.WB_MODE_GAINS
         currentWbKelvin = null
@@ -561,6 +582,7 @@ class CameraSessionController(
         post { applyExposure() }
     }
     fun setWbKelvin(kelvin: Int, tint: Float, gains: RggbChannelVector) {
+        currentAwbLock = false
         currentWbGains = gains
         currentWbMode = PhoneControls.WB_MODE_KELVIN
         currentWbKelvin = kelvin
@@ -571,6 +593,7 @@ class CameraSessionController(
     // Freeze the measured gains and colour matrix from the same frame; false until a frame has reported both.
     fun holdWb(): Boolean {
         val measured = lastMeasuredWb ?: return false
+        currentAwbLock = false
         currentWbGains = measured.gains
         heldCCM = measured.ccm
         currentWbMode = PhoneControls.WB_MODE_HOLD
@@ -579,7 +602,17 @@ class CameraSessionController(
         post { applyExposure() }
         return true
     }
-    fun setWbAuto()                         { clearManualWb();                  post { applyExposure() } }
+    fun setWbAuto()                         { currentAwbLock = false; clearManualWb();                  post { applyExposure() } }
+    fun setAwbLock(on: Boolean) {
+        val cam = getCurrentCamera()
+        if (on && cam?.supportsAwbLock == true) {
+            clearManualWb()
+            currentAwbLock = true
+        } else {
+            currentAwbLock = false
+        }
+        post { applyExposure() }
+    }
     fun setJpegQuality(q: Int)              { currentJpegQuality = q;           post { applyExposure() } }
     fun setFpsTarget(fps: Int) {
         val changed = fps != currentPhoneFps || frameRate?.cap != null
@@ -588,24 +621,37 @@ class CameraSessionController(
         // A new rate goes in the session's own setup too (see createSession), so the session is rebuilt for it
         post { if (changed) reconfigureSession() else applyExposure(); encoder?.setBitrate(currentBitrate()) }
     }
-    fun setFocusMode(mode: String, clearMeterPoint: Boolean = true) {
+    fun setFocusMode(mode: String) {
+        val wasAfLock = currentAfLock
+        currentAfLock = false
         currentFocusMode = mode
         focusPoint = null
-        if (clearMeterPoint) meterPoint = null
-        post { applyExposure() }
+        meterPoint = null
+        post { if (wasAfLock && mode == "continuous") applyAfLock(false) else applyExposure() }
+    }
+    fun setAfLock(on: Boolean) {
+        val cam = getCurrentCamera()
+        if (on && cam?.supportsAfLock == true) {
+            if (currentFocusMode == "manual") currentFocusMode = "continuous"
+            currentAfLock = true
+            post { applyAfLock(true) }
+        } else {
+            val wasAfLock = currentAfLock
+            currentAfLock = false
+            post { if (wasAfLock) applyAfLock(false) else applyExposure() }
+        }
     }
     fun setZoom(z: ZoomRequest)             { zoom = z;                         post { applyExposure() } }
 
-    // Focus (and optionally meter, when exposure is automatic) on a point of the stream frame. False if this lens
+    // Focus (and meter, when exposure is automatic) on a point of the stream frame. False if this lens
     // can't: no AF regions, no single-shot AF, or no known active array.
-    fun setFocusPoint(x: Float, y: Float, size: Float, alsoMeter: Boolean = true): Boolean {
+    fun setFocusPoint(x: Float, y: Float, size: Float): Boolean {
         val cam = getCurrentCamera() ?: return false
         if (cam.activeArray == null) return false
         if (cam.maxAfRegions <= 0 || CaptureRequest.CONTROL_AF_MODE_AUTO !in cam.afModes) return false
+        currentAfLock = false
         focusPoint = floatArrayOf(x, y, size)
-        if (alsoMeter) {
-            meterPoint = if (cam.maxAeRegions > 0 && currentIso == null) floatArrayOf(x, y, size) else null
-        }
+        meterPoint = if (cam.maxAeRegions > 0 && currentIso == null) floatArrayOf(x, y, size) else null
         currentFocusMode = "point"
         post { triggerFocus() }
         return true
@@ -618,6 +664,31 @@ class CameraSessionController(
         meterPoint = floatArrayOf(x, y, size)
         post { applyExposure() }
         return true
+    }
+
+    private fun sendAfTrigger(camera: CameraDevice, session: CameraCaptureSession, triggerMode: Int) {
+        val trigger = newRequest(camera, requestTemplate()).apply {
+            addTarget(outputSurface()!!)
+            if (!previewRecovery.holding) previewSurface?.let { addTarget(it) }
+            applyControls(this, cameraFps())
+            set(CaptureRequest.CONTROL_AF_TRIGGER, triggerMode)
+        }.build()
+        session.capture(trigger, null, handler)
+    }
+
+    private fun applyAfLock(lock: Boolean) {
+        val s = captureSession ?: return
+        val c = cameraDevice ?: return
+        try {
+            s.setRepeatingRequest(buildRequest(c), ccmCaptureCallback, handler)
+            sendAfTrigger(
+                c,
+                s,
+                if (lock) CaptureRequest.CONTROL_AF_TRIGGER_START else CaptureRequest.CONTROL_AF_TRIGGER_CANCEL,
+            )
+        } catch (e: Exception) {
+            onControlError("applyAfLock", e)
+        }
     }
 
     // AUTO mode holds focus once it locks, so the repeating request keeps it; the trigger starts the sweep.
@@ -783,17 +854,20 @@ class CameraSessionController(
     @Volatile private var wantedLens: CameraEntry? = null
     @Volatile private var wantedSize: Pair<Int, Int>? = null
 
-    fun switchTo(entry: CameraEntry, clearMeterPoint: Boolean = true) {
+    fun switchTo(entry: CameraEntry) {
         // Asked again for the lens it's on or going to (the computer resends when a bad link lost the reply): no reopen
         if ((wantedLens ?: currentCamera) == entry) return
         wantedLens = entry
         // Drop unsupported controls and old lens measurements synchronously so state and subsequent controls see them immediately.
         if (!entry.supportsFlash) currentTorch = false
         if (!entry.supportsManualSensor) { currentIso = null; currentShutterNs = null }
+        if (!entry.supportsAeLock) currentAeLock = false
         if (!entry.supportsManualWB) clearManualWb()
+        if (!entry.supportsAwbLock) currentAwbLock = false
         if (!entry.supportsManualFocus && currentFocusMode == "manual") currentFocusMode = "continuous"
+        if (!entry.supportsAfLock) currentAfLock = false
         if (currentFocusMode == "point") { currentFocusMode = "continuous"; focusPoint = null }
-        if (clearMeterPoint) meterPoint = null
+        meterPoint = null
         clearMeasurements()
         post { if (wantedLens === entry) switchCameraTo(entry) }
     }
@@ -1214,6 +1288,9 @@ class CameraSessionController(
     private fun startRepeating(camera: CameraDevice, session: CameraCaptureSession) {
         try {
             session.setRepeatingRequest(buildRequest(camera), ccmCaptureCallback, handler)
+            if (currentAfLock && currentCamera?.supportsAfLock == true) {
+                sendAfTrigger(camera, session, CaptureRequest.CONTROL_AF_TRIGGER_START)
+            }
             if (previewRecovery.recovering()) { previewRecovery.restartDeadline(); armPreviewRecovery() }
             turningOn = false
             streamedOnce = true
@@ -1400,6 +1477,9 @@ class CameraSessionController(
                 setControl(this, CaptureRequest.SENSOR_FRAME_DURATION, targetFrameNs.coerceAtLeast(sht))
             } else {
                 setControl(this, CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                if (cam?.supportsAeLock == true) {
+                    setControl(this, CaptureRequest.CONTROL_AE_LOCK, currentAeLock)
+                }
             }
 
             if (currentFocusMode == "point" && applyFocusRegion(this)) {
@@ -1427,6 +1507,9 @@ class CameraSessionController(
             } else {
                 setControl(this, CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_AUTO)
                 setControl(this, CaptureRequest.COLOR_CORRECTION_MODE, CameraMetadata.COLOR_CORRECTION_MODE_FAST)
+                if (cam?.supportsAwbLock == true) {
+                    setControl(this, CaptureRequest.CONTROL_AWB_LOCK, currentAwbLock)
+                }
             }
 
             // OIS - only ever requested ON if this camera actually advertises it.

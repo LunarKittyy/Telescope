@@ -112,6 +112,9 @@
     "wb_ge": 1.0,
     "wb_go": 1.0,
     "wb_b": 1.8,
+    "ae_lock": true,
+    "awb_lock": true,
+    "af_lock": true,
     "ois": false,
     "focus_mode": "manual",
     "focus_distance": 2.5,
@@ -133,9 +136,7 @@
         "zoom": "computer",
         "lens": "computer"
     },
-    "locked": [
-        "wb"
-    ],
+    "orientation": 90,
     "phone_controls": true,
     "lens_focus": 2.5,
     "frame_iso": 400,
