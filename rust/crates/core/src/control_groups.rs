@@ -13,10 +13,10 @@ pub type Revs = BTreeMap<String, u64>;
 /// The group a control action belongs to, or None for one only the computer has.
 pub fn group_of(action: &str) -> Option<&'static str> {
     Some(match action {
-        "auto" | "iso" | "shutter" | "exposure" | "ae_comp" | "meter_point" => "exposure",
+        "auto" | "iso" | "shutter" | "exposure" | "ae_comp" | "meter_point" | "ae_lock" => "exposure",
         // A point also meters, yet the focus is what the person asked for
-        "focus_mode" | "focus_distance" | "focus_point" => "focus",
-        "wb_auto" | "wb_gains" | "wb_kelvin" | "wb_hold" => "wb",
+        "focus_mode" | "focus_distance" | "focus_point" | "af_lock" => "focus",
+        "wb_auto" | "wb_gains" | "wb_kelvin" | "wb_hold" | "awb_lock" => "wb",
         "zoom" => "zoom",
         "camera" => "lens",
         _ => return None,
@@ -62,6 +62,7 @@ mod tests {
         assert_eq!(group_of("wb_kelvin"), Some("wb"));
         assert_eq!(group_of("focus_point"), Some("focus"));
         assert_eq!(group_of("camera"), Some("lens"));
+        assert_eq!([group_of("ae_lock"), group_of("awb_lock"), group_of("af_lock")], [Some("exposure"), Some("wb"), Some("focus")]);
         assert_eq!(group_of("bitrate"), None);
         assert_eq!(group_of("ois"), None);
     }
