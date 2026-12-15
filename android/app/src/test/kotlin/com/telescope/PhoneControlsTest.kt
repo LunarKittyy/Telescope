@@ -254,7 +254,8 @@ class PhoneControlsTest {
         val immediate = controls.waitForChanges("revs=1,0,0,0,0", timeoutMs = 5_000L)
         assertNotNull(immediate)
         assertEquals(0, immediate!!.revs["exposure"])
-        assertEquals(0, immediate.orientation)
+        assertNull(immediate.orientation)
+        assertFalse(Json.encodeToString(ChangesResult.serializer(), immediate).contains("orientation"))
         assertFalse(Json.encodeToString(ChangesResult.serializer(), immediate).contains("locked"))
         controls.setOrientation(90)
         assertEquals(90, controls.waitForChanges("revs=0,0,0,0,0&orientation=0", timeoutMs = 5_000L)?.orientation)
@@ -268,7 +269,7 @@ class PhoneControlsTest {
         // With nothing changing it holds to the timeout (a clock that jumps past it: the answer, not a real wait)
         var now = 0L
         val late = PhoneControls(FakeTarget(listOf(backFull), backFull), clock = { now.also { now += 500 } })
-        assertEquals(0, late.waitForChanges("revs=0,0,0,0,0&orientation=0", timeoutMs = 120L)?.orientation)
+        assertNull(late.waitForChanges("revs=0,0,0,0,0&orientation=0", timeoutMs = 120L)?.orientation)
     }
 
     @Test
@@ -390,6 +391,19 @@ class PhoneControlsTest {
         assertEquals("1", target.camera?.id)
         assertEquals(2, heard.size)
         assertTrue(heard.any { it.revs[ControlGroup.ZOOM] == 1 && it.revs[ControlGroup.LENS] == 1 && it.camera?.id == "2" })
+    }
+
+    @Test
+    fun `a phone that has not said how it is held is not taken for upright`() {
+        val flat = DeviceOrientation()
+        flat.update(0.2f, 0.1f, 9.8f)
+        assertFalse(flat.known)
+        flat.update(0f, 9.8f, 0f)
+        assertTrue(flat.known)
+        val (_, controls) = makeControls()
+        assertNull(controls.orientation())
+        controls.setOrientation(0)
+        assertEquals(0, controls.orientation())
     }
 
     @Test

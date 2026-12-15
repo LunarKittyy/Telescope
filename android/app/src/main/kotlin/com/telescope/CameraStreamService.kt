@@ -1212,7 +1212,7 @@ class CameraStreamService : Service() {
             zoom_y = snap?.zoom?.y ?: 0.5f,
             revs = changes?.revs ?: ControlGroup.zeroRevsWire(),
             origin = changes?.origin ?: ControlGroup.defaultOriginWire(),
-            orientation = changes?.orientation ?: 0,
+            orientation = changes?.orientation,
             phone_controls = phoneControlsEnabled(),
             lens_focus = snap?.lensFocus,
             frame_iso = snap?.frameIso, frame_shutter_ns = snap?.frameShutterNs,

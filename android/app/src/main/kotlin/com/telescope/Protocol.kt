@@ -138,7 +138,7 @@ data class V1State(
     val zoom_y: Float = 0.5f,
     val revs: Map<String, Int> = emptyMap(),        // per-group control revisions for this stream run
     val origin: Map<String, String> = emptyMap(),   // "phone" or "computer" per control group
-    val orientation: Int? = null,                   // degrees clockwise from upright (0, 90, 180 or 270); always sent while streaming
+    val orientation: Int? = null,                   // degrees clockwise from upright (0, 90, 180 or 270); left out until the phone has felt how it is held
     val phone_controls: Boolean = false,            // true when phone UI controls are enabled for this stream
     val lens_focus: Float? = null,  // diopters where the lens is focused now, from the camera's results, on auto too; an older phone leaves it out
     val frame_iso: Int? = null,  // the ISO the last frame used, on auto exposure too (iso is only the manual one); an older phone leaves it out
@@ -205,12 +205,12 @@ data class ControlResult(
     val computer: String? = null,  // with busy_other: the computer the stream belongs to
 )
 
-// GET /v1/changes answer: always carries revs, origin and orientation.
+// GET /v1/changes answer: carries revs and origin, and orientation once the phone knows it.
 @Serializable
 data class ChangesResult(
     val revs: Map<String, Int>,
     val origin: Map<String, String>,
-    val orientation: Int,
+    val orientation: Int? = null,  // left out until the phone knows how it is held
 )
 
 @Serializable

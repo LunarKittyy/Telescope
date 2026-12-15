@@ -149,7 +149,8 @@ class PhoneControls(
     private val changed = lock.newCondition()
     private val revs = IntArray(ControlGroup.entries.size)
     private val origins = Array(ControlGroup.entries.size) { ControlOrigin.COMPUTER }
-    private var orientation = 0
+    // Null until the phone has said how it is held, so the computer never takes a guess for the way the stream started
+    private var orientation: Int? = null
     private var enabled = initialEnabled
     private var closed = false
     private val listeners = mutableSetOf<(PhoneControlState) -> Unit>()
@@ -197,7 +198,7 @@ class PhoneControls(
     }
 
     // Current quantized orientation (0, 90, 180 or 270 degrees clockwise from upright).
-    fun orientation(): Int = lock.withLock { orientation }
+    fun orientation(): Int? = lock.withLock { orientation }
 
     // Update whether phone UI controls are enabled for this stream; notifies listeners on change.
     fun setEnabled(isEnabled: Boolean) {
@@ -558,12 +559,13 @@ class PhoneControls(
         }
     }
 
-    private fun matchesLocked(wantedRevs: IntArray?, expectedOrientation: Int): Boolean {
+    private fun matchesLocked(wantedRevs: IntArray?, expectedOrientation: Int?): Boolean {
         val wanted = wantedRevs ?: return false
         for (i in wanted.indices) {
             if (revs[i] != wanted[i]) return false
         }
-        return orientation == expectedOrientation
+        // Not known yet: nothing to wake for
+        return orientation == null || orientation == expectedOrientation
     }
 
     private fun changesLocked(): ChangesResult = ChangesResult(
@@ -594,7 +596,7 @@ class PhoneControls(
             zoom = snap.zoom,
             revs = ControlGroup.entries.associateWith { revs[it.ordinal] },
             origin = ControlGroup.entries.associateWith { origins[it.ordinal] },
-            orientation = orientation,
+            orientation = orientation ?: 0,
             enabled = enabled,
         )
     }
