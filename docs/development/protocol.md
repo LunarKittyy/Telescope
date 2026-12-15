@@ -173,7 +173,7 @@ Long poll so the desktop learns about phone-side control changes and rotation ri
 
 If `revs` is omitted or differs from the phone's current revisions, or if the phone's orientation is known and differs from `orientation` (or `orientation` was omitted), the phone answers at once. Otherwise the request is open for up to 20 seconds and is answered as soon as any revision or the phone's orientation changes, or with the same values when the 20 seconds are up. It's cheap (no camera list) and takes one of four poll slots while waiting (separate from the 16 stream slots). A newer poll with the same token, or a client that hangs up, ends the older poll within about a second. When the desktop sees a revision or orientation move, it fetches `/v1/state` for the new values.
 
-Until the phone has a reading (a stream that starts lying flat has none yet), `orientation` is left out of this answer and of `/v1/state`, and the poll isn't woken for it.
+Until the phone has a reading (a stream that starts lying flat has none yet), `orientation` is left out of this answer and of `/v1/state`. The poll isn't woken for it either.
 
 `phone_controls` in `/v1/state` is true when the stream has no computer owner (standalone on the phone) or once the stream's owner has called `/v1/changes` during this stream run. Until then (an older computer doesn't call it) it's false, the controls on the phone are greyed out with "Update Telescope on the computer" and control changes made on the phone itself are refused.
 
