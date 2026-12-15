@@ -276,8 +276,8 @@ class PreviewActivity : LookActivity() {
         applyPreviewTransform(currentCameraId, bufferSize)
         buildLensPills(svc.getCameras().map { LensTile(it.id, LensLabel.tile(strings(), it.facing, it.focalMm, it.hasOis, it.lensKind),
             LensLabel.local(strings(), it.facing, it.focalMm, it.hasOis, it.lensKind)) }) { id ->
+            if (!svc.switchCamera(id).ok) return@buildLensPills
             currentCameraId = id
-            svc.switchCamera(id)
             applyPreviewTransform(id, lastBufferSize ?: bufferSize)
             refreshPillSelection()
         }

@@ -116,6 +116,9 @@ data class V1State(
     val iso: Int? = null,
     val shutter_ns: Long? = null,
     val wb_manual: Boolean,
+    val wb_mode: String = "auto",  // "auto", "kelvin", "hold", or "gains" for raw wb_gains
+    val wb_kelvin: Int? = null,    // non-null only when wb_mode is "kelvin"
+    val wb_tint: Float? = null,    // non-null only when wb_mode is "kelvin"
     val wb_r: Float? = null,
     val wb_ge: Float? = null,
     val wb_go: Float? = null,
@@ -123,6 +126,14 @@ data class V1State(
     val ois: Boolean,
     val focus_mode: String,
     val focus_distance: Float,
+    val zoom_ratio: Float = 1f,    // current zoom request: optical ratio, digital crop, and crop centre
+    val zoom_crop: Float = 1f,
+    val zoom_x: Float = 0.5f,
+    val zoom_y: Float = 0.5f,
+    val revs: Map<String, Int> = emptyMap(),        // per-group control revisions for this stream run
+    val origin: Map<String, String> = emptyMap(),   // "phone" or "computer" per control group
+    val locked: List<String> = emptyList(),         // control groups locked on the phone
+    val phone_controls: Boolean = false,            // true when phone UI controls are enabled for this stream
     val lens_focus: Float? = null,  // diopters where the lens is focused now, from the camera's results, on auto too; an older phone leaves it out
     val frame_iso: Int? = null,  // the ISO the last frame used, on auto exposure too (iso is only the manual one); an older phone leaves it out
     val frame_shutter_ns: Long? = null,  // and its exposure time

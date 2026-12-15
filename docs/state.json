@@ -105,6 +105,9 @@
     "iso": 400,
     "shutter_ns": 16666666,
     "wb_manual": true,
+    "wb_mode": "kelvin",
+    "wb_kelvin": 5200,
+    "wb_tint": 15.0,
     "wb_r": 2.1,
     "wb_ge": 1.0,
     "wb_go": 1.0,
@@ -112,6 +115,28 @@
     "ois": false,
     "focus_mode": "manual",
     "focus_distance": 2.5,
+    "zoom_ratio": 2.0,
+    "zoom_crop": 1.5,
+    "zoom_x": 0.4,
+    "zoom_y": 0.6,
+    "revs": {
+        "exposure": 2,
+        "wb": 1,
+        "focus": 3,
+        "zoom": 1,
+        "lens": 1
+    },
+    "origin": {
+        "exposure": "computer",
+        "wb": "phone",
+        "focus": "phone",
+        "zoom": "computer",
+        "lens": "computer"
+    },
+    "locked": [
+        "wb"
+    ],
+    "phone_controls": true,
     "lens_focus": 2.5,
     "frame_iso": 400,
     "frame_shutter_ns": 16666666,
