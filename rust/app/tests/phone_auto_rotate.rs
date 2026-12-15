@@ -45,10 +45,11 @@ fn turning_the_phone_turns_the_picture_when_a_poll_reports_it() {
     let r = Rig::with("auto-rotate", |link, heard| vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>, Box::new(rig::Picker(link.clone()))]);
     r.w.state.borrow_mut().register(Box::new(TransformsPlugin::new())).unwrap();
     r.start();
-    r.phone_says("pixel", state_with(json!({"orientation": 270})));
+    let phone = |orientation: i32| state_with(json!({"orientation": orientation, "cameras": [{"id": "0", "facing": "back", "sensorOrientation": 90, "current": true}]}));
+    r.phone_says("pixel", phone(270));
     r.pump();
     let poll = |orientation: i32| {
-        r.w.phone_report(Report::Polled { source_id: "pixel".into(), session_id: r.session_id("pixel"), state: state_with(json!({"orientation": orientation})) });
+        r.w.phone_report(Report::Polled { source_id: "pixel".into(), session_id: r.session_id("pixel"), state: phone(orientation) });
         r.pump();
         r.w.state.borrow().view.rotation
     };

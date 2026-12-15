@@ -784,7 +784,7 @@ impl Rig {
 }
 
 fn held(degrees: i32) -> Value {
-    json!({"battery": 80, "orientation": degrees})
+    held_with(degrees, "back", 90)
 }
 
 /// A state of a phone held `degrees` whose current camera faces `facing` with its sensor turned `sensor`.
@@ -818,13 +818,30 @@ fn auto_rotate_makes_the_picture_upright_as_the_phone_is_held_now() {
 }
 
 #[test]
-fn a_phone_that_doesnt_name_its_camera_is_taken_for_one_with_the_usual_sensor() {
+fn missing_or_zero_sensor_defaults_to_zero_and_external_cameras_never_auto_rotate() {
     let mut r = Rig::new();
     r.ui("auto-rotate-picked", vec![json!(2)]);
-    r.held(held(0));
-    assert_eq!(r.turn(), Some(90), "a back camera's sensor at 90");
-    r.held(json!({"orientation": 0, "cameras": [{"id": "1", "facing": "front", "current": true}]}));
-    assert_eq!(r.turn(), Some(270), "a front camera's at 270");
+    r.held(held_with(0, "back", 0));
+    assert_eq!(r.turn(), None);
+    r.held(json!({"orientation": 90, "cameras": [{"id": "1", "facing": "back", "current": true}]}));
+    assert_eq!(r.turn(), Some(90), "missing sensorOrientation defaults to 0");
+    r.held(held_with(90, "external", 0));
+    assert_eq!(r.turn(), None, "external camera clears and ignores auto-rotate");
+    r.held(held_with(180, "external", 90));
+    assert_eq!(r.turn(), None);
+}
+
+#[test]
+fn applying_a_preset_keeps_the_phones_turn() {
+    let mut r = Rig::new();
+    r.held(held(90));
+    assert_eq!(r.turn(), Some(180));
+    r.plugin.apply_preset(&mut r.host, &json!({"zoom": 2.0})).unwrap();
+    assert_eq!(r.turn(), Some(180));
+    r.plugin.apply_preset(&mut r.host, &json!({"auto_rotate": "Off"})).unwrap();
+    assert_eq!(r.turn(), None);
+    r.plugin.apply_preset(&mut r.host, &json!({"auto_rotate": "Any way", "rotation": "90 CW"})).unwrap();
+    assert_eq!(r.turn(), Some(270));
 }
 
 #[test]

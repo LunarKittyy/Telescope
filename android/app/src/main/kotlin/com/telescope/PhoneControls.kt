@@ -262,8 +262,8 @@ class PhoneControls(
         val parsed = ChangesQuery.parse(query)
         val deadlineMs = clock() + timeoutMs
         lock.withLock {
-            // If the caller omitted orientation, wake if orientation changes during the hold rather than spinning immediately.
-            val expectedOrientation = parsed.orientation ?: orientation
+            // Omitted orientation means the caller has none yet, so wait while unknown and answer at once once a reading exists.
+            val expectedOrientation = parsed.orientation
             while (!closed && stillAllowed() && matchesLocked(parsed.revs, expectedOrientation)) {
                 val remaining = deadlineMs - clock()
                 if (remaining <= 0L) break

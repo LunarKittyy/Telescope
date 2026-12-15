@@ -98,15 +98,16 @@ struct Held {
 }
 
 impl Held {
-    /// The camera of a state's `cameras` that is current, or a back camera with the sensor turned 90 (nearly all phones) where the phone doesn't say.
-    fn read(degrees: i32, state: &Value) -> Held {
+    /// Current camera and hold from a phone state, or None for an external camera whose mounting isn't tied to the phone.
+    fn read(degrees: i32, state: &Value) -> Option<Held> {
         let current = state.get("cameras").and_then(Value::as_array).and_then(|all| all.iter().find(|c| c.get("current") == Some(&Value::Bool(true))));
-        let front = current.and_then(|c| c.get("facing")).and_then(Value::as_str) == Some("front");
-        let sensor = current
-            .and_then(|c| c.get("sensorOrientation"))
-            .and_then(Value::as_i64)
-            .map_or(if front { 270 } else { 90 }, |s| (s as i32).rem_euclid(360));
-        Held { degrees, front, sensor }
+        let facing = current.and_then(|c| c.get("facing")).and_then(Value::as_str);
+        if facing == Some("external") {
+            return None;
+        }
+        let front = facing == Some("front");
+        let sensor = current.and_then(|c| c.get("sensorOrientation")).and_then(Value::as_i64).map_or(0, |s| (s as i32).rem_euclid(360));
+        Some(Held { degrees, front, sensor })
     }
 }
 
@@ -461,11 +462,10 @@ impl TransformsPlugin {
         self.follow_held(host);
     }
 
-    /// The phone's state says how it is held: the picture turns upright with it as far as the choice allows. A state that doesn't say (an older
-    /// phone, or one lying flat before its first reading) leaves the turn as it was.
+    /// The phone's state says how it is held: the picture turns upright with it as far as the choice allows.
     fn take_held(&mut self, host: &mut dyn Host, state: &Value) {
         let Some(held) = state.get("orientation").and_then(Value::as_f64) else { return };
-        self.phone_held = Some(Held::read(((held / 90.0).round() as i32 * 90).rem_euclid(360), state));
+        self.phone_held = Held::read(((held / 90.0).round() as i32 * 90).rem_euclid(360), state);
         self.follow_held(host);
     }
 
@@ -1057,8 +1057,7 @@ impl Plugin for TransformsPlugin {
             }
         }
         self.auto_rotate = cfg.get("auto_rotate").and_then(Value::as_str).and_then(|n| AUTO_ROTATES.iter().position(|a| *a == n)).unwrap_or(AUTO_ROTATE_DEFAULT);
-        self.phone_held = None;
-        self.auto_turn = 0;
+        self.auto_turn = self.wanted_turn();
         // the slider holds it to Max zoom
         let zoom = number_of(cfg.get("zoom"), 1.0, 1.0, 30.0);
         self.zoom_steps = ((zoom * 100.0).round_ties_even() as i32).clamp(100, self.max_zoom_steps.max(100));

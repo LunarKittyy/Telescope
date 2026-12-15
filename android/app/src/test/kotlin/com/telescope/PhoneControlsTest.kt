@@ -259,11 +259,13 @@ class PhoneControlsTest {
         assertFalse(Json.encodeToString(ChangesResult.serializer(), immediate).contains("locked"))
         controls.setOrientation(90)
         assertEquals(90, controls.waitForChanges("revs=0,0,0,0,0&orientation=0", timeoutMs = 5_000L)?.orientation)
+        // A poll with no orientation answers immediately once the phone has a reading
+        assertEquals(90, controls.waitForChanges("revs=0,0,0,0,0", timeoutMs = 5_000L)?.orientation)
 
         // A matching query holds until a rev or the orientation moves
         val rev = pollAcross("revs=0,0,0,0,0&orientation=0") { it.apply("ae_comp", mapOf("value" to "1")) }
         assertEquals(1, rev?.revs?.get("exposure"))
-        val turned = pollAcross("revs=0,0,0,0,0&orientation=0") { it.setOrientation(90) }
+        val turned = pollAcross("revs=0,0,0,0,0") { it.setOrientation(90) }
         assertEquals(90, turned?.orientation)
 
         // With nothing changing it holds to the timeout (a clock that jumps past it: the answer, not a real wait)

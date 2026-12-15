@@ -18,7 +18,7 @@ data class CameraCapability(
     val facing: String = "",  // "back", "front" or "external"
     val focalMm: Int = 0,  // 35 mm equivalent; 0 = not known
     val lensKind: String = "",  // "physical" for one lens of a multi-lens camera, "auto" for the camera itself
-    val sensorOrientation: Int = 0,  // SENSOR_ORIENTATION: the clockwise turn that makes its picture upright with the phone held upright
+    val sensorOrientation: Int? = null,  // SENSOR_ORIENTATION: the clockwise turn that makes its picture upright with the phone held upright
     val current: Boolean,
     val hasOis: Boolean,
     val isoMin: Int,

@@ -86,4 +86,11 @@ class StateExampleTest {
     fun `it parses back into the same state`() {
         assertEquals(example, Json.decodeFromString(V1State.serializer(), file.readText()))
     }
+
+    @Test
+    fun `sensorOrientation is still sent when zero`() {
+        val zero = example.cameras.first().copy(sensorOrientation = 0)
+        val encoded = Json.parseToJsonElement(Json.encodeToString(CameraCapability.serializer(), zero)).jsonObject
+        assertEquals("0", encoded["sensorOrientation"]?.toString())
+    }
 }

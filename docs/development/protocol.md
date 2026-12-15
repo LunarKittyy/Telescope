@@ -92,7 +92,7 @@ The desktop is translated and the phone's English isn't. Where the phone has som
 
 | Where | English text | Code and fields | Codes |
 |---|---|---|---|
-| `/v1/state` `cameras[]` | `label`, like `Back ~24mm OIS [auto]` | `facing`, `focalMm` (35 mm equivalent, left out when not known), `sensorOrientation` (degrees clockwise the camera's picture is turned from upright with the phone held upright, left out at 0 and by an older phone) and `lensKind` (left out for a camera that is just one lens). `hasOis` is the OIS part | `facing`: `back`, `front`, `external`. `lensKind`: `physical` (one lens of a multi-lens camera), `auto` (the multi-lens camera itself) |
+| `/v1/state` `cameras[]` | `label`, like `Back ~24mm OIS [auto]` | `facing`, `focalMm` (35 mm equivalent, left out when not known), `sensorOrientation` (degrees clockwise the camera's picture is turned from upright with the phone held upright, always sent including 0) and `lensKind` (left out for a camera that is just one lens). `hasOis` is the OIS part | `facing`: `back`, `front`, `external`. `lensKind`: `physical` (one lens of a multi-lens camera), `auto` (the multi-lens camera itself) |
 | `/v1/state` | `codec_error` | `codec_error_code`, and `codec_error_width` and `codec_error_height` for the size it is about | `h264_unavailable`, `camera_cant_feed`, `camera_stopped` (all three: this size or rate won't work here, which `codec_unsupported` says too), `encoder_stopped` (a crash) |
 | `/v1/state` | `camera_error` | `camera_error_code` | `camera_in_use` |
 | `/v1/audio` refusal | `error` | `code`, in the same body: `{"error": "The phone's microphone is in use", "code": "mic_in_use"}` | `mic_none`, `mic_not_streaming`, `mic_permission`, `mic_open_app`, `mic_in_use` |
@@ -171,7 +171,7 @@ Long poll so the desktop learns about phone-side control changes and rotation ri
 }
 ```
 
-If `revs` is omitted or differs from the phone's current revisions, or if `orientation` is given and differs from the phone's current orientation, the phone answers at once. Otherwise the request is open for up to 20 seconds and is answered as soon as any revision or the phone's orientation changes, or with the same values when the 20 seconds are up. It's cheap (no camera list) and takes one of four poll slots while waiting (separate from the 16 stream slots). A newer poll with the same token, or a client that hangs up, ends the older poll within about a second. When the desktop sees a revision or orientation move, it fetches `/v1/state` for the new values.
+If `revs` is omitted or differs from the phone's current revisions, or if the phone's orientation is known and differs from `orientation` (or `orientation` was omitted), the phone answers at once. Otherwise the request is open for up to 20 seconds and is answered as soon as any revision or the phone's orientation changes, or with the same values when the 20 seconds are up. It's cheap (no camera list) and takes one of four poll slots while waiting (separate from the 16 stream slots). A newer poll with the same token, or a client that hangs up, ends the older poll within about a second. When the desktop sees a revision or orientation move, it fetches `/v1/state` for the new values.
 
 Until the phone has a reading (a stream that starts lying flat has none yet), `orientation` is left out of this answer and of `/v1/state`, and the poll isn't woken for it.
 
