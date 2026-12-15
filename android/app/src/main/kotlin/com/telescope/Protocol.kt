@@ -27,6 +27,9 @@ data class CameraCapability(
     val supportsManualSensor: Boolean,
     val supportsManualWB: Boolean,
     val supportsManualFocus: Boolean,
+    val supportsAeLock: Boolean,  // CONTROL_AE_LOCK works: what Hold uses where the lens has no manual exposure
+    val supportsAwbLock: Boolean,
+    val supportsAfLock: Boolean,  // autofocus can be held
     val minFocusDistance: Float,
     val aeCompMin: Int,
     val aeCompMax: Int,

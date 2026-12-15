@@ -12,12 +12,14 @@ import java.io.File
 // docs/state.json is one /v1/state both apps' tests read: this one checks the phone still sends exactly that, and
 // rust/app/tests/state_example.rs checks the desktop still reads it. Run with UPDATE_STATE_EXAMPLE=1 to rewrite it.
 class StateExampleTest {
-    // Every field off its default, so none is left out of the JSON
+    // Every field off its default, so none is left out of the JSON. A schema fixture, not a phone: the check below needs every field set,
+    // so it holds values a real phone never reports together (manual exposure, Kelvin white balance and manual focus beside their auto locks)
     private val example = V1State(
         cameras = listOf(CameraCapability(
             id = "2", logicalId = "0", label = "Back ~24mm OIS [phys]", facing = "back", focalMm = 24, lensKind = "physical", current = true, hasOis = true,
             isoMin = 50, isoMax = 3200, shutterMinNs = 100_000L, shutterMaxNs = 1_000_000_000L,
-            supportsManualSensor = true, supportsManualWB = true, supportsManualFocus = true, minFocusDistance = 10f,
+            supportsManualSensor = true, supportsManualWB = true, supportsManualFocus = true,
+            supportsAeLock = true, supportsAwbLock = true, supportsAfLock = true, minFocusDistance = 10f,
             aeCompMin = -12, aeCompMax = 12, aeCompStep = 0.16666667f, supportsFlash = true, hwLevel = "FULL",
             supportedSizes = listOf(CameraSize(4032, 3024), CameraSize(1920, 1080)),
             h264Sizes = listOf(CameraSize(1920, 1080)),

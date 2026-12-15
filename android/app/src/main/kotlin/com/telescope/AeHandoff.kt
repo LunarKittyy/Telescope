@@ -1,7 +1,16 @@
 package com.telescope
 
-// Turning auto exposure off without a jump: lock AE, wait for a frame that says it is locked, then take ISO and shutter from that one frame.
-// After TIMEOUT_MS it takes the current frame's pair instead. All calls are safe from any thread.
+// What one frame was exposed with: the sensor's sensitivity, the shutter, and the post-RAW boost in percent (100 = none)
+data class HeldExposure(val iso: Int, val shutterNs: Long, val boostPercent: Int = 100) {
+    // The sensitivity the picture really got: AE splits it between the sensor and the boost
+    val effectiveIso: Int get() = (iso.toLong() * boostPercent.coerceAtLeast(100) / 100).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+}
+
+// How a step of the handoff ended: still waiting, the manual exposure is in, or AE was left running
+enum class AeEnd { NONE, SETTLED, GAVE_UP }
+
+// Turning auto exposure off without a jump: lock AE, wait for a frame that says it is locked, then take the exposure from that one frame.
+// After TIMEOUT_MS with no locked frame it gives up and AE keeps running: an unlocked frame is still moving. Safe from any thread.
 class AeHandoff(private val timeoutMs: Long = TIMEOUT_MS) {
     private val lock = Any()
     private var startedMs = 0L
@@ -25,21 +34,24 @@ class AeHandoff(private val timeoutMs: Long = TIMEOUT_MS) {
         change()
     }
 
-    // One frame. True when this ended the wait: settle ran with the pair to keep (or, with no pair to take, the wait just ended)
-    fun onFrame(nowMs: Long, lockedByRequest: Boolean, iso: Int?, shutterNs: Long?, settle: (Int, Long) -> Unit): Boolean = synchronized(lock) {
-        if (!active || iso == null || shutterNs == null) return false
-        if (!lockedByRequest && nowMs - startedMs < timeoutMs) return false
+    // One frame: a locked one with its exposure runs settle; anything else past the deadline gives up
+    fun onFrame(nowMs: Long, lockedByRequest: Boolean, frame: HeldExposure?, settle: (HeldExposure) -> Unit): AeEnd = synchronized(lock) {
+        if (!active) return AeEnd.NONE
+        if (lockedByRequest && frame != null) {
+            active = false
+            settle(frame)
+            return AeEnd.SETTLED
+        }
+        if (nowMs - startedMs < timeoutMs) return AeEnd.NONE
         active = false
-        settle(iso, shutterNs)
-        true
+        AeEnd.GAVE_UP
     }
 
-    // The timer of wait id fired: the current frame's pair (null when none yet) ends it. True if it was still this wait
-    fun onTimeout(id: Int, iso: Int?, shutterNs: Long?, settle: (Int, Long) -> Unit): Boolean = synchronized(lock) {
-        if (!active || id != generation) return false
+    // The timer of wait id fired with no locked frame: AE keeps running. True if it was still this wait
+    fun onTimeout(id: Int): AeEnd = synchronized(lock) {
+        if (!active || id != generation) return AeEnd.NONE
         active = false
-        if (iso != null && shutterNs != null) settle(iso, shutterNs)
-        true
+        AeEnd.GAVE_UP
     }
 
     companion object {

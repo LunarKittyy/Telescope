@@ -78,7 +78,7 @@ data class TargetSnapshot(
     val manualExposure: Boolean get() = iso != null && shutterNs != null && camera?.supportsManualSensor == true
 }
 
-// What holdExposure did: nothing to hold from, the manual pair is in, or it is waiting on the camera (the target then calls exposureSettled)
+// What holdExposure did: nothing to hold from, the manual pair is in, or it is waiting on the camera (the target then runs settleExposure)
 enum class ExposureHold { FAILED, DONE, PENDING }
 
 // Camera operations driven by PhoneControls; implemented by CameraStreamService and faked in unit tests.
@@ -165,11 +165,13 @@ class PhoneControls(
     fun handleHttp(params: Map<String, String>): ControlResult =
         execute(params, ControlOrigin.COMPUTER)
 
-    // The camera finished an AE handoff that holdExposure left pending: the exposure group changed after the gesture returned.
-    fun exposureSettled() {
+    // A step of an AE handoff that holdExposure left pending (a frame or the timer), run under the control lock so a computer's write
+    // can't land between the camera taking the exposure and its revision. Settling is the exposure group changing after the gesture returned.
+    fun settleExposure(step: () -> AeEnd) {
         val snapshot: PhoneControlState
         val notify: List<(PhoneControlState) -> Unit>
         lock.withLock {
+            if (step() != AeEnd.SETTLED) return
             revs[ControlGroup.EXPOSURE.ordinal]++
             origins[ControlGroup.EXPOSURE.ordinal] = ControlOrigin.PHONE
             changed.signalAll()

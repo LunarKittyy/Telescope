@@ -234,56 +234,41 @@ class PhoneControlsTest {
         assertEquals(1, controls.state().revs[ControlGroup.EXPOSURE])
     }
 
+    // A poll for [query] held inside waitForChanges (it reads the clock once for its deadline and once more as it starts to wait,
+    // and holds the control lock until it waits), then [change] runs and the poll's answer comes back
+    private fun pollAcross(query: String, change: (PhoneControls) -> Unit): ChangesResult? {
+        val inside = CountDownLatch(2)
+        val controls = PhoneControls(FakeTarget(listOf(backFull, limitedWithLocks, frontFixedNoLocks), backFull),
+            clock = { inside.countDown(); System.nanoTime() / 1_000_000L })
+        val answer = java.util.concurrent.CompletableFuture.supplyAsync { controls.waitForChanges(query, timeoutMs = 5_000L) }
+        assertTrue(inside.await(2, TimeUnit.SECONDS))
+        change(controls)
+        return answer.get(2, TimeUnit.SECONDS)
+    }
+
     @Test
-    fun `long poll answers on rev or orientation mismatch, wakes on change, and answers at timeout`() {
+    fun `long poll answers at once on a mismatch, wakes on a rev or orientation change, and answers at timeout`() {
         val (_, controls) = makeControls()
 
-        // Different revs answers immediately.
+        // Different revs, or a stale orientation, answer immediately
         val immediate = controls.waitForChanges("revs=1,0,0,0,0", timeoutMs = 5_000L)
         assertNotNull(immediate)
         assertEquals(0, immediate!!.revs["exposure"])
         assertEquals(0, immediate.orientation)
         assertFalse(Json.encodeToString(ChangesResult.serializer(), immediate).contains("locked"))
-
-        // Matching query holds until a rev bumps and wakes promptly.
-        val revReply = AtomicReference<ChangesResult?>()
-        val revDone = CountDownLatch(1)
-        val revStart = System.nanoTime()
-        Thread {
-            revReply.set(controls.waitForChanges("revs=0,0,0,0,0&orientation=0", timeoutMs = 5_000L))
-            revDone.countDown()
-        }.start()
-        Thread.sleep(50)
-        controls.apply("ae_comp", mapOf("value" to "1"))
-        assertTrue(revDone.await(2, TimeUnit.SECONDS))
-        assertTrue((System.nanoTime() - revStart) / 1_000_000L < 2_000L)
-        assertEquals(1, revReply.get()?.revs?.get("exposure"))
-
-        // Matching revs and orientation holds until orientation changes and wakes promptly.
-        val oriReply = AtomicReference<ChangesResult?>()
-        val oriDone = CountDownLatch(1)
-        val oriStart = System.nanoTime()
-        Thread {
-            oriReply.set(controls.waitForChanges("revs=1,0,0,0,0&orientation=0", timeoutMs = 5_000L))
-            oriDone.countDown()
-        }.start()
-        Thread.sleep(50)
         controls.setOrientation(90)
-        assertTrue(oriDone.await(2, TimeUnit.SECONDS))
-        assertTrue((System.nanoTime() - oriStart) / 1_000_000L < 2_000L)
-        assertEquals(90, oriReply.get()?.orientation)
+        assertEquals(90, controls.waitForChanges("revs=0,0,0,0,0&orientation=0", timeoutMs = 5_000L)?.orientation)
 
-        // Query carrying stale orientation=0 answers immediately once phone is at 90.
-        val staleOri = controls.waitForChanges("revs=1,0,0,0,0&orientation=0", timeoutMs = 5_000L)
-        assertEquals(90, staleOri?.orientation)
+        // A matching query holds until a rev or the orientation moves
+        val rev = pollAcross("revs=0,0,0,0,0&orientation=0") { it.apply("ae_comp", mapOf("value" to "1")) }
+        assertEquals(1, rev?.revs?.get("exposure"))
+        val turned = pollAcross("revs=0,0,0,0,0&orientation=0") { it.setOrientation(90) }
+        assertEquals(90, turned?.orientation)
 
-        // Matching revs and orientation with no change holds until timeout.
-        val timeoutStart = System.nanoTime()
-        val timedOut = controls.waitForChanges("revs=1,0,0,0,0&orientation=90", timeoutMs = 120L)
-        val waitedMs = (System.nanoTime() - timeoutStart) / 1_000_000L
-        assertNotNull(timedOut)
-        assertTrue(waitedMs >= 100L, "expected wait near timeout, waited ${waitedMs}ms")
-        assertEquals(90, timedOut!!.orientation)
+        // With nothing changing it holds to the timeout (a clock that jumps past it: the answer, not a real wait)
+        var now = 0L
+        val late = PhoneControls(FakeTarget(listOf(backFull), backFull), clock = { now.also { now += 500 } })
+        assertEquals(0, late.waitForChanges("revs=0,0,0,0,0&orientation=0", timeoutMs = 120L)?.orientation)
     }
 
     @Test
@@ -358,6 +343,13 @@ class PhoneControlsTest {
         assertTrue(controls.state().autoExposure)
     }
 
+    // The thread has reached the control lock and waits for it (nothing else it does before that parks)
+    private fun awaitBlocked(thread: Thread) {
+        val end = System.nanoTime() + 2_000_000_000L
+        while (thread.state != Thread.State.WAITING && System.nanoTime() < end) Thread.onSpinWait()
+        assertEquals(Thread.State.WAITING, thread.state)
+    }
+
     @Test
     fun `state and revisions read inside consistent come from the same moment`() {
         val (_, controls) = makeControls()
@@ -365,7 +357,7 @@ class PhoneControlsTest {
         val seen = controls.consistent {
             val before = controls.state().aeComp to controls.changesSnapshot().revs["exposure"]
             racer.start()
-            Thread.sleep(150)
+            awaitBlocked(racer)
             val after = controls.state().aeComp to controls.changesSnapshot().revs["exposure"]
             assertEquals(before, after)
             after
@@ -386,7 +378,7 @@ class PhoneControlsTest {
         controls.transaction {
             controls.apply("camera", mapOf("id" to "2"))
             racer.start()
-            Thread.sleep(150)
+            awaitBlocked(racer)
             // The computer's lens switch waits: this gesture's zoom lands on the lens it chose
             assertEquals("2", controls.state().camera?.id)
             controls.apply("zoom", mapOf("ratio" to "2", "crop" to "1", "x" to "0.5", "y" to "0.5"))

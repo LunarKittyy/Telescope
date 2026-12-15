@@ -70,6 +70,7 @@ data class CameraEntry(
     val capabilities: List<String> = emptyList(),  // REQUEST_AVAILABLE_CAPABILITIES by name, sorted
     val focusCalibration: String = "",  // LENS_INFO_FOCUS_DISTANCE_CALIBRATION: "uncalibrated", "approximate" or "calibrated"
     val hyperfocal: Float = 0f,  // LENS_INFO_HYPERFOCAL_DISTANCE in diopters; 0 = not said
+    val postRawBoostMax: Int = 100,  // CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE's top in percent; 100 = no boost
 )
 
 // The sensor's active pixel array (SENSOR_INFO_ACTIVE_ARRAY_SIZE), kept free of android.graphics.Rect so
@@ -218,6 +219,12 @@ object CameraRequestSelection {
     // A computer's control values fitted to the lens, so /v1/state reports what the camera really does. Null when a
     // value can't mean anything at all (an ISO or exposure time of zero or less), which is refused instead.
     fun fitIso(value: Int, cam: CameraEntry): Int? = if (value <= 0) null else clamp(value, cam.isoMin, cam.isoMax)
+
+    // The post-RAW boost in percent that makes up what the sensitivity fell short of (wanted over got), within what the lens takes; null = none
+    fun leftoverBoost(wanted: Int, got: Int, boostMax: Int): Int? {
+        if (got <= 0 || wanted <= got || boostMax <= 100) return null
+        return (wanted.toLong() * 100 / got).toInt().coerceIn(100, boostMax).takeIf { it > 100 }
+    }
 
     fun fitShutter(ns: Long, cam: CameraEntry): Long? =
         if (ns <= 0L) null else clamp(ns, cam.shutterMinNs, cam.shutterMaxNs)
@@ -507,7 +514,8 @@ class CameraStreamService : Service() {
                                 CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION_UNCALIBRATED -> "uncalibrated"
                                 else -> ""
                             },
-                            hyperfocal = chars.get(CameraCharacteristics.LENS_INFO_HYPERFOCAL_DISTANCE) ?: 0f)
+                            hyperfocal = chars.get(CameraCharacteristics.LENS_INFO_HYPERFOCAL_DISTANCE) ?: 0f,
+                            postRawBoostMax = chars.get(CameraCharacteristics.CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE)?.upper ?: 100)
             }.onFailure { complete = false }.getOrNull()
 
             manager.cameraIdList.forEach { id ->
@@ -630,6 +638,8 @@ class CameraStreamService : Service() {
 
     // Serialized control handler shared by HTTP /v1/control and phone UI; fresh per stream run.
     @Volatile private var phoneControls: PhoneControls? = null
+    // The controller Preview's surface was attached to, until it is detached
+    @Volatile private var previewOwner: CameraSessionController? = null
     // Watches the gravity/accelerometer sensor while streaming for /v1/state and /v1/changes orientation.
     private var orientationWatcher: OrientationWatcher? = null
     // Controls API for PreviewActivity and future phone UI; null when no stream is active.
@@ -770,11 +780,14 @@ class CameraStreamService : Service() {
         sized: ((String, android.util.Size) -> Surface?)? = null,
         refused: (() -> Unit)? = null,
     ) {
-        controller?.attachPreviewSurface(surface, sized, refused)
+        controller?.let { previewOwner = it; it.attachPreviewSurface(surface, sized, refused) }
     }
 
+    // Goes to the controller that took the surface, even after the stream stopped or another began: its captures are the ones that need it
     fun detachPreviewSurface(onDetached: (() -> Unit)? = null) {
-        controller?.detachPreviewSurface(onDetached) ?: onDetached?.invoke()
+        val owner = previewOwner
+        previewOwner = null
+        owner?.detachPreviewSurface(onDetached) ?: onDetached?.invoke()
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
@@ -934,7 +947,7 @@ class CameraStreamService : Service() {
             onCodecFailed  = { server?.closeH264Clients() },
         )
         controller = ctrl
-        ctrl.onExposureHandoff = { if (controller === ctrl) phoneControls?.exposureSettled() }
+        ctrl.handoffRunner = { step -> phoneControls.takeIf { controller === ctrl }?.settleExposure(step) ?: step() }
         controllerGate.begin(ctrl)
         // Before the first open: the video request that follows then finds the codec it wants and doesn't reopen the camera
         intent?.getStringExtra(EXTRA_CODEC)?.takeIf { it == H264Stream.CODEC_H264 && h264Available }?.let { ctrl.presetCodec(it) }
@@ -1146,7 +1159,8 @@ class CameraStreamService : Service() {
                 hasOis = e.hasOis, isoMin = e.isoMin, isoMax = e.isoMax,
                 shutterMinNs = e.shutterMinNs, shutterMaxNs = e.shutterMaxNs,
                 supportsManualSensor = e.supportsManualSensor, supportsManualWB = e.supportsManualWB,
-                supportsManualFocus = e.supportsManualFocus, minFocusDistance = e.minFocusDistance,
+                supportsManualFocus = e.supportsManualFocus, supportsAeLock = e.supportsAeLock,
+                supportsAwbLock = e.supportsAwbLock, supportsAfLock = e.supportsAfLock, minFocusDistance = e.minFocusDistance,
                 aeCompMin = e.aeCompMin, aeCompMax = e.aeCompMax, aeCompStep = e.aeCompStep,
                 supportsFlash = e.supportsFlash, hwLevel = e.hwLevel,
                 supportedSizes = e.supportedSizes.map { CameraSize(it.width, it.height) },

@@ -7,78 +7,67 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class AeHandoffTest {
-    private val settled = mutableListOf<Pair<Int, Long>>()
-    private val settle: (Int, Long) -> Unit = { iso, ns -> settled += iso to ns }
+    private val settled = mutableListOf<HeldExposure>()
+    private val settle: (HeldExposure) -> Unit = { settled += it }
+    private fun frame(iso: Int, ns: Long, boost: Int = 100) = HeldExposure(iso, ns, boost)
 
     @Test
-    fun `an unlocked frame keeps waiting and the locked one's pair is taken`() {
+    fun `only a locked frame with its exposure settles, and its exposure is the one taken`() {
         val h = AeHandoff(500)
         h.begin(1_000)
         assertTrue(h.waiting)
 
-        assertFalse(h.onFrame(1_033, lockedByRequest = false, 400, 10_000_000L, settle))
+        // Still moving, or locked but with no exposure to take
+        assertEquals(AeEnd.NONE, h.onFrame(1_033, lockedByRequest = false, frame(400, 10_000_000L), settle))
+        assertEquals(AeEnd.NONE, h.onFrame(1_050, lockedByRequest = true, null, settle))
         assertTrue(h.waiting)
         assertTrue(settled.isEmpty())
 
-        assertTrue(h.onFrame(1_066, lockedByRequest = true, 420, 9_500_000L, settle))
-        assertEquals(listOf(420 to 9_500_000L), settled)
+        assertEquals(AeEnd.SETTLED, h.onFrame(1_066, lockedByRequest = true, frame(420, 9_500_000L, boost = 200), settle))
+        assertEquals(listOf(frame(420, 9_500_000L, boost = 200)), settled)
         assertFalse(h.waiting)
     }
 
     @Test
-    fun `a locked frame missing half the pair is skipped`() {
-        val h = AeHandoff(500)
-        h.begin(0)
-        assertFalse(h.onFrame(10, lockedByRequest = true, null, 9_500_000L, settle))
-        assertFalse(h.onFrame(20, lockedByRequest = true, 420, null, settle))
-        assertTrue(h.waiting)
-        assertTrue(settled.isEmpty())
-    }
-
-    @Test
-    fun `no lock after the timeout takes the current frame's pair`() {
-        val h = AeHandoff(500)
-        h.begin(0)
-        assertFalse(h.onFrame(499, lockedByRequest = false, 400, 10_000_000L, settle))
-        assertTrue(h.onFrame(500, lockedByRequest = false, 410, 10_500_000L, settle))
-        assertEquals(listOf(410 to 10_500_000L), settled)
-        assertFalse(h.waiting)
-    }
-
-    @Test
-    fun `the timer takes the pair when no frames came, and gives up with none`() {
-        val h = AeHandoff(500)
-        val id = h.begin(0)!!
-        assertTrue(h.onTimeout(id, 300, 8_000_000L, settle))
-        assertEquals(listOf(300 to 8_000_000L), settled)
-
-        val again = h.begin(1_000)!!
-        assertTrue(h.onTimeout(again, null, null, settle))
-        assertEquals(1, settled.size)
-        assertFalse(h.waiting)
+    fun `no locked frame by the deadline leaves AE running, from a frame or from the timer`() {
+        val ways = mapOf<String, (AeHandoff, Int) -> AeEnd>(
+            "an unlocked frame" to { h, _ ->
+                assertEquals(AeEnd.NONE, h.onFrame(499, lockedByRequest = false, frame(400, 10_000_000L), settle))
+                h.onFrame(500, lockedByRequest = false, frame(410, 10_500_000L), settle)
+            },
+            "the timer" to { h, id -> h.onTimeout(id) },
+        )
+        for ((way, ends) in ways) {
+            val h = AeHandoff(500)
+            val id = h.begin(0)!!
+            assertEquals(AeEnd.GAVE_UP, ends(h, id), way)
+            assertFalse(h.waiting, way)
+            assertTrue(settled.isEmpty(), way)
+        }
     }
 
     @Test
     fun `a timer from a finished wait does nothing to the next one`() {
         val h = AeHandoff(500)
         val first = h.begin(0)!!
-        assertTrue(h.onFrame(50, lockedByRequest = true, 400, 10_000_000L, settle))
+        assertEquals(AeEnd.SETTLED, h.onFrame(50, lockedByRequest = true, frame(400, 10_000_000L), settle))
 
         val second = h.begin(300)!!
-        assertFalse(h.onTimeout(first, 999, 1L, settle))
+        assertEquals(AeEnd.NONE, h.onTimeout(first))
         assertTrue(h.waiting)
-        assertEquals(1, settled.size)
-        assertTrue(h.onTimeout(second, 401, 10_100_000L, settle))
+        assertEquals(AeEnd.GAVE_UP, h.onTimeout(second))
     }
 
     @Test
-    fun `another change ends the wait and no frame settles over it`() {
+    fun `another change ends the wait and nothing settles over it`() {
         val h = AeHandoff(500)
-        h.begin(0)
+        val id = h.begin(0)!!
         var manual: Int? = null
         h.override { manual = 800 }
         assertFalse(h.waiting)
-        assertFalse(h.onFrame(10, lockedByRequest = true, 400, 10_000_000L, settle))
+        // Frames and the timer arriving later, with the wait over, change nothing
+        assertEquals(AeEnd.NONE, h.onFrame(10, lockedByRequest = true, frame(400, 10_000_000L), settle))
+        assertEquals(AeEnd.NONE, h.onTimeout(id))
         assertEquals(800, manual)
         assertTrue(settled.isEmpty())
     }
@@ -89,14 +78,18 @@ class AeHandoffTest {
         h.begin(0)!!
         assertNull(h.begin(100))
         // The deadline is still the first one's
-        assertTrue(h.onFrame(500, lockedByRequest = false, 400, 10_000_000L, settle))
+        assertEquals(AeEnd.GAVE_UP, h.onFrame(500, lockedByRequest = false, frame(400, 10_000_000L), settle))
     }
 
     @Test
-    fun `frames when no wait is running are ignored`() {
-        val h = AeHandoff(500)
-        assertFalse(h.onFrame(0, lockedByRequest = true, 400, 10_000_000L, settle))
-        assertFalse(h.onTimeout(1, 400, 10_000_000L, settle))
-        assertTrue(settled.isEmpty())
+    fun `the post-RAW boost counts toward the ISO, and only what the lens can't hold rides on the boost`() {
+        assertEquals(800, frame(400, 1L, boost = 200).effectiveIso)
+        assertEquals(400, frame(400, 1L).effectiveIso)
+        val cam = TestCameras.backFull
+        val wanted = frame(cam.isoMax, 1L, boost = 300).effectiveIso
+        assertEquals(300, CameraRequestSelection.leftoverBoost(wanted, cam.isoMax, boostMax = 400))
+        assertEquals(200, CameraRequestSelection.leftoverBoost(wanted, cam.isoMax, boostMax = 200))
+        assertNull(CameraRequestSelection.leftoverBoost(wanted, wanted, boostMax = 400))
+        assertNull(CameraRequestSelection.leftoverBoost(wanted, cam.isoMax, boostMax = 100))
     }
 }

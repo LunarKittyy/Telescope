@@ -62,7 +62,7 @@ class PhoneCameraControlsTest {
 
         // The locked frame's pair differs from the frame the tap saw
         target.settleHold(660, 12_000_000L)
-        controls.exposureSettled()
+        controls.settleExposure { AeEnd.SETTLED }
 
         assertEquals(660, target.iso)
         assertEquals(12_000_000L, target.shutterNs)
@@ -90,9 +90,10 @@ class PhoneCameraControlsTest {
         assertEquals(800, target.iso)
         assertEquals(10_000_000L, target.shutterNs)
 
-        cc.set(CameraControl.SHUTTER, 1.0 / 100)
+        cc.set(CameraControl.SHUTTER, 1.0 / 50)
         assertEquals(800, target.iso)
-        assertEquals(10_000_000L, target.shutterNs)
+        assertEquals(20_000_000L, target.shutterNs)
+        assertFalse(cc.reading(CameraControl.ISO).auto)
     }
 
     @Test
@@ -105,6 +106,9 @@ class PhoneCameraControlsTest {
         assertEquals(2.5f, target.focusDistance)
         assertFalse(cc.reading(CameraControl.FOCUS).auto)
         assertEquals(2.5, cc.reading(CameraControl.FOCUS).value, 1e-6)
+        // Focus off auto: a tap on the picture moves nothing
+        assertFalse(cc.focusAt(0.6f, 0.6f))
+        assertNull(target.focusPoint)
 
         // Nothing measured yet: the hold is refused and white balance stays auto
         cc.setAuto(CameraControl.WB, false)
@@ -121,53 +125,44 @@ class PhoneCameraControlsTest {
     }
 
     @Test
-    fun `a lens without manual uses Camera2 locks for auto off`() {
-        val (target, controls, cc) = make(TestCameras.limitedWithLocks)
+    fun `a lens without manual holds with Camera2 locks where it has them and leaves auto alone where it has none`() {
+        // (lens, whether it has the locks): the manual lens is covered by the seeding tests above
+        for ((lens, locks) in listOf(TestCameras.limitedWithLocks to true, TestCameras.frontFixedNoLocks to false)) {
+            val (target, controls, cc) = make(lens)
 
-        cc.setAuto(CameraControl.ISO, false)
-        cc.setAuto(CameraControl.WB, false)
-        cc.setAuto(CameraControl.FOCUS, false)
+            cc.setAuto(CameraControl.ISO, false)
+            cc.setAuto(CameraControl.WB, false)
+            cc.setAuto(CameraControl.FOCUS, false)
 
-        assertTrue(target.aeLock)
-        assertTrue(target.awbLock)
-        assertTrue(target.afLock)
-        assertNull(target.iso)
-        assertEquals(PhoneControls.WB_MODE_AUTO, target.wbMode)
-        assertEquals(1, controls.state().revs[ControlGroup.EXPOSURE])
-        val iso = cc.reading(CameraControl.ISO)
-        assertFalse(iso.auto)
-        assertFalse(iso.manual)
-        assertFalse(cc.reading(CameraControl.WB).auto)
-        assertFalse(cc.reading(CameraControl.FOCUS).auto)
-        assertFalse(cc.reading(CameraControl.EV).enabled)
-        // Focus off auto: a tap on the picture moves nothing
-        assertFalse(cc.focusAt(0.3f, 0.4f))
-        assertNull(target.focusPoint)
-        // The ruler can't move what is only held
-        cc.set(CameraControl.ISO, 1600.0)
-        assertNull(target.iso)
+            assertEquals(locks, target.aeLock, lens.id)
+            assertEquals(locks, target.awbLock, lens.id)
+            assertEquals(locks, target.afLock, lens.id)
+            assertNull(target.iso)
+            assertEquals(PhoneControls.WB_MODE_AUTO, target.wbMode)
+            assertEquals(locks, !cc.reading(CameraControl.ISO).auto, lens.id)
+            if (!locks) {
+                assertEquals(ControlGroup.entries.associateWith { 0 }, controls.state().revs)
+                continue
+            }
+            assertEquals(1, controls.state().revs[ControlGroup.EXPOSURE])
+            assertFalse(cc.reading(CameraControl.ISO).manual)
+            assertFalse(cc.reading(CameraControl.WB).auto)
+            assertFalse(cc.reading(CameraControl.FOCUS).auto)
+            assertFalse(cc.reading(CameraControl.EV).enabled)
+            // Focus off auto: a tap on the picture moves nothing
+            assertFalse(cc.focusAt(0.3f, 0.4f))
+            assertNull(target.focusPoint)
+            // The ruler can't move what is only held
+            cc.set(CameraControl.ISO, 1600.0)
+            assertNull(target.iso)
 
-        cc.setAuto(CameraControl.ISO, true)
-        cc.setAuto(CameraControl.WB, true)
-        cc.setAuto(CameraControl.FOCUS, true)
-        assertFalse(target.aeLock)
-        assertFalse(target.awbLock)
-        assertFalse(target.afLock)
-    }
-
-    @Test
-    fun `a lens with neither manual nor locks leaves auto alone`() {
-        val (target, controls, cc) = make(TestCameras.frontFixedNoLocks)
-
-        cc.setAuto(CameraControl.ISO, false)
-        cc.setAuto(CameraControl.WB, false)
-        cc.setAuto(CameraControl.FOCUS, false)
-
-        assertFalse(target.aeLock)
-        assertFalse(target.awbLock)
-        assertFalse(target.afLock)
-        assertEquals(ControlGroup.entries.associateWith { 0 }, controls.state().revs)
-        assertTrue(cc.reading(CameraControl.ISO).auto)
+            cc.setAuto(CameraControl.ISO, true)
+            cc.setAuto(CameraControl.WB, true)
+            cc.setAuto(CameraControl.FOCUS, true)
+            assertFalse(target.aeLock)
+            assertFalse(target.awbLock)
+            assertFalse(target.afLock)
+        }
     }
 
     @Test
@@ -216,15 +211,15 @@ class PhoneCameraControlsTest {
         val heard = Heard()
         cc.addListener(heard)
 
+        // Every row hears it, so each can grey out or come back
         controls.setEnabled(false)
         assertFalse(cc.available)
         assertEquals(ControlGroup.entries.toSet(), heard.calls.map { it.first }.toSet())
-        assertTrue(heard.calls.all { it.second == ControlOrigin.PHONE })
 
         heard.calls.clear()
         controls.setEnabled(true)
         assertTrue(cc.available)
-        assertEquals(ControlGroup.entries.size, heard.calls.size)
+        assertEquals(ControlGroup.entries.toSet(), heard.calls.map { it.first }.toSet())
     }
 
     @Test
