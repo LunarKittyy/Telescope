@@ -95,7 +95,7 @@ class PreviewMotionTest {
     }
 
     @Test
-    fun `magnify grows to three times without a jump, centres on the point and comes back`() {
+    fun `magnify grows to five times without a jump, centres on the point and comes back`() {
         val motion = PreviewMotion()
         var last = 1f
         var biggestStep = 0f
@@ -105,12 +105,12 @@ class PreviewMotionTest {
             biggestStep = max(biggestStep, last - s)
             last = s
         }
-        assertEquals(1f / 3f, last, 0.01f)
+        assertEquals(1f / 5f, last, 0.01f)
         assertTrue(biggestStep < 0.2f, "no frame jumps: $biggestStep")
-        // Up, it centres on the point: centre 0.3 of a third-size window runs from 0.3 - 1/6, held inside
+        // Up, it centres on the point: centre 0.3 of a fifth-size window runs from 0.3 - 1/10, held inside
         val up = run(motion, 800, on)
-        assertEquals(0.3f - 1f / 6f, up.window.left, 0.01f)
-        assertEquals(0.6f - 1f / 6f, up.window.top, 0.01f)
+        assertEquals(0.3f - 1f / 10f, up.window.left, 0.01f)
+        assertEquals(0.6f - 1f / 10f, up.window.top, 0.01f)
         val back = run(motion, 800, off)
         assertEquals(1f, back.window.scale, 1e-3f)
         assertFalse(motion.moving)
@@ -123,7 +123,7 @@ class PreviewMotionTest {
         val motion = PreviewMotion()
         repeat(6) { motion.step(0.016f, on, PreviewLook(), true) }
         val mid = motion.step(0.016f, on, PreviewLook(), true).window.scale
-        assertTrue(mid < 1f && mid > 1f / 3f)
+        assertTrue(mid < 1f && mid > 1f / 5f)
         val next = motion.step(0.016f, off, PreviewLook(), true).window.scale
         assertTrue(abs(next - mid) < 0.05f, "no snap: $mid then $next")
         assertTrue(motion.moving)
@@ -148,7 +148,7 @@ class PreviewMotionTest {
     fun `without animation everything lands at once`() {
         val motion = PreviewMotion()
         val frame = motion.step(0.016f, on, PreviewLook(peaking = true), false)
-        assertEquals(1f / 3f, frame.window.scale, 1e-6f)
+        assertEquals(1f / 5f, frame.window.scale, 1e-6f)
         assertEquals(1f, frame.edgeMix, 1e-6f)
         assertFalse(motion.moving)
     }
