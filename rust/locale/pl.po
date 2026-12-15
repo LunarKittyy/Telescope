@@ -7024,6 +7024,15 @@ msgstr "Ten obiektyw nie może ustawić ostrości w punkcie"
 msgid "This lens can't meter on a point."
 msgstr "Ten obiektyw nie obsługuje punktowego pomiaru światła."
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 

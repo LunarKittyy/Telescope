@@ -6988,6 +6988,15 @@ msgstr "Lensa ini tidak dapat fokus pada titik"
 msgid "This lens can't meter on a point."
 msgstr "Lensa ini tidak dapat mengukur pada satu titik."
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 

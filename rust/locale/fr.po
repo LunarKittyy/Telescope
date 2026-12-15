@@ -7006,6 +7006,15 @@ msgstr "Cet objectif ne peut pas faire la mise au point sur un point"
 msgid "This lens can't meter on a point."
 msgstr "Cet objectif ne permet pas la mesure ponctuelle."
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 

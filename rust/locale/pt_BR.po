@@ -7006,6 +7006,15 @@ msgstr "Esta lente não consegue focar em um ponto"
 msgid "This lens can't meter on a point."
 msgstr "Esta lente não consegue medir em um ponto."
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 

@@ -6988,6 +6988,15 @@ msgstr "Ống kính này không thể lấy nét điểm"
 msgid "This lens can't meter on a point."
 msgstr "Ống kính này không thể đo sáng điểm."
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 
