@@ -105,6 +105,11 @@ class MjpegServer(
     // Bounds concurrent authorized streams; taken only after the token check, so strangers can't fill it.
     private val streamSlots = Semaphore(MAX_CONCURRENT_STREAMS)
 
+    // /v1/changes polls wait up to 20 s each: their own few slots, so a reconnecting computer can't use up the video ones
+    private val changeSlots = Semaphore(MAX_CONCURRENT_CHANGES)
+    // The poll each token has open now: a newer one from the same computer ends it
+    private val openPolls = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicBoolean>()
+
     fun start() {
         running.set(true)
         lastAuthorizedRequestAtMs = clock()
@@ -290,14 +295,28 @@ class MjpegServer(
                     if (changes == null) { HttpWire.sendError(socket.getOutputStream(), 404, "Not Found"); return }
                     if (request.method != "GET") { HttpWire.sendError(socket.getOutputStream(), 405, "Method Not Allowed"); return }
                     if (!isAuthorized(request, peerAddress)) { HttpWire.sendError(socket.getOutputStream(), 401, "Unauthorized"); return }
-                    if (!takeStreamSlot()) return
+                    releasePending()
+                    val token = HttpWire.bearerToken(request).orEmpty()
+                    val superseded = java.util.concurrent.atomic.AtomicBoolean(false)
+                    // Ends the poll this one replaces first, so its slot is free for this one
+                    openPolls.put(token, superseded)?.set(true)
+                    if (!changeSlots.tryAcquire(SLOT_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                        openPolls.remove(token, superseded)
+                        HttpWire.sendError(socket.getOutputStream(), 503, "Service Unavailable")
+                        return
+                    }
                     try {
-                        val body = changes(request.query, HttpWire.bearerToken(request)) { running.get() && stillPaired(request) }
-                        if (body != null && running.get()) {
+                        val body = changes(request.query, HttpWire.bearerToken(request)) {
+                            running.get() && stillPaired(request) && !superseded.get() && !peerGone(socket)
+                        }
+                        if (body != null && running.get() && !superseded.get()) {
                             if (!stillPaired(request)) HttpWire.sendError(socket.getOutputStream(), 401, "Unauthorized")
                             else HttpWire.sendJson(socket.getOutputStream(), body)
                         }
-                    } finally { streamSlots.release() }
+                    } finally {
+                        openPolls.remove(token, superseded)
+                        changeSlots.release()
+                    }
                 }
                 "/v1/control" -> {
                     if (request.method != "POST") { HttpWire.sendError(socket.getOutputStream(), 405, "Method Not Allowed"); return }
@@ -523,6 +542,21 @@ class MjpegServer(
         }
     }
 
+    // A poll's client that closed its end is gone: reading it ends at once with -1, where one still waiting just times out
+    private fun peerGone(socket: Socket): Boolean {
+        val before = socket.soTimeout
+        return try {
+            socket.soTimeout = PEER_PROBE_MS
+            socket.getInputStream().read() == -1
+        } catch (_: SocketTimeoutException) {
+            false
+        } catch (_: Exception) {
+            true
+        } finally {
+            try { socket.soTimeout = before } catch (_: Exception) {}
+        }
+    }
+
     // Checked again while a viewer streams, so removing its computer on the phone cuts off video and mic it already has
     private fun stillPaired(request: HttpWire.Request): Boolean = HttpWire.bearerMatchesAny(tokens(), request)
 
@@ -550,6 +584,9 @@ class MjpegServer(
         }
 
         private const val MAX_CONCURRENT_STREAMS = 16
+        private const val MAX_CONCURRENT_CHANGES = 4
+        private const val SLOT_WAIT_MS = 1_500L  // a superseded poll lets go within a second
+        private const val PEER_PROBE_MS = 1
         const val FILE_TIMEOUT_MS = 30_000
         private val fileGuards = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
             Thread(r, "still-file-guard").apply { isDaemon = true }

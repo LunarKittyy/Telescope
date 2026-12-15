@@ -1158,6 +1158,51 @@ class MjpegServerTest {
     }
 
     @Test
+    fun `a change poll ends when its client hangs up or the same computer polls again`() {
+        val endedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        val server = MjpegServer(
+            0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
+            handleChanges = { query, _, stillAllowed ->
+                val deadline = System.nanoTime() + 8_000_000_000L
+                while (stillAllowed() && System.nanoTime() < deadline) Thread.sleep(10)
+                endedAt[MjpegServer.queryParam(query, "n").orEmpty()] = System.nanoTime()
+                "{}"
+            },
+        )
+        server.start()
+        try {
+            val port = actualPort(server)
+            val begin = System.nanoTime()
+            fun ms(name: String) = (endedAt[name]!! - begin) / 1_000_000L
+
+            // A client that closes its end frees the poll and its slot
+            Socket("127.0.0.1", port).use { socket ->
+                socket.getOutputStream().apply { write("GET /v1/changes?n=gone HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n".toByteArray()); flush() }
+                Thread.sleep(150)
+            }
+            waitUntil { endedAt.containsKey("gone") }
+            assertTrue(ms("gone") < 3_000L, "took ${ms("gone")} ms")
+
+            // A newer poll from the same computer ends the older one, which still has its client
+            Socket("127.0.0.1", port).use { older ->
+                older.getOutputStream().apply { write("GET /v1/changes?n=older HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n".toByteArray()); flush() }
+                Thread.sleep(150)
+                Thread { try { authGet(port, "/v1/changes?n=newer", "t") } catch (_: Exception) {} }.also { it.isDaemon = true; it.start() }
+                waitUntil { endedAt.containsKey("older") }
+                assertFalse(endedAt.containsKey("newer"))
+            }
+        } finally {
+            server.stop()
+        }
+    }
+
+    private fun waitUntil(timeoutMs: Long = 4_000L, condition: () -> Boolean) {
+        val end = System.nanoTime() + timeoutMs * 1_000_000L
+        while (!condition() && System.nanoTime() < end) Thread.sleep(10)
+        assertTrue(condition(), "timed out")
+    }
+
+    @Test
     fun `authorized requests on port 8080 report X-Telescope-Version via onAuthenticated`() {
         val seen = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Map<String, String>>>()
         val server = MjpegServer(
