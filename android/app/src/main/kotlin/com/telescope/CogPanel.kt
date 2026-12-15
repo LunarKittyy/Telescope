@@ -55,6 +55,16 @@ internal class CogPanel(
     private val toggles = mutableListOf<View>()
     private val tail = mutableListOf<View>()
     private val choiceLabels = mutableListOf<TextView>()
+    private var turnBox: View? = null
+    // Which guides to draw: slid in under Guides while it's on
+    private val guideRows = mutableListOf<View>()
+    private var guideBlock: Reveal? = null
+    private val guideSlide = Spring.settling(OPEN_MS)
+    private val slideFrames = Frames(this) { dt ->
+        guideSlide.step(dt)
+        guideBlock?.fraction = guideSlide.value
+        !guideSlide.atRest
+    }
     private val closeButton: LookButton
 
     /** Grows from its own top right corner when true. Only changes while closed. */
@@ -129,7 +139,10 @@ internal class CogPanel(
                 compoundDrawablePadding = px(12)
                 val glyph = context.lineIcon(icon).apply { setTint(ink.ink2); setBounds(0, 0, px(20), px(20)) }
                 setCompoundDrawablesRelative(glyph, null, null, null)
-                setOnCheckedChangeListener { _, on -> options.set(which, on) }
+                setOnCheckedChangeListener { _, on ->
+                    options.set(which, on)
+                    if (which == PreviewOptions.Toggle.GUIDES) slideGuides()
+                }
             }
             toggles += row
         }
@@ -156,11 +169,35 @@ internal class CogPanel(
             tail += row
         }
 
-        toggle(R.drawable.ic_peaking, R.string.preview_peaking, PreviewOptions.Toggle.PEAKING)
-        if (streaming) toggle(R.drawable.ic_magnify, R.string.preview_magnify, PreviewOptions.Toggle.MAGNIFY)
-        toggle(R.drawable.ic_guides, R.string.preview_guides, PreviewOptions.Toggle.GUIDES)
-        toggle(R.drawable.ic_level, R.string.preview_level, PreviewOptions.Toggle.LEVEL)
-        toggle(R.drawable.ic_zebra, R.string.preview_zebras, PreviewOptions.Toggle.ZEBRAS)
+        fun turnRow() {
+            val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            val label = TextView(context).apply {
+                setText(R.string.preview_turn)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                setTextColor(ink.ink)
+                typeface = ink.medium
+                includeFontPadding = false
+            }
+            choiceLabels += label
+            box.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(28)).apply { topMargin = px(4) })
+            box.addView(LookSegmented(context).apply {
+                setChoices(listOf(R.string.preview_turn_auto, R.string.preview_turn_portrait, R.string.preview_turn_left, R.string.preview_turn_right).map(context::getString),
+                    options.turn.ordinal, listOf(R.drawable.ic_turn_auto, R.drawable.ic_turn_portrait, R.drawable.ic_turn_left, R.drawable.ic_turn_right))
+                onPicked = { options.turn = PreviewOptions.Turn.entries[it] }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            tail += box
+            turnBox = box
+        }
+
+        // Standalone Preview draws none of these (the picture goes through no pass and carries no overlay), so only a stream gets the switches
+        if (streaming) {
+            toggle(R.drawable.ic_peaking, R.string.preview_peaking, PreviewOptions.Toggle.PEAKING)
+            toggle(R.drawable.ic_magnify, R.string.preview_magnify, PreviewOptions.Toggle.MAGNIFY)
+            toggle(R.drawable.ic_guides, R.string.preview_guides, PreviewOptions.Toggle.GUIDES)
+            toggles += guideBlock()
+            toggle(R.drawable.ic_level, R.string.preview_level, PreviewOptions.Toggle.LEVEL)
+            toggle(R.drawable.ic_zebra, R.string.preview_zebras, PreviewOptions.Toggle.ZEBRAS)
+        }
         if (streaming) {
             choice(R.string.preview_hand, listOf(context.getString(R.string.preview_hand_left), context.getString(R.string.preview_hand_right)),
                 if (options.hand == PreviewOptions.Hand.LEFT) 0 else 1) { options.hand = if (it == 0) PreviewOptions.Hand.LEFT else PreviewOptions.Hand.RIGHT }
@@ -169,6 +206,44 @@ internal class CogPanel(
         } else {
             // Without a stream the picture keeps its old shape choice, now here instead of on the picture
             choice(R.string.preview_picture, aspectLabels, aspectPick(), onAspect)
+        }
+        turnRow()
+    }
+
+    private fun guideBlock(): Reveal {
+        val inner = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        fun sub(text: Int, guide: Guide) {
+            val row = LookSwitch(context).apply {
+                setText(text)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setTextColor(ink.ink2)
+                typeface = ink.medium
+                includeFontPadding = false
+                minHeight = 0
+                minimumHeight = 0
+                isChecked = options.isGuideOn(guide)
+                // The text lines up with Guides' own, past its icon
+                setPaddingRelative(px(32), 0, paddingEnd, 0)
+                setOnCheckedChangeListener { _, on -> options.setGuide(guide, on) }
+            }
+            guideRows += row
+            inner.addView(row)
+        }
+        sub(R.string.preview_guide_thirds, Guide.THIRDS)
+        sub(R.string.preview_guide_centre, Guide.CENTRE)
+        sub(R.string.preview_guide_safe, Guide.SAFE_AREA)
+        val on = options.isOn(PreviewOptions.Toggle.GUIDES)
+        guideSlide.snap(if (on) 1f else 0f)
+        return Reveal(context, inner).also { guideBlock = it; it.fraction = guideSlide.value }
+    }
+
+    /** Guides went on or off: the choices under it slide in or away. */
+    private fun slideGuides() {
+        val on = options.isOn(PreviewOptions.Toggle.GUIDES)
+        guideSlide.target = if (on) 1f else 0f
+        if (Motion.on() && isAttachedToWindow && progress.value > 0f) slideFrames.start() else {
+            guideSlide.snap(guideSlide.target)
+            guideBlock?.fraction = guideSlide.value
         }
     }
 
@@ -181,11 +256,15 @@ internal class CogPanel(
         rows.removeAllViews()
         // Tightened, a switch row goes from 48 to 40 dp, still a full row wide to hit; the choices keep their size
         val toggleH = px(if (compact) 40 else 48)
-        fun LinearLayout.rowsOf(views: List<View>, tall: Int) =
-            views.forEach { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, tall)) }
+        val subH = px(if (compact) 34 else 40)
+        guideRows.forEach { it.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, subH) }
+        fun LinearLayout.rowsOf(views: List<View>, tall: Int) = views.forEach {
+            val h = when { it is Reveal -> LinearLayout.LayoutParams.WRAP_CONTENT; it === turnBox -> px(TURN_H); else -> tall }
+            addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, h))
+        }
         val closeParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(48))
         // Beside the switches, the choices' labels need no room for icons; in one column they line up with the switches' text
-        choiceLabels.forEach { it.setPaddingRelative(px(if (wide) 4 else 32), 0, px(8), 0) }
+        choiceLabels.forEach { it.setPaddingRelative(px(if (wide || toggles.isEmpty()) 4 else 32), 0, px(8), 0) }
         if (!wide) {
             rows.orientation = LinearLayout.VERTICAL
             rows.rowsOf(toggles, toggleH)
@@ -207,17 +286,24 @@ internal class CogPanel(
         rows.addView(second, LinearLayout.LayoutParams(px(COLUMN), LinearLayout.LayoutParams.MATCH_PARENT).apply { marginStart = px(COLUMN_GAP) })
     }
 
-    private fun measureRows(w: Int): Int {
+    // [allGuides] counts the guide choices at full height, so a shape picked for the room still fits once Guides is turned on
+    private fun measureRows(w: Int, allGuides: Boolean = false): Int {
+        guideBlock?.sized = if (allGuides) 1f else null
         scroller.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-        return scroller.measuredHeight
+        val h = scroller.measuredHeight
+        guideBlock?.sized = null
+        return h
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         // Open or on its way, it keeps its shape: a turn closes it, and it takes the new room once shut
         if (progress.value > 0f && measuredWidth > 0) {
             pendingShape = true
-            scroller.measure(MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY))
-            setMeasuredDimension(measuredWidth, measuredHeight)
+            // The width and columns stay; the height follows the rows (the guides sliding in or away) up to what fits
+            val w = measuredWidth
+            val h = minOf(measureRows(w), maxHeight)
+            scroller.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
+            setMeasuredDimension(w, h)
             return
         }
         pendingShape = false
@@ -225,17 +311,18 @@ internal class CogPanel(
         val twoColumns = px(2 * COLUMN + COLUMN_GAP + 32)
         var w = if (wide) twoColumns else narrow
         // The same room as last time keeps the same shape, so the rows aren't moved about on every layout
-        if (room != maxWidth to maxHeight || rows.childCount == 0) {
-            room = maxWidth to maxHeight
+        val shape = maxWidth to maxHeight
+        if (room != shape || rows.childCount == 0) {
+            room = shape
             arrange(wide = false, compact = false)
             w = narrow
-            if (measureRows(w) > maxHeight) {
-                if (twoColumns <= maxWidth) {
+            if (measureRows(w, allGuides = true) > maxHeight) {
+                if (twoColumns <= maxWidth && toggles.isNotEmpty()) {
                     // Turned sideways the panel's height runs along the screen's width, so the switches and the choices sit side by side,
                     // tightened before it gives in to scrolling (two columns are never taller than one)
                     arrange(wide = true, compact = false)
                     w = twoColumns
-                    if (measureRows(w) > maxHeight) arrange(wide = true, compact = true)
+                    if (measureRows(w, allGuides = true) > maxHeight) arrange(wide = true, compact = true)
                 } else {
                     arrange(wide = false, compact = true)
                 }
@@ -328,6 +415,31 @@ internal class CogPanel(
 
     override fun performClick(): Boolean = super.performClick()
 
+    /** Holds [inner] at [fraction] of its height, fading with it, so rows can slide in under the one above. */
+    private class Reveal(context: Context, private val inner: View) : ViewGroup(context) {
+        /** A height to measure at in place of [fraction], for a try at fitting. */
+        var sized: Float? = null
+
+        var fraction = 1f
+            set(v) { if (field != v) { field = v; inner.alpha = v; visibility = if (v <= 0f) INVISIBLE else VISIBLE; requestLayout() } }
+
+        init {
+            addView(inner)
+            clipChildren = true
+            inner.alpha = fraction
+            visibility = if (fraction <= 0f) INVISIBLE else VISIBLE
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            inner.measure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            setMeasuredDimension(inner.measuredWidth, (inner.measuredHeight * (sized ?: fraction)).roundToInt())
+        }
+
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            inner.layout(0, 0, inner.measuredWidth, inner.measuredHeight)
+        }
+    }
+
     companion object {
         const val OPEN_MS = 250
         const val BUTTON = 44
@@ -336,5 +448,6 @@ internal class CogPanel(
         private const val COLUMN = 248
         private const val COLUMN_GAP = 24
         private const val CHOICE_H = 52
+        private const val TURN_H = 84
     }
 }

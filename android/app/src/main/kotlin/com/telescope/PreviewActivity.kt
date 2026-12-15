@@ -91,12 +91,20 @@ class PreviewActivity : LookActivity() {
             val next = UiRotation.next(held, gravity[0], gravity[1], gravity[2])
             if (next != held) {
                 held = next
-                controlsView?.setOrientation((held - displayDegrees() + 360) % 360)
+                applyHeld()
             }
         }
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
     }
     private var heldRegistered = false
+
+    // The way Preview's layout is turned: the phone's own, or the one the cog panel pinned
+    private fun shownHeld() = options.turn.held ?: held
+
+    private fun applyHeld(animate: Boolean = true) {
+        controlsView?.setOrientation((shownHeld() - displayDegrees() + 360) % 360, animate)
+        overlay?.setPinnedTurn(options.turn.held)
+    }
 
     private var service: CameraStreamService? = null
     private var bound = false
@@ -327,6 +335,7 @@ class PreviewActivity : LookActivity() {
         root.addView(view, root.indexOfChild(textureView) + 1,
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         overlay = view
+        view.setPinnedTurn(options.turn.held)
         level = LevelDriver(svc.sensorFeed, view)
         lastTransform?.let {
             view.setPictureBox(GuideGeometry.pictureBox(textureView.width.toFloat(), textureView.height.toFloat(), it))
@@ -345,7 +354,8 @@ class PreviewActivity : LookActivity() {
     // The cog panel's choices: peaking and zebras in the pass, guides and the level over it, magnify while focus is held
     private fun applyOptions() {
         passHost?.setLook(PreviewLook(peaking = options.isOn(PreviewOptions.Toggle.PEAKING), zebras = options.isOn(PreviewOptions.Toggle.ZEBRAS)))
-        overlay?.setGuides(if (options.isOn(PreviewOptions.Toggle.GUIDES)) setOf(Guide.THIRDS, Guide.CENTRE, Guide.SAFE_AREA) else emptySet())
+        overlay?.setGuides(options.guides())
+        applyHeld()
         level?.let { if (options.isOn(PreviewOptions.Toggle.LEVEL)) it.start() else if (it.running) it.stop() }
         updateMagnify()
     }
@@ -417,8 +427,22 @@ class PreviewActivity : LookActivity() {
         if (source != null) (lensContainer.parent as? View)?.visibility = View.GONE
         val demo = demoOrientation()
         if (demo != null) view.setOrientation(demo, animate = false)
-        else if (held != 0) view.setOrientation((held - displayDegrees() + 360) % 360, animate = false)
+        else if (shownHeld() != 0) view.setOrientation((shownHeld() - displayDegrees() + 360) % 360, animate = false)
         if (BuildConfig.DEBUG) intent.getStringExtra(DEMO_STATE)?.let { state -> view.postDelayed({ view.demo(state) }, DEMO_SETTLE_MS) }
+        if (BuildConfig.DEBUG && intent.hasExtra(DEMO_LEVEL)) view.postDelayed({ showDemoLevel(intent.getFloatExtra(DEMO_LEVEL, 0f)) }, DEMO_SETTLE_MS)
+    }
+
+    // Debug builds only: the level over a made-up reading (this many degrees of tilt, held the way demo_orientation says)
+    private fun showDemoLevel(tilt: Float) {
+        val root = findViewById<FrameLayout>(R.id.root)
+        val view = PreviewOverlayView(this)
+        root.addView(view, root.indexOfChild(textureView) + 1, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        overlay = view
+        view.setPinnedTurn(options.turn.held)
+        view.setPictureBox(GuideGeometry.Box(0f, 0f, root.width.toFloat(), root.height.toFloat()))
+        val roll = (demoOrientation() ?: 0) + tilt.toDouble()
+        view.setLevelOn(true)
+        view.showLevel(LevelMath.Shown(roll, tilt.toDouble(), false))
     }
 
     private fun dropControls() {
@@ -744,6 +768,7 @@ class PreviewActivity : LookActivity() {
         // Debug builds only: open in a state for screenshots (adb shell am start ... --es demo_state ruler:ISO)
         private const val DEMO_STATE = "demo_state"
         private const val DEMO_ORIENTATION = "demo_orientation"
+        private const val DEMO_LEVEL = "demo_level"
         private const val DEMO_LOOK = "demo_look"
         private const val DEMO_SETTLE_MS = 600L
         private val ATTACHABLE = setOf(

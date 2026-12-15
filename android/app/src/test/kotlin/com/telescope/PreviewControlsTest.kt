@@ -223,6 +223,9 @@ class PreviewOptionsTest {
         val map = mutableMapOf<String, Boolean>()
         override fun getBoolean(key: String, default: Boolean) = map[key] ?: default
         override fun putBoolean(key: String, value: Boolean) { map[key] = value }
+        val ints = mutableMapOf<String, Int>()
+        override fun getInt(key: String, default: Int) = ints[key] ?: default
+        override fun putInt(key: String, value: Int) { ints[key] = value }
     }
 
     @Test
@@ -230,6 +233,7 @@ class PreviewOptionsTest {
         val o = PreviewOptions(MapStore())
         assertEquals(PreviewOptions.Hand.RIGHT, o.hand)
         assertFalse(o.fill)
+        assertEquals(PreviewOptions.Turn.AUTO, o.turn)
         PreviewOptions.Toggle.entries.forEach { assertFalse(o.isOn(it)) }
     }
 
@@ -245,6 +249,23 @@ class PreviewOptionsTest {
         assertEquals(2, heard)
         assertTrue(PreviewOptions(store).isOn(PreviewOptions.Toggle.PEAKING))
         assertEquals(PreviewOptions.Hand.LEFT, PreviewOptions(store).hand)
+        o.turn = PreviewOptions.Turn.LANDSCAPE_RIGHT
+        o.turn = PreviewOptions.Turn.LANDSCAPE_RIGHT
+        assertEquals(3, heard)
+        assertEquals(270, PreviewOptions(store).turn.held)
+    }
+
+    @Test
+    fun `guides draw all three until one is turned off, and none while Guides is off`() {
+        val o = PreviewOptions(MapStore())
+        assertTrue(o.guides().isEmpty())
+        o.set(PreviewOptions.Toggle.GUIDES, true)
+        assertEquals(setOf(Guide.THIRDS, Guide.CENTRE, Guide.SAFE_AREA), o.guides())
+        o.setGuide(Guide.CENTRE, false)
+        assertEquals(setOf(Guide.THIRDS, Guide.SAFE_AREA), o.guides())
+        o.set(PreviewOptions.Toggle.GUIDES, false)
+        assertTrue(o.guides().isEmpty())
+        assertFalse(o.isGuideOn(Guide.CENTRE))
     }
 }
 

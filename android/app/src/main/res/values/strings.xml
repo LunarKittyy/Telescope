@@ -305,6 +305,14 @@
     <string name="preview_peaking">Peaking</string>
     <string name="preview_magnify">Magnify while focusing</string>
     <string name="preview_guides">Guides</string>
+    <string name="preview_guide_thirds">Thirds</string>
+    <string name="preview_guide_centre">Centre cross</string>
+    <string name="preview_guide_safe">Safe area</string>
+    <string name="preview_turn">Orientation</string>
+    <string name="preview_turn_auto">Auto</string>
+    <string name="preview_turn_portrait">Portrait</string>
+    <string name="preview_turn_left">Landscape left</string>
+    <string name="preview_turn_right">Landscape right</string>
     <string name="preview_level">Level</string>
     <string name="preview_zebras">Zebras</string>
     <!-- Which hand holds the phone: the ruler's dial goes under that thumb -->
