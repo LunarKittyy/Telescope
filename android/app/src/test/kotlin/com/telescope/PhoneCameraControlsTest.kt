@@ -283,6 +283,74 @@ class PhoneCameraControlsTest {
     }
 
     @Test
+    fun `white balance tint sends the right kelvin from auto, hold and kelvin mode and follows computer updates`() {
+        val target = FakeTarget(cameras, TestCameras.backFull)
+        target.hasMeasurement = true
+        val controls = PhoneControls(target)
+        var live: Double? = 4300.0
+        val cc = PhoneCameraControls(controls, { cameras }, { live })
+        val heard = Heard()
+        cc.addListener(heard)
+
+        // From auto, moving tint leaves auto with the live measured kelvin.
+        assertTrue(cc.wbTint().auto)
+        assertEquals(0.0, cc.wbTint().value)
+        cc.setWbTint(12.0)
+        assertEquals(PhoneControls.WB_MODE_KELVIN, target.wbMode)
+        assertEquals(4300, target.wbKelvin)
+        assertEquals(12f, target.wbTint)
+        assertFalse(cc.wbTint().auto)
+        assertEquals(12.0, cc.wbTint().value)
+
+        // From kelvin mode, moving kelvin keeps tint and moving tint keeps the set kelvin rather than liveKelvin.
+        cc.set(CameraControl.WB, 6100.0)
+        assertEquals(6100, target.wbKelvin)
+        assertEquals(12f, target.wbTint)
+        live = 3200.0
+        cc.setWbTint(-40.0)
+        assertEquals(6100, target.wbKelvin)
+        assertEquals(-40f, target.wbTint)
+        assertEquals(-40.0, cc.wbTint().value)
+
+        // Resetting tint to 0 in kelvin mode keeps the set kelvin.
+        cc.setWbTint(0.0)
+        assertEquals(6100, target.wbKelvin)
+        assertEquals(0f, target.wbTint)
+
+        // Returning to auto clears tint, and moving tint from hold leaves hold with liveKelvin.
+        cc.setAuto(CameraControl.WB, true)
+        assertTrue(cc.wbTint().auto)
+        assertEquals(0.0, cc.wbTint().value)
+        assertNull(target.wbTint)
+        cc.setAuto(CameraControl.WB, false)
+        assertEquals(PhoneControls.WB_MODE_HOLD, target.wbMode)
+        cc.setWbTint(-1.0)
+        assertEquals(PhoneControls.WB_MODE_KELVIN, target.wbMode)
+        assertEquals(3200, target.wbKelvin)
+        assertEquals(-1f, target.wbTint)
+
+        // Without a live measurement yet, leaving auto via tint falls back to neutral kelvin.
+        cc.setAuto(CameraControl.WB, true)
+        live = null
+        cc.setWbTint(7.0)
+        assertEquals(PhoneControls.WB_NEUTRAL_K, target.wbKelvin)
+        assertEquals(7f, target.wbTint)
+
+        // A tint change from the computer updates the reading and notifies listeners as COMPUTER.
+        heard.calls.clear()
+        controls.handleHttp(mapOf("action" to "wb_kelvin", "kelvin" to "5800", "tint" to "-25"))
+        assertEquals(5800.0, cc.reading(CameraControl.WB).value)
+        assertEquals(-25.0, cc.wbTint().value)
+        assertEquals(listOf(ControlGroup.WB to ControlOrigin.COMPUTER), heard.calls)
+
+        // A lens without manual WB ignores tint changes.
+        val (limited, _, limitedCc) = make(TestCameras.limitedWithLocks)
+        limitedCc.setWbTint(15.0)
+        assertEquals(PhoneControls.WB_MODE_AUTO, limited.wbMode)
+        assertNull(limited.wbTint)
+    }
+
+    @Test
     fun `exposure compensation moves in the lens's own steps`() {
         val (target, _, cc) = make()
 

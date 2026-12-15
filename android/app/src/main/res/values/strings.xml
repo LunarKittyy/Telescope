@@ -275,6 +275,12 @@
     <string name="preview_shutter_short">S</string>
     <string name="preview_wb_short">WB</string>
     <string name="preview_auto_letter">A</string>
+    <!-- The two-way switch on the white balance ruler: temperature in kelvin or green/magenta tint -->
+    <string name="preview_wb_kelvin">K</string>
+    <string name="preview_wb_tint">Tint</string>
+    <!-- The green and magenta ends of the tint ruler -->
+    <string name="preview_tint_green">G</string>
+    <string name="preview_tint_magenta">M</string>
     <!-- A control's value while the camera sets it itself -->
     <string name="preview_auto">Auto</string>
     <!-- Under the A button when auto is off: set by hand, or held where it was on a lens that can't be set by hand -->

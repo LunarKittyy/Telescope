@@ -51,6 +51,7 @@ object ControlScales {
 
     private const val FOCUS_STOPS = 60
     private const val WB_STEP = 100.0
+    private const val TINT_MAJOR = 5
 
     fun of(control: CameraControl, r: ControlReading, fmt: DialFormat): RulerScale = when (control) {
         CameraControl.EV -> ev(r, fmt)
@@ -92,6 +93,15 @@ object ControlScales {
         return RulerScale(stops, majors, fmt::kelvin) { it }
     }
 
+    // Tint runs -150 (green) to +150 (magenta) in steps of 1 with 0 as a major tick.
+    fun tint(r: ControlReading, fmt: DialFormat): RulerScale {
+        val first = r.min.roundToInt()
+        val last = r.max.roundToInt()
+        val stops = (first..last).map { it.toDouble() }
+        val majors = stops.indices.filter { stops[it].roundToInt() % TINT_MAJOR == 0 }.toSet()
+        return RulerScale(stops, majors, fmt::tint) { it }
+    }
+
     // Near on the left, infinity on the right; spaced so the far half of the ruler isn't squeezed into a sliver
     private fun focus(r: ControlReading, fmt: DialFormat): RulerScale {
         val near = if (r.max > 0) r.max else 10.0
@@ -131,6 +141,11 @@ class DialFormat(private val strings: Strings, private val locale: Locale) {
         else strings.get(R.string.preview_shutter_seconds, number((seconds * 10).roundToInt() / 10.0))
 
     fun kelvin(v: Double): String = strings.get(R.string.preview_kelvin, whole.format((v / 10).roundToInt() * 10))
+
+    fun tint(v: Double): String {
+        val n = v.roundToInt()
+        return (if (n < 0) "-" else "+") + whole.format(abs(n))
+    }
 
     fun focus(diopters: Double): String {
         if (diopters <= 0.01) return "∞"

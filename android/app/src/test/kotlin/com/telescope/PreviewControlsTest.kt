@@ -166,6 +166,12 @@ class ControlScalesTest {
         assertEquals("0.5s", dial.shutter(0.5))
         assertEquals("1s", dial.shutter(1.0))
         assertEquals("5600K", dial.kelvin(5604.0))
+        assertEquals("+0", dial.tint(0.0))
+        assertEquals("+0", dial.tint(-0.0))
+        assertEquals("+12", dial.tint(12.0))
+        assertEquals("-40", dial.tint(-40.0))
+        assertEquals("+150", dial.tint(150.0))
+        assertEquals("-150", dial.tint(-150.0))
         assertEquals("∞", dial.focus(0.0))
         assertEquals("0.8 m", dial.focus(1.25))
         assertEquals("0.35 m", dial.focus(1 / 0.35))
@@ -184,6 +190,7 @@ class ControlScalesTest {
         assertEquals("1,3×", german.zoomTimes(1.31f))
         // Arabic digits: the unit text stays, the number is the language's own
         assertEquals("٤٠٠", DialFormat(EnglishStrings, Locale.forLanguageTag("ar-EG")).iso(400.0))
+        assertEquals("+١٢", DialFormat(EnglishStrings, Locale.forLanguageTag("ar-EG")).tint(12.0))
     }
 
     @Test
@@ -209,6 +216,16 @@ class ControlScalesTest {
         val focus = ControlScales.of(CameraControl.FOCUS, ControlReading(true, 1.0, 0.0, 10.0), dial)
         assertTrue(focus.position(5.0) < focus.position(0.5))
         assertEquals(focus.last.toFloat(), focus.position(0.0))
+        // Tint runs -150 to +150 in single-unit steps with 0 in the middle as a major tick.
+        val tint = ControlScales.tint(ControlReading(true, 0.0, -150.0, 150.0), dial)
+        assertEquals(-150.0, tint.stops.first())
+        assertEquals(150.0, tint.stops.last())
+        assertEquals(301, tint.stops.size)
+        assertEquals(150f, tint.position(0.0), 1e-4f)
+        assertTrue(150 in tint.majors)
+        assertEquals(151f, tint.position(1.0), 1e-4f)
+        assertEquals(149f, tint.position(-1.0), 1e-4f)
+        assertEquals(1.0, tint.valueAt(151))
     }
 }
 
@@ -294,5 +311,73 @@ class DialFlingTest {
         assertTrue(taken.active && mid > 2f && mid < 8f)
         taken.cancel()
         assertFalse(taken.active)
+    }
+}
+
+class DialDoubleTapTest {
+    private val dial = DialFormat(EnglishStrings, Locale.ROOT)
+
+    @Test
+    fun `double tap resets EV and tint to zero with glide and does nothing on other dials`() {
+        val cameras = listOf(TestCameras.backFull)
+        val target = FakeTarget(cameras, TestCameras.backFull)
+        val cc = PhoneCameraControls(PhoneControls(target), { cameras }, { 4300.0 })
+        val detector = DialDoubleTap(timeoutMs = 300L, maxDistancePx = 40f)
+
+        // EV double tap glides back to 0 and resets aeComp.
+        cc.set(CameraControl.EV, 1.0)
+        assertEquals(6, target.aeComp)
+        val evScale = ControlScales.of(CameraControl.EV, cc.reading(CameraControl.EV), dial)
+        val evResetVal = PreviewControlsView.dialResetValue(CameraControl.EV)
+        assertEquals(0.0, evResetVal)
+        assertNull(detector.resetStop(100f, 20f, 1000L, evScale, evResetVal))
+        val evStop = detector.resetStop(105f, 22f, 1180L, evScale, evResetVal)
+        assertNotNull(evStop)
+        val evGlide = DialGlide()
+        evGlide.start(evScale.position(cc.reading(CameraControl.EV).value), evStop!!.toFloat(), 0f)
+        var pos = 0f
+        repeat(500) { if (evGlide.active) pos = evGlide.step(0.02f) }
+        assertFalse(evGlide.active)
+        PreviewControlsView.applyDialPick(cc, CameraControl.EV, PreviewControlsView.WbDial.KELVIN, evScale.valueAt(pos.toInt()))
+        assertEquals(0, target.aeComp)
+
+        // Tint double tap glides back to 0 and sends wb_kelvin with the current kelvin.
+        cc.set(CameraControl.WB, 6100.0)
+        cc.setWbTint(40.0)
+        val tintScale = ControlScales.tint(cc.wbTint(), dial)
+        val tintResetVal = PreviewControlsView.dialResetValue(CameraControl.WB, PreviewControlsView.WbDial.TINT)
+        assertEquals(0.0, tintResetVal)
+        assertNull(detector.resetStop(100f, 20f, 2000L, tintScale, tintResetVal))
+        val tintStop = detector.resetStop(102f, 20f, 2150L, tintScale, tintResetVal)
+        assertEquals(150, tintStop)
+        val tintGlide = DialGlide()
+        tintGlide.start(tintScale.position(40.0), tintStop!!.toFloat(), 0f)
+        repeat(500) { if (tintGlide.active) pos = tintGlide.step(0.02f) }
+        assertFalse(tintGlide.active)
+        PreviewControlsView.applyDialPick(cc, CameraControl.WB, PreviewControlsView.WbDial.TINT, tintScale.valueAt(pos.toInt()))
+        assertEquals(6100, target.wbKelvin)
+        assertEquals(0f, target.wbTint)
+
+        // ISO, shutter, WB kelvin and focus have no neutral stop, so double tap does nothing.
+        val noReset = listOf(
+            CameraControl.ISO to PreviewControlsView.WbDial.KELVIN,
+            CameraControl.SHUTTER to PreviewControlsView.WbDial.KELVIN,
+            CameraControl.WB to PreviewControlsView.WbDial.KELVIN,
+            CameraControl.FOCUS to PreviewControlsView.WbDial.KELVIN,
+        )
+        for ((control, wbDial) in noReset) {
+            val reset = PreviewControlsView.dialResetValue(control, wbDial)
+            assertNull(reset, "$control $wbDial")
+            val scale = ControlScales.of(control, cc.reading(control), dial)
+            assertNull(detector.resetStop(100f, 20f, 3000L, scale, reset))
+            assertNull(detector.resetStop(100f, 20f, 3100L, scale, reset))
+        }
+
+        // Slow, far apart, or interrupted taps do not count as a double tap.
+        assertNull(detector.resetStop(100f, 20f, 4000L, tintScale, 0.0))
+        assertNull(detector.resetStop(100f, 20f, 4400L, tintScale, 0.0))
+        assertNull(detector.resetStop(200f, 20f, 4500L, tintScale, 0.0))
+        detector.clear()
+        assertNull(detector.resetStop(200f, 20f, 4600L, tintScale, 0.0))
     }
 }

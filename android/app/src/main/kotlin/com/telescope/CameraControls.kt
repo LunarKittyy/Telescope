@@ -38,6 +38,8 @@ interface CameraControls {
     val canFlip: Boolean
 
     fun reading(control: CameraControl): ControlReading
+    // White balance green/magenta tint (-150..150), neutral 0 while auto or held.
+    fun wbTint(): ControlReading
     fun zoom(): ZoomReading
 
     /** A on goes back to auto; A off freezes the control where auto had it (or holds it on a lens without manual). */
@@ -45,6 +47,9 @@ interface CameraControls {
 
     /** A value from the ruler, in the reading's unit. Turns auto off for that control first if it was on. */
     fun set(control: CameraControl, value: Double)
+
+    // Sets white balance tint (-150..150) while keeping the current kelvin temperature.
+    fun setWbTint(value: Double)
 
     /** Zoom relative to the main lens; the stream picks the lens that covers it. */
     fun setZoom(ratio: Float)

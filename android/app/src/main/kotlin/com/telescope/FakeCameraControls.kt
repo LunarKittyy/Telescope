@@ -21,6 +21,7 @@ class FakeCameraControls(
     private var ev = 0.0
     private var wbAuto = true
     private var kelvin = frameKelvin
+    private var tint = 0.0
     private var focusMode = "continuous"
     private var focus = lensFocus
     private var ratio = 1f
@@ -42,6 +43,9 @@ class FakeCameraControls(
             0.0, 10.0, manual = manualFocus, point = focusMode == "point")
     }
 
+    override fun wbTint(): ControlReading =
+        ControlReading(wbAuto, if (wbAuto) 0.0 else tint, -150.0, 150.0, manual = manualWb)
+
     override fun zoom() = if (front) ZoomReading(ratio, 1f, 4f, listOf(LensStop(1f, 24)), 24)
         else ZoomReading(ratio, 0.6f, 10f, listOf(LensStop(0.6f, 15), LensStop(1f, 24), LensStop(3f, 77)), 24)
 
@@ -58,7 +62,7 @@ class FakeCameraControls(
             CameraControl.WB -> {
                 if (auto == wbAuto) return
                 wbAuto = auto
-                if (!auto) kelvin = frameKelvin
+                if (auto) tint = 0.0 else kelvin = frameKelvin
                 fire(ControlGroup.WB)
             }
             CameraControl.FOCUS -> {
@@ -84,6 +88,14 @@ class FakeCameraControls(
             CameraControl.WB -> { kelvin = v; fire(ControlGroup.WB) }
             CameraControl.FOCUS -> { focusMode = "manual"; lastFocusPoint = null; focus = v; fire(ControlGroup.FOCUS) }
         }
+    }
+
+    override fun setWbTint(value: Double) {
+        val r = wbTint()
+        if (!r.manual || !r.enabled) return
+        if (wbAuto) { wbAuto = false; kelvin = frameKelvin }
+        tint = value.coerceIn(r.min, r.max)
+        fire(ControlGroup.WB)
     }
 
     override fun setZoom(ratio: Float) {
@@ -123,6 +135,13 @@ class FakeCameraControls(
             CameraControl.FOCUS -> { focusMode = "manual"; lastFocusPoint = null; focus = value }
         }
         fire(groupOf(control), ControlOrigin.COMPUTER)
+    }
+
+    // Computer-side tint change, leaving auto with the current frame kelvin.
+    fun computerSetsTint(value: Double) {
+        if (wbAuto) { wbAuto = false; kelvin = frameKelvin }
+        tint = value.coerceIn(-150.0, 150.0)
+        fire(ControlGroup.WB, ControlOrigin.COMPUTER)
     }
 
     override fun addListener(listener: CameraControls.Listener) { listeners += listener }

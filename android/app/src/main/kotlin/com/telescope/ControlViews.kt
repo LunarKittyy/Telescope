@@ -21,6 +21,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.math.sin
@@ -174,6 +175,123 @@ internal class AutoButton(context: Context, private val ink: Ink) : View(context
     }
 }
 
+// Two-way stacked switch beside A on the WB ruler ("K" and "Tint"), in the same stroked style as AutoButton.
+@SuppressLint("ViewConstructor")
+internal class WbSwitch(
+    context: Context,
+    private val ink: Ink,
+    private val first: String,
+    private val second: String,
+) : View(context) {
+    var selected = 0
+        private set
+    var onSelect: (Int) -> Unit = {}
+
+    private val slide = Spring.settling(Motion.TONE_UP_MS)
+    private val frames = Frames(this) { dt -> slide.step(dt); invalidate(); !slide.atRest }
+    private val framePaint = with(ink) { stroke(1.5f).shadowed() }
+    private val pickPaint = with(ink) { stroke(2f).shadowed() }
+    private val labelPaint = with(ink) { text(LABEL_SP, bold = true).shadowed() }
+    private val box = RectF()
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private var fromTouch = false
+
+    init {
+        isClickable = true
+        isFocusable = true
+        updateDescription()
+    }
+
+    fun select(index: Int, animate: Boolean) {
+        val next = index.coerceIn(0, 1)
+        if (next == selected && slide.target == next.toFloat()) return
+        selected = next
+        updateDescription()
+        slide.target = next.toFloat()
+        if (animate && Motion.on() && isAttachedToWindow) frames.start() else { slide.snap(slide.target); invalidate() }
+    }
+
+    fun wantedWidth(maxWidth: Int): Int {
+        val widest = maxOf(labelPaint.measureText(first), labelPaint.measureText(second))
+        return minOf(maxWidth, maxOf((MIN_WIDTH * ink.d).roundToInt(), (widest + 16 * ink.d).roundToInt()))
+    }
+
+    private fun updateDescription() {
+        contentDescription = if (selected == 0) first else second
+    }
+
+    private fun choose(pick: Int) {
+        if (pick == selected) return
+        select(pick, animate = true)
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        announceForAccessibility(context.getString(R.string.choice_selected, if (pick == 0) first else second))
+        onSelect(pick)
+    }
+
+    private fun drawLabel(canvas: Canvas, text: String, cy: Float, active: Float) {
+        val base = LABEL_SP * ink.sp
+        val avail = width - 10 * ink.d
+        labelPaint.textSize = base
+        val measured = labelPaint.measureText(text)
+        if (measured > avail && avail > 0f) labelPaint.textSize = base * avail / measured
+        labelPaint.color = mix(ink.ink2, ink.accent, active)
+        canvas.uprightText(text, width / 2f, cy, labelPaint)
+        labelPaint.textSize = base
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val d = ink.d
+        val inset = 2 * d
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val halfH = (h - 2 * inset) / 2f
+        val r = 8 * d
+        box.set(inset, inset, w - inset, h - inset)
+        framePaint.color = ColorUtils.setAlphaComponent(ink.ink2, 160)
+        canvas.drawRoundRect(box, r, r, framePaint)
+
+        val pickTop = inset + slide.value * halfH
+        box.set(inset, pickTop, w - inset, pickTop + halfH)
+        pickPaint.color = ink.accent
+        canvas.drawRoundRect(box, r, r, pickPaint)
+
+        val t = slide.value.coerceIn(0f, 1f)
+        drawLabel(canvas, first, inset + halfH / 2f, 1f - t)
+        drawLabel(canvas, second, inset + halfH * 1.5f, t)
+    }
+
+    private fun outside(x: Float, y: Float) =
+        x < -slop || x > width + slop || y < -slop || y > height + slop
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!isEnabled) return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> parent?.requestDisallowInterceptTouchEvent(true)
+            MotionEvent.ACTION_UP -> if (!outside(event.x, event.y)) {
+                val pick = if (event.y < height / 2f) 0 else 1
+                fromTouch = true
+                performClick()
+                fromTouch = false
+                choose(pick)
+            }
+        }
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        val handled = super.performClick()
+        if (!fromTouch && isEnabled) choose(1 - selected)
+        return handled
+    }
+
+    companion object {
+        const val HEIGHT = 52f
+        private const val MIN_WIDTH = 52f
+        private const val LABEL_SP = 11.5f
+    }
+}
+
 /**
  * A control's stops as a dial, the way the desktop's dial works: a fixed violet mark at the centre with the value
  * written big over it, and a strip of ticks (one per stop, full stops taller and named) that slides under the mark
@@ -182,7 +300,7 @@ internal class AutoButton(context: Context, private val ink: Ink) : View(context
 @SuppressLint("ViewConstructor")
 internal class RulerView(context: Context, private val ink: Ink) : View(context) {
     var scale: RulerScale? = null
-        set(v) { if (field !== v) stopGlide(); field = v; invalidate() }
+        set(v) { if (field !== v) { stopGlide(); doubleTap.clear() }; field = v; invalidate() }
     var reversed = false
         set(v) { if (field != v) { field = v; invalidate() } }
     var textAngle = 0f
@@ -190,6 +308,14 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
     /** Names the first stop instead of its value ("Near" on focus). */
     var startLabel: String? = null
         set(v) { if (field != v) { field = v; invalidate() } }
+    // Fixed labels at the low and high ends of the dial ("G" and "M" on tint).
+    var edgeStartLabel: String? = null
+        set(v) { if (field != v) { field = v; invalidate() } }
+    var edgeEndLabel: String? = null
+        set(v) { if (field != v) { field = v; invalidate() } }
+    // Value a double tap glides back to (0 on EV and tint, null on dials with no neutral stop).
+    var resetValue: Double? = null
+        set(v) { if (field != v) { doubleTap.clear(); field = v } }
     /** Off on a lens that can only hold: the strip shows without moving. A finger still down lets go. */
     var movable = true
         set(v) { field = v; if (!v) letGo() }
@@ -217,11 +343,16 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
     private var picked = -1
     private var velocity: VelocityTracker? = null
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private val doubleTap = DialDoubleTap(
+        ViewConfiguration.getDoubleTapTimeout().toLong(),
+        ViewConfiguration.get(context).scaledDoubleTapSlop.toFloat(),
+    )
 
     private val tick = with(ink) { stroke(1.5f).shadowed() }
     private val markPaint = with(ink) { stroke(3f).shadowed() }
     private val valuePaint = with(ink) { text(BIG_SP, bold = true).shadowed() }
     private val namePaint = with(ink) { text(11f).shadowed() }
+    private val endPaint = with(ink) { text(11f, bold = true).shadowed() }
 
     // Room either side of the cells the dial lines up with
     val inset get() = 26 * ink.d
@@ -276,8 +407,10 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
         val pos = strip.value
         val tickBottom = TICK_BOTTOM * d
         val tickTop = tickBottom - MAJOR * d
+        val hasEdgeLabels = edgeStartLabel != null || edgeEndLabel != null
+        val fadeHalf = if (hasEdgeLabels) maxOf(1f, half - EDGE_LABEL_MARGIN * d) else half
         // Ticks and names fade toward the ends of the dial
-        fun near(x: Float) = ((1f - abs(x - mid) / half) / 0.45f).coerceIn(0f, 1f)
+        fun near(x: Float) = ((fadeHalf - abs(x - mid)) / (fadeHalf * 0.45f)).coerceIn(0f, 1f)
         fun xOf(i: Int) = mid + (i - pos) * pitch * sign
 
         val first = maxOf(0, floor(pos - half / pitch).toInt() - 1)
@@ -330,6 +463,14 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
         val quiet = following && !dragging
         markPaint.color = if (quiet) mix(ink.accent, ink.ink2, 0.45f) else ink.accent
         canvas.drawLine(mid, tickBottom - MARK * d, mid, tickBottom + 4 * d, markPaint)
+
+        if (hasEdgeLabels) {
+            val startEdgeX = if (reversed) width - EDGE_LABEL_X * d else EDGE_LABEL_X * d
+            val endEdgeX = if (reversed) EDGE_LABEL_X * d else width - EDGE_LABEL_X * d
+            endPaint.color = ink.ink2
+            edgeStartLabel?.let { canvas.uprightText(it, startEdgeX, TICKS_CY * d, endPaint, textAngle) }
+            edgeEndLabel?.let { canvas.uprightText(it, endEdgeX, TICKS_CY * d, endPaint, textAngle) }
+        }
     }
 
     // A fling in flight stops where it is: its stops belong to the scale it started on
@@ -343,6 +484,7 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
     fun letGo() {
         velocity?.recycle()
         velocity = null
+        doubleTap.clear()
         if (!dragging) { stopGlide(); return }
         dragging = false
         glideTo(picked.toFloat(), 0f)
@@ -394,7 +536,7 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
             }
             MotionEvent.ACTION_MOVE -> {
                 velocity?.addMovement(event)
-                if (!moved && abs(event.x - downX) > slop) moved = true
+                if (!moved && abs(event.x - downX) > slop) { moved = true; doubleTap.clear() }
                 if (moved) {
                     strip.snap((downPos - (event.x - downX) / (pitch * sign)).coerceIn(0f, s.last.toFloat()))
                     pickAt(strip.value)
@@ -411,9 +553,16 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
                 dragging = false
                 onHeld(false)
                 if (!moved) {
-                    // A tap beside the mark picks the stop that was tapped
-                    val to = (downPos + (event.x - width / 2f) / (pitch * sign)).roundToInt().coerceIn(0, s.last)
-                    glideTo(to.toFloat(), 0f)
+                    val reset = doubleTap.resetStop(event.x, event.y, event.eventTime, s, resetValue)
+                    if (reset != null) {
+                        // Force sending neutral even if the starting value rounded to that stop.
+                        if (picked == reset) picked = -1
+                        glideTo(reset.toFloat(), 0f)
+                    } else {
+                        // A tap beside the mark picks the stop that was tapped
+                        val to = (downPos + (event.x - width / 2f) / (pitch * sign)).roundToInt().coerceIn(0, s.last)
+                        glideTo(to.toFloat(), 0f)
+                    }
                 } else {
                     glideTo(DialFling.target(strip.value, speed, s.last).toFloat(), speed)
                 }
@@ -440,6 +589,38 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
         private const val SWELL_MS = 260
         private const val SHRINK_MS = 120
         private const val RECENT_MS = 200L
+        private const val EDGE_LABEL_X = 8f
+        private const val EDGE_LABEL_MARGIN = 16f
+    }
+}
+
+// Recognises a double tap on a dial with a neutral value and returns its reset stop index.
+internal class DialDoubleTap(
+    private val timeoutMs: Long,
+    private val maxDistancePx: Float,
+) {
+    private var lastUpMs = Long.MIN_VALUE / 2
+    private var lastX = 0f
+    private var lastY = 0f
+
+    fun resetStop(x: Float, y: Float, nowMs: Long, scale: RulerScale, resetValue: Double?): Int? {
+        if (resetValue == null) {
+            clear()
+            return null
+        }
+        val hit = nowMs - lastUpMs <= timeoutMs && hypot(x - lastX, y - lastY) <= maxDistancePx
+        if (hit) {
+            clear()
+            return scale.position(resetValue).roundToInt().coerceIn(0, scale.last)
+        }
+        lastUpMs = nowMs
+        lastX = x
+        lastY = y
+        return null
+    }
+
+    fun clear() {
+        lastUpMs = Long.MIN_VALUE / 2
     }
 }
 

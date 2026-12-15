@@ -43,6 +43,16 @@ class PhoneCameraControls(
         }
     }
 
+    override fun wbTint(): ControlReading {
+        val s = controls.state()
+        val cam = s.camera ?: return ControlReading(auto = true, value = 0.0,
+            min = PhoneControls.WB_TINT_MIN.toDouble(), max = PhoneControls.WB_TINT_MAX.toDouble(),
+            manual = false, enabled = false)
+        val tint = if (s.wbMode == PhoneControls.WB_MODE_KELVIN && s.wbTint != null) s.wbTint.toDouble() else 0.0
+        return ControlReading(s.wbMode == PhoneControls.WB_MODE_AUTO && !s.awbLock, tint,
+            PhoneControls.WB_TINT_MIN.toDouble(), PhoneControls.WB_TINT_MAX.toDouble(), manual = cam.supportsManualWB)
+    }
+
     override fun zoom(): ZoomReading {
         val s = controls.state()
         val family = LensZoom.family(cameras(), s.camera)
@@ -55,6 +65,7 @@ class PhoneCameraControls(
     // Each gesture reads the state and commits what it derives in one step, so the computer can't change the lens or mode in between
     override fun setAuto(control: CameraControl, auto: Boolean) = controls.transaction { setAutoNow(control, auto) }
     override fun set(control: CameraControl, value: Double) = controls.transaction { setNow(control, value) }
+    override fun setWbTint(value: Double) = controls.transaction { setWbTintNow(value) }
     override fun setZoom(ratio: Float) = controls.transaction { setZoomNow(ratio) }
     override fun flipCamera() = controls.transaction { flipCameraNow() }
     override fun focusAt(x: Float, y: Float): Boolean = controls.transaction { focusAtNow(x, y) }
@@ -116,6 +127,17 @@ class PhoneCameraControls(
             }
             CameraControl.FOCUS -> if (cam.supportsManualFocus) freezeFocus(value.toFloat())
         }
+    }
+
+    private fun setWbTintNow(value: Double) {
+        if (!value.isFinite()) return
+        val s = controls.state()
+        val cam = s.camera ?: return
+        if (!cam.supportsManualWB) return
+        val kelvin = if (s.wbMode == PhoneControls.WB_MODE_KELVIN && s.wbKelvin != null) s.wbKelvin
+            else (liveKelvin() ?: PhoneControls.WB_NEUTRAL_K.toDouble()).roundToInt()
+        val tint = value.toFloat().let { if (it == 0f) 0f else it }
+        controls.apply("wb_kelvin", mapOf("kelvin" to kelvin.toString(), "tint" to tint.toString()))
     }
 
     private fun setZoomNow(ratio: Float) {
