@@ -52,9 +52,16 @@ pub struct ViewController {
     gate: Arc<ViewGate>,
     /// The zoom the phone made itself, while it's taken in: sync follows it and sends nothing back.
     adopted: Option<PhoneZoom>,
+    /// The zoom the phone reported, and the framing it was taken in as: it stays the phone's share for as long as nothing here frames differently,
+    /// so a rotation or a new lens table doesn't work out another one and send it back.
+    reported: Option<(PhoneZoom, (f32, f32, f32))>,
     /// The phone side of each stream the panels moved away from (StreamsBehind).
-    behind: HashMap<String, (u64, Option<PhoneZoomCaps>, bool, Option<PhoneZoom>, f64, View)>,
+    behind: HashMap<String, Behind>,
 }
+
+/// What is kept of a stream the panels moved away from: its session, caps, crop tags, the share sent, when its ratio was sent, the manual view and the
+/// zoom the phone reported.
+type Behind = (u64, Option<PhoneZoomCaps>, bool, Option<PhoneZoom>, f64, View, Option<(PhoneZoom, (f32, f32, f32))>);
 
 fn with_crop(view: &View, (zoom, pan_x, pan_y): (f64, f64, f64)) -> View {
     View { zoom: zoom as f32, pan_x: pan_x as f32, pan_y: pan_y as f32, ..view.clone() }
@@ -98,7 +105,7 @@ impl ViewController {
     pub fn photo_transform(&self, source: &str, use_zoom: bool) -> telescope_core::photo::PhotoTransform {
         let manual = if self.source.as_deref() == Some(source) {
             &self.manual
-        } else if let Some((_, _, _, _, _, manual)) = self.behind.get(source) {
+        } else if let Some((_, _, _, _, _, manual, _)) = self.behind.get(source) {
             manual
         } else {
             return Default::default();
@@ -115,7 +122,7 @@ impl ViewController {
         if self.source.as_deref() == Some(source) {
             self.sent
         } else {
-            self.behind.get(source).and_then(|(_, _, _, sent, _, _)| *sent)
+            self.behind.get(source).and_then(|(_, _, _, sent, _, _, _)| *sent)
         }.map_or(1.0, |p| p.ratio)
     }
 
@@ -213,6 +220,7 @@ impl ViewController {
         self.source = Some(source_id.into());
         self.session = session;
         self.sent = None; // a new connection (or a reconnect): tell the phone again
+        self.reported = None; // and what the last run reported isn't what this one has
         self.gate.follow(None); // and what the last connection's frames said about its crop says nothing of this one's
         let mut out = Vec::new();
         self.sync(view, now, &mut out);
@@ -222,11 +230,11 @@ impl ViewController {
     pub fn focus_gained(&mut self, view: &View, source_id: &str, session: u64, now: f64) -> Vec<Said> {
         // A stream that started again since has told the phone nothing yet
         let kept = self.behind.remove(source_id).filter(|k| k.0 == session);
-        let Some((_, caps, tags, sent, at, _)) = kept else { return self.stream_start(view, source_id, session, now) };
+        let Some((_, caps, tags, sent, at, _, reported)) = kept else { return self.stream_start(view, source_id, session, now) };
         // Back on a stream: the phone already crops what it was sent, so the desktop only does the rest
         self.source = Some(source_id.into());
         self.session = session;
-        (self.caps, self.crop_tags, self.sent, self.sent_ratio_at) = (caps, tags, sent, at);
+        (self.caps, self.crop_tags, self.sent, self.sent_ratio_at, self.reported) = (caps, tags, sent, at, reported);
         let mut out = Vec::new();
         self.sync(view, now, &mut out);
         out
@@ -241,13 +249,14 @@ impl ViewController {
 
     pub fn focus_lost(&mut self, view: &View, now: f64) -> Vec<Said> {
         if let Some(id) = self.source.clone() {
-            self.behind.insert(id, (self.session, self.caps.clone(), self.crop_tags, self.sent, self.sent_ratio_at, self.manual.clone()));
+            self.behind.insert(id, (self.session, self.caps.clone(), self.crop_tags, self.sent, self.sent_ratio_at, self.manual.clone(), self.reported));
         }
         self.leave(view, now)
     }
 
     fn leave(&mut self, view: &View, now: f64) -> Vec<Said> {
         self.source = None;
+        self.reported = None;
         self.caps = None;
         self.crop_tags = false;
         let mut out = Vec::new();
@@ -274,6 +283,7 @@ impl ViewController {
             self.move_to(view, new, false, now, &mut out);
         }
         self.adopted = None;
+        self.reported = Some((zoom, (view.zoom, view.pan_x, view.pan_y)));
         out
     }
 
@@ -303,6 +313,14 @@ impl ViewController {
         let (zoom, px, py) = (view.zoom as f64, view.pan_x as f64, view.pan_y as f64);
         let split = split_zoom_tagged(zoom, px, py, caps.as_ref(), current, self.crop_tags);
         let (mut phone, mut desktop) = (split.phone, split.desktop);
+        // Framed differently here since: the phone's own zoom is no longer the framing, and the share is worked out again
+        let reported = match self.reported {
+            Some((p, framing)) if framing == (view.zoom, view.pan_x, view.pan_y) => Some(p),
+            _ => {
+                self.reported = None;
+                None
+            }
+        };
         if let Some(adopted) = self.adopted {
             phone = Some(adopted);
             desktop = rest_within(view.zoom as f64, view.pan_x as f64, view.pan_y as f64, &adopted, true).unwrap_or((1.0, 0.0, 0.0));
@@ -311,6 +329,9 @@ impl ViewController {
             // only holds for the whole picture of the lens, so the phone keeps a neutral share and all the framing is done here
             phone = phone.map(|_| PhoneZoom { ratio: 1.0, crop: 1.0, x: 0.5, y: 0.5 });
             desktop = (zoom, px, py);
+        } else if let Some(reported) = reported.filter(|_| phone.is_some()) {
+            phone = Some(reported);
+            desktop = rest_within(zoom, px, py, &reported, true).unwrap_or((1.0, 0.0, 0.0));
         } else if !self.owner.is_empty() && phone.is_some() {
             (phone, desktop) = self.held(view, caps.as_ref(), current, split, now);
         }
@@ -436,6 +457,41 @@ mod tests {
         let said = vc.phone_zoomed(&mut view, corner, 7.0);
         assert!(sent(&said).is_empty());
         assert!(view.pan_x < 0.0 && view.pan_y > 0.0, "{view:?}");
+    }
+
+    #[test]
+    fn a_zoom_the_phone_made_stays_its_share_through_a_rotation_until_this_computer_frames_differently() {
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "p1", 1, 0.0);
+        vc.phone_state(&view, &lens(), 0.0);
+        // A pinch on the phone: a longer ratio than this lens table would pick for that framing
+        let zoom = PhoneZoom { ratio: 2.0, crop: 1.0, x: 0.5, y: 0.5 };
+        let said = vc.phone_zoomed(&mut view, zoom, 5.0);
+        assert!(sent(&said).is_empty() && vc.sent() == Some(zoom));
+        // The picture is rotated later: the framing is the same, so is the phone's share, and the phone is told nothing
+        let said = vc.set_view(&mut view, &ViewChange { rotation: Some(Some(90)), ..Default::default() }, 6.0);
+        assert!(sent(&said).is_empty(), "no other ratio goes back to the phone: {said:?}");
+        assert_eq!(vc.sent(), Some(zoom));
+        let said = vc.phone_state(&view, &lens(), 7.0);
+        assert!(sent(&said).is_empty() && vc.sent() == Some(zoom), "nor does the lens table being read again");
+        // Framed here is a new framing: the share is worked out from it
+        let said = vc.set_view(&mut view, &change(Some(3.0), None, None), 8.0);
+        assert_eq!(sent(&said).len(), 1);
+        assert_ne!(vc.sent(), Some(zoom));
+    }
+
+    #[test]
+    fn back_on_a_tile_the_zoom_the_phone_made_is_still_its_share() {
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "p1", 1, 0.0);
+        vc.phone_state(&view, &lens(), 0.0);
+        let zoom = PhoneZoom { ratio: 2.0, crop: 1.0, x: 0.5, y: 0.5 };
+        vc.phone_zoomed(&mut view, zoom, 5.0);
+        vc.focus_lost(&view, 6.0);
+        vc.focus_gained(&view, "p1", 1, 7.0);
+        vc.phone_state(&view, &lens(), 7.0);
+        let said = vc.set_view(&mut view, &ViewChange { rotation: Some(Some(180)), ..Default::default() }, 8.0);
+        assert!(sent(&said).is_empty() && vc.sent() == Some(zoom), "{said:?}");
     }
 
     #[test]
