@@ -178,7 +178,8 @@ internal class CogPanel(
                 typeface = ink.medium
                 includeFontPadding = false
             }
-            choiceLabels += label
+            // Its buttons span the panel, so the title starts at the edge with them instead of under the toggles' labels
+            label.setPaddingRelative(px(4), 0, px(8), 0)
             box.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(28)).apply { topMargin = px(4) })
             box.addView(LookSegmented(context).apply {
                 setChoices(listOf(R.string.preview_turn_auto, R.string.preview_turn_portrait, R.string.preview_turn_left, R.string.preview_turn_right).map(context::getString),
