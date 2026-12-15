@@ -1368,9 +1368,15 @@ class CameraSessionController(
     }
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.P)
-    private fun sessionOutputs(physId: String?, stills: List<StillOutput>): List<OutputConfiguration> =
-        currentTargetSurfaces().map { surface ->
+    private fun sessionOutputs(physId: String?, stills: List<StillOutput>): List<OutputConfiguration> {
+        val targets = currentTargetSurfaces()
+        val video = encoder?.let { gate?.inputSurface ?: it.inputSurface }
+        val preview = previewSurface
+        // Some lenses feed only one of two video outputs, so Preview shares the encoder's stream
+        val shared = video != null && preview != null && video in targets && preview in targets
+        return (if (shared) targets - preview!! else targets).map { surface ->
             OutputConfiguration(surface).also { cfg ->
+                if (shared && surface === video) { cfg.enableSurfaceSharing(); cfg.addSurface(preview!!) }
                 physId?.let { cfg.setPhysicalCameraId(it) }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && encoder != null &&
                     (surface === encoder?.inputSurface || surface === gate?.inputSurface)) {
@@ -1380,6 +1386,7 @@ class CameraSessionController(
                 }
             }
         } + stills.map { still -> StillCapture.outputConfig(still, physId) }
+    }
 
     @Suppress("DEPRECATION")
     private fun createLegacySession(
