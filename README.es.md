@@ -25,6 +25,7 @@ curl -fsSL https://raw.githubusercontent.com/LunarKittyy/Telescope/master/tools/
 ```
 
 </details>
+
 ## Todo listo en unos dos minutos
 
 <p align="center"><img src="site/media/setup.avif" alt="La lista de pasos de la app de escritorio, un teléfono escaneando el código de vinculación y Telescope seleccionado como cámara en una videollamada" width="800"></p>
