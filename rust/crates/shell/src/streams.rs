@@ -1672,9 +1672,6 @@ impl Window {
                 if let Some((zoom, preview)) = phone_zoom_of(state) {
                     let auto = !moved.contains(&"lens") && camera.as_ref().and_then(|c| c.get("lensKind")).is_none_or(|kind| kind == "auto");
                     let said = st.vc.phone_zoomed(&mut st.view, zoom, preview, auto, crate::shell::now_s());
-                    if !said.is_empty() {
-                        st.bus.emit(Event::ViewAdopted { zoom: st.view.zoom, pan_x: st.view.pan_x, pan_y: st.view.pan_y });
-                    }
                     st.apply_said(said);
                 }
             }

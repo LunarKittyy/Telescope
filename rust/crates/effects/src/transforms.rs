@@ -334,7 +334,11 @@ impl TransformsPlugin {
         if self.pending_view {
             self.pending_view = false;
             // Unchanged widgets don't fire, so the window's view hears all of it here, once
-            host.set_view(self.manual_view());
+            let mut change = self.manual_view();
+            if !self.status.streaming {
+                change.family_zoom = self.deferred_family_zoom.map(|zoom| zoom as f32);
+            }
+            host.set_view(change);
             self.show_all(host);
         }
     }
@@ -737,6 +741,11 @@ impl TransformsPlugin {
             self.zoom_steps = rescaled.clamp(self.zoom_min_steps(), self.zoom_max_steps_effective());
             self.zoom = self.zoom_steps as f64 / 100.0;
             if restore.is_some() {
+                self.person_zoom = None;
+                if let Some((x, y, steps)) = self.person_pan.take() {
+                    (self.pan_x, self.pan_y, self.pan_steps) = (x, y, steps);
+                }
+                self.raw_pan = None;
                 host.set_view(self.manual_view());
             }
             host.refresh_actions();
@@ -820,12 +829,11 @@ impl Plugin for TransformsPlugin {
         }
         match event {
             Event::MaxZoomChanged { max_zoom } => {
-                // a zoom past it is clamped, through the zoom handler
                 self.max_zoom_steps = max_zoom * 100;
                 // the Zoom action's range moves with it
                 host.refresh_actions();
-                if self.zoom_steps > self.max_zoom_steps {
-                    self.on_zoom_changed(host, self.max_zoom_steps);
+                if self.deferred_family_zoom.is_none() && self.zoom_steps > self.zoom_max_steps_effective() {
+                    self.on_zoom_changed(host, self.zoom_max_steps_effective());
                 } else {
                     self.show(host, &self.zoom_props());
                 }

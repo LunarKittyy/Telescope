@@ -1827,6 +1827,12 @@ impl State {
         loop {
             while let Some(event) = (budget > 0).then(|| self.bus.next()).flatten() {
                 budget -= 1;
+                // A ViewStatus handler can restore framing before the queued crop reaches the plugins.
+                if let Event::ViewAdopted { zoom, pan_x, pan_y } = event {
+                    if (zoom, pan_x, pan_y) != (self.view.zoom, self.view.pan_x, self.view.pan_y) {
+                        continue;
+                    }
+                }
                 if let Event::MicChanged { enabled, muted } = event {
                     self.mic = (enabled, muted);
                     self.effects.push(Effect::MicChanged);
@@ -2503,6 +2509,31 @@ mod tests {
         s.deliver_events();
         assert_ne!(gate.source_epoch("a"), first);
         assert_eq!(gate.source_epoch("b"), first);
+    }
+
+    #[test]
+    fn a_queued_lens_adoption_expires_when_a_plugin_restores_the_view() {
+        struct Restore;
+        impl Plugin for Restore {
+            fn info(&self) -> PluginInfo {
+                PluginInfo { name: "restore".into(), ..Default::default() }
+            }
+            fn on_event(&mut self, host: &mut dyn telescope_core::host::Host, event: &Event) {
+                if matches!(event, Event::ViewStatus { status } if status["zoom_auto"] == json!(true)) {
+                    host.set_view(telescope_core::host::ViewChange { zoom: Some(1.05), ..Default::default() });
+                }
+            }
+        }
+        let mut s = state();
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        s.register(Box::new(Restore)).unwrap();
+        s.register(Box::new(Watches(heard.clone()))).unwrap();
+        s.view.zoom = 3.8;
+        s.bus.emit(Event::ViewStatus { status: json!({"zoom_auto": true}) });
+        s.bus.emit(Event::ViewAdopted { zoom: 3.8, pan_x: 0.0, pan_y: 0.0 });
+        s.deliver_events();
+        assert_eq!(s.view.zoom, 1.05);
+        assert!(!heard.lock().unwrap().iter().any(|e| matches!(e, Event::ViewAdopted { .. })));
     }
 
     #[test]

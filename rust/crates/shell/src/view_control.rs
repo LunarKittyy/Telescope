@@ -62,6 +62,8 @@ pub struct ViewController {
     family: Option<ZoomFamily>,
     /// True while the desktop slider is in Auto lens-switching mode (whole family range).
     zoom_auto: bool,
+    /// The saved view asks for Auto before the first camera family arrives.
+    auto_on_initial_lens: bool,
     /// Pending Auto-zoom camera switch awaiting confirmation from `/v1/state` (target id, deadline).
     pending_camera: Option<(String, f64)>,
     /// The phone side of each stream the panels moved away from (StreamsBehind).
@@ -190,6 +192,9 @@ impl ViewController {
     pub fn set_view(&mut self, view: &mut View, change: &ViewChange, now: f64) -> Vec<Said> {
         let mut out = Vec::new();
         let mut effective = change.clone();
+        if self.family.is_none() && change.zoom.is_some() {
+            self.auto_on_initial_lens = change.family_zoom.is_some();
+        }
         if let Some(fz) = change.family_zoom.filter(|_| self.zoom_auto && self.owner.is_empty() && self.source.is_some()) {
             if let Some(mut fam) = self.family.clone() {
                 let (target, local_zoom) = fam.plan(f64::from(fz));
@@ -374,6 +379,7 @@ impl ViewController {
             self.move_to(view, new, false, now, &mut out);
         }
         self.adopted = None;
+        out.push(Said::Emit(Event::ViewAdopted { zoom: view.zoom, pan_x: view.pan_x, pan_y: view.pan_y }));
         out
     }
 
@@ -411,11 +417,13 @@ impl ViewController {
         if let Some(cams) = cameras {
             self.cameras = cams.clone();
             self.family = ZoomFamily::from_cameras(cams, cam);
-            self.zoom_auto = match &self.family {
-                Some(f) if f.current_auto => true,
-                Some(f) if self.zoom_auto && f.main_auto && f.lenses.iter().any(|l| l.id == f.current_id) => true,
-                _ => false,
-            };
+            if let Some(f) = &self.family {
+                let restore_auto = std::mem::take(&mut self.auto_on_initial_lens);
+                self.zoom_auto = f.current_auto || ((self.zoom_auto || restore_auto)
+                    && f.main_auto && f.lenses.iter().any(|l| l.id == f.current_id));
+            } else {
+                self.zoom_auto = false;
+            }
         }
         let mut out = self.camera_caps(view, cam, now);
         if out.is_empty() && (self.family != old_family || self.zoom_auto != old_auto) {
@@ -1257,6 +1265,37 @@ mod tests {
         said.extend(vc.phone_state(&view, &main, 6.0));
         assert!(sent(&said).is_empty(), "{said:?}");
         assert_eq!((vc.sent(), view.zoom, vc.shown(&view).zoom), (Some(share(1.0)), 1.0, 1.0));
+    }
+
+    fn auto_and_wide(current: &str) -> Value {
+        json!({"cameras": [
+            {"id": "0", "facing": "back", "focalMm": 24, "lensKind": "auto", "current": current == "0", "zoomRatioMax": 10.0},
+            {"id": "4", "facing": "back", "focalMm": 16, "logicalId": "0", "lensKind": "physical", "current": current == "4", "zoomRatioMax": 4.0},
+        ]})
+    }
+
+    #[test]
+    fn saved_auto_zoom_can_resume_on_the_physical_wide_lens() {
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.set_view(&mut view, &ViewChange { zoom: Some(1.0), family_zoom: Some(0.7), ..Default::default() }, 0.0);
+        vc.stream_start(&view, "p1", 1, 0.5);
+        let said = vc.phone_state(&view, &auto_and_wide("4"), 1.0);
+        assert!(said.iter().any(|s| matches!(s, Said::Emit(Event::ViewStatus { status })
+            if status["zoom_auto"] == json!(true))), "{said:?}");
+        vc.set_view(&mut view, &ViewChange { zoom: Some(1.0), family_zoom: Some(0.7), ..Default::default() }, 1.0);
+        assert!((f64::from(view.zoom) * vc.zoom_base() - 0.7).abs() < 1e-4);
+    }
+
+    #[test]
+    fn phone_lens_crossing_reports_the_new_scale_before_the_adopted_crop() {
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "p1", 1, 0.0);
+        vc.phone_state(&view, &auto_and_wide("4"), 0.0);
+        vc.phone_lens_zoomed(&auto_and_wide("0"));
+        let said = vc.phone_zoomed(&mut view, PhoneZoom { ratio: 1.2, crop: 1.0, x: 0.5, y: 0.5 }, 1.0, false, 1.0);
+        let status = said.iter().position(|s| matches!(s, Said::Emit(Event::ViewStatus { status }) if status["zoom_base"] == json!(1.0)));
+        let adoption = said.iter().position(|s| matches!(s, Said::Emit(Event::ViewAdopted { zoom, .. }) if *zoom == 1.2));
+        assert!(matches!((status, adoption), (Some(status), Some(adoption)) if status < adoption), "{said:?}");
     }
 
     #[test]

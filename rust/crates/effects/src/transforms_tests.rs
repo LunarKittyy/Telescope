@@ -244,6 +244,7 @@ fn auto_zoom_round_trips_before_the_active_lens_is_known() {
         loaded.plugin.set_config(&saved).unwrap();
         loaded.view_status(&ViewStatus::default());
         assert_eq!(loaded.plugin.get_config(), saved);
+        assert_eq!(loaded.host.view_changes.last().unwrap().family_zoom, Some(zoom as f32));
         loaded.view_status(&ViewStatus { zoom_base: 1.0, ..auto.clone() });
         assert_eq!(loaded.shown("zoom"), json!(zoom));
         assert_eq!(loaded.host.view_changes.last().unwrap().family_zoom, Some(zoom as f32));
@@ -252,6 +253,23 @@ fn auto_zoom_round_trips_before_the_active_lens_is_known() {
         loaded.view_status(&ViewStatus::default());
         assert_eq!(loaded.plugin.get_config(), saved);
     }
+}
+
+#[test]
+fn startup_max_zoom_preserves_saved_auto_zoom_until_the_lens_is_known() {
+    let mut r = Rig::new();
+    r.plugin.set_config(&json!({"zoom": 5.0, "zoom_auto": true})).unwrap();
+    r.event(Event::MaxZoomChanged { max_zoom: 4 });
+    assert_eq!(r.plugin.get_config()["zoom"], json!(5.0));
+    r.view_status(&ViewStatus {
+        streaming: true,
+        zoom_auto: true,
+        zoom_base: 3.8,
+        zoom_min: 0.67,
+        ..ViewStatus::default()
+    });
+    assert_eq!(r.shown("zoom"), json!(5.0));
+    assert_eq!(r.host.view_changes.last().unwrap().family_zoom, Some(5.0));
 }
 
 #[test]
