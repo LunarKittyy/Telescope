@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/link/src/net.rs rust/crates/link/src/pairing.rs rust/crates/link/src/connection.rs rust/crates/link/src/discovery.rs rust/crates/link/src/phones.rs rust/crates/link/src/https.rs rust/crates/link/src/session_client.rs rust/crates/system/src/updates* android/app/src/main/kotlin/com/telescope/Pairing.kt android/app/src/main/kotlin/com/telescope/PairedComputers.kt android/app/src/main/kotlin/com/telescope/PhoneTls.kt android/app/src/main/kotlin/com/telescope/TlsIdentity.kt android/app/src/main/kotlin/com/telescope/Updater.kt android/app/src/main/kotlin/com/telescope/UpdateLogic.kt; checked: 88de924b5 -->
+<!-- covers: rust/crates/link/src/net.rs rust/crates/link/src/pairing.rs rust/crates/link/src/connection.rs rust/crates/link/src/discovery.rs rust/crates/link/src/phones.rs rust/crates/link/src/https.rs rust/crates/link/src/session_client.rs rust/crates/system/src/updates* android/app/src/main/kotlin/com/telescope/Pairing.kt android/app/src/main/kotlin/com/telescope/PairedComputers.kt android/app/src/main/kotlin/com/telescope/PhoneTls.kt android/app/src/main/kotlin/com/telescope/TlsIdentity.kt android/app/src/main/kotlin/com/telescope/Updater.kt android/app/src/main/kotlin/com/telescope/UpdateLogic.kt; checked: 532e11545 -->
 # Connection and privacy
 
 Pairing phones, what the apps send where, and updates.
@@ -56,7 +56,7 @@ If it remains on DERP a stricter router on either side is usually why. Tailscale
 ## Updates
 
 - Both apps check at launch and once a day, on **Stable** or **Nightly**
-- **Desktop:** an **Update** button appears in the header and installs in one click (not while streaming). If an update gets cut short or the new version won't start the next launch finishes it or restores the old one
+- **Desktop:** an **Update** button appears in the header and installs in one click (not while streaming). If an update gets cut short or the new version won't start the next launch finishes it or restores the old one. A system-wide install (like a distro package) points you back to the way you installed it for updates
 - **Phone:** the update card downloads, checks and installs the new APK. If the phone app is older than the desktop the Connection panel mentions it and can update it over USB
 - **Different versions:** when the phone and the desktop run different app versions, the desktop shows a notice naming the phone. When both run releases or both run nightlies, the notice names the older side. Otherwise it notes that the versions differ. The phone shows the same on its home screen for a computer it has heard from since the app started, with both version numbers and no side named (no notice shows for a desktop that doesn't report a version). Both clear when the versions match, even while streaming. Your own dev builds do not trigger it
 

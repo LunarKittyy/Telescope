@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/setup/src rust/crates/outputs/src/linux_setup.rs rust/crates/link/src/pairing.rs rust/crates/shell/src/plugins installer; checked: 88de924b5 -->
+<!-- covers: rust/crates/setup/src rust/crates/outputs/src/linux_setup.rs rust/crates/link/src/pairing.rs rust/crates/shell/src/plugins installer; checked: 532e11545 -->
 <p align="center"><img src="docs/assets/banner.png" alt="Telescope: use your phone as a webcam, with every lens and full manual control. The desktop app streaming from a phone, with the phone app next to it." width="720"></p>
 
 <p align="center">English · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a></p>
@@ -49,7 +49,7 @@ No Android phone? [Browser camera](docs/features/sources.md#browser-camera) stre
 
 ## More than a webcam
 
-Plug the phone in or use Wi-Fi and run up to four phones at once, each as its own webcam. The phone's mic can be your microphone too.
+Plug the phone in or use Wi-Fi and run up to four phones at once, each as its own webcam. The phone's mic can be your microphone too. You can also adjust exposure, white balance, focus and zoom straight from Preview on the phone (with focus peaking, guides and a level), and Auto-rotate keeps the picture upright when you turn the phone.
 
 <table>
   <tr>

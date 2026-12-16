@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/link/src rust/crates/outputs/src rust/crates/system/src/hotkeys* rust/crates/system/src/updates* rust/crates/shell/src/plugins_tab.rs rust/crates/vision/src/pack.rs rust/crates/core/src/gpu_marker.rs; checked: 89ce8ebc2 -->
+<!-- covers: rust/crates/link/src rust/crates/outputs/src rust/crates/system/src/hotkeys* rust/crates/system/src/updates* rust/crates/shell/src/plugins_tab.rs rust/crates/vision/src/pack.rs rust/crates/core/src/gpu_marker.rs; checked: 532e11545 -->
 # Troubleshooting
 
 Find your problem below. Nothing there? Ask in [Q&A](https://github.com/LunarKittyy/Telescope/discussions/categories/q-a), or open an [issue](https://github.com/LunarKittyy/Telescope/issues/new?template=bug.yml) with your **Copy diagnostics** report if something is broken.
@@ -204,7 +204,10 @@ Telescope tries Vulkan first on Windows. If the window or the picture looks wron
 ## Camera controls
 
 **A control is greyed out or does nothing**
-The current lens doesn't support it. Some front cameras and telephoto lenses have no manual exposure or white balance. Use Auto there. Hover **Full manual control** or **Limited manual control** to see what the lens can do.
+The current lens doesn't support it. Some front cameras and telephoto lenses have no manual exposure or white balance (and some can't lock auto either, so **Hold** is greyed out too). **Brightness** is only enabled while Exposure is on **Auto**. Hover **Full manual control** or **Limited manual control** to see what the lens can do.
+
+**All controls in the phone's Preview are greyed out**
+The computer is running an older Telescope version that doesn't accept phone changes yet. Update Telescope on the computer so both sides match.
 
 **Zoom and Pan are greyed out on the Transforms card**
 Auto framing is moving them. Switch it off on its card and your own zoom and pan return.

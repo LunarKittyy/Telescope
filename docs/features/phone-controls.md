@@ -1,4 +1,4 @@
-<!-- covers: android/app/src/main/kotlin/com/telescope/PreviewControlsView.kt android/app/src/main/kotlin/com/telescope/PreviewOptions.kt android/app/src/main/kotlin/com/telescope/PhoneCameraControls.kt android/app/src/main/kotlin/com/telescope/CogPanel.kt android/app/src/main/kotlin/com/telescope/PreviewLook.kt android/app/src/main/kotlin/com/telescope/PreviewOverlayView.kt android/app/src/main/kotlin/com/telescope/PreviewPass.kt rust/crates/effects/src/transforms.rs; checked: bb9dfed21 -->
+<!-- covers: android/app/src/main/kotlin/com/telescope/PreviewControlsView.kt android/app/src/main/kotlin/com/telescope/PreviewOptions.kt android/app/src/main/kotlin/com/telescope/PhoneCameraControls.kt android/app/src/main/kotlin/com/telescope/CogPanel.kt android/app/src/main/kotlin/com/telescope/PreviewLook.kt android/app/src/main/kotlin/com/telescope/PreviewOverlayView.kt android/app/src/main/kotlin/com/telescope/PreviewPass.kt rust/crates/effects/src/transforms.rs; checked: 532e11545 -->
 # Camera controls on the phone
 
 The person holding the phone can change zoom, focus, exposure and white balance from Preview on the phone itself, while the computer keeps working as before.
@@ -7,10 +7,10 @@ The person holding the phone can change zoom, focus, exposure and white balance 
 
 While a stream runs, Preview shows a row of controls over the picture: **EV**, **ISO**, **S** (shutter), **WB** and focus, plus a zoom pill with the lens stops. The row sits along the bottom in portrait and along the side the phone's bottom is on in landscape. Without a stream, Preview only shows the cog.
 
-- **Tap a control** to open its ruler beside the row. Drag the dial to change the value and tap elsewhere to close it
-- **A** on the ruler switches that control between auto and manual. Turning auto off freezes the value auto had, and manual starts from what the picture shows now. On a lens that can't be set by hand the label reads **Hold** and A holds auto's last value instead
-- **WB** has a **K** and **Tint** switch beside A. Double tap the EV or Tint dial to reset it to 0
-- **Zoom** works by tapping a lens stop or dragging the pill to open an arc marked in millimetres. The arc ticks and pauses briefly as it passes a lens stop. Let go within a few ticks of a stop and it settles exactly on it
+- **Tap a control** to open its ruler beside the row. Drag the dial to change the value and tap elsewhere to close it. Shutter runs slow on the left to fast on the right (up to the lens's maximum), and focus runs ∞ on the left to Near on the right in the phone's own focus numbers (the same scale as the computer)
+- **A** on the ruler switches that control between auto and manual. Turning auto off freezes the value auto had, and manual starts from what the picture shows now. On a lens that can't be set by hand the label reads **Hold** and A holds auto's last value instead (and is greyed out when the lens can't lock either). On **Brightness** (EV), the button reads **Reset** when non-zero
+- **WB** has a **K** and **Tint** switch beside A. Double tap the Brightness (EV) or Tint dial to reset it to 0
+- **Zoom** works by tapping a lens stop or dragging the pill to open an arc marked in millimetres. The arc ticks and pauses briefly as it passes a lens stop. Let go within a few ticks of a stop and it settles exactly on it. Both apps use the same zoom scale (`1x` is the main lens); dragging the phone dial outside a physical lens picked on the computer switches the computer's lens back to Auto. Preview also shows any extra crop set on the computer
 - **Flip camera** switches between the back and front cameras while streaming. Hold the button beside the zoom pill for 1 s, or turn off **Hold to flip camera** in the cog panel to flip with one tap
 - **Tap to focus** switches focus and metering to that point from Auto or Manual. Focus then reads **Tap** with a square marker on the picture until you press **A** for Auto or drag the dial for Manual. Taps on the black bars are ignored
 - **Back** closes what's open first and then Preview
