@@ -157,8 +157,9 @@ class PhoneCameraControls(
         }
         val plan = LensZoom.plan(family, ratio, s.zoom)
         // The lens goes first: its session is rebuilt with the zoom asked of it next, which the stream carries over
-        if (plan.camera.id != s.camera?.id) controls.apply("camera", mapOf("id" to plan.camera.id))
-        sendZoom(plan.zoom, s.zoom)
+        val switching = plan.camera.id != s.camera?.id
+        if (switching && !controls.apply("camera", mapOf("id" to plan.camera.id)).ok) return
+        sendZoom(plan.zoom, s.zoom, lensChanged = switching)
     }
 
     private fun flipCameraNow() {
@@ -223,8 +224,8 @@ class PhoneCameraControls(
         controls.apply("focus_mode", mapOf("value" to "manual"))
     }
 
-    private fun sendZoom(z: ZoomRequest, now: ZoomRequest) {
-        if (z == now) return
+    private fun sendZoom(z: ZoomRequest, now: ZoomRequest, lensChanged: Boolean = false) {
+        if (z == now && !lensChanged) return
         controls.apply("zoom", mapOf("ratio" to z.ratio.toString(), "crop" to z.crop.toString(),
             "x" to z.x.toString(), "y" to z.y.toString(), "preview_crop" to z.preview.zoom.toString()))
     }

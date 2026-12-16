@@ -403,6 +403,28 @@ class PhoneCameraControlsTest {
     }
 
     @Test
+    fun `tapping ultrawide from neutral zoom reports both revisions`() {
+        val main = TestCameras.backFull.copy(facing = LensLabel.BACK, focalMm = 24)
+        val ultra = TestCameras.limitedWithLocks.copy(facing = LensLabel.BACK, focalMm = 16)
+        val list = listOf(main, ultra)
+        val target = FakeTarget(list, main)
+        val controls = PhoneControls(target)
+        val cc = PhoneCameraControls(controls, { list })
+        val snapshots = mutableListOf<PhoneControlState>()
+        controls.addListener { snapshots += it }
+
+        cc.setZoom(16f / 24f)
+
+        assertEquals(ultra.id, target.camera?.id)
+        assertEquals(ZoomRequest(), target.zoom)
+        val state = snapshots.single()
+        for (group in listOf(ControlGroup.LENS, ControlGroup.ZOOM)) {
+            assertEquals(1, state.revs[group])
+            assertEquals(ControlOrigin.PHONE, state.origin[group])
+        }
+    }
+
+    @Test
     fun `flip camera switches between back and front through the control handler and resets zoom`() {
         val back = TestCameras.backFull.copy(facing = LensLabel.BACK, focalMm = 24)
         val ultra = TestCameras.limitedWithLocks.copy(facing = LensLabel.BACK, focalMm = 13)

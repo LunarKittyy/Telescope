@@ -432,8 +432,8 @@ impl ViewController {
         out
     }
 
-    /// Update the zoom family when the phone switched lens during a phone zoom (before `phone_zoomed` syncs once).
-    pub fn phone_lens_zoomed(&mut self, state: &Value) {
+    /// Install the new lens before adopting the phone's zoom on that lens.
+    pub fn phone_lens_zoomed(&mut self, view: &mut View, state: &Value, now: f64) -> Vec<Said> {
         self.pending_camera = None;
         let cameras = state.get("cameras").and_then(Value::as_array);
         let cam = cameras.and_then(|c| c.iter().find(|c| c.get("current") == Some(&Value::Bool(true))));
@@ -447,6 +447,13 @@ impl ViewController {
         self.preview_crop = cam.and_then(|c| c.get("previewCrop")) == Some(&Value::Bool(true));
         self.sent = None;
         self.reported = None;
+        let mut out = telescope_core::control_groups::phone_zoom_of(state).map_or_else(Vec::new, |(zoom, preview)| {
+            self.phone_zoomed(view, zoom, preview, false, now)
+        });
+        if out.is_empty() {
+            out.push(self.view_status());
+        }
+        out
     }
 
     /// The camera switched on desktop: move the slider to the new lens's range and keep display zoom where it reaches.
@@ -594,19 +601,23 @@ impl ViewController {
         }
         // A phone that tags its frames has each one cropped by its tag, against the view as it is now
         self.gate.aim(self.sent.filter(|_| self.crop_tags), with_crop(view, desktop), view);
+        out.push(self.view_status());
+    }
+
+    fn view_status(&self) -> Said {
         let streaming = self.source.is_some();
         let status = ViewStatus {
             streaming,
             caps: self.caps.clone().filter(|_| streaming),
             sent: self.sent,
             sent_ratio_at: self.sent_ratio_at,
-            desktop_zoom: desktop.0,
+            desktop_zoom: self.desktop.0,
             zoom_base: self.zoom_base(),
             zoom_min: self.zoom_min(),
             zoom_auto: streaming && self.zoom_auto,
             zoom_stops: self.zoom_stops(),
         };
-        out.push(Said::Emit(Event::ViewStatus { status: serde_json::to_value(status).unwrap_or(Value::Null) }));
+        Said::Emit(Event::ViewStatus { status: serde_json::to_value(status).unwrap_or(Value::Null) })
     }
 
     /// _held: while something steers the view the phone keeps what it was sent (a moving crop would make it hop lenses
@@ -1291,11 +1302,35 @@ mod tests {
         let (mut vc, mut view) = (ViewController::new(), View::default());
         vc.stream_start(&view, "p1", 1, 0.0);
         vc.phone_state(&view, &auto_and_wide("4"), 0.0);
-        vc.phone_lens_zoomed(&auto_and_wide("0"));
-        let said = vc.phone_zoomed(&mut view, PhoneZoom { ratio: 1.2, crop: 1.0, x: 0.5, y: 0.5 }, 1.0, false, 1.0);
+        let mut state = auto_and_wide("0");
+        state["zoom_ratio"] = json!(1.2);
+        let said = vc.phone_lens_zoomed(&mut view, &state, 1.0);
         let status = said.iter().position(|s| matches!(s, Said::Emit(Event::ViewStatus { status }) if status["zoom_base"] == json!(1.0)));
         let adoption = said.iter().position(|s| matches!(s, Said::Emit(Event::ViewAdopted { zoom, .. }) if *zoom == 1.2));
         assert!(matches!((status, adoption), (Some(status), Some(adoption)) if status < adoption), "{said:?}");
+    }
+
+    #[test]
+    fn phone_lens_crossing_reports_the_new_scale_when_the_view_keeps_its_crop() {
+        for owned in [false, true] {
+            let (mut vc, mut view) = (ViewController::new(), View { zoom: 2.0, ..Default::default() });
+            vc.stream_start(&view, "p1", 1, 0.0);
+            vc.phone_state(&view, &auto_and_wide("4"), 0.0);
+            if owned {
+                assert!(vc.take("auto_framing").0);
+            } else {
+                view.distortion = 0.1;
+            }
+            let state = auto_and_wide("0");
+            let before = view.clone();
+            let mut said = vc.phone_lens_zoomed(&mut view, &state, 1.0);
+            said.extend(vc.camera_switched(&mut view, &state["cameras"][0], 1.0));
+
+            assert_eq!(view, before);
+            assert!(said.iter().any(|s| matches!(s, Said::Emit(Event::ViewStatus { status })
+                if status["zoom_base"] == json!(1.0))), "{said:?}");
+            assert!(!said.iter().any(|s| matches!(s, Said::Zoom(..) | Said::Emit(Event::ViewAdopted { .. }))));
+        }
     }
 
     #[test]
