@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -65,6 +66,7 @@ class PreviewControlsView(
     private val flip = FlipButton(context, ink)
     private val arc = ZoomArc(context, ink)
     private val toast = TextView(context)
+    private val hint = TextView(context)
     private val panel = CogPanel(context, ink, options, streaming, hasFlip, aspectLabels, aspectPick, onAspect, onClosePreview)
 
     private var open: CameraControl? = null
@@ -79,6 +81,7 @@ class PreviewControlsView(
     private val rulerShown = Spring.settling(SLOT_MS)
     private val arcShown = Spring.settling(SLOT_MS)
     private val toastShown = Spring.settling(SLOT_MS)
+    private val hintShown = Spring.settling(Motion.FADE_IN_MS)
     private val cogX = Spring.settling(GLIDE_MS)
     private val autoGlide = Spring.settling(GLIDE_MS)
     private val wbSwitchGlide = Spring.settling(GLIDE_MS)
@@ -86,7 +89,7 @@ class PreviewControlsView(
     private val flipGlide = Spring.settling(GLIDE_MS)
     // The panel turns and moves only once it is back to the cog: an open panel closes first on a turn
     private val panelAngle = Spring.settling(ROTATE_MS)
-    private val springs = listOf(angle, rulerShown, arcShown, toastShown, cogX, autoGlide, wbSwitchGlide, rulerGlide, flipGlide, panelAngle)
+    private val springs = listOf(angle, rulerShown, arcShown, toastShown, hintShown, cogX, autoGlide, wbSwitchGlide, rulerGlide, flipGlide, panelAngle)
     private val frames = Frames(this) { dt ->
         springs.forEach { it.step(dt) }
         apply()
@@ -109,6 +112,7 @@ class PreviewControlsView(
     private var downY = 0f
     private var swallow = false
     private val hideToast = Runnable { toastShown.target = 0f; animateOrSnap() }
+    private val hideHint = Runnable { fadeHintOut() }
     // Auto's readings (ISO, shutter, white balance, focus) move with the scene: while a ruler is open they are read about 4 times a second
     private val liveTick = object : Runnable {
         override fun run() {
@@ -176,6 +180,18 @@ class PreviewControlsView(
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             addView(toast)
+            hint.apply {
+                setTextColor(ink.ink)
+                typeface = ink.semibold
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                setShadowLayer(4f * d, 0f, 1f * d, 0xA0000000.toInt())
+                alpha = 0f
+                visibility = INVISIBLE
+                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            addView(hint)
             controls.addListener(listener)
         }
         flip.contentDescription = context.getString(R.string.preview_flip_camera)
@@ -184,7 +200,7 @@ class PreviewControlsView(
         flip.onBlocked = { say(R.string.preview_update_computer) }
         flip.onFlip = { controls?.flipCamera() }
         addView(flip)
-        panel.onOpenChanged = { opened -> if (opened) { flip.cancelHold(); closeRuler() } }
+        panel.onOpenChanged = { opened -> if (opened) { flip.cancelHold(); closeRuler(); fadeHintOut() } }
         panel.onShut = { placePanel() }
         addView(panel)
         options.addListener(optionsListener)
@@ -200,17 +216,12 @@ class PreviewControlsView(
         controls?.removeListener(listener)
         options.removeListener(optionsListener)
         removeCallbacks(hideToast)
+        removeCallbacks(hideHint)
         removeCallbacks(closeArc)
         removeCallbacks(liveTick)
     }
 
-    private fun nameOf(c: CameraControl) = when (c) {
-        CameraControl.EV -> R.string.preview_ev
-        CameraControl.ISO -> R.string.preview_iso
-        CameraControl.SHUTTER -> R.string.preview_shutter
-        CameraControl.WB -> R.string.preview_wb
-        CameraControl.FOCUS -> R.string.preview_focus
-    }
+    private fun nameOf(c: CameraControl) = controlName(c)
 
     private fun toastFor(group: ControlGroup) = when (group) {
         ControlGroup.EXPOSURE -> R.string.preview_set_exposure
@@ -312,10 +323,11 @@ class PreviewControlsView(
         }
         openScale = null
         refresh()
+        if (open != c) return
         removeCallbacks(liveTick)
         postDelayed(liveTick, LIVE_MS)
         rulerShown.target = 1f
-        animateOrSnap()
+        showHint(nameOf(c))
     }
 
     private fun switchWbDial(next: WbDial) {
@@ -324,6 +336,7 @@ class PreviewControlsView(
         wbDial = next
         openScale = null
         refresh()
+        if (open == CameraControl.WB && wbDial == next) showHint(wbDialName(next))
     }
 
     private fun autoTapped() {
@@ -339,6 +352,7 @@ class PreviewControlsView(
         removeCallbacks(liveTick)
         cells.values.forEach { it.open = false }
         rulerShown.target = 0f
+        fadeHintOut()
         animateOrSnap()
     }
 
@@ -347,6 +361,7 @@ class PreviewControlsView(
         if (show) {
             flip.cancelHold()
             closeRuler()
+            fadeHintOut()
             arc.reading = controls?.zoom()
             arc.begin()
         } else {
@@ -366,6 +381,27 @@ class PreviewControlsView(
         removeCallbacks(hideToast)
         postDelayed(hideToast, TOAST_MS)
         requestLayout()
+        animateOrSnap()
+    }
+
+    private fun showHint(text: Int) {
+        val next = context.getString(text)
+        if (hint.text != next) {
+            hint.text = next
+            requestLayout()
+        }
+        hintShown.settleIn(Motion.FADE_IN_MS)
+        hintShown.target = 1f
+        removeCallbacks(hideHint)
+        postDelayed(hideHint, HINT_MS)
+        animateOrSnap()
+    }
+
+    private fun fadeHintOut() {
+        removeCallbacks(hideHint)
+        if (hintShown.target == 0f) return
+        hintShown.settleIn(SLOT_MS)
+        hintShown.target = 0f
         animateOrSnap()
     }
 
@@ -428,6 +464,8 @@ class PreviewControlsView(
         pill.measure(exactly(pill.wantedWidth.roundToInt()), exactly((ZoomPill.HEIGHT * d).roundToInt()))
         arc.measure(exactly(w), exactly((ZoomArc.HEIGHT * d).roundToInt()))
         toast.measure(MeasureSpec.makeMeasureSpec((w * 0.8f).roundToInt(), MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
+        val hintSpan = minOf(w.toFloat(), above)
+        hint.measure(MeasureSpec.makeMeasureSpec((hintSpan * 0.75f).roundToInt().coerceAtLeast(1), MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
     }
 
     private fun exactly(px: Int) = MeasureSpec.makeMeasureSpec(px, MeasureSpec.EXACTLY)
@@ -485,6 +523,9 @@ class PreviewControlsView(
         val toastLeft = ((w - toast.measuredWidth) / 2f).roundToInt()
         val toastTop = (margin + (button - toast.measuredHeight) / 2f).roundToInt()
         toast.layout(toastLeft, toastTop, toastLeft + toast.measuredWidth, toastTop + toast.measuredHeight)
+        val hintLeft = ((w - hint.measuredWidth) / 2f).roundToInt()
+        val hintTop = (((margin + button) + rulerTop - hint.measuredHeight) / 2f).roundToInt()
+        hint.layout(hintLeft, hintTop, hintLeft + hint.measuredWidth, hintTop + hint.measuredHeight)
         val top = rulerTop - 48 * d
         if (top != fadeTop || fadeBottom != h) {
             fadeTop = top
@@ -584,6 +625,12 @@ class PreviewControlsView(
             toast.translationY = (height * 0.42f - portraitY) * f
         }
 
+        // Centered control label: turns at the same speed as the buttons
+        val hs = hintShown.value.coerceIn(0f, 1f)
+        hint.alpha = hs
+        hint.visibility = if (hs > 0.01f) VISIBLE else INVISIBLE
+        hint.rotation = a
+
         // The panel turns about its cog, which sits in the corner the layout rules pick
         panel.pivotX = panel.cogX
         panel.pivotY = panel.cogY
@@ -661,6 +708,7 @@ class PreviewControlsView(
         private const val SLOT_MS = 200
         private const val GLIDE_MS = 280
         private const val TOAST_MS = 2500L
+        private const val HINT_MS = 1000L
         private const val LIVE_MS = 250L
         private const val ARC_LINGER_MS = 1200L
         private const val DISABLED_ALPHA = 0.4f
@@ -672,6 +720,19 @@ class PreviewControlsView(
         private const val MARGIN = 16f
         private const val FLIP_GAP = 10f
         private const val SLOT_LIFT = 8f
+
+        internal fun controlName(control: CameraControl): Int = when (control) {
+            CameraControl.EV -> R.string.preview_ev
+            CameraControl.ISO -> R.string.preview_iso
+            CameraControl.SHUTTER -> R.string.preview_shutter
+            CameraControl.WB -> R.string.preview_wb
+            CameraControl.FOCUS -> R.string.preview_focus
+        }
+
+        internal fun wbDialName(wbDial: WbDial): Int = when (wbDial) {
+            WbDial.KELVIN -> R.string.preview_wb_temperature
+            WbDial.TINT -> R.string.preview_wb_tint
+        }
 
         internal fun focusRowString(r: ControlReading): Int = when {
             r.auto -> R.string.preview_af
