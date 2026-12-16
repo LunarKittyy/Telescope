@@ -219,11 +219,12 @@ impl ViewController {
         }
         self.manual = apply(&self.manual, &effective, true);
         let free = self.owner.is_empty();
-        if !self.engaged {
+        let new = apply(view, &effective, free);
+        // A new lens needs fresh status even if its local crop is unchanged.
+        if !self.engaged || (new == *view && !out.is_empty()) {
             self.engaged = true;
             self.sync(view, now, &mut out);
         }
-        let new = apply(view, &effective, free);
         self.move_to(view, new, free && moves(&effective), now, &mut out);
         out
     }
@@ -1270,9 +1271,13 @@ mod tests {
         vc.phone_state(&view, &json!({"cameras": cams}), 0.0);
         assert!(vc.zoom_auto);
         assert!((vc.zoom_min() - 16.0 / 24.0).abs() < 1e-3);
-        // Dragging below 1x on Auto switches to the ultrawide camera
-        let said = vc.set_view(&mut view, &ViewChange { zoom: Some(1.0), family_zoom: Some(0.7), ..Default::default() }, 1.0);
+        vc.set_view(&mut view, &change(Some(1.0), None, None), 0.5);
+        let wide_base = vc.zoom_min();
+        let said = vc.set_view(&mut view, &ViewChange { zoom: Some(1.0), family_zoom: Some(wide_base as f32), ..Default::default() }, 1.0);
         assert!(said.iter().any(|s| matches!(s, Said::Camera(id) if id == "4")), "{said:?}");
+        assert_eq!(view.zoom, 1.0);
+        assert!(said.iter().any(|s| matches!(s, Said::Emit(Event::ViewStatus { status })
+            if status["zoom_base"] == json!(wide_base) && status["zoom_auto"] == json!(true))), "{said:?}");
         assert!(vc.zoom_auto, "stays in Auto zoom mode across ultrawide");
         // Dragging back to 2.0x switches back to Auto camera
         let said = vc.set_view(&mut view, &ViewChange { zoom: Some(2.0), family_zoom: Some(2.0), ..Default::default() }, 2.0);

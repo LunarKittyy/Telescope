@@ -199,6 +199,62 @@ fn a_saved_zoom_loads_exactly() {
 }
 
 #[test]
+fn crossing_an_auto_lens_boundary_keeps_the_slider_on_the_family_scale() {
+    let mut r = Rig::new();
+    let auto = ViewStatus { streaming: true, zoom_auto: true, zoom_min: 0.67, ..ViewStatus::default() };
+    r.view_status(&auto);
+    r.zoom(90);
+    r.view_status(&ViewStatus { zoom_base: 0.67, ..auto });
+    assert_eq!(r.shown("zoom"), json!(0.9));
+    assert_eq!(r.shown("zoom-min"), json!(0.67));
+    assert_eq!(r.shown("zoom-default"), json!(1.0));
+    r.zoom(50);
+    assert_eq!(r.plugin.zoom(), 0.67);
+}
+
+#[test]
+fn a_picked_lens_rescales_local_crop_and_displays_adopted_zoom() {
+    let mut r = Rig::new();
+    r.zoom(150);
+    r.view_status(&ViewStatus { streaming: true, zoom_base: 3.8, zoom_min: 3.8, ..ViewStatus::default() });
+    assert_eq!(r.shown("zoom"), json!(5.7));
+    assert_eq!(r.shown("zoom-min"), json!(3.8));
+    assert_eq!(r.shown("zoom-default"), json!(3.8));
+    r.event(Event::ViewAdopted { zoom: 2.0, pan_x: 0.25, pan_y: 0.0 });
+    assert_eq!(r.shown("zoom"), json!(7.6));
+    assert_eq!(r.plugin.pan(), (0.25, 0.0));
+    assert_eq!(r.plugin.get_config()["zoom"], json!(1.5));
+    r.zoom(100);
+    assert_eq!(r.plugin.zoom(), 3.8);
+}
+
+#[test]
+fn auto_zoom_round_trips_before_the_active_lens_is_known() {
+    for (zoom, zoom_base) in [(0.7, 0.67), (5.0, 3.8)] {
+        let auto = ViewStatus { streaming: true, zoom_auto: true, zoom_min: 0.67, zoom_base, ..ViewStatus::default() };
+        let mut r = Rig::new();
+        r.view_status(&auto);
+        r.ui("zoom-moved", vec![json!(zoom)]);
+        r.event(Event::ViewAdopted { zoom: 1.0, pan_x: 0.0, pan_y: 0.0 });
+        assert_eq!(r.shown("zoom"), json!(zoom_base));
+        let saved = r.plugin.get_config();
+        assert_eq!(saved["zoom"], json!(zoom));
+
+        let mut loaded = Rig::new();
+        loaded.plugin.set_config(&saved).unwrap();
+        loaded.view_status(&ViewStatus::default());
+        assert_eq!(loaded.plugin.get_config(), saved);
+        loaded.view_status(&ViewStatus { zoom_base: 1.0, ..auto.clone() });
+        assert_eq!(loaded.shown("zoom"), json!(zoom));
+        assert_eq!(loaded.host.view_changes.last().unwrap().family_zoom, Some(zoom as f32));
+        loaded.view_status(&auto);
+        assert_eq!(loaded.plugin.get_config(), saved);
+        loaded.view_status(&ViewStatus::default());
+        assert_eq!(loaded.plugin.get_config(), saved);
+    }
+}
+
+#[test]
 fn saved_pan_config_updates_the_runtime_state() {
     let mut r = Rig::new();
     r.plugin.set_config(&json!({"zoom": 2.0, "pan_x": 0.75, "pan_y": -0.5})).unwrap();
