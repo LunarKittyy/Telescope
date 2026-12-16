@@ -3,7 +3,7 @@ set -e
 
 dir="$HOME/Applications"
 app="$dir/Telescope-x86_64.AppImage"
-url="https://github.com/LunarKittyy/Telescope/releases/download/latest/Telescope-x86_64.AppImage"
+url="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope-x86_64.AppImage"
 
 mkdir -p "$dir"
 
