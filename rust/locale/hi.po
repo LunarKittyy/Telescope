@@ -1033,9 +1033,6 @@ msgstr "तुलना करें"
 msgid "Compare before and after"
 msgstr "पहले और बाद की तुलना करें"
 
-msgid "Compensation"
-msgstr "कंपेंसेशन"
-
 msgid "Computer"
 msgstr "कंप्यूटर"
 
@@ -3651,6 +3648,9 @@ msgstr "सिर्फ़ एक फ़ोन ही अपना कैमर�
 
 msgid "Only needed when the status isn't Ready."
 msgstr "सिर्फ़ तब ज़रूरी है जब स्थिति 'तैयार' न हो."
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "सिर्फ़ ऑटो स्क्रॉलिंग के साथ इस्तेमाल होता है."
@@ -9332,6 +9332,9 @@ msgstr ""
 
 #~ msgid "Comes with this app"
 #~ msgstr "इस ऐप के साथ आता है"
+
+#~ msgid "Compensation"
+#~ msgstr "कंपेंसेशन"
 
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "कैमरे के सामने रखे QR कोड या Wi-Fi कोड के पासवर्ड को कॉपी करता है."

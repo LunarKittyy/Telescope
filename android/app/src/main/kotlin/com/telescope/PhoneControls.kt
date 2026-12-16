@@ -151,6 +151,7 @@ class PhoneControls(
     private val changed = lock.newCondition()
     private val revs = IntArray(ControlGroup.entries.size)
     private val origins = Array(ControlGroup.entries.size) { ControlOrigin.COMPUTER }
+    private var pendingExposureOrigin = ControlOrigin.PHONE
     // Null until the phone has said how it is held, so the computer never takes a guess for the way the stream started
     private var orientation: Int? = null
     private var enabled = initialEnabled
@@ -176,7 +177,8 @@ class PhoneControls(
         lock.withLock {
             if (step() == AeEnd.NONE) return
             revs[ControlGroup.EXPOSURE.ordinal]++
-            origins[ControlGroup.EXPOSURE.ordinal] = ControlOrigin.PHONE
+            origins[ControlGroup.EXPOSURE.ordinal] = pendingExposureOrigin
+            pendingExposureOrigin = ControlOrigin.PHONE
             changed.signalAll()
             snapshot = stateLocked()
             notify = listeners.toList()
@@ -369,13 +371,12 @@ class PhoneControls(
                 bump(ControlGroup.EXPOSURE)
                 ControlResult(ok = true)
             }
-            // Phone only, so the wire has no new action: A off for exposure, keeping what auto had without a brightness jump
+            // Freeze exposure from a locked AE frame so turning Auto off doesn't jump brightness.
             "exposure_hold" -> {
-                if (origin != ControlOrigin.PHONE) return err("unknown action 'exposure_hold'")
                 when (target.holdExposure()) {
-                    ExposureHold.FAILED -> err("no_measurement")
-                    ExposureHold.DONE -> { bump(ControlGroup.EXPOSURE); ControlResult(ok = true) }
-                    ExposureHold.PENDING -> ControlResult(ok = true)
+                    ExposureHold.FAILED -> { pendingExposureOrigin = ControlOrigin.PHONE; err("no_measurement") }
+                    ExposureHold.DONE -> { pendingExposureOrigin = ControlOrigin.PHONE; bump(ControlGroup.EXPOSURE); ControlResult(ok = true) }
+                    ExposureHold.PENDING -> { pendingExposureOrigin = origin; ControlResult(ok = true) }
                 }
             }
             "iso" -> {
@@ -416,7 +417,6 @@ class PhoneControls(
                 val y = params["y"].finite() ?: return err("bad y")
                 val size = params["size"].finite() ?: 0.1f
                 if (!target.setMeterPoint(x, y, size)) return err("this lens can't meter on a point")
-                bump(ControlGroup.EXPOSURE)
                 ControlResult(ok = true)
             }
             "wb_gains" -> {
@@ -503,8 +503,17 @@ class PhoneControls(
                     (params["preview_x"].finite() ?: 0.5f).coerceIn(0f, 1f),
                     (params["preview_y"].finite() ?: 0.5f).coerceIn(0f, 1f),
                 )
-                target.setZoom(ZoomRequest(ratio.coerceAtLeast(1f), crop.coerceAtLeast(1f), x.coerceIn(0f, 1f), y.coerceIn(0f, 1f), preview))
-                bump(ControlGroup.ZOOM)
+                val next = ZoomRequest(ratio.coerceAtLeast(1f), crop.coerceAtLeast(1f), x.coerceIn(0f, 1f), y.coerceIn(0f, 1f), preview)
+                // Repackaging the phone's own framing into a split/preview crop isn't a new computer zoom.
+                val samePhoneFraming = origin == ControlOrigin.COMPUTER &&
+                    origins[ControlGroup.ZOOM.ordinal] == ControlOrigin.PHONE &&
+                    kotlin.math.abs(next.shown - snap.zoom.shown) <= snap.zoom.shown * 0.01f + 0.005f &&
+                    kotlin.math.abs(next.x - snap.zoom.x) <= 0.01f &&
+                    kotlin.math.abs(next.y - snap.zoom.y) <= 0.01f &&
+                    kotlin.math.abs(next.preview.x - snap.zoom.preview.x) <= 0.01f &&
+                    kotlin.math.abs(next.preview.y - snap.zoom.preview.y) <= 0.01f
+                target.setZoom(next)
+                if (!samePhoneFraming) bump(ControlGroup.ZOOM)
                 ControlResult(ok = true)
             }
             "low_light" -> {

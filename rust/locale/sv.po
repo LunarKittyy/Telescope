@@ -1032,9 +1032,6 @@ msgstr "Jämför"
 msgid "Compare before and after"
 msgstr "Jämför före och efter"
 
-msgid "Compensation"
-msgstr "Kompensation"
-
 msgid "Computer"
 msgstr "Dator"
 
@@ -3650,6 +3647,9 @@ msgstr "Bara en telefon kan stänga av sin kamera och fortsätta strömma mikrof
 
 msgid "Only needed when the status isn't Ready."
 msgstr "Behövs bara när statusen inte är Redo."
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "Används bara med automatisk rullning."
@@ -9331,6 +9331,9 @@ msgstr ""
 
 #~ msgid "Comes with this app"
 #~ msgstr "Följer med den här appen"
+
+#~ msgid "Compensation"
+#~ msgstr "Kompensation"
 
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "Kopierar en QR-kod du håller upp mot kameran, eller lösenordet från en Wi-Fi-kod."

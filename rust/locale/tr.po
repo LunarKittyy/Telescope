@@ -1033,9 +1033,6 @@ msgstr "Karşılaştır"
 msgid "Compare before and after"
 msgstr "Öncesi ve sonrasını karşılaştır"
 
-msgid "Compensation"
-msgstr "Telafi"
-
 msgid "Computer"
 msgstr "Bilgisayar"
 
@@ -3651,6 +3648,9 @@ msgstr "Sadece bir telefon kamerasını kapatıp mikrofonundan yayın yapmaya de
 
 msgid "Only needed when the status isn't Ready."
 msgstr "Sadece durum Hazır olmadığında gerekir."
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "Sadece Otomatik kaydırma ile kullanılır."
@@ -9332,6 +9332,9 @@ msgstr ""
 
 #~ msgid "Comes with this app"
 #~ msgstr "Bu uygulamayla birlikte gelir"
+
+#~ msgid "Compensation"
+#~ msgstr "Telafi"
 
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "Kameraya tuttuğun bir QR kodu veya Wi-Fi kodundaki şifreyi kopyalar."

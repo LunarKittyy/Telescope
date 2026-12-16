@@ -27,18 +27,22 @@ class PhoneCameraControls(
                     enabled = !manualExposure && !s.aeLock, step = step)
             }
             CameraControl.ISO -> ControlReading(!manualExposure && !s.aeLock, (if (manualExposure) s.iso else s.frameIso)?.toDouble() ?: Double.NaN,
-                cam.isoMin.toDouble(), cam.isoMax.toDouble(), manual = cam.supportsManualSensor)
+                cam.isoMin.toDouble(), cam.isoMax.toDouble(), manual = cam.supportsManualSensor,
+                canHold = cam.supportsManualSensor || cam.supportsAeLock)
             CameraControl.SHUTTER -> ControlReading(!manualExposure && !s.aeLock,
                 (if (manualExposure) s.shutterNs else s.frameShutterNs)?.let { it / NS } ?: Double.NaN,
-                cam.shutterMinNs / NS, minOf(cam.shutterMaxNs / NS, SHUTTER_CAP_S), manual = cam.supportsManualSensor)
+                cam.shutterMinNs / NS, cam.shutterMaxNs / NS, manual = cam.supportsManualSensor,
+                canHold = cam.supportsManualSensor || cam.supportsAeLock)
             CameraControl.WB -> ControlReading(s.wbMode == PhoneControls.WB_MODE_AUTO && !s.awbLock,
                 if (s.wbMode == PhoneControls.WB_MODE_KELVIN && s.wbKelvin != null) s.wbKelvin.toDouble() else liveKelvin() ?: Double.NaN,
-                PhoneControls.WB_MIN_K.toDouble(), PhoneControls.WB_MAX_K.toDouble(), manual = cam.supportsManualWB)
+                PhoneControls.WB_MIN_K.toDouble(), PhoneControls.WB_MAX_K.toDouble(), manual = cam.supportsManualWB,
+                canHold = cam.supportsManualWB || cam.supportsAwbLock)
             CameraControl.FOCUS -> {
                 val auto = s.focusMode == "continuous" && !s.afLock
                 val point = s.focusMode == "point" && !s.afLock
                 val value = if (s.focusMode == "manual") s.focusDistance.toDouble() else s.lensFocus?.toDouble() ?: Double.NaN
-                ControlReading(auto, value, 0.0, cam.minFocusDistance.toDouble(), manual = cam.supportsManualFocus, point = point)
+                ControlReading(auto, value, 0.0, cam.minFocusDistance.toDouble(), manual = cam.supportsManualFocus, point = point,
+                    canHold = cam.supportsManualFocus || cam.supportsAfLock)
             }
         }
     }
@@ -61,7 +65,8 @@ class PhoneCameraControls(
         if (family != null) return LensZoom.reading(family, s.camera, s.zoom)
         // No known focal lengths to place lenses by: one stop at the lens's own picture, which the arc then zooms from
         val max = s.camera?.let { LensZoom.maxResidual(it) }?.coerceIn(1f, LensZoom.MAX_RATIO) ?: 1f
-        return ZoomReading(s.zoom.shown.coerceIn(1f, max), 1f, max, listOf(LensStop(1f, 0)))
+        val shown = if (s.zoom.preview.zoom > 1.001f) s.zoom.shown.coerceAtLeast(1f) else s.zoom.shown.coerceIn(1f, max)
+        return ZoomReading(shown, 1f, max, listOf(LensStop(1f, 0)))
     }
 
     // Each gesture reads the state and commits what it derives in one step, so the computer can't change the lens or mode in between
@@ -228,8 +233,6 @@ class PhoneCameraControls(
 
     companion object {
         private const val NS = 1e9
-        // A video frame can't be exposed much past its own length: the ruler stops at a second
-        private const val SHUTTER_CAP_S = 1.0
         private const val DEFAULT_SHUTTER_NS = 20_000_000L
         private const val DEFAULT_ISO = 100
         private const val DEFAULT_EV_STEP = 1.0 / 6

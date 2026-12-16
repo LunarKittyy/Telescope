@@ -1033,9 +1033,6 @@ msgstr "Comparer"
 msgid "Compare before and after"
 msgstr "Comparer avant et après"
 
-msgid "Compensation"
-msgstr "Correction"
-
 msgid "Computer"
 msgstr "Ordinateur"
 
@@ -3651,6 +3648,9 @@ msgstr "Seul un téléphone peut désactiver sa caméra tout en continuant de di
 
 msgid "Only needed when the status isn't Ready."
 msgstr "Nécessaire uniquement lorsque l'état n'est pas Prêt."
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "Utilisé uniquement avec le défilement automatique."
@@ -9332,6 +9332,9 @@ msgstr ""
 
 #~ msgid "Comes with this app"
 #~ msgstr "Inclus avec cette application"
+
+#~ msgid "Compensation"
+#~ msgstr "Correction"
 
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "Copie le code QR que vous présentez à la caméra, ou le mot de passe d'un code Wi-Fi."

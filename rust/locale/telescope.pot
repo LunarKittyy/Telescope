@@ -1031,9 +1031,6 @@ msgstr ""
 msgid "Compare before and after"
 msgstr ""
 
-msgid "Compensation"
-msgstr ""
-
 msgid "Computer"
 msgstr ""
 
@@ -3648,6 +3645,9 @@ msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr ""
 
 msgid "Only needed when the status isn't Ready."
+msgstr ""
+
+msgid "Only used in Auto exposure."
 msgstr ""
 
 msgid "Only used with Auto scrolling."

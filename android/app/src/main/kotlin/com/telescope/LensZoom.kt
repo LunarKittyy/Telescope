@@ -47,7 +47,7 @@ object LensZoom {
             return ZoomRequest(lens, crop, preview = PreviewCrop(r / (lens * crop)))
         }
         return if (r <= camera.zoomRatioMax.coerceAtLeast(1f) || r <= 1.001f) ZoomRequest(r, 1f, 0.5f, 0.5f)
-        else ZoomRequest(1f, r, keep.x, keep.y)
+        else ZoomRequest(1f, r, 0.5f, 0.5f)
     }
 
     /** The lenses on the side of [current] and their stops; null when that side has no known focal lengths (an external camera). */
@@ -85,7 +85,8 @@ object LensZoom {
 
     /** Zoom as the pill shows it for [current] with [zoom] asked of it. */
     fun reading(family: Family, current: CameraEntry?, zoom: ZoomRequest): ZoomReading {
-        val shown = (family.baseOf(current) * zoom.shown).coerceIn(family.min, family.max)
+        val raw = family.baseOf(current) * zoom.shown
+        val shown = if (zoom.preview.zoom > 1.001f) raw.coerceAtLeast(family.min) else raw.coerceIn(family.min, family.max)
         return ZoomReading(shown, family.min, family.max, family.stops, family.mainMm)
     }
 

@@ -186,7 +186,7 @@ fn manual_handlers_send_controls_and_schedule_saves() {
     r.flush();
     let actions = r.actions_sent();
     assert_eq!(r.sent()[..3], [
-        json!({"action": "exposure", "iso": iso, "shutter": shutter}),
+        json!({"action": "exposure_hold"}),
         json!({"action": "exposure", "iso": 321, "shutter": shutter}),
         json!({"action": "exposure", "iso": iso, "shutter": 2_000_000}),
     ]);
@@ -1650,10 +1650,10 @@ fn manual_starts_from_the_latest_frame_readings() {
         r.clear();
         r.ui("exposure-picked", vec![json!(1)]);
         let sent = r.sent();
-        assert_eq!(sent.len(), 1);
-        assert_eq!(sent[0]["action"], "exposure");
-        assert!(close(sent[0]["iso"].as_f64().unwrap(), f64::from(iso), 0.02), "{sent:?}");
-        assert!(close(sent[0]["shutter"].as_f64().unwrap(), f64::from(shutter), 0.02), "{sent:?}");
+        assert_eq!(sent, [json!({"action": "exposure_hold"})]);
+        assert!(close(r.cam.iso.get_value(), f64::from(iso), 0.02));
+        assert!(close(r.cam.shutter.get_value(), f64::from(shutter), 0.02));
+        assert!(!r.cam.ae.enabled);
         r.clear();
         r.ui("wb-picked", vec![json!(1)]);
         assert_eq!(r.sent(), [json!({"action": "wb_hold"})]);
@@ -1661,9 +1661,9 @@ fn manual_starts_from_the_latest_frame_readings() {
         r.ui("focus-picked", vec![json!(2)]);
         let sent = r.sent();
         assert_eq!(sent.len(), 2);
-        assert_eq!(sent[0], json!({"action": "focus_mode", "value": "manual"}));
-        assert_eq!(sent[1]["action"], "focus_distance");
-        assert!(close(sent[1]["value"].as_f64().unwrap(), focus, 0.05), "{sent:?}");
+        assert_eq!(sent[0]["action"], "focus_distance");
+        assert!(close(sent[0]["value"].as_f64().unwrap(), focus, 0.05), "{sent:?}");
+        assert_eq!(sent[1], json!({"action": "focus_mode", "value": "manual"}));
     }
 }
 
@@ -1677,8 +1677,20 @@ fn readings_of_another_lens_dont_move_manuals_start() {
     r.event(polled(other));
     r.clear();
     r.ui("exposure-picked", vec![json!(1)]);
-    let exposure = r.sent().pop().unwrap();
-    assert!(close(exposure["iso"].as_f64().unwrap(), 100.0, 0.02), "{exposure}");
+    assert_eq!(r.sent(), [json!({"action": "exposure_hold"})]);
+    assert!(close(r.cam.iso.get_value(), 100.0, 0.02));
+}
+
+#[test]
+fn wb_hold_populates_desktop_kelvin_from_measured_gains() {
+    let mut r = Rig::new();
+    r.start();
+    r.state(grouped_state([0; 5], &[], json!({"wb_mode": "auto", "wb_r": 2.4, "wb_b": 1.2})));
+    r.clear();
+    r.event(polled(grouped_state([0, 1, 0, 0, 0], &["wb"], json!({"wb_mode": "hold", "wb_manual": true, "wb_r": 2.4, "wb_b": 1.2}))));
+    assert!(r.cam.manual_wb);
+    assert!(r.cam.kelvin.value > 5500, "warm gains should raise Kelvin above default 5500: {}", r.cam.kelvin.value);
+    assert_eq!(r.cam.tint.value, 0);
 }
 
 // ── A lens the phone switched while holding ──

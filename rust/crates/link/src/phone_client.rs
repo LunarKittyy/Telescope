@@ -16,7 +16,7 @@ const NON_COALESCING: &[&str] = &["camera", "notes_scroll"];
 /// Pace camera changes while the desktop crops the frames in between.
 const PACED: &[(&str, Duration)] = &[("zoom", Duration::from_millis(100))];
 /// What a phone that restarted its stream has forgotten, and gets again from resend_settings().
-const SETTINGS: &[&str] = &["auto", "iso", "shutter", "exposure", "wb_auto", "wb_gains", "wb_kelvin", "wb_hold", "ae_lock", "awb_lock", "af_lock", "ois", "focus_mode", "focus_distance", "ae_comp",
+const SETTINGS: &[&str] = &["auto", "iso", "shutter", "exposure", "exposure_hold", "wb_auto", "wb_gains", "wb_kelvin", "wb_hold", "ae_lock", "awb_lock", "af_lock", "ois", "focus_mode", "focus_distance", "ae_comp",
                             "nr_mode", "edge_mode", "black_level_lock", "jpeg_quality", "bitrate", "fps_target", "zoom", "low_light"];
 
 /// The field get_state puts in a state it read: how many sends there were when the read began.
@@ -101,8 +101,14 @@ pub fn drifted_settings(settings: &[(String, Value)], state: &Value) -> Vec<Valu
     let auto_on = truthy(Some(state_or(state, "auto", &t)));
     let mut first: Vec<Value> = Vec::new();
     // `exposure` sets both in one step: it counts when it was sent after the separate ones
-    let combined = find("exposure").filter(|_| index("exposure") > index("iso") && index("exposure") > index("shutter") && after("exposure", "auto"));
-    if let Some(exposure) = combined {
+    let combined = find("exposure").filter(|_| index("exposure") > index("iso") && index("exposure") > index("shutter") && after("exposure", "auto") && after("exposure", "exposure_hold"));
+    let exp_hold = find("exposure_hold").filter(|_| after("exposure_hold", "auto") && after("exposure_hold", "exposure") && after("exposure_hold", "iso") && after("exposure_hold", "shutter"));
+    if let Some(hold) = exp_hold {
+        let kept = !auto_on || truthy(get(state, "ae_lock"));
+        if !kept {
+            first.push(hold.clone());
+        }
+    } else if let Some(exposure) = combined {
         let kept = !auto_on && {
             let or_zero = |k: &str| get(state, k).filter(|v| truthy(Some(v))).cloned().unwrap_or(Value::from(0));
             match (py_int(Some(&or_zero("iso"))), py_int(get(exposure, "iso")), py_int(Some(&or_zero("shutter_ns"))), py_int(get(exposure, "shutter"))) {

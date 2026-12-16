@@ -19,7 +19,7 @@ pub type Revs = BTreeMap<String, u64>;
 /// The group a control action belongs to, or None for one only the computer has.
 pub fn group_of(action: &str) -> Option<&'static str> {
     Some(match action {
-        "auto" | "iso" | "shutter" | "exposure" | "ae_comp" | "meter_point" | "ae_lock" => "exposure",
+        "auto" | "iso" | "shutter" | "exposure" | "exposure_hold" | "ae_comp" | "meter_point" | "ae_lock" => "exposure",
         // A point also meters, yet the focus is what the person asked for
         "focus_mode" | "focus_distance" | "focus_point" | "af_lock" => "focus",
         "wb_auto" | "wb_gains" | "wb_kelvin" | "wb_hold" | "awb_lock" => "wb",

@@ -1449,6 +1449,15 @@ impl State {
                     self.bus.emit(event)
                 }
                 Said::Zoom(p, preview) => self.effects.push(Effect::PhoneControl { source_id: None, body: crate::view_control::zoom_body(&p, preview) }),
+                Said::Camera(id) => {
+                    self.effects.push(Effect::PhoneControl { source_id: None, body: serde_json::json!({"action": "camera", "id": id}) });
+                    if let Some(cam) = self.streams.phone_state.as_ref()
+                        .and_then(|s| s.get("cameras")).and_then(Value::as_array)
+                        .and_then(|cams| cams.iter().find(|c| c.get("id").and_then(Value::as_str) == Some(id.as_str()))).cloned()
+                    {
+                        self.bus.emit(Event::CameraSwitched { camera: cam });
+                    }
+                }
                 Said::Restep => {
                     if !self.effects.contains(&Effect::FrameStep("view".into())) {
                         self.effects.push(Effect::FrameStep("view".into()));
@@ -1851,7 +1860,7 @@ impl State {
                         self.vc.gate().note_camera(source, camera);
                     }
                     self.effects.push(Effect::SettleStream);
-                    let said = self.vc.camera_caps(&self.view, Some(camera), now_s());
+                    let said = self.vc.camera_switched(&mut self.view, camera, now_s());
                     self.apply_said(said);
                     // Another lens isn't motion
                     self.motion.reset(telescope_core::motion::LENS_SETTLE_S, now_s());

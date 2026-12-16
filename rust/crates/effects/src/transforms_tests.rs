@@ -262,7 +262,7 @@ fn loading_a_stretch_sets_the_view_once() {
     r.event(Event::StreamStopped);
     let stretched: Vec<&ViewChange> = r.host.view_changes.iter().filter(|c| c.stretch_x.is_some() || c.stretch_y.is_some()).collect();
     // Python's call has the flips, the rotation and the stretch; here it's the whole view in one call, zoom and pan too
-    let want = ViewChange { zoom: Some(1.0), pan_x: Some(0.0), pan_y: Some(0.0), flip_h: Some(false), flip_v: Some(false), rotation: Some(None), stretch_x: Some(1.25), stretch_y: Some(0.7), distortion: Some(0.0) };
+    let want = ViewChange { zoom: Some(1.0), family_zoom: None, pan_x: Some(0.0), pan_y: Some(0.0), flip_h: Some(false), flip_v: Some(false), rotation: Some(None), stretch_x: Some(1.25), stretch_y: Some(0.7), distortion: Some(0.0) };
     assert_eq!(stretched, [&want]);
 }
 
@@ -385,7 +385,7 @@ fn lens_state(active: &str) -> Value {
 
 /// What the window's view controller would say about the zoom, for a phone on a camera with a 3.7x lens.
 fn status(sent_ratio: f64, at: f64) -> ViewStatus {
-    ViewStatus { streaming: true, caps: Some(tele()), sent: Some(PhoneZoom { ratio: sent_ratio, crop: 1.0, x: 0.5, y: 0.5 }), sent_ratio_at: at, desktop_zoom: 1.0 }
+    ViewStatus { streaming: true, caps: Some(tele()), sent: Some(PhoneZoom { ratio: sent_ratio, crop: 1.0, x: 0.5, y: 0.5 }), sent_ratio_at: at, desktop_zoom: 1.0, ..Default::default() }
 }
 
 fn stream() -> StreamInfo {

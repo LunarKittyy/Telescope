@@ -1665,6 +1665,9 @@ impl Window {
         {
             let mut st = self.state.borrow_mut();
             let st = &mut *st;
+            if moved.contains(&"lens") && moved.contains(&"zoom") {
+                st.vc.phone_lens_zoomed(state);
+            }
             if moved.contains(&"zoom") {
                 if let Some((zoom, preview)) = phone_zoom_of(state) {
                     let auto = !moved.contains(&"lens") && camera.as_ref().and_then(|c| c.get("lensKind")).is_none_or(|kind| kind == "auto");
