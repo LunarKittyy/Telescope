@@ -385,7 +385,7 @@ class DialDoubleTapTest {
 
     @Test
     fun `control and white balance dial hint labels resolve to their full names`() {
-        assertEquals("Exposure compensation", EnglishStrings.get(PreviewControlsView.controlName(CameraControl.EV)))
+        assertEquals("Brightness", EnglishStrings.get(PreviewControlsView.controlName(CameraControl.EV)))
         assertEquals("ISO", EnglishStrings.get(PreviewControlsView.controlName(CameraControl.ISO)))
         assertEquals("Shutter speed", EnglishStrings.get(PreviewControlsView.controlName(CameraControl.SHUTTER)))
         assertEquals("White balance", EnglishStrings.get(PreviewControlsView.controlName(CameraControl.WB)))
