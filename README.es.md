@@ -17,7 +17,14 @@
   <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope-linux.tar.gz"><img src="docs/assets/download-linux.svg" alt="Descargar para Linux" height="56"></a>
   <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope.apk"><img src="docs/assets/download-android.svg" alt="Descargar para Android" height="56"></a>
 </p>
+<details>
+<summary>O instala Telescope con un solo comando en Linux:</summary>
 
+```bash
+curl -fsSL https://raw.githubusercontent.com/LunarKittyy/Telescope/master/tools/install.sh | bash
+```
+
+</details>
 ## Todo listo en unos dos minutos
 
 <p align="center"><img src="site/media/setup.avif" alt="La lista de pasos de la app de escritorio, un teléfono escaneando el código de vinculación y Telescope seleccionado como cámara en una videollamada" width="800"></p>
