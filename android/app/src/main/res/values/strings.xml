@@ -277,6 +277,7 @@
     <string name="preview_auto_letter">A</string>
     <!-- The two-way switch on the white balance ruler: temperature in kelvin or green/magenta tint -->
     <string name="preview_wb_kelvin">K</string>
+    <string name="preview_wb_temperature">Temperature</string>
     <string name="preview_wb_tint">Tint</string>
     <!-- The green and magenta ends of the tint ruler -->
     <string name="preview_tint_green">G</string>
