@@ -17,6 +17,16 @@
   <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope-x86_64.AppImage"><img src="docs/assets/download-linux.svg" alt="Download for Linux" height="56"></a>
   <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope.apk"><img src="docs/assets/download-android.svg" alt="Download for Android" height="56"></a>
 </p>
+<details>
+
+<summary>Or install with one command on Linux:</summary>
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/LunarKittyy/Telescope/master/tools/install.sh | bash
+```
+
+</details>
+
 
 ## Up and running in about two minutes
 
