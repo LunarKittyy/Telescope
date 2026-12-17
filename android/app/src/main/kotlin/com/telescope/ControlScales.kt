@@ -76,13 +76,13 @@ object ControlScales {
     }
 
     private fun shutter(r: ControlReading, fmt: DialFormat): RulerScale {
-        val all = SHUTTER_FRACTIONS.map { 1.0 / it } + SHUTTER_SECONDS
+        val all = SHUTTER_SECONDS.reversed() + SHUTTER_FRACTIONS.reversed().map { 1.0 / it }
         val stops = within(all, r)
         val majors = stops.indices.filter { i ->
             val s = stops[i]
             if (s < 0.35) (1.0 / s).roundToInt() in SHUTTER_FULL else s in setOf(0.5, 1.0, 2.0, 4.0, 8.0, 15.0, 30.0)
         }
-        return RulerScale(stops, majors.toSet(), fmt::shutter) { ln(it) }
+        return RulerScale(stops, majors.toSet(), fmt::shutter) { -ln(it) }
     }
 
     private fun wb(r: ControlReading, fmt: DialFormat): RulerScale {
@@ -102,20 +102,21 @@ object ControlScales {
         return RulerScale(stops, majors, fmt::tint) { it }
     }
 
-    // Near on the left, infinity on the right; spaced so the far half of the ruler isn't squeezed into a sliver
+    // Infinity on the left, near on the right; spaced so the far half of the ruler isn't squeezed into a sliver
     private fun focus(r: ControlReading, fmt: DialFormat): RulerScale {
         val near = if (r.max > 0) r.max else 10.0
         val stops = (0..FOCUS_STOPS).map { i ->
-            val p = 1.0 - i.toDouble() / FOCUS_STOPS
+            val p = i.toDouble() / FOCUS_STOPS
             near * p * p
         }
-        return RulerScale(stops, setOf(0, FOCUS_STOPS), fmt::focus) { -it }
+        return RulerScale(stops, setOf(0, FOCUS_STOPS), fmt::focus) { it }
     }
 
     // The standard stops inside the lens's range, with its own ends when they fall between two
     private fun within(all: List<Double>, r: ControlReading): List<Double> {
         val inside = all.filter { it >= r.min * 0.97 && it <= r.max * 1.03 }
-        return if (inside.size >= 2) inside else listOf(r.min, r.max)
+        if (inside.size >= 2) return inside
+        return if (all.first() > all.last()) listOf(r.max, r.min) else listOf(r.min, r.max)
     }
 }
 
@@ -148,14 +149,8 @@ class DialFormat(private val strings: Strings, private val locale: Locale) {
     }
 
     fun focus(diopters: Double): String {
-        if (diopters <= 0.01) return "∞"
-        val m = 1.0 / diopters
-        val shown = when {
-            m < 1 -> number((m * 100).roundToInt() / 100.0)
-            m < 10 -> number((m * 10).roundToInt() / 10.0)
-            else -> whole.format(m.roundToInt())
-        }
-        return strings.get(R.string.preview_metres, shown)
+        if (diopters < 0.005) return "∞"
+        return number((diopters * 100).roundToInt() / 100.0)
     }
 
     /** A zoom ratio as the pill writes it: one decimal below 10, without its × (see [zoomTimes]). */

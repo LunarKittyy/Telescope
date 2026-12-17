@@ -73,10 +73,10 @@ fn checkable_button_modes() {
 fn slider_steps_in_shown_units() {
     let lens = json!({"id": "0", "label": "Main", "current": true, "aeCompMin": -8, "aeCompMax": 8, "aeCompStep": 1.0 / 3.0});
     let mut r = Rig::new(one_lens(lens, json!({})));
-    assert_eq!(r.run("camera.compensation", json!({"op": "up", "amount": 1.0})).as_deref(), Some("Compensation: +1.00 EV"));
+    assert_eq!(r.run("camera.compensation", json!({"op": "up", "amount": 1.0})).as_deref(), Some("Brightness: +1.00 EV"));
     assert_eq!(r.cam.ae.value, 3);
     // Never less than one step
-    assert_eq!(r.run("camera.compensation", json!({"op": "down", "amount": 0.3})).as_deref(), Some("Compensation: +0.67 EV"));
+    assert_eq!(r.run("camera.compensation", json!({"op": "down", "amount": 0.3})).as_deref(), Some("Brightness: +0.67 EV"));
     assert_eq!(r.cam.ae.value, 2);
     r.run("camera.compensation", json!({"op": "up", "amount": 20}));
     assert_eq!(r.cam.ae.value, 8, "clamped to the end");
@@ -135,14 +135,14 @@ fn choice_on_exclusive_buttons_clicks_the_next() {
     let mut r = Rig::new(one_lens(lens, json!({"frame_iso": 400, "frame_shutter_ns": 10_000_000})));
     assert_eq!(r.run("camera.exposure_mode", json!({"op": "next"})).as_deref(), Some("Exposure mode: Manual"));
     assert_eq!(r.cam.exp.index, 1);
+    assert!(!r.cam.ae.enabled, "Brightness is disabled in Manual exposure");
+    assert!((r.cam.iso.get_value() - 400.0).abs() < 8.0);
+    assert!((r.cam.shutter.get_value() - 10_000_000.0).abs() < 200_000.0);
     assert_eq!(r.run("camera.exposure_mode", json!({"op": "set", "option": "Auto"})).as_deref(), Some("Exposure mode: Auto"));
     assert_eq!(r.cam.exp.index, 0);
+    assert!(r.cam.ae.enabled, "Brightness is enabled again in Auto exposure");
     let sent = r.sent();
-    assert_eq!(sent.len(), 2);
-    assert_eq!(sent[0]["action"], "exposure");
-    assert!((sent[0]["iso"].as_f64().unwrap() - 400.0).abs() < 8.0, "{sent:?}");
-    assert!((sent[0]["shutter"].as_f64().unwrap() - 10_000_000.0).abs() < 200_000.0, "{sent:?}");
-    assert_eq!(sent[1], json!({"action": "auto"}));
+    assert_eq!(sent, [json!({"action": "exposure_hold"}), json!({"action": "auto"})]);
     assert_eq!(choices(&r.action("camera.exposure_mode")), EXPOSURE_VALUES.map(String::from));
 }
 

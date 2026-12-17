@@ -1449,6 +1449,15 @@ impl State {
                     self.bus.emit(event)
                 }
                 Said::Zoom(p, preview) => self.effects.push(Effect::PhoneControl { source_id: None, body: crate::view_control::zoom_body(&p, preview) }),
+                Said::Camera(id) => {
+                    self.effects.push(Effect::PhoneControl { source_id: None, body: serde_json::json!({"action": "camera", "id": id}) });
+                    if let Some(cam) = self.streams.phone_state.as_ref()
+                        .and_then(|s| s.get("cameras")).and_then(Value::as_array)
+                        .and_then(|cams| cams.iter().find(|c| c.get("id").and_then(Value::as_str) == Some(id.as_str()))).cloned()
+                    {
+                        self.bus.emit(Event::CameraSwitched { camera: cam });
+                    }
+                }
                 Said::Restep => {
                     if !self.effects.contains(&Effect::FrameStep("view".into())) {
                         self.effects.push(Effect::FrameStep("view".into()));
@@ -1818,6 +1827,12 @@ impl State {
         loop {
             while let Some(event) = (budget > 0).then(|| self.bus.next()).flatten() {
                 budget -= 1;
+                // A ViewStatus handler can restore framing before the queued crop reaches the plugins.
+                if let Event::ViewAdopted { zoom, pan_x, pan_y } = event {
+                    if (zoom, pan_x, pan_y) != (self.view.zoom, self.view.pan_x, self.view.pan_y) {
+                        continue;
+                    }
+                }
                 if let Event::MicChanged { enabled, muted } = event {
                     self.mic = (enabled, muted);
                     self.effects.push(Effect::MicChanged);
@@ -1851,7 +1866,7 @@ impl State {
                         self.vc.gate().note_camera(source, camera);
                     }
                     self.effects.push(Effect::SettleStream);
-                    let said = self.vc.camera_caps(&self.view, Some(camera), now_s());
+                    let said = self.vc.camera_switched(&mut self.view, camera, now_s());
                     self.apply_said(said);
                     // Another lens isn't motion
                     self.motion.reset(telescope_core::motion::LENS_SETTLE_S, now_s());
@@ -2494,6 +2509,31 @@ mod tests {
         s.deliver_events();
         assert_ne!(gate.source_epoch("a"), first);
         assert_eq!(gate.source_epoch("b"), first);
+    }
+
+    #[test]
+    fn a_queued_lens_adoption_expires_when_a_plugin_restores_the_view() {
+        struct Restore;
+        impl Plugin for Restore {
+            fn info(&self) -> PluginInfo {
+                PluginInfo { name: "restore".into(), ..Default::default() }
+            }
+            fn on_event(&mut self, host: &mut dyn telescope_core::host::Host, event: &Event) {
+                if matches!(event, Event::ViewStatus { status } if status["zoom_auto"] == json!(true)) {
+                    host.set_view(telescope_core::host::ViewChange { zoom: Some(1.05), ..Default::default() });
+                }
+            }
+        }
+        let mut s = state();
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        s.register(Box::new(Restore)).unwrap();
+        s.register(Box::new(Watches(heard.clone()))).unwrap();
+        s.view.zoom = 3.8;
+        s.bus.emit(Event::ViewStatus { status: json!({"zoom_auto": true}) });
+        s.bus.emit(Event::ViewAdopted { zoom: 3.8, pan_x: 0.0, pan_y: 0.0 });
+        s.deliver_events();
+        assert_eq!(s.view.zoom, 1.05);
+        assert!(!heard.lock().unwrap().iter().any(|e| matches!(e, Event::ViewAdopted { .. })));
     }
 
     #[test]

@@ -73,11 +73,24 @@ class PhoneCameraControlsTest {
     }
 
     @Test
-    fun `the computer can't start an exposure hold`() {
-        val (target, controls, _) = make()
+    fun `the computer can start an exposure hold and meter_point does not toast`() {
+        val (target, controls, cc) = make()
         val r = controls.handleHttp(mapOf("action" to "exposure_hold"))
-        assertFalse(r.ok)
-        assertEquals(0, target.holds)
+        assertTrue(r.ok)
+        assertEquals(1, target.holds)
+        val revBefore = controls.state().revs[ControlGroup.EXPOSURE]
+        assertTrue(controls.handleHttp(mapOf("action" to "meter_point", "x" to "0.5", "y" to "0.5")).ok)
+        assertEquals(revBefore, controls.state().revs[ControlGroup.EXPOSURE])
+        // Phone zoom repackaged by the computer doesn't flip origin to COMPUTER
+        cc.setZoom(2f)
+        assertEquals(ControlOrigin.PHONE, controls.state().origin[ControlGroup.ZOOM])
+        assertTrue(controls.handleHttp(mapOf("action" to "zoom", "ratio" to "2.0", "crop" to "1.0", "x" to "0.5", "y" to "0.5")).ok)
+        assertEquals(ControlOrigin.PHONE, controls.state().origin[ControlGroup.ZOOM])
+        // Focus row shows Hold (not MF) for AF-locked lenses, and EV shows Reset when non-zero
+        val afHeld = ControlReading(auto = false, value = Double.NaN, min = 0.0, max = 0.0, manual = false)
+        assertEquals("Hold", EnglishStrings.get(PreviewControlsView.focusRowString(afHeld)))
+        val evNonZero = ControlReading(auto = false, value = 1.0, min = -2.0, max = 2.0)
+        assertEquals("Reset", EnglishStrings.get(PreviewControlsView.autoLabelString(evNonZero, CameraControl.EV)))
     }
 
     @Test
@@ -387,6 +400,28 @@ class PhoneCameraControlsTest {
         assertEquals(ZoomRequest(ratio = 2f), target.zoom)
         assertEquals(ControlOrigin.PHONE, controls.state().origin[ControlGroup.ZOOM])
         assertEquals(2f, cc.zoom().ratio)
+    }
+
+    @Test
+    fun `tapping ultrawide from neutral zoom reports both revisions`() {
+        val main = TestCameras.backFull.copy(facing = LensLabel.BACK, focalMm = 24)
+        val ultra = TestCameras.limitedWithLocks.copy(facing = LensLabel.BACK, focalMm = 16)
+        val list = listOf(main, ultra)
+        val target = FakeTarget(list, main)
+        val controls = PhoneControls(target)
+        val cc = PhoneCameraControls(controls, { list })
+        val snapshots = mutableListOf<PhoneControlState>()
+        controls.addListener { snapshots += it }
+
+        cc.setZoom(16f / 24f)
+
+        assertEquals(ultra.id, target.camera?.id)
+        assertEquals(ZoomRequest(), target.zoom)
+        val state = snapshots.single()
+        for (group in listOf(ControlGroup.LENS, ControlGroup.ZOOM)) {
+            assertEquals(1, state.revs[group])
+            assertEquals(ControlOrigin.PHONE, state.origin[group])
+        }
     }
 
     @Test

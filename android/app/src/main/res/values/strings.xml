@@ -264,7 +264,7 @@
     <string name="computer_version_different">%1$s and this phone have different app versions (%2$s and %3$s).</string>
 
     <!-- Preview's camera controls while a stream runs. Values keep their numbers; these are the words around them. -->
-    <string name="preview_ev">Exposure compensation</string>
+    <string name="preview_ev">Brightness</string>
     <string name="preview_iso">ISO</string>
     <string name="preview_shutter">Shutter speed</string>
     <string name="preview_wb">White balance</string>
@@ -287,6 +287,7 @@
     <!-- Under the A button when auto is off: set by hand, or held where it was on a lens that can't be set by hand -->
     <string name="preview_manual">Manual</string>
     <string name="preview_hold">Hold</string>
+    <string name="preview_reset">Reset</string>
     <!-- Focus in the row: automatic, point or manual -->
     <string name="preview_af">AF</string>
     <string name="preview_tap">Tap</string>
@@ -297,7 +298,6 @@
     <string name="preview_shutter_fraction">1/%1$s</string>
     <string name="preview_shutter_seconds">%1$ss</string>
     <string name="preview_kelvin">%1$sK</string>
-    <string name="preview_metres">%1$s m</string>
     <string name="preview_zoom_times">%1$s×</string>
     <!-- A lens's 35 mm focal length on the zoom arc -->
     <string name="preview_zoom_mm">%1$d mm</string>

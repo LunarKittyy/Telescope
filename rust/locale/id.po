@@ -1032,9 +1032,6 @@ msgstr "Bandingkan"
 msgid "Compare before and after"
 msgstr "Bandingkan sebelum dan sesudah"
 
-msgid "Compensation"
-msgstr "Kompensasi"
-
 msgid "Computer"
 msgstr "Komputer"
 
@@ -3642,6 +3639,9 @@ msgstr "Hanya ponsel yang dapat menonaktifkan kameranya dan tetap streaming mikr
 
 msgid "Only needed when the status isn't Ready."
 msgstr "Hanya diperlukan saat statusnya bukan Siap."
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "Hanya digunakan dengan pengguliran Otomatis."
@@ -9306,6 +9306,9 @@ msgstr ""
 
 #~ msgid "Comes with this app"
 #~ msgstr "Bawaan aplikasi ini"
+
+#~ msgid "Compensation"
+#~ msgstr "Kompensasi"
 
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "Menyalin kode QR yang Anda arahkan ke kamera, atau kata sandi dari kode Wi-Fi."

@@ -284,7 +284,7 @@ class PreviewControlsView(
             ruler.scale = fresh
             ruler.show(r.value, animate = false)
         }
-        ruler.startLabel = if (c == CameraControl.FOCUS) context.getString(R.string.preview_near) else null
+        ruler.endLabel = if (c == CameraControl.FOCUS) context.getString(R.string.preview_near) else null
         ruler.edgeStartLabel = if (tintActive) context.getString(R.string.preview_tint_green) else null
         ruler.edgeEndLabel = if (tintActive) context.getString(R.string.preview_tint_magenta) else null
         ruler.resetValue = dialResetValue(c, wbDial)
@@ -298,7 +298,8 @@ class PreviewControlsView(
         }
         ruler.show(r.value, animate = true)
         auto.on = r.auto
-        auto.label = context.getString(autoLabelString(r))
+        auto.isEnabled = r.canHold || !r.auto
+        auto.label = context.getString(autoLabelString(r, c))
     }
 
     // --- Taps
@@ -342,7 +343,9 @@ class PreviewControlsView(
     private fun autoTapped() {
         val c = open ?: return
         val src = controls ?: return
-        src.setAuto(c, !src.reading(c).auto)
+        val r = src.reading(c)
+        if (!r.canHold && r.auto) return
+        src.setAuto(c, !r.auto)
     }
 
     private fun closeRuler() {
@@ -575,7 +578,7 @@ class PreviewControlsView(
         val rs = rulerShown.value.coerceIn(0f, 1f)
         val arcs = arcShown.value.coerceIn(0f, 1f)
         val row = 1f - arcs
-        auto.alpha = rs * row
+        auto.alpha = rs * row * (if (auto.isEnabled) 1f else DISABLED_ALPHA)
         ruler.alpha = rs * row
         auto.translationX = autoGlide.value
         ruler.translationX = rulerGlide.value
@@ -737,11 +740,13 @@ class PreviewControlsView(
         internal fun focusRowString(r: ControlReading): Int = when {
             r.auto -> R.string.preview_af
             r.point -> R.string.preview_tap
+            !r.manual -> R.string.preview_hold
             else -> R.string.preview_mf
         }
 
-        internal fun autoLabelString(r: ControlReading): Int = when {
+        internal fun autoLabelString(r: ControlReading, control: CameraControl? = null): Int = when {
             r.auto -> R.string.preview_auto
+            control == CameraControl.EV -> R.string.preview_reset
             r.point -> R.string.preview_tap
             !r.manual -> R.string.preview_hold
             else -> R.string.preview_manual

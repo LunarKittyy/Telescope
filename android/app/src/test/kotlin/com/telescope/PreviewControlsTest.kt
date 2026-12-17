@@ -173,8 +173,8 @@ class ControlScalesTest {
         assertEquals("+150", dial.tint(150.0))
         assertEquals("-150", dial.tint(-150.0))
         assertEquals("∞", dial.focus(0.0))
-        assertEquals("0.8 m", dial.focus(1.25))
-        assertEquals("0.35 m", dial.focus(1 / 0.35))
+        assertEquals("1.25", dial.focus(1.25))
+        assertEquals("2.86", dial.focus(1 / 0.35))
         assertEquals("1.3", dial.zoom(1.31f))
         assertEquals("0.6", dial.zoom(0.6f))
         assertEquals("10", dial.zoom(10f))
@@ -186,7 +186,7 @@ class ControlScalesTest {
         val german = DialFormat(EnglishStrings, Locale.GERMANY)
         assertEquals("+0,3", german.ev(1.0 / 3))
         assertEquals("1,5s", german.shutter(1.5))
-        assertEquals("0,35 m", german.focus(1 / 0.35))
+        assertEquals("2,86", german.focus(1 / 0.35))
         assertEquals("1,3×", german.zoomTimes(1.31f))
         // Arabic digits: the unit text stays, the number is the language's own
         assertEquals("٤٠٠", DialFormat(EnglishStrings, Locale.forLanguageTag("ar-EG")).iso(400.0))
@@ -201,7 +201,8 @@ class ControlScalesTest {
         assertEquals(19, iso.stops.size)
         val shutter = ControlScales.of(CameraControl.SHUTTER, ControlReading(true, 0.02, 1.0 / 8000, 1.0 / 15), dial)
         assertTrue(shutter.stops.any { kotlin.math.abs(it - 1.0 / 50) < 1e-9 })
-        assertEquals(1.0 / 15, shutter.stops.last(), 1e-9)
+        assertEquals(1.0 / 15, shutter.stops.first(), 1e-9)
+        assertEquals(1.0 / 8000, shutter.stops.last(), 1e-9)
     }
 
     @Test
@@ -212,10 +213,10 @@ class ControlScalesTest {
         val between = iso.position(450.0)
         assertTrue(between > at400 && between < at400 + 1)
         assertEquals(0f, iso.position(10.0))
-        // Focus runs near to far: more diopters sit further left
+        // Focus runs infinity to near: more diopters sit further right
         val focus = ControlScales.of(CameraControl.FOCUS, ControlReading(true, 1.0, 0.0, 10.0), dial)
-        assertTrue(focus.position(5.0) < focus.position(0.5))
-        assertEquals(focus.last.toFloat(), focus.position(0.0))
+        assertTrue(focus.position(5.0) > focus.position(0.5))
+        assertEquals(0f, focus.position(0.0))
         // Tint runs -150 to +150 in single-unit steps with 0 in the middle as a major tick.
         val tint = ControlScales.tint(ControlReading(true, 0.0, -150.0, 150.0), dial)
         assertEquals(-150.0, tint.stops.first())
@@ -384,7 +385,7 @@ class DialDoubleTapTest {
 
     @Test
     fun `control and white balance dial hint labels resolve to their full names`() {
-        assertEquals("Exposure compensation", EnglishStrings.get(PreviewControlsView.controlName(CameraControl.EV)))
+        assertEquals("Brightness", EnglishStrings.get(PreviewControlsView.controlName(CameraControl.EV)))
         assertEquals("ISO", EnglishStrings.get(PreviewControlsView.controlName(CameraControl.ISO)))
         assertEquals("Shutter speed", EnglishStrings.get(PreviewControlsView.controlName(CameraControl.SHUTTER)))
         assertEquals("White balance", EnglishStrings.get(PreviewControlsView.controlName(CameraControl.WB)))

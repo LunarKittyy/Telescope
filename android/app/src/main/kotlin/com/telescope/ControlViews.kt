@@ -305,8 +305,8 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
         set(v) { if (field != v) { field = v; invalidate() } }
     var textAngle = 0f
         set(v) { if (field != v) { field = v; invalidate() } }
-    /** Names the first stop instead of its value ("Near" on focus). */
-    var startLabel: String? = null
+    /** Names the last stop instead of its value ("Near" on focus). */
+    var endLabel: String? = null
         set(v) { if (field != v) { field = v; invalidate() } }
     // Fixed labels at the low and high ends of the dial ("G" and "M" on tint).
     var edgeStartLabel: String? = null
@@ -397,7 +397,7 @@ internal class RulerView(context: Context, private val ink: Ink) : View(context)
     }
 
     private fun nameAt(s: RulerScale, i: Int): String =
-        if (i == 0 && startLabel != null) startLabel!! else s.format(s.stops[i])
+        if (i == s.last && endLabel != null) endLabel!! else s.format(s.stops[i])
 
     override fun onDraw(canvas: Canvas) {
         val s = scale ?: return

@@ -1032,9 +1032,6 @@ msgstr "So sánh"
 msgid "Compare before and after"
 msgstr "So sánh trước và sau"
 
-msgid "Compensation"
-msgstr "Bù sáng"
-
 msgid "Computer"
 msgstr "Máy tính"
 
@@ -3642,6 +3639,9 @@ msgstr "Chỉ điện thoại mới có thể tắt camera và tiếp tục truy
 
 msgid "Only needed when the status isn't Ready."
 msgstr "Chỉ cần thiết khi trạng thái không phải là Sẵn sàng."
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "Chỉ dùng khi cuộn Tự động."
@@ -9306,6 +9306,9 @@ msgstr ""
 
 #~ msgid "Comes with this app"
 #~ msgstr "Đi kèm ứng dụng này"
+
+#~ msgid "Compensation"
+#~ msgstr "Bù sáng"
 
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "Sao chép mã QR bạn đưa lên trước camera hoặc mật khẩu từ mã Wi-Fi."

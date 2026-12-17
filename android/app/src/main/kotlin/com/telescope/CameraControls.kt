@@ -22,6 +22,7 @@ data class ControlReading(
     val enabled: Boolean = true,
     val step: Double = 0.0,
     val point: Boolean = false,
+    val canHold: Boolean = true,
 )
 
 /** A lens stop on the zoom pill: [zoom] relative to the main lens (1), its 35 mm [mm] (0 if not known). */

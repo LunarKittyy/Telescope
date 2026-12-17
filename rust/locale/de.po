@@ -1033,9 +1033,6 @@ msgstr "Vergleichen"
 msgid "Compare before and after"
 msgstr "Vorher und Nachher vergleichen"
 
-msgid "Compensation"
-msgstr "Korrektur"
-
 msgid "Computer"
 msgstr "Computer"
 
@@ -3651,6 +3648,9 @@ msgstr "Nur ein Smartphone kann seine Kamera ausschalten und das Mikrofon weiter
 
 msgid "Only needed when the status isn't Ready."
 msgstr "Nur nötig, wenn der Status nicht Bereit ist."
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "Wird nur beim automatischen Scrollen verwendet."
@@ -9332,6 +9332,9 @@ msgstr ""
 
 #~ msgid "Comes with this app"
 #~ msgstr "In dieser App enthalten"
+
+#~ msgid "Compensation"
+#~ msgstr "Korrektur"
 
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "Kopiert vor die Kamera gehaltene QR-Codes oder das Passwort eines WLAN-Codes."

@@ -1034,9 +1034,6 @@ msgstr "Сравнение"
 msgid "Compare before and after"
 msgstr "Сравнить до и после"
 
-msgid "Compensation"
-msgstr "Экспокоррекция"
-
 msgid "Computer"
 msgstr "Компьютер"
 
@@ -3660,6 +3657,9 @@ msgstr "Только телефон может выключить камеру �
 
 msgid "Only needed when the status isn't Ready."
 msgstr "Нужно только тогда, когда статус не «Готово»."
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "Используется только при автопрокрутке."
@@ -9358,6 +9358,9 @@ msgstr ""
 
 #~ msgid "Comes with this app"
 #~ msgstr "Поставляется с этим приложением"
+
+#~ msgid "Compensation"
+#~ msgstr "Экспокоррекция"
 
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "Копирует QR-код, поднесенный к камере, или пароль из кода сети Wi-Fi."

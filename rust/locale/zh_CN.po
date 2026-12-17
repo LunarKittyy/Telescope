@@ -1032,9 +1032,6 @@ msgstr "对比"
 msgid "Compare before and after"
 msgstr "调色前后对比"
 
-msgid "Compensation"
-msgstr "曝光补偿"
-
 msgid "Computer"
 msgstr "电脑"
 
@@ -3642,6 +3639,9 @@ msgstr "只有手机才能在关闭相机的同时继续串流麦克风。"
 
 msgid "Only needed when the status isn't Ready."
 msgstr "仅在状态不是“就绪”时需要。"
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "仅在自动滚动时生效。"
@@ -9306,6 +9306,9 @@ msgstr ""
 
 #~ msgid "Comes with this app"
 #~ msgstr "此应用自带"
+
+#~ msgid "Compensation"
+#~ msgstr "曝光补偿"
 
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "复制向相机展示的二维码内容，或提取 Wi-Fi 二维码中的密码。"

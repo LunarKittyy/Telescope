@@ -99,6 +99,16 @@ fn signed(v: i64) -> String {
     format!("{v:+}")
 }
 
+/// Inverse of PhoneControls.kelvinToRggb: estimates Kelvin from measured white balance red/blue gains.
+fn wb_estimate_kelvin(red: f64, blue: f64) -> Option<i64> {
+    if !red.is_finite() || !blue.is_finite() || red <= 0.0 || blue <= 0.0 {
+        return None;
+    }
+    let t = ((red / blue).ln() / 2.0_f64.ln() / 2.0).clamp(-1.0, 1.0);
+    let k = (5500.0 * (1.0 + t)).clamp(2000.0, 10000.0);
+    Some((k / 100.0).round() as i64 * 100)
+}
+
 /// Python's truthiness, for the flags a config or the phone's state holds.
 fn truthy(v: &Value) -> bool {
     match v {
@@ -756,6 +766,7 @@ impl CameraControl {
 
     fn set_exp(&mut self, manual: bool) {
         self.exp.index = usize::from(manual);
+        self.ae.enabled = !manual && self.ae.min != self.ae.max;
     }
 
     fn set_wb_mode(&mut self, manual: bool) {
@@ -876,8 +887,8 @@ impl CameraControl {
         }
         self.send(json!({"action": "ois", "value": if self.ois.checked { "1" } else { "0" }}));
         if self.manual_focus {
-            self.send(json!({"action": "focus_mode", "value": "manual"}));
             self.send(json!({"action": "focus_distance", "value": self.slider_to_diopters(self.focus_slider.value)}));
+            self.send(json!({"action": "focus_mode", "value": "manual"}));
         } else {
             self.send(json!({"action": "focus_mode", "value": "continuous"}));
         }
@@ -914,7 +925,7 @@ impl CameraControl {
 
     /// Whether a phone's state has a different exposure (automatic or manual, ISO, shutter) from the one the card last loaded.
     fn exposure_moved(&self, state: &Value) -> bool {
-        let exposure = |s: &Value| [s.get("auto"), s.get("iso"), s.get("shutter_ns")].map(|v| v.cloned());
+        let exposure = |s: &Value| [s.get("auto"), s.get("iso"), s.get("shutter_ns"), s.get("ae_lock")].map(|v| v.cloned());
         self.last_state.as_ref().is_some_and(|last| exposure(last) != exposure(state))
     }
 
@@ -994,17 +1005,35 @@ impl CameraControl {
     }
 
     fn show_wb(&mut self, view: &CameraControlView, state: &Value) {
+        let entering_hold = self.wb.index == 0;
         self.set_wb_mode(view.manual_wb || view.awb_lock);
         self.set_manual_wb_widgets(view.manual_wb);
-        if state.get("wb_mode").and_then(Value::as_str) == Some("kelvin") {
-            if let Some(k) = state.get("wb_kelvin").and_then(Value::as_f64) {
-                self.kelvin.set(k.round() as i64);
-                self.kelvin_text = format!("{} K", self.kelvin.value);
+        match state.get("wb_mode").and_then(Value::as_str) {
+            Some("kelvin") => {
+                if let Some(k) = state.get("wb_kelvin").and_then(Value::as_f64) {
+                    self.kelvin.set(k.round() as i64);
+                    self.kelvin_text = format!("{} K", self.kelvin.value);
+                }
+                if let Some(t) = state.get("wb_tint").and_then(Value::as_f64) {
+                    self.tint.set(t.round() as i64);
+                    self.tint_text = signed(self.tint.value);
+                }
             }
-            if let Some(t) = state.get("wb_tint").and_then(Value::as_f64) {
-                self.tint.set(t.round() as i64);
-                self.tint_text = signed(self.tint.value);
-            }
+            Some("hold") if entering_hold => self.estimate_wb_from(state),
+            _ if view.awb_lock && entering_hold => self.estimate_wb_from(state),
+            _ => {}
+        }
+    }
+
+    /// Estimate the Kelvin slider from the phone's measured white balance gains (inverse of PhoneControls.kelvinToRggb).
+    fn estimate_wb_from(&mut self, state: &Value) {
+        let Some(r) = state.get("wb_r").and_then(Value::as_f64) else { return };
+        let Some(b) = state.get("wb_b").and_then(Value::as_f64) else { return };
+        if let Some(k) = wb_estimate_kelvin(r, b) {
+            self.kelvin.set(k);
+            self.kelvin_text = format!("{} K", self.kelvin.value);
+            self.tint.set(0);
+            self.tint_text = signed(0);
         }
     }
 
@@ -1083,6 +1112,7 @@ impl CameraControl {
         self.shutter.set_range(get_f64(cam, "shutterMinNs", 100_000.0), get_f64(cam, "shutterMaxNs", 1_000_000_000.0));
         self.ae_step = ae_step;
         self.ae.set_range(ae_range.0, ae_range.1); // signals blocked
+        self.ae.enabled = self.exp.index == 0 && self.ae.min != self.ae.max;
         self.update_cam_info(cam);
         self.update_camera_caps(Caps::of(cam));
         self.update_hold_caps(cam);
@@ -1202,7 +1232,7 @@ impl CameraControl {
             self.send(json!({"action": "ae_lock", "value": if manual { "1" } else { "0" }}));
         } else if manual {
             self.start_from_frame();
-            self.send(self.exposure_body(None, None));
+            self.send(json!({"action": "exposure_hold"}));
         } else {
             self.send(json!({"action": "auto"}));
         }
@@ -1263,7 +1293,10 @@ impl CameraControl {
         if self.hold_wb {
             self.send(json!({"action": "awb_lock", "value": if manual { "1" } else { "0" }}));
         } else if manual {
-            // Frozen where auto has it; the temperature and tint take over when one of them is moved
+            // Frozen where auto has it; populate the sliders from the measured gains so moving Tint won't snap Kelvin to a stale value
+            if let Some(state) = self.last_state.clone() {
+                self.estimate_wb_from(&state);
+            }
             self.send(json!({"action": "wb_hold"}));
         } else {
             self.send(json!({"action": "wb_auto"}));
@@ -1366,8 +1399,8 @@ impl CameraControl {
             if let Some(d) = self.last_state.as_ref().and_then(|s| s.get("lens_focus")).and_then(Value::as_f64).filter(|d| *d >= 0.0) {
                 self.set_focus_slider_value(d.min(self.focus_max_diopters));
             }
-            self.send(json!({"action": "focus_mode", "value": "manual"}));
             self.send(json!({"action": "focus_distance", "value": self.slider_to_diopters(self.focus_slider.value)}));
+            self.send(json!({"action": "focus_mode", "value": "manual"}));
         } else {
             self.send(json!({"action": "focus_mode", "value": "continuous"}));
         }
@@ -1384,6 +1417,9 @@ impl CameraControl {
     }
 
     fn on_ae_comp_changed(&mut self, steps: i64) {
+        if !self.ae.enabled {
+            return;
+        }
         self.ae_text = ev_text(steps, self.ae_step);
         self.send(json!({"action": "ae_comp", "value": steps}));
         self.out.saves += 1;
@@ -1585,7 +1621,7 @@ impl CameraControl {
             "exposure-mode": self.exp.index,
             "exposure-disabled": self.exp.enabled.iter().map(|e| !e).collect::<Vec<_>>(),
             "show-manual-exposure": self.manual_exp,
-            "exposure-hold": self.hold_exp,
+            "exposure-hold": self.hold_exp || (self.exp.index == 1 && !self.manual_exp),
             "wb-hold": self.hold_wb,
             "focus-hold": self.hold_focus,
             "iso-enabled": self.iso.enabled,
@@ -1617,6 +1653,7 @@ impl CameraControl {
             "reset-shown": self.reset_shown(),
         });
         // Apart from the rest: json! gives up on one this long
+        props["ae-enabled"] = json!(self.ae.enabled);
         props["lens-columns"] = json!(lens_columns(self.lenses.cameras.len()));
         for (key, row) in [("iso", &self.iso), ("shutter", &self.shutter)] {
             let stops = dial_stops(row.shutter, row.v_min, row.v_max);
@@ -1805,7 +1842,7 @@ impl CameraControl {
                 }
                 let target = actions::slider_target(params, self.ae.value, self.ae_step, self.ae.min, self.ae.max, Some(0))?;
                 self.set_ae(target, false);
-                Some(actions::slider_text(&tr("Compensation"), &self.ae_text))
+                Some(actions::slider_text(&tr("Brightness"), &self.ae_text))
             }
             "camera.temperature" => {
                 if !self.ready(self.manual_wb, self.kelvin.enabled) {
@@ -1928,6 +1965,20 @@ impl Plugin for CameraControl {
             // A poll that finds a control group the phone changed itself brings the card up to date for that group. So does one that finds the
             // exposure other than the card has it (3D's Match set it), unless it may have been taken before the person's own latest edit: it would
             // put the card back to what they just moved away from. Polls that find nothing new leave the card alone.
+            Event::CameraSwitched { camera } => {
+                let id = camera.get("id").and_then(Value::as_str);
+                if id.is_some() && id != self.lens_id.as_deref() {
+                    if let Some(id) = id {
+                        self.lens_id = Some(id.to_string());
+                        self.lenses.select_id(id);
+                    }
+                    let range = |k: &str, d: i64| camera.get(k).and_then(Value::as_f64).map_or(d, |v| v as i64);
+                    self.set_lens_ranges(camera, get_f64(camera, "aeCompStep", 0.167), (range("aeCompMin", -8), range("aeCompMax", 8)));
+                    self.set_point_available(is_true(camera, "supportsFocusPoint"), Some(is_true(camera, "supportsMeterPoint")));
+                } else {
+                    return;
+                }
+            }
             Event::PhonePolled { shown: true, state, .. } => {
                 if !self.polled(host, state) {
                     return;
@@ -1936,6 +1987,11 @@ impl Plugin for CameraControl {
             Event::PhoneControlRefused { shown: true, action, .. } if action == "wb_hold" && self.manual_wb && !self.hold_wb => {
                 self.set_wb_mode(false);
                 self.set_manual_wb_widgets(false);
+                self.out.saves += 1;
+            }
+            Event::PhoneControlRefused { shown: true, action, .. } if action == "exposure_hold" && self.manual_exp && !self.hold_exp => {
+                self.set_exp(false);
+                self.set_manual_exp_widgets(false);
                 self.out.saves += 1;
             }
             Event::TimerFired { owner, token } if owner == "camera_control" && token == REPOLL => {
@@ -2111,7 +2167,7 @@ impl Plugin for CameraControl {
             actions::choice_action("camera.exposure_mode", &tr("Exposure mode"), &g, "", &two),
             actions::log_slider_action(&iso, self.iso.get_value()),
             actions::log_slider_action(&shutter, self.shutter.get_value() * 1e-6),
-            slider("camera.compensation", &tr("Compensation"), &search("exposure ev brightness"), self.ae.min as f64 * s,
+            slider("camera.compensation", &tr("Brightness"), &search("exposure ev brightness compensation"), self.ae.min as f64 * s,
                    self.ae.max as f64 * s, 1.0, ev_decimals(s), " EV", true, self.ae.value as f64 * s),
             actions::choice_action("camera.wb_mode", &tr("White balance mode"), &g, "wb", &two),
             slider("camera.temperature", &tr("Temperature"), &search("white balance wb kelvin"), WB_MIN_K as f64, WB_MAX_K as f64, 100.0,

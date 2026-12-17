@@ -1,4 +1,4 @@
-<!-- covers: rust/Cargo.toml android/app/src/main/AndroidManifest.xml rust/crates/*/src/lib.rs rust/windows/virtualcamera rust/crates/core/src/config.rs rust/crates/link/src/feeds.rs rust/crates/link/src/net.rs rust/crates/link/src/plugin.rs rust/crates/media/src/mjpeg.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/wincam.rs rust/crates/shell/src/window.rs rust/crates/shell/src/worker.rs rust/crates/ui-kit/ui/theme.slint; checked: 88de924b5 -->
+<!-- covers: rust/Cargo.toml android/app/src/main/AndroidManifest.xml rust/crates/*/src/lib.rs rust/windows/virtualcamera rust/crates/core/src/config.rs rust/crates/link/src/feeds.rs rust/crates/link/src/net.rs rust/crates/link/src/plugin.rs rust/crates/media/src/mjpeg.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/wincam.rs rust/crates/shell/src/window.rs rust/crates/shell/src/worker.rs rust/crates/ui-kit/ui/theme.slint; checked: 532e11545 -->
 # Architecture
 
 How Telescope fits together, for contributors. The wire format is in [protocol.md](protocol.md) and the desktop's crates and plugin rules in [rust/ARCHITECTURE.md](../../rust/ARCHITECTURE.md).
@@ -82,7 +82,7 @@ A second responder, `SessionServer` on port 7480, runs independently so the desk
 
 `SessionServer` remains up while any of four owners holds it (refcounted in `SessionEndpoint`): `MainActivity` is on screen, `CameraStreamService` is running, `WaitingService` is running because **Wait for my computer** is on, or a stream stopped less than 6 seconds ago. With **Wait for my computer** off (the default) a backgrounded idle app can't be told to open the camera, which is also what makes the start legal, as Android 12 and newer blocks starting a camera foreground service from the background. `WaitingService` is the opt-in exception. It owns the port, opens neither camera nor mic and starts `CameraStreamService` as a plain service running under it.
 
-`CameraStreamService` stops itself after 60 seconds with no authorised request and no viewer, to avoid a crashed desktop leaving the camera running. The desktop polls `/v1/state` every 15 seconds while streaming. The phone app has no pickers, only Stop, Local only and the preview.
+`CameraStreamService` stops itself after 60 seconds with no authorised request and no viewer, to avoid a crashed desktop leaving the camera running. While streaming, Preview lets the phone operator adjust exposure, white balance, focus, zoom and lens locally through `PhoneControls`; each control group carries a revision and origin, and the desktop keeps a `/v1/changes` long poll open (alongside the 15-second `/v1/state` poll) to adopt phone edits live without overwriting saved desktop settings.
 
 The app also enumerates the **physical sub-cameras** of logical multi-camera groups (`CameraCharacteristics.physicalCameraIds`, API 28+), since many phones hide their wide, main and telephoto sensors behind one logical back camera.
 

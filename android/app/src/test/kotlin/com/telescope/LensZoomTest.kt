@@ -75,7 +75,7 @@ class LensZoomTest {
     }
 
     @Test
-    fun `lenses with no zoom of their own crop past their reach and keep the crop's place`() {
+    fun `lenses with no zoom of their own crop past their reach and centre the pan`() {
         val separate = listOf(entry("0", 24, cropMax = 4f), entry("2", 13), entry("3", 72, cropMax = 4f))
         val family = LensZoom.family(separate, separate[0])!!
 
@@ -83,8 +83,8 @@ class LensZoomTest {
         assertEquals("3", plan.camera.id)
         assertEquals(1f, plan.zoom.ratio)
         assertEquals(5f / 3f, plan.zoom.crop, 1e-5f)
-        assertEquals(0.3f, plan.zoom.x)
-        assertEquals(0.6f, plan.zoom.y)
+        assertEquals(0.5f, plan.zoom.x)
+        assertEquals(0.5f, plan.zoom.y)
         // Back inside the lens's own picture the crop goes
         assertEquals(0.5f, LensZoom.plan(family, 3f, ZoomRequest(1f, 1f, 0.3f, 0.6f)).zoom.x)
     }
@@ -121,7 +121,7 @@ class LensZoomTest {
             val past = LensZoom.plan(family, c[3], ZoomRequest(1f, 1f, 0.2f, 0.9f)).zoom
             assertEquals(c[4], past.ratio, 1e-5f, "case $n")
             assertEquals(c[5], past.crop, 1e-5f, "case $n")
-            if (c[5] > 1f) assertEquals(0.2f, past.x, "the crop keeps its place")
+            if (c[5] > 1f) assertEquals(0.5f, past.x, "phone zoom always centres the pan")
             for (z in listOf(1f, 2f, 4f, 5f, 5.5f, 8f, 10f)) {
                 val plan = LensZoom.plan(family, z).zoom
                 assertEquals(true, plan.ratio == 1f || plan.crop == 1f, "case $n: $z gave $plan")

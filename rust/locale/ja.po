@@ -1032,9 +1032,6 @@ msgstr "比較"
 msgid "Compare before and after"
 msgstr "適用前後を比較"
 
-msgid "Compensation"
-msgstr "露出補正"
-
 msgid "Computer"
 msgstr "コンピューター"
 
@@ -3642,6 +3639,9 @@ msgstr "カメラをオフにしてマイクのみのストリーミングを継
 
 msgid "Only needed when the status isn't Ready."
 msgstr "ステータスが「準備完了」でない場合にのみ必要です。"
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "自動スクロール時のみ使用されます。"
@@ -9306,6 +9306,9 @@ msgstr ""
 
 #~ msgid "Comes with this app"
 #~ msgstr "このアプリに付属"
+
+#~ msgid "Compensation"
+#~ msgstr "露出補正"
 
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "カメラにかざしたQRコードの内容や、Wi-Fi接続用コードのパスワードをコピーします。"

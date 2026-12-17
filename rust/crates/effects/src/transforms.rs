@@ -154,10 +154,12 @@ pub struct TransformsPlugin {
     status: ViewStatus,
     /// What moves zoom and pan instead of this card ("" = nobody).
     taken_by: String,
-    /// The zoom (steps, zoom) and the pan (x, y, steps) the person set, while what the card shows is the phone's own: that is what gets saved.
-    /// Each stays until the person moves that one.
-    person_zoom: Option<(i32, f64)>,
+    /// The user's zoom and whether it is on the family scale, kept while showing the phone's zoom.
+    person_zoom: Option<(f64, bool)>,
+    /// The user's pan (x, y, steps), kept while showing the phone's pan.
     person_pan: Option<(f64, f64, [i32; 2])>,
+    /// Saved Auto zoom waiting for the phone's lens range.
+    deferred_family_zoom: Option<f64>,
     /// The tooltip's first line: where the zoom happens (from the last split).
     zoom_where: String,
     /// The lens a multi-lens camera streams from right now, as the lens picker names it.
@@ -214,6 +216,7 @@ impl TransformsPlugin {
             status: ViewStatus::default(),
             taken_by: String::new(),
             person_zoom: None,
+            deferred_family_zoom: None,
             person_pan: None,
             zoom_where: String::new(),
             live_lens: String::new(),
@@ -258,8 +261,42 @@ impl TransformsPlugin {
         (self.flip_h, self.flip_v)
     }
 
+    fn zoom_base(&self) -> f64 {
+        self.status.zoom_base.max(0.1)
+    }
+
+    fn zoom_min_steps(&self) -> i32 {
+        (self.status.zoom_min.max(0.1) * 100.0).round() as i32
+    }
+
+    fn zoom_default_steps(&self) -> i32 {
+        if self.status.zoom_auto { 100 } else { (self.zoom_base() * 100.0).round() as i32 }
+    }
+
+    fn zoom_max_steps_effective(&self) -> i32 {
+        self.max_zoom_steps.max(self.zoom_min_steps()).max((self.zoom_base() * 200.0).ceil() as i32).min(3000)
+    }
+
+    fn local_zoom(&self) -> f64 {
+        (self.zoom / self.zoom_base()).max(1.0)
+    }
+
+    fn config_zoom(&self) -> (f64, bool) {
+        if let Some(zoom) = self.deferred_family_zoom {
+            (zoom, true)
+        } else if self.status.zoom_auto {
+            (self.zoom, true)
+        } else {
+            (self.local_zoom(), false)
+        }
+    }
+
+    fn display_zoom(&self, zoom: f64, family: bool) -> f64 {
+        if family { zoom } else { zoom * self.zoom_base() }
+    }
+
     fn geometry(&self) -> Geometry {
-        Geometry { zoom: self.zoom, pan_x: self.pan_x, pan_y: self.pan_y, flip_h: self.flip_h, flip_v: self.flip_v, rotation: self.view_rotation(),
+        Geometry { zoom: self.local_zoom(), pan_x: self.pan_x, pan_y: self.pan_y, flip_h: self.flip_h, flip_v: self.flip_v, rotation: self.view_rotation(),
                    stretch_x: self.stretch_x, stretch_y: self.stretch_y, distortion: self.distortion() }
     }
 
@@ -273,14 +310,15 @@ impl TransformsPlugin {
     }
 
     fn pan_active(&self) -> bool {
-        self.free() && self.zoom > 1.0
+        self.free() && self.local_zoom() > 1.001
     }
 
     // ── What goes to the window ───────────────────────────────────────
 
     fn manual_view(&self) -> ViewChange {
         ViewChange {
-            zoom: Some(self.zoom as f32),
+            zoom: Some(self.local_zoom() as f32),
+            family_zoom: self.status.zoom_auto.then_some(self.zoom as f32),
             pan_x: Some(self.pan_x as f32),
             pan_y: Some(self.pan_y as f32),
             flip_h: Some(self.flip_h),
@@ -296,7 +334,11 @@ impl TransformsPlugin {
         if self.pending_view {
             self.pending_view = false;
             // Unchanged widgets don't fire, so the window's view hears all of it here, once
-            host.set_view(self.manual_view());
+            let mut change = self.manual_view();
+            if !self.status.streaming {
+                change.family_zoom = self.deferred_family_zoom.map(|zoom| zoom as f32);
+            }
+            host.set_view(change);
             self.show_all(host);
         }
     }
@@ -326,7 +368,7 @@ impl TransformsPlugin {
     fn lens(&self) -> (&'static str, String) {
         let streaming = self.stream.is_some() && self.status.streaming;
         let settled = now_s() - self.status.sent_ratio_at >= LENS_SETTLE_S;
-        lens_note(self.zoom, self.status.sent.map_or(1.0, |s| s.ratio), self.status.caps.as_ref().filter(|_| streaming),
+        lens_note(self.local_zoom(), self.status.sent.map_or(1.0, |s| s.ratio), self.status.caps.as_ref().filter(|_| streaming),
                   if streaming { &self.live_lens } else { "" }, &self.default_lens, &self.tele_lens, settled)
     }
 
@@ -334,7 +376,10 @@ impl TransformsPlugin {
         let (level, note) = self.lens();
         json!({
             "zoom": self.zoom_steps as f64 / 100.0,
-            "zoom-max": self.max_zoom_steps as f64 / 100.0,
+            "zoom-min": self.zoom_min_steps() as f64 / 100.0,
+            "zoom-default": self.zoom_default_steps() as f64 / 100.0,
+            "local-zoom": self.local_zoom(),
+            "zoom-max": self.zoom_max_steps_effective() as f64 / 100.0,
             "zoom-marks": self.snaps.iter().map(|s| *s as f64 / 100.0).collect::<Vec<_>>(),
             "zoom-free": self.free(),
             "zoom-text": self.zoom_text(),
@@ -492,21 +537,22 @@ impl TransformsPlugin {
         self.set_auto_turn(host, 0);
     }
 
-    /// The zoom slider moved to this many hundredths (the slider holds it between 1x and Max zoom).
+    /// The zoom slider moved to this many hundredths on the family scale.
     fn on_zoom_changed(&mut self, host: &mut dyn Host, steps: i32) {
         self.zoom_to(host, steps, false);
     }
 
     /// The zoom moved; `with_pan` when the pan was set along with it (a scroll keeps the point under the mouse).
     fn zoom_to(&mut self, host: &mut dyn Host, steps: i32, with_pan: bool) {
-        let steps = steps.clamp(100, self.max_zoom_steps.max(100));
+        let steps = steps.clamp(self.zoom_min_steps(), self.zoom_max_steps_effective());
         self.zoom_steps = steps;
         self.zoom = steps as f64 / 100.0;
-        if self.zoom <= 1.0 {
+        let flat = self.local_zoom() <= 1.001;
+        if flat {
             self.pan_x = 0.0;
             self.pan_y = 0.0;
         }
-        self.framing_changed(host, false, true, with_pan || self.zoom <= 1.0);
+        self.framing_changed(host, false, true, with_pan || flat);
     }
 
     fn on_stretch_changed(&mut self, host: &mut dyn Host) {
@@ -543,7 +589,8 @@ impl TransformsPlugin {
 
     /// The map's crop was moved so its middle is at (cx, cy) of the frame: the pan that puts the window there.
     fn on_map_moved(&mut self, host: &mut dyn Host, cx: f64, cy: f64) {
-        self.on_pan_pad(host, pan_for(cx, self.zoom), pan_for(cy, self.zoom));
+        let lz = self.local_zoom();
+        self.on_pan_pad(host, pan_for(cx, lz), pan_for(cy, lz));
     }
 
     /// Zoom or pan changed (`zoom` and `pan` say which the person moved): the sliders follow and the window's view moves (the phone hears,
@@ -551,6 +598,7 @@ impl TransformsPlugin {
     fn framing_changed(&mut self, host: &mut dyn Host, keep_raw: bool, zoom: bool, pan: bool) {
         if zoom {
             self.person_zoom = None;
+            self.deferred_family_zoom = None;
         }
         if pan {
             self.person_pan = None;
@@ -560,7 +608,13 @@ impl TransformsPlugin {
             self.raw_pan = None;
         }
         self.follow_pan();
-        host.set_view(ViewChange { zoom: Some(self.zoom as f32), pan_x: Some(self.pan_x as f32), pan_y: Some(self.pan_y as f32), ..Default::default() });
+        host.set_view(ViewChange {
+            zoom: Some(self.local_zoom() as f32),
+            family_zoom: self.status.zoom_auto.then_some(self.zoom as f32),
+            pan_x: Some(self.pan_x as f32),
+            pan_y: Some(self.pan_y as f32),
+            ..Default::default()
+        });
         self.show_all_framing(host);
         host.schedule_save();
     }
@@ -572,14 +626,15 @@ impl TransformsPlugin {
 
     fn reset_all(&mut self, host: &mut dyn Host) {
         self.person_zoom = None;
+        self.deferred_family_zoom = None;
         self.person_pan = None;
         self.flip_h = false;
         self.flip_v = false;
         self.rotation = None;
         self.auto_rotate = AUTO_ROTATE_DEFAULT;
         self.auto_turn = self.wanted_turn();
-        self.zoom_steps = 100;
-        self.zoom = 1.0;
+        self.zoom_steps = self.zoom_default_steps();
+        self.zoom = self.zoom_steps as f64 / 100.0;
         self.pan_x = 0.0;
         self.pan_y = 0.0;
         self.pan_steps = [0, 0];
@@ -595,7 +650,8 @@ impl TransformsPlugin {
 
     /// The preview was dragged by (du, dv) of the frame as shown: the picture follows the mouse.
     fn view_dragged(&mut self, host: &mut dyn Host, du: f64, dv: f64) {
-        if self.zoom <= 1.0 || !self.taken_by.is_empty() {
+        let lz = self.local_zoom();
+        if lz <= 1.001 || !self.taken_by.is_empty() {
             return;
         }
         // Where the drag alone would put the pan; what's shown sticks at the centre near it (PAN_SNAP), and dragging on
@@ -604,10 +660,10 @@ impl TransformsPlugin {
         let g = Geometry { pan_x: raw_x, pan_y: raw_y, ..self.geometry() };
         let (x0, y0) = shown_to_view(0.5, 0.5, &g);
         let (x1, y1) = shown_to_view(0.5 + du, 0.5 + dv, &g);
-        let raw_x = pan_for(window_centre(self.zoom, raw_x) - (x1 - x0), self.zoom);
-        let raw_y = pan_for(window_centre(self.zoom, raw_y) - (y1 - y0), self.zoom);
+        let raw_x = pan_for(window_centre(lz, raw_x) - (x1 - x0), lz);
+        let raw_y = pan_for(window_centre(lz, raw_y) - (y1 - y0), lz);
         // a pan of 1, in frames as shown
-        let off_centre = (self.zoom - 1.0) / 2.0;
+        let off_centre = (lz - 1.0) / 2.0;
         self.pan_x = if raw_x.abs() * off_centre <= PAN_SNAP { 0.0 } else { raw_x };
         self.pan_y = if raw_y.abs() * off_centre <= PAN_SNAP { 0.0 } else { raw_y };
         self.framing_changed(host, true, false, true);
@@ -624,7 +680,9 @@ impl TransformsPlugin {
             // moved some other way since the last scroll
             self.wheel_zoom = old as f64 / 100.0;
         }
-        let target = (self.wheel_zoom * factor).max(1.0).min(self.max_zoom_steps as f64 / 100.0);
+        let min_z = self.zoom_min_steps() as f64 / 100.0;
+        let max_z = self.zoom_max_steps_effective() as f64 / 100.0;
+        let target = (self.wheel_zoom * factor).clamp(min_z, max_z);
         let rounded = (target * 100.0).round_ties_even() as i32;
         let new = zoom_detent(old, rounded, &self.snaps);
         self.wheel_zoom = if new != rounded { new as f64 / 100.0 } else { target };
@@ -633,26 +691,65 @@ impl TransformsPlugin {
         }
         // Where the point sits inside the window stays the same, so it stays under the mouse.
         let (px, py) = shown_to_view(u, v, &self.geometry());
-        let ((x0, w), (y0, h)) = (window(self.zoom, self.pan_x), window(self.zoom, self.pan_y));
-        let zoom = new as f64 / 100.0;
-        let size = 1.0 / zoom;
-        self.pan_x = pan_for(px - (px - x0) / w * size + size / 2.0, zoom);
-        self.pan_y = pan_for(py - (py - y0) / h * size + size / 2.0, zoom);
+        let old_lz = self.local_zoom();
+        let ((x0, w), (y0, h)) = (window(old_lz, self.pan_x), window(old_lz, self.pan_y));
+        let new_lz = (new as f64 / 100.0 / self.zoom_base()).max(1.0);
+        let size = 1.0 / new_lz;
+        self.pan_x = pan_for(px - (px - x0) / w * size + size / 2.0, new_lz);
+        self.pan_y = pan_for(py - (py - y0) / h * size + size / 2.0, new_lz);
         // the zoom path does the rest, with the pan set above
         self.zoom_to(host, new, true);
     }
 
     fn view_status(&mut self, host: &mut dyn Host, status: &Value) {
         let status: ViewStatus = serde_json::from_value(status.clone()).unwrap_or_default();
+        if !status.streaming && self.status.zoom_auto {
+            let (zoom, family) = self.person_zoom.unwrap_or_else(|| self.config_zoom());
+            if family {
+                self.deferred_family_zoom = Some(zoom);
+            }
+        }
         let old = std::mem::replace(&mut self.status, status.clone());
-        if status.caps != old.caps {
-            if status.caps.is_some() {
+        let restore = if status.zoom_auto { self.deferred_family_zoom.take() } else { None };
+        let scale_changed = (status.zoom_base - old.zoom_base).abs() > 1e-4
+            || (status.zoom_min - old.zoom_min).abs() > 1e-4
+            || status.zoom_auto != old.zoom_auto;
+        if status.caps != old.caps || status.zoom_stops != old.zoom_stops {
+            if status.caps != old.caps && status.caps.is_some() {
                 // another camera: its lenses are learnt afresh
                 self.default_lens.clear();
                 self.tele_lens.clear();
             }
             // Dragging sticks to them: a lens's own ratio is the sharpest view it has.
-            self.snaps = status.caps.as_ref().map(|c| c.lens_zooms.iter().map(|z| lens_step(*z)).collect()).unwrap_or_default();
+            let stops = if !status.zoom_stops.is_empty() {
+                status.zoom_stops.as_slice()
+            } else {
+                status.caps.as_ref().map_or(&[][..], |c| c.lens_zooms.as_slice())
+            };
+            self.snaps = stops.iter().map(|z| lens_step(*z)).collect();
+        }
+        if scale_changed || restore.is_some() {
+            let old_base = old.zoom_base.max(0.1);
+            let new_base = status.zoom_base.max(0.1);
+            let rescaled = if let Some(zoom) = restore {
+                (zoom * 100.0).round() as i32
+            } else if !status.zoom_auto && (new_base - old_base).abs() > 1e-4 {
+                ((self.zoom / old_base) * new_base * 100.0).round() as i32
+            } else {
+                self.zoom_steps
+            };
+            self.zoom_steps = rescaled.clamp(self.zoom_min_steps(), self.zoom_max_steps_effective());
+            self.zoom = self.zoom_steps as f64 / 100.0;
+            if restore.is_some() {
+                self.person_zoom = None;
+                if let Some((x, y, steps)) = self.person_pan.take() {
+                    (self.pan_x, self.pan_y, self.pan_steps) = (x, y, steps);
+                }
+                self.raw_pan = None;
+                host.set_view(self.manual_view());
+            }
+            host.refresh_actions();
+            self.show_all_framing(host);
         }
         if status.sent_ratio_at != old.sent_ratio_at {
             // Checks the dot again once a new ratio had time to take, in case no phone state comes in between
@@ -674,11 +771,13 @@ impl TransformsPlugin {
 
     /// The phone was zoomed on the phone: the card shows where the framing is now, and what gets saved stays what the person set.
     fn view_adopted(&mut self, host: &mut dyn Host, zoom: f64, pan_x: f64, pan_y: f64) {
-        self.person_zoom.get_or_insert((self.zoom_steps, self.zoom));
+        let saved_zoom = self.config_zoom();
+        self.person_zoom.get_or_insert(saved_zoom);
         self.person_pan.get_or_insert((self.pan_x, self.pan_y, self.pan_steps));
-        self.zoom_steps = ((zoom * 100.0).round() as i32).clamp(100, self.max_zoom_steps.max(100));
+        let display = zoom * self.zoom_base();
+        self.zoom_steps = ((display * 100.0).round() as i32).clamp(self.zoom_min_steps(), self.zoom_max_steps_effective());
         self.zoom = self.zoom_steps as f64 / 100.0;
-        (self.pan_x, self.pan_y) = if self.zoom > 1.0 { (pan_x, pan_y) } else { (0.0, 0.0) };
+        (self.pan_x, self.pan_y) = if zoom > 1.001 { (pan_x, pan_y) } else { (0.0, 0.0) };
         self.raw_pan = None;
         self.follow_pan();
         self.show_all_framing(host);
@@ -730,12 +829,11 @@ impl Plugin for TransformsPlugin {
         }
         match event {
             Event::MaxZoomChanged { max_zoom } => {
-                // a zoom past it is clamped, through the zoom handler
                 self.max_zoom_steps = max_zoom * 100;
                 // the Zoom action's range moves with it
                 host.refresh_actions();
-                if self.zoom_steps > self.max_zoom_steps {
-                    self.on_zoom_changed(host, self.max_zoom_steps);
+                if self.deferred_family_zoom.is_none() && self.zoom_steps > self.zoom_max_steps_effective() {
+                    self.on_zoom_changed(host, self.zoom_max_steps_effective());
                 } else {
                     self.show(host, &self.zoom_props());
                 }
@@ -820,7 +918,8 @@ impl Plugin for TransformsPlugin {
         let width_label = tr("Width");
         let height_label = tr("Height");
         let lens_label = tr("Lens correction");
-        let max = self.max_zoom_steps as f64 / 100.0;
+        let min = self.zoom_min_steps() as f64 / 100.0;
+        let max = self.zoom_max_steps_effective() as f64 / 100.0;
         let slider = |id: &str, label: &str, keywords: &str, min: f64, max: f64, step: f64, decimals: usize, suffix: &str, current: f64| {
             let spec = SliderSpec { id, label, group: &group, keywords, minimum: min, maximum: max, step, decimals, suffix, has_default: true };
             actions::slider_action(&spec, current)
@@ -829,7 +928,7 @@ impl Plugin for TransformsPlugin {
             actions::toggle_action("transforms.flip_horizontal", &tr("Flip horizontal"), &group, &search("mirror"), &[]),
             actions::toggle_action("transforms.flip_vertical", &tr("Flip vertical"), &group, &search("mirror upside down"), &[]),
             actions::choice_action("transforms.rotation", &tr("Rotation"), &group, &search("rotate turn"), &rotation_options),
-            slider("transforms.zoom", &zoom_label, &search("crop framing"), 1.0, max, 0.25, 2, "\u{d7}", self.zoom_steps as f64 / 100.0),
+            slider("transforms.zoom", &zoom_label, &search("crop framing"), min, max, 0.25, 2, "\u{d7}", self.zoom_steps as f64 / 100.0),
             slider("transforms.pan_x", &pan_x_label, &search("framing move"), -100.0, 100.0, 10.0, 0, "%", self.pan_steps[0] as f64 * 0.5),
             slider("transforms.pan_y", &pan_y_label, &search("framing move"), -100.0, 100.0, 10.0, 0, "%", self.pan_steps[1] as f64 * 0.5),
             slider("transforms.stretch_x", &width_label, &search("stretch squish aspect wide"), 50.0, 200.0, 10.0, 0, "%", self.stretch_steps[0] as f64),
@@ -867,7 +966,7 @@ impl Plugin for TransformsPlugin {
                 if !self.free() {
                     return None;
                 }
-                let target = actions::slider_target(params, self.zoom_steps as i64, 0.01, 100, self.max_zoom_steps as i64, Some(100))?;
+                let target = actions::slider_target(params, self.zoom_steps as i64, 0.01, self.zoom_min_steps() as i64, self.zoom_max_steps_effective() as i64, Some(self.zoom_default_steps() as i64))?;
                 self.on_zoom_changed(host, target as i32);
                 Some(actions::slider_text(&tr("Zoom"), &self.zoom_text()))
             }
@@ -957,13 +1056,15 @@ impl Plugin for TransformsPlugin {
         // The framing the phone made on its own was that stream's: the person's own is back
         let (zoom, pan) = (self.person_zoom.take(), self.person_pan.take());
         if zoom.is_some() || pan.is_some() {
-            if let Some((steps, zoom)) = zoom {
-                (self.zoom_steps, self.zoom) = (steps, zoom);
+            if let Some((zoom, family)) = zoom {
+                let display = self.display_zoom(zoom, family);
+                self.zoom_steps = ((display * 100.0).round() as i32).clamp(self.zoom_min_steps(), self.zoom_max_steps_effective());
+                self.zoom = self.zoom_steps as f64 / 100.0;
             }
             if let Some((pan_x, pan_y, pan_steps)) = pan {
                 (self.pan_x, self.pan_y, self.pan_steps) = (pan_x, pan_y, pan_steps);
             }
-            if self.zoom <= 1.0 {
+            if self.local_zoom() <= 1.001 {
                 (self.pan_x, self.pan_y, self.pan_steps) = (0.0, 0.0, [0, 0]);
             }
             host.set_view(self.manual_view());
@@ -1005,7 +1106,7 @@ impl Plugin for TransformsPlugin {
             SettingSpec::switch("flip_v", "Turns the picture upside down by mirroring top to bottom", false),
             SettingSpec::choice("rotation", "Turns the picture a quarter or half turn", &turns, "None"),
             SettingSpec::choice("auto_rotate", "Turns the picture when the phone is turned", &auto, AUTO_ROTATES[AUTO_ROTATE_DEFAULT]),
-            SettingSpec::number("zoom", "How far in the view is (the phone's own zoom may hold it lower)", 1.0, 30.0, 2, 1.0).unit("times"),
+            SettingSpec::number("zoom", "How far in the view is (the phone's own zoom may hold it lower)", 0.1, 30.0, 2, 1.0).unit("times"),
             SettingSpec::number("pan_x", "Moves the zoomed view left (-1) or right (1)", -1.0, 1.0, 3, 0.0),
             SettingSpec::number("pan_y", "Moves the zoomed view up (-1) or down (1)", -1.0, 1.0, 3, 0.0),
             SettingSpec::number("stretch_x", "Makes the picture wider or narrower", 0.5, 2.0, 2, 1.0).unit("1 is unchanged"),
@@ -1015,20 +1116,23 @@ impl Plugin for TransformsPlugin {
     }
 
     fn get_config(&self) -> Value {
-        let zoom_steps = self.person_zoom.map_or(self.zoom_steps, |(steps, _)| steps);
+        let (zoom, family) = self.person_zoom.unwrap_or_else(|| self.config_zoom());
         let (pan_x, pan_y) = self.person_pan.map_or((self.pan_x, self.pan_y), |(x, y, _)| (x, y));
         let stretch = self.stretch_steps;
         let mut cfg = json!({
             "flip_h": self.flip_h,
             "flip_v": self.flip_v,
             "rotation": view::rotation_name(self.rotation),
-            "zoom": zoom_steps as f64 / 100.0,
+            "zoom": (zoom * 100.0).round() / 100.0,
             // finer than the sliders: dragging the preview sets it directly
             "pan_x": pan_x,
             "pan_y": pan_y,
             "stretch_x": stretch[0] as f64 / 100.0,
             "stretch_y": stretch[1] as f64 / 100.0,
         });
+        if family {
+            cfg["zoom_auto"] = json!(true);
+        }
         if self.auto_rotate != AUTO_ROTATE_DEFAULT {
             cfg["auto_rotate"] = json!(AUTO_ROTATES[self.auto_rotate]);
         }
@@ -1058,17 +1162,15 @@ impl Plugin for TransformsPlugin {
         }
         self.auto_rotate = cfg.get("auto_rotate").and_then(Value::as_str).and_then(|n| AUTO_ROTATES.iter().position(|a| *a == n)).unwrap_or(AUTO_ROTATE_DEFAULT);
         self.auto_turn = self.wanted_turn();
-        // the slider holds it to Max zoom
-        let zoom = number_of(cfg.get("zoom"), 1.0, 1.0, 30.0);
-        self.zoom_steps = ((zoom * 100.0).round_ties_even() as i32).clamp(100, self.max_zoom_steps.max(100));
+        let family = cfg.get("zoom_auto").and_then(Value::as_bool).unwrap_or(false);
+        let zoom = number_of(cfg.get("zoom"), 1.0, if family { 0.1 } else { 1.0 }, 30.0);
+        self.deferred_family_zoom = (family && !self.status.zoom_auto).then_some(zoom);
+        let display = self.display_zoom(zoom, family);
+        self.zoom_steps = ((display * 100.0).round_ties_even() as i32).clamp(self.zoom_min_steps(), self.zoom_max_steps_effective());
         self.zoom = self.zoom_steps as f64 / 100.0;
-        let pan_active = zoom > 1.0;
+        let pan_active = family || self.local_zoom() > 1.001;
         self.pan_x = if pan_active { number_of(cfg.get("pan_x"), 0.0, -1.0, 1.0) } else { 0.0 };
         self.pan_y = if pan_active { number_of(cfg.get("pan_y"), 0.0, -1.0, 1.0) } else { 0.0 };
-        if self.zoom <= 1.0 {
-            self.pan_x = 0.0;
-            self.pan_y = 0.0;
-        }
         self.raw_pan = None;
         self.follow_pan();
         let (lo, hi) = (STRETCH_RANGE.0 as f64 / 100.0, STRETCH_RANGE.1 as f64 / 100.0);

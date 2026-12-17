@@ -56,6 +56,7 @@ export component CameraCard inherits Card {
     in property <int> ae-min: -8;
     in property <int> ae-max: 8;
     in property <string> ae-text: "0.0 EV";
+    in property <bool> ae-enabled: true;
     in property <int> wb-mode;
     in property <[bool]> wb-disabled: [false, false];
     in property <bool> show-manual-wb;
@@ -240,15 +241,15 @@ export component CameraCard inherits Card {
     RailRow {
         icon: Icons.sun;
         label: @tr("Brightness");
-        tip-detail: @tr("Make the picture brighter or darker than the phone's automatic exposure.");
+        tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than the phone's automatic exposure.") : @tr("Only used in Auto exposure.");
         hue: root.hue;
-        enabled: active;
+        enabled: active && ae-enabled;
         changed: ae-comp != 0;
         Slider {
             shortcut: "camera.compensation";
             label: @tr("Brightness");
             hue: root.hue;
-            enabled: active;
+            enabled: active && ae-enabled;
             minimum: ae-min;
             maximum: ae-max;
             step: 1;
@@ -258,7 +259,7 @@ export component CameraCard inherits Card {
             has-default: true;
             default-value: 0;
             tip: @tr("Brightness");
-            tip-detail: @tr("Make the picture brighter or darker than the phone's automatic exposure.");
+            tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than the phone's automatic exposure.") : @tr("Only used in Auto exposure.");
             moved(v) => { ae-moved(v); }
             typed(text) => { ae-typed(text); }
         }

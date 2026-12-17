@@ -67,6 +67,9 @@ export component TransformsCard inherits Card {
     // 0 off, 1 flip upside down, 2 any way
     in property <int> auto-rotate: 1;
     in property <float> zoom: 1;
+    in property <float> zoom-min: 1;
+    in property <float> zoom-default: 1;
+    in property <float> local-zoom: 1;
     in property <float> zoom-max: 10;
     in property <[float]> zoom-marks;
     in property <bool> zoom-free: true;
@@ -112,7 +115,7 @@ export component TransformsCard inherits Card {
     in property <string> reset-help;
     has-reset: true;
     reset-detail: reset-help;
-    reset-lit: flips[0] || flips[1] || rotation != 0 || auto-rotate != 1 || zoom != 1 || pan-x != 0 || pan-y != 0 || stretch-x != 100 || stretch-y != 100 || distortion != 0;
+    reset-lit: flips[0] || flips[1] || rotation != 0 || auto-rotate != 1 || zoom != zoom-default || pan-x != 0 || pan-y != 0 || stretch-x != 100 || stretch-y != 100 || distortion != 0;
     reset-label: @tr("Reset");
     reset-shortcut: "transforms.reset";
     reset => { root.reset-clicked(); }
@@ -198,7 +201,7 @@ export component TransformsCard inherits Card {
         label: @tr("Zoom");
         hue: root.hue;
         enabled: zoom-free && active;
-        changed: zoom != 1;
+        changed: zoom != zoom-default;
         HorizontalLayout {
             spacing: Theme.gap;
             Rectangle {
@@ -215,13 +218,13 @@ export component TransformsCard inherits Card {
                     tip-detail: root.zoom-tip;
                     shortcut: "transforms.zoom";
                     setting: "transforms.zoom";
-                    minimum: 1;
+                    minimum: zoom-min;
                     maximum: zoom-max;
                     step: 0.01;
                     value: zoom;
                     marks: zoom-marks;
                     has-default: true;
-                    default-value: 1;
+                    default-value: zoom-default;
                     moved(v) => { root.zoom-moved(v); }
                 }
             }
@@ -263,7 +266,7 @@ export component TransformsCard inherits Card {
         enabled: active && pan-enabled;
         changed: pan-x != 0 || pan-y != 0;
         ZoomMap {
-            zoom: root.zoom;
+            zoom: root.local-zoom;
             pan-x: root.pan-x;
             pan-y: root.pan-y;
             enabled: active && pan-enabled;

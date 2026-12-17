@@ -1032,9 +1032,6 @@ msgstr "비교"
 msgid "Compare before and after"
 msgstr "적용 전후 비교"
 
-msgid "Compensation"
-msgstr "보정"
-
 msgid "Computer"
 msgstr "컴퓨터"
 
@@ -3642,6 +3639,9 @@ msgstr "휴대폰만 카메라를 끄고 마이크를 계속 스트리밍할 수
 
 msgid "Only needed when the status isn't Ready."
 msgstr "상태가 준비됨이 아닐 때만 필요해요."
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "자동 스크롤에서만 사용돼요."
@@ -9306,6 +9306,9 @@ msgstr ""
 
 #~ msgid "Comes with this app"
 #~ msgstr "이 앱에 기본 포함됨"
+
+#~ msgid "Compensation"
+#~ msgstr "보정"
 
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "카메라에 비춘 QR 코드나 Wi-Fi 코드의 비밀번호를 복사해요."
