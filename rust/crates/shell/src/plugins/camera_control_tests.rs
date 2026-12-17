@@ -831,7 +831,7 @@ fn preset(r: &mut Rig, cfg: Value) {
 fn camera_saves_the_lens_and_applying_switches_it_before_sending_settings() {
     let mut r = Rig::new();
     r.start();
-    r.state(json!({"cameras": cams(), "auto": true}));
+    r.state(json!({"cameras": cams(), "auto": true, "wb_mode": "auto"}));
     assert_eq!(r.cam.get_config()["lens"], Value::Null, "the lens the phone came on with isn't the person's pick");
     r.ui("lens-picked", vec![json!(0)]);
     assert_eq!(r.cam.get_config()["lens"], "0");
@@ -1756,4 +1756,30 @@ fn reset_leaves_the_saved_lens_alone_when_the_phone_is_on_another() {
     r.flush();
     assert_eq!(r.cam.get_config()["lens"], "wide", "the lens the person picked is still the saved one");
     assert!(!r.sent().iter().any(|b| b["action"] == "camera"), "and the phone isn't switched back");
+}
+
+// ── A phone from before the 5.3 controls ──
+/// What a 5.2.1 phone's state looks like: no `revs`, no `wb_mode`.
+fn old_phone_state() -> Value {
+    json!({"cameras": phone_cam(), "auto": true, "ois": true, "nr_mode": 1})
+}
+
+#[test]
+fn an_older_phone_gets_iso_shutter_and_wb_gains_for_manual() {
+    let mut r = Rig::new();
+    r.start();
+    r.state(old_phone_state());
+    r.clear();
+    r.ui("exposure-picked", vec![json!(1)]);
+    r.ui("wb-picked", vec![json!(1)]);
+    r.cam.on_iso_changed(321.9);
+    r.cam.on_wb_changed(6200);
+    r.flush();
+    let actions = r.actions_sent();
+    for new in ["exposure_hold", "exposure", "wb_hold", "wb_kelvin"] {
+        assert!(!actions.iter().any(|a| a == new), "{new} sent to an older phone: {actions:?}");
+    }
+    for old in ["iso", "shutter", "wb_gains"] {
+        assert!(actions.iter().any(|a| a == old), "{old} not sent: {actions:?}");
+    }
 }

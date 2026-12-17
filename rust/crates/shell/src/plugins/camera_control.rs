@@ -662,6 +662,8 @@ pub struct CameraControl {
     last_edit: Option<std::time::Instant>,
     /// The revisions the phone's last state showed, to tell what it changed itself since: None before the stream's first state.
     revs: Option<Revs>,
+    /// The phone's state came with neither revisions nor a white balance mode: a phone from before `exposure`, `exposure_hold`, `wb_hold` and `wb_kelvin`.
+    older_phone: bool,
     /// What the person set (and what is saved), as the card's settings. What the phone shows live is on the card too but isn't this.
     person: Value,
     /// The card's settings as of the last look, so what changed since is told apart: the person's edits join `person`, the phone's don't.
@@ -736,6 +738,7 @@ impl CameraControl {
             out: Outbox::default(),
             last_edit: None,
             revs: None,
+            older_phone: false,
             person: Value::Null,
             live: Value::Null,
         };
@@ -876,7 +879,7 @@ impl CameraControl {
     /// Re-applies what the card holds to the phone (a new stream doesn't know the saved settings).
     fn push_settings_to_phone(&mut self) {
         if self.manual_exp {
-            self.send(self.exposure_body(None, None));
+            self.send_exposure(None, None);
         } else {
             self.send(json!({"action": "auto"}));
         }
@@ -905,6 +908,7 @@ impl CameraControl {
     fn leave_stream(&mut self) {
         self.last_state = None;
         self.revs = None;
+        self.older_phone = false;
         self.stream = None;
         self.session = None;
         self.set_point_available(false, Some(false));
@@ -982,6 +986,7 @@ impl CameraControl {
     /// The revisions of a state, as what later polls are told apart from.
     fn take_in_groups(&mut self, state: &Value) {
         let revs = revs_of(state);
+        self.older_phone = revs.is_empty() && state.get("wb_mode").is_none() && state.get("cameras").is_some();
         self.revs = (!revs.is_empty()).then_some(revs);
     }
 
@@ -1232,7 +1237,11 @@ impl CameraControl {
             self.send(json!({"action": "ae_lock", "value": if manual { "1" } else { "0" }}));
         } else if manual {
             self.start_from_frame();
-            self.send(json!({"action": "exposure_hold"}));
+            if self.older_phone {
+                self.send_exposure(None, None);
+            } else {
+                self.send(json!({"action": "exposure_hold"}));
+            }
         } else {
             self.send(json!({"action": "auto"}));
         }
@@ -1265,26 +1274,37 @@ impl CameraControl {
 
     fn on_iso_changed(&mut self, val: f64) {
         if self.manual_exp {
-            self.send(self.exposure_body(Some(val as i64), None));
+            self.send_exposure(Some(val as i64), None);
         }
         self.out.saves += 1;
     }
 
     fn on_shutter_changed(&mut self, val: f64) {
         if self.manual_exp {
-            self.send(self.exposure_body(None, Some(val as i64)));
+            self.send_exposure(None, Some(val as i64));
         }
         self.out.saves += 1;
     }
 
-    /// Manual white balance goes to the phone as a temperature and tint: it works out the gains for its own sensor.
+    /// Manual white balance goes to a phone as a temperature and tint (it works out the gains for its sensor), to an older one as gains.
     fn send_wb_gains(&mut self) {
-        self.send(json!({"action": "wb_kelvin", "kelvin": self.kelvin.value, "tint": self.tint.value}));
+        if self.older_phone {
+            let (r, ge, go, b) = kelvin_to_rggb(self.kelvin.value as f64, self.tint.value as f64);
+            self.send(json!({"action": "wb_gains", "r": r, "ge": ge, "go": go, "b": b}));
+        } else {
+            self.send(json!({"action": "wb_kelvin", "kelvin": self.kelvin.value, "tint": self.tint.value}));
+        }
     }
 
-    /// Manual exposure goes in one step, so the phone never runs one half of it with the other half from before.
-    fn exposure_body(&self, iso: Option<i64>, shutter: Option<i64>) -> Value {
-        json!({"action": "exposure", "iso": iso.unwrap_or(self.iso.get_value() as i64), "shutter": shutter.unwrap_or(self.shutter.get_value() as i64)})
+    /// An older phone takes ISO and shutter one at a time, as the 5.2 desktop sent them.
+    fn send_exposure(&mut self, iso: Option<i64>, shutter: Option<i64>) {
+        let (iso, shutter) = (iso.unwrap_or(self.iso.get_value() as i64), shutter.unwrap_or(self.shutter.get_value() as i64));
+        if self.older_phone {
+            self.send(json!({"action": "iso", "value": iso}));
+            self.send(json!({"action": "shutter", "value": shutter}));
+        } else {
+            self.send(json!({"action": "exposure", "iso": iso, "shutter": shutter}));
+        }
     }
 
     fn on_wb_mode(&mut self) {
@@ -1297,7 +1317,11 @@ impl CameraControl {
             if let Some(state) = self.last_state.clone() {
                 self.estimate_wb_from(&state);
             }
-            self.send(json!({"action": "wb_hold"}));
+            if self.older_phone {
+                self.send_wb_gains();
+            } else {
+                self.send(json!({"action": "wb_hold"}));
+            }
         } else {
             self.send(json!({"action": "wb_auto"}));
         }
