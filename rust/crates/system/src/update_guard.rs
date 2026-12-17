@@ -537,9 +537,39 @@ extern "C" fn on_terminate(signal: libc::c_int) {
     let fd = TERMINATE_PIPE.load(std::sync::atomic::Ordering::SeqCst);
     // SAFETY: write is async-signal-safe and this is one byte from a local; errno is kept for the code the signal interrupted
     unsafe {
-        let saved = *libc::__errno_location();
+        let saved = *errno_location();
         libc::write(fd, (&byte as *const u8).cast(), 1);
-        *libc::__errno_location() = saved;
+        *errno_location() = saved;
+    }
+}
+
+/// Where this thread's errno lives (macOS calls it __error).
+#[cfg(all(unix, not(target_os = "macos")))]
+unsafe fn errno_location() -> *mut libc::c_int {
+    unsafe { libc::__errno_location() }
+}
+
+#[cfg(target_os = "macos")]
+unsafe fn errno_location() -> *mut libc::c_int {
+    unsafe { libc::__error() }
+}
+
+/// A pipe whose ends don't leak into the programs this one starts (macOS has no pipe2, so the flag is set after).
+#[cfg(unix)]
+fn cloexec_pipe(ends: &mut [libc::c_int; 2]) -> bool {
+    #[cfg(not(target_os = "macos"))]
+    // SAFETY: room for the two descriptors
+    return unsafe { libc::pipe2(ends.as_mut_ptr(), libc::O_CLOEXEC) } == 0;
+    #[cfg(target_os = "macos")]
+    // SAFETY: room for the two descriptors, and fcntl only touches ones pipe just made
+    unsafe {
+        if libc::pipe(ends.as_mut_ptr()) != 0 {
+            return false;
+        }
+        for fd in *ends {
+            libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC);
+        }
+        true
     }
 }
 
@@ -554,8 +584,7 @@ pub fn confirm_on_terminate(directory: PathBuf) {
 #[cfg(unix)]
 pub fn confirm_on_terminate_as(directory: PathBuf, build: i64) {
     let mut ends = [0; 2];
-    // SAFETY: room for the two descriptors
-    if unsafe { libc::pipe2(ends.as_mut_ptr(), libc::O_CLOEXEC) } != 0 {
+    if !cloexec_pipe(&mut ends) {
         return;
     }
     TERMINATE_PIPE.store(ends[1], std::sync::atomic::Ordering::SeqCst);

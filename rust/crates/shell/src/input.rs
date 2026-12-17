@@ -109,6 +109,11 @@ pub(crate) fn button_down(_window: &slint::Window) -> Option<bool> {
     Some(down(VK_LBUTTON.0 as i32) || down(VK_RBUTTON.0 as i32))
 }
 
+#[cfg(target_os = "macos")]
+pub(crate) fn button_down(_window: &slint::Window) -> Option<bool> {
+    None
+}
+
 #[cfg(all(unix, not(target_os = "macos")))]
 pub(crate) fn button_down(window: &slint::Window) -> Option<bool> {
     use slint::winit_030::winit::raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
