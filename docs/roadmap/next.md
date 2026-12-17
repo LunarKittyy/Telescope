@@ -5,7 +5,6 @@ The next release follows 5.2.1. Ticked here means merged and not released yet. E
 - [x] [Camera controls on the phone](#camera-controls-on-the-phone)
 - [x] [A Linux install command](#a-linux-install-command)
 - [ ] [Stills as raw YUV](#stills-as-raw-yuv)
-- [ ] [ARM64](#arm64)
 - [ ] [Doing the picture work on the GPU](#doing-the-picture-work-on-the-gpu)
 - [ ] [Cameras from other apps](#cameras-from-other-apps)
 
@@ -20,19 +19,6 @@ The README has a one-line command (`tools/install.sh`) that asks whether to inst
 ## Stills as raw YUV
 
 The camera probe is out in the phone's developer settings. It writes a report of what the phone's camera supports (long exposures, burst rates, full-size YUV). The report decides whether a burst of stills could go as raw YUV rather than JPEG, with no compression and nothing to decode. That is a protocol change and gets its own design first. Nothing is built yet.
-
-## ARM64
-
-Not decided. Releases are x86_64 only for now. ARM Linux machines (a Raspberry Pi, Asahi on a Mac, ARM laptops) can't run Telescope. Windows on ARM laptops run x64 programs through Windows' own emulation. The x64 build should work there, untested. The virtual camera is unlikely to work there because the Windows 11 camera runs in a native ARM64 system service that can't load the x64 DLL.
-
-The first step is done. A separate workflow (`rust-arm64.yml`) builds the workspace and runs the tests on GitHub's free ARM64 runners for Linux and Windows 11. It runs after merges to master that touch `rust/` and by hand, not on pull requests, and it isn't a required check. A red run doesn't hold up a merge. Both build and nearly everything passes (7448 of 7452 tests on Linux and 7261 of 7262 on Windows). Most of the desktop works on ARM.
-
-What's left:
-- Linux needs FFmpeg 8 (the code doesn't build against 6.1) and Ubuntu 24.04 doesn't have it. The ARM Linux job runs in a 26.04 container for that reason.
-- On Windows the FFmpeg for the tests is BtbN's ARM64 build (GyanD's is x64 only). The packages would need an ARM64 build from `build_ffmpeg.sh` first.
-- The Windows camera DLL and the vision pack's libraries still need ARM64 builds. Nothing has been tried there. The people features are off without the pack.
-- No release has an ARM build yet and nothing has run on a real ARM machine. The picture, capture and the virtual camera on Linux are untested.
-- Four Linux tests fail only because the job runs as root, which can read files the tests make unreadable. One Windows pacing test failed once and passed in the next run. It depends on timing on the slower runner.
 
 ## Doing the picture work on the GPU
 
