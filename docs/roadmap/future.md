@@ -30,9 +30,22 @@ The MCP server is built (see [5.1](5.1.md#an-mcp-server)). What's left of the id
 
 The desktop is Linux and Windows only. A macOS version is an open question. The virtual camera, capture and hardware decoding would each need a macOS version, and none of it can be trusted without trying it on a Mac. That needs a tester with one, or a free way to run it in CI. It's also a third desktop to test every release on. Big. Nothing gets promised until someone has run it on real hardware.
 
+### ARM64
+
+Moved out of the next release in December 2026. There were no requests for it. We also have no ARM machine to try the virtual camera on. Releases are x86_64 only for now. ARM Linux machines (a Raspberry Pi, Asahi on a Mac, ARM laptops) can't run Telescope. Windows on ARM laptops run x64 programs through Windows' own emulation. The x64 build should work there, untested. The virtual camera is unlikely to work there because the Windows 11 camera runs in a native ARM64 system service that can't load the x64 DLL.
+
+The first step is done. A separate workflow (`rust-arm64.yml`) builds the workspace and runs the tests on GitHub's free ARM64 runners for Linux and Windows 11. It runs after merges to master that touch `rust/` and by hand, not on pull requests, and it isn't a required check. A red run doesn't hold up a merge. Both build and nearly all tests pass (7448 of 7452 tests on Linux and 7261 of 7262 on Windows). Most of the desktop works on ARM.
+
+What's left:
+- Linux needs FFmpeg 8 (the code doesn't build against 6.1) and Ubuntu 24.04 doesn't have it. The ARM Linux job runs in a 26.04 container for that reason.
+- On Windows the FFmpeg for the tests is BtbN's ARM64 build (GyanD's is x64 only). The packages would need an ARM64 build from `build_ffmpeg.sh` first.
+- The Windows camera DLL and the vision pack's libraries still need ARM64 builds. Those builds are untried. The people features are off without the pack.
+- No release has an ARM build yet. The ARM builds have only run on CI runners. The picture, capture and the virtual camera on Linux are untested.
+- Four Linux tests fail only because the job runs as root, which can read files the tests make unreadable. One Windows pacing test failed once and passed in the next run. It depends on timing on the slower runner.
+
 ### A Raspberry Pi as a camera
 
-A small prepared system for a Raspberry Pi or a similar board that streams a camera plugged into it (the board's own or a USB one) to the desktop, like the phone app does. Pair with a code, stream, nothing else to set up. It wouldn't be a port of the desktop app. The board only captures and sends, and the effects stay on the desktop. Telescope controls the system on the board, so there's little to test. The board would need to speak the phone's protocol or a trimmed version of it (see `docs/development/protocol.md`). It's separate from the ARM64 desktop builds in [next.md](next.md#arm64).
+A small prepared system for a Raspberry Pi or a similar board that streams a camera plugged into it (the board's own or a USB one) to the desktop, like the phone app does. Pair with a code and stream, with no other setup. It wouldn't be a port of the desktop app. The board only captures and sends, and the effects stay on the desktop. Telescope controls the system on the board. That leaves little to test. The board would need to speak the phone's protocol or a trimmed version of it (see `docs/development/protocol.md`). It's separate from the [ARM64](#arm64) desktop builds.
 
 Start with a stock Raspberry Pi OS Lite and a capture program that starts by itself, and only think about a Telescope system image once that works. An image needs security updates, an update route and a way to recover it. Big.
 
