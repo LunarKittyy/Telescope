@@ -32,15 +32,17 @@ Measure first with the transfer counter (`crates/media/src/transfers.rs`). Run a
 
 ## Cameras from other apps
 
-Not decided. An iPhone only works through Browser camera now, which has no lens choice or camera controls and needs the page open with the screen on. Several free iPhone camera apps already stream H.264 to a computer over USB or Wi-Fi. The idea is for Telescope to take those streams as a source, so the picture goes through the same effects and virtual camera as a phone's, without Telescope needing an iPhone app of its own. It would be a general source for any camera that sends a stream, so an IP camera could use it later.
+An iPhone only works through Browser camera now, which has no lens choice or camera controls and needs the page open with the screen on. Several free iPhone camera apps already stream H.264 to a computer over Wi-Fi or USB. Telescope takes those streams as a source. The picture then goes through the same effects and virtual camera as a phone's, with no iPhone app of Telescope's own. Android streaming apps and IP cameras work the same way.
 
-The first step is research and one small prototype. Compare what the apps send (framing, pairing, lens and exposure controls, licences, what's free), pick one and feed its H.264 straight into the existing decoder, with no virtual camera in between. The source would sit next to the webcam ones (`rust/crates/shell/src/sources.rs`, `rust/crates/outputs/src/webcam_capture`). Controls a stream doesn't offer are hidden, not faked.
+They come in this order.
+- **LensLink** over Wi-Fi first. Its protocol is documented and carries lens and camera controls. Telescope has its own receiver, written from the protocol description.
+- **One network stream source** for the standard protocols: RTSP (Telescope pulls from the phone or camera), SRT and RTMP (the app sends to Telescope). That covers OctoStream, Phone RTSP Camera, Moblin, Larix and most IP cameras. The bundled FFmpeg gets its network and stream reading parts back for these protocols only, plus libsrt for SRT. Telescope only listens on a port while a source that needs one is added.
+- **Mobcam**, Moblin's USB mode, as the first way in over a cable. It needs usbmuxd on Linux and Apple's device driver on Windows.
+- **Audio** from these streams, for apps that send it, in sync with the picture.
+- **H.265** for apps that send it, with hardware decoding and a software fallback. The output is 8-bit as before.
 
-What could make it bigger:
-- The bundled FFmpeg only decodes, with no demuxers or network code. SRT or RTSP would need those added to the package
-- USB on an iPhone needs usbmuxd on Linux and Apple's device driver on Windows, which may be awkward to ship
-- A stream is untrusted input, so packet sizes and framing need bounds and a listener shouldn't be open without a reason
+Controls a stream doesn't offer are hidden, not faked. Packet sizes and framing have bounds, since a stream is untrusted input. Apps with no published protocol (Iriun, iVCam, Camo) are left out.
 
-Large. If it works, it's iPhone support through those apps, not an iPhone app from Telescope. Nothing about lenses, audio or frame rates gets claimed before it's been seen working on a real iPhone.
+Large. The first two reach the nightly before they reach a stable release. Nothing about lenses, audio or frame rates gets claimed for an app before it's been seen working on a real phone.
 
 The same source could take an Android phone through scrcpy's camera mode, with no Telescope app on the phone. That would be optional next to the app, which stays the main route. Some phones don't let scrcpy open every lens and the app can, and scrcpy needs Android 12 or later with USB debugging on. Medium once the source above exists.
