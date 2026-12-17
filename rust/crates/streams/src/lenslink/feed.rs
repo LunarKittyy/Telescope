@@ -3,24 +3,31 @@ use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
 use telescope_core::media::{FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
-use telescope_core::tcp::TcpReader;
+use crate::tcp::TcpReader;
 use telescope_core::Value;
 
 const CONNECT_TIME: Duration = Duration::from_secs(3);
 const HANDSHAKE_TIME: Duration = Duration::from_secs(5);
 const VIDEO_TIME: Duration = Duration::from_secs(5);
+// While waiting for the first keyframe, any packet shows the phone is alive.
+const FIRST_PICTURE_IDLE: Duration = Duration::from_secs(10);
 
 pub(super) struct LensLinkFeed {
     socket: TcpReader,
     video_by: Instant,
     saw_video: bool,
     synced: bool,
+    first: Option<Packet>,
     end: Option<FeedEnd>,
 }
 
 impl LensLinkFeed {
     pub(super) fn open(address: SocketAddr, open: &OpenStop) -> Result<Self, String> {
-        let result = Self::handshake(address, open);
+        let result = Self::handshake(address, open).and_then(|mut feed| {
+            open.report_waiting(&tr("Waiting for the first picture from the phone"));
+            feed.first = Some(feed.next_video()?);
+            Ok(feed)
+        });
         result.map_err(|error| {
             if open.stopped() { "LensLink: stopped".into() } else { format!("LensLink: {error}") }
         })
@@ -47,7 +54,7 @@ impl LensLinkFeed {
                     waiting = standby;
                 }
                 Message::Config if hello => return Ok(Self {
-                    socket, video_by: Instant::now() + VIDEO_TIME, saw_video: false, synced: false, end: None,
+                    socket, video_by: Instant::now() + VIDEO_TIME, saw_video: false, synced: false, first: None, end: None,
                 }),
                 Message::Config => return Err("VIDEO_CONFIG arrived before camera HELLO".into()),
                 Message::Video { .. } => return Err("VIDEO arrived before VIDEO_CONFIG".into()),
@@ -59,7 +66,11 @@ impl LensLinkFeed {
 
     fn next_video(&mut self) -> Result<Packet, String> {
         loop {
-            let progress = Some((self.video_by, "video progress deadline exceeded"));
+            let progress = if self.synced {
+                Some((self.video_by, "video progress deadline exceeded"))
+            } else {
+                Some((Instant::now() + FIRST_PICTURE_IDLE, "no data from the phone"))
+            };
             match protocol::receive(&mut self.socket, progress)? {
                 Message::Video { data, keyframe, arrived_ns } => {
                     self.saw_video = true;
@@ -87,6 +98,9 @@ impl VideoFeed for LensLinkFeed {
     fn read(&mut self) -> Result<Packet, FeedEnd> {
         if let Some(end) = &self.end {
             return Err(end.clone());
+        }
+        if let Some(packet) = self.first.take() {
+            return Ok(packet);
         }
         let result = self.next_video().map_err(|error| {
             if self.socket.stopped() {

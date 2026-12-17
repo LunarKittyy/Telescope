@@ -6583,6 +6583,9 @@ msgstr ""
 msgid "The phone meters on the point you picked by hand."
 msgstr "Ponsel mengukur pada titik yang Anda pilih secara manual."
 
+msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
+msgstr ""
+
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
 msgstr "Ponsel menolak permintaan mikrofon (HTTP {code})."
@@ -7630,6 +7633,9 @@ msgstr "Menunggu browser. Pindai kode di kartu Kamera browser dan ketuk Mulai."
 
 msgid "Waiting for the first frame…"
 msgstr "Menunggu frame pertama…"
+
+msgid "Waiting for the first picture from the phone"
+msgstr ""
 
 msgid "Waiting for the graphics card"
 msgstr "Menunggu kartu grafis"

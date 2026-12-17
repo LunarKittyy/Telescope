@@ -36,7 +36,7 @@ fn start() -> Vec<u8> {
 
 fn peer(script: impl FnOnce(TcpStream) + Send + 'static) -> (LensLinkSource, thread::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let source = LensLinkSource { address: listener.local_addr().unwrap() };
+    let source = LensLinkSource::new(listener.local_addr().unwrap());
     let peer = thread::spawn(move || {
         let (socket, _) = listener.accept().unwrap();
         socket.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
@@ -73,10 +73,10 @@ fn packets_keep_their_boundaries_and_use_local_arrival_time() {
         packet(3, true, KEYFRAME),
         packet(3, false, DEPENDENT),
     ].concat());
+    let before = telescope_core::time::monotonic_ns();
     let (codec, mut feed) = source.open_feed().unwrap();
     assert_eq!(codec, Codec::H264);
     assert!(feed.packetized());
-    let before = telescope_core::time::monotonic_ns();
     let key = feed.read().unwrap();
     assert_eq!(key.data, KEYFRAME);
     assert!(feed.is_keyframe(&key.data));
@@ -114,8 +114,7 @@ fn truncated_video_payload_ends_the_feed() {
     let mut video = packet(3, true, KEYFRAME);
     video.pop();
     let (source, peer) = send_bytes([start(), video].concat());
-    let (_, mut feed) = source.open_feed().unwrap();
-    feed_error(&mut *feed, "truncated packet payload");
+    assert!(matches!(source.open_feed(), Err(error) if error == "LensLink: truncated packet payload"));
     peer.join().unwrap();
 }
 
@@ -211,7 +210,7 @@ fn standby_reports_the_wait_and_can_start_on_the_same_socket() {
         assert_eq!(wait.recv_timeout(Duration::from_secs(2)).unwrap(), "Start the camera in LensLink");
         socket.write_all(&[start(), packet(3, true, KEYFRAME)].concat()).unwrap();
     });
-    let open = OpenStop::with_waiting(move |text| shown.send(text.to_string()).unwrap());
+    let open = OpenStop::with_waiting(move |text| { shown.send(text.to_string()).ok(); });
     let (_, mut feed) = source.open_feed_stoppable(&open).unwrap();
     assert_eq!(feed.read().unwrap().data, KEYFRAME);
     peer.join().unwrap();
@@ -245,12 +244,13 @@ fn stop_during_connect_closes_the_socket_while_hello_is_partial() {
 fn stopper_interrupts_a_partial_video_read() {
     let (sent, partial) = mpsc::channel();
     let (source, peer) = peer(move |mut socket| {
-        let bytes = [start(), header(3, true, KEYFRAME.len() as u32), KEYFRAME[..3].to_vec()].concat();
+        let bytes = [start(), packet(3, true, KEYFRAME), header(3, false, DEPENDENT.len() as u32), DEPENDENT[..2].to_vec()].concat();
         socket.write_all(&bytes).unwrap();
         sent.send(()).unwrap();
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
     let (_, mut feed) = source.open_feed().unwrap();
+    assert_eq!(feed.read().unwrap().data, KEYFRAME);
     let stop = feed.stopper();
     let (done, ended) = mpsc::channel();
     thread::scope(|scope| {
@@ -277,18 +277,55 @@ fn a_partial_packet_has_its_own_deadline() {
 }
 
 #[test]
-fn pings_do_not_count_as_video_progress() {
+fn a_live_phone_may_take_longer_than_the_video_deadline_to_send_its_first_keyframe() {
+    let (shown, wait) = mpsc::channel();
     let (source, peer) = peer(|mut socket| {
         socket.write_all(&start()).unwrap();
-        let until = Instant::now() + Duration::from_secs(7);
+        let until = Instant::now() + Duration::from_secs(6);
         while Instant::now() < until {
-            if socket.write_all(&packet(4, false, &[])).is_err() {
-                break;
-            }
+            socket.write_all(&packet(4, false, &[])).unwrap();
             thread::sleep(Duration::from_millis(100));
         }
+        socket.write_all(&packet(3, true, KEYFRAME)).unwrap();
     });
-    let (_, mut feed) = source.open_feed().unwrap();
-    feed_error(&mut *feed, "video progress deadline exceeded");
+    let open = OpenStop::with_waiting(move |text| shown.send(text.to_string()).unwrap());
+    let (_, mut feed) = source.open_feed_stoppable(&open).unwrap();
+    assert_eq!(wait.try_recv().unwrap(), "Waiting for the first picture from the phone");
+    assert_eq!(feed.read().unwrap().data, KEYFRAME);
     peer.join().unwrap();
+}
+
+#[test]
+fn stop_ends_the_wait_for_the_first_keyframe() {
+    let (source, peer) = peer(|mut socket| {
+        socket.write_all(&start()).unwrap();
+        assert_eq!(socket.read(&mut [0]).unwrap(), 0);
+    });
+    let open = OpenStop::default();
+    let stopper = open.clone();
+    let stop = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(300));
+        stopper.stop();
+    });
+    match source.open_feed_stoppable(&open) {
+        Err(error) => assert_eq!(error, "LensLink: stopped"),
+        Ok(_) => panic!("opened without a picture"),
+    }
+    stop.join().unwrap();
+    peer.join().unwrap();
+}
+
+#[test]
+fn an_unsupported_codec_is_explained_in_the_waiting_text() {
+    let config = br#"{"codec":"hevc","width":1280,"height":720}"#;
+    let (source, peer) = send_bytes([packet(1, false, HELLO), packet(2, false, config)].concat());
+    assert!(source.waiting_text().is_empty());
+    assert!(source.open_feed().is_err());
+    peer.join().unwrap();
+    assert!(source.waiting_text().contains("H.264 in standard colour"), "{}", source.waiting_text());
+}
+
+#[test]
+fn a_dead_peer_before_the_first_keyframe_ends_the_open() {
+    open_error(start(), "peer closed the connection");
 }

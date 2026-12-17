@@ -8,8 +8,6 @@ publish.workspace = true
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
-socket2.workspace = true
-polling.workspace = true
 log.workspace = true
 chrono.workspace = true
 ab_glyph = "0.2"

@@ -6600,6 +6600,9 @@ msgstr ""
 msgid "The phone meters on the point you picked by hand."
 msgstr "El teléfono mide en el punto que elegiste a mano."
 
+msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
+msgstr ""
+
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
 msgstr "El teléfono rechazó la solicitud del micrófono (HTTP {code})."
@@ -7648,6 +7651,9 @@ msgstr "Esperando al navegador. Escanea el código en la tarjeta Cámara del nav
 
 msgid "Waiting for the first frame…"
 msgstr "Esperando el primer fotograma…"
+
+msgid "Waiting for the first picture from the phone"
+msgstr ""
 
 msgid "Waiting for the graphics card"
 msgstr "Esperando a la tarjeta gráfica"

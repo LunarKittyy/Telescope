@@ -1,6 +1,6 @@
 //! A deadline-bound TCP reader for stream sources that can be stopped while blocked on the network.
 
-use crate::media::{FeedStopper, OpenStop};
+use telescope_core::media::{FeedStopper, OpenStop};
 use polling::{Event, Events, Poller};
 use socket2::{Domain, Protocol, Socket, Type};
 use std::io::{self, ErrorKind, Read};
@@ -20,7 +20,15 @@ struct TcpStop {
     stopped: AtomicBool,
 }
 
-impl FeedStopper for Arc<TcpStop> {
+struct Stopper(Arc<TcpStop>);
+
+impl FeedStopper for Stopper {
+    fn stop(&self) {
+        self.0.stop();
+    }
+}
+
+impl TcpStop {
     fn stop(&self) {
         if !self.stopped.swap(true, Ordering::AcqRel) {
             let _ = self.socket.shutdown(Shutdown::Both);
@@ -66,7 +74,7 @@ impl TcpReader {
     }
 
     pub fn stopper(&self) -> Box<dyn FeedStopper> {
-        Box::new(self.stop.clone())
+        Box::new(Stopper(self.stop.clone()))
     }
 
     pub fn read_until(&mut self, data: &mut [u8], deadline: Option<Instant>) -> io::Result<usize> {

@@ -69,6 +69,7 @@ Run both from the repository root.
 - **Install over USB** installs the dev APK once `assembleDev` or `installDev` has built it
 - Without `--keep` the profile is fresh on every run and you pair again each time. With it the profile remains (in `telescope-dev-profile-<user>` under your temp dir) until `telescope-rs dev --reset`
 - `--plugin FOLDER` loads a plugin you're writing straight from its folder and restarts the dev desktop on every save. See [Writing a plugin](writing-plugins.md#checking-your-plugin)
+- `--lenslink IP` adds the LensLink Camera source (an iPhone app that streams over Wi-Fi) to the device picker, pointed at that phone. It is a prototype and shows nowhere else yet
 
 `rust/tools/measure.py` times the first painted window and the CPU, memory and delivered frame rate of a streaming desktop. `rust/tools/stress/` runs it beside game-like loads. `rust/tools/fake_phone.py` is a stand-in phone that serves a recorded clip, takes photos (JPEG only, the same small picture each time), and emulates grouped controls, Camera2 lock capabilities, device orientation and `/v1/changes` long polling so you can exercise phone controls and Photos without hardware. `python3 -m unittest discover -s rust/tools -p 'test_fake_*.py'` checks it, and `rust/app/tests/fake_phone_photos.rs` runs a photo from it through the desktop's own client into Stargazer's stack.
 

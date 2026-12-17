@@ -6583,6 +6583,9 @@ msgstr ""
 msgid "The phone meters on the point you picked by hand."
 msgstr "휴대폰이 직접 지정한 위치를 기준으로 측광하고 있어요."
 
+msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
+msgstr ""
+
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
 msgstr "휴대폰이 마이크 요청을 거부했어요(HTTP {code})."
@@ -7630,6 +7633,9 @@ msgstr "브라우저를 기다리는 중이에요. 브라우저 카메라 카드
 
 msgid "Waiting for the first frame…"
 msgstr "첫 프레임 대기 중…"
+
+msgid "Waiting for the first picture from the phone"
+msgstr ""
 
 msgid "Waiting for the graphics card"
 msgstr "그래픽 카드 대기 중"

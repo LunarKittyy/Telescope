@@ -5856,13 +5856,11 @@ dependencies = [
  "libc",
  "libjpeg-turbo-rs",
  "log",
- "polling",
  "qrcode",
  "regex",
  "serde",
  "serde_json",
  "skrifa",
- "socket2",
  "tiny-skia 0.12.0",
  "unicode-bidi",
  "unicode-joining-type",
@@ -6019,6 +6017,9 @@ dependencies = [
 name = "telescope-streams"
 version = "0.1.0"
 dependencies = [
+ "libc",
+ "polling",
+ "socket2",
  "telescope-core",
 ]
 

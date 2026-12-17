@@ -2,7 +2,7 @@
 
 use std::io::ErrorKind;
 use std::time::{Duration, Instant};
-use telescope_core::tcp::TcpReader;
+use crate::tcp::TcpReader;
 use telescope_core::{json, Value};
 
 const HEADER_LEN: usize = 20;
@@ -155,10 +155,11 @@ fn hello(value: &Value) -> Result<Message, String> {
 }
 
 fn config(value: &Value) -> Result<Message, String> {
-    if !camera(value) || value["codec"].as_str() != Some("h264")
-        || value.get("color").is_some_and(|color| color.as_str() != Some("sdr"))
-    {
-        return Err("expected an H.264 SDR camera VIDEO_CONFIG".into());
+    if !camera(value) {
+        return Err("expected a camera VIDEO_CONFIG".into());
+    }
+    if value["codec"].as_str() != Some("h264") || value.get("color").is_some_and(|color| color.as_str() != Some("sdr")) {
+        return Err(UNSUPPORTED.into());
     }
     let width = value["width"].as_u64().unwrap_or(0);
     let height = value["height"].as_u64().unwrap_or(0);
@@ -167,6 +168,9 @@ fn config(value: &Value) -> Result<Message, String> {
     }
     Ok(Message::Config)
 }
+
+/// The open error for a codec or colour mode that isn't H.264 SDR.
+pub(super) const UNSUPPORTED: &str = "expected an H.264 SDR camera VIDEO_CONFIG";
 
 pub(super) fn valid_dimensions(width: u64, height: u64) -> bool {
     (1..=4096).contains(&width) && (1..=4096).contains(&height) && width * height <= 4096 * 2304
