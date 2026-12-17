@@ -146,6 +146,8 @@ class CameraSessionController(
     @Volatile private var previewSized: ((String, android.util.Size) -> Surface?)? = null
     // Told when the session refused what previewSized gave (Preview's GL pass): Preview then lets it go and draws plain
     @Volatile private var previewRefused: (() -> Unit)? = null
+    // Set once a session refused Preview sharing the encoder's output: Preview then gets an output of its own
+    @Volatile private var previewUnshared = false
 
     private data class MeasuredWb(val gains: RggbChannelVector, val ccm: ColorSpaceTransform)
 
@@ -1008,7 +1010,7 @@ class CameraSessionController(
         sized: ((String, android.util.Size) -> Surface?)? = null,
         refused: (() -> Unit)? = null,
     ) {
-        post { previewBase = surface; previewSurface = surface; previewSized = sized; previewRefused = refused; reconfigureSession() }
+        post { previewBase = surface; previewSurface = surface; previewSized = sized; previewRefused = refused; previewUnshared = false; reconfigureSession() }
     }
 
     // onDetached fires after surface is dropped and session rebuilt; on a stopped controller, after the camera is closed, as the old
@@ -1020,9 +1022,10 @@ class CameraSessionController(
             previewBase = null
             previewSized = null
             previewRefused = null
+            previewUnshared = false
             if (stopped) afterStop(onDetached) else reconfigureSession(onDetached)
         }
-        if (!posted) { previewSurface = null; previewBase = null; previewSized = null; previewRefused = null; afterStop(onDetached) }
+        if (!posted) { previewSurface = null; previewBase = null; previewSized = null; previewRefused = null; previewUnshared = false; afterStop(onDetached) }
     }
 
     // Callbacks that wait for a stop to finish closing the camera (guarded by afterStopLock); null once it has
@@ -1068,8 +1071,16 @@ class CameraSessionController(
             reconfigureSession(onComplete)
             return true
         }
+        if (!previewUnshared && encoder != null) {
+            // Some cameras refuse one output shared by two surfaces: try Preview as an output of its own before giving up on it
+            previewUnshared = true
+            onControlError("$op.previewUnshared", e ?: IllegalStateException("configure failed"))
+            reconfigureSession(onComplete)
+            return true
+        }
         previewSurface = null
         previewBase = null
+        previewUnshared = false
         onControlError("$op.previewDropped", e ?: IllegalStateException("configure failed"))
         reconfigureSession(onComplete)
         return true
@@ -1150,7 +1161,7 @@ class CameraSessionController(
             try {
                 lateinit var built: H264Encoder
                 // Queued behind a size change, a report from the old encoder must not count against the new one
-                built = H264Encoder(streamWidth, streamHeight, streamFps(), currentBitrate(),
+                built = H264Encoder(currentCamera?.id.orEmpty(), streamWidth, streamHeight, streamFps(), currentBitrate(),
                     onFrameAllowed = { timestampNs, key ->
                         val mono = System.nanoTime()
                         val realtime = SystemClock.elapsedRealtimeNanos()
@@ -1378,7 +1389,7 @@ class CameraSessionController(
         val video = encoder?.let { gate?.inputSurface ?: it.inputSurface }
         val preview = previewSurface
         // Some lenses feed only one of two video outputs, so Preview shares the encoder's stream
-        val shared = video != null && preview != null && video in targets && preview in targets
+        val shared = !previewUnshared && video != null && preview != null && video in targets && preview in targets
         return (if (shared) targets - preview!! else targets).map { surface ->
             OutputConfiguration(surface).also { cfg ->
                 if (shared && surface === video) { cfg.enableSurfaceSharing(); cfg.addSurface(preview!!) }
