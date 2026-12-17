@@ -57,6 +57,19 @@ fn crates_only_meet_through_core() {
     }
 }
 
+#[test]
+fn every_crate_is_in_the_architecture_table() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let doc = std::fs::read_to_string(root.join("ARCHITECTURE.md")).unwrap();
+    let mut missing: Vec<String> = std::fs::read_dir(root.join("crates")).unwrap().flatten()
+        .filter(|e| e.path().join("Cargo.toml").exists())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| !doc.contains(&format!("| `{name}` |")))
+        .collect();
+    missing.sort();
+    assert!(missing.is_empty(), "ARCHITECTURE.md's table of crates has no row for {missing:?}");
+}
+
 // ── Who may use whom inside a crate ───────────────────────────────────────────────────
 
 fn rust_files(dir: &std::path::Path, out: &mut Vec<PathBuf>) {
