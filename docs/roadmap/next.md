@@ -14,7 +14,7 @@ Preview on the phone has real camera controls: EV, ISO, shutter, white balance a
 
 ## A Linux install command
 
-The README has a one-line command (`tools/install.sh`) that asks whether to install or uninstall. Install downloads the AppImage into `~/Applications` and starts it. Uninstall removes it along with its menu entry and autostart.
+The README has a one-line command (`tools/install.sh`) that asks whether to install or uninstall. Install downloads the AppImage into `~/Applications` and starts it, or asks you to quit and reopen Telescope if it's already running. Uninstall removes the AppImage and any menu entry and autostart entry that point at it, and leaves another copy's shortcuts alone.
 
 ## Stills as raw YUV
 
