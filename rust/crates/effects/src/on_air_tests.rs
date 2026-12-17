@@ -211,7 +211,7 @@ fn what_goes_wrong_is_said_without_quoting_the_address() {
     assert_eq!(failure_text(&ureq::Error::StatusCode(503)), "HTTP 503");
     assert_eq!(failure_text(&ureq::Error::Timeout(ureq::Timeout::Global)), "timed out");
     assert_eq!(failure_text(&ureq::Error::HostNotFound), if cfg!(windows) { "getaddrinfo failed" } else { "Name or service not known" });
-    assert_eq!(failure_text(&ureq::Error::Io(std::io::Error::from_raw_os_error(if cfg!(unix) { 113 } else { 10065 }))),
+    assert_eq!(failure_text(&ureq::Error::Io(std::io::Error::from_raw_os_error(if cfg!(target_os = "macos") { 65 } else if cfg!(unix) { 113 } else { 10065 }))),
                if cfg!(unix) { "No route to host" } else { "A socket operation was attempted to an unreachable host" });
     assert_eq!(failure_text(&io(std::io::ErrorKind::TimedOut, "timed out")), "timed out");
     assert_eq!(failure_text(&ureq::Error::BadUri("/api/webhook/SECRET".into())), "InvalidURL");

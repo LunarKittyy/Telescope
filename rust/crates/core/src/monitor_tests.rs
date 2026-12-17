@@ -294,6 +294,8 @@ fn a_computer_busy_mostly_with_telescope_says_so() {
     assert_eq!(likely_cause(&SystemReading::default()), None);
 }
 
+// No reader for the computer's load exists for macOS yet
+#[cfg(any(target_os = "linux", windows))]
 #[test]
 fn the_computer_can_be_read_here() {
     let mut reader = os::Reader::new();

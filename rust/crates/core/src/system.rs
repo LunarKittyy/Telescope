@@ -484,7 +484,8 @@ mod appimage_tests {
         std::fs::remove_file(&file).unwrap();
     }
 
-    #[cfg(unix)]
+    // Reads /proc, which only Linux (the only home of AppImages) has
+    #[cfg(target_os = "linux")]
     #[test]
     fn what_the_runtime_left_open_doesnt_reach_other_programs() {
         let mut ends = [0; 2];

@@ -51,8 +51,13 @@ jobs:
       - name: Build
         run: cargo build --workspace --locked --all-targets
 
+      # TEMPORARY while the failures are worked through: the ones that failed last time, then the timing ones again one at a time
       - name: Test
-        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci
+        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci -E 'test(/worker::tests/) | test(/preview::tests::a_scaler/) | test(/zoom_goes_out_at_most/) | test(/resolution_pending_times_out/) | test(/a_slider_refills/) | test(/dynamic_is_no_wider/) | test(/who_uses_finds/) | test(/register_invokes_elevated/) | test(/what_goes_wrong_is_said/) | test(/update_guard::/) | test(/appimage_tests/) | test(/the_computer_can_be_read/)'
+
+      - name: Test again, one at a time
+        if: ${{ !cancelled() }}
+        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci --test-threads 1 -E 'test(/worker::tests/) | test(/preview::tests::a_scaler/) | test(/zoom_goes_out_at_most/) | test(/resolution_pending_times_out/)'
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

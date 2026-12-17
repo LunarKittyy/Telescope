@@ -856,6 +856,8 @@ mod appimage_tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    // macOS doesn't enforce a file size limit
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_backup_that_cant_be_finished_stops_the_update_with_the_current_file_whole() {
         let (dir, current, new) = placed("full-disk");
@@ -1795,6 +1797,8 @@ mod tests {
         std::fs::remove_dir_all(&base).unwrap();
     }
 
+    // The lock is an abstract Unix socket, which only Linux has (Windows uses a port)
+    #[cfg(any(target_os = "linux", windows))]
     #[test]
     fn the_guard_sees_a_running_copy_through_the_same_address_the_app_binds() {
         use crate::single_instance::{acquire, Acquired, Address};
@@ -1820,7 +1824,7 @@ mod tests {
         }
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     #[test]
     fn right_after_an_update_a_copy_from_before_the_per_user_lock_counts() {
         use crate::single_instance::Address;
