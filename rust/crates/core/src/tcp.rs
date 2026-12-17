@@ -1,0 +1,125 @@
+//! A deadline-bound TCP reader for stream sources that can be stopped while blocked on the network.
+
+use crate::media::{FeedStopper, OpenStop};
+use polling::{Event, Events, Poller};
+use socket2::{Domain, Protocol, Socket, Type};
+use std::io::{self, ErrorKind, Read};
+use std::net::{Shutdown, SocketAddr, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Instant;
+
+pub struct TcpReader {
+    stop: Arc<TcpStop>,
+    events: Events,
+}
+
+struct TcpStop {
+    poller: Poller,
+    socket: TcpStream,
+    stopped: AtomicBool,
+}
+
+impl FeedStopper for Arc<TcpStop> {
+    fn stop(&self) {
+        if !self.stopped.swap(true, Ordering::AcqRel) {
+            let _ = self.socket.shutdown(Shutdown::Both);
+            let _ = self.poller.notify();
+        }
+    }
+}
+
+impl TcpReader {
+    pub fn connect(address: SocketAddr, deadline: Instant, open: &OpenStop) -> io::Result<Self> {
+        if open.stopped() {
+            return Err(ErrorKind::ConnectionAborted.into());
+        }
+        let socket = Socket::new(Domain::for_address(address), Type::STREAM, Some(Protocol::TCP))?;
+        socket.set_nonblocking(true)?;
+        let connecting = match socket.connect(&address.into()) {
+            Ok(()) => false,
+            Err(error) if connect_pending(&error) => true,
+            Err(error) => return Err(error),
+        };
+        let stop = Arc::new(TcpStop {
+            socket: socket.into(),
+            poller: Poller::new()?,
+            stopped: AtomicBool::new(false),
+        });
+        // SAFETY: TcpReader removes the socket from the poller before releasing it.
+        unsafe { stop.poller.add(&stop.socket, Event::none(0))? };
+        let mut reader = Self { stop: stop.clone(), events: Events::new() };
+        open.watch(move || stop.stop());
+        reader.check(Some(deadline))?;
+        if connecting {
+            reader.ready(Event::all(0), Some(deadline))?;
+            if let Some(error) = reader.stop.socket.take_error()? {
+                return Err(error);
+            }
+            reader.stop.socket.peer_addr()?;
+        }
+        Ok(reader)
+    }
+
+    pub fn stopped(&self) -> bool {
+        self.stop.stopped.load(Ordering::Acquire)
+    }
+
+    pub fn stopper(&self) -> Box<dyn FeedStopper> {
+        Box::new(self.stop.clone())
+    }
+
+    pub fn read_until(&mut self, data: &mut [u8], deadline: Option<Instant>) -> io::Result<usize> {
+        loop {
+            self.check(deadline)?;
+            match (&self.stop.socket).read(data) {
+                Err(error) if error.kind() == ErrorKind::WouldBlock => self.ready(Event::readable(0), deadline)?,
+                Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+                result => return result,
+            }
+        }
+    }
+
+    fn check(&self, deadline: Option<Instant>) -> io::Result<()> {
+        if self.stopped() {
+            Err(ErrorKind::ConnectionAborted.into())
+        } else if deadline.is_some_and(|at| Instant::now() >= at) {
+            Err(ErrorKind::TimedOut.into())
+        } else {
+            Ok(())
+        }
+    }
+
+    fn ready(&mut self, interest: Event, deadline: Option<Instant>) -> io::Result<()> {
+        self.stop.poller.modify(&self.stop.socket, interest)?;
+        self.events.clear();
+        loop {
+            self.check(deadline)?;
+            let result = match deadline {
+                Some(at) => self.stop.poller.wait_deadline(&mut self.events, at),
+                None => self.stop.poller.wait(&mut self.events, None),
+            };
+            match result {
+                Ok(0) => continue,
+                Ok(_) => return self.check(deadline),
+                Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+                Err(error) => return Err(error),
+            }
+        }
+    }
+}
+
+impl Drop for TcpReader {
+    fn drop(&mut self) {
+        let _ = self.stop.poller.delete(&self.stop.socket);
+        self.stop.stop();
+    }
+}
+
+fn connect_pending(error: &io::Error) -> bool {
+    #[cfg(unix)]
+    if error.raw_os_error() == Some(libc::EINPROGRESS) {
+        return true;
+    }
+    error.kind() == ErrorKind::WouldBlock
+}

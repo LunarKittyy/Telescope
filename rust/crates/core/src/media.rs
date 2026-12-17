@@ -46,9 +46,21 @@ pub trait FeedStopper: Send + Sync {
 #[derive(Clone, Default)]
 pub struct OpenStop {
     state: Arc<std::sync::Mutex<(bool, Option<Box<dyn Fn() + Send>>)>>,
+    waiting: Option<Arc<dyn Fn(&str) + Send + Sync>>,
 }
 
 impl OpenStop {
+    /// Report a source-specific wait while opening stays in progress.
+    pub fn with_waiting(report: impl Fn(&str) + Send + Sync + 'static) -> Self {
+        Self { waiting: Some(Arc::new(report)), ..Self::default() }
+    }
+
+    pub fn report_waiting(&self, text: &str) {
+        if let Some(report) = &self.waiting {
+            report(text);
+        }
+    }
+
     pub fn stop(&self) {
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         st.0 = true;

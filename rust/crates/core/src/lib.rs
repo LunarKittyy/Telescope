@@ -56,6 +56,7 @@ pub mod stats;
 pub mod system;
 pub mod text;
 pub mod testing;
+pub mod tcp;
 pub mod time;
 pub mod ui;
 pub mod version;

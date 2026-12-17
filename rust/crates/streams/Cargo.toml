@@ -1,0 +1,12 @@
+[package]
+name = "telescope-streams"
+description = "Stream sources for other camera apps"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+telescope-core.workspace = true
+
+[lints]
+workspace = true

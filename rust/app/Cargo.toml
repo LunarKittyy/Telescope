@@ -17,6 +17,7 @@ ffmpeg-windows = ["telescope-media/ffmpeg-windows"]
 telescope-core.workspace = true
 telescope-link.workspace = true
 telescope-media.workspace = true
+telescope-streams.workspace = true
 telescope-outputs.workspace = true
 telescope-audio.workspace = true
 telescope-effects.workspace = true

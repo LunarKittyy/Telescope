@@ -5816,6 +5816,7 @@ dependencies = [
  "telescope-plugin-host",
  "telescope-setup",
  "telescope-shell",
+ "telescope-streams",
  "telescope-system",
  "telescope-ui-kit",
  "telescope-vision",
@@ -5855,11 +5856,13 @@ dependencies = [
  "libc",
  "libjpeg-turbo-rs",
  "log",
+ "polling",
  "qrcode",
  "regex",
  "serde",
  "serde_json",
  "skrifa",
+ "socket2",
  "tiny-skia 0.12.0",
  "unicode-bidi",
  "unicode-joining-type",
@@ -6010,6 +6013,13 @@ dependencies = [
  "windows",
  "x11-dl",
  "zbus",
+]
+
+[[package]]
+name = "telescope-streams"
+version = "0.1.0"
+dependencies = [
+ "telescope-core",
 ]
 
 [[package]]
