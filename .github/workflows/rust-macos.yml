@@ -51,9 +51,22 @@ jobs:
       - name: Build
         run: cargo build --workspace --locked --all-targets
 
+      - name: How precise the runner's sleeps are
+        run: |
+          sysctl -n hw.ncpu hw.model || true
+          python3 - <<'PY'
+          import time
+          for ms in (1, 5, 10, 33):
+              took = []
+              for _ in range(60):
+                  t = time.perf_counter(); time.sleep(ms / 1000); took.append((time.perf_counter() - t) * 1000)
+              took.sort()
+              print(f"sleep {ms} ms: median {took[30]:.2f} ms, p90 {took[54]:.2f} ms, max {took[-1]:.2f} ms")
+          PY
+
       # TEMPORARY while the failures are worked through: the ones that failed last time, then the timing ones again one at a time
       - name: Test
-        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci -E 'test(/worker::tests/) | test(/preview::tests::a_scaler/) | test(/zoom_goes_out_at_most/) | test(/resolution_pending_times_out/) | test(/a_slider_refills/) | test(/dynamic_is_no_wider/) | test(/who_uses_finds/) | test(/register_invokes_elevated/) | test(/what_goes_wrong_is_said/) | test(/update_guard::/) | test(/appimage_tests/) | test(/the_computer_can_be_read/)'
+        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci -E 'test(/worker::tests/) | test(/preview::tests::a_scaler/) | test(/zoom_goes_out_at_most/) | test(/resolution_pending_times_out/)'
 
       - name: Test again, one at a time
         if: ${{ !cancelled() }}
