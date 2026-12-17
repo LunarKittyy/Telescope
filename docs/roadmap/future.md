@@ -24,6 +24,18 @@ The MCP server is built (see [5.1](5.1.md#an-mcp-server)). What's left of the id
 - `show` opening the right tab and highlighting a setting, for when someone asks where something is
 - `frame` sending a small frame, only when the user allows it and off by default. A middle step could blur the person out with the vision mask to let the model see the room and the light but not them. Telescope would show when a model is connected and separately when it's getting frames
 
+## More platforms and devices
+
+### macOS
+
+The desktop is Linux and Windows only. A macOS version is an open question. The virtual camera, capture and hardware decoding would each need a macOS version, and none of it can be trusted without trying it on a Mac. That needs a tester with one, or a free way to run it in CI. It's also a third desktop to test every release on. Big. Nothing gets promised until someone has run it on real hardware.
+
+### A Raspberry Pi as a camera
+
+A small prepared system for a Raspberry Pi or a similar board that streams a camera plugged into it (the board's own or a USB one) to the desktop, like the phone app does. Pair with a code, stream, nothing else to set up. It wouldn't be a port of the desktop app. The board only captures and sends, and the effects stay on the desktop. Telescope controls the system on the board, so there's little to test. The board would need to speak the phone's protocol or a trimmed version of it (see `docs/development/protocol.md`). It's separate from the ARM64 desktop builds in [next.md](next.md#arm64).
+
+Start with a stock Raspberry Pi OS Lite and a capture program that starts by itself, and only think about a Telescope system image once that works. An image needs security updates, an update route and a way to recover it. Big.
+
 ## Smaller things
 
 Decided but small enough that none of them needs its own release.
@@ -31,6 +43,14 @@ Decided but small enough that none of them needs its own release.
 ### USB without adb
 
 USB pairing and the USB route need adb on the computer (which Windows downloads from Google after asking) and USB debugging switched on in the phone's Developer options. Android's Open Accessory mode would let the phone talk to the computer over the cable with neither. The computer sends a plugged-in phone a request to switch into accessory mode and the Telescope app opens. The catch is that it needs a libusb-style driver on Windows. The phone app also has to handle a second kind of connection beside adb's reverse port (`rust/crates/link/src/adb.rs` and `service.rs` on the desktop). Big. It needs real phones from several makers to try.
+
+### Windows decoding without a copy through memory
+
+A hardware-decoded picture reaches the effects on the card without a copy through memory on Linux (VA-API) and on Windows when the picture work runs on DX12, falling back to the copy through memory for the rest of a stream if anything fails. On Linux a stream with no effects also converts on the card, which at 4K takes about a third off the processor time with the window open. At 4K the app's processor time on a short clip fell from about 4.3 s to 1.5 s on Windows. What's left is Vulkan, which is what Windows picks first and where sharing is still off. On the test laptop's discrete card, with its current driver, opening the shared texture a second time or taking it from an undefined layout loses the device. Keeping it open and taking it from the general layout doesn't, but then the colour plane reads wrong (zeros on the first picture) while brightness is right. Vulkan also can't wait for the copy on the card yet, since wgpu doesn't switch on semaphore sharing on Windows. A plain stream converting on the card is still off on Windows until it has run on a real card there (`TELESCOPE_PLAIN_ON_CARD=1` tries it). Medium, and partly waiting on wgpu.
+
+### The window's weight and start time
+
+Compiling the cards of hidden tabs only when they open would save more memory. Compiling is about 80 % of the time to the first frame, 600 to 1000 ms depending on how busy the machine is. Compiling ahead of time isn't a small change because the document is written at launch from the cards that are on, in the person's language, and the shell reaches every card by name through the interpreter. A compiled window would be a second path next to the one plugins use. Reusing the Vulkan instance would save 24 ms.
 
 ## Carried over from the desktop notes
 
