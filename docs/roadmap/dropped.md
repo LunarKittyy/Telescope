@@ -65,3 +65,7 @@ One undo and redo covering every change, from Ctrl+Z or a button in the header. 
 ## The front of the chain on the phone (November 2026)
 
 Doing the first effect steps on the phone to take load off the desktop. The phone is where heat already limits the app.
+
+## Stills as raw YUV (December 2026)
+
+A burst of stills from the phone as raw YUV in place of JPEG, with no compression and nothing to decode. It only pays off if the phone captures full-size YUV clearly faster than JPEG. The camera probe measured that on two phones. An older flagship captured YUV about 1.5 times as fast. A current one captured both at the same rate. YUV also needs 3 to 15 times the bytes, and the link already limits a burst today. A JPEG at quality 100 didn't stack visibly better than quality 95 on a dark scene either. The difference stayed under one brightness level.

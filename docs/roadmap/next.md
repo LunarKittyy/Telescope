@@ -4,7 +4,6 @@ The next release follows 5.2.1. Ticked here means merged and not released yet. E
 
 - [x] [Camera controls on the phone](#camera-controls-on-the-phone)
 - [x] [A Linux install command](#a-linux-install-command)
-- [ ] [Stills as raw YUV](#stills-as-raw-yuv)
 - [ ] [Doing the picture work on the GPU](#doing-the-picture-work-on-the-gpu)
 - [ ] [Cameras from other apps](#cameras-from-other-apps)
 
@@ -15,10 +14,6 @@ Preview on the phone has real camera controls: EV, ISO, shutter, white balance a
 ## A Linux install command
 
 The README has a one-line command (`tools/install.sh`) that asks whether to install or uninstall. Install downloads the AppImage into `~/Applications` and starts it. Uninstall removes it along with its menu entry and autostart.
-
-## Stills as raw YUV
-
-The camera probe is out in the phone's developer settings. It writes a report of what the phone's camera supports (long exposures, burst rates, full-size YUV). The report decides whether a burst of stills could go as raw YUV rather than JPEG, with no compression and nothing to decode. That is a protocol change and gets its own design first. Nothing is built yet.
 
 ## Doing the picture work on the GPU
 
