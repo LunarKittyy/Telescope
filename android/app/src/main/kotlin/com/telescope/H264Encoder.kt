@@ -179,6 +179,7 @@ class H264Encoder(
                 mc.start()
                 opened = mc to surface
                 accepted[shape] = attempt
+                android.util.Log.i("ULL", "encoder ${mc.name} accepted $attempt")
                 break
             } catch (e: Exception) {
                 failure = e
@@ -221,10 +222,16 @@ class H264Encoder(
             }
         }
         if (!config && !onFrameAllowed(info.presentationTimeUs * 1000, key)) return null
-        return if (config) ByteArray(info.size).also { buf.get(it) }
-        else H264Stream.packet(buf, PhoneStats.stampClock(info.presentationTimeUs, System.nanoTime(), SystemClock.elapsedRealtimeNanos(), PhoneStats.shared.realtimeStamps), info.presentationTimeUs * 1000,
-                               cropFor(info.presentationTimeUs, CROP_WAIT_MS))
+        if (config) return ByteArray(info.size).also { buf.get(it) }
+        val ullOut = SystemClock.elapsedRealtimeNanos()
+        val ullCrop = cropFor(info.presentationTimeUs, CROP_WAIT_MS)
+        val ullDone = SystemClock.elapsedRealtimeNanos()
+        if (++ullCount % 30 == 0L) android.util.Log.i("ULL", "enc out lag ${(ullOut / 1000 - info.presentationTimeUs) / 1000.0} ms crop wait ${(ullDone - ullOut) / 1e6} ms")
+        return H264Stream.packet(buf, PhoneStats.stampClock(info.presentationTimeUs, System.nanoTime(), SystemClock.elapsedRealtimeNanos(), PhoneStats.shared.realtimeStamps), info.presentationTimeUs * 1000,
+                               ullCrop)
     }
+
+    private var ullCount = 0L
 
     private fun checkOrder(ptsUs: Long) {
         if (ptsUs < lastPtsUs && !reordered && profile == Profile.HIGH && ++backwards >= REORDERS_TO_DROP_HIGH) {

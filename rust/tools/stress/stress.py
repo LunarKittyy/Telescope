@@ -534,7 +534,7 @@ class Cell:
         if path.exists():
             for line in path.read_text().splitlines():
                 parts = line.split()
-                if len(parts) == 4 and t0 <= int(parts[3]) <= t1:
+                if len(parts) >= 4 and t0 <= int(parts[3]) <= t1:
                     rows.append((int(parts[1]), int(parts[2]), int(parts[3])))
         latency = [(sent - arrived) / 1e6 for arrived, _, sent in rows if arrived]
         ready = [(sent - done) / 1e6 for _, done, sent in rows]

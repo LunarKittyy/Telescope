@@ -20,7 +20,7 @@ const DEFAULT_QUALITY: i64 = 85;
 /// Past about 92 a JPEG roughly doubles in size for no difference anyone sees.
 const MAX_QUALITY: i64 = 95;
 const DEFAULT_FPS: u32 = 30;
-const FPS_CHOICES: [u32; 6] = [15, 24, 25, 30, 48, 60];
+const FPS_CHOICES: [u32; 7] = [15, 24, 25, 30, 48, 60, 120];
 /// The phone clamps to the same range, and to what its encoder takes; 0 is Auto.
 const MAX_BITRATE_MBPS: i64 = 100;
 /// One past the top of the slider: Dynamic, as much as the connection carries. -1 in the config and to the phone.

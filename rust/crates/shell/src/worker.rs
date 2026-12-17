@@ -1965,7 +1965,7 @@ impl Shared {
                     self.stats.repeated();
                 }
                 if let (true, Some(log)) = (new_frame, delivery_log.as_mut()) {
-                    log.delivered(src.number, self.newest_arrival.load(Ordering::Relaxed), src.time_ns);
+                    log.delivered(src.number, self.newest_arrival.load(Ordering::Relaxed), src.time_ns, src.capture_ns);
                 }
                 pacer.sent(started, Instant::now());
                 let preview = self.preview_size.load(Ordering::Relaxed);
@@ -2076,13 +2076,16 @@ enum Pick {
 /// When the camera loop sends, as decisions on a clock it is handed so tests can run it on a made-up one. The gap between sends is counted from where the last one began, so what it costs to fit, convert and send a picture comes out of the gap instead of adding to it; the wait before a resend is counted from where it ended, so a resend never lands on the moment a new picture is due.
 struct Pacer {
     period: Duration,
+    gap: Duration,
     began: Option<Instant>,
     ended: Option<Instant>,
 }
 
 impl Pacer {
     fn new(period: Duration) -> Pacer {
-        Pacer { period, began: None, ended: None }
+        // ULL prototype: TELESCOPE_ULL sends each new frame at once
+        let gap = if std::env::var_os("TELESCOPE_ULL").is_some() { Duration::ZERO } else { period / 2 };
+        Pacer { period, gap, began: None, ended: None }
     }
 
     /// The last send began and ended at these moments.
@@ -2093,13 +2096,13 @@ impl Pacer {
 
     /// How long until the loop has something to do: a queued picture waits out the gap, the last one is resent only after two periods without a new one, so a frame that's a little late isn't held back behind a resend.
     fn wait(&self, now: Instant, queued: bool) -> Duration {
-        let (from, after) = if queued { (self.began, self.period / 2) } else { (self.ended, 2 * self.period) };
+        let (from, after) = if queued { (self.began, self.gap) } else { (self.ended, 2 * self.period) };
         from.map_or(Duration::ZERO, |t| (t + after).saturating_duration_since(now))
     }
 
     /// What goes out at now: a burst from the phone is paced to at most twice the camera's rate, oldest first.
     fn pick(&self, now: Instant, queue: &mut std::collections::VecDeque<(Frame, u64)>, have_last: bool) -> Pick {
-        let paced = self.began.is_some_and(|t| now.saturating_duration_since(t) < self.period / 2);
+        let paced = self.began.is_some_and(|t| now.saturating_duration_since(t) < self.gap);
         let due = self.ended.is_none_or(|t| now.saturating_duration_since(t) >= 2 * self.period);
         if !paced {
             if let Some((frame, at)) = queue.pop_front() {

@@ -41,7 +41,8 @@ pub fn monotonic_ns() -> u64 {
     }
 }
 
-/// One line per new frame the virtual camera got, for rust/tools/stress: its number, when its packet arrived, when it was ready and when it went out.
+/// One line per new frame the virtual camera got, for rust/tools/stress: its number, when its packet arrived, when it was ready, when it went out
+/// and when the phone captured it on this computer's clock (0 when unknown).
 /// TELESCOPE_STRESS_LOG names the file; without it there's nothing here to pay for but a None to check.
 pub struct DeliveryLog(std::fs::File);
 
@@ -51,9 +52,9 @@ impl DeliveryLog {
         std::fs::OpenOptions::new().create(true).append(true).open(path).ok().map(Self)
     }
 
-    pub fn delivered(&mut self, number: u64, arrived_ns: u64, ready_ns: u64) {
+    pub fn delivered(&mut self, number: u64, arrived_ns: u64, ready_ns: u64, capture_ns: Option<u64>) {
         use std::io::Write;
-        let _ = writeln!(self.0, "{number} {arrived_ns} {ready_ns} {}", monotonic_ns());
+        let _ = writeln!(self.0, "{number} {arrived_ns} {ready_ns} {} {}", monotonic_ns(), capture_ns.unwrap_or(0));
     }
 }
 
@@ -81,11 +82,12 @@ mod delivery_tests {
         let path = std::env::temp_dir().join(format!("telescope-delivery-{}", std::process::id()));
         let mut log = DeliveryLog(std::fs::File::create(&path).unwrap());
         let before = monotonic_ns();
-        log.delivered(7, 123, 456);
+        log.delivered(7, 123, 456, Some(9));
         let text = std::fs::read_to_string(&path).unwrap();
         std::fs::remove_file(&path).unwrap();
         let fields: Vec<u64> = text.split_whitespace().map(|f| f.parse().unwrap()).collect();
         assert_eq!(fields[..3], [7, 123, 456]);
         assert!(fields[3] >= before);
+        assert_eq!(fields[4], 9);
     }
 }

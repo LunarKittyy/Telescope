@@ -1030,6 +1030,7 @@ class CameraSessionController(
         val exec   = Executor { cmd -> handler?.post(cmd) }
         try {
             if (noOutput("createSession", onComplete)) return
+            if (ullHighSpeed() > 0) { createHighSpeedSession(camera, generation, mySession, onComplete); return }
             usedStreamUseCase = false
             val outCfgs = sessionOutputs(physId, stillOutputs)
             camera.createCaptureSession(SessionConfiguration(
@@ -1059,6 +1060,48 @@ class CameraSessionController(
             }
             onComplete?.invoke()
         }
+    }
+
+    // ULL prototype: the fps asked for by `adb shell setprop debug.telescope.hs N`, 0 when off
+    private fun ullHighSpeed(): Int = try {
+        Runtime.getRuntime().exec(arrayOf("getprop", "debug.telescope.hs")).inputStream.bufferedReader().readText().trim().toIntOrNull() ?: 0
+    } catch (_: Exception) { 0 }
+
+    // ULL prototype: a constrained high-speed session with only the encoder's surface, repeating at a fixed high rate
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.P)
+    private fun createHighSpeedSession(camera: CameraDevice, generation: Int, mySession: Int, onComplete: (() -> Unit)?) {
+        val fps = ullHighSpeed()
+        val surface = outputSurface()!!
+        val cfg = OutputConfiguration(surface).also {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) it.setTimestampBase(OutputConfiguration.TIMESTAMP_BASE_SENSOR)
+        }
+        val exec = Executor { cmd -> handler?.post(cmd) }
+        android.util.Log.i("ULL", "high-speed session ${streamWidth}x$streamHeight at $fps")
+        camera.createCaptureSession(SessionConfiguration(SessionConfiguration.SESSION_HIGH_SPEED, listOf(cfg), exec,
+            object : CameraCaptureSession.StateCallback() {
+                override fun onConfigured(s: CameraCaptureSession) {
+                    if (generation != cameraGeneration || mySession != sessionGeneration) { s.close(); onComplete?.invoke(); return }
+                    captureSession = s
+                    try {
+                        val hs = s as android.hardware.camera2.CameraConstrainedHighSpeedCaptureSession
+                        val req = camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
+                            addTarget(surface)
+                            set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
+                            set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, android.util.Range(fps, fps))
+                        }.build()
+                        hs.setRepeatingBurst(hs.createHighSpeedRequestList(req), ccmCaptureCallback, handler)
+                        sessionFps = fps
+                        turningOn = false
+                        streamedOnce = true
+                        onStateChanged(StreamState.Streaming, "startHighSpeed", null)
+                    } catch (e: Exception) { android.util.Log.e("ULL", "high-speed repeat failed", e); fail("startHighSpeed", e) }
+                    onComplete?.invoke()
+                }
+                override fun onConfigureFailed(s: CameraCaptureSession) {
+                    android.util.Log.e("ULL", "high-speed configure failed")
+                    sessionFailed("createHighSpeedSession.onConfigureFailed", null, onComplete)
+                }
+            }))
     }
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.P)
@@ -1540,6 +1583,8 @@ class CameraSessionController(
         reconfigureSession(resumingStill = true)
     }
 
+    private var ullResults = 0L
+
     private val ccmCaptureCallback = object : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(
             session: CameraCaptureSession,
@@ -1561,6 +1606,7 @@ class CameraSessionController(
             val cam = currentCamera
             val area = cam?.activeArray
             val taken = result.get(CaptureResult.SENSOR_TIMESTAMP)
+            if (taken != null && ++ullResults % 30 == 0L) android.util.Log.i("ULL", "result lag ${(SystemClock.elapsedRealtimeNanos() - taken) / 1e6} ms exp ${result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.div(1e6)} ms dur ${result.get(CaptureResult.SENSOR_FRAME_DURATION)?.div(1e6)} ms rolling ${result.get(CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW)?.div(1e6)} ms depth ${result.get(CaptureResult.REQUEST_PIPELINE_DEPTH)} range ${result.get(CaptureResult.CONTROL_AE_TARGET_FPS_RANGE)}")
             if (cam != null && area != null && taken != null) CropLog.shared.put(taken / 1000, reportedShare(result, cam, area))
             result.get(CaptureResult.COLOR_CORRECTION_TRANSFORM)?.let { lastCCM = it }
             result.get(CaptureResult.COLOR_CORRECTION_GAINS)?.let { lastMeasuredGains = it }
