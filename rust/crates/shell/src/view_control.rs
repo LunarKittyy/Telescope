@@ -66,6 +66,8 @@ pub struct ViewController {
     auto_on_initial_lens: bool,
     /// Pending Auto-zoom camera switch awaiting confirmation from `/v1/state` (target id, deadline).
     pending_camera: Option<(String, f64)>,
+    /// The lens the phone just switched to itself, until the `CameraSwitched` that announces it has been heard.
+    phone_lens: Option<String>,
     /// The phone side of each stream the panels moved away from (StreamsBehind).
     behind: HashMap<String, Behind>,
 }
@@ -445,6 +447,7 @@ impl ViewController {
         self.caps = PhoneZoomCaps::from_camera(cam);
         self.crop_tags = cam.and_then(|c| c.get("cropTags")) == Some(&Value::Bool(true));
         self.preview_crop = cam.and_then(|c| c.get("previewCrop")) == Some(&Value::Bool(true));
+        self.phone_lens = cam.and_then(|c| c.get("id")).and_then(Value::as_str).map(str::to_owned);
         self.sent = None;
         self.reported = None;
         let mut out = telescope_core::control_groups::phone_zoom_of(state).map_or_else(Vec::new, |(zoom, preview)| {
@@ -464,6 +467,10 @@ impl ViewController {
             return self.camera_caps(view, Some(cam), now);
         }
         self.pending_camera = None;
+        // The phone's own switch, already installed by `phone_lens_zoomed`: not a desktop pick, so Auto stays
+        if self.phone_lens.take().is_some_and(|id| Some(id.as_str()) == cam_id) {
+            return self.camera_caps(view, Some(cam), now);
+        }
         // Same lens clicked explicitly on desktop (e.g. picking active ultrawide): drop Auto if it's a physical lens.
         if self.family.as_ref().is_some_and(|f| Some(f.current_id.as_str()) == cam_id) {
             let want_auto = self.family.as_ref().is_some_and(|f| f.current_auto);
@@ -1331,6 +1338,22 @@ mod tests {
                 if status["zoom_base"] == json!(1.0))), "{said:?}");
             assert!(!said.iter().any(|s| matches!(s, Said::Zoom(..) | Said::Emit(Event::ViewAdopted { .. }))));
         }
+    }
+
+    #[test]
+    fn a_phone_switch_to_a_physical_lens_keeps_auto_zoom_on() {
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "p1", 1, 0.0);
+        vc.phone_state(&view, &auto_and_wide("0"), 0.0);
+        assert!(vc.zoom_auto);
+        let mut state = auto_and_wide("4");
+        state["zoom_ratio"] = json!(1.0);
+        vc.phone_lens_zoomed(&mut view, &state, 1.0);
+        vc.camera_switched(&mut view, &state["cameras"][1], 1.0);
+        assert!(vc.zoom_auto, "the phone's own switch isn't a desktop lens pick");
+        // A later pick of the same lens on the desktop still counts
+        vc.camera_switched(&mut view, &state["cameras"][1], 2.0);
+        assert!(!vc.zoom_auto);
     }
 
     #[test]
