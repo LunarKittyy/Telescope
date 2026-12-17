@@ -44,3 +44,5 @@ They come in this order.
 Controls a stream doesn't offer are hidden, not faked. Packet sizes and framing have bounds, since a stream is untrusted input. Apps with no published protocol (Iriun, iVCam, Camo) are left out.
 
 Large. The first two reach the nightly before they reach a stable release. Nothing about lenses, audio or frame rates gets claimed for an app before it's been seen working on a real phone.
+
+The same source could take an Android phone through scrcpy's camera mode, with no Telescope app on the phone. That would be optional next to the app, which stays the main route. Some phones don't let scrcpy open every lens and the app can, and scrcpy needs Android 12 or later with USB debugging on. Medium once the source above exists.
