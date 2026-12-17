@@ -48,7 +48,7 @@ Measure first with the transfer counter (`crates/media/src/transfers.rs`). Run a
 
 Not decided. An iPhone only works through Browser camera now, which has no lens choice or camera controls and needs the page open with the screen on. Several free iPhone camera apps already stream H.264 to a computer over USB or Wi-Fi. The idea is for Telescope to take those streams as a source, so the picture goes through the same effects and virtual camera as a phone's, without Telescope needing an iPhone app of its own. It would be a general source for any camera that sends a stream, so an IP camera could use it later.
 
-The first step is research and one small prototype. Compare what the apps send (framing, pairing, lens and exposure controls, licences, what's free), pick one and feed its H.264 straight into the existing decoder, with no virtual camera in between. The source would sit next to the webcam ones (`rust/crates/shell/src/sources.rs`, `rust/crates/outputs/src/webcam_capture`). Controls a stream doesn't offer are hidden, not faked. It stays H.264 only, since H.265 is in [dropped.md](dropped.md#h265-november-2026).
+The first step is research and one small prototype. Compare what the apps send (framing, pairing, lens and exposure controls, licences, what's free), pick one and feed its H.264 straight into the existing decoder, with no virtual camera in between. The source would sit next to the webcam ones (`rust/crates/shell/src/sources.rs`, `rust/crates/outputs/src/webcam_capture`). Controls a stream doesn't offer are hidden, not faked.
 
 What could make it bigger:
 - The bundled FFmpeg only decodes, with no demuxers or network code. SRT or RTSP would need those added to the package
