@@ -343,6 +343,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "Antiflimmer"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "Bländare"
 
@@ -431,6 +434,9 @@ msgstr "Automatisk inramning: hur mycket av dig"
 
 msgid "Auto level"
 msgstr "Automatisk nivå"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "Automatiskt"
@@ -1025,9 +1031,6 @@ msgstr "Jämför"
 
 msgid "Compare before and after"
 msgstr "Jämför före och efter"
-
-msgid "Compensation"
-msgstr "Kompensation"
 
 msgid "Computer"
 msgstr "Dator"
@@ -1916,6 +1919,9 @@ msgstr "Vänd bilden lodrätt."
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "Vänd väntebilden så att den visas åt rätt håll i appar som spegelvänder kameran"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "Vänd vertikalt"
 
@@ -2281,6 +2287,9 @@ msgstr "Högdagrar"
 msgid "Histogram"
 msgstr "Histogram"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Håll ned Shift för att dra långsammare. Dubbelklicka för att återställa."
 
@@ -2603,6 +2612,9 @@ msgstr "Håll svärtan från att ändras när ljuset skiftar."
 
 msgid "Keep the phone's flash on as a light."
 msgstr "Håll telefonens blixt tänd som belysning."
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "Låt kortkommandot fortsätta fungera när en annan app är i förgrunden"
@@ -3328,6 +3340,15 @@ msgstr "Inget grafikkort som Telescope kan använda"
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Ingen tangent vald i skrivbordsmiljöns kortkommandoinställningar"
 
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
+
 msgid "No mic"
 msgstr "Ingen mikrofon"
 
@@ -3626,6 +3647,9 @@ msgstr "Bara en telefon kan stänga av sin kamera och fortsätta strömma mikrof
 
 msgid "Only needed when the status isn't Ready."
 msgstr "Behövs bara när statusen inte är Redo."
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "Används bara med automatisk rullning."
@@ -6981,20 +7005,20 @@ msgstr "Det här objektivet kan inte fokusera på en punkt"
 msgid "This lens can't meter on a point."
 msgstr "Det här objektivet kan inte mäta på en punkt."
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "Det här objektivet har ingen blixt att använda som ficklampa"
-
-msgid "This lens has no manual exposure"
-msgstr "Det här objektivet har ingen manuell exponering"
-
-msgid "This lens has no manual focus"
-msgstr "Det här objektivet har inget manuellt fokus"
-
-msgid "This lens has no manual white balance"
-msgstr "Det här objektivet har ingen manuell vitbalans"
 
 msgid "This lens has no optical stabilisation"
 msgstr "Det här objektivet har ingen optisk bildstabilisering"
@@ -7217,6 +7241,12 @@ msgstr "Slå på telefonens kamera igen."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Stäng av telefonens kamera och fortsätt strömma dess mikrofon."
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""
@@ -9302,6 +9332,9 @@ msgstr ""
 #~ msgid "Comes with this app"
 #~ msgstr "Följer med den här appen"
 
+#~ msgid "Compensation"
+#~ msgstr "Kompensation"
+
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "Kopierar en QR-kod du håller upp mot kameran, eller lösenordet från en Wi-Fi-kod."
 
@@ -10936,6 +10969,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Det här är inte en .cube-LUT: den anger inte sin storlek."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "Det här objektivet har ingen manuell exponering"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "Det här objektivet har inget manuellt fokus"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "Det här objektivet har ingen manuell vitbalans"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Det här objektivet har ingen optisk stabilisering"

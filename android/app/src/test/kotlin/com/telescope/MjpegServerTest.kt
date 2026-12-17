@@ -1,5 +1,6 @@
 package com.telescope
 
+import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -1074,6 +1075,122 @@ class MjpegServerTest {
         } finally {
             server.stop()
             file.delete()
+        }
+    }
+
+    @Test
+    fun `v1 changes requires auth and GET, answers on rev or orientation change, and answers at timeout`() {
+        // Every read of the clock is a step of a poll inside waitForChanges: two means it holds the control lock until it waits
+        val clockReads = java.util.concurrent.atomic.AtomicInteger()
+        val controls = PhoneControls(FakeTarget(listOf(TestCameras.backFull), TestCameras.backFull),
+            clock = { clockReads.incrementAndGet(); System.nanoTime() / 1_000_000L })
+        val server = MjpegServer(
+            0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
+            handleChanges = { query, _, stillAllowed ->
+                controls.waitForChanges(query, timeoutMs = 200L, stillAllowed = stillAllowed)
+                    ?.let { Json.encodeToString(ChangesResult.serializer(), it) }
+            },
+        )
+        val noChanges = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") })
+        server.start()
+        noChanges.start()
+        try {
+            val port = actualPort(server)
+            assertEquals(401, authGet(port, "/v1/changes?revs=0,0,0,0,0", null).status)
+            assertEquals(405, authPost(port, "/v1/changes", "t", "{}").status)
+            assertEquals(404, authGet(actualPort(noChanges), "/v1/changes", "t").status)
+
+            // Nothing changes: the answer comes at the timeout with the same values
+            controls.setOrientation(0)
+            val startTimeout = System.nanoTime()
+            val timedOut = authGet(port, "/v1/changes?revs=0,0,0,0,0&orientation=0", "t")
+            assertEquals(200, timedOut.status)
+            assertTrue((System.nanoTime() - startTimeout) / 1_000_000L >= 150L)
+            val same = timedOut.body.toString(StandardCharsets.UTF_8)
+            assertTrue(same.contains("\"exposure\":0") && same.contains("\"orientation\":0"), same)
+
+            // A change mid-hold wakes the poll well before its timeout; a rev, then the orientation
+            val changes = listOf<Triple<String, String, (PhoneControls) -> Unit>>(
+                Triple("revs=0,0,0,0,0&orientation=0", "\"exposure\":1") { it.apply("ae_comp", mapOf("value" to "1")) },
+                Triple("revs=1,0,0,0,0&orientation=0", "\"orientation\":180") { it.setOrientation(180) },
+            )
+            for ((query, expected, change) in changes) {
+                val before = clockReads.get()
+                val reply = java.util.concurrent.CompletableFuture.supplyAsync { authGet(port, "/v1/changes?$query", "t") }
+                waitUntil { clockReads.get() >= before + 2 }
+                change(controls)
+                val got = reply.get(2, java.util.concurrent.TimeUnit.SECONDS)
+                assertEquals(200, got.status)
+                assertTrue(got.body.toString(StandardCharsets.UTF_8).contains(expected), got.body.toString(StandardCharsets.UTF_8))
+            }
+        } finally {
+            server.stop()
+            noChanges.stop()
+        }
+    }
+
+    @Test
+    fun `a change poll ends when its client hangs up or the same computer polls again`() {
+        val endedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        val server = MjpegServer(
+            0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
+            handleChanges = { query, _, stillAllowed ->
+                val deadline = System.nanoTime() + 8_000_000_000L
+                while (stillAllowed() && System.nanoTime() < deadline) Thread.sleep(10)
+                endedAt[MjpegServer.queryParam(query, "n").orEmpty()] = System.nanoTime()
+                "{}"
+            },
+        )
+        server.start()
+        try {
+            val port = actualPort(server)
+            val begin = System.nanoTime()
+            fun ms(name: String) = (endedAt[name]!! - begin) / 1_000_000L
+
+            // A client that closes its end frees the poll and its slot
+            Socket("127.0.0.1", port).use { socket ->
+                socket.getOutputStream().apply { write("GET /v1/changes?n=gone HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n".toByteArray()); flush() }
+                Thread.sleep(150)
+            }
+            waitUntil { endedAt.containsKey("gone") }
+            assertTrue(ms("gone") < 3_000L, "took ${ms("gone")} ms")
+
+            // A newer poll from the same computer ends the older one, which still has its client
+            Socket("127.0.0.1", port).use { older ->
+                older.getOutputStream().apply { write("GET /v1/changes?n=older HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n".toByteArray()); flush() }
+                Thread.sleep(150)
+                Thread { try { authGet(port, "/v1/changes?n=newer", "t") } catch (_: Exception) {} }.also { it.isDaemon = true; it.start() }
+                waitUntil { endedAt.containsKey("older") }
+                assertFalse(endedAt.containsKey("newer"))
+            }
+        } finally {
+            server.stop()
+        }
+    }
+
+    private fun waitUntil(timeoutMs: Long = 4_000L, condition: () -> Boolean) {
+        val end = System.nanoTime() + timeoutMs * 1_000_000L
+        while (!condition() && System.nanoTime() < end) Thread.sleep(10)
+        assertTrue(condition(), "timed out")
+    }
+
+    @Test
+    fun `authorized requests on port 8080 report X-Telescope-Version via onAuthenticated`() {
+        val seen = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Map<String, String>>>()
+        val server = MjpegServer(
+            0, { "{}" }, { """{"ok":true}""" }, "127.0.0.1", tokens = { listOf("t") },
+            onAuthenticated = { token, headers, _ -> seen += token to headers },
+        )
+        server.start()
+        try {
+            val raw = "GET /v1/state HTTP/1.1\r\nAuthorization: Bearer t\r\n" +
+                "X-Telescope-Version: 5.2.0\r\nX-Telescope-Presence: 1\r\n\r\n"
+            assertEquals(200, request(actualPort(server), raw).status)
+            assertEquals(1, seen.size)
+            assertEquals("t", seen.single().first)
+            assertEquals("5.2.0", seen.single().second["x-telescope-version"])
+        } finally {
+            server.stop()
         }
     }
 }

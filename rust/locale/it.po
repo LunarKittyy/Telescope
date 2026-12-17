@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "Anti-sfarfallio"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "Diaframma"
 
@@ -432,6 +435,9 @@ msgstr "Inquadratura automatica: quanto di te"
 
 msgid "Auto level"
 msgstr "Livello automatico"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "Automatico"
@@ -1026,9 +1032,6 @@ msgstr "Confronta"
 
 msgid "Compare before and after"
 msgstr "Confronta prima e dopo"
-
-msgid "Compensation"
-msgstr "Compensazione"
 
 msgid "Computer"
 msgstr "Computer"
@@ -1917,6 +1920,9 @@ msgstr "Capovolge l'immagine dall'alto in basso."
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "Capovolgi la schermata di attesa per mostrarla nel verso giusto nelle app che specchiano la fotocamera"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "Capovolgi verticalmente"
 
@@ -2282,6 +2288,9 @@ msgstr "Luci"
 msgid "Histogram"
 msgstr "Istogramma"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Tieni premuto Maiusc per andare più piano. Fai doppio clic per ripristinare."
 
@@ -2604,6 +2613,9 @@ msgstr "Impedisci al livello del nero di cambiare al variare della luce."
 
 msgid "Keep the phone's flash on as a light."
 msgstr "Tieni acceso il flash del telefono come luce."
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "Mantieni attiva la scorciatoia anche quando un'altra app è in primo piano"
@@ -3329,6 +3341,15 @@ msgstr "Nessuna scheda grafica utilizzabile da Telescope"
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Nessun tasto impostato nelle impostazioni delle scorciatoie dell'ambiente desktop"
 
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
+
 msgid "No mic"
 msgstr "Nessun mic"
 
@@ -3627,6 +3648,9 @@ msgstr "Solo un telefono può disattivare la fotocamera e continuare a trasmette
 
 msgid "Only needed when the status isn't Ready."
 msgstr "Serve solo quando lo stato non è Pronto."
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "Usato solo con lo scorrimento automatico."
@@ -6982,20 +7006,20 @@ msgstr "Questo obiettivo non supporta la messa a fuoco su un punto"
 msgid "This lens can't meter on a point."
 msgstr "Quest'obiettivo non può misurare su un punto."
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "Questo obiettivo non dispone di flash da usare come torcia"
-
-msgid "This lens has no manual exposure"
-msgstr "Questo obiettivo non supporta l'esposizione manuale"
-
-msgid "This lens has no manual focus"
-msgstr "Questo obiettivo non supporta la messa a fuoco manuale"
-
-msgid "This lens has no manual white balance"
-msgstr "Questo obiettivo non supporta il bilanciamento del bianco manuale"
 
 msgid "This lens has no optical stabilisation"
 msgstr "Questo obiettivo non ha la stabilizzazione ottica"
@@ -7218,6 +7242,12 @@ msgstr "Riattiva la fotocamera del telefono."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Spegni la fotocamera del telefono e continua a trasmettere il microfono."
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""
@@ -9303,6 +9333,9 @@ msgstr ""
 #~ msgid "Comes with this app"
 #~ msgstr "Incluso con questa app"
 
+#~ msgid "Compensation"
+#~ msgstr "Compensazione"
+
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "Copia un codice QR inquadrato dalla fotocamera o la password da un codice Wi-Fi."
 
@@ -10937,6 +10970,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Questo file non è una LUT .cube: le dimensioni non sono specificate."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "Questo obiettivo non supporta l'esposizione manuale"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "Questo obiettivo non supporta la messa a fuoco manuale"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "Questo obiettivo non supporta il bilanciamento del bianco manuale"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Questo obiettivo non supporta la stabilizzazione ottica"

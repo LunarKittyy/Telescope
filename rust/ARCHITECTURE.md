@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/*/Cargo.toml rust/app/tests/architecture.rs rust/app/tests/plugin_removal.rs rust/crates/plugin-host/src rust/crates/core/src/plugin.rs rust/crates/core/src/snapshot.rs rust/app/build.rs rust/crates/plugin-host/tests/plugin_api.txt; checked: 88de924b5 -->
+<!-- covers: rust/crates/*/Cargo.toml rust/app/tests/architecture.rs rust/app/tests/plugin_removal.rs rust/crates/plugin-host/src rust/crates/core/src/plugin.rs rust/crates/core/src/snapshot.rs rust/app/build.rs rust/crates/plugin-host/tests/plugin_api.txt; checked: 532e11545 -->
 # How the desktop app is put together
 
 How the desktop app in `rust/` is split up and the rules behind that split, for people changing the code. [crates/shell/README.md](crates/shell/README.md) covers how the window is built and [docs/development/writing-plugins.md](../docs/development/writing-plugins.md) is the guide to writing a plugin. [docs/development/packaging.md](../docs/development/packaging.md#the-update-path) has the update path from the old Python app.
@@ -80,7 +80,7 @@ What a plugin can use is listed in `crates/plugin-host/tests/plugin_api.txt` and
 
 ## The event bus
 
-Any thread can emit (`BusSender`) and the host delivers on a thread of its own in emit order. An event emitted from inside a hook waits until that hook returns. Code that emitted and then read back what another plugin did in response has to wait for the event that answers it instead.
+Any thread can emit (`BusSender`) and the host delivers on a thread of its own in emit order. An event emitted from inside a hook waits until that hook returns. Code that emitted and then read back what another plugin did in response has to wait for the event that answers it instead. Live phone camera readings are refreshed in `core::control_groups::refresh_live` so plugins don't reach into the window, and phone-driven framing or lens-scale updates reach `Transforms` via `Event::ViewAdopted`.
 
 ## Stats
 

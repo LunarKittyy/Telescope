@@ -289,10 +289,11 @@ fn coming_back_to_a_stream_keeps_its_exposure_and_sends_nothing() {
     let r = exposed("back-exposure");
     forget_sent(&r, "pixel");
     on(&r, "pixel");
-    assert!(config(&r, "camera_control")["iso"].as_f64().unwrap() > 6390.0);
+    assert!(config(&r, "camera_control")["iso"].as_f64().unwrap() < 6390.0, "the 6400 is the phone's, not saved");
     assert_eq!(sent(&r, "pixel"), [] as [Value; 0], "the phone still has them");
-    ui(&r, "camera_control", "card", "iso-picked", vec![json!(1000)]);
-    assert!(config(&r, "camera_control")["iso"].as_f64().unwrap() > 6390.0, "the slider's top is this lens's 6400 again");
+    ui(&r, "camera_control", "card", "iso-picked", vec![json!(3)]);
+    let picked = config(&r, "camera_control")["iso"].as_f64().unwrap();
+    assert!(picked > 50.0 && picked < 6390.0, "the person's own pick is what gets saved: {picked}");
     r.w.stop_all_streams();
     r.pump();
 }
@@ -307,7 +308,7 @@ fn coming_back_to_a_stream_that_changed_route_meanwhile_keeps_its_exposure() {
     r.until("it moved", |r| r.source("pixel").session().unwrap().url.contains("192.168.1.20"));
     forget_sent(&r, "pixel");
     on(&r, "pixel");
-    assert!(config(&r, "camera_control")["iso"].as_f64().unwrap() > 6390.0);
+    assert!(config(&r, "camera_control")["iso"].as_f64().unwrap() < 6390.0, "the 6400 is the phone's, not saved");
     assert_eq!(sent(&r, "pixel"), [] as [Value; 0]);
     r.w.stop_all_streams();
     r.pump();
@@ -398,7 +399,7 @@ fn to_the_top(r: &Rig, label: &str) {
 }
 
 fn iso_sent(r: &Rig) -> Vec<i64> {
-    sent(r, "pixel").iter().filter(|m| m["action"] == "iso").filter_map(|m| m["value"].as_i64()).collect()
+    sent(r, "pixel").iter().filter(|m| m["action"] == "iso" || m["action"] == "exposure").filter_map(|m| m["value"].as_i64().or(m["iso"].as_i64())).collect()
 }
 
 fn manual(name: &str, min: i64, max: i64) -> Rig {
@@ -509,4 +510,72 @@ fn lens_panel_load_select_placeholder_and_clear() {
     }
     assert_eq!(card_prop(&r, "lens-placeholder"), slint_interpreter::Value::String("Start streaming to load lenses".into()), "cleared");
     assert!(ElementHandle::find_by_accessible_label(&r.w.ui, "Wide").next().is_none());
+}
+
+fn two_lenses(current: usize, lens_rev: u64, origin: &str) -> Value {
+    let lens = |i: usize, id: &str| camera_state(json!({"id": id, "label": id, "current": current == i}), json!({}))["cameras"][0].clone();
+    let mut state = camera_state(json!({}), json!({"revs": {"lens": lens_rev}, "origin": {"lens": origin}}));
+    state["cameras"] = json!([lens(0, "0"), lens(1, "2")]);
+    state
+}
+
+#[test]
+fn a_phone_zoom_crossing_an_auto_lens_stop_keeps_the_framing_without_echoing_the_switch() {
+    let r = with_camera("phone-auto-zoom");
+    r.w.state.borrow_mut().register(Box::new(telescope_effects::transforms::TransformsPlugin::new())).unwrap();
+    let state = |rev: u64, origin: &str, mut fields: Value| {
+        fields["revs"] = json!({"zoom": rev});
+        fields["origin"] = json!({"zoom": origin});
+        camera_state(
+            json!({"lensKind": "auto", "zoomRatioMax": 10.0, "lensZooms": [3.0], "cropTags": true, "previewCrop": true, "freeformCrop": true, "cropZoomMax": 4.0}),
+            fields,
+        )
+    };
+    r.start();
+    r.phone_says("pixel", state(0, "computer", json!({})));
+    r.pump();
+    forget_sent(&r, "pixel");
+    let poll = |state| {
+        r.w.phone_report(telescope_shell::sources::Report::Polled { source_id: "pixel".into(), session_id: r.session_id("pixel"), state });
+        r.pump();
+        let s = r.w.state.borrow();
+        (s.view.zoom, s.vc.shown(&s.view).zoom)
+    };
+    // Android omits every field at its default, including both centre coordinates.
+    assert_eq!(poll(state(1, "phone", json!({"zoom_crop": 2.5}))), (2.5, 1.0));
+    assert_eq!(poll(state(2, "phone", json!({"zoom_ratio": 3.0}))), (3.0, 1.0));
+    assert_eq!(poll(state(3, "phone", json!({"zoom_ratio": 3.0, "preview_crop": 1.5}))), (4.5, 1.5));
+    assert_eq!(poll(state(4, "phone", json!({"zoom_ratio": 3.0, "preview_crop": 2.0}))), (6.0, 2.0));
+    assert_eq!(poll(state(5, "phone", json!({}))), (1.0, 1.0));
+    assert!(sent(&r, "pixel").is_empty());
+
+    // A dial that sends continuous ratios needs the lens choice just once in each direction.
+    assert_eq!(poll(state(6, "phone", json!({"zoom_ratio": 4.5}))), (4.5, 1.5));
+    assert_eq!(poll(state(7, "computer", json!({"zoom_ratio": 3.0, "preview_crop": 1.5}))), (4.5, 1.5));
+    assert_eq!(poll(state(8, "phone", json!({"zoom_ratio": 4.75}))), (4.75, 1.0));
+    assert_eq!(poll(state(9, "phone", json!({"zoom_ratio": 5.0}))), (5.0, 1.0));
+    assert_eq!(poll(state(10, "phone", json!({"zoom_ratio": 2.5}))), (2.5, 1.0));
+    assert_eq!(sent(&r, "pixel"), [
+        json!({"action": "zoom", "ratio": 3.0, "crop": 1.0, "x": 0.5, "y": 0.5, "preview_crop": 1.5, "preview_x": 0.5, "preview_y": 0.5}),
+        json!({"action": "zoom", "ratio": 1.0, "crop": 2.5, "x": 0.5, "y": 0.5, "preview_crop": 1.0, "preview_x": 0.5, "preview_y": 0.5}),
+    ]);
+    r.w.stop_all_streams();
+    r.pump();
+}
+
+#[test]
+fn a_lens_switched_on_the_phone_is_a_camera_switch_here_and_nothing_is_sent_back() {
+    let r = with_camera("phone-lens");
+    r.start();
+    r.phone_says("pixel", two_lenses(0, 0, "computer"));
+    r.pump();
+    forget_sent(&r, "pixel");
+    r.forget_heard();
+    r.w.phone_report(telescope_shell::sources::Report::Polled { source_id: "pixel".into(), session_id: r.session_id("pixel"), state: two_lenses(1, 1, "phone") });
+    r.pump();
+    assert!(r.did_hear("panel camera switched 2"), "{:?}", r.heard());
+    assert!(r.did_hear("panel polled pixel true"));
+    assert_eq!(sent(&r, "pixel"), [] as [Value; 0], "the phone made the switch");
+    r.w.stop_all_streams();
+    r.pump();
 }

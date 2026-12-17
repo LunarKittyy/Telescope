@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/plugin-host/src rust/crates/plugin-host/tests/plugin_api.txt rust/crates/plugin-host/example-plugins rust/crates/plugin-host/tests/lua.rs; checked: 88de924b5 -->
+<!-- covers: rust/crates/plugin-host/src rust/crates/plugin-host/tests/plugin_api.txt rust/crates/plugin-host/example-plugins rust/crates/plugin-host/tests/lua.rs; checked: 532e11545 -->
 # Writing a plugin
 
 Plugins are written in Lua, with GPU shaders for whatever changes the picture. To switch plugins on and off or install ones other people made, see [Plugins](../features/plugins.md). Plugins written in Python for the old Telescope (API 1) don't run any more.
@@ -219,7 +219,7 @@ function plugin.events.stream_lost(e)
 end
 ```
 
-Each function gets the event as a table with its fields (`e.source_id` here). The names and fields are the ones listed as `event` in [`tests/plugin_api.txt`](../../rust/crates/plugin-host/tests/plugin_api.txt), from `stream_started` and `phone_state_updated` to `people_tracked` and `still_saved`. Your plugin can also send its own events with `host.emit("my_plugin.something", { ... })` and listen for them under the same name, as long as the name starts with your plugin's name and a dot. The app's own events (`stream_stopped` and the like) are the app's to send and `host.emit` refuses them.
+Each function gets the event as a table with its fields (`e.source_id` here). The names and fields are the ones listed as `event` in [`tests/plugin_api.txt`](../../rust/crates/plugin-host/tests/plugin_api.txt), from `stream_started` and `phone_state_updated` to `view_adopted` (`zoom`, `pan_x`, `pan_y`, emitted when the desktop adopts a phone-driven framing change or lens-scale update), `people_tracked` and `still_saved`. Your plugin can also send its own events with `host.emit("my_plugin.something", { ... })` and listen for them under the same name, as long as the name starts with your plugin's name and a dot. The app's own events (`stream_stopped` and the like) are the app's to send and `host.emit` refuses them.
 
 `host` has the rest of what a plugin can ask of Telescope. The full list with each function's arguments is in [`tests/plugin_api.txt`](../../rust/crates/plugin-host/tests/plugin_api.txt). A few you'll use most:
 

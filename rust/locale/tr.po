@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "Titreşim önleme"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "Diyafram"
 
@@ -432,6 +435,9 @@ msgstr "Otomatik kadrajlama: kadraj genişliği"
 
 msgid "Auto level"
 msgstr "Otomatik seviye"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "Otomatik"
@@ -1026,9 +1032,6 @@ msgstr "Karşılaştır"
 
 msgid "Compare before and after"
 msgstr "Öncesi ve sonrasını karşılaştır"
-
-msgid "Compensation"
-msgstr "Telafi"
 
 msgid "Computer"
 msgstr "Bilgisayar"
@@ -1917,6 +1920,9 @@ msgstr "Görüntüyü yukarıdan aşağıya ters çevir."
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "Kamerayı aynalayan uygulamalarda doğru yönde görünmesi için bekleme ekranını ters çevir"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "Dikey ters çevir"
 
@@ -2282,6 +2288,9 @@ msgstr "Açık tonlar"
 msgid "Histogram"
 msgstr "Histogram"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Daha yavaş gitmek için Shift'i basılı tut. Sıfırlamak için çift tıkla."
 
@@ -2604,6 +2613,9 @@ msgstr "Işık değiştikçe siyah seviyesinin değişmesini önle."
 
 msgid "Keep the phone's flash on as a light."
 msgstr "Telefonun flaşını ışık olarak açık tut."
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "Önde başka bir uygulama varken kısayolun çalışmaya devam etmesini sağla"
@@ -3329,6 +3341,15 @@ msgstr "Telescope'un kullanabileceği bir grafik kartı yok"
 msgid "No key set in the desktop's shortcut settings"
 msgstr "Masaüstü ortamının kısayol ayarlarında hiçbir tuş atanmamış"
 
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
+
 msgid "No mic"
 msgstr "Mikrofon yok"
 
@@ -3627,6 +3648,9 @@ msgstr "Sadece bir telefon kamerasını kapatıp mikrofonundan yayın yapmaya de
 
 msgid "Only needed when the status isn't Ready."
 msgstr "Sadece durum Hazır olmadığında gerekir."
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "Sadece Otomatik kaydırma ile kullanılır."
@@ -6982,20 +7006,20 @@ msgstr "Bu lens bir noktaya odaklanamaz"
 msgid "This lens can't meter on a point."
 msgstr "Bu lens bir noktaya göre ölçüm yapamaz."
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "Bu lenste el feneri olarak kullanılacak bir flaş yok"
-
-msgid "This lens has no manual exposure"
-msgstr "Bu lenste manuel pozlama yok"
-
-msgid "This lens has no manual focus"
-msgstr "Bu lenste manuel odak yok"
-
-msgid "This lens has no manual white balance"
-msgstr "Bu lenste manuel beyaz dengesi yok"
 
 msgid "This lens has no optical stabilisation"
 msgstr "Bu lenste optik sabitleme yok"
@@ -7218,6 +7242,12 @@ msgstr "Telefonun kamerasını tekrar aç."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Telefonun kamerasını kapat ve mikrofonundan yayın yapmaya devam et."
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""
@@ -9303,6 +9333,9 @@ msgstr ""
 #~ msgid "Comes with this app"
 #~ msgstr "Bu uygulamayla birlikte gelir"
 
+#~ msgid "Compensation"
+#~ msgstr "Telafi"
+
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "Kameraya tuttuğun bir QR kodu veya Wi-Fi kodundaki şifreyi kopyalar."
 
@@ -10937,6 +10970,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Bu bir .cube LUT değil: boyutu belirtilmemiş."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "Bu lenste manuel pozlama yok"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "Bu lenste manuel odak yok"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "Bu lenste manuel beyaz dengesi yok"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Bu lenste optik sabitleme yok"

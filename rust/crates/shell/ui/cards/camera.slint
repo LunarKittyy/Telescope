@@ -32,6 +32,10 @@ export component CameraCard inherits Card {
     in property <string> info-tip;
     in property <int> exposure-mode;
     in property <[bool]> exposure-disabled: [false, false];
+    // A lens with no manual control holds what auto has now instead, so its Manual button says Hold
+    in property <bool> exposure-hold;
+    in property <bool> wb-hold;
+    in property <bool> focus-hold;
     in property <bool> show-manual-exposure;
     // The stops the dials turn through, as they are written, and where the lens now is among them
     in property <[string]> iso-stops;
@@ -52,6 +56,7 @@ export component CameraCard inherits Card {
     in property <int> ae-min: -8;
     in property <int> ae-max: 8;
     in property <string> ae-text: "0.0 EV";
+    in property <bool> ae-enabled: true;
     in property <int> wb-mode;
     in property <[bool]> wb-disabled: [false, false];
     in property <bool> show-manual-wb;
@@ -172,9 +177,9 @@ export component CameraCard inherits Card {
             hue: root.hue;
             shortcut: "camera.exposure_mode";
             label: @tr("Exposure");
-            items: [@tr("Auto"), @tr("Manual")];
+            items: [@tr("Auto"), exposure-hold ? @tr("Hold") : @tr("Manual")];
             disabled: [!active || exposure-disabled[0], !active || exposure-disabled[1]];
-            tips: [@tr("Auto"), @tr("Manual")];
+            tips: [@tr("Auto"), exposure-hold ? @tr("Hold") : @tr("Manual")];
             tip-details: ["", exposure-tips[1]];
             current: exposure-mode;
             picked(i) => { exposure-picked(i); }
@@ -236,15 +241,15 @@ export component CameraCard inherits Card {
     RailRow {
         icon: Icons.sun;
         label: @tr("Brightness");
-        tip-detail: @tr("Make the picture brighter or darker than the phone's automatic exposure.");
+        tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than the phone's automatic exposure.") : @tr("Only used in Auto exposure.");
         hue: root.hue;
-        enabled: active;
+        enabled: active && ae-enabled;
         changed: ae-comp != 0;
         Slider {
             shortcut: "camera.compensation";
             label: @tr("Brightness");
             hue: root.hue;
-            enabled: active;
+            enabled: active && ae-enabled;
             minimum: ae-min;
             maximum: ae-max;
             step: 1;
@@ -254,7 +259,7 @@ export component CameraCard inherits Card {
             has-default: true;
             default-value: 0;
             tip: @tr("Brightness");
-            tip-detail: @tr("Make the picture brighter or darker than the phone's automatic exposure.");
+            tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than the phone's automatic exposure.") : @tr("Only used in Auto exposure.");
             moved(v) => { ae-moved(v); }
             typed(text) => { ae-typed(text); }
         }
@@ -270,9 +275,9 @@ export component CameraCard inherits Card {
             hue: root.hue;
             shortcut: "camera.wb_mode";
             label: @tr("White balance");
-            items: [@tr("Auto"), @tr("Manual")];
+            items: [@tr("Auto"), wb-hold ? @tr("Hold") : @tr("Manual")];
             disabled: [!active || wb-disabled[0], !active || wb-disabled[1]];
-            tips: [@tr("Auto"), @tr("Manual")];
+            tips: [@tr("Auto"), wb-hold ? @tr("Hold") : @tr("Manual")];
             tip-details: ["", wb-tips[1]];
             current: wb-mode;
             picked(i) => { wb-picked(i); }
@@ -332,9 +337,9 @@ export component CameraCard inherits Card {
             hue: root.hue;
             shortcut: "camera.focus_mode";
             label: @tr("Focus");
-            items: [@tr("Auto"), @tr("focus tap" => "Tap"), @tr("focus" => "Manual")];
+            items: [@tr("Auto"), @tr("focus tap" => "Tap"), focus-hold ? @tr("Hold") : @tr("focus" => "Manual")];
             disabled: [!active || focus-disabled[0], !active || focus-disabled[1], !active || focus-disabled[2]];
-            tips: [@tr("Auto"), @tr("focus tap" => "Tap"), @tr("focus" => "Manual")];
+            tips: [@tr("Auto"), @tr("focus tap" => "Tap"), focus-hold ? @tr("Hold") : @tr("focus" => "Manual")];
             tip-details: ["", focus-tips[1], focus-tips[2]];
             current: focus-mode;
             picked(i) => { focus-picked(i); }

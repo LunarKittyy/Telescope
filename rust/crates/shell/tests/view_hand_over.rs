@@ -113,7 +113,7 @@ fn run(r: &Run, seconds: f64, framing: &impl Fn(f64) -> (f32, f32, f32)) -> Vec<
         let mut restep = false;
         for s in said {
             match s {
-                Said::Zoom(p) => pending.push((if warmed { t + r.delay } else { t }, p)),
+                Said::Zoom(p, _) => pending.push((if warmed { t + r.delay } else { t }, p)),
                 Said::Restep => restep = true,
                 _ => {}
             }

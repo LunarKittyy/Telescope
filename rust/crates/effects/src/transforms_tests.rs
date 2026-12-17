@@ -199,6 +199,80 @@ fn a_saved_zoom_loads_exactly() {
 }
 
 #[test]
+fn crossing_an_auto_lens_boundary_keeps_the_slider_on_the_family_scale() {
+    let mut r = Rig::new();
+    let auto = ViewStatus { streaming: true, zoom_auto: true, zoom_min: 0.67, ..ViewStatus::default() };
+    r.view_status(&auto);
+    r.zoom(90);
+    r.view_status(&ViewStatus { zoom_base: 0.67, ..auto });
+    assert_eq!(r.shown("zoom"), json!(0.9));
+    assert_eq!(r.shown("zoom-min"), json!(0.67));
+    assert_eq!(r.shown("zoom-default"), json!(1.0));
+    r.zoom(50);
+    assert_eq!(r.plugin.zoom(), 0.67);
+}
+
+#[test]
+fn a_picked_lens_rescales_local_crop_and_displays_adopted_zoom() {
+    let mut r = Rig::new();
+    r.zoom(150);
+    r.view_status(&ViewStatus { streaming: true, zoom_base: 3.8, zoom_min: 3.8, ..ViewStatus::default() });
+    assert_eq!(r.shown("zoom"), json!(5.7));
+    assert_eq!(r.shown("zoom-min"), json!(3.8));
+    assert_eq!(r.shown("zoom-default"), json!(3.8));
+    r.event(Event::ViewAdopted { zoom: 2.0, pan_x: 0.25, pan_y: 0.0 });
+    assert_eq!(r.shown("zoom"), json!(7.6));
+    assert_eq!(r.plugin.pan(), (0.25, 0.0));
+    assert_eq!(r.plugin.get_config()["zoom"], json!(1.5));
+    r.zoom(100);
+    assert_eq!(r.plugin.zoom(), 3.8);
+}
+
+#[test]
+fn auto_zoom_round_trips_before_the_active_lens_is_known() {
+    for (zoom, zoom_base) in [(0.7, 0.67), (5.0, 3.8)] {
+        let auto = ViewStatus { streaming: true, zoom_auto: true, zoom_min: 0.67, zoom_base, ..ViewStatus::default() };
+        let mut r = Rig::new();
+        r.view_status(&auto);
+        r.ui("zoom-moved", vec![json!(zoom)]);
+        r.event(Event::ViewAdopted { zoom: 1.0, pan_x: 0.0, pan_y: 0.0 });
+        assert_eq!(r.shown("zoom"), json!(zoom_base));
+        let saved = r.plugin.get_config();
+        assert_eq!(saved["zoom"], json!(zoom));
+
+        let mut loaded = Rig::new();
+        loaded.plugin.set_config(&saved).unwrap();
+        loaded.view_status(&ViewStatus::default());
+        assert_eq!(loaded.plugin.get_config(), saved);
+        assert_eq!(loaded.host.view_changes.last().unwrap().family_zoom, Some(zoom as f32));
+        loaded.view_status(&ViewStatus { zoom_base: 1.0, ..auto.clone() });
+        assert_eq!(loaded.shown("zoom"), json!(zoom));
+        assert_eq!(loaded.host.view_changes.last().unwrap().family_zoom, Some(zoom as f32));
+        loaded.view_status(&auto);
+        assert_eq!(loaded.plugin.get_config(), saved);
+        loaded.view_status(&ViewStatus::default());
+        assert_eq!(loaded.plugin.get_config(), saved);
+    }
+}
+
+#[test]
+fn startup_max_zoom_preserves_saved_auto_zoom_until_the_lens_is_known() {
+    let mut r = Rig::new();
+    r.plugin.set_config(&json!({"zoom": 5.0, "zoom_auto": true})).unwrap();
+    r.event(Event::MaxZoomChanged { max_zoom: 4 });
+    assert_eq!(r.plugin.get_config()["zoom"], json!(5.0));
+    r.view_status(&ViewStatus {
+        streaming: true,
+        zoom_auto: true,
+        zoom_base: 3.8,
+        zoom_min: 0.67,
+        ..ViewStatus::default()
+    });
+    assert_eq!(r.shown("zoom"), json!(5.0));
+    assert_eq!(r.host.view_changes.last().unwrap().family_zoom, Some(5.0));
+}
+
+#[test]
 fn saved_pan_config_updates_the_runtime_state() {
     let mut r = Rig::new();
     r.plugin.set_config(&json!({"zoom": 2.0, "pan_x": 0.75, "pan_y": -0.5})).unwrap();
@@ -262,7 +336,7 @@ fn loading_a_stretch_sets_the_view_once() {
     r.event(Event::StreamStopped);
     let stretched: Vec<&ViewChange> = r.host.view_changes.iter().filter(|c| c.stretch_x.is_some() || c.stretch_y.is_some()).collect();
     // Python's call has the flips, the rotation and the stretch; here it's the whole view in one call, zoom and pan too
-    let want = ViewChange { zoom: Some(1.0), pan_x: Some(0.0), pan_y: Some(0.0), flip_h: Some(false), flip_v: Some(false), rotation: Some(None), stretch_x: Some(1.25), stretch_y: Some(0.7), distortion: Some(0.0) };
+    let want = ViewChange { zoom: Some(1.0), family_zoom: None, pan_x: Some(0.0), pan_y: Some(0.0), flip_h: Some(false), flip_v: Some(false), rotation: Some(None), stretch_x: Some(1.25), stretch_y: Some(0.7), distortion: Some(0.0) };
     assert_eq!(stretched, [&want]);
 }
 
@@ -385,7 +459,7 @@ fn lens_state(active: &str) -> Value {
 
 /// What the window's view controller would say about the zoom, for a phone on a camera with a 3.7x lens.
 fn status(sent_ratio: f64, at: f64) -> ViewStatus {
-    ViewStatus { streaming: true, caps: Some(tele()), sent: Some(PhoneZoom { ratio: sent_ratio, crop: 1.0, x: 0.5, y: 0.5 }), sent_ratio_at: at, desktop_zoom: 1.0 }
+    ViewStatus { streaming: true, caps: Some(tele()), sent: Some(PhoneZoom { ratio: sent_ratio, crop: 1.0, x: 0.5, y: 0.5 }), sent_ratio_at: at, desktop_zoom: 1.0, ..Default::default() }
 }
 
 fn stream() -> StreamInfo {
@@ -768,4 +842,207 @@ fn the_outlines_are_not_sent_again_for_a_status_that_changes_nothing_about_them(
     r.view_status(&status(3.7, now_s()));
     r.view_status(&status(1.0, now_s()));
     assert_eq!(sent(&r), before);
+}
+
+// ── Auto-rotate ──
+
+impl Rig {
+    /// The phone says how it is held, in a poll of the shown stream.
+    fn held(&mut self, state: Value) {
+        self.event(Event::PhonePolled { source_id: "p".into(), session: 1, shown: true, state });
+    }
+
+    fn turn(&self) -> Option<i32> {
+        self.host.view.rotation
+    }
+}
+
+fn held(degrees: i32) -> Value {
+    held_with(degrees, "back", 90)
+}
+
+/// A state of a phone held `degrees` whose current camera faces `facing` with its sensor turned `sensor`.
+fn held_with(degrees: i32, facing: &str, sensor: i32) -> Value {
+    json!({"battery": 80, "orientation": degrees, "cameras": [
+        {"id": "9", "facing": "back", "sensorOrientation": 90, "current": false},
+        {"id": "1", "facing": facing, "sensorOrientation": sensor, "current": true},
+    ]})
+}
+
+#[test]
+fn auto_rotate_makes_the_picture_upright_as_the_phone_is_held_now() {
+    // A back camera's picture is upright with the phone on its side the way its sensor lies (270), and a front camera's with it turned the other way (90 from its 270)
+    for (mode, facing, sensor, turns) in [
+        (None, "back", 90, [(0, None), (90, Some(180)), (180, None), (270, None)]),
+        (None, "front", 270, [(0, None), (90, Some(180)), (180, None), (270, None)]),
+        (Some(2), "back", 90, [(0, Some(90)), (90, Some(180)), (180, Some(270)), (270, None)]),
+        (Some(2), "front", 270, [(0, Some(270)), (90, Some(180)), (180, Some(90)), (270, None)]),
+        (Some(2), "back", 270, [(0, Some(270)), (90, None), (180, Some(90)), (270, Some(180))]),
+        (Some(0), "back", 90, [(0, None), (90, None), (180, None), (270, None)]),
+    ] {
+        let mut r = Rig::new();
+        if let Some(mode) = mode {
+            r.ui("auto-rotate-picked", vec![json!(mode)]);
+        }
+        for (orientation, rotation) in turns {
+            r.held(held_with(orientation, facing, sensor));
+            assert_eq!(r.turn(), rotation, "mode {mode:?}, {facing} camera with its sensor at {sensor}, phone held at {orientation}");
+        }
+    }
+}
+
+#[test]
+fn missing_or_zero_sensor_defaults_to_zero_and_external_cameras_never_auto_rotate() {
+    let mut r = Rig::new();
+    r.ui("auto-rotate-picked", vec![json!(2)]);
+    r.held(held_with(0, "back", 0));
+    assert_eq!(r.turn(), None);
+    r.held(json!({"orientation": 90, "cameras": [{"id": "1", "facing": "back", "current": true}]}));
+    assert_eq!(r.turn(), Some(90), "missing sensorOrientation defaults to 0");
+    r.held(held_with(90, "external", 0));
+    assert_eq!(r.turn(), None, "external camera clears and ignores auto-rotate");
+    r.held(held_with(180, "external", 90));
+    assert_eq!(r.turn(), None);
+}
+
+#[test]
+fn applying_a_preset_keeps_the_phones_turn() {
+    let mut r = Rig::new();
+    r.held(held(90));
+    assert_eq!(r.turn(), Some(180));
+    r.plugin.apply_preset(&mut r.host, &json!({"zoom": 2.0})).unwrap();
+    assert_eq!(r.turn(), Some(180));
+    r.plugin.apply_preset(&mut r.host, &json!({"auto_rotate": "Off"})).unwrap();
+    assert_eq!(r.turn(), None);
+    r.plugin.apply_preset(&mut r.host, &json!({"auto_rotate": "Any way", "rotation": "90 CW"})).unwrap();
+    assert_eq!(r.turn(), Some(270));
+}
+
+#[test]
+fn switching_to_the_front_camera_turns_the_picture_the_other_way() {
+    let mut r = Rig::new();
+    r.ui("auto-rotate-picked", vec![json!(2)]);
+    r.held(held_with(90, "back", 90));
+    assert_eq!(r.turn(), Some(180));
+    r.held(held_with(180, "back", 90));
+    assert_eq!(r.turn(), Some(270));
+    r.held(held_with(180, "front", 270));
+    assert_eq!(r.turn(), Some(90));
+}
+
+#[test]
+fn a_state_that_doesnt_say_how_it_is_held_keeps_the_last_turn() {
+    let mut r = Rig::new();
+    r.held(held(90));
+    r.held(json!({"battery": 80}));
+    r.held(json!({"battery": 80, "orientation": null}));
+    r.event(Event::PhoneStateUpdated { state: json!({}) });
+    assert_eq!(r.turn(), Some(180));
+    assert_eq!(Rig::new().turn(), None, "and none before the first reading");
+}
+
+#[test]
+fn the_phone_turn_goes_on_top_of_the_persons_rotation_and_isnt_saved() {
+    let mut r = Rig::new();
+    r.ui("rotation-picked", vec![json!(1)]);
+    r.held(held(90));
+    assert_eq!(r.turn(), Some(270));
+    assert_eq!(r.plugin.rotation(), Some(90));
+    assert_eq!(r.plugin.get_config()["rotation"], json!("90 CW"));
+    assert_eq!(r.shown("rotation"), json!(1));
+}
+
+#[test]
+fn the_choice_is_saved_only_when_it_isnt_the_default() {
+    let mut r = Rig::new();
+    assert!(r.plugin.get_config().get("auto_rotate").is_none());
+    assert_eq!(r.shown("auto-rotate"), json!(1));
+    r.ui("auto-rotate-picked", vec![json!(2)]);
+    assert_eq!(r.plugin.get_config()["auto_rotate"], json!("Any way"));
+    let cfg = r.plugin.get_config();
+    r.plugin.set_config(&json!({})).unwrap();
+    assert!(r.plugin.get_config().get("auto_rotate").is_none());
+    r.plugin.set_config(&cfg).unwrap();
+    assert_eq!(r.plugin.get_config()["auto_rotate"], json!("Any way"));
+}
+
+#[test]
+fn switching_to_off_turns_the_picture_back_and_a_new_stream_is_read_afresh() {
+    let mut r = Rig::new();
+    r.held(held(90));
+    r.ui("auto-rotate-picked", vec![json!(0)]);
+    assert_eq!(r.turn(), None);
+    r.ui("auto-rotate-picked", vec![json!(1)]);
+    assert_eq!(r.turn(), Some(180));
+    r.plugin.on_stream_stop(&mut r.host);
+    assert_eq!(r.turn(), None);
+    r.held(held(90));
+    assert_eq!(r.turn(), Some(180), "up is up, however the phone was held when the stream started");
+}
+
+// ── What the phone framed and what is saved ──
+
+#[test]
+fn a_pan_after_a_phone_zoom_saves_the_pan_and_not_the_zoom() {
+    let mut r = Rig::new();
+    r.plugin.on_stream_start(&mut r.host, &stream());
+    r.event(Event::ViewAdopted { zoom: 2.5, pan_x: 0.4, pan_y: -0.2 });
+    assert_eq!(r.plugin.zoom(), 2.5, "the card shows the phone's zoom");
+    assert_eq!(r.plugin.get_config()["zoom"], 1.0, "which isn't what is saved");
+    r.plugin.on_pan_pad(&mut r.host, 0.6, 0.1);
+    let saved = r.plugin.get_config();
+    assert_eq!(saved["zoom"], 1.0, "panning didn't make the phone's zoom the person's: {saved}");
+    assert_eq!(saved["pan_x"], 0.6);
+}
+
+#[test]
+fn a_zoom_after_a_phone_zoom_saves_the_zoom_and_keeps_the_saved_pan() {
+    let mut r = Rig::new();
+    r.plugin.on_stream_start(&mut r.host, &stream());
+    r.event(Event::ViewAdopted { zoom: 2.5, pan_x: 0.4, pan_y: -0.2 });
+    r.ui("zoom-moved", vec![json!(3.0)]);
+    let saved = r.plugin.get_config();
+    assert_eq!(saved["zoom"], 3.0);
+    assert_eq!(saved["pan_x"], 0.0, "the pan the phone made isn't the person's: {saved}");
+}
+
+#[test]
+fn a_stop_gives_back_the_persons_zoom_even_after_a_pan() {
+    let mut r = Rig::new();
+    r.plugin.on_stream_start(&mut r.host, &stream());
+    r.event(Event::ViewAdopted { zoom: 2.5, pan_x: 0.4, pan_y: -0.2 });
+    r.plugin.on_pan_pad(&mut r.host, 0.6, 0.1);
+    r.plugin.on_stream_stop(&mut r.host);
+    assert_eq!(r.plugin.zoom(), 1.0);
+}
+
+// ── A tile round trip with the phone upside down ──
+
+#[test]
+fn back_on_a_tile_the_phone_still_held_upside_down_keeps_its_turn() {
+    let mut r = Rig::new();
+    r.plugin.on_stream_start(&mut r.host, &stream());
+    r.held(held(90));
+    assert_eq!(r.turn(), Some(180));
+    r.plugin.on_focus_lost(&mut r.host);
+    r.plugin.on_focus_gained(&mut r.host, &stream());
+    assert_eq!(r.turn(), Some(180), "the correction stays through the round trip");
+    // The state that comes in for the stream says the same, and the picture stays
+    r.held(held(90));
+    assert_eq!(r.turn(), Some(180));
+    // A phone turned back while it was behind is followed
+    r.held(held(270));
+    assert_eq!(r.turn(), None);
+}
+
+#[test]
+fn a_stream_that_started_again_is_read_afresh_on_its_tile() {
+    let mut r = Rig::new();
+    r.plugin.on_stream_start(&mut r.host, &stream());
+    r.held(held(90));
+    r.plugin.on_focus_lost(&mut r.host);
+    r.plugin.on_focus_gained(&mut r.host, &StreamInfo { session: 9, ..stream() });
+    assert_eq!(r.turn(), None);
+    r.held(held(90));
+    assert_eq!(r.turn(), Some(180));
 }

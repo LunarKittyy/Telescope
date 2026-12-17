@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "Антимерехтіння"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "Діафрагма"
 
@@ -433,6 +436,9 @@ msgstr "Автокадрування: скільки вас у кадрі"
 
 msgid "Auto level"
 msgstr "Авторівень"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "Автоматично"
@@ -1027,9 +1033,6 @@ msgstr "Порівняння"
 
 msgid "Compare before and after"
 msgstr "Порівняти до і після"
-
-msgid "Compensation"
-msgstr "Компенсація"
 
 msgid "Computer"
 msgstr "Комп'ютер"
@@ -1920,6 +1923,9 @@ msgstr "Перевернути картинку зверху вниз."
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "Переверніть екран очікування, щоб він правильно відображався в програмах, які віддзеркалюють камеру"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "Перевернути вертикально"
 
@@ -2285,6 +2291,9 @@ msgstr "Світлі тони"
 msgid "Histogram"
 msgstr "Гістограма"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Утримуйте Shift для повільнішої зміни. Двічі клацніть, щоб скинути."
 
@@ -2610,6 +2619,9 @@ msgstr "Утримувати рівень чорного незмінним за
 
 msgid "Keep the phone's flash on as a light."
 msgstr "Тримати спалах телефону увімкненим як ліхтарик."
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "Зберігати дію комбінації клавіш, коли активна інша програма"
@@ -3338,6 +3350,15 @@ msgstr "Немає відеокарти, яку може використову�
 msgid "No key set in the desktop's shortcut settings"
 msgstr "У налаштуваннях комбінацій клавіш графічного середовища не призначено клавішу"
 
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
+
 msgid "No mic"
 msgstr "Без мікрофона"
 
@@ -3636,6 +3657,9 @@ msgstr "Лише телефон може вимкнути камеру та пр
 
 msgid "Only needed when the status isn't Ready."
 msgstr "Потрібно лише тоді, коли статус не «Готово»."
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "Використовується лише з автопрокручуванням."
@@ -7000,20 +7024,20 @@ msgstr "Цей об'єктив не може фокусуватися на то�
 msgid "This lens can't meter on a point."
 msgstr "Цей об'єктив не може заміряти експозицію за точкою."
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "Цей об'єктив не має спалаху для використання як ліхтарика"
-
-msgid "This lens has no manual exposure"
-msgstr "Цей об'єктив не підтримує ручну експозицію"
-
-msgid "This lens has no manual focus"
-msgstr "Цей об'єктив не підтримує ручний фокус"
-
-msgid "This lens has no manual white balance"
-msgstr "Цей об'єктив не підтримує ручний баланс білого"
 
 msgid "This lens has no optical stabilisation"
 msgstr "Цей об'єктив не має оптичної стабілізації"
@@ -7236,6 +7260,12 @@ msgstr "Увімкнути камеру телефону знову."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Вимкнути камеру телефону й продовжити транслювати його мікрофон."
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""
@@ -9329,6 +9359,9 @@ msgstr ""
 #~ msgid "Comes with this app"
 #~ msgstr "Постачається з цим додатком"
 
+#~ msgid "Compensation"
+#~ msgstr "Компенсація"
+
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "Копіює QR-код, який ви підносите до камери, або пароль із коду Wi-Fi."
 
@@ -10964,6 +10997,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Це не LUT .cube: у ньому не вказано розмір."
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "Цей об'єктив не підтримує ручну експозицію"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "Цей об'єктив не підтримує ручний фокус"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "Цей об'єктив не підтримує ручний баланс білого"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "Цей об'єктив не має оптичної стабілізації"

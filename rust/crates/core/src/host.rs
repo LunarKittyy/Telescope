@@ -60,6 +60,9 @@ impl Default for View {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ViewChange {
     pub zoom: Option<f32>,
+    /// Display zoom on the phone's lens-family scale (1.0 = main lens) when Auto lens switching is active.
+    #[serde(default)]
+    pub family_zoom: Option<f32>,
     pub pan_x: Option<f32>,
     pub pan_y: Option<f32>,
     pub flip_h: Option<bool>,

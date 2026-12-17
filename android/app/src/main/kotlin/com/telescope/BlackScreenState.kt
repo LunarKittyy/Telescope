@@ -39,8 +39,6 @@ class BlackScreenState {
     // A fast double tap's third tap lands on whatever is under the black screen once it's gone
     fun justWoke(nowMs: Long) = nowMs - wokeAtMs < WAKE_GUARD_MS
 
-    // Only a stream that really ended wakes the screen; Recovering and other in-between states stay black
-    fun shouldLeave(streaming: Boolean, busy: Boolean) = black && !streaming && !busy
 
     companion object {
         const val HINT_MS = 4000L

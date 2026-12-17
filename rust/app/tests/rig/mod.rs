@@ -555,6 +555,7 @@ impl Plugin for Listener {
             Event::StreamState { source_id, .. } => note(&self.heard, format!("{} stream state {source_id}", self.name)),
             Event::StreamStarted { url } => note(&self.heard, format!("{} stream_started {url}", self.name)),
             Event::StreamStopped => note(&self.heard, format!("{} stream_stopped", self.name)),
+            Event::CameraSwitched { camera } => note(&self.heard, format!("{} camera switched {}", self.name, camera["id"].as_str().unwrap_or(""))),
             Event::StreamStartFailed => note(&self.heard, format!("{} start_failed", self.name)),
             Event::IdleOutputs { slots } => note(&self.heard, format!("{} idle {slots:?}", self.name)),
             Event::RequestDone { ok, message, data, .. } => {

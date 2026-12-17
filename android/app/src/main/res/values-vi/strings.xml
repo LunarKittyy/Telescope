@@ -4,7 +4,6 @@
     <string name="preview_button">Xem trước</string>
     <string name="close_preview">Đóng xem trước</string>
     <string name="black_screen_button">Màn hình đen</string>
-    <string name="black_screen_description">Chuyển màn hình sang màu đen khi camera vẫn đang chạy</string>
     <string name="black_screen_hint">Chạm hai lần để đánh thức</string>
     <string name="update_available">Có bản cập nhật mới</string>
     <string name="update_failed_title">Bản cập nhật chưa hoàn tất</string>

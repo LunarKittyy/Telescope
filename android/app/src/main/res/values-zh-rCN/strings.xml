@@ -4,7 +4,6 @@
     <string name="preview_button">预览</string>
     <string name="close_preview">关闭预览</string>
     <string name="black_screen_button">黑屏</string>
-    <string name="black_screen_description">在相机仍在运行时将屏幕变黑</string>
     <string name="black_screen_hint">双击唤醒</string>
     <string name="update_available">有可用更新</string>
     <string name="update_failed_title">更新未完成</string>

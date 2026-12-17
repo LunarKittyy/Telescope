@@ -344,6 +344,9 @@ msgstr ""
 msgid "Anti-flicker"
 msgstr "ちらつき防止"
 
+msgid "Any way"
+msgstr ""
+
 msgid "Aperture"
 msgstr "絞り"
 
@@ -431,6 +434,9 @@ msgstr "自動フレーミング: 画角の範囲"
 
 msgid "Auto level"
 msgstr "自動レベル調整"
+
+msgid "Auto-rotate"
+msgstr ""
 
 msgid "Automatic"
 msgstr "自動"
@@ -1025,9 +1031,6 @@ msgstr "比較"
 
 msgid "Compare before and after"
 msgstr "適用前後を比較"
-
-msgid "Compensation"
-msgstr "露出補正"
 
 msgid "Computer"
 msgstr "コンピューター"
@@ -1914,6 +1917,9 @@ msgstr "画像を上下に反転します。"
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "カメラを左右反転するアプリで正しく表示されるよう、待機画面を反転します"
 
+msgid "Flip upside down"
+msgstr ""
+
 msgid "Flip vertical"
 msgstr "上下反転"
 
@@ -2279,6 +2285,9 @@ msgstr "ハイライト"
 msgid "Histogram"
 msgstr "ヒストグラム"
 
+msgid "Hold"
+msgstr ""
+
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Shiftを押しながらで微調整。ダブルクリックでリセットします。"
 
@@ -2598,6 +2607,9 @@ msgstr "明るさが変わっても黒レベルが変化しないように保ち
 
 msgid "Keep the phone's flash on as a light."
 msgstr "スマートフォンのフラッシュをライトとして点灯し続けます。"
+
+msgid "Keep the picture as it is when the phone is turned."
+msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "他のアプリが最前面にあるときもショートカットを機能させます"
@@ -3320,6 +3332,15 @@ msgstr "Telescopeで使用可能なグラフィックカードがありません
 msgid "No key set in the desktop's shortcut settings"
 msgstr "デスクトップ環境のショートカット設定でキーが設定されていません"
 
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr ""
+
 msgid "No mic"
 msgstr "マイクなし"
 
@@ -3618,6 +3639,9 @@ msgstr "カメラをオフにしてマイクのみのストリーミングを継
 
 msgid "Only needed when the status isn't Ready."
 msgstr "ステータスが「準備完了」でない場合にのみ必要です。"
+
+msgid "Only used in Auto exposure."
+msgstr ""
 
 msgid "Only used with Auto scrolling."
 msgstr "自動スクロール時のみ使用されます。"
@@ -6964,20 +6988,20 @@ msgstr "このレンズはポイント フォーカスに対応していませ�
 msgid "This lens can't meter on a point."
 msgstr "このレンズはスポット測光に対応していません。"
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 
 msgid "This lens has no flash to use as a torch"
 msgstr "このレンズにはライトとして使用できるフラッシュがありません"
-
-msgid "This lens has no manual exposure"
-msgstr "このレンズは手動露出に対応していません"
-
-msgid "This lens has no manual focus"
-msgstr "このレンズは手動フォーカスに対応していません"
-
-msgid "This lens has no manual white balance"
-msgstr "このレンズは手動ホワイト バランスに対応していません"
 
 msgid "This lens has no optical stabilisation"
 msgstr "このレンズには光学式手ぶれ補正がありません"
@@ -7200,6 +7224,12 @@ msgstr "スマートフォンのカメラを再びオンにします。"
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "スマートフォンのカメラをオフにし、マイクのストリーミングを続けます。"
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
 msgstr ""
@@ -9277,6 +9307,9 @@ msgstr ""
 #~ msgid "Comes with this app"
 #~ msgstr "このアプリに付属"
 
+#~ msgid "Compensation"
+#~ msgstr "露出補正"
+
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "カメラにかざしたQRコードの内容や、Wi-Fi接続用コードのパスワードをコピーします。"
 
@@ -10910,6 +10943,15 @@ msgstr ""
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "これは.cube LUTではありません: サイズが指定されていません。"
+
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "このレンズは手動露出に対応していません"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "このレンズは手動フォーカスに対応していません"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "このレンズは手動ホワイト バランスに対応していません"
 
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "このレンズには光学式手ぶれ補正がありません"

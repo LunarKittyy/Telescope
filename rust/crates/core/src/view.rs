@@ -412,6 +412,129 @@ pub fn share_shift(old: &PhoneZoom, new: &PhoneZoom) -> (f64, f64, f64) {
     (osize / nsize, (ox - nx) / nsize, (oy - ny) / nsize)
 }
 
+/// One camera in a facing side's zoom family, relative to the main lens (`base = 1.0`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ZoomLens {
+    pub id: String,
+    pub base: f64,
+}
+
+/// The lenses on one side of a phone in the phone's zoom scale (`1.0` = main lens, e.g. ultrawide `0.7`, tele `3.8`).
+/// Matches `LensZoom.family` on Android so both sides show and step on the exact same numbers.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ZoomFamily {
+    pub facing: String,
+    pub main_id: String,
+    pub main_auto: bool,
+    pub current_id: String,
+    pub current_base: f64,
+    pub current_auto: bool,
+    pub lenses: Vec<ZoomLens>,
+    pub stops: Vec<f64>,
+}
+
+const ZOOM_NEAR: f64 = 0.05;
+
+impl ZoomFamily {
+    /// Build a family from `/v1/state`'s `cameras[]` and the current camera entry (or the `current: true` entry).
+    pub fn from_cameras(cameras: &[Value], current: Option<&Value>) -> Option<ZoomFamily> {
+        let cur = current.or_else(|| cameras.iter().find(|c| c.get("current") == Some(&Value::Bool(true))))?;
+        let facing = cur.get("facing").and_then(Value::as_str)?;
+        let cur_id = cur.get("id").and_then(Value::as_str)?;
+        let side: Vec<&Value> = cameras.iter()
+            .filter(|c| c.get("facing").and_then(Value::as_str) == Some(facing))
+            .filter(|c| c.get("focalMm").and_then(Value::as_f64).is_some_and(|m| m > 0.0))
+            .collect();
+        if !side.iter().any(|c| c.get("id").and_then(Value::as_str) == Some(cur_id)) {
+            return None;
+        }
+        let is_auto = |c: &Value| c.get("lensKind").and_then(Value::as_str) == Some("auto");
+        let main = side.iter().copied().find(|c| is_auto(c))
+            .or_else(|| side.iter().copied().find(|c| c.get("logicalId").is_none_or(Value::is_null)))?;
+        let main_id = main.get("id").and_then(Value::as_str)?.to_string();
+        let main_auto = is_auto(main);
+        let mm = main.get("focalMm").and_then(Value::as_f64)?;
+        let mut lenses = vec![ZoomLens { id: main_id.clone(), base: 1.0 }];
+        let mut stops = vec![1.0];
+        if main_auto {
+            if let Some(lz) = main.get("lensZooms").and_then(Value::as_array) {
+                for z in lz.iter().filter_map(Value::as_f64).filter(|z| *z > 0.0) {
+                    stops.push(z);
+                }
+            }
+            let ratio_max = main.get("zoomRatioMax").and_then(Value::as_f64).unwrap_or(1.0);
+            for lens in &side {
+                if lens.get("logicalId").and_then(Value::as_str) == Some(main_id.as_str()) {
+                    let Some(id) = lens.get("id").and_then(Value::as_str) else { continue };
+                    let Some(f) = lens.get("focalMm").and_then(Value::as_f64) else { continue };
+                    let base = f / mm;
+                    if base < 1.0 - ZOOM_NEAR || (base > 1.0 + ZOOM_NEAR && base > ratio_max * 1.02) {
+                        lenses.push(ZoomLens { id: id.to_string(), base });
+                        stops.push(base);
+                    }
+                }
+            }
+        } else {
+            for lens in &side {
+                let Some(id) = lens.get("id").and_then(Value::as_str) else { continue };
+                if id != main_id && lens.get("logicalId").is_none_or(Value::is_null) {
+                    let Some(f) = lens.get("focalMm").and_then(Value::as_f64) else { continue };
+                    let base = f / mm;
+                    lenses.push(ZoomLens { id: id.to_string(), base });
+                    stops.push(base);
+                }
+            }
+        }
+        lenses.sort_by(|a, b| a.base.partial_cmp(&b.base).unwrap_or(std::cmp::Ordering::Equal));
+        stops.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let mut distinct: Vec<f64> = Vec::new();
+        for s in stops {
+            if distinct.last().is_none_or(|&last| (s - last).abs() / last > ZOOM_NEAR) {
+                distinct.push(s);
+            }
+        }
+        let current_base = lenses.iter().find(|l| l.id == cur_id).map(|l| l.base)
+            .or_else(|| cur.get("focalMm").and_then(Value::as_f64).map(|f| f / mm))
+            .unwrap_or(1.0);
+        Some(ZoomFamily {
+            facing: facing.to_string(),
+            main_id,
+            main_auto,
+            current_id: cur_id.to_string(),
+            current_base,
+            current_auto: is_auto(cur),
+            lenses,
+            stops: distinct,
+        })
+    }
+
+    pub fn family_min(&self) -> f64 {
+        self.lenses.first().map_or(1.0, |l| l.base)
+    }
+
+    /// Minimum zoom on the desktop slider: the whole family range on Auto, or this lens's own base when picked directly.
+    pub fn slider_min(&self) -> f64 {
+        if self.current_auto { self.family_min() } else { self.current_base }
+    }
+
+    /// Which lens in the family covers `display_zoom`, and the local crop (`>= 1.0`) on that lens.
+    pub fn plan(&self, display_zoom: f64) -> (&ZoomLens, f64) {
+        let r = display_zoom.max(self.family_min());
+        let lens = self.lenses.iter().rfind(|l| l.base <= r * 1.001)
+            .unwrap_or_else(|| self.lenses.first().expect("family has main lens"));
+        (lens, (r / lens.base).max(1.0))
+    }
+
+    /// Stops to mark on the desktop slider (in family zoom space).
+    pub fn slider_stops(&self, caps: Option<&PhoneZoomCaps>) -> Vec<f64> {
+        if self.current_auto {
+            self.stops.clone()
+        } else {
+            caps.map(|c| c.lens_zooms.iter().map(|z| z * self.current_base).collect()).unwrap_or_default()
+        }
+    }
+}
+
 /// How the shown stream's zoom is shared with the phone right now, for the Transforms card's lens dot (the payload of
 /// Event::ViewStatus).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -427,11 +550,29 @@ pub struct ViewStatus {
     pub sent_ratio_at: f64,
     /// The zoom share this computer crops.
     pub desktop_zoom: f64,
+    /// The current lens's base on the phone's zoom scale (1.0 = main lens; e.g. 0.7 ultrawide, 3.8 tele).
+    pub zoom_base: f64,
+    /// The lowest zoom the Transforms slider allows (family min on Auto, zoom_base on a picked physical lens).
+    pub zoom_min: f64,
+    /// True when the Transforms slider is in Auto lens-switching mode (dragging across lenses switches cameras).
+    pub zoom_auto: bool,
+    /// Lens stops in family zoom space for the slider's marks and scroll detents.
+    pub zoom_stops: Vec<f64>,
 }
 
 impl Default for ViewStatus {
     fn default() -> Self {
-        ViewStatus { streaming: false, caps: None, sent: None, sent_ratio_at: 0.0, desktop_zoom: 1.0 }
+        ViewStatus {
+            streaming: false,
+            caps: None,
+            sent: None,
+            sent_ratio_at: 0.0,
+            desktop_zoom: 1.0,
+            zoom_base: 1.0,
+            zoom_min: 1.0,
+            zoom_auto: false,
+            zoom_stops: Vec::new(),
+        }
     }
 }
 

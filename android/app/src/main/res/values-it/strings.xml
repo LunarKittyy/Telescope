@@ -4,7 +4,6 @@
     <string name="preview_button">Anteprima</string>
     <string name="close_preview">Chiudi anteprima</string>
     <string name="black_screen_button">Schermo nero</string>
-    <string name="black_screen_description">Rendi lo schermo nero mentre la fotocamera è ancora in funzione</string>
     <string name="black_screen_hint">Tocca due volte per riattivare</string>
     <string name="update_available">Aggiornamento disponibile</string>
     <string name="update_failed_title">Aggiornamento non completato</string>

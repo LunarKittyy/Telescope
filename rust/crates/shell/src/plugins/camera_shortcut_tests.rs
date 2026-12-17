@@ -73,10 +73,10 @@ fn checkable_button_modes() {
 fn slider_steps_in_shown_units() {
     let lens = json!({"id": "0", "label": "Main", "current": true, "aeCompMin": -8, "aeCompMax": 8, "aeCompStep": 1.0 / 3.0});
     let mut r = Rig::new(one_lens(lens, json!({})));
-    assert_eq!(r.run("camera.compensation", json!({"op": "up", "amount": 1.0})).as_deref(), Some("Compensation: +1.00 EV"));
+    assert_eq!(r.run("camera.compensation", json!({"op": "up", "amount": 1.0})).as_deref(), Some("Brightness: +1.00 EV"));
     assert_eq!(r.cam.ae.value, 3);
     // Never less than one step
-    assert_eq!(r.run("camera.compensation", json!({"op": "down", "amount": 0.3})).as_deref(), Some("Compensation: +0.67 EV"));
+    assert_eq!(r.run("camera.compensation", json!({"op": "down", "amount": 0.3})).as_deref(), Some("Brightness: +0.67 EV"));
     assert_eq!(r.cam.ae.value, 2);
     r.run("camera.compensation", json!({"op": "up", "amount": 20}));
     assert_eq!(r.cam.ae.value, 8, "clamped to the end");
@@ -99,10 +99,12 @@ fn slider_steps_in_shown_units() {
 fn log_slider_moves_in_stops() {
     let lens = json!({"id": "0", "label": "Main", "current": true, "isoMin": 50, "isoMax": 6400, "supportsManualSensor": true});
     let mut r = Rig::new(one_lens(lens, json!({"auto": false, "iso": 400})));
+    let shutter = r.cam.shutter.get_value() as i64;
     assert_eq!(r.run("camera.iso", json!({"op": "up", "stops": 1})).as_deref(), Some("ISO: ISO 800"));
-    // The value sent is the slider's nearest position cut to a whole number, as Python's int(val)
-    let sent = r.sent().last().cloned().unwrap();
-    assert!(sent["action"] == "iso" && (799..=800).contains(&sent["value"].as_i64().unwrap()), "{sent}");
+    let sent = r.sent();
+    let iso = sent[0]["iso"].as_i64().unwrap();
+    assert!((799..=800).contains(&iso), "{sent:?}");
+    assert_eq!(sent, [json!({"action": "exposure", "iso": iso, "shutter": shutter})]);
     r.run("camera.iso", json!({"op": "down", "stops": 3}));
     assert_eq!(r.cam.iso.get_value().round(), 100.0);
     r.run("camera.iso", json!({"op": "set", "value": 99999}));
@@ -113,30 +115,34 @@ fn log_slider_moves_in_stops() {
 
 #[test]
 fn choice_skips_disabled_items_and_says_it_was_picked() {
-    // Manual focus is greyed out on this lens
-    let lens = json!({"id": "0", "label": "Main", "current": true, "supportsFocusPoint": true, "supportsManualFocus": false});
+    // Tap to focus is greyed out on this lens
+    let lens = json!({"id": "0", "label": "Main", "current": true, "supportsFocusPoint": false, "supportsManualFocus": true, "minFocusDistance": 5.0});
     let mut r = Rig::new(one_lens(lens, json!({})));
-    assert_eq!(r.run("camera.focus_mode", json!({"op": "next"})).as_deref(), Some("Focus mode: Tap a point"));
-    // Manual is greyed out, so it wraps round
+    assert_eq!(r.run("camera.focus_mode", json!({"op": "next"})).as_deref(), Some("Focus mode: Manual"));
+    // Wraps round to Auto
     assert_eq!(r.run("camera.focus_mode", json!({"op": "next"})).as_deref(), Some("Focus mode: Auto"));
-    assert_eq!(r.run("camera.focus_mode", json!({"op": "previous"})).as_deref(), Some("Focus mode: Tap a point"));
+    assert_eq!(r.run("camera.focus_mode", json!({"op": "previous"})).as_deref(), Some("Focus mode: Manual"));
     assert_eq!(r.run("camera.focus_mode", json!({"op": "set", "option": "Auto"})).as_deref(), Some("Focus mode: Auto"));
-    assert_eq!(r.run("camera.focus_mode", json!({"op": "set", "option": "Manual"})), None);
+    assert_eq!(r.run("camera.focus_mode", json!({"op": "set", "option": "Tap a point"})), None);
     let picked: Vec<String> = r.host.events.iter().filter_map(|e| match e { Event::FocusModePicked { mode } => Some(mode.clone()), _ => None }).collect();
-    assert_eq!(picked, ["point", "auto", "point", "auto"]);
+    assert_eq!(picked, ["manual", "auto", "manual", "auto"]);
     assert_eq!(choices(&r.action("camera.focus_mode")), FOCUS_VALUES.map(String::from), "the greyed out one is still listed");
 }
 
 #[test]
 fn choice_on_exclusive_buttons_clicks_the_next() {
     let lens = json!({"id": "0", "label": "Main", "current": true, "supportsManualSensor": true});
-    let mut r = Rig::new(one_lens(lens, json!({"iso": 400, "shutter_ns": 10_000_000})));
+    let mut r = Rig::new(one_lens(lens, json!({"frame_iso": 400, "frame_shutter_ns": 10_000_000})));
     assert_eq!(r.run("camera.exposure_mode", json!({"op": "next"})).as_deref(), Some("Exposure mode: Manual"));
     assert_eq!(r.cam.exp.index, 1);
+    assert!(!r.cam.ae.enabled, "Brightness is disabled in Manual exposure");
+    assert!((r.cam.iso.get_value() - 400.0).abs() < 8.0);
+    assert!((r.cam.shutter.get_value() - 10_000_000.0).abs() < 200_000.0);
     assert_eq!(r.run("camera.exposure_mode", json!({"op": "set", "option": "Auto"})).as_deref(), Some("Exposure mode: Auto"));
     assert_eq!(r.cam.exp.index, 0);
-    let actions: Vec<Value> = r.sent().iter().map(|m| m["action"].clone()).collect();
-    assert_eq!(actions, ["iso", "shutter", "auto"]);
+    assert!(r.cam.ae.enabled, "Brightness is enabled again in Auto exposure");
+    let sent = r.sent();
+    assert_eq!(sent, [json!({"action": "exposure_hold"}), json!({"action": "auto"})]);
     assert_eq!(choices(&r.action("camera.exposure_mode")), EXPOSURE_VALUES.map(String::from));
 }
 
