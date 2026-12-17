@@ -1962,9 +1962,6 @@ impl Plugin for CameraControl {
             Event::SourceSelected { source_id } => self.source = source_id.clone(),
             Event::FocusPoint { x, y } => self.on_focus_point(f64::from(*x), f64::from(*y)),
             Event::MeterPoint { x, y } => self.on_meter_point(f64::from(*x), f64::from(*y)),
-            // A poll that finds a control group the phone changed itself brings the card up to date for that group. So does one that finds the
-            // exposure other than the card has it (3D's Match set it), unless it may have been taken before the person's own latest edit: it would
-            // put the card back to what they just moved away from. Polls that find nothing new leave the card alone.
             Event::CameraSwitched { camera } => {
                 let id = camera.get("id").and_then(Value::as_str);
                 if id.is_some() && id != self.lens_id.as_deref() {
@@ -1979,6 +1976,9 @@ impl Plugin for CameraControl {
                     return;
                 }
             }
+            // A poll that finds a control group the phone changed itself brings the card up to date for that group. So does one that finds the
+            // exposure other than the card has it (3D's Match set it), unless it may have been taken before the person's own latest edit: it would
+            // put the card back to what they just moved away from. Polls that find nothing new leave the card alone.
             Event::PhonePolled { shown: true, state, .. } => {
                 if !self.polled(host, state) {
                     return;
@@ -1989,10 +1989,9 @@ impl Plugin for CameraControl {
                 self.set_manual_wb_widgets(false);
                 self.out.saves += 1;
             }
+            // An older phone doesn't take exposure_hold, and none takes it before a frame was measured: the dials' values go instead
             Event::PhoneControlRefused { shown: true, action, .. } if action == "exposure_hold" && self.manual_exp && !self.hold_exp => {
-                self.set_exp(false);
-                self.set_manual_exp_widgets(false);
-                self.out.saves += 1;
+                self.send(self.exposure_body(None, None));
             }
             Event::TimerFired { owner, token } if owner == "camera_control" && token == REPOLL => {
                 host.request_phone_state(None);
