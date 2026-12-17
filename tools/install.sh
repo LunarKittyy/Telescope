@@ -8,12 +8,23 @@ url="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope
 install() {
     mkdir -p "$dir"
 
+    # --list-actions only succeeds while a copy is running
+    local running=
+    [ -x "$app" ] && "$app" --list-actions >/dev/null 2>&1 && running=1
+
     tmp=$(mktemp "$dir/.telescope-XXXXXX")
     trap 'rm -f "$tmp"' EXIT
 
     curl -fL "$url" -o "$tmp"
     chmod +x "$tmp"
     mv -f "$tmp" "$app"
+
+    if [ -n "$running" ]; then
+        # A new launch would only raise the old window and exit
+        echo "Telescope is updated, but the old version is still running."
+        echo "Quit it from the tray icon and open Telescope again to use the new one."
+        return
+    fi
 
     echo "Telescope installed. Launching..."
     nohup "$app" </dev/null >/dev/null 2>&1 &
@@ -23,10 +34,18 @@ uninstall() {
     local data="${XDG_DATA_HOME:-$HOME/.local/share}"
     local config="${XDG_CONFIG_HOME:-$HOME/.config}"
 
-    rm -f "$app" \
-        "$data/applications/telescope.desktop" \
-        "$config/autostart/telescope.desktop" \
-        "$data/icons/hicolor/256x256/apps/telescope.png"
+    local menu="$data/applications/telescope.desktop"
+    local autostart="$config/autostart/telescope.desktop"
+
+    # Shortcuts that point at another copy (a tarball install) stay
+    local f
+    for f in "$menu" "$autostart"; do
+        if grep -qF "$app" "$f" 2>/dev/null; then
+            rm -f "$f"
+            [ "$f" = "$menu" ] && rm -f "$data/icons/hicolor/256x256/apps/telescope.png"
+        fi
+    done
+    rm -f "$app"
 
     echo "Telescope uninstalled"
 }
