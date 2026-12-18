@@ -68,6 +68,7 @@ struct LensLinkSource {
 }
 
 impl LensLinkSource {
+    #[cfg(test)]
     fn new(address: SocketAddr) -> Self {
         Self::with_target(Target::Address(address))
     }
@@ -150,5 +151,7 @@ impl StreamSource for LensLinkSource {
     }
 }
 
+#[cfg(test)]
+mod fake_phone_tests;
 #[cfg(test)]
 mod tests;

@@ -1,4 +1,4 @@
-<!-- covers: rust/Cargo.toml rust/app/src/dev.rs rust/crates/media/build.rs android/build.gradle android/app/build.gradle rust/tools/build_windows.ps1 rust/tools/fake_phone.py rust/tools/measure.py rust/tools/stress rust/windows/virtualcamera rust/crates/outputs/src/wincam.rs rust/crates/link/tests/page_harness.js; checked: 532e11545 -->
+<!-- covers: rust/Cargo.toml rust/app/src/dev.rs rust/crates/media/build.rs android/build.gradle android/app/build.gradle rust/tools/build_windows.ps1 rust/tools/fake_phone.py rust/tools/measure.py rust/tools/stress rust/windows/virtualcamera rust/crates/outputs/src/wincam.rs rust/crates/link/tests/page_harness.js rust/crates/streams/tests/lenslink .github/workflows/lenslink.yml; checked: 532e11545 -->
 # Building
 
 ## Build the Android app
@@ -72,6 +72,8 @@ Run both from the repository root.
 - `--lenslink IP` adds the LensLink Camera source (an iPhone app that streams over Wi-Fi) to the device picker, pointed at that phone. `--lenslink` alone (or `--lenslink auto`) connects to the first phone that announces itself on the network. It is a prototype and shows nowhere else yet
 
 `rust/tools/measure.py` times the first painted window and the CPU, memory and delivered frame rate of a streaming desktop. `rust/tools/stress/` runs it beside game-like loads. `rust/tools/fake_phone.py` is a stand-in phone that serves a recorded clip, takes photos (JPEG only, the same small picture each time), and emulates grouped controls, Camera2 lock capabilities, device orientation and `/v1/changes` long polling so you can exercise phone controls and Photos without hardware. `python3 -m unittest discover -s rust/tools -p 'test_fake_*.py'` checks it, and `rust/app/tests/fake_phone_photos.rs` runs a photo from it through the desktop's own client into Stargazer's stack.
+
+The LensLink receiver is also checked against LensLink's own test phone. `python3 rust/crates/streams/tests/lenslink/fetch.py rust/target/lenslink-upstream` downloads it at a pinned commit (its files are never kept in this repository) and `cargo test -p telescope-streams -- --ignored fake_phone` in `rust/` runs it. A daily job runs the same test against their newest main and opens an issue called "LensLink changed upstream" when their test phone or protocol document changed.
 
 To try the Webcam plugin without a webcam, add a spare v4l2loopback device, feed it a test picture and start the dev desktop with `TELESCOPE_WEBCAM_LOOPBACK=1`, which lists loopback cameras. Don't use Telescope's own camera or ones named as virtual cameras (like OBS Virtual Camera on `/dev/video10`), as they are left out:
 
