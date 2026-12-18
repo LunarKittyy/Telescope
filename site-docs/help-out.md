@@ -2,9 +2,34 @@
 title = "Help with Telescope"
 description = "Report how your phone does, report bugs, translate or write code."
 weight = 2
-template = "moved.html"
+template = "single.html"
 
 [extra]
 nav = "Help out"
-to = "https://github.com/LunarKittyy/Telescope/blob/master/CONTRIBUTING.md"
+h1 = "Help out"
+lede = "You don't need to write code to help."
+covers = ["CONTRIBUTING.md"]
+checked = "cf78e81a2"
 +++
+
+## Tell me how your phone does {#phones}
+
+Every phone behaves differently and I only have a few to test on. Post in [Device compatibility](https://github.com/LunarKittyy/Telescope/discussions/new?category=device-compatibility), even if all you tried was one stream. [Tested phones](@/reference/tested-phones.md) shows what's known so far.
+
+## Report a bug {#bugs}
+
+Press **Report a bug** under Updates & About in Settings (or in the About card of the phone app). It copies the details to paste into [a bug report](https://github.com/LunarKittyy/Telescope/issues/new?template=bug.yml). Addresses, tokens and your home folder are stripped out.
+
+## Translate {#translate}
+
+Both apps are in several languages. Most are first drafts that nobody who speaks the language has read yet. [Translating](https://github.com/LunarKittyy/Telescope/blob/master/docs/development/translating.md) shows how to fix texts right on GitHub and how to start a new language.
+
+## Share ideas or fix a page {#ideas}
+
+Ideas and questions go in [Discussions](https://github.com/LunarKittyy/Telescope/discussions). Please don't paste AI answers there. A short note about what you saw helps far more. If a page confused you, that's a bug too, and a pull request fixing one sentence is very welcome.
+
+## Write code {#code}
+
+The [contributing guide](https://github.com/LunarKittyy/Telescope/blob/master/CONTRIBUTING.md) shows how to build both apps. For anything bigger than a small fix, open an issue first.
+
+Security problems go through a [private report](https://github.com/LunarKittyy/Telescope/blob/master/SECURITY.md) instead.

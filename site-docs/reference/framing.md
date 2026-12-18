@@ -1,12 +1,142 @@
 +++
 title = "Framing and background: Telescope"
-description = "Auto framing, background blur, privacy blur, chroma key and desk mode settings."
+description = "Auto framing, background blur, privacy blur, chroma key and desk and document mode settings."
 weight = 3
-template = "moved.html"
 
 [extra]
 nav = "Framing and background"
 group = "Picture"
-hint = "Auto framing, Background, Chroma key and Desk mode"
-to = "https://github.com/LunarKittyy/Telescope/blob/master/docs/features/picture.md"
+hint = "Auto framing, Background, Chroma key, Desk and document mode"
+h1 = "Framing and background"
+lede = "Framing you and changing or hiding what's behind you. Each one is off until you switch it on in Settings, under **Plugins**. Press **Restart now** afterwards and its card appears."
+describes = "5.3"
+meta = "Looking for steps? [Blur or replace your background](@/guides/background.md) and [show paper or a whiteboard](@/guides/desk-and-whiteboard.md)."
+next = ["guides/background.md", "guides/desk-and-whiteboard.md", "reference/camera.md"]
+covers = ["rust/crates/effects/src/framing*", "rust/crates/effects/src/background*", "rust/crates/effects/src/face_exposure*", "rust/crates/effects/src/privacy_blur*", "rust/crates/effects/src/chroma_key*", "rust/crates/effects/src/desk*", "rust/crates/vision/src"]
+checked = "cf78e81a2"
 +++
+
+## Auto framing {#auto-framing}
+
+Finds you and zooms and pans to follow. It's under **People** and needs the [vision download](#the-vision-download).
+
+{{ <shot src="steps/framing-wide.webp" alt="The wide picture from the camera with a cat at a desk" /> }}
+
+{{ <shot src="framing-poster.webp" alt="The same scene zoomed in on the cat by Auto framing" /> }}
+
+Framing
+: How much of you shows, from your head to your full body. Two people are framed together. With nobody there for two seconds it zooms out.
+
+Speed
+: From **Sloth** to **Zippy**. **Easy** is the default.
+
+Room to move
+: How far you can move before it follows, from **Fidget** to **Roam**. **Off** follows every move.
+
+Pick someone
+: Click one person in the preview to follow only them. **Follow everyone** undoes it. Losing sight of them for 30 seconds does too.
+
+Show hands
+: Off by default. Widens the view so your hands are in it too.
+
+Skeleton button
+: Under the preview. Shows what the framing is reacting to, only on your preview.
+
+While it's on, Zoom and Pan are greyed out. Flip and rotation still work.
+
+{% <fold title="When it loses track of who's who"> %}
+People walking past each other are told apart by which way they were going. If it can't tell, it drops your pick rather than guess. With two phones paired for 3D, a click on the combined picture can steer the wrong camera. The pick isn't saved.
+{% </fold> %}
+
+## Background {#background}
+
+Blurs the room behind you or puts a picture there. It's under **Look** and needs the [vision download](#the-vision-download). It runs on the computer and works with any phone or the browser camera.
+
+Blur or Picture
+: **Blur** softens what's behind you, **Picture** puts an image there (PNG, JPEG, WebP or BMP).
+
+Edges
+: How soft the outline is.
+
+Cut-in
+: Pulls the outline in towards you, to trim a rim of room around you.
+
+High quality cutout
+: A slower cutout that follows hair and edges much better and is steady where nothing moves. It uses more of the processor, about 40% of one core on a 1080p stream, and needs its own download (about 25 MB on Linux, 20 MB on Windows). Until it's ready the normal one is used. **Remove download** under People deletes it too.
+
+It's for comfort, not privacy. It doesn't stop automatic photos from Phototrap or Stargazer.
+
+{% <fold title="What it looks like while it catches up"> %}
+The previous outline is used until a new one is ready, which avoids a black picture. Right after you switch it on, everything is blurred or replaced for a moment, you included. Pale clothes, chair backs and other large faint areas next to you are drawn solid, with soft thin edges and loose hair.
+{% </fold> %}
+
+## Expose for my face {#expose-for-my-face}
+
+Measures the light on your face, which helps with a bright window behind you. It's under **People** and needs the vision download.
+
+It moves slowly and ignores small head movements. When you leave, the point is left where your face was.
+
+Picking a point or a focus mode overrides it until you press **Follow my face**.
+
+It pauses while focus is on **Manual**. With manual exposure the point only sets focus. A front camera that can't focus on a point only measures light there, and a few lenses can do neither.
+
+## Privacy blur {#privacy-blur}
+
+**Limited**: it can't promise to hide every person, because it can only blur someone once it has found them. Don't rely on it to protect anything private.
+
+When it sees more than one person it hides everything, with **Blur the whole picture** or **Show the wait screen**. It stops after 4 seconds with one person or nobody.
+
+Blur now
+: Blurs by hand until you click it again. It can go on a key and works without the vision download.
+
+With several cameras it watches the one shown in the window, and blurs the others while that one is covered.
+
+## Chroma key {#chroma-key}
+
+Swaps a green or blue screen for a colour or a picture. No download, sharper edges than Background and much less work for the computer. It's under **Look**.
+
+Screen
+: **Green**, **Blue** or **Picked**, where you click the screen in the preview.
+
+Tolerance
+: How many shades of the screen go. Raise it for creases and shadows, lower it if bits of you vanish.
+
+Edges and Spill
+: Soften the outline, and take the green or blue glow off your skin.
+
+Behind you
+: A **Colour** or a **Picture**, scaled to cover the frame.
+
+If the graphics card fails while it's on, the picture goes dark rather than showing the room. Presets save it.
+
+## Desk and document mode {#desk-and-document-mode}
+
+Straightens a sheet you mark with four corners. It's **Desk and document mode** under **Camera**.
+
+Mark the sheet
+: Drag the corners onto the sheet's or drag the middle to move all four. Enter or **Done** saves, Esc or **Cancel** undoes. Marking shows you the camera's real picture. Zooming or flipping afterwards keeps the corners on the sheet, moving the phone or paper doesn't.
+
+Writing
+: **Contrast** evens out the light for white paper and dark ink. **Black and white** makes pure black ink on white.
+
+Shape
+: **Auto** works out the real shape from the corners. **A4**, **Letter** and **Square** force one. **Fill** stretches it over the whole frame.
+
+Width and height pad
+: Drag it if the page still looks squashed, from 50% to 200%. Double-click to reset.
+
+The sheet is shown in its real proportions with bars beside it. Clicks, **Tap a point** and scroll zoom still land where you click.
+
+If zoom or Auto framing pushes part of the sheet off screen, the card warns you.
+
+Each phone remembers its corners and presets save them.
+
+## The vision download {#the-vision-download}
+
+Auto framing, Background, Expose for my face and Privacy blur find people with Google's MediaPipe, and the Fun pack can use it too. It isn't bundled with Telescope. The first time you switch one of them on, Telescope asks to download it (about 47 MB on Linux, 28 MB on Windows). **Remove download** next to **People** in the Plugins tab deletes it.
+
+It only works on 64-bit Intel and AMD computers for now.
+
+{% <fold title="Saving processor and battery"> %}
+Background and Auto framing work less while nothing moves. **Power-saving effects** under Video in Settings slows them while you move too. With Auto framing on Head or Chest it can follow your face instead of your body, which costs a fraction as much. A big move still gets a fresh outline at once.
+{% </fold> %}
