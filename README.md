@@ -1,5 +1,5 @@
 <!-- covers: rust/crates/setup/src rust/crates/outputs/src/linux_setup.rs rust/crates/link/src/pairing.rs rust/crates/shell/src/plugins installer; checked: 9ed63fe59 -->
-<p align="center"><img src="docs/assets/banner.png" alt="Telescope: use your phone as a webcam, with every lens and full manual control. The desktop app streaming from a phone, with the phone app next to it." width="720"></p>
+<p align="center"><img src="docs/assets/banner.png" alt="Telescope: use your phone as a webcam, with your lenses and full manual control. The desktop app streaming from a phone, with the phone app next to it." width="720"></p>
 
 <p align="center">English · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a></p>
 
@@ -10,7 +10,7 @@
   <a href="https://ko-fi.com/lunarkittyy"><img src="https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white" alt="Ko-fi"></a>
 </p>
 
-<p align="center">Telescope turns your Android phone into a webcam for your Linux or Windows computer.<br>Every lens on it works, from the ultra-wide to the telephoto. It's free and open source, without a watermark or the other paywall annoyances.</p>
+<p align="center">Telescope turns your Android phone into a webcam for your Linux or Windows computer.<br>You get every lens your phone <a href="docs/troubleshooting.md#camera-controls">lets other apps use</a>. It's free and open source, without a watermark or the other paywall annoyances.</p>
 
 <p align="center">
   <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/TelescopeSetup.exe"><img src="docs/assets/download-windows.svg" alt="Download for Windows" height="56"></a>

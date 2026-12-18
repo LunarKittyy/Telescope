@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/link/src rust/crates/outputs/src rust/crates/system/src/hotkeys* rust/crates/system/src/updates* rust/crates/shell/src/plugins_tab.rs rust/crates/vision/src/pack.rs rust/crates/core/src/gpu_marker.rs; checked: ee6e32977 -->
+<!-- covers: rust/crates/link/src rust/crates/outputs/src rust/crates/system/src/hotkeys* rust/crates/system/src/updates* rust/crates/shell/src/plugins_tab.rs rust/crates/vision/src/pack.rs rust/crates/core/src/gpu_marker.rs android/app/src/main/kotlin/com/telescope/CameraCatalog.kt; checked: ee6e32977 -->
 # Troubleshooting
 
 Find your problem below. Nothing there? Ask in [Q&A](https://github.com/LunarKittyy/Telescope/discussions/categories/q-a), or open an [issue](https://github.com/LunarKittyy/Telescope/issues/new?template=bug.yml) with your **Copy diagnostics** report if something is broken.
@@ -202,6 +202,9 @@ Pick the card yourself under **Graphics card** in Video settings and restart. Wi
 Telescope tries Vulkan first on Windows. If the window or the picture looks wrong, or effects use a lot of processor, open Video settings, pick **DirectX 12 first** under **Graphics API** and restart. DirectX 12 lets the graphics card pass the decoded picture to effects without a copy through memory. How much that helps depends on the card and driver. A plain stream can use about the same processor either way. Intel cards ignore the choice. Their window always draws on Vulkan and their pictures are made on DirectX 12. A stream with no effects converts on the processor on Windows. `setx TELESCOPE_PLAIN_ON_CARD 1` makes the graphics card do it instead, which on some cards uses more processor.
 
 ## Camera controls
+
+**Why can't Telescope see all my phone's lenses?**
+Phone makers decide which lenses other apps get, and some keep the ultra-wide, telephoto or macro for their own camera app. Telescope asks Android for its cameras, including the separate lenses behind a combined one, and lists what it gets. It can't open a lens the phone doesn't hand over. You can check [which phones have been tried](device-compatibility.md). If yours isn't there, tap **Copy diagnostics** in the phone app's About and [post it](https://github.com/LunarKittyy/Telescope/discussions/new?category=device-compatibility) along with a list of the lenses on your phone.
 
 **A control is greyed out or does nothing**
 The current lens doesn't support it. Some front cameras and telephoto lenses have no manual exposure or white balance (and some can't lock auto either, so **Hold** is greyed out too). **Brightness** is only enabled while Exposure is on **Auto**. Hover **Full manual control** or **Limited manual control** to see what the lens can do.
