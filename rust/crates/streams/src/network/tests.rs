@@ -48,7 +48,7 @@ impl Media for Scripted {
     fn scaler(&self) -> Box<dyn Scaler> {
         Box::new(NoScaler)
     }
-    fn open_network_stream(&self, stream: &NetworkStream, _open: &OpenStop) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    fn open_network_stream(&self, stream: &NetworkStream, _open: &OpenStop, _notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
         self.opens.fetch_add(1, Ordering::SeqCst);
         *self.last.lock().unwrap() = Some(stream.clone());
         self.answers.lock().unwrap().remove(0).map(|()| Box::new(EmptyFeed) as Box<dyn VideoFeed>)
@@ -101,6 +101,7 @@ fn failures_and_stops_come_back_as_errors_the_worker_can_retry() {
     let media = Scripted::new(vec![Err(NetworkError::Failed("connection refused".into())), Err(NetworkError::Stopped)]);
     let source = source(&media, NetworkStream::Rtsp { url: "rtsp://10.0.0.2/live".into() });
     assert_eq!(source.open_feed().err().unwrap(), "Network stream: connection refused");
+    assert!(source.waiting_text().contains("still streaming"), "a camera that can't be reached says what to check: {}", source.waiting_text());
     assert_eq!(source.open_feed().err().unwrap(), "Network stream: stopped");
     assert_eq!(source.waiting_text(), "");
 }
@@ -115,4 +116,14 @@ fn what_others_see_has_no_password_and_there_are_no_camera_controls() {
     assert!(source.lost_hint().contains("still streaming"));
     let listening = self::source(&media, NetworkStream::SrtListen { port: 1 });
     assert_eq!(listening.lost_hint(), "Start streaming from the app");
+}
+
+#[test]
+fn a_picture_that_grew_too_large_is_said_so_on_the_card_until_it_is_cleared() {
+    let source = source(&Scripted::new(vec![]), NetworkStream::SrtListen { port: 9000 });
+    source.notes.too_large(8192, 4320);
+    let text = source.waiting_text();
+    assert!(text.contains("8192") && text.contains("4320") && text.contains("resolution"), "{text}");
+    source.notes.clear();
+    assert_eq!(source.waiting_text(), "");
 }

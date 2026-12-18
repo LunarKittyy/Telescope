@@ -8,7 +8,7 @@ pub use address::{parse_port, parse_rtsp};
 
 use std::sync::{Arc, Mutex};
 use telescope_core::i18n::{n_, tr, Fields};
-use telescope_core::media::{Codec, Media, NetworkError, NetworkStream, OpenStop, VideoFeed};
+use telescope_core::media::{Codec, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, VideoFeed};
 use telescope_core::source::{ControlClient, StreamSource};
 use telescope_core::{Host, Plugin, PluginInfo};
 
@@ -54,11 +54,21 @@ struct NetworkSource {
     stream: NetworkStream,
     /// Why the last open failed, when the sender itself has to change something.
     problem: Mutex<String>,
+    /// A picture the stream refused for its size, at the open or later while it ran.
+    notes: NetworkNotes,
 }
 
 impl NetworkSource {
     fn new(media: Arc<dyn Media>, stream: NetworkStream) -> Self {
-        Self { media, stream, problem: Mutex::new(String::new()) }
+        Self { media, stream, problem: Mutex::new(String::new()), notes: NetworkNotes::default() }
+    }
+
+    /// What to tell the person once an open has failed and Telescope waits to try again.
+    fn not_started(&self) -> String {
+        match &self.stream {
+            NetworkStream::Rtsp { .. } => tr("Can't reach the camera. Check that the app is still streaming."),
+            _ => tr("Couldn't start reading the app's stream. Check its settings."),
+        }
     }
 
     fn waiting_for(&self) -> String {
@@ -93,9 +103,10 @@ impl StreamSource for NetworkSource {
 
     fn open_feed_stoppable(&self, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         open.report_waiting(&self.waiting_for());
-        let opened = self.media.open_network_stream(&self.stream, open);
+        let opened = self.media.open_network_stream(&self.stream, open, &self.notes);
         let problem = match &opened {
             Err(NetworkError::Unsupported(codec)) => tr("Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings.").field("codec", codec),
+            Err(NetworkError::Failed(_)) => self.not_started(),
             _ => String::new(),
         };
         *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
@@ -116,6 +127,9 @@ impl StreamSource for NetworkSource {
     }
 
     fn waiting_text(&self) -> String {
+        if let Some((width, height)) = self.notes.refused_size() {
+            return tr("The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings.").field("width", width).field("height", height);
+        }
         self.problem.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 

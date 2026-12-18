@@ -719,6 +719,9 @@ msgstr "Не вдалося відкрити цю картинку"
 msgid "Can't open {name}"
 msgstr "Не вдалося відкрити {name}"
 
+msgid "Can't reach the camera. Check that the app is still streaming."
+msgstr ""
+
 msgid "Can't reach the phone"
 msgstr "Не вдається зв'язатися з телефоном"
 
@@ -1263,6 +1266,9 @@ msgstr "Не вдалося налаштувати запуск Telescope під
 
 msgid "Couldn't set up the virtual camera"
 msgstr "Не вдалося налаштувати віртуальну камеру"
+
+msgid "Couldn't start reading the app's stream. Check its settings."
+msgstr ""
 
 msgid "Couldn't start streaming"
 msgstr "Не вдалося почати трансляцію"
@@ -6331,6 +6337,10 @@ msgstr "Адреса цього комп'ютера, яку використов
 
 msgid "The app"
 msgstr "Додаток"
+
+#, python-brace-format
+msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Рівень заряду батареї, що вважається низьким, зокрема під час заряджання, якщо заряд продовжує падати."

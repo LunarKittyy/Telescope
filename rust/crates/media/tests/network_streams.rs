@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
-use telescope_core::media::{Codec, DecodeOptions, FeedEnd, Media, NetworkError, NetworkStream, OpenStop, VideoFeed};
+use telescope_core::media::{Codec, DecodeOptions, FeedEnd, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, VideoFeed};
 use telescope_media::FfmpegMedia;
 
 const PICTURES: usize = 12;
@@ -88,7 +88,7 @@ fn keep_sending(encoder: &'static str, seconds: u32, codec_args: &'static [&'sta
 fn open_in_thread(stream: NetworkStream, open: OpenStop) -> mpsc::Receiver<Result<Box<dyn VideoFeed>, NetworkError>> {
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
-        let _ = tx.send(FfmpegMedia.open_network_stream(&stream, &open));
+        let _ = tx.send(FfmpegMedia.open_network_stream(&stream, &open, &NetworkNotes::default()));
     });
     rx
 }
@@ -389,7 +389,196 @@ fn video_that_is_not_h264_is_refused_by_name() {
 fn an_address_nobody_answers_fails_without_hanging() {
     let port = free_tcp_port();
     let begin = Instant::now();
-    let result = FfmpegMedia.open_network_stream(&NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/none") }, &OpenStop::default());
+    let result = FfmpegMedia.open_network_stream(&NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/none") }, &OpenStop::default(), &NetworkNotes::default());
     assert!(matches!(result, Err(NetworkError::Failed(_))), "{:?}", result.map(|_| ()));
     assert!(begin.elapsed() < Duration::from_secs(12));
+}
+
+/// Runs ffmpeg with these arguments again and again until `done` is set, as a sender that may come up before Telescope listens.
+fn keep_running(args: Vec<String>, stdin: Option<Arc<Vec<u8>>>, done: Arc<AtomicBool>) -> thread::JoinHandle<()> {
+    thread::spawn(move || {
+        use std::io::Write;
+        while !done.load(Ordering::Acquire) {
+            let mut command = ffmpeg();
+            command.args(["-hide_banner", "-loglevel", "error"]).args(&args).stdout(Stdio::null()).stderr(Stdio::null());
+            command.stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() });
+            let mut child = command.spawn().expect("ffmpeg starts");
+            let writer = stdin.clone().zip(child.stdin.take()).map(|(data, mut pipe)| thread::spawn(move || {
+                let _ = pipe.write_all(&data);
+            }));
+            loop {
+                if done.load(Ordering::Acquire) {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return;
+                }
+                match child.try_wait() {
+                    Ok(Some(_)) => break,
+                    _ => thread::sleep(Duration::from_millis(50)),
+                }
+            }
+            drop(writer);
+            thread::sleep(Duration::from_millis(200));
+        }
+    })
+}
+
+fn encoder_args(encoder: &str) -> Vec<String> {
+    let mut args: Vec<String> = ["-c:v", encoder, "-pix_fmt", "yuv420p", "-g", "15", "-bf", "0"].map(String::from).to_vec();
+    if encoder == "libx264" {
+        args.extend(["-preset", "ultrafast", "-tune", "zerolatency"].map(String::from));
+    }
+    args
+}
+
+/// A generated clip of this size in the given container, as the bytes of a file.
+fn encoded_clip(encoder: &str, size: &str, seconds: u32, format: &str, extra: &[&str]) -> Vec<u8> {
+    let output = ffmpeg()
+        .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", &format!("testsrc2=size={size}:rate=30"), "-t", &seconds.to_string(), "-an"])
+        .args(encoder_args(encoder)).args(extra).args(["-f", format, "-"])
+        .stdin(Stdio::null()).stderr(Stdio::null()).output().expect("ffmpeg runs");
+    assert!(!output.stdout.is_empty(), "no clip of {size}");
+    output.stdout
+}
+
+fn open_in_thread_with(stream: NetworkStream, open: OpenStop, notes: NetworkNotes) -> mpsc::Receiver<Result<Box<dyn VideoFeed>, NetworkError>> {
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let _ = tx.send(FfmpegMedia.open_network_stream(&stream, &open, &notes));
+    });
+    rx
+}
+
+#[test]
+fn a_silent_rtmp_connection_does_not_keep_the_real_sender_out() {
+    let Some(encoder) = sender_ready("rtmp") else { return };
+    let port = free_tcp_port();
+    let open = OpenStop::default();
+    let rx = open_in_thread(NetworkStream::RtmpListen { port }, open.clone());
+    thread::sleep(Duration::from_millis(500));
+    // Connects and says nothing, and stays connected
+    let silent = std::net::TcpStream::connect(("127.0.0.1", port)).expect("the listener is up");
+    let done = Arc::new(AtomicBool::new(false));
+    let publisher = keep_sending(encoder, 20, &[], vec!["-f".into(), "flv".into(), format!("rtmp://127.0.0.1:{port}/live/key")], done.clone());
+    let feed = opened(&rx, 30);
+    read_pictures_then_stop(feed);
+    done.store(true, Ordering::Release);
+    publisher.join().unwrap();
+    drop(silent);
+}
+
+#[test]
+fn stray_srt_datagrams_do_not_keep_the_real_sender_out() {
+    let Some(encoder) = sender_ready("srt") else { return };
+    let port = free_udp_port();
+    let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
+    thread::sleep(Duration::from_millis(500));
+    let noise = UdpSocket::bind("127.0.0.1:0").unwrap();
+    for size in [1usize, 16, 64, 1316] {
+        noise.send_to(&vec![0xa5; size], ("127.0.0.1", port)).unwrap();
+    }
+    let done = Arc::new(AtomicBool::new(false));
+    let caller = keep_sending(encoder, 20, &[], vec!["-f".into(), "mpegts".into(), format!("srt://127.0.0.1:{port}?mode=caller")], done.clone());
+    read_pictures_then_stop(opened(&rx, 20));
+    done.store(true, Ordering::Release);
+    caller.join().unwrap();
+}
+
+#[test]
+fn a_picture_that_grows_past_the_limit_while_the_stream_runs_ends_it_and_says_why() {
+    let Some(encoder) = sender_ready("srt") else { return };
+    // 2 seconds at 320x240 and then pictures wider than the limit, one stream the sender copies as it is
+    let mut data = encoded_clip(encoder, "320x240", 2, "mpegts", &[]);
+    data.extend(encoded_clip(encoder, "4112x64", 2, "mpegts", &[]));
+    let port = free_udp_port();
+    let notes = NetworkNotes::default();
+    let rx = open_in_thread_with(NetworkStream::SrtListen { port }, OpenStop::default(), notes.clone());
+    let done = Arc::new(AtomicBool::new(false));
+    let args = ["-re", "-f", "mpegts", "-i", "-", "-c", "copy", "-f", "mpegts"].map(String::from).into_iter().chain([format!("srt://127.0.0.1:{port}?mode=caller")]).collect();
+    let caller = keep_running(args, Some(Arc::new(data)), done.clone());
+    let mut feed = opened(&rx, 20);
+    assert_eq!(notes.refused_size(), None);
+    let begin = Instant::now();
+    let end = loop {
+        match feed.read() {
+            Ok(_) => assert!(begin.elapsed() < Duration::from_secs(15), "the feed never ended"),
+            Err(end) => break end,
+        }
+    };
+    done.store(true, Ordering::Release);
+    caller.join().unwrap();
+    match end {
+        FeedEnd::Error(why) => assert!(why.contains("outside what is allowed") && why.contains("4112x64"), "{why}"),
+        other => panic!("expected an error about the size, got {other:?}"),
+    }
+    assert_eq!(notes.refused_size(), Some((4112, 64)));
+}
+
+/// Two FLV files as one: the second's video tags follow the first's, their times moved on, so its sequence header arrives again.
+fn join_flv(first: &[u8], second: &[u8]) -> Vec<u8> {
+    fn tags(file: &[u8]) -> Vec<&[u8]> {
+        let mut out = Vec::new();
+        let mut at = 13;
+        while at + 11 <= file.len() {
+            let size = u32::from_be_bytes([0, file[at + 1], file[at + 2], file[at + 3]]) as usize;
+            out.push(&file[at..at + 11 + size + 4]);
+            at += 11 + size + 4;
+        }
+        out
+    }
+    fn time(tag: &[u8]) -> u32 {
+        u32::from_be_bytes([tag[7], tag[4], tag[5], tag[6]])
+    }
+    let mut out = first.to_vec();
+    let last = tags(first).iter().map(|t| time(t)).max().unwrap_or(0);
+    for tag in tags(second).into_iter().filter(|t| t[0] == 9) {
+        let at = time(tag) + last + 33;
+        let mut tag = tag.to_vec();
+        tag[4..7].copy_from_slice(&at.to_be_bytes()[1..]);
+        tag[7] = (at >> 24) as u8;
+        out.extend(tag);
+    }
+    out
+}
+
+#[test]
+fn a_sequence_header_sent_again_with_other_parameters_keeps_the_stream_working() {
+    let Some(encoder) = sender_ready("rtmp") else { return };
+    // 6 seconds at 320x240 in the baseline profile (longer than what is probed), then 2 at 640x360 in the high profile: one publish
+    // with a new sequence header, sent as fast as it goes
+    let first = encoded_clip(encoder, "320x240", 6, "flv", &["-profile:v", "baseline"]);
+    let second = encoded_clip(encoder, "640x360", 2, "flv", &["-profile:v", "high"]);
+    let dir = std::env::temp_dir().join(format!("telescope-network-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("two.flv");
+    std::fs::write(&file, join_flv(&first, &second)).unwrap();
+    let port = free_tcp_port();
+    let rx = open_in_thread(NetworkStream::RtmpListen { port }, OpenStop::default());
+    let done = Arc::new(AtomicBool::new(false));
+    let args = ["-i", file.to_str().unwrap(), "-c", "copy", "-an", "-f", "flv"].map(String::from).into_iter().chain([format!("rtmp://127.0.0.1:{port}/live/key")]).collect();
+    let publisher = keep_running(args, None, done.clone());
+    let feed = opened(&rx, 20);
+    let decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).expect("a software H.264 decoder");
+    let mut reader = FfmpegMedia.frame_reader(feed, decoder).expect("a frame reader");
+    let begin = Instant::now();
+    let mut sizes = Vec::new();
+    while begin.elapsed() < Duration::from_secs(20) {
+        match reader.read() {
+            Ok(frame) => {
+                let size = (frame.frame.width, frame.frame.height);
+                if sizes.last() != Some(&size) {
+                    sizes.push(size);
+                }
+                if size == (640, 360) {
+                    break;
+                }
+            }
+            Err(end) => panic!("the stream ended with {end:?} having shown {sizes:?}"),
+        }
+    }
+    done.store(true, Ordering::Release);
+    publisher.join().unwrap();
+    drop(reader);
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(sizes.last(), Some(&(640, 360)), "pictures seen: {sizes:?}");
 }

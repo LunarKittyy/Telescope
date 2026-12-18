@@ -2,15 +2,15 @@
 //! after the first are left out. What arrives is untrusted: sizes, probing and waiting all have limits and
 //! `FeedStopper::stop` ends a blocked read from another thread.
 
-use crate::annexb::{self, Config};
+use crate::annexb::{self, Config, Converter, Refusal};
 use crate::ffmpeg::err_text;
 use ffmpeg_sys_next as ff;
-use std::ffi::{c_int, c_void, CString};
+use std::ffi::{c_int, c_void, CStr, CString};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use telescope_core::media::{FeedEnd, FeedStopper, NetworkError, NetworkStream, OpenStop, Packet, VideoFeed};
+use telescope_core::media::{FeedEnd, FeedStopper, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, VideoFeed};
 use telescope_core::time::monotonic_ns;
 
 /// Connecting to a camera and asking it for its stream (RTSP).
@@ -25,14 +25,21 @@ const FIRST_KEYFRAME_TIME: Duration = Duration::from_secs(20);
 const CLOSE_TIME: Duration = Duration::from_secs(1);
 /// One access unit. A 4K keyframe at a high bit rate is well under this.
 const MAX_PACKET: usize = 16 * 1024 * 1024;
-/// Bytes and time the stream is probed for before it has to give its parameters.
+/// An RTMP listener takes a connection for this long, then listens afresh. A sender that connects but doesn't finish the
+/// handshake in `HANDSHAKE_TIME` after that is dropped, since FFmpeg closes the listening socket once it has accepted one.
+const LISTEN_WINDOW_SECS: u64 = 2;
+const HANDSHAKE_TIME: Duration = Duration::from_secs(4);
+/// What FFmpeg may read, wait for and hold before it has to give its parameters: bytes, microseconds, frames and packets.
 const PROBE_BYTES: &str = "2000000";
 const PROBE_MICROS: &str = "5000000";
+const PROBE_FRAMES: &str = "5";
+const PROBE_PACKETS: &str = "500";
+/// How long FFmpeg may hold packets to put them in order, in microseconds.
+const MAX_DELAY_MICROS: &str = "500000";
 /// Tracks a sender may announce.
 const MAX_STREAMS: &str = "16";
-/// A picture's size limits, the same as LensLink's.
-const MAX_SIDE: i32 = 4096;
-const MAX_AREA: i64 = 4096 * 2304;
+/// A new configuration (RTMP sequence header sent again) is a few hundred bytes; this is far more.
+const MAX_EXTRADATA: usize = 256 * 1024;
 
 /// What the interrupt callback and `FeedStopper` share. FFmpeg calls the callback from inside its blocking calls (connect,
 /// accept, read) on the thread that made them.
@@ -144,19 +151,25 @@ impl Drop for Dict {
     }
 }
 
+/// How a listening stream takes its sender: on a connection of its own, opened first.
+struct Connection {
+    options: Vec<(&'static str, String)>,
+    /// Listening in short windows with the handshake bounded (RTMP, whose socket is closed once a connection is accepted).
+    windowed: bool,
+}
+
 /// What to open and how.
 struct Target {
     url: String,
     /// The demuxer, named so nothing is probed for.
     format: &'static str,
-    /// A listening stream accepts its sender on a connection of its own first, with these options.
-    connection: Option<Vec<(&'static str, String)>>,
+    connection: Option<Connection>,
     /// Options for the demuxer.
     options: Vec<(&'static str, String)>,
 }
 
 fn target(stream: &NetworkStream) -> Target {
-    let mut options: Vec<(&'static str, String)> = [("fflags", "+nobuffer+discardcorrupt"), ("probesize", PROBE_BYTES), ("analyzeduration", PROBE_MICROS), ("max_streams", MAX_STREAMS)]
+    let mut options: Vec<(&'static str, String)> = [("fflags", "+nobuffer+discardcorrupt"), ("probesize", PROBE_BYTES), ("analyzeduration", PROBE_MICROS), ("fpsprobesize", PROBE_FRAMES), ("max_probe_packets", PROBE_PACKETS), ("max_delay", MAX_DELAY_MICROS), ("max_streams", MAX_STREAMS)]
         .iter().map(|(k, v)| (*k, v.to_string())).collect();
     match stream {
         NetworkStream::Rtsp { url } => {
@@ -172,22 +185,34 @@ fn target(stream: &NetworkStream) -> Target {
         }
         NetworkStream::SrtListen { port } => {
             options.push(("format_whitelist", "mpegts".into()));
-            Target { url: format!("srt://0.0.0.0:{port}?mode=listener"), format: "mpegts", connection: Some(Vec::new()), options }
+            Target { url: format!("srt://0.0.0.0:{port}?mode=listener"), format: "mpegts", connection: Some(Connection { options: Vec::new(), windowed: false }), options }
         }
         NetworkStream::RtmpListen { port } => {
             options.push(("format_whitelist", "flv".into()));
             // Any application path and stream key is taken: FFmpeg only warns when they differ from these
-            Target { url: format!("rtmp://0.0.0.0:{port}/live/telescope"), format: "flv", connection: Some(vec![("rtmp_listen", "1".into())]), options }
+            Target { url: format!("rtmp://0.0.0.0:{port}/live/telescope"), format: "flv", connection: Some(Connection { options: vec![("rtmp_listen", "1".into())], windowed: true }), options }
         }
     }
+}
+
+/// One packet as read, copied out of FFmpeg's.
+struct Read {
+    ours: bool,
+    corrupt: bool,
+    size: usize,
+    data: Option<Vec<u8>>,
+    /// A new configuration that came with it, when it is a size worth reading.
+    extradata: Option<Vec<u8>>,
+    extradata_size: usize,
 }
 
 pub struct NetFeed {
     input: Input,
     packet: *mut ff::AVPacket,
     video: c_int,
-    config: Config,
-    synced: bool,
+    converter: Converter,
+    /// Where a picture that grows too large is noted for the source's card.
+    notes: NetworkNotes,
     first_keyframe_by: u64,
     last_picture: u64,
     end: Option<FeedEnd>,
@@ -203,11 +228,11 @@ impl Drop for NetFeed {
     }
 }
 
-pub fn open(stream: &NetworkStream, open: &OpenStop) -> Result<NetFeed, NetworkError> {
+pub fn open(stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<NetFeed, NetworkError> {
     let control = Arc::new(Control::default());
     let abort = control.clone();
     open.watch(move || abort.stop());
-    let result = open_with(stream, &control);
+    let result = open_with(stream, &control, notes);
     // A stop during the open leaves nothing to read whatever else went wrong on the way
     result.map_err(|error| if control.stopped.load(Ordering::Acquire) { NetworkError::Stopped } else { error })
 }
@@ -216,7 +241,51 @@ fn failed(what: &str, code: c_int) -> NetworkError {
     NetworkError::Failed(format!("{what}: {}", err_text(code)))
 }
 
-fn open_with(stream: &NetworkStream, control: &Arc<Control>) -> Result<NetFeed, NetworkError> {
+/// Errno values FFmpeg reports (its own mingw ones on Windows) for a port that can't be listened on at all, as opposed to a sender
+/// that went wrong.
+#[cfg(not(windows))]
+const NO_LISTENING: [c_int; 4] = [1, 13, 98, 99];
+#[cfg(windows)]
+const NO_LISTENING: [c_int; 4] = [1, 13, 100, 101];
+
+/// Waits for a sender on a connection of its own and returns it, the handshake done. Waiting for one has no limit: Stop and the
+/// stream being closed are the ways out. A windowed listener (RTMP) drops a peer that doesn't finish connecting and listens again,
+/// so one silent connection can't keep the real sender out.
+unsafe fn listen(connection: &Connection, url: &CStr, control: &Arc<Control>, callback: &ff::AVIOInterruptCB) -> Result<*mut ff::AVIOContext, NetworkError> {
+    let mut told = false;
+    loop {
+        let mut options = connection.options.clone();
+        if connection.windowed {
+            options.push(("timeout", LISTEN_WINDOW_SECS.to_string()));
+            control.timed_out.store(false, Ordering::Release);
+            control.wait_at_most(Duration::from_secs(LISTEN_WINDOW_SECS) + HANDSHAKE_TIME);
+        } else {
+            control.wait_for_ever();
+        }
+        let mut dict = Dict::new(&options);
+        let mut io = ptr::null_mut();
+        let code = ff::avio_open2(&mut io, url.as_ptr(), ff::AVIO_FLAG_READ as c_int, callback, &mut dict.0);
+        if code >= 0 {
+            return Ok(io);
+        }
+        if control.stopped.load(Ordering::Acquire) {
+            return Err(NetworkError::Stopped);
+        }
+        if !connection.windowed || NO_LISTENING.contains(&-code) {
+            return Err(failed("couldn't listen for the stream", code));
+        }
+        if control.timed_out.load(Ordering::Acquire) && !told {
+            told = true;
+            telescope_core::diagnostics::events().add("INFO", "Network stream: a sender that didn't finish connecting was dropped");
+        }
+        let pause_until = monotonic_ns() + Duration::from_millis(100).as_nanos() as u64;
+        while monotonic_ns() < pause_until && !control.stopped.load(Ordering::Acquire) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+}
+
+fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNotes) -> Result<NetFeed, NetworkError> {
     let target = target(stream);
     let url = CString::new(target.url.as_str()).map_err(|_| NetworkError::Failed("the address has a null byte".into()))?;
     let format_name = CString::new(target.format).unwrap();
@@ -235,13 +304,7 @@ fn open_with(stream: &NetworkStream, control: &Arc<Control>) -> Result<NetFeed, 
         }
         (*input.ctx).interrupt_callback = callback;
         if let Some(connection) = &target.connection {
-            // Waiting for the sender has no limit: Stop and the stream being closed are the ways out
-            control.wait_for_ever();
-            let mut connection_options = Dict::new(connection);
-            let code = ff::avio_open2(&mut input.io, url.as_ptr(), ff::AVIO_FLAG_READ as c_int, &callback, &mut connection_options.0);
-            if code < 0 {
-                return Err(failed("couldn't listen for the stream", code));
-            }
+            input.io = listen(connection, &url, control, &callback)?;
             (*input.ctx).pb = input.io;
             (*input.ctx).flags |= ff::AVFMT_FLAG_CUSTOM_IO as c_int;
             control.wait_at_most(PROBE_TIME);
@@ -256,6 +319,8 @@ fn open_with(stream: &NetworkStream, control: &Arc<Control>) -> Result<NetFeed, 
             return Err(failed("couldn't open the stream", code));
         }
         input.ctx = ctx;
+        // A sender is here: whatever was said about the last one no longer holds
+        notes.clear();
         let unknown = options.left_over();
         if !unknown.is_empty() {
             telescope_core::diagnostics::events().add("INFO", &format!("Network stream: this FFmpeg ignored the options {}", unknown.join(", ")));
@@ -275,18 +340,18 @@ fn open_with(stream: &NetworkStream, control: &Arc<Control>) -> Result<NetFeed, 
         if code < 0 {
             return Err(failed("couldn't read the stream's description", code));
         }
-        let (video, config) = pick_video(ctx)?;
+        let (video, converter) = pick_video(ctx, notes)?;
         let packet = ff::av_packet_alloc();
         if packet.is_null() {
             return Err(NetworkError::Failed("out of memory".into()));
         }
         let now = monotonic_ns();
-        Ok(NetFeed { input, packet, video, config, synced: false, first_keyframe_by: now + FIRST_KEYFRAME_TIME.as_nanos() as u64, last_picture: now, end: None })
+        Ok(NetFeed { input, packet, video, converter, notes: notes.clone(), first_keyframe_by: now + FIRST_KEYFRAME_TIME.as_nanos() as u64, last_picture: now, end: None })
     }
 }
 
 /// The first video track, checked: H.264 in 8 bits, a size that is allowed and a configuration that makes sense.
-unsafe fn pick_video(ctx: *mut ff::AVFormatContext) -> Result<(c_int, Config), NetworkError> {
+unsafe fn pick_video(ctx: *mut ff::AVFormatContext, notes: &NetworkNotes) -> Result<(c_int, Converter), NetworkError> {
     let mut found = None;
     for index in 0..(*ctx).nb_streams as usize {
         let st = *(*ctx).streams.add(index);
@@ -305,9 +370,9 @@ unsafe fn pick_video(ctx: *mut ff::AVFormatContext) -> Result<(c_int, Config), N
     if (*par).bits_per_raw_sample > 8 {
         return Err(NetworkError::Unsupported(format!("H.264 with {} bits", (*par).bits_per_raw_sample)));
     }
-    let (width, height) = ((*par).width, (*par).height);
-    if !(1..=MAX_SIDE).contains(&width) || !(1..=MAX_SIDE).contains(&height) || i64::from(width) * i64::from(height) > MAX_AREA {
-        return Err(NetworkError::Failed(format!("the picture's size is outside what is allowed ({width}x{height})")));
+    let (width, height) = (u64::try_from((*par).width).unwrap_or(0), u64::try_from((*par).height).unwrap_or(0));
+    if width == 0 || height == 0 || width > annexb::MAX_SIDE || height > annexb::MAX_SIDE || width * height > annexb::MAX_AREA {
+        return Err(refused(notes, &Refusal::TooLarge { width, height }));
     }
     let extra = if (*par).extradata.is_null() || (*par).extradata_size <= 0 {
         &[][..]
@@ -315,50 +380,95 @@ unsafe fn pick_video(ctx: *mut ff::AVFormatContext) -> Result<(c_int, Config), N
         std::slice::from_raw_parts((*par).extradata, (*par).extradata_size as usize)
     };
     let config = Config::from_extradata(extra).map_err(NetworkError::Failed)?;
-    Ok((index, config))
+    let converter = Converter::new(config).map_err(|why| refused(notes, &why))?;
+    Ok((index, converter))
+}
+
+/// What a refused picture is reported as; one that is too large is also left on the notes for the card.
+fn refused(notes: &NetworkNotes, why: &Refusal) -> NetworkError {
+    if let Refusal::TooLarge { width, height } = why {
+        notes.too_large(*width, *height);
+    }
+    NetworkError::Failed(why.text())
 }
 
 impl NetFeed {
+    /// The picture is broken or the configuration changed: nothing is shown until a keyframe comes, and for a limited time.
+    fn lose_sync(&mut self) {
+        self.converter.lose_sync();
+        self.first_keyframe_by = monotonic_ns() + FIRST_KEYFRAME_TIME.as_nanos() as u64;
+    }
+
+    /// The feed ends because the stream isn't one Telescope takes.
+    fn refuse(&self, why: &Refusal) -> FeedEnd {
+        if let Refusal::TooLarge { width, height } = why {
+            self.notes.too_large(*width, *height);
+        }
+        FeedEnd::Error(format!("network stream: {}", why.text()))
+    }
+
     fn next(&mut self) -> Result<Packet, FeedEnd> {
         let control = self.input.control.clone();
         loop {
             // A stream that only sends audio or half pictures is as lost as a silent one
-            let limit = if self.synced { self.last_picture + STALL_TIME.as_nanos() as u64 } else { self.first_keyframe_by };
+            let limit = if self.converter.synced() { self.last_picture + STALL_TIME.as_nanos() as u64 } else { self.first_keyframe_by };
             control.deadline_ns.store(limit, Ordering::Release);
             // SAFETY: packet and ctx are ours and the data is copied out before the packet is released
-            let (code, data) = unsafe {
+            let read = unsafe {
                 let code = ff::av_read_frame(self.input.ctx, self.packet);
                 if code < 0 {
-                    (code, None)
+                    Err(code)
                 } else {
                     let pkt = &*self.packet;
                     let ours = pkt.stream_index == self.video;
-                    let corrupt = pkt.flags & ff::AV_PKT_FLAG_CORRUPT as c_int != 0;
                     let size = pkt.size.max(0) as usize;
-                    let data = (ours && !corrupt && size <= MAX_PACKET && !pkt.data.is_null()).then(|| std::slice::from_raw_parts(pkt.data, size).to_vec());
-                    if ours && (corrupt || size > MAX_PACKET) {
-                        // A damaged picture breaks the ones after it
-                        self.synced = false;
-                    }
-                    if ours && size > MAX_PACKET {
-                        ff::av_packet_unref(self.packet);
-                        return Err(FeedEnd::Error(format!("network stream: a packet of {size} bytes is too big")));
+                    let mut read = Read { ours, corrupt: ours && pkt.flags & ff::AV_PKT_FLAG_CORRUPT as c_int != 0, size, data: None, extradata: None, extradata_size: 0 };
+                    if ours {
+                        let mut side_size = 0usize;
+                        let side = ff::av_packet_get_side_data(self.packet, ff::AVPacketSideDataType::AV_PKT_DATA_NEW_EXTRADATA, &mut side_size);
+                        read.extradata_size = side_size;
+                        if !side.is_null() && side_size > 0 && side_size <= MAX_EXTRADATA {
+                            read.extradata = Some(std::slice::from_raw_parts(side, side_size).to_vec());
+                        }
+                        if !read.corrupt && size <= MAX_PACKET && !pkt.data.is_null() {
+                            read.data = Some(std::slice::from_raw_parts(pkt.data, size).to_vec());
+                        }
                     }
                     ff::av_packet_unref(self.packet);
-                    (0, data)
+                    Ok(read)
                 }
             };
-            if code < 0 {
-                return Err(self.ended(code));
+            let read = match read {
+                Ok(read) => read,
+                Err(code) => return Err(self.ended(code)),
+            };
+            if !read.ours {
+                continue;
             }
-            let Some(bytes) = data.filter(|d| !d.is_empty()) else { continue };
-            let unit = self.config.annex_b(&bytes).map_err(|error| FeedEnd::Error(format!("network stream: {error}")))?;
-            if !self.synced {
-                if !annexb::starts_decoding(&unit) {
-                    continue;
-                }
-                self.synced = true;
+            if read.size > MAX_PACKET {
+                self.lose_sync();
+                return Err(FeedEnd::Error(format!("network stream: a packet of {} bytes is too big", read.size)));
             }
+            if read.extradata_size > MAX_EXTRADATA {
+                return Err(FeedEnd::Error("network stream: the new H.264 configuration is too big".into()));
+            }
+            // The sender changed its parameter sets (RTMP's sequence header sent again): what follows is read by the new ones
+            if let Some(extra) = read.extradata {
+                let config = Config::from_extradata(&extra).map_err(|why| self.refuse(&Refusal::Bad(why)))?;
+                self.converter.set_config(config).map_err(|why| self.refuse(&why))?;
+                self.lose_sync();
+            }
+            if read.corrupt {
+                // A damaged picture breaks the ones after it
+                self.lose_sync();
+                continue;
+            }
+            let Some(bytes) = read.data.filter(|d| !d.is_empty()) else { continue };
+            let unit = match self.converter.unit(&bytes) {
+                Ok(Some(unit)) => unit,
+                Ok(None) => continue,
+                Err(why) => return Err(self.refuse(&why)),
+            };
             self.last_picture = monotonic_ns();
             return Ok(Packet { data: unit, time_ns: self.last_picture });
         }
@@ -369,7 +479,7 @@ impl NetFeed {
         if control.stopped.load(Ordering::Acquire) {
             FeedEnd::Stopped
         } else if control.timed_out.load(Ordering::Acquire) {
-            let what = if self.synced { "no picture for 5 seconds" } else { "no keyframe from the stream" };
+            let what = if self.converter.synced() { "no picture for 5 seconds" } else { "no keyframe from the stream" };
             FeedEnd::Error(format!("network stream: {what}"))
         } else if code == ff::AVERROR_EOF {
             FeedEnd::Closed

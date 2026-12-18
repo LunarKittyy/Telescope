@@ -330,12 +330,12 @@ impl Media for FfmpegMedia {
         read_picture(bytes, ffmpeg_available())
     }
 
-    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
         #[cfg(ffmpeg)]
         if ffmpeg_available() {
-            return Ok(Box::new(netfeed::open(stream, open)?));
+            return Ok(Box::new(netfeed::open(stream, open, notes)?));
         }
-        let _ = (stream, open);
+        let _ = (stream, open, notes);
         Err(NetworkError::Failed(decoder_missing("Network stream", FFMPEG_WHY.get().map(String::as_str))))
     }
 }

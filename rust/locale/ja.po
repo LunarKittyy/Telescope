@@ -717,6 +717,9 @@ msgstr "この画像を開けません"
 msgid "Can't open {name}"
 msgstr "{name}を開けません"
 
+msgid "Can't reach the camera. Check that the app is still streaming."
+msgstr ""
+
 msgid "Can't reach the phone"
 msgstr "スマートフォンに接続できません"
 
@@ -1261,6 +1264,9 @@ msgstr "サインイン時にTelescopeを開くよう設定できませんでし
 
 msgid "Couldn't set up the virtual camera"
 msgstr "仮想カメラを設定できませんでした"
+
+msgid "Couldn't start reading the app's stream. Check its settings."
+msgstr ""
 
 msgid "Couldn't start streaming"
 msgstr "ストリーミングを開始できませんでした"
@@ -6297,6 +6303,10 @@ msgstr "リンクが使用するこのコンピューターのアドレスです
 
 msgid "The app"
 msgstr "アプリ"
+
+#, python-brace-format
+msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "低バッテリーとみなす残量です。充電中でも残量が減り続けている場合は対象になります。"

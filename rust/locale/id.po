@@ -717,6 +717,9 @@ msgstr "Tidak dapat membuka gambar ini"
 msgid "Can't open {name}"
 msgstr "Tidak dapat membuka {name}"
 
+msgid "Can't reach the camera. Check that the app is still streaming."
+msgstr ""
+
 msgid "Can't reach the phone"
 msgstr "Tidak dapat menjangkau ponsel"
 
@@ -1261,6 +1264,9 @@ msgstr "Tidak dapat menyetel Telescope untuk terbuka saat masuk: {error}"
 
 msgid "Couldn't set up the virtual camera"
 msgstr "Gagal menyiapkan kamera virtual"
+
+msgid "Couldn't start reading the app's stream. Check its settings."
+msgstr ""
 
 msgid "Couldn't start streaming"
 msgstr "Tidak dapat memulai streaming"
@@ -6297,6 +6303,10 @@ msgstr "Alamat komputer ini yang digunakan oleh tautan."
 
 msgid "The app"
 msgstr "Aplikasi"
+
+#, python-brace-format
+msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Level baterai yang dianggap lemah, termasuk saat mengisi daya jika levelnya terus turun."
