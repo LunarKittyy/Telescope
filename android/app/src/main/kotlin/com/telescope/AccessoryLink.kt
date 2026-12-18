@@ -55,8 +55,8 @@ object AccessoryLink {
     }
 
     // What to do about an accessory found when the app is opened by hand with the cable in
-    fun reopen(linked: Boolean, ours: Boolean, permitted: Boolean, asked: Boolean): Reopen = when {
-        linked || !ours -> Reopen.NOTHING
+    fun reopen(inMode: Boolean, linked: Boolean, ours: Boolean, permitted: Boolean, asked: Boolean): Reopen = when {
+        !inMode || linked || !ours -> Reopen.NOTHING
         permitted -> Reopen.ATTACH
         asked -> Reopen.NOTHING
         else -> Reopen.ASK
@@ -78,11 +78,17 @@ object AccessoryLink {
             return
         }
         val ours = ours(found.manufacturer, found.model, found.version, BuildConfig.BUILD_TYPE)
-        when (reopen(descriptor != null, ours, usb.hasPermission(found), question.asked)) {
+        when (reopen(inAccessoryMode(app), descriptor != null, ours, usb.hasPermission(found), question.asked)) {
             Reopen.NOTHING -> {}
             Reopen.ATTACH -> attach(app, found)
             Reopen.ASK -> ask(app, usb, found)
         }
+    }
+
+    // Android can go on listing an accessory after the phone has left accessory mode, and opening that one blocks the next switch
+    private fun inAccessoryMode(app: Context): Boolean {
+        val state = ContextCompat.registerReceiver(app, null, IntentFilter("android.hardware.usb.action.USB_STATE"), ContextCompat.RECEIVER_NOT_EXPORTED)
+        return state?.getBooleanExtra("accessory", false) ?: true
     }
 
     // The accessory asked about is gone, and what was said about it with it

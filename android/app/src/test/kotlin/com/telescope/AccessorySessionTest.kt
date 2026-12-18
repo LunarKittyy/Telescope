@@ -266,7 +266,7 @@ class AccessorySessionTest {
     @Test
     fun `a no to the permission question lasts until the accessory is unplugged`() {
         val question = AccessoryLink.Question()
-        fun next() = AccessoryLink.reopen(linked = false, ours = true, permitted = false, asked = question.asked)
+        fun next() = AccessoryLink.reopen(inMode = true, linked = false, ours = true, permitted = false, asked = question.asked)
         question.put()
         assertEquals(AccessoryLink.Reopen.NOTHING, next())
         question.answered(granted = false)
@@ -285,11 +285,13 @@ class AccessorySessionTest {
 
     @Test
     fun `an attached accessory is reopened only when it is ours and nothing has it`() {
-        assertEquals(AccessoryLink.Reopen.ATTACH, AccessoryLink.reopen(linked = false, ours = true, permitted = true, asked = false))
-        assertEquals(AccessoryLink.Reopen.ASK, AccessoryLink.reopen(linked = false, ours = true, permitted = false, asked = false))
-        assertEquals(AccessoryLink.Reopen.NOTHING, AccessoryLink.reopen(linked = false, ours = true, permitted = false, asked = true))
-        assertEquals(AccessoryLink.Reopen.NOTHING, AccessoryLink.reopen(linked = true, ours = true, permitted = true, asked = false))
-        assertEquals(AccessoryLink.Reopen.NOTHING, AccessoryLink.reopen(linked = false, ours = false, permitted = true, asked = false))
+        assertEquals(AccessoryLink.Reopen.ATTACH, AccessoryLink.reopen(inMode = true, linked = false, ours = true, permitted = true, asked = false))
+        assertEquals(AccessoryLink.Reopen.ASK, AccessoryLink.reopen(inMode = true, linked = false, ours = true, permitted = false, asked = false))
+        assertEquals(AccessoryLink.Reopen.NOTHING, AccessoryLink.reopen(inMode = true, linked = false, ours = true, permitted = false, asked = true))
+        assertEquals(AccessoryLink.Reopen.NOTHING, AccessoryLink.reopen(inMode = true, linked = true, ours = true, permitted = true, asked = false))
+        assertEquals(AccessoryLink.Reopen.NOTHING, AccessoryLink.reopen(inMode = true, linked = false, ours = false, permitted = true, asked = false))
+        // Still listed, though the phone has left accessory mode
+        assertEquals(AccessoryLink.Reopen.NOTHING, AccessoryLink.reopen(inMode = false, linked = false, ours = true, permitted = true, asked = false))
     }
 
     @Test
