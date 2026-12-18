@@ -42,7 +42,7 @@ Something here out of date or wrong? [Open an issue](https://github.com/LunarKit
 
 ## Where this comes from {#sources}
 
-Checked on 27 October 2026 against each app's own pages. Prices and tiers change, and their sites have the final word.
+Checked on 27 October 2026 against each app's own pages. Prices and tiers change. Their sites have the final word.
 
 - DroidCam: [droidcam.app](https://droidcam.app/), [Google Play listing](https://play.google.com/store/apps/details?id=com.dev47apps.obsdroidcam)
 - Iriun: [iriun.com](https://iriun.com/), [Google Play listing](https://play.google.com/store/apps/details?id=com.jacksoftw.webcam)

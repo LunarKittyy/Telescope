@@ -2,11 +2,48 @@
 title = "Sound: Telescope"
 description = "Microphone, noise reduction, mic only and VB-Cable settings."
 weight = 9
-template = "moved.html"
 
 [extra]
 nav = "Sound"
 group = "Sources and outputs"
 hint = "The phone's microphone on the computer"
-to = "https://github.com/LunarKittyy/Telescope/blob/master/docs/features/output.md#microphone"
+h1 = "Sound"
+lede = "The phone's microphone, or a browser's, as a microphone on your computer."
+describes = "5.3"
+meta = "Looking for steps? [Your phone as a microphone](@/guides/phone-microphone.md) has them."
+next = ["guides/phone-microphone.md", "reference/monitoring.md", "troubleshooting/sound.md"]
+covers = ["rust/crates/audio/src", "android/app/src/main/kotlin/com/telescope/AudioStream.kt", "android/app/src/main/kotlin/com/telescope/AudioStreamer.kt"]
+checked = "cf78e81a2"
 +++
+
+## Microphone {#microphone}
+
+Linux
+: Telescope creates **Telescope Microphone** through PulseAudio or PipeWire. Most desktops need nothing extra.
+
+Windows
+: Needs the free [VB-Audio Virtual Cable](https://vb-audio.com/Cable/). **Install VB-Cable** on the card downloads and opens its setup. Restart afterwards, pick **CABLE Output** in your apps and switch the mic off and on in Telescope.
+
+Gain
+: From -24 to +12 dB. **Max gain** under Audio in Settings raises the top. The meter turns yellow while the limiter holds peaks down and red when the sound clips. The limiter is on by default.
+
+Auto level
+: Off by default. Evens out quiet and loud speech and stops adjusting while nobody talks.
+
+Noise reduction
+: Off by default. Takes typing, fans and hiss out, on your computer. It helps most with phones that do a poor job of it themselves. Turn off your call app's noise suppression while it's on. It adds about 20 ms of delay.
+
+  {% <fold title="When noise reduction switches in"> %}
+  It takes effect at the next pause in speech. The level meter shows the mic before noise reduction.
+  {% </fold> %}
+
+Mute
+: Sends silence without disconnecting. It's on the card and in the tray menu, and resets when Telescope restarts.
+
+Mic only
+: The camera button under the preview turns the camera off and keeps the mic. Apps see a waiting screen. Press it before starting and the button reads **Start mic only**.
+
+Tray icon
+: A red dot means the camera is live, a mic means the mic is, crossed out when muted.
+
+A webcam's own microphone doesn't go through Telescope. Pick it in your call app.
