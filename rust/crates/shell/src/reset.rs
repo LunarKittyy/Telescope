@@ -32,7 +32,7 @@ pub const KEPT: &[(&str, Keep)] = &[
     ("photos", Keep::Only(&["folder"])),
     ("phototrap", Keep::Only(&["zones", "turn"])),
     ("stargazer", Keep::Only(&["mode", "input", "camera"])),
-    ("onboarding", Keep::Only(&["streamed"])),
+    ("onboarding", Keep::Only(&["streamed", "picked"])),
     ("updates", Keep::Only(&["last_check"])),
 ];
 

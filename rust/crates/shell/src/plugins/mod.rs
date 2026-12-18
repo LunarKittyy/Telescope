@@ -16,7 +16,20 @@ use telescope_core::BusSender;
 pub fn builtins(services: Option<&Services>, bus: &BusSender) -> Vec<Box<dyn Plugin>> {
     let vcam = services.map(|s| {
         let outputs = s.outputs.clone();
-        Arc::new(move || !outputs.slots().is_empty()) as onboarding::VcamCheck
+        Arc::new(move || {
+            let ready = !outputs.slots().is_empty();
+            if ready || !cfg!(target_os = "linux") {
+                return onboarding::VcamState { ready, ..Default::default() };
+            }
+            // Linux: a module that isn't loaded yet counts as ready once installed, unless Secure Boot will refuse it
+            let status = outputs.setup_status();
+            let blocked = !status.secure_boot.is_empty();
+            let installed = status.installed && !blocked;
+            onboarding::VcamState {
+                ready: installed, installed, command: if blocked { status.enrol_command } else { status.install_command },
+                secure_boot: status.secure_boot,
+            }
+        }) as onboarding::VcamCheck
     });
     let installers = services.map(|s| {
         let (outputs, link, usb, apk) = (s.outputs.clone(), s.link.clone(), s.link.clone(), s.link.clone());
