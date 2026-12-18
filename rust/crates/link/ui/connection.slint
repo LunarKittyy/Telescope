@@ -394,6 +394,8 @@ export component ConnectionCard inherits Card {
 
     // The question before the virtual camera's password prompt
     in property <bool> vcam-open;
+    // The same prompt also sets up the USB link, which isn't yet (Linux)
+    in property <bool> vcam-usb;
     property <bool> vcam-persist: true;
     callback vcam-answered(bool, bool);
 
@@ -594,7 +596,11 @@ export component ConnectionCard inherits Card {
             dismissed => { root.vcam-up = false; vcam-popup.close(); root.vcam-answered(false, false); }
             left => { if (root.vcam-going) { root.vcam-going = false; root.vcam-up = false; vcam-popup.close(); } }
             title: @tr("Set up the virtual camera");
-            Note { text: @tr("The virtual camera has to be switched on first, which needs your password."); kind: ""; }
+            Note {
+                text: root.vcam-usb ? @tr("The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once.")
+                    : @tr("The virtual camera has to be switched on first, which needs your password.");
+                kind: "";
+            }
             HorizontalLayout {
                 spacing: Theme.u(4);
                 alignment: start;

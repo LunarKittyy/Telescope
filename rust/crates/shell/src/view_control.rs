@@ -66,7 +66,7 @@ pub struct ViewController {
     auto_on_initial_lens: bool,
     /// Pending Auto-zoom camera switch awaiting confirmation from `/v1/state` (target id, deadline).
     pending_camera: Option<(String, f64)>,
-    /// The lens the phone just switched to itself, until the `CameraSwitched` that announces it has been heard.
+    /// The lens a phone poll just found, whose CameraSwitched that poll emits next and which is no desktop pick.
     phone_lens: Option<String>,
     /// The phone side of each stream the panels moved away from (StreamsBehind).
     behind: HashMap<String, Behind>,
@@ -85,6 +85,16 @@ struct Behind {
     cameras: Vec<Value>,
     family: Option<ZoomFamily>,
     zoom_auto: bool,
+}
+
+/// Marks what these say about the zoom as following a lens flipped on the phone.
+fn by_phone(mut said: Vec<Said>) -> Vec<Said> {
+    for s in &mut said {
+        if let Said::Emit(Event::ViewStatus { status }) = s {
+            status["from_phone"] = Value::Bool(true);
+        }
+    }
+    said
 }
 
 fn with_crop(view: &View, (zoom, pan_x, pan_y): (f64, f64, f64)) -> View {
@@ -353,6 +363,7 @@ impl ViewController {
         self.family = None;
         self.zoom_auto = false;
         self.pending_camera = None;
+        self.phone_lens = None;
         let mut out = Vec::new();
         self.sync(view, now, &mut out);
         out.push(self.lens_boxes(view, false));
@@ -439,6 +450,7 @@ impl ViewController {
         self.pending_camera = None;
         let cameras = state.get("cameras").and_then(Value::as_array);
         let cam = cameras.and_then(|c| c.iter().find(|c| c.get("current") == Some(&Value::Bool(true))));
+        self.phone_lens = cam.and_then(|c| c.get("id")).and_then(Value::as_str).map(str::to_string);
         if let Some(cams) = cameras {
             self.cameras = cams.clone();
             self.family = ZoomFamily::from_cameras(cams, cam);
@@ -447,7 +459,6 @@ impl ViewController {
         self.caps = PhoneZoomCaps::from_camera(cam);
         self.crop_tags = cam.and_then(|c| c.get("cropTags")) == Some(&Value::Bool(true));
         self.preview_crop = cam.and_then(|c| c.get("previewCrop")) == Some(&Value::Bool(true));
-        self.phone_lens = cam.and_then(|c| c.get("id")).and_then(Value::as_str).map(str::to_owned);
         self.sent = None;
         self.reported = None;
         let mut out = telescope_core::control_groups::phone_zoom_of(state).map_or_else(Vec::new, |(zoom, preview)| {
@@ -456,23 +467,33 @@ impl ViewController {
         if out.is_empty() {
             out.push(self.view_status());
         }
-        out
+        by_phone(out)
     }
 
-    /// The camera switched on desktop: move the slider to the new lens's range and keep display zoom where it reaches.
+    /// A phone poll found the phone on this lens, and CameraSwitched for it comes next.
+    pub fn note_phone_lens(&mut self, id: &str) {
+        self.phone_lens = Some(id.to_string());
+    }
+
+    /// The camera switched: move the slider to the new lens's range.
     pub fn camera_switched(&mut self, view: &mut View, cam: &Value, now: f64) -> Vec<Said> {
         let cam_id = cam.get("id").and_then(Value::as_str);
+        // A lens change a phone poll found: the phone's own zoom moved it, so it isn't the person picking this lens.
+        let from_phone = self.phone_lens.take().is_some_and(|id| Some(id.as_str()) == cam_id);
         // Switch originated from our own Auto-zoom Said::Camera: keep zoom_auto and just refresh caps.
         if self.pending_camera.as_ref().is_some_and(|(want, _)| Some(want.as_str()) == cam_id) {
             return self.camera_caps(view, Some(cam), now);
         }
         self.pending_camera = None;
-        // The phone's own switch, already installed by `phone_lens_zoomed`: not a desktop pick, so Auto stays
-        if self.phone_lens.take().is_some_and(|id| Some(id.as_str()) == cam_id) {
-            return self.camera_caps(view, Some(cam), now);
+        let current = self.family.as_ref().is_some_and(|f| Some(f.current_id.as_str()) == cam_id);
+        // Already taken in by phone_lens_zoomed.
+        if from_phone && current {
+            return by_phone(self.camera_caps(view, Some(cam), now));
         }
         // Same lens clicked explicitly on desktop (e.g. picking active ultrawide): drop Auto if it's a physical lens.
-        if self.family.as_ref().is_some_and(|f| Some(f.current_id.as_str()) == cam_id) {
+        if current {
+            // A switch from here starts the phone's lens unzoomed, so it's told the zoom again
+            (self.sent, self.reported) = (None, None);
             let want_auto = self.family.as_ref().is_some_and(|f| f.current_auto);
             let mut out = Vec::new();
             if self.zoom_auto != want_auto {
@@ -480,6 +501,9 @@ impl ViewController {
                 self.sync(view, now, &mut out);
             } else {
                 out = self.camera_caps(view, Some(cam), now);
+                if out.is_empty() {
+                    self.sync(view, now, &mut out);
+                }
             }
             return out;
         }
@@ -490,15 +514,24 @@ impl ViewController {
         if !self.cameras.is_empty() {
             self.family = ZoomFamily::from_cameras(&self.cameras, Some(cam));
         }
-        self.zoom_auto = self.family.as_ref().is_some_and(|f| f.current_auto);
+        // The phone moving onto another lens of the Auto family keeps Auto; a picked lens ends it.
+        let keep_auto = from_phone && old_auto;
+        self.zoom_auto = self.family.as_ref().is_some_and(|f| f.current_auto
+            || (keep_auto && f.main_auto && f.lenses.iter().any(|l| l.id == f.current_id)));
         let new_base = self.zoom_base();
         let same_side = old_facing.is_some() && old_facing.as_deref() == self.family.as_ref().map(|f| f.facing.as_str());
         let mut out = Vec::new();
         let mut adopt = None;
-        if (old_family.is_some() && self.family.is_some() && (old_base - new_base).abs() > 1e-4) || (!same_side && old_facing.is_some()) {
-            let old_display = old_base * view.zoom as f64;
-            let new_local = if same_side { (old_display / new_base).max(1.0) } else { 1.0 };
-            let new_pan = if new_local <= 1.001 || !same_side { (0.0, 0.0) } else { (view.pan_x as f64, view.pan_y as f64) };
+        let picked = cam.get(telescope_core::lens::PICKED) == Some(&Value::Bool(true));
+        if picked || (old_family.is_some() && self.family.is_some() && (old_base - new_base).abs() > 1e-4) || (!same_side && old_facing.is_some()) {
+            // Only the phone's own lens change keeps the framing: a picked lens starts unzoomed, a preset's keeps the preset's zoom
+            let new_local = match (picked, from_phone) {
+                (true, _) => 1.0,
+                (false, false) => view.zoom as f64,
+                (false, true) if same_side => (old_base * view.zoom as f64 / new_base).max(1.0),
+                (false, true) => 1.0,
+            };
+            let new_pan = if new_local <= 1.001 || (from_phone && !same_side) { (0.0, 0.0) } else { (view.pan_x as f64, view.pan_y as f64) };
             let new_view = with_crop(view, (new_local, new_pan.0, new_pan.1));
             self.manual = with_crop(&self.manual, (new_local, new_pan.0, new_pan.1));
             self.sent = None;
@@ -511,6 +544,9 @@ impl ViewController {
             }
             adopt = Some(Event::ViewAdopted { zoom: view.zoom, pan_x: view.pan_x, pan_y: view.pan_y });
         }
+        if !from_phone {
+            (self.sent, self.reported) = (None, None);
+        }
         // Emit ViewStatus (new zoom_base) BEFORE ViewAdopted so Transforms converts the adopted local crop with the new base.
         let caps_out = self.camera_caps(view, Some(cam), now);
         if caps_out.is_empty() && (self.family != old_family || self.zoom_auto != old_auto || adopt.is_some()) {
@@ -521,7 +557,7 @@ impl ViewController {
         if let Some(ev) = adopt {
             out.push(Said::Emit(ev));
         }
-        out
+        if from_phone { by_phone(out) } else { out }
     }
 
     pub fn camera_caps(&mut self, view: &View, cam: Option<&Value>, now: f64) -> Vec<Said> {
@@ -623,6 +659,7 @@ impl ViewController {
             zoom_min: self.zoom_min(),
             zoom_auto: streaming && self.zoom_auto,
             zoom_stops: self.zoom_stops(),
+            from_phone: false,
         };
         Said::Emit(Event::ViewStatus { status: serde_json::to_value(status).unwrap_or(Value::Null) })
     }
@@ -696,6 +733,23 @@ mod tests {
 
     fn change(zoom: Option<f32>, pan_x: Option<f32>, flip_h: Option<bool>) -> ViewChange {
         ViewChange { zoom, pan_x, flip_h, ..Default::default() }
+    }
+
+    #[test]
+    fn a_lens_switched_from_here_has_its_zoom_told_again() {
+        let cams = |current: &str| {
+            let lens = |id: &str| json!({"id": id, "current": id == current, "facing": "back", "focalMm": 26, "zoomRatioMax": 10.0, "cropZoomMax": 4.0, "freeformCrop": true});
+            json!({"cameras": [lens("0"), lens("2")]})
+        };
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "phone", 1, 0.0);
+        vc.phone_state(&view, &cams("0"), 0.0);
+        let change = ViewChange { zoom: Some(2.0), ..Default::default() };
+        assert!(!sent(&vc.set_view(&mut view, &change, 0.0)).is_empty());
+        // The other lens at the same focal length, then the same one again
+        for _ in 0..2 {
+            assert_eq!(sent(&vc.camera_switched(&mut view, &cams("2")["cameras"][1], 0.0)).len(), 1);
+        }
     }
 
     #[test]
@@ -1305,6 +1359,19 @@ mod tests {
     }
 
     #[test]
+    fn auto_zoom_stays_on_when_a_poll_sees_the_lens_before_the_zoom() {
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "p1", 1, 0.0);
+        vc.phone_state(&view, &auto_and_wide("0"), 0.0);
+        let state = auto_and_wide("4");
+        // The phone switched lens and hadn't sent its zoom yet when the poll read it
+        vc.note_phone_lens("4");
+        vc.camera_switched(&mut view, &state["cameras"][1], 1.0);
+        assert!(vc.zoom_auto);
+        assert!((vc.zoom_base() - 16.0 / 24.0).abs() < 1e-3);
+    }
+
+    #[test]
     fn phone_lens_crossing_reports_the_new_scale_before_the_adopted_crop() {
         let (mut vc, mut view) = (ViewController::new(), View::default());
         vc.stream_start(&view, "p1", 1, 0.0);
@@ -1381,11 +1448,27 @@ mod tests {
         assert!(said.iter().any(|s| matches!(s, Said::Camera(id) if id == "0")), "{said:?}");
         assert!((view.zoom - 2.0).abs() < 1e-3);
         // Picking physical tele (91mm = 3.79x) starts at local 1.0x instead of stacking 2.0 * 3.79
-        let tele = cams[2].clone();
+        let mut tele = cams[2].clone();
+        tele["picked"] = json!(true);
         let said = vc.camera_switched(&mut view, &tele, 3.0);
         assert!(!vc.zoom_auto);
         assert!((vc.zoom_min() - 91.0 / 24.0).abs() < 1e-3);
         assert!((view.zoom - 1.0).abs() < 1e-3, "zoom must not stack onto picked tele: {}", view.zoom);
         assert!(said.iter().any(|s| matches!(s, Said::Emit(Event::ViewAdopted { .. }))));
+    }
+
+    #[test]
+    fn a_presets_lens_keeps_the_presets_zoom() {
+        let cams = json!([
+            {"id": "0", "facing": "back", "focalMm": 26, "current": false, "zoomRatioMax": 8.0, "cropZoomMax": 4.0, "freeformCrop": true},
+            {"id": "4", "facing": "back", "focalMm": 51, "current": true, "zoomRatioMax": 8.0, "cropZoomMax": 4.0, "freeformCrop": true},
+        ]);
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "p1", 1, 0.0);
+        vc.phone_state(&view, &json!({"cameras": cams}), 0.0);
+        vc.set_view(&mut view, &change(Some(2.0), None, None), 0.5);
+        let said = vc.camera_switched(&mut view, &cams[0], 1.0);
+        assert_eq!((view.zoom, vc.shown(&view).zoom), (2.0, 1.0), "{said:?}");
+        assert_eq!(sent(&said).last(), Some(&PhoneZoom { ratio: 1.0, crop: 2.0, x: 0.5, y: 0.5 }));
     }
 }

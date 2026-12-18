@@ -220,6 +220,8 @@ pub trait Link: Send + Sync {
     }
     /// Stores a ready recovery result after the stream flow accepts its session and generation.
     fn accept_recovery(&self, _source_id: Option<&str>, _res: &Resolution) {}
+    /// The phone's camera didn't turn back on: the Connection card says why until it is turned on again.
+    fn camera_failed(&self, _phone_id: &str, _why: &str) {}
     /// Stores a checked version only while the phone still has the same pairing.
     fn accept_phone_version(&self, _phone: &PairedPhone, _version: &str) {}
     /// Moves the running stream onto a route recovery_check found; the new video URL, or None. Blocking.
@@ -383,8 +385,9 @@ pub trait PhoneControl: Send + Sync {
     fn close(&self);
     fn closed(&self) -> bool;
     /// The window took in a /v1/state: from then on a control carries the revisions it shows. A group the phone changed since the last one
-    /// loses what waited to go out for it, and what is sent again for it becomes what the phone shows.
-    fn note_state(&self, _state: &Value) {}
+    /// loses what waited to go out for it, and what is sent again for it becomes what the phone shows. A lens and zoom read
+    /// before the computer's last lens or zoom command are taken out of the state first (control_groups::CommandOrder).
+    fn note_state(&self, _state: &mut Value) {}
     /// Watches the phone's changes once per client, reporting full states and control refusals (see control_groups::REFUSED).
     fn watch_changes(&self, _on_change: Box<dyn Fn(Value) + Send + Sync>) {}
 }

@@ -1,0 +1,145 @@
+name: LensLink fake phone
+
+# Telescope's LensLink receiver against the LensLink project's own test phone (tools/fake-phone.py), fetched at a pinned commit
+# (rust/crates/streams/tests/lenslink/fetch.py). The daily run uses their newest main instead and opens an issue when the test phone or
+# the protocol document changed, or the test fails.
+on:
+  pull_request:
+    paths:
+      - 'rust/crates/streams/**'
+      - '.github/workflows/lenslink.yml'
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_BUILD_WARNINGS: deny
+  UPSTREAM: MyNamesEMurray/LensLink
+
+jobs:
+  pinned:
+    name: fake phone (pinned)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: lenslink-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v7
+
+      # FFmpeg's headers for the decoder (bindgen needs clang to read them) and fontconfig for Slint's text
+      - name: Install system libraries
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends clang pkg-config libavcodec-dev libavformat-dev \
+            libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev libfontconfig1-dev libxkbcommon-dev
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          shared-key: lenslink
+          key: ${{ hashFiles('rust/Cargo.toml') }}
+
+      - name: Fetch the fake phone at the pinned commit
+        run: python3 crates/streams/tests/lenslink/fetch.py target/lenslink-upstream
+
+      - name: Test
+        run: cargo test -p telescope-streams --locked -- --ignored fake_phone
+
+  # Their newest main. A red run here, or a changed protocol document, means the receiver needs a look.
+  upstream:
+    name: fake phone (their newest main)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # The issue is the only thing this job writes
+    permissions:
+      issues: write
+    defaults:
+      run:
+        working-directory: rust
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: What changed since the pinned commit
+        id: diff
+        working-directory: .
+        run: |
+          pinned=$(python3 rust/crates/streams/tests/lenslink/fetch.py --print-commit)
+          latest=$(gh api "repos/$UPSTREAM/commits/main" --jq .sha)
+          gh api "repos/$UPSTREAM/compare/$pinned...$latest" --jq '.files[].filename' \
+            | grep -E '^(docs/PROTOCOL\.md|tools/fake-phone\.py|tools/testdata/)' > "$RUNNER_TEMP/changed.txt" || true
+          cat "$RUNNER_TEMP/changed.txt"
+          echo "pinned=$pinned" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "changed=$([ -s "$RUNNER_TEMP/changed.txt" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Install system libraries
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends clang pkg-config libavcodec-dev libavformat-dev \
+            libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev libfontconfig1-dev libxkbcommon-dev
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          shared-key: lenslink
+          key: ${{ hashFiles('rust/Cargo.toml') }}
+
+      - name: Fetch their newest main
+        run: python3 crates/streams/tests/lenslink/fetch.py target/lenslink-upstream --ref ${{ steps.diff.outputs.latest }}
+
+      - name: Test
+        id: test
+        continue-on-error: true
+        run: cargo test -p telescope-streams --locked -- --ignored fake_phone
+
+      - name: Open or update the issue
+        if: steps.diff.outputs.changed == 'true' || steps.test.outcome == 'failure'
+        working-directory: .
+        env:
+          PINNED: ${{ steps.diff.outputs.pinned }}
+          LATEST: ${{ steps.diff.outputs.latest }}
+          TEST: ${{ steps.test.outcome }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="LensLink changed upstream"
+          body="$RUNNER_TEMP/body.md"
+          {
+            echo "LensLink's test phone or protocol document is not what Telescope's receiver was checked against, or the check failed."
+            echo
+            echo "- Pinned commit: [\`${PINNED:0:12}\`](https://github.com/$UPSTREAM/commit/$PINNED)"
+            echo "- Their newest main: [\`${LATEST:0:12}\`](https://github.com/$UPSTREAM/commit/$LATEST)"
+            echo "- Changes: https://github.com/$UPSTREAM/compare/$PINNED...$LATEST"
+            echo "- Test against their newest main: $TEST ([run]($RUN))"
+            echo
+            if [ -s "$RUNNER_TEMP/changed.txt" ]; then
+              echo "Files that changed:"
+              echo
+              sed 's/^/- `/; s/$/`/' "$RUNNER_TEMP/changed.txt"
+              echo
+            fi
+            echo "Read the diff, change the receiver if it needs it, then move the pinned commit and the SHA-256 values in \`rust/crates/streams/tests/lenslink/fetch.py\`."
+          } > "$body"
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,title \
+            --jq "map(select(.title == \"$title\"))[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$body"
+          fi
+
+      - name: A failed test fails the run
+        if: steps.test.outcome == 'failure'
+        run: exit 1

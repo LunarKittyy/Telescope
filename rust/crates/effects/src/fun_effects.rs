@@ -1,6 +1,6 @@
 //! The Fun pack's picture effects: plain structs over RGB pictures. An effect keeps what it needs between frames (a
 //! trail, a few frames back) and is called as effect.run(frame, look) -> picture, with look the frozen settings. A new one starts
-//! afresh. Game Boy is a shader instead (game_boy.wgsl) and never comes through here.
+//! afresh. Game Boy, CRT, VHS and ASCII also have a shader (game_boy.wgsl, crt.wgsl, vhs.wgsl, ascii.wgsl) that does the same on the graphics card.
 
 use crate::cpu::Rgb;
 use crate::cv_draw::{plain_scale_from_height, plain_text_width, Canvas};
@@ -23,8 +23,8 @@ const ASCII_RAMP: &str = " .:-=+*#%@";
 pub const EDGES: [&str; 2] = ["clones", "cloak"];
 /// The effects that use the empty room.
 pub const PLATE: [&str; 3] = ["clones", "cloak", "stick"];
-/// Every effect that works the picture over here (the others are datamosh, which changes packets, and Game Boy, a shader).
-pub const EFFECTS: [&str; 9] = ["clones", "cloak", "light", "slit", "stick", "webcam", "vhs", "crt", "ascii"];
+/// Every effect that works the picture over here (the other is datamosh, which changes packets).
+pub const EFFECTS: [&str; 10] = ["clones", "cloak", "light", "slit", "stick", "webcam", "vhs", "crt", "ascii", "game_boy"];
 
 /// What the effects need, frozen (swapped whole from the card).
 #[derive(Clone)]
@@ -149,6 +149,7 @@ pub enum Effect {
     Vhs(Vhs),
     Crt(Option<Crt>),
     Ascii(Option<AsciiGlyphs>),
+    GameBoy,
 }
 
 impl Effect {
@@ -163,6 +164,7 @@ impl Effect {
             "vhs" => Effect::Vhs(Vhs::new()),
             "crt" => Effect::Crt(None),
             "ascii" => Effect::Ascii(None),
+            "game_boy" => Effect::GameBoy,
             _ => return None,
         })
     }
@@ -221,6 +223,7 @@ impl Effect {
                 c.as_ref().unwrap().run(frame)
             }
             Effect::Ascii(glyphs) => ascii(frame, glyphs),
+            Effect::GameBoy => game_boy(frame),
         }
     }
 }
@@ -732,21 +735,27 @@ fn squeeze(plane: &[f32], w: usize, h: usize, q: &[f32]) -> Vec<f32> {
 
 // ── VHS ────────────────────────────────────────────────────────────────
 
-/// Smeared colour shifted to the side, soft picture, noise and a tracking band that rolls up the screen.
+/// Smeared colour shifted to the side, soft picture, noise and a tracking band that rolls up the screen. The noise is a hash of the
+/// seed, the frame's number and the line, which vhs.wgsl works out the same way, so the card and the CPU draw one picture.
 pub struct Vhs {
-    t: usize,
-    noise: Noise,
+    pub(crate) t: u32,
+    pub(crate) seed: u32,
 }
 
 impl Vhs {
     pub fn new() -> Vhs {
-        Vhs { t: 0, noise: Noise::new() }
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+        Vhs::seeded((nanos ^ (nanos >> 32)) as u32)
+    }
+
+    pub fn seeded(seed: u32) -> Vhs {
+        Vhs { t: 0, seed }
     }
 
     pub fn run(&mut self, frame: &Rgb) -> Rgb {
-        self.t += 1;
+        self.t = self.t.wrapping_add(1);
         let (w, h) = (frame.w, frame.h);
-        let (sw, sh) = ((w / 3).max(1), (h / 2).max(1));
+        let (sw, sh) = vhs_small(w, h);
         let small = frame.area(sw, sh);
         let (mut y, mut cr, mut cb) = (Gray::scratch(sw, sh), Gray::scratch(sw, sh), Gray::scratch(sw, sh));
         to_ycc(&small.data, &mut y.data, &mut cr.data, &mut cb.data);
@@ -766,8 +775,8 @@ impl Vhs {
         if w == 0 || h == 0 || data.len() < w * h + 2 * cw * ch {
             return false;
         }
-        self.t += 1;
-        let (sw, sh) = ((w / 3).max(1), (h / 2).max(1));
+        self.t = self.t.wrapping_add(1);
+        let (sw, sh) = vhs_small(w, h);
         let (luma, chroma) = data.split_at_mut(w * h);
         let mut y = Gray { w: sw, h: sh, data: resize_area(luma, w, h, 1, sw, sh) }.box_blur(3, 1);
         // video's luma has 219 levels between black and white
@@ -786,8 +795,8 @@ impl Vhs {
     /// Each line a little off, and the tracking band. `range` is the levels between black and white in this luma.
     fn roughen(&mut self, y: &mut Gray, range: i32) {
         let (sw, sh) = (y.w, y.h);
-        for line in y.data.chunks_exact_mut(sw) {
-            let n = self.noise.between(-12, 12);
+        for (row, line) in y.data.chunks_exact_mut(sw).enumerate() {
+            let n = hashed_between(self.seed, self.t, row as u32, -12, 12);
             let by = ((n.unsigned_abs() as i32 * range + 127) / 255) as u8;
             if n < 0 {
                 line.iter_mut().for_each(|v| *v = v.saturating_sub(by));
@@ -795,15 +804,31 @@ impl Vhs {
                 line.iter_mut().for_each(|v| *v = v.saturating_add(by));
             }
         }
-        let band = ((sh as i64 - ((self.t * 3) % (sh + 40)) as i64).rem_euclid(sh as i64)) as usize;
+        let band = (sh as i64 - (self.t.wrapping_mul(3) % (sh as u32 + 40)) as i64).rem_euclid(sh as i64) as usize;
         let (lo, hi) = (band.saturating_sub(6), (band + 6).min(sh));
-        let slide = self.noise.between(-8, 8);
+        let slide = hashed_between(self.seed, self.t, u32::MAX, -8, 8);
         let bright = ((40 * range + 127) / 255) as u8;
         for line in y.data.chunks_exact_mut(sw).take(hi).skip(lo) {
             line.rotate_right(slide.rem_euclid(sw as i32) as usize);
             line.iter_mut().for_each(|v| *v = v.saturating_add(bright));
         }
     }
+}
+
+/// The size VHS works at: a third of the width and half the height.
+pub(crate) fn vhs_small(w: usize, h: usize) -> (usize, usize) {
+    ((w / 3).max(1), (h / 2).max(1))
+}
+
+fn pcg(v: u32) -> u32 {
+    let s = v.wrapping_mul(747_796_405).wrapping_add(2_891_336_453);
+    let w = ((s >> ((s >> 28) + 4)) ^ s).wrapping_mul(277_803_737);
+    (w >> 22) ^ w
+}
+
+/// A whole number in lo..=hi from the seed, the frame's number and a line (or u32::MAX for the frame's own), the way vhs.wgsl does.
+pub(crate) fn hashed_between(seed: u32, t: u32, k: u32, lo: i32, hi: i32) -> i32 {
+    lo + (pcg(pcg(pcg(seed) ^ t) ^ k) % (hi - lo + 1) as u32) as i32
 }
 
 avx2_too! {
@@ -1043,6 +1068,12 @@ fn ascii_cells(w: usize, h: usize) -> (usize, usize, usize, usize) {
     (cw, ch, w / cw, h / ch)
 }
 
+/// The size of one character's cell at w x h.
+pub(crate) fn ascii_cell(w: usize, h: usize) -> (usize, usize) {
+    let (cw, ch, _, _) = ascii_cells(w, h);
+    (cw, ch)
+}
+
 /// The picture in characters, green on black, about 150 across.
 fn ascii(frame: &Rgb, held: &mut Option<AsciiGlyphs>) -> Rgb {
     let (w, h) = (frame.w, frame.h);
@@ -1063,6 +1094,26 @@ pub fn ascii_from_luma(luma: &[u8], w: usize, h: usize, held: &mut Option<AsciiG
     let small = shrink_plane(&luma[..w * h], w, h, cols, rows);
     let levels: Vec<u8> = small.iter().map(|&y| ((y.saturating_sub(16) as u32 * 255 + 109) / 219).min(255) as u8).collect();
     ascii_drawn(&levels, w, h, held)
+}
+
+/// What ascii.wgsl needs for a frame of w x h: how many times the picture is halved on the way to one pixel a cell (as Rgb::shrink does it,
+/// at most the shader's five), and the cells across and down.
+pub(crate) fn ascii_card(w: usize, h: usize) -> (usize, usize, usize) {
+    let (_, _, cols, rows) = ascii_cells(w, h);
+    let (mut halvings, mut iw, mut ih) = (0, w, h);
+    while halvings < 5 && cols > 0 && rows > 0 && iw >= 2 * cols && ih >= 2 * rows {
+        (iw, ih) = (iw / 2, ih / 2);
+        halvings += 1;
+    }
+    (halvings, cols, rows)
+}
+
+/// The ramp's characters for a frame of w x h one above the other as an RGBA picture, with the cell's size: what ascii.wgsl draws from.
+pub(crate) fn ascii_atlas(w: usize, h: usize) -> ((usize, usize), Frame) {
+    let (cw, ch, _, _) = ascii_cells(w, h);
+    let glyphs = AsciiGlyphs::new(cw, ch);
+    let data = glyphs.coloured.as_chunks::<3>().0.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect();
+    ((cw, ch), Frame::new(cw as u32, (ch * ASCII_RAMP.len()) as u32, PixelFormat::Rgba, data))
 }
 
 /// The characters for cols x rows brightness levels, drawn a row of each cell at a time.
@@ -1089,6 +1140,38 @@ fn ascii_drawn(levels: &[u8], w: usize, h: usize, held: &mut Option<AsciiGlyphs>
             }
         }
     });
+    out
+}
+
+// ── Game Boy ───────────────────────────────────────────────────────────
+
+const GAME_BOY_LINES: usize = 144;
+const BAYER: [f32; 16] = [0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0];
+const GAME_BOY_SHADES: [[u8; 3]; 4] = [[15, 56, 15], [48, 98, 48], [139, 172, 15], [155, 188, 15]];
+
+/// The picture shrunk to 144 lines by area, turned to grey, dithered with a 4 x 4 Bayer pattern into four shades of green and scaled
+/// back up by nearest neighbour. game_boy.wgsl does the same on the card.
+fn game_boy(frame: &Rgb) -> Rgb {
+    let (w, h) = (frame.w, frame.h);
+    let sw = ((w as f32 * GAME_BOY_LINES as f32 / h as f32).round_ties_even().max(1.0)) as usize;
+    let grey = frame.area(sw, GAME_BOY_LINES).gray();
+    let shade: Vec<[u8; 3]> = grey
+        .data
+        .iter()
+        .enumerate()
+        .map(|(i, &g)| {
+            let (x, y) = (i % sw, i / sw);
+            let threshold = BAYER[(y % 4) * 4 + x % 4] / 16.0 - 0.5;
+            GAME_BOY_SHADES[(g as f32 / 255.0 * 3.0 + threshold + 0.5).clamp(0.0, 3.0).floor() as usize]
+        })
+        .collect();
+    let mut out = Rgb::scratch(w, h);
+    for (y, line) in out.data.chunks_exact_mut(w * 3).enumerate() {
+        let row = &shade[y * GAME_BOY_LINES / h * sw..][..sw];
+        for (x, pixel) in line.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+            *pixel = row[x * sw / w];
+        }
+    }
     out
 }
 

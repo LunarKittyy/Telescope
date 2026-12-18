@@ -40,6 +40,96 @@ pub fn origin_of<'a>(state: &'a Value, group: &str) -> Option<&'a str> {
     state.get("origin")?.get(group)?.as_str()
 }
 
+/// Lens and zoom commands to a phone carry this client's session and a rising number, and its state echoes the pair of the last
+/// one it applied (`applied_session`, `applied_seq`). A state that doesn't echo the last one sent was read before it, so its
+/// lens and zoom are old news. An older app echoes nothing and every state of it counts.
+#[derive(Default)]
+pub struct CommandOrder {
+    /// Random per client, so another computer's numbers are never taken for this one's.
+    session: String,
+    sent: u64,
+    /// The last one the phone answered.
+    acked: u64,
+    /// The lens as last picked here or shown by a state that counts.
+    lens: Option<String>,
+    /// The lens and zoom revisions of the last state that counted.
+    revs: [u64; 2],
+}
+
+impl CommandOrder {
+    pub fn new(session: String) -> CommandOrder {
+        CommandOrder { session, ..CommandOrder::default() }
+    }
+
+    pub fn session(&self) -> &str {
+        &self.session
+    }
+
+    /// Whether this is the lens the phone is on, or on its way to.
+    pub fn is_on(&self, id: &str) -> bool {
+        self.lens.as_deref() == Some(id)
+    }
+
+    /// The command numbered `seq` is queued, with the lens it picks if it is a lens switch. True when that is another lens than the one known.
+    pub fn sent(&mut self, seq: u64, lens: Option<&str>) -> bool {
+        self.sent = seq;
+        let Some(id) = lens.filter(|id| self.lens.as_deref() != Some(*id)) else { return false };
+        self.lens = Some(id.to_string());
+        true
+    }
+
+    /// The phone took the command numbered `seq`.
+    pub fn delivered(&mut self, seq: u64) {
+        self.acked = seq;
+    }
+
+    /// The command numbered `seq` never got there, or was turned down: no state has to echo it.
+    pub fn gave_up(&mut self, seq: u64) {
+        // Whichever lens it was meant for, the next pick goes out
+        self.lens = None;
+        if self.sent == seq {
+            self.sent = self.acked;
+        }
+    }
+
+    /// Takes the lens and zoom of a state read before the last command out of it: they stay as the last state that counted had them.
+    pub fn screen(&mut self, state: &mut Value) {
+        if let Some(applied) = state.get("applied_seq").and_then(Value::as_u64) {
+            let ours = state.get("applied_session").and_then(Value::as_str) == Some(self.session.as_str());
+            if self.sent > if ours { applied } else { 0 } {
+                return self.take_out(state);
+            }
+        }
+        let current = state.get("cameras").and_then(Value::as_array)
+            .and_then(|c| c.iter().find(|c| c.get("current") == Some(&Value::Bool(true))))
+            .and_then(|c| c.get("id")).and_then(Value::as_str);
+        if let Some(id) = current {
+            self.lens = Some(id.to_string());
+        }
+        let revs = revs_of(state);
+        self.revs = ["lens", "zoom"].map(|group| revs.get(group).copied().unwrap_or(0));
+    }
+
+    fn take_out(&self, state: &mut Value) {
+        for (group, rev) in ["lens", "zoom"].into_iter().zip(self.revs) {
+            if state.get("revs").and_then(|r| r.get(group)).is_some() {
+                state["revs"][group] = rev.into();
+            }
+            if origin_of(state, group).is_some() {
+                state["origin"][group] = "computer".into();
+            }
+        }
+        let Some(lens) = self.lens.as_deref() else { return };
+        let Some(cameras) = state.get_mut("cameras").and_then(Value::as_array_mut) else { return };
+        if cameras.iter().any(|c| c.get("id").and_then(Value::as_str) == Some(lens)) {
+            for camera in cameras.iter_mut().filter_map(Value::as_object_mut) {
+                let current = camera.get("id").and_then(Value::as_str) == Some(lens);
+                camera.insert("current".into(), current.into());
+            }
+        }
+    }
+}
+
 /// The groups whose revision rose since `before` with the phone as the last to change them, in GROUPS' order.
 pub fn phone_moved(before: &Revs, state: &Value) -> Vec<&'static str> {
     let now = revs_of(state);
@@ -78,6 +168,41 @@ pub fn refresh_live(kept: &mut Option<Value>, polled: &Value) {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_state_from_before_the_last_command_keeps_its_lens_and_zoom_to_itself() {
+        let state = |lens: &str, rev: u64, applied: Option<u64>| {
+            let mut s = json!({"cameras": [{"id": "0", "current": lens == "0"}, {"id": "2", "current": lens == "2"}],
+                               "revs": {"lens": rev, "zoom": rev}, "origin": {"lens": "phone", "zoom": "phone"}});
+            if let Some(applied) = applied {
+                s["applied_seq"] = applied.into();
+                s["applied_session"] = "me".into();
+            }
+            s
+        };
+        let screened = |order: &mut CommandOrder, mut s: Value| {
+            let was = s.clone();
+            order.screen(&mut s);
+            s != was
+        };
+        let mut order = CommandOrder::new("me".into());
+        assert!(!screened(&mut order, state("0", 0, Some(0))));
+        assert!(order.sent(5, Some("2")));
+        assert!(!order.sent(6, Some("2")), "the lens it is going to anyway");
+        assert!(screened(&mut order, state("0", 1, Some(5))), "one command short");
+        let mut theirs = state("0", 1, Some(100));
+        theirs["applied_session"] = "them".into();
+        assert!(screened(&mut order, theirs), "another computer's number");
+        assert!(!screened(&mut order, state("2", 2, Some(6))));
+        assert!(!screened(&mut order, state("0", 3, Some(6))), "switched on the phone since");
+        order.delivered(6);
+        order.sent(7, None);
+        order.gave_up(7);
+        assert!(!screened(&mut order, state("0", 4, Some(6))), "it never got there");
+        assert!(screened(&mut order, state("2", 5, Some(5))), "the one that did still counts");
+        order.sent(9, None);
+        assert!(!screened(&mut order, state("0", 0, None)), "an older app");
+    }
 
     #[test]
     fn only_a_phone_change_that_raised_a_revision_counts() {
