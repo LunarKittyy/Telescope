@@ -48,6 +48,10 @@ tar -xf "$downloads/ffmpeg-$FFMPEG_VERSION.tar.xz" -C "$work"
 tar -xf "$downloads/nv-codec-headers-$NVCODEC_VERSION.tar.gz" -C "$work"
 fetch "https://github.com/Haivision/srt/archive/refs/tags/v$SRT_VERSION.tar.gz" "srt-v$SRT_VERSION.tar.gz" "$SRT_SHA256"
 tar -xf "$downloads/srt-v$SRT_VERSION.tar.gz" -C "$work"
+# libsrt's destructor on Windows can leave the process hanging at exit after a stream (its own comment there says so), so it returns at once
+srt_api="$work/srt-$SRT_VERSION/srtcore/api.cpp"
+sed -i '/^srt::CUDTUnited::~CUDTUnited()/,/^{/ s/^{/{\n#ifdef _WIN32\n    return;\n#endif/' "$srt_api"
+grep -A2 -m1 -x '{' <(sed -n '/^srt::CUDTUnited::~CUDTUnited()/,$p' "$srt_api") | grep -q 'return;' || { echo "the libsrt exit patch no longer applies" >&2; exit 1; }
 
 # NVDEC's headers only: the driver's library is opened at run time, so nothing links against it
 make -C "$work/nv-codec-headers-n$NVCODEC_VERSION" PREFIX="$work/nv" install >/dev/null
@@ -118,7 +122,7 @@ cp COPYING.LGPLv2.1 "$out/"
 cp "$work/srt-$SRT_VERSION/LICENSE" "$out/LICENSE.srt-MPL-2.0"
 {
     echo "FFmpeg $FFMPEG_VERSION, https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz (sha256 $FFMPEG_SHA256)"
-    echo "libsrt $SRT_VERSION built into libavformat, without encryption, https://github.com/Haivision/srt/archive/refs/tags/v$SRT_VERSION.tar.gz (sha256 $SRT_SHA256)"
+    echo "libsrt $SRT_VERSION built into libavformat, without encryption and with the Windows exit change in build_ffmpeg.sh, https://github.com/Haivision/srt/archive/refs/tags/v$SRT_VERSION.tar.gz (sha256 $SRT_SHA256)"
     echo "Configured with: ${flags[*]}"
 } > "$out/BUILD.txt"
 rm -rf "$work"

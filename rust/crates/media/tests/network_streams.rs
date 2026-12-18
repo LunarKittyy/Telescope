@@ -307,6 +307,7 @@ fn an_rtsp_server_that_hangs_up_ends_the_feed() {
 }
 
 #[test]
+#[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
 fn srt_is_listened_for_and_stops_cleanly() {
     let Some(encoder) = sender_ready("srt") else { return };
     let port = free_udp_port();
@@ -468,6 +469,7 @@ fn a_silent_rtmp_connection_does_not_keep_the_real_sender_out() {
 }
 
 #[test]
+#[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
 fn stray_srt_datagrams_do_not_keep_the_real_sender_out() {
     let Some(encoder) = sender_ready("srt") else { return };
     let port = free_udp_port();
