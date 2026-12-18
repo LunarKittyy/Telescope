@@ -1,0 +1,136 @@
++++
+title = "Camera and quality settings: Telescope"
+description = "Every camera, picture and quality setting in Telescope: lenses, exposure, focus, zoom, presets, resolution, formats and bandwidth."
+weight = 1
+
+[extra]
+nav = "Camera and quality"
+group = "Picture"
+hint = "Lenses, exposure, resolution and quality"
+h1 = "Camera and quality"
+lede = "Every setting for the lens, the exposure, the shape of the picture and how much bandwidth it uses."
+describes = "5.3"
+meta = "Looking for steps? [Look better on calls](@/guides/look-better-on-calls.md) and [the setup guide](@/guides/phone-webcam-linux.md) have them."
+next = ["guides/look-better-on-calls.md", "troubleshooting/lag-and-low-fps.md", "reference/phone-controls.md"]
+covers = ["docs/features/camera.md"]
+checked = "5145677a5"
++++
+
+## Camera control {#camera-control}
+
+These are under **Camera** on the right of the window. Anything the current lens can't do is greyed out. Hover **Full manual control** or **Limited manual control** to see what it can do, or read [why lenses and controls go missing](@/troubleshooting/missing-lenses-and-controls.md).
+
+Lens
+: Switches between the phone's real wide, main and telephoto lenses. On **Auto** the phone picks the lens as you zoom.
+
+ISO and shutter
+: Set with a slider or by typing a value. The range follows the lens. Switching Exposure to **Manual** starts from the current exposure and the picture doesn't jump.
+
+  {% <fold title="Lenses without manual exposure"> %}
+  **Hold** freezes the automatic exposure where the lens can lock it. Telescope also falls back to Hold if the camera can't settle.
+  {% </fold> %}
+
+Brightness
+: Makes the automatic exposure brighter or darker, usually up to 8 EV either way. Only on while Exposure is on **Auto**.
+
+White balance
+: 2000 to 10000 K, with a green to magenta tint. **Manual** starts from the current white balance.
+
+Focus
+: **Auto**, **Tap a point** (click the picture to focus and measure the light there) or **Manual**.
+
+  {% <fold title="What the focus numbers mean"> %}
+  They're the phone's own focus numbers rather than metres, since few phones report real distances. ∞ is far away and bigger numbers are nearer. The same number means the same focus everywhere in the app.
+  {% </fold> %}
+
+Low light
+: Lets the automatic exposure slow the camera down, usually to 10 fps at the lowest, to catch more light in each frame.
+
+Torch
+: Turns on the flash as a light, on lenses that have one.
+
+  {% <upcoming version="5.4.0"> %}
+  The torch stays switched on when you change lens and lights up whenever the lens has a flash.
+  {% </upcoming> %}
+
+More
+: Stabilisation, noise reduction, sharpening and black level lock, on lenses that have them.
+
+## Transforms {#stream-transforms}
+
+These change the picture without restarting the camera. Double-click a slider to reset it.
+
+Mirror and rotate
+: Flip the picture either way or turn it in steps of 90°. **Auto-rotate** follows [how you hold the phone](@/reference/phone-controls.md#auto-rotate).
+
+Zoom and pan
+: `1x` is the main lens. Scroll over the picture to zoom and drag to pan. Dots on the slider mark where a longer lens takes over.
+
+  {% <fold title="Why zooming in can get sharper"> %}
+  Telescope crops from the full sensor first and moves to the telephoto lens once your framing fits inside it. Past that lens it crops on the computer.
+
+  **Max zoom** under Video in Settings raises the end of the slider, up to 30x.
+  {% </fold> %}
+
+Width and height
+: Stretch or squash the picture from 50% to 200%.
+
+Lens correction
+: Straightens the curved lines of a wide lens and stops faces near the edge from looking stretched. 0% leaves the picture as it is.
+
+## Presets {#presets}
+
+The **Presets** button saves your camera, output and transform settings under a name, along with the picture effects that are on. Each phone has its own presets and each preset can have a [keyboard shortcut](@/reference/desktop-app.md#keyboard-shortcuts).
+
+{% <fold title="What a preset leaves out"> %}
+Layouts you saved for several cameras in one picture aren't part of it. When the Save box asks, pick **Bring this layout** to have the preset restore the current layout, or **Leave the layout** to not touch it.
+
+A preset only changes the source it was saved for. For a webcam it has the size, frame rate and picture settings.
+{% </fold> %}
+
+## Resolution and frame rate {#resolution-and-fps}
+
+Resolution
+: The list shows what the current lens supports.
+
+FPS
+: 15 to 60, for the phone and the virtual camera together. Some phones offer 60 and still give other apps 30.
+
+Canvas size
+: The size of the picture other apps get, under Video in Settings. 720p, 1080p, 4K, portrait, 4:3 or your own.
+
+  {% <fold title="Changing it on Linux"> %}
+  It reloads the driver and asks for your password once. Close OBS first. If the driver can't be reloaded the size stays as it was.
+  {% </fold> %}
+
+## Format and bandwidth {#format-and-bandwidth}
+
+Leave this on **Light** unless you have a reason to change it.
+
+| Format | Good for | Needs |
+|---|---|---|
+| **Light** | Most things. It's H.264 and the default | About 8 Mbps at 1080p and 30 fps, fine on slower Wi-Fi |
+| **Heavy** | Sharper fast motion. It's MJPEG | USB or strong Wi-Fi |
+
+Bitrate
+: For Light. **Auto**, a fixed 1 to 100 Mbps, or **Dynamic**, which sends as much as the connection can carry and backs off before the video starts to lag.
+
+JPEG quality
+: For Heavy. Lower it if the picture lags.
+
+Hardware acceleration
+: Decodes Light on the graphics card, which helps most at 4K or on a laptop. The line under the switch shows which card it found.
+
+  {% <fold title="What it runs on"> %}
+  Any graphics card on Windows. VA-API or NVIDIA's CUDA on Linux. It's on by default on Linux with VA-API and off everywhere else. If the card falls behind, Telescope decodes on the processor for a few minutes and then tries the card again.
+  {% </fold> %}
+
+Graphics card
+: Picks which card Telescope uses, after a restart. **Automatic** follows the system.
+
+  {% <fold title="Graphics API on Windows"> %}
+  **Vulkan first** is the default. **DirectX 12 first** can use less processor with effects on, and more memory. Intel cards ignore it.
+  {% </fold> %}
+
+UDP on Wi-Fi
+: Experimental, in Settings on the Streaming tab. Worth a try if Light keeps freezing on Wi-Fi. Switch it off again if it doesn't help.

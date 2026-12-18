@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% set about = page | default(value=section | default(value={})) -%}
+<title>{% block title %}{{ about.title }}{% endblock title %}</title>
+<meta name="description" content="{% block description %}{{ about.description }}{% endblock description %}">
+<meta name="theme-color" content="#0f1216">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{ get_url(path="css/site.css", cachebust=true) | replace(from=config.base_url, to="") }}">
+{% block head %}<link rel="canonical" href="{{ current_url }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Telescope">
+<meta property="og:url" content="{{ current_url }}">
+<meta property="og:title" content="{{ about.title }}">
+<meta property="og:description" content="{{ about.description }}">
+<meta property="og:image" content="https://raw.githubusercontent.com/LunarKittyy/Telescope/master/docs/assets/banner.png">
+<meta name="twitter:card" content="summary_large_image">
+{% endblock head %}
+</head>
+<body class="{% block kind %}docs{% endblock kind %}">
+<a class="skip" href="#main">Skip to the page</a>
+<div class="sky" aria-hidden="true"></div>
+{% set here = current_path | default(value="") -%}
+<header class="bar">
+  {{ <home_link /> }}
+  <nav aria-label="Site">{{ <site_links current={here} /> }}</nav>
+  <button class="search-btn" type="button" aria-label="Search">{{ <icon name="search" /> }}<span>Search</span><kbd>/</kbd></button>
+  <a class="get" href="/#downloads">Download</a>
+  <details class="menu"><summary aria-label="Menu">{{ <icon name="menu" /> }}</summary><nav aria-label="Site">{{ <site_links current={here} /> }}</nav></details>
+</header>
+{% block main %}{% endblock main %}
+<footer class="foot"><div class="foot-in">
+  <div>{{ <home_link /> }}<p>Made by LunarKittyy. Free and open source under the <a href="{{ config.extra.repo }}/blob/master/LICENSE">AGPL-3.0</a>.</p></div>
+  <div><h3>Use it</h3><ul>
+    <li><a href="/download/">All downloads</a></li>
+    <li><a href="/guides/">Guides</a></li>
+    <li><a href="/troubleshooting/">Troubleshooting</a></li>
+    <li><a href="/reference/">Reference</a></li>
+  </ul></div>
+  <div><h3>The project</h3><ul>
+    <li><a href="{{ config.extra.repo }}">GitHub</a></li>
+    <li><a href="{{ config.extra.repo }}/releases">Release notes</a></li>
+    <li><a href="/help-out/">Help out</a></li>
+    <li><a href="https://ko-fi.com/lunarkittyy">Support on Ko-fi</a></li>
+  </ul></div>
+  <div><h3>Good to know</h3><ul>
+    <li><a href="/reference/privacy/">Privacy and permissions</a></li>
+    <li><a href="/reference/tested-phones/">Tested phones</a></li>
+    <li><a href="/compare/">Compared with other apps</a></li>
+    <li><a href="/licences/">Licences</a></li>
+  </ul></div>
+  <div><h3>Contact</h3><ul>
+    <li><button class="copy-name" type="button" data-copy="{{ config.extra.discord }}" title="Copy the username">Discord: {{ config.extra.discord }}</button></li>
+    {%- if config.extra.email %}
+    <li><a href="mailto:{{ config.extra.email }}">{{ config.extra.email }}</a></li>
+    {%- endif %}
+    <li><a href="{{ config.extra.repo }}/issues">Report a bug</a></li>
+  </ul></div>
+</div></footer>
+<script src="{{ get_url(path="js/site.js", cachebust=true) | replace(from=config.base_url, to="") }}"></script>
+<script src="{{ get_url(path="js/search.js", cachebust=true) | replace(from=config.base_url, to="") }}"></script>
+{% block scripts %}{% endblock scripts %}
+</body>
+</html>

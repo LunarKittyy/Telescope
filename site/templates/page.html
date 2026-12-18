@@ -1,0 +1,31 @@
+{# A guide, a troubleshooting page or a reference page. What differs between them is in the Markdown #}
+{% extends "base.html" %}
+{% block main %}
+{%- set parent = get_section(path=page.ancestors | last) %}
+<main class="doc" id="main">
+  <aside class="side"><details open><summary>All pages in {{ parent.extra.nav }}</summary><nav aria-label="Pages in this section">
+{{ <page_list section={parent} current={page.path} /> }}
+  </nav></details></aside>
+  <header class="head"><h1>{{ page.extra.h1 }}</h1>
+    <p class="lede">{{ <prose html={page.extra.lede | markdown(inline=true)} /> }}</p>
+    {%- if page.extra.describes or page.extra.meta %}
+    <p class="meta">{% if page.extra.describes %}Describes Telescope {{ page.extra.describes }}. {% endif %}{% if page.extra.meta %}{{ <prose html={page.extra.meta | markdown(inline=true)} /> }}{% endif %}</p>
+    {%- endif %}
+  </header>
+  <aside class="toc"><details open><summary>On this page</summary><nav aria-label="On this page"><ul>
+    {%- for h in page.toc %}<li><a href="#{{ h.id }}">{{ h.title }}</a></li>{% endfor -%}
+    {%- if page.extra.next %}<li><a href="#next">{{ parent.extra.next_title }}</a></li>{% endif -%}
+  </ul></nav></details></aside>
+  <div class="body">
+{{ <prose html={page.content} /> }}
+{%- if page.extra.next %}
+<h2 id="next">{{ parent.extra.next_title }}</h2>
+<ul class="links">
+{%- for path in page.extra.next %}
+<li>{{ <page_link page={get_page(path=path)} /> }}</li>
+{%- endfor %}
+</ul>
+{%- endif %}
+  </div>
+</main>
+{% endblock main %}

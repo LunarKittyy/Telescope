@@ -31,7 +31,8 @@ Desktop  (Rust, Slint)
 | `rust/` | The desktop app (Rust, Slint). `app/` is the program (`telescope-rs`), `crates/` has one crate per area, `locale/` the translations, `fixtures/` test files shared by the crates, `tools/` packaging and dev scripts and `windows/` the Windows cameras |
 | `docs/` | Everything past the README's Quick Start. `docs/README.md` is the index, `docs/features/` has the user pages and `docs/development/` the contributor ones |
 | `installer/` | The Windows setup (Inno Setup) |
-| `site/` | The landing page, published to GitHub Pages |
+| `site/` | The website's templates, styles, scripts and pictures, published to GitHub Pages. [Website](website.md) covers previewing it |
+| `site-docs/` | The website's pages in Markdown |
 | `.github/` | Workflows, issue and PR templates, release notes |
 | `VERSION` | The version both apps ship as |
 

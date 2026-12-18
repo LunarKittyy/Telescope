@@ -1,0 +1,161 @@
++++
+title = "Use your Android phone as a webcam on Linux: Telescope"
+description = "Set up your Android phone as a webcam on Linux, step by step, with the commands for Ubuntu, Debian, Fedora and Arch. Free and without a watermark."
+weight = 1
+
+[extra]
+nav = "Linux with an Android phone"
+group = "Set up"
+hint = "From nothing installed to a picture in a call"
+h1 = "Your Android phone as a webcam on Linux"
+lede = "Telescope makes the phone's camera show up as a normal webcam in Discord, Zoom, OBS and other apps. It's free, and this page goes from nothing installed to a picture in a call."
+meta = "Not your setup? [Windows](@/guides/phone-webcam-windows.md), [iPhone](@/guides/iphone-webcam.md) or [a webcam or DSLR](@/guides/webcam-capture-card-dslr.md)"
+next = ["guides/look-better-on-calls.md", "guides/keep-the-phone-streaming.md", "guides/phone-microphone.md", "reference/camera.md"]
+covers = ["docs/setup.md", "tools/install.sh"]
+checked = "5145677a5"
++++
+
+{% <needs> %}
+**You need**
+
+- A computer with Ubuntu 22.04, Debian 12, Fedora 36 or something newer, and its admin password
+- A phone with Android 8 or newer
+- Both on the same Wi-Fi, or a USB cable
+{% </needs> %}
+
+## Install the virtual camera package {#package .step}
+
+Other apps need something that looks like a webcam. On Linux that's a package called `v4l2loopback`, and it comes from your distro.
+
+{% <tabs group="distro" label="Your distro"> %}
+{% <tab key="debian" name="Debian, Ubuntu, Mint"> %}
+```sh
+sudo apt install v4l2loopback-dkms
+```
+{% </tab> %}
+{% <tab key="fedora" name="Fedora"> %}
+It's in RPM Fusion, which plain Fedora doesn't have switched on. The first command adds it.
+
+```sh
+sudo dnf install https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm
+```
+
+```sh
+sudo dnf install v4l2loopback
+```
+{% </tab> %}
+{% <tab key="nobara" name="Nobara"> %}
+```sh
+sudo dnf install v4l2loopback
+```
+{% </tab> %}
+{% <tab key="arch" name="Arch"> %}
+It also needs the headers for your kernel (`linux-headers` for the default one).
+
+```sh
+sudo pacman -S v4l2loopback-dkms
+```
+{% </tab> %}
+{% </tabs> %}
+
+{% <trouble> %}
+My distro isn't here
+: Look for `v4l2loopback` or `v4l2loopback-dkms` in its packages. [Virtual camera on Linux](@/reference/linux.md) has the manual way.
+
+The installer asks for a Secure Boot password
+: Make one up, restart, pick **Enroll MOK** in the blue screen and type it there. Without that Linux refuses to load the camera. [Secure Boot](@/troubleshooting/virtual-camera-wont-load.md#secure-boot) has the steps for each distro.
+{% </trouble> %}
+
+## Get Telescope and open it {#app .step}
+
+The AppImage is one file with the whole app in it. Put it in a folder you can write to, like `~/Applications`, which lets Telescope update itself there.
+
+{{ <download os="linux" /> }}
+
+Allow it to run as a program (right-click, Properties, or the command below) and open it.
+
+```sh
+chmod +x Telescope-x86_64.AppImage
+```
+
+{% <fold title="Install it with one command instead"> %}
+This downloads the AppImage to `~/Applications` and starts it.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/LunarKittyy/Telescope/master/tools/install.sh | bash
+```
+{% </fold> %}
+
+{% <trouble> %}
+"Cannot mount AppImage"
+: Install `fuse3` from your distro and open it again.
+
+Nothing opens at all
+: It needs Ubuntu 22.04, Debian 12, Fedora 36 or something newer. See [Telescope won't start](@/troubleshooting/start-and-update.md).
+{% </trouble> %}
+
+## Put the app on your phone {#phone .step}
+
+Telescope opens with a checklist. Point the phone's camera at the code under **Phone app** to download it.
+
+{{ <shot src="steps/checklist.webp" alt="The Get set up checklist with a download code under Phone app and an Add device button under Add your phone" /> }}
+
+The app isn't from the Play Store, and Android checks with you before installing it. Allow installs from your browser when it asks. If Play Protect warns you, tap **More details**, then **Install anyway**.
+
+{% <upcoming version="5.4.0"> %}
+A phone with Android 12 or newer can stream without the Telescope app on it. USB debugging has to be on, and you only get the picture, without the phone's camera controls.
+{% </upcoming> %}
+
+{% <trouble> %}
+I have an iPhone
+: Use [its browser](@/guides/iphone-webcam.md) instead. There's nothing to install on the phone.
+
+Android won't install it
+: See [Android blocks the install](@/troubleshooting/install-blocked.md#android).
+{% </trouble> %}
+
+## Pair the phone with the computer {#pair .step}
+
+On the computer click **Add device**. A second code shows up. Open Telescope on the phone, tap **Pair a computer** and scan it from there. The phone's own camera app can't read this one.
+
+{{ <shot src="steps/pair.webp" alt="The Add a phone window with the pairing code, next to the phone app with its Pair a computer button" /> }}
+
+Both have to be on the same Wi-Fi for this. Leave the code open until the phone is done.
+
+{% <trouble> %}
+"Couldn't reach your computer."
+: Your computer's firewall may be blocking port 7479, or the Wi-Fi doesn't let devices talk to each other. [Pairing fails](@/troubleshooting/pairing-fails.md) goes through each one.
+
+I want to use a cable
+: Plug the phone in and click its **Pair** button in the same window. It needs `adb` on the computer and USB debugging on the phone. [USB](@/reference/connection.md#usb) has the details.
+{% </trouble> %}
+
+## Start streaming {#start .step}
+
+Click **Start streaming** at the top right. The first time it asks for your password to switch the virtual camera on. Leave **Also switch it on at every startup** ticked to only do that once.
+
+Your phone's picture shows up in the middle of the window.
+
+{% <trouble> %}
+"The virtual camera won't open"
+: The package from step 1 is missing, or Secure Boot blocked it. See [The virtual camera won't load](@/troubleshooting/virtual-camera-wont-load.md).
+
+"Can't reach the phone"
+: Open Telescope on the phone and leave it on screen.
+{% </trouble> %}
+
+## Pick Telescope in your app {#pick .step}
+
+Open Discord, Zoom, OBS or whichever app you want to use and choose **Telescope** as the camera. If the app was already open, quit it fully and open it again. Apps look for cameras when they start.
+
+{{ <shot src="steps/pick.webp" alt="A video call with its camera menu open and Telescope picked in it" /> }}
+
+The list also has an **OBS Virtual Camera**. Telescope adds that one for OBS to use. It stays blank until OBS sends a picture to it. Leave it alone here.
+
+{% <trouble> %}
+Telescope isn't in the list
+: [Telescope isn't in the app's camera list](@/troubleshooting/not-in-camera-list.md) has the reasons for each app.
+
+I'm in Chrome or Chromium
+: They don't list Telescope on Linux. Use Firefox, or the desktop version of the app.
+{% </trouble> %}

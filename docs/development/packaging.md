@@ -117,4 +117,8 @@ None of these publish anything or block a pull request.
 
 ### `pages.yml`
 
-Publishes `site/`, the landing page, to GitHub Pages on pushes to `master` that touch `site/**`, on each release, and every 6 hours so the README's download and release badges stay current. There's no build step. The deploy is tried up to three times, 15 and then 60 seconds apart, because GitHub sometimes hasn't listed the just-uploaded site yet or refuses a deploy for a moment. The repository's Pages source has to be set to **GitHub Actions**. The page is served at `telescope.webcam`, set under Settings → Pages (not a `CNAME` file, which Actions deploys ignore), with DNS in Cloudflare as an unproxied CNAME to `lunarkittyy.github.io`.
+Builds the website with `tools/site.py check` and publishes it to GitHub Pages on pushes to `master` that touch `site/` or `site-docs/`, on each release, and every 6 hours so the README's download and release badges stay current. It writes the badges' `release.json` and `downloads.json` first because the pages read the current version from `release.json`. The deploy is tried up to three times, 15 and then 60 seconds apart, because GitHub sometimes hasn't listed the new upload yet or refuses a deploy for a moment. The repository's Pages source has to be set to **GitHub Actions**. The page is served at `telescope.webcam`, set under Settings → Pages (not a `CNAME` file, which Actions deploys ignore), with DNS in Cloudflare as an unproxied CNAME to `lunarkittyy.github.io`.
+
+### `site.yml`
+
+Builds the website on pull requests that touch it and runs the same checks without publishing anything. The built site is attached to the run. [Website](website.md) has the details.

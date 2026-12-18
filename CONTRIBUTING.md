@@ -77,7 +77,7 @@ Every doc starts with a hidden line naming the code it describes and the commit 
 <!-- covers: rust/crates/link/src/pairing.rs android/app/src/main/kotlin/com/telescope/Pairing.kt; checked: 1cbb8644b -->
 ```
 
-`python3 tools/docs_fresh.py` lists the docs whose covered code changed since then, with the commits. If you changed code a doc talks about, read that doc. Fix what's out of date, then run `python3 tools/docs_fresh.py --bump docs/the-doc.md` to move `checked` up to the current commit. Do that when the doc was already right too, to save the next person from re-reading it for nothing. Bump after committing the code because it uses the current commit, then commit the doc with its new line.
+`python3 tools/docs_fresh.py` lists the docs whose covered code changed since then, with the commits. If you changed code a doc talks about, read that doc. Fix what's out of date, then run `python3 tools/docs_fresh.py --bump docs/the-doc.md` to move `checked` up to the current commit. The website's pages in `site-docs/` have `covers` and `checked` at the top too and work the same way. Do that when the doc was already right too, to save the next person from re-reading it for nothing. Bump after committing the code because it uses the current commit, then commit the doc with its new line.
 
 A new doc needs its line (`covers` can be empty if no code stands behind it). `python3 tools/docs_fresh.py --paths` checks the lines and that every file a doc mentions exists and CI runs it. The flagged list shows up in the pull request's job summary and does not fail a pull request.
 

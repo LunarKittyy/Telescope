@@ -32,6 +32,14 @@ automation/release-testing/downloads/
 automation/release-testing/linux/.profile/
 rust/windows/virtualcamera/build/
 
+# The website: what tools/site.py downloads, links in and builds, and the README's badge files
+site/.zola/
+site/content
+site/public/
+site/static/media
+site/static/release.json
+site/static/downloads.json
+
 # Build folders, wherever they end up
 target/
 target-*/
