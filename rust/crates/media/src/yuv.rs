@@ -200,6 +200,14 @@ pub(crate) fn card_terms(enc: Encoding) -> [i32; 8] {
     [m.luma >> 2, m.black, m.crv, m.cbu, m.cgu, m.cgv, 0, 0]
 }
 
+/// What a U, V sample adds to red, green and blue (5 fractional bits).
+#[inline(always)]
+fn offsets(m: &Matrix, u: u8, v: u8) -> [i16; 3] {
+    let (u, v) = (u as i32 - 128, v as i32 - 128);
+    let q5 = |x: i32| (x >> 11) as i16;
+    [q5(m.crv * v), q5(-(m.cgu * u + m.cgv * v)), q5(m.cbu * u)]
+}
+
 /// What a row of chroma samples adds to red, green and blue (5 fractional bits).
 #[derive(Default)]
 struct Offsets {
@@ -221,11 +229,7 @@ impl Offsets {
     #[inline(always)]
     fn fill(&mut self, m: &Matrix, us: &[u8], vs: &[u8]) {
         for (((r, g), b), (&u, &v)) in self.red.iter_mut().zip(&mut self.green).zip(&mut self.blue).zip(us.iter().zip(vs)) {
-            let (u, v) = (u as i32 - 128, v as i32 - 128);
-            let q5 = |x: i32| (x >> 11) as i16;
-            *r = q5(m.crv * v);
-            *g = q5(-(m.cgu * u + m.cgv * v));
-            *b = q5(m.cbu * u);
+            [*r, *g, *b] = offsets(m, u, v);
         }
     }
 
@@ -233,11 +237,7 @@ impl Offsets {
     #[inline(always)]
     fn fill_paired(&mut self, m: &Matrix, uv: &[u8]) {
         for (((r, g), b), pair) in self.red.iter_mut().zip(&mut self.green).zip(&mut self.blue).zip(uv.as_chunks::<2>().0) {
-            let (u, v) = (pair[0] as i32 - 128, pair[1] as i32 - 128);
-            let q5 = |x: i32| (x >> 11) as i16;
-            *r = q5(m.crv * v);
-            *g = q5(-(m.cgu * u + m.cgv * v));
-            *b = q5(m.cbu * u);
+            [*r, *g, *b] = offsets(m, pair[0], pair[1]);
         }
     }
 
@@ -355,9 +355,174 @@ fn matrix_rows_avx2(m: &Matrix, src: &Planes, out: &mut [MaybeUninit<u8>], scrat
 }
 
 #[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "sse4.1")]
-fn matrix_rows_sse41(m: &Matrix, src: &Planes, out: &mut [MaybeUninit<u8>], scratch: &mut Scratch, width: usize, height: usize) {
-    matrix_rows(m, src, out, scratch, width, height);
+use sse41::matrix_rows_sse41;
+
+/// matrix_rows written out in 128 bit vectors, as autovectorised at that width the luma's gain widens to 32 bit lanes.
+/// Each lane takes the scalar steps (the same products, shifts and clamps) and gives the same bytes.
+#[cfg(target_arch = "x86_64")]
+mod sse41 {
+    use super::{colour, offsets, weigh, Chroma, Matrix, Offsets, Planes, Scratch, BLUE_DIFF, LUMA, RED_DIFF};
+    use std::arch::x86_64::*;
+    use std::mem::MaybeUninit;
+
+    /// The luma's gain and black as vectors, with the ends of the clamp.
+    struct Consts {
+        gain: __m128i,
+        black: __m128i,
+        zero: __m128i,
+        top: __m128i,
+    }
+
+    impl Consts {
+        /// colour for 8 pixels: their luma and their chroma samples' offsets.
+        #[target_feature(enable = "sse4.1")]
+        #[inline]
+        fn colour(&self, y: __m128i, [r, g, b]: [__m128i; 3]) -> [__m128i; 3] {
+            let base = _mm_mulhi_epi16(_mm_slli_epi16::<7>(_mm_sub_epi16(y, self.black)), self.gain);
+            let level = |o| _mm_min_epi16(_mm_max_epi16(_mm_srai_epi16::<5>(_mm_add_epi16(base, o)), self.zero), self.top);
+            [level(r), level(g), level(b)]
+        }
+    }
+
+    /// weigh for 8 pixels.
+    #[target_feature(enable = "sse4.1")]
+    #[inline]
+    fn weigh8(bias: i16, [r, g, b]: [__m128i; 3], [wr, wg, wb]: [i16; 3]) -> __m128i {
+        let part = |c, w| _mm_mulhi_epi16(_mm_slli_epi16::<7>(c), _mm_set1_epi16(w));
+        let sum = _mm_add_epi16(_mm_add_epi16(_mm_set1_epi16(bias + 32), part(r, wr)), _mm_add_epi16(part(g, wg), part(b, wb)));
+        _mm_srai_epi16::<6>(sum)
+    }
+
+    #[target_feature(enable = "sse4.1")]
+    #[inline]
+    fn load8(from: &[i16; 8]) -> __m128i {
+        // SAFETY: the array is 16 bytes
+        unsafe { _mm_loadu_si128(from.as_ptr().cast()) }
+    }
+
+    /// The offsets of 8 samples at a time as red, green and blue vectors.
+    #[target_feature(enable = "sse4.1")]
+    #[inline]
+    fn offset_blocks(c: &Offsets) -> impl Iterator<Item = [__m128i; 3]> + '_ {
+        let (r, g, b) = (c.red.as_chunks::<8>().0, c.green.as_chunks::<8>().0, c.blue.as_chunks::<8>().0);
+        r.iter().zip(g).zip(b).map(|((r, g), b)| [load8(r), load8(g), load8(b)])
+    }
+
+    #[target_feature(enable = "sse4.1")]
+    #[inline]
+    fn load16(from: &[u8; 16]) -> __m128i {
+        // SAFETY: the array is 16 bytes
+        unsafe { _mm_loadu_si128(from.as_ptr().cast()) }
+    }
+
+    /// One colour's U and V weights (p, q) for pmaddwd, 16 bits a lane: (p >> 11, q >> 11) and (p & 2047, q & 2047).
+    /// (p u + q v) >> 11 is then the first's sum plus the second's shifted.
+    #[target_feature(enable = "sse4.1")]
+    #[inline]
+    fn split(p: i32, q: i32) -> (__m128i, __m128i) {
+        let pairs = |a: i32, b: i32| _mm_set1_epi32((a & 0xffff) | (b << 16));
+        (pairs(p >> 11, q >> 11), pairs(p & 2047, q & 2047))
+    }
+
+    /// One colour's offsets for the 8 U, V pairs in lo and hi, each 4 pairs less 128 as i16.
+    #[target_feature(enable = "sse4.1")]
+    #[inline]
+    fn channel(lo: __m128i, hi: __m128i, (high, low): (__m128i, __m128i)) -> __m128i {
+        let sum = |h| _mm_add_epi32(_mm_madd_epi16(h, high), _mm_srai_epi32::<11>(_mm_madd_epi16(h, low)));
+        _mm_packs_epi32(sum(lo), sum(hi))
+    }
+
+    /// Stores the offsets of 8 U, V pairs (16 bytes, U first) at sample i.
+    #[target_feature(enable = "sse4.1")]
+    #[inline]
+    fn store_offsets(to: &mut Offsets, i: usize, coefs: &[(__m128i, __m128i); 3], uv: __m128i) {
+        let c128 = _mm_set1_epi16(128);
+        let lo = _mm_sub_epi16(_mm_unpacklo_epi8(uv, _mm_setzero_si128()), c128);
+        let hi = _mm_sub_epi16(_mm_unpackhi_epi8(uv, _mm_setzero_si128()), c128);
+        for (plane, coef) in [(&mut to.red, coefs[0]), (&mut to.green, coefs[1]), (&mut to.blue, coefs[2])] {
+            let plane = &mut plane[i..i + 8];
+            // SAFETY: plane is 16 bytes
+            unsafe { _mm_storeu_si128(plane.as_mut_ptr().cast(), channel(lo, hi, coef)) };
+        }
+    }
+
+    /// Offsets::fill or fill_paired for chroma row cy, 8 samples at a time and the rest one by one.
+    #[target_feature(enable = "sse4.1")]
+    #[inline]
+    fn fill(m: &Matrix, chroma: Chroma, cy: usize, cw: usize, to: &mut Offsets) {
+        let coefs = [split(0, m.crv), split(-m.cgu, -m.cgv), split(m.cbu, 0)];
+        match chroma {
+            Chroma::Split(u, v) => {
+                let (u, v) = (u.row(cy, cw), v.row(cy, cw));
+                for (i, (u8s, v8s)) in u.as_chunks::<8>().0.iter().zip(v.as_chunks::<8>().0).enumerate() {
+                    let uv = _mm_unpacklo_epi8(_mm_set_epi64x(0, i64::from_le_bytes(*u8s)), _mm_set_epi64x(0, i64::from_le_bytes(*v8s)));
+                    store_offsets(to, i * 8, &coefs, uv);
+                }
+                for i in cw / 8 * 8..cw {
+                    [to.red[i], to.green[i], to.blue[i]] = offsets(m, u[i], v[i]);
+                }
+            }
+            Chroma::Paired(uv) => {
+                let uv = uv.row(cy, cw * 2);
+                for (i, pairs) in uv.as_chunks::<16>().0.iter().enumerate() {
+                    store_offsets(to, i * 8, &coefs, load16(pairs));
+                }
+                for i in cw / 8 * 8..cw {
+                    [to.red[i], to.green[i], to.blue[i]] = offsets(m, uv[i * 2], uv[i * 2 + 1]);
+                }
+            }
+        }
+    }
+
+    /// matrix_rows 16 pixels at a time, the rest of each row as the plain rows do it.
+    #[target_feature(enable = "sse4.1")]
+    pub(super) fn matrix_rows_sse41(m: &Matrix, src: &Planes, out: &mut [MaybeUninit<u8>], scratch: &mut Scratch, width: usize, height: usize) {
+        let (cw, ch) = (width.div_ceil(2), height.div_ceil(2));
+        let (y_out, chroma_out) = out.split_at_mut(width * height);
+        let (u_out, v_out) = chroma_out.split_at_mut(cw * ch);
+        let c = &mut scratch.chroma;
+        c.resize(cw);
+        let (gain, black) = ((m.luma >> 2) as i16, m.black as i16);
+        let k = Consts { gain: _mm_set1_epi16(gain), black: _mm_set1_epi16(black), zero: _mm_setzero_si128(), top: _mm_set1_epi16(255) };
+        let even = _mm_set1_epi16(0xff);
+        for cy in 0..ch {
+            fill(m, src.chroma, cy, cw, c);
+            let c = &*c;
+            // The chroma out of the top left pixel of each block, 8 blocks at a time
+            let top = src.luma.row(cy * 2, width);
+            let (us_out, vs_out) = (&mut u_out[cy * cw..(cy + 1) * cw], &mut v_out[cy * cw..(cy + 1) * cw]);
+            let blocks = top.as_chunks::<16>().0.iter().zip(us_out.as_chunks_mut::<8>().0).zip(vs_out.as_chunks_mut::<8>().0);
+            for (((ys, uo), vo), offsets) in blocks.zip(offset_blocks(c)) {
+                let rgb = k.colour(_mm_and_si128(load16(ys), even), offsets);
+                // SAFETY: uo and vo are 8 bytes each
+                unsafe {
+                    _mm_storel_epi64(uo.as_mut_ptr().cast(), _mm_packus_epi16(weigh8(128 << 6, rgb, BLUE_DIFF), k.zero));
+                    _mm_storel_epi64(vo.as_mut_ptr().cast(), _mm_packus_epi16(weigh8(128 << 6, rgb, RED_DIFF), k.zero));
+                }
+            }
+            for i in width / 16 * 8..cw {
+                let rgb = colour(gain, black, top[i * 2], [c.red[i], c.green[i], c.blue[i]]);
+                us_out[i].write(weigh(128 << 6, rgb, BLUE_DIFF) as u8);
+                vs_out[i].write(weigh(128 << 6, rgb, RED_DIFF) as u8);
+            }
+            // The luma, 16 pixels on 8 samples at a time
+            for y in (cy * 2..cy * 2 + 2).filter(|&y| y < height) {
+                let (row, row_out) = (src.luma.row(y, width), &mut y_out[y * width..(y + 1) * width]);
+                for ((ys, lo), [r, g, b]) in row.as_chunks::<16>().0.iter().zip(row_out.as_chunks_mut::<16>().0).zip(offset_blocks(c)) {
+                    let ys = load16(ys);
+                    let left = [_mm_unpacklo_epi16(r, r), _mm_unpacklo_epi16(g, g), _mm_unpacklo_epi16(b, b)];
+                    let right = [_mm_unpackhi_epi16(r, r), _mm_unpackhi_epi16(g, g), _mm_unpackhi_epi16(b, b)];
+                    let first = weigh8(16 << 6, k.colour(_mm_unpacklo_epi8(ys, k.zero), left), LUMA);
+                    let second = weigh8(16 << 6, k.colour(_mm_unpackhi_epi8(ys, k.zero), right), LUMA);
+                    // SAFETY: lo is 16 bytes
+                    unsafe { _mm_storeu_si128(lo.as_mut_ptr().cast(), _mm_packus_epi16(first, second)) };
+                }
+                for x in width / 16 * 16..width {
+                    row_out[x].write(weigh(16 << 6, colour(gain, black, row[x], [c.red[x / 2], c.green[x / 2], c.blue[x / 2]]), LUMA) as u8);
+                }
+            }
+        }
+    }
 }
 
 /// What the BGR for a converted picture is made with: swscale's context and buffer, kept per thread between pictures.
@@ -640,14 +805,56 @@ mod tests {
                     }
                     let name = format!("{w}x{h} matrix {matrix} full {full_range}");
                     assert!(Converter::default().standard(source.clone(), w, h, enc).0 == want, "{name}: the converter differs");
+                    let nv12 = nv12_of(&source, w, h);
                     // Poison in the room, to see that every byte of it is written
                     for poison in [0u8, 255] {
-                        let mut plain = vec![MaybeUninit::new(poison); source.len()];
-                        matrix_rows(&m, &Planes::packed(&source, w, h), &mut plain, &mut Scratch::default(), w, h);
-                        // SAFETY: the room was initialised with the poison to begin with
-                        let plain: Vec<u8> = plain.into_iter().map(|b| unsafe { b.assume_init() }).collect();
-                        assert!(plain == want, "{name}: the plain rows differ (room poisoned with {poison})");
+                        for (rows_name, rows) in rows_here() {
+                            for (kind, planes) in [("I420", Planes::packed(&source, w, h)), ("NV12", nv12_planes(&nv12, w, h))] {
+                                let got = rows_out(rows, &m, &planes, w, h, poison);
+                                assert!(got == want, "{name}: the {rows_name} rows differ on {kind} (room poisoned with {poison})");
+                            }
+                        }
                     }
+                }
+            }
+        }
+    }
+
+    type RowsFn = unsafe fn(&Matrix, &Planes, &mut [MaybeUninit<u8>], &mut Scratch, usize, usize);
+
+    /// The matrix rows this processor can run: the plain ones, then the SSE4.1 and AVX2 ones where it has them.
+    fn rows_here() -> Vec<(&'static str, RowsFn)> {
+        let mut rows: Vec<(&str, RowsFn)> = vec![("plain", |m, p, o, s, w, h| matrix_rows(m, p, o, s, w, h))];
+        #[cfg(target_arch = "x86_64")]
+        {
+            if std::arch::is_x86_feature_detected!("sse4.1") {
+                rows.push(("SSE4.1", matrix_rows_sse41));
+            }
+            if std::arch::is_x86_feature_detected!("avx2") {
+                rows.push(("AVX2", matrix_rows_avx2));
+            }
+        }
+        rows
+    }
+
+    /// What rows from rows_here make of the planes, in a room filled with poison first.
+    fn rows_out(rows: RowsFn, m: &Matrix, planes: &Planes, w: usize, h: usize, poison: u8) -> Vec<u8> {
+        let mut out = vec![MaybeUninit::new(poison); w * h + 2 * w.div_ceil(2) * h.div_ceil(2)];
+        // SAFETY: rows_here lists only rows this processor has
+        unsafe { rows(m, planes, &mut out, &mut Scratch::default(), w, h) };
+        // SAFETY: the room was initialised with the poison to begin with
+        out.into_iter().map(|b| unsafe { b.assume_init() }).collect()
+    }
+
+    #[test]
+    fn every_build_of_the_rows_gives_the_plain_bytes_on_a_natural_picture() {
+        for (w, h) in [(1920usize, 1080usize), (385, 256), (33, 6), (31, 4), (17, 4), (7, 2), (1, 2)] {
+            let (source, m) = (a_natural_picture(w, h), Matrix::new(bt709()));
+            let nv12 = nv12_of(&source, w, h);
+            let want = rows_out(rows_here()[0].1, &m, &Planes::packed(&source, w, h), w, h, 0);
+            for (name, rows) in rows_here() {
+                for (kind, planes) in [("I420", Planes::packed(&source, w, h)), ("NV12", nv12_planes(&nv12, w, h))] {
+                    assert!(rows_out(rows, &m, &planes, w, h, 255) == want, "{w}x{h} {kind}: the {name} rows differ from the plain ones");
                 }
             }
         }
@@ -868,5 +1075,57 @@ mod tests {
             println!("{w}x{h}: the rows alone on a buffer already touched {:.2} ms", med(rows_only));
             println!("{w}x{h}: old path (BGR made and back) {:.2} ms, matrix standard() {:.2} ms, the BGR made later when asked {:.2} ms", med(old), med(new), med(with_bgr));
         }
+    }
+
+    /// cargo test --release -p telescope-media --lib -- --ignored --nocapture conversion_paths_cost
+    /// Median ms of a 1080p frame through each path, the 709 ones on the plain, SSE4.1 and AVX2 rows as Converter::matrix runs them.
+    #[test]
+    #[ignore = "a measurement"]
+    #[cfg(target_arch = "x86_64")]
+    fn conversion_paths_cost() {
+        use std::time::Instant;
+        let (w, h) = (1920usize, 1080usize);
+        let median = |mut f: Box<dyn FnMut() + '_>| {
+            let mut times: Vec<f64> = (0..60).map(|_| { let t = Instant::now(); f(); t.elapsed().as_secs_f64() * 1e3 }).collect();
+            times.sort_by(f64::total_cmp);
+            times[times.len() / 2]
+        };
+        let pic = a_natural_picture(w, h);
+        let i420 = Planes::packed(&pic, w, h);
+        let nv12_bytes = nv12_of(&pic, w, h);
+        let nv12 = nv12_planes(&nv12_bytes, w, h);
+        println!("601 I420 packed {:.2} ms", median(Box::new(|| drop(std::hint::black_box(packed(&i420, w, h))))));
+        println!("601 NV12 packed {:.2} ms", median(Box::new(|| drop(std::hint::black_box(packed(&nv12, w, h))))));
+        let m = Matrix::new(bt709());
+        let mut scratch = Scratch::default();
+        for (name, rows) in rows_here() {
+            for (kind, planes) in [("I420", &i420), ("NV12", &nv12)] {
+                // What Converter::matrix does: a new buffer, the rows into it
+                let ms = median(Box::new(|| {
+                    let mut out = Vec::with_capacity(pic.len());
+                    // SAFETY: rows_here lists only rows this processor has; they write every byte
+                    unsafe { rows(&m, planes, &mut out.spare_capacity_mut()[..pic.len()], &mut scratch, w, h); out.set_len(pic.len()) };
+                    drop(std::hint::black_box(out));
+                }));
+                println!("709 {kind} direct on the {name} rows {ms:.2} ms");
+            }
+            let mut out = vec![MaybeUninit::new(0u8); pic.len()];
+            // SAFETY: as above
+            let ms = median(Box::new(|| unsafe { rows(&m, &i420, &mut out, &mut scratch, w, h) }));
+            println!("709 {name} rows alone {ms:.2} ms");
+        }
+    }
+
+    /// Packed I420 as NV12: the luma, then the U, V pairs.
+    fn nv12_of(i420: &[u8], w: usize, h: usize) -> Vec<u8> {
+        let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
+        let (y, rest) = i420.split_at(w * h);
+        let (u, v) = rest.split_at(cw * ch);
+        y.iter().copied().chain(u.iter().zip(v).flat_map(|(&u, &v)| [u, v])).collect()
+    }
+
+    fn nv12_planes(nv12: &[u8], w: usize, h: usize) -> Planes<'_> {
+        let (y, uv) = nv12.split_at(w * h);
+        Planes { luma: Plane { bytes: y, stride: w }, chroma: Chroma::Paired(Plane { bytes: uv, stride: w.div_ceil(2) * 2 }) }
     }
 }
