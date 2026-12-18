@@ -6018,9 +6018,11 @@ name = "telescope-streams"
 version = "0.1.0"
 dependencies = [
  "libc",
+ "mdns-sd",
  "polling",
  "socket2",
  "telescope-core",
+ "telescope-media",
 ]
 
 [[package]]

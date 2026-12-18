@@ -22,7 +22,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
 ];
 
 /// What a crate's own tests may use on top: real video and real shaders need media's decoder and frame pipeline.
-const TESTS_ALSO: &[(&str, &[&str])] = &[("link", &["telescope-media"]), ("effects", &["telescope-media"])];
+const TESTS_ALSO: &[(&str, &[&str])] = &[("link", &["telescope-media"]), ("effects", &["telescope-media"]), ("streams", &["telescope-media"])];
 
 /// The telescope crates a manifest names, each with whether only its tests use it.
 fn telescope_deps(manifest: &str) -> Vec<(String, bool)> {

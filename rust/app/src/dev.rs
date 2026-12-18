@@ -1,4 +1,4 @@
-//! `telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...] [--lenslink IP]`: this checkout as a dev desktop next to the real one.
+//! `telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...] [--lenslink [IP|auto]]`: this checkout as a dev desktop next to the real one.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -10,29 +10,40 @@ pub type Env = BTreeMap<String, String>;
 
 const LENSLINK_ENV: &str = "TELESCOPE_DEV_LENSLINK";
 
-pub fn lenslink_address() -> Option<std::net::SocketAddr> {
+pub fn lenslink_target() -> Option<telescope_streams::lenslink::Target> {
+    use telescope_streams::lenslink::{Target, PORT};
     if !telescope_core::dev_profile::supervised() {
         return None;
     }
-    let ip = std::env::var(LENSLINK_ENV).ok()?.parse::<std::net::IpAddr>().ok()?;
-    Some(std::net::SocketAddr::new(ip, telescope_streams::lenslink::PORT))
+    let value = std::env::var(LENSLINK_ENV).ok()?;
+    if value == AUTO {
+        return Some(Target::Discover);
+    }
+    Some(Target::Address(std::net::SocketAddr::new(value.parse().ok()?, PORT)))
 }
 
-fn take_lenslink(argv: Vec<String>) -> Result<(Option<std::net::IpAddr>, Vec<String>), String> {
-    let mut address = None;
+const AUTO: &str = "auto";
+
+/// `--lenslink IP` names the phone; `--lenslink` alone or with `auto` looks for the first one that announces itself. The value is what the app is told.
+fn take_lenslink(argv: Vec<String>) -> Result<(Option<String>, Vec<String>), String> {
+    let mut target = None;
     let mut rest = Vec::new();
-    let mut words = argv.into_iter();
+    let mut words = argv.into_iter().peekable();
     while let Some(word) = words.next() {
-        if word == "--lenslink" {
-            if address.is_some() {
-                return Err("--lenslink can only be given once".into());
-            }
-            address = Some(words.next().and_then(|value| value.parse().ok()).ok_or("--lenslink needs a numeric IP address")?);
-        } else {
+        if word != "--lenslink" {
             rest.push(word);
+            continue;
         }
+        if target.is_some() {
+            return Err("--lenslink can only be given once".into());
+        }
+        let value = words.next_if(|next| !next.starts_with("--")).unwrap_or_else(|| AUTO.into());
+        if value != AUTO && value.parse::<std::net::IpAddr>().is_err() {
+            return Err("--lenslink needs a numeric IP address or auto".into());
+        }
+        target = Some(value);
     }
-    Ok((address, rest))
+    Ok((target, rest))
 }
 
 /// Where the launcher keeps its folders, and for whom.
@@ -112,8 +123,8 @@ pub fn main(launch: &Launch, argv: &[String], run_app: &mut dyn FnMut(&[String],
         (SUPERVISED_ENV.to_string(), "1".to_string()),
         (PLUGINS_ENV.to_string(), joined),
     ]);
-    if let Some(ip) = lenslink {
-        env.insert(LENSLINK_ENV.into(), ip.to_string());
+    if let Some(value) = lenslink {
+        env.insert(LENSLINK_ENV.into(), value);
     }
     for plugin in &plugins {
         println!("Plugin: {} (Telescope restarts when you save one of its files)", plugin.display());
@@ -335,9 +346,20 @@ mod tests {
             0
         };
         assert_eq!(main(&launch, &[], &mut absent), Ok(0));
-        for args in [words(&["--lenslink"]), words(&["--lenslink", "localhost"])] {
-            assert_eq!(main(&launch, &args, &mut absent).unwrap_err(), "--lenslink needs a numeric IP address");
+        for args in [words(&["--lenslink", "localhost"]), words(&["--lenslink", "auto", "--lenslink", "::1"])] {
+            assert!(main(&launch, &args, &mut absent).is_err());
         }
+    }
+
+    #[test]
+    fn lenslink_without_an_address_or_with_auto_looks_for_a_phone() {
+        for argv in [words(&["--lenslink"]), words(&["--lenslink", "auto"])] {
+            assert_eq!(take_lenslink(argv).unwrap(), (Some("auto".into()), Vec::new()));
+        }
+        let (target, rest) = take_lenslink(words(&["--lenslink", "--keep"])).unwrap();
+        assert_eq!((target.as_deref(), rest), (Some("auto"), words(&["--keep"])));
+        let (target, rest) = take_lenslink(words(&["--minimized", "--lenslink", "192.168.1.5"])).unwrap();
+        assert_eq!((target.as_deref(), rest), (Some("192.168.1.5"), words(&["--minimized"])));
     }
 
     #[test]

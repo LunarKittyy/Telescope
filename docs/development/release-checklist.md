@@ -201,7 +201,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 <!-- due: rust/crates/streams/** -->
 
-- [ ] Start the desktop with `dev --keep --lenslink <phone ip>` and the LensLink app on an iPhone. The picker lists LensLink Camera and the picture arrives. With the app set to HEVC, HDR or Log the card asks for H.264 in standard colour. While the app is waiting for the camera the card shows "Start the camera in LensLink". Stop works at any point.
+- [ ] Start the desktop with `dev --keep --lenslink <phone ip>` and the LensLink app on an iPhone. The picker lists LensLink Camera and the picture arrives, also with plain `--lenslink`, which looks for the phone on the network. With the app set to HEVC, HDR or Log, Telescope switches it to H.264 in standard colour and the picture arrives. While the app is waiting for the camera the card shows "Start the camera in LensLink". Stop works at any point.
 
 ### Webcams
 
