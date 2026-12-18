@@ -2295,7 +2295,13 @@ impl Plugin for CameraControl {
     }
 
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        let was = self.lens_id.clone();
         let done = self.preset(cfg);
+        // Said before the preset's zoom reaches the view, which keeps it off the lens it isn't for
+        let switched = self.lens_id.as_ref().filter(|l| self.stream.is_some() && Some(*l) != was.as_ref());
+        if let Some(lens) = self.pending_lens.as_ref().or(switched) {
+            host.hold_for_lens(lens);
+        }
         self.refresh(host);
         done
     }

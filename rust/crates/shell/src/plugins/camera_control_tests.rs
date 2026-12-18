@@ -909,6 +909,23 @@ fn a_lens_from_a_preset_applied_while_idle_goes_out_when_the_stream_starts() {
     assert_eq!(switches, [json!({"action": "camera", "id": "2"})]);
 }
 
+#[test]
+fn only_a_preset_that_changes_lens_holds_the_view_for_it() {
+    let mut r = Rig::new();
+    let cfg = with(r.cam.get_config(), json!({"lens": "2"}));
+    preset(&mut r, cfg.clone());
+    assert_eq!(r.host.held_lenses, ["2"], "for the next stream");
+    r.start();
+    r.state(json!({"cameras": cams(), "auto": true}));
+    r.host.held_lenses.clear();
+    preset(&mut r, cfg.clone()); // the lens that streams
+    let other = with(cfg.clone(), json!({"lens": "gone"}));
+    preset(&mut r, other);
+    assert!(r.host.held_lenses.is_empty(), "{:?}", r.host.held_lenses);
+    preset(&mut r, with(cfg, json!({"lens": "0"})));
+    assert_eq!(r.host.held_lenses, ["0"]);
+}
+
 // The Camera card's part (the mic's is the
 // Microphone card's)
 #[test]
