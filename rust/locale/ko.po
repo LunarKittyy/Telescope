@@ -708,6 +708,9 @@ msgstr "카메라 끔"
 msgid "Camera on"
 msgstr "카메라 켬"
 
+msgid "Cameras and USB link"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "휴대폰에 연결할 수 없음"
 
@@ -723,6 +726,9 @@ msgstr "이 사진을 열 수 없음"
 #, python-brace-format
 msgid "Can't open {name}"
 msgstr "{name}을(를) 열 수 없음"
+
+msgid "Can't reach the camera. Check that the app is still streaming."
+msgstr ""
 
 msgid "Can't reach the phone"
 msgstr "휴대폰에 연결할 수 없음"
@@ -837,6 +843,9 @@ msgstr "지금 확인"
 
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr "GitHub에 릴리스를 게시하는 추가된 플러그인의 새 버전을 하루에 한 번 확인하여 여기에 표시해요. 아무것도 자동으로 다운로드되지 않아요."
+
+msgid "Check that the app or camera is still streaming and on the same network"
+msgstr ""
 
 msgid "Check that the device is still on."
 msgstr "장치가 계속 켜져 있는지 확인해 보세요."
@@ -1054,6 +1063,9 @@ msgstr "연결됨"
 msgid "Connecting"
 msgstr "연결 중"
 
+msgid "Connecting to the camera"
+msgstr ""
+
 #, python-brace-format
 msgid "Connecting to {url}..."
 msgstr "{url}에 연결 중..."
@@ -1156,6 +1168,9 @@ msgstr "설정을 저장하지 못했어요. 디스크 공간과 권한을 확�
 msgid "Couldn't add more virtual cameras"
 msgstr "가상 카메라를 더 추가하지 못했어요"
 
+msgid "Couldn't change the USB rule"
+msgstr ""
+
 #, python-brace-format
 msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
 msgstr "카메라 크기를 바꿀 수 없어서 가상 카메라가 사라졌어요. 스트리밍이 중지됐어요: {message}"
@@ -1233,6 +1248,9 @@ msgstr "그 이미지를 읽을 수 없음"
 msgid "Couldn't read the photo"
 msgstr "사진을 읽을 수 없어요"
 
+msgid "Couldn't remove the setup"
+msgstr ""
+
 #, python-brace-format
 msgid "Couldn't remove them: {message}"
 msgstr "제거할 수 없음: {message}"
@@ -1262,6 +1280,9 @@ msgstr "Telescope를 로그인 시 자동 시작하도록 설정하지 못했어
 
 msgid "Couldn't set up the virtual camera"
 msgstr "가상 카메라를 설정할 수 없음"
+
+msgid "Couldn't start reading the app's stream. Check its settings."
+msgstr ""
 
 msgid "Couldn't start streaming"
 msgstr "스트리밍을 시작할 수 없었어요"
@@ -2756,6 +2777,12 @@ msgstr "웹캠이 자동으로 맞추거나 직접 설정하세요."
 msgid "Let this stream be moved and changed again."
 msgstr "이 스트림을 다시 옮기고 바꿀 수 있도록 해요."
 
+msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
+msgstr ""
+
+msgid "Lets Telescope use the USB cable without adb"
+msgstr ""
+
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Letter"
 msgstr "레터"
@@ -2848,6 +2875,11 @@ msgstr "스트림을 더 부드럽게 하려고 Telescope가 하는 변경 사�
 
 msgid "Live"
 msgstr "라이브"
+
+#. Stargazer's mode that keeps adding every frame into the picture, not "on air"
+msgctxt "Stargazer mode"
+msgid "Live"
+msgstr ""
 
 msgid "Live numbers about the running stream."
 msgstr "실행 중인 스트림의 실시간 수치예요."
@@ -3266,6 +3298,12 @@ msgstr "상세"
 msgid "Network presence unavailable"
 msgstr "네트워크 연결 확인 불가"
 
+msgid "Network stream"
+msgstr ""
+
+msgid "Network stream is removed from the device picker."
+msgstr ""
+
 msgid "Never fix lens distortion."
 msgstr "렌즈 왜곡을 보정하지 않아요."
 
@@ -3473,6 +3511,12 @@ msgstr "저장되지 않음"
 
 msgid "Not sending anything"
 msgstr "아무것도 전송하지 않음"
+
+msgid "Not set up"
+msgstr ""
+
+msgid "Not set up: Telescope uses adb over the cable"
+msgstr ""
 
 msgid "Not streaming"
 msgstr "스트리밍 중 아님"
@@ -4357,6 +4401,9 @@ msgstr "\"{name}\"을(를) 제거할까요? 이 컴퓨터에 저장된 설정이
 msgid "Remove LUT"
 msgstr "LUT 제거"
 
+msgid "Remove all"
+msgstr ""
+
 msgid "Remove all clones, or all light trails in Light painting."
 msgstr "모든 복제본이나 라이트 페인팅의 모든 빛 궤적을 지워요."
 
@@ -4377,6 +4424,9 @@ msgstr "다운로드 파일을 제거할까요?"
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "가장자리와 피부에 비친 배경막 색상을 제거해요."
+
+msgid "Remove the virtual cameras and the USB link together"
+msgstr ""
 
 msgid "Remove typing, fan noise and room hiss."
 msgstr "타이핑 소리, 팬 소음, 실내 잡음을 제거해요."
@@ -4403,6 +4453,13 @@ msgstr "제거됨"
 #, python-brace-format
 msgid "Removed {paths}"
 msgstr "{paths} 제거됨"
+
+#, python-brace-format
+msgid "Removed {path}"
+msgstr ""
+
+msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
+msgstr ""
 
 msgid "Removing…"
 msgstr "제거 중…"
@@ -4964,6 +5021,9 @@ msgstr "다음 값으로 설정"
 msgid "Set to output on {camera} but no stream is running there."
 msgstr "{camera}로 출력하도록 설정되었지만 실행 중인 스트림이 없어요."
 
+msgid "Set up"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr "가상 카메라 추가 설정"
 
@@ -4978,6 +5038,9 @@ msgstr "가상 카메라, 크기, 추가 카메라, 비디오 및 마이크 제�
 
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "가상 카메라, 휴대폰 앱 및 페어링을 단계별로 설정해요."
+
+msgid "Set up: Telescope can use the cable without adb"
+msgstr ""
 
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "AI 앱의 허용 권한을 기본값으로 다시 설정해요. 활동 로그와 실행 취소 기록은 초기화되지 않아요."
@@ -5480,6 +5543,9 @@ msgstr "시작 또는 중지"
 msgid "Start streaming"
 msgstr "스트리밍 시작"
 
+msgid "Start streaming from the app"
+msgstr ""
+
 msgid "Start streaming to load lenses"
 msgstr "렌즈를 불러오려면 스트리밍 시작"
 
@@ -5902,6 +5968,9 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "탭"
 
+msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+msgstr ""
+
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "그려 둔 영역에서 무언가 움직이면 연사로 사진을 찍어요. 야생동물이나 아무도 보지 않을 때 나타나는 것을 잡는 데 좋아요."
 
@@ -6139,6 +6208,10 @@ msgstr ""
 "\n"
 "로그를 열까요?"
 
+#, python-brace-format
+msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+msgstr ""
+
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "이 사용자의 Telescope 명령에서 시작된 요청이 아니므로 Telescope가 요청을 거부했어요."
 
@@ -6268,6 +6341,20 @@ msgstr "{phone}의 Telescope 앱이 이 앱보다 이전 버전이에요."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "{phone}의 Telescope 앱이 이 앱보다 이전 버전이에요. 휴대폰에서 앱을 업데이트하세요."
 
+msgid "The USB link is already set up"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB link wasn't set up: {message}"
+msgstr ""
+
+msgid "The USB rule is not installed"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB rule wasn't removed: {message}"
+msgstr ""
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "가상 카메라를 제공하는 Windows 구성 요소"
 
@@ -6282,6 +6369,10 @@ msgstr "링크가 사용하는 이 컴퓨터의 주소예요."
 
 msgid "The app"
 msgstr "앱"
+
+#, python-brace-format
+msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "배터리 부족으로 간주할 잔량이에요. 충전 중에도 잔량이 계속 줄어들면 적용돼요."
@@ -6347,6 +6438,10 @@ msgstr "카메라 모드에서 지원하지 않는 설정이에요."
 
 msgid "The camera's photo settings could not be restored. Check its ISO and shutter speed."
 msgstr "카메라의 사진 설정을 복원할 수 없었어요. ISO와 셔터 속도를 확인하세요."
+
+#, python-brace-format
+msgid "The cameras weren't removed: {message}"
+msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
@@ -6826,6 +6921,9 @@ msgstr "사진을 촬영하는 동안 비디오가 일시 중지돼요…"
 msgid "The video pauses while the phone maker's Night, HDR and Bokeh modes take a photo."
 msgstr "휴대폰 제조사의 야간, HDR, 보케 모드로 사진을 찍는 동안 비디오가 일시 정지돼요."
 
+msgid "The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once."
+msgstr ""
+
 msgid "The virtual camera has to be switched on first, which needs your password."
 msgstr "가상 카메라를 먼저 켜야 하며, 비밀번호가 필요해요."
 
@@ -6921,6 +7019,9 @@ msgstr "이 LUT의 DOMAIN_MAX가 DOMAIN_MIN보다 크지 않아요."
 
 msgid "This Telescope has no shortcuts."
 msgstr "이 Telescope에는 단축키가 없어요."
+
+msgid "This also sets up the USB link if it is missing."
+msgstr ""
 
 msgid "This app needs an update"
 msgstr "이 앱 업데이트 필요"
@@ -7314,6 +7415,9 @@ msgstr "adb가 설치될 때까지 USB를 사용할 수 없음"
 msgid "USB can't be used until adb is installed (Add device can get it)"
 msgstr "adb가 설치될 때까지 USB를 사용할 수 없음(기기 추가에서 설치 가능)"
 
+msgid "USB link"
+msgstr ""
+
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "USB 연결에는 Android 휴대폰과 통신하기 위한 Google 도구인 adb가 필요해요."
 
@@ -7367,6 +7471,9 @@ msgstr "언로드됨 - {message}"
 
 msgid "Unloading..."
 msgstr "언로드 중..."
+
+msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
+msgstr ""
 
 msgid "Unlocked"
 msgstr "잠금 해제됨"
@@ -7634,6 +7741,14 @@ msgstr "사진을 찍을 수 있는 휴대폰을 기다리는 중"
 
 msgid "Waiting for camera"
 msgstr "카메라 대기 중"
+
+#, python-brace-format
+msgid "Waiting for the app to send RTMP to port {port}"
+msgstr ""
+
+#, python-brace-format
+msgid "Waiting for the app to send SRT to port {port}"
+msgstr ""
 
 msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 msgstr "브라우저를 기다리는 중이에요. 브라우저 카메라 카드의 코드를 스캔하고 '시작'을 탭하세요."
@@ -7962,6 +8077,10 @@ msgstr "글씨"
 msgid "Wrote {first} and {second}"
 msgstr "{first} 및 {second} 작성됨"
 
+#, python-brace-format
+msgid "Wrote {path}"
+msgstr ""
+
 msgid "X"
 msgstr "X"
 
@@ -8011,6 +8130,9 @@ msgstr "시스템 설정을 변경하려면 비밀번호(pkexec 또는 sudo)가 
 
 msgid "Your password (pkexec or sudo) is required."
 msgstr "비밀번호(pkexec 또는 sudo)가 필요해요."
+
+msgid "Your password is needed to switch on the virtual camera and set up the USB link."
+msgstr ""
 
 msgid "Your password is needed to switch on the virtual camera."
 msgstr "가상 카메라를 켜려면 비밀번호가 필요해요."
@@ -8518,6 +8640,10 @@ msgid "reload failed"
 msgstr "다시 로드 실패"
 
 msgctxt "search"
+msgid "remove uninstall undo all cameras usb link rule unload"
+msgstr ""
+
+msgctxt "search"
 msgid "resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 msgstr "해상도 출력 크기 1080p 720p 4k 세로 가로 화면비 사용자 지정 너비 높이 픽셀 적용 다시 로드 resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 
@@ -8645,6 +8771,10 @@ msgstr "위"
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "업데이트 업그레이드 새 버전 릴리스 다운로드 설치 최신 update upgrade new version release download install latest"
+
+msgctxt "search"
+msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
+msgstr ""
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
 msgstr "v4l2loopback이 설치되지 않았어요. 패키지 관리자로 설치한 후 다시 시도해 보세요(Debian/Ubuntu/Arch는 v4l2loopback-dkms, Fedora/Nobara는 RPM Fusion의 v4l2loopback)."
@@ -8896,8 +9026,9 @@ msgid "{n} fps"
 msgstr "{n} fps"
 
 #, python-brace-format
-msgid "{n} frames"
-msgstr "프레임 {n}개"
+msgid "{n} frame"
+msgid_plural "{n} frames"
+msgstr[0] ""
 
 #, python-brace-format
 msgid "{n} in all"
@@ -11418,6 +11549,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name}은(는) TelescopePlugin 클래스가 아니에요."
+
+#, python-brace-format
+#~ msgid "{n} frames"
+#~ msgstr "프레임 {n}개"
 
 #, python-brace-format
 #~ msgid "{n} m"

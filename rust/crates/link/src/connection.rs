@@ -44,12 +44,28 @@ const STOP_SETTLE_S: f64 = 3.0;
 /// The adb forwards streams hold; UsbTunnels for real.
 pub trait Tunnels: Send + Sync {
     fn acquire(&self, serial: &str, remote_port: u16) -> Option<u16>;
+    /// acquire for the window's thread, which mustn't run adb.
+    fn acquire_now(&self, serial: &str, remote_port: u16) -> Option<u16> {
+        self.acquire(serial, remote_port)
+    }
+    /// Whether a forward someone holds still works.
+    fn works(&self, _serial: &str, _remote_port: u16) -> bool {
+        true
+    }
     fn release(&self, serial: &str, remote_port: u16);
 }
 
 impl Tunnels for UsbTunnels {
     fn acquire(&self, serial: &str, remote_port: u16) -> Option<u16> {
         UsbTunnels::acquire(self, serial, remote_port)
+    }
+
+    fn acquire_now(&self, serial: &str, remote_port: u16) -> Option<u16> {
+        UsbTunnels::acquire_now(self, serial, remote_port)
+    }
+
+    fn works(&self, serial: &str, remote_port: u16) -> bool {
+        self.held_port(serial, remote_port).is_some()
     }
 
     fn release(&self, serial: &str, remote_port: u16) {
@@ -191,6 +207,8 @@ pub struct Connection {
     /// Watching for a cable while streaming over Wi-Fi.
     pub usb_watch_active: bool,
     pub switch_usb_visible: bool,
+    /// Why a streaming phone's camera didn't turn back on, by phone id.
+    pub camera_error: Option<(String, String)>,
     // Visible or wanted phones keep the legacy fast checks; hidden phones retain a slow fallback.
     pub shown: bool,
     pub watched: bool,
@@ -216,7 +234,7 @@ impl Connection {
             resolution: None, check_id: 0, running_check: None, check_started: 0.0, unreachable_checks: 0, udp_dynamic: HashSet::new(), holds: HashMap::new(),
             paths: HashMap::new(), prepared: HashMap::new(), usb_sat_out: -1e9, streaming: false, connected: false, lost: false,
             transport_udp: false, pending_route: None, route_probe_id: 0, watch_id: 0, usb_probing: false, usb_watch_active: false,
-            switch_usb_visible: false, shown: true, watched: false, wanted: false, wanted_held: false, tunnels,
+            switch_usb_visible: false, camera_error: None, shown: true, watched: false, wanted: false, wanted_held: false, tunnels,
         }
     }
 
@@ -498,11 +516,12 @@ impl Connection {
         path.to_string()
     }
 
-    fn url_on(&self, route: &RouteSpec, path: &str, pid: Option<&str>, format: StreamFormat) -> Option<(String, Option<String>)> {
+    fn url_on(&self, route: &RouteSpec, path: &str, pid: Option<&str>, format: StreamFormat, now: bool)
+              -> Option<(String, Option<String>)> {
         match route {
             RouteSpec::Usb { serial } => {
                 // Always a fresh forward: adb drops them when the cable goes, even if it comes back
-                let local = self.tunnels.acquire(serial, STREAM_PORT)?;
+                let local = if now { self.tunnels.acquire_now(serial, STREAM_PORT) } else { self.tunnels.acquire(serial, STREAM_PORT) }?;
                 Some((format!("https://127.0.0.1:{local}{path}"), Some(serial.clone())))
             }
             RouteSpec::Network { address } => Some((format!("https://{address}:{STREAM_PORT}{}", self.path_for(route, path, pid, format)), None)),
@@ -517,7 +536,7 @@ impl Connection {
         let path = if pid == self.selected_id { Connection::video_path(format).to_string() }
                    else { self.paths.get(&key(pid.as_deref())).cloned().unwrap_or_else(|| Connection::video_path(format).to_string()) };
         self.release_stream(pid.as_deref(), true);
-        let (url, forward) = self.url_on(route, &path, pid.as_deref(), format)?;
+        let (url, forward) = self.url_on(route, &path, pid.as_deref(), format, false)?;
         let k = key(pid.as_deref());
         self.holds.insert(k.clone(), (Some(route.clone()), forward));
         self.paths.insert(k, path);
@@ -559,7 +578,8 @@ impl Connection {
             return None; // already there
         }
         let path = self.paths.get(pid).cloned().unwrap_or_else(|| Connection::video_path(format).to_string());
-        let (url, forward) = self.url_on(route, &path, Some(pid), format)?;
+        // Asked on the window's thread
+        let (url, forward) = self.url_on(route, &path, Some(pid), format, true)?;
         self.prepared.insert(pid.to_string(), (route.clone(), forward, path));
         Some(url)
     }
@@ -649,6 +669,7 @@ impl Connection {
             self.release_stream(Some(&pid), false);
         }
         self.lost = false;
+        self.camera_error = self.camera_error.take().filter(|(pid, _)| still_streaming(pid));
         self.check_status(now)
     }
 
@@ -657,6 +678,16 @@ impl Connection {
             self.connected = true;
             self.lost = false;
         }
+    }
+
+    /// The mic streams alone: a video that stopped is no longer being waited for.
+    pub fn on_camera_off(&mut self) {
+        self.lost = false;
+        self.connected |= self.streaming;
+    }
+
+    pub fn on_camera_on(&mut self) {
+        self.camera_error = None;
     }
 
     pub fn on_stream_lost(&mut self, shows: bool, now: f64) {

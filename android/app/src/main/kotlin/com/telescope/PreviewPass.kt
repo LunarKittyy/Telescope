@@ -5,9 +5,11 @@ import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
 import android.opengl.EGLDisplay
+import android.opengl.EGLExt
 import android.opengl.EGLSurface
 import android.opengl.GLES11Ext
 import android.opengl.GLES20
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
@@ -56,6 +58,12 @@ class PreviewPass(
     private lateinit var outputTexture: SurfaceTexture
     private var plain: Program? = null
     private var full: Program? = null
+    private var raw: Pair<Program, Program?>? = null  // plain and full again, converting raw YUV themselves
+    private var conversion: YuvConversion? = null  // for the latched buffer, by its own dataspace
+    private var dataSpace: Int? = null
+    private var rawRefused = false  // raw sampling failed on the latched buffer
+    private val drawFailures = DrawFailures()
+    private var pbuffer: EGLSurface? = null  // what the shaders are built against, before the preview is touched
     private var textureId = 0
     private val matrix = FloatArray(16)
     private val motion = PreviewMotion()
@@ -110,25 +118,12 @@ class PreviewPass(
         display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
         val version = IntArray(2)
         check(EGL14.eglInitialize(display, version, 0, version, 1)) { "eglInitialize" }
-        val attribs = intArrayOf(
-            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8,
-            EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_NONE,
-        )
-        val configs = arrayOfNulls<EGLConfig>(1)
-        val count = IntArray(1)
-        check(EGL14.eglChooseConfig(display, attribs, 0, configs, 0, 1, count, 0) && count[0] > 0) { "eglChooseConfig" }
-        context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT,
-            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
-        check(context != EGL14.EGL_NO_CONTEXT) { "eglCreateContext" }
-        eglSurface = EGL14.eglCreateWindowSurface(display, configs[0], outputSurface, intArrayOf(EGL14.EGL_NONE), 0)
-        check(eglSurface != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface" }
-        check(EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)) { "eglMakeCurrent" }
-        // A swap that waits for the screen could hold back the camera's buffers: this one never blocks, the oldest frame is dropped
-        EGL14.eglSwapInterval(display, 0)
-
-        // The plain program is the one that must work; the shader with the edge maths is only lost for peaking and zebras
-        plain = Program(link(VERTEX, PLAIN))
-        full = try { Program(link(VERTEX, FULL)) } catch (e: Throwable) { effectsWork = false; null }
+        // 3 only where the pass may convert raw YUV itself (see previewConversion); if anything fails there, all of it again in 2
+        if (Build.VERSION.SDK_INT < 33) setUpGl(2) else try { setUpGl(3) } catch (e: Throwable) {
+            if (released) throw e
+            tearDownGl()
+            setUpGl(2)
+        }
 
         val ids = IntArray(1)
         GLES20.glGenTextures(1, ids, 0)
@@ -146,6 +141,77 @@ class PreviewPass(
         }
     }
 
+    private fun setUpGl(client: Int) {
+        fun config(surfaces: Int): EGLConfig? {
+            val attribs = intArrayOf(
+                EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8,
+                EGL14.EGL_RENDERABLE_TYPE, if (client > 2) EGLExt.EGL_OPENGL_ES3_BIT_KHR else EGL14.EGL_OPENGL_ES2_BIT,
+                EGL14.EGL_SURFACE_TYPE, surfaces, EGL14.EGL_NONE,
+            )
+            val configs = arrayOfNulls<EGLConfig>(1)
+            val count = IntArray(1)
+            val ok = EGL14.eglChooseConfig(display, attribs, 0, configs, 0, 1, count, 0)
+            return configs[0].takeIf { ok && count[0] > 0 }
+        }
+        val both = config(EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT)
+        val chosen = checkNotNull(both ?: config(EGL14.EGL_WINDOW_BIT)) { "eglChooseConfig" }
+        context = EGL14.eglCreateContext(display, chosen, EGL14.EGL_NO_CONTEXT,
+            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, client, EGL14.EGL_NONE), 0)
+        check(context != EGL14.EGL_NO_CONTEXT) { "eglCreateContext" }
+
+        fun connect() {
+            eglSurface = EGL14.eglCreateWindowSurface(display, chosen, outputSurface, intArrayOf(EGL14.EGL_NONE), 0)
+            check(eglSurface != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface" }
+            check(EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)) { "eglMakeCurrent" }
+            // A swap that waits for the screen could hold back the camera's buffers: this one never blocks, the oldest frame is dropped
+            EGL14.eglSwapInterval(display, 0)
+        }
+        if (both != null) {
+            val offscreen = EGL14.eglCreatePbufferSurface(display, chosen,
+                intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
+            pbuffer = offscreen
+            check(EGL14.eglMakeCurrent(display, offscreen, offscreen, context)) { "eglMakeCurrent" }
+        } else {
+            connect()
+        }
+
+        // The plain program is the one that must work; the shader with the edge maths is only lost for peaking and zebras
+        plain = Program(link(ES2_VERTEX + VERTEX, ES2_FRAGMENT + PLAIN))
+        full = try { Program(link(ES2_VERTEX + VERTEX, ES2_FRAGMENT + FULL)) } catch (e: Throwable) {
+            if (client > 2) throw e
+            effectsWork = false
+            null
+        }
+        val extensions = GLES20.glGetString(GLES20.GL_EXTENSIONS).orEmpty()
+        if (client > 2 && "GL_EXT_YUV_target" in extensions && "GL_OES_EGL_image_external_essl3" in extensions) {
+            raw = Program(link(ES3_VERTEX + VERTEX, ES3_FRAGMENT + PLAIN)) to
+                full?.let { Program(link(ES3_VERTEX + VERTEX, ES3_FRAGMENT + FULL)) }
+        }
+
+        // Connected to the preview only now: a build slow enough to be given up on must leave it free for the plain picture
+        if (both != null) {
+            check(!released) { "given up" }
+            connect()
+            dropPbuffer()
+        }
+    }
+
+    private fun dropPbuffer() {
+        pbuffer?.let { EGL14.eglDestroySurface(display, it) }
+        pbuffer = null
+    }
+
+    // Destroying the context frees every GL object made in it
+    private fun tearDownGl() {
+        plain = null
+        full = null
+        raw = null
+        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        dropPbuffer()
+        if (::eglSurface.isInitialized) EGL14.eglDestroySurface(display, eglSurface)
+        if (::context.isInitialized) EGL14.eglDestroyContext(display, context)
+    }
+
     private fun draw(newFrame: Boolean) {
         if (released) return
         if (failed) {
@@ -156,6 +222,7 @@ class PreviewPass(
             if (newFrame) {
                 // Always, or the camera stalls
                 texture.updateTexImage()
+                rawRefused = false
                 texture.getTransformMatrix(matrix)
                 if (!haveFrame) {
                     haveFrame = true
@@ -163,6 +230,14 @@ class PreviewPass(
                     // a matrix that doesn't turn it when the output expects it to would draw it sideways
                     val matrixTurns = abs(matrix[0]) < 0.01f && abs(matrix[5]) < 0.01f
                     check(matrixTurns == turned) { "preview transform turns=$matrixTurns, expected $turned" }
+                }
+                if (Build.VERSION.SDK_INT >= 33) {
+                    val space = texture.dataSpace
+                    if (space != dataSpace) {
+                        dataSpace = space
+                        conversion = previewConversion(Build.VERSION.SDK_INT, raw != null, space)
+                        android.util.Log.i("PreviewPass", "Camera dataspace $space, converting ${conversion != null}")
+                    }
                 }
             } else if (!haveFrame) {
                 return
@@ -173,17 +248,37 @@ class PreviewPass(
             val current = aim
             val frame = motion.step(seconds, current, look, Motion.on())
             val timestamp = texture.timestamp
-            paint(frame, current.sample(frame.window, timestamp))
-            // A TextureView sets its own size back when the view is resized; the next buffer is dequeued after this swap
-            outputTexture.setDefaultBufferSize(outputWidth, outputHeight)
-            if (!EGL14.eglSwapBuffers(display, eglSurface)) throw IllegalStateException("eglSwapBuffers ${EGL14.eglGetError()}")
-            shownWindow = frame.window
-            if (newFrame) check(!probe.failed(timestamp)) { "Preview sampled only zero YUV frames" }
+            val window = current.sample(frame.window, timestamp)
+            clearGlErrors()
+            paint(frame, window)
+            var error = GLES20.glGetError()
+            // Raw sampling of a buffer that isn't YUV draws nothing: this buffer is painted the ordinary way from here on
+            if (error != GLES20.GL_NO_ERROR && conversion != null && raw != null && !rawRefused) {
+                rawRefused = true
+                clearGlErrors()
+                paint(frame, window)
+                error = GLES20.glGetError()
+            }
+            // Nothing that failed to draw is shown: the last picture stays up, and Preview goes over to the plain one if it keeps on
+            val drawn = error == GLES20.GL_NO_ERROR
+            check(!drawFailures.givesUp(drawn, newFrame)) { "Preview drew nothing: $error" }
+            if (drawn) {
+                // A TextureView sets its own size back when the view is resized; the next buffer is dequeued after this swap
+                outputTexture.setDefaultBufferSize(outputWidth, outputHeight)
+                if (!EGL14.eglSwapBuffers(display, eglSurface)) throw IllegalStateException("eglSwapBuffers ${EGL14.eglGetError()}")
+                shownWindow = frame.window
+                if (newFrame) check(!probe.failed(timestamp)) { "Preview sampled only zero YUV frames" }
+            }
             handler.removeCallbacks(tick)
             if (motion.moving) handler.postDelayed(tick, TICK_MS) else lastNs = 0L
         } catch (e: Throwable) {
             if (!released && !failed) { failed = true; onError(e) }
         }
+    }
+
+    // GL keeps a flag for each kind of error until it's read
+    private fun clearGlErrors() {
+        repeat(8) { if (GLES20.glGetError() == GLES20.GL_NO_ERROR) return }
     }
 
     // Sample the whole camera texture without the preview crop, peaking or zebras.
@@ -215,8 +310,14 @@ class PreviewPass(
     private fun paint(frame: PreviewMotion.Frame, w: Magnify.Window) {
         val look = this.look
         val effects = effectsWork && (frame.edgeMix > 0f || frame.zebraMix > 0f)
-        val program = (if (effects) full else plain) ?: plain!!
+        val ownPrograms = if (conversion != null && !rawRefused) raw else null
+        val own = if (ownPrograms != null) conversion else null
+        val program = (if (effects) ownPrograms?.second ?: full else ownPrograms?.first ?: plain) ?: plain!!
         GLES20.glUseProgram(program.id)
+        if (own != null) {
+            GLES20.glUniformMatrix3fv(program.uniform("uToRgb"), 1, false, own.matrix, 0)
+            GLES20.glUniform3fv(program.uniform("uYuvOffset"), 1, own.offset, 0)
+        }
         GLES20.glEnableVertexAttribArray(program.pos)
         GLES20.glVertexAttribPointer(program.pos, 2, GLES20.GL_FLOAT, false, 0, QUAD)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -246,9 +347,7 @@ class PreviewPass(
             try {
                 if (::texture.isInitialized) texture.release()
                 if (::display.isInitialized) {
-                    EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-                    if (::eglSurface.isInitialized) EGL14.eglDestroySurface(display, eglSurface)
-                    if (::context.isInitialized) EGL14.eglDestroyContext(display, context)
+                    tearDownGl()
                     EGL14.eglTerminate(display)
                 }
                 // After the EGL surface is gone: the SurfaceTexture is the preview's and lives on
@@ -293,15 +392,49 @@ class PreviewPass(
         val QUAD: java.nio.FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
             .apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
 
+        // The shaders below are written once for both languages: these are what differs
+        const val ES2_VERTEX = """
+            #define IN attribute
+            #define OUT varying
+        """
+        const val ES3_VERTEX = """#version 300 es
+            #define IN in
+            #define OUT out
+        """
+        const val ES2_FRAGMENT = """
+            #extension GL_OES_EGL_image_external : require
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+            precision highp float;
+            #else
+            precision mediump float;
+            #endif
+            #define IN varying
+            #define COLOUR gl_FragColor
+            uniform samplerExternalOES uTex;
+            vec3 camera(vec2 t) { return texture2D(uTex, t).rgb; }
+        """
+        const val ES3_FRAGMENT = """#version 300 es
+            #extension GL_OES_EGL_image_external_essl3 : require
+            #extension GL_EXT_YUV_target : require
+            precision highp float;
+            #define IN in
+            #define COLOUR colour
+            out vec4 colour;
+            uniform highp __samplerExternal2DY2YEXT uTex;
+            uniform mat3 uToRgb;
+            uniform vec3 uYuvOffset;
+            vec3 camera(vec2 t) { return clamp(uToRgb * (texture(uTex, t).xyz - uYuvOffset), 0.0, 1.0); }
+        """
+
         // vPic: where this pixel is in the picture (GL's own space, up is 1), through the magnify window. vTex: where that is in the
         // camera's texture, by the SurfaceTexture's matrix (the turn to upright and GL's flip).
         const val VERTEX = """
-            attribute vec2 aPos;
+            IN vec2 aPos;
             uniform mat4 uMat;
             uniform vec2 uOff;
             uniform float uScale;
-            varying vec2 vPic;
-            varying vec2 vTex;
+            OUT vec2 vPic;
+            OUT vec2 vTex;
             void main() {
                 gl_Position = vec4(aPos, 0.0, 1.0);
                 vPic = uOff + (aPos * 0.5 + 0.5) * uScale;
@@ -309,29 +442,15 @@ class PreviewPass(
             }"""
 
         const val PLAIN = """
-            #extension GL_OES_EGL_image_external : require
-            #ifdef GL_FRAGMENT_PRECISION_HIGH
-            precision highp float;
-            #else
-            precision mediump float;
-            #endif
-            varying vec2 vPic;
-            varying vec2 vTex;
-            uniform samplerExternalOES uTex;
-            void main() { gl_FragColor = texture2D(uTex, vTex); }"""
+            IN vec2 vPic;
+            IN vec2 vTex;
+            void main() { COLOUR = vec4(camera(vTex), 1.0); }"""
 
         // cinema_tint's judgement: peaking is both Sobel gradients on a BT.601 grey (each held to 255, then their mean) past a
         // threshold; zebras are black diagonal stripes, 4 px and 4 px, where BT.709 luma reaches the level. The edge paints over the stripes.
         const val FULL = """
-            #extension GL_OES_EGL_image_external : require
-            #ifdef GL_FRAGMENT_PRECISION_HIGH
-            precision highp float;
-            #else
-            precision mediump float;
-            #endif
-            varying vec2 vPic;
-            varying vec2 vTex;
-            uniform samplerExternalOES uTex;
+            IN vec2 vPic;
+            IN vec2 vTex;
             uniform mat4 uMat;
             uniform vec2 uStep;
             uniform float uEdgeFrom;
@@ -342,11 +461,11 @@ class PreviewPass(
             uniform vec2 uOutSize;
 
             float grey(vec2 p) {
-                return dot(texture2D(uTex, (uMat * vec4(p, 0.0, 1.0)).xy).rgb, vec3(0.299, 0.587, 0.114)) * 255.0;
+                return dot(camera((uMat * vec4(p, 0.0, 1.0)).xy), vec3(0.299, 0.587, 0.114)) * 255.0;
             }
 
             void main() {
-                vec3 c = texture2D(uTex, vTex).rgb;
+                vec3 c = camera(vTex);
                 vec3 o = c;
                 if (uZebraMix > 0.0) {
                     float luma = dot(c, vec3(0.2126, 0.7152, 0.0722)) * 255.0;
@@ -370,7 +489,7 @@ class PreviewPass(
                     float gy = min(abs((g - a) + 2.0 * (h - b) + (i - cc)), 255.0);
                     if (gx * 0.5 + gy * 0.5 > uEdgeFrom) o = mix(o, uEdgeColour, uEdgeMix);
                 }
-                gl_FragColor = vec4(o, 1.0);
+                COLOUR = vec4(o, 1.0);
             }"""
     }
 }
