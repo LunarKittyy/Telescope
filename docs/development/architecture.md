@@ -1,4 +1,4 @@
-<!-- covers: rust/Cargo.toml android/app/src/main/AndroidManifest.xml rust/crates/*/src/lib.rs rust/windows/virtualcamera rust/crates/core/src/config.rs rust/crates/link/src/feeds.rs rust/crates/link/src/net.rs rust/crates/link/src/plugin.rs rust/crates/media/src/mjpeg.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/wincam.rs rust/crates/shell/src/window.rs rust/crates/shell/src/worker.rs rust/crates/ui-kit/ui/theme.slint; checked: 532e11545 -->
+<!-- covers: rust/Cargo.toml android/app/src/main/AndroidManifest.xml rust/crates/*/src/lib.rs rust/windows/virtualcamera rust/crates/core/src/config.rs rust/crates/link/src/feeds.rs rust/crates/link/src/net.rs rust/crates/link/src/plugin.rs rust/crates/media/src/mjpeg.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/wincam.rs rust/crates/shell/src/window.rs rust/crates/shell/src/worker.rs rust/crates/ui-kit/ui/theme.slint; checked: 9ed63fe59 -->
 # Architecture
 
 How Telescope fits together, for contributors. The wire format is in [protocol.md](protocol.md) and the desktop's crates and plugin rules in [rust/ARCHITECTURE.md](../../rust/ARCHITECTURE.md).
@@ -46,6 +46,7 @@ Desktop paths are under `rust/crates/` and phone files under `android/app/src/ma
 | Colours and styling | `ui-kit/ui/theme.slint`. Shared controls are in `ui-kit/ui/widgets/` |
 | Pairing and reaching the phone | `link/src/plugin.rs` (Connection), `pairing.rs`, `phones.rs` (`RouteResolver`) |
 | Receiving and decoding video | `link/src/feeds.rs`, `media/src/mjpeg.rs`, `h264.rs`, `reader.rs`, and `shell/src/worker.rs` for the stream worker |
+| LensLink Camera (an iPhone as the source) | `streams/src/lenslink/` |
 | The virtual camera | `outputs/src/v4l2.rs` and `linux_setup.rs` on Linux, `mf.rs`, `wincam.rs` and `wininstall.rs` on Windows. The Windows 11 camera's DLL is `rust/windows/virtualcamera/` |
 | The microphone | `audio/src/` (`worker.rs`, `denoise.rs`, `virtual_mic.rs`, `plugin.rs`) |
 | Saved settings | `core/src/config.rs` |
