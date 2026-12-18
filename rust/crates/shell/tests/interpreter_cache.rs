@@ -56,27 +56,33 @@ export component W inherits Window {
 #[test]
 fn a_function_can_be_replaced_while_it_runs() {
     i_slint_backend_testing::init_no_event_loop();
-    let result = build(
-        r#"
+    // Asking for the unit unshares it, and the running body is borrowed differently before and after that
+    for unshared_first in [true, false] {
+        let result = build(
+            r#"
 export component W inherits Window {
     callback replace();
     public function answer() -> int { replace(); return 1; }
 }
 "#,
-    );
-    let definition = result.component("W").unwrap();
-    let instance = definition.create().unwrap();
-    // The callback has to be 'static, so it has a clone of its own, which shares the compiled unit
-    let shared = result.clone();
-    instance
-        .set_callback("replace", move |_| {
-            let unit = shared.compilation_unit(i_slint_core::InternalToken).unwrap();
-            let code = unit.sub_components.iter().flat_map(|sub| sub.functions.iter()).find(|f| f.name == "answer").map(|f| &f.code).unwrap();
-            *code.borrow_mut() = Expression::NumberLiteral(2.0);
-            Value::Void
-        })
-        .unwrap();
-    assert_eq!(instance.invoke("answer", &[]).unwrap(), Value::Number(1.0));
+        );
+        let definition = result.component("W").unwrap();
+        let instance = definition.create().unwrap();
+        // The callback has to be 'static, so it has a clone of its own, which shares the compiled unit
+        let shared = result.clone();
+        instance
+            .set_callback("replace", move |_| {
+                let unit = shared.compilation_unit(i_slint_core::InternalToken).unwrap();
+                let code = unit.sub_components.iter().flat_map(|sub| sub.functions.iter()).find(|f| f.name == "answer").map(|f| &f.code).unwrap();
+                *code.borrow_mut() = Expression::NumberLiteral(2.0);
+                Value::Void
+            })
+            .unwrap();
+        if unshared_first {
+            result.compilation_unit(i_slint_core::InternalToken).unwrap();
+        }
+        assert_eq!(instance.invoke("answer", &[]).unwrap(), Value::Number(1.0));
+    }
 }
 
 // The item tables' thread-local is destroyed before a thread-local that was created earlier, whose destructor reads a property of a native item.

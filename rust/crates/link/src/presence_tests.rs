@@ -58,9 +58,9 @@ fn idle_socket_waits_for_packets_and_rearms_after_reading() {
     let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
     socket.set_nonblocking(true).unwrap();
     let target = socket.local_addr().unwrap();
-    // SAFETY: Sockets unregisters the socket before dropping it.
-    unsafe { poller.add(&socket, Event::readable(0)) }.unwrap();
     let sockets = Sockets(vec![(target.ip(), socket)], poller);
+    // SAFETY: Sockets unregisters the socket before dropping it.
+    unsafe { sockets.1.add(&sockets.0[0].1, Event::readable(0)) }.unwrap();
     let (armed, waiting) = std::sync::mpsc::channel();
     let (woke, received) = std::sync::mpsc::channel();
     let worker = std::thread::spawn(move || {

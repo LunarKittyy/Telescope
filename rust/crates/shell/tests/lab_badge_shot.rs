@@ -42,7 +42,14 @@ fn the_plugins_tab_draws_with_the_lab_and_limited_tags() {
 #[test]
 fn the_plugins_tab_draws_with_the_tags_in_the_light_look() {
     let _look = LOOK.lock().unwrap_or_else(|e| e.into_inner());
+    /// Takes the look out of the environment again, also when the shot panics.
+    struct Unset;
+    impl Drop for Unset {
+        fn drop(&mut self) {
+            std::env::remove_var("SCENES_LOOK");
+        }
+    }
     std::env::set_var("SCENES_LOOK", "light");
+    let _unset = Unset;
     shot("plugins-tab-2-light");
-    std::env::remove_var("SCENES_LOOK");
 }
