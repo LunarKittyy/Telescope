@@ -42,7 +42,7 @@ ARCHIVES = {
 OLD_ADDRESSES = ["/", "/compare.html", "/favicon.svg", "/robots.txt", "/sitemap.xml"]
 OLD_ANCHORS = ["top", "setup", "connect", "get", "plugins", "controls", "more", "faq", "downloads"]
 
-# The only file pages may load from another website: it counts visits, without cookies
+# The only file pages may load from another website. It counts visits
 VISIT_COUNTER = "https://static.cloudflareinsights.com/beacon.min.js"
 
 

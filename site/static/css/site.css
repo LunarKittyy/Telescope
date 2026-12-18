@@ -296,6 +296,8 @@ details.fold > summary:hover { color: #fff; }
 .head .meta a { color: var(--ink-muted); }
 .body h2 { font-size: clamp(1.5rem, 2.6vw, 1.9rem); line-height: 1.15; margin-top: 56px; }
 .body h3 { margin-top: 32px; }
+/* text that starts right after the intro */
+.doc .body > :first-child:not(h2), .wide-page .body > p:first-child { margin-top: var(--s3); }
 .body p, .body li, .body dd, .body td { color: #c9cdd6; }
 .body p + p, .body ul + p, .body ol + p { margin-top: 14px; }
 .body h2 + *, .body h3 + p, .body h3 + div { margin-top: 12px; }
