@@ -38,8 +38,8 @@ Take the picture from an app or camera that sends it over RTSP, SRT or RTMP, lik
 Pick **Add a source**, then **Network stream** and the protocol the app or camera has:
 
 - **RTSP:** Telescope connects to the camera. Start the stream there and enter its address, like `rtsp://192.168.1.20:8554/stream`. A user name and password go in the address (`rtsp://user:password@192.168.1.20/stream`). They're stored in Telescope's settings file and left out of the log
-- **SRT:** the app sends to Telescope. Enter a port (1024 or higher), then point the app at this computer's IP address and that port over UDP, as the caller and without a passphrase
-- **RTMP:** the app sends to Telescope too. Enter a port, then point the app at `rtmp://<this computer's IP address>:<port>/`. Any app path and stream key work
+- **SRT:** the app sends to Telescope. Leave the port at 9000 or enter another (1024 or higher), then copy the address under it into the app, like `srt://192.168.1.10:9000`. The app sends as the caller, over UDP and without a passphrase
+- **RTMP:** the app sends to Telescope too. Leave the port at 1935 or enter another, then copy the address under it into the app, like `rtmp://192.168.1.10:1935/live/telescope`. Any app path and stream key work
 
 - **H.264 only,** 8-bit. The Connection card names the codec if the app sends something else
 - **Picture only.** Sound isn't read

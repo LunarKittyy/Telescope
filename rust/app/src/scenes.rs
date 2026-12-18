@@ -480,7 +480,9 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(None)),
                 Box::new(telescope_link::plugin::ConnectionPlugin::new(connection.clone(), shared)),
                 Box::new(telescope_streams::lenslink::LensLinkPlugin::new(None).without_discovery()),
-                Box::new(telescope_streams::network::NetworkStreamPlugin::new(Arc::new(telescope_media::FfmpegMedia), None)),
+                Box::new(telescope_streams::network::NetworkStreamPlugin::new(Arc::new(telescope_media::FfmpegMedia), None)
+                    // A documentation address for where an SRT or RTMP app sends to
+                    .with_web(Arc::new(telescope_core::testing::FakeWeb { addresses: vec!["192.0.2.10".into()].into(), ..Default::default() }))),
                 Box::new(telescope_effects::chroma_key::ChromaKeyPlugin::with_reader(pictures)),
                 Box::new(telescope_effects::face_exposure::FaceExposurePlugin::new()),
                 Box::new(telescope_effects::framing::FramingPlugin::new()),
@@ -1460,8 +1462,10 @@ fn network_setup(page: Page, width: f32, height: f32, call: fn(&std::rc::Rc<tele
     let (mut config, sources) = sources_setup(1, 1);
     config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
     config["plugin_configs"]["connection"]["phones"][0]["name"] = json!("My phone");
+    config["plugin_configs"]["connection"]["phones"][0]["ips"] = json!(["192.0.2.30"]);
+    config["plugin_configs"]["connection"]["phones"][0]["active_ip"] = json!("192.0.2.30");
     config["plugin_configs"]["network_stream"] = json!({"streams": [
-        {"id": "network:1", "protocol": "rtsp", "address": "rtsp://192.168.1.20:8554/stream"},
+        {"id": "network:1", "protocol": "rtsp", "address": "rtsp://192.0.2.20:8554/stream"},
         {"id": "network:2", "protocol": "srt", "address": "9000"},
         {"id": "network:3", "protocol": "rtmp", "address": "1935"},
     ]});
@@ -1480,12 +1484,18 @@ fn network_setup(page: Page, width: f32, height: f32, call: fn(&std::rc::Rc<tele
     }
 }
 
-/// Opens the Network stream step on the choice at `choice`, with `entered` pressed Add on.
-fn network_step(w: &std::rc::Rc<telescope_shell::window::Window>, choice: i32, entered: &str) {
+/// Opens the Network stream step and clicks the protocol at `choice`, with `entered` in the field and Add pressed.
+fn network_step(w: &std::rc::Rc<telescope_shell::window::Window>, choice: usize, entered: &str) {
+    let size = (WIDTH_THREE_COL, 900.0);
     w.call_ui("connection", "card", "add-source");
     w.call_ui_with("connection", "card", "add-kind-picked", &[json!("network")]);
-    w.call_ui_with("connection", "card", "add-choice", &[json!(choice)]);
+    let protocol = ["RTSP", "SRT", "RTMP"][choice];
+    if choice > 0 {
+        assert!(telescope_shell::scenes::click(w, &format!("Protocol: {protocol}"), size), "no {protocol} to click");
+    }
     if !entered.is_empty() {
+        let label = if choice == 0 { "RTSP address" } else { "Port to listen on" };
+        assert!(telescope_shell::scenes::fill_field(w, label, entered, size), "no field called {label}");
         w.call_ui_with("connection", "card", "add-address", &[json!(entered)]);
     }
 }
@@ -1499,7 +1509,7 @@ fn network_scenes(scenes: &mut Vec<Scene>) {
     scenes.push(Scene::new("network-step-srt", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 1, ""))));
     scenes.push(Scene::new("network-step-rtmp", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 2, ""))));
     scenes.push(Scene::new("network-step-rtsp-error", move || {
-        network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 0, "http://192.168.1.20"))
+        network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 0, "http://192.0.2.20"))
     }));
     scenes.push(Scene::new("network-step-port-error", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 1, "80"))));
     scenes.push(Scene::new("network-sources-tab", || {

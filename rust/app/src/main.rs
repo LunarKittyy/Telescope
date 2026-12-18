@@ -249,7 +249,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                 Box::new(machine.spout()),
                 Box::new(machine.spout_send()),
                 Box::new(lenslink),
-                Box::new(telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), network.clone())),
+                Box::new(telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), network.clone()).with_web(machine.web.clone())),
                 Box::new(telescope_effects::cinema::CinemaPlugin::new()),
                 Box::new(telescope_effects::background::BackgroundPlugin::with_reader(pictures.clone())),
                 Box::new(telescope_effects::face_exposure::FaceExposurePlugin::new()),

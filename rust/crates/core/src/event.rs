@@ -80,6 +80,12 @@ pub struct KindChoice {
     pub field_label: String,
     #[serde(default)]
     pub placeholder: String,
+    /// What the field starts with, like a default port.
+    #[serde(default)]
+    pub value: String,
+    /// Where the app or camera sends to, shown under the field with a copy button, with {entered} for what's in the field; "" for none.
+    #[serde(default)]
+    pub send_to: String,
 }
 
 /// One source of a SourceKindOffer.
@@ -256,6 +262,8 @@ events! {
     "source_kind_offered" => SourceKindOffered { offer: SourceKindOffer },
     /// The kind is gone (its plugin was switched off).
     "source_kind_removed" => SourceKindRemoved { kind: String },
+    /// A kind's step was opened in Add a source: its plugin may offer it again with what changed since (this computer's addresses).
+    "source_kind_step_opened" => SourceKindStepOpened { kind: String },
     /// An address was entered on a kind's step, with the id of the choice picked ("" without choices): its plugin answers with SourceAdded
     /// or SourceRefused.
     "source_address_entered" => SourceAddressEntered { kind: String, address: String, choice: String },

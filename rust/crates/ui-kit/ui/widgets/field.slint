@@ -58,6 +58,13 @@ export component TextField inherits Rectangle {
     accessible-label: label;
     accessible-value: text;
     accessible-placeholder-text: placeholder;
+    // A screen reader or voice control that sets the text, as typing it would
+    accessible-action-set-value(value) => {
+        if (enabled) {
+            root.text = value;
+            root.edited(value);
+        }
+    }
     if has-icon: Icon { x: 7px; source: icon; tint: Theme.ink2; width: 16px; height: 16px; accessible-role: none; }
     if text == "" && placeholder != "": Text {
         x: input.x;

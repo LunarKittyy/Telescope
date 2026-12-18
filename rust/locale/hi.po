@@ -225,6 +225,9 @@ msgstr "जोड़े गए प्लगइन्स"
 msgid "Address"
 msgstr "पता"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "हर फ़्रेम जोड़ता है और वह छोड़ देता है जो सिर्फ़ एक बार दिखता है, जैसे सैटेलाइट और नॉइज़. मंद चीज़ों के लिए."
 
@@ -1176,6 +1179,9 @@ msgstr "विवरण डायग्नोस्टिक्स कॉपी 
 
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "पेयरिंग टोकन, पते या फ़ाइल पाथ के बिना बग रिपोर्ट के लिए जानकारी कॉपी करें."
+
+msgid "Copy the address to paste it into the app."
+msgstr ""
 
 msgid "Copy the command to paste in a terminal."
 msgstr "टर्मिनल में पेस्ट करने के लिए कमांड कॉपी करें."
@@ -4997,10 +5003,10 @@ msgstr "APK चुनें"
 msgid "Select device"
 msgstr "डिवाइस चुनें"
 
-msgid "Send H.264 from the app to this computer."
+msgid "Send H.264 as the caller, with no passphrase."
 msgstr ""
 
-msgid "Send H.264 to this computer, with no passphrase."
+msgid "Send H.264 from the app to this computer."
 msgstr ""
 
 msgid "Send a test"

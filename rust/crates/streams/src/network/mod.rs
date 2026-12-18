@@ -14,6 +14,7 @@ use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, VideoFeed};
 use telescope_core::plugin::ConfigRejected;
 use telescope_core::source::{ControlClient, StreamSource};
+use telescope_core::web::Web;
 use telescope_core::{Host, Plugin, PluginInfo};
 
 pub const PLUGIN_NAME: &str = "network_stream";
@@ -99,12 +100,18 @@ pub struct NetworkStreamPlugin {
     media: Arc<dyn Media>,
     dev: Option<NetworkStream>,
     saved: Vec<Saved>,
+    /// This computer's addresses, for where an SRT or RTMP app sends to; none shown without it.
+    web: Option<Arc<dyn Web>>,
 }
 
 impl NetworkStreamPlugin {
     /// With the dev launcher's source when it asks for one.
     pub fn new(media: Arc<dyn Media>, dev: Option<NetworkStream>) -> Self {
-        Self { media, dev, saved: Vec::new() }
+        Self { media, dev, saved: Vec::new(), web: None }
+    }
+
+    pub fn with_web(self, web: Arc<dyn Web>) -> Self {
+        Self { web: Some(web), ..self }
     }
 
     fn source(&self, saved: &Saved) -> Option<Arc<NetworkSource>> {
@@ -130,8 +137,16 @@ impl NetworkStreamPlugin {
             .filter_map(|s| Some(KindSource { id: s.id.clone(), sub: detail(&s.stream().ok()?) }))
             .collect();
         sources.extend(self.dev.as_ref().map(|stream| KindSource { id: DEV_SOURCE_ID.into(), sub: detail(stream) }));
+        // The best of this computer's addresses, looked up each time the step opens
+        let ip = self.web.as_ref().and_then(|w| w.addresses().into_iter().next());
         let choice = |id: &str, title: &str, how_to: String, field_label: String, placeholder: &str| KindChoice {
-            id: id.into(), title: title.into(), how_to, field_label, placeholder: placeholder.into(),
+            id: id.into(), title: title.into(), how_to, field_label, placeholder: placeholder.into(), ..KindChoice::default()
+        };
+        // A port starts at the usual one, with the address the app sends to under it
+        let listen = |id: &str, title: &str, how_to: String, port: &str, path: &str| KindChoice {
+            value: port.into(),
+            send_to: ip.as_ref().map_or_else(String::new, |ip| format!("{id}://{ip}:{{entered}}{path}")),
+            ..choice(id, title, how_to, tr("Port to listen on"), port)
         };
         SourceKindOffer {
             id: KIND.into(),
@@ -141,8 +156,9 @@ impl NetworkStreamPlugin {
             card_hint: tr("Start streaming from the app or camera."),
             choices: vec![
                 choice("rtsp", "RTSP", tr("Start an H.264 stream and enter its address."), tr("RTSP address"), "rtsp://192.168.1.20:8554/stream"),
-                choice("srt", "SRT", tr("Send H.264 to this computer, with no passphrase."), tr("Port to listen on"), "9000"),
-                choice("rtmp", "RTMP", tr("Send H.264 from the app to this computer."), tr("Port to listen on"), "1935"),
+                listen("srt", "SRT", tr("Send H.264 as the caller, with no passphrase."), "9000", ""),
+                // Any app path and stream key is taken; a full one suits the apps that want one
+                listen("rtmp", "RTMP", tr("Send H.264 from the app to this computer."), "1935", "/live/telescope"),
             ],
             sources,
             ..SourceKindOffer::default()
@@ -232,6 +248,7 @@ impl Plugin for NetworkStreamPlugin {
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         match event {
             Event::SourceAddressEntered { kind, address, choice } if kind == KIND => self.add(host, choice, address),
+            Event::SourceKindStepOpened { kind } if kind == KIND => self.announce(host),
             Event::ForgetSourceRequested { source_id } => self.forget(host, source_id),
             _ => {}
         }

@@ -225,6 +225,9 @@ msgstr "Plugins adicionados"
 msgid "Address"
 msgstr "Endereço"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "Soma cada quadro e deixa de fora o que aparece só uma vez, como satélites e ruído. Para objetos tênues."
 
@@ -1176,6 +1179,9 @@ msgstr "Copiar diagnósticos tem os detalhes."
 
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Copia informações para um relatório de erro sem tokens de pareamento, endereços ou caminhos de arquivo."
+
+msgid "Copy the address to paste it into the app."
+msgstr ""
 
 msgid "Copy the command to paste in a terminal."
 msgstr "Copiar o comando para colar em um terminal."
@@ -4997,10 +5003,10 @@ msgstr "Selecionar APK"
 msgid "Select device"
 msgstr "Selecionar dispositivo"
 
-msgid "Send H.264 from the app to this computer."
+msgid "Send H.264 as the caller, with no passphrase."
 msgstr ""
 
-msgid "Send H.264 to this computer, with no passphrase."
+msgid "Send H.264 from the app to this computer."
 msgstr ""
 
 msgid "Send a test"

@@ -225,6 +225,9 @@ msgstr "Eklenen eklentiler"
 msgid "Address"
 msgstr "Adres"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "Her kareyi ekler, sadece bir kez görünen şeyleri (uydular ve parazit gibi) dışarıda bırakır. Soluk nesneler için."
 
@@ -1176,6 +1179,9 @@ msgstr "Ayrıntılar Tanılama bilgilerini kopyala seçeneğinde."
 
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Eşleştirme belirteçleri, adresler veya dosya yolları olmadan bir hata raporu için bilgileri kopyala."
+
+msgid "Copy the address to paste it into the app."
+msgstr ""
 
 msgid "Copy the command to paste in a terminal."
 msgstr "Bir uçbirime yapıştırmak için komutu kopyala."
@@ -4997,10 +5003,10 @@ msgstr "APK Seç"
 msgid "Select device"
 msgstr "Cihaz seç"
 
-msgid "Send H.264 from the app to this computer."
+msgid "Send H.264 as the caller, with no passphrase."
 msgstr ""
 
-msgid "Send H.264 to this computer, with no passphrase."
+msgid "Send H.264 from the app to this computer."
 msgstr ""
 
 msgid "Send a test"

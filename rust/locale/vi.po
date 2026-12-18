@@ -225,6 +225,9 @@ msgstr "Tiện ích bổ sung đã thêm"
 msgid "Address"
 msgstr "Địa chỉ"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "Cộng dồn mọi khung hình và bỏ những gì chỉ xuất hiện một lần, như vệ tinh và nhiễu. Dùng cho vật thể mờ."
 
@@ -1175,6 +1178,9 @@ msgstr "Sao chép chẩn đoán có thông tin chi tiết."
 
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Sao chép thông tin cho báo cáo lỗi mà không kèm mã ghép đôi, địa chỉ hay đường dẫn tệp."
+
+msgid "Copy the address to paste it into the app."
+msgstr ""
 
 msgid "Copy the command to paste in a terminal."
 msgstr "Sao chép lệnh để dán vào cửa sổ dòng lệnh."
@@ -4985,10 +4991,10 @@ msgstr "Chọn APK"
 msgid "Select device"
 msgstr "Chọn thiết bị"
 
-msgid "Send H.264 from the app to this computer."
+msgid "Send H.264 as the caller, with no passphrase."
 msgstr ""
 
-msgid "Send H.264 to this computer, with no passphrase."
+msgid "Send H.264 from the app to this computer."
 msgstr ""
 
 msgid "Send a test"

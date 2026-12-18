@@ -82,6 +82,10 @@ export struct AddView {
     link-url: string,
     field-label: string,
     placeholder: string,
+    field-value: string,
+    // Where the app sends to, round what's typed in the field
+    send-to-before: string,
+    send-to-after: string,
     error: string,
     step-found: [FoundRow],
 }
@@ -300,7 +304,11 @@ component AddSourceBody inherits VerticalLayout {
     callback add-found(string);
     callback link-clicked;
     callback choice-picked(int);
+    callback copy(string);
     property <string> address;
+    // A choice brings its own starting text (a port), also when the plugin picks it
+    property <int> step-choice: view.choice;
+    changed step-choice => { root.address = view.field-value; }
     spacing: Theme.gap;
     if view.kind == "": VerticalLayout {
         spacing: Theme.gap;
@@ -333,15 +341,13 @@ component AddSourceBody inherits VerticalLayout {
     }
     if view.address-step: VerticalLayout {
         spacing: Theme.gap;
+        init => { root.address = view.field-value; }
         if view.choices.length > 1: Segmented {
             items: view.choices;
             current: view.choice;
             label: @tr("Protocol");
             hue: root.hue;
-            picked(i) => {
-                root.address = "";
-                root.choice-picked(i);
-            }
+            picked(i) => { root.choice-picked(i); }
         }
         Status { text: view.how-to; }
         if view.link-text != "": HorizontalLayout {
@@ -377,6 +383,31 @@ component AddSourceBody inherits VerticalLayout {
                 accepted => { if (self.text != "") { root.address-entered(self.text); } }
             }
             if view.error != "": Status { text: view.error; kind: "err"; }
+        }
+        if view.send-to-before != "": VerticalLayout {
+            property <string> send-to: view.send-to-before + (root.address != "" ? root.address : view.placeholder) + view.send-to-after;
+            spacing: Theme.u(2);
+            Text { text: @tr("Address to send to"); font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; color: Theme.ink; accessible-role: none; }
+            HorizontalLayout {
+                spacing: Theme.gap;
+                Text {
+                    text: send-to;
+                    font-family: Theme.font;
+                    font-size: Theme.body;
+                    color: Theme.ink;
+                    overflow: elide;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                }
+                IconButton { raised: true;
+                    icon: Icons.copy;
+                    label: @tr("Copy");
+                    tip: @tr("Copy");
+                    tip-detail: @tr("Copy the address to paste it into the app.");
+                    clicked => { root.copy(send-to); }
+                }
+            }
         }
     }
     // The rows of the phone's step. Under one layout, so they sit in a dialog's flow and come and go inside it
@@ -517,11 +548,15 @@ export component ConnectionCard inherits Card {
     in property <string> link-url;
     in property <string> field-label;
     in property <string> placeholder;
+    in property <string> field-value;
+    in property <string> send-to-before;
+    in property <string> send-to-after;
     in property <string> error;
     in property <[FoundRow]> step-found;
     callback add-address(string);
     callback add-found(string);
     callback add-link;
+    callback add-copy(string);
     callback pick(string);
     callback usb-action-clicked;
     callback usb-link-clicked;
@@ -697,11 +732,13 @@ export component ConnectionCard inherits Card {
                         usb-action: root.usb-action, usb-pick-action: root.usb-pick-action, picks: root.picks,
                         result-text: root.result-text, paired: root.paired,
                         address-step: root.address-step, choices: root.choices, choice: root.choice, how-to: root.how-to, link-text: root.link-text, link-url: root.link-url,
-                        field-label: root.field-label, placeholder: root.placeholder, error: root.error, step-found: root.step-found,
+                        field-label: root.field-label, placeholder: root.placeholder, field-value: root.field-value,
+                        send-to-before: root.send-to-before, send-to-after: root.send-to-after, error: root.error, step-found: root.step-found,
                     };
                     address-entered(text) => { root.add-address(text); }
                     add-found(id) => { root.add-found(id); }
                     link-clicked => { root.add-link(); }
+                    copy(text) => { root.add-copy(text); }
                     choice-picked(i) => { root.add-choice(i); }
                     kind-picked(id) => { root.add-kind-picked(id); }
                     back => { root.add-back(); }
@@ -951,6 +988,7 @@ export component SourcesTab inherits VerticalLayout {
     callback add-address(string);
     callback add-link;
     callback add-choice(int);
+    callback add-copy(string);
     callback pick(string);
     callback usb-action-clicked;
     callback usb-link-clicked;
@@ -1054,6 +1092,7 @@ export component SourcesTab inherits VerticalLayout {
                         address-entered(text) => { root.add-address(text); }
                         add-found(id) => { root.add-found(id); }
                         link-clicked => { root.add-link(); }
+                        copy(text) => { root.add-copy(text); }
                         choice-picked(i) => { root.add-choice(i); }
                         kind-picked(id) => { root.add-kind-picked(id); }
                         back => { root.add-back(); }

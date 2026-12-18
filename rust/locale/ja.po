@@ -225,6 +225,9 @@ msgstr "追加されたプラグイン"
 msgid "Address"
 msgstr "アドレス"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "すべてのフレームを加算します。衛星やノイズのように一度しか写らないものは除外します。淡い対象向けです。"
 
@@ -1175,6 +1178,9 @@ msgstr "詳細は「診断情報をコピー」で確認できます。"
 
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "ペアリング トークン、アドレス、ファイル パスを含めずに、バグ報告用の情報をコピーします。"
+
+msgid "Copy the address to paste it into the app."
+msgstr ""
 
 msgid "Copy the command to paste in a terminal."
 msgstr "ターミナルに貼り付けるコマンドをコピーします。"
@@ -4985,10 +4991,10 @@ msgstr "APKを選択"
 msgid "Select device"
 msgstr "デバイスを選択"
 
-msgid "Send H.264 from the app to this computer."
+msgid "Send H.264 as the caller, with no passphrase."
 msgstr ""
 
-msgid "Send H.264 to this computer, with no passphrase."
+msgid "Send H.264 from the app to this computer."
 msgstr ""
 
 msgid "Send a test"

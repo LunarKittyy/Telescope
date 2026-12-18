@@ -225,6 +225,9 @@ msgstr "Plugin yang ditambahkan"
 msgid "Address"
 msgstr "Alamat"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "Menambahkan setiap frame dan membuang yang hanya muncul sekali, seperti satelit dan noise. Untuk objek yang redup."
 
@@ -1175,6 +1178,9 @@ msgstr "Salin diagnostik memiliki detailnya."
 
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Salin info untuk laporan bug tanpa token penyandingan, alamat, atau jalur file."
+
+msgid "Copy the address to paste it into the app."
+msgstr ""
 
 msgid "Copy the command to paste in a terminal."
 msgstr "Salin perintah untuk ditempel di terminal."
@@ -4985,10 +4991,10 @@ msgstr "Pilih APK"
 msgid "Select device"
 msgstr "Pilih ponsel"
 
-msgid "Send H.264 from the app to this computer."
+msgid "Send H.264 as the caller, with no passphrase."
 msgstr ""
 
-msgid "Send H.264 to this computer, with no passphrase."
+msgid "Send H.264 from the app to this computer."
 msgstr ""
 
 msgid "Send a test"

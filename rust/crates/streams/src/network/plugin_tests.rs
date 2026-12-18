@@ -92,3 +92,26 @@ fn the_dev_launchers_source_is_listed_but_not_saved() {
     p.on_event(&mut host, &Event::ForgetSourceRequested { source_id: "network:stream".into() });
     assert!(offered(&host).sources.is_empty());
 }
+
+#[test]
+fn a_port_starts_at_the_usual_one_and_says_where_to_send_at_the_address_this_computer_has_now() {
+    let web = Arc::new(telescope_core::testing::FakeWeb { addresses: vec!["192.0.2.10".into(), "100.64.0.7".into()].into(), ..Default::default() });
+    let (mut p, mut host) = (plugin(None).with_web(web.clone()), FakeHost::new());
+    p.setup(&mut host);
+    let send_to = |host: &FakeHost| offered(host).choices.into_iter().map(|c| (c.id, c.value, c.send_to)).collect::<Vec<_>>();
+    assert_eq!(send_to(&host), [
+        ("rtsp".into(), "".into(), "".into()),
+        ("srt".into(), "9000".into(), "srt://192.0.2.10:{entered}".into()),
+        ("rtmp".into(), "1935".into(), "rtmp://192.0.2.10:{entered}/live/telescope".into()),
+    ]);
+
+    *web.addresses.lock().unwrap() = vec!["192.0.2.11".into()];
+    p.on_event(&mut host, &Event::SourceKindStepOpened { kind: "lenslink".into() });
+    assert_eq!(send_to(&host)[1].2, "srt://192.0.2.10:{entered}", "another kind's step");
+    p.on_event(&mut host, &Event::SourceKindStepOpened { kind: KIND.into() });
+    assert_eq!(send_to(&host)[1].2, "srt://192.0.2.11:{entered}");
+
+    web.addresses.lock().unwrap().clear();
+    p.on_event(&mut host, &Event::SourceKindStepOpened { kind: KIND.into() });
+    assert_eq!(send_to(&host)[1], ("srt".into(), "9000".into(), "".into()), "no address, no line");
+}

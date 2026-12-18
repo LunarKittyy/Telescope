@@ -225,6 +225,9 @@ msgstr "Dodane wtyczki"
 msgid "Address"
 msgstr "Adres"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "Dodaje każdą klatkę i pomija to, co pojawia się tylko raz, jak satelity i szum. Do słabo świecących obiektów."
 
@@ -1177,6 +1180,9 @@ msgstr "Opcja Skopiuj dane diagnostyczne zawiera szczegóły."
 
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Skopiuj informacje do zgłoszenia błędu bez tokenów parowania, adresów ani ścieżek plików."
+
+msgid "Copy the address to paste it into the app."
+msgstr ""
 
 msgid "Copy the command to paste in a terminal."
 msgstr "Skopiuj polecenie do wklejenia w terminalu."
@@ -5009,10 +5015,10 @@ msgstr "Wybierz plik APK"
 msgid "Select device"
 msgstr "Wybierz urządzenie"
 
-msgid "Send H.264 from the app to this computer."
+msgid "Send H.264 as the caller, with no passphrase."
 msgstr ""
 
-msgid "Send H.264 to this computer, with no passphrase."
+msgid "Send H.264 from the app to this computer."
 msgstr ""
 
 msgid "Send a test"

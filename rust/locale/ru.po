@@ -225,6 +225,9 @@ msgstr "Добавленные плагины"
 msgid "Address"
 msgstr "Адрес"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "Складывает каждый кадр и отбрасывает одноразовое, например спутники и шум. Для слабых объектов."
 
@@ -1177,6 +1180,9 @@ msgstr "Подробности - в «Скопировать диагности�
 
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Скопировать данные для отчета об ошибке без токенов сопряжения, адресов и путей к файлам."
+
+msgid "Copy the address to paste it into the app."
+msgstr ""
 
 msgid "Copy the command to paste in a terminal."
 msgstr "Скопировать команду для вставки в терминал."
@@ -5009,10 +5015,10 @@ msgstr "Выбрать APK"
 msgid "Select device"
 msgstr "Выбрать устройство"
 
-msgid "Send H.264 from the app to this computer."
+msgid "Send H.264 as the caller, with no passphrase."
 msgstr ""
 
-msgid "Send H.264 to this computer, with no passphrase."
+msgid "Send H.264 from the app to this computer."
 msgstr ""
 
 msgid "Send a test"

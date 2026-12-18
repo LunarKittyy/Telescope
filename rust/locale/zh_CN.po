@@ -225,6 +225,9 @@ msgstr "已添加的插件"
 msgid "Address"
 msgstr "地址"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "将每一帧叠加，并去掉只出现一次的内容（如卫星痕迹和噪点）。适合拍摄暗弱的目标。"
 
@@ -1175,6 +1178,9 @@ msgstr "复制诊断信息可查看详情。"
 
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "复制用于问题报告的信息，不含配对令牌、地址或文件路径。"
+
+msgid "Copy the address to paste it into the app."
+msgstr ""
 
 msgid "Copy the command to paste in a terminal."
 msgstr "复制命令以粘贴到终端中。"
@@ -4985,10 +4991,10 @@ msgstr "选择 APK"
 msgid "Select device"
 msgstr "选择设备"
 
-msgid "Send H.264 from the app to this computer."
+msgid "Send H.264 as the caller, with no passphrase."
 msgstr ""
 
-msgid "Send H.264 to this computer, with no passphrase."
+msgid "Send H.264 from the app to this computer."
 msgstr ""
 
 msgid "Send a test"

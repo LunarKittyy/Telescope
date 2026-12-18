@@ -835,6 +835,12 @@ impl ConnectionPlugin {
         put("link-url", text(|k| &k.link_url));
         put("field-label", choice.map_or_else(|| text(|k| &k.field_label), |c| json!(c.field_label)));
         put("placeholder", choice.map_or_else(|| text(|k| &k.placeholder), |c| json!(c.placeholder)));
+        put("field-value", json!(choice.map_or("", |c| c.value.as_str())));
+        // The window joins the two halves round what's typed
+        let send_to = choice.map_or("", |c| c.send_to.as_str());
+        let (before, after) = send_to.split_once("{entered}").unwrap_or((send_to, ""));
+        put("send-to-before", json!(before));
+        put("send-to-after", json!(after));
         put("error", json!(if step.is_some() { self.step_error.as_str() } else { "" }));
         put("step-found", json!(if step.is_some() { self.found.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect() } else { Vec::new() }));
         let Some(add) = self.add.as_ref().filter(|_| self.add_kind == "phone") else {
@@ -907,6 +913,7 @@ impl ConnectionPlugin {
                 self.step_error.clear();
                 self.step_choice = 0;
                 self.render_add(host, true);
+                host.emit(Event::SourceKindStepOpened { kind: other.to_string() });
             }
             other => log::warn!("Add a source: no step for the kind {other}"),
         }
@@ -1984,6 +1991,7 @@ impl Plugin for ConnectionPlugin {
                 self.step_error.clear();
                 self.render_add(host, true);
             }
+            ("card", "add-copy") | ("sources", "add-copy") => host.copy_text(&s(0)),
             ("card", "add-link") | ("sources", "add-link") => {
                 if let Some(kind) = self.kinds.get(&self.add_kind) {
                     host.open_url(&kind.link_url);
@@ -2988,17 +2996,23 @@ mod tests {
     fn a_kind_with_choices_shows_each_ones_texts_and_says_which_was_picked() {
         use telescope_core::event::{KindChoice, SourceKindOffer};
         let mut e = env();
-        let choice = |id: &str| KindChoice { id: id.into(), title: id.to_uppercase(), how_to: format!("How {id}"), field_label: format!("Label {id}"), placeholder: String::new() };
-        let offer = SourceKindOffer { id: "cam".into(), choices: vec![choice("one"), choice("two")], ..Default::default() };
+        let choice = |id: &str| KindChoice { id: id.into(), title: id.to_uppercase(), how_to: format!("How {id}"), field_label: format!("Label {id}"), ..Default::default() };
+        let two = KindChoice { value: "9000".into(), send_to: "srt://192.0.2.10:{entered}/x".into(), ..choice("two") };
+        let offer = SourceKindOffer { id: "cam".into(), choices: vec![choice("one"), two], ..Default::default() };
         e.plugin.on_event(&mut e.host, &Event::SourceKindOffered { offer });
         e.ui("card", "add-source", vec![]);
         e.ui("card", "add-kind-picked", vec![json!("cam")]);
+        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::SourceKindStepOpened { kind } if kind == "cam")), "its plugin hears the step opened");
         assert_eq!((&e.props("card")["choices"], &e.props("card")["how-to"]), (&json!(["ONE", "TWO"]), &json!("How one")));
+        assert_eq!(e.props("card")["send-to-before"], "");
 
         e.plugin.on_event(&mut e.host, &Event::SourceRefused { kind: "cam".into(), text: "No".into() });
         e.ui("sources", "add-choice", vec![json!(1)]);
         let card = e.props("card");
         assert_eq!((&card["choice"], &card["field-label"], &card["error"]), (&json!(1), &json!("Label two"), &json!("")));
+        assert_eq!((&card["field-value"], &card["send-to-before"], &card["send-to-after"]), (&json!("9000"), &json!("srt://192.0.2.10:"), &json!("/x")));
+        e.ui("sources", "add-copy", vec![json!("srt://192.0.2.10:9000/x")]);
+        assert_eq!(e.host.clipboard.as_deref(), Some("srt://192.0.2.10:9000/x"));
         e.ui("card", "add-address", vec![json!("x")]);
         assert!(e.host.events.iter().any(|ev| matches!(ev, Event::SourceAddressEntered { choice, .. } if choice == "two")));
     }

@@ -213,7 +213,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 <!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/network/** -->
 
 - [ ] **Add a source**, **Network stream**, **RTSP** with a camera's address adds it, Start shows the picture and Stop works while it is still connecting. A camera that sends HEVC shows the H.264 note.
-- [ ] **SRT** and **RTMP** with a port: Start waits for the app, the picture arrives once it sends to this computer's address and port and returns after the app stops and starts again.
+- [ ] **SRT** and **RTMP** with a port: the address under the port is this computer's and follows the port typed. Start waits for the app, the picture arrives once it sends to the copied address and returns after the app stops and starts again.
 - [ ] Added streams are still there after a restart, can be renamed, hidden and removed. `dev --keep --srt-listen 9000` still lists a Network stream source.
 
 ### Moblin Mobcam
