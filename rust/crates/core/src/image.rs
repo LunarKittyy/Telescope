@@ -1187,20 +1187,6 @@ pub fn grey_of(r: u8, g: u8, b: u8) -> u8 {
 mod tests {
     use super::*;
 
-    #[cfg(target_arch = "x86_64")]
-    #[test]
-    fn the_plain_loops_stay_on_the_thread_that_asked_for_them() {
-        let here = std::thread::current().id();
-        scalar_switch::plain(|| {
-            assert!(!avx2_wanted() && !sse41_wanted());
-            let other = std::thread::spawn(|| (avx2_wanted(), sse41_wanted())).join().unwrap();
-            assert_eq!(other, (std::arch::is_x86_feature_detected!("avx2"), std::arch::is_x86_feature_detected!("sse4.1")));
-            // The workers know nothing of the switch, so none of this thread's parts may go to them
-            crate::workers::each_part(&mut [(); 64], |_, _| assert_eq!(std::thread::current().id(), here));
-        });
-        assert_eq!(avx2_wanted(), std::arch::is_x86_feature_detected!("avx2"));
-    }
-
     #[test]
     fn the_alpha_comes_off_and_goes_back_on_in_any_size_of_picture() {
         // Tall enough to be spread over the workers, with a width that isn't a multiple of anything
@@ -1728,5 +1714,19 @@ mod tests {
             let worst = got.iter().zip(&want).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
             assert!(worst <= 3, "{w}x{h}: {worst} levels off");
         }
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn the_plain_loops_stay_on_the_thread_that_asked_for_them() {
+        let here = std::thread::current().id();
+        scalar_switch::plain(|| {
+            assert!(!avx2_wanted() && !sse41_wanted());
+            let other = std::thread::spawn(|| (avx2_wanted(), sse41_wanted())).join().unwrap();
+            assert_eq!(other, (std::arch::is_x86_feature_detected!("avx2"), std::arch::is_x86_feature_detected!("sse4.1")));
+            // The workers know nothing of the switch, so none of this thread's parts may go to them
+            crate::workers::each_part(&mut [(); 64], |_, _| assert_eq!(std::thread::current().id(), here));
+        });
+        assert_eq!(avx2_wanted(), std::arch::is_x86_feature_detected!("avx2"));
     }
 }
