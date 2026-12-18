@@ -807,7 +807,12 @@ fn hardware_decoding_follows_the_card_until_a_choice_is_made() {
     }
     r.ui("video", "hw-toggled", vec![json!(true)]);
     assert_eq!(r.plugin.get_config()["hw_decode"], json!(true));
-    assert_eq!(r.plugin.diagnostics(), vec![("Decoding".to_string(), "not streaming (graphics card selected)".to_string())]);
+    assert_eq!(r.plugin.diagnostics(), vec![
+        ("Decoding".to_string(), "not streaming (graphics card selected)".to_string()),
+        ("Stream colours".to_string(), "not seen yet".to_string()),
+    ]);
+    r.media.status.lock().unwrap().stream_colours = Some("BT.709, limited range (converted)".into());
+    assert_eq!(r.plugin.diagnostics()[1].1, "BT.709, limited range (converted)");
     r.media.status.lock().unwrap().backends = vec!["processor".into()];
     r.media.status.lock().unwrap().hardware_failed = true;
     assert_eq!(r.plugin.diagnostics()[0].1, "processor (graphics card failed; processor until restart)");
