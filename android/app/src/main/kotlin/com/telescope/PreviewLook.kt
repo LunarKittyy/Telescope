@@ -1,8 +1,5 @@
 package com.telescope
 
-import java.nio.ByteBuffer
-import kotlin.math.abs
-
 // What Preview's GL pass paints over the picture and how it moves: the desktop Cinema tools' peaking and zebras (same colours and
 // levels, rust/crates/effects/src/cinema_tools.rs), and magnify. All pure, so the numbers are tested without a GPU.
 
@@ -24,21 +21,49 @@ data class PreviewLook(
     val zebraFrom: Int get() = Math.rint(zebraLevel.coerceIn(70, 100) / 100.0 * 255.0).toInt().coerceIn(0, 255)
 }
 
-// Whether the GPU left video range (16..235) unstretched, from pixels of raw Y (red) and shown luma (green); null if too grey to tell
-internal fun needsRangeExpansion(samples: ByteBuffer): Boolean? {
-    var asIs = 0f
-    var stretched = 0f
-    var telling = 0
-    for (i in samples.position() until samples.limit() step 4) {
-        val y = samples.get(i).toInt() and 255
-        val shown = samples.get(i + 1).toInt() and 255
-        if (y < 8 || y > 240) return false  // outside video range: the stream is full range after all
-        if (abs(y - 116) < 32) continue  // both readings come out about the same here
-        asIs += abs(shown - y)
-        stretched += abs(shown - ((y - 16) * 255f / 219f).coerceIn(0f, 255f))
-        telling++
+/** YUV to RGB for the pass's own conversion: rgb = [matrix] (column major) * (yuv - [offset]). */
+class YuvConversion(val matrix: FloatArray, val offset: FloatArray)
+
+// android.hardware.DataSpace's fields, spelled out so the decision runs on a plain JVM
+private const val STANDARD = 63 shl 16
+private const val TRANSFER = 31 shl 22
+private const val RANGE = 7 shl 27
+
+// The pass's own conversion for a producer's frames, or null to leave them to the GPU's sampler; [dataSpace] is the latched buffer's
+internal fun previewConversion(sdk: Int, encoderFed: Boolean, rawSampling: Boolean, dataSpace: () -> Int): YuvConversion? {
+    if (sdk < 33 || !encoderFed || !rawSampling) return null
+    // The legacy JFIF, BT.601 625, BT.601 525 and BT.709 numbers
+    val space = when (val given = dataSpace()) {
+        0x101 -> (2 shl 16) or (1 shl 27)
+        0x102 -> (2 shl 16) or (2 shl 27)
+        0x103 -> (4 shl 16) or (2 shl 27)
+        0x104 -> (1 shl 16) or (2 shl 27)
+        else -> given
     }
-    return if (telling == 0) null else asIs < stretched
+    val transfer = (space and TRANSFER) shr 22
+    if (transfer == 7 || transfer == 8) return null  // PQ and HLG: HDR
+    // Anything unsaid is what a video encoder's surface takes: BT.709, limited
+    val (kr, kb) = when ((space and STANDARD) shr 16) {
+        0, 1 -> 0.2126f to 0.0722f
+        2, 3, 4, 5 -> 0.299f to 0.114f
+        else -> return null  // BT.2020 and wider
+    }
+    val limited = when ((space and RANGE) shr 27) {
+        0, 2 -> true
+        1 -> false
+        else -> return null
+    }
+    val y = if (limited) 255f / 219f else 1f
+    val c = if (limited) 255f / 224f else 1f
+    val kg = 1f - kr - kb
+    return YuvConversion(
+        floatArrayOf(
+            y, y, y,
+            0f, -2f * kb * (1f - kb) / kg * c, 2f * (1f - kb) * c,
+            2f * (1f - kr) * c, -2f * kr * (1f - kr) / kg * c, 0f,
+        ),
+        floatArrayOf(if (limited) 16f / 255f else 0f, 128f / 255f, 128f / 255f),
+    )
 }
 
 object Magnify {

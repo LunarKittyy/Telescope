@@ -18,7 +18,6 @@ class PreviewPassHost(
     private var released = false
     @Volatile private var look = PreviewLook()
     @Volatile private var aim = MagnifyAim()
-    @Volatile private var encoderFed = false
 
     /** The pass draws peaking and zebras now (false until one runs, and on a GPU that wouldn't take the shader). */
     val effectsWork: Boolean get() = synchronized(lock) { pass?.effectsWork } ?: true
@@ -52,7 +51,6 @@ class PreviewPassHost(
             if (released || !lenses.active(key)) { fresh.release(); return null }
             fresh.setLook(look)
             fresh.setMagnify(aim)
-            fresh.setEncoderFed(encoderFed)
             pass = fresh
         }
         return fresh.inputSurface
@@ -68,11 +66,9 @@ class PreviewPassHost(
         synchronized(lock) { pass }?.setMagnify(aim)
     }
 
-    fun setEncoderFed(fed: Boolean) {
-        synchronized(lock) {
-            encoderFed = fed
-            pass?.setEncoderFed(fed)
-        }
+    /** A new camera session is about to feed the preview. */
+    fun newProducer(encoderFed: Boolean) {
+        synchronized(lock) { pass }?.newProducer(encoderFed)
     }
 
     // A draw failed on the pass's thread: the session is rebuilt without a pass, which lets the dead one go (see surfaceFor)

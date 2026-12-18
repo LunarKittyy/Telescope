@@ -2,21 +2,54 @@ package com.telescope
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.nio.ByteBuffer
 
 class PreviewLookTest {
-    private fun pixels(vararg rawAndShown: Pair<Int, Int>) = ByteBuffer.allocate(rawAndShown.size * 4).apply {
-        rawAndShown.forEachIndexed { i, (raw, shown) -> put(i * 4, raw.toByte()); put(i * 4 + 1, shown.toByte()) }
+    private fun space(standard: Int, transfer: Int, range: Int) = (standard shl 16) or (transfer shl 22) or (range shl 27)
+
+    // [y], [u], [v] in 0..255 through the conversion, back in 0..255
+    private fun YuvConversion.rgb(y: Int, u: Int = 128, v: Int = 128) = List(3) { row ->
+        val yuv = listOf(y, u, v)
+        val value = (0..2).sumOf { (matrix[it * 3 + row] * (yuv[it] / 255f - offset[it])).toDouble() }
+        Math.round(value.coerceIn(0.0, 1.0) * 255).toInt()
+    }
+
+    private fun conversion(dataSpace: Int) = previewConversion(33, true, true) { dataSpace }
+
+    @Test
+    fun `the pass converts only the encoder's frames, on Android 13 with raw sampling`() {
+        val unread = { error("the dataspace is not to be read") }
+        assertNull(previewConversion(32, true, true, unread))
+        assertNull(previewConversion(33, false, true, unread))
+        assertNull(previewConversion(33, true, false, unread))
     }
 
     @Test
-    fun `video range is stretched only when the GPU hasn't`() {
-        assertEquals(true, needsRangeExpansion(pixels(235 to 235, 30 to 30)))
-        assertEquals(false, needsRangeExpansion(pixels(235 to 255, 30 to 16)))
-        assertEquals(false, needsRangeExpansion(pixels(255 to 255, 30 to 30)), "full range stream")
-        assertEquals(null, needsRangeExpansion(pixels(120 to 120, 110 to 110)), "too grey to tell")
+    fun `video range is stretched to full, also when the buffer doesn't say`() {
+        for (space in listOf(0, space(1, 3, 2), 0x104)) {
+            val c = conversion(space)!!
+            assertEquals(listOf(255, 255, 255), c.rgb(235))
+            assertEquals(listOf(0, 0, 0), c.rgb(16))
+        }
+    }
+
+    @Test
+    fun `range and matrix follow the dataspace`() {
+        assertEquals(listOf(235, 235, 235), conversion(space(2, 3, 1))!!.rgb(235), "full range")
+        assertEquals(listOf(235, 235, 235), conversion(0x101)!!.rgb(235), "JFIF")
+        val red709 = conversion(space(1, 3, 2))!!.rgb(63, 102, 240)
+        val red601 = conversion(space(4, 3, 2))!!.rgb(81, 90, 240)
+        for (red in listOf(red709, red601)) assertTrue(red[0] >= 254 && red[1] <= 1 && red[2] <= 1, "$red")
+    }
+
+    @Test
+    fun `HDR and wide gamut are left alone`() {
+        assertNull(conversion(space(6, 7, 2)))
+        assertNull(conversion(space(6, 8, 2)))
+        assertNull(conversion(space(6, 3, 2)))
+        assertNull(conversion(space(1, 3, 3)), "extended range")
     }
 
     @Test

@@ -779,9 +779,9 @@ class CameraStreamService : Service() {
         surface: Surface,
         sized: ((String, android.util.Size) -> Surface?)? = null,
         refused: (() -> Unit)? = null,
-        encoderFed: ((Boolean) -> Unit)? = null,
+        producer: ((Boolean) -> Unit)? = null,
     ) {
-        controller?.let { previewOwner = it; it.attachPreviewSurface(surface, sized, refused, encoderFed) }
+        controller?.let { previewOwner = it; it.attachPreviewSurface(surface, sized, refused, producer) }
     }
 
     // Goes to the controller that took the surface, even after the stream stopped or another began: its captures are the ones that need it
