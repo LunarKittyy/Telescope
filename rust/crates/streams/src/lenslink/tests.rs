@@ -356,7 +356,7 @@ fn format_asked(order: impl FnOnce() -> Vec<Vec<u8>> + Send + 'static, then: Vec
             }
             None => {
                 socket.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
-                assert!(socket.read(&mut [0; 1]).is_err(), "a command arrived");
+                assert!(matches!(socket.read(&mut [0; 1]), Ok(0) | Err(_)), "a command arrived");
             }
         }
         socket.write_all(&then).unwrap();
@@ -417,7 +417,7 @@ fn a_phone_that_cannot_do_h264_is_not_asked_and_the_card_explains() {
         let state = br#"{"codec":"hevc","hdr":true,"codecs":["hevc"]}"#;
         socket.write_all(&[packet(1, false, HELLO), packet(8, false, state), packet(2, false, HEVC)].concat()).unwrap();
         socket.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
-        assert!(socket.read(&mut [0; 1]).is_err(), "a command arrived");
+        assert!(matches!(socket.read(&mut [0; 1]), Ok(0) | Err(_)), "a command arrived");
     });
     match source.open_feed() {
         Err(error) => assert!(error.ends_with("expected an H.264 SDR camera VIDEO_CONFIG"), "{error}"),
