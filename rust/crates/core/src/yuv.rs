@@ -49,6 +49,9 @@ mod avx2 {
     }
 
     /// The same arithmetic as blocks_avx2 on 128 bit lanes, 16 pixels at a time, so a processor with SSE4.1 but no AVX2 gets the same bytes.
+    ///
+    /// # Safety
+    /// The processor has the feature, y holds 32 * blocks values, u and v 16 * blocks, and out 32 * blocks pixels of L.
     #[target_feature(enable = "sse4.1")]
     pub(super) unsafe fn blocks_sse41<const L: u8>(y: &[u8], u: &[u8], v: &[u8], floored: bool, out: &mut [u8], blocks: usize) {
         let (c16, c128, half, opaque) = (_mm_set1_epi16(16), _mm_set1_epi16(128), _mm_set1_epi16(HALF), _mm_set1_epi16(255));
@@ -96,6 +99,8 @@ mod avx2 {
     /// Half a level at 6 fractional bits, added to every sum so the shift that drops them rounds.
     const HALF: i16 = 32;
 
+    /// # Safety
+    /// The processor has the feature, y holds 32 * blocks values, u and v 16 * blocks, and out 32 * blocks pixels of L.
     #[target_feature(enable = "avx2")]
     pub(super) unsafe fn blocks_avx2<const L: u8>(y: &[u8], u: &[u8], v: &[u8], floored: bool, out: &mut [u8], blocks: usize) {
         let (c16, c128, half, opaque) = (_mm256_set1_epi16(16), _mm256_set1_epi16(128), _mm256_set1_epi16(HALF), _mm256_set1_epi16(255));

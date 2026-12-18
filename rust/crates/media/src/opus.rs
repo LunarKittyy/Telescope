@@ -36,11 +36,14 @@ impl Opus {
     }
 
     /// The channels of the frame just decoded, averaged into one, as s16le.
+    ///
+    /// # Safety
+    /// self.frame holds a frame the decoder just filled.
     unsafe fn mono(&self, out: &mut Vec<u8>) {
         let f = &*self.frame;
         let channels = f.ch_layout.nb_channels.max(1) as usize;
         let n = f.nb_samples.max(0) as usize;
-        let planar = ff::av_sample_fmt_is_planar(std::mem::transmute::<i32, ff::AVSampleFormat>(f.format)) != 0;
+        let planar = f.format == ff::AVSampleFormat::AV_SAMPLE_FMT_FLTP as i32 || f.format == ff::AVSampleFormat::AV_SAMPLE_FMT_S16P as i32;
         let sample = |c: usize, i: usize| -> f32 {
             let fmt = f.format;
             if fmt == ff::AVSampleFormat::AV_SAMPLE_FMT_FLTP as i32 || fmt == ff::AVSampleFormat::AV_SAMPLE_FMT_FLT as i32 {
