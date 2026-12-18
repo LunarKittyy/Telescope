@@ -351,13 +351,16 @@ mod real {
         }
     }
 
-    /// Puts the icon drawn for what the stream shows in place of the one there, which stays if Windows won't swap.
-    fn redraw(hwnd: Hwnd, here: &Here) {
+    /// The icon for what the stream shows now, or None if Windows won't draw it.
+    fn drawn_now(here: &Here) -> Option<Icon> {
         let shows = locked(&here.shared).shows;
         let icon = Icon { handle: icon_for(here.instance, shows), drawn: true };
-        if icon.handle.is_null() {
-            return;
-        }
+        (!icon.handle.is_null()).then_some(icon)
+    }
+
+    /// Puts the icon drawn for what the stream shows in place of the one there, which stays if Windows won't swap.
+    fn redraw(hwnd: Hwnd, here: &Here) {
+        let Some(icon) = drawn_now(here) else { return };
         let mut d = data(hwnd, here);
         d.flags = NIF_ICON;
         d.icon = icon.handle;
@@ -410,7 +413,13 @@ mod real {
                 // SAFETY: ends this thread's message loop
                 WM_DESTROY => unsafe { PostQuitMessage(0) },
                 // Explorer started again (it crashed or restarted): the icon has to be added anew
-                m if m == here.taskbar_created && m != 0 => add_icon(hwnd, here),
+                m if m == here.taskbar_created && m != 0 => {
+                    // The one held can be behind the stream: a swap fails while there's no tray to swap in
+                    if let Some(icon) = drawn_now(here) {
+                        *here.icon.borrow_mut() = icon;
+                    }
+                    add_icon(hwnd, here);
+                }
                 _ => return None,
             }
             Some(0)

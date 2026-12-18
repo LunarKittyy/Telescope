@@ -161,7 +161,7 @@ mod real {
     const PM_REMOVE: u32 = 0x1;
     const QS_ALLINPUT: u32 = 0x04FF;
     /// The longest the thread sleeps with nothing due, in milliseconds.
-    const IDLE_WAIT: u32 = 500;
+    const IDLE_WAIT: u32 = 5000;
     const WAIT_FAILED: u32 = 0xFFFF_FFFF;
     const KEYEVENTF_KEYUP: u32 = 0x2;
 
