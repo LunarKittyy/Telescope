@@ -76,6 +76,11 @@ impl LinkService {
         LinkService::with_discovery(LanDiscovery::start())
     }
 
+    /// After the plugins have shut down and the window has gone: what quitting left to finish over USB.
+    pub fn finish_quitting(&self) {
+        self.tunnels.finish_quitting();
+    }
+
     pub fn with_desktop_version(self, version: &str) -> Self {
         crate::https::set_desktop_version(version);
         self
@@ -192,8 +197,8 @@ fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> UsbTunnels {
     #[cfg(target_os = "linux")]
     let cable = Arc::new(crate::aoa::Accessories::system());
     #[cfg(target_os = "linux")]
-    let (forward_cable, unforward_cable, answered_cable, listed_cable, quit_cable) =
-        (cable.clone(), cable.clone(), cable.clone(), cable.clone(), cable.clone());
+    let (forward_cable, unforward_cable, answered_cable, listed_cable, quit_cable, left_cable) =
+        (cable.clone(), cable.clone(), cable.clone(), cable.clone(), cable.clone(), cable.clone());
     let tunnels = UsbTunnels::new(move |serial, remote| {
         // The cable link when this phone has one, else adb
         #[cfg(target_os = "linux")]
@@ -216,7 +221,7 @@ fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> UsbTunnels {
     .with_blocking_unforward(move |serial, local| adb_now().unforward(local, Some(serial)));
     #[cfg(target_os = "linux")]
     let tunnels = tunnels.with_answered(move |serial| answered_cable.offer(serial)).with_cabled(move |adb| listed_cable.reachable(adb))
-        .with_on_shutdown(move || quit_cable.shutdown());
+        .with_on_shutdown(move |by| quit_cable.shutdown(by)).with_after_quit(move || left_cable.finish_rollbacks());
     #[cfg(target_os = "linux")]
     cable.set_gate(tunnels.gate());
     tunnels

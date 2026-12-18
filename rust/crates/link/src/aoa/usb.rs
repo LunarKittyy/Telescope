@@ -98,7 +98,8 @@ fn open_device(info: &DeviceInfo) -> Result<nusb::Device, Fail> {
 }
 
 /// Asks a phone in its usual mode to come back as an accessory. It re-enumerates, so this returns once the request is accepted.
-pub fn request(info: &DeviceInfo, strings: &Strings, serial: &str) -> Result<(), Fail> {
+/// `go` is asked right before the request that does it.
+pub fn request(info: &DeviceInfo, strings: &Strings, serial: &str, go: &mut dyn FnMut() -> bool) -> Result<(), Fail> {
     let device = open_device(info)?;
     let version = device
         .control_in(ControlIn { control_type: ControlType::Vendor, recipient: Recipient::Device, request: GET_PROTOCOL, value: 0, index: 0, length: 2 }, CONTROL_TIMEOUT)
@@ -114,6 +115,9 @@ pub fn request(info: &DeviceInfo, strings: &Strings, serial: &str) -> Result<(),
             .control_out(ControlOut { control_type: ControlType::Vendor, recipient: Recipient::Device, request: SEND_STRING, value: 0, index: index as u16, data: &data }, CONTROL_TIMEOUT)
             .wait()
             .map_err(|e| Fail::transfer("strings", e))?;
+    }
+    if !go() {
+        return Err(Fail::Other("quitting".into()));
     }
     device
         .control_out(ControlOut { control_type: ControlType::Vendor, recipient: Recipient::Device, request: START, value: 0, index: 0, data: &[] }, CONTROL_TIMEOUT)

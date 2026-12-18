@@ -11,7 +11,7 @@ use crate::util::clean_name;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
 use telescope_core::link::{PhoneStatus, Resolution, RoutePreference, UsbNote};
 use telescope_core::source::{PairedPhone, RouteSpec};
@@ -65,6 +65,9 @@ type Forward = Box<dyn Fn(&str, u16) -> Option<u16> + Send + Sync>;
 type Unforward = Arc<dyn Fn(&str, u16) + Send + Sync>;
 type Cabled = Box<dyn Fn(&[(String, String)]) -> Vec<String> + Send + Sync>;
 
+/// How long quitting waits for the cleanup over USB.
+const QUIT_WAIT: Duration = Duration::from_secs(3);
+
 /// How long a new forward waits out a phone that is switching USB modes.
 const SWITCH_PATIENCE: Duration = Duration::from_secs(30);
 
@@ -87,7 +90,8 @@ pub struct UsbTunnels {
     lingers: HashMap<u16, Duration>,
     /// A paired phone answered over this route and isn't streaming (Linux: the moment to offer it the cable link).
     answered: Option<Box<dyn Fn(&str) + Send + Sync>>,
-    on_shutdown: Option<Box<dyn Fn() + Send + Sync>>,
+    on_shutdown: Option<Box<dyn Fn(Instant) + Send + Sync>>,
+    after_quit: Option<Box<dyn Fn() + Send + Sync>>,
     /// Phones the cable link reaches by itself, given what adb lists (Linux).
     cabled: Option<Cabled>,
 }
@@ -117,6 +121,8 @@ struct TableState {
     switching: HashSet<String>,
     /// Stream starts under way.
     starting: u32,
+    /// How many cable links have ended, by serial: a forward opened while one did may go through it.
+    lost: HashMap<String, u64>,
 }
 
 impl TableState {
@@ -186,16 +192,19 @@ impl SwitchGate {
         for local in idle {
             (self.unforward)(serial, local);
         }
+        self.table.changed.notify_all();
     }
 
-    /// The link behind these local ports ended.
-    pub fn lost(&self, serial: &str, ports: &[u16]) {
-        for ((s, _), entry) in self.table.lock().held.iter_mut() {
+    /// The link behind these local ports ended. Calls nothing back, so it can run under the link's own lock; drop_idle follows.
+    pub fn mark_dead(&self, serial: &str, ports: &[u16]) {
+        let mut state = self.table.lock();
+        *state.lost.entry(serial.to_string()).or_insert(0) += 1;
+        for ((s, _), entry) in state.held.iter_mut() {
             if s == serial && ports.contains(&entry.local) {
                 entry.dead = true;
             }
         }
-        self.drop_idle(serial);
+        drop(state);
         self.table.changed.notify_all();
     }
 }
@@ -226,7 +235,7 @@ impl UsbTunnels {
     pub fn new(forward: impl Fn(&str, u16) -> Option<u16> + Send + Sync + 'static,
                unforward: impl Fn(&str, u16) + Send + Sync + 'static) -> UsbTunnels {
         UsbTunnels { forward: Box::new(forward), unforward: Arc::new(unforward), unforward_now: None, table: Arc::default(), opening: Mutex::new(()), lingers: HashMap::new(), answered: None, on_shutdown: None,
-                     cabled: None }
+                     after_quit: None, cabled: None }
     }
 
     /// Told of each plugged-in phone that answered as ours while idle.
@@ -235,10 +244,22 @@ impl UsbTunnels {
         self
     }
 
-    /// Runs first when quitting.
-    pub fn with_on_shutdown(mut self, hook: impl Fn() + Send + Sync + 'static) -> UsbTunnels {
+    /// Runs when quitting, with the time quitting's cleanup has to be done by.
+    pub fn with_on_shutdown(mut self, hook: impl Fn(Instant) + Send + Sync + 'static) -> UsbTunnels {
         self.on_shutdown = Some(Box::new(hook));
         self
+    }
+
+    /// Runs once the window has gone, for cleanup that didn't fit before shutdown returned.
+    pub fn with_after_quit(mut self, hook: impl Fn() + Send + Sync + 'static) -> UsbTunnels {
+        self.after_quit = Some(Box::new(hook));
+        self
+    }
+
+    pub fn finish_quitting(&self) {
+        if let Some(hook) = &self.after_quit {
+            hook();
+        }
     }
 
     pub fn answered(&self, serial: &str) {
@@ -280,13 +301,9 @@ impl UsbTunnels {
 
     /// Quitting: removes every forward still held or lingering, waiting up to a few seconds for adb.
     pub fn shutdown(&self) {
-        if let Some(hook) = &self.on_shutdown {
-            hook();
-        }
+        // One deadline for adb's forwards and the cable link, which are seen to together
+        let deadline = Instant::now() + QUIT_WAIT;
         let entries: Vec<(String, u16)> = self.table.lock().held.drain().map(|((serial, _), e)| (serial, e.local)).collect();
-        if entries.is_empty() {
-            return;
-        }
         let unforward = self.unforward_now.clone().unwrap_or_else(|| self.unforward.clone());
         let (tx, rx) = std::sync::mpsc::channel();
         let count = entries.len();
@@ -297,9 +314,11 @@ impl UsbTunnels {
                 let _ = tx.send(());
             });
         }
-        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        if let Some(hook) = &self.on_shutdown {
+            hook(deadline);
+        }
         for _ in 0..count {
-            if rx.recv_timeout(deadline.saturating_duration_since(std::time::Instant::now())).is_err() {
+            if rx.recv_timeout(deadline.saturating_duration_since(Instant::now())).is_err() {
                 break;
             }
         }
@@ -327,7 +346,7 @@ impl UsbTunnels {
             }
             // adb can take seconds: the table stays free meanwhile so a release on the window's thread never waits for it
             let _opening = self.opening.lock().unwrap_or_else(|e| e.into_inner());
-            {
+            let lost = {
                 let mut state = self.table.lock();
                 if state.switching.contains(serial) {
                     continue;
@@ -336,7 +355,8 @@ impl UsbTunnels {
                     return Some(found);
                 }
                 *state.opening.entry(serial.to_string()).or_insert(0) += 1;
-            }
+                state.lost.get(serial).copied()
+            };
             let local = (self.forward)(serial, remote_port);
             let mut state = self.table.lock();
             if let Some(count) = state.opening.get_mut(serial) {
@@ -347,6 +367,12 @@ impl UsbTunnels {
             }
             self.table.changed.notify_all();
             let local = local?;
+            if state.lost.get(serial).copied() != lost {
+                // A link ended while this was being opened, and it may be the one it goes through
+                drop(state);
+                (self.unforward)(serial, local);
+                continue;
+            }
             // A dead forward's holders are still there and let go of this one
             let entry = state.held.entry((serial.to_string(), remote_port)).or_insert(Held { local, refs: 0, idle: 0, dead: false });
             (entry.local, entry.dead) = (local, false);

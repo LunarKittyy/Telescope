@@ -157,6 +157,12 @@ impl Link {
         }
     }
 
+    /// Dead as it looks between a thread finding the phone gone and the owner hearing of it.
+    #[cfg(test)]
+    pub fn die_unheard(&self) {
+        self.inner.dead.store(true, Ordering::SeqCst);
+    }
+
     #[cfg(test)]
     pub fn has_forward(&self, port: u16) -> bool {
         self.inner.listeners.lock().unwrap().iter().any(|l| l.port == port)

@@ -179,10 +179,14 @@ impl Machine {
     }
 }
 
+/// The phone links, for what quitting leaves to finish once the window is gone.
+static LINK: std::sync::Mutex<Option<Arc<telescope_link::LinkService>>> = std::sync::Mutex::new(None);
+
 /// tray: the window's run, which shows the tray icon.
 fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions, tray: bool) -> Arc<Services> {
     let desktop_version = telescope_system::version::display_version();
     let link = Arc::new(telescope_link::LinkService::new().with_desktop_version(&desktop_version));
+    *LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(link.clone());
     let problems = telescope_core::services::PluginProblems::default();
     // Added plugins can't take a built-in's name (a test checks this list is every built-in plugin)
     let lenslink = dev::lenslink_target();
@@ -747,6 +751,11 @@ fn main() {
     let tidying = TIDYING.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(tidying) = tidying {
         let _ = tidying.join();
+    }
+    // A phone that was switching to the cable link as the window closed is sent back before the process ends
+    let link = LINK.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(link) = link {
+        link.finish_quitting();
     }
     if let Err(e) = result {
         eprintln!("{e}");
