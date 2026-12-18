@@ -122,9 +122,9 @@ impl SharedView {
             b.store_u64(COUNTER_AT, counter + 1);
             b.write(at, y);
             b.write(at + y.len(), chroma);
-            b.write(FRAME_AT, &frame.width.to_le_bytes());
-            b.write(FRAME_AT + 4, &frame.height.to_le_bytes());
-            b.write(FRAME_AT + 8, &NV12.to_le_bytes());
+            b.store_u32(FRAME_AT, frame.width);
+            b.store_u32(FRAME_AT + 4, frame.height);
+            b.store_u32(FRAME_AT + 8, NV12);
             b.store_u64(COUNTER_AT, counter + 2);
             true
         });

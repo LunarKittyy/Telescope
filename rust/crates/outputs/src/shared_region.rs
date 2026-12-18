@@ -2,7 +2,7 @@
 
 use std::marker::PhantomData;
 use std::ptr::NonNull;
-use std::sync::atomic::{fence, AtomicU64, Ordering};
+use std::sync::atomic::{fence, AtomicU32, AtomicU64, Ordering};
 
 /// A writable stretch of shared memory. Every access is bounds checked and panics outside it, as a slice would.
 pub struct Region<'a> {
@@ -65,10 +65,28 @@ impl<'a> Region<'a> {
         unsafe { std::ptr::write_bytes(into, value, len) };
     }
 
+    /// A field that can change while it's read, taken whole when it's aligned.
     pub fn u32_le(&self, at: usize) -> u32 {
-        let mut b = [0; 4];
-        self.read(at, &mut b);
-        u32::from_le_bytes(b)
+        let from = self.span(at, 4).cast::<u32>();
+        if from.is_aligned() {
+            // SAFETY: in range and aligned
+            u32::from_le(unsafe { AtomicU32::from_ptr(from) }.load(Ordering::Relaxed))
+        } else {
+            let mut b = [0; 4];
+            self.read(at, &mut b);
+            u32::from_le_bytes(b)
+        }
+    }
+
+    /// Stores a field that others can be reading, ordered only by the stores around it (see store_u64).
+    pub fn store_u32(&mut self, at: usize, value: u32) {
+        let into = self.span(at, 4).cast::<u32>();
+        if into.is_aligned() {
+            // SAFETY: in range and aligned
+            unsafe { AtomicU32::from_ptr(into) }.store(value.to_le(), Ordering::Relaxed);
+        } else {
+            self.write(at, &value.to_le_bytes());
+        }
     }
 
     /// A field the other side changes while it's read, taken whole when it's aligned.
@@ -109,6 +127,8 @@ mod tests {
         region.write(4, &[1, 2, 3, 4]);
         region.store_u64(8, 0x0102);
         region.fill(16, 2, 9);
+        region.store_u32(20, 7);
+        assert_eq!(region.u32_le(20), 7);
         assert_eq!((region.len(), region.u32_le(4), region.u64_le(8)), (32, 0x0403_0201, 0x0102));
         assert_eq!(region.to_vec(15, 4), [0, 9, 9, 0]);
     }

@@ -216,7 +216,8 @@ impl SpoutReader {
     }
 
     /// Copies the sender's picture into the converter's own texture under the sender's lock, which is let go before the shaders run. Ok(None) while the sender holds it, else the frame count read with the copy.
-    fn copy_to_card(&mut self) -> Result<Option<Count>, String> {
+    /// The outer error is the sender's lock; the inner one is the card failing to copy.
+    fn copy_to_card(&mut self) -> Result<Option<Result<Count, String>>, String> {
         let Some(held) = self.lock.acquire()? else { return Ok(None) };
         let count = self.count();
         let copied = match &self.card {
@@ -224,7 +225,7 @@ impl SpoutReader {
             _ => Err("no converter".into()),
         };
         drop(held);
-        copied.map(|()| Some(count))
+        Ok(Some(copied.map(|()| count)))
     }
 
     /// The card can't copy this sender's texture: this reader takes BGRA from here on.
@@ -243,10 +244,10 @@ impl Grabber for SpoutReader {
         if self.fresh || self.converter().is_none() {
             return Ok(self.grab_bgra()?.map(|picture| (picture, None)));
         }
-        let count = match self.copy_to_card() {
-            Ok(Some(count)) => count,
-            Ok(None) => return Ok(None),
-            Err(why) => {
+        let count = match self.copy_to_card()? {
+            Some(Ok(count)) => count,
+            None => return Ok(None),
+            Some(Err(why)) => {
                 self.give_up_card(&why);
                 return Ok(self.grab_bgra()?.map(|picture| (picture, None)));
             }
@@ -286,12 +287,13 @@ impl Grabber for SpoutReader {
             return None;
         }
         match self.copy_to_card() {
-            Ok(Some(_)) => {}
-            Ok(None) => return None,
-            Err(why) => {
+            Ok(Some(Ok(_))) => {}
+            Ok(Some(Err(why))) => {
                 self.give_up_card(&why);
                 return None;
             }
+            // Busy, or a broken lock, which the next picture reports
+            Ok(None) | Err(_) => return None,
         }
         let started = Instant::now();
         let Card::Ready(converter) = &self.card else { return None };
