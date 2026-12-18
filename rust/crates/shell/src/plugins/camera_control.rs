@@ -940,6 +940,7 @@ impl CameraControl {
         };
         self.last_state = Some(state.clone());
         let newly_older = self.take_in_groups(state);
+        let mut resent_wb = false;
         if newly_older && self.stream.is_some() {
             // The new commands went out before the phone showed its age, and it didn't know them
             if self.manual_exp {
@@ -947,6 +948,7 @@ impl CameraControl {
             }
             if self.manual_wb {
                 self.send_wb_gains();
+                resent_wb = true;
             }
         }
         self.lenses.load(&view.lenses);
@@ -966,7 +968,10 @@ impl CameraControl {
         }
         self.show_lens(&view);
         self.show_exposure(&view);
-        self.show_wb(&view, state);
+        // An older phone's state has no white balance to show; the gains just sent are what it has now
+        if !resent_wb {
+            self.show_wb(&view, state);
+        }
         // What the phone shows, and nothing sent back: the card is where the phone is, not the other way round
         self.ois.checked = view.ois;
         self.show_focus(&view);
@@ -1726,6 +1731,14 @@ impl CameraControl {
                 if values.iter().any(|k| live.get(*k) != now.get(*k)) {
                     if let Some(manual) = now.get(mode) {
                         person.insert(mode.into(), manual.clone());
+                        // The pair that went out together is saved together (the other half may be what the phone had)
+                        if manual == &Value::Bool(true) {
+                            for k in values {
+                                if let Some(v) = now.get(k) {
+                                    person.insert(k.into(), v.clone());
+                                }
+                            }
+                        }
                     }
                 }
             }
