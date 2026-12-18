@@ -71,6 +71,7 @@ struct Charset(*const fc::FcCharSet);
 
 // SAFETY: fontconfig's charsets are immutable once built and the set that owns them is never freed.
 unsafe impl Send for Charset {}
+// SAFETY: as Send: reads of an immutable charset can overlap
 unsafe impl Sync for Charset {}
 
 impl Charset {

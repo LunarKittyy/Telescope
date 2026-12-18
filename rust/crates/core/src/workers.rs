@@ -18,6 +18,7 @@ struct Job {
 
 // SAFETY: work points at something Sync, and only while its call waits for the parts handed out here
 unsafe impl Send for Job {}
+// SAFETY: as Send: work is Sync, and the other fields that change are atomics or a Mutex
 unsafe impl Sync for Job {}
 
 impl Job {
