@@ -27,8 +27,17 @@ class PairRequestsTest {
 
     private fun refusal(from: String = desk) = requests.open(computer, PairCode.commit(computerNonce), from) as? PairRequests.Opened.Refused
 
-    // A request with its code showing
-    private fun shown(from: String = desk): String = open(from).session.also { assertTrue(requests.reveal(it, computerNonce, cert, "phone-1")) }
+    // A request with its code revealed but not drawn yet
+    private fun revealed(from: String = desk): String = open(from).session.also { assertTrue(requests.reveal(it, computerNonce, cert, "phone-1")) }
+
+    // A request whose prompt has been on screen long enough for Accept to count
+    private fun shown(from: String = desk): String = revealed(from).also {
+        requests.shown(it)
+        now += PairRequests.ACCEPT_DELAY_MS
+    }
+
+    // A request that ends without pairing, the computer's cancel, from that address
+    private fun cancelled(from: String) = requests.cancel(open(from).session)
 
     @Test
     fun `the code is the same digits the desktop works out`() {
@@ -118,6 +127,20 @@ class PairRequestsTest {
         assertFalse(requests.confirm(session, token))
     }
 
+    @Test
+    fun `Accept in the prompt's first moment on screen doesn't count`() {
+        val session = revealed()
+        assertEquals(PairRequests.Answer.TooSoon, requests.accept(session) { _, _ -> error("accepted before it was drawn") })
+        requests.shown(session)
+        now += PairRequests.ACCEPT_DELAY_MS - 50
+        assertFalse(requests.acceptable(session))
+        assertEquals(PairRequests.Answer.TooSoon, requests.accept(session) { _, _ -> error("accepted too soon") })
+        assertEquals(session, requests.prompt()?.session, "the prompt is still up")
+        now += 50
+        assertTrue(requests.acceptable(session))
+        assertEquals(PairRequests.Answer.WaitingForComputer, requests.accept(session) { _, _ -> })
+    }
+
     // ── Stale prompts ────────────────────────────────────────────────────
 
     @Test
@@ -182,6 +205,48 @@ class PairRequestsTest {
         }
         assertEquals("wait", refusal("192.168.1.66")?.error)
         assertTrue(requests.open(computer, PairCode.commit(computerNonce), desk) is PairRequests.Opened.Ok)
+    }
+
+    @Test
+    fun `a request ended before its prompt was drawn never pauses anyone else`() {
+        // Request, reveal, then cancel or a wrong token, before the phone draws the prompt: over and over, from one address
+        repeat(6) {
+            now += PairRequests.LONG_WAIT_MS
+            val session = revealed("192.168.1.66")
+            if (it % 2 == 0) requests.cancel(session) else requests.confirm(session, "wrong-token-0123456789")
+        }
+        assertEquals("wait", refusal("192.168.1.66")?.error)
+        assertTrue(requests.open(computer, PairCode.commit(computerNonce), desk) is PairRequests.Opened.Ok)
+    }
+
+    @Test
+    fun `prompts that ran out on screen count for everyone, ones never drawn don't`() {
+        for (from in listOf("192.168.1.31", "192.168.1.32", "192.168.1.33")) {
+            revealed(from)
+            now += PairRequests.ANSWER_MS + 1
+            requests.tick()
+        }
+        requests.cancel(open("192.168.1.40").session)
+        now += PairRequests.LONG_WAIT_MS
+        for (from in listOf("192.168.1.41", "192.168.1.42", "192.168.1.43")) {
+            shown(from)
+            now += PairRequests.ANSWER_MS + 1
+            requests.tick()
+        }
+        assertEquals(PairRequests.Opened.Refused("unavailable"), refusal())
+    }
+
+    @Test
+    fun `addresses whose wait is over are forgotten before one still waiting`() {
+        repeat(3) {
+            cancelled(desk)
+            now += PairRequests.SHORT_WAIT_MS
+        }
+        val left = refusal()!!.seconds
+        repeat(PairRequests.REQUESTERS - 1) { cancelled("10.0.${it / 200}.${it % 200}") }
+        now += PairRequests.SHORT_WAIT_MS
+        cancelled("10.1.0.1")
+        assertEquals(PairRequests.Opened.Refused("wait", left - 10), refusal(), "the 65th address didn't wipe this wait")
     }
 
     @Test
@@ -296,6 +361,8 @@ class PairRequestsTest {
         assertEquals("true", field(send(port, "POST", "/v1/pair/reveal", """{"session":"$session","nonce":"$computerNonce"}""").second, "ok"))
         assertEquals(PairCode.code(cert, "phone-1", "computer-1", PairCode.tokenHash(token), computerNonce, "%032x".format(2)), requests.prompt()!!.code)
         var stored: String? = null
+        requests.shown(session)
+        now += PairRequests.ACCEPT_DELAY_MS
         requests.accept(session) { _, t -> stored = t }
         assertEquals("true", field(send(port, "POST", "/v1/pair/confirm", """{"session":"$session","token":"$token"}""").second, "ok"))
         assertEquals(token, stored)

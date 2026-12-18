@@ -7446,6 +7446,9 @@ msgstr "Bỏ ghim khỏi thanh dưới cùng"
 msgid "Update"
 msgstr "Cập nhật"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "Cập nhật Telescope trên điện thoại để hiện kịch bản ở đó."
 

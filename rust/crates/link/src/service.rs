@@ -295,8 +295,10 @@ impl Link for LinkService {
         self.tunnels.release(serial, port);
         let (hello, cert_sha256) = answer.ok()?;
         let phone_id = hello["phoneId"].as_str().filter(|id| !id.is_empty())?.to_string();
+        // Every app that pairs over the cable says whether it's in front when asked over USB, as this is
+        let outdated = hello.get("pairable").is_none();
         Some(telescope_core::link::UsbHello { phone_id, name: crate::util::clean_name(hello["phoneName"].as_str().unwrap_or_default()),
-                                              pairable: hello["pairable"].as_bool() == Some(true) && !cert_sha256.is_empty(), cert_sha256 })
+                                              pairable: hello["pairable"].as_bool() == Some(true) && !cert_sha256.is_empty(), cert_sha256, outdated })
     }
 
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<Arc<dyn PairingOffer>, String> {

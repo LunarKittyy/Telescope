@@ -334,20 +334,36 @@ class MainActivity : LookActivity() {
             .setPositiveButton(R.string.pair_request_accept) { _, _ -> acceptPairRequest(prompt.session, name) }
             .setOnCancelListener { NetworkPairing.requests.decline(prompt.session) }
             .showLook()
-        guardFromOverlays(dialog)
+        guardFromOverlays(dialog, prompt.session)
+        whenDrawn(dialog) { NetworkPairing.requests.shown(prompt.session) }
         pairDialog = dialog
     }
 
+    // Runs once, as the dialog is first drawn
+    private fun whenDrawn(dialog: androidx.appcompat.app.AlertDialog, then: () -> Unit) {
+        val decor = dialog.window?.decorView ?: return
+        decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                decor.viewTreeObserver.removeOnPreDrawListener(this)
+                then()
+                return true
+            }
+        })
+    }
+
     // Another app's overlay could cover the code and leave Accept to be tapped: overlays are hidden where Android allows it,
-    // and a tap that went through one (fully or partly) doesn't count
-    private fun guardFromOverlays(dialog: androidx.appcompat.app.AlertDialog) {
+    // and a tap that went through one (fully or partly) doesn't count. Nor does a tap on Accept in its first moment on screen
+    private fun guardFromOverlays(dialog: androidx.appcompat.app.AlertDialog, session: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dialog.window?.setHideOverlayWindows(true)
         val obscured = android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED or
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) android.view.MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED else 0
         for (which in listOf(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE, androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE)) {
             dialog.getButton(which)?.apply {
                 filterTouchesWhenObscured = true
-                setOnTouchListener { _, event -> event.flags and obscured != 0 }
+                val early = which == androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE
+                setOnTouchListener { _, event ->
+                    event.flags and obscured != 0 || (early && !NetworkPairing.requests.acceptable(session))
+                }
             }
         }
     }
@@ -371,8 +387,11 @@ class MainActivity : LookActivity() {
             ))
             runOnUiThread { Toast.makeText(app, app.getString(R.string.paired_with, name), Toast.LENGTH_LONG).show() }
         }
-        if (answer == PairRequests.Answer.WaitingForComputer) {
-            Toast.makeText(this, getString(R.string.pair_request_finish, name), Toast.LENGTH_LONG).show()
+        when (answer) {
+            PairRequests.Answer.WaitingForComputer -> Toast.makeText(this, getString(R.string.pair_request_finish, name), Toast.LENGTH_LONG).show()
+            // The button closed the dialog, but the request is still up: show it again
+            PairRequests.Answer.TooSoon -> { pairDialogSession = null; renderPairRequest() }
+            else -> {}
         }
     }
 

@@ -302,6 +302,25 @@ pub struct Adb {
     pub runner: Runner,
 }
 
+/// The lines of `adb devices -l` that are a phone on a cable (or an emulator). adb on Linux and macOS names each cable's
+/// `usb:` port, and a phone without one isn't on a cable. Windows adb names none: there wireless debugging is told by its
+/// serial, `host:port` or an mDNS name.
+fn on_cable(out: &str, windows: bool) -> Vec<(String, String, String)> {
+    let ports_named = !windows || out.lines().skip(1).any(|line| line.split_whitespace().any(|p| p.starts_with("usb:")));
+    out.lines().skip(1).filter_map(|line| {
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        if parts.len() < 2 || is_wireless_serial(parts[0]) {
+            return None;
+        }
+        let on_cable = parts[2..].iter().any(|p| p.starts_with("usb:"));
+        if ports_named && !on_cable && !parts[0].starts_with("emulator-") {
+            return None;
+        }
+        let model = parts[2..].iter().find_map(|p| p.strip_prefix("model:")).unwrap_or("");
+        Some((parts[0].to_string(), parts[1].to_string(), model.replace('_', " ")))
+    }).collect()
+}
+
 /// Wireless debugging serials: `host:port` (also IPv6) or an mDNS `<id>._adb-tls-connect._tcp` name.
 fn is_wireless_serial(serial: &str) -> bool {
     serial.contains(':') || serial.contains("._adb-tls-")
@@ -338,27 +357,13 @@ impl Adb {
         }
     }
 
-    /// (serial, state, model) for each phone on a cable (or an emulator) in `adb devices -l`. Where adb names each cable's
-    /// `usb:` port (Linux and macOS), a phone without one isn't on a cable. Windows adb names none, so there wireless
-    /// debugging is told by its serial: `host:port` or an mDNS name. model is what adb names it, or "".
+    /// (serial, state, model) for each phone on a cable (or an emulator) in `adb devices -l`. model is what adb names it, or "".
     fn cable_devices(&self) -> Vec<(String, String, String)> {
         let (rc, out, _) = self.run(None, &["devices", "-l"], RUN_TIMEOUT);
         if rc != 0 {
             return Vec::new();
         }
-        let ports_named = out.lines().skip(1).any(|line| line.split_whitespace().any(|p| p.starts_with("usb:")));
-        out.lines().skip(1).filter_map(|line| {
-            let parts: Vec<&str> = line.split_whitespace().collect();
-            if parts.len() < 2 || is_wireless_serial(parts[0]) {
-                return None;
-            }
-            let on_cable = parts[2..].iter().any(|p| p.starts_with("usb:"));
-            if ports_named && !on_cable && !parts[0].starts_with("emulator-") {
-                return None;
-            }
-            let model = parts[2..].iter().find_map(|p| p.strip_prefix("model:")).unwrap_or("");
-            Some((parts[0].to_string(), parts[1].to_string(), model.replace('_', " ")))
-        }).collect()
+        on_cable(&out, cfg!(windows))
     }
 
     /// (serial, state) for everything on a cable adb sees: "device" (usable), "unauthorized", "offline", ...
@@ -658,12 +663,13 @@ mod tests {
     }
 
     #[test]
-    fn windows_adb_names_no_cables_so_the_serial_tells() {
+    fn only_windows_adb_goes_by_the_serial() {
         let output = "List of devices attached\n\
             win-cable              device product:p model:Pixel_7 transport_id:1\n\
             192.168.1.9:5555       device product:p model:Pixel_7 transport_id:2\n";
-        let (adb, _) = fake((0, output.into(), String::new()));
-        assert_eq!(adb.devices(), ["win-cable"]);
+        let serials = |windows| on_cable(output, windows).into_iter().map(|(serial, _, _)| serial).collect::<Vec<_>>();
+        assert_eq!(serials(true), ["win-cable"], "Windows adb names no ports");
+        assert!(serials(false).is_empty(), "elsewhere a phone without a usb: port isn't on a cable");
     }
 
     #[test]

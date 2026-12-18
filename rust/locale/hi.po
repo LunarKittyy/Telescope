@@ -7464,6 +7464,9 @@ msgstr "नीचे के बार से अनपिन करें"
 msgid "Update"
 msgstr "अपडेट करें"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "फ़ोन पर स्क्रिप्ट दिखाने के लिए वहाँ Telescope अपडेट करें."
 

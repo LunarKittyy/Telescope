@@ -7446,6 +7446,9 @@ msgstr "Lepas sematan dari bilah bawah"
 msgid "Update"
 msgstr "Perbarui"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "Perbarui Telescope di ponsel untuk menampilkan naskah di sana."
 

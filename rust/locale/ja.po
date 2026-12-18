@@ -7446,6 +7446,9 @@ msgstr "下部バーのピン留めを解除"
 msgid "Update"
 msgstr "アップデート"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "スマートフォンに原稿を表示するには、スマートフォンのTelescopeをアップデートしてください。"
 

@@ -174,6 +174,9 @@ pub struct UsbHello {
     /// The certificate it answered with: pairing over the cable only saves this one.
     #[serde(default)]
     pub cert_sha256: String,
+    /// Its app is from before pairing over the cable: it can't tell whether it's in front.
+    #[serde(default)]
+    pub outdated: bool,
 }
 
 /// A presence hint still requires the existing pinned HTTPS readiness check.

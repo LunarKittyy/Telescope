@@ -7446,6 +7446,9 @@ msgstr "从底栏取消固定"
 msgid "Update"
 msgstr "更新"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "请更新手机上的 Telescope 以在手机上显示讲稿。"
 

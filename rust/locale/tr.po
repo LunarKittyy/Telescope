@@ -7464,6 +7464,9 @@ msgstr "Alt çubuktan sabitlemeyi kaldır"
 msgid "Update"
 msgstr "Güncelle"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "Telefonda metin göstermek için telefondaki Telescope'u güncelle."
 

@@ -7433,6 +7433,9 @@ msgstr ""
 msgid "Update"
 msgstr ""
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr ""
 

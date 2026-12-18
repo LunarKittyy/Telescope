@@ -7482,6 +7482,9 @@ msgstr "Odepnij z dolnego paska"
 msgid "Update"
 msgstr "Zaktualizuj"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "Zaktualizuj Telescope na telefonie, aby wyświetlać tam tekst."
 

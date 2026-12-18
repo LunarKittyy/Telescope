@@ -39,8 +39,9 @@ private fun randomHex(): String = ByteArray(16).also { secureRandom.nextBytes(it
 
 // Pair requests from computers on the network, one at a time and only while the app is in front. A computer is paired once
 // the person tapped Accept here and the computer's own Codes match sent the token the request committed to.
-// Every request from an address that ends without pairing makes that address wait. Prompts the person saw and turned down
-// three times in a row pause everyone for a while. A requester that never got a prompt up can only hold up itself.
+// Every request from an address that ends without pairing makes that address wait. Prompts the person saw and declined or
+// let run out three times in a row pause everyone for a while. A requester can't cause that pause without a person seeing its
+// prompts. The phone relies on the person comparing codes here: it can't tell whether a person clicked Codes match there.
 class PairRequests(private val clock: () -> Long, private val random: () -> String = ::randomHex) {
     enum class Outcome(val wire: String) {
         Pending("pending"), Accepted("accepted"), Declined("declined"), Expired("expired"), Cancelled("cancelled"), Failed("failed"), Unknown("unknown")
@@ -62,8 +63,9 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
     // The computer a request names. Its token only arrives with the computer's Codes match
     data class NewComputer(val id: String, val name: String, val tokenSha256: String, val addresses: List<String>)
 
-    // What Accept did: paired now, or paired once the computer's Codes match arrives
-    enum class Answer { Paired, WaitingForComputer, Gone }
+    // What Accept did: paired now, or paired once the computer's Codes match arrives. TooSoon: the prompt has only just
+    // come up (or isn't drawn yet), and the tap doesn't count
+    enum class Answer { Paired, WaitingForComputer, TooSoon, Gone }
 
     private class Request(
         val session: String,
@@ -74,6 +76,8 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
         val from: String,
     ) {
         var code: String? = null
+        // When the prompt was drawn on screen, null until then
+        var shownAt: Long? = null
         var accepted = false
         var token: String? = null
         var store: ((NewComputer, String) -> Unit)? = null
@@ -134,6 +138,17 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
         true
     }
 
+    // The prompt for this session is on screen now
+    fun shown(session: String) = synchronized(lock) {
+        current?.takeIf { it.session == session && it.code != null && it.shownAt == null }?.shownAt = clock()
+    }
+
+    // Whether a tap on Accept counts yet: the prompt has been on screen a moment, so a tap meant for what was there before
+    // doesn't land on it
+    fun acceptable(session: String): Boolean = synchronized(lock) {
+        current?.takeIf { it.session == session }?.shownAt?.let { clock() - it >= ACCEPT_DELAY_MS } == true
+    }
+
     fun prompt(): Prompt? = synchronized(lock) {
         current?.takeIf { !it.accepted }?.let { r -> r.code?.let { Prompt(r.session, r.computer.id, r.computer.name, it) } }
     }
@@ -143,6 +158,7 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
         expire()
         val r = current?.takeIf { it.session == session && it.code != null && !it.accepted } ?: return@change Answer.Gone
         if (!front) return@change Answer.Gone
+        if (r.shownAt.let { it == null || clock() - it < ACCEPT_DELAY_MS }) return@change Answer.TooSoon
         r.accepted = true
         r.store = store
         if (finish(r)) Answer.Paired else Answer.WaitingForComputer
@@ -238,13 +254,23 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
             requesters.remove(r.from)
             turnedDown.count = 0
         } else {
-            val mine = requesters.getOrPut(r.from) { Strikes() }
-            while (requesters.size > REQUESTERS) requesters.remove(requesters.keys.first())
+            // The latest goes last, to be forgotten last
+            val mine = requesters.remove(r.from) ?: Strikes()
+            requesters[r.from] = mine
             strike(mine, now, SHORT_WAIT_MS)
-            // Only a prompt the person saw counts for everyone
-            if (r.code != null) strike(turnedDown, now, 0)
+            forgetRequesters(now)
+            // Only a prompt the person saw and turned down (or let run out) counts for everyone
+            if (outcome == Outcome.Declined || (outcome == Outcome.Expired && r.shownAt != null)) strike(turnedDown, now, 0)
         }
         lock.notifyAll()
+    }
+
+    // Over the cap, addresses whose wait is over go first, oldest first, and only then the oldest of those still waiting
+    private fun forgetRequesters(now: Long) {
+        while (requesters.size > REQUESTERS) {
+            val key = requesters.entries.firstOrNull { now >= it.value.until }?.key ?: requesters.keys.first()
+            requesters.remove(key)
+        }
     }
 
     private fun strike(s: Strikes, now: Long, shortWait: Long) {
@@ -260,6 +286,8 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
     companion object {
         const val REVEAL_MS = 5_000L
         const val ANSWER_MS = 60_000L
+        // How long the prompt is on screen before Accept counts
+        const val ACCEPT_DELAY_MS = 750L
         const val SHORT_WAIT_MS = 10_000L
         const val LONG_WAIT_MS = 120_000L
         const val STRIKES_FOR_LONG_WAIT = 3
@@ -268,8 +296,8 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
         const val LONGEST_WAIT_MS = 15_000L
         private const val WAKE_MS = 1_000L
         private const val REMEMBERED = 16
-        // Addresses whose pause is remembered. The oldest goes first
-        private const val REQUESTERS = 64
+        // Addresses whose pause is remembered
+        const val REQUESTERS = 64
     }
 }
 

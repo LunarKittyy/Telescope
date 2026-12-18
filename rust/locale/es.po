@@ -7464,6 +7464,9 @@ msgstr "Desfijar de la barra inferior"
 msgid "Update"
 msgstr "Actualizar"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "Actualiza Telescope en el teléfono para mostrar un guion allí."
 

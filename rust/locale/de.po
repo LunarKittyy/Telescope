@@ -7464,6 +7464,9 @@ msgstr "Aus der unteren Leiste lösen"
 msgid "Update"
 msgstr "Aktualisieren"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "Aktualisiere Telescope auf dem Smartphone, um dort ein Skript anzuzeigen."
 

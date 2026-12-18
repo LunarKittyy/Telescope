@@ -7463,6 +7463,9 @@ msgstr "Lossa från nederkanten"
 msgid "Update"
 msgstr "Uppdatera"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "Uppdatera Telescope på telefonen för att visa ett manus där."
 

@@ -57,7 +57,6 @@ const P_ADB_PROGRESS: &str = "adb_progress";
 const P_VCAM: &str = "vcam";
 const P_NET_ASKED: &str = "net_asked";
 const P_NET_ANSWER: &str = "net_answer";
-const P_NET_CONFIRMED: &str = "net_confirmed";
 /// How long one plugged-in phone's offer is good for before a new one replaces it.
 const USB_OFFER_LIFE_S: f64 = 30.0;
 const P_USB_LOOK: &str = "usb_look";
@@ -69,6 +68,8 @@ enum UsbRow {
     Unauthorized,
     /// Telescope isn't open on it.
     Closed,
+    /// Its Telescope is too old to pair over the cable.
+    Outdated,
     /// Its app is in front and the offer is going out.
     Pairing,
     /// It was paired while plugged in and then removed: it waits for the cable to come out.
@@ -431,6 +432,7 @@ impl ConnectionPlugin {
                 let sub = match row {
                     UsbRow::Unauthorized => tr("Allow USB debugging on the phone"),
                     UsbRow::Closed => tr("Open Telescope on the phone to add it"),
+                    UsbRow::Outdated => tr("Update Telescope on the phone to add it"),
                     UsbRow::Pairing => tr("Adding…"),
                     UsbRow::Removed => tr("Plug it in again to add it"),
                 };
@@ -771,13 +773,7 @@ impl ConnectionPlugin {
         }
         let offers: Vec<Arc<dyn PairingOffer>> = self.usb_auto.offers.values().map(|o| o.offer.clone()).collect();
         for offer in offers {
-            while let Some(phone) = offer.poll() {
-                if self.replaces_pin(&phone) {
-                    continue;
-                }
-                log::info!("Paired {} over USB", phone.name);
-                self.phone_paired(host, phone);
-            }
+            self.take_usb_paired(host, &offer);
         }
         if self.usb_auto.looking || !self.adb_available {
             return;
@@ -827,6 +823,7 @@ impl ConnectionPlugin {
             let shows = match row["state"].as_str().unwrap_or_default() {
                 "unauthorized" => UsbRow::Unauthorized,
                 "device" if auto.settled.contains(&serial) => UsbRow::Removed,
+                "device" if hello.as_ref().is_some_and(|h| h.outdated) => UsbRow::Outdated,
                 "device" if hello.as_ref().is_some_and(|h| h.pairable) => {
                     wanted.push(serial.clone());
                     UsbRow::Pairing
@@ -840,17 +837,34 @@ impl ConnectionPlugin {
             auto.rows = rows;
             self.refresh_sources(host);
         }
-        self.offer_usb(&wanted);
+        self.offer_usb(host, &wanted);
+    }
+
+    /// Saves the phones that paired through this USB offer (never over a saved phone's certificate).
+    fn take_usb_paired(&mut self, host: &mut dyn Host, offer: &Arc<dyn PairingOffer>) {
+        while let Some(phone) = offer.poll() {
+            if self.replaces_pin(&phone) {
+                continue;
+            }
+            log::info!("Paired {} over USB", phone.name);
+            self.phone_paired(host, phone);
+        }
+    }
+
+    /// Revokes a USB offer, then takes in a phone that paired through it a moment before: it saved its token already.
+    fn retire_usb_offer(&mut self, host: &mut dyn Host, old: UsbOffer) {
+        old.offer.revoke();
+        self.take_usb_paired(host, &old.offer);
     }
 
     /// Sends each phone on a cable whose app is in front its own offer. The phone pairs by itself: adb's own prompt on the
     /// phone already said this computer may. Only the phone that answered over the cable can take it, only through adb
     /// reverse, and a new one replaces it after USB_OFFER_LIFE_S.
-    fn offer_usb(&mut self, wanted: &[String]) {
+    fn offer_usb(&mut self, host: &mut dyn Host, wanted: &[String]) {
         let gone: Vec<String> = self.usb_auto.offers.keys().filter(|serial| !wanted.contains(serial)).cloned().collect();
         for serial in gone {
             if let Some(old) = self.usb_auto.offers.remove(&serial) {
-                old.offer.revoke();
+                self.retire_usb_offer(host, old);
             }
         }
         let (cid, cname) = {
@@ -863,7 +877,7 @@ impl ConnectionPlugin {
                 .is_some_and(|o| o.hello == hello && o.made.elapsed().as_secs_f64() < USB_OFFER_LIFE_S);
             if !current {
                 if let Some(old) = self.usb_auto.offers.remove(serial) {
-                    old.offer.revoke();
+                    self.retire_usb_offer(host, old);
                 }
                 match self.link.pair_over_usb(&cid, &cname, &hello) {
                     Ok(offer) => {
@@ -983,19 +997,10 @@ impl ConnectionPlugin {
         let asked = self.net_asked.lock().unwrap().get(&try_id).cloned();
         self.render_add(host, self.add_open);
         let Some(asked) = asked else { return };
-        self.spawn(P_NET_CONFIRMED, move || json!({"try": try_id, "ok": asked.confirm()}));
-    }
-
-    fn on_net_confirmed(&mut self, host: &mut dyn Host, data: &Value) {
-        let try_id = data["try"].as_u64().unwrap_or_default();
-        if data["ok"].as_bool() == Some(true) {
-            return;
-        }
-        let now = self.now();
-        let Some(flow) = self.net_flow.as_mut() else { return };
-        flow.answered(try_id, PairAnswer::Failed, now);
-        self.drop_asked(Some(try_id), true);
-        self.render_add(host, self.add_open);
+        // Whatever this send meets, the phone's answer to the wait decides: a refused token ends the request there
+        std::thread::spawn(move || {
+            asked.confirm();
+        });
     }
 
     /// Forgets the requests phones took (only the one of try_id when given), telling each phone with its own handle when
@@ -1692,7 +1697,6 @@ impl ConnectionPlugin {
             P_VCAM => self.on_vcam(host, data),
             P_NET_ASKED => self.on_net_asked(host, data),
             P_NET_ANSWER => self.on_net_answer(host, data),
-            P_NET_CONFIRMED => self.on_net_confirmed(host, data),
             P_USB_LOOK => self.on_usb_look(host, data),
             POST_PRESENCE => self.presence_tick(host),
             P_UPDATED => {
@@ -2397,6 +2401,7 @@ mod tests {
         answers: Mutex<Vec<PairAnswer>>,
         cancelled: std::sync::atomic::AtomicBool,
         confirmed: std::sync::atomic::AtomicBool,
+        confirm_fails: bool,
     }
 
     impl NetworkPairing for FakePairing {
@@ -2405,7 +2410,7 @@ mod tests {
         }
         fn confirm(&self) -> bool {
             self.confirmed.store(true, std::sync::atomic::Ordering::SeqCst);
-            true
+            !self.confirm_fails
         }
         fn wait(&self) -> PairAnswer {
             let next = self.answers.lock().unwrap().pop();
@@ -3661,6 +3666,26 @@ mod tests {
     }
 
     #[test]
+    fn a_codes_match_that_meets_an_error_leaves_the_answer_to_the_phone() {
+        let mut e = env();
+        *e.link.found.lock().unwrap() = vec![found_pixel()];
+        let pairing = Arc::new(FakePairing { confirm_fails: true, ..Default::default() });
+        *e.link.pairing.lock().unwrap() = Some(pairing.clone());
+        look(&mut e);
+        e.ui("sources", "add-found", vec![json!("phone-found:px")]);
+        e.settle();
+        e.ui("sources", "add-confirm", vec![]);
+        std::thread::sleep(Duration::from_millis(50));
+        e.settle();
+        assert_eq!(add_view(&e)["pair-status"], "Tap Accept on Pixel 8 to finish.", "still waiting on the phone");
+        let paired = PairedPhone { id: "px".into(), name: "Pixel 8".into(), token: "t".into(), ips: vec![], active_ip: None, cert_sha256: "ab".repeat(32) };
+        pairing.answers.lock().unwrap().push(PairAnswer::Accepted { phone: paired });
+        std::thread::sleep(Duration::from_millis(200));
+        e.settle();
+        assert_eq!(add_view(&e)["paired"], true);
+    }
+
+    #[test]
     fn accepted_without_codes_match_here_saves_nothing() {
         // Something that isn't the phone (or sits in the middle) can say accepted: nobody compared codes, so nothing is saved
         let mut e = env();
@@ -3724,7 +3749,7 @@ mod tests {
     }
 
     fn usb_hello(id: &str, name: &str) -> UsbHello {
-        UsbHello { phone_id: id.into(), name: name.into(), pairable: true, cert_sha256: "ab".repeat(32) }
+        UsbHello { phone_id: id.into(), name: name.into(), pairable: true, cert_sha256: "ab".repeat(32), outdated: false }
     }
 
     #[test]
@@ -3741,11 +3766,23 @@ mod tests {
         let sent: Vec<(String, Vec<String>)> = offers.iter().map(|(h, o)| (h.phone_id.clone(), o.offered.lock().unwrap().clone())).collect();
         assert!(sent.contains(&("one".to_string(), vec!["s1".to_string()])) && sent.contains(&("two".to_string(), vec!["s2".to_string()])), "{sent:?}");
 
-        // Unplugged: its offer is taken back
+        // Unplugged the moment it paired: its offer is taken back and the phone kept
+        let two = offers.iter().find(|(h, _)| h.phone_id == "two").unwrap().1.clone();
+        *two.paired.lock().unwrap() = Some(PairedPhone { cert_sha256: "cd".repeat(32), ..phone("two", "Two") });
         e.link.usb.lock().unwrap().retain(|d| d.serial != "s2");
         look(&mut e);
-        let two = offers.iter().find(|(h, _)| h.phone_id == "two").unwrap().1.clone();
         assert!(two.revoked.load(std::sync::atomic::Ordering::SeqCst));
+        assert!(e.ids().contains(&"two".to_string()));
+    }
+
+    #[test]
+    fn a_plugged_in_phone_with_an_older_app_is_told_to_update() {
+        let mut e = env();
+        *e.link.usb.lock().unwrap() = vec![UsbDevice { serial: "s1".into(), state: "device".into(), model: "Pixel_8".into() }];
+        e.link.hellos.lock().unwrap().insert("s1".into(), UsbHello { pairable: false, outdated: true, ..usb_hello("px", "Pixel 8") });
+        look(&mut e);
+        assert_eq!(plugged(&e), [("Pixel 8".to_string(), "Update Telescope on the phone to add it".to_string())]);
+        assert!(e.link.usb_offers.lock().unwrap().is_empty());
     }
 
     #[test]

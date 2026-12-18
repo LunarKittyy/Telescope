@@ -7464,6 +7464,9 @@ msgstr "Sblocca dalla barra inferiore"
 msgid "Update"
 msgstr "Aggiorna"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "Aggiorna Telescope sul telefono per mostrare il copione."
 

@@ -7482,6 +7482,9 @@ msgstr "Открепить от нижней панели"
 msgid "Update"
 msgstr "Обновить"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "Обнови Telescope на телефоне, чтобы выводить туда текст."
 
