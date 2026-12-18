@@ -57,7 +57,6 @@
     <string name="pair_intro">Ghép đôi với Telescope trên máy tính để có thể dùng camera của điện thoại này.</string>
     <string name="pair_a_computer">Ghép đôi một máy tính</string>
     <string name="manage">Quản lý</string>
-    <string name="pair_new">Ghép đôi mới</string>
     <plurals name="computers_paired">
         <item quantity="other">Đã ghép đôi %1$d máy tính</item>
     </plurals>
@@ -74,7 +73,6 @@
     <string name="remove_all_title">Gỡ bỏ tất cả máy tính?</string>
     <string name="remove_all_message">Không máy tính nào có thể sử dụng camera của điện thoại này cho đến khi bạn ghép đôi lại.</string>
     <string name="scan_prompt">Hướng camera vào mã ghép đôi trên máy tính của bạn</string>
-    <string name="scan_download_link">Mã đó dùng để tải về ứng dụng. Hãy quét mã bên dưới Thêm điện thoại trên máy tính.</string>
     <string name="scan_not_pairing_code">Đó không phải là mã ghép đôi Telescope.</string>
     <string name="scan_other_version">Mã này thuộc về một phiên bản Telescope khác. Hãy cập nhật ứng dụng trên máy tính và ứng dụng này lên cùng một phiên bản rồi thử lại.</string>
     <string name="default_computer_name">Máy tính</string>
@@ -90,7 +88,6 @@
     <plurals name="pairing_untried">
         <item quantity="other">• còn %1$d mục chưa thử - đã dừng sau %2$d giây</item>
     </plurals>
-    <string name="pairing_advice">Kiểm tra xem điện thoại và máy tính có kết nối cùng mạng Wi-Fi không. VPN đang bật có thể đang chặn truy cập mạng cục bộ. Hãy bật tùy chọn truy cập mạng LAN của VPN hoặc tạm dừng VPN. Hoặc cắm điện thoại qua USB để ghép đôi mà không cần quét.</string>
     <string name="network_timed_out">hết thời gian chờ</string>
     <string name="network_no_route">không có tuyến đường đến máy chủ</string>
     <string name="network_refused">kết nối bị từ chối</string>

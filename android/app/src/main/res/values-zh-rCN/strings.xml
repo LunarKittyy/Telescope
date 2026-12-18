@@ -57,7 +57,6 @@
     <string name="pair_intro">与电脑上的 Telescope 配对，让电脑使用此手机的相机。</string>
     <string name="pair_a_computer">配对电脑</string>
     <string name="manage">管理</string>
-    <string name="pair_new">配对新电脑</string>
     <plurals name="computers_paired">
         <item quantity="other">已配对 %1$d 台电脑</item>
     </plurals>
@@ -74,7 +73,6 @@
     <string name="remove_all_title">移除所有电脑？</string>
     <string name="remove_all_message">重新配对前，所有电脑都将无法使用这台手机的相机。</string>
     <string name="scan_prompt">将相机对准电脑上的配对码</string>
-    <string name="scan_download_link">那是下载应用的二维码。扫描电脑上“添加手机”下方的配对码。</string>
     <string name="scan_not_pairing_code">这不是 Telescope 配对码。</string>
     <string name="scan_other_version">此配对码来自不同的 Telescope 版本。请把电脑端和手机端更新到同一版本，然后重试。</string>
     <string name="default_computer_name">电脑</string>
@@ -90,7 +88,6 @@
     <plurals name="pairing_untried">
         <item quantity="other">• 还有 %1$d 个未尝试 - 在 %2$d 秒后放弃</item>
     </plurals>
-    <string name="pairing_advice">检查手机和电脑是否连接到同一个 Wi-Fi。开启的 VPN 可能会阻止局域网访问，请开启其局域网访问选项或将其暂停。也可以通过 USB 连接手机，无需扫描即可配对。</string>
     <string name="network_timed_out">超时</string>
     <string name="network_no_route">无到主机的路由</string>
     <string name="network_refused">连接被拒绝</string>

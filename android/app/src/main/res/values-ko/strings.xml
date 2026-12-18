@@ -57,7 +57,6 @@
     <string name="pair_intro">컴퓨터의 Telescope와 페어링하여 이 휴대폰의 카메라를 사용할 수 있도록 해요.</string>
     <string name="pair_a_computer">컴퓨터 페어링</string>
     <string name="manage">관리</string>
-    <string name="pair_new">새로 페어링</string>
     <plurals name="computers_paired">
         <item quantity="other">컴퓨터 %1$d대 페어링됨</item>
     </plurals>
@@ -74,7 +73,6 @@
     <string name="remove_all_title">모든 컴퓨터를 제거할까요?</string>
     <string name="remove_all_message">다시 페어링할 때까지 어떤 컴퓨터에서도 이 휴대폰의 카메라를 사용할 수 없어요.</string>
     <string name="scan_prompt">컴퓨터 화면의 페어링 코드를 카메라로 비춰 주세요</string>
-    <string name="scan_download_link">이 코드는 앱 다운로드용이에요. 컴퓨터의 \'휴대폰 추가\' 아래에 있는 코드를 스캔하세요.</string>
     <string name="scan_not_pairing_code">Telescope 페어링 코드가 아니에요.</string>
     <string name="scan_other_version">다른 Telescope 버전의 코드예요. 컴퓨터 앱과 이 앱을 동일한 버전으로 업데이트한 후 다시 시도해 보세요.</string>
     <string name="default_computer_name">컴퓨터</string>
@@ -90,7 +88,6 @@
     <plurals name="pairing_untried">
         <item quantity="other">• %1$d개는 시도하지 않음 - %2$d초 후 중단됨</item>
     </plurals>
-    <string name="pairing_advice">휴대폰과 컴퓨터가 동일한 Wi-Fi에 연결되어 있는지 확인하세요. VPN이 켜져 있으면 로컬 네트워크 접근이 차단될 수 있어요. VPN의 LAN 접근 옵션을 켜거나 일시 중지해 보세요. 또는 휴대폰을 USB로 연결하면 스캔 없이 페어링할 수 있어요.</string>
     <string name="network_timed_out">시간 초과</string>
     <string name="network_no_route">호스트로 가는 경로 없음</string>
     <string name="network_refused">연결이 거부됨</string>

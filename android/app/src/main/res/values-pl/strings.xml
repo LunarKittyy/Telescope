@@ -57,7 +57,6 @@
     <string name="pair_intro">Sparuj z programem Telescope na komputerze, aby mógł używać kamery tego telefonu.</string>
     <string name="pair_a_computer">Sparuj komputer</string>
     <string name="manage">Zarządzaj</string>
-    <string name="pair_new">Sparuj nowy</string>
     <plurals name="computers_paired">
         <item quantity="one">%1$d sparowany komputer</item>
         <item quantity="few">%1$d sparowane komputery</item>
@@ -77,7 +76,6 @@
     <string name="remove_all_title">Czy chcesz usunąć wszystkie komputery?</string>
     <string name="remove_all_message">Żaden z nich nie będzie mógł korzystać z kamery tego telefonu, dopóki nie sparujesz ich ponownie.</string>
     <string name="scan_prompt">Skieruj kamerę na kod parowania na komputerze</string>
-    <string name="scan_download_link">Ten kod służy do pobrania aplikacji. Zeskanuj kod w sekcji Dodaj telefon na komputerze.</string>
     <string name="scan_not_pairing_code">To nie jest kod parowania Telescope.</string>
     <string name="scan_other_version">Ten kod pochodzi z innej wersji Telescope. Zaktualizuj aplikację na komputerze i tę aplikację do tej samej wersji, a następnie spróbuj ponownie.</string>
     <string name="default_computer_name">Komputer</string>
@@ -96,7 +94,6 @@
         <item quantity="many">• Jeszcze %1$d niesprawdzonych - przerwano po %2$d sekundach</item>
         <item quantity="other">• Jeszcze %1$d niesprawdzonych - przerwano po %2$d sekundach</item>
     </plurals>
-    <string name="pairing_advice">Upewnij się, że telefon i komputer są w tej samej sieci Wi-Fi. Włączony VPN może blokować dostęp do sieci lokalnej. Włącz w nim opcję dostępu do sieci LAN lub wstrzymaj go. Możesz też podłączyć telefon przez USB, aby sparować go bez skanowania.</string>
     <string name="network_timed_out">przekroczono limit czasu</string>
     <string name="network_no_route">brak trasy do hosta</string>
     <string name="network_refused">połączenie odrzucone</string>

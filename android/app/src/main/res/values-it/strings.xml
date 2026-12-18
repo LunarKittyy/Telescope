@@ -57,7 +57,6 @@
     <string name="pair_intro">Associa questo telefono a Telescope sul computer per consentirgli di usare la fotocamera.</string>
     <string name="pair_a_computer">Associa un computer</string>
     <string name="manage">Gestisci</string>
-    <string name="pair_new">Associa nuovo</string>
     <plurals name="computers_paired">
         <item quantity="one">%1$d computer associato</item>
         <item quantity="other">%1$d computer associati</item>
@@ -75,7 +74,6 @@
     <string name="remove_all_title">Vuoi rimuovere tutti i computer?</string>
     <string name="remove_all_message">Nessuno di essi potrà usare la fotocamera di questo telefono finché non li associ di nuovo.</string>
     <string name="scan_prompt">Inquadra con la fotocamera il codice di associazione sul tuo computer</string>
-    <string name="scan_download_link">Quel codice serve a scaricare l\'app. Scansiona quello sotto Aggiungi telefono sul computer.</string>
     <string name="scan_not_pairing_code">Questo non è un codice di associazione di Telescope.</string>
     <string name="scan_other_version">Questo codice appartiene a una versione diversa di Telescope. Aggiorna l\'app sul computer e questa app alla stessa versione, poi riprova.</string>
     <string name="default_computer_name">Computer</string>
@@ -92,7 +90,6 @@
         <item quantity="one">• %1$d altro non provato - interrotto dopo %2$d secondi</item>
         <item quantity="other">• %1$d altri non provati - interrotto dopo %2$d secondi</item>
     </plurals>
-    <string name="pairing_advice">Controlla che il telefono e il computer siano sulla stessa rete Wi-Fi. Una VPN attiva potrebbe bloccare l\'accesso alla rete locale. Attiva l\'opzione di accesso alla LAN o mettila in pausa. Oppure collega il telefono via USB per associarlo senza scansione.</string>
     <string name="network_timed_out">tempo scaduto</string>
     <string name="network_no_route">nessun instradamento verso l\'host</string>
     <string name="network_refused">connessione rifiutata</string>
