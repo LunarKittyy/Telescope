@@ -459,7 +459,7 @@ The page requests that size and rate from the camera and sets the sender's `maxB
 
 ## The USB accessory link (Linux)
 
-On Linux the desktop can reach the phone's ports over the cable without adb. A phone that answered `/v1/hello` with `accessory: 1` and isn't streaming is switched into Android Open Accessory mode (USB 18d1:2d00 or 2d01) with the manufacturer `Telescope` and model `Telescope` (`TelescopeDev` for the dev app). The system opens the app's `AccessoryActivity`. It opens the accessory and answers the desktop. The usual protocol then runs over loopback ports the desktop opens. Everything above works unchanged. Pairing still goes over adb.
+On Linux the desktop can reach the phone's ports over the cable without adb. A phone that answered `/v1/hello` with `accessory: 1` and isn't streaming is switched into Android Open Accessory mode (USB 18d1:2d00 or 2d01) with the manufacturer `Telescope` and model `Telescope` (`TelescopeDev` for the dev app). The system opens the app's `AccessoryActivity`. It opens the accessory and answers the desktop. Opening the app by hand opens an accessory that's still attached. The usual protocol then runs over loopback ports the desktop opens. Everything above works unchanged. Pairing still goes over adb.
 
 Frames cross the two bulk pipes: `0xA5`, kind (u8), stream (u16), payload length (u32), all little endian, then the payload of up to 16384 bytes. A frame the desktop writes that ends on a packet boundary needs a zero-length packet after it. The phone's reads ask for 16 KB each time.
 
@@ -471,4 +471,8 @@ Frames cross the two bulk pipes: `0xA5`, kind (u8), stream (u16), payload length
 | Close | 11 | both | none. The phone also sends it for a port it couldn't connect |
 | Reset | 14 | desktop to phone, first | none. Closes every stream left from an earlier link |
 
-A phone whose app died while linked gives the host no error. The desktop pings once a second and counts the phone gone after 4 s without a Pong. That closes the open connections and the next ones go over adb. Unplugging ends the link at once. The desktop tries again when the phone next answers over adb, a few times at most, with a pause between.
+A phone whose app died while linked gives the host no error. The desktop pings once a second and counts the phone gone after 4 s without a Pong. That closes the open connections and the next ones go over adb. Unplugging ends the link at once.
+
+Switching a phone, either way, re-enumerates it and drops every adb forward. The desktop does it only while no stream is starting or running over the cable. New forwards wait until it's done. It switches only if a udev rule lets this user open the accessory. A switch that leads to no link is undone with a USB reset, unless a stream has started on adb meanwhile.
+
+The desktop tries when the phone next answers over adb, and a phone it has linked before also when adb no longer lists it. After a try that failed it waits 30 s, three tries at most per plug-in. A link that had worked for a while is tried again at once.

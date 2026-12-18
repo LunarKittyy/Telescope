@@ -79,20 +79,24 @@ impl Link {
         Link { inner }
     }
 
-    /// Whether the phone's app answers: forgets what an earlier link left on the phone, then pings until a pong or the time is up.
-    /// Only a link that passed this is worth handing out. Afterwards the link keeps pinging by itself.
-    pub fn handshake(&self, wait: Duration) -> bool {
+    /// Whether the phone's app answers: forgets what an earlier link left on the phone, then pings until a pong, the time is up
+    /// or give_up says to stop. Only a link that passed this is worth handing out. Afterwards the link keeps pinging by itself.
+    pub fn handshake(&self, wait: Duration, give_up: impl Fn() -> bool) -> bool {
         let inner = &self.inner;
         let until = Instant::now() + wait;
         let _ = inner.send(Kind::Reset, 0, &[]);
         let before = *inner.last_pong.lock().unwrap();
+        let mut pinged: Option<Instant> = None;
         loop {
-            if inner.is_dead() {
+            if inner.is_dead() || give_up() {
                 return false;
             }
-            let _ = inner.ping();
+            if pinged.is_none_or(|at| at.elapsed() >= Duration::from_millis(500)) {
+                pinged = Some(Instant::now());
+                let _ = inner.ping();
+            }
             let seen = inner.last_pong.lock().unwrap();
-            let (seen, _) = inner.ponged.wait_timeout_while(seen, Duration::from_millis(500), |at| *at <= before && !inner.is_dead()).unwrap();
+            let (seen, _) = inner.ponged.wait_timeout_while(seen, Duration::from_millis(100), |at| *at <= before && !inner.is_dead()).unwrap();
             if *seen > before {
                 break;
             }
@@ -453,7 +457,7 @@ pub mod tests {
         let deaths = Arc::new(Mutex::new(0));
         let counted = deaths.clone();
         let link = Link::new(sink, source, timing, move || *counted.lock().unwrap() += 1);
-        assert!(link.handshake(Duration::from_secs(3)));
+        assert!(link.handshake(Duration::from_secs(3), || false));
         (link, phone, deaths)
     }
 
@@ -468,7 +472,7 @@ pub mod tests {
         let (sink, source, phone) = fake_phone();
         phone.silent.store(true, Ordering::SeqCst);
         let link = Link::new(sink, source, quick(), || {});
-        assert!(!link.handshake(Duration::from_millis(400)));
+        assert!(!link.handshake(Duration::from_millis(400), || false));
     }
 
     #[test]
@@ -537,7 +541,7 @@ pub mod tests {
     fn a_pipe_that_closes_ends_the_link() {
         let (sink, source, phone) = fake_phone();
         let link = Link::new(sink, source, quick(), || {});
-        assert!(link.handshake(Duration::from_secs(3)));
+        assert!(link.handshake(Duration::from_secs(3), || false));
         drop(phone);
         link.close();
         assert!(!link.alive());

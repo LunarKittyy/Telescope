@@ -9,8 +9,8 @@ use crate::net;
 use crate::session_client::{Hello, HelloStatus, PingStatus, SessionApi, SessionClient, OLD_PING_PORT, PING_PORT, SESSION_PROTOCOL};
 use crate::util::clean_name;
 use serde_json::Value;
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 use telescope_core::i18n::tr;
 use telescope_core::link::{PhoneStatus, Resolution, RoutePreference, UsbNote};
@@ -63,6 +63,10 @@ pub fn is_usb(route: &RouteSpec) -> bool {
 type Discover = Box<dyn Fn(&str) -> Vec<String> + Send + Sync>;
 type Forward = Box<dyn Fn(&str, u16) -> Option<u16> + Send + Sync>;
 type Unforward = Arc<dyn Fn(&str, u16) + Send + Sync>;
+type Cabled = Box<dyn Fn(&[(String, String)]) -> Vec<String> + Send + Sync>;
+
+/// How long a new forward waits out a phone that is switching USB modes.
+const SWITCH_PATIENCE: Duration = Duration::from_secs(30);
 
 /// Refcounted `adb forward tcp:0 tcp:<port>` per (serial, port).
 ///
@@ -77,13 +81,15 @@ pub struct UsbTunnels {
     unforward: Unforward,
     /// Removes a forward before returning (the normal one hands it to a thread), for quitting.
     unforward_now: Option<Unforward>,
-    held: Arc<Mutex<HashMap<(String, u16), Held>>>,
-    /// Held while `adb forward` runs, so two opens of one forward don't both run it without blocking `held` meanwhile.
+    table: Arc<Table>,
+    /// Held while `adb forward` runs, so two opens of one forward don't both run it without blocking `table` meanwhile.
     opening: Mutex<()>,
     lingers: HashMap<u16, Duration>,
     /// A paired phone answered over this route and isn't streaming (Linux: the moment to offer it the cable link).
     answered: Option<Box<dyn Fn(&str) + Send + Sync>>,
     on_shutdown: Option<Box<dyn Fn() + Send + Sync>>,
+    /// Phones the cable link reaches by itself, given what adb lists (Linux).
+    cabled: Option<Cabled>,
 }
 
 struct Held {
@@ -92,12 +98,135 @@ struct Held {
     refs: u32,
     /// Bumped on each release to zero, so a linger's expiry knows whether it is still the latest.
     idle: u64,
+    /// The cable link it went over ended: its holders still count, but the next one opens a new forward.
+    dead: bool,
+}
+
+/// The forwards, and who is using a phone's cable right now.
+#[derive(Default)]
+struct Table {
+    state: Mutex<TableState>,
+    changed: Condvar,
+}
+
+#[derive(Default)]
+struct TableState {
+    held: HashMap<(String, u16), Held>,
+    /// Forwards being opened, by serial.
+    opening: HashMap<String, u32>,
+    switching: HashSet<String>,
+    /// Stream starts under way.
+    starting: u32,
+}
+
+impl TableState {
+    fn in_use(&self, serial: &str) -> bool {
+        self.starting > 0 || self.opening.contains_key(serial) || self.held.iter().any(|((s, _), e)| s == serial && e.refs > 0 && !e.dead)
+    }
+
+    /// Takes another hold on a forward that works: its local port and whether it only lingered.
+    fn join(&mut self, serial: &str, remote_port: u16) -> Option<(u16, bool)> {
+        let entry = self.held.get_mut(&(serial.to_string(), remote_port)).filter(|e| !e.dead)?;
+        let lingered = entry.refs == 0;
+        entry.refs += 1;
+        Some((entry.local, lingered))
+    }
+
+    /// Takes out the forwards nobody holds, for the caller to remove once unlocked.
+    fn take_idle(&mut self, serial: &str) -> Vec<u16> {
+        let mut ports = Vec::new();
+        self.held.retain(|(s, _), e| {
+            let idle = s == serial && e.refs == 0;
+            if idle {
+                ports.push(e.local);
+            }
+            !idle
+        });
+        ports
+    }
+}
+
+impl Table {
+    fn lock(&self) -> MutexGuard<'_, TableState> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Waits while busy says so, up to wait.
+    fn wait_while<'a>(&'a self, state: MutexGuard<'a, TableState>, wait: Duration, busy: impl Fn(&TableState) -> bool) -> MutexGuard<'a, TableState> {
+        self.changed.wait_timeout_while(state, wait, |s| busy(s)).unwrap_or_else(|e| e.into_inner()).0
+    }
+}
+
+/// Says when a phone may re-enumerate (Linux: into or out of accessory mode), which drops every forward to it.
+#[derive(Clone)]
+pub struct SwitchGate {
+    table: Arc<Table>,
+    unforward: Unforward,
+}
+
+impl SwitchGate {
+    /// The phone's cable for a re-enumeration, waiting up to wait for a check to finish. None while a stream is starting or
+    /// running over it. New forwards wait until the claim is dropped.
+    pub fn claim(&self, serial: &str, wait: Duration) -> Option<SwitchClaim> {
+        let mut state = self.table.wait_while(self.table.lock(), wait, |s| s.in_use(serial) || s.switching.contains(serial));
+        if state.in_use(serial) || !state.switching.insert(serial.to_string()) {
+            return None;
+        }
+        let idle = state.take_idle(serial);
+        drop(state);
+        for local in idle {
+            (self.unforward)(serial, local);
+        }
+        Some(SwitchClaim { table: self.table.clone(), serial: serial.to_string() })
+    }
+
+    /// The transport changed: forwards nobody holds go, so the next one goes the new way.
+    pub fn drop_idle(&self, serial: &str) {
+        let idle = self.table.lock().take_idle(serial);
+        for local in idle {
+            (self.unforward)(serial, local);
+        }
+    }
+
+    /// The link behind these local ports ended.
+    pub fn lost(&self, serial: &str, ports: &[u16]) {
+        for ((s, _), entry) in self.table.lock().held.iter_mut() {
+            if s == serial && ports.contains(&entry.local) {
+                entry.dead = true;
+            }
+        }
+        self.drop_idle(serial);
+        self.table.changed.notify_all();
+    }
+}
+
+pub struct SwitchClaim {
+    table: Arc<Table>,
+    serial: String,
+}
+
+impl Drop for SwitchClaim {
+    fn drop(&mut self) {
+        self.table.lock().switching.remove(&self.serial);
+        self.table.changed.notify_all();
+    }
+}
+
+/// While one of these lives no phone is switched: a stream is being started.
+pub struct Starting(Arc<Table>);
+
+impl Drop for Starting {
+    fn drop(&mut self) {
+        self.0.lock().starting -= 1;
+        self.0.changed.notify_all();
+    }
 }
 
 impl UsbTunnels {
     pub fn new(forward: impl Fn(&str, u16) -> Option<u16> + Send + Sync + 'static,
                unforward: impl Fn(&str, u16) + Send + Sync + 'static) -> UsbTunnels {
-        UsbTunnels { forward: Box::new(forward), unforward: Arc::new(unforward), unforward_now: None, held: Arc::default(), opening: Mutex::new(()), lingers: HashMap::new(), answered: None, on_shutdown: None }
+        UsbTunnels { forward: Box::new(forward), unforward: Arc::new(unforward), unforward_now: None, table: Arc::default(), opening: Mutex::new(()), lingers: HashMap::new(), answered: None, on_shutdown: None,
+                     cabled: None }
     }
 
     /// Told of each plugged-in phone that answered as ours while idle.
@@ -118,6 +247,31 @@ impl UsbTunnels {
         }
     }
 
+    /// Asked for the phones the cable link reaches without adb, with what adb lists.
+    pub fn with_cabled(mut self, cabled: impl Fn(&[(String, String)]) -> Vec<String> + Send + Sync + 'static) -> UsbTunnels {
+        self.cabled = Some(Box::new(cabled));
+        self
+    }
+
+    pub fn cabled(&self, states: &[(String, String)]) -> Vec<String> {
+        self.cabled.as_ref().map_or_else(Vec::new, |cabled| cabled(states))
+    }
+
+    pub fn gate(&self) -> SwitchGate {
+        SwitchGate { table: self.table.clone(), unforward: self.unforward.clone() }
+    }
+
+    /// No phone is switched while the returned value lives.
+    pub fn hold_off_switching(&self) -> Starting {
+        self.table.lock().starting += 1;
+        Starting(self.table.clone())
+    }
+
+    /// Waits until no phone is between USB modes, so a check doesn't take one for unplugged.
+    pub fn settle(&self) {
+        drop(self.table.wait_while(self.table.lock(), SWITCH_PATIENCE, |s| !s.switching.is_empty()));
+    }
+
     /// How shutdown removes forwards without a thread that quitting would cut short.
     pub fn with_blocking_unforward(mut self, unforward: impl Fn(&str, u16) + Send + Sync + 'static) -> UsbTunnels {
         self.unforward_now = Some(Arc::new(unforward));
@@ -129,7 +283,7 @@ impl UsbTunnels {
         if let Some(hook) = &self.on_shutdown {
             hook();
         }
-        let entries: Vec<(String, u16)> = self.held.lock().unwrap().drain().map(|((serial, _), e)| (serial, e.local)).collect();
+        let entries: Vec<(String, u16)> = self.table.lock().held.drain().map(|((serial, _), e)| (serial, e.local)).collect();
         if entries.is_empty() {
             return;
         }
@@ -163,31 +317,47 @@ impl UsbTunnels {
 
     /// Like acquire, and whether the forward was one that only lingered (so an adb restart may have dropped it).
     pub fn acquire_noting(&self, serial: &str, remote_port: u16) -> Option<(u16, bool)> {
-        if let Some(found) = self.join(serial, remote_port) {
-            return Some(found);
+        loop {
+            {
+                let state = self.table.lock();
+                let mut state = self.table.wait_while(state, SWITCH_PATIENCE, |s| s.switching.contains(serial));
+                if let Some(found) = state.join(serial, remote_port) {
+                    return Some(found);
+                }
+            }
+            // adb can take seconds: the table stays free meanwhile so a release on the window's thread never waits for it
+            let _opening = self.opening.lock().unwrap_or_else(|e| e.into_inner());
+            {
+                let mut state = self.table.lock();
+                if state.switching.contains(serial) {
+                    continue;
+                }
+                if let Some(found) = state.join(serial, remote_port) {
+                    return Some(found);
+                }
+                *state.opening.entry(serial.to_string()).or_insert(0) += 1;
+            }
+            let local = (self.forward)(serial, remote_port);
+            let mut state = self.table.lock();
+            if let Some(count) = state.opening.get_mut(serial) {
+                *count -= 1;
+                if *count == 0 {
+                    state.opening.remove(serial);
+                }
+            }
+            self.table.changed.notify_all();
+            let local = local?;
+            // A dead forward's holders are still there and let go of this one
+            let entry = state.held.entry((serial.to_string(), remote_port)).or_insert(Held { local, refs: 0, idle: 0, dead: false });
+            (entry.local, entry.dead) = (local, false);
+            entry.refs += 1;
+            return Some((local, false));
         }
-        // adb can take seconds: `held` stays free meanwhile so a release on the window's thread never waits for it
-        let _opening = self.opening.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(found) = self.join(serial, remote_port) {
-            return Some(found);
-        }
-        let local = (self.forward)(serial, remote_port)?;
-        self.held.lock().unwrap().insert((serial.to_string(), remote_port), Held { local, refs: 1, idle: 0 });
-        Some((local, false))
-    }
-
-    /// Takes another hold on a forward that exists: its local port and whether it only lingered.
-    fn join(&self, serial: &str, remote_port: u16) -> Option<(u16, bool)> {
-        let mut held = self.held.lock().unwrap();
-        let entry = held.get_mut(&(serial.to_string(), remote_port))?;
-        let lingered = entry.refs == 0;
-        entry.refs += 1;
-        Some((entry.local, lingered))
     }
 
     /// The local port of a forward someone holds, without holding it too.
     pub fn held_port(&self, serial: &str, remote_port: u16) -> Option<u16> {
-        self.held.lock().unwrap().get(&(serial.to_string(), remote_port)).filter(|e| e.refs > 0).map(|e| e.local)
+        self.table.lock().held.get(&(serial.to_string(), remote_port)).filter(|e| e.refs > 0 && !e.dead).map(|e| e.local)
     }
 
     pub fn release(&self, serial: &str, remote_port: u16) {
@@ -201,42 +371,46 @@ impl UsbTunnels {
 
     /// Drops a forward nobody holds right now (one that lingers), e.g. after a start over it failed.
     pub fn drop_idle(&self, serial: &str, remote_port: u16) {
-        let mut held = self.held.lock().unwrap();
         let key = (serial.to_string(), remote_port);
-        if held.get(&key).is_some_and(|e| e.refs == 0) {
-            if let Some(entry) = held.remove(&key) {
-                (self.unforward)(serial, entry.local);
-            }
+        let removed = {
+            let mut state = self.table.lock();
+            if state.held.get(&key).is_some_and(|e| e.refs == 0) { state.held.remove(&key) } else { None }
+        };
+        if let Some(entry) = removed {
+            (self.unforward)(serial, entry.local);
         }
     }
 
     fn let_go(&self, serial: &str, remote_port: u16, broken: bool) {
-        let mut held = self.held.lock().unwrap();
+        let mut state = self.table.lock();
         let key = (serial.to_string(), remote_port);
-        let Some(entry) = held.get_mut(&key) else { return };
+        let Some(entry) = state.held.get_mut(&key) else { return };
         entry.refs = entry.refs.saturating_sub(1);
         if entry.refs > 0 {
             return;
         }
-        let linger = self.lingers.get(&remote_port).copied().filter(|d| !d.is_zero() && !broken);
+        self.table.changed.notify_all();
+        let linger = self.lingers.get(&remote_port).copied().filter(|d| !d.is_zero() && !broken && !entry.dead);
         let Some(linger) = linger else {
             let local = entry.local;
-            held.remove(&key);
+            state.held.remove(&key);
+            drop(state);
             (self.unforward)(serial, local);
             return;
         };
         entry.idle += 1;
-        let (idle, held_map, unforward) = (entry.idle, self.held.clone(), self.unforward.clone());
+        let (idle, table, unforward) = (entry.idle, self.table.clone(), self.unforward.clone());
         let serial = serial.to_string();
-        drop(held);
+        drop(state);
         let _ = std::thread::Builder::new().name("adb-linger".into()).spawn(move || {
             std::thread::sleep(linger);
-            let mut held = held_map.lock().unwrap();
-            let key = (serial.clone(), remote_port);
-            if held.get(&key).is_some_and(|e| e.refs == 0 && e.idle == idle) {
-                if let Some(entry) = held.remove(&key) {
-                    unforward(&serial, entry.local);
-                }
+            let removed = {
+                let mut state = table.lock();
+                let key = (serial.clone(), remote_port);
+                if state.held.get(&key).is_some_and(|e| e.refs == 0 && e.idle == idle) { state.held.remove(&key) } else { None }
+            };
+            if let Some(entry) = removed {
+                unforward(&serial, entry.local);
             }
         });
     }
@@ -314,20 +488,22 @@ impl RouteResolver {
     }
 
     fn try_usb(&self, phone: &PairedPhone) -> (Option<Resolution>, Option<UsbNote>) {
-        if !(self.adb_available)() {
+        self.tunnels.settle();
+        let adb = (self.adb_available)();
+        let states = if adb { (self.adb_device_states)() } else { Vec::new() };
+        // The cable link reaches its phones whatever adb thinks of them (debugging off, no adb at all)
+        let cabled = self.tunnels.cabled(&states);
+        if !adb && cabled.is_empty() {
             return (None, Some(UsbNote::NoAdb));
         }
-        let states = (self.adb_device_states)();
-        if states.is_empty() {
+        if states.is_empty() && cabled.is_empty() {
             return (None, Some(UsbNote::NoCable));
         }
         let note = states.iter().any(|(_, s)| s == "unauthorized").then_some(UsbNote::Unauthorized);
         let mut saw_other = false;
         let mut old_app_serial: Option<String> = None;
-        for (serial, state) in &states {
-            if state != "device" {
-                continue;
-            }
+        let by_adb = states.iter().filter(|(serial, state)| state == "device" && !cabled.contains(serial)).map(|(serial, _)| serial);
+        for serial in cabled.iter().chain(by_adb) {
             let Some((local, lingered)) = self.tunnels.acquire_noting(serial, PING_PORT) else { continue };
             let before = (saw_other, old_app_serial.clone());
             let mut found = self.probe_usb(phone, serial, local, &mut saw_other, &mut old_app_serial);
@@ -381,7 +557,7 @@ impl RouteResolver {
         match ping.status {
             PingStatus::NotPaired => Some(Resolution::new(PhoneStatus::NotPaired)),
             PingStatus::Paired => {
-                if hello.accessory && !ping.streaming {
+                if hello.accessory && !ping.streaming && !ping.busy {
                     self.tunnels.answered(serial);
                 }
                 Some(ready(route, &hello, &ping))
@@ -682,6 +858,24 @@ pub(crate) mod tests {
             let res = resolver(&net, &states, adb, &[]).0.resolve(&phone(), RoutePreference::Auto);
             assert_eq!((res.status, res.route, res.usb_note), (PhoneStatus::Ready, wifi("192.168.1.40"), Some(note)));
         }
+    }
+
+    #[test]
+    fn the_cable_link_is_checked_without_adb_listing_the_phone() {
+        let net = FakeNet::new(&[(USB0, answers("ph-1", PingStatus::Paired, false))]);
+        for adb in [true, false] {
+            let (mut resolver, _) = resolver(&net, &[], adb, &[]);
+            let tunnels = UsbTunnels::new(|_, _| Some(40000), |_, _| {}).with_cabled(|_| vec!["SER".into()]);
+            resolver.tunnels = Arc::new(tunnels);
+            let res = resolver.resolve(&phone(), RoutePreference::Usb);
+            assert_eq!((res.status, res.route), (PhoneStatus::Ready, Some(RouteSpec::Usb { serial: "SER".into() })), "adb {adb}");
+        }
+        // Whoever answers there still has to be the paired phone
+        let net = FakeNet::new(&[(USB0, answers("someone-else", PingStatus::Paired, false))]);
+        let (mut resolver, _) = resolver(&net, &[], false, &[]);
+        resolver.tunnels = Arc::new(UsbTunnels::new(|_, _| Some(40000), |_, _| {}).with_cabled(|_| vec!["SER".into()]));
+        let res = resolver.resolve(&phone(), RoutePreference::Usb);
+        assert_eq!((res.route, res.usb_note), (None, Some(UsbNote::OtherPhone)));
     }
 
     #[test]

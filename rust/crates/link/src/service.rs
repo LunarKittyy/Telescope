@@ -192,7 +192,8 @@ fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> UsbTunnels {
     #[cfg(target_os = "linux")]
     let cable = Arc::new(crate::aoa::Accessories::system());
     #[cfg(target_os = "linux")]
-    let (forward_cable, unforward_cable, answered_cable, quit_cable) = (cable.clone(), cable.clone(), cable.clone(), cable);
+    let (forward_cable, unforward_cable, answered_cable, listed_cable, quit_cable) =
+        (cable.clone(), cable.clone(), cable.clone(), cable.clone(), cable.clone());
     let tunnels = UsbTunnels::new(move |serial, remote| {
         // The cable link when this phone has one, else adb
         #[cfg(target_os = "linux")]
@@ -214,7 +215,10 @@ fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> UsbTunnels {
     .with_linger(OLD_PING_PORT, PING_FORWARD_LINGER)
     .with_blocking_unforward(move |serial, local| adb_now().unforward(local, Some(serial)));
     #[cfg(target_os = "linux")]
-    let tunnels = tunnels.with_answered(move |serial| answered_cable.offer(serial)).with_on_shutdown(move || quit_cable.shutdown());
+    let tunnels = tunnels.with_answered(move |serial| answered_cable.offer(serial)).with_cabled(move |adb| listed_cable.reachable(adb))
+        .with_on_shutdown(move || quit_cable.shutdown());
+    #[cfg(target_os = "linux")]
+    cable.set_gate(tunnels.gate());
     tunnels
 }
 
@@ -284,6 +288,8 @@ impl Link for LinkService {
             (false, true) => RoutePreference::Wifi,
             _ => RoutePreference::Auto,
         };
+        // Nothing switches the phone between the check and the hold on its route
+        let _starting = self.tunnels.hold_off_switching();
         let res = self.check(phone, preference);
         match (&res.status, &res.route) {
             (PhoneStatus::Ready, Some(route)) => self.open_route(phone, route, VIDEO_H264, None).map_err(|_| Unreachable::NoAnswer),
@@ -378,6 +384,7 @@ impl Link for LinkService {
 
     fn start_route(&self, source_id: Option<&str>, format: StreamFormat) -> Result<StreamTarget, String> {
         self.presence.hint();
+        let _starting = self.tunnels.hold_off_switching();
         self.shared.start_route(source_id, format, &|phone, pref| self.check(phone, pref))
     }
 

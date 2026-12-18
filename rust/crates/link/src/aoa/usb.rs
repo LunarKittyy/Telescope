@@ -61,6 +61,8 @@ pub fn locate(serial: &str) -> Found {
 pub enum Fail {
     /// No permission to open it. Not an error to show: the link just isn't used.
     Denied,
+    /// A stream is starting or running over the cable, so the phone can't be switched now.
+    Busy,
     Other(String),
 }
 
@@ -78,6 +80,7 @@ impl std::fmt::Display for Fail {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Fail::Denied => f.write_str("no permission to open the device"),
+            Fail::Busy => f.write_str("the cable is in use"),
             Fail::Other(why) => f.write_str(why),
         }
     }
@@ -116,30 +119,6 @@ pub fn request(info: &DeviceInfo, strings: &Strings, serial: &str) -> Result<(),
         .control_out(ControlOut { control_type: ControlType::Vendor, recipient: Recipient::Device, request: START, value: 0, index: 0, data: &[] }, CONTROL_TIMEOUT)
         .wait()
         .map_err(|e| Fail::transfer("start", e))
-}
-
-/// Waits for the phone to show up as an accessory.
-pub fn wait_accessory(serial: &str, within: Duration) -> Option<DeviceInfo> {
-    let until = Instant::now() + within;
-    while Instant::now() < until {
-        if let Found::Accessory(d) = locate(serial) {
-            return Some(d);
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    None
-}
-
-/// Waits for the phone to be gone from accessory mode (after a reset).
-pub fn wait_not_accessory(serial: &str, within: Duration) -> bool {
-    let until = Instant::now() + within;
-    while Instant::now() < until {
-        if !matches!(locate(serial), Found::Accessory(_)) {
-            return true;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    false
 }
 
 /// The USB reset that takes a phone out of accessory mode (nothing else does, with its app gone).

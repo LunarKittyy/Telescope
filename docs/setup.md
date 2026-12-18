@@ -68,7 +68,7 @@ sudo dracut --force
 
 ### The USB link without adb (optional)
 
-With a phone on the cable, Telescope can talk to it over USB directly instead of through `adb forward`, which has a lower and steadier delay. It needs a udev rule so your user may open the phone once it's in accessory mode. Click **Set up** on the **USB link** row under Virtual camera & phone in Settings, or let the prompt that loads the virtual camera write it too. Both ask for your password once. **Remove** takes the rule away again. **Remove all** (shown while the virtual camera and the rule are both there) removes both at once. The rule and the virtual camera don't depend on each other.
+With a phone on the cable, Telescope can talk to it over USB directly instead of through `adb forward`, which has a lower and steadier delay. It needs a udev rule so your user may open the phone once it's in accessory mode. Click **Set up** on the **USB link** row under Virtual camera & phone in Settings, or let the prompt that loads the virtual camera write it too. Both ask for your password once. **Remove** takes the rule away again, though a phone that's plugged in keeps access until it's unplugged. **Remove all** (shown while the virtual camera and the rule are both there) removes both at once. The rule and the virtual camera don't depend on each other.
 
 Without the rule Telescope uses adb as before. The rule is one line in `/etc/udev/rules.d/70-telescope-aoa.rules`:
 
