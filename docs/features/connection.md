@@ -66,6 +66,7 @@ If it remains on DERP a stricter router on either side is usually why. Tailscale
 - The On Air sign listens on port 7482 while it's switched on. It serves only the sign page and whether you're on air (that part only to its link's token)
 - The 3D headset viewer listens on TCP port 7484 by default (the link shows the port if another one was needed) while **Headset** and 3D are on. Its page can be loaded without a token but the picture needs the link's token, which **New link** replaces
 - The apps only go online to check GitHub for updates. On Windows the desktop also fetches adb from Google and VB-Cable from VB-Audio but only after you click to get them
+- The apps don't track you. The website, telescope.webcam, counts its visits with [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/about/), without cookies. It shows things like which pages were opened, from which country and in which browser
 - On Linux only your user can read the config folder with the pairing tokens. On Windows the camera driver sits in Program Files where other programs can't swap it
 
 ## Updates

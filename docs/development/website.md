@@ -17,7 +17,7 @@ Open <http://127.0.0.1:1111>. The page reloads when you save a file.
 python3 tools/site.py check
 ```
 
-This builds the site into `site/public` and checks it. It finds links and anchors that lead nowhere, missing files, anything loaded from another website, pictures without alt text and old addresses that stopped working. Pull requests run it too.
+This builds the site into `site/public` and checks it. It finds links and anchors that lead nowhere, missing files, anything loaded from another website except the visit counter, pictures without alt text and old addresses that stopped working. Pull requests run it too.
 
 ## Kinds of page
 
@@ -142,6 +142,6 @@ The video clips come from [automation/site-media](../../automation/site-media/RE
 
 ## Rules for the site
 
-- Nothing is loaded from other websites. Fonts and scripts are in `site/static`
+- Nothing is loaded from other websites except Cloudflare's visit counter, which is only in the published build. Fonts and scripts are in `site/static`
 - Addresses don't change. If a page has to move, add its old address to `aliases` in the new page
 - The logo is only used in the top bar, the footer and as the tab icon, always in its real shape

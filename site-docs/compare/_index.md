@@ -30,7 +30,7 @@ groups = []
 - **Manual control** of ISO, shutter, focus, white balance and noise reduction from the computer, while it streams.
 - **Use only what you need.** Switch off the rest and you have a webcam with automatic exposure and focus. Auto framing, chroma key and colour grading are there for tinkering, and plugins can add more.
 - **Up to four cameras at once** from phones, tablets or laptops, each showing up as its own webcam.
-- **Private.** Video goes straight from the phone to the computer, encrypted. There's no account and the apps don't track you. They only go online to look for updates or to fetch an extra part you ask for.
+- **Private.** Video goes straight from the phone to the computer, encrypted. There's no account and the apps don't track you. They only go online to look for updates or to fetch an extra part you ask for. This website counts its visits with Cloudflare, without cookies.
 - **Made on Linux.** The phone's mic shows up as Telescope Microphone, with nothing extra to install on most desktops.
 
 ## Where the others win {#others}
