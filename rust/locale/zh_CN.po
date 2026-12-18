@@ -222,6 +222,9 @@ msgstr "已添加"
 msgid "Added plugins"
 msgstr "已添加的插件"
 
+msgid "Adding…"
+msgstr ""
+
 msgid "Address"
 msgstr "地址"
 
@@ -426,6 +429,10 @@ msgstr "方向键可微调所选画面位置，按住 Shift 加方向键可大�
 
 msgid "Arrow keys move the picked point, Shift with an arrow moves it further. Left and right square brackets pick another point. Delete removes the point and Home resets the curve."
 msgstr "方向键可微调所选控制点，按住 Shift 加方向键可大幅移动。左右方括号键可切换控制点。Delete 删除控制点，Home 重置曲线。"
+
+#, python-brace-format
+msgid "Asking {phone}…"
+msgstr ""
 
 msgid "Aspect ratio"
 msgstr "宽高比"
@@ -904,6 +911,10 @@ msgstr "请检查数据线和手机应用。"
 msgid "Check the camera settings before taking another photo."
 msgstr "拍下一张照片前，请检查相机设置。"
 
+#, python-brace-format
+msgid "Check the code on {phone}, then click Codes match."
+msgstr ""
+
 msgid "Checking"
 msgstr "正在检查"
 
@@ -1040,6 +1051,12 @@ msgstr "关闭其他程序会有帮助。"
 
 msgid "Cloudy"
 msgstr "阴天"
+
+msgid "Code"
+msgstr ""
+
+msgid "Codes match"
+msgstr ""
 
 msgid "Collapsed. Press Space or Enter to expand."
 msgstr "已折叠。按空格键或回车键展开。"
@@ -1280,6 +1297,10 @@ msgstr "无法连接到手机。请在手机上打开 Telescope 后重试。"
 
 msgid "Couldn't reach vb-audio.com. Check the internet connection and try again."
 msgstr "无法访问 vb-audio.com。请检查网络连接并重试。"
+
+#, python-brace-format
+msgid "Couldn't reach {phone}."
+msgstr ""
 
 msgid "Couldn't read that image"
 msgstr "无法读取此图片"
@@ -3810,6 +3831,9 @@ msgstr "请先在手机上打开 Telescope。"
 msgid "Open Telescope on the phone once, then try again"
 msgstr "在手机上打开一次 Telescope，然后重试"
 
+msgid "Open Telescope on the phone to add it"
+msgstr ""
+
 msgid "Open Telescope on the phone to see the script."
 msgstr "在手机上打开 Telescope 即可查看讲稿。"
 
@@ -3915,6 +3939,10 @@ msgid "Pair over Wi-Fi"
 msgstr "通过 Wi-Fi 配对"
 
 #, python-brace-format
+msgid "Pair with {phone}"
+msgstr ""
+
+#, python-brace-format
 msgid "Pair {phone}"
 msgstr "配对 {phone}"
 
@@ -3933,6 +3961,10 @@ msgstr "需要配对"
 
 msgid "Pairing tokens, addresses and file paths are left out."
 msgstr "已排除配对令牌、地址和文件路径。"
+
+#, python-brace-format
+msgid "Pairing with {phone} didn't work."
+msgstr ""
 
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
@@ -4189,6 +4221,9 @@ msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devi
 msgstr ""
 
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
+msgstr ""
+
+msgid "Plug it in again to add it"
 msgstr ""
 
 msgid "Plug it in, or pick another camera."
@@ -6161,6 +6196,10 @@ msgctxt "focus tap"
 msgid "Tap"
 msgstr "点按"
 
+#, python-brace-format
+msgid "Tap Accept on {phone} to finish."
+msgstr ""
+
 msgid "Tap a point"
 msgstr "点击定点"
 
@@ -6315,6 +6354,10 @@ msgstr ""
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
 msgstr "{phone} 上的 Telescope 与这台电脑的应用版本不同。"
+
+#, python-brace-format
+msgid "Telescope on {phone} closed before an answer."
+msgstr ""
 
 #, python-brace-format
 msgid ""
@@ -7640,6 +7683,9 @@ msgstr "从底栏取消固定"
 msgid "Update"
 msgstr "更新"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "请更新手机上的 Telescope 以在手机上显示讲稿。"
 
@@ -7664,6 +7710,10 @@ msgstr "更新就绪"
 #, python-brace-format
 msgid "Update the Telescope app on {phone} to connect"
 msgstr "请更新 {phone} 上的 Telescope 应用以进行连接"
+
+#, python-brace-format
+msgid "Update the Telescope app on {phone} to pair over the network."
+msgstr ""
 
 msgid "Update the phone app"
 msgstr "请更新手机应用"
@@ -7955,7 +8005,7 @@ msgstr "摄像头"
 msgid "Webcams"
 msgstr "摄像头"
 
-msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr ""
 
 msgid "Webhook"
@@ -9282,7 +9332,19 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone} 电量为 {level}%。"
 
 #, python-brace-format
+msgid "{phone} declined."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} didn't answer."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr ""
 
 #, python-brace-format
@@ -9294,12 +9356,20 @@ msgid "{phone} is streaming to {computer}"
 msgstr "{phone} 正在串流至 {computer}"
 
 #, python-brace-format
+msgid "{phone} isn't taking requests. Is Telescope open?"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} only accepts USB while Local only is on in the phone app. Plug it in with a cable, or turn Local only off on the phone."
 msgstr "当手机应用中开启“仅限本地”时，{phone} 仅接受 USB 连接。请使用数据线连接，或在手机上关闭“仅限本地”。"
 
 #, python-brace-format
 msgid "{phone} stopped streaming"
 msgstr "{phone} 已停止串流"
+
+#, python-brace-format
+msgid "{phone} takes new requests again in {seconds} s."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

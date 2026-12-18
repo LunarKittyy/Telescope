@@ -1,12 +1,12 @@
 //! Moblin's Mobcam stream as a source. The phone listens on a port, on its loopback address only, so it is reached over
-//! the cable through usbmuxd. There's no usbmuxd client here yet: the address is where a forward to that port listens.
+//! the cable through usbmuxd.
 
 mod avcc;
 mod feed;
 mod protocol;
 
 use crate::socket::DeadlineSocket;
-use std::net::SocketAddr;
+use crate::usbmux;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::i18n::{n_, tr};
@@ -20,15 +20,7 @@ pub const PLUGIN_NAME: &str = "mobcam";
 const SOURCE_ID: &str = "mobcam:camera";
 const CONNECT_TIME: Duration = Duration::from_secs(3);
 
-pub struct MobcamPlugin {
-    address: SocketAddr,
-}
-
-impl MobcamPlugin {
-    pub fn new(address: SocketAddr) -> Self {
-        Self { address }
-    }
-}
+pub struct MobcamPlugin;
 
 impl Plugin for MobcamPlugin {
     fn info(&self) -> PluginInfo {
@@ -45,7 +37,7 @@ impl Plugin for MobcamPlugin {
     }
 
     fn setup(&mut self, host: &mut dyn Host) {
-        host.add_stream_source(Arc::new(MobcamSource::new(self.address)));
+        host.add_stream_source(Arc::new(MobcamSource::new(usbmux::Daemon::system())));
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
@@ -54,20 +46,26 @@ impl Plugin for MobcamPlugin {
 }
 
 struct MobcamSource {
-    address: SocketAddr,
+    /// What reaches the phone over its cable.
+    usb: usbmux::Daemon,
     /// Why the last open failed, when the phone itself has to change something.
     problem: Mutex<String>,
 }
 
 impl MobcamSource {
-    fn new(address: SocketAddr) -> Self {
-        Self { address, problem: Mutex::new(String::new()) }
+    fn new(usb: usbmux::Daemon) -> Self {
+        Self { usb, problem: Mutex::new(String::new()) }
     }
 
-    /// A connection to the phone's port. A cable transport goes here; the feed only needs the connected socket.
-    fn connect(&self, open: &OpenStop) -> Result<DeadlineSocket, String> {
-        DeadlineSocket::connect(self.address, Instant::now() + CONNECT_TIME, open)
-            .map_err(|error| if open.stopped() { "Mobcam: stopped".into() } else { format!("Mobcam: TCP connect failed: {error}") })
+    /// A connection to the phone's port over its cable. One that doesn't get through sets `problem`.
+    fn connect(&self, open: &OpenStop, problem: &mut String) -> Result<DeadlineSocket, String> {
+        usbmux::connect(&self.usb, PORT, Instant::now() + CONNECT_TIME, open).map_err(|error| {
+            if open.stopped() {
+                return "Mobcam: stopped".into();
+            }
+            *problem = error.what_to_do(tr("Go live in Moblin with the Mobcam stream"));
+            format!("Mobcam: {error}")
+        })
     }
 }
 
@@ -81,7 +79,7 @@ impl StreamSource for MobcamSource {
     }
 
     fn url(&self) -> String {
-        format!("mobcam://{}", self.address)
+        "mobcam://usb".into()
     }
 
     fn prepare(&self, _interactive: bool) -> bool {
@@ -93,11 +91,11 @@ impl StreamSource for MobcamSource {
     }
 
     fn open_feed_stoppable(&self, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
-        let opened = self.connect(open).and_then(|socket| feed::MobcamFeed::open(socket, open));
-        let problem = match &opened {
-            Err(error) if error.ends_with(feed::UNSUPPORTED) => tr("The phone needs to send H.264. Set the codec to H.264 in Moblin."),
-            _ => String::new(),
-        };
+        let mut problem = String::new();
+        let opened = self.connect(open, &mut problem).and_then(|socket| feed::MobcamFeed::open(socket, open));
+        if matches!(&opened, Err(error) if error.ends_with(feed::UNSUPPORTED)) {
+            problem = tr("The phone needs to send H.264. Set the codec to H.264 in Moblin.");
+        }
         *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
         Ok((Codec::H264, Box::new(opened?)))
     }

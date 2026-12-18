@@ -240,6 +240,7 @@ fn under_dev_desktop_a_restart_is_left_to_it() {
         std::env::set_var(telescope_core::dev_profile::SUPERVISED_ENV, "1");
     }
     let (idle, streaming) = (restarts("restart-idle", false), restarts("restart-streaming", true));
+    // SAFETY: as for setting them, both windows are gone by now
     unsafe {
         std::env::remove_var(telescope_core::dev_profile::SUPERVISED_ENV);
         std::env::remove_var(telescope_core::dev_profile::ENV);

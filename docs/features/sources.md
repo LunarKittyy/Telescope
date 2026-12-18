@@ -24,7 +24,7 @@ Stream from anything with a browser (an iPhone, a tablet, another laptop) with n
 
 Stream the camera of an Android 12 or newer phone without installing the Telescope app on it. Telescope reaches it over adb and puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone for as long as the stream runs. There is nothing else to install, scrcpy itself included.
 
-1. Get adb on the computer. On Linux install your distro's Android platform tools. On Windows get it under **Add a source**
+1. Get adb on the computer. On Linux install your distro's Android platform tools. On Windows click **Add a source**, pick **Phone with Telescope** and click **Get adb from Google**
 2. On the phone, turn on **USB debugging** in Developer options
 3. Plug the phone in and allow this computer when the phone asks
 4. Pick **Android through scrcpy** in the source picker and press Start
@@ -37,6 +37,14 @@ Stream the camera of an Android 12 or newer phone without installing the Telesco
 - **Picture only.** There is no sound from the phone. Pick another microphone in your call app
 - The Camera card's zoom, exposure, focus and the rest aren't available, neither are photos or the phone's alerts. Effects on the computer work as usual
 - Switching off **Android through scrcpy** in Plugins takes it out of the picker
+
+## Other camera apps (not in releases yet)
+
+Three sources that take the video from another app are early Lab versions. Release and nightly builds don't have them yet. Only the dev desktop can add them, with a flag ([how to run each one](../development/building.md#try-a-change-without-touching-your-real-install)).
+
+- **LensLink Camera** takes an iPhone's picture and mic from the LensLink app, over Wi-Fi or a cable
+- **Moblin Mobcam** takes an iPhone's picture from the Moblin app, only over a cable and only as H.264. There is no sound
+- **Network stream** takes H.264 over RTSP, SRT or RTMP from an app or an IP camera. There is no sound and no H.265 or RTSPS
 
 ## Webcams and capture cards
 

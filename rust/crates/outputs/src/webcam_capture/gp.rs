@@ -110,7 +110,9 @@ fn load_bundled(dir: &Path) -> Option<Library> {
     for _ in 0..3 {
         left.retain(|name| {
             // SAFETY: loading runs the library's initialisers only, and it stays loaded for the whole run
-            let loaded = unsafe { Library::new(name) }.or_else(|_| unsafe { Library::new(dir.join(name)) });
+            let loaded = unsafe { Library::new(name) }
+                // SAFETY: as above, from the bundled folder
+                .or_else(|_| unsafe { Library::new(dir.join(name)) });
             match loaded {
                 Ok(l) => {
                     std::mem::forget(l);
@@ -214,6 +216,7 @@ fn say(api: &Api, code: c_int) -> String {
     if p.is_null() {
         format!("libgphoto2 error {code}")
     } else {
+        // SAFETY: not null, so a static NUL-terminated string
         unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()
     }
 }

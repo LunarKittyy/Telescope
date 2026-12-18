@@ -2069,8 +2069,13 @@ impl Plugin for CameraControl {
     }
 
     fn on_stream_start(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
+        let again = self.session == Some(stream.session);
         self.start(&stream.url);
         self.session = Some(stream.session);
+        // A preset saved without a lens, or a profile loaded since, leaves none to switch to. A reconnect keeps what was asked for
+        if self.pending_lens.is_none() && !again {
+            host.hold_for_lens(None);
+        }
         self.refresh(host);
     }
 
@@ -2301,7 +2306,16 @@ impl Plugin for CameraControl {
     }
 
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        let (was, waited) = (self.lens_id.clone(), self.pending_lens.is_some());
         let done = self.preset(cfg);
+        // Said before the preset's zoom reaches the view, which keeps it off the lens it isn't for
+        let switched = self.lens_id.as_ref().filter(|l| self.stream.is_some() && Some(*l) != was.as_ref());
+        match self.pending_lens.as_ref().or(switched) {
+            Some(lens) => host.hold_for_lens(Some(lens)),
+            // The lens an earlier preset was waiting for is no longer switched to
+            None if waited => host.hold_for_lens(None),
+            None => {}
+        }
         self.refresh(host);
         done
     }

@@ -31,7 +31,7 @@ The cog opens a small panel with settings for this phone's Preview. They don't t
 - **Magnify while focusing** zooms Preview in about 5x around the focus point for as long as a finger is on the focus ruler, then eases back out
 - **Guides** draw lines over the picture. Turning them on shows a switch for each of **Thirds**, **Centre cross** and **Safe area**, all on until you turn one off
 - **Level** shows a line that turns with the horizon and goes green when the phone is level. Held sideways, the line still follows the real horizon and its marks and angle sit along the edges that are your left and right
-- **Zebras** put diagonal stripes on anything brighter than 95% of white. On some phones they only show with the preview set to Heavy for now; Light shows none
+- **Zebras** put diagonal stripes on anything brighter than 95% of white. On some phones older than Android 13 they only show with the stream set to Heavy and Light shows none
 - **Hand** moves the ruler's dial and the A button to suit the thumb you use: right is the default, and in portrait left swaps them. In landscape the side follows how you turn the phone
 - **Picture** is **Fit** to show the whole picture or **Fill** to crop it to the screen
 - **Orientation** is **Auto** (the controls turn with the phone), **Portrait**, **Landscape left** or **Landscape right**. With a fixed pick, Preview's controls, panel and level face that way however you turn the phone. Only the phone's own screen changes. The computer still gets the phone's real orientation for auto-rotate

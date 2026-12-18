@@ -367,7 +367,7 @@ impl Gpu {
             Ok(Err(mpsc::TryRecvError::Empty)) => Scope::Waiting,
             Ok(Err(mpsc::TryRecvError::Disconnected)) => Scope::Failed("the card dropped the readback".into()),
             Ok(Ok(Ok(()))) => match self.scope_frame(read) {
-                Ok(frame) => Scope::Ready(frame),
+                Ok(frame) => Scope::Ready(Box::new(frame)),
                 Err(e) => Scope::Failed(e),
             },
         }
@@ -405,7 +405,7 @@ impl Gpu {
         let until = Instant::now() + self.wait_limit;
         loop {
             match self.scope_poll(&read) {
-                Scope::Ready(frame) => return Ok(frame),
+                Scope::Ready(frame) => return Ok(*frame),
                 Scope::Failed(e) => return Err(e),
                 Scope::Waiting if Instant::now() > until => return Err("the scope's picture didn't come back in time".into()),
                 Scope::Waiting => std::thread::sleep(Duration::from_millis(1)),
@@ -440,7 +440,7 @@ pub struct ScopeRead {
 /// Where a `ScopeRead` is.
 pub enum Scope {
     Waiting,
-    Ready(Frame),
+    Ready(Box<Frame>),
     Failed(String),
 }
 
@@ -494,7 +494,7 @@ impl ScopeSamples {
             Scope::Ready(frame) => {
                 self.flight = None;
                 self.misses.clear();
-                Some(frame)
+                Some(*frame)
             }
             Scope::Failed(e) => {
                 log::warn!("Couldn't read back the preview for the scopes: {e}");

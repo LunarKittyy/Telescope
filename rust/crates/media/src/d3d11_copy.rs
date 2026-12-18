@@ -99,8 +99,10 @@ impl Copier {
             // SAFETY: as above; the device outlives the frame.
             self.removed = unsafe { frame_parts(frame) }
                 .ok()
-                .and_then(|(d3d, _, _)| unsafe { ID3D11Device::from_raw_borrowed(&d3d.device) }.map(|d| unsafe { d.GetDeviceRemovedReason() }.is_err()))
-                .unwrap_or(false);
+                // SAFETY: the frame's device context holds a reference on its device
+                .and_then(|(d3d, _, _)| unsafe { ID3D11Device::from_raw_borrowed(&d3d.device) })
+                // SAFETY: a live device, and the call only reads its state
+                .is_some_and(|d| unsafe { d.GetDeviceRemovedReason() }.is_err());
         }
         result
     }
