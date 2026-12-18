@@ -144,6 +144,8 @@ class CameraSessionController(
     // Told the lens and stream size each time a session is set up with the preview, so its buffer is the right size first.
     // It may answer with a surface to use in place of the one given; null keeps the given one.
     @Volatile private var previewSized: ((String, android.util.Size) -> Surface?)? = null
+    // Told whether the preview's frames are the encoder's own, which are video range
+    @Volatile private var previewEncoderFed: ((Boolean) -> Unit)? = null
     // Told when the session refused what previewSized gave (Preview's GL pass): Preview then lets it go and draws plain
     @Volatile private var previewRefused: (() -> Unit)? = null
     // Set once a session refused Preview sharing the encoder's output: Preview then gets an output of its own
@@ -1009,8 +1011,9 @@ class CameraSessionController(
         surface: Surface,
         sized: ((String, android.util.Size) -> Surface?)? = null,
         refused: (() -> Unit)? = null,
+        encoderFed: ((Boolean) -> Unit)? = null,
     ) {
-        post { previewBase = surface; previewSurface = surface; previewSized = sized; previewRefused = refused; previewUnshared = false; reconfigureSession() }
+        post { previewEncoderFed = encoderFed; previewBase = surface; previewSurface = surface; previewSized = sized; previewRefused = refused; previewUnshared = false; reconfigureSession() }
     }
 
     // onDetached fires after surface is dropped and session rebuilt; on a stopped controller, after the camera is closed, as the old
@@ -1022,10 +1025,11 @@ class CameraSessionController(
             previewBase = null
             previewSized = null
             previewRefused = null
+            previewEncoderFed = null
             previewUnshared = false
             if (stopped) afterStop(onDetached) else reconfigureSession(onDetached)
         }
-        if (!posted) { previewSurface = null; previewBase = null; previewSized = null; previewRefused = null; previewUnshared = false; afterStop(onDetached) }
+        if (!posted) { previewSurface = null; previewBase = null; previewSized = null; previewRefused = null; previewEncoderFed = null; previewUnshared = false; afterStop(onDetached) }
     }
 
     // Callbacks that wait for a stop to finish closing the camera (guarded by afterStopLock); null once it has
@@ -1390,6 +1394,8 @@ class CameraSessionController(
         val preview = previewSurface
         // Some lenses feed only one of two video outputs, so Preview shares the encoder's stream
         val shared = !previewUnshared && video != null && preview != null && video in targets && preview in targets
+        // Sharing the encoder's own surface makes Preview's frames video range; the frame gate's are full range like any GPU's
+        previewEncoderFed?.invoke(shared && video === encoder?.inputSurface)
         return (if (shared) targets - preview!! else targets).map { surface ->
             OutputConfiguration(surface).also { cfg ->
                 if (shared && surface === video) { cfg.enableSurfaceSharing(); cfg.addSurface(preview!!) }

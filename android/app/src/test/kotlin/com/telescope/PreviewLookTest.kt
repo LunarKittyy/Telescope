@@ -4,8 +4,21 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.nio.ByteBuffer
 
 class PreviewLookTest {
+    private fun pixels(vararg rawAndShown: Pair<Int, Int>) = ByteBuffer.allocate(rawAndShown.size * 4).apply {
+        rawAndShown.forEachIndexed { i, (raw, shown) -> put(i * 4, raw.toByte()); put(i * 4 + 1, shown.toByte()) }
+    }
+
+    @Test
+    fun `video range is stretched only when the GPU hasn't`() {
+        assertEquals(true, needsRangeExpansion(pixels(235 to 235, 30 to 30)))
+        assertEquals(false, needsRangeExpansion(pixels(235 to 255, 30 to 16)))
+        assertEquals(false, needsRangeExpansion(pixels(255 to 255, 30 to 30)), "full range stream")
+        assertEquals(null, needsRangeExpansion(pixels(120 to 120, 110 to 110)), "too grey to tell")
+    }
+
     @Test
     fun `the defaults are the desktop's, red peaking at 5 and zebras at 95 percent`() {
         val look = PreviewLook()

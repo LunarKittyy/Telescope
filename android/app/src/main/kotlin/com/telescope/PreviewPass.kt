@@ -40,6 +40,11 @@ class PreviewPass(
 
     @Volatile private var look = PreviewLook()
     @Volatile private var aim = MagnifyAim()
+    @Volatile private var encoderFed = false
+    private var rangeOf = false  // the encoderFed that [expand] was worked out for
+    private var expand: Boolean? = null  // stretch video range to full; null until a frame has told
+    private var rangeTries = 0
+    private var range: Program? = null  // null on a GPU that can't read raw YUV: the picture is then left as it comes
     @Volatile var shownWindow = Magnify.Window()
         private set
     @Volatile private var released = false
@@ -99,6 +104,11 @@ class PreviewPass(
         kick()
     }
 
+    /** Whether the camera's frames come from the stream it shares with the video encoder, which is video range. */
+    fun setEncoderFed(fed: Boolean) {
+        encoderFed = fed
+    }
+
     private fun kick() {
         if (!released) handler.post { draw(newFrame = false) }
     }
@@ -117,8 +127,11 @@ class PreviewPass(
         val configs = arrayOfNulls<EGLConfig>(1)
         val count = IntArray(1)
         check(EGL14.eglChooseConfig(display, attribs, 0, configs, 0, 1, count, 0) && count[0] > 0) { "eglChooseConfig" }
-        context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT,
-            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
+        fun createContext(version: Int) = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT,
+            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, version, EGL14.EGL_NONE), 0)
+        // 3 for reading raw YUV (see needsRangeExpansion); everything else runs on 2
+        context = createContext(3)
+        if (context == EGL14.EGL_NO_CONTEXT) context = createContext(2)
         check(context != EGL14.EGL_NO_CONTEXT) { "eglCreateContext" }
         eglSurface = EGL14.eglCreateWindowSurface(display, configs[0], outputSurface, intArrayOf(EGL14.EGL_NONE), 0)
         check(eglSurface != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface" }
@@ -129,6 +142,10 @@ class PreviewPass(
         // The plain program is the one that must work; the shader with the edge maths is only lost for peaking and zebras
         plain = Program(link(VERTEX, PLAIN))
         full = try { Program(link(VERTEX, FULL)) } catch (e: Throwable) { effectsWork = false; null }
+
+        if (GLES20.glGetString(GLES20.GL_EXTENSIONS)?.contains("GL_EXT_YUV_target") == true) {
+            range = try { Program(link(RANGE_VERTEX, RANGE_FRAGMENT)) } catch (e: Throwable) { null }
+        }
 
         val ids = IntArray(1)
         GLES20.glGenTextures(1, ids, 0)
@@ -167,6 +184,7 @@ class PreviewPass(
             } else if (!haveFrame) {
                 return
             }
+            if (newFrame) checkRange()
             val now = System.nanoTime()
             val seconds = if (lastNs == 0L) 0f else ((now - lastNs) / 1e9f).coerceAtMost(0.05f)
             lastNs = now
@@ -186,8 +204,33 @@ class PreviewPass(
         }
     }
 
-    // Sample the whole camera texture without the preview crop, peaking or zebras.
-    private fun sampleCamera(): ByteBuffer? {
+    // Before the frame is painted, so the first one shown already has the right range
+    private fun checkRange() {
+        val fed = encoderFed
+        if (fed != rangeOf) {
+            rangeOf = fed
+            expand = null
+            rangeTries = 0
+        }
+        val program = range ?: return
+        if (!fed || expand != null) return
+        // Every frame at first, then now and then while the picture stays too grey to tell
+        if (rangeTries++ >= RANGE_TRIES && rangeTries % RANGE_TRIES != 0) return
+        expand = sample(RANGE_GRID) {
+            GLES20.glUseProgram(program.id)
+            // Two kinds of sampler can't share a texture unit: the raw one reads the same texture through unit 1
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId)
+            GLES20.glUniform1i(program.uniform("uRaw"), 1)
+            drawQuad(program)
+        }?.let(::needsRangeExpansion)
+        expand?.let { android.util.Log.i("PreviewPass", "Video range stream, expanding: $it") }
+    }
+
+    // Sample the whole camera texture without the preview crop, range stretch, peaking or zebras.
+    private fun sampleCamera(): ByteBuffer? = sample(GRID) { paint(SAMPLE, SAMPLE.window, stretch = false) }
+
+    private fun sample(size: Int, render: () -> Unit): ByteBuffer? {
         val ids = IntArray(2)
         GLES20.glGenFramebuffers(1, ids, 0)
         GLES20.glGenTextures(1, ids, 1)
@@ -195,14 +238,14 @@ class PreviewPass(
             if (ids[0] == 0 || ids[1] == 0) return null
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[1])
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST)
-            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, GRID, GRID, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, size, size, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, ids[0])
             GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, ids[1], 0)
             if (GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) != GLES20.GL_FRAMEBUFFER_COMPLETE) return null
-            GLES20.glViewport(0, 0, GRID, GRID)
-            paint(SAMPLE, SAMPLE.window)
-            val pixels = ByteBuffer.allocateDirect(GRID * GRID * 4)
-            GLES20.glReadPixels(0, 0, GRID, GRID, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
+            GLES20.glViewport(0, 0, size, size)
+            render()
+            val pixels = ByteBuffer.allocateDirect(size * size * 4)
+            GLES20.glReadPixels(0, 0, size, size, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
             return pixels.takeIf { GLES20.glGetError() == GLES20.GL_NO_ERROR }
         } finally {
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
@@ -212,16 +255,13 @@ class PreviewPass(
         }
     }
 
-    private fun paint(frame: PreviewMotion.Frame, w: Magnify.Window) {
+    private fun paint(frame: PreviewMotion.Frame, w: Magnify.Window, stretch: Boolean = true) {
         val look = this.look
         val effects = effectsWork && (frame.edgeMix > 0f || frame.zebraMix > 0f)
         val program = (if (effects) full else plain) ?: plain!!
         GLES20.glUseProgram(program.id)
-        GLES20.glEnableVertexAttribArray(program.pos)
-        GLES20.glVertexAttribPointer(program.pos, 2, GLES20.GL_FLOAT, false, 0, QUAD)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId)
-        GLES20.glUniformMatrix4fv(program.uniform("uMat"), 1, false, matrix, 0)
+        val expanding = stretch && expand == true
+        GLES20.glUniform2f(program.uniform("uRange"), if (expanding) 255f / 219f else 1f, if (expanding) 16f / 219f else 0f)
         // The window's corner in GL's own picture space, which counts up from the bottom
         GLES20.glUniform2f(program.uniform("uOff"), w.left, 1f - (w.top + w.scale))
         GLES20.glUniform1f(program.uniform("uScale"), w.scale)
@@ -236,6 +276,15 @@ class PreviewPass(
             GLES20.glUniform1f(program.uniform("uZebraMix"), frame.zebraMix)
             GLES20.glUniform2f(program.uniform("uOutSize"), outputWidth.toFloat(), outputHeight.toFloat())
         }
+        drawQuad(program)
+    }
+
+    private fun drawQuad(program: Program) {
+        GLES20.glEnableVertexAttribArray(program.pos)
+        GLES20.glVertexAttribPointer(program.pos, 2, GLES20.GL_FLOAT, false, 0, QUAD)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId)
+        GLES20.glUniformMatrix4fv(program.uniform("uMat"), 1, false, matrix, 0)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
     }
 
@@ -287,6 +336,8 @@ class PreviewPass(
 
     private companion object {
         const val GRID = 4
+        const val RANGE_GRID = 16
+        const val RANGE_TRIES = 30
         val SAMPLE = PreviewMotion.Frame(Magnify.Window(), 0f, 0f)
         const val TICK_MS = 16L
         const val WORK_WIDTH = 1280f  // cinema_tools::WORK_WIDTH
@@ -318,7 +369,31 @@ class PreviewPass(
             varying vec2 vPic;
             varying vec2 vTex;
             uniform samplerExternalOES uTex;
-            void main() { gl_FragColor = texture2D(uTex, vTex); }"""
+            uniform vec2 uRange;
+            void main() { gl_FragColor = vec4(texture2D(uTex, vTex).rgb * uRange.x - uRange.y, 1.0); }"""
+
+        // Raw Y next to the luma of the driver's own RGB at the same spot, for needsRangeExpansion
+        const val RANGE_VERTEX = """#version 300 es
+            in vec2 aPos;
+            uniform mat4 uMat;
+            out vec2 vTex;
+            void main() {
+                gl_Position = vec4(aPos, 0.0, 1.0);
+                vTex = (uMat * vec4(aPos * 0.5 + 0.5, 0.0, 1.0)).xy;
+            }"""
+
+        const val RANGE_FRAGMENT = """#version 300 es
+            #extension GL_OES_EGL_image_external_essl3 : require
+            #extension GL_EXT_YUV_target : require
+            precision highp float;
+            in vec2 vTex;
+            uniform samplerExternalOES uTex;
+            uniform __samplerExternal2DY2YEXT uRaw;
+            out vec4 colour;
+            void main() {
+                float shown = dot(texture(uTex, vTex).rgb, vec3(0.2126, 0.7152, 0.0722));
+                colour = vec4(texture(uRaw, vTex).r, shown, 0.0, 1.0);
+            }"""
 
         // cinema_tint's judgement: peaking is both Sobel gradients on a BT.601 grey (each held to 255, then their mean) past a
         // threshold; zebras are black diagonal stripes, 4 px and 4 px, where BT.709 luma reaches the level. The edge paints over the stripes.
@@ -340,13 +415,18 @@ class PreviewPass(
             uniform float uZebraFrom;
             uniform float uZebraMix;
             uniform vec2 uOutSize;
+            uniform vec2 uRange;
+
+            vec3 camera(vec2 t) {
+                return clamp(texture2D(uTex, t).rgb * uRange.x - uRange.y, 0.0, 1.0);
+            }
 
             float grey(vec2 p) {
-                return dot(texture2D(uTex, (uMat * vec4(p, 0.0, 1.0)).xy).rgb, vec3(0.299, 0.587, 0.114)) * 255.0;
+                return dot(camera((uMat * vec4(p, 0.0, 1.0)).xy), vec3(0.299, 0.587, 0.114)) * 255.0;
             }
 
             void main() {
-                vec3 c = texture2D(uTex, vTex).rgb;
+                vec3 c = camera(vTex);
                 vec3 o = c;
                 if (uZebraMix > 0.0) {
                     float luma = dot(c, vec3(0.2126, 0.7152, 0.0722)) * 255.0;

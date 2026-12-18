@@ -1,5 +1,8 @@
 package com.telescope
 
+import java.nio.ByteBuffer
+import kotlin.math.abs
+
 // What Preview's GL pass paints over the picture and how it moves: the desktop Cinema tools' peaking and zebras (same colours and
 // levels, rust/crates/effects/src/cinema_tools.rs), and magnify. All pure, so the numbers are tested without a GPU.
 
@@ -19,6 +22,23 @@ data class PreviewLook(
 
     // 0..255 luma: zebra_from(level) on the desktop, rounded half to even like it
     val zebraFrom: Int get() = Math.rint(zebraLevel.coerceIn(70, 100) / 100.0 * 255.0).toInt().coerceIn(0, 255)
+}
+
+// Whether the GPU left video range (16..235) unstretched, from pixels of raw Y (red) and shown luma (green); null if too grey to tell
+internal fun needsRangeExpansion(samples: ByteBuffer): Boolean? {
+    var asIs = 0f
+    var stretched = 0f
+    var telling = 0
+    for (i in samples.position() until samples.limit() step 4) {
+        val y = samples.get(i).toInt() and 255
+        val shown = samples.get(i + 1).toInt() and 255
+        if (y < 8 || y > 240) return false  // outside video range: the stream is full range after all
+        if (abs(y - 116) < 32) continue  // both readings come out about the same here
+        asIs += abs(shown - y)
+        stretched += abs(shown - ((y - 16) * 255f / 219f).coerceIn(0f, 255f))
+        telling++
+    }
+    return if (telling == 0) null else asIs < stretched
 }
 
 object Magnify {
