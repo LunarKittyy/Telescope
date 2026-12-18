@@ -2,10 +2,69 @@ package com.telescope
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PreviewLookTest {
+    private fun space(standard: Int, transfer: Int, range: Int) = (standard shl 16) or (transfer shl 22) or (range shl 27)
+
+    // [y], [u], [v] in 0..255 through the conversion, back in 0..255
+    private fun YuvConversion.rgb(y: Int, u: Int = 128, v: Int = 128) = List(3) { row ->
+        val yuv = listOf(y, u, v)
+        val value = (0..2).sumOf { (matrix[it * 3 + row] * (yuv[it] / 255f - offset[it])).toDouble() }
+        Math.round(value.coerceIn(0.0, 1.0) * 255).toInt()
+    }
+
+    private fun conversion(dataSpace: Int) = previewConversion(33, true, dataSpace)
+
+    @Test
+    fun `the pass converts only on Android 13 with raw sampling`() {
+        assertNull(previewConversion(32, true, space(1, 3, 2)))
+        assertNull(previewConversion(33, false, space(1, 3, 2)))
+    }
+
+    @Test
+    fun `video range is stretched to full`() {
+        for (space in listOf(space(1, 3, 2), 0x104)) {
+            val c = conversion(space)!!
+            assertEquals(listOf(255, 255, 255), c.rgb(235))
+            assertEquals(listOf(0, 0, 0), c.rgb(16))
+        }
+    }
+
+    @Test
+    fun `the matrix follows the dataspace`() {
+        val red709 = conversion(space(1, 3, 2))!!.rgb(63, 102, 240)
+        val red601 = conversion(space(4, 3, 2))!!.rgb(81, 90, 240)
+        for (red in listOf(red709, red601)) assertTrue(red[0] >= 254 && red[1] <= 1 && red[2] <= 1, "$red")
+    }
+
+    @Test
+    fun `full range and unsaid buffers are left alone`() {
+        for (space in listOf(0, 0x101, space(2, 3, 1), space(0, 3, 2), space(1, 3, 0), space(3, 3, 2), space(1, 3, 3))) {
+            assertNull(conversion(space), "$space")
+        }
+    }
+
+    @Test
+    fun `the pass is given up after three failed camera frames in a row`() {
+        val failures = DrawFailures()
+        assertFalse(failures.givesUp(drawn = false, newFrame = true))
+        assertFalse(failures.givesUp(drawn = false, newFrame = false), "a redraw isn't a camera frame")
+        assertFalse(failures.givesUp(drawn = false, newFrame = true))
+        assertFalse(failures.givesUp(drawn = true, newFrame = true))
+        repeat(2) { assertFalse(failures.givesUp(drawn = false, newFrame = true)) }
+        assertTrue(failures.givesUp(drawn = false, newFrame = true))
+    }
+
+    @Test
+    fun `HDR and wide gamut are left alone`() {
+        assertNull(conversion(space(6, 7, 2)))
+        assertNull(conversion(space(6, 8, 2)))
+        assertNull(conversion(space(6, 3, 2)))
+    }
+
     @Test
     fun `the defaults are the desktop's, red peaking at 5 and zebras at 95 percent`() {
         val look = PreviewLook()

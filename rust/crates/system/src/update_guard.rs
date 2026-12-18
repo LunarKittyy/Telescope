@@ -583,31 +583,53 @@ pub fn confirm_on_terminate(directory: PathBuf) {
 /// confirm_on_terminate for a copy of this build: one that isn't the build on trial (the old copy, still running while it waits to restart) leaves the journal alone.
 #[cfg(unix)]
 pub fn confirm_on_terminate_as(directory: PathBuf, build: i64) {
-    let mut ends = [0; 2];
-    if !cloexec_pipe(&mut ends) {
+    use std::io::Read;
+    use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd};
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static ASKED: AtomicBool = AtomicBool::new(false);
+    if ASKED.swap(true, Ordering::SeqCst) {
         return;
     }
-    TERMINATE_PIPE.store(ends[1], std::sync::atomic::Ordering::SeqCst);
+    let mut ends = [0; 2];
+    if !cloexec_pipe(&mut ends) {
+        log::warn!("Can't watch for shutdown: {}", io::Error::last_os_error());
+        return;
+    }
+    // SAFETY: cloexec_pipe just opened both and nothing else owns them
+    let (read, write) = unsafe { (std::fs::File::from_raw_fd(ends[0]), OwnedFd::from_raw_fd(ends[1])) };
+    // A burst of signals mustn't stall the handler on a full pipe, which has the thread's wake-up in it already
+    // SAFETY: write is open and F_SETFL takes an integer
+    if unsafe { libc::fcntl(write.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK) } != 0 {
+        log::warn!("Can't watch for shutdown: {}", io::Error::last_os_error());
+        return;
+    }
     let spawned = std::thread::Builder::new().name("terminate".into()).spawn(move || {
-        let mut byte = 0u8;
-        // SAFETY: reads one byte into a local from a pipe this thread's handler end keeps open
-        if unsafe { libc::read(ends[0], (&mut byte as *mut u8).cast(), 1) } == 1 {
+        let mut byte = [0u8];
+        // read_exact retries a read that a signal interrupted
+        if (&read).read_exact(&mut byte).is_ok() {
             confirm_build(&directory, build);
             // A logout while the window waits to be confirmed is no crash of its graphics card
             telescope_core::gpu_marker::clear();
+            let signal = libc::c_int::from(byte[0]);
             // SAFETY: back to the default action, then that action
             unsafe {
-                libc::signal(byte as libc::c_int, libc::SIG_DFL);
-                libc::kill(libc::getpid(), byte as libc::c_int);
+                libc::signal(signal, libc::SIG_DFL);
+                libc::kill(libc::getpid(), signal);
             }
         }
     });
-    if spawned.is_err() {
+    if let Err(e) = spawned {
+        log::warn!("Can't watch for shutdown: {e}");
         return;
     }
+    // Stays open for the life of the process, as the handler may write at any time
+    TERMINATE_PIPE.store(write.into_raw_fd(), Ordering::SeqCst);
     for signal in [libc::SIGTERM, libc::SIGHUP] {
         // SAFETY: the handler has the signature signal expects and stays for the life of the process
-        unsafe { libc::signal(signal, on_terminate as *const () as libc::sighandler_t) };
+        if unsafe { libc::signal(signal, on_terminate as *const () as libc::sighandler_t) } == libc::SIG_ERR {
+            log::warn!("Can't watch for signal {signal}: {}", io::Error::last_os_error());
+        }
     }
 }
 
@@ -856,6 +878,40 @@ mod appimage_tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// A file size limit with its signal ignored, so a write past it comes back as an error. Both go back on drop.
+    #[cfg(target_os = "linux")]
+    struct SmallFiles {
+        limit: libc::rlimit,
+        handler: libc::sighandler_t,
+    }
+
+    #[cfg(target_os = "linux")]
+    impl SmallFiles {
+        fn new(bytes: libc::rlim_t) -> Self {
+            let mut limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+            // SAFETY: fills a local
+            assert_eq!(unsafe { libc::getrlimit(libc::RLIMIT_FSIZE, &mut limit) }, 0);
+            // SAFETY: ignoring a signal installs no code
+            let handler = unsafe { libc::signal(libc::SIGXFSZ, libc::SIG_IGN) };
+            assert_ne!(handler, libc::SIG_ERR);
+            let held = Self { limit, handler };
+            // SAFETY: reads a local
+            assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_FSIZE, &libc::rlimit { rlim_cur: bytes, rlim_max: limit.rlim_max }) }, 0);
+            held
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    impl Drop for SmallFiles {
+        fn drop(&mut self) {
+            // SAFETY: puts back the limit and the disposition that were read
+            unsafe {
+                libc::setrlimit(libc::RLIMIT_FSIZE, &self.limit);
+                libc::signal(libc::SIGXFSZ, self.handler);
+            }
+        }
+    }
+
     // macOS doesn't enforce a file size limit
     #[cfg(target_os = "linux")]
     #[test]
@@ -864,17 +920,9 @@ mod appimage_tests {
         let old = image(&"old".repeat(4000));
         std::fs::write(&current, &old).unwrap();
         // A size limit makes the copy stop part-way, like a full disk; nextest gives each test a process of its own
-        let mut limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
-        // SAFETY: plain system calls on locals; the signal is ignored so the failed write comes back as an error
-        let before = unsafe {
-            libc::getrlimit(libc::RLIMIT_FSIZE, &mut limit);
-            libc::signal(libc::SIGXFSZ, libc::SIG_IGN);
-            libc::setrlimit(libc::RLIMIT_FSIZE, &libc::rlimit { rlim_cur: 4096, rlim_max: limit.rlim_max });
-            limit
-        };
+        let small = SmallFiles::new(4096);
         let result = install_appimage(&new, &current, false, 131, &mut rename, &|_| true);
-        // SAFETY: puts the limit back
-        unsafe { libc::setrlimit(libc::RLIMIT_FSIZE, &before) };
+        drop(small);
         assert!(result.is_err());
         assert!(std::fs::read(&current).unwrap() == old, "the rollback copied a partial backup over the intact file");
         assert!(!dir.join(PREVIOUS_DIR).join("Telescope.AppImage").exists(), "a .previous that exists must be whole");
@@ -1919,7 +1967,7 @@ mod launcher_tests {
         dir
     }
 
-    // The Python app never ran on macOS, where its updater has no lock to check
+    // The Python app had no macOS build to upgrade from, and its guard's abstract socket doesn't exist there
     #[cfg(target_os = "linux")]
     #[test]
     fn a_stub_run_by_the_old_launcher_finishes_the_cut_short_update_instead_of_looping() {

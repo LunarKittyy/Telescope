@@ -1,20 +1,10 @@
 # Next release
 
-The next release follows 5.2.1. Ticked here means merged and not released yet. Everything ticked is in the nightly builds.
+The next release follows 5.3.0. Ticked here means merged and not released yet. Everything ticked is in the nightly builds.
 
-- [x] [Camera controls on the phone](#camera-controls-on-the-phone)
-- [x] [A Linux install command](#a-linux-install-command)
 - [ ] [Stills as raw YUV](#stills-as-raw-yuv)
 - [ ] [Doing the picture work on the GPU](#doing-the-picture-work-on-the-gpu)
 - [ ] [Cameras from other apps](#cameras-from-other-apps)
-
-## Camera controls on the phone
-
-Preview on the phone has real camera controls: EV, ISO, shutter, white balance and focus as dials, a zoom pill with the lens stops, tap to focus and a hold-to-flip button. A change on the phone shows on the computer's Camera card and zoom within a moment, and a change on the computer moves the phone's controls to match. Both apps use one zoom scale. Auto-rotate in Transforms turns the picture upright from how the phone is held, and Hold keeps auto's last value on a lens that can't be set by hand. The computer needs this release too, or the phone greys the controls out. See [Camera controls on the phone](../features/phone-controls.md).
-
-## A Linux install command
-
-The README has a one-line command (`tools/install.sh`) that asks whether to install or uninstall. Install downloads the AppImage into `~/Applications` and starts it, or asks you to quit and reopen Telescope if it's already running. Uninstall removes the AppImage and any menu entry and autostart entry that point at it, and leaves another copy's shortcuts alone.
 
 ## Stills as raw YUV
 
@@ -22,7 +12,7 @@ The camera probe is out in the phone's developer settings. It writes a report of
 
 ## Doing the picture work on the GPU
 
-The heavy steps already run on the graphics card (Background's blur and Picture mode, Spout conversion, Cinema's tints in the preview, the view's crop) and on Linux VA-API pictures reach them without a copy through memory. What's left is the steps still written for the CPU that change the picture partway through, like Chroma key, Privacy blur, the combined picture, the Fun pack, Name tag and the wait screen. Each one brings the frame down and makes the next shader send it up again. Turning the heaviest of them into shaders, or into steps that can run either way, would leave one copy up and one down, which is all the virtual camera needs. On Windows a decoded picture comes down to memory first unless the steps run on DX12 (see [Windows decoding](future.md#windows-decoding-without-a-copy-through-memory)).
+The heavy steps already run on the graphics card (Background's blur and Picture mode, Chroma key, Desk mode's cleanups, Spout conversion, Cinema's tints in the preview, the view's crop) and on Linux VA-API pictures reach them without a copy through memory. So do the Fun pack's Game Boy, CRT, VHS and ASCII looks, which also run on the processor while a game keeps the card busy. What's left is the steps still written for the CPU that change the picture partway through, mainly the rest of the Fun pack (the 1998 webcam, which squashes the picture through JPEG, and the effects that keep earlier frames or a mask: clones, the cloak, light painting, slit-scan, the stick figure and datamosh) and the combined picture. Each one brings the frame down and makes the next shader send it up again. That extra copy down and up costs 4 to 7 ms per 4K frame on a desktop and 28 to 50 ms on a 4-core laptop with an NVIDIA card. Privacy blur, Name tag and the wait screen come after the colour stage. The frame has to come down for the virtual camera there anyway. They add no copy and stay as they are. On Windows a decoded picture comes down to memory first unless the steps run on DX12 (see [Windows decoding](future.md#windows-decoding-without-a-copy-through-memory)).
 
 The card isn't always the faster place though. 5.0.2 and 5.0.3 moved mirroring, flipping, zoom and stretch back to the CPU, since they're cheap there and a card busy with a game or OBS held up every frame. A step is only worth moving to the card when it's heavy enough to make up for that.
 

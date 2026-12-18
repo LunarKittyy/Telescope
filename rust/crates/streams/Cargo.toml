@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 telescope-core.workspace = true
 mdns-sd.workspace = true
+serde_json.workspace = true
 socket2.workspace = true
 polling.workspace = true
 
@@ -18,5 +19,6 @@ libc.workspace = true
 workspace = true
 
 [dev-dependencies]
+ring.workspace = true
 # real video through the real decoder, for the test against LensLink's fake phone
 telescope-media.workspace = true

@@ -7,15 +7,17 @@ How the desktop app is packaged and what each workflow does. [Building](building
 
 The desktop app packages into the shape the old Python release had, which lets the Python app's updater install it ([the update path](#the-update-path)). `release.yml` runs everything below through `rust-package.yml`.
 
-FFmpeg comes first. `rust/tools/build_ffmpeg.sh` makes a small LGPL build with only the decoders the app opens (about 5 MB instead of about 170 MB) and it needs Ubuntu 22.04 for both targets, Windows' through mingw:
+FFmpeg comes first. `rust/tools/build_ffmpeg.sh` makes a small LGPL build with only the decoders the app opens and the demuxers and protocols for RTSP, SRT and RTMP streams (about 6 MB instead of about 170 MB) and it needs Ubuntu 22.04 for both targets, Windows' through mingw:
 
 ```bash
 docker run --rm -v "$PWD:/src" -w /src ubuntu:22.04 bash -c '
-  apt-get update && apt-get install -y --no-install-recommends build-essential curl ca-certificates xz-utils nasm patchelf pkg-config \
-    libva-dev libdrm-dev zlib1g-dev gcc-mingw-w64-x86-64-win32 libz-mingw-w64-dev
+  apt-get update && apt-get install -y --no-install-recommends build-essential cmake curl ca-certificates xz-utils nasm patchelf pkg-config \
+    libva-dev libdrm-dev zlib1g-dev gcc-mingw-w64-x86-64-win32 g++-mingw-w64-x86-64-win32 libz-mingw-w64-dev
   bash rust/tools/build_ffmpeg.sh linux rust/target/ffmpeg-linux
   bash rust/tools/build_ffmpeg.sh windows rust/target/ffmpeg-windows'
 ```
+
+The script also builds libsrt (a pinned version and checksum, static and without encryption) into libavformat. It is MPL-2.0: its licence and source address go into `THIRD_PARTY_NOTICES.txt` next to FFmpeg's. The script makes one change to it: the Windows destructor returns at once, because otherwise the app could stay running after it quit once a stream had come in over SRT. The only protocols turned on are tcp, udp, rtp, rtmp and srt, and `check_package.py` fails the package when a protocol or demuxer the network stream source needs is missing or others come along. An SRT sender with a passphrase can't connect, since the build has no encryption.
 
 The GPL build with libx264 is only for the tests, which need an H.264 encoder.
 

@@ -45,7 +45,7 @@ The APK signing key lives in the repository secrets (see [Packaging and CI](pack
 
 ### Windows packaging
 
-<!-- due: installer/** .github/workflows/release.yml .github/workflows/rust-package.yml rust/tools/build_windows.ps1 rust/tools/build_ffmpeg.sh rust/tools/ffmpeg_libs.ps1 rust/tools/fetch_rnnoise.py rust/tools/windows_move_check.ps1 rust/crates/outputs/src/win*.rs rust/crates/outputs/src/mf.rs rust/crates/outputs/src/unitycapture.rs rust/crates/outputs/src/wait_screen.rs rust/crates/outputs/src/webcams_win.rs rust/crates/system/src/splash*.rs rust/crates/system/src/winapp.rs rust/crates/system/src/registry.rs rust/crates/system/src/single_instance.rs rust/crates/system/src/update_guard.rs rust/crates/system/src/setup_move*.rs rust/crates/system/src/*_windows.rs rust/crates/link/src/winjob.rs rust/crates/link/src/adb_download.rs rust/windows/** rust/app/resources/** -->
+<!-- due: installer/** .github/workflows/release.yml .github/workflows/rust-package.yml rust/tools/build_windows.ps1 rust/tools/build_ffmpeg.sh rust/tools/ffmpeg_libs.ps1 rust/tools/fetch_rnnoise.py rust/tools/windows_move_check.ps1 rust/crates/outputs/src/win*.rs rust/crates/outputs/src/mf.rs rust/crates/outputs/src/unitycapture.rs rust/crates/outputs/src/wait_screen.rs rust/crates/outputs/src/webcams_win.rs rust/crates/outputs/src/shared_region.rs rust/crates/system/src/splash*.rs rust/crates/system/src/winapp.rs rust/crates/system/src/registry.rs rust/crates/system/src/single_instance.rs rust/crates/system/src/update_guard.rs rust/crates/system/src/setup_move*.rs rust/crates/system/src/*_windows.rs rust/crates/link/src/winjob.rs rust/crates/link/src/adb_download.rs rust/windows/** rust/app/resources/** -->
 
 `windows_pass.py` checks the rest of Windows packaging. These need a real phone:
 
@@ -80,7 +80,7 @@ The APK signing key lives in the repository secrets (see [Packaging and CI](pack
 
 The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-Fi.
 
-<!-- due: android/app/src/main/kotlin/com/telescope/Pairing.kt android/app/src/main/kotlin/com/telescope/PairedComputers.kt android/app/src/main/kotlin/com/telescope/SessionServer.kt android/app/src/main/kotlin/com/telescope/SessionEndpoint.kt android/app/src/main/kotlin/com/telescope/LanAnnouncer.kt android/app/src/main/kotlin/com/telescope/Presence.kt android/app/src/main/kotlin/com/telescope/PresenceWorker.kt android/app/src/main/kotlin/com/telescope/PresenceSockets.kt android/app/src/main/kotlin/com/telescope/WifiLink.kt android/app/src/main/kotlin/com/telescope/TlsIdentity.kt android/app/src/main/kotlin/com/telescope/PhoneTls.kt android/app/src/main/kotlin/com/telescope/ScanActivity.kt android/app/src/main/kotlin/com/telescope/SetupSteps.kt android/app/src/main/kotlin/com/telescope/WaitingService.kt android/app/src/main/kotlin/com/telescope/Foreground.kt android/app/src/main/kotlin/com/telescope/RemoteStartNotice.kt android/app/src/main/kotlin/com/telescope/OldComputerNotice.kt rust/crates/link/** rust/tools/test_fake_presence.py ; packages: certifi -->
+<!-- due: android/app/src/main/kotlin/com/telescope/Pairing.kt android/app/src/main/kotlin/com/telescope/PairedComputers.kt android/app/src/main/kotlin/com/telescope/SessionServer.kt android/app/src/main/kotlin/com/telescope/SessionEndpoint.kt android/app/src/main/kotlin/com/telescope/LanAnnouncer.kt android/app/src/main/kotlin/com/telescope/Presence.kt android/app/src/main/kotlin/com/telescope/PresenceWorker.kt android/app/src/main/kotlin/com/telescope/PresenceSockets.kt android/app/src/main/kotlin/com/telescope/WifiLink.kt android/app/src/main/kotlin/com/telescope/TlsIdentity.kt android/app/src/main/kotlin/com/telescope/PhoneTls.kt android/app/src/main/kotlin/com/telescope/ScanActivity.kt android/app/src/main/kotlin/com/telescope/SetupSteps.kt android/app/src/main/kotlin/com/telescope/WaitingService.kt android/app/src/main/kotlin/com/telescope/Foreground.kt android/app/src/main/kotlin/com/telescope/RemoteStartNotice.kt android/app/src/main/kotlin/com/telescope/OldComputerNotice.kt rust/crates/link/** rust/tools/test_fake_presence.py  android/app/src/main/kotlin/com/telescope/AccessoryActivity.kt android/app/src/main/kotlin/com/telescope/AccessoryLink.kt android/app/src/main/kotlin/com/telescope/AccessoryService.kt android/app/src/main/kotlin/com/telescope/AccessorySession.kt android/app/src/dev/res/xml/accessory_filter.xml; packages: certifi -->
 
 - [ ] Add phone by QR over Wi-Fi on Linux and on Windows and by plugging in over USB on Windows.
 - [ ] The setup guide ticks each step as it's done and the video stage replaces it after the first stream. The APK installs through its QR download link and through its own Install over USB button.
@@ -102,6 +102,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] With both apps on this build, presence on UDP 7483 finds a phone that gets a new IP again without re-pairing. With UDP 7483 blocked, the stream still starts over HTTPS.
 - [ ] USB-only viewers hold no Wi-Fi performance lock.
 - [ ] With the window closed to the tray, a phone waiting and Automatic streaming off, the phone stops getting checked (no new `/v1/ping` in its logs) and opening the window checks it straight away.
+- [ ] On Linux with the USB link set up, a paired phone on the cable shows a one-time prompt to open Telescope and streams over USB accessory mode. Closing the phone app or pulling the cable mid-stream recovers. After quitting Telescope the phone is in its usual USB mode. Without the setup the cable still works through adb.
 
 ### Streaming
 
@@ -199,9 +200,22 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### LensLink Camera
 
-<!-- due: rust/crates/streams/** -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/tcp.rs rust/crates/streams/src/lenslink/** rust/crates/streams/src/network/** -->
 
 - [ ] Start the desktop with `dev --keep --lenslink <phone ip>` and the LensLink app on an iPhone. The picker lists LensLink Camera and the picture arrives, also with plain `--lenslink`, which looks for the phone on the network. With the app set to HEVC, HDR or Log, Telescope switches it to H.264 in standard colour and the picture arrives. While the app is waiting for the camera the card shows "Start the camera in LensLink". Stop works at any point.
+
+### Android through scrcpy
+
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/tcp.rs rust/crates/streams/src/scrcpy/** rust/crates/streams/scrcpy/** rust/crates/streams/ui/scrcpy.slint -->
+
+With an Android 12 or newer phone that has USB debugging on. The Telescope app isn't needed.
+
+- [ ] Plugged in, **Android through scrcpy** in the device picker starts a stream. With the screen on, start it with the phone upright and on each side, for Back and Front. The picture is upright each time. Switching Camera between Back and Front, and picking another Resolution and Frame rate, changes what arrives.
+- [ ] After `adb pair` and `adb connect` over Wi-Fi with the cable out, the phone shows on the card as (Wi-Fi) and streams.
+- [ ] Unplugging the phone mid-stream shows the wait screen and plugging it back in picks the stream up. Switching the phone's Wi-Fi off and on does the same for a wireless one.
+- [ ] With the Telescope app on the same phone streaming, starting this source shows that the app is using the camera. The app's stream carries on.
+- [ ] Stop works at once while streaming and while it waits for a phone, and no `scrcpy` process is left on the phone (`adb shell ps -A | grep app_process`).
+- [ ] The picture shows in a call app or OBS through the virtual camera. The Camera card is hidden and the Microphone card shows that there is no sound.
 
 ### Webcams
 
@@ -238,7 +252,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### Settings, keyboard and folding
 
-<!-- due: rust/crates/system/src/shortcuts.rs rust/crates/system/ui/shortcuts.slint rust/crates/system/src/hotkeys*.rs rust/crates/system/src/keys.rs rust/crates/system/src/tray*.rs rust/crates/system/src/icon.rs rust/crates/system/src/memory.rs rust/crates/system/src/lib.rs rust/crates/system/src/version.rs rust/crates/system/src/test_bus.rs rust/crates/setup/** -->
+<!-- due: rust/crates/system/src/shortcuts.rs rust/crates/system/ui/shortcuts.slint rust/crates/system/src/hotkeys*.rs rust/crates/system/src/keys.rs rust/crates/system/src/tray*.rs rust/crates/system/src/boundary.rs rust/crates/system/src/icon.rs rust/crates/system/src/memory.rs rust/crates/system/src/lib.rs rust/crates/system/src/version.rs rust/crates/system/src/test_bus.rs rust/crates/setup/** -->
 
 - [ ] Every Settings tab opens and the settings button shows the window again on the tab it was left on.
 - [ ] For folding, clicking a card title and a section title folds and unfolds them, Tab reaches the titles and Space or Enter toggles them. A shortcut for a control in a folded card still works. Folds return after a restart.

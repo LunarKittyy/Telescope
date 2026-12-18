@@ -13,6 +13,7 @@ ffmpeg-windows = ["dep:ffmpeg-sys-next"]
 telescope-core.workspace = true
 log.workspace = true
 serde_json.workspace = true
+bytemuck.workspace = true
 wgpu.workspace = true
 pollster.workspace = true
 libc.workspace = true

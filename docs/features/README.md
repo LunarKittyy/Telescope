@@ -1,4 +1,4 @@
-<!-- covers: docs/features/phone-controls.md docs/features/camera.md docs/features/picture.md docs/features/effects.md docs/features/sources.md docs/features/output.md docs/features/connection.md docs/features/app.md; checked: db54798d3 -->
+<!-- covers: docs/features/phone-controls.md docs/features/camera.md docs/features/picture.md docs/features/effects.md docs/features/sources.md docs/features/output.md docs/features/connection.md docs/features/app.md; checked: ee6e32977 -->
 # Features
 
 Telescope streams your phone's camera to your computer, where it shows up as a virtual webcam that Discord, Zoom, OBS and any other app can pick. This page is a tour of what it can do. Each feature has a few plain lines here and a link to the page with every setting and the small print.
@@ -116,6 +116,10 @@ Optional. It puts your name and pronouns in a corner of the picture, with a smal
 ### Browser camera
 
 Stream from anything with a browser, like an iPhone, a tablet or another laptop, with no app to install. Pick **Browser camera**, scan the code and tap **Start** on the page. Details in [Sources and layouts](sources.md#browser-camera).
+
+### Android through scrcpy
+
+Stream an Android 12 or newer phone's camera over a cable or Wi-Fi with adb, without the Telescope app on the phone. Details in [Sources and layouts](sources.md#android-through-scrcpy).
 
 ### Webcams and capture cards
 

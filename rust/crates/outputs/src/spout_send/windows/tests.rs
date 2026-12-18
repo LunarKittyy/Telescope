@@ -23,11 +23,11 @@ fn backend() -> Arc<dyn Backend> {
 /// The sender's texture as a receiver reads it: size, format and the pixels, packed.
 fn read_back(name: &str) -> (u32, u32, u32, Vec<u8>) {
     let Info::Found(info) = sender_info(name) else { panic!("{name} publishes no info") };
-    let (gpu, texture) = open_shared_texture(info.share_handle).expect("opening the shared texture");
-    let staging = gpu.staging(&texture, 4).expect("a staging texture");
-    gpu.copy(&staging, &texture);
+    let (mut gpu, texture) = open_shared_texture(info.share_handle).expect("opening the shared texture");
+    let staging = gpu.staging(&texture).expect("a staging texture");
+    gpu.copy(&staging, &texture).expect("copying");
     let pixels = gpu.read(&staging, &Deadline::within(Duration::from_secs(10))).expect("reading the pixels");
-    (texture.width, texture.height, texture.format, pixels)
+    (texture.width(), texture.height(), texture.format(), pixels)
 }
 
 #[test]

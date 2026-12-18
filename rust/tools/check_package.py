@@ -29,14 +29,19 @@ APPIMAGE_FILES = ("AppRun", "telescope.desktop", "telescope.png", "telescope-rs"
                   "lib/fallback/libva.so.2", "lib/fallback/libva-drm.so.2", "lib/fallback/libdrm.so.2", "lib/fallback-fonts/libfontconfig.so.1",
                   "lib/fallback-fonts/libfreetype.so.6", "lib/fallback-fonts/fonts.conf",
                   "lib/gphoto2/libgphoto2.so.6", "lib/gphoto2/libgphoto2_port.so.12", "lib/gphoto2/camlibs/ptp2.so", "lib/gphoto2/iolibs/usb1.so")
-LINUX_LIBRARIES = ("lib/libavcodec.so.", "lib/libavutil.so.", "lib/libswresample.so.", "lib/libswscale.so.")
+LINUX_LIBRARIES = ("lib/libavcodec.so.", "lib/libavformat.so.", "lib/libavutil.so.", "lib/libswresample.so.", "lib/libswscale.so.")
 # Python's windows updater wants the exe; check.ps1 and the rest of Telescope.iss want the other two folders
 WINDOWS_FILES = ("TelescopeDesktop.exe", "rnnoise.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "THIRD_PARTY_NOTICES.txt", "ui-kit/ui-kit.slint", "ui-kit/fonts/IBMPlexSans-Regular.ttf", "ui-kit/fonts/IBMPlexSans-SemiBold.ttf", "ui-kit/fonts/OFL.txt", "virtualcamera/TelescopeCamera.dll",
                  "unitycapture/UnityCaptureFilter64.dll", "unitycapture/UnityCaptureFilter32.dll", "unitycapture/LICENSE")
-WINDOWS_LIBRARIES = ("avcodec-", "avutil-", "swresample-", "swscale-")
+WINDOWS_LIBRARIES = ("avcodec-", "avformat-", "avutil-", "swresample-", "swscale-")
 # What the app asks FFmpeg for (media/src/ffmpeg.rs, opus.rs and h264.rs), so a recipe change that drops one shows up here and not on someone's phone
 DECODERS = (b"h264", b"mjpeg", b"vp8", b"opus", b"png", b"webp", b"bmp")
 HARDWARE = {"linux": (b"vaapi", b"cuda"), "win32": (b"d3d11va", b"cuda")}
+# What network streams need (media/src/netfeed.rs): the demuxers it names and the protocols under them
+DEMUXERS = (b"rtsp", b"mpegts", b"flv")
+PROTOCOLS = ("tcp", "udp", "rtp", "rtmp", "srt")
+# FFmpeg's own dependency list adds this one (RTSP can tunnel over HTTP); the program only ever opens the ones it whitelists
+ALLOWED_EXTRA_PROTOCOLS = {"http"}
 # No GPL parts in what ships, and adb's licence doesn't allow passing it on
 FORBIDDEN = re.compile(r"(^|/)(libx264|libx265|x264|avfilter|avdevice|postproc|adb)[^/]*$", re.I)
 # More than this and the GPL build got in by mistake (it is about 170 MB)
@@ -73,7 +78,7 @@ def check_common(name: str, folder: Path, names: set, required: tuple):
     notices = folder / "THIRD_PARTY_NOTICES.txt"
     if notices.is_file():
         text = notices.read_text(encoding="utf-8")
-        for needed in ("GNU LESSER GENERAL PUBLIC LICENSE", "FFmpeg 8", "slint"):
+        for needed in ("GNU LESSER GENERAL PUBLIC LICENSE", "Mozilla Public License", "libsrt", "FFmpeg 8", "slint"):
             if needed not in text:
                 problems.append(f"{name}'s notices don't mention {needed}")
         if re.search(r"--enable-(gpl|nonfree|libx264)", text):
@@ -92,9 +97,9 @@ def check_libraries(name: str, folder: Path, names: set, prefixes: tuple):
 
 
 def check_ffmpeg_holds(name: str, libraries: list):
-    """Loads the libraries in order, avutil then avcodec last, and asks them what the app will."""
+    """Loads the libraries in order, avutil, avcodec and avformat last, and asks them what the app will."""
     loaded = [ctypes.CDLL(str(path)) for path in libraries]
-    avutil, avcodec = loaded[-2], loaded[-1]
+    avutil, avcodec, avformat = loaded[-3], loaded[-2], loaded[-1]
     avcodec.avcodec_find_decoder_by_name.restype = ctypes.c_void_p
     avcodec.avcodec_find_decoder_by_name.argtypes = [ctypes.c_char_p]
     avutil.av_hwdevice_find_type_by_name.argtypes = [ctypes.c_char_p]
@@ -104,6 +109,22 @@ def check_ffmpeg_holds(name: str, libraries: list):
     for device in HARDWARE[sys.platform]:
         if avutil.av_hwdevice_find_type_by_name(device) <= 0:
             problems.append(f"{name}'s FFmpeg can't use {device.decode()}")
+    avformat.av_find_input_format.restype = ctypes.c_void_p
+    avformat.av_find_input_format.argtypes = [ctypes.c_char_p]
+    for demuxer in DEMUXERS:
+        if not avformat.av_find_input_format(demuxer):
+            problems.append(f"{name}'s FFmpeg has no {demuxer.decode()} demuxer")
+    avformat.avio_enum_protocols.restype = ctypes.c_char_p
+    avformat.avio_enum_protocols.argtypes = [ctypes.POINTER(ctypes.c_void_p), ctypes.c_int]
+    opaque, found = ctypes.c_void_p(), set()
+    while (protocol := avformat.avio_enum_protocols(ctypes.byref(opaque), 0)) is not None:
+        found.add(protocol.decode())
+    for protocol in PROTOCOLS:
+        if protocol not in found:
+            problems.append(f"{name}'s FFmpeg has no {protocol} protocol")
+    # Nothing else is let in: no way to open files, web pages or other kinds of address through the network stream source's FFmpeg
+    for extra in sorted(found - set(PROTOCOLS) - ALLOWED_EXTRA_PROTOCOLS):
+        problems.append(f"{name}'s FFmpeg has the {extra} protocol, which the recipe doesn't ask for")
 
 
 def check_stamp(name: str, stamp: dict, args):
@@ -144,7 +165,7 @@ def check_linux(name: str, folder: Path, args):
     os.chmod(folder / "start.sh", 0o755)
     os.chmod(folder / "telescope-rs", 0o755)
     linked = subprocess.run(["ldd", str(folder / "telescope-rs")], capture_output=True, text=True).stdout
-    for lib in ("libavcodec", "libavutil", "libswresample", "libswscale"):
+    for lib in ("libavcodec", "libavformat", "libavutil", "libswresample", "libswscale"):
         if not re.search(rf"{lib}\.so\.\d+ => {re.escape(str(folder.resolve()))}/lib/", linked):
             problems.append(f"{name}'s program doesn't find its own {lib}: {linked}")
     # Through start.sh, as the app's entries and the updater do: it's also what finds lib/fallback on a system without libva
@@ -153,7 +174,7 @@ def check_linux(name: str, folder: Path, args):
     lib = folder.resolve() / "lib"
     # The system's libva when it has one, as start.sh does
     va = [lib / "fallback" / f for f in ("libdrm.so.2", "libva.so.2", "libva-drm.so.2")] if "not found" in linked else []
-    found = [first_match(name, lib, "libavutil.so.*"), first_match(name, lib, "libavcodec.so.*")]
+    found = [first_match(name, lib, "libavutil.so.*"), first_match(name, lib, "libavcodec.so.*"), first_match(name, lib, "libavformat.so.*")]
     if all(found):
         check_ffmpeg_holds(name, va + found)
     check_gphoto2(name, folder)
@@ -204,7 +225,7 @@ def check_appimage(image: Path, args):
         if args.no_run or sys.platform != "linux":
             return
         linked = subprocess.run(["ldd", str(folder / "telescope-rs")], capture_output=True, text=True).stdout
-        for lib in ("libavcodec", "libavutil", "libswresample", "libswscale"):
+        for lib in ("libavcodec", "libavformat", "libavutil", "libswresample", "libswscale"):
             if not re.search(rf"{lib}\.so\.\d+ => {re.escape(str(folder.resolve()))}/lib/", linked):
                 problems.append(f"{name}'s program doesn't find its own {lib}: {linked}")
     check_stamp(f"{name}'s program", run_info(image.resolve(), flags=("--appimage-extract-and-run",)), args)
@@ -247,7 +268,7 @@ def check_windows(name: str, folder: Path, args):
         return
     check_stamp(f"{name}'s exe", run_info(folder / "TelescopeDesktop.exe"), args)
     os.add_dll_directory(folder.resolve())
-    found = [first_match(name, folder.resolve(), "avutil-*.dll"), first_match(name, folder.resolve(), "avcodec-*.dll")]
+    found = [first_match(name, folder.resolve(), "avutil-*.dll"), first_match(name, folder.resolve(), "avcodec-*.dll"), first_match(name, folder.resolve(), "avformat-*.dll")]
     if all(found):
         check_ffmpeg_holds(name, found)
 
