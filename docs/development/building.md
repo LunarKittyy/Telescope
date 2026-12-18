@@ -40,6 +40,20 @@ The tests want `node` on the path, as the page of the Browser camera is checked 
 
 Linux still needs the [virtual camera setup](../setup.md) for a real stream. Plugins are Lua, see [Writing a plugin](writing-plugins.md).
 
+### macOS
+
+macOS is a very early alpha, work in progress and untested on real hardware. There is no download. There is no virtual camera either ([what that would take](macos-virtual-camera.md)): the picture only shows in the window. There's no virtual microphone, tray icon or global shortcuts either. To build it, install FFmpeg 8 and the fonts from Homebrew:
+
+```bash
+brew install ffmpeg@8 pkgconf
+brew install --cask font-inter font-noto-sans font-noto-sans-arabic
+export PKG_CONFIG_PATH="$(brew --prefix ffmpeg@8)/lib/pkgconfig"
+cd rust
+cargo run -p telescope-app
+```
+
+USB needs `adb` on the path (`brew install android-platform-tools`). `rust/tools/check_macos.sh` type-checks the workspace for macOS from Linux, with no Mac needed. It only type-checks. The `rust-macos.yml` workflow builds, starts and tests the app on GitHub's Apple Silicon runner.
+
 ## The Windows 11 camera
 
 The camera Telescope installs on Windows 11 is a small C++ DLL in `rust/windows/virtualcamera/` (how it works is in [Architecture](architecture.md#the-windows-11-camera)). Builds need Visual Studio 2022 or its Build Tools with the C++ workload, a Windows 11 SDK and CMake (the C++ workload ships one). The DLL has the camera's wait screen built in. Because the app draws it itself, `rust/tools/build_windows.ps1` first runs `telescope-rs camera-wait-screen` and hands the file to CMake. To build the DLL alone from `rust/` in a Developer PowerShell:
@@ -71,6 +85,7 @@ Run both from the repository root.
 - On Linux the desktop may switch a plugged-in phone into USB accessory mode (see [the USB link](../setup.md#the-usb-link-without-adb-optional)). With several phones on the cable, `TELESCOPE_AOA_SERIAL=<usb serial>` limits that to one of them
 - `--plugin FOLDER` loads a plugin you're writing straight from its folder and restarts the dev desktop on every save. See [Writing a plugin](writing-plugins.md#checking-your-plugin)
 - `--lenslink IP` adds the LensLink Camera source (an iPhone app that streams over Wi-Fi) to the device picker, pointed at that phone. `--lenslink` alone (or `--lenslink auto`) connects to the first phone that announces itself on the network. It is a prototype and shows nowhere else yet
+- `--mobcam IP` adds Moblin Mobcam (the Mobcam stream of the Moblin app for iPhone) to the device picker, pointed at that address, on port 7790 unless you give `IP:PORT`. Moblin only listens on the phone itself and its Wi-Fi address doesn't work. Forward the port over the cable with libusbmuxd's `iproxy 7790:7790` and use `--mobcam 127.0.0.1`. In Moblin, set the stream URL to `mobcam://localhost:7790`, pick H.264 (its default is H.265) and go live. It is a prototype and shows nowhere else yet
 - `--rtsp URL`, `--srt-listen PORT` or `--rtmp-listen PORT` (one at a time) adds a Network stream source to the device picker, for the H.264 of another app or an IP camera. Another prototype, with no settings of its own yet:
   - `--rtsp rtsp://192.168.1.20:8554/stream` pulls from a phone or camera over TCP. A user name and password go in the address (`rtsp://user:password@host/path`) and never show in the log
   - `--srt-listen 9000` listens for an app sending SRT (MPEG-TS) to that UDP port. The app has to be the caller and can't use a passphrase

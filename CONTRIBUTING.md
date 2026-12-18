@@ -35,7 +35,7 @@ To try a change on a real phone without touching your normal install:
 
 For anything bigger than a small fix, open an issue or comment on one first to agree on the idea before you spend time on it. A few things are decided already:
 
-- Telescope is for Linux and Windows. macOS isn't planned.
+- Telescope is for Linux and Windows. macOS is a very early alpha, work in progress and untested on real hardware. It isn't supported.
 - No workarounds for a single phone model or a small brand. A problem that hits most phones of a major brand is worth fixing.
 - Optional plugins don't have to work with each other, as long as a clash fails gracefully and is documented.
 

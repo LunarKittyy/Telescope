@@ -535,19 +535,24 @@ fn run(controls: Arc<Controls>) {
             let adapters = AdapterAddresses::new(crate::net::pairing_addresses().into_iter().map(|item| item.ip));
             let changed = adapters.bound != adapter_ips;
             if changed || sockets.0.len() != adapters.bound.len() || sockets.0.is_empty() {
-                let mut fresh = Vec::new();
+                // Held as Sockets from the start, so whatever was added comes out again however this ends
+                let mut fresh = Sockets(Vec::new(), poller.clone());
                 for ip in &adapters.bound {
                     let addr: IpAddr = ip.parse().unwrap();
                     if let Some(index) = sockets.0.iter().position(|(old, _)| *old == addr) {
-                        fresh.push(sockets.0.swap_remove(index));
+                        fresh.0.push(sockets.0.swap_remove(index));
                     } else if let Ok(socket) = UdpSocket::bind(SocketAddr::new(addr, PORT)) {
                         if socket.set_nonblocking(true).is_ok() {
                             // SAFETY: Sockets unregisters every added socket before dropping it.
-                            if unsafe { poller.add(&socket, Event::readable(fresh.len())) }.is_ok() { fresh.push((addr, socket)); }
+                            match unsafe { poller.add(&socket, Event::readable(fresh.0.len())) } {
+                                Ok(()) => fresh.0.push((addr, socket)),
+                                // Windows can have it in already when the add fails
+                                Err(_) => drop(poller.delete(&socket)),
+                            }
                         }
                     }
                 }
-                sockets = Sockets(fresh, poller.clone());
+                sockets = fresh;
                 adapter_ips = adapters.bound;
                 engine.local = adapters.advertised;
                 if changed { engine.hint(now); }

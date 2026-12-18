@@ -2215,6 +2215,9 @@ msgstr "Återgå till att mäta exponeringen mot ditt ansikte."
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Gå tillbaka till en kamera. Använd Lägg till kamera för att ställa in de andra igen."
 
+msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "Gå till nästa rad."
 
@@ -3250,6 +3253,12 @@ msgstr "Spegelvänd den för appar som vänder kameran"
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "Saknas ditt språk, eller har du hittat en text som blivit fel?"
 
+msgid "Moblin Mobcam"
+msgstr ""
+
+msgid "Moblin Mobcam is removed from the device picker."
+msgstr ""
+
 msgid "Mode"
 msgstr "Läge"
 
@@ -3569,6 +3578,9 @@ msgstr "Inte laddad - klicka på Ladda"
 
 msgid "Not needed"
 msgstr "Behövs inte"
+
+msgid "Not on macOS yet"
+msgstr ""
 
 msgid "Not on the phone yet"
 msgstr "Inte på telefonen än"
@@ -5876,6 +5888,9 @@ msgstr "Strömma från program på den här datorn som delar sin bild via Spout.
 msgid "Stream from the LensLink camera on your phone."
 msgstr "Strömma från LensLink-kameran på din telefon."
 
+msgid "Stream from the Moblin app on an iPhone."
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Strömma från webbkameror och fångstkort som är anslutna till den här datorn."
 
@@ -6806,6 +6821,9 @@ msgstr ""
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Telefonen måste skicka H.264 i standardfärg. Stäng av HEVC, HDR och Log i LensLink."
 
+msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgstr ""
+
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
 msgstr "Telefonen avvisade mikrofonförfrågan (HTTP {code})."
@@ -6899,6 +6917,9 @@ msgstr "Bilden kan svaja ett ögonblick under växlingen."
 
 msgid "The picture changed. Take the empty room again."
 msgstr "Bilden ändrades. Ta en bild av det tomma rummet igen."
+
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Tillägget kan inte slås på förrän det finns en nedladdning för den här datorn."
@@ -8867,6 +8888,9 @@ msgstr "telefonen svarar inte via USB"
 
 msgid "the phone plugged in over USB is a different one"
 msgstr "telefonen som är inkopplad via USB är en annan"
+
+msgid "the preview only"
+msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"
 msgstr "processorn var också sen och inte mycket snabbare än kortet"

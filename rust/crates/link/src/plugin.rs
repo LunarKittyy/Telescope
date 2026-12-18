@@ -1891,7 +1891,8 @@ impl Plugin for ConnectionPlugin {
     }
 
     fn ensure_virtual_camera(&mut self, host: &mut dyn Host, interactive: bool, source_id: Option<&str>) -> bool {
-        let Some(outputs) = self.outputs.clone().filter(|_| !crate::platform::windows()) else { return true };
+        // Nothing to set up on Windows, or where there's no virtual camera at all
+        let Some(outputs) = self.outputs.clone().filter(|o| !crate::platform::windows() && o.available()) else { return true };
         if outputs.slots().iter().any(|s| s.slot == 0) {
             return true;
         }
@@ -2329,6 +2330,8 @@ mod tests {
         status: Mutex<SetupStatus>,
         result: Mutex<SetupResult>,
         asked: Mutex<Vec<bool>>,
+        /// A system with no virtual camera at all.
+        none: std::sync::atomic::AtomicBool,
     }
 
     impl FakeOutputs {
@@ -2337,6 +2340,7 @@ mod tests {
                 status: Mutex::new(SetupStatus { loaded, ..SetupStatus::default() }),
                 result: Mutex::new(SetupResult { ok: true, message: "ok".into(), command: None }),
                 asked: Mutex::default(),
+                none: Default::default(),
             })
         }
 
@@ -2346,6 +2350,9 @@ mod tests {
     }
 
     impl Outputs for FakeOutputs {
+        fn available(&self) -> bool {
+            !self.none.load(std::sync::atomic::Ordering::SeqCst)
+        }
         fn slots(&self) -> Vec<Slot> {
             Vec::new()
         }
@@ -2543,6 +2550,16 @@ mod tests {
         let issue = e.start_issue().unwrap();
         assert_eq!(issue.details, "sudo modprobe v4l2loopback");
         assert_eq!(issue.actions.iter().map(|a| a.label.as_str()).collect::<Vec<_>>(), ["Copy command"]);
+    }
+
+    #[test]
+    fn where_theres_no_virtual_camera_a_start_goes_ahead() {
+        let _lock = linux();
+        let outputs = FakeOutputs::new(false);
+        outputs.none.store(true, std::sync::atomic::Ordering::SeqCst);
+        let mut e = vcam_env(&outputs);
+        assert!(e.start(true));
+        assert!(!e.vcam_open() && e.start_issue().is_none());
     }
 
     #[test]

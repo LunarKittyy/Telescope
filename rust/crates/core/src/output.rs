@@ -160,6 +160,10 @@ pub trait Outputs: Send + Sync {
     /// The formats send() takes, preferred first.
     fn formats(&self) -> Vec<PixelFormat>;
     fn open(&self, slot: u32, width: u32, height: u32, fps: u32) -> Result<Box<dyn VideoOutput>, String>;
+    /// Whether this system has virtual cameras at all. Where it doesn't, streams only show in the preview and nothing is set up.
+    fn available(&self) -> bool {
+        true
+    }
     /// How many cameras streams can go to at once (vcam.MAX_SLOTS).
     fn max_slots(&self) -> u32 {
         4

@@ -141,3 +141,17 @@ fn fake_phone_pictures_arrive_come_back_after_a_restart_and_stop_cleanly() {
     drop(reader);
     drop(phone);
 }
+
+#[test]
+#[ignore = "needs LensLink's fake-phone.py, see tests/lenslink/fetch.py"]
+fn fake_phone_pictures_are_not_held_back() {
+    let port = free_port();
+    let source = LensLinkSource::new(SocketAddr::from(([127, 0, 0, 1], port)));
+    let _phone = Phone::start(port);
+    let (codec, mut feed) = source.open_feed().unwrap();
+    let mut decoder = telescope_media::FfmpegMedia.decoder(codec, &DecodeOptions::default()).unwrap();
+    for number in 1..=30 {
+        let packet = feed.read().unwrap();
+        assert_eq!(decoder.decode(&packet).count, 1, "picture {number} is held back");
+    }
+}

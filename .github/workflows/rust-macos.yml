@@ -1,0 +1,111 @@
+name: Rust desktop (macOS)
+
+# macOS is a very early alpha, untested on real hardware. This builds it, starts it and runs the desktop tests on GitHub's Apple Silicon
+# runner. It isn't a required check: a failure shows red without blocking a merge.
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'rust/**'
+      - '.github/workflows/rust-macos.yml'
+  pull_request:
+    paths:
+      - '.github/workflows/rust-macos.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_MIN_STACK: 8388608
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  macos:
+    name: macos (arm64)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    concurrency:
+      group: rust-macos-${{ github.ref }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v7
+
+      # ffmpeg@8, the major version the bindings are for
+      - name: Install system libraries
+        run: |
+          brew install ffmpeg@8 pkgconf
+          echo "PKG_CONFIG_PATH=$(brew --prefix ffmpeg@8)/lib/pkgconfig" >> "$GITHUB_ENV"
+          # The fonts the Linux job installs, since the text tests carry Inter's and Noto's measurements
+          brew install --cask font-inter font-noto-sans font-noto-sans-arabic
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          cache-on-failure: true
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@0.9.150
+
+      # With timer coalescing on, these runners stretch a 33 ms sleep past 70 ms, which the frame timing tests can't live with
+      - name: Make sleeps accurate
+        run: sudo sysctl -w kern.timer.coalescing_enabled=0
+
+      # Split from the tests so a log shows whether it was the build or a test that failed
+      - name: Build
+        run: cargo build --workspace --locked --all-targets
+
+      # The window has to open and hold the single-copy lock. A command and a second launch have to reach it. It then closes by itself
+      - name: Start the app
+        timeout-minutes: 5
+        env:
+          TELESCOPE_RS_PROFILE: ${{ runner.temp }}/profile
+        run: |
+          app=target/debug/telescope-rs
+          mkdir -p smoke
+          "$app" --quit-after 120 > smoke/app.log 2>&1 &
+          running=$!
+          answered=
+          for _ in $(seq 40); do
+            sleep 1
+            if "$app" --list-actions > smoke/actions.txt 2>&1; then answered=1; break; fi
+            kill -0 "$running" || break
+          done
+          cat smoke/app.log smoke/actions.txt
+          test -n "$answered"
+          "$app"
+          kill -0 "$running"
+          sleep 15
+          screencapture -x smoke/screen.png || true
+          cat > "$RUNNER_TEMP/windows.swift" <<'EOF'
+          import CoreGraphics
+          let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+          for window in windows { print(window["kCGWindowOwnerName"] ?? "?") }
+          EOF
+          swift "$RUNNER_TEMP/windows.swift" | tee smoke/windows.txt
+          grep -q telescope smoke/windows.txt
+          wait "$running"
+          cat smoke/app.log
+
+      - name: Test
+        if: ${{ !cancelled() }}
+        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: test-times-macos
+          path: rust/target/nextest/ci/junit.xml
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: start-macos
+          path: rust/smoke
+          retention-days: 7

@@ -627,7 +627,7 @@ fn test_a_still_scene_is_looked_at_by_a_grey_copy_once_a_cadence_and_made_into_c
     feed_counted();
     assert_eq!((looks.get(), pictures.get()), (2, 1));
     // until the still scene is due a refresh
-    rewind(PEOPLE_STILL_EVERY_S);
+    rewind(PEOPLE_STILL_EVERY_S + TICK);
     feed_counted();
     assert_eq!((looks.get(), pictures.get()), (3, 2));
 }

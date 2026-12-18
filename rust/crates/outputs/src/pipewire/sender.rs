@@ -105,7 +105,8 @@ impl StreamHandler for Producer {
         if buffer.is_null() {
             return;
         }
-        fill(buffer, &self.0, &bytes);
+        // SAFETY: the buffer was just dequeued from this stream
+        unsafe { fill(buffer, &self.0, &bytes) };
         // SAFETY: the buffer was dequeued from this stream and is queued once here
         unsafe { stream.queue(buffer) };
     }
@@ -122,23 +123,28 @@ fn format_size(format: &ObjectPod) -> Option<(u32, u32)> {
 }
 
 /// Writes the latest picture into a buffer's memory, as much of it as the buffer holds.
-fn fill(buffer: *mut PwBuffer, latest: &Latest, bytes: &[u8]) {
+///
+/// # Safety
+/// `buffer` is a live pw_buffer whose pointers are null or valid for what their sizes say.
+unsafe fn fill(buffer: *mut PwBuffer, latest: &Latest, bytes: &[u8]) {
     let (width, height) = latest.size();
     let stride = width as usize * 4;
     let wanted = stride * height as usize;
-    // SAFETY: the buffer is the stream's own with one mapped data (MAP_BUFFERS), valid until it is queued
+    // SAFETY: the buffer is the stream's own, valid until it is queued
+    let Some(data) = (unsafe { super::ffi::first_data(buffer) }) else { return };
+    // SAFETY: first_data gave a data entry of that buffer
+    let data = unsafe { data.read() };
+    if data.data.is_null() || data.chunk.is_null() {
+        return;
+    }
+    let n = (data.maxsize as usize).min(wanted).min(bytes.len());
+    // The memory and the chunk are shared with the reader, so both are written through pointers
+    // SAFETY: data is mapped (MAP_BUFFERS) for maxsize bytes, and the chunk is the buffer's own
     unsafe {
-        let data = &mut *(*(*buffer).buffer).datas;
-        if data.data.is_null() {
-            return;
-        }
-        let room = (data.maxsize as usize).min(wanted);
-        let n = room.min(bytes.len());
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), data.data.cast::<u8>(), n);
-        let chunk = &mut *data.chunk;
-        chunk.offset = 0;
-        chunk.size = n as u32;
-        chunk.stride = stride as i32;
+        (&raw mut (*data.chunk).offset).write_volatile(0);
+        (&raw mut (*data.chunk).size).write_volatile(n as u32);
+        (&raw mut (*data.chunk).stride).write_volatile(stride as i32);
     }
 }
 
@@ -247,5 +253,13 @@ mod tests {
     fn a_negotiated_format_says_which_size_it_was_agreed_for() {
         let format = ObjectPod::parse(&enum_format(1280, 720).bytes()).unwrap();
         assert_eq!(format_size(&format), Some((1280, 720)));
+    }
+
+    #[test]
+    fn a_buffer_with_no_memory_in_it_is_left_alone() {
+        let mut spa = super::super::ffi::SpaBuffer { n_metas: 0, n_datas: 0, metas: std::ptr::null_mut(), datas: std::ptr::null_mut() };
+        let mut buffer = PwBuffer { buffer: &raw mut spa, user_data: std::ptr::null_mut(), size: 0, requested: 0 };
+        // SAFETY: both structs live across the call and hold no memory
+        unsafe { fill(&raw mut buffer, &latest(), &[0; 64]) };
     }
 }

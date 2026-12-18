@@ -56,6 +56,19 @@ struct StreamParm {
     _rest: [u8; 200 - 24],
 }
 
+impl Default for Format {
+    fn default() -> Format {
+        let pix = PixFormat { width: 0, height: 0, pixelformat: 0, field: 0, bytesperline: 0, sizeimage: 0, colorspace: 0, priv_: 0, flags: 0, ycbcr_enc: 0, quantization: 0, xfer_func: 0 };
+        Format { type_: 0, _pad: 0, pix, _rest: [0; 200 - std::mem::size_of::<PixFormat>()] }
+    }
+}
+
+impl Default for StreamParm {
+    fn default() -> StreamParm {
+        StreamParm { type_: 0, capability: 0, outputmode: 0, numerator: 0, denominator: 0, extendedmode: 0, writebuffers: 0, _rest: [0; 200 - 24] }
+    }
+}
+
 pub struct VirtualCamera {
     file: File,
     pub device: String,
@@ -193,24 +206,20 @@ impl VirtualCamera {
     pub fn open(device: &str, width: u32, height: u32, fps: u32) -> std::io::Result<VirtualCamera> {
         let file = OpenOptions::new().read(true).write(true).open(device)?;
         let (pixelformat, bytesperline, sizeimage) = wire_format(width, height);
-        // SAFETY: zeroed is a valid bit pattern for both structs, and the ioctls write within their declared sizes
-        unsafe {
-            let mut fmt: Format = std::mem::zeroed();
-            fmt.type_ = V4L2_BUF_TYPE_VIDEO_OUTPUT;
-            fmt.pix = PixFormat {
-                width, height, pixelformat, field: V4L2_FIELD_NONE, bytesperline,
-                sizeimage, colorspace: V4L2_COLORSPACE_SRGB, priv_: 0, flags: 0, ycbcr_enc: 0, quantization: 0, xfer_func: 0,
-            };
-            if libc::ioctl(file.as_raw_fd(), VIDIOC_S_FMT, &mut fmt) < 0 {
-                return Err(std::io::Error::last_os_error());
-            }
-            let mut parm: StreamParm = std::mem::zeroed();
-            parm.type_ = V4L2_BUF_TYPE_VIDEO_OUTPUT;
-            parm.numerator = 1;
-            parm.denominator = fps;
-            libc::ioctl(file.as_raw_fd(), VIDIOC_S_PARM, &mut parm); // only a hint for readers; fine if refused
-            check_format(device, (width, height, pixelformat, bytesperline), &fmt.pix)?;
+        let mut fmt = Format { type_: V4L2_BUF_TYPE_VIDEO_OUTPUT, ..Default::default() };
+        fmt.pix = PixFormat {
+            width, height, pixelformat, field: V4L2_FIELD_NONE, bytesperline,
+            sizeimage, colorspace: V4L2_COLORSPACE_SRGB, priv_: 0, flags: 0, ycbcr_enc: 0, quantization: 0, xfer_func: 0,
+        };
+        // SAFETY: VIDIOC_S_FMT reads and writes a struct v4l2_format, whose size and layout Format has (asserted below)
+        if unsafe { libc::ioctl(file.as_raw_fd(), VIDIOC_S_FMT, &mut fmt) } < 0 {
+            return Err(std::io::Error::last_os_error());
         }
+        let mut parm = StreamParm { type_: V4L2_BUF_TYPE_VIDEO_OUTPUT, numerator: 1, denominator: fps, ..Default::default() };
+        // Only a hint for readers; fine if refused
+        // SAFETY: VIDIOC_S_PARM reads and writes a struct v4l2_streamparm, which StreamParm matches in size
+        unsafe { libc::ioctl(file.as_raw_fd(), VIDIOC_S_PARM, &mut parm) };
+        check_format(device, (width, height, pixelformat, bytesperline), &fmt.pix)?;
         Ok(VirtualCamera { file, device: device.to_string(), width, height })
     }
 

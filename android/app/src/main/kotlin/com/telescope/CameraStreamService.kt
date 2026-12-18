@@ -943,6 +943,7 @@ class CameraStreamService : Service() {
             },
             // A full stop: stopSelf() alone leaves the server, wake lock and notification up while MainActivity is bound.
             onFatalError   = { mainHandler.post { if (controller === ctrl) stopStreaming("cameraLost") } },
+            freeCamera     = { PreviewActivity.releaseStandaloneCamera() },
             onControlError = { op, error -> recordControlError(op, error) },
             onH264         = { bytes, key, config -> server?.sendH264(bytes, key, config) },
             onCodecFailed  = { server?.closeH264Clients() },
@@ -960,10 +961,10 @@ class CameraStreamService : Service() {
         if (startOff) {
             ctrl.openOff(initialEntry, initialOis)
             setState(StreamState.Streaming, "cameraOffStart")
-            return START_NOT_STICKY
+        } else {
+            setState(StreamState.OpeningCamera, "onStartCommand")
+            ctrl.open(openId, physId, initialEntry, initialOis)
         }
-        setState(StreamState.OpeningCamera, "onStartCommand")
-        controller!!.open(openId, physId, initialEntry, initialOis)
         return START_NOT_STICKY
     }
 

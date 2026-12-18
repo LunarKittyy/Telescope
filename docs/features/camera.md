@@ -12,7 +12,7 @@ Lenses, exposure, the picture format and how much bandwidth it uses.
 - **Focus** is **Auto**, **Tap a point** (click the preview to focus and meter exposure there) or **Manual** (or **Hold** on lenses that can only lock)
 - Changes made on the phone in [Preview](phone-controls.md) show up live on the Camera card without overwriting your saved settings
 - Focus readouts show the phone's own focus number rather than metres, since few phones report real distances. ∞ is far away and bigger numbers are nearer. The same number means the same focus on the Camera card and on the photo cards
-- **Stabilisation**, noise reduction, sharpening, black level lock and the torch, on lenses that have them
+- **Stabilisation**, noise reduction, sharpening, black level lock and the torch, on lenses that have them. The torch stays switched on when you change lens and lights up whenever the lens has a flash
 - **Low light** lets auto exposure slow the camera down (usually to 10 fps at the lowest) so each frame catches more light. It only does that when it has to
 - Anything the current lens can't do is greyed out. Hover **Full manual control** or **Limited manual control** to see what it supports
 

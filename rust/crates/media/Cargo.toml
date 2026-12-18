@@ -1,6 +1,6 @@
 [package]
 name = "telescope-media"
-description = "Decoding the phone's video: H.264 through FFmpeg (VA-API, D3D11VA), MJPEG, frame timing"
+description = "Decoding the phone's video: H.264 through FFmpeg (VA-API, D3D11VA, VideoToolbox), MJPEG, frame timing"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
@@ -25,6 +25,9 @@ image = { workspace = true, features = ["png", "bmp", "webp"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 ffmpeg-sys-next.workspace = true
 ash = { version = "0.38", default-features = false, features = ["std"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+ffmpeg-sys-next.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 ffmpeg-sys-next = { workspace = true, optional = true }

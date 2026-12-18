@@ -1,13 +1,13 @@
 //! One connection to a PipeWire daemon with its own loop thread, shared by everything that talks to PipeWire, and the
 //! registry listing the nodes it can see.
 
-use super::ffi::{self, CoreEvents, Lib, NodeEvents, RegistryEvents, SpaDict, SpaHook};
+use super::ffi::{self, CHeld, CoreEvents, Lib, NodeEvents, RegistryEvents, SpaDict, SpaHook};
 use super::pod::{ObjectPod, Scalar, FORMAT_VIDEO_SIZE, PARAM_ENUM_FORMAT, PARAM_FORMAT};
 use std::collections::BTreeMap;
 use std::ffi::{c_char, c_int, c_void, CStr};
 use std::os::fd::{IntoRawFd, OwnedFd};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, Mutex, Weak};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 /// How long a connection waits for the daemon's first answer.
@@ -38,14 +38,26 @@ impl Node {
     }
 }
 
+/// A bound node, destroyed on drop: only ever dropped on the loop thread or after it has stopped.
 struct NodeProxy {
+    lib: &'static Lib,
     proxy: *mut c_void,
-    hook: Box<SpaHook>,
-    context: Box<NodeContext>,
+    hook: CHeld<SpaHook>,
+    context: CHeld<NodeContext>,
 }
 
 // SAFETY: only touched on the loop thread, or after it has stopped
 unsafe impl Send for NodeProxy {}
+
+impl Drop for NodeProxy {
+    fn drop(&mut self) {
+        // SAFETY: the proxy was bound and is destroyed once, its listener taken off first so nothing reaches the hook and context freed after
+        unsafe {
+            ffi::hook_remove(self.hook.as_ptr());
+            (self.lib.proxy_destroy)(self.proxy);
+        }
+    }
+}
 
 struct State {
     nodes: BTreeMap<u32, Node>,
@@ -62,6 +74,17 @@ struct Shared {
     registry: AtomicUsize,
 }
 
+impl Shared {
+    /// The listing, still usable after a caller's code panicked while it was held.
+    fn state(&self) -> MutexGuard<'_, State> {
+        // The poison goes too, or every later wait on the condvar would come back at once
+        self.state.lock().unwrap_or_else(|e| {
+            self.state.clear_poison();
+            e.into_inner()
+        })
+    }
+}
+
 struct NodeContext {
     shared: *const Shared,
     id: u32,
@@ -74,10 +97,9 @@ pub struct Connection {
     context: *mut c_void,
     core: *mut c_void,
     registry: *mut c_void,
-    shared: Box<Shared>,
-    // boxed so each hook keeps its address, which libpipewire holds on to
-    #[allow(clippy::vec_box)]
-    hooks: Mutex<Vec<Box<SpaHook>>>,
+    shared: CHeld<Shared>,
+    core_hook: CHeld<SpaHook>,
+    registry_hook: CHeld<SpaHook>,
 }
 
 // SAFETY: the raw pointers belong to libpipewire objects that are only used with the loop locked
@@ -101,9 +123,7 @@ unsafe extern "C" fn on_core_done(data: *mut c_void, id: u32, _seq: c_int) {
         }
         // SAFETY: data is the Shared the listener was added with, which outlives the loop thread
         let shared = unsafe { &*(data as *const Shared) };
-        if let Ok(mut state) = shared.state.lock() {
-            state.synced = true;
-        }
+        shared.state().synced = true;
         shared.changed.notify_all();
     });
 }
@@ -133,9 +153,7 @@ unsafe extern "C" fn on_global(data: *mut c_void, id: u32, _permissions: u32, ki
         let serial = props.iter().find(|(k, _)| k == "object.serial").and_then(|(_, v)| v.parse().ok()).unwrap_or(0);
         let video = props.iter().any(|(k, v)| k == "media.class" && v.contains("Video"));
         let node = Node { id, serial, props, video_size: None };
-        if let Ok(mut state) = shared.state.lock() {
-            state.nodes.insert(id, node);
-        }
+        shared.state().nodes.insert(id, node);
         shared.changed.notify_all();
         if !video {
             return;
@@ -147,13 +165,12 @@ unsafe extern "C" fn on_global(data: *mut c_void, id: u32, _permissions: u32, ki
         if proxy.is_null() {
             return;
         }
-        let mut context = Box::new(NodeContext { shared, id });
-        let mut hook = SpaHook::new();
-        // SAFETY: the proxy is live, and the hook and context are kept in the proxies map until it is destroyed
-        unsafe { ffi::node_listen(proxy, &mut *hook, &NODE_EVENTS, &mut *context as *mut NodeContext as *mut c_void, vec![PARAM_ENUM_FORMAT, PARAM_FORMAT]) };
-        if let Ok(mut state) = shared.state.lock() {
-            state.proxies.insert(id, NodeProxy { proxy, hook, context });
-        }
+        let held = NodeProxy { lib: shared.lib, proxy, hook: CHeld::new(SpaHook::new()), context: CHeld::new(NodeContext { shared, id }) };
+        let (hook, context) = (held.hook.as_ptr(), held.context.as_ptr().cast::<c_void>());
+        // Stored before it listens, so the listener never outlives what it points at; an older proxy under this id is destroyed
+        drop(shared.state().proxies.insert(id, held));
+        // SAFETY: the proxy is live, and its hook and context stay in the proxies map until NodeProxy's drop takes the listener off
+        unsafe { ffi::node_listen(proxy, hook, &NODE_EVENTS, context, vec![PARAM_ENUM_FORMAT, PARAM_FORMAT]) };
     });
 }
 
@@ -161,13 +178,9 @@ unsafe extern "C" fn on_global_remove(data: *mut c_void, id: u32) {
     guarded(|| {
         // SAFETY: as on_core_done
         let shared = unsafe { &*(data as *const Shared) };
-        let Ok(mut state) = shared.state.lock() else { return };
+        let mut state = shared.state();
         state.nodes.remove(&id);
-        if let Some(proxy) = state.proxies.remove(&id) {
-            // SAFETY: the proxy was bound here and is destroyed once
-            unsafe { (shared.lib.proxy_destroy)(proxy.proxy) };
-            drop((proxy.hook, proxy.context));
-        }
+        drop(state.proxies.remove(&id));
         shared.changed.notify_all();
     });
 }
@@ -184,7 +197,7 @@ unsafe extern "C" fn on_node_param(data: *mut c_void, _seq: c_int, id: u32, _ind
         let Some(Scalar::Rect(width, height)) = pod.prop(FORMAT_VIDEO_SIZE).and_then(|p| p.value.default_value()) else { return };
         // SAFETY: the Shared outlives the loop thread
         let shared = unsafe { &*context.shared };
-        let Ok(mut state) = shared.state.lock() else { return };
+        let mut state = shared.state();
         if let Some(node) = state.nodes.get_mut(&context.id) {
             node.video_size = Some((width, height));
         }
@@ -242,21 +255,20 @@ impl Connection {
                 return Err("PipeWire isn't running".into());
             }
             let registry = ffi::core_get_registry(core);
-            let shared = Box::new(Shared { lib, state: Mutex::new(State { nodes: BTreeMap::new(), proxies: BTreeMap::new(), synced: false }), changed: Condvar::new(), dead: AtomicBool::new(false), registry: AtomicUsize::new(registry as usize) });
-            let mut core_hook = SpaHook::new();
-            let mut registry_hook = SpaHook::new();
-            let data = &*shared as *const Shared as *mut c_void;
-            ffi::core_add_listener(core, &mut *core_hook, &CORE_EVENTS, data);
+            let shared = CHeld::new(Shared { lib, state: Mutex::new(State { nodes: BTreeMap::new(), proxies: BTreeMap::new(), synced: false }), changed: Condvar::new(), dead: AtomicBool::new(false), registry: AtomicUsize::new(registry as usize) });
+            let core_hook = CHeld::new(SpaHook::new());
+            let registry_hook = CHeld::new(SpaHook::new());
+            let data = shared.as_ptr().cast::<c_void>();
+            ffi::core_add_listener(core, core_hook.as_ptr(), &CORE_EVENTS, data);
             if !registry.is_null() {
-                ffi::registry_add_listener(registry, &mut *registry_hook, &REGISTRY_EVENTS, data);
+                ffi::registry_add_listener(registry, registry_hook.as_ptr(), &REGISTRY_EVENTS, data);
             }
             ffi::core_sync(core, 1);
             (lib.thread_loop_start)(thread_loop);
             (lib.thread_loop_unlock)(thread_loop);
-            let connection = Arc::new(Connection { lib, thread_loop, context, core, registry, shared, hooks: Mutex::new(vec![core_hook, registry_hook]) });
+            let connection = Arc::new(Connection { lib, thread_loop, context, core, registry, shared, core_hook, registry_hook });
             // The first answer carries every node that was there already
-            let state = connection.shared.state.lock().map_err(|_| "PipeWire's state broke".to_string())?;
-            let (state, _) = connection.shared.changed.wait_timeout_while(state, HELLO_TIMEOUT, |s| !s.synced && !connection.is_dead()).map_err(|_| "PipeWire's state broke".to_string())?;
+            let (state, _) = connection.listing().changed.wait_timeout_while(connection.listing().state(), HELLO_TIMEOUT, |s| !s.synced && !connection.is_dead()).unwrap_or_else(|e| e.into_inner());
             let ready = state.synced;
             drop(state);
             if !ready {
@@ -266,19 +278,24 @@ impl Connection {
         }
     }
 
+    fn listing(&self) -> &Shared {
+        // SAFETY: Shared lives until the connection is dropped, and everything that reaches it takes it by shared reference
+        unsafe { &*self.shared.as_ptr() }
+    }
+
     /// Whether the daemon has gone away.
     pub fn is_dead(&self) -> bool {
-        self.shared.dead.load(Ordering::SeqCst)
+        self.listing().dead.load(Ordering::SeqCst)
     }
 
     /// Every node the daemon lists now.
     pub fn nodes(&self) -> Vec<Node> {
-        self.shared.state.lock().map(|s| s.nodes.values().cloned().collect()).unwrap_or_default()
+        self.listing().state().nodes.values().cloned().collect()
     }
 
     /// One node, if it's still there.
     pub fn node(&self, id: u32) -> Option<Node> {
-        self.shared.state.lock().ok().and_then(|s| s.nodes.get(&id).cloned())
+        self.listing().state().nodes.get(&id).cloned()
     }
 
     /// Runs `body` with the loop locked, which is what any call into a PipeWire object from another thread needs.
@@ -307,18 +324,14 @@ impl Connection {
 
     /// Waits up to `timeout` until `ready` says so for the nodes listed now (a changed listing wakes it).
     pub fn wait_for_nodes(&self, timeout: Duration, ready: impl Fn(&[Node]) -> bool) -> bool {
-        let Ok(state) = self.shared.state.lock() else { return false };
-        let result = self.shared.changed.wait_timeout_while(state, timeout, |s| {
+        let shared = self.listing();
+        let (state, _) = shared.changed.wait_timeout_while(shared.state(), timeout, |s| {
             let nodes: Vec<Node> = s.nodes.values().cloned().collect();
             !ready(&nodes) && !self.is_dead()
-        });
-        match result {
-            Ok((state, _)) => {
-                let nodes: Vec<Node> = state.nodes.values().cloned().collect();
-                ready(&nodes)
-            }
-            Err(_) => false,
-        }
+        }).unwrap_or_else(|e| e.into_inner());
+        let nodes: Vec<Node> = state.nodes.values().cloned().collect();
+        drop(state);
+        ready(&nodes)
     }
 }
 
@@ -328,17 +341,36 @@ impl Drop for Connection {
         // SAFETY: the loop is stopped before anything it uses goes, and every object is destroyed once, in the reverse order it was made
         unsafe {
             (lib.thread_loop_stop)(self.thread_loop);
-            let proxies = std::mem::take(&mut self.shared.state.lock().unwrap_or_else(|e| e.into_inner()).proxies);
-            for proxy in proxies.into_values() {
-                (lib.proxy_destroy)(proxy.proxy);
-            }
+            let proxies = std::mem::take(&mut self.listing().state().proxies);
+            drop(proxies);
+            // Both listeners come off while their objects are still there; the hooks and Shared are freed with the connection's fields
+            ffi::hook_remove(self.registry_hook.as_ptr());
             if !self.registry.is_null() {
                 (lib.proxy_destroy)(self.registry);
             }
+            ffi::hook_remove(self.core_hook.as_ptr());
             (lib.core_disconnect)(self.core);
             (lib.context_destroy)(self.context);
             (lib.thread_loop_destroy)(self.thread_loop);
         }
-        self.hooks.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::test_source::{FakeSource, Memory, SourceSpec};
+    use super::super::VideoFormat;
+    use super::*;
+
+    #[test]
+    fn a_panicking_wait_leaves_the_connection_listing_new_nodes() {
+        let Ok(connection) = Connection::connect() else { return eprintln!("skipped: PipeWire isn't there") };
+        let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| connection.wait_for_nodes(Duration::from_secs(1), |_| panic!("the caller's check broke"))));
+        assert!(waited.is_err());
+        // A video node appearing afterwards is bound, listened to and listed
+        let name = format!("telescope-poison-test-{}", std::process::id());
+        let props = vec![("media.class".to_string(), "Video/Source".to_string()), ("node.name".to_string(), name.clone())];
+        let _source = FakeSource::start(&connection, SourceSpec { name: name.clone(), props, width: 64, height: 32, format: VideoFormat::Bgra, memory: Memory::MemFd }).unwrap();
+        assert!(connection.wait_for_nodes(Duration::from_secs(5), |nodes| nodes.iter().any(|n| n.name() == name && n.video_size == Some((64, 32)))));
     }
 }
