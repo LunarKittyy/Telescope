@@ -10,6 +10,9 @@ pub const GROUPS: [&str; 5] = ["exposure", "wb", "focus", "zoom", "lens"];
 /// The watcher's notification that the phone refused a control: `{"action": ..., "error": ...}`.
 pub const REFUSED: &str = "refused";
 
+/// The key of a watcher's notice that the phone answered a lens switch, holding the lens's id.
+pub const SWITCHED: &str = "switched";
+
 /// The desktop's read ticket on a /v1/state response, kept through dispatch to the window.
 pub const STATE_READ_TICKET: &str = "state_read_ticket";
 

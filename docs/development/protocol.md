@@ -291,7 +291,9 @@ nn            payload size, 16 + the id's length (1 to 64 bytes)
 ..            the lens's id in UTF-8, as `/v1/state` lists it in `cameras`
 ```
 
-A preset that changes lens keeps the old lens's picture at its earlier framing until a frame with the new lens's id arrives. If none does, it gives up 3 seconds after the switch was sent, or 10 seconds after the first frame if no switch went out. From a phone whose frames name no lens (an older phone, or MJPEG), the preset's framing is applied at once.
+While a preset switches lenses, the computer holds the earlier framing on the old lens. Each frame's crop tag sets how much of that framing is left to crop on the computer. The hold ends at the first frame with the new lens's id. A preset for a lens that another pick was still moving away from also needs that frame to be newer than the phone's reply to the `camera` control. The hold gives up 3 seconds after the reply, or 10 seconds after the first frame without one. It carries across a reconnect of the same stream.
+
+An id that isn't in the `cameras` list doesn't count as a lens mark. For an unmarked stream (an older phone, or MJPEG), only the first 10 frames are held. A preset applied later is framed at once.
 
 ## `GET /v1/video.udp` (experimental)
 

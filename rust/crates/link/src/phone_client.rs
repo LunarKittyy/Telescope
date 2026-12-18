@@ -8,7 +8,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
-use telescope_core::control_groups::{CommandOrder, group_of, phone_moved, revs_of, Revs, GROUPS, REFUSED, STATE_READ_TICKET};
+use telescope_core::control_groups::{CommandOrder, group_of, phone_moved, revs_of, Revs, GROUPS, REFUSED, SWITCHED, STATE_READ_TICKET};
 use telescope_core::link::PhoneControl;
 
 /// Each Next or Previous counts, so these go out one by one.
@@ -775,6 +775,10 @@ impl ControlClient {
             retrying = true;
             wait = (wait * 2).min(retry.max_wait);
         }
+        let watcher = self.inner.watcher.lock().unwrap().clone();
+        if let (Some("camera"), Some(watcher)) = (action.as_deref(), watcher.filter(|_| !self.closed())) {
+            watcher(serde_json::json!({SWITCHED: params.get("id")}));
+        }
         let refusal = self.inner.refusal.lock().unwrap().take();
         if let Some(number) = number {
             let order = &mut self.inner.state.lock().unwrap().order;
@@ -900,6 +904,17 @@ mod tests {
             script.lock().unwrap().pop_front().unwrap_or(false)
         });
         (ControlClient::unstarted("http://phone/video", PhoneAuth::new("tok", ""), retry, Some(sender)), tries)
+    }
+
+    #[test]
+    fn an_answered_lens_switch_is_told_to_the_watcher() {
+        let (client, _) = scripted(vec![false, true, true], quick());
+        let heard: Arc<Mutex<Vec<Value>>> = Arc::default();
+        let record = heard.clone();
+        *client.inner.watcher.lock().unwrap() = Some(Arc::new(move |v| record.lock().unwrap().push(v)));
+        client.deliver(&json!({"action": "camera", "id": "2"}));
+        client.deliver(&json!({"action": "torch", "value": 1}));
+        assert_eq!(*heard.lock().unwrap(), [json!({"switched": "2"})], "once, after the try that got there");
     }
 
     /// A phone recording each control; reply gates its answers.

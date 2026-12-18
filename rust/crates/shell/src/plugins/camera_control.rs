@@ -2069,10 +2069,11 @@ impl Plugin for CameraControl {
     }
 
     fn on_stream_start(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
+        let again = self.session == Some(stream.session);
         self.start(&stream.url);
         self.session = Some(stream.session);
-        // A preset saved without a lens, or a profile loaded since, leaves none to switch to
-        if self.pending_lens.is_none() {
+        // A preset saved without a lens, or a profile loaded since, leaves none to switch to. A reconnect keeps what was asked for
+        if self.pending_lens.is_none() && !again {
             host.hold_for_lens(None);
         }
         self.refresh(host);

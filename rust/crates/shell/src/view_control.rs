@@ -307,15 +307,19 @@ impl ViewController {
     // ── The stream it tells ──
 
     pub fn stream_start(&mut self, view: &View, source_id: &str, session: u64, now: f64) -> Vec<Said> {
+        let again = self.source.as_deref() == Some(source_id) && self.session == session;
         self.source = Some(source_id.into());
         self.session = session;
         self.sent = None; // a new connection (or a reconnect): tell the phone again
         self.reported = None; // and what the last run reported isn't what this one has
-        self.gate.follow(None); // and what the last connection's frames said about its crop says nothing of this one's
-        if let Some((lens, _)) = &self.coming {
-            // The phone opens on the lens it used last, which is shown whole until the preset's takes over
-            self.gate.follow(Some(source_id));
-            self.gate.hold(lens, (with_crop(view, (1.0, 0.0, 0.0)), phone_window(None)));
+        // What the last connection's frames said about its crop says nothing of this one's, but a preset still waiting goes on waiting
+        if !(again && self.gate.restart()) {
+            self.gate.follow(None);
+            if let Some((lens, _)) = &self.coming {
+                // The phone opens on the lens it used last, which is shown whole until the preset's takes over
+                self.gate.follow(Some(source_id));
+                self.gate.hold(lens, with_crop(view, (1.0, 0.0, 0.0)), None);
+            }
         }
         let mut out = Vec::new();
         self.sync(view, now, &mut out);
@@ -443,12 +447,10 @@ impl ViewController {
             let has = cameras.is_some_and(|c| c.iter().any(|c| c.get("id").and_then(Value::as_str) == Some(lens.as_str())));
             let on_it = cam_id == Some(lens.as_str());
             released = on_it || !has || now >= until;
-            if on_it {
-                // Its frames end the hold: the phone can say it is on a lens with the old one's frames still arriving
-                self.gate.switch_sent(now + SWITCH_S);
-            } else if released {
+            // On it, its frames end the hold: the phone can say it is on a lens with the old one's frames still arriving
+            if released && !on_it {
                 self.gate.release();
-            } else {
+            } else if !released {
                 self.coming = Some((lens, Some(until)));
             }
         }
@@ -501,9 +503,14 @@ impl ViewController {
         self.coming = lens.map(|l| (l.to_string(), None));
         match lens {
             None => self.gate.release(),
-            Some(lens) if self.source.is_some() => self.gate.hold(lens, (with_crop(view, self.desktop), phone_window(self.sent.as_ref()))),
+            Some(lens) if self.source.is_some() => self.gate.hold(lens, view.clone(), self.sent),
             Some(_) => {}
         }
+    }
+
+    /// The phone answered the command for this lens: it is given so long to send a picture from it.
+    pub fn lens_switched(&mut self, lens: &str, now: f64) {
+        self.gate.switched(lens, now, now + SWITCH_S);
     }
 
     /// The picture stopped waiting for this lens: the phone hears the framing again.
@@ -526,9 +533,9 @@ impl ViewController {
         let cam_id = cam.get("id").and_then(Value::as_str);
         // A lens change a phone poll found: the phone's own zoom moved it, so it isn't the person picking this lens.
         let from_phone = self.phone_lens.take().is_some_and(|id| Some(id.as_str()) == cam_id);
-        // The switch has gone to the phone: it hears the framing again, and the old lens's last frames are still held
-        if !from_phone && self.coming.take().is_some() {
-            self.gate.switch_sent(now + SWITCH_S);
+        // The switch is on its way to the phone: it hears the framing again, and the old lens's last frames are still held
+        if !from_phone {
+            self.coming = None;
         }
         // Switch originated from our own Auto-zoom Said::Camera: keep zoom_auto and just refresh caps.
         if self.pending_camera.as_ref().is_some_and(|(want, _)| Some(want.as_str()) == cam_id) {
@@ -670,6 +677,7 @@ impl ViewController {
             out.push(Said::Restep);
         }
         self.gate.follow(self.source.as_deref());
+        self.gate.advertise(self.cameras.iter().filter_map(|c| c.get("id").and_then(Value::as_str)).map(String::from).collect());
         if let Some(p) = phone.filter(|p| Some(*p) != self.sent) {
             if self.sent.is_none_or(|s| s.ratio != p.ratio) {
                 self.sent_ratio_at = now;
@@ -1378,6 +1386,76 @@ mod tests {
         (vc, view, gate)
     }
 
+    /// The zoom a frame `lens` took at `ms` is shown at.
+    fn zoom_taken(gate: &ViewGate, lens: &str, share: &PhoneZoom, ms: u64) -> f64 {
+        let mut frame = named(lens, share);
+        frame.capture_ns = Some(ms * 1_000_000);
+        total(gate.for_frame_snapshot("p1", &frame, ms as f64 / 1000.0, true).unwrap())
+    }
+
+    #[test]
+    fn a_preset_back_to_the_lens_on_screen_waits_for_a_picture_from_after_the_switch() {
+        let (mut vc, mut view, gate) = preset_on_a_stream("2", 2.0);
+        vc.hold_for_lens(&view, Some("0"));
+        vc.set_view(&mut view, &change(Some(3.0), None, None), 1.01);
+        vc.lens_switched("2", 1.1);
+        assert_eq!(zoom_taken(&gate, "0", &NEUTRAL, 1150), 1.0, "from before either switch");
+        vc.lens_switched("0", 1.3);
+        assert_eq!(zoom_taken(&gate, "0", &NEUTRAL, 1250), 1.0, "taken before the answer, late to arrive");
+        assert_eq!(zoom_taken(&gate, "0", &NEUTRAL, 1350), 3.0);
+    }
+
+    #[test]
+    fn a_held_picture_is_cropped_by_what_each_frame_says_the_phone_did() {
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "p1", 1, 0.0);
+        vc.phone_state(&view, &tagging_pair("0"), 0.0);
+        let said = vc.set_view(&mut view, &change(Some(2.0), None, None), 0.5);
+        let share = *sent(&said).last().unwrap();
+        assert_eq!(share.crop, 2.0);
+        vc.hold_for_lens(&view, Some("2"));
+        vc.set_view(&mut view, &change(Some(4.0), None, None), 1.0);
+        let gate = vc.gate();
+        assert_eq!(zoom_taken(&gate, "0", &NEUTRAL, 1033), 2.0, "the phone hasn't zoomed yet");
+        assert_eq!(zoom_taken(&gate, "0", &share, 1066), 2.0, "it has");
+        assert_eq!(zoom_taken(&gate, "0", &NEUTRAL, 1100), 2.0, "and back");
+    }
+
+    #[test]
+    fn a_reconnect_keeps_waiting_for_the_presets_lens() {
+        let (mut vc, mut view, gate) = preset_on_a_stream("2", 2.0);
+        let said = vc.camera_switched(&mut view, &tagging_pair("2")["cameras"][1], 1.04);
+        let share = *sent(&said).last().unwrap();
+        vc.stream_start(&view, "p1", 1, 1.5);
+        assert_eq!(zoom_taken(&gate, "0", &NEUTRAL, 1600), 1.0, "the old lens after the reconnect");
+        assert_eq!(zoom_taken(&gate, "2", &share, 1800), 2.0, "the new one");
+    }
+
+    #[test]
+    fn the_short_wait_starts_when_the_phone_answers_the_switch() {
+        let (mut vc, mut view, gate) = preset_on_a_stream("2", 2.0);
+        vc.camera_switched(&mut view, &tagging_pair("2")["cameras"][1], 1.04);
+        vc.phone_state(&view, &tagging_pair("2"), 1.1);
+        assert_eq!(zoom_taken(&gate, "0", &NEUTRAL, 6000), 1.0, "a switch still queued behind another control");
+        vc.lens_switched("2", 7.0);
+        assert_eq!(zoom_taken(&gate, "0", &NEUTRAL, 9900), 1.0);
+        assert_eq!(zoom_taken(&gate, "0", &NEUTRAL, 10100), 2.0, "given up 3 s after the answer");
+    }
+
+    #[test]
+    fn a_lens_the_phone_doesnt_list_is_no_sign_it_names_its_lenses() {
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "p1", 1, 0.0);
+        vc.phone_state(&view, &tagging_pair("0"), 0.0);
+        let gate = vc.gate();
+        for k in 0..20 {
+            gate.for_frame_snapshot("p1", &named("junk", &NEUTRAL), 0.5 + f64::from(k) * 0.03, false);
+        }
+        vc.hold_for_lens(&view, Some("2"));
+        vc.set_view(&mut view, &change(Some(2.0), None, None), 1.2);
+        assert_eq!(zoom_taken(&gate, "junk", &NEUTRAL, 1230), 2.0);
+    }
+
     #[test]
     fn a_presets_zoom_waits_for_the_new_lenss_picture() {
         let (mut vc, mut view, gate) = preset_on_a_stream("2", 2.0);
@@ -1412,6 +1490,7 @@ mod tests {
         let (mut vc, mut view, gate) = preset_on_a_stream("2", 2.0);
         vc.hold_for_lens(&view, Some("1"));
         vc.set_view(&mut view, &change(Some(3.0), None, None), 1.01);
+        vc.lens_switched("1", 1.02);
         assert_eq!(zoom_at(&gate, &view, "0", &NEUTRAL, 1033), 1.0, "the old lens");
         assert_eq!(zoom_at(&gate, &view, "2", &NEUTRAL, 1600), 1.0, "the first preset's lens doesn't get the second's zoom");
         assert_eq!(zoom_at(&gate, &view, "1", &NEUTRAL, 2200), 3.0, "the second preset's lens");

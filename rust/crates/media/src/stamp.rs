@@ -22,6 +22,8 @@ const CROP_PAYLOAD: usize = 16 + 4 * 4;
 
 /// "TELESCOPE-LENS11", which says an SEI is the id of the lens that took the picture: the UUID, then the id as `/v1/state` has it.
 const LENS_UUID: &[u8; 16] = b"TELESCOPE-LENS11";
+/// The longest camera id the phone writes.
+const LENS_BYTES: usize = 64;
 
 /// How many pictures' crops are kept for a decoder that holds pictures back.
 const CROPS_KEPT: usize = 32;
@@ -109,7 +111,7 @@ fn in_sei(rbsp: &[u8]) -> (Option<Stamp>, Tag) {
         if kind == USER_DATA_UNREGISTERED && size >= CROP_PAYLOAD && &payload[..16] == CROP_UUID {
             tag.crop = crop_of(&payload[16..CROP_PAYLOAD]);
         }
-        if kind == USER_DATA_UNREGISTERED && size > 16 && &payload[..16] == LENS_UUID {
+        if kind == USER_DATA_UNREGISTERED && (17..=16 + LENS_BYTES).contains(&size) && &payload[..16] == LENS_UUID {
             tag.lens = std::str::from_utf8(&payload[16..]).ok().map(Arc::from);
         }
         at = start + size;
@@ -228,6 +230,21 @@ mod tests {
         let mut tags = CropTags::default();
         tags.note(Some(1), tag.clone());
         assert_eq!((tags.take(Some(2)), tags.take(Some(1)), tags.take(Some(1))), (Tag::default(), tag, Tag::default()));
+    }
+
+    #[test]
+    fn a_lens_id_longer_than_the_phone_writes_is_left_out() {
+        let lens = |len: usize| {
+            let mut unit = sei(1, 5);
+            unit.pop();
+            unit.extend([5, 16 + len as u8]);
+            unit.extend(LENS_UUID);
+            unit.extend(std::iter::repeat_n(b'7', len));
+            unit.push(0x80);
+            unit.extend(VIDEO);
+            read(&unit).1.lens.map(|l| l.len())
+        };
+        assert_eq!((lens(64), lens(65)), (Some(64), None));
     }
 
     #[test]

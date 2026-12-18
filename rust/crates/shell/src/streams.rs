@@ -1399,6 +1399,12 @@ impl Window {
                 let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
                 self.state_polled(&source, session_id, state);
             }
+            Report::LensSwitched { source_id, session_id, lens } => {
+                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
+                if source.session().is_some_and(|s| s.id == session_id) && crate::session::same(&self.streams.flow.borrow().sessions.focus, &source) {
+                    self.state.borrow_mut().vc.lens_switched(&lens, crate::shell::now_s());
+                }
+            }
             Report::ControlRefused { source_id, session_id, action, error } => {
                 let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
                 if source.session().is_some_and(|s| s.id == session_id) {

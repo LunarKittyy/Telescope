@@ -963,6 +963,15 @@ fn a_preset_without_a_lens_before_the_phones_first_state_ends_the_views_wait() {
 }
 
 #[test]
+fn a_reconnect_leaves_the_views_wait_alone() {
+    let mut r = Rig::new();
+    r.start();
+    r.host.held_lenses.clear();
+    r.start();
+    assert!(r.host.held_lenses.is_empty(), "{:?}", r.host.held_lenses);
+}
+
+#[test]
 fn a_stream_starting_with_a_presets_lens_keeps_the_views_wait() {
     let mut r = Rig::new();
     let cfg = with(r.cam.get_config(), json!({"lens": "2"}));
