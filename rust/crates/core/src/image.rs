@@ -44,7 +44,7 @@ macro_rules! avx2_too {
 #[inline(always)]
 pub fn avx2_wanted() -> bool {
     #[cfg(any(test, feature = "scalar-switch"))]
-    if scalar_switch::PLAIN.load(std::sync::atomic::Ordering::Relaxed) {
+    if scalar_switch::on() {
         return false;
     }
     std::arch::is_x86_feature_detected!("avx2")
@@ -56,7 +56,7 @@ pub fn avx2_wanted() -> bool {
 #[inline(always)]
 pub fn sse41_wanted() -> bool {
     #[cfg(any(test, feature = "scalar-switch"))]
-    if scalar_switch::PLAIN.load(std::sync::atomic::Ordering::Relaxed) {
+    if scalar_switch::on() {
         return false;
     }
     std::arch::is_x86_feature_detected!("sse4.1")
@@ -66,31 +66,28 @@ pub fn sse41_wanted() -> bool {
 #[cfg(any(test, feature = "scalar-switch"))]
 #[doc(hidden)]
 pub mod scalar_switch {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::Mutex;
+    use std::cell::Cell;
 
-    pub(super) static PLAIN: AtomicBool = AtomicBool::new(false);
-    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    thread_local! {
+        static PLAIN: Cell<bool> = const { Cell::new(false) };
+    }
 
-    struct Reset;
+    struct Reset(bool);
 
     impl Drop for Reset {
         fn drop(&mut self) {
-            PLAIN.store(false, Ordering::Relaxed);
+            PLAIN.set(self.0);
         }
     }
 
-    /// f with every avx2_too function (and halve_2x2) on its plain loops, whichever thread runs it.
-    pub fn plain<R>(f: impl FnOnce() -> R) -> R {
-        let _lock = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-        let _reset = Reset;
-        PLAIN.store(true, Ordering::Relaxed);
-        f()
+    pub(crate) fn on() -> bool {
+        PLAIN.get()
     }
 
-    /// f while no other test has the plain loops switched on, for a test that has to see the AVX2 ones.
-    pub fn vector<R>(f: impl FnOnce() -> R) -> R {
-        let _lock = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    /// f with every avx2_too function (and halve_2x2) on its plain loops. Only for this thread, which also takes every part of the work
+    /// it would have spread over the workers, so tests running beside it keep their AVX2.
+    pub fn plain<R>(f: impl FnOnce() -> R) -> R {
+        let _reset = Reset(PLAIN.replace(true));
         f()
     }
 }
@@ -1769,5 +1766,19 @@ mod tests {
             let worst = got.iter().zip(&want).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
             assert!(worst <= 3, "{w}x{h}: {worst} levels off");
         }
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn the_plain_loops_stay_on_the_thread_that_asked_for_them() {
+        let here = std::thread::current().id();
+        scalar_switch::plain(|| {
+            assert!(!avx2_wanted() && !sse41_wanted());
+            let other = std::thread::spawn(|| (avx2_wanted(), sse41_wanted())).join().unwrap();
+            assert_eq!(other, (std::arch::is_x86_feature_detected!("avx2"), std::arch::is_x86_feature_detected!("sse4.1")));
+            // The workers know nothing of the switch, so none of this thread's parts may go to them
+            crate::workers::each_part(&mut [(); 64], |_, _| assert_eq!(std::thread::current().id(), here));
+        });
+        assert_eq!(avx2_wanted(), std::arch::is_x86_feature_detected!("avx2"));
     }
 }

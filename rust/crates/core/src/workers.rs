@@ -102,7 +102,11 @@ fn in_turn(count: usize, work: &(dyn Fn(usize) + Sync)) {
 
 /// Runs work(0) to work(count - 1) on this thread and any free helpers, and passes on a part's panic once all are done.
 pub fn spread(count: usize, work: &(dyn Fn(usize) + Sync)) {
-    if count <= 1 || WORKERS.helpers == 0 {
+    let alone = WORKERS.helpers == 0;
+    // A test's plain loops are switched on for this thread alone
+    #[cfg(any(test, feature = "scalar-switch"))]
+    let alone = alone || crate::image::scalar_switch::on();
+    if count <= 1 || alone {
         in_turn(count, work);
         return;
     }

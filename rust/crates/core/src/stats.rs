@@ -212,14 +212,28 @@ impl Timer {
     }
 }
 
-/// The vision models whose runs are timed, in the order `MODELS` holds their timers.
+/// The vision models whose runs are timed, in the order `models` holds their timers.
 const MODEL_NAMES: [&str; 3] = ["mask", "cutout", "people"];
-static MODELS: [Timer; 3] = [Timer::new(), Timer::new(), Timer::new()];
+
+#[cfg(not(test))]
+fn models() -> &'static [Timer; 3] {
+    static MODELS: [Timer; 3] = [Timer::new(), Timer::new(), Timer::new()];
+    &MODELS
+}
+
+/// Every hub's snapshot empties them, so each test has its own.
+#[cfg(test)]
+fn models() -> &'static [Timer; 3] {
+    thread_local! {
+        static MODELS: &'static [Timer; 3] = Box::leak(Box::default());
+    }
+    MODELS.with(|models| *models)
+}
 
 /// A vision model ("mask", "cutout" or "people") took ns for one run; any other name is ignored. Always counted, three atomics a run.
 pub fn note_model(name: &str, ns: u64) {
     if let Some(i) = MODEL_NAMES.iter().position(|n| *n == name) {
-        MODELS[i].add(ns);
+        models()[i].add(ns);
     }
 }
 
@@ -880,7 +894,7 @@ impl Default for Hub {
 
 /// What each model's runs took since the last snapshot; those that didn't run are left out.
 fn take_models() -> Vec<NamedTiming> {
-    MODEL_NAMES.iter().zip(&MODELS).map(|(name, t)| NamedTiming { name: (*name).into(), timing: t.take() }).filter(|t| t.timing.count > 0).collect()
+    MODEL_NAMES.iter().zip(models()).map(|(name, t)| NamedTiming { name: (*name).into(), timing: t.take() }).filter(|t| t.timing.count > 0).collect()
 }
 
 fn sample(e: &mut Entry, now_ns: u64) -> SourceSnapshot {
