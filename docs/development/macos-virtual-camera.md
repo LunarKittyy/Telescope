@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/outputs/src/lib.rs; checked: 675283012 -->
+<!-- covers: rust/crates/outputs/src/lib.rs; checked: d26de1d26 -->
 # A virtual camera on macOS
 
 A design note for something that isn't built. macOS is a very early alpha, work in progress and untested on real hardware. A stream only shows in the Telescope window there, because `rust/crates/outputs/src/lib.rs` hands the frames to a stand-in that drops them.
