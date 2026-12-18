@@ -16,8 +16,6 @@ const HOLD_SLACK: f64 = 1.4;
 const HOLD_DRIFT: f64 = 1.25;
 /// for this long (seconds).
 const HOLD_S: f64 = 2.0;
-/// The longest a preset's lens is waited for (seconds): a phone switches in about one.
-const SWITCH_S: f64 = 3.0;
 
 /// What the controller wants done once it has moved.
 #[derive(Clone, Debug, PartialEq)]
@@ -68,9 +66,6 @@ pub struct ViewController {
     auto_on_initial_lens: bool,
     /// Pending Auto-zoom camera switch awaiting confirmation from `/v1/state` (target id, deadline).
     pending_camera: Option<(String, f64)>,
-    /// A preset's lens the phone hasn't been told to switch to yet, and how long that is waited for. The phone is sent no framing
-    /// meanwhile, so the preset's zoom never reaches the old lens.
-    coming: Option<(String, Option<f64>)>,
     /// The lens a phone poll just found, whose CameraSwitched that poll emits next and which is no desktop pick.
     phone_lens: Option<String>,
     /// The phone side of each stream the panels moved away from (StreamsBehind).
@@ -312,11 +307,6 @@ impl ViewController {
         self.sent = None; // a new connection (or a reconnect): tell the phone again
         self.reported = None; // and what the last run reported isn't what this one has
         self.gate.follow(None); // and what the last connection's frames said about its crop says nothing of this one's
-        if self.coming.is_some() {
-            // The phone opens on the lens it used last, which is shown whole until the preset's takes over
-            self.gate.follow(Some(source_id));
-            self.gate.hold((with_crop(view, (1.0, 0.0, 0.0)), phone_window(None)));
-        }
         let mut out = Vec::new();
         self.sync(view, now, &mut out);
         out
@@ -374,7 +364,6 @@ impl ViewController {
         self.zoom_auto = false;
         self.pending_camera = None;
         self.phone_lens = None;
-        self.coming = None;
         let mut out = Vec::new();
         self.sync(view, now, &mut out);
         out.push(self.lens_boxes(view, false));
@@ -436,18 +425,6 @@ impl ViewController {
                 self.pending_camera = None;
             }
         }
-        // A preset's lens the phone is on already, hasn't got or was never told about is waited for no longer
-        let mut released = false;
-        if let Some((lens, until)) = self.coming.take() {
-            let until = until.unwrap_or(now + SWITCH_S);
-            let has = cameras.is_some_and(|c| c.iter().any(|c| c.get("id").and_then(Value::as_str) == Some(lens.as_str())));
-            released = cam_id == Some(lens.as_str()) || !has || now >= until;
-            if released {
-                self.gate.release();
-            } else {
-                self.coming = Some((lens, Some(until)));
-            }
-        }
         let old_family = self.family.clone();
         let old_auto = self.zoom_auto;
         if let Some(cams) = cameras {
@@ -462,7 +439,7 @@ impl ViewController {
             }
         }
         let mut out = self.camera_caps(view, cam, now);
-        if out.is_empty() && (released || self.family != old_family || self.zoom_auto != old_auto) {
+        if out.is_empty() && (self.family != old_family || self.zoom_auto != old_auto) {
             self.sync(view, now, &mut out);
         }
         out
@@ -493,13 +470,6 @@ impl ViewController {
         by_phone(out)
     }
 
-    pub fn hold_for_lens(&mut self, view: &View, lens: &str) {
-        self.coming = Some((lens.to_string(), None));
-        if self.source.is_some() {
-            self.gate.hold((with_crop(view, self.desktop), phone_window(self.sent.as_ref())));
-        }
-    }
-
     /// A phone poll found the phone on this lens, and CameraSwitched for it comes next.
     pub fn note_phone_lens(&mut self, id: &str) {
         self.phone_lens = Some(id.to_string());
@@ -510,10 +480,6 @@ impl ViewController {
         let cam_id = cam.get("id").and_then(Value::as_str);
         // A lens change a phone poll found: the phone's own zoom moved it, so it isn't the person picking this lens.
         let from_phone = self.phone_lens.take().is_some_and(|id| Some(id.as_str()) == cam_id);
-        // The switch has gone to the phone: it hears the framing again, and the old lens's last frames are still held
-        if !from_phone && self.coming.take().is_some() {
-            self.gate.switch_sent(now + SWITCH_S);
-        }
         // Switch originated from our own Auto-zoom Said::Camera: keep zoom_auto and just refresh caps.
         if self.pending_camera.as_ref().is_some_and(|(want, _)| Some(want.as_str()) == cam_id) {
             return self.camera_caps(view, Some(cam), now);
@@ -613,8 +579,7 @@ impl ViewController {
     /// _sync_zoom: split the framing between phone and desktop; the phone only hears about changes.
     fn sync(&mut self, view: &View, now: f64, out: &mut Vec<Said>) {
         let current = self.sent.map_or(1.0, |s| s.ratio);
-        // With a preset's lens still to be switched to, the phone has no share and all the framing is done here
-        let caps = self.caps.clone().filter(|_| self.source.is_some() && self.engaged && self.coming.is_none());
+        let caps = self.caps.clone().filter(|_| self.source.is_some() && self.engaged);
         let (zoom, px, py) = (view.zoom as f64, view.pan_x as f64, view.pan_y as f64);
         let split = split_zoom_tagged(zoom, px, py, caps.as_ref(), current, self.crop_tags);
         let (mut phone, mut desktop) = (split.phone, split.desktop);
@@ -637,7 +602,7 @@ impl ViewController {
         } else if !self.owner.is_empty() && phone.is_some() {
             (phone, desktop) = self.held(view, caps.as_ref(), current, split, now);
         }
-        let preview = (self.preview_crop && self.engaged && self.source.is_some() && self.coming.is_none()).then_some(desktop);
+        let preview = (self.preview_crop && self.engaged && self.source.is_some()).then_some(desktop);
         if preview.is_some() && phone.is_none() {
             phone = Some(PhoneZoom { ratio: 1.0, crop: 1.0, x: 0.5, y: 0.5 });
         }
@@ -679,7 +644,6 @@ impl ViewController {
         }
         // A phone that tags its frames has each one cropped by its tag, against the view as it is now
         self.gate.aim(self.sent.filter(|_| self.crop_tags), with_crop(view, desktop), view);
-        self.gate.asked(with_crop(view, desktop), phone_window(self.sent.as_ref()));
         out.push(self.view_status());
     }
 
@@ -1310,93 +1274,6 @@ mod tests {
     /// The zoom a frame cropped by the phone to `crop` and here by `view` ends up at.
     fn total((view, crop): (View, (f64, f64, f64))) -> f64 {
         view.zoom.max(1.0) as f64 * crop.0
-    }
-
-    /// Two 26 and 51 mm lenses that tag their frames, the one named streaming.
-    fn tagging_pair(current: &str) -> Value {
-        let lens = |id: &str, mm: u32| json!({"id": id, "current": id == current, "facing": "back", "focalMm": mm, "zoomRatioMax": 8.0, "cropZoomMax": 4.0, "freeformCrop": true, "cropTags": true});
-        json!({"cameras": [lens("0", 26), lens("2", 51)]})
-    }
-
-    /// The zoom the frame the phone took at `ms` with `share` is shown at.
-    fn zoom_at(gate: &ViewGate, view: &View, share: &PhoneZoom, ms: u64) -> f64 {
-        let mut frame = tagged(share);
-        frame.capture_ns = Some(ms * 1_000_000);
-        // With nothing to say about this frame, it goes through the steps made from the window's view
-        gate.for_frame_snapshot("p1", &frame, ms as f64 / 1000.0, true).map_or(view.zoom as f64, total)
-    }
-
-    const NEUTRAL: PhoneZoom = PhoneZoom { ratio: 1.0, crop: 1.0, x: 0.5, y: 0.5 };
-
-    #[test]
-    fn a_presets_zoom_waits_for_the_new_lenss_picture() {
-        let (mut vc, mut view) = (ViewController::new(), View::default());
-        vc.stream_start(&view, "p1", 1, 0.0);
-        vc.phone_state(&view, &tagging_pair("0"), 0.0);
-        let gate = vc.gate();
-        assert_eq!(zoom_at(&gate, &view, &NEUTRAL, 1000), 1.0);
-        vc.hold_for_lens(&view, "2");
-        let said = vc.set_view(&mut view, &change(Some(2.0), None, None), 1.0);
-        assert!(sent(&said).is_empty(), "the phone isn't zoomed before it is told to switch: {said:?}");
-        assert_eq!(zoom_at(&gate, &view, &NEUTRAL, 1033), 1.0, "the old lens, before the switch goes");
-        let said = vc.camera_switched(&mut view, &tagging_pair("2")["cameras"][1], 1.04);
-        let share = *sent(&said).last().unwrap();
-        assert_eq!(share.crop, 2.0);
-        assert_eq!(zoom_at(&gate, &view, &NEUTRAL, 1066), 1.0, "the old lens, its last frames on their way");
-        assert_eq!(zoom_at(&gate, &view, &share, 1800), 2.0, "the new lens");
-        assert_eq!(zoom_at(&gate, &view, &NEUTRAL, 1833), 2.0, "the new lens before the phone has zoomed it");
-    }
-
-    #[test]
-    fn a_presets_zoom_from_before_the_stream_waits_for_its_lens() {
-        let (mut vc, mut view) = (ViewController::new(), View::default());
-        vc.hold_for_lens(&view, "2");
-        vc.set_view(&mut view, &change(Some(2.0), None, None), 0.0);
-        let mut said = vc.stream_start(&view, "p1", 1, 0.0);
-        let gate = vc.gate();
-        assert_eq!(zoom_at(&gate, &view, &NEUTRAL, 100), 1.0, "the lens the phone opened with");
-        said.extend(vc.phone_state(&view, &tagging_pair("0"), 0.2));
-        assert!(sent(&said).is_empty(), "{said:?}");
-        assert_eq!(zoom_at(&gate, &view, &NEUTRAL, 300), 1.0);
-        let said = vc.camera_switched(&mut view, &tagging_pair("2")["cameras"][1], 0.31);
-        let share = *sent(&said).last().unwrap();
-        assert_eq!(zoom_at(&gate, &view, &NEUTRAL, 333), 1.0, "still the old lens");
-        // A camera closing can leave its last frame without a tag
-        let mut bare = from_phone(&NEUTRAL);
-        bare.capture_ns = Some(366_000_000);
-        gate.for_frame_snapshot("p1", &bare, 0.366, false);
-        assert_eq!(zoom_at(&gate, &view, &NEUTRAL, 400), 1.0, "the old lens after a frame with no tag");
-        assert_eq!(zoom_at(&gate, &view, &share, 1100), 2.0, "the preset's lens");
-    }
-
-    #[test]
-    fn a_held_view_is_let_go_for_a_lens_that_tags_nothing() {
-        let (mut vc, mut view) = (ViewController::new(), View::default());
-        let mut cams = tagging_pair("0");
-        cams["cameras"][1]["cropTags"] = json!(false);
-        vc.hold_for_lens(&view, "2");
-        vc.set_view(&mut view, &change(Some(2.0), None, None), 0.0);
-        vc.stream_start(&view, "p1", 1, 0.0);
-        vc.phone_state(&view, &cams, 0.2);
-        let gate = vc.gate();
-        assert_eq!(zoom_at(&gate, &view, &NEUTRAL, 300), 1.0);
-        vc.camera_switched(&mut view, &cams["cameras"][1], 0.31);
-        let mut bare = from_phone(&NEUTRAL);
-        bare.capture_ns = Some(1_100_000_000);
-        // The steps still have the held view in them, so the gate has to put the window's back
-        let back = gate.for_frame_snapshot("p1", &bare, 1.1, false).map(total);
-        assert_eq!(back, Some(2.0));
-    }
-
-    #[test]
-    fn a_phone_already_on_the_presets_lens_is_zoomed_at_once() {
-        let (mut vc, mut view) = (ViewController::new(), View::default());
-        vc.hold_for_lens(&view, "0");
-        vc.set_view(&mut view, &change(Some(2.0), None, None), 0.0);
-        vc.stream_start(&view, "p1", 1, 0.0);
-        let said = vc.phone_state(&view, &tagging_pair("0"), 0.2);
-        let share = *sent(&said).last().unwrap();
-        assert_eq!(zoom_at(&vc.gate(), &view, &share, 300), 2.0);
     }
 
     #[test]
