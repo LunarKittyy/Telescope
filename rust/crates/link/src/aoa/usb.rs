@@ -45,6 +45,9 @@ fn is_accessory(d: &DeviceInfo) -> bool {
 }
 
 pub fn locate(serial: &str) -> Found {
+    if !crate::adb::REAL_DEVICES {
+        return Found::Absent;
+    }
     let Ok(devices) = nusb::list_devices().wait() else { return Found::Absent };
     let mut normal = None;
     for d in devices.filter(|d| d.serial_number() == Some(serial)) {
