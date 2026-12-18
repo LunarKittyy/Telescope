@@ -2194,6 +2194,9 @@ msgstr ""
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr ""
 
+msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr ""
 
@@ -3216,6 +3219,12 @@ msgstr ""
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr ""
 
+msgid "Moblin Mobcam"
+msgstr ""
+
+msgid "Moblin Mobcam is removed from the device picker."
+msgstr ""
+
 msgid "Mode"
 msgstr ""
 
@@ -3537,6 +3546,9 @@ msgid "Not loaded - click Load"
 msgstr ""
 
 msgid "Not needed"
+msgstr ""
+
+msgid "Not on macOS yet"
 msgstr ""
 
 msgid "Not on the phone yet"
@@ -5832,6 +5844,9 @@ msgstr ""
 msgid "Stream from the LensLink camera on your phone."
 msgstr ""
 
+msgid "Stream from the Moblin app on an iPhone."
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr ""
 
@@ -6736,6 +6751,9 @@ msgstr ""
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr ""
 
+msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgstr ""
+
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
 msgstr ""
@@ -6822,6 +6840,9 @@ msgid "The picture can wobble for a moment during the switch."
 msgstr ""
 
 msgid "The picture changed. Take the empty room again."
+msgstr ""
+
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
@@ -8783,6 +8804,9 @@ msgid "the phone isn't answering over USB"
 msgstr ""
 
 msgid "the phone plugged in over USB is a different one"
+msgstr ""
+
+msgid "the preview only"
 msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"

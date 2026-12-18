@@ -52,6 +52,8 @@ pub struct Onboarding {
     check: Option<VcamCheck>,
     bus: Option<BusSender>,
     linux: bool,
+    /// This system has no virtual camera at all (macOS): the step says so and doesn't hold the checklist open.
+    no_vcam: bool,
     installers: Option<Installers>,
     /// The driver is installing, and why it last didn't.
     vcam_busy: bool,
@@ -65,13 +67,18 @@ impl Onboarding {
     pub fn new(check: Option<VcamCheck>, bus: Option<BusSender>) -> Onboarding {
         Onboarding {
             phones: 0, vcam_ready: false, vcam_checked: false, streaming: false, streamed: false, source: String::new(),
-            asked: false, check, bus, linux: cfg!(target_os = "linux"), installers: None, vcam_busy: false, vcam_failed: String::new(),
+            asked: false, check, bus, linux: cfg!(target_os = "linux"), no_vcam: false, installers: None, vcam_busy: false, vcam_failed: String::new(),
             app_busy: false, app_note: None,
         }
     }
 
     pub fn with_installers(mut self, installers: Option<Installers>) -> Onboarding {
         self.installers = installers;
+        self
+    }
+
+    pub fn without_virtual_camera(mut self, no_vcam: bool) -> Onboarding {
+        self.no_vcam = no_vcam;
         self
     }
 
@@ -111,7 +118,7 @@ impl Onboarding {
     /// Whether the checklist shows now.
     pub fn needed(&self) -> bool {
         let has_device = self.phones > 0 || !self.source.is_empty();
-        self.asked || !self.streaming && !(has_device && self.vcam_ready && self.streamed)
+        self.asked || !self.streaming && !(has_device && (self.vcam_ready || self.no_vcam) && self.streamed)
     }
 
     /// The four steps as the card shows them.
@@ -127,7 +134,10 @@ impl Onboarding {
             s["tip"] = json!(tip);
             s
         };
-        let vcam = if !self.vcam_checked {
+        let vcam = if self.no_vcam {
+            tipped(step("Virtual camera", tr("Not on macOS yet"), "status_warn", true, String::new(), false),
+                   tr("The picture shows in this window. Other apps can't use it as a camera on macOS yet."))
+        } else if !self.vcam_checked {
             step("Virtual camera", tr("Checking…"), "status_dim", false, String::new(), false)
         } else if self.vcam_ready {
             let tip = if self.linux { tr("Starting a stream may ask for your password to switch on the virtual camera.") } else {
@@ -383,6 +393,17 @@ mod tests {
         assert!(env.step(0)["tip"].as_str().unwrap().contains("RPM Fusion"));
         assert!(env.step(0)["tip"].as_str().unwrap().contains("v4l2loopback-dkms"));
         assert_eq!(env.step(0)["button"], "Check again");
+    }
+
+    #[test]
+    fn without_a_virtual_camera_the_step_says_so_and_the_checklist_can_finish() {
+        let mut env = Env::new();
+        env.o.no_vcam = true;
+        env.o.set_config(&json!({"streamed": true})).unwrap();
+        env.event(Event::PhonesChanged { count: 1 });
+        assert_eq!(env.step(0)["text"], "Not on macOS yet");
+        assert_eq!(env.step(0)["button"], "");
+        assert!(!env.o.needed(), "nothing left to do");
     }
 
     #[test]

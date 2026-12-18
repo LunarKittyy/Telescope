@@ -28,7 +28,16 @@ The MCP server is built (see [5.1](5.1.md#an-mcp-server)). What's left of the id
 
 ### macOS
 
-The desktop is Linux and Windows only. A macOS version is an open question. The virtual camera, capture and hardware decoding would each need a macOS version, and none of it can be trusted without trying it on a Mac. That needs a tester with one, or a free way to run it in CI. It's also a third desktop to test every release on. Big. Nothing gets promised until someone has run it on real hardware.
+A very early alpha, work in progress and untested on real hardware. It isn't supported and there's no download. The desktop builds from source ([how](../development/building.md#macos)), and the `rust-macos.yml` workflow builds, starts and tests it on GitHub's Apple Silicon runner. Decoding (in software or with VideoToolbox), the preview and the effects are in place, but nobody has tried them on a Mac with a phone.
+
+What's left:
+- Trying it on real hardware, which needs a tester with a Mac
+- A virtual camera that other apps can open ([design note](../development/macos-virtual-camera.md))
+- An app bundle, signing, notarisation and a release build
+- A virtual microphone, the tray icon, global shortcuts and opening at sign-in
+- The graphics card's load in the Stats panel
+
+It's also a third desktop to test every release on. Big. Nothing gets promised until someone has run it on real hardware.
 
 ### ARM64
 

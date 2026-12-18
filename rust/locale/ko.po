@@ -2200,6 +2200,9 @@ msgstr "얼굴 기준 노출 측광으로 돌아가요."
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "카메라 1개로 돌아가요. 다른 카메라를 다시 설정하려면 카메라 추가를 사용하세요."
 
+msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "다음 줄로 가요."
 
@@ -3218,6 +3221,12 @@ msgstr "카메라를 반전시키는 앱을 위해 좌우 반전"
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "원하는 언어가 없거나 잘못된 번역을 발견하셨나요?"
 
+msgid "Moblin Mobcam"
+msgstr ""
+
+msgid "Moblin Mobcam is removed from the device picker."
+msgstr ""
+
 msgid "Mode"
 msgstr "모드"
 
@@ -3538,6 +3547,9 @@ msgstr "로드되지 않음 - 로드를 누르세요"
 
 msgid "Not needed"
 msgstr "필요 없음"
+
+msgid "Not on macOS yet"
+msgstr ""
 
 msgid "Not on the phone yet"
 msgstr "아직 휴대폰에 없음"
@@ -5826,6 +5838,9 @@ msgstr "Spout을 통해 화면을 공유하는 이 컴퓨터의 프로그램에�
 msgid "Stream from the LensLink camera on your phone."
 msgstr "휴대폰의 LensLink 카메라에서 스트리밍해요."
 
+msgid "Stream from the Moblin app on an iPhone."
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "이 컴퓨터에 연결된 웹캠과 캡처 카드로 스트리밍해요."
 
@@ -6754,6 +6769,9 @@ msgstr ""
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "휴대폰은 표준 색상의 H.264로 보내야 해요. LensLink에서 HEVC, HDR, Log를 끄세요."
 
+msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgstr ""
+
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
 msgstr "휴대폰이 마이크 요청을 거부했어요(HTTP {code})."
@@ -6846,6 +6864,9 @@ msgstr "전환되는 동안 화면이 잠시 흔들릴 수 있어요."
 
 msgid "The picture changed. Take the empty room again."
 msgstr "화면이 변경되었어요. 빈 방을 다시 촬영해 보세요."
+
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "이 컴퓨터용 다운로드가 제공될 때까지 플러그인을 켤 수 없어요."
@@ -8806,6 +8827,9 @@ msgstr "휴대폰이 USB로 응답하지 않음"
 
 msgid "the phone plugged in over USB is a different one"
 msgstr "USB로 연결된 휴대폰이 다른 기기임"
+
+msgid "the preview only"
+msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"
 msgstr "프로세서도 늦어서 카드와 큰 차이가 없었어요"

@@ -1,6 +1,5 @@
 pub mod discovery;
 mod feed;
-mod h264;
 mod protocol;
 
 use std::net::SocketAddr;

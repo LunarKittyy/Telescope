@@ -2203,6 +2203,9 @@ msgstr "Torna a misurare l'esposizione sul tuo volto."
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Torna a una sola fotocamera. Usa Aggiungi fotocamera per configurare di nuovo le altre."
 
+msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "Va alla riga successiva."
 
@@ -3225,6 +3228,12 @@ msgstr "Specchiala per le app che capovolgono la fotocamera"
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "Manca la tua lingua o hai notato un errore nel testo?"
 
+msgid "Moblin Mobcam"
+msgstr ""
+
+msgid "Moblin Mobcam is removed from the device picker."
+msgstr ""
+
 msgid "Mode"
 msgstr "Modalità"
 
@@ -3547,6 +3556,9 @@ msgstr "Non caricato - fai clic su Carica"
 
 msgid "Not needed"
 msgstr "Non necessario"
+
+msgid "Not on macOS yet"
+msgstr ""
 
 msgid "Not on the phone yet"
 msgstr "Non ancora sul telefono"
@@ -5841,6 +5853,9 @@ msgstr "Trasmetti in streaming da programmi su questo computer che condividono l
 msgid "Stream from the LensLink camera on your phone."
 msgstr "Trasmetti dalla fotocamera LensLink del tuo telefono."
 
+msgid "Stream from the Moblin app on an iPhone."
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Trasmetti in streaming da webcam e schede di acquisizione collegate a questo computer."
 
@@ -6771,6 +6786,9 @@ msgstr ""
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Il telefono deve inviare H.264 a colori standard. Disattiva HEVC, HDR e Log in LensLink."
 
+msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgstr ""
+
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
 msgstr "Il telefono ha rifiutato la richiesta del microfono (HTTP {code})."
@@ -6864,6 +6882,9 @@ msgstr "L'immagine potrebbe oscillare per un istante durante il passaggio."
 
 msgid "The picture changed. Take the empty room again."
 msgstr "L'immagine è cambiata. Cattura di nuovo la stanza vuota."
+
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Il plugin non può essere attivato finché non è disponibile un download per questo computer."
@@ -8825,6 +8846,9 @@ msgstr "il telefono non risponde via USB"
 
 msgid "the phone plugged in over USB is a different one"
 msgstr "il telefono collegato tramite USB è diverso"
+
+msgid "the preview only"
+msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"
 msgstr "anche il processore era in ritardo e non molto più veloce della scheda"
