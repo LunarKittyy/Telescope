@@ -252,6 +252,7 @@
     <string name="notif_channel_streaming_desc">Shown while the camera is streaming to your computer</string>
     <string name="notif_channel_waiting">Waiting for the computer</string>
     <string name="notif_channel_waiting_desc">Shown while Telescope is waiting for a paired computer to start the camera</string>
+    <string name="notif_channel_usb">USB link to the computer</string>
     <string name="notif_streaming_title">Streaming</string>
     <string name="notif_camera_streaming">Camera is streaming</string>
     <string name="notif_streaming_usb">To %1$s over USB</string>
@@ -259,6 +260,7 @@
     <string name="notif_mic_streaming">Microphone is streaming, camera off</string>
     <string name="notif_camera_off">Camera is off</string>
     <string name="notif_waiting">Waiting for your computer</string>
+    <string name="notif_usb_link">Linked to your computer over USB</string>
     <string name="notif_stop_waiting">Stop waiting</string>
     <string name="computer_version_title">Computer connection</string>
     <string name="computer_version_different">%1$s and this phone have different app versions (%2$s and %3$s).</string>

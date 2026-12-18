@@ -103,7 +103,7 @@ pub enum Fault {
     Broken(String),
 }
 
-fn err_text(code: i32) -> String {
+pub(crate) fn err_text(code: i32) -> String {
     let mut buf = [0 as std::ffi::c_char; 128];
     // SAFETY: buf is big enough and av_strerror always terminates it
     unsafe {
@@ -159,6 +159,8 @@ pub struct Codec {
     /// What to fail on purpose, and how many pictures have been good so far.
     pub forced: Option<(Forced, u32)>,
     pictures: u32,
+    /// The colour tags the last picture had, so a change is logged once.
+    tags: Option<yuv::Encoding>,
     /// A picture came out with decode errors FFmpeg covered up (concealment, missing references) since take_damaged last said so.
     damaged: bool,
     /// Tests: each picture's copy off the card, first and then again with the decoder surely done, in nanoseconds.
@@ -294,6 +296,7 @@ impl Codec {
                 card_gives_i420: false,
                 forced: if hw.is_some() { Forced::asked() } else { None },
                 pictures: 0,
+                tags: None,
                 damaged: false,
                 #[cfg(test)]
                 copy_ns: None,
@@ -655,6 +658,14 @@ impl Codec {
         false
     }
 
+    /// Logs the stream's colour tags the first time and whenever they change; two ints compared per picture otherwise.
+    fn note_tags(&mut self, enc: yuv::Encoding) {
+        if self.tags != Some(enc) {
+            self.tags = Some(enc);
+            yuv::note_tags(enc);
+        }
+    }
+
     /// The decoded picture as one packed I420 frame (NV12 from the card is split into U and V), and the pts its packet had.
     unsafe fn take_picture(&mut self) -> Result<(Frame, Option<i64>), Fault> {
         // Read off the decoder's own frame (on a card that's the surface, which the copy to memory leaves be)
@@ -702,6 +713,7 @@ impl Codec {
             || int_of(ptr::addr_of!((*self.frame).color_range).cast()) == ff::AVColorRange::AVCOL_RANGE_JPEG as i32;
         let i420 = if let Some(planes) = planes_of(src, w, h) {
             let enc = yuv::Encoding { matrix, full_range };
+            self.note_tags(enc);
             // Converted where the decoder left it, with no copy first
             if let Some(out) = self.converter.direct(&planes, w, h, enc) {
                 // The decoded picture is held as it is for the BGR, which few streams ask for (copied if it can't be held)
@@ -740,6 +752,7 @@ impl Codec {
             // swscale takes the J formats' full range as it goes; any other format is left as it was
             use ff::AVPixelFormat::*;
             full_range &= ![AV_PIX_FMT_YUVJ422P, AV_PIX_FMT_YUVJ444P, AV_PIX_FMT_YUVJ440P].iter().any(|&j| j as i32 == fmt);
+            self.note_tags(yuv::Encoding { matrix, full_range });
             i420
         };
         let (i420, bgr) = self.converter.standard(i420, w, h, yuv::Encoding { matrix, full_range });

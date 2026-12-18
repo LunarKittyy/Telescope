@@ -581,7 +581,7 @@ fn vhs_on_the_planes_looks_like_vhs_on_rgb() {
     picture.write_to(&mut frame);
     let seen = Rgb::from_frame(&frame).unwrap();
     for t in 0..4 {
-        let (mut by_rgb, mut by_planes) = (Vhs { t, noise: Noise(7) }, Vhs { t, noise: Noise(7) });
+        let (mut by_rgb, mut by_planes) = (Vhs { t, seed: 7 }, Vhs { t, seed: 7 });
         let want = by_rgb.run(&seen);
         let mut planes = frame.clone();
         assert!(by_planes.run_i420(planes.data_mut(), w, h));

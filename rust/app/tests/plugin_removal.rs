@@ -768,3 +768,56 @@ fn lenslink_can_be_removed_while_streaming() {
         remove_lenslink(Some(video));
     }
 }
+
+#[test]
+fn network_stream_listens_only_while_streaming_and_can_be_removed_while_waiting() {
+    use std::net::TcpListener;
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+    use telescope_core::media::NetworkStream;
+    use telescope_shell::worker::{StreamWorker, WorkerEvent};
+
+    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let free = || TcpListener::bind(("0.0.0.0", port)).is_ok();
+    let dir = telescope_core::testing::scratch_dir("network-stream-removal");
+    let w = build(&dir, None);
+    let media: Arc<dyn telescope_core::media::Media> = Arc::new(telescope_media::FfmpegMedia);
+    let plugin = telescope_streams::network::NetworkStreamPlugin::new(media, NetworkStream::RtmpListen { port });
+    w.state.borrow_mut().register(Box::new(plugin)).unwrap();
+    w.process();
+    assert!(w.streams.plugin_sources.borrow().contains_key("network:stream"));
+    assert!(free(), "adding the source opens no port");
+
+    let (waiting_tx, waiting) = mpsc::channel();
+    *w.streams.maker.borrow_mut() = Some(Rc::new(move |setup, slot, events| {
+        let waiting_tx = waiting_tx.clone();
+        let events = Arc::new(move |event| {
+            if matches!(&event, WorkerEvent::Status(_, text) if text.starts_with("Waiting for the app to send RTMP")) {
+                let _ = waiting_tx.send(());
+            }
+            events(event);
+        });
+        Arc::new(StreamWorker::start(setup, Arc::new(telescope_media::FfmpegMedia), Arc::new(OneCamera), slot, events).unwrap())
+    }));
+    w.stream_plugin_source("network:stream");
+    assert!(w.is_streaming());
+    waiting.recv_timeout(Duration::from_secs(5)).expect("the source says it is waiting for the app");
+    let until = Instant::now() + Duration::from_secs(3);
+    while free() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(!free(), "the port is open while the source waits");
+
+    let i = w.state.borrow().index(telescope_streams::network::PLUGIN_NAME).unwrap();
+    w.state.borrow_mut().call(i, |plugin, host| plugin.shutdown(host)).unwrap();
+    w.process();
+    assert!(!w.streams.plugin_sources.borrow().contains_key("network:stream"));
+    assert!(!w.is_streaming());
+    let until = Instant::now() + Duration::from_secs(3);
+    while !free() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(free(), "removal frees the port");
+    w.shut_down();
+    window::forget();
+}
