@@ -1,4 +1,5 @@
 use super::*;
+use std::time::Duration;
 use telescope_core::testing::FakeHost;
 
 fn seen(name: &str, address: &str) -> discovery::Found {
@@ -22,7 +23,7 @@ fn offered(host: &FakeHost) -> SourceKindOffer {
 
 fn found(host: &FakeHost) -> Vec<FoundSource> {
     host.events.iter().rev().find_map(|e| match e {
-        Event::FoundSources { sources } => Some(sources.clone()),
+        Event::FoundKindSources { kind, sources } if kind == KIND => Some(sources.clone()),
         _ => None,
     }).expect("a list")
 }
@@ -36,8 +37,10 @@ fn an_address_adds_a_phone_that_survives_a_restart_and_can_be_removed() {
     plugin.on_event(&mut host, &entered("  192.168.1.20 "));
     assert!(matches!(host.events.last(), Some(Event::SourceAdded { source_id }) if source_id == "lenslink:1"));
     plugin.on_event(&mut host, &entered("192.168.1.21"));
-    let names: Vec<String> = plugin.saved.iter().map(|s| s.name.clone()).collect();
+    let names: Vec<String> = plugin.saved.iter().map(Saved::shown_name).collect();
     assert_eq!(names, ["LensLink Camera", "LensLink Camera (192.168.1.21)"]);
+
+    assert!(plugin.saved.iter().all(|s| s.name.is_empty()), "a generated name is stored as a marker, not in one language");
 
     // The same address again picks the one there
     plugin.on_event(&mut host, &entered("192.168.1.20"));
@@ -57,7 +60,7 @@ fn an_address_adds_a_phone_that_survives_a_restart_and_can_be_removed() {
 #[test]
 fn anything_but_an_address_is_refused() {
     let (mut plugin, mut host) = (LensLinkPlugin::new(None).without_discovery(), FakeHost::new());
-    for text in ["", "my phone", "192.168.1", "0.0.0.0", "224.0.0.1"] {
+    for text in ["", "my phone", "192.168.1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "::ffff:255.255.255.255", "::ffff:0.0.0.0", "fe80::1"] {
         plugin.on_event(&mut host, &entered(text));
         assert!(matches!(host.events.last(), Some(Event::SourceRefused { kind, .. }) if kind == KIND), "{text}");
     }
@@ -78,6 +81,38 @@ fn a_found_phone_is_added_in_one_press_and_followed_to_a_new_address() {
     assert_eq!(offered(&host).sources[0].sub, "iPhone with LensLink \u{b7} 192.168.1.31");
     let source = LensLinkSource::saved(&plugin.saved[0], plugin.seen.clone());
     assert_eq!(source.resolve(&OpenStop::default()).unwrap(), "192.168.1.31:9979".parse().unwrap());
+}
+
+#[test]
+fn an_ipv4_mapped_address_is_kept_as_ipv4() {
+    assert_eq!(typed_address("::ffff:192.168.1.20"), Some("192.168.1.20".parse().unwrap()));
+}
+
+#[test]
+fn a_followed_phone_that_stops_announcing_is_not_looked_for_at_its_old_address() {
+    let (mut plugin, mut host) = (LensLinkPlugin::new(None).without_discovery(), FakeHost::new());
+    announce(&mut plugin, &mut host, &[seen("Test iPhone", "192.168.1.30")]);
+    plugin.on_event(&mut host, &Event::FoundSourceAdded { source_id: "lenslink:Test iPhone".into() });
+    announce(&mut plugin, &mut host, &[]);
+    let source = LensLinkSource::saved(&plugin.saved[0], plugin.seen.clone());
+
+    // It waits for the phone, wherever that turns up
+    let seen_now = plugin.seen.clone();
+    let back = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        *locked(&seen_now) = vec![seen("Test iPhone", "192.168.1.31")];
+    });
+    assert_eq!(source.resolve(&OpenStop::default()).unwrap(), "192.168.1.31:9979".parse().unwrap());
+    back.join().unwrap();
+
+    announce(&mut plugin, &mut host, &[]);
+    let stopped = OpenStop::default();
+    stopped.stop();
+    assert!(source.resolve(&stopped).is_err());
+
+    // Whoever has its old address now is another phone
+    plugin.on_event(&mut host, &entered("192.168.1.30"));
+    assert_eq!(plugin.saved.len(), 2);
 }
 
 #[test]

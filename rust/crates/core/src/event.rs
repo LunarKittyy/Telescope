@@ -232,6 +232,9 @@ events! {
     /// Everything of one kind or another found on the network now that could be added as a source; replaces the last list. Sources shows
     /// them in Found on your network, and FoundSourceAdded comes back when Add is pressed.
     "found_sources" => FoundSources { sources: Vec<FoundSource> },
+    /// What one kind of source (SourceKindOffered) found now; replaces that kind's last list and leaves the others. Their ids start
+    /// with "<kind>:".
+    "found_kind_sources" => FoundKindSources { kind: String, sources: Vec<FoundSource> },
     /// Add was pressed on one of found_sources: whoever found it adds it.
     "found_source_added" => FoundSourceAdded { source_id: String },
     /// A plugin offers a kind of source in Add a source; again whenever its sources change.

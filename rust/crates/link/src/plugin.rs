@@ -194,6 +194,14 @@ impl ConnectionPlugin {
         self.offered(id).map_or_else(|| source_icon(id).to_string(), |(kind, _)| kind.icon.clone())
     }
 
+    /// What's been found, on the Sources tab and on an open kind's step.
+    fn show_found(&mut self, host: &mut dyn Host) {
+        self.refresh_sources(host);
+        if self.add_open {
+            self.render_add(host, true);
+        }
+    }
+
     /// Runs work on a thread of its own and posts what it returns under token.
     fn spawn(&self, token: &'static str, work: impl FnOnce() -> Value + Send + 'static) {
         let poster = self.poster.clone();
@@ -805,8 +813,7 @@ impl ConnectionPlugin {
         put("field-label", text(|k| &k.field_label));
         put("placeholder", text(|k| &k.placeholder));
         put("error", json!(if step.is_some() { self.step_error.as_str() } else { "" }));
-        let prefix = format!("{}:", self.add_kind);
-        put("step-found", json!(if step.is_some() { self.found.iter().filter(|f| f.id.starts_with(&prefix)).map(found_row).collect() } else { Vec::new() }));
+        put("step-found", json!(if step.is_some() { self.found.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect() } else { Vec::new() }));
         let Some(add) = self.add.as_ref().filter(|_| self.add_kind == "phone") else {
             put("kind", json!(step.map_or("", |k| k.id.as_str())));
             put("title", json!(step.map_or_else(|| tr("Add a source"), |k| k.title.clone())));
@@ -1589,6 +1596,11 @@ fn source_icon(id: &str) -> &'static str {
     }
 }
 
+/// Whether a source's or a found one's id is this kind's.
+fn of_kind(id: &str, kind: &str) -> bool {
+    id.strip_prefix(kind).is_some_and(|rest| rest.starts_with(':'))
+}
+
 /// One row of Found on your network, in the Sources tab and on a kind's step.
 fn found_row(f: &FoundSource) -> Value {
     let sub = if f.address.is_empty() { f.kind.clone() } else { format!("{} · {}", f.kind, f.address) };
@@ -1712,11 +1724,15 @@ impl Plugin for ConnectionPlugin {
                 self.refresh_sources(host);
             }
             Event::FoundSources { sources } => {
-                self.found = sources.clone();
-                self.refresh_sources(host);
-                if self.add_open {
-                    self.render_add(host, true);
-                }
+                // A kind's own finds stay: they come and go with FoundKindSources
+                self.found.retain(|f| self.kinds.keys().any(|k| of_kind(&f.id, k)));
+                self.found.extend(sources.iter().cloned());
+                self.show_found(host);
+            }
+            Event::FoundKindSources { kind, sources } => {
+                self.found.retain(|f| !of_kind(&f.id, kind));
+                self.found.extend(sources.iter().filter(|f| of_kind(&f.id, kind)).cloned());
+                self.show_found(host);
             }
             Event::SourceKindOffered { offer } => {
                 self.kinds.insert(offer.id.clone(), offer.clone());
@@ -1728,13 +1744,12 @@ impl Plugin for ConnectionPlugin {
             }
             Event::SourceKindRemoved { kind } => {
                 self.kinds.remove(kind);
+                self.found.retain(|f| !of_kind(&f.id, kind));
                 if self.add_kind == *kind {
                     self.add_kind.clear();
                 }
                 self.refresh_picker(host);
-                if self.add_open {
-                    self.render_add(host, true);
-                }
+                self.show_found(host);
             }
             Event::SourceAdded { source_id } => {
                 if self.add_open {
@@ -2887,6 +2902,22 @@ mod tests {
         assert!(e.host.events.iter().any(|ev| matches!(ev, Event::ForgetSourceRequested { source_id } if source_id == "cam:1")));
         assert_eq!(e.plugin.conn().selected_id, None);
         assert!(e.plugin.get_config().get("added_sources").is_none());
+    }
+
+    #[test]
+    fn one_finders_list_leaves_anothers_alone() {
+        use telescope_core::event::SourceKindOffer;
+        let mut e = env();
+        let found = |id: &str| FoundSource { id: id.into(), name: id.into(), kind: "Camera".into(), address: String::new(), icon: String::new() };
+        let ids = |e: &mut Env| e.props("sources")["found"].as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        e.plugin.on_event(&mut e.host, &Event::SourceKindOffered { offer: SourceKindOffer { id: "cam".into(), ..Default::default() } });
+        e.plugin.on_event(&mut e.host, &Event::FoundSources { sources: vec![found("phone-a")] });
+        e.plugin.on_event(&mut e.host, &Event::FoundKindSources { kind: "cam".into(), sources: vec![found("cam:1")] });
+        assert_eq!(ids(&mut e), ["phone-a", "cam:1"]);
+        e.plugin.on_event(&mut e.host, &Event::FoundSources { sources: vec![found("phone-b")] });
+        assert_eq!(ids(&mut e), ["cam:1", "phone-b"]);
+        e.plugin.on_event(&mut e.host, &Event::SourceKindRemoved { kind: "cam".into() });
+        assert_eq!(ids(&mut e), ["phone-b"]);
     }
 
     #[test]

@@ -1400,6 +1400,7 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
 fn lenslink_setup(page: Page, width: f32, height: f32, pick: bool, call: fn(&std::rc::Rc<telescope_shell::window::Window>)) -> Setup {
     let (mut config, sources) = sources_setup(1, 1);
     config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
+    config["plugin_configs"]["connection"]["phones"][0]["name"] = json!("My phone");
     if pick {
         config["plugin_configs"]["connection"]["selected_phone"] = json!("lenslink:1");
     }
@@ -1409,9 +1410,10 @@ fn lenslink_setup(page: Page, width: f32, height: f32, pick: bool, call: fn(&std
         then: Some(Box::new(move |w| {
             // Next to the LensLink source the plugin offers itself
             let mut all = sources.clone();
-            all.push(telescope_core::event::SourceName { id: "lenslink:1".into(), name: "Desk iPhone".into() });
+            all.extend(w.streams.plugin_sources.borrow().iter().filter(|(id, _)| id.starts_with("lenslink:"))
+                .map(|(id, source)| telescope_core::event::SourceName { id: id.clone(), name: source.lock().unwrap().name() }));
             w.emit(telescope_core::Event::StreamSourcesChanged { sources: all });
-            w.emit(telescope_core::Event::FoundSources { sources: vec![telescope_core::event::FoundSource {
+            w.emit(telescope_core::Event::FoundKindSources { kind: "lenslink".into(), sources: vec![telescope_core::event::FoundSource {
                 id: "lenslink:iPad".into(), name: "iPad".into(), kind: "iPhone with LensLink".into(), address: "192.168.1.30".into(), icon: "video".into() }] });
             if pick {
                 w.emit(telescope_core::Event::SelectSource { source_id: "lenslink:1".into() });

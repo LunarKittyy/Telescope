@@ -23,28 +23,41 @@ pub fn find(open: &OpenStop, wait: Duration, settle: Duration) -> Vec<Found> {
     find_type(SERVICE_TYPE, open, wait, settle)
 }
 
-/// Watches for announcements until `open` is stopped, calling `changed` with every phone there is now whenever that changes.
-pub fn watch(open: &OpenStop, changed: impl FnMut(&[Found])) {
-    watch_type(SERVICE_TYPE, open, changed);
+/// Watches for announcements until dropped, calling `changed` with every phone there is now whenever that changes.
+/// Its thread sleeps until the network says something.
+pub fn watch(changed: impl FnMut(&[Found]) + Send + 'static) -> Option<Watcher> {
+    watch_type(SERVICE_TYPE, changed)
 }
 
-fn watch_type(service_type: &str, open: &OpenStop, mut changed: impl FnMut(&[Found])) {
-    let Ok(daemon) = ServiceDaemon::new() else { return };
-    let Ok(events) = daemon.browse(service_type) else { return };
-    let mut phones: BTreeMap<String, Found> = BTreeMap::new();
-    while !open.stopped() {
-        let moved = match events.recv_timeout(POLL) {
-            Ok(ServiceEvent::ServiceResolved(info)) => announced(info.get_fullname(), service_type, info.get_addresses_v4())
-                .is_some_and(|phone| phones.insert(info.get_fullname().to_string(), phone.clone()).as_ref() != Some(&phone)),
-            Ok(ServiceEvent::ServiceRemoved(_, fullname)) => phones.remove(&fullname).is_some(),
-            Ok(_) | Err(RecvTimeoutError::Timeout) => false,
-            Err(RecvTimeoutError::Disconnected) => break,
-        };
-        if moved {
-            changed(&phones.values().cloned().collect::<Vec<_>>());
-        }
+pub struct Watcher {
+    daemon: ServiceDaemon,
+}
+
+impl Drop for Watcher {
+    fn drop(&mut self) {
+        // Ends the browse's channel, which wakes the thread for the last time
+        let _ = self.daemon.shutdown();
     }
-    let _ = daemon.shutdown();
+}
+
+fn watch_type(service_type: &'static str, mut changed: impl FnMut(&[Found]) + Send + 'static) -> Option<Watcher> {
+    let daemon = ServiceDaemon::new().ok()?;
+    let events = daemon.browse(service_type).ok()?;
+    std::thread::spawn(move || {
+        let mut phones: BTreeMap<String, Found> = BTreeMap::new();
+        while let Ok(event) = events.recv() {
+            let moved = match event {
+                ServiceEvent::ServiceResolved(info) => announced(info.get_fullname(), service_type, info.get_addresses_v4())
+                    .is_some_and(|phone| phones.insert(info.get_fullname().to_string(), phone.clone()).as_ref() != Some(&phone)),
+                ServiceEvent::ServiceRemoved(_, fullname) => phones.remove(&fullname).is_some(),
+                _ => false,
+            };
+            if moved {
+                changed(&phones.values().cloned().collect::<Vec<_>>());
+            }
+        }
+    });
+    Some(Watcher { daemon })
 }
 
 /// The phone behind one announcement: its instance name and the address most likely to be reachable, if it has one.
@@ -98,6 +111,17 @@ mod tests {
     fn an_announcement_without_a_usable_address_is_left_out() {
         assert_eq!(announced("a._lenslink._tcp.local.", SERVICE_TYPE, []), None);
         assert_eq!(announced("a._lenslink._tcp.local.", SERVICE_TYPE, [Ipv4Addr::LOCALHOST, Ipv4Addr::UNSPECIFIED]), None);
+    }
+
+    #[test]
+    fn dropping_the_watcher_ends_its_thread() {
+        let (alive, ended) = std::sync::mpsc::channel::<()>();
+        let Some(watcher) = watch(move |_| {
+            let _ = &alive;
+        }) else { return };
+        drop(watcher);
+        // The thread holds the callback, so its sender goes when the thread does
+        assert_eq!(ended.recv_timeout(Duration::from_secs(5)), Err(std::sync::mpsc::RecvTimeoutError::Disconnected));
     }
 
     #[test]

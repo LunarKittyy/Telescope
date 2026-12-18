@@ -760,6 +760,24 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
 }
 
 #[test]
+fn an_added_iphone_is_still_a_source_after_a_restart() {
+    let dir = telescope_core::testing::scratch_dir("lenslink-restart");
+    let has_it = |w: &Window| w.streams.plugin_sources.borrow().contains_key("lenslink:1");
+    let w = build(&dir, None);
+    w.emit(telescope_core::Event::SourceAddressEntered { kind: "lenslink".into(), address: "192.168.1.20".into() });
+    w.process();
+    assert!(has_it(&w));
+    assert!(w.state.borrow_mut().save_now());
+    w.shut_down();
+    window::forget();
+
+    let again = build(&dir, None);
+    assert!(has_it(&again));
+    again.shut_down();
+    window::forget();
+}
+
+#[test]
 fn lenslink_can_be_removed_while_connecting() {
     remove_lenslink(None);
 }

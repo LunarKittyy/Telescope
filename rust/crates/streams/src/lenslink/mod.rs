@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use telescope_core::event::{Event, FoundSource, KindSource, SourceKindOffer};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
@@ -34,17 +34,34 @@ pub enum Target {
 /// How long a connection looks for an announcement, and how long it waits for more phones after the first.
 const FIND_TIME: Duration = Duration::from_secs(5);
 const FIND_MORE_TIME: Duration = Duration::from_millis(500);
+/// How often a connection looks again for an added phone that isn't announcing itself yet.
+const SEEN_POLL: Duration = Duration::from_millis(100);
 
 /// A phone added as a source, as the settings file keeps it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct Saved {
     id: String,
+    /// "" for a typed one's generated name, which is put in the person's language where it's shown.
+    #[serde(default)]
     name: String,
+    /// The generated name carries the address, to tell it from the first.
+    #[serde(default)]
+    numbered: bool,
     /// The last address it was at.
     address: IpAddr,
     /// The name it announces itself by, so a new address is followed; "" when the address was typed.
     #[serde(default)]
     announced: String,
+}
+
+impl Saved {
+    fn shown_name(&self) -> String {
+        match (self.name.is_empty(), self.numbered) {
+            (false, _) => self.name.clone(),
+            (true, false) => tr("LensLink Camera"),
+            (true, true) => format!("{} ({})", tr("LensLink Camera"), self.address),
+        }
+    }
 }
 
 /// The phones announcing themselves now, shared with the sources.
@@ -59,7 +76,7 @@ pub struct LensLinkPlugin {
     saved: Vec<Saved>,
     seen: Seen,
     /// Stops the thread watching for announcements.
-    watching: Option<OpenStop>,
+    watching: Option<discovery::Watcher>,
     discover: bool,
 }
 
@@ -126,12 +143,22 @@ impl LensLinkPlugin {
         let names: Vec<String> = self.saved.iter().map(|s| s.announced.clone()).chain(locked(&self.seen).iter().map(|f| f.name.clone())).filter(|n| !n.is_empty()).collect();
         telescope_core::redact::set_hidden("lenslink", &names);
         host.emit(Event::SourceKindOffered { offer: self.offer() });
-        host.emit(Event::FoundSources { sources: self.found() });
+        host.emit(Event::FoundKindSources { kind: KIND.into(), sources: self.found() });
     }
 
-    fn add(&mut self, host: &mut dyn Host, name: String, address: IpAddr, announced: String) {
+    /// Offers every source there is; one offered before carries on.
+    fn register(&self, host: &mut dyn Host) {
+        if let Some(target) = self.dev {
+            host.add_stream_source(Arc::new(LensLinkSource::with_target(target)));
+        }
+        for saved in &self.saved {
+            host.add_stream_source(self.source(saved));
+        }
+    }
+
+    fn add(&mut self, host: &mut dyn Host, mut saved: Saved) {
         let next = 1 + self.saved.iter().filter_map(|s| s.id.rsplit(':').next()?.parse::<u32>().ok()).max().unwrap_or(0);
-        let saved = Saved { id: format!("{KIND}:{next}"), name, address, announced };
+        saved.id = format!("{KIND}:{next}");
         host.add_stream_source(self.source(&saved));
         let source_id = saved.id.clone();
         self.saved.push(saved);
@@ -141,22 +168,23 @@ impl LensLinkPlugin {
     }
 
     fn add_typed(&mut self, host: &mut dyn Host, text: &str) {
-        let Some(address) = text.trim().parse::<IpAddr>().ok().filter(|a| !a.is_unspecified() && !a.is_multicast()) else {
+        let Some(address) = typed_address(text) else {
             let text = tr("Enter the iPhone's IP address, like 192.168.1.20.");
             return host.emit(Event::SourceRefused { kind: KIND.into(), text });
         };
-        if let Some(there) = self.saved.iter().find(|s| self.address_of(s) == address) {
+        // A followed phone that isn't announcing has no address of its own now: its old one may be another phone's
+        let at = |s: &Saved| s.announced.is_empty() && s.address == address || locked(&self.seen).iter().any(|f| f.name == s.announced && address == f.address);
+        if let Some(there) = self.saved.iter().find(|s| at(s)) {
             return host.emit(Event::SourceAdded { source_id: there.id.clone() });
         }
-        let base = tr("LensLink Camera");
-        let name = if self.saved.iter().any(|s| s.name == base) { format!("{base} ({address})") } else { base };
-        self.add(host, name, address, String::new());
+        let numbered = self.saved.iter().any(|s| s.name.is_empty());
+        self.add(host, Saved { id: String::new(), name: String::new(), numbered, address, announced: String::new() });
     }
 
     fn add_found(&mut self, host: &mut dyn Host, source_id: &str) {
         let found = source_id.strip_prefix("lenslink:").and_then(|name| locked(&self.seen).iter().find(|f| f.name == name).cloned());
         if let Some(found) = found {
-            self.add(host, found.name.clone(), found.address.into(), found.name);
+            self.add(host, Saved { id: String::new(), name: found.name.clone(), numbered: false, address: found.address.into(), announced: found.name });
         }
     }
 
@@ -176,10 +204,19 @@ impl LensLinkPlugin {
 
     fn start_watching(&mut self, host: &mut dyn Host) {
         let Some(poster) = host.poster().filter(|_| self.discover) else { return };
-        let stop = OpenStop::default();
-        self.watching = Some(stop.clone());
-        std::thread::spawn(move || discovery::watch(&stop, |found| poster.post(P_FOUND, json!(found))));
+        self.watching = discovery::watch(move |found| poster.post(P_FOUND, json!(found)));
     }
+}
+
+/// An address someone typed, if a phone can be at it.
+fn typed_address(text: &str) -> Option<IpAddr> {
+    let address = text.trim().parse::<IpAddr>().ok()?.to_canonical();
+    let unusable = address.is_unspecified() || address.is_multicast() || match address {
+        IpAddr::V4(a) => a.is_broadcast(),
+        // Without the interface's number there's no reaching it
+        IpAddr::V6(a) => a.is_unicast_link_local(),
+    };
+    (!unusable).then_some(address)
 }
 
 fn current_address(last: IpAddr, announced: &str, seen: &[discovery::Found]) -> IpAddr {
@@ -211,17 +248,14 @@ impl Plugin for LensLinkPlugin {
     }
 
     fn setup(&mut self, host: &mut dyn Host) {
-        if let Some(target) = self.dev {
-            host.add_stream_source(Arc::new(LensLinkSource::with_target(target)));
-        }
-        for saved in &self.saved {
-            host.add_stream_source(self.source(saved));
-        }
+        self.register(host);
         self.announce(host);
         self.start_watching(host);
     }
 
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
+        // The saved phones: setup() runs before the settings are loaded
+        self.register(host);
         self.announce(host);
     }
 
@@ -241,9 +275,7 @@ impl Plugin for LensLinkPlugin {
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
-        if let Some(stop) = self.watching.take() {
-            stop.stop();
-        }
+        self.watching = None;
         if self.dev.is_some() {
             host.remove_stream_source(DEV_SOURCE_ID);
         }
@@ -251,14 +283,13 @@ impl Plugin for LensLinkPlugin {
             host.remove_stream_source(&saved.id);
         }
         host.emit(Event::SourceKindRemoved { kind: KIND.into() });
-        host.emit(Event::FoundSources { sources: Vec::new() });
     }
 }
 
 struct LensLinkSource {
     id: String,
-    /// None: LensLink Camera, translated when asked for.
-    name: Option<String>,
+    /// The added phone; None for the dev launcher's.
+    name: Option<Saved>,
     target: Target,
     /// The name an added phone announces itself by, and who is announcing now.
     announced: String,
@@ -288,13 +319,28 @@ impl LensLinkSource {
 
     fn saved(saved: &Saved, seen: Seen) -> Self {
         let target = Target::Address(SocketAddr::new(saved.address, PORT));
-        Self { id: saved.id.clone(), name: Some(saved.name.clone()), announced: saved.announced.clone(), seen, ..Self::with_target(target) }
+        Self { id: saved.id.clone(), name: Some(saved.clone()), announced: saved.announced.clone(), seen, ..Self::with_target(target) }
+    }
+
+    /// Where the followed phone announces itself now. Its old address is never tried: it may be another phone's by now.
+    fn wait_for_announcement(&self, open: &OpenStop) -> Result<IpAddr, String> {
+        let deadline = Instant::now() + FIND_TIME;
+        while !open.stopped() {
+            if let Some(found) = locked(&self.seen).iter().find(|f| f.name == self.announced) {
+                return Ok(found.address.into());
+            }
+            if Instant::now() >= deadline {
+                return Err("LensLink: the phone isn't announcing itself on the network".into());
+            }
+            std::thread::sleep(SEEN_POLL);
+        }
+        Err("LensLink: stopped".into())
     }
 
     /// The phone to connect to, looked for on the network when the target says so.
     fn resolve(&self, open: &OpenStop) -> Result<SocketAddr, String> {
         if let Target::Address(last) = self.target {
-            let address = SocketAddr::new(current_address(last.ip(), &self.announced, &locked(&self.seen)), last.port());
+            let address = SocketAddr::new(if self.announced.is_empty() { last.ip() } else { self.wait_for_announcement(open)? }, last.port());
             *locked(&self.address) = Some(address);
             return Ok(address);
         }
@@ -318,7 +364,7 @@ impl StreamSource for LensLinkSource {
     }
 
     fn name(&self) -> String {
-        self.name.clone().unwrap_or_else(|| tr("LensLink Camera"))
+        self.name.as_ref().map_or_else(|| tr("LensLink Camera"), Saved::shown_name)
     }
 
     fn url(&self) -> String {
