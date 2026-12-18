@@ -661,49 +661,53 @@ fn stereo(ms: usize) -> Vec<u8> {
     STEREO.iter().copied().cycle().take(ms * 192).collect()
 }
 
-/// A listener with `ms` of audio waiting, pushed in one go.
-fn holding(mic: &Arc<mic::Mic>, ms: usize) -> (Box<dyn telescope_core::audio::AudioFeed>, mic::Connection) {
-    let (mut audio, video) = listening(mic);
-    // Whatever listening() left over goes first
-    while mic.queued() != 0 {
-        audio.read().unwrap();
-    }
-    video.push(&stereo(ms));
-    (audio, video)
+/// A new listener that starts with `ms` of audio waiting, pushed in one go, and the moment before it started.
+fn holding(mic: &Arc<mic::Mic>, ms: usize) -> (Box<dyn telescope_core::audio::AudioFeed>, mic::Connection, Instant) {
+    let (video, pushed_to) = (mic.connection(), mic.clone());
+    let pushing = thread::spawn(move || {
+        while !pushed_to.listened() {
+            thread::sleep(Duration::from_millis(1));
+        }
+        video.push(&stereo(ms));
+        video
+    });
+    let before = Instant::now();
+    let audio = listen(mic).unwrap();
+    (audio, pushing.join().unwrap(), before)
 }
 
 #[test]
 fn a_large_packet_is_handed_on_in_small_pieces_at_playing_speed() {
-    let mic = Arc::new(mic::Mic::with_silence(false, SOON));
-    let (mut audio, _video) = holding(&mic, 200);
-    let started = Instant::now();
+    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
+    let (mut audio, _video, before) = holding(&mic, 200);
     for _ in 0..20 {
         assert_eq!(audio.read().unwrap().data.len(), 960);
     }
-    let took = started.elapsed();
-    assert!(took >= Duration::from_millis(180), "{took:?}");
+    // The last piece isn't due until 19 of 9.8 ms after the first, however busy the computer is
+    let took = before.elapsed();
+    assert!(took >= Duration::from_millis(186), "{took:?}");
 }
 
 #[test]
 fn a_late_reader_doesnt_slow_the_pace() {
-    let mic = Arc::new(mic::Mic::with_silence(false, SOON));
-    let (mut audio, _video) = holding(&mic, 290);
+    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
+    let (mut audio, _video, _) = holding(&mic, 290);
+    audio.read().unwrap();
+    // Past the time of the next 19 pieces
+    thread::sleep(Duration::from_millis(220));
     let started = Instant::now();
-    for piece in 0..29 {
+    for _ in 0..19 {
         audio.read().unwrap();
-        if piece % 6 == 5 {
-            thread::sleep(Duration::from_millis(40));
-        }
     }
-    // 284 ms of pacing with the four late wake-ups caught up on, about 400 ms if each one pushed back what follows
+    // They're all overdue. Paced from when the late read came, they'd take 176 ms or more
     let took = started.elapsed();
-    assert!(took < Duration::from_millis(350), "{took:?}");
+    assert!(took < Duration::from_millis(150), "{took:?}");
 }
 
 #[test]
 fn a_worker_that_fell_behind_gets_the_backlog_at_once_and_only_the_newest_of_it() {
-    let mic = Arc::new(mic::Mic::with_silence(false, SOON));
-    let (mut audio, _video) = holding(&mic, 2000);
+    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
+    let (mut audio, _video, _) = holding(&mic, 2000);
     assert_eq!(mic.queued(), 600 * 96);
     let started = Instant::now();
     for _ in 0..30 {

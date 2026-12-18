@@ -155,6 +155,11 @@ impl Mic {
     }
 
     #[cfg(test)]
+    pub(super) fn listened(&self) -> bool {
+        self.listener().is_some()
+    }
+
+    #[cfg(test)]
     pub(super) fn queued(&self) -> usize {
         self.listener().as_ref().map_or(0, |listener| listener.queue().mono.len())
     }

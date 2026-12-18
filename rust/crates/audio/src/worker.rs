@@ -396,6 +396,7 @@ fn write_once(s: &Shared, open_sink: &OpenSink, shaper: &mut Shaper, recovering:
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::jitter::{MAX_MS, WIFI_TARGET_MS};
     use crate::shape::tests::{bytes, chunk};
     use std::collections::VecDeque;
 
@@ -578,16 +579,14 @@ pub(crate) mod tests {
 
     #[test]
     fn a_source_that_reconnected_doesnt_count_its_gap_as_late_audio() {
-        /// 10 ms at a time, with 300 ms of nothing before the 20th, which it may own up to as a new run.
-        struct Gap(u32, bool, bool, Arc<AtomicBool>);
+        /// 10 ms at a time on a clock of its own, with 300 ms before the 20th, which it may own up to as a new run.
+        struct Gap(u32, bool, bool, Arc<AtomicU64>);
         impl AudioFeed for Gap {
             fn read(&mut self) -> Result<AudioPacket, FeedEnd> {
+                std::thread::sleep(Duration::from_millis(1));
                 self.0 += 1;
-                std::thread::sleep(Duration::from_millis(if self.0 == 20 { 300 } else { 10 }));
+                self.3.fetch_add(if self.0 == 20 { 300 } else { 10 }, Ordering::SeqCst);
                 self.2 = self.1 && self.0 == 20;
-                if self.0 == 30 {
-                    self.3.store(true, Ordering::SeqCst);
-                }
                 Ok(AudioPacket { data: bytes(&vec![1; 480]), time_ns: 0 })
             }
 
@@ -596,19 +595,21 @@ pub(crate) mod tests {
             }
         }
         let target = |says_so: bool| {
-            let done = Arc::new(AtomicBool::new(false));
-            let d2 = done.clone();
+            let now_ms = Arc::new(AtomicU64::new(1000));
+            let (fed, read) = (now_ms.clone(), now_ms.clone());
             let (mut w, _) = worker("lenslink://wifi/audio", Arc::new(move |_| {
-                Ok(Box::new(Gap(0, says_so, false, d2.clone())) as Box<dyn AudioFeed>)
+                Ok(Box::new(Gap(0, says_so, false, fed.clone())) as Box<dyn AudioFeed>)
             }), sink_opener(&Sink::default()));
+            let clock = Box::new(move || read.load(Ordering::SeqCst) as f64 / 1000.0);
+            *w.shared.buffer.lock().unwrap() = JitterBuffer::new(WIFI_TARGET_MS, MAX_MS, clock, true);
             w.start();
-            assert!(until(|| done.load(Ordering::SeqCst), 5.0));
+            // Well past the gap on the feed's clock, which starts at 1 s
+            assert!(until(|| now_ms.load(Ordering::SeqCst) > 1700, 10.0));
             let target = w.shared.buffer.lock().unwrap().target_ms();
             w.stop();
             target
         };
-        let (told, untold) = (target(true), target(false));
-        assert!(told < 90 && untold > 100, "{told} ms against {untold} ms");
+        assert_eq!((target(true), target(false)), (40, 120));
     }
 
     #[test]
