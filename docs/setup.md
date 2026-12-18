@@ -76,7 +76,7 @@ Without the rule Telescope uses adb as before. The rule is one line in `/etc/ude
 SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d0[0145]", TAG+="uaccess"
 ```
 
-The first time, the phone shows "Open Telescope to handle Telescope USB link?". Tick **Always open** to skip that next time. Quitting Telescope returns the phone to its normal USB mode.
+The first time, the phone shows "Open Telescope to handle Telescope USB link?". Tick **Always open** to skip that next time. The phone shows a quiet notification while the link is up. Quitting Telescope returns the phone to its normal USB mode.
 
 ### OBS as a Flatpak
 
