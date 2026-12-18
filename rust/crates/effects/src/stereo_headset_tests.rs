@@ -3,6 +3,7 @@
 use super::*;
 use std::io::Write;
 use std::process::Command;
+use std::sync::atomic::AtomicBool;
 use std::sync::mpsc;
 use telescope_core::frame::{PixelFormat, StreamFrame};
 use zune_core::bytestream::ZCursor;
@@ -494,26 +495,35 @@ fn a_new_link_disconnects_the_headsets_on_the_old_one() {
 fn the_link_and_its_generation_are_taken_together_while_links_change() {
     let feed = Arc::new(Feed::new("token-0000000000000000000"));
     feed.open();
+    let got_in = Arc::new(AtomicBool::new(false));
     let rotating = {
-        let feed = feed.clone();
+        let (feed, got_in) = (feed.clone(), got_in.clone());
         std::thread::spawn(move || {
-            for n in 1..=2000u64 {
+            // goes on until a headset got in, with a top so it always ends
+            for n in 1..=1_000_000u64 {
                 feed.set_token(&format!("token-{n:019}"));
+                if n >= 2000 && got_in.load(Ordering::SeqCst) {
+                    break;
+                }
             }
         })
     };
-    let mut admitted = 0;
-    while !rotating.is_finished() {
+    loop {
+        // read before the try: once the links have stopped changing, the try can't lose
+        let last = rotating.is_finished();
         let token = feed.lock().token.clone();
         if let Some(slot) = feed.admit(&token) {
-            admitted += 1;
+            got_in.store(true, Ordering::SeqCst);
             // link number n is the nth one made, so the generation a headset holds is its own link's number whatever rotated meanwhile
             let n: u64 = token[6..].parse().unwrap();
             assert_eq!(slot.generation, n);
         }
+        if last {
+            break;
+        }
     }
     rotating.join().unwrap();
-    assert!(admitted > 0);
+    assert!(got_in.load(Ordering::SeqCst));
     // exactly: the token passed in is the one the generation belongs to
     feed.set_token("token-fixed-link-123456");
     let slot = feed.admit("token-fixed-link-123456").expect("a place");

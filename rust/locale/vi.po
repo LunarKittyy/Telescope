@@ -348,7 +348,7 @@ msgstr ""
 msgid "Android through scrcpy"
 msgstr ""
 
-msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgid "Android through scrcpy isn't in the source picker and its card is gone too."
 msgstr ""
 
 msgid "Android through scrcpy sends the picture without sound."
@@ -2830,7 +2830,7 @@ msgstr "Chuyển ống kính"
 msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
-msgid "LensLink is removed from Add a source and its phones from the source picker."
+msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
@@ -3280,7 +3280,7 @@ msgstr "Chưa có ngôn ngữ của bạn, hoặc bạn phát hiện bản dịc
 msgid "Moblin Mobcam"
 msgstr ""
 
-msgid "Moblin Mobcam is removed from the device picker."
+msgid "Moblin Mobcam is removed from the source picker."
 msgstr ""
 
 msgid "Mode"
@@ -3402,7 +3402,7 @@ msgstr "Không dò được hiện diện"
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the device picker."
+msgid "Network stream is removed from the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -7331,7 +7331,7 @@ msgstr "Ống kính này chỉ chụp được một ảnh mỗi lần"
 msgid "This mode sets its own exposure"
 msgstr "Chế độ này tự đặt độ phơi sáng"
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 msgstr ""
 
 #, python-brace-format
@@ -8175,8 +8175,8 @@ msgstr "Quét xóa"
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "Khi đã tắt Màn hình chờ trong Tiện ích bổ sung, toàn bộ hình ảnh sẽ được làm mờ thay thế."
 
-msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
-msgstr "Nếu không có Thu hình Spout, các nguồn gửi sẽ không có trong bộ chọn thiết bị và thẻ Thu hình Spout cũng biến mất."
+msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+msgstr ""
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr "Nếu thiếu tiện ích bổ sung Gửi Spout, thẻ Gửi Spout sẽ biến mất và không có hình ảnh nào được chia sẻ."
@@ -8274,8 +8274,8 @@ msgstr "Nếu không có tiện ích bổ sung Biến đổi, sẽ không có th
 msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
 msgstr "Nếu không có tiện ích bổ sung Màn hình chờ, mục Màn hình chờ sẽ không có trong Cài đặt và giữa các lần truyền phát, các ứng dụng có thể thấy hình ảnh màu đen hoặc không thấy gì cả."
 
-msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
-msgstr "Nếu không có tiện ích bổ sung Webcam, webcam sẽ không có trong bộ chọn thiết bị và thẻ Webcam cũng biến mất."
+msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
+msgstr ""
 
 msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
 msgstr "Nếu không có tiện ích bổ sung, những gì tiện ích thêm vào Telescope sẽ biến mất. Cài đặt của tiện ích được lưu lại cho khi bạn bật lại."
@@ -11649,6 +11649,9 @@ msgstr "∞"
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "Khi mic điện thoại đang bật, chỉ có camera bị tắt."
 
+#~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
+#~ msgstr "Nếu không có Thu hình Spout, các nguồn gửi sẽ không có trong bộ chọn thiết bị và thẻ Thu hình Spout cũng biến mất."
+
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "Nếu tắt, các ứng dụng AI sẽ không thể kết nối tới Telescope."
 
@@ -11747,6 +11750,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Nếu tắt, bất cứ thứ gì tiện ích đã thêm vào Telescope sẽ biến mất. Cài đặt của tiện ích vẫn được lưu cho lần sau khi bạn bật lại."
+
+#~ msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
+#~ msgstr "Nếu không có tiện ích bổ sung Webcam, webcam sẽ không có trong bộ chọn thiết bị và thẻ Webcam cũng biến mất."
 
 #~ msgid "Works on an iPhone or anything else with a browser and there's nothing to install."
 #~ msgstr "Hoạt động trên iPhone hoặc bất kỳ thiết bị nào có trình duyệt và không cần cài đặt gì."

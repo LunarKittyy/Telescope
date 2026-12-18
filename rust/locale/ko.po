@@ -348,7 +348,7 @@ msgstr ""
 msgid "Android through scrcpy"
 msgstr ""
 
-msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgid "Android through scrcpy isn't in the source picker and its card is gone too."
 msgstr ""
 
 msgid "Android through scrcpy sends the picture without sound."
@@ -2830,7 +2830,7 @@ msgstr "렌즈 전환"
 msgid "LensLink Camera"
 msgstr "LensLink 카메라"
 
-msgid "LensLink is removed from Add a source and its phones from the source picker."
+msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
@@ -3280,7 +3280,7 @@ msgstr "원하는 언어가 없거나 잘못된 번역을 발견하셨나요?"
 msgid "Moblin Mobcam"
 msgstr ""
 
-msgid "Moblin Mobcam is removed from the device picker."
+msgid "Moblin Mobcam is removed from the source picker."
 msgstr ""
 
 msgid "Mode"
@@ -3402,7 +3402,7 @@ msgstr "네트워크 연결 확인 불가"
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the device picker."
+msgid "Network stream is removed from the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -7331,7 +7331,7 @@ msgstr "이 렌즈는 한 번에 한 장만 찍어요"
 msgid "This mode sets its own exposure"
 msgstr "이 모드는 자체적으로 노출을 설정해요"
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 msgstr ""
 
 #, python-brace-format
@@ -8175,8 +8175,8 @@ msgstr "와이프"
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "플러그인에서 대기 화면이 꺼져 있으면 대신 전체 화면이 흐려져요."
 
-msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
-msgstr "Spout 캡처가 없으면 장치 선택기에 센더가 표시되지 않고 Spout 캡처 카드도 사라져요."
+msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+msgstr ""
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr "Spout 보내기가 없으면 Spout 보내기 카드가 사라지고 화면은 공유되지 않아요."
@@ -8274,8 +8274,8 @@ msgstr "화면 변형 플러그인이 없으면 화면 변형 카드가 표시�
 msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
 msgstr "대기 화면 플러그인이 없으면 설정에 대기 화면이 표시되지 않으며, 스트림 사이에 앱에 검은 화면이 보이거나 아무것도 보이지 않을 수 있어요."
 
-msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
-msgstr "웹캠 플러그인이 없으면 장치 선택기에 웹캠이 표시되지 않고 웹캠 카드도 사라져요."
+msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
+msgstr ""
 
 msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
 msgstr "플러그인이 없으면 Telescope에 추가된 기능이 사라져요. 플러그인 설정은 나중에 다시 켤 때를 위해 저장돼요."
@@ -11649,6 +11649,9 @@ msgstr "∞"
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "휴대폰 마이크가 켜져 있으면 카메라만 꺼져요."
 
+#~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
+#~ msgstr "Spout 캡처가 없으면 장치 선택기에 센더가 표시되지 않고 Spout 캡처 카드도 사라져요."
+
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "끄면 AI 앱이 Telescope에 연결할 수 없어요."
 
@@ -11747,6 +11750,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "플러그인을 끄면 Telescope에 추가된 기능이 사라져요. 설정은 다시 켤 때를 위해 그대로 저장돼요."
+
+#~ msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
+#~ msgstr "웹캠 플러그인이 없으면 장치 선택기에 웹캠이 표시되지 않고 웹캠 카드도 사라져요."
 
 #~ msgid "Works on an iPhone or anything else with a browser and there's nothing to install."
 #~ msgstr "iPhone이나 브라우저가 있는 모든 기기에서 작동하며 따로 설치할 필요가 없어요."

@@ -1,7 +1,7 @@
 //! The Spout capture plugin: stream from the Spout senders on this computer (games, OBS, VTuber and 3D programs share their picture
 //! that way).
 //!
-//! Each sender is a StreamSource of its own, listed in the device picker by its name while it's there, and streams like a webcam does. One
+//! Each sender is a StreamSource of its own, listed in the source picker by its name while it's there, and streams like a webcam does. One
 //! that goes away while it streams keeps its place, apps see the wait screen and the stream carries on when it's back; one that isn't
 //! streaming just leaves the picker. What reads the senders is a `Backend` (Windows reads Spout's shared textures itself), so this part
 //! knows nothing of the system. The card shows while a sender is picked and holds its frame rate, kept per sender.
@@ -617,7 +617,7 @@ impl Plugin for SpoutPlugin {
             name: NAME.into(),
             title: n_("Spout capture").into(),
             about: n_("Stream from games, OBS and other programs on this computer that share their picture through Spout.").into(),
-            when_off: n_("Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too.").into(),
+            when_off: n_("Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too.").into(),
             optional: true,
             lab: true,
             category: "streaming".into(),
