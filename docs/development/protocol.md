@@ -1,7 +1,7 @@
 <!-- covers: android/app/src/main/kotlin/com/telescope/Protocol.kt android/app/src/main/kotlin/com/telescope/HttpWire.kt android/app/src/main/kotlin/com/telescope/SessionEndpoint.kt android/app/src/main/kotlin/com/telescope/SessionServer.kt android/app/src/main/kotlin/com/telescope/AccessorySession.kt rust/crates/link/src/aoa android/app/src/main/kotlin/com/telescope/UdpVideo.kt android/app/src/main/kotlin/com/telescope/SensorStream.kt android/app/src/main/kotlin/com/telescope/StillJobs.kt android/app/src/main/kotlin/com/telescope/Pairing.kt rust/crates/link/src/phone_client.rs rust/crates/link/src/pairing.rs rust/crates/link/src/udp.rs rust/crates/link/src/stills.rs rust/crates/link/src/sensors.rs rust/crates/link/src/session_client.rs rust/crates/link/src/browser rust/crates/link/web; checked: c2558d614 -->
 # Control API reference
 
-Server is on the phone at port 8080 for `/v1/video`, `/v1/video.h264`, `/v1/video.udp`, `/v1/audio`, `/v1/sensors`, `/v1/state`, `/v1/changes` and `/v1/control` (all only exist while actively streaming); a separate responder on port 7480 serves `/v1/hello`, `/v1/ping`, `/v1/session` and `/v1/unpair`. Every request below except `/v1/hello` requires an `Authorization: Bearer <token>` header carrying the token this computer got when it paired; missing or unknown tokens get `401`. Authenticated requests on port 8080 also record `X-Telescope-Version`, `X-Telescope-Addresses` and `X-Telescope-Presence` against the paired computer, just like port 7480. With **Local only** on, port 7480 answers any request that didn't arrive over USB (the phone's loopback, where `adb forward` lands) with `403`, except `/v1/ping` and `/v1/unpair`. The desktop reads a `403` on `/v1/hello` as "this phone is in Local only" and checks with `/v1/ping`.
+Server is on the phone at port 8080 for `/v1/video`, `/v1/video.h264`, `/v1/video.udp`, `/v1/audio`, `/v1/sensors`, `/v1/state`, `/v1/changes` and `/v1/control` (all only exist while actively streaming); a separate responder on port 7480 serves `/v1/hello`, `/v1/ping`, `/v1/session`, `/v1/unpair` and the `/v1/pair/*` steps of [pairing over the network](#pairing-over-the-network-v1pair). Every request below except `/v1/hello` and `/v1/pair/*` requires an `Authorization: Bearer <token>` header carrying the token this computer got when it paired; missing or unknown tokens get `401`. Authenticated requests on port 8080 also record `X-Telescope-Version`, `X-Telescope-Addresses` and `X-Telescope-Presence` against the paired computer, just like port 7480. With **Local only** on, port 7480 answers any request that didn't arrive over USB (the phone's loopback, where `adb forward` lands) with `403`, except `/v1/ping` and `/v1/unpair`. The desktop reads a `403` on `/v1/hello` as "this phone is in Local only" and checks with `/v1/ping`.
 
 ## `GET /v1/state`
 
@@ -108,7 +108,7 @@ JSON body `{"action": "<action>", ...params}`.
 
 | `action` | extra params | effect |
 |---|---|---|
-| `camera` | `id=<id> reset_zoom=1 session=<id> seq=<n>` | Switch camera (group `lens`). `reset_zoom=1` (the desktop sends it) starts the new lens unzoomed (group `zoom`), so no frame of it gets the last lens's crop. Unsupported manual settings or Camera2 auto-hold locks (`ae_lock`, `awb_lock`, `af_lock`) drop on a lens without them and bump their group revision |
+| `camera` | `id=<id> reset_zoom=1 switch=<n> session=<id> seq=<n>` | Switch camera (group `lens`). `reset_zoom=1` (the desktop sends it) starts the new lens unzoomed (group `zoom`), so no frame of it gets the last lens's crop. Unsupported manual settings or Camera2 auto-hold locks (`ae_lock`, `awb_lock`, `af_lock`) drop on a lens without them and bump their group revision. `switch` numbers the desktop's lens picks. The reply echoes it and the lens mark on later frames carries it |
 | `resolution` | `width=<int> height=<int>` | Set the capture resolution to one of the lens's reported supported sizes |
 | `auto` | - | Restore auto exposure and clear `ae_lock` (group `exposure`) |
 | `exposure` | `iso=<int> shutter=<long ns>` | Set manual ISO and shutter in one step, each fitted to the lens's range (0 or less is refused; group `exposure`) |
@@ -282,6 +282,21 @@ ff x 16       ratio, crop, x, y as 4 byte big-endian floats
 
 The desktop crops each frame against it. That way a new crop sent while zooming or framing is taken over on exactly the frame that first shows it, and a crop the camera changed or ignored is still known. The phone sends it only together with a capture time, since that's what the desktop finds the frame by after decoding. The phone tags a frame when the camera's report for it has already come in or arrives within 8 ms. Now and then a frame goes out untagged. Once a stream's frames have had tags, an untagged frame while a new crop is on its way could be either crop. The desktop compares its picture with the frames before it, as for an older phone. The first frame of such a run is skipped, the rest are shown. At other times it gets the crop of the frame before it. From a phone whose frames carry none (an older phone), the desktop finds the frame by comparing pictures, as before. An older desktop skips the message.
 
+A third message names the lens that took the frame, again only with a capture time:
+
+```
+05            payload type 5, user_data_unregistered
+nn            payload size, 16 + the id's length (1 to 64 bytes) + 5
+54 45 4C 45 53 43 4F 50 45 2D 4C 45 4E 53 31 31   "TELESCOPE-LENS11"
+..            the lens's id in UTF-8, as `/v1/state` lists it in `cameras`
+00            ends the id
+ss x 4        big-endian `switch` of the last `camera` control the camera has carried out, 0 before any
+```
+
+While a preset switches lenses, the computer holds the earlier framing on the old lens. Each frame's crop tag sets how much of that framing is left to crop on the computer. The hold ends at the first frame marked with the new lens's id and the `switch` number of the control that asked for it. A frame buffered from before that control has an older number. The hold gives up 3 seconds after the phone replies to the control, or 10 seconds after the first frame if no reply has come. It carries across a reconnect of the same stream.
+
+Only an id in the `cameras` list ends a hold, and none does before the list arrives. A stream that has shown any mark keeps a hold through frames without one. After a reconnect, a `switch` of 0 means the phone restarted its camera, and the lens id alone ends the hold. For an unmarked stream (an older phone, or MJPEG), only the first 10 frames are held. A preset applied later is framed at once.
+
 ## `GET /v1/video.udp` (experimental)
 
 The same H.264 as `/v1/video.h264`, with the frames sent over UDP. One lost packet on a busy Wi-Fi doesn't hold up everything behind it the way TCP does. The desktop only requests it on a Wi-Fi route with the Light format and **UDP on Wi-Fi** switched on in Settings (off by default). With Dynamic it also needs `udpDynamic` in the phone's `/v1/ping` (an older phone gets Dynamic over TCP as before). Changing the switch, or entering Dynamic with an older phone, reconnects onto the appropriate transport.
@@ -322,6 +337,8 @@ On port 7480. It's the one request without auth and it only identifies the phone
 `accessory: 1` marks an app that can carry its ports over a USB accessory link (below). Older apps leave it out.
 
 `phoneId` is random, made once per install and is what the desktop stores the phone by. `appVersion` and `build` let the desktop name which app is out of date when the protocols differ.
+
+Over USB only (a request from the phone's loopback, where `adb forward` lands) the answer has one more field, `"pairable"`. It is `true` while the app's main screen is in front, which is where a pairing offer pushed over adb lands. The desktop uses it to pair a plugged-in phone without a click and to tell a person whose app is closed to open it. Requests over the network never get it. The desktop pairs that way only with a phone adb lists on a USB port and only through an `adb reverse` tunnel. Windows adb names no ports. There it goes by the serial instead (a wireless one is `host:port` or an mDNS name). An app with no `"pairable"` in this answer is from before pairing over the cable, and the desktop asks for an update. It makes one offer per phone, which lasts 30 s, carries only `127.0.0.1` and is taken only from loopback by the `phoneId` and certificate that answered this `/v1/hello`. When the tunnel can't be set up no offer is sent.
 
 ## `GET /v1/ping`
 
@@ -393,6 +410,22 @@ The desktop polls `/v1/ping` after a start until `streaming` goes true (12s budg
 
 Also on 7480 with the body `{}`. Removes the computer whose token made the request and only that one (a computer can't unpair others). The desktop calls it when you remove a phone, to make the phone stop accepting a computer that has forgotten it. Answers `{"ok": true}` or `401` for an unknown token.
 
+## Pairing over the network: `/v1/pair/*`
+
+Pressing Add on a phone under **Found on your network** pairs it without the QR code. The phone is found by its `_telescope._tcp` announcement, which is unchanged. It carries the phone's name and its `phoneId` in the TXT `id`. All the steps are `POST`s on port 7480 with a JSON body and no token. Like everything else there they get `403` off USB in Local only. They also get `403` over USB and from any of the phone's own addresses, to keep an app on the phone from asking to pair with it. Each answers `200` with `{"ok": true, ...}`, or `{"ok": false, "error": ...}` when refused. A body that doesn't make sense gets `400`.
+
+1. The desktop calls `GET /v1/hello` taking any certificate and notes the certificate's SHA-256. The `phoneId` has to be the announced one. Every request after this is pinned to that certificate.
+2. `/v1/pair/request` with `computer_id`, `computer_name`, `token_sha256` (the SHA-256 in hex of a new token, as in a QR offer), `addresses` (up to four of the desktop's IPv4 addresses, comma-separated) and `commit`, the SHA-256 in hex of `telescope-pair-commit-v1\n<nonce>` for 16 random bytes of the desktop's in 32 hex digits. The phone answers `{"ok": true, "session": ..., "nonce": <its own 32 hex digits>}`. A refusal is `"error": "unavailable"` for each of these: the app isn't in front, another request is showing or the phone is pausing all senders. A sender that has to wait gets `"wait"` with `"seconds"` instead.
+3. `/v1/pair/reveal` with `session` and the desktop's `nonce`. The phone checks it against `commit`. A mismatch ends the request. A match brings up Accept and Decline with the code.
+4. `/v1/pair/confirm` with `session` and `token` is the desktop's **Codes match**. The phone checks the token against `token_sha256`. A mismatch ends the request.
+5. `/v1/pair/wait` with `session` is held open for up to 15 s. Its `"state"` is one of `pending`, `accepted`, `declined`, `expired`, `cancelled`, `failed` or `unknown`. `/v1/pair/cancel` with `session` takes the request back (the desktop's Cancel).
+
+The code is the first 8 bytes of SHA-256 over `telescope-pair-code-v1\n<certificate SHA-256>\n<phoneId>\n<computer_id>\n<token_sha256>\n<desktop nonce>\n<phone nonce>`, read as a big-endian number, modulo 1 000 000, as six digits. Both apps show it as `123 456`. Neither nonce can be chosen after the other side's is known. The desktop's certificate is part of it too. A machine in the middle has to show the desktop a certificate of its own. Its two connections then show the same code only by a one in a million chance.
+
+Pairing needs both confirmations: Accept on the phone and Codes match on the desktop, in either order. Each side relies on the person comparing the code it shows. The phone can't tell whether anyone clicked Codes match: `/v1/pair/confirm` only brings the token. The token only leaves the desktop with Codes match. The phone stores the computer with that token (and the address the request came from, ahead of the listed ones) once it has both, before `wait` returns `accepted`. The desktop then saves the phone with the certificate it pinned in step 1 and the address it used. An `accepted` before Codes match was clicked counts as a failure, with no phone saved. A phone added without a click (over USB or this way) doesn't replace a saved phone with the same `phoneId` and another certificate. Changing that takes Remove and pairing again.
+
+A request is let in only while the phone's main screen is in front, one at a time. Leaving the main screen cancels the request at once. Reveal, Accept and confirm each check that the screen is still in front and the request hasn't run out. Accept only counts once the prompt has been on screen for 0.75 s. A request has 5 s to reveal and 60 s to be answered. One that ends without pairing makes that sender (by its address) wait 10 s, or 2 minutes after three in a row. The list of senders is capped at 64. Past that, senders whose wait is over are forgotten first. All senders wait 2 minutes only after three prompts in a row that the person declined, or that ran out while on screen. A request cancelled, failed or left before then counts against its sender only. Ten quiet minutes or a pairing start the counts again. The `/v1/pair/*` steps have their own connections (4 at once, 2 per address) apart from those of paired computers. A step past that gets `503`. `net_pair.rs` and `PairRequests.kt` share a test vector for the code.
+
 ## QR pairing payload
 
 Generated by the desktop (`rust/crates/link/src/pairing.rs`), rendered as the QR code, and pushed verbatim (base64-encoded) over `adb` for USB pairing. Both sides speak version `4` only; a mismatch is reported as "update both apps" rather than "invalid code", since desktop and APK ship together.
@@ -422,7 +455,7 @@ Generated by the desktop (`rust/crates/link/src/pairing.rs`), rendered as the QR
 | Port | Use |
 |---|---|
 | 7479 | Pairing (desktop, only while Add a source is on its phone step) |
-| 7480 | Phone session responder (`/v1/hello`, `/v1/ping`, `/v1/session`, `/v1/unpair`) |
+| 7480 | Phone session responder (`/v1/hello`, `/v1/ping`, `/v1/session`, `/v1/unpair`, `/v1/pair/*`) |
 | 7481 | Browser camera page (desktop) |
 | 7482 | On Air sign (desktop) |
 | 7483 | Presence (UDP, both) |
@@ -430,7 +463,7 @@ Generated by the desktop (`rust/crates/link/src/pairing.rs`), rendered as the QR
 
 The phone also still listens on 8765 and 8766 and the desktop's pairing server on 8765 for a couple of releases. The phone's two (not in dev builds, which run next to the real app) only exist so an older app on the other side can tell its person to update. They answer `/v1/hello` like the real port (a `403` off USB in Local only) and everything else with `426 Upgrade Required`. A `/v1/ping` with a paired computer's token also makes the phone show "Update Telescope on <computer> to keep using this phone with it", and no other request does. An older computer sends that token only after `/v1/hello` answered. Apps on different versions don't connect to each other. When nothing answers on 7480, a desktop asks 8766 as well, and a phone that answers `/v1/ping` there is one from before the move: it is shown as needing an update (with the update-over-USB button when a cable is plugged in). A phone already moved answers 426 on 8766, so it doesn't count. An address that stays silent isn't asked twice.
 
-`computer_id` is made once per desktop install and is what the phone files the token under. Pairing again from the same computer replaces its token instead of adding a second entry. `computer_name` is what the phone's list shows (the desktop's host name unless renamed in the Sources tab).
+`computer_id` is made once per desktop install and is what the phone files the token under. Pairing again from the same computer replaces its token instead of adding a second entry. For a `computer_id` the phone already has, the prompt reads "Pair with <name> again?" with a note that this replaces the pairing from before. The old token stops working then. `computer_name` is what the phone's list shows (the desktop's host name unless renamed in the Sources tab).
 
 The phone then `POST`s to `http://<ip>:<port>/pair/<nonce>` with `{"name": ..., "phone_id": ..., "ips": [...], "cert_sha256": ..., "proof": ...}`. `cert_sha256` is the SHA-256 of the phone's TLS certificate, which the desktop pins from then on. `proof` is HMAC-SHA256 keyed with the token over `telescope-pair-v4\n<nonce>\n<phone_id>\n<cert_sha256>`, in lowercase hex. It shows the phone read the current code without sending the token and ties the fingerprint to it. Someone watching the network can neither reuse the token nor swap in their own certificate. The pairing server takes at most 32 connections at once (4 per address) and drops any connection still sending after 15 seconds.
 

@@ -59,6 +59,13 @@ pub struct PairingOffer {
     pub usb_payload: String,
 }
 
+/// The one phone an offer is for: the id and certificate it answered with over the cable.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OnlyPhone {
+    pub phone_id: String,
+    pub cert_sha256: String,
+}
+
 /// The phone that paired.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PairingResult {
@@ -97,9 +104,20 @@ struct Shared {
     /// Names of phones that knocked on the old port, until taken.
     old_phones: Mutex<Vec<String>>,
     stop: AtomicBool,
+    /// Set for an offer to one plugged-in phone: only that phone pairs, and only through adb reverse.
+    only: Mutex<Option<OnlyPhone>>,
 }
 
 impl Shared {
+    /// Whether this result may pair: any phone with the offer, or for one plugged-in phone only that phone through the tunnel.
+    fn takes(&self, result: &PairingResult) -> bool {
+        match self.only.lock().unwrap().as_ref() {
+            None => true,
+            Some(only) => result.phone_id == only.phone_id && result.cert_sha256 == only.cert_sha256
+                && result.source_ip.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback()),
+        }
+    }
+
     /// Stops serving. It waits for a request being accepted, so what was accepted is queued before this returns.
     fn halt(&self) {
         let _accepting = self.claimed.lock().unwrap();
@@ -176,7 +194,7 @@ impl PairingServer {
         let offer = PairingOffer { payload: payload_for(&candidates), usb_payload: payload_for(&usb), port, old_port, nonce: nonce.clone(),
                                    token: token.clone(), candidates };
         let shared = Arc::new(Shared { nonce, token, limits, open: Mutex::default(), claimed: Mutex::default(), on_paired: Box::new(on_paired),
-                                          old_phones: Mutex::default(), stop: AtomicBool::new(false) });
+                                          old_phones: Mutex::default(), stop: AtomicBool::new(false), only: Mutex::default() });
         let serving = shared.clone();
         std::thread::Builder::new().name("pairing-server".into()).spawn(move || serve(listener, serving, false))?;
         // From here the server's drop stops the thread above, if the one below can't start
@@ -189,6 +207,11 @@ impl PairingServer {
 
     /// Refuses every request from now on, ones on a connection already open too (idempotent); the port closes within a
     /// moment.
+    /// Makes this an offer for one plugged-in phone. Set before the offer goes out.
+    pub fn only_for(&self, phone: OnlyPhone) {
+        *self.shared.only.lock().unwrap() = Some(phone);
+    }
+
     pub fn stop(&self) {
         self.shared.halt();
     }
@@ -334,6 +357,9 @@ fn handle(conn: &TcpStream, source_ip: &str, shared: &Shared, old: bool) -> std:
     let mut body = vec![0u8; length as usize];
     reader.read_exact(&mut body)?;
     let Some(result) = check(&body, &shared.nonce, &shared.token, source_ip) else { return respond(conn, "400 Bad Request", b"") };
+    if !shared.takes(&result) {
+        return respond(conn, "403 Forbidden", b"");
+    }
     if old && shared.stop.load(Ordering::SeqCst) {
         return respond(conn, "404 Not Found", b"");
     }

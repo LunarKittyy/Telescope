@@ -546,11 +546,13 @@ extern "C" fn on_terminate(signal: libc::c_int) {
 /// Where this thread's errno lives (macOS calls it __error).
 #[cfg(all(unix, not(target_os = "macos")))]
 unsafe fn errno_location() -> *mut libc::c_int {
+    // SAFETY: takes nothing and returns this thread's errno
     unsafe { libc::__errno_location() }
 }
 
 #[cfg(target_os = "macos")]
 unsafe fn errno_location() -> *mut libc::c_int {
+    // SAFETY: takes nothing and returns this thread's errno
     unsafe { libc::__error() }
 }
 

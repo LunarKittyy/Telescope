@@ -8,7 +8,7 @@
 use std::sync::Mutex;
 use std::collections::HashMap;
 use serde_json::Value;
-use telescope_core::frame::{Frame, PixelFormat};
+use telescope_core::frame::{Frame, PhoneLens, PixelFormat};
 use telescope_core::host::View;
 use telescope_core::view::{phone_window, rest_within, share_shift, window_centre, PhoneZoom};
 
@@ -364,8 +364,64 @@ impl Handover {
     }
 }
 
+/// The longest a picture is held for a switch that is never sent; a phone slow to say its state has this long.
+const UNSENT_S: f64 = 10.0;
+/// Frames naming no lens that a hold waits through at a stream's start, before the phone is taken not to name lenses.
+const UNNAMED_FRAMES: u32 = 10;
+
+/// A lens switch on its way: frames from other lenses keep the framing the picture had.
+struct Hold {
+    lens: String,
+    /// The whole framing from before the preset, cropped here by as much as each frame's own crop leaves to do.
+    framing: View,
+    /// The crop the phone's picture was last known to have, for a frame that doesn't say.
+    crop: Option<PhoneZoom>,
+    /// Another lens was asked for and then this one, which the picture may still be of from before either switch.
+    returning: bool,
+    /// The number of the `camera` control that asked for the lens, once one is queued.
+    number: Option<u32>,
+    /// Once the phone has answered that control, the longest the lens is waited for.
+    until: Option<f64>,
+    /// The longest it is waited for without an answer, from the first frame.
+    limit: Option<f64>,
+    /// The next frame lets go.
+    released: bool,
+    /// The stream connected again while this waited: the phone may have restarted and be counting from nothing.
+    reconnected: bool,
+}
+
+impl Hold {
+    fn shown(&self) -> (View, (f64, f64, f64)) {
+        let f = &self.framing;
+        let whole = (f.zoom as f64, f.pan_x as f64, f.pan_y as f64);
+        let (zoom, pan_x, pan_y) = self.crop.as_ref().and_then(|c| rest_within(whole.0, whole.1, whole.2, c, true)).unwrap_or(whole);
+        (View { zoom: zoom as f32, pan_x: pan_x as f32, pan_y: pan_y as f32, ..f.clone() }, phone_window(self.crop.as_ref()))
+    }
+
+    /// Whether a frame marked so is the picture asked for: the lens, after the control that asked. A phone that sends no number has only the lens.
+    fn arrived(&self, mark: &PhoneLens) -> bool {
+        *mark.id == *self.lens && match (self.number, mark.switch) {
+            // 0 is a phone that has carried out no numbered control since its camera started
+            (Some(asked), Some(taken)) => taken == asked || taken == 0 && self.reconnected,
+            // Back to a lens before the control for it is queued: nothing of it can be the new picture yet
+            (None, _) => !self.returning,
+            (Some(_), None) => true,
+        }
+    }
+}
+
 #[derive(Default)]
 struct Inner {
+    hold: Option<Hold>,
+    /// The view and phone crop the window asked for last.
+    latest: Option<(View, (f64, f64, f64))>,
+    /// A frame since the last reset marked its lens, and how many frames there have been.
+    named: bool,
+    frames: u32,
+    /// The ids in the phone's camera list; empty until it has come.
+    lenses: Vec<String>,
+    /// The lens a hold gave up waiting for, until the window hears of it.
+    expired: Option<String>,
     /// The stream the phone share is for.
     source: Option<String>,
     handover: Option<Handover>,
@@ -386,6 +442,7 @@ impl Inner {
         self.guess = None;
         self.shown = None;
         self.tags = Tags::default();
+        (self.hold, self.named, self.frames, self.expired) = (None, false, 0, None);
     }
 
     /// The share on its way to a tagging phone has shown up, or had all the time it is given: frames are no longer looked at.
@@ -427,6 +484,59 @@ impl ViewGate {
         (tags.known, tags.showing, tags.compare, tags.misses, tags.last_tag) = (None, None, None, 0, None);
         tags.awaiting = if tags.tagged { AWAIT_TAG_FRAMES } else { 0 };
         (inner.last, inner.shown) = (None, None);
+    }
+
+    /// Frames are shown in `framing` until `lens` delivers its first one; `crop` is what the phone was last told to send.
+    pub fn hold(&self, lens: &str, framing: View, crop: Option<PhoneZoom>) {
+        let mut inner = self.0.lock().unwrap();
+        let fresh = Hold { lens: lens.into(), framing, crop, returning: false, number: None, until: None, limit: None, released: false, reconnected: false };
+        inner.hold = Some(match inner.hold.take().filter(|h| !h.released) {
+            Some(h) if h.lens == lens => h,
+            // One already waiting has its framing on screen: a second preset keeps that, not the first preset's
+            Some(h) => Hold { framing: h.framing, crop: h.crop, returning: true, ..fresh },
+            None => fresh,
+        });
+    }
+
+    /// The `camera` control numbered `number`, for `lens`, is queued for the phone.
+    pub fn expect(&self, lens: &str, number: u32) {
+        if let Some(hold) = self.0.lock().unwrap().hold.as_mut().filter(|h| h.lens == lens && h.number != Some(number)) {
+            (hold.number, hold.until) = (Some(number), None);
+        }
+    }
+
+    /// The phone has answered that control: the lens has until `until` to send a picture.
+    pub fn switched(&self, number: u32, until: f64) {
+        if let Some(hold) = self.0.lock().unwrap().hold.as_mut().filter(|h| h.number == Some(number)) {
+            hold.until = Some(until);
+        }
+    }
+
+    /// The next frame goes back to the window's view.
+    pub fn release(&self) {
+        if let Some(hold) = self.0.lock().unwrap().hold.as_mut() {
+            hold.released = true;
+        }
+    }
+
+    /// The same stream connected again: everything said by the frames before goes, but a hold carries on. False when there is none.
+    pub fn restart(&self) -> bool {
+        let mut inner = self.0.lock().unwrap();
+        let Some(mut hold) = inner.hold.take() else { return false };
+        hold.reconnected = true;
+        inner.reset();
+        inner.hold = Some(hold);
+        true
+    }
+
+    /// The lenses the phone says it has.
+    pub fn advertise(&self, lenses: Vec<String>) {
+        self.0.lock().unwrap().lenses = lenses;
+    }
+
+    /// The lens a hold gave up waiting for since this was last asked.
+    pub fn take_expired(&self) -> Option<String> {
+        self.0.lock().unwrap().expired.take()
     }
 
     pub fn source_epoch(&self, source: &str) -> u64 {
@@ -483,6 +593,11 @@ impl ViewGate {
         if inner.tags.target.is_none() {
             inner.tags.reset();
         }
+    }
+
+    /// The view and phone crop the window's own frame steps are made from, whether or not frames are tagged.
+    pub fn asked(&self, view: View, crop: (f64, f64, f64)) {
+        self.0.lock().unwrap().latest = Some((view, crop));
     }
 
     /// Waiting for frames of the share sent last.
@@ -544,6 +659,36 @@ impl ViewGate {
         let mut inner = self.0.lock().unwrap();
         if inner.source.as_deref() != Some(source) {
             return Some(Checked::default());
+        }
+        // Only a lens the phone lists ends a wait; any mark shows that the phone marks its frames
+        let mark = frame.phone_lens.as_ref();
+        let listed = mark.filter(|m| inner.lenses.iter().any(|l| **l == *m.id));
+        inner.named |= mark.is_some();
+        inner.frames = inner.frames.saturating_add(1);
+        if let Some(mut hold) = inner.hold.take() {
+            let limit = *hold.limit.get_or_insert(now + UNSENT_S);
+            let there = listed.is_some_and(|m| hold.arrived(m));
+            let late = hold.released || now >= hold.until.unwrap_or(limit);
+            // A phone that marks no frames can't say when the new lens is on: it is only waited on as a stream starts
+            if !there && !late && (inner.named || inner.frames <= UNNAMED_FRAMES) {
+                hold.crop = frame.phone_share.or(hold.crop);
+                let shown = hold.shown();
+                inner.hold = Some(hold);
+                let crop = Some(shown.1);
+                let changed = (replaced || inner.shown.as_ref() != Some(&shown)).then(|| {
+                    inner.shown = Some(shown.clone());
+                    shown
+                });
+                return Some(Checked { changed, unsure: false, crop });
+            }
+            if late && !there {
+                inner.expired = Some(hold.lens);
+            }
+            // The steps still have the held view in them: where neither tags nor a handover say the crop, the window's goes back
+            inner.shown = None;
+            if !inner.tags.on() && inner.handover.is_none() && (frame.phone_share.is_none() || inner.tags.target.is_none()) {
+                return Some(Checked { changed: inner.latest.clone(), unsure: false, crop: None });
+            }
         }
         if let Some(at) = inner.tags.pending.filter(|at| now - at > HANDOVER_S) {
             let tags = &mut inner.tags;

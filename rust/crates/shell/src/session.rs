@@ -30,6 +30,8 @@ pub trait Client {
     fn resend_settings(&self) {}
     /// One /v1/control body (host.phone_control).
     fn send(&self, _body: &Value) {}
+    /// The number of the last `camera` control queued (see PhoneControl::switch_number).
+    fn switch_number(&self) -> Option<u32> { None }
     /// The window took in this /v1/state of the stream's phone (see PhoneControl::note_state).
     fn note_state(&self, _state: &mut Value) {}
 }

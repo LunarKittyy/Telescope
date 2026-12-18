@@ -502,6 +502,7 @@ pub struct Vision {
 /// Linux: glibc keeps memory a closed model freed for later; hand it back to the system.
 fn give_back_memory() {
     #[cfg(target_os = "linux")]
+    // SAFETY: malloc_trim takes no pointers and glibc allows it from any thread
     unsafe {
         libc::malloc_trim(0);
     }

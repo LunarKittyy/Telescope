@@ -75,6 +75,8 @@ pub enum WorkerEvent {
     VcamOpened(u32, u32),
     /// The size the virtual camera's frames are fitted to changed (the size it opened at, then the one an app reading it picked).
     CameraFit(u32, u32),
+    /// The picture stopped waiting for this lens's first frame.
+    LensWaitOver(String),
     /// The frames coming in changed size (also the first frame's size), at this width and height.
     FrameSizeChanged(u32, u32),
     /// A picture for the preview, RGB24 at the size set_preview_size() asked for.
@@ -304,6 +306,7 @@ pub fn fit_frame(frame: &Frame, width: u32, height: u32) -> Frame {
     fitted.time_ns = frame.time_ns;
     fitted.capture_ns = frame.capture_ns;
     fitted.phone_share = frame.phone_share;
+    fitted.phone_lens = frame.phone_lens.clone();
     fitted
 }
 
@@ -1267,7 +1270,11 @@ impl Shared {
         // The phone's window this frame shows, when its tags say (vision maps what it finds through it)
         let mut phone_crop = None;
         if let Some(gate) = &self.gate {
-            let checked = gate.for_frame_checked(&self.source_id, &frame, crate::shell::now_s(), replaced)?;
+            let checked = gate.for_frame_checked(&self.source_id, &frame, crate::shell::now_s(), replaced);
+            if let Some(lens) = gate.take_expired() {
+                (self.events)(WorkerEvent::LensWaitOver(lens));
+            }
+            let checked = checked?;
             if let Some((view, source_crop)) = checked.changed {
                 pipeline.replace_steps("view", telescope_core::frame::FrameStage::View, telescope_core::view_step::steps_in(&view, source_crop));
             }
@@ -2231,6 +2238,7 @@ fn stretch(frame: &Frame, width: u32, height: u32) -> Frame {
     f.time_ns = frame.time_ns;
     f.capture_ns = frame.capture_ns;
     f.phone_share = frame.phone_share;
+    f.phone_lens = frame.phone_lens.clone();
     f
 }
 
