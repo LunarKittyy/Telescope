@@ -6062,6 +6062,8 @@ dependencies = [
  "libc",
  "mdns-sd",
  "polling",
+ "ring",
+ "serde_json",
  "socket2",
  "telescope-core",
  "telescope-media",

@@ -253,6 +253,12 @@ msgstr "Все потоки"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Крайнее правое положение — «Динамический» (подстраивается под соединение)."
 
+msgid "Allow USB debugging in the question on the phone."
+msgstr ""
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
+
 msgid "Allow USB debugging on the phone."
 msgstr "Разреши отладку по USB на телефоне."
 
@@ -325,6 +331,18 @@ msgstr ""
 "Android не позволил запустить камеру в фоновом режиме.\n"
 "\n"
 "Выведи Telescope на передний план на телефоне и попробуй снова."
+
+msgid "Android phone"
+msgstr ""
+
+msgid "Android through scrcpy"
+msgstr ""
+
+msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgstr ""
+
+msgid "Android through scrcpy sends the picture without sound."
+msgstr ""
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Инструмент Android для связи с телефоном по USB"
@@ -710,6 +728,18 @@ msgstr "Камера выключена"
 msgid "Camera on"
 msgstr "Камера включена"
 
+#, python-brace-format
+msgid "Camera {id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (back)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (front)"
+msgstr ""
+
 msgid "Cameras and USB link"
 msgstr ""
 
@@ -854,6 +884,9 @@ msgstr "Убедись, что устройство все еще включен
 
 msgid "Check that the phone is on the same network."
 msgstr "Убедись, что телефон находится в той же сети."
+
+msgid "Check that the phone is plugged in or on the same network."
+msgstr ""
 
 msgid "Check that the sender is still running."
 msgstr "Проверь, работает ли еще отправитель."
@@ -2078,6 +2111,9 @@ msgstr "С телефона"
 msgid "From the plugin “{name}”"
 msgstr "От плагина «{name}»"
 
+msgid "Front"
+msgstr ""
+
 #. part of a lens name: the front (selfie) camera
 msgctxt "lens"
 msgid "Front"
@@ -2399,6 +2435,9 @@ msgstr "Сколько снимков сделать, прежде чем съе
 
 msgid "How many pictures a second the browser sends."
 msgstr "Сколько кадров в секунду отправляет браузер."
+
+msgid "How many pictures a second the phone sends."
+msgstr ""
 
 msgid "How many stops each press moves"
 msgstr "Количество ступеней при каждом нажатии"
@@ -3421,6 +3460,9 @@ msgstr "Нет микрофона"
 msgid "No microphone: {problem}"
 msgstr "Нет микрофона: {problem}"
 
+msgid "No phone"
+msgstr ""
+
 msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
 msgstr "Телефон не найден по USB. Подключи его и разреши отладку по USB, когда телефон запросит."
 
@@ -3463,6 +3505,9 @@ msgstr "Нет"
 
 msgid "Normal"
 msgstr "Обычный"
+
+msgid "Not allowed yet"
+msgstr ""
 
 msgid "Not armed"
 msgstr "Выключено"
@@ -4030,6 +4075,9 @@ msgstr "Выбери элемент управления."
 msgid "Pick a device"
 msgstr "Выбери устройство"
 
+msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
+msgstr ""
+
 msgid "Pick a phone to pair over USB."
 msgstr "Выбери телефон для сопряжения по USB."
 
@@ -4056,6 +4104,9 @@ msgstr "Выбери цвет фона позади себя."
 
 msgid "Pick the picture that goes behind you."
 msgstr "Выбери картинку для фона позади себя."
+
+msgid "Pick which of the phone's cameras to stream."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Выбери, на какой телефон установить приложение, если подключено несколько"
@@ -4104,6 +4155,9 @@ msgstr "Положение"
 
 msgid "Play"
 msgstr "Пуск"
+
+msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Подключи ее или выбери другую камеру."
@@ -5774,6 +5828,9 @@ msgstr "Выпрямлять изогнутые линии широкоугол�
 msgid "Straighten the marked sheet."
 msgstr "Выровнять отмеченный лист."
 
+msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
+msgstr ""
+
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr "Параллельно транслировать еще одну камеру на отдельную виртуальную камеру."
 
@@ -6218,6 +6275,9 @@ msgstr "Telescope транслирует"
 msgid "Telescope isn't running."
 msgstr "Telescope не запущен."
 
+msgid "Telescope on the phone is using the camera. Stop it there, or pick the phone itself."
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
 msgstr "Версии Telescope на {phone} и на этом компьютере отличаются."
@@ -6638,6 +6698,9 @@ msgstr "Приложение на телефоне устарело для фо�
 msgid "The phone app that streams the camera to this computer"
 msgstr "Приложение на телефоне, транслирующее камеру на этот компьютер"
 
+msgid "The phone couldn't start the camera. Another app may be using it."
+msgstr ""
+
 msgid "The phone couldn't take the photo."
 msgstr "Телефону не удалось сделать фото."
 
@@ -6718,6 +6781,9 @@ msgstr "Чтобы защититься, телефон снижает част�
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "Телефон замеряет экспозицию по точке, выбранной вручную."
+
+msgid "The phone needs Android 12 or newer"
+msgstr ""
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Телефону нужно отправлять H.264 в стандартных цветах. Выключи HEVC, HDR и Log в LensLink."
@@ -6899,6 +6965,9 @@ msgstr "Размер картинки, которую другие прилож�
 
 msgid "The size the browser sends. If the camera doesn't support this size the browser sends what the camera can do."
 msgstr "Размер кадра, который запрашивается у браузера. Если камера его не поддерживает, браузер передаст доступный размер."
+
+msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
+msgstr ""
 
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr "Разрешение, в котором видеопоток открывает камеру. Подходят статичные изображения и GIF; на месте прозрачных участков будет темный фон."
@@ -7171,6 +7240,9 @@ msgstr "Этот объектив делает по одному снимку з
 msgid "This mode sets its own exposure"
 msgstr "Этот режим задает экспозицию сам"
 
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgstr ""
+
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
 msgstr "Этот разовый пакет (около {mb} МБ) делает края вырезания силуэта в плагине «Размытие фона» более аккуратными."
@@ -7365,6 +7437,9 @@ msgstr "Выключить"
 
 msgid "Turn on"
 msgstr "Включить"
+
+msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Сначала включи микрофон телефона. При выключенной камере транслируется только звук с микрофона."
@@ -7812,6 +7887,10 @@ msgid "Waiting for the picture"
 msgstr "Ожидание картинки"
 
 #, python-brace-format
+msgid "Waiting for {name}"
+msgstr ""
+
+#, python-brace-format
 msgid "Waiting for {source}"
 msgstr "Ожидание {source}"
 
@@ -8253,6 +8332,12 @@ msgstr "Для USB требуется adb, и Telescope может <a href=\"{li
 
 msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
 msgstr "Для USB требуется adb, но компонент не установлен. Wi-Fi работает и без него."
+
+msgid "adb isn't installed"
+msgstr ""
+
+msgid "adb not found"
+msgstr ""
 
 msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
 msgstr "adb.exe или архив platform-tools (adb.exe *.zip)"
@@ -8994,6 +9079,22 @@ msgstr "{mode}, без привязки"
 #, python-brace-format
 msgid "{m} min {s} s left"
 msgstr "осталось {m} мин {s} с"
+
+#, python-brace-format
+msgid "{name} (USB)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (Wi-Fi)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not connected)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not ready)"
+msgstr ""
 
 #, python-brace-format
 msgid "{name} can be {options}, not {value}."

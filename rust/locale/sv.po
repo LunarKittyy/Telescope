@@ -252,6 +252,12 @@ msgstr "Alla strömmar"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Längst till höger är Dynamisk, som anpassar sig efter din anslutning."
 
+msgid "Allow USB debugging in the question on the phone."
+msgstr ""
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
+
 msgid "Allow USB debugging on the phone."
 msgstr "Tillåt USB-felsökning på telefonen."
 
@@ -324,6 +330,18 @@ msgstr ""
 "Android lät inte kameran starta i bakgrunden.\n"
 "\n"
 "Ta fram Telescope på telefonen och försök igen."
+
+msgid "Android phone"
+msgstr ""
+
+msgid "Android through scrcpy"
+msgstr ""
+
+msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgstr ""
+
+msgid "Android through scrcpy sends the picture without sound."
+msgstr ""
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Androids verktyg för att prata med en telefon via USB"
@@ -708,6 +726,18 @@ msgstr "Kamera av"
 msgid "Camera on"
 msgstr "Kamera på"
 
+#, python-brace-format
+msgid "Camera {id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (back)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (front)"
+msgstr ""
+
 msgid "Cameras and USB link"
 msgstr ""
 
@@ -852,6 +882,9 @@ msgstr "Kontrollera att enheten fortfarande är på."
 
 msgid "Check that the phone is on the same network."
 msgstr "Kontrollera att telefonen är på samma nätverk."
+
+msgid "Check that the phone is plugged in or on the same network."
+msgstr ""
 
 msgid "Check that the sender is still running."
 msgstr "Kontrollera att sändaren fortfarande är igång."
@@ -2074,6 +2107,9 @@ msgstr "Från telefonen"
 msgid "From the plugin “{name}”"
 msgstr "Från tillägget “{name}”"
 
+msgid "Front"
+msgstr ""
+
 #. part of a lens name: the front (selfie) camera
 msgctxt "lens"
 msgid "Front"
@@ -2395,6 +2431,9 @@ msgstr "Hur många foton som tas innan körningen slutar."
 
 msgid "How many pictures a second the browser sends."
 msgstr "Hur många bilder i sekunden webbläsaren skickar."
+
+msgid "How many pictures a second the phone sends."
+msgstr ""
 
 msgid "How many stops each press moves"
 msgstr "Hur många steg varje tryck flyttar"
@@ -3411,6 +3450,9 @@ msgstr "Ingen mikrofon"
 msgid "No microphone: {problem}"
 msgstr "Ingen mikrofon: {problem}"
 
+msgid "No phone"
+msgstr ""
+
 msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
 msgstr "Ingen telefon hittades via USB. Koppla in den och tillåt USB-felsökning när telefonen frågar."
 
@@ -3453,6 +3495,9 @@ msgstr "Ingen"
 
 msgid "Normal"
 msgstr "Normal"
+
+msgid "Not allowed yet"
+msgstr ""
 
 msgid "Not armed"
 msgstr "Inte aktiverad"
@@ -4020,6 +4065,9 @@ msgstr "Välj ett reglage."
 msgid "Pick a device"
 msgstr "Välj en enhet"
 
+msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
+msgstr ""
+
 msgid "Pick a phone to pair over USB."
 msgstr "Välj en telefon att parkoppla via USB."
 
@@ -4046,6 +4094,9 @@ msgstr "Välj färgen som ska visas bakom dig."
 
 msgid "Pick the picture that goes behind you."
 msgstr "Välj bilden som ska visas bakom dig."
+
+msgid "Pick which of the phone's cameras to stream."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Välj vilken telefon som får appen när fler än en är ansluten"
@@ -4094,6 +4145,9 @@ msgstr "Placering"
 
 msgid "Play"
 msgstr "Spela"
+
+msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Koppla in den, eller välj en annan kamera."
@@ -5758,6 +5812,9 @@ msgstr "Räta ut de böjda linjerna från ett vidvinkelobjektiv (höger) eller e
 msgid "Straighten the marked sheet."
 msgstr "Räta upp det markerade arket."
 
+msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
+msgstr ""
+
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr "Strömma en till kamera samtidigt på en separat virtuell kamera."
 
@@ -6201,6 +6258,9 @@ msgstr "Telescope strömmar"
 msgid "Telescope isn't running."
 msgstr "Telescope körs inte."
 
+msgid "Telescope on the phone is using the camera. Stop it there, or pick the phone itself."
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
 msgstr "Telescope på {phone} och den här datorn har olika appversioner."
@@ -6620,6 +6680,9 @@ msgstr "Telefonappen är för gammal för Dynamisk och använder Auto tills appe
 msgid "The phone app that streams the camera to this computer"
 msgstr "Telefonappen som strömmar kameran till den här datorn"
 
+msgid "The phone couldn't start the camera. Another app may be using it."
+msgstr ""
+
 msgid "The phone couldn't take the photo."
 msgstr "Telefonen kunde inte ta fotot."
 
@@ -6700,6 +6763,9 @@ msgstr "Telefonen sänker sin bildfrekvens när den blir het för att skydda sig
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "Telefonen mäter på punkten du valde för hand."
+
+msgid "The phone needs Android 12 or newer"
+msgstr ""
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Telefonen måste skicka H.264 i standardfärg. Stäng av HEVC, HDR och Log i LensLink."
@@ -6880,6 +6946,9 @@ msgstr "Storleken på bilden som andra appar får från den virtuella kameran"
 
 msgid "The size the browser sends. If the camera doesn't support this size the browser sends what the camera can do."
 msgstr "Storleken som webbläsaren skickar. Om kameran inte har stöd för den här storleken skickar webbläsaren det kameran klarar av."
+
+msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
+msgstr ""
 
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr "Storleken som strömmen öppnar kameran med. Stillbilder och GIF-bilder fungerar; genomskinliga delar visar den mörka bakgrunden."
@@ -7152,6 +7221,9 @@ msgstr "Det här objektivet tar ett foto i taget"
 msgid "This mode sets its own exposure"
 msgstr "Det här läget ställer in sin egen exponering"
 
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgstr ""
+
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
 msgstr "Den här engångsnedladdningen (cirka {mb} MB) ger urklippet i Bakgrund renare kanter."
@@ -7346,6 +7418,9 @@ msgstr "Stäng av"
 
 msgid "Turn on"
 msgstr "Slå på"
+
+msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Slå på telefonmikrofonen först. Med kameran avstängd är mikrofonen det enda som strömmar."
@@ -7793,6 +7868,10 @@ msgid "Waiting for the picture"
 msgstr "Väntar på bilden"
 
 #, python-brace-format
+msgid "Waiting for {name}"
+msgstr ""
+
+#, python-brace-format
 msgid "Waiting for {source}"
 msgstr "Väntar på {source}"
 
@@ -8233,6 +8312,12 @@ msgstr "adb krävs för USB och Telescope kan <a href=\"{link}\">hämta det frå
 
 msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
 msgstr "adb krävs för USB men är inte installerat. Wi-Fi fungerar utan det."
+
+msgid "adb isn't installed"
+msgstr ""
+
+msgid "adb not found"
+msgstr ""
 
 msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
 msgstr "adb.exe eller platform-tools zip (adb.exe *.zip)"
@@ -8972,6 +9057,22 @@ msgstr "{mode}, utan fästning"
 #, python-brace-format
 msgid "{m} min {s} s left"
 msgstr "{m} min {s} s kvar"
+
+#, python-brace-format
+msgid "{name} (USB)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (Wi-Fi)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not connected)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not ready)"
+msgstr ""
 
 #, python-brace-format
 msgid "{name} can be {options}, not {value}."
