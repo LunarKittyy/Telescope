@@ -54,9 +54,10 @@ impl TcpReader {
             poller: Poller::new()?,
             stopped: AtomicBool::new(false),
         });
+        // Made first, so its drop takes the socket out again even when adding it only half works
+        let mut reader = Self { stop: stop.clone(), events: Events::new() };
         // SAFETY: TcpReader removes the socket from the poller before releasing it.
         unsafe { stop.poller.add(&stop.socket, Event::none(0))? };
-        let mut reader = Self { stop: stop.clone(), events: Events::new() };
         open.watch(move || stop.stop());
         reader.check(Some(deadline))?;
         if connecting {

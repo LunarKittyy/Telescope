@@ -194,11 +194,8 @@ struct Socket {
 /// adb's forward writes with Nagle on, so the end of a frame can wait on this side's delayed ack, 40 ms; this acks at once.
 #[cfg(target_os = "linux")]
 fn ack_now(stream: &TcpStream) {
-    use std::os::fd::AsRawFd;
-    let on: libc::c_int = 1;
-    let size = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
-    // SAFETY: the option's value is a live c_int of the size given, and the socket is open for as long as stream is
-    unsafe { libc::setsockopt(stream.as_raw_fd(), libc::IPPROTO_TCP, libc::TCP_QUICKACK, (&raw const on).cast(), size) };
+    // Only a speed-up, so a refusal is left alone
+    let _ = socket2::SockRef::from(stream).set_tcp_quickack(true);
 }
 
 #[cfg(not(target_os = "linux"))]

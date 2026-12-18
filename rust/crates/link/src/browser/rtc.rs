@@ -248,11 +248,24 @@ struct Waiter<'a> {
 
 impl<'a> Waiter<'a> {
     fn new(sockets: &'a [UdpSocket]) -> Waiter<'a> {
-        let poller = polling::Poller::new().ok().filter(|poller| sockets.iter().enumerate().all(|(i, socket)| {
-            // SAFETY: Drop takes each socket out again before the borrow of them ends
+        let mut waiter = Waiter { poller: polling::Poller::new().ok(), sockets, events: polling::Events::new() };
+        let added = waiter.poller.as_ref().is_some_and(|poller| sockets.iter().enumerate().all(|(i, socket)| {
+            // SAFETY: unregister takes each socket out again before the borrow of them ends, here or in Drop
             unsafe { poller.add_with_mode(socket, polling::Event::readable(i), polling::PollMode::Level) }.is_ok()
         }));
-        Waiter { poller, sockets, events: polling::Events::new() }
+        if !added {
+            waiter.unregister();
+        }
+        waiter
+    }
+
+    /// Takes every socket out of the poller and lets the poller go. One that never got in just fails to come out.
+    fn unregister(&mut self) {
+        if let Some(poller) = self.poller.take() {
+            for socket in self.sockets {
+                let _ = poller.delete(socket);
+            }
+        }
     }
 
     fn wait(&mut self, wait: Duration) {
@@ -268,11 +281,7 @@ impl<'a> Waiter<'a> {
 
 impl Drop for Waiter<'_> {
     fn drop(&mut self) {
-        if let Some(poller) = &self.poller {
-            for socket in self.sockets {
-                let _ = poller.delete(socket);
-            }
-        }
+        self.unregister();
     }
 }
 

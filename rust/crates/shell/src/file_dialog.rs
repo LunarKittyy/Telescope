@@ -87,18 +87,33 @@ mod windows_dialog {
         folder.is_dir().then(|| unsafe { SHCreateItemFromParsingName(&HSTRING::from(folder.as_os_str()), None) }.ok()).flatten()
     }
 
-    pub fn ask(dialog: &FileDialog) -> windows::core::Result<Answer> {
-        // SAFETY: COM is set up for this thread (the dialog's own) and taken down once it's done
-        unsafe {
-            let inited = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
-            let answer = show(dialog);
-            if inited {
-                CoUninitialize();
-            }
-            answer
+    /// COM set up on this thread, taken down on drop.
+    struct Apartment;
+
+    impl Apartment {
+        fn enter() -> windows::core::Result<Apartment> {
+            // SAFETY: a success is balanced by the CoUninitialize of the Apartment's drop, on the same thread
+            unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.ok()?;
+            Ok(Apartment)
         }
     }
 
+    impl Drop for Apartment {
+        fn drop(&mut self) {
+            // SAFETY: only made after a successful CoInitializeEx on this thread
+            unsafe { CoUninitialize() };
+        }
+    }
+
+    pub fn ask(dialog: &FileDialog) -> windows::core::Result<Answer> {
+        // Held until the dialog and its interfaces are gone
+        let _com = Apartment::enter()?;
+        // SAFETY: COM is set up for this thread (the dialog's own)
+        unsafe { show(dialog) }
+    }
+
+    /// # Safety
+    /// COM must be set up on this thread for as long as the call lasts.
     unsafe fn show(dialog: &FileDialog) -> windows::core::Result<Answer> {
         let d: IFileDialog = match dialog.kind {
             FileDialogKind::Save => CoCreateInstance::<_, IFileSaveDialog>(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?.cast()?,

@@ -35,6 +35,7 @@ fn the_real_profile_keeps_everything_where_the_python_app_does_on_linux() {
     let (home, temp) = (tmp.join("home"), tmp.join("tmp"));
     std::fs::create_dir_all(&temp).unwrap();
     // The single-instance address and the private folders carry the user id
+    // SAFETY: getuid takes nothing and can't fail
     let uid = unsafe { libc::getuid() }.to_string();
     let with_xdg = [
         ("config", "{tmp}/xdg-config/telescope/telescope_config.json"),
