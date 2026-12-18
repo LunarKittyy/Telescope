@@ -46,32 +46,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
+          cache-on-failure: true
 
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest@0.9.150
 
-      # These runners sleep far longer than asked unless timer coalescing is off, which the frame timing tests can't live with
+      # With timer coalescing on, these runners stretch a 33 ms sleep past 70 ms, which the frame timing tests can't live with
       - name: Make sleeps accurate
-        run: |
-          cat > "$RUNNER_TEMP/sleep.c" <<'EOF'
-          #include <stdio.h>
-          #include <time.h>
-          static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
-          static double slept(long ms) {
-              struct timespec wait = {0, ms * 1000000};
-              double from = now();
-              for (int i = 0; i < 30; i++) nanosleep(&wait, 0);
-              return (now() - from) / 30;
-          }
-          int main(void) { printf("  33 ms took %.1f ms, 1 ms took %.1f ms\n", slept(33), slept(1)); }
-          EOF
-          clang -O2 -o "$RUNNER_TEMP/sleep" "$RUNNER_TEMP/sleep.c"
-          echo "As the runner comes:"; "$RUNNER_TEMP/sleep"
-          echo "Latency tier 0:"; taskpolicy -t 0 -l 0 "$RUNNER_TEMP/sleep"
-          sudo sysctl -w kern.timer.coalescing_enabled=0
-          echo "Coalescing off:"; "$RUNNER_TEMP/sleep"
-          echo "Both:"; taskpolicy -t 0 -l 0 "$RUNNER_TEMP/sleep"
+        run: sudo sysctl -w kern.timer.coalescing_enabled=0
 
       # Split from the tests so a log shows whether it was the build or a test that failed
       - name: Build
@@ -85,7 +68,7 @@ jobs:
         run: |
           app=target/debug/telescope-rs
           mkdir -p smoke
-          "$app" --quit-after 60 > smoke/app.log 2>&1 &
+          "$app" --quit-after 120 > smoke/app.log 2>&1 &
           running=$!
           answered=
           for _ in $(seq 40); do
@@ -97,13 +80,21 @@ jobs:
           test -n "$answered"
           "$app"
           kill -0 "$running"
+          sleep 15
           screencapture -x smoke/screen.png || true
+          cat > "$RUNNER_TEMP/windows.swift" <<'EOF'
+          import CoreGraphics
+          let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+          for window in windows { print(window["kCGWindowOwnerName"] ?? "?") }
+          EOF
+          swift "$RUNNER_TEMP/windows.swift" | tee smoke/windows.txt
+          grep -q telescope smoke/windows.txt
           wait "$running"
           cat smoke/app.log
 
       - name: Test
         if: ${{ !cancelled() }}
-        run: taskpolicy -t 0 -l 0 cargo nextest run --workspace --locked --no-fail-fast --profile ci
+        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

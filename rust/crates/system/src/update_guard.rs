@@ -1919,6 +1919,8 @@ mod launcher_tests {
         dir
     }
 
+    // The Python app never ran on macOS, where its updater has no lock to check
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_stub_run_by_the_old_launcher_finishes_the_cut_short_update_instead_of_looping() {
         if !python() {
