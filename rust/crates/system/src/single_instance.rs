@@ -6,6 +6,7 @@ use telescope_core::i18n::Fields;
 use serde_json::{json, Value};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
 
@@ -283,6 +284,17 @@ pub enum Acquired {
     Taken,
 }
 
+/// How long a new copy waits for one that said it's on its way out.
+const LEAVING_WAIT: Duration = Duration::from_secs(40);
+
+/// Set once this copy's window has gone while the process still has things to finish.
+static LEAVING: AtomicBool = AtomicBool::new(false);
+
+/// From here on a later launch waits for this process to end and takes over, rather than asking it to show a window.
+pub fn leaving() {
+    LEAVING.store(true, Ordering::SeqCst);
+}
+
 /// The lock, or what happened asking the copy that has it to show itself. wait: keep trying this long first, for a
 /// relaunch after an update while the old copy exits.
 pub fn acquire(address: &Address, wait: Duration) -> Acquired {
@@ -310,6 +322,16 @@ pub fn acquire(address: &Address, wait: Duration) -> Acquired {
     }
     match &reply[..got] {
         b"ok" => Acquired::Raised,
+        b"wait" => {
+            let deadline = Instant::now() + LEAVING_WAIT;
+            while Instant::now() < deadline {
+                if let Ok(lock) = Lock::bind(address) {
+                    return Acquired::Lock(lock);
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            Acquired::Taken
+        }
         b"other" => Acquired::OtherUser,
         _ => Acquired::Taken,
     }
@@ -469,6 +491,9 @@ pub fn answer_with(conn: &mut Conn, on_raise: &dyn Fn(), on_action: Option<&dyn 
             _ => json!({"ok": false, "text": tr("Telescope rejected the request because it didn't come from this user's Telescope command.")}),
         };
         answer.to_string().into_bytes()
+    } else if message.starts_with(RAISE) && &message[RAISE.len()..] == user_token().as_bytes() && LEAVING.load(Ordering::SeqCst) {
+        // Its window has gone: the new copy waits for the lock instead
+        b"wait".to_vec()
     } else if message.starts_with(RAISE) && &message[RAISE.len()..] == user_token().as_bytes() {
         on_raise();
         // Tells the new copy a Telescope answered, not some other program holding the lock
@@ -637,6 +662,27 @@ mod tests {
             // One the system hands out: Windows reserves whole ranges of ports, and which ones changes from machine to machine
             Address::Port(std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port())
         }
+    }
+
+    #[test]
+    fn a_copy_on_its_way_out_is_waited_for_instead_of_raised() {
+        let address = test_address("leaving");
+        let Acquired::Lock(lock) = acquire(&address, Duration::ZERO) else { panic!("no lock") };
+        let raised = Arc::new(Mutex::new(0));
+        let count = raised.clone();
+        leaving();
+        let old = std::thread::spawn(move || {
+            let mut conn = lock.accept().unwrap();
+            answer(&mut conn, &move || *count.lock().unwrap() += 1, None, None);
+            drop(conn);
+            // Still busy finishing up
+            std::thread::sleep(Duration::from_millis(400));
+        });
+        let got = acquire(&address, Duration::ZERO);
+        LEAVING.store(false, Ordering::SeqCst);
+        old.join().unwrap();
+        assert!(matches!(got, Acquired::Lock(_)));
+        assert_eq!(*raised.lock().unwrap(), 0);
     }
 
     /// A running copy at a test address: how many raises reached it, and the actions, as they arrived.
