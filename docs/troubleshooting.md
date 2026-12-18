@@ -41,8 +41,14 @@ On Linux, a setup from before the rename still shows the camera as **Phone Camer
 **Linux: Chrome doesn't list Telescope**
 Chrome only lists cameras that do nothing but capture, and on Linux the Telescope camera is also where Telescope writes its picture, so Chrome skips it. For calls in the browser, use Firefox, or use the call's desktop app, such as Discord or Zoom.
 
+**Linux: the picture is blank and the camera is called OBS Virtual Camera**
+That camera is there for OBS's own **Start Virtual Camera** button. Pick **Telescope** in the list. Only OBS writes to the other one.
+
 **The virtual camera won't open on Linux**
 The `v4l2loopback` package isn't installed or loaded. Install it (`v4l2loopback-dkms` on Debian, Ubuntu and Arch, `v4l2loopback` on Fedora and Nobara through RPM Fusion, see [Manual setup](setup.md#linux)) and click **Start streaming** again. **Virtual camera & phone** in Settings can load it by hand.
+
+**Linux: "Blocked by Secure Boot" or "Key was rejected by service"**
+Secure Boot is on and the key `v4l2loopback` is signed with isn't enrolled on your computer. Run the command the checklist shows, restart and pick **Enroll MOK** on the blue screen. [Secure Boot](setup.md#secure-boot) has every step. **Restart to finish** in the checklist means the key is queued and only the restart is missing.
 
 **Linux: `/dev/video11` is gone after a reboot**
 The module isn't loaded at boot. Starting a stream loads it again. Leave **Also switch it on at every startup** ticked in the dialog that comes up when a stream starts, or switch on **Load when the computer starts** under Virtual camera & phone in Settings.
@@ -77,10 +83,16 @@ Click **Retry**. If it fails again open an issue with your **Copy diagnostics** 
 ## Pairing and connecting
 
 **QR pairing fails ("Couldn't reach your computer.")**
-The phone and computer aren't on the same network, or the computer's firewall blocks port 7479. The dialog on the phone lists every address it tried and how each failed. Make sure both are on the same Wi-Fi and the **Phone with Telescope** step of Add a source is still open (the pairing server only runs while it is). Or plug the phone in and pair over USB.
+The phone and computer aren't on the same network, or the computer's firewall blocks port 7479 (TCP). Telescope shows a **Firewall** line under the code when it finds one in the way, see below. The dialog on the phone lists every address it tried and how each failed. Make sure both are on the same Wi-Fi and the **Phone with Telescope** step of Add a source is still open (the pairing server only runs while it is). Or plug the phone in and pair over USB.
 
 **"Update Telescope on <computer> to keep using this phone with it" or "Update the Telescope app on <phone> to connect"**
 The two apps are on different versions from before Telescope moved its ports (they were 8765 to 8768 and are now 7479 to 7482). Update the one the message names, or both. Telescope on the computer and on the phone has to be the same version.
+
+**The Firewall line under the pairing code**
+- **Windows Firewall blocks phones here:** Windows treats a new Wi-Fi as **Public** and its firewall then blocks other devices. Click **Allow** and confirm the admin prompt. That adds a rule for Telescope's program and ports, only for devices on your local network, and removes rules that block Telescope. You can also open Settings, **Network & internet**, the network's properties and pick **Private network**, which changes it for every app
+- **ufw may block the phone** and **firewalld blocks the phone** (Linux): copy the command shown there and run it in a terminal. Telescope can't read ufw's rules without root. Its line shows up after 15 seconds without a pairing, even if the ports are open already
+
+Pairing with **Add** under **Found on your network** in the Sources tab connects from the computer to the phone and works with the ports closed. So does streaming afterwards.
 
 **Which ports does the firewall need?**
 Allow 7479 on the computer while pairing. Browser camera uses 7481 and On Air 7482. Presence needs UDP 7483. The computer also has to reach the phone on 7480 and 8080. These are the defaults. Browser camera picks another free port if its own is taken and shows the port it picked in its link. Pairing does the same, but the port is only in the QR code. With 7479 taken, allow Telescope itself rather than the port. Windows shows a prompt about Telescope itself the first time and that rule covers every port. If you added rules yourself after an earlier version, replace 8765 to 8768 with 7479 to 7482. For a few releases the update messages between an older and a newer version go over the old ports (8766 on the phone and 8765 on the computer while pairing). With only the new ports open, an older and a newer version still don't connect, and neither can name the one to update.
