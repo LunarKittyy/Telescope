@@ -1,4 +1,4 @@
-<!-- covers: tools/device_row.py .github/DISCUSSION_TEMPLATE/device-compatibility.yml; checked: 532e11545 -->
+<!-- covers: tools/device_row.py .github/DISCUSSION_TEMPLATE/device-compatibility.yml; checked: 9ed63fe59 -->
 # Device compatibility
 
 Phones Telescope has been tried on and what each one can do with it. Android 8 or newer is needed. The table covers what changes from one phone to the next. Pairing, reconnecting and starting or stopping the camera work the same on every phone.
@@ -14,7 +14,7 @@ Tried Telescope on a phone that isn't here? [Tell me how it went](https://github
 | vivo V2413 | 16 | 3.1.0-nightly.374 | all of them | ✅ | ➖ | ✅ | ✅ | ➖ | ✅ |
 | Xiaomi Poco M6 Pro (2312FPCA6G) | 16 | 3.4.0 | ⚠️ main, front | n/a | 30 fps | ✅ | ✅ | 8 MP, RAW | ✅ |
 | OnePlus 7 (GM1903) | 12 | not streamed yet | main, front | n/a | 30 fps | ✅ | ➖ | 12 MP | ➖ |
-| Xiaomi 15T Pro (2506BPN68G) | 16 | 5.2.1-nightly.4978 | ⚠️ ultrawide, main, 5x, front | ❌ | ⚠️ 60 fps | ❌ | ➖ | ➖ (4096×3072, RAW) | ❌ |
+| Xiaomi 15T Pro (2506BPN68G) | 16 | 5.2.1-nightly.4978 | ⚠️ ultrawide, main, 5x, front | ❌ | ⚠️ 60 fps | ❌ | ➖ | ➖ (4096×3072, RAW) | ➖ |
 
 ## What the columns mean
 
@@ -32,7 +32,7 @@ Tried Telescope on a phone that isn't here? [Tell me how it went](https://github
 - **Samsung Galaxy S25 Ultra:** Auto covers the main camera plus both telephotos (they kick in at about 3x and 5x). The ultrawide and both front cameras show up as their own lenses
 - **Xiaomi Poco M6 Pro:** the ultrawide and macro lenses don't show up because the phone only gives other apps the main back camera and the front camera. Xiaomi's own camera app records 1080p at 60 fps but other apps get 30 at most, since the phone offers 60 fps and up only as 720p slow-motion mode, which Telescope doesn't use
 - **OnePlus 7:** filled in from its diagnostics only, it hasn't streamed yet. Like on the Poco, the 60 fps and up modes are slow-motion only (1080p up to 240 fps), which Telescope doesn't use
-- **Xiaomi 15T Pro:** advertises ultrawide, main, 5x telephoto and front lenses, up to 60 fps on main, H.264 and 4096×3072 RAW, but a Linux test on `5.2.1-nightly.4978` reported slow lens response, rough playback, broken Auto zoom and manual controls, and no mic audio (tracked in #908)
+- **Xiaomi 15T Pro:** advertises ultrawide, main, 5x telephoto and front lenses, up to 60 fps on main, H.264 and 4096×3072 RAW. A Linux test on `5.2.1-nightly.4978` reported slow lens response, rough playback and broken Auto zoom and manual controls, which haven't been tried again since later fixes. A follow-up log showed the computer not keeping up with the video and the microphone switched off on the desktop. The mic hasn't been tested with it on (#908)
 - Some phone makers close apps in the background more eagerly than others. It isn't in the table because it changes with the phone's settings and how long it's been idle as much as with the model. What helps is under "The stream stops after a while with the phone's screen off" in [Troubleshooting](troubleshooting.md#pairing-and-connecting)
 
 <details>
