@@ -23,15 +23,24 @@ LICENSE in the repository root.
 Bundled binaries
 -----------------
 
-FFmpeg (libavcodec, libavutil, libswresample, libswscale)
-    Decodes the phone's video. A decoder-only build under the GNU LGPL v2.1 or
-    later, with no GPL or non-free parts. Its licence is at the end of this
-    file. How it was built:
+FFmpeg (libavcodec, libavformat, libavutil, libswresample, libswscale)
+    Decodes the phone's video and reads RTSP, SRT and RTMP streams. A build
+    under the GNU LGPL v2.1 or later with only the decoders, demuxers and
+    protocols the app uses and no GPL or non-free parts. Its licence is near
+    the end of this file. How it was built:
     {ffmpeg}
     Source: https://ffmpeg.org/download.html
     You can replace these libraries with your own build of the same major
     version, and rust/tools/build_ffmpeg.sh in Telescope's repository is the
     exact recipe.
+
+libsrt (built into libavformat)
+    Receives SRT streams, built without encryption. Copyright (c) Haivision
+    Systems Inc. and contributors. License: Mozilla Public License 2.0, whose
+    text is near the end of this file. The source of the exact version used is
+    at the address and checksum in the build line above, and building it is
+    part of rust/tools/build_ffmpeg.sh. Used unchanged.
+    Source: https://github.com/Haivision/srt
 
 RNNoise (pyrnnoise's wheel)
     Noise reduction for the microphone.
@@ -160,7 +169,8 @@ def main():
     text = HEADER.format(ffmpeg=build) + (WINDOWS if target == "windows" else LINUX) + DOWNLOADED + CRATES
     text += "\n".join(crates(TARGETS[target]))
     text += "\n\n\nFFmpeg's licence\n----------------\n\n" + (ffmpeg / "COPYING.LGPLv2.1").read_text(encoding="utf-8")
-    text += "\n\nscrcpy-server's licence\n-----------------------\n\n" + SCRCPY_LICENCE.read_text(encoding="utf-8")
+    text += "\n\n\nlibsrt's licence\n----------------\n\n" + (ffmpeg / "LICENSE.srt-MPL-2.0").read_text(encoding="utf-8")
+    text += "\n\n\nscrcpy-server's licence\n-----------------------\n\n" + SCRCPY_LICENCE.read_text(encoding="utf-8")
     out.write_text(text, encoding="utf-8")
 
 

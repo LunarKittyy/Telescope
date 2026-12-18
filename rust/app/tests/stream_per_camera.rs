@@ -564,6 +564,47 @@ fn a_phone_zoom_crossing_an_auto_lens_stop_keeps_the_framing_without_echoing_the
 }
 
 #[test]
+fn a_phone_change_from_before_a_lens_was_picked_here_doesnt_take_the_pick_back() {
+    let r = with_camera("phone-lens-late");
+    r.w.state.borrow_mut().register(Box::new(telescope_effects::transforms::TransformsPlugin::new())).unwrap();
+    r.start();
+    // The phone echoes the last lens or zoom command it took in
+    let echoing = |mut state: Value, applied: u64| {
+        state["applied_seq"] = json!(applied);
+        // the test rig's client has an empty session
+        state["applied_session"] = json!("");
+        state
+    };
+    r.phone_says("pixel", echoing(two_lenses(0, 0, "computer"), 0));
+    r.pump();
+    ui(&r, "camera_control", "card", "lens-picked", vec![json!(1)]);
+    let poll = |state| {
+        r.w.phone_report(telescope_shell::sources::Report::Polled { source_id: "pixel".into(), session_id: r.session_id("pixel"), state });
+        r.pump();
+    };
+    // Pinched on the first lens, and read before the phone got the pick
+    let mut late = echoing(two_lenses(0, 1, "phone"), 0);
+    late["revs"]["zoom"] = json!(1);
+    late["origin"]["zoom"] = json!("phone");
+    late["zoom_crop"] = json!(2.5);
+    r.forget_heard();
+    poll(late);
+    // A whole state from before the pick, too
+    r.phone_says("pixel", echoing(two_lenses(0, 0, "computer"), 0));
+    r.pump();
+    assert!(!r.did_hear("panel camera switched 0"), "{:?}", r.heard());
+    assert_eq!(r.w.state.borrow().view.zoom, 1.0);
+    assert_eq!(card_prop(&r, "current-lens"), slint_interpreter::Value::Number(1.0));
+    // The phone has the pick, and a switch made on it afterwards is heard
+    let applied = r.link.control("pixel").order.lock().unwrap().0;
+    poll(echoing(two_lenses(1, 2, "computer"), applied));
+    poll(echoing(two_lenses(0, 3, "phone"), applied));
+    assert!(r.did_hear("panel camera switched 0"), "{:?}", r.heard());
+    r.w.stop_all_streams();
+    r.pump();
+}
+
+#[test]
 fn a_lens_switched_on_the_phone_is_a_camera_switch_here_and_nothing_is_sent_back() {
     let r = with_camera("phone-lens");
     r.start();

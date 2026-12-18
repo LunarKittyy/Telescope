@@ -6,6 +6,7 @@ use telescope_core::i18n::Fields;
 use serde_json::{json, Value};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
 
@@ -283,6 +284,17 @@ pub enum Acquired {
     Taken,
 }
 
+/// How long a new copy waits for one that said it's on its way out.
+const LEAVING_WAIT: Duration = Duration::from_secs(40);
+
+/// Set once this copy's window has gone while the process still has things to finish.
+static LEAVING: AtomicBool = AtomicBool::new(false);
+
+/// From here on a later launch waits for this process to end and takes over, rather than asking it to show a window.
+pub fn leaving() {
+    LEAVING.store(true, Ordering::SeqCst);
+}
+
 /// The lock, or what happened asking the copy that has it to show itself. wait: keep trying this long first, for a
 /// relaunch after an update while the old copy exits.
 pub fn acquire(address: &Address, wait: Duration) -> Acquired {
@@ -294,6 +306,29 @@ pub fn acquire(address: &Address, wait: Duration) -> Acquired {
             Err(_) => break,
         }
     }
+    match ask_to_show(address).as_slice() {
+        b"ok" => Acquired::Raised,
+        b"wait" => {
+            let deadline = Instant::now() + LEAVING_WAIT;
+            while Instant::now() < deadline {
+                if let Ok(lock) = Lock::bind(address) {
+                    return Acquired::Lock(lock);
+                }
+                // Another launch that was told to wait may have taken over by now, and is the one to show
+                if ask_to_show(address) == b"ok" {
+                    return Acquired::Raised;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            Acquired::Taken
+        }
+        b"other" => Acquired::OtherUser,
+        _ => Acquired::Taken,
+    }
+}
+
+/// What the copy that has the lock answers a raise with; empty when it doesn't.
+fn ask_to_show(address: &Address) -> Vec<u8> {
     let mut reply = [0u8; 5];
     let mut got = 0;
     if let Ok(mut c) = connect(address, Duration::from_secs(2)) {
@@ -308,11 +343,7 @@ pub fn acquire(address: &Address, wait: Duration) -> Acquired {
             }
         }
     }
-    match &reply[..got] {
-        b"ok" => Acquired::Raised,
-        b"other" => Acquired::OtherUser,
-        _ => Acquired::Taken,
-    }
+    reply[..got].to_vec()
 }
 
 /// What to tell someone whose start didn't get the lock (_other_user_notice, _port_taken_notice): (title, text).
@@ -445,6 +476,12 @@ pub type McpOpen = dyn Fn() -> Result<McpServe, String> + Send;
 /// raises and `--action` carry on being answered while it stays open.
 pub fn answer_with(conn: &mut Conn, on_raise: &dyn Fn(), on_action: Option<&dyn Fn(Value) -> Value>, on_mcp: Option<&McpOpen>,
                    control_key: Option<&str>) {
+    answer_as(&LEAVING, conn, on_raise, on_action, on_mcp, control_key);
+}
+
+/// answer_with for a copy that is on its way out when leaving says so.
+fn answer_as(leaving: &AtomicBool, conn: &mut Conn, on_raise: &dyn Fn(), on_action: Option<&dyn Fn(Value) -> Value>,
+             on_mcp: Option<&McpOpen>, control_key: Option<&str>) {
     conn.set_timeout(Some(Duration::from_secs(1)));
     let mut first = [0u8; 4096];
     let n = match conn.read(&mut first) {
@@ -469,6 +506,9 @@ pub fn answer_with(conn: &mut Conn, on_raise: &dyn Fn(), on_action: Option<&dyn 
             _ => json!({"ok": false, "text": tr("Telescope rejected the request because it didn't come from this user's Telescope command.")}),
         };
         answer.to_string().into_bytes()
+    } else if message.starts_with(RAISE) && &message[RAISE.len()..] == user_token().as_bytes() && leaving.load(Ordering::SeqCst) {
+        // Its window has gone: the new copy waits for the lock instead
+        b"wait".to_vec()
     } else if message.starts_with(RAISE) && &message[RAISE.len()..] == user_token().as_bytes() {
         on_raise();
         // Tells the new copy a Telescope answered, not some other program holding the lock
@@ -637,6 +677,44 @@ mod tests {
             // One the system hands out: Windows reserves whole ranges of ports, and which ones changes from machine to machine
             Address::Port(std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port())
         }
+    }
+
+    #[test]
+    fn a_copy_on_its_way_out_is_waited_for_instead_of_raised() {
+        let address = test_address("leaving");
+        let Acquired::Lock(lock) = acquire(&address, Duration::ZERO) else { panic!("no lock") };
+        let raised = Arc::new(Mutex::new(0));
+        let count = raised.clone();
+        let old = std::thread::spawn(move || {
+            let mut conn = lock.accept().unwrap();
+            answer_as(&AtomicBool::new(true), &mut conn, &move || *count.lock().unwrap() += 1, None, None, None);
+            drop(conn);
+            // Still busy finishing up
+            std::thread::sleep(Duration::from_millis(400));
+        });
+        let got = acquire(&address, Duration::ZERO);
+        old.join().unwrap();
+        assert!(matches!(got, Acquired::Lock(_)));
+        assert_eq!(*raised.lock().unwrap(), 0);
+    }
+
+    #[test]
+    fn a_launch_that_loses_the_takeover_raises_the_winner() {
+        let address = test_address("two-waiting");
+        let Acquired::Lock(lock) = acquire(&address, Duration::ZERO) else { panic!("no lock") };
+        let raised = Arc::new(Mutex::new(0));
+        let count = raised.clone();
+        let holder = std::thread::spawn(move || {
+            // First the copy on its way out, then the other launch that took over from it
+            for leaving in [true, false] {
+                let mut conn = lock.accept().unwrap();
+                let count = count.clone();
+                answer_as(&AtomicBool::new(leaving), &mut conn, &move || *count.lock().unwrap() += 1, None, None, None);
+            }
+        });
+        assert!(matches!(acquire(&address, Duration::ZERO), Acquired::Raised));
+        holder.join().unwrap();
+        assert_eq!(*raised.lock().unwrap(), 1);
     }
 
     /// A running copy at a test address: how many raises reached it, and the actions, as they arrived.
