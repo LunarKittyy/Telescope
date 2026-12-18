@@ -82,11 +82,29 @@ pub(crate) fn connect(daemon: &Daemon, port: u16, deadline: Instant, open: &Open
     let devices = usb_devices(&reply)?;
     drop(socket);
     let mut failure = Error::NoDevice;
-    for device in devices {
-        let mut socket = daemon.dial(deadline, open).map_err(Error::Daemon)?;
+    let count = devices.len();
+    for (index, device) in devices.into_iter().enumerate() {
+        // Each phone gets its share of what's left, so one that doesn't answer can't use up the time of the next
+        let share = deadline.saturating_duration_since(Instant::now()) / u32::try_from(count - index).unwrap_or(u32::MAX);
+        let until = Instant::now() + share;
+        let mut socket = daemon.dial(until, open).map_err(Error::Daemon)?;
         // The port goes in network byte order
         let extra = format!("<key>DeviceID</key><integer>{device}</integer><key>PortNumber</key><integer>{}</integer>", port.to_be());
-        let reply = exchange(&mut socket, "Connect", &extra, deadline)?;
+        let reply = exchange(&mut socket, "Connect", &extra, until).and_then(|reply| match reply["MessageType"].as_str() {
+            Some("Result") => Ok(reply),
+            _ => Err(Error::Failed("Connect: the reply isn't a Result".into())),
+        });
+        // A stop ends the whole search, not just this phone's turn
+        if open.stopped() {
+            return Err(Error::Failed("stopped".into()));
+        }
+        let reply = match reply {
+            Ok(reply) => reply,
+            Err(error) => {
+                failure = error;
+                continue;
+            }
+        };
         match reply["Number"].as_i64() {
             Some(CONNECTED) => return Ok(socket),
             Some(REFUSED) => failure = Error::Refused,
@@ -106,6 +124,9 @@ fn usb_devices(reply: &Value) -> Result<Vec<i64>, Error> {
         .collect())
 }
 
+/// The tag each request carries and its reply has to repeat.
+const TAG: u32 = 1;
+
 /// Sends one request and reads its reply.
 fn exchange(socket: &mut DeadlineSocket, message: &str, extra: &str, deadline: Instant) -> Result<Value, Error> {
     let body = format!(
@@ -116,10 +137,14 @@ fn exchange(socket: &mut DeadlineSocket, message: &str, extra: &str, deadline: I
          <key>kLibUSBMuxVersion</key><integer>3</integer>{extra}</dict></plist>\n"
     );
     let failed = |error: io::Error| Error::Failed(format!("{message}: {error}"));
-    socket.write_all(&packet(1, body.as_bytes()), deadline).map_err(failed)?;
+    socket.write_all(&packet(TAG, body.as_bytes()), deadline).map_err(failed)?;
     let mut header = [0; HEADER_LEN];
     read_exact(socket, &mut header, deadline).map_err(failed)?;
-    let length = u32::from_le_bytes(header[..4].try_into().unwrap()) as usize;
+    let word = |at: usize| u32::from_le_bytes(header[at..at + 4].try_into().unwrap());
+    if [word(4), word(8), word(12)] != [PLIST_VERSION, PLIST_MESSAGE, TAG] {
+        return Err(Error::Failed(format!("{message}: reply with version {}, message {}, tag {}", word(4), word(8), word(12))));
+    }
+    let length = word(0) as usize;
     if !(HEADER_LEN..=MAX_REPLY).contains(&length) {
         return Err(Error::Failed(format!("{message}: reply of {length} bytes")));
     }

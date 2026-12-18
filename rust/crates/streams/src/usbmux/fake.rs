@@ -7,6 +7,9 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use telescope_core::Value;
 
+/// A `result` for a phone whose Connect gets no answer.
+pub const STALL: i64 = -1;
+
 /// One attached phone as ListDevices reports it.
 #[derive(Clone)]
 pub struct Phone {
@@ -50,6 +53,11 @@ fn serve(mut socket: TcpStream, phones: &[Phone], seen: &Mutex<Vec<Value>>, pipe
         }
         Some("Connect") => {
             let result = phones.iter().find(|p| Some(p.id) == request["DeviceID"].as_i64()).map_or(2, |p| p.result);
+            if result == STALL {
+                // Until the client gives up
+                let _ = socket.read_to_end(&mut Vec::new());
+                return;
+            }
             reply(&mut socket, &format!("<dict><key>MessageType</key><string>Result</string><key>Number</key><integer>{result}</integer></dict>"));
             if result == 0 {
                 pipe(socket);

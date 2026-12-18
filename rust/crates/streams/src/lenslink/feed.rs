@@ -25,17 +25,16 @@ pub(super) struct LensLinkFeed {
     asked: Option<Instant>,
     /// Whether the newest VIDEO_CONFIG is one that can be shown. While it isn't, video is skipped.
     usable: bool,
-    mic: Arc<mic::Mic>,
-    /// Set once there's a picture, for as long as the feed lives.
-    connected: Option<mic::Connected>,
+    /// This connection's audio.
+    mic: mic::Connection,
 }
 
 impl LensLinkFeed {
     pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>) -> Result<Self, String> {
-        let result = Self::handshake(socket, open, mic.clone()).and_then(|mut feed| {
+        let result = Self::handshake(socket, open, mic.connection()).and_then(|mut feed| {
             open.report_waiting(&tr("Waiting for the first picture from the phone"));
             feed.first = Some(feed.next_video()?);
-            feed.connected = Some(mic.connected());
+            feed.mic.shown();
             Ok(feed)
         });
         result.map_err(|error| {
@@ -43,9 +42,9 @@ impl LensLinkFeed {
         })
     }
 
-    fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: Arc<mic::Mic>) -> Result<Self, String> {
+    fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection) -> Result<Self, String> {
         let mut feed = Self {
-            socket, video_by: Instant::now() + VIDEO_TIME, saw_video: false, synced: false, first: None, end: None, asked: None, usable: false, mic, connected: None,
+            socket, video_by: Instant::now() + VIDEO_TIME, saw_video: false, synced: false, first: None, end: None, asked: None, usable: false, mic,
         };
         let mut progress = Some((Instant::now() + HANDSHAKE_TIME, "handshake deadline exceeded"));
         let mut hello = false;
@@ -172,6 +171,7 @@ impl VideoFeed for LensLinkFeed {
             }
         });
         if let Err(end) = &result {
+            self.mic.end();
             self.stopper().stop();
             self.end = Some(end.clone());
         }

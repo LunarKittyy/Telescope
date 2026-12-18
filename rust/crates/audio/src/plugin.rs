@@ -137,6 +137,10 @@ impl AudioFeed for SessionFeed {
     fn stopper(&self) -> Option<Box<dyn FeedStopper>> {
         self.feed.stopper()
     }
+
+    fn restarted(&mut self) -> bool {
+        self.feed.restarted()
+    }
 }
 
 impl Drop for SessionFeed {
@@ -153,7 +157,7 @@ impl AudioRoutes for LinkAudio {
             RouteSpec::Network { address } => format!("https://{address}/v1/audio"),
         };
         let link = self.0.clone();
-        let open: Opener = Arc::new(move || {
+        let open: Opener = Arc::new(move |_| {
             let session = link.open_route(&phone, &route, "/v1/video.h264", None)?;
             match session.open_audio() {
                 Ok(feed) => Ok(Box::new(SessionFeed { feed, session }) as Box<dyn AudioFeed>),
@@ -179,7 +183,8 @@ impl AudioRoutes for WithSources {
             return self.rest.as_ref()?.audio(source_id);
         }
         let (sources, sid) = (self.sources.clone(), source_id.to_string());
-        let open: Opener = Arc::new(move || sources.open(&sid).unwrap_or_else(|| Err(tr("That source isn't available anymore."))));
+        let open: Opener =
+            Arc::new(move |stop| sources.open_stoppable(&sid, stop).unwrap_or_else(|| Err(tr("That source isn't available anymore."))));
         Some((self.sources.key(source_id), open))
     }
 }

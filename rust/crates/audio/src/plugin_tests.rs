@@ -169,7 +169,7 @@ impl AudioRoutes for Routes {
     fn audio(&self, source_id: &str) -> Option<(String, Opener)> {
         let url = self.0.lock().unwrap().get(source_id).cloned()?;
         let sid = source_id.to_string();
-        Some((url, Arc::new(move || Err(format!("not in tests: {sid}")))))
+        Some((url, Arc::new(move |_| Err(format!("not in tests: {sid}")))))
     }
 }
 
@@ -351,7 +351,7 @@ fn on_follows_the_stream() {
     assert!(w.lock().unwrap().started && w.lock().unwrap().url == WIFI);
     // Signing in is the route's: the worker opens through the opener of the stream's own route, and audio.rs sends the token
     let open = r.openers.lock().unwrap().last().unwrap().clone();
-    assert_eq!(open().err().unwrap(), "not in tests: phone");
+    assert_eq!(open(&Default::default()).err().unwrap(), "not in tests: phone");
     r.status_from_worker("ok", "");
     assert_eq!(r.h.status(), ""); // the meter shows it's working
     r.stop();
@@ -933,7 +933,7 @@ fn a_source_with_a_mic_of_its_own_comes_before_the_phones_routes() {
     let routes = WithSources { sources: Arc::new(Browsers), rest: Some(phones) };
     let (key, open) = routes.audio("browser:b1").unwrap();
     assert_eq!(key, "browser:/audio"); // what the jitter buffer takes for a browser
-    assert_eq!(open().err().as_deref(), Some("The browser didn't allow the microphone."));
+    assert_eq!(open(&Default::default()).err().as_deref(), Some("The browser didn't allow the microphone."));
     assert_eq!(routes.audio("phone-1").unwrap().0, "https://10.0.0.5/v1/audio");
     assert!(routes.audio("nobody").is_none());
 }
