@@ -49,7 +49,7 @@ fn choices(action: &ActionSpec) -> Vec<String> {
 }
 
 fn one_lens(lens: Value, rest: Value) -> Value {
-    let mut state = json!({"cameras": [lens], "auto": true});
+    let mut state = json!({"cameras": [lens], "auto": true, "wb_mode": "auto"});
     state.as_object_mut().unwrap().extend(rest.as_object().unwrap().clone());
     state
 }
@@ -148,10 +148,10 @@ fn choice_on_exclusive_buttons_clicks_the_next() {
 
 #[test]
 fn choice_over_buttons_that_come_and_go() {
-    let mut r = Rig::new(json!({"cameras": [], "auto": true}));
+    let mut r = Rig::new(json!({"cameras": [], "auto": true, "wb_mode": "auto"}));
     assert_eq!(r.run("camera.lens", json!({"op": "next"})), None, "no lenses yet");
     assert!(choices(&r.action("camera.lens")).is_empty());
-    r.state(json!({"cameras": [{"id": "0", "label": "Wide", "current": true}, {"id": "1", "label": "Tele"}], "auto": true}));
+    r.state(json!({"cameras": [{"id": "0", "label": "Wide", "current": true}, {"id": "1", "label": "Tele"}], "auto": true, "wb_mode": "auto"}));
     assert_eq!(r.run("camera.lens", json!({"op": "next"})).as_deref(), Some("Lens: Tele"));
     assert_eq!(r.cam.lenses.checked, Some(1));
     assert_eq!(choices(&r.action("camera.lens")).len(), 2);

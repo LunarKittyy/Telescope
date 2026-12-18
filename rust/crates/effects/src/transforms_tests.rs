@@ -229,6 +229,21 @@ fn a_picked_lens_rescales_local_crop_and_displays_adopted_zoom() {
 }
 
 #[test]
+fn a_phone_lens_change_keeps_the_zoom_the_person_set_on_a_pinned_lens() {
+    let mut r = Rig::new();
+    r.view_status(&ViewStatus { streaming: true, zoom_base: 0.67, zoom_min: 0.67, ..ViewStatus::default() });
+    r.zoom(134);
+    assert!(approx(r.plugin.get_config()["zoom"].as_f64().unwrap(), 2.0));
+    // The phone goes to 1x: Auto at the main lens, then the phone's framing is adopted
+    r.view_status(&ViewStatus { streaming: true, zoom_auto: true, zoom_base: 1.0, zoom_min: 0.67, ..ViewStatus::default() });
+    r.event(Event::ViewAdopted { zoom: 1.0, pan_x: 0.0, pan_y: 0.0 });
+    r.ui("flip-toggled", vec![json!(0), json!(true)]);
+    let saved = r.plugin.get_config();
+    assert!(approx(saved["zoom"].as_f64().unwrap(), 2.0), "{saved}");
+    assert!(saved.get("zoom_auto").is_none(), "{saved}");
+}
+
+#[test]
 fn auto_zoom_round_trips_before_the_active_lens_is_known() {
     for (zoom, zoom_base) in [(0.7, 0.67), (5.0, 3.8)] {
         let auto = ViewStatus { streaming: true, zoom_auto: true, zoom_min: 0.67, zoom_base, ..ViewStatus::default() };

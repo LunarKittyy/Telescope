@@ -1317,21 +1317,6 @@ mod tests {
     }
 
     #[test]
-    fn auto_zoom_stays_on_when_the_phone_crosses_onto_the_wide_lens() {
-        let (mut vc, mut view) = (ViewController::new(), View::default());
-        vc.stream_start(&view, "p1", 1, 0.0);
-        vc.phone_state(&view, &auto_and_wide("0"), 0.0);
-        let state = auto_and_wide("4");
-        // As the poll does it: the lens and zoom are taken in, then CameraSwitched follows
-        vc.phone_lens_zoomed(&mut view, &state, 1.0);
-        vc.camera_switched(&mut view, &state["cameras"][1], 1.0);
-        assert!(vc.zoom_auto);
-        // Picking that same lens by hand afterwards still leaves Auto
-        vc.camera_switched(&mut view, &state["cameras"][1], 2.0);
-        assert!(!vc.zoom_auto);
-    }
-
-    #[test]
     fn auto_zoom_stays_on_when_a_poll_sees_the_lens_before_the_zoom() {
         let (mut vc, mut view) = (ViewController::new(), View::default());
         vc.stream_start(&view, "p1", 1, 0.0);
@@ -1378,6 +1363,22 @@ mod tests {
                 if status["zoom_base"] == json!(1.0))), "{said:?}");
             assert!(!said.iter().any(|s| matches!(s, Said::Zoom(..) | Said::Emit(Event::ViewAdopted { .. }))));
         }
+    }
+
+    #[test]
+    fn a_phone_switch_to_a_physical_lens_keeps_auto_zoom_on() {
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "p1", 1, 0.0);
+        vc.phone_state(&view, &auto_and_wide("0"), 0.0);
+        assert!(vc.zoom_auto);
+        let mut state = auto_and_wide("4");
+        state["zoom_ratio"] = json!(1.0);
+        vc.phone_lens_zoomed(&mut view, &state, 1.0);
+        vc.camera_switched(&mut view, &state["cameras"][1], 1.0);
+        assert!(vc.zoom_auto, "the phone's own switch isn't a desktop lens pick");
+        // A later pick of the same lens on the desktop still counts
+        vc.camera_switched(&mut view, &state["cameras"][1], 2.0);
+        assert!(!vc.zoom_auto);
     }
 
     #[test]

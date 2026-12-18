@@ -118,6 +118,9 @@ class CameraSessionController(
         private const val OPEN_SETTLE_MS = 5_000L  // how long stop() waits for an open to answer
         private const val CLOSE_WAIT_MS = 1_000L  // how long a session rebuild waits for the old one to say it closed
         private const val ENCODER_CAP_CHECK_MS = 3_000L
+        // A new encoder with nothing out this long after the session started, while the camera ran at least this many frames, is silent
+        private const val ENCODER_SILENT_MS = 3_000L
+        private const val ENCODER_SILENT_RESULTS = 10
         private const val COOL_DOWN_MS = 30_000L
         // False once this phone's encoder was caught ignoring KEY_MAX_FPS_TO_ENCODER; every step is checked until then
         @Volatile var encoderCapWorks: Boolean? = null
@@ -143,6 +146,8 @@ class CameraSessionController(
     @Volatile private var previewSized: ((String, android.util.Size) -> Surface?)? = null
     // Told when the session refused what previewSized gave (Preview's GL pass): Preview then lets it go and draws plain
     @Volatile private var previewRefused: (() -> Unit)? = null
+    // Set once a session refused Preview sharing the encoder's output: Preview then gets an output of its own
+    @Volatile private var previewUnshared = false
 
     private data class MeasuredWb(val gains: RggbChannelVector, val ccm: ColorSpaceTransform)
 
@@ -357,6 +362,8 @@ class CameraSessionController(
     @Volatile private var capInEncoder = false
     @Volatile private var sessionFps = 0  // the rate the camera's last repeating request was built for
     private var capCheckGeneration = 0
+    private var silenceWatched: H264Encoder? = null  // the encoder watched for its first frame
+    private var resultsSinceWatch = 0  // camera frames since that watch began
 
     private fun canCapInEncoder(): Boolean = encoder != null && heatCap() == null &&
         (gate != null || (encoderCapWorks != false && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q))
@@ -1003,7 +1010,7 @@ class CameraSessionController(
         sized: ((String, android.util.Size) -> Surface?)? = null,
         refused: (() -> Unit)? = null,
     ) {
-        post { previewBase = surface; previewSurface = surface; previewSized = sized; previewRefused = refused; reconfigureSession() }
+        post { previewBase = surface; previewSurface = surface; previewSized = sized; previewRefused = refused; previewUnshared = false; reconfigureSession() }
     }
 
     // onDetached fires after surface is dropped and session rebuilt; on a stopped controller, after the camera is closed, as the old
@@ -1015,9 +1022,10 @@ class CameraSessionController(
             previewBase = null
             previewSized = null
             previewRefused = null
+            previewUnshared = false
             if (stopped) afterStop(onDetached) else reconfigureSession(onDetached)
         }
-        if (!posted) { previewSurface = null; previewBase = null; previewSized = null; previewRefused = null; afterStop(onDetached) }
+        if (!posted) { previewSurface = null; previewBase = null; previewSized = null; previewRefused = null; previewUnshared = false; afterStop(onDetached) }
     }
 
     // Callbacks that wait for a stop to finish closing the camera (guarded by afterStopLock); null once it has
@@ -1063,8 +1071,16 @@ class CameraSessionController(
             reconfigureSession(onComplete)
             return true
         }
+        if (!previewUnshared && encoder != null) {
+            // Some cameras refuse one output shared by two surfaces: try Preview as an output of its own before giving up on it
+            previewUnshared = true
+            onControlError("$op.previewUnshared", e ?: IllegalStateException("configure failed"))
+            reconfigureSession(onComplete)
+            return true
+        }
         previewSurface = null
         previewBase = null
+        previewUnshared = false
         onControlError("$op.previewDropped", e ?: IllegalStateException("configure failed"))
         reconfigureSession(onComplete)
         return true
@@ -1145,7 +1161,7 @@ class CameraSessionController(
             try {
                 lateinit var built: H264Encoder
                 // Queued behind a size change, a report from the old encoder must not count against the new one
-                built = H264Encoder(streamWidth, streamHeight, streamFps(), currentBitrate(),
+                built = H264Encoder(currentCamera?.id.orEmpty(), streamWidth, streamHeight, streamFps(), currentBitrate(),
                     onFrameAllowed = { timestampNs, key ->
                         val mono = System.nanoTime()
                         val realtime = SystemClock.elapsedRealtimeNanos()
@@ -1373,7 +1389,7 @@ class CameraSessionController(
         val video = encoder?.let { gate?.inputSurface ?: it.inputSurface }
         val preview = previewSurface
         // Some lenses feed only one of two video outputs, so Preview shares the encoder's stream
-        val shared = video != null && preview != null && video in targets && preview in targets
+        val shared = !previewUnshared && video != null && preview != null && video in targets && preview in targets
         return (if (shared) targets - preview!! else targets).map { surface ->
             OutputConfiguration(surface).also { cfg ->
                 if (shared && surface === video) { cfg.enableSurfaceSharing(); cfg.addSurface(preview!!) }
@@ -1498,10 +1514,35 @@ class CameraSessionController(
             if (taken) { taken = false; unwatchAvailability() }
             // Only after Camera2 accepts the repeating request are frames guaranteed en route
             onStateChanged(StreamState.Streaming, "startRepeating", null)
+            watchForSilence()
         } catch (e: Exception) {  // also IllegalStateException for a session closed meanwhile
             if (stopped) return
             fail("startRepeating", e)
         }
+    }
+
+    // An encoder can take its setup without complaint and then send nothing, which leaves the desktop reconnecting
+    // forever. Once the camera has clearly run, a silent one is rebuilt without that setup, and MJPEG
+    // takes over when none is left.
+    private fun watchForSilence() {
+        val enc = encoder ?: return
+        if (codec != H264Stream.CODEC_H264 || silenceWatched === enc) return
+        silenceWatched = enc
+        resultsSinceWatch = 0
+        handler?.postDelayed({ checkSilence(enc) }, ENCODER_SILENT_MS)
+    }
+
+    private fun checkSilence(enc: H264Encoder) {
+        if (stopped || encoder !== enc || codec != H264Stream.CODEC_H264 || enc.encoded > 0) return
+        // During a photo, or before the camera has really started, there's nothing to judge yet
+        if (stillPaused || previewRecovery.holding || resultsSinceWatch < ENCODER_SILENT_RESULTS) {
+            handler?.postDelayed({ checkSilence(enc) }, ENCODER_SILENT_MS)
+            return
+        }
+        android.util.Log.w(TAG, "The H.264 encoder sent nothing in $resultsSinceWatch camera frames: rebuilding it")
+        onControlError("h264Silent", IllegalStateException("no H.264 output in $resultsSinceWatch camera frames"))
+        enc.markSilent()
+        reopen("h264Silent")
     }
 
     // What the stream shows under the current zoom, in request coordinates; null = the whole frame. With a
@@ -1896,6 +1937,7 @@ class CameraSessionController(
             result: TotalCaptureResult
         ) {
             if (session !== captureSession) return
+            resultsSinceWatch++
             val ae = result.get(CaptureResult.CONTROL_AE_STATE)
             val ready = result.get(CaptureResult.CONTROL_AE_MODE) == CaptureRequest.CONTROL_AE_MODE_OFF ||
                 ae == CaptureResult.CONTROL_AE_STATE_CONVERGED ||

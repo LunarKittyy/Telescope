@@ -156,6 +156,8 @@ pub struct TransformsPlugin {
     taken_by: String,
     /// The user's zoom and whether it is on the family scale, kept while showing the phone's zoom.
     person_zoom: Option<(f64, bool)>,
+    /// The saved zoom as it was before the last switch in or out of Auto, for the phone framing adopted right after it.
+    zoom_before_scale: Option<(f64, bool)>,
     /// The user's pan (x, y, steps), kept while showing the phone's pan.
     person_pan: Option<(f64, f64, [i32; 2])>,
     /// Saved Auto zoom waiting for the phone's lens range.
@@ -216,6 +218,7 @@ impl TransformsPlugin {
             status: ViewStatus::default(),
             taken_by: String::new(),
             person_zoom: None,
+            zoom_before_scale: None,
             deferred_family_zoom: None,
             person_pan: None,
             zoom_where: String::new(),
@@ -598,6 +601,7 @@ impl TransformsPlugin {
     fn framing_changed(&mut self, host: &mut dyn Host, keep_raw: bool, zoom: bool, pan: bool) {
         if zoom {
             self.person_zoom = None;
+            self.zoom_before_scale = None;
             self.deferred_family_zoom = None;
         }
         if pan {
@@ -626,6 +630,7 @@ impl TransformsPlugin {
 
     fn reset_all(&mut self, host: &mut dyn Host) {
         self.person_zoom = None;
+        self.zoom_before_scale = None;
         self.deferred_family_zoom = None;
         self.person_pan = None;
         self.flip_h = false;
@@ -709,6 +714,10 @@ impl TransformsPlugin {
                 self.deferred_family_zoom = Some(zoom);
             }
         }
+        if status.streaming && status.zoom_auto != self.status.zoom_auto {
+            // The phone's framing may be adopted right after this, and the saved zoom is the one on the scale it had until now
+            self.zoom_before_scale = Some(self.config_zoom());
+        }
         let old = std::mem::replace(&mut self.status, status.clone());
         let restore = if status.zoom_auto { self.deferred_family_zoom.take() } else { None };
         let scale_changed = (status.zoom_base - old.zoom_base).abs() > 1e-4
@@ -771,7 +780,7 @@ impl TransformsPlugin {
 
     /// The phone was zoomed on the phone: the card shows where the framing is now, and what gets saved stays what the person set.
     fn view_adopted(&mut self, host: &mut dyn Host, zoom: f64, pan_x: f64, pan_y: f64) {
-        let saved_zoom = self.config_zoom();
+        let saved_zoom = self.zoom_before_scale.take().unwrap_or_else(|| self.config_zoom());
         self.person_zoom.get_or_insert(saved_zoom);
         self.person_pan.get_or_insert((self.pan_x, self.pan_y, self.pan_steps));
         let display = zoom * self.zoom_base();
@@ -1054,6 +1063,7 @@ impl Plugin for TransformsPlugin {
         self.held_behind.drop_shown(host);
         self.leave_stream(host);
         // The framing the phone made on its own was that stream's: the person's own is back
+        self.zoom_before_scale = None;
         let (zoom, pan) = (self.person_zoom.take(), self.person_pan.take());
         if zoom.is_some() || pan.is_some() {
             if let Some((zoom, family)) = zoom {
@@ -1182,6 +1192,7 @@ impl Plugin for TransformsPlugin {
         self.lens_steps = (number_in(cfg.get("distortion"), 0.0, LENS_RANGE.0 as f64 / 100.0, LENS_RANGE.1 as f64 / 100.0) * 100.0).round_ties_even() as i32;
         self.pending_view = true;
         self.person_zoom = None;
+        self.zoom_before_scale = None;
         self.person_pan = None;
         Ok(())
     }
