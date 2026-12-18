@@ -910,7 +910,10 @@ impl Shared {
     /// The reader the opener makes and the clock its capture times are read against (the slot takes it once the reader is the stream's).
     fn open_cap_with(&self, opener: &Opener) -> Result<(Cap, Option<Arc<telescope_core::clock::PhoneClock>>), String> {
         // Listed before the stop flag is looked at, so a stop either sees this open in the list or is seen here
-        let open = telescope_core::media::OpenStop::default();
+        let events = self.events.clone();
+        let open = telescope_core::media::OpenStop::with_waiting(move |text| {
+            events(WorkerEvent::Status("info".into(), text.into()));
+        });
         self.opening.lock().unwrap().push(open.clone());
         if self.stopped() {
             // Not even begun: a hand-over's opener opens the phone's session on its route first, and nothing would release that one
