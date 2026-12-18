@@ -201,8 +201,8 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
     if lenslink.is_some() {
         reserved.push(telescope_streams::lenslink::PLUGIN_NAME.into());
     }
-    let mobcam = dev::mobcam_target();
-    if mobcam.is_some() {
+    let mobcam = dev::mobcam();
+    if mobcam {
         reserved.push(telescope_streams::mobcam::PLUGIN_NAME.into());
     }
     let network = dev::network_stream();
@@ -290,8 +290,8 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
             if let Some(lenslink) = lenslink {
                 plugins.push(Box::new(lenslink));
             }
-            if let Some(address) = mobcam {
-                plugins.push(Box::new(telescope_streams::mobcam::MobcamPlugin::new(address)));
+            if mobcam {
+                plugins.push(Box::new(telescope_streams::mobcam::MobcamPlugin));
             }
             if let Some(stream) = network.clone() {
                 plugins.push(Box::new(telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), stream)));
