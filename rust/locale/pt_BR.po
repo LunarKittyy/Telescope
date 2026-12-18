@@ -2716,6 +2716,12 @@ msgstr "Contornos das lentes"
 msgid "Lens switch"
 msgstr "Troca de lente"
 
+msgid "LensLink Camera"
+msgstr ""
+
+msgid "LensLink Camera is removed from the device picker."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Menos alcance oferece intervalos mais precisos. Mais alcance ajuda um celular com som baixo."
 
@@ -5536,6 +5542,9 @@ msgstr "Inicie a transmissão para tirar fotos."
 msgid "Start streaming to use low light"
 msgstr "Inicie a transmissão para usar pouca luz"
 
+msgid "Start the camera in LensLink"
+msgstr ""
+
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "Inicie a transmissão primeiro para que o Automático tenha uma imagem para analisar."
 
@@ -5735,6 +5744,9 @@ msgstr "Transmita de jogos, do OBS e de outros programas neste computador que co
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Transmita de programas neste computador que compartilham a imagem pelo Spout."
+
+msgid "Stream from the LensLink camera on your phone."
+msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Transmita de webcams e placas de captura conectadas a este computador."
@@ -6630,6 +6642,9 @@ msgstr ""
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "O celular faz a medição no ponto escolhido manualmente."
+
+msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
+msgstr ""
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -7691,6 +7706,9 @@ msgstr "Aguardando o navegador. Escaneie o código no cartão Câmera do navegad
 
 msgid "Waiting for the first frame…"
 msgstr "Aguardando o primeiro quadro…"
+
+msgid "Waiting for the first picture from the phone"
+msgstr ""
 
 msgid "Waiting for the graphics card"
 msgstr "Aguardando a placa de vídeo"

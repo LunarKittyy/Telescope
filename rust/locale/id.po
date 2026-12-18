@@ -2710,6 +2710,12 @@ msgstr "Garis batas lensa"
 msgid "Lens switch"
 msgstr "Pindah lensa"
 
+msgid "LensLink Camera"
+msgstr ""
+
+msgid "LensLink Camera is removed from the device picker."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Rentang yang lebih kecil memberikan tahapan yang lebih halus. Rentang yang lebih besar membantu ponsel yang suaranya kecil."
 
@@ -5522,6 +5528,9 @@ msgstr "Mulai streaming untuk mengambil foto."
 msgid "Start streaming to use low light"
 msgstr "Mulai streaming untuk menggunakan fitur cahaya redup"
 
+msgid "Start the camera in LensLink"
+msgstr ""
+
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "Mulai streaming terlebih dahulu agar Otomatis memiliki gambar untuk dilihat."
 
@@ -5720,6 +5729,9 @@ msgstr "Streaming dari game, OBS, dan program lain di komputer ini yang membagik
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Streaming dari program di komputer ini yang membagikan gambarnya melalui Spout."
+
+msgid "Stream from the LensLink camera on your phone."
+msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Streaming dari webcam dan capture card yang tercolok ke komputer ini."
@@ -6613,6 +6625,9 @@ msgstr ""
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "Ponsel mengukur pada titik yang Anda pilih secara manual."
+
+msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
+msgstr ""
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -7673,6 +7688,9 @@ msgstr "Menunggu browser. Pindai kode di kartu Kamera browser dan ketuk Mulai."
 
 msgid "Waiting for the first frame…"
 msgstr "Menunggu frame pertama…"
+
+msgid "Waiting for the first picture from the phone"
+msgstr ""
 
 msgid "Waiting for the graphics card"
 msgstr "Menunggu kartu grafis"

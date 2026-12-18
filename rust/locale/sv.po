@@ -2715,6 +2715,12 @@ msgstr "Objektivramar"
 msgid "Lens switch"
 msgstr "Objektivbyte"
 
+msgid "LensLink Camera"
+msgstr ""
+
+msgid "LensLink Camera is removed from the device picker."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Mindre intervall ger finare steg. Större intervall hjälper en tyst telefon."
 
@@ -5535,6 +5541,9 @@ msgstr "Starta strömning för att ta foton."
 msgid "Start streaming to use low light"
 msgstr "Starta strömning för att använda svagt ljus"
 
+msgid "Start the camera in LensLink"
+msgstr ""
+
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "Starta strömmen först så att Auto har en bild att titta på."
 
@@ -5734,6 +5743,9 @@ msgstr "Strömma från spel, OBS och andra program på den här datorn som delar
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Strömma från program på den här datorn som delar sin bild via Spout."
+
+msgid "Stream from the LensLink camera on your phone."
+msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Strömma från webbkameror och fångstkort som är anslutna till den här datorn."
@@ -6629,6 +6641,9 @@ msgstr ""
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "Telefonen mäter på punkten du valde för hand."
+
+msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
+msgstr ""
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -7690,6 +7705,9 @@ msgstr "Väntar på webbläsaren. Skanna koden på kortet Webbläsarkamera och t
 
 msgid "Waiting for the first frame…"
 msgstr "Väntar på den första bildrutan…"
+
+msgid "Waiting for the first picture from the phone"
+msgstr ""
 
 msgid "Waiting for the graphics card"
 msgstr "Väntar på grafikkortet"
