@@ -1,4 +1,4 @@
-<!-- covers: rust/Cargo.toml rust/app/src/dev.rs rust/crates/media/build.rs android/build.gradle android/app/build.gradle rust/tools/build_windows.ps1 rust/tools/fake_phone.py rust/tools/measure.py rust/tools/stress rust/windows/virtualcamera rust/crates/outputs/src/wincam.rs rust/crates/link/src/aoa rust/crates/link/tests/page_harness.js rust/crates/streams/tests/lenslink .github/workflows/lenslink.yml; checked: b24a55604 -->
+<!-- covers: rust/Cargo.toml rust/app/src/dev.rs rust/crates/media/build.rs android/build.gradle android/app/build.gradle rust/tools/build_windows.ps1 rust/tools/fake_phone.py rust/tools/measure.py rust/tools/stress rust/windows/virtualcamera rust/crates/outputs/src/wincam.rs rust/crates/link/src/aoa rust/crates/link/tests/page_harness.js rust/crates/streams/tests/lenslink .github/workflows/lenslink.yml; checked: fd5c8ba9c -->
 # Building
 
 ## Build the Android app
