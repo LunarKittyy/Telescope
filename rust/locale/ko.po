@@ -215,6 +215,9 @@ msgstr "추가됨"
 msgid "Added plugins"
 msgstr "추가된 플러그인"
 
+msgid "Adding…"
+msgstr ""
+
 msgid "Address"
 msgstr "주소"
 
@@ -252,6 +255,9 @@ msgstr "모든 스트림"
 
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "맨 오른쪽은 연결 상태에 맞춰 조절되는 동적 모드예요."
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
 
 msgid "Allow USB debugging on the phone."
 msgstr "휴대폰에서 USB 디버깅을 허용하세요."
@@ -401,6 +407,10 @@ msgstr "화살표 키로 선택한 화면을 조금씩 이동하고, Shift와 �
 
 msgid "Arrow keys move the picked point, Shift with an arrow moves it further. Left and right square brackets pick another point. Delete removes the point and Home resets the curve."
 msgstr "화살표 키로 선택한 포인트를 이동하고, Shift와 화살표 키를 함께 누르면 더 많이 이동해요. 왼쪽 및 오른쪽 대괄호 키로 다른 포인트를 선택해요. Delete는 포인트를 삭제하고 Home은 커브를 초기화해요."
+
+#, python-brace-format
+msgid "Asking {phone}…"
+msgstr ""
 
 msgid "Aspect ratio"
 msgstr "화면비"
@@ -992,6 +1002,9 @@ msgstr ""
 msgid "Cloudy"
 msgstr ""
 
+msgid "Code"
+msgstr ""
+
 msgid "Collapsed. Press Space or Enter to expand."
 msgstr "축소됨. 확장하려면 스페이스바 또는 Enter를 누르세요."
 
@@ -1225,6 +1238,10 @@ msgstr "휴대폰에 연결할 수 없었어요. 휴대폰에서 Telescope를 �
 
 msgid "Couldn't reach vb-audio.com. Check the internet connection and try again."
 msgstr "vb-audio.com에 연결할 수 없어요. 인터넷 연결을 확인하고 다시 시도해 보세요."
+
+#, python-brace-format
+msgid "Couldn't reach {phone}."
+msgstr ""
 
 msgid "Couldn't read that image"
 msgstr "그 이미지를 읽을 수 없음"
@@ -3693,12 +3710,19 @@ msgstr "먼저 휴대폰에서 Telescope를 여세요."
 msgid "Open Telescope on the phone once, then try again"
 msgstr "휴대폰에서 Telescope를 한 번 연 다음 다시 시도해 보세요"
 
+msgid "Open Telescope on the phone to add it"
+msgstr ""
+
 msgid "Open Telescope on the phone to see the script."
 msgstr "대본을 보려면 휴대폰에서 Telescope를 여세요."
 
 #, python-brace-format
 msgid "Open Telescope on {phone} and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable."
 msgstr "{phone}에서 Telescope를 열고 앱을 화면에 유지하세요. 휴대폰이 이 컴퓨터와 동일한 네트워크에 연결되어 있거나 USB 케이블로 연결되어 있어야 해요."
+
+#, python-brace-format
+msgid "Open Telescope on {phone}, then try again."
+msgstr ""
 
 msgid "Open Telescope when I sign in"
 msgstr "로그인할 때 Telescope 열기"
@@ -3798,6 +3822,10 @@ msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi로 페어링"
 
 #, python-brace-format
+msgid "Pair with {phone}"
+msgstr ""
+
+#, python-brace-format
 msgid "Pair {phone}"
 msgstr "{phone} 페어링"
 
@@ -3816,6 +3844,10 @@ msgstr "페어링 필요"
 
 msgid "Pairing tokens, addresses and file paths are left out."
 msgstr "페어링 토큰, 주소 및 파일 경로는 제외돼요."
+
+#, python-brace-format
+msgid "Pairing with {phone} didn't work."
+msgstr ""
 
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
@@ -4055,6 +4087,9 @@ msgstr ""
 
 msgid "Play"
 msgstr "재생"
+
+msgid "Plug it in again to add it"
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "케이블을 연결하거나 다른 카메라를 선택하세요."
@@ -5989,6 +6024,10 @@ msgctxt "focus tap"
 msgid "Tap"
 msgstr "탭"
 
+#, python-brace-format
+msgid "Tap Accept on {phone} if it shows this code."
+msgstr ""
+
 msgid "Tap a point"
 msgstr "지점 탭"
 
@@ -6139,6 +6178,10 @@ msgstr "Telescope가 실행 중이 아니에요."
 
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} closed before an answer."
 msgstr ""
 
 #, python-brace-format
@@ -7425,6 +7468,10 @@ msgstr "업데이트 준비 완료"
 msgid "Update the Telescope app on {phone} to connect"
 msgstr ""
 
+#, python-brace-format
+msgid "Update the Telescope app on {phone} to pair over the network."
+msgstr ""
+
 msgid "Update the phone app"
 msgstr "휴대폰 앱 업데이트"
 
@@ -7700,7 +7747,7 @@ msgstr "웹캠"
 msgid "Webcams"
 msgstr "웹캠"
 
-msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr ""
 
 msgid "Webhook"
@@ -8986,7 +9033,23 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone} 배터리가 {level}%예요."
 
 #, python-brace-format
+msgid "{phone} declined."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} didn't answer."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} has Local only on. Pair it over USB or scan the code."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} is answering another request."
 msgstr ""
 
 #, python-brace-format
@@ -9004,6 +9067,10 @@ msgstr "휴대폰 앱에서 '로컬 전용'이 켜져 있는 동안 {phone}은(�
 #, python-brace-format
 msgid "{phone} stopped streaming"
 msgstr "{phone}이(가) 스트리밍을 중지함"
+
+#, python-brace-format
+msgid "{phone} takes new requests again in {seconds} s."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

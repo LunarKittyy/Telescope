@@ -110,6 +110,67 @@ pub trait PairingOffer: Send + Sync {
     fn revoke(&self) {}
 }
 
+/// A phone with Telescope that announces itself on this network (mDNS), as the person would add it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoundPhone {
+    pub id: String,
+    pub name: String,
+    pub address: String,
+}
+
+/// Why a phone on the network didn't take a pair request.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "why", content = "detail", rename_all = "snake_case")]
+pub enum PairRefused {
+    /// The app isn't in front on the phone.
+    Closed,
+    /// The phone is showing another computer's request.
+    Busy,
+    /// The phone turned down requests just now; it takes the next one after this many seconds.
+    Wait(u32),
+    /// The phone has Local only on.
+    LocalOnly,
+    /// Its app is older than pairing over the network.
+    Outdated,
+    /// Nothing answered, or something that isn't that phone did.
+    Unreachable,
+}
+
+/// How a pair request stands on the phone.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum PairAnswer {
+    /// Nobody has answered yet.
+    Pending,
+    /// Accepted: the phone to save.
+    Accepted { phone: PairedPhone },
+    Declined,
+    /// Nobody answered in time.
+    Expired,
+    /// The app left the screen, or this computer cancelled.
+    Cancelled,
+    Failed,
+}
+
+/// A pair request a phone has taken, with the code both screens show.
+pub trait NetworkPairing: Send + Sync {
+    /// Six digits.
+    fn code(&self) -> String;
+    /// Waits a while (up to about 15 s) for the person's answer on the phone. Blocking.
+    fn wait(&self) -> PairAnswer;
+    /// Takes the request back on the phone. Blocking.
+    fn cancel(&self);
+}
+
+/// Who answers on a plugged-in phone's session port, for pairing it over the cable.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UsbHello {
+    pub phone_id: String,
+    pub name: String,
+    /// The app's main screen is in front, where a pairing offer sent over adb lands.
+    pub pairable: bool,
+}
+
 /// A presence hint still requires the existing pinned HTTPS readiness check.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PresenceUpdate {
@@ -137,6 +198,19 @@ pub trait Link: Send + Sync {
     fn new_identity(&self) -> (String, String);
     /// The way to this phone right now: USB first when it answers over a cable, else the network.
     fn resolve(&self, phone: &PairedPhone, prefs: RoutePrefs) -> Result<Box<dyn PhoneSession>, Unreachable>;
+    /// Phones with Telescope announcing themselves on this network right now.
+    fn found_phones(&self) -> Vec<FoundPhone> {
+        Vec::new()
+    }
+    /// Asks a phone found on the network to pair with this computer: once it takes the request, both screens show a code
+    /// and the person accepts on the phone. Blocking.
+    fn ask_to_pair(&self, _phone: &FoundPhone, _computer_id: &str, _computer_name: &str) -> Result<std::sync::Arc<dyn NetworkPairing>, PairRefused> {
+        Err(PairRefused::Unreachable)
+    }
+    /// Who answers on this plugged-in phone's session port; None when nothing does (the app is closed). Blocking.
+    fn usb_hello(&self, _serial: &str) -> Option<UsbHello> {
+        None
+    }
     /// Opens a pairing offer as this computer.
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<std::sync::Arc<dyn PairingOffer>, String>;
 

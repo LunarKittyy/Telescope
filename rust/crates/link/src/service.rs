@@ -273,6 +273,29 @@ impl Link for LinkService {
         }
     }
 
+    fn found_phones(&self) -> Vec<telescope_core::link::FoundPhone> {
+        self.lan.found()
+    }
+
+    fn ask_to_pair(&self, phone: &telescope_core::link::FoundPhone, computer_id: &str, computer_name: &str)
+                   -> Result<Arc<dyn telescope_core::link::NetworkPairing>, telescope_core::link::PairRefused> {
+        let addresses: Vec<String> = crate::net::pairing_addresses().into_iter().map(|a| a.ip).collect();
+        Ok(Arc::new(crate::net_pair::ask(phone, computer_id, computer_name, &addresses)?))
+    }
+
+    fn usb_hello(&self, serial: &str) -> Option<telescope_core::link::UsbHello> {
+        let port = crate::session_client::PING_PORT;
+        let local = self.tunnels.acquire(serial, port)?;
+        // Not paired yet, so there's no pin: any certificate, only to hear who it is
+        let answer = crate::https::PhoneAuth::look_unpinned(&format!("https://127.0.0.1:{local}/v1/hello"), crate::session_client::REQUEST_TIMEOUT)
+            .and_then(|mut resp| resp.json());
+        self.tunnels.release(serial, port);
+        let hello = answer.ok()?;
+        let phone_id = hello["phoneId"].as_str().filter(|id| !id.is_empty())?.to_string();
+        Some(telescope_core::link::UsbHello { phone_id, name: crate::util::clean_name(hello["phoneName"].as_str().unwrap_or_default()),
+                                              pairable: hello["pairable"].as_bool() == Some(true) })
+    }
+
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<Arc<dyn PairingOffer>, String> {
         self.presence.hint();
         Ok(Arc::new(Offer::start(computer_id, computer_name, Arc::new(Adb::system))?))

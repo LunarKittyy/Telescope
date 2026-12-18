@@ -215,6 +215,9 @@ msgstr "Ajouté"
 msgid "Added plugins"
 msgstr "Plugins ajoutés"
 
+msgid "Adding…"
+msgstr ""
+
 msgid "Address"
 msgstr "Adresse"
 
@@ -252,6 +255,9 @@ msgstr "Tous les flux"
 
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Tout à droite se trouve Dynamique, qui s'adapte à votre connexion."
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
 
 msgid "Allow USB debugging on the phone."
 msgstr "Autorisez le débogage USB sur le téléphone."
@@ -402,6 +408,10 @@ msgstr "Les touches fléchées déplacent légèrement l'image sélectionnée, M
 
 msgid "Arrow keys move the picked point, Shift with an arrow moves it further. Left and right square brackets pick another point. Delete removes the point and Home resets the curve."
 msgstr "Les touches fléchées déplacent le point sélectionné, Maj avec une flèche le déplace davantage. Les crochets gauche et droit sélectionnent un autre point. Suppr retire le point et Début réinitialise la courbe."
+
+#, python-brace-format
+msgid "Asking {phone}…"
+msgstr ""
 
 msgid "Aspect ratio"
 msgstr "Format d'image"
@@ -993,6 +1003,9 @@ msgstr ""
 msgid "Cloudy"
 msgstr ""
 
+msgid "Code"
+msgstr ""
+
 msgid "Collapsed. Press Space or Enter to expand."
 msgstr "Réduit. Appuyez sur Espace ou Entrée pour développer."
 
@@ -1226,6 +1239,10 @@ msgstr "Impossible de joindre le téléphone. Ouvrez Telescope sur l'appareil et
 
 msgid "Couldn't reach vb-audio.com. Check the internet connection and try again."
 msgstr "Impossible de joindre vb-audio.com. Vérifiez la connexion Internet et réessayez."
+
+#, python-brace-format
+msgid "Couldn't reach {phone}."
+msgstr ""
 
 msgid "Couldn't read that image"
 msgstr "Impossible de lire cette image"
@@ -3702,12 +3719,19 @@ msgstr "Ouvrez d'abord Telescope sur le téléphone."
 msgid "Open Telescope on the phone once, then try again"
 msgstr "Ouvrez Telescope sur le téléphone une fois, puis réessayez"
 
+msgid "Open Telescope on the phone to add it"
+msgstr ""
+
 msgid "Open Telescope on the phone to see the script."
 msgstr "Ouvrez Telescope sur le téléphone pour voir le texte."
 
 #, python-brace-format
 msgid "Open Telescope on {phone} and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable."
 msgstr "Ouvrez Telescope sur {phone} et conservez l'application à l'écran. Le téléphone doit être sur le même réseau que cet ordinateur ou branché avec un câble USB."
+
+#, python-brace-format
+msgid "Open Telescope on {phone}, then try again."
+msgstr ""
 
 msgid "Open Telescope when I sign in"
 msgstr "Ouvrir Telescope à la connexion"
@@ -3807,6 +3831,10 @@ msgid "Pair over Wi-Fi"
 msgstr "Associer via Wi-Fi"
 
 #, python-brace-format
+msgid "Pair with {phone}"
+msgstr ""
+
+#, python-brace-format
 msgid "Pair {phone}"
 msgstr "Associer {phone}"
 
@@ -3825,6 +3853,10 @@ msgstr "Association requise"
 
 msgid "Pairing tokens, addresses and file paths are left out."
 msgstr "Les jetons d'association, les adresses et les chemins de fichiers sont exclus."
+
+#, python-brace-format
+msgid "Pairing with {phone} didn't work."
+msgstr ""
 
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
@@ -4064,6 +4096,9 @@ msgstr ""
 
 msgid "Play"
 msgstr "Lecture"
+
+msgid "Plug it in again to add it"
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Branchez-le, ou choisissez une autre caméra."
@@ -6005,6 +6040,10 @@ msgctxt "focus tap"
 msgid "Tap"
 msgstr "Point"
 
+#, python-brace-format
+msgid "Tap Accept on {phone} if it shows this code."
+msgstr ""
+
 msgid "Tap a point"
 msgstr "Toucher un point"
 
@@ -6155,6 +6194,10 @@ msgstr "Telescope n'est pas en cours d'exécution."
 
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} closed before an answer."
 msgstr ""
 
 #, python-brace-format
@@ -7443,6 +7486,10 @@ msgstr "Mise à jour prête"
 msgid "Update the Telescope app on {phone} to connect"
 msgstr ""
 
+#, python-brace-format
+msgid "Update the Telescope app on {phone} to pair over the network."
+msgstr ""
+
 msgid "Update the phone app"
 msgstr "Mettre à jour l'application mobile"
 
@@ -7718,7 +7765,7 @@ msgstr "Webcam"
 msgid "Webcams"
 msgstr "Webcams"
 
-msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr ""
 
 msgid "Webhook"
@@ -9009,7 +9056,23 @@ msgid "{phone} battery is at {level}%."
 msgstr "La batterie de {phone} est à {level} %."
 
 #, python-brace-format
+msgid "{phone} declined."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} didn't answer."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} has Local only on. Pair it over USB or scan the code."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} is answering another request."
 msgstr ""
 
 #, python-brace-format
@@ -9027,6 +9090,10 @@ msgstr "{phone} n'accepte l'USB que lorsque « Local uniquement » est activé
 #, python-brace-format
 msgid "{phone} stopped streaming"
 msgstr "{phone} a arrêté la diffusion"
+
+#, python-brace-format
+msgid "{phone} takes new requests again in {seconds} s."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

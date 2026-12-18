@@ -216,6 +216,9 @@ msgstr ""
 msgid "Added plugins"
 msgstr ""
 
+msgid "Adding…"
+msgstr ""
+
 msgid "Address"
 msgstr ""
 
@@ -252,6 +255,9 @@ msgid "All streams"
 msgstr ""
 
 msgid "All the way right is Dynamic, which adjusts to your connection."
+msgstr ""
+
+msgid "Allow USB debugging on the phone"
 msgstr ""
 
 msgid "Allow USB debugging on the phone."
@@ -399,6 +405,10 @@ msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it
 msgstr ""
 
 msgid "Arrow keys move the picked point, Shift with an arrow moves it further. Left and right square brackets pick another point. Delete removes the point and Home resets the curve."
+msgstr ""
+
+#, python-brace-format
+msgid "Asking {phone}…"
 msgstr ""
 
 msgid "Aspect ratio"
@@ -991,6 +1001,9 @@ msgstr ""
 msgid "Cloudy"
 msgstr ""
 
+msgid "Code"
+msgstr ""
+
 msgid "Collapsed. Press Space or Enter to expand."
 msgstr ""
 
@@ -1223,6 +1236,10 @@ msgid "Couldn't reach the phone. Open Telescope on it and try again."
 msgstr ""
 
 msgid "Couldn't reach vb-audio.com. Check the internet connection and try again."
+msgstr ""
+
+#, python-brace-format
+msgid "Couldn't reach {phone}."
 msgstr ""
 
 msgid "Couldn't read that image"
@@ -3700,11 +3717,18 @@ msgstr ""
 msgid "Open Telescope on the phone once, then try again"
 msgstr ""
 
+msgid "Open Telescope on the phone to add it"
+msgstr ""
+
 msgid "Open Telescope on the phone to see the script."
 msgstr ""
 
 #, python-brace-format
 msgid "Open Telescope on {phone} and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable."
+msgstr ""
+
+#, python-brace-format
+msgid "Open Telescope on {phone}, then try again."
 msgstr ""
 
 msgid "Open Telescope when I sign in"
@@ -3805,6 +3829,10 @@ msgid "Pair over Wi-Fi"
 msgstr ""
 
 #, python-brace-format
+msgid "Pair with {phone}"
+msgstr ""
+
+#, python-brace-format
 msgid "Pair {phone}"
 msgstr ""
 
@@ -3822,6 +3850,10 @@ msgid "Pairing required"
 msgstr ""
 
 msgid "Pairing tokens, addresses and file paths are left out."
+msgstr ""
+
+#, python-brace-format
+msgid "Pairing with {phone} didn't work."
 msgstr ""
 
 #, python-brace-format
@@ -4061,6 +4093,9 @@ msgid "Place"
 msgstr ""
 
 msgid "Play"
+msgstr ""
+
+msgid "Plug it in again to add it"
 msgstr ""
 
 msgid "Plug it in, or pick another camera."
@@ -6003,6 +6038,10 @@ msgctxt "focus tap"
 msgid "Tap"
 msgstr ""
 
+#, python-brace-format
+msgid "Tap Accept on {phone} if it shows this code."
+msgstr ""
+
 msgid "Tap a point"
 msgstr ""
 
@@ -6150,6 +6189,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} closed before an answer."
 msgstr ""
 
 #, python-brace-format
@@ -7412,6 +7455,10 @@ msgstr ""
 msgid "Update the Telescope app on {phone} to connect"
 msgstr ""
 
+#, python-brace-format
+msgid "Update the Telescope app on {phone} to pair over the network."
+msgstr ""
+
 msgid "Update the phone app"
 msgstr ""
 
@@ -7687,7 +7734,7 @@ msgstr ""
 msgid "Webcams"
 msgstr ""
 
-msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr ""
 
 msgid "Webhook"
@@ -8978,7 +9025,23 @@ msgid "{phone} battery is at {level}%."
 msgstr ""
 
 #, python-brace-format
+msgid "{phone} declined."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} didn't answer."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} has Local only on. Pair it over USB or scan the code."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} is answering another request."
 msgstr ""
 
 #, python-brace-format
@@ -8995,6 +9058,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{phone} stopped streaming"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} takes new requests again in {seconds} s."
 msgstr ""
 
 #, python-brace-format

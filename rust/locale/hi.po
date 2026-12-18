@@ -215,6 +215,9 @@ msgstr "जोड़े गए"
 msgid "Added plugins"
 msgstr "जोड़े गए प्लगइन्स"
 
+msgid "Adding…"
+msgstr ""
+
 msgid "Address"
 msgstr "पता"
 
@@ -252,6 +255,9 @@ msgstr "सभी स्ट्रीम"
 
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "सबसे दाईं ओर डाइनैमिक है, जो आपके कनेक्शन के हिसाब से एडजस्ट होता है."
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
 
 msgid "Allow USB debugging on the phone."
 msgstr "फ़ोन पर USB डीबगिंग की अनुमति दें."
@@ -402,6 +408,10 @@ msgstr "तीर के बटन चुनी गई तस्वीर को
 
 msgid "Arrow keys move the picked point, Shift with an arrow moves it further. Left and right square brackets pick another point. Delete removes the point and Home resets the curve."
 msgstr "तीर के बटन चुने गए पॉइंट को खिसकाते हैं, Shift के साथ तीर का बटन इसे ज़्यादा खिसकाता है. बाएं और दाएं स्क्वेयर ब्रैकेट दूसरा पॉइंट चुनते हैं. Delete पॉइंट को हटाता है और Home कर्व को रीसेट करता है."
+
+#, python-brace-format
+msgid "Asking {phone}…"
+msgstr ""
 
 msgid "Aspect ratio"
 msgstr "आस्पेक्ट रेशियो"
@@ -993,6 +1003,9 @@ msgstr ""
 msgid "Cloudy"
 msgstr ""
 
+msgid "Code"
+msgstr ""
+
 msgid "Collapsed. Press Space or Enter to expand."
 msgstr "समेटा हुआ. बड़ा करने के लिए Space या Enter दबाएं."
 
@@ -1226,6 +1239,10 @@ msgstr "फ़ोन से संपर्क नहीं हो सका. �
 
 msgid "Couldn't reach vb-audio.com. Check the internet connection and try again."
 msgstr "vb-audio.com से संपर्क नहीं हो सका. इंटरनेट कनेक्शन जांचें और फिर कोशिश करें."
+
+#, python-brace-format
+msgid "Couldn't reach {phone}."
+msgstr ""
 
 msgid "Couldn't read that image"
 msgstr "वह इमेज पढ़ी नहीं जा सकी"
@@ -3702,12 +3719,19 @@ msgstr "पहले फ़ोन पर Telescope खोलें."
 msgid "Open Telescope on the phone once, then try again"
 msgstr "फ़ोन पर एक बार Telescope खोलें, फिर कोशिश करें"
 
+msgid "Open Telescope on the phone to add it"
+msgstr ""
+
 msgid "Open Telescope on the phone to see the script."
 msgstr "स्क्रिप्ट देखने के लिए फ़ोन पर Telescope खोलें."
 
 #, python-brace-format
 msgid "Open Telescope on {phone} and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable."
 msgstr "{phone} पर Telescope खोलें और ऐप को स्क्रीन पर रखें. फ़ोन को इस कंप्यूटर के समान नेटवर्क पर होना चाहिए, या USB केबल से जुड़ा होना चाहिए."
+
+#, python-brace-format
+msgid "Open Telescope on {phone}, then try again."
+msgstr ""
 
 msgid "Open Telescope when I sign in"
 msgstr "साइन इन करते समय Telescope खोलें"
@@ -3807,6 +3831,10 @@ msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi से पेयर करें"
 
 #, python-brace-format
+msgid "Pair with {phone}"
+msgstr ""
+
+#, python-brace-format
 msgid "Pair {phone}"
 msgstr "{phone} पेयर करें"
 
@@ -3825,6 +3853,10 @@ msgstr "पेयरिंग ज़रूरी है"
 
 msgid "Pairing tokens, addresses and file paths are left out."
 msgstr "पेयरिंग टोकन, पते और फ़ाइल पाथ छोड़ दिए जाते हैं."
+
+#, python-brace-format
+msgid "Pairing with {phone} didn't work."
+msgstr ""
 
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
@@ -4064,6 +4096,9 @@ msgstr ""
 
 msgid "Play"
 msgstr "चलाएं"
+
+msgid "Plug it in again to add it"
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "इसे प्लग इन करें, या कोई दूसरा कैमरा चुनें."
@@ -6005,6 +6040,10 @@ msgctxt "focus tap"
 msgid "Tap"
 msgstr "टैप"
 
+#, python-brace-format
+msgid "Tap Accept on {phone} if it shows this code."
+msgstr ""
+
 msgid "Tap a point"
 msgstr "पॉइंट पर टैप करें"
 
@@ -6155,6 +6194,10 @@ msgstr "Telescope नहीं चल रहा है."
 
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} closed before an answer."
 msgstr ""
 
 #, python-brace-format
@@ -7443,6 +7486,10 @@ msgstr "अपडेट तैयार है"
 msgid "Update the Telescope app on {phone} to connect"
 msgstr ""
 
+#, python-brace-format
+msgid "Update the Telescope app on {phone} to pair over the network."
+msgstr ""
+
 msgid "Update the phone app"
 msgstr "फ़ोन ऐप अपडेट करें"
 
@@ -7718,7 +7765,7 @@ msgstr "वेबकैम"
 msgid "Webcams"
 msgstr "वेबकैम"
 
-msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr ""
 
 msgid "Webhook"
@@ -9009,7 +9056,23 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone} की बैटरी {level}% पर है."
 
 #, python-brace-format
+msgid "{phone} declined."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} didn't answer."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} has Local only on. Pair it over USB or scan the code."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} is answering another request."
 msgstr ""
 
 #, python-brace-format
@@ -9027,6 +9090,10 @@ msgstr "फ़ोन ऐप में 'सिर्फ़ लोकल' चा�
 #, python-brace-format
 msgid "{phone} stopped streaming"
 msgstr "{phone} ने स्ट्रीमिंग रोक दी"
+
+#, python-brace-format
+msgid "{phone} takes new requests again in {seconds} s."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

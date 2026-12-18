@@ -214,6 +214,9 @@ msgstr "Tillagda"
 msgid "Added plugins"
 msgstr "Tillagda tillägg"
 
+msgid "Adding…"
+msgstr ""
+
 msgid "Address"
 msgstr "Adress"
 
@@ -251,6 +254,9 @@ msgstr "Alla strömmar"
 
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Längst till höger är Dynamisk, som anpassar sig efter din anslutning."
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
 
 msgid "Allow USB debugging on the phone."
 msgstr "Tillåt USB-felsökning på telefonen."
@@ -401,6 +407,10 @@ msgstr "Piltangenterna flyttar den valda bilden lite, Shift med en piltangent fl
 
 msgid "Arrow keys move the picked point, Shift with an arrow moves it further. Left and right square brackets pick another point. Delete removes the point and Home resets the curve."
 msgstr "Piltangenterna flyttar den valda punkten, Shift med en piltangent flyttar den längre. Vänster och höger hakparentes väljer en annan punkt. Delete tar bort punkten och Home återställer kurvan."
+
+#, python-brace-format
+msgid "Asking {phone}…"
+msgstr ""
 
 msgid "Aspect ratio"
 msgstr "Bildförhållande"
@@ -992,6 +1002,9 @@ msgstr ""
 msgid "Cloudy"
 msgstr ""
 
+msgid "Code"
+msgstr ""
+
 msgid "Collapsed. Press Space or Enter to expand."
 msgstr "Hopfälld. Tryck på Blanksteg eller Enter för att fälla ut."
 
@@ -1225,6 +1238,10 @@ msgstr "Kunde inte nå telefonen. Öppna Telescope på den och försök igen."
 
 msgid "Couldn't reach vb-audio.com. Check the internet connection and try again."
 msgstr "Kunde inte nå vb-audio.com. Kontrollera internetanslutningen och försök igen."
+
+#, python-brace-format
+msgid "Couldn't reach {phone}."
+msgstr ""
 
 msgid "Couldn't read that image"
 msgstr "Kunde inte läsa den bilden"
@@ -3701,12 +3718,19 @@ msgstr "Öppna Telescope på telefonen först."
 msgid "Open Telescope on the phone once, then try again"
 msgstr "Öppna Telescope på telefonen en gång och försök sedan igen"
 
+msgid "Open Telescope on the phone to add it"
+msgstr ""
+
 msgid "Open Telescope on the phone to see the script."
 msgstr "Öppna Telescope på telefonen för att se manuset."
 
 #, python-brace-format
 msgid "Open Telescope on {phone} and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable."
 msgstr "Öppna Telescope på {phone} och ha appen framme på skärmen. Telefonen måste vara på samma nätverk som den här datorn, eller ansluten med en USB-kabel."
+
+#, python-brace-format
+msgid "Open Telescope on {phone}, then try again."
+msgstr ""
 
 msgid "Open Telescope when I sign in"
 msgstr "Öppna Telescope när jag loggar in"
@@ -3806,6 +3830,10 @@ msgid "Pair over Wi-Fi"
 msgstr "Parkoppla via Wi-Fi"
 
 #, python-brace-format
+msgid "Pair with {phone}"
+msgstr ""
+
+#, python-brace-format
 msgid "Pair {phone}"
 msgstr "Parkoppla {phone}"
 
@@ -3824,6 +3852,10 @@ msgstr "Parkoppling krävs"
 
 msgid "Pairing tokens, addresses and file paths are left out."
 msgstr "Parkopplingstoken, adresser och filsökvägar utelämnas."
+
+#, python-brace-format
+msgid "Pairing with {phone} didn't work."
+msgstr ""
 
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
@@ -4063,6 +4095,9 @@ msgstr ""
 
 msgid "Play"
 msgstr "Spela"
+
+msgid "Plug it in again to add it"
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Koppla in den, eller välj en annan kamera."
@@ -6004,6 +6039,10 @@ msgctxt "focus tap"
 msgid "Tap"
 msgstr "Klicka"
 
+#, python-brace-format
+msgid "Tap Accept on {phone} if it shows this code."
+msgstr ""
+
 msgid "Tap a point"
 msgstr "Välj punkt"
 
@@ -6154,6 +6193,10 @@ msgstr "Telescope körs inte."
 
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} closed before an answer."
 msgstr ""
 
 #, python-brace-format
@@ -7442,6 +7485,10 @@ msgstr "Uppdatering redo"
 msgid "Update the Telescope app on {phone} to connect"
 msgstr ""
 
+#, python-brace-format
+msgid "Update the Telescope app on {phone} to pair over the network."
+msgstr ""
+
 msgid "Update the phone app"
 msgstr "Uppdatera telefonappen"
 
@@ -7717,7 +7764,7 @@ msgstr "Webbkamera"
 msgid "Webcams"
 msgstr "Webbkameror"
 
-msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr ""
 
 msgid "Webhook"
@@ -9008,7 +9055,23 @@ msgid "{phone} battery is at {level}%."
 msgstr "Batteriet i {phone} är på {level} %."
 
 #, python-brace-format
+msgid "{phone} declined."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} didn't answer."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} has Local only on. Pair it over USB or scan the code."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} is answering another request."
 msgstr ""
 
 #, python-brace-format
@@ -9026,6 +9089,10 @@ msgstr "{phone} accepterar bara USB medan Bara lokalt är på i telefonappen. An
 #, python-brace-format
 msgid "{phone} stopped streaming"
 msgstr "{phone} slutade strömma"
+
+#, python-brace-format
+msgid "{phone} takes new requests again in {seconds} s."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

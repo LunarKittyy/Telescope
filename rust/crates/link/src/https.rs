@@ -284,6 +284,8 @@ pub struct Response {
     reader: BufReader<Box<dyn Stream>>,
     body: Body,
     aborter: Aborter,
+    /// The SHA-256 of the certificate a TLS answer came with.
+    pub peer_sha256: Option<String>,
     _socket: Arc<TcpStream>,
 }
 
@@ -505,6 +507,7 @@ impl PhoneAuth {
         if let Some(on_open) = req.on_open {
             on_open(aborter.clone());
         }
+        let mut peer_sha256 = None;
         let mut stream: Box<dyn Stream> = if url.tls {
             let name = ServerName::try_from(url.host.clone()).map_err(|e| Error::Bad(e.to_string()))?;
             let mut conn = ClientConnection::new(if any_cert { any_cert_config() } else { tls_config(&self.pin) }, name).map_err(|e| Error::HandshakeFailed(e.to_string()))?;
@@ -514,6 +517,7 @@ impl PhoneAuth {
                     return Err(handshake_error(e));
                 }
             }
+            peer_sha256 = conn.peer_certificates().and_then(|certs| certs.first()).map(|cert| fingerprint(cert));
             Box::new(StreamOwned::new(conn, socket))
         } else {
             Box::new(socket)
@@ -567,7 +571,7 @@ impl PhoneAuth {
             Body::UntilClose
         };
         let exchange_ns = (sent_ns, telescope_core::time::monotonic_ns());
-        Ok(Response { status, headers, exchange_ns, reader, body, aborter, _socket: shared })
+        Ok(Response { status, headers, exchange_ns, reader, body, aborter, peer_sha256, _socket: shared })
     }
 
     /// A GET or POST whose answer is a capped JSON body.
