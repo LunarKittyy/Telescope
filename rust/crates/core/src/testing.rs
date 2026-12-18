@@ -36,6 +36,7 @@ pub fn scratch_dir(label: &str) -> PathBuf {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     #[cfg(unix)]
+    // SAFETY: the callback is a plain function over a static that ignores every error, so it can't unwind into the C runtime
     REGISTER.call_once(|| unsafe {
         libc::atexit(remove_scratch_dirs);
     });

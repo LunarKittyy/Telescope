@@ -437,15 +437,11 @@ fn user_name() -> String {
     }
     #[cfg(unix)]
     {
-        // SAFETY: getpwuid returns null or a record that stays valid until the next call; its name is copied out at once
-        unsafe {
-            let uid = libc::getuid();
-            let entry = libc::getpwuid(uid);
-            if entry.is_null() {
-                uid.to_string()
-            } else {
-                std::ffi::CStr::from_ptr((*entry).pw_name).to_string_lossy().into_owned()
-            }
+        // Looked up into a buffer of this call's own, since the log folder is asked for from several threads
+        let uid = nix::unistd::getuid();
+        match nix::unistd::User::from_uid(uid) {
+            Ok(Some(user)) => user.name,
+            _ => uid.to_string(),
         }
     }
     #[cfg(not(unix))]
@@ -616,14 +612,7 @@ pub fn pretty_name(os_release: &str) -> Option<String> {
 
 #[cfg(target_os = "linux")]
 fn kernel_release() -> String {
-    // SAFETY: uname fills the struct it's given; a zeroed one is a valid thing to hand it
-    unsafe {
-        let mut name: libc::utsname = std::mem::zeroed();
-        if libc::uname(&mut name) != 0 {
-            return String::new();
-        }
-        std::ffi::CStr::from_ptr(name.release.as_ptr()).to_string_lossy().into_owned()
-    }
+    nix::sys::utsname::uname().map(|name| name.release().to_string_lossy().into_owned()).unwrap_or_default()
 }
 
 /// The OS and desktop lines of a report.
