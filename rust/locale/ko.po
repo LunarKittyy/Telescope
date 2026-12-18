@@ -253,6 +253,12 @@ msgstr "모든 스트림"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "맨 오른쪽은 연결 상태에 맞춰 조절되는 동적 모드예요."
 
+msgid "Allow USB debugging in the question on the phone."
+msgstr ""
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
+
 msgid "Allow USB debugging on the phone."
 msgstr "휴대폰에서 USB 디버깅을 허용하세요."
 
@@ -325,6 +331,18 @@ msgstr ""
 "Android에서 백그라운드 카메라 시작을 허용하지 않았어요.\n"
 "\n"
 "휴대폰에서 Telescope를 화면 맨 앞으로 가져온 후 다시 시도해 보세요."
+
+msgid "Android phone"
+msgstr ""
+
+msgid "Android through scrcpy"
+msgstr ""
+
+msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgstr ""
+
+msgid "Android through scrcpy sends the picture without sound."
+msgstr ""
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "USB를 통해 휴대폰과 통신하기 위한 Android 도구"
@@ -708,6 +726,18 @@ msgstr "카메라 끔"
 msgid "Camera on"
 msgstr "카메라 켬"
 
+#, python-brace-format
+msgid "Camera {id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (back)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (front)"
+msgstr ""
+
 msgid "Cameras and USB link"
 msgstr ""
 
@@ -852,6 +882,9 @@ msgstr "장치가 계속 켜져 있는지 확인해 보세요."
 
 msgid "Check that the phone is on the same network."
 msgstr "휴대폰이 동일한 네트워크에 연결되어 있는지 확인하세요."
+
+msgid "Check that the phone is plugged in or on the same network."
+msgstr ""
 
 msgid "Check that the sender is still running."
 msgstr "센더가 계속 실행 중인지 확인해 보세요."
@@ -2072,6 +2105,9 @@ msgstr "휴대폰에서 수신"
 msgid "From the plugin “{name}”"
 msgstr "플러그인 '{name}'에서"
 
+msgid "Front"
+msgstr ""
+
 #. part of a lens name: the front (selfie) camera
 msgctxt "lens"
 msgid "Front"
@@ -2396,6 +2432,9 @@ msgstr "실행이 끝나기 전까지 찍을 사진 수예요."
 
 msgid "How many pictures a second the browser sends."
 msgstr "브라우저가 초당 전송하는 화면 수예요."
+
+msgid "How many pictures a second the phone sends."
+msgstr ""
 
 msgid "How many stops each press moves"
 msgstr "한 번 누를 때마다 이동할 스톱 수"
@@ -3412,6 +3451,9 @@ msgstr "마이크 없음"
 msgid "No microphone: {problem}"
 msgstr "마이크 없음: {problem}"
 
+msgid "No phone"
+msgstr ""
+
 msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
 msgstr "USB로 연결된 휴대폰을 찾을 수 없어요. 연결한 후 휴대폰에 메시지가 뜨면 USB 디버깅을 허용하세요."
 
@@ -3454,6 +3496,9 @@ msgstr "없음"
 
 msgid "Normal"
 msgstr "일반"
+
+msgid "Not allowed yet"
+msgstr ""
 
 msgid "Not armed"
 msgstr "감시 꺼짐"
@@ -4021,6 +4066,9 @@ msgstr "컨트롤을 선택하세요."
 msgid "Pick a device"
 msgstr "기기 선택"
 
+msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
+msgstr ""
+
 msgid "Pick a phone to pair over USB."
 msgstr "USB로 페어링할 휴대폰을 선택하세요."
 
@@ -4047,6 +4095,9 @@ msgstr "뒤에 넣을 색상을 선택하세요."
 
 msgid "Pick the picture that goes behind you."
 msgstr "뒤에 넣을 사진을 선택하세요."
+
+msgid "Pick which of the phone's cameras to stream."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "두 대 이상의 휴대폰이 연결되어 있을 때 앱을 설치할 휴대폰 선택"
@@ -4095,6 +4146,9 @@ msgstr "위치"
 
 msgid "Play"
 msgstr "재생"
+
+msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "케이블을 연결하거나 다른 카메라를 선택하세요."
@@ -5753,6 +5807,9 @@ msgstr "광각 렌즈(오른쪽)나 망원 렌즈(왼쪽)의 왜곡된 곡선을
 msgid "Straighten the marked sheet."
 msgstr "표시한 용지를 반듯하게 펴요."
 
+msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
+msgstr ""
+
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr "별도의 가상 카메라에서 다른 카메라를 동시에 스트리밍해요."
 
@@ -6198,6 +6255,9 @@ msgstr "Telescope 스트리밍 중"
 msgid "Telescope isn't running."
 msgstr "Telescope가 실행 중이 아니에요."
 
+msgid "Telescope on the phone is using the camera. Stop it there, or pick the phone itself."
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
 msgstr "{phone}의 Telescope와 이 컴퓨터의 앱 버전이 달라요."
@@ -6616,6 +6676,9 @@ msgstr "휴대폰 앱 버전이 너무 낮아 동적 형식을 지원하지 않�
 msgid "The phone app that streams the camera to this computer"
 msgstr "카메라를 이 컴퓨터로 스트리밍하는 휴대폰 앱"
 
+msgid "The phone couldn't start the camera. Another app may be using it."
+msgstr ""
+
 msgid "The phone couldn't take the photo."
 msgstr "휴대폰에서 사진을 촬영할 수 없었어요."
 
@@ -6696,6 +6759,9 @@ msgstr "휴대폰은 스스로를 보호하려고 뜨거워지면 프레임 레�
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "휴대폰이 직접 지정한 위치를 기준으로 측광하고 있어요."
+
+msgid "The phone needs Android 12 or newer"
+msgstr ""
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "휴대폰은 표준 색상의 H.264로 보내야 해요. LensLink에서 HEVC, HDR, Log를 끄세요."
@@ -6878,6 +6944,9 @@ msgstr "다른 앱이 가상 카메라에서 가져오는 화면 크기"
 
 msgid "The size the browser sends. If the camera doesn't support this size the browser sends what the camera can do."
 msgstr "브라우저가 보내는 크기예요. 카메라가 이 크기를 지원하지 않으면 카메라가 지원하는 크기로 보내요."
+
+msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
+msgstr ""
 
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr "스트림이 카메라를 여는 크기예요. 정지 이미지와 GIF를 사용할 수 있으며 투명한 부분은 어두운 배경으로 표시돼요."
@@ -7150,6 +7219,9 @@ msgstr "이 렌즈는 한 번에 한 장만 찍어요"
 msgid "This mode sets its own exposure"
 msgstr "이 모드는 자체적으로 노출을 설정해요"
 
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgstr ""
+
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
 msgstr "이 1회성 다운로드 파일(약 {mb} MB)은 배경 컷아웃의 가장자리를 더 깔끔하게 다듬어 줘요."
@@ -7344,6 +7416,9 @@ msgstr "끄기"
 
 msgid "Turn on"
 msgstr "켜기"
+
+msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "먼저 휴대폰 마이크를 켜세요. 카메라가 꺼지면 마이크만 스트리밍돼요."
@@ -7791,6 +7866,10 @@ msgid "Waiting for the picture"
 msgstr "화면을 기다리는 중"
 
 #, python-brace-format
+msgid "Waiting for {name}"
+msgstr ""
+
+#, python-brace-format
 msgid "Waiting for {source}"
 msgstr "{source} 대기 중"
 
@@ -8230,6 +8309,12 @@ msgstr "USB를 사용하려면 adb가 필요하며 Telescope가 <a href=\"{link}
 
 msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
 msgstr "USB를 사용하려면 adb가 필요하지만 설치되어 있지 않아요. Wi-Fi는 adb 없이도 작동해요."
+
+msgid "adb isn't installed"
+msgstr ""
+
+msgid "adb not found"
+msgstr ""
 
 msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
 msgstr "adb.exe 또는 platform-tools zip (adb.exe *.zip)"
@@ -8967,6 +9052,22 @@ msgstr "{mode}, 스냅 해제"
 #, python-brace-format
 msgid "{m} min {s} s left"
 msgstr "{m}분 {s}초 남음"
+
+#, python-brace-format
+msgid "{name} (USB)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (Wi-Fi)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not connected)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not ready)"
+msgstr ""
 
 #, python-brace-format
 msgid "{name} can be {options}, not {value}."

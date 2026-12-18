@@ -18,7 +18,7 @@ pub fn kill_with_us(child: &Child) -> bool {
 #[cfg(windows)]
 mod imp {
     use std::ffi::c_void;
-    use std::os::windows::io::AsRawHandle;
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
     use std::process::Child;
     use std::sync::Mutex;
 
@@ -68,39 +68,37 @@ mod imp {
         fn CreateJobObjectW(attributes: *mut c_void, name: *const u16) -> Handle;
         fn SetInformationJobObject(job: Handle, class: i32, info: *mut c_void, length: u32) -> i32;
         fn AssignProcessToJobObject(job: Handle, process: Handle) -> i32;
-        fn CloseHandle(handle: Handle) -> i32;
     }
 
-    // The job's handle as an address, so the static is Send; it's never closed, Windows closes it at exit
-    static JOB: Mutex<Option<usize>> = Mutex::new(None);
+    // Held for the life of the process: closing the last handle is what kills the children, so Windows does it at exit
+    static JOB: Mutex<Option<OwnedHandle>> = Mutex::new(None);
 
-    fn create() -> Result<usize, String> {
-        // SAFETY: plain Win32 calls with a zeroed, correctly sized struct; the handle is checked before use
-        unsafe {
-            let job = CreateJobObjectW(std::ptr::null_mut(), std::ptr::null());
-            if job.is_null() {
-                return Err(format!("CreateJobObject failed: {}", std::io::Error::last_os_error()));
-            }
-            let mut info = ExtendedLimits::default();
-            info.basic.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-            let size = std::mem::size_of::<ExtendedLimits>() as u32;
-            if SetInformationJobObject(job, JOB_OBJECT_EXTENDED_LIMIT_INFORMATION, &mut info as *mut _ as *mut c_void, size) == 0 {
-                let err = std::io::Error::last_os_error();
-                CloseHandle(job);
-                return Err(format!("SetInformationJobObject failed: {err}"));
-            }
-            Ok(job as usize)
+    fn create() -> Result<OwnedHandle, String> {
+        // SAFETY: null attributes and name are allowed
+        let job = unsafe { CreateJobObjectW(std::ptr::null_mut(), std::ptr::null()) };
+        if job.is_null() {
+            return Err(format!("CreateJobObject failed: {}", std::io::Error::last_os_error()));
         }
+        // SAFETY: a new handle that nothing else owns
+        let job = unsafe { OwnedHandle::from_raw_handle(job) };
+        let mut info = ExtendedLimits::default();
+        info.basic.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        let size = std::mem::size_of::<ExtendedLimits>() as u32;
+        // SAFETY: info has the layout this class takes and size is its length
+        if unsafe { SetInformationJobObject(job.as_raw_handle(), JOB_OBJECT_EXTENDED_LIMIT_INFORMATION, (&mut info as *mut ExtendedLimits).cast(), size) } == 0 {
+            return Err(format!("SetInformationJobObject failed: {}", std::io::Error::last_os_error()));
+        }
+        Ok(job)
     }
 
     pub fn assign(child: &Child) -> Result<(), String> {
         let mut held = JOB.lock().unwrap_or_else(|e| e.into_inner());
-        let job = match *held {
+        let job = match &mut *held {
             Some(job) => job,
-            None => *held.insert(create()?),
+            none => none.insert(create()?),
         };
-        // SAFETY: both handles are open: the job is never closed and child owns its process handle
-        if unsafe { AssignProcessToJobObject(job as Handle, child.as_raw_handle() as Handle) } == 0 {
+        // SAFETY: both handles are open: the job is held by the static and child owns its process handle
+        if unsafe { AssignProcessToJobObject(job.as_raw_handle(), child.as_raw_handle()) } == 0 {
             return Err(format!("AssignProcessToJobObject failed: {}", std::io::Error::last_os_error()));
         }
         Ok(())

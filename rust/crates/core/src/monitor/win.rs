@@ -261,7 +261,7 @@ mod effective_mode {
     static MODE: AtomicI32 = AtomicI32::new(UNKNOWN);
     static REGISTERED: OnceLock<bool> = OnceLock::new();
 
-    unsafe extern "system" fn changed(mode: EFFECTIVE_POWER_MODE, _context: *const c_void) {
+    extern "system" fn changed(mode: EFFECTIVE_POWER_MODE, _context: *const c_void) {
         MODE.store(mode.0, Ordering::Relaxed);
     }
 

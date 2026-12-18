@@ -3,6 +3,7 @@
 
 use serde_json::{json, Map, Value};
 use telescope_core::config::CONFIG_VERSION;
+use telescope_core::source::{BROWSER_SOURCE, SCRCPY_SOURCE};
 
 /// devices.<id>.plugin_configs, made if missing (and replacing anything in the way that isn't an object).
 pub fn device_section<'a>(cfg: &'a mut Value, id: &str) -> &'a mut Map<String, Value> {
@@ -111,7 +112,7 @@ pub fn forget_device(cfg: &mut Value, id: &str) -> bool {
 
 /// A source id that is a phone's own: browsers and webcams carry a prefix (`browser:..`, `webcam:..`), a phone's id has none.
 fn is_phone_id(id: &str) -> bool {
-    id != "browser" && !id.contains(':')
+    id != BROWSER_SOURCE && id != SCRCPY_SOURCE && !id.contains(':')
 }
 
 /// The top-level list of phone ids whose settings the start's cleanup must leave alone.
@@ -279,16 +280,16 @@ mod tests {
     }
 
     #[test]
-    fn settings_of_phones_that_are_no_longer_paired_go_but_browsers_and_webcams_stay() {
+    fn settings_of_phones_that_are_no_longer_paired_go_but_other_sources_stay() {
         let mut cfg = json!({
             "version": 3,
             "plugin_configs": {"connection": {"phones": [phone("kept")]}},
-            "devices": {"kept": {}, "gone": {}, "browser": {}, "browser:abc": {}, "webcam:cam1": {}},
-            "output_slots": {"kept": 1, "gone": 2, "browser:abc": 3, "webcam:cam1": 4},
+            "devices": {"kept": {}, "gone": {}, "browser": {}, "browser:abc": {}, "webcam:cam1": {}, "scrcpy": {}},
+            "output_slots": {"kept": 1, "gone": 2, "browser:abc": 3, "webcam:cam1": 4, "scrcpy": 5},
         });
         assert!(drop_unpaired_phones(&mut cfg));
-        assert_eq!(cfg["devices"], json!({"kept": {}, "browser": {}, "browser:abc": {}, "webcam:cam1": {}}));
-        assert_eq!(cfg["output_slots"], json!({"kept": 1, "browser:abc": 3, "webcam:cam1": 4}));
+        assert_eq!(cfg["devices"], json!({"kept": {}, "browser": {}, "browser:abc": {}, "webcam:cam1": {}, "scrcpy": {}}));
+        assert_eq!(cfg["output_slots"], json!({"kept": 1, "browser:abc": 3, "webcam:cam1": 4, "scrcpy": 5}));
         assert!(!drop_unpaired_phones(&mut cfg));
     }
 

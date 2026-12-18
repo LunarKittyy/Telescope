@@ -253,6 +253,12 @@ msgstr "全ストリーム"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "右端は「ダイナミック」で、接続状況に合わせて自動調整されます。"
 
+msgid "Allow USB debugging in the question on the phone."
+msgstr ""
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
+
 msgid "Allow USB debugging on the phone."
 msgstr "スマートフォンでUSBデバッグを許可してください。"
 
@@ -325,6 +331,18 @@ msgstr ""
 "Androidがバックグラウンドでのカメラ起動を許可しませんでした。\n"
 "\n"
 "スマートフォンでTelescopeを前面に表示して、再試行してください。"
+
+msgid "Android phone"
+msgstr ""
+
+msgid "Android through scrcpy"
+msgstr ""
+
+msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgstr ""
+
+msgid "Android through scrcpy sends the picture without sound."
+msgstr ""
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "USB経由でスマートフォンと通信するためのAndroidツール"
@@ -708,6 +726,18 @@ msgstr "カメラ オフ"
 msgid "Camera on"
 msgstr "カメラ オン"
 
+#, python-brace-format
+msgid "Camera {id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (back)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (front)"
+msgstr ""
+
 msgid "Cameras and USB link"
 msgstr ""
 
@@ -852,6 +882,9 @@ msgstr "デバイスの電源がまだ入っていることを確認してくだ
 
 msgid "Check that the phone is on the same network."
 msgstr "スマートフォンが同じネットワーク上にあることを確認してください。"
+
+msgid "Check that the phone is plugged in or on the same network."
+msgstr ""
 
 msgid "Check that the sender is still running."
 msgstr "送信元が実行中であることを確認してください。"
@@ -2072,6 +2105,9 @@ msgstr "スマートフォンから"
 msgid "From the plugin “{name}”"
 msgstr "プラグイン「{name}」から"
 
+msgid "Front"
+msgstr ""
+
 #. part of a lens name: the front (selfie) camera
 msgctxt "lens"
 msgid "Front"
@@ -2396,6 +2432,9 @@ msgstr "実行を終えるまでに撮影する枚数です。"
 
 msgid "How many pictures a second the browser sends."
 msgstr "ブラウザーが1秒あたりに送信するフレーム数。"
+
+msgid "How many pictures a second the phone sends."
+msgstr ""
 
 msgid "How many stops each press moves"
 msgstr "1回押すごとに移動する段数"
@@ -3412,6 +3451,9 @@ msgstr "マイクなし"
 msgid "No microphone: {problem}"
 msgstr "マイクがありません: {problem}"
 
+msgid "No phone"
+msgstr ""
+
 msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
 msgstr "USB接続のスマートフォンが見つかりません。接続し、スマートフォンに表示されたらUSBデバッグを許可してください。"
 
@@ -3454,6 +3496,9 @@ msgstr "なし"
 
 msgid "Normal"
 msgstr "標準"
+
+msgid "Not allowed yet"
+msgstr ""
 
 msgid "Not armed"
 msgstr "監視オフ"
@@ -4021,6 +4066,9 @@ msgstr "コントロールを選択してください。"
 msgid "Pick a device"
 msgstr "デバイスを選択"
 
+msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
+msgstr ""
+
 msgid "Pick a phone to pair over USB."
 msgstr "USBでペアリングするスマートフォンを選択してください。"
 
@@ -4047,6 +4095,9 @@ msgstr "背景に表示する色を選択します。"
 
 msgid "Pick the picture that goes behind you."
 msgstr "背景に表示する画像を選択します。"
+
+msgid "Pick which of the phone's cameras to stream."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "複数のスマートフォンが接続されている場合に、アプリをインストールするスマートフォンを選択します"
@@ -4095,6 +4146,9 @@ msgstr "配置"
 
 msgid "Play"
 msgstr "再生"
+
+msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "接続するか、別のカメラを選択してください。"
@@ -5753,6 +5807,9 @@ msgstr "広角レンズ（右）や望遠レンズ（左）による歪んだ直
 msgid "Straighten the marked sheet."
 msgstr "指定した用紙をまっすぐに補正します。"
 
+msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
+msgstr ""
+
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr "別の仮想カメラで、もう1台のカメラを同時にストリーミングします。"
 
@@ -6198,6 +6255,9 @@ msgstr "Telescopeがストリーミング中"
 msgid "Telescope isn't running."
 msgstr "Telescopeは実行されていません。"
 
+msgid "Telescope on the phone is using the camera. Stop it there, or pick the phone itself."
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
 msgstr "{phone}のTelescopeとこのコンピューターのアプリ バージョンが異なります。"
@@ -6616,6 +6676,9 @@ msgstr "スマートフォン版アプリが古いため「ダイナミック」
 msgid "The phone app that streams the camera to this computer"
 msgstr "カメラの映像をこのコンピューターにストリーミングするスマートフォン版アプリ"
 
+msgid "The phone couldn't start the camera. Another app may be using it."
+msgstr ""
+
 msgid "The phone couldn't take the photo."
 msgstr "スマートフォンで写真を撮影できませんでした。"
 
@@ -6696,6 +6759,9 @@ msgstr "スマートフォンは熱から身を守るため、熱くなるとフ
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "スマートフォンは手動で選択したポイントで測光しています。"
+
+msgid "The phone needs Android 12 or newer"
+msgstr ""
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "スマートフォンはH.264を標準の色で送る必要があります。LensLinkでHEVC、HDR、Logをオフにしてください。"
@@ -6878,6 +6944,9 @@ msgstr "他のアプリが仮想カメラから取得する画像のサイズ"
 
 msgid "The size the browser sends. If the camera doesn't support this size the browser sends what the camera can do."
 msgstr "ブラウザーが送信するサイズです。カメラがこのサイズに対応していない場合、カメラが対応するサイズで送信されます。"
+
+msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
+msgstr ""
 
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr "ストリームがカメラを開くときのサイズです。静止画とGIFに対応しており、透過部分は暗い背景で表示されます。"
@@ -7150,6 +7219,9 @@ msgstr "このレンズは一度に1枚だけ撮影します"
 msgid "This mode sets its own exposure"
 msgstr "このモードは独自に露出を設定します"
 
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgstr ""
+
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
 msgstr "この初回のみのダウンロード（約{mb} MB）により、「背景」の切り抜き境界がより滑らかになります。"
@@ -7344,6 +7416,9 @@ msgstr "オフにする"
 
 msgid "Turn on"
 msgstr "オンにする"
+
+msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "まずスマートフォン マイクをオンにしてください。カメラがオフの場合、マイクのみがストリーミングされます。"
@@ -7791,6 +7866,10 @@ msgid "Waiting for the picture"
 msgstr "映像を待っています"
 
 #, python-brace-format
+msgid "Waiting for {name}"
+msgstr ""
+
+#, python-brace-format
 msgid "Waiting for {source}"
 msgstr "{source}を待機中"
 
@@ -8230,6 +8309,12 @@ msgstr "USBを使用するにはadbが必要ですが、Telescopeで<a href=\"{l
 
 msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
 msgstr "USBを使用するにはadbが必要ですが、インストールされていません。Wi-Fiならadbなしでも動作します。"
+
+msgid "adb isn't installed"
+msgstr ""
+
+msgid "adb not found"
+msgstr ""
 
 msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
 msgstr "adb.exeまたはplatform-toolsのzip（adb.exe *.zip）"
@@ -8967,6 +9052,22 @@ msgstr "{mode}、スナップなし"
 #, python-brace-format
 msgid "{m} min {s} s left"
 msgstr "残り{m}分{s}秒"
+
+#, python-brace-format
+msgid "{name} (USB)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (Wi-Fi)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not connected)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not ready)"
+msgstr ""
 
 #, python-brace-format
 msgid "{name} can be {options}, not {value}."

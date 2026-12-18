@@ -6,6 +6,7 @@ pub mod convert;
 pub mod held;
 pub mod linux_setup;
 pub mod mf;
+pub mod shared_region;
 #[cfg(target_os = "linux")]
 pub mod pipewire;
 pub mod spout;
@@ -292,7 +293,7 @@ impl Outputs for VirtualCameras {
             #[cfg(windows)]
             uc_want: Arc::new(move || {
                 let num = wincam::uc_filter_for(&wincam::System, &wininstall::unitycapture_dir(), slot)?;
-                let event = win::open_event(&wincam::uc_object_name("Want", num), win::SYNCHRONIZE)?;
+                let event = win::Event::open(&wincam::uc_object_name("Want", num), win::SYNCHRONIZE)?;
                 Some(Box::new(watch::WinWant(event, num)) as Box<dyn watch::WantEvent>)
             }),
             #[cfg(not(windows))]
@@ -444,7 +445,7 @@ fn filter_probe(slot: u32) -> Option<wait_screen::FilterProbe> {
             wincam::FilterProbe::Image => Arc::new(move || {
                 let num = wincam::uc_filter_for(&wincam::System, &wininstall::unitycapture_dir(), slot)?;
                 let name = wincam::uc_object_name("Mutx", num);
-                Some(Box::new(move || win::mutex_exists(&name)) as Box<dyn Fn() -> bool + Send>)
+                Some(Box::new(move || win::Mutex::open(&name).is_some()) as Box<dyn Fn() -> bool + Send>)
             }),
         })
     }

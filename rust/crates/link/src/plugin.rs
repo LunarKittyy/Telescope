@@ -2853,8 +2853,8 @@ mod tests {
         *e.link.install_panics.lock().unwrap() = true;
         e.add("id-a", "Pixel");
         e.ui("card", "update", vec![]);
-        std::thread::sleep(Duration::from_millis(50));
-        e.settle();
+        // The panic takes its own time to unwind on a loaded computer
+        e.settle_until(|e| !e.plugin.updating_phone);
         assert_eq!(e.props("card")["note-text"], "Couldn't update the phone app: no space left");
         assert!(!e.plugin.updating_phone);
     }

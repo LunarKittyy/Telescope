@@ -253,6 +253,12 @@ msgstr "Łącznie"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Skrajnie po prawej jest format Dynamiczny, który dopasowuje się do połączenia."
 
+msgid "Allow USB debugging in the question on the phone."
+msgstr ""
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
+
 msgid "Allow USB debugging on the phone."
 msgstr "Zezwól na debugowanie USB na telefonie."
 
@@ -325,6 +331,18 @@ msgstr ""
 "Android nie pozwolił na uruchomienie kamery w tle.\n"
 "\n"
 "Przełącz Telescope na pierwszy plan w telefonie i spróbuj ponownie."
+
+msgid "Android phone"
+msgstr ""
+
+msgid "Android through scrcpy"
+msgstr ""
+
+msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgstr ""
+
+msgid "Android through scrcpy sends the picture without sound."
+msgstr ""
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Narzędzie Androida do komunikacji z telefonem przez USB"
@@ -710,6 +728,18 @@ msgstr "Kamera wyłączona"
 msgid "Camera on"
 msgstr "Kamera włączona"
 
+#, python-brace-format
+msgid "Camera {id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (back)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (front)"
+msgstr ""
+
 msgid "Cameras and USB link"
 msgstr ""
 
@@ -854,6 +884,9 @@ msgstr "Sprawdź, czy urządzenie jest nadal włączone."
 
 msgid "Check that the phone is on the same network."
 msgstr "Upewnij się, że telefon znajduje się w tej samej sieci."
+
+msgid "Check that the phone is plugged in or on the same network."
+msgstr ""
 
 msgid "Check that the sender is still running."
 msgstr "Sprawdź, czy źródło jest nadal uruchomione."
@@ -2078,6 +2111,9 @@ msgstr "Z telefonu"
 msgid "From the plugin “{name}”"
 msgstr "Z wtyczki „{name}”"
 
+msgid "Front"
+msgstr ""
+
 #. part of a lens name: the front (selfie) camera
 msgctxt "lens"
 msgid "Front"
@@ -2402,6 +2438,9 @@ msgstr "Ile zdjęć zrobić, zanim seria się zakończy."
 
 msgid "How many pictures a second the browser sends."
 msgstr "Liczba klatek na sekundę wysyłanych przez przeglądarkę."
+
+msgid "How many pictures a second the phone sends."
+msgstr ""
 
 msgid "How many stops each press moves"
 msgstr "O ile działek EV przesuwa każde naciśnięcie"
@@ -3430,6 +3469,9 @@ msgstr "Brak mikrofonu"
 msgid "No microphone: {problem}"
 msgstr "Brak mikrofonu: {problem}"
 
+msgid "No phone"
+msgstr ""
+
 msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
 msgstr "Nie znaleziono telefonu przez USB. Podłącz go i zezwól na debugowanie USB, gdy telefon o to zapyta."
 
@@ -3472,6 +3514,9 @@ msgstr "Brak"
 
 msgid "Normal"
 msgstr "Normalny"
+
+msgid "Not allowed yet"
+msgstr ""
 
 msgid "Not armed"
 msgstr "Nieuzbrojona"
@@ -4039,6 +4084,9 @@ msgstr "Wybierz element sterujący."
 msgid "Pick a device"
 msgstr "Wybierz urządzenie"
 
+msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
+msgstr ""
+
 msgid "Pick a phone to pair over USB."
 msgstr "Wybierz telefon do sparowania przez USB."
 
@@ -4065,6 +4113,9 @@ msgstr "Wybierz kolor, który ma być widoczny za tobą."
 
 msgid "Pick the picture that goes behind you."
 msgstr "Wybierz obraz, który ma być widoczny za tobą."
+
+msgid "Pick which of the phone's cameras to stream."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Wybierz telefon, na którym ma zostać zainstalowana aplikacja, gdy podłączonych jest kilka"
@@ -4113,6 +4164,9 @@ msgstr "Położenie"
 
 msgid "Play"
 msgstr "Odtwarzaj"
+
+msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Podłącz ją lub wybierz inną kamerę."
@@ -5783,6 +5837,9 @@ msgstr "Prostuj zakrzywione linie obiektywu szerokokątnego (w prawo) lub teleob
 msgid "Straighten the marked sheet."
 msgstr "Wyprostuj zaznaczoną kartkę."
 
+msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
+msgstr ""
+
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr "Przesyłaj strumieniowo z innej kamery jednocześnie na osobnej wirtualnej kamerze."
 
@@ -6230,6 +6287,9 @@ msgstr "Program Telescope przesyła strumień"
 msgid "Telescope isn't running."
 msgstr "Telescope nie jest uruchomiony."
 
+msgid "Telescope on the phone is using the camera. Stop it there, or pick the phone itself."
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
 msgstr "Telescope w {phone} i ten komputer mają różne wersje aplikacji."
@@ -6650,6 +6710,9 @@ msgstr "Aplikacja na telefon jest zbyt stara dla formatu Dynamiczny i używa for
 msgid "The phone app that streams the camera to this computer"
 msgstr "Aplikacja na telefon przesyłająca obraz z kamery na ten komputer"
 
+msgid "The phone couldn't start the camera. Another app may be using it."
+msgstr ""
+
 msgid "The phone couldn't take the photo."
 msgstr "Telefon nie mógł zrobić zdjęcia."
 
@@ -6730,6 +6793,9 @@ msgstr "Telefon obniża liczbę klatek, gdy się nagrzewa, by się chronić. Nie
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "Telefon mierzy światło w punkcie wybranym ręcznie."
+
+msgid "The phone needs Android 12 or newer"
+msgstr ""
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Telefon musi wysyłać H.264 w standardowych kolorach. Wyłącz HEVC, HDR i Log w LensLink."
@@ -6914,6 +6980,9 @@ msgstr "Rozmiar obrazu, jaki inne aplikacje otrzymują z wirtualnej kamery"
 
 msgid "The size the browser sends. If the camera doesn't support this size the browser sends what the camera can do."
 msgstr "Rozmiar wysyłany przez przeglądarkę. Jeśli kamera go nie obsługuje, przeglądarka wyśle rozmiar, który kamera potrafi obsłużyć."
+
+msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
+msgstr ""
 
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr "Rozmiar, w jakim strumień otwiera kamerę. Działają obrazy statyczne i pliki GIF; przezroczyste obszary odsłaniają ciemne tło."
@@ -7186,6 +7255,9 @@ msgstr "Ten obiektyw robi jedno zdjęcie naraz"
 msgid "This mode sets its own exposure"
 msgstr "Ten tryb ustawia własną ekspozycję"
 
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgstr ""
+
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
 msgstr "Ten jednorazowy pakiet do pobrania (około {mb} MB) zapewnia dokładniejsze krawędzie wycinania w wtyczce Tło."
@@ -7380,6 +7452,9 @@ msgstr "Wyłącz"
 
 msgid "Turn on"
 msgstr "Włącz"
+
+msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Najpierw włącz mikrofon telefonu. Przy wyłączonej kamerze strumieniowany jest wyłącznie mikrofon."
@@ -7827,6 +7902,10 @@ msgid "Waiting for the picture"
 msgstr "Oczekiwanie na obraz"
 
 #, python-brace-format
+msgid "Waiting for {name}"
+msgstr ""
+
+#, python-brace-format
 msgid "Waiting for {source}"
 msgstr "Oczekiwanie na {source}"
 
@@ -8268,6 +8347,12 @@ msgstr "adb jest wymagane w przypadku połączenia USB, a Telescope może <a hre
 
 msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
 msgstr "adb jest wymagane w przypadku połączenia USB, ale nie jest zainstalowane. Połączenie przez Wi-Fi działa bez niego."
+
+msgid "adb isn't installed"
+msgstr ""
+
+msgid "adb not found"
+msgstr ""
 
 msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
 msgstr "adb.exe lub archiwum platform-tools zip (adb.exe *.zip)"
@@ -9009,6 +9094,22 @@ msgstr "{mode}, bez przyciągania"
 #, python-brace-format
 msgid "{m} min {s} s left"
 msgstr "Zostało {m} min {s} s"
+
+#, python-brace-format
+msgid "{name} (USB)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (Wi-Fi)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not connected)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not ready)"
+msgstr ""
 
 #, python-brace-format
 msgid "{name} can be {options}, not {value}."
