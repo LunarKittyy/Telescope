@@ -18,6 +18,7 @@ class PreviewPassHost(
     private var released = false
     @Volatile private var look = PreviewLook()
     @Volatile private var aim = MagnifyAim()
+    @Volatile private var encoderFed = false
 
     /** The pass draws peaking and zebras now (false until one runs, and on a GPU that wouldn't take the shader). */
     val effectsWork: Boolean get() = synchronized(lock) { pass?.effectsWork } ?: true
@@ -42,7 +43,7 @@ class PreviewPassHost(
         if (drawPlain) return null
         val texture = output() ?: return null
         val fresh = try {
-            PreviewPass(width, height, sensorOrientation, texture, camera) { e -> failed(key, e) }
+            PreviewPass(width, height, sensorOrientation, texture, camera, encoderFed) { e -> failed(key, e) }
         } catch (e: Throwable) {
             synchronized(lock) { lenses.fail(key) }
             return null
@@ -66,8 +67,9 @@ class PreviewPassHost(
         synchronized(lock) { pass }?.setMagnify(aim)
     }
 
-    /** A new camera session is about to feed the preview. */
+    /** A camera session is about to be built; [encoderFed] when the preview shares the video encoder's stream in it. */
     fun newProducer(encoderFed: Boolean) {
+        this.encoderFed = encoderFed
         synchronized(lock) { pass }?.newProducer(encoderFed)
     }
 

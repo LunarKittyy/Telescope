@@ -27,8 +27,8 @@ class PreviewLookTest {
     }
 
     @Test
-    fun `video range is stretched to full, also when the buffer doesn't say`() {
-        for (space in listOf(0, space(1, 3, 2), 0x104)) {
+    fun `video range is stretched to full`() {
+        for (space in listOf(space(1, 3, 2), 0x104)) {
             val c = conversion(space)!!
             assertEquals(listOf(255, 255, 255), c.rgb(235))
             assertEquals(listOf(0, 0, 0), c.rgb(16))
@@ -42,6 +42,11 @@ class PreviewLookTest {
         val red709 = conversion(space(1, 3, 2))!!.rgb(63, 102, 240)
         val red601 = conversion(space(4, 3, 2))!!.rgb(81, 90, 240)
         for (red in listOf(red709, red601)) assertTrue(red[0] >= 254 && red[1] <= 1 && red[2] <= 1, "$red")
+    }
+
+    @Test
+    fun `an unsaid matrix or range is left alone`() {
+        for (space in listOf(0, space(0, 3, 2), space(1, 3, 0), space(3, 3, 2))) assertNull(conversion(space), "$space")
     }
 
     @Test

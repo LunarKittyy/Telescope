@@ -42,15 +42,15 @@ internal fun previewConversion(sdk: Int, encoderFed: Boolean, rawSampling: Boole
     }
     val transfer = (space and TRANSFER) shr 22
     if (transfer == 7 || transfer == 8) return null  // PQ and HLG: HDR
-    // Anything unsaid is what a video encoder's surface takes: BT.709, limited
+    // Only what the buffer states: an unsaid matrix or range could be either, and a wrong guess shifts colours or clips
     val (kr, kb) = when ((space and STANDARD) shr 16) {
-        0, 1 -> 0.2126f to 0.0722f
-        2, 3, 4, 5 -> 0.299f to 0.114f
-        else -> return null  // BT.2020 and wider
+        1 -> 0.2126f to 0.0722f
+        2, 4 -> 0.299f to 0.114f
+        else -> return null
     }
     val limited = when ((space and RANGE) shr 27) {
-        0, 2 -> true
         1 -> false
+        2 -> true
         else -> return null
     }
     val y = if (limited) 255f / 219f else 1f

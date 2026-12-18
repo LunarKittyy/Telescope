@@ -144,7 +144,7 @@ class CameraSessionController(
     // Told the lens and stream size each time a session is set up with the preview, so its buffer is the right size first.
     // It may answer with a surface to use in place of the one given; null keeps the given one.
     @Volatile private var previewSized: ((String, android.util.Size) -> Surface?)? = null
-    // Told of each new session's preview frames: true when they are the video encoder's own stream
+    // Told before each session is built: true when Preview shares the video encoder's own stream in it
     @Volatile private var previewProducer: ((Boolean) -> Unit)? = null
     // Told when the session refused what previewSized gave (Preview's GL pass): Preview then lets it go and draws plain
     @Volatile private var previewRefused: (() -> Unit)? = null
@@ -1356,6 +1356,8 @@ class CameraSessionController(
         try {
             if (noOutput("createSession", onComplete)) return
             usedStreamUseCase = false
+            // Before the outputs, as Preview may hand out a new surface; the frame gate's stream isn't the encoder's own
+            previewProducer?.invoke(!previewUnshared && encoder != null && gate == null)
             val outCfgs = sessionOutputs(physId, stillOutputs)
             camera.createCaptureSession(SessionConfiguration(
                 SessionConfiguration.SESSION_REGULAR, outCfgs, exec,
@@ -1394,8 +1396,6 @@ class CameraSessionController(
         val preview = previewSurface
         // Some lenses feed only one of two video outputs, so Preview shares the encoder's stream
         val shared = !previewUnshared && video != null && preview != null && video in targets && preview in targets
-        // Only the encoder's own surface makes these video range; the frame gate is a GPU consumer, like Preview alone
-        previewProducer?.invoke(shared && video === encoder?.inputSurface)
         return (if (shared) targets - preview!! else targets).map { surface ->
             OutputConfiguration(surface).also { cfg ->
                 if (shared && surface === video) { cfg.enableSurfaceSharing(); cfg.addSurface(preview!!) }
