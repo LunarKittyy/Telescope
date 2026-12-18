@@ -115,6 +115,7 @@ Tapping the version line five times in phone Settings reveals a developer **Came
 | `ACCESS_NETWORK_STATE` | Show the device IP in the UI |
 | `ACCESS_LOCAL_NETWORK` | Android 17 and newer block Wi-Fi traffic to the computer without it. USB doesn't need it |
 | `POST_PROMOTED_NOTIFICATIONS` | Ask Android to show the streaming notification as a live one |
+| `HIDE_OVERLAY_WINDOWS` | Hide other apps' overlays over a pair request, so nothing covers its code while Accept is tapped |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | The Battery step of Get set up |
 | `REQUEST_INSTALL_PACKAGES` | Installing its own updates |
 
