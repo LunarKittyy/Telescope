@@ -5969,6 +5969,7 @@ name = "telescope-media"
 version = "0.1.0"
 dependencies = [
  "ash",
+ "bytemuck",
  "ffmpeg-sys-next",
  "image",
  "libc",
@@ -6062,6 +6063,8 @@ dependencies = [
  "libc",
  "mdns-sd",
  "polling",
+ "ring",
+ "serde_json",
  "socket2",
  "telescope-core",
  "telescope-media",

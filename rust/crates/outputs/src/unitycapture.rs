@@ -2,6 +2,7 @@
 //! camera, as RGBA bottom row first, the way pyvirtualcam's unitycapture backend sends them (UnityCapture's shared.inl).
 
 use crate::convert::{fit_frame, i420_to_rgba_flipped_into, rgb_to_i420};
+use crate::shared_region::Region;
 use telescope_core::frame::{Frame, PixelFormat};
 use telescope_core::output::VideoOutput;
 use std::time::Instant;
@@ -16,15 +17,14 @@ const MIRRORMODE_DISABLED: i32 = 0;
 const TIMEOUT: i32 = i32::MAX - 200;
 
 /// Fills the shared image's header and pixels with one RGBA frame (stride = width). False if it's too big for it.
-pub fn write_frame(buf: &mut [u8], rgba: &[u8], width: u32, height: u32) -> bool {
-    let max = u32::from_le_bytes(buf[0..4].try_into().unwrap()) as usize;
-    if rgba.len() > max || HEADER + rgba.len() > buf.len() {
+pub fn write_frame(mut buf: Region<'_>, rgba: &[u8], width: u32, height: u32) -> bool {
+    if buf.len() < HEADER || rgba.len() > (buf.u32_le(0) as usize).min(buf.len() - HEADER) {
         return false;
     }
     for (i, v) in [width as i32, height as i32, width as i32, FORMAT_UINT8, RESIZEMODE_LINEAR, MIRRORMODE_DISABLED, TIMEOUT].iter().enumerate() {
-        buf[4 + i * 4..8 + i * 4].copy_from_slice(&v.to_le_bytes());
+        buf.write(4 + i * 4, &v.to_le_bytes());
     }
-    buf[HEADER..HEADER + rgba.len()].copy_from_slice(rgba);
+    buf.write(HEADER, rgba);
     true
 }
 
@@ -210,12 +210,12 @@ pub fn open_objects<W, S, V>(want: &mut Option<W>, make_want: impl FnOnce() -> O
 pub struct Shared {
     num: u32,
     /// Made on the first try and kept while the filter has yet to answer it.
-    want: Option<crate::win::Owned>,
+    want: Option<crate::win::Event>,
     /// The shared image made ahead of the filter, holding the picture its first frames show.
     primed: Option<crate::win::View>,
     /// When making the shared image found someone else's, so it isn't tried again every second.
     create_failed: Option<std::time::Instant>,
-    open: Option<(crate::win::Owned, crate::win::Owned, crate::win::Owned, crate::win::View)>,
+    open: Option<(crate::win::Mutex, crate::win::Event, crate::win::Event, crate::win::View)>,
     /// When the filter last asked for a frame (its Want event), or when it was opened. An app that closed the camera stops asking.
     asked: std::time::Instant,
 }
@@ -253,15 +253,11 @@ impl Shared {
     fn prime_image(&mut self, rgba: &[u8], width: u32, height: u32) -> bool {
         use crate::wincam::uc_object_name as name;
         if let Some((mutex, _, _, view)) = self.open.as_mut() {
-            if !crate::win::wait(mutex, LOCK_WAIT_MS) {
-                return false;
-            }
-            let written = write_frame(view.buf(), rgba, width, height);
-            crate::win::release_mutex(mutex);
-            return written;
+            let Some(_held) = mutex.lock(LOCK_WAIT_MS) else { return false };
+            return write_frame(view.region(), rgba, width, height);
         }
         if self.want.is_none() {
-            self.want = crate::win::create_event(&name("Want", self.num));
+            self.want = crate::win::Event::create(&name("Want", self.num));
         }
         if self.primed.is_none() {
             if self.create_failed.is_some_and(|at| at.elapsed() < CREATE_RETRY) {
@@ -274,16 +270,16 @@ impl Shared {
                     return false;
                 }
                 Some((mut view, true)) => {
-                    view.buf()[0..4].copy_from_slice(&(MAX_SHARED_IMAGE_SIZE as u32).to_le_bytes());
+                    view.region().write(0, &(MAX_SHARED_IMAGE_SIZE as u32).to_le_bytes());
                     self.primed = Some(view);
                 }
             }
         }
         // The filter makes its mutex when an app opens the camera and holds it while it copies the picture: a write now would tear it
-        if crate::win::mutex_exists(&name("Mutx", self.num)) {
+        if crate::win::Mutex::open(&name("Mutx", self.num)).is_some() {
             return false;
         }
-        self.primed.as_mut().is_some_and(|view| write_frame(view.buf(), rgba, width, height))
+        self.primed.as_mut().is_some_and(|view| write_frame(view.region(), rgba, width, height))
     }
 
     fn try_open(&mut self) -> bool {
@@ -291,19 +287,17 @@ impl Shared {
         if self.open.is_some() {
             return true;
         }
-        let Some(mutex) = crate::win::open_mutex(&name("Mutx", self.num)) else { return false };
+        let Some(mutex) = crate::win::Mutex::open(&name("Mutx", self.num)) else { return false };
         // A filter stuck holding the mutex must not freeze the sender: try again on the next frame
-        if !crate::win::wait(&mutex, OPEN_WAIT_MS) {
-            return false;
-        }
+        let Some(held) = mutex.lock(OPEN_WAIT_MS) else { return false };
         let num = self.num;
         let opened = open_objects(
             &mut self.want,
-            || crate::win::create_event(&name("Want", num)),
-            || crate::win::open_event(&name("Sent", num), crate::win::EVENT_MODIFY_STATE),
-            || crate::win::View::open(&name("Data", num), crate::win::FILE_MAP_WRITE),
+            || crate::win::Event::create(&name("Want", num)),
+            || crate::win::Event::open(&name("Sent", num), crate::win::EVENT_MODIFY_STATE),
+            || crate::win::View::open(&name("Data", num)),
         );
-        crate::win::release_mutex(&mutex);
+        drop(held);
         match opened {
             Some((sent, view)) => {
                 self.primed = None;
@@ -327,7 +321,7 @@ impl Target for Shared {
         // made meanwhile would be thrown away: the next sign of an app is the moment to start making them again.
         // The watcher takes some of the signals too (they reset on being taken), and notes the ones it took
         let (_, want, _, _) = self.open.as_ref().unwrap();
-        if asked(self.num, crate::win::wait(want, 0), ASK_TIMEOUT) {
+        if asked(self.num, want.wait(0), ASK_TIMEOUT) {
             // Never moved back: a note from before this reader opened is older than the time it was given when it did
             if let Some(at) = last_ask(self.num) {
                 self.asked = self.asked.max(at);
@@ -351,15 +345,13 @@ impl Target for Shared {
         }
         let (mutex, _want, sent, view) = self.open.as_mut().unwrap();
         // The filter holds the mutex while it reads a frame; if it's stuck, drop this frame instead of waiting
-        if !crate::win::wait(mutex, LOCK_WAIT_MS) {
-            return Ok(());
-        }
-        let fits = write_frame(view.buf(), rgba, width, height);
-        crate::win::release_mutex(mutex);
+        let Some(held) = mutex.lock(LOCK_WAIT_MS) else { return Ok(()) };
+        let fits = write_frame(view.region(), rgba, width, height);
+        drop(held);
         if !fits {
             return Err(format!("{width}x{height} is too big for UnityCapture"));
         }
-        crate::win::set_event(sent);
+        sent.set();
         Ok(())
     }
 }
@@ -391,7 +383,7 @@ mod tests {
     #[test]
     fn a_frame_fills_the_header_and_pixels() {
         let mut b = buf(64);
-        assert!(write_frame(&mut b, &[7u8; 32], 4, 2));
+        assert!(write_frame(Region::of(&mut b), &[7u8; 32], 4, 2));
         let i = |at: usize| i32::from_le_bytes(b[at..at + 4].try_into().unwrap());
         assert_eq!((i(4), i(8), i(12), i(16), i(20), i(24), i(28)), (4, 2, 4, 0, 1, 0, i32::MAX - 200));
         assert_eq!(&b[32..64], &[7u8; 32]);
@@ -400,7 +392,8 @@ mod tests {
     #[test]
     fn a_frame_too_big_for_the_shared_image_is_never_written() {
         let mut b = buf(16);
-        assert!(!write_frame(&mut b, &[7u8; 32], 4, 2));
+        assert!(!write_frame(Region::of(&mut b), &[7u8; 32], 4, 2));
+        assert!(!write_frame(Region::of(&mut b[..HEADER - 1]), &[], 0, 0));
         assert_eq!(&b[4..8], &[0; 4]);
     }
 

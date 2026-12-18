@@ -260,6 +260,12 @@ msgstr "Усі трансляції"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Крайній правий - «Динамічний», що сам підлаштовується під з'єднання."
 
+msgid "Allow USB debugging in the question on the phone."
+msgstr ""
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
+
 msgid "Allow USB debugging on the phone."
 msgstr "Дозвольте налагодження через USB на телефоні."
 
@@ -332,6 +338,18 @@ msgstr ""
 "Android не дозволив камері запуститися у фоні.\n"
 "\n"
 "Відкрийте Telescope на передньому плані телефону та спробуйте знову."
+
+msgid "Android phone"
+msgstr ""
+
+msgid "Android through scrcpy"
+msgstr ""
+
+msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgstr ""
+
+msgid "Android through scrcpy sends the picture without sound."
+msgstr ""
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Інструмент Android для зв'язку з телефоном через USB"
@@ -726,6 +744,18 @@ msgstr "Камера вимкнена"
 msgid "Camera on"
 msgstr "Камера ввімкнена"
 
+#, python-brace-format
+msgid "Camera {id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (back)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (front)"
+msgstr ""
+
 msgid "Cameras and USB link"
 msgstr ""
 
@@ -860,6 +890,9 @@ msgstr "Перевірте, чи пристрій досі увімкнений.
 
 msgid "Check that the phone is on the same network."
 msgstr "Перевірте, чи телефон перебуває в тій самій мережі."
+
+msgid "Check that the phone is plugged in or on the same network."
+msgstr ""
 
 msgid "Check that the sender is still running."
 msgstr "Перевірте, чи відправник усе ще працює."
@@ -2091,6 +2124,9 @@ msgstr "З телефону"
 msgid "From the plugin “{name}”"
 msgstr "Із плагіна «{name}»"
 
+msgid "Front"
+msgstr ""
+
 #. part of a lens name: the front (selfie) camera
 msgctxt "lens"
 msgid "Front"
@@ -2419,6 +2455,9 @@ msgstr "Скільки знімків зробити, перш ніж серія
 
 msgid "How many pictures a second the browser sends."
 msgstr "Скільки картинок на секунду надсилає браузер."
+
+msgid "How many pictures a second the phone sends."
+msgstr ""
 
 msgid "How many stops each press moves"
 msgstr "На скільки ступенів змінюється під час кожного натискання"
@@ -3438,6 +3477,9 @@ msgstr "Немає мікрофона"
 msgid "No microphone: {problem}"
 msgstr "Немає мікрофона: {problem}"
 
+msgid "No phone"
+msgstr ""
+
 msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
 msgstr "Телефон не знайдено через USB. Підключіть його та дозвольте налагодження через USB, коли телефон запитає."
 
@@ -3486,6 +3528,9 @@ msgstr "Немає"
 
 msgid "Normal"
 msgstr "Звичайний"
+
+msgid "Not allowed yet"
+msgstr ""
 
 msgid "Not armed"
 msgstr "Вимкнено"
@@ -4053,6 +4098,9 @@ msgstr "Виберіть елемент керування та клавішу �
 msgid "Pick a control."
 msgstr "Виберіть елемент керування."
 
+msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
+msgstr ""
+
 msgid "Pick a phone to pair over USB."
 msgstr "Виберіть телефон, щоб створити пару через USB."
 
@@ -4082,6 +4130,9 @@ msgstr "Виберіть колір, який буде позаду вас."
 
 msgid "Pick the picture that goes behind you."
 msgstr "Виберіть картинку, яка буде позаду вас."
+
+msgid "Pick which of the phone's cameras to stream."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Виберіть, на який телефон установити додаток, якщо підключено кілька"
@@ -4130,6 +4181,9 @@ msgstr "Розташування"
 
 msgid "Play"
 msgstr "Відтворити"
+
+msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Підключіть її або виберіть іншу камеру."
@@ -5813,6 +5867,9 @@ msgstr "Випрямляє викривлені лінії ширококутн�
 msgid "Straighten the marked sheet."
 msgstr "Вирівняти позначений аркуш."
 
+msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
+msgstr ""
+
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr "Транслювати ще одну камеру одночасно на окрему віртуальну камеру."
 
@@ -6257,6 +6314,9 @@ msgstr "Telescope транслює"
 msgid "Telescope isn't running."
 msgstr "Telescope не запущено."
 
+msgid "Telescope on the phone is using the camera. Stop it there, or pick the phone itself."
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
 msgstr "Версії Telescope на {phone} і на цьому комп'ютері різні."
@@ -6677,6 +6737,9 @@ msgstr "Додаток на телефоні застарів для форма�
 msgid "The phone app that streams the camera to this computer"
 msgstr "Додаток на телефоні, який транслює камеру на цей комп'ютер"
 
+msgid "The phone couldn't start the camera. Another app may be using it."
+msgstr ""
+
 msgid "The phone couldn't take the photo."
 msgstr "Телефону не вдалося зробити фото."
 
@@ -6754,6 +6817,9 @@ msgstr "Телефон знижує частоту кадрів під час п
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "Телефон заміряє експозицію за точкою, яку ви вибрали вручну."
+
+msgid "The phone needs Android 12 or newer"
+msgstr ""
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Телефону потрібно надсилати H.264 у стандартних кольорах. Вимкніть HEVC, HDR і Log у LensLink."
@@ -6935,6 +7001,9 @@ msgstr "Розмір картинки, яку інші програми отри
 
 msgid "The size the browser sends. If the camera doesn't support this size the browser sends what the camera can do."
 msgstr "Розмір, який надсилає браузер. Якщо камера не підтримує цей розмір, браузер надішле те, що підтримує камера."
+
+msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
+msgstr ""
 
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr "Розмір, у якому потік відкриває камеру. Підходять статичні зображення та GIF; прозорі ділянки показують темний фон."
@@ -7207,6 +7276,9 @@ msgstr "Цей об'єктив робить по одному знімку за 
 msgid "This mode sets its own exposure"
 msgstr "Цей режим задає експозицію сам"
 
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgstr ""
+
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
 msgstr "Це одноразове завантаження (близько {mb} МБ) робить краї вирізання у «Фоні» чіткішими."
@@ -7401,6 +7473,9 @@ msgstr "Вимкнути"
 
 msgid "Turn on"
 msgstr "Увімкнути"
+
+msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Спочатку ввімкніть мікрофон телефону. З вимкненою камерою транслюється лише мікрофон."
@@ -7848,6 +7923,10 @@ msgid "Waiting for the picture"
 msgstr "Очікування картинки"
 
 #, python-brace-format
+msgid "Waiting for {name}"
+msgstr ""
+
+#, python-brace-format
 msgid "Waiting for {source}"
 msgstr "Очікування на {source}"
 
@@ -8292,6 +8371,12 @@ msgstr "Для USB потрібен adb, і Telescope може <a href=\"{link}\
 
 msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
 msgstr "Для USB потрібен adb, але його не встановлено. Wi-Fi працює і без нього."
+
+msgid "adb isn't installed"
+msgstr ""
+
+msgid "adb not found"
+msgstr ""
 
 msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
 msgstr "adb.exe або архів platform-tools zip (adb.exe *.zip)"
@@ -9041,6 +9126,22 @@ msgstr "{mode}, без прив'язки"
 #, python-brace-format
 msgid "{m} min {s} s left"
 msgstr "залишилось {m} хв {s} с"
+
+#, python-brace-format
+msgid "{name} (USB)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (Wi-Fi)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not connected)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not ready)"
+msgstr ""
 
 #, python-brace-format
 msgid "{name} can be {options}, not {value}."
