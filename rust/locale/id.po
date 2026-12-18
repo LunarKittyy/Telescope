@@ -2849,6 +2849,11 @@ msgstr "Daftar perubahan yang dibuat Telescope untuk streaming yang lebih mulus,
 msgid "Live"
 msgstr "Live"
 
+#. Stargazer's mode that keeps adding every frame into the picture, not "on air"
+msgctxt "Stargazer mode"
+msgid "Live"
+msgstr ""
+
 msgid "Live numbers about the running stream."
 msgstr "Angka langsung tentang stream yang sedang berjalan."
 
@@ -8896,8 +8901,9 @@ msgid "{n} fps"
 msgstr "{n} fps"
 
 #, python-brace-format
-msgid "{n} frames"
-msgstr "{n} frame"
+msgid "{n} frame"
+msgid_plural "{n} frames"
+msgstr[0] ""
 
 #, python-brace-format
 msgid "{n} in all"
@@ -11418,6 +11424,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name} bukan class TelescopePlugin."
+
+#, python-brace-format
+#~ msgid "{n} frames"
+#~ msgstr "{n} frame"
 
 #, python-brace-format
 #~ msgid "{n} m"
