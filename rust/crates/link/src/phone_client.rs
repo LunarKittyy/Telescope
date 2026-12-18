@@ -530,6 +530,10 @@ impl ControlClient {
         let seq = st.seq;
         if let Some(a) = &action {
             st.resent.remove(a);
+            if a == "focus_point" {
+                // The phone lets go of a focus hold when it takes a point: resending the hold would clear the point
+                st.settings.retain(|(s, _)| s != "af_lock");
+            }
             if SETTINGS.contains(&a.as_str()) {
                 st.settings.retain(|(s, _)| s != a);
                 st.settings.push((a.clone(), params.clone()));
@@ -1515,6 +1519,18 @@ mod tests {
         let after = server.seen.lock().unwrap().len();
         std::thread::sleep(Duration::from_millis(1200));
         assert_eq!(server.seen.lock().unwrap().len(), after, "nothing more is asked once closed");
+    }
+
+    #[test]
+    fn a_focus_point_replaces_the_remembered_hold() {
+        let (client, tries) = scripted(vec![true; 6], quick());
+        client.send(&json!({"action": "af_lock", "value": "1"}));
+        client.send(&json!({"action": "focus_point", "x": 0.3, "y": 0.4}));
+        sent_all(&client, &tries);
+        // The phone cleared the lock when it took the point
+        let mut phone = with(json!({"af_lock": false}));
+        phone["cameras"] = json!([{"id": "wide"}]);
+        assert!(drifted_settings(&settings(&client.settings()), &phone).is_empty(), "the lock would clear the point");
     }
 
     #[test]

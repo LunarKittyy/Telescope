@@ -5816,6 +5816,7 @@ dependencies = [
  "telescope-plugin-host",
  "telescope-setup",
  "telescope-shell",
+ "telescope-streams",
  "telescope-system",
  "telescope-ui-kit",
  "telescope-vision",
@@ -6010,6 +6011,18 @@ dependencies = [
  "windows",
  "x11-dl",
  "zbus",
+]
+
+[[package]]
+name = "telescope-streams"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "mdns-sd",
+ "polling",
+ "socket2",
+ "telescope-core",
+ "telescope-media",
 ]
 
 [[package]]

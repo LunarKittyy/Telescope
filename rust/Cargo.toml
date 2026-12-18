@@ -6,6 +6,7 @@ members = [
     "crates/ui-kit",
     "crates/link",
     "crates/media",
+    "crates/streams",
     "crates/outputs",
     "crates/audio",
     "crates/shell",
@@ -31,6 +32,7 @@ telescope-core = { path = "crates/core" }
 telescope-ui-kit = { path = "crates/ui-kit" }
 telescope-link = { path = "crates/link" }
 telescope-media = { path = "crates/media" }
+telescope-streams = { path = "crates/streams" }
 telescope-outputs = { path = "crates/outputs" }
 telescope-audio = { path = "crates/audio" }
 telescope-shell = { path = "crates/shell" }

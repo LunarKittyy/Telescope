@@ -26,17 +26,13 @@ Two ideas were meant to cut the cost of steps on the processor. They were conver
 
 The idea was to move steps onto a laptop's integrated card while a game has the main card busy. A frame can't go straight from one card to the other. Each move costs the same pass through memory as falling back to the processor. The integrated card is also slower and shares memory bandwidth with the processor. Most steps left on the processor only cost about 1 ms each. Worth a quick measurement if someone with a busy laptop finds the processor fallback too slow.
 
-## H.265 (November 2026)
-
-A spike looked at sending H.265 from phones that support it. Both sides of the video path are written for H.264, from the phone's encoder to the headers the desktop reads. That makes it a rewrite of about a dozen files on two platforms. The gain is mostly bitrate, which only helps on weak Wi-Fi where Dynamic already steps down. Phones' H.265 encoders also differ a lot and need testing on real ones.
-
 ## Extra Auto colour grading modes (November 2026)
 
 Two extras were left over from Auto grade. One was a button for the entire look that also turns on auto framing and a light background blur. The other was an always-on mode that grades continuously as the light changes. Auto grade is there already and it isn't going further for now. The always-on mode would also have needed heavy smoothing to stop the picture from pumping.
 
 ## Colour matching between phones and 10-bit (November 2026)
 
-The idea was to pick the phone you like best and bring the others close to it, fitted from a printed sheet with grey and colour patches and applied as a colour matrix and a curve for each channel. The other half was 10-bit HLG or log from phones that offer it, for more room under heavy grades. 3D's Match already does a simple version of the matching for two phones. 10-bit isn't worth it. Virtual cameras and the apps that read them are 8-bit, phones mostly give 10-bit as H.265 (which is on this list too) and the entire desktop chain is 8-bit. The gain is small next to that work.
+The idea was to pick the phone you like best and bring the others close to it, fitted from a printed sheet with grey and colour patches and applied as a colour matrix and a curve for each channel. The other half was 10-bit HLG or log from phones that offer it, for more room under heavy grades. 3D's Match already does a simple version of the matching for two phones. 10-bit isn't worth it. Virtual cameras and the apps that read them are 8-bit, phones mostly give 10-bit as H.265 and the entire desktop chain is 8-bit. The gain is small next to that work.
 
 ## Going back to the Python version and downgrades in the updater (November 2026)
 
