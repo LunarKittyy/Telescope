@@ -666,7 +666,8 @@ pub fn pictures() -> PathBuf {
 #[cfg(windows)]
 pub fn known_pictures() -> Option<PathBuf> {
     use windows::core::{GUID, PWSTR};
-    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
+    use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Shell::{FOLDERID_Pictures, KF_FLAG_DONT_VERIFY};
     // Declared here because the generated binding drops the string on failure, and it has to be freed either way
     #[link(name = "shell32")]
@@ -681,6 +682,21 @@ pub fn known_pictures() -> Option<PathBuf> {
             unsafe { CoTaskMemFree(Some(self.0 as *const _)) };
         }
     }
+    /// COM set up on this thread for the call, taken down on drop.
+    struct Apartment;
+    impl Drop for Apartment {
+        fn drop(&mut self) {
+            // SAFETY: only made after a successful CoInitializeEx on this thread
+            unsafe { CoUninitialize() };
+        }
+    }
+    // SAFETY: a success is balanced by Apartment's drop on this thread
+    let entered = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    // A thread already in the other kind of apartment has COM too, which is all the call needs
+    if entered.is_err() && entered != RPC_E_CHANGED_MODE {
+        return None;
+    }
+    let _com = if entered.is_ok() { Some(Apartment) } else { None };
     let mut path = Allocated(std::ptr::null_mut());
     // SAFETY: a constant folder id, no token, and a local out-pointer
     let result = unsafe { SHGetKnownFolderPath(&FOLDERID_Pictures, KF_FLAG_DONT_VERIFY.0 as u32, std::ptr::null_mut(), &mut path.0) };
