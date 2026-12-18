@@ -3680,6 +3680,9 @@ msgstr "Sadece tek bir kamera yayın yaparken."
 msgid "Open"
 msgstr "Aç"
 
+msgid "Open LensLink on the iPhone."
+msgstr ""
+
 msgid "Open Telescope on it."
 msgstr "Telescope'u cihazda aç."
 
@@ -4051,6 +4054,15 @@ msgstr "Konum"
 
 msgid "Play"
 msgstr "Oynat"
+
+msgid "Plug in the iPhone with a USB cable. Unlock it and tap Trust."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devices app is installed."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Cihazı tak veya başka bir kamera seç."
@@ -7246,6 +7258,9 @@ msgstr "Kapat"
 
 msgid "Turn on"
 msgstr "Aç"
+
+msgid "Turn on Send phone mic to OBS in LensLink"
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Önce telefon mikrofonunu aç. Kamera kapalıyken sadece mikrofon yayın yapar."

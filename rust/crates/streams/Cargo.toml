@@ -10,6 +10,8 @@ telescope-core.workspace = true
 mdns-sd.workspace = true
 socket2.workspace = true
 polling.workspace = true
+# usbmuxd answers in XML property lists
+roxmltree.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true

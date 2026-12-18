@@ -1,12 +1,11 @@
-use super::{h264, protocol::{self, Message}};
-use std::net::SocketAddr;
+use super::{h264, mic, protocol::{self, Message}};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
 use telescope_core::media::{FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
-use crate::tcp::TcpReader;
+use crate::socket::DeadlineSocket;
 use telescope_core::Value;
 
-const CONNECT_TIME: Duration = Duration::from_secs(3);
 const HANDSHAKE_TIME: Duration = Duration::from_secs(5);
 const VIDEO_TIME: Duration = Duration::from_secs(5);
 // While waiting for the first keyframe, any packet shows the phone is alive.
@@ -16,7 +15,7 @@ const FIRST_PICTURE_IDLE: Duration = Duration::from_secs(10);
 const FORMAT_GRACE: Duration = Duration::from_secs(2);
 
 pub(super) struct LensLinkFeed {
-    socket: TcpReader,
+    socket: DeadlineSocket,
     video_by: Instant,
     saw_video: bool,
     synced: bool,
@@ -26,13 +25,17 @@ pub(super) struct LensLinkFeed {
     asked: Option<Instant>,
     /// Whether the newest VIDEO_CONFIG is one that can be shown. While it isn't, video is skipped.
     usable: bool,
+    mic: Arc<mic::Mic>,
+    /// Set once there's a picture, for as long as the feed lives.
+    connected: Option<mic::Connected>,
 }
 
 impl LensLinkFeed {
-    pub(super) fn open(address: SocketAddr, open: &OpenStop) -> Result<Self, String> {
-        let result = Self::handshake(address, open).and_then(|mut feed| {
+    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>) -> Result<Self, String> {
+        let result = Self::handshake(socket, open, mic.clone()).and_then(|mut feed| {
             open.report_waiting(&tr("Waiting for the first picture from the phone"));
             feed.first = Some(feed.next_video()?);
+            feed.connected = Some(mic.connected());
             Ok(feed)
         });
         result.map_err(|error| {
@@ -40,11 +43,9 @@ impl LensLinkFeed {
         })
     }
 
-    fn handshake(address: SocketAddr, open: &OpenStop) -> Result<Self, String> {
-        let socket = TcpReader::connect(address, Instant::now() + CONNECT_TIME, open)
-            .map_err(|error| format!("TCP connect failed: {error}"))?;
+    fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: Arc<mic::Mic>) -> Result<Self, String> {
         let mut feed = Self {
-            socket, video_by: Instant::now() + VIDEO_TIME, saw_video: false, synced: false, first: None, end: None, asked: None, usable: false,
+            socket, video_by: Instant::now() + VIDEO_TIME, saw_video: false, synced: false, first: None, end: None, asked: None, usable: false, mic, connected: None,
         };
         let mut progress = Some((Instant::now() + HANDSHAKE_TIME, "handshake deadline exceeded"));
         let mut hello = false;
@@ -91,6 +92,7 @@ impl LensLinkFeed {
                         return Err(protocol::UNSUPPORTED.into());
                     }
                 }
+                Message::Audio(data) => feed.mic.push(&data),
                 Message::Skipped => {}
             }
         }
@@ -146,6 +148,7 @@ impl LensLinkFeed {
                 Message::State(state) => {
                     self.ask_for_h264(&state)?;
                 }
+                Message::Audio(data) => self.mic.push(&data),
             }
         }
     }

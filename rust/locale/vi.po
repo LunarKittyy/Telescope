@@ -3671,6 +3671,9 @@ msgstr "Chỉ áp dụng khi một camera đang truyền phát."
 msgid "Open"
 msgstr "Mở"
 
+msgid "Open LensLink on the iPhone."
+msgstr ""
+
 msgid "Open Telescope on it."
 msgstr "Mở Telescope trên thiết bị."
 
@@ -4042,6 +4045,15 @@ msgstr "Vị trí"
 
 msgid "Play"
 msgstr "Phát"
+
+msgid "Plug in the iPhone with a USB cable. Unlock it and tap Trust."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devices app is installed."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Hãy cắm thiết bị vào, hoặc chọn camera khác."
@@ -7228,6 +7240,9 @@ msgstr "Tắt"
 
 msgid "Turn on"
 msgstr "Bật"
+
+msgid "Turn on Send phone mic to OBS in LensLink"
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Hãy bật mic điện thoại trước. Khi tắt camera, chỉ có mic được truyền phát."

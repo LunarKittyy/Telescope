@@ -35,7 +35,7 @@ Measure first with the transfer counter (`crates/media/src/transfers.rs`). Run a
 An iPhone only works through Browser camera now, which has no lens choice or camera controls and needs the page open with the screen on. Several free iPhone camera apps already stream H.264 to a computer over Wi-Fi or USB. Telescope takes those streams as a source. The picture then goes through the same effects and virtual camera as a phone's, with no iPhone app of Telescope's own. Android streaming apps and IP cameras work the same way.
 
 They come in this order.
-- **LensLink** over Wi-Fi first. Its protocol is documented and carries lens and camera controls. Telescope has its own receiver, written from the protocol description.
+- **LensLink** first, over Wi-Fi or USB, with the phone's mic. Its protocol is documented and carries lens and camera controls. Telescope has its own receiver, written from the protocol description.
 - **One network stream source** for the standard protocols: RTSP (Telescope pulls from the phone or camera), SRT and RTMP (the app sends to Telescope). That covers OctoStream, Phone RTSP Camera, Moblin, Larix and most IP cameras. The bundled FFmpeg gets its network and stream reading parts back for these protocols only, plus libsrt for SRT. Telescope only listens on a port while a source that needs one is added.
 - **Mobcam**, Moblin's USB mode, as the first way in over a cable. It needs usbmuxd on Linux and Apple's device driver on Windows.
 - **Audio** from these streams, for apps that send it, in sync with the picture.

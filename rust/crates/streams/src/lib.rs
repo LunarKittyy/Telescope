@@ -1,2 +1,3 @@
 pub mod lenslink;
-mod tcp;
+mod socket;
+pub mod usbmux;

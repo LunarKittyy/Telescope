@@ -3689,6 +3689,9 @@ msgstr "Tylko wtedy, gdy strumieniuje jedna kamera."
 msgid "Open"
 msgstr "Otwórz"
 
+msgid "Open LensLink on the iPhone."
+msgstr ""
+
 msgid "Open Telescope on it."
 msgstr "Otwórz na nim Telescope."
 
@@ -4060,6 +4063,15 @@ msgstr "Położenie"
 
 msgid "Play"
 msgstr "Odtwarzaj"
+
+msgid "Plug in the iPhone with a USB cable. Unlock it and tap Trust."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devices app is installed."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Podłącz ją lub wybierz inną kamerę."
@@ -7264,6 +7276,9 @@ msgstr "Wyłącz"
 
 msgid "Turn on"
 msgstr "Włącz"
+
+msgid "Turn on Send phone mic to OBS in LensLink"
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Najpierw włącz mikrofon telefonu. Przy wyłączonej kamerze strumieniowany jest wyłącznie mikrofon."

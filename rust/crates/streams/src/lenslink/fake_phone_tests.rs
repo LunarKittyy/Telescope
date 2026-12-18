@@ -141,3 +141,16 @@ fn fake_phone_pictures_arrive_come_back_after_a_restart_and_stop_cleanly() {
     drop(reader);
     drop(phone);
 }
+
+#[test]
+#[ignore = "needs LensLink's fake-phone.py, see tests/lenslink/fetch.py"]
+fn fake_phone_pictures_arrive_over_a_fake_usb_cable() {
+    let port = free_port();
+    let phone = Phone::start(port);
+    let mux = crate::usbmux::fake::start(vec![crate::usbmux::fake::usb_phone(1)], move |socket| crate::usbmux::fake::proxy(socket, port));
+    let source = LensLinkSource::over_usb(mux.daemon.clone());
+    let mut reader = open(&source);
+    pictures(&mut *reader, PICTURES);
+    drop(reader);
+    drop(phone);
+}

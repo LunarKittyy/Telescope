@@ -489,3 +489,179 @@ fn what_to_ask_for_comes_from_the_state() {
     assert_eq!(ask(json!({"zoom": 1.0})), None);
     assert_eq!(ask(json!({"codecs": "h264"})), None);
 }
+
+/// Two stereo frames a packet: left and right that average, and both ends of the range.
+const STEREO: &[u8] = &[0xe8, 0x03, 0xb8, 0x0b, 0x00, 0x80, 0x00, 0x80, 0xff, 0x7f, 0xff, 0x7f];
+const MONO: &[u8] = &[0xd0, 0x07, 0x00, 0x80, 0xff, 0x7f];
+const SOON: Duration = Duration::from_millis(200);
+
+/// Some of STEREO, mixed down.
+fn mixed(data: &[u8]) {
+    assert!(!data.is_empty() && data.chunks(MONO.len()).all(|frames| frames == MONO), "{data:?}");
+}
+
+#[test]
+fn the_phones_mic_arrives_downmixed_while_the_picture_is_read() {
+    let (source, peer) = peer(|mut socket| {
+        socket.write_all(&[start(), packet(3, true, KEYFRAME)].concat()).unwrap();
+        // The lip-sync reference (type 9) must not be heard
+        let more = [packet(9, false, &[1; 64]), packet(10, false, STEREO), packet(3, true, KEYFRAME)].concat();
+        while socket.write_all(&more).is_ok() {
+            thread::sleep(Duration::from_millis(20));
+        }
+    });
+    let (_, mut video) = source.open_feed().unwrap();
+    let stop = video.stopper();
+    let reading = thread::spawn(move || while video.read().is_ok() {});
+    let mics = mic::Mics(source.mic.clone());
+    assert!(mics.open("lenslink:other").is_none());
+    let mut audio = mics.open(SOURCE_ID).unwrap().unwrap();
+    for _ in 0..3 {
+        mixed(&audio.read().unwrap().data);
+    }
+    stop.stop();
+    reading.join().unwrap();
+    peer.join().unwrap();
+}
+
+#[test]
+fn no_audio_says_what_to_do_on_the_phone() {
+    let mic = Arc::new(mic::Mic::with_silence(false, SOON));
+    assert_eq!(mic.listen().err().unwrap(), "Start the camera in LensLink");
+    let connected = mic.connected();
+    assert_eq!(mic.listen().err().unwrap(), "Turn on Send phone mic to OBS in LensLink");
+    drop(connected);
+    assert_eq!(mic.listen().err().unwrap(), "Start the camera in LensLink");
+}
+
+/// A listener on a mic that's sending.
+fn listening(mic: &Arc<mic::Mic>) -> Box<dyn telescope_core::audio::AudioFeed> {
+    let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let (sender, finished) = (mic.clone(), done.clone());
+    let pushing = thread::spawn(move || {
+        while !finished.load(std::sync::atomic::Ordering::SeqCst) {
+            sender.push(STEREO);
+            thread::sleep(Duration::from_millis(5));
+        }
+    });
+    let mut audio = mic.listen().unwrap();
+    done.store(true, std::sync::atomic::Ordering::SeqCst);
+    pushing.join().unwrap();
+    // What was queued while it started
+    mixed(&audio.read().unwrap().data);
+    audio
+}
+
+fn drain(audio: &mut dyn telescope_core::audio::AudioFeed) -> FeedEnd {
+    loop {
+        if let Err(end) = audio.read() {
+            return end;
+        }
+    }
+}
+
+#[test]
+fn audio_that_stops_ends_the_listener_and_a_stop_wakes_it_at_once() {
+    let mic = Arc::new(mic::Mic::with_silence(false, SOON));
+    assert_eq!(drain(&mut *listening(&mic)), FeedEnd::Closed);
+
+    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
+    let mut audio = listening(&mic);
+    let stopper = audio.stopper().unwrap();
+    let stopping = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(100));
+        stopper.stop();
+    });
+    let started = Instant::now();
+    assert_eq!(drain(&mut *audio), FeedEnd::Stopped);
+    assert!(started.elapsed() < Duration::from_secs(3));
+    stopping.join().unwrap();
+}
+
+#[test]
+fn a_newer_listener_takes_over() {
+    let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(5)));
+    let mut old = listening(&mic);
+    let mut new = listening(&mic);
+    let started = Instant::now();
+    assert_eq!(drain(&mut *old), FeedEnd::Closed);
+    assert!(started.elapsed() < Duration::from_secs(3));
+    // Letting go of the old one leaves the new one listening
+    drop(old);
+    mic.push(STEREO);
+    mixed(&new.read().unwrap().data);
+}
+
+/// `ms` of stereo audio, mixed to the same length of mono.
+fn stereo(ms: usize) -> Vec<u8> {
+    STEREO.iter().copied().cycle().take(ms * 192).collect()
+}
+
+/// A listener with `ms` of audio waiting, pushed in one go.
+fn holding(mic: &Arc<mic::Mic>, ms: usize) -> Box<dyn telescope_core::audio::AudioFeed> {
+    let mut audio = listening(mic);
+    // Whatever listening() left over goes first
+    while mic.queued() != 0 {
+        audio.read().unwrap();
+    }
+    thread::sleep(Duration::from_millis(15));
+    mic.push(&stereo(ms));
+    audio
+}
+
+#[test]
+fn a_large_packet_is_handed_on_in_small_pieces_at_playing_speed() {
+    let mic = Arc::new(mic::Mic::with_silence(false, SOON));
+    let mut audio = holding(&mic, 200);
+    let started = Instant::now();
+    for _ in 0..20 {
+        assert_eq!(audio.read().unwrap().data.len(), 960);
+    }
+    let took = started.elapsed();
+    assert!(took >= Duration::from_millis(180), "{took:?}");
+}
+
+#[test]
+fn a_worker_that_fell_behind_gets_the_backlog_at_once_and_only_the_newest_of_it() {
+    let mic = Arc::new(mic::Mic::with_silence(false, SOON));
+    let mut audio = holding(&mic, 2000);
+    assert_eq!(mic.queued(), 600 * 96);
+    let started = Instant::now();
+    for _ in 0..30 {
+        audio.read().unwrap();
+    }
+    assert!(started.elapsed() < Duration::from_millis(150), "{:?}", started.elapsed());
+}
+
+#[test]
+fn the_cable_takes_the_shorter_audio_buffer() {
+    use telescope_core::audio::SourceAudio;
+    assert_eq!(mic::Mics(Arc::new(mic::Mic::new(true))).key(SOURCE_ID), "lenslink://127.0.0.1/audio");
+    assert_eq!(mic::Mics(Arc::new(mic::Mic::new(false))).key(SOURCE_ID), "lenslink://wifi/audio");
+}
+
+#[test]
+fn oversized_audio_is_rejected_from_the_header_alone() {
+    open_error(header(10, false, 1024 * 1024 + 1), "audio payload exceeds 1 MiB");
+}
+
+#[test]
+fn the_picture_arrives_over_usb_and_a_missing_phone_is_said() {
+    let bytes = [start(), packet(3, true, KEYFRAME)].concat();
+    let mux = crate::usbmux::fake::start(vec![crate::usbmux::fake::usb_phone(7)], move |mut socket| {
+        socket.write_all(&bytes).unwrap();
+        // Until Telescope lets go
+        let _ = socket.read_to_end(&mut Vec::new());
+    });
+    let source = LensLinkSource::over_usb(mux.daemon.clone());
+    assert_eq!(source.url(), "lenslink://usb");
+    let (_, mut feed) = source.open_feed().unwrap();
+    assert_eq!(feed.read().unwrap().data, KEYFRAME);
+    assert_eq!(mux.requests.lock().unwrap()[1]["PortNumber"], u64::from(PORT.to_be()));
+    drop(feed);
+
+    let unplugged = crate::usbmux::fake::start(Vec::new(), |_| {});
+    let source = LensLinkSource::over_usb(unplugged.daemon.clone());
+    assert_eq!(source.open_feed().err().unwrap(), "LensLink: no iPhone is connected by USB");
+    assert_eq!(source.waiting_text(), "Plug in the iPhone with a USB cable. Unlock it and tap Trust.");
+}

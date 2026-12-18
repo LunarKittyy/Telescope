@@ -6020,6 +6020,7 @@ dependencies = [
  "libc",
  "mdns-sd",
  "polling",
+ "roxmltree",
  "socket2",
  "telescope-core",
  "telescope-media",

@@ -217,6 +217,11 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
         plugins: Box::new(move || {
             let browser = machine.browser(browser_media.clone());
             let browser_mics = Arc::new(browser.mics());
+            let lenslink = lenslink.map(telescope_streams::lenslink::LensLinkPlugin::new);
+            let mut microphone = telescope_audio::plugin::MicrophonePlugin::with_link(mic_link.clone()).with_source_audio(browser_mics);
+            if let Some(lenslink) = &lenslink {
+                microphone = microphone.with_source_audio(lenslink.mics());
+            }
             let mut plugins: Vec<Box<dyn telescope_core::plugin::Plugin>> = vec![
                 // In the order of the plugin list, which is also the order frames go through them within a stage
                 Box::new({
@@ -247,7 +252,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                 Box::new(telescope_effects::notes::NotesPlugin::new()),
                 Box::new(telescope_effects::stereo_plugin::StereoPlugin::with_web(machine.web.clone())),
                 Box::new(telescope_effects::composite_plugin::CompositePlugin::with(pictures.clone(), Some(outputs.clone()))),
-                Box::new(telescope_audio::plugin::MicrophonePlugin::with_link(mic_link.clone()).with_source_audio(browser_mics)),
+                Box::new(microphone),
                 Box::new(updates_plugin()),
                 Box::new(telescope_outputs::wait_screen_plugin::WaitScreenPlugin::new(outputs.clone())),
                 Box::new(machine.shortcuts(remote.clone())),
@@ -262,8 +267,8 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                 Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(setup_media.clone())),
                 Box::new(telescope_system::mcp::McpPlugin::new(telescope_system::mcp::McpHandle::global())),
             ];
-            if let Some(target) = lenslink {
-                plugins.push(Box::new(telescope_streams::lenslink::LensLinkPlugin::new(target)));
+            if let Some(lenslink) = lenslink {
+                plugins.push(Box::new(lenslink));
             }
             // An added plugin whose built-in plugins aren't switched on is left out before any of its code runs
             let gate = telescope_shell::shell::needs_gate(plugins.iter().map(|p| p.info()).collect(), needs_admin.clone());
