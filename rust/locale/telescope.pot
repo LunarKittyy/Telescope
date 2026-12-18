@@ -3539,6 +3539,9 @@ msgstr ""
 msgid "Not needed"
 msgstr ""
 
+msgid "Not on macOS yet"
+msgstr ""
+
 msgid "Not on the phone yet"
 msgstr ""
 
@@ -6824,6 +6827,9 @@ msgstr ""
 msgid "The picture changed. Take the empty room again."
 msgstr ""
 
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
+
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr ""
 
@@ -8783,6 +8789,9 @@ msgid "the phone isn't answering over USB"
 msgstr ""
 
 msgid "the phone plugged in over USB is a different one"
+msgstr ""
+
+msgid "the preview only"
 msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"

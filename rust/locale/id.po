@@ -3539,6 +3539,9 @@ msgstr "Tidak dimuat - klik Muat"
 msgid "Not needed"
 msgstr "Tidak diperlukan"
 
+msgid "Not on macOS yet"
+msgstr ""
+
 msgid "Not on the phone yet"
 msgstr "Belum ada di ponsel"
 
@@ -6847,6 +6850,9 @@ msgstr "Gambar dapat bergoyang sesaat selama peralihan."
 msgid "The picture changed. Take the empty room again."
 msgstr "Gambar telah berubah. Ambil gambar ruangan kosong lagi."
 
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
+
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Plugin tidak dapat diaktifkan sampai ada unduhan untuk komputer ini."
 
@@ -8806,6 +8812,9 @@ msgstr "ponsel tidak merespons melalui USB"
 
 msgid "the phone plugged in over USB is a different one"
 msgstr "ponsel yang terhubung melalui USB adalah ponsel yang berbeda"
+
+msgid "the preview only"
+msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"
 msgstr "prosesornya juga terlambat dan tidak jauh lebih cepat dari kartunya"

@@ -93,7 +93,7 @@ If it can use a webcam, yes. Telescope shows up there as an ordinary camera and 
 <details>
 <summary><b>I have an iPhone or a Mac.</b></summary>
 
-The phone app is Android only but [Browser camera](docs/features/sources.md#browser-camera) streams from an iPhone's browser with nothing to install. The desktop app runs on Windows and Linux, not macOS.
+The phone app is Android only but [Browser camera](docs/features/sources.md#browser-camera) streams from an iPhone's browser with nothing to install. The desktop app runs on Windows and Linux. macOS is a very early alpha, work in progress and untested on real hardware. There is no download for it and other apps can't use it as a camera yet ([running it from source](docs/development/building.md#macos)).
 </details>
 
 <details>

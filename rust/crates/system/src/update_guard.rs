@@ -390,7 +390,7 @@ pub fn roll_back(directory: &Path, journal: &Value, remember: bool, mv: Mover) -
 /// holds the port; only right after an update, as another program could hold that port for good.
 pub fn another_copy_running(legacy: bool) -> bool {
     use crate::single_instance::{Address, INSTANCE_PORT};
-    copy_running_at(&Address::current(), (legacy && cfg!(unix)).then_some(INSTANCE_PORT))
+    copy_running_at(&Address::current(), (legacy && cfg!(target_os = "linux")).then_some(INSTANCE_PORT))
 }
 
 /// Whether the lock at address is held, or (legacy_port) that port on 127.0.0.1.
@@ -537,9 +537,39 @@ extern "C" fn on_terminate(signal: libc::c_int) {
     let fd = TERMINATE_PIPE.load(std::sync::atomic::Ordering::SeqCst);
     // SAFETY: write is async-signal-safe and this is one byte from a local; errno is kept for the code the signal interrupted
     unsafe {
-        let saved = *libc::__errno_location();
+        let saved = *errno_location();
         libc::write(fd, (&byte as *const u8).cast(), 1);
-        *libc::__errno_location() = saved;
+        *errno_location() = saved;
+    }
+}
+
+/// Where this thread's errno lives (macOS calls it __error).
+#[cfg(all(unix, not(target_os = "macos")))]
+unsafe fn errno_location() -> *mut libc::c_int {
+    unsafe { libc::__errno_location() }
+}
+
+#[cfg(target_os = "macos")]
+unsafe fn errno_location() -> *mut libc::c_int {
+    unsafe { libc::__error() }
+}
+
+/// A pipe whose ends don't leak into the programs this one starts (macOS has no pipe2, so the flag is set after).
+#[cfg(unix)]
+fn cloexec_pipe(ends: &mut [libc::c_int; 2]) -> bool {
+    #[cfg(not(target_os = "macos"))]
+    // SAFETY: room for the two descriptors
+    return unsafe { libc::pipe2(ends.as_mut_ptr(), libc::O_CLOEXEC) } == 0;
+    #[cfg(target_os = "macos")]
+    // SAFETY: room for the two descriptors, and fcntl only touches ones pipe just made
+    unsafe {
+        if libc::pipe(ends.as_mut_ptr()) != 0 {
+            return false;
+        }
+        for fd in *ends {
+            libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC);
+        }
+        true
     }
 }
 
@@ -562,12 +592,11 @@ pub fn confirm_on_terminate_as(directory: PathBuf, build: i64) {
         return;
     }
     let mut ends = [0; 2];
-    // SAFETY: room for the two descriptors
-    if unsafe { libc::pipe2(ends.as_mut_ptr(), libc::O_CLOEXEC) } != 0 {
+    if !cloexec_pipe(&mut ends) {
         log::warn!("Can't watch for shutdown: {}", io::Error::last_os_error());
         return;
     }
-    // SAFETY: pipe2 just opened both and nothing else owns them
+    // SAFETY: cloexec_pipe just opened both and nothing else owns them
     let (read, write) = unsafe { (std::fs::File::from_raw_fd(ends[0]), OwnedFd::from_raw_fd(ends[1])) };
     // A burst of signals mustn't stall the handler on a full pipe, which has the thread's wake-up in it already
     // SAFETY: write is open and F_SETFL takes an integer
@@ -850,11 +879,13 @@ mod appimage_tests {
     }
 
     /// A file size limit with its signal ignored, so a write past it comes back as an error. Both go back on drop.
+    #[cfg(target_os = "linux")]
     struct SmallFiles {
         limit: libc::rlimit,
         handler: libc::sighandler_t,
     }
 
+    #[cfg(target_os = "linux")]
     impl SmallFiles {
         fn new(bytes: libc::rlim_t) -> Self {
             let mut limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
@@ -870,6 +901,7 @@ mod appimage_tests {
         }
     }
 
+    #[cfg(target_os = "linux")]
     impl Drop for SmallFiles {
         fn drop(&mut self) {
             // SAFETY: puts back the limit and the disposition that were read
@@ -880,6 +912,8 @@ mod appimage_tests {
         }
     }
 
+    // macOS doesn't enforce a file size limit
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_backup_that_cant_be_finished_stops_the_update_with_the_current_file_whole() {
         let (dir, current, new) = placed("full-disk");
@@ -1836,7 +1870,7 @@ mod tests {
         }
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     #[test]
     fn right_after_an_update_a_copy_from_before_the_per_user_lock_counts() {
         use crate::single_instance::Address;
@@ -1933,6 +1967,8 @@ mod launcher_tests {
         dir
     }
 
+    // The Python app had no macOS build to upgrade from, and its guard's abstract socket doesn't exist there
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_stub_run_by_the_old_launcher_finishes_the_cut_short_update_instead_of_looping() {
         if !python() {

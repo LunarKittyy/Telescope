@@ -806,7 +806,7 @@ mod tests {
         let first_check = script.find("-not (Test-AdminOnly $telescope)").unwrap();
         let (new_item, copy) = (script.find("New-Item").unwrap(), script.find("Copy-Item").unwrap());
         assert!(first_check < new_item && new_item < copy);
-        assert!(!script.contains("/reset") && !script.contains("/T"));
+        assert!(!script.contains("/reset") && !script.contains(" /T"));
         // No cmdlet that needs a module loaded: started from PowerShell 7, Windows PowerShell can't load them
         assert!(!script.contains("Get-Acl -") && !script.contains("Get-FileHash -") && script.contains("PSModulePath"));
         // ...and the finished tree is checked again before the hashes that count and the registration

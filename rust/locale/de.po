@@ -3548,6 +3548,9 @@ msgstr "Nicht geladen - auf Laden klicken"
 msgid "Not needed"
 msgstr "Nicht nötig"
 
+msgid "Not on macOS yet"
+msgstr ""
+
 msgid "Not on the phone yet"
 msgstr "Noch nicht auf dem Smartphone"
 
@@ -6865,6 +6868,9 @@ msgstr "Das Bild kann beim Umschalten kurz wackeln."
 msgid "The picture changed. Take the empty room again."
 msgstr "Das Bild hat sich verändert. Erfasse den leeren Raum erneut."
 
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
+
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Das Plugin kann erst eingeschaltet werden, wenn ein Download für diesen Computer verfügbar ist."
 
@@ -8825,6 +8831,9 @@ msgstr "das Smartphone antwortet nicht über USB"
 
 msgid "the phone plugged in over USB is a different one"
 msgstr "Das über USB angeschlossene Smartphone ist ein anderes"
+
+msgid "the preview only"
+msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"
 msgstr "Auch der Prozessor kam zu spät und war kaum schneller als die Karte"

@@ -18,10 +18,12 @@ use telescope_core::clock::PhoneClock;
 use telescope_core::frame::Frame;
 use telescope_core::media::{Decoded, Decoder, DecodingStatus, Packet, TimingProbe};
 
-/// Card decoders to try, best first: D3D11 works on any Windows card; VA-API covers AMD and Intel on Linux.
+/// Card decoders to try, best first: D3D11 works on any Windows card; VA-API covers AMD and Intel on Linux; macOS has VideoToolbox.
 #[cfg(windows)]
 const HW_TYPES: [Hw; 2] = [Hw::D3d11va, Hw::Cuda];
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+const HW_TYPES: [Hw; 1] = [Hw::VideoToolbox];
+#[cfg(not(any(windows, target_os = "macos")))]
 const HW_TYPES: [Hw; 2] = [Hw::Vaapi, Hw::Cuda];
 
 /// Pieces of the stream a card decoder may take in a row without a picture before software takes over: half a second at 30 fps.
@@ -2376,7 +2378,7 @@ pub(crate) mod tests {
 
     #[test]
     fn linux_tries_va_api_before_cuda_when_ffmpeg_has_it() {
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "macos")))]
         {
             assert_eq!(first_that_opens(|_| true), Some(Hw::Vaapi));
             // FFmpeg built without VA-API, or a card without it
@@ -2387,6 +2389,8 @@ pub(crate) mod tests {
             assert_eq!(first_that_opens(|_| true), Some(Hw::D3d11va));
             assert_eq!(first_that_opens(|h| h == Hw::Cuda), Some(Hw::Cuda));
         }
+        #[cfg(target_os = "macos")]
+        assert_eq!(first_that_opens(|_| true), Some(Hw::VideoToolbox));
         assert_eq!(first_that_opens(|_| false), None);
     }
 

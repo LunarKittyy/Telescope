@@ -3548,6 +3548,9 @@ msgstr "लोड नहीं है - 'लोड करें' पर क्�
 msgid "Not needed"
 msgstr "ज़रूरत नहीं"
 
+msgid "Not on macOS yet"
+msgstr ""
+
 msgid "Not on the phone yet"
 msgstr "अभी फ़ोन पर नहीं है"
 
@@ -6865,6 +6868,9 @@ msgstr "स्विच के दौरान तस्वीर एक पल 
 msgid "The picture changed. Take the empty room again."
 msgstr "तस्वीर बदल गई. खाली कमरे की तस्वीर फिर से लें."
 
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
+
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "जब तक इस कंप्यूटर के लिए डाउनलोड उपलब्ध नहीं होता, तब तक प्लगइन चालू नहीं किया जा सकता."
 
@@ -8825,6 +8831,9 @@ msgstr "फ़ोन USB पर जवाब नहीं दे रहा ह�
 
 msgid "the phone plugged in over USB is a different one"
 msgstr "USB पर कनेक्ट फ़ोन कोई दूसरा है"
+
+msgid "the preview only"
+msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"
 msgstr "प्रोसेसर भी देर से था और कार्ड से ज़्यादा तेज़ नहीं था"

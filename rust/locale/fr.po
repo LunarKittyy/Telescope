@@ -3548,6 +3548,9 @@ msgstr "Non chargé - cliquez sur Charger"
 msgid "Not needed"
 msgstr "Inutile"
 
+msgid "Not on macOS yet"
+msgstr ""
+
 msgid "Not on the phone yet"
 msgstr "Pas encore sur le téléphone"
 
@@ -6865,6 +6868,9 @@ msgstr "L'image peut osciller brièvement lors du changement."
 msgid "The picture changed. Take the empty room again."
 msgstr "L'image a changé. Capturez à nouveau la pièce vide."
 
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
+
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Le plugin ne peut pas être activé tant qu'aucun téléchargement n'est disponible pour cet ordinateur."
 
@@ -8825,6 +8831,9 @@ msgstr "le téléphone ne répond pas via USB"
 
 msgid "the phone plugged in over USB is a different one"
 msgstr "le téléphone branché en USB est différent"
+
+msgid "the preview only"
+msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"
 msgstr "Le processeur aussi était en retard et guère plus rapide que la carte"

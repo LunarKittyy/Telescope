@@ -86,7 +86,9 @@ fn the_real_profile_keeps_everything_where_the_python_app_does_on_linux() {
             telescope_system::single_instance::Address::Abstract(name) => name,
             telescope_system::single_instance::Address::Port(port) => port.to_string(),
         };
-        assert_eq!(address, format!("telescope-{uid}"), "the single-instance address ({what})");
+        // Only Linux has the per-user socket; elsewhere it's the port
+        let expected_address = if cfg!(target_os = "linux") { format!("telescope-{uid}") } else { "47823".to_string() };
+        assert_eq!(address, expected_address, "the single-instance address ({what})");
         // The private folder is made in the temp folder when there is no runtime folder: only its place is asked
         if with_env {
             same(expected, "mic_fifo", &tmp, &telescope_audio::virtual_mic::fifo_path().unwrap(), what);
