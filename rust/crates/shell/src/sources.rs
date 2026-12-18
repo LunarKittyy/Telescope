@@ -375,7 +375,7 @@ impl Client for PhoneClient {
             c.send(body);
         }
     }
-    fn note_state(&self, state: &Value) {
+    fn note_state(&self, state: &mut Value) {
         if let Some(c) = &self.0 {
             c.note_state(state);
         }

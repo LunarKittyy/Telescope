@@ -345,6 +345,11 @@ class PhoneControls(
                 val focusDropped = (snap.focusMode == "manual" && !entry.supportsManualFocus) ||
                     snap.focusMode == "point" ||
                     (snap.afLock && !entry.supportsAfLock)
+                // The computer's switch starts the new lens unzoomed: no frame of it gets the crop made for the last one, and its own zoom follows
+                if (params["reset_zoom"] == "1") {
+                    target.setZoom(ZoomRequest())
+                    bump(ControlGroup.ZOOM)
+                }
                 target.switchCamera(entry)
                 bump(ControlGroup.LENS)
                 if (expDropped) bump(ControlGroup.EXPOSURE)

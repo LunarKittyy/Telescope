@@ -8,7 +8,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
-use telescope_core::control_groups::{group_of, phone_moved, revs_of, Revs, GROUPS, REFUSED, STATE_READ_TICKET};
+use telescope_core::control_groups::{LensPick, group_of, phone_moved, revs_of, Revs, GROUPS, REFUSED, STATE_READ_TICKET};
 use telescope_core::link::PhoneControl;
 
 /// Each Next or Previous counts, so these go out one by one.
@@ -241,6 +241,7 @@ struct State {
     reads_taken: u64,
     /// How the phone is held (0, 90, 180 or 270), from the last state read.
     held: Option<i64>,
+    lens_pick: LensPick,
 }
 
 fn action_of(params: &Value) -> Option<&str> {
@@ -526,6 +527,19 @@ impl ControlClient {
     /// send with the state already locked, so a resend decided under that lock can't land after a newer value.
     fn enqueue(&self, st: &mut State, params: &Value) {
         let action = get(params, "action").and_then(Value::as_str).map(str::to_string);
+        let mut params = params.clone();
+        if let (Some("camera"), Some(map)) = (action.as_deref(), params.as_object_mut()) {
+            if let Some(id) = map.get("id").and_then(Value::as_str) {
+                st.lens_pick.sent(id);
+            }
+            // The phone starts a new lens unzoomed. The old lens's zoom mustn't follow it there, and the new one's goes right away
+            map.insert("reset_zoom".into(), "1".into());
+            let zoom = Some("zoom".to_string());
+            st.pending.remove(&zoom);
+            st.paced_at.remove(&zoom);
+            st.settings.retain(|(a, _)| a != "zoom");
+        }
+        let params = &params;
         st.seq += 1;
         let seq = st.seq;
         if let Some(a) = &action {
@@ -734,6 +748,9 @@ impl ControlClient {
             }
             if Instant::now() + wait > deadline {
                 log::warn!("Gave up sending {} to the phone", action.as_deref().unwrap_or("?"));
+                if action.as_deref() == Some("camera") {
+                    self.inner.state.lock().unwrap().lens_pick.failed();
+                }
                 return;
             }
             if pause(wait) {
@@ -758,6 +775,9 @@ impl ControlClient {
                 st.settings.retain(|(a, _)| *a != action);
             }
             st.resent.remove(&action);
+            if action == "camera" {
+                st.lens_pick.failed();
+            }
         }
         let watcher = self.inner.watcher.lock().unwrap().clone();
         if let Some(watcher) = watcher.filter(|_| !self.closed()) {
@@ -825,7 +845,8 @@ impl PhoneControl for ControlClient {
         ControlClient::closed(self)
     }
 
-    fn note_state(&self, state: &Value) {
+    fn note_state(&self, state: &mut Value) {
+        self.inner.state.lock().unwrap().lens_pick.screen(state);
         ControlClient::note_state(self, state);
     }
 
@@ -909,8 +930,8 @@ mod tests {
         client.send(&json!({"action": "camera", "id": "after-iso"}));
         phone.hold(false);
         phone.wait_for(3);
-        assert_eq!(phone.received(), [json!({"action": "camera", "id": "hold"}), json!({"action": "iso", "value": 300}),
-                                      json!({"action": "camera", "id": "after-iso"})]);
+        assert_eq!(phone.received(), [json!({"action": "camera", "id": "hold", "reset_zoom": "1"}), json!({"action": "iso", "value": 300}),
+                                      json!({"action": "camera", "id": "after-iso", "reset_zoom": "1"})]);
         client.close();
     }
 
@@ -946,6 +967,44 @@ mod tests {
     }
 
     #[test]
+    fn the_zoom_of_the_lens_before_doesnt_follow_a_lens_switch() {
+        let sent: Arc<Mutex<Vec<Value>>> = Arc::default();
+        let log = sent.clone();
+        let sender: Sender = Box::new(move |_: &str, params: &Value| {
+            log.lock().unwrap().push(params.clone());
+            true
+        });
+        let client = ControlClient::unstarted("http://phone/video", PhoneAuth::new("tok", ""), Retry::default(), Some(sender));
+        let worker = client.clone();
+        let thread = std::thread::spawn(move || worker.run_worker());
+        client.send(&json!({"action": "zoom", "crop": 2}));
+        std::thread::sleep(Duration::from_millis(20));
+        client.send(&json!({"action": "zoom", "crop": 3})); // held back by the pacing
+        client.send(&json!({"action": "camera", "id": "4"}));
+        std::thread::sleep(Duration::from_millis(200));
+        client.send(&json!({"action": "zoom", "crop": 1}));
+        std::thread::sleep(Duration::from_millis(200));
+        client.end_queue();
+        thread.join().unwrap();
+        assert_eq!(*sent.lock().unwrap(), [json!({"action": "zoom", "crop": 2}), json!({"action": "camera", "id": "4", "reset_zoom": "1"}),
+                                           json!({"action": "zoom", "crop": 1})]);
+    }
+
+    #[test]
+    fn a_state_from_before_a_lens_pick_doesnt_take_it_back() {
+        let client = ControlClient::unstarted("http://phone/video", PhoneAuth::new("tok", ""), Retry::default(), None);
+        let state = |lens: &str, rev: u64, origin: &str| json!({"cameras": [{"id": lens, "current": true}], "revs": {"lens": rev, "zoom": rev},
+            "origin": {"lens": origin, "zoom": origin}});
+        PhoneControl::note_state(&client, &mut state("0", 0, "computer"));
+        client.send(&json!({"action": "camera", "id": "2"}));
+        // A pinch on the lens before, read before the pick got there
+        let mut late = state("0", 1, "phone");
+        PhoneControl::note_state(&client, &mut late);
+        assert_eq!(late["origin"], json!({"lens": "computer", "zoom": "computer"}));
+        assert_eq!(client.drain_queue(), [Some("camera".to_string())], "the pick still goes out");
+    }
+
+    #[test]
     fn non_coalescing_actions_preserve_order() {
         let phone = Recorder::new();
         let client = phone.client("tok");
@@ -956,8 +1015,8 @@ mod tests {
         client.send(&json!({"action": "camera", "id": "cam2"}));
         phone.hold(false);
         phone.wait_for(3);
-        assert_eq!(phone.received(), [json!({"action": "camera", "id": "cam0"}), json!({"action": "camera", "id": "cam1"}),
-                                      json!({"action": "camera", "id": "cam2"})]);
+        assert_eq!(phone.received(), [json!({"action": "camera", "id": "cam0", "reset_zoom": "1"}), json!({"action": "camera", "id": "cam1", "reset_zoom": "1"}),
+                                      json!({"action": "camera", "id": "cam2", "reset_zoom": "1"})]);
         client.close();
     }
 

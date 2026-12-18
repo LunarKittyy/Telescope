@@ -27,6 +27,30 @@ fn logical(current: &str) -> Value {
     json!({"cameras": [lens("0", 26, "auto", 1.5), lens("4", 51, "physical", 8.0)]})
 }
 
+/// The three back cameras and a fixed front one, on `current`.
+fn with_front(current: &str) -> Value {
+    let mut state = phone(current);
+    state["cameras"].as_array_mut().unwrap().push(json!({"id": "9", "current": current == "9", "facing": "front", "focalMm": 22, "label": "Front",
+        "zoomRatioMax": 1.0, "cropZoomMax": 4.0, "freeformCrop": true}));
+    state
+}
+
+/// The lens is flipped on the phone itself, unzoomed, the way a poll takes it in.
+fn flip_on_phone(s: &mut State, state: Value) {
+    let said = s.vc.phone_lens_zoomed(&mut s.view, &state, 0.0);
+    s.apply_said(said);
+    let camera = state["cameras"].as_array().unwrap().iter().find(|c| c["current"] == true).unwrap().clone();
+    s.vc.note_phone_lens(camera["id"].as_str().unwrap());
+    s.bus.emit(Event::PhoneStateUpdated { state: state.clone() });
+    s.bus.emit(Event::CameraSwitched { camera });
+    s.deliver_events();
+}
+
+fn max_zoom(s: &mut State, max_zoom: i32) {
+    s.bus.emit(Event::MaxZoomChanged { max_zoom });
+    s.deliver_events();
+}
+
 fn streaming(state: Value) -> State {
     let file = ConfigFile::at(scratch_dir("lens-pick").join("telescope_config.json"));
     let mut config = json!({"selected_device": "phone"});
@@ -138,8 +162,8 @@ fn a_preset_for_a_longer_lens_comes_back_as_saved() {
     pick(&mut s, 0);
     for _ in 0..2 {
         apply(&mut s, "tele");
-        // 2.5x on the 51mm is saved as 1.27 of its picture, which shows as 2.49x
-        assert_eq!(framing(&s), (json!(2.49), json!(1.27), json!(1.0), json!(1.27)));
+        // 2.5x on the 51mm is saved as 1.2745 of its picture
+        assert_eq!(framing(&s), (json!(2.5), json!(1.2745), json!(1.0), json!(1.27)));
     }
 }
 
@@ -155,6 +179,32 @@ fn a_preset_zoomed_far_in_isnt_cut_down_by_the_lens_it_comes_from() {
 }
 
 #[test]
+fn a_preset_cut_by_max_zoom_leaves_nothing_behind_for_a_lens_flipped_on_the_phone() {
+    let mut s = streaming(with_front("0"));
+    pick(&mut s, 2);
+    zoom_to(&mut s, 6.0);
+    save(&mut s, "close");
+    max_zoom(&mut s, 4);
+    apply(&mut s, "close");
+    apply(&mut s, "close");
+    flip_on_phone(&mut s, with_front("9"));
+    assert_eq!((shown(&s, "zoom"), s.view.zoom), (json!(1.0), 1.0));
+}
+
+#[test]
+fn a_preset_for_a_longer_lens_stops_at_max_zoom() {
+    let mut s = streaming(phone("0"));
+    pick(&mut s, 2);
+    zoom_to(&mut s, 6.0);
+    save(&mut s, "close");
+    pick(&mut s, 0);
+    max_zoom(&mut s, 4);
+    apply(&mut s, "close");
+    // 4x on the 51mm is 2.04 of its picture
+    assert_eq!(framing(&s), (json!(4.0), json!(2.0392), json!(1.0), json!(2.04)));
+}
+
+#[test]
 fn presets_change_lens_from_and_to_auto_zoom() {
     let mut s = streaming(logical("0"));
     // A preset holds the lens once one has been picked
@@ -165,7 +215,7 @@ fn presets_change_lens_from_and_to_auto_zoom() {
     zoom_to(&mut s, 4.9);
     save(&mut s, "tele");
     pick(&mut s, 0);
-    for (name, slider, saved, crop) in [("tele", 4.9, 2.5, 2.5), ("auto", 1.25, 1.25, 1.25), ("tele", 4.9, 2.5, 2.5)] {
+    for (name, slider, saved, crop) in [("tele", 4.9, 2.498, 2.498), ("auto", 1.25, 1.25, 1.25), ("tele", 4.9, 2.498, 2.498)] {
         apply(&mut s, name);
         let config = s.plugin_config("transforms").unwrap();
         assert_eq!((shown(&s, "zoom"), config["zoom"].clone(), sent(&s)["crop"].clone()), (json!(slider), json!(saved), json!(crop)), "{name}");

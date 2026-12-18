@@ -31,7 +31,7 @@ pub trait Client {
     /// One /v1/control body (host.phone_control).
     fn send(&self, _body: &Value) {}
     /// The window took in this /v1/state of the stream's phone (see PhoneControl::note_state).
-    fn note_state(&self, _state: &Value) {}
+    fn note_state(&self, _state: &mut Value) {}
 }
 
 /// Owns worker and client for one stream's lifetime; id discards stale results from threads.

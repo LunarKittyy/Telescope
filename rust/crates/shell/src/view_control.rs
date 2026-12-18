@@ -482,6 +482,8 @@ impl ViewController {
         }
         // Same lens clicked explicitly on desktop (e.g. picking active ultrawide): drop Auto if it's a physical lens.
         if current {
+            // A switch from here starts the phone's lens unzoomed, so it's told the zoom again
+            (self.sent, self.reported) = (None, None);
             let want_auto = self.family.as_ref().is_some_and(|f| f.current_auto);
             let mut out = Vec::new();
             if self.zoom_auto != want_auto {
@@ -489,6 +491,9 @@ impl ViewController {
                 self.sync(view, now, &mut out);
             } else {
                 out = self.camera_caps(view, Some(cam), now);
+                if out.is_empty() {
+                    self.sync(view, now, &mut out);
+                }
             }
             return out;
         }
@@ -528,6 +533,9 @@ impl ViewController {
                 out.push(Said::Restep);
             }
             adopt = Some(Event::ViewAdopted { zoom: view.zoom, pan_x: view.pan_x, pan_y: view.pan_y });
+        }
+        if !from_phone {
+            (self.sent, self.reported) = (None, None);
         }
         // Emit ViewStatus (new zoom_base) BEFORE ViewAdopted so Transforms converts the adopted local crop with the new base.
         let caps_out = self.camera_caps(view, Some(cam), now);
@@ -714,6 +722,23 @@ mod tests {
 
     fn change(zoom: Option<f32>, pan_x: Option<f32>, flip_h: Option<bool>) -> ViewChange {
         ViewChange { zoom, pan_x, flip_h, ..Default::default() }
+    }
+
+    #[test]
+    fn a_lens_switched_from_here_has_its_zoom_told_again() {
+        let cams = |current: &str| {
+            let lens = |id: &str| json!({"id": id, "current": id == current, "facing": "back", "focalMm": 26, "zoomRatioMax": 10.0, "cropZoomMax": 4.0, "freeformCrop": true});
+            json!({"cameras": [lens("0"), lens("2")]})
+        };
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.stream_start(&view, "phone", 1, 0.0);
+        vc.phone_state(&view, &cams("0"), 0.0);
+        let change = ViewChange { zoom: Some(2.0), ..Default::default() };
+        assert!(!sent(&vc.set_view(&mut view, &change, 0.0)).is_empty());
+        // The other lens at the same focal length, then the same one again
+        for _ in 0..2 {
+            assert_eq!(sent(&vc.camera_switched(&mut view, &cams("2")["cameras"][1], 0.0)).len(), 1);
+        }
     }
 
     #[test]

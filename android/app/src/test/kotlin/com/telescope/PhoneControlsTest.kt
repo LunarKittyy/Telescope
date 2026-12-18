@@ -121,6 +121,20 @@ class PhoneControlsTest {
     }
 
     @Test
+    fun `a lens switch from the computer starts the new lens unzoomed`() {
+        val (target, controls) = makeControls()
+        assertTrue(controls.apply("zoom", mapOf("ratio" to "2", "crop" to "1.5", "x" to "0.2", "y" to "0.5")).ok)
+
+        assertTrue(controls.handleHttp(mapOf("action" to "camera", "id" to "1", "reset_zoom" to "1")).ok)
+        assertEquals(ZoomRequest(), target.zoom)
+
+        // A switch on the phone leaves the zoom alone
+        assertTrue(controls.apply("zoom", mapOf("ratio" to "2", "crop" to "1", "x" to "0.5", "y" to "0.5")).ok)
+        assertTrue(controls.apply("camera", mapOf("id" to "0")).ok)
+        assertEquals(2f, target.zoom.ratio)
+    }
+
+    @Test
     fun `lens switch drops unsupported manual modes and bumps side-effect group revs`() {
         val (target, controls) = makeControls()
 
