@@ -62,6 +62,16 @@ internal fun previewConversion(sdk: Int, rawSampling: Boolean, dataSpace: Int): 
     )
 }
 
+// One bad draw can be a passing thing: only failed camera frames in a row end the pass
+internal class DrawFailures {
+    private var inARow = 0
+
+    fun givesUp(drawn: Boolean, newFrame: Boolean): Boolean {
+        if (drawn) inARow = 0 else if (newFrame) inARow++
+        return inARow >= 3
+    }
+}
+
 object Magnify {
     const val ZOOM = 5f
 

@@ -48,6 +48,17 @@ class PreviewLookTest {
     }
 
     @Test
+    fun `the pass is given up after three failed camera frames in a row`() {
+        val failures = DrawFailures()
+        assertFalse(failures.givesUp(drawn = false, newFrame = true))
+        assertFalse(failures.givesUp(drawn = false, newFrame = false), "a redraw isn't a camera frame")
+        assertFalse(failures.givesUp(drawn = false, newFrame = true))
+        assertFalse(failures.givesUp(drawn = true, newFrame = true))
+        repeat(2) { assertFalse(failures.givesUp(drawn = false, newFrame = true)) }
+        assertTrue(failures.givesUp(drawn = false, newFrame = true))
+    }
+
+    @Test
     fun `HDR and wide gamut are left alone`() {
         assertNull(conversion(space(6, 7, 2)))
         assertNull(conversion(space(6, 8, 2)))

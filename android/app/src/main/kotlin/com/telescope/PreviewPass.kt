@@ -61,7 +61,8 @@ class PreviewPass(
     private var raw: Pair<Program, Program?>? = null  // plain and full again, converting raw YUV themselves
     private var conversion: YuvConversion? = null  // for the latched buffer, by its own dataspace
     private var dataSpace: Int? = null
-    private var rawRefused = false  // raw sampling failed on the frame being drawn
+    private var rawRefused = false  // raw sampling failed on the latched buffer
+    private val drawFailures = DrawFailures()
     private var pbuffer: EGLSurface? = null  // what the shaders are built against, before the preview is touched
     private var textureId = 0
     private val matrix = FloatArray(16)
@@ -141,21 +142,38 @@ class PreviewPass(
     }
 
     private fun setUpGl(client: Int) {
-        val attribs = intArrayOf(
-            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8,
-            EGL14.EGL_RENDERABLE_TYPE, if (client > 2) EGLExt.EGL_OPENGL_ES3_BIT_KHR else EGL14.EGL_OPENGL_ES2_BIT,
-            EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT, EGL14.EGL_NONE,
-        )
-        val configs = arrayOfNulls<EGLConfig>(1)
-        val count = IntArray(1)
-        check(EGL14.eglChooseConfig(display, attribs, 0, configs, 0, 1, count, 0) && count[0] > 0) { "eglChooseConfig" }
-        context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT,
+        fun config(surfaces: Int): EGLConfig? {
+            val attribs = intArrayOf(
+                EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8,
+                EGL14.EGL_RENDERABLE_TYPE, if (client > 2) EGLExt.EGL_OPENGL_ES3_BIT_KHR else EGL14.EGL_OPENGL_ES2_BIT,
+                EGL14.EGL_SURFACE_TYPE, surfaces, EGL14.EGL_NONE,
+            )
+            val configs = arrayOfNulls<EGLConfig>(1)
+            val count = IntArray(1)
+            val ok = EGL14.eglChooseConfig(display, attribs, 0, configs, 0, 1, count, 0)
+            return configs[0].takeIf { ok && count[0] > 0 }
+        }
+        val both = config(EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT)
+        val chosen = checkNotNull(both ?: config(EGL14.EGL_WINDOW_BIT)) { "eglChooseConfig" }
+        context = EGL14.eglCreateContext(display, chosen, EGL14.EGL_NO_CONTEXT,
             intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, client, EGL14.EGL_NONE), 0)
         check(context != EGL14.EGL_NO_CONTEXT) { "eglCreateContext" }
-        val offscreen = EGL14.eglCreatePbufferSurface(display, configs[0],
-            intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
-        pbuffer = offscreen
-        check(EGL14.eglMakeCurrent(display, offscreen, offscreen, context)) { "eglMakeCurrent" }
+
+        fun connect() {
+            eglSurface = EGL14.eglCreateWindowSurface(display, chosen, outputSurface, intArrayOf(EGL14.EGL_NONE), 0)
+            check(eglSurface != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface" }
+            check(EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)) { "eglMakeCurrent" }
+            // A swap that waits for the screen could hold back the camera's buffers: this one never blocks, the oldest frame is dropped
+            EGL14.eglSwapInterval(display, 0)
+        }
+        if (both != null) {
+            val offscreen = EGL14.eglCreatePbufferSurface(display, chosen,
+                intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
+            pbuffer = offscreen
+            check(EGL14.eglMakeCurrent(display, offscreen, offscreen, context)) { "eglMakeCurrent" }
+        } else {
+            connect()
+        }
 
         // The plain program is the one that must work; the shader with the edge maths is only lost for peaking and zebras
         plain = Program(link(ES2_VERTEX + VERTEX, ES2_FRAGMENT + PLAIN))
@@ -171,13 +189,11 @@ class PreviewPass(
         }
 
         // Connected to the preview only now: a build slow enough to be given up on must leave it free for the plain picture
-        check(!released) { "given up" }
-        eglSurface = EGL14.eglCreateWindowSurface(display, configs[0], outputSurface, intArrayOf(EGL14.EGL_NONE), 0)
-        check(eglSurface != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface" }
-        check(EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)) { "eglMakeCurrent" }
-        // A swap that waits for the screen could hold back the camera's buffers: this one never blocks, the oldest frame is dropped
-        EGL14.eglSwapInterval(display, 0)
-        dropPbuffer()
+        if (both != null) {
+            check(!released) { "given up" }
+            connect()
+            dropPbuffer()
+        }
     }
 
     private fun dropPbuffer() {
@@ -206,6 +222,7 @@ class PreviewPass(
             if (newFrame) {
                 // Always, or the camera stalls
                 texture.updateTexImage()
+                rawRefused = false
                 texture.getTransformMatrix(matrix)
                 if (!haveFrame) {
                     haveFrame = true
@@ -232,24 +249,26 @@ class PreviewPass(
             val frame = motion.step(seconds, current, look, Motion.on())
             val timestamp = texture.timestamp
             val window = current.sample(frame.window, timestamp)
-            rawRefused = false
             clearGlErrors()
             paint(frame, window)
             var error = GLES20.glGetError()
-            // Raw sampling of a buffer that isn't YUV draws nothing: this frame is painted the ordinary way instead
-            if (error != GLES20.GL_NO_ERROR && conversion != null && raw != null) {
+            // Raw sampling of a buffer that isn't YUV draws nothing: this buffer is painted the ordinary way from here on
+            if (error != GLES20.GL_NO_ERROR && conversion != null && raw != null && !rawRefused) {
                 rawRefused = true
                 clearGlErrors()
                 paint(frame, window)
                 error = GLES20.glGetError()
             }
-            // Nothing that failed to draw is shown: the last picture stays up while Preview goes over to the plain one
-            check(error == GLES20.GL_NO_ERROR) { "Preview drew nothing: $error" }
-            // A TextureView sets its own size back when the view is resized; the next buffer is dequeued after this swap
-            outputTexture.setDefaultBufferSize(outputWidth, outputHeight)
-            if (!EGL14.eglSwapBuffers(display, eglSurface)) throw IllegalStateException("eglSwapBuffers ${EGL14.eglGetError()}")
-            shownWindow = frame.window
-            if (newFrame) check(!probe.failed(timestamp)) { "Preview sampled only zero YUV frames" }
+            // Nothing that failed to draw is shown: the last picture stays up, and Preview goes over to the plain one if it keeps on
+            val drawn = error == GLES20.GL_NO_ERROR
+            check(!drawFailures.givesUp(drawn, newFrame)) { "Preview drew nothing: $error" }
+            if (drawn) {
+                // A TextureView sets its own size back when the view is resized; the next buffer is dequeued after this swap
+                outputTexture.setDefaultBufferSize(outputWidth, outputHeight)
+                if (!EGL14.eglSwapBuffers(display, eglSurface)) throw IllegalStateException("eglSwapBuffers ${EGL14.eglGetError()}")
+                shownWindow = frame.window
+                if (newFrame) check(!probe.failed(timestamp)) { "Preview sampled only zero YUV frames" }
+            }
             handler.removeCallbacks(tick)
             if (motion.moving) handler.postDelayed(tick, TICK_MS) else lastNs = 0L
         } catch (e: Throwable) {
