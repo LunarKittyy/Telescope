@@ -567,9 +567,11 @@ fn use_window_apartment() {
 }
 
 fn main() {
-    telescope_core::system::leave_appimage_environment();
+    // SAFETY: first thing in main, so no other thread runs and no descriptor of ours is open yet
+    unsafe { telescope_core::system::leave_appimage_environment() };
     // Before any thread: it sets environment variables for libgphoto2
-    telescope_outputs::webcam_capture::prepare_gphoto_environment();
+    // SAFETY: nothing has started a thread yet
+    unsafe { telescope_outputs::webcam_capture::prepare_gphoto_environment() };
     #[cfg(windows)]
     {
         use_parent_console();
