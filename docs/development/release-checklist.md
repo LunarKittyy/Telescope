@@ -220,7 +220,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 With an Android 12 or newer phone that has USB debugging on. The Telescope app isn't needed.
 
-- [ ] Plugged in, **Android through scrcpy** in the device picker starts a stream. With the screen on, start it with the phone upright and on each side, for Back and Front. The picture is upright each time. Switching Camera between Back and Front, and picking another Resolution and Frame rate, changes what arrives.
+- [ ] Plugged in, **Android through scrcpy** in the source picker starts a stream. With the screen on, start it with the phone upright and on each side, for Back and Front. The picture is upright each time. Switching Camera between Back and Front, and picking another Resolution and Frame rate, changes what arrives.
 - [ ] After `adb pair` and `adb connect` over Wi-Fi with the cable out, the phone shows on the card as (Wi-Fi) and streams.
 - [ ] Unplugging the phone mid-stream shows the wait screen and plugging it back in picks the stream up. Switching the phone's Wi-Fi off and on does the same for a wireless one.
 - [ ] With the Telescope app on the same phone streaming, starting this source shows that the app is using the camera. The app's stream carries on.
