@@ -118,7 +118,7 @@ export component W inherits Window {
     background: red;
     in property <[UsbPick]> picks;
     in property <bool> open;
-    ConnectionCard { x: 0; y: 0; width: 500px; height: 10px; visible: true; add-open: open; picks: root.picks; usb-text: "Plug it in"; add-subtitle: "Open it"; }
+    ConnectionCard { x: 0; y: 0; width: 500px; height: 10px; visible: true; add-open: open; picks: root.picks; usb-text: "Plug it in"; add-subtitle: "Open it"; add-kind: "phone"; }
 }"#);
     offscreen::draw(w.window(), 600.0, 700.0, 1.0);
     w.set_property("open", Value::Bool(true)).unwrap();
