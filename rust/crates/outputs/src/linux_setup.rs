@@ -74,6 +74,8 @@ pub trait System {
     fn exists(&self, path: &str) -> bool;
     /// The .conf files in /etc/modprobe.d with what they say (None for one that can't be read).
     fn modprobe_confs(&self) -> Vec<(String, Option<String>)>;
+    /// A file's bytes, None when it can't be read.
+    fn read(&self, path: &str) -> Option<Vec<u8>>;
 }
 
 /// One step of a root operation.
@@ -160,7 +162,83 @@ fn load_error(why: String) -> String {
     if why.to_lowercase().contains("not found") {
         return tr("v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again.");
     }
+    if key_rejected(&why) {
+        return tr(KEY_REJECTED);
+    }
     why
+}
+
+/// What modprobe says when Secure Boot refuses a module whose signing key this computer doesn't trust.
+fn key_rejected(why: &str) -> bool {
+    let why = why.to_lowercase();
+    why.contains("key was rejected") || why.contains("required key not available")
+}
+
+const KEY_REJECTED: &str = n_("Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Run this in a terminal, restart and pick Enroll MOK on the blue screen, then try again.");
+
+/// Secure Boot's EFI variable: four bytes of attributes, then 1 while it's on.
+const SECURE_BOOT_VAR: &str = "/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c";
+/// Where the kernel shows that it refuses modules it can't check. Secure Boot alone doesn't turn that on everywhere (Arch).
+const LOCKDOWN: &str = "/sys/kernel/security/lockdown";
+const SIG_ENFORCE: &str = "/sys/module/module/parameters/sig_enforce";
+/// What to look for and the certificate modules are signed with: Debian's DKMS, Ubuntu's DKMS and Fedora's akmods (only root can
+/// read into its folder).
+const SIGNING_CERTS: [(&str, &str); 3] = [
+    ("/var/lib/dkms/mok.pub", "/var/lib/dkms/mok.pub"),
+    ("/var/lib/shim-signed/mok/MOK.der", "/var/lib/shim-signed/mok/MOK.der"),
+    ("/etc/pki/akmods/certs", "/etc/pki/akmods/certs/public_key.der"),
+];
+/// The yum repo file RPM Fusion's free repository adds.
+const RPMFUSION_REPO: &str = "/etc/yum.repos.d/rpmfusion-free.repo";
+const RPMFUSION_ADD: &str = "sudo dnf install https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm";
+
+/// Whether Secure Boot lets v4l2loopback load.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SecureBoot {
+    /// It's off, or the module is signed with a key the kernel trusts (or nobody can tell).
+    Fine,
+    /// The module isn't signed at all.
+    Unsigned,
+    /// Signed with a key that isn't enrolled. The command enrols it ("" when its certificate isn't where the distros put it).
+    NotEnrolled { command: String },
+    /// The key is queued for enrolment, which finishes in the blue screen at the next start.
+    Pending,
+}
+
+impl SecureBoot {
+    /// The short name SetupStatus carries ("" for Fine).
+    pub fn name(&self) -> &'static str {
+        match self {
+            SecureBoot::Fine => "",
+            SecureBoot::Unsigned => "unsigned",
+            SecureBoot::NotEnrolled { .. } => "not_enrolled",
+            SecureBoot::Pending => "pending",
+        }
+    }
+}
+
+/// A field of `modinfo`'s output ("signer", "filename").
+fn modinfo_field<'a>(out: &'a str, field: &str) -> Option<&'a str> {
+    out.lines().find_map(|l| l.strip_prefix(field)?.strip_prefix(':')).map(str::trim).filter(|v| !v.is_empty())
+}
+
+/// The command that installs v4l2loopback on the distro /etc/os-release describes, None where the docs don't say.
+pub fn install_command(os_release: &str, rpmfusion: bool) -> Option<String> {
+    let value = |key: &str| os_release.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix('='))
+        .map(|v| v.trim().trim_matches('"').to_lowercase()).unwrap_or_default();
+    let (id, like) = (value("ID"), value("ID_LIKE"));
+    let is = |name: &str| id == name || like.split_whitespace().any(|l| l == name);
+    if id == "nobara" || (is("fedora") && !is("rhel") && rpmfusion) {
+        Some("sudo dnf install v4l2loopback".into())
+    } else if is("fedora") && !is("rhel") {
+        Some(format!("{RPMFUSION_ADD} && sudo dnf install v4l2loopback"))
+    } else if is("debian") || is("ubuntu") {
+        Some("sudo apt install v4l2loopback-dkms".into())
+    } else if is("arch") {
+        Some("sudo pacman -S v4l2loopback-dkms".into())
+    } else {
+        None
+    }
 }
 
 fn modprobe_step(shape: Shape) -> Step {
@@ -260,6 +338,47 @@ impl Setup<'_> {
         self.sys.exists(PHONE_DEV)
     }
 
+    /// The command that installs v4l2loopback here, "" when this distro isn't one the docs cover.
+    pub fn install_command(&self) -> String {
+        let release = self.sys.read("/etc/os-release").or_else(|| self.sys.read("/usr/lib/os-release")).unwrap_or_default();
+        install_command(&String::from_utf8_lossy(&release), self.sys.exists(RPMFUSION_REPO)).unwrap_or_default()
+    }
+
+    /// Whether Secure Boot will refuse v4l2loopback. A module counts as trusted when the kernel's own modules carry the same signer,
+    /// or its key is in the enrolled MOK list. Anything that can't be read counts as fine: the load's own error still says why.
+    pub fn secure_boot(&self) -> SecureBoot {
+        let text = |path| String::from_utf8_lossy(&self.sys.read(path).unwrap_or_default()).into_owned();
+        let on = self.sys.read(SECURE_BOOT_VAR).is_some_and(|v| v.get(4) == Some(&1));
+        let locked = text(LOCKDOWN);
+        if !on || !(locked.contains("[integrity]") || locked.contains("[confidentiality]") || text(SIG_ENFORCE).trim() == "Y") {
+            return SecureBoot::Fine;
+        }
+        let (rc, out, _) = self.sys.run(&["modinfo".into(), "v4l2loopback".into()], 10);
+        if rc != 0 || modinfo_field(&out, "filename").is_none_or(|f| f == "(builtin)") {
+            return SecureBoot::Fine;
+        }
+        let Some(signer) = modinfo_field(&out, "signer") else { return SecureBoot::Unsigned };
+        // videodev ships with every kernel that has V4L2, signed with the kernel's own key
+        let (rc, kernel, _) = self.sys.run(&["modinfo".into(), "videodev".into()], 10);
+        if rc == 0 && modinfo_field(&kernel, "signer") == Some(signer) || signer == "Build time autogenerated kernel key" {
+            return SecureBoot::Fine;
+        }
+        if !self.sys.which("mokutil") {
+            return SecureBoot::Fine;
+        }
+        let names = |flag: &str| self.sys.run(&["mokutil".into(), flag.into()], 10).1;
+        let cn = format!("CN={signer}");
+        if names("--list-new").contains(&cn) {
+            return SecureBoot::Pending;
+        }
+        if names("--list-enrolled").contains(&cn) {
+            return SecureBoot::Fine;
+        }
+        let command = SIGNING_CERTS.iter().find(|(look, _)| self.sys.exists(look))
+            .map(|(_, cert)| format!("sudo mokutil --import {cert}")).unwrap_or_default();
+        SecureBoot::NotEnrolled { command }
+    }
+
     pub fn is_loaded(&self) -> bool {
         self.module_loaded() && self.devices_ready()
     }
@@ -276,7 +395,11 @@ impl Setup<'_> {
         let mut steps = vec![Step::Run("modprobe -r v4l2loopback".into()), Step::Pause("sleep 0.5".into()), modprobe_step(shape)];
         steps.extend(self.refresh_steps(shape));
         let r = self.privileged(&steps, 90, &tr("reload failed"));
-        if r.ok { ok(format!("{PHONE_DEV} + {OBS_DEV}")) } else { r }
+        if r.ok {
+            return ok(format!("{PHONE_DEV} + {OBS_DEV}"));
+        }
+        let command = r.command.clone().or_else(|| self.enrol_command(&r.message));
+        SetupResult { message: load_error(r.message), command, ..r }
     }
 
     /// Load v4l2loopback with Telescope's settings, and with persist at every boot too, behind one password prompt.
@@ -313,7 +436,19 @@ impl Setup<'_> {
         if r.ok {
             return loaded();
         }
-        SetupResult { message: load_error(r.message), ..r }
+        let command = r.command.clone().or_else(|| self.enrol_command(&r.message));
+        SetupResult { message: load_error(r.message), command, ..r }
+    }
+
+    /// The command that enrols the module's key, when why is Secure Boot refusing it and the key's certificate is where the distros put it.
+    fn enrol_command(&self, why: &str) -> Option<String> {
+        if !key_rejected(why) {
+            return None;
+        }
+        match self.secure_boot() {
+            SecureBoot::NotEnrolled { command } if !command.is_empty() => Some(command),
+            _ => None,
+        }
     }
 
     /// Whether the USB rule is in place.
@@ -362,7 +497,10 @@ impl Setup<'_> {
                         None => loaded(),
                         Some(rule) => ok(format!("{} {rule}", loaded().message)),
                     },
-                    Some(why) => failed(std::iter::once(load_error(why)).chain(rule).collect::<Vec<_>>().join(" ")),
+                    Some(why) => {
+                        let command = self.enrol_command(&why);
+                        SetupResult { command, ..failed(std::iter::once(load_error(why)).chain(rule).collect::<Vec<_>>().join(" ")) }
+                    }
                 }
             }
         }
@@ -569,6 +707,10 @@ impl System for Real {
         entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "conf"))
             .map(|p| (p.to_string_lossy().to_string(), std::fs::read_to_string(&p).ok())).collect()
     }
+
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        std::fs::read(path).ok()
+    }
 }
 
 #[cfg(test)]
@@ -592,6 +734,7 @@ mod tests {
         existing: Vec<String>,
         confs: Vec<(String, Option<String>)>,
         lsmod: Option<(i32, String)>,
+        files: Vec<(String, Vec<u8>)>,
     }
 
     impl Fake {
@@ -625,6 +768,9 @@ mod tests {
         }
         fn modprobe_confs(&self) -> Vec<(String, Option<String>)> {
             self.confs.clone()
+        }
+        fn read(&self, path: &str) -> Option<Vec<u8>> {
+            self.files.iter().find(|(p, _)| p == path).map(|(_, b)| b.clone())
         }
     }
 
@@ -1233,5 +1379,70 @@ mod tests {
         let r = setup(&f).install(false);
         let command = r.command.expect("a command to run in a terminal");
         assert!(command.contains(RULE_WRITE) && command.contains("sudo modprobe v4l2loopback"));
+    }
+
+    #[test]
+    fn the_install_command_follows_the_distro() {
+        let cmd = |release: &str, rpmfusion| install_command(release, rpmfusion).unwrap_or_default();
+        assert_eq!(cmd("ID=ubuntu\nID_LIKE=debian\n", false), "sudo apt install v4l2loopback-dkms");
+        assert_eq!(cmd("ID=linuxmint\nID_LIKE=\"ubuntu debian\"\n", false), "sudo apt install v4l2loopback-dkms");
+        assert_eq!(cmd("ID=endeavouros\nID_LIKE=arch\n", false), "sudo pacman -S v4l2loopback-dkms");
+        assert_eq!(cmd("ID=nobara\nID_LIKE=\"rhel centos fedora\"\n", false), "sudo dnf install v4l2loopback");
+        assert_eq!(cmd("ID=fedora\n", true), "sudo dnf install v4l2loopback");
+        assert!(cmd("ID=fedora\n", false).starts_with(RPMFUSION_ADD), "plain Fedora needs RPM Fusion first");
+        assert_eq!(cmd("ID=almalinux\nID_LIKE=\"rhel centos fedora\"\n", false), "", "RPM Fusion's Fedora repo isn't for RHEL");
+        assert_eq!(cmd("ID=opensuse-tumbleweed\n", false), "");
+    }
+
+    /// A computer with Secure Boot on, v4l2loopback signed by signer and the kernel's own modules by the kernel's key.
+    fn secure(signer: Option<&str>, mok: &[(i32, &str, &str)]) -> Fake {
+        let module = match signer {
+            Some(s) => format!("filename: /lib/modules/x/v4l2loopback.ko\nsigner: {s}\nsig_key: 01:02\n"),
+            None => "filename: /lib/modules/x/v4l2loopback.ko\n".into(),
+        };
+        let mut results = vec![(0, module, String::new()), (0, "filename: /lib/modules/x/videodev.ko\nsigner: Distro kernel key\n".into(), String::new())];
+        results.extend(mok.iter().map(|(a, b, c)| (*a, b.to_string(), c.to_string())));
+        Fake { tools: vec!["mokutil"], results: results.into(), files: vec![(SECURE_BOOT_VAR.into(), vec![6, 0, 0, 0, 1]), (LOCKDOWN.into(), b"none [integrity] confidentiality\n".to_vec())],
+               ..Fake::default() }
+    }
+
+    #[test]
+    fn secure_boot_off_never_blocks() {
+        let mut f = secure(None, &[]);
+        f.files[0].1[4] = 0;
+        assert_eq!(setup(&f).secure_boot(), SecureBoot::Fine);
+        f.files.clear();
+        assert_eq!(setup(&f).secure_boot(), SecureBoot::Fine, "no EFI variable: a BIOS boot");
+        let mut f = secure(None, &[]);
+        f.files[1].1 = b"[none] integrity confidentiality\n".to_vec();
+        assert_eq!(setup(&f).secure_boot(), SecureBoot::Fine, "this kernel loads unsigned modules anyway");
+        f.files.push((SIG_ENFORCE.into(), b"Y\n".to_vec()));
+        assert_eq!(setup(&f).secure_boot(), SecureBoot::Unsigned);
+    }
+
+    #[test]
+    fn secure_boot_tells_unsigned_from_untrusted_from_waiting_for_a_restart() {
+        assert_eq!(setup(&secure(None, &[])).secure_boot(), SecureBoot::Unsigned);
+        assert_eq!(setup(&secure(Some("Distro kernel key"), &[])).secure_boot(), SecureBoot::Fine, "signed like the kernel's own");
+        let enrolled = [(0, "", ""), (0, "Subject: CN=DKMS module signing key", "")];
+        assert_eq!(setup(&secure(Some("DKMS module signing key"), &enrolled)).secure_boot(), SecureBoot::Fine);
+        let waiting = [(0, "Subject: CN=DKMS module signing key", "")];
+        assert_eq!(setup(&secure(Some("DKMS module signing key"), &waiting)).secure_boot(), SecureBoot::Pending);
+        let mut f = secure(Some("DKMS module signing key"), &[(0, "", ""), (0, "Subject: CN=Distro CA", "")]);
+        f.existing = vec!["/var/lib/dkms/mok.pub".into()];
+        assert_eq!(setup(&f).secure_boot(), SecureBoot::NotEnrolled { command: "sudo mokutil --import /var/lib/dkms/mok.pub".into() });
+    }
+
+    #[test]
+    fn a_key_secure_boot_rejects_says_so_with_the_command_that_enrols_it() {
+        let mut f = secure(Some("DKMS module signing key"), &[(0, "", ""), (0, "", "")]);
+        f.existing = vec!["/var/lib/dkms/mok.pub".into()];
+        f.tools.push("pkexec");
+        let load = (1, String::new(), "modprobe: ERROR: could not insert 'v4l2loopback': Key was rejected by service".to_string());
+        f.results.borrow_mut().insert(0, load);
+        let r = setup(&f).run_load(&[modprobe_step(Shape::Base)]);
+        assert!(!r.ok);
+        assert_eq!(r.message, KEY_REJECTED);
+        assert_eq!(r.command.as_deref(), Some("sudo mokutil --import /var/lib/dkms/mok.pub"));
     }
 }
