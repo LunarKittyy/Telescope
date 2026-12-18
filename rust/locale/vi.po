@@ -7591,6 +7591,9 @@ msgstr ""
 msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
 msgstr ""
 
+msgid "Turn on Wireless debugging and keep the phone on the same network as this computer. If it still doesn't show up, connect it with adb again."
+msgstr ""
+
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Hãy bật mic điện thoại trước. Khi tắt camera, chỉ có mic được truyền phát."
 

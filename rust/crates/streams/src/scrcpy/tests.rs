@@ -106,6 +106,36 @@ fn adb_devices_tells_usable_phones_and_wireless_ones_apart() {
 }
 
 #[test]
+fn a_wireless_phone_is_known_by_its_hardware_serial() {
+    assert_eq!(protocol::hardware_id("R58MC0\r\n").as_deref(), Some("R58MC0"));
+    for bad in ["", "\n", "error: closed", "a;reboot"] {
+        assert_eq!(protocol::hardware_id(bad), None, "{bad:?}");
+    }
+    let services = "List of discovered mdns services\n\
+        adb-R58MC0-XtV2dD\t_adb-tls-pairing._tcp\t192.168.1.9:44067\n\
+        adb-OTHER-aaaaaa\t_adb-tls-connect._tcp\t192.168.1.8:40000\n\
+        adb-R58MC0-XtV2dD\t_adb-tls-connect._tcp\t192.168.1.9:43057\n";
+    assert_eq!(protocol::advertised(services, "R58MC0").as_deref(), Some("192.168.1.9:43057"));
+    assert_eq!(protocol::advertised(services, "R58"), None);
+    let twice = protocol::parse_devices("adb-R58MC0-XtV2dD (2)._adb-tls-connect._tcp device model:Pixel_7\n");
+    assert_eq!((twice[0].serial.as_str(), twice[0].ready()), ("adb-R58MC0-XtV2dD (2)._adb-tls-connect._tcp", true));
+}
+
+#[test]
+fn one_wireless_phone_is_offered_once() {
+    let device = |serial: &str, state: &str| Device { serial: serial.into(), state: state.into(), model: "Pixel 7".into() };
+    let mdns = "adb-R58MC0-XtV2dD._adb-tls-connect._tcp";
+    let ids = ["10.0.0.2:40000", "10.0.0.2:43000", mdns, "R58MC0"].map(|s| (s.to_string(), "R58MC0".to_string()));
+    let mut state = State { ids: ids.into(), ..State::default() };
+    state.set_devices(vec![device("10.0.0.2:40000", "offline"), device("10.0.0.2:43000", "device"), device(mdns, "device"), device("R58MC0", "device")]);
+    let listed = |state: &State| state.listed().iter().map(|d| d.serial.clone()).collect::<Vec<_>>();
+    assert_eq!(listed(&state), [mdns, "R58MC0"], "the cable stays a choice of its own");
+    assert_eq!(state.serial().as_deref(), Some(mdns), "the one taken is one that's offered");
+    state.device = Some("10.0.0.2:43000".into());
+    assert_eq!(listed(&state), ["10.0.0.2:43000", "R58MC0"], "the picked entry stays the one shown");
+}
+
+#[test]
 fn a_start_asks_only_for_what_the_camera_has() {
     let cameras = cameras();
     let ask = |picked: Picked| plan(&picked, &cameras);
@@ -277,6 +307,43 @@ fn a_wireless_phone_adb_dropped_is_connected_again_and_streams() {
     }
     assert!(calls.contains("disconnect 10.0.0.2:5555") && calls.contains("forward --remove tcp:"), "{calls}");
     drop(socket);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_phone_whose_wireless_port_changed_keeps_its_pick_and_settings() {
+    let (adb, folder) = fake_adb!("scrcpy-port", "\
+        'devices -l') cat '{at}/devices' ;;\n\
+        *'getprop ro.serialno') echo R58MC0 ;;");
+    let mdns = "adb-R58MC0-XtV2dD._adb-tls-connect._tcp";
+    let list = format!("List of devices attached\n10.0.0.2:40000 offline\n{mdns} device model:Test_Phone\n");
+    std::fs::write(folder.join("devices"), list).unwrap();
+    let mut plugin = ScrcpyPlugin::new(adb, folder.clone());
+    let saved = json!({"device": "10.0.0.2:40000", "phones": {"10.0.0.2:40000": {"id": "R58MC0", "camera": "front", "fps": 24}}});
+    plugin.set_config(&saved).unwrap();
+    assert_eq!(plugin.shared.ready_phone(true, &OpenStop::default()).map_err(|t| t.reason()), Ok(mdns.to_string()));
+    let kept = json!({"id": "R58MC0", "camera": "front", "fps": 24});
+    assert_eq!(plugin.get_config(), json!({"device": mdns, "phones": {mdns: kept}}));
+    assert_eq!(plugin.devices(), [(mdns.to_string(), "Test Phone (Wi-Fi)".to_string())]);
+    assert!(!calls(&folder).lines().any(|l| l.starts_with("connect ")), "nothing to connect: adb already had it");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_phone_on_a_new_port_is_found_by_what_it_announces() {
+    let (adb, folder) = fake_adb!("scrcpy-announced", "\
+        'devices -l') cat '{at}/devices' ;;\n\
+        'mdns services') printf 'adb-R58MC0-XtV2dD\\t_adb-tls-connect._tcp\\t10.0.0.2:43000\\n' ;;\n\
+        'connect 10.0.0.2:43000') cp '{at}/back' '{at}/devices' ;;\n\
+        *'getprop ro.serialno') echo R58MC0 ;;");
+    std::fs::write(folder.join("devices"), "List of devices attached\n").unwrap();
+    std::fs::write(folder.join("back"), "List of devices attached\n10.0.0.2:43000 device model:Test_Phone\n").unwrap();
+    let mut plugin = ScrcpyPlugin::new(adb, folder.clone());
+    plugin.set_config(&json!({"device": "10.0.0.2:40000", "phones": {"10.0.0.2:40000": {"id": "R58MC0", "size": [1280, 720]}}})).unwrap();
+    assert_eq!(plugin.shared.ready_phone(true, &OpenStop::default()).map_err(|t| t.reason()), Ok("10.0.0.2:43000".to_string()));
+    let kept = json!({"id": "R58MC0", "size": [1280, 720]});
+    assert_eq!(plugin.get_config(), json!({"device": "10.0.0.2:43000", "phones": {"10.0.0.2:43000": kept}}));
+    assert!(calls(&folder).contains("connect 10.0.0.2:40000"), "the old address is tried first: {}", calls(&folder));
 }
 
 #[cfg(unix)]

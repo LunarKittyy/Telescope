@@ -88,6 +88,16 @@ impl Adb {
         let _ = self.run(None, &["connect", serial], SHORT_TIME, open);
     }
 
+    /// The phone's own serial, the same over USB and whatever address Wi-Fi gives it.
+    pub fn hardware_id(&self, serial: &str, open: &OpenStop) -> Option<String> {
+        protocol::hardware_id(&self.run(Some(serial), &["shell", "getprop ro.serialno"], SHORT_TIME, open).ok()?)
+    }
+
+    /// Where the phone with this hardware id says it takes Wireless debugging connections now.
+    pub fn advertised(&self, id: &str, open: &OpenStop) -> Option<String> {
+        protocol::advertised(&self.run(None, &["mdns", "services"], SHORT_TIME, open).ok()?, id)
+    }
+
     /// Puts the server on the phone under a name of its own. The server deletes it as it ends.
     fn push(&self, serial: &str, local: &Path, remote: &str, open: &OpenStop) -> Result<(), String> {
         let local = local.to_str().ok_or("the settings folder's path isn't text")?;
