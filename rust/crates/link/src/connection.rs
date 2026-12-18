@@ -191,6 +191,8 @@ pub struct Connection {
     /// Watching for a cable while streaming over Wi-Fi.
     pub usb_watch_active: bool,
     pub switch_usb_visible: bool,
+    /// Why a streaming phone's camera didn't turn back on, by phone id.
+    pub camera_error: Option<(String, String)>,
     // Visible or wanted phones keep the legacy fast checks; hidden phones retain a slow fallback.
     pub shown: bool,
     pub watched: bool,
@@ -216,7 +218,7 @@ impl Connection {
             resolution: None, check_id: 0, running_check: None, check_started: 0.0, unreachable_checks: 0, udp_dynamic: HashSet::new(), holds: HashMap::new(),
             paths: HashMap::new(), prepared: HashMap::new(), usb_sat_out: -1e9, streaming: false, connected: false, lost: false,
             transport_udp: false, pending_route: None, route_probe_id: 0, watch_id: 0, usb_probing: false, usb_watch_active: false,
-            switch_usb_visible: false, shown: true, watched: false, wanted: false, wanted_held: false, tunnels,
+            switch_usb_visible: false, camera_error: None, shown: true, watched: false, wanted: false, wanted_held: false, tunnels,
         }
     }
 
@@ -649,6 +651,7 @@ impl Connection {
             self.release_stream(Some(&pid), false);
         }
         self.lost = false;
+        self.camera_error = self.camera_error.take().filter(|(pid, _)| still_streaming(pid));
         self.check_status(now)
     }
 
@@ -657,6 +660,16 @@ impl Connection {
             self.connected = true;
             self.lost = false;
         }
+    }
+
+    /// The mic streams alone: a video that stopped is no longer being waited for.
+    pub fn on_camera_off(&mut self) {
+        self.lost = false;
+        self.connected |= self.streaming;
+    }
+
+    pub fn on_camera_on(&mut self) {
+        self.camera_error = None;
     }
 
     pub fn on_stream_lost(&mut self, shows: bool, now: f64) {

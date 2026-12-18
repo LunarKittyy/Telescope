@@ -399,6 +399,10 @@ impl Link for LinkService {
         self.shared.accept_recovery(source_id, res);
     }
 
+    fn camera_failed(&self, phone_id: &str, why: &str) {
+        self.shared.conn().camera_error = Some((phone_id.into(), why.into()));
+    }
+
     fn accept_phone_version(&self, phone: &PairedPhone, version: &str) {
         self.shared.accept_phone_version(phone, version);
     }

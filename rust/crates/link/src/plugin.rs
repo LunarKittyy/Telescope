@@ -97,6 +97,8 @@ pub struct ConnectionPlugin {
     active_key: Option<String>,
     /// The "No device yet" banner, while it may still be up.
     no_phone_issue: Option<Issue>,
+    /// The "Can't connect" banner and the phone it is about, while it may still be up.
+    unreachable_issue: Option<(String, Issue)>,
     desktop_version: String,
     version_notice: Option<(String, Issue)>,
     updating_phone: bool,
@@ -138,7 +140,7 @@ fn test_offer_file() -> Option<std::path::PathBuf> {
 impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
-            link, shared, poster: None, sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None,
+            link, shared, poster: None, sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None,
             updating_phone: false, update_note: None, add: None, phones_open: false, add_from_phones: false, same_phone: None, picker_ids: Vec::new(), picker_names: Vec::new(),
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -359,6 +361,9 @@ impl ConnectionPlugin {
         if current {
             self.drop_stale_update_note(&res);
         }
+        if current && res.status == PhoneStatus::Ready {
+            self.clear_unreachable(host, phone_id);
+        }
         let (save, ready) = self.conn().on_resolved(check_id, phone_id, res);
         if save {
             host.schedule_save();
@@ -446,10 +451,12 @@ impl ConnectionPlugin {
                 let Some(name) = name else { return };
                 let actions = fix_actions(&resolution, preference, self.apk_bundled, self.adb_available).into_iter()
                     .map(|fix| IssueAction { label: fix.label(), does: fix_does(fix, &source_id) }).collect();
-                host.show_issue("start", Issue {
+                let issue = Issue {
                     title: tr("Can't connect to the phone"), text: problem_text(&resolution, &name, self.adb_available),
                     actions, kind: "err".into(), details: String::new(), tell_dismiss: false,
-                });
+                };
+                self.unreachable_issue = Some((source_id, issue.clone()));
+                host.show_issue("start", issue);
             }
             StartProblem::Forward { source_id } => {
                 host.show_issue("start", Issue {
@@ -458,6 +465,15 @@ impl ConnectionPlugin {
                     actions: vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: Some(source_id), before: None } }],
                     kind: "err".into(), details: String::new(), tell_dismiss: false,
                 });
+            }
+        }
+    }
+
+    /// The phone answers or was paired again: a banner saying it can't be reached is out of date.
+    fn clear_unreachable(&mut self, host: &mut dyn Host, phone_id: &str) {
+        if self.unreachable_issue.as_ref().is_some_and(|(id, _)| id == phone_id) {
+            if let Some((_, issue)) = self.unreachable_issue.take() {
+                host.clear_issue(Some("start"), Some(&issue));
             }
         }
     }
@@ -931,8 +947,10 @@ impl ConnectionPlugin {
 
     fn finish_pairing(&mut self, host: &mut dyn Host, phone: PairedPhone, take_over: Option<String>) {
         let pid = phone.id.clone();
+        self.clear_unreachable(host, &pid);
         let paired = match take_over {
             Some(old_id) => {
+                self.clear_unreachable(host, &old_id);
                 log::info!("{} paired with a new id; moving its settings over", phone.name);
                 host.move_device_settings(&old_id, &pid);
                 self.conn().take_over(&old_id, phone);
@@ -1239,6 +1257,9 @@ pub fn card_props(c: &Connection, ctx: &CardCtx) -> Value {
         note = t.clone();
     } else if ctx.updating_phone {
         note = tr("Updating the phone app over USB…");
+    }
+    if let Some((_, why)) = c.camera_error.as_ref().filter(|(id, _)| c.streaming && *id == phone.id) {
+        (note_kind, note) = ("status_warn".into(), why.clone());
     }
     let action = if c.streaming { None } else { outdated_action(res, ctx.apk_bundled, ctx.adb_available) };
     if action == Some(Fix::UpdateOverUsb) && ctx.update_note.is_none() && !ctx.updating_phone {
@@ -1689,6 +1710,16 @@ impl Plugin for ConnectionPlugin {
         let pid = Some(stream.source_id.as_str()).filter(|s| !s.is_empty());
         self.show_selected(host, pid);
         self.on_stream_start(host, stream);
+    }
+
+    fn on_camera_off(&mut self, host: &mut dyn Host) {
+        self.conn().on_camera_off();
+        self.render(host);
+    }
+
+    fn on_camera_on(&mut self, host: &mut dyn Host) {
+        self.conn().on_camera_on();
+        self.render(host);
     }
 
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
@@ -2531,6 +2562,46 @@ mod tests {
         assert_eq!(e.status(), "Streaming over Wi-Fi");
         e.plugin.on_event(&mut e.host, &Event::StreamLost { source_id: "id-a".into() });
         assert_eq!(e.status(), "Reconnecting");
+    }
+
+    #[test]
+    fn a_camera_that_stays_off_says_why_instead_of_reconnecting() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        e.shared.conn().set_stream_route(Some(wifi()));
+        e.host.focused = Some("id-a".into());
+        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video.h264".into(), session: 0 });
+        e.plugin.on_event(&mut e.host, &Event::StreamLost { source_id: "id-a".into() });
+        e.shared.conn().camera_error = Some(("id-a".into(), "Another app may be using it.".into()));
+        e.plugin.on_camera_off(&mut e.host);
+        assert_eq!(e.status(), "Streaming over Wi-Fi");
+        assert_eq!(e.props("card")["note-text"], "Another app may be using it.");
+        assert_eq!(e.props("card")["note-kind"], "status_warn");
+        e.plugin.on_camera_on(&mut e.host);
+        assert_eq!(e.props("card")["note-text"], "");
+    }
+
+    #[test]
+    fn a_cant_connect_banner_goes_once_the_phone_is_ready() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        e.ask_start();
+        assert!(e.issue("start").is_some());
+        e.resolve(Resolution::new(PhoneStatus::Unreachable));
+        assert!(e.issue("start").is_some(), "still unreachable");
+        e.resolve(Resolution::new(PhoneStatus::Ready));
+        assert!(e.issue("start").is_none());
+    }
+
+    #[test]
+    fn pairing_the_phone_again_takes_down_its_cant_connect_banner() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        e.link.answer(Resolution::new(PhoneStatus::NotPaired));
+        e.ask_start();
+        assert!(e.issue("start").unwrap().text.contains("doesn't recognise"));
+        e.pair(phone("id-a", "Pixel"));
+        assert!(e.issue("start").is_none());
     }
 
     #[test]
