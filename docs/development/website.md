@@ -1,4 +1,4 @@
-<!-- covers: site/zola.toml site/templates site/static/js site/static/css tools/site.py .github/workflows/site.yml; checked: 6c1f2cc9d -->
+<!-- covers: site/zola.toml site/templates site/static/js site/static/css tools/site.py .github/workflows/site.yml; checked: 06894fdc5 -->
 # Website
 
 [telescope.webcam](https://telescope.webcam) is built with [Zola](https://www.getzola.org). The pages are Markdown in `site-docs/`. The templates, styles, scripts and pictures are in `site/`.
@@ -27,6 +27,7 @@ This builds the site into `site/public` and checks it. It finds links and anchor
 | Troubleshooting | `site-docs/troubleshooting/` | One problem, named after what people see. The fix that helps most people comes first. Look at `site-docs/troubleshooting/not-in-camera-list.md` |
 | Reference | `site-docs/reference/` | What each setting does, without steps. Look at `site-docs/reference/camera.md` |
 | Comparison | `site-docs/compare/` | A wide table and the reasons behind it |
+| Single page | `site-docs/`, with `template = "single.html"` | A page outside the sections, like the downloads. Under `[extra]` it only needs `nav`, `h1`, `lede`, `covers` and `checked` |
 | Redirect | anywhere, with `template = "moved.html"` | Holds the address of a page that isn't written yet and sends people to the doc on GitHub |
 | Home and "page not found" | `site/templates/index.html` and `site/templates/404.html` | These two are written as HTML |
 

@@ -13,7 +13,7 @@
     {%- endif %}
   </header>
   <aside class="toc"><details open><summary>On this page</summary><nav aria-label="On this page"><ul>
-    {%- for h in page.toc %}<li><a href="#{{ h.id }}">{{ h.title }}</a></li>{% endfor -%}
+    {%- for h in page.toc %}<li><a href="#{{ h.id }}">{{ h.title }}</a>{% if h.children %}<ul>{% for c in h.children %}<li><a href="#{{ c.id }}">{{ c.title }}</a></li>{% endfor %}</ul>{% endif %}</li>{% endfor -%}
     {%- if page.extra.next %}<li><a href="#next">{{ parent.extra.next_title }}</a></li>{% endif -%}
   </ul></nav></details></aside>
   <div class="body">
