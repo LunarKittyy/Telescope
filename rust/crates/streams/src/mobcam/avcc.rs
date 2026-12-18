@@ -35,7 +35,8 @@ impl Config {
             }
             for _ in 0..count {
                 let nal = take_prefixed(&mut rest, 2)?;
-                if nal[0] & 0x1f != kind {
+                // A start code inside one would hand the decoder a second unit nothing here has checked
+                if nal[0] & 0x80 != 0 || nal[0] & 0x1f != kind || nal.windows(3).any(|w| w == [0, 0, 1]) {
                     return None;
                 }
                 if kind == 7 {
@@ -57,7 +58,8 @@ impl Config {
         let mut idr = h264::check_access_unit(&data)?;
         if keyframe && !idr {
             data = [&self.parameter_sets[..], &data].concat();
-            idr = h264::self_contained_idr(&data);
+            // What the decoder gets is checked as a whole
+            idr = h264::check_access_unit(&data)?;
         }
         data.extend_from_slice(&DELIMITER);
         Ok((data, idr))
@@ -139,6 +141,12 @@ mod tests {
         }
         assert!(Config::parse(&record(3, SPS, PPS)).is_err());
         assert!(Config::parse(&record(4, PPS, SPS)).is_err());
+        let smuggled = [SPS, &[0, 0, 1], SPS].concat();
+        assert!(Config::parse(&record(4, &smuggled, PPS)).is_err());
+        assert!(Config::parse(&record(4, SPS, &[PPS, &[0, 0, 1], SPS].concat())).is_err());
+        for (sps, pps) in [([0xe7].as_slice(), PPS), (SPS, &[0xe8, 0xce][..])] {
+            assert!(Config::parse(&record(4, sps, pps)).is_err(), "forbidden bit");
+        }
         let config = Config::parse(&good).unwrap();
         for unit in [&[][..], &[0, 0, 0, 9, 0x41], &[0, 0, 0, 0], &[0xff; 8]] {
             assert!(config.annex_b(unit, false).is_err(), "{unit:?}");

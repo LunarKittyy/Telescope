@@ -1,4 +1,4 @@
-use super::fake_phone::{config, frame, hello, message, FakePhone, Video};
+use super::fake_phone::{config, frame_at, hello, message, FakePhone, Video};
 use super::*;
 use super::fake_phone;
 use std::io::{Read, Write};
@@ -153,6 +153,8 @@ fn bad_messages_end_the_open() {
         (config(0, (1280, 720), &[]), "video arrived before the phone's hello"),
         ([hello(), config(0, (9000, 720), &[])].concat(), "invalid video dimensions 9000x720"),
         ([hello(), config(0, (1280, 720), &[1])].concat(), "invalid H.264 configuration record"),
+        // A picture parameter set with a sequence parameter set of its own behind a start code
+        ([hello(), config(0, (1280, 720), &[&RECORD[..18], &[0, 8, 0x68, 0xce, 0, 0, 1, 0x67, 0x42, 0]].concat())].concat(), "invalid H.264 configuration record"),
         (too_long(3, 65 * 1024), "message of type 3 is too long (66560 bytes)"),
         (too_long(4, 17 * 1024 * 1024), "message of type 4 is too long (17825792 bytes)"),
         ([hello(), too_long(6, 4)].concat(), "truncated message"),
@@ -187,13 +189,20 @@ const IDR: &[u8] = &[0, 0, 0, 2, 0x65, 0x80];
 
 #[test]
 fn pictures_that_arrive_bunched_up_are_spaced_by_their_capture_times() {
+    // Also where the phone's clock, in nanoseconds, passes what a signed number holds
+    for clock_us in [fake_phone::CLOCK_US, i64::MAX as u64 / 1000 - 45 * fake_phone::FRAME_US] {
+        bunched_up(clock_us);
+    }
+}
+
+fn bunched_up(clock_us: u64) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let source = source(listener.local_addr().unwrap().port());
     let peer = thread::spawn(move || {
         let (mut socket, _) = listener.accept().unwrap();
         let mut bytes = [hello(), config(0, (1280, 720), RECORD)].concat();
         for number in 0..90 {
-            bytes.extend(frame(number, IDR, true));
+            bytes.extend(frame_at(clock_us + number * fake_phone::FRAME_US, IDR, true));
         }
         socket.write_all(&bytes).unwrap();
         socket
@@ -222,4 +231,41 @@ fn a_picture_comes_out_of_the_decoder_as_soon_as_it_arrives() {
         let packet = feed.read().unwrap();
         assert_eq!(decoder.decode(&packet).count, 1, "picture {number} is held back");
     }
+}
+
+/// A phone that keeps talking after `opening` without ever sending a keyframe, until the computer hangs up.
+fn chatter(opening: Vec<u8>) -> (MobcamSource, thread::JoinHandle<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let source = source(listener.local_addr().unwrap().port());
+    let peer = thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        socket.write_all(&opening).unwrap();
+        let dependent = [message(6, &[0; 40]), frame_at(fake_phone::CLOCK_US, &[0, 0, 0, 2, 0x41, 0x80], false)].concat();
+        let started = Instant::now();
+        while socket.write_all(&dependent).is_ok() {
+            assert!(started.elapsed() < Duration::from_secs(30), "the computer never gave up");
+            thread::sleep(Duration::from_millis(100));
+        }
+    });
+    (source, peer)
+}
+
+#[test]
+fn a_phone_that_never_sends_a_keyframe_ends_the_open() {
+    let (source, peer) = chatter([hello(), config(0, (1280, 720), RECORD)].concat());
+    let Err(error) = source.open_feed() else { panic!("opened without a picture") };
+    assert_eq!(error, "Mobcam: no keyframe from the phone");
+    peer.join().unwrap();
+}
+
+#[test]
+fn no_keyframe_after_a_new_config_ends_the_feed() {
+    let mut other = RECORD.to_vec();
+    other[11] = 0x20;
+    let keyframe = frame_at(fake_phone::CLOCK_US, IDR, true);
+    let (source, peer) = chatter([hello(), config(0, (1280, 720), RECORD), keyframe, config(0, (1280, 720), &other)].concat());
+    let (_, mut feed) = source.open_feed().unwrap();
+    feed.read().unwrap();
+    assert_eq!(feed.read().unwrap_err(), FeedEnd::Error("Mobcam: no keyframe from the phone".into()));
+    peer.join().unwrap();
 }

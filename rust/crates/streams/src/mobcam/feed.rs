@@ -9,8 +9,8 @@ use telescope_core::media::{FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
 
 const HANDSHAKE_TIME: Duration = Duration::from_secs(5);
 const VIDEO_TIME: Duration = Duration::from_secs(5);
-// While waiting for a keyframe, any message shows the phone is alive.
-const FIRST_PICTURE_IDLE: Duration = Duration::from_secs(10);
+// From a configuration to the keyframe that goes with it, whatever else arrives.
+const KEYFRAME_TIME: Duration = Duration::from_secs(10);
 
 /// The open error for HEVC.
 pub(super) const UNSUPPORTED: &str = "expected H.264 video";
@@ -18,6 +18,7 @@ pub(super) const UNSUPPORTED: &str = "expected H.264 video";
 pub(super) struct MobcamFeed {
     socket: TcpReader,
     config: Config,
+    /// When the next picture, or the keyframe being waited for, has to be here.
     video_by: Instant,
     /// Whether a keyframe has been passed on since the last change of configuration.
     synced: bool,
@@ -52,7 +53,7 @@ impl MobcamFeed {
                 Message::Config { .. } | Message::Video { .. } if !hello => return Err("video arrived before the phone's hello".into()),
                 Message::Config { h264, width, height, record } => {
                     let config = configure(h264, width, height, &record)?;
-                    return Ok(Self { socket, config, video_by: Instant::now() + VIDEO_TIME, synced: false, first: None, end: None, pace: EvenTiming::new(), show_at: None });
+                    return Ok(Self { socket, config, video_by: Instant::now() + KEYFRAME_TIME, synced: false, first: None, end: None, pace: EvenTiming::new(), show_at: None });
                 }
                 // A picture before its configuration can't be read
                 Message::Video { .. } | Message::Skipped => {}
@@ -62,12 +63,8 @@ impl MobcamFeed {
 
     fn next_video(&mut self) -> Result<Packet, String> {
         loop {
-            let progress = if self.synced {
-                (self.video_by, "video progress deadline exceeded")
-            } else {
-                (Instant::now() + FIRST_PICTURE_IDLE, "no data from the phone")
-            };
-            match protocol::receive(&mut self.socket, Some(progress))? {
+            let missed = if self.synced { "video progress deadline exceeded" } else { "no keyframe from the phone" };
+            match protocol::receive(&mut self.socket, Some((self.video_by, missed)))? {
                 Message::Video { data, keyframe, captured_ns, arrived_ns } => {
                     if !(self.synced || keyframe) {
                         continue;
@@ -86,7 +83,9 @@ impl MobcamFeed {
                     // A repeat of the same one changes nothing; a new one starts again at a keyframe
                     if config != self.config {
                         self.config = config;
-                        self.synced = false;
+                        if std::mem::take(&mut self.synced) {
+                            self.video_by = Instant::now() + KEYFRAME_TIME;
+                        }
                     }
                 }
                 Message::Hello(_) | Message::Skipped => {}

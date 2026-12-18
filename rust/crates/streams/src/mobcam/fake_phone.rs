@@ -83,9 +83,14 @@ pub(super) fn config(codec: u8, size: (u16, u16), record: &[u8]) -> Vec<u8> {
 /// Microseconds between pictures at 30 fps.
 pub(super) const FRAME_US: u64 = 33_333;
 
-pub(super) fn frame(number: u64, unit: &[u8], keyframe: bool) -> Vec<u8> {
-    // The phone's clock has been running for a while, so the first picture isn't at zero
-    let captured_us = 5_000_000_000 + number * FRAME_US;
+/// The phone's clock has been running for a while, so the first picture isn't at zero.
+pub(super) const CLOCK_US: u64 = 5_000_000_000;
+
+fn frame(number: u64, unit: &[u8], keyframe: bool) -> Vec<u8> {
+    frame_at(CLOCK_US + number * FRAME_US, unit, keyframe)
+}
+
+pub(super) fn frame_at(captured_us: u64, unit: &[u8], keyframe: bool) -> Vec<u8> {
     message(4, &[&captured_us.to_be_bytes()[..], &[u8::from(keyframe)], unit].concat())
 }
 
