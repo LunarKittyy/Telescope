@@ -85,7 +85,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] Add a phone by QR over Wi-Fi on Linux and on Windows and by plugging in over USB on Windows.
 - [ ] The setup guide ticks each step as it's done and the video stage replaces it after the first stream. The APK installs through its QR download link and through its own Install over USB button.
 - [ ] With USB and the debugging prompt not yet accepted, Add a source asks to allow it and pairs once it's accepted.
-- [ ] A phone with Telescope open shows under Found on your network. Add brings up the same code on both screens. Accept pairs it, and Decline or a closed app is named on the computer with Try again.
+- [ ] A phone with Telescope open shows under Found on your network. Add brings up the same code on both screens. Codes match on the computer plus Accept on the phone pairs it (either order). Decline or a closed app is named on the computer with Try again.
 - [ ] A plugged-in phone with Telescope open and USB debugging allowed pairs without a click. With the app closed it shows under Plugged in with a note to open it.
 - [ ] With one phone paired with two computers, both stream (one at a time) and removing one computer on the phone leaves the other working.
 - [ ] With an offline router (no WAN uplink at all), pairing still works and the QR code lists the LAN address.

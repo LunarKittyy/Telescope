@@ -74,10 +74,11 @@ export struct AddView {
     result-text: string,
     paired: bool,
     // Pairing a phone found on the network: the code both screens show ("123 456" or ""), how it stands, its kind ("", "ok",
-    // "warn", "err") and whether Try again is offered
+    // "warn", "err"), whether Codes match is offered and whether Try again is
     code: string,
     pair-status: string,
     pair-status-kind: string,
+    confirm: bool,
     retry: bool,
 }
 
@@ -242,6 +243,7 @@ component AddSourceBody inherits VerticalLayout {
     callback usb-action-clicked;
     callback usb-link-clicked;
     callback usb-pick-clicked;
+    callback confirm;
     callback retry;
     spacing: Theme.gap;
     if view.kind == "": VerticalLayout {
@@ -367,6 +369,13 @@ component AddSourceBody inherits VerticalLayout {
                 if (view.paired || view.kind == "" || view.kind == "network") { root.closed(); } else { root.back(); }
             }
         }
+        if view.kind == "network" && view.confirm && !view.paired: Button {
+            text: @tr("Codes match");
+            role: "primary";
+            dialog: true;
+            hue: root.hue;
+            clicked => { root.confirm(); }
+        }
         if view.kind == "network" && view.retry && !view.paired: Button {
             text: @tr("Try again");
             role: "primary";
@@ -427,8 +436,10 @@ export component ConnectionCard inherits Card {
     in property <string> code;
     in property <string> pair-status;
     in property <string> pair-status-kind;
+    in property <bool> confirm;
     in property <bool> retry;
     callback add-kind-picked(string);
+    callback add-confirm;
     callback add-retry;
     callback add-closed;
     // Back: from a kind's step to the list of kinds
@@ -605,7 +616,7 @@ export component ConnectionCard inherits Card {
                         usb-link-url: root.usb-link-url, usb-link-tail: root.usb-link-tail, usb-after: root.usb-after,
                         usb-action: root.usb-action, usb-pick-action: root.usb-pick-action, picks: root.picks,
                         result-text: root.result-text, paired: root.paired, code: root.code, pair-status: root.pair-status,
-                        pair-status-kind: root.pair-status-kind, retry: root.retry,
+                        pair-status-kind: root.pair-status-kind, confirm: root.confirm, retry: root.retry,
                     };
                     kind-picked(id) => { root.add-kind-picked(id); }
                     back => { root.add-back(); }
@@ -614,6 +625,7 @@ export component ConnectionCard inherits Card {
                     usb-action-clicked => { root.usb-action-clicked(); }
                     usb-link-clicked => { root.usb-link-clicked(); }
                     usb-pick-clicked => { root.usb-pick-clicked(); }
+                    confirm => { root.add-confirm(); }
                     retry => { root.add-retry(); }
                 }
             }
@@ -901,6 +913,7 @@ export component SourcesTab inherits VerticalLayout {
     callback usb-action-clicked;
     callback usb-link-clicked;
     callback usb-pick-clicked;
+    callback add-confirm;
     callback add-retry;
 
     spacing: Theme.u(7);
@@ -1005,6 +1018,7 @@ export component SourcesTab inherits VerticalLayout {
                         usb-action-clicked => { root.usb-action-clicked(); }
                         usb-link-clicked => { root.usb-link-clicked(); }
                         usb-pick-clicked => { root.usb-pick-clicked(); }
+                        confirm => { root.add-confirm(); }
                         retry => { root.add-retry(); }
                     }
                 }

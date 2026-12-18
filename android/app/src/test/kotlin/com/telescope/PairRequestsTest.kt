@@ -9,47 +9,54 @@ import org.junit.jupiter.api.Test
 import java.net.ServerSocket
 import java.net.Socket
 import java.nio.charset.StandardCharsets
+import kotlin.concurrent.thread
 
 class PairRequestsTest {
     private val cert = "ab".repeat(32)
     private val computerNonce = "0123456789abcdef0123456789abcdef"
-    private val computer = PairRequests.NewComputer("computer-1", "Desk", "token-0123456789abcdef", listOf("192.168.1.20"))
+    private val token = "token-0123456789abcdef"
+    private val computer = PairRequests.NewComputer("computer-1", "Desk", PairCode.tokenHash(token), listOf("192.168.1.20"))
+    private val desk = "192.168.1.20"
 
     private var now = 1_000_000L
     private var ids = 0
     private val requests = PairRequests({ now }, { "%032x".format(++ids) }).apply { setInFront(true) }
 
-    private fun open(): PairRequests.Opened.Ok = requests.open(computer, PairCode.commit(computerNonce)) as PairRequests.Opened.Ok
+    private fun open(from: String = desk): PairRequests.Opened.Ok =
+        requests.open(computer, PairCode.commit(computerNonce), from) as PairRequests.Opened.Ok
+
+    private fun refusal(from: String = desk) = requests.open(computer, PairCode.commit(computerNonce), from) as? PairRequests.Opened.Refused
 
     // A request with its code showing
-    private fun shown(): String = open().session.also { assertTrue(requests.reveal(it, computerNonce, cert, "phone-1")) }
+    private fun shown(from: String = desk): String = open(from).session.also { assertTrue(requests.reveal(it, computerNonce, cert, "phone-1")) }
 
     @Test
     fun `the code is the same digits the desktop works out`() {
         // The vector net_pair.rs checks too
-        assertEquals("435970", PairCode.code(cert, "phone-1", "computer-1", "token-0123456789abcdef", computerNonce, "fedcba9876543210fedcba9876543210"))
+        assertEquals("435970", PairCode.code(cert, "phone-1", "computer-1", PairCode.tokenHash(token), computerNonce, "fedcba9876543210fedcba9876543210"))
         assertEquals("ca8e35833321dd36b2bbb6637d2d379ae0048cf930983d87c4e8d5fe5813ad0a", PairCode.commit(computerNonce))
         assertEquals("435 970", PairCode.shown("435970"))
     }
 
     @Test
     fun `another certificate, token or nonce gives another code`() {
-        val code = PairCode.code(cert, "phone-1", "computer-1", "t".repeat(16), computerNonce, computerNonce)
-        assertNotEquals(code, PairCode.code("cd".repeat(32), "phone-1", "computer-1", "t".repeat(16), computerNonce, computerNonce))
-        assertNotEquals(code, PairCode.code(cert, "phone-1", "computer-1", "u".repeat(16), computerNonce, computerNonce))
-        assertNotEquals(code, PairCode.code(cert, "phone-1", "computer-1", "t".repeat(16), computerNonce, "f".repeat(32)))
+        val t = PairCode.tokenHash("t".repeat(16))
+        val code = PairCode.code(cert, "phone-1", "computer-1", t, computerNonce, computerNonce)
+        assertNotEquals(code, PairCode.code("cd".repeat(32), "phone-1", "computer-1", t, computerNonce, computerNonce))
+        assertNotEquals(code, PairCode.code(cert, "phone-1", "computer-1", PairCode.tokenHash("u".repeat(16)), computerNonce, computerNonce))
+        assertNotEquals(code, PairCode.code(cert, "phone-1", "computer-1", t, computerNonce, "f".repeat(32)))
     }
 
     @Test
-    fun `nothing is taken while the app isn't in front`() {
+    fun `nothing is taken while the app isn't in front, and the refusal says no more`() {
         requests.setInFront(false)
-        assertEquals(PairRequests.Opened.Refused("closed"), requests.open(computer, PairCode.commit(computerNonce)))
+        assertEquals(PairRequests.Opened.Refused("unavailable"), refusal())
     }
 
     @Test
-    fun `one request at a time`() {
+    fun `one request at a time, and another computer isn't told why`() {
         open()
-        assertEquals(PairRequests.Opened.Refused("busy"), requests.open(computer, PairCode.commit(computerNonce)))
+        assertEquals(PairRequests.Opened.Refused("unavailable"), refusal("192.168.1.30"))
     }
 
     @Test
@@ -58,8 +65,8 @@ class PairRequestsTest {
         assertNull(requests.prompt())
         assertTrue(requests.reveal(session, computerNonce, cert, "phone-1"))
         val prompt = requests.prompt()!!
-        assertEquals("Desk", prompt.computerName)
-        assertEquals(PairCode.code(cert, "phone-1", "computer-1", computer.token, computerNonce, "%032x".format(2)), prompt.code)
+        assertEquals("Desk" to "computer-1", prompt.computerName to prompt.computerId)
+        assertEquals(PairCode.code(cert, "phone-1", "computer-1", computer.tokenSha256, computerNonce, "%032x".format(2)), prompt.code)
         assertFalse(requests.reveal(session, computerNonce, cert, "phone-1"), "a second reveal can't change the code")
     }
 
@@ -71,44 +78,127 @@ class PairRequestsTest {
         assertEquals(PairRequests.Outcome.Failed, requests.await(session, 0))
     }
 
+    // ── Both sides confirm ───────────────────────────────────────────────
+
     @Test
-    fun `accept stores the computer before the desktop hears it`() {
-        val session = shown()
-        var stored: PairRequests.NewComputer? = null
-        assertTrue(requests.accept(session) {
-            assertEquals(PairRequests.Outcome.Pending, requests.await(session, 0))
-            stored = it
+    fun `pairing takes Accept here and Codes match on the computer, in either order`() {
+        val first = shown()
+        var stored: Pair<PairRequests.NewComputer, String>? = null
+        assertEquals(PairRequests.Answer.WaitingForComputer, requests.accept(first) { c, t -> stored = c to t })
+        assertNull(stored, "nothing is stored on Accept alone")
+        assertNull(requests.prompt(), "the prompt goes once it's accepted")
+        assertEquals(PairRequests.Outcome.Pending, requests.await(first, 0))
+        assertTrue(requests.confirm(first, token))
+        assertEquals(computer to token, stored)
+        assertEquals(PairRequests.Outcome.Accepted, requests.await(first, 0))
+
+        val second = shown()
+        assertTrue(requests.confirm(second, token))
+        assertEquals(PairRequests.Outcome.Pending, requests.await(second, 0), "Codes match alone pairs nothing")
+        var storedBeforeHeard = false
+        assertEquals(PairRequests.Answer.Paired, requests.accept(second) { _, _ ->
+            storedBeforeHeard = requests.await(second, 0) == PairRequests.Outcome.Pending
         })
-        assertEquals(computer, stored)
-        assertEquals(PairRequests.Outcome.Accepted, requests.await(session, 0))
-        assertTrue(requests.open(computer, PairCode.commit(computerNonce)) is PairRequests.Opened.Ok, "no wait after an accept")
+        assertTrue(storedBeforeHeard, "the computer hears accepted only once the phone holds its token")
+        assertEquals(PairRequests.Outcome.Accepted, requests.await(second, 0))
     }
 
     @Test
-    fun `accept needs the code to have been shown`() {
-        val session = open().session
-        assertFalse(requests.accept(session) { error("stored without a code") })
-    }
-
-    @Test
-    fun `a decline makes the next request wait`() {
+    fun `a token other than the one the request committed to ends it`() {
         val session = shown()
-        requests.decline(session)
-        assertEquals(PairRequests.Outcome.Declined, requests.await(session, 0))
-        assertEquals(PairRequests.Opened.Refused("wait", 10), requests.open(computer, PairCode.commit(computerNonce)))
-        now += PairRequests.SHORT_WAIT_MS
-        assertTrue(requests.open(computer, PairCode.commit(computerNonce)) is PairRequests.Opened.Ok)
+        requests.accept(session) { _, _ -> error("stored with the wrong token") }
+        assertFalse(requests.confirm(session, "someone-else-0123456789"))
+        assertEquals(PairRequests.Outcome.Failed, requests.await(session, 0))
     }
 
     @Test
-    fun `three in a row without an accept wait two minutes`() {
+    fun `accept and confirm need the code to have been shown`() {
+        val session = open().session
+        assertEquals(PairRequests.Answer.Gone, requests.accept(session) { _, _ -> error("stored without a code") })
+        assertFalse(requests.confirm(session, token))
+    }
+
+    // ── Stale prompts ────────────────────────────────────────────────────
+
+    @Test
+    fun `leaving the screen cancels at once and nothing is accepted after`() {
+        var changes = 0
+        requests.listener = { changes++ }
+        val session = shown()
+        assertEquals(1, changes)
+        requests.leave()
+        assertEquals(2, changes)
+        assertEquals(PairRequests.Outcome.Cancelled, requests.await(session, 0))
+        assertEquals(PairRequests.Answer.Gone, requests.accept(session) { _, _ -> error("accepted after leaving") })
+        assertFalse(requests.inFront)
+    }
+
+    @Test
+    fun `a request opened in front can't be revealed or confirmed once the app left`() {
+        val unrevealed = open().session
+        requests.leave()
+        requests.setInFront(true)
+        assertFalse(requests.reveal(unrevealed, computerNonce, cert, "phone-1"), "it was cancelled with the app")
+        now += PairRequests.SHORT_WAIT_MS
+
+        val accepted = shown()
+        requests.accept(accepted) { _, _ -> error("stored after leaving") }
+        requests.leave()
+        assertFalse(requests.confirm(accepted, token))
+    }
+
+    @Test
+    fun `a tap after the deadline is too late even before the timer has run`() {
+        val session = shown()
+        now += PairRequests.ANSWER_MS + 1
+        assertEquals(PairRequests.Answer.Gone, requests.accept(session) { _, _ -> error("stored after the deadline") })
+        assertEquals(PairRequests.Outcome.Expired, requests.await(session, 0))
+    }
+
+    @Test
+    fun `the computer's cancel takes the prompt down`() {
+        val session = shown()
+        requests.cancel(session)
+        assertEquals(PairRequests.Outcome.Cancelled, requests.await(session, 0))
+        assertNull(requests.prompt())
+    }
+
+    // ── Who waits ────────────────────────────────────────────────────────
+
+    @Test
+    fun `a decline makes that computer wait, not the others`() {
+        requests.decline(shown())
+        assertEquals(PairRequests.Opened.Refused("wait", 10), refusal())
+        assertTrue(requests.open(computer, PairCode.commit(computerNonce), "192.168.1.30") is PairRequests.Opened.Ok)
+    }
+
+    @Test
+    fun `a request never revealed only holds up the one who sent it`() {
+        repeat(5) {
+            now += PairRequests.LONG_WAIT_MS
+            open("192.168.1.66")
+            now += PairRequests.REVEAL_MS + 1
+            requests.tick()
+        }
+        assertEquals("wait", refusal("192.168.1.66")?.error)
+        assertTrue(requests.open(computer, PairCode.commit(computerNonce), desk) is PairRequests.Opened.Ok)
+    }
+
+    @Test
+    fun `three prompts turned down in a row pause everyone for two minutes`() {
+        for (from in listOf("192.168.1.31", "192.168.1.32", "192.168.1.33")) requests.decline(shown(from))
+        assertEquals(PairRequests.Opened.Refused("unavailable"), refusal())
+        now += PairRequests.LONG_WAIT_MS
+        assertTrue(requests.open(computer, PairCode.commit(computerNonce), desk) is PairRequests.Opened.Ok)
+    }
+
+    @Test
+    fun `the same computer turned down three times waits two minutes`() {
         repeat(3) {
             requests.decline(shown())
             now += PairRequests.SHORT_WAIT_MS
         }
-        val refused = requests.open(computer, PairCode.commit(computerNonce)) as PairRequests.Opened.Refused
-        assertEquals("wait", refused.error)
-        assertEquals(110, refused.seconds)
+        assertEquals(PairRequests.Opened.Refused("wait", 110), refusal())
     }
 
     @Test
@@ -119,37 +209,17 @@ class PairRequestsTest {
         }
         now += PairRequests.QUIET_RESET_MS
         requests.decline(shown())
-        assertEquals(PairRequests.Opened.Refused("wait", 10), requests.open(computer, PairCode.commit(computerNonce)))
+        assertEquals(PairRequests.Opened.Refused("wait", 10), refusal())
     }
 
     @Test
-    fun `a request never revealed or never answered expires and counts as one`() {
-        val unrevealed = open().session
-        now += PairRequests.REVEAL_MS + 1
-        requests.tick()
-        assertEquals(PairRequests.Outcome.Expired, requests.await(unrevealed, 0))
+    fun `pairing clears that computer's wait`() {
+        requests.decline(shown())
         now += PairRequests.SHORT_WAIT_MS
-        val unanswered = shown()
-        now += PairRequests.ANSWER_MS + 1
-        assertEquals(PairRequests.Outcome.Expired, requests.await(unanswered, 0))
-        assertNull(requests.prompt())
-        assertTrue(requests.open(computer, PairCode.commit(computerNonce)) is PairRequests.Opened.Refused)
-    }
-
-    @Test
-    fun `leaving the screen or the computer's cancel takes the prompt down`() {
-        var changes = 0
-        requests.listener = { changes++ }
-        val first = shown()
-        assertEquals(1, changes)
-        requests.leftScreen()
-        assertEquals(2, changes)
-        assertEquals(PairRequests.Outcome.Cancelled, requests.await(first, 0))
-        now += PairRequests.SHORT_WAIT_MS
-        val second = shown()
-        requests.cancel(second)
-        assertEquals(PairRequests.Outcome.Cancelled, requests.await(second, 0))
-        assertNull(requests.prompt())
+        val session = shown()
+        requests.accept(session) { _, _ -> }
+        requests.confirm(session, token)
+        assertTrue(requests.open(computer, PairCode.commit(computerNonce), desk) is PairRequests.Opened.Ok, "no wait after pairing")
     }
 
     @Test
@@ -157,12 +227,23 @@ class PairRequestsTest {
         assertEquals(PairRequests.Outcome.Unknown, requests.await("nope", 0))
     }
 
+    // ── A computer this phone has already ────────────────────────────────
+
+    @Test
+    fun `a request naming a paired computer's id says it replaces that pairing`() {
+        shown()
+        val prompt = requests.prompt()!!
+        assertTrue(prompt.replaces(PairedComputerList(listOf(PairedComputer("computer-1", "Desk", "old-token", 0L)))))
+        assertFalse(prompt.replaces(PairedComputerList(listOf(PairedComputer("computer-2", "Desk", "old-token", 0L)))))
+    }
+
     @Test
     fun `a request's fields are bounded and the address it came from goes first`() {
-        val params = mapOf("computer_id" to "c1", "computer_name" to "Desk", "token" to "t".repeat(32), "addresses" to "192.168.1.5, 100.64.0.2")
+        val params = mapOf("computer_id" to "c1", "computer_name" to "Desk", "token_sha256" to PairCode.tokenHash(token), "addresses" to "192.168.1.5, 100.64.0.2")
         assertEquals(listOf("192.168.1.9", "192.168.1.5", "100.64.0.2"), SessionServer.newComputer(params, "192.168.1.9")!!.addresses)
         assertEquals(listOf("192.168.1.5", "100.64.0.2"), SessionServer.newComputer(params, "127.0.0.1")!!.addresses)
-        assertNull(SessionServer.newComputer(params + ("token" to "short"), null))
+        assertNull(SessionServer.newComputer(params + ("token_sha256" to "short"), null))
+        assertNull(SessionServer.newComputer(params - "token_sha256" + ("token" to token), null), "the token itself never comes with the request")
         assertNull(SessionServer.newComputer(params + ("computer_id" to ""), null))
         assertNull(SessionServer.newComputer(params + ("addresses" to "not-an-ip"), null))
         assertNull(SessionServer.newComputer(params + ("computer_name" to "x".repeat(65)), null))
@@ -191,7 +272,7 @@ class PairRequestsTest {
 
     private fun send(port: Int, method: String, path: String, body: String = ""): Pair<Int, String> {
         Socket("127.0.0.1", port).use { socket ->
-            socket.soTimeout = 3_000
+            socket.soTimeout = 20_000
             val bytes = body.toByteArray(StandardCharsets.UTF_8)
             val head = if (method == "POST") "Content-Type: application/json\r\nContent-Length: ${bytes.size}\r\n" else ""
             socket.getOutputStream().apply { write("$method $path HTTP/1.1\r\n$head\r\n$body".toByteArray(StandardCharsets.UTF_8)); flush() }
@@ -203,28 +284,52 @@ class PairRequestsTest {
 
     private fun field(json: String, key: String): String? = Regex("\"$key\":\"?([^\",}]*)").find(json)?.groupValues?.get(1)
 
+    private val requestBody =
+        """{"computer_id":"computer-1","computer_name":"Desk","token_sha256":"${PairCode.tokenHash(token)}","addresses":"192.168.1.20","commit":"${PairCode.commit(computerNonce)}"}"""
+
     @Test
-    fun `a computer pairs over HTTP once the person accepts`() = withServer { port ->
-        val request = """{"computer_id":"computer-1","computer_name":"Desk","token":"token-0123456789abcdef","addresses":"192.168.1.20","commit":"${PairCode.commit(computerNonce)}"}"""
-        val (status, opened) = send(port, "POST", "/v1/pair/request", request)
+    fun `a computer pairs over HTTP once the person accepts and it confirms`() = withServer { port ->
+        val (status, opened) = send(port, "POST", "/v1/pair/request", requestBody)
         assertEquals(200, status)
         val session = field(opened, "session")!!
         assertEquals("%032x".format(2), field(opened, "nonce"))
         assertEquals("true", field(send(port, "POST", "/v1/pair/reveal", """{"session":"$session","nonce":"$computerNonce"}""").second, "ok"))
-        assertEquals(PairCode.code(cert, "phone-1", "computer-1", "token-0123456789abcdef", computerNonce, "%032x".format(2)), requests.prompt()!!.code)
-        requests.accept(session) {}
+        assertEquals(PairCode.code(cert, "phone-1", "computer-1", PairCode.tokenHash(token), computerNonce, "%032x".format(2)), requests.prompt()!!.code)
+        var stored: String? = null
+        requests.accept(session) { _, t -> stored = t }
+        assertEquals("true", field(send(port, "POST", "/v1/pair/confirm", """{"session":"$session","token":"$token"}""").second, "ok"))
+        assertEquals(token, stored)
         assertEquals("accepted", field(send(port, "POST", "/v1/pair/wait", """{"session":"$session"}""").second, "state"))
     }
 
     @Test
-    fun `a refused request says why`() = withServer { port ->
+    fun `a refused request says no more than unavailable`() = withServer { port ->
         requests.setInFront(false)
-        val request = """{"computer_id":"c","computer_name":"Desk","token":"token-0123456789abcdef","commit":"${PairCode.commit(computerNonce)}"}"""
-        val (status, body) = send(port, "POST", "/v1/pair/request", request)
+        val (status, body) = send(port, "POST", "/v1/pair/request", requestBody)
         assertEquals(200, status)
         assertEquals("false", field(body, "ok"))
-        assertEquals("closed", field(body, "error"))
+        assertEquals("unavailable", field(body, "error"))
         assertEquals(400, send(port, "POST", "/v1/pair/request", """{"computer_id":"c"}""").first)
+    }
+
+    @Test
+    fun `pairing's long waits have their own few slots and never take a paired computer's`() = withServer { port ->
+        val session = field(send(port, "POST", "/v1/pair/request", requestBody).second, "session")!!
+        // A wait that loses a race with the probe below tries again, until both hold a slot
+        val waits = List(SessionServer.PAIR_SLOTS_PER_ADDRESS) {
+            thread { while (send(port, "POST", "/v1/pair/wait", """{"session":"$session"}""").first == 503) Thread.sleep(20) }
+        }
+        val deadline = System.currentTimeMillis() + 5_000
+        var full = 0
+        while (System.currentTimeMillis() < deadline) {
+            full = send(port, "POST", "/v1/pair/cancel", """{"session":"nope"}""").first
+            if (full == 503) break
+            Thread.sleep(50)
+        }
+        assertEquals(503, full, "a third pairing request from the same address waits its turn")
+        assertEquals(401, send(port, "GET", "/v1/ping").first, "the session port still answers everyone else")
+        requests.cancel(session)
+        waits.forEach { it.join(5_000) }
     }
 
     @Test

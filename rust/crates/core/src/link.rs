@@ -122,11 +122,10 @@ pub struct FoundPhone {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "why", content = "detail", rename_all = "snake_case")]
 pub enum PairRefused {
-    /// The app isn't in front on the phone.
-    Closed,
-    /// The phone is showing another computer's request.
-    Busy,
-    /// The phone turned down requests just now; it takes the next one after this many seconds.
+    /// The phone isn't taking requests now: its app isn't in front, another request is up or prompts are paused. It says no
+    /// more than that to a computer it doesn't know.
+    Unavailable,
+    /// This computer's requests wait this many seconds, after one ended without pairing.
     Wait(u32),
     /// The phone has Local only on.
     LocalOnly,
@@ -142,7 +141,7 @@ pub enum PairRefused {
 pub enum PairAnswer {
     /// Nobody has answered yet.
     Pending,
-    /// Accepted: the phone to save.
+    /// Accepted on the phone after Codes match here: the phone to save.
     Accepted { phone: PairedPhone },
     Declined,
     /// Nobody answered in time.
@@ -156,6 +155,9 @@ pub enum PairAnswer {
 pub trait NetworkPairing: Send + Sync {
     /// Six digits.
     fn code(&self) -> String;
+    /// Codes match, clicked here: sends the phone the token its request committed to. The phone pairs once its own Accept
+    /// is in too. Blocking.
+    fn confirm(&self) -> bool;
     /// Waits a while (up to about 15 s) for the person's answer on the phone. Blocking.
     fn wait(&self) -> PairAnswer;
     /// Takes the request back on the phone. Blocking.
@@ -169,6 +171,9 @@ pub struct UsbHello {
     pub name: String,
     /// The app's main screen is in front, where a pairing offer sent over adb lands.
     pub pairable: bool,
+    /// The certificate it answered with: pairing over the cable only saves this one.
+    #[serde(default)]
+    pub cert_sha256: String,
 }
 
 /// A presence hint still requires the existing pinned HTTPS readiness check.
@@ -213,6 +218,11 @@ pub trait Link: Send + Sync {
     }
     /// Opens a pairing offer as this computer.
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<std::sync::Arc<dyn PairingOffer>, String>;
+    /// An offer for one plugged-in phone only: reached through adb reverse alone, taken only by the phone hello said
+    /// (its id and certificate) and only from the tunnel.
+    fn pair_over_usb(&self, _computer_id: &str, _computer_name: &str, _hello: &UsbHello) -> Result<std::sync::Arc<dyn PairingOffer>, String> {
+        Err("Pairing over USB isn't available".into())
+    }
 
     /// How this phone can be reached right now, and why not USB (RouteResolver.resolve). Blocking.
     fn check(&self, _phone: &PairedPhone, _preference: RoutePreference) -> Resolution {

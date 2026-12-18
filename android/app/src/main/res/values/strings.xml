@@ -116,6 +116,9 @@
     <!-- A computer on the network asks to pair. %1$s is its name. The code under the message shows on the computer too -->
     <string name="pair_request_title">Pair with %1$s?</string>
     <string name="pair_request_message">Accept only if %1$s shows the same code.</string>
+    <string name="pair_request_again_title">Pair with %1$s again?</string>
+    <string name="pair_request_again_message">Accept only if %1$s shows the same code. This replaces its pairing from before.</string>
+    <string name="pair_request_finish">Now click Codes match on %1$s.</string>
     <string name="pair_request_accept">Accept</string>
     <string name="pair_request_decline">Decline</string>
     <!-- What a screen reader says for the code. %1$s is its digits with spaces between them -->

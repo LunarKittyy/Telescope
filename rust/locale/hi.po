@@ -866,6 +866,10 @@ msgstr "केबल और फ़ोन ऐप जांचें."
 msgid "Check the camera settings before taking another photo."
 msgstr ""
 
+#, python-brace-format
+msgid "Check the code on {phone}, then click Codes match."
+msgstr ""
+
 msgid "Checking"
 msgstr "जांच हो रही है"
 
@@ -1004,6 +1008,9 @@ msgid "Cloudy"
 msgstr ""
 
 msgid "Code"
+msgstr ""
+
+msgid "Codes match"
 msgstr ""
 
 msgid "Collapsed. Press Space or Enter to expand."
@@ -3729,10 +3736,6 @@ msgstr "स्क्रिप्ट देखने के लिए फ़ो�
 msgid "Open Telescope on {phone} and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable."
 msgstr "{phone} पर Telescope खोलें और ऐप को स्क्रीन पर रखें. फ़ोन को इस कंप्यूटर के समान नेटवर्क पर होना चाहिए, या USB केबल से जुड़ा होना चाहिए."
 
-#, python-brace-format
-msgid "Open Telescope on {phone}, then try again."
-msgstr ""
-
 msgid "Open Telescope when I sign in"
 msgstr "साइन इन करते समय Telescope खोलें"
 
@@ -6041,7 +6044,7 @@ msgid "Tap"
 msgstr "टैप"
 
 #, python-brace-format
-msgid "Tap Accept on {phone} if it shows this code."
+msgid "Tap Accept on {phone} to finish."
 msgstr ""
 
 msgid "Tap a point"
@@ -9072,16 +9075,16 @@ msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr ""
 
 #, python-brace-format
-msgid "{phone} is answering another request."
-msgstr ""
-
-#, python-brace-format
 msgid "{phone} is at {temp} °C"
 msgstr "{phone} का तापमान {temp}°C है"
 
 #, python-brace-format
 msgid "{phone} is streaming to {computer}"
 msgstr "{phone}, {computer} पर स्ट्रीम कर रहा है"
+
+#, python-brace-format
+msgid "{phone} isn't taking requests. Is Telescope open?"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} only accepts USB while Local only is on in the phone app. Plug it in with a cable, or turn Local only off on the phone."

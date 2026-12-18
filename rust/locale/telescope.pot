@@ -864,6 +864,10 @@ msgstr ""
 msgid "Check the camera settings before taking another photo."
 msgstr ""
 
+#, python-brace-format
+msgid "Check the code on {phone}, then click Codes match."
+msgstr ""
+
 msgid "Checking"
 msgstr ""
 
@@ -1002,6 +1006,9 @@ msgid "Cloudy"
 msgstr ""
 
 msgid "Code"
+msgstr ""
+
+msgid "Codes match"
 msgstr ""
 
 msgid "Collapsed. Press Space or Enter to expand."
@@ -3727,10 +3734,6 @@ msgstr ""
 msgid "Open Telescope on {phone} and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable."
 msgstr ""
 
-#, python-brace-format
-msgid "Open Telescope on {phone}, then try again."
-msgstr ""
-
 msgid "Open Telescope when I sign in"
 msgstr ""
 
@@ -6039,7 +6042,7 @@ msgid "Tap"
 msgstr ""
 
 #, python-brace-format
-msgid "Tap Accept on {phone} if it shows this code."
+msgid "Tap Accept on {phone} to finish."
 msgstr ""
 
 msgid "Tap a point"
@@ -9041,15 +9044,15 @@ msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr ""
 
 #, python-brace-format
-msgid "{phone} is answering another request."
-msgstr ""
-
-#, python-brace-format
 msgid "{phone} is at {temp} °C"
 msgstr ""
 
 #, python-brace-format
 msgid "{phone} is streaming to {computer}"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} isn't taking requests. Is Telescope open?"
 msgstr ""
 
 #, python-brace-format

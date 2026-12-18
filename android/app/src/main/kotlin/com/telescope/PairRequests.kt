@@ -8,10 +8,10 @@ object PairCode {
     // What the computer sends first: its nonce stays hidden until the phone has sent its own
     fun commit(nonce: String): String = sha256Hex("telescope-pair-commit-v1\n$nonce")
 
-    // Six digits from both nonces, the certificate the computer saw, both ids and the token. A machine in the middle shows
-    // the computer another certificate: its two sessions match by a one in a million chance
-    fun code(certSha256: String, phoneId: String, computerId: String, token: String, computerNonce: String, phoneNonce: String): String {
-        val digest = sha256("telescope-pair-code-v1\n$certSha256\n$phoneId\n$computerId\n${sha256Hex(token)}\n$computerNonce\n$phoneNonce")
+    // Six digits from both nonces, the certificate the computer saw, both ids and the token's hash. A machine in the middle
+    // shows the computer another certificate. Its two halves match by a one in a million chance
+    fun code(certSha256: String, phoneId: String, computerId: String, tokenSha256: String, computerNonce: String, phoneNonce: String): String {
+        val digest = sha256("telescope-pair-code-v1\n$certSha256\n$phoneId\n$computerId\n$tokenSha256\n$computerNonce\n$phoneNonce")
         var value = 0UL
         for (i in 0 until 8) value = (value shl 8) or digest[i].toUByte().toULong()
         return (value % 1_000_000UL).toString().padStart(6, '0')
@@ -20,19 +20,27 @@ object PairCode {
     // "123 456": two halves are easier to compare at a glance
     fun shown(code: String): String = if (code.length == 6) "${code.substring(0, 3)} ${code.substring(3)}" else code
 
-    fun isNonce(value: String): Boolean = value.length == 32 && value.all { it in '0'..'9' || it in 'a'..'f' }
+    fun isNonce(value: String): Boolean = value.length == 32 && isHex(value)
+
+    fun isHash(value: String): Boolean = value.length == 64 && isHex(value)
+
+    fun tokenHash(token: String): String = sha256Hex(token)
+
+    private fun isHex(value: String) = value.all { it in '0'..'9' || it in 'a'..'f' }
 
     private fun sha256(text: String): ByteArray = MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
 
-    private fun sha256Hex(text: String): String = sha256(text).joinToString("") { "%02x".format(it) }
+    internal fun sha256Hex(text: String): String = sha256(text).joinToString("") { "%02x".format(it) }
 }
 
 private val secureRandom = SecureRandom()
 
 private fun randomHex(): String = ByteArray(16).also { secureRandom.nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
-// Pair requests from computers on the network, one at a time and only while the app is in front. Every request that ends
-// without Accept makes the next one wait (longer after a few in a row): nothing can fill the screen with prompts.
+// Pair requests from computers on the network, one at a time and only while the app is in front. A computer is paired once
+// the person tapped Accept here and the computer's own Codes match sent the token the request committed to.
+// Every request from an address that ends without pairing makes that address wait. Prompts the person saw and turned down
+// three times in a row pause everyone for a while. A requester that never got a prompt up can only hold up itself.
 class PairRequests(private val clock: () -> Long, private val random: () -> String = ::randomHex) {
     enum class Outcome(val wire: String) {
         Pending("pending"), Accepted("accepted"), Declined("declined"), Expired("expired"), Cancelled("cancelled"), Failed("failed"), Unknown("unknown")
@@ -40,15 +48,22 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
 
     sealed interface Opened {
         data class Ok(val session: String, val nonce: String) : Opened
-        // error: "closed" (app not in front), "busy" (another request is up) or "wait" (seconds until the next is taken)
+        // error: "unavailable" (the app isn't in front, another request is up or prompts are paused) or "wait" (this
+        // requester's own pause, in seconds)
         data class Refused(val error: String, val seconds: Int = 0) : Opened
     }
 
     // What the person is asked: pair with this computer, which shows this code
-    data class Prompt(val session: String, val computerName: String, val code: String)
+    data class Prompt(val session: String, val computerId: String, val computerName: String, val code: String) {
+        // Accept would replace the pairing of a computer this phone has already, which the prompt has to say
+        fun replaces(paired: PairedComputerList): Boolean = paired.computers.any { it.id == computerId }
+    }
 
-    // What Accept stores
-    data class NewComputer(val id: String, val name: String, val token: String, val addresses: List<String>)
+    // The computer a request names. Its token only arrives with the computer's Codes match
+    data class NewComputer(val id: String, val name: String, val tokenSha256: String, val addresses: List<String>)
+
+    // What Accept did: paired now, or paired once the computer's Codes match arrives
+    enum class Answer { Paired, WaitingForComputer, Gone }
 
     private class Request(
         val session: String,
@@ -56,62 +71,97 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
         val commit: String,
         val nonce: String,
         val openedAt: Long,
+        val from: String,
     ) {
         var code: String? = null
+        var accepted = false
+        var token: String? = null
+        var store: ((NewComputer, String) -> Unit)? = null
+    }
+
+    private class Strikes {
+        var count = 0
+        var lastAt = Long.MIN_VALUE / 2
+        var until = Long.MIN_VALUE / 2
     }
 
     private val lock = Object()
     private var current: Request? = null
     private val finished = LinkedHashMap<String, Outcome>()
-    private var strikes = 0
-    private var lastStrikeAt = Long.MIN_VALUE / 2
-    private var quietUntil = Long.MIN_VALUE / 2
+    private val requesters = LinkedHashMap<String, Strikes>()
+    private val turnedDown = Strikes()
     private var front = false
 
     // Called when the prompt to show changes (one comes up, or it ends)
     @Volatile var listener: (() -> Unit)? = null
 
     // Requests are only taken while the app is in front
-    fun setInFront(inFront: Boolean) = synchronized(lock) { front = inFront }
+    fun setInFront(inFront: Boolean) = change {
+        front = inFront
+        if (!inFront) current?.let { end(it, Outcome.Cancelled) }
+    }
 
     val inFront: Boolean get() = synchronized(lock) { front }
 
-    // The app left the screen: a request still up is cancelled
-    fun leftScreen() = change { current?.let { end(it, Outcome.Cancelled) } }
+    // The app left the screen: requests stop and one still up is cancelled, in one step
+    fun leave() = setInFront(false)
 
-    fun open(computer: NewComputer, commit: String): Opened = change {
+    fun open(computer: NewComputer, commit: String, from: String): Opened = change {
         expire()
         val now = clock()
+        val mine = requesters[from]
         when {
-            !front -> Opened.Refused("closed")
-            current != null -> Opened.Refused("busy")
-            now < quietUntil -> Opened.Refused("wait", ((quietUntil - now + 999) / 1000).toInt())
-            else -> Request(random(), computer, commit, random(), now).also { current = it }.let { Opened.Ok(it.session, it.nonce) }
+            mine != null && now < mine.until -> Opened.Refused("wait", ((mine.until - now + 999) / 1000).toInt())
+            !front || current != null || now < turnedDown.until -> Opened.Refused("unavailable")
+            else -> Request(random(), computer, commit, random(), now, from).also { current = it }.let { Opened.Ok(it.session, it.nonce) }
         }
     }
 
-    // The computer's nonce, which has to match what it committed to; only then does the code exist and the prompt show.
-    // A wrong one ends the request.
+    // The computer's nonce, which has to match what it committed to. Only then does the code exist and the prompt show.
+    // A wrong one ends the request
     fun reveal(session: String, computerNonce: String, certSha256: String, phoneId: String): Boolean = change {
         expire()
         val r = current?.takeIf { it.session == session && it.code == null } ?: return@change false
-        if (!PairCode.isNonce(computerNonce) || !MessageDigest.isEqual(PairCode.commit(computerNonce).toByteArray(), r.commit.toByteArray())) {
+        if (!front) {
+            end(r, Outcome.Cancelled)
+            return@change false
+        }
+        if (!PairCode.isNonce(computerNonce) || !same(PairCode.commit(computerNonce), r.commit)) {
             end(r, Outcome.Failed)
             return@change false
         }
-        r.code = PairCode.code(certSha256, phoneId, r.computer.id, r.computer.token, computerNonce, r.nonce)
+        r.code = PairCode.code(certSha256, phoneId, r.computer.id, r.computer.tokenSha256, computerNonce, r.nonce)
         true
     }
 
     fun prompt(): Prompt? = synchronized(lock) {
-        current?.let { r -> r.code?.let { Prompt(r.session, r.computer.name, it) } }
+        current?.takeIf { !it.accepted }?.let { r -> r.code?.let { Prompt(r.session, r.computer.id, r.computer.name, it) } }
     }
 
-    // Accept: store runs first; the computer hears "accepted" only once the phone holds its token
-    fun accept(session: String, store: (NewComputer) -> Unit): Boolean = change {
-        val r = current?.takeIf { it.session == session && it.code != null } ?: return@change false
-        store(r.computer)
-        end(r, Outcome.Accepted)
+    // Accept on the phone. store runs once the computer's token is in too, before the computer hears "accepted"
+    fun accept(session: String, store: (NewComputer, String) -> Unit): Answer = change {
+        expire()
+        val r = current?.takeIf { it.session == session && it.code != null && !it.accepted } ?: return@change Answer.Gone
+        if (!front) return@change Answer.Gone
+        r.accepted = true
+        r.store = store
+        if (finish(r)) Answer.Paired else Answer.WaitingForComputer
+    }
+
+    // The computer's Codes match, with the token its request committed to
+    fun confirm(session: String, token: String): Boolean = change {
+        expire()
+        val r = current?.takeIf { it.session == session && it.code != null && it.token == null } ?: return@change false
+        if (!same(PairCode.tokenHash(token), r.computer.tokenSha256)) {
+            end(r, Outcome.Failed)
+            return@change false
+        }
+        if (!front) {
+            end(r, Outcome.Cancelled)
+            return@change false
+        }
+        r.token = token
+        finish(r)
         true
     }
 
@@ -120,7 +170,7 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
     // The computer gave up (its Cancel)
     fun cancel(session: String) = change { current?.takeIf { it.session == session }?.let { end(it, Outcome.Cancelled) } }
 
-    // Ends a request nobody answered in time; the main screen calls it every second
+    // Ends a request nobody answered in time. The main screen calls it every second
     fun tick() = change { expire() }
 
     // How the request stands, waiting up to waitMs for it to be answered
@@ -158,7 +208,15 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
         return result
     }
 
-    private fun promptKey(): String? = current?.takeIf { it.code != null }?.session
+    private fun promptKey(): String? = current?.takeIf { it.code != null && !it.accepted }?.session
+
+    private fun finish(r: Request): Boolean {
+        val token = r.token ?: return false
+        if (!r.accepted) return false
+        r.store?.invoke(r.computer, token)
+        end(r, Outcome.Accepted)
+        return true
+    }
 
     // True when it ended one
     private fun expire(): Boolean {
@@ -177,18 +235,30 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
         while (finished.size > REMEMBERED) finished.remove(finished.keys.first())
         val now = clock()
         if (outcome == Outcome.Accepted) {
-            strikes = 0
+            requesters.remove(r.from)
+            turnedDown.count = 0
         } else {
-            if (now - lastStrikeAt > QUIET_RESET_MS) strikes = 0
-            strikes++
-            lastStrikeAt = now
-            quietUntil = now + if (strikes >= STRIKES_FOR_LONG_WAIT) LONG_WAIT_MS else SHORT_WAIT_MS
+            val mine = requesters.getOrPut(r.from) { Strikes() }
+            while (requesters.size > REQUESTERS) requesters.remove(requesters.keys.first())
+            strike(mine, now, SHORT_WAIT_MS)
+            // Only a prompt the person saw counts for everyone
+            if (r.code != null) strike(turnedDown, now, 0)
         }
         lock.notifyAll()
     }
 
+    private fun strike(s: Strikes, now: Long, shortWait: Long) {
+        if (now - s.lastAt > QUIET_RESET_MS) s.count = 0
+        s.count++
+        s.lastAt = now
+        val wait = if (s.count >= STRIKES_FOR_LONG_WAIT) LONG_WAIT_MS else shortWait
+        if (wait > 0) s.until = now + wait
+    }
+
+    private fun same(a: String, b: String) = MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
+
     companion object {
-        const val REVEAL_MS = 10_000L
+        const val REVEAL_MS = 5_000L
         const val ANSWER_MS = 60_000L
         const val SHORT_WAIT_MS = 10_000L
         const val LONG_WAIT_MS = 120_000L
@@ -198,6 +268,8 @@ class PairRequests(private val clock: () -> Long, private val random: () -> Stri
         const val LONGEST_WAIT_MS = 15_000L
         private const val WAKE_MS = 1_000L
         private const val REMEMBERED = 16
+        // Addresses whose pause is remembered. The oldest goes first
+        private const val REQUESTERS = 64
     }
 }
 

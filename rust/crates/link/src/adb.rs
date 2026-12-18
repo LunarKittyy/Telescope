@@ -338,16 +338,22 @@ impl Adb {
         }
     }
 
-    /// (serial, state, model) for each phone on a cable (or an emulator) in `adb devices -l`: wireless debugging shows as
-    /// `host:port` or an mDNS name (Windows adb prints no `usb:` field, so the serial is what tells). model is what adb names it, or "".
+    /// (serial, state, model) for each phone on a cable (or an emulator) in `adb devices -l`. Where adb names each cable's
+    /// `usb:` port (Linux and macOS), a phone without one isn't on a cable. Windows adb names none, so there wireless
+    /// debugging is told by its serial: `host:port` or an mDNS name. model is what adb names it, or "".
     fn cable_devices(&self) -> Vec<(String, String, String)> {
         let (rc, out, _) = self.run(None, &["devices", "-l"], RUN_TIMEOUT);
         if rc != 0 {
             return Vec::new();
         }
+        let ports_named = out.lines().skip(1).any(|line| line.split_whitespace().any(|p| p.starts_with("usb:")));
         out.lines().skip(1).filter_map(|line| {
             let parts: Vec<&str> = line.split_whitespace().collect();
             if parts.len() < 2 || is_wireless_serial(parts[0]) {
+                return None;
+            }
+            let on_cable = parts[2..].iter().any(|p| p.starts_with("usb:"));
+            if ports_named && !on_cable && !parts[0].starts_with("emulator-") {
                 return None;
             }
             let model = parts[2..].iter().find_map(|p| p.strip_prefix("model:")).unwrap_or("");
@@ -644,11 +650,20 @@ mod tests {
             192.168.1.9:5555       device product:p model:Pixel_7 transport_id:2\n\
             adb-ABC123-xyz._adb-tls-connect._tcp device product:p model:Pixel_7 transport_id:3\n\
             [fe80::1]:5555         device product:p model:Pixel_7 transport_id:4\n\
-            win-cable              device product:p model:Pixel_7 transport_id:5\n";
+            renamed-wireless       device product:p model:Pixel_7 transport_id:5\n";
         let (adb, _) = fake((0, output.into(), String::new()));
-        assert_eq!(adb.devices(), ["cable-1", "win-cable"]);
-        assert_eq!(adb.device_states().len(), 2);
-        assert_eq!(adb.device_models().len(), 2);
+        assert_eq!(adb.devices(), ["cable-1"], "where adb names cables, one without a usb: port isn't on one");
+        assert_eq!(adb.device_states().len(), 1);
+        assert_eq!(adb.device_models().len(), 1);
+    }
+
+    #[test]
+    fn windows_adb_names_no_cables_so_the_serial_tells() {
+        let output = "List of devices attached\n\
+            win-cable              device product:p model:Pixel_7 transport_id:1\n\
+            192.168.1.9:5555       device product:p model:Pixel_7 transport_id:2\n";
+        let (adb, _) = fake((0, output.into(), String::new()));
+        assert_eq!(adb.devices(), ["win-cable"]);
     }
 
     #[test]

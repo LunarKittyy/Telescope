@@ -115,9 +115,10 @@ class MainActivity : LookActivity() {
         scanLauncher.launch(opts)
     }
 
-    // Registered at runtime; gated on DUMP permission (adb-only, not other apps).
+    // Registered at runtime; gated on DUMP permission (adb-only, not other apps). Only taken with the main screen in front.
     private val pairReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (!NetworkPairing.requests.inFront) return
             // Base64-encoded to survive adb shell command-line parsing.
             intent.getStringExtra(EXTRA_PAIR_PAYLOAD)?.let {
                 runCatching { String(android.util.Base64.decode(it, android.util.Base64.DEFAULT)) }
@@ -286,8 +287,6 @@ class MainActivity : LookActivity() {
         unbind()
         unregisterReceiver(pairReceiver)
         NetworkPairing.requests.listener = null
-        // A request is only answered with the app on screen; turning the phone round keeps it
-        if (!isChangingConfigurations) NetworkPairing.requests.leftScreen()
         closePairDialog()
         SessionEndpoint.portBusyListener = null
         SessionEndpoint.screenStopped()
@@ -295,7 +294,8 @@ class MainActivity : LookActivity() {
     }
 
     override fun onPause() {
-        NetworkPairing.requests.setInFront(false)
+        // A request is only answered with the app in front. Turning the phone round keeps it
+        if (!isChangingConfigurations) NetworkPairing.requests.leave()
         super.onPause()
     }
 
@@ -323,15 +323,33 @@ class MainActivity : LookActivity() {
             setPadding(0, (8 * d).toInt(), 0, (4 * d).toInt())
             contentDescription = getString(R.string.pair_request_code_description, prompt.code.toCharArray().joinToString(" "))
         }
+        // A computer this phone has already: Accept replaces its pairing, which the prompt says
+        val again = prompt.replaces(PairedComputers.list(this))
         pairDialogSession = prompt.session
-        pairDialog = lookDialog()
-            .setTitle(getString(R.string.pair_request_title, name))
-            .setMessage(getString(R.string.pair_request_message, name))
+        val dialog = lookDialog()
+            .setTitle(getString(if (again) R.string.pair_request_again_title else R.string.pair_request_title, name))
+            .setMessage(getString(if (again) R.string.pair_request_again_message else R.string.pair_request_message, name))
             .setView(code)
             .setNegativeButton(R.string.pair_request_decline) { _, _ -> NetworkPairing.requests.decline(prompt.session) }
             .setPositiveButton(R.string.pair_request_accept) { _, _ -> acceptPairRequest(prompt.session, name) }
             .setOnCancelListener { NetworkPairing.requests.decline(prompt.session) }
             .showLook()
+        guardFromOverlays(dialog)
+        pairDialog = dialog
+    }
+
+    // Another app's overlay could cover the code and leave Accept to be tapped: overlays are hidden where Android allows it,
+    // and a tap that went through one (fully or partly) doesn't count
+    private fun guardFromOverlays(dialog: androidx.appcompat.app.AlertDialog) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dialog.window?.setHideOverlayWindows(true)
+        val obscured = android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) android.view.MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED else 0
+        for (which in listOf(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE, androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE)) {
+            dialog.getButton(which)?.apply {
+                filterTouchesWhenObscured = true
+                setOnTouchListener { _, event -> event.flags and obscured != 0 }
+            }
+        }
     }
 
     private fun closePairDialog() {
@@ -340,17 +358,22 @@ class MainActivity : LookActivity() {
         pairDialog = null
     }
 
+    // Paired once the computer's Codes match is in too, which can come after Accept
     private fun acceptPairRequest(session: String, name: String) {
-        val accepted = NetworkPairing.requests.accept(session) { computer ->
-            PairedComputers.add(this, PairedComputer(
+        val app = applicationContext
+        val answer = NetworkPairing.requests.accept(session) { computer, token ->
+            PairedComputers.add(app, PairedComputer(
                 id = computer.id,
                 name = name,
-                token = computer.token,
+                token = token,
                 pairedAtMs = System.currentTimeMillis(),
                 addresses = mergeComputerAddresses(computer.addresses, emptyList()),
             ))
+            runOnUiThread { Toast.makeText(app, app.getString(R.string.paired_with, name), Toast.LENGTH_LONG).show() }
         }
-        if (accepted) Toast.makeText(this, getString(R.string.paired_with, name), Toast.LENGTH_LONG).show()
+        if (answer == PairRequests.Answer.WaitingForComputer) {
+            Toast.makeText(this, getString(R.string.pair_request_finish, name), Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun handleQrScan(data: String) {

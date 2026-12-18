@@ -865,6 +865,10 @@ msgstr "Kiểm tra cáp và ứng dụng điện thoại."
 msgid "Check the camera settings before taking another photo."
 msgstr ""
 
+#, python-brace-format
+msgid "Check the code on {phone}, then click Codes match."
+msgstr ""
+
 msgid "Checking"
 msgstr "Đang kiểm tra"
 
@@ -1003,6 +1007,9 @@ msgid "Cloudy"
 msgstr ""
 
 msgid "Code"
+msgstr ""
+
+msgid "Codes match"
 msgstr ""
 
 msgid "Collapsed. Press Space or Enter to expand."
@@ -3720,10 +3727,6 @@ msgstr "Mở Telescope trên điện thoại để xem kịch bản."
 msgid "Open Telescope on {phone} and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable."
 msgstr "Hãy mở Telescope trên {phone} và giữ ứng dụng trên màn hình. Điện thoại cần kết nối cùng mạng với máy tính này, hoặc được cắm bằng cáp USB."
 
-#, python-brace-format
-msgid "Open Telescope on {phone}, then try again."
-msgstr ""
-
 msgid "Open Telescope when I sign in"
 msgstr "Mở Telescope khi tôi đăng nhập"
 
@@ -6025,7 +6028,7 @@ msgid "Tap"
 msgstr "Chạm"
 
 #, python-brace-format
-msgid "Tap Accept on {phone} if it shows this code."
+msgid "Tap Accept on {phone} to finish."
 msgstr ""
 
 msgid "Tap a point"
@@ -9049,16 +9052,16 @@ msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr ""
 
 #, python-brace-format
-msgid "{phone} is answering another request."
-msgstr ""
-
-#, python-brace-format
 msgid "{phone} is at {temp} °C"
 msgstr "{phone} đang ở mức {temp} °C"
 
 #, python-brace-format
 msgid "{phone} is streaming to {computer}"
 msgstr "{phone} đang truyền phát tới {computer}"
+
+#, python-brace-format
+msgid "{phone} isn't taking requests. Is Telescope open?"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} only accepts USB while Local only is on in the phone app. Plug it in with a cable, or turn Local only off on the phone."

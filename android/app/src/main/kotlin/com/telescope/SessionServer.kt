@@ -17,6 +17,8 @@ class SessionServer(
     private val appBuild: Int = BuildConfig.VERSION_CODE,
     private val requestDeadlineMs: Int = HttpWire.REQUEST_DEADLINE_MS,
     private val pending: PendingLimiter = PendingLimiter(),
+    // Pairing over the network has its own few slots: its long waits never take the ones paired computers use
+    private val pairPending: PendingLimiter = PendingLimiter(PAIR_SLOTS, PAIR_SLOTS_PER_ADDRESS),
     // TLS in the app (PhoneTls); plain sockets only in tests.
     private val socketFactory: javax.net.ServerSocketFactory = javax.net.ServerSocketFactory.getDefault(),
     // Read per request, so flipping Local only takes effect without rebinding.
@@ -68,7 +70,9 @@ class SessionServer(
                         continue
                     }
                     thread(name = "session-client", isDaemon = true) {
-                        try { handle(socket) } finally { pending.release(address) }
+                        val held = AtomicBoolean(true)
+                        val release = { if (held.getAndSet(false)) pending.release(address) }
+                        try { handle(socket, release) } finally { release() }
                     }
                 } catch (e: Exception) {
                     if (!running.get()) break
@@ -92,7 +96,7 @@ class SessionServer(
         try { serverSocket?.close() } catch (_: Exception) {}
     }
 
-    private fun handle(socket: Socket) {
+    private fun handle(socket: Socket, releaseSlot: () -> Unit) {
         try {
             val request = HttpWire.readRequest(socket, requestDeadlineMs) ?: return  // already responded/closed
             val out = socket.getOutputStream()
@@ -125,21 +129,22 @@ class SessionServer(
                         Hello.serializer(), Hello(PROTOCOL_VERSION, snap.phoneId, snap.phoneName, appVersion, appBuild, presence = 1, pairable = front)))
                 }
 
-                Route.PairRequest, Route.PairReveal, Route.PairWait, Route.PairCancel -> {
+                Route.PairRequest, Route.PairReveal, Route.PairConfirm, Route.PairWait, Route.PairCancel -> {
                     val requests = pairing
                     if (requests == null) {
                         HttpWire.sendError(out, 404, "Not Found"); return
                     }
-                    if (!HttpWire.isJsonBody(request)) {
-                        HttpWire.sendError(out, 400, "Bad Request"); return
+                    // Moves from the shared slots to pairing's own for the rest, the long wait included
+                    releaseSlot()
+                    val address = socket.inetAddress?.hostAddress.orEmpty()
+                    if (!pairPending.tryAcquire(address)) {
+                        HttpWire.sendError(out, 503, "Service Unavailable"); return
                     }
-                    val body = HttpWire.readBody(socket, request) ?: return  // already responded
-                    val params = HttpWire.parseJsonParams(body)
-                    val answer = params?.let { pairAnswer(requests, route, it, socket.inetAddress?.hostAddress) }
-                    if (answer == null) {
-                        HttpWire.sendError(out, 400, "Bad Request"); return
+                    try {
+                        answerPair(socket, out, request, requests, route)
+                    } finally {
+                        pairPending.release(address)
                     }
-                    HttpWire.sendJson(out, Json.encodeToString(PairAnswer.serializer(), answer))
                 }
 
                 Route.Ping -> {
@@ -213,6 +218,19 @@ class SessionServer(
         HttpWire.sendError(out, 426, "Upgrade Required")
     }
 
+    private fun answerPair(socket: Socket, out: java.io.OutputStream, request: HttpWire.Request, requests: PairRequests, route: Route) {
+        if (!HttpWire.isJsonBody(request)) {
+            HttpWire.sendError(out, 400, "Bad Request"); return
+        }
+        val body = HttpWire.readBody(socket, request) ?: return  // already responded
+        val params = HttpWire.parseJsonParams(body)
+        val answer = params?.let { pairAnswer(requests, route, it, socket.inetAddress?.hostAddress) }
+        if (answer == null) {
+            HttpWire.sendError(out, 400, "Bad Request"); return
+        }
+        HttpWire.sendJson(out, Json.encodeToString(PairAnswer.serializer(), answer))
+    }
+
     // One step of pairing over the network; null for a request that doesn't make sense (a 400)
     private fun pairAnswer(requests: PairRequests, route: Route, params: Map<String, String>, from: String?): PairAnswer? {
         val session = params["session"].orEmpty()
@@ -221,7 +239,7 @@ class SessionServer(
                 val computer = newComputer(params, from) ?: return null
                 val commit = params["commit"].orEmpty()
                 if (commit.length != 64 || !commit.all { it in '0'..'9' || it in 'a'..'f' }) return null
-                when (val opened = requests.open(computer, commit)) {
+                when (val opened = requests.open(computer, commit, from.orEmpty())) {
                     is PairRequests.Opened.Ok -> PairAnswer(ok = true, session = opened.session, nonce = opened.nonce)
                     is PairRequests.Opened.Refused -> PairAnswer(ok = false, error = opened.error, seconds = opened.seconds.takeIf { it > 0 })
                 }
@@ -231,13 +249,18 @@ class SessionServer(
                 if (requests.reveal(session, nonce, certSha256(), commands.snapshot().phoneId)) PairAnswer(ok = true)
                 else PairAnswer(ok = false, error = "failed")
             }
+            Route.PairConfirm -> {
+                val token = params["token"].orEmpty()
+                if (token.length !in MIN_TOKEN..MAX_TOKEN) return null
+                if (requests.confirm(session, token)) PairAnswer(ok = true) else PairAnswer(ok = false, error = "failed")
+            }
             Route.PairWait -> PairAnswer(ok = true, state = requests.await(session, PairRequests.LONGEST_WAIT_MS).wire)
             Route.PairCancel -> { requests.cancel(session); PairAnswer(ok = true) }
             else -> null
         }
     }
 
-    enum class Route { Hello, Ping, Session, Unpair, PairRequest, PairReveal, PairWait, PairCancel, NotFound, MethodNotAllowed }
+    enum class Route { Hello, Ping, Session, Unpair, PairRequest, PairReveal, PairConfirm, PairWait, PairCancel, NotFound, MethodNotAllowed }
 
     companion object {
         const val DEFAULT_PORT = 7480
@@ -277,18 +300,21 @@ class SessionServer(
         private const val MAX_TOKEN = 128
         private const val MIN_TOKEN = 16
         private const val MAX_ADDRESSES = 4
+        // A computer pairing holds two at most: its wait, and a cancel or confirm next to it
+        const val PAIR_SLOTS = 4
+        const val PAIR_SLOTS_PER_ADDRESS = 2
 
         // The computer a pair request names, or null when a field is missing or out of bounds. The address it came from
         // goes first: it reaches this phone by construction.
         internal fun newComputer(params: Map<String, String>, from: String?): PairRequests.NewComputer? {
             val id = params["computer_id"].orEmpty().trim()
             val name = params["computer_name"].orEmpty().trim()
-            val token = params["token"].orEmpty()
-            if (id.isEmpty() || id.length > MAX_FIELD || name.length > MAX_FIELD || token.length !in MIN_TOKEN..MAX_TOKEN) return null
+            val tokenSha256 = params["token_sha256"].orEmpty()
+            if (id.isEmpty() || id.length > MAX_FIELD || name.length > MAX_FIELD || !PairCode.isHash(tokenSha256)) return null
             val listed = params["addresses"].orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
             if (listed.size > MAX_ADDRESSES || listed.any { !isValidIpv4(it) }) return null
             val addresses = (listOfNotNull(from?.takeIf { isValidIpv4(it) && !it.startsWith("127.") }) + listed).distinct().take(MAX_ADDRESSES)
-            return PairRequests.NewComputer(id, name, token, addresses)
+            return PairRequests.NewComputer(id, name, tokenSha256, addresses)
         }
 
         fun route(method: String, path: String): Route = when (path) {
@@ -298,6 +324,7 @@ class SessionServer(
             "/v1/unpair" -> if (method == "POST") Route.Unpair else Route.MethodNotAllowed
             "/v1/pair/request" -> if (method == "POST") Route.PairRequest else Route.MethodNotAllowed
             "/v1/pair/reveal" -> if (method == "POST") Route.PairReveal else Route.MethodNotAllowed
+            "/v1/pair/confirm" -> if (method == "POST") Route.PairConfirm else Route.MethodNotAllowed
             "/v1/pair/wait" -> if (method == "POST") Route.PairWait else Route.MethodNotAllowed
             "/v1/pair/cancel" -> if (method == "POST") Route.PairCancel else Route.MethodNotAllowed
             else -> Route.NotFound

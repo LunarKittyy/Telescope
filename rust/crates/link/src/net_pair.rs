@@ -1,10 +1,11 @@
-//! Pairing over the network: Add on a phone found by its announcement sends it a request, both screens show a six-digit code
-//! and the person accepts on the phone. The phone's PairRequests.kt is the other half.
+//! Pairing over the network: Add on a phone found by its announcement sends it a request and both screens show a six-digit
+//! code. The person clicks Codes match here and taps Accept on the phone. The phone's PairRequests.kt is the other half.
 //!
 //! The code works like Bluetooth's numeric comparison. This computer commits to its nonce, the phone answers with its own, then
-//! this computer reveals its nonce. The code covers both nonces, the token and the certificate this computer saw. A machine in
-//! the middle has to show this computer another certificate. Neither side's nonce can be picked after seeing the other's: its
-//! two halves show the same code by a one in a million chance. Every try needs the person to look at a prompt.
+//! this computer reveals its nonce. The code covers both nonces, the token's hash and the certificate this computer saw. A
+//! machine in the middle has to show this computer another certificate. Neither side's nonce can be picked after seeing the
+//! other's. Its two halves show the same code by a one in a million chance. The token itself only goes out with Codes match,
+//! to the certificate the code covers. Nothing is saved on either side until both people confirmed.
 
 use crate::https::{self, Error, PhoneAuth, Request};
 use crate::util;
@@ -28,9 +29,8 @@ pub fn commit(nonce: &str) -> String {
 }
 
 /// The six digits both screens show.
-pub fn code(cert_sha256: &str, phone_id: &str, computer_id: &str, token: &str, computer_nonce: &str, phone_nonce: &str) -> String {
-    let text = format!("telescope-pair-code-v1\n{cert_sha256}\n{phone_id}\n{computer_id}\n{}\n{computer_nonce}\n{phone_nonce}",
-                       util::sha256_hex(token.as_bytes()));
+pub fn code(cert_sha256: &str, phone_id: &str, computer_id: &str, token_sha256: &str, computer_nonce: &str, phone_nonce: &str) -> String {
+    let text = format!("telescope-pair-code-v1\n{cert_sha256}\n{phone_id}\n{computer_id}\n{token_sha256}\n{computer_nonce}\n{phone_nonce}");
     let digest = ring::digest::digest(&ring::digest::SHA256, text.as_bytes());
     let first: [u8; 8] = digest.as_ref()[..8].try_into().expect("a SHA-256 has 32 bytes");
     format!("{:06}", u64::from_be_bytes(first) % 1_000_000)
@@ -86,6 +86,11 @@ impl NetworkPairing for Asked {
         self.code.clone()
     }
 
+    fn confirm(&self) -> bool {
+        let sent = self.wire.post("/v1/pair/confirm", &json!({"session": self.session, "token": self.phone.token}), STEP_TIMEOUT);
+        sent.is_ok_and(|answer| answer["ok"].as_bool() == Some(true))
+    }
+
     fn wait(&self) -> PairAnswer {
         match self.wire.post("/v1/pair/wait", &json!({"session": self.session}), WAIT_TIMEOUT) {
             Ok(answer) => match answer["state"].as_str().unwrap_or_default() {
@@ -131,13 +136,14 @@ pub fn ask_over(wire: Box<dyn PairWire>, phone: &FoundPhone, computer_id: &str, 
     let token = util::token_urlsafe(32);
     let ours = util::random_hex(16);
     let listed: Vec<&str> = addresses.iter().map(String::as_str).filter(|a| crate::net::valid_ipv4(a)).take(4).collect();
-    let request = json!({"computer_id": computer_id, "computer_name": computer_name, "token": token,
+    // Only the token's hash goes now: the token itself waits for Codes match
+    let token_sha256 = util::sha256_hex(token.as_bytes());
+    let request = json!({"computer_id": computer_id, "computer_name": computer_name, "token_sha256": token_sha256,
                          "addresses": listed.join(","), "commit": commit(&ours)});
     let opened = wire.post("/v1/pair/request", &request, STEP_TIMEOUT).map_err(|e| refused_by(&e))?;
     if opened["ok"].as_bool() != Some(true) {
         return Err(match opened["error"].as_str().unwrap_or_default() {
-            "closed" => PairRefused::Closed,
-            "busy" => PairRefused::Busy,
+            "unavailable" => PairRefused::Unavailable,
             "wait" => PairRefused::Wait(opened["seconds"].as_u64().unwrap_or(10).clamp(1, 600) as u32),
             _ => PairRefused::Unreachable,
         });
@@ -152,7 +158,7 @@ pub fn ask_over(wire: Box<dyn PairWire>, phone: &FoundPhone, computer_id: &str, 
     if revealed["ok"].as_bool() != Some(true) {
         return Err(PairRefused::Unreachable);
     }
-    let code = code(&cert, &phone.id, computer_id, &token, &ours, &theirs);
+    let code = code(&cert, &phone.id, computer_id, &token_sha256, &ours, &theirs);
     let phone = PairedPhone { id: phone.id.clone(), name: if name.is_empty() { phone.name.clone() } else { name }, token,
                               ips: vec![phone.address.clone()], active_ip: Some(phone.address.clone()), cert_sha256: cert };
     Ok(Asked { wire, session, code, phone })
@@ -163,8 +169,8 @@ pub fn ask_over(wire: Box<dyn PairWire>, phone: &FoundPhone, computer_id: &str, 
 pub enum Step {
     /// The request is on its way.
     Asking,
-    /// The phone took it: the code shows on both screens until the person answers there.
-    Showing { code: String, since: f64 },
+    /// The phone took it: the code shows on both screens until the person answers on both. confirmed: Codes match was clicked here.
+    Showing { code: String, since: f64, confirmed: bool },
     Paired,
     Refused(PairRefused),
     Ended(PairAnswer),
@@ -180,12 +186,14 @@ pub struct Flow {
     pub step: Step,
 }
 
-/// What the dialog shows for a step: the code (or ""), a status line, its kind ("", "ok", "warn", "err") and whether Try again is offered.
+/// What the dialog shows for a step: the code (or ""), a status line, its kind ("", "ok", "warn", "err"), whether Codes match
+/// is offered and whether Try again is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct View {
     pub code: String,
     pub status: String,
     pub kind: &'static str,
+    pub confirm: bool,
     pub retry: bool,
 }
 
@@ -201,7 +209,7 @@ impl Flow {
         }
         match result {
             Ok(code) => {
-                self.step = Step::Showing { code, since: now };
+                self.step = Step::Showing { code, since: now, confirmed: false };
                 true
             }
             Err(why) => {
@@ -211,15 +219,29 @@ impl Flow {
         }
     }
 
-    /// An answer from the phone; the phone to save when it was Accept. Pending changes nothing, unless the wait has run out.
+    /// Codes match was clicked for this try: true when the token should go out now.
+    pub fn confirmed(&mut self, try_id: u64) -> bool {
+        match &mut self.step {
+            Step::Showing { confirmed, .. } if try_id == self.try_id && !*confirmed => {
+                *confirmed = true;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// An answer from the phone; the phone to save when it was Accept after Codes match here. Pending changes nothing,
+    /// unless the wait has run out.
     pub fn answered(&mut self, try_id: u64, answer: PairAnswer, now: f64) -> Option<PairedPhone> {
-        let Step::Showing { since, .. } = self.step else { return None };
+        let Step::Showing { since, confirmed, .. } = self.step else { return None };
         if try_id != self.try_id {
             return None;
         }
         match answer {
             PairAnswer::Pending if now - since >= ANSWER_LIMIT.as_secs_f64() => self.step = Step::TimedOut,
             PairAnswer::Pending => {}
+            // The real phone can't say accepted before it has the token: whatever does isn't it
+            PairAnswer::Accepted { .. } if !confirmed => self.step = Step::Ended(PairAnswer::Failed),
             PairAnswer::Accepted { phone } => {
                 self.step = Step::Paired;
                 return Some(phone);
@@ -236,13 +258,15 @@ impl Flow {
 
     pub fn view(&self) -> View {
         let name = &self.phone.name;
-        let says = |status: String, kind: &'static str, retry: bool| View { code: String::new(), status, kind, retry };
+        let says = |status: String, kind: &'static str, retry: bool| View { code: String::new(), status, kind, confirm: false, retry };
         match &self.step {
             Step::Asking => says(tr("Asking {phone}…").field("phone", name), "", false),
-            Step::Showing { code, .. } => View { code: shown(code), status: tr("Tap Accept on {phone} if it shows this code.").field("phone", name), kind: "", retry: false },
+            Step::Showing { code, confirmed: false, .. } => View { code: shown(code), kind: "", confirm: true, retry: false,
+                status: tr("Check the code on {phone}, then click Codes match.").field("phone", name) },
+            Step::Showing { code, confirmed: true, .. } => View { code: shown(code), kind: "", confirm: false, retry: false,
+                status: tr("Tap Accept on {phone} to finish.").field("phone", name) },
             Step::Paired => says(String::new(), "ok", false),
-            Step::Refused(PairRefused::Closed) => says(tr("Open Telescope on {phone}, then try again.").field("phone", name), "warn", true),
-            Step::Refused(PairRefused::Busy) => says(tr("{phone} is answering another request.").field("phone", name), "warn", true),
+            Step::Refused(PairRefused::Unavailable) => says(tr("{phone} isn't taking requests. Is Telescope open?").field("phone", name), "warn", true),
             Step::Refused(PairRefused::Wait(seconds)) => says(tr("{phone} takes new requests again in {seconds} s.")
                 .field("phone", name).field("seconds", seconds), "warn", true),
             Step::Refused(PairRefused::LocalOnly) => says(tr("{phone} has Local only on. Pair it over USB or scan the code.").field("phone", name), "warn", false),
@@ -268,7 +292,8 @@ mod tests {
     #[test]
     fn the_code_is_the_same_digits_the_phone_works_out() {
         // The vector PairRequestsTest.kt checks too
-        assert_eq!(code(CERT, "phone-1", "computer-1", "token-0123456789abcdef", NONCE, "fedcba9876543210fedcba9876543210"), "435970");
+        let token_sha256 = util::sha256_hex(b"token-0123456789abcdef");
+        assert_eq!(code(CERT, "phone-1", "computer-1", &token_sha256, NONCE, "fedcba9876543210fedcba9876543210"), "435970");
         assert_eq!(commit(NONCE), "ca8e35833321dd36b2bbb6637d2d379ae0048cf930983d87c4e8d5fe5813ad0a");
         assert_eq!(shown("435970"), "435 970");
     }
@@ -319,9 +344,15 @@ mod tests {
                     let request = phone.sent.lock().unwrap()[0].1.clone();
                     let theirs = body["nonce"].as_str().unwrap();
                     assert_eq!(commit(theirs), request["commit"].as_str().unwrap(), "the reveal matches the commitment");
+                    assert!(request.get("token").is_none(), "the token itself waits for Codes match");
                     *phone.phone_code.lock().unwrap() = Some(code(&phone.cert, &phone.id, request["computer_id"].as_str().unwrap(),
-                                                                  request["token"].as_str().unwrap(), theirs, &phone.nonce));
+                                                                  request["token_sha256"].as_str().unwrap(), theirs, &phone.nonce));
                     json!({"ok": true})
+                }
+                "/v1/pair/confirm" => {
+                    let request = phone.sent.lock().unwrap()[0].1.clone();
+                    let matches = util::sha256_hex(body["token"].as_str().unwrap().as_bytes()) == request["token_sha256"].as_str().unwrap();
+                    json!({"ok": matches})
                 }
                 "/v1/pair/wait" => json!({"ok": true, "state": phone.answers.lock().unwrap().pop_front().unwrap_or("pending")}),
                 _ => json!({"ok": true}),
@@ -344,10 +375,13 @@ mod tests {
         let nonce = sent[1].1["nonce"].as_str().unwrap();
         assert!(!sent[0].1.to_string().contains(nonce), "the nonce stays hidden until the phone's is in");
         assert_eq!(asked.wait(), PairAnswer::Pending);
+        assert!(asked.confirm(), "Codes match sends the token the request committed to");
+        let confirm = phone.sent.lock().unwrap().last().unwrap().1.clone();
         let PairAnswer::Accepted { phone: paired } = asked.wait() else { panic!("not accepted") };
         assert_eq!((paired.id.as_str(), paired.name.as_str(), paired.cert_sha256.as_str()), ("phone-1", "Pixel 8", CERT));
         assert_eq!(paired.active_ip.as_deref(), Some("192.168.1.40"));
-        assert_eq!(paired.token, sent[0].1["token"].as_str().unwrap());
+        assert_eq!(paired.token, confirm["token"].as_str().unwrap());
+        assert_eq!(util::sha256_hex(paired.token.as_bytes()), sent[0].1["token_sha256"].as_str().unwrap());
     }
 
     #[test]
@@ -360,7 +394,7 @@ mod tests {
 
     #[test]
     fn a_refusal_says_why_and_reveals_nothing() {
-        for (error, why) in [("closed", PairRefused::Closed), ("busy", PairRefused::Busy), ("wait", PairRefused::Wait(7)), ("odd", PairRefused::Unreachable)] {
+        for (error, why) in [("unavailable", PairRefused::Unavailable), ("wait", PairRefused::Wait(7)), ("odd", PairRefused::Unreachable)] {
             let phone = fake("phone-1", Some(error));
             assert_eq!(ask_over(Box::new(Wire(phone.clone(), CERT.into())), &found(), "c", "Desk", &[]).err(), Some(why));
             assert_eq!(phone.sent.lock().unwrap().len(), 1);
@@ -380,14 +414,36 @@ mod tests {
         assert_eq!(flow.view().status, "Asking Pixel…");
         assert!(!flow.asked(1, Ok("123456".into()), 0.0), "an older try is ignored");
         assert!(flow.asked(2, Ok("123456".into()), 0.0));
-        assert_eq!(flow.view().code, "123 456");
+        assert_eq!((flow.view().code.as_str(), flow.view().confirm), ("123 456", true));
         assert!(flow.waiting());
         assert_eq!(flow.answered(2, PairAnswer::Pending, 10.0), None);
+        assert!(!flow.confirmed(1), "an older try is ignored");
+        assert!(flow.confirmed(2));
+        assert!(!flow.confirmed(2), "the token goes out once");
+        assert!(!flow.view().confirm);
         let phone = PairedPhone { id: "phone-1".into(), name: "Pixel".into(), token: "t".into(), ips: vec![], active_ip: None, cert_sha256: CERT.into() };
         assert_eq!(flow.answered(1, PairAnswer::Accepted { phone: phone.clone() }, 11.0), None, "an older try is ignored");
         assert_eq!(flow.answered(2, PairAnswer::Accepted { phone: phone.clone() }, 11.0), Some(phone.clone()));
         assert_eq!(flow.step, Step::Paired);
         assert_eq!(flow.answered(2, PairAnswer::Accepted { phone }, 12.0), None, "only once");
+    }
+
+    #[test]
+    fn accepted_before_codes_match_here_saves_nothing() {
+        // A fake phone (or one in the middle) can say accepted without anyone comparing codes: it never had the token
+        let mut flow = Flow::new(found(), 1);
+        flow.asked(1, Ok("123456".into()), 0.0);
+        let phone = PairedPhone { id: "phone-1".into(), name: "Pixel".into(), token: "t".into(), ips: vec![], active_ip: None, cert_sha256: CERT.into() };
+        assert_eq!(flow.answered(1, PairAnswer::Accepted { phone }, 1.0), None);
+        assert_eq!(flow.step, Step::Ended(PairAnswer::Failed));
+    }
+
+    #[test]
+    fn a_machine_in_the_middle_never_gets_the_token_without_codes_match() {
+        let phone = fake("phone-1", None);
+        let asked = ask_over(Box::new(Wire(phone.clone(), "cd".repeat(32))), &found(), "computer-1", "Desk", &[]).unwrap();
+        let sent = phone.sent.lock().unwrap().clone();
+        assert!(sent.iter().all(|(_, body)| !body.to_string().contains(&asked.phone.token)), "only its hash went out");
     }
 
     #[test]
@@ -404,7 +460,7 @@ mod tests {
         assert_eq!(silent.step, Step::TimedOut);
 
         let mut closed = Flow::new(found(), 1);
-        assert!(!closed.asked(1, Err(PairRefused::Closed), 0.0));
+        assert!(!closed.asked(1, Err(PairRefused::Unavailable), 0.0));
         assert_eq!(closed.view().code, "");
         assert!(closed.view().retry);
         let mut local = Flow::new(found(), 1);
