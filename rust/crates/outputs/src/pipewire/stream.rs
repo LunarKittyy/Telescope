@@ -3,8 +3,9 @@
 //! would be another.
 
 use super::connection::Connection;
-use super::ffi::{self, PwBuffer, SpaHook, StreamEvents, StreamState};
+use super::ffi::{self, CHeld, PwBuffer, SpaHook, StreamEvents, StreamState};
 use super::pod::Pod;
+use std::cell::{Cell, UnsafeCell};
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::sync::Arc;
 
@@ -40,7 +41,9 @@ impl StreamRef {
     }
 }
 
-/// The callbacks of a stream, all on the loop thread.
+/// The callbacks of a stream, all on the loop thread. From inside one, `update_params` and `dequeue` are safe, and so is
+/// `queue` on an input stream or a driver that has been triggered. A call that made PipeWire run another callback before it
+/// returned (activating the stream, say) would find that callback dropped.
 pub trait StreamHandler: Send + 'static {
     fn state_changed(&mut self, _stream: &StreamRef, _state: StreamState, _error: Option<String>) {}
     /// A param changed: None for the pod when it was cleared.
@@ -52,7 +55,37 @@ pub trait StreamHandler: Send + 'static {
 
 struct Inner {
     stream: StreamRef,
-    handler: Box<dyn StreamHandler>,
+    handler: UnsafeCell<Box<dyn StreamHandler>>,
+    /// Set while a callback holds the handler.
+    busy: Cell<bool>,
+}
+
+/// Lets the handler go again, on the way out of a callback however it ends.
+struct Release<'a>(&'a Cell<bool>);
+
+impl Drop for Release<'_> {
+    fn drop(&mut self) {
+        self.0.set(false);
+    }
+}
+
+/// Runs `body` with the handler, unless a callback already holds it.
+///
+/// # Safety
+/// `data` must be the Inner a listener was added with, not yet freed, and this must be on the loop thread or with the loop locked.
+unsafe fn with_handler(data: *mut c_void, callback: &str, body: impl FnOnce(&mut dyn StreamHandler, &StreamRef)) {
+    guarded(|| {
+        // SAFETY: the caller's data is a live Inner, only ever reached through shared references
+        let inner = unsafe { &*(data as *const Inner) };
+        if inner.busy.replace(true) {
+            log::error!("PipeWire ran {callback} while another callback of the stream was running; it was dropped");
+            return;
+        }
+        let _release = Release(&inner.busy);
+        // SAFETY: busy was clear, so no other callback holds the handler, and the loop runs one thread at a time
+        let handler = unsafe { &mut *inner.handler.get() };
+        body(handler.as_mut(), &inner.stream);
+    });
 }
 
 fn guarded(body: impl FnOnce()) {
@@ -75,47 +108,39 @@ static EVENTS: StreamEvents = StreamEvents {
 };
 
 unsafe extern "C" fn on_state_changed(data: *mut c_void, _old: c_int, state: c_int, error: *const c_char) {
-    guarded(|| {
-        // SAFETY: data is the Inner the listener was added with, which lives until the stream is destroyed
-        let inner = unsafe { &mut *(data as *mut Inner) };
-        // SAFETY: error is null or a NUL-terminated string
-        let error = (!error.is_null()).then(|| unsafe { CStr::from_ptr(error) }.to_string_lossy().into_owned());
-        inner.handler.state_changed(&inner.stream, StreamState::from_raw(state), error);
-    });
+    // SAFETY: data is the Inner the listener was added with, freed only after the stream is destroyed, and error is null or a
+    // NUL-terminated string
+    unsafe {
+        with_handler(data, "state_changed", |handler, stream| {
+            let error = (!error.is_null()).then(|| CStr::from_ptr(error).to_string_lossy().into_owned());
+            handler.state_changed(stream, StreamState::from_raw(state), error);
+        })
+    };
 }
 
 unsafe extern "C" fn on_param_changed(data: *mut c_void, id: u32, param: *const u8) {
-    guarded(|| {
-        // SAFETY: as on_state_changed
-        let inner = unsafe { &mut *(data as *mut Inner) };
-        // SAFETY: param is null or a whole pod for this call
-        let pod = unsafe { super::pod::ObjectPod::from_ptr(param) };
-        inner.handler.param_changed(&inner.stream, id, pod);
-    });
+    // SAFETY: as on_state_changed, and param is null or a whole pod for this call
+    unsafe {
+        with_handler(data, "param_changed", |handler, stream| {
+            let pod = super::pod::ObjectPod::from_ptr(param);
+            handler.param_changed(stream, id, pod);
+        })
+    };
 }
 
 unsafe extern "C" fn on_add_buffer(data: *mut c_void, buffer: *mut PwBuffer) {
-    guarded(|| {
-        // SAFETY: as on_state_changed
-        let inner = unsafe { &mut *(data as *mut Inner) };
-        inner.handler.add_buffer(&inner.stream, buffer);
-    });
+    // SAFETY: as on_state_changed
+    unsafe { with_handler(data, "add_buffer", |handler, stream| handler.add_buffer(stream, buffer)) };
 }
 
 unsafe extern "C" fn on_remove_buffer(data: *mut c_void, buffer: *mut PwBuffer) {
-    guarded(|| {
-        // SAFETY: as on_state_changed
-        let inner = unsafe { &mut *(data as *mut Inner) };
-        inner.handler.remove_buffer(&inner.stream, buffer);
-    });
+    // SAFETY: as on_state_changed
+    unsafe { with_handler(data, "remove_buffer", |handler, stream| handler.remove_buffer(stream, buffer)) };
 }
 
 unsafe extern "C" fn on_process(data: *mut c_void) {
-    guarded(|| {
-        // SAFETY: as on_state_changed
-        let inner = unsafe { &mut *(data as *mut Inner) };
-        inner.handler.process(&inner.stream);
-    });
+    // SAFETY: as on_state_changed
+    unsafe { with_handler(data, "process", |handler, stream| handler.process(stream)) };
 }
 
 /// How a stream is made.
@@ -135,8 +160,9 @@ pub struct Stream {
     connection: Arc<Connection>,
     raw: *mut c_void,
     handle: StreamRef,
-    _hook: Box<SpaHook>,
-    _inner: Box<Inner>,
+    // libpipewire holds pointers to both until the stream is destroyed, which drop does before these go
+    _hook: CHeld<SpaHook>,
+    _inner: CHeld<Inner>,
 }
 
 // SAFETY: the stream is only used with the loop locked, and its handler is Send
@@ -158,10 +184,10 @@ impl Stream {
             if raw.is_null() {
                 return Err("PipeWire wouldn't make a stream".to_string());
             }
-            let mut inner = Box::new(Inner { stream: StreamRef { lib, raw }, handler });
-            let mut hook = SpaHook::new();
-            // SAFETY: the hook and the inner are boxed and kept in the Stream until the stream is destroyed
-            unsafe { (lib.stream_add_listener)(raw, &mut *hook, &EVENTS, &mut *inner as *mut Inner as *mut c_void) };
+            let inner = CHeld::new(Inner { stream: StreamRef { lib, raw }, handler: UnsafeCell::new(handler), busy: Cell::new(false) });
+            let hook = CHeld::new(SpaHook::new());
+            // SAFETY: the hook and the inner are on the heap and kept in the Stream until the stream is destroyed
+            unsafe { (lib.stream_add_listener)(raw, hook.as_ptr(), &EVENTS, inner.as_ptr().cast::<c_void>()) };
             let mut pointers: Vec<*const u8> = params.iter().map(Pod::as_ptr).collect();
             // SAFETY: the stream is live and the pods outlive the call, which copies them
             let result = unsafe { (lib.stream_connect)(raw, direction, target, flags, pointers.as_mut_ptr(), pointers.len() as u32) };
@@ -192,11 +218,49 @@ impl Stream {
 impl Drop for Stream {
     fn drop(&mut self) {
         let lib = self.connection.lib();
-        // pw_stream_trigger_process only queues its work to the loop thread, which would find the stream gone
+        // pw_stream_trigger_process only queues its work to the loop thread, which would find the stream gone. The drain covers the data
+        // loop only while that is the main loop: a stream with PW_STREAM_FLAG_RT_PROCESS would need its data loop drained instead
         self.connection.drain_queue();
         self.connection.locked(|| {
             // SAFETY: the stream is live and destroyed once, with the loop locked so no callback is running
             unsafe { (lib.stream_destroy)(self.raw) };
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct Reentering {
+        data: Arc<AtomicUsize>,
+        runs: Arc<AtomicUsize>,
+    }
+
+    impl StreamHandler for Reentering {
+        fn process(&mut self, _stream: &StreamRef) {
+            if self.runs.fetch_add(1, Ordering::SeqCst) == 0 {
+                // SAFETY: the Inner of the callback running now
+                unsafe { on_process(self.data.load(Ordering::SeqCst) as *mut c_void) };
+            }
+        }
+    }
+
+    #[test]
+    fn a_callback_during_a_callback_does_not_reach_the_handler() {
+        let Ok(lib) = ffi::lib() else { return eprintln!("skipped: libpipewire isn't there") };
+        let (data, runs) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let handler = Box::new(Reentering { data: data.clone(), runs: runs.clone() });
+        // The handler never calls into the stream, so none is made
+        let inner = CHeld::new(Inner { stream: StreamRef { lib, raw: std::ptr::null_mut() }, handler: UnsafeCell::new(handler), busy: Cell::new(false) });
+        data.store(inner.as_ptr() as usize, Ordering::SeqCst);
+        // SAFETY: inner is live for both calls, on this one thread
+        unsafe { on_process(inner.as_ptr().cast()) };
+        assert_eq!(runs.load(Ordering::SeqCst), 1);
+        // And the handler is free again afterwards
+        // SAFETY: as above
+        unsafe { on_process(inner.as_ptr().cast()) };
+        assert_eq!(runs.load(Ordering::SeqCst), 2);
     }
 }
