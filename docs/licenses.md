@@ -1,4 +1,4 @@
-<!-- covers: LICENSE BRANDING.md rust/crates/ui-kit/ui/fonts rust/windows/unitycapture rust/tools/write_notices.py rust/tools/build_ffmpeg.sh rust/Cargo.lock; checked: 9ed63fe59 -->
+<!-- covers: LICENSE BRANDING.md rust/crates/ui-kit/ui/fonts rust/windows/unitycapture rust/crates/streams/scrcpy rust/tools/write_notices.py rust/tools/build_ffmpeg.sh rust/Cargo.lock; checked: 9ed63fe59 -->
 # Licenses
 
 Telescope is licensed under the [GNU Affero General Public License v3.0](https://www.gnu.org/licenses/agpl-3.0.html). The full text is in [LICENSE](../LICENSE).
@@ -34,6 +34,9 @@ Source of the sample: <https://github.com/microsoft/Windows-Camera/tree/master/S
 
 **IBM Plex Sans** - the font in both apps (Regular, Medium and SemiBold on the phone). Copyright (c) 2017 IBM Corp. SIL Open Font License 1.1. The licence text ships with each: `rust/crates/ui-kit/ui/fonts/OFL.txt` on the desktop, `IBMPlexSans-OFL.txt` in the phone app's assets.
 Source: <https://github.com/IBM/plex>
+
+**scrcpy-server** (`rust/crates/streams/scrcpy/`) - inside the program. [Android through scrcpy](features/sources.md) puts it on a phone over adb to reach its camera. Version 5.1, used as released. Copyright (C) 2018 Genymobile, Copyright (C) 2018-2026 Romain Vimont. Apache License 2.0, see `rust/crates/streams/scrcpy/LICENSE`.
+Source: <https://github.com/Genymobile/scrcpy>
 
 **Android SDK Platform Tools** - not included. On Windows, Telescope downloads `adb.exe` from Google when you ask for it, for USB mode.
 Copyright (c) Google LLC. Android Software Development Kit License Agreement: <https://developer.android.com/studio/terms>

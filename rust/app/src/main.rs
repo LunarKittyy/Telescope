@@ -160,6 +160,13 @@ impl Machine {
         if self.quiet { WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), System::default()) } else { WebcamPlugin::system() }
     }
 
+    fn scrcpy(&self) -> telescope_streams::scrcpy::ScrcpyPlugin {
+        use telescope_streams::scrcpy::{Adb, ScrcpyPlugin};
+        let adb = if self.quiet { Adb { find: || None, serve: || () } } else { Adb { find: telescope_link::adb::adb_exe, serve: telescope_link::adb::ensure_adb_server } };
+        let folder = telescope_core::config::config_path().parent().map(std::path::Path::to_path_buf).unwrap_or_default();
+        ScrcpyPlugin::new(adb, folder)
+    }
+
     fn spout(&self) -> telescope_outputs::spout::SpoutPlugin {
         if self.quiet { telescope_outputs::spout::SpoutPlugin::new(None) } else { telescope_outputs::spout::SpoutPlugin::system() }
     }
@@ -229,6 +236,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                     .with_desktop_version(&desktop_version)),
                 Box::new(browser),
                 Box::new(machine.webcam()),
+                Box::new(machine.scrcpy()),
                 Box::new(machine.spout()),
                 Box::new(machine.spout_send()),
                 Box::new(telescope_effects::cinema::CinemaPlugin::new()),

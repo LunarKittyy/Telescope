@@ -253,6 +253,12 @@ msgstr "全部串流"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "滑到最右侧为“动态”，会根据连接状况自动调节。"
 
+msgid "Allow USB debugging in the question on the phone."
+msgstr ""
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
+
 msgid "Allow USB debugging on the phone."
 msgstr "请在手机上允许 USB 调试。"
 
@@ -325,6 +331,18 @@ msgstr ""
 "Android 不允许相机在后台启动。\n"
 "\n"
 "请在手机上把 Telescope 切换到前台，然后重试。"
+
+msgid "Android phone"
+msgstr ""
+
+msgid "Android through scrcpy"
+msgstr ""
+
+msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgstr ""
+
+msgid "Android through scrcpy sends the picture without sound."
+msgstr ""
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "用于通过 USB 与手机通信的 Android 工具"
@@ -708,6 +726,18 @@ msgstr "相机已关闭"
 msgid "Camera on"
 msgstr "相机已开启"
 
+#, python-brace-format
+msgid "Camera {id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (back)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (front)"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "无法连接到手机"
 
@@ -843,6 +873,9 @@ msgstr "检查设备是否仍处于开启状态。"
 
 msgid "Check that the phone is on the same network."
 msgstr "请检查手机是否处于同一网络。"
+
+msgid "Check that the phone is plugged in or on the same network."
+msgstr ""
 
 msgid "Check that the sender is still running."
 msgstr "检查发送端是否仍在运行。"
@@ -2051,6 +2084,9 @@ msgstr "来自手机"
 msgid "From the plugin “{name}”"
 msgstr "来自插件“{name}”"
 
+msgid "Front"
+msgstr ""
+
 #. part of a lens name: the front (selfie) camera
 msgctxt "lens"
 msgid "Front"
@@ -2372,6 +2408,9 @@ msgstr "本次运行结束前要拍多少张照片。"
 
 msgid "How many pictures a second the browser sends."
 msgstr "浏览器每秒发送的画面数量。"
+
+msgid "How many pictures a second the phone sends."
+msgstr ""
 
 msgid "How many stops each press moves"
 msgstr "每次按键移动的档数"
@@ -3365,6 +3404,9 @@ msgstr "无麦克风"
 msgid "No microphone: {problem}"
 msgstr "无麦克风：{problem}"
 
+msgid "No phone"
+msgstr ""
+
 msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
 msgstr "未通过 USB 找到手机。请连接手机，并在手机弹出提示时允许 USB 调试。"
 
@@ -3407,6 +3449,9 @@ msgstr "无"
 
 msgid "Normal"
 msgstr "普通"
+
+msgid "Not allowed yet"
+msgstr ""
 
 msgid "Not armed"
 msgstr "未布防"
@@ -3968,6 +4013,9 @@ msgstr "请选择一个控件。"
 msgid "Pick a device"
 msgstr "选择设备"
 
+msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
+msgstr ""
+
 msgid "Pick a phone to pair over USB."
 msgstr "选择要通过 USB 配对的手机。"
 
@@ -3994,6 +4042,9 @@ msgstr "选择放在你身后的背景颜色。"
 
 msgid "Pick the picture that goes behind you."
 msgstr "选择放在你身后的背景图片。"
+
+msgid "Pick which of the phone's cameras to stream."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "连接多部手机时，选择哪部手机安装应用"
@@ -4042,6 +4093,9 @@ msgstr "位置"
 
 msgid "Play"
 msgstr "播放"
+
+msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "请将其插入，或选择其他相机。"
@@ -5678,6 +5732,9 @@ msgstr "校正广角镜头（向右）或长焦镜头（向左）的弯曲畸变
 msgid "Straighten the marked sheet."
 msgstr "拉直所标记的纸张。"
 
+msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
+msgstr ""
+
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr "在单独的虚拟相机上同时串流另一个相机。"
 
@@ -6509,6 +6566,9 @@ msgstr "手机应用版本过旧，无法使用“动态”，在更新应用前
 msgid "The phone app that streams the camera to this computer"
 msgstr "将相机画面串流到这台电脑的手机应用"
 
+msgid "The phone couldn't start the camera. Another app may be using it."
+msgstr ""
+
 msgid "The phone couldn't take the photo."
 msgstr "手机未能拍摄照片。"
 
@@ -6589,6 +6649,9 @@ msgstr "手机过热时会降低帧率以保护自身，无法覆盖此行为。
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "手机将按你手动选择的位置测光。"
+
+msgid "The phone needs Android 12 or newer"
+msgstr ""
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "手机需要以标准色彩发送 H.264。请在 LensLink 中关闭 HEVC、HDR 和 Log。"
@@ -6768,6 +6831,9 @@ msgstr "其他应用从虚拟相机获取的画面大小"
 
 msgid "The size the browser sends. If the camera doesn't support this size the browser sends what the camera can do."
 msgstr "浏览器发送的画面尺寸。如果相机不支持此尺寸，浏览器会按相机支持的尺寸发送。"
+
+msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
+msgstr ""
 
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr "串流开启相机时使用的画面尺寸。支持静态图片和 GIF；透明区域会显示为深色背景。"
@@ -7034,6 +7100,9 @@ msgstr "此镜头一次只能拍一张照片"
 msgid "This mode sets its own exposure"
 msgstr "此模式会自行设置曝光"
 
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgstr ""
+
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
 msgstr "此一次性下载（约 {mb} MB）可让“背景”抠图边缘更加清晰。"
@@ -7228,6 +7297,9 @@ msgstr "关闭"
 
 msgid "Turn on"
 msgstr "开启"
+
+msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "先开启手机麦克风。关闭相机后，将仅串流麦克风。"
@@ -7659,6 +7731,10 @@ msgstr "正在等待手机相机...（{seconds} 秒）"
 
 msgid "Waiting for the picture"
 msgstr "正在等待画面"
+
+#, python-brace-format
+msgid "Waiting for {name}"
+msgstr ""
 
 #, python-brace-format
 msgid "Waiting for {source}"
@@ -8093,6 +8169,12 @@ msgstr "使用 USB 需要 adb，Telescope 可以<a href=\"{link}\">从 Google �
 
 msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
 msgstr "使用 USB 需要 adb，但当前未安装。Wi-Fi 无需 adb 即可使用。"
+
+msgid "adb isn't installed"
+msgstr ""
+
+msgid "adb not found"
+msgstr ""
 
 msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
 msgstr "adb.exe 或 platform-tools zip 压缩包 (adb.exe *.zip)"
@@ -8822,6 +8904,22 @@ msgstr "{mode}，无吸附"
 #, python-brace-format
 msgid "{m} min {s} s left"
 msgstr "剩余 {m} 分 {s} 秒"
+
+#, python-brace-format
+msgid "{name} (USB)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (Wi-Fi)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not connected)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not ready)"
+msgstr ""
 
 #, python-brace-format
 msgid "{name} can be {options}, not {value}."

@@ -12,6 +12,7 @@
     "photos",
     "presets",
     "preview",
+    "scrcpy",
     "setup",
     "shortcuts",
     "startup",
@@ -493,6 +494,9 @@
       "qr_reader": {
         "notify": true,
         "on": true
+      },
+      "scrcpy": {
+        "phones": {}
       },
       "setup": {
         "canvas_preset": "Custom",

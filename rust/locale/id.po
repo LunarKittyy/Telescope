@@ -253,6 +253,12 @@ msgstr "Semua stream"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Mentok ke kanan adalah Dinamis, yang menyesuaikan dengan koneksi Anda."
 
+msgid "Allow USB debugging in the question on the phone."
+msgstr ""
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
+
 msgid "Allow USB debugging on the phone."
 msgstr "Izinkan debugging USB di ponsel."
 
@@ -325,6 +331,18 @@ msgstr ""
 "Android tidak mengizinkan kamera dimulai di latar belakang.\n"
 "\n"
 "Buka Telescope ke layar depan di ponsel dan coba lagi."
+
+msgid "Android phone"
+msgstr ""
+
+msgid "Android through scrcpy"
+msgstr ""
+
+msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgstr ""
+
+msgid "Android through scrcpy sends the picture without sound."
+msgstr ""
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Alat Android untuk berkomunikasi dengan ponsel melalui USB"
@@ -708,6 +726,18 @@ msgstr "Kamera nonaktif"
 msgid "Camera on"
 msgstr "Kamera aktif"
 
+#, python-brace-format
+msgid "Camera {id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (back)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (front)"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "Tidak dapat terhubung ke ponsel"
 
@@ -843,6 +873,9 @@ msgstr "Pastikan perangkat masih aktif."
 
 msgid "Check that the phone is on the same network."
 msgstr "Pastikan ponsel berada di jaringan yang sama."
+
+msgid "Check that the phone is plugged in or on the same network."
+msgstr ""
 
 msgid "Check that the sender is still running."
 msgstr "Pastikan pengirim masih berjalan."
@@ -2051,6 +2084,9 @@ msgstr "Dari ponsel"
 msgid "From the plugin “{name}”"
 msgstr "Dari plugin “{name}”"
 
+msgid "Front"
+msgstr ""
+
 #. part of a lens name: the front (selfie) camera
 msgctxt "lens"
 msgid "Front"
@@ -2372,6 +2408,9 @@ msgstr "Berapa banyak foto yang diambil sebelum proses berakhir."
 
 msgid "How many pictures a second the browser sends."
 msgstr "Berapa banyak gambar per detik yang dikirimkan browser."
+
+msgid "How many pictures a second the phone sends."
+msgstr ""
 
 msgid "How many stops each press moves"
 msgstr "Berapa banyak stop yang dipindahkan setiap penekanan"
@@ -3365,6 +3404,9 @@ msgstr "Tidak ada mikrofon"
 msgid "No microphone: {problem}"
 msgstr "Tidak ada mikrofon: {problem}"
 
+msgid "No phone"
+msgstr ""
+
 msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
 msgstr "Tidak ada ponsel yang ditemukan via USB. Sambungkan ponsel dan izinkan Debugging USB saat diminta oleh ponsel."
 
@@ -3407,6 +3449,9 @@ msgstr "Tidak ada"
 
 msgid "Normal"
 msgstr "Normal"
+
+msgid "Not allowed yet"
+msgstr ""
 
 msgid "Not armed"
 msgstr "Tidak siaga"
@@ -3968,6 +4013,9 @@ msgstr "Pilih kontrol."
 msgid "Pick a device"
 msgstr "Pilih perangkat"
 
+msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
+msgstr ""
+
 msgid "Pick a phone to pair over USB."
 msgstr "Pilih ponsel untuk disandingkan via USB."
 
@@ -3994,6 +4042,9 @@ msgstr "Pilih warna untuk latar belakang Anda."
 
 msgid "Pick the picture that goes behind you."
 msgstr "Pilih gambar untuk latar belakang Anda."
+
+msgid "Pick which of the phone's cameras to stream."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Pilih ponsel mana yang menerima aplikasi saat lebih dari satu ponsel terhubung"
@@ -4042,6 +4093,9 @@ msgstr "Posisi"
 
 msgid "Play"
 msgstr "Putar"
+
+msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Sambungkan, atau pilih kamera lain."
@@ -5678,6 +5732,9 @@ msgstr "Luruskan garis melengkung dari lensa lebar (kanan) atau lensa panjang (k
 msgid "Straighten the marked sheet."
 msgstr "Luruskan lembar yang ditandai."
 
+msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
+msgstr ""
+
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr "Streaming kamera lain secara bersamaan di kamera virtual terpisah."
 
@@ -6509,6 +6566,9 @@ msgstr "Aplikasi ponsel terlalu usang untuk Dinamis dan menggunakan Otomatis sam
 msgid "The phone app that streams the camera to this computer"
 msgstr "Aplikasi ponsel yang streaming kamera ke komputer ini"
 
+msgid "The phone couldn't start the camera. Another app may be using it."
+msgstr ""
+
 msgid "The phone couldn't take the photo."
 msgstr "Ponsel tidak dapat mengambil foto."
 
@@ -6589,6 +6649,9 @@ msgstr "Ponsel menurunkan frame rate saat panas untuk melindungi diri. Ini tidak
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "Ponsel mengukur pada titik yang Anda pilih secara manual."
+
+msgid "The phone needs Android 12 or newer"
+msgstr ""
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Ponsel perlu mengirim H.264 dengan warna standar. Matikan HEVC, HDR, dan Log di LensLink."
@@ -6768,6 +6831,9 @@ msgstr "Ukuran gambar yang didapatkan aplikasi lain dari kamera virtual"
 
 msgid "The size the browser sends. If the camera doesn't support this size the browser sends what the camera can do."
 msgstr "Ukuran yang dikirim browser. Jika kamera tidak mendukung ukuran ini, browser mengirim ukuran yang mampu dilakukan kamera."
+
+msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
+msgstr ""
 
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr "Ukuran saat stream membuka kamera. Gambar diam dan GIF dapat digunakan; bagian transparan menampilkan latar belakang gelap."
@@ -7034,6 +7100,9 @@ msgstr "Lensa ini hanya mengambil satu foto dalam satu waktu"
 msgid "This mode sets its own exposure"
 msgstr "Mode ini mengatur eksposurnya sendiri"
 
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgstr ""
+
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
 msgstr "Unduhan satu kali ini (sekitar {mb} MB) memberikan tepi yang lebih rapi pada potongan Latar Belakang."
@@ -7228,6 +7297,9 @@ msgstr "Nonaktifkan"
 
 msgid "Turn on"
 msgstr "Aktifkan"
+
+msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Aktifkan mikrofon ponsel terlebih dahulu. Saat kamera nonaktif, hanya mikrofon yang streaming."
@@ -7659,6 +7731,10 @@ msgstr "Menunggu kamera ponsel... ({seconds} dtk)"
 
 msgid "Waiting for the picture"
 msgstr "Menunggu gambar"
+
+#, python-brace-format
+msgid "Waiting for {name}"
+msgstr ""
 
 #, python-brace-format
 msgid "Waiting for {source}"
@@ -8093,6 +8169,12 @@ msgstr "adb diperlukan untuk USB dan Telescope dapat <a href=\"{link}\">mendapat
 
 msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
 msgstr "adb diperlukan untuk USB tetapi belum diinstal. Wi-Fi dapat berfungsi tanpanya."
+
+msgid "adb isn't installed"
+msgstr ""
+
+msgid "adb not found"
+msgstr ""
 
 msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
 msgstr "adb.exe atau zip platform-tools (adb.exe *.zip)"
@@ -8822,6 +8904,22 @@ msgstr "{mode}, tanpa snapping"
 #, python-brace-format
 msgid "{m} min {s} s left"
 msgstr "Sisa {m} menit {s} detik"
+
+#, python-brace-format
+msgid "{name} (USB)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (Wi-Fi)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not connected)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not ready)"
+msgstr ""
 
 #, python-brace-format
 msgid "{name} can be {options}, not {value}."

@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 RUST = Path(__file__).resolve().parents[1]
+SCRCPY_LICENCE = RUST / "crates" / "streams" / "scrcpy" / "LICENSE"
 TARGETS = {"windows": "x86_64-pc-windows-msvc", "linux": "x86_64-unknown-linux-gnu"}
 
 HEADER = """Telescope - Third-Party Notices
@@ -42,6 +43,12 @@ IBM Plex Sans (ui-kit/fonts/)
     Copyright (c) 2017 IBM Corp., with Reserved Font Name "Plex".
     License: SIL Open Font License 1.1 (ui-kit/fonts/OFL.txt).
     Source: https://github.com/IBM/plex
+
+scrcpy-server (inside the program)
+    Android through scrcpy puts it on a phone over adb to reach its camera. Version 5.1, used as released.
+    Copyright (C) 2018 Genymobile, Copyright (C) 2018-2026 Romain Vimont.
+    License: Apache 2.0, whose text is at the end of this file.
+    Source: https://github.com/Genymobile/scrcpy
 """
 
 DOWNLOADED = """
@@ -153,6 +160,7 @@ def main():
     text = HEADER.format(ffmpeg=build) + (WINDOWS if target == "windows" else LINUX) + DOWNLOADED + CRATES
     text += "\n".join(crates(TARGETS[target]))
     text += "\n\n\nFFmpeg's licence\n----------------\n\n" + (ffmpeg / "COPYING.LGPLv2.1").read_text(encoding="utf-8")
+    text += "\n\nscrcpy-server's licence\n-----------------------\n\n" + SCRCPY_LICENCE.read_text(encoding="utf-8")
     out.write_text(text, encoding="utf-8")
 
 

@@ -117,6 +117,10 @@ Optional. It puts your name and pronouns in a corner of the picture, with a smal
 
 Stream from anything with a browser, like an iPhone, a tablet or another laptop, with no app to install. Pick **Browser camera**, scan the code and tap **Start** on the page. Details in [Sources and layouts](sources.md#browser-camera).
 
+### Android through scrcpy
+
+Stream an Android 12 or newer phone's camera over a cable or Wi-Fi with adb, without the Telescope app on the phone. Details in [Sources and layouts](sources.md#android-through-scrcpy).
+
 ### Webcams and capture cards
 
 A webcam plugged into the computer streams like a phone, with every effect available. Cameras with a USB webcam mode, HDMI capture cards and many older DSLRs over USB work too. Details in [Sources and layouts](sources.md#webcams-and-capture-cards).

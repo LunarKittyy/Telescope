@@ -253,6 +253,12 @@ msgstr "Tất cả luồng phát"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Kéo hết sang phải là Linh hoạt, tự điều chỉnh theo kết nối của bạn."
 
+msgid "Allow USB debugging in the question on the phone."
+msgstr ""
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
+
 msgid "Allow USB debugging on the phone."
 msgstr "Cho phép gỡ lỗi USB trên điện thoại."
 
@@ -325,6 +331,18 @@ msgstr ""
 "Android không cho phép camera khởi động ở chế độ nền.\n"
 "\n"
 "Hãy mở Telescope lên màn hình chính trên điện thoại rồi thử lại."
+
+msgid "Android phone"
+msgstr ""
+
+msgid "Android through scrcpy"
+msgstr ""
+
+msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgstr ""
+
+msgid "Android through scrcpy sends the picture without sound."
+msgstr ""
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Công cụ của Android để giao tiếp với điện thoại qua USB"
@@ -708,6 +726,18 @@ msgstr "Camera tắt"
 msgid "Camera on"
 msgstr "Camera bật"
 
+#, python-brace-format
+msgid "Camera {id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (back)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (front)"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "Không thể kết nối với điện thoại"
 
@@ -843,6 +873,9 @@ msgstr "Kiểm tra xem thiết bị có còn bật không."
 
 msgid "Check that the phone is on the same network."
 msgstr "Hãy kiểm tra xem điện thoại có đang kết nối cùng mạng không."
+
+msgid "Check that the phone is plugged in or on the same network."
+msgstr ""
 
 msgid "Check that the sender is still running."
 msgstr "Kiểm tra xem nguồn gửi còn chạy không."
@@ -2051,6 +2084,9 @@ msgstr "Từ điện thoại"
 msgid "From the plugin “{name}”"
 msgstr "Từ tiện ích bổ sung “{name}”"
 
+msgid "Front"
+msgstr ""
+
 #. part of a lens name: the front (selfie) camera
 msgctxt "lens"
 msgid "Front"
@@ -2372,6 +2408,9 @@ msgstr "Số ảnh chụp trước khi kết thúc lần chạy."
 
 msgid "How many pictures a second the browser sends."
 msgstr "Số lượng hình ảnh mỗi giây mà trình duyệt gửi."
+
+msgid "How many pictures a second the phone sends."
+msgstr ""
 
 msgid "How many stops each press moves"
 msgstr "Số bước sáng cho mỗi lần nhấn"
@@ -3365,6 +3404,9 @@ msgstr "Không có micrô"
 msgid "No microphone: {problem}"
 msgstr "Không có micrô: {problem}"
 
+msgid "No phone"
+msgstr ""
+
 msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
 msgstr "Không tìm thấy điện thoại qua USB. Hãy cắm cáp và cho phép Gỡ lỗi USB khi điện thoại hỏi."
 
@@ -3407,6 +3449,9 @@ msgstr "Không có"
 
 msgid "Normal"
 msgstr "Bình thường"
+
+msgid "Not allowed yet"
+msgstr ""
 
 msgid "Not armed"
 msgstr "Chưa kích hoạt"
@@ -3968,6 +4013,9 @@ msgstr "Chọn một nút điều khiển."
 msgid "Pick a device"
 msgstr "Chọn thiết bị"
 
+msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
+msgstr ""
+
 msgid "Pick a phone to pair over USB."
 msgstr "Chọn một điện thoại để ghép đôi qua USB."
 
@@ -3994,6 +4042,9 @@ msgstr "Chọn màu làm nền phía sau bạn."
 
 msgid "Pick the picture that goes behind you."
 msgstr "Chọn ảnh làm nền phía sau bạn."
+
+msgid "Pick which of the phone's cameras to stream."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Chọn điện thoại nhận ứng dụng khi có nhiều hơn một điện thoại được cắm vào"
@@ -4042,6 +4093,9 @@ msgstr "Vị trí"
 
 msgid "Play"
 msgstr "Phát"
+
+msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Hãy cắm thiết bị vào, hoặc chọn camera khác."
@@ -5678,6 +5732,9 @@ msgstr "Nắn thẳng các đường cong của ống kính góc rộng (bên ph
 msgid "Straighten the marked sheet."
 msgstr "Làm thẳng tờ giấy đã đánh dấu."
 
+msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
+msgstr ""
+
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr "Truyền phát một camera khác cùng lúc trên một camera ảo riêng."
 
@@ -6509,6 +6566,9 @@ msgstr "Ứng dụng điện thoại đã quá cũ để dùng Linh hoạt và s
 msgid "The phone app that streams the camera to this computer"
 msgstr "Ứng dụng điện thoại truyền phát camera đến máy tính này"
 
+msgid "The phone couldn't start the camera. Another app may be using it."
+msgstr ""
+
 msgid "The phone couldn't take the photo."
 msgstr "Điện thoại không thể chụp ảnh."
 
@@ -6589,6 +6649,9 @@ msgstr "Khi nóng, điện thoại sẽ giảm tốc độ khung hình để t�
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "Điện thoại đo sáng tại điểm bạn đã chọn thủ công."
+
+msgid "The phone needs Android 12 or newer"
+msgstr ""
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Điện thoại cần gửi H.264 với màu tiêu chuẩn. Hãy tắt HEVC, HDR và Log trong LensLink."
@@ -6768,6 +6831,9 @@ msgstr "Kích thước hình ảnh mà các ứng dụng khác nhận được t
 
 msgid "The size the browser sends. If the camera doesn't support this size the browser sends what the camera can do."
 msgstr "Kích thước mà trình duyệt gửi đi. Nếu camera không hỗ trợ kích thước này, trình duyệt sẽ gửi theo khả năng của camera."
+
+msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
+msgstr ""
 
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr "Kích thước mà luồng phát mở camera. Hỗ trợ ảnh tĩnh và ảnh GIF; các vùng trong suốt sẽ hiện nền tối."
@@ -7034,6 +7100,9 @@ msgstr "Ống kính này chỉ chụp được một ảnh mỗi lần"
 msgid "This mode sets its own exposure"
 msgstr "Chế độ này tự đặt độ phơi sáng"
 
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgstr ""
+
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
 msgstr "Bản tải về một lần này (khoảng {mb} MB) giúp đường viền tách Nền gọn gàng hơn."
@@ -7228,6 +7297,9 @@ msgstr "Tắt"
 
 msgid "Turn on"
 msgstr "Bật"
+
+msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Hãy bật mic điện thoại trước. Khi tắt camera, chỉ có mic được truyền phát."
@@ -7659,6 +7731,10 @@ msgstr "Đang chờ camera điện thoại... ({seconds}s)"
 
 msgid "Waiting for the picture"
 msgstr "Đang chờ hình ảnh"
+
+#, python-brace-format
+msgid "Waiting for {name}"
+msgstr ""
 
 #, python-brace-format
 msgid "Waiting for {source}"
@@ -8093,6 +8169,12 @@ msgstr "Cần có adb để dùng USB và Telescope có thể <a href=\"{link}\"
 
 msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
 msgstr "Cần có adb để dùng USB nhưng chưa được cài đặt. Wi-Fi vẫn hoạt động mà không cần adb."
+
+msgid "adb isn't installed"
+msgstr ""
+
+msgid "adb not found"
+msgstr ""
 
 msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
 msgstr "adb.exe hoặc tệp zip platform-tools (adb.exe *.zip)"
@@ -8822,6 +8904,22 @@ msgstr "{mode}, không căn dính"
 #, python-brace-format
 msgid "{m} min {s} s left"
 msgstr "Còn {m} phút {s} giây"
+
+#, python-brace-format
+msgid "{name} (USB)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (Wi-Fi)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not connected)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not ready)"
+msgstr ""
 
 #, python-brace-format
 msgid "{name} can be {options}, not {value}."

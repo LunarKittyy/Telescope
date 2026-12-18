@@ -1,0 +1,697 @@
+//! Android through scrcpy: the camera of any Android 12 or newer phone over adb, without the Telescope phone app.
+//!
+//! One source in the device picker. Its card says which phone adb sees, which of its cameras, the size and the frame rate,
+//! kept for each phone. The scrcpy server is pushed to the phone at every start and runs only while the stream does.
+//! There are no live camera controls: what's picked applies by starting the camera again.
+
+mod adb;
+mod feed;
+pub mod protocol;
+
+pub use adb::Adb;
+
+use protocol::{Camera, Device, Facing};
+use serde_json::{json, Map, Value};
+use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use telescope_core::event::Event;
+use telescope_core::host::{Host, Poster};
+use telescope_core::i18n::{n_, tr, Fields};
+use telescope_core::media::{Codec, OpenStop, VideoFeed};
+use telescope_core::source::{ControlClient, StreamSource, SCRCPY_SOURCE};
+use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
+
+pub const PLUGIN_NAME: &str = "scrcpy";
+const UI: &str = include_str!("../../ui/scrcpy.slint");
+const T_SCAN: &str = "scan";
+const P_DEVICES: &str = "devices";
+const P_CHANGED: &str = "changed";
+const P_CHOSEN: &str = "chosen";
+const P_NO_ADB: &str = "no_adb";
+/// How often the phones adb sees are listed while this source is picked or streaming.
+const SCAN_MS: u64 = 2000;
+const DEFAULT_FPS: u32 = 30;
+/// The canvas before the phone's cameras are known.
+const DEFAULT_SIZE: (u32, u32) = (1920, 1080);
+
+/// What's picked for one phone.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Picked {
+    /// Its model, to name it while it's away.
+    name: String,
+    /// "back", "front" or "id:N".
+    camera: Option<String>,
+    size: Option<(u32, u32)>,
+    fps: Option<u32>,
+}
+
+impl Picked {
+    fn from_json(entry: &Map<String, Value>) -> Picked {
+        let size = entry.get("size").and_then(Value::as_array).and_then(|s| match s.as_slice() {
+            [w, h] => Some((u32::try_from(w.as_u64()?).ok()?, u32::try_from(h.as_u64()?).ok()?)),
+            _ => None,
+        });
+        Picked {
+            name: entry.get("name").and_then(Value::as_str).unwrap_or_default().into(),
+            camera: entry.get("camera").and_then(Value::as_str).filter(|c| matches!(*c, "back" | "front") || c.starts_with("id:")).map(Into::into),
+            size,
+            fps: entry.get("fps").and_then(Value::as_u64).filter(|f| (1..=240).contains(f)).map(|f| f as u32),
+        }
+    }
+
+    fn to_json(&self) -> Value {
+        let mut out = Map::new();
+        if !self.name.is_empty() {
+            out.insert("name".into(), json!(self.name));
+        }
+        if let Some(camera) = &self.camera {
+            out.insert("camera".into(), json!(camera));
+        }
+        if let Some((w, h)) = self.size {
+            out.insert("size".into(), json!([w, h]));
+        }
+        if let Some(fps) = self.fps {
+            out.insert("fps".into(), json!(fps));
+        }
+        Value::Object(out)
+    }
+}
+
+/// The camera, size and rate a start asks for.
+#[derive(Clone, Debug, PartialEq)]
+struct Plan {
+    camera: Option<String>,
+    facing: Facing,
+    size: (u32, u32),
+    fps: u32,
+}
+
+/// The sizes worth offering: what H.264 encoders take, without the thumbnails.
+fn offered_sizes(camera: &Camera) -> Vec<(u32, u32)> {
+    let mut sizes: Vec<(u32, u32)> = camera.sizes.iter().copied().filter(|&(w, h)| (640..=3840).contains(&w) && h <= 2160).collect();
+    sizes.sort_by_key(|&(w, h)| std::cmp::Reverse((u64::from(w) * u64::from(h), w)));
+    sizes.dedup();
+    sizes
+}
+
+/// Full HD if the camera has it, else the largest it has up to that.
+fn auto_size(sizes: &[(u32, u32)]) -> (u32, u32) {
+    if sizes.contains(&DEFAULT_SIZE) {
+        return DEFAULT_SIZE;
+    }
+    sizes.iter().copied().find(|&(w, h)| w <= 1920 && h <= 1440).or(sizes.last().copied()).unwrap_or(DEFAULT_SIZE)
+}
+
+fn camera_for<'a>(picked: &str, cameras: &'a [Camera]) -> Option<&'a Camera> {
+    let facing = |wanted| cameras.iter().find(move |c| c.facing == wanted);
+    match picked.strip_prefix("id:") {
+        Some(id) => cameras.iter().find(|c| c.id == id),
+        None => facing(if picked == "front" { Facing::Front } else { Facing::Back }),
+    }
+    .or_else(|| facing(Facing::Back))
+    .or_else(|| cameras.first())
+}
+
+fn plan(picked: &Picked, cameras: &[Camera]) -> Plan {
+    let wanted = picked.camera.as_deref().unwrap_or("back");
+    let Some(camera) = camera_for(wanted, cameras) else {
+        let facing = if wanted == "front" { Facing::Front } else { Facing::Back };
+        return Plan { camera: None, facing, size: picked.size.unwrap_or(DEFAULT_SIZE), fps: picked.fps.unwrap_or(DEFAULT_FPS) };
+    };
+    let sizes = offered_sizes(camera);
+    let size = picked.size.filter(|s| sizes.contains(s)).unwrap_or_else(|| auto_size(&sizes));
+    let wanted_fps = picked.fps.unwrap_or(DEFAULT_FPS);
+    let fps = if camera.fps.is_empty() || camera.fps.contains(&wanted_fps) {
+        wanted_fps
+    } else {
+        camera.fps.iter().copied().filter(|&f| f <= DEFAULT_FPS).max().unwrap_or(camera.fps[0])
+    };
+    Plan { camera: Some(camera.id.clone()), facing: camera.facing, size, fps }
+}
+
+fn server_options(plan: &Plan) -> Vec<String> {
+    let (w, h) = plan.size;
+    // About 8 Mbit/s for 1080p at 30
+    let bit_rate = (u64::from(w) * u64::from(h) * u64::from(plan.fps) / 8).clamp(4_000_000, 24_000_000);
+    let camera = match &plan.camera {
+        Some(id) => format!("camera_id={id}"),
+        None => format!("camera_facing={}", if plan.facing == Facing::Front { "front" } else { "back" }),
+    };
+    vec![camera, format!("camera_size={w}x{h}"), format!("camera_fps={}", plan.fps), format!("video_bit_rate={bit_rate}"),
+         // A dropped backlog is picked up again at the next keyframe
+         "video_codec_options=i-frame-interval=2".into()]
+}
+
+/// Why it isn't streaming, as far as the person can do something about it.
+#[derive(Debug, PartialEq)]
+enum Trouble {
+    NoAdb,
+    NoPhone,
+    NotAllowed,
+    Away(String),
+    OldAndroid,
+    Failed(String),
+}
+
+impl Trouble {
+    fn text(&self) -> String {
+        match self {
+            Trouble::NoAdb => tr("adb isn't installed"),
+            Trouble::NoPhone => tr("Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"),
+            Trouble::NotAllowed => tr("Allow USB debugging on the phone"),
+            Trouble::Away(name) => tr("Waiting for {name}").field("name", name),
+            Trouble::OldAndroid => tr("The phone needs Android 12 or newer"),
+            Trouble::Failed(_) => tr("The phone couldn't start the camera. Another app may be using it."),
+        }
+    }
+
+    /// For the log.
+    fn reason(&self) -> String {
+        match self {
+            Trouble::NoAdb => "adb not found".into(),
+            Trouble::NoPhone => "no phone".into(),
+            Trouble::NotAllowed => "USB debugging not allowed".into(),
+            Trouble::Away(_) => "the picked phone isn't connected".into(),
+            Trouble::OldAndroid => "Android is older than 12".into(),
+            Trouble::Failed(why) => why.clone(),
+        }
+    }
+
+    fn from_server(error: String) -> Trouble {
+        if error.contains("before Android 12") { Trouble::OldAndroid } else { Trouble::Failed(error) }
+    }
+}
+
+#[derive(Default)]
+struct State {
+    /// The picked phone's serial. None until one is picked or a stream takes the first.
+    device: Option<String>,
+    phones: BTreeMap<String, Picked>,
+    devices: Vec<Device>,
+    cameras: HashMap<String, Vec<Camera>>,
+    /// Why the last open failed, "" after one that worked.
+    waiting: String,
+}
+
+impl State {
+    /// The picked phone, else the first ready one.
+    fn serial(&self) -> Option<String> {
+        self.device.clone().or_else(|| self.devices.iter().find(|d| d.ready()).map(|d| d.serial.clone()))
+    }
+
+    fn picked(&self) -> Picked {
+        self.serial().and_then(|s| self.phones.get(&s).cloned()).unwrap_or_default()
+    }
+
+    fn known_cameras(&self) -> &[Camera] {
+        self.serial().and_then(|s| self.cameras.get(&s)).map(Vec::as_slice).unwrap_or_default()
+    }
+
+    fn plan(&self) -> Plan {
+        plan(&self.picked(), self.known_cameras())
+    }
+
+    fn name_of(&self, serial: &str) -> String {
+        let seen = self.devices.iter().find(|d| d.serial == serial).map(|d| d.model.clone());
+        let kept = self.phones.get(serial).map(|p| p.name.clone());
+        seen.filter(|n| !n.is_empty()).or(kept.filter(|n| !n.is_empty())).unwrap_or_else(|| tr("Android phone"))
+    }
+
+    fn set_devices(&mut self, devices: Vec<Device>) {
+        // A phone that comes back may have other cameras, after an update
+        self.cameras.retain(|serial, _| devices.iter().any(|d| &d.serial == serial && d.ready()));
+        telescope_core::redact::set_hidden("adb", &devices.iter().map(|d| d.serial.clone()).collect::<Vec<_>>());
+        self.devices = devices;
+    }
+}
+
+struct Shared {
+    adb: Adb,
+    /// Where the server file is kept for adb to push.
+    folder: PathBuf,
+    state: Mutex<State>,
+    poster: Mutex<Option<Arc<dyn Poster>>>,
+    scanning: AtomicBool,
+    listing: AtomicBool,
+}
+
+impl Shared {
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn post(&self, token: &str) {
+        if let Some(poster) = self.poster.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            poster.post(token, Value::Null);
+        }
+    }
+
+    /// The picked phone's cameras, asked of it once.
+    fn cameras(&self, serial: &str, open: &OpenStop) -> Result<(), String> {
+        if self.state().cameras.get(serial).is_some_and(|c| !c.is_empty()) {
+            return Ok(());
+        }
+        let cameras = self.adb.cameras(serial, &adb::server_file(&self.folder)?, open)?;
+        self.state().cameras.insert(serial.into(), cameras);
+        self.post(P_CHANGED);
+        Ok(())
+    }
+
+    /// The phone to stream from, ready to use, reconnecting a wireless one adb lost.
+    fn ready_phone(&self, open: &OpenStop) -> Result<String, Trouble> {
+        if (self.adb.find)().is_none() {
+            return Err(Trouble::NoAdb);
+        }
+        let devices = self.adb.devices(open).map_err(Trouble::Failed)?;
+        self.state().set_devices(devices);
+        let Some(serial) = self.state().serial() else {
+            let unauthorized = self.state().devices.iter().any(|d| d.state == "unauthorized");
+            return Err(if unauthorized { Trouble::NotAllowed } else { Trouble::NoPhone });
+        };
+        let found = |state: &State| state.devices.iter().find(|d| d.serial == serial).map(|d| d.state.clone());
+        let mut status = found(&self.state());
+        if status.as_deref() != Some("device") && protocol::address(&serial) {
+            self.adb.reconnect(&serial, open);
+            let devices = self.adb.devices(open).map_err(Trouble::Failed)?;
+            self.state().set_devices(devices);
+            status = found(&self.state());
+        }
+        match status.as_deref() {
+            Some("device") => Ok(serial),
+            Some("unauthorized") => Err(Trouble::NotAllowed),
+            _ => Err(Trouble::Away(self.state().name_of(&serial))),
+        }
+    }
+
+    fn open(&self, open: &OpenStop) -> Result<feed::ScrcpyFeed, Trouble> {
+        let serial = self.ready_phone(open)?;
+        let started = self.cameras(&serial, open).and_then(|()| {
+            let (options, chosen) = {
+                let mut state = self.state();
+                // The first phone taken stays picked: a second one plugged in doesn't take the stream over
+                let chosen = state.device.is_none();
+                if chosen {
+                    state.device = Some(serial.clone());
+                    let name = state.name_of(&serial);
+                    state.phones.entry(serial.clone()).or_default().name = name;
+                }
+                (server_options(&state.plan()), chosen)
+            };
+            if chosen {
+                self.post(P_CHOSEN);
+            }
+            let server = self.adb.start(&serial, &adb::server_file(&self.folder)?, &options, open)?;
+            feed::ScrcpyFeed::open(server, open)
+        });
+        started.map_err(|error| {
+            // A wireless link can die without adb noticing and still list as connected. The next try connects afresh
+            if !open.stopped() && protocol::address(&serial) && !error.contains("ERROR:") {
+                self.adb.reconnect(&serial, open);
+            }
+            Trouble::from_server(error)
+        })
+    }
+}
+
+struct ScrcpySource(Arc<Shared>);
+
+impl StreamSource for ScrcpySource {
+    fn id(&self) -> String {
+        SCRCPY_SOURCE.into()
+    }
+
+    fn name(&self) -> String {
+        tr("Android through scrcpy")
+    }
+
+    fn url(&self) -> String {
+        "scrcpy://".into()
+    }
+
+    fn prepare(&self, _interactive: bool) -> bool {
+        let found = (self.0.adb.find)().is_some();
+        if !found {
+            self.0.post(P_NO_ADB);
+        }
+        found
+    }
+
+    fn open_feed(&self) -> Result<(Codec, Box<dyn VideoFeed>), String> {
+        self.open_feed_stoppable(&OpenStop::default())
+    }
+
+    fn open_feed_stoppable(&self, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
+        let opened = self.0.open(open);
+        let waiting = match &opened {
+            Err(trouble) if !open.stopped() => trouble.text(),
+            _ => String::new(),
+        };
+        self.0.state().waiting = waiting;
+        self.0.post(P_CHANGED);
+        match opened {
+            Ok(feed) => Ok((Codec::H264, Box::new(feed))),
+            Err(_) if open.stopped() => Err("scrcpy: stopped".into()),
+            Err(trouble) => Err(format!("scrcpy: {}", trouble.reason())),
+        }
+    }
+
+    fn control_client(&self) -> Option<Box<dyn ControlClient>> {
+        None
+    }
+
+    fn fps(&self) -> u32 {
+        self.0.state().plan().fps
+    }
+
+    fn auto_canvas(&self) -> Option<(u32, u32)> {
+        Some(self.0.state().plan().size)
+    }
+
+    fn waiting_text(&self) -> String {
+        self.0.state().waiting.clone()
+    }
+
+    fn lost_hint(&self) -> String {
+        tr("Check that the phone is plugged in or on the same network.")
+    }
+}
+
+pub struct ScrcpyPlugin {
+    shared: Arc<Shared>,
+    picked_here: bool,
+    stopped: bool,
+}
+
+impl ScrcpyPlugin {
+    /// folder is where the server file is written for adb to push.
+    pub fn new(adb: Adb, folder: PathBuf) -> ScrcpyPlugin {
+        let shared = Shared { adb, folder, state: Mutex::default(), poster: Mutex::default(), scanning: AtomicBool::default(), listing: AtomicBool::default() };
+        ScrcpyPlugin { shared: Arc::new(shared), picked_here: false, stopped: false }
+    }
+
+    /// Lists adb's phones on a thread of its own.
+    fn scan(&self) {
+        if self.shared.scanning.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            let devices = if (shared.adb.find)().is_some() { shared.adb.devices(&OpenStop::default()).unwrap_or_default() } else { Vec::new() };
+            shared.state().set_devices(devices);
+            shared.scanning.store(false, Ordering::SeqCst);
+            shared.post(P_DEVICES);
+        });
+    }
+
+    /// Asks the picked phone for its cameras, once. The card can then offer them before a start.
+    fn list_cameras(&self) {
+        let serial = {
+            let state = self.shared.state();
+            let ready = |s: &String| state.devices.iter().any(|d| &d.serial == s && d.ready()) && !state.cameras.contains_key(s);
+            state.serial().filter(ready)
+        };
+        let Some(serial) = serial else { return };
+        if self.shared.listing.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let shared = self.shared.clone();
+        std::thread::spawn(move || {
+            if let Err(error) = shared.cameras(&serial, &OpenStop::default()) {
+                telescope_core::diagnostics::events().add("INFO", &format!("scrcpy: couldn't list the cameras: {error}"));
+                // Remembered as none, or every scan would ask again
+                shared.state().cameras.insert(serial, Vec::new());
+            }
+            shared.listing.store(false, Ordering::SeqCst);
+            shared.post(P_CHANGED);
+        });
+    }
+
+    fn streaming(host: &dyn Host) -> bool {
+        host.is_streaming_from(Some(SCRCPY_SOURCE))
+    }
+
+    /// Phones in the order the card lists them: adb's, then the picked one while it's away.
+    fn devices(&self) -> Vec<(String, String)> {
+        let state = self.shared.state();
+        let mut list: Vec<(String, String)> = state.devices.iter().map(|d| {
+            let label = if !d.ready() {
+                tr("{name} (not ready)")
+            } else if protocol::wireless(&d.serial) {
+                tr("{name} (Wi-Fi)")
+            } else {
+                tr("{name} (USB)")
+            };
+            (d.serial.clone(), label.field("name", state.name_of(&d.serial)))
+        }).collect();
+        if let Some(serial) = state.device.as_ref().filter(|s| !state.devices.iter().any(|d| &d.serial == *s)) {
+            list.push((serial.clone(), tr("{name} (not connected)").field("name", state.name_of(serial))));
+        }
+        list
+    }
+
+    /// (what's saved, what the card calls it).
+    fn camera_items(&self) -> Vec<(String, String)> {
+        let state = self.shared.state();
+        let mut items = vec![("back".to_string(), tr("Back")), ("front".to_string(), tr("Front"))];
+        for camera in state.known_cameras() {
+            let label = match camera.facing {
+                Facing::Back => tr("Camera {id} (back)"),
+                Facing::Front => tr("Camera {id} (front)"),
+                Facing::Other => tr("Camera {id}"),
+            };
+            items.push((format!("id:{}", camera.id), label.field("id", &camera.id)));
+        }
+        // Kept in the list while the phone's cameras aren't known
+        if let Some(saved) = state.picked().camera.filter(|c| !items.iter().any(|(v, _)| v == c)) {
+            let id = saved.trim_start_matches("id:").to_string();
+            items.push((saved, tr("Camera {id}").field("id", id)));
+        }
+        items
+    }
+
+    fn sizes(&self) -> Vec<(u32, u32)> {
+        let state = self.shared.state();
+        let picked = state.picked();
+        let camera = camera_for(picked.camera.as_deref().unwrap_or("back"), state.known_cameras());
+        let mut sizes = camera.map(offered_sizes).unwrap_or_default();
+        if let Some(saved) = picked.size.filter(|s| !sizes.contains(s)) {
+            sizes.push(saved);
+        }
+        sizes
+    }
+
+    fn rates(&self) -> Vec<u32> {
+        let state = self.shared.state();
+        let picked = state.picked();
+        let camera = camera_for(picked.camera.as_deref().unwrap_or("back"), state.known_cameras());
+        let mut rates = camera.map(|c| c.fps.clone()).unwrap_or_default();
+        if rates.is_empty() {
+            rates.push(picked.fps.unwrap_or(DEFAULT_FPS));
+        }
+        rates.sort_unstable_by(|a, b| b.cmp(a));
+        rates
+    }
+
+    fn props(&self, streaming: bool) -> Value {
+        let devices = self.devices();
+        let cameras = self.camera_items();
+        let sizes = self.sizes();
+        let rates = self.rates();
+        let found = (self.shared.adb.find)().is_some();
+        let state = self.shared.state();
+        let (picked, plan, serial) = (state.picked(), state.plan(), state.serial());
+        let status = state.devices.iter().find(|d| Some(&d.serial) == serial.as_ref()).map(|d| d.state.as_str());
+        let (kind, text, hint) = if !found {
+            ("status_warn", tr("adb not found"), tr("This needs adb. Install Android's platform tools, or on Windows get adb under Add device."))
+        } else if status == Some("unauthorized") {
+            ("status_warn", tr("Not allowed yet"), tr("Allow USB debugging in the question on the phone."))
+        } else if status != Some("device") {
+            ("status_warn", tr("No phone"),
+             tr("Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."))
+        } else if streaming && state.waiting.is_empty() {
+            ("status_ok", format!("{}×{}, {} fps", plan.size.0, plan.size.1, plan.fps), String::new())
+        } else if streaming {
+            ("status_warn", tr("Reconnecting"), state.waiting.clone())
+        } else {
+            ("status_dim", tr("Not streaming"), String::new())
+        };
+        let items: Vec<String> = if devices.is_empty() { vec![tr("No phone")] } else { devices.iter().map(|(_, l)| l.clone()).collect() };
+        let mut size_items = vec![tr("Auto")];
+        size_items.extend(sizes.iter().map(|(w, h)| format!("{w}×{h}")));
+        let camera = picked.camera.as_deref().unwrap_or("back");
+        json!({
+            "visible": self.picked_here,
+            "status-text": text, "status-kind": kind, "status-tip": hint,
+            "device-items": items,
+            "device-current": devices.iter().position(|(s, _)| Some(s) == serial.as_ref()).unwrap_or(0),
+            "has-device": !devices.is_empty(),
+            "camera-items": cameras.iter().map(|(_, l)| l.clone()).collect::<Vec<_>>(),
+            "camera-current": cameras.iter().position(|(v, _)| v == camera).unwrap_or(0),
+            "size-items": size_items,
+            "size-current": picked.size.and_then(|s| sizes.iter().position(|x| *x == s)).map_or(0, |i| i + 1),
+            "fps-items": rates.iter().map(|f| format!("{f} fps")).collect::<Vec<_>>(),
+            "fps-current": rates.iter().position(|f| *f == plan.fps).unwrap_or(0),
+        })
+    }
+
+    fn render(&self, host: &mut dyn Host) {
+        let props = self.props(Self::streaming(host));
+        host.set_ui_props("card", &props);
+    }
+
+    /// Saves a change to what's picked for the current phone and starts its camera again if it's streaming.
+    fn change(&self, host: &mut dyn Host, change: impl FnOnce(&mut Picked)) {
+        {
+            let mut state = self.shared.state();
+            let Some(serial) = state.serial() else { return };
+            let name = state.name_of(&serial);
+            state.device = Some(serial.clone());
+            let phone = state.phones.entry(serial).or_default();
+            phone.name = name;
+            change(phone);
+        }
+        Self::restart(host);
+    }
+
+    fn restart(host: &mut dyn Host) {
+        host.schedule_save();
+        if Self::streaming(host) {
+            host.reconnect_source(SCRCPY_SOURCE);
+        }
+    }
+}
+
+impl Plugin for ScrcpyPlugin {
+    fn info(&self) -> PluginInfo {
+        PluginInfo {
+            name: PLUGIN_NAME.into(),
+            title: n_("Android through scrcpy").into(),
+            about: n_("Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it.").into(),
+            when_off: n_("Android through scrcpy isn't in the device picker and its card is gone too.").into(),
+            category: "streaming".into(),
+            icon: "phone".into(),
+            pinned: true,
+            limited: true,
+            ..PluginInfo::default()
+        }
+    }
+
+    fn setup(&mut self, host: &mut dyn Host) {
+        self.stopped = false;
+        *self.shared.poster.lock().unwrap_or_else(|e| e.into_inner()) = host.poster();
+        host.add_stream_source(Arc::new(ScrcpySource(self.shared.clone())));
+    }
+
+    fn shutdown(&mut self, host: &mut dyn Host) {
+        self.stopped = true;
+        host.cancel_schedule(T_SCAN);
+        host.clear_issue(Some(PLUGIN_NAME), None);
+        host.remove_stream_source(SCRCPY_SOURCE);
+    }
+
+    fn card(&mut self) -> Option<CardSpec> {
+        let props = self.props(false);
+        Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "ScrcpyCard".into(), props }, region: "right".into() })
+    }
+
+    fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
+        if self.stopped {
+            return;
+        }
+        match event {
+            Event::SourceSelected { source_id } => {
+                self.picked_here = source_id == SCRCPY_SOURCE;
+                if self.picked_here {
+                    host.schedule(0, T_SCAN);
+                }
+                self.render(host);
+            }
+            Event::StreamsChanged { .. } => {
+                if Self::streaming(host) {
+                    host.clear_issue(Some(PLUGIN_NAME), None);
+                    host.schedule(SCAN_MS, T_SCAN);
+                }
+                self.render(host);
+            }
+            Event::TimerFired { owner, token } if owner == PLUGIN_NAME && token == T_SCAN => {
+                if self.picked_here || Self::streaming(host) {
+                    self.scan();
+                    host.schedule(SCAN_MS, T_SCAN);
+                }
+            }
+            Event::Posted { owner, token, .. } if owner == PLUGIN_NAME => {
+                match token.as_str() {
+                    P_DEVICES => self.list_cameras(),
+                    P_CHOSEN => host.schedule_save(),
+                    P_NO_ADB => host.show_issue(PLUGIN_NAME, Issue {
+                        title: tr("adb isn't installed"),
+                        text: tr("This needs adb. Install Android's platform tools, or on Windows get adb under Add device."),
+                        actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false,
+                    }),
+                    _ => {}
+                }
+                self.render(host);
+            }
+            _ => {}
+        }
+    }
+
+    fn on_ui(&mut self, host: &mut dyn Host, event: &UiEvent) {
+        let Some(i) = event.args.first().and_then(Value::as_u64).map(|i| i as usize) else { return };
+        match event.callback.as_str() {
+            "device-picked" => {
+                let Some((serial, _)) = self.devices().get(i).cloned() else { return };
+                self.shared.state().device = Some(serial);
+                Self::restart(host);
+                self.list_cameras();
+            }
+            "camera-picked" => {
+                let Some((camera, _)) = self.camera_items().get(i).cloned() else { return };
+                self.change(host, |p| p.camera = Some(camera));
+            }
+            "size-picked" => {
+                let size = i.checked_sub(1).and_then(|i| self.sizes().get(i).copied());
+                self.change(host, |p| p.size = size);
+            }
+            "fps-picked" => {
+                let Some(fps) = self.rates().get(i).copied() else { return };
+                self.change(host, |p| p.fps = Some(fps));
+            }
+            _ => return,
+        }
+        self.render(host);
+    }
+
+    fn diagnostics(&self) -> Vec<(String, String)> {
+        let state = self.shared.state();
+        let phones: Vec<String> = state.devices.iter()
+            .map(|d| format!("{} over {} ({})", d.model, if protocol::wireless(&d.serial) { "Wi-Fi" } else { "USB" }, d.state)).collect();
+        let adb = if (self.shared.adb.find)().is_some() { "found" } else { "not found" };
+        let phones = if phones.is_empty() { "none seen".into() } else { phones.join("; ") };
+        vec![("Android through scrcpy".into(), format!("server {}, adb {adb}, phones: {phones}", protocol::VERSION))]
+    }
+
+    fn get_config(&self) -> Value {
+        let state = self.shared.state();
+        let phones: Map<String, Value> = state.phones.iter().map(|(serial, p)| (serial.clone(), p.to_json())).collect();
+        let mut cfg = json!({"phones": phones});
+        if let Some(device) = &state.device {
+            cfg["device"] = json!(device);
+        }
+        cfg
+    }
+
+    fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
+        let mut state = self.shared.state();
+        state.device = cfg.get("device").and_then(Value::as_str).filter(|s| !s.is_empty()).map(Into::into);
+        state.phones = cfg.get("phones").and_then(Value::as_object).into_iter().flatten()
+            .filter_map(|(serial, entry)| Some((serial.clone(), Picked::from_json(entry.as_object()?)))).collect();
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

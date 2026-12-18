@@ -253,6 +253,12 @@ msgstr "Tüm yayınlar"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "En sağdaki Dinamik seçeneği bağlantına göre kendini ayarlar."
 
+msgid "Allow USB debugging in the question on the phone."
+msgstr ""
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
+
 msgid "Allow USB debugging on the phone."
 msgstr "Telefonda USB hata ayıklamaya izin ver."
 
@@ -325,6 +331,18 @@ msgstr ""
 "Android kameranın arka planda başlamasına izin vermedi.\n"
 "\n"
 "Telefonda Telescope'u öne getir ve tekrar dene."
+
+msgid "Android phone"
+msgstr ""
+
+msgid "Android through scrcpy"
+msgstr ""
+
+msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgstr ""
+
+msgid "Android through scrcpy sends the picture without sound."
+msgstr ""
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Bir telefonla USB üzerinden iletişim kurmaya yarayan Android aracı"
@@ -709,6 +727,18 @@ msgstr "Kamera kapalı"
 msgid "Camera on"
 msgstr "Kamera açık"
 
+#, python-brace-format
+msgid "Camera {id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (back)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (front)"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "Telefona bağlanılamıyor"
 
@@ -844,6 +874,9 @@ msgstr "Aygıtın hâlâ açık olduğunu kontrol et."
 
 msgid "Check that the phone is on the same network."
 msgstr "Telefonun aynı ağda olduğunu kontrol et."
+
+msgid "Check that the phone is plugged in or on the same network."
+msgstr ""
 
 msgid "Check that the sender is still running."
 msgstr "Göndericinin hâlâ çalıştığını kontrol et."
@@ -2054,6 +2087,9 @@ msgstr "Telefondan"
 msgid "From the plugin “{name}”"
 msgstr "“{name}” eklentisinden"
 
+msgid "Front"
+msgstr ""
+
 #. part of a lens name: the front (selfie) camera
 msgctxt "lens"
 msgid "Front"
@@ -2375,6 +2411,9 @@ msgstr "Çekim bitmeden önce kaç fotoğraf çekilecek."
 
 msgid "How many pictures a second the browser sends."
 msgstr "Tarayıcının saniyede kaç görüntü gönderdiği."
+
+msgid "How many pictures a second the phone sends."
+msgstr ""
 
 msgid "How many stops each press moves"
 msgstr "Her basışın kaç durak ilerlediği"
@@ -3374,6 +3413,9 @@ msgstr "Mikrofon yok"
 msgid "No microphone: {problem}"
 msgstr "Mikrofon yok: {problem}"
 
+msgid "No phone"
+msgstr ""
+
 msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
 msgstr "USB üzerinden telefon bulunamadı. Telefonu bağla ve telefon sorduğunda USB hata ayıklamaya izin ver."
 
@@ -3416,6 +3458,9 @@ msgstr "Yok"
 
 msgid "Normal"
 msgstr "Normal"
+
+msgid "Not allowed yet"
+msgstr ""
 
 msgid "Not armed"
 msgstr "Etkin değil"
@@ -3977,6 +4022,9 @@ msgstr "Bir denetim seç."
 msgid "Pick a device"
 msgstr "Bir cihaz seç"
 
+msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
+msgstr ""
+
 msgid "Pick a phone to pair over USB."
 msgstr "USB üzerinden eşleştirmek için bir telefon seç."
 
@@ -4003,6 +4051,9 @@ msgstr "Arkana gelecek rengi seç."
 
 msgid "Pick the picture that goes behind you."
 msgstr "Arkana gelecek görüntüyü seç."
+
+msgid "Pick which of the phone's cameras to stream."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Birden fazla telefon takılı olduğunda uygulamanın hangi telefona yükleneceğini seç"
@@ -4051,6 +4102,9 @@ msgstr "Konum"
 
 msgid "Play"
 msgstr "Oynat"
+
+msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Cihazı tak veya başka bir kamera seç."
@@ -5693,6 +5747,9 @@ msgstr "Geniş açılı bir lensin (sağ) veya uzun odaklı bir lensin (sol) kav
 msgid "Straighten the marked sheet."
 msgstr "İşaretlenen kağıdı düzelt."
 
+msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
+msgstr ""
+
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr "Aynı anda ayrı bir sanal kamerada başka bir kameradan yayın yap."
 
@@ -6526,6 +6583,9 @@ msgstr "Telefon uygulaması Dinamik için çok eski ve uygulama güncellenene ka
 msgid "The phone app that streams the camera to this computer"
 msgstr "Kamerayı bu bilgisayara yayınlayan telefon uygulaması"
 
+msgid "The phone couldn't start the camera. Another app may be using it."
+msgstr ""
+
 msgid "The phone couldn't take the photo."
 msgstr "Telefon fotoğrafı çekemedi."
 
@@ -6606,6 +6666,9 @@ msgstr "Telefon kendini korumak için ısındığında kare hızını düşürü
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "Telefon elle seçtiğin noktaya göre ölçüm yapıyor."
+
+msgid "The phone needs Android 12 or newer"
+msgstr ""
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Telefonun H.264'ü standart renkle göndermesi gerekiyor. LensLink'te HEVC, HDR ve Log'u kapat."
@@ -6786,6 +6849,9 @@ msgstr "Diğer uygulamaların sanal kameradan aldığı görüntünün boyutu"
 
 msgid "The size the browser sends. If the camera doesn't support this size the browser sends what the camera can do."
 msgstr "Tarayıcının gönderdiği boyut. Kamera bu boyutu desteklemiyorsa tarayıcı kameranın yapabildiği boyutu gönderir."
+
+msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
+msgstr ""
 
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr "Yayının kamerayı açtığı boyut. Hareketsiz görseller ve GIF'ler çalışır; saydam kısımlar koyu arka planı gösterir."
@@ -7052,6 +7118,9 @@ msgstr "Bu lens bir seferde tek fotoğraf çeker"
 msgid "This mode sets its own exposure"
 msgstr "Bu mod kendi pozlamasını ayarlar"
 
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgstr ""
+
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
 msgstr "Bu tek seferlik indirme (yaklaşık {mb} MB), Arka plan kırpmasına daha temiz kenarlar kazandırır."
@@ -7246,6 +7315,9 @@ msgstr "Kapat"
 
 msgid "Turn on"
 msgstr "Aç"
+
+msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Önce telefon mikrofonunu aç. Kamera kapalıyken sadece mikrofon yayın yapar."
@@ -7677,6 +7749,10 @@ msgstr "Telefonun kamerası bekleniyor... ({seconds}s)"
 
 msgid "Waiting for the picture"
 msgstr "Görüntü bekleniyor"
+
+#, python-brace-format
+msgid "Waiting for {name}"
+msgstr ""
 
 #, python-brace-format
 msgid "Waiting for {source}"
@@ -8112,6 +8188,12 @@ msgstr "USB için adb gereklidir ve Telescope bunu <a href=\"{link}\">Google'dan
 
 msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
 msgstr "USB için adb gereklidir ancak yüklü değil. Wi-Fi, adb olmadan da çalışır."
+
+msgid "adb isn't installed"
+msgstr ""
+
+msgid "adb not found"
+msgstr ""
 
 msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
 msgstr "adb.exe veya platform-tools zip (adb.exe *.zip)"
@@ -8843,6 +8925,22 @@ msgstr "{mode}, hizalama yok"
 #, python-brace-format
 msgid "{m} min {s} s left"
 msgstr "{m} dk {s} sn kaldı"
+
+#, python-brace-format
+msgid "{name} (USB)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (Wi-Fi)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not connected)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not ready)"
+msgstr ""
 
 #, python-brace-format
 msgid "{name} can be {options}, not {value}."
