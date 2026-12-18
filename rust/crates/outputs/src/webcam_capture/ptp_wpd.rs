@@ -9,13 +9,14 @@ use super::gphoto_lib::Rig;
 use super::ptp::{self, Reply, Transport};
 use super::ptp_rig::{Pacing, PtpCamera};
 use std::collections::HashSet;
+use std::marker::PhantomData;
 use std::sync::mpsc::{channel, Sender};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use windows::core::{AgileReference, HSTRING, PWSTR};
 use windows::Win32::Devices::PortableDevices::*;
-use windows::Win32::Foundation::PROPERTYKEY;
-use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
+use windows::Win32::Foundation::{PROPERTYKEY, RPC_E_CHANGED_MODE};
+use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PROPVARIANT};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 
 /// What a DSLR's location starts with after the "gphoto2:" the webcam list adds.
@@ -24,6 +25,8 @@ pub const PORT_PREFIX: &str = "wpd:";
 const DEFAULT_CHUNK: u32 = 256 * 1024;
 /// The most data one operation may carry; a live view frame is a few hundred kilobytes.
 const MAX_DATA: u64 = 32 * 1024 * 1024;
+/// The most asked for at a time, whatever size the driver suggests.
+const MAX_CHUNK: u32 = 4 * 1024 * 1024;
 /// GENERIC_READ and GENERIC_WRITE, which the driver wants before it takes commands.
 const ACCESS: u32 = 0xC000_0000;
 /// SECURITY_IMPERSONATION, the level Microsoft's samples open devices at.
@@ -35,22 +38,40 @@ const AFTER_CANCEL: Duration = Duration::from_secs(3);
 const RELEASE_WAIT: Duration = Duration::from_secs(3);
 
 /// COM on the thread that makes this, undone when it is dropped (every successful call, including the one that found COM already up, is
-/// matched by one).
-struct Com(bool);
+/// matched by one). It can't move to another thread.
+struct Com {
+    undo: bool,
+    _one_thread: PhantomData<*const ()>,
+}
 
 impl Com {
-    fn new() -> Com {
+    fn new() -> Result<Com, String> {
         // SAFETY: COM on this thread; undone once in drop when this call succeeded
-        Com(unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok())
+        let result = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        // A thread that is already single threaded has COM up, which does for these calls
+        if result.is_err() && result != RPC_E_CHANGED_MODE {
+            return Err(format!("COM didn't start: {}", result.message()));
+        }
+        Ok(Com { undo: result.is_ok(), _one_thread: PhantomData })
     }
 }
 
 impl Drop for Com {
     fn drop(&mut self) {
-        if self.0 {
-            // SAFETY: matches the successful CoInitializeEx in new
+        if self.undo {
+            // SAFETY: matches the successful CoInitializeEx in new, on the same thread
             unsafe { CoUninitialize() };
         }
+    }
+}
+
+/// Memory a portable device call allocated, freed when dropped.
+struct Allocated<T>(*mut T);
+
+impl<T> Drop for Allocated<T> {
+    fn drop(&mut self) {
+        // SAFETY: allocated for us, freed once; null is allowed
+        unsafe { CoTaskMemFree(Some(self.0 as *const _)) };
     }
 }
 
@@ -70,8 +91,8 @@ fn text(mut call: impl FnMut(PWSTR, *mut u32) -> windows::core::Result<()>) -> O
 /// The cameras that can do live view over PTP, as (name, "wpd:" and the device's id): the Nikons and Canons among the portable devices.
 /// Phones and other cameras are left out. Cheap, since it only asks the manager and opens no device.
 pub fn detect() -> Result<Vec<(String, String)>, String> {
-    let _com = Com::new();
-    // SAFETY: the manager is made here and used on this thread; each id the manager allocated is freed once, right after it is copied out
+    let _com = Com::new()?;
+    // SAFETY: the manager is made here and used on this thread; the ids it allocated are owned here and read before they are freed
     unsafe {
         let manager: IPortableDeviceManager = CoCreateInstance(&PortableDeviceManager, None, CLSCTX_INPROC_SERVER).map_err(|e| e.to_string())?;
         manager.RefreshDeviceList().map_err(|e| e.to_string())?;
@@ -83,10 +104,12 @@ pub fn detect() -> Result<Vec<(String, String)>, String> {
         let mut ids = vec![PWSTR::null(); count as usize];
         manager.GetDevices(ids.as_mut_ptr(), &mut count).map_err(|e| e.to_string())?;
         let mut found = Vec::new();
-        for id in ids.iter().take(count as usize) {
-            let device = id.to_string();
-            CoTaskMemFree(Some(id.0 as *const _));
-            let Ok(device) = device else { continue };
+        let ids: Vec<Allocated<u16>> = ids.iter().take(count as usize).map(|id| Allocated(id.0)).collect();
+        for id in &ids {
+            if id.0.is_null() {
+                continue;
+            }
+            let Ok(device) = PWSTR(id.0).to_string() else { continue };
             let pnp = HSTRING::from(device.as_str());
             let maker = text(|buffer, len| manager.GetDeviceManufacturer(&pnp, buffer, len)).unwrap_or_default().to_ascii_lowercase();
             if !(maker.contains("nikon") || maker.contains("canon")) {
@@ -163,6 +186,7 @@ fn response(result: &IPortableDeviceValues) -> windows::core::Result<(u16, Vec<u
                     let mut value = PROPVARIANT::default();
                     if collection.GetAt(i, &raw mut value).is_ok() {
                         params.extend(u32::try_from(&value).ok());
+                        let _ = PropVariantClear(&raw mut value);
                     }
                 }
             }
@@ -201,12 +225,11 @@ fn run(port: &dyn Port, op: u16, op_params: &[u32], data_out: Option<&[u8]>) -> 
         return Ok(Reply { code, params, data: Vec::new() });
     }
     // A transfer exists only for an operation the camera accepted
-    // SAFETY: the string is allocated by the result and freed here once copied
+    // SAFETY: the string is allocated by the result, NUL-terminated and owned here
     let context = unsafe {
-        first.GetStringValue(&WPD_PROPERTY_MTP_EXT_TRANSFER_CONTEXT).ok().and_then(|c| {
-            let text = c.to_string();
-            CoTaskMemFree(Some(c.0 as *const _));
-            text.ok()
+        first.GetStringValue(&WPD_PROPERTY_MTP_EXT_TRANSFER_CONTEXT).ok().filter(|c| !c.is_null()).and_then(|c| {
+            let _owned = Allocated(c.0);
+            c.to_string().ok()
         })
     };
     // A driver that opens a transfer gives its response code with the end of it, so a reply with a context and no code is an accepted one
@@ -246,7 +269,8 @@ fn read_data(port: &dyn Port, context: &HSTRING, total: u64, chunk: u32) -> wind
     if !unknown && total > MAX_DATA {
         return Err(failure("the camera announced more data than a frame can be"));
     }
-    let mut data = Vec::with_capacity(if unknown { chunk as u64 } else { total }.min(MAX_DATA) as usize);
+    let chunk = chunk.clamp(1, MAX_CHUNK);
+    let mut data = Vec::with_capacity(if unknown { u64::from(chunk) } else { total }.min(MAX_DATA) as usize);
     loop {
         let left = if unknown { u64::from(chunk) } else { total - data.len() as u64 };
         if left == 0 {
@@ -254,7 +278,7 @@ fn read_data(port: &dyn Port, context: &HSTRING, total: u64, chunk: u32) -> wind
         }
         let want = left.min(u64::from(chunk)) as u32;
         let p = command(&WPD_COMMAND_MTP_EXT_READ_DATA)?;
-        // SAFETY: the keys are statics; the buffer given is the size asked for and the one returned is freed once copied
+        // SAFETY: the keys are statics; the buffer given is the size asked for and the one returned is ours to free
         let n = unsafe {
             p.SetStringValue(&WPD_PROPERTY_MTP_EXT_TRANSFER_CONTEXT, context)?;
             p.SetUnsignedIntegerValue(&WPD_PROPERTY_MTP_EXT_TRANSFER_NUM_BYTES_TO_READ, want)?;
@@ -263,18 +287,17 @@ fn read_data(port: &dyn Port, context: &HSTRING, total: u64, chunk: u32) -> wind
             let read = result.GetUnsignedIntegerValue(&WPD_PROPERTY_MTP_EXT_TRANSFER_NUM_BYTES_READ)?;
             let (mut at, mut size) = (std::ptr::null_mut::<u8>(), 0u32);
             result.GetBufferValue(&WPD_PROPERTY_MTP_EXT_TRANSFER_DATA, &mut at, &mut size)?;
-            if at.is_null() {
-                0
-            } else {
-                let n = read.min(size) as usize;
-                data.extend_from_slice(std::slice::from_raw_parts(at, n));
-                CoTaskMemFree(Some(at as *const _));
-                n
+            let buffer = Allocated(at);
+            let n = if buffer.0.is_null() { 0 } else { read.min(size) as usize };
+            if n > want as usize || (data.len() + n) as u64 > MAX_DATA {
+                return Err(failure("the camera sent more data than was asked for"));
             }
+            if n > 0 {
+                // The buffer holds `size` bytes and n is no more than that
+                data.extend_from_slice(std::slice::from_raw_parts(buffer.0, n));
+            }
+            n
         };
-        if data.len() as u64 > MAX_DATA {
-            return Err(failure("the camera sent more data than a frame can be"));
-        }
         // A short read ends a transfer of unknown length; for a known one it is the data ending too early
         if n < want as usize {
             if unknown {
@@ -351,25 +374,31 @@ pub struct WpdTransport {
     dead: bool,
 }
 
-/// The device, closed when the worker lets go of it.
-struct Device(IPortableDevice);
+/// The device, closed when the worker lets go of it. The flag it shares with the canceller says it has been, so the two
+/// never run into each other.
+struct Device {
+    device: IPortableDevice,
+    closed: Arc<Mutex<bool>>,
+}
 
 impl Port for Device {
     fn send(&self, params: &IPortableDeviceValues) -> windows::core::Result<IPortableDeviceValues> {
         // SAFETY: params is a live values object
-        unsafe { self.0.SendCommand(0, params) }
+        unsafe { self.device.SendCommand(0, params) }
     }
 }
 
 impl Drop for Device {
     fn drop(&mut self) {
+        let mut closed = self.closed.lock().unwrap_or_else(|e| e.into_inner());
+        *closed = true;
         // SAFETY: the device is open and isn't used again
-        let _ = unsafe { self.0.Close() };
+        let _ = unsafe { self.device.Close() };
     }
 }
 
 fn open_device(id: &str) -> Result<Made, String> {
-    let open = || -> windows::core::Result<(IPortableDevice, AgileReference<IPortableDevice>)> {
+    let open = || -> windows::core::Result<(Device, AgileReference<IPortableDevice>)> {
         // SAFETY: the client info is a values object filled before the call; the device is used only on the worker's thread
         unsafe {
             let device: IPortableDevice = CoCreateInstance(&PortableDevice, None, CLSCTX_INPROC_SERVER)?;
@@ -381,23 +410,30 @@ fn open_device(id: &str) -> Result<Made, String> {
             info.SetUnsignedIntegerValue(&WPD_CLIENT_SECURITY_QUALITY_OF_SERVICE, IMPERSONATION)?;
             info.SetUnsignedIntegerValue(&WPD_CLIENT_DESIRED_ACCESS, ACCESS)?;
             device.Open(&HSTRING::from(id), &info)?;
-            let agile = AgileReference::new(&device)?;
+            // Closed by Drop from here, whatever fails next
+            let device = Device { device, closed: Arc::default() };
+            let agile = AgileReference::new(&device.device)?;
             Ok((device, agile))
         }
     };
     let (device, agile) = open().map_err(|e| format!("the camera wouldn't open: {e}"))?;
+    let closed = device.closed.clone();
     // Cancelling runs on a thread of its own with COM up, since the reference is resolved there
     let cancel = move || {
-        let agile = agile.clone();
+        let (agile, closed) = (agile.clone(), closed.clone());
         let _ = std::thread::Builder::new().name("wpd-cancel".into()).spawn(move || {
-            let _com = Com::new();
+            let Ok(_com) = Com::new() else { return };
+            let closed = closed.lock().unwrap_or_else(|e| e.into_inner());
+            if *closed {
+                return;
+            }
             if let Ok(device) = agile.resolve() {
-                // SAFETY: the device is live; Cancel is meant to be called while another thread waits in SendCommand
+                // SAFETY: the device is live and stays open while the flag is held; Cancel is meant to be called while another thread waits in SendCommand
                 let _ = unsafe { device.Cancel() };
             }
         });
     };
-    Ok((Box::new(Device(device)), Box::new(cancel)))
+    Ok((Box::new(device), Box::new(cancel)))
 }
 
 impl WpdTransport {
@@ -414,8 +450,9 @@ impl WpdTransport {
         std::thread::Builder::new().name("wpd-camera".into()).spawn(move || {
             // Dropped last: the claim after the device and the apartment
             let _claim = claim;
-            let _com = Com::new();
-            let (port, cancel) = match make() {
+            let made = Com::new().and_then(|com| make().map(|made| (com, made)));
+            // The apartment outlives the port, which is declared after it
+            let (_com, (port, cancel)) = match made {
                 Ok(made) => made,
                 Err(why) => {
                     let _ = ready.send(Err(why));

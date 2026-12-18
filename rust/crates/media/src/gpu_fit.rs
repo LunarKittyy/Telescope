@@ -134,7 +134,7 @@ impl Gpu {
             for (i, (fit, plane)) in fits.iter().zip(&planes).enumerate() {
                 let target = self.texture(fit.size.0, fit.size.1, wgpu::TextureFormat::R8Unorm);
                 let (x, y, bw, bh) = fit.area;
-                let settings = self.uniform(bytemuck_u32(&[x, y, bw, bh, BARS[i], 2 * i as u32, 2 * i as u32 + 1, 0]));
+                let settings = self.uniform(bytemuck::cast_slice(&[x, y, bw, bh, BARS[i], 2 * i as u32, 2 * i as u32 + 1, 0]));
                 let source = plane.create_view(&Default::default());
                 let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("fit"),

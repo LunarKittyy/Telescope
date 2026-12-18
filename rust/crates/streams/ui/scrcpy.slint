@@ -1,0 +1,93 @@
+// The Android through scrcpy card: which phone adb sees, which of its cameras, the size and the frame rate.
+
+import { Theme, Icons, Card, RailRow, ChoiceField } from "@ui-kit/ui-kit.slint";
+
+export component ScrcpyCard inherits Card {
+    in property <string> status-text;
+    in property <string> status-kind: "status_dim";
+    in property <string> status-tip;
+    in property <[string]> device-items;
+    in-out property <int> device-current;
+    in property <bool> has-device;
+    in property <[string]> camera-items;
+    in-out property <int> camera-current;
+    in property <[string]> size-items: ["Auto"];
+    in-out property <int> size-current;
+    in property <[string]> fps-items;
+    in-out property <int> fps-current;
+    callback device-picked(int);
+    callback camera-picked(int);
+    callback size-picked(int);
+    callback fps-picked(int);
+
+    title: @tr("Android through scrcpy");
+    tip: @tr("Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it.");
+    icon: Icons.phone;
+    header-status: root.status-text;
+    header-status-detail: root.status-tip;
+    header-status-label: @tr("Camera");
+    header-status-kind: root.status-kind == "status_ok" ? "ok" : root.status-kind == "status_warn" ? "warn" : "";
+
+    RailRow {
+        icon: Icons.phone;
+        label: @tr("Phone");
+        tip-detail: @tr("Pick a phone that's plugged in or connected with adb over Wi-Fi.");
+        hue: root.hue;
+        enabled: root.has-device;
+        ChoiceField {
+            name: @tr("Phone");
+            tip: @tr("Phone");
+            tip-detail: @tr("Pick a phone that's plugged in or connected with adb over Wi-Fi.");
+            horizontal-stretch: 1;
+            items: root.device-items;
+            current <=> root.device-current;
+            enabled: root.has-device;
+            picked(i) => { root.device-current = i; root.device-picked(i); }
+        }
+    }
+    RailRow {
+        icon: Icons.video;
+        label: @tr("Camera");
+        tip-detail: @tr("Pick which of the phone's cameras to stream.");
+        hue: root.hue;
+        ChoiceField {
+            name: @tr("Camera");
+            tip: @tr("Camera");
+            tip-detail: @tr("Pick which of the phone's cameras to stream.");
+            horizontal-stretch: 1;
+            items: root.camera-items;
+            current <=> root.camera-current;
+            picked(i) => { root.camera-current = i; root.camera-picked(i); }
+        }
+    }
+    RailRow {
+        icon: Icons.grid;
+        label: @tr("Resolution");
+        tip-detail: @tr("The size the phone sends. Auto takes 1920×1080 where the camera has it.");
+        hue: root.hue;
+        ChoiceField {
+            caption: @tr("Resolution");
+            compact: true;
+            tip: @tr("Resolution");
+            tip-detail: @tr("The size the phone sends. Auto takes 1920×1080 where the camera has it.");
+            items: root.size-items;
+            current <=> root.size-current;
+            picked(i) => { root.size-current = i; root.size-picked(i); }
+        }
+    }
+    RailRow {
+        icon: Icons.film;
+        label: @tr("Frame rate");
+        tip-detail: @tr("How many pictures a second the phone sends.");
+        hue: root.hue;
+        ChoiceField {
+            caption: @tr("Frame rate");
+            tip: @tr("Frame rate");
+            tip-detail: @tr("How many pictures a second the phone sends.");
+            compact: true;
+            items: root.fps-items;
+            current <=> root.fps-current;
+            picked(i) => { root.fps-current = i; root.fps-picked(i); }
+        }
+    }
+}

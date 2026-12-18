@@ -891,10 +891,15 @@ impl Pipeline {
         }
         let entry = &mut self.steps[i];
         // It may need uniforms that depend on this frame's size, and on the pictures it just made
+        let mut textures = textures;
         if let Kind::Either(slot, cpu) = &mut entry.kind {
             let (w, h) = (frame.width, frame.height);
             if let Ok(Some(uniforms)) = catch_unwind(AssertUnwindSafe(|| cpu.card_uniforms(w, h))) {
                 slot.set_uniforms(&gpu, uniforms);
+            }
+            // and pictures that only the size decides, which need nothing from the frame
+            if let Ok(Some(sized)) = catch_unwind(AssertUnwindSafe(|| cpu.card_size_textures(w, h))) {
+                textures.get_or_insert_with(Vec::new).extend(sized);
             }
         }
         let slot = entry.kind.slot();

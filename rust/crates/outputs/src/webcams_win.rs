@@ -166,43 +166,43 @@ mod real {
     use crate::webcams::{is_virtual, tell_apart, Device};
     use std::collections::HashMap;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::{Arc, Mutex, Once};
+    use std::sync::{Arc, Mutex, OnceLock};
     use std::time::{Duration, Instant};
     use windows::core::{GUID, HSTRING, PWSTR};
     use windows::Win32::Media::MediaFoundation::*;
-    use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, COINIT_MULTITHREADED};
+    use windows::Win32::System::Com::{CoIncrementMTAUsage, CoTaskMemFree};
+    use windows::Win32::System::LibraryLoader::{LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
 
     /// How long a read waits for a frame before the camera counts as silent.
     const READ_TIMEOUT: Duration = Duration::from_secs(5);
     const STREAM: u32 = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
 
     /// Windows N has none of these unless its media pack is added; the program loads them late (app/build.rs), so that costs webcams and nothing else.
+    /// Loading them here from System32 also settles which files those late loads get.
     fn media_foundation_here() -> bool {
-        #[link(name = "kernel32")]
-        unsafe extern "system" {
-            fn LoadLibraryW(name: *const u16) -> isize;
-        }
-        static HERE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        static HERE: OnceLock<bool> = OnceLock::new();
         *HERE.get_or_init(|| {
             ["mfplat.dll", "mf.dll", "mfreadwrite.dll"].iter().all(|name| {
                 // SAFETY: a NUL-terminated name; staying loaded is what's wanted
-                unsafe { LoadLibraryW(crate::win::wide(name).as_ptr()) != 0 }
+                unsafe { LoadLibraryExW(&HSTRING::from(*name), None, LOAD_LIBRARY_SEARCH_SYSTEM32) }.is_ok()
             })
         })
     }
 
-    fn start() {
-        static STARTED: Once = Once::new();
-        // SAFETY: COM on this thread (an STA already set up by the window stays one, which Media Foundation takes too)
-        unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-        }
-        STARTED.call_once(|| {
-            // SAFETY: once per process, never shut down
-            if let Err(e) = unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL) } {
-                log::warn!("Media Foundation didn't start: {e}");
-            }
-        });
+    /// Starts COM and Media Foundation, once, for the life of the process. The multithreaded apartment is kept up without joining
+    /// this thread to it, so a thread that is already single threaded stays so and every other one is in it without asking.
+    fn start() -> windows::core::Result<()> {
+        static STARTED: OnceLock<windows::core::Result<()>> = OnceLock::new();
+        STARTED
+            .get_or_init(|| {
+                // SAFETY: neither is ever undone, so no object can outlive the apartment or the platform
+                unsafe {
+                    CoIncrementMTAUsage()?;
+                    MFStartup(MF_VERSION, MFSTARTUP_FULL)
+                }
+                .inspect_err(|e| log::warn!("Media Foundation didn't start: {e}"))
+            })
+            .clone()
     }
 
     fn video_attributes(link: Option<&str>) -> windows::core::Result<IMFAttributes> {
@@ -219,43 +219,51 @@ mod real {
         }
     }
 
+    /// A string Media Foundation allocated, freed when dropped.
+    struct TaskText(PWSTR);
+
+    impl Drop for TaskText {
+        fn drop(&mut self) {
+            // SAFETY: allocated for us, freed once; null is allowed
+            unsafe { CoTaskMemFree(Some(self.0 .0 as *const _)) };
+        }
+    }
+
     fn string(activate: &IMFActivate, key: &GUID) -> Option<String> {
-        let mut text = PWSTR::null();
+        let mut text = TaskText(PWSTR::null());
         let mut len = 0u32;
-        // SAFETY: Media Foundation allocates text, freed here once copied
+        // SAFETY: valid out values; what comes back is NUL-terminated
         unsafe {
-            activate.GetAllocatedString(key, &mut text, &mut len).ok()?;
-            let out = text.to_string().ok();
-            CoTaskMemFree(Some(text.0 as *const _));
-            out
+            activate.GetAllocatedString(key, &mut text.0, &mut len).ok()?;
+            text.0.to_string().ok()
         }
     }
 
     /// (name, symbolic link) of every camera Media Foundation lists, and its activator.
     fn cameras() -> Vec<(String, String, IMFActivate)> {
-        if !media_foundation_here() {
+        if !media_foundation_here() || start().is_err() {
             return Vec::new();
         }
-        start();
         let Ok(attrs) = video_attributes(None) else { return Vec::new() };
         let mut list: *mut Option<IMFActivate> = std::ptr::null_mut();
         let mut count = 0u32;
-        // SAFETY: Media Foundation allocates the array; each entry is taken out once and the array freed
-        unsafe {
+        // SAFETY: Media Foundation allocates an array of `count` references that are ours; each is moved out once and the array freed
+        let activators: Vec<IMFActivate> = unsafe {
             if MFEnumDeviceSources(&attrs, &mut list, &mut count).is_err() || list.is_null() {
                 return Vec::new();
             }
-            let mut out = Vec::new();
-            for i in 0..count as usize {
-                if let Some(activate) = std::ptr::read(list.add(i)) {
-                    let name = string(&activate, &MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME).unwrap_or_default();
-                    let link = string(&activate, &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK).unwrap_or_default();
-                    out.push((name, link, activate));
-                }
-            }
+            let activators = (0..count as usize).filter_map(|i| std::ptr::read(list.add(i))).collect();
             CoTaskMemFree(Some(list as *const _));
-            out
-        }
+            activators
+        };
+        activators
+            .into_iter()
+            .map(|activate| {
+                let name = string(&activate, &MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME).unwrap_or_default();
+                let link = string(&activate, &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK).unwrap_or_default();
+                (name, link, activate)
+            })
+            .collect()
     }
 
     fn media_type(t: &IMFMediaType) -> Option<MediaType> {
@@ -306,7 +314,7 @@ mod real {
                 let modes = match self.known.remove(&link).filter(|m| !m.is_empty()) {
                     Some(modes) => modes,
                     None => {
-                        // SAFETY: the source is shut down once read, as the activator is
+                        // SAFETY: the source is shut down once, here, and the activator then only lets go of it
                         unsafe {
                             let modes = match activate.ActivateObject::<IMFMediaSource>() {
                                 Ok(s) => {
@@ -319,7 +327,7 @@ mod real {
                                     Vec::new()
                                 }
                             };
-                            let _ = activate.ShutdownObject();
+                            let _ = activate.DetachObject();
                             modes
                         }
                     }
@@ -339,7 +347,7 @@ mod real {
         if !media_foundation_here() {
             return Err(windows::core::Error::from_hresult(windows::Win32::Foundation::E_FAIL));
         }
-        start();
+        start()?;
         // SAFETY: COM calls on objects made here
         unsafe { MFCreateDeviceSource(&video_attributes(Some(link))?) }
     }
@@ -350,10 +358,11 @@ mod real {
         cameras().iter().any(|(_, l, _)| device_instance(l) == want)
     }
 
-    /// The source, shared with the watchdog and the stopper: Media Foundation's objects are free-threaded.
+    /// The source, shared with the watchdog and the stopper.
     struct Source(IMFMediaSource);
-    // SAFETY: media sources may be called from any thread (MTA objects)
+    // SAFETY: Media Foundation's sources are free-threaded objects, handed out directly rather than as apartment proxies
     unsafe impl Send for Source {}
+    // SAFETY: as above, and their methods may run at the same time
     unsafe impl Sync for Source {}
 
     struct Watch {
@@ -362,6 +371,17 @@ mod real {
         reading: Mutex<Option<Instant>>,
         done: AtomicBool,
         timed_out: AtomicBool,
+        shut: AtomicBool,
+    }
+
+    impl Watch {
+        /// Ends the source, which also makes a waiting ReadSample return. Only the first call does it.
+        fn shut_down(&self) {
+            if !self.shut.swap(true, Ordering::SeqCst) {
+                // SAFETY: a live source
+                let _ = unsafe { self.source.0.Shutdown() };
+            }
+        }
     }
 
     pub struct MfCapture {
@@ -370,7 +390,7 @@ mod real {
         negotiated: Option<Choice>,
     }
 
-    // SAFETY: the reader is only used from the thread reading the feed; Media Foundation's objects are free-threaded
+    // SAFETY: the reader is a free-threaded object, used by one thread at a time through &mut self
     unsafe impl Send for MfCapture {}
 
     struct Stopper(Arc<Watch>);
@@ -378,10 +398,7 @@ mod real {
     impl telescope_core::media::FeedStopper for Stopper {
         fn stop(&self) {
             self.0.done.store(true, Ordering::SeqCst);
-            // SAFETY: shutting the source down makes a waiting ReadSample return
-            unsafe {
-                let _ = self.0.source.0.Shutdown();
-            }
+            self.0.shut_down();
         }
     }
 
@@ -421,17 +438,37 @@ mod real {
                     }
                 }
                 let Some(sample) = sample else { continue }; // a gap in the stream, not a frame
-                // SAFETY: the buffer is locked while its bytes are copied out
-                return unsafe {
-                    let buffer = sample.ConvertToContiguousBuffer().map_err(|e| (false, e.to_string()))?;
-                    let (mut data, mut len) = (std::ptr::null_mut(), 0u32);
-                    buffer.Lock(&mut data, None, Some(&mut len)).map_err(|e| (false, e.to_string()))?;
-                    let bytes = std::slice::from_raw_parts(data, len as usize).to_vec();
-                    let _ = buffer.Unlock();
-                    Ok(bytes)
-                };
+                // SAFETY: a COM call on the live sample
+                let buffer = unsafe { sample.ConvertToContiguousBuffer() }.map_err(|e| (false, e.to_string()))?;
+                return bytes_of(&buffer).map_err(|why| (false, why));
             }
         }
+    }
+
+    /// A locked media buffer, unlocked when dropped.
+    struct Locked<'a>(&'a IMFMediaBuffer);
+
+    impl Drop for Locked<'_> {
+        fn drop(&mut self) {
+            // SAFETY: locked once by bytes_of
+            let _ = unsafe { self.0.Unlock() };
+        }
+    }
+
+    /// A copy of what a buffer holds.
+    fn bytes_of(buffer: &IMFMediaBuffer) -> Result<Vec<u8>, String> {
+        let (mut data, mut most, mut len) = (std::ptr::null_mut(), 0u32, 0u32);
+        // SAFETY: valid out values
+        unsafe { buffer.Lock(&mut data, Some(&mut most), Some(&mut len)) }.map_err(|e| e.to_string())?;
+        let _locked = Locked(buffer);
+        if len == 0 {
+            return Ok(Vec::new());
+        }
+        if data.is_null() || len > most {
+            return Err("the camera's buffer doesn't hold what it says".into());
+        }
+        // SAFETY: the locked buffer is readable for its current length, which is within its size
+        Ok(unsafe { std::slice::from_raw_parts(data, len as usize) }.to_vec())
     }
 
     impl Capture for MfCapture {
@@ -456,10 +493,7 @@ mod real {
     impl Drop for MfCapture {
         fn drop(&mut self) {
             self.watch.done.store(true, Ordering::SeqCst);
-            // SAFETY: the source is ours to shut down
-            unsafe {
-                let _ = self.watch.source.0.Shutdown();
-            }
+            self.watch.shut_down();
         }
     }
 
@@ -471,14 +505,23 @@ mod real {
                 let late = watch.reading.lock().unwrap().is_some_and(|since| since.elapsed() > READ_TIMEOUT);
                 if late {
                     watch.timed_out.store(true, Ordering::SeqCst);
-                    // SAFETY: shutting the source down makes the waiting ReadSample return
-                    unsafe {
-                        let _ = watch.source.0.Shutdown();
-                    }
+                    watch.shut_down();
                     return;
                 }
             }
         });
+    }
+
+    /// A reader that leaves the source running when it goes: shutting it down is the Watch's job.
+    fn reader_of(source: &IMFMediaSource) -> windows::core::Result<IMFSourceReader> {
+        let mut attrs = None;
+        // SAFETY: attrs is filled on success; the source is live
+        unsafe {
+            MFCreateAttributes(&mut attrs, 1)?;
+            let attrs = attrs.ok_or_else(|| windows::core::Error::from_hresult(windows::Win32::Foundation::E_FAIL))?;
+            attrs.SetUINT32(&MF_SOURCE_READER_DISCONNECT_MEDIASOURCE_ON_SHUTDOWN, 1)?;
+            MFCreateSourceReaderFromMediaSource(source, &attrs)
+        }
     }
 
     /// Opens the camera at location (its symbolic link) on the native type that fits choice and reads a first frame,
@@ -487,13 +530,13 @@ mod real {
         if !media_foundation_here() {
             return Err((false, "Media Foundation isn't installed".into()));
         }
-        start();
         let fail = |e: windows::core::Error| (false, e.to_string());
+        start().map_err(fail)?;
         // SAFETY: COM calls on objects made here
         let (source, reader, negotiated) = unsafe {
             let attrs = video_attributes(Some(location)).map_err(fail)?;
             let source: IMFMediaSource = MFCreateDeviceSource(&attrs).map_err(fail)?;
-            let reader = MFCreateSourceReaderFromMediaSource(&source, None::<&IMFAttributes>).map_err(|e| {
+            let reader = reader_of(&source).map_err(|e| {
                 let _ = source.Shutdown();
                 (false, e.to_string())
             })?;
@@ -520,7 +563,7 @@ mod real {
             });
             (source, reader, negotiated)
         };
-        let watch = Arc::new(Watch { source: Source(source), reading: Mutex::new(None), done: AtomicBool::new(false), timed_out: AtomicBool::new(false) });
+        let watch = Arc::new(Watch { source: Source(source), reading: Mutex::new(None), done: AtomicBool::new(false), timed_out: AtomicBool::new(false), shut: AtomicBool::new(false) });
         watchdog(watch.clone());
         // The first frame is read by the caller, once a stop can reach this camera
         Ok(Box::new(MfCapture { reader, watch, negotiated }))

@@ -32,6 +32,8 @@ const CONNECTING: &str = n_("Connecting…");
 const DOWNLOADING: &str = n_("Downloading VB-Cable from vb-audio.com…");
 const NO_MIC_NOTE: &str = n_("Telescope doesn't pass on this camera's microphone. To use it, choose it as the microphone in the app that uses the camera.");
 const NO_MIC_TIP: &str = n_("This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead.");
+/// An Android phone through scrcpy sends no sound, and this computer has no microphone of its own for it.
+const PICTURE_ONLY_NOTE: &str = n_("Android through scrcpy sends the picture without sound.");
 pub const METER_MS: u64 = 33;
 pub const GAIN_MIN_DB: i32 = -24;
 /// Until Advanced says otherwise (max_gain_changed).
@@ -104,7 +106,7 @@ pub trait AudioRoutes: Send + Sync {
 fn short_of(text: &str, kind: &str, action_url: Option<&str>) -> String {
     if text.is_empty() {
         String::new()
-    } else if text == tr(NO_MIC_NOTE) {
+    } else if text == tr(NO_MIC_NOTE) || text == tr(PICTURE_ONLY_NOTE) {
         tr("No mic")
     } else if text == tr(SETTING_UP) || text == tr(CONNECTING) {
         text.to_string()
@@ -436,6 +438,11 @@ impl MicrophonePlugin {
         }
     }
 
+    /// What the card says for a source that has no microphone here: (status, switch tooltip).
+    fn no_mic_words(&self) -> (&'static str, &'static str) {
+        if self.picked == telescope_core::source::SCRCPY_SOURCE { (PICTURE_ONLY_NOTE, PICTURE_ONLY_NOTE) } else { (NO_MIC_NOTE, NO_MIC_TIP) }
+    }
+
     // ── State ─────────────────────────────────────────────────────────────
 
     fn show(&mut self, h: &mut dyn MicHost, text: &str, kind: &str, action: Option<(String, String)>) {
@@ -599,7 +606,7 @@ impl MicrophonePlugin {
     fn refresh(&mut self, h: &mut dyn MicHost) {
         self.show_mute(h);
         if self.kind() == Kind::Other {
-            self.show(h, &tr(NO_MIC_NOTE), "dim", None);
+            self.show(h, &tr(self.no_mic_words().0), "dim", None);
             return;
         }
         if !self.enabled {
@@ -663,7 +670,7 @@ impl MicrophonePlugin {
 
     fn source_words(&self) -> Value {
         if self.kind() == Kind::Other {
-            return json!({"mic-label": tr("Camera mic"), "toggle-name": tr("Camera microphone"), "toggle-tip": tr(NO_MIC_TIP),
+            return json!({"mic-label": tr("Camera mic"), "toggle-name": tr("Camera microphone"), "toggle-tip": tr(self.no_mic_words().1),
                           "gain-tip": ""});
         }
         let phone = self.kind() == Kind::Phone;
@@ -729,7 +736,7 @@ impl MicrophonePlugin {
         }
         if self.audio_route().is_none() {
             // a webcam: its mic is picked in the call app
-            self.show(h, &tr(NO_MIC_NOTE), "dim", None);
+            self.show(h, &tr(self.no_mic_words().0), "dim", None);
             return;
         }
         self.gen += 1;
@@ -766,7 +773,7 @@ impl MicrophonePlugin {
             return;
         }
         let Some((key, open)) = self.audio_route() else {
-            self.show(h, &tr(NO_MIC_NOTE), "dim", None);
+            self.show(h, &tr(self.no_mic_words().0), "dim", None);
             return;
         };
         self.show(h, &tr(CONNECTING), "dim", None);

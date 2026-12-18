@@ -1,8 +1,9 @@
 use super::*;
 use crate::cpu::Rgb;
-use crate::fun_effects::Crt;
+use crate::fun_effects::{Crt, Vhs};
+use telescope_core::balance::{Balance, Place};
 use telescope_core::frame::{FrameStage, PixelFormat};
-use telescope_core::media::{Media, StagedStep};
+use telescope_core::media::{FramePipeline, Media, StagedStep};
 
 struct Ctx;
 
@@ -121,5 +122,79 @@ fn bench_crt_on_the_card() {
         }).collect();
         times.sort_by(|a, b| a.partial_cmp(b).unwrap());
         println!("crt on the card {w}x{h}: {:.2} ms through the pipeline, up and down included (median of 9)", times[4]);
+    }
+}
+
+/// The step the plugin hands out for a look, put through the frame pipeline with the balancer pinned to one place.
+fn through(effect: &str, place: Place) -> impl FnMut(Frame) -> Frame {
+    let mut plugin = FunPackPlugin::new();
+    let mut host = telescope_core::testing::FakeHost::new();
+    plugin.setup(&mut host);
+    plugin.on_event(&mut host, &telescope_core::event::Event::PhonesChanged { count: 1 });
+    plugin.set_config(&json!({"effect": effect})).unwrap();
+    // the settings reach the step through the next hook that has a host
+    plugin.on_event(&mut host, &telescope_core::event::Event::PhonesChanged { count: 1 });
+    let step = plugin.frame_step().expect("a step");
+    assert!(matches!(step, FrameStep::Either(..)), "{effect} runs either way");
+    let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(place)));
+    pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Effects, step }]);
+    move |frame| pipeline.process(frame, &Ctx)
+}
+
+/// How far apart two pictures are: the share of values off by more than 3, and the mean gap.
+fn gap(a: &Rgb, b: &Rgb) -> (f64, f64) {
+    let diffs: Vec<u8> = a.data.iter().zip(&b.data).map(|(a, b)| a.abs_diff(*b)).collect();
+    (diffs.iter().filter(|d| **d > 3).count() as f64 / diffs.len() as f64, diffs.iter().map(|d| *d as f64).sum::<f64>() / diffs.len() as f64)
+}
+
+#[test]
+fn game_boy_and_ascii_look_the_same_on_the_card_and_on_the_cpu() {
+    if telescope_media::gpu::Gpu::shared().is_none() {
+        eprintln!("no graphics card here: the shader comparison is skipped");
+        return;
+    }
+    // 1080 / 144 is 7.5 pixels a cell and 2160 / 144 is 15, 1366 x 768 leaves a margin that the characters don't fill
+    for (effect, sizes) in [("game_boy", [(1920usize, 1080usize), (3840, 2160), (1280, 720), (1366, 768)]), ("ascii", [(640, 360), (1920, 1080), (3840, 2160), (1366, 768)])] {
+        for (w, h) in sizes {
+            let picture = photo(w, h);
+            let card = Rgb::from_frame(&through(effect, Place::Card)(rgba(&picture))).unwrap();
+            let cpu = Rgb::from_frame(&through(effect, Place::Cpu)(rgba(&picture))).unwrap();
+            let (over, mean) = gap(&card, &cpu);
+            println!("{effect} {w}x{h}: {:.3}% of values off by more than 3, mean {mean:.3}", over * 100.0);
+            // a value on the edge of a dither step or a character's grey can land on the next one
+            assert!(over < 0.005, "{effect} {w}x{h}: {over}");
+        }
+    }
+}
+
+#[test]
+fn vhs_looks_the_same_on_the_card_and_on_the_cpu() {
+    let mut plugin = FunPackPlugin::new();
+    plugin.set_config(&json!({"effect": "vhs"})).unwrap();
+    let Some(FrameStep::Either(_, mut cpu)) = plugin.frame_step() else { panic!("an either step") };
+    // the frame's number goes up each time the card draws, and the seed stays
+    let (first, second) = (cpu.card_uniforms(640, 360).unwrap(), cpu.card_uniforms(640, 360).unwrap());
+    assert_eq!((first["t"].as_u64(), second["t"].as_u64()), (Some(1), Some(2)));
+    assert_eq!(first["seed"], second["seed"]);
+    assert_eq!(first["small"], json!([213, 180]));
+    if telescope_media::gpu::Gpu::shared().is_none() {
+        eprintln!("no graphics card here: the shader comparison is skipped");
+        return;
+    }
+    for (w, h) in [(640usize, 360usize), (1920, 1080), (3840, 2160), (1366, 768)] {
+        let picture = photo(w, h);
+        // the band rolls and the lines' noise changes with the frame's number
+        for t in [1u32, 2, 40, 91] {
+            let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
+            let shader = ShaderStep { keeps_geometry: false, wgsl: VHS.into(), uniforms: vhs_uniforms(0x5eed, t, w, h), textures: Vec::new() };
+            // a shader that doesn't build passes frames through, which would only show up as a mismatch
+            telescope_media::gpu::ShaderSlot::new(shader.clone()).prepare(&telescope_media::gpu::Gpu::shared().unwrap()).expect("vhs.wgsl builds");
+            pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Effects, step: FrameStep::Shader(shader) }]);
+            let card = Rgb::from_frame(&pipeline.process(rgba(&picture), &Ctx)).unwrap();
+            let cpu = Vhs { t: t - 1, seed: 0x5eed }.run(&picture);
+            let (over, mean) = gap(&card, &cpu);
+            println!("vhs {w}x{h} frame {t}: {:.3}% of values off by more than 3, mean {mean:.3}", over * 100.0);
+            assert!(over < 0.002 && mean < 0.4, "vhs {w}x{h} frame {t}: {over}, {mean}");
+        }
     }
 }

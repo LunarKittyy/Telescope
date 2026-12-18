@@ -160,6 +160,13 @@ impl Machine {
         if self.quiet { WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), System::default()) } else { WebcamPlugin::system() }
     }
 
+    fn scrcpy(&self) -> telescope_streams::scrcpy::ScrcpyPlugin {
+        use telescope_streams::scrcpy::{Adb, ScrcpyPlugin};
+        let adb = if self.quiet { Adb { find: || None, serve: || () } } else { Adb { find: telescope_link::adb::adb_exe, serve: telescope_link::adb::ensure_adb_server } };
+        let folder = telescope_core::config::config_path().parent().map(std::path::Path::to_path_buf).unwrap_or_default();
+        ScrcpyPlugin::new(adb, folder)
+    }
+
     fn spout(&self) -> telescope_outputs::spout::SpoutPlugin {
         if self.quiet { telescope_outputs::spout::SpoutPlugin::new(None) } else { telescope_outputs::spout::SpoutPlugin::system() }
     }
@@ -179,16 +186,24 @@ impl Machine {
     }
 }
 
+/// The phone links, for what quitting leaves to finish once the window is gone.
+static LINK: std::sync::Mutex<Option<Arc<telescope_link::LinkService>>> = std::sync::Mutex::new(None);
+
 /// tray: the window's run, which shows the tray icon.
 fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions, tray: bool) -> Arc<Services> {
     let desktop_version = telescope_system::version::display_version();
     let link = Arc::new(telescope_link::LinkService::new().with_desktop_version(&desktop_version));
+    *LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(link.clone());
     let problems = telescope_core::services::PluginProblems::default();
     // Added plugins can't take a built-in's name (a test checks this list is every built-in plugin)
     let lenslink = dev::lenslink_target();
     let mut reserved: Vec<String> = telescope_shell::plugins::ORDER.iter().map(|n| n.to_string()).collect();
     if lenslink.is_some() {
         reserved.push(telescope_streams::lenslink::PLUGIN_NAME.into());
+    }
+    let network = dev::network_stream();
+    if network.is_some() {
+        reserved.push(telescope_streams::network::PLUGIN_NAME.into());
     }
     let admin: Arc<dyn telescope_core::plugin_admin::PluginAdmin> = Arc::new(telescope_plugin_host::admin::Admin::app(reserved.clone()));
     let added = telescope_plugin_host::load::factory(reserved, telescope_core::i18n::language(), problems.clone());
@@ -229,6 +244,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                     .with_desktop_version(&desktop_version)),
                 Box::new(browser),
                 Box::new(machine.webcam()),
+                Box::new(machine.scrcpy()),
                 Box::new(machine.spout()),
                 Box::new(machine.spout_send()),
                 Box::new(telescope_effects::cinema::CinemaPlugin::new()),
@@ -264,6 +280,9 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
             ];
             if let Some(target) = lenslink {
                 plugins.push(Box::new(telescope_streams::lenslink::LensLinkPlugin::new(target)));
+            }
+            if let Some(stream) = network.clone() {
+                plugins.push(Box::new(telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), stream)));
             }
             // An added plugin whose built-in plugins aren't switched on is left out before any of its code runs
             let gate = telescope_shell::shell::needs_gate(plugins.iter().map(|p| p.info()).collect(), needs_admin.clone());
@@ -744,9 +763,16 @@ fn main() {
         },
     };
     close_splash(&splash);
+    // With the window gone a new launch mustn't be answered as if this copy could still show it
+    telescope_system::single_instance::leaving();
     let tidying = TIDYING.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(tidying) = tidying {
         let _ = tidying.join();
+    }
+    // A phone that was switching to the cable link as the window closed is sent back before the process ends
+    let link = LINK.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some(link) = link {
+        link.finish_quitting();
     }
     if let Err(e) = result {
         eprintln!("{e}");

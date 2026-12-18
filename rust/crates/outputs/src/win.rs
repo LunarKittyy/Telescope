@@ -1,300 +1,341 @@
-//! Windows: kernel32 and the registry by hand, so there's nothing extra to build (as the Python app did
-//! do with ctypes): shared memory, named events and mutexes, and which camera is registered.
+//! The Windows calls behind the outputs: shared memory, named events and mutexes. Also which camera is registered.
 
-#![allow(clippy::upper_case_acronyms)]
-
+use ::windows::core::{GUID, PCWSTR, PWSTR};
+use ::windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, ERROR_SUCCESS, HANDLE, INVALID_HANDLE_VALUE, WAIT_ABANDONED, WAIT_OBJECT_0};
+use ::windows::Win32::System::Com::CoTaskMemFree;
+use ::windows::Win32::System::Memory::{
+    CreateFileMappingW, MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, VirtualQuery, FILE_MAP, FILE_MAP_READ, FILE_MAP_WRITE, MEMORY_BASIC_INFORMATION,
+    MEMORY_MAPPED_VIEW_ADDRESS, MEM_COMMIT, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE, PAGE_EXECUTE_WRITECOPY, PAGE_GUARD, PAGE_NOACCESS, PAGE_READONLY,
+    PAGE_READWRITE, PAGE_WRITECOPY,
+};
+use ::windows::Win32::System::Registry::{
+    RegCloseKey, RegEnumKeyExW, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CLASSES_ROOT, HKEY_LOCAL_MACHINE, KEY_READ, REG_DWORD, REG_EXPAND_SZ, REG_SZ,
+    REG_VALUE_TYPE,
+};
+use ::windows::Win32::System::SystemInformation::{GetSystemDirectoryW, OSVERSIONINFOW};
+use ::windows::Win32::System::Threading::{
+    CreateEventW, CreateMutexW, OpenEventW, OpenMutexW, ReleaseMutex, SetEvent, WaitForSingleObject, SYNCHRONIZATION_ACCESS_RIGHTS,
+};
+use crate::shared_region::Region;
 use std::ffi::c_void;
+use std::marker::PhantomData;
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use std::ptr::NonNull;
 
-pub type Handle = *mut c_void;
-type HKey = *mut c_void;
-
-pub const FILE_MAP_WRITE: u32 = 0x0002;
-pub const FILE_MAP_READ: u32 = 0x0004;
 pub const SYNCHRONIZE: u32 = 0x0010_0000;
 pub const EVENT_MODIFY_STATE: u32 = 0x0002;
-const PAGE_READWRITE: u32 = 0x04;
-const ERROR_ALREADY_EXISTS: u32 = 183;
-pub const WAIT_OBJECT_0: u32 = 0;
-pub const WAIT_ABANDONED: u32 = 0x80;
-
-const HKEY_CLASSES_ROOT: HKey = 0x8000_0000_usize as HKey;
-const HKEY_LOCAL_MACHINE: HKey = 0x8000_0002_usize as HKey;
-const KEY_READ: u32 = 0x20019;
-const REG_SZ: u32 = 1;
-const REG_EXPAND_SZ: u32 = 2;
-
-#[repr(C)]
-struct MemoryInfo {
-    base: *mut c_void,
-    allocation_base: *mut c_void,
-    allocation_protect: u32,
-    partition_id: u16,
-    region_size: usize,
-    state: u32,
-    protect: u32,
-    kind: u32,
-}
-
-#[repr(C)]
-struct OsVersionInfo {
-    size: u32,
-    major: u32,
-    minor: u32,
-    build: u32,
-    platform: u32,
-    csd: [u16; 128],
-}
-
-#[link(name = "kernel32")]
-extern "system" {
-    fn GetSystemDirectoryW(buffer: *mut u16, size: u32) -> u32;
-    fn OpenFileMappingW(access: u32, inherit: i32, name: *const u16) -> Handle;
-    fn CreateFileMappingW(file: Handle, attributes: *mut c_void, protect: u32, high: u32, low: u32, name: *const u16) -> Handle;
-    fn GetLastError() -> u32;
-    fn MapViewOfFile(map: Handle, access: u32, high: u32, low: u32, bytes: usize) -> *mut c_void;
-    fn UnmapViewOfFile(address: *const c_void) -> i32;
-    fn VirtualQuery(address: *const c_void, info: *mut MemoryInfo, length: usize) -> usize;
-    fn CloseHandle(handle: Handle) -> i32;
-    fn OpenEventW(access: u32, inherit: i32, name: *const u16) -> Handle;
-    fn CreateEventW(attributes: *mut c_void, manual: i32, initial: i32, name: *const u16) -> Handle;
-    fn OpenMutexW(access: u32, inherit: i32, name: *const u16) -> Handle;
-    fn WaitForSingleObject(handle: Handle, millis: u32) -> u32;
-    fn ReleaseMutex(handle: Handle) -> i32;
-    fn SetEvent(handle: Handle) -> i32;
-}
-
-#[repr(C)]
-struct Guid(u32, u16, u16, [u8; 8]);
-
-/// FOLDERID_ProgramFiles
-const PROGRAM_FILES: Guid = Guid(0x905e63b6, 0xc1bf, 0x494e, [0xb2, 0x9c, 0x65, 0xb7, 0x32, 0xd3, 0xd2, 0x1a]);
 
 #[link(name = "shell32")]
 extern "system" {
-    fn SHGetKnownFolderPath(folder: *const Guid, flags: u32, token: Handle, path: *mut *mut u16) -> i32;
-}
-
-#[link(name = "ole32")]
-extern "system" {
-    fn CoTaskMemFree(memory: *mut c_void);
-}
-
-#[link(name = "advapi32")]
-extern "system" {
-    fn RegOpenKeyExW(key: HKey, sub: *const u16, options: u32, access: u32, out: *mut HKey) -> i32;
-    fn RegQueryValueExW(key: HKey, name: *const u16, reserved: *mut u32, kind: *mut u32, data: *mut u8, len: *mut u32) -> i32;
-    fn RegEnumKeyExW(key: HKey, index: u32, name: *mut u16, len: *mut u32, reserved: *mut u32, class: *mut u16,
-                     class_len: *mut u32, time: *mut c_void) -> i32;
-    fn RegCloseKey(key: HKey) -> i32;
+    // By hand: the windows crate's wrapper drops the string of a failed call, which is the caller's to free too
+    fn SHGetKnownFolderPath(folder: *const GUID, flags: u32, token: HANDLE, path: *mut PWSTR) -> i32;
 }
 
 #[link(name = "ntdll")]
 extern "system" {
-    fn RtlGetVersion(info: *mut OsVersionInfo) -> i32;
+    fn RtlGetVersion(info: *mut OSVERSIONINFOW) -> i32;
 }
+
+/// FOLDERID_ProgramFiles
+const PROGRAM_FILES: GUID = GUID::from_u128(0x905e63b6_c1bf_494e_b29c_65b732d3d21a);
 
 pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-/// A handle closed when dropped.
-pub struct Owned(pub Handle);
+/// Takes over a handle a successful call has just returned, to close it once when dropped.
+///
+/// # Safety
+/// `handle` must be open, closed with CloseHandle and owned by nothing else.
+pub unsafe fn owned(handle: HANDLE) -> OwnedHandle {
+    // SAFETY: the caller hands over an open handle of its own
+    unsafe { OwnedHandle::from_raw_handle(handle.0) }
+}
 
-unsafe impl Send for Owned {}
-unsafe impl Sync for Owned {}
+/// The handle to pass to a call, which must not close it.
+pub fn raw(handle: &OwnedHandle) -> HANDLE {
+    HANDLE(handle.as_raw_handle())
+}
 
-impl Drop for Owned {
+/// Whether the object was got within `ms` (signalled, or left by an owner that died, which is ours all the same).
+pub fn got(handle: &OwnedHandle, ms: u32) -> bool {
+    // SAFETY: the borrow keeps the handle open for the whole wait
+    let result = unsafe { WaitForSingleObject(raw(handle), ms) };
+    result == WAIT_OBJECT_0 || result == WAIT_ABANDONED
+}
+
+/// A named auto-reset event.
+pub struct Event(OwnedHandle);
+
+impl Event {
+    pub fn open(name: &str, access: u32) -> Option<Event> {
+        let n = wide(name);
+        // SAFETY: n is NUL-terminated and outlives the call; the handle returned is ours
+        unsafe { OpenEventW(SYNCHRONIZATION_ACCESS_RIGHTS(access), false, PCWSTR(n.as_ptr())).ok().map(|h| Event(owned(h))) }
+    }
+
+    /// Opens the event, or makes it if nobody has yet.
+    pub fn create(name: &str) -> Option<Event> {
+        let n = wide(name);
+        // SAFETY: n is NUL-terminated and outlives the call; the handle returned is ours
+        unsafe { CreateEventW(None, false, false, PCWSTR(n.as_ptr())).ok().map(|h| Event(owned(h))) }
+    }
+
+    pub fn wait(&self, ms: u32) -> bool {
+        got(&self.0, ms)
+    }
+
+    pub fn set(&self) {
+        // SAFETY: the handle is open while self is borrowed
+        let _ = unsafe { SetEvent(raw(&self.0)) };
+    }
+}
+
+/// A named mutex, held through the guard `lock` gives.
+pub struct Mutex(OwnedHandle);
+
+impl Mutex {
+    pub fn open(name: &str) -> Option<Mutex> {
+        Mutex::open_with(name, SYNCHRONIZE)
+    }
+
+    pub fn open_with(name: &str, access: u32) -> Option<Mutex> {
+        let n = wide(name);
+        // SAFETY: n is NUL-terminated and outlives the call; the handle returned is ours
+        unsafe { OpenMutexW(SYNCHRONIZATION_ACCESS_RIGHTS(access), false, PCWSTR(n.as_ptr())).ok().map(|h| Mutex(owned(h))) }
+    }
+
+    /// Opens the mutex, or makes it if nobody has yet.
+    pub fn create(name: &str) -> ::windows::core::Result<Mutex> {
+        let n = wide(name);
+        // SAFETY: n is NUL-terminated and outlives the call; the handle returned is ours
+        unsafe { CreateMutexW(None, false, PCWSTR(n.as_ptr())).map(|h| Mutex(owned(h))) }
+    }
+
+    /// Holds the mutex until the guard goes; None if its holder doesn't let go within `ms`.
+    pub fn lock(&self, ms: u32) -> Option<Locked<'_>> {
+        got(&self.0, ms).then(|| Locked { mutex: self, _one_thread: PhantomData })
+    }
+}
+
+/// A held mutex, released when dropped. It can't leave the thread that got it, as only that one may release it.
+pub struct Locked<'a> {
+    mutex: &'a Mutex,
+    _one_thread: PhantomData<*const ()>,
+}
+
+impl Drop for Locked<'_> {
     fn drop(&mut self) {
-        // SAFETY: the handle came from a successful open and is closed once
-        unsafe { CloseHandle(self.0) };
+        // SAFETY: this thread got the mutex in lock, once for this guard
+        let _ = unsafe { ReleaseMutex(raw(&self.mutex.0)) };
     }
 }
 
-impl Owned {
-    fn new(h: Handle) -> Option<Owned> {
-        (!h.is_null()).then(|| Owned(h))
+/// The bytes of a view that can be used: none unless its first pages are committed and allow the access wanted.
+fn usable(info: &MEMORY_BASIC_INFORMATION, writable: bool) -> usize {
+    let mut allowed = PAGE_READWRITE.0 | PAGE_EXECUTE_READWRITE.0;
+    if !writable {
+        allowed |= PAGE_READONLY.0 | PAGE_WRITECOPY.0 | PAGE_EXECUTE_READ.0 | PAGE_EXECUTE_WRITECOPY.0;
     }
+    if info.State != MEM_COMMIT || info.Protect.0 & (PAGE_GUARD.0 | PAGE_NOACCESS.0) != 0 || info.Protect.0 & allowed == 0 {
+        return 0;
+    }
+    info.RegionSize.min(isize::MAX as usize)
 }
 
-/// A named mapping, mapped whole: unmapped and closed when dropped.
-pub struct View {
-    _map: Owned,
-    address: *mut u8,
+/// A mapped view of a mapping, unmapped when dropped.
+struct Mapped {
+    _map: OwnedHandle,
+    at: NonNull<u8>,
     len: usize,
 }
 
-unsafe impl Send for View {}
+// SAFETY: a view belongs to the process rather than to the thread that mapped it
+unsafe impl Send for Mapped {}
+
+impl Mapped {
+    fn new(map: OwnedHandle, access: FILE_MAP, writable: bool) -> Option<Mapped> {
+        // SAFETY: a live mapping handle; the whole mapping is asked for
+        let view = unsafe { MapViewOfFile(raw(&map), access, 0, 0, 0) };
+        let at = NonNull::new(view.Value.cast::<u8>())?;
+        // Unmapped by Drop from here
+        let mut mapped = Mapped { _map: map, at, len: 0 };
+        let mut info = MEMORY_BASIC_INFORMATION::default();
+        let size = std::mem::size_of::<MEMORY_BASIC_INFORMATION>();
+        // SAFETY: info is an out buffer of the size given
+        if unsafe { VirtualQuery(Some(view.Value), &mut info, size) } < size {
+            return None;
+        }
+        mapped.len = usable(&info, writable);
+        (mapped.len > 0).then_some(mapped)
+    }
+
+    fn open(name: &str, access: FILE_MAP, writable: bool) -> Option<Mapped> {
+        let n = wide(name);
+        // SAFETY: n is NUL-terminated and outlives the call; the handle returned is ours
+        let map = unsafe { owned(OpenFileMappingW(access.0, false, PCWSTR(n.as_ptr())).ok()?) };
+        Mapped::new(map, access, writable)
+    }
+}
+
+impl Drop for Mapped {
+    fn drop(&mut self) {
+        // SAFETY: mapped in new, unmapped once
+        let _ = unsafe { UnmapViewOfFile(MEMORY_MAPPED_VIEW_ADDRESS { Value: self.at.as_ptr().cast::<c_void>() }) };
+    }
+}
+
+/// A named mapping mapped whole, to read and write.
+pub struct View(Mapped);
 
 impl View {
-    pub fn open(name: &str, access: u32) -> Option<View> {
-        let n = wide(name);
-        // SAFETY: plain Win32 call on a name we own
-        let map = unsafe { Owned::new(OpenFileMappingW(access, 0, n.as_ptr()))? };
-        View::map(map, access)
+    pub fn open(name: &str) -> Option<View> {
+        Mapped::open(name, FILE_MAP_WRITE, true).map(View)
     }
 
     /// Makes the mapping of that many bytes, or opens it if it exists. True if it was made here.
     pub fn create(name: &str, bytes: usize) -> Option<(View, bool)> {
         let n = wide(name);
-        // SAFETY: plain Win32 calls; the error code is read straight after the call that sets it
+        // SAFETY: n is NUL-terminated and outlives the call; the error code is read straight after the call that sets it
         let (map, made) = unsafe {
-            let handle = CreateFileMappingW(usize::MAX as Handle, std::ptr::null_mut(), PAGE_READWRITE, (bytes as u64 >> 32) as u32, bytes as u32, n.as_ptr());
+            let handle = CreateFileMappingW(INVALID_HANDLE_VALUE, None, PAGE_READWRITE, (bytes as u64 >> 32) as u32, bytes as u32, PCWSTR(n.as_ptr())).ok()?;
             let made = GetLastError() != ERROR_ALREADY_EXISTS;
-            (Owned::new(handle)?, made)
+            (owned(handle), made)
         };
-        Some((View::map(map, FILE_MAP_WRITE)?, made))
+        Some((View(Mapped::new(map, FILE_MAP_WRITE, true)?), made))
     }
 
-    fn map(map: Owned, access: u32) -> Option<View> {
-        // SAFETY: plain Win32 calls; the view's size comes from VirtualQuery
-        unsafe {
-            let address = MapViewOfFile(map.0, access, 0, 0, 0);
-            if address.is_null() {
-                return None;
-            }
-            let mut info: MemoryInfo = std::mem::zeroed();
-            if VirtualQuery(address, &mut info, std::mem::size_of::<MemoryInfo>()) == 0 {
-                UnmapViewOfFile(address);
-                return None;
-            }
-            Some(View { _map: map, address: address as *mut u8, len: info.region_size })
-        }
+    /// The mapped size in bytes: whole pages, as a mapping can't be asked its exact size.
+    pub fn len(&self) -> usize {
+        self.0.len
     }
 
-    pub fn buf(&mut self) -> &mut [u8] {
-        // SAFETY: the view is mapped for len bytes until drop
-        unsafe { std::slice::from_raw_parts_mut(self.address, self.len) }
+    pub fn is_empty(&self) -> bool {
+        self.0.len == 0
+    }
+
+    pub fn region(&mut self) -> Region<'_> {
+        // SAFETY: len committed, writable bytes stay mapped while self is borrowed; no reference to them is ever made
+        unsafe { Region::new(self.0.at, self.0.len) }
     }
 }
 
-impl Drop for View {
-    fn drop(&mut self) {
-        // SAFETY: mapped in open, unmapped once
-        unsafe { UnmapViewOfFile(self.address as *const c_void) };
+/// A named mapping mapped whole, to read only.
+pub struct ReadView(Mapped);
+
+impl ReadView {
+    pub fn open(name: &str) -> Option<ReadView> {
+        Mapped::open(name, FILE_MAP_READ, false).map(ReadView)
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.len
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.len == 0
+    }
+
+    /// A private copy of the first `len` bytes, fewer if the mapping is smaller.
+    pub fn to_vec(&self, len: usize) -> Vec<u8> {
+        let mut out = vec![0u8; len.min(self.0.len)];
+        // SAFETY: that many committed, readable bytes are mapped; another process may write them, which a byte copy tolerates
+        unsafe { std::ptr::copy_nonoverlapping(self.0.at.as_ptr(), out.as_mut_ptr(), out.len()) };
+        out
     }
 }
 
-/// Whether a named mutex exists right now.
-pub fn mutex_exists(name: &str) -> bool {
-    open_mutex(name).is_some()
-}
-
-pub fn open_event(name: &str, access: u32) -> Option<Owned> {
-    let n = wide(name);
-    // SAFETY: plain Win32 call
-    unsafe { Owned::new(OpenEventW(access, 0, n.as_ptr())) }
-}
-
-/// Opens the auto-reset event, or makes it if nobody has yet.
-pub fn create_event(name: &str) -> Option<Owned> {
-    let n = wide(name);
-    // SAFETY: plain Win32 call
-    unsafe { Owned::new(CreateEventW(std::ptr::null_mut(), 0, 0, n.as_ptr())) }
-}
-
-pub fn open_mutex(name: &str) -> Option<Owned> {
-    let n = wide(name);
-    // SAFETY: plain Win32 call
-    unsafe { Owned::new(OpenMutexW(SYNCHRONIZE, 0, n.as_ptr())) }
-}
-
-pub fn wait(handle: &Owned, millis: u32) -> bool {
-    // SAFETY: a live handle
-    let got = unsafe { WaitForSingleObject(handle.0, millis) };
-    // A mutex whose owner died is ours now too
-    got == WAIT_OBJECT_0 || got == WAIT_ABANDONED
-}
-
-pub fn release_mutex(handle: &Owned) {
-    // SAFETY: a live handle this thread holds
-    unsafe { ReleaseMutex(handle.0) };
-}
-
-pub fn set_event(handle: &Owned) {
-    // SAFETY: a live handle
-    unsafe { SetEvent(handle.0) };
-}
-
-/// Windows' own system folder (System32), asked of Windows rather than PATH or %SystemRoot%, so the programs started
-/// from it are the real ones.
+/// Windows' own system folder (System32). Windows is asked, not PATH or %SystemRoot%: the programs started from it have to
+/// be the real ones.
 pub fn system_dir() -> Option<std::path::PathBuf> {
     let mut buf = [0u16; 260];
-    // SAFETY: the buffer's length is passed with it
-    let n = unsafe { GetSystemDirectoryW(buf.as_mut_ptr(), buf.len() as u32) } as usize;
+    // SAFETY: the buffer's length goes with it
+    let n = unsafe { GetSystemDirectoryW(Some(&mut buf)) } as usize;
     (n > 0 && n < buf.len()).then(|| std::path::PathBuf::from(String::from_utf16_lossy(&buf[..n])))
+}
+
+/// A string Windows allocated for the caller.
+struct TaskString(PWSTR);
+
+impl Drop for TaskString {
+    fn drop(&mut self) {
+        // SAFETY: allocated by Windows for us to free; null is allowed
+        unsafe { CoTaskMemFree(Some(self.0 .0 as *const c_void)) };
+    }
 }
 
 /// Program Files from Windows' own setting (SHGetKnownFolderPath), not %ProgramFiles%, which whoever starts Telescope can point anywhere.
 pub fn program_files() -> Option<std::path::PathBuf> {
-    let mut out: *mut u16 = std::ptr::null_mut();
-    // SAFETY: Windows allocates the string it answers with, which is read to its end and freed once
-    unsafe {
-        if SHGetKnownFolderPath(&PROGRAM_FILES, 0, std::ptr::null_mut(), &mut out) != 0 || out.is_null() {
-            return None;
-        }
-        let len = (0..).take_while(|&i| *out.add(i) != 0).count();
-        let path = String::from_utf16_lossy(std::slice::from_raw_parts(out, len));
-        CoTaskMemFree(out as *mut c_void);
-        Some(std::path::PathBuf::from(path))
+    let mut out = TaskString(PWSTR::null());
+    // SAFETY: a known folder id and a valid out pointer; a null token means the current user
+    let result = unsafe { SHGetKnownFolderPath(&PROGRAM_FILES, 0, HANDLE::default(), &mut out.0) };
+    if result != 0 || out.0.is_null() {
+        return None;
     }
+    // SAFETY: a successful call gave a NUL-terminated string
+    let path = String::from_utf16_lossy(unsafe { out.0.as_wide() });
+    Some(std::path::PathBuf::from(path))
 }
 
 /// Windows' build number (22000 and up is Windows 11), 0 if it can't be told.
 pub fn windows_build() -> u32 {
-    // SAFETY: RtlGetVersion fills the struct we size
-    unsafe {
-        let mut info: OsVersionInfo = std::mem::zeroed();
-        info.size = std::mem::size_of::<OsVersionInfo>() as u32;
-        if RtlGetVersion(&mut info) == 0 { info.build } else { 0 }
+    let mut info = OSVERSIONINFOW { dwOSVersionInfoSize: std::mem::size_of::<OSVERSIONINFOW>() as u32, ..Default::default() };
+    // SAFETY: info is an out buffer whose size it says
+    if unsafe { RtlGetVersion(&mut info) } == 0 {
+        info.dwBuildNumber
+    } else {
+        0
     }
 }
 
-struct Key(HKey);
+struct Key(HKEY);
 
 impl Drop for Key {
     fn drop(&mut self) {
-        // SAFETY: opened by RegOpenKeyExW
-        unsafe { RegCloseKey(self.0) };
+        // SAFETY: opened by RegOpenKeyExW, closed once
+        let _ = unsafe { RegCloseKey(self.0) };
     }
 }
 
-fn open_key(root: HKey, path: &str) -> Option<Key> {
+fn open_key(root: HKEY, path: &str) -> Option<Key> {
     let p = wide(path);
-    let mut out: HKey = std::ptr::null_mut();
-    // SAFETY: plain registry call
-    (unsafe { RegOpenKeyExW(root, p.as_ptr(), 0, KEY_READ, &mut out) } == 0).then_some(Key(out))
+    let mut out = HKEY::default();
+    // SAFETY: p is NUL-terminated and out is a valid out value
+    let result = unsafe { RegOpenKeyExW(root, PCWSTR(p.as_ptr()), None, KEY_READ, &mut out) };
+    (result == ERROR_SUCCESS).then(|| Key(out))
 }
 
 fn query_string(key: &Key, name: &str) -> Option<String> {
     let n = wide(name);
-    let mut kind = 0u32;
+    let text = |kind: REG_VALUE_TYPE| kind == REG_SZ || kind == REG_EXPAND_SZ;
+    let mut kind = REG_VALUE_TYPE(0);
     let mut len = 0u32;
-    // SAFETY: first ask the size, then read into a buffer that big
-    unsafe {
-        if RegQueryValueExW(key.0, n.as_ptr(), std::ptr::null_mut(), &mut kind, std::ptr::null_mut(), &mut len) != 0 {
-            return None;
-        }
-        if kind != REG_SZ && kind != REG_EXPAND_SZ {
-            return None;
-        }
-        let mut buf = vec![0u16; (len as usize).div_ceil(2) + 1];
-        let mut len2 = (buf.len() * 2) as u32;
-        if RegQueryValueExW(key.0, n.as_ptr(), std::ptr::null_mut(), &mut kind, buf.as_mut_ptr() as *mut u8, &mut len2) != 0 {
-            return None;
-        }
-        let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-        Some(String::from_utf16_lossy(&buf[..end]))
+    // SAFETY: asks the type and size only
+    let result = unsafe { RegQueryValueExW(key.0, PCWSTR(n.as_ptr()), None, Some(&mut kind), None, Some(&mut len)) };
+    if result != ERROR_SUCCESS || !text(kind) {
+        return None;
     }
+    let mut buf = vec![0u16; (len as usize).div_ceil(2) + 1];
+    let mut len = (buf.len() * 2) as u32;
+    // SAFETY: len is the buffer's size in bytes
+    let result = unsafe { RegQueryValueExW(key.0, PCWSTR(n.as_ptr()), None, Some(&mut kind), Some(buf.as_mut_ptr().cast()), Some(&mut len)) };
+    // The value can have been replaced between the two calls
+    if result != ERROR_SUCCESS || !text(kind) {
+        return None;
+    }
+    let read = &buf[..(len as usize / 2).min(buf.len())];
+    let end = read.iter().position(|&c| c == 0).unwrap_or(read.len());
+    Some(String::from_utf16_lossy(&read[..end]))
 }
 
 fn query_dword(key: &Key, name: &str) -> Option<u32> {
     let n = wide(name);
-    let mut kind = 0u32;
+    let mut kind = REG_VALUE_TYPE(0);
     let mut value = 0u32;
     let mut len = 4u32;
-    // SAFETY: a 4-byte value read into a u32
-    let ok = unsafe { RegQueryValueExW(key.0, n.as_ptr(), std::ptr::null_mut(), &mut kind, &mut value as *mut u32 as *mut u8, &mut len) } == 0;
-    (ok && kind == 4).then_some(value)
+    // SAFETY: at most len bytes are written, the size of value
+    let result = unsafe { RegQueryValueExW(key.0, PCWSTR(n.as_ptr()), None, Some(&mut kind), Some((&raw mut value).cast()), Some(&mut len)) };
+    (result == ERROR_SUCCESS && kind == REG_DWORD && len == 4).then_some(value)
 }
 
 fn subkeys(key: &Key) -> Vec<String> {
@@ -302,12 +343,9 @@ fn subkeys(key: &Key) -> Vec<String> {
     for i in 0.. {
         let mut buf = [0u16; 512];
         let mut len = buf.len() as u32;
-        // SAFETY: the buffer and its length go together
-        let rc = unsafe {
-            RegEnumKeyExW(key.0, i, buf.as_mut_ptr(), &mut len, std::ptr::null_mut(), std::ptr::null_mut(),
-                          std::ptr::null_mut(), std::ptr::null_mut())
-        };
-        if rc != 0 {
+        // SAFETY: len is the buffer's length
+        let result = unsafe { RegEnumKeyExW(key.0, i, Some(PWSTR(buf.as_mut_ptr())), &mut len, None, None, None, None) };
+        if result != ERROR_SUCCESS {
             break;
         }
         out.push(String::from_utf16_lossy(&buf[..len as usize]));
@@ -336,4 +374,52 @@ pub fn machine_subkeys(path: &str) -> Vec<String> {
 
 pub fn classes_subkeys(path: &str) -> Vec<String> {
     open_key(HKEY_CLASSES_ROOT, path).map(|k| subkeys(&k)).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ::windows::Win32::System::Memory::SEC_RESERVE;
+
+    #[test]
+    fn a_view_shows_what_another_view_of_the_mapping_wrote() {
+        let name = "Telescope test shared view";
+        let (mut first, made) = View::create(name, 100).expect("a mapping");
+        assert!(made && first.len() >= 100);
+        let (_, made_again) = View::create(name, 100).expect("the same mapping");
+        assert!(!made_again);
+        first.region().write(4, b"abc");
+        assert_eq!(ReadView::open(name).expect("a reader").to_vec(8), [0, 0, 0, 0, b'a', b'b', b'c', 0]);
+        assert_eq!(View::open(name).expect("a writer").region().to_vec(4, 3), b"abc");
+    }
+
+    #[test]
+    fn a_mapping_with_no_committed_memory_gives_no_view() {
+        let name = "Telescope test reserved mapping";
+        let n = wide(name);
+        // SAFETY: n is NUL-terminated and outlives the call; the handle returned is ours
+        let _reserved = unsafe { owned(CreateFileMappingW(INVALID_HANDLE_VALUE, None, PAGE_READWRITE | SEC_RESERVE, 0, 4096, PCWSTR(n.as_ptr())).expect("a mapping")) };
+        assert!(View::open(name).is_none());
+        assert!(ReadView::open(name).is_none());
+    }
+
+    #[test]
+    fn a_locked_mutex_is_let_go_when_the_guard_goes() {
+        let name = "Telescope test mutex guard";
+        let mutex = Mutex::create(name).expect("a mutex");
+        let free_elsewhere = || std::thread::spawn(move || Mutex::open_with(name, SYNCHRONIZE).expect("the mutex").lock(0).is_some()).join().unwrap();
+        let held = mutex.lock(0).expect("free");
+        assert!(!free_elsewhere());
+        drop(held);
+        assert!(free_elsewhere());
+    }
+
+    #[test]
+    fn what_windows_says_about_itself_can_be_read() {
+        assert!(windows_build() > 7600);
+        assert!(system_dir().expect("System32").join("kernel32.dll").is_file());
+        assert!(program_files().expect("Program Files").is_dir());
+        assert!(machine_string(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "ProductName").is_some());
+        assert_eq!(machine_string(r"SOFTWARE\Telescope test no such key", "x"), None);
+    }
 }

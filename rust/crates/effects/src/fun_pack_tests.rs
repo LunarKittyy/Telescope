@@ -298,7 +298,7 @@ fn off_and_datamosh_leave_frames_alone() {
     // Neither has a frame step, and one handed out earlier stops changing the shown stream too
     let mut r = Rig::new();
     r.pick("vhs");
-    let Some(FrameStep::Cpu(mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+    let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
     for effect in ["off", "mosh"] {
         r.pick(effect);
         assert!(r.plugin.frame_step().is_none(), "{effect}");
@@ -313,9 +313,9 @@ fn off_and_datamosh_leave_frames_alone() {
 fn a_frozen_step_keeps_its_settings() {
     let mut r = Rig::new();
     r.pick("game_boy");
-    assert!(matches!(r.plugin.frame_step(), Some(FrameStep::Shader(_))));
+    assert!(matches!(r.plugin.frame_step(), Some(FrameStep::Either(..))));
     r.pick("vhs");
-    let Some(FrameStep::Cpu(mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+    let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
     r.pick("off");
     assert!(r.plugin.frame_step().is_none());
     // the stream it was for goes on with the effect it was given
@@ -518,7 +518,7 @@ fn it_says_what_it_is() {
 
 #[test]
 fn an_effect_that_is_off_or_not_a_picture_step_forgets_the_trail() {
-    for between in ["off", "mosh", "game_boy"] {
+    for between in ["off", "mosh"] {
         let mut r = Rig::new();
         r.pick("light");
         let dark = Rgb::filled(W, H, [10; 3]);
@@ -600,7 +600,7 @@ fn a_clone_or_cloak_with_nothing_taken_leaves_the_frame_where_it_is() {
         assert_eq!(step.touch(&Ctx("elsewhere")), Touch::Nothing, "{effect} elsewhere");
     }
     r.pick("vhs");
-    let Some(FrameStep::Cpu(step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+    let Some(FrameStep::Cpu(step) | FrameStep::Either(_, step)) = r.plugin.frame_step() else { panic!("a CPU step") };
     assert_eq!(step.touch(&Ctx("elsewhere")), Touch::Changes);
 }
 
@@ -610,7 +610,7 @@ fn the_effects_that_need_a_plane_work_on_an_i420_frame_without_an_rgb_picture() 
     for effect in ["vhs", "ascii", "stick", "webcam"] {
         let mut r = Rig::new();
         r.pick(effect);
-        let Some(FrameStep::Cpu(mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+        let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
         let mut f = Frame::new(big.w as u32, big.h as u32, PixelFormat::I420, vec![0; PixelFormat::I420.size(big.w as u32, big.h as u32)]);
         big.write_to(&mut f);
         let before = f.data.clone();
@@ -738,9 +738,6 @@ fn keeps_cut_out_through(effect: &str) -> bool {
     let mut r = Rig::new();
     r.pick(effect);
     let step = r.plugin.frame_step().expect("a step");
-    if let FrameStep::Shader(shader) = &step {
-        return shader.keeps_geometry;
-    }
     let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Cpu)));
     pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Effects, step }]);
     let mut frame = frame_of(&room());

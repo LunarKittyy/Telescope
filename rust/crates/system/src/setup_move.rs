@@ -275,7 +275,8 @@ fn ansi_text(bytes: &[u8]) -> String {
             return String::new();
         }
         let mut wide = vec![0u16; n as usize];
-        MultiByteToWideChar(0, 0, bytes.as_ptr(), len, wide.as_mut_ptr(), n);
+        let written = MultiByteToWideChar(0, 0, bytes.as_ptr(), len, wide.as_mut_ptr(), n);
+        wide.truncate(usize::try_from(written).unwrap_or(0));
         String::from_utf16_lossy(&wide).to_lowercase()
     }
 }
@@ -483,26 +484,7 @@ pub fn update_as_admin(setup: &Path, directory: &Path, env: &AdminEnv) -> Result
 /// ShellExecuteW with "runas": the person is asked for admin permission, which a No turns into ERROR_CANCELLED.
 #[cfg(windows)]
 pub fn start_as_admin(program: &Path, args: &str) -> Result<(), i32> {
-    use std::os::windows::ffi::OsStrExt;
-    #[link(name = "shell32")]
-    extern "system" {
-        fn ShellExecuteW(hwnd: *mut std::ffi::c_void, op: *const u16, file: *const u16, params: *const u16, dir: *const u16, show: i32) -> isize;
-    }
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn GetLastError() -> u32;
-    }
-    let wide = |s: &std::ffi::OsStr| s.encode_wide().chain([0]).collect::<Vec<u16>>();
-    let (op, file, params) = (wide("runas".as_ref()), wide(program.as_os_str()), wide(args.as_ref()));
-    // SAFETY: every string is NUL-terminated UTF-16 that outlives the call; the folder may be null and SW_HIDE is 0
-    let result = unsafe { ShellExecuteW(std::ptr::null_mut(), op.as_ptr(), file.as_ptr(), params.as_ptr(), std::ptr::null(), 0) };
-    if result > 32 {
-        return Ok(());
-    }
-    // A No at the prompt leaves ERROR_CANCELLED in the last error; without one, ShellExecute's own code (SE_ERR_*) is what there is
-    // SAFETY: no arguments
-    let last = unsafe { GetLastError() } as i32;
-    Err(if last != 0 { last } else { result as i32 })
+    telescope_core::shell_start::shell_start("runas", program, Some(args), None, false)
 }
 
 #[cfg(not(windows))]
@@ -589,7 +571,7 @@ fn only_kit_files(dir: &Path) -> io::Result<bool> {
 /// The libraries a release keeps next to the exe: RNNoise, the C++ runtime it and ONNX Runtime need, and FFmpeg's four with their major version in the name.
 fn is_our_library(name: &str) -> bool {
     let versioned = |prefix: &str| name.strip_prefix(prefix).and_then(|rest| rest.strip_suffix(".dll")).is_some_and(|v| !v.is_empty() && v.bytes().all(|c| c.is_ascii_digit()));
-    ["rnnoise.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll"].contains(&name) || ["avcodec-", "avutil-", "swresample-", "swscale-"].into_iter().any(versioned)
+    ["rnnoise.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll"].contains(&name) || ["avcodec-", "avformat-", "avutil-", "swresample-", "swscale-"].into_iter().any(versioned)
 }
 
 /// Where the adb Telescope downloads goes for this user (adb_download.downloaded_dir): outside the app's folder, so moves leave it alone.

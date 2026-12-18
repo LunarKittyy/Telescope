@@ -293,8 +293,11 @@ pub fn over_rows<T: Send>(data: &mut [T], row_len: usize, row: impl Fn(usize, &m
 /// byte() for a value that can't be NaN, which lets the rounding go a vector at a time.
 #[inline(always)]
 pub(crate) fn byte_of(v: f32) -> u8 {
-    // SAFETY: clamped to 0..255.5 here, so it fits
-    unsafe { (v + 0.5).clamp(0.0, 255.5).to_int_unchecked::<i32>() as u8 }
+    // Not clamp, which lets a NaN through
+    #[allow(clippy::manual_clamp)]
+    let v = (v + 0.5).max(0.0).min(255.5);
+    // SAFETY: max and min drop a NaN, so v is a number from 0 to 255.5
+    unsafe { v.to_int_unchecked::<i32>() as u8 }
 }
 
 avx2_too! {
@@ -724,21 +727,26 @@ fn blend_across(row: &[u8], xs: &[Across], ch: usize, into: &mut [i16]) {
 #[cfg(target_arch = "x86_64")]
 fn blend_across_rgb(row: &[u8], xs: &[Across], into: &mut [i16]) {
     use std::arch::x86_64::*;
-    // A pixel is read as 4 bytes and written as 4 lanes, so the last ones go the slow way
-    let fast = xs.partition_point(|t| (t.second as usize + 1) * 3 < row.len()).min(xs.len().saturating_sub(1)).min(into.len() / 3);
+    // A pixel is written as 4 lanes, so the last one goes the slow way
+    let fast = xs.len().min(into.len() / 3).saturating_sub(1);
     // SAFETY: SSE2 is part of x86-64
     let zero = unsafe { _mm_setzero_si128() };
     let out = into.as_mut_ptr();
     let from = row.as_ptr();
     for (i, t) in xs[..fast].iter().enumerate() {
-        // SAFETY: second is the larger, and fast keeps 4 bytes from it inside row and 4 lanes from i inside into. SSE2 is part of x86-64
-        unsafe {
-            let a = _mm_cvtsi32_si128(from.add(t.first as usize * 3).cast::<i32>().read_unaligned());
-            let b = _mm_cvtsi32_si128(from.add(t.second as usize * 3).cast::<i32>().read_unaligned());
-            let pairs = _mm_unpacklo_epi16(_mm_unpacklo_epi8(a, zero), _mm_unpacklo_epi8(b, zero));
-            let sums = _mm_madd_epi16(pairs, _mm_set1_epi32((t.p as u16 as i32) | ((t.q as i32) << 16)));
-            let kept = _mm_srai_epi32::<4>(sums);
-            _mm_storel_epi64(out.add(i * 3).cast(), _mm_packs_epi32(kept, kept));
+        // A pixel is read as 4 bytes, which the row's last one doesn't have; taps run in any order (mirrored ones backwards)
+        if (t.first.max(t.second) as usize + 1) * 3 < row.len() {
+            // SAFETY: the test above keeps 4 bytes from both taps inside row, and fast keeps 4 lanes from i * 3 inside into. SSE2 is part of x86-64
+            unsafe {
+                let a = _mm_cvtsi32_si128(from.add(t.first as usize * 3).cast::<i32>().read_unaligned());
+                let b = _mm_cvtsi32_si128(from.add(t.second as usize * 3).cast::<i32>().read_unaligned());
+                let pairs = _mm_unpacklo_epi16(_mm_unpacklo_epi8(a, zero), _mm_unpacklo_epi8(b, zero));
+                let sums = _mm_madd_epi16(pairs, _mm_set1_epi32((t.p as u16 as i32) | ((t.q as i32) << 16)));
+                let kept = _mm_srai_epi32::<4>(sums);
+                _mm_storel_epi64(out.add(i * 3).cast(), _mm_packs_epi32(kept, kept));
+            }
+        } else {
+            blend_across(row, std::slice::from_ref(t), 3, &mut into[i * 3..][..3]);
         }
     }
     blend_across(row, &xs[fast..], 3, &mut into[fast * 3..]);
@@ -760,15 +768,15 @@ avx2_too! {
 }
 
 /// Re-rounds a row's last bytes (past the whole 16s and the 8 after them) in 22 bits as OpenCV's SSE tail does, not in the 15 of the vector path.
-fn exact_tail(src: &[u8], pitch: usize, ch: usize, taps: &[Tap], (y0, y1, p, q): Tap, out: &mut [u8]) {
-    let n = taps.len() * ch;
+fn exact_tail(src: &[u8], pitch: usize, ch: usize, xs: &[Across], (y0, y1, p, q): Tap, out: &mut [u8]) {
+    let n = xs.len() * ch;
     let vec16 = n / 16 * 16;
     let vec_end = if vec16 + 8 < n { vec16 + 8 } else { vec16 };
     for i in vec_end..n.min(out.len()) {
-        let (t, c) = (&taps[i / ch], i % ch);
+        let (t, c) = (&xs[i / ch], i % ch);
         let sum = |y: usize| {
             let row = &src[y * pitch..];
-            row[t.0 * ch + c] as i64 * t.2 as i64 + row[t.1 * ch + c] as i64 * t.3 as i64
+            row[t.first as usize * ch + c] as i64 * t.p as i64 + row[t.second as usize * ch + c] as i64 * t.q as i64
         };
         out[i] = ((p as i64 * sum(y0) + q as i64 * sum(y1) + (1 << 21)) >> 22).clamp(0, 255) as u8;
     }
@@ -776,11 +784,11 @@ fn exact_tail(src: &[u8], pitch: usize, ch: usize, taps: &[Tap], (y0, y1, p, q):
 
 /// OpenCV's fixed-point two-tap resize of a picture w wide with `ch` channels, row by row into dst, whose rows are `stride` long
 /// and start `left` elements in. Rows stop at the end of ys or dst, whichever comes first; a band keeps the two rows it has blended.
-/// Source rows are `pitch` bytes apart (more than w * ch for a part of a bigger picture); `tail` rounds each row's last bytes as exact_tail.
-fn blended(src: &[u8], (w, ch, pitch): (usize, usize, usize), xs: &[Tap], ys: &[Tap], dst: &mut [u8], stride: usize, left: usize, tail: bool) {
+/// Source rows are `pitch` bytes apart (more than w * ch for a part of a bigger picture); `tail` rounds each row's last bytes as exact_tail. A tap past the picture takes its edge pixel.
+fn blended(src: &[u8], (w, h, ch, pitch): (usize, usize, usize, usize), xs: &[Tap], ys: &[Tap], dst: &mut [u8], stride: usize, left: usize, tail: bool) {
     let rowlen = xs.len() * ch;
-    let taps = xs;
-    let xs: Vec<Across> = xs.iter().map(|t| Across { first: t.0 as u32, second: t.1 as u32, p: t.2 as i16, q: t.3 as i16 }).collect();
+    let last = w.saturating_sub(1);
+    let xs: Vec<Across> = xs.iter().map(|t| Across { first: t.0.min(last) as u32, second: t.1.min(last) as u32, p: t.2 as i16, q: t.3 as i16 }).collect();
     let xs = &xs[..];
     let across = |y: usize, into: &mut [i16]| {
         let row = &src[y * pitch..][..w * ch];
@@ -794,6 +802,7 @@ fn blended(src: &[u8], (w, ch, pitch): (usize, usize, usize), xs: &[Tap], ys: &[
         let (mut top, mut bottom) = (vec![0i16; rowlen], vec![0i16; rowlen]);
         let (mut have_top, mut have_bottom) = (usize::MAX, usize::MAX);
         for (line, &(y0, y1, p, q)) in part.chunks_exact_mut(stride).zip(&ys[first.min(ys.len())..]) {
+            let (y0, y1) = (y0.min(h.saturating_sub(1)), y1.min(h.saturating_sub(1)));
             if have_bottom == y0 {
                 std::mem::swap(&mut top, &mut bottom);
                 std::mem::swap(&mut have_top, &mut have_bottom);
@@ -808,7 +817,7 @@ fn blended(src: &[u8], (w, ch, pitch): (usize, usize, usize), xs: &[Tap], ys: &[
             }
             blend_down(&top, &bottom, p as i16, q as i16, &mut line[left..]);
             if tail {
-                exact_tail(src, pitch, ch, taps, (y0, y1, p, q), &mut line[left..]);
+                exact_tail(src, pitch, ch, xs, (y0, y1, p, q), &mut line[left..]);
             }
         }
     });
@@ -1017,7 +1026,7 @@ pub fn resize_area(src: &[u8], w: usize, h: usize, ch: usize, w2: usize, h2: usi
         return out;
     }
     let (xs, ys) = (area_taps(w, w2, ix, sx, true), area_taps(h, h2, iy, sy, false));
-    blended(src, (w, ch, w * ch), &xs, &ys, &mut out, w2 * ch, 0, false);
+    blended(src, (w, h, ch, w * ch), &xs, &ys, &mut out, w2 * ch, 0, false);
     out
 }
 
@@ -1076,7 +1085,7 @@ pub fn resize_linear_into(src: &[u8], w: usize, h: usize, ch: usize, dst: &mut [
             line[left..][..keep].copy_from_slice(&row[..keep]);
         }
     } else {
-        blended(src, (w, ch, w * ch), &linear_taps(w, w2, false), &linear_taps(h, h2, true), dst, stride, left, false);
+        blended(src, (w, h, ch, w * ch), &linear_taps(w, w2, false), &linear_taps(h, h2, true), dst, stride, left, false);
     }
 }
 
@@ -1085,7 +1094,7 @@ pub fn resize_linear_into(src: &[u8], w: usize, h: usize, ch: usize, dst: &mut [
 pub fn resample_linear(src: &[u8], w: usize, h: usize, ch: usize, xs: &[Tap], ys: &[Tap]) -> Vec<u8> {
     let mut out = spare_bytes(xs.len() * ys.len() * ch);
     if w > 0 && h > 0 && !xs.is_empty() && !ys.is_empty() && src.len() >= w * h * ch {
-        blended(src, (w, ch, w * ch), xs, ys, &mut out, xs.len() * ch, 0, false);
+        blended(src, (w, h, ch, w * ch), xs, ys, &mut out, xs.len() * ch, 0, false);
     }
     out
 }
@@ -1110,6 +1119,8 @@ fn halve_row_wide(r0: &[u8], r1: &[u8], out: &mut [u8], ch: usize) {
         4 => out.len() / 16 * 16,
         _ => 0,
     };
+    // A row shorter than the loads below count on stops here
+    let (r0, r1) = (&r0[..2 * out.len()], &r1[..2 * out.len()]);
     for i in (0..done).step_by(16) {
         // SAFETY: AVX2 is enabled here, and i + 16 <= out.len(), half the rows' length, so the 32 bytes read from 2 * i and the 16 written are inside
         unsafe {
@@ -1177,7 +1188,7 @@ pub fn resample_box(src: &[u8], pitch: usize, ch: usize, (x0, y0, w, h): (usize,
 pub fn resample_box_into(src: &[u8], (pitch, ch): (usize, usize), (x0, y0, w, h): (usize, usize, usize, usize), xs: &[Tap], ys: &[Tap], out: &mut [u8], (stride, left): (usize, usize)) {
     if w > 0 && h > 0 && !xs.is_empty() && !ys.is_empty() {
         let from = &src[(y0 * pitch + x0) * ch..];
-        blended(from, (w, ch, pitch * ch), xs, ys, out, stride, left, true);
+        blended(from, (w, h, ch, pitch * ch), xs, ys, out, stride, left, true);
     }
 }
 
@@ -1189,6 +1200,47 @@ pub fn grey_of(r: u8, g: u8, b: u8) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A buffer of len bytes that ends where a page that can't be read begins, so reading past it crashes. Never unmapped.
+    #[cfg(target_os = "linux")]
+    fn against_a_wall(len: usize) -> &'static mut [u8] {
+        // SAFETY: a fresh private mapping of two pages, the second made unreadable; the slice is the end of the first
+        unsafe {
+            let page = libc::sysconf(libc::_SC_PAGESIZE) as usize;
+            assert!(len <= page);
+            let at = libc::mmap(std::ptr::null_mut(), 2 * page, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_PRIVATE | libc::MAP_ANONYMOUS, -1, 0);
+            assert_ne!(at, libc::MAP_FAILED);
+            assert_eq!(libc::mprotect(at.byte_add(page), page, libc::PROT_NONE), 0);
+            std::slice::from_raw_parts_mut(at.cast::<u8>().add(page - len), len)
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn mirrored_taps_at_the_right_edge_stay_inside_the_picture() {
+        let (w, h) = (64usize, 2usize);
+        let src = against_a_wall(w * h * 3);
+        src.iter_mut().enumerate().for_each(|(i, v)| *v = (i * 7 % 251) as u8);
+        let xs: Vec<Tap> = (0..w).rev().map(|x| (x, (x + 1).min(w - 1), 1024, 1024)).collect();
+        let got = resample_linear(src, w, h, 3, &xs, &[(h - 1, h - 1, 2048, 0)]);
+        let row = &src[(h - 1) * w * 3..];
+        let want: Vec<u8> = xs.iter().flat_map(|t| (0..3).map(move |c| (row[t.0 * 3 + c] as u16 + row[t.1 * 3 + c] as u16).div_ceil(2) as u8)).collect();
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn taps_past_the_picture_take_its_edge_pixel() {
+        for ch in [1usize, 3, 4] {
+            let (w, h) = (4usize, 2usize);
+            let src: Vec<u8> = (0..w * h * ch).map(|i| (i * 11 + 5) as u8).collect();
+            let far = [(1000, 0, 2048, 0), (0, 1000, 0, 2048), (3, 4, 1024, 1024)];
+            let near = [(3, 0, 2048, 0), (0, 3, 0, 2048), (3, 3, 1024, 1024)];
+            let (far_y, near_y) = ([(0, 9, 0, 2048), (9, 0, 2048, 0)], [(0, 1, 0, 2048), (1, 0, 2048, 0)]);
+            let want = resample_linear(&src, w, h, ch, &near, &near_y);
+            assert_eq!(resample_linear(&src, w, h, ch, &far, &far_y), want, "{ch} channels");
+            assert_eq!(resample_box(&src, w, ch, (0, 0, w, h), &far, &far_y), resample_box(&src, w, ch, (0, 0, w, h), &near, &near_y), "{ch} channels, box");
+        }
+    }
 
     #[test]
     fn the_alpha_comes_off_and_goes_back_on_in_any_size_of_picture() {

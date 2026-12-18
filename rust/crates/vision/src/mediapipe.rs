@@ -199,6 +199,7 @@ impl Api {
         let lib = open(path).map_err(|e| VisionError::new("OSError", &e.to_string()))?;
         macro_rules! sym {
             ($name:literal) => {
+                // SAFETY: each name is looked up with the type of the field it fills, which matches the library's C signature
                 *unsafe { lib.get(concat!($name, "\0").as_bytes()) }.map_err(|e| VisionError::new("AttributeError", &e.to_string()))?
             };
         }
@@ -234,7 +235,9 @@ impl Api {
         let text = if message.is_null() {
             String::new()
         } else {
+            // SAFETY: a message the library set is NUL-terminated and stays until it's freed
             let t = unsafe { CStr::from_ptr(message) }.to_string_lossy().into_owned();
+            // SAFETY: frees the message the library gave, once
             unsafe { (self.error_free)(message) };
             t
         };
@@ -243,6 +246,7 @@ impl Api {
 
     fn image(&self, frame: &Rgb) -> Result<Image<'_>, VisionError> {
         let mut out = ptr::null_mut();
+        // SAFETY: data is len bytes that outlive the image, and out and err are locals
         self.check(|err| unsafe {
             (self.image_from_u8)(SRGB, frame.w as c_int, frame.h as c_int, frame.data.as_ptr(), frame.data.len() as c_int, &mut out, err)
         })?;
@@ -251,16 +255,24 @@ impl Api {
 
     /// A one-channel float mask as 0..255 (cv2.convertScaleAbs(mask, alpha=255)).
     fn mask(&self, image: *mut c_void) -> Result<Gray, VisionError> {
+        // SAFETY: image is a live image the library handed out, here and below
         let (w, h) = unsafe { ((self.image_width)(image) as usize, (self.image_height)(image) as usize) };
+        // SAFETY: as above
         if unsafe { (self.image_format)(image) } != VEC32F1 {
             return Err(VisionError::new("ValueError", "the mask isn't one float a pixel"));
         }
         let mut data: *const f32 = ptr::null();
+        // SAFETY: as above, and data and err are locals
         self.check(|err| unsafe { (self.image_f32)(image, &mut data, err) })?;
+        if data.is_null() {
+            return Err(VisionError::new("ValueError", "the mask has no data"));
+        }
+        // SAFETY: as above
         let step = unsafe { (self.image_width_step)(image) } as usize / 4;
         let step = if step >= w { step } else { w };
         let mut values = Vec::with_capacity(w * h);
         for y in 0..h {
+            // SAFETY: data isn't null and each of the h rows holds step floats, w of them or more
             values.extend_from_slice(unsafe { std::slice::from_raw_parts(data.add(y * step), w) });
         }
         Ok(Gray { w, h, data: convert_scale_abs(&values, 255.0) })
@@ -272,10 +284,12 @@ fn open(path: &Path) -> Result<Library, libloading::Error> {
     #[cfg(windows)]
     {
         use libloading::os::windows::{Library as WinLibrary, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR};
+        // SAFETY: loading runs the library's start-up code; it's the MediaPipe of the pack the app verified
         unsafe { WinLibrary::load_with_flags(path, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS) }.map(Library::from)
     }
     #[cfg(not(windows))]
     {
+        // SAFETY: as on Windows
         unsafe { Library::new(path) }
     }
 }
@@ -287,6 +301,7 @@ struct Image<'a> {
 
 impl Drop for Image<'_> {
     fn drop(&mut self) {
+        // SAFETY: the image was made by MpImageCreateFromUint8Data and is freed once
         unsafe { (self.api.image_free)(self.ptr) };
     }
 }
@@ -308,7 +323,7 @@ struct Strings {
     ca_bundle: Option<CString>,
 }
 
-// Safety: the library and the models are only read; each task is used by one thread at a time (Segmenter and PoseModel are Send, not Sync).
+// SAFETY: the library and the models are only read; each task is used by one thread at a time (Segmenter and PoseModel are Send, not Sync).
 unsafe impl Send for Api {}
 unsafe impl Sync for Api {}
 
@@ -381,6 +396,7 @@ impl Backend for MediaPipe {
             result_callback: None,
         };
         let mut handle = ptr::null_mut();
+        // SAFETY: options and the strings and model it points to outlive the call
         self.api.check(|err| unsafe { (self.api.seg_create)(&options, &mut handle, err) })?;
         Ok(Box::new(MpSegmenter { api: self.api.clone(), handle, _model: self.segmenter_model.clone() }))
     }
@@ -397,6 +413,7 @@ impl Backend for MediaPipe {
             result_callback: None,
         };
         let mut handle = ptr::null_mut();
+        // SAFETY: options and the strings and model it points to outlive the call
         self.api.check(|err| unsafe { (self.api.pose_create)(&options, &mut handle, err) })?;
         Ok(Box::new(MpPose { api: self.api.clone(), handle, _model: self.pose_model.clone() }))
     }
@@ -405,6 +422,7 @@ impl Backend for MediaPipe {
         let model = self.face_model.clone().ok_or_else(|| VisionError::new("FileNotFoundError", "no face model in the pack"))?;
         let options = FaceOptions { base_options: self.base(&model), running_mode: VIDEO, min_detection_confidence: 0.5, min_suppression_threshold: 0.3, result_callback: None };
         let mut handle = ptr::null_mut();
+        // SAFETY: options and the strings and model it points to outlive the call
         self.api.check(|err| unsafe { (self.api.face_create)(&options, &mut handle, err) })?;
         Ok(Box::new(MpFaces { api: self.api.clone(), handle, _model: model }))
     }
@@ -416,7 +434,7 @@ struct MpSegmenter {
     _model: Arc<Vec<u8>>,
 }
 
-// Safety: a task is used from one thread at a time, as Python's SerialDispatcher does.
+// SAFETY: a task is used from one thread at a time, as Python's SerialDispatcher does.
 unsafe impl Send for MpSegmenter {}
 
 impl Segmenter for MpSegmenter {
@@ -425,12 +443,15 @@ impl Segmenter for MpSegmenter {
         let image = api.image(frame)?;
         let mut result = SegmenterResult { confidence_masks: ptr::null_mut(), confidence_masks_count: 0, category_mask: ptr::null_mut(),
                                            has_category_mask: 0, quality_scores: ptr::null_mut(), quality_scores_count: 0 };
+        // SAFETY: the task and image are live, and result is a local the library fills
         api.check(|err| unsafe { (api.seg_video)(self.handle, image.ptr, ptr::null(), ts_ms, &mut result, err) })?;
-        let mask = if result.confidence_masks_count == 0 {
+        let mask = if result.confidence_masks_count == 0 || result.confidence_masks.is_null() {
             Err(VisionError::new("IndexError", "list index out of range"))
         } else {
+            // SAFETY: there is at least one mask, alive until the result is closed
             api.mask(unsafe { *result.confidence_masks })
         };
+        // SAFETY: closes the result the call above filled, once
         unsafe { (api.seg_close_result)(&mut result) };
         mask
     }
@@ -439,6 +460,7 @@ impl Segmenter for MpSegmenter {
 impl Drop for MpSegmenter {
     fn drop(&mut self) {
         let api = &*self.api;
+        // SAFETY: the handle is from create and closed only here
         if let Err(e) = api.check(|err| unsafe { (api.seg_close)(self.handle, err) }) {
             log::warn!("Closing the person segmenter failed: {e:?}");
         }
@@ -451,7 +473,7 @@ struct MpPose {
     _model: Arc<Vec<u8>>,
 }
 
-// Safety: as MpSegmenter.
+// SAFETY: as MpSegmenter.
 unsafe impl Send for MpPose {}
 
 impl PoseModel for MpPose {
@@ -460,11 +482,14 @@ impl PoseModel for MpPose {
         let image = api.image(frame)?;
         let mut result = PoseResult { segmentation_masks: ptr::null_mut(), segmentation_masks_count: 0, pose_landmarks: ptr::null_mut(),
                                       pose_landmarks_count: 0, pose_world_landmarks: ptr::null_mut(), pose_world_landmarks_count: 0 };
+        // SAFETY: the task and image are live, and result is a local the library fills
         api.check(|err| unsafe { (api.pose_video)(self.handle, image.ptr, ptr::null(), ts_ms, &mut result, err) })?;
         let mut people = Vec::new();
         for i in 0..result.pose_landmarks_count as usize {
+            // SAFETY: the library gave pose_landmarks_count of them, alive until the result is closed
             let lms = unsafe { &*result.pose_landmarks.add(i) };
-            let all = unsafe { std::slice::from_raw_parts(lms.landmarks, lms.landmarks_count as usize) };
+            // SAFETY: not null, and the library gave landmarks_count of them
+            let all = if lms.landmarks.is_null() { &[][..] } else { unsafe { std::slice::from_raw_parts(lms.landmarks, lms.landmarks_count as usize) } };
             if all.len() < 33 {
                 continue;
             }
@@ -473,6 +498,7 @@ impl PoseModel for MpPose {
                 (name, lm.x as f64, lm.y as f64, if lm.has_visibility { lm.visibility as f64 } else { 0.0 })
             })));
         }
+        // SAFETY: closes the result the call above filled, once
         unsafe { (api.pose_close_result)(&mut result) };
         Ok(people)
     }
@@ -481,6 +507,7 @@ impl PoseModel for MpPose {
 impl Drop for MpPose {
     fn drop(&mut self) {
         let api = &*self.api;
+        // SAFETY: the handle is from create and closed only here
         if let Err(e) = api.check(|err| unsafe { (api.pose_close)(self.handle, err) }) {
             log::warn!("Closing the pose model failed: {e:?}");
         }
@@ -493,7 +520,7 @@ struct MpFaces {
     _model: Arc<Vec<u8>>,
 }
 
-// Safety: as MpSegmenter.
+// SAFETY: as MpSegmenter.
 unsafe impl Send for MpFaces {}
 
 impl FaceModel for MpFaces {
@@ -501,18 +528,23 @@ impl FaceModel for MpFaces {
         let api = &*self.api;
         let image = api.image(frame)?;
         let mut result = DetectionResult { detections: ptr::null_mut(), detections_count: 0 };
+        // SAFETY: the task and image are live, and result is a local the library fills
         api.check(|err| unsafe { (api.face_video)(self.handle, image.ptr, ptr::null(), ts_ms, &mut result, err) })?;
         let (w, h) = (frame.w.max(1) as f64, frame.h.max(1) as f64);
+        // SAFETY: not null, and the library gave detections_count of them
         let found = if result.detections.is_null() { &[][..] } else { unsafe { std::slice::from_raw_parts(result.detections, result.detections_count as usize) } };
         let faces = found.iter().filter_map(|d| {
+            // SAFETY: not null, and the library gave keypoints_count of them
             let points = if d.keypoints.is_null() { &[][..] } else { unsafe { std::slice::from_raw_parts(d.keypoints, d.keypoints_count as usize) } };
             // right eye, left eye, nose tip, mouth, right ear, left ear (the person's own sides, as the pose model names them)
             let [re, le, nose, _, rear, lear] = points else { return None };
+            // SAFETY: not null and there is at least one
             let score = if d.categories.is_null() || d.categories_count == 0 { 0.0 } else { unsafe { (*d.categories).score as f64 } };
             let b = &d.bounding_box;
             let at = |k: &Keypoint| (k.x as f64, k.y as f64);
             Some(Face { area: (b.left as f64 / w, b.top as f64 / h, b.right as f64 / w, b.bottom as f64 / h), right_eye: at(re), left_eye: at(le), nose: at(nose), right_ear: at(rear), left_ear: at(lear), score })
         }).collect();
+        // SAFETY: closes the result the call above filled, once
         unsafe { (api.face_close_result)(&mut result) };
         Ok(faces)
     }
@@ -521,6 +553,7 @@ impl FaceModel for MpFaces {
 impl Drop for MpFaces {
     fn drop(&mut self) {
         let api = &*self.api;
+        // SAFETY: the handle is from create and closed only here
         if let Err(e) = api.check(|err| unsafe { (api.face_close)(self.handle, err) }) {
             log::warn!("Closing the face finder failed: {e:?}");
         }
