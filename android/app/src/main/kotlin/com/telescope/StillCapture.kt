@@ -44,6 +44,7 @@ class StillCapture(
         private const val SETTLE_MAX_MS = 2_000L // and no longer than this
         private const val FOCUS_TRIES = 3         // a frame taken with the lens still moving is taken again
         private const val FOCUS_SETTLE_FRAMES = 12 // about 400 ms of video for the lens to reach the next focus (3 left it where it was)
+        private const val TORCH_POLL_MS = 30L     // how often a photo waiting for the torch looks again
         private const val STALL_CHECK_MS = 1_000L // how often a photo that shot is checked for having stalled
         private const val RAW_IMAGES = 3          // RAW buffers held at once (a DNG holds its image until it's written)
         private const val MAX_RES_RAW_IMAGES = 2  // and at full resolution, where each is 100 MB or more
@@ -371,7 +372,21 @@ class StillCapture(
         jobs.capturing(r.id, paused = r.request.pausesVideo)
         listen(r, r.outputs!!)
         // The best quality modes on a frame of the video too ask a lot of the phone at the video's rate: the video skips that one
-        shoot(r, session, streamTargets = !r.request.maxRes && !r.request.hq)
+        r.streamTargets = !r.request.maxRes && !r.request.hq
+        shootLit(r, session, SystemClock.elapsedRealtime())
+    }
+
+    // Shoots on the stream's session once the torch, if on, is back: adding the photo outputs rebuilt it
+    private fun shootLit(r: Run, session: CameraCaptureSession, since: Long) {
+        if (current !== r || !r.active) return
+        r.target = session
+        // The session was rebuilt while it waited: on to the new one
+        if (controller.stillSession() !== session) { lostSession(r, session); return }
+        if (controller.stillTorchSettling() && SystemClock.elapsedRealtime() - since < TorchSettle.MAX_WAIT_MS) {
+            handler()?.postDelayed({ shootLit(r, session, since) }, TORCH_POLL_MS)
+            return
+        }
+        shoot(r, session, r.streamTargets)
     }
 
     // ── A session of its own, the video paused ─────────────────────────────
@@ -685,7 +700,7 @@ class StillCapture(
         val next = StillRebuild.afterLostSession(r.sessionRetried, inSession, session != null)
         if (next != StillRebuild.Lost.FAIL) r.sessionRetried = true
         when (next) {
-            StillRebuild.Lost.RETRY -> shoot(r, session!!, r.streamTargets)
+            StillRebuild.Lost.RETRY -> shootLit(r, session!!, SystemClock.elapsedRealtime())
             StillRebuild.Lost.ALONE -> {
                 // The session dropped the photo outputs: it goes on in a session of its own
                 outputs?.list?.forEach { o -> o.reader.setOnImageAvailableListener({ discardWaiting(o) }, handler()) }
