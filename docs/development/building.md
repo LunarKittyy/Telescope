@@ -1,4 +1,4 @@
-<!-- covers: rust/Cargo.toml rust/app/src/dev.rs rust/crates/media/build.rs android/build.gradle android/app/build.gradle rust/tools/build_windows.ps1 rust/tools/fake_phone.py rust/tools/measure.py rust/tools/stress rust/windows/virtualcamera rust/crates/outputs/src/wincam.rs rust/crates/link/tests/page_harness.js rust/crates/streams/tests/lenslink .github/workflows/lenslink.yml; checked: 9ed63fe59 -->
+<!-- covers: rust/Cargo.toml rust/app/src/dev.rs rust/crates/media/build.rs android/build.gradle android/app/build.gradle rust/tools/build_windows.ps1 rust/tools/fake_phone.py rust/tools/measure.py rust/tools/stress rust/windows/virtualcamera rust/crates/outputs/src/wincam.rs rust/crates/link/src/aoa rust/crates/link/tests/page_harness.js rust/crates/streams/tests/lenslink .github/workflows/lenslink.yml; checked: c2558d614 -->
 # Building
 
 ## Build the Android app
@@ -68,6 +68,7 @@ Run both from the repository root.
 - The dev app has its own data, pairings and phone identity. The dev desktop stores its config and log in a profile folder in your temp dir, runs alongside the real desktop, writes no menu or sign-in entries and uses its own virtual mic ("Telescope Microphone (dev)")
 - **Install over USB** installs the dev APK once `assembleDev` or `installDev` has built it
 - Without `--keep` the profile is fresh on every run and you pair again each time. With it the profile remains (in `telescope-dev-profile-<user>` under your temp dir) until `telescope-rs dev --reset`
+- On Linux the desktop may switch a plugged-in phone into USB accessory mode (see [the USB link](../setup.md#the-usb-link-without-adb-optional)). With several phones on the cable, `TELESCOPE_AOA_SERIAL=<usb serial>` limits that to one of them
 - `--plugin FOLDER` loads a plugin you're writing straight from its folder and restarts the dev desktop on every save. See [Writing a plugin](writing-plugins.md#checking-your-plugin)
 - `--lenslink IP` adds the LensLink Camera source (an iPhone app that streams over Wi-Fi) to the device picker, pointed at that phone. `--lenslink` alone (or `--lenslink auto`) connects to the first phone that announces itself on the network. It is a prototype and shows nowhere else yet
 - `--rtsp URL`, `--srt-listen PORT` or `--rtmp-listen PORT` (one at a time) adds a Network stream source to the device picker, for the H.264 of another app or an IP camera. Another prototype, with no settings of its own yet:

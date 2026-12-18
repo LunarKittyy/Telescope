@@ -709,6 +709,9 @@ msgstr "कैमरा बंद"
 msgid "Camera on"
 msgstr "कैमरा चालू"
 
+msgid "Cameras and USB link"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "फ़ोन से कनेक्ट नहीं हो पा रहा है"
 
@@ -1166,6 +1169,9 @@ msgstr "सेटिंग्स सेव नहीं की जा सकी�
 msgid "Couldn't add more virtual cameras"
 msgstr "और वर्चुअल कैमरे नहीं जोड़े जा सके"
 
+msgid "Couldn't change the USB rule"
+msgstr ""
+
 #, python-brace-format
 msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
 msgstr "कैमरे का साइज़ नहीं बदल सका और वर्चुअल कैमरा गायब हो गया. स्ट्रीम रुक गई: {message}"
@@ -1242,6 +1248,9 @@ msgstr "वह इमेज पढ़ी नहीं जा सकी"
 
 msgid "Couldn't read the photo"
 msgstr "फ़ोटो नहीं पढ़ी जा सकी"
+
+msgid "Couldn't remove the setup"
+msgstr ""
 
 #, python-brace-format
 msgid "Couldn't remove them: {message}"
@@ -2774,6 +2783,12 @@ msgstr "वेबकैम को चुनने दें या खुद स
 msgid "Let this stream be moved and changed again."
 msgstr "इस स्ट्रीम को फिर से हिलाने और बदलने दें."
 
+msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
+msgstr ""
+
+msgid "Lets Telescope use the USB cable without adb"
+msgstr ""
+
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Letter"
 msgstr "लेटर"
@@ -3505,6 +3520,12 @@ msgstr "सेव नहीं किया गया"
 
 msgid "Not sending anything"
 msgstr "कुछ नहीं भेज रहा है"
+
+msgid "Not set up"
+msgstr ""
+
+msgid "Not set up: Telescope uses adb over the cable"
+msgstr ""
 
 msgid "Not streaming"
 msgstr "स्ट्रीम नहीं हो रहा है"
@@ -4389,6 +4410,9 @@ msgstr "क्या \"{name}\" को हटाना चाहते हैं
 msgid "Remove LUT"
 msgstr "LUT हटाएं"
 
+msgid "Remove all"
+msgstr ""
+
 msgid "Remove all clones, or all light trails in Light painting."
 msgstr "सभी क्लोन या लाइट पेंटिंग की सभी लकीरें हटाएं."
 
@@ -4409,6 +4433,9 @@ msgstr "क्या आप डाउनलोड हटाना चाहत�
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "अपने किनारों और त्वचा से स्क्रीन का रंग हटाएं."
+
+msgid "Remove the virtual cameras and the USB link together"
+msgstr ""
 
 msgid "Remove typing, fan noise and room hiss."
 msgstr "टाइपिंग, पंखे का शोर और कमरे की सरसराहट हटाएं."
@@ -4435,6 +4462,13 @@ msgstr "हटा दिया गया"
 #, python-brace-format
 msgid "Removed {paths}"
 msgstr "{paths} हटा दिए गए"
+
+#, python-brace-format
+msgid "Removed {path}"
+msgstr ""
+
+msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
+msgstr ""
 
 msgid "Removing…"
 msgstr "हटाया जा रहा है…"
@@ -4999,6 +5033,9 @@ msgstr "इस पर सेट करें"
 msgid "Set to output on {camera} but no stream is running there."
 msgstr "{camera} पर आउटपुट के लिए सेट है लेकिन वहां कोई स्ट्रीम नहीं चल रही है."
 
+msgid "Set up"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr "और वर्चुअल कैमरे सेट करें"
 
@@ -5013,6 +5050,9 @@ msgstr "वर्चुअल कैमरा, इसका साइज़, अ
 
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "वर्चुअल कैमरा, फ़ोन ऐप और पेयरिंग को एक-एक चरण में सेट अप करें."
+
+msgid "Set up: Telescope can use the cable without adb"
+msgstr ""
 
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "AI ऐप्स को क्या करने की अनुमति है, इसे वापस डिफ़ॉल्ट पर सेट करें. एक्टिविटी लॉग और अनडू हिस्ट्री रीसेट नहीं होती हैं."
@@ -6318,6 +6358,20 @@ msgstr "{phone} पर मौजूद Telescope ऐप इससे पुर�
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "{phone} पर मौजूद Telescope ऐप इससे पुराना है. इसे फ़ोन पर अपडेट करें."
 
+msgid "The USB link is already set up"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB link wasn't set up: {message}"
+msgstr ""
+
+msgid "The USB rule is not installed"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB rule wasn't removed: {message}"
+msgstr ""
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "Windows का वह हिस्सा जो वर्चुअल कैमरा उपलब्ध कराता है"
 
@@ -6401,6 +6455,10 @@ msgstr "कैमरा का मोड उस सेटिंग की अन
 
 msgid "The camera's photo settings could not be restored. Check its ISO and shutter speed."
 msgstr "कैमरे की फ़ोटो सेटिंग्स वापस नहीं लाई जा सकीं. उसका ISO और शटर स्पीड जाँचें."
+
+#, python-brace-format
+msgid "The cameras weren't removed: {message}"
+msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
@@ -6881,6 +6939,9 @@ msgstr "फ़ोटो लिए जाने के दौरान वीड�
 msgid "The video pauses while the phone maker's Night, HDR and Bokeh modes take a photo."
 msgstr "फ़ोन कंपनी के Night, HDR और Bokeh मोड से फ़ोटो लेते समय वीडियो रुक जाता है."
 
+msgid "The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once."
+msgstr ""
+
 msgid "The virtual camera has to be switched on first, which needs your password."
 msgstr "वर्चुअल कैमरे को पहले चालू करना होगा, जिसके लिए आपके पासवर्ड की ज़रूरत होगी."
 
@@ -6976,6 +7037,9 @@ msgstr "इस LUT का DOMAIN_MAX इसके DOMAIN_MIN से बड़ा
 
 msgid "This Telescope has no shortcuts."
 msgstr "इस Telescope में कोई शॉर्टकट नहीं हैं."
+
+msgid "This also sets up the USB link if it is missing."
+msgstr ""
 
 msgid "This app needs an update"
 msgstr "इस ऐप को अपडेट की ज़रूरत है"
@@ -7369,6 +7433,9 @@ msgstr "adb इंस्टॉल होने तक USB का इस्ते
 msgid "USB can't be used until adb is installed (Add device can get it)"
 msgstr "adb इंस्टॉल होने तक USB का इस्तेमाल नहीं किया जा सकता (डिवाइस जोड़ें इसे प्राप्त कर सकता है)"
 
+msgid "USB link"
+msgstr ""
+
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "USB के लिए adb की ज़रूरत होती है, जो Android फ़ोन से कनेक्ट करने का Google का टूल है."
 
@@ -7422,6 +7489,9 @@ msgstr "अनलोड हो गया - {message}"
 
 msgid "Unloading..."
 msgstr "अनलोड हो रहा है..."
+
+msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
+msgstr ""
 
 msgid "Unlocked"
 msgstr "अनलॉक है"
@@ -8025,6 +8095,10 @@ msgstr "लिखावट"
 msgid "Wrote {first} and {second}"
 msgstr "{first} और {second} लिखे गए"
 
+#, python-brace-format
+msgid "Wrote {path}"
+msgstr ""
+
 msgid "X"
 msgstr "X"
 
@@ -8075,6 +8149,9 @@ msgstr "सिस्टम सेटिंग्स बदलने के ल�
 
 msgid "Your password (pkexec or sudo) is required."
 msgstr "आपके पासवर्ड (pkexec या sudo) की ज़रूरत है."
+
+msgid "Your password is needed to switch on the virtual camera and set up the USB link."
+msgstr ""
 
 msgid "Your password is needed to switch on the virtual camera."
 msgstr "वर्चुअल कैमरा चालू करने के लिए आपके पासवर्ड की ज़रूरत है."
@@ -8582,6 +8659,10 @@ msgid "reload failed"
 msgstr "दोबारा लोड होना विफल रहा"
 
 msgctxt "search"
+msgid "remove uninstall undo all cameras usb link rule unload"
+msgstr ""
+
+msgctxt "search"
 msgid "resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 msgstr "रेज़ोल्यूशन आउटपुट साइज़ पोर्ट्रेट लैंडस्केप आस्पेक्ट रेशियो कस्टम चौड़ाई ऊंचाई पिक्सल लागू करें फिर से लोड करें resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 
@@ -8709,6 +8790,10 @@ msgstr "ऊपर"
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "अपडेट अपग्रेड नया वर्शन रिलीज़ डाउनलोड इंस्टॉल ताज़ा latest update upgrade new version release download install latest"
+
+msgctxt "search"
+msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
+msgstr ""
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
 msgstr "v4l2loopback इंस्टॉल नहीं है. इसे अपने पैकेज मैनेजर के ज़रिए इंस्टॉल करें (Debian/Ubuntu/Arch पर v4l2loopback-dkms, Fedora/Nobara पर RPM Fusion के ज़रिए v4l2loopback), फिर कोशिश करें."

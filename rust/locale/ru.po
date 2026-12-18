@@ -710,6 +710,9 @@ msgstr "Камера выключена"
 msgid "Camera on"
 msgstr "Камера включена"
 
+msgid "Cameras and USB link"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "Не удается подключиться к телефону"
 
@@ -1167,6 +1170,9 @@ msgstr "Не удалось сохранить настройки. Провер�
 msgid "Couldn't add more virtual cameras"
 msgstr "Не удалось добавить дополнительные виртуальные камеры"
 
+msgid "Couldn't change the USB rule"
+msgstr ""
+
 #, python-brace-format
 msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
 msgstr "Не удалось изменить размер камеры, и виртуальная камера пропала. Трансляция остановлена: {message}"
@@ -1243,6 +1249,9 @@ msgstr "Не удалось прочитать это изображение"
 
 msgid "Couldn't read the photo"
 msgstr "Не удалось прочитать снимок"
+
+msgid "Couldn't remove the setup"
+msgstr ""
 
 #, python-brace-format
 msgid "Couldn't remove them: {message}"
@@ -2780,6 +2789,12 @@ msgstr "Доверить выбор веб-камере или настроит�
 msgid "Let this stream be moved and changed again."
 msgstr "Разрешить снова двигать и менять эту трансляцию."
 
+msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
+msgstr ""
+
+msgid "Lets Telescope use the USB cable without adb"
+msgstr ""
+
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Letter"
 msgstr "Letter"
@@ -3514,6 +3529,12 @@ msgstr "Не сохранен"
 
 msgid "Not sending anything"
 msgstr "Ничего не передает"
+
+msgid "Not set up"
+msgstr ""
+
+msgid "Not set up: Telescope uses adb over the cable"
+msgstr ""
 
 msgid "Not streaming"
 msgstr "Нет трансляции"
@@ -4398,6 +4419,9 @@ msgstr "Удалить «{name}»? Это удалит настройки уст
 msgid "Remove LUT"
 msgstr "Убрать LUT"
 
+msgid "Remove all"
+msgstr ""
+
 msgid "Remove all clones, or all light trails in Light painting."
 msgstr "Убрать всех клонов или все световые следы в режиме рисования светом."
 
@@ -4418,6 +4442,9 @@ msgstr "Удалить скачанные файлы?"
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "Убрать цветные рефлексы от фона по краям и на коже."
+
+msgid "Remove the virtual cameras and the USB link together"
+msgstr ""
 
 msgid "Remove typing, fan noise and room hiss."
 msgstr "Убрать стук клавиш, гул вентиляторов и фоновое шипение."
@@ -4444,6 +4471,13 @@ msgstr "Удалено"
 #, python-brace-format
 msgid "Removed {paths}"
 msgstr "Удалено: {paths}"
+
+#, python-brace-format
+msgid "Removed {path}"
+msgstr ""
+
+msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
+msgstr ""
 
 msgid "Removing…"
 msgstr "Удаление…"
@@ -5011,6 +5045,9 @@ msgstr "Установить на"
 msgid "Set to output on {camera} but no stream is running there."
 msgstr "Вывод настроен на {camera}, но трансляция там не запущена."
 
+msgid "Set up"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr "Настроить дополнительные виртуальные камеры"
 
@@ -5025,6 +5062,9 @@ msgstr "Настрой виртуальную камеру, ее размер, �
 
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "Пошаговая настройка виртуальной камеры, приложения на телефоне и сопряжения."
+
+msgid "Set up: Telescope can use the cable without adb"
+msgstr ""
 
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "Сбросить разрешения для приложений с ИИ к значениям по умолчанию. Журнал активности и история отмены не сбрасываются."
@@ -6335,6 +6375,20 @@ msgstr "Приложение Telescope на {phone} старее этой вер
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "Приложение Telescope на {phone} старее этой версии. Обнови его на телефоне."
 
+msgid "The USB link is already set up"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB link wasn't set up: {message}"
+msgstr ""
+
+msgid "The USB rule is not installed"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB rule wasn't removed: {message}"
+msgstr ""
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "Компонент Windows, обеспечивающий работу виртуальной камеры"
 
@@ -6418,6 +6472,10 @@ msgstr "Режим камеры не позволяет использовать
 
 msgid "The camera's photo settings could not be restored. Check its ISO and shutter speed."
 msgstr "Не удалось вернуть настройки снимка камеры. Проверь её ISO и выдержку."
+
+#, python-brace-format
+msgid "The cameras weren't removed: {message}"
+msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
@@ -6899,6 +6957,9 @@ msgstr "Видео приостановлено на время съемки ф�
 msgid "The video pauses while the phone maker's Night, HDR and Bokeh modes take a photo."
 msgstr "Видео приостанавливается, пока фирменные режимы телефона («Ночь», HDR, «Боке») делают снимок."
 
+msgid "The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once."
+msgstr ""
+
 msgid "The virtual camera has to be switched on first, which needs your password."
 msgstr "Сначала нужно включить виртуальную камеру, для чего потребуется твой пароль."
 
@@ -6994,6 +7055,9 @@ msgstr "В этом LUT значение DOMAIN_MAX не превышает DOMA
 
 msgid "This Telescope has no shortcuts."
 msgstr "В этом Telescope нет горячих клавиш."
+
+msgid "This also sets up the USB link if it is missing."
+msgstr ""
 
 msgid "This app needs an update"
 msgstr "Нужно обновить это приложение"
@@ -7387,6 +7451,9 @@ msgstr "USB недоступен, пока не установлен adb"
 msgid "USB can't be used until adb is installed (Add device can get it)"
 msgstr "USB недоступен, пока не установлен adb (можно скачать через «Добавить устройство»)"
 
+msgid "USB link"
+msgstr ""
+
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "Для подключения по USB требуется adb - инструмент Google для связи с телефонами Android."
 
@@ -7440,6 +7507,9 @@ msgstr "Выгружено - {message}"
 
 msgid "Unloading..."
 msgstr "Выгрузка..."
+
+msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
+msgstr ""
 
 msgid "Unlocked"
 msgstr "Разблокировано"
@@ -8043,6 +8113,10 @@ msgstr "Текст"
 msgid "Wrote {first} and {second}"
 msgstr "Записано: {first} и {second}"
 
+#, python-brace-format
+msgid "Wrote {path}"
+msgstr ""
+
 msgid "X"
 msgstr "X"
 
@@ -8094,6 +8168,9 @@ msgstr "Для изменения системных настроек требу
 
 msgid "Your password (pkexec or sudo) is required."
 msgstr "Требуется твой пароль (pkexec или sudo)."
+
+msgid "Your password is needed to switch on the virtual camera and set up the USB link."
+msgstr ""
 
 msgid "Your password is needed to switch on the virtual camera."
 msgstr "Для включения виртуальной камеры требуется твой пароль."
@@ -8601,6 +8678,10 @@ msgid "reload failed"
 msgstr "ошибка перезагрузки"
 
 msgctxt "search"
+msgid "remove uninstall undo all cameras usb link rule unload"
+msgstr ""
+
+msgctxt "search"
 msgid "resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 msgstr "разрешение размер вывода портрет альбом соотношение сторон особый ширина высота пиксели применить перезагрузить resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 
@@ -8728,6 +8809,10 @@ msgstr "вверх"
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "обновление обновить новая версия релиз скачать установить свежая последняя update upgrade new version release download install latest"
+
+msgctxt "search"
+msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
+msgstr ""
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
 msgstr "v4l2loopback не установлен. Установи его через пакетный менеджер (v4l2loopback-dkms в Debian/Ubuntu/Arch, v4l2loopback через RPM Fusion в Fedora/Nobara), затем попробуй снова."

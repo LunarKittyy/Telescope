@@ -708,6 +708,9 @@ msgstr "カメラ オフ"
 msgid "Camera on"
 msgstr "カメラ オン"
 
+msgid "Cameras and USB link"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "スマートフォンに接続できません"
 
@@ -1165,6 +1168,9 @@ msgstr "設定を保存できませんでした。ディスクの空き容量と
 msgid "Couldn't add more virtual cameras"
 msgstr "仮想カメラを追加できませんでした"
 
+msgid "Couldn't change the USB rule"
+msgstr ""
+
 #, python-brace-format
 msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
 msgstr "カメラ サイズを変更できず、仮想カメラが消えました。ストリーミングを停止しました: {message}"
@@ -1241,6 +1247,9 @@ msgstr "その画像を読み込めませんでした"
 
 msgid "Couldn't read the photo"
 msgstr "写真を読み込めませんでした"
+
+msgid "Couldn't remove the setup"
+msgstr ""
 
 #, python-brace-format
 msgid "Couldn't remove them: {message}"
@@ -2768,6 +2777,12 @@ msgstr "ウェブカメラに任せるか、手動で設定します。"
 msgid "Let this stream be moved and changed again."
 msgstr "このストリームを再び移動・変更できるようにします。"
 
+msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
+msgstr ""
+
+msgid "Lets Telescope use the USB cable without adb"
+msgstr ""
+
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Letter"
 msgstr "レター"
@@ -3496,6 +3511,12 @@ msgstr "未保存"
 
 msgid "Not sending anything"
 msgstr "データ未送信"
+
+msgid "Not set up"
+msgstr ""
+
+msgid "Not set up: Telescope uses adb over the cable"
+msgstr ""
 
 msgid "Not streaming"
 msgstr "ストリーミング停止中"
@@ -4380,6 +4401,9 @@ msgstr "「{name}」を削除しますか？これにより、このコンピュ
 msgid "Remove LUT"
 msgstr "LUTを削除"
 
+msgid "Remove all"
+msgstr ""
+
 msgid "Remove all clones, or all light trails in Light painting."
 msgstr "すべての分身、または「ライト ペインティング」のすべての光の軌跡を消去します。"
 
@@ -4400,6 +4424,9 @@ msgstr "ダウンロードを削除しますか？"
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "輪郭や肌から背景色の映り込みを除去します。"
+
+msgid "Remove the virtual cameras and the USB link together"
+msgstr ""
 
 msgid "Remove typing, fan noise and room hiss."
 msgstr "タイピング音、ファン音、室内のノイズを除去します。"
@@ -4426,6 +4453,13 @@ msgstr "削除完了"
 #, python-brace-format
 msgid "Removed {paths}"
 msgstr "{paths}を削除しました"
+
+#, python-brace-format
+msgid "Removed {path}"
+msgstr ""
+
+msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
+msgstr ""
 
 msgid "Removing…"
 msgstr "削除中…"
@@ -4987,6 +5021,9 @@ msgstr "設定値"
 msgid "Set to output on {camera} but no stream is running there."
 msgstr "{camera}に出力するよう設定されていますが、ストリームが実行されていません。"
 
+msgid "Set up"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr "追加の仮想カメラを設定"
 
@@ -5001,6 +5038,9 @@ msgstr "仮想カメラ、そのサイズ、追加のカメラ、映像とマイ
 
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "仮想カメラ、スマートフォン版アプリ、ペアリングを順を追って設定します。"
+
+msgid "Set up: Telescope can use the cable without adb"
+msgstr ""
 
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "AIアプリに許可される操作をデフォルトに戻します。アクティビティ ログと取り消し履歴はリセットされません。"
@@ -6301,6 +6341,20 @@ msgstr "{phone}のTelescopeアプリは、このアプリより古いバージ�
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "{phone}のTelescopeアプリは、このアプリより古いバージョンです。スマートフォン側でアップデートしてください。"
 
+msgid "The USB link is already set up"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB link wasn't set up: {message}"
+msgstr ""
+
+msgid "The USB rule is not installed"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB rule wasn't removed: {message}"
+msgstr ""
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "仮想カメラを提供するWindowsコンポーネント"
 
@@ -6384,6 +6438,10 @@ msgstr "カメラのモードにより、その設定は許可されていませ
 
 msgid "The camera's photo settings could not be restored. Check its ISO and shutter speed."
 msgstr "カメラの写真設定を復元できませんでした。ISOとシャッター速度を確認してください。"
+
+#, python-brace-format
+msgid "The cameras weren't removed: {message}"
+msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
@@ -6863,6 +6921,9 @@ msgstr "写真の撮影中は動画が一時停止します…"
 msgid "The video pauses while the phone maker's Night, HDR and Bokeh modes take a photo."
 msgstr "スマートフォン独自のナイト、HDR、ボケ モードでの写真撮影中はビデオが一時停止します。"
 
+msgid "The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once."
+msgstr ""
+
 msgid "The virtual camera has to be switched on first, which needs your password."
 msgstr "先に仮想カメラをオンにする必要があり、これにはパスワードが必要です。"
 
@@ -6958,6 +7019,9 @@ msgstr "このLUTのDOMAIN_MAXがDOMAIN_MINより大きくありません。"
 
 msgid "This Telescope has no shortcuts."
 msgstr "このTelescopeにはショートカットがありません。"
+
+msgid "This also sets up the USB link if it is missing."
+msgstr ""
 
 msgid "This app needs an update"
 msgstr "このアプリのアップデートが必要です"
@@ -7351,6 +7415,9 @@ msgstr "adbがインストールされるまでUSBは使用できません"
 msgid "USB can't be used until adb is installed (Add device can get it)"
 msgstr "adbがインストールされるまでUSBは使用できません（「デバイスを追加」から取得可能）"
 
+msgid "USB link"
+msgstr ""
+
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "USB接続には、Androidスマートフォンと通信するためのGoogleのツール「adb」が必要です。"
 
@@ -7404,6 +7471,9 @@ msgstr "アンロード完了 - {message}"
 
 msgid "Unloading..."
 msgstr "アンロード中..."
+
+msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
+msgstr ""
 
 msgid "Unlocked"
 msgstr "ロック解除"
@@ -8007,6 +8077,10 @@ msgstr "文字"
 msgid "Wrote {first} and {second}"
 msgstr "{first}と{second}を書き込みました"
 
+#, python-brace-format
+msgid "Wrote {path}"
+msgstr ""
+
 msgid "X"
 msgstr "X"
 
@@ -8056,6 +8130,9 @@ msgstr "システム設定を変更するには、パスワード（pkexecまた
 
 msgid "Your password (pkexec or sudo) is required."
 msgstr "パスワード（pkexecまたはsudo）が必要です。"
+
+msgid "Your password is needed to switch on the virtual camera and set up the USB link."
+msgstr ""
 
 msgid "Your password is needed to switch on the virtual camera."
 msgstr "仮想カメラをオンにするにはパスワードが必要です。"
@@ -8563,6 +8640,10 @@ msgid "reload failed"
 msgstr "リロードに失敗しました"
 
 msgctxt "search"
+msgid "remove uninstall undo all cameras usb link rule unload"
+msgstr ""
+
+msgctxt "search"
 msgid "resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 msgstr "解像度 出力サイズ 1080p 720p 4k 縦向き 横向き アスペクト比 カスタム 幅 高さ ピクセル 適用 再ロード resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 
@@ -8690,6 +8771,10 @@ msgstr "上"
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "アップデート 更新 新バージョン リリース ダウンロード インストール 最新 update upgrade new version release download install latest"
+
+msgctxt "search"
+msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
+msgstr ""
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
 msgstr "v4l2loopbackがインストールされていません。パッケージ マネージャー経由でインストールしてから（Debian/Ubuntu/Archではv4l2loopback-dkms、Fedora/NobaraではRPM Fusion経由のv4l2loopback）、再試行してください。"

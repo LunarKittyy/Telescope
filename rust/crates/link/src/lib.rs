@@ -1,6 +1,8 @@
 //! Reaching phones: pairing, finding them on the LAN or a USB cable, their session and video. Nothing here knows about the window.
 
 pub mod browser;
+#[cfg(target_os = "linux")]
+pub mod aoa;
 pub mod adb;
 pub mod adb_download;
 pub mod audio;

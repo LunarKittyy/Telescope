@@ -335,7 +335,7 @@ impl Outputs for VirtualCameras {
         {
             let setup = linux_setup::Setup { sys: &linux_setup::Real };
             let loaded = setup.module_loaded();
-            return SetupStatus { installed: setup.module_installed(), loaded, ready: v4l2::main_camera_ready_in(v4l2::SYSFS, setup.devices_ready()), persisted: setup.persisted(),
+            return SetupStatus { installed: setup.module_installed(), loaded, ready: v4l2::main_camera_ready_in(v4l2::SYSFS, setup.devices_ready()), persisted: setup.persisted(), usb_rule: setup.usb_rule_installed(),
                                  ..SetupStatus::default() };
         }
         #[cfg(windows)]
@@ -352,7 +352,7 @@ impl Outputs for VirtualCameras {
         {
             let setup = linux_setup::Setup { sys: &linux_setup::Real };
             return match action {
-                SetupAction::Load { persist } => setup.setup(persist),
+                SetupAction::Load { persist } => setup.install(persist),
                 SetupAction::Reload => {
                     let _released = self.release_devices();
                     setup.reload()
@@ -371,6 +371,11 @@ impl Outputs for VirtualCameras {
                     let devices: Vec<String> = (1..MAX_SLOTS).filter_map(|n| self.node(n)).collect();
                     let _released = self.release_devices();
                     setup.remove_devices(&devices)
+                }
+                SetupAction::UsbRule { on } => setup.set_usb_rule(on),
+                SetupAction::RemoveAll => {
+                    let _released = self.release_devices();
+                    setup.remove_all()
                 }
                 SetupAction::Install { .. } => SetupResult { ok: false, message: "Linux sets up v4l2loopback instead".into(), command: None },
             };
