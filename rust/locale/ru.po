@@ -25,7 +25,7 @@ msgid "(beta)"
 msgstr "(бета)"
 
 msgid "(not found)"
-msgstr ""
+msgstr "(не найдено)"
 
 #. what goes between the items of a list but the last two, as in "Camera, Microphone and Preview"
 msgid ", "
@@ -33,7 +33,7 @@ msgstr ", "
 
 #, python-brace-format
 msgid "1/{n} s"
-msgstr ""
+msgstr "1/{n} с"
 
 msgid "1080p 16:9 Portrait - 1080 x 1920"
 msgstr "1080p 16:9 портрет - 1080 x 1920"
@@ -88,7 +88,7 @@ msgid "A copy of the old file is at {path}."
 msgstr "Копия старого файла сохранена в {path}."
 
 msgid "A focus bracket sets its own focus"
-msgstr ""
+msgstr "Кадры фокус-серии сами задают фокус"
 
 msgid "A frame step failed"
 msgstr "Сбой на этапе обработки кадра"
@@ -118,6 +118,13 @@ msgid ""
 "\n"
 "Open the log?"
 msgstr ""
+"Плагин, который скрывает часть картинки, дал сбой. Telescope закрылся, вместо того чтобы показать скрытое.\n"
+"\n"
+"Что пошло не так: {reason}\n"
+"\n"
+"Журнал находится в {path}\n"
+"\n"
+"Открыть журнал?"
 
 msgid "A record of what the app did to help track down a problem"
 msgstr "Запись действий приложения для поиска и устранения неполадок"
@@ -126,7 +133,7 @@ msgid "A stick figure takes your place."
 msgstr "Схематичный человечек встает на твое место."
 
 msgid "A stream started while the update downloaded. Stop streaming and update again."
-msgstr ""
+msgstr "Трансляция началась, пока скачивалось обновление. Останови трансляцию и обнови снова."
 
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "A4"
@@ -212,14 +219,14 @@ msgid "Address"
 msgstr "Адрес"
 
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
-msgstr ""
+msgstr "Складывает каждый кадр и отбрасывает одноразовое, например спутники и шум. Для слабых объектов."
 
 #, python-brace-format
 msgid "Adjusting · {n}"
-msgstr ""
+msgstr "Настраивается · {n}"
 
 msgid "Adjustments"
-msgstr ""
+msgstr "Корректировки"
 
 msgid "Advanced settings"
 msgstr "Расширенные настройки"
@@ -250,13 +257,13 @@ msgid "Allow USB debugging on the phone."
 msgstr "Разреши отладку по USB на телефоне."
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
-msgstr ""
+msgstr "Разрешить тяжелым эффектам, например Фону и Автокадрированию, работать реже, пока кадры отстают. Полное качество вернется, когда появится запас."
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "Разреши доступ к микрофону в Telescope на телефоне"
 
 msgid "Almost done"
-msgstr ""
+msgstr "Почти готово"
 
 #, python-brace-format
 msgid "Already persisted: {path}"
@@ -339,13 +346,13 @@ msgid "Another app on the phone is using the camera"
 msgstr "Другое приложение на телефоне использует камеру"
 
 msgid "Another program is keeping the graphics card busy."
-msgstr ""
+msgstr "Другая программа загружает видеокарту."
 
 msgid "Anti-flicker"
 msgstr "Подавление мерцания"
 
 msgid "Any way"
-msgstr ""
+msgstr "В любую сторону"
 
 msgid "Aperture"
 msgstr "Диафрагма"
@@ -370,17 +377,17 @@ msgid "Apps list it as “{name}”"
 msgstr "Приложения видят ее как «{name}»"
 
 msgid "Armed"
-msgstr ""
+msgstr "Включено"
 
 msgid "Armed and watching the whole picture"
-msgstr ""
+msgstr "Включено, следит за всем кадром"
 
 #, python-brace-format
 msgid "Armed and watching {n} zone"
 msgid_plural "Armed and watching {n} zones"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Включено, следит за {n} зоной"
+msgstr[1] "Включено, следит за {n} зонами"
+msgstr[2] "Включено, следит за {n} зонами"
 
 msgid "Arrived too late"
 msgstr "Пришел слишком поздно"
@@ -395,7 +402,7 @@ msgid "Aspect ratio"
 msgstr "Соотношение сторон"
 
 msgid "At least this long from the start of one photo to the start of the next. A photo that takes longer is followed straight away, never by extra ones to catch up."
-msgstr ""
+msgstr "Минимальный интервал от начала одного снимка до начала следующего. Если снимок длится дольше, следующий делается сразу же, без лишних кадров, чтобы наверстать."
 
 msgid "Audio"
 msgstr "Аудио"
@@ -420,13 +427,13 @@ msgid "Auto colour grading"
 msgstr "Автоматическая цветокоррекция"
 
 msgid "Auto director"
-msgstr ""
+msgstr "Авторежиссер"
 
 msgid "Auto framing"
 msgstr "Автокадрирование"
 
 msgid "Auto framing follows your body until you close Telescope, even while effects are lighter."
-msgstr ""
+msgstr "Автокадрирование следует за твоим телом, пока ты не закроешь Telescope, даже когда эффекты работают в легком режиме."
 
 msgid "Auto framing speed"
 msgstr "Скорость автокадрирования"
@@ -438,16 +445,16 @@ msgid "Auto level"
 msgstr "Автоуровень"
 
 msgid "Auto-rotate"
-msgstr ""
+msgstr "Автоповорот"
 
 msgid "Automatic"
 msgstr "Автоматически"
 
 msgid "Automatic adjustments"
-msgstr ""
+msgstr "Автоматические корректировки"
 
 msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
-msgstr ""
+msgstr "«Автоматически» выбирает то, что выбрала система. Выбери видеокарту здесь, если система выбрала не ту. Изменение применится после перезапуска."
 
 msgid "Automatic streaming"
 msgstr "Автоматическая трансляция"
@@ -489,14 +496,14 @@ msgid "Bar"
 msgstr "Полоса"
 
 msgid "Battery saver is slowing the computer down."
-msgstr ""
+msgstr "Режим энергосбережения замедляет компьютер."
 
 msgid "Battery under"
 msgstr "Заряд ниже"
 
 #, python-brace-format
 msgid "Behind at {n} fps"
-msgstr ""
+msgstr "Отстаем: {n} fps"
 
 msgid "Behind you"
 msgstr "Позади тебя"
@@ -527,7 +534,7 @@ msgid "Black writing on white paper"
 msgstr "Черный текст на белой бумаге"
 
 msgid "Blinds"
-msgstr ""
+msgstr "Жалюзи"
 
 msgid "Blocked by Windows or security software"
 msgstr "Заблокировано Windows или антивирусом"
@@ -579,7 +586,7 @@ msgid "Border colour"
 msgstr "Цвет рамки"
 
 msgid "Both"
-msgstr ""
+msgstr "Оба"
 
 msgid "Both streams have to send a picture and one of them has to be on the Telescope camera."
 msgstr "Обе трансляции должны передавать картинку, и одна из них должна быть на камере Telescope."
@@ -594,10 +601,10 @@ msgid "Bottom right"
 msgstr "Внизу справа"
 
 msgid "Bounce"
-msgstr ""
+msgstr "Отскок"
 
 msgid "Bouncy"
-msgstr ""
+msgstr "Пружинисто"
 
 msgid "Brighten a dark room when exposure is automatic. The frame rate can drop as low as 10 fps."
 msgstr "Осветлять картинку в темной комнате при автоэкспозиции. Частота кадров может падать до 10 fps."
@@ -624,7 +631,7 @@ msgid "Bring forward"
 msgstr "На передний план"
 
 msgid "Bring this layout"
-msgstr ""
+msgstr "Взять этот макет"
 
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
@@ -849,7 +856,7 @@ msgid "Check the cable and the phone app."
 msgstr "Проверь кабель и приложение на телефоне."
 
 msgid "Check the camera settings before taking another photo."
-msgstr ""
+msgstr "Проверь настройки камеры перед следующим снимком."
 
 msgid "Checking"
 msgstr "Проверка"
@@ -877,7 +884,7 @@ msgid "Choose a wait screen"
 msgstr "Выбрать экран ожидания"
 
 msgid "Choose how much of the app moves. System follows your desktop's animation setting."
-msgstr ""
+msgstr "Выбери, сколько в приложении анимаций. «Как в системе» следует настройке анимации на рабочем столе."
 
 msgid "Choose image"
 msgstr "Выбрать картинку"
@@ -935,7 +942,7 @@ msgid "Clear the current layout without touching saved layouts."
 msgstr "Очистить текущий макет, не затрагивая сохраненные макеты."
 
 msgid "Clear zones"
-msgstr ""
+msgstr "Очистить зоны"
 
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "Нажми «Скопировать» на карточке «QR-коды», чтобы скопировать код."
@@ -950,10 +957,10 @@ msgid "Click a point on the picture. Esc cancels."
 msgstr "Нажми на точку на картинке. Esc - отмена."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
-msgstr ""
+msgstr "Нажми на одного человека в предпросмотре, и Автокадрирование будет следовать только за ним, а не за всеми в кадре."
 
 msgid "Click the person to follow on the preview. Esc cancels."
-msgstr ""
+msgstr "Нажми на человека в предпросмотре, за которым следить. Esc отменяет."
 
 msgid "Click the preview to focus on that point."
 msgstr "Нажми на предпросмотр, чтобы сфокусироваться в этой точке."
@@ -980,20 +987,20 @@ msgid "Closed on the phone"
 msgstr "Закрыт на телефоне"
 
 msgid "Closing it will help the most."
-msgstr ""
+msgstr "Больше всего поможет закрытие программы."
 
 msgid "Closing other programs will help."
-msgstr ""
+msgstr "Закрытие других программ поможет."
 
 msgid "Cloudy"
-msgstr ""
+msgstr "Облачно"
 
 msgid "Collapsed. Press Space or Enter to expand."
 msgstr "Свернуто. Нажми пробел или Enter, чтобы развернуть."
 
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
-msgstr ""
+msgstr "Собираем кадр {done} из {total}"
 
 msgid "Colour"
 msgstr "Цвет"
@@ -1008,7 +1015,7 @@ msgid "Colour grading"
 msgstr "Цветокоррекция"
 
 msgid "Colour temperature"
-msgstr ""
+msgstr "Температура цвета"
 
 msgid "Colour wheels and sliders."
 msgstr "Цветовые круги и ползунки."
@@ -1020,13 +1027,13 @@ msgid "Combine the running streams into one picture."
 msgstr "Объединить активные видеопотоки в одну картинку."
 
 msgid "Comfortable"
-msgstr ""
+msgstr "Просторный"
 
 msgid "Command"
 msgstr "Команда"
 
 msgid "Compact"
-msgstr ""
+msgstr "Компактный"
 
 msgid "Compare"
 msgstr "Сравнение"
@@ -1130,7 +1137,7 @@ msgid "Copy the last code to the clipboard again."
 msgstr "Снова скопировать последний код в буфер обмена."
 
 msgid "Copy the link to open it in a browser that can't scan the code."
-msgstr ""
+msgstr "Скопируй ссылку и открой её в браузере, который не умеет сканировать код."
 
 msgid "Copy the link to open it on a device that can't scan the code."
 msgstr "Скопировать ссылку, чтобы открыть ее на устройстве, которое не может отсканировать код."
@@ -1153,11 +1160,11 @@ msgstr "Не удалось добавить дополнительные вир
 
 #, python-brace-format
 msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
-msgstr ""
+msgstr "Не удалось изменить размер камеры, и виртуальная камера пропала. Трансляция остановлена: {message}"
 
 #, python-brace-format
 msgid "Couldn't change the camera size: {message}"
-msgstr ""
+msgstr "Не удалось изменить размер камеры: {message}"
 
 #, python-brace-format
 msgid "Couldn't check for updates (HTTP {code})."
@@ -1226,7 +1233,7 @@ msgid "Couldn't read that image"
 msgstr "Не удалось прочитать это изображение"
 
 msgid "Couldn't read the photo"
-msgstr ""
+msgstr "Не удалось прочитать снимок"
 
 #, python-brace-format
 msgid "Couldn't remove them: {message}"
@@ -1240,10 +1247,10 @@ msgid "Couldn't restart"
 msgstr "Не удалось перезапустить"
 
 msgid "Couldn't restore the camera settings."
-msgstr ""
+msgstr "Не удалось вернуть настройки камеры."
 
 msgid "Couldn't save the picture"
-msgstr ""
+msgstr "Не удалось сохранить картинку"
 
 msgid "Couldn't save the settings."
 msgstr "Не удалось сохранить настройки."
@@ -1295,7 +1302,7 @@ msgid "Couldn't stop Telescope opening at sign-in: {error}"
 msgstr "Не удалось отключить запуск Telescope при входе в систему: {error}"
 
 msgid "Couldn't take the photo"
-msgstr ""
+msgstr "Не удалось сделать снимок"
 
 msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
 msgstr "Не удалось распаковать VB-Cable. Попробуй снова или скачай его с их сайта."
@@ -1317,31 +1324,31 @@ msgid "Crop"
 msgstr "Обрезка"
 
 msgid "Crop bottom"
-msgstr ""
+msgstr "Обрезать снизу"
 
 msgid "Crop in %"
-msgstr ""
+msgstr "Обрезка, %"
 
 msgid "Crop left"
-msgstr ""
+msgstr "Обрезать слева"
 
 msgid "Crop right"
-msgstr ""
+msgstr "Обрезать справа"
 
 msgid "Crop the photo to the zoom and position set in Transforms."
-msgstr ""
+msgstr "Обрежь снимок по масштабу и положению, заданным в карточке «Трансформация»."
 
 msgid "Crop top"
-msgstr ""
+msgstr "Обрезать сверху"
 
 msgid "Crossfade"
-msgstr ""
+msgstr "Наплыв"
 
 msgid "Crushed"
 msgstr "Провал"
 
 msgid "Curtain"
-msgstr ""
+msgstr "Шторка"
 
 msgid "Curve"
 msgstr "Кривая"
@@ -1353,28 +1360,28 @@ msgid "Custom..."
 msgstr "Свой..."
 
 msgid "Customise camera"
-msgstr ""
+msgstr "Настроить камеру"
 
 msgid "Cut"
-msgstr ""
+msgstr "Склейка"
 
 msgid "Cut out"
-msgstr ""
+msgstr "Вырезать"
 
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "Вырезает волосы и контуры точнее, используя около 40 % одного ядра процессора."
 
 msgid "Cut the wait for the next tooltip to a short rest."
-msgstr ""
+msgstr "Сокращать ожидание следующей подсказки до короткой паузы."
 
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
-msgstr ""
+msgstr "Вырежи себя из кадра и передавай картинку с прозрачным фоном для программ, которые умеют накладывать её на другое изображение."
 
 msgid "Cut-in"
 msgstr "Отступ контура"
 
 msgid "Cutout"
-msgstr ""
+msgstr "Вырезка"
 
 msgid "Dangerous! Whoever controls a plugin's repo can then run new code on this computer every time they publish a release."
 msgstr "Опасно! Владелец репозитория плагина сможет выполнять новый код на этом компьютере при каждой публикации релиза."
@@ -1389,7 +1396,7 @@ msgid "Darken the corners, or lighten them below 0."
 msgstr "Затемнять углы или осветлять их при значениях ниже 0."
 
 msgid "Darker"
-msgstr ""
+msgstr "Темнее"
 
 msgid "Darker writing on lighter paper"
 msgstr "Более темный текст на более светлой бумаге"
@@ -1401,7 +1408,7 @@ msgid "Datamosh smear"
 msgstr "Смазывание датамошинга"
 
 msgid "Daylight"
-msgstr ""
+msgstr "Дневной свет"
 
 msgid "Decode the Light format on the graphics card from the next stream on. The processor is used until you restart Telescope if the graphics card fails."
 msgstr "Декодировать формат «Легкий» на видеокарте начиная со следующей трансляции. При сбое видеокарты до перезапуска Telescope будет использоваться процессор."
@@ -1422,13 +1429,13 @@ msgid "Decoding"
 msgstr "Декодирование"
 
 msgid "Decoding on the processor"
-msgstr ""
+msgstr "Декодирование на процессоре"
 
 msgid "Decrease by"
 msgstr "Уменьшить на"
 
 msgid "Default"
-msgstr ""
+msgstr "Обычные"
 
 msgid "Dehaze"
 msgstr "Устранение дымки"
@@ -1455,7 +1462,7 @@ msgid "Denoise"
 msgstr "Шумоподавление"
 
 msgid "Density"
-msgstr ""
+msgstr "Плотность"
 
 msgid "Depth"
 msgstr "Глубина"
@@ -1489,10 +1496,10 @@ msgid "Didn't install: {detail}"
 msgstr "Не удалось установить: {detail}"
 
 msgid "Different app versions"
-msgstr ""
+msgstr "Разные версии приложения"
 
 msgid "DirectX 12 first"
-msgstr ""
+msgstr "Сначала DirectX 12"
 
 msgid "Direction"
 msgstr "Направление"
@@ -1501,7 +1508,7 @@ msgid "Dismiss"
 msgstr "Закрыть"
 
 msgid "Dissolve"
-msgstr ""
+msgstr "Растворение"
 
 msgid "Distance"
 msgstr "Дистанция"
@@ -1594,16 +1601,16 @@ msgid "Downloading… {percent}%"
 msgstr "Скачивание… {percent} %"
 
 msgid "Drag a stream to move it. Hold Ctrl to move it without snapping. The arrow keys move it a pixel and Shift with them ten."
-msgstr ""
+msgstr "Перетащи трансляцию, чтобы переместить её. Удерживай Ctrl, чтобы двигать без привязки. Стрелки сдвигают на пиксель, с Shift на десять."
 
 msgid "Drag across the picture to mark a zone. Esc cancels."
-msgstr ""
+msgstr "Проведи по картинке, чтобы отметить зону. Esc отменяет."
 
 msgid "Drag across the picture to mark an area. Esc cancels."
 msgstr "Проведи по картинке, чтобы выделить область. Esc - отмена."
 
 msgid "Drag across the preview to mark a place to watch. Up to four."
-msgstr ""
+msgstr "Проведи по предпросмотру, чтобы отметить место для наблюдения. Не больше четырех."
 
 msgid "Drag the corners into place, then press Enter. Esc cancels."
 msgstr "Перетащи углы на место, затем нажми Enter. Esc - отмена."
@@ -1627,7 +1634,7 @@ msgid "Draw the skeleton MediaPipe finds on the preview only, not in the camera 
 msgstr "Рисовать найденный MediaPipe скелет только на предпросмотре, не в выходном потоке камеры."
 
 msgid "Draw zone"
-msgstr ""
+msgstr "Нарисовать зону"
 
 msgid "Driver"
 msgstr "Драйвер"
@@ -1651,27 +1658,27 @@ msgid "Dynamic"
 msgstr "Динамический"
 
 msgid "Dynamic bitrate"
-msgstr ""
+msgstr "Динамический битрейт"
 
 #, python-brace-format
 msgid "Dynamic is following the connection: {n} Mbps"
-msgstr ""
+msgstr "Динамический режим подстраивается под соединение: {n} Мбит/с"
 
 #, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "Формат «Динамический» снизил частоту кадров до {fps} fps из-за медленного соединения."
 
 msgid "Dynamic lowers how much video the phone sends when the connection can't carry more."
-msgstr ""
+msgstr "Динамический режим снижает объем видео, которое отправляет телефон, когда соединение не тянет больше."
 
 msgid "Dynamic lowers the frame rate when the connection is too slow for the one asked for."
-msgstr ""
+msgstr "Динамический режим снижает частоту кадров, когда соединение слишком медленное для заданной."
 
 msgid "EV"
-msgstr ""
+msgstr "EV"
 
 msgid "EV between photos"
-msgstr ""
+msgstr "Разница EV между снимками"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Каждая полоса картинки запаздывает относительно предыдущей."
@@ -1683,7 +1690,7 @@ msgid "Each plugin's frame step"
 msgstr "Этап кадра каждого плагина"
 
 msgid "Easing"
-msgstr ""
+msgstr "Плавность"
 
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Easy"
@@ -1706,13 +1713,13 @@ msgid "Effect"
 msgstr "Эффект"
 
 msgid "Effects off a busy graphics card"
-msgstr ""
+msgstr "Снять эффекты с занятой видеокарты"
 
 msgid "Effects on the processor"
-msgstr ""
+msgstr "Эффекты на процессоре"
 
 msgid "Effects that can run on either the graphics card or the processor moved to the processor because the card is busy. They move back when it has room."
-msgstr ""
+msgstr "Эффекты, которые могут работать и на видеокарте, и на процессоре, перешли на процессор, потому что видеокарта занята. Вернутся, когда появится место."
 
 msgid "Emergency"
 msgstr "Аварийный"
@@ -1724,7 +1731,7 @@ msgid "Enter an address starting with http:// or https:// first."
 msgstr "Сначала укажи адрес, начинающийся с http:// или https://."
 
 msgid "Even"
-msgstr ""
+msgstr "Равномерно"
 
 msgid "Even out quiet and loud speech."
 msgstr "Выравнивать тихую и громкую речь."
@@ -1733,7 +1740,7 @@ msgid "Even out two different phones with the same shutter, similar brightness a
 msgstr "Выровнять два разных телефона: одинаковая выдержка, схожая яркость и цветовая кривая, подгоняющая правую картинку под левую."
 
 msgid "Every"
-msgstr ""
+msgstr "Каждые"
 
 msgid "Every plugin is switched on."
 msgstr "Все плагины включены."
@@ -1857,7 +1864,7 @@ msgid "Fast movement can look doubled because the two pictures were taken a litt
 msgstr "Быстрое движение может двоиться, так как две картинки сняты с небольшой разницей во времени."
 
 msgid "Favour the darker or the lighter photos of an exposure bracket in the merged picture."
-msgstr ""
+msgstr "В совмещенной картинке сильнее учитывать более темные или более светлые снимки экспозиционной серии."
 
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Fidget"
@@ -1888,7 +1895,7 @@ msgid "Finding the current adb…"
 msgstr "Поиск актуальной версии adb…"
 
 msgid "Finding your face costs a fraction of finding your body. Auto framing uses your body again when it finds no face or sees several people."
-msgstr ""
+msgstr "Поиск лица требует намного меньше ресурсов, чем поиск тела. Автокадрирование снова использует тело, если не находит лицо или видит несколько людей."
 
 msgid "Fine tune"
 msgstr "Точная настройка"
@@ -1906,7 +1913,7 @@ msgid "Fixes for the common problems"
 msgstr "Решения частых проблем"
 
 msgid "Flash"
-msgstr ""
+msgstr "Вспышка"
 
 msgid "Flip"
 msgstr "Перевернуть"
@@ -1924,13 +1931,13 @@ msgid "Flip the wait screen so it shows the right way round in apps that mirror 
 msgstr "Перевернуть экран ожидания, чтобы он правильно отображался в приложениях, отражающих камеру"
 
 msgid "Flip upside down"
-msgstr ""
+msgstr "Вверх ногами"
 
 msgid "Flip vertical"
 msgstr "Отразить по вертикали"
 
 msgid "Fluorescent"
-msgstr ""
+msgstr "Люминесцентный"
 
 msgid "Focus"
 msgstr "Фокус"
@@ -1957,22 +1964,22 @@ msgid "Focus position"
 msgstr "Положение фокуса"
 
 msgid "Focus range"
-msgstr ""
+msgstr "Диапазон фокуса"
 
 msgid "Follow a step by step checklist until the first stream works."
 msgstr "Выполняй пошаговый чеклист, пока не заработает первая трансляция."
 
 msgid "Follow everyone"
-msgstr ""
+msgstr "Следить за всеми"
 
 msgid "Follow my face"
 msgstr "Следить за лицом"
 
 msgid "Follow one person"
-msgstr ""
+msgstr "Следить за одним человеком"
 
 msgid "Follow your body"
-msgstr ""
+msgstr "Следовать за телом"
 
 msgid "Forget this device."
 msgstr "Забыть это устройство."
@@ -1988,7 +1995,7 @@ msgid "Found {device}"
 msgstr "Найдено: {device}"
 
 msgid "Frame everyone in view again."
-msgstr ""
+msgstr "Снова показать всех в кадре."
 
 msgid "Frame rate"
 msgstr "Кадров/с"
@@ -2003,13 +2010,13 @@ msgid "Frames"
 msgstr "Кадры"
 
 msgid "Frames from"
-msgstr ""
+msgstr "Кадры из"
 
 msgid "Frames from photos"
-msgstr ""
+msgstr "Кадры из снимков"
 
 msgid "Frames from the video"
-msgstr ""
+msgstr "Кадры из видео"
 
 msgid "Frames in"
 msgstr "Принято кадров"
@@ -2022,19 +2029,19 @@ msgstr "Частота кадров при съемке на телефоне и
 
 #, python-brace-format
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
-msgstr ""
+msgstr "Кадры шли с задержкой, а камера не может дать больше, чем {sent}. Выбрано: {picked}"
 
 msgid "Frames to collect"
-msgstr ""
+msgstr "Сколько кадров собрать"
 
 msgid "Frames were running late"
-msgstr ""
+msgstr "Кадры шли с задержкой"
 
 msgid "Framing"
 msgstr "Кадрирование"
 
 msgid "Framing by face"
-msgstr ""
+msgstr "Кадрирование по лицу"
 
 #, python-brace-format
 msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
@@ -2048,7 +2055,7 @@ msgstr "С телефона"
 
 #, python-brace-format
 msgid "From the plugin “{name}”"
-msgstr ""
+msgstr "От плагина «{name}»"
 
 #. part of a lens name: the front (selfie) camera
 msgctxt "lens"
@@ -2122,7 +2129,7 @@ msgid "Give the box the stream's original shape again, without cropping or stret
 msgstr "Вернуть рамке исходные пропорции видеопотока без обрезки и растяжения."
 
 msgid "Glide"
-msgstr ""
+msgstr "Скольжение"
 
 msgid "Global shortcuts"
 msgstr "Глобальные горячие клавиши"
@@ -2178,10 +2185,10 @@ msgid "Grain size"
 msgstr "Размер зерна"
 
 msgid "Graphics API"
-msgstr ""
+msgstr "Графический API"
 
 msgid "Graphics card"
-msgstr ""
+msgstr "Видеокарта"
 
 msgid "Green"
 msgstr "Зеленый"
@@ -2193,7 +2200,7 @@ msgid "Guides"
 msgstr "Направляющие"
 
 msgid "H"
-msgstr ""
+msgstr "H"
 
 #, python-brace-format
 msgid "H.264 at {size} stopped the camera on this phone"
@@ -2216,7 +2223,7 @@ msgid "Hardware acceleration"
 msgstr "Аппаратное ускорение"
 
 msgid "Hardware acceleration is set there."
-msgstr ""
+msgstr "Аппаратное ускорение настраивается там."
 
 msgid "Hardware acceleration, power saving, zoom range and the virtual camera's size."
 msgstr "Аппаратное ускорение, энергосбережение, диапазон зума и размер виртуальной камеры."
@@ -2226,16 +2233,16 @@ msgid "Head"
 msgstr "Голова"
 
 msgid "Headset"
-msgstr ""
+msgstr "Гарнитура"
 
 msgid "Headset failed to start"
-msgstr ""
+msgstr "Не удалось запустить гарнитуру"
 
 msgid "Heavy"
 msgstr "Тяжелый"
 
 msgid "Heavy effects work less often while frames run late or the computer is saving power. They return to full quality once there is room."
-msgstr ""
+msgstr "Тяжелые эффекты работают реже, пока кадры отстают или компьютер экономит энергию. Они возвращаются к полному качеству, когда появится запас."
 
 msgid "Height"
 msgstr "Высота"
@@ -2268,10 +2275,10 @@ msgid "Higher ISO makes the picture brighter but grainier."
 msgstr "Чем выше ISO, тем ярче, но зернистее картинка."
 
 msgid "Higher catches smaller movements and more false alarms."
-msgstr ""
+msgstr "Выше ловит даже мелкие движения, но и ложных срабатываний больше."
 
 msgid "Higher contrast"
-msgstr ""
+msgstr "Высокая контрастность"
 
 msgid "Higher gain makes the picture brighter but grainier."
 msgstr "Большее усиление делает картинку светлее, но добавляет зернистость."
@@ -2292,7 +2299,7 @@ msgid "Histogram"
 msgstr "Гистограмма"
 
 msgid "Hold"
-msgstr ""
+msgstr "Фиксировано"
 
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Удерживай Shift для точной настройки. Двойной щелчок — сброс."
@@ -2316,7 +2323,7 @@ msgid "How bright something has to be to get stripes."
 msgstr "При какой яркости на участке появляются полоски."
 
 msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr ""
+msgstr "Насколько далеко фокусируется камера, в единицах телефона: ∞ означает далеко, чем больше число, тем ближе."
 
 msgid "How far away the camera focuses."
 msgstr "Как далеко фокусируется камера."
@@ -2328,31 +2335,31 @@ msgid "How far the Zoom slider goes"
 msgstr "Диапазон ползунка зума"
 
 msgid "How far the left edge of the stream is from the left edge of the picture, in pixels."
-msgstr ""
+msgstr "Расстояние от левого края трансляции до левого края картинки, в пикселях."
 
 msgid "How far the top edge of the stream is from the top of the picture, in pixels."
-msgstr ""
+msgstr "Расстояние от верхнего края трансляции до верха картинки, в пикселях."
 
 msgid "How fast the text scrolls on the phone."
 msgstr "Скорость прокрутки текста на телефоне."
 
 msgid "How long a transition takes."
-msgstr ""
+msgstr "Сколько длится переход."
 
 msgid "How long the light trails last."
 msgstr "Как долго сохраняются световые следы."
 
 msgid "How long to rest on something before its tooltip shows."
-msgstr ""
+msgstr "Сколько ждать над элементом, прежде чем появится подсказка."
 
 msgid "How long to wait after a burst before it can go off again."
-msgstr ""
+msgstr "Сколько ждать после серии снимков, прежде чем ловушка сможет сработать снова."
 
 msgid "How long to wait after the last app stops using the camera"
 msgstr "Сколько ждать после того, как последнее приложение прекратит использовать камеру"
 
 msgid "How long to wait before the next frame goes into the trails."
-msgstr ""
+msgstr "Сколько ждать, прежде чем следующий кадр попадет в шлейф."
 
 msgid "How many"
 msgstr "Количество"
@@ -2364,10 +2371,10 @@ msgid "How many frames pass between one end of the picture and the other."
 msgstr "Сколько кадров проходит от одного края картинки до другого."
 
 msgid "How many frames to look at before stacking the sharpest ones."
-msgstr ""
+msgstr "Сколько кадров просмотреть, прежде чем сложить самые резкие."
 
 msgid "How many photos to take before the run ends."
-msgstr ""
+msgstr "Сколько снимков сделать, прежде чем съемка закончится."
 
 msgid "How many pictures a second the browser sends."
 msgstr "Сколько кадров в секунду отправляет браузер."
@@ -2382,19 +2389,19 @@ msgid "How much each press changes it"
 msgstr "Шаг изменения при каждом нажатии"
 
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
-msgstr ""
+msgstr "Сколько трансляции обрезается снизу, в процентах от её высоты."
 
 msgid "How much of the stream is cut off at its left side, in percent of its width."
-msgstr ""
+msgstr "Сколько трансляции обрезается слева, в процентах от её ширины."
 
 msgid "How much of the stream is cut off at its right side, in percent of its width."
-msgstr ""
+msgstr "Сколько трансляции обрезается справа, в процентах от её ширины."
 
 msgid "How much of the stream is cut off at its top, in percent of its height."
-msgstr ""
+msgstr "Сколько трансляции обрезается сверху, в процентах от её высоты."
 
 msgid "How much room there is between and inside controls"
-msgstr ""
+msgstr "Сколько места между элементами управления и внутри них"
 
 msgid "How much you can move before the framing follows you, from a fidget to walking around."
 msgstr "Насколько свободно можно двигаться до срабатывания кадрирования: от мелких движений в кресле до ходьбы по комнате."
@@ -2409,10 +2416,10 @@ msgid "How round the corners are."
 msgstr "Радиус скругления углов."
 
 msgid "How round the corners of cards and controls are"
-msgstr ""
+msgstr "Насколько скруглены углы карточек и элементов управления"
 
 msgid "How sharp the picture is now and the best so far. Turn the focuser to the highest number."
-msgstr ""
+msgstr "Насколько резкая картинка сейчас и какой она была лучшей до этого. Крути фокусер, пока число не станет самым большим."
 
 msgid "How soft the edge around you is."
 msgstr "Насколько мягким будет край вокруг тебя."
@@ -2421,7 +2428,7 @@ msgid "How strongly the LUT is applied."
 msgstr "Интенсивность применения LUT."
 
 msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
-msgstr ""
+msgstr "Как картинка переходит от одного макета к другому. «Скольжение» передвигает плитки на новые места, остальные варианты смешивают два изображения."
 
 msgid "How the request is sent"
 msgstr "Способ отправки запроса"
@@ -2446,7 +2453,7 @@ msgstr "ISO"
 
 #, python-brace-format
 msgid "ISO {iso}"
-msgstr ""
+msgstr "ISO {iso}"
 
 msgid "Image"
 msgstr "Изображение"
@@ -2469,11 +2476,11 @@ msgid "In sync"
 msgstr "Синхронизировано"
 
 msgid "In the picture"
-msgstr ""
+msgstr "В картинке"
 
 #, python-brace-format
 msgid "In the stack: {frames}, refused: {refused}, time: {time}"
-msgstr ""
+msgstr "В стекинге: {frames}, отброшено: {refused}, время: {time}"
 
 msgid "In use"
 msgstr "Используется"
@@ -2492,7 +2499,7 @@ msgid "Increase by"
 msgstr "Увеличить на"
 
 msgid "Infinity"
-msgstr ""
+msgstr "Бесконечность"
 
 msgid "Info about your setup to include in a bug report"
 msgstr "Информация о твоей системе для отчета об ошибке"
@@ -2558,13 +2565,13 @@ msgid "Installing…"
 msgstr "Установка…"
 
 msgid "Instant"
-msgstr ""
+msgstr "Мгновенно"
 
 msgid "Invisibility cloak"
 msgstr "Мантия-невидимка"
 
 msgid "Iris"
-msgstr ""
+msgstr "Диафрагма"
 
 #, python-brace-format
 msgid "Is this {name} again?"
@@ -2573,25 +2580,25 @@ msgstr "Это снова {name}?"
 #, python-brace-format
 msgid "It needs a plugin called {plugins}, which this version of Telescope doesn't have."
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Нужен плагин {plugins}, которого нет в этой версии Telescope."
+msgstr[1] "Нужны плагины {plugins}, которых нет в этой версии Telescope."
+msgstr[2] "Нужны плагины {plugins}, которых нет в этой версии Telescope."
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
 msgid_plural "It needs {plugins}, which are switched off."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Нужен {plugins}, он выключен."
+msgstr[1] "Нужны {plugins}, они выключены."
+msgstr[2] "Нужны {plugins}, они выключены."
 
 msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
 msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Плагин выдал ошибку и выключен до перезапуска Telescope. Всё остальное продолжает работать."
+msgstr[1] "Плагины выдали ошибки и выключены до перезапуска Telescope. Всё остальное продолжает работать."
+msgstr[2] "Плагины выдали ошибки и выключены до перезапуска Telescope. Всё остальное продолжает работать."
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr ""
+msgstr "Для этого используется вырезка человека из «Фона» или «Хромакея». Для трансляции, которую ты смотришь, «Фон» переключается на «Размытие», пока им никто не пользуется. У другой трансляции прозрачный фон есть, только если для неё включены «Фон» или «Хромакей»."
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Его настройки сохранены на случай, если ты включишь его снова."
@@ -2621,7 +2628,7 @@ msgid "Keep the phone's flash on as a light."
 msgstr "Держать вспышку телефона включенной для подсветки."
 
 msgid "Keep the picture as it is when the phone is turned."
-msgstr ""
+msgstr "Не поворачивать картинку при повороте телефона."
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "Горячая клавиша продолжит работать, даже если поверх открыто другое приложение"
@@ -2645,7 +2652,7 @@ msgid "Keyboard shortcuts"
 msgstr "Горячие клавиши"
 
 msgid "L"
-msgstr ""
+msgstr "L"
 
 msgid "LUT"
 msgstr "LUT"
@@ -2684,22 +2691,22 @@ msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr "Не трогать детали меньше этого значения для гладкой кожи и стен."
 
 msgid "Leave the layout"
-msgstr ""
+msgstr "Оставить текущий макет"
 
 msgid "Left"
-msgstr ""
+msgstr "Слева"
 
 msgid "Left rail"
 msgstr "Левая колонка"
 
 msgid "Left tilt"
-msgstr ""
+msgstr "Наклон влево"
 
 msgid "Legacy"
 msgstr "Устаревший"
 
 msgid "Length"
-msgstr ""
+msgstr "Длительность"
 
 msgid "Lens"
 msgstr "Объектив"
@@ -2714,19 +2721,19 @@ msgid "Lens switch"
 msgstr "Смена объектива"
 
 msgid "LensLink Camera"
-msgstr ""
+msgstr "LensLink Camera"
 
 msgid "LensLink Camera is removed from the device picker."
-msgstr ""
+msgstr "LensLink Camera убрана из списка устройств."
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Меньший диапазон дает более точный шаг. Больший диапазон помогает, если звук с телефона тихий."
 
 msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr ""
+msgstr "Пусть «Динамический» снижает битрейт и частоту кадров, когда соединение медленное. Это действует, только если битрейт задан как «Динамический»."
 
 msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
-msgstr ""
+msgstr "Разрешить Telescope просить у телефона картинку меньшего размера, пока кадры отстают, если виртуальная камера не может использовать выбранный размер полностью."
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "Разрешить ИИ-приложению читать и менять настройки Telescope."
@@ -2735,7 +2742,7 @@ msgid "Let an AI app such as Claude Desktop read and change Telescope's settings
 msgstr "Разреши приложениям с ИИ (например, Claude Desktop) просматривать и изменять настройки Telescope с помощью команды, не открывающей сетевых портов."
 
 msgid "Let effects that can run on either the graphics card or the processor use the processor while the card is busy, for example during a game."
-msgstr ""
+msgstr "Разрешить эффектам, которые могут работать и на видеокарте, и на процессоре, переходить на процессор, пока видеокарта занята, например во время игры."
 
 msgid "Let the camera decide."
 msgstr "На усмотрение камеры."
@@ -2759,7 +2766,7 @@ msgid "Let the webcam pick or set it yourself."
 msgstr "Доверить выбор веб-камере или настроить вручную."
 
 msgid "Let this stream be moved and changed again."
-msgstr ""
+msgstr "Разрешить снова двигать и менять эту трансляцию."
 
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Letter"
@@ -2804,16 +2811,16 @@ msgid "Light painting"
 msgstr "Рисование светом"
 
 msgid "Lighter"
-msgstr ""
+msgstr "Светлее"
 
 msgid "Lighter effects"
-msgstr ""
+msgstr "Легкие эффекты"
 
 msgid "Lighter effects when saving power"
-msgstr ""
+msgstr "Легкие эффекты при экономии энергии"
 
 msgid "Like the camera"
-msgstr ""
+msgstr "Как у камеры"
 
 msgid "Limited"
 msgstr "Ограниченный"
@@ -2849,7 +2856,7 @@ msgid "Listed the {plugin} settings"
 msgstr "Получен список настроек ({plugin})"
 
 msgid "Lists the changes Telescope makes for a smoother stream, with a button to undo each one."
-msgstr ""
+msgstr "Список изменений, которые Telescope вносит ради плавной трансляции, с кнопкой для отмены каждого."
 
 msgid "Live"
 msgstr "В эфире"
@@ -2858,7 +2865,7 @@ msgid "Live numbers about the running stream."
 msgstr "Текущие показатели запущенной трансляции."
 
 msgid "Live stack"
-msgstr ""
+msgstr "Живой стекинг"
 
 msgid "Load"
 msgstr "Загрузить"
@@ -2894,13 +2901,13 @@ msgid "Loading..."
 msgstr "Загрузка..."
 
 msgid "Lock"
-msgstr ""
+msgstr "Блокировка"
 
 msgid "Locked"
-msgstr ""
+msgstr "Заблокировано"
 
 msgid "Locked. Unlock it in the Streams list to change it."
-msgstr ""
+msgstr "Заблокировано. Разблокируй её в списке трансляций, чтобы изменить."
 
 msgid "Log"
 msgstr "Журнал"
@@ -2946,28 +2953,28 @@ msgid "Low light"
 msgstr "Слабое освещение"
 
 msgid "Lower bitrate"
-msgstr ""
+msgstr "Снизить битрейт"
 
 msgid "Lower by"
 msgstr "Опустить на"
 
 msgid "Lower frame rate"
-msgstr ""
+msgstr "Снизить частоту кадров"
 
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "Чем меньше число, тем шире открывается объектив и тем больше попадает света."
 
 msgid "Lucky"
-msgstr ""
+msgstr "Удачные"
 
 msgid "Lucky imaging"
-msgstr ""
+msgstr "Отбор удачных кадров"
 
 msgid "Lucky imaging looks at hundreds of frames, which photos are too slow to give. Pick Live or Trails to use photos."
-msgstr ""
+msgstr "Lucky imaging перебирает сотни кадров, на которые у снимков не хватает скорости. Чтобы работать со снимками, выбери «В эфире» или «Шлейфы»."
 
 msgid "Lucky imaging needs the video"
-msgstr ""
+msgstr "Отбору удачных кадров нужно видео"
 
 msgid "MCP"
 msgstr "MCP"
@@ -2987,7 +2994,7 @@ msgid "Make a new code. The old code stops working."
 msgstr "Создать новый код. Старый код перестанет работать."
 
 msgid "Make a new link. The old link stops working and headsets on it are disconnected."
-msgstr ""
+msgstr "Создай новую ссылку. Старая перестанет работать, и гарнитуры по ней отключатся."
 
 msgid "Make a new link. The old link stops working."
 msgstr "Создать новую ссылку. Старая ссылка перестанет работать."
@@ -3008,7 +3015,7 @@ msgid "Make edges look crisper."
 msgstr "Сделать края более четкими."
 
 msgid "Make every text in the app smaller or larger"
-msgstr ""
+msgstr "Сделать текст в приложении меньше или больше"
 
 msgid "Make one 3D picture from two phones."
 msgstr "Создавать одну 3D-картинку из двух телефонов."
@@ -3038,7 +3045,7 @@ msgid "Make the writing stand out"
 msgstr "Сделать текст более четким"
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr ""
+msgstr "Телефон отправляет видео с постоянным битрейтом, пока ты не закроешь Telescope, вместо «Динамического»."
 
 msgid "Manual"
 msgstr "Вручную"
@@ -3111,24 +3118,24 @@ msgstr "Память"
 #, python-brace-format
 msgid "Memory limits this run to the sharpest {n} frame"
 msgid_plural "Memory limits this run to the sharpest {n} frames"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Памяти хватает на {n} самый резкий кадр"
+msgstr[1] "Памяти хватает на {n} самых резких кадра"
+msgstr[2] "Памяти хватает на {n} самых резких кадров"
 
 msgid "Merge bracket"
-msgstr ""
+msgstr "Совместить серию"
 
 msgid "Merged"
-msgstr ""
+msgstr "Совмещено"
 
 msgid "Merged brightness"
-msgstr ""
+msgstr "Яркость совмещенного снимка"
 
 msgid "Merging the bracket…"
-msgstr ""
+msgstr "Совмещаем серию…"
 
 msgid "Merging works on focus and exposure brackets saved as JPEG."
-msgstr ""
+msgstr "Совмещение работает с сериями по фокусу и экспозиции, сохраненными в JPEG."
 
 msgid "Meter the phone's exposure on your face."
 msgstr "Замерять экспозицию телефона по твоему лицу."
@@ -3140,7 +3147,7 @@ msgid "Microphone"
 msgstr "Микрофон"
 
 msgid "Middle"
-msgstr ""
+msgstr "Середина"
 
 msgid "Middle grey"
 msgstr "Средний серый"
@@ -3180,7 +3187,7 @@ msgid "More"
 msgstr "Еще"
 
 msgid "Motion"
-msgstr ""
+msgstr "Движение"
 
 msgid "Mounted as a drive"
 msgstr "Подключена как диск"
@@ -3257,9 +3264,9 @@ msgstr "Нужна помощь?"
 #, python-brace-format
 msgid "Needs a plugin called {plugins}, which this version of Telescope doesn't have."
 msgid_plural "Needs plugins called {plugins}, which this version of Telescope doesn't have."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Нужен плагин {plugins}, которого нет в этой версии Telescope."
+msgstr[1] "Нужны плагины {plugins}, которых нет в этой версии Telescope."
+msgstr[2] "Нужны плагины {plugins}, которых нет в этой версии Telescope."
 
 msgid "Needs attention"
 msgstr "Требует внимания"
@@ -3267,15 +3274,15 @@ msgstr "Требует внимания"
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
 msgid_plural "Needs {plugins}, which are switched off. Switch them on too."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Нужен {plugins}, он выключен. Включи его тоже."
+msgstr[1] "Нужны {plugins}, они выключены. Включи их тоже."
+msgstr[2] "Нужны {plugins}, они выключены. Включи их тоже."
 
 msgid "Nerd"
 msgstr "Подробный"
 
 msgid "Network presence unavailable"
-msgstr ""
+msgstr "Обнаружение в сети недоступно"
 
 msgid "Never fix lens distortion."
 msgstr "Никогда не исправлять искажения объектива."
@@ -3303,7 +3310,7 @@ msgid "Night"
 msgstr "Ночной"
 
 msgid "Night mode sets its own exposure"
-msgstr ""
+msgstr "Ночной режим задает экспозицию сам"
 
 msgid "Nightly"
 msgstr "Nightly"
@@ -3357,13 +3364,13 @@ msgid "No key set in the desktop's shortcut settings"
 msgstr "Клавиша не назначена в настройках графического окружения"
 
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
-msgstr ""
+msgstr "На этом объективе нет ручной экспозиции. «Фиксировано» замораживает текущую экспозицию."
 
 msgid "No manual focus on this lens. Hold freezes the current focus."
-msgstr ""
+msgstr "На этом объективе нет ручного фокуса. «Фиксировано» замораживает текущий фокус."
 
 msgid "No manual white balance on this lens. Hold freezes the current white balance."
-msgstr ""
+msgstr "На этом объективе нет ручного баланса белого. «Фиксировано» замораживает текущий баланс белого."
 
 msgid "No mic"
 msgstr "Без микрофона"
@@ -3380,7 +3387,7 @@ msgid "No phone found over USB. Plug it in and allow USB debugging when the phon
 msgstr "Телефон не найден по USB. Подключи его и разреши отладку по USB, когда телефон запросит."
 
 msgid "No photo was taken while part of the picture is hidden."
-msgstr ""
+msgstr "Снимок не сделан, пока часть картинки скрыта."
 
 msgid "No picture"
 msgstr "Без картинки"
@@ -3405,7 +3412,7 @@ msgid "No stream"
 msgstr "Нет трансляции"
 
 msgid "No wait"
-msgstr ""
+msgstr "Без паузы"
 
 msgid "Noise reduction"
 msgstr "Шумоподавление"
@@ -3420,7 +3427,7 @@ msgid "Normal"
 msgstr "Обычный"
 
 msgid "Not armed"
-msgstr ""
+msgstr "Выключено"
 
 msgid "Not available in a dev profile."
 msgstr "Недоступно в профиле разработки."
@@ -3444,7 +3451,7 @@ msgid "Not going out"
 msgstr "Не в эфире"
 
 msgid "Not in the picture"
-msgstr ""
+msgstr "Не в картинке"
 
 msgid "Not in this version of Telescope"
 msgstr "Не поддерживается в этой версии Telescope"
@@ -3510,7 +3517,7 @@ msgid "Nothing has reached this computer yet. Check that the device is on the sa
 msgstr "На этот компьютер пока ничего не поступило. Убедись, что устройство находится в той же сети, что и адрес в коде, и что брандмауэр разрешает трафик через порт {port}."
 
 msgid "Nothing has set it off yet"
-msgstr ""
+msgstr "Пока не срабатывала"
 
 msgid "Nothing in it"
 msgstr "Пусто"
@@ -3548,10 +3555,10 @@ msgstr "Сейчас"
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
-msgstr ""
+msgstr "Сейчас {now}, лучшее {best}"
 
 msgid "Number of photos each time it goes off."
-msgstr ""
+msgstr "Сколько снимков делать каждый раз, когда ловушка срабатывает."
 
 msgid "Number of photos from the nearest focus to the farthest, for focus stacking."
 msgstr "Количество снимков от ближнего фокуса к дальнему для фокус-стекинга."
@@ -3560,7 +3567,7 @@ msgid "Number of photos in the burst."
 msgstr "Количество снимков в серии."
 
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
-msgstr ""
+msgstr "Сколько снимков в экспозиционной серии, равномерно распределенных вокруг экспозиции видео."
 
 msgid "OK"
 msgstr "ОК"
@@ -3584,11 +3591,11 @@ msgstr "Выключен, так как файлы плагина изменил
 
 #, python-brace-format
 msgid "Off since the {size} GB photo limit is reached"
-msgstr ""
+msgstr "Выключено, потому что достигнут лимит снимков в {size} ГБ"
 
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
-msgstr ""
+msgstr "Выключено, потому что на диске осталось меньше {size} ГБ"
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Выключено до перезапуска Telescope из-за сбоя видеокарты"
@@ -3645,10 +3652,10 @@ msgid "One picture"
 msgstr "Одна картинка"
 
 msgid "One picture layout"
-msgstr ""
+msgstr "Один макет картинки"
 
 msgid "One-push automatic"
-msgstr ""
+msgstr "Одно нажатие: авто"
 
 #, python-brace-format
 msgid "One-time download required (about {mb} MB)."
@@ -3665,7 +3672,7 @@ msgid "Only needed when the status isn't Ready."
 msgstr "Нужно только тогда, когда статус не «Готово»."
 
 msgid "Only used in Auto exposure."
-msgstr ""
+msgstr "Используется только при автоэкспозиции."
 
 msgid "Only used with Auto scrolling."
 msgstr "Используется только при автопрокрутке."
@@ -3708,7 +3715,7 @@ msgid "Open Telescope when you sign in."
 msgstr "Запускать Telescope при входе в систему."
 
 msgid "Open Video settings"
-msgstr ""
+msgstr "Открыть настройки видео"
 
 msgid "Open download page"
 msgstr "Открыть страницу загрузки"
@@ -3741,7 +3748,7 @@ msgid "Open the editor for the layout."
 msgstr "Открыть редактор раскладки."
 
 msgid "Open the folder the stacks are saved in."
-msgstr ""
+msgstr "Открыть папку, в которой сохраняется результат стекинга."
 
 msgid "Open the folder with the last photos taken."
 msgstr "Открыть папку с последними сделанными фото."
@@ -3753,10 +3760,10 @@ msgid "Open the link in a browser on any device on the same network and tap the 
 msgstr "Открой ссылку в браузере на любом устройстве в той же сети и коснись страницы, чтобы развернуть на весь экран. Ссылка не меняется при перезапуске Telescope."
 
 msgid "Open the link in the headset's browser on the same Wi-Fi and accept the certificate warning once, then press Enter VR."
-msgstr ""
+msgstr "Открой ссылку в браузере гарнитуры в той же сети Wi-Fi, один раз прими предупреждение о сертификате, затем нажми Enter VR."
 
 msgid "Open the list to see what Telescope has adjusted for a smoother stream and to undo any of it."
-msgstr ""
+msgstr "Открой список, чтобы посмотреть, что Telescope подстроил ради плавной трансляции, и при необходимости отменить любое изменение."
 
 msgid "Open the preview in a separate window."
 msgstr "Открыть предпросмотр в отдельном окне."
@@ -3848,7 +3855,7 @@ msgid "Pause"
 msgstr "Пауза"
 
 msgid "Pause between triggers"
-msgstr ""
+msgstr "Пауза между срабатываниями"
 
 msgid "Paused for a few minutes because the graphics card was too slow"
 msgstr "Приостановлено на несколько минут, так как видеокарта работала слишком медленно"
@@ -3857,10 +3864,10 @@ msgid "Paused for privacy"
 msgstr "Приостановлено для приватности"
 
 msgid "Paused while part of the picture is hidden"
-msgstr ""
+msgstr "На паузе, пока часть картинки скрыта"
 
 msgid "Paused while the picture is hidden"
-msgstr ""
+msgstr "На паузе, пока картинка скрыта"
 
 msgid "Peaking colour"
 msgstr "Цвет пикинга"
@@ -3872,13 +3879,13 @@ msgid "People"
 msgstr "Люди"
 
 msgid "People can't be picked while the preview shows a combined picture or another camera. Switch 3D or One picture off, or show a single camera."
-msgstr ""
+msgstr "Людей нельзя выбрать, пока в предпросмотре показана совмещенная картинка или другая камера. Выключи 3D или «Один макет картинки», либо покажи одну камеру."
 
 msgid "People tracking"
-msgstr ""
+msgstr "Отслеживание людей"
 
 msgid "Person mask"
-msgstr ""
+msgstr "Маска человека"
 
 msgid "Phone"
 msgstr "Телефон"
@@ -3890,7 +3897,7 @@ msgid "Phone app"
 msgstr "Приложение на телефоне"
 
 msgid "Phone app is out of date"
-msgstr ""
+msgstr "Приложение на телефоне устарело"
 
 msgid "Phone app needs an update"
 msgstr "Нужно обновить приложение на телефоне"
@@ -3934,7 +3941,7 @@ msgid "Phone's camera is opening... ({seconds}s)"
 msgstr "Камера телефона открывается... ({seconds} с)"
 
 msgid "Phones will be checked over HTTPS instead."
-msgstr ""
+msgstr "Вместо этого телефоны будут проверяться по HTTPS."
 
 msgid "Photo mode"
 msgstr "Режим фото"
@@ -3953,16 +3960,16 @@ msgid "Photos"
 msgstr "Фото"
 
 msgid "Photos per trigger"
-msgstr ""
+msgstr "Снимков за срабатывание"
 
 msgid "Photos to take"
-msgstr ""
+msgstr "Сколько снимков"
 
 msgid "Phototrap"
-msgstr ""
+msgstr "Фотоловушка"
 
 msgid "Phototrap is armed on another phone. Switch to that one to draw zones."
-msgstr ""
+msgstr "Фотоловушка включена на другом телефоне. Переключись на него, чтобы нарисовать зоны."
 
 msgid "Pick"
 msgstr "Выбрать"
@@ -3995,10 +4002,10 @@ msgid "Pick from the preview"
 msgstr "Выбрать на предпросмотре"
 
 msgid "Pick someone"
-msgstr ""
+msgstr "Выбрать человека"
 
 msgid "Pick someone else"
-msgstr ""
+msgstr "Выбрать другого"
 
 msgid "Pick the colour that goes behind you."
 msgstr "Выбери цвет фона позади себя."
@@ -4019,7 +4026,7 @@ msgid "Picture"
 msgstr "Картинка"
 
 msgid "Picture frozen"
-msgstr ""
+msgstr "Картинка заморожена"
 
 msgid "Picture layout"
 msgstr "Макет картинки"
@@ -4034,7 +4041,7 @@ msgid "Pill"
 msgstr "Плашка"
 
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
-msgstr ""
+msgstr "Заблокируй эту трансляцию, чтобы её нельзя было двигать или менять, пока не разблокируешь."
 
 msgid "Pin to the bottom bar"
 msgstr "Закрепить на нижней панели"
@@ -4046,10 +4053,10 @@ msgid "Pivot"
 msgstr "Опорная точка"
 
 msgid "Pixelate"
-msgstr ""
+msgstr "Пикселизация"
 
 msgid "Place"
-msgstr ""
+msgstr "Положение"
 
 msgid "Play"
 msgstr "Пуск"
@@ -4058,11 +4065,11 @@ msgid "Plug it in, or pick another camera."
 msgstr "Подключи ее или выбери другую камеру."
 
 msgid "Plugging it in will help."
-msgstr ""
+msgstr "Подключение к зарядке поможет."
 
 #, python-brace-format
 msgid "Plugin “{name}”: {title}"
-msgstr ""
+msgstr "Плагин «{name}»: {title}"
 
 msgid "Plugins"
 msgstr "Плагины"
@@ -4096,7 +4103,7 @@ msgid "Power-saving effects"
 msgstr "Энергосберегающие эффекты"
 
 msgid "Power-saving effects is on"
-msgstr ""
+msgstr "Эффекты в режиме энергосбережения включены"
 
 msgid "Preset"
 msgstr "Пресет"
@@ -4175,7 +4182,7 @@ msgid "Pull the cutout's border in towards you."
 msgstr "Сдвинуть границу вырезания ближе к себе."
 
 msgid "Push"
-msgstr ""
+msgstr "Вытеснение"
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Подставить цвет или картинку на место экрана."
@@ -4184,7 +4191,7 @@ msgid "Put the streams you run side by side or inside each other on one virtual 
 msgstr "Размещай запущенные трансляции рядом или друг в друге на одной виртуальной камере."
 
 msgid "Put this stream in the picture."
-msgstr ""
+msgstr "Поместить эту трансляцию в картинку."
 
 msgid "QR code copied"
 msgstr "QR-код скопирован"
@@ -4304,7 +4311,7 @@ msgid "Reconnecting"
 msgstr "Переподключение"
 
 msgid "Recording the trails"
-msgstr ""
+msgstr "Запись шлейфов"
 
 msgid "Red"
 msgstr "Красный"
@@ -4322,7 +4329,7 @@ msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Уменьшить дрожание с помощью оптической стабилизации в объективе."
 
 msgid "Reduced"
-msgstr ""
+msgstr "Сокращенный"
 
 #, python-brace-format
 msgid "Refused (read only): {what}"
@@ -4378,7 +4385,7 @@ msgid "Remove download"
 msgstr "Удалить загрузку"
 
 msgid "Remove every zone. With none, the whole picture is watched."
-msgstr ""
+msgstr "Удали все зоны. Если их нет, наблюдается вся картинка."
 
 msgid "Remove phone"
 msgstr "Убрать телефон"
@@ -4487,7 +4494,7 @@ msgid "Reset all settings?"
 msgstr "Хочешь сбросить все настройки?"
 
 msgid "Reset crop"
-msgstr ""
+msgstr "Сбросить обрезку"
 
 msgid "Reset grade"
 msgstr "Сбросить цветокоррекцию"
@@ -4499,7 +4506,7 @@ msgid "Reset order"
 msgstr "Сбросить порядок"
 
 msgid "Reset settings"
-msgstr ""
+msgstr "Сбросить настройки"
 
 msgid "Reset to default"
 msgstr "Сбросить по умолчанию"
@@ -4535,10 +4542,10 @@ msgid "Restart Telescope to switch to the new language."
 msgstr "Перезапусти Telescope, чтобы переключиться на новый язык."
 
 msgid "Restart Telescope to use the graphics choices you made."
-msgstr ""
+msgstr "Перезапусти Telescope, чтобы использовать выбранные настройки графики."
 
 msgid "Restart Telescope with the graphics choices you made."
-msgstr ""
+msgstr "Перезапусти Telescope с выбранными настройками графики."
 
 msgid "Restart now"
 msgstr "Перезапустить сейчас"
@@ -4581,7 +4588,7 @@ msgid "Right rail"
 msgstr "Правая колонка"
 
 msgid "Right tilt"
-msgstr ""
+msgstr "Наклон вправо"
 
 msgid "Right-click the tray icon to quit."
 msgstr "Нажми правой кнопкой мыши на значок в области уведомлений, чтобы выйти."
@@ -4600,7 +4607,7 @@ msgid "Rough sync"
 msgstr "Приблизительная синхронизация"
 
 msgid "Round"
-msgstr ""
+msgstr "Скругленные"
 
 msgid "Round trip, jitter and clock offset"
 msgstr "Задержка туда-обратно, джиттер и расхождение часов"
@@ -4609,13 +4616,13 @@ msgid "Roundness"
 msgstr "Округлость"
 
 msgid "Run"
-msgstr ""
+msgstr "Старт"
 
 msgid "Runs effects at full quality until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "Эффекты работают в полном качестве, пока ты не закроешь Telescope, даже когда кадры отстают."
 
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
-msgstr ""
+msgstr "Эффекты работают на видеокарте, пока ты не закроешь Telescope, даже когда она занята."
 
 msgid "Same as the system"
 msgstr "Как в системе"
@@ -4648,10 +4655,10 @@ msgid "Save layout"
 msgstr "Сохранить макет"
 
 msgid "Save only the merged picture and delete the photos."
-msgstr ""
+msgstr "Сохранить только совмещенную картинку и удалить снимки."
 
 msgid "Save only the photos of the bracket."
-msgstr ""
+msgstr "Сохранить только снимки серии."
 
 msgid "Save photos in"
 msgstr "Сохранять фото в"
@@ -4663,20 +4670,20 @@ msgid "Save the grade and LUT as a .cube file to use in other apps."
 msgstr "Сохранить цветокоррекцию и LUT в файл .cube для других приложений."
 
 msgid "Save the photos and one picture merged from them."
-msgstr ""
+msgstr "Сохранить снимки и одну картинку, совмещенную из них."
 
 msgid "Save this layout under a new name."
 msgstr "Сохранить эту раскладку под новым именем."
 
 msgid "Saved"
-msgstr ""
+msgstr "Сохранено"
 
 #, python-brace-format
 msgid "Saved a stack of {n} frame"
 msgid_plural "Saved a stack of {n} frames"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Сохранен стекинг из {n} кадра"
+msgstr[1] "Сохранен стекинг из {n} кадров"
+msgstr[2] "Сохранен стекинг из {n} кадров"
 
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr "Сохраненные настройки камеры, выходного потока, трансформации, кадрирования и фона для этого телефона."
@@ -4686,18 +4693,18 @@ msgstr "Сохраненные тексты"
 
 #, python-brace-format
 msgid "Saved the merged picture {name}"
-msgstr ""
+msgstr "Совмещенная картинка сохранена: {name}"
 
 #, python-brace-format
 msgid "Saved the merged picture {name} from {used} of {frames} photos"
-msgstr ""
+msgstr "Совмещенная картинка {name} сохранена: использовано {used} из {frames} снимков"
 
 #, python-brace-format
 msgid "Saved the merged picture {name}. Some photos couldn't be deleted."
-msgstr ""
+msgstr "Совмещенная картинка {name} сохранена. Некоторые снимки не удалось удалить."
 
 msgid "Saved the trails"
-msgstr ""
+msgstr "Шлейфы сохранены"
 
 #, python-brace-format
 msgid "Saved {file}."
@@ -4716,7 +4723,7 @@ msgstr[2] "Сохранено {name} и еще {n} снимков"
 
 #, python-brace-format
 msgid "Saved {name} from {used} of {frames} photos. The photos are still saved."
-msgstr ""
+msgstr "Сохранено {name}: использовано {used} из {frames} снимков. Снимки тоже сохранены."
 
 msgid "Scale"
 msgstr "Масштаб"
@@ -4731,7 +4738,7 @@ msgid "Scan the code to open the sign on another device"
 msgstr "Сканируй код, чтобы открыть табличку на другом устройстве"
 
 msgid "Scan the code with a phone, or type the link into the headset's browser."
-msgstr ""
+msgstr "Отсканируй код телефоном или введи ссылку в браузере гарнитуры."
 
 msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
 msgstr "Отсканируй код приложением камеры на телефоне, чтобы скачать Telescope.apk, затем открой файл для установки. Код содержит ссылку для скачивания, а не код сопряжения."
@@ -4837,13 +4844,13 @@ msgid "Sending…"
 msgstr "Отправка…"
 
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "Отправляет выбранный размер, пока ты не закроешь Telescope, даже когда кадры отстают."
 
 msgid "Sends the stack to the virtual camera in place of the live picture, refreshed about once a second."
-msgstr ""
+msgstr "Отправляет результат стекинга в виртуальную камеру вместо живой картинки, обновляется примерно раз в секунду."
 
 msgid "Sensitivity"
-msgstr ""
+msgstr "Чувствительность"
 
 msgid "Set Exposure to Manual to use this"
 msgstr "Для этого переключи экспозицию в ручной режим"
@@ -4897,7 +4904,7 @@ msgid "Set settings"
 msgstr "Изменены настройки"
 
 msgid "Set the ISO for the photo."
-msgstr ""
+msgstr "Задать ISO для снимка."
 
 msgid "Set the background, blur, edges and picture choice back to default."
 msgstr "Сбросить фон, размытие, границы и выбранную картинку до значений по умолчанию."
@@ -4906,13 +4913,13 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "Сбросить оповещения об аккумуляторе и температуре к значениям по умолчанию."
 
 msgid "Set the focus for the photos."
-msgstr ""
+msgstr "Задать фокус для снимков."
 
 msgid "Set the frame rate, format, quality and bitrate back to default."
 msgstr "Сбросить частоту кадров, формат, качество и битрейт к значениям по умолчанию."
 
 msgid "Set the frames, sharpest share, time between frames and photo settings back to default. The mode, where the frames come from and the camera switch aren't reset."
-msgstr ""
+msgstr "Сбрасывает кадры, долю самых резких, интервал между кадрами и настройки снимков на значения по умолчанию. Режим, источник кадров и переключатель камеры не сбрасываются."
 
 msgid "Set the framing, speed, room and hand settings back to default."
 msgstr "Сбросить кадрирование, скорость, запас движения и настройки рук."
@@ -4933,7 +4940,7 @@ msgid "Set the peaking colour, sensitivity, zebra level and scope size back to d
 msgstr "Сбросить цвет подсветки фокуса, чувствительность, уровень зебры и размер осциллографа."
 
 msgid "Set the photo settings back to default. Your zones aren't reset."
-msgstr ""
+msgstr "Сбрасывает настройки снимков на значения по умолчанию. Твои зоны не сбрасываются."
 
 msgid "Set the resolution, frame rate and format of the stream."
 msgstr "Настрой разрешение, частоту кадров и формат трансляции."
@@ -4945,10 +4952,10 @@ msgid "Set the shortcut notice back to default. Your shortcuts aren't reset."
 msgstr "Сбросить уведомление о горячих клавишах к значению по умолчанию. Твои горячие клавиши не сбрасываются."
 
 msgid "Set the shutter speed for the photo."
-msgstr ""
+msgstr "Задать выдержку для снимка."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
-msgstr ""
+msgstr "Задать выдержку для снимка. ISO остается от камеры, пока ты не задашь его ниже. Видео ставится на паузу, пока затвор открыт."
 
 msgid "Set the size and frame rate back to default."
 msgstr "Сбросить размер и частоту кадров до значений по умолчанию."
@@ -4963,7 +4970,7 @@ msgid "Set the text size, scroll mode and speed back to default. Your scripts ar
 msgstr "Сбросить размер текста, режим прокрутки и скорость до значений по умолчанию. Твои тексты не сбрасываются."
 
 msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
-msgstr ""
+msgstr "Сбрасывает тему, цвета, размеры, анимацию, подсказки и язык на значения по умолчанию."
 
 msgid "Set the update channel and automatic checking back to default."
 msgstr "Сбросить канал обновлений и автоматическую проверку к значениям по умолчанию."
@@ -5023,7 +5030,7 @@ msgstr "Настройка…"
 
 #, python-brace-format
 msgid "Setting {value}"
-msgstr ""
+msgstr "Настройка {value}"
 
 msgid "Settings"
 msgstr "Настройки"
@@ -5041,7 +5048,7 @@ msgid "Severe"
 msgstr "Сильный"
 
 msgid "Shade"
-msgstr ""
+msgstr "Тень"
 
 msgid "Shadow"
 msgstr "Тень"
@@ -5056,30 +5063,30 @@ msgid "Shape the vignette from the frame's own shape to a circle."
 msgstr "Изменяет форму виньетки от формы кадра до круга."
 
 msgid "Share a stream's picture with other programs on this computer, such as OBS."
-msgstr ""
+msgstr "Передавать картинку трансляции другим программам на этом компьютере, например OBS."
 
 msgid "Share of frames to stack"
-msgstr ""
+msgstr "Доля кадров для стекинга"
 
 msgid "Share this stream"
-msgstr ""
+msgstr "Передавать эту трансляцию"
 
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
-msgstr ""
+msgstr "Передавать картинку этой трансляции другим программам на этом компьютере, например OBS."
 
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
-msgstr ""
+msgstr "Передается как {name}, пока идет эта трансляция"
 
 msgid "Sharing pictures isn't available on this system."
-msgstr ""
+msgstr "Передача картинок недоступна в этой системе."
 
 #, python-brace-format
 msgid "Sharing {size} as {name}"
-msgstr ""
+msgstr "Передаем {size} как {name}"
 
 msgid "Sharp"
-msgstr ""
+msgstr "Прямые"
 
 msgid "Sharpen"
 msgstr "Резкость"
@@ -5097,7 +5104,7 @@ msgid "Sharpening"
 msgstr "Резкость"
 
 msgid "Sharpest"
-msgstr ""
+msgstr "Самые резкие"
 
 msgid "Sharpness"
 msgstr "Резкость"
@@ -5132,7 +5139,7 @@ msgstr "Горячие клавиши"
 
 #, python-brace-format
 msgid "Shot {n} of {m}"
-msgstr ""
+msgstr "Снимок {n} из {m}"
 
 msgid "Shots"
 msgstr "Съемка"
@@ -5174,7 +5181,7 @@ msgid "Show hands"
 msgstr "Показывать руки"
 
 msgid "Show only the person, using this stream's Background or Chroma key"
-msgstr ""
+msgstr "Показывать только человека, используя «Фон» или «Хромакей» этой трансляции"
 
 msgid "Show or hide Telescope"
 msgstr "Показать или скрыть Telescope"
@@ -5192,7 +5199,7 @@ msgid "Show stripes on areas that are about to clip to white."
 msgstr "Показывать полоски на участках, близких к засвету."
 
 msgid "Show the next tooltip sooner"
-msgstr ""
+msgstr "Показывать следующую подсказку раньше"
 
 msgid "Show the people around you that your camera or microphone is in use, on another device's screen or through a smart home light."
 msgstr "Показывай окружающим, что камера или микрофон используются, на экране другого устройства или через умную лампу."
@@ -5207,7 +5214,7 @@ msgid "Show the sliders that line the two pictures up by hand."
 msgstr "Показать ползунки для ручного совмещения двух картинок."
 
 msgid "Show the stack on the camera"
-msgstr ""
+msgstr "Показывать стекинг на камере"
 
 msgid "Show the ungraded picture left of the line on the preview. Apps always get the graded picture."
 msgstr "Показывать исходную картинку слева от линии на предпросмотре. В приложения всегда передается картинка с цветокоррекцией."
@@ -5235,16 +5242,16 @@ msgid "Shown at {size}"
 msgstr "Показ в {size}"
 
 msgid "Shuffle"
-msgstr ""
+msgstr "Перемешивание"
 
 msgid "Shutter"
 msgstr "Выдержка"
 
 msgid "Shutter and ISO"
-msgstr ""
+msgstr "Выдержка и ISO"
 
 msgid "Shutter speed"
-msgstr ""
+msgstr "Выдержка"
 
 msgid "Side by side"
 msgstr "Рядом"
@@ -5277,7 +5284,7 @@ msgid "Skipped waiting for a keyframe"
 msgstr "Пропущено в ожидании ключевого кадра"
 
 msgid "Slide"
-msgstr ""
+msgstr "Сдвиг"
 
 msgid "Slide the two pictures apart or together to change how far forward the 3D reaches."
 msgstr "Сдвигай картинки ближе или дальше друг от друга, чтобы настроить глубину 3D-эффекта."
@@ -5302,7 +5309,7 @@ msgid "Small"
 msgstr "Маленький"
 
 msgid "Smaller stream size"
-msgstr ""
+msgstr "Меньший размер трансляции"
 
 msgid "Smear"
 msgstr "Смазывание"
@@ -5312,7 +5319,7 @@ msgstr "Плавно"
 
 #, python-brace-format
 msgid "Smooth at {n} fps"
-msgstr ""
+msgstr "Плавно при {n} fps"
 
 msgid "Smooth out grain in the picture."
 msgstr "Сгладить зернистость на картинке."
@@ -5338,7 +5345,7 @@ msgstr "Что-то другое меняет масштаб и панорами
 
 #, python-brace-format
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
-msgstr ""
+msgstr "Что-то другое на {phone} отвечает вместо Telescope. Закрой это там и попробуй снова."
 
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "Что-то пошло не так. Подробности можно узнать через «Скопировать диагностику»."
@@ -5359,7 +5366,7 @@ msgid "Spout capture"
 msgstr "Захват Spout"
 
 msgid "Spout send"
-msgstr ""
+msgstr "Отправка Spout"
 
 msgid "Spread"
 msgstr "Разброс"
@@ -5371,10 +5378,10 @@ msgid "Spread the tones apart around the pivot."
 msgstr "Развести тона относительно центральной точки."
 
 msgid "Springy"
-msgstr ""
+msgstr "Упруго"
 
 msgid "Springy and Bouncy overshoot a little and settle, Smooth glides without overshooting and Even goes at one speed."
-msgstr ""
+msgstr "«Упруго» и «Пружинисто» немного проскакивают и успокаиваются, «Плавно» скользит без проскока, «Равномерно» идет с одной скоростью."
 
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Square"
@@ -5390,62 +5397,62 @@ msgid "Stable is tested more and nightly gets fixes first"
 msgstr "Канал «Стабильный» более протестирован, а канал Nightly первым получает исправления"
 
 msgid "Stack"
-msgstr ""
+msgstr "Стекинг"
 
 msgid "Stack frames from a phone clipped to a telescope into a sharper moon or planet, a clearer faint sky or a star trail."
-msgstr ""
+msgstr "Складывает кадры телефона, прикрепленного к телескопу, в более резкую Луну или планету, более чистое слабое небо или звездный шлейф."
 
 msgid "Stack frames from a telescope into a sharper moon or planet, a faint sky or star trails."
-msgstr ""
+msgstr "Складывает кадры телескопа в более резкие Луну или планету, слабое небо или звездные шлейфы."
 
 msgid "Stack photos the camera takes one after the other, with a shutter speed and ISO of your own. For faint things the video can't show."
-msgstr ""
+msgstr "Складывает снимки, которые камера делает один за другим, с твоими выдержкой и ISO. Для слабых объектов, которые не видно на видео."
 
 msgid "Stack the frames of the video stream."
-msgstr ""
+msgstr "Складывает кадры видеопотока."
 
 #, python-brace-format
 msgid "Stacked {n} photo. Save keeps it, Reset starts a new stack"
 msgid_plural "Stacked {n} photos. Save keeps it, Reset starts a new stack"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Сложен {n} снимок. «Сохранить» оставит результат, «Сбросить» начнет заново"
+msgstr[1] "Сложено {n} снимка. «Сохранить» оставит результат, «Сбросить» начнет заново"
+msgstr[2] "Сложено {n} снимков. «Сохранить» оставит результат, «Сбросить» начнет заново"
 
 msgid "Stacking"
-msgstr ""
+msgstr "Складываем"
 
 #, python-brace-format
 msgid "Stacking at {width} x {height}"
-msgstr ""
+msgstr "Складываем в {width} x {height}"
 
 #, python-brace-format
 msgid "Stacking at {width} x {height} to save memory"
-msgstr ""
+msgstr "Складываем в {width} x {height}, чтобы сэкономить память"
 
 msgid "Stacking every frame"
-msgstr ""
+msgstr "Складываем каждый кадр"
 
 msgid "Stacking the photo"
-msgstr ""
+msgstr "Складываем снимок"
 
 #, python-brace-format
 msgid "Stacking the sharpest {n} frame"
 msgid_plural "Stacking the sharpest {n} frames"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Складываем {n} самый резкий кадр"
+msgstr[1] "Складываем {n} самых резких кадра"
+msgstr[2] "Складываем {n} самых резких кадров"
 
 msgid "Stacks only the sharpest frames of a burst. For the moon and planets. It needs the video."
-msgstr ""
+msgstr "Складывает только самые резкие кадры серии. Для Луны и планет. Нужно видео."
 
 msgid "Standard"
 msgstr "Обычный"
 
 msgid "Star trails"
-msgstr ""
+msgstr "Звездные шлейфы"
 
 msgid "Stargazer"
-msgstr ""
+msgstr "Звездочет"
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Start"
@@ -5456,7 +5463,7 @@ msgid "Start"
 msgstr "Запуск"
 
 msgid "Start Background and Auto framing at Power-saving level while the computer is in battery saver or a power-saver mode. Telescope only looks at this while a stream runs and doesn't keep or send it."
-msgstr ""
+msgstr "Включать «Фон» и «Автокадрирование» на уровне «Энергосбережение», пока компьютер в режиме экономии батареи или другом энергосберегающем режиме. Telescope проверяет это, только пока идет трансляция, и не хранит и не отправляет эти данные."
 
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "Начать новую раскладку с таким расположением активных потоков."
@@ -5520,7 +5527,7 @@ msgid "Start streaming to use low light"
 msgstr "Начни трансляцию, чтобы использовать режим слабого освещения"
 
 msgid "Start the camera in LensLink"
-msgstr ""
+msgstr "Запустить камеру в LensLink"
 
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "Сначала начни трансляцию, чтобы автонастройке было на что ориентироваться."
@@ -5559,7 +5566,7 @@ msgid "Stats view"
 msgstr "Вид статистики"
 
 msgid "Status"
-msgstr ""
+msgstr "Статус"
 
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Steady"
@@ -5579,7 +5586,7 @@ msgid "Stick figure"
 msgstr "Схематичный человечек"
 
 msgid "Still merging the last brackets. Try again in a moment."
-msgstr ""
+msgstr "Последние серии еще совмещаются. Попробуй через минуту."
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -5593,13 +5600,13 @@ msgid "Stop Telescope from opening when you sign in."
 msgstr "Не открывать Telescope при входе в систему."
 
 msgid "Stop all"
-msgstr ""
+msgstr "Остановить всё"
 
 msgid "Stop all but one camera first, then apply again"
 msgstr "Сначала останови все камеры, кроме одной, затем примени снова"
 
 msgid "Stop all streams"
-msgstr ""
+msgstr "Остановить все трансляции"
 
 msgid "Stop drawing the preview without changing the camera output."
 msgstr "Перестать отрисовывать предпросмотр, не меняя выходной поток камеры."
@@ -5636,24 +5643,24 @@ msgid "Stop the streams going to them first."
 msgstr "Сначала останови идущие на них трансляции."
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."
-msgstr ""
+msgstr "Остановлен после ошибки. Выключен до перезапуска Telescope, который попробует запустить его снова."
 
 msgid "Stopped because the picture size changed"
-msgstr ""
+msgstr "Остановлено, потому что размер картинки изменился"
 
 #, python-brace-format
 msgid "Stopped because there's less than {size} GB free on the drive"
-msgstr ""
+msgstr "Остановлено, потому что на диске осталось меньше {size} ГБ"
 
 msgid "Stopped before enough frames came in. Nothing was saved"
-msgstr ""
+msgstr "Остановлено до того, как собралось достаточно кадров. Ничего не сохранено"
 
 #, python-brace-format
 msgid "Stopped early and stacked the sharpest {n} frame it had"
 msgid_plural "Stopped early and stacked the sharpest {n} frames it had"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Остановлено раньше, сложен {n} самый резкий кадр из имеющихся"
+msgstr[1] "Остановлено раньше, сложено {n} самых резких кадра из имеющихся"
+msgstr[2] "Остановлено раньше, сложено {n} самых резких кадров из имеющихся"
 
 msgid "Stopped streaming to let the phone cool down."
 msgstr "Трансляция остановлена, чтобы телефон остыл."
@@ -5662,32 +5669,32 @@ msgid "Stopped streaming."
 msgstr "Трансляция остановлена."
 
 msgid "Stopped. Reset starts a new stack"
-msgstr ""
+msgstr "Остановлено. «Сбросить» начнет новый стекинг"
 
 #. the unit after a number of stops, with its space: "1.5 stops"
 msgid "Stops"
 msgstr "Ступени"
 
 msgid "Stops Auto framing following your face to save effort, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "Автокадрирование перестает следовать за лицом, чтобы экономить ресурсы, пока ты не включишь это снова в разделе «Видео» в настройках."
 
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "«Динамический» перестает снижать битрейт и частоту кадров, пока ты не включишь это снова в разделе «Видео» в настройках."
 
 msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "Telescope перестает просить у телефона картинку меньшего размера, когда кадры отстают, пока ты не включишь это снова в разделе «Видео» в настройках."
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "Telescope перестает облегчать эффекты, когда кадры отстают, пока ты не включишь это снова в разделе «Видео» в настройках."
 
 msgid "Stops Telescope lightening effects when the computer is saving power, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "Telescope перестает облегчать эффекты, когда компьютер экономит энергию, пока ты не включишь это снова в разделе «Видео» в настройках."
 
 msgid "Stops Telescope moving effects to the processor when the graphics card is busy, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "Telescope перестает переносить эффекты на процессор, когда видеокарта занята, пока ты не включишь это снова в разделе «Видео» в настройках."
 
 msgid "Stops every stream you have running."
-msgstr ""
+msgstr "Останавливает все запущенные трансляции."
 
 msgid "Straighten a sheet of paper you mark on the preview and optionally make the writing on it stand out."
 msgstr "Выравнивай лист бумаги, отмеченный на предпросмотре, и при необходимости делай текст на нем более четким."
@@ -5724,7 +5731,7 @@ msgid "Stream from programs on this computer that share their picture through Sp
 msgstr "Транслируй из программ на этом компьютере, передающих картинку через Spout."
 
 msgid "Stream from the LensLink camera on your phone."
-msgstr ""
+msgstr "Трансляция с камеры LensLink на телефоне."
 
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Транслировать с веб-камер и карт захвата, подключенных к этому компьютеру."
@@ -5831,19 +5838,19 @@ msgid "Swap which phone is the left eye and which is the right if the 3D looks i
 msgstr "Поменяй местами телефоны для левого и правого глаза, если 3D-изображение кажется вывернутым наизнанку."
 
 msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave."
-msgstr ""
+msgstr "Меняет сохраненные макеты, когда люди двигаются. Руки, поднятые в кадре другой трансляции, включают макет, в котором эта трансляция показана крупнее всего. Выбранный макет снова показывается, когда руки опускаются."
 
 msgid "Swaps position and size with the stream you pick."
-msgstr ""
+msgstr "Меняет местами положение и размер с выбранной трансляцией."
 
 msgid "Switch every automatic adjustment back on."
-msgstr ""
+msgstr "Включить все автоматические корректировки снова."
 
 msgid "Switch off"
 msgstr "Выключить"
 
 msgid "Switch off any of the automatic changes Telescope makes for a smoother stream."
-msgstr ""
+msgstr "Выключить любые автоматические изменения, которые Telescope вносит ради плавной трансляции."
 
 #, python-brace-format
 msgid "Switch off {plugin}?"
@@ -5859,7 +5866,7 @@ msgid "Switch on or off"
 msgstr "Включить или выключить"
 
 msgid "Switch on the Preview plugin to draw zones on the preview."
-msgstr ""
+msgstr "Включи плагин «Предпросмотр», чтобы рисовать зоны в предпросмотре."
 
 #, python-brace-format
 msgid "Switch on {plugin}?"
@@ -5878,7 +5885,7 @@ msgid "Switch to Heavy"
 msgstr "Переключить на Тяжелый"
 
 msgid "Switch to JPEG to use zoom. HEIC and Ultra HDR can't be cropped losslessly."
-msgstr ""
+msgstr "Переключись на JPEG, чтобы использовать зум. HEIC и Ultra HDR нельзя обрезать без потерь."
 
 msgid "Switch to Light"
 msgstr "Переключить на Легкий"
@@ -5907,19 +5914,19 @@ msgstr[1] "Переключатели возвращены в прежнее с�
 msgstr[2] "Переключатели возвращены в прежнее состояние. Еще {n} изменений все еще требуют перезапуска"
 
 msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr ""
+msgstr "Выключает контуры объектива и скелет и останавливает сглаживание."
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
-msgstr ""
+msgstr "Если выключить, пропадут список «Настраивается», настройки автоматических корректировок и баннер об отставании. Telescope по-прежнему снижает эффекты, частоту кадров и битрейт, как раньше."
 
 msgid "Switching needs a restart."
 msgstr "Для переключения требуется перезапуск."
 
 msgid "System"
-msgstr ""
+msgstr "Как в системе"
 
 msgid "T"
-msgstr ""
+msgstr "T"
 
 msgid "TCP"
 msgstr "TCP"
@@ -5928,7 +5935,7 @@ msgid "Tab"
 msgstr "Вкладка"
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
-msgstr ""
+msgstr "Делать серию снимков, когда что-то движется в нарисованных зонах. Подходит для животных и всего, что появляется, пока никто не смотрит."
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "Сделать фото на телефон с указанными ниже настройками."
@@ -5943,7 +5950,7 @@ msgid "Take photo"
 msgstr "Сделать фото"
 
 msgid "Take photos when something moves in the zones you draw on the preview."
-msgstr ""
+msgstr "Делать снимки, когда в нарисованных в предпросмотре зонах что-то движется."
 
 msgid "Take the empty room"
 msgstr "Снять пустую комнату"
@@ -5961,27 +5968,27 @@ msgid "Take the empty room, then step back in."
 msgstr "Сними пустую комнату, затем вернись в кадр."
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
-msgstr ""
+msgstr "Серия по фокусу делается между двумя ползунками: от самого дальнего фокуса слева до самого ближнего справа. Метка показывает, на чем телефон сфокусирован сейчас."
 
 msgid "Take this stream out of the picture."
-msgstr ""
+msgstr "Убрать эту трансляцию из картинки."
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
-msgstr ""
+msgstr "Берет самое яркое значение кадра каждые несколько секунд, и звезды рисуются линиями."
 
 msgid "Taking a picture"
-msgstr ""
+msgstr "Делаем снимок"
 
 #, python-brace-format
 msgid "Taking photo {n} of {total}"
-msgstr ""
+msgstr "Делаем снимок {n} из {total}"
 
 #, python-brace-format
 msgid "Taking the empty room in {n}…"
 msgstr "Снимок пустой комнаты через {n}…"
 
 msgid "Taking the photo"
-msgstr ""
+msgstr "Делаем снимок"
 
 #, python-brace-format
 msgid "Taking the photo in {seconds} s"
@@ -6119,7 +6126,7 @@ msgid "Telescope doesn't pass on this camera's microphone. To use it, choose it 
 msgstr "Telescope не передает звук с микрофона этой камеры. Чтобы использовать его, выбери этот микрофон в приложении, где используешь камеру."
 
 msgid "Telescope had to close"
-msgstr ""
+msgstr "Telescope пришлось закрыть"
 
 msgid "Telescope is already running"
 msgstr "Telescope уже запущен"
@@ -6131,7 +6138,7 @@ msgid "Telescope is evening out the two phones' brightness and colour, which tak
 msgstr "Telescope выравнивает яркость и цвет между двумя телефонами; это займет несколько секунд."
 
 msgid "Telescope is falling behind"
-msgstr ""
+msgstr "Telescope отстает"
 
 msgid "Telescope is still running"
 msgstr "Telescope продолжает работу"
@@ -6144,7 +6151,7 @@ msgstr "Telescope не запущен."
 
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
-msgstr ""
+msgstr "Версии Telescope на {phone} и на этом компьютере отличаются."
 
 #, python-brace-format
 msgid ""
@@ -6180,7 +6187,7 @@ msgid "Telescope was installed but its folder wasn't where expected. Open it fro
 msgstr "Telescope был установлен, но его папка оказалась не там, где ожидалось. Запусти его из меню «Пуск»."
 
 msgid "Telescope was installed for the whole system, so update it the way you installed it, such as through your package manager."
-msgstr ""
+msgstr "Telescope установлен для всей системы, поэтому обнови его так же, как ставил, например через менеджер пакетов."
 
 msgid ""
 "Telescope will install new versions of the plugins you switched on and switch them on too, without showing them to you first.\n"
@@ -6209,7 +6216,7 @@ msgid "Telescope's mic is live"
 msgstr "Микрофон Telescope включен"
 
 msgid "Telescope's own effects are using most of the computer."
-msgstr ""
+msgstr "Собственные эффекты Telescope загружают компьютер больше всего."
 
 msgid "Telescope: hidden"
 msgstr "Telescope: скрыт"
@@ -6281,7 +6288,7 @@ msgstr "Приложение Telescope на телефоне подписано 
 
 #, python-brace-format
 msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
-msgstr ""
+msgstr "Приложение Telescope на {phone} изменилось после сопряжения. Нажми «Добавить устройство», чтобы сопрячь его снова."
 
 #, python-brace-format
 msgid "The Telescope app on {phone} is newer than this one. Update Telescope on this computer."
@@ -6373,7 +6380,7 @@ msgid "The camera's mode doesn't allow that setting."
 msgstr "Режим камеры не позволяет использовать эту настройку."
 
 msgid "The camera's photo settings could not be restored. Check its ISO and shutter speed."
-msgstr ""
+msgstr "Не удалось вернуть настройки снимка камеры. Проверь её ISO и выдержку."
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
@@ -6397,16 +6404,16 @@ msgid "The colour that marks the sharp parts of the picture"
 msgstr "Цвет выделения резких областей картинки"
 
 msgid "The computer is low on memory."
-msgstr ""
+msgstr "На компьютере мало памяти."
 
 msgid "The computer is running on battery."
-msgstr ""
+msgstr "Компьютер работает от батареи."
 
 msgid "The computer is saving power"
-msgstr ""
+msgstr "Компьютер экономит энергию"
 
 msgid "The computer is too slow for the effects in use."
-msgstr ""
+msgstr "Компьютер слишком медленный для используемых эффектов."
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
@@ -6414,7 +6421,7 @@ msgstr "Для подключения выбрано «Только USB»: {why}
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
-msgstr ""
+msgstr "Соединение медленное: {n} fps"
 
 msgid "The decoder failed"
 msgstr "Сбой декодера"
@@ -6482,13 +6489,13 @@ msgid "The graphics card"
 msgstr "Видеокарта"
 
 msgid "The graphics card is busy"
-msgstr ""
+msgstr "Видеокарта занята"
 
 msgid "The graphics card was too slow"
-msgstr ""
+msgstr "Видеокарта работала слишком медленно"
 
 msgid "The height of the stream's box in pixels."
-msgstr ""
+msgstr "Высота рамки трансляции в пикселях."
 
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "Высококачественное вырезание не удалось загрузить на этом компьютере. Вместо него используется обычное."
@@ -6504,7 +6511,7 @@ msgid "The language of every text in the app"
 msgstr "Язык всех текстов в приложении"
 
 msgid "The last start of Telescope closed while it was looking for graphics cards. Telescope now draws on the processor and doesn't look again until it is updated."
-msgstr ""
+msgstr "Последний запуск Telescope закрылся, пока он искал видеокарты. Теперь Telescope рисует на процессоре и не будет искать снова, пока не обновится."
 
 #, python-brace-format
 msgid "The last start of Telescope closed while it was opening {card}. Telescope now uses another graphics card, or the processor if there is none left."
@@ -6540,7 +6547,7 @@ msgid "The phone couldn't take the photo."
 msgstr "Телефону не удалось сделать фото."
 
 msgid "The phone couldn't take the photos"
-msgstr ""
+msgstr "Телефон не смог сделать снимки"
 
 msgid "The phone didn't accept those photo settings."
 msgstr "Телефон не принял эти настройки фото."
@@ -6585,7 +6592,7 @@ msgstr ""
 
 #, python-brace-format
 msgid "The phone is hot: {n} fps"
-msgstr ""
+msgstr "Телефон перегревается: {n} fps"
 
 msgid "The phone is on 2.4 GHz Wi-Fi which is slower and often crowded. A 5 GHz network or a cable will help the most."
 msgstr "Телефон подключен к Wi-Fi 2,4 ГГц - эта сеть медленнее и часто перегружена. Сеть 5 ГГц или кабель помогут лучше всего."
@@ -6612,13 +6619,13 @@ msgid "The phone isn't ready for photos yet. Try again in a moment."
 msgstr "Телефон пока не готов к съемке фото. Попробуй еще раз через секунду."
 
 msgid "The phone lowers its frame rate when it gets hot to protect itself. There is no way to override that."
-msgstr ""
+msgstr "Чтобы защититься, телефон снижает частоту кадров при перегреве. Отключить это нельзя."
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "Телефон замеряет экспозицию по точке, выбранной вручную."
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
-msgstr ""
+msgstr "Телефону нужно отправлять H.264 в стандартных цветах. Выключи HEVC, HDR и Log в LensLink."
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -6629,7 +6636,7 @@ msgid "The phone rejected the request to start streaming ({error})."
 msgstr "Телефон отклонил запрос на запуск трансляции ({error})."
 
 msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."
-msgstr ""
+msgstr "Телефон отправляет наименьшую картинку, которая еще заполняет виртуальную камеру: её легче декодировать на этом компьютере. Размер растет до выбранного, когда ты приближаешь или используешь Автокадрирование. Снимок сохраняет размер, с которого начался."
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Телефон отправил данные, которые эта версия не может прочитать. Обнови оба приложения до одинаковой версии."
@@ -6685,26 +6692,26 @@ msgid "The photo arrived late. Saved {name}"
 msgstr "Фото получено с задержкой. Сохранено: {name}"
 
 msgid "The photo is too big to stack in the memory there is"
-msgstr ""
+msgstr "Снимок слишком большой, чтобы сложить его в доступной памяти"
 
 msgid "The photo was interrupted because the camera stopped."
 msgstr "Съемка фото прервалась, так как камера отключилась."
 
 msgid "The photo was interrupted."
-msgstr ""
+msgstr "Снимок прерван."
 
 msgid "The photo's settings aren't numbers."
-msgstr ""
+msgstr "Настройки снимка должны быть числами."
 
 msgid "The photos are saved but couldn't be merged."
-msgstr ""
+msgstr "Снимки сохранены, но совместить их не удалось."
 
 #, python-brace-format
 msgid "The photos arrived late. Saved {name} and {n} more"
 msgid_plural "The photos arrived late. Saved {name} and {n} more"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Снимки пришли с опозданием. Сохранено {name} и еще {n}"
+msgstr[1] "Снимки пришли с опозданием. Сохранено {name} и еще {n}"
+msgstr[2] "Снимки пришли с опозданием. Сохранено {name} и еще {n}"
 
 msgid "The picture already looks right and needs no changes."
 msgstr "Картинка уже выглядит правильно и не требует изменений."
@@ -6757,7 +6764,7 @@ msgid "The processor"
 msgstr "Процессор"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
-msgstr ""
+msgstr "Процессор какое-то время декодирует, потому что видеокарта работала слишком медленно. После этого видеокарта снова получит задачу."
 
 msgid "The result may drift with the camera set to auto."
 msgstr "Изображение может меняться, если на камере включен авторежим."
@@ -6775,7 +6782,7 @@ msgid "The script was closed on the phone. Send again to show it."
 msgstr "Текст был закрыт на телефоне. Отправь его снова, чтобы показать."
 
 msgid "The sender couldn't be started. It tries again with the next picture."
-msgstr ""
+msgstr "Не удалось запустить отправитель. Он попробует снова со следующей картинкой."
 
 msgid "The sender isn't running. Start it again to continue."
 msgstr "Источник не запущен. Запусти его снова, чтобы продолжить."
@@ -6784,10 +6791,10 @@ msgid "The sender isn't sharing a picture. Check that it's running and sending."
 msgstr "Источник не передает картинку. Убедись, что он запущен и ведет передачу."
 
 msgid "The sender stopped. It tries again with the next picture."
-msgstr ""
+msgstr "Отправитель остановился. Он попробует снова со следующей картинкой."
 
 msgid "The sharpest share of the frames that gets stacked."
-msgstr ""
+msgstr "Доля самых резких кадров, которые складываются."
 
 msgid "The sheet as the camera sees it"
 msgstr "Лист без обработки, как его видит камера"
@@ -6863,7 +6870,7 @@ msgstr "Виртуальная камера выключена"
 
 #, python-brace-format
 msgid "The virtual camera {device} is set to {format}, which Telescope can't write. Close the apps using it, or reload v4l2loopback without keep_format."
-msgstr ""
+msgstr "Виртуальная камера {device} настроена на {format}, а Telescope не может в неё писать. Закрой приложения, которые её используют, или перезагрузи v4l2loopback без параметра keep_format."
 
 msgid "The virtual microphone stopped taking audio."
 msgstr "Виртуальный микрофон перестал принимать звук."
@@ -6885,13 +6892,13 @@ msgid "The webhook returned: {error}"
 msgstr "Вебхук вернул: {error}"
 
 msgid "The width of the stream's box in pixels."
-msgstr ""
+msgstr "Ширина рамки трансляции в пикселях."
 
 msgid "Theme"
 msgstr "Тема"
 
 msgid "Theme, colours, sizes, motion and language."
-msgstr ""
+msgstr "Тема, цвета, размеры, анимация и язык."
 
 msgid "There are none to remove"
 msgstr "Нечего удалять"
@@ -6955,17 +6962,17 @@ msgid "This app needs an update"
 msgstr "Нужно обновить это приложение"
 
 msgid "This camera can't set the ISO."
-msgstr ""
+msgstr "Эта камера не может задать ISO."
 
 msgid "This camera can't set the focus for a photo."
-msgstr ""
+msgstr "Эта камера не может задать фокус для снимка."
 
 msgid "This camera can't set the shutter speed."
-msgstr ""
+msgstr "Эта камера не может задать выдержку."
 
 #, python-brace-format
 msgid "This camera can't set {what} for one photo."
-msgstr ""
+msgstr "Эта камера не может задать {what} для одного снимка."
 
 msgid "This camera can't take that kind of photo."
 msgstr "Эта камера не может делать такие фотографии."
@@ -6978,7 +6985,7 @@ msgid "This can take a minute while Windows runs a security scan."
 msgstr "Это может занять минуту, пока Windows выполняет проверку безопасности."
 
 msgid "This choice has no effect on Intel graphics."
-msgstr ""
+msgstr "Этот выбор не влияет на графику Intel."
 
 msgid "This computer"
 msgstr "Этот компьютер"
@@ -6987,17 +6994,17 @@ msgid "This computer couldn't set up the video connection."
 msgstr "Этот компьютер не смог установить видеосоединение."
 
 msgid "This computer has no network"
-msgstr ""
+msgstr "У этого компьютера нет сети"
 
 msgid "This computer isn't connected to a network."
-msgstr ""
+msgstr "Этот компьютер не подключен к сети."
 
 #, python-brace-format
 msgid "This computer isn't connected to a network. Connect it to the same network as {phone}, or plug the phone in with a USB cable."
-msgstr ""
+msgstr "Этот компьютер не подключен к сети. Подключи его к той же сети, что и {phone}, или соедини телефон по USB-кабелю."
 
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
-msgstr ""
+msgstr "Этот компьютер не подключен к сети. Переподключи его или соедини телефон по USB-кабелю."
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Этот компьютер сейчас не в сети. Выполни сопряжение по USB."
@@ -7040,16 +7047,16 @@ msgid "This lens can't meter on a point."
 msgstr "Этот объектив не поддерживает точечный замер."
 
 msgid "This lens can't set or hold exposure."
-msgstr ""
+msgstr "Этот объектив не может задать или зафиксировать экспозицию."
 
 msgid "This lens can't set or hold focus."
-msgstr ""
+msgstr "Этот объектив не может задать или зафиксировать фокус."
 
 msgid "This lens can't set or hold white balance."
-msgstr ""
+msgstr "Этот объектив не может задать или зафиксировать баланс белого."
 
 msgid "This lens has no Night mode to offer"
-msgstr ""
+msgstr "У этого объектива нет ночного режима"
 
 msgid "This lens has no flash to use as a torch"
 msgstr "У этого объектива нет вспышки для использования в качестве фонарика"
@@ -7058,10 +7065,10 @@ msgid "This lens has no optical stabilisation"
 msgstr "У этого объектива нет оптической стабилизации"
 
 msgid "This lens takes one photo at a time"
-msgstr ""
+msgstr "Этот объектив делает по одному снимку за раз"
 
 msgid "This mode sets its own exposure"
-msgstr ""
+msgstr "Этот режим задает экспозицию сам"
 
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
@@ -7072,14 +7079,14 @@ msgid "This one-time download (about {mb} MB) is shared by every plugin that fin
 msgstr "Этот разовый пакет (около {mb} МБ) используется всеми плагинами, находящими людей на картинке."
 
 msgid "This phone can't set the ISO."
-msgstr ""
+msgstr "Этот телефон не может задать ISO."
 
 msgid "This phone can't set the shutter speed."
-msgstr ""
+msgstr "Этот телефон не может задать выдержку."
 
 #, python-brace-format
 msgid "This phone can't set {what} for one photo."
-msgstr ""
+msgstr "Этот телефон не может задать {what} для одного снимка."
 
 msgid "This phone can't take photos from Telescope yet. Update the app on the phone."
 msgstr "Этот телефон пока не умеет делать фото из Telescope. Обнови приложение на телефоне."
@@ -7103,7 +7110,7 @@ msgid "This phone's camera can't take that photo."
 msgstr "Камера этого телефона не может сделать такое фото."
 
 msgid "This picture can't be shared."
-msgstr ""
+msgstr "Эту картинку нельзя передать."
 
 msgid "This plugin can't be switched off. Telescope needs it to work."
 msgstr "Этот плагин нельзя выключить. Он необходим для работы Telescope."
@@ -7152,10 +7159,10 @@ msgid "Tilt"
 msgstr "Наклон"
 
 msgid "Time between frames"
-msgstr ""
+msgstr "Интервал между кадрами"
 
 msgid "Time between photos"
-msgstr ""
+msgstr "Интервал между снимками"
 
 msgid "Timed out"
 msgstr "Тайм-аут"
@@ -7192,10 +7199,10 @@ msgid "Tools"
 msgstr "Инструменты"
 
 msgid "Tooltip delay"
-msgstr ""
+msgstr "Задержка подсказки"
 
 msgid "Top"
-msgstr ""
+msgstr "Сверху"
 
 msgid "Top left"
 msgstr "Вверху слева"
@@ -7207,7 +7214,7 @@ msgid "Torch"
 msgstr "Фонарик"
 
 msgid "Trade places with"
-msgstr ""
+msgstr "Поменять местами с"
 
 msgid "Trails"
 msgstr "Шлейфы"
@@ -7216,14 +7223,14 @@ msgid "Transforms"
 msgstr "Трансформация"
 
 msgid "Transition"
-msgstr ""
+msgstr "Переход"
 
 msgid "Transparent background"
-msgstr ""
+msgstr "Прозрачный фон"
 
 #, python-brace-format
 msgid "Triggers: {triggers}, photos: {photos}, last at {time}"
-msgstr ""
+msgstr "Срабатываний: {triggers}, снимков: {photos}, последнее в {time}"
 
 msgid "Troubleshooting"
 msgstr "Устранение неполадок"
@@ -7247,7 +7254,7 @@ msgid "Try lower quality."
 msgstr "Попробуй снизить качество."
 
 msgid "Tungsten"
-msgstr ""
+msgstr "Лампа накаливания"
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "Выключи все фильтры, чтобы увидеть картинку без них."
@@ -7268,7 +7275,7 @@ msgid "Turn the grade off to see the camera's original colours."
 msgstr "Отключи цветокоррекцию, чтобы увидеть исходные цвета камеры."
 
 msgid "Turn the left eye's picture to line it up with the right."
-msgstr ""
+msgstr "Поверни картинку левого глаза, чтобы выровнять её с правой."
 
 msgid "Turn the phone's camera back on."
 msgstr "Включить камеру телефона обратно."
@@ -7277,19 +7284,19 @@ msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Выключить камеру телефона и продолжить транслировать его микрофон."
 
 msgid "Turn the picture over when the phone is turned upside down."
-msgstr ""
+msgstr "Переворачивать картинку, когда телефон перевернут вверх ногами."
 
 msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
-msgstr ""
+msgstr "Поворачивать картинку вслед за телефоном, включая повороты на четверть. При этом картинка меняет форму."
 
 msgid "Turn the right eye's picture to line it up with the left."
-msgstr ""
+msgstr "Поверни картинку правого глаза, чтобы выровнять её с левой."
 
 msgid "Turn the tools off and set the guides and scope back to default."
 msgstr "Выключить инструменты и сбросить направляющие и осциллограф до значений по умолчанию."
 
 msgid "Turn this off"
-msgstr ""
+msgstr "Выключить"
 
 msgid "Turn two phones into one 3D picture, side by side for a headset or red and cyan for glasses."
 msgstr "Объединяй два телефона в одну 3D-картинку: режим «Рядом» для шлема или «Красно-голубой» для очков."
@@ -7298,14 +7305,14 @@ msgid "Turn two running streams into one 3D picture."
 msgstr "Объединять две запущенные трансляции в одно 3D-изображение."
 
 msgid "Turning it off will help."
-msgstr ""
+msgstr "Выключение поможет."
 
 msgid "Turning off an effect or lowering the frame rate will help."
-msgstr ""
+msgstr "Выключение эффекта или снижение частоты кадров поможет."
 
 #, python-brace-format
 msgid "Turning off {name} will help the most."
-msgstr ""
+msgstr "Больше всего поможет выключение {name}."
 
 msgid "Turning the phone's camera on…"
 msgstr "Включение камеры телефона…"
@@ -7398,7 +7405,7 @@ msgid "Unloading..."
 msgstr "Выгрузка..."
 
 msgid "Unlocked"
-msgstr ""
+msgstr "Разблокировано"
 
 msgid "Unmute"
 msgstr "Включить звук"
@@ -7438,7 +7445,7 @@ msgstr "Обновление готово"
 
 #, python-brace-format
 msgid "Update the Telescope app on {phone} to connect"
-msgstr ""
+msgstr "Обнови приложение Telescope на {phone}, чтобы подключиться"
 
 msgid "Update the phone app"
 msgstr "Обнови приложение на телефоне"
@@ -7469,7 +7476,7 @@ msgid "Updating also installs it for your user with a Start menu entry and remov
 msgstr "Обновление также установит программу для текущего пользователя с добавлением в меню «Пуск» и удалит эту распакованную копию. Настройки и сопряженные телефоны сохранятся."
 
 msgid "Updating needs admin permission because Telescope is installed for all users."
-msgstr ""
+msgstr "Для обновления нужны права администратора: Telescope установлен для всех пользователей."
 
 msgid "Updating the phone app over USB…"
 msgstr "Обновление приложения на телефоне по USB…"
@@ -7484,7 +7491,7 @@ msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "Использовать USB, Wi-Fi или доверить выбор Telescope."
 
 msgid "Use a fixed bitrate"
-msgstr ""
+msgstr "Использовать фиксированный битрейт"
 
 msgid "Use default"
 msgstr "По умолчанию"
@@ -7493,13 +7500,13 @@ msgid "Use extra noise reduction and sharpening on the photo only, not the video
 msgstr "Применять усиленное шумоподавление и резкость только к фото, не к видео. Съемка фото займет чуть больше времени."
 
 msgid "Use full colours with brighter text and lines."
-msgstr ""
+msgstr "Использовать полные цвета с более яркими текстом и линиями."
 
 msgid "Use full quality"
-msgstr ""
+msgstr "Полное качество"
 
 msgid "Use graphics card"
-msgstr ""
+msgstr "Использовать видеокарту"
 
 msgid "Use green, blue or a colour picked from the preview as the screen colour."
 msgstr "Использовать как цвет фона зеленый, синий или цвет, выбранный на предпросмотре."
@@ -7521,13 +7528,13 @@ msgid "Use the browser's microphone on this computer while streaming. Apps list 
 msgstr "Использовать микрофон браузера на этом компьютере во время трансляции. В приложениях он называется «{name}»."
 
 msgid "Use the camera's own ISO."
-msgstr ""
+msgstr "Использовать ISO камеры."
 
 msgid "Use the camera's own shutter speed."
-msgstr ""
+msgstr "Использовать выдержку камеры."
 
 msgid "Use the phone maker's Night mode for the photos."
-msgstr ""
+msgstr "Использовать ночной режим производителя телефона для снимков."
 
 #, python-brace-format
 msgid "Use the phone's microphone on this computer while streaming. Apps list it as “{name}”."
@@ -7537,22 +7544,22 @@ msgid "Use the phone's microphone on this computer."
 msgstr "Использовать микрофон телефона на этом компьютере."
 
 msgid "Use the size I picked"
-msgstr ""
+msgstr "Использовать выбранный размер"
 
 msgid "Use zoom"
-msgstr ""
+msgstr "Использовать зум"
 
 #, python-brace-format
 msgid "Using {card}"
-msgstr ""
+msgstr "Используется {card}"
 
 #, python-brace-format
 msgid "Using {card} with DirectX 12"
-msgstr ""
+msgstr "Используется {card} с DirectX 12"
 
 #, python-brace-format
 msgid "Using {card} with Vulkan"
-msgstr ""
+msgstr "Используется {card} с Vulkan"
 
 msgid "VB-Audio Virtual Cable required. It's a free virtual audio cable by VB-Audio."
 msgstr "Требуется VB-Audio Virtual Cable. Это бесплатный виртуальный аудиокабель от VB-Audio."
@@ -7603,10 +7610,10 @@ msgid "Video"
 msgstr "Видео"
 
 msgid "Video paused while exposing"
-msgstr ""
+msgstr "Видео на паузе на время экспозиции"
 
 msgid "Video will come back when done."
-msgstr ""
+msgstr "Видео вернется, когда всё будет готово."
 
 msgid "Vignette"
 msgstr "Виньетка"
@@ -7625,19 +7632,19 @@ msgid "Virtual camera is set up differently"
 msgstr "Виртуальная камера настроена иначе"
 
 msgid "Virtual camera problem"
-msgstr ""
+msgstr "Проблема с виртуальной камерой"
 
 msgid "Vision download required"
 msgstr "Требуется скачать Vision"
 
 msgid "Vulkan first"
-msgstr ""
+msgstr "Сначала Vulkan"
 
 msgid "Vulkan first is the default and how Telescope drew before. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
-msgstr ""
+msgstr "«Сначала Vulkan» стоит по умолчанию и работает так, как Telescope рисовал раньше. «Сначала DirectX 12» позволяет видеокарте передавать картинки эффектам без копирования через память. Это может снизить нагрузку на процессор при эффектах и увеличить расход памяти, в зависимости от карты. Изменение применится после перезапуска."
 
 msgid "W"
-msgstr ""
+msgstr "W"
 
 #. keep these short, they sit in the slider's narrow readout column
 msgid "Waist"
@@ -7659,7 +7666,7 @@ msgid "Waiting for a browser"
 msgstr "Ожидание браузера"
 
 msgid "Waiting for a phone that can take photos"
-msgstr ""
+msgstr "Ожидание телефона, который умеет делать снимки"
 
 msgid "Waiting for camera"
 msgstr "Ожидание камеры"
@@ -7671,13 +7678,13 @@ msgid "Waiting for the first frame…"
 msgstr "Ожидание первого кадра…"
 
 msgid "Waiting for the first picture from the phone"
-msgstr ""
+msgstr "Ожидание первого кадра с телефона"
 
 msgid "Waiting for the graphics card"
 msgstr "Ожидание видеокарты"
 
 msgid "Waiting for the next photo"
-msgstr ""
+msgstr "Ожидание следующего снимка"
 
 msgid "Waiting for the phone"
 msgstr "Ожидание телефона"
@@ -7687,7 +7694,7 @@ msgid "Waiting for the phone's camera... ({seconds}s)"
 msgstr "Ожидание камеры телефона... ({seconds} с)"
 
 msgid "Waiting for the picture"
-msgstr ""
+msgstr "Ожидание картинки"
 
 #, python-brace-format
 msgid "Waiting for {source}"
@@ -7697,13 +7704,13 @@ msgid "Warm"
 msgstr "Теплый"
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
-msgstr ""
+msgstr "Смотри 3D-картинку в браузере гарнитуры в той же сети Wi-Fi."
 
 msgid "Watch the phone's battery and temperature and get a warning when they get too low or too high."
 msgstr "Следи за зарядом аккумулятора и температурой телефона и получай предупреждение, если они станут слишком низкими или высокими."
 
 msgid "Watch the zones and take photos when something moves in them."
-msgstr ""
+msgstr "Следить за зонами и делать снимки, когда в них что-то движется."
 
 #, python-brace-format
 msgid "Watched stats for {n} s"
@@ -7744,7 +7751,7 @@ msgstr "Как его видят твои телефоны"
 
 #, python-brace-format
 msgid "What {name} adds to every frame"
-msgstr ""
+msgstr "Что {name} добавляет к каждому кадру"
 
 msgid "What's new"
 msgstr "Что нового"
@@ -7774,7 +7781,7 @@ msgid "Where the cards sit in the window."
 msgstr "Расположение карточек в окне."
 
 msgid "Where the photos go. Click to open the folder."
-msgstr ""
+msgstr "Куда попадают снимки. Нажми, чтобы открыть папку."
 
 msgid "Where your desktop lets you change the keys of global shortcuts."
 msgstr "Настройки графического окружения, где можно изменить глобальные горячие клавиши."
@@ -7789,10 +7796,10 @@ msgid "Which device to stream from"
 msgstr "С какого устройства вести трансляцию"
 
 msgid "Which graphics API is tried first"
-msgstr ""
+msgstr "Какой графический API пробуется первым"
 
 msgid "Which graphics card Telescope uses"
-msgstr ""
+msgstr "Какую видеокарту использует Telescope"
 
 msgid "Which of this computer's addresses the code points to."
 msgstr "На какой из адресов этого компьютера указывает код."
@@ -7813,7 +7820,7 @@ msgid "While Telescope is in the background"
 msgstr "Когда Telescope находится в фоновом режиме"
 
 msgid "While effects are lighter, let Auto framing find your face rather than your body. That costs a fraction as much and only happens at Head or Chest with Show hands off."
-msgstr ""
+msgstr "Когда эффекты легче, пусть Автокадрирование ищет лицо, а не тело. Это стоит намного меньше и работает только для «Голова» или «По грудь» при выключенном «Показывать руки»."
 
 msgid "White"
 msgstr "Белый"
@@ -7850,13 +7857,13 @@ msgid "Windows can't use this key everywhere"
 msgstr "Windows не может использовать эту клавишу везде"
 
 msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
-msgstr ""
+msgstr "Windows не смогла запустить установщик от администратора. Ничего не изменилось. Открой страницу загрузки, чтобы обновить вручную, или попробуй снова."
 
 msgid "Windows didn't get permission to install VB-Cable."
 msgstr "Windows не получила разрешение на установку VB-Cable."
 
 msgid "Windows didn't get permission to update Telescope. Nothing changed. Open the download page to update it yourself, or try again."
-msgstr ""
+msgstr "Windows не дала разрешения на обновление Telescope. Ничего не изменилось. Открой страницу загрузки, чтобы обновить вручную, или попробуй снова."
 
 msgid "Windows or your security software is blocking Telescope from the webcam. Allow it there, then start the webcam again."
 msgstr "Windows или антивирус блокирует доступ Telescope к веб-камере. Разреши доступ там и запусти веб-камеру снова."
@@ -7865,7 +7872,7 @@ msgid "Windows refused to register the driver (regsvr32 failed)"
 msgstr "Windows отказалась зарегистрировать драйвер (ошибка regsvr32)"
 
 msgid "Wipe"
-msgstr ""
+msgstr "Смахивание"
 
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "Если плагин «Экран ожидания» выключен в Плагинах, вместо этого размывается вся картинка."
@@ -7874,7 +7881,7 @@ msgid "Without Spout capture the senders aren't in the device picker and the Spo
 msgstr "Без захвата Spout отправителей не будет в списке устройств, а карточка «Захват Spout» тоже исчезнет."
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
-msgstr ""
+msgstr "Без плагина «Отправка Spout» пропадет карточка «Отправка Spout», и картинка ни с кем не будет передаваться."
 
 msgid "Without it there's no Filters card and the picture isn't sharpened, cleaned up or finished."
 msgstr "Без него не будет карточки «Фильтры», а картинка останется без резкости, шумоподавления и финальной обработки."
@@ -7931,7 +7938,7 @@ msgid "Without the Photos plugin there's no Photos card and no Take photo shortc
 msgstr "Без плагина «Фото» не будет карточки «Фото» и горячей клавиши «Сделать фото»."
 
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
-msgstr ""
+msgstr "Без плагина «Фотоловушка» нет карточки «Фотоловушка», и движение никто не отслеживает."
 
 msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
 msgstr "Без плагина «Пресеты» кнопки «Пресеты» не будет в заголовке (сохраненные пресеты не удаляются)."
@@ -7952,7 +7959,7 @@ msgid "Without the Several cameras in one picture plugin there's no One picture 
 msgstr "Без плагина «Несколько камер в одной картинке» не будет карточки «Одна картинка», и каждая трансляция идет только на свою камеру."
 
 msgid "Without the Stargazer plugin there's no Stargazer card and no frames are stacked."
-msgstr ""
+msgstr "Без плагина «Звездочет» нет карточки «Звездочет», и кадры не складываются."
 
 msgid "Without the Stats plugin there's no Stats card. The stream is not affected."
 msgstr "Без плагина «Статистика» карточки «Статистика» не будет. На трансляцию это не влияет."
@@ -7992,10 +7999,10 @@ msgid "Wrote {first} and {second}"
 msgstr "Записано: {first} и {second}"
 
 msgid "X"
-msgstr ""
+msgstr "X"
 
 msgid "Y"
-msgstr ""
+msgstr "Y"
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "Желтый: лимитер удерживает пики. Красный: звук перегружен."
@@ -8066,7 +8073,7 @@ msgid "Zippy"
 msgstr "Молния"
 
 msgid "Zones"
-msgstr ""
+msgstr "Зоны"
 
 msgid "Zoom"
 msgstr "Масштаб"
@@ -8152,7 +8159,7 @@ msgstr "аудио звук голос ввод громкость audio sound v
 
 msgctxt "search"
 msgid "auto framing face head body tracking power saving lighter effects processor battery"
-msgstr ""
+msgstr "автокадрирование лицо голова тело отслеживание энергосбережение легкие эффекты процессор батарея auto framing face head body tracking power saving lighter effects processor battery"
 
 msgctxt "search"
 msgid "auto start stop camera app opens discord obs zoom meet teams phone device ready idle hands free"
@@ -8160,7 +8167,7 @@ msgstr "авто старт стоп запуск остановка камер�
 
 msgctxt "search"
 msgid "automatic adjustments adjusting lag stutter choppy falling behind slow computer old pc frames late step down lighter effects power saving dynamic bitrate frame rate stream size resolution 4k"
-msgstr ""
+msgstr "автоматические корректировки настройка задержка лаги рывки дергается отстает медленный компьютер старый пк кадры опаздывают понизить легкие эффекты энергосбережение динамический битрейт частота кадров размер трансляции разрешение 4k automatic adjustments adjusting lag stutter choppy falling behind slow computer old pc frames late step down lighter effects power saving dynamic bitrate frame rate stream size resolution 4k"
 
 msgctxt "search"
 msgid "automatic updates auto check every day background"
@@ -8184,7 +8191,7 @@ msgstr "батарея аккумулятор энергия процессор 
 
 msgctxt "search"
 msgid "battery saver power saver profile mode laptop effects power saving"
-msgstr ""
+msgstr "батарея режим энергосбережения экономия батареи профиль ноутбук эффекты энергосбережение battery saver power saver profile mode laptop effects power saving"
 
 msgid "blue"
 msgstr "синий"
@@ -8216,7 +8223,7 @@ msgstr "цвет тема оформление однотонный монохр
 
 msgctxt "search"
 msgid "contrast accessibility vision bright text lines outline colours"
-msgstr ""
+msgstr "контраст контрастность доступность зрение яркий текст линии контуры цвета contrast accessibility vision bright text lines outline colours"
 
 msgid "contrast and blacks"
 msgstr "контраст и черные тона"
@@ -8227,7 +8234,7 @@ msgstr "скопировать диагностику сведения инфо 
 
 msgctxt "search"
 msgid "corners round rounded sharp square radius shape"
-msgstr ""
+msgstr "углы скругление скругленные острые квадратные радиус форма corners round rounded sharp square radius shape"
 
 msgctxt "search"
 msgid "crop framing"
@@ -8250,18 +8257,18 @@ msgstr "задержка таймаут простой секунды минут
 
 msgctxt "search"
 msgid "density compact comfortable spacing padding room tight cramped"
-msgstr ""
+msgstr "плотность компактный просторный отступы интервал места тесно тесный density compact comfortable spacing padding room tight cramped"
 
 msgctxt "search"
 msgid "directx dx12 vulkan graphics api priority processor cpu memory ram usage laptop windows"
-msgstr ""
+msgstr "directx dx12 vulkan видеокарта графический API приоритет процессор память озу ноутбук windows graphics api priority processor cpu memory ram usage laptop"
 
 msgid "down"
 msgstr "вниз"
 
 msgctxt "search"
 msgid "dynamic bitrate frame rate fps connection wifi slow lower"
-msgstr ""
+msgstr "динамический битрейт частота кадров fps соединение wi-fi медленное снизить dynamic bitrate frame rate fps connection wifi slow lower"
 
 msgctxt "search"
 msgid "edge"
@@ -8269,7 +8276,7 @@ msgstr "резкость края контуры edge"
 
 msgctxt "search"
 msgid "effects step down quality lag late frames background auto framing"
-msgstr ""
+msgstr "эффекты снизить качество задержка отстают кадры фон автокадрирование effects step down quality lag late frames background auto framing"
 
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
@@ -8277,7 +8284,7 @@ msgstr "фокус пикинг зебра ложные цвета скопы м
 
 #, python-brace-format
 msgid "focus {distance}"
-msgstr ""
+msgstr "фокус {distance}"
 
 #, python-brace-format
 msgid "frames waited {n} for the card"
@@ -8311,11 +8318,11 @@ msgstr "глобальные системные горячие клавиши ф
 
 msgctxt "search"
 msgid "gpu graphics card busy game balance processor cpu move effects"
-msgstr ""
+msgstr "gpu видеокарта занята игра баланс процессор перенос эффектов gpu graphics card busy game balance processor cpu move effects"
 
 msgctxt "search"
 msgid "gpu graphics card nvidia amd intel integrated discrete laptop hybrid switch choose select"
-msgstr ""
+msgstr "gpu видеокарта nvidia amd intel встроенная дискретная ноутбук гибрид переключить выбрать gpu graphics card nvidia amd intel integrated discrete laptop hybrid switch choose select"
 
 msgid "green"
 msgstr "зеленый"
@@ -8424,7 +8431,7 @@ msgstr "ошибка modprobe"
 
 msgctxt "search"
 msgid "motion animation animations reduce reduced off movement transitions"
-msgstr ""
+msgstr "движение анимация анимации уменьшить сокращенные выключить переходы motion animation animations reduce reduced off movement transitions"
 
 msgctxt "search"
 msgid "multiple second cameras add camera several streams remove virtual cameras"
@@ -8446,7 +8453,7 @@ msgid "no picture picked"
 msgstr "картинка не выбрана"
 
 msgid "noise reduction"
-msgstr ""
+msgstr "шумоподавление"
 
 msgid "not streaming"
 msgstr "нет трансляции"
@@ -8566,7 +8573,7 @@ msgid "seconds"
 msgstr "секунды"
 
 msgid "sharpening"
-msgstr ""
+msgstr "резкость"
 
 msgid "sky blue"
 msgstr "голубой"
@@ -8588,7 +8595,7 @@ msgstr "стабильный стабильная nightly бета релиз к
 
 msgctxt "search"
 msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
-msgstr ""
+msgstr "размер трансляции разрешение 4k 1080p 720p меньше ниже декодирование медленно кадры опаздывают stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
 
 msgctxt "search"
 msgid "stretch squish aspect tall"
@@ -8604,10 +8611,10 @@ msgstr "планшет телефон экран страница ссылка q
 
 msgctxt "search"
 msgid "text size font bigger smaller large small zoom readable"
-msgstr ""
+msgstr "размер текста шрифт больше меньше крупный мелкий зум читаемость text size font bigger smaller large small zoom readable"
 
 msgid "the ISO"
-msgstr ""
+msgstr "ISO"
 
 msgid "the card was clear for a while"
 msgstr "видеокарта какое-то время была свободна"
@@ -8616,7 +8623,7 @@ msgid "the device"
 msgstr "устройство"
 
 msgid "the focus"
-msgstr ""
+msgstr "фокус"
 
 msgid "the main camera"
 msgstr "основная камера"
@@ -8628,10 +8635,10 @@ msgid "the phone plugged in over USB is a different one"
 msgstr "по USB подключен другой телефон"
 
 msgid "the processor was late too and not much quicker than the card"
-msgstr ""
+msgstr "процессор тоже отставал и был не намного быстрее видеокарты"
 
 msgid "the shutter speed"
-msgstr ""
+msgstr "выдержку"
 
 msgid "the telephoto"
 msgstr "телеобъектив"
@@ -8647,11 +8654,11 @@ msgstr "на {output}"
 
 msgctxt "search"
 msgid "tooltip tooltips delay wait hint hover instant"
-msgstr ""
+msgstr "подсказка подсказки задержка ожидание совет наведение мгновенно tooltip tooltips delay wait hint hover instant"
 
 msgctxt "search"
 msgid "tooltip tooltips instant next quick hover hint"
-msgstr ""
+msgstr "подсказка подсказки мгновенно следующая быстро наведение совет tooltip tooltips instant next quick hover hint"
 
 msgid "towards"
 msgstr "в сторону оттенка"
@@ -8761,7 +8768,7 @@ msgstr "{error}. Можно снова попробовать Легкий в к
 
 #, python-brace-format
 msgid "{far}-{near}"
-msgstr ""
+msgstr "{far}-{near}"
 
 #, python-brace-format
 msgid "{file} failed checksum verification (got {digest}...) - not registering"
@@ -8856,7 +8863,7 @@ msgstr "{mode}, без привязки"
 
 #, python-brace-format
 msgid "{m} min {s} s left"
-msgstr ""
+msgstr "осталось {m} мин {s} с"
 
 #, python-brace-format
 msgid "{name} can be {options}, not {value}."
@@ -8872,15 +8879,15 @@ msgstr "Значение {name} должно быть числом, а не {val
 
 #, python-brace-format
 msgid "{name} is keeping the graphics card busy."
-msgstr ""
+msgstr "{name} загружает видеокарту."
 
 #, python-brace-format
 msgid "{name} is using most of the processor."
-msgstr ""
+msgstr "{name} загружает процессор сильнее всего."
 
 #, python-brace-format
 msgid "{name} is using the graphics card"
-msgstr ""
+msgstr "{name} использует видеокарту"
 
 #, python-brace-format
 msgid "{name} isn't plugged in"
@@ -8904,7 +8911,7 @@ msgstr "{name} → {value}"
 
 #, python-brace-format
 msgid "{name} {ms} ms"
-msgstr ""
+msgstr "{name} {ms} мс"
 
 #, python-brace-format
 msgid "{n} EV"
@@ -8932,7 +8939,7 @@ msgstr "{n} fps"
 
 #, python-brace-format
 msgid "{n} frames"
-msgstr ""
+msgstr "Кадров: {n}"
 
 #, python-brace-format
 msgid "{n} in all"
@@ -8949,16 +8956,16 @@ msgstr "{n} мс"
 #, python-brace-format
 msgid "{n} photo"
 msgid_plural "{n} photos"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} снимок"
+msgstr[1] "{n} снимка"
+msgstr[2] "{n} снимков"
 
 #, python-brace-format
 msgid "{n} plugin stopped working"
 msgid_plural "{n} plugins stopped working"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} плагин перестал работать"
+msgstr[1] "{n} плагина перестали работать"
+msgstr[2] "{n} плагинов перестали работать"
 
 #, python-brace-format
 msgid "{n} s"
@@ -9040,16 +9047,16 @@ msgstr[2] "Плагины {plugins} выключены"
 #, python-brace-format
 msgid "{plugins} needs it and won't start without it."
 msgid_plural "{plugins} need it and won't start without it."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{plugins} нужен и не запустится без него."
+msgstr[1] "{plugins} нужны и не запустятся без них."
+msgstr[2] "{plugins} нужны и не запустятся без них."
 
 #, python-brace-format
 msgid "{plugins} stopped working"
 msgid_plural "{plugins} stopped working"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{plugins} перестал работать"
+msgstr[1] "{plugins} перестали работать"
+msgstr[2] "{plugins} перестали работать"
 
 #, python-brace-format
 msgid "{plugin} is installed but switched off. To use it, switch it on and restart Telescope."
@@ -9093,7 +9100,7 @@ msgstr "{source}, сопряжение не требуется"
 
 #, python-brace-format
 msgid "{s} s left"
-msgstr ""
+msgstr "осталось {s} с"
 
 #, python-brace-format
 msgid "{temp} °C"
@@ -9112,7 +9119,7 @@ msgid "{wheel} colour"
 msgstr "Цвет: {wheel}"
 
 msgid "∞"
-msgstr ""
+msgstr "∞"
 
 #~ msgid "3 photos, 1 EV apart"
 #~ msgstr "3 фото с шагом 1 EV"

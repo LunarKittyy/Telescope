@@ -558,6 +558,8 @@ pub struct ViewStatus {
     pub zoom_auto: bool,
     /// Lens stops in family zoom space for the slider's marks and scroll detents.
     pub zoom_stops: Vec<f64>,
+    /// The lens was flipped on the phone itself, so its framing is the phone's to keep.
+    pub from_phone: bool,
 }
 
 impl Default for ViewStatus {
@@ -572,6 +574,7 @@ impl Default for ViewStatus {
             zoom_min: 1.0,
             zoom_auto: false,
             zoom_stops: Vec::new(),
+            from_phone: false,
         }
     }
 }
