@@ -5,6 +5,7 @@ import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
 import android.opengl.EGLDisplay
+import android.opengl.EGLExt
 import android.opengl.EGLSurface
 import android.opengl.GLES11Ext
 import android.opengl.GLES20
@@ -60,6 +61,8 @@ class PreviewPass(
     private var raw: Pair<Program, Program?>? = null  // plain and full again, converting raw YUV themselves
     private var conversion: YuvConversion? = null  // for the latched buffer, by its own dataspace
     private var dataSpace: Int? = null
+    private var rawRefused = false  // raw sampling failed on the frame being drawn
+    private var pbuffer: EGLSurface? = null  // what the shaders are built against, before the preview is touched
     private var textureId = 0
     private val matrix = FloatArray(16)
     private val motion = PreviewMotion()
@@ -116,6 +119,7 @@ class PreviewPass(
         check(EGL14.eglInitialize(display, version, 0, version, 1)) { "eglInitialize" }
         // 3 only where the pass may convert raw YUV itself (see previewConversion); if anything fails there, all of it again in 2
         if (Build.VERSION.SDK_INT < 33) setUpGl(2) else try { setUpGl(3) } catch (e: Throwable) {
+            if (released) throw e
             tearDownGl()
             setUpGl(2)
         }
@@ -139,7 +143,8 @@ class PreviewPass(
     private fun setUpGl(client: Int) {
         val attribs = intArrayOf(
             EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8,
-            EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_NONE,
+            EGL14.EGL_RENDERABLE_TYPE, if (client > 2) EGLExt.EGL_OPENGL_ES3_BIT_KHR else EGL14.EGL_OPENGL_ES2_BIT,
+            EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT, EGL14.EGL_NONE,
         )
         val configs = arrayOfNulls<EGLConfig>(1)
         val count = IntArray(1)
@@ -147,11 +152,10 @@ class PreviewPass(
         context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT,
             intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, client, EGL14.EGL_NONE), 0)
         check(context != EGL14.EGL_NO_CONTEXT) { "eglCreateContext" }
-        eglSurface = EGL14.eglCreateWindowSurface(display, configs[0], outputSurface, intArrayOf(EGL14.EGL_NONE), 0)
-        check(eglSurface != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface" }
-        check(EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)) { "eglMakeCurrent" }
-        // A swap that waits for the screen could hold back the camera's buffers: this one never blocks, the oldest frame is dropped
-        EGL14.eglSwapInterval(display, 0)
+        val offscreen = EGL14.eglCreatePbufferSurface(display, configs[0],
+            intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
+        pbuffer = offscreen
+        check(EGL14.eglMakeCurrent(display, offscreen, offscreen, context)) { "eglMakeCurrent" }
 
         // The plain program is the one that must work; the shader with the edge maths is only lost for peaking and zebras
         plain = Program(link(ES2_VERTEX + VERTEX, ES2_FRAGMENT + PLAIN))
@@ -165,6 +169,20 @@ class PreviewPass(
             raw = Program(link(ES3_VERTEX + VERTEX, ES3_FRAGMENT + PLAIN)) to
                 full?.let { Program(link(ES3_VERTEX + VERTEX, ES3_FRAGMENT + FULL)) }
         }
+
+        // Connected to the preview only now: a build slow enough to be given up on must leave it free for the plain picture
+        check(!released) { "given up" }
+        eglSurface = EGL14.eglCreateWindowSurface(display, configs[0], outputSurface, intArrayOf(EGL14.EGL_NONE), 0)
+        check(eglSurface != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface" }
+        check(EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)) { "eglMakeCurrent" }
+        // A swap that waits for the screen could hold back the camera's buffers: this one never blocks, the oldest frame is dropped
+        EGL14.eglSwapInterval(display, 0)
+        dropPbuffer()
+    }
+
+    private fun dropPbuffer() {
+        pbuffer?.let { EGL14.eglDestroySurface(display, it) }
+        pbuffer = null
     }
 
     // Destroying the context frees every GL object made in it
@@ -173,6 +191,7 @@ class PreviewPass(
         full = null
         raw = null
         EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        dropPbuffer()
         if (::eglSurface.isInitialized) EGL14.eglDestroySurface(display, eglSurface)
         if (::context.isInitialized) EGL14.eglDestroyContext(display, context)
     }
@@ -213,16 +232,19 @@ class PreviewPass(
             val frame = motion.step(seconds, current, look, Motion.on())
             val timestamp = texture.timestamp
             val window = current.sample(frame.window, timestamp)
-            val own = conversion != null && raw != null
-            if (own) GLES20.glGetError()
+            rawRefused = false
+            clearGlErrors()
             paint(frame, window)
-            // Raw sampling of a buffer that isn't YUV draws nothing: paint the frame the ordinary way, or show nothing new
-            if (own && GLES20.glGetError() != GLES20.GL_NO_ERROR) {
-                android.util.Log.w("PreviewPass", "Raw sampling failed, drawing without the conversion")
-                raw = null
+            var error = GLES20.glGetError()
+            // Raw sampling of a buffer that isn't YUV draws nothing: this frame is painted the ordinary way instead
+            if (error != GLES20.GL_NO_ERROR && conversion != null && raw != null) {
+                rawRefused = true
+                clearGlErrors()
                 paint(frame, window)
-                check(GLES20.glGetError() == GLES20.GL_NO_ERROR) { "Preview drew nothing" }
+                error = GLES20.glGetError()
             }
+            // Nothing that failed to draw is shown: the last picture stays up while Preview goes over to the plain one
+            check(error == GLES20.GL_NO_ERROR) { "Preview drew nothing: $error" }
             // A TextureView sets its own size back when the view is resized; the next buffer is dequeued after this swap
             outputTexture.setDefaultBufferSize(outputWidth, outputHeight)
             if (!EGL14.eglSwapBuffers(display, eglSurface)) throw IllegalStateException("eglSwapBuffers ${EGL14.eglGetError()}")
@@ -233,6 +255,11 @@ class PreviewPass(
         } catch (e: Throwable) {
             if (!released && !failed) { failed = true; onError(e) }
         }
+    }
+
+    // GL keeps a flag for each kind of error until it's read
+    private fun clearGlErrors() {
+        repeat(8) { if (GLES20.glGetError() == GLES20.GL_NO_ERROR) return }
     }
 
     // Sample the whole camera texture without the preview crop, peaking or zebras.
@@ -264,7 +291,7 @@ class PreviewPass(
     private fun paint(frame: PreviewMotion.Frame, w: Magnify.Window) {
         val look = this.look
         val effects = effectsWork && (frame.edgeMix > 0f || frame.zebraMix > 0f)
-        val ownPrograms = if (conversion != null) raw else null
+        val ownPrograms = if (conversion != null && !rawRefused) raw else null
         val own = if (ownPrograms != null) conversion else null
         val program = (if (effects) ownPrograms?.second ?: full else ownPrograms?.first ?: plain) ?: plain!!
         GLES20.glUseProgram(program.id)
