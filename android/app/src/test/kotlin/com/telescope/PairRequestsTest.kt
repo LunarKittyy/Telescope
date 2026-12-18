@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.nio.charset.StandardCharsets
@@ -324,8 +326,12 @@ class PairRequestsTest {
     }
 
     private fun withServer(overUsb: Boolean = false, localOnly: Boolean = false, block: (Int) -> Unit) {
-        val server = SessionServer(0, { PairedComputerList() }, Commands(), isUsbPeer = { overUsb }, localOnly = { localOnly },
-            pairing = requests, certSha256 = { cert }, pairable = { true })
+        // The test calls from loopback, so it has to say it stands for a computer on the network
+        serving(SessionServer(0, { PairedComputerList() }, Commands(), isUsbPeer = { overUsb }, localOnly = { localOnly },
+            pairing = requests, certSha256 = { cert }, pairable = { true }, isThisPhone = { false }), block)
+    }
+
+    private fun serving(server: SessionServer, block: (Int) -> Unit) {
         server.start()
         try {
             val field = SessionServer::class.java.getDeclaredField("serverSocket").apply { isAccessible = true }
@@ -335,8 +341,8 @@ class PairRequestsTest {
         }
     }
 
-    private fun send(port: Int, method: String, path: String, body: String = ""): Pair<Int, String> {
-        Socket("127.0.0.1", port).use { socket ->
+    private fun send(port: Int, method: String, path: String, body: String = "", host: String = "127.0.0.1"): Pair<Int, String> {
+        Socket(host, port).use { socket ->
             socket.soTimeout = 20_000
             val bytes = body.toByteArray(StandardCharsets.UTF_8)
             val head = if (method == "POST") "Content-Type: application/json\r\nContent-Length: ${bytes.size}\r\n" else ""
@@ -402,6 +408,29 @@ class PairRequestsTest {
     @Test
     fun `Local only keeps pairing off the network`() = withServer(localOnly = true) { port ->
         assertEquals(403, send(port, "POST", "/v1/pair/request", "{}").first)
+    }
+
+    private val pairSteps = listOf("request", "reveal", "confirm", "wait", "cancel").map { "/v1/pair/$it" }
+
+    @Test
+    fun `no pairing step is answered over USB`() = withServer(overUsb = true) { port ->
+        pairSteps.forEach { assertEquals(403, send(port, "POST", it, requestBody).first, it) }
+        assertNull(requests.prompt())
+    }
+
+    @Test
+    fun `an app on the phone can't ask to pair from any of the phone's addresses`() {
+        val own = NetworkInterface.getNetworkInterfaces().asSequence().filter { it.isUp }.flatMap { it.inetAddresses.asSequence() }
+            .firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.hostAddress
+        serving(SessionServer(0, { PairedComputerList() }, Commands(), pairing = requests, certSha256 = { cert }, pairable = { true })) { port ->
+            listOfNotNull("127.0.0.1", own).forEach { host ->
+                pairSteps.forEach { assertEquals(403, send(port, "POST", it, requestBody, host).first, "$host $it") }
+            }
+            assertNull(requests.prompt())
+            // The desktop reads this through adb forward, to pair a plugged-in phone without a click
+            assertEquals("true", field(send(port, "GET", "/v1/hello").second, "pairable"))
+            own?.let { assertNull(field(send(port, "GET", "/v1/hello", host = it).second, "pairable")) }
+        }
     }
 
     @Test

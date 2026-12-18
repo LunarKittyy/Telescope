@@ -2,6 +2,7 @@ package com.telescope
 
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
@@ -35,6 +36,8 @@ class SessionServer(
     private val certSha256: () -> String = { "" },
     // The main screen is in front, so a pairing offer sent over adb would land; only told over USB
     private val pairable: () -> Boolean = { false },
+    // An app on this phone is calling: from loopback, or from any other address the phone itself has
+    private val isThisPhone: (Socket) -> Boolean = OWN_ADDRESS,
 ) {
     private var serverSocket: ServerSocket? = null
     private val running = AtomicBoolean(false)
@@ -133,6 +136,10 @@ class SessionServer(
                     val requests = pairing
                     if (requests == null) {
                         HttpWire.sendError(out, 404, "Not Found"); return
+                    }
+                    // Only a computer pairs this way. Any app here could otherwise raise the prompt and answer for itself
+                    if (isUsbPeer(socket) || isThisPhone(socket)) {
+                        HttpWire.sendError(out, 403, "Forbidden"); return
                     }
                     // Moves from the shared slots to pairing's own for the rest, the long wait included
                     releaseSlot()
@@ -282,6 +289,12 @@ class SessionServer(
             oldPort = true, onOldPortContact = onOldPortContact)
 
         private val LOOPBACK_IS_USB: (Socket) -> Boolean = { it.inetAddress?.isLoopbackAddress == true }
+
+        // Loopback or an address of one of this phone's interfaces; a lookup that fails counts as this phone
+        private val OWN_ADDRESS: (Socket) -> Boolean = { socket ->
+            val peer = socket.inetAddress
+            peer == null || peer.isLoopbackAddress || runCatching { NetworkInterface.getByInetAddress(peer) != null }.getOrDefault(true)
+        }
 
         // A dev build runs next to the real app, and holding 8766 would stop an older real app from opening its session port
         fun oldPortsFor(buildType: String): List<Int> = if (buildType == "dev") emptyList() else OLD_PORTS
