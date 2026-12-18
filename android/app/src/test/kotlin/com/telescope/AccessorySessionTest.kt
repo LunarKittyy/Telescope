@@ -13,12 +13,17 @@ import kotlin.concurrent.thread
 
 class AccessorySessionTest {
     // The computer's side of a link: writes frames into the session and reads what comes back
-    private class Computer(ports: Set<Int>) {
+    private class Computer(ports: Set<Int>, drainMs: Long = AccessorySession.DRAIN_MS, smallBuffers: Boolean = false) {
         private val toPhone = PipedOutputStream()
         private val fromPhone = PipedOutputStream()
         private val phoneIn = PipedInputStream(toPhone, 1 shl 16)
         private val computerIn = PipedInputStream(fromPhone, 1 shl 16)
-        val session = AccessorySession(phoneIn, fromPhone, ports)
+        val session = AccessorySession(phoneIn, fromPhone, ports, { port ->
+            if (!smallBuffers) AccessorySession.connectToLoopback(port) else java.net.Socket().apply {
+                sendBufferSize = 4096
+                connect(java.net.InetSocketAddress("127.0.0.1", port))
+            }
+        }, drainMs)
         val ended = thread(isDaemon = true) { session.run() }
 
         fun send(kind: Int, stream: Int, payload: ByteArray) {
@@ -214,6 +219,60 @@ class AccessorySessionTest {
         assertWriterEnds(46)
         c.close()
         server.close()
+    }
+
+    // A server with nothing reading and little room, so whoever writes to it is soon stuck in the write
+    private fun stuckServer(): ServerSocket {
+        val server = ServerSocket()
+        server.receiveBufferSize = 4096
+        server.bind(java.net.InetSocketAddress("127.0.0.1", 0))
+        val held = mutableListOf<java.net.Socket>()
+        thread(isDaemon = true) { runCatching { while (true) held.add(server.accept()) } }
+        return server
+    }
+
+    // Opens a stream, leaves its writer stuck and closes it from the computer's side
+    private fun Computer.closeAStuckStream(stream: Int, port: Int) {
+        send(AccessorySession.OPEN, stream, port(port))
+        repeat(60) { send(AccessorySession.DATA, stream, ByteArray(AccessorySession.MAX_PAYLOAD)) }
+        send(AccessorySession.CLOSE, stream, ByteArray(0))
+        caughtUp()
+        Thread.sleep(100)
+    }
+
+    @Test
+    fun `a reset ends the writer of a closed stream that is stuck writing`() {
+        val server = stuckServer()
+        val c = Computer(setOf(server.localPort), smallBuffers = true)
+        c.closeAStuckStream(47, server.localPort)
+        assertTrue(writer(47) != null, "stuck")
+        c.send(AccessorySession.RESET, 0, ByteArray(0))
+        c.caughtUp()
+        assertWriterEnds(47)
+        c.close()
+        server.close()
+    }
+
+    @Test
+    fun `a closed stream that stops draining is cut after a while`() {
+        val server = stuckServer()
+        val c = Computer(setOf(server.localPort), drainMs = 500, smallBuffers = true)
+        c.closeAStuckStream(48, server.localPort)
+        assertWriterEnds(48)
+        c.close()
+        server.close()
+    }
+
+    @Test
+    fun `a no to the permission question lasts until the accessory is unplugged`() {
+        val question = AccessoryLink.Question()
+        fun next() = AccessoryLink.reopen(linked = false, ours = true, permitted = false, asked = question.asked)
+        question.put()
+        assertEquals(AccessoryLink.Reopen.NOTHING, next())
+        question.answered(granted = false)
+        assertEquals(AccessoryLink.Reopen.NOTHING, next())
+        question.unplugged()
+        assertEquals(AccessoryLink.Reopen.ASK, next())
     }
 
     @Test

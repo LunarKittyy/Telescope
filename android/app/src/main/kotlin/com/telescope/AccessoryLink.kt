@@ -23,12 +23,34 @@ object AccessoryLink {
     private var descriptor: ParcelFileDescriptor? = null
     private var receiver: BroadcastReceiver? = null
     private var appContext: Context? = null
-    private var asking = false
-    private var refused = false
+    private val question = Question()
+    private var answer: BroadcastReceiver? = null
+    private var unplugged: BroadcastReceiver? = null
 
     private const val ACTION_PERMISSION = "com.telescope.ACCESSORY_PERMISSION"
 
     enum class Reopen { NOTHING, ATTACH, ASK }
+
+    // The permission question for the accessory plugged in now. A no holds until that one is unplugged, not for the next
+    class Question {
+        private var open = false
+        private var refused = false
+        val asked get() = open || refused
+
+        fun put() {
+            open = true
+        }
+
+        fun answered(granted: Boolean) {
+            open = false
+            refused = !granted
+        }
+
+        fun unplugged() {
+            open = false
+            refused = false
+        }
+    }
 
     // What to do about an accessory found when the app is opened by hand with the cable in
     fun reopen(linked: Boolean, ours: Boolean, permitted: Boolean, asked: Boolean): Reopen = when {
@@ -50,26 +72,43 @@ object AccessoryLink {
         val usb = app.getSystemService(UsbManager::class.java) ?: return
         val found = usb.accessoryList?.firstOrNull()
         if (found == null) {
-            refused = false
+            forget(app)
             return
         }
         val ours = ours(found.manufacturer, found.model, found.version, BuildConfig.BUILD_TYPE)
-        when (reopen(descriptor != null, ours, usb.hasPermission(found), asking || refused)) {
+        when (reopen(descriptor != null, ours, usb.hasPermission(found), question.asked)) {
             Reopen.NOTHING -> {}
             Reopen.ATTACH -> attach(app, found)
             Reopen.ASK -> ask(app, usb, found)
         }
     }
 
+    // The accessory asked about is gone, and what was said about it with it
+    @Synchronized
+    private fun forget(app: Context) {
+        for (registered in listOfNotNull(answer, unplugged)) runCatching { app.unregisterReceiver(registered) }
+        answer = null
+        unplugged = null
+        question.unplugged()
+    }
+
     private fun ask(app: Context, usb: UsbManager, accessory: UsbAccessory) {
-        asking = true
+        forget(app)
+        question.put()
+        val gone = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) = forget(app)
+        }
+        unplugged = gone
+        ContextCompat.registerReceiver(app, gone, IntentFilter(UsbManager.ACTION_USB_ACCESSORY_DETACHED), ContextCompat.RECEIVER_NOT_EXPORTED)
         val answer = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 runCatching { app.unregisterReceiver(this) }
-                asking = false
-                if (i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) attach(app, accessory) else refused = true
+                val granted = i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
+                question.answered(granted)
+                if (granted) attach(app, accessory)
             }
         }
+        this@AccessoryLink.answer = answer
         ContextCompat.registerReceiver(app, answer, IntentFilter(ACTION_PERMISSION), ContextCompat.RECEIVER_NOT_EXPORTED)
         // The system fills in the answer, so the intent has to be mutable
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
@@ -87,6 +126,7 @@ object AccessoryLink {
             Log.i(TAG, "no permission for the accessory, not linking")
             return
         }
+        forget(app)
         close()
         val fd = usb.openAccessory(found)
         if (fd == null) {

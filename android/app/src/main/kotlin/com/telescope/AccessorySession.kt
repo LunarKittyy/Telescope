@@ -8,7 +8,9 @@ import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 // The phone's end of the USB cable link (the computer's end is link/src/aoa in the desktop app). The computer opens connections to
@@ -19,6 +21,7 @@ class AccessorySession(
     private val output: OutputStream,
     private val allowedPorts: Set<Int>,
     private val connect: (Int) -> Socket = ::connectToLoopback,
+    private val drainMs: Long = DRAIN_MS,
 ) {
     companion object {
         const val BATCH = 16384
@@ -34,6 +37,8 @@ class AccessorySession(
 
         // How many frames one connection may have waiting for its server before it is cut, so a server that stopped reading doesn't hold up the others
         const val BACKLOG = 128
+        // How long a connection the computer closed has to hand its server what was still queued
+        const val DRAIN_MS = 10_000L
 
         // What the computer may reach: the session server, the stream server and the old session ports
         fun ports(): Set<Int> = setOf(SessionServer.DEFAULT_PORT, CameraStreamService.DEFAULT_PORT) + SessionServer.OLD_PORTS
@@ -56,6 +61,8 @@ class AccessorySession(
     private class Conn(val socket: Socket) {
         val queue = LinkedBlockingQueue<ByteArray>(BACKLOG)
         @Volatile var closing = false
+        // Counted down once the socket is closed
+        val finished = CountDownLatch(1)
 
         // The one way a connection ends, whoever ends it, and it wakes the writer however full the queue is. drain: the computer
         // ended it, so what's queued still goes to the server first.
@@ -74,6 +81,8 @@ class AccessorySession(
     }
 
     private val conns = ConcurrentHashMap<Int, Conn>()
+    // Closed by the computer and still being written to their server: a reset or the cable going ends these too
+    private val draining = ConcurrentHashMap.newKeySet<Conn>()
     private val writeLock = Any()
     private val out = ByteArray(BATCH)
 
@@ -125,7 +134,7 @@ class AccessorySession(
             PING -> send(PONG, stream, b, off, len)
             OPEN -> if (len >= 2) open(stream, ByteBuffer.wrap(b, off, 2).order(ByteOrder.LITTLE_ENDIAN).getShort().toInt() and 0xFFFF)
             DATA -> conns[stream]?.let { if (!it.queue.offer(b.copyOfRange(off, off + len))) end(stream, it, tellComputer = true) }
-            CLOSE -> conns.remove(stream)?.close(drain = true)
+            CLOSE -> conns.remove(stream)?.let(::drain)
             RESET -> closeAll()
         }
     }
@@ -163,6 +172,18 @@ class AccessorySession(
             }
             end(stream, conn, tellComputer = true)
             runCatching { socket.close() }
+            conn.finished.countDown()
+        }
+    }
+
+    private fun drain(conn: Conn) {
+        draining.add(conn)
+        conn.close(drain = true)
+        // A server that stopped reading would hold the writer in its write for good
+        thread(name = "accessory-drain", isDaemon = true) {
+            conn.finished.await(drainMs, TimeUnit.MILLISECONDS)
+            conn.close()
+            draining.remove(conn)
         }
     }
 
@@ -178,5 +199,6 @@ class AccessorySession(
         for (stream in conns.keys.toList()) {
             conns.remove(stream)?.close()
         }
+        for (conn in draining) conn.close()
     }
 }
