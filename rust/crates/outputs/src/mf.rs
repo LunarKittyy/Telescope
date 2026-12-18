@@ -2,7 +2,8 @@
 //! memory the camera reads, as NV12 at the size the app reading it picked. While no app reads it there's nowhere to send,
 //! so frames are dropped. The layout is virtualcamera/shared_frame.h's.
 
-use crate::convert::{fit_frame, rgb_to_i420, write_nv12};
+use crate::convert::{fit_frame, rgb_to_i420};
+use crate::shared_region::Region;
 use std::time::{Duration, Instant};
 use telescope_core::frame::{Frame, PixelFormat};
 use telescope_core::output::VideoOutput;
@@ -22,7 +23,7 @@ pub const WATCH_LINGER: Duration = Duration::from_secs(3);
 /// A camera's shared memory, mapped; let go of when dropped.
 pub trait Mapping: Send {
     /// Runs f on the mapped bytes.
-    fn with(&mut self, f: &mut dyn FnMut(&mut [u8]));
+    fn with(&mut self, f: &mut dyn FnMut(Region<'_>));
     /// Tells the camera a frame has landed, so it needn't poll for one.
     fn signal(&mut self) {}
 }
@@ -57,36 +58,34 @@ impl Header {
     }
 }
 
-fn u32_at(b: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes(b[at..at + 4].try_into().unwrap())
-}
-
-fn u64_at(b: &[u8], at: usize) -> u64 {
-    u64::from_le_bytes(b[at..at + 8].try_into().unwrap())
-}
-
 pub struct SharedView {
     map: Box<dyn Mapping>,
+    /// The frame's U and V interleaved, kept for its allocation.
+    chroma: Vec<u8>,
+}
+
+fn bytes_of<R>(map: &mut dyn Mapping, f: impl FnOnce(Region<'_>) -> R) -> R {
+    let mut f = Some(f);
+    let mut out = None;
+    map.with(&mut |b| out = f.take().map(|f| f(b)));
+    out.expect("the mapping ran nothing")
 }
 
 impl SharedView {
     pub fn new(map: Box<dyn Mapping>) -> SharedView {
-        SharedView { map }
+        SharedView { map, chroma: Vec::new() }
     }
 
-    fn bytes<R>(&mut self, f: impl FnOnce(&mut [u8]) -> R) -> R {
-        let mut f = Some(f);
-        let mut out = None;
-        self.map.with(&mut |b| out = f.take().map(|f| f(b)));
-        out.expect("the mapping ran nothing")
+    fn bytes<R>(&mut self, f: impl FnOnce(Region<'_>) -> R) -> R {
+        bytes_of(&mut *self.map, f)
     }
 
     pub fn header(&mut self) -> Header {
         self.bytes(|b| Header {
-            magic: u32_at(b, 0), version: u32_at(b, 4), data_offset: u32_at(b, 8), data_capacity: u32_at(b, 12),
-            consumer_state: u32_at(b, 16), consumer_width: u32_at(b, 20), consumer_height: u32_at(b, 24),
-            consumer_fps: u32_at(b, 28), heartbeat: u64_at(b, 32), counter: u64_at(b, COUNTER_AT),
-            frame_width: u32_at(b, FRAME_AT), frame_height: u32_at(b, FRAME_AT + 4), frame_format: u32_at(b, FRAME_AT + 8),
+            magic: b.u32_le(0), version: b.u32_le(4), data_offset: b.u32_le(8), data_capacity: b.u32_le(12),
+            consumer_state: b.u32_le(16), consumer_width: b.u32_le(20), consumer_height: b.u32_le(24),
+            consumer_fps: b.u32_le(28), heartbeat: b.u64_le(32), counter: b.u64_le(COUNTER_AT),
+            frame_width: b.u32_le(FRAME_AT), frame_height: b.u32_le(FRAME_AT + 4), frame_format: b.u32_le(FRAME_AT + 8),
         })
     }
 
@@ -110,17 +109,28 @@ impl SharedView {
     fn write(&mut self, frame: &Frame) {
         let h = self.header();
         let counter = h.counter + (h.counter & 1); // odd: a write was cut off half way
-        self.bytes(|b| {
-            b[COUNTER_AT..COUNTER_AT + 8].copy_from_slice(&(counter + 1).to_le_bytes());
-            let size = (frame.width * frame.height * 3 / 2) as usize;
-            let at = h.data_offset as usize;
-            write_nv12(frame, &mut b[at..at + size]);
-            b[FRAME_AT..FRAME_AT + 4].copy_from_slice(&frame.width.to_le_bytes());
-            b[FRAME_AT + 4..FRAME_AT + 8].copy_from_slice(&frame.height.to_le_bytes());
-            b[FRAME_AT + 8..FRAME_AT + 12].copy_from_slice(&NV12.to_le_bytes());
-            b[COUNTER_AT..COUNTER_AT + 8].copy_from_slice(&(counter + 2).to_le_bytes());
+        let Some((y, u, v)) = frame.i420_planes() else { return };
+        self.chroma.clear();
+        self.chroma.extend(u.iter().zip(v).flat_map(|(u, v)| [*u, *v]));
+        let chroma = &self.chroma;
+        let at = h.data_offset as usize;
+        let written = bytes_of(&mut *self.map, |mut b| {
+            // The camera can have changed the header since it was checked
+            if at.checked_add(y.len() + chroma.len()).is_none_or(|end| end > b.len()) {
+                return false;
+            }
+            b.store_u64(COUNTER_AT, counter + 1);
+            b.write(at, y);
+            b.write(at + y.len(), chroma);
+            b.write(FRAME_AT, &frame.width.to_le_bytes());
+            b.write(FRAME_AT + 4, &frame.height.to_le_bytes());
+            b.write(FRAME_AT + 8, &NV12.to_le_bytes());
+            b.store_u64(COUNTER_AT, counter + 2);
+            true
         });
-        self.map.signal();
+        if written {
+            self.map.signal();
+        }
     }
 }
 
@@ -257,27 +267,26 @@ pub fn open_shared(slot: u32) -> Option<SharedView> {
     struct Win {
         view: crate::win::View,
         slot: u32,
-        event: Option<crate::win::Owned>,
+        event: Option<crate::win::Event>,
         /// When the event was last looked for, so a camera without one is asked again about once a second.
         tried: Option<std::time::Instant>,
     }
     impl Mapping for Win {
-        fn with(&mut self, f: &mut dyn FnMut(&mut [u8])) {
-            f(self.view.buf())
+        fn with(&mut self, f: &mut dyn FnMut(Region<'_>)) {
+            f(self.view.region())
         }
         fn signal(&mut self) {
             let slot = self.slot;
             if self.event.is_none() && self.tried.is_none_or(|t| t.elapsed() >= std::time::Duration::from_secs(1)) {
                 self.tried = Some(std::time::Instant::now());
-                self.event = crate::win::open_event(&format!("{FRAME_EVENT_NAME}{slot}"), crate::win::EVENT_MODIFY_STATE);
+                self.event = crate::win::Event::open(&format!("{FRAME_EVENT_NAME}{slot}"), crate::win::EVENT_MODIFY_STATE);
             }
             if let Some(event) = &self.event {
-                crate::win::set_event(event);
+                event.set();
             }
         }
     }
-    let access = crate::win::FILE_MAP_READ | crate::win::FILE_MAP_WRITE;
-    let view = crate::win::View::open(&format!("{SHARED_NAME}{slot}"), access)?;
+    let view = crate::win::View::open(&format!("{SHARED_NAME}{slot}"))?;
     let mut shared = SharedView::new(Box::new(Win { view, slot, event: None, tried: None }));
     shared.valid().then_some(shared)
 }
@@ -318,11 +327,11 @@ pub(crate) mod tests {
     struct View(Arc<Mutex<Option<Vec<u8>>>>, Arc<AtomicUsize>, Arc<AtomicUsize>);
 
     impl Mapping for View {
-        fn with(&mut self, f: &mut dyn FnMut(&mut [u8])) {
+        fn with(&mut self, f: &mut dyn FnMut(Region<'_>)) {
             let mut b = self.0.lock().unwrap();
             match b.as_mut() {
-                Some(b) => f(b),
-                None => f(&mut [0u8; 64]),
+                Some(b) => f(Region::of(b)),
+                None => f(Region::of(&mut [0u8; 64])),
             }
         }
         fn signal(&mut self) {

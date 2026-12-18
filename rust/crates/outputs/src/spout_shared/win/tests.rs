@@ -40,7 +40,7 @@ fn compare(card: &[u8], cpu: &[u8]) -> (u8, usize) {
     card.iter().zip(cpu).map(|(a, b)| (a.abs_diff(*b), usize::from(a != b))).fold((0, 0), |(m, n), (d, o)| (m.max(d), n + o))
 }
 
-fn convert_on(gpu: &Gpu, texture: &SharedTexture) -> Vec<u8> {
+fn convert_on(gpu: &mut Gpu, texture: &SharedTexture) -> Vec<u8> {
     let converter = gpu.converter(texture).expect("a converter");
     gpu.copy_to_converter(&converter, texture).expect("a copy");
     gpu.convert(&converter, &ample()).expect("planes")
@@ -49,12 +49,12 @@ fn convert_on(gpu: &Gpu, texture: &SharedTexture) -> Vec<u8> {
 #[test]
 fn the_shaders_make_the_planes_the_cpu_makes_within_one_level() {
     let sizes = [(1, 1), (2, 2), (3, 3), (5, 3), (2, 7), (17, 9), (33, 31), (64, 48), (640, 360), (1279, 719), (1920, 1080)];
-    for gpu in devices() {
+    for mut gpu in devices() {
         for size in sizes {
             for (n, format) in FORMATS.into_iter().enumerate() {
                 let data = extremes_then_noise(size.0, size.1, n as u32 + size.0);
                 let texture = texture_with(&gpu, size, format, &data);
-                let card = convert_on(&gpu, &texture);
+                let card = convert_on(&mut gpu, &texture);
                 let (most, differing) = compare(&card, &cpu_planes(&data, size, format));
                 println!("{} {size:?} format {format}: largest difference {most}, {differing} of {} bytes differ", gpu.adapter, card.len());
                 assert!(most <= 1, "{} {size:?} format {format}: off by {most}", gpu.adapter);
@@ -65,11 +65,12 @@ fn the_shaders_make_the_planes_the_cpu_makes_within_one_level() {
 
 #[test]
 fn flat_colours_come_out_as_the_cpu_makes_them() {
-    let gpu = warp();
+    let mut gpu = warp();
     for pixel in [[0u8, 0, 0, 255], [255, 255, 255, 255], [255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [16, 16, 16, 255], [128, 128, 128, 0]] {
         for size in [(2, 2), (3, 3)] {
             let data: Vec<u8> = pixel.iter().copied().cycle().take(size.0 as usize * size.1 as usize * 4).collect();
-            let card = convert_on(&gpu, &texture_with(&gpu, size, BGRA, &data));
+            let texture = texture_with(&gpu, size, BGRA, &data);
+            let card = convert_on(&mut gpu, &texture);
             let (most, _) = compare(&card, &cpu_planes(&data, size, BGRA));
             assert!(most <= 1, "{pixel:?} {size:?}: off by {most}");
         }
@@ -78,7 +79,7 @@ fn flat_colours_come_out_as_the_cpu_makes_them() {
 
 #[test]
 fn the_next_picture_is_made_afresh_in_the_same_converter() {
-    let gpu = warp();
+    let mut gpu = warp();
     let size = (33, 17);
     let (a, b) = (noise(33 * 17 * 4, 1), noise(33 * 17 * 4, 2));
     let (first, second) = (texture_with(&gpu, size, BGRA, &a), texture_with(&gpu, size, BGRA, &b));
@@ -92,7 +93,7 @@ fn the_next_picture_is_made_afresh_in_the_same_converter() {
 
 #[test]
 fn a_failed_conversion_leaves_the_converter_and_its_copy_usable() {
-    let gpu = warp();
+    let mut gpu = warp();
     let size = (17, 9);
     let data = noise(17 * 9 * 4, 5);
     let texture = texture_with(&gpu, size, BGRA, &data);
@@ -101,15 +102,15 @@ fn a_failed_conversion_leaves_the_converter_and_its_copy_usable() {
     converter.fail_next.store(true, Ordering::SeqCst);
     assert!(gpu.convert(&converter, &ample()).is_err());
     // The copy is still there to read as BGRA, and the shaders still run
-    let staging = gpu.staging(&texture, 4).unwrap();
-    gpu.copy_source(&staging, &converter);
+    let staging = gpu.staging(&texture).unwrap();
+    gpu.copy_source(&staging, &converter).unwrap();
     assert_eq!(gpu.read(&staging, &ample()).unwrap(), data);
     assert!(compare(&gpu.convert(&converter, &ample()).unwrap(), &cpu_planes(&data, size, BGRA)).0 <= 1);
 }
 
 #[test]
 fn a_texture_of_another_size_or_a_format_the_card_doesnt_take_is_refused() {
-    let gpu = warp();
+    let mut gpu = warp();
     let data = noise(4 * 4 * 4, 3);
     let texture = texture_with(&gpu, (4, 4), BGRA, &data);
     let converter = gpu.converter(&texture).unwrap();
@@ -118,16 +119,34 @@ fn a_texture_of_another_size_or_a_format_the_card_doesnt_take_is_refused() {
     let mut odd = texture_with(&gpu, (4, 4), BGRA, &data);
     odd.format = 10;
     assert!(gpu.converter(&odd).is_err());
+    assert!(gpu.staging(&odd).is_err());
+}
+
+#[test]
+fn a_copy_of_another_size_or_from_another_device_is_refused() {
+    let mut gpu = warp();
+    let other = warp();
+    let data = noise(4 * 4 * 4, 3);
+    let (small, big) = (texture_with(&gpu, (4, 2), BGRA, &data[..32]), texture_with(&gpu, (4, 4), BGRA, &data));
+    let staging = gpu.staging(&small).unwrap();
+    assert!(gpu.copy(&staging, &big).is_err());
+    let foreign = texture_with(&other, (4, 2), BGRA, &data[..32]);
+    assert!(gpu.copy(&staging, &foreign).is_err());
+    assert!(gpu.staging(&foreign).is_err());
+    assert!(gpu.converter(&foreign).is_err());
+    let rgba = texture_with(&gpu, (4, 2), RGBA, &data[..32]);
+    assert!(gpu.copy(&staging, &rgba).is_err());
 }
 
 #[test]
 fn planes_come_back_whatever_the_row_pitch_of_the_card_is() {
     // A width whose rows are no multiple of the card's pitch alignment, in every plane
-    let gpu = warp();
+    let mut gpu = warp();
     for width in [1u32, 3, 61, 63, 65, 127, 129, 255, 257] {
         let size = (width, 5);
         let data = noise(width as usize * 5 * 4, width);
-        let card = convert_on(&gpu, &texture_with(&gpu, size, BGRA, &data));
+        let texture = texture_with(&gpu, size, BGRA, &data);
+        let card = convert_on(&mut gpu, &texture);
         assert_eq!(card.len(), crate::spout_shared::planes::i420_len(width, 5));
         assert!(compare(&card, &cpu_planes(&data, size, BGRA)).0 <= 1, "width {width}");
     }
@@ -144,7 +163,7 @@ fn every_format_the_card_converts_is_in_the_comparison() {
 
 #[test]
 fn a_card_that_never_finishes_ends_the_wait_at_the_deadline_and_the_converter_is_fine_after() {
-    let gpu = warp();
+    let mut gpu = warp();
     let size = (17, 9);
     let data = noise(17 * 9 * 4, 7);
     let texture = texture_with(&gpu, size, BGRA, &data);
@@ -161,11 +180,11 @@ fn a_card_that_never_finishes_ends_the_wait_at_the_deadline_and_the_converter_is
 
 #[test]
 fn a_stop_ends_the_wait_of_a_plain_readback_too() {
-    let gpu = warp();
+    let mut gpu = warp();
     let data = noise(4 * 4 * 4, 8);
     let texture = texture_with(&gpu, (4, 4), BGRA, &data);
-    let staging = gpu.staging(&texture, 4).unwrap();
-    gpu.copy(&staging, &texture);
+    let staging = gpu.staging(&texture).unwrap();
+    gpu.copy(&staging, &texture).unwrap();
     gpu.busy.store(u32::MAX, Ordering::SeqCst);
     let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
     assert_eq!(gpu.read(&staging, &Deadline::new(&stop, Duration::from_secs(30))), Err(ReadError::Cancelled));
