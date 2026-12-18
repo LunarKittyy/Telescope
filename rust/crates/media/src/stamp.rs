@@ -1,7 +1,8 @@
 //! The capture time a phone stamps on each H.264 frame: an SEI NAL unit (user data unregistered) ahead of the picture, which rides through FFmpeg as
 //! the packet's pts so a decoder that holds pictures back, or reorders them, still hands each one its own time. A newer phone puts the
-//! crop its camera reported for the picture next to it, which goes with the same pts (CropTags).
+//! crop its camera reported for the picture and the lens that took it next to it, which go with the same pts (CropTags).
 
+use std::sync::Arc;
 use telescope_core::view::PhoneZoom;
 
 /// "TELESCOPE-TIME11", which says an SEI is a capture time.
@@ -18,6 +19,9 @@ const CROP_UUID: &[u8; 16] = b"TELESCOPE-CROP11";
 
 /// UUID, then the zoom ratio, crop, x and y of the phone's `zoom` control as 4 byte floats.
 const CROP_PAYLOAD: usize = 16 + 4 * 4;
+
+/// "TELESCOPE-LENS11", which says an SEI is the id of the lens that took the picture: the UUID, then the id as `/v1/state` has it.
+const LENS_UUID: &[u8; 16] = b"TELESCOPE-LENS11";
 
 /// How many pictures' crops are kept for a decoder that holds pictures back.
 const CROPS_KEPT: usize = 32;
@@ -51,9 +55,16 @@ pub fn find(unit: &[u8]) -> Option<Stamp> {
     read(unit).0
 }
 
-/// The capture time and the camera's crop in an access unit, each None when it has none. With several, the last one counts.
-pub fn read(unit: &[u8]) -> (Option<Stamp>, Option<PhoneZoom>) {
-    let mut found = (None, None);
+/// What the phone says of a picture: its crop and the lens that took it.
+#[derive(Clone, Default, Debug, PartialEq)]
+pub struct Tag {
+    pub crop: Option<PhoneZoom>,
+    pub lens: Option<Arc<str>>,
+}
+
+/// The capture time and the tag in an access unit, empty where it has none. With several, the last one counts.
+pub fn read(unit: &[u8]) -> (Option<Stamp>, Tag) {
+    let mut found = (None, Tag::default());
     let starts = crate::h264::start_codes(unit);
     for (i, &(_, body)) in starts.iter().enumerate() {
         // An SEI unit is NAL type 6; the next start code, or the end of the unit, ends it
@@ -61,8 +72,8 @@ pub fn read(unit: &[u8]) -> (Option<Stamp>, Option<PhoneZoom>) {
             continue;
         }
         let end = starts.get(i + 1).map_or(unit.len(), |&(next, _)| next);
-        let (stamp, crop) = in_sei(&unrescape(&unit[body + 1..end]));
-        found = (stamp.or(found.0), crop.or(found.1));
+        let (stamp, tag) = in_sei(&unrescape(&unit[body + 1..end]));
+        found = (stamp.or(found.0), Tag { crop: tag.crop.or(found.1.crop), lens: tag.lens.or(found.1.lens) });
     }
     found
 }
@@ -82,9 +93,9 @@ fn unrescape(nal: &[u8]) -> Vec<u8> {
     out
 }
 
-/// The capture time and crop among the messages of an SEI's payload (after its NAL header, emulation prevention out).
-fn in_sei(rbsp: &[u8]) -> (Option<Stamp>, Option<PhoneZoom>) {
-    let (mut stamp, mut crop) = (None, None);
+/// The capture time and tag among the messages of an SEI's payload (after its NAL header, emulation prevention out).
+fn in_sei(rbsp: &[u8]) -> (Option<Stamp>, Tag) {
+    let (mut stamp, mut tag) = (None, Tag::default());
     let mut at = 0;
     // Messages follow each other until the trailing bits (0x80), which is no message
     while rbsp.len().saturating_sub(at) >= 2 && rbsp[at] != 0x80 {
@@ -96,11 +107,14 @@ fn in_sei(rbsp: &[u8]) -> (Option<Stamp>, Option<PhoneZoom>) {
             stamp = Some(Stamp { clock: payload[16], ns: time });
         }
         if kind == USER_DATA_UNREGISTERED && size >= CROP_PAYLOAD && &payload[..16] == CROP_UUID {
-            crop = crop_of(&payload[16..CROP_PAYLOAD]);
+            tag.crop = crop_of(&payload[16..CROP_PAYLOAD]);
+        }
+        if kind == USER_DATA_UNREGISTERED && size > 16 && &payload[..16] == LENS_UUID {
+            tag.lens = std::str::from_utf8(&payload[16..]).ok().map(Arc::from);
         }
         at = start + size;
     }
-    (stamp, crop)
+    (stamp, tag)
 }
 
 /// The crop's four floats, None for values no phone sends (a ratio or crop under 1, a centre off the picture).
@@ -111,49 +125,24 @@ fn crop_of(bytes: &[u8]) -> Option<PhoneZoom> {
     sane.then(|| PhoneZoom { ratio: ratio.max(1.0), crop: crop.max(1.0), x, y })
 }
 
-/// A gap in the capture times this long is the camera stopping to switch lenses, not a slow frame.
-const PAUSE_NS: u64 = 250_000_000;
-
-/// Counts the camera's pauses from the capture times of every picture the decoder is given, so the ones this computer skips don't look like one.
+/// The tags of the pictures given to a decoder lately, by the pts their capture time made, until the picture comes out.
 #[derive(Default)]
-pub struct Pauses {
-    last: Option<Stamp>,
-    resumed: u64,
-    count: u32,
-}
-
-impl Pauses {
-    pub fn note(&mut self, stamp: Stamp) {
-        // Another clock is another camera
-        if self.last.is_some_and(|l| l.clock != stamp.clock || l.ns.abs_diff(stamp.ns) > PAUSE_NS) {
-            (self.count, self.resumed) = (self.count + 1, stamp.ns);
-        }
-        self.last = Some(stamp);
-    }
-
-    /// How many came before the picture taken at `ns`, which a decoder may hand out after later ones went in.
-    pub fn before(&self, ns: u64) -> u32 {
-        self.count - u32::from(ns < self.resumed)
-    }
-}
-
-/// The crops of the pictures given to a decoder lately, by the pts their capture time made, until the picture comes out.
-#[derive(Default)]
-pub struct CropTags(std::collections::VecDeque<(i64, PhoneZoom)>, pub Pauses);
+pub struct CropTags(std::collections::VecDeque<(i64, Tag)>);
 
 impl CropTags {
-    pub fn note(&mut self, pts: Option<i64>, crop: Option<PhoneZoom>) {
-        let (Some(pts), Some(crop)) = (pts, crop) else { return };
+    pub fn note(&mut self, pts: Option<i64>, tag: Tag) {
+        let Some(pts) = pts.filter(|_| tag != Tag::default()) else { return };
         if self.0.len() >= CROPS_KEPT {
             self.0.pop_front();
         }
-        self.0.push_back((pts, crop));
+        self.0.push_back((pts, tag));
     }
 
-    /// The crop of the picture with this pts, forgetting only it: with B-frames a picture shown earlier can come out after a later one was decoded, and the later one's crop is still wanted.
-    pub fn take(&mut self, pts: Option<i64>) -> Option<PhoneZoom> {
-        let i = self.0.iter().position(|(p, _)| Some(*p) == pts)?;
-        self.0.remove(i).map(|(_, crop)| crop)
+    /// The tag of the picture with this pts, forgetting only it. With B-frames a picture shown earlier can come out
+    /// after a later one was decoded. The later one's tag is still wanted.
+    pub fn take(&mut self, pts: Option<i64>) -> Tag {
+        let i = self.0.iter().position(|(p, _)| Some(*p) == pts);
+        i.and_then(|i| self.0.remove(i)).map_or_else(Tag::default, |(_, tag)| tag)
     }
 }
 
@@ -224,15 +213,21 @@ mod tests {
     const VIDEO: &[u8] = &[0, 0, 0, 1, 0x65, 0x88, 0x84, 0x00, 0x10];
 
     #[test]
-    fn a_pause_is_counted_for_the_pictures_after_it() {
-        let at = |ms: u64| Stamp { clock: 0, ns: ms * 1_000_000 };
-        let mut pauses = Pauses::default();
-        for ms in [1000, 1033, 1066, 1700, 1733] {
-            pauses.note(at(ms));
-        }
-        assert_eq!((pauses.before(at(1066).ns), pauses.before(at(1700).ns), pauses.before(at(1733).ns)), (0, 1, 1));
-        pauses.note(Stamp { clock: 1, ns: at(1766).ns });
-        assert_eq!(pauses.before(at(1766).ns), 2, "another camera's clock");
+    fn the_lens_is_read_beside_the_time_and_crop() {
+        let crop = PhoneZoom { ratio: 1.0, crop: 2.0, x: 0.5, y: 0.5 };
+        // The phone's bytes: one SEI, the lens its third message
+        let mut unit = sei_with_crop(1, 5, crop);
+        unit.pop();
+        unit.extend([5, 17]);
+        unit.extend(LENS_UUID);
+        unit.extend(*b"2\x80");
+        unit.extend(VIDEO);
+        let (stamp, tag) = read(&unit);
+        assert_eq!((stamp.map(|s| s.ns), tag.crop, tag.lens.as_deref()), (Some(5), Some(crop), Some("2")));
+        assert_eq!(read(&[&sei_with_crop(1, 5, crop)[..], VIDEO].concat()).1.lens, None, "an older phone");
+        let mut tags = CropTags::default();
+        tags.note(Some(1), tag.clone());
+        assert_eq!((tags.take(Some(2)), tags.take(Some(1)), tags.take(Some(1))), (Tag::default(), tag, Tag::default()));
     }
 
     #[test]
@@ -307,7 +302,7 @@ mod tests {
     fn a_crop_next_to_the_time_is_found_and_an_older_reader_still_finds_the_time() {
         let crop = PhoneZoom { ratio: 1.0, crop: 1.5, x: 0.25, y: 0.75 };
         let unit = [&[0, 0, 0, 1, 9, 0xF0][..], &sei_with_crop(1, 0x0000_0003_0000_0000, crop), VIDEO].concat();
-        assert_eq!(read(&unit), (Some(Stamp { clock: 1, ns: 0x0000_0003_0000_0000 }), Some(crop)));
+        assert_eq!(read(&unit), (Some(Stamp { clock: 1, ns: 0x0000_0003_0000_0000 }), Tag { crop: Some(crop), lens: None }));
         assert_eq!(find(&unit), Some(Stamp { clock: 1, ns: 0x0000_0003_0000_0000 }));
         // The bytes the phone writes for time 0x0102030405060708 on clock 1 with crop 1, 2, 0.5, 0
         let mut wire = vec![0, 0, 0, 1, 6, 5, 25];
@@ -316,13 +311,13 @@ mod tests {
         wire.extend_from_slice(CROP_UUID);
         wire.extend_from_slice(&[0x3F, 0x80, 0, 0, 0x40, 0, 0, 3, 0, 0x3F, 0, 0, 3, 0, 0, 3, 0, 0, 3, 0, 0x80]);
         let phone = PhoneZoom { ratio: 1.0, crop: 2.0, x: 0.5, y: 0.0 };
-        assert_eq!(read(&[&wire[..], VIDEO].concat()), (Some(Stamp { clock: 1, ns: 0x0102_0304_0506_0708 }), Some(phone)));
+        assert_eq!(read(&[&wire[..], VIDEO].concat()), (Some(Stamp { clock: 1, ns: 0x0102_0304_0506_0708 }), Tag { crop: Some(phone), lens: None }));
         assert_eq!(sei_with_crop(1, 0x0102_0304_0506_0708, phone), wire);
         // A phone that sends no crop
-        assert_eq!(read(&[&sei(0, 5)[..], VIDEO].concat()), (Some(Stamp { clock: 0, ns: 5 }), None));
+        assert_eq!(read(&[&sei(0, 5)[..], VIDEO].concat()), (Some(Stamp { clock: 0, ns: 5 }), Tag::default()));
         // A crop no camera could have reported is no crop
         let odd = PhoneZoom { ratio: 1.0, crop: 0.5, x: 0.5, y: 0.5 };
-        assert_eq!(read(&[&sei_with_crop(0, 5, odd)[..], VIDEO].concat()).1, None);
+        assert_eq!(read(&[&sei_with_crop(0, 5, odd)[..], VIDEO].concat()).1.crop, None);
     }
 
     #[test]
@@ -331,11 +326,11 @@ mod tests {
         let mut tags = CropTags::default();
         // Decoded as I0 P2 B1, shown as I0 B1 P2
         for (pts, c) in [(0, 1.0), (2, 2.0), (1, 1.5)] {
-            tags.note(Some(pts), Some(crop(c)));
+            tags.note(Some(pts), Tag { crop: Some(crop(c)), lens: None });
         }
-        assert_eq!(tags.take(Some(0)), Some(crop(1.0)));
-        assert_eq!(tags.take(Some(1)), Some(crop(1.5)));
-        assert_eq!(tags.take(Some(2)), Some(crop(2.0)));
+        assert_eq!(tags.take(Some(0)).crop, Some(crop(1.0)));
+        assert_eq!(tags.take(Some(1)).crop, Some(crop(1.5)));
+        assert_eq!(tags.take(Some(2)).crop, Some(crop(2.0)));
     }
 
     #[test]
@@ -343,17 +338,17 @@ mod tests {
         let crop = |c: f64| PhoneZoom { ratio: 1.0, crop: c, x: 0.5, y: 0.5 };
         let mut tags = CropTags::default();
         for (pts, c) in [(10, 1.0), (20, 1.2), (30, 1.4)] {
-            tags.note(Some(pts), Some(crop(c)));
+            tags.note(Some(pts), Tag { crop: Some(crop(c)), lens: None });
         }
-        tags.note(None, Some(crop(9.0)));
-        tags.note(Some(40), None);
-        assert_eq!(tags.take(Some(20)), Some(crop(1.2)));
-        assert_eq!(tags.take(Some(20)), None, "a picture comes out once");
-        assert_eq!(tags.take(Some(40)), None, "a picture with no crop has none");
-        assert_eq!(tags.take(Some(30)), Some(crop(1.4)));
-        assert_eq!(tags.take(Some(10)), Some(crop(1.0)), "an older picture is not lost when a later one came out first");
+        tags.note(None, Tag { crop: Some(crop(9.0)), lens: None });
+        tags.note(Some(40), Tag::default());
+        assert_eq!(tags.take(Some(20)).crop, Some(crop(1.2)));
+        assert_eq!(tags.take(Some(20)).crop, None, "a picture comes out once");
+        assert_eq!(tags.take(Some(40)).crop, None, "a picture with no crop has none");
+        assert_eq!(tags.take(Some(30)).crop, Some(crop(1.4)));
+        assert_eq!(tags.take(Some(10)).crop, Some(crop(1.0)), "an older picture is not lost when a later one came out first");
         for pts in 0..100 {
-            tags.note(Some(pts), Some(crop(1.0)));
+            tags.note(Some(pts), Tag { crop: Some(crop(1.0)), lens: None });
         }
         assert_eq!(tags.0.len(), CROPS_KEPT);
     }

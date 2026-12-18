@@ -1177,7 +1177,7 @@ class CameraSessionController(
                         if (!keep && previewRecovery.requestKeyframe(SystemClock.uptimeMillis())) built.requestKeyFrame()
                         keep
                     },
-                    cropFor = { ptsUs, waitMs -> CropLog.shared.take(ptsUs, waitMs) },
+                    tagFor = { ptsUs, waitMs -> CropLog.shared.takeTag(ptsUs, waitMs) },
                     onPacket = onH264, onError = { e -> post { if (encoder === built) encoderFailed(e) } },
                     onReorder = { post { if (encoder === built && codec == H264Stream.CODEC_H264) reopen("h264Reorders") } })
                 encoder = built
@@ -1958,7 +1958,7 @@ class CameraSessionController(
             val cam = currentCamera
             val area = cam?.activeArray
             val taken = result.get(CaptureResult.SENSOR_TIMESTAMP)
-            if (cam != null && area != null && taken != null) CropLog.shared.put(taken / 1000, reportedShare(result, cam, area))
+            if (cam != null && area != null && taken != null) CropLog.shared.put(taken / 1000, reportedShare(result, cam, area), cam.id)
             result.get(CaptureResult.SENSOR_FRAME_DURATION)?.let { ns ->
                 synchronized(frameDurations) {
                     frameDurations.addLast(ns)

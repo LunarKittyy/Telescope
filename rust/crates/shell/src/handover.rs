@@ -366,16 +366,17 @@ impl Handover {
 
 /// The longest a picture is held for a switch that is never sent; a phone slow to say its state has this long.
 const UNSENT_S: f64 = 10.0;
+/// Frames naming no lens that a hold waits through at a stream's start, before the phone is taken not to name lenses.
+const UNNAMED_FRAMES: u32 = 10;
 
-/// A lens switch on its way: the old lens's frames keep the framing they had.
+/// A lens switch on its way: frames from other lenses keep the framing the picture had.
 struct Hold {
+    lens: String,
     shown: (View, (f64, f64, f64)),
-    /// None until the switch is sent, then the longest the old lens is waited out.
+    /// None until the switch is sent, then the longest the lens is waited for.
     until: Option<f64>,
     /// When it ends whatever was or wasn't sent, from its first frame.
     limit: Option<f64>,
-    /// A held frame had a tag: one without is this phone's too.
-    tagged: bool,
 }
 
 #[derive(Default)]
@@ -383,8 +384,11 @@ struct Inner {
     hold: Option<Hold>,
     /// The view and phone crop the window asked for last.
     latest: Option<(View, (f64, f64, f64))>,
-    /// The camera pauses counted before the last frame.
-    pauses: Option<u32>,
+    /// A frame since the last reset named its lens, and how many frames there have been.
+    named: bool,
+    frames: u32,
+    /// The lens a hold gave up waiting for, until the window hears of it.
+    expired: Option<String>,
     /// The stream the phone share is for.
     source: Option<String>,
     handover: Option<Handover>,
@@ -405,7 +409,7 @@ impl Inner {
         self.guess = None;
         self.shown = None;
         self.tags = Tags::default();
-        (self.hold, self.pauses) = (None, None);
+        (self.hold, self.named, self.frames, self.expired) = (None, false, 0, None);
     }
 
     /// The share on its way to a tagging phone has shown up, or had all the time it is given: frames are no longer looked at.
@@ -446,15 +450,18 @@ impl ViewGate {
         let tags = &mut inner.tags;
         (tags.known, tags.showing, tags.compare, tags.misses, tags.last_tag) = (None, None, None, 0, None);
         tags.awaiting = if tags.tagged { AWAIT_TAG_FRAMES } else { 0 };
-        (inner.last, inner.shown, inner.pauses) = (None, None, None);
+        (inner.last, inner.shown) = (None, None);
     }
 
-    /// Frames are shown as `shown` until the lens being switched to delivers its first one.
-    pub fn hold(&self, shown: (View, (f64, f64, f64))) {
-        self.0.lock().unwrap().hold = Some(Hold { shown, until: None, limit: None, tagged: false });
+    /// Frames are shown as `shown` until `lens` delivers its first one.
+    pub fn hold(&self, lens: &str, shown: (View, (f64, f64, f64))) {
+        let mut inner = self.0.lock().unwrap();
+        // One already waiting has its framing on screen: a second preset keeps that, not the first preset's
+        let shown = inner.hold.take().map_or(shown, |h| h.shown);
+        inner.hold = Some(Hold { lens: lens.into(), shown, until: None, limit: None });
     }
 
-    /// The switch has gone out: a new camera's first frame ends the hold, and `until` does at the latest.
+    /// The switch has gone out: the lens's first frame ends the hold, and `until` does at the latest.
     pub fn switch_sent(&self, until: f64) {
         if let Some(hold) = self.0.lock().unwrap().hold.as_mut() {
             hold.until = Some(until);
@@ -466,6 +473,11 @@ impl ViewGate {
         if let Some(hold) = self.0.lock().unwrap().hold.as_mut() {
             hold.until = Some(f64::NEG_INFINITY);
         }
+    }
+
+    /// The lens a hold gave up waiting for since this was last asked.
+    pub fn take_expired(&self) -> Option<String> {
+        self.0.lock().unwrap().expired.take()
     }
 
     pub fn source_epoch(&self, source: &str) -> u64 {
@@ -589,14 +601,15 @@ impl ViewGate {
         if inner.source.as_deref() != Some(source) {
             return Some(Checked::default());
         }
-        let before = inner.pauses.replace(frame.capture_pauses);
+        inner.named |= frame.phone_lens.is_some();
+        inner.frames = inner.frames.saturating_add(1);
         if let Some(mut hold) = inner.hold.take() {
-            let new_camera = before.is_some_and(|b| b != frame.capture_pauses);
             let limit = *hold.limit.get_or_insert(now + UNSENT_S);
-            // Only a phone that times and tags its frames is held: the others have no way to say a frame is the new lens's
-            hold.tagged |= frame.phone_share.is_some() || inner.tags.tagged;
-            let told = frame.capture_ns.is_some() && hold.tagged;
-            if told && now < limit && hold.until.is_none_or(|until| !new_camera && now < until) {
+            let there = frame.phone_lens.as_deref() == Some(hold.lens.as_str());
+            let late = now >= limit || hold.until.is_some_and(|until| now >= until);
+            // A phone that names no lenses can't say when the new one is on: it is only waited on as a stream starts
+            let naming = inner.named || inner.frames <= UNNAMED_FRAMES;
+            if !there && !late && naming {
                 let shown = hold.shown.clone();
                 inner.hold = Some(hold);
                 let crop = Some(shown.1);
@@ -605,6 +618,9 @@ impl ViewGate {
                     shown
                 });
                 return Some(Checked { changed, unsure: false, crop });
+            }
+            if late && !there {
+                inner.expired = Some(hold.lens);
             }
             // The steps still have the held view in them: where neither tags nor a handover say the crop, the window's goes back
             inner.shown = None;

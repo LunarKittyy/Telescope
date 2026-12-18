@@ -282,6 +282,17 @@ ff x 16       ratio, crop, x, y as 4 byte big-endian floats
 
 The desktop crops each frame against it. That way a new crop sent while zooming or framing is taken over on exactly the frame that first shows it, and a crop the camera changed or ignored is still known. The phone sends it only together with a capture time, since that's what the desktop finds the frame by after decoding. The phone tags a frame when the camera's report for it has already come in or arrives within 8 ms. Now and then a frame goes out untagged. Once a stream's frames have had tags, an untagged frame while a new crop is on its way could be either crop. The desktop compares its picture with the frames before it, as for an older phone. The first frame of such a run is skipped, the rest are shown. At other times it gets the crop of the frame before it. From a phone whose frames carry none (an older phone), the desktop finds the frame by comparing pictures, as before. An older desktop skips the message.
 
+A third message names the lens that took the frame, again only with a capture time:
+
+```
+05            payload type 5, user_data_unregistered
+nn            payload size, 16 + the id's length (1 to 64 bytes)
+54 45 4C 45 53 43 4F 50 45 2D 4C 45 4E 53 31 31   "TELESCOPE-LENS11"
+..            the lens's id in UTF-8, as `/v1/state` lists it in `cameras`
+```
+
+A preset that changes lens keeps the old lens's picture at its earlier framing until a frame with the new lens's id arrives. If none does, it gives up 3 seconds after the switch was sent, or 10 seconds after the first frame if no switch went out. From a phone whose frames name no lens (an older phone, or MJPEG), the preset's framing is applied at once.
+
 ## `GET /v1/video.udp` (experimental)
 
 The same H.264 as `/v1/video.h264`, with the frames sent over UDP. One lost packet on a busy Wi-Fi doesn't hold up everything behind it the way TCP does. The desktop only requests it on a Wi-Fi route with the Light format and **UDP on Wi-Fi** switched on in Settings (off by default). With Dynamic it also needs `udpDynamic` in the phone's `/v1/ping` (an older phone gets Dynamic over TCP as before). Changing the switch, or entering Dynamic with an older phone, reconnects onto the appropriate transport.

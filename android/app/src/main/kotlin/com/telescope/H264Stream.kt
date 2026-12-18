@@ -42,13 +42,18 @@ object H264Stream {
     private val TIME_UUID = "TELESCOPE-TIME11".toByteArray(Charsets.US_ASCII)
     // "TELESCOPE-CROP11": the one that marks the crop the camera reported for the picture, a second message in the same SEI
     private val CROP_UUID = "TELESCOPE-CROP11".toByteArray(Charsets.US_ASCII)
+    // "TELESCOPE-LENS11": the id of the lens that took the picture, a third message in the same SEI
+    private val LENS_UUID = "TELESCOPE-LENS11".toByteArray(Charsets.US_ASCII)
+    // Far past any camera id, and short enough for the message's one size byte
+    private const val LENS_BYTES = 64
 
     /**
      * An SEI NAL unit carrying the frame's capture time, to go in front of its packet. [realtime] says which clock
      * [timeNs] is on: true = elapsed realtime (clock byte 0), false = System.nanoTime (1); null sends none. [share] is the
-     * crop the camera reported for the frame as the `zoom` control's ratio, crop, x and y; a computer finds the frame by its time, so it goes only with one.
+     * crop the camera reported for the frame as the `zoom` control's ratio, crop, x and y; a computer finds the frame by its time, so it goes only with one,
+     * as does [lens], the id `/v1/state` lists the lens that took it under.
      */
-    fun captureTimeSei(realtime: Boolean?, timeNs: Long, share: FloatArray? = null): ByteArray {
+    fun captureTimeSei(realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null): ByteArray {
         if (realtime == null) return ByteArray(0)
         val rbsp = java.io.ByteArrayOutputStream()
         // Payload type 5 (user data unregistered), size 25: the UUID, the clock byte and the time
@@ -58,6 +63,10 @@ object H264Stream {
         if (share != null && share.size == 4) {
             rbsp.write(5); rbsp.write(32); rbsp.write(CROP_UUID)
             for (v in share) { val bits = v.toRawBits(); for (i in 0 until 4) rbsp.write(bits ushr (24 - 8 * i)) }
+        }
+        val id = lens?.toByteArray(Charsets.UTF_8)
+        if (id != null && id.size in 1..LENS_BYTES) {
+            rbsp.write(5); rbsp.write(16 + id.size); rbsp.write(LENS_UUID); rbsp.write(id)
         }
         rbsp.write(0x80)
         // Emulation prevention: an 03 goes in after each 00 00 that a 00..03 follows, so nothing in it looks like a start code
@@ -73,8 +82,8 @@ object H264Stream {
     }
 
     // Read the codec bytes straight into the packet, between its capture time and delimiter
-    fun packet(codec: ByteBuffer, realtime: Boolean?, timeNs: Long, share: FloatArray? = null): ByteArray {
-        val sei = captureTimeSei(realtime, timeNs, share)
+    fun packet(codec: ByteBuffer, realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null): ByteArray {
+        val sei = captureTimeSei(realtime, timeNs, share, lens)
         val size = codec.remaining()
         val packet = ByteArray(sei.size + size + AUD.size)
         sei.copyInto(packet)
@@ -197,9 +206,12 @@ class H264ClientQueue(
     }
 }
 
+/** What a frame is tagged with: the crop its camera reported and that camera's lens id. */
+class FrameTag(val share: FloatArray, val lens: String?)
+
 /**
- * The crop the camera reported for each recent frame, by its sensor time in microseconds, for the encoder to tag the frame
- * with. A frame gets the crop logged at its own time, give or take TOLERANCE_US (a time cut to microseconds, an offset between
+ * The crop the camera reported for each recent frame and its lens, by its sensor time in microseconds, for the encoder to tag
+ * the frame with. A frame gets what was logged at its own time, give or take TOLERANCE_US (a time cut to microseconds, an offset between
  * clocks sampled a little off), which is far less than a frame at any rate, so it never gets its neighbour's. The encoder's
  * time is on one of a few clocks ([begin]): the likeliest is tried first and waited for a little, as the camera's result now
  * and then comes a few ms after the frame; a clock that keeps matching when the likeliest doesn't becomes the likeliest.
@@ -207,21 +219,21 @@ class H264ClientQueue(
 class CropLog(private val capacity: Int = 64) {
     private val lock = ReentrantLock()
     private val arrived = lock.newCondition()
-    private val shares = java.util.TreeMap<Long, FloatArray>()
+    private val shares = java.util.TreeMap<Long, FrameTag>()
     // What to add to an encoder time to put it on the camera's clock, likeliest first
     private var offsets = longArrayOf(0L)
     // Frames in a row found on a clock other than the likeliest
     private var elsewhere = 0
 
-    fun put(timeUs: Long, share: FloatArray) = lock.withLock {
-        shares[timeUs] = share
+    fun put(timeUs: Long, share: FloatArray, lens: String? = null) = lock.withLock {
+        shares[timeUs] = FrameTag(share, lens)
         while (shares.size > capacity) shares.pollFirstEntry()
         arrived.signalAll()
     }
 
     // Preview uses the sensor clock and must not wait for a late result or change the encoder's clock selection.
     fun forPreview(timeUs: Long): FloatArray? = lock.withLock {
-        shares.floorEntry(timeUs + TOLERANCE_US)?.takeIf { timeUs - it.key <= MAX_GAP_US }?.value
+        shares.floorEntry(timeUs + TOLERANCE_US)?.takeIf { timeUs - it.key <= MAX_GAP_US }?.value?.share
     }
 
     /** A new encoder, whose times are on the camera's clock once [offsetsUs] (likeliest first) is added. */
@@ -235,7 +247,10 @@ class CropLog(private val capacity: Int = 64) {
      * The crop of the frame the encoder stamped [encoderUs], or null when its result hasn't come. Waits up to [waitMs], only
      * while that frame's result on the likeliest clock is the next one due, so a lost result or a wrong clock never holds the caller long.
      */
-    fun take(encoderUs: Long, waitMs: Long): FloatArray? = lock.withLock {
+    fun take(encoderUs: Long, waitMs: Long): FloatArray? = takeTag(encoderUs, waitMs)?.share
+
+    /** [take], with the lens that took the frame. */
+    fun takeTag(encoderUs: Long, waitMs: Long): FrameTag? = lock.withLock {
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(waitMs)
         // Only the likeliest clock until the wait is over: on another, an earlier frame's result can sit at this one's time
         var share = at(encoderUs + offsets[0])?.also { found(0) }
@@ -248,7 +263,7 @@ class CropLog(private val capacity: Int = 64) {
         share ?: find(encoderUs)
     }
 
-    private fun find(encoderUs: Long): FloatArray? {
+    private fun find(encoderUs: Long): FrameTag? {
         for (i in offsets.indices) {
             val share = at(encoderUs + offsets[i]) ?: continue
             found(i)
@@ -274,7 +289,7 @@ class CropLog(private val capacity: Int = 64) {
     }
 
     // The crop logged within TOLERANCE_US of timeUs
-    private fun at(timeUs: Long): FloatArray? {
+    private fun at(timeUs: Long): FrameTag? {
         val best = listOfNotNull(shares.floorEntry(timeUs), shares.ceilingEntry(timeUs)).minByOrNull { kotlin.math.abs(it.key - timeUs) } ?: return null
         return best.value.takeIf { kotlin.math.abs(best.key - timeUs) <= TOLERANCE_US }
     }

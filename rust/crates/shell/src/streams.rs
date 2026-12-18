@@ -1012,6 +1012,14 @@ impl Window {
                 self.state.borrow_mut().bus.emit(Event::FrameSizeChanged { source_id: source.id_str().into(), width: w, height: h });
             }
             WorkerEvent::Preview(..) => {}
+            WorkerEvent::LensWaitOver(lens) => {
+                {
+                    let st = &mut *self.state.borrow_mut();
+                    let said = st.vc.lens_wait_over(&st.view, &lens, crate::shell::now_s());
+                    st.apply_said(said);
+                }
+                self.process();
+            }
             WorkerEvent::CameraFailed(why) => {
                 let issue = Issue {
                     title: tr("Virtual camera problem"), text: why, actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false,

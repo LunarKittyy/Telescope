@@ -263,6 +263,25 @@ class H264StreamTest {
         assertArrayEquals(H264Stream.captureTimeSei(true, 5), H264Stream.captureTimeSei(true, 5, null))
     }
 
+    @Test
+    fun `the lens goes after the crop in the same SEI, and only with a time`() {
+        val share = floatArrayOf(1f, 2f, 0.5f, 0f)
+        val plain = H264Stream.captureTimeSei(false, 0x0102030405060708L, share)
+        val lens = hex(0x05, 17) + "TELESCOPE-LENS11".toByteArray(Charsets.US_ASCII) + "2".toByteArray()
+        assertArrayEquals(plain.copyOfRange(0, plain.size - 1) + lens + hex(0x80), H264Stream.captureTimeSei(false, 0x0102030405060708L, share, "2"))
+        assertEquals(0, H264Stream.captureTimeSei(null, 1, share, "2").size)
+        assertArrayEquals(H264Stream.captureTimeSei(true, 5), H264Stream.captureTimeSei(true, 5, null, "x".repeat(65)))
+    }
+
+    @Test
+    fun `the crop log keeps each frame's lens with its crop`() {
+        val log = CropLog()
+        log.put(10_000, crop(1f), "0")
+        log.put(43_333, crop(2f), "2")
+        assertEquals("0", log.takeTag(10_000, 0)?.lens)
+        assertEquals("2", log.takeTag(43_333, 0)?.lens)
+    }
+
     private fun crop(c: Float) = floatArrayOf(1f, c, 0.5f, 0.5f)
 
     @Test

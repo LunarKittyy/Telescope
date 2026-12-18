@@ -1317,12 +1317,9 @@ fn decode(codec: &mut Codec, steps: Option<&Steps>, data: &[u8], strict: bool, c
             None => std::borrow::Cow::Borrowed(unit),
         };
         let unit = &unit[..];
-        let (found, crop) = stamp::read(unit);
+        let (found, tag) = stamp::read(unit);
         let pts = found.and_then(Stamp::to_pts);
-        crops.note(pts, crop);
-        if let Some(stamp) = found {
-            crops.1.note(stamp);
-        }
+        crops.note(pts, tag);
         let units = match steps {
             Some(s) => s.step(unit),
             None => vec![unit.to_vec()],
@@ -1356,8 +1353,8 @@ fn decode(codec: &mut Codec, steps: Option<&Steps>, data: &[u8], strict: bool, c
             Ok(taken) => {
                 newest = taken.map(|(mut frame, pts)| {
                     frame.capture_ns = pts.and_then(Stamp::from_pts).and_then(|s| clock?.to_desktop(s.clock, s.ns));
-                    frame.phone_share = crops.take(pts);
-                    frame.capture_pauses = pts.and_then(Stamp::from_pts).map_or(0, |s| crops.1.before(s.ns));
+                    let tag = crops.take(pts);
+                    (frame.phone_share, frame.phone_lens) = (tag.crop, tag.lens);
                     frame
                 })
             }
