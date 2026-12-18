@@ -63,4 +63,13 @@ class H264EncoderTest {
         assertEquals(left, H264Encoder.ordered(left, first))  // the one it accepted before isn't put back in front
         assertTrue(H264Encoder.usable(attempts, attempts.toSet()).isEmpty())
     }
+
+    @Test
+    fun `a silent lens does not mark the same size and rate on another lens`() {
+        val silent = mutableMapOf<H264Encoder.Companion.Shape, Set<H264Encoder.Attempt>>()
+        val attempts = H264Encoder.attemptsFor(28)
+        silent[H264Encoder.Companion.Shape("2", 1920, 1080, 30)] = attempts.toSet()
+        val other = silent[H264Encoder.Companion.Shape("0", 1920, 1080, 30)].orEmpty()
+        assertEquals(attempts, H264Encoder.usable(attempts, other))
+    }
 }

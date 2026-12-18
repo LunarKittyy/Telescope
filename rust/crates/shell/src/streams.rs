@@ -1678,6 +1678,9 @@ impl Window {
         }
         if moved.contains(&"lens") {
             if let Some(camera) = camera {
+                if let Some(id) = camera.get("id").and_then(Value::as_str) {
+                    self.state.borrow_mut().vc.note_phone_lens(id);
+                }
                 let st = self.state.borrow();
                 st.bus.emit(Event::PhoneStateUpdated { state: state.clone() });
                 st.bus.emit(Event::CameraSwitched { camera });

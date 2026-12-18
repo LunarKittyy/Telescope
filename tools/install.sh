@@ -27,7 +27,37 @@ install() {
     fi
 
     echo "Telescope installed. Launching..."
-    nohup "$app" </dev/null >/dev/null 2>&1 &
+    launch
+}
+
+# Start the app, and if it dies straight away retry without FUSE, then show the error
+launch() {
+    local log pid
+    log=$(mktemp)
+    nohup "$app" </dev/null >"$log" 2>&1 &
+    pid=$!
+    sleep 3
+    if kill -0 "$pid" 2>/dev/null; then
+        rm -f "$log"
+        return
+    fi
+
+    # The AppImage can't mount itself without fusermount or /dev/fuse
+    APPIMAGE_EXTRACT_AND_RUN=1 nohup "$app" </dev/null >"$log" 2>&1 &
+    pid=$!
+    sleep 3
+    if kill -0 "$pid" 2>/dev/null; then
+        rm -f "$log"
+        echo "Telescope can't mount itself here, so it runs unpacked and starts a bit slower."
+        echo "Install fuse3 (or fuse) to fix that."
+        return
+    fi
+
+    echo "Telescope didn't start. Its error:"
+    head -n 10 "$log"
+    rm -f "$log"
+    echo "Run $app to try again."
+    return 1
 }
 
 uninstall() {

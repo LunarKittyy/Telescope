@@ -1,9 +1,9 @@
-//! A deadline-bound TCP reader for stream sources that can be stopped while blocked on the network.
+//! A deadline-bound TCP connection for stream sources that can be stopped while blocked on the network.
 
 use telescope_core::media::{FeedStopper, OpenStop};
 use polling::{Event, Events, Poller};
 use socket2::{Domain, Protocol, Socket, Type};
-use std::io::{self, ErrorKind, Read};
+use std::io::{self, ErrorKind, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -86,6 +86,20 @@ impl TcpReader {
                 result => return result,
             }
         }
+    }
+
+    pub fn write_all(&mut self, mut data: &[u8], deadline: Instant) -> io::Result<()> {
+        while !data.is_empty() {
+            self.check(Some(deadline))?;
+            match (&self.stop.socket).write(data) {
+                Ok(0) => return Err(ErrorKind::WriteZero.into()),
+                Ok(count) => data = &data[count..],
+                Err(error) if error.kind() == ErrorKind::WouldBlock => self.ready(Event::writable(0), Some(deadline))?,
+                Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
     }
 
     fn check(&self, deadline: Option<Instant>) -> io::Result<()> {

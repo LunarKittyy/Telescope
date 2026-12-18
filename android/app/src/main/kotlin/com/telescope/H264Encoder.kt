@@ -13,6 +13,7 @@ import android.view.Surface
 
 // Hardware H.264 from a camera Surface. Packets come out in Annex-B form, on the encoder's own thread.
 class H264Encoder(
+    lens: String,
     width: Int,
     height: Int,
     fps: Int,
@@ -62,15 +63,15 @@ class H264Encoder(
 
         // What the encoder accepted for a size and rate, kept until the app restarts: a rebuild starts there instead of
         // configuring the ones this phone already refused
-        data class Shape(val width: Int, val height: Int, val fps: Int)
+        data class Shape(val lens: String, val width: Int, val height: Int, val fps: Int)
         private val accepted = java.util.concurrent.ConcurrentHashMap<Shape, Attempt>()
 
         // The accepted attempt first, then the rest as they were, so one that stops working still falls back to them
         fun ordered(attempts: List<Attempt>, accepted: Attempt?): List<Attempt> =
             if (accepted == null || accepted !in attempts) attempts else listOf(accepted) + (attempts - accepted)
 
-        // Attempts an encoder took and then put out nothing with, kept until the app restarts: a rebuild skips them,
-        // and with none left the size isn't available
+        // Attempts an encoder took and then put out nothing with, kept until the app restarts: a rebuild of the same lens
+        // skips them, and with none left the size isn't available there
         private val silent = java.util.concurrent.ConcurrentHashMap<Shape, Set<Attempt>>()
 
         fun usable(attempts: List<Attempt>, silent: Set<Attempt>): List<Attempt> = attempts - silent
@@ -127,7 +128,7 @@ class H264Encoder(
     val outputRate = FrameRate()  // frames it actually encodes, to check a cap from setMaxFps took
     @Volatile var encoded = 0L  // frames it has put out so far, whether or not they were sent
         private set
-    private val shape = Shape(width, height, fps)
+    private val shape = Shape(lens, width, height, fps)
     private var attempt: Attempt? = null  // the one it was set up with
     @Volatile private var lastPtsUs = Long.MIN_VALUE
     @Volatile private var reordered = false

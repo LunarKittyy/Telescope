@@ -329,3 +329,163 @@ fn an_unsupported_codec_is_explained_in_the_waiting_text() {
 fn a_dead_peer_before_the_first_keyframe_ends_the_open() {
     open_error(start(), "peer closed the connection");
 }
+
+// ── Asking the phone for H.264 in standard colour ────────────────────────────────────
+
+const HEVC: &[u8] = br#"{"codec":"hevc","width":1280,"height":720,"kind":"camera"}"#;
+const HLG_STATE: &[u8] = br#"{"codec":"hevc","hdr":true,"codecs":["hevc"],"colors":["sdr","hlg"]}"#;
+const HEVC_STATE: &[u8] = br#"{"codec":"hevc","codecs":["h264","hevc"],"colors":["sdr","hlg"]}"#;
+
+fn read_packet(socket: &mut TcpStream) -> (u8, Vec<u8>) {
+    let mut head = [0; 20];
+    socket.read_exact(&mut head).unwrap();
+    assert_eq!(&head[..5], b"OBSC\x01");
+    let mut payload = vec![0; u32::from_be_bytes(head[16..].try_into().unwrap()) as usize];
+    socket.read_exact(&mut payload).unwrap();
+    (head[5], payload)
+}
+
+/// What the phone is sent for this STATE (None when nothing arrives), before it carries on with `then`.
+fn format_asked(order: impl FnOnce() -> Vec<Vec<u8>> + Send + 'static, then: Vec<u8>, expect: Option<&'static str>) {
+    let (source, peer) = peer(move |mut socket| {
+        socket.write_all(&order().concat()).unwrap();
+        match expect {
+            Some(command) => {
+                let (kind, payload) = read_packet(&mut socket);
+                assert_eq!((kind, String::from_utf8(payload).unwrap()), (7, command.to_string()));
+            }
+            None => {
+                socket.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
+                assert!(matches!(socket.read(&mut [0; 1]), Ok(0) | Err(_)), "a command arrived");
+            }
+        }
+        socket.write_all(&then).unwrap();
+    });
+    let (_, mut feed) = source.open_feed().unwrap();
+    assert_eq!(feed.read().unwrap().data, KEYFRAME);
+    peer.join().unwrap();
+}
+
+#[test]
+fn a_phone_in_hevc_is_asked_for_h264_in_standard_colour_before_its_config_is_judged() {
+    format_asked(
+        || vec![packet(1, false, HELLO), packet(8, false, HEVC_STATE), packet(2, false, HEVC), packet(3, true, b"hevc picture")],
+        [packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat(),
+        Some(r#"{"cmd":"set_format","codec":"h264","color":"sdr"}"#),
+    );
+}
+
+#[test]
+fn the_request_follows_a_state_that_comes_after_the_config() {
+    format_asked(
+        || vec![packet(1, false, HELLO), packet(2, false, HEVC), packet(8, false, HEVC_STATE)],
+        [packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat(),
+        Some(r#"{"cmd":"set_format","codec":"h264","color":"sdr"}"#),
+    );
+}
+
+#[test]
+fn a_phone_with_no_colour_list_is_asked_for_the_codec_alone() {
+    format_asked(
+        || vec![packet(1, false, HELLO), packet(8, false, br#"{"codec":"hevc","codecs":["hevc","h264"]}"#), packet(2, false, HEVC)],
+        [packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat(),
+        Some(r#"{"cmd":"set_format","codec":"h264"}"#),
+    );
+}
+
+#[test]
+fn a_phone_in_hlg_is_asked_for_standard_colour_though_it_lists_only_hevc() {
+    format_asked(
+        || vec![packet(1, false, HELLO), packet(8, false, HLG_STATE), packet(2, false, br#"{"codec":"hevc","color":"hlg","width":1280,"height":720}"#)],
+        [packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat(),
+        Some(r#"{"cmd":"set_format","codec":"h264","color":"sdr"}"#),
+    );
+}
+
+#[test]
+fn a_phone_already_sending_h264_in_standard_colour_is_left_alone() {
+    format_asked(
+        || vec![packet(1, false, HELLO), packet(8, false, br#"{"codec":"h264","codecs":["h264","hevc"],"colors":["sdr","hlg"]}"#), packet(2, false, CONFIG)],
+        packet(3, true, KEYFRAME),
+        None,
+    );
+}
+
+#[test]
+fn a_phone_that_cannot_do_h264_is_not_asked_and_the_card_explains() {
+    let (source, peer) = peer(|mut socket| {
+        let state = br#"{"codec":"hevc","hdr":true,"codecs":["hevc"]}"#;
+        socket.write_all(&[packet(1, false, HELLO), packet(8, false, state), packet(2, false, HEVC)].concat()).unwrap();
+        socket.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
+        assert!(matches!(socket.read(&mut [0; 1]), Ok(0) | Err(_)), "a command arrived");
+    });
+    match source.open_feed() {
+        Err(error) => assert!(error.ends_with("expected an H.264 SDR camera VIDEO_CONFIG"), "{error}"),
+        Ok(_) => panic!("opened a feed that can't be shown"),
+    }
+    peer.join().unwrap();
+    assert!(source.waiting_text().contains("H.264 in standard colour"));
+}
+
+#[test]
+fn a_phone_that_ignores_the_request_ends_the_open_with_the_explanation() {
+    let (source, peer) = peer(|mut socket| {
+        socket.write_all(&[packet(1, false, HELLO), packet(8, false, HEVC_STATE), packet(2, false, HEVC)].concat()).unwrap();
+        assert_eq!(read_packet(&mut socket).0, 7);
+        assert_eq!(socket.read(&mut [0]).unwrap(), 0);
+    });
+    match source.open_feed() {
+        Err(error) => assert!(error.ends_with("expected an H.264 SDR camera VIDEO_CONFIG"), "{error}"),
+        Ok(_) => panic!("opened a feed that can't be shown"),
+    }
+    peer.join().unwrap();
+}
+
+#[test]
+fn a_late_state_asks_without_breaking_the_picture_and_the_answer_starts_at_a_keyframe() {
+    let (source, peer) = peer(|mut socket| {
+        socket.write_all(&[start(), packet(3, true, KEYFRAME), packet(8, false, HEVC_STATE)].concat()).unwrap();
+        assert_eq!(read_packet(&mut socket).0, 7);
+        socket.write_all(&[packet(2, false, CONFIG), packet(3, false, DEPENDENT), packet(3, true, KEYFRAME), packet(3, false, DEPENDENT)].concat()).unwrap();
+    });
+    let (_, mut feed) = source.open_feed().unwrap();
+    assert_eq!(feed.read().unwrap().data, KEYFRAME);
+    assert_eq!(feed.read().unwrap().data, DEPENDENT);
+    peer.join().unwrap();
+}
+
+#[test]
+fn every_connection_asks_again() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let source = LensLinkSource::new(listener.local_addr().unwrap());
+    let peer = thread::spawn(move || {
+        for _ in 0..2 {
+            let (mut socket, _) = listener.accept().unwrap();
+            socket.write_all(&[packet(1, false, HELLO), packet(8, false, HEVC_STATE), packet(2, false, HEVC)].concat()).unwrap();
+            assert_eq!(read_packet(&mut socket).0, 7);
+            socket.write_all(&[packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat()).unwrap();
+            assert_eq!(socket.read(&mut [0]).unwrap(), 0);
+        }
+    });
+    for _ in 0..2 {
+        let (_, mut feed) = source.open_feed().unwrap();
+        assert_eq!(feed.read().unwrap().data, KEYFRAME);
+    }
+    peer.join().unwrap();
+}
+
+#[test]
+fn what_to_ask_for_comes_from_the_state() {
+    use protocol::format_request;
+    use telescope_core::json;
+    let ask = |state| format_request(&state).map(|command| command.to_string());
+    assert_eq!(ask(json!({"codecs": ["h264"], "colors": ["sdr", "log"], "codec": "hevc"})).as_deref(), Some(r#"{"cmd":"set_format","codec":"h264","color":"sdr"}"#));
+    assert_eq!(ask(json!({"codecs": ["h264"]})).as_deref(), Some(r#"{"cmd":"set_format","codec":"h264"}"#));
+    assert_eq!(ask(json!({"codec": "hevc", "color": "log", "codecs": ["hevc"], "colors": ["sdr", "log"]})).as_deref(), Some(r#"{"cmd":"set_format","codec":"h264","color":"sdr"}"#));
+    // Nothing to do, or nothing that could work
+    assert_eq!(ask(json!({"codec": "h264", "codecs": ["h264", "hevc"], "colors": ["sdr", "hlg"]})), None);
+    assert_eq!(ask(json!({"codec": "hevc", "codecs": ["hevc"]})), None);
+    assert_eq!(ask(json!({"codec": "hevc", "hdr": true, "codecs": ["hevc"], "colors": ["hlg"]})), None);
+    assert_eq!(ask(json!({"zoom": 1.0})), None);
+    assert_eq!(ask(json!({"codecs": "h264"})), None);
+}
