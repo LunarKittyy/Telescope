@@ -61,6 +61,9 @@ impl Drop for Fitter {
 
 impl Fitter {
     /// The picture in `frame` (a D3D11VA surface) scaled to `size` and copied as NV12 into `out`.
+    ///
+    /// # Safety
+    /// frame is a live D3D11VA frame and out an AVFrame that nothing else uses during the call.
     pub(crate) unsafe fn fit(&mut self, frame: *const ff::AVFrame, out: *mut ff::AVFrame, size: (u32, u32)) -> Result<(), String> {
         // SAFETY: frame is a live D3D11VA frame; everything taken from it lives as long as its device context.
         unsafe {
@@ -138,6 +141,9 @@ impl Fitter {
     }
 
     /// The picture scaled to `to` by the video processor into its own texture, in the colours it came in (BT.709 flagged both ways, so nothing is converted) with the driver's enhancements off.
+    ///
+    /// # Safety
+    /// texture and index are a decoder texture of device, which d3d describes.
     unsafe fn blt(&mut self, d3d: &DeviceContext, device: &ID3D11Device, texture: *mut c_void, index: u32, from: (u32, u32), to: (u32, u32)) -> Result<ID3D11Texture2D, String> {
         // SAFETY: called under FFmpeg's device lock with a live decoder texture.
         unsafe {
@@ -187,6 +193,8 @@ impl Fitter {
         }
     }
 
+    /// # Safety
+    /// d3d is the device context of device.
     unsafe fn make(d3d: &DeviceContext, device: &ID3D11Device, from: (u32, u32), to: (u32, u32)) -> Result<Made, String> {
         // SAFETY: called under FFmpeg's device lock.
         unsafe {

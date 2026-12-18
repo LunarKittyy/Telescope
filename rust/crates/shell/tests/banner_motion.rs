@@ -286,3 +286,30 @@ fn a_plugin_banner_says_which_plugin_it_is_from() {
         }
     }
 }
+
+// A banner's button is as wide as its whole label, in English and in the 40% longer pseudo language
+#[test]
+fn a_banner_button_shows_its_whole_label() {
+    use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+    let _still = offscreen::freeze_clock();
+    let measure = r#"import { Theme } from "@ui-kit/ui-kit.slint";
+export component T inherits Window {
+    in property <string> says;
+    out property <length> wide: measured.preferred-width;
+    measured := Text { text: root.says; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; }
+}"#;
+    let measured = make(measure, 900.0, 300.0);
+    for label in ["Switch to Automatic".to_string(), telescope_core::i18n::pseudo("Switch to Automatic")] {
+        let (ui, model) = up();
+        let Value::Struct(mut s) = row("start", "Can't connect to the phone", LONG, true, 0) else { panic!() };
+        let actions: Vec<Value> = vec![Value::String(label.as_str().into())];
+        s.set_field("actions".into(), Value::Model(ModelRc::new(VecModel::from(actions))));
+        model.push(Value::Struct(s));
+        frames(&ui, 60);
+        set(&measured, "says", Value::String(label.as_str().into()));
+        let button = ElementHandle::find_by_accessible_label(&ui, &label).find(|e| e.accessible_role() == Some(AccessibleRole::Button)).expect("the button");
+        // The button keeps Theme.u(6) = 12px on each side of its label
+        let needed = num(&measured, "wide") + 24.0;
+        assert!(button.size().width >= needed - 0.5, "{label:?} gets {} of {needed}", button.size().width);
+    }
+}

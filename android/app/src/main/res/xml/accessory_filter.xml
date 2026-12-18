@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What the desktop app tells the phone when it asks for accessory mode (rust/crates/link/src/aoa/mod.rs, strings()) -->
+    <usb-accessory manufacturer="Telescope" model="Telescope" version="1" />
+</resources>

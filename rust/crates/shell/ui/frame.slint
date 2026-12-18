@@ -265,7 +265,8 @@ component BannerButton inherits Rectangle {
     in property <bool> live: true;
     callback clicked;
     height: Theme.row;
-    width: btn.min-width;
+    // The whole label: the banner's text wraps to make room, however long a translation is
+    width: btn.preferred-width;
     accessible-role: none;
     btn := Button {
         width: parent.width;
