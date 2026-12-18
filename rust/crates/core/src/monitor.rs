@@ -237,6 +237,17 @@ pub(crate) fn program_name(path: &str) -> String {
     }
 }
 
+/// A Linux process's comm as a program name: Wine programs keep ".exe" there, which the kernel's 15-byte limit can cut short.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) fn comm_name(comm: &str) -> &str {
+    let endings: &[&str] = if comm.len() == 15 { &[".exe", ".ex", ".e", "."] } else { &[".exe"] };
+    let stem = endings.iter().find_map(|end| {
+        let (stem, tail) = comm.split_at_checked(comm.len().checked_sub(end.len())?)?;
+        (!stem.is_empty() && tail.eq_ignore_ascii_case(end)).then_some(stem)
+    });
+    stem.unwrap_or(comm)
+}
+
 /// The first line of /proc/stat ("cpu  user nice system idle iowait irq softirq steal ...") as busy and total jiffies.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub(crate) fn parse_proc_stat(text: &str) -> Option<CpuTimes> {
