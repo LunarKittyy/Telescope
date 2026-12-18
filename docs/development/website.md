@@ -1,4 +1,4 @@
-<!-- covers: site/zola.toml site/templates site/static/js site/static/css tools/site.py .github/workflows/site.yml; checked: 3d2262b09 -->
+<!-- covers: site/zola.toml site/templates site/static/js site/static/css tools/site.py .github/workflows/site.yml; checked: 6c1f2cc9d -->
 # Website
 
 [telescope.webcam](https://telescope.webcam) is built with [Zola](https://www.getzola.org). The pages are Markdown in `site-docs/`. The templates, styles, scripts and pictures are in `site/`.
