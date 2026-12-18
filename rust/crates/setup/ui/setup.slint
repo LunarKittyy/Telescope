@@ -39,6 +39,18 @@ export component VirtualCameraSettings inherits Card {
     in property <string> persist-kind: "status_dim";
     in property <string> persist-command;
     in property <string> persist-tip;
+    in property <string> usb-text;
+    in property <string> usb-kind: "status_dim";
+    in property <string> usb-command;
+    in property <string> usb-button;
+    in property <bool> usb-enabled;
+    in property <string> usb-tip;
+    in property <bool> all-shown;
+    in property <bool> all-enabled: true;
+    in property <string> all-text;
+    in property <string> all-kind: "status_dim";
+    in property <string> all-command;
+    in property <string> all-tip;
     in property <bool> extras-shown;
     in property <string> extras-text;
     in property <string> extras-kind: "status_dim";
@@ -61,6 +73,8 @@ export component VirtualCameraSettings inherits Card {
     callback unload-clicked;
     callback persist-toggled(bool);
     callback extras-clicked;
+    callback usb-clicked;
+    callback all-clicked;
     callback uc-clicked;
     callback adb-clicked;
     callback own-adb-clicked;
@@ -116,6 +130,36 @@ export component VirtualCameraSettings inherits Card {
             tip: extras-tip;
             removed => { root.extras-clicked(); }
         }
+    }
+    // The USB cable link needs a rule of its own, separate from the cameras: each can be there without the other
+    if linux: UnfoldGroup {
+        RailRow {
+            icon: Icons.usb;
+            label: @tr("USB link");
+            tip: @tr("Lets Telescope use the USB cable without adb");
+            tip-detail: root.usb-tip;
+            named: true;
+            hue: root.hue;
+            keywords: @tr("search" => "usb cable adb accessory udev rule permission direct faster latency linux phone");
+            Button { text: usb-button; tip: @tr("USB link"); tip-detail: root.usb-tip; enabled: root.usb-enabled; clicked => { root.usb-clicked(); } }
+        }
+        StatusRow { text: usb-text; kind: usb-kind; detail: usb-text; }
+        CommandRow { command: usb-command; copy(c) => { root.copy(c); } }
+        Unfolding {
+            open: all-shown;
+            RailRow {
+                icon: Icons.power;
+                label: @tr("Cameras and USB link");
+                tip: @tr("Remove the virtual cameras and the USB link together");
+                tip-detail: root.all-tip;
+                named: true;
+                hue: root.hue;
+                keywords: @tr("search" => "remove uninstall undo all cameras usb link rule unload");
+                Button { text: @tr("Remove all"); tip: @tr("Remove all"); tip-detail: root.all-tip; enabled: root.all-enabled; clicked => { root.all-clicked(); } }
+            }
+        }
+        StatusRow { text: all-shown ? root.all-text : ""; kind: root.all-kind; detail: root.all-text; }
+        CommandRow { command: all-command; copy(c) => { root.copy(c); } }
     }
     if !linux: UnfoldGroup {
         RailRow {

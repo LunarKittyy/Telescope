@@ -710,6 +710,9 @@ msgstr "Камера вимкнена"
 msgid "Camera on"
 msgstr "Камера ввімкнена"
 
+msgid "Cameras and USB link"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "Не вдається підключитися до телефону"
 
@@ -725,6 +728,9 @@ msgstr "Не вдалося відкрити цю картинку"
 #, python-brace-format
 msgid "Can't open {name}"
 msgstr "Не вдалося відкрити {name}"
+
+msgid "Can't reach the camera. Check that the app is still streaming."
+msgstr ""
 
 msgid "Can't reach the phone"
 msgstr "Не вдається зв'язатися з телефоном"
@@ -839,6 +845,9 @@ msgstr "Перевірити зараз"
 
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr "Перевіряти раз на день наявність нових версій доданих плагінів, релізи яких публікуються на GitHub, і показувати їх тут. Нічого не завантажується."
+
+msgid "Check that the app or camera is still streaming and on the same network"
+msgstr ""
 
 msgid "Check that the device is still on."
 msgstr "Перевірте, чи пристрій досі увімкнений."
@@ -1056,6 +1065,9 @@ msgstr "Підключено"
 msgid "Connecting"
 msgstr "Підключення"
 
+msgid "Connecting to the camera"
+msgstr ""
+
 #, python-brace-format
 msgid "Connecting to {url}..."
 msgstr "Підключення до {url}..."
@@ -1158,6 +1170,9 @@ msgstr "Не вдалося зберегти налаштування. Пере�
 msgid "Couldn't add more virtual cameras"
 msgstr "Не вдалося додати додаткові віртуальні камери"
 
+msgid "Couldn't change the USB rule"
+msgstr ""
+
 #, python-brace-format
 msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
 msgstr "Не вдалося змінити розмір камери, і віртуальна камера зникла. Трансляцію зупинено: {message}"
@@ -1235,6 +1250,9 @@ msgstr "Не вдалося прочитати це зображення"
 msgid "Couldn't read the photo"
 msgstr "Не вдалося прочитати знімок"
 
+msgid "Couldn't remove the setup"
+msgstr ""
+
 #, python-brace-format
 msgid "Couldn't remove them: {message}"
 msgstr "Не вдалося їх вилучити: {message}"
@@ -1264,6 +1282,9 @@ msgstr "Не вдалося налаштувати запуск Telescope під
 
 msgid "Couldn't set up the virtual camera"
 msgstr "Не вдалося налаштувати віртуальну камеру"
+
+msgid "Couldn't start reading the app's stream. Check its settings."
+msgstr ""
 
 msgid "Couldn't start streaming"
 msgstr "Не вдалося почати трансляцію"
@@ -2768,6 +2789,12 @@ msgstr "Дозволити веб-камері вибрати або задат�
 msgid "Let this stream be moved and changed again."
 msgstr "Дозволити знову переміщувати та змінювати цю трансляцію."
 
+msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
+msgstr ""
+
+msgid "Lets Telescope use the USB cable without adb"
+msgstr ""
+
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Letter"
 msgstr "Letter"
@@ -2860,6 +2887,11 @@ msgstr "Список змін, які Telescope вносить для плавн
 
 msgid "Live"
 msgstr "Наживо"
+
+#. Stargazer's mode that keeps adding every frame into the picture, not "on air"
+msgctxt "Stargazer mode"
+msgid "Live"
+msgstr ""
 
 msgid "Live numbers about the running stream."
 msgstr "Показники поточної трансляції наживо."
@@ -3284,6 +3316,12 @@ msgstr "Для ґіків"
 msgid "Network presence unavailable"
 msgstr "Виявлення в мережі недоступне"
 
+msgid "Network stream"
+msgstr ""
+
+msgid "Network stream is removed from the device picker."
+msgstr ""
+
 msgid "Never fix lens distortion."
 msgstr "Ніколи не виправляти викривлення об'єктива."
 
@@ -3491,6 +3529,12 @@ msgstr "Не збережено"
 
 msgid "Not sending anything"
 msgstr "Нічого не надсилає"
+
+msgid "Not set up"
+msgstr ""
+
+msgid "Not set up: Telescope uses adb over the cable"
+msgstr ""
 
 msgid "Not streaming"
 msgstr "Не транслює"
@@ -4375,6 +4419,9 @@ msgstr "Вилучити \"{name}\"? Це видалить його налашт
 msgid "Remove LUT"
 msgstr "Вилучити LUT"
 
+msgid "Remove all"
+msgstr ""
+
 msgid "Remove all clones, or all light trails in Light painting."
 msgstr "Прибрати всі клони або всі світлові сліди в «Малюванні світлом»."
 
@@ -4395,6 +4442,9 @@ msgstr "Вилучити завантаження?"
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "Прибрати відблиски кольору фону з контурів і шкіри."
+
+msgid "Remove the virtual cameras and the USB link together"
+msgstr ""
 
 msgid "Remove typing, fan noise and room hiss."
 msgstr "Прибрати стукіт клавіш, шум вентилятора та фонове шипіння."
@@ -4421,6 +4471,13 @@ msgstr "Вилучено"
 #, python-brace-format
 msgid "Removed {paths}"
 msgstr "Вилучено {paths}"
+
+#, python-brace-format
+msgid "Removed {path}"
+msgstr ""
+
+msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
+msgstr ""
 
 msgid "Removing…"
 msgstr "Вилучення…"
@@ -4988,6 +5045,9 @@ msgstr "Встановити на"
 msgid "Set to output on {camera} but no stream is running there."
 msgstr "Налаштовано виведення на {camera}, але там не запущено жодної трансляції."
 
+msgid "Set up"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr "Налаштувати додаткові віртуальні камери"
 
@@ -5002,6 +5062,9 @@ msgstr "Налаштуйте віртуальну камеру, її розмі�
 
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "Покроково налаштувати віртуальну камеру, додаток на телефоні та створення пари."
+
+msgid "Set up: Telescope can use the cable without adb"
+msgstr ""
 
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "Скинути дозволені дії для додатків ШІ до значень за замовчуванням. Журнал дій та історія скасування не скидаються."
@@ -5508,6 +5571,9 @@ msgstr "Почати або зупинити"
 msgid "Start streaming"
 msgstr "Почати трансляцію"
 
+msgid "Start streaming from the app"
+msgstr ""
+
 msgid "Start streaming to load lenses"
 msgstr "Почніть трансляцію, щоб завантажити об'єктиви"
 
@@ -5934,6 +6000,9 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Вкладка"
 
+msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+msgstr ""
+
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Робити серію знімків, коли щось рухається в намальованих зонах. Підходить для дикої природи та всього, що виникає, поки ніхто не дивиться."
 
@@ -6171,6 +6240,10 @@ msgstr ""
 "\n"
 "Відкрити журнал?"
 
+#, python-brace-format
+msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+msgstr ""
+
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope відхилив запит, оскільки він надійшов не від команди Telescope цього користувача."
 
@@ -6302,6 +6375,20 @@ msgstr "Додаток Telescope на {phone} старіший за цей."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "Додаток Telescope на {phone} старіший за цей. Оновіть його на телефоні."
 
+msgid "The USB link is already set up"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB link wasn't set up: {message}"
+msgstr ""
+
+msgid "The USB rule is not installed"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB rule wasn't removed: {message}"
+msgstr ""
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "Компонент Windows, який забезпечує роботу віртуальної камери"
 
@@ -6316,6 +6403,10 @@ msgstr "Адреса цього комп'ютера, яку використов
 
 msgid "The app"
 msgstr "Додаток"
+
+#, python-brace-format
+msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Рівень заряду батареї, що вважається низьким, зокрема під час заряджання, якщо заряд продовжує падати."
@@ -6381,6 +6472,10 @@ msgstr "Режим камери не дозволяє це налаштуван�
 
 msgid "The camera's photo settings could not be restored. Check its ISO and shutter speed."
 msgstr "Не вдалося відновити налаштування знімків камери. Перевірте її ISO та витримку."
+
+#, python-brace-format
+msgid "The cameras weren't removed: {message}"
+msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
@@ -6862,6 +6957,9 @@ msgstr "Відео призупинено під час зйомки фото…
 msgid "The video pauses while the phone maker's Night, HDR and Bokeh modes take a photo."
 msgstr "Відео призупиняється, поки фірмові режими телефону «Ніч», HDR і «Боке» роблять фото."
 
+msgid "The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once."
+msgstr ""
+
 msgid "The virtual camera has to be switched on first, which needs your password."
 msgstr "Спочатку потрібно увімкнути віртуальну камеру, для чого потрібен ваш пароль."
 
@@ -6957,6 +7055,9 @@ msgstr "У цьому LUT значення DOMAIN_MAX не більше за DOM
 
 msgid "This Telescope has no shortcuts."
 msgstr "Цей Telescope не має комбінацій клавіш."
+
+msgid "This also sets up the USB link if it is missing."
+msgstr ""
 
 msgid "This app needs an update"
 msgstr "Цей додаток потребує оновлення"
@@ -7350,6 +7451,9 @@ msgstr "USB не можна використовувати, доки не вст
 msgid "USB can't be used until adb is installed (Add device can get it)"
 msgstr "USB не можна використовувати, доки не встановлено adb («Додати пристрій» може отримати його)"
 
+msgid "USB link"
+msgstr ""
+
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "Для USB потрібен adb, інструмент Google для зв'язку з телефонами Android."
 
@@ -7403,6 +7507,9 @@ msgstr "Вивантажено - {message}"
 
 msgid "Unloading..."
 msgstr "Вивантаження..."
+
+msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
+msgstr ""
 
 msgid "Unlocked"
 msgstr "Розблоковано"
@@ -7670,6 +7777,14 @@ msgstr "Очікування телефона, який уміє робити з
 
 msgid "Waiting for camera"
 msgstr "Очікування камери"
+
+#, python-brace-format
+msgid "Waiting for the app to send RTMP to port {port}"
+msgstr ""
+
+#, python-brace-format
+msgid "Waiting for the app to send SRT to port {port}"
+msgstr ""
 
 msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 msgstr "Очікування на браузер. Відскануйте код на картці «Камера браузера» й натисніть «Старт»."
@@ -7998,6 +8113,10 @@ msgstr "Текст"
 msgid "Wrote {first} and {second}"
 msgstr "Записано {first} і {second}"
 
+#, python-brace-format
+msgid "Wrote {path}"
+msgstr ""
+
 msgid "X"
 msgstr "X"
 
@@ -8049,6 +8168,9 @@ msgstr "Для зміни системних налаштувань потріб
 
 msgid "Your password (pkexec or sudo) is required."
 msgstr "Потрібен ваш пароль (pkexec або sudo)."
+
+msgid "Your password is needed to switch on the virtual camera and set up the USB link."
+msgstr ""
 
 msgid "Your password is needed to switch on the virtual camera."
 msgstr "Для ввімкнення віртуальної камери потрібен ваш пароль."
@@ -8556,6 +8678,10 @@ msgid "reload failed"
 msgstr "помилка перезавантаження"
 
 msgctxt "search"
+msgid "remove uninstall undo all cameras usb link rule unload"
+msgstr ""
+
+msgctxt "search"
 msgid "resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 msgstr "роздільна здатність вихідний розмір портрет пейзаж альбомна співвідношення сторін власний ширина висота пікселі застосувати перезавантажити resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 
@@ -8683,6 +8809,10 @@ msgstr "вгору"
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "оновити оновлення нова версія реліз завантажити встановити найновіша остання update upgrade new version release download install latest"
+
+msgctxt "search"
+msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
+msgstr ""
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
 msgstr "v4l2loopback не встановлено. Встановіть його через менеджер пакетів (v4l2loopback-dkms у Debian/Ubuntu/Arch, v4l2loopback через RPM Fusion у Fedora/Nobara), а потім спробуйте знову."
@@ -8938,8 +9068,11 @@ msgid "{n} fps"
 msgstr "{n} fps"
 
 #, python-brace-format
-msgid "{n} frames"
-msgstr "Кадрів: {n}"
+msgid "{n} frame"
+msgid_plural "{n} frames"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
 
 #, python-brace-format
 msgid "{n} in all"
@@ -11472,6 +11605,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name} не є класом TelescopePlugin."
+
+#, python-brace-format
+#~ msgid "{n} frames"
+#~ msgstr "Кадрів: {n}"
 
 #, python-brace-format
 #~ msgid "{n} m"
