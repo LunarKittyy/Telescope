@@ -106,6 +106,12 @@ impl Adb {
         Ok(cameras)
     }
 
+    /// How the phone is held right now, when it can tell.
+    pub fn held(&self, serial: &str, open: &OpenStop) -> Option<u32> {
+        let out = self.run(Some(serial), &["shell", "dumpsys window | grep -m1 mProposedRotation"], SHORT_TIME, open).ok()?;
+        protocol::parse_held(&out)
+    }
+
     /// Starts the server with these options and a forward to it. Both end when the Server drops.
     pub fn start(&self, serial: &str, local: &Path, options: &[String], open: &OpenStop) -> Result<Server, String> {
         let (scid, remote) = remote_name();

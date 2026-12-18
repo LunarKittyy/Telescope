@@ -117,7 +117,19 @@ fn a_start_asks_only_for_what_the_camera_has() {
     assert_eq!(other, Plan { camera: Some("0".into()), facing: Facing::Back, size: (1920, 1080), fps: 30 });
     assert!(!offered_sizes(&cameras[0]).contains(&(4032, 3024)), "more than encoders take");
     let unknown = plan(&Picked { camera: Some("front".into()), ..Picked::default() }, &[]);
-    assert!(server_options(&unknown).contains(&"camera_facing=front".to_string()));
+    assert!(server_options(&unknown, None).contains(&"camera_facing=front".to_string()));
+}
+
+#[test]
+fn a_phone_is_turned_upright_only_when_it_says_how_it_is_held() {
+    let turned = |dump: &str, facing| protocol::parse_held(dump).map(|held| upright_turn(facing, held));
+    // Upright, then on its two sides: the sensor's own landscape needs no turn
+    for (quarters, back, front) in [(0, 90, 270), (1, 0, 0), (3, 180, 180)] {
+        let dump = format!("    mProposedRotation={quarters}\n");
+        assert_eq!((turned(&dump, Facing::Back), turned(&dump, Facing::Front)), (Some(back), Some(front)), "{quarters}");
+    }
+    assert_eq!(turned("    mProposedRotation=-1\n", Facing::Back), None, "flat, or the screen is off");
+    assert_eq!(turned("", Facing::Back), None);
 }
 
 #[test]
@@ -204,6 +216,7 @@ fn a_wireless_phone_adb_dropped_is_connected_again_and_streams() {
         'connect 10.0.0.2:5555') cp '{at}/back' '{at}/devices' ;;\n\
         *'forward tcp:0 '*) cat '{at}/port' ;;\n\
         *list_camera_sizes=true) cat '{at}/cameras' ;;\n\
+        *mProposedRotation*) echo '    mProposedRotation=0' ;;\n\
         *video_source=camera*) exec sleep 30 ;;\n\
         esac\n");
     let write = |name: &str, text: &str| std::fs::write(folder.join(name), text).unwrap();
@@ -226,7 +239,7 @@ fn a_wireless_phone_adb_dropped_is_connected_again_and_streams() {
     let calls = std::fs::read_to_string(folder.join("calls")).unwrap();
     let start = calls.lines().find(|l| l.contains("video_source=camera")).unwrap();
     for part in ["-s 10.0.0.2:5555 shell CLASSPATH=/data/local/tmp/telescope-scrcpy-", "com.genymobile.scrcpy.Server 5.1", "audio=false",
-                 "control=false", "tunnel_forward=true", "camera_id=1", "camera_size=1920x1440", "camera_fps=30"] {
+                 "control=false", "tunnel_forward=true", "camera_id=1", "camera_size=1920x1440", "camera_fps=30", "capture_orientation=270"] {
         assert!(start.contains(part), "{part} in {start}");
     }
     assert!(calls.contains("disconnect 10.0.0.2:5555") && calls.contains("forward --remove tcp:"), "{calls}");

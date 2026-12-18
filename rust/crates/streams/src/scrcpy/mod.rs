@@ -132,7 +132,16 @@ fn plan(picked: &Picked, cameras: &[Camera]) -> Plan {
     Plan { camera: Some(camera.id.clone()), facing: camera.facing, size, fps }
 }
 
-fn server_options(plan: &Plan) -> Vec<String> {
+/// The clockwise turn that stands the picture up for this hold. Phones mount back and front sensors a quarter turn off, opposite ways.
+fn upright_turn(facing: Facing, held: u32) -> u32 {
+    match facing {
+        Facing::Back => (90 + held) % 360,
+        Facing::Front => (630 - held) % 360,
+        Facing::Other => 0,
+    }
+}
+
+fn server_options(plan: &Plan, held: Option<u32>) -> Vec<String> {
     let (w, h) = plan.size;
     // About 8 Mbit/s for 1080p at 30
     let bit_rate = (u64::from(w) * u64::from(h) * u64::from(plan.fps) / 8).clamp(4_000_000, 24_000_000);
@@ -140,9 +149,14 @@ fn server_options(plan: &Plan) -> Vec<String> {
         Some(id) => format!("camera_id={id}"),
         None => format!("camera_facing={}", if plan.facing == Facing::Front { "front" } else { "back" }),
     };
-    vec![camera, format!("camera_size={w}x{h}"), format!("camera_fps={}", plan.fps), format!("video_bit_rate={bit_rate}"),
-         // A dropped backlog is picked up again at the next keyframe
-         "video_codec_options=i-frame-interval=2".into()]
+    let mut options = vec![camera, format!("camera_size={w}x{h}"), format!("camera_fps={}", plan.fps), format!("video_bit_rate={bit_rate}"),
+                           // A dropped backlog is picked up again at the next keyframe
+                           "video_codec_options=i-frame-interval=2".into()];
+    let turn = held.map_or(0, |held| upright_turn(plan.facing, held));
+    if turn != 0 {
+        options.push(format!("capture_orientation={turn}"));
+    }
+    options
 }
 
 /// Why it isn't streaming, as far as the person can do something about it.
@@ -289,6 +303,7 @@ impl Shared {
     fn open(&self, open: &OpenStop) -> Result<feed::ScrcpyFeed, Trouble> {
         let serial = self.ready_phone(open)?;
         let started = self.cameras(&serial, open).and_then(|()| {
+            let held = self.adb.held(&serial, open);
             let (options, chosen) = {
                 let mut state = self.state();
                 // The first phone taken stays picked: a second one plugged in doesn't take the stream over
@@ -298,7 +313,7 @@ impl Shared {
                     let name = state.name_of(&serial);
                     state.phones.entry(serial.clone()).or_default().name = name;
                 }
-                (server_options(&state.plan()), chosen)
+                (server_options(&state.plan(), held), chosen)
             };
             if chosen {
                 self.post(P_CHOSEN);

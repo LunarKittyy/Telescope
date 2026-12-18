@@ -113,6 +113,14 @@ pub enum Facing {
     Other,
 }
 
+/// How the phone is held, in degrees clockwise from upright, from the line of `dumpsys window` with Android's proposed rotation.
+/// None while it lies flat or its screen is off.
+pub fn parse_held(dump: &str) -> Option<u32> {
+    let value = dump.split_once("mProposedRotation=")?.1.split_whitespace().next()?;
+    let quarters: u32 = value.parse().ok().filter(|q| *q < 4)?;
+    Some((360 - 90 * quarters) % 360)
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Camera {
     pub id: String,

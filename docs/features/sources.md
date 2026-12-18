@@ -32,6 +32,7 @@ Stream the camera of an Android 12 or newer phone without installing the Telesco
 - **Over Wi-Fi** connect the phone with adb first. With **Wireless debugging** in Developer options that's `adb pair <ip>:<pairing port>` once and then `adb connect <ip>:<port>`, with the addresses the phone shows. If adb drops a phone you connected this way, Telescope connects it again as long as the phone's address and port are the same
 - **Phone, Camera, Resolution and Frame rate** are on the Android through scrcpy card and saved for each phone. Cameras, sizes and frame rates are the ones the phone reports. **Auto** resolution takes 1920×1080 where the camera has it
 - **A phone that's unplugged** or drops off Wi-Fi shows the wait screen and the stream continues once it's back
+- **Which way up:** when a stream starts, Telescope turns the picture to match the way up of the phone. That needs the phone's screen on. With the phone lying flat or the screen off, the picture arrives as the camera sensor captures it (upright for a phone on its side). Turn it on the Transforms card, or press Stop and Start after moving the phone
 - **Picture only.** There is no sound from the phone. Pick another microphone in your call app
 - The Camera card's zoom, exposure, focus and the rest aren't available, neither are photos or the phone's alerts. Effects on the computer work as usual
 - Switching off **Android through scrcpy** in Plugins takes it out of the picker
