@@ -132,6 +132,7 @@ class CameraSessionController(
     private var captureSession: CameraCaptureSession? = null
     private var imageReader: ImageReader? = null
     private val previewRecovery = PreviewRecovery()
+    private val torchSettle = TorchSettle()
     private var encoder: H264Encoder? = null
     /** Frames per second the H.264 encoder puts out, null with no encoder running. */
     fun encoderFps(): Double? = encoder?.outputRate?.fps()
@@ -1498,6 +1499,7 @@ class CameraSessionController(
     }
 
     private fun startRepeating(camera: CameraDevice, session: CameraCaptureSession) {
+        torchSettle.reset()
         try {
             session.setRepeatingRequest(buildRequest(camera), ccmCaptureCallback, handler)
             if (currentAfLock && currentCamera?.supportsAfLock == true) {
@@ -1820,6 +1822,9 @@ class CameraSessionController(
 
     fun stillHasDigitalCrop(): Boolean = zoom.crop > 1f
 
+    // The torch is on but the stream's session hasn't had it back for long enough to take a photo by it
+    fun stillTorchSettling(): Boolean = currentTorch && currentCamera?.supportsFlash == true && !torchSettle.settled
+
     // Whole photos retain the optical lens ratio and leave digital cropping to the desktop.
     fun stillRequest(device: CameraDevice, template: Int, wholePhoto: Boolean = false): CaptureRequest.Builder =
         newRequest(device, template).also { applyControls(it, cameraFps(), wholePhoto) }
@@ -1938,6 +1943,7 @@ class CameraSessionController(
         ) {
             if (session !== captureSession) return
             resultsSinceWatch++
+            torchSettle.frame(result.get(CaptureResult.FLASH_STATE))
             val ae = result.get(CaptureResult.CONTROL_AE_STATE)
             val ready = result.get(CaptureResult.CONTROL_AE_MODE) == CaptureRequest.CONTROL_AE_MODE_OFF ||
                 ae == CaptureResult.CONTROL_AE_STATE_CONVERGED ||
