@@ -139,6 +139,10 @@ impl AudioFeed for SessionFeed {
     fn stopper(&self) -> Option<Box<dyn FeedStopper>> {
         self.feed.stopper()
     }
+
+    fn restarted(&mut self) -> bool {
+        self.feed.restarted()
+    }
 }
 
 impl Drop for SessionFeed {
@@ -155,7 +159,7 @@ impl AudioRoutes for LinkAudio {
             RouteSpec::Network { address } => format!("https://{address}/v1/audio"),
         };
         let link = self.0.clone();
-        let open: Opener = Arc::new(move || {
+        let open: Opener = Arc::new(move |_| {
             let session = link.open_route(&phone, &route, "/v1/video.h264", None)?;
             match session.open_audio() {
                 Ok(feed) => Ok(Box::new(SessionFeed { feed, session }) as Box<dyn AudioFeed>),
@@ -181,7 +185,8 @@ impl AudioRoutes for WithSources {
             return self.rest.as_ref()?.audio(source_id);
         }
         let (sources, sid) = (self.sources.clone(), source_id.to_string());
-        let open: Opener = Arc::new(move || sources.open(&sid).unwrap_or_else(|| Err(tr("That source isn't available anymore."))));
+        let open: Opener =
+            Arc::new(move |stop| sources.open_stoppable(&sid, stop).unwrap_or_else(|| Err(tr("That source isn't available anymore."))));
         Some((self.sources.key(source_id), open))
     }
 }
@@ -279,7 +284,7 @@ pub fn open_url(url: &str) {
     telescope_core::launch::open_url(url);
 }
 
-/// The source picked: a browser's mic is called by what it is, and a webcam's isn't brought over.
+/// The source picked: its mic is called by what it is, and a webcam's isn't brought over.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Kind {
     Phone,
@@ -294,6 +299,8 @@ fn signed_db(db: i32) -> String {
 pub struct MicrophonePlugin {
     backend: Arc<dyn MicBackend>,
     routes: Option<Arc<dyn AudioRoutes>>,
+    /// Sources with a mic of their own.
+    own_mics: Vec<Arc<dyn SourceAudio>>,
     make_worker: MakeWorker,
     run_job: RunJob,
     jobs: Option<Arc<JobThread>>,
@@ -355,6 +362,7 @@ impl MicrophonePlugin {
         MicrophonePlugin {
             backend,
             routes,
+            own_mics: Vec::new(),
             make_worker: Box::new(|url, open, sink, status| Box::new(AudioWorker::new(url, open, sink, status))),
             run_job: Box::new(move |job| j.run(job)),
             jobs: Some(jobs),
@@ -396,8 +404,9 @@ impl MicrophonePlugin {
         MicrophonePlugin::new(default_backend(), Some(Arc::new(LinkAudio(link))))
     }
 
-    /// Sources that aren't phones bring their own mic (a browser's).
+    /// Sources that aren't paired phones bring their own mic (a browser's, a LensLink phone's). Call once for each.
     pub fn with_source_audio(mut self, sources: Arc<dyn SourceAudio>) -> Self {
+        self.own_mics.push(sources.clone());
         self.routes = Some(Arc::new(WithSources { sources, rest: self.routes.take() }));
         self
     }
@@ -433,6 +442,8 @@ impl MicrophonePlugin {
             Kind::Phone
         } else if sid == "browser" || sid.starts_with("browser:") {
             Kind::Browser
+        } else if self.own_mics.iter().any(|mics| mics.has(sid)) {
+            Kind::Phone
         } else {
             Kind::Other
         }

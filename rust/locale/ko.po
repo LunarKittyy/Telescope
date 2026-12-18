@@ -3798,6 +3798,9 @@ msgstr "하나의 카메라만 스트리밍할 때 가능해요."
 msgid "Open"
 msgstr "열기"
 
+msgid "Open LensLink on the iPhone."
+msgstr ""
+
 msgid "Open Telescope on it."
 msgstr "휴대폰에서 Telescope를 여세요."
 
@@ -4177,6 +4180,15 @@ msgid "Play"
 msgstr "재생"
 
 msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
+
+msgid "Plug in the iPhone with a USB cable. Unlock it and tap Trust."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devices app is installed."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr ""
 
 msgid "Plug it in, or pick another camera."
@@ -7458,6 +7470,9 @@ msgstr "끄기"
 
 msgid "Turn on"
 msgstr "켜기"
+
+msgid "Turn on Send phone mic to OBS in LensLink"
+msgstr ""
 
 msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
 msgstr ""

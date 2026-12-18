@@ -170,7 +170,7 @@ fn audio_worker_plays_the_browsers_mic() {
     let written: Arc<Mutex<Vec<i16>>> = Arc::default();
     let statuses: Arc<Mutex<Vec<(String, String)>>> = Arc::default();
     let reader = feed.clone();
-    let opener: telescope_audio::worker::Opener = Arc::new(move || Ok(Box::new(reader.open_audio()?) as Box<dyn AudioFeed>));
+    let opener: telescope_audio::worker::Opener = Arc::new(move |_| Ok(Box::new(reader.open_audio()?) as Box<dyn AudioFeed>));
     let sink = written.clone();
     let open_sink: OpenSink = Arc::new(move || Ok(Box::new(Written(sink.clone())) as Box<dyn MicSink>));
     let told = statuses.clone();

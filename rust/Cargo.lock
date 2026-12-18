@@ -6067,6 +6067,7 @@ dependencies = [
  "mdns-sd",
  "polling",
  "ring",
+ "roxmltree",
  "serde_json",
  "socket2",
  "telescope-core",

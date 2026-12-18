@@ -5,7 +5,7 @@ mod avcc;
 mod feed;
 mod protocol;
 
-use crate::tcp::TcpReader;
+use crate::socket::DeadlineSocket;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -65,8 +65,8 @@ impl MobcamSource {
     }
 
     /// A connection to the phone's port. A cable transport goes here; the feed only needs the connected socket.
-    fn connect(&self, open: &OpenStop) -> Result<TcpReader, String> {
-        TcpReader::connect(self.address, Instant::now() + CONNECT_TIME, open)
+    fn connect(&self, open: &OpenStop) -> Result<DeadlineSocket, String> {
+        DeadlineSocket::connect(self.address, Instant::now() + CONNECT_TIME, open)
             .map_err(|error| if open.stopped() { "Mobcam: stopped".into() } else { format!("Mobcam: TCP connect failed: {error}") })
     }
 }

@@ -1,7 +1,7 @@
 //! Mobcam v1 framing, from Moblin's docs/mobcam-protocol.md: a type byte, a big-endian payload length, the payload.
 //! What the document leaves out was checked against Moblin's sender (8f51698df).
 
-use crate::tcp::TcpReader;
+use crate::socket::DeadlineSocket;
 use std::io::ErrorKind;
 use std::time::{Duration, Instant};
 use telescope_core::json;
@@ -32,7 +32,7 @@ pub(super) enum Message {
     Skipped,
 }
 
-pub(super) fn receive(socket: &mut TcpReader, progress: Option<(Instant, &str)>) -> Result<Message, String> {
+pub(super) fn receive(socket: &mut DeadlineSocket, progress: Option<(Instant, &str)>) -> Result<Message, String> {
     let mut header = [0; HEADER_LEN];
     match socket.read_until(&mut header[..1], progress.map(|(at, _)| at)) {
         Ok(0) => return Err("the phone closed the connection".into()),
@@ -82,7 +82,7 @@ pub(super) fn receive(socket: &mut TcpReader, progress: Option<(Instant, &str)>)
     }
 }
 
-fn read_exact(socket: &mut TcpReader, mut data: &mut [u8], deadline: Instant, timeout: &str) -> Result<(), String> {
+fn read_exact(socket: &mut DeadlineSocket, mut data: &mut [u8], deadline: Instant, timeout: &str) -> Result<(), String> {
     while !data.is_empty() {
         match socket.read_until(data, Some(deadline)) {
             Ok(0) => return Err("truncated message".into()),

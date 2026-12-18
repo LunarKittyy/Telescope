@@ -1,4 +1,4 @@
-//! `telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...] [--lenslink [IP|auto]] [--mobcam IP[:PORT]] [--rtsp URL | --srt-listen PORT | --rtmp-listen PORT]`: this checkout as a dev desktop next to the real one.
+//! `telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...] [--lenslink [IP|auto|usb]] [--mobcam IP[:PORT]] [--rtsp URL | --srt-listen PORT | --rtmp-listen PORT]`: this checkout as a dev desktop next to the real one.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -18,8 +18,10 @@ pub fn lenslink_target() -> Option<telescope_streams::lenslink::Target> {
         return None;
     }
     let value = std::env::var(LENSLINK_ENV).ok()?;
-    if value == AUTO {
-        return Some(Target::Discover);
+    match value.as_str() {
+        AUTO => return Some(Target::Discover),
+        USB => return Some(Target::Usb),
+        _ => {}
     }
     Some(Target::Address(std::net::SocketAddr::new(value.parse().ok()?, PORT)))
 }
@@ -68,6 +70,7 @@ fn take_network(argv: Vec<String>) -> Result<(Option<String>, Vec<String>), Stri
 }
 
 const AUTO: &str = "auto";
+const USB: &str = "usb";
 
 const MOBCAM_ENV: &str = "TELESCOPE_DEV_MOBCAM";
 
@@ -101,7 +104,8 @@ fn take_mobcam(argv: Vec<String>) -> Result<(Option<String>, Vec<String>), Strin
     Ok((target, rest))
 }
 
-/// `--lenslink IP` names the phone; `--lenslink` alone or with `auto` looks for the first one that announces itself. The value is what the app is told.
+/// `--lenslink IP` names the phone; `--lenslink` alone or with `auto` looks for the first one that announces itself, and `usb` takes the one on a
+/// cable. The value is what the app is told.
 fn take_lenslink(argv: Vec<String>) -> Result<(Option<String>, Vec<String>), String> {
     let mut target = None;
     let mut rest = Vec::new();
@@ -115,8 +119,8 @@ fn take_lenslink(argv: Vec<String>) -> Result<(Option<String>, Vec<String>), Str
             return Err("--lenslink can only be given once".into());
         }
         let value = words.next_if(|next| !next.starts_with("--")).unwrap_or_else(|| AUTO.into());
-        if value != AUTO && value.parse::<std::net::IpAddr>().is_err() {
-            return Err("--lenslink needs a numeric IP address or auto".into());
+        if value != AUTO && value != USB && value.parse::<std::net::IpAddr>().is_err() {
+            return Err("--lenslink needs a numeric IP address, auto or usb".into());
         }
         target = Some(value);
     }
@@ -468,6 +472,7 @@ mod tests {
 
     #[test]
     fn lenslink_without_an_address_or_with_auto_looks_for_a_phone() {
+        assert_eq!(take_lenslink(words(&["--lenslink", "usb"])).unwrap(), (Some("usb".into()), Vec::new()));
         for argv in [words(&["--lenslink"]), words(&["--lenslink", "auto"])] {
             assert_eq!(take_lenslink(argv).unwrap(), (Some("auto".into()), Vec::new()));
         }

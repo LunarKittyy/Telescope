@@ -1,7 +1,7 @@
 use super::avcc::Config;
 use super::protocol::{self, Message};
 use crate::h264;
-use crate::tcp::TcpReader;
+use crate::socket::DeadlineSocket;
 use telescope_core::pace::EvenTiming;
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
@@ -16,7 +16,7 @@ const KEYFRAME_TIME: Duration = Duration::from_secs(10);
 pub(super) const UNSUPPORTED: &str = "expected H.264 video";
 
 pub(super) struct MobcamFeed {
-    socket: TcpReader,
+    socket: DeadlineSocket,
     config: Config,
     /// When the next picture, or the keyframe being waited for, has to be here.
     video_by: Instant,
@@ -31,7 +31,7 @@ pub(super) struct MobcamFeed {
 
 impl MobcamFeed {
     /// Takes a fresh connection to the phone's Mobcam port, however it was made, up to the first picture.
-    pub(super) fn open(socket: TcpReader, open: &OpenStop) -> Result<Self, String> {
+    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop) -> Result<Self, String> {
         let result = Self::handshake(socket).and_then(|mut feed| {
             open.report_waiting(&tr("Waiting for the first picture from the phone"));
             feed.first = Some(feed.next_video()?);
@@ -40,7 +40,7 @@ impl MobcamFeed {
         result.map_err(|error| if open.stopped() { "Mobcam: stopped".into() } else { format!("Mobcam: {error}") })
     }
 
-    fn handshake(mut socket: TcpReader) -> Result<Self, String> {
+    fn handshake(mut socket: DeadlineSocket) -> Result<Self, String> {
         let deadline = Instant::now() + HANDSHAKE_TIME;
         socket.write_all(&protocol::CLIENT_HELLO, deadline).map_err(|error| format!("sending hello failed: {error}"))?;
         let mut hello = false;

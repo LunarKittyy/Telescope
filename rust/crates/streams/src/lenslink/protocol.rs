@@ -3,12 +3,14 @@
 use std::io::ErrorKind;
 use std::time::{Duration, Instant};
 use crate::h264::valid_dimensions;
-use crate::tcp::TcpReader;
+use crate::socket::DeadlineSocket;
 use telescope_core::{json, Value};
 
 const HEADER_LEN: usize = 20;
 const MAX_PAYLOAD: usize = 16 * 1024 * 1024;
 const MAX_JSON: usize = 64 * 1024;
+// A tenth of a second of the phone's mic is under 20 KiB
+const MAX_AUDIO: usize = 1024 * 1024;
 const PACKET_TIME: Duration = Duration::from_secs(3);
 
 #[derive(Debug, PartialEq, Eq)]
@@ -17,6 +19,7 @@ enum Kind {
     Config,
     Video,
     State,
+    Audio,
     Skip,
 }
 
@@ -44,10 +47,15 @@ impl Header {
             2 => Kind::Config,
             3 => Kind::Video,
             8 => Kind::State,
+            // Type 9 is a 16 kHz timing reference for lip sync, never to be played
+            10 => Kind::Audio,
             _ => Kind::Skip,
         };
         if matches!(bytes[5], 1 | 2 | 7 | 8 | 12) && len > MAX_JSON {
             return Err("JSON payload exceeds 64 KiB".into());
+        }
+        if kind == Kind::Audio && len > MAX_AUDIO {
+            return Err("audio payload exceeds 1 MiB".into());
         }
         let flags = u16::from_be_bytes(bytes[6..8].try_into().unwrap());
         if flags & !1 != 0 || (flags != 0 && kind != Kind::Video) {
@@ -71,11 +79,13 @@ pub(super) enum Message {
     Config { usable: bool },
     Video { data: Vec<u8>, keyframe: bool, arrived_ns: u64 },
     State(Value),
+    /// The phone's microphone, 48 kHz stereo s16le.
+    Audio(Vec<u8>),
     Skipped,
 }
 
 pub(super) fn receive(
-    socket: &mut TcpReader,
+    socket: &mut DeadlineSocket,
     progress: Option<(Instant, &str)>,
 ) -> Result<Message, String> {
     let mut bytes = [0; HEADER_LEN];
@@ -111,12 +121,13 @@ pub(super) fn receive(
             arrived_ns: telescope_core::time::monotonic_ns(),
         }),
         Kind::State => Ok(Message::State(object(&data, "STATE")?)),
+        Kind::Audio => Ok(Message::Audio(data)),
         Kind::Skip => unreachable!(),
     }
 }
 
 fn read_rest(
-    socket: &mut TcpReader,
+    socket: &mut DeadlineSocket,
     mut data: &mut [u8],
     deadline: Instant,
     timeout: &str,
@@ -204,6 +215,6 @@ pub(super) fn control_packet(command: &Value) -> Vec<u8> {
     bytes
 }
 
-pub(super) fn send(socket: &mut TcpReader, command: &Value) -> Result<(), String> {
+pub(super) fn send(socket: &mut DeadlineSocket, command: &Value) -> Result<(), String> {
     socket.write_all(&control_packet(command), Instant::now() + PACKET_TIME).map_err(|error| format!("sending a command failed: {error}"))
 }

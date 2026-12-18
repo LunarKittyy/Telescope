@@ -43,7 +43,7 @@ struct Routes;
 
 impl AudioRoutes for Routes {
     fn audio(&self, source_id: &str) -> Option<(String, Opener)> {
-        Some((format!("http://{source_id}/v1/audio"), Arc::new(|| Err("not in tests".into()))))
+        Some((format!("http://{source_id}/v1/audio"), Arc::new(|_| Err("not in tests".into()))))
     }
 }
 

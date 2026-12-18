@@ -3806,6 +3806,9 @@ msgstr "Bara medan en kamera strömmar."
 msgid "Open"
 msgstr "Öppna"
 
+msgid "Open LensLink on the iPhone."
+msgstr ""
+
 msgid "Open Telescope on it."
 msgstr "Öppna Telescope på den."
 
@@ -4185,6 +4188,15 @@ msgid "Play"
 msgstr "Spela"
 
 msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
+
+msgid "Plug in the iPhone with a USB cable. Unlock it and tap Trust."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devices app is installed."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr ""
 
 msgid "Plug it in, or pick another camera."
@@ -7475,6 +7487,9 @@ msgstr "Stäng av"
 
 msgid "Turn on"
 msgstr "Slå på"
+
+msgid "Turn on Send phone mic to OBS in LensLink"
+msgstr ""
 
 msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
 msgstr ""

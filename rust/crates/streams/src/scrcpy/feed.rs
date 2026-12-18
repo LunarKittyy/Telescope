@@ -2,7 +2,7 @@
 
 use super::adb::Server;
 use super::protocol::{self, Assembler, Message};
-use crate::tcp::TcpReader;
+use crate::socket::DeadlineSocket;
 use std::io::{ErrorKind, Read};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::time::{Duration, Instant};
@@ -16,7 +16,7 @@ const FIRST_PICTURE_TIME: Duration = Duration::from_secs(10);
 const STALL_TIME: Duration = Duration::from_secs(5);
 
 /// The socket read up to a deadline.
-struct Until<'a>(&'a mut TcpReader, Instant);
+struct Until<'a>(&'a mut DeadlineSocket, Instant);
 
 impl Read for Until<'_> {
     fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
@@ -25,7 +25,7 @@ impl Read for Until<'_> {
 }
 
 pub(super) struct ScrcpyFeed {
-    socket: TcpReader,
+    socket: DeadlineSocket,
     server: Server,
     assembler: Assembler,
     first: Option<Packet>,
@@ -65,7 +65,7 @@ impl ScrcpyFeed {
     }
 }
 
-fn connect(server: &mut Server, open: &OpenStop) -> Result<TcpReader, String> {
+fn connect(server: &mut Server, open: &OpenStop) -> Result<DeadlineSocket, String> {
     let address = SocketAddr::new(Ipv4Addr::LOCALHOST.into(), server.port);
     let deadline = Instant::now() + START_TIME;
     while Instant::now() < deadline && !open.stopped() {
@@ -73,7 +73,7 @@ fn connect(server: &mut Server, open: &OpenStop) -> Result<TcpReader, String> {
             return Err("the server stopped".into());
         }
         // adb accepts the connection whether or not the server listens yet. The dummy byte says it does
-        if let Ok(mut socket) = TcpReader::connect(address, deadline, open) {
+        if let Ok(mut socket) = DeadlineSocket::connect(address, deadline, open) {
             match socket.read_until(&mut [0], Some(deadline)) {
                 Ok(1) => return Ok(socket),
                 Ok(_) => {}

@@ -169,7 +169,7 @@ impl AudioRoutes for Routes {
     fn audio(&self, source_id: &str) -> Option<(String, Opener)> {
         let url = self.0.lock().unwrap().get(source_id).cloned()?;
         let sid = source_id.to_string();
-        Some((url, Arc::new(move || Err(format!("not in tests: {sid}")))))
+        Some((url, Arc::new(move |_| Err(format!("not in tests: {sid}")))))
     }
 }
 
@@ -351,7 +351,7 @@ fn on_follows_the_stream() {
     assert!(w.lock().unwrap().started && w.lock().unwrap().url == WIFI);
     // Signing in is the route's: the worker opens through the opener of the stream's own route, and audio.rs sends the token
     let open = r.openers.lock().unwrap().last().unwrap().clone();
-    assert_eq!(open().err().unwrap(), "not in tests: phone");
+    assert_eq!(open(&Default::default()).err().unwrap(), "not in tests: phone");
     r.status_from_worker("ok", "");
     assert_eq!(r.h.status(), ""); // the meter shows it's working
     r.stop();
@@ -438,6 +438,19 @@ fn a_webcam_picked_greys_the_switch_out_and_says_where_its_mic_is() {
     assert!(r.h.text("mic-label") == "Browser mic" && r.h.on("toggle-enabled"));
     r.event(Event::SourceSelected { source_id: String::new() });
     assert_eq!(r.h.text("mic-label"), "Phone mic");
+}
+
+#[test]
+fn a_camera_app_with_a_mic_of_its_own_is_a_phone_mic() {
+    let mut r = Rig::new(backend());
+    r.p = r.p.with_source_audio(Arc::new(Browsers));
+    r.event(Event::SourceSelected { source_id: "browser:b1".into() });
+    assert_eq!(r.h.text("mic-label"), "Browser mic");
+    r.p = r.p.with_source_audio(Arc::new(CameraApp));
+    r.event(Event::SourceSelected { source_id: "cameraapp:camera".into() });
+    assert!(r.h.text("mic-label") == "Phone mic" && r.h.on("toggle-enabled"));
+    r.event(Event::SourceSelected { source_id: "webcam:usb-c920".into() });
+    assert_eq!(r.h.text("mic-label"), "Camera mic");
 }
 
 #[test]
@@ -898,6 +911,21 @@ impl telescope_core::audio::SourceAudio for Browsers {
     }
 }
 
+/// A camera app's source that brings the phone's mic along.
+struct CameraApp;
+
+impl telescope_core::audio::SourceAudio for CameraApp {
+    fn open(&self, source_id: &str) -> Option<Result<Box<dyn telescope_core::audio::AudioFeed>, String>> {
+        self.has(source_id).then(|| Err("The phone's mic is off.".to_string()))
+    }
+    fn has(&self, source_id: &str) -> bool {
+        source_id == "cameraapp:camera"
+    }
+    fn key(&self, _source_id: &str) -> String {
+        "cameraapp:/audio".into()
+    }
+}
+
 #[test]
 fn a_source_with_a_mic_of_its_own_comes_before_the_phones_routes() {
     let phones = Arc::new(Routes(Mutex::default()));
@@ -905,7 +933,7 @@ fn a_source_with_a_mic_of_its_own_comes_before_the_phones_routes() {
     let routes = WithSources { sources: Arc::new(Browsers), rest: Some(phones) };
     let (key, open) = routes.audio("browser:b1").unwrap();
     assert_eq!(key, "browser:/audio"); // what the jitter buffer takes for a browser
-    assert_eq!(open().err().as_deref(), Some("The browser didn't allow the microphone."));
+    assert_eq!(open(&Default::default()).err().as_deref(), Some("The browser didn't allow the microphone."));
     assert_eq!(routes.audio("phone-1").unwrap().0, "https://10.0.0.5/v1/audio");
     assert!(routes.audio("nobody").is_none());
 }

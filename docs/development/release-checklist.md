@@ -200,19 +200,21 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### LensLink Camera
 
-<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/tcp.rs rust/crates/streams/src/h264.rs rust/crates/streams/src/lenslink/** rust/crates/streams/src/network/** -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/h264.rs rust/crates/streams/src/lenslink/** rust/crates/streams/src/usbmux/** rust/crates/streams/src/network/** -->
 
 - [ ] Start the desktop with `dev --keep --lenslink <phone ip>` and the LensLink app on an iPhone. The picker lists LensLink Camera and the picture arrives, also with plain `--lenslink`, which looks for the phone on the network. With the app set to HEVC, HDR or Log, Telescope switches it to H.264 in standard colour and the picture arrives. While the app is waiting for the camera the card shows "Start the camera in LensLink". Stop works at any point.
+- [ ] Turn the Microphone card on with **Send phone mic to OBS** on in LensLink. The phone's voice comes out of the virtual mic for a few minutes without clicks or gaps and the meter moves. Turning that toggle off brings up a hint on the card to turn it on. The sound returns within seconds of doing so.
+- [ ] Start with `dev --keep --lenslink usb`, the iPhone on a cable and Wi-Fi off. Picture and mic arrive. Unplug the cable, then close LensLink. The waiting screen shows what to do each time and streaming resumes once it's done. Check Windows with Apple Devices installed too.
 
 ### Moblin Mobcam
 
-<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/tcp.rs rust/crates/streams/src/h264.rs rust/crates/streams/src/mobcam/** -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/h264.rs rust/crates/streams/src/mobcam/** -->
 
 - [ ] With an iPhone on a cable, run `iproxy 7790:7790`, set Moblin's stream URL to `mobcam://localhost:7790` and its codec to H.264, go live and start the desktop with `dev --keep --mobcam 127.0.0.1`. The picker lists Moblin Mobcam and the picture arrives the right way up. Changing the resolution in Moblin carries on at the new size, closing Moblin and opening it again brings the picture back, and Stop works at any point.
 
 ### Android through scrcpy
 
-<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/tcp.rs rust/crates/streams/src/scrcpy/** rust/crates/streams/scrcpy/** rust/crates/streams/ui/scrcpy.slint -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/scrcpy/** rust/crates/streams/scrcpy/** rust/crates/streams/ui/scrcpy.slint -->
 
 With an Android 12 or newer phone that has USB debugging on. The Telescope app isn't needed.
 

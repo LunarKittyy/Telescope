@@ -3,4 +3,5 @@ pub mod lenslink;
 pub mod mobcam;
 pub mod network;
 pub mod scrcpy;
-mod tcp;
+mod socket;
+pub mod usbmux;
