@@ -409,7 +409,9 @@ impl StreamSource for ScrcpySource {
     }
 
     fn lost_hint(&self) -> String {
-        tr("Check that the phone is plugged in or on the same network.")
+        // A stream the phone app took over hasn't lost the phone
+        let taken = Trouble::TelescopeHasIt.text();
+        if self.0.state().waiting == taken { taken } else { tr("Check that the phone is plugged in or on the same network.") }
     }
 }
 

@@ -307,6 +307,7 @@ fn a_camera_telescopes_own_app_has_is_left_alone() {
     let source = ScrcpySource(ScrcpyPlugin::new(adb, folder.clone()).shared.clone());
     assert!(source.open_feed().is_err());
     assert_eq!(source.waiting_text(), Trouble::TelescopeHasIt.text());
+    assert_eq!(source.lost_hint(), Trouble::TelescopeHasIt.text(), "the banner doesn't blame the cable");
     let calls = calls(&folder);
     assert!(!calls.contains("push") && !calls.contains("forward"), "{calls}");
     assert!(protocol::telescope_among(&clients.replace("com.telescope", "com.telescope.dev")));
