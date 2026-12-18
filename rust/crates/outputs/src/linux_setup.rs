@@ -84,6 +84,8 @@ pub enum Step {
     Write(String, String),
     /// Needs no root (a sleep between steps).
     Pause(String),
+    /// Steps that make one change, and what takes it back when one of them fails, so trying again starts over.
+    Apply(Vec<Step>, Vec<Step>),
 }
 
 fn param(shape: Shape, name: &str) -> String {
@@ -122,6 +124,7 @@ pub fn script(steps: &[Step]) -> String {
     steps.iter().map(|s| match s {
         Step::Write(path, line) => format!("printf '%s\\n' {} > {path}", quote(line)),
         Step::Run(cmd) | Step::Pause(cmd) => cmd.clone(),
+        Step::Apply(steps, undo) => format!("{{ {} || {{ {}; false; }}; }}", script(steps), script(undo)),
     }).collect::<Vec<_>>().join(" && ")
 }
 
@@ -131,6 +134,8 @@ pub fn manual_command(steps: &[Step]) -> String {
         Step::Write(path, line) => format!("echo {} | sudo tee {path} > /dev/null", quote(line)),
         Step::Pause(cmd) => cmd.clone(),
         Step::Run(cmd) => format!("sudo {cmd}"),
+        // By hand a failure is there to see, and fish has no braces to undo with
+        Step::Apply(steps, _) => manual_command(steps),
     }).collect::<Vec<_>>().join(" && ")
 }
 
@@ -321,7 +326,10 @@ impl Setup<'_> {
         if self.usb_rule_installed() {
             return Vec::new();
         }
-        vec![Step::Write(USB_RULE_PATH.into(), USB_RULE.into()), Step::Run("udevadm control --reload-rules".into()), udev_trigger()]
+        let reload = || Step::Run("udevadm control --reload-rules".into());
+        // A rule udev didn't take up isn't left behind to pass for set up
+        vec![Step::Apply(vec![Step::Write(USB_RULE_PATH.into(), USB_RULE.into()), reload(), udev_trigger()],
+                         vec![Step::Run(format!("rm -f {}", quote(USB_RULE_PATH))), reload()])]
     }
 
     fn usb_rule_remove_steps(&self) -> Vec<Step> {
@@ -1147,6 +1155,22 @@ mod tests {
         }
         assert!(!dir.join("skipped").exists(), "a group still stops at its own failure");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_rule_udev_didnt_take_up_is_removed_so_it_can_be_set_up_again() {
+        let dir = std::env::temp_dir().join(format!("telescope-rule-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let rule = dir.join("70-telescope-aoa.rules");
+        let steps = setup(&state(true, false)).usb_rule_install_steps();
+        let script = script(&steps).replace(USB_RULE_PATH, &rule.to_string_lossy());
+        // A stand-in for udevadm that fails at one of its two jobs, or at neither
+        for failing in ["control", "trigger", "nothing"] {
+            let fake = format!("udevadm() {{ [ \"$1\" != {failing} ]; }}; {script}");
+            let worked = std::process::Command::new("sh").args(["-c", &fake]).status().unwrap().success();
+            assert_eq!((worked, rule.exists()), (failing == "nothing", failing == "nothing"), "{failing}: {fake}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
