@@ -20,7 +20,9 @@ import kotlin.concurrent.thread
 object AccessoryLink {
     private const val TAG = "AccessoryLink"
 
+    @Volatile
     private var descriptor: ParcelFileDescriptor? = null
+    val linked get() = descriptor != null
     private var receiver: BroadcastReceiver? = null
     private var appContext: Context? = null
     private val question = Question()
@@ -135,6 +137,7 @@ object AccessoryLink {
         }
         descriptor = fd
         SessionEndpoint.acquire(app, SessionEndpoint.OWNER_ACCESSORY)
+        AccessoryService.start(app)
         val detached = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {
                 if (i.action == UsbManager.ACTION_USB_ACCESSORY_DETACHED) closeIf(fd)
@@ -167,6 +170,7 @@ object AccessoryLink {
         receiver?.let { r -> runCatching { appContext?.unregisterReceiver(r) } }
         receiver = null
         SessionEndpoint.release(SessionEndpoint.OWNER_ACCESSORY)
+        appContext?.let(AccessoryService::stop)
     }
 
 }

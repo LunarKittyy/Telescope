@@ -276,6 +276,14 @@ class AccessorySessionTest {
     }
 
     @Test
+    fun `the link has a foreground service to keep the process from being frozen`() {
+        val manifest = java.io.File("src/main/AndroidManifest.xml").readText()
+        val service = Regex("""<service[^>]*android:name="\.AccessoryService"[^>]*>""").find(manifest)?.value.orEmpty()
+        assertTrue(service.contains("""android:foregroundServiceType="connectedDevice""""), service)
+        assertTrue(manifest.contains("android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"))
+    }
+
+    @Test
     fun `an attached accessory is reopened only when it is ours and nothing has it`() {
         assertEquals(AccessoryLink.Reopen.ATTACH, AccessoryLink.reopen(linked = false, ours = true, permitted = true, asked = false))
         assertEquals(AccessoryLink.Reopen.ASK, AccessoryLink.reopen(linked = false, ours = true, permitted = false, asked = false))
