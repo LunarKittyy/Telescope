@@ -9,6 +9,7 @@ use std::io::{self, ErrorKind};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::time::Instant;
+use telescope_core::i18n::tr;
 use telescope_core::media::OpenStop;
 use telescope_core::Value;
 
@@ -62,6 +63,20 @@ pub enum Error {
     Refused,
     /// The service said something we can't use, or the exchange with it failed.
     Failed(String),
+}
+
+impl Error {
+    /// What the person can do about it. `refused` is for a phone whose app isn't listening.
+    pub(crate) fn what_to_do(&self, refused: String) -> String {
+        match self {
+            // Linux only starts usbmuxd while an iPhone is plugged in, so a missing daemon may just be a missing cable
+            Self::Daemon(_) if cfg!(windows) => tr("Plug in the iPhone. If it already is, check that iTunes or the Apple Devices app is installed."),
+            Self::Daemon(_) => tr("Plug in the iPhone. If it already is, check that usbmuxd is installed."),
+            Self::NoDevice => tr("Plug in the iPhone with a USB cable. Unlock it and tap Trust."),
+            Self::Refused => refused,
+            Self::Failed(_) => String::new(),
+        }
+    }
 }
 
 impl std::fmt::Display for Error {

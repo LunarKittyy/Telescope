@@ -1326,6 +1326,7 @@ class CameraStreamService : Service() {
         override fun switchCamera(entry: CameraEntry) {
             selectCamera(requireCtrl(), entry)
         }
+        override fun noteSwitch(number: Long) { requireCtrl().noteSwitch(number) }
         override fun switchResolution(width: Int, height: Int) { requireCtrl().switchResolution(width, height) }
         override fun setIso(iso: Int) { requireCtrl().setIso(iso) }
         override fun setShutter(ns: Long) { requireCtrl().setShutter(ns) }

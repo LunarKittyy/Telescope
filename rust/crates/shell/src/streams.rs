@@ -832,8 +832,14 @@ impl Window {
             Some(id) => flow.sessions.find(Some(id)),
             None => flow.sessions.focus.clone(),
         };
+        let shown = source.as_ref().is_some_and(|s| crate::session::same(&flow.sessions.focus, s));
         if let Some(session) = source.and_then(|s| s.session()) {
             session.client.send(body);
+            // The picture's wait for a preset's lens is for this control's frames
+            let lens = body.get("id").and_then(Value::as_str).filter(|_| shown && body["action"] == "camera");
+            if let (Some(lens), Some(number)) = (lens, session.client.switch_number()) {
+                self.state.borrow_mut().vc.lens_asked(lens, number);
+            }
         }
     }
 
@@ -1012,6 +1018,14 @@ impl Window {
                 self.state.borrow_mut().bus.emit(Event::FrameSizeChanged { source_id: source.id_str().into(), width: w, height: h });
             }
             WorkerEvent::Preview(..) => {}
+            WorkerEvent::LensWaitOver(lens) => {
+                {
+                    let st = &mut *self.state.borrow_mut();
+                    let said = st.vc.lens_wait_over(&st.view, &lens, crate::shell::now_s());
+                    st.apply_said(said);
+                }
+                self.process();
+            }
             WorkerEvent::CameraFailed(why) => {
                 let issue = Issue {
                     title: tr("Virtual camera problem"), text: why, actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false,
@@ -1390,6 +1404,12 @@ impl Window {
             Report::Polled { source_id, session_id, state } => {
                 let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
                 self.state_polled(&source, session_id, state);
+            }
+            Report::LensSwitched { source_id, session_id, number } => {
+                let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));
+                if source.session().is_some_and(|s| s.id == session_id) && crate::session::same(&self.streams.flow.borrow().sessions.focus, &source) {
+                    self.state.borrow_mut().vc.lens_switched(number, crate::shell::now_s());
+                }
             }
             Report::ControlRefused { source_id, session_id, action, error } => {
                 let source = self.source(Some(source_id.as_str()).filter(|s| !s.is_empty()));

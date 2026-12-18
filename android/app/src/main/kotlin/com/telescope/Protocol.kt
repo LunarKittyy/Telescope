@@ -208,6 +208,7 @@ data class ControlResult(
     val ok: Boolean,
     val error: String? = null,
     val computer: String? = null,  // with busy_other: the computer the stream belongs to
+    val switch: Long? = null,  // for a numbered camera control: its number, which the frames' lens tags carry from then on
 )
 
 // GET /v1/changes answer: carries revs and origin, and orientation once the phone knows it.

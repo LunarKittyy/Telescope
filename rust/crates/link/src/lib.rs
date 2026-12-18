@@ -14,6 +14,7 @@ pub mod discovery;
 pub mod feeds;
 pub mod https;
 pub mod net;
+pub mod net_pair;
 pub mod pairing;
 pub mod phone_client;
 pub mod phones;

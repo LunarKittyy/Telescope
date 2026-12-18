@@ -471,6 +471,10 @@ impl HostUi for Ctx<'_> {
 }
 
 impl HostView for Ctx<'_> {
+    fn hold_for_lens(&mut self, lens: Option<&str>) {
+        let st = &mut *self.state;
+        st.vc.hold_for_lens(&st.view, lens);
+    }
     fn view(&self) -> View {
         self.state.view.clone()
     }

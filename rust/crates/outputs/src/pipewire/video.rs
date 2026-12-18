@@ -1012,9 +1012,9 @@ mod tests {
     #[test]
     fn only_an_interrupted_syscall_is_tried_again() {
         let mut calls = 0;
-        // SAFETY: setting errno for the test's fake syscall
         let result = retry_interrupted(|| {
             calls += 1;
+            // SAFETY: errno is this thread's own, set for the test's fake syscall
             unsafe { *libc::__errno_location() = if calls < 3 { libc::EINTR } else { libc::EIO } };
             -1
         });

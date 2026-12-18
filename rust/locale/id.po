@@ -222,6 +222,9 @@ msgstr "Ditambahkan"
 msgid "Added plugins"
 msgstr "Plugin yang ditambahkan"
 
+msgid "Adding…"
+msgstr ""
+
 msgid "Address"
 msgstr "Alamat"
 
@@ -426,6 +429,10 @@ msgstr "Tombol panah menggeser gambar yang dipilih sedikit, Shift dengan panah m
 
 msgid "Arrow keys move the picked point, Shift with an arrow moves it further. Left and right square brackets pick another point. Delete removes the point and Home resets the curve."
 msgstr "Tombol panah menggeser titik yang dipilih, Shift dengan panah menggesernya lebih jauh. Kurung siku kiri dan kanan memilih titik lain. Delete menghapus titik dan Home mereset kurva."
+
+#, python-brace-format
+msgid "Asking {phone}…"
+msgstr ""
 
 msgid "Aspect ratio"
 msgstr "Rasio aspek"
@@ -904,6 +911,10 @@ msgstr "Periksa kabel dan aplikasi ponsel."
 msgid "Check the camera settings before taking another photo."
 msgstr "Periksa pengaturan kamera sebelum mengambil foto lagi."
 
+#, python-brace-format
+msgid "Check the code on {phone}, then click Codes match."
+msgstr ""
+
 msgid "Checking"
 msgstr "Memeriksa"
 
@@ -1040,6 +1051,12 @@ msgstr "Menutup program lain akan membantu."
 
 msgid "Cloudy"
 msgstr "Mendung"
+
+msgid "Code"
+msgstr ""
+
+msgid "Codes match"
+msgstr ""
 
 msgid "Collapsed. Press Space or Enter to expand."
 msgstr "Diciutkan. Tekan Spasi atau Enter untuk memperluas."
@@ -1280,6 +1297,10 @@ msgstr "Tidak dapat menjangkau ponsel. Buka Telescope di ponsel dan coba lagi."
 
 msgid "Couldn't reach vb-audio.com. Check the internet connection and try again."
 msgstr "Tidak dapat menjangkau vb-audio.com. Periksa koneksi internet dan coba lagi."
+
+#, python-brace-format
+msgid "Couldn't reach {phone}."
+msgstr ""
 
 msgid "Couldn't read that image"
 msgstr "Tidak dapat membaca gambar itu"
@@ -3810,6 +3831,9 @@ msgstr "Buka Telescope di ponsel terlebih dahulu."
 msgid "Open Telescope on the phone once, then try again"
 msgstr "Buka Telescope di ponsel sekali, lalu coba lagi"
 
+msgid "Open Telescope on the phone to add it"
+msgstr ""
+
 msgid "Open Telescope on the phone to see the script."
 msgstr "Buka Telescope di ponsel untuk melihat naskah."
 
@@ -3915,6 +3939,10 @@ msgid "Pair over Wi-Fi"
 msgstr "Sandingkan via Wi-Fi"
 
 #, python-brace-format
+msgid "Pair with {phone}"
+msgstr ""
+
+#, python-brace-format
 msgid "Pair {phone}"
 msgstr "Sandingkan {phone}"
 
@@ -3933,6 +3961,10 @@ msgstr "Penyandingan diperlukan"
 
 msgid "Pairing tokens, addresses and file paths are left out."
 msgstr "Token penyandingan, alamat, dan jalur file tidak disertakan."
+
+#, python-brace-format
+msgid "Pairing with {phone} didn't work."
+msgstr ""
 
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
@@ -4189,6 +4221,9 @@ msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devi
 msgstr ""
 
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
+msgstr ""
+
+msgid "Plug it in again to add it"
 msgstr ""
 
 msgid "Plug it in, or pick another camera."
@@ -6161,6 +6196,10 @@ msgctxt "focus tap"
 msgid "Tap"
 msgstr "Ketuk"
 
+#, python-brace-format
+msgid "Tap Accept on {phone} to finish."
+msgstr ""
+
 msgid "Tap a point"
 msgstr "Ketuk titik"
 
@@ -6315,6 +6354,10 @@ msgstr ""
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
 msgstr "Telescope di {phone} dan komputer ini memakai versi aplikasi yang berbeda."
+
+#, python-brace-format
+msgid "Telescope on {phone} closed before an answer."
+msgstr ""
 
 #, python-brace-format
 msgid ""
@@ -7640,6 +7683,9 @@ msgstr "Lepas sematan dari bilah bawah"
 msgid "Update"
 msgstr "Perbarui"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "Perbarui Telescope di ponsel untuk menampilkan naskah di sana."
 
@@ -7664,6 +7710,10 @@ msgstr "Pembaruan siap"
 #, python-brace-format
 msgid "Update the Telescope app on {phone} to connect"
 msgstr "Perbarui aplikasi Telescope di {phone} untuk terhubung"
+
+#, python-brace-format
+msgid "Update the Telescope app on {phone} to pair over the network."
+msgstr ""
 
 msgid "Update the phone app"
 msgstr "Perbarui aplikasi ponsel"
@@ -7955,7 +8005,7 @@ msgstr "Webcam"
 msgid "Webcams"
 msgstr "Webcam"
 
-msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr ""
 
 msgid "Webhook"
@@ -9282,7 +9332,19 @@ msgid "{phone} battery is at {level}%."
 msgstr "Baterai {phone} berada di tingkat {level}%."
 
 #, python-brace-format
+msgid "{phone} declined."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} didn't answer."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr ""
 
 #, python-brace-format
@@ -9294,12 +9356,20 @@ msgid "{phone} is streaming to {computer}"
 msgstr "{phone} sedang streaming ke {computer}"
 
 #, python-brace-format
+msgid "{phone} isn't taking requests. Is Telescope open?"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} only accepts USB while Local only is on in the phone app. Plug it in with a cable, or turn Local only off on the phone."
 msgstr "{phone} hanya menerima USB saat Hanya lokal aktif di aplikasi ponsel. Hubungkan dengan kabel, atau nonaktifkan Hanya lokal di ponsel."
 
 #, python-brace-format
 msgid "{phone} stopped streaming"
 msgstr "{phone} berhenti streaming"
+
+#, python-brace-format
+msgid "{phone} takes new requests again in {seconds} s."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"

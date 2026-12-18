@@ -325,6 +325,7 @@ struct Strings {
 
 // SAFETY: the library and the models are only read; each task is used by one thread at a time (Segmenter and PoseModel are Send, not Sync).
 unsafe impl Send for Api {}
+// SAFETY: as Send: the loaded library and its function pointers are never written after loading.
 unsafe impl Sync for Api {}
 
 /// The library file inside a pack.
@@ -485,8 +486,9 @@ impl PoseModel for MpPose {
         // SAFETY: the task and image are live, and result is a local the library fills
         api.check(|err| unsafe { (api.pose_video)(self.handle, image.ptr, ptr::null(), ts_ms, &mut result, err) })?;
         let mut people = Vec::new();
-        for i in 0..result.pose_landmarks_count as usize {
-            // SAFETY: the library gave pose_landmarks_count of them, alive until the result is closed
+        let found = if result.pose_landmarks.is_null() { 0 } else { result.pose_landmarks_count as usize };
+        for i in 0..found {
+            // SAFETY: not null, and the library gave pose_landmarks_count of them, alive until the result is closed
             let lms = unsafe { &*result.pose_landmarks.add(i) };
             // SAFETY: not null, and the library gave landmarks_count of them
             let all = if lms.landmarks.is_null() { &[][..] } else { unsafe { std::slice::from_raw_parts(lms.landmarks, lms.landmarks_count as usize) } };

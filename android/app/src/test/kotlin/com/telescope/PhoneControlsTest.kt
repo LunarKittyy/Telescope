@@ -162,6 +162,16 @@ class PhoneControlsTest {
     }
 
     @Test
+    fun `a numbered camera control is echoed and noted, whether or not it switches`() {
+        val (target, controls) = makeControls()
+        val same = controls.handleHttp(mapOf("action" to "camera", "id" to backFull.id, "switch" to "41"))
+        val other = controls.handleHttp(mapOf("action" to "camera", "id" to limitedWithLocks.id, "switch" to "42"))
+        assertEquals(41L to 42L, same.switch to other.switch)
+        assertEquals(listOf(41L, 42L), target.switches)
+        assertNull(controls.handleHttp(mapOf("action" to "camera", "id" to backFull.id)).switch)
+    }
+
+    @Test
     fun `a lens switch from the computer starts the new lens unzoomed`() {
         val (target, controls) = makeControls()
         assertTrue(controls.apply("zoom", mapOf("ratio" to "2", "crop" to "1.5", "x" to "0.2", "y" to "0.5")).ok)
@@ -544,6 +554,8 @@ internal object TestCameras {
 
 // A camera for PhoneControls to drive; the frame values stand for what auto has the camera at and tests move them
 internal class FakeTarget(private val list: List<CameraEntry>, initial: CameraEntry = list.first()) : ControlTarget {
+    val switches = mutableListOf<Long>()
+    override fun noteSwitch(number: Long) { switches += number }
     var camera: CameraEntry? = initial
         private set
     var iso: Int? = null
