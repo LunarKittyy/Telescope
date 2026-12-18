@@ -74,6 +74,9 @@ msgstr "<a href=\"{get}\">फिर कोशिश करें</a> या <a h
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">दान करें या अधिक पढ़ें</a>"
 
+msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
+msgstr ""
+
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr "कोई ब्राउज़र इस कंप्यूटर तक पहुंच गया है लेकिन उसने अभी इसका सर्टिफ़िकेट स्वीकार नहीं किया है. चेतावनी पर टैप करके आगे बढ़ें."
 
@@ -263,6 +266,9 @@ msgstr "सभी स्ट्रीम"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "सबसे दाईं ओर डाइनैमिक है, जो आपके कनेक्शन के हिसाब से एडजस्ट होता है."
 
+msgid "Allow"
+msgstr ""
+
 msgid "Allow USB debugging in the question on the phone."
 msgstr ""
 
@@ -280,6 +286,9 @@ msgstr "फ़ोन पर Telescope में माइक्रोफ़ो�
 
 msgid "Almost done"
 msgstr "लगभग हो गया"
+
+msgid "Already open? Quit it and open it again."
+msgstr ""
 
 #, python-brace-format
 msgid "Already persisted: {path}"
@@ -574,6 +583,9 @@ msgid "Blinds"
 msgstr "ब्लाइंड्स"
 
 msgid "Blocked"
+msgstr ""
+
+msgid "Blocked by Secure Boot"
 msgstr ""
 
 msgid "Blocked by Windows or security software"
@@ -1988,6 +2000,9 @@ msgstr "फ़ाइन ट्यून"
 msgid "Finish"
 msgstr "फ़िनिश"
 
+msgid "Firewall"
+msgstr ""
+
 msgid "Fit its shape"
 msgstr "आकार में फ़िट करें"
 
@@ -2575,6 +2590,9 @@ msgstr "Telescope में: {status}"
 
 msgid "In sync"
 msgstr "सिंक में"
+
+msgid "In the phone app, tap Pair a computer"
+msgstr ""
 
 msgid "In the picture"
 msgstr "तस्वीर में"
@@ -3780,10 +3798,6 @@ msgstr "स्क्रीन पर"
 msgid "On the phone"
 msgstr "फ़ोन पर है"
 
-#. "Scan pairing code" is a button in the phone app: use the phone app's translation of it
-msgid "On the phone, tap Scan pairing code and point it at this code."
-msgstr "फ़ोन पर, 'पेयरिंग कोड स्कैन करें' पर टैप करें और इसे इस कोड की तरफ़ दिखाएं."
-
 msgid "On this computer"
 msgstr "इस कंप्यूटर पर"
 
@@ -4127,6 +4141,12 @@ msgstr "फ़ोटोट्रैप दूसरे फ़ोन पर स�
 msgid "Pick"
 msgstr "चुनें"
 
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
+msgstr ""
+
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser. Quit an app that was already open fully (closing the window isn't enough if it's still in the tray) and open it again."
+msgstr ""
+
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "ग्रेड के ऊपर लगाने के लिए कोई .cube LUT फ़ाइल चुनें."
 
@@ -4394,9 +4414,6 @@ msgstr "तेज़"
 
 msgid "Quit"
 msgstr "बंद करें"
-
-msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
-msgstr "Discord, Zoom या किसी मिलते-जुलते ऐप को पूरी तरह से बंद करें यदि वह पहले से खुला था (यदि वह अभी भी ट्रे में है तो विंडो बंद करना काफ़ी नहीं है) और कैमरा देखने के लिए इसे फिर से खोलें."
 
 msgid "R"
 msgstr "R"
@@ -4746,6 +4763,9 @@ msgid_plural "Restart to apply {n} changes"
 msgstr[0] "{n} बदलाव लागू करने के लिए रीस्टार्ट करें"
 msgstr[1] "{n} बदलाव लागू करने के लिए रीस्टार्ट करें"
 
+msgid "Restart to finish"
+msgstr ""
+
 msgid "Restart to switch"
 msgstr "बदलने के लिए रीस्टार्ट करें"
 
@@ -4912,6 +4932,9 @@ msgstr "स्केल"
 msgid "Scan"
 msgstr "स्कैन करें"
 
+msgid "Scan it from the Telescope app. The phone's camera app can't pair."
+msgstr ""
+
 msgid "Scan the code on the Browser camera card with the device to use."
 msgstr "जिस डिवाइस का इस्तेमाल करना है, उससे ब्राउज़र कैमरा कार्ड पर मौजूद कोड स्कैन करें."
 
@@ -4921,11 +4944,11 @@ msgstr "किसी अन्य डिवाइस पर साइन खो�
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "फ़ोन से कोड स्कैन करें, या हेडसेट के ब्राउज़र में लिंक टाइप करें."
 
-msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
-msgstr "Telescope.apk डाउनलोड करने के लिए फ़ोन के कैमरा ऐप से कोड स्कैन करें, फिर इंस्टॉल करने के लिए फ़ाइल खोलें. यह कोड डाउनलोड लिंक है, पेयरिंग कोड नहीं."
-
 msgid "Scan to download"
 msgstr "डाउनलोड के लिए स्कैन करें"
+
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+msgstr ""
 
 msgid "Scope"
 msgstr "स्कोप"
@@ -4969,6 +4992,18 @@ msgstr "सेटिंग्स में खोजें"
 
 msgid "Second line"
 msgstr "दूसरी लाइन"
+
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Run this in a terminal, restart and pick Enroll MOK on the blue screen, then try again."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol it with mokutil, see Secure Boot in the docs."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
+msgstr ""
+
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "चलते समय स्ट्रीम के आंकड़े देखें: आने और जाने वाले फ़्रेम, ड्रॉप हुए फ़्रेम और उनका कारण, लिंक और बिटरेट, प्रत्येक चरण में लगने वाला समय और ऐप क्या इस्तेमाल करता है."
@@ -5744,9 +5779,6 @@ msgstr "शुरू हो रहा है"
 
 msgid "Starting Telescope…"
 msgstr "Telescope शुरू हो रहा है…"
-
-msgid "Starting a stream may ask for your password to switch on the virtual camera."
-msgstr "स्ट्रीम शुरू करते समय वर्चुअल कैमरा चालू करने के लिए आपका पासवर्ड मांगा जा सकता है."
 
 msgid "Starting the phone's camera..."
 msgstr "फ़ोन का कैमरा शुरू हो रहा है..."
@@ -6726,6 +6758,9 @@ msgstr "सेट करने के लिए सटीक मान"
 msgid "The file type photos are saved as."
 msgstr "फ़ोटो किस फ़ाइल प्रकार में सेव की जाती हैं."
 
+msgid "The first stream switches it on, which asks for your password."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "फ़ोल्डर और प्लगइन का नाम एक ही होना चाहिए, जिसमें सिर्फ़ छोटे अक्षर, अंक और _ (अक्षर से शुरू) हों."
 
@@ -7477,6 +7512,9 @@ msgstr "ऊपर बाएं"
 msgid "Top right"
 msgstr "ऊपर दाएं"
 
+msgid "Top right of this window"
+msgstr ""
+
 msgid "Torch"
 msgstr "टॉर्च"
 
@@ -8148,6 +8186,9 @@ msgstr "चौड़ाई"
 msgid "Will output on {camera} once the stream there sends a picture."
 msgstr "{camera} पर स्ट्रीम द्वारा तस्वीर भेजने के बाद वहां आउटपुट देगा."
 
+msgid "Windows Firewall blocks phones here"
+msgstr ""
+
 msgid "Windows asks for admin access."
 msgstr "Windows एडमिन अनुमति मांगता है."
 
@@ -8160,6 +8201,9 @@ msgstr "Windows इस की का उपयोग हर जगह नही�
 msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
 msgstr "Windows इंस्टॉलर को एडमिन के रूप में शुरू नहीं कर सका. कुछ नहीं बदला. खुद अपडेट करने के लिए डाउनलोड पेज खोलें, या फिर से कोशिश करें."
 
+msgid "Windows didn't allow it"
+msgstr ""
+
 msgid "Windows didn't get permission to install VB-Cable."
 msgstr "Windows को VB-Cable इंस्टॉल करने की अनुमति नहीं मिली."
 
@@ -8171,6 +8215,9 @@ msgstr "Windows या आपका सिक्योरिटी सॉफ़�
 
 msgid "Windows refused to register the driver (regsvr32 failed)"
 msgstr "Windows ने ड्राइवर रजिस्टर करने से मना कर दिया (regsvr32 विफल रहा)"
+
+msgid "Windows treats this network as Public and its firewall keeps phones out. Allow lets devices on this network reach Telescope and nothing else. Setting the network to Private in Windows Settings works too."
+msgstr ""
 
 msgid "Wipe"
 msgstr "वाइप"
@@ -8591,6 +8638,12 @@ msgctxt "search"
 msgid "effects step down quality lag late frames background auto framing"
 msgstr "इफ़ेक्ट कम क्वालिटी अटकना देर से फ़्रेम बैकग्राउंड ऑटो फ़्रेमिंग effects step down quality lag late frames background auto framing"
 
+msgid "firewalld blocks the phone"
+msgstr ""
+
+msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
+msgstr ""
+
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
 msgstr "फ़ोकस पीकिंग ज़ेब्रा फ़ाल्स कलर स्कोप्स वेवफ़ॉर्म परेड वेक्टरस्कोप हिस्टोग्राम एक्सपोज़र मॉनिटर ग्रिड गाइड्स रूल ऑफ़ थर्ड्स गोल्डन रेशियो कंपोज़िशन फ़्रेमिंग focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
@@ -8661,6 +8714,9 @@ msgstr "हॉटकी कीबाइंडिंग म्यूट जोड
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "हार्डवेयर एक्सेलेरेशन ग्राफ़िक्स कार्ड डिकोड तेज़ प्रोसेसर hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+
+msgid "iPhone? Use Browser camera"
+msgstr ""
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -8990,6 +9046,12 @@ msgstr "की ओर"
 msgctxt "search"
 msgid "udp tcp transport network lag freezes stutter wifi"
 msgstr "नेटवर्क लैग अटकना फ़्रीज़ वाई-फ़ाई वाईफ़ाई ट्रांसपोर्ट यूडीपी टीसीपी रुकावट udp tcp transport network lag freezes stutter wifi"
+
+msgid "ufw is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
+msgstr ""
+
+msgid "ufw may block the phone"
+msgstr ""
 
 msgctxt "search"
 msgid "unitycapture unity video capture windows virtual camera install reinstall rename register missing not showing obs zoom"
@@ -10558,6 +10620,9 @@ msgstr "∞"
 #~ msgid "On for {name}. Turning it on here turns it off there."
 #~ msgstr "{name} के लिए चालू है. इसे यहां चालू करने पर यह वहां बंद हो जाता है."
 
+#~ msgid "On the phone, tap Scan pairing code and point it at this code."
+#~ msgstr "फ़ोन पर, 'पेयरिंग कोड स्कैन करें' पर टैप करें और इसे इस कोड की तरफ़ दिखाएं."
+
 #~ msgid "On to the next line"
 #~ msgstr "अगली लाइन पर जाएं"
 
@@ -10760,6 +10825,9 @@ msgstr "∞"
 #~ msgid "Python's development files"
 #~ msgstr "Python की डेवलपमेंट फ़ाइलें"
 
+#~ msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
+#~ msgstr "Discord, Zoom या किसी मिलते-जुलते ऐप को पूरी तरह से बंद करें यदि वह पहले से खुला था (यदि वह अभी भी ट्रे में है तो विंडो बंद करना काफ़ी नहीं है) और कैमरा देखने के लिए इसे फिर से खोलें."
+
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "Telescope की इस कॉपी में RNNoise मौजूद नहीं है. फिर से इंस्टॉल करने पर यह वापस आ जाएगा."
 
@@ -10826,6 +10894,9 @@ msgstr "∞"
 
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "इस्तेमाल करने के लिए डिवाइस से ब्राउज़र कैमरा कार्ड पर दिया कोड स्कैन करें. कनेक्ट होते ही यह स्ट्रीमिंग शुरू कर देता है."
+
+#~ msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
+#~ msgstr "Telescope.apk डाउनलोड करने के लिए फ़ोन के कैमरा ऐप से कोड स्कैन करें, फिर इंस्टॉल करने के लिए फ़ाइल खोलें. यह कोड डाउनलोड लिंक है, पेयरिंग कोड नहीं."
 
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "Telescope.apk डाउनलोड करने के लिए इसे फ़ोन के कैमरा ऐप से स्कैन करें, फिर इंस्टॉल करने के लिए इसे खोलें. यह एक डाउनलोड लिंक है, पेयरिंग कोड नहीं."
@@ -10972,6 +11043,9 @@ msgstr "∞"
 
 #~ msgid "Starting a stream may ask for your password to switch it on."
 #~ msgstr "स्ट्रीम शुरू करने पर इसे चालू करने के लिए आपका पासवर्ड मांगा जा सकता है."
+
+#~ msgid "Starting a stream may ask for your password to switch on the virtual camera."
+#~ msgstr "स्ट्रीम शुरू करते समय वर्चुअल कैमरा चालू करने के लिए आपका पासवर्ड मांगा जा सकता है."
 
 #~ msgid "Starting the build..."
 #~ msgstr "बिल्ड शुरू हो रहा है..."

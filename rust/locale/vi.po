@@ -74,6 +74,9 @@ msgstr "<a href=\"{get}\">Thử lại</a> hoặc <a href=\"{pick}\">chọn một
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">Quyên góp hoặc đọc thêm</a>"
 
+msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
+msgstr ""
+
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr "Một trình duyệt đã kết nối đến máy tính này nhưng chưa chấp nhận chứng chỉ. Hãy nhấn qua cảnh báo."
 
@@ -263,6 +266,9 @@ msgstr "Tất cả luồng phát"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Kéo hết sang phải là Linh hoạt, tự điều chỉnh theo kết nối của bạn."
 
+msgid "Allow"
+msgstr ""
+
 msgid "Allow USB debugging in the question on the phone."
 msgstr ""
 
@@ -280,6 +286,9 @@ msgstr "Cho phép sử dụng micrô trong Telescope trên điện thoại"
 
 msgid "Almost done"
 msgstr "Sắp xong"
+
+msgid "Already open? Quit it and open it again."
+msgstr ""
 
 #, python-brace-format
 msgid "Already persisted: {path}"
@@ -573,6 +582,9 @@ msgid "Blinds"
 msgstr "Rèm sáo"
 
 msgid "Blocked"
+msgstr ""
+
+msgid "Blocked by Secure Boot"
 msgstr ""
 
 msgid "Blocked by Windows or security software"
@@ -1985,6 +1997,9 @@ msgstr "Tinh chỉnh"
 msgid "Finish"
 msgstr "Hoàn thiện"
 
+msgid "Firewall"
+msgstr ""
+
 msgid "Fit its shape"
 msgstr "Khớp khung gốc"
 
@@ -2572,6 +2587,9 @@ msgstr "Trong Telescope: {status}"
 
 msgid "In sync"
 msgstr "Đã đồng bộ"
+
+msgid "In the phone app, tap Pair a computer"
+msgstr ""
 
 msgid "In the picture"
 msgstr "Có trong hình"
@@ -3771,10 +3789,6 @@ msgstr "Trên màn hình"
 msgid "On the phone"
 msgstr "Đã lên điện thoại"
 
-#. "Scan pairing code" is a button in the phone app: use the phone app's translation of it
-msgid "On the phone, tap Scan pairing code and point it at this code."
-msgstr "Trên điện thoại, nhấn vào Quét mã ghép đôi và hướng camera vào mã này."
-
 msgid "On this computer"
 msgstr "Trên máy tính này"
 
@@ -4118,6 +4132,12 @@ msgstr "Bẫy ảnh đang được kích hoạt trên điện thoại khác. Hã
 msgid "Pick"
 msgstr "Chọn"
 
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
+msgstr ""
+
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser. Quit an app that was already open fully (closing the window isn't enough if it's still in the tray) and open it again."
+msgstr ""
+
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "Chọn tệp LUT .cube để áp dụng lên trên bản chỉnh màu."
 
@@ -4385,9 +4405,6 @@ msgstr "Nhanh"
 
 msgid "Quit"
 msgstr "Thoát"
-
-msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
-msgstr "Hãy thoát hoàn toàn Discord, Zoom hoặc ứng dụng tương tự nếu đang mở (đóng cửa sổ là chưa đủ nếu ứng dụng vẫn ở khay hệ thống) rồi mở lại để thấy camera."
 
 msgid "R"
 msgstr "R"
@@ -4736,6 +4753,9 @@ msgid "Restart to apply {n} change"
 msgid_plural "Restart to apply {n} changes"
 msgstr[0] "Khởi động lại để áp dụng {n} thay đổi"
 
+msgid "Restart to finish"
+msgstr ""
+
 msgid "Restart to switch"
 msgstr "Khởi động lại để đổi"
 
@@ -4900,6 +4920,9 @@ msgstr "Co giãn"
 msgid "Scan"
 msgstr "Quét"
 
+msgid "Scan it from the Telescope app. The phone's camera app can't pair."
+msgstr ""
+
 msgid "Scan the code on the Browser camera card with the device to use."
 msgstr "Quét mã trên thẻ Camera trình duyệt bằng thiết bị cần dùng."
 
@@ -4909,11 +4932,11 @@ msgstr "Quét mã để mở biển báo trên một thiết bị khác"
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "Quét mã bằng điện thoại, hoặc nhập liên kết vào trình duyệt của tai nghe."
 
-msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
-msgstr "Quét mã bằng ứng dụng camera của điện thoại để tải về Telescope.apk, sau đó mở tệp để cài đặt. Mã này là liên kết tải về, không phải mã ghép đôi."
-
 msgid "Scan to download"
 msgstr "Quét để tải về"
+
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+msgstr ""
 
 msgid "Scope"
 msgstr "Scope"
@@ -4957,6 +4980,18 @@ msgstr "Tìm kiếm cài đặt"
 
 msgid "Second line"
 msgstr "Dòng thứ hai"
+
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Run this in a terminal, restart and pick Enroll MOK on the blue screen, then try again."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol it with mokutil, see Secure Boot in the docs."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
+msgstr ""
+
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Xem các số liệu về luồng phát khi đang chạy: khung hình vào và ra, khung hình bị giảm và lý do, kết nối và tốc độ bit, thời gian của từng bước và mức sử dụng của ứng dụng."
@@ -5730,9 +5765,6 @@ msgstr "Đang bắt đầu"
 
 msgid "Starting Telescope…"
 msgstr "Đang khởi động Telescope…"
-
-msgid "Starting a stream may ask for your password to switch on the virtual camera."
-msgstr "Khi bắt đầu một luồng phát, hệ thống có thể hỏi mật khẩu của bạn để bật camera ảo."
 
 msgid "Starting the phone's camera..."
 msgstr "Đang khởi động camera điện thoại..."
@@ -6709,6 +6741,9 @@ msgstr "Giá trị chính xác cần đặt"
 msgid "The file type photos are saved as."
 msgstr "Loại tệp dùng để lưu ảnh."
 
+msgid "The first stream switches it on, which asks for your password."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "Thư mục phải có cùng tên với tiện ích bổ sung, chỉ sử dụng chữ thường, chữ số và _ (bắt đầu bằng một chữ cái)."
 
@@ -7459,6 +7494,9 @@ msgstr "Góc trên bên trái"
 msgid "Top right"
 msgstr "Góc trên bên phải"
 
+msgid "Top right of this window"
+msgstr ""
+
 msgid "Torch"
 msgstr "Đèn pin"
 
@@ -8130,6 +8168,9 @@ msgstr "Chiều rộng"
 msgid "Will output on {camera} once the stream there sends a picture."
 msgstr "Sẽ xuất ra {camera} khi luồng phát ở đó gửi hình ảnh."
 
+msgid "Windows Firewall blocks phones here"
+msgstr ""
+
 msgid "Windows asks for admin access."
 msgstr "Windows sẽ hỏi quyền quản trị."
 
@@ -8142,6 +8183,9 @@ msgstr "Windows không thể sử dụng phím này ở mọi nơi"
 msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
 msgstr "Windows không thể khởi chạy trình cài đặt với quyền quản trị. Không có gì thay đổi. Mở trang tải về để tự cập nhật, hoặc thử lại."
 
+msgid "Windows didn't allow it"
+msgstr ""
+
 msgid "Windows didn't get permission to install VB-Cable."
 msgstr "Windows không nhận được quyền để cài đặt VB-Cable."
 
@@ -8153,6 +8197,9 @@ msgstr "Windows hoặc phần mềm bảo mật đang chặn Telescope truy cậ
 
 msgid "Windows refused to register the driver (regsvr32 failed)"
 msgstr "Windows từ chối đăng ký trình điều khiển (regsvr32 thất bại)"
+
+msgid "Windows treats this network as Public and its firewall keeps phones out. Allow lets devices on this network reach Telescope and nothing else. Setting the network to Private in Windows Settings works too."
+msgstr ""
 
 msgid "Wipe"
 msgstr "Quét xóa"
@@ -8572,6 +8619,12 @@ msgctxt "search"
 msgid "effects step down quality lag late frames background auto framing"
 msgstr "hiệu ứng giảm chất lượng giật trễ khung hình nền căn khung tự động effects step down quality lag late frames background auto framing"
 
+msgid "firewalld blocks the phone"
+msgstr ""
+
+msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
+msgstr ""
+
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
 msgstr "lấy nét focus peaking sọc ngựa vằn màu giả biểu đồ đo waveform parade vectorscope histogram phơi sáng giám sát lưới đường căn khung quy tắc một phần ba tỷ lệ vàng bố cục căn khung focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
@@ -8642,6 +8695,9 @@ msgstr "phím nóng gán phím nhấn để nói tắt tiếng thêm gỡ bỏ h
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "tăng tốc phần cứng card đồ họa giải mã nhanh hơn bộ xử lý máy tính xách tay hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+
+msgid "iPhone? Use Browser camera"
+msgstr ""
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -8971,6 +9027,12 @@ msgstr "ngả về"
 msgctxt "search"
 msgid "udp tcp transport network lag freezes stutter wifi"
 msgstr "mạng giao thức lag giật đứng hình truyền tải udp tcp transport network lag freezes stutter wifi"
+
+msgid "ufw is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
+msgstr ""
+
+msgid "ufw may block the phone"
+msgstr ""
 
 msgctxt "search"
 msgid "unitycapture unity video capture windows virtual camera install reinstall rename register missing not showing obs zoom"
@@ -10531,6 +10593,9 @@ msgstr "∞"
 #~ msgid "On for {name}. Turning it on here turns it off there."
 #~ msgstr "Đang bật cho {name}. Bật ở đây sẽ tắt ở đó."
 
+#~ msgid "On the phone, tap Scan pairing code and point it at this code."
+#~ msgstr "Trên điện thoại, nhấn vào Quét mã ghép đôi và hướng camera vào mã này."
+
 #~ msgid "On to the next line"
 #~ msgstr "Chuyển sang dòng tiếp theo"
 
@@ -10733,6 +10798,9 @@ msgstr "∞"
 #~ msgid "Python's development files"
 #~ msgstr "các tệp phát triển của Python"
 
+#~ msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
+#~ msgstr "Hãy thoát hoàn toàn Discord, Zoom hoặc ứng dụng tương tự nếu đang mở (đóng cửa sổ là chưa đủ nếu ứng dụng vẫn ở khay hệ thống) rồi mở lại để thấy camera."
+
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "RNNoise bị thiếu trong bản sao này của Telescope. Cài đặt lại để khôi phục."
 
@@ -10799,6 +10867,9 @@ msgstr "∞"
 
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "Dùng thiết bị cần kết nối để quét mã trên thẻ Camera trình duyệt. Thiết bị sẽ bắt đầu truyền phát ngay khi kết nối."
+
+#~ msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
+#~ msgstr "Quét mã bằng ứng dụng camera của điện thoại để tải về Telescope.apk, sau đó mở tệp để cài đặt. Mã này là liên kết tải về, không phải mã ghép đôi."
 
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "Quét mã này bằng ứng dụng camera của điện thoại để tải về Telescope.apk, sau đó mở tệp để cài đặt. Đây là liên kết tải về, không phải mã ghép đôi."
@@ -10945,6 +11016,9 @@ msgstr "∞"
 
 #~ msgid "Starting a stream may ask for your password to switch it on."
 #~ msgstr "Khi bắt đầu truyền phát có thể cần mật khẩu của bạn để bật camera ảo."
+
+#~ msgid "Starting a stream may ask for your password to switch on the virtual camera."
+#~ msgstr "Khi bắt đầu một luồng phát, hệ thống có thể hỏi mật khẩu của bạn để bật camera ảo."
 
 #~ msgid "Starting the build..."
 #~ msgstr "Đang bắt đầu biên dịch..."

@@ -74,6 +74,9 @@ msgstr "<a href=\"{get}\">Intenta de nuevo</a> o <a href=\"{pick}\">elige un adb
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">Hacer una donación o leer más</a>"
 
+msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
+msgstr ""
+
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr "Un navegador se comunicó con esta computadora, pero todavía no aceptó su certificado. Toca para avanzar en la advertencia."
 
@@ -263,6 +266,9 @@ msgstr "Todas las transmisiones"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Totalmente a la derecha es Dinámico, que se adapta a tu conexión."
 
+msgid "Allow"
+msgstr ""
+
 msgid "Allow USB debugging in the question on the phone."
 msgstr ""
 
@@ -280,6 +286,9 @@ msgstr "Permite el acceso al micrófono en Telescope en el teléfono"
 
 msgid "Almost done"
 msgstr "Casi listo"
+
+msgid "Already open? Quit it and open it again."
+msgstr ""
 
 #, python-brace-format
 msgid "Already persisted: {path}"
@@ -574,6 +583,9 @@ msgid "Blinds"
 msgstr "Persianas"
 
 msgid "Blocked"
+msgstr ""
+
+msgid "Blocked by Secure Boot"
 msgstr ""
 
 msgid "Blocked by Windows or security software"
@@ -1988,6 +2000,9 @@ msgstr "Ajuste fino"
 msgid "Finish"
 msgstr "Acabado"
 
+msgid "Firewall"
+msgstr ""
+
 msgid "Fit its shape"
 msgstr "Ajustar a su forma"
 
@@ -2575,6 +2590,9 @@ msgstr "En Telescope: {status}"
 
 msgid "In sync"
 msgstr "Sincronizado"
+
+msgid "In the phone app, tap Pair a computer"
+msgstr ""
 
 msgid "In the picture"
 msgstr "En la imagen"
@@ -3780,10 +3798,6 @@ msgstr "En pantalla"
 msgid "On the phone"
 msgstr "En el teléfono"
 
-#. "Scan pairing code" is a button in the phone app: use the phone app's translation of it
-msgid "On the phone, tap Scan pairing code and point it at this code."
-msgstr "En el teléfono, toca Escanear código de vinculación y apúntalo a este código."
-
 msgid "On this computer"
 msgstr "En esta computadora"
 
@@ -4127,6 +4141,12 @@ msgstr "Trampa fotográfica está armada en otro teléfono. Cambia a ese para di
 msgid "Pick"
 msgstr "Elegir"
 
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
+msgstr ""
+
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser. Quit an app that was already open fully (closing the window isn't enough if it's still in the tray) and open it again."
+msgstr ""
+
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "Elige un archivo LUT .cube para aplicarlo sobre el ajuste."
 
@@ -4394,9 +4414,6 @@ msgstr "Rápido"
 
 msgid "Quit"
 msgstr "Salir"
-
-msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
-msgstr "Cierra completamente Discord, Zoom o cualquier app similar si ya estaba abierta (cerrar la ventana no basta si sigue en la bandeja del sistema) y vuelve a abrirla para ver la cámara."
 
 msgid "R"
 msgstr "R"
@@ -4746,6 +4763,9 @@ msgid_plural "Restart to apply {n} changes"
 msgstr[0] "Reiniciar para aplicar {n} cambio"
 msgstr[1] "Reiniciar para aplicar {n} cambios"
 
+msgid "Restart to finish"
+msgstr ""
+
 msgid "Restart to switch"
 msgstr "Reinicia para cambiar"
 
@@ -4912,6 +4932,9 @@ msgstr "Escalar"
 msgid "Scan"
 msgstr "Escanear"
 
+msgid "Scan it from the Telescope app. The phone's camera app can't pair."
+msgstr ""
+
 msgid "Scan the code on the Browser camera card with the device to use."
 msgstr "Escanea el código en la tarjeta Cámara del navegador con el dispositivo que vas a usar."
 
@@ -4921,11 +4944,11 @@ msgstr "Escanea el código para abrir el letrero en otro dispositivo"
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "Escanea el código con un teléfono o escribe el enlace en el navegador del visor."
 
-msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
-msgstr "Escanea el código con la app de cámara del teléfono para descargar Telescope.apk y luego abre el archivo para instalarlo. El código es un enlace de descarga, no el código de vinculación."
-
 msgid "Scan to download"
 msgstr "Escanea para descargar"
+
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+msgstr ""
 
 msgid "Scope"
 msgstr "Osciloscopio"
@@ -4969,6 +4992,18 @@ msgstr "Buscar en configuración"
 
 msgid "Second line"
 msgstr "Segunda línea"
+
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Run this in a terminal, restart and pick Enroll MOK on the blue screen, then try again."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol it with mokutil, see Secure Boot in the docs."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
+msgstr ""
+
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Consulta datos de la transmisión en tiempo real: fotogramas entrantes y salientes, fotogramas perdidos y el motivo, enlace y tasa de bits, cuánto tarda cada paso y qué recursos usa la app."
@@ -5744,9 +5779,6 @@ msgstr "Iniciando"
 
 msgid "Starting Telescope…"
 msgstr "Iniciando Telescope…"
-
-msgid "Starting a stream may ask for your password to switch on the virtual camera."
-msgstr "Iniciar una transmisión puede pedir tu contraseña para activar la cámara virtual."
 
 msgid "Starting the phone's camera..."
 msgstr "Iniciando la cámara del teléfono..."
@@ -6726,6 +6758,9 @@ msgstr "El valor exacto a establecer"
 msgid "The file type photos are saved as."
 msgstr "El tipo de archivo con el que se guardan las fotos."
 
+msgid "The first stream switches it on, which asks for your password."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "La carpeta debe tener el mismo nombre que el complemento, usando solo letras minúsculas, números y _ (comenzando con una letra)."
 
@@ -7477,6 +7512,9 @@ msgstr "Arriba a la izquierda"
 msgid "Top right"
 msgstr "Arriba a la derecha"
 
+msgid "Top right of this window"
+msgstr ""
+
 msgid "Torch"
 msgstr "Linterna"
 
@@ -8148,6 +8186,9 @@ msgstr "Ancho"
 msgid "Will output on {camera} once the stream there sends a picture."
 msgstr "Saldrá por {camera} una vez que la transmisión allí envíe una imagen."
 
+msgid "Windows Firewall blocks phones here"
+msgstr ""
+
 msgid "Windows asks for admin access."
 msgstr "Windows pide permisos de administrador."
 
@@ -8160,6 +8201,9 @@ msgstr "Windows no puede usar esta tecla en todas partes"
 msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
 msgstr "Windows no pudo iniciar el instalador como administrador. No cambió nada. Abre la página de descarga para actualizar por tu cuenta, o inténtalo de nuevo."
 
+msgid "Windows didn't allow it"
+msgstr ""
+
 msgid "Windows didn't get permission to install VB-Cable."
 msgstr "Windows no obtuvo permiso para instalar VB-Cable."
 
@@ -8171,6 +8215,9 @@ msgstr "Windows o tu software de seguridad está bloqueando el acceso de Telesco
 
 msgid "Windows refused to register the driver (regsvr32 failed)"
 msgstr "Windows rechazó registrar el controlador (regsvr32 falló)"
+
+msgid "Windows treats this network as Public and its firewall keeps phones out. Allow lets devices on this network reach Telescope and nothing else. Setting the network to Private in Windows Settings works too."
+msgstr ""
 
 msgid "Wipe"
 msgstr "Barrido"
@@ -8591,6 +8638,12 @@ msgctxt "search"
 msgid "effects step down quality lag late frames background auto framing"
 msgstr "efectos bajar calidad retraso fotogramas tarde fondo encuadre automático effects step down quality lag late frames background auto framing"
 
+msgid "firewalld blocks the phone"
+msgstr ""
+
+msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
+msgstr ""
+
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
 msgstr "focus peaking cebras cebra falso color osciloscopios osciloscopio forma de onda desfile vectorescopio histograma monitor de exposición exposicion cuadrícula cuadricula guías guias regla de tercios tercios proporción áurea proporcion aurea composición composicion encuadre focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
@@ -8661,6 +8714,9 @@ msgstr "atajo atajos atajo de teclado atajos de teclado teclas pulsar para habla
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "aceleracion por hardware tarjeta grafica decodificar decodificacion mas rapido procesador portatil laptop hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+
+msgid "iPhone? Use Browser camera"
+msgstr ""
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -8990,6 +9046,12 @@ msgstr "hacia"
 msgctxt "search"
 msgid "udp tcp transport network lag freezes stutter wifi"
 msgstr "red transporte retraso congelamiento tirones entrecortado pausas udp tcp transport network lag freezes stutter wifi"
+
+msgid "ufw is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
+msgstr ""
+
+msgid "ufw may block the phone"
+msgstr ""
 
 msgctxt "search"
 msgid "unitycapture unity video capture windows virtual camera install reinstall rename register missing not showing obs zoom"
@@ -10558,6 +10620,9 @@ msgstr "∞"
 #~ msgid "On for {name}. Turning it on here turns it off there."
 #~ msgstr "Activado para {name}. Si lo activas aquí, se desactivará allí."
 
+#~ msgid "On the phone, tap Scan pairing code and point it at this code."
+#~ msgstr "En el teléfono, toca Escanear código de vinculación y apúntalo a este código."
+
 #~ msgid "On to the next line"
 #~ msgstr "Pasar a la siguiente línea"
 
@@ -10760,6 +10825,9 @@ msgstr "∞"
 #~ msgid "Python's development files"
 #~ msgstr "los archivos de desarrollo de Python"
 
+#~ msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
+#~ msgstr "Cierra completamente Discord, Zoom o cualquier app similar si ya estaba abierta (cerrar la ventana no basta si sigue en la bandeja del sistema) y vuelve a abrirla para ver la cámara."
+
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "Falta RNNoise en esta copia de Telescope. Reinstala Telescope para recuperarlo."
 
@@ -10826,6 +10894,9 @@ msgstr "∞"
 
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "Escanea el código en la tarjeta Cámara del navegador con el dispositivo que quieras usar. Comenzará a transmitir en cuanto se conecte."
+
+#~ msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
+#~ msgstr "Escanea el código con la app de cámara del teléfono para descargar Telescope.apk y luego abre el archivo para instalarlo. El código es un enlace de descarga, no el código de vinculación."
 
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "Escanea esto con la app de cámara del teléfono para descargar Telescope.apk y luego ábrelo para instalarlo. Es un enlace de descarga, no el código de vinculación."
@@ -10972,6 +11043,9 @@ msgstr "∞"
 
 #~ msgid "Starting a stream may ask for your password to switch it on."
 #~ msgstr "Al iniciar una transmisión puede pedirte tu contraseña para activarla."
+
+#~ msgid "Starting a stream may ask for your password to switch on the virtual camera."
+#~ msgstr "Iniciar una transmisión puede pedir tu contraseña para activar la cámara virtual."
 
 #~ msgid "Starting the build..."
 #~ msgstr "Iniciando la compilación..."
