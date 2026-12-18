@@ -141,6 +141,7 @@ impl Fence {
 
 // SAFETY: the fences are free-threaded and the shared handle is a plain NT handle value
 unsafe impl Send for Fence {}
+// SAFETY: as Send: nothing is changed through &Fence.
 unsafe impl Sync for Fence {}
 
 impl Drop for Fence {

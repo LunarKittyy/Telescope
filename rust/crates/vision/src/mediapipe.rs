@@ -325,6 +325,7 @@ struct Strings {
 
 // SAFETY: the library and the models are only read; each task is used by one thread at a time (Segmenter and PoseModel are Send, not Sync).
 unsafe impl Send for Api {}
+// SAFETY: as Send: the loaded library and its function pointers are never written after loading.
 unsafe impl Sync for Api {}
 
 /// The library file inside a pack.
