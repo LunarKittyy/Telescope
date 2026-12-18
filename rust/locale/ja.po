@@ -2200,6 +2200,9 @@ msgstr "顔の露出測光に戻ります。"
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "カメラを1台に戻します。他のカメラを再度設定するには「カメラを追加」を使用してください。"
 
+msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "次の行に進みます。"
 
@@ -3218,6 +3221,12 @@ msgstr "カメラを反転するアプリ向けに左右反転します"
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "お使いの言語が見つからない場合や、不自然な表現にお気づきですか？"
 
+msgid "Moblin Mobcam"
+msgstr ""
+
+msgid "Moblin Mobcam is removed from the device picker."
+msgstr ""
+
 msgid "Mode"
 msgstr "モード"
 
@@ -3538,6 +3547,9 @@ msgstr "未ロード - 「ロード」をクリックしてください"
 
 msgid "Not needed"
 msgstr "不要"
+
+msgid "Not on macOS yet"
+msgstr ""
 
 msgid "Not on the phone yet"
 msgstr "スマートフォンに未送信"
@@ -5838,6 +5850,9 @@ msgstr "このコンピューター上で、Spout経由で画像を共有して�
 msgid "Stream from the LensLink camera on your phone."
 msgstr "スマートフォンのLensLinkカメラからストリーミングします。"
 
+msgid "Stream from the Moblin app on an iPhone."
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "このコンピューターに接続されたウェブカメラやキャプチャー カードからストリーミングします。"
 
@@ -6766,6 +6781,9 @@ msgstr ""
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "スマートフォンはH.264を標準の色で送る必要があります。LensLinkでHEVC、HDR、Logをオフにしてください。"
 
+msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgstr ""
+
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
 msgstr "スマートフォンがマイクのリクエストを拒否しました（HTTP {code}）。"
@@ -6858,6 +6876,9 @@ msgstr "切り替え時に映像が一瞬揺れることがあります。"
 
 msgid "The picture changed. Take the empty room again."
 msgstr "映像が変化しました。もう一度無人の部屋を撮影してください。"
+
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "このコンピューター向けのダウンロードが提供されるまで、プラグインをオンにすることはできません。"
@@ -8821,6 +8842,9 @@ msgstr "スマートフォンがUSB経由で応答しません"
 
 msgid "the phone plugged in over USB is a different one"
 msgstr "USB接続されているスマートフォンは別の端末です"
+
+msgid "the preview only"
+msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"
 msgstr "プロセッサーも遅れており、カードとあまり差がありませんでした"

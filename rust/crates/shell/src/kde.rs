@@ -183,6 +183,7 @@ mod wayland {
 
     fn surface(connection: &Connection, w: &winit::window::Window) -> Option<WlSurface> {
         let RawWindowHandle::Wayland(handle) = w.window_handle().ok()?.as_raw() else { return None };
+        // SAFETY: the surface of a window borrowed here, so it is live
         let id = unsafe { ObjectId::from_ptr(WlSurface::interface(), handle.surface.as_ptr().cast()) }.ok()?;
         WlSurface::from_id(connection, id).ok()
     }
@@ -191,6 +192,7 @@ mod wayland {
     pub(super) fn paint(w: &winit::window::Window, display: *mut c_void, path: &Path) -> Option<()> {
         PAINTER.with(|cell| {
             let painter = cell.get_or_init(|| {
+                // SAFETY: winit's display, which lives as long as the event loop this thread runs
                 let connection = Connection::from_backend(unsafe { Backend::from_foreign_display(display.cast()) });
                 let mut queue = connection.new_event_queue();
                 let mut state = State::default();

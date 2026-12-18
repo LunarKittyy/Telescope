@@ -190,10 +190,6 @@ mod tests {
         if !std::arch::is_x86_feature_detected!("avx2") {
             return;
         }
-        scalar_switch::vector(every_value);
-    }
-
-    fn every_value() {
         let ys: Vec<u8> = (0..=255).collect();
         let (mut differing, mut most) = (0usize, 0u8);
         for u in 0..=255u8 {
@@ -247,10 +243,6 @@ mod tests {
         if !std::arch::is_x86_feature_detected!("avx2") {
             return;
         }
-        scalar_switch::vector(own_blocks);
-    }
-
-    fn own_blocks() {
         let (y, u, v) = (noise(300, 1), noise(200, 2), noise(200, 3));
         for off in 0..5 {
             for (bytes, name) in [(3usize, "rgb"), (4, "rgba")] {

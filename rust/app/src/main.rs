@@ -201,6 +201,10 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
     if lenslink.is_some() {
         reserved.push(telescope_streams::lenslink::PLUGIN_NAME.into());
     }
+    let mobcam = dev::mobcam_target();
+    if mobcam.is_some() {
+        reserved.push(telescope_streams::mobcam::PLUGIN_NAME.into());
+    }
     let network = dev::network_stream();
     if network.is_some() {
         reserved.push(telescope_streams::network::PLUGIN_NAME.into());
@@ -285,6 +289,9 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
             ];
             if let Some(lenslink) = lenslink {
                 plugins.push(Box::new(lenslink));
+            }
+            if let Some(address) = mobcam {
+                plugins.push(Box::new(telescope_streams::mobcam::MobcamPlugin::new(address)));
             }
             if let Some(stream) = network.clone() {
                 plugins.push(Box::new(telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), stream)));
@@ -572,9 +579,11 @@ fn use_window_apartment() {
 }
 
 fn main() {
-    telescope_core::system::leave_appimage_environment();
+    // SAFETY: first thing in main, so no other thread runs and no descriptor of ours is open yet
+    unsafe { telescope_core::system::leave_appimage_environment() };
     // Before any thread: it sets environment variables for libgphoto2
-    telescope_outputs::webcam_capture::prepare_gphoto_environment();
+    // SAFETY: nothing has started a thread yet
+    unsafe { telescope_outputs::webcam_capture::prepare_gphoto_environment() };
     #[cfg(windows)]
     {
         use_parent_console();

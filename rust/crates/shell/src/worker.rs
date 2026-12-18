@@ -1635,6 +1635,8 @@ impl Shared {
             self.status("reconnecting", &tr("Stream dropped - reconnecting"));
         }
         let mut failures = 0u32;
+        // Whether the card shows a source's own reason for not coming back
+        let mut explained = false;
         while !self.stopped() {
             // A photo that lost the camera never brings the video back: this has to be reported as a drop after all
             if quiet && !on_hold() {
@@ -1664,13 +1666,24 @@ impl Shared {
                 return Some(moved);
             }
             let url = self.url.lock().unwrap().clone();
-            if let Ok(mut cap) = self.open_cap() {
-                if let Ok((frame, bytes, count)) = cap.read_frame() {
-                    self.count_arrived(count, bytes);
-                    let seq = self.next_seq();
-                    // Like any frame: not run through the steps while they are paused, since the camera is already sending the cached picture
-                    self.accept(seq, frame);
-                    return Some(cap);
+            match self.open_cap() {
+                Ok(mut cap) => {
+                    if let Ok((frame, bytes, count)) = cap.read_frame() {
+                        self.count_arrived(count, bytes);
+                        let seq = self.next_seq();
+                        // Like any frame: not run through the steps while they are paused, since the camera is already sending the cached picture
+                        self.accept(seq, frame);
+                        return Some(cap);
+                    }
+                }
+                // A source that knows why says so, as when it first connects
+                Err(e) => {
+                    log::debug!("Reopening the stream failed: {e}");
+                    let own = self.waiting_text.as_ref().map(|f| f()).filter(|t| !t.is_empty());
+                    if own.is_some() || explained {
+                        explained = own.is_some();
+                        self.status("reconnecting", &own.unwrap_or_else(|| tr("Stream dropped - reconnecting")));
+                    }
                 }
             }
             if url == *self.url.lock().unwrap() {
@@ -2845,6 +2858,17 @@ mod tests {
         wait_for(|| log.lock().unwrap().iter().any(|e| matches!(e, WorkerEvent::Status(k, _) if k == "waiting")));
         w.stop();
         assert!(log.lock().unwrap().contains(&WorkerEvent::Status("waiting".into(), "Another app is using this camera.".into())));
+    }
+
+    #[test]
+    fn a_source_says_why_it_cant_come_back_after_a_drop() {
+        let (opener, _) = scripted(vec![Some(vec![Step::Frame(10), Step::End]), None, Some(vec![Step::Frame(40)])]);
+        let (cams, log) = (Arc::new(Cams::default()), Log::default());
+        let waiting: WaitingText = Arc::new(|| "Set the codec to H.264.".into());
+        let w = started(WorkerSetup { waiting_text: Some(waiting), plugin_source: true, ..setup(opener) }, &cams, &log);
+        wait_for(|| log.lock().unwrap().contains(&WorkerEvent::Reconnected));
+        w.stop();
+        assert!(log.lock().unwrap().contains(&WorkerEvent::Status("reconnecting".into(), "Set the codec to H.264.".into())));
     }
 
     #[test]

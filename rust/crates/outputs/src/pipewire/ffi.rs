@@ -46,16 +46,75 @@ impl StreamState {
 /// spa_hook: room for libpipewire to link a listener into its list, which must stay put until it is removed.
 #[repr(C)]
 pub struct SpaHook {
-    link: [*mut c_void; 2],
+    link: SpaList,
     cb: [*mut c_void; 2],
-    removed: *mut c_void,
+    removed: Option<unsafe extern "C" fn(*mut SpaHook)>,
     private: *mut c_void,
 }
 
+/// spa_list: a link of a circular list.
+#[repr(C)]
+struct SpaList {
+    next: *mut SpaList,
+    prev: *mut SpaList,
+}
+
 impl SpaHook {
-    pub fn new() -> Box<SpaHook> {
-        Box::new(SpaHook { link: [std::ptr::null_mut(); 2], cb: [std::ptr::null_mut(); 2], removed: std::ptr::null_mut(), private: std::ptr::null_mut() })
+    pub fn new() -> SpaHook {
+        SpaHook { link: SpaList { next: std::ptr::null_mut(), prev: std::ptr::null_mut() }, cb: [std::ptr::null_mut(); 2], removed: None, private: std::ptr::null_mut() }
     }
+}
+
+/// spa_hook_remove, which the header keeps inline: takes a listener off its list. A hook that was never added is left as it is.
+///
+/// # Safety
+/// `hook` must be valid, and the object it was added to (if it was) must still be there, with the loop locked or on its thread.
+pub unsafe fn hook_remove(hook: *mut SpaHook) {
+    // SAFETY: the caller's hook is valid, and a linked one sits between two live links
+    unsafe {
+        let SpaList { next, prev } = std::ptr::read(&raw const (*hook).link);
+        if !prev.is_null() {
+            (*prev).next = next;
+            (*next).prev = prev;
+            (*hook).link = SpaList { next: std::ptr::null_mut(), prev: std::ptr::null_mut() };
+        }
+        if let Some(removed) = (*hook).removed.take() {
+            removed(hook);
+        }
+    }
+}
+
+/// A heap value libpipewire holds a pointer to, kept as that pointer: moving a Box would claim the value uniquely again and
+/// leave the pointer C has invalid. Whoever drops it makes sure C has let go first.
+pub struct CHeld<T>(std::ptr::NonNull<T>);
+
+impl<T> CHeld<T> {
+    pub fn new(value: T) -> CHeld<T> {
+        CHeld(std::ptr::NonNull::from(Box::leak(Box::new(value))))
+    }
+
+    pub fn as_ptr(&self) -> *mut T {
+        self.0.as_ptr()
+    }
+}
+
+impl<T> Drop for CHeld<T> {
+    fn drop(&mut self) {
+        // SAFETY: made by Box::leak in new and freed only here
+        drop(unsafe { Box::from_raw(self.0.as_ptr()) });
+    }
+}
+
+/// The first data of a buffer, None when any part of the chain to it is missing.
+///
+/// # Safety
+/// `buffer` must be null or a pw_buffer of a stream, valid for this call.
+pub unsafe fn first_data(buffer: *mut PwBuffer) -> Option<*mut SpaData> {
+    // SAFETY: the caller's buffer is null or valid
+    let spa = unsafe { buffer.as_ref() }?.buffer;
+    // SAFETY: a pw_buffer points at its spa_buffer or holds null
+    let spa = unsafe { spa.as_ref() }?;
+    (spa.n_datas > 0 && !spa.datas.is_null()).then_some(spa.datas)
 }
 
 #[repr(C)]
@@ -72,6 +131,7 @@ pub struct SpaDict {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy)]
 pub struct SpaChunk {
     pub offset: u32,
     pub size: u32,
@@ -80,6 +140,7 @@ pub struct SpaChunk {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy)]
 pub struct SpaData {
     pub kind: u32,
     pub flags: u32,
@@ -431,4 +492,28 @@ pub unsafe fn dict_pairs(dict: *const SpaDict) -> Vec<(String, String)> {
             unsafe { (std::ffi::CStr::from_ptr(item.key).to_string_lossy().into_owned(), std::ffi::CStr::from_ptr(item.value).to_string_lossy().into_owned()) }
         })
         .collect()
+}
+
+#[cfg(test)]
+mod hook_tests {
+    use super::*;
+
+    #[test]
+    fn a_removed_hook_is_off_its_list_and_a_new_one_is_left_alone() {
+        let mut head = SpaList { next: std::ptr::null_mut(), prev: std::ptr::null_mut() };
+        let head = &raw mut head;
+        let hook = CHeld::new(SpaHook::new());
+        let (h, link) = (hook.as_ptr(), hook.as_ptr().cast::<SpaList>());
+        // SAFETY: the list is the two links made here
+        unsafe {
+            hook_remove(h);
+            (*head).next = link;
+            (*head).prev = link;
+            (*link).next = head;
+            (*link).prev = head;
+            hook_remove(h);
+            assert!((*head).next == head && (*head).prev == head);
+            hook_remove(h);
+        }
+    }
 }

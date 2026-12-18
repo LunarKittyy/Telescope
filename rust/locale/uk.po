@@ -2206,6 +2206,9 @@ msgstr "Повернутися до вимірювання експозиції 
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Повернутися до однієї камери. Скористайтеся кнопкою «Додати камеру», щоб налаштувати інші знову."
 
+msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "Перейти до наступного рядка."
 
@@ -3232,6 +3235,12 @@ msgstr "Віддзеркалити для програм, які перевер�
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "Немає вашої мови або помітили текст, що звучить неправильно?"
 
+msgid "Moblin Mobcam"
+msgstr ""
+
+msgid "Moblin Mobcam is removed from the device picker."
+msgstr ""
+
 msgid "Mode"
 msgstr "Режим"
 
@@ -3556,6 +3565,9 @@ msgstr "Не завантажено - натисніть «Завантажит�
 
 msgid "Not needed"
 msgstr "Не потрібно"
+
+msgid "Not on macOS yet"
+msgstr ""
 
 msgid "Not on the phone yet"
 msgstr "Ще не на телефоні"
@@ -5868,6 +5880,9 @@ msgstr "Транслюйте з програм на цьому комп'ютер
 msgid "Stream from the LensLink camera on your phone."
 msgstr "Трансляція з камери LensLink на телефоні."
 
+msgid "Stream from the Moblin app on an iPhone."
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Транслювати з веб-камер і карт захоплення, підключених до цього комп'ютера."
 
@@ -6800,6 +6815,9 @@ msgstr ""
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Телефону потрібно надсилати H.264 у стандартних кольорах. Вимкніть HEVC, HDR і Log у LensLink."
 
+msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgstr ""
+
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
 msgstr "Телефон відхилив запит до мікрофона (HTTP {code})."
@@ -6894,6 +6912,9 @@ msgstr "Картинка може на мить здригнутися під ч
 
 msgid "The picture changed. Take the empty room again."
 msgstr "Картинка змінилася. Зробіть знімок порожньої кімнати знову."
+
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Плагін не можна ввімкнути, доки немає завантаження для цього комп'ютера."
@@ -8859,6 +8880,9 @@ msgstr "телефон не відповідає через USB"
 
 msgid "the phone plugged in over USB is a different one"
 msgstr "через USB підключено інший телефон"
+
+msgid "the preview only"
+msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"
 msgstr "процесор теж відставав і був не набагато швидшим за відеокарту"

@@ -64,7 +64,10 @@ fn keys(ui: &ComponentInstance, text: &str) {
 }
 
 fn empty_box(ui: &ComponentInstance) {
-    key(ui, Key::End);
+    // Right arrow rather than End, which on macOS scrolls instead of moving the caret
+    for _ in 0..10 {
+        key(ui, Key::RightArrow);
+    }
     for _ in 0..10 {
         key(ui, Key::Backspace);
     }

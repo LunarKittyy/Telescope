@@ -39,11 +39,13 @@ pub fn plugins_dir() -> PathBuf {
 
 /// Plugins being written, loaded from their own folders (dev_profile.plugin_folders()).
 pub fn dev_plugin_folders() -> Vec<PathBuf> {
-    if telescope_core::config::dev_profile().is_none() {
-        return Vec::new();
-    }
-    std::env::var_os(DEV_PLUGINS_ENV).map(|raw| std::env::split_paths(&raw).filter(|p| !p.as_os_str().is_empty()).collect())
-        .unwrap_or_default()
+    dev_plugin_folders_for(telescope_core::config::dev_profile(), std::env::var_os(DEV_PLUGINS_ENV))
+}
+
+/// dev_plugin_folders with what it reads from the environment given.
+fn dev_plugin_folders_for(dev_profile: Option<PathBuf>, listed: Option<std::ffi::OsString>) -> Vec<PathBuf> {
+    let Some(raw) = listed.filter(|_| dev_profile.is_some()) else { return Vec::new() };
+    std::env::split_paths(&raw).filter(|p| !p.as_os_str().is_empty()).collect()
 }
 
 /// A relative path that stays inside the folder it's relative to: no .., no root, no drive.
@@ -655,34 +657,29 @@ fn private_group(gid: u32) -> bool {
 
 #[cfg(unix)]
 mod unix_users {
-    use std::ffi::CStr;
+    use nix::unistd::{getuid, Group, User};
     use std::sync::Mutex;
 
     /// getpwent walks one list per process.
     static PASSWD: Mutex<()> = Mutex::new(());
 
     pub fn private_group(gid: u32) -> bool {
+        let me = getuid();
+        let (Ok(Some(user)), Ok(Some(group))) = (User::from_uid(me), Group::from_gid(gid.into())) else { return false };
+        if group.name != user.name || !group.mem.is_empty() {
+            return false;
+        }
         let _guard = PASSWD.lock().unwrap_or_else(|e| e.into_inner());
-        // SAFETY: the libc user and group calls below return pointers into static storage, read before the next call while PASSWD is held
+        // SAFETY: getpwent returns null or a record that stays valid until the next call, which only the holder of PASSWD makes
         unsafe {
-            let me = libc::getuid();
-            let pw = libc::getpwuid(me);
-            let group = libc::getgrgid(gid);
-            if pw.is_null() || group.is_null() {
-                return false;
-            }
-            let my_name = CStr::from_ptr((*pw).pw_name).to_owned();
-            if CStr::from_ptr((*group).gr_name) != my_name.as_c_str() || !(*(*group).gr_mem).is_null() {
-                return false;
-            }
             libc::setpwent();
             let mut alone = true;
             loop {
-                let user = libc::getpwent();
-                if user.is_null() {
+                let entry = libc::getpwent();
+                if entry.is_null() {
                     break;
                 }
-                if (*user).pw_gid == gid && (*user).pw_uid != me {
+                if (*entry).pw_gid == gid && (*entry).pw_uid != me.as_raw() {
                     alone = false;
                     break;
                 }

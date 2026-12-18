@@ -1,6 +1,9 @@
-use super::protocol::valid_dimensions;
+//! Checks on the Annex B H.264 that sources hand the decoder.
 
-pub(super) fn check_access_unit(data: &[u8]) -> Result<bool, String> {
+/// An access unit delimiter. The decoder gives a picture once the next unit starts, and this after a picture starts it right away.
+pub(crate) const DELIMITER: [u8; 6] = [0, 0, 0, 1, 0x09, 0xf0];
+
+pub(crate) fn check_access_unit(data: &[u8]) -> Result<bool, String> {
     let mut picture = Picture::default();
     for nal in annex_b(data)? {
         let header = *nal.first().ok_or("empty H.264 NAL unit")?;
@@ -21,7 +24,7 @@ pub(super) fn check_access_unit(data: &[u8]) -> Result<bool, String> {
     Ok(picture.self_contained_idr)
 }
 
-pub(super) fn self_contained_idr(data: &[u8]) -> bool {
+pub(crate) fn self_contained_idr(data: &[u8]) -> bool {
     let Ok(units) = annex_b(data) else { return false };
     let mut picture = Picture::default();
     for nal in units {
@@ -73,12 +76,16 @@ fn annex_b(data: &[u8]) -> Result<impl Iterator<Item = &[u8]>, String> {
     }))
 }
 
-fn check_sps(escaped: &[u8]) -> Result<(), String> {
+pub(crate) fn check_sps(escaped: &[u8]) -> Result<(), String> {
     let (width, height) = coded_size(escaped).ok_or("invalid or unsupported H.264 SPS")?;
     if !valid_dimensions(width, height) {
         return Err(format!("H.264 SPS coded dimensions exceed the limit ({width}x{height})"));
     }
     Ok(())
+}
+
+pub(crate) fn valid_dimensions(width: u64, height: u64) -> bool {
+    (1..=4096).contains(&width) && (1..=4096).contains(&height) && width * height <= 4096 * 2304
 }
 
 fn coded_size(escaped: &[u8]) -> Option<(u64, u64)> {

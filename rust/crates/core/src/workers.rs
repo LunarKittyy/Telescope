@@ -31,7 +31,7 @@ impl Job {
             // SAFETY: part is below count and not finished yet, so the call that owns work is still waiting
             let work = unsafe { &*self.work };
             if let Err(panic) = catch_unwind(AssertUnwindSafe(|| work(part))) {
-                *self.panic.lock().unwrap_or_else(|e| e.into_inner()) = Some(panic);
+                keep_first(&mut self.panic.lock().unwrap_or_else(|e| e.into_inner()), panic);
             }
             if self.finished.fetch_add(1, Ordering::AcqRel) + 1 == self.count {
                 self.caller.unpark();
@@ -87,12 +87,22 @@ fn start_helpers() {
     });
 }
 
+/// Keeps the first panic to pass on. A later one is leaked: dropping it runs its own code, which may panic here and leave the
+/// call before every part is done with its borrowed data.
+fn keep_first(kept: &mut Option<Box<dyn Any + Send>>, panic: Box<dyn Any + Send>) {
+    if kept.is_none() {
+        *kept = Some(panic);
+    } else {
+        std::mem::forget(panic);
+    }
+}
+
 /// Every part on this thread, for when no helper can take any. A panic waits for the rest, as it does with helpers.
 fn in_turn(count: usize, work: &(dyn Fn(usize) + Sync)) {
     let mut panic = None;
     for part in 0..count {
         if let Err(caught) = catch_unwind(AssertUnwindSafe(|| work(part))) {
-            panic = Some(caught);
+            keep_first(&mut panic, caught);
         }
     }
     if let Some(panic) = panic {
@@ -102,7 +112,11 @@ fn in_turn(count: usize, work: &(dyn Fn(usize) + Sync)) {
 
 /// Runs work(0) to work(count - 1) on this thread and any free helpers, and passes on a part's panic once all are done.
 pub fn spread(count: usize, work: &(dyn Fn(usize) + Sync)) {
-    if count <= 1 || WORKERS.helpers == 0 {
+    let alone = WORKERS.helpers == 0;
+    // A test's plain loops are switched on for this thread alone
+    #[cfg(any(test, feature = "scalar-switch"))]
+    let alone = alone || crate::image::scalar_switch::on();
+    if count <= 1 || alone {
         in_turn(count, work);
         return;
     }
@@ -202,6 +216,30 @@ mod tests {
             });
         });
         assert_eq!(total.into_inner(), 16);
+    }
+
+    #[test]
+    fn a_panic_payload_that_panics_when_dropped_does_not_cut_the_call_short() {
+        struct Bomb;
+        impl Drop for Bomb {
+            fn drop(&mut self) {
+                panic!("dropping the payload");
+            }
+        }
+        let done = AtomicU32::new(0);
+        let caught = catch_unwind(AssertUnwindSafe(|| {
+            spread(8, &|i| {
+                if i < 2 {
+                    std::panic::panic_any(Bomb);
+                }
+                thread::sleep(std::time::Duration::from_millis(5));
+                done.fetch_add(1, Ordering::Relaxed);
+            });
+        }));
+        assert_eq!(done.load(Ordering::Relaxed), 6, "the other parts still ran");
+        let payload = caught.expect_err("the panic should come out");
+        assert!(payload.is::<Bomb>());
+        std::mem::forget(payload);
     }
 
     #[test]

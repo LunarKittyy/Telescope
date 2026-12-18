@@ -97,6 +97,7 @@ None of these publish anything or block a pull request.
 | Workflow | Runs | What it does |
 |---|---|---|
 | `rust-arm64.yml` | On pushes to `master` that touch `rust/**`, or by hand | Builds the workspace and runs its tests on GitHub's ARM64 runners for Linux (in an Ubuntu 26.04 container, since the code needs FFmpeg 8) and Windows 11. A failure doesn't turn the commit red. See the [ARM64 item](../roadmap/future.md#arm64) for what still fails |
+| `rust-macos.yml` | On pushes to `master` that touch `rust/**`, on pull requests that change the workflow, or by hand | Builds the workspace, starts the app and runs the desktop tests on GitHub's Apple Silicon runner. It isn't a required check, but a failure turns the commit red. See the [macOS item](../roadmap/future.md#macos) |
 | `rust-speed.yml` | On pushes to `master`, or by hand | Runs the release-mode test that checks four 1080p streams draw quickly |
 | `deny.yml` | Mondays, or by hand | Runs `cargo deny` on `rust/Cargo.lock` against `rust/deny.toml` (advisories, yanked crates, licences and sources) |
 

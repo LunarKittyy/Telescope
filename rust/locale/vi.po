@@ -2200,6 +2200,9 @@ msgstr "Quay lại đo độ phơi sáng trên khuôn mặt của bạn."
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Quay về một camera. Dùng Thêm camera để thiết lập lại các camera khác."
 
+msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "Sang dòng tiếp theo."
 
@@ -3218,6 +3221,12 @@ msgstr "Lật gương cho các ứng dụng lật camera"
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "Chưa có ngôn ngữ của bạn, hoặc bạn phát hiện bản dịch chưa chuẩn?"
 
+msgid "Moblin Mobcam"
+msgstr ""
+
+msgid "Moblin Mobcam is removed from the device picker."
+msgstr ""
+
 msgid "Mode"
 msgstr "Chế độ"
 
@@ -3538,6 +3547,9 @@ msgstr "Chưa nạp - nhấn Nạp"
 
 msgid "Not needed"
 msgstr "Không cần"
+
+msgid "Not on macOS yet"
+msgstr ""
 
 msgid "Not on the phone yet"
 msgstr "Chưa có trên điện thoại"
@@ -5838,6 +5850,9 @@ msgstr "Truyền phát từ các chương trình trên máy tính này có chia 
 msgid "Stream from the LensLink camera on your phone."
 msgstr "Truyền phát từ camera LensLink trên điện thoại của bạn."
 
+msgid "Stream from the Moblin app on an iPhone."
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Truyền phát từ webcam và thẻ ghi hình cắm vào máy tính này."
 
@@ -6766,6 +6781,9 @@ msgstr ""
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Điện thoại cần gửi H.264 với màu tiêu chuẩn. Hãy tắt HEVC, HDR và Log trong LensLink."
 
+msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgstr ""
+
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
 msgstr "Điện thoại đã từ chối yêu cầu micrô (HTTP {code})."
@@ -6858,6 +6876,9 @@ msgstr "Hình ảnh có thể rung lắc trong giây lát khi chuyển đổi."
 
 msgid "The picture changed. Take the empty room again."
 msgstr "Hình ảnh đã thay đổi. Hãy chụp lại phòng trống."
+
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Không thể bật tiện ích bổ sung cho đến khi có bản tải về cho máy tính này."
@@ -8821,6 +8842,9 @@ msgstr "điện thoại không phản hồi qua USB"
 
 msgid "the phone plugged in over USB is a different one"
 msgstr "điện thoại cắm qua USB là một thiết bị khác"
+
+msgid "the preview only"
+msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"
 msgstr "bộ xử lý cũng bị trễ, và không nhanh hơn card đáng kể"

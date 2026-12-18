@@ -160,6 +160,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_thread_that_lowers_itself_leaves_the_rest_alone() {
+        // SAFETY: takes plain numbers only; 0 is the calling thread
         let nice = |tid: libc::pid_t| unsafe { libc::getpriority(libc::PRIO_PROCESS, tid as libc::id_t) };
         let before = nice(0);
         let lowered = std::thread::spawn(move || {

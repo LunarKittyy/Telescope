@@ -17,6 +17,11 @@ const KEYFRAME: &[u8] = &[
     0, 0, 1, 0x65, 0x80,
 ];
 
+/// A picture as the feed passes it on.
+fn delimited(unit: &[u8]) -> Vec<u8> {
+    [unit, &crate::h264::DELIMITER].concat()
+}
+
 fn header(kind: u8, keyframe: bool, len: u32) -> Vec<u8> {
     let mut bytes = vec![b'O', b'B', b'S', b'C', 1, kind, 0, u8::from(keyframe)];
     bytes.extend_from_slice(&u64::MAX.to_be_bytes());
@@ -78,10 +83,10 @@ fn packets_keep_their_boundaries_and_use_local_arrival_time() {
     assert_eq!(codec, Codec::H264);
     assert!(feed.packetized());
     let key = feed.read().unwrap();
-    assert_eq!(key.data, KEYFRAME);
+    assert_eq!(key.data, delimited(KEYFRAME));
     assert!(feed.is_keyframe(&key.data));
     let dependent = feed.read().unwrap();
-    assert_eq!(dependent.data, DEPENDENT);
+    assert_eq!(dependent.data, delimited(DEPENDENT));
     assert!(!feed.is_keyframe(&dependent.data));
     assert!(before <= key.time_ns && key.time_ns <= dependent.time_ns);
     assert!(dependent.time_ns <= telescope_core::time::monotonic_ns());
@@ -100,7 +105,7 @@ fn fragmented_header_and_payload_survive_read_waits() {
         }
     });
     let (_, mut feed) = source.open_feed().unwrap();
-    assert_eq!(feed.read().unwrap().data, KEYFRAME);
+    assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
     peer.join().unwrap();
 }
 
@@ -166,7 +171,7 @@ fn oversized_sps_is_rejected_even_after_a_valid_keyframe() {
         let video = [b"\x00\x00\x01", sps, DEPENDENT].concat();
         let (source, peer) = send_bytes([start(), packet(3, true, KEYFRAME), packet(3, false, &video)].concat());
         let (_, mut feed) = source.open_feed().unwrap();
-        assert_eq!(feed.read().unwrap().data, KEYFRAME);
+        assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
         feed_error(&mut *feed, &format!("H.264 SPS coded dimensions exceed the limit ({size})"));
         peer.join().unwrap();
     }
@@ -186,8 +191,8 @@ fn dependent_and_incomplete_keyframes_are_dropped_until_a_flagged_idr() {
         packet(3, false, DEPENDENT),
     ].concat());
     let (_, mut feed) = source.open_feed().unwrap();
-    assert_eq!(feed.read().unwrap().data, KEYFRAME);
-    assert_eq!(feed.read().unwrap().data, DEPENDENT);
+    assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
+    assert_eq!(feed.read().unwrap().data, delimited(DEPENDENT));
     peer.join().unwrap();
 }
 
@@ -197,7 +202,7 @@ fn config_after_video_ends_the_feed_before_another_packet() {
         start(), packet(3, true, KEYFRAME), packet(2, false, CONFIG), packet(3, true, KEYFRAME),
     ].concat());
     let (_, mut feed) = source.open_feed().unwrap();
-    assert_eq!(feed.read().unwrap().data, KEYFRAME);
+    assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
     feed_error(&mut *feed, "VIDEO_CONFIG changed during video");
     peer.join().unwrap();
 }
@@ -212,7 +217,7 @@ fn standby_reports_the_wait_and_can_start_on_the_same_socket() {
     });
     let open = OpenStop::with_waiting(move |text| { shown.send(text.to_string()).ok(); });
     let (_, mut feed) = source.open_feed_stoppable(&open).unwrap();
-    assert_eq!(feed.read().unwrap().data, KEYFRAME);
+    assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
     peer.join().unwrap();
 }
 
@@ -250,7 +255,7 @@ fn stopper_interrupts_a_partial_video_read() {
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
     let (_, mut feed) = source.open_feed().unwrap();
-    assert_eq!(feed.read().unwrap().data, KEYFRAME);
+    assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
     let stop = feed.stopper();
     let (done, ended) = mpsc::channel();
     thread::scope(|scope| {
@@ -291,7 +296,7 @@ fn a_live_phone_may_take_longer_than_the_video_deadline_to_send_its_first_keyfra
     let open = OpenStop::with_waiting(move |text| shown.send(text.to_string()).unwrap());
     let (_, mut feed) = source.open_feed_stoppable(&open).unwrap();
     assert_eq!(wait.try_recv().unwrap(), "Waiting for the first picture from the phone");
-    assert_eq!(feed.read().unwrap().data, KEYFRAME);
+    assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
     peer.join().unwrap();
 }
 
@@ -362,7 +367,7 @@ fn format_asked(order: impl FnOnce() -> Vec<Vec<u8>> + Send + 'static, then: Vec
         socket.write_all(&then).unwrap();
     });
     let (_, mut feed) = source.open_feed().unwrap();
-    assert_eq!(feed.read().unwrap().data, KEYFRAME);
+    assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
     peer.join().unwrap();
 }
 
@@ -449,8 +454,8 @@ fn a_late_state_asks_without_breaking_the_picture_and_the_answer_starts_at_a_key
         socket.write_all(&[packet(2, false, CONFIG), packet(3, false, DEPENDENT), packet(3, true, KEYFRAME), packet(3, false, DEPENDENT)].concat()).unwrap();
     });
     let (_, mut feed) = source.open_feed().unwrap();
-    assert_eq!(feed.read().unwrap().data, KEYFRAME);
-    assert_eq!(feed.read().unwrap().data, DEPENDENT);
+    assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
+    assert_eq!(feed.read().unwrap().data, delimited(DEPENDENT));
     peer.join().unwrap();
 }
 
@@ -469,7 +474,7 @@ fn every_connection_asks_again() {
     });
     for _ in 0..2 {
         let (_, mut feed) = source.open_feed().unwrap();
-        assert_eq!(feed.read().unwrap().data, KEYFRAME);
+        assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
     }
     peer.join().unwrap();
 }
@@ -739,7 +744,7 @@ fn the_picture_arrives_over_usb_and_a_missing_phone_is_said() {
     let source = LensLinkSource::over_usb(mux.daemon.clone());
     assert_eq!(source.url(), "lenslink://usb");
     let (_, mut feed) = source.open_feed().unwrap();
-    assert_eq!(feed.read().unwrap().data, KEYFRAME);
+    assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
     assert_eq!(mux.requests.lock().unwrap()[1]["PortNumber"], u64::from(PORT.to_be()));
     drop(feed);
 

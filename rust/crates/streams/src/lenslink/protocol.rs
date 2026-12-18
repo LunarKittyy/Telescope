@@ -2,6 +2,7 @@
 
 use std::io::ErrorKind;
 use std::time::{Duration, Instant};
+use crate::h264::valid_dimensions;
 use crate::socket::DeadlineSocket;
 use telescope_core::{json, Value};
 
@@ -216,8 +217,4 @@ pub(super) fn control_packet(command: &Value) -> Vec<u8> {
 
 pub(super) fn send(socket: &mut DeadlineSocket, command: &Value) -> Result<(), String> {
     socket.write_all(&control_packet(command), Instant::now() + PACKET_TIME).map_err(|error| format!("sending a command failed: {error}"))
-}
-
-pub(super) fn valid_dimensions(width: u64, height: u64) -> bool {
-    (1..=4096).contains(&width) && (1..=4096).contains(&height) && width * height <= 4096 * 2304
 }

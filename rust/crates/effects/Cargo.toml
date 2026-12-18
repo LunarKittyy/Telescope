@@ -25,6 +25,8 @@ ureq = { workspace = true, features = ["platform-verifier"] }
 
 [dev-dependencies]
 telescope-core = { workspace = true, features = ["scalar-switch"] }
+# Closing a test connection with a reset
+socket2.workspace = true
 i-slint-backend-testing = "=1.18.1"
 # the pipeline frame steps run on in the app, so tests run the real shaders
 telescope-media.workspace = true
