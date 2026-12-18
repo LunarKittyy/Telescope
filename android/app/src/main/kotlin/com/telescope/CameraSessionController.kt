@@ -984,7 +984,7 @@ class CameraSessionController(
         if ((wantedLens ?: currentCamera) == entry) return
         wantedLens = entry
         // Drop unsupported controls and old lens measurements synchronously so state and subsequent controls see them immediately.
-        if (!entry.supportsFlash) currentTorch = false
+        // The torch is kept: the request leaves it off on a lens without a flash, and the computer doesn't read it back.
         // The frame pair a handoff waits for belongs to the old lens
         aeHandoff.override {
             if (!entry.supportsManualSensor) { currentIso = null; currentShutterNs = null; currentPostRawBoost = null }

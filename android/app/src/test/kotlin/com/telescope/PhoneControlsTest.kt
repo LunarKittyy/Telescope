@@ -609,7 +609,6 @@ internal class FakeTarget(private val list: List<CameraEntry>, initial: CameraEn
     )
 
     override fun switchCamera(entry: CameraEntry) {
-        if (!entry.supportsFlash) torch = false
         if (!entry.supportsManualSensor) { iso = null; shutterNs = null }
         if (!entry.supportsAeLock) aeLock = false
         if (!entry.supportsManualWB) {
