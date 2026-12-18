@@ -1,14 +1,17 @@
 use super::fake_phone::{config, frame_at, hello, message, FakePhone, Video};
 use super::*;
 use super::fake_phone;
+use crate::usbmux::fake::{self, usb_phone, Phone};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc;
 use std::thread;
 use telescope_core::media::{DecodeOptions, FeedEnd, FrameReader, Media};
 
+/// A source whose one iPhone's cable leads to `port` on this computer.
 fn source(port: u16) -> MobcamSource {
-    MobcamSource::new(SocketAddr::from(([127, 0, 0, 1], port)))
+    let mux = fake::start(vec![usb_phone(1)], move |socket| fake::proxy(socket, port));
+    MobcamSource::new(mux.daemon.clone())
 }
 
 fn free_port() -> u16 {
@@ -118,6 +121,56 @@ fn a_new_video_config_mid_stream_changes_the_picture_size() {
         }
     });
     pictures(&mut *reader, 20, (480, 270));
+}
+
+#[test]
+fn each_iphone_on_a_cable_is_tried_on_moblins_port() {
+    let phones = vec![Phone { result: 3, ..usb_phone(1) }, usb_phone(2)];
+    let mux = fake::start(phones, |mut socket| {
+        socket.read_exact(&mut [0; 6]).unwrap();
+        socket.write_all(&[hello(), config(0, (1280, 720), RECORD), frame_at(fake_phone::CLOCK_US, IDR, true)].concat()).unwrap();
+        // Until Telescope lets go
+        let _ = socket.read_to_end(&mut Vec::new());
+    });
+    let source = MobcamSource::new(mux.daemon.clone());
+    let (_, mut feed) = source.open_feed().unwrap();
+    feed.read().unwrap();
+    let requests = mux.requests.lock().unwrap();
+    assert_eq!(requests[1]["DeviceID"], 1);
+    assert_eq!(requests[2]["DeviceID"], 2);
+    assert_eq!(requests[2]["PortNumber"], u64::from(PORT.to_be()));
+}
+
+#[test]
+fn a_cable_that_doesnt_get_through_says_what_to_do() {
+    for (phones, reason, waiting) in [
+        (Vec::new(), "no iPhone is connected by USB", "Plug in the iPhone with a USB cable. Unlock it and tap Trust."),
+        (vec![Phone { result: 3, ..usb_phone(1) }], "the iPhone refused the connection", "Go live in Moblin with the Mobcam stream"),
+    ] {
+        let mux = fake::start(phones, |_| {});
+        let source = MobcamSource::new(mux.daemon.clone());
+        assert_eq!(source.open_feed().err().unwrap(), format!("Mobcam: {reason}"));
+        assert_eq!(source.waiting_text(), waiting);
+    }
+}
+
+#[test]
+fn stop_ends_an_open_that_waits_for_the_cable() {
+    let mux = fake::start(vec![Phone { result: fake::STALL, ..usb_phone(1) }, usb_phone(2)], |_| {});
+    let source = MobcamSource::new(mux.daemon.clone());
+    let open = OpenStop::default();
+    let (stop, requests) = (open.clone(), mux.requests.clone());
+    let stopper = thread::spawn(move || {
+        while requests.lock().unwrap().len() < 2 {
+            thread::sleep(Duration::from_millis(5));
+        }
+        stop.stop();
+    });
+    let started = Instant::now();
+    assert_eq!(source.open_feed_stoppable(&open).err().unwrap(), "Mobcam: stopped");
+    assert!(started.elapsed() < Duration::from_secs(1));
+    assert_eq!(source.waiting_text(), "");
+    stopper.join().unwrap();
 }
 
 /// A sender that answers the computer's hello with these bytes and closes.

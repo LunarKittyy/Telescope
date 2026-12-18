@@ -208,9 +208,9 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### Moblin Mobcam
 
-<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/h264.rs rust/crates/streams/src/mobcam/** -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/h264.rs rust/crates/streams/src/mobcam/** rust/crates/streams/src/usbmux/** -->
 
-- [ ] With an iPhone on a cable, run `iproxy 7790:7790`, set Moblin's stream URL to `mobcam://localhost:7790` and its codec to H.264, go live and start the desktop with `dev --keep --mobcam 127.0.0.1`. The picker lists Moblin Mobcam and the picture arrives the right way up. Changing the resolution in Moblin carries on at the new size, closing Moblin and opening it again brings the picture back, and Stop works at any point.
+- [ ] With an iPhone on a cable, set Moblin's stream URL to `mobcam://localhost:7790` and its codec to H.264, go live and start the desktop with `dev --keep --mobcam`. The picker lists Moblin Mobcam and the picture arrives the right way up. Changing the resolution in Moblin carries on at the new size, closing Moblin and opening it again brings the picture back, and Stop works at any point. Unplug the cable, then stop the stream in Moblin. The waiting screen shows what to do each time. Check Windows with Apple Devices installed too.
 
 ### Android through scrcpy
 
