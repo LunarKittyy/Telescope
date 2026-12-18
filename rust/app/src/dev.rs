@@ -37,7 +37,7 @@ fn mobcam_address(value: &str) -> Option<std::net::SocketAddr> {
     value.parse().ok().or_else(|| Some(std::net::SocketAddr::new(value.parse().ok()?, telescope_streams::mobcam::PORT)))
 }
 
-/// `--mobcam IP` or `IP:PORT` names the phone, or the local end of a forward to it. The value is what the app is told.
+/// `--mobcam IP` or `IP:PORT` names where a forward to the phone's port listens. The value is what the app is told.
 fn take_mobcam(argv: Vec<String>) -> Result<(Option<String>, Vec<String>), String> {
     let mut target = None;
     let mut rest = Vec::new();

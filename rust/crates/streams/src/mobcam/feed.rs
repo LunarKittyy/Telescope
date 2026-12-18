@@ -2,6 +2,7 @@ use super::avcc::Config;
 use super::protocol::{self, Message};
 use crate::h264;
 use crate::tcp::TcpReader;
+use telescope_core::pace::EvenTiming;
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
 use telescope_core::media::{FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
@@ -22,6 +23,9 @@ pub(super) struct MobcamFeed {
     synced: bool,
     first: Option<Packet>,
     end: Option<FeedEnd>,
+    pace: EvenTiming,
+    /// When the picture read last should be shown, so ones that came bunched up leave as far apart as they were taken.
+    show_at: Option<u64>,
 }
 
 impl MobcamFeed {
@@ -48,7 +52,7 @@ impl MobcamFeed {
                 Message::Config { .. } | Message::Video { .. } if !hello => return Err("video arrived before the phone's hello".into()),
                 Message::Config { h264, width, height, record } => {
                     let config = configure(h264, width, height, &record)?;
-                    return Ok(Self { socket, config, video_by: Instant::now() + VIDEO_TIME, synced: false, first: None, end: None });
+                    return Ok(Self { socket, config, video_by: Instant::now() + VIDEO_TIME, synced: false, first: None, end: None, pace: EvenTiming::new(), show_at: None });
                 }
                 // A picture before its configuration can't be read
                 Message::Video { .. } | Message::Skipped => {}
@@ -64,7 +68,7 @@ impl MobcamFeed {
                 (Instant::now() + FIRST_PICTURE_IDLE, "no data from the phone")
             };
             match protocol::receive(&mut self.socket, Some(progress))? {
-                Message::Video { data, keyframe, arrived_ns } => {
+                Message::Video { data, keyframe, captured_ns, arrived_ns } => {
                     if !(self.synced || keyframe) {
                         continue;
                     }
@@ -74,6 +78,7 @@ impl MobcamFeed {
                     }
                     self.synced = true;
                     self.video_by = Instant::now() + VIDEO_TIME;
+                    self.show_at = Some(self.pace.due(captured_ns, arrived_ns));
                     return Ok(Packet { data, time_ns: arrived_ns });
                 }
                 Message::Config { h264, width, height, record } => {
@@ -130,5 +135,9 @@ impl VideoFeed for MobcamFeed {
 
     fn is_keyframe(&self, data: &[u8]) -> bool {
         h264::self_contained_idr(data)
+    }
+
+    fn show_at_ns(&mut self) -> Option<u64> {
+        self.show_at.take()
     }
 }

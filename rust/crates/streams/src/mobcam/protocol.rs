@@ -1,4 +1,5 @@
 //! Mobcam v1 framing, from Moblin's docs/mobcam-protocol.md: a type byte, a big-endian payload length, the payload.
+//! What the document leaves out was checked against Moblin's sender (8f51698df).
 
 use crate::tcp::TcpReader;
 use std::io::ErrorKind;
@@ -6,7 +7,7 @@ use std::time::{Duration, Instant};
 use telescope_core::json;
 
 const HEADER_LEN: usize = 5;
-// The document gives no limits; these bound what a broken or hostile sender can make us allocate.
+// Moblin's own receiver takes up to 100 MiB; a picture is far smaller, and these bound what we allocate.
 const MAX_PAYLOAD: usize = 16 * 1024 * 1024;
 const MAX_SETUP: usize = 64 * 1024;
 const MESSAGE_TIME: Duration = Duration::from_secs(3);
@@ -25,7 +26,8 @@ pub(super) enum Message {
     Hello(String),
     /// `record` is the avcC or hvcC box's contents.
     Config { h264: bool, width: u16, height: u16, record: Vec<u8> },
-    Video { data: Vec<u8>, keyframe: bool, arrived_ns: u64 },
+    /// `captured_ns` is on the phone's clock.
+    Video { data: Vec<u8>, keyframe: bool, captured_ns: u64, arrived_ns: u64 },
     /// Audio, and types this version doesn't list.
     Skipped,
 }
@@ -55,15 +57,17 @@ pub(super) fn receive(socket: &mut TcpReader, progress: Option<(Instant, &str)>)
             if kind == DEVICE_HELLO { device_hello(&payload) } else { video_config(&payload) }
         }
         VIDEO_FRAME => {
-            // The timestamp's unit isn't documented, so pictures are timed by when they arrive
-            let mut head = [0; 9];
-            if length <= head.len() {
+            let (mut time, mut flags) = ([0; 8], [0]);
+            let Some(picture) = length.checked_sub(time.len() + flags.len()).filter(|&left| left > 0) else {
                 return Err("video frame has no picture".into());
-            }
-            rest(&mut head)?;
-            let mut data = vec![0; length - head.len()];
+            };
+            rest(&mut time)?;
+            rest(&mut flags)?;
+            let mut data = vec![0; picture];
             rest(&mut data)?;
-            Ok(Message::Video { data, keyframe: head[8] & 1 != 0, arrived_ns: telescope_core::time::monotonic_ns() })
+            // Microseconds, from the camera's capture time
+            let captured_ns = u64::from_be_bytes(time).saturating_mul(1000);
+            Ok(Message::Video { data, keyframe: flags[0] & 1 != 0, captured_ns, arrived_ns: telescope_core::time::monotonic_ns() })
         }
         _ => {
             let mut buffer = [0; 4096];

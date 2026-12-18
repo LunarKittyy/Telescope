@@ -1,5 +1,6 @@
-use super::fake_phone::{config, hello, message, FakePhone, Video};
+use super::fake_phone::{config, frame, hello, message, FakePhone, Video};
 use super::*;
+use super::fake_phone;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc;
@@ -178,4 +179,47 @@ fn stop_ends_an_open_that_waits_for_a_quiet_phone() {
     assert_eq!(error, "Mobcam: stopped");
     assert!(started.elapsed() < Duration::from_secs(3));
     stopper.join().unwrap();
+}
+
+/// Baseline 1280x720 parameter sets as an avcC record, and an IDR slice with a four-byte length.
+const RECORD: &[u8] = &[1, 0x42, 0, 0x1f, 0xff, 0xe1, 0, 9, 0x67, 0x42, 0, 0x1f, 0xf4, 0x02, 0x80, 0x2d, 0xc8, 1, 0, 4, 0x68, 0xce, 0x06, 0xe2];
+const IDR: &[u8] = &[0, 0, 0, 2, 0x65, 0x80];
+
+#[test]
+fn pictures_that_arrive_bunched_up_are_spaced_by_their_capture_times() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let source = source(listener.local_addr().unwrap().port());
+    let peer = thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        let mut bytes = [hello(), config(0, (1280, 720), RECORD)].concat();
+        for number in 0..90 {
+            bytes.extend(frame(number, IDR, true));
+        }
+        socket.write_all(&bytes).unwrap();
+        socket
+    });
+    let (_, mut feed) = source.open_feed().unwrap();
+    let mut held = Vec::new();
+    for _ in 0..90 {
+        let packet = feed.read().unwrap();
+        held.push(feed.show_at_ns().unwrap().saturating_sub(packet.time_ns));
+    }
+    // Nothing is held at the start of a stream; later the burst is, by up to two frames of capture time
+    assert_eq!(held[0], 0);
+    let frame_ns = fake_phone::FRAME_US * 1000;
+    assert!((frame_ns..=2 * frame_ns + 1_000_000).contains(&held[89]), "held {} ns", held[89]);
+    drop(peer.join().unwrap());
+}
+
+#[test]
+fn a_picture_comes_out_of_the_decoder_as_soon_as_it_arrives() {
+    let Some(video) = Video::encode(320, 240) else { return };
+    let port = free_port();
+    let _phone = FakePhone::start(port, video);
+    let (codec, mut feed) = source(port).open_feed().unwrap();
+    let mut decoder = telescope_media::FfmpegMedia.decoder(codec, &DecodeOptions::default()).unwrap();
+    for number in 1..=15 {
+        let packet = feed.read().unwrap();
+        assert_eq!(decoder.decode(&packet).count, 1, "picture {number} is held back");
+    }
 }

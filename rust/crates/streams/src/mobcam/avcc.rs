@@ -55,13 +55,7 @@ impl Config {
     /// One access unit as Annex B, ending in a delimiter, and whether decoding can start at it. A keyframe without
     /// parameter sets of its own gets the record's.
     pub(super) fn annex_b(&self, unit: &[u8], keyframe: bool) -> Result<(Vec<u8>, bool), String> {
-        // The document doesn't say how NAL units are separated. The record implies length prefixes; start codes are
-        // taken too, for a unit that doesn't read as prefixed.
-        let mut data = match self.prefixed(unit) {
-            Some(data) => data,
-            None if unit.starts_with(&START_CODE) || unit.starts_with(&START_CODE[1..]) => unit.to_vec(),
-            None => return Err("invalid H.264 access unit".into()),
-        };
+        let mut data = self.prefixed(unit).ok_or("invalid H.264 access unit")?;
         let mut idr = h264::check_access_unit(&data)?;
         if keyframe && !idr {
             data = [&self.parameter_sets[..], &data].concat();
@@ -137,13 +131,6 @@ mod tests {
         let config = Config::parse(&record(4, SPS, PPS)).unwrap();
         let unit = prefixed(4, &[&[0x09, 0xf0], SPS, PPS, IDR]);
         assert_eq!(config.annex_b(&unit, true).unwrap(), (joined(&[SPS, PPS, IDR]), true));
-    }
-
-    #[test]
-    fn a_unit_with_start_codes_is_taken_as_it_is() {
-        let config = Config::parse(&record(4, SPS, PPS)).unwrap();
-        let unit = [&[0, 0, 1][..], DEPENDENT].concat();
-        assert_eq!(config.annex_b(&unit, false).unwrap().0, [&unit[..], &DELIMITER].concat());
     }
 
     #[test]

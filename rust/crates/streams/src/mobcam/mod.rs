@@ -1,5 +1,5 @@
-//! Moblin's Mobcam stream as a source. The phone listens on a port and the computer connects to it; the protocol is
-//! meant for USB, where usbmuxd reaches that port, and here it is reached by address.
+//! Moblin's Mobcam stream as a source. The phone listens on a port, on its loopback address only, so it is reached over
+//! the cable through usbmuxd. There's no usbmuxd client here yet: the address is where a forward to that port listens.
 
 mod avcc;
 mod feed;
@@ -14,7 +14,7 @@ use telescope_core::media::{Codec, OpenStop, VideoFeed};
 use telescope_core::source::{ControlClient, StreamSource};
 use telescope_core::{Host, Plugin, PluginInfo};
 
-/// The port in the protocol document's `mobcam://localhost:7790`; Moblin listens on whichever its stream URL names.
+/// Moblin's default; it listens on whichever port its `mobcam://localhost:PORT` stream URL names.
 pub const PORT: u16 = 7790;
 pub const PLUGIN_NAME: &str = "mobcam";
 const SOURCE_ID: &str = "mobcam:camera";

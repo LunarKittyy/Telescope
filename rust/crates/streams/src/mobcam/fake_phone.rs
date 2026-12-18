@@ -1,4 +1,6 @@
-//! A stand-in for Moblin's Mobcam sender, written from the protocol document and sharing no code with the receiver.
+//! A stand-in for Moblin's Mobcam sender, sharing no code with the receiver. It does what Moblin's does: listens on
+//! loopback, answers the computer's hello, starts an encoder for that connection (configuration, then a keyframe), sends
+//! length-prefixed pictures without parameter sets in them, and stamps them in microseconds of capture time.
 
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
@@ -78,9 +80,13 @@ pub(super) fn config(codec: u8, size: (u16, u16), record: &[u8]) -> Vec<u8> {
     message(3, &counted(&head, record))
 }
 
-fn frame(number: u64, unit: &[u8], keyframe: bool) -> Vec<u8> {
-    let pts = number * 33_333;
-    message(4, &[&pts.to_be_bytes()[..], &[u8::from(keyframe)], unit].concat())
+/// Microseconds between pictures at 30 fps.
+pub(super) const FRAME_US: u64 = 33_333;
+
+pub(super) fn frame(number: u64, unit: &[u8], keyframe: bool) -> Vec<u8> {
+    // The phone's clock has been running for a while, so the first picture isn't at zero
+    let captured_us = 5_000_000_000 + number * FRAME_US;
+    message(4, &[&captured_us.to_be_bytes()[..], &[u8::from(keyframe)], unit].concat())
 }
 
 /// An AAC configuration and a frame of it, which the receiver has to step over.
@@ -162,7 +168,7 @@ fn stream(mut socket: TcpStream, video: &Mutex<Video>, stopped: &AtomicBool) -> 
             bytes.extend(frame(number, unit, *keyframe));
         }
         socket.write_all(&bytes)?;
-        thread::sleep(Duration::from_millis(10));
+        thread::sleep(Duration::from_micros(FRAME_US));
     }
     Ok(())
 }
