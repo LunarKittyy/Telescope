@@ -2861,6 +2861,11 @@ msgstr "列出 Telescope 为让串流更流畅所做的改动，每项都可以�
 msgid "Live"
 msgstr "实时"
 
+#. Stargazer's mode that keeps adding every frame into the picture, not "on air"
+msgctxt "Stargazer mode"
+msgid "Live"
+msgstr ""
+
 msgid "Live numbers about the running stream."
 msgstr "当前串流的实时数值。"
 
@@ -8936,8 +8941,9 @@ msgid "{n} fps"
 msgstr "{n} fps"
 
 #, python-brace-format
-msgid "{n} frames"
-msgstr "{n} 帧"
+msgid "{n} frame"
+msgid_plural "{n} frames"
+msgstr[0] ""
 
 #, python-brace-format
 msgid "{n} in all"
@@ -11458,6 +11464,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name} 不是 TelescopePlugin 类。"
+
+#, python-brace-format
+#~ msgid "{n} frames"
+#~ msgstr "{n} 帧"
 
 #, python-brace-format
 #~ msgid "{n} m"

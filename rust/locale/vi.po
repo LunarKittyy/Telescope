@@ -2861,6 +2861,11 @@ msgstr "Liệt kê các thay đổi Telescope áp dụng để luồng mượt h
 msgid "Live"
 msgstr "Trực tiếp"
 
+#. Stargazer's mode that keeps adding every frame into the picture, not "on air"
+msgctxt "Stargazer mode"
+msgid "Live"
+msgstr ""
+
 msgid "Live numbers about the running stream."
 msgstr "Thông số trực tiếp về luồng phát đang chạy."
 
@@ -8936,8 +8941,9 @@ msgid "{n} fps"
 msgstr "{n} fps"
 
 #, python-brace-format
-msgid "{n} frames"
-msgstr "{n} khung hình"
+msgid "{n} frame"
+msgid_plural "{n} frames"
+msgstr[0] ""
 
 #, python-brace-format
 msgid "{n} in all"
@@ -11458,6 +11464,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name} không phải là một lớp TelescopePlugin."
+
+#, python-brace-format
+#~ msgid "{n} frames"
+#~ msgstr "{n} khung hình"
 
 #, python-brace-format
 #~ msgid "{n} m"
