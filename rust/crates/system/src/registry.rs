@@ -42,11 +42,16 @@ mod machine {
 
     fn root(hive: &str) -> io::Result<*mut c_void> {
         match hive {
-            "HKCR" => Ok(0x8000_0000_usize as *mut c_void),
-            "HKCU" => Ok(0x8000_0001_usize as *mut c_void),
-            "HKLM" => Ok(0x8000_0002_usize as *mut c_void),
+            "HKCR" => Ok(predefined(0x8000_0000)),
+            "HKCU" => Ok(predefined(0x8000_0001)),
+            "HKLM" => Ok(predefined(0x8000_0002)),
             _ => Err(io::ErrorKind::InvalidInput.into()),
         }
+    }
+
+    /// The SDK's HKEY_* values are 32-bit numbers sign-extended to a pointer.
+    fn predefined(number: u32) -> *mut c_void {
+        number as i32 as isize as *mut c_void
     }
 
     fn checked(code: i32) -> io::Result<()> {
