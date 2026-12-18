@@ -111,9 +111,35 @@ fn crop_of(bytes: &[u8]) -> Option<PhoneZoom> {
     sane.then(|| PhoneZoom { ratio: ratio.max(1.0), crop: crop.max(1.0), x, y })
 }
 
+/// A gap in the capture times this long is the camera stopping to switch lenses, not a slow frame.
+const PAUSE_NS: u64 = 250_000_000;
+
+/// Counts the camera's pauses from the capture times of every picture the decoder is given, so the ones this computer skips don't look like one.
+#[derive(Default)]
+pub struct Pauses {
+    last: Option<Stamp>,
+    resumed: u64,
+    count: u32,
+}
+
+impl Pauses {
+    pub fn note(&mut self, stamp: Stamp) {
+        // Another clock is another camera
+        if self.last.is_some_and(|l| l.clock != stamp.clock || l.ns.abs_diff(stamp.ns) > PAUSE_NS) {
+            (self.count, self.resumed) = (self.count + 1, stamp.ns);
+        }
+        self.last = Some(stamp);
+    }
+
+    /// How many came before the picture taken at `ns`, which a decoder may hand out after later ones went in.
+    pub fn before(&self, ns: u64) -> u32 {
+        self.count - u32::from(ns < self.resumed)
+    }
+}
+
 /// The crops of the pictures given to a decoder lately, by the pts their capture time made, until the picture comes out.
 #[derive(Default)]
-pub struct CropTags(std::collections::VecDeque<(i64, PhoneZoom)>);
+pub struct CropTags(std::collections::VecDeque<(i64, PhoneZoom)>, pub Pauses);
 
 impl CropTags {
     pub fn note(&mut self, pts: Option<i64>, crop: Option<PhoneZoom>) {
@@ -196,6 +222,18 @@ mod tests {
     use super::*;
 
     const VIDEO: &[u8] = &[0, 0, 0, 1, 0x65, 0x88, 0x84, 0x00, 0x10];
+
+    #[test]
+    fn a_pause_is_counted_for_the_pictures_after_it() {
+        let at = |ms: u64| Stamp { clock: 0, ns: ms * 1_000_000 };
+        let mut pauses = Pauses::default();
+        for ms in [1000, 1033, 1066, 1700, 1733] {
+            pauses.note(at(ms));
+        }
+        assert_eq!((pauses.before(at(1066).ns), pauses.before(at(1700).ns), pauses.before(at(1733).ns)), (0, 1, 1));
+        pauses.note(Stamp { clock: 1, ns: at(1766).ns });
+        assert_eq!(pauses.before(at(1766).ns), 2, "another camera's clock");
+    }
 
     #[test]
     fn a_time_in_an_sei_in_front_of_a_picture_is_found() {

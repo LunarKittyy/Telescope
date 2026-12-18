@@ -2065,6 +2065,10 @@ impl Plugin for CameraControl {
     fn on_stream_start(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
         self.start(&stream.url);
         self.session = Some(stream.session);
+        // A preset saved without a lens, or a profile loaded since, leaves none to switch to
+        if self.pending_lens.is_none() {
+            host.hold_for_lens(None);
+        }
         self.refresh(host);
     }
 
@@ -2300,7 +2304,7 @@ impl Plugin for CameraControl {
         // Said before the preset's zoom reaches the view, which keeps it off the lens it isn't for
         let switched = self.lens_id.as_ref().filter(|l| self.stream.is_some() && Some(*l) != was.as_ref());
         if let Some(lens) = self.pending_lens.as_ref().or(switched) {
-            host.hold_for_lens(lens);
+            host.hold_for_lens(Some(lens));
         }
         self.refresh(host);
         done

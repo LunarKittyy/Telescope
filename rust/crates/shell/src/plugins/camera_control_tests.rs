@@ -914,7 +914,7 @@ fn only_a_preset_that_changes_lens_holds_the_view_for_it() {
     let mut r = Rig::new();
     let cfg = with(r.cam.get_config(), json!({"lens": "2"}));
     preset(&mut r, cfg.clone());
-    assert_eq!(r.host.held_lenses, ["2"], "for the next stream");
+    assert_eq!(r.host.held_lenses, [Some("2".to_string())], "for the next stream");
     r.start();
     r.state(json!({"cameras": cams(), "auto": true}));
     r.host.held_lenses.clear();
@@ -923,7 +923,26 @@ fn only_a_preset_that_changes_lens_holds_the_view_for_it() {
     preset(&mut r, other);
     assert!(r.host.held_lenses.is_empty(), "{:?}", r.host.held_lenses);
     preset(&mut r, with(cfg, json!({"lens": "0"})));
-    assert_eq!(r.host.held_lenses, ["0"]);
+    assert_eq!(r.host.held_lenses, [Some("0".to_string())]);
+}
+
+#[test]
+fn a_stream_starting_with_no_lens_to_switch_to_ends_the_views_wait() {
+    let mut r = Rig::new();
+    let cfg = r.cam.get_config();
+    preset(&mut r, with(cfg.clone(), json!({"lens": "2"})));
+    preset(&mut r, with(cfg, json!({"lens": null})));
+    r.start();
+    assert_eq!(r.host.held_lenses.last(), Some(&None), "{:?}", r.host.held_lenses);
+}
+
+#[test]
+fn a_stream_starting_with_a_presets_lens_keeps_the_views_wait() {
+    let mut r = Rig::new();
+    let cfg = with(r.cam.get_config(), json!({"lens": "2"}));
+    preset(&mut r, cfg);
+    r.start();
+    assert_eq!(r.host.held_lenses, [Some("2".to_string())]);
 }
 
 // The Camera card's part (the mic's is the

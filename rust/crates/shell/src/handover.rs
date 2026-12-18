@@ -364,14 +364,16 @@ impl Handover {
     }
 }
 
-/// Frames this far apart by the phone's capture times are from a camera that has only just been opened.
-const NEW_CAMERA_NS: u64 = 250_000_000;
+/// The longest a picture is held for a switch that is never sent; a phone slow to say its state has this long.
+const UNSENT_S: f64 = 10.0;
 
 /// A lens switch on its way: the old lens's frames keep the framing they had.
 struct Hold {
     shown: (View, (f64, f64, f64)),
     /// None until the switch is sent, then the longest the old lens is waited out.
     until: Option<f64>,
+    /// When it ends whatever was or wasn't sent, from its first frame.
+    limit: Option<f64>,
     /// A held frame had a tag: one without is this phone's too.
     tagged: bool,
 }
@@ -381,8 +383,8 @@ struct Inner {
     hold: Option<Hold>,
     /// The view and phone crop the window asked for last.
     latest: Option<(View, (f64, f64, f64))>,
-    /// The phone's capture time of the last frame.
-    captured: Option<u64>,
+    /// The camera pauses counted before the last frame.
+    pauses: Option<u32>,
     /// The stream the phone share is for.
     source: Option<String>,
     handover: Option<Handover>,
@@ -403,7 +405,7 @@ impl Inner {
         self.guess = None;
         self.shown = None;
         self.tags = Tags::default();
-        (self.hold, self.captured) = (None, None);
+        (self.hold, self.pauses) = (None, None);
     }
 
     /// The share on its way to a tagging phone has shown up, or had all the time it is given: frames are no longer looked at.
@@ -444,12 +446,12 @@ impl ViewGate {
         let tags = &mut inner.tags;
         (tags.known, tags.showing, tags.compare, tags.misses, tags.last_tag) = (None, None, None, 0, None);
         tags.awaiting = if tags.tagged { AWAIT_TAG_FRAMES } else { 0 };
-        (inner.last, inner.shown) = (None, None);
+        (inner.last, inner.shown, inner.pauses) = (None, None, None);
     }
 
     /// Frames are shown as `shown` until the lens being switched to delivers its first one.
     pub fn hold(&self, shown: (View, (f64, f64, f64))) {
-        self.0.lock().unwrap().hold = Some(Hold { shown, until: None, tagged: false });
+        self.0.lock().unwrap().hold = Some(Hold { shown, until: None, limit: None, tagged: false });
     }
 
     /// The switch has gone out: a new camera's first frame ends the hold, and `until` does at the latest.
@@ -459,8 +461,11 @@ impl ViewGate {
         }
     }
 
+    /// The next frame goes back to the window's view.
     pub fn release(&self) {
-        self.0.lock().unwrap().hold = None;
+        if let Some(hold) = self.0.lock().unwrap().hold.as_mut() {
+            hold.until = Some(f64::NEG_INFINITY);
+        }
     }
 
     pub fn source_epoch(&self, source: &str) -> u64 {
@@ -584,13 +589,14 @@ impl ViewGate {
         if inner.source.as_deref() != Some(source) {
             return Some(Checked::default());
         }
-        let before = std::mem::replace(&mut inner.captured, frame.capture_ns);
+        let before = inner.pauses.replace(frame.capture_pauses);
         if let Some(mut hold) = inner.hold.take() {
-            let new_camera = before.zip(frame.capture_ns).is_some_and(|(b, n)| n.abs_diff(b) > NEW_CAMERA_NS);
+            let new_camera = before.is_some_and(|b| b != frame.capture_pauses);
+            let limit = *hold.limit.get_or_insert(now + UNSENT_S);
             // Only a phone that times and tags its frames is held: the others have no way to say a frame is the new lens's
             hold.tagged |= frame.phone_share.is_some() || inner.tags.tagged;
             let told = frame.capture_ns.is_some() && hold.tagged;
-            if told && hold.until.is_none_or(|until| !new_camera && now < until) {
+            if told && now < limit && hold.until.is_none_or(|until| !new_camera && now < until) {
                 let shown = hold.shown.clone();
                 inner.hold = Some(hold);
                 let crop = Some(shown.1);

@@ -108,7 +108,7 @@ pub struct FakeHost {
     /// Stands in for a plugin's own rules in apply_preset: puts right the config it was given, as a plugin does for settings that depend on each other.
     pub preset_rules: Option<fn(&str, &mut Value)>,
     /// Every lens hold_for_lens was given.
-    pub held_lenses: Vec<String>,
+    pub held_lenses: Vec<Option<String>>,
     /// Plugins has_plugin() says are there.
     pub plugins: Vec<String>,
     /// What share() put in, for shared() to read.
@@ -627,8 +627,8 @@ impl HostUi for FakeHost {
 }
 
 impl HostView for FakeHost {
-    fn hold_for_lens(&mut self, lens: &str) {
-        self.held_lenses.push(lens.to_string());
+    fn hold_for_lens(&mut self, lens: Option<&str>) {
+        self.held_lenses.push(lens.map(str::to_string));
     }
     fn view(&self) -> View {
         self.view.clone()

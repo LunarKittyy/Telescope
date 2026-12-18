@@ -304,6 +304,7 @@ pub fn fit_frame(frame: &Frame, width: u32, height: u32) -> Frame {
     fitted.time_ns = frame.time_ns;
     fitted.capture_ns = frame.capture_ns;
     fitted.phone_share = frame.phone_share;
+    fitted.capture_pauses = frame.capture_pauses;
     fitted
 }
 
@@ -2218,6 +2219,7 @@ fn stretch(frame: &Frame, width: u32, height: u32) -> Frame {
     f.time_ns = frame.time_ns;
     f.capture_ns = frame.capture_ns;
     f.phone_share = frame.phone_share;
+    f.capture_pauses = frame.capture_pauses;
     f
 }
 

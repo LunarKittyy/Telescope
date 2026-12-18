@@ -668,8 +668,8 @@ pub trait HostView {
     fn take_view(&mut self, owner: &str) -> bool;
     fn steer_view(&mut self, owner: &str, zoom: f32, pan_x: f32, pan_y: f32);
     fn release_view(&mut self, owner: &str);
-    /// A preset is switching to this lens: the view keeps its framing until that lens's picture arrives.
-    fn hold_for_lens(&mut self, _lens: &str) {}
+    /// A preset is switching to this lens: the view keeps its framing until that lens's picture arrives. None: no lens is waited for any more.
+    fn hold_for_lens(&mut self, _lens: Option<&str>) {}
 }
 
 /// People in the picture. person_mask is on FrameContext, since it's only for frame steps.
