@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/link/src/browser rust/crates/link/web rust/crates/outputs/src/webcam* rust/crates/outputs/src/spout* rust/crates/outputs/src/pipewire/sender.rs rust/crates/shell/src/sources.rs rust/crates/shell/src/extra_cameras.rs rust/crates/effects/src/composite* rust/crates/effects/src/compositor* rust/crates/effects/src/stereo*; checked: 532e11545 -->
+<!-- covers: rust/crates/link/src/browser rust/crates/link/web rust/crates/outputs/src/webcam* rust/crates/streams rust/crates/outputs/src/spout* rust/crates/outputs/src/pipewire/sender.rs rust/crates/shell/src/sources.rs rust/crates/shell/src/extra_cameras.rs rust/crates/effects/src/composite* rust/crates/effects/src/compositor* rust/crates/effects/src/stereo*; checked: 532e11545 -->
 # Sources and layouts
 
 Other cameras and the browser, putting several cameras on screen and making 3D from two phones.
@@ -19,6 +19,16 @@ Stream from anything with a browser (an iPhone, a tablet, another laptop) with n
 - Camera, output and alert settings don't apply to browsers. Resolution (480p to 1080p) and frame rate (15 to 30) are on the card
 - The card shows what the browser really sends, like "H.264, 1280×720 at 30 fps". It can be lower than what you picked when the device or Wi-Fi can't keep up. If the device's processor is the limit the card warns and a lower resolution or frame rate usually helps
 - On Linux the virtual camera is 1920x1080 unless you set another canvas under Video in Settings
+
+## iPhone with LensLink
+
+[LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi. It's an early version in Telescope and only the picture comes through (no sound and no camera controls).
+
+1. Install LensLink on the iPhone, open it and start the camera. The phone and the computer have to be on the same network.
+2. In Telescope choose **Add a source** and **iPhone with LensLink**.
+3. Press **Add** next to the phone under **Found on your network**, or type the phone's IP address. Found phones are also listed in **Settings**, **Sources**.
+
+A phone added from the list is found again when its address changes. One added by address stays at that address. LensLink has to send H.264 in standard colour. If Telescope asks, turn off HEVC, HDR and Log there. To hide all of this, switch off **LensLink Camera** in **Settings**, **Plugins**.
 
 ## Webcams and capture cards
 

@@ -4,6 +4,7 @@
     "browser_camera",
     "camera_control",
     "connection",
+    "lenslink",
     "microphone",
     "monitoring",
     "onboarding",
@@ -22,6 +23,7 @@
     "collapsed": [],
     "devices": {},
     "plugin_configs": {
+      "lenslink": {},
       "adjustments": {
         "balance": true,
         "dynamic": true,

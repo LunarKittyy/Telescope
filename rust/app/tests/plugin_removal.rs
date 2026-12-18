@@ -172,6 +172,7 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
         Box::new(telescope_setup::stats::StatsPlugin::new()),
         Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(Arc::new(telescope_media::FfmpegMedia))),
         Box::new(telescope_system::mcp::McpPlugin::new(telescope_system::mcp::McpHandle::default())),
+        Box::new(telescope_streams::lenslink::LensLinkPlugin::new(None).without_discovery()),
     ];
     plugins.extend(telescope_shell::plugins::builtins(None, bus));
     plugins
@@ -181,6 +182,7 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
 const NOT_IN_PRESETS: &[(&str, &str)] = &[
     ("setup", "machine-wide options, not a look"),
     ("connection", "connection state, not a look"),
+    ("lenslink", "the iPhones added, not a look"),
     ("monitoring", "a readout, nothing to recall"),
     ("stats", "a readout, nothing to recall"),
     ("adjustments", "what the computer does to cope, not a look"),
@@ -702,8 +704,8 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let dir = telescope_core::testing::scratch_dir("lenslink-removal");
-    let w = build(&dir, None);
-    let plugin = telescope_streams::lenslink::LensLinkPlugin::new(telescope_streams::lenslink::Target::Address(listener.local_addr().unwrap()));
+    let w = build(&dir, Some("lenslink"));
+    let plugin = telescope_streams::lenslink::LensLinkPlugin::new(Some(telescope_streams::lenslink::Target::Address(listener.local_addr().unwrap()))).without_discovery();
     assert!(!w.streams.plugin_sources.borrow().contains_key("lenslink:camera"));
     w.state.borrow_mut().register(Box::new(plugin)).unwrap();
     w.process();

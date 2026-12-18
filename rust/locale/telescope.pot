@@ -1728,6 +1728,9 @@ msgstr ""
 msgid "Enter an address starting with http:// or https:// first."
 msgstr ""
 
+msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
+
 msgid "Even"
 msgstr ""
 
@@ -2097,6 +2100,9 @@ msgid "Gamma master"
 msgstr ""
 
 msgid "General"
+msgstr ""
+
+msgid "Get LensLink"
 msgstr ""
 
 msgid "Get VB-Cable"
@@ -2515,6 +2521,9 @@ msgstr ""
 msgid "Install"
 msgstr ""
 
+msgid "Install LensLink on the iPhone and start its camera."
+msgstr ""
+
 msgid "Install VB-Cable"
 msgstr ""
 
@@ -2734,7 +2743,7 @@ msgstr ""
 msgid "LensLink Camera"
 msgstr ""
 
-msgid "LensLink Camera is removed from the device picker."
+msgid "LensLink is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
@@ -3695,6 +3704,9 @@ msgid "Only while one camera streams."
 msgstr ""
 
 msgid "Open"
+msgstr ""
+
+msgid "Open LensLink on the iPhone and start the camera."
 msgstr ""
 
 msgid "Open Telescope on it."
@@ -5742,7 +5754,7 @@ msgstr ""
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr ""
 
-msgid "Stream from the LensLink camera on your phone."
+msgid "Stream from the LensLink camera on your iPhone."
 msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
@@ -6275,6 +6287,9 @@ msgid "The AI hasn't changed anything."
 msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
+msgstr ""
+
+msgid "The LensLink camera app over Wi-Fi"
 msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
@@ -8329,6 +8344,16 @@ msgstr ""
 
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+msgstr ""
+
+msgid "iPhone with LensLink"
+msgstr ""
+
+#, python-brace-format
+msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone's IP address"
 msgstr ""
 
 msgctxt "search"

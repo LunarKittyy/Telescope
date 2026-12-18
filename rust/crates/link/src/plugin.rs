@@ -12,10 +12,10 @@ use crate::connection::{self, is_added_kind, fix_actions, outdated_action, probl
 use crate::phones::is_usb;
 use crate::shared::{Shared, StartProblem, POST_CHANGED, POST_PRESENCE, POST_START_PROBLEM};
 use serde_json::{json, Map, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Instant;
-use telescope_core::event::{Event, FoundSource, RememberedSource, SourceName};
+use telescope_core::event::{Event, FoundSource, RememberedSource, SourceKindOffer, SourceName};
 use telescope_core::host::{FileDialog, FileDialogKind, Host, Poster, RequestId};
 use telescope_core::i18n::{tr, tr_ctx};
 use telescope_core::link::{Link, PairingOffer, PhoneStatus, Resolution, RoutePreference, UsbDevice};
@@ -108,6 +108,9 @@ pub struct ConnectionPlugin {
     add_kind: String,
     /// What was found on the network, and how each source that isn't a phone says it is doing.
     found: Vec<FoundSource>,
+    /// Kinds of source other plugins offer in Add a source, by id, and why the address on the open one's step wasn't taken.
+    kinds: BTreeMap<String, SourceKindOffer>,
+    step_error: String,
     statuses: HashMap<String, (String, String, String)>,
     same_phone: Option<SamePhone>,
     /// What the picker lists, in its order: the added sources, then the hardware, with each one's group.
@@ -146,7 +149,7 @@ impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
             link, shared, poster: None, sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None,
-            updating_phone: false, update_note: None, add: None, add_open: false, add_kind: String::new(), found: Vec::new(), statuses: HashMap::new(), same_phone: None,
+            updating_phone: false, update_note: None, add: None, add_open: false, add_kind: String::new(), found: Vec::new(), kinds: BTreeMap::new(), step_error: String::new(), statuses: HashMap::new(), same_phone: None,
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -182,6 +185,15 @@ impl ConnectionPlugin {
         self.sources.iter().find(|s| Some(s.id.as_str()) == sid).map(|s| s.name.clone())
     }
 
+    /// The kind that offers this source, with the line under its name.
+    fn offered(&self, id: &str) -> Option<(&SourceKindOffer, &str)> {
+        self.kinds.values().find_map(|k| k.sources.iter().find(|s| s.id == id).map(|s| (k, s.sub.as_str())))
+    }
+
+    fn icon_of(&self, id: &str) -> String {
+        self.offered(id).map_or_else(|| source_icon(id).to_string(), |(kind, _)| kind.icon.clone())
+    }
+
     /// Runs work on a thread of its own and posts what it returns under token.
     fn spawn(&self, token: &'static str, work: impl FnOnce() -> Value + Send + 'static) {
         let poster = self.poster.clone();
@@ -214,6 +226,7 @@ impl ConnectionPlugin {
             card_props(&c, &CardCtx {
                 source: self.source_name(c.selected_id.as_deref()),
                 status: c.selected_id.as_ref().and_then(|id| self.statuses.get(id)).cloned(),
+                hint: c.selected_id.as_deref().and_then(|id| self.offered(id)).map(|(k, _)| k.card_hint.clone()).unwrap_or_default(),
                 update_note: self.update_note.clone(),
                 updating_phone: self.updating_phone,
                 apk_bundled: self.apk_bundled,
@@ -250,18 +263,19 @@ impl ConnectionPlugin {
 
     /// What the picker lists now: (id, name, icon, group). Group 0 is what was added (phones, the Browser camera and browsers that streamed),
     /// group 1 the hardware plugged in. What the eye hid stays out, unless it is the picked one.
-    fn picker_entries(&self) -> Vec<(String, String, &'static str, u8)> {
+    fn picker_entries(&self) -> Vec<(String, String, String, u8)> {
         let c = self.conn();
         let keep = |id: &str| !c.is_hidden(id) || c.selected_id.as_deref() == Some(id);
         let named = |id: &str, name: &str| c.source_names.get(id).cloned().unwrap_or_else(|| name.to_string());
-        let mut out: Vec<(String, String, &'static str, u8)> = c.phones.iter().filter(|p| keep(&p.id)).map(|p| (p.id.clone(), p.name.clone(), "phone", 0)).collect();
+        let mut out: Vec<(String, String, String, u8)> = c.phones.iter().filter(|p| keep(&p.id)).map(|p| (p.id.clone(), p.name.clone(), "phone".to_string(), 0)).collect();
         for want_added in [true, false] {
             for s in &self.sources {
-                let added = is_added_kind(&s.id, &c.added_sources);
-                if added != want_added || !keep(&s.id) || (added && !c.added_sources.iter().any(|a| a == &s.id) && !s.id.starts_with("browser:")) {
+                let offered = self.offered(&s.id).is_some();
+                let added = offered || is_added_kind(&s.id, &c.added_sources);
+                if added != want_added || !keep(&s.id) || (added && !offered && !c.added_sources.iter().any(|a| a == &s.id) && !s.id.starts_with("browser:")) {
                     continue;
                 }
-                out.push((s.id.clone(), named(&s.id, &s.name), source_icon(&s.id), if added { 0 } else { 1 }));
+                out.push((s.id.clone(), named(&s.id, &s.name), self.icon_of(&s.id), if added { 0 } else { 1 }));
             }
         }
         out
@@ -281,7 +295,7 @@ impl ConnectionPlugin {
                     None => {
                         self.picker_ids.push(id.clone());
                         self.picker_names.push(name.clone());
-                        self.picker_icons.push(icon.to_string());
+                        self.picker_icons.push(icon.clone());
                         self.picker_groups.push(*group);
                     }
                 }
@@ -293,7 +307,7 @@ impl ConnectionPlugin {
         } else {
             self.picker_ids = entries.iter().map(|e| e.0.clone()).collect();
             self.picker_names = entries.iter().map(|e| e.1.clone()).collect();
-            self.picker_icons = entries.iter().map(|e| e.2.to_string()).collect();
+            self.picker_icons = entries.iter().map(|e| e.2.clone()).collect();
             self.picker_groups = entries.iter().map(|e| e.3).collect();
             let props = self.picker_props(selected.as_deref(), Vec::new());
             host.set_ui_props("header", &props);
@@ -324,11 +338,7 @@ impl ConnectionPlugin {
 
     /// The Sources tab: what was found, the added sources and the hardware, each row with how it is doing.
     fn refresh_sources(&mut self, host: &mut dyn Host) {
-        let found: Vec<Value> = self.found.iter().map(|f| {
-            let sub = if f.address.is_empty() { f.kind.clone() } else { format!("{} · {}", f.kind, f.address) };
-            json!({"id": f.id, "name": f.name, "sub": sub, "icon": if f.icon.is_empty() { "phone" } else { f.icon.as_str() },
-                   "add-label": tr("Add {name}").field("name", &f.name)})
-        }).collect();
+        let found: Vec<Value> = self.found.iter().map(found_row).collect();
         let (yours, plugged, computer) = {
             let c = self.conn();
             let streaming = |id: &str| host.is_streaming_from(Some(id));
@@ -354,7 +364,11 @@ impl ConnectionPlugin {
                 let name = c.source_names.get(&s.id).cloned().unwrap_or_else(|| s.name.clone());
                 let live = streaming(&s.id);
                 let status = if live { (tr_ctx("status", "Streaming"), "ok") } else { (String::new(), "") };
-                if is_added_kind(&s.id, &c.added_sources) {
+                if let Some((kind, sub)) = self.offered(&s.id) {
+                    let status = if live { status } else { (tr("Ready"), "") };
+                    yours.push(source_row(&s.id, &name, sub, &kind.icon, (&status.0, status.1), true, true, c.is_hidden(&s.id),
+                        tr("Remove \"{name}\" from your sources? You can add it again from Add a source.").field("name", &name), tr("Remove source")));
+                } else if is_added_kind(&s.id, &c.added_sources) {
                     if !c.added_sources.iter().any(|a| a == &s.id) {
                         continue; // the Browser camera taken off the list, or a browser that streamed (which has its own line below)
                     }
@@ -766,13 +780,14 @@ impl ConnectionPlugin {
         self.spawn(P_USB_STATE, move || json!(link.usb_devices()));
     }
 
-    /// The kinds Add a source offers. A new kind (an iPhone with LensLink, once the streams crate is on master) is one more entry here with its
-    /// own id, a step for that id in connection.slint's AddSourceBody and a case in `kind_picked`.
+    /// The kinds Add a source offers: the phone and the Browser camera, then what plugins offer (SourceKindOffered), whose step is an
+    /// address field. A new kind that needs only an address is just another plugin's offer.
     fn add_kinds(&self) -> Vec<Value> {
         let mut kinds = vec![json!({"id": "phone", "title": tr("Phone with Telescope"), "sub": "Android", "icon": "phone"})];
         if self.sources.iter().any(|s| s.id == BROWSER_SOURCE) {
             kinds.push(json!({"id": BROWSER_SOURCE, "title": tr("Browser camera"), "sub": tr("Any device with a browser"), "icon": "wifi"}));
         }
+        kinds.extend(self.kinds.values().map(|k| json!({"id": k.id, "title": k.title, "sub": k.sub, "icon": k.icon})));
         kinds
     }
 
@@ -780,9 +795,21 @@ impl ConnectionPlugin {
     fn add_view(&self) -> Map<String, Value> {
         let mut m = Map::new();
         let mut put = |k: &str, v: Value| { m.insert(k.into(), v); };
+        // The address step's, always sent so the card's copies don't keep the last kind's
+        let step = self.kinds.get(&self.add_kind);
+        put("address-step", json!(step.is_some()));
+        let text = |f: fn(&SourceKindOffer) -> &String| json!(step.map_or("", |k| f(k)));
+        put("how-to", text(|k| &k.how_to));
+        put("link-text", text(|k| &k.link_text));
+        put("link-url", text(|k| &k.link_url));
+        put("field-label", text(|k| &k.field_label));
+        put("placeholder", text(|k| &k.placeholder));
+        put("error", json!(if step.is_some() { self.step_error.as_str() } else { "" }));
+        let prefix = format!("{}:", self.add_kind);
+        put("step-found", json!(if step.is_some() { self.found.iter().filter(|f| f.id.starts_with(&prefix)).map(found_row).collect() } else { Vec::new() }));
         let Some(add) = self.add.as_ref().filter(|_| self.add_kind == "phone") else {
-            put("kind", json!(""));
-            put("title", json!(tr("Add a source")));
+            put("kind", json!(step.map_or("", |k| k.id.as_str())));
+            put("title", json!(step.map_or_else(|| tr("Add a source"), |k| k.title.clone())));
             put("kinds", json!(self.add_kinds()));
             put("paired", json!(false));
             put("qr-size", json!(0));
@@ -844,6 +871,11 @@ impl ConnectionPlugin {
                 host.save_now();
                 self.refresh_picker(host);
                 self.select(host, Some(BROWSER_SOURCE), false, true);
+            }
+            other if self.kinds.contains_key(other) => {
+                self.add_kind = other.to_string();
+                self.step_error.clear();
+                self.render_add(host, true);
             }
             other => log::warn!("Add a source: no step for the kind {other}"),
         }
@@ -1154,6 +1186,11 @@ impl ConnectionPlugin {
             host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         } else if self.conn().phone(Some(id)).is_some() {
             self.forget_phone(host, id);
+        } else if self.offered(id).is_some() {
+            // Listed for the moment, so removing it picks another source like any added one
+            self.conn().add_source(id);
+            self.remove_added_source(host, id);
+            host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         } else {
             self.remove_added_source(host, id);
         }
@@ -1401,6 +1438,8 @@ pub struct CardCtx {
     pub source: Option<String>,
     /// How that source says it is doing (kind, a few words, the whole sentence), when it has a problem to name.
     pub status: Option<(String, String, String)>,
+    /// What to do on the other end while it waits ("" for nothing).
+    pub hint: String,
     pub update_note: Option<(String, String)>,
     pub updating_phone: bool,
     pub apk_bundled: bool,
@@ -1425,6 +1464,7 @@ pub fn card_props(c: &Connection, ctx: &CardCtx) -> Value {
         for (k, v) in [("using-shown", false), ("route-shown", false), ("switch-usb-shown", false), ("update-shown", false), ("route-row-shown", false)] {
             p.insert(k.into(), json!(v));
         }
+        let note = if note.is_empty() && ctx.source.is_some() && ctx.status.is_none() && !live { ctx.hint.clone() } else { note };
         p.insert("note-text".into(), json!(note));
         return Value::Object(p);
     };
@@ -1549,6 +1589,13 @@ fn source_icon(id: &str) -> &'static str {
     }
 }
 
+/// One row of Found on your network, in the Sources tab and on a kind's step.
+fn found_row(f: &FoundSource) -> Value {
+    let sub = if f.address.is_empty() { f.kind.clone() } else { format!("{} · {}", f.kind, f.address) };
+    json!({"id": f.id, "name": f.name, "sub": sub, "icon": if f.icon.is_empty() { "phone" } else { f.icon.as_str() },
+           "add-label": tr("Add {name}").field("name", &f.name)})
+}
+
 /// What a piece of hardware is, in a few words under its name.
 fn hardware_kind(id: &str) -> String {
     if id.starts_with("spout:") { tr("Spout sender") } else { tr("Webcam") }
@@ -1667,6 +1714,42 @@ impl Plugin for ConnectionPlugin {
             Event::FoundSources { sources } => {
                 self.found = sources.clone();
                 self.refresh_sources(host);
+                if self.add_open {
+                    self.render_add(host, true);
+                }
+            }
+            Event::SourceKindOffered { offer } => {
+                self.kinds.insert(offer.id.clone(), offer.clone());
+                self.refresh_picker(host);
+                self.render(host);
+                if self.add_open {
+                    self.render_add(host, true);
+                }
+            }
+            Event::SourceKindRemoved { kind } => {
+                self.kinds.remove(kind);
+                if self.add_kind == *kind {
+                    self.add_kind.clear();
+                }
+                self.refresh_picker(host);
+                if self.add_open {
+                    self.render_add(host, true);
+                }
+            }
+            Event::SourceAdded { source_id } => {
+                if self.add_open {
+                    self.close_add(host);
+                }
+                self.conn().set_visible(source_id, true);
+                host.save_now();
+                self.refresh_picker(host);
+                self.select(host, Some(source_id), false, true);
+            }
+            Event::SourceRefused { kind, text } => {
+                if self.add_open && self.add_kind == *kind {
+                    self.step_error = text.clone();
+                    self.render_add(host, true);
+                }
             }
             Event::SourceStatus { source_id, kind, text, detail } => {
                 if text.is_empty() {
@@ -1845,7 +1928,17 @@ impl Plugin for ConnectionPlugin {
                 let show = event.args.get(1).and_then(Value::as_bool).unwrap_or(true);
                 self.set_visible(host, &s(0), show);
             }
-            ("sources", "add-found") => host.emit(Event::FoundSourceAdded { source_id: s(0) }),
+            ("card", "add-found") | ("sources", "add-found") => host.emit(Event::FoundSourceAdded { source_id: s(0) }),
+            ("card", "add-address") | ("sources", "add-address") if self.kinds.contains_key(&self.add_kind) => {
+                self.step_error.clear();
+                self.render_add(host, true);
+                host.emit(Event::SourceAddressEntered { kind: self.add_kind.clone(), address: s(0) });
+            }
+            ("card", "add-link") | ("sources", "add-link") => {
+                if let Some(kind) = self.kinds.get(&self.add_kind) {
+                    host.open_url(&kind.link_url);
+                }
+            }
             ("udp", "udp-toggled") => self.on_udp(host, event.args.first().and_then(Value::as_bool).unwrap_or(false)),
             _ => {}
         }
@@ -2763,6 +2856,37 @@ mod tests {
         assert_eq!(e.status(), "Streaming over Wi-Fi");
         e.plugin.on_event(&mut e.host, &Event::StreamLost { source_id: "id-a".into() });
         assert_eq!(e.status(), "Reconnecting");
+    }
+
+    #[test]
+    fn a_plugins_kind_of_source_is_added_by_address_and_removed_like_any_source() {
+        use telescope_core::event::{KindSource, SourceKindOffer};
+        let mut e = env();
+        let offer = SourceKindOffer { id: "cam".into(), title: "IP camera".into(), how_to: "Switch it on.".into(), card_hint: "Is it on?".into(),
+            sources: vec![KindSource { id: "cam:1".into(), sub: "IP camera · 192.168.1.20".into() }], ..Default::default() };
+        e.plugin.on_event(&mut e.host, &Event::SourceKindOffered { offer });
+        e.ui("card", "add-source", vec![]);
+        assert_eq!(e.props("card")["add-kinds"].as_array().unwrap().last().unwrap()["id"], "cam");
+        e.ui("card", "add-kind-picked", vec![json!("cam")]);
+        assert_eq!((&e.props("card")["address-step"], &e.props("card")["how-to"]), (&json!(true), &json!("Switch it on.")));
+
+        e.ui("card", "add-address", vec![json!("nonsense")]);
+        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::SourceAddressEntered { kind, address } if kind == "cam" && address == "nonsense")));
+        e.plugin.on_event(&mut e.host, &Event::SourceRefused { kind: "cam".into(), text: "Not an address".into() });
+        assert_eq!(e.props("card")["error"], "Not an address");
+
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![SourceName { id: "cam:1".into(), name: "Porch".into() }] });
+        e.plugin.on_event(&mut e.host, &Event::SourceAdded { source_id: "cam:1".into() });
+        assert_eq!(e.props("card")["add-open"], false);
+        assert_eq!(e.plugin.conn().selected_id.as_deref(), Some("cam:1"));
+        assert_eq!(e.props("card")["note-text"], "Is it on?");
+        assert_eq!(e.props("sources")["yours"][0]["sub"], "IP camera · 192.168.1.20");
+        assert_eq!(e.props("sources")["plugged"], json!([]));
+
+        e.ui("sources", "remove", vec![json!("cam:1")]);
+        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::ForgetSourceRequested { source_id } if source_id == "cam:1")));
+        assert_eq!(e.plugin.conn().selected_id, None);
+        assert!(e.plugin.get_config().get("added_sources").is_none());
     }
 
     #[test]

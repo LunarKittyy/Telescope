@@ -1734,6 +1734,9 @@ msgstr "エンコーダーのフレームレート"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "まずhttp://またはhttps://で始まるアドレスを入力してください。"
 
+msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
+
 msgid "Even"
 msgstr "一定"
 
@@ -2104,6 +2107,9 @@ msgstr "ガンマ マスター"
 
 msgid "General"
 msgstr "一般"
+
+msgid "Get LensLink"
+msgstr ""
 
 msgid "Get VB-Cable"
 msgstr "VB-Cableを取得"
@@ -2521,6 +2527,9 @@ msgstr "バグ報告に含める環境情報"
 msgid "Install"
 msgstr "インストール"
 
+msgid "Install LensLink on the iPhone and start its camera."
+msgstr ""
+
 msgid "Install VB-Cable"
 msgstr "VB-Cableをインストール"
 
@@ -2737,8 +2746,8 @@ msgstr "レンズ切り替え"
 msgid "LensLink Camera"
 msgstr "LensLinkカメラ"
 
-msgid "LensLink Camera is removed from the device picker."
-msgstr "LensLinkカメラはデバイス選択から除かれています。"
+msgid "LensLink is removed from Add a source and its phones from the source picker."
+msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "範囲を狭くするとステップが細かくなります。範囲を広くすると音量が小さいスマートフォンで役立ちます。"
@@ -3696,6 +3705,9 @@ msgstr "ストリーミング中のカメラが1台の場合のみ利用でき�
 
 msgid "Open"
 msgstr "開く"
+
+msgid "Open LensLink on the iPhone and start the camera."
+msgstr ""
 
 msgid "Open Telescope on it."
 msgstr "そちらでTelescopeを開いてください。"
@@ -5736,8 +5748,8 @@ msgstr "このコンピューター上で、Spout経由で画像を共有して�
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "このコンピューター上で、Spout経由で画像を共有しているプログラムからストリーミングします。"
 
-msgid "Stream from the LensLink camera on your phone."
-msgstr "スマートフォンのLensLinkカメラからストリーミングします。"
+msgid "Stream from the LensLink camera on your iPhone."
+msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "このコンピューターに接続されたウェブカメラやキャプチャー カードからストリーミングします。"
@@ -6281,6 +6293,9 @@ msgstr "AIによる変更はありません。"
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "「カメラ」カードにはスマートフォン独自の「シャープ化」と「ノイズ低減」があります。両方を使用すると画質が低下します。"
+
+msgid "The LensLink camera app over Wi-Fi"
+msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
 msgstr "仮想カメラを提供するLinuxコンポーネント"
@@ -8350,6 +8365,16 @@ msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "ハードウェア アクセラレーション gpu グラフィックカード nvidia cuda amd intel vaapi d3d11 デコード 高速化 cpu プロセッサ ノートpc 4k hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 
+msgid "iPhone with LensLink"
+msgstr ""
+
+#, python-brace-format
+msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone's IP address"
+msgstr ""
+
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
 msgstr "待機 スタンバイ プレースホルダー 画像 GIF 静止画 黒画面 停止中 反転 背景 ロゴ idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -9898,6 +9923,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "境界線の左側にはグレーディング前の映像が表示されます（他のアプリには常に適用後の映像が出力されます）"
 
+#~ msgid "LensLink Camera is removed from the device picker."
+#~ msgstr "LensLinkカメラはデバイス選択から除かれています。"
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "次のキーフレームを受信して映像を元に戻します"
 
@@ -10663,6 +10691,9 @@ msgstr "∞"
 
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "任意のブラウザーからストリーミング: スマートフォンにアプリは不要で、リンクやコードを開くだけです"
+
+#~ msgid "Stream from the LensLink camera on your phone."
+#~ msgstr "スマートフォンのLensLinkカメラからストリーミングします。"
 
 #~ msgid "Streaming from webcams and capture cards plugged into this computer."
 #~ msgstr "このコンピューターに接続されたウェブカメラやキャプチャ カードからストリーミングします。"

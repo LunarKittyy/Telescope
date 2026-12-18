@@ -1737,6 +1737,9 @@ msgstr "Fréquence d'images encodeur"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Saisissez d'abord une adresse commençant par http:// ou https://."
 
+msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
+
 msgid "Even"
 msgstr "Régulier"
 
@@ -2107,6 +2110,9 @@ msgstr "Gamma général"
 
 msgid "General"
 msgstr "Général"
+
+msgid "Get LensLink"
+msgstr ""
 
 msgid "Get VB-Cable"
 msgstr "Obtenir VB-Cable"
@@ -2524,6 +2530,9 @@ msgstr "Informations sur votre configuration à inclure dans un rapport de bug"
 msgid "Install"
 msgstr "Installer"
 
+msgid "Install LensLink on the iPhone and start its camera."
+msgstr ""
+
 msgid "Install VB-Cable"
 msgstr "Installer VB-Cable"
 
@@ -2743,8 +2752,8 @@ msgstr "Changement d'objectif"
 msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
-msgid "LensLink Camera is removed from the device picker."
-msgstr "LensLink Camera est retirée du sélecteur d'appareils."
+msgid "LensLink is removed from Add a source and its phones from the source picker."
+msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Une plage plus réduite offre des paliers plus précis. Une plage plus large compense un téléphone peu audible."
@@ -3705,6 +3714,9 @@ msgstr "Uniquement lorsqu'une seule caméra diffuse."
 
 msgid "Open"
 msgstr "Ouvrir"
+
+msgid "Open LensLink on the iPhone and start the camera."
+msgstr ""
 
 msgid "Open Telescope on it."
 msgstr "Ouvrez Telescope dessus."
@@ -5751,8 +5763,8 @@ msgstr "Diffusez depuis des jeux, OBS et d'autres programmes sur cet ordinateur 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Diffusez depuis des programmes sur cet ordinateur qui partagent leur image via Spout."
 
-msgid "Stream from the LensLink camera on your phone."
-msgstr "Diffuse la caméra LensLink de votre téléphone."
+msgid "Stream from the LensLink camera on your iPhone."
+msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Diffusez depuis des webcams et des cartes d'acquisition branchées à cet ordinateur."
@@ -6298,6 +6310,9 @@ msgstr "L'IA n'a rien modifié."
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "La carte Caméra propose déjà la netteté et la réduction du bruit du téléphone. Utiliser les deux dégrade le résultat."
+
+msgid "The LensLink camera app over Wi-Fi"
+msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
 msgstr "Le composant Linux fournissant la caméra virtuelle"
@@ -8369,6 +8384,16 @@ msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "acceleration materielle gpu carte graphique nvidia cuda amd intel vaapi d3d11 decodage h264 plus rapide processeur pc portable 4k hw accel decode decoding faster cpu laptop"
 
+msgid "iPhone with LensLink"
+msgstr ""
+
+#, python-brace-format
+msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone's IP address"
+msgstr ""
+
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
 msgstr "inactif veille image de remplacement gif écran noir figé ne diffuse pas miroir retourner arrière-plan personnalisé logo idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -9924,6 +9949,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "À gauche de la ligne, l'aperçu montre l'image sans étalonnage (les applications la reçoivent toujours étalonnée)"
 
+#~ msgid "LensLink Camera is removed from the device picker."
+#~ msgstr "LensLink Camera est retirée du sélecteur d'appareils."
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Laisser passer l'image clé suivante pour rétablir l'image"
 
@@ -10689,6 +10717,9 @@ msgstr "∞"
 
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "Diffuser depuis n'importe quel navigateur : aucune application sur le téléphone, juste un lien ou un code à y ouvrir"
+
+#~ msgid "Stream from the LensLink camera on your phone."
+#~ msgstr "Diffuse la caméra LensLink de votre téléphone."
 
 #~ msgid "Streaming from webcams and capture cards plugged into this computer."
 #~ msgstr "Diffusion depuis des webcams et cartes de capture branchées sur cet ordinateur."

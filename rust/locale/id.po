@@ -1734,6 +1734,9 @@ msgstr "Frame rate encoder"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Masukkan alamat yang diawali dengan http:// atau https:// terlebih dahulu."
 
+msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
+
 msgid "Even"
 msgstr "Merata"
 
@@ -2104,6 +2107,9 @@ msgstr "Gamma master"
 
 msgid "General"
 msgstr "Umum"
+
+msgid "Get LensLink"
+msgstr ""
 
 msgid "Get VB-Cable"
 msgstr "Dapatkan VB-Cable"
@@ -2521,6 +2527,9 @@ msgstr "Info tentang penyiapan Anda untuk disertakan dalam laporan bug"
 msgid "Install"
 msgstr "Instal"
 
+msgid "Install LensLink on the iPhone and start its camera."
+msgstr ""
+
 msgid "Install VB-Cable"
 msgstr "Instal VB-Cable"
 
@@ -2737,8 +2746,8 @@ msgstr "Pindah lensa"
 msgid "LensLink Camera"
 msgstr "Kamera LensLink"
 
-msgid "LensLink Camera is removed from the device picker."
-msgstr "Kamera LensLink dihapus dari pemilih perangkat."
+msgid "LensLink is removed from Add a source and its phones from the source picker."
+msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Rentang yang lebih kecil memberikan tahapan yang lebih halus. Rentang yang lebih besar membantu ponsel yang suaranya kecil."
@@ -3696,6 +3705,9 @@ msgstr "Hanya saat satu kamera streaming."
 
 msgid "Open"
 msgstr "Buka"
+
+msgid "Open LensLink on the iPhone and start the camera."
+msgstr ""
 
 msgid "Open Telescope on it."
 msgstr "Buka Telescope di dalamnya."
@@ -5736,8 +5748,8 @@ msgstr "Streaming dari game, OBS, dan program lain di komputer ini yang membagik
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Streaming dari program di komputer ini yang membagikan gambarnya melalui Spout."
 
-msgid "Stream from the LensLink camera on your phone."
-msgstr "Streaming dari kamera LensLink di ponsel Anda."
+msgid "Stream from the LensLink camera on your iPhone."
+msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Streaming dari webcam dan capture card yang tercolok ke komputer ini."
@@ -6281,6 +6293,9 @@ msgstr "AI belum mengubah apa pun."
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Kartu Kamera memiliki fitur Penajaman dan Pengurangan noise bawaan ponsel. Menggunakan keduanya akan membuat tampilan lebih buruk."
+
+msgid "The LensLink camera app over Wi-Fi"
+msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
 msgstr "Komponen Linux yang menyediakan kamera virtual"
@@ -8350,6 +8365,16 @@ msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "kartu grafis dekode lebih cepat prosesor hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 
+msgid "iPhone with LensLink"
+msgstr ""
+
+#, python-brace-format
+msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone's IP address"
+msgstr ""
+
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
 msgstr "diam siaga placeholder gambar gif layar hitam beku tidak streaming cermin balik kustom latar belakang logo idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -9898,6 +9923,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "Di sebelah kiri garis, pratinjau menampilkan gambar tanpa grading (aplikasi selalu menerima hasil grading)"
 
+#~ msgid "LensLink Camera is removed from the device picker."
+#~ msgstr "Kamera LensLink dihapus dari pemilih perangkat."
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Lewatkan keyframe berikutnya agar gambar kembali normal"
 
@@ -10663,6 +10691,9 @@ msgstr "∞"
 
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "Streaming dari browser apa pun: tanpa aplikasi di ponsel, cukup buka tautan atau kode di sana"
+
+#~ msgid "Stream from the LensLink camera on your phone."
+#~ msgstr "Streaming dari kamera LensLink di ponsel Anda."
 
 #~ msgid "Streaming from webcams and capture cards plugged into this computer."
 #~ msgstr "Streaming dari webcam dan capture card yang tersambung ke komputer ini."

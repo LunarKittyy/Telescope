@@ -1734,6 +1734,9 @@ msgstr "Tốc độ khung hình bộ mã hóa"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Trước tiên hãy nhập địa chỉ bắt đầu bằng http:// hoặc https://."
 
+msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
+
 msgid "Even"
 msgstr "Đều"
 
@@ -2104,6 +2107,9 @@ msgstr "Gamma tổng"
 
 msgid "General"
 msgstr "Chung"
+
+msgid "Get LensLink"
+msgstr ""
 
 msgid "Get VB-Cable"
 msgstr "Tải VB-Cable"
@@ -2521,6 +2527,9 @@ msgstr "Thông tin về thiết lập của bạn để đưa vào báo cáo l�
 msgid "Install"
 msgstr "Cài đặt"
 
+msgid "Install LensLink on the iPhone and start its camera."
+msgstr ""
+
 msgid "Install VB-Cable"
 msgstr "Cài đặt VB-Cable"
 
@@ -2737,8 +2746,8 @@ msgstr "Chuyển ống kính"
 msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
-msgid "LensLink Camera is removed from the device picker."
-msgstr "LensLink Camera đã bị xóa khỏi danh sách thiết bị."
+msgid "LensLink is removed from Add a source and its phones from the source picker."
+msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Phạm vi nhỏ hơn giúp các bước chỉnh chi tiết hơn. Phạm vi lớn hơn sẽ hỗ trợ điện thoại có âm lượng nhỏ."
@@ -3696,6 +3705,9 @@ msgstr "Chỉ áp dụng khi một camera đang truyền phát."
 
 msgid "Open"
 msgstr "Mở"
+
+msgid "Open LensLink on the iPhone and start the camera."
+msgstr ""
 
 msgid "Open Telescope on it."
 msgstr "Mở Telescope trên thiết bị."
@@ -5736,8 +5748,8 @@ msgstr "Truyền phát từ trò chơi, OBS và các chương trình khác trên
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Truyền phát từ các chương trình trên máy tính này có chia sẻ hình ảnh qua Spout."
 
-msgid "Stream from the LensLink camera on your phone."
-msgstr "Truyền phát từ camera LensLink trên điện thoại của bạn."
+msgid "Stream from the LensLink camera on your iPhone."
+msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Truyền phát từ webcam và thẻ ghi hình cắm vào máy tính này."
@@ -6281,6 +6293,9 @@ msgstr "AI chưa thay đổi gì cả."
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Thẻ Camera có sẵn tính năng Tăng độ nét và Giảm nhiễu của điện thoại. Sử dụng cả hai sẽ làm giảm chất lượng hình ảnh."
+
+msgid "The LensLink camera app over Wi-Fi"
+msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
 msgstr "Thành phần Linux cung cấp camera ảo"
@@ -8350,6 +8365,16 @@ msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "tăng tốc phần cứng card đồ họa giải mã nhanh hơn bộ xử lý máy tính xách tay hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 
+msgid "iPhone with LensLink"
+msgstr ""
+
+#, python-brace-format
+msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone's IP address"
+msgstr ""
+
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
 msgstr "không hoạt động chờ ảnh giữ chỗ hình ảnh gif màn hình đen bị đơ không truyền phát lật gương lật hình nền tùy chỉnh logo idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -9898,6 +9923,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "Phía bên trái đường phân cách hiển thị hình ảnh chưa chỉnh màu (các ứng dụng khác luôn nhận hình đã chỉnh màu)"
 
+#~ msgid "LensLink Camera is removed from the device picker."
+#~ msgstr "LensLink Camera đã bị xóa khỏi danh sách thiết bị."
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Cho khung hình chính tiếp theo đi qua để hình ảnh trở lại bình thường"
 
@@ -10663,6 +10691,9 @@ msgstr "∞"
 
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "Truyền phát từ bất kỳ trình duyệt nào: không cần ứng dụng trên điện thoại, chỉ cần mở liên kết hoặc mã trên đó"
+
+#~ msgid "Stream from the LensLink camera on your phone."
+#~ msgstr "Truyền phát từ camera LensLink trên điện thoại của bạn."
 
 #~ msgid "Streaming from webcams and capture cards plugged into this computer."
 #~ msgstr "Truyền phát từ webcam và thẻ thu tín hiệu cắm vào máy tính này."

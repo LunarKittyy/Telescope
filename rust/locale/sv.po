@@ -1736,6 +1736,9 @@ msgstr "Kodarens bildfrekvens"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Ange först en adress som börjar med http:// eller https://."
 
+msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
+
 msgid "Even"
 msgstr "Jämn"
 
@@ -2106,6 +2109,9 @@ msgstr "Gamma master"
 
 msgid "General"
 msgstr "Allmänt"
+
+msgid "Get LensLink"
+msgstr ""
 
 msgid "Get VB-Cable"
 msgstr "Skaffa VB-Cable"
@@ -2523,6 +2529,9 @@ msgstr "Information om din konfiguration att ta med i en felrapport"
 msgid "Install"
 msgstr "Installera"
 
+msgid "Install LensLink on the iPhone and start its camera."
+msgstr ""
+
 msgid "Install VB-Cable"
 msgstr "Installera VB-Cable"
 
@@ -2742,8 +2751,8 @@ msgstr "Objektivbyte"
 msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
-msgid "LensLink Camera is removed from the device picker."
-msgstr "LensLink Camera tas bort från enhetsväljaren."
+msgid "LensLink is removed from Add a source and its phones from the source picker."
+msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Mindre intervall ger finare steg. Större intervall hjälper en tyst telefon."
@@ -3704,6 +3713,9 @@ msgstr "Bara medan en kamera strömmar."
 
 msgid "Open"
 msgstr "Öppna"
+
+msgid "Open LensLink on the iPhone and start the camera."
+msgstr ""
 
 msgid "Open Telescope on it."
 msgstr "Öppna Telescope på den."
@@ -5750,8 +5762,8 @@ msgstr "Strömma från spel, OBS och andra program på den här datorn som delar
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Strömma från program på den här datorn som delar sin bild via Spout."
 
-msgid "Stream from the LensLink camera on your phone."
-msgstr "Strömma från LensLink-kameran på din telefon."
+msgid "Stream from the LensLink camera on your iPhone."
+msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Strömma från webbkameror och fångstkort som är anslutna till den här datorn."
@@ -6297,6 +6309,9 @@ msgstr "AI:n har inte ändrat något."
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Kortet Kamera har telefonens egen skärpning och brusreducering. Att använda båda ser sämre ut."
+
+msgid "The LensLink camera app over Wi-Fi"
+msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
 msgstr "Linux-delen som ger den virtuella kameran"
@@ -8368,6 +8383,16 @@ msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "maskinvaruacceleration hårdvaruacceleration gpu grafikkort nvidia cuda amd intel vaapi d3d11 avkoda avkodning h264 snabbare cpu processor bärbar dator laptop 4k hw accel graphics card decode decoding h.264 va-api"
 
+msgid "iPhone with LensLink"
+msgstr ""
+
+#, python-brace-format
+msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone's IP address"
+msgstr ""
+
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
 msgstr "inaktiv vänteläge platshållare väntebild bild gif svart skärm frusen strömmar inte spegelvänd vänd egen bakgrund logotyp logga idle standby placeholder picture image black screen frozen not streaming mirror flip custom background logo"
@@ -9923,6 +9948,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "Till vänster om linjen visar förhandsvisningen bilden utan färgsättning (appar får den alltid färgsatt)"
 
+#~ msgid "LensLink Camera is removed from the device picker."
+#~ msgstr "LensLink Camera tas bort från enhetsväljaren."
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Släpp igenom nästa nyckelbild så att bilden kommer tillbaka"
 
@@ -10688,6 +10716,9 @@ msgstr "∞"
 
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "Strömma från valfri webbläsare: ingen app på telefonen, bara en länk eller en kod att öppna där"
+
+#~ msgid "Stream from the LensLink camera on your phone."
+#~ msgstr "Strömma från LensLink-kameran på din telefon."
 
 #~ msgid "Streaming from webcams and capture cards plugged into this computer."
 #~ msgstr "Strömning från webbkameror och inspelningskort som är inkopplade i den här datorn."

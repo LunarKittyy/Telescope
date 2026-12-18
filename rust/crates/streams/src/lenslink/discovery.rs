@@ -2,6 +2,7 @@
 //! so only the instance name and the address count.
 
 use mdns_sd::{RecvTimeoutError, ServiceDaemon, ServiceEvent};
+use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 use std::time::{Duration, Instant};
 use telescope_core::media::OpenStop;
@@ -10,7 +11,7 @@ const SERVICE_TYPE: &str = "_lenslink._tcp.local.";
 const POLL: Duration = Duration::from_millis(100);
 
 /// A phone that announced itself.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Found {
     pub name: String,
     pub address: Ipv4Addr,
@@ -20,6 +21,30 @@ pub struct Found {
 /// Ends early when `open` is stopped. Without multicast (or on a network that drops it) it returns nothing.
 pub fn find(open: &OpenStop, wait: Duration, settle: Duration) -> Vec<Found> {
     find_type(SERVICE_TYPE, open, wait, settle)
+}
+
+/// Watches for announcements until `open` is stopped, calling `changed` with every phone there is now whenever that changes.
+pub fn watch(open: &OpenStop, changed: impl FnMut(&[Found])) {
+    watch_type(SERVICE_TYPE, open, changed);
+}
+
+fn watch_type(service_type: &str, open: &OpenStop, mut changed: impl FnMut(&[Found])) {
+    let Ok(daemon) = ServiceDaemon::new() else { return };
+    let Ok(events) = daemon.browse(service_type) else { return };
+    let mut phones: BTreeMap<String, Found> = BTreeMap::new();
+    while !open.stopped() {
+        let moved = match events.recv_timeout(POLL) {
+            Ok(ServiceEvent::ServiceResolved(info)) => announced(info.get_fullname(), service_type, info.get_addresses_v4())
+                .is_some_and(|phone| phones.insert(info.get_fullname().to_string(), phone.clone()).as_ref() != Some(&phone)),
+            Ok(ServiceEvent::ServiceRemoved(_, fullname)) => phones.remove(&fullname).is_some(),
+            Ok(_) | Err(RecvTimeoutError::Timeout) => false,
+            Err(RecvTimeoutError::Disconnected) => break,
+        };
+        if moved {
+            changed(&phones.values().cloned().collect::<Vec<_>>());
+        }
+    }
+    let _ = daemon.shutdown();
 }
 
 /// The phone behind one announcement: its instance name and the address most likely to be reachable, if it has one.
