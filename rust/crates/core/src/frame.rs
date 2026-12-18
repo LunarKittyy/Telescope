@@ -620,6 +620,10 @@ pub trait CpuStep: Send {
     fn card_uniforms(&mut self, _width: u32, _height: u32) -> Option<Value> {
         None
     }
+    /// For the CPU half of an Either: Rgba pictures the shader samples by name that depend on the frame's size alone (a glyph atlas), asked with no frame before each run on the card, so the picture stays up there. The card re-uploads one only when its data Arc changed, so hand out the same Arc while the size is the same.
+    fn card_size_textures(&mut self, _width: u32, _height: u32) -> Option<Vec<(String, Frame)>> {
+        None
+    }
     /// For the CPU half of an Either: Rgba frames (red is the value) the shader samples by name, asked with the frame on the CPU; the card re-uploads one only when its data Arc changed, None means never any.
     fn card_textures(&mut self, _frame: &Frame, _ctx: &dyn FrameContext) -> Option<Vec<(String, Frame)>> {
         None

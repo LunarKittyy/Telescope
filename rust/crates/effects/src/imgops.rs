@@ -704,8 +704,9 @@ impl Remap {
 
     /// places holds w * h positions (x, y) in the source, in 32nds of a pixel.
     pub fn new(w: usize, h: usize, src_w: usize, src_h: usize, places: &[(i32, i32)]) -> Remap {
-        let stride = src_w * 3;
-        let src_len = stride * src_h;
+        let stride = src_w.checked_mul(3).expect("a picture too wide to address");
+        // Spots are u32 offsets into the source
+        let src_len = stride.checked_mul(src_h).filter(|&n| u32::try_from(n).is_ok()).expect("a picture too big to warp");
         // Two taps along an axis, as the first one and how far towards the second. The last pixel is reached from the one before it
         let axis = |q: i32, n: usize| -> (usize, u8) {
             let (at, part) = (q >> 5, (q & 31) as u8);
@@ -746,7 +747,8 @@ impl Remap {
     /// Row y of the warped picture, `w * 3` bytes, for a caller that uses each row as it is made.
     pub fn run_row(&self, src: &[u8], y: usize, line: &mut [u8]) {
         let (w, stride) = (self.w, self.stride);
-        debug_assert_eq!(src.len(), self.src_len);
+        // The spots and roomy were worked out for this size, and the SIMD loops read without looking
+        assert_eq!(src.len(), self.src_len, "a remap is made for one size of picture");
         let (first, end, roomy) = self.rows[y];
         let (first, end) = (first as usize, end as usize);
         let (before, rest) = line.split_at_mut(first * 3);
@@ -784,6 +786,9 @@ fn remap_row(src: &[u8], stride: usize, spots: &[Spot], out: &mut [u8], roomy: b
 }
 
 /// All but the last spot of a row, one at a time, as the last would write past the row. Answers how many it did.
+///
+/// # Safety
+/// The CPU has SSSE3, `out` holds 3 bytes per spot, and `src` has 8 readable bytes at every spot's `at` and at `at + stride`.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "ssse3")]
 unsafe fn remap_row_ssse3(src: &[u8], stride: usize, spots: &[Spot], out: &mut [u8]) -> usize {
@@ -799,19 +804,23 @@ unsafe fn remap_row_ssse3(src: &[u8], stride: usize, spots: &[Spot], out: &mut [
         let (fx, fy) = (spot.fx as i16, spot.fy as i32);
         let across = _mm_set1_epi16((fx << 8) | (32 - fx));
         let down = _mm_set1_epi32((fy << 16) | (32 - fy));
+        // The caller's 8 readable bytes on both rows cover these two loads
         let top = from.add(spot.at as usize).cast();
         let top = _mm_maddubs_epi16(_mm_shuffle_epi8(_mm_loadl_epi64(top), side_by_side), across);
         let below = from.add(spot.at as usize + stride).cast();
         let below = _mm_maddubs_epi16(_mm_shuffle_epi8(_mm_loadl_epi64(below), side_by_side), across);
         let sums = _mm_madd_epi16(_mm_unpacklo_epi16(top, below), down);
         let px = _mm_shuffle_epi8(_mm_srli_epi32::<10>(_mm_add_epi32(sums, round)), bytes);
-        // 4 bytes down, the last one lands on the next pixel, which comes after it
+        // 4 bytes down, the last one lands on the next pixel, which comes after it (the last spot is never stored here)
         to.add(i * 3).cast::<i32>().write_unaligned(_mm_cvtsi128_si32(px));
     }
     done
 }
 
 /// remap_row_ssse3 two pixels at a time; answers how many it did (an even number, never the last pixel).
+///
+/// # Safety
+/// As remap_row_ssse3, with AVX2.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 unsafe fn remap_row_avx2(src: &[u8], stride: usize, spots: &[Spot], out: &mut [u8]) -> usize {
@@ -829,6 +838,7 @@ unsafe fn remap_row_avx2(src: &[u8], stride: usize, spots: &[Spot], out: &mut [u
         let across = lanes(_mm_set1_epi16((fx_a << 8) | (32 - fx_a)), _mm_set1_epi16((fx_b << 8) | (32 - fx_b)));
         let (fy_a, fy_b) = (a.fy as i32, b.fy as i32);
         let down = lanes(_mm_set1_epi32((fy_a << 16) | (32 - fy_a)), _mm_set1_epi32((fy_b << 16) | (32 - fy_b)));
+        // The caller's 8 readable bytes on both rows cover these four loads
         let top = lanes(_mm_loadl_epi64(from.add(a.at as usize).cast()), _mm_loadl_epi64(from.add(b.at as usize).cast()));
         let top = _mm256_maddubs_epi16(_mm256_shuffle_epi8(top, side_by_side), across);
         let below = lanes(_mm_loadl_epi64(from.add(a.at as usize + stride).cast()), _mm_loadl_epi64(from.add(b.at as usize + stride).cast()));
@@ -865,6 +875,14 @@ mod tests {
         (7, 5, 3, 7, 5, &[173, 227, 246, 57, 15, 74, 98, 49, 46, 72, 210, 50, 221, 195, 243, 232, 72, 227, 245, 92, 183, 226, 45, 27, 173, 141, 237, 45, 215, 251, 16, 101, 131, 123, 151, 88, 92, 174, 101, 79, 44, 66, 184, 242, 114, 101, 215, 221, 215, 238, 197, 146, 62, 180, 134, 252, 107, 179, 14, 87, 26, 150, 55, 35, 50, 163, 130, 69, 230, 167, 220, 22, 45, 220, 184, 243, 213, 74, 15, 56, 238, 82, 201, 113, 153, 82, 195, 51, 128, 38, 251, 250, 10, 223, 118, 40, 44, 75, 249, 131, 140, 37, 87, 243, 183], &[173, 227, 246, 57, 15, 74, 98, 49, 46, 72, 210, 50, 221, 195, 243, 232, 72, 227, 245, 92, 183, 226, 45, 27, 173, 141, 237, 45, 215, 251, 16, 101, 131, 123, 151, 88, 92, 174, 101, 79, 44, 66, 184, 242, 114, 101, 215, 221, 215, 238, 197, 146, 62, 180, 134, 252, 107, 179, 14, 87, 26, 150, 55, 35, 50, 163, 130, 69, 230, 167, 220, 22, 45, 220, 184, 243, 213, 74, 15, 56, 238, 82, 201, 113, 153, 82, 195, 51, 128, 38, 251, 250, 10, 223, 118, 40, 44, 75, 249, 131, 140, 37, 87, 243, 183]),
     ];
 
+
+    #[test]
+    #[should_panic(expected = "one size of picture")]
+    fn a_row_is_not_warped_from_a_shorter_picture_than_the_remap_is_for() {
+        let places: Vec<(i32, i32)> = (0..16).flat_map(|y| (0..16).map(move |x| (x * 32, y * 32))).collect();
+        let map = Remap::new(16, 16, 16, 16, &places);
+        map.run_row(&[0; 16 * 3], 8, &mut [0; 16 * 3]);
+    }
 
     #[test]
     fn grey_is_what_opencv_gives() {

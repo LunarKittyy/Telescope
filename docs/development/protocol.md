@@ -1,4 +1,4 @@
-<!-- covers: android/app/src/main/kotlin/com/telescope/Protocol.kt android/app/src/main/kotlin/com/telescope/HttpWire.kt android/app/src/main/kotlin/com/telescope/SessionEndpoint.kt android/app/src/main/kotlin/com/telescope/SessionServer.kt android/app/src/main/kotlin/com/telescope/UdpVideo.kt android/app/src/main/kotlin/com/telescope/SensorStream.kt android/app/src/main/kotlin/com/telescope/StillJobs.kt android/app/src/main/kotlin/com/telescope/Pairing.kt rust/crates/link/src/phone_client.rs rust/crates/link/src/pairing.rs rust/crates/link/src/udp.rs rust/crates/link/src/stills.rs rust/crates/link/src/sensors.rs rust/crates/link/src/session_client.rs rust/crates/link/src/browser rust/crates/link/web; checked: 9ed63fe59 -->
+<!-- covers: android/app/src/main/kotlin/com/telescope/Protocol.kt android/app/src/main/kotlin/com/telescope/HttpWire.kt android/app/src/main/kotlin/com/telescope/SessionEndpoint.kt android/app/src/main/kotlin/com/telescope/SessionServer.kt android/app/src/main/kotlin/com/telescope/AccessorySession.kt rust/crates/link/src/aoa android/app/src/main/kotlin/com/telescope/UdpVideo.kt android/app/src/main/kotlin/com/telescope/SensorStream.kt android/app/src/main/kotlin/com/telescope/StillJobs.kt android/app/src/main/kotlin/com/telescope/Pairing.kt rust/crates/link/src/phone_client.rs rust/crates/link/src/pairing.rs rust/crates/link/src/udp.rs rust/crates/link/src/stills.rs rust/crates/link/src/sensors.rs rust/crates/link/src/session_client.rs rust/crates/link/src/browser rust/crates/link/web; checked: c2558d614 -->
 # Control API reference
 
 Server is on the phone at port 8080 for `/v1/video`, `/v1/video.h264`, `/v1/video.udp`, `/v1/audio`, `/v1/sensors`, `/v1/state`, `/v1/changes` and `/v1/control` (all only exist while actively streaming); a separate responder on port 7480 serves `/v1/hello`, `/v1/ping`, `/v1/session` and `/v1/unpair`. Every request below except `/v1/hello` requires an `Authorization: Bearer <token>` header carrying the token this computer got when it paired; missing or unknown tokens get `401`. Authenticated requests on port 8080 also record `X-Telescope-Version`, `X-Telescope-Addresses` and `X-Telescope-Presence` against the paired computer, just like port 7480. With **Local only** on, port 7480 answers any request that didn't arrive over USB (the phone's loopback, where `adb forward` lands) with `403`, except `/v1/ping` and `/v1/unpair`. The desktop reads a `403` on `/v1/hello` as "this phone is in Local only" and checks with `/v1/ping`.
@@ -327,8 +327,10 @@ The phone's motion and light sensors, for as long as the request remains open. T
 On port 7480. It's the one request without auth and it only identifies the phone, to let the desktop tell its phone from any other one before trusting a USB forward or an address.
 
 ```json
-{ "protocol": 3, "phoneId": "3f9c…", "phoneName": "Pixel 8 Pro", "appVersion": "3.0.0", "build": 236, "presence": 1 }
+{ "protocol": 3, "phoneId": "3f9c…", "phoneName": "Pixel 8 Pro", "appVersion": "3.0.0", "build": 236, "presence": 1, "accessory": 1 }
 ```
+
+`accessory: 1` marks an app that can carry its ports over a USB accessory link (below). Older apps leave it out.
 
 `phoneId` is random, made once per install and is what the desktop stores the phone by. `appVersion` and `build` let the desktop name which app is out of date when the protocols differ.
 
@@ -467,3 +469,23 @@ Desktop to page:
 The answer has no STUN or TURN server. Only the two devices' own addresses are tried and nothing outside the local network is contacted. Its video codecs get `x-google-start-bitrate` and `x-google-max-bitrate`. Without the first Chrome starts at 300 kbps and takes about half a minute to get sharp. `max_kbps` is width × height × fps × 0.15 bits, between 1500 and 12000 kbps.
 
 The page requests that size and rate from the camera and sets the sender's `maxBitrate`, `maxFramerate` and, for a camera that delivers more than asked, `scaleResolutionDownBy`. The mic's sender only has a track while `audio` is true (the Microphone card is on and streaming). The mic is opened raw, without echo cancellation, noise suppression or automatic gain, since the app on the computer does its own. Messages over 64 KB end the connection and binary ones are ignored.
+
+## The USB accessory link (Linux)
+
+On Linux the desktop can reach the phone's ports over the cable without adb. A phone that answered `/v1/hello` with `accessory: 1` and isn't streaming is switched into Android Open Accessory mode (USB 18d1:2d00 or 2d01) with the manufacturer `Telescope` and model `Telescope` (`TelescopeDev` for the dev app). The system opens the app's `AccessoryActivity`. It opens the accessory and answers the desktop. A foreground service with a quiet notification runs while the link is up, which keeps Android from freezing the app. Opening the app by hand opens an accessory that's still attached. The usual protocol then runs over loopback ports the desktop opens. Everything above works unchanged. Pairing still goes over adb.
+
+Frames cross the two bulk pipes: `0xA5`, kind (u8), stream (u16), payload length (u32), all little endian, then the payload of up to 16384 bytes. A frame the desktop writes that ends on a packet boundary needs a zero-length packet after it. The phone's reads ask for 16 KB each time.
+
+| Kind | Code | Direction | Payload |
+|---|---|---|---|
+| Ping, Pong | 1, 2 | desktop sends Ping, the phone answers Pong | 8 bytes, echoed |
+| Open | 9 | desktop to phone | the phone's loopback port (u16). Only the session and stream ports are allowed |
+| Data | 10 | both | bytes of the stream |
+| Close | 11 | both | none. The phone also sends it for a port it couldn't connect |
+| Reset | 14 | desktop to phone, first | none. Closes every stream left from an earlier link |
+
+A phone whose app died while linked gives the host no error. The desktop pings once a second and counts the phone gone after 4 s without a Pong. That closes the open connections and the next ones go over adb. The phone counts the desktop gone after 10 s without a byte and takes its side of the link down, with the cable still in. Unplugging ends the link at once.
+
+Switching a phone, either way, re-enumerates it and drops every adb forward. The desktop does it only while no stream is starting or running over the cable. New forwards wait until it's done. It switches only if a udev rule lets this user open the accessory. A `uaccess` rule counts only for whoever is logged in at the computer itself. If the accessory still can't be opened, no phone is switched until the rules or that login change. A switch that leads to no link is undone with a USB reset, unless a stream has started on adb meanwhile. Quitting waits up to 3 s for the resets. A switch still under way is undone after the window has closed.
+
+A try starts with the phone's next adb check. A phone that was linked before is also tried once adb stops listing it. A failed try is followed by 30 s without another, three tries at most. After 8 minutes a phone that's still an accessory, or has linked before, gets another. A link that had worked for a while is retried at once. After three links in a row that ended within a minute, the next one is delayed by 30 s, twice as long each time after that, up to 8 minutes.

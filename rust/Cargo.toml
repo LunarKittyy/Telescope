@@ -48,6 +48,9 @@ serde_json = { version = "1", features = ["preserve_order"] }
 log = "0.4"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 libc = "0.2"
+# Safe wrappers over libc's reentrant user, group and system calls (already in Cargo.lock for other crates)
+nix = { version = "0.31", default-features = false }
+nusb = "0.2"
 # The UDP video socket's receive buffer, on Windows too (already in Cargo.lock for other crates)
 socket2 = "0.6"
 polling = "3.11"
@@ -58,7 +61,7 @@ ring = "0.17"
 str0m = { version = "0.26.0", default-features = false, features = ["rust-crypto"] }
 mdns-sd = { version = "0.22", default-features = false }
 if-addrs = "0.15"
-ffmpeg-sys-next = { version = "8", default-features = false, features = ["avcodec", "swscale"] }
+ffmpeg-sys-next = { version = "8", default-features = false, features = ["avcodec", "avformat", "swscale"] }
 # GPU frame steps: 30 is the version Slint 1.18's unstable-wgpu-30 takes, so the preview can share textures later
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "gles", "dx12"] }
 pollster = "1"

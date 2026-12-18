@@ -1,6 +1,7 @@
 //! libavcodec underneath the decoders: one codec context and what it needs, and decoded pictures copied out packed.
 
 use ffmpeg_sys_next as ff;
+use std::ffi::c_int;
 use std::ptr;
 use crate::picture::{exif_orientation, kind, oriented, Kind};
 use crate::transfers;
@@ -103,7 +104,7 @@ pub enum Fault {
     Broken(String),
 }
 
-fn err_text(code: i32) -> String {
+pub(crate) fn err_text(code: i32) -> String {
     let mut buf = [0 as std::ffi::c_char; 128];
     // SAFETY: buf is big enough and av_strerror always terminates it
     unsafe {
@@ -112,12 +113,25 @@ fn err_text(code: i32) -> String {
     }
 }
 
-unsafe extern "C" fn pick_hw(ctx: *mut ff::AVCodecContext, mut formats: *const ff::AVPixelFormat) -> ff::AVPixelFormat {
+// The bindings take the formats as a Rust enum, which a newer FFmpeg's own could be missing from; C takes an int, so it goes through as one
+unsafe extern "C" {
+    #[link_name = "sws_getCachedContext"]
+    fn sws_from_format(context: *mut ff::SwsContext, src_w: c_int, src_h: c_int, src_format: c_int, dst_w: c_int, dst_h: c_int, dst_format: c_int,
+                       flags: c_int, src_filter: *mut ff::SwsFilter, dst_filter: *mut ff::SwsFilter, param: *const f64) -> *mut ff::SwsContext;
+}
+
+/// The get_format callback: the card's format if it's on offer.
+///
+/// # Safety
+/// ctx is a live codec context and formats a list ending in AV_PIX_FMT_NONE.
+unsafe extern "C" fn pick_hw(ctx: *mut ff::AVCodecContext, formats: *const ff::AVPixelFormat) -> ff::AVPixelFormat {
     // The wanted format is kept in opaque as an integer; nothing else uses it
     let want = (*ctx).opaque as usize as i32;
-    while *formats != ff::AVPixelFormat::AV_PIX_FMT_NONE {
-        if *formats as i32 == want {
-            return *formats;
+    // Read as C's int: the FFmpeg that's running may list a format the enum doesn't have
+    let mut formats = formats.cast::<c_int>();
+    while *formats != ff::AVPixelFormat::AV_PIX_FMT_NONE as c_int {
+        if *formats == want {
+            return Hw::from_pixel_format(want).map_or(ff::AVPixelFormat::AV_PIX_FMT_NONE, Hw::pixel_format);
         }
         formats = formats.add(1);
     }
@@ -159,6 +173,8 @@ pub struct Codec {
     /// What to fail on purpose, and how many pictures have been good so far.
     pub forced: Option<(Forced, u32)>,
     pictures: u32,
+    /// The colour tags the last picture had, so a change is logged once.
+    tags: Option<yuv::Encoding>,
     /// A picture came out with decode errors FFmpeg covered up (concealment, missing references) since take_damaged last said so.
     damaged: bool,
     /// Tests: each picture's copy off the card, first and then again with the decoder surely done, in nanoseconds.
@@ -294,6 +310,7 @@ impl Codec {
                 card_gives_i420: false,
                 forced: if hw.is_some() { Forced::asked() } else { None },
                 pictures: 0,
+                tags: None,
                 damaged: false,
                 #[cfg(test)]
                 copy_ns: None,
@@ -557,6 +574,9 @@ impl Codec {
     }
 
     /// The card's picture in sw_frame, in main memory.
+    ///
+    /// # Safety
+    /// self.frame holds a decoded picture on the card.
     unsafe fn copy_off_the_card(&mut self) -> Result<(), Fault> {
         #[cfg(test)]
         let _timing = transfers::measurement::time(transfers::measurement::Stage::Transfer);
@@ -636,6 +656,9 @@ impl Codec {
 
     /// take_picture, with what a copy off the card cost noted on the frame (Frame::copied_off_card) when only the frame steps' wish made it:
     /// this decoder could have left the picture on the card for them. A copy that every way pays isn't noted.
+    ///
+    /// # Safety
+    /// self.frame holds a decoded picture.
     unsafe fn take_frame(&mut self) -> Result<(Frame, Option<i64>), Fault> {
         let began = monotonic_ns();
         let spared = self.could_leave_on_card();
@@ -645,6 +668,9 @@ impl Codec {
     }
 
     /// Whether the picture in hand would have stayed on the card had the frame steps wished it.
+    ///
+    /// # Safety
+    /// self.frame holds a decoded picture.
     #[cfg(surfaces)]
     unsafe fn could_leave_on_card(&self) -> bool {
         !self.defer_surfaces && self.surface_room && self.forced.is_none() && (*self.frame).format == import_mod::HW.pixel_format() as i32 && self.import.enabled()
@@ -655,7 +681,18 @@ impl Codec {
         false
     }
 
+    /// Logs the stream's colour tags the first time and whenever they change; two ints compared per picture otherwise.
+    fn note_tags(&mut self, enc: yuv::Encoding) {
+        if self.tags != Some(enc) {
+            self.tags = Some(enc);
+            yuv::note_tags(enc);
+        }
+    }
+
     /// The decoded picture as one packed I420 frame (NV12 from the card is split into U and V), and the pts its packet had.
+    ///
+    /// # Safety
+    /// self.frame holds a decoded picture.
     unsafe fn take_picture(&mut self) -> Result<(Frame, Option<i64>), Fault> {
         // Read off the decoder's own frame (on a card that's the surface, which the copy to memory leaves be)
         let pts = Some((*self.frame).pts).filter(|&p| p != ff::AV_NOPTS_VALUE);
@@ -679,7 +716,8 @@ impl Codec {
             match self.forced_now() {
                 Some(Forced::Empty) => (*src).width = 0,
                 Some(Forced::Blank) => {
-                    for (plane, rows) in [(0, (*src).height), (1, (*src).height / 2)] {
+                    // Bottom-up rows would start elsewhere in the buffer
+                    for (plane, rows) in [(0, (*src).height), (1, (*src).height / 2)].into_iter().filter(|&(plane, _)| (*src).linesize[plane] >= 0) {
                         ptr::write_bytes((*src).data[plane], 0, ((*src).linesize[plane] * rows) as usize);
                     }
                 }
@@ -702,6 +740,7 @@ impl Codec {
             || int_of(ptr::addr_of!((*self.frame).color_range).cast()) == ff::AVColorRange::AVCOL_RANGE_JPEG as i32;
         let i420 = if let Some(planes) = planes_of(src, w, h) {
             let enc = yuv::Encoding { matrix, full_range };
+            self.note_tags(enc);
             // Converted where the decoder left it, with no copy first
             if let Some(out) = self.converter.direct(&planes, w, h, enc) {
                 // The decoded picture is held as it is for the BGR, which few streams ask for (copied if it can't be held)
@@ -719,8 +758,8 @@ impl Codec {
             yuv::packed(&planes, w, h)
         } else {
             // Anything else (a 4:2:2 or 4:4:4 JPEG) goes through swscale
-            self.sws = ff::sws_getCachedContext(self.sws, w as i32, h as i32, std::mem::transmute::<i32, ff::AVPixelFormat>(fmt), w as i32, h as i32,
-                                                ff::AVPixelFormat::AV_PIX_FMT_YUV420P, ff::SwsFlags::SWS_BILINEAR as i32,
+            self.sws = sws_from_format(self.sws, w as i32, h as i32, fmt, w as i32, h as i32,
+                                       ff::AVPixelFormat::AV_PIX_FMT_YUV420P as c_int, ff::SwsFlags::SWS_BILINEAR as i32,
                                                 ptr::null_mut(), ptr::null_mut(), ptr::null());
             if self.sws.is_null() {
                 return Err(Fault::Invalid);
@@ -740,6 +779,7 @@ impl Codec {
             // swscale takes the J formats' full range as it goes; any other format is left as it was
             use ff::AVPixelFormat::*;
             full_range &= ![AV_PIX_FMT_YUVJ422P, AV_PIX_FMT_YUVJ444P, AV_PIX_FMT_YUVJ440P].iter().any(|&j| j as i32 == fmt);
+            self.note_tags(yuv::Encoding { matrix, full_range });
             i420
         };
         let (i420, bgr) = self.converter.standard(i420, w, h, yuv::Encoding { matrix, full_range });
@@ -752,9 +792,13 @@ impl Codec {
         }, pts))
     }
 
+    /// A card's picture brought into memory.
+    ///
+    /// # Safety
+    /// surface is a live decoded frame that nothing changes during the call.
     #[cfg(surfaces)]
-    pub(crate) fn download_surface(&mut self, surface: *const ff::AVFrame) -> Result<Frame, Fault> {
-        // SAFETY: the caller keeps surface alive under its mutex; this codec is a separate, serialised download context.
+    pub(crate) unsafe fn download_surface(&mut self, surface: *const ff::AVFrame) -> Result<Frame, Fault> {
+        // SAFETY: the caller keeps surface alive; this codec is a separate, serialised download context
         unsafe {
             ff::av_frame_unref(self.frame);
             if ff::av_frame_ref(self.frame, surface) < 0 {
@@ -765,10 +809,14 @@ impl Codec {
     }
 
     /// download_surface, with the card's video processor scaling the picture to `size` before it comes down.
+    ///
+    /// # Safety
+    /// As download_surface.
     #[cfg(all(windows, ffmpeg))]
-    pub(crate) fn fit_surface(&mut self, surface: *const ff::AVFrame, size: (u32, u32)) -> Result<Frame, Fault> {
+    pub(crate) unsafe fn fit_surface(&mut self, surface: *const ff::AVFrame, size: (u32, u32)) -> Result<Frame, Fault> {
         self.fit_to = Some(size);
-        let frame = self.download_surface(surface);
+        // SAFETY: the caller's promise is the same
+        let frame = unsafe { self.download_surface(surface) };
         self.fit_to = None;
         frame
     }
@@ -798,6 +846,9 @@ unsafe fn raise_gpu_priority(buffer: *mut ff::AVBufferRef) {
 }
 
 /// A decoded 4:2:0 picture's planes where they lie (I420 or NV12, rows going down); None for any other layout.
+///
+/// # Safety
+/// f is a decoded frame of at least w by h, both above 0, and its buffers stay as they are for as long as the planes are used.
 unsafe fn planes_of<'a>(f: *const ff::AVFrame, w: usize, h: usize) -> Option<yuv::Planes<'a>> {
     use ff::AVPixelFormat::*;
     let fmt = (*f).format;
@@ -823,6 +874,10 @@ struct Kept(*mut ff::AVFrame);
 unsafe impl Send for Kept {}
 
 impl Kept {
+    /// Another reference to f's picture, or None when FFmpeg can't make one.
+    ///
+    /// # Safety
+    /// f is a live decoded frame.
     unsafe fn of(f: *const ff::AVFrame) -> Option<Kept> {
         let kept = Kept(ff::av_frame_alloc());
         (!kept.0.is_null() && ff::av_frame_ref(kept.0, f) >= 0).then_some(kept)
@@ -847,6 +902,9 @@ impl Drop for Kept {
 
 /// Whether a picture copied off the card is a surface the driver never wrote: all zeros, which no camera gives, since even
 /// black has chroma at the middle. A few samples down the first two planes, so it costs nothing.
+///
+/// # Safety
+/// f is an NV12 or I420 picture in memory with at least its width and height, both above 0.
 unsafe fn unwritten(f: *const ff::AVFrame) -> bool {
     let (w, h) = ((*f).width as isize, (*f).height as isize);
     (0..16).all(|i| {
@@ -923,7 +981,7 @@ pub fn decode_picture(bytes: &[u8]) -> Result<Frame, String> {
             if w <= 0 || h <= 0 {
                 return Err("an empty picture".into());
             }
-            sws = ff::sws_getCachedContext(sws, w, h, std::mem::transmute::<i32, ff::AVPixelFormat>((*frame).format), w, h, ff::AVPixelFormat::AV_PIX_FMT_RGBA,
+            sws = sws_from_format(sws, w, h, (*frame).format, w, h, ff::AVPixelFormat::AV_PIX_FMT_RGBA as c_int,
                                            ff::SwsFlags::SWS_BILINEAR as i32, ptr::null_mut(), ptr::null_mut(), ptr::null());
             if sws.is_null() {
                 return Err("can't convert that picture".into());
@@ -978,8 +1036,7 @@ impl Padded {
     /// An aligned pointer to len usable bytes with SIMD_TAIL more behind them.
     pub(crate) fn reserve(&mut self, len: usize) -> *mut u8 {
         self.off = aligned_start(&mut self.buf, len);
-        // SAFETY: off is under SIMD_ALIGN and buf holds len + SIMD_TAIL bytes after it
-        unsafe { self.buf.as_mut_ptr().add(self.off) }
+        self.buf[self.off..].as_mut_ptr()
     }
 
     pub(crate) fn bytes(&self, from: usize, len: usize) -> &[u8] {

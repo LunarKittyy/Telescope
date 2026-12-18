@@ -45,6 +45,8 @@ impl Args {
             snapshot,
             minimized,
             on_shown,
+            // A launch during the shutdown waits and takes over, rather than asking a window that is going to show itself
+            on_closing: Some(telescope_system::single_instance::leaving),
         }
     }
 }

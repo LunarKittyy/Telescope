@@ -37,7 +37,7 @@ The cog opens a small panel with settings for this phone's Preview. They don't t
 - **Orientation** is **Auto** (the controls turn with the phone), **Portrait**, **Landscape left** or **Landscape right**. With a fixed pick, Preview's controls, panel and level face that way however you turn the phone. Only the phone's own screen changes. The computer still gets the phone's real orientation for auto-rotate
 - **Close preview** ends Preview
 
-Opened without a stream, to aim and see the lens, the panel shows only **Picture**, **Orientation** and **Close preview**, since the rest need the streaming picture.
+Opened without a stream, to aim and see the lens, the panel shows only **Picture**, **Orientation** and **Close preview**, since the rest need the streaming picture. It closes when a stream opens the camera.
 
 Peaking, zebras, guides, the level and magnify only change what you see on the phone. None of it reaches the computer or the apps using the camera.
 

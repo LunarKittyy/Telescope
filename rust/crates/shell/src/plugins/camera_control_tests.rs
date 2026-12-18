@@ -339,6 +339,22 @@ fn a_poll_answer_dropped_for_the_quiet_is_asked_for_again_once_it_is_over() {
 }
 
 #[test]
+fn a_poll_takes_in_a_torch_switched_elsewhere_but_not_over_a_newer_click() {
+    let mut r = Rig::new();
+    r.streaming();
+    let poll = |torch: bool| Event::PhonePolled { source_id: String::new(), session: 1, shown: true,
+        state: json!({"cameras": [{"id": "wide", "current": true, "supportsFlash": true}], "torch": torch}) };
+    r.state(json!({"cameras": [{"id": "wide", "current": true, "supportsFlash": true}], "torch": false}));
+    r.clear();
+    r.event(poll(true));
+    assert!(r.cam.torch.checked && r.sent().is_empty(), "shown, not sent back");
+    r.cam.set_torch(false, false);
+    r.event(poll(true));
+    assert!(!r.cam.torch.checked, "that answer may be from before the click");
+    assert!(r.host.is_scheduled("repoll"));
+}
+
+#[test]
 fn empty_phone_state_and_stop_clear_camera_ui() {
     let mut r = Rig::new();
     r.state(json!({}));

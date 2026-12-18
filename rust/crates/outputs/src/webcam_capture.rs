@@ -272,20 +272,45 @@ fn request_size(request: u32) -> usize {
     ((request >> 16) & 0x3fff) as usize
 }
 
+/// The requests whose argument holds no pointer whatever its bytes say, so safe code may pass any buffer of the size they encode.
+#[cfg(target_os = "linux")]
+const POINTER_FREE: [u32; 12] = {
+    use crate::{webcam_controls as ctrl, webcams as scan};
+    [
+        scan::VIDIOC_QUERYCAP, scan::VIDIOC_ENUM_FMT, scan::VIDIOC_ENUM_FRAMESIZES, scan::VIDIOC_ENUM_FRAMEINTERVALS,
+        ctrl::VIDIOC_QUERYCTRL, ctrl::VIDIOC_QUERYMENU, ctrl::VIDIOC_G_CTRL, ctrl::VIDIOC_S_CTRL,
+        v4l2::VIDIOC_REQBUFS, v4l2::VIDIOC_STREAMON, v4l2::VIDIOC_STREAMOFF, v4l2::VIDIOC_S_PARM,
+    ]
+};
+
 /// An ioctl on an open file.
 #[cfg(target_os = "linux")]
 pub struct Fd<'a>(pub &'a std::fs::File);
 
 #[cfg(target_os = "linux")]
-impl crate::webcams::Ioctl for Fd<'_> {
-    fn call(&self, request: u32, buf: &mut [u8]) -> bool {
+impl Fd<'_> {
+    /// # Safety
+    /// `request` must encode the size of its argument, and any pointer the kernel finds in `buf` must be valid for it.
+    unsafe fn raw(&self, request: u32, buf: &mut [u8]) -> bool {
         use std::os::fd::AsRawFd;
         if buf.len() < request_size(request) {
             log::error!("ioctl {request:#x} needs {} bytes, got {}", request_size(request), buf.len());
             return false;
         }
-        // SAFETY: buf is at least as big as the request says (checked above)
+        // SAFETY: buf is at least as big as the request says (checked above), and the caller vouches for what is in it
         unsafe { libc::ioctl(self.0.as_raw_fd(), request as libc::c_ulong, buf.as_mut_ptr()) >= 0 }
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl crate::webcams::Ioctl for Fd<'_> {
+    fn call(&self, request: u32, buf: &mut [u8]) -> bool {
+        if !POINTER_FREE.contains(&request) {
+            log::error!("ioctl {request:#x} isn't one that is safe to make with any argument");
+            return false;
+        }
+        // SAFETY: a listed request encodes its argument's size and its argument holds no pointers
+        unsafe { self.raw(request, buf) }
     }
 }
 
@@ -294,10 +319,16 @@ pub mod gphoto;
 #[cfg(target_os = "linux")]
 mod gp;
 
-/// Points libgphoto2 at the bundled camera drivers, if the package has them. Call it first thing in main, before any thread starts.
-pub fn prepare_gphoto_environment() {
+/// Points libgphoto2 at the bundled camera drivers, if the package has them.
+///
+/// # Safety
+/// Call it before the program starts any other thread: it changes the environment, which nothing may be reading meanwhile.
+pub unsafe fn prepare_gphoto_environment() {
+    // SAFETY: the caller's promise is the one needed
     #[cfg(target_os = "linux")]
-    gp::prepare_environment();
+    unsafe {
+        gp::prepare_environment()
+    };
 }
 pub mod gphoto_lib;
 pub mod gphoto_stills;
@@ -322,13 +353,13 @@ pub mod v4l2 {
     const BUFFERS: u32 = 4;
     const BUF_SIZE: usize = 88;
     const VIDIOC_S_FMT: u32 = 0xc0d0_5605;
-    const VIDIOC_REQBUFS: u32 = 0xc014_5608;
+    pub(super) const VIDIOC_REQBUFS: u32 = 0xc014_5608;
     const VIDIOC_QUERYBUF: u32 = 0xc058_5609;
     const VIDIOC_QBUF: u32 = 0xc058_560f;
     const VIDIOC_DQBUF: u32 = 0xc058_5611;
-    const VIDIOC_STREAMON: u32 = 0x4004_5612;
-    const VIDIOC_STREAMOFF: u32 = 0x4004_5613;
-    const VIDIOC_S_PARM: u32 = 0xc0cc_5616;
+    pub(super) const VIDIOC_STREAMON: u32 = 0x4004_5612;
+    pub(super) const VIDIOC_STREAMOFF: u32 = 0x4004_5613;
+    pub(super) const VIDIOC_S_PARM: u32 = 0xc0cc_5616;
     /// How long a read waits for a frame before the camera counts as silent.
     const READ_TIMEOUT_MS: i32 = 3000;
 
@@ -359,6 +390,12 @@ pub mod v4l2 {
         b
     }
 
+    /// S_FMT, QUERYBUF, QBUF or DQBUF, the requests that follow a pointer for other buffer types or memory than the ones used here.
+    fn buffer_call(io: &super::Fd, request: u32, buf: &mut [u8]) -> bool {
+        // SAFETY: every caller passes a single-planar capture type (and mmap memory in a buffer), which hold no pointers
+        unsafe { io.raw(request, buf) }
+    }
+
     /// Opens path asking for choice: Err((opened at all, why)).
     pub fn open(path: &str, choice: &Choice) -> Result<Box<dyn Capture>, (bool, String)> {
         use std::os::unix::fs::OpenOptionsExt;
@@ -372,7 +409,7 @@ pub mod v4l2 {
         if choice.fourcc != "RAW" {
             put_u32(&mut fmt, 16, code(&choice.fourcc));
         }
-        if !io.call(VIDIOC_S_FMT, &mut fmt) {
+        if !buffer_call(&io, VIDIOC_S_FMT, &mut fmt) {
             return Err((false, "the camera refused the format (busy?)".into()));
         }
         // The driver writes back what it can do, which may not be what was asked
@@ -396,7 +433,7 @@ pub mod v4l2 {
         for i in 0..u32_at(&req, 0) {
             let io = super::Fd(&cap.file);
             let mut b = buffer(i);
-            if !io.call(VIDIOC_QUERYBUF, &mut b) {
+            if !buffer_call(&io, VIDIOC_QUERYBUF, &mut b) {
                 return Err((true, "couldn't ask for a buffer".into()));
             }
             let (offset, length) = (u32_at(&b, 64), u32_at(&b, 72) as usize);
@@ -406,7 +443,7 @@ pub mod v4l2 {
                 return Err((true, "couldn't map a buffer".into()));
             }
             cap.maps.push((addr, length));
-            if !io.call(VIDIOC_QBUF, &mut b) {
+            if !buffer_call(&io, VIDIOC_QBUF, &mut b) {
                 return Err((true, "couldn't queue a buffer".into()));
             }
         }
@@ -440,14 +477,14 @@ pub mod v4l2 {
             }
             let io = super::Fd(&self.file);
             let mut b = buffer(0);
-            if !io.call(VIDIOC_DQBUF, &mut b) {
+            if !buffer_call(&io, VIDIOC_DQBUF, &mut b) {
                 return Err(std::io::Error::last_os_error().to_string());
             }
             let (index, used) = (u32_at(&b, 0) as usize, u32_at(&b, 8) as usize);
             let (addr, length) = *self.maps.get(index).ok_or("a buffer the driver never gave")?;
             // SAFETY: the driver filled used bytes of this mapped buffer and hands it back only after QBUF
             let data = unsafe { std::slice::from_raw_parts(addr as *const u8, used.min(length)) }.to_vec();
-            io.call(VIDIOC_QBUF, &mut b);
+            buffer_call(&io, VIDIOC_QBUF, &mut b);
             if self.format.compressed() {
                 return Ok(data);
             }
@@ -479,6 +516,15 @@ pub mod v4l2 {
     mod tests {
         use super::*;
         use std::os::fd::FromRawFd;
+
+        #[test]
+        fn the_safe_ioctl_refuses_requests_that_could_write_past_the_buffer() {
+            // A terminal's TCGETS has no size in its number, and the kernel writes 36 bytes for it
+            let Ok(tty) = std::fs::OpenOptions::new().read(true).write(true).open("/dev/ptmx") else { return eprintln!("skipped: no /dev/ptmx") };
+            let mut room = [0xaau8; 64];
+            assert!(!crate::webcam_capture::Fd(&tty).call(0x5401, &mut room[..4]));
+            assert_eq!(room, [0xaa; 64]);
+        }
 
         // OPENCV_VIDEOIO_V4L_SELECT_TIMEOUT is set elsewhere: a webcam that stops sending drops after 3 s rather than 10
         #[test]

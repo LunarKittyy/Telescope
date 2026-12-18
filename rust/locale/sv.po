@@ -252,6 +252,12 @@ msgstr "Alla strömmar"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Längst till höger är Dynamisk, som anpassar sig efter din anslutning."
 
+msgid "Allow USB debugging in the question on the phone."
+msgstr ""
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
+
 msgid "Allow USB debugging on the phone."
 msgstr "Tillåt USB-felsökning på telefonen."
 
@@ -324,6 +330,18 @@ msgstr ""
 "Android lät inte kameran starta i bakgrunden.\n"
 "\n"
 "Ta fram Telescope på telefonen och försök igen."
+
+msgid "Android phone"
+msgstr ""
+
+msgid "Android through scrcpy"
+msgstr ""
+
+msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgstr ""
+
+msgid "Android through scrcpy sends the picture without sound."
+msgstr ""
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Androids verktyg för att prata med en telefon via USB"
@@ -708,6 +726,21 @@ msgstr "Kamera av"
 msgid "Camera on"
 msgstr "Kamera på"
 
+#, python-brace-format
+msgid "Camera {id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (back)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (front)"
+msgstr ""
+
+msgid "Cameras and USB link"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "Kan inte ansluta till telefonen"
 
@@ -723,6 +756,9 @@ msgstr "Kan inte öppna den här bilden"
 #, python-brace-format
 msgid "Can't open {name}"
 msgstr "Kan inte öppna {name}"
+
+msgid "Can't reach the camera. Check that the app is still streaming."
+msgstr ""
 
 msgid "Can't reach the phone"
 msgstr "Kan inte nå telefonen"
@@ -838,11 +874,17 @@ msgstr "Sök nu"
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr "Sök en gång om dagen efter nya versioner av tillagda tillägg som publicerar utgåvor på GitHub och visa dem här. Inget laddas ner."
 
+msgid "Check that the app or camera is still streaming and on the same network"
+msgstr ""
+
 msgid "Check that the device is still on."
 msgstr "Kontrollera att enheten fortfarande är på."
 
 msgid "Check that the phone is on the same network."
 msgstr "Kontrollera att telefonen är på samma nätverk."
+
+msgid "Check that the phone is plugged in or on the same network."
+msgstr ""
 
 msgid "Check that the sender is still running."
 msgstr "Kontrollera att sändaren fortfarande är igång."
@@ -1054,6 +1096,9 @@ msgstr "Ansluten"
 msgid "Connecting"
 msgstr "Ansluter"
 
+msgid "Connecting to the camera"
+msgstr ""
+
 #, python-brace-format
 msgid "Connecting to {url}..."
 msgstr "Ansluter till {url}..."
@@ -1156,6 +1201,9 @@ msgstr "Kunde inte spara inställningarna. Kontrollera diskutrymme och behörigh
 msgid "Couldn't add more virtual cameras"
 msgstr "Kunde inte lägga till fler virtuella kameror"
 
+msgid "Couldn't change the USB rule"
+msgstr ""
+
 #, python-brace-format
 msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
 msgstr "Kunde inte ändra kamerans storlek och den virtuella kameran är borta. Strömmen stoppades: {message}"
@@ -1233,6 +1281,9 @@ msgstr "Kunde inte läsa den bilden"
 msgid "Couldn't read the photo"
 msgstr "Kunde inte läsa fotot"
 
+msgid "Couldn't remove the setup"
+msgstr ""
+
 #, python-brace-format
 msgid "Couldn't remove them: {message}"
 msgstr "Kunde inte ta bort dem: {message}"
@@ -1262,6 +1313,9 @@ msgstr "Kunde inte ställa in Telescope att öppnas vid inloggning: {error}"
 
 msgid "Couldn't set up the virtual camera"
 msgstr "Kunde inte ställa in den virtuella kameran"
+
+msgid "Couldn't start reading the app's stream. Check its settings."
+msgstr ""
 
 msgid "Couldn't start streaming"
 msgstr "Kunde inte starta strömning"
@@ -2053,6 +2107,9 @@ msgstr "Från telefonen"
 msgid "From the plugin “{name}”"
 msgstr "Från tillägget “{name}”"
 
+msgid "Front"
+msgstr ""
+
 #. part of a lens name: the front (selfie) camera
 msgctxt "lens"
 msgid "Front"
@@ -2374,6 +2431,9 @@ msgstr "Hur många foton som tas innan körningen slutar."
 
 msgid "How many pictures a second the browser sends."
 msgstr "Hur många bilder i sekunden webbläsaren skickar."
+
+msgid "How many pictures a second the phone sends."
+msgstr ""
 
 msgid "How many stops each press moves"
 msgstr "Hur många steg varje tryck flyttar"
@@ -2761,6 +2821,12 @@ msgstr "Låt webbkameran välja eller ställ in det själv."
 msgid "Let this stream be moved and changed again."
 msgstr "Låt den här strömmen flyttas och ändras igen."
 
+msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
+msgstr ""
+
+msgid "Lets Telescope use the USB cable without adb"
+msgstr ""
+
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Letter"
 msgstr "Letter"
@@ -2853,6 +2919,11 @@ msgstr "Listar de ändringar Telescope gör för en jämnare strömning, med en 
 
 msgid "Live"
 msgstr "Live"
+
+#. Stargazer's mode that keeps adding every frame into the picture, not "on air"
+msgctxt "Stargazer mode"
+msgid "Live"
+msgstr ""
 
 msgid "Live numbers about the running stream."
 msgstr "Siffror i realtid om strömmen som körs."
@@ -3274,6 +3345,12 @@ msgstr "Nörd"
 msgid "Network presence unavailable"
 msgstr "Nätverksnärvaro är inte tillgänglig"
 
+msgid "Network stream"
+msgstr ""
+
+msgid "Network stream is removed from the device picker."
+msgstr ""
+
 msgid "Never fix lens distortion."
 msgstr "Korrigera aldrig objektivförvrängning."
 
@@ -3373,6 +3450,9 @@ msgstr "Ingen mikrofon"
 msgid "No microphone: {problem}"
 msgstr "Ingen mikrofon: {problem}"
 
+msgid "No phone"
+msgstr ""
+
 msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
 msgstr "Ingen telefon hittades via USB. Koppla in den och tillåt USB-felsökning när telefonen frågar."
 
@@ -3415,6 +3495,9 @@ msgstr "Ingen"
 
 msgid "Normal"
 msgstr "Normal"
+
+msgid "Not allowed yet"
+msgstr ""
 
 msgid "Not armed"
 msgstr "Inte aktiverad"
@@ -3481,6 +3564,12 @@ msgstr "Inte sparad"
 
 msgid "Not sending anything"
 msgstr "Skickar ingenting"
+
+msgid "Not set up"
+msgstr ""
+
+msgid "Not set up: Telescope uses adb over the cable"
+msgstr ""
 
 msgid "Not streaming"
 msgstr "Strömmar inte"
@@ -3976,6 +4065,9 @@ msgstr "Välj ett reglage."
 msgid "Pick a device"
 msgstr "Välj en enhet"
 
+msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
+msgstr ""
+
 msgid "Pick a phone to pair over USB."
 msgstr "Välj en telefon att parkoppla via USB."
 
@@ -4002,6 +4094,9 @@ msgstr "Välj färgen som ska visas bakom dig."
 
 msgid "Pick the picture that goes behind you."
 msgstr "Välj bilden som ska visas bakom dig."
+
+msgid "Pick which of the phone's cameras to stream."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Välj vilken telefon som får appen när fler än en är ansluten"
@@ -4050,6 +4145,9 @@ msgstr "Placering"
 
 msgid "Play"
 msgstr "Spela"
+
+msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Koppla in den, eller välj en annan kamera."
@@ -4365,6 +4463,9 @@ msgstr "Ta bort \"{name}\"? Det här raderar inställningarna den hade på den h
 msgid "Remove LUT"
 msgstr "Ta bort LUT"
 
+msgid "Remove all"
+msgstr ""
+
 msgid "Remove all clones, or all light trails in Light painting."
 msgstr "Ta bort alla kloner, eller alla ljusspår i Ljusmålning."
 
@@ -4385,6 +4486,9 @@ msgstr "Vill du ta bort nedladdningen?"
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "Ta bort skärmens färg från kanter och hud."
+
+msgid "Remove the virtual cameras and the USB link together"
+msgstr ""
 
 msgid "Remove typing, fan noise and room hiss."
 msgstr "Ta bort tangentbordsljud, fläktbrus och rumsbrus."
@@ -4411,6 +4515,13 @@ msgstr "Borttagna"
 #, python-brace-format
 msgid "Removed {paths}"
 msgstr "Tog bort {paths}"
+
+#, python-brace-format
+msgid "Removed {path}"
+msgstr ""
+
+msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
+msgstr ""
 
 msgid "Removing…"
 msgstr "Tar bort…"
@@ -4975,6 +5086,9 @@ msgstr "Ställ in på"
 msgid "Set to output on {camera} but no stream is running there."
 msgstr "Inställd på att mata ut på {camera}, men ingen ström är igång där."
 
+msgid "Set up"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr "Ställ in fler virtuella kameror"
 
@@ -4989,6 +5103,9 @@ msgstr "Ställ in den virtuella kameran, dess storlek, extra kameror och gränse
 
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "Ställ in den virtuella kameran, telefonappen och parkoppling steg för steg."
+
+msgid "Set up: Telescope can use the cable without adb"
+msgstr ""
 
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "Återställ vad AI-appar tillåts göra till standard. Aktivitetsloggen och ångringshistoriken återställs inte."
@@ -5493,6 +5610,9 @@ msgstr "Starta eller stoppa"
 msgid "Start streaming"
 msgstr "Starta strömning"
 
+msgid "Start streaming from the app"
+msgstr ""
+
 msgid "Start streaming to load lenses"
 msgstr "Starta strömning för att ladda objektiv"
 
@@ -5691,6 +5811,9 @@ msgstr "Räta ut de böjda linjerna från ett vidvinkelobjektiv (höger) eller e
 
 msgid "Straighten the marked sheet."
 msgstr "Räta upp det markerade arket."
+
+msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
+msgstr ""
 
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr "Strömma en till kamera samtidigt på en separat virtuell kamera."
@@ -5917,6 +6040,9 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Flik"
 
+msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+msgstr ""
+
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Ta en serie foton när något rör sig i zonerna du ritar, för djurliv och allt som dyker upp när ingen tittar."
 
@@ -6132,6 +6258,9 @@ msgstr "Telescope strömmar"
 msgid "Telescope isn't running."
 msgstr "Telescope körs inte."
 
+msgid "Telescope on the phone is using the camera. Stop it there, or pick the phone itself."
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
 msgstr "Telescope på {phone} och den här datorn har olika appversioner."
@@ -6153,6 +6282,10 @@ msgstr ""
 "Loggen finns på {path}\n"
 "\n"
 "Vill du öppna loggen?"
+
+#, python-brace-format
+msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+msgstr ""
 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope avvisade begäran eftersom den inte kom från den här användarens Telescope-kommando."
@@ -6284,6 +6417,20 @@ msgstr "Telescope-appen på {phone} är äldre än den här."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "Telescope-appen på {phone} är äldre än den här. Uppdatera den på telefonen."
 
+msgid "The USB link is already set up"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB link wasn't set up: {message}"
+msgstr ""
+
+msgid "The USB rule is not installed"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB rule wasn't removed: {message}"
+msgstr ""
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "Windows-delen som ger den virtuella kameran"
 
@@ -6298,6 +6445,10 @@ msgstr "Adressen till den här datorn som länken använder."
 
 msgid "The app"
 msgstr "Programmet"
+
+#, python-brace-format
+msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Batterinivån som räknas som låg, även under laddning om nivån fortsätter att sjunka."
@@ -6363,6 +6514,10 @@ msgstr "Kamerans läge tillåter inte den inställningen."
 
 msgid "The camera's photo settings could not be restored. Check its ISO and shutter speed."
 msgstr "Kamerans fotoinställningar kunde inte återställas. Kontrollera dess ISO och slutartid."
+
+#, python-brace-format
+msgid "The cameras weren't removed: {message}"
+msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
@@ -6525,6 +6680,9 @@ msgstr "Telefonappen är för gammal för Dynamisk och använder Auto tills appe
 msgid "The phone app that streams the camera to this computer"
 msgstr "Telefonappen som strömmar kameran till den här datorn"
 
+msgid "The phone couldn't start the camera. Another app may be using it."
+msgstr ""
+
 msgid "The phone couldn't take the photo."
 msgstr "Telefonen kunde inte ta fotot."
 
@@ -6605,6 +6763,9 @@ msgstr "Telefonen sänker sin bildfrekvens när den blir het för att skydda sig
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "Telefonen mäter på punkten du valde för hand."
+
+msgid "The phone needs Android 12 or newer"
+msgstr ""
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Telefonen måste skicka H.264 i standardfärg. Stäng av HEVC, HDR och Log i LensLink."
@@ -6786,6 +6947,9 @@ msgstr "Storleken på bilden som andra appar får från den virtuella kameran"
 msgid "The size the browser sends. If the camera doesn't support this size the browser sends what the camera can do."
 msgstr "Storleken som webbläsaren skickar. Om kameran inte har stöd för den här storleken skickar webbläsaren det kameran klarar av."
 
+msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
+msgstr ""
+
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr "Storleken som strömmen öppnar kameran med. Stillbilder och GIF-bilder fungerar; genomskinliga delar visar den mörka bakgrunden."
 
@@ -6842,6 +7006,9 @@ msgstr "Videon är pausad medan fotot tas…"
 
 msgid "The video pauses while the phone maker's Night, HDR and Bokeh modes take a photo."
 msgstr "Videon pausas medan telefontillverkarens lägen för Natt, HDR och Bokeh tar ett foto."
+
+msgid "The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once."
+msgstr ""
 
 msgid "The virtual camera has to be switched on first, which needs your password."
 msgstr "Den virtuella kameran måste slås på först, vilket kräver ditt lösenord."
@@ -6938,6 +7105,9 @@ msgstr "Den här LUT:ens DOMAIN_MAX är inte högre än dess DOMAIN_MIN."
 
 msgid "This Telescope has no shortcuts."
 msgstr "Det här Telescope har inga kortkommandon."
+
+msgid "This also sets up the USB link if it is missing."
+msgstr ""
 
 msgid "This app needs an update"
 msgstr "Den här appen behöver en uppdatering"
@@ -7050,6 +7220,9 @@ msgstr "Det här objektivet tar ett foto i taget"
 
 msgid "This mode sets its own exposure"
 msgstr "Det här läget ställer in sin egen exponering"
+
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgstr ""
 
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
@@ -7246,6 +7419,9 @@ msgstr "Stäng av"
 msgid "Turn on"
 msgstr "Slå på"
 
+msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
+
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Slå på telefonmikrofonen först. Med kameran avstängd är mikrofonen det enda som strömmar."
 
@@ -7331,6 +7507,9 @@ msgstr "USB kan inte användas förrän adb har installerats"
 msgid "USB can't be used until adb is installed (Add device can get it)"
 msgstr "USB kan inte användas förrän adb har installerats (Lägg till enhet kan hämta det)"
 
+msgid "USB link"
+msgstr ""
+
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "USB kräver adb, Googles verktyg för att prata med Android-telefoner."
 
@@ -7384,6 +7563,9 @@ msgstr "Laddades ur - {message}"
 
 msgid "Unloading..."
 msgstr "Laddar ur..."
+
+msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
+msgstr ""
 
 msgid "Unlocked"
 msgstr "Upplåst"
@@ -7652,6 +7834,14 @@ msgstr "Väntar på en telefon som kan ta foton"
 msgid "Waiting for camera"
 msgstr "Väntar på kamera"
 
+#, python-brace-format
+msgid "Waiting for the app to send RTMP to port {port}"
+msgstr ""
+
+#, python-brace-format
+msgid "Waiting for the app to send SRT to port {port}"
+msgstr ""
+
 msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 msgstr "Väntar på webbläsaren. Skanna koden på kortet Webbläsarkamera och tryck på Start."
 
@@ -7676,6 +7866,10 @@ msgstr "Väntar på telefonens kamera... ({seconds}s)"
 
 msgid "Waiting for the picture"
 msgstr "Väntar på bilden"
+
+#, python-brace-format
+msgid "Waiting for {name}"
+msgstr ""
 
 #, python-brace-format
 msgid "Waiting for {source}"
@@ -7979,6 +8173,10 @@ msgstr "Text"
 msgid "Wrote {first} and {second}"
 msgstr "Skrev {first} och {second}"
 
+#, python-brace-format
+msgid "Wrote {path}"
+msgstr ""
+
 msgid "X"
 msgstr "X"
 
@@ -8029,6 +8227,9 @@ msgstr "Ditt lösenord (pkexec eller sudo) krävs för att ändra systeminställ
 
 msgid "Your password (pkexec or sudo) is required."
 msgstr "Ditt lösenord (pkexec eller sudo) krävs."
+
+msgid "Your password is needed to switch on the virtual camera and set up the USB link."
+msgstr ""
 
 msgid "Your password is needed to switch on the virtual camera."
 msgstr "Ditt lösenord behövs för att slå på den virtuella kameran."
@@ -8111,6 +8312,12 @@ msgstr "adb krävs för USB och Telescope kan <a href=\"{link}\">hämta det frå
 
 msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
 msgstr "adb krävs för USB men är inte installerat. Wi-Fi fungerar utan det."
+
+msgid "adb isn't installed"
+msgstr ""
+
+msgid "adb not found"
+msgstr ""
 
 msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
 msgstr "adb.exe eller platform-tools zip (adb.exe *.zip)"
@@ -8536,6 +8743,10 @@ msgid "reload failed"
 msgstr "omladdning misslyckades"
 
 msgctxt "search"
+msgid "remove uninstall undo all cameras usb link rule unload"
+msgstr ""
+
+msgctxt "search"
 msgid "resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 msgstr "upplösning utgående storlek bildyta 1080p 720p 4k stående liggande bildförhållande anpassad bredd höjd pixlar verkställ ladda om resolution output size portrait landscape aspect ratio custom width height pixels apply reload"
 
@@ -8663,6 +8874,10 @@ msgstr "upp"
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "uppdatera uppdatering uppgradera ny version utgåva ladda ned ladda ner installera senaste update upgrade release download install latest"
+
+msgctxt "search"
+msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
+msgstr ""
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
 msgstr "v4l2loopback är inte installerad. Installera den via din pakethanterare (v4l2loopback-dkms på Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion på Fedora/Nobara) och försök igen."
@@ -8844,6 +9059,22 @@ msgid "{m} min {s} s left"
 msgstr "{m} min {s} s kvar"
 
 #, python-brace-format
+msgid "{name} (USB)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (Wi-Fi)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not connected)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not ready)"
+msgstr ""
+
+#, python-brace-format
 msgid "{name} can be {options}, not {value}."
 msgstr "{name} kan vara {options}, inte {value}."
 
@@ -8916,8 +9147,10 @@ msgid "{n} fps"
 msgstr "{n} fps"
 
 #, python-brace-format
-msgid "{n} frames"
-msgstr "{n} bildrutor"
+msgid "{n} frame"
+msgid_plural "{n} frames"
+msgstr[0] ""
+msgstr[1] ""
 
 #, python-brace-format
 msgid "{n} in all"
@@ -11444,6 +11677,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name} är inte en TelescopePlugin-klass."
+
+#, python-brace-format
+#~ msgid "{n} frames"
+#~ msgstr "{n} bildrutor"
 
 #, python-brace-format
 #~ msgid "{n} m"

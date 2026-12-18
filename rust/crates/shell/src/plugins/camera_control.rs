@@ -1101,20 +1101,26 @@ impl CameraControl {
         let moved = self.revs.as_ref().map(|before| phone_moved(before, state)).unwrap_or_default();
         let mut groups = moved.clone();
         // Something else on this computer set the exposure (3D's Match): no revision says the phone did it, but the state does
-        if !groups.contains(&"exposure") && self.exposure_moved(state) {
-            if self.edited_lately() {
-                // The answer may be from before the person's own edit; asked for again once the quiet is over
-                let left = self.last_edit.map_or(0, |at| POLL_QUIET.saturating_sub(at.elapsed()).as_millis() as u64);
-                host.schedule(left + 100, REPOLL);
-            } else {
-                groups.push("exposure");
-            }
+        let exposure = !groups.contains(&"exposure") && self.exposure_moved(state);
+        // The torch has no revision either, and another program can switch it through the phone
+        let mut torch = state.get("torch").and_then(Value::as_bool).filter(|on| *on != self.torch.checked);
+        if (exposure || torch.is_some()) && self.edited_lately() {
+            // The answer may be from before the person's own edit; asked for again once the quiet is over
+            let left = self.last_edit.map_or(0, |at| POLL_QUIET.saturating_sub(at.elapsed()).as_millis() as u64);
+            host.schedule(left + 100, REPOLL);
+            torch = None;
+        } else if exposure {
+            groups.push("exposure");
         }
         if !groups.is_empty() {
             self.adopt(state, &groups);
         }
+        if let Some(on) = torch {
+            self.set_torch(on, true);
+            self.torch_on = on;
+        }
         self.take_in_groups(state);
-        !groups.is_empty()
+        !groups.is_empty() || torch.is_some()
     }
 
     /// What the frames say now (the readings Manual starts from) from a poll of the lens the card shows, which no revision announces.

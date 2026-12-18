@@ -281,7 +281,7 @@ impl Gpu {
             peak[0] as u32, peak[1] as u32, peak[2] as u32, 0,
             w, h, ww, wh,
         ];
-        let buf = self.uniform(bytemuck_u32(&settings));
+        let buf = self.uniform(bytemuck::cast_slice(&settings));
         let picture = src.create_view(&Default::default());
         let taps = self.taps_view(&kit, (w, h), (ww, wh), smaller && flags & (ZEBRAS | PEAKING) != 0);
         let bind = |work: &wgpu::TextureView, marks: &wgpu::TextureView| self.tint_binds(&kit, [&picture, work, marks, &colours], &taps, &buf);
@@ -321,7 +321,7 @@ impl Gpu {
             let small = ((ow, oh) != (w, h)).then(|| {
                 let kit = self.tint_kit();
                 let settings: [u32; 12] = [0, 0, 0, 0, 0, 0, 0, 0, w, h, ow, oh];
-                let buf = self.uniform(bytemuck_u32(&settings));
+                let buf = self.uniform(bytemuck::cast_slice(&settings));
                 let picture = src.create_view(&Default::default());
                 let colours = kit.lut.lock().unwrap().texture.create_view(&Default::default());
                 let taps = self.taps_view(&kit, (w, h), (ow, oh), false);
