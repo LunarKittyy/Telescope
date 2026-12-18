@@ -12,7 +12,7 @@ pub const PERSIST_MODPROBE_CONF: &str = "/etc/modprobe.d/99-telescope-v4l2loopba
 pub const PERSIST_MODULES_CONF: &str = "/etc/modules-load.d/99-telescope-v4l2loopback.conf";
 /// The rule that lets whoever is at this computer open a phone in USB accessory mode (18d1:2d00 and 2d01 get no permission of
 /// their own), which is what Telescope's direct USB link needs. The cameras don't depend on it and it doesn't depend on them.
-pub const USB_RULE_PATH: &str = "/etc/udev/rules.d/70-telescope-aoa.rules";
+pub use telescope_core::output::USB_RULE_PATH;
 pub const USB_RULE: &str = r#"SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d0[0145]", TAG+="uaccess""#;
 /// What OBS's own node is called.
 pub const OBS_LABEL: &str = "OBS Virtual Camera";
@@ -142,6 +142,22 @@ fn failed(message: impl Into<String>) -> SetupResult {
     SetupResult { ok: false, message: message.into(), command: None }
 }
 
+/// A phone already in accessory mode keeps its old permissions until udev looks at it again.
+fn udev_trigger() -> Step {
+    Step::Run("udevadm trigger --subsystem-match=usb --attr-match=idVendor=18d1 --attr-match='idProduct=2d0[0145]'".into())
+}
+
+fn loaded() -> SetupResult {
+    ok(tr("Loaded: {phone} + {obs}").field("phone", PHONE_DEV).field("obs", OBS_DEV))
+}
+
+fn load_error(why: String) -> String {
+    if why.to_lowercase().contains("not found") {
+        return tr("v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again.");
+    }
+    why
+}
+
 fn modprobe_step(shape: Shape) -> Step {
     Step::Run(format!("modprobe v4l2loopback devices={} video_nr={} card_label={} exclusive_caps={}",
                       param(shape, "devices"), param(shape, "video_nr"), quote(&param(shape, "card_label")), param(shape, "exclusive_caps")))
@@ -152,6 +168,20 @@ fn persist_steps(shape: Shape) -> Vec<Step> {
          Step::Write(PERSIST_MODULES_CONF.into(), "v4l2loopback".into())]
 }
 
+/// Groups of steps run whatever happened to the ones before: the exit code says which failed (21, 22, both 23) and a
+/// line on stderr keeps their errors apart.
+const GROUP_FAILED: i32 = 20;
+const NEXT_GROUP: &str = "telescope-next";
+
+fn grouped_script(groups: &[Vec<Step>]) -> String {
+    let parts: Vec<String> = groups.iter().enumerate().map(|(i, steps)| format!("{{ {}; }} || failed=$((failed+{}))", script(steps), 1 << i)).collect();
+    format!("failed=0; {}; [ $failed = 0 ] || exit $((failed+{GROUP_FAILED}))", parts.join(&format!("; echo {NEXT_GROUP} >&2; ")))
+}
+
+fn grouped_command(groups: &[Vec<Step>]) -> String {
+    groups.iter().map(|steps| manual_command(steps)).collect::<Vec<_>>().join("; ")
+}
+
 pub struct Setup<'a> {
     pub sys: &'a dyn System,
 }
@@ -159,31 +189,52 @@ pub struct Setup<'a> {
 impl Setup<'_> {
     /// Runs a shell script as root with one password prompt. pkexec shows a graphical prompt. Without it (or without
     /// a polkit agent, exit 127) sudo can only be used non-interactively: a GUI app has no terminal to ask in.
-    pub fn privileged(&self, steps: &[Step], timeout: u64, failed_text: &str) -> SetupResult {
-        let script = script(steps);
+    /// The script's exit code and stderr, or why it wasn't run.
+    fn elevated(&self, script: String, manual: String, timeout: u64) -> Result<(i32, String), SetupResult> {
         let sh = |pre: &[&str]| pre.iter().map(|s| s.to_string()).chain(["sh".into(), "-c".into(), script.clone()]).collect::<Vec<String>>();
         if self.sys.which("pkexec") {
             let (rc, _, err) = self.sys.run(&sh(&["pkexec"]), timeout);
-            if rc == 0 {
-                return ok("");
-            }
             if rc == 126 {
-                return failed(CANCELLED);
+                return Err(failed(CANCELLED));
             }
             if rc != 127 {
-                return failed(if err.trim().is_empty() { failed_text.to_string() } else { err.trim().to_string() });
+                return Ok((rc, err));
             }
         }
         if self.sys.which("sudo") {
             let (rc, _, err) = self.sys.run(&sh(&["sudo", "-n"]), timeout);
-            if rc == 0 {
-                return ok("");
-            }
-            if !err.to_lowercase().contains("password") {
-                return failed(if err.trim().is_empty() { failed_text.to_string() } else { err.trim().to_string() });
+            if rc == 0 || rc > GROUP_FAILED && rc <= GROUP_FAILED + 3 || !err.to_lowercase().contains("password") {
+                return Ok((rc, err));
             }
         }
-        SetupResult { ok: false, message: tr(NO_PROMPT), command: Some(manual_command(steps)) }
+        Err(SetupResult { ok: false, message: tr(NO_PROMPT), command: Some(manual) })
+    }
+
+    pub fn privileged(&self, steps: &[Step], timeout: u64, failed_text: &str) -> SetupResult {
+        match self.elevated(script(steps), manual_command(steps), timeout) {
+            Err(refused) => refused,
+            Ok((0, _)) => ok(""),
+            Ok((_, err)) => failed(if err.trim().is_empty() { failed_text.to_string() } else { err.trim().to_string() }),
+        }
+    }
+
+    /// Up to two independent groups of steps behind one prompt: one failing doesn't stop the other. Why each failed, None where
+    /// it worked.
+    fn privileged_groups(&self, groups: &[Vec<Step>; 2], timeout: u64, failed_texts: [String; 2]) -> Result<[Option<String>; 2], SetupResult> {
+        let (rc, err) = self.elevated(grouped_script(groups), grouped_command(groups), timeout)?;
+        let split = err.split_once(NEXT_GROUP);
+        let errors = [split.map_or(err.as_str(), |(first, _)| first), split.map_or("", |(_, second)| second)];
+        // Anything but the groups' own codes (a timeout, say) says nothing about either having worked
+        let mask = match rc {
+            0 => 0,
+            r if r > GROUP_FAILED && r <= GROUP_FAILED + 3 => r - GROUP_FAILED,
+            _ => 3,
+        };
+        Ok(std::array::from_fn(|i| (mask & (1 << i) != 0).then(|| {
+            let why = errors[i].trim();
+            let why = if why.is_empty() && mask == 3 { err.trim() } else { why };
+            if why.is_empty() { failed_texts[i].clone() } else { why.to_string() }
+        })))
     }
 
     pub fn module_loaded(&self) -> bool {
@@ -255,12 +306,9 @@ impl Setup<'_> {
     fn run_load(&self, steps: &[Step]) -> SetupResult {
         let r = self.privileged(steps, 60, &tr("modprobe failed"));
         if r.ok {
-            return ok(tr("Loaded: {phone} + {obs}").field("phone", PHONE_DEV).field("obs", OBS_DEV));
+            return loaded();
         }
-        if r.message.to_lowercase().contains("not found") {
-            return failed(tr("v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."));
-        }
-        r
+        SetupResult { message: load_error(r.message), ..r }
     }
 
     /// Whether the USB rule is in place.
@@ -273,28 +321,42 @@ impl Setup<'_> {
         if self.usb_rule_installed() {
             return Vec::new();
         }
-        vec![Step::Write(USB_RULE_PATH.into(), USB_RULE.into()), Step::Run("udevadm control --reload-rules".into())]
+        vec![Step::Write(USB_RULE_PATH.into(), USB_RULE.into()), Step::Run("udevadm control --reload-rules".into()), udev_trigger()]
     }
 
     fn usb_rule_remove_steps(&self) -> Vec<Step> {
         if !self.usb_rule_installed() {
             return Vec::new();
         }
-        vec![Step::Run(format!("rm -f {}", quote(USB_RULE_PATH))), Step::Run("udevadm control --reload-rules".into())]
+        vec![Step::Run(format!("rm -f {}", quote(USB_RULE_PATH))), Step::Run("udevadm control --reload-rules".into()), udev_trigger()]
     }
 
     /// The cameras and the USB rule, whichever of them isn't there yet, behind one password prompt. Each is looked at on its own:
-    /// cameras that already work don't stop the rule from being written, and a rule that's there doesn't stop the cameras from loading.
+    /// cameras that already work don't stop the rule from being written, a rule that's there doesn't stop the cameras from loading
+    /// and neither one failing stops the other.
     pub fn install(&self, persist: bool) -> SetupResult {
+        // Cameras that are there (or in the way) stop only the cameras: the USB rule is its own button
+        let load = match self.load_steps(persist) {
+            Ok(steps) => steps,
+            Err(refused) => return refused,
+        };
         let rule = self.usb_rule_install_steps();
-        match self.load_steps(persist) {
-            Ok(mut load) => {
-                let mut steps = rule;
-                steps.append(&mut load);
-                self.run_load(&steps)
-            }
-            // Cameras that are there (or in the way) stop only the cameras: the USB rule is its own button
+        if rule.is_empty() {
+            return self.run_load(&load);
+        }
+        match self.privileged_groups(&[rule, load], 60, [tr("Couldn't change the USB rule"), tr("modprobe failed")]) {
             Err(refused) => refused,
+            Ok([rule, cameras]) => {
+                let rule = rule.map(|why| tr("The USB link wasn't set up: {message}").field("message", &why));
+                match cameras {
+                    // The cameras work, so a start waiting on them goes ahead
+                    None => match rule {
+                        None => loaded(),
+                        Some(rule) => ok(format!("{} {rule}", loaded().message)),
+                    },
+                    Some(why) => failed(std::iter::once(load_error(why)).chain(rule).collect::<Vec<_>>().join(" ")),
+                }
+            }
         }
     }
 
@@ -311,22 +373,36 @@ impl Setup<'_> {
         ok(if on { tr("Wrote {path}").field("path", USB_RULE_PATH) } else { tr("Removed {path}").field("path", USB_RULE_PATH) })
     }
 
-    /// Both pieces, whichever are there, behind one password prompt: cameras unloaded, boot files and USB rule removed. A busy camera stops the whole run.
+    /// Both pieces, whichever are there, behind one password prompt: cameras unloaded, boot files and USB rule removed. A busy
+    /// camera stops only the cameras' part.
     pub fn remove_all(&self) -> SetupResult {
-        let mut steps = Vec::new();
+        let mut cameras = Vec::new();
         if self.module_loaded() {
-            steps.push(Step::Run("modprobe -r v4l2loopback".into()));
+            cameras.push(Step::Run("modprobe -r v4l2loopback".into()));
         }
         let files: Vec<&str> = [PERSIST_MODPROBE_CONF, PERSIST_MODULES_CONF].into_iter().filter(|p| self.sys.exists(p)).collect();
         if !files.is_empty() {
-            steps.push(Step::Run(format!("rm -f {}", files.iter().map(|p| quote(p)).collect::<Vec<_>>().join(" "))));
+            cameras.push(Step::Run(format!("rm -f {}", files.iter().map(|p| quote(p)).collect::<Vec<_>>().join(" "))));
         }
-        steps.extend(self.usb_rule_remove_steps());
-        if steps.is_empty() {
-            return ok(tr("Not set up"));
+        let rule = self.usb_rule_remove_steps();
+        let text = tr("Couldn't remove the setup");
+        if cameras.is_empty() || rule.is_empty() {
+            let steps = [cameras, rule].concat();
+            if steps.is_empty() {
+                return ok(tr("Not set up"));
+            }
+            let r = self.privileged(&steps, 60, &text);
+            return if r.ok { ok(tr("Removed")) } else { r };
         }
-        let r = self.privileged(&steps, 60, &tr("Couldn't remove the setup"));
-        if r.ok { ok(tr("Removed")) } else { r }
+        match self.privileged_groups(&[cameras, rule], 60, [text.clone(), text]) {
+            Err(refused) => refused,
+            Ok([None, None]) => ok(tr("Removed")),
+            Ok([cameras, rule]) => {
+                let cameras = cameras.map(|why| tr("The cameras weren't removed: {message}").field("message", &why));
+                let rule = rule.map(|why| tr("The USB rule wasn't removed: {message}").field("message", &why));
+                failed(cameras.into_iter().chain(rule).collect::<Vec<_>>().join(" "))
+            }
+        }
     }
 
     /// Add a v4l2loopback camera for each label to the running module, behind one password prompt. Telescope's boot file,
@@ -1040,7 +1116,65 @@ mod tests {
         assert!(setup(&g).remove_all().ok);
         let all = only_call(&g);
         assert!(all.contains("modprobe -r v4l2loopback") && all.contains(PERSIST_MODPROBE_CONF) && all.contains(USB_RULE_PATH), "{all}");
-        assert!(all.find("modprobe -r").unwrap() < all.find(USB_RULE_PATH).unwrap(), "a busy camera stops it before the rule goes");
+        assert!(all.find("modprobe -r").unwrap() < all.find(USB_RULE_PATH).unwrap(), "cameras first, then the rule");
+    }
+
+    #[test]
+    fn a_change_to_the_rule_reaches_a_phone_already_plugged_in() {
+        for (rule, on) in [(false, true), (true, false)] {
+            let f = state(true, rule);
+            assert!(setup(&f).set_usb_rule(on).ok);
+            let script = only_call(&f);
+            assert!(script.find("--reload-rules").unwrap() < script.find("udevadm trigger").unwrap(), "{script}");
+        }
+    }
+
+    #[test]
+    fn a_step_that_fails_doesnt_stop_the_other_and_the_script_says_which() {
+        let dir = std::env::temp_dir().join(format!("telescope-groups-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let touch = |name: &str| Step::Run(format!("touch {}", quote(&dir.join(name).to_string_lossy())));
+        let fails = Step::Run("false".into());
+        for (groups, code, made) in [
+            ([vec![fails.clone(), touch("skipped")], vec![touch("second")]], Some(21), "second"),
+            ([vec![touch("first")], vec![fails.clone()]], Some(22), "first"),
+            ([vec![fails.clone()], vec![fails.clone()]], Some(23), ""),
+            ([vec![touch("both")], vec![touch("too")]], Some(0), "too"),
+        ] {
+            let status = std::process::Command::new("sh").args(["-c", &grouped_script(&groups)]).output().unwrap().status;
+            assert_eq!(status.code(), code, "{groups:?}");
+            assert!(made.is_empty() || dir.join(made).exists(), "{made} of {groups:?}");
+        }
+        assert!(!dir.join("skipped").exists(), "a group still stops at its own failure");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn setting_up_both_reports_each_result() {
+        let answer = |rc, err: &str| {
+            let mut f = state(false, false);
+            f.results = vec![(rc, String::new(), err.to_string())].into();
+            setup(&f).install(false)
+        };
+        let r = answer(21, "no such directory\ntelescope-next\n");
+        assert!(r.ok, "the cameras loaded, so a start goes ahead: {r:?}");
+        assert!(r.message.starts_with("Loaded: ") && r.message.ends_with("The USB link wasn't set up: no such directory"), "{r:?}");
+        let r = answer(22, "telescope-next\nmodprobe: FATAL: Module v4l2loopback not found\n");
+        assert!(!r.ok && r.message.starts_with("v4l2loopback isn't installed") && !r.message.contains("USB link"), "{r:?}");
+        let r = answer(23, "read-only\ntelescope-next\nbusy\n");
+        assert_eq!(r, failed("busy The USB link wasn't set up: read-only"));
+    }
+
+    #[test]
+    fn removing_both_reports_each_result() {
+        let answer = |rc, err: &str| {
+            let mut f = state(true, true);
+            f.results = vec![(rc, String::new(), err.to_string())].into();
+            setup(&f).remove_all()
+        };
+        assert_eq!(answer(0, ""), ok("Removed"));
+        assert_eq!(answer(21, "in use\ntelescope-next\n"), failed("The cameras weren't removed: in use"));
+        assert_eq!(answer(22, "telescope-next\nread-only\n"), failed("The USB rule wasn't removed: read-only"));
     }
 
     #[test]

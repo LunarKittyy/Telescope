@@ -127,6 +127,8 @@ pub struct Panel {
     /// The USB link (the udev rule), a piece of its own next to the cameras.
     pub usb: Line,
     pub usb_rule: bool,
+    /// The rule was just removed, which a phone already plugged in doesn't notice.
+    pub usb_removed: bool,
     pub usb_button: String,
     pub usb_enabled: bool,
     pub usb_command: String,
@@ -190,6 +192,7 @@ impl Panel {
             persist_command: String::new(),
             usb: Line::new(tr("Checking..."), "status_dim"),
             usb_rule: false,
+            usb_removed: false,
             usb_button: tr("Set up"),
             usb_enabled: false,
             usb_command: String::new(),
@@ -664,14 +667,18 @@ impl SetupPlugin {
         let p = &mut self.panel;
         p.usb_rule = rule;
         p.cameras_there = cameras;
+        p.usb_removed &= !rule;
         p.usb = if rule {
             Line::new(tr("Set up: Telescope can use the cable without adb"), "status_ok")
+        } else if p.usb_removed {
+            Line::new(tr("Removed. A phone that's plugged in keeps access until it's unplugged."), "status_dim")
         } else {
             Line::new(tr("Not set up: Telescope uses adb over the cable"), "status_dim")
         };
         p.usb_button = if rule { tr("Remove") } else { tr("Set up") };
         p.usb_enabled = true;
-        p.all_shown = rule && cameras;
+        // After a run that only got halfway the row stays, with what went wrong
+        p.all_shown = rule && cameras || p.all.kind == "status_err" && (rule || cameras);
         p.all_enabled = true;
     }
 
@@ -685,6 +692,7 @@ impl SetupPlugin {
     pub fn on_usb_result(&mut self, host: &mut dyn Host, ok: bool, msg: &str, command: &str) {
         self.panel.usb_command = command.into();
         if ok {
+            self.panel.usb_removed = self.panel.usb_rule;
             self.usb_check(host);
         } else {
             self.panel.usb_enabled = true;
@@ -703,12 +711,12 @@ impl SetupPlugin {
         self.panel.all_enabled = true;
         if ok {
             self.panel.all = Line::new("", "status_dim");
-            // Both are gone: what the camera line says follows from a fresh look
-            self.v4l_check(host);
-            self.usb_check(host);
+            self.panel.usb_removed = self.panel.usb_rule;
         } else {
             self.panel.all = Line::new(tr("Failed - {message}").field("message", msg), if msg == CANCELLED { "status_dim" } else { "status_err" });
         }
+        // One part may have gone even so: what's there now follows from a fresh look
+        self.v4l_check(host);
     }
 
     /// _v4l_check's answer, and _refresh_persist_status's with it.

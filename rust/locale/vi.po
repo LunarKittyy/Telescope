@@ -4428,6 +4428,9 @@ msgstr "Đã gỡ bỏ {paths}"
 msgid "Removed {path}"
 msgstr ""
 
+msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
+msgstr ""
+
 msgid "Removing…"
 msgstr "Đang gỡ bỏ…"
 
@@ -6301,7 +6304,15 @@ msgstr "Ứng dụng Telescope trên {phone} cũ hơn bản này. Hãy cập nh�
 msgid "The USB link is already set up"
 msgstr ""
 
+#, python-brace-format
+msgid "The USB link wasn't set up: {message}"
+msgstr ""
+
 msgid "The USB rule is not installed"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB rule wasn't removed: {message}"
 msgstr ""
 
 msgid "The Windows part that provides the virtual camera"
@@ -6382,6 +6393,10 @@ msgid "The camera's mode doesn't allow that setting."
 msgstr "Chế độ của camera không cho phép cài đặt đó."
 
 msgid "The camera's photo settings could not be restored. Check its ISO and shutter speed."
+msgstr ""
+
+#, python-brace-format
+msgid "The cameras weren't removed: {message}"
 msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language

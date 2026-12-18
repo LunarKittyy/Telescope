@@ -1192,3 +1192,32 @@ fn loading_the_cameras_refreshes_the_usb_row_since_it_sets_up_the_rule_too() {
     assert_eq!(r.plugin.panel.usb_button, "Remove");
     assert!(r.plugin.panel.all_shown);
 }
+
+#[test]
+fn a_remove_all_that_got_halfway_shows_what_is_left_and_why() {
+    let mut r = Rig::linux();
+    *r.outputs.status.lock().unwrap() = pieces(true, true);
+    r.ui("virtual-camera", "check-clicked", vec![]);
+    // The rule went, the cameras were busy
+    *r.outputs.status.lock().unwrap() = pieces(true, false);
+    *r.outputs.answer.lock().unwrap() = Some(SetupResult { ok: false, message: "busy".into(), command: None });
+    r.ui("virtual-camera", "all-clicked", vec![]);
+    assert!(!r.plugin.panel.usb_rule, "the USB row follows a fresh look");
+    assert_eq!(r.plugin.panel.v4l.kind, "status_ok", "and so does the camera line");
+    let props = r.plugin.camera_props();
+    assert_eq!((&props["all-shown"], &props["all-text"]), (&json!(true), &json!("Failed - busy")));
+}
+
+#[test]
+fn removing_the_rule_says_a_plugged_in_phone_keeps_access() {
+    let mut r = Rig::linux();
+    *r.outputs.status.lock().unwrap() = pieces(false, true);
+    r.ui("virtual-camera", "check-clicked", vec![]);
+    *r.outputs.status.lock().unwrap() = pieces(false, false);
+    r.ui("virtual-camera", "usb-clicked", vec![]);
+    assert!(r.plugin.panel.usb.text.contains("until it's unplugged"), "{:?}", r.plugin.panel.usb);
+    // Set up again and the note is gone
+    *r.outputs.status.lock().unwrap() = pieces(false, true);
+    r.ui("virtual-camera", "usb-clicked", vec![]);
+    assert_eq!(r.plugin.panel.usb.kind, "status_ok");
+}
