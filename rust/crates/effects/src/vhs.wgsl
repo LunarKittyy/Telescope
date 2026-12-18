@@ -26,21 +26,20 @@ fn noise_between(k: u32, lo: i32, hi: i32) -> i32 {
     return lo + i32(noise_word(k) % u32(hi - lo + 1));
 }
 
-// Where the mirrored edge (cv2's reflect 101) puts i on a row of n
+// Some cards give a negative i32 remainder the wrong value, so these add whole periods first and take the remainder of a positive number
+
+// Where the mirrored edge (cv2's reflect 101) puts i on a row of n, for i less than 16 rows away
 fn reflect(i: i32, n: i32) -> i32 {
     if n <= 1 { return 0; }
     let period = 2 * (n - 1);
-    var m = i % period;
-    if m < 0 { m += period; }
-    if m >= n { m = period - m; }
+    let m = i32(u32(i + 16 * period) % u32(period));
+    if m >= n { return period - m; }
     return m;
 }
 
-// i on a row of n that wraps round (np.roll)
+// i on a row of n that wraps round (np.roll), for i less than 16 rows away
 fn wrap(i: i32, n: i32) -> i32 {
-    var m = i % n;
-    if m < 0 { m += n; }
-    return m;
+    return i32(u32(i + 16 * n) % u32(n));
 }
 
 // The colour of one pixel of the shrunk picture: the pixels in its box, each counted by how much of it the box covers
