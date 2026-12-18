@@ -22,7 +22,7 @@ groups = []
 | **Effects and add-ons** | Auto framing, background blur, chroma key, desk mode, fun effects and more, plus plugins other people made | Overlays and lower-thirds | Pinch zoom and mirroring | Background blur and replace, portrait mode, scenes and AR effects |
 | **Computer** | Windows, Linux | Windows 10+, Linux, Mac through the OBS plugin | Windows 7+, macOS 12.3+, Ubuntu 24.04+ | Windows 10+, macOS 12.3+ |
 | **Phone** | Android 8+, or any phone with an up-to-date browser | Android, iPhone (iOS 15+) | Android, iPhone (iOS 15+) | Android 9+, iPhone (iOS 15.6+) |
-| **Source code** | Public, [AGPL-3.0](https://github.com/LunarKittyy/Telescope/blob/master/LICENSE) | None I could find | None I could find | None I could find |
+| **Source code** | Public, [AGPL-3.0](https://github.com/LunarKittyy/Telescope/blob/master/LICENSE) | Computer apps and OBS plugin public (GPL-2.0). None I could find for the phone app | None I could find | None I could find |
 
 ## Where Telescope is different {#different}
 
@@ -45,6 +45,6 @@ Something here out of date or wrong? [Open an issue](https://github.com/LunarKit
 
 Checked on 19 December 2026 against each app's own pages. Prices and tiers change. Their sites have the final word.
 
-- DroidCam: [droidcam.app](https://droidcam.app/), [Google Play listing](https://play.google.com/store/apps/details?id=com.dev47apps.obsdroidcam), [App Store listing](https://apps.apple.com/us/app/droidcam-webcam-obs-camera/id1510258102)
+- DroidCam: [droidcam.app](https://droidcam.app/), [Google Play listing](https://play.google.com/store/apps/details?id=com.dev47apps.obsdroidcam), [App Store listing](https://apps.apple.com/us/app/droidcam-webcam-obs-camera/id1510258102), [source code](https://github.com/dev47apps)
 - Iriun: [iriun.com](https://iriun.com/), [Google Play listing](https://play.google.com/store/apps/details?id=com.jacksoftw.webcam), [App Store listing](https://apps.apple.com/us/app/iriun-webcam-for-pc-and-mac/id1439303579)
 - Camo: [camo.com/pricing](https://camo.com/pricing), [camo.com/studio](https://camo.com/studio), [Google Play listing](https://play.google.com/store/apps/details?id=com.reincubate.camo), [App Store listing](https://apps.apple.com/us/app/camo-camera/id1514199064)

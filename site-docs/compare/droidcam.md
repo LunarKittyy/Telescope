@@ -32,7 +32,7 @@ checked = "cf78e81a2"
 - Free full resolution without a watermark, plus free manual exposure, focus and white balance
 - [Colour grading](@/guides/colour-grading.md), [background blur](@/guides/background.md), a green screen key and other effects on the computer
 - Up to [four cameras](@/guides/several-cameras.md), which can also be webcams, capture cards or older DSLRs
-- Public source code under the AGPL-3.0
+- Public source code for the phone app as well as the computer app (AGPL-3.0). DroidCam publishes its computer apps and OBS plugin
 
 ## Switching over {#switch}
 
@@ -44,5 +44,6 @@ Checked on 19 December 2026 against DroidCam's own pages. Prices and tiers chang
 
 - [droidcam.app](https://droidcam.app/), its [Linux](https://droidcam.app/linux/), [Windows](https://droidcam.app/windows/) and [OBS](https://droidcam.app/obs/) pages
 - [Google Play listing](https://play.google.com/store/apps/details?id=com.dev47apps.obsdroidcam) and [App Store listing](https://apps.apple.com/us/app/droidcam-webcam-obs-camera/id1510258102)
+- [Dev47Apps on GitHub](https://github.com/dev47apps)
 
 Something out of date or wrong? [Open an issue](https://github.com/LunarKittyy/Telescope/issues) and I'll fix it.
