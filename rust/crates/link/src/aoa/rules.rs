@@ -1,11 +1,17 @@
 //! Whether a udev rule lets this user open a phone in accessory mode. Asked before switching one: a phone switched by a program
 //! that can't open it afterwards stays that way until it's unplugged, out of adb's reach too.
 
+use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::io::Read;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 const RULE_DIRS: [&str; 4] = ["/etc/udev/rules.d", "/run/udev/rules.d", "/usr/local/lib/udev/rules.d", "/usr/lib/udev/rules.d"];
+
+/// How long logind gets to answer.
+const ASK_WAIT: Duration = Duration::from_secs(2);
 
 /// Who a rule line lets open the accessory.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,16 +39,33 @@ fn own_uid() -> u32 {
 
 /// The user of the seat's active session, asked of logind. None without one, where uaccess hands out nothing.
 fn seat_user() -> Option<u32> {
-    let ask = |args: &[&str]| {
-        let out = Command::new("loginctl").args(args).arg("--value").output().ok().filter(|o| o.status.success())?;
-        Some(String::from_utf8_lossy(&out.stdout).trim().to_string()).filter(|s| !s.is_empty())
-    };
+    let ask = |args: &[&str]| answer_within(Command::new("loginctl").args(args).arg("--value"), ASK_WAIT);
     let session = ask(&["show-seat", "seat0", "--property=ActiveSession"])?;
     ask(&["show-session", &session, "--property=User"])?.parse().ok()
 }
 
+/// What a command says, or None when it fails or hasn't finished in time. For answers of a line or so.
+fn answer_within(command: &mut Command, wait: Duration) -> Option<String> {
+    let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    let until = Instant::now() + wait;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if Instant::now() < until => std::thread::sleep(Duration::from_millis(5)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    };
+    let mut said = String::new();
+    child.stdout.take()?.read_to_string(&mut said).ok()?;
+    Some(said.trim().to_string()).filter(|s| status.success() && !s.is_empty())
+}
+
 fn allowed(dirs: &[&Path], uid: u32, seat: impl Fn() -> Option<u32>) -> bool {
-    let grants: Vec<Grant> = dirs.iter().flat_map(|dir| dir_grants(dir)).collect();
+    let grants = grants_in(dirs);
     grants.contains(&Grant::Anyone) || grants.contains(&Grant::AtTheSeat) && seat() == Some(uid)
 }
 
@@ -59,15 +82,21 @@ fn stamp_of(dirs: &[&Path], seat: Option<u32>) -> u64 {
     hash.finish()
 }
 
-fn dir_grants(dir: &Path) -> Vec<Grant> {
-    let mut grants = Vec::new();
-    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if let Some(text) = name.ends_with(".rules").then(|| std::fs::read_to_string(entry.path()).ok()).flatten() {
-            grants.extend(text.lines().filter_map(|line| line_grant(&name, line)));
+/// What udev reads: of files with one name only the one in the first folder that has it, so a link to /dev/null there turns
+/// the others off.
+fn grants_in(dirs: &[&Path]) -> Vec<Grant> {
+    let mut files = BTreeMap::new();
+    for dir in dirs {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.ends_with(".rules") {
+                files.entry(name).or_insert_with(|| entry.path());
+            }
         }
     }
-    grants
+    files.iter().filter_map(|(name, path)| std::fs::read_to_string(path).ok().map(|text| (name, text)))
+        .flat_map(|(name, text)| text.lines().filter_map(|line| line_grant(name, line)).collect::<Vec<_>>())
+        .collect()
 }
 
 /// What one rule line gives by itself for both accessory ids. A line with a condition that may not hold for the phone (a serial,
@@ -191,5 +220,27 @@ mod tests {
         assert_ne!(before, stamp_of(&dirs, Some(1000)));
         assert!(allowed(&dirs, 1000, || None));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_rule_masked_in_a_folder_that_comes_first_gives_nothing() {
+        let dir = std::env::temp_dir().join(format!("telescope-masked-{}", std::process::id()));
+        let (etc, lib) = (dir.join("etc"), dir.join("lib"));
+        std::fs::create_dir_all(&etc).unwrap();
+        std::fs::create_dir_all(&lib).unwrap();
+        let dirs = [etc.as_path(), lib.as_path()];
+        std::fs::write(lib.join("51-open.rules"), r#"ATTR{idVendor}=="18d1", MODE="0666""#).unwrap();
+        assert!(allowed(&dirs, 1000, || None));
+        std::os::unix::fs::symlink("/dev/null", etc.join("51-open.rules")).unwrap();
+        assert!(!allowed(&dirs, 1000, || None));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_command_that_doesnt_answer_in_time_is_given_up_on() {
+        assert_eq!(answer_within(Command::new("echo").arg("hi"), Duration::from_secs(5)), Some("hi".into()));
+        let before = Instant::now();
+        assert_eq!(answer_within(Command::new("sleep").arg("20"), Duration::from_millis(200)), None);
+        assert!(before.elapsed() < Duration::from_secs(5));
     }
 }

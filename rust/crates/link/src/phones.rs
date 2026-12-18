@@ -336,16 +336,35 @@ impl UsbTunnels {
 
     /// Like acquire, and whether the forward was one that only lingered (so an adb restart may have dropped it).
     pub fn acquire_noting(&self, serial: &str, remote_port: u16) -> Option<(u16, bool)> {
+        self.open(serial, remote_port, true)
+    }
+
+    /// acquire for the window's thread: None at once, rather than waiting out a phone that is switching USB modes or another
+    /// forward being opened.
+    pub fn acquire_now(&self, serial: &str, remote_port: u16) -> Option<u16> {
+        self.open(serial, remote_port, false).map(|(local, _)| local)
+    }
+
+    fn open(&self, serial: &str, remote_port: u16, patient: bool) -> Option<(u16, bool)> {
         loop {
             {
-                let state = self.table.lock();
-                let mut state = self.table.wait_while(state, SWITCH_PATIENCE, |s| s.switching.contains(serial));
+                let mut state = self.table.lock();
+                if patient {
+                    state = self.table.wait_while(state, SWITCH_PATIENCE, |s| s.switching.contains(serial));
+                }
                 if let Some(found) = state.join(serial, remote_port) {
                     return Some(found);
                 }
+                if !patient && state.switching.contains(serial) {
+                    return None;
+                }
             }
             // adb can take seconds: the table stays free meanwhile so a release on the window's thread never waits for it
-            let _opening = self.opening.lock().unwrap_or_else(|e| e.into_inner());
+            let _opening = if patient {
+                self.opening.lock().unwrap_or_else(|e| e.into_inner())
+            } else {
+                self.opening.try_lock().ok()?
+            };
             let lost = {
                 let mut state = self.table.lock();
                 if state.switching.contains(serial) {

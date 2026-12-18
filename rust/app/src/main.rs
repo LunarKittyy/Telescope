@@ -748,6 +748,8 @@ fn main() {
         },
     };
     close_splash(&splash);
+    // With the window gone a new launch mustn't be answered as if this copy could still show it
+    telescope_system::single_instance::leaving();
     let tidying = TIDYING.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(tidying) = tidying {
         let _ = tidying.join();

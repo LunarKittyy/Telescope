@@ -164,7 +164,11 @@ impl Shared {
 
     pub fn prepare_route(&self, pid: &str, route: &RouteSpec) -> Option<String> {
         let format = self.format();
-        let pinned = self.pin(route);
+        // On the window's thread: a forward that isn't there to be had at once isn't waited for
+        let pinned = match route {
+            RouteSpec::Usb { serial } => self.tunnels.acquire_now(serial, STREAM_PORT).map(|_| serial.clone()),
+            _ => None,
+        };
         let url = self.conn().prepare_stream_route(route, pid, format);
         self.unpin(pinned);
         url
@@ -533,5 +537,19 @@ mod tests {
         assert_eq!(problems(&host), vec![StartProblem::Unreachable { source_id: "id-a".into(), resolution: res }]);
         shared.show_problem(Some("gone"), &Resolution::new(PhoneStatus::Unreachable));
         assert!(problems(&host).is_empty());
+    }
+
+    #[test]
+    fn a_hand_over_on_the_windows_thread_doesnt_wait_for_a_switching_phone() {
+        let tunnels = Arc::new(crate::phones::UsbTunnels::new(|_, _| Some(41000), |_, _| {}));
+        let gate = tunnels.gate();
+        let (shared, _host) = with_phone(tunnels);
+        shared.start_route(None, H264, &|_, _| ready(wifi())).unwrap();
+        let claim = gate.claim("serial-1", std::time::Duration::ZERO).expect("free");
+        let before = Instant::now();
+        assert_eq!(shared.prepare_route("id-a", &usb()), None);
+        assert!(before.elapsed() < std::time::Duration::from_secs(5), "waited {:?}", before.elapsed());
+        drop(claim);
+        assert!(shared.prepare_route("id-a", &usb()).is_some());
     }
 }

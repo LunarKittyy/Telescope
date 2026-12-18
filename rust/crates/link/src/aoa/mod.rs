@@ -30,6 +30,9 @@ const QUIET_ATTEMPTS: u32 = 3;
 /// Short-lived links in a row before the next one is made to wait, twice as long each time after that.
 const SHORT_LINKS: u32 = 3;
 
+/// Cooldowns after which the limit on tries lapses (8 minutes); also the longest the back-off gets.
+const LAPSE: u32 = 16;
+
 /// Every wait here, so tests can shorten them.
 #[derive(Clone, Copy)]
 struct Waits {
@@ -162,6 +165,8 @@ struct Phone {
     not_before: Option<Instant>,
     /// What this user could open when the phone last refused it.
     denied: Option<u64>,
+    /// Asked to switch by this run, so it may be an accessory because of it.
+    switched: bool,
     /// Loopback ports the link handed out.
     ports: Vec<u16>,
 }
@@ -169,7 +174,8 @@ struct Phone {
 impl Phone {
     fn new() -> Phone {
         Phone { state: State::Idle, attempts: 0, failed_at: None, seat: None, generation: 0, up_since: Instant::now(), known: false,
-                ended: false, short: 0, not_before: None, denied: None, ports: Vec::new() }
+                ended: false, short: 0, not_before: None, denied: None, switched: false,
+                ports: Vec::new() }
     }
 
     fn up(&self) -> Option<&Arc<Link>> {
@@ -278,14 +284,12 @@ impl Accessories {
         }
         // A link that died is taken down before anything can take its place
         retire(shared, serial, None);
-        {
-            let mut refused = shared.refused.lock().unwrap();
-            if let Some(then) = *refused {
-                if shared.bus.access_stamp() == then {
-                    return;
-                }
-                *refused = None;
+        let refused = *shared.refused.lock().unwrap();
+        if let Some(then) = refused {
+            if shared.bus.access_stamp() == then {
+                return;
             }
+            *shared.refused.lock().unwrap() = None;
         }
         // What this user may open is asked with the phones unlocked: it can take a while, and the window's thread wants that lock
         let denied = shared.phones.lock().unwrap().get(serial).and_then(|p| p.denied);
@@ -293,7 +297,8 @@ impl Accessories {
         let (ended, usual) = {
             let mut phones = shared.phones.lock().unwrap();
             let phone = phones.entry(serial.to_string()).or_insert_with(Phone::new);
-            if matches!(phone.state, State::Linking) || phone.up().is_some() {
+            // A link still in the state is retire's to take down, also one that has died since it looked
+            if matches!(phone.state, State::Linking | State::Up(..)) {
                 return;
             }
             // Gone from the bus, or a different seat than the last time: plugged in again
@@ -313,6 +318,12 @@ impl Accessories {
             phone.seat = Some(seat);
             if changed {
                 (phone.attempts, phone.failed_at, phone.denied) = (0, None, None);
+            }
+            // The limit lapses for a phone that's still an accessory or has linked before. One that never has may have said no to
+            // the prompt, and asking again is left to a replug.
+            if phone.attempts >= QUIET_ATTEMPTS && (!usual || phone.known) && phone.denied.is_none()
+                && phone.failed_at.is_some_and(|at| at.elapsed() >= shared.waits.cooldown * LAPSE) {
+                phone.attempts = QUIET_ATTEMPTS - 1;
             }
             if phone.attempts >= QUIET_ATTEMPTS || phone.failed_at.is_some_and(|at| at.elapsed() < shared.waits.cooldown)
                 || phone.not_before.is_some_and(|at| Instant::now() < at) {
@@ -395,21 +406,28 @@ impl Accessories {
     pub fn shutdown(&self, deadline: Instant) {
         let shared = &self.shared;
         shared.quitting.store(true, Ordering::SeqCst);
-        let linked: Vec<(String, Arc<Link>)> = {
+        // The linked phones, and those of ours whose link has dropped and left them an accessory. A switch under way is its
+        // own thread's to undo.
+        let ours: Vec<(String, Option<Arc<Link>>)> = {
             let mut phones = shared.phones.lock().unwrap();
-            let mut linked = Vec::new();
+            let mut ours = Vec::new();
             for (serial, phone) in phones.iter_mut() {
-                if matches!(phone.state, State::Up(..)) {
-                    if let State::Up(_, link) = std::mem::replace(&mut phone.state, State::Idle) {
-                        linked.push((serial.clone(), link));
-                    }
+                match std::mem::replace(&mut phone.state, State::Idle) {
+                    State::Up(_, link) => ours.push((serial.clone(), Some(link))),
+                    State::Linking => phone.state = State::Linking,
+                    _ if phone.known || phone.switched => ours.push((serial.clone(), None)),
+                    _ => {}
                 }
             }
-            linked
+            ours
         };
         // Outside the lock: ending a link calls back into the state
-        for (serial, link) in linked {
-            link.close();
+        for (serial, link) in ours {
+            match link {
+                Some(link) => link.close(),
+                None if !matches!(shared.bus.place(&serial), Place::Accessory(_)) => continue,
+                None => {}
+            }
             let work = Work::new(shared);
             let _ = std::thread::Builder::new().name("aoa-quit".into()).spawn(move || {
                 let _ = work.0.bus.reset(&serial);
@@ -596,6 +614,9 @@ fn link_switched(shared: &Arc<Shared>, serial: &str, generation: u64, claim: &mu
         sent = !quitting();
         sent
     });
+    if let Some(phone) = shared.phones.lock().unwrap().get_mut(serial).filter(|_| sent) {
+        phone.switched = true;
+    }
     if let Err(e) = asked {
         if !sent {
             return Err(e);
@@ -665,7 +686,7 @@ fn retire(shared: &Shared, serial: &str, generation: Option<u64>) {
         // One that keeps dying waits longer each time, however long each link just about lasted
         phone.short = if lived >= shared.waits.stable { 0 } else { phone.short + 1 };
         phone.not_before = (phone.short >= SHORT_LINKS)
-            .then(|| Instant::now() + shared.waits.cooldown * (1 << (phone.short - SHORT_LINKS).min(4)));
+            .then(|| Instant::now() + shared.waits.cooldown * (1 << (phone.short - SHORT_LINKS).min(4)).min(LAPSE));
         let ports = std::mem::take(&mut phone.ports);
         // Marked under this lock: whoever sees the new state finds the old forwards dead already
         if let Some(gate) = shared.gate.get() {
@@ -708,6 +729,9 @@ mod tests {
         /// The request reaches the phone and the transfer still ends in an error.
         start_errors: AtomicBool,
         access: AtomicU32,
+        reset_fails: AtomicBool,
+        /// Run once, from inside the next access_stamp.
+        on_stamp: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     }
 
     impl FakePhone {
@@ -717,7 +741,7 @@ mod tests {
                 attaches: AtomicBool::new(true), switches: AtomicU32::new(0), resets: AtomicU32::new(0), silent: Mutex::default(),
                 no_rule: AtomicBool::new(false), open_denied: AtomicBool::new(false), switch_takes: AtomicU32::new(0),
                 reset_hangs: AtomicBool::new(false), appears_after: AtomicU32::new(0), start_errors: AtomicBool::new(false),
-                access: AtomicU32::new(0),
+                access: AtomicU32::new(0), reset_fails: AtomicBool::new(false), on_stamp: Mutex::default(),
             })
         }
 
@@ -749,6 +773,10 @@ mod tests {
             !self.0.no_rule.load(Ordering::SeqCst)
         }
         fn access_stamp(&self) -> u64 {
+            let hook = self.0.on_stamp.lock().unwrap().take();
+            if let Some(hook) = hook {
+                hook();
+            }
             self.0.access.load(Ordering::SeqCst).into()
         }
         fn switch(&self, _serial: &str, go: &mut dyn FnMut() -> bool) -> Result<(), Fail> {
@@ -789,6 +817,9 @@ mod tests {
         fn reset(&self, _serial: &str) -> Result<(), Fail> {
             if self.0.reset_hangs.load(Ordering::SeqCst) {
                 std::thread::sleep(Duration::from_secs(30));
+            }
+            if self.0.reset_fails.load(Ordering::SeqCst) {
+                return Err(Fail::Other("reset: it didn't".into()));
             }
             self.0.resets.fetch_add(1, Ordering::SeqCst);
             *self.0.place.lock().unwrap() = "normal";
@@ -1283,5 +1314,68 @@ mod tests {
         settle();
         assert!(!aoa.linked("s"));
         assert_eq!(phone.switches.load(Ordering::SeqCst), tried, "backing off");
+    }
+
+    #[test]
+    fn a_link_dying_while_an_offer_looks_is_not_overwritten() {
+        let (aoa, phone) = rig("normal", true);
+        let aoa = Arc::new(aoa);
+        let cable = aoa.clone();
+        let tunnels = crate::phones::UsbTunnels::new(move |serial, remote| cable.forward(serial, remote).or(Some(39000)), |_, _| {});
+        aoa.set_gate(tunnels.gate());
+        aoa.offer("s");
+        wait_for("linked", || aoa.linked("s"));
+        tunnels.acquire("s", 8080).unwrap();
+        // Dies after the offer has looked for a dead link and before it looks at the state
+        *aoa.shared.refused.lock().unwrap() = Some(99);
+        let link = current_link(&aoa);
+        *phone.on_stamp.lock().unwrap() = Some(Box::new(move || link.die_unheard()));
+        aoa.offer("s");
+        aoa.offer("s");
+        assert_eq!(tunnels.held_port("s", 8080), None, "a forward through a dead link isn't one");
+    }
+
+    #[test]
+    fn the_access_stamp_is_asked_with_no_lock_held() {
+        let (aoa, phone) = rig("normal", true);
+        let aoa = Arc::new(aoa);
+        *aoa.shared.refused.lock().unwrap() = Some(0);
+        let (cable, free) = (aoa.clone(), Arc::new(AtomicBool::new(false)));
+        let seen = free.clone();
+        *phone.on_stamp.lock().unwrap() = Some(Box::new(move || {
+            seen.store(cable.shared.refused.try_lock().is_ok() && cable.shared.phones.try_lock().is_ok(), Ordering::SeqCst);
+        }));
+        aoa.offer("s");
+        assert!(free.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn quitting_sends_back_a_phone_whose_link_has_dropped() {
+        let (aoa, phone) = rig("normal", true);
+        aoa.offer("s");
+        wait_for("linked", || aoa.linked("s"));
+        phone.kill_app();
+        wait_for("noticed", || !aoa.linked("s"));
+        aoa.shutdown(Instant::now() + Duration::from_secs(2));
+        assert_eq!((phone.at(), phone.resets.load(Ordering::SeqCst)), ("normal", 1));
+    }
+
+    #[test]
+    fn the_limit_on_tries_lapses_for_a_phone_that_is_still_an_accessory() {
+        let (aoa, phone) = rig("accessory", false);
+        let aoa = aoa.waits(|w| w.cooldown = Duration::from_millis(100));
+        phone.reset_fails.store(true, Ordering::SeqCst);
+        for _ in 0..QUIET_ATTEMPTS {
+            aoa.offer("s");
+            std::thread::sleep(Duration::from_millis(600));
+        }
+        // The app is opened
+        phone.app_attached.store(true, Ordering::SeqCst);
+        aoa.offer("s");
+        settle();
+        assert!(!aoa.linked("s"), "not yet");
+        std::thread::sleep(Duration::from_millis(1100));
+        aoa.offer("s");
+        wait_for("linked", || aoa.linked("s"));
     }
 }

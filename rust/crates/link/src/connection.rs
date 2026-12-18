@@ -44,12 +44,20 @@ const STOP_SETTLE_S: f64 = 3.0;
 /// The adb forwards streams hold; UsbTunnels for real.
 pub trait Tunnels: Send + Sync {
     fn acquire(&self, serial: &str, remote_port: u16) -> Option<u16>;
+    /// acquire for the window's thread, which mustn't wait on the phone.
+    fn acquire_now(&self, serial: &str, remote_port: u16) -> Option<u16> {
+        self.acquire(serial, remote_port)
+    }
     fn release(&self, serial: &str, remote_port: u16);
 }
 
 impl Tunnels for UsbTunnels {
     fn acquire(&self, serial: &str, remote_port: u16) -> Option<u16> {
         UsbTunnels::acquire(self, serial, remote_port)
+    }
+
+    fn acquire_now(&self, serial: &str, remote_port: u16) -> Option<u16> {
+        UsbTunnels::acquire_now(self, serial, remote_port)
     }
 
     fn release(&self, serial: &str, remote_port: u16) {
@@ -498,11 +506,12 @@ impl Connection {
         path.to_string()
     }
 
-    fn url_on(&self, route: &RouteSpec, path: &str, pid: Option<&str>, format: StreamFormat) -> Option<(String, Option<String>)> {
+    fn url_on(&self, route: &RouteSpec, path: &str, pid: Option<&str>, format: StreamFormat, now: bool)
+              -> Option<(String, Option<String>)> {
         match route {
             RouteSpec::Usb { serial } => {
                 // Always a fresh forward: adb drops them when the cable goes, even if it comes back
-                let local = self.tunnels.acquire(serial, STREAM_PORT)?;
+                let local = if now { self.tunnels.acquire_now(serial, STREAM_PORT) } else { self.tunnels.acquire(serial, STREAM_PORT) }?;
                 Some((format!("https://127.0.0.1:{local}{path}"), Some(serial.clone())))
             }
             RouteSpec::Network { address } => Some((format!("https://{address}:{STREAM_PORT}{}", self.path_for(route, path, pid, format)), None)),
@@ -517,7 +526,7 @@ impl Connection {
         let path = if pid == self.selected_id { Connection::video_path(format).to_string() }
                    else { self.paths.get(&key(pid.as_deref())).cloned().unwrap_or_else(|| Connection::video_path(format).to_string()) };
         self.release_stream(pid.as_deref(), true);
-        let (url, forward) = self.url_on(route, &path, pid.as_deref(), format)?;
+        let (url, forward) = self.url_on(route, &path, pid.as_deref(), format, false)?;
         let k = key(pid.as_deref());
         self.holds.insert(k.clone(), (Some(route.clone()), forward));
         self.paths.insert(k, path);
@@ -559,7 +568,8 @@ impl Connection {
             return None; // already there
         }
         let path = self.paths.get(pid).cloned().unwrap_or_else(|| Connection::video_path(format).to_string());
-        let (url, forward) = self.url_on(route, &path, Some(pid), format)?;
+        // Asked on the window's thread
+        let (url, forward) = self.url_on(route, &path, Some(pid), format, true)?;
         self.prepared.insert(pid.to_string(), (route.clone(), forward, path));
         Some(url)
     }

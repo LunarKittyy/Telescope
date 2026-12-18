@@ -126,7 +126,14 @@ impl Link {
         let listener = TcpListener::bind(("127.0.0.1", 0))?;
         let port = listener.local_addr()?.port();
         let stop = Arc::new(AtomicBool::new(false));
-        self.inner.listeners.lock().unwrap().push(Listener { port, stop: stop.clone() });
+        {
+            let mut listeners = self.inner.listeners.lock().unwrap();
+            // Under the lock die() drains them with: added later, its accept thread would hold the pipes for good
+            if self.inner.is_dead() {
+                return Err(io::Error::new(io::ErrorKind::NotConnected, "the link is gone"));
+            }
+            listeners.push(Listener { port, stop: stop.clone() });
+        }
         let inner = self.inner.clone();
         std::thread::Builder::new().name("aoa-accept".into()).spawn(move || {
             for socket in listener.incoming() {
@@ -307,7 +314,14 @@ impl Inner {
             id
         };
         let (to_socket, from_link) = sync_channel::<Vec<u8>>(BACKLOG);
-        self.streams.lock().unwrap().insert(id, Stream { to_socket, socket });
+        {
+            let mut streams = self.streams.lock().unwrap();
+            // As for the listeners in forward()
+            if self.is_dead() {
+                return;
+            }
+            streams.insert(id, Stream { to_socket, socket });
+        }
         std::thread::Builder::new().name("aoa-conn-out".into()).spawn(move || {
             for chunk in from_link {
                 if writer.write_all(&chunk).is_err() {
@@ -562,5 +576,22 @@ pub mod tests {
         assert!(!link.unforward(port));
         std::thread::sleep(Duration::from_millis(100));
         assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+    }
+
+    #[test]
+    fn a_forward_asked_for_as_the_link_dies_is_refused() {
+        let (sink, source, _phone) = fake_phone();
+        let link = Link::new(sink, source, Timing::default(), || {});
+        assert!(link.handshake(Duration::from_secs(2), || false));
+        std::thread::scope(|scope| {
+            let mut listeners = link.inner.listeners.lock().unwrap();
+            let asked = scope.spawn(|| link.forward(8080));
+            std::thread::sleep(Duration::from_millis(100));
+            // die() between forward()'s first look and its listener
+            link.inner.dead.store(true, Ordering::SeqCst);
+            listeners.clear();
+            drop(listeners);
+            assert!(asked.join().unwrap().is_err());
+        });
     }
 }
