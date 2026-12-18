@@ -40,6 +40,20 @@ The tests want `node` on the path, as the page of the Browser camera is checked 
 
 Linux still needs the [virtual camera setup](../setup.md) for a real stream. Plugins are Lua, see [Writing a plugin](writing-plugins.md).
 
+### macOS
+
+macOS is a very early alpha, work in progress and untested on real hardware. There is no download. There is no virtual camera either ([what that would take](macos-virtual-camera.md)): the picture only shows in the window. There's no virtual microphone, tray icon or global shortcuts either. To build it, install FFmpeg 8 and the fonts from Homebrew:
+
+```bash
+brew install ffmpeg@8 pkgconf
+brew install --cask font-inter font-noto-sans font-noto-sans-arabic
+export PKG_CONFIG_PATH="$(brew --prefix ffmpeg@8)/lib/pkgconfig"
+cd rust
+cargo run -p telescope-app
+```
+
+USB needs `adb` on the path (`brew install android-platform-tools`). `rust/tools/check_macos.sh` type-checks the workspace for macOS from Linux, with no Mac needed. It only type-checks. The `rust-macos.yml` workflow builds, starts and tests the app on GitHub's Apple Silicon runner.
+
 ## The Windows 11 camera
 
 The camera Telescope installs on Windows 11 is a small C++ DLL in `rust/windows/virtualcamera/` (how it works is in [Architecture](architecture.md#the-windows-11-camera)). Builds need Visual Studio 2022 or its Build Tools with the C++ workload, a Windows 11 SDK and CMake (the C++ workload ships one). The DLL has the camera's wait screen built in. Because the app draws it itself, `rust/tools/build_windows.ps1` first runs `telescope-rs camera-wait-screen` and hands the file to CMake. To build the DLL alone from `rust/` in a Developer PowerShell:

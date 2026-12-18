@@ -192,11 +192,37 @@ fn locked_size_on(reg: &dyn wincam::Registry, slot: u32, open: impl FnOnce() -> 
 }
 
 #[cfg(not(any(target_os = "linux", windows)))]
-fn open_slot(_cams: &VirtualCameras, _slot: u32, _w: u32, _h: u32, _fps: u32) -> Result<Box<dyn VideoOutput>, String> {
-    Err("Virtual cameras on this system aren't in this build".into())
+fn open_slot(_cams: &VirtualCameras, _slot: u32, width: u32, height: u32, _fps: u32) -> Result<Box<dyn VideoOutput>, String> {
+    Ok(Box::new(PreviewOnly { size: (width, height) }))
+}
+
+/// Stands in where there is no virtual camera: frames go nowhere, which keeps a stream running for the preview and the effects.
+#[cfg(not(any(target_os = "linux", windows)))]
+struct PreviewOnly {
+    size: (u32, u32),
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+impl VideoOutput for PreviewOnly {
+    fn send(&mut self, _frame: &Frame) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn size(&self) -> (u32, u32) {
+        self.size
+    }
+
+    /// The footer's "Streaming ... to ...".
+    fn device(&self) -> String {
+        telescope_core::i18n::tr("the preview only")
+    }
 }
 
 impl Outputs for VirtualCameras {
+    fn available(&self) -> bool {
+        cfg!(any(target_os = "linux", windows))
+    }
+
     fn slots(&self) -> Vec<Slot> {
         (0..MAX_SLOTS).filter_map(|slot| {
             #[cfg(target_os = "linux")]
@@ -577,6 +603,16 @@ mod tests {
         assert_eq!(opened_number(FakeRegistry::uc(&[(0, "Telescope"), (4, "Telescope #3")]), 2), Ok((4, "Telescope #3".to_string())));
         let Err(why) = opened_number(FakeRegistry::uc(&[(0, "Telescope")]), 2) else { panic!("a slot with no registration opened") };
         assert_eq!(why, "Telescope #3 isn't set up", "only the main camera takes any older one");
+    }
+
+    #[cfg(not(any(target_os = "linux", windows)))]
+    #[test]
+    fn without_virtual_cameras_a_stream_still_has_somewhere_to_go() {
+        let cameras = VirtualCameras::default();
+        assert!(!cameras.available() && cameras.slots().is_empty());
+        let mut out = cameras.open(0, 640, 480, 30).expect("a stand-in");
+        assert_eq!(out.size(), (640, 480));
+        assert_eq!(out.send(&Frame::new(640, 480, PixelFormat::I420, vec![0; 640 * 480 * 3 / 2])), Ok(()));
     }
 
     #[cfg(target_os = "linux")]

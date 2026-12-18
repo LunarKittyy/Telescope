@@ -37,7 +37,8 @@ pub fn builtins(services: Option<&Services>, bus: &BusSender) -> Vec<Box<dyn Plu
     });
     vec![
         Box::new(camera_control::CameraControl::default()),
-        Box::new(onboarding::Onboarding::new(vcam, Some(bus.clone())).with_installers(installers)),
+        Box::new(onboarding::Onboarding::new(vcam, Some(bus.clone())).with_installers(installers)
+            .without_virtual_camera(services.is_some_and(|s| !s.outputs.available()))),
         Box::new(preview::Preview::default()),
         Box::new(presets::PresetsPlugin::new()),
     ]

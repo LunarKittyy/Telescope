@@ -13,9 +13,13 @@ use linux as os;
 mod win;
 #[cfg(windows)]
 use win as os;
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(target_os = "macos")]
+mod mac;
+#[cfg(target_os = "macos")]
+use mac as os;
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 mod other;
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 use other as os;
 
 /// Whether the computer says it is saving power (battery saver, a power-saver profile, Windows' best power efficiency mode); None where it can't tell. Cheap enough to ask every few seconds.

@@ -1,6 +1,7 @@
 name: Rust desktop (macOS)
 
-# A probe for macOS, which isn't a supported platform. It runs after merges and by hand, not on PRs (except ones that change this file), so its known failures don't show red anywhere.
+# macOS is a very early alpha, untested on real hardware. This builds it, starts it and runs the desktop tests on GitHub's Apple Silicon
+# runner. It isn't a required check: a failure shows red without blocking a merge.
 on:
   push:
     branches: [master]
@@ -24,7 +25,6 @@ jobs:
   macos:
     name: macos (arm64)
     runs-on: macos-latest
-    continue-on-error: true
     timeout-minutes: 90
     concurrency:
       group: rust-macos-${{ github.ref }}
@@ -35,10 +35,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Nothing links FFmpeg on macOS yet, but the build still looks for it through pkg-config
+      # ffmpeg@8, the major version the bindings are for
       - name: Install system libraries
         run: |
-          brew install ffmpeg pkgconf
+          brew install ffmpeg@8 pkgconf
+          echo "PKG_CONFIG_PATH=$(brew --prefix ffmpeg@8)/lib/pkgconfig" >> "$GITHUB_ENV"
           # The fonts the Linux job installs, since the text tests carry Inter's and Noto's measurements
           brew install --cask font-inter font-noto-sans font-noto-sans-arabic
 
@@ -50,19 +51,70 @@ jobs:
         with:
           tool: cargo-nextest@0.9.150
 
+      # These runners sleep far longer than asked unless timer coalescing is off, which the frame timing tests can't live with
+      - name: Make sleeps accurate
+        run: |
+          cat > "$RUNNER_TEMP/sleep.c" <<'EOF'
+          #include <stdio.h>
+          #include <time.h>
+          static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+          static double slept(long ms) {
+              struct timespec wait = {0, ms * 1000000};
+              double from = now();
+              for (int i = 0; i < 30; i++) nanosleep(&wait, 0);
+              return (now() - from) / 30;
+          }
+          int main(void) { printf("  33 ms took %.1f ms, 1 ms took %.1f ms\n", slept(33), slept(1)); }
+          EOF
+          clang -O2 -o "$RUNNER_TEMP/sleep" "$RUNNER_TEMP/sleep.c"
+          echo "As the runner comes:"; "$RUNNER_TEMP/sleep"
+          echo "Latency tier 0:"; taskpolicy -t 0 -l 0 "$RUNNER_TEMP/sleep"
+          sudo sysctl -w kern.timer.coalescing_enabled=0
+          echo "Coalescing off:"; "$RUNNER_TEMP/sleep"
+          echo "Both:"; taskpolicy -t 0 -l 0 "$RUNNER_TEMP/sleep"
+
       # Split from the tests so a log shows whether it was the build or a test that failed
       - name: Build
         run: cargo build --workspace --locked --all-targets
 
-      # These macOS runners sleep about three times longer than asked (a 33 ms sleep takes 107 ms, a 1 ms one 9 ms), so the tests that time frames can't pass here.
-      # They're left out by name. Everything else runs.
-      - name: Test
+      # The window has to open and hold the single-copy lock. A command and a second launch have to reach it. It then closes by itself
+      - name: Start the app
+        timeout-minutes: 5
+        env:
+          TELESCOPE_RS_PROFILE: ${{ runner.temp }}/profile
         run: |
-          cargo nextest run --workspace --locked --no-fail-fast --profile ci -E 'not (test(a_pair_waits_for_its_frame_to_come_out_and_gets_the_cover_that_came_on_it) | test(sends_rarely_until_someone_watches) | test(the_fallback_to_the_normal_mask_never_holds_a_frame_up) | test(test_a_still_scene_is_looked_at_by_a_grey_copy_once_a_cadence_and_made_into_colour_only_when_sent) | test(zoom_goes_out_at_most_ten_times_a_second_without_holding_anything_else_back) | test(a_scaler_slower_than_the_frames_still_puts_pictures_up_at_a_steady_rate) | test(resolution_pending_times_out_to_error_then_self_clears) | test(a_30_fps_source_that_delivers_in_pairs_loses_no_frames) | test(a_30_fps_source_that_hands_frames_over_in_bursts_loses_none_it_has_time_for) | test(a_30_fps_source_with_jitter_loses_no_frames) | test(a_fast_stream_through_fast_steps_is_not_warned_about) | test(a_picture_the_camera_takes_scaled_is_scaled_before_it_is_published_and_only_once) | test(a_steady_stream_counts_no_pacing_drops_when_every_frame_goes_out) | test(decoding_the_next_picture_does_not_wait_for_the_steps_on_the_last) | test(frames_published_while_the_camera_is_parked_are_not_counted_as_dropped_after) | test(frames_that_go_by_while_the_camera_reopens_are_counted_as_dropped) | test(frames_that_go_by_while_the_camera_reopens_on_request_are_counted_as_dropped) | test(frames_the_steps_cannot_keep_up_with_are_warned_about_though_they_arrive_on_time) | test(hand_over_gives_up_on_a_route_with_gaps_and_keeps_the_old_one) | test(jpeg_decoders_do_not_wait_for_the_steps_on_the_last_picture))'
+          app=target/debug/telescope-rs
+          mkdir -p smoke
+          "$app" --quit-after 60 > smoke/app.log 2>&1 &
+          running=$!
+          answered=
+          for _ in $(seq 40); do
+            sleep 1
+            if "$app" --list-actions > smoke/actions.txt 2>&1; then answered=1; break; fi
+            kill -0 "$running" || break
+          done
+          cat smoke/app.log smoke/actions.txt
+          test -n "$answered"
+          "$app"
+          kill -0 "$running"
+          screencapture -x smoke/screen.png || true
+          wait "$running"
+          cat smoke/app.log
+
+      - name: Test
+        if: ${{ !cancelled() }}
+        run: taskpolicy -t 0 -l 0 cargo nextest run --workspace --locked --no-fail-fast --profile ci
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: test-times-macos
           path: rust/target/nextest/ci/junit.xml
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: start-macos
+          path: rust/smoke
           retention-days: 7

@@ -3456,6 +3456,9 @@ msgstr "Chưa nạp - nhấn Nạp"
 msgid "Not needed"
 msgstr "Không cần"
 
+msgid "Not on macOS yet"
+msgstr ""
+
 msgid "Not on the phone yet"
 msgstr "Chưa có trên điện thoại"
 
@@ -6686,6 +6689,9 @@ msgstr "Hình ảnh có thể rung lắc trong giây lát khi chuyển đổi."
 msgid "The picture changed. Take the empty room again."
 msgstr "Hình ảnh đã thay đổi. Hãy chụp lại phòng trống."
 
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
+
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Không thể bật tiện ích bổ sung cho đến khi có bản tải về cho máy tính này."
 
@@ -8595,6 +8601,9 @@ msgstr "điện thoại không phản hồi qua USB"
 
 msgid "the phone plugged in over USB is a different one"
 msgstr "điện thoại cắm qua USB là một thiết bị khác"
+
+msgid "the preview only"
+msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"
 msgstr "bộ xử lý cũng bị trễ, và không nhanh hơn card đáng kể"

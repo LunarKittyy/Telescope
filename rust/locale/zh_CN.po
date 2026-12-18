@@ -3456,6 +3456,9 @@ msgstr "未加载 - 点击“加载”"
 msgid "Not needed"
 msgstr "无需此步"
 
+msgid "Not on macOS yet"
+msgstr ""
+
 msgid "Not on the phone yet"
 msgstr "尚未显示在手机上"
 
@@ -6686,6 +6689,9 @@ msgstr "在切换过程中，画面可能会出现短暂晃动。"
 msgid "The picture changed. Take the empty room again."
 msgstr "画面已改变。请重新拍摄空房间。"
 
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
+
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "在提供适用于这台电脑的下载之前，无法开启此插件。"
 
@@ -8595,6 +8601,9 @@ msgstr "手机没有通过 USB 响应"
 
 msgid "the phone plugged in over USB is a different one"
 msgstr "通过 USB 连接的是另一部手机"
+
+msgid "the preview only"
+msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"
 msgstr "处理器也延迟了，而且并不比显卡快多少"

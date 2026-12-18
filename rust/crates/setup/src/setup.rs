@@ -52,6 +52,7 @@ fn hw_name(device: &str) -> String {
         "d3d11va" => "Direct3D 11".into(),
         "cuda" => "NVIDIA CUDA".into(),
         "vaapi" => "VA-API".into(),
+        "videotoolbox" => "VideoToolbox".into(),
         other => other.into(),
     }
 }

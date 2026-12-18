@@ -1,6 +1,7 @@
 #!/bin/sh
 # Type-checks the workspace for macOS from Linux, no Mac needed. It catches code that doesn't compile there, not what breaks when it runs.
 # Rust's macOS standard library comes from a private rustup, and Zig stands in for Apple's C compiler. Everything lives in ~/.cache/telescope-macos-check.
+# The FFmpeg bindings are made from this computer's FFmpeg 8 headers, so it needs them installed.
 # Usage: tools/check_macos.sh [aarch64-apple-darwin|x86_64-apple-darwin] [extra cargo check arguments]
 set -eu
 
@@ -59,6 +60,16 @@ chmod +x "$home/wrap/cc" "$home/wrap/cxx" "$home/wrap/ar"
 
 var=$(echo "$target" | tr '-' '_')
 export "CC_$var=$home/wrap/cc" "CXX_$var=$home/wrap/cxx" "AR_$var=$home/wrap/ar"
+
+# Only FFmpeg's own header folders, so none of Linux's get in, with Zig's copy of Apple's C headers under them
+headers=$(pkg-config --variable=includedir libavcodec) || { echo "FFmpeg's headers aren't installed" >&2; exit 1; }
+rm -rf "$home/ffmpeg"
+mkdir -p "$home/ffmpeg/include" "$home/ffmpeg/lib"
+for lib in "$headers"/libav* "$headers"/libsw*; do
+    ln -s "$lib" "$home/ffmpeg/include/"
+done
+export FFMPEG_DIR=$home/ffmpeg
+export "BINDGEN_EXTRA_CLANG_ARGS_$var=-nostdinc -isystem $home/zig/lib/include -isystem $home/zig/lib/libc/include/any-darwin-any"
 
 cd "$(dirname "$0")/.."
 exec "$CARGO_HOME/bin/cargo" check --workspace --locked --all-targets --target "$target" "$@"

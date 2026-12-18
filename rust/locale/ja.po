@@ -3456,6 +3456,9 @@ msgstr "未ロード - 「ロード」をクリックしてください"
 msgid "Not needed"
 msgstr "不要"
 
+msgid "Not on macOS yet"
+msgstr ""
+
 msgid "Not on the phone yet"
 msgstr "スマートフォンに未送信"
 
@@ -6686,6 +6689,9 @@ msgstr "切り替え時に映像が一瞬揺れることがあります。"
 msgid "The picture changed. Take the empty room again."
 msgstr "映像が変化しました。もう一度無人の部屋を撮影してください。"
 
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
+
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "このコンピューター向けのダウンロードが提供されるまで、プラグインをオンにすることはできません。"
 
@@ -8595,6 +8601,9 @@ msgstr "スマートフォンがUSB経由で応答しません"
 
 msgid "the phone plugged in over USB is a different one"
 msgstr "USB接続されているスマートフォンは別の端末です"
+
+msgid "the preview only"
+msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"
 msgstr "プロセッサーも遅れており、カードとあまり差がありませんでした"

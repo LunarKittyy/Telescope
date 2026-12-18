@@ -20,6 +20,8 @@ pub enum Hw {
     Vaapi,
     D3d11va,
     Cuda,
+    /// macOS' own decoder.
+    VideoToolbox,
 }
 
 impl Hw {
@@ -28,6 +30,7 @@ impl Hw {
             Hw::Vaapi => "vaapi",
             Hw::D3d11va => "d3d11va",
             Hw::Cuda => "cuda",
+            Hw::VideoToolbox => "videotoolbox",
         }
     }
 
@@ -36,6 +39,7 @@ impl Hw {
             Hw::Vaapi => ff::AVHWDeviceType::AV_HWDEVICE_TYPE_VAAPI,
             Hw::D3d11va => ff::AVHWDeviceType::AV_HWDEVICE_TYPE_D3D11VA,
             Hw::Cuda => ff::AVHWDeviceType::AV_HWDEVICE_TYPE_CUDA,
+            Hw::VideoToolbox => ff::AVHWDeviceType::AV_HWDEVICE_TYPE_VIDEOTOOLBOX,
         }
     }
 
@@ -44,11 +48,12 @@ impl Hw {
             Hw::Vaapi => ff::AVPixelFormat::AV_PIX_FMT_VAAPI,
             Hw::D3d11va => ff::AVPixelFormat::AV_PIX_FMT_D3D11,
             Hw::Cuda => ff::AVPixelFormat::AV_PIX_FMT_CUDA,
+            Hw::VideoToolbox => ff::AVPixelFormat::AV_PIX_FMT_VIDEOTOOLBOX,
         }
     }
 
     fn from_pixel_format(fmt: i32) -> Option<Hw> {
-        [Hw::Vaapi, Hw::D3d11va, Hw::Cuda].into_iter().find(|h| h.pixel_format() as i32 == fmt)
+        [Hw::Vaapi, Hw::D3d11va, Hw::Cuda, Hw::VideoToolbox].into_iter().find(|h| h.pixel_format() as i32 == fmt)
     }
 }
 
@@ -1070,6 +1075,26 @@ mod tests {
         assert_eq!(out.len(), 3 + ff::AV_INPUT_BUFFER_PADDING_SIZE as usize);
         assert_eq!(&out[..3], &[1, 2, 3]);
         assert!(out[3..].iter().all(|&b| b == 0));
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod videotoolbox_tests {
+    use super::*;
+
+    #[test]
+    fn videotoolbox_decodes_the_phones_h264() {
+        let greys = [40u8, 90, 140, 200];
+        let packets = crate::testenc::h264(&greys, 640, 480, 4).expect("Homebrew's FFmpeg has libx264");
+        let mut codec = Codec::h264(Some(Hw::VideoToolbox)).expect("a VideoToolbox device");
+        let frames = decode_bench::run(&mut codec, &packets).frames;
+        assert!(frames.len() >= greys.len() - 1, "{} pictures from {}", frames.len(), greys.len());
+        for (frame, grey) in frames.iter().zip(greys) {
+            assert_eq!((frame.width, frame.height, frame.format), (640, 480, PixelFormat::I420));
+            // The encoder puts the greys in the limited range
+            let luma = 16.0 + f64::from(grey) * 219.0 / 255.0;
+            assert!((f64::from(frame.data[0]) - luma).abs() <= 3.0, "{} for a grey of {grey}", frame.data[0]);
+        }
     }
 }
 

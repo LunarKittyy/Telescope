@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
 
-/// Windows: the single-instance port (update_guard.INSTANCE_PORT); Linux uses a per-user abstract Unix socket.
+/// The single-instance port (update_guard.INSTANCE_PORT) everywhere but Linux, which uses a per-user abstract Unix socket.
 pub const INSTANCE_PORT: u16 = 47823;
 const ACTION: &[u8] = b"action:";
 const RAISE: &[u8] = b"raise:";
@@ -29,10 +29,11 @@ pub enum Address {
 impl Address {
     /// The real app's, or a dev profile's own so it runs next to it.
     pub fn for_profile(dev: bool) -> Address {
-        if cfg!(windows) {
-            Address::Port(INSTANCE_PORT + u16::from(dev))
-        } else {
+        // Only Linux has abstract sockets, so anywhere else one would never bind and the app would quit at start
+        if cfg!(target_os = "linux") {
             Address::Abstract(instance_name(uid(), dev))
+        } else {
+            Address::Port(INSTANCE_PORT + u16::from(dev))
         }
     }
 
@@ -96,7 +97,7 @@ pub(crate) fn instance_name(uid: u32, dev: bool) -> String {
     format!("telescope-{uid}{}", if dev { "-dev" } else { "" })
 }
 
-/// Who is running this copy, so a shared port (Windows) never raises another user's window.
+/// Who is running this copy, so a shared port never raises another user's window.
 pub fn user_token() -> String {
     // An empty variable counts as unset, as Python's `or` does
     let set = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
@@ -135,6 +136,7 @@ fn hex(bytes: &[u8]) -> String {
 /// A connection to or from the lock.
 pub enum Conn {
     #[cfg(unix)]
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Unix(std::os::unix::net::UnixStream),
     Tcp(std::net::TcpStream),
 }
@@ -236,7 +238,7 @@ fn connect(address: &Address, timeout: Duration) -> std::io::Result<Conn> {
 
 /// The held lock: dropping it lets the next copy take it.
 pub enum Lock {
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     Unix(std::os::unix::net::UnixListener),
     Tcp(std::net::TcpListener),
 }
@@ -252,14 +254,14 @@ impl Lock {
             }
             #[cfg(not(target_os = "linux"))]
             Address::Abstract(_) => Err(ErrorKind::Unsupported.into()),
-            // std doesn't set SO_REUSEADDR on Windows, so two copies can't share the port
+            // Two copies can't share the port: std doesn't set SO_REUSEADDR on Windows, and on a BSD it doesn't let two listeners in
             Address::Port(port) => Ok(Lock::Tcp(std::net::TcpListener::bind(("127.0.0.1", *port))?)),
         }
     }
 
     fn accept(&self) -> std::io::Result<Conn> {
         match self {
-            #[cfg(unix)]
+            #[cfg(target_os = "linux")]
             Lock::Unix(l) => l.accept().map(|(s, _)| Conn::Unix(s)),
             Lock::Tcp(l) => l.accept().map(|(s, _)| Conn::Tcp(s)),
         }
@@ -277,7 +279,7 @@ pub enum Acquired {
     Lock(Lock),
     /// The running copy was asked to show itself.
     Raised,
-    /// Another user's Telescope holds it (a shared port on Windows).
+    /// Another user's Telescope holds it (a shared port).
     OtherUser,
     /// Something that isn't a Telescope answering holds it, or one that's stuck.
     Taken,
@@ -453,7 +455,7 @@ pub fn answer_with(conn: &mut Conn, on_raise: &dyn Fn(), on_action: Option<&dyn 
     };
     let message = &first[..n];
     if message.starts_with(MCP) || (!message.is_empty() && MCP.starts_with(message)) {
-        // A connection may deliver the handshake in pieces (always can on TCP, which Windows uses)
+        // A connection may deliver the handshake in pieces (always can on TCP, the port lock's)
         let Some((line, after)) = read_mcp_handshake(conn, message) else { return };
         return answer_mcp(conn, &line, after, on_mcp, control_key);
     }
@@ -1027,6 +1029,8 @@ mod tests {
         assert_ne!(real, dev);
         if cfg!(target_os = "linux") {
             assert_eq!(dev, Address::Abstract(format!("telescope-{}-dev", uid())));
+        } else {
+            assert_eq!((real, dev), (Address::Port(INSTANCE_PORT), Address::Port(INSTANCE_PORT + 1)), "only Linux has abstract sockets");
         }
         assert_eq!(user_token().len(), 16);
     }

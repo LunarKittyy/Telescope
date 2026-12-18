@@ -111,7 +111,19 @@ pub(crate) fn button_down(_window: &slint::Window) -> Option<bool> {
 
 #[cfg(target_os = "macos")]
 pub(crate) fn button_down(_window: &slint::Window) -> Option<bool> {
-    None
+    Some(mac_button_down())
+}
+
+/// Whether macOS has the left or right button down, in any program. Asking needs no permission.
+#[cfg(target_os = "macos")]
+fn mac_button_down() -> bool {
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGEventSourceButtonState(state: i32, button: u32) -> bool;
+    }
+    // State 0 is the combined state of the session; buttons 0 and 1 are left and right
+    // SAFETY: both arguments are values the API defines and it only reads
+    unsafe { CGEventSourceButtonState(0, 0) || CGEventSourceButtonState(0, 1) }
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -276,6 +288,13 @@ mod tests {
         assert!(!p.seen(Pointer::Left { taken: false }), "a drag past the window's edge carries on");
         assert!(p.held());
         assert!(p.seen(Pointer::Left { taken: true }));
+    }
+
+    // The call into CoreGraphics itself; nobody holds a button where the tests run
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_says_no_button_is_held() {
+        assert!(!mac_button_down());
     }
 
     #[test]

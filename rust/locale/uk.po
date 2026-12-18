@@ -3474,6 +3474,9 @@ msgstr "Не завантажено - натисніть «Завантажит�
 msgid "Not needed"
 msgstr "Не потрібно"
 
+msgid "Not on macOS yet"
+msgstr ""
+
 msgid "Not on the phone yet"
 msgstr "Ще не на телефоні"
 
@@ -6722,6 +6725,9 @@ msgstr "Картинка може на мить здригнутися під ч
 msgid "The picture changed. Take the empty room again."
 msgstr "Картинка змінилася. Зробіть знімок порожньої кімнати знову."
 
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
+
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Плагін не можна ввімкнути, доки немає завантаження для цього комп'ютера."
 
@@ -8633,6 +8639,9 @@ msgstr "телефон не відповідає через USB"
 
 msgid "the phone plugged in over USB is a different one"
 msgstr "через USB підключено інший телефон"
+
+msgid "the preview only"
+msgstr ""
 
 msgid "the processor was late too and not much quicker than the card"
 msgstr "процесор теж відставав і був не набагато швидшим за відеокарту"

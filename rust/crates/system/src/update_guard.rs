@@ -390,7 +390,7 @@ pub fn roll_back(directory: &Path, journal: &Value, remember: bool, mv: Mover) -
 /// holds the port; only right after an update, as another program could hold that port for good.
 pub fn another_copy_running(legacy: bool) -> bool {
     use crate::single_instance::{Address, INSTANCE_PORT};
-    copy_running_at(&Address::current(), (legacy && cfg!(unix)).then_some(INSTANCE_PORT))
+    copy_running_at(&Address::current(), (legacy && cfg!(target_os = "linux")).then_some(INSTANCE_PORT))
 }
 
 /// Whether the lock at address is held, or (legacy_port) that port on 127.0.0.1.
@@ -1797,8 +1797,6 @@ mod tests {
         std::fs::remove_dir_all(&base).unwrap();
     }
 
-    // The lock is an abstract Unix socket, which only Linux has (Windows uses a port)
-    #[cfg(any(target_os = "linux", windows))]
     #[test]
     fn the_guard_sees_a_running_copy_through_the_same_address_the_app_binds() {
         use crate::single_instance::{acquire, Acquired, Address};
