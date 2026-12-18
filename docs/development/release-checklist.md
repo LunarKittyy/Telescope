@@ -127,7 +127,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 - [ ] With the phone in the foreground, the desktop's Start and Stop control the camera, also with the screen dark. A lens, size and OIS setting picked on the desktop return after Stop and Start and the phone's Stop streaming stops the stream.
 - [ ] On the Auto lens, the lens marks on the zoom slider switch to the telephoto (the dot turns lavender) and panning out of its view falls back (red dot). Sliding the zoom back and forth quickly on the telephoto doesn't turn the dot red. Scrolling the preview zooms around the mouse, dragging pans and the lens outlines show and fade.
-- [ ] Zoom and Brightness sliders and the pan pad stick at their neutral spots and marks when dragged but not with the arrow keys, and Temperature and Tint don't stick. A double-click resets them all.
+- [ ] When dragged, the Zoom slider sticks at its marks and the pan pad sticks to the outlines of longer lenses, but neither does with the arrow keys. Brightness, Temperature and Tint don't stick. A double-click resets them all.
 - [ ] With Point focus, clicking a near and a far object in the preview focuses each (with and without zoom, flip and rotation), exposure follows the point in auto and Auto returns to continuous. The pop-out works the same.
 - [ ] With Presets, switching between two presets while streaming changes lens, exposure, WB, zoom and fps together. A second phone doesn't see the first one's presets.
 
@@ -152,7 +152,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] With Night, HDR and Bokeh on a phone whose maker offers them, the video pauses for a few seconds and picks up again without a reconnect, and the photo looks like the phone's own camera app.
 - [ ] With a 10 s long exposure in the dark, an exposure bracket and a focus bracket, the brackets really step (brightness, then near to far) and the stream returns after each.
 - [ ] When the lens or the size is switched during a timer, or the camera is turned off during one, the photo fails or goes ahead cleanly and the next one works.
-- [ ] In the Photos card on a phone and on a DSLR in M mode, ISO, Shutter and How many step with their arrows, the mouse wheel and Left and Right, holding an arrow repeats (in threes on a long list) and stops on release. Clicking the value opens the whole list. The tiles wrap cleanly when the card is narrow and Timer and Save in remain on one line.
+- [ ] In the Photos card on a phone and on a DSLR in M mode, ISO, Shutter and How many change by dragging the dial, clicking a neighbouring value, the mouse wheel and Left and Right. Holding a key repeats and stops on release. The tiles wrap cleanly when the card is narrow and Timer and Save in remain on one line.
 
 ### Microphone
 
