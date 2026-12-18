@@ -141,7 +141,7 @@ component StepRow inherits HorizontalLayout {
         }
         if qr-shown && step.link != "": HorizontalLayout {
             alignment: start;
-            LinkText { text: step.link; font-size: Theme.body; opened => { root.link-clicked(); } }
+            LinkText { text: step.link; font-size: Theme.body; wraps: true; opened => { root.link-clicked(); } }
         }
     }
     VerticalLayout {

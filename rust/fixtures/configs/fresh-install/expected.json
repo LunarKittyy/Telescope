@@ -50,6 +50,7 @@
         "udp": false
       },
       "onboarding": {
+        "picked": false,
         "streamed": false
       },
       "preview": {

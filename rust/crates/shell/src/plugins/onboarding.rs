@@ -761,7 +761,7 @@ mod tests {
         assert_eq!(step_of(&o, 1)["text"], "Installed. Open Telescope on the phone for the next step.");
         assert_eq!(step_of(&o, 1)["kind"], "status_ok");
         event(&mut o, &mut host, Event::StreamStopped);
-        assert!(step_of(&o, 1)["tip"].as_str().unwrap().starts_with("Scan the code"));
+        assert!(step_of(&o, 1)["tip"].as_str().unwrap().starts_with("Scan with the phone's camera"));
     }
 
     #[test]
