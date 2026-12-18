@@ -38,6 +38,8 @@ Windows needs MSVC and an FFmpeg build, see [Package the app](#package-the-app).
 
 The tests want `node` on the path, as the page of the Browser camera is checked in Node (`rust/crates/link/tests/page_harness.js`). They skip when it's missing and fail on CI (where `CI` is set).
 
+Tests don't touch your phones. A test build doesn't look for `adb`. To give it one anyway, name it with `TELESCOPE_ADB`.
+
 Linux still needs the [virtual camera setup](../setup.md) for a real stream. Plugins are Lua, see [Writing a plugin](writing-plugins.md).
 
 ### macOS

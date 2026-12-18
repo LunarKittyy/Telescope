@@ -5,6 +5,10 @@ edition.workspace = true
 version.workspace = true
 publish.workspace = true
 
+[features]
+# For test builds: no adb unless TELESCOPE_ADB names one, and no phones from the USB bus
+stand-in-devices = []
+
 [dependencies]
 telescope-core.workspace = true
 serde.workspace = true

@@ -11,6 +11,8 @@ pub const PAIR_BROADCAST_ACTION: &str = "com.telescope.action.PAIR";
 /// The dev phone app a dev profile pairs with (dev_profile.PHONE_PACKAGE).
 pub const DEV_PHONE_PACKAGE: &str = "com.telescope.dev";
 pub const ADB_PORT: u16 = 5037;
+/// False in test builds, so no test reaches a plugged-in phone by accident.
+pub const REAL_DEVICES: bool = !cfg!(any(test, feature = "stand-in-devices"));
 const RUN_TIMEOUT: Duration = Duration::from_secs(10);
 /// Windows gives each console program a window of its own unless asked not to (CREATE_NO_WINDOW).
 #[cfg(windows)]
@@ -63,7 +65,7 @@ fn which(name: &str) -> Option<PathBuf> {
 }
 
 /// adb from the app's folder, then the one downloaded for this user (Windows), then whatever is on PATH.
-/// TELESCOPE_ADB names one outright.
+/// TELESCOPE_ADB names one outright, and is the only way a test build gets one.
 pub fn adb_exe_in(tools: &Path, downloaded: Option<&Path>, path_lookup: impl Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
     let local = tools.join(if cfg!(windows) { "adb.exe" } else { "adb" });
     if local.exists() {
@@ -78,6 +80,9 @@ pub fn adb_exe_in(tools: &Path, downloaded: Option<&Path>, path_lookup: impl Fn(
 pub fn adb_exe() -> Option<PathBuf> {
     if let Some(named) = std::env::var_os("TELESCOPE_ADB").filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(named));
+    }
+    if !REAL_DEVICES {
+        return None;
     }
     let downloaded = cfg!(windows).then(downloaded_dir);
     adb_exe_in(&platform_tools_dir(), downloaded.as_deref(), which)

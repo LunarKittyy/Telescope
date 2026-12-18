@@ -42,6 +42,8 @@ base64.workspace = true
 # test_architecture reads paths from tokens rather than text
 proc-macro2 = "1"
 flate2.workspace = true
+# Keeps the tests, and the programs they start, off the phones plugged into this computer
+telescope-link = { workspace = true, features = ["stand-in-devices"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 # The fake browser in tests/browser_rtc.rs
 str0m.workspace = true
