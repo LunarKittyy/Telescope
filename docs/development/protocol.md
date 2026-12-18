@@ -1,7 +1,7 @@
 <!-- covers: android/app/src/main/kotlin/com/telescope/Protocol.kt android/app/src/main/kotlin/com/telescope/HttpWire.kt android/app/src/main/kotlin/com/telescope/SessionEndpoint.kt android/app/src/main/kotlin/com/telescope/SessionServer.kt android/app/src/main/kotlin/com/telescope/UdpVideo.kt android/app/src/main/kotlin/com/telescope/SensorStream.kt android/app/src/main/kotlin/com/telescope/StillJobs.kt android/app/src/main/kotlin/com/telescope/Pairing.kt rust/crates/link/src/phone_client.rs rust/crates/link/src/pairing.rs rust/crates/link/src/udp.rs rust/crates/link/src/stills.rs rust/crates/link/src/sensors.rs rust/crates/link/src/session_client.rs rust/crates/link/src/browser rust/crates/link/web; checked: 532e11545 -->
 # Control API reference
 
-Server is on the phone at port 8080 for `/v1/video`, `/v1/video.h264`, `/v1/video.udp`, `/v1/audio`, `/v1/sensors`, `/v1/state`, `/v1/changes` and `/v1/control` (all only exist while actively streaming); a separate responder on port 7480 serves `/v1/hello`, `/v1/ping`, `/v1/session` and `/v1/unpair`. Every request below except `/v1/hello` requires an `Authorization: Bearer <token>` header carrying the token this computer got when it paired; missing or unknown tokens get `401`. Authenticated requests on port 8080 also record `X-Telescope-Version`, `X-Telescope-Addresses` and `X-Telescope-Presence` against the paired computer, just like port 7480. With **Local only** on, port 7480 answers any request that didn't arrive over USB (the phone's loopback, where `adb forward` lands) with `403`, except `/v1/ping` and `/v1/unpair`. The desktop reads a `403` on `/v1/hello` as "this phone is in Local only" and checks with `/v1/ping`.
+Server is on the phone at port 8080 for `/v1/video`, `/v1/video.h264`, `/v1/video.udp`, `/v1/audio`, `/v1/sensors`, `/v1/state`, `/v1/changes` and `/v1/control` (all only exist while actively streaming); a separate responder on port 7480 serves `/v1/hello`, `/v1/ping`, `/v1/session`, `/v1/unpair` and the `/v1/pair/*` steps of [pairing over the network](#pairing-over-the-network-v1pair). Every request below except `/v1/hello` and `/v1/pair/*` requires an `Authorization: Bearer <token>` header carrying the token this computer got when it paired; missing or unknown tokens get `401`. Authenticated requests on port 8080 also record `X-Telescope-Version`, `X-Telescope-Addresses` and `X-Telescope-Presence` against the paired computer, just like port 7480. With **Local only** on, port 7480 answers any request that didn't arrive over USB (the phone's loopback, where `adb forward` lands) with `403`, except `/v1/ping` and `/v1/unpair`. The desktop reads a `403` on `/v1/hello` as "this phone is in Local only" and checks with `/v1/ping`.
 
 ## `GET /v1/state`
 
@@ -319,6 +319,8 @@ On port 7480. It's the one request without auth and it only identifies the phone
 
 `phoneId` is random, made once per install and is what the desktop stores the phone by. `appVersion` and `build` let the desktop name which app is out of date when the protocols differ.
 
+Over USB only (a request from the phone's loopback, where `adb forward` lands) the answer has one more field, `"pairable"`. It is `true` while the app's main screen is in front, which is where a pairing offer pushed over adb lands. The desktop uses it to pair a plugged-in phone without a click and to tell a person whose app is closed to open it. Requests over the network never get it.
+
 ## `GET /v1/ping`
 
 Served on port 7480 by `SessionServer`. Unlike the endpoints above, it exists whether or not a stream is running (while the app's main screen is up, while the camera service is running, while **Wait for my computer** is on, and for 6 s after a stream stops, in any combination). Returns `200` if the token belongs to a paired computer, `401` if not.
@@ -389,6 +391,21 @@ The desktop polls `/v1/ping` after a start until `streaming` goes true (12s budg
 
 Also on 7480 with the body `{}`. Removes the computer whose token made the request and only that one (a computer can't unpair others). The desktop calls it when you remove a phone, to make the phone stop accepting a computer that has forgotten it. Answers `{"ok": true}` or `401` for an unknown token.
 
+## Pairing over the network: `/v1/pair/*`
+
+Pressing Add on a phone under **Found on your network** pairs it without the QR code. The phone is found by its `_telescope._tcp` announcement, which is unchanged. It carries the phone's name and its `phoneId` in the TXT `id`. All four steps are `POST`s on port 7480 with a JSON body and no token. Like everything else there they get `403` off USB in Local only. Each answers `200` with `{"ok": true, ...}`, or `{"ok": false, "error": ...}` when refused. A body that doesn't make sense gets `400`.
+
+1. The desktop calls `GET /v1/hello` taking any certificate and notes the certificate's SHA-256. The `phoneId` has to be the announced one. Every request after this is pinned to that certificate.
+2. `/v1/pair/request` with `computer_id`, `computer_name`, `token` (a new one, as in a QR offer), `addresses` (up to four of the desktop's IPv4 addresses, comma-separated) and `commit`, the SHA-256 in hex of `telescope-pair-commit-v1\n<nonce>` for 16 random bytes of the desktop's in 32 hex digits. The phone answers `{"ok": true, "session": ..., "nonce": <its own 32 hex digits>}`, or refuses with `"error": "closed"` (the app isn't in front), `"busy"` (another computer's request is showing) or `"wait"` with `"seconds"`.
+3. `/v1/pair/reveal` with `session` and the desktop's `nonce`. The phone checks it against `commit`. A mismatch ends the request. A match brings up Accept and Decline with the code.
+4. `/v1/pair/wait` with `session` is held open for up to 15 s. Its `"state"` is one of `pending`, `accepted`, `declined`, `expired`, `cancelled`, `failed` or `unknown`. `/v1/pair/cancel` with `session` takes the request back (the desktop's Cancel).
+
+The code is the first 8 bytes of SHA-256 over `telescope-pair-code-v1\n<certificate SHA-256>\n<phoneId>\n<computer_id>\n<SHA-256 hex of token>\n<desktop nonce>\n<phone nonce>`, read as a big-endian number, modulo 1 000 000, as six digits. Both apps show it as `123 456`. Neither nonce can be chosen after the other side's is known. The desktop's certificate is part of it too. A machine in the middle has to show the desktop a certificate of its own. Its two connections then show the same code only by a one in a million chance.
+
+On Accept the phone stores the computer with that token (and the address the request came from, ahead of the listed ones) before `wait` returns `accepted`. The desktop then saves the phone with the certificate it pinned in step 1 and the address it used.
+
+The phone takes a request only while its main screen is in front and shows one at a time. A request has 10 s to reveal and 60 s to be answered. One that ends without Accept (declined, expired, cancelled or a bad reveal) makes the next wait 10 s. Three in a row make it 2 minutes. Ten quiet minutes or an Accept start the count again. The main screen leaving the screen cancels a request that's showing. `net_pair.rs` and `PairRequests.kt` share a test vector for the code.
+
 ## QR pairing payload
 
 Generated by the desktop (`rust/crates/link/src/pairing.rs`), rendered as the QR code, and pushed verbatim (base64-encoded) over `adb` for USB pairing. Both sides speak version `4` only; a mismatch is reported as "update both apps" rather than "invalid code", since desktop and APK ship together.
@@ -418,7 +435,7 @@ Generated by the desktop (`rust/crates/link/src/pairing.rs`), rendered as the QR
 | Port | Use |
 |---|---|
 | 7479 | Pairing (desktop, only while Add a source is on its phone step) |
-| 7480 | Phone session responder (`/v1/hello`, `/v1/ping`, `/v1/session`, `/v1/unpair`) |
+| 7480 | Phone session responder (`/v1/hello`, `/v1/ping`, `/v1/session`, `/v1/unpair`, `/v1/pair/*`) |
 | 7481 | Browser camera page (desktop) |
 | 7482 | On Air sign (desktop) |
 | 7483 | Presence (UDP, both) |
