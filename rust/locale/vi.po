@@ -2143,6 +2143,9 @@ msgstr "Quay lại đo độ phơi sáng trên khuôn mặt của bạn."
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Quay về một camera. Dùng Thêm camera để thiết lập lại các camera khác."
 
+msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "Sang dòng tiếp theo."
 
@@ -3146,6 +3149,12 @@ msgstr "Lật gương cho các ứng dụng lật camera"
 
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "Chưa có ngôn ngữ của bạn, hoặc bạn phát hiện bản dịch chưa chuẩn?"
+
+msgid "Moblin Mobcam"
+msgstr ""
+
+msgid "Moblin Mobcam is removed from the device picker."
+msgstr ""
 
 msgid "Mode"
 msgstr "Chế độ"
@@ -5703,6 +5712,9 @@ msgstr "Truyền phát từ các chương trình trên máy tính này có chia 
 msgid "Stream from the LensLink camera on your phone."
 msgstr "Truyền phát từ camera LensLink trên điện thoại của bạn."
 
+msgid "Stream from the Moblin app on an iPhone."
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Truyền phát từ webcam và thẻ ghi hình cắm vào máy tính này."
 
@@ -6592,6 +6604,9 @@ msgstr "Điện thoại đo sáng tại điểm bạn đã chọn thủ công."
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Điện thoại cần gửi H.264 với màu tiêu chuẩn. Hãy tắt HEVC, HDR và Log trong LensLink."
+
+msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgstr ""
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."

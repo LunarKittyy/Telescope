@@ -2143,6 +2143,9 @@ msgstr "Kembali mengukur eksposur pada wajah Anda."
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Kembali ke satu kamera. Gunakan Tambahkan kamera untuk menyiapkan yang lain lagi."
 
+msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "Maju ke baris berikutnya."
 
@@ -3146,6 +3149,12 @@ msgstr "Cerminkan untuk aplikasi yang membalik kamera"
 
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "Bahasa Anda belum ada, atau ada teks yang terasa keliru?"
+
+msgid "Moblin Mobcam"
+msgstr ""
+
+msgid "Moblin Mobcam is removed from the device picker."
+msgstr ""
 
 msgid "Mode"
 msgstr "Mode"
@@ -5703,6 +5712,9 @@ msgstr "Streaming dari program di komputer ini yang membagikan gambarnya melalui
 msgid "Stream from the LensLink camera on your phone."
 msgstr "Streaming dari kamera LensLink di ponsel Anda."
 
+msgid "Stream from the Moblin app on an iPhone."
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Streaming dari webcam dan capture card yang tercolok ke komputer ini."
 
@@ -6592,6 +6604,9 @@ msgstr "Ponsel mengukur pada titik yang Anda pilih secara manual."
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Ponsel perlu mengirim H.264 dengan warna standar. Matikan HEVC, HDR, dan Log di LensLink."
+
+msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgstr ""
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
