@@ -1842,3 +1842,48 @@ fn an_iso_edit_made_while_the_phone_is_manual_saves_manual() {
     assert_eq!(saved["exp_manual"], true);
     assert_eq!(saved["wb_manual"], true);
 }
+
+#[test]
+fn an_older_phone_keeps_showing_the_saved_manual_white_balance_it_was_sent() {
+    let mut r = Rig::new();
+    r.cam.set_config(&json!({"wb_manual": true, "wb_kelvin": 4200, "wb_tint": 12})).unwrap();
+    r.start();
+    r.clear();
+    r.state(older_phone_state(true));
+    assert!(r.sent().iter().any(|m| m["action"] == "wb_gains"));
+    assert_eq!(r.cam.wb.index, 1, "the card says Manual, not Auto");
+    assert!(r.cam.manual_wb && r.cam.kelvin.enabled && r.cam.tint.enabled);
+    assert_eq!((r.cam.kelvin.value, r.cam.tint.value), (4200, 12));
+}
+
+#[test]
+fn an_iso_edit_on_a_phone_set_manual_saves_the_shutter_that_went_out_with_it() {
+    let mut r = Rig::new();
+    r.cam.set_config(&json!({"exp_manual": false, "iso": 200, "shutter_ns": 2_000_000})).unwrap();
+    r.start();
+    r.state(grouped_state([1, 0, 0, 0, 0], &[], json!({})));
+    r.event(polled(grouped_state([2, 0, 0, 0, 0], &["exposure"], json!({"auto": false, "iso": 800, "shutter_ns": 8_000_000}))));
+    r.cam.iso.set_value(400.0);
+    r.cam.on_iso_changed(400.0);
+    r.flush();
+    let sent = r.sent().into_iter().rev().find(|m| m["action"] == "exposure").unwrap();
+    assert!(close(sent["shutter"].as_f64().unwrap(), 8_000_000.0, 0.01));
+    let saved = r.cam.get_config();
+    assert_eq!(saved["exp_manual"], true);
+    assert!(close(saved["iso"].as_f64().unwrap(), 400.0, 0.02));
+    assert!(close(saved["shutter_ns"].as_f64().unwrap(), 8_000_000.0, 0.02), "{saved}");
+}
+
+#[test]
+fn a_tint_edit_on_a_phone_set_manual_saves_the_kelvin_that_went_out_with_it() {
+    let mut r = Rig::new();
+    r.cam.set_config(&json!({"wb_manual": false, "wb_kelvin": 5000, "wb_tint": 0})).unwrap();
+    r.start();
+    r.state(grouped_state([0, 1, 0, 0, 0], &[], json!({})));
+    r.event(polled(grouped_state([0, 2, 0, 0, 0], &["wb"], json!({"wb_mode": "kelvin", "wb_kelvin": 3300, "wb_tint": 0, "wb_manual": true}))));
+    r.cam.tint.set(15);
+    r.cam.on_tint_changed(15);
+    r.flush();
+    let saved = r.cam.get_config();
+    assert_eq!((saved["wb_manual"].clone(), saved["wb_kelvin"].clone(), saved["wb_tint"].clone()), (json!(true), json!(3300), json!(15)));
+}
