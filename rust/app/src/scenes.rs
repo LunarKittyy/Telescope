@@ -133,6 +133,36 @@ impl Outputs for ReadyOutputs {
     }
 }
 
+/// A computer without the virtual camera yet, whose setup check says status (the Get set up card's Linux states).
+struct StatusOutputs(telescope_core::output::SetupStatus);
+
+impl Outputs for StatusOutputs {
+    fn slots(&self) -> Vec<Slot> {
+        Vec::new()
+    }
+    fn formats(&self) -> Vec<PixelFormat> {
+        Vec::new()
+    }
+    fn open(&self, _slot: u32, _width: u32, _height: u32, _fps: u32) -> Result<Box<dyn VideoOutput>, String> {
+        Err("no virtual camera in scenes".into())
+    }
+    fn setup_status(&self) -> telescope_core::output::SetupStatus {
+        self.0.clone()
+    }
+}
+
+/// firewalld running with the pairing port shut, for the firewall line in Add a source.
+struct SceneFirewall(bool);
+
+impl telescope_link::firewall::System for SceneFirewall {
+    fn run(&self, _program: &str, args: &[String]) -> Option<(i32, String)> {
+        self.0.then(|| if args[0] == "--state" { (0, "running".into()) } else { (1, "no".into()) })
+    }
+    fn read(&self, _path: &str) -> Option<String> {
+        None
+    }
+}
+
 /// What Setup's checks find: translation_scenes_setup.fake_linux's machine, with v4l2loopback not loaded.
 struct SetupOutputs;
 
@@ -403,6 +433,10 @@ struct Changes {
     streaming: bool,
     /// The virtual camera is set up and the Get set up card's check answers (site clip).
     vcam_ready: bool,
+    /// The virtual camera isn't there and its setup check says this (the Get set up card's Linux states).
+    vcam_status: Option<fn() -> telescope_core::output::SetupStatus>,
+    /// firewalld keeps phones out (the firewall line in Add a source).
+    firewall: bool,
 }
 
 /// An autostart entry that is never written.
@@ -456,7 +490,11 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
         tray: None,
         link,
         media: Arc::new(telescope_media::FfmpegMedia),
-        outputs: if changes.vcam_ready { Arc::new(ReadyOutputs) } else { Arc::new(SceneOutputs) },
+        outputs: match &changes.vcam_status {
+            Some(status) => Arc::new(StatusOutputs(status())),
+            None if changes.vcam_ready => Arc::new(ReadyOutputs),
+            None => Arc::new(SceneOutputs),
+        },
         audio: None,
         notifier: None,
         autostart: None,
@@ -478,7 +516,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 Box::new(setup_plugin()) as Box<dyn telescope_core::plugin::Plugin>,
                 Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
                 Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(None)),
-                Box::new(telescope_link::plugin::ConnectionPlugin::new(connection.clone(), shared)),
+                Box::new(telescope_link::plugin::ConnectionPlugin::new(connection.clone(), shared).with_firewall(Arc::new(SceneFirewall(changes.firewall)))),
                 Box::new(telescope_effects::chroma_key::ChromaKeyPlugin::with_reader(pictures)),
                 Box::new(telescope_effects::face_exposure::FaceExposurePlugin::new()),
                 Box::new(telescope_effects::framing::FramingPlugin::new()),
@@ -734,11 +772,15 @@ fn wait(w: &std::rc::Rc<telescope_shell::window::Window>, ms: u64) {
     }
 }
 
+fn phone_link(adb: bool, network: bool, pairs: bool) -> SceneLink {
+    SceneLink { answer: Some(Resolution::new(PhoneStatus::Unreachable)), adb, network, pairs, stills: false }
+}
+
 fn add_phone_pairing(adb: bool, network: bool, pairs: bool) -> Setup {
     let mut config = main_window_config(false);
     config["plugin_configs"]["connection"]["computer_id"] = json!("computer-id");
     config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
-    let link = SceneLink { answer: Some(Resolution::new(PhoneStatus::Unreachable)), adb, network, pairs, stills: false };
+    let link = phone_link(adb, network, pairs);
     Setup {
         page: Page::Dialog { frame: "DialogFrame".into(), owner: "ConnectionCard".into() },
         then: Some(Box::new(move |w| {
@@ -792,10 +834,32 @@ const SETTINGS_SIZE: (f32, f32) = (940.0, 680.0);
 /// translation_scenes.SETTINGS_PAGES.
 const SETTINGS_PAGES: &[&str] = &["general", "streaming", "video", "audio", "devices", "shortcuts", "on_air", "plugins", "about"];
 
+/// The window with the Get set up card in a state of its own: status is the virtual camera's when it isn't there, streamed has
+/// the first stream done and only Pick Telescope in your app left.
+fn checklist(status: Option<fn() -> telescope_core::output::SetupStatus>, streamed: bool) -> Setup {
+    let mut config = main_window_config(streamed);
+    if streamed {
+        config["plugin_configs"]["onboarding"] = json!({"streamed": true, "picked": false});
+    }
+    let changes = Changes { vcam_ready: status.is_none(), vcam_status: status, ..Changes::default() };
+    Setup {
+        then: Some(Box::new(|w| wait(w, 400))),
+        ..Setup::window(Some(services_with(quiet(), changes)), config, WIDTH_THREE_COL, 900.0)
+    }
+}
+
 /// Every scene this app can draw so far.
 pub fn all() -> Vec<Scene> {
     let mut scenes = vec![
         Scene::new("main-empty", || Setup::window(Some(services(quiet())), main_window_config(false), WIDTH_THREE_COL, 900.0)),
+        // The Get set up card's Linux states: no module with its install command, one Secure Boot refuses, and only picking an app left
+        Scene::new("checklist-install", || checklist(Some(|| telescope_core::output::SetupStatus {
+            install_command: "sudo apt install v4l2loopback-dkms".into(), ..Default::default()
+        }), false)),
+        Scene::new("checklist-secure-boot", || checklist(Some(|| telescope_core::output::SetupStatus {
+            installed: true, secure_boot: "not_enrolled".into(), enrol_command: "sudo mokutil --import /var/lib/dkms/mok.pub".into(), ..Default::default()
+        }), false)),
+        Scene::new("checklist-pick-app", || checklist(None, true)),
         Scene::new("main-wide", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_THREE_COL, 900.0)),
         Scene::new("main-medium", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)),
         Scene::new("main-narrow", || Setup::window(Some(services(quiet())), main_window_config(true), 560.0, 900.0)),
@@ -973,6 +1037,18 @@ pub fn all() -> Vec<Scene> {
         scenes.push(Scene::new(id, move || add_phone(adb, network)));
     }
     scenes.push(Scene::new("dialog-add-source", add_source_kinds));
+    scenes.push(Scene::new("dialog-add-phone-firewall", || {
+        let mut setup = add_phone(true, true);
+        setup.services = Some(services_with(phone_link(true, true, false), Changes { firewall: true, ..Changes::default() }));
+        let then = setup.then.take();
+        setup.then = Some(Box::new(move |w| {
+            if let Some(then) = then {
+                then(w);
+            }
+            wait(w, 300);
+        }));
+        setup
+    }));
     scenes.push(Scene::new("dialog-add-phone-done", || add_phone_pairing(true, true, true)));
     scenes.push(Scene::new("dialog-adb-licence", adb_licence));
     // The sources refresh: the picker, the Sources tab and the Connection card for a webcam
