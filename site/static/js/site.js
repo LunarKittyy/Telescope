@@ -20,18 +20,27 @@
   wide.addEventListener("change", fold);
   fold();
 
-  // Code blocks get a copy button. Lines break between the words of a command instead of inside them
+  // Code blocks get a copy button. Lines break between the words of a command or after the slashes of a long address
   $$(".body pre > code").forEach(code => {
     const text = code.textContent.trimEnd(), box = Object.assign(document.createElement("div"), { className: "cmd" });
-    code.replaceChildren(...text.split(/(\s+)/).map(w => w.trim() && w.length < 40 ? Object.assign(document.createElement("span"), { className: "nw", textContent: w }) : w));
+    const part = w => w.trim() && w.length < 30 ? Object.assign(document.createElement("span"), { className: "nw", textContent: w }) : w;
+    code.replaceChildren(...text.split(/(\s+)/).flatMap(w => w.length < 30 ? part(w) : w.split(/(?<=\w\/)(?=\w)/).flatMap(p => [part(p), document.createElement("wbr")])));
     code.parentNode.replaceWith(box);
     box.append(code, Object.assign(document.createElement("button"), { type: "button", className: "copy-btn", textContent: "Copy" }));
   });
 
-  // On a phone each table row becomes a block that needs the column's name next to the value
+  // On a phone each table row becomes a block. With three columns or more, each value gets its column's name in front
   $$(".body table").forEach(t => {
     const heads = $$("thead th", t).map(h => h.textContent);
-    $$("tbody tr", t).forEach(tr => [...tr.cells].forEach((td, i) => i ? td.dataset.label = heads[i] : td.setAttribute("role", "rowheader")));
+    t.style.setProperty("--label", Math.min(14, Math.max(...heads.slice(1).map(h => h.length)) + 2) + "ch");
+    $$("tbody tr", t).forEach(tr => [...tr.cells].forEach((td, i) => {
+      if (!i) { td.setAttribute("role", "rowheader"); return; }
+      if (heads.length < 3) return;
+      const value = document.createElement("span"); // holds text and links together next to the label
+      value.append(...td.childNodes);
+      td.append(value);
+      td.dataset.label = heads[i];
+    }));
   });
 
   // Copying a command or the Discord name

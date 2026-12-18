@@ -299,7 +299,7 @@ details.fold > summary:hover { color: #fff; }
 /* text that starts right after the intro */
 .doc .body > :first-child:not(h2), .wide-page .body > p:first-child { margin-top: var(--s3); }
 .body p, .body li, .body dd, .body td { color: #c9cdd6; }
-.body p + p, .body ul + p, .body ol + p { margin-top: 14px; }
+.body p + p, .body :is(ul, ol, dl, pre, table, details, .cmd, .tabs) + p { margin-top: 14px; }
 .body h2 + *, .body h3 + p, .body h3 + div { margin-top: 12px; }
 .body ul:not([class]) { margin: 12px 0 0; padding-left: 20px; color: #c9cdd6; }
 .body ul:not([class]) li { margin-top: 6px; }
@@ -372,12 +372,22 @@ details.fold > summary:hover { color: #fff; }
 .body table { width: 100%; margin-top: var(--s2); border-collapse: collapse; font-size: var(--t-sm); }
 .body th, .body td { text-align: left; vertical-align: top; padding: 12px 16px 12px 0; border-bottom: 1px solid var(--hair); }
 .body thead th { color: var(--ink-faint); font-weight: 500; }
-.body tbody td:first-child { font-size: var(--t-md); }
+.body tbody td:first-child { font-size: var(--t-md); color: var(--ink); }
 .body table + dl { margin-top: var(--s4); }
 
 /* the lists of pages, like /guides/ */
 .index h2 { margin-top: 48px; font-size: clamp(1.35rem, 2.2vw, 1.6rem); }
 .index h2:first-child { margin-top: var(--s4); }
+
+/* ---------- pages outside the sections, like /download/ ---------- */
+.single-page { max-width: calc(var(--wide) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter); }
+.single-page .head { max-width: 46rem; }
+@media (min-width: 901px) {
+  .single-page .body { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 43rem); column-gap: clamp(32px, 5vw, 72px); }
+  .single-page .body > * { grid-column: 2; min-width: 0; }
+  .single-page .body > h2 { grid-column: 1; grid-row: auto / span 2; margin-top: 48px; font-size: 1.6rem; }
+  .single-page .body > h2 + * { margin-top: 50px; }
+}
 
 /* ---------- comparison pages ---------- */
 .wide-page { max-width: calc(var(--wide) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter); }
@@ -464,10 +474,9 @@ img { height: auto; }
   .body tr { padding: 12px 0; border-bottom: 1px solid var(--hair); }
   .body td, .wide-page td { padding: 0; border: 0; }
   .wide-page td { padding: 3px 0; }
-  .body td[data-label] { display: grid; grid-template-columns: 5rem minmax(0, 1fr); }
+  .body td[data-label] { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); }
   .body td[data-label]::before { content: attr(data-label); color: var(--ink-faint); }
   .wide-page td:first-child { width: auto; font-size: var(--t-md); }
-  .wide-page td[data-label] { grid-template-columns: 6rem minmax(0, 1fr); }
   .wide-page td:nth-child(2), .wide-page tbody tr:last-child td:nth-child(2) { margin: 6px -10px; padding: 8px 10px; border-radius: 6px; }
 }
 @media (max-width: 380px) { .bar { gap: 2px; } .home-link { gap: 6px; font-size: 1.1rem; } .home-link svg { width: 28px; height: 28px; } .bar .get { padding-inline: 9px; } }
