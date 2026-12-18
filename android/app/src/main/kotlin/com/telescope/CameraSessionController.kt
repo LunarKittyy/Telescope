@@ -981,6 +981,15 @@ class CameraSessionController(
     // Only the newest of a burst of lens or size changes runs: each one is a full close and reopen of the camera.
     @Volatile private var wantedLens: CameraEntry? = null
     @Volatile private var wantedSize: Pair<Int, Int>? = null
+    // The number of the computer's last camera control the camera has carried out, for the frames' tags
+    private val switches = SwitchStamp()
+
+    // Queued behind the switch that control asked for. Only requests built from here on carry the number, so a frame still on its way
+    // doesn't get it, and a pick of the lens already open builds the request again to carry it
+    fun noteSwitch(number: Long) = post {
+        switches.number = number
+        captureSession?.let(::stillRestartStream)
+    }
 
     fun switchTo(entry: CameraEntry) {
         // Asked again for the lens it's on or going to (the computer resends when a bad link lost the reply): no reopen
@@ -1180,7 +1189,7 @@ class CameraSessionController(
                         if (!keep && previewRecovery.requestKeyframe(SystemClock.uptimeMillis())) built.requestKeyFrame()
                         keep
                     },
-                    cropFor = { ptsUs, waitMs -> CropLog.shared.take(ptsUs, waitMs) },
+                    tagFor = { ptsUs, waitMs -> CropLog.shared.takeTag(ptsUs, waitMs) },
                     onPacket = onH264, onError = { e -> post { if (encoder === built) encoderFailed(e) } },
                     onReorder = { post { if (encoder === built && codec == H264Stream.CODEC_H264) reopen("h264Reorders") } })
                 encoder = built
@@ -1695,7 +1704,7 @@ class CameraSessionController(
             val fps = cameraFps()
             if (!probe) sessionFps = fps
             applyControls(this, fps, requestZoom = if (probe) zoom else frameZoom.forRequest())
-            previewRecovery.requestTag()?.let { setTag(it) }
+            setTag(switches.tag(previewRecovery.requestTag()))
         }.build()
     }
 
@@ -1963,7 +1972,7 @@ class CameraSessionController(
                 ae == CaptureResult.CONTROL_AE_STATE_CONVERGED ||
                 ae == CaptureResult.CONTROL_AE_STATE_LOCKED || ae == CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED
             result.get(CaptureResult.SENSOR_TIMESTAMP)?.let {
-                if (previewRecovery.result(it, ready, request.tag as? Long)) {
+                if (previewRecovery.result(it, ready, (request.tag as? RequestTag)?.recovery)) {
                     android.util.Log.d(TAG, "Preview AE recovered after still: $ae")
                     previewRecovered()
                 }
@@ -1972,7 +1981,7 @@ class CameraSessionController(
             val cam = currentCamera
             val area = cam?.activeArray
             val taken = result.get(CaptureResult.SENSOR_TIMESTAMP)
-            if (cam != null && area != null && taken != null) CropLog.shared.put(taken / 1000, reportedShare(result, cam, area))
+            if (cam != null && area != null && taken != null) CropLog.shared.put(taken / 1000, reportedShare(result, cam, area), cam.id, (request.tag as? RequestTag)?.switch ?: 0)
             result.get(CaptureResult.SENSOR_FRAME_DURATION)?.let { ns ->
                 synchronized(frameDurations) {
                     frameDurations.addLast(ns)
