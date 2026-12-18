@@ -204,7 +204,9 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 <!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/h264.rs rust/crates/streams/src/lenslink/** rust/crates/streams/src/usbmux/** rust/crates/streams/src/network/** -->
 
-- [ ] Start the desktop with `dev --keep --lenslink <phone ip>` and the LensLink app on an iPhone. The picker lists LensLink Camera and the picture arrives, also with plain `--lenslink`, which looks for the phone on the network. With the app set to HEVC, HDR or Log, Telescope switches it to H.264 in standard colour and the picture arrives. While the app is waiting for the camera the card shows "Start the camera in LensLink". Stop works at any point.
+- [ ] With the LensLink app's camera started on an iPhone, **Add a source**, **iPhone with LensLink** lists the phone under Found on your network. **Add** picks it and Start shows the picture. With the app set to HEVC, HDR or Log, Telescope switches it to H.264 in standard colour and the picture arrives. While the app is waiting for the camera the preview shows "Start the camera in LensLink". Stop works at any point.
+- [ ] Adding the same phone by its IP address works too. It is still there after a restart, can be renamed, hidden and removed, and a phone added from the list is still reached after its address changes.
+- [ ] `dev --keep --lenslink <phone ip>` and plain `--lenslink` still list a LensLink Camera source that streams.
 - [ ] Turn the Microphone card on with **Send phone mic to OBS** on in LensLink. The phone's voice comes out of the virtual mic for a few minutes without clicks or gaps and the meter moves. Turning that toggle off brings up a hint on the card to turn it on. The sound returns within seconds of doing so.
 - [ ] Start with `dev --keep --lenslink usb`, the iPhone on a cable and Wi-Fi off. Picture and mic arrive. Unplug the cable, then close LensLink. The waiting screen shows what to do each time and streaming resumes once it's done. Check Windows with Apple Devices installed too.
 

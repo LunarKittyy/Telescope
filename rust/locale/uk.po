@@ -1815,6 +1815,9 @@ msgstr "Частота кадрів кодувальника"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Спочатку введіть адресу, що починається з http:// або https://."
 
+msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
+
 msgid "Even"
 msgstr "Рівномірно"
 
@@ -2188,6 +2191,9 @@ msgstr "Майстер-гама"
 
 msgid "General"
 msgstr "Загальні"
+
+msgid "Get LensLink"
+msgstr ""
 
 msgid "Get VB-Cable"
 msgstr "Отримати VB-Cable"
@@ -2611,6 +2617,9 @@ msgstr "Відомості про вашу систему для додаван�
 msgid "Install"
 msgstr "Встановити"
 
+msgid "Install LensLink on the iPhone and start its camera."
+msgstr ""
+
 msgid "Install VB-Cable"
 msgstr "Встановити VB-Cable"
 
@@ -2833,7 +2842,7 @@ msgstr "Перемикання об'єктива"
 msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
-msgid "LensLink Camera is removed from the source picker."
+msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
@@ -3836,6 +3845,9 @@ msgstr "Лише поки транслює одна камера."
 
 msgid "Open"
 msgstr "Відкрити"
+
+msgid "Open LensLink on the iPhone and start the camera."
+msgstr ""
 
 msgid "Open LensLink on the iPhone."
 msgstr ""
@@ -5948,8 +5960,8 @@ msgstr "Транслюйте з ігор, OBS та інших програм н�
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Транслюйте з програм на цьому комп'ютері, які передають свою картинку через Spout."
 
-msgid "Stream from the LensLink camera on your phone."
-msgstr "Трансляція з камери LensLink на телефоні."
+msgid "Stream from the LensLink camera on your iPhone."
+msgstr ""
 
 msgid "Stream from the Moblin app on an iPhone."
 msgstr ""
@@ -6518,6 +6530,9 @@ msgstr "ШІ нічого не змінював."
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Картка «Камера» містить власні параметри «Різкість» і «Шумозаглушення» телефону. Одночасне використання обох погіршує вигляд."
+
+msgid "The LensLink camera app over Wi-Fi"
+msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
 msgstr "Компонент Linux, який забезпечує роботу віртуальної камери"
@@ -8680,6 +8695,16 @@ msgstr "гарячі клавіші комбінація клавіш клаві
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "апаратне прискорення відеокарта графічний процесор декодування швидше процесор ноутбук hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+
+msgid "iPhone with LensLink"
+msgstr ""
+
+#, python-brace-format
+msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone's IP address"
+msgstr ""
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -11061,6 +11086,9 @@ msgstr "∞"
 
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "Трансляція з будь-якого браузера: без додатка на телефоні, достатньо відкрити там посилання або код"
+
+#~ msgid "Stream from the LensLink camera on your phone."
+#~ msgstr "Трансляція з камери LensLink на телефоні."
 
 #~ msgid "Streaming from webcams and capture cards plugged into this computer."
 #~ msgstr "Трансляція з вебкамер і пристроїв відеозахоплення, підключених до цього комп'ютера."

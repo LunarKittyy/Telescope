@@ -38,6 +38,42 @@ pub struct FoundSource {
     pub icon: String,
 }
 
+/// A kind of source a plugin offers in Add a source, whose own step asks for an address (SourceKindOffered). Every text is in the person's
+/// language already. The ids of its sources, and of what it finds on the network (FoundSources), start with "<id>:".
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SourceKindOffer {
+    pub id: String,
+    /// "iPhone with LensLink", and a few words under it in the list of kinds.
+    pub title: String,
+    pub sub: String,
+    /// An icon's name (Icons.named).
+    pub icon: String,
+    /// One short line on getting the other end ready, on the kind's step.
+    pub how_to: String,
+    /// The same for the Connection card while one of its sources waits.
+    #[serde(default)]
+    pub card_hint: String,
+    /// A link under how_to; both "" for none.
+    #[serde(default)]
+    pub link_text: String,
+    #[serde(default)]
+    pub link_url: String,
+    /// The address field's label and what it shows while empty.
+    pub field_label: String,
+    #[serde(default)]
+    pub placeholder: String,
+    /// Its sources now, each with the dim line under its name in Sources.
+    #[serde(default)]
+    pub sources: Vec<KindSource>,
+}
+
+/// One source of a SourceKindOffer.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct KindSource {
+    pub id: String,
+    pub sub: String,
+}
+
 /// A source a plugin remembers settings for (browsers), as the phones list shows it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RememberedSource {
@@ -196,8 +232,21 @@ events! {
     /// Everything of one kind or another found on the network now that could be added as a source; replaces the last list. Sources shows
     /// them in Found on your network, and FoundSourceAdded comes back when Add is pressed.
     "found_sources" => FoundSources { sources: Vec<FoundSource> },
+    /// What one kind of source (SourceKindOffered) found now; replaces that kind's last list and leaves the others. Their ids start
+    /// with "<kind>:".
+    "found_kind_sources" => FoundKindSources { kind: String, sources: Vec<FoundSource> },
     /// Add was pressed on one of found_sources: whoever found it adds it.
     "found_source_added" => FoundSourceAdded { source_id: String },
+    /// A plugin offers a kind of source in Add a source; again whenever its sources change.
+    "source_kind_offered" => SourceKindOffered { offer: SourceKindOffer },
+    /// The kind is gone (its plugin was switched off).
+    "source_kind_removed" => SourceKindRemoved { kind: String },
+    /// An address was entered on a kind's step: its plugin answers with SourceAdded or SourceRefused.
+    "source_address_entered" => SourceAddressEntered { kind: String, address: String },
+    /// A plugin added the source asked for (from an address, or FoundSourceAdded) and it's offered already: it gets picked.
+    "source_added" => SourceAdded { source_id: String },
+    /// The address wasn't taken: why, in the person's language.
+    "source_refused" => SourceRefused { kind: String, text: String },
     /// How a source that isn't a phone is doing, for the Connection card's one status line: kind is "warn", "err" or "" and text is a
     /// few words ("Firefox is using it"); detail is the longer sentence for its tooltip. An empty text takes the line back to the usual.
     "source_status" => SourceStatus { source_id: String, kind: String, text: String, detail: String },

@@ -13,6 +13,7 @@
     "face_exposure",
     "framing",
     "fun_pack",
+    "lenslink",
     "microphone",
     "monitoring",
     "name_tag",
@@ -599,6 +600,7 @@
       "browser:000000000000000000000003": 1
     },
     "plugin_configs": {
+      "lenslink": {},
       "adjustments": {
         "balance": true,
         "dynamic": true,

@@ -6,6 +6,7 @@
     "camera_control",
     "colour_grading",
     "connection",
+    "lenslink",
     "microphone",
     "name_tag",
     "onboarding",
@@ -361,6 +362,7 @@
       "00000000-0000-4000-8000-000000000001": 0
     },
     "plugin_configs": {
+      "lenslink": {},
       "adjustments": {
         "balance": true,
         "dynamic": true,

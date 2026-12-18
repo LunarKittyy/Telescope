@@ -198,9 +198,6 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
     // Added plugins can't take a built-in's name (a test checks this list is every built-in plugin)
     let lenslink = dev::lenslink_target();
     let mut reserved: Vec<String> = telescope_shell::plugins::ORDER.iter().map(|n| n.to_string()).collect();
-    if lenslink.is_some() {
-        reserved.push(telescope_streams::lenslink::PLUGIN_NAME.into());
-    }
     let mobcam = dev::mobcam();
     if mobcam {
         reserved.push(telescope_streams::mobcam::PLUGIN_NAME.into());
@@ -236,11 +233,9 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
         plugins: Box::new(move || {
             let browser = machine.browser(browser_media.clone());
             let browser_mics = Arc::new(browser.mics());
-            let lenslink = lenslink.map(telescope_streams::lenslink::LensLinkPlugin::new);
+            let lenslink = telescope_streams::lenslink::LensLinkPlugin::new(lenslink);
             let mut microphone = telescope_audio::plugin::MicrophonePlugin::with_link(mic_link.clone()).with_source_audio(browser_mics);
-            if let Some(lenslink) = &lenslink {
-                microphone = microphone.with_source_audio(lenslink.mics());
-            }
+            microphone = microphone.with_source_audio(lenslink.mics());
             let mut plugins: Vec<Box<dyn telescope_core::plugin::Plugin>> = vec![
                 // In the order of the plugin list, which is also the order frames go through them within a stage
                 Box::new({
@@ -256,6 +251,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                 Box::new(machine.scrcpy()),
                 Box::new(machine.spout()),
                 Box::new(machine.spout_send()),
+                Box::new(lenslink),
                 Box::new(telescope_effects::cinema::CinemaPlugin::new()),
                 Box::new(telescope_effects::background::BackgroundPlugin::with_reader(pictures.clone())),
                 Box::new(telescope_effects::face_exposure::FaceExposurePlugin::new()),
@@ -287,9 +283,6 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                 Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(setup_media.clone())),
                 Box::new(telescope_system::mcp::McpPlugin::new(telescope_system::mcp::McpHandle::global())),
             ];
-            if let Some(lenslink) = lenslink {
-                plugins.push(Box::new(lenslink));
-            }
             if mobcam {
                 plugins.push(Box::new(telescope_streams::mobcam::MobcamPlugin));
             }

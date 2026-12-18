@@ -2,6 +2,7 @@
 //! so only the instance name and the address count.
 
 use mdns_sd::{RecvTimeoutError, ServiceDaemon, ServiceEvent};
+use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 use std::time::{Duration, Instant};
 use telescope_core::media::OpenStop;
@@ -10,7 +11,7 @@ const SERVICE_TYPE: &str = "_lenslink._tcp.local.";
 const POLL: Duration = Duration::from_millis(100);
 
 /// A phone that announced itself.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Found {
     pub name: String,
     pub address: Ipv4Addr,
@@ -20,6 +21,43 @@ pub struct Found {
 /// Ends early when `open` is stopped. Without multicast (or on a network that drops it) it returns nothing.
 pub fn find(open: &OpenStop, wait: Duration, settle: Duration) -> Vec<Found> {
     find_type(SERVICE_TYPE, open, wait, settle)
+}
+
+/// Watches for announcements until dropped, calling `changed` with every phone there is now whenever that changes.
+/// Its thread sleeps until the network says something.
+pub fn watch(changed: impl FnMut(&[Found]) + Send + 'static) -> Option<Watcher> {
+    watch_type(SERVICE_TYPE, changed)
+}
+
+pub struct Watcher {
+    daemon: ServiceDaemon,
+}
+
+impl Drop for Watcher {
+    fn drop(&mut self) {
+        // Ends the browse's channel, which wakes the thread for the last time
+        let _ = self.daemon.shutdown();
+    }
+}
+
+fn watch_type(service_type: &'static str, mut changed: impl FnMut(&[Found]) + Send + 'static) -> Option<Watcher> {
+    let daemon = ServiceDaemon::new().ok()?;
+    let events = daemon.browse(service_type).ok()?;
+    std::thread::spawn(move || {
+        let mut phones: BTreeMap<String, Found> = BTreeMap::new();
+        while let Ok(event) = events.recv() {
+            let moved = match event {
+                ServiceEvent::ServiceResolved(info) => announced(info.get_fullname(), service_type, info.get_addresses_v4())
+                    .is_some_and(|phone| phones.insert(info.get_fullname().to_string(), phone.clone()).as_ref() != Some(&phone)),
+                ServiceEvent::ServiceRemoved(_, fullname) => phones.remove(&fullname).is_some(),
+                _ => false,
+            };
+            if moved {
+                changed(&phones.values().cloned().collect::<Vec<_>>());
+            }
+        }
+    });
+    Some(Watcher { daemon })
 }
 
 /// The phone behind one announcement: its instance name and the address most likely to be reachable, if it has one.
@@ -73,6 +111,17 @@ mod tests {
     fn an_announcement_without_a_usable_address_is_left_out() {
         assert_eq!(announced("a._lenslink._tcp.local.", SERVICE_TYPE, []), None);
         assert_eq!(announced("a._lenslink._tcp.local.", SERVICE_TYPE, [Ipv4Addr::LOCALHOST, Ipv4Addr::UNSPECIFIED]), None);
+    }
+
+    #[test]
+    fn dropping_the_watcher_ends_its_thread() {
+        let (alive, ended) = std::sync::mpsc::channel::<()>();
+        let Some(watcher) = watch(move |_| {
+            let _ = &alive;
+        }) else { return };
+        drop(watcher);
+        // The thread holds the callback, so its sender goes when the thread does
+        assert_eq!(ended.recv_timeout(Duration::from_secs(5)), Err(std::sync::mpsc::RecvTimeoutError::Disconnected));
     }
 
     #[test]

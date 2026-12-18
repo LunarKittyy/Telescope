@@ -1809,6 +1809,9 @@ msgstr "编码器帧率"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "请先输入以 http:// 或 https:// 开头的地址。"
 
+msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
+
 msgid "Even"
 msgstr "匀速"
 
@@ -2182,6 +2185,9 @@ msgstr "伽玛主控"
 
 msgid "General"
 msgstr "常规"
+
+msgid "Get LensLink"
+msgstr ""
 
 msgid "Get VB-Cable"
 msgstr "获取 VB-Cable"
@@ -2605,6 +2611,9 @@ msgstr "可包含在问题报告中的配置信息"
 msgid "Install"
 msgstr "安装"
 
+msgid "Install LensLink on the iPhone and start its camera."
+msgstr ""
+
 msgid "Install VB-Cable"
 msgstr "安装 VB-Cable"
 
@@ -2821,7 +2830,7 @@ msgstr "切换镜头"
 msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
-msgid "LensLink Camera is removed from the source picker."
+msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
@@ -3818,6 +3827,9 @@ msgstr "仅在单个相机串流时可用。"
 
 msgid "Open"
 msgstr "打开"
+
+msgid "Open LensLink on the iPhone and start the camera."
+msgstr ""
 
 msgid "Open LensLink on the iPhone."
 msgstr ""
@@ -5918,8 +5930,8 @@ msgstr "从这台电脑上通过 Spout 共享画面的游戏、OBS 和其他程�
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "从这台电脑上通过 Spout 共享画面的程序串流。"
 
-msgid "Stream from the LensLink camera on your phone."
-msgstr "从手机上的 LensLink 相机串流。"
+msgid "Stream from the LensLink camera on your iPhone."
+msgstr ""
 
 msgid "Stream from the Moblin app on an iPhone."
 msgstr ""
@@ -6484,6 +6496,9 @@ msgstr "AI 尚未做任何更改。"
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "“相机”卡片中已有手机自带的“锐化”和“降噪”。两者同时开启效果会更差。"
+
+msgid "The LensLink camera app over Wi-Fi"
+msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
 msgstr "提供虚拟相机的 Linux 组件"
@@ -8642,6 +8657,16 @@ msgstr "热键 快捷键 按键绑定 一键对讲 静音 添加 移除 hotkey h
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "硬解 硬件加速 显卡 解码 更快 处理器 笔记本 hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+
+msgid "iPhone with LensLink"
+msgstr ""
+
+#, python-brace-format
+msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone's IP address"
+msgstr ""
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -11007,6 +11032,9 @@ msgstr "∞"
 
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "从任意浏览器串流：手机无需安装应用，直接打开链接或扫码即可"
+
+#~ msgid "Stream from the LensLink camera on your phone."
+#~ msgstr "从手机上的 LensLink 相机串流。"
 
 #~ msgid "Streaming from webcams and capture cards plugged into this computer."
 #~ msgstr "从插入这台电脑的摄像头和采集卡串流。"

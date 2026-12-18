@@ -173,6 +173,7 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
         Box::new(telescope_setup::stats::StatsPlugin::new()),
         Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(Arc::new(telescope_media::FfmpegMedia))),
         Box::new(telescope_system::mcp::McpPlugin::new(telescope_system::mcp::McpHandle::default())),
+        Box::new(telescope_streams::lenslink::LensLinkPlugin::new(None).without_discovery()),
     ];
     plugins.extend(telescope_shell::plugins::builtins(None, bus));
     plugins
@@ -182,6 +183,7 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
 const NOT_IN_PRESETS: &[(&str, &str)] = &[
     ("setup", "machine-wide options, not a look"),
     ("connection", "connection state, not a look"),
+    ("lenslink", "the iPhones added, not a look"),
     ("monitoring", "a readout, nothing to recall"),
     ("stats", "a readout, nothing to recall"),
     ("adjustments", "what the computer does to cope, not a look"),
@@ -704,8 +706,8 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let dir = telescope_core::testing::scratch_dir("lenslink-removal");
-    let w = build(&dir, None);
-    let plugin = telescope_streams::lenslink::LensLinkPlugin::new(telescope_streams::lenslink::Target::Address(listener.local_addr().unwrap()));
+    let w = build(&dir, Some("lenslink"));
+    let plugin = telescope_streams::lenslink::LensLinkPlugin::new(Some(telescope_streams::lenslink::Target::Address(listener.local_addr().unwrap()))).without_discovery();
     assert!(!w.streams.plugin_sources.borrow().contains_key("lenslink:camera"));
     w.state.borrow_mut().register(Box::new(plugin)).unwrap();
     w.process();
@@ -756,6 +758,24 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
     assert!(!w.is_streaming());
     assert_eq!(socket.read(&mut [0]).unwrap(), 0, "removal closes the connection");
     w.shut_down();
+    window::forget();
+}
+
+#[test]
+fn an_added_iphone_is_still_a_source_after_a_restart() {
+    let dir = telescope_core::testing::scratch_dir("lenslink-restart");
+    let has_it = |w: &Window| w.streams.plugin_sources.borrow().contains_key("lenslink:1");
+    let w = build(&dir, None);
+    w.emit(telescope_core::Event::SourceAddressEntered { kind: "lenslink".into(), address: "192.168.1.20".into() });
+    w.process();
+    assert!(has_it(&w));
+    assert!(w.state.borrow_mut().save_now());
+    w.shut_down();
+    window::forget();
+
+    let again = build(&dir, None);
+    assert!(has_it(&again));
+    again.shut_down();
     window::forget();
 }
 

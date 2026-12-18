@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/link/src/browser rust/crates/link/web rust/crates/outputs/src/webcam* rust/crates/outputs/src/spout* rust/crates/outputs/src/pipewire/sender.rs rust/crates/shell/src/sources.rs rust/crates/shell/src/extra_cameras.rs rust/crates/streams/src/scrcpy rust/crates/streams/ui/scrcpy.slint rust/crates/effects/src/composite* rust/crates/effects/src/compositor* rust/crates/effects/src/stereo*; checked: 2796c4d4f -->
+<!-- covers: rust/crates/link/src/browser rust/crates/link/web rust/crates/outputs/src/webcam* rust/crates/outputs/src/spout* rust/crates/outputs/src/pipewire/sender.rs rust/crates/shell/src/sources.rs rust/crates/shell/src/extra_cameras.rs rust/crates/streams rust/crates/effects/src/composite* rust/crates/effects/src/compositor* rust/crates/effects/src/stereo*; checked: 2796c4d4f -->
 # Sources and layouts
 
 Other phones, cameras and the browser, putting several cameras on screen and making 3D from two phones.
@@ -20,6 +20,19 @@ Stream from anything with a browser (an iPhone, a tablet, another laptop) with n
 - The card shows what the browser really sends, like "H.264, 1280×720 at 30 fps". It can be lower than what you picked when the device or Wi-Fi can't keep up. If the device's processor is the limit the card warns and a lower resolution or frame rate usually helps
 - On Linux the virtual camera is 1920x1080 unless you set another canvas under Video in Settings
 
+## iPhone with LensLink
+
+[LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi. It's an early version in Telescope: you get the picture and the phone's mic, without camera controls.
+
+1. Install LensLink on the iPhone, open it and start the camera. The phone and the computer have to be on the same network.
+2. In Telescope choose **Add a source** and **iPhone with LensLink**.
+3. Press **Add** next to the phone under **Found on your network**, or type the phone's IP address. Found phones are also listed in **Settings**, **Sources**.
+4. For sound, turn on **Send phone mic to OBS** in LensLink and turn on the Microphone card in Telescope.
+
+The dev desktop can also reach LensLink over a cable ([how](../development/building.md#try-a-change-without-touching-your-real-install)).
+
+A phone added from the list is found again when its address changes. One added by address stays at that address. LensLink has to send H.264 in standard colour. If Telescope asks, turn off HEVC, HDR and Log there. To hide all of this, switch off **LensLink Camera** in **Settings**, **Plugins**.
+
 ## Android through scrcpy
 
 Stream the camera of an Android 12 or newer phone without installing the Telescope app on it. Telescope reaches it over adb and puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone for as long as the stream runs. There is nothing else to install, scrcpy itself included.
@@ -40,9 +53,8 @@ Stream the camera of an Android 12 or newer phone without installing the Telesco
 
 ## Other camera apps (not in releases yet)
 
-Three sources that take the video from another app are early Lab versions. Release and nightly builds don't have them yet. Only the dev desktop can add them, with a flag ([how to run each one](../development/building.md#try-a-change-without-touching-your-real-install)).
+Two more sources that take the video from another app are early Lab versions. Release and nightly builds don't have them yet. Only the dev desktop can add them, with a flag ([how to run each one](../development/building.md#try-a-change-without-touching-your-real-install)).
 
-- **LensLink Camera** takes an iPhone's picture and mic from the LensLink app, over Wi-Fi or a cable
 - **Moblin Mobcam** takes an iPhone's picture from the Moblin app, only over a cable and only as H.264. There is no sound
 - **Network stream** takes H.264 over RTSP, SRT or RTMP from an app or an IP camera. There is no sound and no H.265 or RTSPS
 

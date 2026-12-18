@@ -479,6 +479,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
                 Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(None)),
                 Box::new(telescope_link::plugin::ConnectionPlugin::new(connection.clone(), shared)),
+                Box::new(telescope_streams::lenslink::LensLinkPlugin::new(None).without_discovery()),
                 Box::new(telescope_effects::chroma_key::ChromaKeyPlugin::with_reader(pictures)),
                 Box::new(telescope_effects::face_exposure::FaceExposurePlugin::new()),
                 Box::new(telescope_effects::framing::FramingPlugin::new()),
@@ -1374,6 +1375,7 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
             ..Setup::window(Some(services(quiet())), config, 940.0, 830.0)
         }
     }));
+    lenslink_scenes(scenes);
     // The Connection card for a webcam: one status line, with and without a problem
     for (id, problem) in [("connection-webcam", false), ("connection-webcam-busy", true)] {
         scenes.push(Scene::new(id, move || {
@@ -1392,6 +1394,63 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
             }
         }));
     }
+}
+
+/// An added iPhone and one announcing itself, both made up.
+fn lenslink_setup(page: Page, width: f32, height: f32, pick: bool, call: fn(&std::rc::Rc<telescope_shell::window::Window>)) -> Setup {
+    let (mut config, sources) = sources_setup(1, 1);
+    config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
+    config["plugin_configs"]["connection"]["phones"][0]["name"] = json!("My phone");
+    if pick {
+        config["plugin_configs"]["connection"]["selected_phone"] = json!("lenslink:1");
+    }
+    config["plugin_configs"]["lenslink"] = json!({"phones": [{"id": "lenslink:1", "name": "Desk iPhone", "address": "192.168.1.20"}]});
+    Setup {
+        page,
+        then: Some(Box::new(move |w| {
+            // Next to the LensLink source the plugin offers itself
+            let mut all = sources.clone();
+            all.extend(w.streams.plugin_sources.borrow().iter().filter(|(id, _)| id.starts_with("lenslink:"))
+                .map(|(id, source)| telescope_core::event::SourceName { id: id.clone(), name: source.lock().unwrap().name() }));
+            w.emit(telescope_core::Event::StreamSourcesChanged { sources: all });
+            w.emit(telescope_core::Event::FoundKindSources { kind: "lenslink".into(), sources: vec![telescope_core::event::FoundSource {
+                id: "lenslink:iPad".into(), name: "iPad".into(), kind: "iPhone with LensLink".into(), address: "192.168.1.30".into(), icon: "video".into() }] });
+            if pick {
+                w.emit(telescope_core::Event::SelectSource { source_id: "lenslink:1".into() });
+            }
+            call(w);
+        })),
+        ..Setup::window(Some(services(quiet())), config, width, height)
+    }
+}
+
+fn lenslink_scenes(scenes: &mut Vec<Scene>) {
+    let dialog = || Page::Dialog { frame: "DialogFrame".into(), owner: "ConnectionCard".into() };
+    scenes.push(Scene::new("lenslink-picker", || {
+        lenslink_setup(Page::Picker { label: "Source".into(), size: (420.0, 360.0) }, WIDTH_THREE_COL, 700.0, true, |_| {})
+    }));
+    scenes.push(Scene::new("lenslink-card", || lenslink_setup(Page::Card { plugin: "connection".into() }, CARD_WIDTH, 400.0, true, |_| {})));
+    scenes.push(Scene::new("lenslink-kinds", move || {
+        lenslink_setup(dialog(), WIDTH_THREE_COL, 900.0, false, |w| {
+            w.call_ui("connection", "card", "add-source");
+        })
+    }));
+    scenes.push(Scene::new("lenslink-step", move || {
+        lenslink_setup(dialog(), WIDTH_THREE_COL, 900.0, false, |w| {
+            w.call_ui("connection", "card", "add-source");
+            w.call_ui_with("connection", "card", "add-kind-picked", &[json!("lenslink")]);
+        })
+    }));
+    scenes.push(Scene::new("lenslink-step-error", move || {
+        lenslink_setup(dialog(), WIDTH_THREE_COL, 900.0, false, |w| {
+            w.call_ui("connection", "card", "add-source");
+            w.call_ui_with("connection", "card", "add-kind-picked", &[json!("lenslink")]);
+            w.call_ui_with("connection", "card", "add-address", &[json!("desk phone")]);
+        })
+    }));
+    scenes.push(Scene::new("lenslink-sources-tab", || {
+        lenslink_setup(Page::Settings("sources".into()), 940.0, 830.0, true, |w| telescope_shell::settings::open(w, "sources"))
+    }));
 }
 
 #[cfg(test)]

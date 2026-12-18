@@ -1809,6 +1809,9 @@ msgstr "인코더 프레임 레이트"
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "먼저 http:// 또는 https://로 시작하는 주소를 입력하세요."
 
+msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
+
 msgid "Even"
 msgstr "균일"
 
@@ -2182,6 +2185,9 @@ msgstr "감마 마스터"
 
 msgid "General"
 msgstr "일반"
+
+msgid "Get LensLink"
+msgstr ""
 
 msgid "Get VB-Cable"
 msgstr "VB-Cable 다운로드"
@@ -2605,6 +2611,9 @@ msgstr "버그 신고에 포함할 설정 환경 정보"
 msgid "Install"
 msgstr "설치"
 
+msgid "Install LensLink on the iPhone and start its camera."
+msgstr ""
+
 msgid "Install VB-Cable"
 msgstr "VB-Cable 설치"
 
@@ -2821,7 +2830,7 @@ msgstr "렌즈 전환"
 msgid "LensLink Camera"
 msgstr "LensLink 카메라"
 
-msgid "LensLink Camera is removed from the source picker."
+msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
@@ -3818,6 +3827,9 @@ msgstr "하나의 카메라만 스트리밍할 때 가능해요."
 
 msgid "Open"
 msgstr "열기"
+
+msgid "Open LensLink on the iPhone and start the camera."
+msgstr ""
 
 msgid "Open LensLink on the iPhone."
 msgstr ""
@@ -5918,8 +5930,8 @@ msgstr "Spout을 통해 화면을 공유하는 게임, OBS 및 이 컴퓨터의 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Spout을 통해 화면을 공유하는 이 컴퓨터의 프로그램에서 스트리밍해요."
 
-msgid "Stream from the LensLink camera on your phone."
-msgstr "휴대폰의 LensLink 카메라에서 스트리밍해요."
+msgid "Stream from the LensLink camera on your iPhone."
+msgstr ""
 
 msgid "Stream from the Moblin app on an iPhone."
 msgstr ""
@@ -6484,6 +6496,9 @@ msgstr "AI가 변경한 내용이 없어요."
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "카메라 카드에는 휴대폰 자체의 선명도 및 노이즈 감소 기능이 있어요. 둘 다 사용하면 화질이 더 안 좋아 보일 수 있어요."
+
+msgid "The LensLink camera app over Wi-Fi"
+msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
 msgstr "가상 카메라를 제공하는 Linux 구성 요소"
@@ -8642,6 +8657,16 @@ msgstr "단축키 키 지정 키 바인딩 ptt 음소거 추가 제거 hotkey ho
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "하드웨어 가속 gpu 그래픽 카드 nvidia cuda amd intel vaapi d3d11 디코드 디코딩 h264 더 빠른 cpu 프로세서 노트북 4k hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+
+msgid "iPhone with LensLink"
+msgstr ""
+
+#, python-brace-format
+msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone's IP address"
+msgstr ""
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -11007,6 +11032,9 @@ msgstr "∞"
 
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "모든 브라우저에서 스트리밍: 휴대폰에 앱을 설치할 필요 없이 링크나 코드만 열면 돼요"
+
+#~ msgid "Stream from the LensLink camera on your phone."
+#~ msgstr "휴대폰의 LensLink 카메라에서 스트리밍해요."
 
 #~ msgid "Streaming from webcams and capture cards plugged into this computer."
 #~ msgstr "이 컴퓨터에 연결된 웹캠과 캡처 카드로 스트리밍해요."
