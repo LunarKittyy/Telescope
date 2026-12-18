@@ -134,8 +134,8 @@ pub fn manual_command(steps: &[Step]) -> String {
         Step::Write(path, line) => format!("echo {} | sudo tee {path} > /dev/null", quote(line)),
         Step::Pause(cmd) => cmd.clone(),
         Step::Run(cmd) => format!("sudo {cmd}"),
-        // By hand a failure is there to see, and fish has no braces to undo with
-        Step::Apply(steps, _) => manual_command(steps),
+        // The first undo step is enough by hand, and fish has no braces to group more
+        Step::Apply(steps, undo) => format!("{} || {}", manual_command(steps), manual_command(&undo[..1])),
     }).collect::<Vec<_>>().join(" && ")
 }
 
@@ -1157,6 +1157,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    // Runs the script for real, with its paths put where the test can write
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_rule_udev_didnt_take_up_is_removed_so_it_can_be_set_up_again() {
         let dir = std::env::temp_dir().join(format!("telescope-rule-{}", std::process::id()));
@@ -1169,6 +1171,23 @@ mod tests {
             let fake = format!("udevadm() {{ [ \"$1\" != {failing} ]; }}; {script}");
             let worked = std::process::Command::new("sh").args(["-c", &fake]).status().unwrap().success();
             assert_eq!((worked, rule.exists()), (failing == "nothing", failing == "nothing"), "{failing}: {fake}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    // Runs the script for real, with its paths put where the test can write
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_pasted_command_takes_the_rule_away_when_udev_didnt_take_it_up() {
+        let dir = std::env::temp_dir().join(format!("telescope-paste-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let rule = dir.join("70-telescope-aoa.rules");
+        let steps = setup(&state(true, false)).usb_rule_install_steps();
+        let command = manual_command(&steps).replace(USB_RULE_PATH, &rule.to_string_lossy());
+        for (failing, stays) in [("control", false), ("nothing", true)] {
+            let fake = format!("sudo() {{ \"$@\"; }}; udevadm() {{ [ \"$1\" != {failing} ]; }}; {command}");
+            std::process::Command::new("sh").args(["-c", &fake]).status().unwrap();
+            assert_eq!(rule.exists(), stays, "{failing}: {fake}");
         }
         std::fs::remove_dir_all(&dir).unwrap();
     }
