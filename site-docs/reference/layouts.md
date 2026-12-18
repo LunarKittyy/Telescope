@@ -2,11 +2,122 @@
 title = "Several cameras and 3D: Telescope"
 description = "Several cameras at once, One picture layouts, transitions and 3D from two phones."
 weight = 8
-template = "moved.html"
 
 [extra]
 nav = "Several cameras and 3D"
 group = "Sources and outputs"
 hint = "One picture, its layouts and 3D from two phones"
-to = "https://github.com/LunarKittyy/Telescope/blob/master/docs/features/sources.md#several-cameras-at-once"
+h1 = "Several cameras and 3D"
+lede = "Running more than one camera, putting them in one picture and making 3D from two phones."
+describes = "5.3"
+meta = "Looking for steps? [Several cameras in one picture](@/guides/several-cameras.md)."
+next = ["guides/several-cameras.md", "reference/sources.md", "guides/presets-and-shortcuts.md"]
+covers = ["docs/features/sources.md"]
+checked = "e4e9dc258"
 +++
+
+## Several cameras at once {#several-cameras-at-once}
+
+Click **+** next to **Stop** while streaming to add another phone, browser camera or webcam, up to four.
+
+Virtual cameras
+: Each gets its own: **Telescope** and **Telescope #2** to **#4**. The first time Telescope adds them and asks for your password (Linux) or permission (Windows). **Extra cameras** under **Virtual camera & phone** in settings removes them. On Linux, **Load when the computer starts** brings them back after a restart. A phone gets the same one as last time if it's free.
+
+Tiles
+: A row shows every stream, its camera and whether it's live. Click one for its settings. The **x** stops that stream and **Stop** stops all of them.
+
+Effects
+: They belong to the camera you set them on. Turning on Background for one leaves the others alone.
+
+Microphone
+: One stream has it at a time, the first one started. To move it, click another tile and turn on **Phone mic**.
+
+Limits
+: With more than one stream there's no mic-only mode, the canvas size can't change and automatic stopping waits until all of them have stopped. Extra cameras use the **Canvas size** under **Video** (1920x1080 on Auto), with black bars for other shapes.
+
+## Several cameras in one picture {#several-cameras-in-one-picture}
+
+Switch on **Several cameras in one picture** under **Streaming and devices** in Plugins. It puts your running streams into one picture, for apps that only take one camera. The switch on the **One picture** card turns it on and **Edit picture…** opens the editor with a live preview.
+
+It goes out on the **Telescope** camera, whichever stream is using it. The other streams also go to their own cameras, for OBS scenes that use them one by one. It needs at least two of its streams running. One that drops leaves the picture after 3 seconds and rejoins when it reconnects. It pauses while nothing goes to **Telescope** or that camera is off. Its frame rate is that of the stream on **Telescope** and its size is the canvas size.
+
+### The editor {#editor}
+
+Move
+: Drag a stream, or nudge it with the arrow keys (Shift moves ten pixels). Edges snap to the picture and the other streams. Hold Ctrl to place it freely.
+
+Resize
+: Drag a corner or side to scale it. Shift stretches it and Alt crops the side you drag.
+
+Zoom
+: Scroll over a stream to zoom in, up to **Max zoom** under **Video**, and drag with the right mouse button to choose which part shows.
+
+Streams list
+: Front layer on top. The eye adds or removes a stream and the lock stops it being changed (clicks pass through it). Drag rows to reorder, or use **Send back** and **Bring forward**.
+
+Picked stream
+: **Place** takes exact X, Y, W and H in pixels. **Trade places with** swaps position, size and layer with another. **Crop in %** trims each side and **Reset crop** clears it. **Fit its shape** shows its real shape.
+
+Looks
+: Each stream can have a border and rounded corners, over a background colour or picture. **Cut out** shows only the person, using that stream's Background or Chroma key. Until there's a cut-out, the tile shows nothing.
+
+### Layouts and transitions {#layouts}
+
+**Start from** lays out the running streams **Side by side**, **Big and small** or in a **Grid**. Save layouts under a name and pick them on the card. A keyboard shortcut can switch to one, and a preset brings back the layout it was saved with without changing your saved ones. Choose **Leave the layout** in the preset to keep the current one.
+
+Switching layouts plays the **Transition** from the card. **Length** is 0.1 to 3 seconds and **Easing** is **Springy**, **Smooth**, **Bouncy** or **Even**.
+
+{% <fold title="What each transition does"> %}
+- **Glide** moves tiles that are in both layouts to their new places while the rest fade.
+- **Shuffle** moves them one after another, lifting them on the way. **Bounce** is a Glide where tiles land with small hops.
+- **Crossfade**, **Slide**, **Push**, **Zoom** and **Wipe** mix the old picture with the new.
+- **Iris** opens the new picture in a circle, **Curtain** from the middle sideways, **Blinds** in eight slats and **Dissolve** in small squares. **Pixelate** breaks both into big squares that shrink again.
+- **Cut** switches at once.
+{% </fold> %}
+
+With **Motion** set to Reduced under **Appearance**, every transition is a short crossfade. With motion off it's a cut. Changes made in the editor apply straight away.
+
+### Auto director {#auto-director}
+
+Off by default, and needs two saved layouts and the download that finds people. Your chosen layout is home. When hands stay in view of another camera for 3 seconds, such as yours on a desk, it switches to the saved layout that shows that camera biggest. After 6 seconds without hands it goes home, with at least 5 seconds between switches. Picking a layout or opening the editor takes over. It doesn't listen to audio.
+
+## 3D from two phones {#3d-from-two-phones}
+
+Two phones streaming at once become one 3D picture on the **Telescope** camera. It's a Lab plugin: switch on **3D** under **Streaming and devices**, then the switch on the **3D** card. The first stream started is the left eye. Both phones need a recent phone app, and two phones of the same model work best.
+
+Look
+: **Red/cyan** for glasses or **Side by side** for a headset or 3D screen. On a 16:9 canvas side by side squeezes each eye. Set 3840x1080 under **Video** for full width.
+
+Swap eyes
+: Fixes a picture that looks inside out.
+
+Sync
+: Pictures are paired by when they were taken. The card reads **In sync**, **Rough sync** or **Not synced** (an older phone app, a webcam or the browser camera, where the newest pictures are used). If one stream stalls, you get the other phone flat and the card reads **Waiting**.
+
+Fine tune
+: Sliders to line the pictures up. Double-click one to reset it.
+
+  {% <fold title="What each slider does"> %}
+  **Depth** slides the pictures against each other, changing how far forward the 3D reaches. **Height** raises or lowers the right eye. **Size** zooms whichever phone sees more, set from the two lenses the first time. **Left tilt** and **Right tilt** straighten each eye. **Timing** shifts the right eye by up to 200 ms for a phone that runs late. Use the same zoom on both phones. None of them leave black borders.
+  {% </fold> %}
+
+Match
+: Evens out two different phones. It puts both on manual exposure with the same shutter, adjusts the right phone's ISO until they're about as bright, then matches the colour. Point both at the same light with something in the middle. **Brightness** then moves both together. The card reads **Matched**, **Partly matched** or **Match failed**, and **Reset match** drops the colour fix. Phones without manual exposure only get the colour fix.
+
+Reset
+: The button at the top of the card restores the default look, eye order and sliders and drops the match.
+
+Other effects
+: Each eye can use that phone's own **Transforms** and **Colour grading**. Effects that act on each picture separately (Auto framing, Background, auto colour grading, Fun pack) make the eyes disagree. Leave them off or set both alike. Leave **One picture** off too. If it's on, it places the 3D picture in its layout.
+
+### In a headset {#headset}
+
+The **Headset** switch on the **3D** card, off by default, shows the picture in a headset's browser with each eye getting its own half. It needs 3D on and two streams.
+
+1. Switch on **Headset**. The card shows a code, a link and its address.
+2. On the headset, on the same Wi-Fi as the computer, open the link. The browser warns that the connection isn't private because the certificate is your computer's own. Accept it once.
+3. Press **Enter VR**.
+
+The picture hangs about 2 metres in front of you. Press **B** or **Y**, or squeeze a grip, to leave. **A** or **X** puts it in front of you again. It needs Wi-Fi 5 or newer (about 30 to 60 Mbit/s).
+
+The link stays the same after restarting until you press **New link**, which disconnects anyone on the old one. After a restart the switch is off. Two headsets can watch at once, and Privacy blur and the wait screen apply to what they see. It uses port 7484, or another free one shown in the link, which a firewall has to let through.
