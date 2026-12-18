@@ -235,7 +235,8 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 - [ ] Unplugging the phone mid-stream shows the wait screen and plugging it back in picks the stream up. Switching the phone's Wi-Fi off and on does the same for a wireless one.
 - [ ] With the Telescope app on the same phone streaming, starting this source shows that the app is using the camera. The app's stream carries on.
 - [ ] Stop works at once while streaming and while it waits for a phone, and no `scrcpy` process is left on the phone (`adb shell ps -A | grep app_process`).
-- [ ] The picture shows in a call app or OBS through the virtual camera. The Camera card is hidden and the Microphone card shows that there is no sound.
+- [ ] The picture shows in a call app or OBS through the virtual camera and the Camera card is hidden.
+- [ ] Switching the mic on from the Microphone card mid-stream puts the phone's sound on the virtual mic without restarting the picture, on USB and over Wi-Fi. Switching it off leaves the picture running, and after Stop the mic is silent.
 
 ### Webcams
 

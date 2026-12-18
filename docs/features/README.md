@@ -119,7 +119,7 @@ Stream from anything with a browser, like an iPhone, a tablet or another laptop,
 
 ### Android through scrcpy
 
-Stream an Android 12 or newer phone's camera over a cable or Wi-Fi with adb, without the Telescope app on the phone. Details in [Sources and layouts](sources.md#android-through-scrcpy).
+Stream an Android 12 or newer phone's camera and microphone over a cable or Wi-Fi with adb, without the Telescope app on the phone. Details in [Sources and layouts](sources.md#android-through-scrcpy).
 
 ### Webcams and capture cards
 

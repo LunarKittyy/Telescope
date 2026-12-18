@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 use telescope_core::i18n::tr;
 use telescope_core::link::{PhoneStatus, Resolution, RoutePreference, UsbNote};
-use telescope_core::source::{PairedPhone, RouteSpec, BROWSER_SOURCE};
+use telescope_core::source::{PairedPhone, RouteSpec, BROWSER_SOURCE, SCRCPY_SOURCE};
 
 /// Idle re-check of the selected phone, only while the window is on screen.
 pub const STATUS_POLL: Duration = Duration::from_secs(3);
@@ -240,7 +240,7 @@ pub fn is_added_kind(id: &str, added: &[String]) -> bool {
 
 /// Ids of sources the plugins offer (the browser, webcams), as opposed to a paired phone's.
 fn is_source_id(id: &str) -> bool {
-    id == "browser" || id.contains(':')
+    id == BROWSER_SOURCE || id == SCRCPY_SOURCE || id.contains(':')
 }
 
 impl Connection {
