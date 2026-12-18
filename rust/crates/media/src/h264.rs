@@ -79,6 +79,7 @@ pub fn status() -> DecodingStatus {
         backends: LIVE.lock().unwrap().iter().filter(|(_, n)| **n > 0).map(|(k, _)| k.to_string()).collect(),
         hardware_failed: hardware_failed(),
         hardware_slow: hardware_slow(),
+        stream_colours: crate::yuv::last_tags(),
     }
 }
 

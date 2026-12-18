@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use telescope_core::event::Event;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, Touch};
 use telescope_core::host::{Host, Poster, RequestId};
-use telescope_core::i18n::{n_, tr, trn, Fields};
+use telescope_core::i18n::{n_, tr, tr_ctx, trn, Fields};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::stack::{sharpness, Lucky, Plane, StackMode, Stacker};
@@ -1227,7 +1227,11 @@ impl StargazerPlugin {
     }
 
     fn fixed_props() -> Value {
-        json!({"mode-items": [tr("Lucky"), tr("Live"), tr("Trails")], "input-items": [tr("Video"), tr("Photos")], "save-text": tr("Save"), "reset-text": tr("Reset"),
+        json!({"mode-items": [tr("Lucky"),
+                              // Translators: Stargazer's mode that keeps adding every frame into the picture, not "on air"
+                              tr_ctx("Stargazer mode", "Live"),
+                              tr("Trails")],
+               "input-items": [tr("Video"), tr("Photos")], "save-text": tr("Save"), "reset-text": tr("Reset"),
                "camera-name": tr("Show the stack on the camera"), "open-text": tr("Open folder"), "open-tip": tr(OPEN_TIP)})
     }
 
@@ -1238,7 +1242,7 @@ impl StargazerPlugin {
         let saved = if name.is_empty() { String::new() } else { tr("Saved {name}").field("name", name) };
         let mut props = json!({
             "active": self.paired.on(), "mode-index": self.mode.index(), "input-index": self.input.index(), "running": self.phase != Phase::Idle,
-            "frames": self.frames, "frames-text": tr("{n} frames").field("n", self.frames),
+            "frames": self.frames, "frames-text": trn("{n} frame", "{n} frames", i64::from(self.frames)),
             "keep": self.keep, "keep-text": format!("{} %", self.keep),
             "trail": self.trail_s, "trail-text": tr("{seconds} s").field("seconds", self.trail_s),
             "photo-count": self.photo_count, "photo-count-text": self.photo_count_text(),
@@ -1915,7 +1919,7 @@ impl Plugin for StargazerPlugin {
     fn card(&mut self) -> Option<CardSpec> {
         let mut props = Self::fixed_props();
         if let (Value::Object(a), Value::Object(s)) = (&mut props, json!({
-            "active": self.paired.on(), "frames": self.frames, "frames-text": tr("{n} frames").field("n", self.frames), "keep": self.keep,
+            "active": self.paired.on(), "frames": self.frames, "frames-text": trn("{n} frame", "{n} frames", i64::from(self.frames)), "keep": self.keep,
             "keep-text": format!("{} %", self.keep), "trail": self.trail_s, "trail-text": tr("{seconds} s").field("seconds", self.trail_s),
             "run-text": tr("Start"), "status": tr("Waiting for the picture"), "status-kind": "status_dim", "focus-text": tr("Waiting for the picture"),
             "mode-index": self.mode.index(), "input-index": self.input.index(), "photo-count": self.photo_count, "photo-count-text": self.photo_count_text(),

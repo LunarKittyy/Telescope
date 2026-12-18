@@ -76,6 +76,11 @@ impl LinkService {
         LinkService::with_discovery(LanDiscovery::start())
     }
 
+    /// After the plugins have shut down and the window has gone: what quitting left to finish over USB.
+    pub fn finish_quitting(&self) {
+        self.tunnels.finish_quitting();
+    }
+
     pub fn with_desktop_version(self, version: &str) -> Self {
         crate::https::set_desktop_version(version);
         self
@@ -189,7 +194,23 @@ impl LinkService {
 fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> UsbTunnels {
     let unforward = adb.clone();
     let adb_now = adb.clone();
-    UsbTunnels::new(move |serial, remote| adb().forward_auto(remote, Some(serial)), move |serial, local| {
+    #[cfg(target_os = "linux")]
+    let cable = Arc::new(crate::aoa::Accessories::system());
+    #[cfg(target_os = "linux")]
+    let (forward_cable, unforward_cable, answered_cable, listed_cable, quit_cable, left_cable) =
+        (cable.clone(), cable.clone(), cable.clone(), cable.clone(), cable.clone(), cable.clone());
+    let tunnels = UsbTunnels::new(move |serial, remote| {
+        // The cable link when this phone has one, else adb
+        #[cfg(target_os = "linux")]
+        if let Some(port) = forward_cable.forward(serial, remote) {
+            return Some(port);
+        }
+        adb().forward_auto(remote, Some(serial))
+    }, move |serial, local| {
+        #[cfg(target_os = "linux")]
+        if unforward_cable.unforward(local) {
+            return;
+        }
         let (adb, serial) = (unforward.clone(), serial.to_string());
         std::thread::spawn(move || adb().unforward(local, Some(&serial)));
     })
@@ -197,7 +218,13 @@ fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> UsbTunnels {
     .with_linger(PING_PORT, PING_FORWARD_LINGER)
     // A phone with the app closed is checked on its old port too, every time
     .with_linger(OLD_PING_PORT, PING_FORWARD_LINGER)
-    .with_blocking_unforward(move |serial, local| adb_now().unforward(local, Some(serial)))
+    .with_blocking_unforward(move |serial, local| adb_now().unforward(local, Some(serial)));
+    #[cfg(target_os = "linux")]
+    let tunnels = tunnels.with_answered(move |serial| answered_cable.offer(serial)).with_cabled(move |adb| listed_cable.reachable(adb))
+        .with_on_shutdown(move |by| quit_cable.shutdown(by)).with_after_quit(move || left_cable.finish_rollbacks());
+    #[cfg(target_os = "linux")]
+    cable.set_gate(tunnels.gate());
+    tunnels
 }
 
 /// How long the session port's forward outlives its last user (two of the idle check's 3 s polls).
@@ -266,6 +293,8 @@ impl Link for LinkService {
             (false, true) => RoutePreference::Wifi,
             _ => RoutePreference::Auto,
         };
+        // Nothing switches the phone between the check and the hold on its route
+        let _starting = self.tunnels.hold_off_switching();
         let res = self.check(phone, preference);
         match (&res.status, &res.route) {
             (PhoneStatus::Ready, Some(route)) => self.open_route(phone, route, VIDEO_H264, None).map_err(|_| Unreachable::NoAnswer),
@@ -360,6 +389,7 @@ impl Link for LinkService {
 
     fn start_route(&self, source_id: Option<&str>, format: StreamFormat) -> Result<StreamTarget, String> {
         self.presence.hint();
+        let _starting = self.tunnels.hold_off_switching();
         self.shared.start_route(source_id, format, &|phone, pref| self.check(phone, pref))
     }
 
@@ -397,6 +427,10 @@ impl Link for LinkService {
 
     fn accept_recovery(&self, source_id: Option<&str>, res: &Resolution) {
         self.shared.accept_recovery(source_id, res);
+    }
+
+    fn camera_failed(&self, phone_id: &str, why: &str) {
+        self.shared.conn().camera_error = Some((phone_id.into(), why.into()));
     }
 
     fn accept_phone_version(&self, phone: &PairedPhone, version: &str) {

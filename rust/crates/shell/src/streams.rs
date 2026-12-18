@@ -1635,14 +1635,14 @@ impl Window {
 
     /// A poll's answer goes to the poller as it is: a reading from a stream that has since stopped or restarted is dropped,
     /// and the rest of the app doesn't hear it, or the Camera card would reload from the phone every poll.
-    fn state_polled(self: &Rc<Self>, source: &SourceRef, session_id: u64, state: Value) {
+    fn state_polled(self: &Rc<Self>, source: &SourceRef, session_id: u64, mut state: Value) {
         if state.get("battery").is_none() {
             return;
         }
         let Some(session) = source.session_for_state(session_id, &state) else { return };
         let shown = crate::session::same(&self.streams.flow.borrow().sessions.focus, source);
         // From here on a control carries the revisions this state shows
-        session.client.note_state(&state);
+        session.client.note_state(&mut state);
         if shown {
             self.take_in_phone_controls(&state);
         }
@@ -1689,7 +1689,7 @@ impl Window {
     }
 
     /// _apply_state: the phone's state, to the plugins that hear about its stream.
-    fn apply_state(self: &Rc<Self>, source: &SourceRef, session_id: u64, state: Value) {
+    fn apply_state(self: &Rc<Self>, source: &SourceRef, session_id: u64, mut state: Value) {
         let Some(session) = source.session_for_state(session_id, &state) else { return };
         if let Err(e) = telescope_core::models::PhoneState::from_value(&state) {
             log::error!("Phone sent a malformed /v1/state response - not applying it: {e}");
@@ -1708,7 +1708,7 @@ impl Window {
             }
         }
         let focused = crate::session::same(&self.streams.flow.borrow().sessions.focus, source);
-        session.client.note_state(&state);
+        session.client.note_state(&mut state);
         self.state.borrow().bus.emit(Event::StreamState { source_id: source.id_str().into(), state: state.clone() });
         // What each lens can take, from every stream's state and not only the shown one's
         if let Some(stills) = self.state.borrow().link.as_ref().and_then(|l| l.stills()) {
@@ -2282,7 +2282,7 @@ mod live_tests {
 
         impl Client for Revision {
             fn close(&self) {}
-            fn note_state(&self, state: &Value) {
+            fn note_state(&self, state: &mut Value) {
                 self.0.set(state["revs"]["exposure"].as_u64().unwrap());
             }
         }

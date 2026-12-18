@@ -708,6 +708,9 @@ msgstr "Kamera nonaktif"
 msgid "Camera on"
 msgstr "Kamera aktif"
 
+msgid "Cameras and USB link"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "Tidak dapat terhubung ke ponsel"
 
@@ -723,6 +726,9 @@ msgstr "Tidak dapat membuka gambar ini"
 #, python-brace-format
 msgid "Can't open {name}"
 msgstr "Tidak dapat membuka {name}"
+
+msgid "Can't reach the camera. Check that the app is still streaming."
+msgstr ""
 
 msgid "Can't reach the phone"
 msgstr "Tidak dapat menjangkau ponsel"
@@ -837,6 +843,9 @@ msgstr "Periksa sekarang"
 
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr "Periksa sekali sehari untuk versi baru dari plugin tambahan yang merilis versi di GitHub dan tampilkan di sini. Tidak ada yang diunduh."
+
+msgid "Check that the app or camera is still streaming and on the same network"
+msgstr ""
 
 msgid "Check that the device is still on."
 msgstr "Pastikan perangkat masih aktif."
@@ -1054,6 +1063,9 @@ msgstr "Terhubung"
 msgid "Connecting"
 msgstr "Menghubungkan"
 
+msgid "Connecting to the camera"
+msgstr ""
+
 #, python-brace-format
 msgid "Connecting to {url}..."
 msgstr "Menghubungkan ke {url}..."
@@ -1156,6 +1168,9 @@ msgstr "Tidak dapat menyimpan pengaturan. Periksa ruang disk dan izin."
 msgid "Couldn't add more virtual cameras"
 msgstr "Tidak dapat menambahkan kamera virtual tambahan"
 
+msgid "Couldn't change the USB rule"
+msgstr ""
+
 #, python-brace-format
 msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
 msgstr "Ukuran kamera tidak dapat diubah dan kamera virtual hilang. Streaming dihentikan: {message}"
@@ -1233,6 +1248,9 @@ msgstr "Tidak dapat membaca gambar itu"
 msgid "Couldn't read the photo"
 msgstr "Foto tidak dapat dibaca"
 
+msgid "Couldn't remove the setup"
+msgstr ""
+
 #, python-brace-format
 msgid "Couldn't remove them: {message}"
 msgstr "Gagal menghapusnya: {message}"
@@ -1262,6 +1280,9 @@ msgstr "Tidak dapat menyetel Telescope untuk terbuka saat masuk: {error}"
 
 msgid "Couldn't set up the virtual camera"
 msgstr "Gagal menyiapkan kamera virtual"
+
+msgid "Couldn't start reading the app's stream. Check its settings."
+msgstr ""
 
 msgid "Couldn't start streaming"
 msgstr "Tidak dapat memulai streaming"
@@ -2759,6 +2780,12 @@ msgstr "Biarkan webcam memilih atau atur sendiri."
 msgid "Let this stream be moved and changed again."
 msgstr "Biarkan stream ini dipindahkan dan diubah lagi."
 
+msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
+msgstr ""
+
+msgid "Lets Telescope use the USB cable without adb"
+msgstr ""
+
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Letter"
 msgstr "Letter"
@@ -2851,6 +2878,11 @@ msgstr "Daftar perubahan yang dibuat Telescope untuk streaming yang lebih mulus,
 
 msgid "Live"
 msgstr "Live"
+
+#. Stargazer's mode that keeps adding every frame into the picture, not "on air"
+msgctxt "Stargazer mode"
+msgid "Live"
+msgstr ""
 
 msgid "Live numbers about the running stream."
 msgstr "Angka langsung tentang stream yang sedang berjalan."
@@ -3275,6 +3307,12 @@ msgstr "Detail"
 msgid "Network presence unavailable"
 msgstr "Presensi jaringan tidak tersedia"
 
+msgid "Network stream"
+msgstr ""
+
+msgid "Network stream is removed from the device picker."
+msgstr ""
+
 msgid "Never fix lens distortion."
 msgstr "Jangan pernah perbaiki distorsi lensa."
 
@@ -3482,6 +3520,12 @@ msgstr "Belum disimpan"
 
 msgid "Not sending anything"
 msgstr "Tidak mengirim apa pun"
+
+msgid "Not set up"
+msgstr ""
+
+msgid "Not set up: Telescope uses adb over the cable"
+msgstr ""
 
 msgid "Not streaming"
 msgstr "Tidak streaming"
@@ -4366,6 +4410,9 @@ msgstr "Ingin menghapus \"{name}\"? Tindakan ini akan menghapus pengaturan yang 
 msgid "Remove LUT"
 msgstr "Hapus LUT"
 
+msgid "Remove all"
+msgstr ""
+
 msgid "Remove all clones, or all light trails in Light painting."
 msgstr "Hapus semua kloning, atau semua jejak cahaya di Lukisan cahaya."
 
@@ -4386,6 +4433,9 @@ msgstr "Ingin menghapus unduhan?"
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "Hapus bias warna layar dari tepi dan kulit Anda."
+
+msgid "Remove the virtual cameras and the USB link together"
+msgstr ""
 
 msgid "Remove typing, fan noise and room hiss."
 msgstr "Hilangkan suara ketikan, bising kipas, dan desis ruangan."
@@ -4412,6 +4462,13 @@ msgstr "Dihapus"
 #, python-brace-format
 msgid "Removed {paths}"
 msgstr "Berhasil menghapus {paths}"
+
+#, python-brace-format
+msgid "Removed {path}"
+msgstr ""
+
+msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
+msgstr ""
 
 msgid "Removing…"
 msgstr "Menghapus…"
@@ -4973,6 +5030,9 @@ msgstr "Atur ke"
 msgid "Set to output on {camera} but no stream is running there."
 msgstr "Disetel untuk output di {camera}, tetapi tidak ada stream yang berjalan di sana."
 
+msgid "Set up"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr "Siapkan kamera virtual tambahan"
 
@@ -4987,6 +5047,9 @@ msgstr "Siapkan kamera virtual, ukurannya, kamera tambahan, serta batas video da
 
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "Siapkan kamera virtual, aplikasi ponsel, dan penyandingan langkah demi langkah."
+
+msgid "Set up: Telescope can use the cable without adb"
+msgstr ""
 
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "Kembalikan izin tindakan aplikasi AI ke default. Log aktivitas dan riwayat pembatalan tidak direset."
@@ -5489,6 +5552,9 @@ msgstr "Mulai atau hentikan"
 msgid "Start streaming"
 msgstr "Mulai streaming"
 
+msgid "Start streaming from the app"
+msgstr ""
+
 msgid "Start streaming to load lenses"
 msgstr "Mulai streaming untuk memuat lensa"
 
@@ -5914,6 +5980,9 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Tab"
 
+msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+msgstr ""
+
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Ambil burst foto saat ada yang bergerak di zona yang Anda gambar, untuk satwa liar dan apa saja yang muncul saat tak ada yang melihat."
 
@@ -6151,6 +6220,10 @@ msgstr ""
 "\n"
 "Ingin membuka log?"
 
+#, python-brace-format
+msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+msgstr ""
+
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope menolak permintaan karena bukan berasal dari perintah Telescope milik pengguna ini."
 
@@ -6280,6 +6353,20 @@ msgstr "Aplikasi Telescope di {phone} lebih lama daripada versi ini."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "Aplikasi Telescope di {phone} lebih lama daripada versi ini. Perbarui di ponsel."
 
+msgid "The USB link is already set up"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB link wasn't set up: {message}"
+msgstr ""
+
+msgid "The USB rule is not installed"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB rule wasn't removed: {message}"
+msgstr ""
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "Komponen Windows yang menyediakan kamera virtual"
 
@@ -6294,6 +6381,10 @@ msgstr "Alamat komputer ini yang digunakan oleh tautan."
 
 msgid "The app"
 msgstr "Aplikasi"
+
+#, python-brace-format
+msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Level baterai yang dianggap lemah, termasuk saat mengisi daya jika levelnya terus turun."
@@ -6359,6 +6450,10 @@ msgstr "Mode kamera tidak mengizinkan pengaturan tersebut."
 
 msgid "The camera's photo settings could not be restored. Check its ISO and shutter speed."
 msgstr "Pengaturan foto kamera tidak dapat dipulihkan. Periksa ISO dan kecepatan shutter-nya."
+
+#, python-brace-format
+msgid "The cameras weren't removed: {message}"
+msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
@@ -6841,6 +6936,9 @@ msgstr "Video dijeda saat foto diambil…"
 msgid "The video pauses while the phone maker's Night, HDR and Bokeh modes take a photo."
 msgstr "Video dijeda saat mode Malam, HDR, dan Bokeh bawaan ponsel mengambil foto."
 
+msgid "The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once."
+msgstr ""
+
 msgid "The virtual camera has to be switched on first, which needs your password."
 msgstr "Kamera virtual harus diaktifkan terlebih dahulu, yang memerlukan kata sandi Anda."
 
@@ -6936,6 +7034,9 @@ msgstr "DOMAIN_MAX pada LUT ini tidak lebih besar dari DOMAIN_MIN-nya."
 
 msgid "This Telescope has no shortcuts."
 msgstr "Telescope ini tidak memiliki pintasan."
+
+msgid "This also sets up the USB link if it is missing."
+msgstr ""
 
 msgid "This app needs an update"
 msgstr "Aplikasi ini memerlukan pembaruan"
@@ -7329,6 +7430,9 @@ msgstr "USB tidak dapat digunakan hingga adb diinstal"
 msgid "USB can't be used until adb is installed (Add device can get it)"
 msgstr "USB tidak dapat digunakan hingga adb diinstal (Tambahkan perangkat dapat mengunduhnya)"
 
+msgid "USB link"
+msgstr ""
+
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "USB memerlukan adb, alat dari Google untuk berkomunikasi dengan ponsel Android."
 
@@ -7382,6 +7486,9 @@ msgstr "Dibongkar - {message}"
 
 msgid "Unloading..."
 msgstr "Membongkar..."
+
+msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
+msgstr ""
 
 msgid "Unlocked"
 msgstr "Tidak terkunci"
@@ -7649,6 +7756,14 @@ msgstr "Menunggu ponsel yang bisa mengambil foto"
 
 msgid "Waiting for camera"
 msgstr "Menunggu kamera"
+
+#, python-brace-format
+msgid "Waiting for the app to send RTMP to port {port}"
+msgstr ""
+
+#, python-brace-format
+msgid "Waiting for the app to send SRT to port {port}"
+msgstr ""
 
 msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 msgstr "Menunggu browser. Pindai kode di kartu Kamera browser dan ketuk Mulai."
@@ -7977,6 +8092,10 @@ msgstr "Tulisan"
 msgid "Wrote {first} and {second}"
 msgstr "Berhasil menulis {first} dan {second}"
 
+#, python-brace-format
+msgid "Wrote {path}"
+msgstr ""
+
 msgid "X"
 msgstr "X"
 
@@ -8026,6 +8145,9 @@ msgstr "Kata sandi Anda (pkexec atau sudo) diperlukan untuk mengubah pengaturan 
 
 msgid "Your password (pkexec or sudo) is required."
 msgstr "Kata sandi Anda (pkexec atau sudo) diperlukan."
+
+msgid "Your password is needed to switch on the virtual camera and set up the USB link."
+msgstr ""
 
 msgid "Your password is needed to switch on the virtual camera."
 msgstr "Kata sandi Anda diperlukan untuk mengaktifkan kamera virtual."
@@ -8533,6 +8655,10 @@ msgid "reload failed"
 msgstr "gagal memuat ulang"
 
 msgctxt "search"
+msgid "remove uninstall undo all cameras usb link rule unload"
+msgstr ""
+
+msgctxt "search"
 msgid "resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 msgstr "resolusi ukuran output potret lanskap rasio aspek kustom lebar tinggi piksel terapkan muat ulang resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 
@@ -8660,6 +8786,10 @@ msgstr "atas"
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "pembaruan perbarui versi baru rilis unduh instal terbaru update upgrade new version release download install latest"
+
+msgctxt "search"
+msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
+msgstr ""
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
 msgstr "v4l2loopback belum terinstal. Instal melalui pengelola paket Anda (v4l2loopback-dkms di Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion di Fedora/Nobara), lalu coba lagi."
@@ -8911,8 +9041,9 @@ msgid "{n} fps"
 msgstr "{n} fps"
 
 #, python-brace-format
-msgid "{n} frames"
-msgstr "{n} frame"
+msgid "{n} frame"
+msgid_plural "{n} frames"
+msgstr[0] ""
 
 #, python-brace-format
 msgid "{n} in all"
@@ -11433,6 +11564,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name} bukan class TelescopePlugin."
+
+#, python-brace-format
+#~ msgid "{n} frames"
+#~ msgstr "{n} frame"
 
 #, python-brace-format
 #~ msgid "{n} m"
