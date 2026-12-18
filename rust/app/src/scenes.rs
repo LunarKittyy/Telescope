@@ -25,7 +25,7 @@ struct SceneLink {
     adb: bool,
     /// This computer is on a network, so pairing offers an address.
     network: bool,
-    /// A phone pairs as soon as Add device is open (translation_scenes.add_phone_done).
+    /// A phone pairs as soon as Add a source is open (translation_scenes.add_phone_done).
     pairs: bool,
     /// The phone takes photos, with a flagship lens's abilities (the Photos and Phototrap cards).
     stills: bool,
@@ -715,16 +715,16 @@ fn with_route(mut config: Value, route: &str) -> Value {
     config
 }
 
-/// The Add device dialog as translation_scenes.add_phone and pairing_dialog show it: (id, adb, on a network).
+/// The Add a source dialog as translation_scenes.add_phone and pairing_dialog show it: (id, adb, on a network).
 const ADD_PHONE: &[(&str, bool, bool)] = &[("dialog-add-phone", false, true), ("dialog-add-phone-usb", true, true),
                                             ("dialog-add-phone-no-network", true, false)];
 
-/// The window with nothing paired on a computer called Studio PC, and the Add device dialog open.
+/// The window with nothing paired on a computer called Studio PC, and the Add a source dialog open.
 fn add_phone(adb: bool, network: bool) -> Setup {
     add_phone_pairing(adb, network, false)
 }
 
-/// Runs the event loop for a while, for what plugins do on timers (Add device polls for a pairing every 250 ms).
+/// Runs the event loop for a while, for what plugins do on timers (Add a source polls for a pairing every 250 ms).
 fn wait(w: &std::rc::Rc<telescope_shell::window::Window>, ms: u64) {
     let start = std::time::Instant::now();
     while start.elapsed() < std::time::Duration::from_millis(ms) {
@@ -742,7 +742,8 @@ fn add_phone_pairing(adb: bool, network: bool, pairs: bool) -> Setup {
     Setup {
         page: Page::Dialog { frame: "DialogFrame".into(), owner: "ConnectionCard".into() },
         then: Some(Box::new(move |w| {
-            w.call_ui("connection", "card", "add-phone");
+            w.call_ui("connection", "card", "add-source");
+            w.call_ui_with("connection", "card", "add-kind-picked", &[json!("phone")]);
             if pairs {
                 wait(w, 600);
             }
@@ -751,26 +752,26 @@ fn add_phone_pairing(adb: bool, network: bool, pairs: bool) -> Setup {
     }
 }
 
-/// The Add device dialog with Browser camera offered beside Android, on the page `page` (0 Android, 1 Browser camera).
-fn add_phone_browser(page: i32) -> Setup {
+/// The Add a source dialog on its list of kinds, with the Browser camera's plugin on.
+fn add_source_kinds() -> Setup {
     let mut setup = add_phone(false, true);
     setup.then = Some(Box::new(move |w| {
         w.emit(telescope_core::Event::StreamSourcesChanged { sources: vec![telescope_core::event::SourceName { id: telescope_core::source::BROWSER_SOURCE.into(), name: "Browser camera".into() }] });
-        w.call_ui("connection", "card", "add-phone");
+        w.call_ui("connection", "card", "add-source");
         wait(w, 200);
-        let _ = w.set_card_property("connection", "card", "add-page", &json!(page));
     }));
     setup
 }
 
-/// translation_scenes.adb_licence: on Windows without adb, Get adb from Google pressed. Here the question is in Add device.
+/// translation_scenes.adb_licence: on Windows without adb, Get adb from Google pressed. Here the question is in Add a source.
 fn adb_licence() -> Setup {
     let link = SceneLink { answer: Some(Resolution::new(PhoneStatus::Unreachable)), adb: false, network: true, pairs: false, stills: false };
     let mut setup = add_phone(false, true);
     setup.services = Some(services(link));
     setup.then = Some(Box::new(|w| {
         telescope_link::platform::set_windows(Some(true));
-        w.call_ui("connection", "card", "add-phone");
+        w.call_ui("connection", "card", "add-source");
+        w.call_ui_with("connection", "card", "add-kind-picked", &[json!("phone")]);
         w.call_ui("connection", "card", "usb-action-clicked");
         telescope_link::platform::set_windows(None);
     }));
@@ -971,29 +972,11 @@ pub fn all() -> Vec<Scene> {
     for &(id, adb, network) in ADD_PHONE {
         scenes.push(Scene::new(id, move || add_phone(adb, network)));
     }
-    scenes.push(Scene::new("dialog-add-phone-browser", || add_phone_browser(0)));
-    scenes.push(Scene::new("dialog-add-phone-browser-page", || add_phone_browser(1)));
+    scenes.push(Scene::new("dialog-add-source", add_source_kinds));
     scenes.push(Scene::new("dialog-add-phone-done", || add_phone_pairing(true, true, true)));
     scenes.push(Scene::new("dialog-adb-licence", adb_licence));
-    // translation_scenes.phones_dialog: Pixel 8 on Studio PC, and a browser remembered as a camera
-    scenes.push(Scene::new("dialog-phones", || {
-        let mut config = main_window_config(true);
-        config["plugin_configs"]["connection"]["computer_id"] = json!("computer-id");
-        config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
-        Setup {
-            page: Page::Dialog { frame: "DialogFrame".into(), owner: "PhonePicker".into() },
-            then: Some(Box::new(|w| {
-                let browser = telescope_core::event::RememberedSource {
-                    id: "browser:x".into(),
-                    name: "Chrome on Android".into(),
-                    detail: "Browser".into(),
-                };
-                w.emit(telescope_core::event::Event::RememberedSources { sources: vec![browser] });
-                w.call_ui("connection", "header", "manage");
-            })),
-            ..Setup::window(Some(services(quiet())), config, WIDTH_THREE_COL, 900.0)
-        }
-    }));
+    // The sources refresh: the picker, the Sources tab and the Connection card for a webcam
+    sources_scenes(&mut scenes);
     // translation_scenes_camera.composite_editor, with the streams stopped too, and the last one picked
     scenes.push(Scene::new("composite-editor", || {
         let mut config = main_window_config(true);
@@ -1334,6 +1317,81 @@ pub fn run(words: &[String]) -> Result<(), String> {
     }
     println!("{n} pictures in {out}");
     if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) }
+}
+
+/// Phones, the Browser camera and webcams as the sources scenes have them: (config, the plugins' sources).
+fn sources_setup(phones: usize, webcams: usize) -> (Value, Vec<telescope_core::event::SourceName>) {
+    let mut config = main_window_config(false);
+    let list: Vec<Value> = (0..phones).map(|i| {
+        let name = ["Galaxy S10+", "V2413", "Pixel 8"].get(i).map_or_else(|| format!("Phone {}", i + 1), |n| n.to_string());
+        json!({"id": format!("phone-{}", i + 1), "name": name, "token": "token", "ips": [format!("192.168.50.{}", 30 + i)], "active_ip": format!("192.168.50.{}", 30 + i)})
+    }).collect();
+    config["plugin_configs"]["connection"] = json!({"computer_id": "computer-id", "computer_name": "newmoon", "phones": list,
+        "selected_phone": if phones > 1 { "phone-2" } else { "phone-1" }});
+    let mut sources = vec![telescope_core::event::SourceName { id: telescope_core::source::BROWSER_SOURCE.into(), name: "Browser camera".into() }];
+    for i in 0..webcams {
+        let name = ["HD USB Camera", "Integrated Camera"].get(i).map_or_else(|| format!("Camera {}", i + 1), |n| n.to_string());
+        sources.push(telescope_core::event::SourceName { id: format!("webcam:cam{i}"), name });
+    }
+    (config, sources)
+}
+
+fn sources_scenes(scenes: &mut Vec<Scene>) {
+    for (id, phones, webcams) in [("sources-picker", 3, 2), ("sources-picker-many", 20, 100)] {
+        scenes.push(Scene::new(id, move || {
+            let (config, sources) = sources_setup(phones, webcams);
+            Setup {
+                page: Page::Picker { label: "Source".into(), size: (420.0, 600.0) },
+                then: Some(Box::new(move |w| {
+                    w.emit(telescope_core::Event::StreamSourcesChanged { sources: sources.clone() });
+                })),
+                ..Setup::window(Some(services(quiet())), config, WIDTH_THREE_COL, 700.0)
+            }
+        }));
+    }
+    for (id, phones, webcams) in [("sources-settings", 3, 2), ("sources-settings-many", 40, 60)] {
+        scenes.push(Scene::new(id, move || {
+            let (mut config, sources) = sources_setup(phones, webcams);
+            config["plugin_configs"]["connection"]["hidden_sources"] = json!(["webcam:cam1"]);
+            Setup {
+                page: Page::Settings("sources".into()),
+                then: Some(Box::new(move |w| {
+                    w.emit(telescope_core::Event::StreamSourcesChanged { sources: sources.clone() });
+                    w.emit(telescope_core::Event::FoundSources { sources: vec![
+                        telescope_core::event::FoundSource { id: "found:pixel".into(), name: "Pixel 8".into(), kind: "Phone with Telescope".into(), address: "192.168.50.20".into(), icon: String::new() }] });
+                    telescope_shell::settings::open(w, "sources");
+                })),
+                ..Setup::window(Some(services(quiet())), config, 940.0, 830.0)
+            }
+        }));
+    }
+    scenes.push(Scene::new("sources-settings-add", || {
+        let (config, sources) = sources_setup(3, 2);
+        Setup {
+            page: Page::SettingsDialog { tab: "sources".into(), call: ("connection".into(), "sources".into(), "add-source".into()), then: vec![],
+                                         frame: String::new(), owner: String::new() },
+            then: Some(Box::new(move |w| w.emit(telescope_core::Event::StreamSourcesChanged { sources: sources.clone() }))),
+            ..Setup::window(Some(services(quiet())), config, 940.0, 830.0)
+        }
+    }));
+    // The Connection card for a webcam: one status line, with and without a problem
+    for (id, problem) in [("connection-webcam", false), ("connection-webcam-busy", true)] {
+        scenes.push(Scene::new(id, move || {
+            let (config, sources) = sources_setup(3, 2);
+            Setup {
+                page: Page::Card { plugin: "connection".into() },
+                then: Some(Box::new(move |w| {
+                    w.emit(telescope_core::Event::StreamSourcesChanged { sources: sources.clone() });
+                    w.emit(telescope_core::Event::SelectSource { source_id: "webcam:cam0".into() });
+                    if problem {
+                        w.emit(telescope_core::Event::SourceStatus { source_id: "webcam:cam0".into(), kind: "warn".into(), text: "Firefox is using it".into(),
+                            detail: "Firefox is using the webcam. Close the webcam there, then start streaming here.".into() });
+                    }
+                })),
+                ..Setup::window(Some(services(quiet())), config, CARD_WIDTH, 400.0)
+            }
+        }));
+    }
 }
 
 #[cfg(test)]

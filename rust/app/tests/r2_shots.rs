@@ -91,7 +91,6 @@ fn shoot(dir: &Path, name: &str, card: &Card, width: f32, props: &[Json], then: 
 fn file_widget(dir: &Path, name: &str, file: &str, component: &str, props: &str, size: (f32, f32), then: Then) {
     // The properties `then` sets on the component are passed up through the window
     let alias = match component {
-        "PhonePicker" => "in-out property <bool> phones-open <=> c.phones-open;",
         "ConnectionCard" => "in-out property <bool> add-open <=> c.add-open;",
         "MicrophoneCard" => "in-out property <int> confirm-asked <=> c.confirm-asked;",
         _ => "",
@@ -189,18 +188,10 @@ fn face_exposure_shots() {
     shoot(&dir, "face-exposure-held", &card, 406.0, &[json!({"active": true, "on": true, "held": true, "held-note": "Manual", "follow-tip": "Go back to following your face."})], &nothing);
 }
 
-const PHONES: &str = "rows: [{id: \"p1\", name: \"Pixel 8\", sub: \"Wi-Fi\", renamable: true, rename-label: \"Rename Pixel 8\", remove-label: \"Remove Pixel 8\", confirm-title: \"Remove Pixel 8?\", confirm: \"It will need pairing again.\"}, {id: \"p2\", name: \"Browser on iPad\", sub: \"Browser\", renamable: false, rename-label: \"\", remove-label: \"Remove Browser on iPad\", confirm-title: \"\", confirm: \"\"}]; computer-name: \"my-desktop\"; names: [\"Pixel 8\"]; current: 0;";
-
 #[test]
 fn connection_dialog_shots() {
     let Some(dir) = out() else { return };
     let f = "crates/link/ui/connection.slint";
-    file_widget(&dir, "your-devices", f, "PhonePicker", PHONES, (560.0, 520.0), &|ui| {
-        let _ = ui.set_property("phones-open", Value::Bool(true));
-    });
-    file_widget(&dir, "your-devices-empty", f, "PhonePicker", "computer-name: \"my-desktop\"; names: []; current: -1;", (560.0, 520.0), &|ui| {
-        let _ = ui.set_property("phones-open", Value::Bool(true));
-    });
     let (cells, modules) = telescope_core::qr::encode("telescope://pair/example");
     let cells = cells.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(", ");
     let card = format!("status-text: \"Connected\"; status-kind: \"status_ok\"; using-text: \"Wi-Fi\"; using-shown: true; route-shown: true; wifi-text: \"192.168.1.20\"; add-subtitle: \"Scan this with the Telescope app\"; qr-cells: [{cells}]; qr-size: {modules}; usb-text: \"Plug the phone in\"; usb-kind: \"status_dim\";");

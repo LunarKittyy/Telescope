@@ -163,17 +163,17 @@ msgstr "Dodaj klona"
 msgid "Add a clone, move somewhere else and add another."
 msgstr "Dodaj klona, przemieść się i dodaj kolejnego."
 
-msgid "Add a phone"
-msgstr "Dodaj telefon"
-
 msgid "Add a phone to stream from."
 msgstr "Dodaj telefon, z którego chcesz strumieniować."
+
+msgid "Add a phone, the Browser camera or another source to stream from."
+msgstr ""
 
 msgid "Add a soft bloom around the bright parts, like an old lens or a diffusion filter."
 msgstr "Dodaj delikatną poświatę wokół jasnych partii, jak w starym obiektywie lub filtrze dyfuzyjnym."
 
-msgid "Add another device"
-msgstr "Dodaj kolejne urządzenie"
+msgid "Add a source"
+msgstr ""
 
 msgid "Add camera"
 msgstr "Dodaj kamerę"
@@ -181,11 +181,11 @@ msgstr "Dodaj kamerę"
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Dodaj kontrast w średnich detalach, aby płaski obraz zyskał głębię, lub wybierz wartość poniżej 0, aby go zmiękczyć."
 
-msgid "Add device"
-msgstr "Dodaj urządzenie"
-
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "Dodaj ziarno poruszające się w każdej klatce i najsilniejsze w półtonach, jak na taśmie filmowej."
+
+msgid "Add it to your sources."
+msgstr ""
 
 msgid "Add keyboard shortcut…"
 msgstr "Dodaj skrót klawiszowy…"
@@ -203,11 +203,18 @@ msgstr "Dodaj skrót dla: {action}…"
 msgid "Add silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Dodawaj zabawne efekty, takie jak klony, peleryna niewidka, malowanie światłem, styl retro czy datamoshing."
 
+msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
+msgstr ""
+
 msgid "Add your phone"
 msgstr "Dodaj swój telefon"
 
-msgid "Add, rename or remove the phones you've paired."
-msgstr "Dodaj, zmień nazwę lub usuń sparowane telefony."
+#, python-brace-format
+msgid "Add {name}"
+msgstr ""
+
+msgid "Add, rename, hide or remove your sources."
+msgstr ""
 
 msgid "Added"
 msgstr "Dodana"
@@ -350,6 +357,9 @@ msgstr "Narzędzie Androida do komunikacji z telefonem przez USB"
 msgid "Another app already uses this key"
 msgstr "Inna aplikacja już używa tego klawisza"
 
+msgid "Another app is using it"
+msgstr ""
+
 msgid "Another app is using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "Inna aplikacja używa kamery. Wyłącz kamerę w tej aplikacji, a potem rozpocznij strumieniowanie tutaj."
 
@@ -368,6 +378,9 @@ msgstr "Inny program obciąża kartę graficzną."
 
 msgid "Anti-flicker"
 msgstr "Redukcja migotania"
+
+msgid "Any device with a browser"
+msgstr ""
 
 msgid "Any way"
 msgstr "Dowolnie"
@@ -553,6 +566,9 @@ msgstr "Czarny tekst na białym papierze"
 
 msgid "Blinds"
 msgstr "Żaluzje"
+
+msgid "Blocked"
+msgstr ""
 
 msgid "Blocked by Windows or security software"
 msgstr "Zablokowano przez system Windows lub program zabezpieczający"
@@ -755,10 +771,6 @@ msgstr "Nie można otworzyć tego obrazu"
 msgid "Can't open this picture"
 msgstr "Nie można otworzyć tego obrazu"
 
-#, python-brace-format
-msgid "Can't open {name}"
-msgstr "Nie można otworzyć: {name}"
-
 msgid "Can't reach the camera. Check that the app is still streaming."
 msgstr ""
 
@@ -813,8 +825,8 @@ msgstr "Kolejność kart"
 msgid "Centre cross"
 msgstr "Krzyżyk centralny"
 
-msgid "Change name"
-msgstr "Zmień nazwę"
+msgid "Change how this source is named."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "Zmień kolor i jasność półtonów bez zmieniania czerni ani bieli."
@@ -839,12 +851,6 @@ msgstr "Zmień klawisze tego skrótu."
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "Zmieniaj wygląd obrazu za pomocą kół barwnych, krzywych i plików LUT."
-
-msgid "Change the name your phones show for this computer."
-msgstr "Zmień nazwę tego komputera widoczną na telefonach."
-
-msgid "Change this computer's name"
-msgstr "Zmień nazwę tego komputera"
 
 msgid "Channel"
 msgstr "Kanał"
@@ -1539,9 +1545,6 @@ msgstr "Urządzenie"
 msgid "Device camera"
 msgstr "Kamera urządzenia"
 
-msgid "Devices"
-msgstr "Urządzenia"
-
 msgid "Diagnostics"
 msgstr "Diagnostyka"
 
@@ -1759,6 +1762,13 @@ msgstr "Edytuj"
 msgid "Edit picture"
 msgstr "Edytuj obraz"
 
+msgid "Edit source"
+msgstr ""
+
+#, python-brace-format
+msgid "Edit {name}"
+msgstr ""
+
 #, python-brace-format
 msgid "Edit {shortcut}"
 msgstr "Edytuj {shortcut}"
@@ -1804,6 +1814,9 @@ msgstr "Wszystkie ustawienia powrócą do wartości domyślnych, a Telescope uru
 
 msgid "Every setting will go back to default. Telescope will restart and the stream will stop. Your paired phones, presets and notes aren't reset."
 msgstr "Wszystkie ustawienia powrócą do wartości domyślnych. Telescope uruchomi się ponownie, a strumień zostanie zatrzymany. Sparowane telefony, profile i notatki nie zostaną zresetowane."
+
+msgid "Everything you can pick to stream from."
+msgstr ""
 
 msgid "Everywhere"
 msgstr "Wszędzie"
@@ -2035,14 +2048,14 @@ msgstr "Śledź jedną osobę"
 msgid "Follow your body"
 msgstr "Śledź swoje ciało"
 
-msgid "Forget this device."
-msgstr "Zapomnij to urządzenie."
-
 msgid "Format"
 msgstr "Format"
 
 msgid "Found a code"
 msgstr "Znaleziono kod"
+
+msgid "Found on your network"
+msgstr ""
 
 #, python-brace-format
 msgid "Found {device}"
@@ -2316,8 +2329,15 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "Ukryj"
 
+msgid "Hide from the picker"
+msgstr ""
+
 msgid "Hide preview"
 msgstr "Ukryj podgląd"
+
+#, python-brace-format
+msgid "Hide {name} from the picker"
+msgstr ""
 
 msgid "High Quality"
 msgstr "Wysoka jakość"
@@ -2659,6 +2679,12 @@ msgid_plural "They ran into errors and are off until Telescope restarts. Everyth
 msgstr[0] "Napotkała błąd i jest wyłączona do ponownego uruchomienia Telescope. Reszta działa dalej."
 msgstr[1] "Napotkały błędy i są wyłączone do ponownego uruchomienia Telescope. Reszta działa dalej."
 msgstr[2] "Napotkały błędy i są wyłączone do ponownego uruchomienia Telescope. Reszta działa dalej."
+
+msgid "It stays in your sources and shows in the picker again."
+msgstr ""
+
+msgid "It stays in your sources but leaves the picker."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
 msgstr "Używa wycięcia sylwetki z Tła lub Chroma key. Dla strumienia, który oglądasz, zamienia Tło na Rozmycie, dopóki nic innego go nie używa. Inny strumień ma przezroczyste tło tylko wtedy, gdy Tło albo Chroma key jest dla niego włączone."
@@ -3326,9 +3352,6 @@ msgstr "Nazwa"
 msgid "Name tag"
 msgstr "Wizytówka"
 
-msgid "Name your phones show (applies to phones you pair from now on)"
-msgstr "Nazwa widoczna na telefonach (dotyczy telefonów sparowanych od teraz)"
-
 msgid "Name:"
 msgstr "Nazwa:"
 
@@ -3434,12 +3457,6 @@ msgstr "Brak koloru"
 msgid "No control matches that search."
 msgstr "Żaden element sterujący nie pasuje do wyszukiwania."
 
-msgid "No device yet"
-msgstr "Brak urządzeń"
-
-msgid "No devices yet"
-msgstr "Brak urządzeń"
-
 msgid "No face found. Auto used the background and brightness."
 msgstr "Nie znaleziono twarzy. Funkcja Auto wykorzystała tło i jasność."
 
@@ -3493,6 +3510,12 @@ msgstr "Żadna wtyczka nie pasuje do „{text}”."
 
 msgid "No shortcuts yet"
 msgstr "Brak skrótów"
+
+msgid "No source yet"
+msgstr ""
+
+msgid "No sources yet"
+msgstr ""
 
 msgid "No steady picture to analyse. Try again while nothing moves."
 msgstr "Brak stabilnego obrazu do analizy. Spróbuj ponownie, gdy nic się nie porusza."
@@ -3701,6 +3724,9 @@ msgstr "Wyłączona, bo na dysku zostało mniej niż {size} GB"
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Wyłączone do ponownego uruchomienia Telescope z powodu błędu karty graficznej"
 
+msgid "Offline"
+msgstr ""
+
 msgid "Offset"
 msgstr "Offset"
 
@@ -3900,14 +3926,8 @@ msgstr "Strona"
 msgid "Page failed to start"
 msgstr "Nie udało się uruchomić strony"
 
-msgid "Pair a new phone or add another device to stream from."
-msgstr "Sparuj nowy telefon lub dodaj inne urządzenie do strumieniowania."
-
 msgid "Pair over Wi-Fi"
 msgstr "Sparuj przez Wi-Fi"
-
-msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
-msgstr "Paruj telefony, wybierz urządzenie i połącz się przez Wi-Fi lub USB."
 
 #, python-brace-format
 msgid "Pair {phone}"
@@ -4030,9 +4050,12 @@ msgstr "Tylko telefon"
 msgid "Phone stream required."
 msgstr "Wymagany strumień z telefonu."
 
+msgid "Phone with Telescope"
+msgstr ""
+
 #, python-brace-format
-msgid "Phone · {ip}"
-msgstr "Telefon · {ip}"
+msgid "Phone with Telescope · {ip}"
+msgstr ""
 
 msgid "Phone's Wi-Fi"
 msgstr "Wi-Fi telefonu"
@@ -4040,6 +4063,9 @@ msgstr "Wi-Fi telefonu"
 #, python-brace-format
 msgid "Phone's camera is opening... ({seconds}s)"
 msgstr "Kamera w telefonie otwiera się... ({seconds} s)"
+
+msgid "Phones and cameras on this network that you can add in one press."
+msgstr ""
 
 msgid "Phones will be checked over HTTPS instead."
 msgstr "Telefony zostaną sprawdzone zamiast tego przez HTTPS."
@@ -4084,9 +4110,6 @@ msgstr "Wybierz element sterujący i przypisany do niego klawisz"
 msgid "Pick a control."
 msgstr "Wybierz element sterujący."
 
-msgid "Pick a device"
-msgstr "Wybierz urządzenie"
-
 msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
 msgstr ""
 
@@ -4095,6 +4118,9 @@ msgstr "Wybierz telefon do sparowania przez USB."
 
 msgid "Pick a plugin's .zip file. You can also drop the file onto this window."
 msgstr "Wybierz plik .zip wtyczki. Możesz też upuścić go w tym oknie."
+
+msgid "Pick a source"
+msgstr ""
 
 msgid "Pick adb.exe or the platform-tools zip"
 msgstr "Wybierz plik adb.exe lub archiwum zip platform-tools"
@@ -4173,6 +4199,9 @@ msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Podłącz ją lub wybierz inną kamerę."
+
+msgid "Plugged in"
+msgstr ""
 
 msgid "Plugging it in will help."
 msgstr "Pomoże podłączenie do zasilania."
@@ -4475,6 +4504,10 @@ msgid "Remove"
 msgstr "Usuń"
 
 #, python-brace-format
+msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
+msgstr ""
+
+#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr "Usunąć „{name}”? Spowoduje to usunięcie ustawień jego kamery na tym komputerze i rozparowanie go również w telefonie, jeśli Telescope może się z nim połączyć."
 
@@ -4500,8 +4533,8 @@ msgstr "Usuń pobrane pliki"
 msgid "Remove every zone. With none, the whole picture is watched."
 msgstr "Usuń każdą strefę. Bez żadnej obserwowany jest cały obraz."
 
-msgid "Remove phone"
-msgstr "Usuń telefon"
+msgid "Remove source"
+msgstr ""
 
 msgid "Remove the download?"
 msgstr "Czy usunąć pobrane pliki?"
@@ -4554,21 +4587,11 @@ msgstr "Zmień nazwę"
 msgid "Rename layout"
 msgstr "Zmień nazwę układu"
 
-msgid "Rename phone"
-msgstr "Zmień nazwę telefonu"
-
 msgid "Rename preset"
 msgstr "Zmień nazwę profilu"
 
-msgid "Rename this computer"
-msgstr "Zmień nazwę tego komputera"
-
 msgid "Rename this layout."
 msgstr "Zmień nazwę tego układu."
-
-#, python-brace-format
-msgid "Rename {name}"
-msgstr "Zmień nazwę {name}"
 
 msgid "Reorder cards"
 msgstr "Zmień kolejność kart"
@@ -5309,6 +5332,9 @@ msgstr "Pokaż na podglądzie focus peaking, zebrę, fałszywy kolor, wykresy, l
 msgid "Show hands"
 msgstr "Pokaż dłonie"
 
+msgid "Show in the picker"
+msgstr ""
+
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "Pokaż tylko osobę, używając Tła albo Chroma key tego strumienia"
 
@@ -5365,6 +5391,10 @@ msgstr "Wyświetlaj tekst na ekranie telefonu tuż pod obiektywem, aby czytać, 
 
 msgid "Show your script on the phone's screen so you can read it while looking into the camera."
 msgstr "Pokaż swój tekst na ekranie telefonu, aby czytać go, patrząc w obiektyw."
+
+#, python-brace-format
+msgid "Show {name} in the picker"
+msgstr ""
 
 #, python-brace-format
 msgid "Shown at {size}"
@@ -5482,6 +5512,12 @@ msgstr "Coś poszło nie tak. Skopiuj dane diagnostyczne, aby poznać szczegół
 msgid "Sound"
 msgstr "Dźwięk"
 
+msgid "Source"
+msgstr ""
+
+msgid "Sources"
+msgstr ""
+
 msgid "Speed"
 msgstr "Szybkość"
 
@@ -5496,6 +5532,9 @@ msgstr "Przechwytywanie Spout"
 
 msgid "Spout send"
 msgstr "Wysyłanie Spout"
+
+msgid "Spout sender"
+msgstr ""
 
 msgid "Spread"
 msgstr "Rozpiętość"
@@ -5853,9 +5892,6 @@ msgstr "Strumień został przerwany - ponowne łączenie"
 msgid "Stream error: {error}"
 msgstr "Błąd strumienia: {error}"
 
-msgid "Stream from any browser without the phone app by opening a link or entering a code"
-msgstr "Przesyłaj strumieniowo z dowolnej przeglądarki bez aplikacji na telefon, otwierając link lub wpisując kod"
-
 msgid "Stream from any device's web browser by scanning a code."
 msgstr "Przesyłaj strumieniowo z przeglądarki na dowolnym urządzeniu, skanując kod."
 
@@ -6110,6 +6146,9 @@ msgstr "Zarejestruj pusty pokój, a potem wróć do kadru."
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "Zrób sekwencję ostrości między dwoma uchwytami, od najdalszej ostrości po lewej do najbliższej po prawej. Znacznik pokazuje, gdzie telefon jest teraz ustawiony."
+
+msgid "Take this source off your list."
+msgstr ""
 
 msgid "Take this stream out of the picture."
 msgstr "Wyjmij ten strumień z obrazu."
@@ -6435,8 +6474,8 @@ msgid "The Telescope app on the phone was signed differently. Uninstall it on th
 msgstr "Aplikacja Telescope na telefonie została podpisana inaczej. Odinstaluj ją na telefonie, a następnie spróbuj ponownie."
 
 #, python-brace-format
-msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
-msgstr "Aplikacja Telescope na {phone} zmieniła się od czasu parowania. Kliknij Dodaj urządzenie, aby sparować ją ponownie."
+msgid "The Telescope app on {phone} has changed since you paired it. Click Add a source to pair it again."
+msgstr ""
 
 #, python-brace-format
 msgid "The Telescope app on {phone} is newer than this one. Update Telescope on this computer."
@@ -6728,11 +6767,8 @@ msgstr "Telefon nie zaakceptował tych ustawień zdjęcia."
 msgid ""
 "The phone doesn't recognise this computer anymore.\n"
 "\n"
-"Click Add device to pair it again."
+"Click Add a source to pair it again."
 msgstr ""
-"Telefon nie rozpoznaje już tego komputera.\n"
-"\n"
-"Kliknij Dodaj urządzenie, aby sparować go ponownie."
 
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
@@ -7334,8 +7370,8 @@ msgid "This version"
 msgstr "Ta wersja"
 
 #, python-brace-format
-msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
-msgstr "Ta wersja programu Telescope szyfruje połączenie z urządzeniem {phone}, co wymaga ponownego sparowania. Kliknij Dodaj urządzenie i zeskanuj kod ponownie."
+msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
+msgstr ""
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "Rogi te były zbyt blisko siebie lub w jednej linii i nie zostały użyte. Zaznacz kartkę ponownie, umieszczając punkt w każdym rogu."
@@ -7544,8 +7580,8 @@ msgstr "Kabel USB"
 msgid "USB can't be used until adb is installed"
 msgstr "Nie można korzystać z USB, dopóki adb nie zostanie zainstalowane"
 
-msgid "USB can't be used until adb is installed (Add device can get it)"
-msgstr "Nie można korzystać z USB, dopóki adb nie zostanie zainstalowane (można je pobrać przez Dodaj urządzenie)"
+msgid "USB can't be used until adb is installed (Add a source can get it)"
+msgstr ""
 
 msgid "USB link"
 msgstr ""
@@ -7553,8 +7589,8 @@ msgstr ""
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "Połączenie USB wymaga adb, narzędzia Google do komunikacji z telefonami z systemem Android."
 
-msgid "USB needs adb, which Add device can get."
-msgstr "Połączenie USB wymaga narzędzia adb, które możesz pobrać przez Dodaj urządzenie."
+msgid "USB needs adb, which Add a source can get."
+msgstr ""
 
 msgid "USB not available"
 msgstr "USB jest niedostępne"
@@ -7940,6 +7976,9 @@ msgstr "Kamera internetowa"
 msgid "Webcams"
 msgstr "Kamery internetowe"
 
+msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgstr ""
+
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -7958,11 +7997,11 @@ msgstr "Co jest wysyłane, gdy wskaźnik się włącza lub wyłącza."
 msgid "What the shortcut does"
 msgstr "Działanie skrótu"
 
-msgid "What to add"
-msgstr "Co dodać"
+msgid "What your phones call this computer."
+msgstr ""
 
-msgid "What your phones call it"
-msgstr "Nazwa widoczna na telefonach"
+msgid "What your phones call this computer. It applies to phones you pair from now on."
+msgstr ""
 
 #, python-brace-format
 msgid "What {name} adds to every frame"
@@ -8007,9 +8046,6 @@ msgstr "Określa, czy aplikacje AI mogą tylko wyświetlać Twoje ustawienia, cz
 msgid "Whether the sign is on air right now"
 msgstr "Czy wskaźnik On Air jest teraz włączony"
 
-msgid "Which device to stream from"
-msgstr "Urządzenie, z którego chcesz przesyłać strumieniowo"
-
 msgid "Which graphics API is tried first"
 msgstr "Które API grafiki jest testowane najpierw"
 
@@ -8027,6 +8063,9 @@ msgstr "Którą opcję wybiera skrót"
 
 msgid "Which scope is drawn on the preview."
 msgstr "Który wykres jest rysowany na podglądzie."
+
+msgid "Which source to stream from"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "W którą stronę biegną pasy."
@@ -8254,9 +8293,6 @@ msgstr[2] "Te wtyczki zostały wyłączone w karcie Wtyczki. Aby je przywrócić
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Środowisko graficzne prosi o potwierdzenie skrótów globalnych; ich klawisze możesz zmienić w ustawieniach środowiska. Klawisz przypisany przez środowisko jest widoczny obok każdego skrótu."
 
-msgid "Your devices"
-msgstr "Twoje urządzenia"
-
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "Twoje własne koła barwne i krzywe spowodowałyby przycięcie dynamiki obrazu. Funkcja Auto zastosowała tylko część zmian."
 
@@ -8283,6 +8319,9 @@ msgstr "Wymagane jest Twoje hasło."
 
 msgid "Your settings couldn't be read"
 msgstr "Nie udało się odczytać twoich ustawień"
+
+msgid "Your sources"
+msgstr ""
 
 msgid "Zebras"
 msgstr "Zebry"
@@ -8818,6 +8857,10 @@ msgctxt "search"
 msgid "smart home light home assistant url http request automation"
 msgstr "inteligentny dom światło oświetlenie adres url żądanie http automatyzacja smart home light home assistant url http request automation"
 
+msgctxt "search"
+msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+msgstr ""
+
 msgid "spring green"
 msgstr "wiosenna zieleń"
 
@@ -8968,6 +9011,10 @@ msgstr "Działanie {action} nie ma ustawienia {name}."
 #, python-brace-format
 msgid "{action} needs {name}=… for that."
 msgstr "Działanie {action} wymaga do tego parametru {name}=…."
+
+#, python-brace-format
+msgid "{app} is using it"
+msgstr ""
 
 #, python-brace-format
 msgid "{app} is using the webcam. Close the webcam there, then start streaming here."
@@ -9268,8 +9315,8 @@ msgid "{phone} battery is at {level}%."
 msgstr "Bateria telefonu {phone} wynosi {level} %."
 
 #, python-brace-format
-msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
-msgstr "{phone} nie rozpoznaje już tego komputera (usunięto go na telefonie lub przeinstalowano aplikację). Kliknij Dodaj urządzenie, aby sparować ponownie."
+msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} is at {temp} °C"
@@ -9353,10 +9400,6 @@ msgid "{size} at {fps} fps"
 msgstr "{size} przy {fps} fps"
 
 #, python-brace-format
-msgid "{source}, no pairing needed"
-msgstr "{source}, nie wymaga parowania"
-
-#, python-brace-format
 msgid "{s} s left"
 msgstr "Zostało {s} s"
 
@@ -9432,8 +9475,20 @@ msgstr "∞"
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "Karty graficzne AMD i Intel dekodują obraz przez VA-API, czego nie obsługuje PyAV dostarczany z Telescope. Telescope może zamiast tego użyć wersji, która to obsługuje."
 
+#~ msgid "Add a phone"
+#~ msgstr "Dodaj telefon"
+
+#~ msgid "Add another device"
+#~ msgstr "Dodaj kolejne urządzenie"
+
+#~ msgid "Add device"
+#~ msgstr "Dodaj urządzenie"
+
 #~ msgid "Add phone"
 #~ msgstr "Dodaj telefon"
+
+#~ msgid "Add, rename or remove the phones you've paired."
+#~ msgstr "Dodaj, zmień nazwę lub usuń sparowane telefony."
 
 #~ msgid "All the way right is Dynamic, which adjusts to what your connection can handle."
 #~ msgstr "Maksymalnie w prawo to Dynamiczny, który dostosowuje się do możliwości połączenia."
@@ -9575,6 +9630,19 @@ msgstr "∞"
 #~ "\n"
 #~ "Mikrofon telefonu nadal przesyła dźwięk.\n"
 #~ "„Zatrzymaj strumieniowanie” kończy transmisję."
+
+#, python-brace-format
+#~ msgid "Can't open {name}"
+#~ msgstr "Nie można otworzyć: {name}"
+
+#~ msgid "Change name"
+#~ msgstr "Zmień nazwę"
+
+#~ msgid "Change the name your phones show for this computer."
+#~ msgstr "Zmień nazwę tego komputera widoczną na telefonach."
+
+#~ msgid "Change this computer's name"
+#~ msgstr "Zmień nazwę tego komputera"
 
 #~ msgid "Change…"
 #~ msgstr "Zmień…"
@@ -9726,6 +9794,9 @@ msgstr "∞"
 #~ msgid "Delete this layout"
 #~ msgstr "Usuń ten układ"
 
+#~ msgid "Devices"
+#~ msgstr "Urządzenia"
+
 #, python-brace-format
 #~ msgid "Doesn't load in Telescope's Python {version}"
 #~ msgstr "Nie ładuje się w środowisku Python {version} programu Telescope"
@@ -9807,6 +9878,9 @@ msgstr "∞"
 
 #~ msgid "Follow you with the zoom and pan"
 #~ msgstr "Przybliżaj i przesuwaj kadr, aby cię śledzić"
+
+#~ msgid "Forget this device."
+#~ msgstr "Zapomnij to urządzenie."
 
 #~ msgid "Found a code. Click Copy to put it on the clipboard."
 #~ msgstr "Znaleziono kod. Kliknij Kopiuj, aby umieścić go w schowku."
@@ -10230,6 +10304,9 @@ msgstr "∞"
 #~ msgid "Moves the phone's metering point to your face to keep you well lit whatever's behind you."
 #~ msgstr "Przenosi punkt pomiaru światła w telefonie na twarz, aby zapewnić dobre oświetlenie bez względu na tło."
 
+#~ msgid "Name your phones show (applies to phones you pair from now on)"
+#~ msgstr "Nazwa widoczna na telefonach (dotyczy telefonów sparowanych od teraz)"
+
 #~ msgid "Needs Light: Heavy sends whole pictures, with no keyframes to work with."
 #~ msgstr "Wymaga formatu Lekki: Ciężki wysyła pełne klatki, bez klatek kluczowych."
 
@@ -10297,6 +10374,12 @@ msgstr "∞"
 
 #~ msgid "Nightly: built from every change. Fixes first, less tested."
 #~ msgstr "Nightly: kompilowany przy każdej zmianie. Poprawki najszybciej, mniej przetestowany."
+
+#~ msgid "No device yet"
+#~ msgstr "Brak urządzeń"
+
+#~ msgid "No devices yet"
+#~ msgstr "Brak urządzeń"
 
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "Nie wykryto twarzy, więc dopasowano do tła i jasności."
@@ -10478,11 +10561,17 @@ msgstr "∞"
 #~ msgid "POST sends it as the body, GET adds it to the address"
 #~ msgstr "POST wysyła dane w treści, GET dołącza je do adresu"
 
+#~ msgid "Pair a new phone or add another device to stream from."
+#~ msgstr "Sparuj nowy telefon lub dodaj inne urządzenie do strumieniowania."
+
 #~ msgid "Pair a phone over Wi-Fi or USB"
 #~ msgstr "Sparuj telefon przez Wi-Fi lub USB"
 
 #~ msgid "Pair another phone"
 #~ msgstr "Sparuj kolejny telefon"
+
+#~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
+#~ msgstr "Paruj telefony, wybierz urządzenie i połącz się przez Wi-Fi lub USB."
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "Parowanie telefonów, wybieranie telefonu i łączenie przez Wi-Fi lub USB."
@@ -10505,6 +10594,10 @@ msgstr "∞"
 #~ msgid "Phone went quiet for a moment, still waiting... ({seconds}s)"
 #~ msgstr "Telefon nie odpowiadał przez chwilę, wciąż czekam... ({seconds} s)"
 
+#, python-brace-format
+#~ msgid "Phone · {ip}"
+#~ msgstr "Telefon · {ip}"
+
 #~ msgid "Phones"
 #~ msgstr "Telefony"
 
@@ -10519,6 +10612,9 @@ msgstr "∞"
 
 #~ msgid "Pick a control, what the key does to it, then press the key."
 #~ msgstr "Wybierz element sterujący, przypisane działanie, a następnie naciśnij klawisz."
+
+#~ msgid "Pick a device"
+#~ msgstr "Wybierz urządzenie"
 
 #~ msgid "Pick a phone below to pair it over USB."
 #~ msgstr "Wybierz telefon poniżej, aby sparować go przez USB."
@@ -10624,8 +10720,21 @@ msgstr "∞"
 #~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. It can still connect with the code, and starts from the defaults."
 #~ msgstr "Czy chcesz usunąć „{name}”? Spowoduje to usunięcie ustawień zapisanych na tym komputerze. Przeglądarka nadal będzie mogła połączyć się za pomocą kodu, zaczynając od ustawień domyślnych."
 
+#~ msgid "Remove phone"
+#~ msgstr "Usuń telefon"
+
+#~ msgid "Rename phone"
+#~ msgstr "Zmień nazwę telefonu"
+
+#~ msgid "Rename this computer"
+#~ msgstr "Zmień nazwę tego komputera"
+
 #~ msgid "Rename this layout"
 #~ msgstr "Zmień nazwę tego układu"
+
+#, python-brace-format
+#~ msgid "Rename {name}"
+#~ msgstr "Zmień nazwę {name}"
 
 #~ msgid "Rename…"
 #~ msgstr "Zmień nazwę…"
@@ -10859,6 +10968,9 @@ msgstr "∞"
 #~ msgid "Stream another camera at the same time, to a virtual camera of its own"
 #~ msgstr "Strumieniuj jednocześnie z innej kamery do jej własnej wirtualnej kamery"
 
+#~ msgid "Stream from any browser without the phone app by opening a link or entering a code"
+#~ msgstr "Przesyłaj strumieniowo z dowolnej przeglądarki bez aplikacji na telefon, otwierając link lub wpisując kod"
+
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "Przesyłaj z dowolnej przeglądarki: bez aplikacji na telefonie, wystarczy otworzyć tam link lub kod"
 
@@ -11045,6 +11157,10 @@ msgstr "∞"
 #~ msgid "The On Air webhook didn't go through"
 #~ msgstr "Wysłanie webhooka On Air nie powiodło się"
 
+#, python-brace-format
+#~ msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
+#~ msgstr "Aplikacja Telescope na {phone} zmieniła się od czasu parowania. Kliknij Dodaj urządzenie, aby sparować ją ponownie."
+
 #~ msgid "The browser warns that the connection isn't private: it's this computer's own certificate. On iPhone tap Show Details, then visit this website. In Chrome tap Advanced, then Proceed."
 #~ msgstr "Przeglądarka ostrzega, że połączenie nie jest prywatne: jest to własny certyfikat tego komputera. Na iPhonie dotknij Pokaż szczegóły, a następnie odwiedź tę witrynę. W Chrome dotknij Zaawansowane, a następnie Dalej."
 
@@ -11144,6 +11260,15 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "The phone app has to match. A newer phone app may not connect to {version}. Android won't install an older app over a newer one. Uninstall Telescope on the phone, install Telescope.apk from the {version} release and pair again."
 #~ msgstr "Aplikacja na telefon musi być zgodna. Nowsza aplikacja może nie połączyć się z wersją {version}. Android nie zainstaluje starszej aplikacji na nowszą. Odinstaluj Telescope na telefonie, zainstaluj plik Telescope.apk z wydania {version} i sparuj telefon ponownie."
+
+#~ msgid ""
+#~ "The phone doesn't recognise this computer anymore.\n"
+#~ "\n"
+#~ "Click Add device to pair it again."
+#~ msgstr ""
+#~ "Telefon nie rozpoznaje już tego komputera.\n"
+#~ "\n"
+#~ "Kliknij Dodaj urządzenie, aby sparować go ponownie."
 
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
@@ -11300,6 +11425,10 @@ msgstr "∞"
 #~ msgstr "Zapisane ustawienia aparatu, wyjścia, przekształceń, kadrowania i tła tego telefonu"
 
 #, python-brace-format
+#~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
+#~ msgstr "Ta wersja programu Telescope szyfruje połączenie z urządzeniem {phone}, co wymaga ponownego sparowania. Kliknij Dodaj urządzenie i zeskanuj kod ponownie."
+
+#, python-brace-format
 #~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add phone and scan the code again."
 #~ msgstr "Ta wersja Telescope szyfruje połączenie z {phone}, co wymaga nowego sparowania. Kliknij Dodaj telefon i zeskanuj kod ponownie."
 
@@ -11321,6 +11450,12 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Wpisz lub wklej swoje notatki. Przyciski Dalej i Wstecz przesuwają o jeden wiersz."
+
+#~ msgid "USB can't be used until adb is installed (Add device can get it)"
+#~ msgstr "Nie można korzystać z USB, dopóki adb nie zostanie zainstalowane (można je pobrać przez Dodaj urządzenie)"
+
+#~ msgid "USB needs adb, which Add device can get."
+#~ msgstr "Połączenie USB wymaga narzędzia adb, które możesz pobrać przez Dodaj urządzenie."
 
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "Połączenie USB wymaga adb, które można pobrać przez Dodaj telefon."
@@ -11403,11 +11538,17 @@ msgstr "∞"
 #~ msgid "What happens while someone else is in the picture."
 #~ msgstr "Co się dzieje, gdy w kadrze jest ktoś jeszcze."
 
+#~ msgid "What to add"
+#~ msgstr "Co dodać"
+
 #~ msgid "What video calls see while the phone isn't streaming."
 #~ msgstr "Co widać podczas wideorozmów, gdy telefon nie przesyła obrazu."
 
 #~ msgid "What you can do before the framing follows you: fidget, shift in your seat, lean over, take a step or move around"
 #~ msgstr "Co możesz zrobić, zanim kadr za tobą podąży: wiercić się, kręcić na krześle, wychylać się, zrobić krok lub spacerować po pokoju"
+
+#~ msgid "What your phones call it"
+#~ msgstr "Nazwa widoczna na telefonach"
 
 #~ msgid "When no app uses the camera, even if I started it"
 #~ msgstr "Gdy kamera jest nieużywana, nawet po ręcznym starcie"
@@ -11426,6 +11567,9 @@ msgstr "∞"
 
 #~ msgid "Where your desktop lets you change the keys of global shortcuts"
 #~ msgstr "Ustawienia środowiska graficznego, w których można zmienić klawisze skrótów globalnych"
+
+#~ msgid "Which device to stream from"
+#~ msgstr "Urządzenie, z którego chcesz przesyłać strumieniowo"
 
 #~ msgid "Which of this computer's addresses the code points to"
 #~ msgstr "Adres tego komputera, na który wskazuje kod"
@@ -11563,6 +11707,9 @@ msgstr "∞"
 
 #~ msgid "Your desktop asks you to confirm global shortcuts, and you can change their keys in its own settings. The key it settled on shows next to each one."
 #~ msgstr "Twoje środowisko graficzne prosi o potwierdzenie skrótów globalnych, a ich klawisze możesz zmienić w jego własnych ustawieniach. Przypisany klawisz jest wyświetlany obok każdego z nich."
+
+#~ msgid "Your devices"
+#~ msgstr "Twoje urządzenia"
 
 #~ msgid "Your distro's PyAV"
 #~ msgstr "PyAV z twojej dystrybucji"
@@ -11747,6 +11894,10 @@ msgstr "∞"
 #~ msgstr[2] "{n} wtyczek nie uruchomiło się"
 
 #, python-brace-format
+#~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
+#~ msgstr "{phone} nie rozpoznaje już tego komputera (usunięto go na telefonie lub przeinstalowano aplikację). Kliknij Dodaj urządzenie, aby sparować ponownie."
+
+#, python-brace-format
 #~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add phone to pair it again."
 #~ msgstr "{phone} nie rozpoznaje już tego komputera (został usunięty na telefonie lub aplikacja została zainstalowana ponownie). Kliknij Dodaj telefon, aby sparować go ponownie."
 
@@ -11796,6 +11947,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{q}%: Very low"
 #~ msgstr "{q} %: Bardzo niska"
+
+#, python-brace-format
+#~ msgid "{source}, no pairing needed"
+#~ msgstr "{source}, nie wymaga parowania"
 
 #, python-brace-format
 #~ msgid "{source}, no phone needed"

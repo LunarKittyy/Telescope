@@ -138,17 +138,28 @@ fn start_on_a_webcam_unplugged_since_it_was_picked_says_so() {
     assert!(env.host.calls.iter().any(|c| c == "show_issue start HD Pro Webcam C920 isn't plugged in"));
 }
 
+/// The last thing the webcam told the Connection card's status line: (kind, text, detail), or None once it took it back.
+fn said(env: &Env) -> Option<(String, String, String)> {
+    let last = env.host.events.iter().rev().find_map(|e| match e {
+        Event::SourceStatus { source_id, kind, text, detail } if source_id == "webcam:usb-c920" => Some((kind.clone(), text.clone(), detail.clone())),
+        _ => None,
+    })?;
+    (!last.1.is_empty()).then_some(last)
+}
+
 #[test]
-fn a_busy_webcam_gets_a_banner_naming_the_app_until_it_opens() {
+fn a_busy_webcam_says_which_app_on_the_connection_cards_line_until_it_opens() {
     let mut env = cams();
     stream(&mut env, "usb-c920");
     pick(&mut env, Some("usb-c920"));
     report(&mut env, "usb-c920", "busy", "zoom");
-    let issue = &env.host.issues.iter().find(|(k, _)| k == "webcam:usb-c920").expect("a banner").1;
-    assert!(issue.title.contains("HD Pro Webcam C920") && issue.text.contains("zoom"), "{issue:?}");
+    assert!(!env.host.issues.iter().any(|(k, _)| k == "webcam:usb-c920"), "no banner: the card's line says it");
+    let (kind, text, detail) = said(&env).expect("a status");
+    assert_eq!((kind.as_str(), text.as_str()), ("warn", "zoom is using it"));
+    assert!(detail.contains("zoom") && detail.contains("Close the webcam"), "{detail}");
     assert_eq!(status(&env), "In use by zoom");
     report(&mut env, "usb-c920", "ok", "1280×720, MJPEG, 30 fps");
-    assert!(!env.host.issues.iter().any(|(k, _)| k == "webcam:usb-c920"));
+    assert!(matches!(env.host.events.last(), Some(Event::SourceStatus { text, .. }) if text.is_empty()), "the line goes back to the usual");
     assert_eq!(status(&env), "1280×720, MJPEG, 30 fps");
 }
 
@@ -157,8 +168,9 @@ fn a_busy_webcam_without_a_known_app_still_says_what_to_do() {
     let mut env = cams();
     stream(&mut env, "usb-c920");
     report(&mut env, "usb-c920", "busy", "");
-    let issue = &env.host.issues.iter().find(|(k, _)| k == "webcam:usb-c920").expect("a banner").1;
-    assert!(issue.text.contains("Another app"), "{issue:?}");
+    let (_, text, detail) = said(&env).expect("a status");
+    assert_eq!(text, "Another app is using it");
+    assert!(detail.contains("Another app"), "{detail}");
 }
 
 #[test]

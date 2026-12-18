@@ -51,7 +51,7 @@ The APK signing key lives in the repository secrets (see [Packaging and CI](pack
 
 - [ ] After **Get adb**, plugging a phone in and clicking its **Pair** button pairs it over USB.
 - [ ] An all-users install updating from the previous release with a real UAC prompt: Yes restarts into the new version and the stream works, No leaves the old one running and offers the release page.
-- [ ] After an unzipped copy updated into the installed one, Windows asks about the firewall once more and Add phone over Wi-Fi works after allowing it.
+- [ ] After an unzipped copy updated into the installed one, Windows asks about the firewall once more and adding a phone over Wi-Fi works after allowing it.
 - [ ] On a machine an older version registered the driver on, streaming works before and after **Rename** or **Reinstall for a security fix**.
 - [ ] Windows 11: after **Install driver** (or **Update** over UnityCapture) the phone's picture shows in the Windows Camera app and in OBS, Automatic streaming starts and stops with the app, and uninstalling removes the camera from both.
 
@@ -82,9 +82,9 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 <!-- due: android/app/src/main/kotlin/com/telescope/Pairing.kt android/app/src/main/kotlin/com/telescope/PairedComputers.kt android/app/src/main/kotlin/com/telescope/SessionServer.kt android/app/src/main/kotlin/com/telescope/SessionEndpoint.kt android/app/src/main/kotlin/com/telescope/LanAnnouncer.kt android/app/src/main/kotlin/com/telescope/Presence.kt android/app/src/main/kotlin/com/telescope/PresenceWorker.kt android/app/src/main/kotlin/com/telescope/PresenceSockets.kt android/app/src/main/kotlin/com/telescope/WifiLink.kt android/app/src/main/kotlin/com/telescope/TlsIdentity.kt android/app/src/main/kotlin/com/telescope/PhoneTls.kt android/app/src/main/kotlin/com/telescope/ScanActivity.kt android/app/src/main/kotlin/com/telescope/SetupSteps.kt android/app/src/main/kotlin/com/telescope/WaitingService.kt android/app/src/main/kotlin/com/telescope/Foreground.kt android/app/src/main/kotlin/com/telescope/RemoteStartNotice.kt android/app/src/main/kotlin/com/telescope/OldComputerNotice.kt rust/crates/link/** rust/tools/test_fake_presence.py  android/app/src/main/kotlin/com/telescope/AccessoryActivity.kt android/app/src/main/kotlin/com/telescope/AccessoryLink.kt android/app/src/main/kotlin/com/telescope/AccessoryService.kt android/app/src/main/kotlin/com/telescope/AccessorySession.kt android/app/src/dev/res/xml/accessory_filter.xml; packages: certifi -->
 
-- [ ] Add phone by QR over Wi-Fi on Linux and on Windows and by plugging in over USB on Windows.
+- [ ] Add a phone by QR over Wi-Fi on Linux and on Windows and by plugging in over USB on Windows.
 - [ ] The setup guide ticks each step as it's done and the video stage replaces it after the first stream. The APK installs through its QR download link and through its own Install over USB button.
-- [ ] With USB and the debugging prompt not yet accepted, Add phone asks to allow it and pairs once it's accepted.
+- [ ] With USB and the debugging prompt not yet accepted, Add a source asks to allow it and pairs once it's accepted.
 - [ ] With one phone paired with two computers, both stream (one at a time) and removing one computer on the phone leaves the other working.
 - [ ] With an offline router (no WAN uplink at all), pairing still works and the QR code lists the LAN address.
 - [ ] With a VPN on the desktop only (LAN access permitted), pairing works over the LAN address (the QR lists the LAN address along with the VPN one).
@@ -227,7 +227,7 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 
 <!-- due: rust/crates/outputs/src/webcam*.rs rust/crates/outputs/src/scan_pace.rs rust/crates/outputs/src/webcam/** rust/crates/outputs/src/webcam_capture/** rust/crates/outputs/src/webcams/** rust/crates/outputs/ui/webcam.slint -->
 
-- [ ] A USB webcam shows in the device picker under its own name, and Telescope's own cameras (Telescope, OBS Virtual Camera) don't. Start streams it to the virtual camera and Background, Chroma key and Transforms work on it.
+- [ ] A USB webcam shows in the source picker under its own name, and Telescope's own cameras (Telescope, OBS Virtual Camera) don't. Start streams it to the virtual camera and Background, Chroma key and Transforms work on it.
 - [ ] Resolution and Frame rate on the Webcam card change what arrives. 1080p at 30 fps on a USB 2 webcam shows MJPEG on the card.
 - [ ] With the webcam open in another app (a browser's camera test page will do) Start gives a banner naming the app on Linux. Closing it there lets the stream start without any button press.
 - [ ] Unplugging the webcam mid-stream shows the wait screen and plugging it back in picks the stream up again. Plugging one in while Telescope runs adds it to the picker within a few seconds.
@@ -243,7 +243,7 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 
 - [ ] Spout send (Lab, Streaming and devices). With a stream running, **Share this stream** on the Spout send card makes a sender called Telescope and the phone's name. On Windows OBS's Spout source and a Spout demo receiver show the picture and follow a size change, on Linux OBS's PipeWire capture lists it as a camera. Switching it off or stopping the stream removes it within a few seconds. With Several cameras on, the stream going to the Telescope camera shares the combined picture
 - [ ] Spout send's **Transparent background** shares a cut-out stream. A program that lays pictures over others shows the person with nothing behind them. The virtual camera still shows the normal picture. Switching it off returns Background to what it was
-- [ ] Windows with Spout capture switched on. A Spout sender (OBS with its Spout output, or Spout2's demo sender) shows in the device picker under its own name. Start streams it at the frame rate on the card with the right colours. Background works on it.
+- [ ] Windows with Spout capture switched on. A Spout sender (OBS with its Spout output, or Spout2's demo sender) shows in the source picker under its own name. Start streams it at the frame rate on the card with the right colours. Background works on it.
 - [ ] Closing the sender mid-stream shows the wait screen and opening it again picks the stream up. Stop is instant.
 - [ ] On Linux a Windows game or program sending Spout under Proton with Spout2PW shows in the picker and streams the same way. With PipeWire stopped when Telescope starts and started later, the sender still shows up.
 - [ ] Linux, from the AppImage on a machine without libpipewire. Telescope starts and Spout capture lists nothing.
@@ -263,7 +263,7 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 - [ ] Every Settings tab opens and the settings button shows the window again on the tab it was left on.
 - [ ] For folding, clicking a card title and a section title folds and unfolds them, Tab reaches the titles and Space or Enter toggles them. A shortcut for a control in a folded card still works. Folds return after a restart.
 - [ ] Tab through the tiles and switches, use rotation and pan shortcuts saved before this release, pan with arrow keys and Home on the pan pad, open and pick from a dropdown with the keyboard and inspect labels with a screen reader.
-- [ ] In Your devices, Rename works, Change name changes what a newly paired phone shows and saved browsers are listed with the phones.
+- [ ] In the Sources tab, the pencil renames a phone, a plugged-in webcam and the Browser camera, the name field under This computer changes what a newly paired phone shows, the eye hides a source from the picker and saved browsers are listed under Your sources. An old config opens with the Browser camera added and the phones where they were.
 - [ ] With plugins, installing a newer `.zip` of an added plugin asks, replaces it with its settings preserved and leaves it switched off. One with a GitHub `repo` shows its link and, once a release is newer, a line about it on its tile. **Install updates without asking** asks before it goes on.
 
 ### MCP server

@@ -22,6 +22,22 @@ pub struct SourceName {
     pub name: String,
 }
 
+/// Something found on the network that Sources offers with an Add button: a plugin that finds it puts it on the bus (FoundSources) and
+/// hears FoundSourceAdded when the person presses Add.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FoundSource {
+    pub id: String,
+    pub name: String,
+    /// What it is, in the person's language ("Phone with Telescope", "iPhone with LensLink").
+    pub kind: String,
+    /// Where it is on the network, "" when there's no address to show.
+    #[serde(default)]
+    pub address: String,
+    /// An icon's name (Icons.named); "" for a phone's.
+    #[serde(default)]
+    pub icon: String,
+}
+
 /// A source a plugin remembers settings for (browsers), as the phones list shows it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RememberedSource {
@@ -177,7 +193,15 @@ events! {
     "idle_outputs" => IdleOutputs { slots: Vec<u32> },
     /// How many streams run at once now.
     "streams_changed" => StreamsChanged { count: u32 },
-    /// StreamSources a plugin remembers settings for (browsers); the phones list shows them.
+    /// Everything of one kind or another found on the network now that could be added as a source; replaces the last list. Sources shows
+    /// them in Found on your network, and FoundSourceAdded comes back when Add is pressed.
+    "found_sources" => FoundSources { sources: Vec<FoundSource> },
+    /// Add was pressed on one of found_sources: whoever found it adds it.
+    "found_source_added" => FoundSourceAdded { source_id: String },
+    /// How a source that isn't a phone is doing, for the Connection card's one status line: kind is "warn", "err" or "" and text is a
+    /// few words ("Firefox is using it"); detail is the longer sentence for its tooltip. An empty text takes the line back to the usual.
+    "source_status" => SourceStatus { source_id: String, kind: String, text: String, detail: String },
+    /// StreamSources a plugin remembers settings for (browsers); Sources lists them.
     "remembered_sources" => RememberedSources { sources: Vec<RememberedSource> },
     /// Remove was clicked on one of remembered_sources in the phones list: its plugin forgets it.
     "forget_source_requested" => ForgetSourceRequested { source_id: String },

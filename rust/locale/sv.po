@@ -162,17 +162,17 @@ msgstr "Lägg till en klon"
 msgid "Add a clone, move somewhere else and add another."
 msgstr "Lägg till en klon, flytta dig någon annanstans och lägg till en till."
 
-msgid "Add a phone"
-msgstr "Lägg till en telefon"
-
 msgid "Add a phone to stream from."
 msgstr "Lägg till en telefon att strömma från."
+
+msgid "Add a phone, the Browser camera or another source to stream from."
+msgstr ""
 
 msgid "Add a soft bloom around the bright parts, like an old lens or a diffusion filter."
 msgstr "Lägg till en mjuk lyster runt ljusa partier, som med ett gammalt objektiv eller ett diffusionsfilter."
 
-msgid "Add another device"
-msgstr "Lägg till en enhet till"
+msgid "Add a source"
+msgstr ""
 
 msgid "Add camera"
 msgstr "Lägg till kamera"
@@ -180,11 +180,11 @@ msgstr "Lägg till kamera"
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Öka kontrasten i mellanstora detaljer så att en platt bild ser mindre platt ut, eller gå under 0 för att mjuka upp den."
 
-msgid "Add device"
-msgstr "Lägg till enhet"
-
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "Lägg till korn som rör sig i varje bildruta och är starkast i mellantonerna, precis som på film."
+
+msgid "Add it to your sources."
+msgstr ""
 
 msgid "Add keyboard shortcut…"
 msgstr "Lägg till kortkommando…"
@@ -202,11 +202,18 @@ msgstr "Lägg till kortkommando för {action}…"
 msgid "Add silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Lägg till roliga effekter som kloner, en osynlighetsmantel, ljusmålning, retroutseenden och datamosh."
 
+msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
+msgstr ""
+
 msgid "Add your phone"
 msgstr "Lägg till din telefon"
 
-msgid "Add, rename or remove the phones you've paired."
-msgstr "Lägg till, byt namn på eller ta bort telefonerna du har parkopplat."
+#, python-brace-format
+msgid "Add {name}"
+msgstr ""
+
+msgid "Add, rename, hide or remove your sources."
+msgstr ""
 
 msgid "Added"
 msgstr "Tillagda"
@@ -349,6 +356,9 @@ msgstr "Androids verktyg för att prata med en telefon via USB"
 msgid "Another app already uses this key"
 msgstr "En annan app använder redan den här tangenten"
 
+msgid "Another app is using it"
+msgstr ""
+
 msgid "Another app is using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "En annan app använder webbkameran. Stäng webbkameran i den appen och starta sedan strömning här."
 
@@ -367,6 +377,9 @@ msgstr "Ett annat program håller grafikkortet upptaget."
 
 msgid "Anti-flicker"
 msgstr "Antiflimmer"
+
+msgid "Any device with a browser"
+msgstr ""
 
 msgid "Any way"
 msgstr "Åt alla håll"
@@ -551,6 +564,9 @@ msgstr "Svart skrift på vitt papper"
 
 msgid "Blinds"
 msgstr "Persienner"
+
+msgid "Blocked"
+msgstr ""
 
 msgid "Blocked by Windows or security software"
 msgstr "Blockerad av Windows eller säkerhetsprogram"
@@ -753,10 +769,6 @@ msgstr "Kan inte öppna den bilden"
 msgid "Can't open this picture"
 msgstr "Kan inte öppna den här bilden"
 
-#, python-brace-format
-msgid "Can't open {name}"
-msgstr "Kan inte öppna {name}"
-
 msgid "Can't reach the camera. Check that the app is still streaming."
 msgstr ""
 
@@ -811,8 +823,8 @@ msgstr "Kortordning"
 msgid "Centre cross"
 msgstr "Centrumkors"
 
-msgid "Change name"
-msgstr "Byt namn"
+msgid "Change how this source is named."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "Ändra mellantonernas färg och ljusstyrka utan att ändra svart eller vitt."
@@ -837,12 +849,6 @@ msgstr "Ändra tangenterna för det här kortkommandot."
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "Ändra bildens utseende med färghjul, kurvor och LUT-filer."
-
-msgid "Change the name your phones show for this computer."
-msgstr "Ändra namnet som dina telefoner visar för den här datorn."
-
-msgid "Change this computer's name"
-msgstr "Byt namn på den här datorn"
 
 msgid "Channel"
 msgstr "Kanal"
@@ -1535,9 +1541,6 @@ msgstr "Enhet"
 msgid "Device camera"
 msgstr "Enhetskamera"
 
-msgid "Devices"
-msgstr "Enheter"
-
 msgid "Diagnostics"
 msgstr "Diagnostik"
 
@@ -1755,6 +1758,13 @@ msgstr "Redigera"
 msgid "Edit picture"
 msgstr "Redigera bild"
 
+msgid "Edit source"
+msgstr ""
+
+#, python-brace-format
+msgid "Edit {name}"
+msgstr ""
+
 #, python-brace-format
 msgid "Edit {shortcut}"
 msgstr "Redigera {shortcut}"
@@ -1800,6 +1810,9 @@ msgstr "Alla inställningar återställs till standard och Telescope startar om.
 
 msgid "Every setting will go back to default. Telescope will restart and the stream will stop. Your paired phones, presets and notes aren't reset."
 msgstr "Alla inställningar återställs till standard. Telescope startar om och strömmen stoppas. Dina parkopplade telefoner, förinställningar och anteckningar återställs inte."
+
+msgid "Everything you can pick to stream from."
+msgstr ""
 
 msgid "Everywhere"
 msgstr "Överallt"
@@ -2031,14 +2044,14 @@ msgstr "Följ en person"
 msgid "Follow your body"
 msgstr "Följ din kropp"
 
-msgid "Forget this device."
-msgstr "Glöm den här enheten."
-
 msgid "Format"
 msgstr "Format"
 
 msgid "Found a code"
 msgstr "Hittade en kod"
+
+msgid "Found on your network"
+msgstr ""
 
 #, python-brace-format
 msgid "Found {device}"
@@ -2312,8 +2325,15 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "Dölj"
 
+msgid "Hide from the picker"
+msgstr ""
+
 msgid "Hide preview"
 msgstr "Dölj förhandsvisning"
+
+#, python-brace-format
+msgid "Hide {name} from the picker"
+msgstr ""
 
 msgid "High Quality"
 msgstr "Hög kvalitet"
@@ -2652,6 +2672,12 @@ msgid "It ran into an error and is off until Telescope restarts. Everything else
 msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
 msgstr[0] "Det stötte på ett fel och är avstängt tills Telescope startar om. Allt annat fortsätter som vanligt."
 msgstr[1] "De stötte på fel och är avstängda tills Telescope startar om. Allt annat fortsätter som vanligt."
+
+msgid "It stays in your sources and shows in the picker again."
+msgstr ""
+
+msgid "It stays in your sources but leaves the picker."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
 msgstr "Det använder personutklippet från Bakgrund eller Chroma key. För strömmen du tittar på byter det Bakgrund till Oskärpa när inget annat använder det. En annan ström har bara en genomskinlig bakgrund när Bakgrund eller Chroma key är på för den."
@@ -3318,9 +3344,6 @@ msgstr "Namn"
 msgid "Name tag"
 msgstr "Namnskylt"
 
-msgid "Name your phones show (applies to phones you pair from now on)"
-msgstr "Namnet som dina telefoner visar (gäller telefoner som du parkopplar från och med nu)"
-
 msgid "Name:"
 msgstr "Namn:"
 
@@ -3424,12 +3447,6 @@ msgstr "Ingen färg där"
 msgid "No control matches that search."
 msgstr "Inget reglage matchar den sökningen."
 
-msgid "No device yet"
-msgstr "Ingen enhet än"
-
-msgid "No devices yet"
-msgstr "Inga enheter än"
-
 msgid "No face found. Auto used the background and brightness."
 msgstr "Inget ansikte hittades. Auto använde bakgrunden och ljusstyrkan."
 
@@ -3483,6 +3500,12 @@ msgstr "Inga tillägg matchar “{text}”."
 
 msgid "No shortcuts yet"
 msgstr "Inga kortkommandon än"
+
+msgid "No source yet"
+msgstr ""
+
+msgid "No sources yet"
+msgstr ""
 
 msgid "No steady picture to analyse. Try again while nothing moves."
 msgstr "Ingen stadig bild att analysera. Försök igen medan inget rör sig."
@@ -3691,6 +3714,9 @@ msgstr "Av eftersom det är mindre än {size} GB ledigt på enheten"
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Av tills du startar om Telescope eftersom grafikkortet slutade fungera"
 
+msgid "Offline"
+msgstr ""
+
 msgid "Offset"
 msgstr "Offset"
 
@@ -3890,14 +3916,8 @@ msgstr "Sida"
 msgid "Page failed to start"
 msgstr "Sidan kunde inte starta"
 
-msgid "Pair a new phone or add another device to stream from."
-msgstr "Parkoppla en ny telefon eller lägg till en annan enhet att strömma från."
-
 msgid "Pair over Wi-Fi"
 msgstr "Parkoppla via Wi-Fi"
-
-msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
-msgstr "Parkoppla telefoner, välj en enhet och anslut via Wi-Fi eller USB."
 
 #, python-brace-format
 msgid "Pair {phone}"
@@ -4020,9 +4040,12 @@ msgstr "Bara telefon"
 msgid "Phone stream required."
 msgstr "Telefonström krävs."
 
+msgid "Phone with Telescope"
+msgstr ""
+
 #, python-brace-format
-msgid "Phone · {ip}"
-msgstr "Telefon · {ip}"
+msgid "Phone with Telescope · {ip}"
+msgstr ""
 
 msgid "Phone's Wi-Fi"
 msgstr "Telefonens Wi-Fi"
@@ -4030,6 +4053,9 @@ msgstr "Telefonens Wi-Fi"
 #, python-brace-format
 msgid "Phone's camera is opening... ({seconds}s)"
 msgstr "Telefonens kamera öppnas... ({seconds}s)"
+
+msgid "Phones and cameras on this network that you can add in one press."
+msgstr ""
 
 msgid "Phones will be checked over HTTPS instead."
 msgstr "Telefonerna kontrolleras i stället över HTTPS."
@@ -4074,9 +4100,6 @@ msgstr "Välj ett reglage och tangenten för det"
 msgid "Pick a control."
 msgstr "Välj ett reglage."
 
-msgid "Pick a device"
-msgstr "Välj en enhet"
-
 msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
 msgstr ""
 
@@ -4085,6 +4108,9 @@ msgstr "Välj en telefon att parkoppla via USB."
 
 msgid "Pick a plugin's .zip file. You can also drop the file onto this window."
 msgstr "Välj en .zip-fil för ett tillägg. Du kan också släppa filen i det här fönstret."
+
+msgid "Pick a source"
+msgstr ""
 
 msgid "Pick adb.exe or the platform-tools zip"
 msgstr "Välj adb.exe eller zip-filen med platform-tools"
@@ -4163,6 +4189,9 @@ msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Koppla in den, eller välj en annan kamera."
+
+msgid "Plugged in"
+msgstr ""
 
 msgid "Plugging it in will help."
 msgstr "Att koppla in den hjälper."
@@ -4465,6 +4494,10 @@ msgid "Remove"
 msgstr "Ta bort"
 
 #, python-brace-format
+msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
+msgstr ""
+
+#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr "Ta bort \"{name}\"? Det här raderar dess kamerainställningar på den här datorn och tar bort parkopplingen på telefonen också om Telescope når den."
 
@@ -4490,8 +4523,8 @@ msgstr "Ta bort nedladdning"
 msgid "Remove every zone. With none, the whole picture is watched."
 msgstr "Ta bort alla zoner. Om det inte finns några bevakas hela bilden."
 
-msgid "Remove phone"
-msgstr "Ta bort telefon"
+msgid "Remove source"
+msgstr ""
 
 msgid "Remove the download?"
 msgstr "Vill du ta bort nedladdningen?"
@@ -4544,21 +4577,11 @@ msgstr "Byt namn"
 msgid "Rename layout"
 msgstr "Byt namn på layout"
 
-msgid "Rename phone"
-msgstr "Byt namn på telefonen"
-
 msgid "Rename preset"
 msgstr "Byt namn på förinställning"
 
-msgid "Rename this computer"
-msgstr "Byt namn på den här datorn"
-
 msgid "Rename this layout."
 msgstr "Byt namn på den här layouten."
-
-#, python-brace-format
-msgid "Rename {name}"
-msgstr "Byt namn på {name}"
 
 msgid "Reorder cards"
 msgstr "Ordna om kort"
@@ -5296,6 +5319,9 @@ msgstr "Visa fokusmarkering, zebramönster, falska färger, skop, hjälplinjer o
 msgid "Show hands"
 msgstr "Visa händer"
 
+msgid "Show in the picker"
+msgstr ""
+
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "Visa bara personen, med den här strömmens Bakgrund eller Chroma key"
 
@@ -5352,6 +5378,10 @@ msgstr "Visa ditt manus på telefonens skärm precis under kameran, så att du k
 
 msgid "Show your script on the phone's screen so you can read it while looking into the camera."
 msgstr "Visa ditt manus på telefonens skärm så att du kan läsa det medan du tittar in i kameran."
+
+#, python-brace-format
+msgid "Show {name} in the picker"
+msgstr ""
 
 #, python-brace-format
 msgid "Shown at {size}"
@@ -5469,6 +5499,12 @@ msgstr "Något gick fel. Detaljerna får du med Kopiera diagnostik."
 msgid "Sound"
 msgstr "Ljud"
 
+msgid "Source"
+msgstr ""
+
+msgid "Sources"
+msgstr ""
+
 msgid "Speed"
 msgstr "Hastighet"
 
@@ -5483,6 +5519,9 @@ msgstr "Spout-fångst"
 
 msgid "Spout send"
 msgstr "Spout send"
+
+msgid "Spout sender"
+msgstr ""
 
 msgid "Spread"
 msgstr "Spridning"
@@ -5837,9 +5876,6 @@ msgstr "Strömmen bröts - återansluter"
 msgid "Stream error: {error}"
 msgstr "Strömfel: {error}"
 
-msgid "Stream from any browser without the phone app by opening a link or entering a code"
-msgstr "Strömma från valfri webbläsare utan telefonappen genom att öppna en länk eller ange en kod"
-
 msgid "Stream from any device's web browser by scanning a code."
 msgstr "Strömma från webbläsaren på valfri enhet genom att skanna en kod."
 
@@ -6093,6 +6129,9 @@ msgstr "Fota det tomma rummet och kliv sedan in igen."
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "Ta fokusserien mellan de två handtagen, från det fokus som är längst bort till vänster till det närmaste till höger. Markeringen visar var telefonen fokuserar just nu."
+
+msgid "Take this source off your list."
+msgstr ""
 
 msgid "Take this stream out of the picture."
 msgstr "Ta bort den här strömmen från bilden."
@@ -6417,8 +6456,8 @@ msgid "The Telescope app on the phone was signed differently. Uninstall it on th
 msgstr "Telescope-appen på telefonen signerades på ett annat sätt. Avinstallera den på telefonen och försök igen."
 
 #, python-brace-format
-msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
-msgstr "Telescope-appen på {phone} har ändrats sedan du parkopplade den. Klicka på Lägg till enhet för att parkoppla den igen."
+msgid "The Telescope app on {phone} has changed since you paired it. Click Add a source to pair it again."
+msgstr ""
 
 #, python-brace-format
 msgid "The Telescope app on {phone} is newer than this one. Update Telescope on this computer."
@@ -6710,11 +6749,8 @@ msgstr "Telefonen accepterade inte de där fotoinställningarna."
 msgid ""
 "The phone doesn't recognise this computer anymore.\n"
 "\n"
-"Click Add device to pair it again."
+"Click Add a source to pair it again."
 msgstr ""
-"Telefonen känner inte igen den här datorn längre.\n"
-"\n"
-"Klicka på Lägg till enhet för att parkoppla den igen."
 
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
@@ -7315,8 +7351,8 @@ msgid "This version"
 msgstr "Din version"
 
 #, python-brace-format
-msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
-msgstr "Den här versionen av Telescope krypterar anslutningen till {phone}, vilket kräver en ny parkoppling. Klicka på Lägg till enhet och skanna koden igen."
+msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
+msgstr ""
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "De hörnen satt för tätt ihop eller på en linje och användes inte. Markera arket igen med en punkt i varje hörn."
@@ -7525,8 +7561,8 @@ msgstr "USB-kabel"
 msgid "USB can't be used until adb is installed"
 msgstr "USB kan inte användas förrän adb har installerats"
 
-msgid "USB can't be used until adb is installed (Add device can get it)"
-msgstr "USB kan inte användas förrän adb har installerats (Lägg till enhet kan hämta det)"
+msgid "USB can't be used until adb is installed (Add a source can get it)"
+msgstr ""
 
 msgid "USB link"
 msgstr ""
@@ -7534,8 +7570,8 @@ msgstr ""
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "USB kräver adb, Googles verktyg för att prata med Android-telefoner."
 
-msgid "USB needs adb, which Add device can get."
-msgstr "USB kräver adb, som Lägg till enhet kan hämta."
+msgid "USB needs adb, which Add a source can get."
+msgstr ""
 
 msgid "USB not available"
 msgstr "USB inte tillgängligt"
@@ -7921,6 +7957,9 @@ msgstr "Webbkamera"
 msgid "Webcams"
 msgstr "Webbkameror"
 
+msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgstr ""
+
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -7939,11 +7978,11 @@ msgstr "Vad som skickas när skylten tänds eller släcks."
 msgid "What the shortcut does"
 msgstr "Vad kortkommandot gör"
 
-msgid "What to add"
-msgstr "Vad du vill lägga till"
+msgid "What your phones call this computer."
+msgstr ""
 
-msgid "What your phones call it"
-msgstr "Vad dina telefoner kallar den"
+msgid "What your phones call this computer. It applies to phones you pair from now on."
+msgstr ""
 
 #, python-brace-format
 msgid "What {name} adds to every frame"
@@ -7988,9 +8027,6 @@ msgstr "Om AI-appar bara kan titta på dina inställningar eller även ändra de
 msgid "Whether the sign is on air right now"
 msgstr "Om skylten är On Air just nu"
 
-msgid "Which device to stream from"
-msgstr "Vilken enhet det ska strömmas från"
-
 msgid "Which graphics API is tried first"
 msgstr "Vilket grafik-API som provas först"
 
@@ -8008,6 +8044,9 @@ msgstr "Vilket alternativ kortkommandot väljer"
 
 msgid "Which scope is drawn on the preview."
 msgstr "Vilket skop som ritas i förhandsvisningen."
+
+msgid "Which source to stream from"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "Åt vilket håll banden går."
@@ -8234,9 +8273,6 @@ msgstr[1] "Du stängde av de här i Tillägg. Öppna Tillägg i Inställningar o
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Din skrivbordsmiljö ber dig bekräfta globala kortkommandon och du kan ändra deras tangenter i skrivbordsmiljöns inställningar. Tangenten som skrivbordsmiljön tilldelade visas bredvid varje kortkommando."
 
-msgid "Your devices"
-msgstr "Dina enheter"
-
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "Dina egna hjul och kurvor skulle ha klippt bilden. Auto tillämpade bara en del av ändringen."
 
@@ -8263,6 +8299,9 @@ msgstr "Ditt lösenord krävs."
 
 msgid "Your settings couldn't be read"
 msgstr "Dina inställningar kunde inte läsas"
+
+msgid "Your sources"
+msgstr ""
 
 msgid "Zebras"
 msgstr "Zebramönster"
@@ -8798,6 +8837,10 @@ msgctxt "search"
 msgid "smart home light home assistant url http request automation"
 msgstr "smarta hem lampa url http-förfrågan automatisering smart home light home assistant url http request automation"
 
+msgctxt "search"
+msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+msgstr ""
+
 msgid "spring green"
 msgstr "vårgrön"
 
@@ -8948,6 +8991,10 @@ msgstr "{action} har ingen inställning {name}."
 #, python-brace-format
 msgid "{action} needs {name}=… for that."
 msgstr "{action} behöver {name}=… för det."
+
+#, python-brace-format
+msgid "{app} is using it"
+msgstr ""
 
 #, python-brace-format
 msgid "{app} is using the webcam. Close the webcam there, then start streaming here."
@@ -9243,8 +9290,8 @@ msgid "{phone} battery is at {level}%."
 msgstr "Batteriet i {phone} är på {level} %."
 
 #, python-brace-format
-msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
-msgstr "{phone} känner inte igen den här datorn längre (den togs bort på telefonen, eller så installerades appen om). Klicka på Lägg till enhet för att parkoppla den igen."
+msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} is at {temp} °C"
@@ -9325,10 +9372,6 @@ msgid "{size} at {fps} fps"
 msgstr "{size} i {fps} fps"
 
 #, python-brace-format
-msgid "{source}, no pairing needed"
-msgstr "{source}, ingen parkoppling behövs"
-
-#, python-brace-format
 msgid "{s} s left"
 msgstr "{s} s kvar"
 
@@ -9404,8 +9447,20 @@ msgstr "∞"
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "Grafikkort från AMD och Intel avkodar via VA-API, vilket saknas i det PyAV som följer med Telescope. Telescope kan använda ett som har det i stället."
 
+#~ msgid "Add a phone"
+#~ msgstr "Lägg till en telefon"
+
+#~ msgid "Add another device"
+#~ msgstr "Lägg till en enhet till"
+
+#~ msgid "Add device"
+#~ msgstr "Lägg till enhet"
+
 #~ msgid "Add phone"
 #~ msgstr "Lägg till telefon"
+
+#~ msgid "Add, rename or remove the phones you've paired."
+#~ msgstr "Lägg till, byt namn på eller ta bort telefonerna du har parkopplat."
 
 #~ msgid "All the way right is Dynamic, which adjusts to what your connection can handle."
 #~ msgstr "Längst till höger är Dynamisk, som anpassar sig efter vad din anslutning klarar."
@@ -9547,6 +9602,19 @@ msgstr "∞"
 #~ "\n"
 #~ "Telefonens mikrofon strömmar fortfarande.\n"
 #~ "Stoppa strömning avslutar det."
+
+#, python-brace-format
+#~ msgid "Can't open {name}"
+#~ msgstr "Kan inte öppna {name}"
+
+#~ msgid "Change name"
+#~ msgstr "Byt namn"
+
+#~ msgid "Change the name your phones show for this computer."
+#~ msgstr "Ändra namnet som dina telefoner visar för den här datorn."
+
+#~ msgid "Change this computer's name"
+#~ msgstr "Byt namn på den här datorn"
 
 #~ msgid "Change…"
 #~ msgstr "Ändra…"
@@ -9698,6 +9766,9 @@ msgstr "∞"
 #~ msgid "Delete this layout"
 #~ msgstr "Radera den här layouten"
 
+#~ msgid "Devices"
+#~ msgstr "Enheter"
+
 #, python-brace-format
 #~ msgid "Doesn't load in Telescope's Python {version}"
 #~ msgstr "Kan inte laddas i Telescopes Python {version}"
@@ -9779,6 +9850,9 @@ msgstr "∞"
 
 #~ msgid "Follow you with the zoom and pan"
 #~ msgstr "Följer dig med zoom och panorering"
+
+#~ msgid "Forget this device."
+#~ msgstr "Glöm den här enheten."
 
 #~ msgid "Found a code. Click Copy to put it on the clipboard."
 #~ msgstr "Hittade en kod. Klicka på Kopiera för att lägga den i urklipp."
@@ -10202,6 +10276,9 @@ msgstr "∞"
 #~ msgid "Moves the phone's metering point to your face to keep you well lit whatever's behind you."
 #~ msgstr "Flyttar telefonens mätpunkt till ditt ansikte så att du är välupplyst oavsett vad som finns bakom dig."
 
+#~ msgid "Name your phones show (applies to phones you pair from now on)"
+#~ msgstr "Namnet som dina telefoner visar (gäller telefoner som du parkopplar från och med nu)"
+
 #~ msgid "Needs Light: Heavy sends whole pictures, with no keyframes to work with."
 #~ msgstr "Kräver Lätt: Tung skickar hela bilder, utan nyckelbildrutor att arbeta med."
 
@@ -10269,6 +10346,12 @@ msgstr "∞"
 
 #~ msgid "Nightly: built from every change. Fixes first, less tested."
 #~ msgstr "Nightly: byggs vid varje ändring. Rättningar först, mindre testat."
+
+#~ msgid "No device yet"
+#~ msgstr "Ingen enhet än"
+
+#~ msgid "No devices yet"
+#~ msgstr "Inga enheter än"
 
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "Inget ansikte hittades, så det utgick från bakgrunden och ljusstyrkan."
@@ -10450,11 +10533,17 @@ msgstr "∞"
 #~ msgid "POST sends it as the body, GET adds it to the address"
 #~ msgstr "POST skickar det i brödtexten, GET lägger till det i adressen"
 
+#~ msgid "Pair a new phone or add another device to stream from."
+#~ msgstr "Parkoppla en ny telefon eller lägg till en annan enhet att strömma från."
+
 #~ msgid "Pair a phone over Wi-Fi or USB"
 #~ msgstr "Parkoppla en telefon via Wi-Fi eller USB"
 
 #~ msgid "Pair another phone"
 #~ msgstr "Parkoppla en till telefon"
+
+#~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
+#~ msgstr "Parkoppla telefoner, välj en enhet och anslut via Wi-Fi eller USB."
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "Parkoppla telefoner, välja en och ansluta till den via Wi-Fi eller USB."
@@ -10477,6 +10566,10 @@ msgstr "∞"
 #~ msgid "Phone went quiet for a moment, still waiting... ({seconds}s)"
 #~ msgstr "Telefonen tystnade ett ögonblick, väntar fortfarande... ({seconds}s)"
 
+#, python-brace-format
+#~ msgid "Phone · {ip}"
+#~ msgstr "Telefon · {ip}"
+
 #~ msgid "Phones"
 #~ msgstr "Telefoner"
 
@@ -10491,6 +10584,9 @@ msgstr "∞"
 
 #~ msgid "Pick a control, what the key does to it, then press the key."
 #~ msgstr "Välj ett reglage och vad tangenten gör med det, och tryck sedan på tangenten."
+
+#~ msgid "Pick a device"
+#~ msgstr "Välj en enhet"
 
 #~ msgid "Pick a phone below to pair it over USB."
 #~ msgstr "Välj en telefon nedan för att parkoppla den via USB."
@@ -10596,8 +10692,21 @@ msgstr "∞"
 #~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. It can still connect with the code, and starts from the defaults."
 #~ msgstr "Vill du ta bort \"{name}\"? Det raderar inställningarna som den hade på den här datorn. Den kan fortfarande ansluta med koden och börjar om från standardinställningarna."
 
+#~ msgid "Remove phone"
+#~ msgstr "Ta bort telefon"
+
+#~ msgid "Rename phone"
+#~ msgstr "Byt namn på telefonen"
+
+#~ msgid "Rename this computer"
+#~ msgstr "Byt namn på den här datorn"
+
 #~ msgid "Rename this layout"
 #~ msgstr "Byt namn på den här layouten"
+
+#, python-brace-format
+#~ msgid "Rename {name}"
+#~ msgstr "Byt namn på {name}"
 
 #~ msgid "Rename…"
 #~ msgstr "Byt namn…"
@@ -10831,6 +10940,9 @@ msgstr "∞"
 #~ msgid "Stream another camera at the same time, to a virtual camera of its own"
 #~ msgstr "Strömma ytterligare en kamera samtidigt, till en egen virtuell kamera"
 
+#~ msgid "Stream from any browser without the phone app by opening a link or entering a code"
+#~ msgstr "Strömma från valfri webbläsare utan telefonappen genom att öppna en länk eller ange en kod"
+
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "Strömma från valfri webbläsare: ingen app på telefonen, bara en länk eller en kod att öppna där"
 
@@ -11016,6 +11128,10 @@ msgstr "∞"
 #~ msgid "The On Air webhook didn't go through"
 #~ msgstr "On Air-webhooken gick inte fram"
 
+#, python-brace-format
+#~ msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
+#~ msgstr "Telescope-appen på {phone} har ändrats sedan du parkopplade den. Klicka på Lägg till enhet för att parkoppla den igen."
+
 #~ msgid "The browser warns that the connection isn't private: it's this computer's own certificate. On iPhone tap Show Details, then visit this website. In Chrome tap Advanced, then Proceed."
 #~ msgstr "Webbläsaren varnar för att anslutningen inte är privat: det är den här datorns eget certifikat. På iPhone trycker du på Visa detaljer och sedan på besök den här webbplatsen. I Chrome trycker du på Avancerat och sedan på Fortsätt."
 
@@ -11115,6 +11231,15 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "The phone app has to match. A newer phone app may not connect to {version}. Android won't install an older app over a newer one. Uninstall Telescope on the phone, install Telescope.apk from the {version} release and pair again."
 #~ msgstr "Telefonappen måste matcha. En nyare telefonapp kanske inte ansluter till {version}. Android installerar inte en äldre app över en nyare. Avinstallera Telescope på telefonen, installera Telescope.apk från utgåvan {version} och parkoppla igen."
+
+#~ msgid ""
+#~ "The phone doesn't recognise this computer anymore.\n"
+#~ "\n"
+#~ "Click Add device to pair it again."
+#~ msgstr ""
+#~ "Telefonen känner inte igen den här datorn längre.\n"
+#~ "\n"
+#~ "Klicka på Lägg till enhet för att parkoppla den igen."
 
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
@@ -11271,6 +11396,10 @@ msgstr "∞"
 #~ msgstr "Den här telefonens sparade inställningar för kamera, utgående ström, vändning och zoom, inramning och bakgrund"
 
 #, python-brace-format
+#~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
+#~ msgstr "Den här versionen av Telescope krypterar anslutningen till {phone}, vilket kräver en ny parkoppling. Klicka på Lägg till enhet och skanna koden igen."
+
+#, python-brace-format
 #~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add phone and scan the code again."
 #~ msgstr "Den här versionen av Telescope krypterar anslutningen till {phone}, vilket kräver en ny parkoppling. Klicka på Lägg till telefon och skanna koden igen."
 
@@ -11292,6 +11421,12 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Skriv eller klistra in dina anteckningar. Nästa och Föregående flyttar en rad i taget."
+
+#~ msgid "USB can't be used until adb is installed (Add device can get it)"
+#~ msgstr "USB kan inte användas förrän adb har installerats (Lägg till enhet kan hämta det)"
+
+#~ msgid "USB needs adb, which Add device can get."
+#~ msgstr "USB kräver adb, som Lägg till enhet kan hämta."
 
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB behöver adb, som Lägg till telefon kan hämta."
@@ -11374,11 +11509,17 @@ msgstr "∞"
 #~ msgid "What happens while someone else is in the picture."
 #~ msgstr "Vad som händer när någon annan är i bilden."
 
+#~ msgid "What to add"
+#~ msgstr "Vad du vill lägga till"
+
 #~ msgid "What video calls see while the phone isn't streaming."
 #~ msgstr "Vad videosamtal ser när telefonen inte strömmar."
 
 #~ msgid "What you can do before the framing follows you: fidget, shift in your seat, lean over, take a step or move around"
 #~ msgstr "Vad du kan göra innan inramningen följer efter: pilla, vrida dig i stolen, luta dig, ta ett kliv eller gå runt"
+
+#~ msgid "What your phones call it"
+#~ msgstr "Vad dina telefoner kallar den"
 
 #~ msgid "When no app uses the camera, even if I started it"
 #~ msgstr "När ingen app använder kameran, även om jag startade den"
@@ -11397,6 +11538,9 @@ msgstr "∞"
 
 #~ msgid "Where your desktop lets you change the keys of global shortcuts"
 #~ msgstr "Där din skrivbordsmiljö låter dig ändra tangenter för globala kortkommandon"
+
+#~ msgid "Which device to stream from"
+#~ msgstr "Vilken enhet det ska strömmas från"
 
 #~ msgid "Which of this computer's addresses the code points to"
 #~ msgstr "Vilken av den här datorns adresser som koden pekar på"
@@ -11534,6 +11678,9 @@ msgstr "∞"
 
 #~ msgid "Your desktop asks you to confirm global shortcuts, and you can change their keys in its own settings. The key it settled on shows next to each one."
 #~ msgstr "Din skrivbordsmiljö ber dig bekräfta globala kortkommandon, och du kan ändra tangenterna i dess egna inställningar. Tangenten som valdes visas bredvid varje kortkommando."
+
+#~ msgid "Your devices"
+#~ msgstr "Dina enheter"
 
 #~ msgid "Your distro's PyAV"
 #~ msgstr "Distributionens PyAV"
@@ -11717,6 +11864,10 @@ msgstr "∞"
 #~ msgstr[1] "{n} tillägg startade inte"
 
 #, python-brace-format
+#~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
+#~ msgstr "{phone} känner inte igen den här datorn längre (den togs bort på telefonen, eller så installerades appen om). Klicka på Lägg till enhet för att parkoppla den igen."
+
+#, python-brace-format
 #~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add phone to pair it again."
 #~ msgstr "{phone} känner inte igen den här datorn längre (den togs bort på telefonen eller så installerades appen om). Klicka på Lägg till telefon för att parkoppla den igen."
 
@@ -11765,6 +11916,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{q}%: Very low"
 #~ msgstr "{q} %: Mycket låg"
+
+#, python-brace-format
+#~ msgid "{source}, no pairing needed"
+#~ msgstr "{source}, ingen parkoppling behövs"
 
 #, python-brace-format
 #~ msgid "{source}, no phone needed"

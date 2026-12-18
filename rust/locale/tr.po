@@ -163,17 +163,17 @@ msgstr "Bir klon ekle"
 msgid "Add a clone, move somewhere else and add another."
 msgstr "Bir klon ekle, başka bir yere geç ve bir tane daha ekle."
 
-msgid "Add a phone"
-msgstr "Bir telefon ekle"
-
 msgid "Add a phone to stream from."
 msgstr "Yayın yapmak için bir telefon ekle."
+
+msgid "Add a phone, the Browser camera or another source to stream from."
+msgstr ""
 
 msgid "Add a soft bloom around the bright parts, like an old lens or a diffusion filter."
 msgstr "Eski bir lens veya difüzyon filtresi gibi, parlak kısımların etrafına yumuşak bir parlama ekle."
 
-msgid "Add another device"
-msgstr "Başka bir cihaz ekle"
+msgid "Add a source"
+msgstr ""
 
 msgid "Add camera"
 msgstr "Kamera ekle"
@@ -181,11 +181,11 @@ msgstr "Kamera ekle"
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Düz bir görüntünün daha az düz görünmesi için orta boyutlu ayrıntılara kontrast ekle veya yumuşatmak için 0'ın altına in."
 
-msgid "Add device"
-msgstr "Cihaz ekle"
-
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "Film gibi, her karede hareket eden ve en çok orta tonlarda belirgin olan gren ekle."
+
+msgid "Add it to your sources."
+msgstr ""
 
 msgid "Add keyboard shortcut…"
 msgstr "Klavye kısayolu ekle…"
@@ -203,11 +203,18 @@ msgstr "{action} için kısayol ekle…"
 msgid "Add silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Klonlar, görünmezlik pelerini, ışıkla boyama, retro görünümler ve datamosh gibi eğlenceli efektler ekle."
 
+msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
+msgstr ""
+
 msgid "Add your phone"
 msgstr "Telefonunu ekle"
 
-msgid "Add, rename or remove the phones you've paired."
-msgstr "Eşleştirdiğin telefonları ekle, yeniden adlandır veya kaldır."
+#, python-brace-format
+msgid "Add {name}"
+msgstr ""
+
+msgid "Add, rename, hide or remove your sources."
+msgstr ""
 
 msgid "Added"
 msgstr "Eklendi"
@@ -350,6 +357,9 @@ msgstr "Bir telefonla USB üzerinden iletişim kurmaya yarayan Android aracı"
 msgid "Another app already uses this key"
 msgstr "Bu tuşu zaten başka bir uygulama kullanıyor"
 
+msgid "Another app is using it"
+msgstr ""
+
 msgid "Another app is using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "Web kamerasını başka bir uygulama kullanıyor. Web kamerasını o uygulamada kapat, ardından burada yayını başlat."
 
@@ -368,6 +378,9 @@ msgstr "Başka bir program grafik kartını meşgul ediyor."
 
 msgid "Anti-flicker"
 msgstr "Titreşim önleme"
+
+msgid "Any device with a browser"
+msgstr ""
 
 msgid "Any way"
 msgstr "Her yöne"
@@ -552,6 +565,9 @@ msgstr "Beyaz kağıt üzerinde siyah yazı"
 
 msgid "Blinds"
 msgstr "Panjur"
+
+msgid "Blocked"
+msgstr ""
 
 msgid "Blocked by Windows or security software"
 msgstr "Windows veya güvenlik yazılımı tarafından engellendi"
@@ -754,10 +770,6 @@ msgstr "Bu görüntü açılamıyor"
 msgid "Can't open this picture"
 msgstr "Bu görüntü açılamıyor"
 
-#, python-brace-format
-msgid "Can't open {name}"
-msgstr "{name} açılamıyor"
-
 msgid "Can't reach the camera. Check that the app is still streaming."
 msgstr ""
 
@@ -812,8 +824,8 @@ msgstr "Kart sırası"
 msgid "Centre cross"
 msgstr "Merkez artı"
 
-msgid "Change name"
-msgstr "Adı değiştir"
+msgid "Change how this source is named."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "Siyahı veya beyazı değiştirmeden ara tonların rengini ve parlaklığını değiştir."
@@ -838,12 +850,6 @@ msgstr "Bu kısayolun tuşlarını değiştir."
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "Renk çarkları, eğriler ve LUT dosyalarıyla görüntünün görünümünü değiştir."
-
-msgid "Change the name your phones show for this computer."
-msgstr "Telefonlarının bu bilgisayar için gösterdiği adı değiştir."
-
-msgid "Change this computer's name"
-msgstr "Bu bilgisayarın adını değiştir"
 
 msgid "Channel"
 msgstr "Kanal"
@@ -1536,9 +1542,6 @@ msgstr "Cihaz"
 msgid "Device camera"
 msgstr "Cihaz kamerası"
 
-msgid "Devices"
-msgstr "Cihazlar"
-
 msgid "Diagnostics"
 msgstr "Tanılama"
 
@@ -1756,6 +1759,13 @@ msgstr "Düzenle"
 msgid "Edit picture"
 msgstr "Görüntüyü düzenle"
 
+msgid "Edit source"
+msgstr ""
+
+#, python-brace-format
+msgid "Edit {name}"
+msgstr ""
+
 #, python-brace-format
 msgid "Edit {shortcut}"
 msgstr "{shortcut} kısayolunu düzenle"
@@ -1801,6 +1811,9 @@ msgstr "Tüm ayarlar varsayılana dönecek ve Telescope yeniden başlatılacakt�
 
 msgid "Every setting will go back to default. Telescope will restart and the stream will stop. Your paired phones, presets and notes aren't reset."
 msgstr "Tüm ayarlar varsayılana dönecektir. Telescope yeniden başlatılacak ve yayın duracaktır. Eşleştirilmiş telefonların, ön ayarların ve notların sıfırlanmaz."
+
+msgid "Everything you can pick to stream from."
+msgstr ""
 
 msgid "Everywhere"
 msgstr "Her yerde"
@@ -2032,14 +2045,14 @@ msgstr "Bir kişiyi takip et"
 msgid "Follow your body"
 msgstr "Vücudunu takip et"
 
-msgid "Forget this device."
-msgstr "Bu cihazı unut."
-
 msgid "Format"
 msgstr "Biçim"
 
 msgid "Found a code"
 msgstr "Kod bulundu"
+
+msgid "Found on your network"
+msgstr ""
 
 #, python-brace-format
 msgid "Found {device}"
@@ -2313,8 +2326,15 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "Gizle"
 
+msgid "Hide from the picker"
+msgstr ""
+
 msgid "Hide preview"
 msgstr "Önizlemeyi gizle"
+
+#, python-brace-format
+msgid "Hide {name} from the picker"
+msgstr ""
 
 msgid "High Quality"
 msgstr "Yüksek kalite"
@@ -2653,6 +2673,12 @@ msgid "It ran into an error and is off until Telescope restarts. Everything else
 msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
 msgstr[0] "Bir hatayla karşılaştı ve Telescope yeniden başlayana kadar kapalı. Diğer her şey çalışmaya devam ediyor."
 msgstr[1] "Hatalarla karşılaştılar ve Telescope yeniden başlayana kadar kapalılar. Diğer her şey çalışmaya devam ediyor."
+
+msgid "It stays in your sources and shows in the picker again."
+msgstr ""
+
+msgid "It stays in your sources but leaves the picker."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
 msgstr "Kişinin kesilmiş görüntüsünü Arka plan ya da Chroma key'den alır. Baktığın yayın için, başka hiçbir şey kullanmadığında Arka planı Bulanıklaştırma'ya çevirir. Başka bir yayında şeffaf arka plan, sadece o yayın için Arka plan veya Chroma key açıkken olur."
@@ -3319,9 +3345,6 @@ msgstr "Ad"
 msgid "Name tag"
 msgstr "İsim etiketi"
 
-msgid "Name your phones show (applies to phones you pair from now on)"
-msgstr "Telefonlarının gösterdiği ad (bundan sonra eşleştireceğin telefonlar için geçerlidir)"
-
 msgid "Name:"
 msgstr "Ad:"
 
@@ -3425,12 +3448,6 @@ msgstr "Orada renk yok"
 msgid "No control matches that search."
 msgstr "Bu aramayla eşleşen hiçbir denetim yok."
 
-msgid "No device yet"
-msgstr "Henüz cihaz yok"
-
-msgid "No devices yet"
-msgstr "Henüz cihaz yok"
-
 msgid "No face found. Auto used the background and brightness."
 msgstr "Yüz bulunamadı. Otomatik, arka planı ve parlaklığı kullandı."
 
@@ -3484,6 +3501,12 @@ msgstr "“{text}” ile eşleşen eklenti yok."
 
 msgid "No shortcuts yet"
 msgstr "Henüz kısayol yok"
+
+msgid "No source yet"
+msgstr ""
+
+msgid "No sources yet"
+msgstr ""
 
 msgid "No steady picture to analyse. Try again while nothing moves."
 msgstr "Analiz edilecek sabit bir görüntü yok. Hiçbir şey hareket etmiyorken tekrar dene."
@@ -3692,6 +3715,9 @@ msgstr "Sürücüde {size} GB'den az boş alan kaldığı için kapalı"
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Ekran kartı arızalandığı için Telescope'u yeniden başlatana kadar kapalı"
 
+msgid "Offline"
+msgstr ""
+
 msgid "Offset"
 msgstr "Ofset"
 
@@ -3891,14 +3917,8 @@ msgstr "Sayfa"
 msgid "Page failed to start"
 msgstr "Sayfa başlatılamadı"
 
-msgid "Pair a new phone or add another device to stream from."
-msgstr "Yayın yapmak için yeni bir telefon eşleştir veya başka bir cihaz ekle."
-
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi üzerinden eşleştir"
-
-msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
-msgstr "Telefonları eşleştir, bir cihaz seç ve Wi-Fi veya USB üzerinden bağlan."
 
 #, python-brace-format
 msgid "Pair {phone}"
@@ -4021,9 +4041,12 @@ msgstr "Sadece telefon"
 msgid "Phone stream required."
 msgstr "Telefon yayını gerekiyor."
 
+msgid "Phone with Telescope"
+msgstr ""
+
 #, python-brace-format
-msgid "Phone · {ip}"
-msgstr "Telefon · {ip}"
+msgid "Phone with Telescope · {ip}"
+msgstr ""
 
 msgid "Phone's Wi-Fi"
 msgstr "Telefonun Wi-Fi'ı"
@@ -4031,6 +4054,9 @@ msgstr "Telefonun Wi-Fi'ı"
 #, python-brace-format
 msgid "Phone's camera is opening... ({seconds}s)"
 msgstr "Telefonun kamerası açılıyor... ({seconds}s)"
+
+msgid "Phones and cameras on this network that you can add in one press."
+msgstr ""
 
 msgid "Phones will be checked over HTTPS instead."
 msgstr "Bunun yerine telefonlar HTTPS üzerinden denetlenecek."
@@ -4075,9 +4101,6 @@ msgstr "Bir denetim ve bunun için tuşu seç"
 msgid "Pick a control."
 msgstr "Bir denetim seç."
 
-msgid "Pick a device"
-msgstr "Bir cihaz seç"
-
 msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
 msgstr ""
 
@@ -4086,6 +4109,9 @@ msgstr "USB üzerinden eşleştirmek için bir telefon seç."
 
 msgid "Pick a plugin's .zip file. You can also drop the file onto this window."
 msgstr "Bir eklentinin .zip dosyasını seç. Dosyayı bu pencereye sürükleyip bırakabilirsin de."
+
+msgid "Pick a source"
+msgstr ""
 
 msgid "Pick adb.exe or the platform-tools zip"
 msgstr "adb.exe veya platform-tools zip dosyasını seç"
@@ -4164,6 +4190,9 @@ msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Cihazı tak veya başka bir kamera seç."
+
+msgid "Plugged in"
+msgstr ""
 
 msgid "Plugging it in will help."
 msgstr "Fişe takmak yardımcı olur."
@@ -4466,6 +4495,10 @@ msgid "Remove"
 msgstr "Kaldır"
 
 #, python-brace-format
+msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
+msgstr ""
+
+#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr "\"{name}\" ögesini kaldırmak istiyor musun? Bu işlem kameranın bu bilgisayardaki ayarlarını siler ve Telescope erişebiliyorsa telefondaki eşleştirmesini de kaldırır."
 
@@ -4491,8 +4524,8 @@ msgstr "İndirmeyi kaldır"
 msgid "Remove every zone. With none, the whole picture is watched."
 msgstr "Tüm bölgeleri kaldır. Hiç bölge yoksa tüm görüntü izlenir."
 
-msgid "Remove phone"
-msgstr "Telefonu kaldır"
+msgid "Remove source"
+msgstr ""
 
 msgid "Remove the download?"
 msgstr "İndirmeyi kaldırmak istiyor musun?"
@@ -4545,21 +4578,11 @@ msgstr "Yeniden adlandır"
 msgid "Rename layout"
 msgstr "Düzeni yeniden adlandır"
 
-msgid "Rename phone"
-msgstr "Telefonu yeniden adlandır"
-
 msgid "Rename preset"
 msgstr "Ön ayarı yeniden adlandır"
 
-msgid "Rename this computer"
-msgstr "Bu bilgisayarı yeniden adlandır"
-
 msgid "Rename this layout."
 msgstr "Bu yerleşimi yeniden adlandır."
-
-#, python-brace-format
-msgid "Rename {name}"
-msgstr "{name} adını değiştir"
 
 msgid "Reorder cards"
 msgstr "Kartları yeniden sırala"
@@ -5297,6 +5320,9 @@ msgstr "Önizlemede odak belirginleştirme, zebra, sahte renk, skoplar, kılavuz
 msgid "Show hands"
 msgstr "Elleri göster"
 
+msgid "Show in the picker"
+msgstr ""
+
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "Sadece kişiyi göster; bu yayının Arka planını ya da Chroma key'ini kullan"
 
@@ -5353,6 +5379,10 @@ msgstr "Kameraya bakarken okumak için metnini telefon ekranında tam kameranın
 
 msgid "Show your script on the phone's screen so you can read it while looking into the camera."
 msgstr "Kameraya bakarken okuyabilmen için metnini telefonun ekranında göster."
+
+#, python-brace-format
+msgid "Show {name} in the picker"
+msgstr ""
 
 #, python-brace-format
 msgid "Shown at {size}"
@@ -5470,6 +5500,12 @@ msgstr "Bir sorun oluştu. Tanılama bilgilerini kopyala seçeneğinde ayrıntı
 msgid "Sound"
 msgstr "Ses"
 
+msgid "Source"
+msgstr ""
+
+msgid "Sources"
+msgstr ""
+
 msgid "Speed"
 msgstr "Hız"
 
@@ -5484,6 +5520,9 @@ msgstr "Spout yakalama"
 
 msgid "Spout send"
 msgstr "Spout gönderimi"
+
+msgid "Spout sender"
+msgstr ""
 
 msgid "Spread"
 msgstr "Yayılma"
@@ -5838,9 +5877,6 @@ msgstr "Yayın kesildi - yeniden bağlanıyor"
 msgid "Stream error: {error}"
 msgstr "Yayın hatası: {error}"
 
-msgid "Stream from any browser without the phone app by opening a link or entering a code"
-msgstr "Bir bağlantı açarak veya bir kod girerek telefon uygulaması olmadan herhangi bir tarayıcıdan yayın yap"
-
 msgid "Stream from any device's web browser by scanning a code."
 msgstr "Bir kod tarayarak herhangi bir cihazın web tarayıcısından yayın yap."
 
@@ -6094,6 +6130,9 @@ msgstr "Boş odayı çek, ardından tekrar içeri gir."
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "Odak serisini iki tutamaç arasından al; soldaki en uzak odaktan sağdaki en yakın odağa. İşaret, telefonun şu anda nereye odaklandığını gösterir."
+
+msgid "Take this source off your list."
+msgstr ""
 
 msgid "Take this stream out of the picture."
 msgstr "Bu yayını görüntüden çıkar."
@@ -6418,8 +6457,8 @@ msgid "The Telescope app on the phone was signed differently. Uninstall it on th
 msgstr "Telefondaki Telescope uygulaması farklı imzalanmış. Telefondan kaldır, ardından tekrar dene."
 
 #, python-brace-format
-msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
-msgstr "{phone} üzerindeki Telescope uygulaması eşleştirdiğinden beri değişti. Yeniden eşleştirmek için Cihaz ekle'ye tıkla."
+msgid "The Telescope app on {phone} has changed since you paired it. Click Add a source to pair it again."
+msgstr ""
 
 #, python-brace-format
 msgid "The Telescope app on {phone} is newer than this one. Update Telescope on this computer."
@@ -6711,11 +6750,8 @@ msgstr "Telefon bu fotoğraf ayarlarını kabul etmedi."
 msgid ""
 "The phone doesn't recognise this computer anymore.\n"
 "\n"
-"Click Add device to pair it again."
+"Click Add a source to pair it again."
 msgstr ""
-"Telefon artık bu bilgisayarı tanımıyor.\n"
-"\n"
-"Tekrar eşleştirmek için Cihaz ekle'ye tıkla."
 
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
@@ -7316,8 +7352,8 @@ msgid "This version"
 msgstr "Bu sürüm"
 
 #, python-brace-format
-msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
-msgstr "Telescope'un bu sürümü {phone} bağlantısını şifreler ve bunun için yeni bir eşleştirme gerekir. Cihaz ekle'ye tıkla ve kodu tekrar tara."
+msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
+msgstr ""
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "Bu köşeler birbirine çok yakındı veya bir çizgi üzerindeydi ve kullanılmadı. Her köşeye bir nokta koyarak sayfayı tekrar işaretle."
@@ -7526,8 +7562,8 @@ msgstr "USB kablosu"
 msgid "USB can't be used until adb is installed"
 msgstr "adb yüklenene kadar USB kullanılamaz"
 
-msgid "USB can't be used until adb is installed (Add device can get it)"
-msgstr "adb yüklenene kadar USB kullanılamaz (Aygıt ekle bunu edinebilir)"
+msgid "USB can't be used until adb is installed (Add a source can get it)"
+msgstr ""
 
 msgid "USB link"
 msgstr ""
@@ -7535,8 +7571,8 @@ msgstr ""
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "USB, Google'ın Android telefonlarla iletişim kurma aracı olan adb'yi gerektirir."
 
-msgid "USB needs adb, which Add device can get."
-msgstr "USB için adb gerekir; Cihaz ekle bunu edinebilir."
+msgid "USB needs adb, which Add a source can get."
+msgstr ""
 
 msgid "USB not available"
 msgstr "USB kullanılamıyor"
@@ -7922,6 +7958,9 @@ msgstr "Web kamerası"
 msgid "Webcams"
 msgstr "Web kameraları"
 
+msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgstr ""
+
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -7940,11 +7979,11 @@ msgstr "Tabela açıldığında veya kapandığında ne gönderileceği."
 msgid "What the shortcut does"
 msgstr "Kısayolun ne yaptığı"
 
-msgid "What to add"
-msgstr "Ne eklenecek"
+msgid "What your phones call this computer."
+msgstr ""
 
-msgid "What your phones call it"
-msgstr "Telefonlarının buna verdiği ad"
+msgid "What your phones call this computer. It applies to phones you pair from now on."
+msgstr ""
 
 #, python-brace-format
 msgid "What {name} adds to every frame"
@@ -7989,9 +8028,6 @@ msgstr "Yapay zeka uygulamalarının sadece ayarlarına bakıp bakamayacağı ve
 msgid "Whether the sign is on air right now"
 msgstr "Tabelanın şu anda yayında olup olmadığı"
 
-msgid "Which device to stream from"
-msgstr "Hangi cihazdan yayın yapılacağı"
-
 msgid "Which graphics API is tried first"
 msgstr "Hangi grafik API'sinin önce deneneceği"
 
@@ -8009,6 +8045,9 @@ msgstr "Kısayolun hangi seçeneği belirlediği"
 
 msgid "Which scope is drawn on the preview."
 msgstr "Önizlemede hangi skobun çizileceği."
+
+msgid "Which source to stream from"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "Şeritlerin hangi yönde ilerlediği."
@@ -8235,9 +8274,6 @@ msgstr[1] "Bunları Eklentiler'de kapattın. Geri getirmek için Ayarlar'dan Ekl
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Masaüstü ortamın genel kısayolları onaylamanı ister ve tuşlarını masaüstü ortamının ayarlarından değiştirebilirsin. Masaüstü ortamının atadığı tuş her kısayolun yanında gösterilir."
 
-msgid "Your devices"
-msgstr "Cihazların"
-
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "Kendi çarkların ve eğrilerin görüntüyü kırpacaktı. Otomatik, değişikliğin sadece bir kısmını uyguladı."
 
@@ -8264,6 +8300,9 @@ msgstr "Parolan gerekiyor."
 
 msgid "Your settings couldn't be read"
 msgstr "Ayarların okunamadı"
+
+msgid "Your sources"
+msgstr ""
 
 msgid "Zebras"
 msgstr "Zebralar"
@@ -8799,6 +8838,10 @@ msgctxt "search"
 msgid "smart home light home assistant url http request automation"
 msgstr "akıllı ev ışık home assistant url http isteği otomasyon smart home light home assistant url http request automation"
 
+msgctxt "search"
+msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+msgstr ""
+
 msgid "spring green"
 msgstr "bahar yeşili"
 
@@ -8949,6 +8992,10 @@ msgstr "{action} eyleminin {name} ayarı yok."
 #, python-brace-format
 msgid "{action} needs {name}=… for that."
 msgstr "{action} bunun için {name}=… gerektirir."
+
+#, python-brace-format
+msgid "{app} is using it"
+msgstr ""
 
 #, python-brace-format
 msgid "{app} is using the webcam. Close the webcam there, then start streaming here."
@@ -9244,8 +9291,8 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone} pili %{level} seviyesinde."
 
 #, python-brace-format
-msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
-msgstr "{phone} artık bu bilgisayarı tanımıyor (telefondan kaldırıldı veya uygulama yeniden yüklendi). Tekrar eşleştirmek için Cihaz ekle'ye tıkla."
+msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} is at {temp} °C"
@@ -9326,10 +9373,6 @@ msgid "{size} at {fps} fps"
 msgstr "{size}, {fps} fps"
 
 #, python-brace-format
-msgid "{source}, no pairing needed"
-msgstr "{source}, eşleştirme gerekmez"
-
-#, python-brace-format
 msgid "{s} s left"
 msgstr "{s} sn kaldı"
 
@@ -9405,8 +9448,20 @@ msgstr "∞"
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "AMD ve Intel ekran kartları, Telescope ile gelen PyAV'nin dahil etmediği VA-API üzerinden kod çözer. Telescope bunun yerine buna sahip bir sürümü kullanabilir."
 
+#~ msgid "Add a phone"
+#~ msgstr "Bir telefon ekle"
+
+#~ msgid "Add another device"
+#~ msgstr "Başka bir cihaz ekle"
+
+#~ msgid "Add device"
+#~ msgstr "Cihaz ekle"
+
 #~ msgid "Add phone"
 #~ msgstr "Telefon ekle"
+
+#~ msgid "Add, rename or remove the phones you've paired."
+#~ msgstr "Eşleştirdiğin telefonları ekle, yeniden adlandır veya kaldır."
 
 #~ msgid "All the way right is Dynamic, which adjusts to what your connection can handle."
 #~ msgstr "En sağdaki, bağlantının kaldırabileceği hıza göre ayarlanan Dinamik seçeneğidir."
@@ -9548,6 +9603,19 @@ msgstr "∞"
 #~ "\n"
 #~ "Telefon mikrofonu yayın yapmaya devam ediyor.\n"
 #~ "Yayını durdur seçeneği bunu sonlandırır."
+
+#, python-brace-format
+#~ msgid "Can't open {name}"
+#~ msgstr "{name} açılamıyor"
+
+#~ msgid "Change name"
+#~ msgstr "Adı değiştir"
+
+#~ msgid "Change the name your phones show for this computer."
+#~ msgstr "Telefonlarının bu bilgisayar için gösterdiği adı değiştir."
+
+#~ msgid "Change this computer's name"
+#~ msgstr "Bu bilgisayarın adını değiştir"
 
 #~ msgid "Change…"
 #~ msgstr "Değiştir…"
@@ -9699,6 +9767,9 @@ msgstr "∞"
 #~ msgid "Delete this layout"
 #~ msgstr "Bu düzeni sil"
 
+#~ msgid "Devices"
+#~ msgstr "Cihazlar"
+
 #, python-brace-format
 #~ msgid "Doesn't load in Telescope's Python {version}"
 #~ msgstr "Telescope'un Python {version} sürümünde yüklenmiyor"
@@ -9780,6 +9851,9 @@ msgstr "∞"
 
 #~ msgid "Follow you with the zoom and pan"
 #~ msgstr "Yakınlaştırma ve kaydırma ile seni takip et"
+
+#~ msgid "Forget this device."
+#~ msgstr "Bu cihazı unut."
 
 #~ msgid "Found a code. Click Copy to put it on the clipboard."
 #~ msgstr "Bir kod bulundu. Panoya kopyalamak için Kopyala'ya tıkla."
@@ -10203,6 +10277,9 @@ msgstr "∞"
 #~ msgid "Moves the phone's metering point to your face to keep you well lit whatever's behind you."
 #~ msgstr "Arkanda ne olursa olsun iyi aydınlatılmış kalman için telefonun ölçüm noktasını yüzüne taşır."
 
+#~ msgid "Name your phones show (applies to phones you pair from now on)"
+#~ msgstr "Telefonlarının gösterdiği ad (bundan sonra eşleştireceğin telefonlar için geçerlidir)"
+
 #~ msgid "Needs Light: Heavy sends whole pictures, with no keyframes to work with."
 #~ msgstr "Hafif gerekir: Yoğun, üzerinde çalışılacak anahtar kareler olmadan tüm resimleri gönderir."
 
@@ -10270,6 +10347,12 @@ msgstr "∞"
 
 #~ msgid "Nightly: built from every change. Fixes first, less tested."
 #~ msgstr "Nightly: Her değişiklikten derlenir. Düzeltmeler ilk buraya gelir, daha az test edilmiştir."
+
+#~ msgid "No device yet"
+#~ msgstr "Henüz cihaz yok"
+
+#~ msgid "No devices yet"
+#~ msgstr "Henüz cihaz yok"
 
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "Yüz bulunamadı, bu yüzden arka plana ve parlaklığa göre ayar yapıldı."
@@ -10451,11 +10534,17 @@ msgstr "∞"
 #~ msgid "POST sends it as the body, GET adds it to the address"
 #~ msgstr "POST gövde olarak gönderir, GET adrese ekler"
 
+#~ msgid "Pair a new phone or add another device to stream from."
+#~ msgstr "Yayın yapmak için yeni bir telefon eşleştir veya başka bir cihaz ekle."
+
 #~ msgid "Pair a phone over Wi-Fi or USB"
 #~ msgstr "Wi-Fi veya USB üzerinden bir telefon eşleştir"
 
 #~ msgid "Pair another phone"
 #~ msgstr "Başka bir telefon eşleştir"
+
+#~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
+#~ msgstr "Telefonları eşleştir, bir cihaz seç ve Wi-Fi veya USB üzerinden bağlan."
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "Telefonları eşleştirme, birini seçme ve Wi-Fi ya da USB üzerinden bağlanma."
@@ -10478,6 +10567,10 @@ msgstr "∞"
 #~ msgid "Phone went quiet for a moment, still waiting... ({seconds}s)"
 #~ msgstr "Telefondan bir an ses çıkmadı, hâlâ bekleniyor... ({seconds}s)"
 
+#, python-brace-format
+#~ msgid "Phone · {ip}"
+#~ msgstr "Telefon · {ip}"
+
 #~ msgid "Phones"
 #~ msgstr "Telefonlar"
 
@@ -10492,6 +10585,9 @@ msgstr "∞"
 
 #~ msgid "Pick a control, what the key does to it, then press the key."
 #~ msgstr "Bir denetim ve tuşun bu denetime ne yapacağını seç, ardından tuşa bas."
+
+#~ msgid "Pick a device"
+#~ msgstr "Bir cihaz seç"
 
 #~ msgid "Pick a phone below to pair it over USB."
 #~ msgstr "USB üzerinden eşleştirmek için aşağıdan bir telefon seç."
@@ -10597,8 +10693,21 @@ msgstr "∞"
 #~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. It can still connect with the code, and starts from the defaults."
 #~ msgstr "\"{name}\" öğesini kaldırmak istiyor musun? Bu işlem, bu bilgisayardaki ayarlarını siler. Kodla yine de bağlanabilir ve varsayılan ayarlarla başlar."
 
+#~ msgid "Remove phone"
+#~ msgstr "Telefonu kaldır"
+
+#~ msgid "Rename phone"
+#~ msgstr "Telefonu yeniden adlandır"
+
+#~ msgid "Rename this computer"
+#~ msgstr "Bu bilgisayarı yeniden adlandır"
+
 #~ msgid "Rename this layout"
 #~ msgstr "Bu düzeni yeniden adlandır"
+
+#, python-brace-format
+#~ msgid "Rename {name}"
+#~ msgstr "{name} adını değiştir"
 
 #~ msgid "Rename…"
 #~ msgstr "Yeniden adlandır…"
@@ -10832,6 +10941,9 @@ msgstr "∞"
 #~ msgid "Stream another camera at the same time, to a virtual camera of its own"
 #~ msgstr "Aynı anda başka bir kameradan kendi sanal kamerasına yayın yap"
 
+#~ msgid "Stream from any browser without the phone app by opening a link or entering a code"
+#~ msgstr "Bir bağlantı açarak veya bir kod girerek telefon uygulaması olmadan herhangi bir tarayıcıdan yayın yap"
+
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "Herhangi bir tarayıcıdan yayın yap: telefonda uygulama gerekmez, sadece orada açılacak bir bağlantı veya kod yeterlidir"
 
@@ -11017,6 +11129,10 @@ msgstr "∞"
 #~ msgid "The On Air webhook didn't go through"
 #~ msgstr "Yayında webhook'u ulaşmadı"
 
+#, python-brace-format
+#~ msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
+#~ msgstr "{phone} üzerindeki Telescope uygulaması eşleştirdiğinden beri değişti. Yeniden eşleştirmek için Cihaz ekle'ye tıkla."
+
 #~ msgid "The browser warns that the connection isn't private: it's this computer's own certificate. On iPhone tap Show Details, then visit this website. In Chrome tap Advanced, then Proceed."
 #~ msgstr "Tarayıcı bağlantının gizli olmadığı konusunda uyarıyor: bu, bilgisayarın kendi sertifikasıdır. iPhone'da Ayrıntıları Göster'e, ardından bu web sitesini ziyaret edin'e dokun. Chrome'da Gelişmiş'e, ardından İlerle'ye dokun."
 
@@ -11116,6 +11232,15 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "The phone app has to match. A newer phone app may not connect to {version}. Android won't install an older app over a newer one. Uninstall Telescope on the phone, install Telescope.apk from the {version} release and pair again."
 #~ msgstr "Telefon uygulaması eşleşmelidir. Daha yeni bir telefon uygulaması {version} sürümüne bağlanamayabilir. Android daha yeni bir uygulamanın üzerine daha eski bir uygulamayı yüklemez. Telefonda Telescope'u kaldır, {version} sürümünden Telescope.apk dosyasını yükle ve tekrar eşleştir."
+
+#~ msgid ""
+#~ "The phone doesn't recognise this computer anymore.\n"
+#~ "\n"
+#~ "Click Add device to pair it again."
+#~ msgstr ""
+#~ "Telefon artık bu bilgisayarı tanımıyor.\n"
+#~ "\n"
+#~ "Tekrar eşleştirmek için Cihaz ekle'ye tıkla."
 
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
@@ -11272,6 +11397,10 @@ msgstr "∞"
 #~ msgstr "Bu telefonun kayıtlı kamera, çıkış, dönüştürme, kadrajlama ve arka plan ayarları"
 
 #, python-brace-format
+#~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
+#~ msgstr "Telescope'un bu sürümü {phone} bağlantısını şifreler ve bunun için yeni bir eşleştirme gerekir. Cihaz ekle'ye tıkla ve kodu tekrar tara."
+
+#, python-brace-format
 #~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add phone and scan the code again."
 #~ msgstr "Telescope'un bu sürümü {phone} ile olan bağlantıyı şifreler, bu da yeni bir eşleştirme gerektirir. Telefon ekle'ye tıkla ve kodu tekrar tara."
 
@@ -11293,6 +11422,12 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Notlarını yaz veya yapıştır. Sonraki ve Önceki her seferinde bir satır ilerletir."
+
+#~ msgid "USB can't be used until adb is installed (Add device can get it)"
+#~ msgstr "adb yüklenene kadar USB kullanılamaz (Aygıt ekle bunu edinebilir)"
+
+#~ msgid "USB needs adb, which Add device can get."
+#~ msgstr "USB için adb gerekir; Cihaz ekle bunu edinebilir."
 
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB için adb gerekir, bunu Telefon ekle edinebilir."
@@ -11375,11 +11510,17 @@ msgstr "∞"
 #~ msgid "What happens while someone else is in the picture."
 #~ msgstr "Görüntüde başka biri varken ne olacağı."
 
+#~ msgid "What to add"
+#~ msgstr "Ne eklenecek"
+
 #~ msgid "What video calls see while the phone isn't streaming."
 #~ msgstr "Telefon yayın yapmıyorken görüntülü aramaların gördüğü ekran."
 
 #~ msgid "What you can do before the framing follows you: fidget, shift in your seat, lean over, take a step or move around"
 #~ msgstr "Kadrajlama seni takip etmeden önce neler yapabileceğin: kıpırdan, koltuğunda dön, eğil, bir adım at veya etrafta dolaş"
+
+#~ msgid "What your phones call it"
+#~ msgstr "Telefonlarının buna verdiği ad"
 
 #~ msgid "When no app uses the camera, even if I started it"
 #~ msgstr "Hiçbir uygulama kamerayı kullanmadığında, yayını ben başlatmış olsam bile"
@@ -11398,6 +11539,9 @@ msgstr "∞"
 
 #~ msgid "Where your desktop lets you change the keys of global shortcuts"
 #~ msgstr "Masaüstü ortamının genel kısayol tuşlarını değiştirmene izin verdiği yer"
+
+#~ msgid "Which device to stream from"
+#~ msgstr "Hangi cihazdan yayın yapılacağı"
 
 #~ msgid "Which of this computer's addresses the code points to"
 #~ msgstr "Kodun bu bilgisayarın hangi adresini işaret ettiği"
@@ -11535,6 +11679,9 @@ msgstr "∞"
 
 #~ msgid "Your desktop asks you to confirm global shortcuts, and you can change their keys in its own settings. The key it settled on shows next to each one."
 #~ msgstr "Masaüstü ortamın genel kısayolları onaylamanı ister ve bu tuşları ortamın kendi ayarlarında değiştirebilirsin. Belirlenen tuş her birinin yanında gösterilir."
+
+#~ msgid "Your devices"
+#~ msgstr "Cihazların"
 
 #~ msgid "Your distro's PyAV"
 #~ msgstr "Dağıtımının PyAV sürümü"
@@ -11718,6 +11865,10 @@ msgstr "∞"
 #~ msgstr[1] "{n} eklenti başlamadı"
 
 #, python-brace-format
+#~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
+#~ msgstr "{phone} artık bu bilgisayarı tanımıyor (telefondan kaldırıldı veya uygulama yeniden yüklendi). Tekrar eşleştirmek için Cihaz ekle'ye tıkla."
+
+#, python-brace-format
 #~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add phone to pair it again."
 #~ msgstr "{phone} artık bu bilgisayarı tanımıyor (telefondan kaldırıldı veya uygulama yeniden yüklendi). Tekrar eşleştirmek için Telefon ekle'ye tıkla."
 
@@ -11766,6 +11917,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{q}%: Very low"
 #~ msgstr "{q} %: Çok düşük"
+
+#, python-brace-format
+#~ msgid "{source}, no pairing needed"
+#~ msgstr "{source}, eşleştirme gerekmez"
 
 #, python-brace-format
 #~ msgid "{source}, no phone needed"

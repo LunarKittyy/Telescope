@@ -34,6 +34,9 @@ pub enum Page {
     /// A control's right-click menu: the first control with this accessible label that isn't plain text, right-clicked in the
     /// middle, and this much (width, height) of the window from there.
     ControlMenu { label: String, size: (f32, f32) },
+    /// A picker's list open: the first combo box with this accessible label opened as a click does, and this much (width, height) of the
+    /// window from its top left.
+    Picker { label: String, size: (f32, f32) },
     /// A control's tooltip: the first control with this accessible label that isn't plain text, hovered in the middle until its tip is up,
     /// and this much (width, height) of the window from `from` (a little above and left of the control, in px) .
     ControlTip { label: String, from: (f32, f32), size: (f32, f32) },
@@ -230,6 +233,17 @@ fn render_one(scene: &Scene, scale: f32) -> Result<crate::offscreen::Picture, St
             crate::offscreen::draw(w.ui.window(), setup.width, shown.height as f32 / scale, scale)
                 .and_then(|p| crop(&p, position.x * scale, position.y * scale, size.0 * scale, size.1 * scale))
         }
+        Page::Picker { label, size } => {
+            use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+            let shown = grown(&w, setup.width, setup.height, scale).ok_or("nothing drawn")?;
+            let control = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() == Some(AccessibleRole::Combobox))
+                .ok_or_else(|| format!("no picker called {label}"))?;
+            control.invoke_accessible_default_action();
+            crate::offscreen::skip(Duration::from_millis(400));
+            settle(&w);
+            crate::offscreen::draw(w.ui.window(), setup.width, shown.height as f32 / scale, scale)
+                .and_then(|p| crop(&p, 0.0, 0.0, size.0 * scale, size.1 * scale))
+        }
         Page::ControlTip { label, from, size } => {
             use i_slint_backend_testing::{AccessibleRole, ElementHandle};
             use slint::platform::WindowEvent;
@@ -257,7 +271,7 @@ fn render_one(scene: &Scene, scale: f32) -> Result<crate::offscreen::Picture, St
             // The popup opens from a changed handler, which runs as the window draws
             crate::offscreen::draw(settings.ui.window(), setup.width, setup.height, scale);
             let picture = crate::offscreen::draw(settings.ui.window(), setup.width, setup.height, scale)
-                .and_then(|p| cut_out(&settings.ui, &p, frame, owner, scale));
+                .and_then(|p| if frame.is_empty() { Some(p) } else { cut_out(&settings.ui, &p, frame, owner, scale) });
             crate::settings::forget();
             picture
         }

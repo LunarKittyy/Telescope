@@ -163,17 +163,17 @@ msgstr "Thêm phân thân"
 msgid "Add a clone, move somewhere else and add another."
 msgstr "Thêm một bản phân thân, di chuyển sang chỗ khác rồi thêm bản khác."
 
-msgid "Add a phone"
-msgstr "Thêm một điện thoại"
-
 msgid "Add a phone to stream from."
 msgstr "Thêm một điện thoại để truyền phát."
+
+msgid "Add a phone, the Browser camera or another source to stream from."
+msgstr ""
 
 msgid "Add a soft bloom around the bright parts, like an old lens or a diffusion filter."
 msgstr "Tạo quầng sáng dịu quanh các vùng sáng, như hiệu ứng của ống kính cũ hoặc kính lọc khuếch tán."
 
-msgid "Add another device"
-msgstr "Thêm thiết bị khác"
+msgid "Add a source"
+msgstr ""
 
 msgid "Add camera"
 msgstr "Thêm camera"
@@ -181,11 +181,11 @@ msgstr "Thêm camera"
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Thêm độ tương phản cho các chi tiết kích thước trung bình để ảnh bớt phẳng hơn, hoặc giảm xuống dưới 0 để làm mềm ảnh."
 
-msgid "Add device"
-msgstr "Thêm thiết bị"
-
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "Thêm hạt chuyển động theo từng khung hình, rõ nhất ở vùng trung gian, giống như hạt phim."
+
+msgid "Add it to your sources."
+msgstr ""
 
 msgid "Add keyboard shortcut…"
 msgstr "Thêm phím tắt…"
@@ -203,11 +203,18 @@ msgstr "Thêm phím tắt cho {action}…"
 msgid "Add silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Thêm các hiệu ứng vui nhộn như nhân bản, áo tàng hình, vẽ tranh bằng ánh sáng, phong cách cổ điển và datamosh."
 
+msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
+msgstr ""
+
 msgid "Add your phone"
 msgstr "Thêm điện thoại của bạn"
 
-msgid "Add, rename or remove the phones you've paired."
-msgstr "Thêm, đổi tên hoặc gỡ bỏ các điện thoại bạn đã ghép đôi."
+#, python-brace-format
+msgid "Add {name}"
+msgstr ""
+
+msgid "Add, rename, hide or remove your sources."
+msgstr ""
 
 msgid "Added"
 msgstr "Đã thêm"
@@ -350,6 +357,9 @@ msgstr "Công cụ của Android để giao tiếp với điện thoại qua USB
 msgid "Another app already uses this key"
 msgstr "Một ứng dụng khác đã sử dụng phím này"
 
+msgid "Another app is using it"
+msgstr ""
+
 msgid "Another app is using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "Một ứng dụng khác đang dùng webcam. Hãy tắt webcam trong ứng dụng đó, sau đó bắt đầu truyền phát tại đây."
 
@@ -368,6 +378,9 @@ msgstr "Một chương trình khác đang chiếm card đồ họa."
 
 msgid "Anti-flicker"
 msgstr "Chống nhấp nháy"
+
+msgid "Any device with a browser"
+msgstr ""
 
 msgid "Any way"
 msgstr "Mọi hướng"
@@ -551,6 +564,9 @@ msgstr "Chữ đen trên giấy trắng"
 
 msgid "Blinds"
 msgstr "Rèm sáo"
+
+msgid "Blocked"
+msgstr ""
 
 msgid "Blocked by Windows or security software"
 msgstr "Bị chặn bởi Windows hoặc phần mềm bảo mật"
@@ -753,10 +769,6 @@ msgstr "Không mở được ảnh đó"
 msgid "Can't open this picture"
 msgstr "Không thể mở ảnh này"
 
-#, python-brace-format
-msgid "Can't open {name}"
-msgstr "Không thể mở {name}"
-
 msgid "Can't reach the camera. Check that the app is still streaming."
 msgstr ""
 
@@ -811,8 +823,8 @@ msgstr "Thứ tự thẻ"
 msgid "Centre cross"
 msgstr "Chữ thập tâm"
 
-msgid "Change name"
-msgstr "Đổi tên"
+msgid "Change how this source is named."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "Đổi màu và độ sáng của vùng trung gian mà không làm đổi màu đen hoặc trắng."
@@ -837,12 +849,6 @@ msgstr "Đổi phím của phím tắt này."
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "Thay đổi diện mạo của hình ảnh bằng các bánh xe màu, đường cong và tệp LUT."
-
-msgid "Change the name your phones show for this computer."
-msgstr "Đổi tên hiển thị của máy tính này trên điện thoại của bạn."
-
-msgid "Change this computer's name"
-msgstr "Đổi tên máy tính này"
 
 msgid "Channel"
 msgstr "Kênh"
@@ -1533,9 +1539,6 @@ msgstr "Thiết bị"
 msgid "Device camera"
 msgstr "Camera thiết bị"
 
-msgid "Devices"
-msgstr "Thiết bị"
-
 msgid "Diagnostics"
 msgstr "Chẩn đoán"
 
@@ -1753,6 +1756,13 @@ msgstr "Sửa"
 msgid "Edit picture"
 msgstr "Chỉnh sửa ảnh"
 
+msgid "Edit source"
+msgstr ""
+
+#, python-brace-format
+msgid "Edit {name}"
+msgstr ""
+
 #, python-brace-format
 msgid "Edit {shortcut}"
 msgstr "Sửa {shortcut}"
@@ -1798,6 +1808,9 @@ msgstr "Mọi cài đặt sẽ trở về mặc định và Telescope sẽ khở
 
 msgid "Every setting will go back to default. Telescope will restart and the stream will stop. Your paired phones, presets and notes aren't reset."
 msgstr "Mọi cài đặt sẽ trở về mặc định. Telescope sẽ khởi động lại và luồng phát sẽ dừng. Các điện thoại đã ghép đôi, cài đặt sẵn và ghi chú của bạn không bị đặt lại."
+
+msgid "Everything you can pick to stream from."
+msgstr ""
 
 msgid "Everywhere"
 msgstr "Mọi nơi"
@@ -2029,14 +2042,14 @@ msgstr "Theo dõi một người"
 msgid "Follow your body"
 msgstr "Theo dõi cơ thể"
 
-msgid "Forget this device."
-msgstr "Quên thiết bị này."
-
 msgid "Format"
 msgstr "Định dạng"
 
 msgid "Found a code"
 msgstr "Đã tìm thấy mã"
+
+msgid "Found on your network"
+msgstr ""
 
 #, python-brace-format
 msgid "Found {device}"
@@ -2310,8 +2323,15 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "Ẩn"
 
+msgid "Hide from the picker"
+msgstr ""
+
 msgid "Hide preview"
 msgstr "Ẩn xem trước"
+
+#, python-brace-format
+msgid "Hide {name} from the picker"
+msgstr ""
 
 msgid "High Quality"
 msgstr "Chất lượng cao"
@@ -2647,6 +2667,12 @@ msgstr[0] "Cần {plugins}, đang bị tắt."
 msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
 msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
 msgstr[0] "Gặp lỗi và tắt cho đến khi Telescope khởi động lại. Mọi thứ khác vẫn tiếp tục chạy."
+
+msgid "It stays in your sources and shows in the picker again."
+msgstr ""
+
+msgid "It stays in your sources but leaves the picker."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
 msgstr "Tính năng này dùng phần người được tách ra từ Nền hoặc Chroma key. Với luồng bạn đang xem, nó chuyển Nền sang Làm mờ khi không có gì khác đang dùng. Một luồng khác chỉ có nền trong suốt khi Nền hoặc Chroma key được bật cho luồng đó."
@@ -3312,9 +3338,6 @@ msgstr "Tên"
 msgid "Name tag"
 msgstr "Bảng tên"
 
-msgid "Name your phones show (applies to phones you pair from now on)"
-msgstr "Tên hiển thị trên điện thoại của bạn (áp dụng cho các điện thoại ghép đôi từ bây giờ)"
-
 msgid "Name:"
 msgstr "Tên:"
 
@@ -3416,12 +3439,6 @@ msgstr "Không có màu ở đó"
 msgid "No control matches that search."
 msgstr "Không có nút điều khiển nào khớp với tìm kiếm đó."
 
-msgid "No device yet"
-msgstr "Chưa có thiết bị"
-
-msgid "No devices yet"
-msgstr "Chưa có thiết bị nào"
-
 msgid "No face found. Auto used the background and brightness."
 msgstr "Không tìm thấy khuôn mặt nào. Tính năng Tự động đã dựa vào hậu cảnh và độ sáng."
 
@@ -3475,6 +3492,12 @@ msgstr "Không có tiện ích bổ sung nào khớp với “{text}”."
 
 msgid "No shortcuts yet"
 msgstr "Chưa có phím tắt nào"
+
+msgid "No source yet"
+msgstr ""
+
+msgid "No sources yet"
+msgstr ""
 
 msgid "No steady picture to analyse. Try again while nothing moves."
 msgstr "Không có hình ảnh ổn định để phân tích. Hãy thử lại khi không có vật thể chuyển động."
@@ -3683,6 +3706,9 @@ msgstr "Đã tắt vì ổ đĩa còn trống dưới {size} GB"
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Tắt cho đến khi bạn khởi động lại Telescope vì card đồ họa gặp sự cố"
 
+msgid "Offline"
+msgstr ""
+
 msgid "Offset"
 msgstr "Offset"
 
@@ -3882,14 +3908,8 @@ msgstr "Trang"
 msgid "Page failed to start"
 msgstr "Không thể khởi chạy trang"
 
-msgid "Pair a new phone or add another device to stream from."
-msgstr "Ghép đôi điện thoại mới hoặc thêm thiết bị khác để truyền phát."
-
 msgid "Pair over Wi-Fi"
 msgstr "Ghép đôi qua Wi-Fi"
-
-msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
-msgstr "Ghép đôi điện thoại, chọn thiết bị và kết nối qua Wi-Fi hoặc USB."
 
 #, python-brace-format
 msgid "Pair {phone}"
@@ -4012,9 +4032,12 @@ msgstr "Chỉ điện thoại"
 msgid "Phone stream required."
 msgstr "Cần có luồng phát từ điện thoại."
 
+msgid "Phone with Telescope"
+msgstr ""
+
 #, python-brace-format
-msgid "Phone · {ip}"
-msgstr "Điện thoại · {ip}"
+msgid "Phone with Telescope · {ip}"
+msgstr ""
 
 msgid "Phone's Wi-Fi"
 msgstr "Wi-Fi của điện thoại"
@@ -4022,6 +4045,9 @@ msgstr "Wi-Fi của điện thoại"
 #, python-brace-format
 msgid "Phone's camera is opening... ({seconds}s)"
 msgstr "Đang mở camera điện thoại... ({seconds}s)"
+
+msgid "Phones and cameras on this network that you can add in one press."
+msgstr ""
 
 msgid "Phones will be checked over HTTPS instead."
 msgstr "Thay vào đó, điện thoại sẽ được kiểm tra qua HTTPS."
@@ -4066,9 +4092,6 @@ msgstr "Chọn một nút điều khiển và phím tương ứng"
 msgid "Pick a control."
 msgstr "Chọn một nút điều khiển."
 
-msgid "Pick a device"
-msgstr "Chọn thiết bị"
-
 msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
 msgstr ""
 
@@ -4077,6 +4100,9 @@ msgstr "Chọn một điện thoại để ghép đôi qua USB."
 
 msgid "Pick a plugin's .zip file. You can also drop the file onto this window."
 msgstr "Chọn tệp .zip của tiện ích bổ sung. Bạn cũng có thể kéo thả tệp vào cửa sổ này."
+
+msgid "Pick a source"
+msgstr ""
 
 msgid "Pick adb.exe or the platform-tools zip"
 msgstr "Chọn adb.exe hoặc tệp zip platform-tools"
@@ -4155,6 +4181,9 @@ msgstr ""
 
 msgid "Plug it in, or pick another camera."
 msgstr "Hãy cắm thiết bị vào, hoặc chọn camera khác."
+
+msgid "Plugged in"
+msgstr ""
 
 msgid "Plugging it in will help."
 msgstr "Cắm nguồn sẽ giúp ích."
@@ -4457,6 +4486,10 @@ msgid "Remove"
 msgstr "Gỡ bỏ"
 
 #, python-brace-format
+msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
+msgstr ""
+
+#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr "Gỡ bỏ \"{name}\"? Thao tác này sẽ xóa cài đặt camera của thiết bị trên máy tính này và hủy ghép đôi trên điện thoại nếu Telescope có thể kết nối tới điện thoại."
 
@@ -4482,8 +4515,8 @@ msgstr "Xóa bản tải về"
 msgid "Remove every zone. With none, the whole picture is watched."
 msgstr "Xóa mọi vùng. Nếu không có vùng nào, toàn bộ hình ảnh sẽ được theo dõi."
 
-msgid "Remove phone"
-msgstr "Gỡ bỏ điện thoại"
+msgid "Remove source"
+msgstr ""
 
 msgid "Remove the download?"
 msgstr "Xóa bản tải về?"
@@ -4536,21 +4569,11 @@ msgstr "Đổi tên"
 msgid "Rename layout"
 msgstr "Đổi tên bố cục"
 
-msgid "Rename phone"
-msgstr "Đổi tên điện thoại"
-
 msgid "Rename preset"
 msgstr "Đổi tên cài đặt sẵn"
 
-msgid "Rename this computer"
-msgstr "Đổi tên máy tính này"
-
 msgid "Rename this layout."
 msgstr "Đổi tên bố cục này."
-
-#, python-brace-format
-msgid "Rename {name}"
-msgstr "Đổi tên {name}"
 
 msgid "Reorder cards"
 msgstr "Sắp xếp lại thẻ"
@@ -5285,6 +5308,9 @@ msgstr "Hiện viền lấy nét, sọc vằn, màu giả, biểu đồ đo, đ�
 msgid "Show hands"
 msgstr "Hiện bàn tay"
 
+msgid "Show in the picker"
+msgstr ""
+
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "Chỉ hiển thị người, dùng Nền hoặc Chroma key của luồng này"
 
@@ -5341,6 +5367,10 @@ msgstr "Hiển thị kịch bản của bạn trên màn hình điện thoại n
 
 msgid "Show your script on the phone's screen so you can read it while looking into the camera."
 msgstr "Hiện kịch bản trên màn hình điện thoại để bạn vừa đọc vừa nhìn vào camera."
+
+#, python-brace-format
+msgid "Show {name} in the picker"
+msgstr ""
 
 #, python-brace-format
 msgid "Shown at {size}"
@@ -5458,6 +5488,12 @@ msgstr "Đã xảy ra lỗi. Mục Sao chép chẩn đoán có thông tin chi ti
 msgid "Sound"
 msgstr "Âm thanh"
 
+msgid "Source"
+msgstr ""
+
+msgid "Sources"
+msgstr ""
+
 msgid "Speed"
 msgstr "Tốc độ"
 
@@ -5472,6 +5508,9 @@ msgstr "Thu hình Spout"
 
 msgid "Spout send"
 msgstr "Gửi Spout"
+
+msgid "Spout sender"
+msgstr ""
 
 msgid "Spread"
 msgstr "Độ giãn"
@@ -5823,9 +5862,6 @@ msgstr "Luồng phát bị ngắt - đang kết nối lại"
 msgid "Stream error: {error}"
 msgstr "Lỗi luồng phát: {error}"
 
-msgid "Stream from any browser without the phone app by opening a link or entering a code"
-msgstr "Truyền phát từ bất kỳ trình duyệt nào mà không cần ứng dụng điện thoại bằng cách mở liên kết hoặc nhập mã"
-
 msgid "Stream from any device's web browser by scanning a code."
 msgstr "Truyền phát từ trình duyệt web của bất kỳ thiết bị nào bằng cách quét mã."
 
@@ -6078,6 +6114,9 @@ msgstr "Chụp lúc phòng trống, sau đó bước trở lại vào."
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr "Chụp dải lấy nét giữa hai nút, từ tiêu điểm xa nhất bên trái đến gần nhất bên phải. Vạch đánh dấu cho biết điện thoại đang lấy nét ở đâu."
+
+msgid "Take this source off your list."
+msgstr ""
 
 msgid "Take this stream out of the picture."
 msgstr "Đưa luồng này ra khỏi hình."
@@ -6401,8 +6440,8 @@ msgid "The Telescope app on the phone was signed differently. Uninstall it on th
 msgstr "Ứng dụng Telescope trên điện thoại có chữ ký khác. Hãy gỡ cài đặt ứng dụng trên điện thoại rồi thử lại."
 
 #, python-brace-format
-msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
-msgstr "Ứng dụng Telescope trên {phone} đã thay đổi kể từ khi bạn ghép đôi. Hãy nhấn Thêm thiết bị để ghép đôi lại."
+msgid "The Telescope app on {phone} has changed since you paired it. Click Add a source to pair it again."
+msgstr ""
 
 #, python-brace-format
 msgid "The Telescope app on {phone} is newer than this one. Update Telescope on this computer."
@@ -6694,11 +6733,8 @@ msgstr "Điện thoại không chấp nhận các cài đặt chụp ảnh đó.
 msgid ""
 "The phone doesn't recognise this computer anymore.\n"
 "\n"
-"Click Add device to pair it again."
+"Click Add a source to pair it again."
 msgstr ""
-"Điện thoại không còn nhận diện máy tính này nữa.\n"
-"\n"
-"Nhấp vào Thêm thiết bị để ghép đôi lại."
 
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
@@ -7298,8 +7334,8 @@ msgid "This version"
 msgstr "Phiên bản này"
 
 #, python-brace-format
-msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
-msgstr "Phiên bản Telescope này mã hóa kết nối tới {phone} nên cần ghép đôi mới. Nhấp vào Thêm thiết bị và quét lại mã."
+msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
+msgstr ""
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "Các góc đó bị chụm lại hoặc nằm trên một đường thẳng nên không được sử dụng. Hãy đánh dấu lại trang giấy bằng một điểm trên mỗi góc."
@@ -7508,8 +7544,8 @@ msgstr "Cáp USB"
 msgid "USB can't be used until adb is installed"
 msgstr "Không thể dùng USB cho đến khi cài đặt adb"
 
-msgid "USB can't be used until adb is installed (Add device can get it)"
-msgstr "Không thể dùng USB cho đến khi cài đặt adb (Thêm thiết bị có thể tải về công cụ này)"
+msgid "USB can't be used until adb is installed (Add a source can get it)"
+msgstr ""
 
 msgid "USB link"
 msgstr ""
@@ -7517,8 +7553,8 @@ msgstr ""
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "USB cần có adb, công cụ của Google để giao tiếp với điện thoại Android."
 
-msgid "USB needs adb, which Add device can get."
-msgstr "USB cần có adb, bạn có thể tải trong mục Thêm thiết bị."
+msgid "USB needs adb, which Add a source can get."
+msgstr ""
 
 msgid "USB not available"
 msgstr "USB không khả dụng"
@@ -7904,6 +7940,9 @@ msgstr "Webcam"
 msgid "Webcams"
 msgstr "Webcam"
 
+msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgstr ""
+
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -7922,11 +7961,11 @@ msgstr "Nội dung được gửi khi biển báo bật hoặc tắt."
 msgid "What the shortcut does"
 msgstr "Chức năng của phím tắt"
 
-msgid "What to add"
-msgstr "Mục cần thêm"
+msgid "What your phones call this computer."
+msgstr ""
 
-msgid "What your phones call it"
-msgstr "Tên hiển thị trên điện thoại"
+msgid "What your phones call this computer. It applies to phones you pair from now on."
+msgstr ""
 
 #, python-brace-format
 msgid "What {name} adds to every frame"
@@ -7971,9 +8010,6 @@ msgstr "Cho phép các ứng dụng AI chỉ xem cài đặt của bạn hay đ�
 msgid "Whether the sign is on air right now"
 msgstr "Liệu biển báo có đang lên sóng ngay bây giờ hay không"
 
-msgid "Which device to stream from"
-msgstr "Thiết bị dùng để truyền phát"
-
 msgid "Which graphics API is tried first"
 msgstr "API đồ họa nào được thử trước"
 
@@ -7991,6 +8027,9 @@ msgstr "Tùy chọn mà phím tắt sẽ chọn"
 
 msgid "Which scope is drawn on the preview."
 msgstr "Biểu đồ đo nào được vẽ trên khung xem trước."
+
+msgid "Which source to stream from"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "Hướng chạy của các dải hình."
@@ -8216,9 +8255,6 @@ msgstr[0] "Bạn đã tắt mục này trong phần Tiện ích bổ sung. Để
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Môi trường máy tính để bàn yêu cầu bạn xác nhận các phím tắt toàn cục và bạn có thể đổi phím trong phần cài đặt của môi trường máy tính để bàn. Phím mà môi trường máy tính để bàn chỉ định được hiển thị bên cạnh mỗi phím tắt."
 
-msgid "Your devices"
-msgstr "Thiết bị của bạn"
-
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "Các bánh xe màu và đường cong của bạn có thể làm cháy ảnh. Tính năng Tự động chỉ áp dụng một phần thay đổi."
 
@@ -8245,6 +8281,9 @@ msgstr "Cần có mật khẩu của bạn."
 
 msgid "Your settings couldn't be read"
 msgstr "Không thể đọc cài đặt của bạn"
+
+msgid "Your sources"
+msgstr ""
 
 msgid "Zebras"
 msgstr "Sọc ngựa vằn"
@@ -8780,6 +8819,10 @@ msgctxt "search"
 msgid "smart home light home assistant url http request automation"
 msgstr "nhà thông minh đèn trợ lý nhà url yêu cầu http tự động hóa smart home light home assistant url http request automation"
 
+msgctxt "search"
+msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+msgstr ""
+
 msgid "spring green"
 msgstr "xanh lục xuân"
 
@@ -8930,6 +8973,10 @@ msgstr "{action} không có cài đặt {name}."
 #, python-brace-format
 msgid "{action} needs {name}=… for that."
 msgstr "{action} cần {name}=… cho thao tác đó."
+
+#, python-brace-format
+msgid "{app} is using it"
+msgstr ""
 
 #, python-brace-format
 msgid "{app} is using the webcam. Close the webcam there, then start streaming here."
@@ -9220,8 +9267,8 @@ msgid "{phone} battery is at {level}%."
 msgstr "Pin {phone} đang ở mức {level} %."
 
 #, python-brace-format
-msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
-msgstr "{phone} không còn nhận diện máy tính này nữa (đã bị gỡ bỏ trên điện thoại hoặc ứng dụng đã được cài đặt lại). Nhấp vào Thêm thiết bị để ghép đôi lại."
+msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} is at {temp} °C"
@@ -9299,10 +9346,6 @@ msgid "{size} at {fps} fps"
 msgstr "{size} ở mức {fps} fps"
 
 #, python-brace-format
-msgid "{source}, no pairing needed"
-msgstr "{source}, không cần ghép đôi"
-
-#, python-brace-format
 msgid "{s} s left"
 msgstr "Còn {s} giây"
 
@@ -9378,8 +9421,20 @@ msgstr "∞"
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "Card đồ họa AMD và Intel giải mã qua VA-API, thứ mà PyAV đi kèm với Telescope không có. Thay vào đó, Telescope có thể sử dụng phiên bản có hỗ trợ tính năng này."
 
+#~ msgid "Add a phone"
+#~ msgstr "Thêm một điện thoại"
+
+#~ msgid "Add another device"
+#~ msgstr "Thêm thiết bị khác"
+
+#~ msgid "Add device"
+#~ msgstr "Thêm thiết bị"
+
 #~ msgid "Add phone"
 #~ msgstr "Thêm điện thoại"
+
+#~ msgid "Add, rename or remove the phones you've paired."
+#~ msgstr "Thêm, đổi tên hoặc gỡ bỏ các điện thoại bạn đã ghép đôi."
 
 #~ msgid "All the way right is Dynamic, which adjusts to what your connection can handle."
 #~ msgstr "Kéo hết sang phải là Linh hoạt, tự điều chỉnh theo khả năng kết nối của bạn."
@@ -9521,6 +9576,19 @@ msgstr "∞"
 #~ "\n"
 #~ "Mic điện thoại vẫn đang truyền phát.\n"
 #~ "Dừng truyền phát để kết thúc."
+
+#, python-brace-format
+#~ msgid "Can't open {name}"
+#~ msgstr "Không thể mở {name}"
+
+#~ msgid "Change name"
+#~ msgstr "Đổi tên"
+
+#~ msgid "Change the name your phones show for this computer."
+#~ msgstr "Đổi tên hiển thị của máy tính này trên điện thoại của bạn."
+
+#~ msgid "Change this computer's name"
+#~ msgstr "Đổi tên máy tính này"
 
 #~ msgid "Change…"
 #~ msgstr "Thay đổi…"
@@ -9672,6 +9740,9 @@ msgstr "∞"
 #~ msgid "Delete this layout"
 #~ msgstr "Xóa bố cục này"
 
+#~ msgid "Devices"
+#~ msgstr "Thiết bị"
+
 #, python-brace-format
 #~ msgid "Doesn't load in Telescope's Python {version}"
 #~ msgstr "Không nạp được trong Python {version} của Telescope"
@@ -9753,6 +9824,9 @@ msgstr "∞"
 
 #~ msgid "Follow you with the zoom and pan"
 #~ msgstr "Đi theo bạn bằng cách thu phóng và lia máy"
+
+#~ msgid "Forget this device."
+#~ msgstr "Quên thiết bị này."
 
 #~ msgid "Found a code. Click Copy to put it on the clipboard."
 #~ msgstr "Đã tìm thấy mã. Nhấn Sao chép để lưu vào khay nhớ tạm."
@@ -10176,6 +10250,9 @@ msgstr "∞"
 #~ msgid "Moves the phone's metering point to your face to keep you well lit whatever's behind you."
 #~ msgstr "Di chuyển điểm đo sáng của điện thoại tới khuôn mặt bạn để giữ bạn đủ sáng bất kể phía sau là gì."
 
+#~ msgid "Name your phones show (applies to phones you pair from now on)"
+#~ msgstr "Tên hiển thị trên điện thoại của bạn (áp dụng cho các điện thoại ghép đôi từ bây giờ)"
+
 #~ msgid "Needs Light: Heavy sends whole pictures, with no keyframes to work with."
 #~ msgstr "Cần định dạng Nhẹ: Định dạng Nặng gửi toàn bộ khung hình ảnh, không có khung hình chính để xử lý."
 
@@ -10243,6 +10320,12 @@ msgstr "∞"
 
 #~ msgid "Nightly: built from every change. Fixes first, less tested."
 #~ msgstr "Nightly: được xây dựng từ mỗi thay đổi. Có bản sửa lỗi sớm nhất, nhưng ít được kiểm thử hơn."
+
+#~ msgid "No device yet"
+#~ msgstr "Chưa có thiết bị"
+
+#~ msgid "No devices yet"
+#~ msgstr "Chưa có thiết bị nào"
 
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "Không tìm thấy khuôn mặt nào, nên đã chỉnh theo nền và độ sáng."
@@ -10424,11 +10507,17 @@ msgstr "∞"
 #~ msgid "POST sends it as the body, GET adds it to the address"
 #~ msgstr "POST gửi dưới dạng phần nội dung, GET thêm vào địa chỉ"
 
+#~ msgid "Pair a new phone or add another device to stream from."
+#~ msgstr "Ghép đôi điện thoại mới hoặc thêm thiết bị khác để truyền phát."
+
 #~ msgid "Pair a phone over Wi-Fi or USB"
 #~ msgstr "Ghép đôi điện thoại qua Wi-Fi hoặc USB"
 
 #~ msgid "Pair another phone"
 #~ msgstr "Ghép đôi điện thoại khác"
+
+#~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
+#~ msgstr "Ghép đôi điện thoại, chọn thiết bị và kết nối qua Wi-Fi hoặc USB."
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "Ghép đôi điện thoại, chọn một thiết bị và kết nối qua Wi-Fi hoặc USB."
@@ -10451,6 +10540,10 @@ msgstr "∞"
 #~ msgid "Phone went quiet for a moment, still waiting... ({seconds}s)"
 #~ msgstr "Điện thoại tạm thời không phản hồi, vẫn đang chờ... ({seconds}s)"
 
+#, python-brace-format
+#~ msgid "Phone · {ip}"
+#~ msgstr "Điện thoại · {ip}"
+
 #~ msgid "Phones"
 #~ msgstr "Điện thoại"
 
@@ -10465,6 +10558,9 @@ msgstr "∞"
 
 #~ msgid "Pick a control, what the key does to it, then press the key."
 #~ msgstr "Chọn một nút điều khiển, tác vụ của phím với nút đó, rồi nhấn phím."
+
+#~ msgid "Pick a device"
+#~ msgstr "Chọn thiết bị"
 
 #~ msgid "Pick a phone below to pair it over USB."
 #~ msgstr "Chọn điện thoại bên dưới để ghép đôi qua USB."
@@ -10570,8 +10666,21 @@ msgstr "∞"
 #~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. It can still connect with the code, and starts from the defaults."
 #~ msgstr "Gỡ bỏ \"{name}\"? Thao tác này sẽ xóa các cài đặt của thiết bị trên máy tính này. Thiết bị vẫn có thể kết nối bằng mã và sẽ bắt đầu lại từ mặc định."
 
+#~ msgid "Remove phone"
+#~ msgstr "Gỡ bỏ điện thoại"
+
+#~ msgid "Rename phone"
+#~ msgstr "Đổi tên điện thoại"
+
+#~ msgid "Rename this computer"
+#~ msgstr "Đổi tên máy tính này"
+
 #~ msgid "Rename this layout"
 #~ msgstr "Đổi tên bố cục này"
+
+#, python-brace-format
+#~ msgid "Rename {name}"
+#~ msgstr "Đổi tên {name}"
 
 #~ msgid "Rename…"
 #~ msgstr "Đổi tên…"
@@ -10805,6 +10914,9 @@ msgstr "∞"
 #~ msgid "Stream another camera at the same time, to a virtual camera of its own"
 #~ msgstr "Truyền phát đồng thời một camera khác sang một camera ảo riêng"
 
+#~ msgid "Stream from any browser without the phone app by opening a link or entering a code"
+#~ msgstr "Truyền phát từ bất kỳ trình duyệt nào mà không cần ứng dụng điện thoại bằng cách mở liên kết hoặc nhập mã"
+
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "Truyền phát từ bất kỳ trình duyệt nào: không cần ứng dụng trên điện thoại, chỉ cần mở liên kết hoặc mã trên đó"
 
@@ -10989,6 +11101,10 @@ msgstr "∞"
 #~ msgid "The On Air webhook didn't go through"
 #~ msgstr "Webhook Đang lên sóng không gửi được"
 
+#, python-brace-format
+#~ msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
+#~ msgstr "Ứng dụng Telescope trên {phone} đã thay đổi kể từ khi bạn ghép đôi. Hãy nhấn Thêm thiết bị để ghép đôi lại."
+
 #~ msgid "The browser warns that the connection isn't private: it's this computer's own certificate. On iPhone tap Show Details, then visit this website. In Chrome tap Advanced, then Proceed."
 #~ msgstr "Trình duyệt cảnh báo kết nối không phải là riêng tư: đó là chứng chỉ của chính máy tính này. Trên iPhone, hãy nhấn vào Hiển thị chi tiết, sau đó chọn truy cập trang web này. Trong Chrome, hãy nhấn vào Nâng cao, sau đó chọn Tiếp tục truy cập."
 
@@ -11088,6 +11204,15 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "The phone app has to match. A newer phone app may not connect to {version}. Android won't install an older app over a newer one. Uninstall Telescope on the phone, install Telescope.apk from the {version} release and pair again."
 #~ msgstr "Ứng dụng điện thoại phải tương thích. Ứng dụng điện thoại mới hơn có thể không kết nối được với {version}. Android sẽ không cài đặt ứng dụng cũ hơn đè lên ứng dụng mới hơn. Hãy gỡ cài đặt Telescope trên điện thoại, cài đặt Telescope.apk từ bản phát hành {version} và ghép đôi lại."
+
+#~ msgid ""
+#~ "The phone doesn't recognise this computer anymore.\n"
+#~ "\n"
+#~ "Click Add device to pair it again."
+#~ msgstr ""
+#~ "Điện thoại không còn nhận diện máy tính này nữa.\n"
+#~ "\n"
+#~ "Nhấp vào Thêm thiết bị để ghép đôi lại."
 
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
@@ -11244,6 +11369,10 @@ msgstr "∞"
 #~ msgstr "Các cài đặt camera, đầu ra, biến đổi, căn khung và nền đã lưu của điện thoại này"
 
 #, python-brace-format
+#~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
+#~ msgstr "Phiên bản Telescope này mã hóa kết nối tới {phone} nên cần ghép đôi mới. Nhấp vào Thêm thiết bị và quét lại mã."
+
+#, python-brace-format
 #~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add phone and scan the code again."
 #~ msgstr "Phiên bản Telescope này mã hóa kết nối tới {phone}, vì vậy cần ghép đôi lại. Bấm Thêm điện thoại và quét lại mã."
 
@@ -11265,6 +11394,12 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Nhập hoặc dán ghi chú của bạn. Nút Tiếp và Trước sẽ di chuyển từng dòng một."
+
+#~ msgid "USB can't be used until adb is installed (Add device can get it)"
+#~ msgstr "Không thể dùng USB cho đến khi cài đặt adb (Thêm thiết bị có thể tải về công cụ này)"
+
+#~ msgid "USB needs adb, which Add device can get."
+#~ msgstr "USB cần có adb, bạn có thể tải trong mục Thêm thiết bị."
 
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB cần adb, bạn có thể lấy qua mục Thêm điện thoại."
@@ -11347,11 +11482,17 @@ msgstr "∞"
 #~ msgid "What happens while someone else is in the picture."
 #~ msgstr "Điều sẽ xảy ra khi có người khác trong ảnh."
 
+#~ msgid "What to add"
+#~ msgstr "Mục cần thêm"
+
 #~ msgid "What video calls see while the phone isn't streaming."
 #~ msgstr "Nội dung các cuộc gọi video nhìn thấy khi điện thoại không truyền phát."
 
 #~ msgid "What you can do before the framing follows you: fidget, shift in your seat, lean over, take a step or move around"
 #~ msgstr "Khoảng vận động trước khi căn khung đi theo bạn: cựa quậy, nhích người trên ghế, nghiêng người, bước một bước hoặc đi lại quanh phòng"
+
+#~ msgid "What your phones call it"
+#~ msgstr "Tên hiển thị trên điện thoại"
 
 #~ msgid "When no app uses the camera, even if I started it"
 #~ msgstr "Khi không có ứng dụng nào dùng camera, ngay cả khi tôi tự khởi động"
@@ -11370,6 +11511,9 @@ msgstr "∞"
 
 #~ msgid "Where your desktop lets you change the keys of global shortcuts"
 #~ msgstr "Nơi môi trường máy tính để bàn cho phép bạn đổi phím của các phím tắt toàn hệ thống"
+
+#~ msgid "Which device to stream from"
+#~ msgstr "Thiết bị dùng để truyền phát"
 
 #~ msgid "Which of this computer's addresses the code points to"
 #~ msgstr "Địa chỉ nào của máy tính này mà mã trỏ tới"
@@ -11507,6 +11651,9 @@ msgstr "∞"
 
 #~ msgid "Your desktop asks you to confirm global shortcuts, and you can change their keys in its own settings. The key it settled on shows next to each one."
 #~ msgstr "Môi trường máy tính để bàn yêu cầu bạn xác nhận các phím tắt toàn cục và bạn có thể đổi phím trong cài đặt của hệ thống. Phím được chọn sẽ hiển thị bên cạnh mỗi phím tắt."
+
+#~ msgid "Your devices"
+#~ msgstr "Thiết bị của bạn"
 
 #~ msgid "Your distro's PyAV"
 #~ msgstr "PyAV của bản phân phối"
@@ -11689,6 +11836,10 @@ msgstr "∞"
 #~ msgstr[0] "{n} tiện ích bổ sung không khởi động được"
 
 #, python-brace-format
+#~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
+#~ msgstr "{phone} không còn nhận diện máy tính này nữa (đã bị gỡ bỏ trên điện thoại hoặc ứng dụng đã được cài đặt lại). Nhấp vào Thêm thiết bị để ghép đôi lại."
+
+#, python-brace-format
 #~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add phone to pair it again."
 #~ msgstr "{phone} không còn nhận ra máy tính này nữa (máy tính đã bị gỡ bỏ trên điện thoại, hoặc ứng dụng đã được cài đặt lại). Bấm Thêm điện thoại để ghép đôi lại."
 
@@ -11736,6 +11887,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{q}%: Very low"
 #~ msgstr "{q} %: Rất thấp"
+
+#, python-brace-format
+#~ msgid "{source}, no pairing needed"
+#~ msgstr "{source}, không cần ghép đôi"
 
 #, python-brace-format
 #~ msgid "{source}, no phone needed"

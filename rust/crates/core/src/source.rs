@@ -54,7 +54,7 @@ pub trait ControlClient: Send + Sync {
     fn has_audio(&self) -> bool;
 }
 
-/// Browser camera in the picker, for Add device to offer it without knowing its plugin.
+/// Browser camera in the picker, for Add a source to offer it without knowing its plugin.
 pub const BROWSER_SOURCE: &str = "browser";
 /// An Android phone's camera through scrcpy, for the cards that word things differently for it.
 pub const SCRCPY_SOURCE: &str = "scrcpy";

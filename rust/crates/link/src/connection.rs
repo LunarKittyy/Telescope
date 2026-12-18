@@ -12,11 +12,11 @@ use crate::session_client::{Ping, PingStatus, SessionClient, SessionResult, PING
                             START_FAST_POLL_INTERVAL, START_POLL_INTERVAL, START_TIMEOUT};
 use crate::util::clean_name;
 use serde_json::{json, Map, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 use telescope_core::i18n::tr;
 use telescope_core::link::{PhoneStatus, Resolution, RoutePreference, UsbNote};
-use telescope_core::source::{PairedPhone, RouteSpec};
+use telescope_core::source::{PairedPhone, RouteSpec, BROWSER_SOURCE};
 
 /// Idle re-check of the selected phone, only while the window is on screen.
 pub const STATUS_POLL: Duration = Duration::from_secs(3);
@@ -32,7 +32,7 @@ pub const HELD_POLL_S: f64 = 60.0;
 pub const USB_WATCH: Duration = Duration::from_secs(5);
 /// USB that just failed a stream isn't tried again for this long, so it can't flap.
 pub const USB_SIT_OUT_S: f64 = 10.0;
-/// Add device dialog: look for a phone on USB to pair with.
+/// Add a source dialog: look for a phone on USB to pair with.
 pub const PAIR_USB_POLL: Duration = Duration::from_secs(2);
 /// A phone's addresses kept for Wi-Fi probes, newest last.
 pub const MAX_REMEMBERED_IPS: usize = 8;
@@ -146,7 +146,7 @@ pub enum Fix {
 impl Fix {
     pub fn label(self) -> String {
         match self {
-            Fix::AddPhone => tr("Add device"),
+            Fix::AddPhone => tr("Add a source"),
             Fix::UpdateDesktop => tr("Update this app"),
             Fix::UpdateOverUsb => tr("Update over USB"),
             Fix::SwitchToAutomatic => tr("Switch to Automatic"),
@@ -171,6 +171,12 @@ pub struct Connection {
     /// Experimental H.264 over UDP on Wi-Fi.
     pub udp: bool,
     pub phones: Vec<PairedPhone>,
+    /// The sources besides phones the person has added (the Browser camera to begin with, which they can remove).
+    pub added_sources: Vec<String>,
+    /// Phones and sources kept out of the picker (the eye in Sources).
+    pub hidden_sources: Vec<String>,
+    /// The names people gave sources that aren't phones, by id.
+    pub source_names: BTreeMap<String, String>,
     pub selected_id: Option<String>,
     /// A saved pick of a source that hasn't shown up yet (a browser or webcam); kept and saved until it does or something else is picked.
     pub pending_pick: Option<String>,
@@ -222,6 +228,16 @@ fn key(pid: Option<&str>) -> String {
     pid.unwrap_or("").to_string()
 }
 
+/// What a settings file with no list of added sources has: the Browser camera, which everyone had in the picker before it could be removed.
+pub fn default_sources() -> Vec<String> {
+    vec![BROWSER_SOURCE.to_string()]
+}
+
+/// Whether a source is one a person adds (the Browser camera and the browsers that connect to it), against hardware that is just plugged in.
+pub fn is_added_kind(id: &str, added: &[String]) -> bool {
+    id == BROWSER_SOURCE || id.starts_with("browser:") || added.iter().any(|a| a == id)
+}
+
 /// Ids of sources the plugins offer (the browser, webcams), as opposed to a paired phone's.
 fn is_source_id(id: &str) -> bool {
     id == "browser" || id.contains(':')
@@ -230,7 +246,8 @@ fn is_source_id(id: &str) -> bool {
 impl Connection {
     pub fn new(computer_id: String, computer_name: String, tunnels: std::sync::Arc<dyn Tunnels>) -> Connection {
         Connection {
-            computer_id, computer_name, route_pref: RoutePreference::Auto, udp: false, phones: Vec::new(), selected_id: None, pending_pick: None,
+            computer_id, computer_name, route_pref: RoutePreference::Auto, udp: false, phones: Vec::new(), added_sources: default_sources(), hidden_sources: Vec::new(),
+            source_names: BTreeMap::new(), selected_id: None, pending_pick: None,
             resolution: None, check_id: 0, running_check: None, check_started: 0.0, unreachable_checks: 0, udp_dynamic: HashSet::new(), holds: HashMap::new(),
             paths: HashMap::new(), prepared: HashMap::new(), usb_sat_out: -1e9, streaming: false, connected: false, lost: false,
             transport_udp: false, pending_route: None, route_probe_id: 0, watch_id: 0, usb_probing: false, usb_watch_active: false,
@@ -296,14 +313,26 @@ impl Connection {
     // ── Settings ──────────────────────────────────────────────────────────
 
     pub fn get_config(&self) -> Value {
-        json!({
+        let mut out = json!({
             "computer_id": self.computer_id,
             "computer_name": self.computer_name,
             "route": self.route_pref.as_str(),
             "udp": self.udp,
             "phones": self.phones.iter().map(phone_to_value).collect::<Vec<_>>(),
             "selected_phone": self.pending_pick.as_ref().or(self.selected_id.as_ref()),
-        })
+        });
+        // Only what isn't the default, so a file that never touched Sources stays as the last release wrote it
+        let map = out.as_object_mut().expect("an object");
+        if self.added_sources != default_sources() {
+            map.insert("added_sources".into(), json!(self.added_sources));
+        }
+        if !self.hidden_sources.is_empty() {
+            map.insert("hidden_sources".into(), json!(self.hidden_sources));
+        }
+        if !self.source_names.is_empty() {
+            map.insert("source_names".into(), json!(self.source_names));
+        }
+        out
     }
 
     /// Takes a saved section; source_known says whether a picked id is one of the plugins' sources (a browser).
@@ -325,6 +354,14 @@ impl Connection {
                 None
             }
         }).collect();
+        // A file from before Sources has no list: the Browser camera was there for everyone
+        self.added_sources = match get("added_sources").and_then(Value::as_array) {
+            Some(list) => list.iter().filter_map(Value::as_str).map(str::to_string).collect(),
+            None => default_sources(),
+        };
+        self.hidden_sources = get("hidden_sources").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+        self.source_names = get("source_names").and_then(Value::as_object).into_iter().flatten()
+            .filter_map(|(k, v)| v.as_str().map(clean_name).filter(|n| !n.is_empty()).map(|n| (k.clone(), n))).collect();
         let sel = get("selected_phone").and_then(Value::as_str);
         let known = sel.is_some_and(|s| self.phone(Some(s)).is_some() || source_known(s));
         self.selected_id = if known { sel.map(str::to_string) } else { self.phones.first().map(|p| p.id.clone()) };
@@ -809,9 +846,49 @@ impl Connection {
     pub fn forget_phone(&mut self, pid: &str) -> Option<(PairedPhone, Option<Option<String>>)> {
         let phone = self.phone(Some(pid))?.clone();
         self.phones.retain(|p| p.id != pid);
+        self.hidden_sources.retain(|h| h != pid);
         self.hide_names();
         let reselect = (Some(pid) == self.selected_id.as_deref()).then(|| self.phones.first().map(|p| p.id.clone()));
         Some((phone, reselect))
+    }
+
+    /// Whether id is kept out of the picker.
+    pub fn is_hidden(&self, id: &str) -> bool {
+        self.hidden_sources.iter().any(|h| h == id)
+    }
+
+    /// The eye on a row: false hides it from the picker, true shows it again.
+    pub fn set_visible(&mut self, id: &str, visible: bool) {
+        self.hidden_sources.retain(|h| h != id);
+        if !visible {
+            self.hidden_sources.push(id.to_string());
+        }
+    }
+
+    /// Adds a source besides the phones (a no-op when it's there).
+    pub fn add_source(&mut self, id: &str) {
+        if !self.added_sources.iter().any(|a| a == id) {
+            self.added_sources.push(id.to_string());
+        }
+    }
+
+    /// Takes an added source off the list with its name and its eye; the id to pick instead when it was picked.
+    pub fn remove_source(&mut self, id: &str) -> Option<Option<String>> {
+        let had = self.added_sources.iter().any(|a| a == id);
+        self.added_sources.retain(|a| a != id);
+        self.hidden_sources.retain(|h| h != id);
+        self.source_names.remove(id);
+        (had && self.selected_id.as_deref() == Some(id)).then(|| self.phones.first().map(|p| p.id.clone()))
+    }
+
+    /// Gives a source that isn't a phone a name of its own; an empty one goes back to the name it comes with.
+    pub fn rename_source(&mut self, id: &str, name: &str) {
+        let cleaned = clean_name(name);
+        if cleaned.is_empty() {
+            self.source_names.remove(id);
+        } else {
+            self.source_names.insert(id.to_string(), cleaned);
+        }
     }
 
     /// pid is picked now (by hand, or the host moved the panels there).
@@ -903,17 +980,17 @@ pub fn status_line(res: Option<&Resolution>) -> (&'static str, String) {
 /// What's wrong and what to do about it, for the card note and Start failures.
 pub fn problem_text(res: &Resolution, phone: &str, adb_available: bool) -> String {
     match res.status {
-        PhoneStatus::Unreachable if res.other_telescope => with_phone(tr("The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."), phone),
+        PhoneStatus::Unreachable if res.other_telescope => with_phone(tr("The Telescope app on {phone} has changed since you paired it. Click Add a source to pair it again."), phone),
         PhoneStatus::Unreachable if res.other_app => with_phone(tr("Something else on {phone} is answering where Telescope should. Close it there, then try again."), phone),
         PhoneStatus::Unreachable if res.no_network => with_phone(tr("This computer isn't connected to a network. Connect it to the same network as {phone}, or plug the phone in with a USB cable."), phone),
         PhoneStatus::Unreachable => with_phone(tr("Open Telescope on {phone} and keep the app on screen. The phone needs to be on the same network as this computer, or plugged in with a USB cable."), phone),
         // LEGACY MIGRATION PATH
-        PhoneStatus::NotPaired if res.before_tls => with_phone(tr("This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."), phone),
-        PhoneStatus::NotPaired => with_phone(tr("{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."), phone),
+        PhoneStatus::NotPaired if res.before_tls => with_phone(tr("This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."), phone),
+        PhoneStatus::NotPaired => with_phone(tr("{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."), phone),
         PhoneStatus::LocalOnly => {
             let mut text = with_phone(tr("{phone} only accepts USB while Local only is on in the phone app. Plug it in with a cable, or turn Local only off on the phone."), phone);
             if crate::platform::windows() && !adb_available {
-                text += &format!(" {}", tr("USB needs adb, which Add device can get."));
+                text += &format!(" {}", tr("USB needs adb, which Add a source can get."));
             }
             text
         }
@@ -961,7 +1038,7 @@ pub fn start_refused_reason(error: Option<&str>, computer: Option<&str>) -> Stri
         "no_camera_permission" => tr("The phone hasn't given Telescope camera access.\n\nOpen the app on the phone and allow the camera permission."),
         "busy" => tr("The phone is busy starting or stopping a stream.\n\nTry again in a moment."),
         "start_refused" => tr("Android didn't let the camera start in the background.\n\nBring Telescope to the front on the phone and try again."),
-        "not_paired" => tr("The phone doesn't recognise this computer anymore.\n\nClick Add device to pair it again."),
+        "not_paired" => tr("The phone doesn't recognise this computer anymore.\n\nClick Add a source to pair it again."),
         other => {
             let error = if other.is_empty() { tr("unknown error") } else { other.to_string() };
             tr("The phone rejected the request to start streaming ({error}).").field("error", &error)
@@ -1068,7 +1145,7 @@ pub fn ensure_streaming(client: Option<&dyn SessionCtl>, opening: Option<&Map<St
         ping = await_stopped(client, ping, pace);
     }
     match ping.status {
-        PingStatus::NotPaired => return Err(tr("The phone doesn't recognise this computer anymore.\n\nClick Add device to pair it again.")),
+        PingStatus::NotPaired => return Err(tr("The phone doesn't recognise this computer anymore.\n\nClick Add a source to pair it again.")),
         PingStatus::Unreachable => return Err(tr("Couldn't reach the phone. Open Telescope on it and try again.")),
         PingStatus::Paired => {}
     }
@@ -1260,14 +1337,14 @@ mod tests {
         let text = |s: PhoneStatus| problem_text(&Resolution::new(s), "Pixel", true);
         assert!(text(PhoneStatus::Unreachable).contains("Open Telescope on Pixel"));
         let other = problem_text(&Resolution { other_app: true, ..Resolution::new(PhoneStatus::Unreachable) }, "Pixel", true);
-        assert!(other.contains("Something else") && other.contains("Close it") && !other.contains("Add device"));
+        assert!(other.contains("Something else") && other.contains("Close it") && !other.contains("Add a source"));
         let offline = problem_text(&Resolution { no_network: true, ..Resolution::new(PhoneStatus::Unreachable) }, "Pixel", true);
         assert!(offline.starts_with("This computer isn't connected to a network."), "{offline}");
         assert!(!offline.contains("Open Telescope on"), "the phone isn't what to look at: {offline}");
         assert_eq!(status_line(Some(&Resolution { no_network: true, ..Resolution::new(PhoneStatus::Unreachable) })).1, "This computer has no network");
         let swapped = problem_text(&Resolution { other_telescope: true, ..Resolution::new(PhoneStatus::Unreachable) }, "Pixel", true);
-        assert!(swapped.contains("has changed since you paired it") && swapped.contains("Add device"));
-        assert!(text(PhoneStatus::NotPaired).contains("Add device"));
+        assert!(swapped.contains("has changed since you paired it") && swapped.contains("Add a source"));
+        assert!(text(PhoneStatus::NotPaired).contains("Add a source"));
         assert!(text(PhoneStatus::LocalOnly).contains("Local only"));
         let forced = problem_text(&Resolution { usb_note: Some(UsbNote::AppClosed), ..Resolution::new(PhoneStatus::UsbNeedsAttention) }, "Pixel", true);
         assert!(forced.contains("isn't open") && forced.contains("Automatic"));
@@ -1280,11 +1357,11 @@ mod tests {
     fn local_only_on_windows_without_adb_points_at_add_phone() {
         let _lock = crate::platform::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let without = problem_text(&Resolution::new(PhoneStatus::LocalOnly), "Pixel", false);
-        assert_eq!(without.contains("Add device can get"), cfg!(windows));
+        assert_eq!(without.contains("Add a source can get"), cfg!(windows));
         assert!(!problem_text(&Resolution::new(PhoneStatus::LocalOnly), "Pixel", true).contains("adb"));
         crate::platform::set_windows(Some(true));
-        assert!(problem_text(&Resolution::new(PhoneStatus::LocalOnly), "Pixel", false).contains("Add device can get"));
-        assert!(crate::phones::usb_note_text(Some(UsbNote::NoAdb)).contains("Add device can get it"));
+        assert!(problem_text(&Resolution::new(PhoneStatus::LocalOnly), "Pixel", false).contains("Add a source can get"));
+        assert!(crate::phones::usb_note_text(Some(UsbNote::NoAdb)).contains("Add a source can get it"));
         crate::platform::set_windows(None);
     }
 
@@ -1310,6 +1387,57 @@ mod tests {
         assert_eq!(c.selected_id.as_deref(), Some("id-a"));
         assert_eq!(c.get_config()["route"], "auto");
         assert_eq!(c.get_config()["computer_name"], "desk");
+    }
+
+    #[test]
+    fn a_file_from_before_sources_has_the_browser_camera_added_and_is_written_back_as_it_was() {
+        let (mut c, _) = model();
+        let old = json!({"computer_id": "cid", "computer_name": "desk", "route": "auto", "udp": false,
+                         "phones": [{"id": "id-a", "name": "A", "token": "t", "ips": [], "active_ip": null, "cert_sha256": ""}], "selected_phone": "id-a"});
+        c.set_config(&old, |_| false);
+        assert_eq!(c.added_sources, ["browser"]);
+        assert!(c.hidden_sources.is_empty());
+        assert_eq!(c.get_config(), old, "nothing new is written until someone changes the sources");
+    }
+
+    #[test]
+    fn removing_the_browser_camera_is_saved_and_adding_it_again_goes_back_to_the_old_shape() {
+        let (mut c, _) = model();
+        c.set_config(&json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}]}), |_| false);
+        assert_eq!(c.remove_source("browser"), None);
+        assert_eq!(c.get_config()["added_sources"], json!([]));
+        let (mut again, _) = model();
+        again.set_config(&c.get_config(), |_| false);
+        assert!(again.added_sources.is_empty(), "an empty list is a choice, not a missing one");
+        again.add_source("browser");
+        again.add_source("browser");
+        assert_eq!(again.added_sources, ["browser"]);
+        assert!(again.get_config().get("added_sources").is_none());
+    }
+
+    #[test]
+    fn hidden_sources_and_names_survive_a_save_and_go_with_the_source() {
+        let (mut c, _) = model();
+        c.set_config(&json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}], "hidden_sources": ["webcam:x", 7], "source_names": {"webcam:x": " Desk cam ", "bad": 3}}), |_| false);
+        assert!(c.is_hidden("webcam:x") && !c.is_hidden("id-a"));
+        assert_eq!(c.source_names.get("webcam:x").map(String::as_str), Some("Desk cam"));
+        assert_eq!(c.source_names.len(), 1);
+        let saved = c.get_config();
+        assert_eq!((saved["hidden_sources"].clone(), saved["source_names"].clone()), (json!(["webcam:x"]), json!({"webcam:x": "Desk cam"})));
+        c.set_visible("webcam:x", true);
+        c.rename_source("webcam:x", "  ");
+        assert!(c.get_config().get("hidden_sources").is_none() && c.get_config().get("source_names").is_none());
+        c.set_visible("id-a", false);
+        c.forget_phone("id-a");
+        assert!(c.hidden_sources.is_empty(), "a forgotten phone's eye goes with it");
+    }
+
+    #[test]
+    fn removing_the_picked_source_says_what_to_pick_instead() {
+        let (mut c, _) = model();
+        c.set_config(&json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}], "selected_phone": "browser"}), |s| s == "browser");
+        assert_eq!(c.remove_source("browser"), Some(Some("id-a".to_string())));
+        assert_eq!(c.remove_source("browser"), None, "already gone");
     }
 
     #[test]
@@ -2093,7 +2221,7 @@ mod tests {
     #[test]
     fn ensure_streaming_explains_unreachable_and_unpaired() {
         assert!(ensure(&Script::new(vec![Ping::status(PingStatus::Unreachable)]), false, &FakePace::new(0.0)).unwrap_err().contains("Couldn't reach"));
-        assert!(ensure(&Script::new(vec![Ping::status(PingStatus::NotPaired)]), false, &FakePace::new(0.0)).unwrap_err().contains("Add device"));
+        assert!(ensure(&Script::new(vec![Ping::status(PingStatus::NotPaired)]), false, &FakePace::new(0.0)).unwrap_err().contains("Add a source"));
         assert!(ensure_streaming(None, None, false, &|_| {}, &FakePace::new(0.0)).unwrap_err().contains("Lost the connection"));
     }
 

@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 /// The tabs of the settings window, in order: (id, name).
 pub const SETTINGS_TABS: &[(&str, &str)] = &[
     ("general", n_("General")),
+    ("sources", n_("Sources")),
     ("streaming", n_("Streaming")),
     ("video", n_("Video")),
     ("audio", n_("Audio")),
