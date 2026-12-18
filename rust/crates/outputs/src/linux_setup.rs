@@ -134,8 +134,8 @@ pub fn manual_command(steps: &[Step]) -> String {
         Step::Write(path, line) => format!("echo {} | sudo tee {path} > /dev/null", quote(line)),
         Step::Pause(cmd) => cmd.clone(),
         Step::Run(cmd) => format!("sudo {cmd}"),
-        // The first undo step is enough by hand, and fish has no braces to group more
-        Step::Apply(steps, undo) => format!("{} || {}", manual_command(steps), manual_command(&undo[..1])),
+        // The first undo step is enough by hand, and fish has no braces to group more. It ends in false so the command still fails
+        Step::Apply(steps, undo) => format!("{} || sudo sh -c {}", manual_command(steps), quote(&format!("{}; false", script(&undo[..1])))),
     }).collect::<Vec<_>>().join(" && ")
 }
 
@@ -1186,8 +1186,8 @@ mod tests {
         let command = manual_command(&steps).replace(USB_RULE_PATH, &rule.to_string_lossy());
         for (failing, stays) in [("control", false), ("nothing", true)] {
             let fake = format!("sudo() {{ \"$@\"; }}; udevadm() {{ [ \"$1\" != {failing} ]; }}; {command}");
-            std::process::Command::new("sh").args(["-c", &fake]).status().unwrap();
-            assert_eq!(rule.exists(), stays, "{failing}: {fake}");
+            let worked = std::process::Command::new("sh").args(["-c", &fake]).status().unwrap().success();
+            assert_eq!((worked, rule.exists()), (stays, stays), "{failing}: {fake}");
         }
         std::fs::remove_dir_all(&dir).unwrap();
     }
