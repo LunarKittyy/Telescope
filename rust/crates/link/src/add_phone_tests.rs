@@ -217,8 +217,52 @@ fn shows_a_qr_code_when_the_computer_is_on_a_network() {
     let mut r = Rig::open(&[]);
     r.add_phone();
     assert!(r.prop("qr-size").as_u64().unwrap() > 0);
-    assert!(r.text("wifi-text").contains("Scan pairing code"), "{}", r.text("wifi-text"));
+    assert!(r.text("wifi-text").contains("Pair a computer"), "{}", r.text("wifi-text"));
     assert!(r.offer().payload().contains("computer-id"));
+}
+
+impl Rig {
+    fn firewall(&mut self, firewall: Value, known: bool, command: &str) {
+        let data = json!({"firewall": firewall, "known": known, "command": command});
+        self.plugin.on_event(&mut self.host, &Event::Posted { owner: NAME.into(), token: P_FIREWALL.into(), data });
+    }
+}
+
+#[test]
+fn a_firewall_that_blocks_is_named_at_once_and_one_that_only_might_waits() {
+    let mut r = Rig::open(&[]);
+    r.add_phone();
+    assert_eq!(r.text("firewall-text"), "");
+    r.firewall(json!("Ufw"), false, "sudo ufw allow 7479/tcp");
+    assert_eq!(r.text("firewall-text"), "", "its rules can't be read, and the phone may just not have scanned yet");
+    r.plugin.on_event(&mut r.host, &Event::TimerFired { owner: NAME.into(), token: T_FIREWALL.into() });
+    assert!(r.text("firewall-text").contains("ufw"));
+    assert_eq!(r.text("firewall-command"), "sudo ufw allow 7479/tcp");
+    r.ui("copy-text", vec![json!("sudo ufw allow 7479/tcp")]);
+    assert!(r.host.calls.iter().any(|c| c == "copy_text sudo ufw allow 7479/tcp"));
+
+    let mut r = Rig::open(&[]);
+    r.add_phone();
+    r.firewall(json!("WindowsPublic"), true, "");
+    assert_eq!((r.text("firewall-action").as_str(), r.text("firewall-command").as_str()), ("Allow", ""));
+}
+
+#[test]
+fn a_no_at_windows_prompt_leaves_allow_to_try_again_and_a_yes_clears_the_line() {
+    let mut r = Rig::open(&[]);
+    r.add_phone();
+    r.firewall(json!("WindowsPublic"), true, "");
+    let before = r.text("firewall-text");
+    r.ui("firewall-clicked", vec![]);
+    assert_eq!(r.prop("firewall-busy"), true);
+    let answer = |r: &mut Rig, ok: bool| {
+        r.plugin.on_event(&mut r.host, &Event::Posted { owner: NAME.into(), token: P_FIREWALL_ALLOWED.into(), data: json!({"ok": ok, "port": 7479}) });
+    };
+    answer(&mut r, false);
+    assert_eq!((r.prop("firewall-busy"), r.text("firewall-action")), (json!(false), "Allow".into()));
+    assert_ne!(r.text("firewall-text"), before);
+    answer(&mut r, true);
+    assert_eq!(r.text("firewall-text"), "");
 }
 
 #[test]

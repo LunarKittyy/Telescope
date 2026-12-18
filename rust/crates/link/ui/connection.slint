@@ -1,7 +1,7 @@
 // The Connection plugin: the card, the source picker in the header, the Add a source dialog (a popup, in the window and in the Sources
 // tab) and the Sources tab and the UDP row in Settings. Texts with blanks come filled from Rust.
 
-import { Theme, Icons, Icon, FocusRing, KeyFocus, Reveal, Motion, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, QrCode, UnfoldGroup, Unfolding } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, FocusRing, KeyFocus, Reveal, Motion, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, QrCode, UnfoldGroup, Unfolding, Well } from "@ui-kit/ui-kit.slint";
 
 // A plugged-in phone the Add a source dialog can pair over USB.
 export struct UsbPick {
@@ -78,6 +78,13 @@ export struct AddView {
     code: string,
     pair-status: string,
     pair-status-kind: string,
+    // A firewall that keeps phones out: its few words, the sentence for the tooltip, a command to copy (Linux) and a button's
+    // words (Windows), and whether that button's work is under way
+    firewall-text: string,
+    firewall-detail: string,
+    firewall-command: string,
+    firewall-action: string,
+    firewall-busy: bool,
     confirm: bool,
     retry: bool,
 }
@@ -245,6 +252,9 @@ component AddSourceBody inherits VerticalLayout {
     callback usb-pick-clicked;
     callback confirm;
     callback retry;
+    callback firewall-clicked;
+    callback copy-text(string);
+    property <string> scan-detail: @tr("Scan it from the Telescope app. The phone's camera app can't pair.");
     spacing: Theme.gap;
     if view.kind == "": VerticalLayout {
         spacing: Theme.gap;
@@ -273,11 +283,63 @@ component AddSourceBody inherits VerticalLayout {
             cell: fit(min(parent.width, parent.height));
             label: @tr("Pairing code");
         }
-        Tip { says: @tr("Pair over Wi-Fi"); detail: view.wifi-text; inert: true; }
+        Tip { says: @tr("Pair over Wi-Fi"); detail: root.scan-detail; inert: true; }
     }
     // The rows of the phone's step. Under one layout, so they sit in a dialog's flow and come and go inside it
     if view.kind == "phone": VerticalLayout {
         spacing: Theme.gap;
+        // What to do with the code, named after the phone's own button
+        if view.qr-size > 0 && !view.paired: HorizontalLayout {
+            alignment: center;
+            Status { text: view.wifi-text; detail: root.scan-detail; horizontal: "center"; font-weight: 400; }
+        }
+        if view.firewall-text != "" && !view.paired: RailRow {
+            icon: Icons.lock;
+            label: @tr("Firewall");
+            hue: root.hue;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: Theme.u(3);
+                alignment: center;
+                Status { text: view.firewall-text; detail: view.firewall-detail; kind: "warn"; font-weight: 400; }
+                if view.firewall-command != "": HorizontalLayout {
+                    spacing: Theme.gap;
+                    // As tall as the command wraps to: a Rectangle doesn't take its height from a wrapped text by itself
+                    Well {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        height: max(Theme.row, command.preferred-height + 2 * Theme.u(4));
+                        accessible-role: text;
+                        accessible-label: view.firewall-command;
+                        command := Text {
+                            x: Theme.u(4);
+                            y: Theme.u(4);
+                            width: parent.width - 2 * Theme.u(4);
+                            text: view.firewall-command;
+                            font-family: Theme.mono;
+                            font-size: Theme.mono-size;
+                            color: Theme.ink;
+                            wrap: word-wrap;
+                            accessible-role: none;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: start;
+                        IconButton {
+                            icon: Icons.copy;
+                            label: @tr("Copy");
+                            tip: @tr("Copy");
+                            tip-detail: @tr("Copy the command to paste in a terminal.");
+                            clicked => { root.copy-text(view.firewall-command); }
+                        }
+                    }
+                }
+                if view.firewall-action != "": HorizontalLayout {
+                    alignment: start;
+                    Button { text: view.firewall-action; role: "primary"; hue: root.hue; enabled: !view.firewall-busy; clicked => { root.firewall-clicked(); } }
+                }
+            }
+        }
         // No code to show (this computer isn't on a network): the reason, in one line
         if view.qr-size == 0 && view.wifi-shown && view.wifi-text != "" && !view.paired: RailRow {
             icon: Icons.wifi;
@@ -438,6 +500,13 @@ export component ConnectionCard inherits Card {
     in property <string> pair-status-kind;
     in property <bool> confirm;
     in property <bool> retry;
+    in property <string> firewall-text;
+    in property <string> firewall-detail;
+    in property <string> firewall-command;
+    in property <string> firewall-action;
+    in property <bool> firewall-busy;
+    callback firewall-clicked;
+    callback copy-text(string);
     callback add-kind-picked(string);
     callback add-confirm;
     callback add-retry;
@@ -619,6 +688,8 @@ export component ConnectionCard inherits Card {
                         usb-action: root.usb-action, usb-pick-action: root.usb-pick-action, picks: root.picks,
                         result-text: root.result-text, paired: root.paired, code: root.code, pair-status: root.pair-status,
                         pair-status-kind: root.pair-status-kind, confirm: root.confirm, retry: root.retry,
+                        firewall-text: root.firewall-text, firewall-detail: root.firewall-detail, firewall-command: root.firewall-command,
+                        firewall-action: root.firewall-action, firewall-busy: root.firewall-busy,
                     };
                     kind-picked(id) => { root.add-kind-picked(id); }
                     back => { root.add-back(); }
@@ -629,6 +700,8 @@ export component ConnectionCard inherits Card {
                     usb-pick-clicked => { root.usb-pick-clicked(); }
                     confirm => { root.add-confirm(); }
                     retry => { root.add-retry(); }
+                    firewall-clicked => { root.firewall-clicked(); }
+                    copy-text(text) => { root.copy-text(text); }
                 }
             }
         }
@@ -921,6 +994,8 @@ export component SourcesTab inherits VerticalLayout {
     callback usb-pick-clicked;
     callback add-confirm;
     callback add-retry;
+    callback firewall-clicked;
+    callback copy-text(string);
 
     spacing: Theme.u(7);
     // The row the edit and remove questions are about
@@ -1026,6 +1101,8 @@ export component SourcesTab inherits VerticalLayout {
                         usb-pick-clicked => { root.usb-pick-clicked(); }
                         confirm => { root.add-confirm(); }
                         retry => { root.add-retry(); }
+                        firewall-clicked => { root.firewall-clicked(); }
+                        copy-text(text) => { root.copy-text(text); }
                     }
                 }
             }
