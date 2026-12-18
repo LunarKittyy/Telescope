@@ -8,7 +8,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlinx.serialization.json.Json
 
-// Out-of-band channel: always reachable (unlike MjpegServer). Routes: /v1/hello, /v1/ping, /v1/session, /v1/unpair
+// Out-of-band channel: always reachable (unlike MjpegServer). Routes: /v1/hello, /v1/ping, /v1/session, /v1/unpair and /v1/pair/*
 class SessionServer(
     private val port: Int,
     private val computers: () -> PairedComputerList,
@@ -28,6 +28,11 @@ class SessionServer(
     // and this is told its name when its token is known.
     private val oldPort: Boolean = false,
     private val onOldPortContact: (String?) -> Unit = {},
+    // Pair requests from computers on the network (PairRequests), and the certificate fingerprint their code covers
+    private val pairing: PairRequests? = null,
+    private val certSha256: () -> String = { "" },
+    // The main screen is in front, so a pairing offer sent over adb would land; only told over USB
+    private val pairable: () -> Boolean = { false },
 ) {
     private var serverSocket: ServerSocket? = null
     private val running = AtomicBoolean(false)
@@ -114,8 +119,27 @@ class SessionServer(
                 // tell "a different phone is plugged in" from "your phone no longer recognizes this computer".
                 Route.Hello -> {
                     val snap = commands.snapshot()
+                    // Whether the app is in front is only told over USB, never to the network
+                    val front = if (isUsbPeer(socket)) pairable() else null
                     HttpWire.sendJson(out, Json.encodeToString(
-                        Hello.serializer(), Hello(PROTOCOL_VERSION, snap.phoneId, snap.phoneName, appVersion, appBuild, presence = 1)))
+                        Hello.serializer(), Hello(PROTOCOL_VERSION, snap.phoneId, snap.phoneName, appVersion, appBuild, presence = 1, pairable = front)))
+                }
+
+                Route.PairRequest, Route.PairReveal, Route.PairWait, Route.PairCancel -> {
+                    val requests = pairing
+                    if (requests == null) {
+                        HttpWire.sendError(out, 404, "Not Found"); return
+                    }
+                    if (!HttpWire.isJsonBody(request)) {
+                        HttpWire.sendError(out, 400, "Bad Request"); return
+                    }
+                    val body = HttpWire.readBody(socket, request) ?: return  // already responded
+                    val params = HttpWire.parseJsonParams(body)
+                    val answer = params?.let { pairAnswer(requests, route, it, socket.inetAddress?.hostAddress) }
+                    if (answer == null) {
+                        HttpWire.sendError(out, 400, "Bad Request"); return
+                    }
+                    HttpWire.sendJson(out, Json.encodeToString(PairAnswer.serializer(), answer))
                 }
 
                 Route.Ping -> {
@@ -189,7 +213,31 @@ class SessionServer(
         HttpWire.sendError(out, 426, "Upgrade Required")
     }
 
-    enum class Route { Hello, Ping, Session, Unpair, NotFound, MethodNotAllowed }
+    // One step of pairing over the network; null for a request that doesn't make sense (a 400)
+    private fun pairAnswer(requests: PairRequests, route: Route, params: Map<String, String>, from: String?): PairAnswer? {
+        val session = params["session"].orEmpty()
+        return when (route) {
+            Route.PairRequest -> {
+                val computer = newComputer(params, from) ?: return null
+                val commit = params["commit"].orEmpty()
+                if (commit.length != 64 || !commit.all { it in '0'..'9' || it in 'a'..'f' }) return null
+                when (val opened = requests.open(computer, commit)) {
+                    is PairRequests.Opened.Ok -> PairAnswer(ok = true, session = opened.session, nonce = opened.nonce)
+                    is PairRequests.Opened.Refused -> PairAnswer(ok = false, error = opened.error, seconds = opened.seconds.takeIf { it > 0 })
+                }
+            }
+            Route.PairReveal -> {
+                val nonce = params["nonce"].orEmpty()
+                if (requests.reveal(session, nonce, certSha256(), commands.snapshot().phoneId)) PairAnswer(ok = true)
+                else PairAnswer(ok = false, error = "failed")
+            }
+            Route.PairWait -> PairAnswer(ok = true, state = requests.await(session, PairRequests.LONGEST_WAIT_MS).wire)
+            Route.PairCancel -> { requests.cancel(session); PairAnswer(ok = true) }
+            else -> null
+        }
+    }
+
+    enum class Route { Hello, Ping, Session, Unpair, PairRequest, PairReveal, PairWait, PairCancel, NotFound, MethodNotAllowed }
 
     companion object {
         const val DEFAULT_PORT = 7480
@@ -225,11 +273,33 @@ class SessionServer(
         // What a Local only phone still answers off USB: the status check, and a computer revoking its own pairing.
         private val REACHABLE_WHEN_LOCAL_ONLY = setOf(Route.Ping, Route.Unpair, Route.NotFound, Route.MethodNotAllowed)
 
+        private const val MAX_FIELD = 64
+        private const val MAX_TOKEN = 128
+        private const val MIN_TOKEN = 16
+        private const val MAX_ADDRESSES = 4
+
+        // The computer a pair request names, or null when a field is missing or out of bounds. The address it came from
+        // goes first: it reaches this phone by construction.
+        internal fun newComputer(params: Map<String, String>, from: String?): PairRequests.NewComputer? {
+            val id = params["computer_id"].orEmpty().trim()
+            val name = params["computer_name"].orEmpty().trim()
+            val token = params["token"].orEmpty()
+            if (id.isEmpty() || id.length > MAX_FIELD || name.length > MAX_FIELD || token.length !in MIN_TOKEN..MAX_TOKEN) return null
+            val listed = params["addresses"].orEmpty().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            if (listed.size > MAX_ADDRESSES || listed.any { !isValidIpv4(it) }) return null
+            val addresses = (listOfNotNull(from?.takeIf { isValidIpv4(it) && !it.startsWith("127.") }) + listed).distinct().take(MAX_ADDRESSES)
+            return PairRequests.NewComputer(id, name, token, addresses)
+        }
+
         fun route(method: String, path: String): Route = when (path) {
             "/v1/hello" -> if (method == "GET") Route.Hello else Route.MethodNotAllowed
             "/v1/ping" -> if (method == "GET") Route.Ping else Route.MethodNotAllowed
             "/v1/session" -> if (method == "POST") Route.Session else Route.MethodNotAllowed
             "/v1/unpair" -> if (method == "POST") Route.Unpair else Route.MethodNotAllowed
+            "/v1/pair/request" -> if (method == "POST") Route.PairRequest else Route.MethodNotAllowed
+            "/v1/pair/reveal" -> if (method == "POST") Route.PairReveal else Route.MethodNotAllowed
+            "/v1/pair/wait" -> if (method == "POST") Route.PairWait else Route.MethodNotAllowed
+            "/v1/pair/cancel" -> if (method == "POST") Route.PairCancel else Route.MethodNotAllowed
             else -> Route.NotFound
         }
     }

@@ -113,6 +113,13 @@
     <!-- %1$s is the computer's name -->
     <string name="paired_with">Paired with %1$s.</string>
     <string name="paired_with_your_computer">Paired with your computer.</string>
+    <!-- A computer on the network asks to pair. %1$s is its name. The code under the message shows on the computer too -->
+    <string name="pair_request_title">Pair with %1$s?</string>
+    <string name="pair_request_message">Accept only if %1$s shows the same code.</string>
+    <string name="pair_request_accept">Accept</string>
+    <string name="pair_request_decline">Decline</string>
+    <!-- What a screen reader says for the code. %1$s is its digits with spaces between them -->
+    <string name="pair_request_code_description">Code %1$s</string>
 
     <!-- Pairing failure dialog -->
     <string name="pairing_failed">Pairing failed</string>
