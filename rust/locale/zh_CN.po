@@ -351,9 +351,6 @@ msgstr ""
 msgid "Android through scrcpy isn't in the source picker and its card is gone too."
 msgstr ""
 
-msgid "Android through scrcpy sends the picture without sound."
-msgstr ""
-
 msgid "Android's tool for talking to a phone over USB"
 msgstr "用于通过 USB 与手机通信的 Android 工具"
 
@@ -6787,6 +6784,9 @@ msgstr "手机应用版本过旧，无法使用“动态”，在更新应用前
 
 msgid "The phone app that streams the camera to this computer"
 msgstr "将相机画面串流到这台电脑的手机应用"
+
+msgid "The phone couldn't start its microphone"
+msgstr ""
 
 msgid "The phone couldn't start the camera. Another app may be using it."
 msgstr ""

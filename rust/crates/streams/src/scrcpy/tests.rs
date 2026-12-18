@@ -336,3 +336,112 @@ fn turning_the_plugin_off_ends_a_camera_listing() {
     until("the listing went on", || !plugin.shared.listing.load(Ordering::SeqCst));
     assert!(!plugin.shared.state().cameras.contains_key("cable1"), "a cancelled listing isn't a phone with no cameras");
 }
+
+/// What the sound only server sends after the dummy byte: the device name, the codec, then blocks of stereo.
+fn sound(codec: &[u8; 4], frames: &[(i16, i16)]) -> Vec<u8> {
+    let mut out = b"Test Phone".to_vec();
+    out.resize(64, 0);
+    out.extend(codec);
+    if !frames.is_empty() {
+        let data: Vec<u8> = frames.iter().flat_map(|(l, r)| [l.to_le_bytes(), r.to_le_bytes()].concat()).collect();
+        out.extend(packet(1000, &data));
+    }
+    out
+}
+
+fn mono(samples: &[i16]) -> Vec<u8> {
+    samples.iter().flat_map(|s| s.to_le_bytes()).collect()
+}
+
+#[test]
+fn the_phones_stereo_sound_comes_out_mono() {
+    let bytes = sound(b"\0raw", &[(100, 300), (-32768, -32768), (32767, 32767), (-5, 5)]);
+    let from = &mut &bytes[..];
+    assert_eq!(protocol::read_sound_greeting(from), Ok(()));
+    assert_eq!(protocol::read_sound(from), Ok(mono(&[200, -32768, 32767, 0])));
+    for end in 0..bytes.len() {
+        let from = &mut &bytes[..end];
+        let read = protocol::read_sound_greeting(from).and_then(|()| protocol::read_sound(from));
+        assert!(read.is_err(), "cut at {end}: {read:?}");
+    }
+    for refused in [[0, 0, 0, 0], [0, 0, 0, 1], *b"opus"] {
+        assert!(protocol::read_sound_greeting(&mut &sound(&refused, &[])[..]).is_err(), "{refused:?}");
+    }
+    for bad in [packet(0, &[1, 2, 3, 4, 5, 6]), packet(1 << 62, &[0; 4]), session(1280, 720)] {
+        assert!(protocol::read_sound(&mut &bad[..]).is_err(), "{bad:?}");
+    }
+}
+
+/// The sound only server behind a forward.
+#[cfg(unix)]
+fn mic_phone(folder: &std::path::Path, codec: &'static [u8; 4]) -> std::thread::JoinHandle<TcpStream> {
+    let folder = folder.to_path_buf();
+    std::thread::spawn(move || {
+        let listener = TcpListener::bind(("127.0.0.1", forwarded(&folder))).unwrap();
+        let (mut socket, _) = listener.accept().unwrap();
+        let frames: &[(i16, i16)] = if codec == b"\0raw" { &[(1000, 2000)] } else { &[] };
+        socket.write_all(&[[0].as_slice(), &sound(codec, frames)].concat()).unwrap();
+        socket
+    })
+}
+
+#[cfg(unix)]
+#[test]
+fn the_microphone_comes_from_a_server_that_sends_only_sound() {
+    let (adb, folder) = fake_adb!("scrcpy-mic", "\
+        'devices -l') printf 'List of devices attached\\ncable1 device model:Test_Phone\\n' ;;\n\
+        *'forward tcp:'*) echo \"$4\" > '{at}/forwarded' ;;\n\
+        *video=false*) exec sleep 30 ;;");
+    let plugin = ScrcpyPlugin::new(adb, folder.clone());
+    let mics = plugin.mics();
+    assert!(mics.open("webcam:usb").is_none() && !mics.has("webcam:usb"));
+    let server = mic_phone(&folder, b"\0raw");
+    let mut mic = mics.open(SCRCPY_SOURCE).unwrap().unwrap_or_else(|e| panic!("{e}"));
+    let _socket = server.join().unwrap();
+    let said = calls(&folder);
+    let start = said.lines().find(|l| l.contains("com.genymobile.scrcpy.Server")).unwrap();
+    for part in ["-s cable1 shell CLASSPATH=/data/local/tmp/telescope-scrcpy-mic.jar", "video=false", "audio=true", "audio_source=mic",
+                 "audio_codec=raw", "control=false", "tunnel_forward=true"] {
+        assert!(start.contains(part), "{part} in {start}");
+    }
+    assert!(!start.contains("video_source") && !start.contains("audio=false"), "{start}");
+    assert!(said.contains("forward --remove tcp:"), "the forward goes once the socket is through it: {said}");
+    assert_eq!(mic.read().unwrap().data, mono(&[1500]));
+    let stopper = mic.stopper().unwrap();
+    let began = Instant::now();
+    let stopping = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        stopper.stop();
+    });
+    assert_eq!(mic.read().unwrap_err(), FeedEnd::Stopped);
+    assert!(began.elapsed() < Duration::from_secs(2), "the blocked read didn't end with the stop");
+    stopping.join().unwrap();
+    drop(mic);
+    assert_eq!(calls(&folder).matches("forward --remove").count(), 1, "removed once: the port may be someone else's by now");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_phone_that_wont_give_its_microphone_says_so() {
+    let (adb, folder) = fake_adb!("scrcpy-mic-refused", "\
+        'devices -l') printf 'List of devices attached\\ncable1 device model:Test_Phone\\n' ;;\n\
+        *'forward tcp:'*) echo \"$4\" > '{at}/forwarded' ;;\n\
+        *video=false*) exec sleep 30 ;;");
+    let mics = ScrcpyPlugin::new(adb, folder.clone()).mics();
+    let server = mic_phone(&folder, &[0, 0, 0, 0]);
+    let refused = mics.open(SCRCPY_SOURCE).unwrap().err();
+    assert_eq!(refused.as_deref(), Some("The phone couldn't start its microphone"));
+    drop(server.join().unwrap());
+}
+
+#[test]
+fn a_running_mic_follows_the_picked_phone_and_waits_for_it() {
+    let mut plugin = ScrcpyPlugin::new(Adb { find: || None, serve: || () }, PathBuf::new());
+    let mics = plugin.mics();
+    assert_eq!(mics.key(SCRCPY_SOURCE), "scrcpy://");
+    plugin.set_config(&json!({"device": "cable1"})).unwrap();
+    assert_eq!(mics.key(SCRCPY_SOURCE), "scrcpy://127.0.0.1/usb/cable1");
+    plugin.set_config(&json!({"device": "10.0.0.2:5555"})).unwrap();
+    assert_eq!(mics.key(SCRCPY_SOURCE), "scrcpy://10.0.0.2:5555");
+    assert_eq!(mics.open(SCRCPY_SOURCE).unwrap().err().as_deref(), Some("adb isn't installed"));
+}

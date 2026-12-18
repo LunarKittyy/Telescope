@@ -351,9 +351,6 @@ msgstr ""
 msgid "Android through scrcpy isn't in the source picker and its card is gone too."
 msgstr ""
 
-msgid "Android through scrcpy sends the picture without sound."
-msgstr ""
-
 msgid "Android's tool for talking to a phone over USB"
 msgstr "USB를 통해 휴대폰과 통신하기 위한 Android 도구"
 
@@ -6787,6 +6784,9 @@ msgstr "휴대폰 앱 버전이 너무 낮아 동적 형식을 지원하지 않�
 
 msgid "The phone app that streams the camera to this computer"
 msgstr "카메라를 이 컴퓨터로 스트리밍하는 휴대폰 앱"
+
+msgid "The phone couldn't start its microphone"
+msgstr ""
 
 msgid "The phone couldn't start the camera. Another app may be using it."
 msgstr ""

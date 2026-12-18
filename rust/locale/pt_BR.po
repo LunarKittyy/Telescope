@@ -351,9 +351,6 @@ msgstr ""
 msgid "Android through scrcpy isn't in the source picker and its card is gone too."
 msgstr ""
 
-msgid "Android through scrcpy sends the picture without sound."
-msgstr ""
-
 msgid "Android's tool for talking to a phone over USB"
 msgstr "A ferramenta do Android para se comunicar com um celular via USB"
 
@@ -6804,6 +6801,9 @@ msgstr "O app do celular é antigo demais para o Dinâmico e usa o Automático a
 
 msgid "The phone app that streams the camera to this computer"
 msgstr "O app do celular que transmite a câmera para este computador"
+
+msgid "The phone couldn't start its microphone"
+msgstr ""
 
 msgid "The phone couldn't start the camera. Another app may be using it."
 msgstr ""

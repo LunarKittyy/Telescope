@@ -35,7 +35,7 @@ A phone added from the list is found again when its address changes. One added b
 
 ## Android through scrcpy
 
-Stream the camera of an Android 12 or newer phone without installing the Telescope app on it. Telescope reaches it over adb and puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone for as long as the stream runs. There is nothing else to install, scrcpy itself included.
+Stream the camera and microphone of an Android 12 or newer phone without installing the Telescope app on it. Telescope reaches it over adb and puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone for as long as the stream runs. There is nothing else to install, scrcpy itself included.
 
 1. Get adb on the computer. On Linux install your distro's Android platform tools. On Windows click **Add a source**, pick **Phone with Telescope** and click **Get adb from Google**
 2. On the phone, turn on **USB debugging** in Developer options
@@ -47,7 +47,7 @@ Stream the camera of an Android 12 or newer phone without installing the Telesco
 - **A phone that's unplugged** or drops off Wi-Fi shows the wait screen and the stream continues once it's back
 - **With the Telescope app on the phone using the camera**, this source waits. Stop it there, or pick the phone itself in the source picker
 - **Which way up:** when a stream starts, Telescope turns the picture to match the way up of the phone. That needs the phone's screen on. With the phone lying flat or the screen off, the picture arrives as the camera sensor captures it (upright for a phone on its side). Turn it on the Transforms card, or press Stop and Start after moving the phone
-- **Picture only.** There is no sound from the phone. Pick another microphone in your call app
+- **The phone's microphone** works as it does with the app. Switch it on from the Microphone card (see [Microphone](output.md#microphone)). The phone only records while that switch is on and you're streaming. **Mic only** isn't available here
 - The Camera card's zoom, exposure, focus and the rest aren't available, neither are photos or the phone's alerts. Effects on the computer work as usual
 - Switching off **Android through scrcpy** in Plugins takes it out of the picker
 

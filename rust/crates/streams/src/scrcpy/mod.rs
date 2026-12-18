@@ -3,6 +3,10 @@
 //! One source in the source picker. Its card says which phone adb sees, which of its cameras, the size and the frame rate,
 //! kept for each phone. The scrcpy server is pushed to the phone at every start and runs only while the stream does.
 //! There are no live camera controls: what's picked applies by starting the camera again.
+//!
+//! The phone's microphone goes to the Microphone plugin through [`ScrcpyPlugin::mics`], from a second server that sends only
+//! sound and runs only while the mic is on. The phone isn't recorded the rest of the time and the mic switches on and off
+//! without restarting the camera.
 
 mod adb;
 mod feed;
@@ -17,6 +21,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::time::Duration;
+use telescope_core::audio::{AudioFeed, SourceAudio};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, Fields};
@@ -256,6 +261,8 @@ struct Shared {
     listing: AtomicBool,
     /// Held while a phone is asked for its cameras.
     asking: Mutex<()>,
+    /// Held while a microphone's server starts, with why the last one didn't ("" after one that did).
+    mic: Mutex<String>,
 }
 
 impl Shared {
@@ -289,8 +296,8 @@ impl Shared {
         Ok(())
     }
 
-    /// The phone to stream from, ready to use, reconnecting a wireless one adb lost.
-    fn ready_phone(&self, open: &OpenStop) -> Result<String, Trouble> {
+    /// The phone to stream from, ready to use. reconnect brings back a wireless one adb lost.
+    fn ready_phone(&self, reconnect: bool, open: &OpenStop) -> Result<String, Trouble> {
         if (self.adb.find)().is_none() {
             return Err(Trouble::NoAdb);
         }
@@ -302,7 +309,7 @@ impl Shared {
         };
         let found = |state: &State| state.devices.iter().find(|d| d.serial == serial).map(|d| d.state.clone());
         let mut status = found(&self.state());
-        if status.as_deref() != Some("device") && protocol::address(&serial) {
+        if reconnect && status.as_deref() != Some("device") && protocol::address(&serial) {
             self.adb.reconnect(&serial, open);
             let devices = self.adb.devices(open).map_err(Trouble::Failed)?;
             self.state().set_devices(devices);
@@ -316,7 +323,7 @@ impl Shared {
     }
 
     fn open(&self, open: &OpenStop) -> Result<feed::ScrcpyFeed, Trouble> {
-        let serial = self.ready_phone(open)?;
+        let serial = self.ready_phone(true, open)?;
         // The camera is left to Telescope's own stream: taking it would have the two fight over it
         if self.adb.telescope_has_camera(&serial, open) {
             return Err(Trouble::TelescopeHasIt);
@@ -347,6 +354,66 @@ impl Shared {
             }
             Trouble::from_server(error)
         })
+    }
+
+    /// The picked phone's microphone, or what to say on the Microphone card.
+    fn listen(&self, open: &OpenStop) -> Result<feed::ScrcpyMic, String> {
+        // One at a time: two would push the same file, which the server deletes as it starts
+        let mut said = self.mic.lock().unwrap_or_else(|e| e.into_inner());
+        // A dropped wireless phone is the camera's to bring back: connecting it from here too would cut the other off
+        let opened = self.ready_phone(false, open).and_then(|serial| {
+            if self.adb.telescope_has_camera(&serial, open) {
+                return Err(Trouble::TelescopeHasIt);
+            }
+            let server = adb::server_file(&self.folder).and_then(|local| self.adb.start_mic(&serial, &local, open));
+            server.and_then(|server| feed::ScrcpyMic::open(server, open)).map_err(Trouble::Failed)
+        });
+        match opened {
+            Ok(mic) => {
+                said.clear();
+                Ok(mic)
+            }
+            // Switched off while it opened: nothing to say
+            Err(trouble) if open.stopped() => Err(trouble.text()),
+            Err(trouble) => {
+                // The worker tries again every few seconds: logged once for each reason
+                let reason = trouble.reason();
+                if *said != reason {
+                    telescope_core::diagnostics::events().add("INFO", &format!("scrcpy: microphone: {reason}"));
+                    *said = reason;
+                }
+                Err(match trouble {
+                    Trouble::Failed(_) => tr("The phone couldn't start its microphone"),
+                    other => other.text(),
+                })
+            }
+        }
+    }
+}
+
+/// The picked phone's microphone, for the Microphone plugin.
+struct Mics(Arc<Shared>);
+
+impl SourceAudio for Mics {
+    fn open(&self, source_id: &str) -> Option<Result<Box<dyn AudioFeed>, String>> {
+        self.open_stoppable(source_id, &OpenStop::default())
+    }
+
+    fn open_stoppable(&self, source_id: &str, stop: &OpenStop) -> Option<Result<Box<dyn AudioFeed>, String>> {
+        self.has(source_id).then(|| self.0.listen(stop).map(|mic| Box::new(mic) as Box<dyn AudioFeed>))
+    }
+
+    fn has(&self, source_id: &str) -> bool {
+        source_id == SCRCPY_SOURCE
+    }
+
+    fn key(&self, _source_id: &str) -> String {
+        // Changes with the phone, which moves a running mic over. A cabled one gets USB's shorter jitter buffer
+        match self.0.state().serial() {
+            Some(serial) if protocol::wireless(&serial) => format!("scrcpy://{serial}"),
+            Some(serial) => format!("scrcpy://127.0.0.1/usb/{serial}"),
+            None => "scrcpy://".into(),
+        }
     }
 }
 
@@ -426,8 +493,13 @@ pub struct ScrcpyPlugin {
 impl ScrcpyPlugin {
     /// folder is where the server file is written for adb to push.
     pub fn new(adb: Adb, folder: PathBuf) -> ScrcpyPlugin {
-        let shared = Shared { adb, folder, state: Mutex::default(), poster: Mutex::default(), scanning: AtomicBool::default(), listing: AtomicBool::default(), asking: Mutex::default() };
+        let shared = Shared { adb, folder, state: Mutex::default(), poster: Mutex::default(), scanning: AtomicBool::default(), listing: AtomicBool::default(), asking: Mutex::default(), mic: Mutex::default() };
         ScrcpyPlugin { shared: Arc::new(shared), picked_here: false, stopped: false, background: OpenStop::default() }
+    }
+
+    /// The phone's mic, for the Microphone plugin.
+    pub fn mics(&self) -> Arc<dyn SourceAudio> {
+        Arc::new(Mics(self.shared.clone()))
     }
 
     /// Lists adb's phones on a thread of its own.
