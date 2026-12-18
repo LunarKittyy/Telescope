@@ -5,7 +5,8 @@
 //!   stress-loads cpu  --seconds 30 [--threads 6] [--duty 100]                                      t_ns slices worst_us
 //!   stress-loads read --seconds 30 --device /dev/video11 [--tee FIFO]                              t_ns hash
 
-use std::io::Write;
+use std::io::{Read, Write};
+use std::os::fd::AsRawFd;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -299,6 +300,10 @@ fn cpu(args: &[String], until: Instant) -> Result<(), String> {
     Ok(())
 }
 
+// The request number and the layout below are 64-bit Linux's
+#[cfg(not(target_pointer_width = "64"))]
+compile_error!("the stress loads read V4L2 as 64-bit Linux lays it out");
+
 const CAPTURE: u32 = 1;
 const VIDIOC_G_FMT: libc::c_ulong = 0xC0D0_5604;
 // Where sizeimage sits in struct v4l2_format
@@ -326,16 +331,11 @@ fn tee(path: String, slot: Arc<(std::sync::Mutex<Option<Vec<u8>>>, std::sync::Co
 // gives capture to one reader at a time, so with --tee this one stands in front of the OBS-like load and passes the frames on
 fn read(args: &[String], until: Instant) -> Result<(), String> {
     let device = value(args, "--device").ok_or("--device is needed")?;
-    let path = std::ffi::CString::new(device.clone()).map_err(|e| e.to_string())?;
-    // SAFETY: path is a valid C string
-    let fd = unsafe { libc::open(path.as_ptr(), libc::O_RDONLY) };
-    if fd < 0 {
-        return Err(format!("{device}: {}", std::io::Error::last_os_error()));
-    }
+    let mut file = std::fs::File::open(&device).map_err(|e| format!("{device}: {e}"))?;
     let mut format = [0u8; 208];
     format[..4].copy_from_slice(&CAPTURE.to_ne_bytes());
     // SAFETY: format is the 208 bytes of a struct v4l2_format
-    while unsafe { libc::ioctl(fd, VIDIOC_G_FMT as _, format.as_mut_ptr()) } != 0 {
+    while unsafe { libc::ioctl(file.as_raw_fd(), VIDIOC_G_FMT as _, format.as_mut_ptr()) } != 0 {
         if Instant::now() >= until {
             return Err(format!("{device} never offered frames"));
         }
@@ -351,23 +351,25 @@ fn read(args: &[String], until: Instant) -> Result<(), String> {
     let out = std::io::stdout();
     let mut out = out.lock();
     while Instant::now() < until {
-        // SAFETY: frame has size writable bytes
-        let got = unsafe { libc::read(fd, frame.as_mut_ptr().cast(), size) };
+        let got = file.read(&mut frame);
         let stamp = now_ns();
-        if got <= 0 {
-            eprintln!("read: {got} {}", std::io::Error::last_os_error());
-            std::thread::sleep(Duration::from_millis(100));
-            continue;
-        }
+        let got = match got {
+            Ok(got) if got > 0 => got,
+            failed => {
+                eprintln!("read: {failed:?}");
+                std::thread::sleep(Duration::from_millis(100));
+                continue;
+            }
+        };
         // Every 127th byte tells two frames of a noisy picture apart for a tiny part of a whole-frame hash
         let mut hash = 0xcbf2_9ce4_8422_2325u64;
-        for byte in frame[..got as usize].iter().step_by(127) {
+        for byte in frame[..got].iter().step_by(127) {
             hash = (hash ^ *byte as u64).wrapping_mul(0x100_0000_01b3);
         }
         writeln!(out, "{stamp} {hash:x}").map_err(|e| e.to_string())?;
         out.flush().map_err(|e| e.to_string())?;
         if teeing.is_some() {
-            *slot.0.lock().unwrap() = Some(frame[..got as usize].to_vec());
+            *slot.0.lock().unwrap() = Some(frame[..got].to_vec());
             slot.1.notify_one();
         }
     }

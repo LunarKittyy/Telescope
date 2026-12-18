@@ -15,7 +15,7 @@ ring.workspace = true
 str0m.workspace = true
 base64.workspace = true
 mdns-sd.workspace = true
-socket2.workspace = true
+socket2 = { workspace = true, features = ["all"] }
 polling.workspace = true
 if-addrs.workspace = true
 zip.workspace = true

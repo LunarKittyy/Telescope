@@ -297,13 +297,8 @@ fn a_body_that_stalls_or_is_garbled_is_a_failed_send() {
 /// Makes closing the connection send a reset rather than an ordinary end.
 #[cfg(target_os = "linux")]
 fn reset_on_close(conn: &mut TcpStream) {
-    use std::os::fd::AsRawFd;
-    unsafe extern "C" {
-        fn setsockopt(fd: i32, level: i32, name: i32, value: *const std::ffi::c_void, len: u32) -> i32;
-    }
     std::thread::sleep(Duration::from_millis(100));
-    let linger = [1i32, 0];
-    assert_eq!(unsafe { setsockopt(conn.as_raw_fd(), 1, 13, linger.as_ptr().cast(), 8) }, 0);
+    socket2::SockRef::from(&*conn).set_linger(Some(Duration::ZERO)).unwrap();
 }
 
 fn eof(_conn: &mut TcpStream) {}

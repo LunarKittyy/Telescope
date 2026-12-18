@@ -105,6 +105,7 @@ pub(crate) fn on_wayland(window: &slint::Window) -> bool {
 pub(crate) fn button_down(_window: &slint::Window) -> Option<bool> {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
     // Both, since these are the physical buttons and the system can have them swapped
+    // SAFETY: takes a key code and answers a number
     let down = |key: i32| unsafe { GetAsyncKeyState(key) } < 0;
     Some(down(VK_LBUTTON.0 as i32) || down(VK_RBUTTON.0 as i32))
 }
@@ -123,7 +124,7 @@ pub(crate) fn button_down(window: &slint::Window) -> Option<bool> {
         XLIB.with(|x| {
             let x = x.as_ref()?;
             let (mut root, mut child, mut root_x, mut root_y, mut win_x, mut win_y, mut mask) = (0, 0, 0, 0, 0, 0, 0);
-            // The display and window are the ones winit is using on this thread
+            // SAFETY: the display and window are winit's, alive while `window` is borrowed, and every out-pointer is a local of its type
             let same_screen = unsafe { (x.XQueryPointer)(display, handle.window, &mut root, &mut child, &mut root_x, &mut root_y, &mut win_x, &mut win_y, &mut mask) };
             (same_screen != 0).then_some(mask & (xlib::Button1Mask | xlib::Button2Mask | xlib::Button3Mask) != 0)
         })

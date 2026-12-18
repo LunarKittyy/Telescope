@@ -5887,6 +5887,7 @@ dependencies = [
  "serde_json",
  "slint",
  "slint-interpreter",
+ "socket2",
  "telescope-core",
  "telescope-media",
  "telescope-ui-kit",

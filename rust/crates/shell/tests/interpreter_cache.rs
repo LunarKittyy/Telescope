@@ -1,5 +1,5 @@
 // Checks the patched Slint interpreter's shared expressions and item tables: edits through the internal API, and a property read while a thread ends.
-use i_slint_compiler::llr::{Expression, MutExpression};
+use i_slint_compiler::llr::Expression;
 use slint_interpreter::{Compiler, ComponentDefinition, ComponentInstance, SharedString, Value};
 use std::cell::RefCell;
 
@@ -66,19 +66,12 @@ export component W inherits Window {
     );
     let definition = result.component("W").unwrap();
     let instance = definition.create().unwrap();
-    let unit = result.compilation_unit(i_slint_core::InternalToken).unwrap();
-    let code: *const MutExpression = unit
-        .sub_components
-        .iter()
-        .flat_map(|sub| sub.functions.iter())
-        .find(|f| f.name == "answer")
-        .map(|f| &f.code)
-        .unwrap();
-    // The callback has to be 'static; `result` outlives the call below and owns the unit.
-    let code = code as usize;
+    // The callback has to be 'static, so it has a clone of its own, which shares the compiled unit
+    let shared = result.clone();
     instance
         .set_callback("replace", move |_| {
-            let code = unsafe { &*(code as *const MutExpression) };
+            let unit = shared.compilation_unit(i_slint_core::InternalToken).unwrap();
+            let code = unit.sub_components.iter().flat_map(|sub| sub.functions.iter()).find(|f| f.name == "answer").map(|f| &f.code).unwrap();
             *code.borrow_mut() = Expression::NumberLiteral(2.0);
             Value::Void
         })
