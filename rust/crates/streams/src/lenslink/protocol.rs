@@ -66,7 +66,8 @@ impl Header {
 
 pub(super) enum Message {
     Hello { standby: bool },
-    Config,
+    /// `usable` is whether the picture is H.264 in standard colour, which is all this source shows.
+    Config { usable: bool },
     Video { data: Vec<u8>, keyframe: bool, arrived_ns: u64 },
     State(Value),
     Skipped,
@@ -158,19 +159,53 @@ fn config(value: &Value) -> Result<Message, String> {
     if !camera(value) {
         return Err("expected a camera VIDEO_CONFIG".into());
     }
-    if value["codec"].as_str() != Some("h264") || value.get("color").is_some_and(|color| color.as_str() != Some("sdr")) {
-        return Err(UNSUPPORTED.into());
-    }
     let width = value["width"].as_u64().unwrap_or(0);
     let height = value["height"].as_u64().unwrap_or(0);
-    if !valid_dimensions(width, height) {
+    let usable = value["codec"].as_str() == Some("h264") && value.get("color").is_none_or(|color| color.as_str() == Some("sdr"));
+    if usable && !valid_dimensions(width, height) {
         return Err(format!("invalid VIDEO_CONFIG dimensions {width}x{height}"));
     }
-    Ok(Message::Config)
+    Ok(Message::Config { usable })
 }
 
 /// The open error for a codec or colour mode that isn't H.264 SDR.
 pub(super) const UNSUPPORTED: &str = "expected an H.264 SDR camera VIDEO_CONFIG";
+
+const CONTROL: u8 = 7;
+
+/// What to ask a phone for, given its STATE, to get H.264 in standard colour. None when it already sends that or can't.
+/// Colour goes in only when the phone lists colours, and a phone in HLG or Log lists only HEVC until it is back in standard colour.
+pub(super) fn format_request(state: &Value) -> Option<Value> {
+    let lists = |key: &str, name: &str| state.get(key).and_then(Value::as_array).map(|list| list.iter().any(|item| item.as_str() == Some(name)));
+    let wide_colour = state["hdr"].as_bool() == Some(true) || state["color"].as_str() == Some("log");
+    let sdr = lists("colors", "sdr") == Some(true);
+    if state["codec"].as_str() == Some("h264") && !wide_colour {
+        return None;
+    }
+    if lists("codecs", "h264") != Some(true) && !(wide_colour && sdr) {
+        return None;
+    }
+    let mut command = telescope_core::json!({ "cmd": "set_format", "codec": "h264" });
+    if sdr {
+        command["color"] = "sdr".into();
+    }
+    Some(command)
+}
+
+/// One CONTROL packet carrying a JSON command.
+pub(super) fn control_packet(command: &Value) -> Vec<u8> {
+    let payload = command.to_string().into_bytes();
+    let mut bytes = b"OBSC".to_vec();
+    bytes.extend_from_slice(&[1, CONTROL, 0, 0]);
+    bytes.extend_from_slice(&telescope_core::time::monotonic_ns().to_be_bytes());
+    bytes.extend_from_slice(&u32::try_from(payload.len()).unwrap_or(0).to_be_bytes());
+    bytes.extend_from_slice(&payload);
+    bytes
+}
+
+pub(super) fn send(socket: &mut TcpReader, command: &Value) -> Result<(), String> {
+    socket.write_all(&control_packet(command), Instant::now() + PACKET_TIME).map_err(|error| format!("sending a command failed: {error}"))
+}
 
 pub(super) fn valid_dimensions(width: u64, height: u64) -> bool {
     (1..=4096).contains(&width) && (1..=4096).contains(&height) && width * height <= 4096 * 2304

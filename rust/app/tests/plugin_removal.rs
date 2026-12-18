@@ -703,7 +703,7 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
     listener.set_nonblocking(true).unwrap();
     let dir = telescope_core::testing::scratch_dir("lenslink-removal");
     let w = build(&dir, None);
-    let plugin = telescope_streams::lenslink::LensLinkPlugin::new(listener.local_addr().unwrap());
+    let plugin = telescope_streams::lenslink::LensLinkPlugin::new(telescope_streams::lenslink::Target::Address(listener.local_addr().unwrap()));
     assert!(!w.streams.plugin_sources.borrow().contains_key("lenslink:camera"));
     w.state.borrow_mut().register(Box::new(plugin)).unwrap();
     w.process();

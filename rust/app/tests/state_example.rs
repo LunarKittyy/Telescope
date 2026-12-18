@@ -150,6 +150,10 @@ fn every_state_field_the_desktop_asks_for_is_one_the_phone_sends() {
         if file.ends_with("effects/src/on_air.rs") {
             continue;
         }
+        // Other camera apps' own states, which have their own protocols
+        if file.starts_with(root().join("rust/crates/streams")) {
+            continue;
+        }
         let text = std::fs::read_to_string(&file).unwrap();
         for name in asked(&text) {
             total += 1;
