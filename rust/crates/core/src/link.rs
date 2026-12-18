@@ -378,6 +378,8 @@ pub trait PhoneControl: Send + Sync {
     fn send(&self, body: &Value);
     /// The phone's /v1/state, or None when it didn't answer with one; sends again any setting it doesn't show.
     fn get_state(&self) -> Option<Value>;
+    /// The number of the last `camera` control queued (`switch` on the wire and in the frames' lens marks).
+    fn switch_number(&self) -> Option<u32> { None }
     /// The same stream on a new route: its stream base ("https://host:port/v1").
     fn retarget(&self, stream_base: &str);
     /// Sends the phone every setting again, for a stream that came back.

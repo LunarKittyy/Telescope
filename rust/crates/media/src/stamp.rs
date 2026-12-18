@@ -2,7 +2,7 @@
 //! the packet's pts so a decoder that holds pictures back, or reorders them, still hands each one its own time. A newer phone puts the
 //! crop its camera reported for the picture and the lens that took it next to it, which go with the same pts (CropTags).
 
-use std::sync::Arc;
+use telescope_core::frame::PhoneLens;
 use telescope_core::view::PhoneZoom;
 
 /// "TELESCOPE-TIME11", which says an SEI is a capture time.
@@ -61,7 +61,7 @@ pub fn find(unit: &[u8]) -> Option<Stamp> {
 #[derive(Clone, Default, Debug, PartialEq)]
 pub struct Tag {
     pub crop: Option<PhoneZoom>,
-    pub lens: Option<Arc<str>>,
+    pub lens: Option<PhoneLens>,
 }
 
 /// The capture time and the tag in an access unit, empty where it has none. With several, the last one counts.
@@ -111,12 +111,23 @@ fn in_sei(rbsp: &[u8]) -> (Option<Stamp>, Tag) {
         if kind == USER_DATA_UNREGISTERED && size >= CROP_PAYLOAD && &payload[..16] == CROP_UUID {
             tag.crop = crop_of(&payload[16..CROP_PAYLOAD]);
         }
-        if kind == USER_DATA_UNREGISTERED && (17..=16 + LENS_BYTES).contains(&size) && &payload[..16] == LENS_UUID {
-            tag.lens = std::str::from_utf8(&payload[16..]).ok().map(Arc::from);
+        if kind == USER_DATA_UNREGISTERED && size > 16 && &payload[..16] == LENS_UUID {
+            tag.lens = lens_of(&payload[16..]);
         }
         at = start + size;
     }
     (stamp, tag)
+}
+
+/// The lens mark: the id, then a NUL and the switch number. None for an id longer than a phone writes, before anything is kept of it.
+fn lens_of(bytes: &[u8]) -> Option<PhoneLens> {
+    let end = bytes.iter().position(|&b| b == 0);
+    let id = &bytes[..end.unwrap_or(bytes.len())];
+    if id.is_empty() || id.len() > LENS_BYTES {
+        return None;
+    }
+    let switch = end.and_then(|end| bytes[end + 1..].try_into().ok()).map(u32::from_be_bytes);
+    Some(PhoneLens { id: std::str::from_utf8(id).ok()?.into(), switch })
 }
 
 /// The crop's four floats, None for values no phone sends (a ratio or crop under 1, a centre off the picture).
@@ -220,12 +231,12 @@ mod tests {
         // The phone's bytes: one SEI, the lens its third message
         let mut unit = sei_with_crop(1, 5, crop);
         unit.pop();
-        unit.extend([5, 17]);
+        unit.extend([5, 22]);
         unit.extend(LENS_UUID);
-        unit.extend(*b"2\x80");
+        unit.extend(*b"2\0\x01\x02\x03\x04\x80");
         unit.extend(VIDEO);
         let (stamp, tag) = read(&unit);
-        assert_eq!((stamp.map(|s| s.ns), tag.crop, tag.lens.as_deref()), (Some(5), Some(crop), Some("2")));
+        assert_eq!((stamp.map(|s| s.ns), tag.crop, tag.lens.as_ref().map(|l| (&*l.id, l.switch))), (Some(5), Some(crop), Some(("2", Some(0x01020304)))));
         assert_eq!(read(&[&sei_with_crop(1, 5, crop)[..], VIDEO].concat()).1.lens, None, "an older phone");
         let mut tags = CropTags::default();
         tags.note(Some(1), tag.clone());
@@ -242,7 +253,7 @@ mod tests {
             unit.extend(std::iter::repeat_n(b'7', len));
             unit.push(0x80);
             unit.extend(VIDEO);
-            read(&unit).1.lens.map(|l| l.len())
+            read(&unit).1.lens.map(|l| l.id.len())
         };
         assert_eq!((lens(64), lens(65)), (Some(64), None));
     }

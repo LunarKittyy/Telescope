@@ -42,7 +42,7 @@ object H264Stream {
     private val TIME_UUID = "TELESCOPE-TIME11".toByteArray(Charsets.US_ASCII)
     // "TELESCOPE-CROP11": the one that marks the crop the camera reported for the picture, a second message in the same SEI
     private val CROP_UUID = "TELESCOPE-CROP11".toByteArray(Charsets.US_ASCII)
-    // "TELESCOPE-LENS11": the id of the lens that took the picture, a third message in the same SEI
+    // "TELESCOPE-LENS11": the id of the lens that took the picture and the computer's switch it came from, a third message in the same SEI
     private val LENS_UUID = "TELESCOPE-LENS11".toByteArray(Charsets.US_ASCII)
     // Far past any camera id, and short enough for the message's one size byte
     private const val LENS_BYTES = 64
@@ -51,9 +51,10 @@ object H264Stream {
      * An SEI NAL unit carrying the frame's capture time, to go in front of its packet. [realtime] says which clock
      * [timeNs] is on: true = elapsed realtime (clock byte 0), false = System.nanoTime (1); null sends none. [share] is the
      * crop the camera reported for the frame as the `zoom` control's ratio, crop, x and y; a computer finds the frame by its time, so it goes only with one,
-     * as does [lens], the id `/v1/state` lists the lens that took it under.
+     * as does [lens], the id `/v1/state` lists the lens that took it under, with [switch] after it: the number of the computer's last
+     * `camera` control the camera had carried out, 0 before any.
      */
-    fun captureTimeSei(realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null): ByteArray {
+    fun captureTimeSei(realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null, switch: Long = 0): ByteArray {
         if (realtime == null) return ByteArray(0)
         val rbsp = java.io.ByteArrayOutputStream()
         // Payload type 5 (user data unregistered), size 25: the UUID, the clock byte and the time
@@ -66,7 +67,10 @@ object H264Stream {
         }
         val id = lens?.toByteArray(Charsets.UTF_8)
         if (id != null && id.size in 1..LENS_BYTES) {
-            rbsp.write(5); rbsp.write(16 + id.size); rbsp.write(LENS_UUID); rbsp.write(id)
+            rbsp.write(5); rbsp.write(16 + id.size + 5); rbsp.write(LENS_UUID); rbsp.write(id)
+            // A NUL ends the id, then the switch number as 4 bytes
+            rbsp.write(0)
+            for (i in 0 until 4) rbsp.write((switch ushr (24 - 8 * i)).toInt())
         }
         rbsp.write(0x80)
         // Emulation prevention: an 03 goes in after each 00 00 that a 00..03 follows, so nothing in it looks like a start code
@@ -82,8 +86,8 @@ object H264Stream {
     }
 
     // Read the codec bytes straight into the packet, between its capture time and delimiter
-    fun packet(codec: ByteBuffer, realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null): ByteArray {
-        val sei = captureTimeSei(realtime, timeNs, share, lens)
+    fun packet(codec: ByteBuffer, realtime: Boolean?, timeNs: Long, share: FloatArray? = null, lens: String? = null, switch: Long = 0): ByteArray {
+        val sei = captureTimeSei(realtime, timeNs, share, lens, switch)
         val size = codec.remaining()
         val packet = ByteArray(sei.size + size + AUD.size)
         sei.copyInto(packet)
@@ -206,8 +210,8 @@ class H264ClientQueue(
     }
 }
 
-/** What a frame is tagged with: the crop its camera reported and that camera's lens id. */
-class FrameTag(val share: FloatArray, val lens: String?)
+/** What a frame is tagged with: the crop its camera reported, that camera's lens id and the computer's switch it came from. */
+class FrameTag(val share: FloatArray, val lens: String?, val switch: Long = 0)
 
 /**
  * The crop the camera reported for each recent frame and its lens, by its sensor time in microseconds, for the encoder to tag
@@ -225,8 +229,8 @@ class CropLog(private val capacity: Int = 64) {
     // Frames in a row found on a clock other than the likeliest
     private var elsewhere = 0
 
-    fun put(timeUs: Long, share: FloatArray, lens: String? = null) = lock.withLock {
-        shares[timeUs] = FrameTag(share, lens)
+    fun put(timeUs: Long, share: FloatArray, lens: String? = null, switch: Long = 0) = lock.withLock {
+        shares[timeUs] = FrameTag(share, lens, switch)
         while (shares.size > capacity) shares.pollFirstEntry()
         arrived.signalAll()
     }

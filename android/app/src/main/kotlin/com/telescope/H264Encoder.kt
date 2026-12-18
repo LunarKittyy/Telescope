@@ -239,7 +239,7 @@ class H264Encoder(
         else {
             val clock = PhoneStats.stampClock(info.presentationTimeUs, System.nanoTime(), SystemClock.elapsedRealtimeNanos(), PhoneStats.shared.realtimeStamps)
             val tag = tagFor(info.presentationTimeUs, CROP_WAIT_MS)
-            H264Stream.packet(buf, clock, info.presentationTimeUs * 1000, tag?.share, tag?.lens)
+            H264Stream.packet(buf, clock, info.presentationTimeUs * 1000, tag?.share, tag?.lens, tag?.switch ?: 0)
         }
     }
 

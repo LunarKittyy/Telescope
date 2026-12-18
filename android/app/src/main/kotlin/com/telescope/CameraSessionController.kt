@@ -981,6 +981,11 @@ class CameraSessionController(
     // Only the newest of a burst of lens or size changes runs: each one is a full close and reopen of the camera.
     @Volatile private var wantedLens: CameraEntry? = null
     @Volatile private var wantedSize: Pair<Int, Int>? = null
+    // The number of the computer's last camera control the camera has carried out, for the frames' tags
+    @Volatile private var openSwitch = 0L
+
+    // Queued behind the switch that control asked for, so no frame from before it gets its number
+    fun noteSwitch(number: Long) = post { openSwitch = number }
 
     fun switchTo(entry: CameraEntry) {
         // Asked again for the lens it's on or going to (the computer resends when a bad link lost the reply): no reopen
@@ -1972,7 +1977,7 @@ class CameraSessionController(
             val cam = currentCamera
             val area = cam?.activeArray
             val taken = result.get(CaptureResult.SENSOR_TIMESTAMP)
-            if (cam != null && area != null && taken != null) CropLog.shared.put(taken / 1000, reportedShare(result, cam, area), cam.id)
+            if (cam != null && area != null && taken != null) CropLog.shared.put(taken / 1000, reportedShare(result, cam, area), cam.id, openSwitch)
             result.get(CaptureResult.SENSOR_FRAME_DURATION)?.let { ns ->
                 synchronized(frameDurations) {
                     frameDurations.addLast(ns)

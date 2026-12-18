@@ -59,8 +59,8 @@ pub enum Report {
     /// A poll's answer (host.request_phone_state).
     Polled { source_id: String, session_id: u64, state: Value },
     ControlRefused { source_id: String, session_id: u64, action: String, error: String },
-    /// The phone answered a switch to this lens.
-    LensSwitched { source_id: String, session_id: u64, lens: String },
+    /// The phone answered the lens switch with this number.
+    LensSwitched { source_id: String, session_id: u64, number: u32 },
     RecoveryProbed { source_id: String, session_id: u64, generation: u64, resolution: Resolution },
     VersionChecked { source_id: String, session_id: u64, phone: PairedPhone, version: String },
     /// recovery moved the stream to a new route: its session there.
@@ -381,6 +381,9 @@ impl Client for PhoneClient {
         if let Some(c) = &self.0 {
             c.send(body);
         }
+    }
+    fn switch_number(&self) -> Option<u32> {
+        self.0.as_ref().and_then(|c| c.switch_number())
     }
     fn note_state(&self, state: &mut Value) {
         if let Some(c) = &self.0 {
@@ -1043,8 +1046,8 @@ impl SourceKind for PhoneKind {
                 if let (Some(action), Some(error)) = (refusal["action"].as_str(), refusal["error"].as_str()) {
                     post(Report::ControlRefused { source_id, session_id, action: action.into(), error: error.into() });
                 }
-            } else if let Some(lens) = state.get(telescope_core::control_groups::SWITCHED).and_then(Value::as_str) {
-                post(Report::LensSwitched { source_id, session_id, lens: lens.into() });
+            } else if let Some(number) = state.get(telescope_core::control_groups::SWITCHED).and_then(Value::as_u64) {
+                post(Report::LensSwitched { source_id, session_id, number: number as u32 });
             } else {
                 post(Report::Polled { source_id, session_id, state });
             }

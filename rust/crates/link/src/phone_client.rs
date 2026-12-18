@@ -224,6 +224,8 @@ struct State {
     /// action: (place in the queue, params), the latest of each.
     pending: HashMap<Option<String>, (u64, Value)>,
     seq: u64,
+    /// The number of the last `camera` control queued, which the phone's frames carry once it has carried it out.
+    switch: Option<u32>,
     /// The last of each setting sent, in the order they were last sent.
     settings: Vec<(String, Value)>,
     /// action: params sent again because the phone's state didn't show them, once each.
@@ -538,7 +540,11 @@ impl ControlClient {
         if lens || action.as_deref() == Some("zoom") {
             let id = params.get("id").and_then(Value::as_str).filter(|_| lens);
             let switches = st.order.sent(seq, id);
+            // Starts where the clock says, so a number left on the phone by an earlier run isn't taken for this one's
+            let number = lens.then(|| st.switch.map_or_else(|| (telescope_core::time::monotonic_ns() >> 20) as u32 | 1, |n| n.wrapping_add(1)));
+            st.switch = number.or(st.switch);
             if let Some(map) = params.as_object_mut().filter(|_| lens) {
+                map.insert("switch".into(), number.unwrap_or_default().to_string().into());
                 // The phone starts a new lens unzoomed
                 map.insert("reset_zoom".into(), "1".into());
             }
@@ -571,6 +577,11 @@ impl ControlClient {
             st.queue.push_back(Item::Latest(action, seq));
         }
         self.inner.queued.notify_one();
+    }
+
+    /// The number of the last `camera` control queued.
+    pub fn switch_number(&self) -> Option<u32> {
+        self.inner.state.lock().unwrap().switch
     }
 
     /// The phone's /v1/state, or None; sends again a setting the state doesn't show. A read that ends after a later one did is stale (its
@@ -776,8 +787,9 @@ impl ControlClient {
             wait = (wait * 2).min(retry.max_wait);
         }
         let watcher = self.inner.watcher.lock().unwrap().clone();
-        if let (Some("camera"), Some(watcher)) = (action.as_deref(), watcher.filter(|_| !self.closed())) {
-            watcher(serde_json::json!({SWITCHED: params.get("id")}));
+        let switch = get(params, "switch").and_then(Value::as_str).and_then(|n| n.parse::<u32>().ok());
+        if let (Some(switch), Some(watcher)) = (switch, watcher.filter(|_| !self.closed())) {
+            watcher(serde_json::json!({SWITCHED: switch}));
         }
         let refusal = self.inner.refusal.lock().unwrap().take();
         if let Some(number) = number {
@@ -849,6 +861,10 @@ impl PhoneControl for ControlClient {
         ControlClient::get_state(self)
     }
 
+    fn switch_number(&self) -> Option<u32> {
+        ControlClient::switch_number(self)
+    }
+
     fn retarget(&self, stream_base: &str) {
         *self.inner.base.lock().unwrap() = stream_base.to_string();
     }
@@ -891,6 +907,7 @@ mod tests {
         if let Some(map) = body.as_object_mut() {
             map.remove("seq");
             map.remove("session");
+            map.remove("switch");
         }
         body
     }
@@ -912,9 +929,20 @@ mod tests {
         let heard: Arc<Mutex<Vec<Value>>> = Arc::default();
         let record = heard.clone();
         *client.inner.watcher.lock().unwrap() = Some(Arc::new(move |v| record.lock().unwrap().push(v)));
-        client.deliver(&json!({"action": "camera", "id": "2"}));
+        client.deliver(&json!({"action": "camera", "id": "2", "switch": "7"}));
         client.deliver(&json!({"action": "torch", "value": 1}));
-        assert_eq!(*heard.lock().unwrap(), [json!({"switched": "2"})], "once, after the try that got there");
+        assert_eq!(*heard.lock().unwrap(), [json!({"switched": 7})], "once, after the try that got there");
+    }
+
+    #[test]
+    fn each_queued_lens_switch_has_the_next_number() {
+        let (client, _) = scripted(Vec::new(), quick());
+        assert_eq!(client.switch_number(), None);
+        client.send(&json!({"action": "camera", "id": "2"}));
+        let first = client.switch_number().unwrap();
+        client.send(&json!({"action": "camera", "id": "0"}));
+        client.send(&json!({"action": "torch", "value": 1}));
+        assert_eq!(client.switch_number(), Some(first.wrapping_add(1)));
     }
 
     /// A phone recording each control; reply gates its answers.

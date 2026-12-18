@@ -29,6 +29,19 @@ impl PixelFormat {
     }
 }
 
+/// A frame's lens mark: the id the phone lists the lens under, and the number of the computer's `camera` control it had carried out.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PhoneLens {
+    pub id: Arc<str>,
+    pub switch: Option<u32>,
+}
+
+impl From<&str> for PhoneLens {
+    fn from(id: &str) -> PhoneLens {
+        PhoneLens { id: id.into(), switch: None }
+    }
+}
+
 /// One picture. Cloning shares the pixels; a step that changes them gets its own copy (data_mut), so readers never see a half-changed frame.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
@@ -46,8 +59,8 @@ pub struct Frame {
     pub capture_ns: Option<u64>,
     /// The share of its view the phone's camera says this picture shows (the crop tag in the stream), for a phone that says so; None otherwise. Copies made before the view's crop keep it.
     pub phone_share: Option<crate::view::PhoneZoom>,
-    /// The id of the phone lens that took this picture, for a phone that names it in the stream; the view's gate reads it.
-    pub phone_lens: Option<Arc<str>>,
+    /// The phone lens that took this picture, for a phone that names it in the stream; the view's gate reads it.
+    pub phone_lens: Option<PhoneLens>,
     /// The view in full source coordinates, for remapping a held person mask; None is the unchanged source.
     pub geometry: Option<Box<crate::view::Geometry>>,
     /// Source field of view and any geometry that cannot be remapped in camera coordinates.

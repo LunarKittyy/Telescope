@@ -108,7 +108,7 @@ JSON body `{"action": "<action>", ...params}`.
 
 | `action` | extra params | effect |
 |---|---|---|
-| `camera` | `id=<id> reset_zoom=1 session=<id> seq=<n>` | Switch camera (group `lens`). `reset_zoom=1` (the desktop sends it) starts the new lens unzoomed (group `zoom`), so no frame of it gets the last lens's crop. Unsupported manual settings or Camera2 auto-hold locks (`ae_lock`, `awb_lock`, `af_lock`) drop on a lens without them and bump their group revision |
+| `camera` | `id=<id> reset_zoom=1 switch=<n> session=<id> seq=<n>` | Switch camera (group `lens`). `reset_zoom=1` (the desktop sends it) starts the new lens unzoomed (group `zoom`), so no frame of it gets the last lens's crop. Unsupported manual settings or Camera2 auto-hold locks (`ae_lock`, `awb_lock`, `af_lock`) drop on a lens without them and bump their group revision. `switch` numbers the desktop's lens picks. The reply echoes it and the lens mark on later frames carries it |
 | `resolution` | `width=<int> height=<int>` | Set the capture resolution to one of the lens's reported supported sizes |
 | `auto` | - | Restore auto exposure and clear `ae_lock` (group `exposure`) |
 | `exposure` | `iso=<int> shutter=<long ns>` | Set manual ISO and shutter in one step, each fitted to the lens's range (0 or less is refused; group `exposure`) |
@@ -286,14 +286,16 @@ A third message names the lens that took the frame, again only with a capture ti
 
 ```
 05            payload type 5, user_data_unregistered
-nn            payload size, 16 + the id's length (1 to 64 bytes)
+nn            payload size, 16 + the id's length (1 to 64 bytes) + 5
 54 45 4C 45 53 43 4F 50 45 2D 4C 45 4E 53 31 31   "TELESCOPE-LENS11"
 ..            the lens's id in UTF-8, as `/v1/state` lists it in `cameras`
+00            ends the id
+ss x 4        big-endian `switch` of the last `camera` control the camera has carried out, 0 before any
 ```
 
-While a preset switches lenses, the computer holds the earlier framing on the old lens. Each frame's crop tag sets how much of that framing is left to crop on the computer. The hold ends at the first frame with the new lens's id. A preset for a lens that another pick was still moving away from also needs that frame to be newer than the phone's reply to the `camera` control. The hold gives up 3 seconds after the reply, or 10 seconds after the first frame without one. It carries across a reconnect of the same stream.
+While a preset switches lenses, the computer holds the earlier framing on the old lens. Each frame's crop tag sets how much of that framing is left to crop on the computer. The hold ends at the first frame marked with the new lens's id and the `switch` number of the control that asked for it. A frame buffered from before that control has an older number. The hold gives up 3 seconds after the phone replies to the control, or 10 seconds after the first frame if no reply has come. It carries across a reconnect of the same stream.
 
-An id that isn't in the `cameras` list doesn't count as a lens mark. For an unmarked stream (an older phone, or MJPEG), only the first 10 frames are held. A preset applied later is framed at once.
+An id that isn't in the `cameras` list doesn't count as a lens mark and nothing counts before the list arrives. For an unmarked stream (an older phone, or MJPEG), only the first 10 frames are held. A preset applied later is framed at once.
 
 ## `GET /v1/video.udp` (experimental)
 
