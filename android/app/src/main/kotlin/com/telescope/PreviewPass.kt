@@ -26,12 +26,10 @@ class PreviewPass(
     sensorOrientation: Int,
     output: SurfaceTexture,
     camera: String,
-    private var encoderFed: Boolean,  // the first session's frames are the video encoder's own
     private val onError: (Throwable) -> Unit,
 ) {
-    /** The camera draws here: the newest input, see [newProducer]. */
-    @Volatile lateinit var inputSurface: Surface
-        private set
+    /** The camera draws here. */
+    val inputSurface: Surface
 
     /** The picture's size as it is drawn to the preview: the camera's buffer turned upright. */
     val outputWidth: Int
@@ -54,13 +52,15 @@ class PreviewPass(
     private lateinit var display: EGLDisplay
     private lateinit var context: EGLContext
     private lateinit var eglSurface: EGLSurface
-    private var shown: Input? = null  // the input whose picture is on show
-    private var waiting: Input? = null  // a new session's input, until its first frame
+    private lateinit var texture: SurfaceTexture
     private lateinit var outputSurface: Surface
     private lateinit var outputTexture: SurfaceTexture
     private var plain: Program? = null
     private var full: Program? = null
     private var raw: Pair<Program, Program?>? = null  // plain and full again, converting raw YUV themselves
+    private var conversion: YuvConversion? = null  // for the latched buffer, by its own dataspace
+    private var dataSpace: Int? = null
+    private var textureId = 0
     private val matrix = FloatArray(16)
     private val motion = PreviewMotion()
     private val probe = PreviewProbe({ frame, pixels ->
@@ -73,11 +73,9 @@ class PreviewPass(
         android.util.Log.i("PreviewPass", "Camera $camera frame $frame probe RGB $rgb")
     }, ::sampleCamera)
     private var haveFrame = false
-    private var bufferWidth = 0
-    private var bufferHeight = 0
     private var lastNs = 0L  // 0 while nothing moves, so the first step after a rest starts from where it stands
 
-    private val tick = Runnable { draw(from = null) }
+    private val tick = Runnable { draw(newFrame = false) }
 
     init {
         outputWidth = if (turned) bufferHeight else bufferWidth
@@ -90,6 +88,7 @@ class PreviewPass(
         }
         if (!ready.await(5, TimeUnit.SECONDS)) failure = failure ?: IllegalStateException("GL setup timed out")
         failure?.let { release(); throw it }
+        inputSurface = Surface(texture)
     }
 
     fun setLook(look: PreviewLook) {
@@ -104,45 +103,36 @@ class PreviewPass(
         kick()
     }
 
-    /**
-     * A camera session is about to be built. Where the pass converts colours it gets an input of its own, so no frame of the
-     * last session can be taken for one of its: the last picture stays up until the new input's first frame.
-     */
-    fun newProducer(encoderFed: Boolean) {
-        val done = CountDownLatch(1)
-        val posted = handler.post {
-            try {
-                if (!released && !failed && raw != null) {
-                    this.encoderFed = encoderFed
-                    waiting?.let(::drop)
-                    waiting = createInput()
-                }
-            } catch (e: Throwable) {
-                failed = true
-                onError(e)
-            }
-            done.countDown()
-        }
-        if (posted) done.await(2, TimeUnit.SECONDS)
-    }
-
     private fun kick() {
-        if (!released) handler.post { draw(from = null) }
+        if (!released) handler.post { draw(newFrame = false) }
     }
 
     private fun setUp(bufferWidth: Int, bufferHeight: Int, output: SurfaceTexture) {
-        this.bufferWidth = bufferWidth
-        this.bufferHeight = bufferHeight
         outputTexture = output
         output.setDefaultBufferSize(outputWidth, outputHeight)
         outputSurface = Surface(output)
         display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
         val version = IntArray(2)
         check(EGL14.eglInitialize(display, version, 0, version, 1)) { "eglInitialize" }
-        // 3 only where the pass may convert raw YUV itself (see previewConversion); anything it breaks is set up again in 2
+        // 3 only where the pass may convert raw YUV itself (see previewConversion); if anything fails there, all of it again in 2
         if (Build.VERSION.SDK_INT < 33) setUpGl(2) else try { setUpGl(3) } catch (e: Throwable) {
             tearDownGl()
             setUpGl(2)
+        }
+
+        val ids = IntArray(1)
+        GLES20.glGenTextures(1, ids, 0)
+        textureId = ids[0]
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId)
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glViewport(0, 0, outputWidth, outputHeight)
+
+        texture = SurfaceTexture(textureId).apply {
+            setDefaultBufferSize(bufferWidth, bufferHeight)
+            setOnFrameAvailableListener({ draw(newFrame = true) }, handler)
         }
     }
 
@@ -172,61 +162,32 @@ class PreviewPass(
         }
         val extensions = GLES20.glGetString(GLES20.GL_EXTENSIONS).orEmpty()
         if (client > 2 && "GL_EXT_YUV_target" in extensions && "GL_OES_EGL_image_external_essl3" in extensions) {
-            raw = try {
-                Program(link(ES3_VERTEX + VERTEX, ES3_FRAGMENT + PLAIN)) to
-                    full?.let { Program(link(ES3_VERTEX + VERTEX, ES3_FRAGMENT + FULL)) }
-            } catch (e: Throwable) { null }
+            raw = Program(link(ES3_VERTEX + VERTEX, ES3_FRAGMENT + PLAIN)) to
+                full?.let { Program(link(ES3_VERTEX + VERTEX, ES3_FRAGMENT + FULL)) }
         }
-        GLES20.glViewport(0, 0, outputWidth, outputHeight)
-        shown = createInput()
     }
 
-    // A queue of its own for one camera session's frames
-    private fun createInput(): Input {
-        val ids = IntArray(1)
-        GLES20.glGenTextures(1, ids, 0)
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, ids[0])
-        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-        val texture = SurfaceTexture(ids[0])
-        texture.setDefaultBufferSize(bufferWidth, bufferHeight)
-        val input = Input(ids[0], texture, Surface(texture), encoderFed)
-        texture.setOnFrameAvailableListener({ draw(input) }, handler)
-        inputSurface = input.surface
-        return input
+    // Destroying the context frees every GL object made in it
+    private fun tearDownGl() {
+        plain = null
+        full = null
+        raw = null
+        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        if (::eglSurface.isInitialized) EGL14.eglDestroySurface(display, eglSurface)
+        if (::context.isInitialized) EGL14.eglDestroyContext(display, context)
     }
 
-    private fun drop(input: Input) {
-        input.surface.release()
-        input.texture.release()
-        GLES20.glDeleteTextures(1, intArrayOf(input.textureId), 0)
-    }
-
-    // [from] has a frame for us; null redraws the picture on show
-    private fun draw(from: Input?) {
-        if (released || (from != null && from !== shown && from !== waiting)) return
+    private fun draw(newFrame: Boolean) {
+        if (released) return
         if (failed) {
-            try { from?.texture?.updateTexImage() } catch (_: Throwable) {}
+            if (newFrame) try { texture.updateTexImage() } catch (_: Throwable) {}
             return
         }
         try {
-            var first = false
-            if (from != null) {
+            if (newFrame) {
                 // Always, or the camera stalls
-                from.texture.updateTexImage()
-                first = !from.latched
-                from.latched = true
-                if (from === waiting) {
-                    shown?.let(::drop)
-                    shown = from
-                    waiting = null
-                }
-            }
-            val input = shown ?: return
-            if (from != null) {
-                input.texture.getTransformMatrix(matrix)
+                texture.updateTexImage()
+                texture.getTransformMatrix(matrix)
                 if (!haveFrame) {
                     haveFrame = true
                     // The camera hands the picture over turned upright for the phone's natural orientation (see PreviewTransform);
@@ -234,11 +195,13 @@ class PreviewPass(
                     val matrixTurns = abs(matrix[0]) < 0.01f && abs(matrix[5]) < 0.01f
                     check(matrixTurns == turned) { "preview transform turns=$matrixTurns, expected $turned" }
                 }
-                // Once per input, before anything of it is painted
-                if (first && Build.VERSION.SDK_INT >= 33) {
-                    val space = input.texture.dataSpace
-                    input.conversion = previewConversion(Build.VERSION.SDK_INT, input.encoderFed, raw != null) { space }
-                    android.util.Log.i("PreviewPass", "Camera dataspace $space, encoder stream ${input.encoderFed}, converting ${input.conversion != null}")
+                if (Build.VERSION.SDK_INT >= 33) {
+                    val space = texture.dataSpace
+                    if (space != dataSpace) {
+                        dataSpace = space
+                        conversion = previewConversion(Build.VERSION.SDK_INT, raw != null, space)
+                        android.util.Log.i("PreviewPass", "Camera dataspace $space, converting ${conversion != null}")
+                    }
                 }
             } else if (!haveFrame) {
                 return
@@ -248,22 +211,23 @@ class PreviewPass(
             lastNs = now
             val current = aim
             val frame = motion.step(seconds, current, look, Motion.on())
-            val timestamp = input.texture.timestamp
+            val timestamp = texture.timestamp
             val window = current.sample(frame.window, timestamp)
-            val check = first && input.conversion != null
-            if (check) GLES20.glGetError()
+            val own = conversion != null && raw != null
+            if (own) GLES20.glGetError()
             paint(frame, window)
-            // Raw sampling of a buffer that isn't YUV draws nothing: paint this frame the ordinary way before it's shown
-            if (check && GLES20.glGetError() != GLES20.GL_NO_ERROR) {
-                input.conversion = null
+            // Raw sampling of a buffer that isn't YUV draws nothing: paint the frame the ordinary way, or show nothing new
+            if (own && GLES20.glGetError() != GLES20.GL_NO_ERROR) {
                 android.util.Log.w("PreviewPass", "Raw sampling failed, drawing without the conversion")
+                raw = null
                 paint(frame, window)
+                check(GLES20.glGetError() == GLES20.GL_NO_ERROR) { "Preview drew nothing" }
             }
             // A TextureView sets its own size back when the view is resized; the next buffer is dequeued after this swap
             outputTexture.setDefaultBufferSize(outputWidth, outputHeight)
             if (!EGL14.eglSwapBuffers(display, eglSurface)) throw IllegalStateException("eglSwapBuffers ${EGL14.eglGetError()}")
             shownWindow = frame.window
-            if (from != null) check(!probe.failed(timestamp)) { "Preview sampled only zero YUV frames" }
+            if (newFrame) check(!probe.failed(timestamp)) { "Preview sampled only zero YUV frames" }
             handler.removeCallbacks(tick)
             if (motion.moving) handler.postDelayed(tick, TICK_MS) else lastNs = 0L
         } catch (e: Throwable) {
@@ -300,8 +264,8 @@ class PreviewPass(
     private fun paint(frame: PreviewMotion.Frame, w: Magnify.Window) {
         val look = this.look
         val effects = effectsWork && (frame.edgeMix > 0f || frame.zebraMix > 0f)
-        val own = shown?.conversion
-        val ownPrograms = if (own != null) raw else null
+        val ownPrograms = if (conversion != null) raw else null
+        val own = if (ownPrograms != null) conversion else null
         val program = (if (effects) ownPrograms?.second ?: full else ownPrograms?.first ?: plain) ?: plain!!
         GLES20.glUseProgram(program.id)
         if (own != null) {
@@ -311,7 +275,7 @@ class PreviewPass(
         GLES20.glEnableVertexAttribArray(program.pos)
         GLES20.glVertexAttribPointer(program.pos, 2, GLES20.GL_FLOAT, false, 0, QUAD)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, shown?.textureId ?: 0)
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId)
         GLES20.glUniformMatrix4fv(program.uniform("uMat"), 1, false, matrix, 0)
         // The window's corner in GL's own picture space, which counts up from the bottom
         GLES20.glUniform2f(program.uniform("uOff"), w.left, 1f - (w.top + w.scale))
@@ -335,6 +299,7 @@ class PreviewPass(
         val done = CountDownLatch(1)
         val posted = handler.post {
             try {
+                if (::texture.isInitialized) texture.release()
                 if (::display.isInitialized) {
                     tearDownGl()
                     EGL14.eglTerminate(display)
@@ -345,25 +310,8 @@ class PreviewPass(
             done.countDown()
         }
         if (posted) done.await(2, TimeUnit.SECONDS)
+        if (::texture.isInitialized) try { inputSurface.release() } catch (_: Throwable) {}
         thread.quitSafely()
-    }
-
-    // The inputs and the context with everything in it
-    private fun tearDownGl() {
-        listOfNotNull(shown, waiting).forEach { try { drop(it) } catch (_: Throwable) {} }
-        shown = null
-        waiting = null
-        plain = null
-        full = null
-        raw = null
-        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-        if (::eglSurface.isInitialized) EGL14.eglDestroySurface(display, eglSurface)
-        if (::context.isInitialized) EGL14.eglDestroyContext(display, context)
-    }
-
-    private class Input(val textureId: Int, val texture: SurfaceTexture, val surface: Surface, val encoderFed: Boolean) {
-        var latched = false
-        var conversion: YuvConversion? = null
     }
 
     private class Program(val id: Int) {

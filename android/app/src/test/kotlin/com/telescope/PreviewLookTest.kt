@@ -16,14 +16,12 @@ class PreviewLookTest {
         Math.round(value.coerceIn(0.0, 1.0) * 255).toInt()
     }
 
-    private fun conversion(dataSpace: Int) = previewConversion(33, true, true) { dataSpace }
+    private fun conversion(dataSpace: Int) = previewConversion(33, true, dataSpace)
 
     @Test
-    fun `the pass converts only the encoder's frames, on Android 13 with raw sampling`() {
-        val unread = { error("the dataspace is not to be read") }
-        assertNull(previewConversion(32, true, true, unread))
-        assertNull(previewConversion(33, false, true, unread))
-        assertNull(previewConversion(33, true, false, unread))
+    fun `the pass converts only on Android 13 with raw sampling`() {
+        assertNull(previewConversion(32, true, space(1, 3, 2)))
+        assertNull(previewConversion(33, false, space(1, 3, 2)))
     }
 
     @Test
@@ -36,17 +34,17 @@ class PreviewLookTest {
     }
 
     @Test
-    fun `range and matrix follow the dataspace`() {
-        assertEquals(listOf(235, 235, 235), conversion(space(2, 3, 1))!!.rgb(235), "full range")
-        assertEquals(listOf(235, 235, 235), conversion(0x101)!!.rgb(235), "JFIF")
+    fun `the matrix follows the dataspace`() {
         val red709 = conversion(space(1, 3, 2))!!.rgb(63, 102, 240)
         val red601 = conversion(space(4, 3, 2))!!.rgb(81, 90, 240)
         for (red in listOf(red709, red601)) assertTrue(red[0] >= 254 && red[1] <= 1 && red[2] <= 1, "$red")
     }
 
     @Test
-    fun `an unsaid matrix or range is left alone`() {
-        for (space in listOf(0, space(0, 3, 2), space(1, 3, 0), space(3, 3, 2))) assertNull(conversion(space), "$space")
+    fun `full range and unsaid buffers are left alone`() {
+        for (space in listOf(0, 0x101, space(2, 3, 1), space(0, 3, 2), space(1, 3, 0), space(3, 3, 2), space(1, 3, 3))) {
+            assertNull(conversion(space), "$space")
+        }
     }
 
     @Test
@@ -54,7 +52,6 @@ class PreviewLookTest {
         assertNull(conversion(space(6, 7, 2)))
         assertNull(conversion(space(6, 8, 2)))
         assertNull(conversion(space(6, 3, 2)))
-        assertNull(conversion(space(1, 3, 3)), "extended range")
     }
 
     @Test

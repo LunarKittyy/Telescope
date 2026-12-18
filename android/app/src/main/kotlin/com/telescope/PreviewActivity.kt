@@ -313,7 +313,7 @@ class PreviewActivity : LookActivity() {
             // The stream's size or lens can change under the preview, so its buffer, pass and crop follow each new session
             val sized = { id: String, size: Size -> sessionSized(host, id, size) }
             previewSized = sized
-            svc.attachPreviewSurface(surface, sized, host::refuse, host::newProducer)
+            svc.attachPreviewSurface(surface, sized, host::refuse)
             setupLensPillsFromService(streamSize)
             showOverlays(svc)
             val demo = BuildConfig.DEBUG && intent.hasExtra(DEMO_STATE)
@@ -343,7 +343,7 @@ class PreviewActivity : LookActivity() {
     // Reuse the base surface and swap the pass only after the previous session closes.
     private fun rebuildPreview() {
         val surface = pendingSurface ?: return
-        if (boundToRunningStream) service?.attachPreviewSurface(surface, previewSized, passHost?.let { it::refuse }, passHost?.let { it::newProducer })
+        if (boundToRunningStream) service?.attachPreviewSurface(surface, previewSized, passHost?.let { it::refuse })
     }
 
     // Guides and the level over the picture, the same size as the TextureView, below the controls

@@ -29,32 +29,28 @@ private const val STANDARD = 63 shl 16
 private const val TRANSFER = 31 shl 22
 private const val RANGE = 7 shl 27
 
-// The pass's own conversion for a producer's frames, or null to leave them to the GPU's sampler; [dataSpace] is the latched buffer's
-internal fun previewConversion(sdk: Int, encoderFed: Boolean, rawSampling: Boolean, dataSpace: () -> Int): YuvConversion? {
-    if (sdk < 33 || !encoderFed || !rawSampling) return null
-    // The legacy JFIF, BT.601 625, BT.601 525 and BT.709 numbers
-    val space = when (val given = dataSpace()) {
-        0x101 -> (2 shl 16) or (1 shl 27)
+// The pass's own conversion for a buffer of [dataSpace], or null to leave it to the GPU's sampler. Only a buffer that states a
+// video range matrix is converted: that is the encoder's stream, while Heavy's and Preview's own are full range.
+internal fun previewConversion(sdk: Int, rawSampling: Boolean, dataSpace: Int): YuvConversion? {
+    if (sdk < 33 || !rawSampling) return null
+    // The legacy BT.601 625, BT.601 525 and BT.709 numbers
+    val space = when (dataSpace) {
         0x102 -> (2 shl 16) or (2 shl 27)
         0x103 -> (4 shl 16) or (2 shl 27)
         0x104 -> (1 shl 16) or (2 shl 27)
-        else -> given
+        else -> dataSpace
     }
     val transfer = (space and TRANSFER) shr 22
     if (transfer == 7 || transfer == 8) return null  // PQ and HLG: HDR
-    // Only what the buffer states: an unsaid matrix or range could be either, and a wrong guess shifts colours or clips
+    // Nothing is guessed: a wrong matrix or range shifts colours or clips
     val (kr, kb) = when ((space and STANDARD) shr 16) {
         1 -> 0.2126f to 0.0722f
         2, 4 -> 0.299f to 0.114f
         else -> return null
     }
-    val limited = when ((space and RANGE) shr 27) {
-        1 -> false
-        2 -> true
-        else -> return null
-    }
-    val y = if (limited) 255f / 219f else 1f
-    val c = if (limited) 255f / 224f else 1f
+    if ((space and RANGE) shr 27 != 2) return null
+    val y = 255f / 219f
+    val c = 255f / 224f
     val kg = 1f - kr - kb
     return YuvConversion(
         floatArrayOf(
@@ -62,7 +58,7 @@ internal fun previewConversion(sdk: Int, encoderFed: Boolean, rawSampling: Boole
             0f, -2f * kb * (1f - kb) / kg * c, 2f * (1f - kb) * c,
             2f * (1f - kr) * c, -2f * kr * (1f - kr) / kg * c, 0f,
         ),
-        floatArrayOf(if (limited) 16f / 255f else 0f, 128f / 255f, 128f / 255f),
+        floatArrayOf(16f / 255f, 128f / 255f, 128f / 255f),
     )
 }
 
