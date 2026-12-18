@@ -113,9 +113,11 @@ impl NetworkPairing for Asked {
 }
 
 fn refused_by(e: &Error) -> PairRefused {
-    match e.status() {
-        Some(403) => PairRefused::LocalOnly,
-        Some(404) => PairRefused::Outdated,
+    match (e, e.status()) {
+        (_, Some(403)) => PairRefused::LocalOnly,
+        (_, Some(404)) => PairRefused::Outdated,
+        // The phone is there but nothing listens: its app isn't open
+        (Error::Io(io), _) if io.kind() == std::io::ErrorKind::ConnectionRefused => PairRefused::Unavailable,
         _ => PairRefused::Unreachable,
     }
 }
@@ -296,6 +298,14 @@ mod tests {
         assert_eq!(code(CERT, "phone-1", "computer-1", &token_sha256, NONCE, "fedcba9876543210fedcba9876543210"), "435970");
         assert_eq!(commit(NONCE), "ca8e35833321dd36b2bbb6637d2d379ae0048cf930983d87c4e8d5fe5813ad0a");
         assert_eq!(shown("435970"), "435 970");
+    }
+
+    #[test]
+    fn a_phone_with_its_app_closed_refuses_the_connection() {
+        let refused = Error::Io(std::io::Error::from(std::io::ErrorKind::ConnectionRefused));
+        assert_eq!(refused_by(&refused), PairRefused::Unavailable, "the phone is there with nothing listening");
+        assert_eq!(refused_by(&Error::Io(std::io::Error::from(std::io::ErrorKind::TimedOut))), PairRefused::Unreachable);
+        assert_eq!(refused_by(&Error::Http(403)), PairRefused::LocalOnly);
     }
 
     #[test]
