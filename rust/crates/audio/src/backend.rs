@@ -204,6 +204,7 @@ impl MicBackend for WindowsMic {
 mod tests {
     use super::*;
     use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::fs::OpenOptionsExt;
 
     /// A sound server that keeps its loaded modules and makes the FIFO a pipe-source would read.
     struct Server {
@@ -211,7 +212,7 @@ mod tests {
         next: Mutex<u32>,
         loads: Mutex<u32>,
         fifo: std::path::PathBuf,
-        reader: Mutex<Option<libc::c_int>>,
+        reader: Mutex<Option<std::fs::File>>,
         /// `pactl list` fails while set.
         list_down: std::sync::atomic::AtomicBool,
     }
@@ -238,11 +239,11 @@ mod tests {
                     self.loaded.lock().unwrap().push(id);
                     *self.loads.lock().unwrap() += 1;
                     let c = std::ffi::CString::new(self.fifo.as_os_str().as_bytes()).unwrap();
-                    // SAFETY: a valid C string; the read end is closed in restart or left to the test's end
-                    unsafe {
-                        libc::mkfifo(c.as_ptr(), 0o600);
-                        *self.reader.lock().unwrap() = Some(libc::open(c.as_ptr(), libc::O_RDONLY | libc::O_NONBLOCK));
-                    }
+                    // Fails when the last load's pipe is still there, which the open below then takes
+                    // SAFETY: a valid C string
+                    unsafe { libc::mkfifo(c.as_ptr(), 0o600) };
+                    let reader = std::fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(&self.fifo).unwrap();
+                    *self.reader.lock().unwrap() = Some(reader);
                     (true, id.to_string())
                 }
                 _ => (true, String::new()),
@@ -252,10 +253,7 @@ mod tests {
         /// The sound server restarting: everything it loaded is gone, and so is the pipe's reader.
         fn restart(&self) {
             self.loaded.lock().unwrap().clear();
-            if let Some(fd) = self.reader.lock().unwrap().take() {
-                // SAFETY: closing the read end opened in run
-                unsafe { libc::close(fd) };
-            }
+            self.reader.lock().unwrap().take();
             let _ = std::fs::remove_file(&self.fifo);
         }
 

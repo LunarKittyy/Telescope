@@ -4,8 +4,10 @@
 
 #![allow(non_snake_case, clippy::upper_case_acronyms)]
 
+use crate::boundary::caught;
 use crate::splash::SplashWindow;
 use std::ffi::c_void;
+use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -49,6 +51,20 @@ struct Msg {
     lparam: isize,
     time: u32,
     pt: Point,
+}
+
+/// Windows' time: 100 ns ticks, in two halves.
+#[repr(C)]
+#[derive(Default)]
+struct FileTime {
+    low: u32,
+    high: u32,
+}
+
+impl FileTime {
+    fn ticks(&self) -> u64 {
+        (u64::from(self.high) << 32) | u64::from(self.low)
+    }
 }
 
 type WndProc = unsafe extern "system" fn(isize, u32, usize, isize) -> isize;
@@ -95,9 +111,10 @@ struct BitmapInfoHeader {
 }
 
 #[link(name = "user32")]
-extern "system" {
+unsafe extern "system" {
     fn RegisterClassExW(class: *const WndClassExW) -> u16;
     fn CreateWindowExW(ex_style: u32, class: *const u16, title: *const u16, style: u32, x: i32, y: i32, w: i32, h: i32, parent: isize, menu: isize, instance: isize, param: *mut c_void) -> isize;
+    fn DestroyWindow(hwnd: isize) -> i32;
     fn ShowWindow(hwnd: isize, command: i32) -> i32;
     fn UpdateWindow(hwnd: isize) -> i32;
     fn GetMessageW(msg: *mut Msg, hwnd: isize, min: u32, max: u32) -> i32;
@@ -113,11 +130,11 @@ extern "system" {
     fn LoadCursorW(instance: isize, name: *const u16) -> isize;
     fn FillRect(hdc: isize, rect: *const Rect, brush: isize) -> i32;
     fn FrameRect(hdc: isize, rect: *const Rect, brush: isize) -> i32;
-    fn DrawTextW(hdc: isize, text: *const u16, len: i32, rect: *mut Rect, format: u32) -> i32;
+    fn DrawTextW(hdc: isize, text: *mut u16, len: i32, rect: *mut Rect, format: u32) -> i32;
 }
 
 #[link(name = "gdi32")]
-extern "system" {
+unsafe extern "system" {
     fn CreateSolidBrush(colour: u32) -> isize;
     fn DeleteObject(object: isize) -> i32;
     fn CreateFontW(height: i32, width: i32, escapement: i32, orientation: i32, weight: i32, italic: u32, underline: u32, strike: u32, charset: u32, out_precision: u32,
@@ -129,11 +146,11 @@ extern "system" {
 }
 
 #[link(name = "kernel32")]
-extern "system" {
+unsafe extern "system" {
     fn GetModuleHandleW(name: *const u16) -> isize;
     fn GetCurrentProcess() -> isize;
-    fn GetProcessTimes(process: isize, created: *mut u64, exited: *mut u64, kernel: *mut u64, user: *mut u64) -> i32;
-    fn GetSystemTimeAsFileTime(time: *mut u64);
+    fn GetProcessTimes(process: isize, created: *mut FileTime, exited: *mut FileTime, kernel: *mut FileTime, user: *mut FileTime) -> i32;
+    fn GetSystemTimeAsFileTime(time: *mut FileTime);
 }
 
 const WM_DESTROY: u32 = 0x0002;
@@ -181,74 +198,152 @@ fn icon_pixels() -> Vec<u8> {
     }).collect()
 }
 
-unsafe fn text_out(hdc: isize, face: &[u16], height: i32, weight: i32, colour: u32, text: &str, rect: &mut Rect, format: u32) {
-    let font = CreateFontW(-height, 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, face.as_ptr());
-    let old = SelectObject(hdc, font);
-    SetTextColor(hdc, colour);
-    let words = wide(text);
-    DrawTextW(hdc, words.as_ptr(), (words.len() - 1) as i32, rect, format);
-    SelectObject(hdc, old);
-    DeleteObject(font);
+/// A window being painted: BeginPaint's device context, given back when dropped. The other GDI calls here go through it.
+struct Painting {
+    hwnd: isize,
+    paint: PaintStruct,
+    hdc: isize,
 }
 
-unsafe fn paint(hwnd: isize) {
-    let mut ps: PaintStruct = std::mem::zeroed();
-    let hdc = BeginPaint(hwnd, &mut ps);
-    let all = Rect { left: 0, top: 0, right: WIDTH, bottom: HEIGHT };
-    let (bg, border) = (CreateSolidBrush(BG), CreateSolidBrush(BORDER));
-    FillRect(hdc, &all, bg);
-    FrameRect(hdc, &all, border);
-    DeleteObject(bg);
-    DeleteObject(border);
-    SetBkMode(hdc, TRANSPARENT);
-    let guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(state) = guard.as_ref() {
+impl Painting {
+    /// None when Windows won't give a device context, in which case there is nothing to end.
+    fn begin(hwnd: isize) -> Option<Painting> {
+        // SAFETY: a C struct of numbers and arrays, for which all zeroes is valid
+        let mut paint: PaintStruct = unsafe { std::mem::zeroed() };
+        // SAFETY: paint is a valid out value; a handle that is no window only makes the call fail
+        let hdc = unsafe { BeginPaint(hwnd, &mut paint) };
+        (hdc != 0).then_some(Painting { hwnd, paint, hdc })
+    }
+
+    fn fill(&self, rect: &Rect, brush: &Object) {
+        // SAFETY: a live device context, rectangle and brush
+        unsafe { FillRect(self.hdc, rect, brush.0) };
+    }
+
+    fn frame(&self, rect: &Rect, brush: &Object) {
+        // SAFETY: as above
+        unsafe { FrameRect(self.hdc, rect, brush.0) };
+    }
+
+    /// The icon's ICON x ICON pixels of BGRA, top row first.
+    fn icon(&self, x: i32, y: i32, pixels: &[u8]) {
+        if pixels.len() < (ICON * ICON * 4) as usize {
+            return;
+        }
         let info = BitmapInfoHeader { size: std::mem::size_of::<BitmapInfoHeader>() as u32, width: ICON, height: -ICON, planes: 1, bit_count: 32, compression: 0,
                                       size_image: 0, x_pixels_per_metre: 0, y_pixels_per_metre: 0, colours_used: 0, colours_important: 0 };
-        SetDIBitsToDevice(hdc, MARGIN, MARGIN, ICON as u32, ICON as u32, 0, 0, 0, ICON as u32, state.icon.as_ptr() as *const c_void, &info, DIB_RGB_COLORS);
-        let face = wide("Segoe UI");
-        let mut title = Rect { left: MARGIN + ICON + 14, top: MARGIN, right: WIDTH - MARGIN, bottom: MARGIN + ICON };
-        text_out(hdc, &face, 22, FW_SEMIBOLD, TEXT, "Telescope", &mut title, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-        // The status lines sit above TEXT_BOTTOM: measure them, then draw the box that ends there
-        let mut status = Rect { left: MARGIN, top: 0, right: WIDTH - MARGIN, bottom: 0 };
-        text_out(hdc, &face, 13, FW_NORMAL, TEXT_DIM, &state.text, &mut status, DT_LEFT | DT_NOPREFIX | DT_CALCRECT);
-        let height = status.bottom - status.top;
-        let mut place = Rect { left: MARGIN, top: TEXT_BOTTOM - height, right: WIDTH - MARGIN, bottom: TEXT_BOTTOM };
-        text_out(hdc, &face, 13, FW_NORMAL, TEXT_DIM, &state.text, &mut place, DT_LEFT | DT_NOPREFIX);
+        // SAFETY: an uncompressed 32-bit picture of that size needs no palette, and pixels holds all of it
+        unsafe { SetDIBitsToDevice(self.hdc, x, y, ICON as u32, ICON as u32, 0, 0, 0, ICON as u32, pixels.as_ptr() as *const c_void, &info, DIB_RGB_COLORS) };
     }
-    drop(guard);
-    EndPaint(hwnd, &ps);
+
+    /// Draws `text` in the font, or with DT_CALCRECT in `format` only sets `rect`'s bottom to where it would end.
+    fn text(&self, face: &[u16], height: i32, weight: i32, colour: u32, text: &str, rect: &mut Rect, format: u32) {
+        debug_assert_eq!(face.last(), Some(&0));
+        // SAFETY: face is NUL-terminated
+        let font = Object(unsafe { CreateFontW(-height, 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, face.as_ptr()) });
+        if font.0 == 0 {
+            return;
+        }
+        // SAFETY: a live device context and font
+        let old = unsafe { SelectObject(self.hdc, font.0) };
+        if old == 0 {
+            return;
+        }
+        let mut words = wide(text);
+        let len = i32::try_from(words.len() - 1).unwrap_or(0);
+        // SAFETY: len characters of a writable buffer; none of the flags passed here lets Windows write past them. The old font goes back before this one is deleted
+        unsafe {
+            SetTextColor(self.hdc, colour);
+            DrawTextW(self.hdc, words.as_mut_ptr(), len, rect, format);
+            SelectObject(self.hdc, old);
+        }
+    }
 }
 
+impl Drop for Painting {
+    fn drop(&mut self) {
+        // SAFETY: matches the successful BeginPaint
+        unsafe { EndPaint(self.hwnd, &self.paint) };
+    }
+}
+
+/// A GDI brush or font, deleted when dropped.
+struct Object(isize);
+
+impl Object {
+    fn brush(colour: u32) -> Object {
+        // SAFETY: a plain value
+        Object(unsafe { CreateSolidBrush(colour) })
+    }
+}
+
+impl Drop for Object {
+    fn drop(&mut self) {
+        if self.0 != 0 {
+            // SAFETY: made here, selected into nothing any more, deleted once
+            unsafe { DeleteObject(self.0) };
+        }
+    }
+}
+
+fn paint(hwnd: isize) {
+    let Some(painting) = Painting::begin(hwnd) else { return };
+    let all = Rect { left: 0, top: 0, right: WIDTH, bottom: HEIGHT };
+    painting.fill(&all, &Object::brush(BG));
+    painting.frame(&all, &Object::brush(BORDER));
+    // SAFETY: a live device context
+    unsafe { SetBkMode(painting.hdc, TRANSPARENT) };
+    let guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(state) = guard.as_ref() {
+        painting.icon(MARGIN, MARGIN, &state.icon);
+        let face = wide("Segoe UI");
+        let mut title = Rect { left: MARGIN + ICON + 14, top: MARGIN, right: WIDTH - MARGIN, bottom: MARGIN + ICON };
+        painting.text(&face, 22, FW_SEMIBOLD, TEXT, "Telescope", &mut title, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        // The status lines sit above TEXT_BOTTOM: measure them, then draw the box that ends there
+        let mut status = Rect { left: MARGIN, top: 0, right: WIDTH - MARGIN, bottom: 0 };
+        painting.text(&face, 13, FW_NORMAL, TEXT_DIM, &state.text, &mut status, DT_LEFT | DT_NOPREFIX | DT_CALCRECT);
+        let height = status.bottom - status.top;
+        let mut place = Rect { left: MARGIN, top: TEXT_BOTTOM - height, right: WIDTH - MARGIN, bottom: TEXT_BOTTOM };
+        painting.text(&face, 13, FW_NORMAL, TEXT_DIM, &state.text, &mut place, DT_LEFT | DT_NOPREFIX);
+    }
+}
+
+/// # Safety
+/// For Windows to call, with a message of this window's.
 unsafe extern "system" fn window_proc(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> isize {
     match msg {
         WM_PAINT => {
-            paint(hwnd);
-            0
+            if caught("Painting the splash", || paint(hwnd)).is_some() {
+                return 0;
+            }
+            // SAFETY: the message as Windows gave it; the default handler marks the window painted
+            unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
         }
         WM_ERASEBKGND => 1,
-        WM_CLOSE => {
-            // DestroyWindow, through the default handler
-            DefWindowProcW(hwnd, msg, wparam, lparam)
-        }
         WM_DESTROY => {
-            PostQuitMessage(0);
+            // SAFETY: ends this thread's message loop
+            unsafe { PostQuitMessage(0) };
             0
         }
-        _ => DefWindowProcW(hwnd, msg, wparam, lparam),
+        // WM_CLOSE included, for which the default handler destroys the window
+        // SAFETY: the message as Windows gave it
+        _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
     }
 }
 
 /// The splash window. Dropping it doesn't close it; close() does.
 pub struct Splash {
-    hwnd: isize,
+    /// 0 once closed: Windows can give the number to another window after that.
+    hwnd: Arc<AtomicIsize>,
 }
 
 impl Splash {
     /// Puts the splash up, on a thread of its own, once it exists; None when Windows wouldn't make the window.
     pub fn open() -> Option<Arc<Splash>> {
         *STATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(State { text: "Starting Telescope…".into(), icon: icon_pixels() });
-        let (tx, rx) = std::sync::mpsc::channel::<isize>();
+        let (tx, rx) = std::sync::mpsc::sync_channel::<isize>(0);
+        let window = Arc::new(AtomicIsize::new(0));
+        let theirs = window.clone();
         std::thread::Builder::new().name("splash".into()).spawn(move || {
             // SAFETY: plain Win32 calls with NUL-terminated strings that outlive them; the window belongs to this thread, which runs its messages
             unsafe {
@@ -260,7 +355,14 @@ impl Splash {
                 let (x, y) = ((GetSystemMetrics(SM_CXSCREEN) - WIDTH) / 2, (GetSystemMetrics(SM_CYSCREEN) - HEIGHT) / 2);
                 let title = wide("Telescope");
                 let hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, class.as_ptr(), title.as_ptr(), WS_POPUP, x, y, WIDTH, HEIGHT, 0, 0, instance, std::ptr::null_mut());
-                let _ = tx.send(hwnd);
+                theirs.store(hwnd, Ordering::SeqCst);
+                if tx.send(hwnd).is_err() {
+                    // Nobody waits any more, so nobody would ever close it
+                    if hwnd != 0 {
+                        DestroyWindow(hwnd);
+                    }
+                    return;
+                }
                 if hwnd == 0 {
                     return;
                 }
@@ -271,10 +373,11 @@ impl Splash {
                     TranslateMessage(&msg);
                     DispatchMessageW(&msg);
                 }
+                theirs.store(0, Ordering::SeqCst);
             }
         }).ok()?;
         match rx.recv_timeout(Duration::from_secs(5)) {
-            Ok(hwnd) if hwnd != 0 => Some(Arc::new(Splash { hwnd })),
+            Ok(hwnd) if hwnd != 0 => Some(Arc::new(Splash { hwnd: window })),
             _ => None,
         }
     }
@@ -285,27 +388,33 @@ impl SplashWindow for Splash {
         if let Some(state) = STATE.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
             state.text = text.to_string();
         }
-        // SAFETY: a stale handle only makes the call fail
-        unsafe { InvalidateRect(self.hwnd, std::ptr::null(), 0) };
+        let hwnd = self.hwnd.load(Ordering::SeqCst);
+        if hwnd != 0 {
+            // SAFETY: a null rectangle means the whole window
+            unsafe { InvalidateRect(hwnd, std::ptr::null(), 0) };
+        }
     }
 
     fn close(&self) {
-        // SAFETY: as above; the window closes itself on its own thread
-        unsafe { PostMessageW(self.hwnd, WM_CLOSE, 0, 0) };
+        let hwnd = self.hwnd.swap(0, Ordering::SeqCst);
+        if hwnd != 0 {
+            // SAFETY: plain values; the window closes itself on its own thread
+            unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0) };
+        }
     }
 }
 
 /// How long ago Windows started this process, which is when the launcher showed the splash; zero when it won't say.
 pub fn since_launch() -> Duration {
-    let (mut created, mut exited, mut kernel, mut user, mut now) = (0u64, 0u64, 0u64, 0u64, 0u64);
-    // SAFETY: each pointer is to a live u64 for the call; a FILETIME is two u32s in the same order
+    let [mut created, mut exited, mut kernel, mut user, mut now] = std::array::from_fn(|_| FileTime::default());
+    // SAFETY: each pointer is to a live FILETIME for the call; the process handle is the pseudo one, which needs no closing
     let ok = unsafe {
         let ok = GetProcessTimes(GetCurrentProcess(), &mut created, &mut exited, &mut kernel, &mut user);
         GetSystemTimeAsFileTime(&mut now);
         ok
     };
-    if ok == 0 || now < created {
+    if ok == 0 {
         return Duration::ZERO;
     }
-    Duration::from_nanos((now - created) * 100)
+    Duration::from_nanos(now.ticks().saturating_sub(created.ticks()).saturating_mul(100))
 }

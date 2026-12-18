@@ -10,6 +10,7 @@
     "onboarding",
     "presets",
     "preview",
+    "scrcpy",
     "setup",
     "shortcuts",
     "startup",
@@ -52,6 +53,9 @@
       "preview": {
         "lens_boxes": false,
         "skeleton": false
+      },
+      "scrcpy": {
+        "phones": {}
       },
       "setup": {
         "canvas_preset": "720p 16:9 - 1280 x 720",

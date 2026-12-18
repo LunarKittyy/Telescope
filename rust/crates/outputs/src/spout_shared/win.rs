@@ -5,8 +5,9 @@
 use super::planes;
 use super::poll::{poll, Deadline, Polled};
 use super::protocol::{self, SharedTextureInfo};
+use crate::win::{got, owned, raw, wide, Locked, Mutex, ReadView};
 use ::windows::core::{Interface, PCWSTR};
-use ::windows::Win32::Foundation::{CloseHandle, HANDLE, HMODULE, WAIT_ABANDONED, WAIT_OBJECT_0};
+use ::windows::Win32::Foundation::{HANDLE, HMODULE};
 use ::windows::Win32::Graphics::Direct3D::{
     D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_UNKNOWN, D3D_FEATURE_LEVEL, D3D_FEATURE_LEVEL_10_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_11_0,
     D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, D3D_SRV_DIMENSION_TEXTURE2D,
@@ -20,11 +21,11 @@ use ::windows::Win32::Graphics::Direct3D11::{
 };
 use ::windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT, DXGI_FORMAT_R8_UNORM, DXGI_SAMPLE_DESC};
 use ::windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIAdapter, IDXGIDevice, IDXGIFactory1, IDXGIKeyedMutex, DXGI_ERROR_WAS_STILL_DRAWING};
-use ::windows::Win32::System::Memory::{MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, VirtualQuery, FILE_MAP_READ, MEMORY_BASIC_INFORMATION, MEMORY_MAPPED_VIEW_ADDRESS};
-use ::windows::Win32::System::Threading::{
-    OpenMutexW, OpenSemaphoreW, ReleaseMutex, ReleaseSemaphore, WaitForSingleObject, MUTEX_MODIFY_STATE, SEMAPHORE_MODIFY_STATE, SYNCHRONIZATION_SYNCHRONIZE,
-};
+use ::windows::Win32::System::Threading::{OpenSemaphoreW, ReleaseSemaphore, MUTEX_MODIFY_STATE, SEMAPHORE_MODIFY_STATE, SYNCHRONIZATION_SYNCHRONIZE};
 use std::ffi::c_void;
+use std::marker::PhantomData;
+use std::os::windows::io::OwnedHandle;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// How long Spout's own code waits on its mutexes: four frames at 60 fps.
 const LOCK_WAIT_MS: u32 = 67;
@@ -33,10 +34,6 @@ const LOCK_WAIT_MS: u32 = 67;
 const SHADER_VERTEX: &[u8] = include_bytes!("shaders/convert_vs.cso");
 const SHADER_LUMA: &[u8] = include_bytes!("shaders/convert_y.cso");
 const SHADER_CHROMA: &[u8] = include_bytes!("shaders/convert_uv.cso");
-
-fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(std::iter::once(0)).collect()
-}
 
 /// Why reading a picture back from the card gave nothing.
 #[derive(Debug, PartialEq, Eq)]
@@ -58,98 +55,34 @@ impl std::fmt::Display for ReadError {
     }
 }
 
-/// A kernel handle, closed when dropped.
-struct Owned(HANDLE);
-
-// SAFETY: a kernel handle is process-wide and may be used and closed from any thread
-unsafe impl Send for Owned {}
-// SAFETY: as above
-unsafe impl Sync for Owned {}
-
-impl Drop for Owned {
-    fn drop(&mut self) {
-        // SAFETY: the handle is closed once, here
-        unsafe {
-            let _ = CloseHandle(self.0);
-        }
-    }
-}
-
-/// Whether the object was got (signalled, or left by an owner that died, which is ours all the same).
-fn got(handle: HANDLE, ms: u32) -> bool {
-    // SAFETY: a live handle
-    let result = unsafe { WaitForSingleObject(handle, ms) };
-    result == WAIT_OBJECT_0 || result == WAIT_ABANDONED
-}
+/// How a sender's mapping mutex and access mutex are opened: to wait on and to let go.
+const MUTEX_ACCESS: u32 = SYNCHRONIZATION_SYNCHRONIZE.0 | MUTEX_MODIFY_STATE.0;
 
 /// A named file mapping a sender or the sender list publishes, read-only, with the mutex Spout keeps beside it.
 pub struct SharedMemory {
-    _map: Owned,
-    view: *mut c_void,
-    size: usize,
-    mutex: Option<Owned>,
+    view: ReadView,
+    mutex: Option<Mutex>,
 }
-
-// SAFETY: the view maps a kernel object and stays valid from any thread until drop; reads are plain byte copies
-unsafe impl Send for SharedMemory {}
 
 impl SharedMemory {
     /// The mapping called `name`, or None if there is no such thing (no sender by that name, or none at all).
     pub fn open(name: &str) -> Option<SharedMemory> {
-        let wide_name = wide(name);
-        // SAFETY: wide_name is NUL-terminated and outlives the call
-        let map = Owned(unsafe { OpenFileMappingW(FILE_MAP_READ.0, false, PCWSTR(wide_name.as_ptr())) }.ok()?);
-        // SAFETY: a live mapping handle; the whole mapping is wanted
-        let view: MEMORY_MAPPED_VIEW_ADDRESS = unsafe { MapViewOfFile(map.0, FILE_MAP_READ, 0, 0, 0) };
-        if view.Value.is_null() {
-            return None;
-        }
-        let mut memory = SharedMemory { _map: map, view: view.Value, size: 0, mutex: None };
-        let mut info = MEMORY_BASIC_INFORMATION::default();
-        // SAFETY: info is an out buffer of the size given and the view is mapped
-        let filled = unsafe { VirtualQuery(Some(view.Value as *const c_void), &mut info, std::mem::size_of::<MEMORY_BASIC_INFORMATION>()) };
-        if filled == 0 {
-            return None;
-        }
-        memory.size = info.RegionSize;
-        let mutex_name = wide(&protocol::map_mutex(name));
-        // SAFETY: NUL-terminated name
-        memory.mutex = unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE | MUTEX_MODIFY_STATE, false, PCWSTR(mutex_name.as_ptr())) }.ok().map(Owned);
-        Some(memory)
+        let view = ReadView::open(name)?;
+        Some(SharedMemory { view, mutex: Mutex::open_with(&protocol::map_mutex(name), MUTEX_ACCESS) })
     }
 
     /// The mapped size in bytes (a whole number of pages, as the mapping can't be asked its exact size).
     pub fn size(&self) -> usize {
-        self.size
+        self.view.len()
     }
 
     /// The first `len` bytes (fewer if the mapping is smaller), copied while holding the mapping's mutex; None if its owner doesn't let go in time.
     pub fn read(&self, len: usize) -> Option<Vec<u8>> {
-        let len = len.min(self.size);
-        let held = match &self.mutex {
-            Some(mutex) if got(mutex.0, LOCK_WAIT_MS) => Some(mutex),
-            Some(_) => return None,
+        let _held = match &self.mutex {
+            Some(mutex) => Some(mutex.lock(LOCK_WAIT_MS)?),
             None => None,
         };
-        let mut out = vec![0u8; len];
-        // SAFETY: the view is at least `size` >= len bytes and stays mapped; another process may write it, which a byte copy tolerates
-        unsafe { std::ptr::copy_nonoverlapping(self.view as *const u8, out.as_mut_ptr(), len) };
-        if let Some(mutex) = held {
-            // SAFETY: this thread got the mutex just above
-            unsafe {
-                let _ = ReleaseMutex(mutex.0);
-            }
-        }
-        Some(out)
-    }
-}
-
-impl Drop for SharedMemory {
-    fn drop(&mut self) {
-        // SAFETY: the view was mapped by open and is unmapped once, here
-        unsafe {
-            let _ = UnmapViewOfFile(MEMORY_MAPPED_VIEW_ADDRESS { Value: self.view });
-        }
+        Some(self.view.to_vec(len))
     }
 }
 
@@ -180,24 +113,24 @@ pub fn sender_info(name: &str) -> Info {
 }
 
 /// A sender's frame counter, a named semaphore that only exists while frame counting is on for the sender.
-pub struct FrameCounter(Owned);
+pub struct FrameCounter(OwnedHandle);
 
 impl FrameCounter {
     pub fn open(sender: &str) -> Option<FrameCounter> {
         let name = wide(&protocol::count_semaphore(sender));
-        // SAFETY: NUL-terminated name
-        unsafe { OpenSemaphoreW(SYNCHRONIZATION_SYNCHRONIZE | SEMAPHORE_MODIFY_STATE, false, PCWSTR(name.as_ptr())) }.ok().map(|h| FrameCounter(Owned(h)))
+        // SAFETY: name is NUL-terminated and outlives the call; the handle returned is ours
+        unsafe { OpenSemaphoreW(SYNCHRONIZATION_SYNCHRONIZE | SEMAPHORE_MODIFY_STATE, false, PCWSTR(name.as_ptr())).ok().map(|h| FrameCounter(owned(h))) }
     }
 
     /// The count as Spout's receivers read it (one less than the semaphore holds): 0 for a sender that doesn't count, and different
     /// from the last answer when it has made a frame since.
     pub fn read(&self) -> Option<i32> {
-        if !got(self.0 .0, 0) {
+        if !got(&self.0, 0) {
             return None;
         }
         let mut before = 0i32;
         // SAFETY: gives back the one count taken above; before is a valid out value
-        unsafe { ReleaseSemaphore(self.0 .0, 1, Some(&mut before)) }.ok()?;
+        unsafe { ReleaseSemaphore(raw(&self.0), 1, Some(&mut before)) }.ok()?;
         Some(before)
     }
 }
@@ -208,81 +141,96 @@ pub struct AccessLock(Access);
 
 enum Access {
     Keyed(IDXGIKeyedMutex),
-    Named(Owned),
+    Named(Mutex),
     Open,
 }
 
-// SAFETY: acquired and released by one thread at a time, which is all D3D11 asks of a keyed mutex
-unsafe impl Send for AccessLock {}
+/// The texture held for reading, let go when dropped, on the thread that got it.
+pub struct Held<'a> {
+    keyed: Option<&'a IDXGIKeyedMutex>,
+    _named: Option<Locked<'a>>,
+    _one_thread: PhantomData<*const ()>,
+}
+
+impl Drop for Held<'_> {
+    fn drop(&mut self) {
+        if let Some(mutex) = self.keyed {
+            // SAFETY: this thread acquired it in acquire, once for this guard
+            let _ = unsafe { mutex.ReleaseSync(0) };
+        }
+    }
+}
+
+/// AcquireSync's answer for a wait that ran out.
+const STILL_HELD: i32 = 0x102;
 
 impl AccessLock {
-    pub fn for_texture(sender: &str, texture: &SharedTexture) -> AccessLock {
+    /// Err for a texture that says it has a keyed mutex and won't give it: reading it under another lock would guard nothing.
+    pub fn for_texture(sender: &str, texture: &SharedTexture) -> Result<AccessLock, String> {
         if texture.keyed {
-            if let Ok(mutex) = texture.texture.cast::<IDXGIKeyedMutex>() {
-                return AccessLock(Access::Keyed(mutex));
-            }
+            let mutex = texture.texture.cast::<IDXGIKeyedMutex>().map_err(|e| format!("the shared texture's lock can't be had: {e}"))?;
+            return Ok(AccessLock(Access::Keyed(mutex)));
         }
-        let name = wide(&protocol::access_mutex(sender));
-        // SAFETY: NUL-terminated name
-        match unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE | MUTEX_MODIFY_STATE, false, PCWSTR(name.as_ptr())) } {
-            Ok(handle) => AccessLock(Access::Named(Owned(handle))),
-            Err(_) => AccessLock(Access::Open),
-        }
+        Ok(AccessLock(Mutex::open_with(&protocol::access_mutex(sender), MUTEX_ACCESS).map_or(Access::Open, Access::Named)))
     }
 
-    /// Whether the texture may be read now (always, without a lock to wait on). Release from the same thread after.
-    pub fn acquire(&self) -> bool {
-        match &self.0 {
-            // SAFETY: the vtable call is AcquireSync, whose plain HRESULT is read here because the Result form would take a timeout (0x102) for success
-            Access::Keyed(mutex) => unsafe { (Interface::vtable(mutex).AcquireSync)(Interface::as_raw(mutex), 0, LOCK_WAIT_MS) }.0 == 0,
-            Access::Named(mutex) => got(mutex.0, LOCK_WAIT_MS),
-            Access::Open => true,
-        }
-    }
-
-    pub fn release(&self) {
-        match &self.0 {
+    /// Holds the texture for reading (at once, without a lock to wait on). Ok(None) while its sender has it, Err when the lock is broken.
+    pub fn acquire(&self) -> Result<Option<Held<'_>>, String> {
+        let (keyed, named) = match &self.0 {
             Access::Keyed(mutex) => {
-                // SAFETY: a live keyed mutex this thread acquired
-                unsafe {
-                    let _ = mutex.ReleaseSync(0);
+                // SAFETY: the vtable call is AcquireSync, whose plain HRESULT is read here because the Result form would take a timeout (0x102) for success
+                let result = unsafe { (Interface::vtable(mutex).AcquireSync)(Interface::as_raw(mutex), 0, LOCK_WAIT_MS) }.0;
+                match result {
+                    0 => (Some(mutex), None),
+                    STILL_HELD => return Ok(None),
+                    // An abandoned keyed mutex is broken for good, as is its texture
+                    _ => return Err(format!("the sender's texture lock failed ({result:#x})")),
                 }
             }
-            Access::Named(mutex) => {
-                // SAFETY: this thread got the mutex in acquire
-                unsafe {
-                    let _ = ReleaseMutex(mutex.0);
-                }
-            }
-            Access::Open => {}
-        }
+            Access::Named(mutex) => match mutex.lock(LOCK_WAIT_MS) {
+                Some(held) => (None, Some(held)),
+                None => return Ok(None),
+            },
+            Access::Open => (None, None),
+        };
+        Ok(Some(Held { keyed, _named: named, _one_thread: PhantomData }))
     }
 }
 
 /// A texture a sender shared, opened on a device of ours.
 pub struct SharedTexture {
-    texture: ID3D11Texture2D,
-    pub width: u32,
-    pub height: u32,
-    /// The DXGI format number.
-    pub format: u32,
-    /// Whether it has a keyed mutex.
-    pub keyed: bool,
-}
-
-// SAFETY: moved between threads whole and used by one at a time, as the device it belongs to is
-unsafe impl Send for SharedTexture {}
-
-/// A texture the CPU can read, the size and format of one shared, that copies of it are made into.
-pub struct Staging {
+    /// The id of the Gpu it was opened on.
+    gpu: u64,
     texture: ID3D11Texture2D,
     width: u32,
     height: u32,
-    bytes_per_pixel: u32,
+    format: u32,
+    keyed: bool,
 }
 
-// SAFETY: as SharedTexture
-unsafe impl Send for Staging {}
+impl SharedTexture {
+    pub fn width(&self) -> u32 {
+        self.width
+    }
+
+    pub fn height(&self) -> u32 {
+        self.height
+    }
+
+    /// The DXGI format number.
+    pub fn format(&self) -> u32 {
+        self.format
+    }
+}
+
+/// A texture the CPU can read, the size and format of one shared, that copies of it are made into.
+pub struct Staging {
+    gpu: u64,
+    texture: ID3D11Texture2D,
+    width: u32,
+    height: u32,
+    family: u32,
+}
 
 /// One plane of the converter's picture: the target the shader draws it in and the staging texture it is read back from.
 struct Plane {
@@ -295,6 +243,8 @@ struct Plane {
 
 /// What turns pictures of one size and format into I420 on the card (a copy of the sender's texture, the shaders, a target per plane), used with the Gpu that made it.
 pub struct Converter {
+    gpu: u64,
+    family: u32,
     source: ID3D11Texture2D,
     source_view: ID3D11ShaderResourceView,
     vertex: ID3D11VertexShader,
@@ -311,11 +261,28 @@ pub struct Converter {
     pub(crate) fail_next: std::sync::atomic::AtomicBool,
 }
 
-// SAFETY: as SharedTexture
-unsafe impl Send for Converter {}
+/// The bytes a pixel takes in every format read back here.
+const BYTES_PER_PIXEL: usize = 4;
 
-/// A D3D11 device and its immediate context.
+/// The family of a four-byte format, within which Direct3D copies; None for every other format.
+fn family_of(format: u32) -> Option<u32> {
+    planes::card_formats(format).map(|(typeless, _)| typeless)
+}
+
+/// Direct3D leaves a copy between textures that don't match undefined, so one is refused here.
+fn same_picture(into: (u32, u32, u32), from: (u32, u32, Option<u32>)) -> Result<(), String> {
+    if (into.0, into.1) != (from.0, from.1) {
+        return Err(format!("the texture is {}x{} but the copy {}x{}", from.0, from.1, into.0, into.1));
+    }
+    if Some(into.2) != from.2 {
+        return Err("the texture's format doesn't match the copy's".into());
+    }
+    Ok(())
+}
+
+/// A D3D11 device and its immediate context. Direct3D lets one thread at a time use that context, so everything that does takes `&mut self`.
 pub struct Gpu {
+    id: u64,
     device: ID3D11Device,
     context: ID3D11DeviceContext,
     /// For the log: which graphics adapter this is.
@@ -327,8 +294,32 @@ pub struct Gpu {
     pub(crate) busy: std::sync::atomic::AtomicU32,
 }
 
-// SAFETY: moved between threads whole and used by one at a time, which D3D11's immediate context allows
-unsafe impl Send for Gpu {}
+fn next_id() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+/// A mapped staging texture, unmapped when dropped.
+struct Mapped<'a> {
+    context: &'a ID3D11DeviceContext,
+    texture: &'a ID3D11Texture2D,
+    map: D3D11_MAPPED_SUBRESOURCE,
+}
+
+impl Mapped<'_> {
+    /// Appends the texture's `height` rows of `row` bytes to `out`, packed; None for a map that can't hold them.
+    fn append(&self, row: usize, height: usize, out: &mut Vec<u8>) -> Option<()> {
+        // SAFETY: a mapped staging texture holds its rows RowPitch bytes apart, each as wide as the texture; row and height are the texture's own
+        unsafe { planes::append_rows(self.map.pData.cast_const().cast(), self.map.RowPitch as usize, row, height, out) }
+    }
+}
+
+impl Drop for Mapped<'_> {
+    fn drop(&mut self) {
+        // SAFETY: mapped by map_when_ready on this context, unmapped once
+        unsafe { self.context.Unmap(self.texture, 0) };
+    }
+}
 
 /// The locally unique id of the adapter a device is on, 0 when it can't be had.
 fn luid_of(device: &ID3D11Device) -> u64 {
@@ -364,7 +355,7 @@ impl Gpu {
         match (device, context) {
             (Some(device), Some(context)) => {
                 let luid = luid_of(&device);
-                Ok(Gpu { device, context, adapter: name, luid, #[cfg(test)] busy: std::sync::atomic::AtomicU32::new(0) })
+                Ok(Gpu { id: next_id(), device, context, adapter: name, luid, #[cfg(test)] busy: std::sync::atomic::AtomicU32::new(0) })
             }
             _ => Err(format!("Direct3D on {name} gave no device")),
         }
@@ -388,13 +379,27 @@ impl Gpu {
         let mut desc = D3D11_TEXTURE2D_DESC::default();
         // SAFETY: desc is a valid out buffer
         unsafe { texture.GetDesc(&mut desc) };
+        if desc.SampleDesc.Count != 1 {
+            return Err("the shared texture is multisampled, which can't be read".into());
+        }
         Ok(SharedTexture {
-            texture, width: desc.Width, height: desc.Height, format: desc.Format.0 as u32, keyed: desc.MiscFlags & D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX.0 as u32 != 0,
+            gpu: self.id, texture, width: desc.Width, height: desc.Height, format: desc.Format.0 as u32, keyed: desc.MiscFlags & D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX.0 as u32 != 0,
         })
     }
 
-    /// A staging texture to read copies of `like` from, whose pixels are `bytes_per_pixel` bytes each.
-    pub fn staging(&self, like: &SharedTexture, bytes_per_pixel: u32) -> Result<Staging, String> {
+    /// Refuses what another device made, which Direct3D mustn't be handed.
+    fn own(&self, gpu: u64) -> Result<(), String> {
+        if gpu == self.id {
+            Ok(())
+        } else {
+            Err("the texture belongs to another device".into())
+        }
+    }
+
+    /// A staging texture to read copies of `like` from, which has to be in a format of four bytes a pixel.
+    pub fn staging(&self, like: &SharedTexture) -> Result<Staging, String> {
+        self.own(like.gpu)?;
+        let family = family_of(like.format).ok_or_else(|| format!("DXGI format {} can't be read back", like.format))?;
         let desc = D3D11_TEXTURE2D_DESC {
             Width: like.width,
             Height: like.height,
@@ -410,36 +415,36 @@ impl Gpu {
         let mut made: Option<ID3D11Texture2D> = None;
         // SAFETY: desc is valid for the call and made is a valid out Option
         unsafe { self.device.CreateTexture2D(&desc, None, Some(&mut made)) }.map_err(|e| format!("making the staging texture: {e}"))?;
-        Ok(Staging { texture: made.ok_or("making the staging texture gave nothing")?, width: like.width, height: like.height, bytes_per_pixel })
+        Ok(Staging { gpu: self.id, texture: made.ok_or("making the staging texture gave nothing")?, width: like.width, height: like.height, family })
     }
 
     /// Copies the shared texture into the staging one and sends it to the graphics card, which the caller's lock has to cover; the copy is
     /// done by the time `read` returns.
-    pub fn copy(&self, into: &Staging, from: &SharedTexture) {
-        // SAFETY: both textures belong to this device and match in size and format
+    pub fn copy(&mut self, into: &Staging, from: &SharedTexture) -> Result<(), String> {
+        self.own(into.gpu)?;
+        self.own(from.gpu)?;
+        same_picture((into.width, into.height, into.family), (from.width, from.height, family_of(from.format)))?;
+        // SAFETY: both textures belong to this device and match in size and format family
         unsafe {
             self.context.CopySubresourceRegion(&into.texture, 0, 0, 0, 0, &from.texture, 0, None);
             self.context.Flush();
         }
+        Ok(())
     }
 
     /// The staging texture's pixels, rows packed with no padding, once the copy into it has finished; gives up at the deadline or when its stop is set.
-    pub fn read(&self, from: &Staging, deadline: &Deadline) -> Result<Vec<u8>, ReadError> {
+    pub fn read(&mut self, from: &Staging, deadline: &Deadline) -> Result<Vec<u8>, ReadError> {
+        self.own(from.gpu).map_err(ReadError::Failed)?;
         let mapped = self.map_when_ready(&from.texture, deadline, "reading the texture")?;
-        let row = from.width as usize * from.bytes_per_pixel as usize;
-        let mut out = Vec::with_capacity(row * from.height as usize);
-        for y in 0..from.height as usize {
-            // SAFETY: a mapped texture has `height` rows RowPitch bytes apart, each holding at least `row` bytes
-            out.extend_from_slice(unsafe { std::slice::from_raw_parts((mapped.pData as *const u8).add(y * mapped.RowPitch as usize), row) });
-        }
-        // SAFETY: mapped above and unmapped once
-        unsafe { self.context.Unmap(&from.texture, 0) };
+        let (row, height) = (from.width as usize * BYTES_PER_PIXEL, from.height as usize);
+        let mut out = Vec::with_capacity(row * height);
+        mapped.append(row, height, &mut out).ok_or_else(|| ReadError::Failed(format!("the card mapped rows of {} bytes for {row}", mapped.map.RowPitch)))?;
         Ok(out)
     }
 
     /// Maps a staging texture for reading as soon as the card is done with it. A plain Map would block with no way out when the card stalls, so this asks again
     /// with DO_NOT_WAIT until the deadline or the stop; the work is flushed first, as a poll never makes the card start it.
-    fn map_when_ready(&self, texture: &ID3D11Texture2D, deadline: &Deadline, what: &str) -> Result<D3D11_MAPPED_SUBRESOURCE, ReadError> {
+    fn map_when_ready<'a>(&'a self, texture: &'a ID3D11Texture2D, deadline: &Deadline, what: &str) -> Result<Mapped<'a>, ReadError> {
         // SAFETY: flushing the immediate context has no preconditions
         unsafe { self.context.Flush() };
         let polled = poll(deadline, || {
@@ -457,7 +462,7 @@ impl Gpu {
             }
         });
         match polled {
-            Polled::Ready(Ok(mapped)) => Ok(mapped),
+            Polled::Ready(Ok(map)) => Ok(Mapped { context: &self.context, texture, map }),
             Polled::Ready(Err(why)) => Err(ReadError::Failed(why)),
             Polled::Cancelled => Err(ReadError::Cancelled),
             Polled::TimedOut => Err(ReadError::TimedOut),
@@ -504,6 +509,7 @@ impl Gpu {
 
     /// What converts pictures like `like` to I420 on the card; made once for a texture.
     pub fn converter(&self, like: &SharedTexture) -> Result<Converter, String> {
+        self.own(like.gpu)?;
         let (typeless, view_format) = planes::card_formats(like.format).ok_or_else(|| format!("the card can't convert DXGI format {}", like.format))?;
         let (width, height) = (like.width, like.height);
         if width == 0 || height == 0 {
@@ -537,6 +543,8 @@ impl Gpu {
         // SAFETY: raster_desc is valid for the call and raster is a valid out Option
         unsafe { self.device.CreateRasterizerState(&raster_desc, Some(&mut raster)) }.map_err(|e| format!("making the rasterizer state: {e}"))?;
         Ok(Converter {
+            gpu: self.id,
+            family: typeless,
             source,
             source_view,
             vertex: vertex.ok_or("making the vertex shader gave nothing")?,
@@ -554,11 +562,11 @@ impl Gpu {
     }
 
     /// Copies the shared texture into the converter's own and sends it to the card; the caller's lock covers this and can be let go after, as the rest reads the copy.
-    pub fn copy_to_converter(&self, into: &Converter, from: &SharedTexture) -> Result<(), String> {
-        if (from.width, from.height) != (into.width, into.height) {
-            return Err(format!("the texture is {}x{} but the converter {}x{}", from.width, from.height, into.width, into.height));
-        }
-        // SAFETY: both textures belong to this device, match in size and are of one format family
+    pub fn copy_to_converter(&mut self, into: &Converter, from: &SharedTexture) -> Result<(), String> {
+        self.own(into.gpu)?;
+        self.own(from.gpu)?;
+        same_picture((into.width, into.height, into.family), (from.width, from.height, family_of(from.format)))?;
+        // SAFETY: both textures belong to this device and match in size and format family
         unsafe {
             self.context.CopySubresourceRegion(&into.source, 0, 0, 0, 0, &from.texture, 0, None);
             self.context.Flush();
@@ -567,7 +575,8 @@ impl Gpu {
     }
 
     /// The picture last copied into the converter as I420 (luma, U, V, packed with no padding), made by the shaders; waits for the card to finish, until the deadline or the stop at the most.
-    pub fn convert(&self, converter: &Converter, deadline: &Deadline) -> Result<Vec<u8>, ReadError> {
+    pub fn convert(&mut self, converter: &Converter, deadline: &Deadline) -> Result<Vec<u8>, ReadError> {
+        self.own(converter.gpu).map_err(ReadError::Failed)?;
         #[cfg(test)]
         if converter.fail_next.swap(false, std::sync::atomic::Ordering::SeqCst) {
             return Err(ReadError::Failed("made to fail by a test".into()));
@@ -604,25 +613,18 @@ impl Gpu {
     /// Appends one plane's bytes, rows packed with no padding.
     fn read_plane(&self, plane: &Plane, deadline: &Deadline, out: &mut Vec<u8>) -> Result<(), ReadError> {
         let mapped = self.map_when_ready(&plane.staging, deadline, "reading a plane")?;
-        let (row, height, pitch) = (plane.width as usize, plane.height as usize, mapped.RowPitch as usize);
-        let packed = if mapped.pData.is_null() {
-            None
-        } else {
-            // SAFETY: a mapped texture holds `height` rows `RowPitch` bytes apart, each at least `row` bytes, and this stops short of the padding after the last
-            let bytes = unsafe { std::slice::from_raw_parts(mapped.pData as *const u8, planes::mapped_len(pitch, row, height)) };
-            planes::pack_rows(bytes, pitch, row, height, out)
-        };
-        // SAFETY: mapped above and unmapped once, whatever came of the packing
-        unsafe { self.context.Unmap(&plane.staging, 0) };
-        packed.ok_or_else(|| ReadError::Failed(format!("a plane's rows are {pitch} bytes apart, shorter than the {row} they hold")))
+        let (row, height) = (plane.width as usize, plane.height as usize);
+        mapped.append(row, height, out).ok_or_else(|| ReadError::Failed(format!("a plane's rows are {} bytes apart, shorter than the {row} they hold", mapped.map.RowPitch)))
     }
 
     /// Copies the picture last copied into the converter into the BGRA staging texture, for a frame the shaders failed on (`read` waits for it).
-    pub fn copy_source(&self, into: &Staging, from: &Converter) {
+    pub fn copy_source(&mut self, into: &Staging, from: &Converter) -> Result<(), String> {
+        self.own(into.gpu)?;
+        self.own(from.gpu)?;
+        same_picture((into.width, into.height, into.family), (from.width, from.height, Some(from.family)))?;
         // SAFETY: both textures belong to this device and match in size and format family
-        unsafe {
-            self.context.CopyResource(&into.texture, &from.source);
-        }
+        unsafe { self.context.CopyResource(&into.texture, &from.source) };
+        Ok(())
     }
 }
 

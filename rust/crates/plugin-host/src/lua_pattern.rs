@@ -443,7 +443,7 @@ const WRAPPER: usize = 1;
 /// its results or a plain error, as luaL_error gives. Being a C function, it keeps its caller's frame and name even when tail-called.
 unsafe extern "C-unwind" fn guard(state: *mut mlua::ffi::lua_State) -> std::os::raw::c_int {
     use mlua::ffi::*;
-    // SAFETY: only Lua's own stack functions, on the stack Lua gave this function, and nothing with a destructor alive when lua_error unwinds
+    // SAFETY: state is the live VM calling this, whose upvalue is the function `guarded` put there, with stack room for the two pushes (Lua gives a C function 20 slots), and nothing with a destructor is alive when lua_call or lua_error unwinds
     unsafe {
         let given = lua_gettop(state);
         lua_pushvalue(state, lua_upvalueindex(1));

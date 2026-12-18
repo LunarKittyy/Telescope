@@ -97,6 +97,8 @@ pub struct ConnectionPlugin {
     active_key: Option<String>,
     /// The "No source yet" banner, while it may still be up.
     no_phone_issue: Option<Issue>,
+    /// The "Can't connect" banner and the phone it is about, while it may still be up.
+    unreachable_issue: Option<(String, Issue)>,
     desktop_version: String,
     version_notice: Option<(String, Issue)>,
     updating_phone: bool,
@@ -148,7 +150,7 @@ fn test_offer_file() -> Option<std::path::PathBuf> {
 impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
-            link, shared, poster: None, sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None,
+            link, shared, poster: None, sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None,
             updating_phone: false, update_note: None, add: None, add_open: false, add_kind: String::new(), found: Vec::new(), kinds: BTreeMap::new(), step_error: String::new(), statuses: HashMap::new(), same_phone: None,
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
@@ -469,6 +471,9 @@ impl ConnectionPlugin {
         if current {
             self.drop_stale_update_note(&res);
         }
+        if current && res.status == PhoneStatus::Ready {
+            self.clear_unreachable(host, phone_id);
+        }
         let (save, ready) = self.conn().on_resolved(check_id, phone_id, res);
         if save {
             host.schedule_save();
@@ -556,10 +561,12 @@ impl ConnectionPlugin {
                 let Some(name) = name else { return };
                 let actions = fix_actions(&resolution, preference, self.apk_bundled, self.adb_available).into_iter()
                     .map(|fix| IssueAction { label: fix.label(), does: fix_does(fix, &source_id) }).collect();
-                host.show_issue("start", Issue {
+                let issue = Issue {
                     title: tr("Can't connect to the phone"), text: problem_text(&resolution, &name, self.adb_available),
                     actions, kind: "err".into(), details: String::new(), tell_dismiss: false,
-                });
+                };
+                self.unreachable_issue = Some((source_id, issue.clone()));
+                host.show_issue("start", issue);
             }
             StartProblem::Forward { source_id } => {
                 host.show_issue("start", Issue {
@@ -568,6 +575,15 @@ impl ConnectionPlugin {
                     actions: vec![IssueAction { label: tr("Try again"), does: IssueDoes::StartAgain { source_id: Some(source_id), before: None } }],
                     kind: "err".into(), details: String::new(), tell_dismiss: false,
                 });
+            }
+        }
+    }
+
+    /// The phone answers or was paired again: a banner saying it can't be reached is out of date.
+    fn clear_unreachable(&mut self, host: &mut dyn Host, phone_id: &str) {
+        if self.unreachable_issue.as_ref().is_some_and(|(id, _)| id == phone_id) {
+            if let Some((_, issue)) = self.unreachable_issue.take() {
+                host.clear_issue(Some("start"), Some(&issue));
             }
         }
     }
@@ -694,12 +710,14 @@ impl ConnectionPlugin {
     /// Hands the stream over to route; held: hold_stream_forward holds its forward, let go once prepare_route counted it.
     fn hand_over(&mut self, host: &mut dyn Host, phone_id: &str, route: &RouteSpec, held: bool) {
         let moving = host.hand_over_stream(route, Some(phone_id));
+        // A forward that died after the worker opened it isn't a failed hand-over: the next USB check opens another
+        let died = matches!(route, RouteSpec::Usb { serial } if held && !self.shared.stream_forward_works(serial));
         if let (true, RouteSpec::Usb { serial }) = (held, route) {
             // Removing the forward is adb too when the hand-over didn't take it
             let (shared, serial) = (self.shared.clone(), serial.clone());
             std::thread::spawn(move || shared.release_stream_forward(&serial));
         }
-        if !moving {
+        if !moving && !died {
             self.conn().switch_usb_visible = true;
             self.render(host);
         }
@@ -1141,8 +1159,10 @@ impl ConnectionPlugin {
 
     fn finish_pairing(&mut self, host: &mut dyn Host, phone: PairedPhone, take_over: Option<String>) {
         let pid = phone.id.clone();
+        self.clear_unreachable(host, &pid);
         let paired = match take_over {
             Some(old_id) => {
+                self.clear_unreachable(host, &old_id);
                 log::info!("{} paired with a new id; moving its settings over", phone.name);
                 host.move_device_settings(&old_id, &pid);
                 self.conn().take_over(&old_id, phone);
@@ -1504,6 +1524,9 @@ pub fn card_props(c: &Connection, ctx: &CardCtx) -> Value {
         note = t.clone();
     } else if ctx.updating_phone {
         note = tr("Updating the phone app over USB…");
+    }
+    if let Some((_, why)) = c.camera_error.as_ref().filter(|(id, _)| c.streaming && *id == phone.id) {
+        (note_kind, note) = ("status_warn".into(), why.clone());
     }
     let action = if c.streaming { None } else { outdated_action(res, ctx.apk_bundled, ctx.adb_available) };
     if action == Some(Fix::UpdateOverUsb) && ctx.update_note.is_none() && !ctx.updating_phone {
@@ -1976,7 +1999,8 @@ impl Plugin for ConnectionPlugin {
     }
 
     fn ensure_virtual_camera(&mut self, host: &mut dyn Host, interactive: bool, source_id: Option<&str>) -> bool {
-        let Some(outputs) = self.outputs.clone().filter(|_| !crate::platform::windows()) else { return true };
+        // Nothing to set up on Windows, or where there's no virtual camera at all
+        let Some(outputs) = self.outputs.clone().filter(|o| !crate::platform::windows() && o.available()) else { return true };
         if outputs.slots().iter().any(|s| s.slot == 0) {
             return true;
         }
@@ -1998,7 +2022,9 @@ impl Plugin for ConnectionPlugin {
             // Started by itself (nobody at the keyboard asked): no password prompt out of nowhere
             let again = IssueDoes::StartAgain { source_id: source_id.map(str::to_string), before: None };
             host.show_issue("start", Issue {
-                title: tr("The virtual camera is off"), text: tr("Your password is needed to switch on the virtual camera."),
+                title: tr("The virtual camera is off"),
+                text: if status.usb_rule { tr("Your password is needed to switch on the virtual camera.") }
+                    else { tr("Your password is needed to switch on the virtual camera and set up the USB link.") },
                 actions: vec![IssueAction { label: tr("Switch on"), does: again }],
                 kind: "warn".into(), details: String::new(), tell_dismiss: false,
             });
@@ -2006,7 +2032,7 @@ impl Plugin for ConnectionPlugin {
         }
         // Python's question held the Start up; here it ends this one and an OK starts again once the camera is on
         self.vcam_source = source_id.map(str::to_string);
-        host.set_ui_props("card", &json!({"vcam-open": true}));
+        host.set_ui_props("card", &json!({"vcam-open": true, "vcam-usb": !status.usb_rule}));
         false
     }
 
@@ -2025,6 +2051,16 @@ impl Plugin for ConnectionPlugin {
         let pid = Some(stream.source_id.as_str()).filter(|s| !s.is_empty());
         self.show_selected(host, pid);
         self.on_stream_start(host, stream);
+    }
+
+    fn on_camera_off(&mut self, host: &mut dyn Host) {
+        self.conn().on_camera_off();
+        self.render(host);
+    }
+
+    fn on_camera_on(&mut self, host: &mut dyn Host) {
+        self.conn().on_camera_on();
+        self.render(host);
     }
 
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
@@ -2402,6 +2438,8 @@ mod tests {
         status: Mutex<SetupStatus>,
         result: Mutex<SetupResult>,
         asked: Mutex<Vec<bool>>,
+        /// A system with no virtual camera at all.
+        none: std::sync::atomic::AtomicBool,
     }
 
     impl FakeOutputs {
@@ -2410,6 +2448,7 @@ mod tests {
                 status: Mutex::new(SetupStatus { loaded, ..SetupStatus::default() }),
                 result: Mutex::new(SetupResult { ok: true, message: "ok".into(), command: None }),
                 asked: Mutex::default(),
+                none: Default::default(),
             })
         }
 
@@ -2419,6 +2458,9 @@ mod tests {
     }
 
     impl Outputs for FakeOutputs {
+        fn available(&self) -> bool {
+            !self.none.load(std::sync::atomic::Ordering::SeqCst)
+        }
         fn slots(&self) -> Vec<Slot> {
             Vec::new()
         }
@@ -2619,6 +2661,16 @@ mod tests {
     }
 
     #[test]
+    fn where_theres_no_virtual_camera_a_start_goes_ahead() {
+        let _lock = linux();
+        let outputs = FakeOutputs::new(false);
+        outputs.none.store(true, std::sync::atomic::Ordering::SeqCst);
+        let mut e = vcam_env(&outputs);
+        assert!(e.start(true));
+        assert!(!e.vcam_open() && e.start_issue().is_none());
+    }
+
+    #[test]
     fn a_start_nobody_asked_for_never_prompts_for_a_password() {
         let _lock = linux();
         let outputs = FakeOutputs::new(false);
@@ -2628,6 +2680,22 @@ mod tests {
         let issue = e.start_issue().unwrap();
         assert_eq!(issue.title, "The virtual camera is off");
         assert!(matches!(&issue.actions[0].does, IssueDoes::StartAgain { source_id: Some(s), before: None } if s == "id-a"));
+    }
+
+    #[test]
+    fn the_prompt_says_whether_it_also_sets_up_the_usb_link() {
+        let _lock = linux();
+        // Cameras off, USB rule there or not: the question and the "switch on" issue name only what the prompt will do
+        for (rule, in_question) in [(false, true), (true, false)] {
+            let outputs = FakeOutputs::new(false);
+            outputs.status.lock().unwrap().usb_rule = rule;
+            let mut e = vcam_env(&outputs);
+            assert!(!e.start(true));
+            assert_eq!(e.props("card").get("vcam-usb").and_then(Value::as_bool), Some(in_question), "rule {rule}");
+            let mut e = vcam_env(&outputs);
+            assert!(!e.start(false));
+            assert_eq!(e.start_issue().unwrap().text.contains("USB link"), in_question, "rule {rule}");
+        }
     }
 
     #[test]
@@ -2921,6 +2989,46 @@ mod tests {
     }
 
     #[test]
+    fn a_camera_that_stays_off_says_why_instead_of_reconnecting() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        e.shared.conn().set_stream_route(Some(wifi()));
+        e.host.focused = Some("id-a".into());
+        e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video.h264".into(), session: 0 });
+        e.plugin.on_event(&mut e.host, &Event::StreamLost { source_id: "id-a".into() });
+        e.shared.conn().camera_error = Some(("id-a".into(), "Another app may be using it.".into()));
+        e.plugin.on_camera_off(&mut e.host);
+        assert_eq!(e.status(), "Streaming over Wi-Fi");
+        assert_eq!(e.props("card")["note-text"], "Another app may be using it.");
+        assert_eq!(e.props("card")["note-kind"], "status_warn");
+        e.plugin.on_camera_on(&mut e.host);
+        assert_eq!(e.props("card")["note-text"], "");
+    }
+
+    #[test]
+    fn a_cant_connect_banner_goes_once_the_phone_is_ready() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        e.ask_start();
+        assert!(e.issue("start").is_some());
+        e.resolve(Resolution::new(PhoneStatus::Unreachable));
+        assert!(e.issue("start").is_some(), "still unreachable");
+        e.resolve(Resolution::new(PhoneStatus::Ready));
+        assert!(e.issue("start").is_none());
+    }
+
+    #[test]
+    fn pairing_the_phone_again_takes_down_its_cant_connect_banner() {
+        let mut e = env();
+        e.add("id-a", "Pixel");
+        e.link.answer(Resolution::new(PhoneStatus::NotPaired));
+        e.ask_start();
+        assert!(e.issue("start").unwrap().text.contains("doesn't recognise"));
+        e.pair(phone("id-a", "Pixel"));
+        assert!(e.issue("start").is_none());
+    }
+
+    #[test]
     fn start_without_a_phone_explains_and_refuses() {
         let mut e = env();
         assert_eq!(e.ask_start(), None);
@@ -3163,8 +3271,8 @@ mod tests {
         *e.link.install_panics.lock().unwrap() = true;
         e.add("id-a", "Pixel");
         e.ui("card", "update", vec![]);
-        std::thread::sleep(Duration::from_millis(50));
-        e.settle();
+        // The panic takes its own time to unwind on a loaded computer
+        e.settle_until(|e| !e.plugin.updating_phone);
         assert_eq!(e.props("card")["note-text"], "Couldn't update the phone app: no space left");
         assert!(!e.plugin.updating_phone);
     }

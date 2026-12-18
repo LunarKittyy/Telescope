@@ -1,26 +1,26 @@
-//! A deadline-bound TCP connection for stream sources that can be stopped while blocked on the network.
+//! A deadline-bound connection (TCP, or a Unix socket) for stream sources that can be stopped while blocked on it.
 
 use telescope_core::media::{FeedStopper, OpenStop};
 use polling::{Event, Events, Poller};
-use socket2::{Domain, Protocol, Socket, Type};
+use socket2::{Domain, Protocol, SockAddr, Socket, Type};
 use std::io::{self, ErrorKind, Read, Write};
-use std::net::{Shutdown, SocketAddr, TcpStream};
+use std::net::{Shutdown, SocketAddr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
-pub struct TcpReader {
-    stop: Arc<TcpStop>,
+pub struct DeadlineSocket {
+    stop: Arc<SocketStop>,
     events: Events,
 }
 
-struct TcpStop {
+struct SocketStop {
     poller: Poller,
-    socket: TcpStream,
+    socket: Socket,
     stopped: AtomicBool,
 }
 
-struct Stopper(Arc<TcpStop>);
+struct Stopper(Arc<SocketStop>);
 
 impl FeedStopper for Stopper {
     fn stop(&self) {
@@ -28,7 +28,7 @@ impl FeedStopper for Stopper {
     }
 }
 
-impl TcpStop {
+impl SocketStop {
     fn stop(&self) {
         if !self.stopped.swap(true, Ordering::AcqRel) {
             let _ = self.socket.shutdown(Shutdown::Both);
@@ -37,26 +37,36 @@ impl TcpStop {
     }
 }
 
-impl TcpReader {
+impl DeadlineSocket {
     pub fn connect(address: SocketAddr, deadline: Instant, open: &OpenStop) -> io::Result<Self> {
+        Self::connect_to(Domain::for_address(address), Some(Protocol::TCP), &address.into(), deadline, open)
+    }
+
+    #[cfg(unix)]
+    pub fn connect_unix(path: &std::path::Path, deadline: Instant, open: &OpenStop) -> io::Result<Self> {
+        Self::connect_to(Domain::UNIX, None, &SockAddr::unix(path)?, deadline, open)
+    }
+
+    fn connect_to(domain: Domain, protocol: Option<Protocol>, address: &SockAddr, deadline: Instant, open: &OpenStop) -> io::Result<Self> {
         if open.stopped() {
             return Err(ErrorKind::ConnectionAborted.into());
         }
-        let socket = Socket::new(Domain::for_address(address), Type::STREAM, Some(Protocol::TCP))?;
+        let socket = Socket::new(domain, Type::STREAM, protocol)?;
         socket.set_nonblocking(true)?;
-        let connecting = match socket.connect(&address.into()) {
+        let connecting = match socket.connect(address) {
             Ok(()) => false,
             Err(error) if connect_pending(&error) => true,
             Err(error) => return Err(error),
         };
-        let stop = Arc::new(TcpStop {
-            socket: socket.into(),
+        let stop = Arc::new(SocketStop {
+            socket,
             poller: Poller::new()?,
             stopped: AtomicBool::new(false),
         });
-        // SAFETY: TcpReader removes the socket from the poller before releasing it.
-        unsafe { stop.poller.add(&stop.socket, Event::none(0))? };
+        // Made first, so its drop takes the socket out again even when adding it only half works
         let mut reader = Self { stop: stop.clone(), events: Events::new() };
+        // SAFETY: DeadlineSocket removes the socket from the poller before releasing it.
+        unsafe { stop.poller.add(&stop.socket, Event::none(0))? };
         open.watch(move || stop.stop());
         reader.check(Some(deadline))?;
         if connecting {
@@ -131,7 +141,7 @@ impl TcpReader {
     }
 }
 
-impl Drop for TcpReader {
+impl Drop for DeadlineSocket {
     fn drop(&mut self) {
         let _ = self.stop.poller.delete(&self.stop.socket);
         self.stop.stop();

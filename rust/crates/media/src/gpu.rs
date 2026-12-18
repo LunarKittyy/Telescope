@@ -628,7 +628,7 @@ impl Gpu {
     }
 
     fn convert_draw(&self, enc: &mut wgpu::CommandEncoder, planes: &[wgpu::TextureView; 3], target: &wgpu::Texture, settings: &[u32; 12]) {
-        let buf = self.uniform(bytemuck_u32(settings));
+        let buf = self.uniform(bytemuck::cast_slice(settings));
         let view = target.create_view(&Default::default());
         let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("convert"),
@@ -1412,11 +1412,6 @@ fn device_removed(device: &wgpu::Device) -> Option<String> {
 #[cfg(not(windows))]
 fn device_removed(_device: &wgpu::Device) -> Option<String> {
     None
-}
-
-fn bytemuck_u32(v: &[u32]) -> &[u8] {
-    // SAFETY: u32 has no padding and any byte pattern is a valid u8
-    unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, std::mem::size_of_val(v)) }
 }
 
 fn draw(enc: &mut wgpu::CommandEncoder, pipeline: &wgpu::RenderPipeline, binds: &[&wgpu::BindGroup], view: &wgpu::TextureView) {

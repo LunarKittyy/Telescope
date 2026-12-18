@@ -55,11 +55,19 @@ fn save_is_atomic_no_leftover_tmp_file() {
 #[cfg(unix)]
 #[test]
 fn saved_config_is_private_whatever_the_umask() {
-    // SAFETY: umask is process-wide; nothing else in this crate's tests creates files while it is 022 except tests that only read modes back
-    let old = unsafe { libc::umask(0o022) };
+    /// Puts the umask back however the test ends.
+    struct Umask(libc::mode_t);
+    impl Drop for Umask {
+        fn drop(&mut self) {
+            // SAFETY: takes a plain number
+            unsafe { libc::umask(self.0) };
+        }
+    }
     let f = file_in(&scratch_dir("config").join("fresh"));
+    // SAFETY: takes a plain number. It is process-wide, which nextest's process per test keeps to this one
+    let old = Umask(unsafe { libc::umask(0o022) });
     let saved = f.save(&mut empty());
-    unsafe { libc::umask(old) };
+    drop(old);
     assert!(saved);
     assert_eq!(mode(f.path()), 0o600);
     assert_eq!(mode(f.path().parent().unwrap()), 0o700);

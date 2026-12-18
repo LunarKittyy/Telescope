@@ -115,7 +115,7 @@ class SessionServer(
                 Route.Hello -> {
                     val snap = commands.snapshot()
                     HttpWire.sendJson(out, Json.encodeToString(
-                        Hello.serializer(), Hello(PROTOCOL_VERSION, snap.phoneId, snap.phoneName, appVersion, appBuild, presence = 1)))
+                        Hello.serializer(), Hello(PROTOCOL_VERSION, snap.phoneId, snap.phoneName, appVersion, appBuild, presence = 1, accessory = 1)))
                 }
 
                 Route.Ping -> {

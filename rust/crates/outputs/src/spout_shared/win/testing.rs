@@ -15,7 +15,7 @@ pub fn warp() -> Gpu {
     }
     let device = device.expect("a device");
     let luid = luid_of(&device);
-    Gpu { device, context: context.expect("a context"), adapter: "WARP".into(), luid, busy: std::sync::atomic::AtomicU32::new(0) }
+    Gpu { id: next_id(), device, context: context.expect("a context"), adapter: "WARP".into(), luid, busy: std::sync::atomic::AtomicU32::new(0) }
 }
 
 /// Every device these tests can try: WARP, and the machine's own graphics card when it has one.
@@ -30,7 +30,8 @@ pub fn devices() -> Vec<Gpu> {
 
 /// A texture of `format` (a DXGI number) holding `data`, as if a sender had shared it; bound to nothing, so the converter needs a copy of its own.
 pub fn texture_with(gpu: &Gpu, (width, height): (u32, u32), format: u32, data: &[u8]) -> SharedTexture {
-    assert_eq!(data.len(), width as usize * height as usize * 4);
+    assert_eq!(data.len(), width as usize * height as usize * BYTES_PER_PIXEL);
+    assert!(family_of(format).is_some(), "a format of four bytes a pixel");
     let desc = D3D11_TEXTURE2D_DESC {
         Width: width,
         Height: height,
@@ -47,7 +48,7 @@ pub fn texture_with(gpu: &Gpu, (width, height): (u32, u32), format: u32, data: &
     let mut made: Option<ID3D11Texture2D> = None;
     // SAFETY: desc and initial are valid for the call, data holds the `height` rows of `width * 4` bytes that initial says, and made is a valid out Option
     unsafe { gpu.device.CreateTexture2D(&desc, Some(&initial), Some(&mut made)) }.expect("a texture");
-    SharedTexture { texture: made.expect("a texture"), width, height, format, keyed: false }
+    SharedTexture { gpu: gpu.id, texture: made.expect("a texture"), width, height, format, keyed: false }
 }
 
 /// Bytes that run through every channel value, the same for the same seed.

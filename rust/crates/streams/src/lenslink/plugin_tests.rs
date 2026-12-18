@@ -79,8 +79,21 @@ fn a_found_phone_is_added_in_one_press_and_followed_to_a_new_address() {
 
     announce(&mut plugin, &mut host, &[seen("Test iPhone", "192.168.1.31")]);
     assert_eq!(offered(&host).sources[0].sub, "iPhone with LensLink \u{b7} 192.168.1.31");
-    let source = LensLinkSource::saved(&plugin.saved[0], plugin.seen.clone());
+    let source = LensLinkSource::saved(&plugin.saved[0], plugin.seen.clone(), plugin.mics.of(&plugin.saved[0].id, false));
     assert_eq!(source.resolve(&OpenStop::default()).unwrap(), "192.168.1.31:9979".parse().unwrap());
+}
+
+#[test]
+fn an_added_phone_has_its_own_mic_until_it_is_removed() {
+    let (mut plugin, mut host) = (LensLinkPlugin::new(None).without_discovery(), FakeHost::new());
+    let mics = plugin.mics();
+    plugin.on_event(&mut host, &entered("192.168.1.20"));
+    let id = plugin.saved[0].id.clone();
+    assert!(mics.has(&id));
+    assert_eq!(mics.key(&id), "lenslink://wifi/audio");
+
+    plugin.on_event(&mut host, &Event::ForgetSourceRequested { source_id: id.clone() });
+    assert!(!mics.has(&id));
 }
 
 #[test]
@@ -94,7 +107,7 @@ fn a_followed_phone_that_stops_announcing_is_not_looked_for_at_its_old_address()
     announce(&mut plugin, &mut host, &[seen("Test iPhone", "192.168.1.30")]);
     plugin.on_event(&mut host, &Event::FoundSourceAdded { source_id: "lenslink:Test iPhone".into() });
     announce(&mut plugin, &mut host, &[]);
-    let source = LensLinkSource::saved(&plugin.saved[0], plugin.seen.clone());
+    let source = LensLinkSource::saved(&plugin.saved[0], plugin.seen.clone(), plugin.mics.of(&plugin.saved[0].id, false));
 
     // It waits for the phone, wherever that turns up
     let seen_now = plugin.seen.clone();

@@ -122,6 +122,7 @@ fn x11_transient(display: *mut x11_dl::xlib::Display, child: std::ffi::c_ulong, 
     }
     XLIB.with(|x| {
         if let Some(x) = x {
+            // SAFETY: the caller's display and window ids are from live winit windows
             unsafe {
                 (x.XSetTransientForHint)(display, child, parent);
                 (x.XFlush)(display);
@@ -186,6 +187,7 @@ mod wayland {
     fn with_sender<R>(display: *mut c_void, f: impl FnOnce(&Sender) -> Option<R>) -> Option<R> {
         SENDER.with(|cell| {
             let sender = cell.get_or_init(|| {
+                // SAFETY: winit's display, which lives as long as the event loop this thread runs
                 let connection = Connection::from_backend(unsafe { Backend::from_foreign_display(display.cast()) });
                 let mut queue = connection.new_event_queue();
                 let mut state = State::default();
@@ -198,12 +200,14 @@ mod wayland {
     }
 
     fn toplevel(sender: &Sender, w: &winit::window::Window) -> Option<XdgToplevel> {
+        // SAFETY: the toplevel of a window borrowed here, so it is live
         let id = unsafe { ObjectId::from_ptr(XdgToplevel::interface(), w.xdg_toplevel()?.as_ptr().cast()) }.ok()?;
         XdgToplevel::from_id(&sender.connection, id).ok()
     }
 
     fn surface(sender: &Sender, w: &winit::window::Window) -> Option<WlSurface> {
         let RawWindowHandle::Wayland(handle) = w.window_handle().ok()?.as_raw() else { return None };
+        // SAFETY: the surface of a window borrowed here, so it is live
         let id = unsafe { ObjectId::from_ptr(WlSurface::interface(), handle.surface.as_ptr().cast()) }.ok()?;
         WlSurface::from_id(&sender.connection, id).ok()
     }

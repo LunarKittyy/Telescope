@@ -71,7 +71,9 @@ impl Port for Fake {
             } else if id == WPD_COMMAND_MTP_EXT_WRITE_DATA.pid {
                 let (mut at, mut size) = (std::ptr::null_mut::<u8>(), 0u32);
                 p.GetBufferValue(&WPD_PROPERTY_MTP_EXT_TRANSFER_DATA, &mut at, &mut size)?;
-                self.wrote.borrow_mut().extend_from_slice(std::slice::from_raw_parts(at, size as usize));
+                if size > 0 {
+                    self.wrote.borrow_mut().extend_from_slice(std::slice::from_raw_parts(at, size as usize));
+                }
                 CoTaskMemFree(Some(at as *const _));
                 r.SetUnsignedIntegerValue(&WPD_PROPERTY_MTP_EXT_TRANSFER_NUM_BYTES_WRITTEN, size)?;
             }
@@ -82,7 +84,7 @@ impl Port for Fake {
 
 #[test]
 fn a_transfer_whose_length_is_64_bit_is_read_whole() {
-    let _com = Com::new();
+    let _com = Com::new().unwrap();
     let data: Vec<u8> = (0..1000u32).map(|i| i as u8).collect();
     let port = Fake::serving(data.clone());
     let reply = run(&port, READ_OP, &[], None).unwrap();
@@ -92,7 +94,7 @@ fn a_transfer_whose_length_is_64_bit_is_read_whole() {
 
 #[test]
 fn a_transfer_opened_without_a_response_code_goes_ahead_and_takes_its_code_from_the_end() {
-    let _com = Com::new();
+    let _com = Com::new().unwrap();
     let data: Vec<u8> = (0..1000u32).map(|i| i as u8).collect();
     let mut port = Fake::serving(data.clone());
     port.quiet_start = true;
@@ -107,7 +109,7 @@ fn a_transfer_opened_without_a_response_code_goes_ahead_and_takes_its_code_from_
 
 #[test]
 fn a_reply_with_no_response_code_where_one_is_due_is_an_error_not_a_zero() {
-    let _com = Com::new();
+    let _com = Com::new().unwrap();
     let mut port = Fake::serving(vec![1, 2, 3]);
     port.quiet_start = true;
     port.quiet_end = true;
@@ -124,7 +126,7 @@ fn a_reply_with_no_response_code_where_one_is_due_is_an_error_not_a_zero() {
 #[test]
 fn the_transfer_length_round_trips_as_64_bit_even_past_32_bits() {
     // Windows converts a 64 bit value for the 32 bit getter when it fits, but a length past 4 GiB must survive as it is
-    let _com = Com::new();
+    let _com = Com::new().unwrap();
     let v = values().unwrap();
     // SAFETY: a values object made here
     unsafe {
@@ -135,7 +137,7 @@ fn the_transfer_length_round_trips_as_64_bit_even_past_32_bits() {
 
 #[test]
 fn data_sent_to_the_camera_announces_its_length_as_64_bit_and_arrives_whole() {
-    let _com = Com::new();
+    let _com = Com::new().unwrap();
     let data: Vec<u8> = (0..(DEFAULT_CHUNK as usize + 5)).map(|i| (i % 251) as u8).collect();
     let port = Fake::serving(Vec::new());
     let reply = run(&port, WRITE_OP, &[0x5007], Some(&data)).unwrap();
@@ -147,7 +149,7 @@ fn data_sent_to_the_camera_announces_its_length_as_64_bit_and_arrives_whole() {
 
 #[test]
 fn a_transfer_of_unknown_length_is_read_until_a_short_chunk_and_never_reserved_for() {
-    let _com = Com::new();
+    let _com = Com::new().unwrap();
     for sentinel in [u64::MAX, u64::from(u32::MAX)] {
         let mut port = Fake::serving(vec![7; 1000]);
         port.announce = sentinel;
@@ -157,7 +159,7 @@ fn a_transfer_of_unknown_length_is_read_until_a_short_chunk_and_never_reserved_f
 
 #[test]
 fn a_transfer_that_ends_before_its_length_is_an_error() {
-    let _com = Com::new();
+    let _com = Com::new().unwrap();
     let mut port = Fake::serving(vec![1; 600]);
     port.announce = 1000;
     assert!(run(&port, READ_OP, &[], None).is_err());
@@ -166,7 +168,7 @@ fn a_transfer_that_ends_before_its_length_is_an_error() {
 
 #[test]
 fn a_length_bigger_than_a_frame_is_refused_before_anything_is_read() {
-    let _com = Com::new();
+    let _com = Com::new().unwrap();
     let mut port = Fake::serving(vec![1; 10]);
     port.announce = 1 << 40;
     assert!(run(&port, READ_OP, &[], None).is_err());
@@ -176,7 +178,7 @@ fn a_length_bigger_than_a_frame_is_refused_before_anything_is_read() {
 
 #[test]
 fn a_failure_the_driver_reports_in_its_result_is_an_error_at_each_step() {
-    let _com = Com::new();
+    let _com = Com::new().unwrap();
     for failing in [WPD_COMMAND_MTP_EXT_EXECUTE_COMMAND_WITH_DATA_TO_READ, WPD_COMMAND_MTP_EXT_READ_DATA, WPD_COMMAND_MTP_EXT_END_DATA_TRANSFER] {
         let mut port = Fake::serving(vec![1; 10]);
         port.fail = Some(failing.pid);
@@ -189,7 +191,7 @@ fn a_failure_the_driver_reports_in_its_result_is_an_error_at_each_step() {
 
 #[test]
 fn an_operation_the_camera_refuses_gives_its_code_and_starts_no_transfer() {
-    let _com = Com::new();
+    let _com = Com::new().unwrap();
     let mut port = Fake::serving(vec![1; 10]);
     port.response = ptp::RC_DEVICE_BUSY;
     let reply = run(&port, READ_OP, &[], None).unwrap();

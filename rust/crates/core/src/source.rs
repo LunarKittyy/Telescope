@@ -56,6 +56,8 @@ pub trait ControlClient: Send + Sync {
 
 /// Browser camera in the picker, for Add a source to offer it without knowing its plugin.
 pub const BROWSER_SOURCE: &str = "browser";
+/// An Android phone's camera through scrcpy, for the cards that word things differently for it.
+pub const SCRCPY_SOURCE: &str = "scrcpy";
 
 /// Full-quality photos from a source that isn't a phone (a DSLR holding its own shutter), one at a time. Progress and results are
 /// plain data in the shapes PhoneStills uses: progress {"state", "shots", "taken", "countdown_ms", "paused"}, result {"ok", "files",

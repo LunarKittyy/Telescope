@@ -25,6 +25,7 @@
     "preview",
     "privacy_blur",
     "qr_reader",
+    "scrcpy",
     "setup",
     "shortcuts",
     "startup",
@@ -747,6 +748,9 @@
       "qr_reader": {
         "notify": true,
         "on": true
+      },
+      "scrcpy": {
+        "phones": {}
       },
       "setup": {
         "canvas_preset": "1080p 16:9 - 1920 x 1080",

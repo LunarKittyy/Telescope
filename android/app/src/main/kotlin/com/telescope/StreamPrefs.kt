@@ -14,6 +14,8 @@ object StreamPrefs {
     private const val KEY_WIDTH = "last_width"
     private const val KEY_HEIGHT = "last_height"
     private const val KEY_OIS = "last_ois"
+    private const val KEY_APPLIED_SEQ = "applied_seq"
+    private const val KEY_APPLIED_SESSION = "applied_session"
 
     val DEFAULT_SELECTION = Selection("0", "", 1920, 1080, true)
 
@@ -28,6 +30,14 @@ object StreamPrefs {
 
     fun of(context: Context): SharedPreferences =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    // Outlives the stream and the app: the computer ignores lens and zoom until its last command is echoed
+    fun applied(context: Context): Pair<String, Long> =
+        of(context).let { (it.getString(KEY_APPLIED_SESSION, "") ?: "") to it.getLong(KEY_APPLIED_SEQ, 0L) }
+
+    fun setApplied(context: Context, session: String, seq: Long) {
+        of(context).edit().putString(KEY_APPLIED_SESSION, session).putLong(KEY_APPLIED_SEQ, seq).apply()
+    }
 
     fun localOnly(context: Context): Boolean =
         of(context).getBoolean(KEY_LOCAL_ONLY, false)

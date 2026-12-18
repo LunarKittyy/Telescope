@@ -402,7 +402,8 @@ fn other_loopback_cameras_can_be_let_in_for_testing_but_never_virtual_ones() {
 #[cfg(unix)]
 #[test]
 fn who_uses_finds_the_program_holding_the_device() {
-    let dir = telescope_core::testing::scratch_dir("proc");
+    // The temp folder is a link on macOS, and who_uses follows links
+    let dir = std::fs::canonicalize(telescope_core::testing::scratch_dir("proc")).unwrap();
     let device = dir.join("video0");
     std::fs::write(&device, "").unwrap();
     std::fs::create_dir_all(dir.join("proc/4242/fd")).unwrap();

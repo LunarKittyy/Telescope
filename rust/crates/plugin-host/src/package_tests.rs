@@ -660,24 +660,16 @@ fn a_plugin_being_written_that_cant_load_says_why() {
 
 #[test]
 fn plugins_being_written_need_a_dev_profile() {
+    // The environment's values are passed in: setting them here would race the other tests' reads
     let written = example(&scratch_dir("work"), "black_and_white");
-    // The only test that touches these variables
-    // SAFETY: no other test in this crate reads or writes TELESCOPE_DEV_PLUGINS, and none relies on TELESCOPE_DEV_PROFILE being unset
-    unsafe {
-        std::env::set_var(DEV_PLUGINS_ENV, &written);
-        std::env::remove_var(telescope_core::config::DEV_PROFILE_ENV);
-    }
-    let p = plugins().with_dev_folders(dev_plugin_folders());
+    let listed = Some(written.clone().into_os_string());
+    let p = plugins().with_dev_folders(dev_plugin_folders_for(None, listed.clone()));
     assert!(p.find_installed().is_empty());
     let (loaded, failed) = p.load_enabled("en");
     assert!(loaded.is_empty() && failed.is_empty());
-    unsafe { std::env::set_var(telescope_core::config::DEV_PROFILE_ENV, scratch_dir("profile")) };
-    assert_eq!(dev_plugin_folders(), [written]);
-    assert_eq!(names(&plugins().with_dev_folders(dev_plugin_folders()).load_enabled("en").0), ["black_and_white"]);
-    unsafe {
-        std::env::remove_var(telescope_core::config::DEV_PROFILE_ENV);
-        std::env::remove_var(DEV_PLUGINS_ENV);
-    }
+    let folders = dev_plugin_folders_for(Some(scratch_dir("profile")), listed);
+    assert_eq!(folders, [written]);
+    assert_eq!(names(&plugins().with_dev_folders(folders).load_enabled("en").0), ["black_and_white"]);
 }
 
 #[test]

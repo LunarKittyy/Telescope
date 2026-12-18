@@ -13,6 +13,7 @@
     "presets",
     "preview",
     "qr_reader",
+    "scrcpy",
     "setup",
     "shortcuts",
     "startup",
@@ -359,6 +360,9 @@
       "qr_reader": {
         "notify": true,
         "on": false
+      },
+      "scrcpy": {
+        "phones": {}
       },
       "setup": {
         "canvas_preset": "Auto (from first frame)",

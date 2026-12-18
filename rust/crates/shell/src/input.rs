@@ -105,8 +105,26 @@ pub(crate) fn on_wayland(window: &slint::Window) -> bool {
 pub(crate) fn button_down(_window: &slint::Window) -> Option<bool> {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
     // Both, since these are the physical buttons and the system can have them swapped
+    // SAFETY: takes a key code and answers a number
     let down = |key: i32| unsafe { GetAsyncKeyState(key) } < 0;
     Some(down(VK_LBUTTON.0 as i32) || down(VK_RBUTTON.0 as i32))
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn button_down(_window: &slint::Window) -> Option<bool> {
+    Some(mac_button_down())
+}
+
+/// Whether macOS has the left or right button down, in any program. Asking needs no permission.
+#[cfg(target_os = "macos")]
+fn mac_button_down() -> bool {
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGEventSourceButtonState(state: i32, button: u32) -> bool;
+    }
+    // State 0 is the combined state of the session; buttons 0 and 1 are left and right
+    // SAFETY: both arguments are values the API defines and it only reads
+    unsafe { CGEventSourceButtonState(0, 0) || CGEventSourceButtonState(0, 1) }
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -123,7 +141,7 @@ pub(crate) fn button_down(window: &slint::Window) -> Option<bool> {
         XLIB.with(|x| {
             let x = x.as_ref()?;
             let (mut root, mut child, mut root_x, mut root_y, mut win_x, mut win_y, mut mask) = (0, 0, 0, 0, 0, 0, 0);
-            // The display and window are the ones winit is using on this thread
+            // SAFETY: the display and window are winit's, alive while `window` is borrowed, and every out-pointer is a local of its type
             let same_screen = unsafe { (x.XQueryPointer)(display, handle.window, &mut root, &mut child, &mut root_x, &mut root_y, &mut win_x, &mut win_y, &mut mask) };
             (same_screen != 0).then_some(mask & (xlib::Button1Mask | xlib::Button2Mask | xlib::Button3Mask) != 0)
         })
@@ -271,6 +289,13 @@ mod tests {
         assert!(!p.seen(Pointer::Left { taken: false }), "a drag past the window's edge carries on");
         assert!(p.held());
         assert!(p.seen(Pointer::Left { taken: true }));
+    }
+
+    // The call into CoreGraphics itself; nobody holds a button where the tests run
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_says_no_button_is_held() {
+        assert!(!mac_button_down());
     }
 
     #[test]

@@ -402,7 +402,7 @@ fn x11_work_area(w: &winit::window::Window, screen: Area) -> Option<Area> {
         let x = x.as_ref()?;
         // The root window's property of this name as numbers (what a format of 32 bits is given as: `long`s)
         let cardinals = |name: &std::ffi::CStr| -> Option<Vec<i64>> {
-            // SAFETY: the display is the one winit is using on this thread; the property's memory is read for the count it says and then freed
+            // SAFETY: the display is winit's; on success a format 32 property is `count` aligned C longs, copied before XFree
             unsafe {
                 let atom = (x.XInternAtom)(display, name.as_ptr(), xlib::True);
                 if atom == 0 {

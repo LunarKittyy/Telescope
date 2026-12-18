@@ -254,6 +254,11 @@ pub fn on_camera_check(host: &dyn SourceHost, source: &SourceRef, session_id: u6
     }
     if truthy(state, "camera_off") && truthy(state, "camera_error") {
         source.state.borrow_mut().camera_off = true;
+        if let Some(phone) = source.kind.as_phone() {
+            if let Some(id) = phone.id.as_deref() {
+                phone.link.camera_failed(id, &camera_error_text(state));
+            }
+        }
         host.camera_stayed_off(source);
         host.show_issue("camera", &tr("The camera didn't turn back on"), &camera_error_text(state),
                         vec![IssueAction { label: tr("Try again"), does: IssueDoes::CameraOnAgain { source_id: source.id.clone() } }]);
@@ -375,7 +380,7 @@ impl Client for PhoneClient {
             c.send(body);
         }
     }
-    fn note_state(&self, state: &Value) {
+    fn note_state(&self, state: &mut Value) {
         if let Some(c) = &self.0 {
             c.note_state(state);
         }
