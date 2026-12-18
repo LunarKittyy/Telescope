@@ -1,4 +1,4 @@
-<!-- covers: .github/workflows .github/check_release.py rust/tools installer rust/windows rust/crates/system/src/update_guard.rs rust/crates/vision/src/pack.rs rust/crates/vision/vision_pack.json rust/crates/vision/matting_pack.json; checked: 9ed63fe59 -->
+<!-- covers: .github/workflows .github/check_release.py rust/tools installer rust/windows rust/crates/system/src/update_guard.rs rust/crates/vision/src/pack.rs rust/crates/vision/vision_pack.json rust/crates/vision/matting_pack.json rust/crates/streams/scrcpy rust/crates/streams/src/scrcpy/protocol.rs; checked: 9ed63fe59 -->
 # Packaging and CI
 
 How the desktop app is packaged and what each workflow does. [Building](building.md) covers building and trying a change.
@@ -51,6 +51,19 @@ The pack zips are LZMA, about a quarter smaller than deflate. The app reads both
 
 Background's **High quality** option runs Robust Video Matting (the model, GPL-3.0) with ONNX Runtime (MIT) from a second download, stored in a `matting` folder next to the vision packs. `python tools/build_matting_pack.py --check --out ../vision` from `rust/` builds the pack for both systems from pinned downloads (every file is checked against a sha256 in the script) and checks it against `crates/vision/matting_pack.json`. After changing a pin, run it with `--write` and commit the result. The app loads the library by path from the pack with the `ort` crate's `load-dynamic` feature instead of linking or bundling it. The library is `libonnxruntime.so` on Linux and `onnxruntime.dll` on Windows (CPU only for now). `release.yml` builds it in the same job as the vision packs and publishes `Telescope-matting-<system>-<id>.zip` next to the other files, where nightly builds find it under the `nightly` tag.
 
+### The scrcpy server
+
+[Android through scrcpy](../features/sources.md#android-through-scrcpy) carries scrcpy's server inside the program, from `rust/crates/streams/scrcpy/`, used as released. `scrcpy.yml` opens an issue when there's a newer release. To update:
+
+1. Run `python3 rust/tools/update_scrcpy.py <version>`. It downloads the server, checks it against the release's `SHA256SUMS.txt`, replaces the file and the licence and changes the version everywhere it's named.
+2. Read the [release notes](https://github.com/Genymobile/scrcpy/releases) of every version in between and compare scrcpy's [developer guide](https://github.com/Genymobile/scrcpy/blob/master/doc/develop.md) and server code between the two tags. The protocol is internal to scrcpy and can change in any release. Check:
+   - the names of the options that `rust/crates/streams/src/scrcpy/adb.rs` passes to the server
+   - the greeting, the 12-byte packet headers and their flags in `rust/crates/streams/src/scrcpy/protocol.rs`
+   - the output of `list_camera_sizes` that `parse_cameras` reads (`rust/crates/streams/tests/scrcpy/cameras.txt` is a sample)
+   - the oldest Android version that can use a camera
+3. Run the desktop tests. They use a stand-in for the server and still pass when the new one behaves differently.
+4. Try it on a real phone before release, with the **Android through scrcpy** section of the [release checklist](release-checklist.md#android-through-scrcpy).
+
 ## The update path
 
 The Python updater doesn't need to know about Rust. On Windows it swaps `TelescopeDesktop.exe` and starts it. On Linux it swaps the tarball's top-level entries and runs `start.sh --after-update`. It only accepts a tarball with `main.py` and a `telescope/` folder in it. So a Rust package has the same shape: `TelescopeDesktop.exe` on Windows and on Linux a `start.sh` that starts the binary, a `main.py` that hands over to `start.sh` and a `telescope/_build.py` stamp (`tools/package_linux.sh` and `tools/build_windows.ps1` make them and `tools/check_package.py` checks them).
@@ -100,6 +113,7 @@ None of these publish anything or block a pull request.
 | `rust-macos.yml` | On pushes to `master` that touch `rust/**`, on pull requests that change the workflow, or by hand | Builds the workspace, starts the app and runs the desktop tests on GitHub's Apple Silicon runner. It isn't a required check, but a failure turns the commit red. See the [macOS item](../roadmap/future.md#macos) |
 | `rust-speed.yml` | On pushes to `master`, or by hand | Runs the release-mode test that checks four 1080p streams draw quickly |
 | `deny.yml` | Mondays, or by hand | Runs `cargo deny` on `rust/Cargo.lock` against `rust/deny.toml` (advisories, yanked crates, licences and sources) |
+| `scrcpy.yml` | Mondays, or by hand | Opens or updates an issue when scrcpy has a newer release than [the bundled server](#the-scrcpy-server) |
 
 ### `pages.yml`
 

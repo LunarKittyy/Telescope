@@ -1,0 +1,43 @@
+name: scrcpy release
+
+# Opens an issue when scrcpy has a newer release than the server in rust/crates/streams/scrcpy/.
+on:
+  schedule:
+    - cron: '37 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: scrcpy release
+    runs-on: ubuntu-latest
+    # The issue is the only thing this job writes
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Open or update the issue
+        run: |
+          latest=$(python3 rust/tools/update_scrcpy.py --check)
+          [ -n "$latest" ] || exit 0
+          title="New scrcpy release"
+          body="$RUNNER_TEMP/body.md"
+          {
+            echo "scrcpy $latest is out and Telescope bundles an older server: https://github.com/Genymobile/scrcpy/releases/tag/v$latest"
+            echo
+            echo "To update, run \`python3 rust/tools/update_scrcpy.py $latest\` and follow [the scrcpy server]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/master/docs/development/packaging.md#the-scrcpy-server). It needs a try on a real phone before release."
+          } > "$body"
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,title \
+            --jq "map(select(.title == \"$title\"))[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$body"
+          fi
