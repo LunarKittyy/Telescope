@@ -10,8 +10,10 @@ pub use windows::{output_devices, SoundDeviceSink};
 mod fifo {
     use crate::jitter::{monotonic, RATE};
     use crate::worker::MicSink;
-    use std::io;
-    use std::os::unix::ffi::OsStrExt;
+    use std::fs::File;
+    use std::io::{self, Write};
+    use std::os::fd::{AsRawFd, OwnedFd};
+    use std::os::unix::fs::{FileTypeExt, MetadataExt, OpenOptionsExt};
     use std::path::Path;
     use std::time::{Duration, Instant};
 
@@ -25,7 +27,7 @@ mod fifo {
     /// The virtual mic's FIFO. The pipe source reads whatever arrives, so this paces itself to real time, and the pipe
     /// is shrunk to one page so a stalled reader can't queue up delay.
     pub struct FifoSink {
-        fd: libc::c_int,
+        pipe: File,
         clock: Box<dyn FnMut() -> f64 + Send>,
         sleep: Box<dyn FnMut(f64) + Send>,
         due: Option<f64>,
@@ -34,18 +36,19 @@ mod fifo {
 
     impl FifoSink {
         pub fn open(path: &Path) -> io::Result<FifoSink> {
-            Ok(FifoSink::with_fd(open_fifo(path)?, Box::new(monotonic), Box::new(|s| std::thread::sleep(Duration::from_secs_f64(s)))))
+            FifoSink::with_fd(open_fifo(path)?.into(), Box::new(monotonic), Box::new(|s| std::thread::sleep(Duration::from_secs_f64(s))))
         }
 
         /// Takes over fd (it's closed with the sink) and makes it non-blocking, so a pipe nobody reads can't hold up
         /// stopping.
-        pub fn with_fd(fd: libc::c_int, clock: Box<dyn FnMut() -> f64 + Send>, sleep: Box<dyn FnMut(f64) + Send>) -> FifoSink {
-            // SAFETY: fcntl on a descriptor this sink owns
-            unsafe {
-                let flags = libc::fcntl(fd, libc::F_GETFL);
-                libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK);
+        pub fn with_fd(fd: OwnedFd, clock: Box<dyn FnMut() -> f64 + Send>, sleep: Box<dyn FnMut(f64) + Send>) -> io::Result<FifoSink> {
+            // SAFETY: fd is open for this call and F_GETFL takes no argument
+            let flags = unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_GETFL) };
+            // SAFETY: fd is open for this call and F_SETFL takes an integer
+            if flags < 0 || unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
+                return Err(io::Error::last_os_error());
             }
-            FifoSink { fd, clock, sleep, due: None, stall: STALL }
+            Ok(FifoSink { pipe: fd.into(), clock, sleep, due: None, stall: STALL })
         }
 
         pub fn write_bytes(&mut self, data: &[u8]) -> io::Result<()> {
@@ -60,13 +63,7 @@ mod fifo {
             }
             // Chunks are under PIPE_BUF, so each write goes in whole or not at all and samples never split
             let mut give_up: Option<Instant> = None;
-            loop {
-                // SAFETY: data is valid for its length and fd is this sink's
-                let n = unsafe { libc::write(self.fd, data.as_ptr().cast(), data.len()) };
-                if n >= 0 {
-                    break;
-                }
-                let e = io::Error::last_os_error();
+            while let Err(e) = self.pipe.write(data) {
                 if e.kind() != io::ErrorKind::WouldBlock {
                     if e.kind() == io::ErrorKind::Interrupted {
                         continue;
@@ -78,10 +75,12 @@ mod fifo {
                 if left.is_zero() {
                     break;
                 }
-                let mut pfd = libc::pollfd { fd: self.fd, events: libc::POLLOUT, revents: 0 };
-                // SAFETY: one pollfd, waiting at most left
-                let ready = unsafe { libc::poll(&mut pfd, 1, left.as_millis().max(1) as libc::c_int) };
-                if ready <= 0 {
+                let mut pfd = libc::pollfd { fd: self.pipe.as_raw_fd(), events: libc::POLLOUT, revents: 0 };
+                // A negative timeout would wait for ever
+                let wait = libc::c_int::try_from(left.as_millis()).unwrap_or(libc::c_int::MAX).max(1);
+                // SAFETY: the count of one matches the one pollfd
+                let ready = unsafe { libc::poll(&mut pfd, 1, wait) };
+                if ready == 0 || (ready < 0 && io::Error::last_os_error().kind() != io::ErrorKind::Interrupted) {
                     break;
                 }
             }
@@ -97,57 +96,40 @@ mod fifo {
         }
     }
 
-    impl Drop for FifoSink {
-        fn drop(&mut self) {
-            // SAFETY: closed once, here
-            unsafe { libc::close(self.fd) };
-        }
-    }
-
     /// Non-blocking open fails at once if nothing holds the read end, instead of hanging. Only the sound server's pipe,
     /// made by this user: never a file someone left there to have audio written into.
-    fn open_fifo(path: &Path) -> io::Result<libc::c_int> {
-        let c = std::ffi::CString::new(path.as_os_str().as_bytes()).map_err(io::Error::other)?;
-        // SAFETY: a valid C string
-        let fd = unsafe { libc::open(c.as_ptr(), libc::O_WRONLY | libc::O_NONBLOCK | libc::O_NOFOLLOW | libc::O_CLOEXEC) };
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        // SAFETY: fstat into a zeroed struct on the fd just opened
-        let mut st: libc::stat = unsafe { std::mem::zeroed() };
-        let ok = unsafe { libc::fstat(fd, &mut st) } == 0
-            && (st.st_mode & libc::S_IFMT) == libc::S_IFIFO
-            && st.st_uid == unsafe { libc::getuid() };
-        if !ok {
-            // SAFETY: closing what was opened above
-            unsafe { libc::close(fd) };
+    fn open_fifo(path: &Path) -> io::Result<File> {
+        let pipe = std::fs::OpenOptions::new().write(true).custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW).open(path)?;
+        let found = pipe.metadata()?;
+        // SAFETY: getuid has no failure mode
+        if !found.file_type().is_fifo() || found.uid() != unsafe { libc::getuid() } {
             return Err(io::Error::other(format!("{} isn't the microphone's pipe", path.display())));
         }
         #[cfg(target_os = "linux")]
-        // SAFETY: a pipe's size; failing is fine
+        // SAFETY: pipe is open and F_SETPIPE_SZ takes an integer; failing is fine
         unsafe {
-            libc::fcntl(fd, F_SETPIPE_SZ, PIPE_BYTES);
+            libc::fcntl(pipe.as_raw_fd(), F_SETPIPE_SZ, PIPE_BYTES);
         }
-        Ok(fd)
+        Ok(pipe)
     }
 
     #[cfg(test)]
     mod tests {
         use super::*;
+        use std::io::{PipeReader, Read};
+        use std::os::unix::ffi::OsStrExt;
         use std::sync::{Arc, Mutex};
 
-        fn pipe() -> (libc::c_int, libc::c_int) {
-            let mut fds = [0; 2];
-            // SAFETY: two ints for pipe()
-            assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
-            (fds[0], fds[1])
+        fn pipe() -> (PipeReader, OwnedFd) {
+            let (read_end, write_end) = std::io::pipe().unwrap();
+            (read_end, write_end.into())
         }
 
-        fn read_all(fd: libc::c_int) -> Vec<u8> {
+        /// What's in the pipe now.
+        fn read_all(pipe: &mut PipeReader) -> Vec<u8> {
             let mut buf = vec![0u8; 1 << 20];
-            // SAFETY: reading into a buffer of its size
-            let n = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), buf.len()) };
-            buf.truncate(n.max(0) as usize);
+            let n = pipe.read(&mut buf).unwrap();
+            buf.truncate(n);
             buf
         }
 
@@ -160,26 +142,24 @@ mod fifo {
 
         #[test]
         fn fifo_sink_writes_everything_at_real_time_pace() {
-            let (read_end, write_end) = pipe();
+            let (mut read_end, write_end) = pipe();
             let clock = Arc::new(Mutex::new(100.0f64));
             let sleeps = Arc::new(Mutex::new(Vec::<f64>::new()));
             let (c1, c2, s2) = (clock.clone(), clock.clone(), sleeps.clone());
             let mut sink = FifoSink::with_fd(write_end, Box::new(move || *c1.lock().unwrap()), Box::new(move |s| {
                 s2.lock().unwrap().push((s * 10_000.0).round() / 10_000.0);
                 *c2.lock().unwrap() += s;
-            }));
+            }))
+            .unwrap();
             let ten_ms = vec![0u8; 960];
             for _ in 0..3 {
                 sink.write_bytes(&ten_ms).unwrap();
             }
-            assert_eq!(read_all(read_end), [ten_ms.clone(), ten_ms.clone(), ten_ms.clone()].concat());
+            assert_eq!(read_all(&mut read_end), [ten_ms.clone(), ten_ms.clone(), ten_ms.clone()].concat());
             assert_eq!(*sleeps.lock().unwrap(), vec![0.01, 0.01]); // the first write goes at once, then one every 10 ms
             *clock.lock().unwrap() += 1.0; // a long stall: start over rather than burst to catch up
             sink.write_bytes(&ten_ms).unwrap();
             assert_eq!(*sleeps.lock().unwrap(), vec![0.01, 0.01]);
-            drop(sink);
-            // SAFETY: closing the test's own read end
-            unsafe { libc::close(read_end) };
         }
 
         #[test]
@@ -208,10 +188,10 @@ mod fifo {
         #[cfg(target_os = "linux")]
         #[test]
         fn fifo_sink_drops_audio_nobody_reads_instead_of_blocking() {
-            let (read_end, write_end) = pipe();
-            // SAFETY: shrinking the test's own pipe
-            unsafe { libc::fcntl(write_end, F_SETPIPE_SZ, PIPE_BYTES) };
-            let mut sink = FifoSink::with_fd(write_end, Box::new(monotonic), Box::new(|s| std::thread::sleep(Duration::from_secs_f64(s))));
+            let (mut read_end, write_end) = pipe();
+            // SAFETY: write_end is open and F_SETPIPE_SZ takes an integer
+            assert!(unsafe { libc::fcntl(write_end.as_raw_fd(), F_SETPIPE_SZ, PIPE_BYTES) } > 0);
+            let mut sink = FifoSink::with_fd(write_end, Box::new(monotonic), Box::new(|s| std::thread::sleep(Duration::from_secs_f64(s)))).unwrap();
             sink.stall = Duration::from_millis(20);
             let started = Instant::now();
             for _ in 0..20 {
@@ -219,10 +199,7 @@ mod fifo {
                 sink.write_bytes(&[0u8; 960]).unwrap();
             }
             assert!(started.elapsed() < Duration::from_secs(2));
-            assert_eq!(read_all(read_end).len() % 960, 0); // what went in went in whole
-            drop(sink);
-            // SAFETY: closing the test's own read end
-            unsafe { libc::close(read_end) };
+            assert_eq!(read_all(&mut read_end).len() % 960, 0); // what went in went in whole
         }
     }
 }
@@ -400,9 +377,6 @@ mod windows {
         writer: Writer,
         _stream: cpal::Stream,
     }
-
-    // SAFETY: the stream is only kept so it plays until the sink goes; it's never used from another thread
-    unsafe impl Send for SoundDeviceSink {}
 
     impl SoundDeviceSink {
         /// Opens VB-Cable's playback end, found by name in one list of the outputs; no other output stands in.

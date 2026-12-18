@@ -6,6 +6,7 @@ pub mod convert;
 pub mod held;
 pub mod linux_setup;
 pub mod mf;
+pub mod shared_region;
 #[cfg(target_os = "linux")]
 pub mod pipewire;
 pub mod spout;
@@ -192,11 +193,37 @@ fn locked_size_on(reg: &dyn wincam::Registry, slot: u32, open: impl FnOnce() -> 
 }
 
 #[cfg(not(any(target_os = "linux", windows)))]
-fn open_slot(_cams: &VirtualCameras, _slot: u32, _w: u32, _h: u32, _fps: u32) -> Result<Box<dyn VideoOutput>, String> {
-    Err("Virtual cameras on this system aren't in this build".into())
+fn open_slot(_cams: &VirtualCameras, _slot: u32, width: u32, height: u32, _fps: u32) -> Result<Box<dyn VideoOutput>, String> {
+    Ok(Box::new(PreviewOnly { size: (width, height) }))
+}
+
+/// Stands in where there is no virtual camera: frames go nowhere, which keeps a stream running for the preview and the effects.
+#[cfg(not(any(target_os = "linux", windows)))]
+struct PreviewOnly {
+    size: (u32, u32),
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+impl VideoOutput for PreviewOnly {
+    fn send(&mut self, _frame: &Frame) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn size(&self) -> (u32, u32) {
+        self.size
+    }
+
+    /// The footer's "Streaming ... to ...".
+    fn device(&self) -> String {
+        telescope_core::i18n::tr("the preview only")
+    }
 }
 
 impl Outputs for VirtualCameras {
+    fn available(&self) -> bool {
+        cfg!(any(target_os = "linux", windows))
+    }
+
     fn slots(&self) -> Vec<Slot> {
         (0..MAX_SLOTS).filter_map(|slot| {
             #[cfg(target_os = "linux")]
@@ -292,7 +319,7 @@ impl Outputs for VirtualCameras {
             #[cfg(windows)]
             uc_want: Arc::new(move || {
                 let num = wincam::uc_filter_for(&wincam::System, &wininstall::unitycapture_dir(), slot)?;
-                let event = win::open_event(&wincam::uc_object_name("Want", num), win::SYNCHRONIZE)?;
+                let event = win::Event::open(&wincam::uc_object_name("Want", num), win::SYNCHRONIZE)?;
                 Some(Box::new(watch::WinWant(event, num)) as Box<dyn watch::WantEvent>)
             }),
             #[cfg(not(windows))]
@@ -335,7 +362,7 @@ impl Outputs for VirtualCameras {
         {
             let setup = linux_setup::Setup { sys: &linux_setup::Real };
             let loaded = setup.module_loaded();
-            return SetupStatus { installed: setup.module_installed(), loaded, ready: v4l2::main_camera_ready_in(v4l2::SYSFS, setup.devices_ready()), persisted: setup.persisted(),
+            return SetupStatus { installed: setup.module_installed(), loaded, ready: v4l2::main_camera_ready_in(v4l2::SYSFS, setup.devices_ready()), persisted: setup.persisted(), usb_rule: setup.usb_rule_installed(),
                                  ..SetupStatus::default() };
         }
         #[cfg(windows)]
@@ -352,7 +379,7 @@ impl Outputs for VirtualCameras {
         {
             let setup = linux_setup::Setup { sys: &linux_setup::Real };
             return match action {
-                SetupAction::Load { persist } => setup.setup(persist),
+                SetupAction::Load { persist } => setup.install(persist),
                 SetupAction::Reload => {
                     let _released = self.release_devices();
                     setup.reload()
@@ -371,6 +398,11 @@ impl Outputs for VirtualCameras {
                     let devices: Vec<String> = (1..MAX_SLOTS).filter_map(|n| self.node(n)).collect();
                     let _released = self.release_devices();
                     setup.remove_devices(&devices)
+                }
+                SetupAction::UsbRule { on } => setup.set_usb_rule(on),
+                SetupAction::RemoveAll => {
+                    let _released = self.release_devices();
+                    setup.remove_all()
                 }
                 SetupAction::Install { .. } => SetupResult { ok: false, message: "Linux sets up v4l2loopback instead".into(), command: None },
             };
@@ -439,7 +471,7 @@ fn filter_probe(slot: u32) -> Option<wait_screen::FilterProbe> {
             wincam::FilterProbe::Image => Arc::new(move || {
                 let num = wincam::uc_filter_for(&wincam::System, &wininstall::unitycapture_dir(), slot)?;
                 let name = wincam::uc_object_name("Mutx", num);
-                Some(Box::new(move || win::mutex_exists(&name)) as Box<dyn Fn() -> bool + Send>)
+                Some(Box::new(move || win::Mutex::open(&name).is_some()) as Box<dyn Fn() -> bool + Send>)
             }),
         })
     }
@@ -577,6 +609,16 @@ mod tests {
         assert_eq!(opened_number(FakeRegistry::uc(&[(0, "Telescope"), (4, "Telescope #3")]), 2), Ok((4, "Telescope #3".to_string())));
         let Err(why) = opened_number(FakeRegistry::uc(&[(0, "Telescope")]), 2) else { panic!("a slot with no registration opened") };
         assert_eq!(why, "Telescope #3 isn't set up", "only the main camera takes any older one");
+    }
+
+    #[cfg(not(any(target_os = "linux", windows)))]
+    #[test]
+    fn without_virtual_cameras_a_stream_still_has_somewhere_to_go() {
+        let cameras = VirtualCameras::default();
+        assert!(!cameras.available() && cameras.slots().is_empty());
+        let mut out = cameras.open(0, 640, 480, 30).expect("a stand-in");
+        assert_eq!(out.size(), (640, 480));
+        assert_eq!(out.send(&Frame::new(640, 480, PixelFormat::I420, vec![0; 640 * 480 * 3 / 2])), Ok(()));
     }
 
     #[cfg(target_os = "linux")]

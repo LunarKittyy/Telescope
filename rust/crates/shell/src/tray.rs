@@ -284,6 +284,14 @@ impl Window {
         log::info!("Quitting: {reason}");
         telescope_core::diagnostics::events().add("QUIT", reason);
         self.state.borrow_mut().tray_close_notified = true;
+        self.end_event_loop();
+    }
+
+    /// The one way the window ends its event loop. on_closing runs first, so a launch queued behind the quit isn't told it was shown.
+    pub(crate) fn end_event_loop(&self) {
+        if let Some(closing) = self.opts.as_ref().and_then(|o| o.on_closing) {
+            closing();
+        }
         let _ = slint::quit_event_loop();
     }
 }

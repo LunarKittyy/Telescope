@@ -86,7 +86,9 @@ fn short_path(path: &str) -> Option<String> {
     let mut buf = vec![0u16; 1024];
     // SAFETY: wide ends in a NUL and buf's length is what the call is told
     let n = unsafe { GetShortPathNameW(wide.as_ptr(), buf.as_mut_ptr(), buf.len() as u32) } as usize;
-    Some(String::from_utf16_lossy(&buf[..n])).filter(|s| n > 0 && n < buf.len() && s != path)
+    // A longer name gets the size it needs back instead, which is past the buffer
+    let written = buf.get(..n).filter(|_| n > 0 && n < buf.len())?;
+    Some(String::from_utf16_lossy(written)).filter(|s| s != path)
 }
 
 #[cfg(not(windows))]

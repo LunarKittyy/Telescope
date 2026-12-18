@@ -858,7 +858,8 @@ class CameraStreamService : Service() {
         ownerId = intent?.getStringExtra(EXTRA_OWNER)
         changesCallers.clear()
         phoneControls?.close()
-        phoneControls = PhoneControls(ServiceControlTarget(), initialEnabled = phoneControlsEnabled())
+        phoneControls = PhoneControls(ServiceControlTarget(), initialEnabled = phoneControlsEnabled(),
+            appliedBefore = StreamPrefs.applied(this), onApplied = { session, seq -> StreamPrefs.setApplied(this, session, seq) })
         orientationWatcher?.stop()
         orientationWatcher = OrientationWatcher(this) { deg -> phoneControls?.setOrientation(deg) }.also { it.start() }
         val startOff  = intent?.getBooleanExtra(EXTRA_CAMERA_OFF, false) ?: false
@@ -942,6 +943,7 @@ class CameraStreamService : Service() {
             },
             // A full stop: stopSelf() alone leaves the server, wake lock and notification up while MainActivity is bound.
             onFatalError   = { mainHandler.post { if (controller === ctrl) stopStreaming("cameraLost") } },
+            freeCamera     = { PreviewActivity.releaseStandaloneCamera() },
             onControlError = { op, error -> recordControlError(op, error) },
             onH264         = { bytes, key, config -> server?.sendH264(bytes, key, config) },
             onCodecFailed  = { server?.closeH264Clients() },
@@ -959,10 +961,10 @@ class CameraStreamService : Service() {
         if (startOff) {
             ctrl.openOff(initialEntry, initialOis)
             setState(StreamState.Streaming, "cameraOffStart")
-            return START_NOT_STICKY
+        } else {
+            setState(StreamState.OpeningCamera, "onStartCommand")
+            ctrl.open(openId, physId, initialEntry, initialOis)
         }
-        setState(StreamState.OpeningCamera, "onStartCommand")
-        controller!!.open(openId, physId, initialEntry, initialOis)
         return START_NOT_STICKY
     }
 
@@ -1182,7 +1184,8 @@ class CameraStreamService : Service() {
     private fun buildCamerasJson(): String {
         // Values and revisions from the same moment, or the computer adopts old values under a new revision
         val pc = phoneControls
-        val (snap, changes) = if (pc != null) pc.consistent { controller?.snapshot() to pc.changesSnapshot() }
+        var applied: Pair<String, Long>? = null
+        val (snap, changes) = if (pc != null) pc.consistent { applied = pc.applied(); controller?.snapshot() to pc.changesSnapshot() }
             else controller?.snapshot() to null
         val cams = staticCapabilities().map { it.copy(current = it.id == snap?.currentCamera?.id, stills = stillCaps[it.id]?.capability()) }
         val (battLevel, battCharging, battTempC) = getBatteryInfo()
@@ -1215,6 +1218,8 @@ class CameraStreamService : Service() {
             origin = changes?.origin ?: ControlGroup.defaultOriginWire(),
             orientation = changes?.orientation,
             phone_controls = phoneControlsEnabled(),
+            applied_session = applied?.first,
+            applied_seq = applied?.second,
             lens_focus = snap?.lensFocus,
             frame_iso = snap?.frameIso, frame_shutter_ns = snap?.frameShutterNs,
             af_state = snap?.afState, ae_state = snap?.aeState,

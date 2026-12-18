@@ -777,11 +777,17 @@ mod tests {
         println!("closed");
     }
 
-    // Where libgphoto2 is installed this runs the real library's camera lookup (finding no camera is fine); elsewhere it's skipped
     #[test]
     #[cfg(target_os = "linux")]
-    fn the_real_library_lists_cameras_when_it_is_there() {
+    fn the_bundled_library_loads_when_one_is_named() {
         assert!(available() || std::env::var_os(super::super::gp::BUNDLE_ENV).is_none(), "the bundled copy didn't load");
+    }
+
+    // By hand: the lookup sends requests to whatever is on the USB bus (finding no camera is fine)
+    #[test]
+    #[ignore]
+    #[cfg(target_os = "linux")]
+    fn real_camera_lookup() {
         if available() {
             let found = detect().expect("the lookup runs");
             assert!(found.iter().all(|(_, port)| port.contains(':')));

@@ -297,14 +297,14 @@ fn interleave(side: &[u16], out: &mut [u16], count: usize) -> usize {
     #[cfg(target_arch = "x86_64")]
     if crate::image::avx2_wanted() {
         let blocks = count.min(out.len() / 2) / 16;
-        // SAFETY: the processor was just asked whether it has AVX2, and every block reads side[i..i + 17] and writes out[i * 2..i * 2 + 32] with i + 16 <= count < side.len() and i * 2 + 32 <= out.len()
+        // SAFETY: the processor was just asked whether it has AVX2
         unsafe { interleave_wide(side, out, blocks) };
         return blocks * 16;
     }
     #[cfg(target_arch = "x86_64")]
     if crate::image::sse41_wanted() {
         let blocks = count.min(out.len() / 2) / 16;
-        // SAFETY: the processor was just asked whether it has SSE4.1, and the blocks read and write what interleave_wide's do
+        // SAFETY: the processor was just asked whether it has SSE4.1
         unsafe { interleave_narrow(side, out, blocks) };
         return blocks * 16;
     }
@@ -318,9 +318,11 @@ fn interleave(side: &[u16], out: &mut [u16], count: usize) -> usize {
 fn interleave_wide(side: &[u16], out: &mut [u16], blocks: usize) {
     use std::arch::x86_64::*;
     let three = _mm256_set1_epi16(3);
+    // Only the blocks both slices have room for
+    let blocks = blocks.min(side.len().saturating_sub(1) / 16).min(out.len() / 32);
     for k in 0..blocks {
         let i = k * 16;
-        // SAFETY: the caller keeps 17 values from i inside side and 32 from i * 2 inside out
+        // SAFETY: the bound above keeps 17 values from i inside side and 32 from i * 2 inside out
         unsafe {
             let (a, b) = (_mm256_loadu_si256(side.as_ptr().add(i).cast()), _mm256_loadu_si256(side.as_ptr().add(i + 1).cast()));
             let (low, high) = (_mm256_add_epi16(_mm256_mullo_epi16(a, three), b), _mm256_add_epi16(_mm256_mullo_epi16(b, three), a));
@@ -337,9 +339,11 @@ fn interleave_wide(side: &[u16], out: &mut [u16], blocks: usize) {
 fn interleave_narrow(side: &[u16], out: &mut [u16], blocks: usize) {
     use std::arch::x86_64::*;
     let three = _mm_set1_epi16(3);
+    // Only the blocks both slices have room for
+    let blocks = blocks.min(side.len().saturating_sub(1) / 16).min(out.len() / 32);
     for k in 0..blocks * 2 {
         let i = k * 8;
-        // SAFETY: the caller keeps 17 values from i (per 16) inside side and 32 from i * 2 inside out
+        // SAFETY: the bound above keeps 9 values from i inside side and 16 from i * 2 inside out
         unsafe {
             let (a, b) = (_mm_loadu_si128(side.as_ptr().add(i).cast()), _mm_loadu_si128(side.as_ptr().add(i + 1).cast()));
             let (low, high) = (_mm_add_epi16(_mm_mullo_epi16(a, three), b), _mm_add_epi16(_mm_mullo_epi16(b, three), a));

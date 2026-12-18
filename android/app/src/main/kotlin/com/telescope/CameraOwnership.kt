@@ -6,6 +6,7 @@ import android.os.SystemClock
 enum class CameraOwner {
     STREAM,
     PROBE,
+    SCAN,
 }
 
 // A unique reservation token returned when ownership is granted; only this id can adopt or release it.

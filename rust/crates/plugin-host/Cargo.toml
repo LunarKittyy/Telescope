@@ -18,6 +18,8 @@ naga.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
+# User and group lookups into buffers of their own
+nix = { workspace = true, features = ["user"] }
 
 [lints]
 workspace = true

@@ -25,7 +25,7 @@ msgid "(beta)"
 msgstr "(बीटा)"
 
 msgid "(not found)"
-msgstr ""
+msgstr "(नहीं मिला)"
 
 #. what goes between the items of a list but the last two, as in "Camera, Microphone and Preview"
 msgid ", "
@@ -33,7 +33,7 @@ msgstr ", "
 
 #, python-brace-format
 msgid "1/{n} s"
-msgstr ""
+msgstr "1/{n} s"
 
 msgid "1080p 16:9 Portrait - 1080 x 1920"
 msgstr "1080p 16:9 पोर्ट्रेट - 1080 x 1920"
@@ -88,7 +88,7 @@ msgid "A copy of the old file is at {path}."
 msgstr "पुरानी फ़ाइल की एक कॉपी {path} पर है."
 
 msgid "A focus bracket sets its own focus"
-msgstr ""
+msgstr "फ़ोकस ब्रैकेट अपना फ़ोकस खुद सेट करता है"
 
 msgid "A frame step failed"
 msgstr "एक फ़्रेम चरण विफल रहा"
@@ -118,6 +118,13 @@ msgid ""
 "\n"
 "Open the log?"
 msgstr ""
+"तस्वीर का कुछ हिस्सा छिपाने वाले एक प्लगइन में दिक्कत आ गई. Telescope ने, जो छिपाया गया था उसे दिखाने के बजाय, खुद को बंद कर दिया.\n"
+"\n"
+"क्या गड़बड़ हुई: {reason}\n"
+"\n"
+"लॉग यहाँ है: {path}\n"
+"\n"
+"क्या लॉग खोलना चाहते हैं?"
 
 msgid "A record of what the app did to help track down a problem"
 msgstr "समस्या का पता लगाने में मदद के लिए ऐप की गतिविधियों का रिकॉर्ड"
@@ -126,7 +133,7 @@ msgid "A stick figure takes your place."
 msgstr "आपकी जगह एक स्टिक फ़िगर आ जाता है."
 
 msgid "A stream started while the update downloaded. Stop streaming and update again."
-msgstr ""
+msgstr "अपडेट डाउनलोड होते समय स्ट्रीमिंग शुरू हो गई. स्ट्रीमिंग रोकें और फिर से अपडेट करें."
 
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "A4"
@@ -222,14 +229,14 @@ msgid "Address"
 msgstr "पता"
 
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
-msgstr ""
+msgstr "हर फ़्रेम जोड़ता है और वह छोड़ देता है जो सिर्फ़ एक बार दिखता है, जैसे सैटेलाइट और नॉइज़. मंद चीज़ों के लिए."
 
 #, python-brace-format
 msgid "Adjusting · {n}"
-msgstr ""
+msgstr "समायोजित हो रहा है · {n}"
 
 msgid "Adjustments"
-msgstr ""
+msgstr "समायोजन"
 
 msgid "Advanced settings"
 msgstr "उन्नत सेटिंग्स"
@@ -256,6 +263,9 @@ msgstr "सभी स्ट्रीम"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "सबसे दाईं ओर डाइनैमिक है, जो आपके कनेक्शन के हिसाब से एडजस्ट होता है."
 
+msgid "Allow USB debugging in the question on the phone."
+msgstr ""
+
 msgid "Allow USB debugging on the phone"
 msgstr ""
 
@@ -263,13 +273,13 @@ msgid "Allow USB debugging on the phone."
 msgstr "फ़ोन पर USB डीबगिंग की अनुमति दें."
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
-msgstr ""
+msgstr "जब फ़्रेम देर से चल रहे हों, तो बैकग्राउंड और ऑटो फ़्रेमिंग जैसे भारी इफ़ेक्ट कम बार चलें. जगह होने पर पूरी क्वालिटी वापस आ जाएगी."
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "फ़ोन पर Telescope में माइक्रोफ़ोन की अनुमति दें"
 
 msgid "Almost done"
-msgstr ""
+msgstr "लगभग हो गया"
 
 #, python-brace-format
 msgid "Already persisted: {path}"
@@ -332,6 +342,18 @@ msgstr ""
 "\n"
 "फ़ोन पर Telescope को सामने लाएं और फिर कोशिश करें."
 
+msgid "Android phone"
+msgstr ""
+
+msgid "Android through scrcpy"
+msgstr ""
+
+msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgstr ""
+
+msgid "Android through scrcpy sends the picture without sound."
+msgstr ""
+
 msgid "Android's tool for talking to a phone over USB"
 msgstr "USB पर फ़ोन से कम्यूनिकेट करने का Android का टूल"
 
@@ -355,7 +377,7 @@ msgid "Another app on the phone is using the camera"
 msgstr "फ़ोन पर कोई अन्य ऐप कैमरे का इस्तेमाल कर रहा है"
 
 msgid "Another program is keeping the graphics card busy."
-msgstr ""
+msgstr "कोई दूसरा प्रोग्राम ग्राफ़िक्स कार्ड को व्यस्त रख रहा है."
 
 msgid "Anti-flicker"
 msgstr "एंटी-फ़्लिकर"
@@ -364,7 +386,7 @@ msgid "Any device with a browser"
 msgstr ""
 
 msgid "Any way"
-msgstr ""
+msgstr "हर दिशा में"
 
 msgid "Aperture"
 msgstr "अपर्चर"
@@ -389,16 +411,16 @@ msgid "Apps list it as “{name}”"
 msgstr "ऐप इसे इस नाम से दिखाते हैं: “{name}”"
 
 msgid "Armed"
-msgstr ""
+msgstr "सक्रिय"
 
 msgid "Armed and watching the whole picture"
-msgstr ""
+msgstr "सक्रिय है, पूरी तस्वीर पर नज़र रख रहा है"
 
 #, python-brace-format
 msgid "Armed and watching {n} zone"
 msgid_plural "Armed and watching {n} zones"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "सक्रिय है और {n} ज़ोन पर नज़र रख रहा है"
+msgstr[1] "सक्रिय है और {n} ज़ोन पर नज़र रख रहा है"
 
 msgid "Arrived too late"
 msgstr "बहुत देर से पहुंचा"
@@ -417,7 +439,7 @@ msgid "Aspect ratio"
 msgstr "आस्पेक्ट रेशियो"
 
 msgid "At least this long from the start of one photo to the start of the next. A photo that takes longer is followed straight away, never by extra ones to catch up."
-msgstr ""
+msgstr "एक फ़ोटो की शुरुआत से अगली फ़ोटो की शुरुआत तक कम से कम इतना समय लगे. जो फ़ोटो इससे ज़्यादा समय ले, उसके बाद अगली फ़ोटो तुरंत ली जाती है, छूटी हुई भरपाई के लिए अतिरिक्त फ़ोटो कभी नहीं."
 
 msgid "Audio"
 msgstr "ऑडियो"
@@ -442,13 +464,13 @@ msgid "Auto colour grading"
 msgstr "ऑटो कलर ग्रेडिंग"
 
 msgid "Auto director"
-msgstr ""
+msgstr "ऑटो डायरेक्टर"
 
 msgid "Auto framing"
 msgstr "ऑटो फ़्रेमिंग"
 
 msgid "Auto framing follows your body until you close Telescope, even while effects are lighter."
-msgstr ""
+msgstr "Telescope बंद होने तक ऑटो फ़्रेमिंग आपके शरीर को फ़ॉलो करती है, भले ही इफ़ेक्ट हल्के हों."
 
 msgid "Auto framing speed"
 msgstr "ऑटो फ़्रेमिंग स्पीड"
@@ -460,16 +482,16 @@ msgid "Auto level"
 msgstr "ऑटो लेवल"
 
 msgid "Auto-rotate"
-msgstr ""
+msgstr "ऑटो-रोटेट"
 
 msgid "Automatic"
 msgstr "ऑटोमैटिक"
 
 msgid "Automatic adjustments"
-msgstr ""
+msgstr "ऑटोमैटिक समायोजन"
 
 msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
-msgstr ""
+msgstr "ऑटोमैटिक वही चुनता है जो सिस्टम चुनता है. अगर सिस्टम गलत चुने, तो यहाँ कोई ग्राफ़िक्स कार्ड चुनें. बदलाव रीस्टार्ट के बाद लागू होगा."
 
 msgid "Automatic streaming"
 msgstr "ऑटोमैटिक स्ट्रीमिंग"
@@ -511,14 +533,14 @@ msgid "Bar"
 msgstr "बार"
 
 msgid "Battery saver is slowing the computer down."
-msgstr ""
+msgstr "बैटरी सेवर कंप्यूटर को धीमा कर रहा है."
 
 msgid "Battery under"
 msgstr "बैटरी इससे कम"
 
 #, python-brace-format
 msgid "Behind at {n} fps"
-msgstr ""
+msgstr "{n} fps पर पीछे चल रहा है"
 
 msgid "Behind you"
 msgstr "आपके पीछे"
@@ -549,7 +571,7 @@ msgid "Black writing on white paper"
 msgstr "सफ़ेद कागज़ पर काली लिखावट"
 
 msgid "Blinds"
-msgstr ""
+msgstr "ब्लाइंड्स"
 
 msgid "Blocked"
 msgstr ""
@@ -604,7 +626,7 @@ msgid "Border colour"
 msgstr "बॉर्डर का रंग"
 
 msgid "Both"
-msgstr ""
+msgstr "दोनों"
 
 msgid "Both streams have to send a picture and one of them has to be on the Telescope camera."
 msgstr "दोनों स्ट्रीम्स को तस्वीर भेजनी होगी और उनमें से एक को Telescope कैमरे पर होना होगा."
@@ -619,10 +641,10 @@ msgid "Bottom right"
 msgstr "नीचे दाएं"
 
 msgid "Bounce"
-msgstr ""
+msgstr "उछाल"
 
 msgid "Bouncy"
-msgstr ""
+msgstr "उछालदार"
 
 msgid "Brighten a dark room when exposure is automatic. The frame rate can drop as low as 10 fps."
 msgstr "एक्सपोज़र ऑटोमैटिक होने पर अंधेरे कमरे को रोशन करें. फ़्रेम रेट गिरकर 10 fps तक आ सकता है."
@@ -649,7 +671,7 @@ msgid "Bring forward"
 msgstr "आगे लाएं"
 
 msgid "Bring this layout"
-msgstr ""
+msgstr "यह लेआउट वापस लाएँ"
 
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
@@ -728,6 +750,21 @@ msgstr "कैमरा बंद"
 msgid "Camera on"
 msgstr "कैमरा चालू"
 
+#, python-brace-format
+msgid "Camera {id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (back)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (front)"
+msgstr ""
+
+msgid "Cameras and USB link"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "फ़ोन से कनेक्ट नहीं हो पा रहा है"
 
@@ -739,6 +776,9 @@ msgstr "वह तस्वीर नहीं खुल सकी"
 
 msgid "Can't open this picture"
 msgstr "यह तस्वीर नहीं खोली जा सकती"
+
+msgid "Can't reach the camera. Check that the app is still streaming."
+msgstr ""
 
 msgid "Can't reach the phone"
 msgstr "फ़ोन से संपर्क नहीं हो पा रहा है"
@@ -848,11 +888,17 @@ msgstr "अभी देखें"
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr "जोड़े गए उन प्लगइन्स के नए वर्ज़न के लिए दिन में एक बार देखें जो GitHub पर रिलीज़ पब्लिश करते हैं और उन्हें यहाँ दिखाएं. कुछ भी डाउनलोड नहीं होता."
 
+msgid "Check that the app or camera is still streaming and on the same network"
+msgstr ""
+
 msgid "Check that the device is still on."
 msgstr "जांचें कि डिवाइस अभी भी चालू है."
 
 msgid "Check that the phone is on the same network."
 msgstr "जांचें कि फ़ोन उसी नेटवर्क पर है."
+
+msgid "Check that the phone is plugged in or on the same network."
+msgstr ""
 
 msgid "Check that the sender is still running."
 msgstr "जांचें कि सेंडर अभी भी चल रहा है."
@@ -864,7 +910,7 @@ msgid "Check the cable and the phone app."
 msgstr "केबल और फ़ोन ऐप जांचें."
 
 msgid "Check the camera settings before taking another photo."
-msgstr ""
+msgstr "अगली फ़ोटो लेने से पहले कैमरा सेटिंग्स जाँचें."
 
 #, python-brace-format
 msgid "Check the code on {phone}, then click Codes match."
@@ -896,7 +942,7 @@ msgid "Choose a wait screen"
 msgstr "वेट स्क्रीन चुनें"
 
 msgid "Choose how much of the app moves. System follows your desktop's animation setting."
-msgstr ""
+msgstr "ऐप में कितना मोशन दिखे, यह चुनें. सिस्टम आपके डेस्कटॉप की एनिमेशन सेटिंग फ़ॉलो करता है."
 
 msgid "Choose image"
 msgstr "तस्वीर चुनें"
@@ -954,7 +1000,7 @@ msgid "Clear the current layout without touching saved layouts."
 msgstr "सेव किए गए लेआउट्स को छुए बिना मौजूदा लेआउट साफ़ करें."
 
 msgid "Clear zones"
-msgstr ""
+msgstr "ज़ोन साफ़ करें"
 
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "कोड कॉपी करने के लिए QR कोड कार्ड पर 'कॉपी करें' पर क्लिक करें."
@@ -969,10 +1015,10 @@ msgid "Click a point on the picture. Esc cancels."
 msgstr "तस्वीर पर किसी पॉइंट पर क्लिक करें. Esc दबाकर रद्द करें."
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
-msgstr ""
+msgstr "प्रीव्यू में किसी एक व्यक्ति पर क्लिक करें, तो ऑटो फ़्रेमिंग सिर्फ़ उसी को फ़ॉलो करेगी, बाकी दिखने वाले लोगों को नहीं."
 
 msgid "Click the person to follow on the preview. Esc cancels."
-msgstr ""
+msgstr "प्रीव्यू में जिस व्यक्ति को फ़ॉलो करना है उस पर क्लिक करें. Esc से रद्द करें."
 
 msgid "Click the preview to focus on that point."
 msgstr "उस जगह पर फ़ोकस करने के लिए प्रीव्यू पर क्लिक करें."
@@ -999,13 +1045,13 @@ msgid "Closed on the phone"
 msgstr "फ़ोन पर बंद है"
 
 msgid "Closing it will help the most."
-msgstr ""
+msgstr "इसे बंद करने से सबसे ज़्यादा मदद मिलेगी."
 
 msgid "Closing other programs will help."
-msgstr ""
+msgstr "दूसरे प्रोग्राम बंद करने से मदद मिलेगी."
 
 msgid "Cloudy"
-msgstr ""
+msgstr "बादल"
 
 msgid "Code"
 msgstr ""
@@ -1018,7 +1064,7 @@ msgstr "समेटा हुआ. बड़ा करने के लिए Sp
 
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
-msgstr ""
+msgstr "{total} में से फ़्रेम {done} इकट्ठा हो रहा है"
 
 msgid "Colour"
 msgstr "रंग"
@@ -1033,7 +1079,7 @@ msgid "Colour grading"
 msgstr "कलर ग्रेडिंग"
 
 msgid "Colour temperature"
-msgstr ""
+msgstr "कलर टेम्परेचर"
 
 msgid "Colour wheels and sliders."
 msgstr "कलर व्हील्स और स्लाइडर."
@@ -1045,13 +1091,13 @@ msgid "Combine the running streams into one picture."
 msgstr "चल रही स्ट्रीम को मिलाकर एक तस्वीर बनाएं."
 
 msgid "Comfortable"
-msgstr ""
+msgstr "आरामदायक"
 
 msgid "Command"
 msgstr "कमांड"
 
 msgid "Compact"
-msgstr ""
+msgstr "कॉम्पैक्ट"
 
 msgid "Compare"
 msgstr "तुलना करें"
@@ -1073,6 +1119,9 @@ msgstr "कनेक्टेड"
 
 msgid "Connecting"
 msgstr "कनेक्ट हो रहा है"
+
+msgid "Connecting to the camera"
+msgstr ""
 
 #, python-brace-format
 msgid "Connecting to {url}..."
@@ -1155,7 +1204,7 @@ msgid "Copy the last code to the clipboard again."
 msgstr "पिछले कोड को फिर से क्लिपबोर्ड पर कॉपी करें."
 
 msgid "Copy the link to open it in a browser that can't scan the code."
-msgstr ""
+msgstr "लिंक कॉपी करें और उसे ऐसे ब्राउज़र में खोलें जो कोड स्कैन न कर सके."
 
 msgid "Copy the link to open it on a device that can't scan the code."
 msgstr "जो डिवाइस कोड स्कैन नहीं कर सकता, उस पर खोलने के लिए लिंक कॉपी करें."
@@ -1176,13 +1225,16 @@ msgstr "सेटिंग्स सेव नहीं की जा सकी�
 msgid "Couldn't add more virtual cameras"
 msgstr "और वर्चुअल कैमरे नहीं जोड़े जा सके"
 
-#, python-brace-format
-msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
+msgid "Couldn't change the USB rule"
 msgstr ""
 
 #, python-brace-format
+msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
+msgstr "कैमरे का साइज़ नहीं बदल सका और वर्चुअल कैमरा गायब हो गया. स्ट्रीम रुक गई: {message}"
+
+#, python-brace-format
 msgid "Couldn't change the camera size: {message}"
-msgstr ""
+msgstr "कैमरे का साइज़ नहीं बदल सका: {message}"
 
 #, python-brace-format
 msgid "Couldn't check for updates (HTTP {code})."
@@ -1255,6 +1307,9 @@ msgid "Couldn't read that image"
 msgstr "वह इमेज पढ़ी नहीं जा सकी"
 
 msgid "Couldn't read the photo"
+msgstr "फ़ोटो नहीं पढ़ी जा सकी"
+
+msgid "Couldn't remove the setup"
 msgstr ""
 
 #, python-brace-format
@@ -1269,10 +1324,10 @@ msgid "Couldn't restart"
 msgstr "रीस्टार्ट नहीं किया जा सका"
 
 msgid "Couldn't restore the camera settings."
-msgstr ""
+msgstr "कैमरा सेटिंग्स वापस नहीं लाई जा सकीं."
 
 msgid "Couldn't save the picture"
-msgstr ""
+msgstr "तस्वीर सेव नहीं हो सकी"
 
 msgid "Couldn't save the settings."
 msgstr "सेटिंग्स सेव नहीं की जा सकीं."
@@ -1286,6 +1341,9 @@ msgstr "साइन-इन पर Telescope खोलने के लिए �
 
 msgid "Couldn't set up the virtual camera"
 msgstr "वर्चुअल कैमरा सेट नहीं किया जा सका"
+
+msgid "Couldn't start reading the app's stream. Check its settings."
+msgstr ""
 
 msgid "Couldn't start streaming"
 msgstr "स्ट्रीमिंग शुरू नहीं की जा सकी"
@@ -1322,7 +1380,7 @@ msgid "Couldn't stop Telescope opening at sign-in: {error}"
 msgstr "साइन-इन पर Telescope को खुलने से रोका नहीं जा सका: {error}"
 
 msgid "Couldn't take the photo"
-msgstr ""
+msgstr "फ़ोटो नहीं ली जा सकी"
 
 msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
 msgstr "VB-Cable अनपैक नहीं हो सका. फिर कोशिश करें, या उनकी साइट से इसे प्राप्त करें."
@@ -1344,31 +1402,31 @@ msgid "Crop"
 msgstr "क्रॉप"
 
 msgid "Crop bottom"
-msgstr ""
+msgstr "नीचे से काटें"
 
 msgid "Crop in %"
-msgstr ""
+msgstr "% में क्रॉप करें"
 
 msgid "Crop left"
-msgstr ""
+msgstr "बाईं ओर से काटें"
 
 msgid "Crop right"
-msgstr ""
+msgstr "दाईं ओर से काटें"
 
 msgid "Crop the photo to the zoom and position set in Transforms."
-msgstr ""
+msgstr "फ़ोटो को “घुमाव और ज़ूम” में सेट किए गए ज़ूम और पोज़िशन के अनुसार क्रॉप करें."
 
 msgid "Crop top"
-msgstr ""
+msgstr "ऊपर से काटें"
 
 msgid "Crossfade"
-msgstr ""
+msgstr "क्रॉसफ़ेड"
 
 msgid "Crushed"
 msgstr "क्रश्ड"
 
 msgid "Curtain"
-msgstr ""
+msgstr "पर्दा"
 
 msgid "Curve"
 msgstr "कर्व"
@@ -1380,28 +1438,28 @@ msgid "Custom..."
 msgstr "कस्टम..."
 
 msgid "Customise camera"
-msgstr ""
+msgstr "कैमरा कस्टमाइज़ करें"
 
 msgid "Cut"
-msgstr ""
+msgstr "कट"
 
 msgid "Cut out"
-msgstr ""
+msgstr "काटकर अलग करें"
 
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "लगभग 40% CPU कोर के इस्तेमाल से अपने बालों और किनारों को ज़्यादा साफ़-सुथरा काटें."
 
 msgid "Cut the wait for the next tooltip to a short rest."
-msgstr ""
+msgstr "अगले टूलटिप से पहले का इंतज़ार बस थोड़ी देर का रखें."
 
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
-msgstr ""
+msgstr "खुद को अलग काटकर तस्वीर पारदर्शी बैकग्राउंड के साथ शेयर करें, उन प्रोग्रामों के लिए जो उसे किसी और चीज़ पर रख सकते हैं."
 
 msgid "Cut-in"
 msgstr "कट-इन"
 
 msgid "Cutout"
-msgstr ""
+msgstr "कटआउट"
 
 msgid "Dangerous! Whoever controls a plugin's repo can then run new code on this computer every time they publish a release."
 msgstr "खतरनाक! जो कोई भी प्लगइन के रेपो को नियंत्रित करता है, वह हर बार रिलीज़ पब्लिश करने पर इस कंप्यूटर पर नया कोड चला सकता है."
@@ -1416,7 +1474,7 @@ msgid "Darken the corners, or lighten them below 0."
 msgstr "कोनों को गहरा करें, या 0 से नीचे उन्हें हल्का करें."
 
 msgid "Darker"
-msgstr ""
+msgstr "गहरा"
 
 msgid "Darker writing on lighter paper"
 msgstr "हल्के कागज़ पर गहरी लिखावट"
@@ -1428,7 +1486,7 @@ msgid "Datamosh smear"
 msgstr "डेटामाश स्मियर"
 
 msgid "Daylight"
-msgstr ""
+msgstr "दिन की रोशनी"
 
 msgid "Decode the Light format on the graphics card from the next stream on. The processor is used until you restart Telescope if the graphics card fails."
 msgstr "अगली स्ट्रीम से ग्राफ़िक्स कार्ड पर हल्का फ़ॉर्मैट डिकोड करें. यदि ग्राफ़िक्स कार्ड फ़ेल होता है तो Telescope रीस्टार्ट करने तक प्रोसेसर का इस्तेमाल किया जाएगा."
@@ -1449,13 +1507,13 @@ msgid "Decoding"
 msgstr "डीकोडिंग"
 
 msgid "Decoding on the processor"
-msgstr ""
+msgstr "प्रोसेसर पर डिकोड हो रहा है"
 
 msgid "Decrease by"
 msgstr "इससे घटाएं"
 
 msgid "Default"
-msgstr ""
+msgstr "डिफ़ॉल्ट"
 
 msgid "Dehaze"
 msgstr "डीहेज़"
@@ -1482,7 +1540,7 @@ msgid "Denoise"
 msgstr "डिनॉइज़"
 
 msgid "Density"
-msgstr ""
+msgstr "घनत्व"
 
 msgid "Depth"
 msgstr "डेप्थ"
@@ -1513,10 +1571,10 @@ msgid "Didn't install: {detail}"
 msgstr "इंस्टॉल नहीं हुआ: {detail}"
 
 msgid "Different app versions"
-msgstr ""
+msgstr "अलग-अलग ऐप वर्शन"
 
 msgid "DirectX 12 first"
-msgstr ""
+msgstr "पहले DirectX 12"
 
 msgid "Direction"
 msgstr "दिशा"
@@ -1525,7 +1583,7 @@ msgid "Dismiss"
 msgstr "खारिज करें"
 
 msgid "Dissolve"
-msgstr ""
+msgstr "डिज़ॉल्व"
 
 msgid "Distance"
 msgstr "दूरी"
@@ -1618,16 +1676,16 @@ msgid "Downloading… {percent}%"
 msgstr "डाउनलोड हो रहा है… {percent}%"
 
 msgid "Drag a stream to move it. Hold Ctrl to move it without snapping. The arrow keys move it a pixel and Shift with them ten."
-msgstr ""
+msgstr "स्ट्रीम को खींचकर हिलाएँ. स्नैप किए बिना हिलाने के लिए Ctrl दबाकर रखें. तीर कुंजियाँ उसे एक पिक्सल हिलाती हैं और Shift के साथ दस."
 
 msgid "Drag across the picture to mark a zone. Esc cancels."
-msgstr ""
+msgstr "ज़ोन चिह्नित करने के लिए तस्वीर पर खींचें. Esc से रद्द करें."
 
 msgid "Drag across the picture to mark an area. Esc cancels."
 msgstr "एरिया मार्क करने के लिए तस्वीर पर ड्रैग करें. Esc दबाकर रद्द करें."
 
 msgid "Drag across the preview to mark a place to watch. Up to four."
-msgstr ""
+msgstr "देखने की जगह चिह्नित करने के लिए प्रीव्यू पर खींचें. अधिकतम चार."
 
 msgid "Drag the corners into place, then press Enter. Esc cancels."
 msgstr "कोनों को सही जगह ड्रैग करें, फिर Enter दबाएं. Esc दबाकर रद्द करें."
@@ -1651,7 +1709,7 @@ msgid "Draw the skeleton MediaPipe finds on the preview only, not in the camera 
 msgstr "MediaPipe को मिलने वाला स्केलेटन सिर्फ़ प्रीव्यू पर दिखाएं, कैमरा आउटपुट में नहीं."
 
 msgid "Draw zone"
-msgstr ""
+msgstr "ज़ोन बनाएँ"
 
 msgid "Driver"
 msgstr "ड्राइवर"
@@ -1675,27 +1733,27 @@ msgid "Dynamic"
 msgstr "डाइनैमिक"
 
 msgid "Dynamic bitrate"
-msgstr ""
+msgstr "डाइनैमिक बिटरेट"
 
 #, python-brace-format
 msgid "Dynamic is following the connection: {n} Mbps"
-msgstr ""
+msgstr "डाइनैमिक कनेक्शन के हिसाब से चल रहा है: {n} Mbps"
 
 #, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "धीमे कनेक्शन के साथ तालमेल बनाए रखने के लिए डाइनैमिक ने फ़्रेम रेट घटाकर {fps} fps कर दिया."
 
 msgid "Dynamic lowers how much video the phone sends when the connection can't carry more."
-msgstr ""
+msgstr "कनेक्शन और ज़्यादा न ले सके तो डाइनैमिक फ़ोन से भेजे जाने वाले वीडियो को कम करता है."
 
 msgid "Dynamic lowers the frame rate when the connection is too slow for the one asked for."
-msgstr ""
+msgstr "कनेक्शन माँगे गए फ़्रेम रेट के लिए बहुत धीमा हो तो डाइनैमिक फ़्रेम रेट कम करता है."
 
 msgid "EV"
-msgstr ""
+msgstr "EV"
 
 msgid "EV between photos"
-msgstr ""
+msgstr "फ़ोटो के बीच EV"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "तस्वीर की हर पट्टी पिछली पट्टी से थोड़ी देर बाद चलती है."
@@ -1707,7 +1765,7 @@ msgid "Each plugin's frame step"
 msgstr "हर प्लगइन का फ़्रेम चरण"
 
 msgid "Easing"
-msgstr ""
+msgstr "ईज़िंग"
 
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Easy"
@@ -1737,13 +1795,13 @@ msgid "Effect"
 msgstr "इफ़ेक्ट"
 
 msgid "Effects off a busy graphics card"
-msgstr ""
+msgstr "इफ़ेक्ट व्यस्त ग्राफ़िक्स कार्ड से हटे"
 
 msgid "Effects on the processor"
-msgstr ""
+msgstr "इफ़ेक्ट प्रोसेसर पर"
 
 msgid "Effects that can run on either the graphics card or the processor moved to the processor because the card is busy. They move back when it has room."
-msgstr ""
+msgstr "जो इफ़ेक्ट ग्राफ़िक्स कार्ड या प्रोसेसर, दोनों पर चल सकते हैं, वे कार्ड व्यस्त होने पर प्रोसेसर पर चले गए. जगह होने पर वापस आ जाएँगे."
 
 msgid "Emergency"
 msgstr "आपातकालीन"
@@ -1755,7 +1813,7 @@ msgid "Enter an address starting with http:// or https:// first."
 msgstr "पहले ऐसा एड्रेस डालें जो http:// या https:// से शुरू होता हो."
 
 msgid "Even"
-msgstr ""
+msgstr "समान"
 
 msgid "Even out quiet and loud speech."
 msgstr "धीमी और तेज़ आवाज़ को एक समान करें."
@@ -1764,7 +1822,7 @@ msgid "Even out two different phones with the same shutter, similar brightness a
 msgstr "दो अलग-अलग फ़ोनों को समान शटर, मिलती-जुलती ब्राइटनेस और एक ऐसे कलर कर्व से संतुलित करें जो दाईं तस्वीर को बाईं तस्वीर जैसा दिखाए."
 
 msgid "Every"
-msgstr ""
+msgstr "हर"
 
 msgid "Every plugin is switched on."
 msgstr "सभी प्लगइन चालू हैं."
@@ -1891,7 +1949,7 @@ msgid "Fast movement can look doubled because the two pictures were taken a litt
 msgstr "तेज़ हलचल दोगुनी दिख सकती है क्योंकि दोनों तस्वीरें थोड़े अंतराल पर ली गई थीं."
 
 msgid "Favour the darker or the lighter photos of an exposure bracket in the merged picture."
-msgstr ""
+msgstr "मर्ज की गई तस्वीर में एक्सपोज़र ब्रैकेट की ज़्यादा गहरी या ज़्यादा हल्की फ़ोटो को तरजीह दें."
 
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Fidget"
@@ -1922,7 +1980,7 @@ msgid "Finding the current adb…"
 msgstr "मौजूदा adb खोजा जा रहा है…"
 
 msgid "Finding your face costs a fraction of finding your body. Auto framing uses your body again when it finds no face or sees several people."
-msgstr ""
+msgstr "चेहरा ढूँढना शरीर ढूँढने से बहुत कम खर्च में होता है. जब चेहरा न मिले या कई लोग दिखें, तो ऑटो फ़्रेमिंग फिर से शरीर का इस्तेमाल करती है."
 
 msgid "Fine tune"
 msgstr "फ़ाइन ट्यून"
@@ -1940,7 +1998,7 @@ msgid "Fixes for the common problems"
 msgstr "आम समस्याओं के समाधान"
 
 msgid "Flash"
-msgstr ""
+msgstr "फ़्लैश"
 
 msgid "Flip"
 msgstr "पलटें"
@@ -1958,13 +2016,13 @@ msgid "Flip the wait screen so it shows the right way round in apps that mirror 
 msgstr "वेट स्क्रीन को पलटें ताकि यह कैमरा मिरर करने वाले ऐप्स में सही दिशा में दिखे"
 
 msgid "Flip upside down"
-msgstr ""
+msgstr "उल्टा पलटें"
 
 msgid "Flip vertical"
 msgstr "वर्टिकल पलटें"
 
 msgid "Fluorescent"
-msgstr ""
+msgstr "फ़्लोरेसेंट"
 
 msgid "Focus"
 msgstr "फ़ोकस"
@@ -1991,22 +2049,22 @@ msgid "Focus position"
 msgstr "फ़ोकस पोज़ीशन"
 
 msgid "Focus range"
-msgstr ""
+msgstr "फ़ोकस रेंज"
 
 msgid "Follow a step by step checklist until the first stream works."
 msgstr "पहली स्ट्रीम काम करने तक चरण-दर-चरण चेकलिस्ट का पालन करें."
 
 msgid "Follow everyone"
-msgstr ""
+msgstr "सभी को फ़ॉलो करें"
 
 msgid "Follow my face"
 msgstr "चेहरा फ़ॉलो करें"
 
 msgid "Follow one person"
-msgstr ""
+msgstr "एक व्यक्ति को फ़ॉलो करें"
 
 msgid "Follow your body"
-msgstr ""
+msgstr "अपने शरीर को फ़ॉलो करें"
 
 msgid "Format"
 msgstr "फ़ॉर्मेट"
@@ -2022,7 +2080,7 @@ msgid "Found {device}"
 msgstr "{device} मिला"
 
 msgid "Frame everyone in view again."
-msgstr ""
+msgstr "दिखने वाले सभी लोगों को फिर से फ़्रेम करें."
 
 msgid "Frame rate"
 msgstr "फ़्रेम रेट"
@@ -2037,13 +2095,13 @@ msgid "Frames"
 msgstr "फ़्रेम"
 
 msgid "Frames from"
-msgstr ""
+msgstr "फ़्रेम स्रोत"
 
 msgid "Frames from photos"
-msgstr ""
+msgstr "फ़ोटो से फ़्रेम"
 
 msgid "Frames from the video"
-msgstr ""
+msgstr "वीडियो से फ़्रेम"
 
 msgid "Frames in"
 msgstr "आने वाले फ़्रेम"
@@ -2056,19 +2114,19 @@ msgstr "फ़ोन के कैप्चर और वर्चुअल क�
 
 #, python-brace-format
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
-msgstr ""
+msgstr "फ़्रेम देर से आ रहे थे और कैमरा {sent} से ज़्यादा नहीं ले सकता, इसलिए {picked} चुना गया"
 
 msgid "Frames to collect"
-msgstr ""
+msgstr "इकट्ठा करने वाले फ़्रेम"
 
 msgid "Frames were running late"
-msgstr ""
+msgstr "फ़्रेम देर से आ रहे थे"
 
 msgid "Framing"
 msgstr "फ़्रेमिंग"
 
 msgid "Framing by face"
-msgstr ""
+msgstr "चेहरे से फ़्रेमिंग"
 
 #, python-brace-format
 msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
@@ -2082,6 +2140,9 @@ msgstr "फ़ोन से"
 
 #, python-brace-format
 msgid "From the plugin “{name}”"
+msgstr "प्लगइन “{name}” से"
+
+msgid "Front"
 msgstr ""
 
 #. part of a lens name: the front (selfie) camera
@@ -2156,7 +2217,7 @@ msgid "Give the box the stream's original shape again, without cropping or stret
 msgstr "बिना काटे या खींचे, बॉक्स को वापस स्ट्रीम का असली आकार दें."
 
 msgid "Glide"
-msgstr ""
+msgstr "ग्लाइड"
 
 msgid "Global shortcuts"
 msgstr "ग्लोबल शॉर्टकट"
@@ -2175,6 +2236,9 @@ msgstr "अपने चेहरे पर एक्सपोज़र मा�
 
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "वापस एक कैमरे पर जाएं. बाकी कैमरों को फिर से सेट अप करने के लिए 'कैमरा जोड़ें' का इस्तेमाल करें."
+
+msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
 
 msgid "Go to the next line."
 msgstr "अगली लाइन पर जाएं."
@@ -2212,10 +2276,10 @@ msgid "Grain size"
 msgstr "ग्रेन का साइज़"
 
 msgid "Graphics API"
-msgstr ""
+msgstr "ग्राफ़िक्स API"
 
 msgid "Graphics card"
-msgstr ""
+msgstr "ग्राफ़िक्स कार्ड"
 
 msgid "Green"
 msgstr "हरा"
@@ -2227,7 +2291,7 @@ msgid "Guides"
 msgstr "गाइड्स"
 
 msgid "H"
-msgstr ""
+msgstr "H"
 
 #, python-brace-format
 msgid "H.264 at {size} stopped the camera on this phone"
@@ -2250,7 +2314,7 @@ msgid "Hardware acceleration"
 msgstr "हार्डवेयर एक्सेलेरेशन"
 
 msgid "Hardware acceleration is set there."
-msgstr ""
+msgstr "हार्डवेयर एक्सेलेरेशन वहीं सेट होता है."
 
 msgid "Hardware acceleration, power saving, zoom range and the virtual camera's size."
 msgstr "हार्डवेयर एक्सेलेरेशन, पावर सेविंग, ज़ूम रेंज और वर्चुअल कैमरे का साइज़."
@@ -2260,16 +2324,16 @@ msgid "Head"
 msgstr "सिर"
 
 msgid "Headset"
-msgstr ""
+msgstr "हेडसेट"
 
 msgid "Headset failed to start"
-msgstr ""
+msgstr "हेडसेट शुरू नहीं हो सका"
 
 msgid "Heavy"
 msgstr "भारी"
 
 msgid "Heavy effects work less often while frames run late or the computer is saving power. They return to full quality once there is room."
-msgstr ""
+msgstr "फ़्रेम देर से आ रहे हों या कंप्यूटर पावर बचा रहा हो, तो भारी इफ़ेक्ट कम बार चलते हैं. जगह होने पर वे पूरी क्वालिटी पर लौट आते हैं."
 
 msgid "Height"
 msgstr "ऊंचाई"
@@ -2309,10 +2373,10 @@ msgid "Higher ISO makes the picture brighter but grainier."
 msgstr "ज़्यादा ISO से तस्वीर चमकदार बनती है लेकिन उसमें दाने (ग्रेन) दिखते हैं."
 
 msgid "Higher catches smaller movements and more false alarms."
-msgstr ""
+msgstr "ज़्यादा होने पर छोटी हलचलें भी पकड़ी जाती हैं और झूठे अलार्म भी ज़्यादा आते हैं."
 
 msgid "Higher contrast"
-msgstr ""
+msgstr "ज़्यादा कंट्रास्ट"
 
 msgid "Higher gain makes the picture brighter but grainier."
 msgstr "ज़्यादा गेन से तस्वीर चमकदार बनती है लेकिन उसमें दाने दिखते हैं."
@@ -2333,7 +2397,7 @@ msgid "Histogram"
 msgstr "हिस्टोग्राम"
 
 msgid "Hold"
-msgstr ""
+msgstr "होल्ड"
 
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "धीमा करने के लिए Shift दबाए रखें. रीसेट करने के लिए डबल-क्लिक करें."
@@ -2357,7 +2421,7 @@ msgid "How bright something has to be to get stripes."
 msgstr "धारियाँ दिखने के लिए किसी हिस्से का कितना चमकदार होना ज़रूरी है."
 
 msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr ""
+msgstr "कैमरा कितनी दूर फ़ोकस करता है, फ़ोन जैसे नंबर दिखाता है वैसे: ∞ दूर है और बड़े नंबर पास हैं."
 
 msgid "How far away the camera focuses."
 msgstr "कैमरा कितनी दूरी पर फ़ोकस करता है."
@@ -2369,31 +2433,31 @@ msgid "How far the Zoom slider goes"
 msgstr "ज़ूम स्लाइडर कितनी दूर तक जाता है"
 
 msgid "How far the left edge of the stream is from the left edge of the picture, in pixels."
-msgstr ""
+msgstr "स्ट्रीम का बायाँ किनारा तस्वीर के बाएँ किनारे से कितनी दूर है, पिक्सल में."
 
 msgid "How far the top edge of the stream is from the top of the picture, in pixels."
-msgstr ""
+msgstr "स्ट्रीम का ऊपरी किनारा तस्वीर के ऊपर से कितनी दूर है, पिक्सल में."
 
 msgid "How fast the text scrolls on the phone."
 msgstr "फ़ोन पर टेक्स्ट कितनी तेज़ी से स्क्रॉल होगा."
 
 msgid "How long a transition takes."
-msgstr ""
+msgstr "ट्रांज़िशन में कितना समय लगता है."
 
 msgid "How long the light trails last."
 msgstr "रोशनी की लकीरें कितनी देर तक रहती हैं."
 
 msgid "How long to rest on something before its tooltip shows."
-msgstr ""
+msgstr "टूलटिप दिखने से पहले किसी चीज़ पर कितनी देर रुकना है."
 
 msgid "How long to wait after a burst before it can go off again."
-msgstr ""
+msgstr "बर्स्ट के बाद दोबारा चालू होने से पहले कितना इंतज़ार करना है."
 
 msgid "How long to wait after the last app stops using the camera"
 msgstr "अंतिम ऐप द्वारा कैमरे का उपयोग बंद करने के बाद कितनी देर प्रतीक्षा करनी है"
 
 msgid "How long to wait before the next frame goes into the trails."
-msgstr ""
+msgstr "अगला फ़्रेम ट्रेल्स में जोड़ने से पहले कितना इंतज़ार करना है."
 
 msgid "How many"
 msgstr "कितनी फ़ोटो"
@@ -2405,13 +2469,16 @@ msgid "How many frames pass between one end of the picture and the other."
 msgstr "तस्वीर के एक सिरे से दूसरे सिरे के बीच कितने फ़्रेम गुज़रते हैं."
 
 msgid "How many frames to look at before stacking the sharpest ones."
-msgstr ""
+msgstr "सबसे शार्प फ़्रेम जोड़ने से पहले कितने फ़्रेम देखने हैं."
 
 msgid "How many photos to take before the run ends."
-msgstr ""
+msgstr "रन खत्म होने से पहले कितनी फ़ोटो लेनी हैं."
 
 msgid "How many pictures a second the browser sends."
 msgstr "ब्राउज़र प्रति सेकंड कितनी तस्वीरें भेजता है."
+
+msgid "How many pictures a second the phone sends."
+msgstr ""
 
 msgid "How many stops each press moves"
 msgstr "प्रत्येक प्रेस कितने स्टॉप्स आगे बढ़ता है"
@@ -2423,19 +2490,19 @@ msgid "How much each press changes it"
 msgstr "प्रत्येक प्रेस इसे कितना बदलता है"
 
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
-msgstr ""
+msgstr "स्ट्रीम की ऊँचाई के कितने प्रतिशत हिस्से को नीचे से काटा जाए."
 
 msgid "How much of the stream is cut off at its left side, in percent of its width."
-msgstr ""
+msgstr "स्ट्रीम की चौड़ाई के कितने प्रतिशत हिस्से को बाईं ओर से काटा जाए."
 
 msgid "How much of the stream is cut off at its right side, in percent of its width."
-msgstr ""
+msgstr "स्ट्रीम की चौड़ाई के कितने प्रतिशत हिस्से को दाईं ओर से काटा जाए."
 
 msgid "How much of the stream is cut off at its top, in percent of its height."
-msgstr ""
+msgstr "स्ट्रीम की ऊँचाई के कितने प्रतिशत हिस्से को ऊपर से काटा जाए."
 
 msgid "How much room there is between and inside controls"
-msgstr ""
+msgstr "कंट्रोल के बीच और अंदर कितनी जगह हो"
 
 msgid "How much you can move before the framing follows you, from a fidget to walking around."
 msgstr "फ़्रेमिंग के साथ चलने से पहले आप कितना हिल सकते हैं, हल्के हिलने से लेकर इधर-उधर घूमने तक."
@@ -2450,10 +2517,10 @@ msgid "How round the corners are."
 msgstr "कोने कितने गोल हैं."
 
 msgid "How round the corners of cards and controls are"
-msgstr ""
+msgstr "कार्ड और कंट्रोल के कोने कितने गोल हों"
 
 msgid "How sharp the picture is now and the best so far. Turn the focuser to the highest number."
-msgstr ""
+msgstr "अभी तस्वीर कितनी शार्प है और अब तक की सबसे अच्छी. फ़ोकस रिंग को सबसे ऊँचे नंबर तक घुमाएँ."
 
 msgid "How soft the edge around you is."
 msgstr "आपके आस-पास का किनारा कितना मुलायम है."
@@ -2462,7 +2529,7 @@ msgid "How strongly the LUT is applied."
 msgstr "LUT का कितना गहरा असर हो."
 
 msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
-msgstr ""
+msgstr "एक लेआउट से अगले पर तस्वीर कैसे जाती है. ग्लाइड टाइलों को नई जगह ले जाता है और बाकी दो तस्वीरों को मिलाते हैं."
 
 msgid "How the request is sent"
 msgstr "रिक्वेस्ट कैसे भेजी जाती है"
@@ -2487,7 +2554,7 @@ msgstr "ISO"
 
 #, python-brace-format
 msgid "ISO {iso}"
-msgstr ""
+msgstr "ISO {iso}"
 
 msgid "Image"
 msgstr "इमेज"
@@ -2510,11 +2577,11 @@ msgid "In sync"
 msgstr "सिंक में"
 
 msgid "In the picture"
-msgstr ""
+msgstr "तस्वीर में"
 
 #, python-brace-format
 msgid "In the stack: {frames}, refused: {refused}, time: {time}"
-msgstr ""
+msgstr "स्टैक में: {frames}, छोड़े गए: {refused}, समय: {time}"
 
 msgid "In use"
 msgstr "इस्तेमाल में"
@@ -2533,7 +2600,7 @@ msgid "Increase by"
 msgstr "इससे बढ़ाएं"
 
 msgid "Infinity"
-msgstr ""
+msgstr "अनंत"
 
 msgid "Info about your setup to include in a bug report"
 msgstr "बग रिपोर्ट में शामिल करने के लिए आपके सेटअप की जानकारी"
@@ -2599,13 +2666,13 @@ msgid "Installing…"
 msgstr "इंस्टॉल हो रहा है…"
 
 msgid "Instant"
-msgstr ""
+msgstr "तुरंत"
 
 msgid "Invisibility cloak"
 msgstr "अदृश्य चोगा"
 
 msgid "Iris"
-msgstr ""
+msgstr "आइरिस"
 
 #, python-brace-format
 msgid "Is this {name} again?"
@@ -2614,19 +2681,19 @@ msgstr "क्या यह फिर से {name} है?"
 #, python-brace-format
 msgid "It needs a plugin called {plugins}, which this version of Telescope doesn't have."
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "इसे {plugins} नाम का एक प्लगइन चाहिए, जो इस Telescope वर्शन में नहीं है."
+msgstr[1] "इसे {plugins} नाम के प्लगइन चाहिए, जो इस Telescope वर्शन में नहीं हैं."
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
 msgid_plural "It needs {plugins}, which are switched off."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "इसे {plugins} चाहिए, जो बंद है."
+msgstr[1] "इसे {plugins} चाहिए, जो बंद हैं."
 
 msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
 msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "इसमें गड़बड़ हुई और Telescope रीस्टार्ट होने तक यह बंद है. बाकी सब चलता रहता है."
+msgstr[1] "इनमें गड़बड़ हुई और Telescope रीस्टार्ट होने तक ये बंद हैं. बाकी सब चलता रहता है."
 
 msgid "It stays in your sources and shows in the picker again."
 msgstr ""
@@ -2635,7 +2702,7 @@ msgid "It stays in your sources but leaves the picker."
 msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr ""
+msgstr "यह बैकग्राउंड या क्रोमा की के लिए व्यक्ति का कटआउट इस्तेमाल करता है. जिस स्ट्रीम को आप देख रहे हैं, उसके लिए बैकग्राउंड को ब्लर में बदल देता है, जब उसका कोई और इस्तेमाल न हो. कोई दूसरी स्ट्रीम सिर्फ़ तभी पारदर्शी बैकग्राउंड रखती है जब उसके लिए बैकग्राउंड या क्रोमा की चालू हो."
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "इसकी सेटिंग्स तब के लिए सेव रहती हैं जब आप इसे वापस चालू करते हैं."
@@ -2665,7 +2732,7 @@ msgid "Keep the phone's flash on as a light."
 msgstr "रोशनी के लिए फ़ोन का फ़्लैश चालू रखें."
 
 msgid "Keep the picture as it is when the phone is turned."
-msgstr ""
+msgstr "फ़ोन घुमाने पर तस्वीर जैसी है वैसी ही रखें."
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "जब कोई अन्य ऐप सामने हो तब भी शॉर्टकट को काम करने दें"
@@ -2689,7 +2756,7 @@ msgid "Keyboard shortcuts"
 msgstr "कीबोर्ड शॉर्टकट"
 
 msgid "L"
-msgstr ""
+msgstr "L"
 
 msgid "LUT"
 msgstr "LUT"
@@ -2728,22 +2795,22 @@ msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr "स्मूथ त्वचा और दीवारों के लिए इससे छोटी डिटेल को जैसा है वैसा ही छोड़ दें."
 
 msgid "Leave the layout"
-msgstr ""
+msgstr "लेआउट वैसा ही रहने दें"
 
 msgid "Left"
-msgstr ""
+msgstr "बाएँ"
 
 msgid "Left rail"
 msgstr "बाईं रेल"
 
 msgid "Left tilt"
-msgstr ""
+msgstr "बाईं ओर झुकाव"
 
 msgid "Legacy"
 msgstr "लेगेसी"
 
 msgid "Length"
-msgstr ""
+msgstr "लंबाई"
 
 msgid "Lens"
 msgstr "लेंस"
@@ -2757,14 +2824,20 @@ msgstr "लेंस आउटलाइन"
 msgid "Lens switch"
 msgstr "लेंस बदलें"
 
+msgid "LensLink Camera"
+msgstr "LensLink कैमरा"
+
+msgid "LensLink Camera is removed from the device picker."
+msgstr "LensLink कैमरा डिवाइस चुनने की सूची से हटा दिया जाता है."
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "कम रेंज बारीक़ स्टेप्स देती है. ज़्यादा रेंज धीमे फ़ोन में मदद करती है."
 
 msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr ""
+msgstr "कनेक्शन धीमा हो तो डाइनैमिक को बिटरेट और फ़्रेम रेट कम करने दें. यह सिर्फ़ तब लागू होता है जब बिटरेट डाइनैमिक पर सेट हो."
 
 msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
-msgstr ""
+msgstr "फ़्रेम देर से आ रहे हों और वर्चुअल कैमरा चुना गया पूरा साइज़ न ले सके, तो Telescope फ़ोन से छोटी तस्वीर माँगे."
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "किसी AI ऐप को Telescope की सेटिंग्स पढ़ने और बदलने दें."
@@ -2773,7 +2846,7 @@ msgid "Let an AI app such as Claude Desktop read and change Telescope's settings
 msgstr "Claude Desktop जैसे AI ऐप को ऐसे कमांड के ज़रिए Telescope की सेटिंग्स पढ़ने और बदलने दें जो कोई नेटवर्क पोर्ट नहीं खोलता."
 
 msgid "Let effects that can run on either the graphics card or the processor use the processor while the card is busy, for example during a game."
-msgstr ""
+msgstr "जो इफ़ेक्ट ग्राफ़िक्स कार्ड या प्रोसेसर, दोनों पर चल सकते हैं, उन्हें कार्ड व्यस्त होने पर प्रोसेसर पर चलने दें, जैसे गेम के दौरान."
 
 msgid "Let the camera decide."
 msgstr "कैमरे को तय करने दें."
@@ -2797,6 +2870,12 @@ msgid "Let the webcam pick or set it yourself."
 msgstr "वेबकैम को चुनने दें या खुद सेट करें."
 
 msgid "Let this stream be moved and changed again."
+msgstr "इस स्ट्रीम को फिर से हिलाने और बदलने दें."
+
+msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
+msgstr ""
+
+msgid "Lets Telescope use the USB cable without adb"
 msgstr ""
 
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
@@ -2842,16 +2921,16 @@ msgid "Light painting"
 msgstr "लाइट पेंटिंग"
 
 msgid "Lighter"
-msgstr ""
+msgstr "हल्का"
 
 msgid "Lighter effects"
-msgstr ""
+msgstr "हल्के इफ़ेक्ट"
 
 msgid "Lighter effects when saving power"
-msgstr ""
+msgstr "पावर बचाते समय हल्के इफ़ेक्ट"
 
 msgid "Like the camera"
-msgstr ""
+msgstr "कैमरा जैसा"
 
 msgid "Limited"
 msgstr "लिमिटेड"
@@ -2887,16 +2966,21 @@ msgid "Listed the {plugin} settings"
 msgstr "{plugin} की सेटिंग्स की सूची देखी"
 
 msgid "Lists the changes Telescope makes for a smoother stream, with a button to undo each one."
-msgstr ""
+msgstr "स्ट्रीम को और सुचारू बनाने के लिए Telescope जो बदलाव करता है उनकी सूची, हर एक को वापस लेने के बटन के साथ."
 
 msgid "Live"
 msgstr "लाइव"
+
+#. Stargazer's mode that keeps adding every frame into the picture, not "on air"
+msgctxt "Stargazer mode"
+msgid "Live"
+msgstr ""
 
 msgid "Live numbers about the running stream."
 msgstr "चलती स्ट्रीम के लाइव आंकड़े."
 
 msgid "Live stack"
-msgstr ""
+msgstr "लाइव स्टैक"
 
 msgid "Load"
 msgstr "लोड करें"
@@ -2932,13 +3016,13 @@ msgid "Loading..."
 msgstr "लोड हो रहा है..."
 
 msgid "Lock"
-msgstr ""
+msgstr "लॉक करें"
 
 msgid "Locked"
-msgstr ""
+msgstr "लॉक है"
 
 msgid "Locked. Unlock it in the Streams list to change it."
-msgstr ""
+msgstr "लॉक है. बदलने के लिए स्ट्रीम्स की सूची में इसे अनलॉक करें."
 
 msgid "Log"
 msgstr "लॉग"
@@ -2984,28 +3068,28 @@ msgid "Low light"
 msgstr "लो लाइट"
 
 msgid "Lower bitrate"
-msgstr ""
+msgstr "बिटरेट कम करें"
 
 msgid "Lower by"
 msgstr "इससे घटाएं"
 
 msgid "Lower frame rate"
-msgstr ""
+msgstr "फ़्रेम रेट कम करें"
 
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "कम नंबर से लेंस ज़्यादा खुलता है और ज़्यादा रोशनी अंदर आती है."
 
 msgid "Lucky"
-msgstr ""
+msgstr "लकी"
 
 msgid "Lucky imaging"
-msgstr ""
+msgstr "लकी इमेजिंग"
 
 msgid "Lucky imaging looks at hundreds of frames, which photos are too slow to give. Pick Live or Trails to use photos."
-msgstr ""
+msgstr "लकी इमेजिंग सैकड़ों फ़्रेम देखती है, जो फ़ोटो से इतनी तेज़ी से नहीं मिल सकतीं. फ़ोटो इस्तेमाल करने के लिए लाइव या ट्रेल्स चुनें."
 
 msgid "Lucky imaging needs the video"
-msgstr ""
+msgstr "लकी इमेजिंग को वीडियो चाहिए"
 
 msgid "MCP"
 msgstr "MCP"
@@ -3025,7 +3109,7 @@ msgid "Make a new code. The old code stops working."
 msgstr "नया कोड बनाएं. पुराना कोड काम करना बंद कर देगा."
 
 msgid "Make a new link. The old link stops working and headsets on it are disconnected."
-msgstr ""
+msgstr "नया लिंक बनाएँ. पुराना लिंक काम करना बंद कर देगा और उस पर जुड़े हेडसेट डिस्कनेक्ट हो जाएँगे."
 
 msgid "Make a new link. The old link stops working."
 msgstr "नया लिंक बनाएं. पुराना लिंक काम करना बंद कर देगा."
@@ -3046,7 +3130,7 @@ msgid "Make edges look crisper."
 msgstr "किनारों को ज़्यादा तीखा दिखाएं."
 
 msgid "Make every text in the app smaller or larger"
-msgstr ""
+msgstr "ऐप का हर टेक्स्ट छोटा या बड़ा करें"
 
 msgid "Make one 3D picture from two phones."
 msgstr "दो फ़ोनों से एक 3D तस्वीर बनाएं."
@@ -3076,7 +3160,7 @@ msgid "Make the writing stand out"
 msgstr "लिखावट को साफ़ दिखाएं"
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr ""
+msgstr "डाइनैमिक की जगह, Telescope बंद होने तक फ़ोन को एक तय बिटरेट पर भेजने देता है."
 
 msgid "Manual"
 msgstr "मैनुअल"
@@ -3149,23 +3233,23 @@ msgstr "मेमोरी"
 #, python-brace-format
 msgid "Memory limits this run to the sharpest {n} frame"
 msgid_plural "Memory limits this run to the sharpest {n} frames"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "मेमोरी इस रन को सबसे शार्प {n} फ़्रेम तक सीमित कर रही है"
+msgstr[1] "मेमोरी इस रन को सबसे शार्प {n} फ़्रेम तक सीमित कर रही है"
 
 msgid "Merge bracket"
-msgstr ""
+msgstr "ब्रैकेट मर्ज करें"
 
 msgid "Merged"
-msgstr ""
+msgstr "मर्ज की गई"
 
 msgid "Merged brightness"
-msgstr ""
+msgstr "मर्ज की गई चमक"
 
 msgid "Merging the bracket…"
-msgstr ""
+msgstr "ब्रैकेट मर्ज हो रहा है…"
 
 msgid "Merging works on focus and exposure brackets saved as JPEG."
-msgstr ""
+msgstr "मर्ज सिर्फ़ JPEG में सेव किए गए फ़ोकस और एक्सपोज़र ब्रैकेट पर काम करता है."
 
 msgid "Meter the phone's exposure on your face."
 msgstr "अपने चेहरे पर फ़ोन का एक्सपोज़र मापें."
@@ -3177,7 +3261,7 @@ msgid "Microphone"
 msgstr "माइक्रोफ़ोन"
 
 msgid "Middle"
-msgstr ""
+msgstr "बीच का"
 
 msgid "Middle grey"
 msgstr "मिडिल ग्रे"
@@ -3190,6 +3274,12 @@ msgstr "कैमरा पलटने वाले ऐप्स के लि�
 
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "आपकी भाषा नहीं है, या कोई टेक्स्ट गलत लगा?"
+
+msgid "Moblin Mobcam"
+msgstr ""
+
+msgid "Moblin Mobcam is removed from the device picker."
+msgstr ""
 
 msgid "Mode"
 msgstr "मोड"
@@ -3217,7 +3307,7 @@ msgid "More"
 msgstr "और"
 
 msgid "Motion"
-msgstr ""
+msgstr "मोशन"
 
 msgid "Mounted as a drive"
 msgstr "ड्राइव के रूप में माउंट है"
@@ -3291,8 +3381,8 @@ msgstr "मदद चाहिए?"
 #, python-brace-format
 msgid "Needs a plugin called {plugins}, which this version of Telescope doesn't have."
 msgid_plural "Needs plugins called {plugins}, which this version of Telescope doesn't have."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "इसे {plugins} नाम का प्लगइन चाहिए, जो इस Telescope वर्शन में नहीं है."
+msgstr[1] "इसे {plugins} नाम के प्लगइन चाहिए, जो इस Telescope वर्शन में नहीं हैं."
 
 msgid "Needs attention"
 msgstr "ध्यान दें"
@@ -3300,13 +3390,19 @@ msgstr "ध्यान दें"
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
 msgid_plural "Needs {plugins}, which are switched off. Switch them on too."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "इसे {plugins} चाहिए, जो बंद है. उसे भी चालू करें."
+msgstr[1] "इसे {plugins} चाहिए, जो बंद हैं. उन्हें भी चालू करें."
 
 msgid "Nerd"
 msgstr "विस्तृत"
 
 msgid "Network presence unavailable"
+msgstr "नेटवर्क पर उपस्थिति उपलब्ध नहीं है"
+
+msgid "Network stream"
+msgstr ""
+
+msgid "Network stream is removed from the device picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -3335,7 +3431,7 @@ msgid "Night"
 msgstr "नाइट"
 
 msgid "Night mode sets its own exposure"
-msgstr ""
+msgstr "नाइट मोड अपना एक्सपोज़र खुद सेट करता है"
 
 msgid "Nightly"
 msgstr "Nightly"
@@ -3383,13 +3479,13 @@ msgid "No key set in the desktop's shortcut settings"
 msgstr "डेस्कटॉप की शॉर्टकट सेटिंग्स में कोई की सेट नहीं है"
 
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
-msgstr ""
+msgstr "इस लेंस पर मैनुअल एक्सपोज़र नहीं है. होल्ड मौजूदा एक्सपोज़र को फ़्रीज़ कर देता है."
 
 msgid "No manual focus on this lens. Hold freezes the current focus."
-msgstr ""
+msgstr "इस लेंस पर मैनुअल फ़ोकस नहीं है. होल्ड मौजूदा फ़ोकस को फ़्रीज़ कर देता है."
 
 msgid "No manual white balance on this lens. Hold freezes the current white balance."
-msgstr ""
+msgstr "इस लेंस पर मैनुअल व्हाइट बैलेंस नहीं है. होल्ड मौजूदा व्हाइट बैलेंस को फ़्रीज़ कर देता है."
 
 msgid "No mic"
 msgstr "माइक नहीं है"
@@ -3402,11 +3498,14 @@ msgstr "कोई माइक्रोफ़ोन नहीं"
 msgid "No microphone: {problem}"
 msgstr "कोई माइक्रोफ़ोन नहीं: {problem}"
 
+msgid "No phone"
+msgstr ""
+
 msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
 msgstr "USB पर कोई फ़ोन नहीं मिला. इसे प्लग इन करें और फ़ोन द्वारा पूछे जाने पर USB डीबगिंग की अनुमति दें."
 
 msgid "No photo was taken while part of the picture is hidden."
-msgstr ""
+msgstr "तस्वीर का कुछ हिस्सा छिपा होने के दौरान कोई फ़ोटो नहीं ली गई."
 
 msgid "No picture"
 msgstr "कोई तस्वीर नहीं"
@@ -3437,7 +3536,7 @@ msgid "No stream"
 msgstr "कोई स्ट्रीम नहीं"
 
 msgid "No wait"
-msgstr ""
+msgstr "बिना देरी"
 
 msgid "Noise reduction"
 msgstr "नॉइज़ रिडक्शन"
@@ -3451,8 +3550,11 @@ msgstr "कोई नहीं"
 msgid "Normal"
 msgstr "सामान्य"
 
-msgid "Not armed"
+msgid "Not allowed yet"
 msgstr ""
+
+msgid "Not armed"
+msgstr "सक्रिय नहीं"
 
 msgid "Not available in a dev profile."
 msgstr "डेव प्रोफ़ाइल में उपलब्ध नहीं है."
@@ -3476,7 +3578,7 @@ msgid "Not going out"
 msgstr "आउटपुट बंद है"
 
 msgid "Not in the picture"
-msgstr ""
+msgstr "तस्वीर में नहीं"
 
 msgid "Not in this version of Telescope"
 msgstr "Telescope के इस वर्शन में नहीं है"
@@ -3499,6 +3601,9 @@ msgstr "लोड नहीं है - 'लोड करें' पर क्�
 msgid "Not needed"
 msgstr "ज़रूरत नहीं"
 
+msgid "Not on macOS yet"
+msgstr ""
+
 msgid "Not on the phone yet"
 msgstr "अभी फ़ोन पर नहीं है"
 
@@ -3516,6 +3621,12 @@ msgstr "सेव नहीं किया गया"
 
 msgid "Not sending anything"
 msgstr "कुछ नहीं भेज रहा है"
+
+msgid "Not set up"
+msgstr ""
+
+msgid "Not set up: Telescope uses adb over the cable"
+msgstr ""
 
 msgid "Not streaming"
 msgstr "स्ट्रीम नहीं हो रहा है"
@@ -3542,7 +3653,7 @@ msgid "Nothing has reached this computer yet. Check that the device is on the sa
 msgstr "इस कंप्यूटर तक अभी कुछ भी नहीं पहुंचा है. जांचें कि डिवाइस उसी नेटवर्क पर है जो कोड में दिए गए पते पर है और फ़ायरवॉल पोर्ट {port} की अनुमति देता है."
 
 msgid "Nothing has set it off yet"
-msgstr ""
+msgstr "अभी तक कुछ भी इसे चालू नहीं कर पाया है"
 
 msgid "Nothing in it"
 msgstr "इसमें कुछ नहीं है"
@@ -3580,10 +3691,10 @@ msgstr "अभी"
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
-msgstr ""
+msgstr "अभी {now}, सबसे अच्छा {best}"
 
 msgid "Number of photos each time it goes off."
-msgstr ""
+msgstr "हर बार चालू होने पर कितनी फ़ोटो लेनी हैं."
 
 msgid "Number of photos from the nearest focus to the farthest, for focus stacking."
 msgstr "फ़ोकस स्टैकिंग के लिए सबसे पास के फ़ोकस से सबसे दूर के फ़ोकस तक फ़ोटो की संख्या."
@@ -3592,7 +3703,7 @@ msgid "Number of photos in the burst."
 msgstr "बर्स्ट में फ़ोटो की संख्या."
 
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
-msgstr ""
+msgstr "एक्सपोज़र ब्रैकेट में कितनी फ़ोटो हों, जो वीडियो के एक्सपोज़र के आसपास बराबर बाँटी जाएँ."
 
 msgid "OK"
 msgstr "ठीक है"
@@ -3616,11 +3727,11 @@ msgstr "बंद है क्योंकि आपके द्वारा �
 
 #, python-brace-format
 msgid "Off since the {size} GB photo limit is reached"
-msgstr ""
+msgstr "{size} GB की फ़ोटो सीमा पूरी होने के कारण बंद है"
 
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
-msgstr ""
+msgstr "ड्राइव पर {size} GB से कम जगह बची है, इसलिए बंद है"
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Telescope रीस्टार्ट करने तक बंद क्योंकि ग्राफ़िक्स कार्ड फ़ेल हो गया"
@@ -3680,10 +3791,10 @@ msgid "One picture"
 msgstr "एक तस्वीर"
 
 msgid "One picture layout"
-msgstr ""
+msgstr "एक तस्वीर वाला लेआउट"
 
 msgid "One-push automatic"
-msgstr ""
+msgstr "वन-पुश ऑटोमैटिक"
 
 #, python-brace-format
 msgid "One-time download required (about {mb} MB)."
@@ -3700,7 +3811,7 @@ msgid "Only needed when the status isn't Ready."
 msgstr "सिर्फ़ तब ज़रूरी है जब स्थिति 'तैयार' न हो."
 
 msgid "Only used in Auto exposure."
-msgstr ""
+msgstr "सिर्फ़ ऑटो एक्सपोज़र में इस्तेमाल होता है."
 
 msgid "Only used with Auto scrolling."
 msgstr "सिर्फ़ ऑटो स्क्रॉलिंग के साथ इस्तेमाल होता है."
@@ -3716,6 +3827,9 @@ msgstr "सिर्फ़ तब जब एक कैमरा स्ट्र�
 
 msgid "Open"
 msgstr "खोलें"
+
+msgid "Open LensLink on the iPhone."
+msgstr ""
 
 msgid "Open Telescope on it."
 msgstr "इस पर Telescope खोलें."
@@ -3746,7 +3860,7 @@ msgid "Open Telescope when you sign in."
 msgstr "साइन इन करने पर Telescope खोलें."
 
 msgid "Open Video settings"
-msgstr ""
+msgstr "वीडियो सेटिंग्स खोलें"
 
 msgid "Open download page"
 msgstr "डाउनलोड पेज खोलें"
@@ -3779,7 +3893,7 @@ msgid "Open the editor for the layout."
 msgstr "लेआउट के लिए एडिटर खोलें."
 
 msgid "Open the folder the stacks are saved in."
-msgstr ""
+msgstr "वह फ़ोल्डर खोलें जिसमें स्टैक सेव होते हैं."
 
 msgid "Open the folder with the last photos taken."
 msgstr "हाल ही में ली गई फ़ोटो वाला फ़ोल्डर खोलें."
@@ -3791,10 +3905,10 @@ msgid "Open the link in a browser on any device on the same network and tap the 
 msgstr "उसी नेटवर्क के किसी भी डिवाइस पर ब्राउज़र में लिंक खोलें और इसे फ़ुल स्क्रीन करने के लिए पेज पर टैप करें. Telescope के रीस्टार्ट होने के बाद भी लिंक वही रहता है."
 
 msgid "Open the link in the headset's browser on the same Wi-Fi and accept the certificate warning once, then press Enter VR."
-msgstr ""
+msgstr "उसी Wi-Fi पर हेडसेट के ब्राउज़र में लिंक खोलें, सर्टिफ़िकेट की चेतावनी एक बार स्वीकार करें, फिर Enter VR दबाएँ."
 
 msgid "Open the list to see what Telescope has adjusted for a smoother stream and to undo any of it."
-msgstr ""
+msgstr "Telescope ने स्ट्रीम को और सुचारू बनाने के लिए क्या समायोजित किया है, यह देखने और उनमें से किसी को वापस लेने के लिए सूची खोलें."
 
 msgid "Open the preview in a separate window."
 msgstr "प्रीव्यू को अलग विंडो में खोलें."
@@ -3888,7 +4002,7 @@ msgid "Pause"
 msgstr "रोकें"
 
 msgid "Pause between triggers"
-msgstr ""
+msgstr "ट्रिगर के बीच विराम"
 
 msgid "Paused for a few minutes because the graphics card was too slow"
 msgstr "कुछ मिनटों के लिए रोका गया क्योंकि ग्राफ़िक्स कार्ड बहुत धीमा था"
@@ -3897,10 +4011,10 @@ msgid "Paused for privacy"
 msgstr "प्राइवेसी के लिए रोका गया"
 
 msgid "Paused while part of the picture is hidden"
-msgstr ""
+msgstr "तस्वीर का कुछ हिस्सा छिपा होने पर रुका हुआ"
 
 msgid "Paused while the picture is hidden"
-msgstr ""
+msgstr "तस्वीर छिपी होने पर रुका हुआ"
 
 msgid "Peaking colour"
 msgstr "पीकिंग का रंग"
@@ -3912,13 +4026,13 @@ msgid "People"
 msgstr "लोग"
 
 msgid "People can't be picked while the preview shows a combined picture or another camera. Switch 3D or One picture off, or show a single camera."
-msgstr ""
+msgstr "जब प्रीव्यू में मिलाई गई तस्वीर या कोई दूसरा कैमरा दिख रहा हो, तब लोगों को चुना नहीं जा सकता. एक तस्वीर या 3D बंद करें, या एक ही कैमरा दिखाएँ."
 
 msgid "People tracking"
-msgstr ""
+msgstr "लोगों को ट्रैक करना"
 
 msgid "Person mask"
-msgstr ""
+msgstr "व्यक्ति मास्क"
 
 msgid "Phone"
 msgstr "फ़ोन"
@@ -3930,7 +4044,7 @@ msgid "Phone app"
 msgstr "फ़ोन ऐप"
 
 msgid "Phone app is out of date"
-msgstr ""
+msgstr "फ़ोन ऐप पुराना है"
 
 msgid "Phone app needs an update"
 msgstr "फ़ोन ऐप को अपडेट की ज़रूरत है"
@@ -3980,7 +4094,7 @@ msgid "Phones and cameras on this network that you can add in one press."
 msgstr ""
 
 msgid "Phones will be checked over HTTPS instead."
-msgstr ""
+msgstr "इसकी जगह फ़ोन HTTPS पर जाँचे जाएँगे."
 
 msgid "Photo mode"
 msgstr "फ़ोटो मोड"
@@ -3999,16 +4113,16 @@ msgid "Photos"
 msgstr "फ़ोटो"
 
 msgid "Photos per trigger"
-msgstr ""
+msgstr "हर ट्रिगर पर फ़ोटो"
 
 msgid "Photos to take"
-msgstr ""
+msgstr "लेने वाली फ़ोटो"
 
 msgid "Phototrap"
-msgstr ""
+msgstr "फ़ोटोट्रैप"
 
 msgid "Phototrap is armed on another phone. Switch to that one to draw zones."
-msgstr ""
+msgstr "फ़ोटोट्रैप दूसरे फ़ोन पर सक्रिय है. ज़ोन बनाने के लिए उस पर जाएँ."
 
 msgid "Pick"
 msgstr "चुनें"
@@ -4021,6 +4135,9 @@ msgstr "एक कंट्रोल और उसके लिए की (key) 
 
 msgid "Pick a control."
 msgstr "एक कंट्रोल चुनें."
+
+msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
+msgstr ""
 
 msgid "Pick a phone to pair over USB."
 msgstr "USB से पेयर करने के लिए एक फ़ोन चुनें."
@@ -4041,16 +4158,19 @@ msgid "Pick from the preview"
 msgstr "प्रीव्यू से चुनें"
 
 msgid "Pick someone"
-msgstr ""
+msgstr "किसी को चुनें"
 
 msgid "Pick someone else"
-msgstr ""
+msgstr "किसी और को चुनें"
 
 msgid "Pick the colour that goes behind you."
 msgstr "अपने पीछे लगाने के लिए रंग चुनें."
 
 msgid "Pick the picture that goes behind you."
 msgstr "अपने पीछे लगाने के लिए तस्वीर चुनें."
+
+msgid "Pick which of the phone's cameras to stream."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "एक से ज़्यादा फ़ोन कनेक्ट होने पर चुनें कि किस फ़ोन पर ऐप इंस्टॉल हो"
@@ -4065,7 +4185,7 @@ msgid "Picture"
 msgstr "तस्वीर"
 
 msgid "Picture frozen"
-msgstr ""
+msgstr "तस्वीर फ़्रीज़ है"
 
 msgid "Picture layout"
 msgstr "तस्वीर का लेआउट"
@@ -4080,7 +4200,7 @@ msgid "Pill"
 msgstr "पिल"
 
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
-msgstr ""
+msgstr "इस स्ट्रीम को पिन करें ताकि अनलॉक होने तक इसे हिलाया या बदला न जा सके."
 
 msgid "Pin to the bottom bar"
 msgstr "नीचे के बार में पिन करें"
@@ -4092,13 +4212,25 @@ msgid "Pivot"
 msgstr "पिवट"
 
 msgid "Pixelate"
-msgstr ""
+msgstr "पिक्सलेट"
 
 msgid "Place"
-msgstr ""
+msgstr "जगह"
 
 msgid "Play"
 msgstr "चलाएं"
+
+msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
+
+msgid "Plug in the iPhone with a USB cable. Unlock it and tap Trust."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devices app is installed."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
+msgstr ""
 
 msgid "Plug it in again to add it"
 msgstr ""
@@ -4110,11 +4242,11 @@ msgid "Plugged in"
 msgstr ""
 
 msgid "Plugging it in will help."
-msgstr ""
+msgstr "प्लग इन करने से मदद मिलेगी."
 
 #, python-brace-format
 msgid "Plugin “{name}”: {title}"
-msgstr ""
+msgstr "प्लगइन “{name}”: {title}"
 
 msgid "Plugins"
 msgstr "प्लगइन्स"
@@ -4148,7 +4280,7 @@ msgid "Power-saving effects"
 msgstr "पावर-सेविंग इफ़ेक्ट्स"
 
 msgid "Power-saving effects is on"
-msgstr ""
+msgstr "पावर बचाने वाले इफ़ेक्ट चालू हैं"
 
 msgid "Preset"
 msgstr "प्रीसेट"
@@ -4227,7 +4359,7 @@ msgid "Pull the cutout's border in towards you."
 msgstr "कटआउट के बॉर्डर को अपनी ओर अंदर खींचें."
 
 msgid "Push"
-msgstr ""
+msgstr "पुश"
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "जहाँ स्क्रीन थी वहाँ कोई रंग या तस्वीर लगाएं."
@@ -4236,7 +4368,7 @@ msgid "Put the streams you run side by side or inside each other on one virtual 
 msgstr "अपनी चलाई जाने वाली स्ट्रीम्स को एक वर्चुअल कैमरे पर अगल-बगल या एक-दूसरे के अंदर रखें."
 
 msgid "Put this stream in the picture."
-msgstr ""
+msgstr "इस स्ट्रीम को तस्वीर में रखें."
 
 msgid "QR code copied"
 msgstr "QR कोड कॉपी हो गया"
@@ -4356,7 +4488,7 @@ msgid "Reconnecting"
 msgstr "फिर से कनेक्ट हो रहा है"
 
 msgid "Recording the trails"
-msgstr ""
+msgstr "ट्रेल्स रिकॉर्ड हो रहे हैं"
 
 msgid "Red"
 msgstr "लाल"
@@ -4374,7 +4506,7 @@ msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "लेंस में मौजूद ऑप्टिकल इमेज स्टेबलाइज़ेशन से कंपन कम करें."
 
 msgid "Reduced"
-msgstr ""
+msgstr "कम"
 
 #, python-brace-format
 msgid "Refused (read only): {what}"
@@ -4424,6 +4556,9 @@ msgstr "क्या \"{name}\" को हटाना चाहते हैं
 msgid "Remove LUT"
 msgstr "LUT हटाएं"
 
+msgid "Remove all"
+msgstr ""
+
 msgid "Remove all clones, or all light trails in Light painting."
 msgstr "सभी क्लोन या लाइट पेंटिंग की सभी लकीरें हटाएं."
 
@@ -4434,7 +4569,7 @@ msgid "Remove download"
 msgstr "डाउनलोड हटाएं"
 
 msgid "Remove every zone. With none, the whole picture is watched."
-msgstr ""
+msgstr "सारे ज़ोन हटाएँ. कोई ज़ोन न हो, तो पूरी तस्वीर पर नज़र रखी जाती है."
 
 msgid "Remove source"
 msgstr ""
@@ -4444,6 +4579,9 @@ msgstr "क्या आप डाउनलोड हटाना चाहत�
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "अपने किनारों और त्वचा से स्क्रीन का रंग हटाएं."
+
+msgid "Remove the virtual cameras and the USB link together"
+msgstr ""
 
 msgid "Remove typing, fan noise and room hiss."
 msgstr "टाइपिंग, पंखे का शोर और कमरे की सरसराहट हटाएं."
@@ -4470,6 +4608,13 @@ msgstr "हटा दिया गया"
 #, python-brace-format
 msgid "Removed {paths}"
 msgstr "{paths} हटा दिए गए"
+
+#, python-brace-format
+msgid "Removed {path}"
+msgstr ""
+
+msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
+msgstr ""
 
 msgid "Removing…"
 msgstr "हटाया जा रहा है…"
@@ -4533,7 +4678,7 @@ msgid "Reset all settings?"
 msgstr "सभी सेटिंग्स रीसेट करें?"
 
 msgid "Reset crop"
-msgstr ""
+msgstr "क्रॉप रीसेट करें"
 
 msgid "Reset grade"
 msgstr "ग्रेड रीसेट करें"
@@ -4545,7 +4690,7 @@ msgid "Reset order"
 msgstr "क्रम रीसेट करें"
 
 msgid "Reset settings"
-msgstr ""
+msgstr "सेटिंग्स रीसेट करें"
 
 msgid "Reset to default"
 msgstr "डिफ़ॉल्ट पर रीसेट करें"
@@ -4581,10 +4726,10 @@ msgid "Restart Telescope to switch to the new language."
 msgstr "नई भाषा में बदलने के लिए Telescope रीस्टार्ट करें."
 
 msgid "Restart Telescope to use the graphics choices you made."
-msgstr ""
+msgstr "आपने जो ग्राफ़िक्स विकल्प चुने हैं उन्हें इस्तेमाल करने के लिए Telescope रीस्टार्ट करें."
 
 msgid "Restart Telescope with the graphics choices you made."
-msgstr ""
+msgstr "आपने जो ग्राफ़िक्स विकल्प चुने हैं, उनके साथ Telescope रीस्टार्ट करें."
 
 msgid "Restart now"
 msgstr "अभी रीस्टार्ट करें"
@@ -4626,7 +4771,7 @@ msgid "Right rail"
 msgstr "दाहिनी रेल"
 
 msgid "Right tilt"
-msgstr ""
+msgstr "दाईं ओर झुकाव"
 
 msgid "Right-click the tray icon to quit."
 msgstr "बंद करने के लिए सिस्टम ट्रे आइकन पर राइट-क्लिक करें."
@@ -4645,7 +4790,7 @@ msgid "Rough sync"
 msgstr "रफ़ सिंक"
 
 msgid "Round"
-msgstr ""
+msgstr "गोल"
 
 msgid "Round trip, jitter and clock offset"
 msgstr "राउंड ट्रिप, जिटर और क्लॉक ऑफ़सेट"
@@ -4654,13 +4799,13 @@ msgid "Roundness"
 msgstr "राउंडनेस"
 
 msgid "Run"
-msgstr ""
+msgstr "चलाएँ"
 
 msgid "Runs effects at full quality until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "फ़्रेम देर से आ रहे हों तब भी, Telescope बंद होने तक इफ़ेक्ट पूरी क्वालिटी पर चलते हैं."
 
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
-msgstr ""
+msgstr "कार्ड व्यस्त हो तब भी, Telescope बंद होने तक इफ़ेक्ट ग्राफ़िक्स कार्ड पर चलते हैं."
 
 msgid "Same as the system"
 msgstr "सिस्टम के अनुसार"
@@ -4693,10 +4838,10 @@ msgid "Save layout"
 msgstr "लेआउट सेव करें"
 
 msgid "Save only the merged picture and delete the photos."
-msgstr ""
+msgstr "सिर्फ़ मर्ज की गई तस्वीर सेव करें और फ़ोटो मिटा दें."
 
 msgid "Save only the photos of the bracket."
-msgstr ""
+msgstr "सिर्फ़ ब्रैकेट की फ़ोटो सेव करें."
 
 msgid "Save photos in"
 msgstr "फ़ोटो यहां सेव करें"
@@ -4708,19 +4853,19 @@ msgid "Save the grade and LUT as a .cube file to use in other apps."
 msgstr "दूसरे ऐप्स में इस्तेमाल करने के लिए ग्रेड और LUT को .cube फ़ाइल के रूप में सेव करें."
 
 msgid "Save the photos and one picture merged from them."
-msgstr ""
+msgstr "फ़ोटो और उनसे मर्ज की गई एक तस्वीर सेव करें."
 
 msgid "Save this layout under a new name."
 msgstr "इस लेआउट को नए नाम से सेव करें."
 
 msgid "Saved"
-msgstr ""
+msgstr "सेव हुआ"
 
 #, python-brace-format
 msgid "Saved a stack of {n} frame"
 msgid_plural "Saved a stack of {n} frames"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} फ़्रेम का स्टैक सेव हुआ"
+msgstr[1] "{n} फ़्रेम का स्टैक सेव हुआ"
 
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr "इस फ़ोन के लिए सेव की गई कैमरा, आउटपुट, घुमाव और ज़ूम, फ़्रेमिंग और बैकग्राउंड सेटिंग्स."
@@ -4730,18 +4875,18 @@ msgstr "सेव की गई स्क्रिप्ट"
 
 #, python-brace-format
 msgid "Saved the merged picture {name}"
-msgstr ""
+msgstr "मर्ज की गई तस्वीर {name} सेव हुई"
 
 #, python-brace-format
 msgid "Saved the merged picture {name} from {used} of {frames} photos"
-msgstr ""
+msgstr "{frames} फ़ोटो में से {used} से मर्ज की गई तस्वीर {name} सेव हुई"
 
 #, python-brace-format
 msgid "Saved the merged picture {name}. Some photos couldn't be deleted."
-msgstr ""
+msgstr "मर्ज की गई तस्वीर {name} सेव हुई. कुछ फ़ोटो मिटाई नहीं जा सकीं."
 
 msgid "Saved the trails"
-msgstr ""
+msgstr "ट्रेल्स सेव हुए"
 
 #, python-brace-format
 msgid "Saved {file}."
@@ -4759,7 +4904,7 @@ msgstr[1] "{name} और {n} अन्य सेव की गईं"
 
 #, python-brace-format
 msgid "Saved {name} from {used} of {frames} photos. The photos are still saved."
-msgstr ""
+msgstr "{frames} फ़ोटो में से {used} से {name} सेव हुई. फ़ोटो अब भी सेव हैं."
 
 msgid "Scale"
 msgstr "स्केल"
@@ -4774,7 +4919,7 @@ msgid "Scan the code to open the sign on another device"
 msgstr "किसी अन्य डिवाइस पर साइन खोलने के लिए कोड स्कैन करें"
 
 msgid "Scan the code with a phone, or type the link into the headset's browser."
-msgstr ""
+msgstr "फ़ोन से कोड स्कैन करें, या हेडसेट के ब्राउज़र में लिंक टाइप करें."
 
 msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
 msgstr "Telescope.apk डाउनलोड करने के लिए फ़ोन के कैमरा ऐप से कोड स्कैन करें, फिर इंस्टॉल करने के लिए फ़ाइल खोलें. यह कोड डाउनलोड लिंक है, पेयरिंग कोड नहीं."
@@ -4880,13 +5025,13 @@ msgid "Sending…"
 msgstr "भेजा जा रहा है…"
 
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "फ़्रेम देर से आ रहे हों तब भी, Telescope बंद होने तक आपने जो साइज़ चुना है वही भेजता है."
 
 msgid "Sends the stack to the virtual camera in place of the live picture, refreshed about once a second."
-msgstr ""
+msgstr "स्टैक को लाइव तस्वीर की जगह वर्चुअल कैमरा पर भेजता है, लगभग हर सेकंड ताज़ा करके."
 
 msgid "Sensitivity"
-msgstr ""
+msgstr "संवेदनशीलता"
 
 msgid "Set Exposure to Manual to use this"
 msgstr "इसे इस्तेमाल करने के लिए एक्सपोज़र को मैनुअल पर सेट करें"
@@ -4940,7 +5085,7 @@ msgid "Set settings"
 msgstr "सेटिंग्स सेट कीं"
 
 msgid "Set the ISO for the photo."
-msgstr ""
+msgstr "फ़ोटो के लिए ISO सेट करें."
 
 msgid "Set the background, blur, edges and picture choice back to default."
 msgstr "बैकग्राउंड, ब्लर, किनारों और तस्वीर के चुनाव को वापस डिफ़ॉल्ट पर सेट करें."
@@ -4949,13 +5094,13 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "बैटरी और तापमान अलर्ट वापस डिफ़ॉल्ट पर सेट करें."
 
 msgid "Set the focus for the photos."
-msgstr ""
+msgstr "फ़ोटो के लिए फ़ोकस सेट करें."
 
 msgid "Set the frame rate, format, quality and bitrate back to default."
 msgstr "फ़्रेम रेट, फ़ॉर्मैट, क्वालिटी और बिटरेट वापस डिफ़ॉल्ट पर सेट करें."
 
 msgid "Set the frames, sharpest share, time between frames and photo settings back to default. The mode, where the frames come from and the camera switch aren't reset."
-msgstr ""
+msgstr "फ़्रेम, सबसे शार्प हिस्सा, फ़्रेमों के बीच का समय और फ़ोटो सेटिंग्स डिफ़ॉल्ट पर वापस करें. मोड, फ़्रेम कहाँ से आते हैं और कैमरा स्विच रीसेट नहीं होते."
 
 msgid "Set the framing, speed, room and hand settings back to default."
 msgstr "फ़्रेमिंग, स्पीड, रूम और हैंड सेटिंग्स को वापस डिफ़ॉल्ट पर सेट करें."
@@ -4976,7 +5121,7 @@ msgid "Set the peaking colour, sensitivity, zebra level and scope size back to d
 msgstr "पीकिंग कलर, सेंसिटिविटी, ज़ेबरा लेवल और स्कोप साइज़ वापस डिफ़ॉल्ट पर सेट करें."
 
 msgid "Set the photo settings back to default. Your zones aren't reset."
-msgstr ""
+msgstr "फ़ोटो सेटिंग्स डिफ़ॉल्ट पर वापस करें. आपके ज़ोन रीसेट नहीं होंगे."
 
 msgid "Set the resolution, frame rate and format of the stream."
 msgstr "स्ट्रीम का रेज़ोल्यूशन, फ़्रेम रेट और फ़ॉर्मैट सेट करें."
@@ -4988,10 +5133,10 @@ msgid "Set the shortcut notice back to default. Your shortcuts aren't reset."
 msgstr "शॉर्टकट नोटिस वापस डिफ़ॉल्ट पर सेट करें. आपके शॉर्टकट रीसेट नहीं होते."
 
 msgid "Set the shutter speed for the photo."
-msgstr ""
+msgstr "फ़ोटो के लिए शटर स्पीड सेट करें."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
-msgstr ""
+msgstr "फ़ोटो के लिए शटर स्पीड सेट करें. नीचे सेट न करें तो ISO कैमरे का रहेगा. शटर खुला होने पर वीडियो रुक जाता है."
 
 msgid "Set the size and frame rate back to default."
 msgstr "साइज़ और फ़्रेम रेट को वापस डिफ़ॉल्ट पर सेट करें."
@@ -5006,7 +5151,7 @@ msgid "Set the text size, scroll mode and speed back to default. Your scripts ar
 msgstr "टेक्स्ट साइज़, स्क्रॉल मोड और स्पीड को वापस डिफ़ॉल्ट पर सेट करें. आपकी स्क्रिप्ट्स रीसेट नहीं होती हैं."
 
 msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
-msgstr ""
+msgstr "थीम, रंग, आकार, मोशन, टूलटिप और भाषा डिफ़ॉल्ट पर वापस करें."
 
 msgid "Set the update channel and automatic checking back to default."
 msgstr "अपडेट चैनल और ऑटोमैटिक चेकिंग वापस डिफ़ॉल्ट पर सेट करें."
@@ -5024,6 +5169,9 @@ msgstr "इस पर सेट करें"
 msgid "Set to output on {camera} but no stream is running there."
 msgstr "{camera} पर आउटपुट के लिए सेट है लेकिन वहां कोई स्ट्रीम नहीं चल रही है."
 
+msgid "Set up"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr "और वर्चुअल कैमरे सेट करें"
 
@@ -5038,6 +5186,9 @@ msgstr "वर्चुअल कैमरा, इसका साइज़, अ
 
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "वर्चुअल कैमरा, फ़ोन ऐप और पेयरिंग को एक-एक चरण में सेट अप करें."
+
+msgid "Set up: Telescope can use the cable without adb"
+msgstr ""
 
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "AI ऐप्स को क्या करने की अनुमति है, इसे वापस डिफ़ॉल्ट पर सेट करें. एक्टिविटी लॉग और अनडू हिस्ट्री रीसेट नहीं होती हैं."
@@ -5066,7 +5217,7 @@ msgstr "सेटअप हो रहा है…"
 
 #, python-brace-format
 msgid "Setting {value}"
-msgstr ""
+msgstr "{value} सेट हो रहा है"
 
 msgid "Settings"
 msgstr "सेटिंग्स"
@@ -5084,7 +5235,7 @@ msgid "Severe"
 msgstr "गंभीर"
 
 msgid "Shade"
-msgstr ""
+msgstr "छाया"
 
 msgid "Shadow"
 msgstr "शैडो"
@@ -5099,30 +5250,30 @@ msgid "Shape the vignette from the frame's own shape to a circle."
 msgstr "विगनेट को फ़्रेम के अपने आकार से वृत्त में बदलें."
 
 msgid "Share a stream's picture with other programs on this computer, such as OBS."
-msgstr ""
+msgstr "इस कंप्यूटर पर दूसरे प्रोग्रामों, जैसे OBS, के साथ स्ट्रीम की तस्वीर शेयर करें."
 
 msgid "Share of frames to stack"
-msgstr ""
+msgstr "स्टैक करने के लिए फ़्रेम का हिस्सा"
 
 msgid "Share this stream"
-msgstr ""
+msgstr "यह स्ट्रीम शेयर करें"
 
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
-msgstr ""
+msgstr "इस कंप्यूटर पर दूसरे प्रोग्रामों, जैसे OBS, के साथ इस स्ट्रीम की तस्वीर शेयर करें."
 
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
-msgstr ""
+msgstr "इस स्ट्रीम के चलने तक {name} के नाम से शेयर हो रहा है"
 
 msgid "Sharing pictures isn't available on this system."
-msgstr ""
+msgstr "इस सिस्टम पर तस्वीरें शेयर करना उपलब्ध नहीं है."
 
 #, python-brace-format
 msgid "Sharing {size} as {name}"
-msgstr ""
+msgstr "{size} को {name} के नाम से शेयर हो रहा है"
 
 msgid "Sharp"
-msgstr ""
+msgstr "शार्प"
 
 msgid "Sharpen"
 msgstr "शार्पनेस"
@@ -5140,7 +5291,7 @@ msgid "Sharpening"
 msgstr "शार्पनेस"
 
 msgid "Sharpest"
-msgstr ""
+msgstr "सबसे शार्प"
 
 msgid "Sharpness"
 msgstr "शार्पनेस"
@@ -5175,7 +5326,7 @@ msgstr "शॉर्टकट"
 
 #, python-brace-format
 msgid "Shot {n} of {m}"
-msgstr ""
+msgstr "{m} में से फ़ोटो {n}"
 
 msgid "Shots"
 msgstr "शॉट्स"
@@ -5220,7 +5371,7 @@ msgid "Show in the picker"
 msgstr ""
 
 msgid "Show only the person, using this stream's Background or Chroma key"
-msgstr ""
+msgstr "इस स्ट्रीम के बैकग्राउंड या क्रोमा की का इस्तेमाल करके सिर्फ़ व्यक्ति दिखाएँ"
 
 msgid "Show or hide Telescope"
 msgstr "Telescope दिखाएं या छिपाएं"
@@ -5238,7 +5389,7 @@ msgid "Show stripes on areas that are about to clip to white."
 msgstr "जो हिस्से सफ़ेद होकर क्लिप होने वाले हैं उन पर धारियाँ दिखाएं."
 
 msgid "Show the next tooltip sooner"
-msgstr ""
+msgstr "अगला टूलटिप जल्दी दिखाएँ"
 
 msgid "Show the people around you that your camera or microphone is in use, on another device's screen or through a smart home light."
 msgstr "दूसरे डिवाइस की स्क्रीन पर या स्मार्ट होम लाइट के ज़रिए अपने आस-पास के लोगों को दिखाएं कि आपका कैमरा या माइक्रोफ़ोन इस्तेमाल में है."
@@ -5253,7 +5404,7 @@ msgid "Show the sliders that line the two pictures up by hand."
 msgstr "वे स्लाइडर दिखाएं जो दोनों तस्वीरों को मैन्युअल रूप से एक सीध में लाते हैं."
 
 msgid "Show the stack on the camera"
-msgstr ""
+msgstr "कैमरे पर स्टैक दिखाएँ"
 
 msgid "Show the ungraded picture left of the line on the preview. Apps always get the graded picture."
 msgstr "प्रीव्यू पर लाइन के बाईं ओर बिना ग्रेड वाली तस्वीर दिखाएं. ऐप्स को हमेशा ग्रेड की हुई तस्वीर ही मिलती है."
@@ -5285,16 +5436,16 @@ msgid "Shown at {size}"
 msgstr "{size} पर दिखाया गया"
 
 msgid "Shuffle"
-msgstr ""
+msgstr "शफ़ल"
 
 msgid "Shutter"
 msgstr "शटर स्पीड"
 
 msgid "Shutter and ISO"
-msgstr ""
+msgstr "शटर और ISO"
 
 msgid "Shutter speed"
-msgstr ""
+msgstr "शटर स्पीड"
 
 msgid "Side by side"
 msgstr "अगल-बगल"
@@ -5327,7 +5478,7 @@ msgid "Skipped waiting for a keyframe"
 msgstr "कीफ़्रेम के इंतज़ार में छोड़ा गया"
 
 msgid "Slide"
-msgstr ""
+msgstr "स्लाइड"
 
 msgid "Slide the two pictures apart or together to change how far forward the 3D reaches."
 msgstr "3D कितनी आगे तक पहुंचे यह बदलने के लिए दोनों तस्वीरों को अलग या एक साथ स्लाइड करें."
@@ -5352,7 +5503,7 @@ msgid "Small"
 msgstr "छोटा"
 
 msgid "Smaller stream size"
-msgstr ""
+msgstr "छोटा स्ट्रीम साइज़"
 
 msgid "Smear"
 msgstr "स्मियर"
@@ -5362,7 +5513,7 @@ msgstr "स्मूथ"
 
 #, python-brace-format
 msgid "Smooth at {n} fps"
-msgstr ""
+msgstr "{n} fps पर सुचारू"
 
 msgid "Smooth out grain in the picture."
 msgstr "तस्वीर में दिखने वाले दानों (ग्रेन) को स्मूथ करें."
@@ -5388,7 +5539,7 @@ msgstr "कोई अन्य चीज़ ज़ूम और पैन को
 
 #, python-brace-format
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
-msgstr ""
+msgstr "{phone} पर कोई और चीज़ वहाँ जवाब दे रही है जहाँ Telescope को देना चाहिए. उसे वहाँ बंद करें, फिर दोबारा कोशिश करें."
 
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "कुछ गड़बड़ हो गई. विवरण 'डायग्नोस्टिक्स कॉपी करें' में है."
@@ -5415,7 +5566,7 @@ msgid "Spout capture"
 msgstr "Spout कैप्चर"
 
 msgid "Spout send"
-msgstr ""
+msgstr "Spout भेजें"
 
 msgid "Spout sender"
 msgstr ""
@@ -5430,10 +5581,10 @@ msgid "Spread the tones apart around the pivot."
 msgstr "पिवट के आस-पास टोन को फैलाएं."
 
 msgid "Springy"
-msgstr ""
+msgstr "स्प्रिंगी"
 
 msgid "Springy and Bouncy overshoot a little and settle, Smooth glides without overshooting and Even goes at one speed."
-msgstr ""
+msgstr "स्प्रिंगी और उछालदार थोड़ा आगे जाकर स्थिर होते हैं, स्मूद बिना आगे गए फिसलता है और समान एक ही रफ़्तार से चलता है."
 
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Square"
@@ -5449,60 +5600,60 @@ msgid "Stable is tested more and nightly gets fixes first"
 msgstr "स्टेबल की अधिक जांच की जाती है और Nightly को फ़िक्स पहले मिलते हैं"
 
 msgid "Stack"
-msgstr ""
+msgstr "स्टैक"
 
 msgid "Stack frames from a phone clipped to a telescope into a sharper moon or planet, a clearer faint sky or a star trail."
-msgstr ""
+msgstr "दूरबीन पर लगे फ़ोन के फ़्रेम स्टैक करके चाँद या ग्रह को और शार्प, मंद आसमान को और साफ़, या स्टार ट्रेल बनाएँ."
 
 msgid "Stack frames from a telescope into a sharper moon or planet, a faint sky or star trails."
-msgstr ""
+msgstr "दूरबीन के फ़्रेम स्टैक करके चाँद या ग्रह को और शार्प, मंद आसमान या स्टार ट्रेल बनाएँ."
 
 msgid "Stack photos the camera takes one after the other, with a shutter speed and ISO of your own. For faint things the video can't show."
-msgstr ""
+msgstr "कैमरे की एक के बाद एक ली गई फ़ोटो को स्टैक करता है, आपकी अपनी शटर स्पीड और ISO के साथ. उन मंद चीज़ों के लिए जो वीडियो नहीं दिखा सकता."
 
 msgid "Stack the frames of the video stream."
-msgstr ""
+msgstr "वीडियो स्ट्रीम के फ़्रेम स्टैक करें."
 
 #, python-brace-format
 msgid "Stacked {n} photo. Save keeps it, Reset starts a new stack"
 msgid_plural "Stacked {n} photos. Save keeps it, Reset starts a new stack"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} फ़ोटो स्टैक हुई. सेव करने पर यह रहेगी, रीसेट करने पर नया स्टैक शुरू होगा"
+msgstr[1] "{n} फ़ोटो स्टैक हुईं. सेव करने पर ये रहेंगी, रीसेट करने पर नया स्टैक शुरू होगा"
 
 msgid "Stacking"
-msgstr ""
+msgstr "स्टैक हो रहा है"
 
 #, python-brace-format
 msgid "Stacking at {width} x {height}"
-msgstr ""
+msgstr "{width} x {height} पर स्टैक हो रहा है"
 
 #, python-brace-format
 msgid "Stacking at {width} x {height} to save memory"
-msgstr ""
+msgstr "मेमोरी बचाने के लिए {width} x {height} पर स्टैक हो रहा है"
 
 msgid "Stacking every frame"
-msgstr ""
+msgstr "हर फ़्रेम स्टैक हो रहा है"
 
 msgid "Stacking the photo"
-msgstr ""
+msgstr "फ़ोटो स्टैक हो रही है"
 
 #, python-brace-format
 msgid "Stacking the sharpest {n} frame"
 msgid_plural "Stacking the sharpest {n} frames"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "सबसे शार्प {n} फ़्रेम स्टैक हो रहा है"
+msgstr[1] "सबसे शार्प {n} फ़्रेम स्टैक हो रहे हैं"
 
 msgid "Stacks only the sharpest frames of a burst. For the moon and planets. It needs the video."
-msgstr ""
+msgstr "बर्स्ट के सिर्फ़ सबसे शार्प फ़्रेम स्टैक करता है. चाँद और ग्रहों के लिए. इसे वीडियो चाहिए."
 
 msgid "Standard"
 msgstr "स्टैंडर्ड"
 
 msgid "Star trails"
-msgstr ""
+msgstr "स्टार ट्रेल्स"
 
 msgid "Stargazer"
-msgstr ""
+msgstr "स्टारगेज़र"
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Start"
@@ -5513,7 +5664,7 @@ msgid "Start"
 msgstr "शुरू"
 
 msgid "Start Background and Auto framing at Power-saving level while the computer is in battery saver or a power-saver mode. Telescope only looks at this while a stream runs and doesn't keep or send it."
-msgstr ""
+msgstr "कंप्यूटर बैटरी सेवर या पावर-सेविंग मोड में हो तो बैकग्राउंड और ऑटो फ़्रेमिंग को पावर-सेविंग स्तर पर शुरू करें. Telescope यह तभी देखता है जब स्ट्रीम चल रही हो, और इसे न रखता है न भेजता है."
 
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "चल रही स्ट्रीम को इस तरह सजाकर एक नया लेआउट शुरू करें."
@@ -5558,6 +5709,9 @@ msgstr "शुरू या रोकें"
 msgid "Start streaming"
 msgstr "स्ट्रीमिंग शुरू करें"
 
+msgid "Start streaming from the app"
+msgstr ""
+
 msgid "Start streaming to load lenses"
 msgstr "लेंस लोड करने के लिए स्ट्रीमिंग शुरू करें"
 
@@ -5575,6 +5729,9 @@ msgstr "फ़ोटो लेने के लिए स्ट्रीमि�
 
 msgid "Start streaming to use low light"
 msgstr "लो लाइट इस्तेमाल करने के लिए स्ट्रीमिंग शुरू करें"
+
+msgid "Start the camera in LensLink"
+msgstr "LensLink में कैमरा शुरू करें"
 
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "पहले स्ट्रीम शुरू करें ताकि ऑटो के पास देखने के लिए कोई तस्वीर हो."
@@ -5613,7 +5770,7 @@ msgid "Stats view"
 msgstr "आंकड़ों का व्यू"
 
 msgid "Status"
-msgstr ""
+msgstr "स्थिति"
 
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Steady"
@@ -5633,7 +5790,7 @@ msgid "Stick figure"
 msgstr "स्टिक फ़िगर"
 
 msgid "Still merging the last brackets. Try again in a moment."
-msgstr ""
+msgstr "आखिरी ब्रैकेट अभी भी मर्ज हो रहे हैं. थोड़ी देर बाद फिर कोशिश करें."
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -5647,13 +5804,13 @@ msgid "Stop Telescope from opening when you sign in."
 msgstr "साइन इन करते समय Telescope को खुलने से रोकें."
 
 msgid "Stop all"
-msgstr ""
+msgstr "सभी रोकें"
 
 msgid "Stop all but one camera first, then apply again"
 msgstr "पहले एक कैमरे को छोड़कर बाकी सब रोकें, फिर लागू करें"
 
 msgid "Stop all streams"
-msgstr ""
+msgstr "सभी स्ट्रीम रोकें"
 
 msgid "Stop drawing the preview without changing the camera output."
 msgstr "कैमरा आउटपुट बदले बिना प्रीव्यू दिखाना बंद करें."
@@ -5690,23 +5847,23 @@ msgid "Stop the streams going to them first."
 msgstr "पहले उन पर जा रही स्ट्रीम रोकें."
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."
-msgstr ""
+msgstr "गड़बड़ के बाद रुका. Telescope रीस्टार्ट होने तक यह बंद है, और तब यह फिर से कोशिश करेगा."
 
 msgid "Stopped because the picture size changed"
-msgstr ""
+msgstr "तस्वीर का साइज़ बदलने के कारण रुका"
 
 #, python-brace-format
 msgid "Stopped because there's less than {size} GB free on the drive"
-msgstr ""
+msgstr "ड्राइव पर {size} GB से कम जगह बची है, इसलिए रुका"
 
 msgid "Stopped before enough frames came in. Nothing was saved"
-msgstr ""
+msgstr "पर्याप्त फ़्रेम आने से पहले रुका, कुछ भी सेव नहीं हुआ"
 
 #, python-brace-format
 msgid "Stopped early and stacked the sharpest {n} frame it had"
 msgid_plural "Stopped early and stacked the sharpest {n} frames it had"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "जल्दी रोका गया और उसके पास मौजूद सबसे शार्प {n} फ़्रेम स्टैक किया"
+msgstr[1] "जल्दी रोका गया और उसके पास मौजूद सबसे शार्प {n} फ़्रेम स्टैक किए"
 
 msgid "Stopped streaming to let the phone cool down."
 msgstr "फ़ोन को ठंडा होने देने के लिए स्ट्रीमिंग रोक दी गई."
@@ -5715,32 +5872,32 @@ msgid "Stopped streaming."
 msgstr "स्ट्रीमिंग रोक दी गई."
 
 msgid "Stopped. Reset starts a new stack"
-msgstr ""
+msgstr "रुका. रीसेट करने पर नया स्टैक शुरू होगा"
 
 #. the unit after a number of stops, with its space: "1.5 stops"
 msgid "Stops"
 msgstr "स्टॉप्स"
 
 msgid "Stops Auto framing following your face to save effort, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "मेहनत बचाने के लिए चेहरे को फ़ॉलो करने वाली ऑटो फ़्रेमिंग रोकता है, जब तक आप सेटिंग्स में वीडियो के नीचे इसे दोबारा चालू न करें."
 
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "डाइनैमिक का बिटरेट या फ़्रेम रेट कम करना रोकता है, जब तक आप सेटिंग्स में वीडियो के नीचे इसे दोबारा चालू न करें."
 
 msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "फ़्रेम देर से आने पर Telescope का फ़ोन से छोटी तस्वीर माँगना रोकता है, जब तक आप सेटिंग्स में वीडियो के नीचे इसे दोबारा चालू न करें."
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "फ़्रेम देर से आने पर Telescope का इफ़ेक्ट हल्का करना रोकता है, जब तक आप सेटिंग्स में वीडियो के नीचे इसे दोबारा चालू न करें."
 
 msgid "Stops Telescope lightening effects when the computer is saving power, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "कंप्यूटर पावर बचा रहा हो तब Telescope का इफ़ेक्ट हल्का करना रोकता है, जब तक आप सेटिंग्स में वीडियो के नीचे इसे दोबारा चालू न करें."
 
 msgid "Stops Telescope moving effects to the processor when the graphics card is busy, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "ग्राफ़िक्स कार्ड व्यस्त हो तब इफ़ेक्ट को प्रोसेसर पर ले जाने का Telescope का काम रोकता है, जब तक आप सेटिंग्स में वीडियो के नीचे इसे दोबारा चालू न करें."
 
 msgid "Stops every stream you have running."
-msgstr ""
+msgstr "चल रही हर स्ट्रीम रोकता है."
 
 msgid "Straighten a sheet of paper you mark on the preview and optionally make the writing on it stand out."
 msgstr "प्रीव्यू पर मार्क किए गए कागज़ की शीट को सीधा करें और ज़रूरत पड़ने पर उस पर लिखी लिखावट को उभारें."
@@ -5753,6 +5910,9 @@ msgstr "वाइड लेंस (दाएं) या लॉन्ग ले�
 
 msgid "Straighten the marked sheet."
 msgstr "चिह्नित किए गए पन्ने को सीधा करें."
+
+msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
+msgstr ""
 
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr "एक अलग वर्चुअल कैमरे पर एक ही समय में दूसरा कैमरा स्ट्रीम करें."
@@ -5772,6 +5932,12 @@ msgstr "इस कंप्यूटर पर मौजूद गेम्स, 
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "इस कंप्यूटर पर मौजूद उन प्रोग्राम से स्ट्रीम करें जो Spout के ज़रिए अपनी तस्वीर शेयर करते हैं."
+
+msgid "Stream from the LensLink camera on your phone."
+msgstr "आपके फ़ोन पर LensLink कैमरे से स्ट्रीम करें."
+
+msgid "Stream from the Moblin app on an iPhone."
+msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "इस कंप्यूटर से जुड़े वेबकैम और कैप्चर कार्ड से स्ट्रीम करें."
@@ -5878,19 +6044,19 @@ msgid "Swap which phone is the left eye and which is the right if the 3D looks i
 msgstr "अगर 3D उल्टा दिखे तो बदलें कि कौन सा फ़ोन बाईं आंख है और कौन सा दाईं आंख."
 
 msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave."
-msgstr ""
+msgstr "लोग हिलते हैं तो आपके सेव किए गए लेआउट के बीच बदलता है. किसी दूसरी स्ट्रीम में दिखते हाथ उस लेआउट को लाते हैं जो वह स्ट्रीम सबसे बड़ी दिखाए. हाथ हटने के बाद आपका चुना लेआउट फिर दिखता है."
 
 msgid "Swaps position and size with the stream you pick."
-msgstr ""
+msgstr "आपकी चुनी स्ट्रीम के साथ पोज़िशन और साइज़ बदलता है."
 
 msgid "Switch every automatic adjustment back on."
-msgstr ""
+msgstr "हर ऑटोमैटिक समायोजन फिर से चालू करें."
 
 msgid "Switch off"
 msgstr "बंद करें"
 
 msgid "Switch off any of the automatic changes Telescope makes for a smoother stream."
-msgstr ""
+msgstr "स्ट्रीम को और सुचारू बनाने के लिए Telescope जो ऑटोमैटिक बदलाव करता है, उनमें से कोई भी बंद करें."
 
 #, python-brace-format
 msgid "Switch off {plugin}?"
@@ -5906,7 +6072,7 @@ msgid "Switch on or off"
 msgstr "चालू या बंद करें"
 
 msgid "Switch on the Preview plugin to draw zones on the preview."
-msgstr ""
+msgstr "प्रीव्यू पर ज़ोन बनाने के लिए प्रीव्यू प्लगइन चालू करें."
 
 #, python-brace-format
 msgid "Switch on {plugin}?"
@@ -5925,7 +6091,7 @@ msgid "Switch to Heavy"
 msgstr "भारी पर स्विच करें"
 
 msgid "Switch to JPEG to use zoom. HEIC and Ultra HDR can't be cropped losslessly."
-msgstr ""
+msgstr "ज़ूम इस्तेमाल करने के लिए JPEG पर जाएँ. HEIC और Ultra HDR को बिना क्वालिटी खोए नहीं काटा जा सकता."
 
 msgid "Switch to Light"
 msgstr "हल्का पर स्विच करें"
@@ -5953,19 +6119,19 @@ msgstr[0] "स्विच पहले जैसे हो गए हैं. {n
 msgstr[1] "स्विच पहले जैसे हो गए हैं. {n} अन्य बदलावों के लिए अब भी रीस्टार्ट की ज़रूरत है"
 
 msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr ""
+msgstr "लेंस की रूपरेखा और स्केलेटन बंद करता है और स्मूदिंग रोकता है."
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
-msgstr ""
+msgstr "इसे बंद करने से समायोजन सूची, ऑटोमैटिक समायोजन सेटिंग्स और पिछड़ने वाला बैनर हट जाते हैं. Telescope पहले की तरह अब भी इफ़ेक्ट, फ़्रेम रेट और बिटरेट कम करता है."
 
 msgid "Switching needs a restart."
 msgstr "बदलने के लिए रीस्टार्ट की ज़रूरत है."
 
 msgid "System"
-msgstr ""
+msgstr "सिस्टम"
 
 msgid "T"
-msgstr ""
+msgstr "T"
 
 msgid "TCP"
 msgstr "TCP"
@@ -5973,8 +6139,11 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "टैब"
 
-msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
+msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
 msgstr ""
+
+msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
+msgstr "आपके बनाए ज़ोन में कुछ हिलने पर फ़ोटो का बर्स्ट लें, जंगली जीवों और उन चीज़ों के लिए जो किसी के न देखने पर दिख जाती हैं."
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "नीचे दी गई सेटिंग्स के साथ फ़ोन पर फ़ोटो लें."
@@ -5989,7 +6158,7 @@ msgid "Take photo"
 msgstr "फ़ोटो लें"
 
 msgid "Take photos when something moves in the zones you draw on the preview."
-msgstr ""
+msgstr "प्रीव्यू पर बनाए ज़ोन में कुछ हिलने पर फ़ोटो लें."
 
 msgid "Take the empty room"
 msgstr "खाली कमरे की तस्वीर लें"
@@ -6007,30 +6176,30 @@ msgid "Take the empty room, then step back in."
 msgstr "खाली कमरे की तस्वीर लें, फिर वापस अंदर आएं."
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
-msgstr ""
+msgstr "दोनों हैंडल के बीच फ़ोकस ब्रैकेट लें, बाईं ओर सबसे दूर के फ़ोकस से दाईं ओर सबसे पास तक. निशान दिखाता है कि फ़ोन अभी कहाँ फ़ोकस है."
 
 msgid "Take this source off your list."
 msgstr ""
 
 msgid "Take this stream out of the picture."
-msgstr ""
+msgstr "इस स्ट्रीम को तस्वीर से बाहर निकालें."
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
-msgstr ""
+msgstr "हर कुछ सेकंड में एक फ़्रेम की सबसे चमकदार वैल्यू लेता है, जिससे तारे लकीरों के रूप में बनते हैं."
 
 msgid "Taking a picture"
-msgstr ""
+msgstr "फ़ोटो ली जा रही है"
 
 #, python-brace-format
 msgid "Taking photo {n} of {total}"
-msgstr ""
+msgstr "{total} में से फ़ोटो {n} ली जा रही है"
 
 #, python-brace-format
 msgid "Taking the empty room in {n}…"
 msgstr "{n} में खाली कमरे की तस्वीर ली जा रही है…"
 
 msgid "Taking the photo"
-msgstr ""
+msgstr "फ़ोटो ली जा रही है"
 
 #, python-brace-format
 msgid "Taking the photo in {seconds} s"
@@ -6172,7 +6341,7 @@ msgid "Telescope doesn't pass on this camera's microphone. To use it, choose it 
 msgstr "Telescope इस कैमरे के माइक्रोफ़ोन को आगे नहीं भेजता है. इसका इस्तेमाल करने के लिए, कैमरा इस्तेमाल करने वाले ऐप में इसे माइक्रोफ़ोन के तौर पर चुनें."
 
 msgid "Telescope had to close"
-msgstr ""
+msgstr "Telescope को बंद होना पड़ा"
 
 msgid "Telescope is already running"
 msgstr "Telescope पहले से चल रहा है"
@@ -6184,7 +6353,7 @@ msgid "Telescope is evening out the two phones' brightness and colour, which tak
 msgstr "Telescope दोनों फ़ोनों की ब्राइटनेस और रंग को संतुलित कर रहा है, जिसमें कुछ सेकंड लगते हैं."
 
 msgid "Telescope is falling behind"
-msgstr ""
+msgstr "Telescope पीछे छूट रहा है"
 
 msgid "Telescope is still running"
 msgstr "Telescope अभी भी चल रहा है"
@@ -6195,9 +6364,12 @@ msgstr "Telescope स्ट्रीम कर रहा है"
 msgid "Telescope isn't running."
 msgstr "Telescope नहीं चल रहा है."
 
+msgid "Telescope on the phone is using the camera. Stop it there, or pick the phone itself."
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
-msgstr ""
+msgstr "{phone} पर Telescope और इस कंप्यूटर के ऐप वर्शन अलग हैं."
 
 #, python-brace-format
 msgid "Telescope on {phone} closed before an answer."
@@ -6221,6 +6393,10 @@ msgstr ""
 "\n"
 "क्या आप लॉग खोलना चाहते हैं?"
 
+#, python-brace-format
+msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+msgstr ""
+
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope ने अनुरोध को अस्वीकार कर दिया क्योंकि यह इस यूज़र के Telescope कमांड से नहीं आया था."
 
@@ -6237,7 +6413,7 @@ msgid "Telescope was installed but its folder wasn't where expected. Open it fro
 msgstr "Telescope इंस्टॉल हो गया था लेकिन इसका फ़ोल्डर उम्मीद के मुताबिक जगह पर नहीं था. इसे स्टार्ट मेन्यू से खोलें."
 
 msgid "Telescope was installed for the whole system, so update it the way you installed it, such as through your package manager."
-msgstr ""
+msgstr "Telescope पूरे सिस्टम के लिए इंस्टॉल हुआ था, इसलिए उसे उसी तरीके से अपडेट करें जिससे इंस्टॉल किया था, जैसे आपके पैकेज मैनेजर से."
 
 msgid ""
 "Telescope will install new versions of the plugins you switched on and switch them on too, without showing them to you first.\n"
@@ -6265,7 +6441,7 @@ msgid "Telescope's mic is live"
 msgstr "Telescope का माइक चालू है"
 
 msgid "Telescope's own effects are using most of the computer."
-msgstr ""
+msgstr "Telescope के अपने इफ़ेक्ट कंप्यूटर का ज़्यादातर हिस्सा इस्तेमाल कर रहे हैं."
 
 msgid "Telescope: hidden"
 msgstr "Telescope: छिपा हुआ"
@@ -6351,6 +6527,20 @@ msgstr "{phone} पर मौजूद Telescope ऐप इससे पुर�
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "{phone} पर मौजूद Telescope ऐप इससे पुराना है. इसे फ़ोन पर अपडेट करें."
 
+msgid "The USB link is already set up"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB link wasn't set up: {message}"
+msgstr ""
+
+msgid "The USB rule is not installed"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB rule wasn't removed: {message}"
+msgstr ""
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "Windows का वह हिस्सा जो वर्चुअल कैमरा उपलब्ध कराता है"
 
@@ -6365,6 +6555,10 @@ msgstr "इस कंप्यूटर का पता जिसका लि�
 
 msgid "The app"
 msgstr "ऐप"
+
+#, python-brace-format
+msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "बैटरी का वह स्तर जिसे कम माना जाता है, चार्ज होते समय भी अगर बैटरी गिरती रहे."
@@ -6429,6 +6623,10 @@ msgid "The camera's mode doesn't allow that setting."
 msgstr "कैमरा का मोड उस सेटिंग की अनुमति नहीं देता."
 
 msgid "The camera's photo settings could not be restored. Check its ISO and shutter speed."
+msgstr "कैमरे की फ़ोटो सेटिंग्स वापस नहीं लाई जा सकीं. उसका ISO और शटर स्पीड जाँचें."
+
+#, python-brace-format
+msgid "The cameras weren't removed: {message}"
 msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
@@ -6453,16 +6651,16 @@ msgid "The colour that marks the sharp parts of the picture"
 msgstr "वह रंग जो तस्वीर के शार्प हिस्सों को मार्क करता है"
 
 msgid "The computer is low on memory."
-msgstr ""
+msgstr "कंप्यूटर में मेमोरी कम है."
 
 msgid "The computer is running on battery."
-msgstr ""
+msgstr "कंप्यूटर बैटरी पर चल रहा है."
 
 msgid "The computer is saving power"
-msgstr ""
+msgstr "कंप्यूटर पावर बचा रहा है"
 
 msgid "The computer is too slow for the effects in use."
-msgstr ""
+msgstr "इस्तेमाल हो रहे इफ़ेक्ट के लिए कंप्यूटर बहुत धीमा है."
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
@@ -6470,7 +6668,7 @@ msgstr "कनेक्शन सिर्फ़ USB पर सेट है: {w
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
-msgstr ""
+msgstr "कनेक्शन धीमा है: {n} fps"
 
 msgid "The decoder failed"
 msgstr "डीकोडर विफल रहा"
@@ -6538,13 +6736,13 @@ msgid "The graphics card"
 msgstr "ग्राफ़िक्स कार्ड"
 
 msgid "The graphics card is busy"
-msgstr ""
+msgstr "ग्राफ़िक्स कार्ड व्यस्त है"
 
 msgid "The graphics card was too slow"
-msgstr ""
+msgstr "ग्राफ़िक्स कार्ड बहुत धीमा था"
 
 msgid "The height of the stream's box in pixels."
-msgstr ""
+msgstr "स्ट्रीम के बॉक्स की ऊँचाई, पिक्सल में."
 
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "इस कंप्यूटर पर हाई क्वालिटी कटआउट लोड नहीं हुआ. इसके बजाय सामान्य कटआउट का इस्तेमाल किया जा रहा है."
@@ -6560,7 +6758,7 @@ msgid "The language of every text in the app"
 msgstr "ऐप के प्रत्येक टेक्स्ट की भाषा"
 
 msgid "The last start of Telescope closed while it was looking for graphics cards. Telescope now draws on the processor and doesn't look again until it is updated."
-msgstr ""
+msgstr "ग्राफ़िक्स कार्ड ढूँढते समय Telescope की पिछली शुरुआत बंद हो गई थी. अब Telescope प्रोसेसर पर चलता है और अपडेट होने तक दोबारा नहीं ढूँढता."
 
 #, python-brace-format
 msgid "The last start of Telescope closed while it was opening {card}. Telescope now uses another graphics card, or the processor if there is none left."
@@ -6592,11 +6790,14 @@ msgstr "फ़ोन ऐप डाइनैमिक के लिए बहु�
 msgid "The phone app that streams the camera to this computer"
 msgstr "फ़ोन ऐप जो कैमरे को इस कंप्यूटर पर स्ट्रीम करता है"
 
+msgid "The phone couldn't start the camera. Another app may be using it."
+msgstr ""
+
 msgid "The phone couldn't take the photo."
 msgstr "फ़ोन फ़ोटो नहीं ले सका."
 
 msgid "The phone couldn't take the photos"
-msgstr ""
+msgstr "फ़ोन फ़ोटो नहीं ले सका"
 
 msgid "The phone didn't accept those photo settings."
 msgstr "फ़ोन ने वे फ़ोटो सेटिंग्स स्वीकार नहीं कीं."
@@ -6638,7 +6839,7 @@ msgstr ""
 
 #, python-brace-format
 msgid "The phone is hot: {n} fps"
-msgstr ""
+msgstr "फ़ोन गर्म है: {n} fps"
 
 msgid "The phone is on 2.4 GHz Wi-Fi which is slower and often crowded. A 5 GHz network or a cable will help the most."
 msgstr "फ़ोन 2.4 GHz Wi-Fi पर है जो धीमा और अक्सर भीड़भाड़ वाला होता है. 5 GHz नेटवर्क या केबल से सबसे ज़्यादा मदद मिलेगी."
@@ -6665,10 +6866,19 @@ msgid "The phone isn't ready for photos yet. Try again in a moment."
 msgstr "फ़ोन अभी फ़ोटो लेने के लिए तैयार नहीं है. थोड़ी देर बाद फिर कोशिश करें."
 
 msgid "The phone lowers its frame rate when it gets hot to protect itself. There is no way to override that."
-msgstr ""
+msgstr "गर्म होने पर फ़ोन खुद को बचाने के लिए अपना फ़्रेम रेट कम करता है. इसे बदलने का कोई तरीका नहीं है."
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "फ़ोन आपके खुद चुने गए पॉइंट पर मीटरिंग करता है."
+
+msgid "The phone needs Android 12 or newer"
+msgstr ""
+
+msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
+msgstr "फ़ोन को सामान्य रंग में H.264 भेजना होगा. LensLink में HEVC, HDR और Log बंद करें."
+
+msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgstr ""
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -6679,7 +6889,7 @@ msgid "The phone rejected the request to start streaming ({error})."
 msgstr "फ़ोन ने स्ट्रीमिंग शुरू करने के अनुरोध को अस्वीकार कर दिया ({error})."
 
 msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."
-msgstr ""
+msgstr "फ़ोन सबसे छोटी तस्वीर भेजता है जो वर्चुअल कैमरा को अब भी भर दे, जिसे इस कंप्यूटर के लिए डिकोड करना आसान है. ज़ूम इन करने या ऑटो फ़्रेमिंग इस्तेमाल करने पर यह चुने हुए साइज़ तक बढ़ जाती है. फ़ोटो उसी साइज़ पर रहती है जिस पर शुरू हुई थी."
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "फ़ोन ने ऐसा डेटा भेजा जिसे यह वर्शन नहीं पढ़ सकता. दोनों ऐप्स को एक ही वर्शन पर अपडेट करें."
@@ -6735,25 +6945,25 @@ msgid "The photo arrived late. Saved {name}"
 msgstr "फ़ोटो देर से आई. सेव किया: {name}"
 
 msgid "The photo is too big to stack in the memory there is"
-msgstr ""
+msgstr "फ़ोटो इतनी बड़ी है कि उपलब्ध मेमोरी में स्टैक नहीं हो सकती"
 
 msgid "The photo was interrupted because the camera stopped."
 msgstr "फ़ोटो लेने में रुकावट आई क्योंकि कैमरा बंद हो गया."
 
 msgid "The photo was interrupted."
-msgstr ""
+msgstr "फ़ोटो बीच में रुक गई."
 
 msgid "The photo's settings aren't numbers."
-msgstr ""
+msgstr "फ़ोटो की सेटिंग्स संख्याएँ नहीं हैं."
 
 msgid "The photos are saved but couldn't be merged."
-msgstr ""
+msgstr "फ़ोटो सेव हो गई हैं, पर मर्ज नहीं हो सकीं."
 
 #, python-brace-format
 msgid "The photos arrived late. Saved {name} and {n} more"
 msgid_plural "The photos arrived late. Saved {name} and {n} more"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "फ़ोटो देर से आईं. {name} और {n} अन्य सेव हुईं"
+msgstr[1] "फ़ोटो देर से आईं. {name} और {n} अन्य सेव हुईं"
 
 msgid "The picture already looks right and needs no changes."
 msgstr "तस्वीर पहले से ही ठीक दिख रही है और इसमें किसी बदलाव की ज़रूरत नहीं है."
@@ -6763,6 +6973,9 @@ msgstr "स्विच के दौरान तस्वीर एक पल 
 
 msgid "The picture changed. Take the empty room again."
 msgstr "तस्वीर बदल गई. खाली कमरे की तस्वीर फिर से लें."
+
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "जब तक इस कंप्यूटर के लिए डाउनलोड उपलब्ध नहीं होता, तब तक प्लगइन चालू नहीं किया जा सकता."
@@ -6806,7 +7019,7 @@ msgid "The processor"
 msgstr "प्रोसेसर"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
-msgstr ""
+msgstr "ग्राफ़िक्स कार्ड धीमा था, इसलिए कुछ देर के लिए प्रोसेसर डिकोड कर रहा है. इसके बाद कार्ड को फिर मौका मिलेगा."
 
 msgid "The result may drift with the camera set to auto."
 msgstr "कैमरा ऑटो पर सेट होने पर नतीजा बदल सकता है."
@@ -6824,7 +7037,7 @@ msgid "The script was closed on the phone. Send again to show it."
 msgstr "फ़ोन पर स्क्रिप्ट बंद कर दी गई थी. इसे दिखाने के लिए फिर से भेजें."
 
 msgid "The sender couldn't be started. It tries again with the next picture."
-msgstr ""
+msgstr "सेंडर शुरू नहीं हो सका. अगली तस्वीर के साथ फिर कोशिश करेगा."
 
 msgid "The sender isn't running. Start it again to continue."
 msgstr "सेंडर नहीं चल रहा है. जारी रखने के लिए इसे फिर से शुरू करें."
@@ -6833,10 +7046,10 @@ msgid "The sender isn't sharing a picture. Check that it's running and sending."
 msgstr "सेंडर कोई तस्वीर शेयर नहीं कर रहा है. जांचें कि यह चल रहा है और भेज रहा है."
 
 msgid "The sender stopped. It tries again with the next picture."
-msgstr ""
+msgstr "सेंडर रुक गया. अगली तस्वीर के साथ फिर कोशिश करेगा."
 
 msgid "The sharpest share of the frames that gets stacked."
-msgstr ""
+msgstr "स्टैक होने वाले फ़्रेमों में सबसे शार्प हिस्सा."
 
 msgid "The sheet as the camera sees it"
 msgstr "पन्ना जैसा कैमरे को दिखता है"
@@ -6846,6 +7059,9 @@ msgstr "उस तस्वीर का साइज़ जो अन्य ऐ
 
 msgid "The size the browser sends. If the camera doesn't support this size the browser sends what the camera can do."
 msgstr "ब्राउज़र जो साइज़ भेजता है. अगर कैमरा इस साइज़ को सपोर्ट नहीं करता, तो कैमरा जो कर सकता है ब्राउज़र वही भेजता है."
+
+msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
+msgstr ""
 
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr "वह साइज़ जिस पर स्ट्रीम कैमरा खोलती है. स्थिर इमेज और GIF काम करते हैं; पारदर्शी हिस्सों में गहरा बैकग्राउंड दिखता है."
@@ -6904,6 +7120,9 @@ msgstr "फ़ोटो लिए जाने के दौरान वीड�
 msgid "The video pauses while the phone maker's Night, HDR and Bokeh modes take a photo."
 msgstr "फ़ोन कंपनी के Night, HDR और Bokeh मोड से फ़ोटो लेते समय वीडियो रुक जाता है."
 
+msgid "The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once."
+msgstr ""
+
 msgid "The virtual camera has to be switched on first, which needs your password."
 msgstr "वर्चुअल कैमरे को पहले चालू करना होगा, जिसके लिए आपके पासवर्ड की ज़रूरत होगी."
 
@@ -6912,7 +7131,7 @@ msgstr "वर्चुअल कैमरा बंद है"
 
 #, python-brace-format
 msgid "The virtual camera {device} is set to {format}, which Telescope can't write. Close the apps using it, or reload v4l2loopback without keep_format."
-msgstr ""
+msgstr "वर्चुअल कैमरा {device} {format} पर सेट है, जिसमें Telescope लिख नहीं सकता. उसे इस्तेमाल करने वाले ऐप बंद करें, या keep_format के बिना v4l2loopback दोबारा लोड करें."
 
 msgid "The virtual microphone stopped taking audio."
 msgstr "वर्चुअल माइक्रोफ़ोन ने ऑडियो लेना बंद कर दिया."
@@ -6934,13 +7153,13 @@ msgid "The webhook returned: {error}"
 msgstr "वेबहुक ने लौटाया: {error}"
 
 msgid "The width of the stream's box in pixels."
-msgstr ""
+msgstr "स्ट्रीम के बॉक्स की चौड़ाई, पिक्सल में."
 
 msgid "Theme"
 msgstr "थीम"
 
 msgid "Theme, colours, sizes, motion and language."
-msgstr ""
+msgstr "थीम, रंग, आकार, मोशन और भाषा."
 
 msgid "There are none to remove"
 msgstr "हटाने के लिए कुछ नहीं है"
@@ -7000,21 +7219,24 @@ msgstr "इस LUT का DOMAIN_MAX इसके DOMAIN_MIN से बड़ा
 msgid "This Telescope has no shortcuts."
 msgstr "इस Telescope में कोई शॉर्टकट नहीं हैं."
 
+msgid "This also sets up the USB link if it is missing."
+msgstr ""
+
 msgid "This app needs an update"
 msgstr "इस ऐप को अपडेट की ज़रूरत है"
 
 msgid "This camera can't set the ISO."
-msgstr ""
+msgstr "यह कैमरा ISO सेट नहीं कर सकता."
 
 msgid "This camera can't set the focus for a photo."
-msgstr ""
+msgstr "यह कैमरा फ़ोटो के लिए फ़ोकस सेट नहीं कर सकता."
 
 msgid "This camera can't set the shutter speed."
-msgstr ""
+msgstr "यह कैमरा शटर स्पीड सेट नहीं कर सकता."
 
 #, python-brace-format
 msgid "This camera can't set {what} for one photo."
-msgstr ""
+msgstr "यह कैमरा एक फ़ोटो के लिए {what} सेट नहीं कर सकता."
 
 msgid "This camera can't take that kind of photo."
 msgstr "यह कैमरा उस तरह की फ़ोटो नहीं ले सकता."
@@ -7027,7 +7249,7 @@ msgid "This can take a minute while Windows runs a security scan."
 msgstr "Windows के सुरक्षा स्कैन करने तक इसमें एक मिनट लग सकता है।"
 
 msgid "This choice has no effect on Intel graphics."
-msgstr ""
+msgstr "Intel ग्राफ़िक्स पर यह विकल्प असर नहीं करता."
 
 msgid "This computer"
 msgstr "यह कंप्यूटर"
@@ -7036,17 +7258,17 @@ msgid "This computer couldn't set up the video connection."
 msgstr "यह कंप्यूटर वीडियो कनेक्शन सेट नहीं कर सका."
 
 msgid "This computer has no network"
-msgstr ""
+msgstr "इस कंप्यूटर में नेटवर्क नहीं है"
 
 msgid "This computer isn't connected to a network."
-msgstr ""
+msgstr "यह कंप्यूटर किसी नेटवर्क से जुड़ा नहीं है."
 
 #, python-brace-format
 msgid "This computer isn't connected to a network. Connect it to the same network as {phone}, or plug the phone in with a USB cable."
-msgstr ""
+msgstr "यह कंप्यूटर किसी नेटवर्क से जुड़ा नहीं है. इसे {phone} वाले उसी नेटवर्क से जोड़ें, या USB केबल से फ़ोन लगाएँ."
 
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
-msgstr ""
+msgstr "यह कंप्यूटर किसी नेटवर्क से जुड़ा नहीं है. इसे फिर से जोड़ें, या USB केबल से फ़ोन लगाएँ."
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "यह कंप्यूटर अभी नेटवर्क पर नहीं है. USB से पेयर करें."
@@ -7089,16 +7311,16 @@ msgid "This lens can't meter on a point."
 msgstr "यह लेंस किसी एक पॉइंट पर मीटरिंग नहीं कर सकता."
 
 msgid "This lens can't set or hold exposure."
-msgstr ""
+msgstr "यह लेंस एक्सपोज़र सेट या होल्ड नहीं कर सकता."
 
 msgid "This lens can't set or hold focus."
-msgstr ""
+msgstr "यह लेंस फ़ोकस सेट या होल्ड नहीं कर सकता."
 
 msgid "This lens can't set or hold white balance."
-msgstr ""
+msgstr "यह लेंस व्हाइट बैलेंस सेट या होल्ड नहीं कर सकता."
 
 msgid "This lens has no Night mode to offer"
-msgstr ""
+msgstr "इस लेंस में नाइट मोड उपलब्ध नहीं है"
 
 msgid "This lens has no flash to use as a torch"
 msgstr "टॉर्च की तरह इस्तेमाल करने के लिए इस लेंस में फ़्लैश नहीं है"
@@ -7107,9 +7329,12 @@ msgid "This lens has no optical stabilisation"
 msgstr "इस लेंस में ऑप्टिकल इमेज स्टेबलाइज़ेशन नहीं है"
 
 msgid "This lens takes one photo at a time"
-msgstr ""
+msgstr "यह लेंस एक समय में एक फ़ोटो लेता है"
 
 msgid "This mode sets its own exposure"
+msgstr "यह मोड अपना एक्सपोज़र खुद सेट करता है"
+
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
 msgstr ""
 
 #, python-brace-format
@@ -7121,14 +7346,14 @@ msgid "This one-time download (about {mb} MB) is shared by every plugin that fin
 msgstr "यह एक बार का डाउनलोड (लगभग {mb} MB) तस्वीर में लोगों को पहचानने वाले प्रत्येक प्लगइन द्वारा शेयर किया जाता है."
 
 msgid "This phone can't set the ISO."
-msgstr ""
+msgstr "यह फ़ोन ISO सेट नहीं कर सकता."
 
 msgid "This phone can't set the shutter speed."
-msgstr ""
+msgstr "यह फ़ोन शटर स्पीड सेट नहीं कर सकता."
 
 #, python-brace-format
 msgid "This phone can't set {what} for one photo."
-msgstr ""
+msgstr "यह फ़ोन एक फ़ोटो के लिए {what} सेट नहीं कर सकता."
 
 msgid "This phone can't take photos from Telescope yet. Update the app on the phone."
 msgstr "यह फ़ोन अभी Telescope से फ़ोटो नहीं ले सकता. फ़ोन पर ऐप को अपडेट करें."
@@ -7152,7 +7377,7 @@ msgid "This phone's camera can't take that photo."
 msgstr "इस फ़ोन का कैमरा वह फ़ोटो नहीं ले सकता."
 
 msgid "This picture can't be shared."
-msgstr ""
+msgstr "यह तस्वीर शेयर नहीं की जा सकती."
 
 msgid "This plugin can't be switched off. Telescope needs it to work."
 msgstr "यह प्लगइन बंद नहीं किया जा सकता. काम करने के लिए Telescope को इसकी ज़रूरत होती है."
@@ -7201,10 +7426,10 @@ msgid "Tilt"
 msgstr "टिल्ट"
 
 msgid "Time between frames"
-msgstr ""
+msgstr "फ़्रेमों के बीच का समय"
 
 msgid "Time between photos"
-msgstr ""
+msgstr "फ़ोटो के बीच का समय"
 
 msgid "Timed out"
 msgstr "टाइम आउट हो गया"
@@ -7241,10 +7466,10 @@ msgid "Tools"
 msgstr "टूल्स"
 
 msgid "Tooltip delay"
-msgstr ""
+msgstr "टूलटिप की देरी"
 
 msgid "Top"
-msgstr ""
+msgstr "ऊपर"
 
 msgid "Top left"
 msgstr "ऊपर बाएं"
@@ -7256,7 +7481,7 @@ msgid "Torch"
 msgstr "टॉर्च"
 
 msgid "Trade places with"
-msgstr ""
+msgstr "इसके साथ जगह बदलें"
 
 msgid "Trails"
 msgstr "ट्रेल्स"
@@ -7265,14 +7490,14 @@ msgid "Transforms"
 msgstr "घुमाव और ज़ूम"
 
 msgid "Transition"
-msgstr ""
+msgstr "ट्रांज़िशन"
 
 msgid "Transparent background"
-msgstr ""
+msgstr "पारदर्शी बैकग्राउंड"
 
 #, python-brace-format
 msgid "Triggers: {triggers}, photos: {photos}, last at {time}"
-msgstr ""
+msgstr "ट्रिगर: {triggers}, फ़ोटो: {photos}, आखिरी {time} पर"
 
 msgid "Troubleshooting"
 msgstr "समस्या निवारण"
@@ -7296,7 +7521,7 @@ msgid "Try lower quality."
 msgstr "कम क्वालिटी आज़माएं."
 
 msgid "Tungsten"
-msgstr ""
+msgstr "टंगस्टन"
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "फ़िल्टर के बिना तस्वीर देखने के लिए हर फ़िल्टर को बंद करें."
@@ -7306,6 +7531,12 @@ msgstr "बंद करें"
 
 msgid "Turn on"
 msgstr "चालू करें"
+
+msgid "Turn on Send phone mic to OBS in LensLink"
+msgstr ""
+
+msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "पहले फ़ोन का माइक चालू करें. कैमरा बंद होने पर, सिर्फ़ माइक ही स्ट्रीम होता है."
@@ -7317,7 +7548,7 @@ msgid "Turn the grade off to see the camera's original colours."
 msgstr "कैमरे के असली रंग देखने के लिए ग्रेड बंद करें."
 
 msgid "Turn the left eye's picture to line it up with the right."
-msgstr ""
+msgstr "बाईं आँख की तस्वीर को दाईं के साथ सीधा करने के लिए घुमाएँ."
 
 msgid "Turn the phone's camera back on."
 msgstr "फ़ोन का कैमरा फिर से चालू करें."
@@ -7326,19 +7557,19 @@ msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "फ़ोन का कैमरा बंद करें और उसका माइक स्ट्रीम करते रहें."
 
 msgid "Turn the picture over when the phone is turned upside down."
-msgstr ""
+msgstr "फ़ोन उल्टा करने पर तस्वीर भी पलट दें."
 
 msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
-msgstr ""
+msgstr "फ़ोन के हिसाब से तस्वीर घुमाएँ, चौथाई मोड़ सहित. ऐसा होने पर तस्वीर का आकार बदल जाता है."
 
 msgid "Turn the right eye's picture to line it up with the left."
-msgstr ""
+msgstr "दाईं आँख की तस्वीर को बाईं के साथ सीधा करने के लिए घुमाएँ."
 
 msgid "Turn the tools off and set the guides and scope back to default."
 msgstr "टूल्स बंद करें और गाइड्स व स्कोप को वापस डिफ़ॉल्ट पर सेट करें."
 
 msgid "Turn this off"
-msgstr ""
+msgstr "यह बंद करें"
 
 msgid "Turn two phones into one 3D picture, side by side for a headset or red and cyan for glasses."
 msgstr "दो फ़ोनों को एक 3D तस्वीर में बदलें, हेडसेट के लिए साइड बाई साइड या चश्मे के लिए लाल और सियान."
@@ -7347,14 +7578,14 @@ msgid "Turn two running streams into one 3D picture."
 msgstr "चल रही दो स्ट्रीम्स को एक 3D तस्वीर में बदलें."
 
 msgid "Turning it off will help."
-msgstr ""
+msgstr "इसे बंद करने से मदद मिलेगी."
 
 msgid "Turning off an effect or lowering the frame rate will help."
-msgstr ""
+msgstr "कोई इफ़ेक्ट बंद करने या फ़्रेम रेट कम करने से मदद मिलेगी."
 
 #, python-brace-format
 msgid "Turning off {name} will help the most."
-msgstr ""
+msgstr "{name} बंद करने से सबसे ज़्यादा मदद मिलेगी."
 
 msgid "Turning the phone's camera on…"
 msgstr "फ़ोन का कैमरा चालू किया जा रहा है…"
@@ -7390,6 +7621,9 @@ msgid "USB can't be used until adb is installed"
 msgstr "adb इंस्टॉल होने तक USB का इस्तेमाल नहीं किया जा सकता"
 
 msgid "USB can't be used until adb is installed (Add a source can get it)"
+msgstr ""
+
+msgid "USB link"
 msgstr ""
 
 msgid "USB needs adb, Google's tool for talking to Android phones."
@@ -7446,8 +7680,11 @@ msgstr "अनलोड हो गया - {message}"
 msgid "Unloading..."
 msgstr "अनलोड हो रहा है..."
 
-msgid "Unlocked"
+msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
 msgstr ""
+
+msgid "Unlocked"
+msgstr "अनलॉक है"
 
 msgid "Unmute"
 msgstr "अनम्यूट करें"
@@ -7490,7 +7727,7 @@ msgstr "अपडेट तैयार है"
 
 #, python-brace-format
 msgid "Update the Telescope app on {phone} to connect"
-msgstr ""
+msgstr "जुड़ने के लिए {phone} पर Telescope ऐप अपडेट करें"
 
 #, python-brace-format
 msgid "Update the Telescope app on {phone} to pair over the network."
@@ -7525,7 +7762,7 @@ msgid "Updating also installs it for your user with a Start menu entry and remov
 msgstr "अपडेट करने पर यह आपके यूज़र के लिए स्टार्ट मेन्यू एंट्री के साथ इंस्टॉल भी हो जाता है और इस अनज़िप की गई कॉपी को हटा देता है. सेटिंग्स और पेयर किए गए फ़ोन बने रहते हैं."
 
 msgid "Updating needs admin permission because Telescope is installed for all users."
-msgstr ""
+msgstr "अपडेट के लिए एडमिन अनुमति चाहिए, क्योंकि Telescope सभी उपयोगकर्ताओं के लिए इंस्टॉल है."
 
 msgid "Updating the phone app over USB…"
 msgstr "USB से फ़ोन ऐप को अपडेट किया जा रहा है…"
@@ -7540,7 +7777,7 @@ msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "USB या Wi-Fi इस्तेमाल करें, या Telescope को चुनने दें."
 
 msgid "Use a fixed bitrate"
-msgstr ""
+msgstr "स्थिर बिटरेट इस्तेमाल करें"
 
 msgid "Use default"
 msgstr "डिफ़ॉल्ट इस्तेमाल करें"
@@ -7549,13 +7786,13 @@ msgid "Use extra noise reduction and sharpening on the photo only, not the video
 msgstr "वीडियो पर नहीं, सिर्फ़ फ़ोटो पर अतिरिक्त नॉइज़ रिडक्शन और शार्पनेस इस्तेमाल करें. फ़ोटो लेने में थोड़ा ज़्यादा समय लगता है."
 
 msgid "Use full colours with brighter text and lines."
-msgstr ""
+msgstr "चमकदार टेक्स्ट और लाइनों के साथ पूरे रंग इस्तेमाल करें."
 
 msgid "Use full quality"
-msgstr ""
+msgstr "पूरी क्वालिटी रखें"
 
 msgid "Use graphics card"
-msgstr ""
+msgstr "कार्ड पर चलाएँ"
 
 msgid "Use green, blue or a colour picked from the preview as the screen colour."
 msgstr "स्क्रीन के रंग के रूप में हरा, नीला या प्रीव्यू से चुना गया रंग इस्तेमाल करें."
@@ -7577,13 +7814,13 @@ msgid "Use the browser's microphone on this computer while streaming. Apps list 
 msgstr "स्ट्रीमिंग के दौरान इस कंप्यूटर पर ब्राउज़र के माइक्रोफ़ोन का इस्तेमाल करें. ऐप्स इसे “{name}” के रूप में दिखाते हैं."
 
 msgid "Use the camera's own ISO."
-msgstr ""
+msgstr "कैमरे का अपना ISO इस्तेमाल करें."
 
 msgid "Use the camera's own shutter speed."
-msgstr ""
+msgstr "कैमरे की अपनी शटर स्पीड इस्तेमाल करें."
 
 msgid "Use the phone maker's Night mode for the photos."
-msgstr ""
+msgstr "फ़ोटो के लिए फ़ोन निर्माता का नाइट मोड इस्तेमाल करें."
 
 #, python-brace-format
 msgid "Use the phone's microphone on this computer while streaming. Apps list it as “{name}”."
@@ -7593,22 +7830,22 @@ msgid "Use the phone's microphone on this computer."
 msgstr "इस कंप्यूटर पर फ़ोन का माइक इस्तेमाल करें."
 
 msgid "Use the size I picked"
-msgstr ""
+msgstr "मेरा चुना हुआ साइज़ इस्तेमाल करें"
 
 msgid "Use zoom"
-msgstr ""
+msgstr "ज़ूम लगाएँ"
 
 #, python-brace-format
 msgid "Using {card}"
-msgstr ""
+msgstr "{card} इस्तेमाल"
 
 #, python-brace-format
 msgid "Using {card} with DirectX 12"
-msgstr ""
+msgstr "DirectX 12 के साथ {card} इस्तेमाल हो रहा है"
 
 #, python-brace-format
 msgid "Using {card} with Vulkan"
-msgstr ""
+msgstr "Vulkan के साथ {card} इस्तेमाल हो रहा है"
 
 msgid "VB-Audio Virtual Cable required. It's a free virtual audio cable by VB-Audio."
 msgstr "VB-Audio Virtual Cable ज़रूरी है. यह VB-Audio का एक मुफ़्त वर्चुअल ऑडियो केबल है."
@@ -7659,10 +7896,10 @@ msgid "Video"
 msgstr "वीडियो"
 
 msgid "Video paused while exposing"
-msgstr ""
+msgstr "एक्सपोज़ करते समय वीडियो रुका हुआ"
 
 msgid "Video will come back when done."
-msgstr ""
+msgstr "हो जाने पर वीडियो वापस आ जाएगा."
 
 msgid "Vignette"
 msgstr "विगनेट"
@@ -7681,19 +7918,19 @@ msgid "Virtual camera is set up differently"
 msgstr "वर्चुअल कैमरा अलग तरीके से सेट है"
 
 msgid "Virtual camera problem"
-msgstr ""
+msgstr "वर्चुअल कैमरे में दिक्कत"
 
 msgid "Vision download required"
 msgstr "Vision डाउनलोड आवश्यक है"
 
 msgid "Vulkan first"
-msgstr ""
+msgstr "पहले Vulkan"
 
 msgid "Vulkan first is the default and how Telescope drew before. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
-msgstr ""
+msgstr "पहले Vulkan डिफ़ॉल्ट है और Telescope पहले ऐसे ही ड्रॉ करता था. पहले DirectX 12 ग्राफ़िक्स कार्ड को मेमोरी में कॉपी किए बिना इफ़ेक्ट तक तस्वीरें पहुँचाने देता है. इससे इफ़ेक्ट के साथ प्रोसेसर कम लगता है, पर कार्ड के हिसाब से मेमोरी ज़्यादा लग सकती है. बदलाव रीस्टार्ट के बाद लागू होगा."
 
 msgid "W"
-msgstr ""
+msgstr "W"
 
 #. keep these short, they sit in the slider's narrow readout column
 msgid "Waist"
@@ -7715,10 +7952,18 @@ msgid "Waiting for a browser"
 msgstr "ब्राउज़र का इंतज़ार है"
 
 msgid "Waiting for a phone that can take photos"
-msgstr ""
+msgstr "ऐसे फ़ोन का इंतज़ार है जो फ़ोटो ले सके"
 
 msgid "Waiting for camera"
 msgstr "कैमरे का इंतज़ार किया जा रहा है"
+
+#, python-brace-format
+msgid "Waiting for the app to send RTMP to port {port}"
+msgstr ""
+
+#, python-brace-format
+msgid "Waiting for the app to send SRT to port {port}"
+msgstr ""
 
 msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 msgstr "ब्राउज़र का इंतज़ार है. ब्राउज़र कैमरा कार्ड पर दिख रहा कोड स्कैन करें और शुरू पर टैप करें."
@@ -7726,11 +7971,14 @@ msgstr "ब्राउज़र का इंतज़ार है. ब्र�
 msgid "Waiting for the first frame…"
 msgstr "पहले फ़्रेम का इंतज़ार है…"
 
+msgid "Waiting for the first picture from the phone"
+msgstr "फ़ोन से पहली तस्वीर का इंतज़ार है"
+
 msgid "Waiting for the graphics card"
 msgstr "ग्राफ़िक्स कार्ड का इंतज़ार"
 
 msgid "Waiting for the next photo"
-msgstr ""
+msgstr "अगली फ़ोटो का इंतज़ार है"
 
 msgid "Waiting for the phone"
 msgstr "फ़ोन का इंतज़ार है"
@@ -7740,6 +7988,10 @@ msgid "Waiting for the phone's camera... ({seconds}s)"
 msgstr "फ़ोन के कैमरे का इंतज़ार किया जा रहा है... ({seconds}s)"
 
 msgid "Waiting for the picture"
+msgstr "तस्वीर का इंतज़ार है"
+
+#, python-brace-format
+msgid "Waiting for {name}"
 msgstr ""
 
 #, python-brace-format
@@ -7750,13 +8002,13 @@ msgid "Warm"
 msgstr "हल्का गर्म"
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
-msgstr ""
+msgstr "उसी Wi-Fi पर हेडसेट के ब्राउज़र में 3D तस्वीर देखें."
 
 msgid "Watch the phone's battery and temperature and get a warning when they get too low or too high."
 msgstr "फ़ोन की बैटरी और तापमान पर नज़र रखें और उनके बहुत कम या बहुत ज़्यादा होने पर चेतावनी पाएं."
 
 msgid "Watch the zones and take photos when something moves in them."
-msgstr ""
+msgstr "ज़ोन पर नज़र रखें और उनमें कुछ हिलने पर फ़ोटो लें."
 
 #, python-brace-format
 msgid "Watched stats for {n} s"
@@ -7800,7 +8052,7 @@ msgstr ""
 
 #, python-brace-format
 msgid "What {name} adds to every frame"
-msgstr ""
+msgstr "{name} हर फ़्रेम में क्या जोड़ता है"
 
 msgid "What's new"
 msgstr "नया क्या है"
@@ -7830,7 +8082,7 @@ msgid "Where the cards sit in the window."
 msgstr "विंडो में कार्ड कहाँ स्थित हैं."
 
 msgid "Where the photos go. Click to open the folder."
-msgstr ""
+msgstr "फ़ोटो कहाँ जाती हैं. फ़ोल्डर खोलने के लिए क्लिक करें."
 
 msgid "Where your desktop lets you change the keys of global shortcuts."
 msgstr "जहां आपका डेस्कटॉप आपको ग्लोबल शॉर्टकट की कुंजियां बदलने देता है."
@@ -7842,10 +8094,10 @@ msgid "Whether the sign is on air right now"
 msgstr "क्या साइन इस समय ऑन एयर है"
 
 msgid "Which graphics API is tried first"
-msgstr ""
+msgstr "कौन सा ग्राफ़िक्स API पहले आज़माया जाए"
 
 msgid "Which graphics card Telescope uses"
-msgstr ""
+msgstr "Telescope कौन सा ग्राफ़िक्स कार्ड इस्तेमाल करे"
 
 msgid "Which of this computer's addresses the code points to."
 msgstr "कोड इस कंप्यूटर के किस पते की ओर इशारा करता है."
@@ -7869,7 +8121,7 @@ msgid "While Telescope is in the background"
 msgstr "जब Telescope बैकग्राउंड में हो"
 
 msgid "While effects are lighter, let Auto framing find your face rather than your body. That costs a fraction as much and only happens at Head or Chest with Show hands off."
-msgstr ""
+msgstr "इफ़ेक्ट हल्के हों तब ऑटो फ़्रेमिंग शरीर के बजाय चेहरा खोजे. इसमें बहुत कम खर्च आता है, और यह सिर्फ़ सिर या छाती वाले स्तर पर, “हाथ दिखाएं” बंद होने पर होता है."
 
 msgid "White"
 msgstr "सफ़ेद"
@@ -7906,13 +8158,13 @@ msgid "Windows can't use this key everywhere"
 msgstr "Windows इस की का उपयोग हर जगह नहीं कर सकता"
 
 msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
-msgstr ""
+msgstr "Windows इंस्टॉलर को एडमिन के रूप में शुरू नहीं कर सका. कुछ नहीं बदला. खुद अपडेट करने के लिए डाउनलोड पेज खोलें, या फिर से कोशिश करें."
 
 msgid "Windows didn't get permission to install VB-Cable."
 msgstr "Windows को VB-Cable इंस्टॉल करने की अनुमति नहीं मिली."
 
 msgid "Windows didn't get permission to update Telescope. Nothing changed. Open the download page to update it yourself, or try again."
-msgstr ""
+msgstr "Windows ने Telescope अपडेट करने की अनुमति नहीं दी. कुछ नहीं बदला. खुद अपडेट करने के लिए डाउनलोड पेज खोलें, या फिर से कोशिश करें."
 
 msgid "Windows or your security software is blocking Telescope from the webcam. Allow it there, then start the webcam again."
 msgstr "Windows या आपका सिक्योरिटी सॉफ़्टवेयर Telescope को वेबकैम इस्तेमाल करने से रोक रहा है. वहां अनुमति दें, फिर वेबकैम दोबारा शुरू करें."
@@ -7921,7 +8173,7 @@ msgid "Windows refused to register the driver (regsvr32 failed)"
 msgstr "Windows ने ड्राइवर रजिस्टर करने से मना कर दिया (regsvr32 विफल रहा)"
 
 msgid "Wipe"
-msgstr ""
+msgstr "वाइप"
 
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "प्लगइन्स में वेट स्क्रीन बंद होने पर पूरी तस्वीर ब्लर हो जाती है."
@@ -7930,7 +8182,7 @@ msgid "Without Spout capture the senders aren't in the device picker and the Spo
 msgstr "Spout कैप्चर के बिना सेंडर डिवाइस पिकर में नहीं दिखते और Spout कैप्चर कार्ड भी हट जाता है."
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
-msgstr ""
+msgstr "Spout भेजें प्लगइन के बिना Spout भेजें कार्ड नहीं रहता और कोई तस्वीर शेयर नहीं होती."
 
 msgid "Without it there's no Filters card and the picture isn't sharpened, cleaned up or finished."
 msgstr "इसके बिना कोई फ़िल्टर्स कार्ड नहीं होता और तस्वीर शार्प, साफ़ या फ़िनिश नहीं होती है."
@@ -7987,7 +8239,7 @@ msgid "Without the Photos plugin there's no Photos card and no Take photo shortc
 msgstr "फ़ोटो प्लगइन के बिना कोई फ़ोटो कार्ड नहीं होता और कोई 'फ़ोटो लें' शॉर्टकट नहीं होता."
 
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
-msgstr ""
+msgstr "फ़ोटोट्रैप प्लगइन के बिना फ़ोटोट्रैप कार्ड नहीं होता और कुछ भी हलचल के लिए नहीं देखा जाता."
 
 msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
 msgstr "प्रीसेट प्लगइन के बिना हेडर में कोई प्रीसेट बटन नहीं होता (आपके सेव किए गए प्रीसेट डिलीट नहीं होते)."
@@ -8008,7 +8260,7 @@ msgid "Without the Several cameras in one picture plugin there's no One picture 
 msgstr "कई कैमरे एक तस्वीर में प्लगइन के बिना कोई 'एक तस्वीर' कार्ड नहीं होता और हर स्ट्रीम सिर्फ़ अपने कैमरे पर जाती है."
 
 msgid "Without the Stargazer plugin there's no Stargazer card and no frames are stacked."
-msgstr ""
+msgstr "स्टारगेज़र प्लगइन के बिना स्टारगेज़र कार्ड नहीं होता और कोई फ़्रेम स्टैक नहीं होता."
 
 msgid "Without the Stats plugin there's no Stats card. The stream is not affected."
 msgstr "Stats प्लगइन के बिना कोई Stats कार्ड नहीं होता. स्ट्रीम पर कोई असर नहीं पड़ता."
@@ -8047,11 +8299,15 @@ msgstr "लिखावट"
 msgid "Wrote {first} and {second}"
 msgstr "{first} और {second} लिखे गए"
 
-msgid "X"
+#, python-brace-format
+msgid "Wrote {path}"
 msgstr ""
 
+msgid "X"
+msgstr "X"
+
 msgid "Y"
-msgstr ""
+msgstr "Y"
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "पीला: लिमिटर पीक्स को दबा रहा है. लाल: आवाज़ क्लिप हो गई."
@@ -8095,6 +8351,9 @@ msgstr "सिस्टम सेटिंग्स बदलने के ल�
 msgid "Your password (pkexec or sudo) is required."
 msgstr "आपके पासवर्ड (pkexec या sudo) की ज़रूरत है."
 
+msgid "Your password is needed to switch on the virtual camera and set up the USB link."
+msgstr ""
+
 msgid "Your password is needed to switch on the virtual camera."
 msgstr "वर्चुअल कैमरा चालू करने के लिए आपके पासवर्ड की ज़रूरत है."
 
@@ -8121,7 +8380,7 @@ msgid "Zippy"
 msgstr "बिजली"
 
 msgid "Zones"
-msgstr ""
+msgstr "ज़ोन"
 
 msgid "Zoom"
 msgstr "ज़ूम"
@@ -8180,6 +8439,12 @@ msgstr "USB के लिए adb ज़रूरी है और Telescope <a h
 msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
 msgstr "USB के लिए adb ज़रूरी है लेकिन इंस्टॉल नहीं है. Wi-Fi इसके बिना काम करता है."
 
+msgid "adb isn't installed"
+msgstr ""
+
+msgid "adb not found"
+msgstr ""
+
 msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
 msgstr "adb.exe या platform-tools ज़िप (adb.exe *.zip)"
 
@@ -8207,7 +8472,7 @@ msgstr "ऑडियो आवाज़ इनपुट वॉल्यूम au
 
 msgctxt "search"
 msgid "auto framing face head body tracking power saving lighter effects processor battery"
-msgstr ""
+msgstr "ऑटो फ़्रेमिंग चेहरा सिर शरीर ट्रैकिंग पावर सेविंग हल्के इफ़ेक्ट प्रोसेसर बैटरी auto framing face head body tracking power saving lighter effects processor battery"
 
 msgctxt "search"
 msgid "auto start stop camera app opens discord obs zoom meet teams phone device ready idle hands free"
@@ -8215,7 +8480,7 @@ msgstr "ऑटो शुरू बंद कैमरा ऐप खुलता 
 
 msgctxt "search"
 msgid "automatic adjustments adjusting lag stutter choppy falling behind slow computer old pc frames late step down lighter effects power saving dynamic bitrate frame rate stream size resolution 4k"
-msgstr ""
+msgstr "ऑटोमैटिक समायोजन अटकना पिछड़ना धीमा कंप्यूटर पुराना पीसी फ़्रेम देर से कम करें हल्के इफ़ेक्ट पावर सेविंग डाइनैमिक बिटरेट फ़्रेम रेट स्ट्रीम साइज़ रेज़ोल्यूशन 4k automatic adjustments adjusting lag stutter choppy falling behind slow computer old pc frames late step down lighter effects power saving dynamic bitrate frame rate stream size resolution 4k"
 
 msgctxt "search"
 msgid "automatic updates auto check every day background"
@@ -8239,7 +8504,7 @@ msgstr "बैटरी पावर प्रोसेसर धीमा ब�
 
 msgctxt "search"
 msgid "battery saver power saver profile mode laptop effects power saving"
-msgstr ""
+msgstr "बैटरी सेवर पावर सेवर प्रोफ़ाइल मोड लैपटॉप इफ़ेक्ट पावर सेविंग battery saver power saver profile mode laptop effects power saving"
 
 msgid "blue"
 msgstr "नीला"
@@ -8271,7 +8536,7 @@ msgstr "रंग थीम रूप-रंग मोनोक्रोम र�
 
 msgctxt "search"
 msgid "contrast accessibility vision bright text lines outline colours"
-msgstr ""
+msgstr "कंट्रास्ट एक्सेसिबिलिटी दृष्टि चमकदार टेक्स्ट लाइन आउटलाइन रंग contrast accessibility vision bright text lines outline colours"
 
 msgid "contrast and blacks"
 msgstr "कॉन्ट्रास्ट और कालापन"
@@ -8282,7 +8547,7 @@ msgstr "डायग्नोस्टिक्स कॉपी करें ज
 
 msgctxt "search"
 msgid "corners round rounded sharp square radius shape"
-msgstr ""
+msgstr "कोने गोल गोलाई शार्प चौकोर रेडियस आकार corners round rounded sharp square radius shape"
 
 msgctxt "search"
 msgid "crop framing"
@@ -8305,18 +8570,18 @@ msgstr "देरी टाइमआउट सेकंड मिनट कि�
 
 msgctxt "search"
 msgid "density compact comfortable spacing padding room tight cramped"
-msgstr ""
+msgstr "घनत्व कॉम्पैक्ट आरामदायक स्पेसिंग पैडिंग जगह तंग density compact comfortable spacing padding room tight cramped"
 
 msgctxt "search"
 msgid "directx dx12 vulkan graphics api priority processor cpu memory ram usage laptop windows"
-msgstr ""
+msgstr "DirectX ग्राफ़िक्स API प्राथमिकता प्रोसेसर सीपीयू मेमोरी रैम इस्तेमाल लैपटॉप विंडोज़ directx dx12 vulkan graphics api priority processor cpu memory ram usage laptop windows"
 
 msgid "down"
 msgstr "नीचे"
 
 msgctxt "search"
 msgid "dynamic bitrate frame rate fps connection wifi slow lower"
-msgstr ""
+msgstr "डाइनैमिक बिटरेट फ़्रेम रेट fps कनेक्शन वाई-फ़ाई धीमा कम dynamic bitrate frame rate fps connection wifi slow lower"
 
 msgctxt "search"
 msgid "edge"
@@ -8324,7 +8589,7 @@ msgstr "शार्पनेस एज किनारा edge"
 
 msgctxt "search"
 msgid "effects step down quality lag late frames background auto framing"
-msgstr ""
+msgstr "इफ़ेक्ट कम क्वालिटी अटकना देर से फ़्रेम बैकग्राउंड ऑटो फ़्रेमिंग effects step down quality lag late frames background auto framing"
 
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
@@ -8332,7 +8597,7 @@ msgstr "फ़ोकस पीकिंग ज़ेब्रा फ़ाल्
 
 #, python-brace-format
 msgid "focus {distance}"
-msgstr ""
+msgstr "फ़ोकस {distance}"
 
 #, python-brace-format
 msgid "frames waited {n} for the card"
@@ -8366,11 +8631,11 @@ msgstr "ग्लोबल सिस्टम बैकग्राउंड अ
 
 msgctxt "search"
 msgid "gpu graphics card busy game balance processor cpu move effects"
-msgstr ""
+msgstr "GPU ग्राफ़िक्स कार्ड व्यस्त गेम बैलेंस प्रोसेसर सीपीयू हिलाएँ इफ़ेक्ट gpu graphics card busy game balance processor cpu move effects"
 
 msgctxt "search"
 msgid "gpu graphics card nvidia amd intel integrated discrete laptop hybrid switch choose select"
-msgstr ""
+msgstr "GPU ग्राफ़िक्स कार्ड एनवीडिया एएमडी इंटेल इंटीग्रेटेड डिस्क्रीट लैपटॉप हाइब्रिड बदलें चुनें gpu graphics card nvidia amd intel integrated discrete laptop hybrid switch choose select"
 
 msgid "green"
 msgstr "हरा"
@@ -8479,7 +8744,7 @@ msgstr "modprobe विफल रहा"
 
 msgctxt "search"
 msgid "motion animation animations reduce reduced off movement transitions"
-msgstr ""
+msgstr "मोशन एनिमेशन कम बंद गति ट्रांज़िशन motion animation animations reduce reduced off movement transitions"
 
 msgctxt "search"
 msgid "multiple second cameras add camera several streams remove virtual cameras"
@@ -8501,7 +8766,7 @@ msgid "no picture picked"
 msgstr "कोई तस्वीर नहीं चुनी गई"
 
 msgid "noise reduction"
-msgstr ""
+msgstr "नॉइज़ रिडक्शन"
 
 msgid "not streaming"
 msgstr "स्ट्रीम नहीं हो रहा है"
@@ -8604,6 +8869,10 @@ msgid "reload failed"
 msgstr "दोबारा लोड होना विफल रहा"
 
 msgctxt "search"
+msgid "remove uninstall undo all cameras usb link rule unload"
+msgstr ""
+
+msgctxt "search"
 msgid "resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 msgstr "रेज़ोल्यूशन आउटपुट साइज़ पोर्ट्रेट लैंडस्केप आस्पेक्ट रेशियो कस्टम चौड़ाई ऊंचाई पिक्सल लागू करें फिर से लोड करें resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 
@@ -8621,7 +8890,7 @@ msgid "seconds"
 msgstr "सेकंड"
 
 msgid "sharpening"
-msgstr ""
+msgstr "शार्पनेस"
 
 msgid "sky blue"
 msgstr "आसमानी"
@@ -8647,7 +8916,7 @@ msgstr "स्टेबल नाइटली बीटा रिलीज़ �
 
 msgctxt "search"
 msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
-msgstr ""
+msgstr "स्ट्रीम साइज़ रेज़ोल्यूशन 4k 1080p 720p छोटा कम डिकोड धीमा देर से फ़्रेम stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
 
 msgctxt "search"
 msgid "stretch squish aspect tall"
@@ -8663,10 +8932,10 @@ msgstr "टैबलेट फ़ोन स्क्रीन पेज लि�
 
 msgctxt "search"
 msgid "text size font bigger smaller large small zoom readable"
-msgstr ""
+msgstr "टेक्स्ट साइज़ फ़ॉन्ट बड़ा छोटा ज़ूम पढ़ने योग्य text size font bigger smaller large small zoom readable"
 
 msgid "the ISO"
-msgstr ""
+msgstr "ISO"
 
 msgid "the card was clear for a while"
 msgstr "कार्ड कुछ देर से खाली था"
@@ -8675,7 +8944,7 @@ msgid "the device"
 msgstr "डिवाइस"
 
 msgid "the focus"
-msgstr ""
+msgstr "फ़ोकस"
 
 msgid "the main camera"
 msgstr "मुख्य कैमरा"
@@ -8686,11 +8955,14 @@ msgstr "फ़ोन USB पर जवाब नहीं दे रहा ह�
 msgid "the phone plugged in over USB is a different one"
 msgstr "USB पर कनेक्ट फ़ोन कोई दूसरा है"
 
-msgid "the processor was late too and not much quicker than the card"
+msgid "the preview only"
 msgstr ""
 
+msgid "the processor was late too and not much quicker than the card"
+msgstr "प्रोसेसर भी देर से था और कार्ड से ज़्यादा तेज़ नहीं था"
+
 msgid "the shutter speed"
-msgstr ""
+msgstr "शटर स्पीड"
 
 msgid "the telephoto"
 msgstr "टेलीफ़ोटो"
@@ -8706,11 +8978,11 @@ msgstr "{output} को"
 
 msgctxt "search"
 msgid "tooltip tooltips delay wait hint hover instant"
-msgstr ""
+msgstr "टूलटिप टूलटिप्स देरी इंतज़ार संकेत होवर तुरंत tooltip tooltips delay wait hint hover instant"
 
 msgctxt "search"
 msgid "tooltip tooltips instant next quick hover hint"
-msgstr ""
+msgstr "टूलटिप टूलटिप्स तुरंत अगला तेज़ होवर संकेत tooltip tooltips instant next quick hover hint"
 
 msgid "towards"
 msgstr "की ओर"
@@ -8735,6 +9007,10 @@ msgstr "ऊपर"
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "अपडेट अपग्रेड नया वर्शन रिलीज़ डाउनलोड इंस्टॉल ताज़ा latest update upgrade new version release download install latest"
+
+msgctxt "search"
+msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
+msgstr ""
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
 msgstr "v4l2loopback इंस्टॉल नहीं है. इसे अपने पैकेज मैनेजर के ज़रिए इंस्टॉल करें (Debian/Ubuntu/Arch पर v4l2loopback-dkms, Fedora/Nobara पर RPM Fusion के ज़रिए v4l2loopback), फिर कोशिश करें."
@@ -8824,7 +9100,7 @@ msgstr "{error}. आप 'स्ट्रीम आउटपुट' में फ
 
 #, python-brace-format
 msgid "{far}-{near}"
-msgstr ""
+msgstr "{far}-{near}"
 
 #, python-brace-format
 msgid "{file} failed checksum verification (got {digest}...) - not registering"
@@ -8917,6 +9193,22 @@ msgstr "{mode}, बिना स्नैपिंग"
 
 #, python-brace-format
 msgid "{m} min {s} s left"
+msgstr "{m} मिनट {s} सेकंड बचे"
+
+#, python-brace-format
+msgid "{name} (USB)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (Wi-Fi)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not connected)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not ready)"
 msgstr ""
 
 #, python-brace-format
@@ -8933,15 +9225,15 @@ msgstr "{name} एक संख्या होनी चाहिए, {value} �
 
 #, python-brace-format
 msgid "{name} is keeping the graphics card busy."
-msgstr ""
+msgstr "{name} ग्राफ़िक्स कार्ड को व्यस्त रख रहा है."
 
 #, python-brace-format
 msgid "{name} is using most of the processor."
-msgstr ""
+msgstr "{name} प्रोसेसर का ज़्यादातर हिस्सा इस्तेमाल कर रहा है."
 
 #, python-brace-format
 msgid "{name} is using the graphics card"
-msgstr ""
+msgstr "{name} ग्राफ़िक्स कार्ड इस्तेमाल कर रहा है"
 
 #, python-brace-format
 msgid "{name} isn't plugged in"
@@ -8965,7 +9257,7 @@ msgstr "{name} को {value} पर"
 
 #, python-brace-format
 msgid "{name} {ms} ms"
-msgstr ""
+msgstr "{name} {ms} ms"
 
 #, python-brace-format
 msgid "{n} EV"
@@ -8992,8 +9284,10 @@ msgid "{n} fps"
 msgstr "{n} fps"
 
 #, python-brace-format
-msgid "{n} frames"
-msgstr ""
+msgid "{n} frame"
+msgid_plural "{n} frames"
+msgstr[0] ""
+msgstr[1] ""
 
 #, python-brace-format
 msgid "{n} in all"
@@ -9010,14 +9304,14 @@ msgstr "{n} ms"
 #, python-brace-format
 msgid "{n} photo"
 msgid_plural "{n} photos"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} फ़ोटो"
+msgstr[1] "{n} फ़ोटो"
 
 #, python-brace-format
 msgid "{n} plugin stopped working"
 msgid_plural "{n} plugins stopped working"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} प्लगइन काम करना बंद कर गया"
+msgstr[1] "{n} प्लगइन काम करना बंद कर गए"
 
 #, python-brace-format
 msgid "{n} s"
@@ -9118,14 +9412,14 @@ msgstr[1] "{plugins} बंद हैं"
 #, python-brace-format
 msgid "{plugins} needs it and won't start without it."
 msgid_plural "{plugins} need it and won't start without it."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{plugins} को इसकी ज़रूरत है और इसके बिना यह शुरू नहीं होगा."
+msgstr[1] "{plugins} को इसकी ज़रूरत है और इसके बिना ये शुरू नहीं होंगे."
 
 #, python-brace-format
 msgid "{plugins} stopped working"
 msgid_plural "{plugins} stopped working"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{plugins} काम करना बंद कर गया"
+msgstr[1] "{plugins} काम करना बंद कर गए"
 
 #, python-brace-format
 msgid "{plugin} is installed but switched off. To use it, switch it on and restart Telescope."
@@ -9165,7 +9459,7 @@ msgstr "{size}, {fps} fps पर"
 
 #, python-brace-format
 msgid "{s} s left"
-msgstr ""
+msgstr "{s} सेकंड बचे"
 
 #, python-brace-format
 msgid "{temp} °C"
@@ -9184,7 +9478,7 @@ msgid "{wheel} colour"
 msgstr "{wheel} का रंग"
 
 msgid "∞"
-msgstr ""
+msgstr "∞"
 
 #~ msgid "3 photos, 1 EV apart"
 #~ msgstr "3 फ़ोटो, 1 EV के अंतर पर"
@@ -10920,6 +11214,10 @@ msgstr ""
 #~ msgid "The On Air webhook didn't go through"
 #~ msgstr "ऑन एयर वेबहुक नहीं पहुंच पाया"
 
+#, python-brace-format
+#~ msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
+#~ msgstr "{phone} पर Telescope ऐप, जोड़ने के बाद से बदल गया है. उसे फिर से पेयर करने के लिए डिवाइस जोड़ें पर क्लिक करें."
+
 #~ msgid "The browser warns that the connection isn't private: it's this computer's own certificate. On iPhone tap Show Details, then visit this website. In Chrome tap Advanced, then Proceed."
 #~ msgstr "ब्राउज़र चेतावनी देता है कि कनेक्शन निजी नहीं है: यह इस कंप्यूटर का अपना सर्टिफ़िकेट है. iPhone पर 'विवरण देखें', फिर 'यह वेबसाइट देखें' पर टैप करें. Chrome में 'उन्नत', फिर 'आगे बढ़ें' पर टैप करें."
 
@@ -11636,6 +11934,10 @@ msgstr ""
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name} कोई TelescopePlugin क्लास नहीं है."
+
+#, python-brace-format
+#~ msgid "{n} frames"
+#~ msgstr "{n} फ़्रेम"
 
 #, python-brace-format
 #~ msgid "{n} m"

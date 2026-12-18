@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/setup/src rust/crates/outputs/src/linux_setup.rs rust/crates/link/src/pairing.rs rust/crates/shell/src/plugins installer; checked: 532e11545 -->
+<!-- covers: rust/crates/setup/src rust/crates/outputs/src/linux_setup.rs rust/crates/link/src/pairing.rs rust/crates/shell/src/plugins installer; checked: 9ed63fe59 -->
 <p align="center"><img src="docs/assets/banner.png" alt="Telescope: use your phone as a webcam, with every lens and full manual control. The desktop app streaming from a phone, with the phone app next to it." width="720"></p>
 
 <p align="center">English · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a></p>
@@ -93,7 +93,7 @@ If it can use a webcam, yes. Telescope shows up there as an ordinary camera and 
 <details>
 <summary><b>I have an iPhone or a Mac.</b></summary>
 
-The phone app is Android only but [Browser camera](docs/features/sources.md#browser-camera) streams from an iPhone's browser with nothing to install. The desktop app runs on Windows and Linux, not macOS.
+The phone app is Android only but [Browser camera](docs/features/sources.md#browser-camera) streams from an iPhone's browser with nothing to install. The desktop app runs on Windows and Linux. macOS is a very early alpha, work in progress and untested on real hardware. There is no download for it and other apps can't use it as a camera yet ([running it from source](docs/development/building.md#macos)).
 </details>
 
 <details>

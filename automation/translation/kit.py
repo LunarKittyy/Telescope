@@ -229,7 +229,9 @@ def apply(args) -> int:
 
 FIELD = re.compile(r"\{\w+\}|%(\d+\$)?[sdf]|%%")
 TAG = re.compile(r"</?\w+[^>]*>")
-END = re.compile(r"(\.\.\.|…|[.:?!])$")
+END = re.compile(r"(\.\.\.|…+|[.:?!。．：？！])$")
+# Chinese and Japanese marks count as the English ones they stand for
+SAME_MARK = {"。": ".", "．": ".", "：": ":", "？": "?", "！": "!", "...": "…", "……": "…"}
 
 
 def _avoid(lang: str) -> list:
@@ -266,10 +268,9 @@ def problems(u: dict, text, avoid: list, count: int = 2) -> list:
             found.append("leading/trailing space")
         if t.count("\n") != en.count("\n"):
             found.append("line breaks differ")
-        e_end, t_end = END.search(en), END.search(t)
-        if bool(e_end) != bool(t_end) or (e_end and t_end and e_end.group() != t_end.group()
-                                           and {e_end.group(), t_end.group()} != {"...", "…"}):
-            found.append(f"ends differently ({e_end.group() if e_end else 'nothing'} vs {t_end.group() if t_end else 'nothing'})")
+        e_end, t_end = (m.group() if (m := END.search(s)) else None for s in (en, t))
+        if SAME_MARK.get(e_end, e_end) != SAME_MARK.get(t_end, t_end):
+            found.append(f"ends differently ({e_end or 'nothing'} vs {t_end or 'nothing'})")
         units_only = len(re.sub(r"[^A-Za-z]", "", FIELD.sub("", en))) <= 3  # "{n} m", "{n} EV", " °C"
         if t == en and not units_only and not SAME_EVERYWHERE.match(en) and u.get("ctx") != "search":
             found.append("same as the English")

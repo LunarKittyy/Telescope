@@ -52,7 +52,7 @@ pub fn ram_bucket_gb(bytes: u64) -> u64 {
     [2u64, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256].into_iter().find(|s| *s as f64 >= gb * 0.98).unwrap_or(gb.round() as u64)
 }
 
-fn total_memory_bytes() -> Option<u64> {
+pub(crate) fn total_memory_bytes() -> Option<u64> {
     #[cfg(target_os = "linux")]
     {
         let text = std::fs::read_to_string("/proc/meminfo").ok()?;
@@ -76,7 +76,15 @@ fn total_memory_bytes() -> Option<u64> {
         // SAFETY: the struct is MEMORYSTATUSEX with its length set
         (unsafe { GlobalMemoryStatusEx(&mut status) } != 0).then_some(status.total_physical)
     }
-    #[cfg(not(any(target_os = "linux", windows)))]
+    #[cfg(target_os = "macos")]
+    {
+        let mut bytes = 0u64;
+        let mut size = std::mem::size_of::<u64>();
+        // SAFETY: the name ends in a NUL and size says how much room bytes has
+        let got = unsafe { libc::sysctlbyname(c"hw.memsize".as_ptr(), (&raw mut bytes).cast(), &mut size, std::ptr::null_mut(), 0) };
+        (got == 0 && bytes > 0).then_some(bytes)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     None
 }
 
@@ -120,7 +128,17 @@ pub(crate) fn on_battery() -> Option<bool> {
         // 128 in the battery flag is "no battery"; 255 in the line status is "unknown"
         (known && status.battery_flag != 128 && status.ac_line != 255).then_some(status.ac_line == 0)
     }
-    #[cfg(not(any(target_os = "linux", windows)))]
+    #[cfg(target_os = "macos")]
+    {
+        #[link(name = "IOKit", kind = "framework")]
+        unsafe extern "C" {
+            fn IOPSGetTimeRemainingEstimate() -> f64;
+        }
+        // -2 is "unlimited": on mains power, with or without a battery
+        // SAFETY: takes nothing and only reads the power state
+        Some(unsafe { IOPSGetTimeRemainingEstimate() } != -2.0)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     None
 }
 

@@ -1,4 +1,4 @@
-<!-- covers: android/app/src/main/kotlin/com/telescope/PreviewControlsView.kt android/app/src/main/kotlin/com/telescope/PreviewOptions.kt android/app/src/main/kotlin/com/telescope/PhoneCameraControls.kt android/app/src/main/kotlin/com/telescope/CogPanel.kt android/app/src/main/kotlin/com/telescope/PreviewLook.kt android/app/src/main/kotlin/com/telescope/PreviewOverlayView.kt android/app/src/main/kotlin/com/telescope/PreviewPass.kt rust/crates/effects/src/transforms.rs; checked: 532e11545 -->
+<!-- covers: android/app/src/main/kotlin/com/telescope/PreviewControlsView.kt android/app/src/main/kotlin/com/telescope/PreviewOptions.kt android/app/src/main/kotlin/com/telescope/PhoneCameraControls.kt android/app/src/main/kotlin/com/telescope/CogPanel.kt android/app/src/main/kotlin/com/telescope/PreviewLook.kt android/app/src/main/kotlin/com/telescope/PreviewOverlayView.kt android/app/src/main/kotlin/com/telescope/PreviewPass.kt rust/crates/effects/src/transforms.rs; checked: 9ed63fe59 -->
 # Camera controls on the phone
 
 The person holding the phone can change zoom, focus, exposure and white balance from Preview on the phone itself, while the computer keeps working as before.
@@ -31,13 +31,13 @@ The cog opens a small panel with settings for this phone's Preview. They don't t
 - **Magnify while focusing** zooms Preview in about 5x around the focus point for as long as a finger is on the focus ruler, then eases back out
 - **Guides** draw lines over the picture. Turning them on shows a switch for each of **Thirds**, **Centre cross** and **Safe area**, all on until you turn one off
 - **Level** shows a line that turns with the horizon and goes green when the phone is level. Held sideways, the line still follows the real horizon and its marks and angle sit along the edges that are your left and right
-- **Zebras** put diagonal stripes on anything brighter than 95% of white
+- **Zebras** put diagonal stripes on anything brighter than 95% of white. On some phones they only show with the preview set to Heavy for now; Light shows none
 - **Hand** moves the ruler's dial and the A button to suit the thumb you use: right is the default, and in portrait left swaps them. In landscape the side follows how you turn the phone
 - **Picture** is **Fit** to show the whole picture or **Fill** to crop it to the screen
 - **Orientation** is **Auto** (the controls turn with the phone), **Portrait**, **Landscape left** or **Landscape right**. With a fixed pick, Preview's controls, panel and level face that way however you turn the phone. Only the phone's own screen changes. The computer still gets the phone's real orientation for auto-rotate
 - **Close preview** ends Preview
 
-Opened without a stream, to aim and see the lens, the panel shows only **Picture**, **Orientation** and **Close preview**, since the rest need the streaming picture.
+Opened without a stream, to aim and see the lens, the panel shows only **Picture**, **Orientation** and **Close preview**, since the rest need the streaming picture. It closes when a stream opens the camera.
 
 Peaking, zebras, guides, the level and magnify only change what you see on the phone. None of it reaches the computer or the apps using the camera.
 

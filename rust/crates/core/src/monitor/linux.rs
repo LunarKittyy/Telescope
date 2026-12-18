@@ -1,7 +1,7 @@
 //! The Linux reader: /proc for processor, memory and the user's own processes, /sys for the graphics card and power profile. Nothing here needs root.
 
 use super::drm::{client_shares, gpu_load_from_clients, parse_drm_fdinfo, ClientKey, DrmClient};
-use super::{parse_meminfo, parse_pid_stat, parse_proc_stat, RawProcess, Sample};
+use super::{comm_name, parse_meminfo, parse_pid_stat, parse_proc_stat, RawProcess, Sample};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::Read;
@@ -72,7 +72,7 @@ impl Reader {
             let name = match self.names.get(&pid) {
                 Some((start, name)) if *start == stat.start => name.clone(),
                 _ => {
-                    let name: Arc<str> = stat.comm.into();
+                    let name: Arc<str> = comm_name(stat.comm).into();
                     self.names.insert(pid, (stat.start, name.clone()));
                     name
                 }

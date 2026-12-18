@@ -25,7 +25,7 @@ msgid "(beta)"
 msgstr "（测试版）"
 
 msgid "(not found)"
-msgstr ""
+msgstr "（未找到）"
 
 #. what goes between the items of a list but the last two, as in "Camera, Microphone and Preview"
 msgid ", "
@@ -33,7 +33,7 @@ msgstr "、"
 
 #, python-brace-format
 msgid "1/{n} s"
-msgstr ""
+msgstr "1/{n} 秒"
 
 msgid "1080p 16:9 Portrait - 1080 x 1920"
 msgstr "1080p 16:9 竖屏 - 1080 x 1920"
@@ -88,7 +88,7 @@ msgid "A copy of the old file is at {path}."
 msgstr "旧文件的副本位于 {path}。"
 
 msgid "A focus bracket sets its own focus"
-msgstr ""
+msgstr "包围对焦会自行设置对焦距离"
 
 msgid "A frame step failed"
 msgstr "帧处理步骤失败"
@@ -118,6 +118,13 @@ msgid ""
 "\n"
 "Open the log?"
 msgstr ""
+"一个用来遮挡部分画面的插件出错了。Telescope 已关闭，而不是显示它遮挡的内容。\n"
+"\n"
+"出错原因：{reason}\n"
+"\n"
+"日志位于 {path}\n"
+"\n"
+"要打开日志吗？"
 
 msgid "A record of what the app did to help track down a problem"
 msgstr "记录应用的操作历史以协助排查问题"
@@ -126,7 +133,7 @@ msgid "A stick figure takes your place."
 msgstr "由火柴人代替你。"
 
 msgid "A stream started while the update downloaded. Stop streaming and update again."
-msgstr ""
+msgstr "更新下载期间开始了串流。请停止串流后再更新。"
 
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "A4"
@@ -222,14 +229,14 @@ msgid "Address"
 msgstr "地址"
 
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
-msgstr ""
+msgstr "将每一帧叠加，并去掉只出现一次的内容（如卫星痕迹和噪点）。适合拍摄暗弱的目标。"
 
 #, python-brace-format
 msgid "Adjusting · {n}"
-msgstr ""
+msgstr "调整中 · {n}"
 
 msgid "Adjustments"
-msgstr ""
+msgstr "调整"
 
 msgid "Advanced settings"
 msgstr "高级设置"
@@ -256,6 +263,9 @@ msgstr "全部串流"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "滑到最右侧为“动态”，会根据连接状况自动调节。"
 
+msgid "Allow USB debugging in the question on the phone."
+msgstr ""
+
 msgid "Allow USB debugging on the phone"
 msgstr ""
 
@@ -263,13 +273,13 @@ msgid "Allow USB debugging on the phone."
 msgstr "请在手机上允许 USB 调试。"
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
-msgstr ""
+msgstr "当帧处理延迟时，允许背景和自动构图等高负载效果减少运行频率。恢复余量后会回到完整质量。"
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "在手机端 Telescope 中允许使用麦克风"
 
 msgid "Almost done"
-msgstr ""
+msgstr "即将完成"
 
 #, python-brace-format
 msgid "Already persisted: {path}"
@@ -332,6 +342,18 @@ msgstr ""
 "\n"
 "请在手机上把 Telescope 切换到前台，然后重试。"
 
+msgid "Android phone"
+msgstr ""
+
+msgid "Android through scrcpy"
+msgstr ""
+
+msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgstr ""
+
+msgid "Android through scrcpy sends the picture without sound."
+msgstr ""
+
 msgid "Android's tool for talking to a phone over USB"
 msgstr "用于通过 USB 与手机通信的 Android 工具"
 
@@ -355,7 +377,7 @@ msgid "Another app on the phone is using the camera"
 msgstr "手机上的其他应用正在使用相机"
 
 msgid "Another program is keeping the graphics card busy."
-msgstr ""
+msgstr "另一个程序正在占用显卡。"
 
 msgid "Anti-flicker"
 msgstr "防闪烁"
@@ -364,7 +386,7 @@ msgid "Any device with a browser"
 msgstr ""
 
 msgid "Any way"
-msgstr ""
+msgstr "任意方向"
 
 msgid "Aperture"
 msgstr "光圈"
@@ -389,15 +411,15 @@ msgid "Apps list it as “{name}”"
 msgstr "在应用中显示为“{name}”"
 
 msgid "Armed"
-msgstr ""
+msgstr "布防"
 
 msgid "Armed and watching the whole picture"
-msgstr ""
+msgstr "已布防，正在监视整个画面"
 
 #, python-brace-format
 msgid "Armed and watching {n} zone"
 msgid_plural "Armed and watching {n} zones"
-msgstr[0] ""
+msgstr[0] "已布防，正在监视 {n} 个区域"
 
 msgid "Arrived too late"
 msgstr "到达太晚"
@@ -416,7 +438,7 @@ msgid "Aspect ratio"
 msgstr "宽高比"
 
 msgid "At least this long from the start of one photo to the start of the next. A photo that takes longer is followed straight away, never by extra ones to catch up."
-msgstr ""
+msgstr "从一张照片开始到下一张照片开始，至少间隔这么久。拍摄较慢的照片后会立即接着拍下一张，但不会为了赶进度而补拍。"
 
 msgid "Audio"
 msgstr "音频"
@@ -441,13 +463,13 @@ msgid "Auto colour grading"
 msgstr "自动调色"
 
 msgid "Auto director"
-msgstr ""
+msgstr "自动导演"
 
 msgid "Auto framing"
 msgstr "自动构图"
 
 msgid "Auto framing follows your body until you close Telescope, even while effects are lighter."
-msgstr ""
+msgstr "即使效果减轻，自动构图也会一直跟随你的身体，直到关闭 Telescope。"
 
 msgid "Auto framing speed"
 msgstr "自动构图速度"
@@ -459,16 +481,16 @@ msgid "Auto level"
 msgstr "自动电平"
 
 msgid "Auto-rotate"
-msgstr ""
+msgstr "自动旋转"
 
 msgid "Automatic"
 msgstr "自动"
 
 msgid "Automatic adjustments"
-msgstr ""
+msgstr "自动调整"
 
 msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
-msgstr ""
+msgstr "“自动”会跟随系统的选择。如果系统选错了，可以在这里选择显卡。更改将在重启后生效。"
 
 msgid "Automatic streaming"
 msgstr "自动串流"
@@ -510,14 +532,14 @@ msgid "Bar"
 msgstr "条形"
 
 msgid "Battery saver is slowing the computer down."
-msgstr ""
+msgstr "省电模式正在拖慢电脑。"
 
 msgid "Battery under"
 msgstr "电量低于"
 
 #, python-brace-format
 msgid "Behind at {n} fps"
-msgstr ""
+msgstr "帧率落后：{n} fps"
 
 msgid "Behind you"
 msgstr "背景"
@@ -548,7 +570,7 @@ msgid "Black writing on white paper"
 msgstr "白纸黑字"
 
 msgid "Blinds"
-msgstr ""
+msgstr "百叶窗"
 
 msgid "Blocked"
 msgstr ""
@@ -603,7 +625,7 @@ msgid "Border colour"
 msgstr "边框颜色"
 
 msgid "Both"
-msgstr ""
+msgstr "两者"
 
 msgid "Both streams have to send a picture and one of them has to be on the Telescope camera."
 msgstr "两个串流都必须传输画面，且其中一个必须使用 Telescope 相机。"
@@ -618,10 +640,10 @@ msgid "Bottom right"
 msgstr "右下角"
 
 msgid "Bounce"
-msgstr ""
+msgstr "弹跳"
 
 msgid "Bouncy"
-msgstr ""
+msgstr "弹性"
 
 msgid "Brighten a dark room when exposure is automatic. The frame rate can drop as low as 10 fps."
 msgstr "自动曝光时提亮暗室画面。帧率最低可能会降至 10 fps。"
@@ -648,7 +670,7 @@ msgid "Bring forward"
 msgstr "上移一层"
 
 msgid "Bring this layout"
-msgstr ""
+msgstr "切换到此布局"
 
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
@@ -727,6 +749,21 @@ msgstr "相机已关闭"
 msgid "Camera on"
 msgstr "相机已开启"
 
+#, python-brace-format
+msgid "Camera {id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (back)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (front)"
+msgstr ""
+
+msgid "Cameras and USB link"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "无法连接到手机"
 
@@ -738,6 +775,9 @@ msgstr "无法打开此图片"
 
 msgid "Can't open this picture"
 msgstr "无法打开此图片"
+
+msgid "Can't reach the camera. Check that the app is still streaming."
+msgstr ""
 
 msgid "Can't reach the phone"
 msgstr "连不上手机"
@@ -847,11 +887,17 @@ msgstr "立即检查"
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr "每天检查一次在 GitHub 上发布版本的已添加插件是否有新版本，并在此处显示。不会下载任何内容。"
 
+msgid "Check that the app or camera is still streaming and on the same network"
+msgstr ""
+
 msgid "Check that the device is still on."
 msgstr "检查设备是否仍处于开启状态。"
 
 msgid "Check that the phone is on the same network."
 msgstr "请检查手机是否处于同一网络。"
+
+msgid "Check that the phone is plugged in or on the same network."
+msgstr ""
 
 msgid "Check that the sender is still running."
 msgstr "检查发送端是否仍在运行。"
@@ -863,7 +909,7 @@ msgid "Check the cable and the phone app."
 msgstr "请检查数据线和手机应用。"
 
 msgid "Check the camera settings before taking another photo."
-msgstr ""
+msgstr "拍下一张照片前，请检查相机设置。"
 
 #, python-brace-format
 msgid "Check the code on {phone}, then click Codes match."
@@ -895,7 +941,7 @@ msgid "Choose a wait screen"
 msgstr "选择等待画面"
 
 msgid "Choose how much of the app moves. System follows your desktop's animation setting."
-msgstr ""
+msgstr "选择应用中动画的多少。“跟随系统”会沿用桌面环境的动画设置。"
 
 msgid "Choose image"
 msgstr "选择图片"
@@ -953,7 +999,7 @@ msgid "Clear the current layout without touching saved layouts."
 msgstr "清除当前布局，但不影响已保存的布局。"
 
 msgid "Clear zones"
-msgstr ""
+msgstr "清除区域"
 
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "点击“二维码”卡片上的“复制”以复制内容。"
@@ -968,10 +1014,10 @@ msgid "Click a point on the picture. Esc cancels."
 msgstr "点击画面中的一个点。按 Esc 取消。"
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
-msgstr ""
+msgstr "在预览中点击某个人，自动构图就只跟随此人，而不会跟随画面中的其他人。"
 
 msgid "Click the person to follow on the preview. Esc cancels."
-msgstr ""
+msgstr "在预览中点击要跟随的人。按 Esc 取消。"
 
 msgid "Click the preview to focus on that point."
 msgstr "点击预览画面即可在此处对焦。"
@@ -998,13 +1044,13 @@ msgid "Closed on the phone"
 msgstr "已在手机上关闭"
 
 msgid "Closing it will help the most."
-msgstr ""
+msgstr "关闭它效果最明显。"
 
 msgid "Closing other programs will help."
-msgstr ""
+msgstr "关闭其他程序会有帮助。"
 
 msgid "Cloudy"
-msgstr ""
+msgstr "阴天"
 
 msgid "Code"
 msgstr ""
@@ -1017,7 +1063,7 @@ msgstr "已折叠。按空格键或回车键展开。"
 
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
-msgstr ""
+msgstr "正在收集第 {done} 帧，共 {total} 帧"
 
 msgid "Colour"
 msgstr "颜色"
@@ -1032,7 +1078,7 @@ msgid "Colour grading"
 msgstr "调色"
 
 msgid "Colour temperature"
-msgstr ""
+msgstr "色温"
 
 msgid "Colour wheels and sliders."
 msgstr "色轮与滑块。"
@@ -1044,13 +1090,13 @@ msgid "Combine the running streams into one picture."
 msgstr "将正在运行的串流合成为一个画面。"
 
 msgid "Comfortable"
-msgstr ""
+msgstr "宽松"
 
 msgid "Command"
 msgstr "命令"
 
 msgid "Compact"
-msgstr ""
+msgstr "紧凑"
 
 msgid "Compare"
 msgstr "对比"
@@ -1072,6 +1118,9 @@ msgstr "已连接"
 
 msgid "Connecting"
 msgstr "正在连接"
+
+msgid "Connecting to the camera"
+msgstr ""
 
 #, python-brace-format
 msgid "Connecting to {url}..."
@@ -1154,7 +1203,7 @@ msgid "Copy the last code to the clipboard again."
 msgstr "再次将上一个二维码内容复制到剪贴板。"
 
 msgid "Copy the link to open it in a browser that can't scan the code."
-msgstr ""
+msgstr "复制链接，在无法扫码的浏览器中打开。"
 
 msgid "Copy the link to open it on a device that can't scan the code."
 msgstr "复制链接，以便在无法扫码的设备上打开。"
@@ -1175,13 +1224,16 @@ msgstr "无法保存设置。请检查磁盘空间和权限。"
 msgid "Couldn't add more virtual cameras"
 msgstr "无法添加更多虚拟相机"
 
-#, python-brace-format
-msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
+msgid "Couldn't change the USB rule"
 msgstr ""
 
 #, python-brace-format
+msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
+msgstr "无法更改相机大小，虚拟相机也已不存在。串流已停止：{message}"
+
+#, python-brace-format
 msgid "Couldn't change the camera size: {message}"
-msgstr ""
+msgstr "无法更改相机大小：{message}"
 
 #, python-brace-format
 msgid "Couldn't check for updates (HTTP {code})."
@@ -1254,6 +1306,9 @@ msgid "Couldn't read that image"
 msgstr "无法读取此图片"
 
 msgid "Couldn't read the photo"
+msgstr "无法读取照片"
+
+msgid "Couldn't remove the setup"
 msgstr ""
 
 #, python-brace-format
@@ -1268,10 +1323,10 @@ msgid "Couldn't restart"
 msgstr "无法重启"
 
 msgid "Couldn't restore the camera settings."
-msgstr ""
+msgstr "无法恢复相机设置。"
 
 msgid "Couldn't save the picture"
-msgstr ""
+msgstr "无法保存图片"
 
 msgid "Couldn't save the settings."
 msgstr "无法保存设置。"
@@ -1285,6 +1340,9 @@ msgstr "无法将 Telescope 设置为登录时自动打开：{error}"
 
 msgid "Couldn't set up the virtual camera"
 msgstr "无法设置虚拟相机"
+
+msgid "Couldn't start reading the app's stream. Check its settings."
+msgstr ""
 
 msgid "Couldn't start streaming"
 msgstr "无法开始串流"
@@ -1319,7 +1377,7 @@ msgid "Couldn't stop Telescope opening at sign-in: {error}"
 msgstr "无法取消 Telescope 登录时自动打开：{error}"
 
 msgid "Couldn't take the photo"
-msgstr ""
+msgstr "无法拍照"
 
 msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
 msgstr "无法解压 VB-Cable。请重试，或从其网站获取。"
@@ -1341,31 +1399,31 @@ msgid "Crop"
 msgstr "裁剪"
 
 msgid "Crop bottom"
-msgstr ""
+msgstr "裁剪底部"
 
 msgid "Crop in %"
-msgstr ""
+msgstr "裁剪（%）"
 
 msgid "Crop left"
-msgstr ""
+msgstr "裁剪左侧"
 
 msgid "Crop right"
-msgstr ""
+msgstr "裁剪右侧"
 
 msgid "Crop the photo to the zoom and position set in Transforms."
-msgstr ""
+msgstr "按“变换”卡片中设置的缩放和位置裁剪照片。"
 
 msgid "Crop top"
-msgstr ""
+msgstr "裁剪顶部"
 
 msgid "Crossfade"
-msgstr ""
+msgstr "交叉淡化"
 
 msgid "Crushed"
 msgstr "死黑"
 
 msgid "Curtain"
-msgstr ""
+msgstr "帘幕"
 
 msgid "Curve"
 msgstr "曲线"
@@ -1377,28 +1435,28 @@ msgid "Custom..."
 msgstr "自定义..."
 
 msgid "Customise camera"
-msgstr ""
+msgstr "自定义相机"
 
 msgid "Cut"
-msgstr ""
+msgstr "直切"
 
 msgid "Cut out"
-msgstr ""
+msgstr "抠出"
 
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "更精细地抠出发丝和边缘，约占用一个 CPU 核心的 40%。"
 
 msgid "Cut the wait for the next tooltip to a short rest."
-msgstr ""
+msgstr "将下一个提示的等待时间缩短为短暂停留。"
 
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
-msgstr ""
+msgstr "将你抠出，并以透明背景分享画面，供能把画面叠加到其他内容上的程序使用。"
 
 msgid "Cut-in"
 msgstr "内缩"
 
 msgid "Cutout"
-msgstr ""
+msgstr "抠像"
 
 msgid "Dangerous! Whoever controls a plugin's repo can then run new code on this computer every time they publish a release."
 msgstr "危险！控制插件代码仓库的人在每次发布新版本时，都可以在这台电脑上运行新代码。"
@@ -1413,7 +1471,7 @@ msgid "Darken the corners, or lighten them below 0."
 msgstr "压暗画面四角；设为 0 以下则会提亮四角。"
 
 msgid "Darker"
-msgstr ""
+msgstr "更暗"
 
 msgid "Darker writing on lighter paper"
 msgstr "浅色纸面深色字迹"
@@ -1425,7 +1483,7 @@ msgid "Datamosh smear"
 msgstr "Datamosh 拖影"
 
 msgid "Daylight"
-msgstr ""
+msgstr "日光"
 
 msgid "Decode the Light format on the graphics card from the next stream on. The processor is used until you restart Telescope if the graphics card fails."
 msgstr "从下次串流开始在显卡上解码“轻量”格式。如果显卡故障，在重启 Telescope 前将使用处理器。"
@@ -1446,13 +1504,13 @@ msgid "Decoding"
 msgstr "解码"
 
 msgid "Decoding on the processor"
-msgstr ""
+msgstr "在处理器上解码"
 
 msgid "Decrease by"
 msgstr "减少"
 
 msgid "Default"
-msgstr ""
+msgstr "默认"
 
 msgid "Dehaze"
 msgstr "去雾"
@@ -1479,7 +1537,7 @@ msgid "Denoise"
 msgstr "降噪"
 
 msgid "Density"
-msgstr ""
+msgstr "密度"
 
 msgid "Depth"
 msgstr "景深"
@@ -1510,10 +1568,10 @@ msgid "Didn't install: {detail}"
 msgstr "安装失败：{detail}"
 
 msgid "Different app versions"
-msgstr ""
+msgstr "应用版本不同"
 
 msgid "DirectX 12 first"
-msgstr ""
+msgstr "优先使用 DirectX 12"
 
 msgid "Direction"
 msgstr "方向"
@@ -1522,7 +1580,7 @@ msgid "Dismiss"
 msgstr "忽略"
 
 msgid "Dissolve"
-msgstr ""
+msgstr "溶解"
 
 msgid "Distance"
 msgstr "距离"
@@ -1615,16 +1673,16 @@ msgid "Downloading… {percent}%"
 msgstr "正在下载… {percent}%"
 
 msgid "Drag a stream to move it. Hold Ctrl to move it without snapping. The arrow keys move it a pixel and Shift with them ten."
-msgstr ""
+msgstr "拖动串流即可移动。按住 Ctrl 可在不吸附的情况下移动。方向键每次移动 1 像素，按住 Shift 再按方向键则每次移动 10 像素。"
 
 msgid "Drag across the picture to mark a zone. Esc cancels."
-msgstr ""
+msgstr "在画面上拖动即可划定区域。按 Esc 取消。"
 
 msgid "Drag across the picture to mark an area. Esc cancels."
 msgstr "在画面上拖动以标记区域。按 Esc 取消。"
 
 msgid "Drag across the preview to mark a place to watch. Up to four."
-msgstr ""
+msgstr "在预览上拖动，标记要监视的位置，最多四处。"
 
 msgid "Drag the corners into place, then press Enter. Esc cancels."
 msgstr "将各角拖到合适位置，然后按回车。按 Esc 取消。"
@@ -1648,7 +1706,7 @@ msgid "Draw the skeleton MediaPipe finds on the preview only, not in the camera 
 msgstr "仅在预览中绘制 MediaPipe 识别到的骨架，不出现在相机输出中。"
 
 msgid "Draw zone"
-msgstr ""
+msgstr "划定区域"
 
 msgid "Driver"
 msgstr "驱动程序"
@@ -1672,27 +1730,27 @@ msgid "Dynamic"
 msgstr "动态"
 
 msgid "Dynamic bitrate"
-msgstr ""
+msgstr "动态码率"
 
 #, python-brace-format
 msgid "Dynamic is following the connection: {n} Mbps"
-msgstr ""
+msgstr "动态码率正在跟随连接：{n} Mbps"
 
 #, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "动态模式已将帧率降至 {fps} fps，以适应较慢的连接。"
 
 msgid "Dynamic lowers how much video the phone sends when the connection can't carry more."
-msgstr ""
+msgstr "连接无法承载更多时，动态码率会降低手机发送的视频量。"
 
 msgid "Dynamic lowers the frame rate when the connection is too slow for the one asked for."
-msgstr ""
+msgstr "连接速度太慢，无法支持所选帧率时，动态会降低帧率。"
 
 msgid "EV"
-msgstr ""
+msgstr "EV"
 
 msgid "EV between photos"
-msgstr ""
+msgstr "照片之间的 EV 差"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "画面的每一条带都稍稍落后于前一条。"
@@ -1704,7 +1762,7 @@ msgid "Each plugin's frame step"
 msgstr "各插件的帧处理步骤"
 
 msgid "Easing"
-msgstr ""
+msgstr "缓动"
 
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Easy"
@@ -1734,13 +1792,13 @@ msgid "Effect"
 msgstr "特效"
 
 msgid "Effects off a busy graphics card"
-msgstr ""
+msgstr "已将效果从繁忙的显卡上移开"
 
 msgid "Effects on the processor"
-msgstr ""
+msgstr "效果在处理器上运行"
 
 msgid "Effects that can run on either the graphics card or the processor moved to the processor because the card is busy. They move back when it has room."
-msgstr ""
+msgstr "显卡忙碌时，既可在显卡也可在处理器上运行的效果会移到处理器上。显卡有余量后会再移回去。"
 
 msgid "Emergency"
 msgstr "危急"
@@ -1752,7 +1810,7 @@ msgid "Enter an address starting with http:// or https:// first."
 msgstr "请先输入以 http:// 或 https:// 开头的地址。"
 
 msgid "Even"
-msgstr ""
+msgstr "匀速"
 
 msgid "Even out quiet and loud speech."
 msgstr "平衡轻声和响亮的说话音量。"
@@ -1761,7 +1819,7 @@ msgid "Even out two different phones with the same shutter, similar brightness a
 msgstr "通过相同的快门、相近的亮度和让右侧画面贴合左侧色彩的曲线，均衡两台不同手机的表现。"
 
 msgid "Every"
-msgstr ""
+msgstr "每隔"
 
 msgid "Every plugin is switched on."
 msgstr "所有插件均已开启。"
@@ -1888,7 +1946,7 @@ msgid "Fast movement can look doubled because the two pictures were taken a litt
 msgstr "由于两幅画面的拍摄时间存在轻微偏差，快速移动可能会产生重影。"
 
 msgid "Favour the darker or the lighter photos of an exposure bracket in the merged picture."
-msgstr ""
+msgstr "合成画面时，优先采用包围曝光中较暗或较亮的照片。"
 
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Fidget"
@@ -1919,7 +1977,7 @@ msgid "Finding the current adb…"
 msgstr "正在查找当前版本的 adb…"
 
 msgid "Finding your face costs a fraction of finding your body. Auto framing uses your body again when it finds no face or sees several people."
-msgstr ""
+msgstr "找到脸部所需的开销只是找到身体的一部分。找不到脸，或画面中有多人时，自动构图会重新改用身体来定位。"
 
 msgid "Fine tune"
 msgstr "微调"
@@ -1937,7 +1995,7 @@ msgid "Fixes for the common problems"
 msgstr "常见问题的解决方法"
 
 msgid "Flash"
-msgstr ""
+msgstr "闪光灯"
 
 msgid "Flip"
 msgstr "翻转"
@@ -1955,13 +2013,13 @@ msgid "Flip the wait screen so it shows the right way round in apps that mirror 
 msgstr "翻转等待画面，使其在镜像相机的应用中正常显示"
 
 msgid "Flip upside down"
-msgstr ""
+msgstr "上下翻转"
 
 msgid "Flip vertical"
 msgstr "垂直翻转"
 
 msgid "Fluorescent"
-msgstr ""
+msgstr "荧光灯"
 
 msgid "Focus"
 msgstr "对焦"
@@ -1988,22 +2046,22 @@ msgid "Focus position"
 msgstr "对焦位置"
 
 msgid "Focus range"
-msgstr ""
+msgstr "对焦范围"
 
 msgid "Follow a step by step checklist until the first stream works."
 msgstr "按照分步核对清单操作，直至首次串流成功。"
 
 msgid "Follow everyone"
-msgstr ""
+msgstr "跟随所有人"
 
 msgid "Follow my face"
 msgstr "跟随我的脸"
 
 msgid "Follow one person"
-msgstr ""
+msgstr "跟随一个人"
 
 msgid "Follow your body"
-msgstr ""
+msgstr "跟随身体"
 
 msgid "Format"
 msgstr "格式"
@@ -2019,7 +2077,7 @@ msgid "Found {device}"
 msgstr "已找到 {device}"
 
 msgid "Frame everyone in view again."
-msgstr ""
+msgstr "再次框住画面中的所有人。"
 
 msgid "Frame rate"
 msgstr "帧率"
@@ -2034,13 +2092,13 @@ msgid "Frames"
 msgstr "帧"
 
 msgid "Frames from"
-msgstr ""
+msgstr "帧来源"
 
 msgid "Frames from photos"
-msgstr ""
+msgstr "来自照片的帧"
 
 msgid "Frames from the video"
-msgstr ""
+msgstr "来自视频的帧"
 
 msgid "Frames in"
 msgstr "接收帧率"
@@ -2053,19 +2111,19 @@ msgstr "手机采集和虚拟相机输出的每秒帧数。调低可节省流量
 
 #, python-brace-format
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
-msgstr ""
+msgstr "帧处理延迟，相机无法使用超过 {sent} 的尺寸，已改选 {picked}"
 
 msgid "Frames to collect"
-msgstr ""
+msgstr "要收集的帧数"
 
 msgid "Frames were running late"
-msgstr ""
+msgstr "帧处理延迟"
 
 msgid "Framing"
 msgstr "构图"
 
 msgid "Framing by face"
-msgstr ""
+msgstr "按脸部构图"
 
 #, python-brace-format
 msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
@@ -2079,6 +2137,9 @@ msgstr "来自手机"
 
 #, python-brace-format
 msgid "From the plugin “{name}”"
+msgstr "来自插件“{name}”"
+
+msgid "Front"
 msgstr ""
 
 #. part of a lens name: the front (selfie) camera
@@ -2153,7 +2214,7 @@ msgid "Give the box the stream's original shape again, without cropping or stret
 msgstr "将画面框恢复为串流的原始比例，不裁剪也不拉伸。"
 
 msgid "Glide"
-msgstr ""
+msgstr "滑行"
 
 msgid "Global shortcuts"
 msgstr "全局快捷键"
@@ -2172,6 +2233,9 @@ msgstr "恢复以人脸为基准测光。"
 
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "恢复只保留一个相机。如需再次设置其他相机，请使用“添加相机”。"
+
+msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
 
 msgid "Go to the next line."
 msgstr "跳到下一行。"
@@ -2209,10 +2273,10 @@ msgid "Grain size"
 msgstr "颗粒大小"
 
 msgid "Graphics API"
-msgstr ""
+msgstr "图形 API"
 
 msgid "Graphics card"
-msgstr ""
+msgstr "显卡"
 
 msgid "Green"
 msgstr "绿色"
@@ -2224,7 +2288,7 @@ msgid "Guides"
 msgstr "辅助线"
 
 msgid "H"
-msgstr ""
+msgstr "H"
 
 #, python-brace-format
 msgid "H.264 at {size} stopped the camera on this phone"
@@ -2247,7 +2311,7 @@ msgid "Hardware acceleration"
 msgstr "硬件加速"
 
 msgid "Hardware acceleration is set there."
-msgstr ""
+msgstr "硬件加速可在那里设置。"
 
 msgid "Hardware acceleration, power saving, zoom range and the virtual camera's size."
 msgstr "硬件加速、省电、缩放范围及虚拟相机尺寸。"
@@ -2257,16 +2321,16 @@ msgid "Head"
 msgstr "头部"
 
 msgid "Headset"
-msgstr ""
+msgstr "耳机"
 
 msgid "Headset failed to start"
-msgstr ""
+msgstr "耳机启动失败"
 
 msgid "Heavy"
 msgstr "完整"
 
 msgid "Heavy effects work less often while frames run late or the computer is saving power. They return to full quality once there is room."
-msgstr ""
+msgstr "帧处理延迟或电脑正在省电时，高负载效果会减少运行频率。有余量后会恢复完整质量。"
 
 msgid "Height"
 msgstr "高度"
@@ -2306,10 +2370,10 @@ msgid "Higher ISO makes the picture brighter but grainier."
 msgstr "提高 ISO 会让画面更亮，但噪点更多。"
 
 msgid "Higher catches smaller movements and more false alarms."
-msgstr ""
+msgstr "灵敏度越高，能捕捉到的细微动作越多，误报也越多。"
 
 msgid "Higher contrast"
-msgstr ""
+msgstr "更高对比度"
 
 msgid "Higher gain makes the picture brighter but grainier."
 msgstr "提高增益会让画面更亮，但噪点更多。"
@@ -2330,7 +2394,7 @@ msgid "Histogram"
 msgstr "直方图"
 
 msgid "Hold"
-msgstr ""
+msgstr "保持"
 
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "按住 Shift 键可微调。双击重置。"
@@ -2354,7 +2418,7 @@ msgid "How bright something has to be to get stripes."
 msgstr "触发斑马纹的亮度阈值。"
 
 msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr ""
+msgstr "相机对焦的距离，以手机显示的数值表示：∞ 为远，数值越大越近。"
 
 msgid "How far away the camera focuses."
 msgstr "相机的对焦距离。"
@@ -2366,31 +2430,31 @@ msgid "How far the Zoom slider goes"
 msgstr "“缩放”滑块的可调节范围"
 
 msgid "How far the left edge of the stream is from the left edge of the picture, in pixels."
-msgstr ""
+msgstr "串流左边缘与画面左边缘的距离，单位为像素。"
 
 msgid "How far the top edge of the stream is from the top of the picture, in pixels."
-msgstr ""
+msgstr "串流上边缘与画面顶部的距离，单位为像素。"
 
 msgid "How fast the text scrolls on the phone."
 msgstr "手机上文字滚动的速度。"
 
 msgid "How long a transition takes."
-msgstr ""
+msgstr "过渡效果持续的时长。"
 
 msgid "How long the light trails last."
 msgstr "光轨保留的时长。"
 
 msgid "How long to rest on something before its tooltip shows."
-msgstr ""
+msgstr "在某个控件上停留多久后显示其提示。"
 
 msgid "How long to wait after a burst before it can go off again."
-msgstr ""
+msgstr "连拍结束后，需要等待多久才能再次触发。"
 
 msgid "How long to wait after the last app stops using the camera"
 msgstr "最后一个应用停止使用相机后的等待时长"
 
 msgid "How long to wait before the next frame goes into the trails."
-msgstr ""
+msgstr "下一帧进入拖尾前需要等待多久。"
 
 msgid "How many"
 msgstr "拍摄张数"
@@ -2402,13 +2466,16 @@ msgid "How many frames pass between one end of the picture and the other."
 msgstr "画面从一端过渡到另一端所跨越的帧数。"
 
 msgid "How many frames to look at before stacking the sharpest ones."
-msgstr ""
+msgstr "叠加最清晰的帧前，要先看多少帧。"
 
 msgid "How many photos to take before the run ends."
-msgstr ""
+msgstr "本次运行结束前要拍多少张照片。"
 
 msgid "How many pictures a second the browser sends."
 msgstr "浏览器每秒发送的画面数量。"
+
+msgid "How many pictures a second the phone sends."
+msgstr ""
 
 msgid "How many stops each press moves"
 msgstr "每次按键移动的档数"
@@ -2420,19 +2487,19 @@ msgid "How much each press changes it"
 msgstr "每次按键的更改幅度"
 
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
-msgstr ""
+msgstr "串流底部被裁掉的部分，占其高度的百分比。"
 
 msgid "How much of the stream is cut off at its left side, in percent of its width."
-msgstr ""
+msgstr "串流左侧被裁掉的部分，占其宽度的百分比。"
 
 msgid "How much of the stream is cut off at its right side, in percent of its width."
-msgstr ""
+msgstr "串流右侧被裁掉的部分，占其宽度的百分比。"
 
 msgid "How much of the stream is cut off at its top, in percent of its height."
-msgstr ""
+msgstr "串流顶部被裁掉的部分，占其高度的百分比。"
 
 msgid "How much room there is between and inside controls"
-msgstr ""
+msgstr "控件之间及控件内部的间距"
 
 msgid "How much you can move before the framing follows you, from a fidget to walking around."
 msgstr "触发构图跟随所需的移动幅度：做小动作、在椅子上挪身、探身、迈步或四处溜达。"
@@ -2447,10 +2514,10 @@ msgid "How round the corners are."
 msgstr "圆角的弧度。"
 
 msgid "How round the corners of cards and controls are"
-msgstr ""
+msgstr "卡片和控件的圆角程度"
 
 msgid "How sharp the picture is now and the best so far. Turn the focuser to the highest number."
-msgstr ""
+msgstr "画面当前的清晰度，以及目前为止的最佳清晰度。将对焦旋钮转到最大数值。"
 
 msgid "How soft the edge around you is."
 msgstr "人像边缘的柔和程度。"
@@ -2459,7 +2526,7 @@ msgid "How strongly the LUT is applied."
 msgstr "LUT 效果的应用强度。"
 
 msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
-msgstr ""
+msgstr "画面如何从一种布局切换到另一种。滑行会将画面块移到新位置，其他方式则混合两张画面。"
 
 msgid "How the request is sent"
 msgstr "请求的发送方式"
@@ -2484,7 +2551,7 @@ msgstr "ISO"
 
 #, python-brace-format
 msgid "ISO {iso}"
-msgstr ""
+msgstr "ISO {iso}"
 
 msgid "Image"
 msgstr "图像"
@@ -2507,11 +2574,11 @@ msgid "In sync"
 msgstr "已同步"
 
 msgid "In the picture"
-msgstr ""
+msgstr "在画面中"
 
 #, python-brace-format
 msgid "In the stack: {frames}, refused: {refused}, time: {time}"
-msgstr ""
+msgstr "叠加中的帧：{frames}，已舍弃：{refused}，用时：{time}"
 
 msgid "In use"
 msgstr "正在使用"
@@ -2530,7 +2597,7 @@ msgid "Increase by"
 msgstr "增加"
 
 msgid "Infinity"
-msgstr ""
+msgstr "无穷远"
 
 msgid "Info about your setup to include in a bug report"
 msgstr "可包含在问题报告中的配置信息"
@@ -2596,13 +2663,13 @@ msgid "Installing…"
 msgstr "正在安装…"
 
 msgid "Instant"
-msgstr ""
+msgstr "即时"
 
 msgid "Invisibility cloak"
 msgstr "隐身斗篷"
 
 msgid "Iris"
-msgstr ""
+msgstr "光圈"
 
 #, python-brace-format
 msgid "Is this {name} again?"
@@ -2611,16 +2678,16 @@ msgstr "这还是 {name} 吗？"
 #, python-brace-format
 msgid "It needs a plugin called {plugins}, which this version of Telescope doesn't have."
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
-msgstr[0] ""
+msgstr[0] "需要名为 {plugins} 的插件，但此版本的 Telescope 没有。"
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
 msgid_plural "It needs {plugins}, which are switched off."
-msgstr[0] ""
+msgstr[0] "需要 {plugins}，但插件已关闭。"
 
 msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
 msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
-msgstr[0] ""
+msgstr[0] "插件出错了，在 Telescope 重启前会一直关闭。其他部分照常运行。"
 
 msgid "It stays in your sources and shows in the picker again."
 msgstr ""
@@ -2629,7 +2696,7 @@ msgid "It stays in your sources but leaves the picker."
 msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr ""
+msgstr "它使用“背景”或“色度键”抠出的人像。对于当前查看的串流，若没有其他功能在使用，它会把“背景”切换为“虚化”。其他串流只有在开启“背景”或“色度键”时，才会有透明背景。"
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "其设置已保存，以便在重新开启时使用。"
@@ -2659,7 +2726,7 @@ msgid "Keep the phone's flash on as a light."
 msgstr "使手机闪光灯常亮以充当补光灯。"
 
 msgid "Keep the picture as it is when the phone is turned."
-msgstr ""
+msgstr "手机转动时保持画面不变。"
 
 msgid "Keep the shortcut working when another app is in front"
 msgstr "在其他应用处于前台时仍保持快捷键有效"
@@ -2683,7 +2750,7 @@ msgid "Keyboard shortcuts"
 msgstr "快捷键"
 
 msgid "L"
-msgstr ""
+msgstr "L"
 
 msgid "LUT"
 msgstr "LUT"
@@ -2722,22 +2789,22 @@ msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr "忽略小于此值的细节，以保持皮肤和墙面平滑。"
 
 msgid "Leave the layout"
-msgstr ""
+msgstr "保持当前布局"
 
 msgid "Left"
-msgstr ""
+msgstr "左"
 
 msgid "Left rail"
 msgstr "左栏"
 
 msgid "Left tilt"
-msgstr ""
+msgstr "左倾"
 
 msgid "Legacy"
 msgstr "传统"
 
 msgid "Length"
-msgstr ""
+msgstr "长度"
 
 msgid "Lens"
 msgstr "镜头"
@@ -2751,14 +2818,20 @@ msgstr "镜头取景框"
 msgid "Lens switch"
 msgstr "切换镜头"
 
+msgid "LensLink Camera"
+msgstr "LensLink Camera"
+
+msgid "LensLink Camera is removed from the device picker."
+msgstr "设备列表中已移除 LensLink Camera。"
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "更小的范围可提供更精细的调节步进。更大的范围有助于音量较小的手机。"
 
 msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr ""
+msgstr "连接较慢时，允许“动态”降低码率和帧率。仅在码率设为“动态”时生效。"
 
 msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
-msgstr ""
+msgstr "帧处理延迟时，如果虚拟相机无法使用所选的全部尺寸，允许 Telescope 请求手机发送较小的画面。"
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "允许 AI 应用读取和修改 Telescope 的设置。"
@@ -2767,7 +2840,7 @@ msgid "Let an AI app such as Claude Desktop read and change Telescope's settings
 msgstr "允许 Claude Desktop 等 AI 应用读取和更改 Telescope 的设置，通过不开放任何网络端口的命令运行。"
 
 msgid "Let effects that can run on either the graphics card or the processor use the processor while the card is busy, for example during a game."
-msgstr ""
+msgstr "显卡忙碌时（例如玩游戏时），允许既可在显卡也可在处理器上运行的效果改用处理器。"
 
 msgid "Let the camera decide."
 msgstr "由相机自行决定。"
@@ -2791,6 +2864,12 @@ msgid "Let the webcam pick or set it yourself."
 msgstr "由网络摄像头自动选择或手动设置。"
 
 msgid "Let this stream be moved and changed again."
+msgstr "允许再次移动和修改此串流。"
+
+msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
+msgstr ""
+
+msgid "Lets Telescope use the USB cable without adb"
 msgstr ""
 
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
@@ -2836,16 +2915,16 @@ msgid "Light painting"
 msgstr "光绘"
 
 msgid "Lighter"
-msgstr ""
+msgstr "更亮"
 
 msgid "Lighter effects"
-msgstr ""
+msgstr "轻量效果"
 
 msgid "Lighter effects when saving power"
-msgstr ""
+msgstr "节电时使用轻量效果"
 
 msgid "Like the camera"
-msgstr ""
+msgstr "与相机一致"
 
 msgid "Limited"
 msgstr "受限"
@@ -2881,16 +2960,21 @@ msgid "Listed the {plugin} settings"
 msgstr "已列出 {plugin} 设置"
 
 msgid "Lists the changes Telescope makes for a smoother stream, with a button to undo each one."
-msgstr ""
+msgstr "列出 Telescope 为让串流更流畅所做的改动，每项都可以单独撤销。"
 
 msgid "Live"
 msgstr "实时"
+
+#. Stargazer's mode that keeps adding every frame into the picture, not "on air"
+msgctxt "Stargazer mode"
+msgid "Live"
+msgstr ""
 
 msgid "Live numbers about the running stream."
 msgstr "当前串流的实时数值。"
 
 msgid "Live stack"
-msgstr ""
+msgstr "实时叠加"
 
 msgid "Load"
 msgstr "加载"
@@ -2926,13 +3010,13 @@ msgid "Loading..."
 msgstr "正在加载..."
 
 msgid "Lock"
-msgstr ""
+msgstr "锁定"
 
 msgid "Locked"
-msgstr ""
+msgstr "已锁定"
 
 msgid "Locked. Unlock it in the Streams list to change it."
-msgstr ""
+msgstr "已锁定。要修改，请先在串流列表中解锁。"
 
 msgid "Log"
 msgstr "日志"
@@ -2978,28 +3062,28 @@ msgid "Low light"
 msgstr "暗光"
 
 msgid "Lower bitrate"
-msgstr ""
+msgstr "降低码率"
 
 msgid "Lower by"
 msgstr "降低"
 
 msgid "Lower frame rate"
-msgstr ""
+msgstr "降低帧率"
 
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "数值越小，光圈越大，进光越多。"
 
 msgid "Lucky"
-msgstr ""
+msgstr "幸运"
 
 msgid "Lucky imaging"
-msgstr ""
+msgstr "幸运成像"
 
 msgid "Lucky imaging looks at hundreds of frames, which photos are too slow to give. Pick Live or Trails to use photos."
-msgstr ""
+msgstr "幸运成像会分析数百帧画面，照片速度太慢，无法做到。若要使用照片，请选“实时”或“拖尾”。"
 
 msgid "Lucky imaging needs the video"
-msgstr ""
+msgstr "幸运成像需要视频"
 
 msgid "MCP"
 msgstr "MCP"
@@ -3019,7 +3103,7 @@ msgid "Make a new code. The old code stops working."
 msgstr "生成新二维码。旧二维码将失效。"
 
 msgid "Make a new link. The old link stops working and headsets on it are disconnected."
-msgstr ""
+msgstr "生成新链接。旧链接将停止工作，使用旧链接的耳机会断开连接。"
 
 msgid "Make a new link. The old link stops working."
 msgstr "生成新链接。旧链接将失效。"
@@ -3040,7 +3124,7 @@ msgid "Make edges look crisper."
 msgstr "让边缘看起来更锐利。"
 
 msgid "Make every text in the app smaller or larger"
-msgstr ""
+msgstr "让应用中的所有文字变大或变小"
 
 msgid "Make one 3D picture from two phones."
 msgstr "使用两台手机合成单个 3D 画面。"
@@ -3070,7 +3154,7 @@ msgid "Make the writing stand out"
 msgstr "让字迹更醒目"
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr ""
+msgstr "让手机在关闭 Telescope 前始终以固定码率发送，代替动态码率。"
 
 msgid "Manual"
 msgstr "手动"
@@ -3143,22 +3227,22 @@ msgstr "内存"
 #, python-brace-format
 msgid "Memory limits this run to the sharpest {n} frame"
 msgid_plural "Memory limits this run to the sharpest {n} frames"
-msgstr[0] ""
+msgstr[0] "内存限制本次运行只能使用最清晰的 {n} 帧"
 
 msgid "Merge bracket"
-msgstr ""
+msgstr "合并包围"
 
 msgid "Merged"
-msgstr ""
+msgstr "合并"
 
 msgid "Merged brightness"
-msgstr ""
+msgstr "合并后的亮度"
 
 msgid "Merging the bracket…"
-msgstr ""
+msgstr "正在合并包围…"
 
 msgid "Merging works on focus and exposure brackets saved as JPEG."
-msgstr ""
+msgstr "合并仅适用于以 JPEG 保存的包围对焦和包围曝光。"
 
 msgid "Meter the phone's exposure on your face."
 msgstr "以人脸为基准对手机测光。"
@@ -3170,7 +3254,7 @@ msgid "Microphone"
 msgstr "麦克风"
 
 msgid "Middle"
-msgstr ""
+msgstr "中间"
 
 msgid "Middle grey"
 msgstr "中灰"
@@ -3183,6 +3267,12 @@ msgstr "为翻转相机的应用镜像画面"
 
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "没有找到你的语言，或发现文本表述有误？"
+
+msgid "Moblin Mobcam"
+msgstr ""
+
+msgid "Moblin Mobcam is removed from the device picker."
+msgstr ""
 
 msgid "Mode"
 msgstr "模式"
@@ -3210,7 +3300,7 @@ msgid "More"
 msgstr "更多"
 
 msgid "Motion"
-msgstr ""
+msgstr "运动"
 
 msgid "Mounted as a drive"
 msgstr "已挂载为驱动器"
@@ -3284,7 +3374,7 @@ msgstr "需要帮助？"
 #, python-brace-format
 msgid "Needs a plugin called {plugins}, which this version of Telescope doesn't have."
 msgid_plural "Needs plugins called {plugins}, which this version of Telescope doesn't have."
-msgstr[0] ""
+msgstr[0] "需要名为 {plugins} 的插件，但此版本的 Telescope 没有。"
 
 msgid "Needs attention"
 msgstr "需要注意"
@@ -3292,12 +3382,18 @@ msgstr "需要注意"
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
 msgid_plural "Needs {plugins}, which are switched off. Switch them on too."
-msgstr[0] ""
+msgstr[0] "需要 {plugins}，但插件已关闭。请一并开启。"
 
 msgid "Nerd"
 msgstr "极客"
 
 msgid "Network presence unavailable"
+msgstr "网络在线检测不可用"
+
+msgid "Network stream"
+msgstr ""
+
+msgid "Network stream is removed from the device picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -3326,7 +3422,7 @@ msgid "Night"
 msgstr "夜景"
 
 msgid "Night mode sets its own exposure"
-msgstr ""
+msgstr "夜间模式会自行设置曝光"
 
 msgid "Nightly"
 msgstr "Nightly"
@@ -3374,13 +3470,13 @@ msgid "No key set in the desktop's shortcut settings"
 msgstr "未在桌面环境的快捷键设置中设置按键"
 
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
-msgstr ""
+msgstr "此镜头无法手动设置曝光。保持会锁定当前曝光。"
 
 msgid "No manual focus on this lens. Hold freezes the current focus."
-msgstr ""
+msgstr "此镜头无法手动对焦。保持会锁定当前对焦。"
 
 msgid "No manual white balance on this lens. Hold freezes the current white balance."
-msgstr ""
+msgstr "此镜头无法手动设置白平衡。保持会锁定当前白平衡。"
 
 msgid "No mic"
 msgstr "无麦克风"
@@ -3393,11 +3489,14 @@ msgstr "无麦克风"
 msgid "No microphone: {problem}"
 msgstr "无麦克风：{problem}"
 
+msgid "No phone"
+msgstr ""
+
 msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
 msgstr "未通过 USB 找到手机。请连接手机，并在手机弹出提示时允许 USB 调试。"
 
 msgid "No photo was taken while part of the picture is hidden."
-msgstr ""
+msgstr "画面有部分被隐藏时不会拍照。"
 
 msgid "No picture"
 msgstr "无图片"
@@ -3428,7 +3527,7 @@ msgid "No stream"
 msgstr "未串流"
 
 msgid "No wait"
-msgstr ""
+msgstr "无需等待"
 
 msgid "Noise reduction"
 msgstr "降噪"
@@ -3442,8 +3541,11 @@ msgstr "无"
 msgid "Normal"
 msgstr "普通"
 
-msgid "Not armed"
+msgid "Not allowed yet"
 msgstr ""
+
+msgid "Not armed"
+msgstr "未布防"
 
 msgid "Not available in a dev profile."
 msgstr "在开发配置下不可用。"
@@ -3467,7 +3569,7 @@ msgid "Not going out"
 msgstr "未输出"
 
 msgid "Not in the picture"
-msgstr ""
+msgstr "不在画面中"
 
 msgid "Not in this version of Telescope"
 msgstr "当前版本的 Telescope 不支持"
@@ -3490,6 +3592,9 @@ msgstr "未加载 - 点击“加载”"
 msgid "Not needed"
 msgstr "无需此步"
 
+msgid "Not on macOS yet"
+msgstr ""
+
 msgid "Not on the phone yet"
 msgstr "尚未显示在手机上"
 
@@ -3507,6 +3612,12 @@ msgstr "未保存"
 
 msgid "Not sending anything"
 msgstr "未发送任何内容"
+
+msgid "Not set up"
+msgstr ""
+
+msgid "Not set up: Telescope uses adb over the cable"
+msgstr ""
 
 msgid "Not streaming"
 msgstr "未串流"
@@ -3533,7 +3644,7 @@ msgid "Nothing has reached this computer yet. Check that the device is on the sa
 msgstr "尚未接收到任何数据。请检查设备是否与配对码中的地址处于同一网络，并确认防火墙已放行端口 {port}。"
 
 msgid "Nothing has set it off yet"
-msgstr ""
+msgstr "尚未触发过"
 
 msgid "Nothing in it"
 msgstr "内容为空"
@@ -3571,10 +3682,10 @@ msgstr "当前"
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
-msgstr ""
+msgstr "当前 {now}，最佳 {best}"
 
 msgid "Number of photos each time it goes off."
-msgstr ""
+msgstr "每次触发时拍摄的照片数量。"
 
 msgid "Number of photos from the nearest focus to the farthest, for focus stacking."
 msgstr "从最近对焦点到最远对焦点的拍摄张数，用于景深合成。"
@@ -3583,7 +3694,7 @@ msgid "Number of photos in the burst."
 msgstr "连拍的照片张数。"
 
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
-msgstr ""
+msgstr "包围曝光中的照片数量，均匀分布在视频曝光值周围。"
 
 msgid "OK"
 msgstr "确定"
@@ -3607,11 +3718,11 @@ msgstr "因插件开启后文件发生更改而关闭。如果你信任新版本
 
 #, python-brace-format
 msgid "Off since the {size} GB photo limit is reached"
-msgstr ""
+msgstr "已达到 {size} GB 照片上限，已关闭"
 
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
-msgstr ""
+msgstr "驱动器剩余空间不足 {size} GB，已关闭"
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "因显卡故障已关闭，直到你重启 Telescope"
@@ -3671,10 +3782,10 @@ msgid "One picture"
 msgstr "合成画面"
 
 msgid "One picture layout"
-msgstr ""
+msgstr "单画面布局"
 
 msgid "One-push automatic"
-msgstr ""
+msgstr "一键自动"
 
 #, python-brace-format
 msgid "One-time download required (about {mb} MB)."
@@ -3691,7 +3802,7 @@ msgid "Only needed when the status isn't Ready."
 msgstr "仅在状态不是“就绪”时需要。"
 
 msgid "Only used in Auto exposure."
-msgstr ""
+msgstr "仅在自动曝光时使用。"
 
 msgid "Only used with Auto scrolling."
 msgstr "仅在自动滚动时生效。"
@@ -3707,6 +3818,9 @@ msgstr "仅在单个相机串流时可用。"
 
 msgid "Open"
 msgstr "打开"
+
+msgid "Open LensLink on the iPhone."
+msgstr ""
 
 msgid "Open Telescope on it."
 msgstr "请在上面打开 Telescope。"
@@ -3737,7 +3851,7 @@ msgid "Open Telescope when you sign in."
 msgstr "登录系统时打开 Telescope。"
 
 msgid "Open Video settings"
-msgstr ""
+msgstr "打开视频设置"
 
 msgid "Open download page"
 msgstr "打开下载页面"
@@ -3770,7 +3884,7 @@ msgid "Open the editor for the layout."
 msgstr "打开布局编辑器。"
 
 msgid "Open the folder the stacks are saved in."
-msgstr ""
+msgstr "打开叠加结果的保存文件夹。"
 
 msgid "Open the folder with the last photos taken."
 msgstr "打开最近拍照保存的文件夹。"
@@ -3782,10 +3896,10 @@ msgid "Open the link in a browser on any device on the same network and tap the 
 msgstr "在同一网络下的任意设备上通过浏览器打开此链接，并点击页面使其全屏。Telescope 重启后链接保持不变。"
 
 msgid "Open the link in the headset's browser on the same Wi-Fi and accept the certificate warning once, then press Enter VR."
-msgstr ""
+msgstr "在同一 Wi-Fi 下的耳机浏览器中打开链接，接受一次证书警告，然后点按 Enter VR。"
 
 msgid "Open the list to see what Telescope has adjusted for a smoother stream and to undo any of it."
-msgstr ""
+msgstr "打开列表，查看 Telescope 为让串流更流畅所做的调整，并可撤销其中任意一项。"
 
 msgid "Open the preview in a separate window."
 msgstr "在独立窗口中打开预览。"
@@ -3879,7 +3993,7 @@ msgid "Pause"
 msgstr "暂停"
 
 msgid "Pause between triggers"
-msgstr ""
+msgstr "触发间隔"
 
 msgid "Paused for a few minutes because the graphics card was too slow"
 msgstr "因显卡运行过慢已暂停数分钟"
@@ -3888,10 +4002,10 @@ msgid "Paused for privacy"
 msgstr "因隐私保护已暂停"
 
 msgid "Paused while part of the picture is hidden"
-msgstr ""
+msgstr "画面有部分被隐藏时暂停"
 
 msgid "Paused while the picture is hidden"
-msgstr ""
+msgstr "画面被隐藏时暂停"
 
 msgid "Peaking colour"
 msgstr "峰值颜色"
@@ -3903,13 +4017,13 @@ msgid "People"
 msgstr "人物"
 
 msgid "People can't be picked while the preview shows a combined picture or another camera. Switch 3D or One picture off, or show a single camera."
-msgstr ""
+msgstr "预览显示合并画面或其他相机时无法选择人物。请关闭 3D 或“单画面布局”，或只显示一个相机。"
 
 msgid "People tracking"
-msgstr ""
+msgstr "人物追踪"
 
 msgid "Person mask"
-msgstr ""
+msgstr "人物遮罩"
 
 msgid "Phone"
 msgstr "手机"
@@ -3921,7 +4035,7 @@ msgid "Phone app"
 msgstr "手机应用"
 
 msgid "Phone app is out of date"
-msgstr ""
+msgstr "手机应用版本过旧"
 
 msgid "Phone app needs an update"
 msgstr "手机应用需要更新"
@@ -3971,7 +4085,7 @@ msgid "Phones and cameras on this network that you can add in one press."
 msgstr ""
 
 msgid "Phones will be checked over HTTPS instead."
-msgstr ""
+msgstr "将改用 HTTPS 检查手机。"
 
 msgid "Photo mode"
 msgstr "拍照模式"
@@ -3990,16 +4104,16 @@ msgid "Photos"
 msgstr "照片"
 
 msgid "Photos per trigger"
-msgstr ""
+msgstr "每次触发拍摄的照片数"
 
 msgid "Photos to take"
-msgstr ""
+msgstr "要拍摄的照片数"
 
 msgid "Phototrap"
-msgstr ""
+msgstr "动体抓拍"
 
 msgid "Phototrap is armed on another phone. Switch to that one to draw zones."
-msgstr ""
+msgstr "动体抓拍已在另一部手机上布防。请切换到那部手机来划定区域。"
 
 msgid "Pick"
 msgstr "选择"
@@ -4012,6 +4126,9 @@ msgstr "选择控件及其对应按键"
 
 msgid "Pick a control."
 msgstr "请选择一个控件。"
+
+msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
+msgstr ""
 
 msgid "Pick a phone to pair over USB."
 msgstr "选择要通过 USB 配对的手机。"
@@ -4032,16 +4149,19 @@ msgid "Pick from the preview"
 msgstr "从预览中吸取"
 
 msgid "Pick someone"
-msgstr ""
+msgstr "选择某人"
 
 msgid "Pick someone else"
-msgstr ""
+msgstr "改选其他人"
 
 msgid "Pick the colour that goes behind you."
 msgstr "选择放在你身后的背景颜色。"
 
 msgid "Pick the picture that goes behind you."
 msgstr "选择放在你身后的背景图片。"
+
+msgid "Pick which of the phone's cameras to stream."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "连接多部手机时，选择哪部手机安装应用"
@@ -4056,7 +4176,7 @@ msgid "Picture"
 msgstr "图片"
 
 msgid "Picture frozen"
-msgstr ""
+msgstr "画面已冻结"
 
 msgid "Picture layout"
 msgstr "画面布局"
@@ -4071,7 +4191,7 @@ msgid "Pill"
 msgstr "胶囊"
 
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
-msgstr ""
+msgstr "固定此串流，解锁前不能移动或修改。"
 
 msgid "Pin to the bottom bar"
 msgstr "固定到底栏"
@@ -4083,13 +4203,25 @@ msgid "Pivot"
 msgstr "轴心"
 
 msgid "Pixelate"
-msgstr ""
+msgstr "像素化"
 
 msgid "Place"
-msgstr ""
+msgstr "位置"
 
 msgid "Play"
 msgstr "播放"
+
+msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
+
+msgid "Plug in the iPhone with a USB cable. Unlock it and tap Trust."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devices app is installed."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
+msgstr ""
 
 msgid "Plug it in again to add it"
 msgstr ""
@@ -4101,11 +4233,11 @@ msgid "Plugged in"
 msgstr ""
 
 msgid "Plugging it in will help."
-msgstr ""
+msgstr "接通电源会有帮助。"
 
 #, python-brace-format
 msgid "Plugin “{name}”: {title}"
-msgstr ""
+msgstr "插件“{name}”：{title}"
 
 msgid "Plugins"
 msgstr "插件"
@@ -4139,7 +4271,7 @@ msgid "Power-saving effects"
 msgstr "节能特效"
 
 msgid "Power-saving effects is on"
-msgstr ""
+msgstr "省电效果已开启"
 
 msgid "Preset"
 msgstr "预设"
@@ -4218,7 +4350,7 @@ msgid "Pull the cutout's border in towards you."
 msgstr "向内收缩抠图边缘。"
 
 msgid "Push"
-msgstr ""
+msgstr "推移"
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "在抠除幕布的区域填充纯色或图片。"
@@ -4227,7 +4359,7 @@ msgid "Put the streams you run side by side or inside each other on one virtual 
 msgstr "将运行的串流并排或以画中画形式呈现在一个虚拟相机中。"
 
 msgid "Put this stream in the picture."
-msgstr ""
+msgstr "将此串流放入画面。"
 
 msgid "QR code copied"
 msgstr "已复制二维码"
@@ -4347,7 +4479,7 @@ msgid "Reconnecting"
 msgstr "正在重新连接"
 
 msgid "Recording the trails"
-msgstr ""
+msgstr "正在记录拖尾"
 
 msgid "Red"
 msgstr "红色"
@@ -4365,7 +4497,7 @@ msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "使用镜头内的光学防抖减少画面抖动。"
 
 msgid "Reduced"
-msgstr ""
+msgstr "降低"
 
 #, python-brace-format
 msgid "Refused (read only): {what}"
@@ -4415,6 +4547,9 @@ msgstr "是否移除“{name}”？这会删除其在这台电脑上的设置。
 msgid "Remove LUT"
 msgstr "移除 LUT"
 
+msgid "Remove all"
+msgstr ""
+
 msgid "Remove all clones, or all light trails in Light painting."
 msgstr "清除所有分身，或清除光绘中的所有光轨。"
 
@@ -4425,7 +4560,7 @@ msgid "Remove download"
 msgstr "移除下载内容"
 
 msgid "Remove every zone. With none, the whole picture is watched."
-msgstr ""
+msgstr "移除所有区域。没有任何区域时，将监视整个画面。"
 
 msgid "Remove source"
 msgstr ""
@@ -4435,6 +4570,9 @@ msgstr "是否要移除下载内容？"
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "消除边缘和肤色上反射的幕布颜色。"
+
+msgid "Remove the virtual cameras and the USB link together"
+msgstr ""
 
 msgid "Remove typing, fan noise and room hiss."
 msgstr "消除打字声、风扇声和环境底噪。"
@@ -4461,6 +4599,13 @@ msgstr "已移除"
 #, python-brace-format
 msgid "Removed {paths}"
 msgstr "已移除 {paths}"
+
+#, python-brace-format
+msgid "Removed {path}"
+msgstr ""
+
+msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
+msgstr ""
 
 msgid "Removing…"
 msgstr "正在移除…"
@@ -4524,7 +4669,7 @@ msgid "Reset all settings?"
 msgstr "要重置所有设置吗？"
 
 msgid "Reset crop"
-msgstr ""
+msgstr "重置裁剪"
 
 msgid "Reset grade"
 msgstr "重置调色"
@@ -4536,7 +4681,7 @@ msgid "Reset order"
 msgstr "重置顺序"
 
 msgid "Reset settings"
-msgstr ""
+msgstr "重置设置"
 
 msgid "Reset to default"
 msgstr "恢复默认值"
@@ -4572,10 +4717,10 @@ msgid "Restart Telescope to switch to the new language."
 msgstr "重启 Telescope 以切换到新语言。"
 
 msgid "Restart Telescope to use the graphics choices you made."
-msgstr ""
+msgstr "重启 Telescope 以应用你所选的图形设置。"
 
 msgid "Restart Telescope with the graphics choices you made."
-msgstr ""
+msgstr "以你所选的图形设置重新启动 Telescope。"
 
 msgid "Restart now"
 msgstr "立即重启"
@@ -4616,7 +4761,7 @@ msgid "Right rail"
 msgstr "右栏"
 
 msgid "Right tilt"
-msgstr ""
+msgstr "右倾"
 
 msgid "Right-click the tray icon to quit."
 msgstr "右键点击系统托盘图标以退出。"
@@ -4635,7 +4780,7 @@ msgid "Rough sync"
 msgstr "粗略同步"
 
 msgid "Round"
-msgstr ""
+msgstr "圆角"
 
 msgid "Round trip, jitter and clock offset"
 msgstr "往返时间、抖动与时钟偏移"
@@ -4644,13 +4789,13 @@ msgid "Roundness"
 msgstr "圆度"
 
 msgid "Run"
-msgstr ""
+msgstr "运行"
 
 msgid "Runs effects at full quality until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "即使帧处理延迟，效果也会以完整质量运行，直到关闭 Telescope。"
 
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
-msgstr ""
+msgstr "即使显卡繁忙，效果也会在显卡上运行，直到关闭 Telescope。"
 
 msgid "Same as the system"
 msgstr "跟随系统"
@@ -4683,10 +4828,10 @@ msgid "Save layout"
 msgstr "保存布局"
 
 msgid "Save only the merged picture and delete the photos."
-msgstr ""
+msgstr "仅保存合并后的画面，并删除原照片。"
 
 msgid "Save only the photos of the bracket."
-msgstr ""
+msgstr "仅保存包围中的照片。"
 
 msgid "Save photos in"
 msgstr "将照片保存至"
@@ -4698,18 +4843,18 @@ msgid "Save the grade and LUT as a .cube file to use in other apps."
 msgstr "将调色参数与 LUT 保存为 .cube 文件，以便在其他应用中使用。"
 
 msgid "Save the photos and one picture merged from them."
-msgstr ""
+msgstr "保存这些照片，以及由它们合并而成的一张画面。"
 
 msgid "Save this layout under a new name."
 msgstr "将此布局以新名称保存。"
 
 msgid "Saved"
-msgstr ""
+msgstr "已保存"
 
 #, python-brace-format
 msgid "Saved a stack of {n} frame"
 msgid_plural "Saved a stack of {n} frames"
-msgstr[0] ""
+msgstr[0] "已保存 {n} 帧的叠加结果"
 
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr "为这部手机保存的相机、输出、变换、构图和背景设置。"
@@ -4719,18 +4864,18 @@ msgstr "已保存的讲稿"
 
 #, python-brace-format
 msgid "Saved the merged picture {name}"
-msgstr ""
+msgstr "已保存合并画面 {name}"
 
 #, python-brace-format
 msgid "Saved the merged picture {name} from {used} of {frames} photos"
-msgstr ""
+msgstr "已保存合并画面 {name}，使用了 {frames} 张照片中的 {used} 张"
 
 #, python-brace-format
 msgid "Saved the merged picture {name}. Some photos couldn't be deleted."
-msgstr ""
+msgstr "已保存合并画面 {name}。部分照片无法删除。"
 
 msgid "Saved the trails"
-msgstr ""
+msgstr "已保存拖尾"
 
 #, python-brace-format
 msgid "Saved {file}."
@@ -4747,7 +4892,7 @@ msgstr[0] "已保存 {name} 和另外 {n} 张"
 
 #, python-brace-format
 msgid "Saved {name} from {used} of {frames} photos. The photos are still saved."
-msgstr ""
+msgstr "已保存 {name}，使用了 {frames} 张照片中的 {used} 张。照片仍会保留。"
 
 msgid "Scale"
 msgstr "缩放"
@@ -4762,7 +4907,7 @@ msgid "Scan the code to open the sign on another device"
 msgstr "扫描二维码在另一台设备上打开提示牌"
 
 msgid "Scan the code with a phone, or type the link into the headset's browser."
-msgstr ""
+msgstr "用手机扫描二维码，或在耳机浏览器中输入链接。"
 
 msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
 msgstr "使用手机相机应用扫描此二维码下载 Telescope.apk，然后打开文件安装。此二维码是下载链接，并非配对码。"
@@ -4868,13 +5013,13 @@ msgid "Sending…"
 msgstr "正在发送…"
 
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "即使帧处理延迟，也会一直发送所选尺寸，直到关闭 Telescope。"
 
 msgid "Sends the stack to the virtual camera in place of the live picture, refreshed about once a second."
-msgstr ""
+msgstr "将叠加结果发送到虚拟相机，代替实时画面，约每秒刷新一次。"
 
 msgid "Sensitivity"
-msgstr ""
+msgstr "灵敏度"
 
 msgid "Set Exposure to Manual to use this"
 msgstr "将“曝光”设为“手动”后方可使用"
@@ -4928,7 +5073,7 @@ msgid "Set settings"
 msgstr "已修改设置"
 
 msgid "Set the ISO for the photo."
-msgstr ""
+msgstr "设置照片的 ISO。"
 
 msgid "Set the background, blur, edges and picture choice back to default."
 msgstr "将背景、虚化、边缘和图片选择恢复为默认值。"
@@ -4937,13 +5082,13 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "将电池和温度提醒恢复为默认值。"
 
 msgid "Set the focus for the photos."
-msgstr ""
+msgstr "设置照片的对焦。"
 
 msgid "Set the frame rate, format, quality and bitrate back to default."
 msgstr "将帧率、格式、质量和码率恢复为默认值。"
 
 msgid "Set the frames, sharpest share, time between frames and photo settings back to default. The mode, where the frames come from and the camera switch aren't reset."
-msgstr ""
+msgstr "将帧数、最清晰帧的占比、帧间隔和照片设置恢复为默认值。模式、帧来源和相机切换不会重置。"
 
 msgid "Set the framing, speed, room and hand settings back to default."
 msgstr "将构图、速度、移动余量和手部设置恢复为默认值。"
@@ -4964,7 +5109,7 @@ msgid "Set the peaking colour, sensitivity, zebra level and scope size back to d
 msgstr "将峰值颜色、灵敏度、斑马线阈值和示波器大小恢复为默认值。"
 
 msgid "Set the photo settings back to default. Your zones aren't reset."
-msgstr ""
+msgstr "将照片设置恢复为默认值。你的区域不会重置。"
 
 msgid "Set the resolution, frame rate and format of the stream."
 msgstr "设置串流的分辨率、帧率和格式。"
@@ -4976,10 +5121,10 @@ msgid "Set the shortcut notice back to default. Your shortcuts aren't reset."
 msgstr "将快捷键提示恢复为默认值。你的快捷键不会重置。"
 
 msgid "Set the shutter speed for the photo."
-msgstr ""
+msgstr "设置照片的快门速度。"
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
-msgstr ""
+msgstr "设置照片的快门速度。除非你在下方设置了 ISO，否则 ISO 由相机决定。快门打开时，视频会暂停。"
 
 msgid "Set the size and frame rate back to default."
 msgstr "将尺寸和帧率恢复为默认值。"
@@ -4994,7 +5139,7 @@ msgid "Set the text size, scroll mode and speed back to default. Your scripts ar
 msgstr "将文字大小、滚动模式和速度恢复为默认值。你的台词内容不会重置。"
 
 msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
-msgstr ""
+msgstr "将主题、颜色、尺寸、动画、提示和语言恢复为默认值。"
 
 msgid "Set the update channel and automatic checking back to default."
 msgstr "将更新通道和自动检查恢复为默认值。"
@@ -5012,6 +5157,9 @@ msgstr "设为"
 msgid "Set to output on {camera} but no stream is running there."
 msgstr "已设为输出到 {camera}，但那里未运行任何串流。"
 
+msgid "Set up"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr "配置更多虚拟相机"
 
@@ -5026,6 +5174,9 @@ msgstr "配置虚拟相机及其尺寸、额外相机以及视频和麦克风限
 
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "一步步设置虚拟相机、手机应用并完成配对。"
+
+msgid "Set up: Telescope can use the cable without adb"
+msgstr ""
 
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "将允许 AI 应用执行的操作恢复为默认值。活动日志和撤消历史记录不会重置。"
@@ -5054,7 +5205,7 @@ msgstr "正在设置…"
 
 #, python-brace-format
 msgid "Setting {value}"
-msgstr ""
+msgstr "设置 {value}"
 
 msgid "Settings"
 msgstr "设置"
@@ -5072,7 +5223,7 @@ msgid "Severe"
 msgstr "重度"
 
 msgid "Shade"
-msgstr ""
+msgstr "阴影"
 
 msgid "Shadow"
 msgstr "阴影"
@@ -5087,30 +5238,30 @@ msgid "Shape the vignette from the frame's own shape to a circle."
 msgstr "将暗角形状从画幅本身的轮廓过渡为圆形。"
 
 msgid "Share a stream's picture with other programs on this computer, such as OBS."
-msgstr ""
+msgstr "在这台电脑上与其他程序（例如 OBS）共享串流画面。"
 
 msgid "Share of frames to stack"
-msgstr ""
+msgstr "参与叠加的帧比例"
 
 msgid "Share this stream"
-msgstr ""
+msgstr "共享此串流"
 
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
-msgstr ""
+msgstr "在这台电脑上与其他程序（例如 OBS）共享此串流的画面。"
 
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
-msgstr ""
+msgstr "此串流运行时，以 {name} 的名义共享"
 
 msgid "Sharing pictures isn't available on this system."
-msgstr ""
+msgstr "此系统不支持共享画面。"
 
 #, python-brace-format
 msgid "Sharing {size} as {name}"
-msgstr ""
+msgstr "正在以 {name} 共享 {size}"
 
 msgid "Sharp"
-msgstr ""
+msgstr "直角"
 
 msgid "Sharpen"
 msgstr "锐化"
@@ -5128,7 +5279,7 @@ msgid "Sharpening"
 msgstr "锐化"
 
 msgid "Sharpest"
-msgstr ""
+msgstr "最清晰"
 
 msgid "Sharpness"
 msgstr "锐度"
@@ -5163,7 +5314,7 @@ msgstr "快捷键"
 
 #, python-brace-format
 msgid "Shot {n} of {m}"
-msgstr ""
+msgstr "第 {n} 张，共 {m} 张"
 
 msgid "Shots"
 msgstr "拍摄方式"
@@ -5208,7 +5359,7 @@ msgid "Show in the picker"
 msgstr ""
 
 msgid "Show only the person, using this stream's Background or Chroma key"
-msgstr ""
+msgstr "仅显示人物，使用此串流的“背景”或“色度键”效果"
 
 msgid "Show or hide Telescope"
 msgstr "显示或隐藏 Telescope"
@@ -5226,7 +5377,7 @@ msgid "Show stripes on areas that are about to clip to white."
 msgstr "在即将过曝发白的区域显示斑马纹。"
 
 msgid "Show the next tooltip sooner"
-msgstr ""
+msgstr "更快显示下一条提示"
 
 msgid "Show the people around you that your camera or microphone is in use, on another device's screen or through a smart home light."
 msgstr "在另一台设备的屏幕上或通过智能家居灯光，提醒周围的人你的相机或麦克风正在使用中。"
@@ -5241,7 +5392,7 @@ msgid "Show the sliders that line the two pictures up by hand."
 msgstr "显示用于手动对齐两个画面的滑块。"
 
 msgid "Show the stack on the camera"
-msgstr ""
+msgstr "在相机上显示叠加结果"
 
 msgid "Show the ungraded picture left of the line on the preview. Apps always get the graded picture."
 msgstr "在预览分割线左侧显示未调色的原画面。输出给其他应用的始终是调色后的画面。"
@@ -5273,16 +5424,16 @@ msgid "Shown at {size}"
 msgstr "显示尺寸：{size}"
 
 msgid "Shuffle"
-msgstr ""
+msgstr "打乱"
 
 msgid "Shutter"
 msgstr "快门"
 
 msgid "Shutter and ISO"
-msgstr ""
+msgstr "快门和 ISO"
 
 msgid "Shutter speed"
-msgstr ""
+msgstr "快门速度"
 
 msgid "Side by side"
 msgstr "并排"
@@ -5315,7 +5466,7 @@ msgid "Skipped waiting for a keyframe"
 msgstr "等待关键帧而跳过"
 
 msgid "Slide"
-msgstr ""
+msgstr "滑动"
 
 msgid "Slide the two pictures apart or together to change how far forward the 3D reaches."
 msgstr "拉开或贴近两张画面，以调节 3D 景深的突出程度。"
@@ -5340,7 +5491,7 @@ msgid "Small"
 msgstr "小"
 
 msgid "Smaller stream size"
-msgstr ""
+msgstr "缩小串流尺寸"
 
 msgid "Smear"
 msgstr "拖影"
@@ -5350,7 +5501,7 @@ msgstr "流畅"
 
 #, python-brace-format
 msgid "Smooth at {n} fps"
-msgstr ""
+msgstr "流畅，{n} fps"
 
 msgid "Smooth out grain in the picture."
 msgstr "平滑画面中的噪点。"
@@ -5376,7 +5527,7 @@ msgstr "有别的功能正在控制缩放和平移。"
 
 #, python-brace-format
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
-msgstr ""
+msgstr "{phone} 上有其他程序抢先响应了 Telescope 的连接。请在那里关闭它，然后重试。"
 
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "出错了。“复制诊断信息”中有详细内容。"
@@ -5403,7 +5554,7 @@ msgid "Spout capture"
 msgstr "Spout 采集"
 
 msgid "Spout send"
-msgstr ""
+msgstr "Spout 发送"
 
 msgid "Spout sender"
 msgstr ""
@@ -5418,10 +5569,10 @@ msgid "Spread the tones apart around the pivot."
 msgstr "围绕中心点拉开明暗反差。"
 
 msgid "Springy"
-msgstr ""
+msgstr "弹簧"
 
 msgid "Springy and Bouncy overshoot a little and settle, Smooth glides without overshooting and Even goes at one speed."
-msgstr ""
+msgstr "弹簧和弹性会略微超过目标再稳定下来，平滑会平稳滑行而不超过，匀速则保持同一速度。"
 
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Square"
@@ -5437,58 +5588,58 @@ msgid "Stable is tested more and nightly gets fixes first"
 msgstr "稳定版经过更多测试，Nightly 则能更早获得问题修复"
 
 msgid "Stack"
-msgstr ""
+msgstr "叠加"
 
 msgid "Stack frames from a phone clipped to a telescope into a sharper moon or planet, a clearer faint sky or a star trail."
-msgstr ""
+msgstr "把夹在望远镜上的手机拍到的帧叠加起来，可得到更清晰的月亮或行星、更清楚的暗弱星空，或星轨。"
 
 msgid "Stack frames from a telescope into a sharper moon or planet, a faint sky or star trails."
-msgstr ""
+msgstr "把望远镜拍摄的帧叠加起来，得到更清晰的月亮或行星、暗弱的星空或星轨。"
 
 msgid "Stack photos the camera takes one after the other, with a shutter speed and ISO of your own. For faint things the video can't show."
-msgstr ""
+msgstr "叠加相机连续拍摄的照片，并可设置你自己的快门速度和 ISO。适合拍摄视频无法显示的暗弱目标。"
 
 msgid "Stack the frames of the video stream."
-msgstr ""
+msgstr "叠加视频串流中的帧。"
 
 #, python-brace-format
 msgid "Stacked {n} photo. Save keeps it, Reset starts a new stack"
 msgid_plural "Stacked {n} photos. Save keeps it, Reset starts a new stack"
-msgstr[0] ""
+msgstr[0] "已叠加 {n} 张照片。点按“保存”会保留结果，“重置”则开始新的叠加"
 
 msgid "Stacking"
-msgstr ""
+msgstr "叠加中"
 
 #, python-brace-format
 msgid "Stacking at {width} x {height}"
-msgstr ""
+msgstr "正在以 {width} x {height} 叠加"
 
 #, python-brace-format
 msgid "Stacking at {width} x {height} to save memory"
-msgstr ""
+msgstr "为节省内存，正在以 {width} x {height} 叠加"
 
 msgid "Stacking every frame"
-msgstr ""
+msgstr "正在叠加每一帧"
 
 msgid "Stacking the photo"
-msgstr ""
+msgstr "正在叠加照片"
 
 #, python-brace-format
 msgid "Stacking the sharpest {n} frame"
 msgid_plural "Stacking the sharpest {n} frames"
-msgstr[0] ""
+msgstr[0] "正在叠加最清晰的 {n} 帧"
 
 msgid "Stacks only the sharpest frames of a burst. For the moon and planets. It needs the video."
-msgstr ""
+msgstr "只叠加连拍中最清晰的帧。适合月亮和行星，需要使用视频。"
 
 msgid "Standard"
 msgstr "标准"
 
 msgid "Star trails"
-msgstr ""
+msgstr "星轨"
 
 msgid "Stargazer"
-msgstr ""
+msgstr "观星"
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Start"
@@ -5499,7 +5650,7 @@ msgid "Start"
 msgstr "开始"
 
 msgid "Start Background and Auto framing at Power-saving level while the computer is in battery saver or a power-saver mode. Telescope only looks at this while a stream runs and doesn't keep or send it."
-msgstr ""
+msgstr "电脑处于电池节电或省电模式时，以省电级别启动背景和自动构图。只有在串流运行时，Telescope 才会检查此状态，不会保存或发送。"
 
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "按此排列方式将正在运行的串流新建为布局。"
@@ -5544,6 +5695,9 @@ msgstr "开始或停止"
 msgid "Start streaming"
 msgstr "开始串流"
 
+msgid "Start streaming from the app"
+msgstr ""
+
 msgid "Start streaming to load lenses"
 msgstr "开始串流以加载镜头"
 
@@ -5561,6 +5715,9 @@ msgstr "开始串流以拍照。"
 
 msgid "Start streaming to use low light"
 msgstr "开始串流后方可使用暗光增强"
+
+msgid "Start the camera in LensLink"
+msgstr "在 LensLink 中启动相机"
 
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "请先开始串流，让“自动”功能有画面可供分析。"
@@ -5599,7 +5756,7 @@ msgid "Stats view"
 msgstr "统计视图"
 
 msgid "Status"
-msgstr ""
+msgstr "状态"
 
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Steady"
@@ -5619,7 +5776,7 @@ msgid "Stick figure"
 msgstr "火柴人"
 
 msgid "Still merging the last brackets. Try again in a moment."
-msgstr ""
+msgstr "仍在合并最后一组包围，请稍后再试。"
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -5633,13 +5790,13 @@ msgid "Stop Telescope from opening when you sign in."
 msgstr "禁止 Telescope 在登录时打开。"
 
 msgid "Stop all"
-msgstr ""
+msgstr "全部停止"
 
 msgid "Stop all but one camera first, then apply again"
 msgstr "请先停止其余相机，只留一个，然后再次应用"
 
 msgid "Stop all streams"
-msgstr ""
+msgstr "停止所有串流"
 
 msgid "Stop drawing the preview without changing the camera output."
 msgstr "停止绘制预览画面，不影响相机输出。"
@@ -5676,22 +5833,22 @@ msgid "Stop the streams going to them first."
 msgstr "请先停止发往它们的串流。"
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."
-msgstr ""
+msgstr "因出错而停止。在 Telescope 重启前会保持关闭，重启时会重新尝试。"
 
 msgid "Stopped because the picture size changed"
-msgstr ""
+msgstr "因画面尺寸变化而停止"
 
 #, python-brace-format
 msgid "Stopped because there's less than {size} GB free on the drive"
-msgstr ""
+msgstr "因驱动器剩余空间不足 {size} GB 而停止"
 
 msgid "Stopped before enough frames came in. Nothing was saved"
-msgstr ""
+msgstr "帧数不足即已停止，未保存任何内容"
 
 #, python-brace-format
 msgid "Stopped early and stacked the sharpest {n} frame it had"
 msgid_plural "Stopped early and stacked the sharpest {n} frames it had"
-msgstr[0] ""
+msgstr[0] "提前停止，并叠加了其中最清晰的 {n} 帧"
 
 msgid "Stopped streaming to let the phone cool down."
 msgstr "已停止串流，以便手机降温。"
@@ -5700,32 +5857,32 @@ msgid "Stopped streaming."
 msgstr "已停止串流。"
 
 msgid "Stopped. Reset starts a new stack"
-msgstr ""
+msgstr "已停止。点按“重置”开始新的叠加"
 
 #. the unit after a number of stops, with its space: "1.5 stops"
 msgid "Stops"
 msgstr "档"
 
 msgid "Stops Auto framing following your face to save effort, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "为节省资源，停止自动构图跟随你的脸，直到你在“设置”的“视频”中将其重新开启。"
 
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "停止动态降低码率或帧率，直到你在“设置”的“视频”中重新开启。"
 
 msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "停止在帧处理延迟时让 Telescope 请求手机发送较小的画面，直到你在“设置”的“视频”中重新开启。"
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "停止在帧处理延迟时让 Telescope 减轻效果，直到你在“设置”的“视频”中重新开启。"
 
 msgid "Stops Telescope lightening effects when the computer is saving power, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "停止在电脑省电时让 Telescope 减轻效果，直到你在“设置”的“视频”中重新开启。"
 
 msgid "Stops Telescope moving effects to the processor when the graphics card is busy, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "停止在显卡繁忙时让 Telescope 将效果移到处理器上，直到你在“设置”的“视频”中重新开启。"
 
 msgid "Stops every stream you have running."
-msgstr ""
+msgstr "停止你正在运行的所有串流。"
 
 msgid "Straighten a sheet of paper you mark on the preview and optionally make the writing on it stand out."
 msgstr "将预览中标记的纸张校正拉平，并可选择增强上面的字迹。"
@@ -5738,6 +5895,9 @@ msgstr "校正广角镜头（向右）或长焦镜头（向左）的弯曲畸变
 
 msgid "Straighten the marked sheet."
 msgstr "拉直所标记的纸张。"
+
+msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
+msgstr ""
 
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr "在单独的虚拟相机上同时串流另一个相机。"
@@ -5757,6 +5917,12 @@ msgstr "从这台电脑上通过 Spout 共享画面的游戏、OBS 和其他程�
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "从这台电脑上通过 Spout 共享画面的程序串流。"
+
+msgid "Stream from the LensLink camera on your phone."
+msgstr "从手机上的 LensLink 相机串流。"
+
+msgid "Stream from the Moblin app on an iPhone."
+msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "从连接到这台电脑的网络摄像头和采集卡串流。"
@@ -5863,19 +6029,19 @@ msgid "Swap which phone is the left eye and which is the right if the 3D looks i
 msgstr "如果 3D 效果显得凹凸颠倒，请交换两台手机对应的左眼与右眼。"
 
 msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave."
-msgstr ""
+msgstr "人物移动时，在你保存的布局之间切换。手伸入另一个串流的画面时，会切换到突出显示该串流的布局。手离开后，会再次显示你所选的布局。"
 
 msgid "Swaps position and size with the stream you pick."
-msgstr ""
+msgstr "与你选择的串流交换位置和大小。"
 
 msgid "Switch every automatic adjustment back on."
-msgstr ""
+msgstr "重新开启所有自动调整。"
 
 msgid "Switch off"
 msgstr "关闭"
 
 msgid "Switch off any of the automatic changes Telescope makes for a smoother stream."
-msgstr ""
+msgstr "可单独关闭 Telescope 为让串流更流畅而做的任一项自动调整。"
 
 #, python-brace-format
 msgid "Switch off {plugin}?"
@@ -5891,7 +6057,7 @@ msgid "Switch on or off"
 msgstr "开启或关闭"
 
 msgid "Switch on the Preview plugin to draw zones on the preview."
-msgstr ""
+msgstr "开启“预览”插件，即可在预览上划定区域。"
 
 #, python-brace-format
 msgid "Switch on {plugin}?"
@@ -5910,7 +6076,7 @@ msgid "Switch to Heavy"
 msgstr "切换至“完整”"
 
 msgid "Switch to JPEG to use zoom. HEIC and Ultra HDR can't be cropped losslessly."
-msgstr ""
+msgstr "要使用缩放，请切换为 JPEG。HEIC 和 Ultra HDR 格式无法无损裁剪。"
 
 msgid "Switch to Light"
 msgstr "切换至“轻量”"
@@ -5937,19 +6103,19 @@ msgid_plural "Switches are back as they were. {n} other changes still need a res
 msgstr[0] "开关已恢复原样。还有 {n} 项其他更改需要重启"
 
 msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr ""
+msgstr "关闭镜头轮廓和骨架，并停止平滑处理。"
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
-msgstr ""
+msgstr "关闭后，“调整中”列表、“自动调整”设置和落后提示横幅都会消失。Telescope 仍会像以前一样降低效果、帧率和码率。"
 
 msgid "Switching needs a restart."
 msgstr "切换后需要重启。"
 
 msgid "System"
-msgstr ""
+msgstr "跟随系统"
 
 msgid "T"
-msgstr ""
+msgstr "T"
 
 msgid "TCP"
 msgstr "TCP"
@@ -5957,8 +6123,11 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "标签页"
 
-msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
+msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
 msgstr ""
+
+msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
+msgstr "当你划定的区域内有东西移动时，拍摄一组连拍照片。适用于野生动物，以及无人看管时出现的任何东西。"
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "按下方设置在手机上拍照。"
@@ -5973,7 +6142,7 @@ msgid "Take photo"
 msgstr "拍照"
 
 msgid "Take photos when something moves in the zones you draw on the preview."
-msgstr ""
+msgstr "当预览上划定的区域内有东西移动时拍照。"
 
 msgid "Take the empty room"
 msgstr "拍摄空房间"
@@ -5991,30 +6160,30 @@ msgid "Take the empty room, then step back in."
 msgstr "先拍下空房间，然后再走回画面。"
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
-msgstr ""
+msgstr "在两个滑块之间拍摄包围对焦，从左侧最远对焦到右侧最近对焦。标记显示手机当前的对焦位置。"
 
 msgid "Take this source off your list."
 msgstr ""
 
 msgid "Take this stream out of the picture."
-msgstr ""
+msgstr "将此串流移出画面。"
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
-msgstr ""
+msgstr "每隔几秒取一帧中的最亮值，把星星画成线条。"
 
 msgid "Taking a picture"
-msgstr ""
+msgstr "正在拍照"
 
 #, python-brace-format
 msgid "Taking photo {n} of {total}"
-msgstr ""
+msgstr "正在拍摄第 {n} 张，共 {total} 张"
 
 #, python-brace-format
 msgid "Taking the empty room in {n}…"
 msgstr "将在 {n} 秒后拍摄空房间…"
 
 msgid "Taking the photo"
-msgstr ""
+msgstr "正在拍照"
 
 #, python-brace-format
 msgid "Taking the photo in {seconds} s"
@@ -6156,7 +6325,7 @@ msgid "Telescope doesn't pass on this camera's microphone. To use it, choose it 
 msgstr "Telescope 不会转发此相机的麦克风。如需使用，请在使用此相机的应用中直接将其选为麦克风输入。"
 
 msgid "Telescope had to close"
-msgstr ""
+msgstr "Telescope 已意外关闭"
 
 msgid "Telescope is already running"
 msgstr "Telescope 已在运行"
@@ -6168,7 +6337,7 @@ msgid "Telescope is evening out the two phones' brightness and colour, which tak
 msgstr "Telescope 正在均衡两台手机的亮度和色彩，这需要几秒钟。"
 
 msgid "Telescope is falling behind"
-msgstr ""
+msgstr "Telescope 运行落后"
 
 msgid "Telescope is still running"
 msgstr "Telescope 仍在运行"
@@ -6179,9 +6348,12 @@ msgstr "Telescope 正在串流"
 msgid "Telescope isn't running."
 msgstr "Telescope 未在运行。"
 
+msgid "Telescope on the phone is using the camera. Stop it there, or pick the phone itself."
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
-msgstr ""
+msgstr "{phone} 上的 Telescope 与这台电脑的应用版本不同。"
 
 #, python-brace-format
 msgid "Telescope on {phone} closed before an answer."
@@ -6205,6 +6377,10 @@ msgstr ""
 "\n"
 "是否打开日志？"
 
+#, python-brace-format
+msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+msgstr ""
+
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope 拒绝了请求，因为此请求并非来自当前用户的 Telescope 命令。"
 
@@ -6221,7 +6397,7 @@ msgid "Telescope was installed but its folder wasn't where expected. Open it fro
 msgstr "Telescope 已安装，但其文件夹不在预期的位置。请从“开始”菜单打开它。"
 
 msgid "Telescope was installed for the whole system, so update it the way you installed it, such as through your package manager."
-msgstr ""
+msgstr "Telescope 是为整个系统安装的，因此请使用安装时的方式更新，例如通过包管理器。"
 
 msgid ""
 "Telescope will install new versions of the plugins you switched on and switch them on too, without showing them to you first.\n"
@@ -6248,7 +6424,7 @@ msgid "Telescope's mic is live"
 msgstr "Telescope 麦克风已开启"
 
 msgid "Telescope's own effects are using most of the computer."
-msgstr ""
+msgstr "Telescope 自身的效果占用了电脑的大部分资源。"
 
 msgid "Telescope: hidden"
 msgstr "Telescope：已隐藏"
@@ -6334,6 +6510,20 @@ msgstr "{phone} 上的 Telescope 应用比此应用旧。"
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "{phone} 上的 Telescope 应用比此应用旧。请在手机上更新它。"
 
+msgid "The USB link is already set up"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB link wasn't set up: {message}"
+msgstr ""
+
+msgid "The USB rule is not installed"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB rule wasn't removed: {message}"
+msgstr ""
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "提供虚拟相机的 Windows 组件"
 
@@ -6348,6 +6538,10 @@ msgstr "链接所使用的这台电脑的地址。"
 
 msgid "The app"
 msgstr "此应用"
+
+#, python-brace-format
+msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "判定为低电量的百分比（充电时若电量仍在下降也同样适用）。"
@@ -6412,6 +6606,10 @@ msgid "The camera's mode doesn't allow that setting."
 msgstr "相机的当前模式不允许此设置。"
 
 msgid "The camera's photo settings could not be restored. Check its ISO and shutter speed."
+msgstr "无法恢复相机的照片设置。请检查它的 ISO 和快门速度。"
+
+#, python-brace-format
+msgid "The cameras weren't removed: {message}"
 msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
@@ -6436,16 +6634,16 @@ msgid "The colour that marks the sharp parts of the picture"
 msgstr "用于标记画面清晰部分的颜色"
 
 msgid "The computer is low on memory."
-msgstr ""
+msgstr "电脑内存不足。"
 
 msgid "The computer is running on battery."
-msgstr ""
+msgstr "电脑正在使用电池供电。"
 
 msgid "The computer is saving power"
-msgstr ""
+msgstr "电脑正在省电"
 
 msgid "The computer is too slow for the effects in use."
-msgstr ""
+msgstr "电脑太慢，无法运行正在使用的效果。"
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
@@ -6453,7 +6651,7 @@ msgstr "连接方式设为仅限 USB：{why}。如需改用 Wi-Fi，请切换到
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
-msgstr ""
+msgstr "连接较慢：{n} fps"
 
 msgid "The decoder failed"
 msgstr "解码器失败"
@@ -6521,13 +6719,13 @@ msgid "The graphics card"
 msgstr "显卡"
 
 msgid "The graphics card is busy"
-msgstr ""
+msgstr "显卡繁忙"
 
 msgid "The graphics card was too slow"
-msgstr ""
+msgstr "显卡太慢"
 
 msgid "The height of the stream's box in pixels."
-msgstr ""
+msgstr "串流框的高度，单位为像素。"
 
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "高质量抠图无法在这台电脑上加载，已改用标准抠图。"
@@ -6543,7 +6741,7 @@ msgid "The language of every text in the app"
 msgstr "应用中所有文本的语言"
 
 msgid "The last start of Telescope closed while it was looking for graphics cards. Telescope now draws on the processor and doesn't look again until it is updated."
-msgstr ""
+msgstr "上一次启动 Telescope 时，程序在查找显卡的过程中关闭了。现在 Telescope 将改用处理器绘制，直到更新后才会再次查找。"
 
 #, python-brace-format
 msgid "The last start of Telescope closed while it was opening {card}. Telescope now uses another graphics card, or the processor if there is none left."
@@ -6575,11 +6773,14 @@ msgstr "手机应用版本过旧，无法使用“动态”，在更新应用前
 msgid "The phone app that streams the camera to this computer"
 msgstr "将相机画面串流到这台电脑的手机应用"
 
+msgid "The phone couldn't start the camera. Another app may be using it."
+msgstr ""
+
 msgid "The phone couldn't take the photo."
 msgstr "手机未能拍摄照片。"
 
 msgid "The phone couldn't take the photos"
-msgstr ""
+msgstr "手机无法拍摄照片"
 
 msgid "The phone didn't accept those photo settings."
 msgstr "手机未接受这些拍照设置。"
@@ -6621,7 +6822,7 @@ msgstr ""
 
 #, python-brace-format
 msgid "The phone is hot: {n} fps"
-msgstr ""
+msgstr "手机过热：{n} fps"
 
 msgid "The phone is on 2.4 GHz Wi-Fi which is slower and often crowded. A 5 GHz network or a cable will help the most."
 msgstr "手机连接的是 2.4 GHz Wi-Fi，速度较慢，而且往往比较拥挤。换用 5 GHz 网络或线缆，效果最明显。"
@@ -6648,10 +6849,19 @@ msgid "The phone isn't ready for photos yet. Try again in a moment."
 msgstr "手机尚未准备好拍照。请稍后重试。"
 
 msgid "The phone lowers its frame rate when it gets hot to protect itself. There is no way to override that."
-msgstr ""
+msgstr "手机过热时会降低帧率以保护自身，无法覆盖此行为。"
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "手机将按你手动选择的位置测光。"
+
+msgid "The phone needs Android 12 or newer"
+msgstr ""
+
+msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
+msgstr "手机需要以标准色彩发送 H.264。请在 LensLink 中关闭 HEVC、HDR 和 Log。"
+
+msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgstr ""
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -6662,7 +6872,7 @@ msgid "The phone rejected the request to start streaming ({error})."
 msgstr "手机拒绝了开始串流的请求（{error}）。"
 
 msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."
-msgstr ""
+msgstr "手机发送的是仍能填满虚拟相机的最小画面，这样电脑更容易解码。放大或使用自动构图时，画面会升至所选尺寸。照片则保持开始时的尺寸。"
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "手机发送了此版本无法读取的数据。请将两端的应用更新到同一版本。"
@@ -6718,24 +6928,24 @@ msgid "The photo arrived late. Saved {name}"
 msgstr "照片传输延迟。已保存 {name}"
 
 msgid "The photo is too big to stack in the memory there is"
-msgstr ""
+msgstr "照片太大，当前内存不足以叠加"
 
 msgid "The photo was interrupted because the camera stopped."
 msgstr "拍照中断，因为相机停止运行。"
 
 msgid "The photo was interrupted."
-msgstr ""
+msgstr "照片拍摄已中断。"
 
 msgid "The photo's settings aren't numbers."
-msgstr ""
+msgstr "照片的设置值不是数字。"
 
 msgid "The photos are saved but couldn't be merged."
-msgstr ""
+msgstr "照片已保存，但无法合并。"
 
 #, python-brace-format
 msgid "The photos arrived late. Saved {name} and {n} more"
 msgid_plural "The photos arrived late. Saved {name} and {n} more"
-msgstr[0] ""
+msgstr[0] "照片延迟到达。已保存 {name}，以及另外 {n} 张"
 
 msgid "The picture already looks right and needs no changes."
 msgstr "画面看起来已经很合适，无需调整。"
@@ -6745,6 +6955,9 @@ msgstr "在切换过程中，画面可能会出现短暂晃动。"
 
 msgid "The picture changed. Take the empty room again."
 msgstr "画面已改变。请重新拍摄空房间。"
+
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "在提供适用于这台电脑的下载之前，无法开启此插件。"
@@ -6788,7 +7001,7 @@ msgid "The processor"
 msgstr "处理器"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
-msgstr ""
+msgstr "显卡太慢，处理器正在解码一段时间。之后会再轮到显卡处理。"
 
 msgid "The result may drift with the camera set to auto."
 msgstr "如果相机设为自动，调整结果可能会发生漂移。"
@@ -6806,7 +7019,7 @@ msgid "The script was closed on the phone. Send again to show it."
 msgstr "讲稿已在手机上关闭。点击重新发送可再次显示。"
 
 msgid "The sender couldn't be started. It tries again with the next picture."
-msgstr ""
+msgstr "无法启动发送端。将在下一张画面时再次尝试。"
 
 msgid "The sender isn't running. Start it again to continue."
 msgstr "发送端未在运行。请再次启动以继续。"
@@ -6815,10 +7028,10 @@ msgid "The sender isn't sharing a picture. Check that it's running and sending."
 msgstr "发送端未在共享画面。请检查它是否正在运行且正在发送数据。"
 
 msgid "The sender stopped. It tries again with the next picture."
-msgstr ""
+msgstr "发送端已停止。将在下一张画面时再次尝试。"
 
 msgid "The sharpest share of the frames that gets stacked."
-msgstr ""
+msgstr "参与叠加的帧中，最清晰的那部分所占比例。"
 
 msgid "The sheet as the camera sees it"
 msgstr "相机拍到的原始纸张画面"
@@ -6828,6 +7041,9 @@ msgstr "其他应用从虚拟相机获取的画面大小"
 
 msgid "The size the browser sends. If the camera doesn't support this size the browser sends what the camera can do."
 msgstr "浏览器发送的画面尺寸。如果相机不支持此尺寸，浏览器会按相机支持的尺寸发送。"
+
+msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
+msgstr ""
 
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr "串流开启相机时使用的画面尺寸。支持静态图片和 GIF；透明区域会显示为深色背景。"
@@ -6886,6 +7102,9 @@ msgstr "拍照期间视频已暂停…"
 msgid "The video pauses while the phone maker's Night, HDR and Bokeh modes take a photo."
 msgstr "使用手机自带的夜景、HDR 或人像虚化模式拍照时，视频会短暂暂停。"
 
+msgid "The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once."
+msgstr ""
+
 msgid "The virtual camera has to be switched on first, which needs your password."
 msgstr "必须先开启虚拟相机，此操作需要你的密码。"
 
@@ -6894,7 +7113,7 @@ msgstr "虚拟相机已关闭"
 
 #, python-brace-format
 msgid "The virtual camera {device} is set to {format}, which Telescope can't write. Close the apps using it, or reload v4l2loopback without keep_format."
-msgstr ""
+msgstr "虚拟相机 {device} 设置为 {format}，Telescope 无法写入。请关闭正在使用它的应用，或在不使用 keep_format 的情况下重新加载 v4l2loopback。"
 
 msgid "The virtual microphone stopped taking audio."
 msgstr "虚拟麦克风已停止接收音频。"
@@ -6916,13 +7135,13 @@ msgid "The webhook returned: {error}"
 msgstr "Webhook 返回：{error}"
 
 msgid "The width of the stream's box in pixels."
-msgstr ""
+msgstr "串流框的宽度，单位为像素。"
 
 msgid "Theme"
 msgstr "主题"
 
 msgid "Theme, colours, sizes, motion and language."
-msgstr ""
+msgstr "主题、颜色、尺寸、动画和语言。"
 
 msgid "There are none to remove"
 msgstr "没有可移除的项"
@@ -6982,21 +7201,24 @@ msgstr "此 LUT 的 DOMAIN_MAX 不大于 DOMAIN_MIN。"
 msgid "This Telescope has no shortcuts."
 msgstr "此 Telescope 没有快捷键。"
 
+msgid "This also sets up the USB link if it is missing."
+msgstr ""
+
 msgid "This app needs an update"
 msgstr "此应用需要更新"
 
 msgid "This camera can't set the ISO."
-msgstr ""
+msgstr "此相机无法设置 ISO。"
 
 msgid "This camera can't set the focus for a photo."
-msgstr ""
+msgstr "此相机无法为照片设置对焦。"
 
 msgid "This camera can't set the shutter speed."
-msgstr ""
+msgstr "此相机无法设置快门速度。"
 
 #, python-brace-format
 msgid "This camera can't set {what} for one photo."
-msgstr ""
+msgstr "此相机无法为单张照片设置 {what}。"
 
 msgid "This camera can't take that kind of photo."
 msgstr "此相机无法拍摄此类照片。"
@@ -7009,7 +7231,7 @@ msgid "This can take a minute while Windows runs a security scan."
 msgstr "Windows 正在运行安全扫描，可能需要一分钟。"
 
 msgid "This choice has no effect on Intel graphics."
-msgstr ""
+msgstr "此选项对 Intel 显卡无效。"
 
 msgid "This computer"
 msgstr "这台电脑"
@@ -7018,17 +7240,17 @@ msgid "This computer couldn't set up the video connection."
 msgstr "这台电脑无法建立视频连接。"
 
 msgid "This computer has no network"
-msgstr ""
+msgstr "这台电脑没有网络"
 
 msgid "This computer isn't connected to a network."
-msgstr ""
+msgstr "这台电脑未连接到网络。"
 
 #, python-brace-format
 msgid "This computer isn't connected to a network. Connect it to the same network as {phone}, or plug the phone in with a USB cable."
-msgstr ""
+msgstr "这台电脑未连接到网络。请将它连接到与 {phone} 相同的网络，或用 USB 线将手机接上电脑。"
 
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
-msgstr ""
+msgstr "这台电脑未连接到网络。请重新连接，或用 USB 线将手机接上电脑。"
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "这台电脑当前未连接网络。请通过 USB 配对。"
@@ -7071,16 +7293,16 @@ msgid "This lens can't meter on a point."
 msgstr "此镜头无法按点测光。"
 
 msgid "This lens can't set or hold exposure."
-msgstr ""
+msgstr "此镜头无法设置或保持曝光。"
 
 msgid "This lens can't set or hold focus."
-msgstr ""
+msgstr "此镜头无法设置或保持对焦。"
 
 msgid "This lens can't set or hold white balance."
-msgstr ""
+msgstr "此镜头无法设置或保持白平衡。"
 
 msgid "This lens has no Night mode to offer"
-msgstr ""
+msgstr "此镜头不提供夜间模式"
 
 msgid "This lens has no flash to use as a torch"
 msgstr "此镜头没有可用作手电筒的闪光灯"
@@ -7089,9 +7311,12 @@ msgid "This lens has no optical stabilisation"
 msgstr "此镜头不支持光学防抖"
 
 msgid "This lens takes one photo at a time"
-msgstr ""
+msgstr "此镜头一次只能拍一张照片"
 
 msgid "This mode sets its own exposure"
+msgstr "此模式会自行设置曝光"
+
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
 msgstr ""
 
 #, python-brace-format
@@ -7103,14 +7328,14 @@ msgid "This one-time download (about {mb} MB) is shared by every plugin that fin
 msgstr "此一次性下载（约 {mb} MB）供所有在画面中识别人像的插件共用。"
 
 msgid "This phone can't set the ISO."
-msgstr ""
+msgstr "此手机无法设置 ISO。"
 
 msgid "This phone can't set the shutter speed."
-msgstr ""
+msgstr "此手机无法设置快门速度。"
 
 #, python-brace-format
 msgid "This phone can't set {what} for one photo."
-msgstr ""
+msgstr "此手机无法为单张照片设置 {what}。"
 
 msgid "This phone can't take photos from Telescope yet. Update the app on the phone."
 msgstr "此手机目前尚无法在 Telescope 中拍照。请更新手机上的应用。"
@@ -7134,7 +7359,7 @@ msgid "This phone's camera can't take that photo."
 msgstr "此手机的相机无法拍摄此照片。"
 
 msgid "This picture can't be shared."
-msgstr ""
+msgstr "无法分享此画面。"
 
 msgid "This plugin can't be switched off. Telescope needs it to work."
 msgstr "此插件无法关闭。Telescope 需要它才能正常运行。"
@@ -7183,10 +7408,10 @@ msgid "Tilt"
 msgstr "俯仰"
 
 msgid "Time between frames"
-msgstr ""
+msgstr "帧间隔"
 
 msgid "Time between photos"
-msgstr ""
+msgstr "照片间隔"
 
 msgid "Timed out"
 msgstr "超时"
@@ -7223,10 +7448,10 @@ msgid "Tools"
 msgstr "工具"
 
 msgid "Tooltip delay"
-msgstr ""
+msgstr "提示延迟"
 
 msgid "Top"
-msgstr ""
+msgstr "顶部"
 
 msgid "Top left"
 msgstr "左上角"
@@ -7238,7 +7463,7 @@ msgid "Torch"
 msgstr "手电筒"
 
 msgid "Trade places with"
-msgstr ""
+msgstr "与……交换位置"
 
 msgid "Trails"
 msgstr "拖尾"
@@ -7247,14 +7472,14 @@ msgid "Transforms"
 msgstr "变换"
 
 msgid "Transition"
-msgstr ""
+msgstr "过渡"
 
 msgid "Transparent background"
-msgstr ""
+msgstr "透明背景"
 
 #, python-brace-format
 msgid "Triggers: {triggers}, photos: {photos}, last at {time}"
-msgstr ""
+msgstr "触发：{triggers} 次，照片：{photos} 张，最后一次：{time}"
 
 msgid "Troubleshooting"
 msgstr "故障排除"
@@ -7278,7 +7503,7 @@ msgid "Try lower quality."
 msgstr "请尝试降低质量。"
 
 msgid "Tungsten"
-msgstr ""
+msgstr "钨丝灯"
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "关闭所有滤镜以查看无滤镜时的画面。"
@@ -7288,6 +7513,12 @@ msgstr "关闭"
 
 msgid "Turn on"
 msgstr "开启"
+
+msgid "Turn on Send phone mic to OBS in LensLink"
+msgstr ""
+
+msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "先开启手机麦克风。关闭相机后，将仅串流麦克风。"
@@ -7299,7 +7530,7 @@ msgid "Turn the grade off to see the camera's original colours."
 msgstr "关闭调色以查看相机的原始色彩。"
 
 msgid "Turn the left eye's picture to line it up with the right."
-msgstr ""
+msgstr "旋转左眼画面，使其与右眼对齐。"
 
 msgid "Turn the phone's camera back on."
 msgstr "重新开启手机相机。"
@@ -7308,19 +7539,19 @@ msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "关闭手机相机，仅继续串流麦克风。"
 
 msgid "Turn the picture over when the phone is turned upside down."
-msgstr ""
+msgstr "手机上下颠倒时，翻转画面。"
 
 msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
-msgstr ""
+msgstr "让画面随手机方向转动，包括 90 度转动。转动时画面的形状会随之改变。"
 
 msgid "Turn the right eye's picture to line it up with the left."
-msgstr ""
+msgstr "旋转右眼画面，使其与左眼对齐。"
 
 msgid "Turn the tools off and set the guides and scope back to default."
 msgstr "关闭工具并将辅助线和示波器恢复为默认值。"
 
 msgid "Turn this off"
-msgstr ""
+msgstr "关闭此项"
 
 msgid "Turn two phones into one 3D picture, side by side for a headset or red and cyan for glasses."
 msgstr "将两台手机合成为单个 3D 画面，左右并排适用于头显，红青适用于 3D 眼镜。"
@@ -7329,14 +7560,14 @@ msgid "Turn two running streams into one 3D picture."
 msgstr "将两个正在运行的串流合成单个 3D 画面。"
 
 msgid "Turning it off will help."
-msgstr ""
+msgstr "关闭它会有帮助。"
 
 msgid "Turning off an effect or lowering the frame rate will help."
-msgstr ""
+msgstr "关闭某个效果或降低帧率会有帮助。"
 
 #, python-brace-format
 msgid "Turning off {name} will help the most."
-msgstr ""
+msgstr "关闭 {name} 效果最明显。"
 
 msgid "Turning the phone's camera on…"
 msgstr "正在开启手机相机…"
@@ -7372,6 +7603,9 @@ msgid "USB can't be used until adb is installed"
 msgstr "安装 adb 前无法使用 USB"
 
 msgid "USB can't be used until adb is installed (Add a source can get it)"
+msgstr ""
+
+msgid "USB link"
 msgstr ""
 
 msgid "USB needs adb, Google's tool for talking to Android phones."
@@ -7428,8 +7662,11 @@ msgstr "已卸载 - {message}"
 msgid "Unloading..."
 msgstr "正在卸载..."
 
-msgid "Unlocked"
+msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
 msgstr ""
+
+msgid "Unlocked"
+msgstr "未锁定"
 
 msgid "Unmute"
 msgstr "取消静音"
@@ -7472,7 +7709,7 @@ msgstr "更新就绪"
 
 #, python-brace-format
 msgid "Update the Telescope app on {phone} to connect"
-msgstr ""
+msgstr "请更新 {phone} 上的 Telescope 应用以进行连接"
 
 #, python-brace-format
 msgid "Update the Telescope app on {phone} to pair over the network."
@@ -7507,7 +7744,7 @@ msgid "Updating also installs it for your user with a Start menu entry and remov
 msgstr "更新同时会为当前用户安装并添加“开始”菜单项，同时移除此未打包的解压副本。设置和已配对手机将直接保留。"
 
 msgid "Updating needs admin permission because Telescope is installed for all users."
-msgstr ""
+msgstr "由于 Telescope 是为所有用户安装的，更新需要管理员权限。"
 
 msgid "Updating the phone app over USB…"
 msgstr "正在通过 USB 更新手机应用…"
@@ -7522,7 +7759,7 @@ msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "使用 USB 或 Wi-Fi，或由 Telescope 自动选择。"
 
 msgid "Use a fixed bitrate"
-msgstr ""
+msgstr "使用固定码率"
 
 msgid "Use default"
 msgstr "使用默认"
@@ -7531,13 +7768,13 @@ msgid "Use extra noise reduction and sharpening on the photo only, not the video
 msgstr "仅对照片（而非视频）使用额外的降噪和锐化。拍照耗时将略微增加。"
 
 msgid "Use full colours with brighter text and lines."
-msgstr ""
+msgstr "使用完整色彩，并让文字和线条更亮。"
 
 msgid "Use full quality"
-msgstr ""
+msgstr "使用完整质量"
 
 msgid "Use graphics card"
-msgstr ""
+msgstr "使用显卡"
 
 msgid "Use green, blue or a colour picked from the preview as the screen colour."
 msgstr "使用绿色、蓝色或从预览中吸取的颜色作为幕布颜色。"
@@ -7559,13 +7796,13 @@ msgid "Use the browser's microphone on this computer while streaming. Apps list 
 msgstr "串流时在这台电脑上使用浏览器的麦克风。应用里会显示为“{name}”。"
 
 msgid "Use the camera's own ISO."
-msgstr ""
+msgstr "使用相机自身的 ISO。"
 
 msgid "Use the camera's own shutter speed."
-msgstr ""
+msgstr "使用相机自身的快门速度。"
 
 msgid "Use the phone maker's Night mode for the photos."
-msgstr ""
+msgstr "照片使用手机厂商的夜间模式。"
 
 #, python-brace-format
 msgid "Use the phone's microphone on this computer while streaming. Apps list it as “{name}”."
@@ -7575,22 +7812,22 @@ msgid "Use the phone's microphone on this computer."
 msgstr "在这台电脑上使用手机的麦克风。"
 
 msgid "Use the size I picked"
-msgstr ""
+msgstr "使用我选择的尺寸"
 
 msgid "Use zoom"
-msgstr ""
+msgstr "使用缩放"
 
 #, python-brace-format
 msgid "Using {card}"
-msgstr ""
+msgstr "正在使用 {card}"
 
 #, python-brace-format
 msgid "Using {card} with DirectX 12"
-msgstr ""
+msgstr "正在通过 DirectX 12 使用 {card}"
 
 #, python-brace-format
 msgid "Using {card} with Vulkan"
-msgstr ""
+msgstr "正在通过 Vulkan 使用 {card}"
 
 msgid "VB-Audio Virtual Cable required. It's a free virtual audio cable by VB-Audio."
 msgstr "需要 VB-Audio Virtual Cable。这是 VB-Audio 提供的免费虚拟音频线。"
@@ -7641,10 +7878,10 @@ msgid "Video"
 msgstr "视频"
 
 msgid "Video paused while exposing"
-msgstr ""
+msgstr "曝光时视频已暂停"
 
 msgid "Video will come back when done."
-msgstr ""
+msgstr "完成后视频会恢复。"
 
 msgid "Vignette"
 msgstr "暗角"
@@ -7663,19 +7900,19 @@ msgid "Virtual camera is set up differently"
 msgstr "虚拟相机的设置不同"
 
 msgid "Virtual camera problem"
-msgstr ""
+msgstr "虚拟相机出现问题"
 
 msgid "Vision download required"
 msgstr "需要下载视觉包"
 
 msgid "Vulkan first"
-msgstr ""
+msgstr "优先使用 Vulkan"
 
 msgid "Vulkan first is the default and how Telescope drew before. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
-msgstr ""
+msgstr "“优先使用 Vulkan”是默认设置，也是 Telescope 之前的绘制方式。“优先使用 DirectX 12”让显卡无需通过内存复制即可将画面传给效果，视显卡而定，可能会减少效果占用的处理器资源，但会占用更多内存。更改将在重启后生效。"
 
 msgid "W"
-msgstr ""
+msgstr "W"
 
 #. keep these short, they sit in the slider's narrow readout column
 msgid "Waist"
@@ -7697,10 +7934,18 @@ msgid "Waiting for a browser"
 msgstr "正在等待浏览器"
 
 msgid "Waiting for a phone that can take photos"
-msgstr ""
+msgstr "正在等待能拍照的手机"
 
 msgid "Waiting for camera"
 msgstr "等待相机"
+
+#, python-brace-format
+msgid "Waiting for the app to send RTMP to port {port}"
+msgstr ""
+
+#, python-brace-format
+msgid "Waiting for the app to send SRT to port {port}"
+msgstr ""
 
 msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 msgstr "正在等待浏览器。扫描“浏览器相机”卡片上的二维码并点击“开始”。"
@@ -7708,11 +7953,14 @@ msgstr "正在等待浏览器。扫描“浏览器相机”卡片上的二维码
 msgid "Waiting for the first frame…"
 msgstr "正在等待首帧…"
 
+msgid "Waiting for the first picture from the phone"
+msgstr "正在等待手机的第一张画面"
+
 msgid "Waiting for the graphics card"
 msgstr "等待显卡"
 
 msgid "Waiting for the next photo"
-msgstr ""
+msgstr "正在等待下一张照片"
 
 msgid "Waiting for the phone"
 msgstr "正在等待手机"
@@ -7722,6 +7970,10 @@ msgid "Waiting for the phone's camera... ({seconds}s)"
 msgstr "正在等待手机相机...（{seconds} 秒）"
 
 msgid "Waiting for the picture"
+msgstr "正在等待画面"
+
+#, python-brace-format
+msgid "Waiting for {name}"
 msgstr ""
 
 #, python-brace-format
@@ -7732,13 +7984,13 @@ msgid "Warm"
 msgstr "发热"
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
-msgstr ""
+msgstr "在同一 Wi-Fi 下的耳机浏览器中观看 3D 画面。"
 
 msgid "Watch the phone's battery and temperature and get a warning when they get too low or too high."
 msgstr "监测手机的电量和温度，并在过低或过高时发出警告。"
 
 msgid "Watch the zones and take photos when something moves in them."
-msgstr ""
+msgstr "监视区域，有东西在其中移动时拍照。"
 
 #, python-brace-format
 msgid "Watched stats for {n} s"
@@ -7782,7 +8034,7 @@ msgstr ""
 
 #, python-brace-format
 msgid "What {name} adds to every frame"
-msgstr ""
+msgstr "{name} 对每一帧的处理"
 
 msgid "What's new"
 msgstr "新功能"
@@ -7812,7 +8064,7 @@ msgid "Where the cards sit in the window."
 msgstr "卡片在窗口中的位置。"
 
 msgid "Where the photos go. Click to open the folder."
-msgstr ""
+msgstr "照片保存的位置。点按即可打开文件夹。"
 
 msgid "Where your desktop lets you change the keys of global shortcuts."
 msgstr "在桌面环境的设置中修改全局快捷键的按键。"
@@ -7824,10 +8076,10 @@ msgid "Whether the sign is on air right now"
 msgstr "提示牌当前是否处于点亮状态"
 
 msgid "Which graphics API is tried first"
-msgstr ""
+msgstr "优先尝试的图形 API"
 
 msgid "Which graphics card Telescope uses"
-msgstr ""
+msgstr "Telescope 使用的显卡"
 
 msgid "Which of this computer's addresses the code points to."
 msgstr "二维码指向这台电脑的哪个网络地址。"
@@ -7851,7 +8103,7 @@ msgid "While Telescope is in the background"
 msgstr "当 Telescope 处于后台时"
 
 msgid "While effects are lighter, let Auto framing find your face rather than your body. That costs a fraction as much and only happens at Head or Chest with Show hands off."
-msgstr ""
+msgstr "在效果减轻时，让自动构图识别你的脸，而不是你的身体。这样所需资源只有一小部分，并且只会在“头部”或“胸部”构图、关闭“露出双手”时发生。"
 
 msgid "White"
 msgstr "白色"
@@ -7888,13 +8140,13 @@ msgid "Windows can't use this key everywhere"
 msgstr "Windows 无法在全局使用此按键"
 
 msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
-msgstr ""
+msgstr "Windows 无法以管理员身份启动安装程序。未做任何更改。请打开下载页面自行更新，或重试。"
 
 msgid "Windows didn't get permission to install VB-Cable."
 msgstr "Windows 未获得安装 VB-Cable 的权限。"
 
 msgid "Windows didn't get permission to update Telescope. Nothing changed. Open the download page to update it yourself, or try again."
-msgstr ""
+msgstr "Windows 未获得更新 Telescope 的权限。未做任何更改。请打开下载页面自行更新，或重试。"
 
 msgid "Windows or your security software is blocking Telescope from the webcam. Allow it there, then start the webcam again."
 msgstr "Windows 或安全软件拦截了 Telescope 访问网络摄像头。请在其中放行，然后重新开启网络摄像头。"
@@ -7903,7 +8155,7 @@ msgid "Windows refused to register the driver (regsvr32 failed)"
 msgstr "Windows 拒绝注册驱动程序（regsvr32 失败）"
 
 msgid "Wipe"
-msgstr ""
+msgstr "擦除"
 
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "若在“插件”中关闭了“等待画面”，则会改为虚化整个画面。"
@@ -7912,7 +8164,7 @@ msgid "Without Spout capture the senders aren't in the device picker and the Spo
 msgstr "没有 Spout 采集，发送端就不会出现在设备选择器中，“Spout 采集”卡片也会消失。"
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
-msgstr ""
+msgstr "没有“Spout 发送”插件，就没有“Spout 发送”卡片，也不会共享任何画面。"
 
 msgid "Without it there's no Filters card and the picture isn't sharpened, cleaned up or finished."
 msgstr "若没有此插件，将没有“滤镜”卡片，画面也不会包含锐化、降噪或修饰效果。"
@@ -7969,7 +8221,7 @@ msgid "Without the Photos plugin there's no Photos card and no Take photo shortc
 msgstr "若没有“拍照”插件，将没有“拍照”卡片，也没有“拍照”快捷键。"
 
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
-msgstr ""
+msgstr "没有“动体抓拍”插件，就没有“动体抓拍”卡片，也不会监视动作。"
 
 msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
 msgstr "没有“预设”插件，顶部栏就不会有“预设”按钮（你保存的预设不会删除）。"
@@ -7990,7 +8242,7 @@ msgid "Without the Several cameras in one picture plugin there's no One picture 
 msgstr "若没有“多相机同屏”插件，将没有“单画面”卡片，每个串流只能输出到各自的相机。"
 
 msgid "Without the Stargazer plugin there's no Stargazer card and no frames are stacked."
-msgstr ""
+msgstr "没有“观星”插件，就没有“观星”卡片，也不会叠加任何帧。"
 
 msgid "Without the Stats plugin there's no Stats card. The stream is not affected."
 msgstr "没有“统计”插件，就不会有“统计”卡片。串流不受影响。"
@@ -8029,11 +8281,15 @@ msgstr "字迹"
 msgid "Wrote {first} and {second}"
 msgstr "已写入 {first} 和 {second}"
 
-msgid "X"
+#, python-brace-format
+msgid "Wrote {path}"
 msgstr ""
 
+msgid "X"
+msgstr "X"
+
 msgid "Y"
-msgstr ""
+msgstr "Y"
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "黄色：限制器正在抑制峰值。红色：声音削波。"
@@ -8076,6 +8332,9 @@ msgstr "更改系统设置需要你的密码（pkexec 或 sudo）。"
 msgid "Your password (pkexec or sudo) is required."
 msgstr "需要你的密码（pkexec 或 sudo）。"
 
+msgid "Your password is needed to switch on the virtual camera and set up the USB link."
+msgstr ""
+
 msgid "Your password is needed to switch on the virtual camera."
 msgstr "开启虚拟相机需要你的密码。"
 
@@ -8102,7 +8361,7 @@ msgid "Zippy"
 msgstr "闪电"
 
 msgid "Zones"
-msgstr ""
+msgstr "区域"
 
 msgid "Zoom"
 msgstr "缩放"
@@ -8161,6 +8420,12 @@ msgstr "使用 USB 需要 adb，Telescope 可以<a href=\"{link}\">从 Google �
 msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
 msgstr "使用 USB 需要 adb，但当前未安装。Wi-Fi 无需 adb 即可使用。"
 
+msgid "adb isn't installed"
+msgstr ""
+
+msgid "adb not found"
+msgstr ""
+
 msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
 msgstr "adb.exe 或 platform-tools zip 压缩包 (adb.exe *.zip)"
 
@@ -8188,7 +8453,7 @@ msgstr "音频 声音 语音 输入 音量 audio sound voice input volume"
 
 msgctxt "search"
 msgid "auto framing face head body tracking power saving lighter effects processor battery"
-msgstr ""
+msgstr "自动构图 人脸 头部 身体 追踪 省电 轻量效果 处理器 电池 auto framing face head body tracking power saving lighter effects processor battery"
 
 msgctxt "search"
 msgid "auto start stop camera app opens discord obs zoom meet teams phone device ready idle hands free"
@@ -8196,7 +8461,7 @@ msgstr "自动 开始 停止 相机 摄像头 应用 打开 手机 设备 就绪
 
 msgctxt "search"
 msgid "automatic adjustments adjusting lag stutter choppy falling behind slow computer old pc frames late step down lighter effects power saving dynamic bitrate frame rate stream size resolution 4k"
-msgstr ""
+msgstr "自动调整 调整中 卡顿 掉帧 落后 电脑慢 旧电脑 帧延迟 降低 轻量效果 省电 动态码率 帧率 串流尺寸 分辨率 4k automatic adjustments adjusting lag stutter choppy falling behind slow computer old pc frames late step down lighter effects power saving dynamic bitrate frame rate stream size resolution 4k"
 
 msgctxt "search"
 msgid "automatic updates auto check every day background"
@@ -8220,7 +8485,7 @@ msgstr "电池 电量 功耗 笔记本 处理器 占用 风扇 发热 虚化 构
 
 msgctxt "search"
 msgid "battery saver power saver profile mode laptop effects power saving"
-msgstr ""
+msgstr "省电模式 节电 电池 笔记本 效果 省电 battery saver power saver profile mode laptop effects power saving"
 
 msgid "blue"
 msgstr "蓝色"
@@ -8252,7 +8517,7 @@ msgstr "色彩 颜色 主题 外观 单色 彩色 紫色 色调 强调色 样式
 
 msgctxt "search"
 msgid "contrast accessibility vision bright text lines outline colours"
-msgstr ""
+msgstr "对比度 无障碍 视力 文字 线条 轮廓 颜色 contrast accessibility vision bright text lines outline colours"
 
 msgid "contrast and blacks"
 msgstr "对比度与黑位"
@@ -8263,7 +8528,7 @@ msgstr "复制 诊断 信息 系统 详情 故障 copy diagnostics info system d
 
 msgctxt "search"
 msgid "corners round rounded sharp square radius shape"
-msgstr ""
+msgstr "圆角 直角 方角 圆角半径 形状 corners round rounded sharp square radius shape"
 
 msgctxt "search"
 msgid "crop framing"
@@ -8286,18 +8551,18 @@ msgstr "延迟 超时 空闲 秒 分钟 多久 缓冲期 宽限期 自动停止 
 
 msgctxt "search"
 msgid "density compact comfortable spacing padding room tight cramped"
-msgstr ""
+msgstr "密度 紧凑 宽松 间距 留白 density compact comfortable spacing padding room tight cramped"
 
 msgctxt "search"
 msgid "directx dx12 vulkan graphics api priority processor cpu memory ram usage laptop windows"
-msgstr ""
+msgstr "图形 API 优先级 处理器 内存 占用 笔记本 directx dx12 vulkan graphics api priority processor cpu memory ram usage laptop windows"
 
 msgid "down"
 msgstr "下"
 
 msgctxt "search"
 msgid "dynamic bitrate frame rate fps connection wifi slow lower"
-msgstr ""
+msgstr "动态码率 帧率 连接 Wi-Fi 慢 降低 dynamic bitrate frame rate fps connection wifi slow lower"
 
 msgctxt "search"
 msgid "edge"
@@ -8305,7 +8570,7 @@ msgstr "边缘 锐化 edge"
 
 msgctxt "search"
 msgid "effects step down quality lag late frames background auto framing"
-msgstr ""
+msgstr "效果 降低质量 卡顿 延迟 帧 背景 自动构图 effects step down quality lag late frames background auto framing"
 
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
@@ -8313,7 +8578,7 @@ msgstr "对焦峰值 斑马纹 伪色 示波器 波形图 RGB分量图 矢量示
 
 #, python-brace-format
 msgid "focus {distance}"
-msgstr ""
+msgstr "对焦 {distance}"
 
 #, python-brace-format
 msgid "frames waited {n} for the card"
@@ -8347,11 +8612,11 @@ msgstr "全局 系统级 热键 后台 其他应用 global system wide hotkeys b
 
 msgctxt "search"
 msgid "gpu graphics card busy game balance processor cpu move effects"
-msgstr ""
+msgstr "显卡 繁忙 游戏 平衡 处理器 移动 效果 gpu graphics card busy game balance processor cpu move effects"
 
 msgctxt "search"
 msgid "gpu graphics card nvidia amd intel integrated discrete laptop hybrid switch choose select"
-msgstr ""
+msgstr "显卡 独显 集成显卡 笔记本 混合 切换 选择 gpu graphics card nvidia amd intel integrated discrete laptop hybrid switch choose select"
 
 msgid "green"
 msgstr "绿色"
@@ -8460,7 +8725,7 @@ msgstr "modprobe 失败"
 
 msgctxt "search"
 msgid "motion animation animations reduce reduced off movement transitions"
-msgstr ""
+msgstr "动画 动效 减少 关闭 运动 过渡 motion animation animations reduce reduced off movement transitions"
 
 msgctxt "search"
 msgid "multiple second cameras add camera several streams remove virtual cameras"
@@ -8482,7 +8747,7 @@ msgid "no picture picked"
 msgstr "未选中画面"
 
 msgid "noise reduction"
-msgstr ""
+msgstr "降噪"
 
 msgid "not streaming"
 msgstr "未串流"
@@ -8585,6 +8850,10 @@ msgid "reload failed"
 msgstr "重新加载失败"
 
 msgctxt "search"
+msgid "remove uninstall undo all cameras usb link rule unload"
+msgstr ""
+
+msgctxt "search"
 msgid "resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 msgstr "分辨率 输出大小 竖屏 横屏 宽高比 自定义 宽度 高度 像素 应用 重新加载 resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 
@@ -8602,7 +8871,7 @@ msgid "seconds"
 msgstr "秒"
 
 msgid "sharpening"
-msgstr ""
+msgstr "锐化"
 
 msgid "sky blue"
 msgstr "天蓝"
@@ -8628,7 +8897,7 @@ msgstr "稳定版 nightly 测试版 发布 通道 构建 测试 stable nightly b
 
 msgctxt "search"
 msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
-msgstr ""
+msgstr "串流尺寸 分辨率 4k 1080p 720p 更小 降低 解码 慢 帧延迟 stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
 
 msgctxt "search"
 msgid "stretch squish aspect tall"
@@ -8644,10 +8913,10 @@ msgstr "平板 手机 屏幕 网页 页面 链接 二维码 tablet phone screen 
 
 msgctxt "search"
 msgid "text size font bigger smaller large small zoom readable"
-msgstr ""
+msgstr "文字大小 字体 更大 更小 大 小 缩放 可读 text size font bigger smaller large small zoom readable"
 
 msgid "the ISO"
-msgstr ""
+msgstr "ISO"
 
 msgid "the card was clear for a while"
 msgstr "显卡已空闲一段时间"
@@ -8656,7 +8925,7 @@ msgid "the device"
 msgstr "设备"
 
 msgid "the focus"
-msgstr ""
+msgstr "对焦"
 
 msgid "the main camera"
 msgstr "主摄"
@@ -8667,11 +8936,14 @@ msgstr "手机没有通过 USB 响应"
 msgid "the phone plugged in over USB is a different one"
 msgstr "通过 USB 连接的是另一部手机"
 
-msgid "the processor was late too and not much quicker than the card"
+msgid "the preview only"
 msgstr ""
 
+msgid "the processor was late too and not much quicker than the card"
+msgstr "处理器也延迟了，而且并不比显卡快多少"
+
 msgid "the shutter speed"
-msgstr ""
+msgstr "快门速度"
 
 msgid "the telephoto"
 msgstr "长焦镜头"
@@ -8687,11 +8959,11 @@ msgstr "至 {output}"
 
 msgctxt "search"
 msgid "tooltip tooltips delay wait hint hover instant"
-msgstr ""
+msgstr "提示 工具提示 延迟 等待 悬停 即时 tooltip tooltips delay wait hint hover instant"
 
 msgctxt "search"
 msgid "tooltip tooltips instant next quick hover hint"
-msgstr ""
+msgstr "提示 工具提示 即时 下一个 快速 悬停 tooltip tooltips instant next quick hover hint"
 
 msgid "towards"
 msgstr "偏向"
@@ -8716,6 +8988,10 @@ msgstr "上"
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "更新 升级 新版本 发布 下载 安装 最新 update upgrade new version release download install latest"
+
+msgctxt "search"
+msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
+msgstr ""
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
 msgstr "未安装 v4l2loopback。请通过包管理器安装（Debian/Ubuntu/Arch 上为 v4l2loopback-dkms，Fedora/Nobara 上通过 RPM Fusion 安装 v4l2loopback），然后重试。"
@@ -8805,7 +9081,7 @@ msgstr "{error}。你可以在“串流输出”中重新尝试“轻量”。"
 
 #, python-brace-format
 msgid "{far}-{near}"
-msgstr ""
+msgstr "{far}-{near}"
 
 #, python-brace-format
 msgid "{file} failed checksum verification (got {digest}...) - not registering"
@@ -8896,6 +9172,22 @@ msgstr "{mode}，无吸附"
 
 #, python-brace-format
 msgid "{m} min {s} s left"
+msgstr "剩余 {m} 分 {s} 秒"
+
+#, python-brace-format
+msgid "{name} (USB)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (Wi-Fi)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not connected)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not ready)"
 msgstr ""
 
 #, python-brace-format
@@ -8912,15 +9204,15 @@ msgstr "{name} 必须是数字，而不是 {value}。"
 
 #, python-brace-format
 msgid "{name} is keeping the graphics card busy."
-msgstr ""
+msgstr "{name} 正在占用显卡。"
 
 #, python-brace-format
 msgid "{name} is using most of the processor."
-msgstr ""
+msgstr "{name} 正在占用大部分处理器。"
 
 #, python-brace-format
 msgid "{name} is using the graphics card"
-msgstr ""
+msgstr "{name} 正在使用显卡"
 
 #, python-brace-format
 msgid "{name} isn't plugged in"
@@ -8944,7 +9236,7 @@ msgstr "{name} 设为 {value}"
 
 #, python-brace-format
 msgid "{name} {ms} ms"
-msgstr ""
+msgstr "{name} {ms} ms"
 
 #, python-brace-format
 msgid "{n} EV"
@@ -8971,8 +9263,9 @@ msgid "{n} fps"
 msgstr "{n} fps"
 
 #, python-brace-format
-msgid "{n} frames"
-msgstr ""
+msgid "{n} frame"
+msgid_plural "{n} frames"
+msgstr[0] ""
 
 #, python-brace-format
 msgid "{n} in all"
@@ -8989,12 +9282,12 @@ msgstr "{n} ms"
 #, python-brace-format
 msgid "{n} photo"
 msgid_plural "{n} photos"
-msgstr[0] ""
+msgstr[0] "{n} 张照片"
 
 #, python-brace-format
 msgid "{n} plugin stopped working"
 msgid_plural "{n} plugins stopped working"
-msgstr[0] ""
+msgstr[0] "{n} 个插件已停止工作"
 
 #, python-brace-format
 msgid "{n} s"
@@ -9094,12 +9387,12 @@ msgstr[0] "{plugins} 已关闭"
 #, python-brace-format
 msgid "{plugins} needs it and won't start without it."
 msgid_plural "{plugins} need it and won't start without it."
-msgstr[0] ""
+msgstr[0] "{plugins} 需要它，没有它就无法启动。"
 
 #, python-brace-format
 msgid "{plugins} stopped working"
 msgid_plural "{plugins} stopped working"
-msgstr[0] ""
+msgstr[0] "{plugins} 已停止工作"
 
 #, python-brace-format
 msgid "{plugin} is installed but switched off. To use it, switch it on and restart Telescope."
@@ -9139,7 +9432,7 @@ msgstr "{size} {fps} fps"
 
 #, python-brace-format
 msgid "{s} s left"
-msgstr ""
+msgstr "剩余 {s} 秒"
 
 #, python-brace-format
 msgid "{temp} °C"
@@ -9158,7 +9451,7 @@ msgid "{wheel} colour"
 msgstr "{wheel}颜色"
 
 msgid "∞"
-msgstr ""
+msgstr "∞"
 
 #~ msgid "3 photos, 1 EV apart"
 #~ msgstr "3 张照片，间隔 1 EV"
@@ -10893,6 +11186,10 @@ msgstr ""
 #~ msgid "The On Air webhook didn't go through"
 #~ msgstr "On Air Webhook 发送失败"
 
+#, python-brace-format
+#~ msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
+#~ msgstr "自你配对以来，{phone} 上的 Telescope 应用已发生变化。请点按“添加设备”重新配对。"
+
 #~ msgid "The browser warns that the connection isn't private: it's this computer's own certificate. On iPhone tap Show Details, then visit this website. In Chrome tap Advanced, then Proceed."
 #~ msgstr "浏览器会警告连接不是私密连接：这是由于使用了这台电脑自己的证书。在 iPhone 上点击“显示详细信息”，然后点击“访问此网站”。在 Chrome 中点击“高级”，然后点击“继续前往”。"
 
@@ -11609,6 +11906,10 @@ msgstr ""
 #, python-brace-format
 #~ msgid "{name} isn't a TelescopePlugin class."
 #~ msgstr "{name} 不是 TelescopePlugin 类。"
+
+#, python-brace-format
+#~ msgid "{n} frames"
+#~ msgstr "{n} 帧"
 
 #, python-brace-format
 #~ msgid "{n} m"

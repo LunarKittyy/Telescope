@@ -595,7 +595,19 @@ fn running_out_of_file_handles_doesnt_spin_the_accept_loop() {
     let port = run.server.port();
     let stat = std::fs::File::open("/proc/self/stat").unwrap(); // opened now: none will be left to open it with
     let open = std::fs::read_dir("/proc/self/fd").unwrap().count() as u64;
-    let limit = libc::rlimit { rlim_cur: open + 8, rlim_max: open + 8 };
+    /// The limit as it was, put back however the test ends. Only the soft limit is lowered, since a hard one can't be raised again.
+    struct Limit(libc::rlimit);
+    impl Drop for Limit {
+        fn drop(&mut self) {
+            // SAFETY: a valid struct getrlimit filled
+            unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &self.0) };
+        }
+    }
+    let mut was = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+    // SAFETY: a valid out-pointer
+    assert_eq!(unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut was) }, 0);
+    let was = Limit(was);
+    let limit = libc::rlimit { rlim_cur: open + 8, rlim_max: was.0.rlim_max };
     // SAFETY: a plain call with a valid struct; nextest runs each test in a process of its own
     assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &limit) }, 0);
     let mut held = Vec::new();

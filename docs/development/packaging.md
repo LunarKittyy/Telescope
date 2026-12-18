@@ -1,4 +1,4 @@
-<!-- covers: .github/workflows .github/check_release.py rust/tools installer rust/windows rust/crates/system/src/update_guard.rs rust/crates/vision/src/pack.rs rust/crates/vision/vision_pack.json rust/crates/vision/matting_pack.json; checked: 532e11545 -->
+<!-- covers: .github/workflows .github/check_release.py rust/tools installer rust/windows rust/crates/system/src/update_guard.rs rust/crates/vision/src/pack.rs rust/crates/vision/vision_pack.json rust/crates/vision/matting_pack.json; checked: 9ed63fe59 -->
 # Packaging and CI
 
 How the desktop app is packaged and what each workflow does. [Building](building.md) covers building and trying a change.
@@ -7,15 +7,17 @@ How the desktop app is packaged and what each workflow does. [Building](building
 
 The desktop app packages into the shape the old Python release had, which lets the Python app's updater install it ([the update path](#the-update-path)). `release.yml` runs everything below through `rust-package.yml`.
 
-FFmpeg comes first. `rust/tools/build_ffmpeg.sh` makes a small LGPL build with only the decoders the app opens (about 5 MB instead of about 170 MB) and it needs Ubuntu 22.04 for both targets, Windows' through mingw:
+FFmpeg comes first. `rust/tools/build_ffmpeg.sh` makes a small LGPL build with only the decoders the app opens and the demuxers and protocols for RTSP, SRT and RTMP streams (about 6 MB instead of about 170 MB) and it needs Ubuntu 22.04 for both targets, Windows' through mingw:
 
 ```bash
 docker run --rm -v "$PWD:/src" -w /src ubuntu:22.04 bash -c '
-  apt-get update && apt-get install -y --no-install-recommends build-essential curl ca-certificates xz-utils nasm patchelf pkg-config \
-    libva-dev libdrm-dev zlib1g-dev gcc-mingw-w64-x86-64-win32 libz-mingw-w64-dev
+  apt-get update && apt-get install -y --no-install-recommends build-essential cmake curl ca-certificates xz-utils nasm patchelf pkg-config \
+    libva-dev libdrm-dev zlib1g-dev gcc-mingw-w64-x86-64-win32 g++-mingw-w64-x86-64-win32 libz-mingw-w64-dev
   bash rust/tools/build_ffmpeg.sh linux rust/target/ffmpeg-linux
   bash rust/tools/build_ffmpeg.sh windows rust/target/ffmpeg-windows'
 ```
+
+The script also builds libsrt (a pinned version and checksum, static and without encryption) into libavformat. It is MPL-2.0: its licence and source address go into `THIRD_PARTY_NOTICES.txt` next to FFmpeg's. The script makes one change to it: the Windows destructor returns at once, because otherwise the app could stay running after it quit once a stream had come in over SRT. The only protocols turned on are tcp, udp, rtp, rtmp and srt, and `check_package.py` fails the package when a protocol or demuxer the network stream source needs is missing or others come along. An SRT sender with a passphrase can't connect, since the build has no encryption.
 
 The GPL build with libx264 is only for the tests, which need an H.264 encoder.
 
@@ -79,6 +81,7 @@ These run on pull requests without publishing. `release.yml` calls them for the 
 | `build-apk.yml` | `android/**` | `./gradlew lintDebug testDebugUnitTest`, then `assembleRelease`. In a release it checks the APK isn't debug-signed and keeps its R8 `mapping.txt` for 90 days as the `android-mapping-<build>` artifact, to read crash traces from that build |
 | `rust.yml` | `rust/**` | The `linux` and `windows` checks: each runs its tests with `cargo nextest` in two halves (`linux (1/2)` and `linux (2/2)`, the check named `linux` is green when both pass), and any compiler warning fails them. The `linux` check also runs the Python tests of the fake phone (`rust/tools/test_fake_*.py`). Its `changes` job also checks `VERSION` and that the release checklist names every file. On `master` it runs inside `release.yml` and doesn't start a second time |
 | `rust-package.yml` | `rust/tools/**`, `rust/windows/**`, `installer/**` | Builds both FFmpegs and both packages and an AppImage and runs `check_package.py` on them. On pull requests it also builds a quick `TelescopeSetup.exe` and checks the installer, update and uninstall paths and an unzipped copy moving to the installed one. A release does those on the setup it publishes, in `release.yml` |
+| `lenslink.yml` | `rust/crates/streams/**`, and daily | Runs the LensLink receiver against LensLink's own test phone at a pinned commit. The daily run uses their newest `main` and opens an issue when their test phone or protocol document changed or the test fails |
 | `docs.yml` | every pull request | Lists the docs whose code changed since they were checked in the job summary (it never fails on that) and fails when a doc mentions a file that doesn't exist. See [Keeping docs fresh](../../CONTRIBUTING.md#keeping-docs-fresh) |
 
 The Windows setup (`installer/Telescope.iss`) installs for the current user by default, to `%LOCALAPPDATA%\Programs\Telescope` without admin, because the app updates itself in place and needs a writable folder. The first page also offers "Install for all users (requires admin)", which goes to `Program Files\Telescope Desktop`. `/ALLUSERS` and `/CURRENTUSER` pick a mode from a command line. A computer that already has one install gets no mode page, since Setup reuses the earlier mode. The folder page is shown. A folder with other files in it gets a `Telescope` folder inside it, because the uninstaller clears what the app adds there by name. `Program Files\Telescope` is refused because the camera driver lives there. The setup doesn't touch the camera driver (the first-run checklist installs that).
@@ -94,6 +97,7 @@ None of these publish anything or block a pull request.
 | Workflow | Runs | What it does |
 |---|---|---|
 | `rust-arm64.yml` | On pushes to `master` that touch `rust/**`, or by hand | Builds the workspace and runs its tests on GitHub's ARM64 runners for Linux (in an Ubuntu 26.04 container, since the code needs FFmpeg 8) and Windows 11. A failure doesn't turn the commit red. See the [ARM64 item](../roadmap/future.md#arm64) for what still fails |
+| `rust-macos.yml` | On pushes to `master` that touch `rust/**`, on pull requests that change the workflow, or by hand | Builds the workspace, starts the app and runs the desktop tests on GitHub's Apple Silicon runner. It isn't a required check, but a failure turns the commit red. See the [macOS item](../roadmap/future.md#macos) |
 | `rust-speed.yml` | On pushes to `master`, or by hand | Runs the release-mode test that checks four 1080p streams draw quickly |
 | `deny.yml` | Mondays, or by hand | Runs `cargo deny` on `rust/Cargo.lock` against `rust/deny.toml` (advisories, yanked crates, licences and sources) |
 

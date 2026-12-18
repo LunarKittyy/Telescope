@@ -139,7 +139,8 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
         Box::new(telescope_setup::setup::SetupPlugin::new(outputs.clone(), link.clone(), media, "1.0", telescope_setup::setup::Language::found(&[])).for_platform(LINUX.get())),
         Box::new(telescope_link::plugin::ConnectionPlugin::new(link, telescope_link::shared::Shared::new(Arc::new(NoTunnels))).with_outputs(outputs.clone())),
         Box::new(telescope_link::browser::plugin::BrowserCameraPlugin::new(server, Vec::new)),
-        Box::new(telescope_outputs::webcam::WebcamPlugin::system()),
+        Box::new(telescope_outputs::webcam::WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), Default::default())),
+        Box::new(telescope_streams::scrcpy::ScrcpyPlugin::new(telescope_streams::scrcpy::Adb { find: || None, serve: || () }, std::env::temp_dir())),
         Box::new(telescope_outputs::spout::SpoutPlugin::system()),
         Box::new(telescope_outputs::spout_send::SpoutSendPlugin::system()),
         Box::new(telescope_effects::cinema::CinemaPlugin::new()),
@@ -197,6 +198,7 @@ const NOT_IN_PRESETS: &[(&str, &str)] = &[
     ("wait_screen", "an image path and a size cache, both machine-bound"),
     ("notes", "the teleprompter's text and display are people's own content, kept out on purpose"),
     ("browser_camera", "its address and known browsers belong to one computer"),
+    ("scrcpy", "which phone is connected to this computer and its camera"),
     ("spout_send", "where pictures are shared with other programs on this computer, not a look"),
 ];
 
@@ -385,7 +387,7 @@ fn every_card_in_the_window_folds() {
     };
     assert!(titles.len() > 20, "{titles:?}");
     // Three show only while their source is picked, which Python's findChildren doesn't mind
-    for name in ["browser_camera", "webcam", "spout", "spout_send"] {
+    for name in ["browser_camera", "webcam", "scrcpy", "spout", "spout_send"] {
         w.state.borrow_mut().effects.push(telescope_shell::shell::Effect::Props { plugin: name.into(), ui: "card".into(), props: serde_json::json!({"visible": true}) });
     }
     w.process();
@@ -681,4 +683,143 @@ fn every_setting_can_be_found_by_its_own_name() {
     let lost: Vec<&str> = entries.iter().filter(|e| !telescope_shell::search::search_ex(&entries, &e.name, 5).0.contains(e)).map(|e| e.name.as_str()).collect();
     assert!(lost.is_empty(), "{lost:?}");
     telescope_shell::settings::forget();
+}
+
+fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
+    use std::io::{ErrorKind, Read, Write};
+    use std::net::TcpListener;
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+    use telescope_core::media::FrameSlot;
+    use telescope_shell::worker::{StreamWorker, WorkerEvent};
+
+    fn send(socket: &mut impl Write, kind: u8, keyframe: bool, payload: &[u8]) {
+        let mut bytes = vec![b'O', b'B', b'S', b'C', 1, kind, 0, u8::from(keyframe)];
+        bytes.extend_from_slice(&0u64.to_be_bytes());
+        bytes.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+        bytes.extend_from_slice(payload);
+        socket.write_all(&bytes).unwrap();
+    }
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let dir = telescope_core::testing::scratch_dir("lenslink-removal");
+    let w = build(&dir, None);
+    let plugin = telescope_streams::lenslink::LensLinkPlugin::new(telescope_streams::lenslink::Target::Address(listener.local_addr().unwrap()));
+    assert!(!w.streams.plugin_sources.borrow().contains_key("lenslink:camera"));
+    w.state.borrow_mut().register(Box::new(plugin)).unwrap();
+    w.process();
+
+    let (standby, waiting) = mpsc::channel();
+    let frame_slot = Arc::new(Mutex::new(None::<Arc<dyn FrameSlot>>));
+    let worker_slot = frame_slot.clone();
+    *w.streams.maker.borrow_mut() = Some(Rc::new(move |setup, slot, events| {
+        *worker_slot.lock().unwrap() = Some(slot.clone());
+        let standby = standby.clone();
+        let events = Arc::new(move |event| {
+            if matches!(&event, WorkerEvent::Status(_, text) if text == "Start the camera in LensLink") {
+                let _ = standby.send(());
+            }
+            events(event);
+        });
+        Arc::new(StreamWorker::start(setup, Arc::new(telescope_media::FfmpegMedia), Arc::new(OneCamera), slot, events).unwrap())
+    }));
+    w.stream_plugin_source("lenslink:camera");
+    assert!(w.is_streaming());
+
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let mut socket = loop {
+        match listener.accept() {
+            Ok((socket, _)) => break socket,
+            Err(error) if error.kind() == ErrorKind::WouldBlock && Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(error) => panic!("LensLink did not connect: {error}"),
+        }
+    };
+    socket.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    send(&mut socket, 1, false, br#"{"protocol":1,"kind":"camera","standby":true}"#);
+    waiting.recv_timeout(Duration::from_secs(2)).unwrap();
+    if let Some(video) = video {
+        send(&mut socket, 2, false, br#"{"codec":"h264","width":64,"height":64}"#);
+        for unit in video {
+            send(&mut socket, 3, true, &unit);
+        }
+        let slot = frame_slot.lock().unwrap().clone().unwrap();
+        assert!(slot.wait_newer(0, Duration::from_secs(3)), "LensLink did not publish a picture");
+    }
+
+    let i = w.state.borrow().index(telescope_streams::lenslink::PLUGIN_NAME).unwrap();
+    w.state.borrow_mut().call(i, |plugin, host| plugin.shutdown(host)).unwrap();
+    w.process();
+    assert!(!w.streams.plugin_sources.borrow().contains_key("lenslink:camera"));
+    assert!(!w.is_streaming());
+    assert_eq!(socket.read(&mut [0]).unwrap(), 0, "removal closes the connection");
+    w.shut_down();
+    window::forget();
+}
+
+#[test]
+fn lenslink_can_be_removed_while_connecting() {
+    remove_lenslink(None);
+}
+
+#[test]
+fn lenslink_can_be_removed_while_streaming() {
+    if let Some(video) = telescope_media::test_h264(&[96, 112], 64, 64, 1, false) {
+        remove_lenslink(Some(video));
+    }
+}
+
+#[test]
+fn network_stream_listens_only_while_streaming_and_can_be_removed_while_waiting() {
+    use std::net::TcpListener;
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+    use telescope_core::media::NetworkStream;
+    use telescope_shell::worker::{StreamWorker, WorkerEvent};
+
+    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let free = || TcpListener::bind(("0.0.0.0", port)).is_ok();
+    let dir = telescope_core::testing::scratch_dir("network-stream-removal");
+    let w = build(&dir, None);
+    let media: Arc<dyn telescope_core::media::Media> = Arc::new(telescope_media::FfmpegMedia);
+    let plugin = telescope_streams::network::NetworkStreamPlugin::new(media, NetworkStream::RtmpListen { port });
+    w.state.borrow_mut().register(Box::new(plugin)).unwrap();
+    w.process();
+    assert!(w.streams.plugin_sources.borrow().contains_key("network:stream"));
+    assert!(free(), "adding the source opens no port");
+
+    let (waiting_tx, waiting) = mpsc::channel();
+    *w.streams.maker.borrow_mut() = Some(Rc::new(move |setup, slot, events| {
+        let waiting_tx = waiting_tx.clone();
+        let events = Arc::new(move |event| {
+            if matches!(&event, WorkerEvent::Status(_, text) if text.starts_with("Waiting for the app to send RTMP")) {
+                let _ = waiting_tx.send(());
+            }
+            events(event);
+        });
+        Arc::new(StreamWorker::start(setup, Arc::new(telescope_media::FfmpegMedia), Arc::new(OneCamera), slot, events).unwrap())
+    }));
+    w.stream_plugin_source("network:stream");
+    assert!(w.is_streaming());
+    waiting.recv_timeout(Duration::from_secs(5)).expect("the source says it is waiting for the app");
+    let until = Instant::now() + Duration::from_secs(3);
+    while free() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(!free(), "the port is open while the source waits");
+
+    let i = w.state.borrow().index(telescope_streams::network::PLUGIN_NAME).unwrap();
+    w.state.borrow_mut().call(i, |plugin, host| plugin.shutdown(host)).unwrap();
+    w.process();
+    assert!(!w.streams.plugin_sources.borrow().contains_key("network:stream"));
+    assert!(!w.is_streaming());
+    let until = Instant::now() + Duration::from_secs(3);
+    while !free() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(free(), "removal frees the port");
+    w.shut_down();
+    window::forget();
 }

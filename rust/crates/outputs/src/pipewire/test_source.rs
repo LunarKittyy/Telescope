@@ -1,7 +1,7 @@
 //! A fake video producer for tests, negotiating the way libfunnel does (the library behind Spout2PW): one fixed-size
 //! format per pixel format, a modifier list the producer fixes itself, DMA-BUF buffers it allocates, a driving stream.
 
-use super::ffi::{PwBuffer, SPA_DATA_DMA_BUF, SPA_DATA_MEM_FD};
+use super::ffi::{self, PwBuffer, SpaData, SPA_DATA_DMA_BUF, SPA_DATA_MEM_FD};
 use super::pod::{self, Choice, ObjectPod, Pod, Prop, Scalar, Value};
 use super::{Connection, Stream, StreamConfig, StreamHandler, StreamRef, VideoFormat, PW_DIRECTION_OUTPUT, PW_STREAM_FLAG_ALLOC_BUFFERS, PW_STREAM_FLAG_DRIVER, SPA_ID_INVALID};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
@@ -112,6 +112,24 @@ fn heap_buffer(len: usize) -> Result<OwnedFd, String> {
 
 struct Producer {
     spec: Arc<SourceSpec>,
+    /// The DMA-BUFs handed to the stream's buffers, by buffer, closed when the buffer goes.
+    fds: Vec<(usize, OwnedFd)>,
+}
+
+/// Tells the reader how much of the buffer is picture, through pointers since it maps the same memory.
+///
+/// # Safety
+/// The data's chunk must be the live buffer's.
+unsafe fn write_chunk(data: &SpaData, size: usize, stride: usize) {
+    if data.chunk.is_null() {
+        return;
+    }
+    // SAFETY: the caller's chunk is live
+    unsafe {
+        (&raw mut (*data.chunk).offset).write_volatile(0);
+        (&raw mut (*data.chunk).size).write_volatile(size as u32);
+        (&raw mut (*data.chunk).stride).write_volatile(stride as i32);
+    }
 }
 
 impl StreamHandler for Producer {
@@ -138,34 +156,32 @@ impl StreamHandler for Producer {
         if map == libc::MAP_FAILED {
             return;
         }
-        // SAFETY: the mapping is len bytes and nothing else uses it yet
-        paint(unsafe { std::slice::from_raw_parts_mut(map.cast::<u8>(), len) }, &self.spec, stride);
-        // SAFETY: the mapping made above
-        unsafe { libc::munmap(map, len) };
-        // SAFETY: the buffer is the stream's own, valid inside this callback, and has one data as the Buffers param asked
+        let mut picture = vec![0u8; len];
+        paint(&mut picture, &self.spec, stride);
+        // SAFETY: the mapping made above is len bytes, written and unmapped
         unsafe {
-            let data = &mut *(*(*buffer).buffer).datas;
-            data.kind = SPA_DATA_DMA_BUF;
-            data.fd = std::os::fd::IntoRawFd::into_raw_fd(fd) as i64;
-            data.mapoffset = 0;
-            data.maxsize = len as u32;
-            data.data = std::ptr::null_mut();
-            let chunk = &mut *data.chunk;
-            chunk.offset = 0;
-            chunk.size = len as u32;
-            chunk.stride = stride as i32;
+            std::ptr::copy_nonoverlapping(picture.as_ptr(), map.cast::<u8>(), len);
+            libc::munmap(map, len);
         }
+        // SAFETY: the buffer is the stream's own, valid inside this callback
+        let Some(entry) = (unsafe { ffi::first_data(buffer) }) else { return };
+        // SAFETY: a data entry of that buffer, which only this thread writes here
+        let data = unsafe {
+            (*entry).kind = SPA_DATA_DMA_BUF;
+            (*entry).fd = fd.as_raw_fd() as i64;
+            (*entry).mapoffset = 0;
+            (*entry).maxsize = len as u32;
+            (*entry).data = std::ptr::null_mut();
+            entry.read()
+        };
+        // SAFETY: the data's chunk is the buffer's own
+        unsafe { write_chunk(&data, len, stride) };
+        self.fds.push((buffer as usize, fd));
     }
 
     fn remove_buffer(&mut self, _stream: &StreamRef, buffer: *mut PwBuffer) {
-        if self.spec.memory == Memory::DmaBuf {
-            // SAFETY: the buffer is valid inside this callback, and its fd is the one add_buffer stored
-            let fd = unsafe { (*(*(*buffer).buffer).datas).fd };
-            if fd >= 0 {
-                // SAFETY: the descriptor was made in add_buffer and is closed once
-                unsafe { libc::close(fd as i32) };
-            }
-        }
+        // Only what add_buffer got as far as storing is closed
+        self.fds.retain(|(held, _)| *held != buffer as usize);
     }
 
     fn process(&mut self, stream: &StreamRef) {
@@ -174,16 +190,19 @@ impl StreamHandler for Producer {
             return;
         }
         if self.spec.memory == Memory::MemFd {
-            // SAFETY: the buffer is the stream's own with one mapped data (MAP_BUFFERS), valid until it is queued
-            unsafe {
-                let data = &mut *(*(*buffer).buffer).datas;
+            // SAFETY: the buffer is the stream's own, valid until it is queued
+            if let Some(entry) = unsafe { ffi::first_data(buffer) } {
+                // SAFETY: a data entry of that buffer
+                let data = unsafe { entry.read() };
                 if !data.data.is_null() {
                     let stride = self.spec.width as usize * 4;
-                    paint(std::slice::from_raw_parts_mut(data.data.cast::<u8>(), data.maxsize as usize), &self.spec, stride);
-                    let chunk = &mut *data.chunk;
-                    chunk.offset = 0;
-                    chunk.size = (stride * self.spec.height as usize) as u32;
-                    chunk.stride = stride as i32;
+                    let mut picture = vec![0u8; stride * self.spec.height as usize];
+                    paint(&mut picture, &self.spec, stride);
+                    // SAFETY: data is mapped (MAP_BUFFERS) for maxsize bytes, and the chunk is the buffer's own
+                    unsafe {
+                        std::ptr::copy_nonoverlapping(picture.as_ptr(), data.data.cast::<u8>(), picture.len().min(data.maxsize as usize));
+                        write_chunk(&data, picture.len().min(data.maxsize as usize), stride);
+                    }
                 }
             }
         }
@@ -210,7 +229,7 @@ impl FakeSource {
         // The application allocates the DMA-BUFs itself, and shared memory is left to the stream
         let flags = PW_STREAM_FLAG_DRIVER | PW_STREAM_FLAG_MAP_BUFFERS | if spec.memory == Memory::DmaBuf { PW_STREAM_FLAG_ALLOC_BUFFERS } else { 0 };
         let config = StreamConfig { name: &spec.name, props: &props, direction: PW_DIRECTION_OUTPUT, target: SPA_ID_INVALID, flags };
-        let stream = Arc::new(Stream::connect(connection, &config, &[enum_format(&spec, false)], Box::new(Producer { spec: spec.clone() }))?);
+        let stream = Arc::new(Stream::connect(connection, &config, &[enum_format(&spec, false)], Box::new(Producer { spec: spec.clone(), fds: Vec::new() }))?);
         let running = Arc::new(AtomicBool::new(true));
         let ticker = {
             let (stream, running) = (stream.clone(), running.clone());

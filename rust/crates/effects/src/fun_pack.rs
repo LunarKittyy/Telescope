@@ -1,6 +1,6 @@
-//! The Fun pack plugin: silly effects on the picture. Game Boy is a shader (game_boy.wgsl). The others work
-//! the picture over in a CPU step (fun_effects): they keep a trail, a few frames back or a mask between frames, or draw lines, which
-//! a shader can't, and Python does them with OpenCV on the stream's thread too. Datamosh changes the phone's H.264 packets (mosh.rs).
+//! The Fun pack plugin: silly effects on the picture. The looks that need nothing from the frames before (Game Boy, CRT, VHS, ASCII) are
+//! steps that run either way, as a shader on the card or on the CPU. The others work the picture over in a CPU step (fun_effects): they keep
+//! a trail, a few frames back or a mask between frames, or draw lines, which a shader can't, and Python does them with OpenCV on the stream's thread too. Datamosh changes the phone's H.264 packets (mosh.rs).
 //!
 //! The empty room and the clones are taken from the next frame the shown stream makes, so the step puts what it took in a mailbox
 //! and posts to the plugin, as Python's worker thread signals the card.
@@ -31,6 +31,8 @@ pub const NAME: &str = "fun_pack";
 const UI: &str = concat!(include_str!("../ui/parts.slint"), "\n", include_str!("../ui/vision_status.slint"), "\n", include_str!("../ui/fun_pack.slint"));
 const GAME_BOY: &str = include_str!("game_boy.wgsl");
 const CRT: &str = include_str!("crt.wgsl");
+const VHS: &str = include_str!("vhs.wgsl");
+const ASCII: &str = include_str!("ascii.wgsl");
 const T_TICK: &str = "tick";
 const T_TAKEN: &str = "taken";
 const COUNTDOWN_S: i64 = 3;
@@ -262,6 +264,41 @@ struct FunStep {
     /// A stream that isn't the shown one starts without anyone else's history
     own: Runner,
     spares: Vec<Vec<u8>>,
+    /// What the card's shader is given for a look that has one
+    card: CardLook,
+}
+
+/// What a look's shader is given by the CPU half: the numbers vhs.wgsl and ascii.wgsl ask for.
+enum CardLook {
+    Plain,
+    /// The noise's seed and the number of the frame the card drew last
+    Vhs { seed: u32, t: u32 },
+    /// The glyphs for the cell size the last frame had
+    Ascii { atlas: Box<Option<((usize, usize), Frame)>> },
+}
+
+impl CardLook {
+    fn of(effect: &str) -> CardLook {
+        match effect {
+            "vhs" => CardLook::Vhs { seed: fx::Vhs::new().seed, t: 0 },
+            "ascii" => CardLook::Ascii { atlas: Box::new(None) },
+            _ => CardLook::Plain,
+        }
+    }
+}
+
+/// vhs.wgsl's uniforms for a frame of w x h: the noise's seed and the frame's number, and the size of each pass.
+pub(crate) fn vhs_uniforms(seed: u32, t: u32, w: usize, h: usize) -> Value {
+    let (sw, sh) = fx::vhs_small(w, h);
+    json!({"seed": seed, "t": t, "small": [sw, sh], "pass_sizes": [[sw, sh], [sw, sh], [sw, sh]]})
+}
+
+/// ascii.wgsl's uniforms for a frame of w x h: how many halving passes it takes and the size of each pass (the unused ones one pixel).
+pub(crate) fn ascii_uniforms(w: usize, h: usize) -> Value {
+    let (halvings, cols, rows) = fx::ascii_card(w, h);
+    let mut sizes: Vec<[usize; 2]> = (0..5).map(|k| if k < halvings { [w >> (k + 1), h >> (k + 1)] } else { [1, 1] }).collect();
+    sizes.push([cols.max(1), rows.max(1)]);
+    json!({"halvings": halvings, "cells": [cols.max(1), rows.max(1)], "pass_sizes": sizes})
 }
 
 impl CpuStep for FunStep {
@@ -290,6 +327,29 @@ impl CpuStep for FunStep {
 
     fn keeps_geometry(&self) -> bool {
         keeps_cut_out(&self.frozen.effect)
+    }
+
+    fn card_uniforms(&mut self, width: u32, height: u32) -> Option<Value> {
+        let (w, h) = (width as usize, height as usize);
+        match &mut self.card {
+            CardLook::Plain => None,
+            CardLook::Vhs { seed, t } => {
+                *t = t.wrapping_add(1);
+                Some(vhs_uniforms(*seed, *t, w, h))
+            }
+            CardLook::Ascii { .. } => Some(ascii_uniforms(w, h)),
+        }
+    }
+
+    fn card_size_textures(&mut self, width: u32, height: u32) -> Option<Vec<(String, Frame)>> {
+        let CardLook::Ascii { atlas } = &mut self.card else { return None };
+        let (w, h) = (width as usize, height as usize);
+        let cell = fx::ascii_cell(w, h);
+        let held: &mut Option<((usize, usize), Frame)> = atlas;
+        if held.as_ref().is_none_or(|(size, _)| *size != cell) {
+            *held = Some(fx::ascii_atlas(w, h));
+        }
+        held.as_ref().map(|(_, picture)| vec![("glyphs".into(), picture.clone())])
     }
 
     fn forget_history(&mut self, source: &str) {
@@ -730,7 +790,7 @@ impl FunPackPlugin {
         };
         self.hub.state.lock().unwrap().look = Arc::new(look);
         if !fx::EFFECTS.contains(&self.effect) {
-            // Python runs Off through its runner, which drops the effect before; Datamosh and Game Boy have no picture step to do it
+            // Python runs Off through its runner, which drops the effect before; Datamosh has no picture step to do it
             *self.hub.runner.lock().unwrap() = Runner::default();
         }
         *self.mosh.lock().unwrap() = Mosh { drop_keyframes: true, repeats: self.slider("smear") as u32 };
@@ -940,19 +1000,21 @@ impl Plugin for FunPackPlugin {
     fn frame_step(&mut self) -> Option<FrameStep> {
         let effect = self.effect;
         self.stepped = Some(effect);
-        if effect == "game_boy" {
-            return Some(FrameStep::Shader(ShaderStep { keeps_geometry: false, wgsl: GAME_BOY.into(), uniforms: json!({}), textures: Vec::new() }));
-        }
         if !fx::EFFECTS.contains(&effect) {
             return None;
         }
         let frozen = self.hub.state.lock().unwrap().look.clone();
-        let step = Box::new(FunStep { hub: self.hub.clone(), frozen, own: Runner::default(), spares: Vec::new() });
-        if effect == "crt" {
-            // On the card while it has room, so it adds no trip down and back up between the steps that already run there
-            return Some(FrameStep::Either(ShaderStep { keeps_geometry: false, wgsl: CRT.into(), uniforms: json!({}), textures: Vec::new() }, step));
-        }
-        Some(FrameStep::Cpu(step))
+        let step = Box::new(FunStep { hub: self.hub.clone(), frozen, own: Runner::default(), spares: Vec::new(), card: CardLook::of(effect) });
+        // On the card while it has room, so it adds no trip down and back up between the steps that already run there
+        let shader = |wgsl: &str, uniforms: Value, textures: Vec<(String, Frame)>| ShaderStep { keeps_geometry: false, wgsl: wgsl.into(), uniforms, textures };
+        let card = match effect {
+            "game_boy" => shader(GAME_BOY, json!({}), Vec::new()),
+            "crt" => shader(CRT, json!({}), Vec::new()),
+            "vhs" => shader(VHS, vhs_uniforms(0, 0, 1, 1), Vec::new()),
+            "ascii" => shader(ASCII, ascii_uniforms(1, 1), vec![("glyphs".into(), Frame::new(1, 1, PixelFormat::Rgba, vec![0; 4]))]),
+            _ => return Some(FrameStep::Cpu(step)),
+        };
+        Some(FrameStep::Either(card, step))
     }
 
     fn settings(&self) -> Vec<telescope_core::settings::SettingSpec> {
@@ -1001,5 +1063,5 @@ pub fn english_name(effect: &str) -> &'static str {
 mod tests;
 
 #[cfg(test)]
-#[path = "crt_card_tests.rs"]
-mod crt_card_tests;
+#[path = "fun_card_tests.rs"]
+mod fun_card_tests;

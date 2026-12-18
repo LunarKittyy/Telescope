@@ -47,7 +47,7 @@ pub fn hostname() -> String {
     #[cfg(unix)]
     {
         let mut buf = [0u8; 256];
-        // SAFETY: buf is valid for its length and gethostname NUL-terminates within it on success
+        // SAFETY: buf is valid for the length given; a cut-off name may lack its NUL, which the bounded search below allows for
         let ok = unsafe { libc::gethostname(buf.as_mut_ptr().cast(), buf.len()) } == 0;
         let end = buf.iter().position(|&b| b == 0).unwrap_or(0);
         if ok && end > 0 { String::from_utf8_lossy(&buf[..end]).into_owned() } else { "Computer".into() }

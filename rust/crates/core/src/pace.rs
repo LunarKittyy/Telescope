@@ -52,16 +52,18 @@ impl EvenTiming {
             return arrived_ns;
         }
         // The way here at its quickest lately, in the difference between the two clocks
-        let best = self.seen.iter().map(|&(made, arrived)| arrived as i64 - made as i64).min().unwrap_or(0);
-        let mut late: Vec<u64> = self.seen.iter().map(|&(made, arrived)| (arrived as i64 - made as i64 - best) as u64).collect();
+        // Signed and wider than either clock: the sender's can read anything
+        let apart = |&(made, arrived): &(u64, u64)| i128::from(arrived) - i128::from(made);
+        let best = self.seen.iter().map(apart).min().unwrap_or(0);
+        let mut late: Vec<u64> = self.seen.iter().map(|seen| (apart(seen) - best) as u64).collect();
         late.sort_unstable();
         let first = self.seen.front().map_or(made_ns, |s| s.0);
         let frame_ns = (made_ns - first) / (self.seen.len() as u64 - 1);
         let most = late[late.len() * COVERED_PERCENT / 100];
         let target = if most < frame_ns / EVEN_SHARE { 0 } else { most.min(frame_ns * MAX_HOLD_FRAMES) };
         self.hold_ns = if target > self.hold_ns { target.min(self.hold_ns + RISE_NS) } else { target.max(self.hold_ns.saturating_sub(FALL_NS)) };
-        let due = (made_ns as i64 + best + self.hold_ns as i64) as u64;
-        due.clamp(arrived_ns, arrived_ns + frame_ns * MAX_HOLD_FRAMES)
+        let due = i128::from(made_ns) + best + i128::from(self.hold_ns);
+        due.clamp(i128::from(arrived_ns), i128::from(arrived_ns + frame_ns * MAX_HOLD_FRAMES)) as u64
     }
 }
 
@@ -170,6 +172,19 @@ mod tests {
         for i in 0..2000 {
             let arrived = START + i * FRAME + i * 4_000;
             assert_eq!(pace.due(i * FRAME, arrived), arrived);
+        }
+    }
+
+    #[test]
+    fn a_senders_clock_anywhere_in_its_range_is_paced_the_same() {
+        for base in [i64::MAX as u64 - 100 * FRAME, i64::MAX as u64 + 100 * FRAME, u64::MAX - 200 * FRAME] {
+            let mut pace = EvenTiming::new();
+            for i in 0..150 {
+                let arrived = START + i * FRAME + (i % 2) * 30_000_000;
+                let due = pace.due(base + i * FRAME, arrived);
+                assert!((arrived..=arrived + 2 * FRAME).contains(&due), "frame {i} from {base}");
+            }
+            assert!(pace.hold_ns() > 0);
         }
     }
 }

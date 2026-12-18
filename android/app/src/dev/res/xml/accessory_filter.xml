@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The dev build answers to its own model, so the real app next to it isn't asked about the dev desktop's cable -->
+    <usb-accessory manufacturer="Telescope" model="TelescopeDev" version="1" />
+</resources>

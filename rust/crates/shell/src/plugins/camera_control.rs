@@ -939,7 +939,18 @@ impl CameraControl {
             return;
         };
         self.last_state = Some(state.clone());
-        self.take_in_groups(state);
+        let newly_older = self.take_in_groups(state);
+        let mut resent_wb = false;
+        if newly_older && self.stream.is_some() {
+            // The new commands went out before the phone showed its age, and it didn't know them
+            if self.manual_exp {
+                self.send_exposure(None, None);
+            }
+            if self.manual_wb {
+                self.send_wb_gains();
+                resent_wb = true;
+            }
+        }
         self.lenses.load(&view.lenses);
         let cur = view.current_camera.clone();
         let lens = self.pending_lens.take();
@@ -957,7 +968,10 @@ impl CameraControl {
         }
         self.show_lens(&view);
         self.show_exposure(&view);
-        self.show_wb(&view, state);
+        // An older phone's state has no white balance to show; the gains just sent are what it has now
+        if !resent_wb {
+            self.show_wb(&view, state);
+        }
         // What the phone shows, and nothing sent back: the card is where the phone is, not the other way round
         self.ois.checked = view.ois;
         self.show_focus(&view);
@@ -984,10 +998,13 @@ impl CameraControl {
     }
 
     /// The revisions of a state, as what later polls are told apart from.
-    fn take_in_groups(&mut self, state: &Value) {
+    /// True when this state is the first to show the phone is an older one.
+    fn take_in_groups(&mut self, state: &Value) -> bool {
         let revs = revs_of(state);
+        let was_older = self.older_phone;
         self.older_phone = revs.is_empty() && state.get("wb_mode").is_none() && state.get("cameras").is_some();
         self.revs = (!revs.is_empty()).then_some(revs);
+        self.older_phone && !was_older
     }
 
     fn show_lens(&mut self, view: &CameraControlView) {
@@ -1084,20 +1101,26 @@ impl CameraControl {
         let moved = self.revs.as_ref().map(|before| phone_moved(before, state)).unwrap_or_default();
         let mut groups = moved.clone();
         // Something else on this computer set the exposure (3D's Match): no revision says the phone did it, but the state does
-        if !groups.contains(&"exposure") && self.exposure_moved(state) {
-            if self.edited_lately() {
-                // The answer may be from before the person's own edit; asked for again once the quiet is over
-                let left = self.last_edit.map_or(0, |at| POLL_QUIET.saturating_sub(at.elapsed()).as_millis() as u64);
-                host.schedule(left + 100, REPOLL);
-            } else {
-                groups.push("exposure");
-            }
+        let exposure = !groups.contains(&"exposure") && self.exposure_moved(state);
+        // The torch has no revision either, and another program can switch it through the phone
+        let mut torch = state.get("torch").and_then(Value::as_bool).filter(|on| *on != self.torch.checked);
+        if (exposure || torch.is_some()) && self.edited_lately() {
+            // The answer may be from before the person's own edit; asked for again once the quiet is over
+            let left = self.last_edit.map_or(0, |at| POLL_QUIET.saturating_sub(at.elapsed()).as_millis() as u64);
+            host.schedule(left + 100, REPOLL);
+            torch = None;
+        } else if exposure {
+            groups.push("exposure");
         }
         if !groups.is_empty() {
             self.adopt(state, &groups);
         }
+        if let Some(on) = torch {
+            self.set_torch(on, true);
+            self.torch_on = on;
+        }
         self.take_in_groups(state);
-        !groups.is_empty()
+        !groups.is_empty() || torch.is_some()
     }
 
     /// What the frames say now (the readings Manual starts from) from a poll of the lens the card shows, which no revision announces.
@@ -1709,6 +1732,22 @@ impl CameraControl {
                     person.insert(key.clone(), value.clone());
                 }
             }
+            // A value is only used in the mode it was set in, so an edit saves that mode with it (the phone may have changed the mode itself)
+            for (values, mode) in [(["iso", "shutter_ns"], "exp_manual"), (["wb_kelvin", "wb_tint"], "wb_manual")] {
+                if values.iter().any(|k| live.get(*k) != now.get(*k)) {
+                    if let Some(manual) = now.get(mode) {
+                        person.insert(mode.into(), manual.clone());
+                        // The pair that went out together is saved together (the other half may be what the phone had)
+                        if manual == &Value::Bool(true) {
+                            for k in values {
+                                if let Some(v) = now.get(k) {
+                                    person.insert(k.into(), v.clone());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         self.live = now;
     }
@@ -1802,7 +1841,10 @@ impl CameraControl {
     }
 
     fn on_ui_lens(&mut self, i: usize) {
-        let Some(cam) = self.lenses.cameras.get(i).cloned() else { return };
+        let Some(mut cam) = self.lenses.cameras.get(i).cloned() else { return };
+        if cam.get("id").and_then(Value::as_str) != self.lens_id.as_deref() {
+            cam[telescope_core::lens::PICKED] = json!(true);
+        }
         self.lenses.checked = Some(i);
         self.on_lens_selected(&cam);
     }
@@ -1986,9 +2028,6 @@ impl Plugin for CameraControl {
             Event::SourceSelected { source_id } => self.source = source_id.clone(),
             Event::FocusPoint { x, y } => self.on_focus_point(f64::from(*x), f64::from(*y)),
             Event::MeterPoint { x, y } => self.on_meter_point(f64::from(*x), f64::from(*y)),
-            // A poll that finds a control group the phone changed itself brings the card up to date for that group. So does one that finds the
-            // exposure other than the card has it (3D's Match set it), unless it may have been taken before the person's own latest edit: it would
-            // put the card back to what they just moved away from. Polls that find nothing new leave the card alone.
             Event::CameraSwitched { camera } => {
                 let id = camera.get("id").and_then(Value::as_str);
                 if id.is_some() && id != self.lens_id.as_deref() {
@@ -2003,6 +2042,9 @@ impl Plugin for CameraControl {
                     return;
                 }
             }
+            // A poll that finds a control group the phone changed itself brings the card up to date for that group. So does one that finds the
+            // exposure other than the card has it (3D's Match set it), unless it may have been taken before the person's own latest edit: it would
+            // put the card back to what they just moved away from. Polls that find nothing new leave the card alone.
             Event::PhonePolled { shown: true, state, .. } => {
                 if !self.polled(host, state) {
                     return;
@@ -2013,10 +2055,9 @@ impl Plugin for CameraControl {
                 self.set_manual_wb_widgets(false);
                 self.out.saves += 1;
             }
+            // A phone that hasn't measured a frame yet can't hold what auto has: the dials' values go instead
             Event::PhoneControlRefused { shown: true, action, .. } if action == "exposure_hold" && self.manual_exp && !self.hold_exp => {
-                self.set_exp(false);
-                self.set_manual_exp_widgets(false);
-                self.out.saves += 1;
+                self.send_exposure(None, None);
             }
             Event::TimerFired { owner, token } if owner == "camera_control" && token == REPOLL => {
                 host.request_phone_state(None);

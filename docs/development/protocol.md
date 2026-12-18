@@ -1,4 +1,4 @@
-<!-- covers: android/app/src/main/kotlin/com/telescope/Protocol.kt android/app/src/main/kotlin/com/telescope/HttpWire.kt android/app/src/main/kotlin/com/telescope/SessionEndpoint.kt android/app/src/main/kotlin/com/telescope/SessionServer.kt android/app/src/main/kotlin/com/telescope/UdpVideo.kt android/app/src/main/kotlin/com/telescope/SensorStream.kt android/app/src/main/kotlin/com/telescope/StillJobs.kt android/app/src/main/kotlin/com/telescope/Pairing.kt rust/crates/link/src/phone_client.rs rust/crates/link/src/pairing.rs rust/crates/link/src/udp.rs rust/crates/link/src/stills.rs rust/crates/link/src/sensors.rs rust/crates/link/src/session_client.rs rust/crates/link/src/browser rust/crates/link/web; checked: 532e11545 -->
+<!-- covers: android/app/src/main/kotlin/com/telescope/Protocol.kt android/app/src/main/kotlin/com/telescope/HttpWire.kt android/app/src/main/kotlin/com/telescope/SessionEndpoint.kt android/app/src/main/kotlin/com/telescope/SessionServer.kt android/app/src/main/kotlin/com/telescope/AccessorySession.kt rust/crates/link/src/aoa android/app/src/main/kotlin/com/telescope/UdpVideo.kt android/app/src/main/kotlin/com/telescope/SensorStream.kt android/app/src/main/kotlin/com/telescope/StillJobs.kt android/app/src/main/kotlin/com/telescope/Pairing.kt rust/crates/link/src/phone_client.rs rust/crates/link/src/pairing.rs rust/crates/link/src/udp.rs rust/crates/link/src/stills.rs rust/crates/link/src/sensors.rs rust/crates/link/src/session_client.rs rust/crates/link/src/browser rust/crates/link/web; checked: c2558d614 -->
 # Control API reference
 
 Server is on the phone at port 8080 for `/v1/video`, `/v1/video.h264`, `/v1/video.udp`, `/v1/audio`, `/v1/sensors`, `/v1/state`, `/v1/changes` and `/v1/control` (all only exist while actively streaming); a separate responder on port 7480 serves `/v1/hello`, `/v1/ping`, `/v1/session`, `/v1/unpair` and the `/v1/pair/*` steps of [pairing over the network](#pairing-over-the-network-v1pair). Every request below except `/v1/hello` and `/v1/pair/*` requires an `Authorization: Bearer <token>` header carrying the token this computer got when it paired; missing or unknown tokens get `401`. Authenticated requests on port 8080 also record `X-Telescope-Version`, `X-Telescope-Addresses` and `X-Telescope-Presence` against the paired computer, just like port 7480. With **Local only** on, port 7480 answers any request that didn't arrive over USB (the phone's loopback, where `adb forward` lands) with `403`, except `/v1/ping` and `/v1/unpair`. The desktop reads a `403` on `/v1/hello` as "this phone is in Local only" and checks with `/v1/ping`.
@@ -108,7 +108,7 @@ JSON body `{"action": "<action>", ...params}`.
 
 | `action` | extra params | effect |
 |---|---|---|
-| `camera` | `id=<id>` | Switch camera (group `lens`). Unsupported manual settings or Camera2 auto-hold locks (`ae_lock`, `awb_lock`, `af_lock`) drop on a lens without them and bump their group revision |
+| `camera` | `id=<id> reset_zoom=1 session=<id> seq=<n>` | Switch camera (group `lens`). `reset_zoom=1` (the desktop sends it) starts the new lens unzoomed (group `zoom`), so no frame of it gets the last lens's crop. Unsupported manual settings or Camera2 auto-hold locks (`ae_lock`, `awb_lock`, `af_lock`) drop on a lens without them and bump their group revision |
 | `resolution` | `width=<int> height=<int>` | Set the capture resolution to one of the lens's reported supported sizes |
 | `auto` | - | Restore auto exposure and clear `ae_lock` (group `exposure`) |
 | `exposure` | `iso=<int> shutter=<long ns>` | Set manual ISO and shutter in one step, each fitted to the lens's range (0 or less is refused; group `exposure`) |
@@ -127,7 +127,7 @@ JSON body `{"action": "<action>", ...params}`.
 | `focus_point` | `x=<0..1> y=<0..1> [size=<0..1>]` | Focus on a point of the stream frame (group `focus`), and meter exposure there while it's automatic (group `exposure`). `size` is the region's side as a fraction of the frame's shorter side (default 0.1). Refused on a lens without `supportsFocusPoint`. `/v1/state` then reports `focus_mode: "point"` |
 | `meter_point` | `x=<0..1> y=<0..1> [size=<0..1>]` | Meter exposure on a point of the stream frame while it's automatic and leave focus as it is, for a lens that can't focus on a point. Leaves the exposure revision unchanged. Same `size` as `focus_point`. Refused on a lens without `supportsMeterPoint`. Ends with `focus_point`, `focus_mode` or a lens switch |
 | `focus_distance` | `value=<float diopters>` | Set manual focus distance, fitted to 0-`minFocusDistance` (group `focus`) |
-| `zoom` | `ratio=<float> crop=<float> x=<0..1> y=<0..1>` | Zoom on the phone (group `zoom`): `ratio` is the centred zoom (a multi-lens camera switches lens on it), `crop` extra zoom inside that, centred on `x`, `y` of the view. Android only crops inside the picture at `ratio` 1 and ignores the crop above it, so to a phone with `cropTags` the desktop sends `crop` 1 with a longer lens and crops the rest itself. The desktop sends at most ten a second, the latest framing |
+| `zoom` | `ratio=<float> crop=<float> x=<0..1> y=<0..1> session=<id> seq=<n>` | Zoom on the phone (group `zoom`): `ratio` is the centred zoom (a multi-lens camera switches lens on it), `crop` extra zoom inside that, centred on `x`, `y` of the view. Android only crops inside the picture at `ratio` 1 and ignores the crop above it, so to a phone with `cropTags` the desktop sends `crop` 1 with a longer lens and crops the rest itself. The desktop sends at most ten a second, the latest framing |
 | `ae_comp` | `value=<int steps>` | Set exposure compensation, in the lens's AE-compensation steps (see `aeCompStep`), fitted to `aeCompMin`-`aeCompMax` (group `exposure`) |
 | `nr_mode` | `value=<int 0-4>` | Set noise reduction mode (desktop UI only offers 0/1/2 = Off/Fast/High Quality) |
 | `edge_mode` | `value=<int 0-3>` | Set sharpening/edge mode (desktop UI only offers 0/1/2 = Off/Fast/High Quality) |
@@ -156,6 +156,8 @@ All responses: `{"ok": true}` or `{"ok": false, "error": "..."}`.
 Five control groups can be changed on both the phone and the computer. `exposure` (`auto`, `iso`, `shutter`, `exposure`, `exposure_hold`, `ae_comp`, `ae_lock` and the metering part of `focus_point`), `wb` (`wb_auto`, `wb_gains`, `wb_kelvin`, `wb_hold`, `awb_lock`), `focus` (`focus_mode`, `focus_distance`, `af_lock` and the focus part of `focus_point`), `zoom` (`zoom`) and `lens` (`camera`). The other controls (`bitrate`, `fps_target`, `jpeg_quality`, `nr_mode`, `edge_mode`, `ois`, `torch`, `low_light`, `clean_video`, `black_level_lock`, `resolution`, `notes`, `stats`, `camera_on`, `keyframe`) are desktop-only and have no group or revision. `meter_point` also has no group or revision.
 
 Every applied change to a group bumps its revision number (starting at 0 per stream run) and records its `origin` (`phone` or `computer`). Side effects bump too, for example a lens switch that drops manual focus or `af_lock` bumps both `lens` and `focus`. All controls from HTTP and from the phone UI go through one serialized handler.
+
+The desktop numbers every `camera` and `zoom` it sends: `session` is a random id per desktop client and `seq` rises under it. A control whose `seq` is at or below the last one applied from that id is dropped by the phone, which stops a late copy from undoing what followed. `/v1/state` echoes the last pair it applied as `applied_session` and `applied_seq` (`""` and 0 before any). The phone keeps the pair over restarts of the stream and the app. The desktop doesn't take the lens or zoom from a state that doesn't echo the last one it sent, since that state was read before it. An older phone leaves both out and every state counts.
 
 Revisions are only for adoption. The computer is above the phone and the phone does not refuse its changes (no lock or stale refusals). The last change wins. A control doesn't carry a revision.
 
@@ -314,8 +316,10 @@ The phone's motion and light sensors, for as long as the request remains open. T
 On port 7480. It's the one request without auth and it only identifies the phone, to let the desktop tell its phone from any other one before trusting a USB forward or an address.
 
 ```json
-{ "protocol": 3, "phoneId": "3f9c…", "phoneName": "Pixel 8 Pro", "appVersion": "3.0.0", "build": 236, "presence": 1 }
+{ "protocol": 3, "phoneId": "3f9c…", "phoneName": "Pixel 8 Pro", "appVersion": "3.0.0", "build": 236, "presence": 1, "accessory": 1 }
 ```
+
+`accessory: 1` marks an app that can carry its ports over a USB accessory link (below). Older apps leave it out.
 
 `phoneId` is random, made once per install and is what the desktop stores the phone by. `appVersion` and `build` let the desktop name which app is out of date when the protocols differ.
 
@@ -472,3 +476,23 @@ Desktop to page:
 The answer has no STUN or TURN server. Only the two devices' own addresses are tried and nothing outside the local network is contacted. Its video codecs get `x-google-start-bitrate` and `x-google-max-bitrate`. Without the first Chrome starts at 300 kbps and takes about half a minute to get sharp. `max_kbps` is width × height × fps × 0.15 bits, between 1500 and 12000 kbps.
 
 The page requests that size and rate from the camera and sets the sender's `maxBitrate`, `maxFramerate` and, for a camera that delivers more than asked, `scaleResolutionDownBy`. The mic's sender only has a track while `audio` is true (the Microphone card is on and streaming). The mic is opened raw, without echo cancellation, noise suppression or automatic gain, since the app on the computer does its own. Messages over 64 KB end the connection and binary ones are ignored.
+
+## The USB accessory link (Linux)
+
+On Linux the desktop can reach the phone's ports over the cable without adb. A phone that answered `/v1/hello` with `accessory: 1` and isn't streaming is switched into Android Open Accessory mode (USB 18d1:2d00 or 2d01) with the manufacturer `Telescope` and model `Telescope` (`TelescopeDev` for the dev app). The system opens the app's `AccessoryActivity`. It opens the accessory and answers the desktop. A foreground service with a quiet notification runs while the link is up, which keeps Android from freezing the app. Opening the app by hand opens an accessory that's still attached. The usual protocol then runs over loopback ports the desktop opens. Everything above works unchanged. Pairing still goes over adb.
+
+Frames cross the two bulk pipes: `0xA5`, kind (u8), stream (u16), payload length (u32), all little endian, then the payload of up to 16384 bytes. A frame the desktop writes that ends on a packet boundary needs a zero-length packet after it. The phone's reads ask for 16 KB each time.
+
+| Kind | Code | Direction | Payload |
+|---|---|---|---|
+| Ping, Pong | 1, 2 | desktop sends Ping, the phone answers Pong | 8 bytes, echoed |
+| Open | 9 | desktop to phone | the phone's loopback port (u16). Only the session and stream ports are allowed |
+| Data | 10 | both | bytes of the stream |
+| Close | 11 | both | none. The phone also sends it for a port it couldn't connect |
+| Reset | 14 | desktop to phone, first | none. Closes every stream left from an earlier link |
+
+A phone whose app died while linked gives the host no error. The desktop pings once a second and counts the phone gone after 4 s without a Pong. That closes the open connections and the next ones go over adb. The phone counts the desktop gone after 10 s without a byte and takes its side of the link down, with the cable still in. Unplugging ends the link at once.
+
+Switching a phone, either way, re-enumerates it and drops every adb forward. The desktop does it only while no stream is starting or running over the cable. New forwards wait until it's done. It switches only if a udev rule lets this user open the accessory. A `uaccess` rule counts only for whoever is logged in at the computer itself. If the accessory still can't be opened, no phone is switched until the rules or that login change. A switch that leads to no link is undone with a USB reset, unless a stream has started on adb meanwhile. Quitting waits up to 3 s for the resets. A switch still under way is undone after the window has closed.
+
+A try starts with the phone's next adb check. A phone that was linked before is also tried once adb stops listing it. A failed try is followed by 30 s without another, three tries at most. After 8 minutes a phone that's still an accessory, or has linked before, gets another. A link that had worked for a while is retried at once. After three links in a row that ended within a minute, the next one is delayed by 30 s, twice as long each time after that, up to 8 minutes.

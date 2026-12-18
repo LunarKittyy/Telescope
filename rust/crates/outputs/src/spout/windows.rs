@@ -118,10 +118,10 @@ impl SpoutReader {
     }
 
     fn with_texture(key: &str, handle: u32, gpu: Gpu, texture: SharedTexture, troubles: Arc<Troubles>) -> Result<SpoutReader, String> {
-        let order = ChannelOrder::of_dxgi(texture.format).ok_or_else(|| format!("the sender's picture format (DXGI {}) isn't supported", texture.format))?;
-        let staging = gpu.staging(&texture, 4)?;
-        let lock = AccessLock::for_texture(key, &texture);
-        log::info!("Spout sender {key}: {}x{} on {}", texture.width, texture.height, gpu.adapter);
+        let order = ChannelOrder::of_dxgi(texture.format()).ok_or_else(|| format!("the sender's picture format (DXGI {}) isn't supported", texture.format()))?;
+        let staging = gpu.staging(&texture)?;
+        let lock = AccessLock::for_texture(key, &texture)?;
+        log::info!("Spout sender {key}: {}x{} on {}", texture.width(), texture.height(), gpu.adapter);
         let card_fails = troubles.fails(key, Instant::now());
         let card = if card_fails >= CARD_FAILS_ALLOWED {
             log::info!("Spout sender {key}: the graphics card's conversion failed {card_fails} frames in a row lately, taking pictures as BGRA");
@@ -147,7 +147,7 @@ impl SpoutReader {
             Info::Gone => return Err("the sender has stopped".into()),
             Info::Busy => return Ok(()),
             Info::Found(info) => {
-                if info.share_handle != self.handle || info.width != self.texture.width || info.height != self.texture.height {
+                if info.share_handle != self.handle || info.width != self.texture.width() || info.height != self.texture.height() {
                     let stop = self.stop.clone();
                     *self = SpoutReader::open(&self.key, info.share_handle)?;
                     self.stop = stop;
@@ -179,16 +179,15 @@ impl SpoutReader {
 
     /// Takes the picture as BGRA; the count is read while the texture is locked so it belongs to the picture copied, and only a picture that was read is marked as read.
     fn grab_bgra(&mut self) -> Result<Option<Picture>, String> {
-        if !self.lock.acquire() {
-            return Ok(None);
-        }
+        let Some(held) = self.lock.acquire()? else { return Ok(None) };
         let count = self.count();
-        self.gpu.copy(&self.staging, &self.texture);
-        self.lock.release();
+        let copied = self.gpu.copy(&self.staging, &self.texture);
+        drop(held);
+        copied?;
         let data = self.gpu.read(&self.staging, &self.deadline(READ_WITHIN)).map_err(|e| e.to_string())?;
         self.tracker.read(count);
         self.fresh = false;
-        Ok(Some(Picture { width: self.texture.width, height: self.texture.height, fourcc: fourcc(self.order), data }))
+        Ok(Some(Picture { width: self.texture.width(), height: self.texture.height(), fourcc: fourcc(self.order), data }))
     }
 
     /// The converter, made the first time it's wanted; None once it can't be had.
@@ -211,23 +210,22 @@ impl SpoutReader {
     /// The BGRA of a picture the card is holding in the converter's copy, for a frame its conversion failed on.
     fn bgra_from_card(&mut self) -> Result<Picture, String> {
         let Card::Ready(converter) = &self.card else { return Err("no converter to take the picture from".into()) };
-        self.gpu.copy_source(&self.staging, converter);
+        self.gpu.copy_source(&self.staging, converter)?;
         let data = self.gpu.read(&self.staging, &self.deadline(READ_WITHIN)).map_err(|e| e.to_string())?;
-        Ok(Picture { width: self.texture.width, height: self.texture.height, fourcc: fourcc(self.order), data })
+        Ok(Picture { width: self.texture.width(), height: self.texture.height(), fourcc: fourcc(self.order), data })
     }
 
     /// Copies the sender's picture into the converter's own texture under the sender's lock, which is let go before the shaders run. Ok(None) while the sender holds it, else the frame count read with the copy.
-    fn copy_to_card(&self) -> Result<Option<Count>, String> {
-        if !self.lock.acquire() {
-            return Ok(None);
-        }
+    /// The outer error is the sender's lock; the inner one is the card failing to copy.
+    fn copy_to_card(&mut self) -> Result<Option<Result<Count, String>>, String> {
+        let Some(held) = self.lock.acquire()? else { return Ok(None) };
         let count = self.count();
         let copied = match &self.card {
             Card::Ready(converter) => self.gpu.copy_to_converter(converter, &self.texture),
             _ => Err("no converter".into()),
         };
-        self.lock.release();
-        copied.map(|()| Some(count))
+        drop(held);
+        Ok(Some(copied.map(|()| count)))
     }
 
     /// The card can't copy this sender's texture: this reader takes BGRA from here on.
@@ -246,10 +244,10 @@ impl Grabber for SpoutReader {
         if self.fresh || self.converter().is_none() {
             return Ok(self.grab_bgra()?.map(|picture| (picture, None)));
         }
-        let count = match self.copy_to_card() {
-            Ok(Some(count)) => count,
-            Ok(None) => return Ok(None),
-            Err(why) => {
+        let count = match self.copy_to_card()? {
+            Some(Ok(count)) => count,
+            None => return Ok(None),
+            Some(Err(why)) => {
                 self.give_up_card(&why);
                 return Ok(self.grab_bgra()?.map(|picture| (picture, None)));
             }
@@ -264,7 +262,7 @@ impl Grabber for SpoutReader {
             Ok(data) => {
                 self.card_fails = 0;
                 self.troubles.worked(&self.key);
-                (Picture { width: self.texture.width, height: self.texture.height, fourcc: I420, data }, Some(wait))
+                (Picture { width: self.texture.width(), height: self.texture.height(), fourcc: I420, data }, Some(wait))
             }
             // Stopping: no second readback to wait for
             Err(ReadError::Cancelled) => return Err(ReadError::Cancelled.to_string()),
@@ -289,12 +287,13 @@ impl Grabber for SpoutReader {
             return None;
         }
         match self.copy_to_card() {
-            Ok(Some(_)) => {}
-            Ok(None) => return None,
-            Err(why) => {
+            Ok(Some(Ok(_))) => {}
+            Ok(Some(Err(why))) => {
                 self.give_up_card(&why);
                 return None;
             }
+            // Busy, or a broken lock, which the next picture reports
+            Ok(None) | Err(_) => return None,
         }
         let started = Instant::now();
         let Card::Ready(converter) = &self.card else { return None };

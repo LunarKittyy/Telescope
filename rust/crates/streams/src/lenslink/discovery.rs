@@ -1,0 +1,86 @@
+//! Finds LensLink phones by their `_lenslink._tcp` Bonjour announcement (docs/PROTOCOL.md, Discovery). The port is fixed,
+//! so only the instance name and the address count.
+
+use mdns_sd::{RecvTimeoutError, ServiceDaemon, ServiceEvent};
+use std::net::Ipv4Addr;
+use std::time::{Duration, Instant};
+use telescope_core::media::OpenStop;
+
+const SERVICE_TYPE: &str = "_lenslink._tcp.local.";
+const POLL: Duration = Duration::from_millis(100);
+
+/// A phone that announced itself.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Found {
+    pub name: String,
+    pub address: Ipv4Addr,
+}
+
+/// Phones that announce themselves, in the order they answered: waits up to `wait` for the first one, then `settle` for any others.
+/// Ends early when `open` is stopped. Without multicast (or on a network that drops it) it returns nothing.
+pub fn find(open: &OpenStop, wait: Duration, settle: Duration) -> Vec<Found> {
+    find_type(SERVICE_TYPE, open, wait, settle)
+}
+
+/// The phone behind one announcement: its instance name and the address most likely to be reachable, if it has one.
+fn announced(fullname: &str, service_type: &str, addresses: impl IntoIterator<Item = Ipv4Addr>) -> Option<Found> {
+    let address = addresses.into_iter().filter(|a| !a.is_loopback() && !a.is_unspecified()).min_by_key(|a| (a.is_link_local(), *a))?;
+    let name = fullname.strip_suffix(service_type).map_or(fullname, |name| name.trim_end_matches('.'));
+    Some(Found { name: name.to_string(), address })
+}
+
+fn find_type(service_type: &str, open: &OpenStop, wait: Duration, settle: Duration) -> Vec<Found> {
+    let Ok(daemon) = ServiceDaemon::new() else { return Vec::new() };
+    let Ok(events) = daemon.browse(service_type) else { return Vec::new() };
+    let mut found: Vec<Found> = Vec::new();
+    let mut deadline = Instant::now() + wait;
+    while !open.stopped() {
+        let Some(left) = deadline.checked_duration_since(Instant::now()) else { break };
+        match events.recv_timeout(left.min(POLL)) {
+            Ok(ServiceEvent::ServiceResolved(info)) => {
+                let Some(phone) = announced(info.get_fullname(), service_type, info.get_addresses_v4()) else { continue };
+                if !found.iter().any(|f| f.address == phone.address) {
+                    if found.is_empty() {
+                        deadline = deadline.min(Instant::now() + settle);
+                    }
+                    found.push(phone);
+                }
+            }
+            Ok(_) => {}
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+    }
+    let _ = daemon.shutdown();
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_announcement_gives_the_instance_name_and_the_best_address() {
+        let ip = |text: &str| text.parse::<Ipv4Addr>().unwrap();
+        let phone = announced("Luna's iPhone._lenslink._tcp.local.", SERVICE_TYPE, [ip("169.254.3.4"), ip("192.168.1.20"), ip("127.0.0.1")]).unwrap();
+        assert_eq!(phone, Found { name: "Luna's iPhone".into(), address: ip("192.168.1.20") });
+        assert_eq!(announced("Dot.Name._lenslink._tcp.local.", SERVICE_TYPE, [ip("10.0.0.2")]).unwrap().name, "Dot.Name");
+        // Only a link-local address is still better than none
+        assert_eq!(announced("a._lenslink._tcp.local.", SERVICE_TYPE, [ip("169.254.3.4")]).unwrap().address, ip("169.254.3.4"));
+    }
+
+    #[test]
+    fn an_announcement_without_a_usable_address_is_left_out() {
+        assert_eq!(announced("a._lenslink._tcp.local.", SERVICE_TYPE, []), None);
+        assert_eq!(announced("a._lenslink._tcp.local.", SERVICE_TYPE, [Ipv4Addr::LOCALHOST, Ipv4Addr::UNSPECIFIED]), None);
+    }
+
+    #[test]
+    fn a_stop_ends_the_search_at_once() {
+        let open = OpenStop::default();
+        open.stop();
+        let started = Instant::now();
+        assert!(find(&open, Duration::from_secs(30), Duration::from_secs(1)).is_empty());
+        assert!(started.elapsed() < Duration::from_secs(3));
+    }
+}

@@ -115,15 +115,17 @@ impl Surface {
                 return Err("empty VA-API surface".into());
             }
             let ctx = &*((*(*frame).hw_frames_ctx).data as *const ff::AVHWFramesContext);
-            if ctx.sw_format != ff::AVPixelFormat::AV_PIX_FMT_NV12 || (*frame).width % 2 != 0 || (*frame).height % 2 != 0 {
+            // C's enums are read as ints: the FFmpeg that's running may have values the Rust enums don't
+            let int_of = |field: *const i32| field.read();
+            if int_of(std::ptr::addr_of!(ctx.sw_format).cast()) != ff::AVPixelFormat::AV_PIX_FMT_NV12 as i32 || (*frame).width % 2 != 0 || (*frame).height % 2 != 0 {
                 return Err("surface import needs even-sized NV12".into());
             }
-            let matrix = (*frame).colorspace as i32;
+            let matrix = int_of(std::ptr::addr_of!((*frame).colorspace).cast());
             let coefficients = std::slice::from_raw_parts(ff::sws_getCoefficients(matrix), 4);
             let bt601 = std::slice::from_raw_parts(ff::sws_getCoefficients(5), 4);
             let bt709 = std::slice::from_raw_parts(ff::sws_getCoefficients(1), 4);
             let colour = if coefficients == bt601 { 0 } else if coefficients == bt709 { 16 } else { return Err("unsupported surface colour matrix".into()) }
-                | if (*frame).color_range == ff::AVColorRange::AVCOL_RANGE_JPEG { 32 } else { 0 };
+                | if int_of(std::ptr::addr_of!((*frame).color_range).cast()) == ff::AVColorRange::AVCOL_RANGE_JPEG as i32 { 32 } else { 0 };
             if stream.live.try_update(Ordering::AcqRel, Ordering::Acquire, |n| (n < MAX_SURFACES).then_some(n + 1)).is_err() {
                 return Ok(None);
             }
@@ -255,7 +257,8 @@ impl DecodedSurface for Surface {
                     if download.is_none() {
                         *download = Some(crate::ffmpeg::Codec::h264(None).map_err(|e| format!("{e:?}"))?);
                     }
-                    download.as_mut().unwrap().download_surface(source.0).map_err(|e| format!("{e:?}"))
+                    // SAFETY: source's lock keeps the retained frame alive and unchanged
+                    unsafe { download.as_mut().unwrap().download_surface(source.0) }.map_err(|e| format!("{e:?}"))
                 })();
                 match tried {
                     Ok(frame) => return frame,

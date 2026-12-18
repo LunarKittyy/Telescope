@@ -29,6 +29,8 @@ libjpeg-turbo-rs = { version = "0.9.0", default-features = false, features = ["s
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
+# The user's name and kernel release without libc's shared buffers
+nix = { workspace = true, features = ["user", "feature"] }
 
 # What the system offers for a script when the app's fonts lack a character: Qt asks fontconfig on Linux and DirectWrite on Windows
 [target.'cfg(all(unix, not(target_vendor = "apple")))'.dependencies]
@@ -43,7 +45,7 @@ fontique = "0.11"
 
 [target.'cfg(windows)'.dependencies]
 # The language list in Windows' settings, which Qt reads and only WinRT has
-windows = { version = "0.62", features = ["Foundation_Collections", "System_UserProfile", "Win32_Foundation", "Win32_Security", "Win32_System_Performance", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Wdk_Graphics_Direct3D"] }
+windows = { version = "0.62", features = ["Foundation_Collections", "System_UserProfile", "Win32_Foundation", "Win32_Security", "Win32_System_Performance", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Wdk_Graphics_Direct3D"] }
 
 [features]
 # Lets a test of another crate run the avx2_too functions on their plain loops (see image::scalar_switch)

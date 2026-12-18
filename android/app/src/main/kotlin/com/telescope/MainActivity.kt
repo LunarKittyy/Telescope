@@ -230,6 +230,7 @@ class MainActivity : LookActivity() {
         cardPortBusy.visibility = if (SessionEndpoint.portBusy) View.VISIBLE else View.GONE
         SessionEndpoint.screenStarted(this)
         syncWaitForComputer()
+        AccessoryLink.resume(this)
         // Notes the computer sent while the app wasn't on screen, and that weren't closed since
         if (NotesBoard.wantsScreen && CameraStreamService.instance?.isStreaming == true) startActivity(NotesActivity.intent(this))
         NetworkPairing.requests.listener = { runOnUiThread { renderPairRequest() } }

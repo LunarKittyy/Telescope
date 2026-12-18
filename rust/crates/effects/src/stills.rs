@@ -665,15 +665,47 @@ pub fn pictures() -> PathBuf {
 /// SHGetKnownFolderPath(FOLDERID_Pictures), which is what Qt asks for and which follows a folder moved to another drive or OneDrive.
 #[cfg(windows)]
 pub fn known_pictures() -> Option<PathBuf> {
-    use windows::Win32::System::Com::CoTaskMemFree;
-    use windows::Win32::UI::Shell::{FOLDERID_Pictures, SHGetKnownFolderPath, KF_FLAG_DONT_VERIFY};
-    // SAFETY: the call hands back a string it allocated, which is copied and freed here
-    unsafe {
-        let path = SHGetKnownFolderPath(&FOLDERID_Pictures, KF_FLAG_DONT_VERIFY, None).ok()?;
-        let text = path.to_string().ok();
-        CoTaskMemFree(Some(path.0 as *const _));
-        text.filter(|t| !t.is_empty()).map(PathBuf::from)
+    use windows::core::{GUID, PWSTR};
+    use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
+    use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_APARTMENTTHREADED};
+    use windows::Win32::UI::Shell::{FOLDERID_Pictures, KF_FLAG_DONT_VERIFY};
+    // Declared here because the generated binding drops the string on failure, and it has to be freed either way
+    #[link(name = "shell32")]
+    unsafe extern "system" {
+        fn SHGetKnownFolderPath(id: *const GUID, flags: u32, token: *mut std::ffi::c_void, path: *mut *mut u16) -> i32;
     }
+    /// The string the call allocated, freed on drop (null is fine to free).
+    struct Allocated(*mut u16);
+    impl Drop for Allocated {
+        fn drop(&mut self) {
+            // SAFETY: null or what SHGetKnownFolderPath allocated, freed once
+            unsafe { CoTaskMemFree(Some(self.0 as *const _)) };
+        }
+    }
+    /// COM set up on this thread for the call, taken down on drop.
+    struct Apartment;
+    impl Drop for Apartment {
+        fn drop(&mut self) {
+            // SAFETY: only made after a successful CoInitializeEx on this thread
+            unsafe { CoUninitialize() };
+        }
+    }
+    // SAFETY: a success is balanced by Apartment's drop on this thread
+    let entered = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    // A thread already in the other kind of apartment has COM too, which is all the call needs
+    if entered.is_err() && entered != RPC_E_CHANGED_MODE {
+        return None;
+    }
+    let _com = if entered.is_ok() { Some(Apartment) } else { None };
+    let mut path = Allocated(std::ptr::null_mut());
+    // SAFETY: a constant folder id, no token, and a local out-pointer
+    let result = unsafe { SHGetKnownFolderPath(&FOLDERID_Pictures, KF_FLAG_DONT_VERIFY.0 as u32, std::ptr::null_mut(), &mut path.0) };
+    if result < 0 || path.0.is_null() {
+        return None;
+    }
+    // SAFETY: a success leaves a NUL-terminated string
+    let text = unsafe { PWSTR(path.0).to_string() }.ok();
+    text.filter(|t| !t.is_empty()).map(PathBuf::from)
 }
 
 /// Qt's reading of XDG_PICTURES_DIR in a user-dirs.dirs file (the last such line, with its quotes taken off, $HOME filled in and one

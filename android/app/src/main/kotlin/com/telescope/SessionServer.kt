@@ -126,7 +126,7 @@ class SessionServer(
                     // Whether the app is in front is only told over USB, never to the network
                     val front = if (isUsbPeer(socket)) pairable() else null
                     HttpWire.sendJson(out, Json.encodeToString(
-                        Hello.serializer(), Hello(PROTOCOL_VERSION, snap.phoneId, snap.phoneName, appVersion, appBuild, presence = 1, pairable = front)))
+                        Hello.serializer(), Hello(PROTOCOL_VERSION, snap.phoneId, snap.phoneName, appVersion, appBuild, presence = 1, accessory = 1, pairable = front)))
                 }
 
                 Route.PairRequest, Route.PairReveal, Route.PairConfirm, Route.PairWait, Route.PairCancel -> {

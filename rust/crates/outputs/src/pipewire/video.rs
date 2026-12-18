@@ -301,8 +301,10 @@ unsafe fn take_shot(buffer: *mut PwBuffer, negotiated: Negotiated) -> Result<Tak
     }
     // SAFETY: datas is null or holds n_datas entries
     let Some(data) = (unsafe { spa.datas.as_ref() }) else { return Ok(Taken::Nothing) };
-    // SAFETY: the chunk is null or the buffer's own
-    let Some(chunk) = (unsafe { data.chunk.as_ref() }) else { return Ok(Taken::Nothing) };
+    let Some(chunk) = std::ptr::NonNull::new(data.chunk) else { return Ok(Taken::Nothing) };
+    // The chunk is in memory the producer also maps, so it is read once, by value
+    // SAFETY: a non-null chunk is the buffer's own, readable until the buffer is queued again
+    let chunk = unsafe { chunk.as_ptr().read_volatile() };
     // A chunk flagged corrupted (bit 0) or empty is no picture
     if chunk.size == 0 || chunk.flags & 1 != 0 {
         return Ok(Taken::Nothing);
@@ -324,8 +326,8 @@ unsafe fn take_shot(buffer: *mut PwBuffer, negotiated: Negotiated) -> Result<Tak
             }
             let mut packed = vec![0u8; row * height];
             for (y, out) in packed.chunks_exact_mut(row).enumerate() {
-                // SAFETY: the bounds check above keeps every row inside the buffer's memory
-                out.copy_from_slice(unsafe { std::slice::from_raw_parts((data.data as *const u8).add(offset + y * stride), row) });
+                // SAFETY: the bounds check above keeps every row inside the buffer's memory, and out is row bytes of our own
+                unsafe { std::ptr::copy_nonoverlapping((data.data as *const u8).add(offset + y * stride), out.as_mut_ptr(), row) };
             }
             Ok(Taken::Frame(VideoFrame { width: negotiated.width, height: negotiated.height, format: negotiated.format, data: packed }))
         }
@@ -495,10 +497,30 @@ struct Copying {
 // SAFETY: as Parked
 unsafe impl Send for Copying {}
 
+/// The size of a buffer's memory, negative when it can't be read. The producer shares a memfd's file offset, so only a DMA-BUF is sought.
+fn memory_size(fd: std::os::fd::RawFd, dma_buf: bool) -> i64 {
+    if dma_buf {
+        // SAFETY: lseek only takes the descriptor's number
+        return unsafe { libc::lseek(fd, 0, libc::SEEK_END) };
+    }
+    let mut stat = std::mem::MaybeUninit::<libc::stat>::uninit();
+    // SAFETY: fstat writes one stat into the place it's given
+    if unsafe { libc::fstat(fd, stat.as_mut_ptr()) } != 0 {
+        return -1;
+    }
+    // SAFETY: a successful fstat filled it
+    unsafe { stat.assume_init() }.st_size
+}
+
 fn copy_mapped(shot: &Shot) -> Result<Copied, String> {
     let Negotiated { width, height, format } = shot.negotiated;
     let length = shot.map_offset + shot.max_size;
     let fd = shot.fd.as_raw_fd();
+    // A read past the end of the memory kills the program, so a buffer that says it is bigger than it is gets refused
+    let size = memory_size(fd, shot.dma_buf);
+    if size < 0 || (size as u64) < length as u64 {
+        return Err(format!("a buffer's memory is smaller than it says ({size} of {length} bytes)"));
+    }
     // SAFETY: a read-only shared mapping of the shot's own descriptor, unmapped below
     let map = unsafe { libc::mmap(std::ptr::null_mut(), length, libc::PROT_READ, libc::MAP_SHARED, fd, 0) };
     if map == libc::MAP_FAILED {
@@ -529,7 +551,7 @@ fn copy_rows(shot: &Shot, base: *const u8, fd: i32) -> std::io::Result<Vec<u8>> 
             unsafe { copy_from_gpu(src, out) };
         } else {
             // SAFETY: as above
-            out.copy_from_slice(unsafe { std::slice::from_raw_parts(src, row) });
+            unsafe { std::ptr::copy_nonoverlapping(src, out.as_mut_ptr(), row) };
         }
     }
     if shot.dma_buf {
@@ -548,7 +570,7 @@ unsafe fn copy_from_gpu(src: *const u8, out: &mut [u8]) {
         return;
     }
     // SAFETY: the caller vouches for src
-    out.copy_from_slice(unsafe { std::slice::from_raw_parts(src, out.len()) });
+    unsafe { std::ptr::copy_nonoverlapping(src, out.as_mut_ptr(), out.len()) };
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -1141,6 +1163,14 @@ mod tests {
         assert!(matches!(copied, Copied::Skipped(_)));
         let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
         assert!(!maps.contains(&name), "the mapping was left behind");
+    }
+
+    #[test]
+    fn a_buffer_that_claims_more_memory_than_it_has_is_refused() {
+        // One page, said to be three: reading the third would raise SIGBUS
+        let fd = memfd("telescope-short-test", &[0u8; 4096]);
+        let shot = Shot { negotiated: Negotiated { width: 1024, height: 3, format: VideoFormat::Bgra }, fd, dma_buf: false, map_offset: 0, max_size: 12288, offset: 0, stride: 4096 };
+        assert!(copy_mapped(&shot).is_err());
     }
 
     #[test]

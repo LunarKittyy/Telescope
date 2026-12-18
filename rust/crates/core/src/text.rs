@@ -43,6 +43,11 @@ fn font_dirs() -> Vec<PathBuf> {
         dirs.push(home.join(".local/share/fonts"));
         dirs.push(home.join(".fonts"));
     }
+    // macOS keeps Arial in Supplemental
+    dirs.extend(["/System/Library/Fonts".into(), "/Library/Fonts".into()]);
+    if let Some(home) = std::env::home_dir() {
+        dirs.push(home.join("Library/Fonts"));
+    }
     if let Some(windir) = std::env::var_os("WINDIR") {
         dirs.push(PathBuf::from(windir).join("Fonts"));
     }
@@ -106,7 +111,7 @@ pub const BODY_AVERAGE_CHAR: f32 = 8.0;
 pub fn app_font_files(weight: Weight) -> &'static [&'static str] {
     match weight {
         Weight::Regular => &["Inter-Regular.ttf", "Inter.ttf", "DejaVuSans.ttf", "segoeui.ttf", "arial.ttf"],
-        Weight::SemiBold => &["Inter-SemiBold.ttf", "Inter-Bold.ttf", "DejaVuSans-Bold.ttf", "seguisb.ttf", "segoeuib.ttf", "arialbd.ttf"],
+        Weight::SemiBold => &["Inter-SemiBold.ttf", "Inter-Bold.ttf", "DejaVuSans-Bold.ttf", "seguisb.ttf", "segoeuib.ttf", "arialbd.ttf", "arial bold.ttf"],
     }
 }
 
