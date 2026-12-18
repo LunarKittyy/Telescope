@@ -110,6 +110,8 @@ class CameraSessionController(
     private val onH264: (bytes: ByteArray, key: Boolean, config: Boolean) -> Unit = { _, _, _ -> },
     // The encoder failed and the stream went back to MJPEG; the message says why.
     private val onCodecFailed: (String) -> Unit = {},
+    // Called on the camera thread before the camera is opened: false when something else in the app still holds one
+    private val freeCamera: () -> Boolean = { true },
 ) {
     companion object {
         private const val TAG = "CameraSessionController"
@@ -875,7 +877,8 @@ class CameraSessionController(
     fun open(cameraId: String, physicalCameraId: String?, initialEntry: CameraEntry, initialOis: Boolean) {
         currentCamera = initialEntry
         currentOis = initialOis
-        openCamera(cameraId, physicalCameraId)
+        startThread()
+        post { openCamera(cameraId, physicalCameraId) }
     }
 
     // A stream that starts with the camera off: nothing opens until setCameraOn(true).
@@ -1247,14 +1250,23 @@ class CameraSessionController(
         handler       = SafeHandler(handlerThread!!.looper)
     }
 
+    // False when the open mustn't go ahead: the camera isn't free, or a stop came while waiting for it
+    private fun claimCamera(op: String): Boolean {
+        val free = freeCamera()
+        if (stopped) return false
+        if (!free) fail(op, IllegalStateException("Preview's camera didn't close"))
+        return free
+    }
+
     private fun openCamera(openCameraId: String, physicalCameraId: String?) {
+        if (!claimCamera("openCamera")) return
         clearMeasurements()
-        startThread()
         buildOutputs()
 
         val myGeneration = ++cameraGeneration
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         val open = opens.begin()
+        val live = LiveCameras.stream.begin()
         try {
             @Suppress("MissingPermission")
             manager.openCamera(openCameraId, object : CameraDevice.StateCallback() {
@@ -1288,9 +1300,11 @@ class CameraSessionController(
                         fail("openCamera.onError", e)
                     }
                 }
+                override fun onClosed(camera: CameraDevice) { live.end() }
             }, handler)
         } catch (e: Exception) {
             open.end()
+            live.end()
             if (takenBy(e)) cameraTaken("openCamera", e) else fail("openCamera", e)
         }
     }
@@ -2017,6 +2031,7 @@ class CameraSessionController(
         streamWidth = w
         streamHeight = h
         if (cameraOff || heatPaused) return  // the lens it opens with when the camera comes back on
+        if (!claimCamera("switchCameraTo")) return
         onStateChanged(StreamState.Recovering, "switchCameraTo", null)
         stillRebuilding(StillRebuild.Cause.LENS)
 
@@ -2033,6 +2048,7 @@ class CameraSessionController(
         val physId = if (entry.logicalId != null) entry.id else null
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         val open = opens.begin()
+        val live = LiveCameras.stream.begin()
         try {
             @Suppress("MissingPermission")
             manager.openCamera(openId, object : CameraDevice.StateCallback() {
@@ -2067,9 +2083,11 @@ class CameraSessionController(
                         fail("switchCameraTo.onError", e)
                     }
                 }
+                override fun onClosed(camera: CameraDevice) { live.end() }
             }, handler)
         } catch (e: Exception) {
             open.end()
+            live.end()
             if (takenBy(e)) cameraTaken("switchCameraTo", e) else fail("switchCameraTo", e)
         }
     }
@@ -2095,6 +2113,7 @@ class CameraSessionController(
     // tries: how many more times to try, REOPEN_RETRY_MS apart, while the camera can't be opened yet.
     private fun reopen(op: String, tries: Int = 0) {
         if (cameraOff || heatPaused) return  // a new size or codec is simply what it opens with later
+        if (!claimCamera(op)) return
         onStateChanged(StreamState.Recovering, op, null)
         stillRebuilding(StillRebuild.Cause.REOPEN)
 
@@ -2113,6 +2132,7 @@ class CameraSessionController(
         val physId = if (cam.logicalId != null) cam.id else null
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         val open = opens.begin()
+        val live = LiveCameras.stream.begin()
         try {
             @Suppress("MissingPermission")
             manager.openCamera(openId, object : CameraDevice.StateCallback() {
@@ -2148,9 +2168,11 @@ class CameraSessionController(
                         fail("$op.onError", e)
                     }
                 }
+                override fun onClosed(camera: CameraDevice) { live.end() }
             }, handler)
         } catch (e: Exception) {
             open.end()
+            live.end()
             if (takenBy(e)) { cameraTaken(op, e); return }
             // Right after the camera failed it can be briefly unknown ("Unable to retrieve camera characteristics")
             if (tries > 0 && retryReopen(op, tries, myGeneration)) return
