@@ -44,9 +44,13 @@ const STOP_SETTLE_S: f64 = 3.0;
 /// The adb forwards streams hold; UsbTunnels for real.
 pub trait Tunnels: Send + Sync {
     fn acquire(&self, serial: &str, remote_port: u16) -> Option<u16>;
-    /// acquire for the window's thread, which mustn't wait on the phone.
+    /// acquire for the window's thread, which mustn't run adb.
     fn acquire_now(&self, serial: &str, remote_port: u16) -> Option<u16> {
         self.acquire(serial, remote_port)
+    }
+    /// Whether a forward someone holds still works.
+    fn works(&self, _serial: &str, _remote_port: u16) -> bool {
+        true
     }
     fn release(&self, serial: &str, remote_port: u16);
 }
@@ -58,6 +62,10 @@ impl Tunnels for UsbTunnels {
 
     fn acquire_now(&self, serial: &str, remote_port: u16) -> Option<u16> {
         UsbTunnels::acquire_now(self, serial, remote_port)
+    }
+
+    fn works(&self, serial: &str, remote_port: u16) -> bool {
+        self.held_port(serial, remote_port).is_some()
     }
 
     fn release(&self, serial: &str, remote_port: u16) {

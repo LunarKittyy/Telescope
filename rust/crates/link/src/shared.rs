@@ -179,6 +179,11 @@ impl Shared {
         self.tunnels.acquire(serial, STREAM_PORT).is_some()
     }
 
+    /// Whether the forward hold_stream_forward holds is still good.
+    pub fn stream_forward_works(&self, serial: &str) -> bool {
+        self.tunnels.works(serial, STREAM_PORT)
+    }
+
     /// Lets go of hold_stream_forward's hold; the forward goes unless a prepared route still uses it.
     pub fn release_stream_forward(&self, serial: &str) {
         self.tunnels.release(serial, STREAM_PORT);
@@ -550,6 +555,26 @@ mod tests {
         assert_eq!(shared.prepare_route("id-a", &usb()), None);
         assert!(before.elapsed() < std::time::Duration::from_secs(5), "waited {:?}", before.elapsed());
         drop(claim);
+        assert!(shared.hold_stream_forward("serial-1"));
         assert!(shared.prepare_route("id-a", &usb()).is_some());
+    }
+
+    #[test]
+    fn a_forward_that_died_isnt_reopened_on_the_windows_thread() {
+        let opened = Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let count = opened.clone();
+        let forward = move |_: &str, _| {
+            count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Some(41000)
+        };
+        let tunnels = Arc::new(crate::phones::UsbTunnels::new(forward, |_, _| {}));
+        let gate = tunnels.gate();
+        let (shared, _host) = with_phone(tunnels);
+        shared.start_route(None, H264, &|_, _| ready(wifi())).unwrap();
+        assert!(shared.hold_stream_forward("serial-1"));
+        gate.mark_dead("serial-1", &[41000]);
+        assert!(!shared.stream_forward_works("serial-1"));
+        assert_eq!(shared.prepare_route("id-a", &usb()), None);
+        assert_eq!(opened.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
 }

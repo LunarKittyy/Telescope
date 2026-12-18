@@ -584,12 +584,14 @@ impl ConnectionPlugin {
     /// Hands the stream over to route; held: hold_stream_forward holds its forward, let go once prepare_route counted it.
     fn hand_over(&mut self, host: &mut dyn Host, phone_id: &str, route: &RouteSpec, held: bool) {
         let moving = host.hand_over_stream(route, Some(phone_id));
+        // A forward that died after the worker opened it isn't a failed hand-over: the next USB check opens another
+        let died = matches!(route, RouteSpec::Usb { serial } if held && !self.shared.stream_forward_works(serial));
         if let (true, RouteSpec::Usb { serial }) = (held, route) {
             // Removing the forward is adb too when the hand-over didn't take it
             let (shared, serial) = (self.shared.clone(), serial.clone());
             std::thread::spawn(move || shared.release_stream_forward(&serial));
         }
-        if !moving {
+        if !moving && !died {
             self.conn().switch_usb_visible = true;
             self.render(host);
         }
