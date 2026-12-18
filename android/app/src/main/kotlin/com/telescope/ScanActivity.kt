@@ -8,6 +8,20 @@ import com.journeyapps.barcodescanner.CaptureActivity
 
 // The library's scanner screen, kept out from under the system bars so its prompt stays visible
 class ScanActivity : CaptureActivity() {
+    private var lease: CameraLease? = null
+
+    // The scanner's camera counts, so a stream started from the computer meanwhile is turned down as busy
+    override fun onResume() {
+        if (lease == null) lease = CameraOwnership.tryAcquire(CameraOwner.SCAN)
+        super.onResume()
+    }
+
+    override fun onPause() {
+        super.onPause()  // waits for the scanner's camera to close
+        lease?.let { CameraOwnership.release(it.id) }
+        lease = null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SystemBars.pad(findViewById(android.R.id.content))

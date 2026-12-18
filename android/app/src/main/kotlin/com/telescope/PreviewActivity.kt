@@ -26,8 +26,8 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
-import android.os.HandlerThread
 import android.os.IBinder
+import android.os.Looper
 import android.util.Log
 import android.util.Size
 import android.view.Gravity
@@ -41,7 +41,9 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 // Fullscreen live preview; attaches to running stream or opens standalone Camera2 session
@@ -160,8 +162,8 @@ class PreviewActivity : LookActivity() {
     private var currentCameraId: String? = null
     private var cameraDevice: CameraDevice? = null
     private var captureSession: CameraCaptureSession? = null
-    private var handlerThread: HandlerThread? = null
-    private var handler: Handler? = null
+    // Camera callbacks come on the main thread, the one that tears down, so a device can't arrive behind a teardown
+    private val handler = Handler(Looper.getMainLooper())
     // Guards against stale callbacks from superseded camera opens.
     private var standaloneGeneration = 0
 
@@ -400,13 +402,6 @@ class PreviewActivity : LookActivity() {
             .let { Size(it.first, it.second) }
     } catch (_: Exception) { stream }
 
-    // The stream is about to open its camera: close this one and leave, then run [then]
-    private fun leaveForStream(then: () -> Unit) {
-        tearDownPreview()
-        finish()
-        opens.whenSettled { runOnUiThread(then) }  // a camera still opening is closed first
-    }
-
     private fun tearDownPreview() {
         if (tornDown) return
         tornDown = true
@@ -520,8 +515,6 @@ class PreviewActivity : LookActivity() {
     private fun demoOrientation(): Int? =
         if (BuildConfig.DEBUG && intent.hasExtra(DEMO_ORIENTATION)) intent.getIntExtra(DEMO_ORIENTATION, 0) else null
 
-    private val opens = OpensInFlight()
-
     private fun startStandalone(surface: Surface) {
         val manager = getSystemService(CAMERA_SERVICE) as CameraManager
         cameras = CameraCatalog.enumerate(manager)
@@ -531,19 +524,20 @@ class PreviewActivity : LookActivity() {
         }
 
         standalone = this
-        handlerThread = HandlerThread("PreviewCamThread").also { it.start() }
-        handler = Handler(handlerThread!!.looper)
 
         buildLensPills(cameras.map { LensTile(it.id, LensLabel.tile(strings(), it.facing, it.focalMm, it.hasOis, it.kind),
             LensLabel.local(strings(), it.facing, it.focalMm, it.hasOis, it.kind)) }) { id -> switchStandaloneCamera(id, surface) }
-        switchStandaloneCamera(cameras.first().id, surface)
+        // A stream just stopped can still be closing its camera: open once it has
+        val first = Runnable { if (!tornDown && currentCameraId == null) switchStandaloneCamera(cameras.first().id, surface) }
+        LiveCameras.stream.whenSettled { handler.post(first) }
+        handler.postDelayed(first, LiveCameras.CLOSE_WAIT_MS)
     }
 
     private fun switchStandaloneCamera(id: String, surface: Surface) {
         val cam = cameras.find { it.id == id } ?: return
         currentCameraId = id
         refreshPillSelection()
-        closeStandaloneCamera(keepThread = true)
+        closeStandaloneCamera()
         openStandaloneCamera(cam, surface)
     }
 
@@ -557,31 +551,29 @@ class PreviewActivity : LookActivity() {
         val manager = getSystemService(CAMERA_SERVICE) as CameraManager
         val openId = cam.logicalId ?: cam.id
         val physId = if (cam.logicalId != null) cam.id else null
-        val open = opens.begin()
+        val live = LiveCameras.preview.begin()
         try {
             @Suppress("MissingPermission")
             manager.openCamera(openId, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
-                    if (myGeneration != standaloneGeneration) { camera.close(); open.end(); return }
-                    open.end()
+                    if (myGeneration != standaloneGeneration) { camera.close(); return }
                     cameraDevice = camera
                     // The camera can be taken back (a stream starting) between here and the session: close, don't crash.
                     try { openStandaloneSession(camera, surface, physId, myGeneration) } catch (e: Exception) { lostCamera(e) }
                 }
                 override fun onDisconnected(camera: CameraDevice) {
                     camera.close()
-                    open.end()
                     // A stream started from the computer took the camera: leave rather than freeze, so a lens tap can't take it back
                     if (myGeneration == standaloneGeneration) { cameraDevice = null; lostCamera(null) }
                 }
                 override fun onError(camera: CameraDevice, error: Int) {
                     camera.close()
-                    open.end()
                     if (myGeneration == standaloneGeneration) { cameraDevice = null; lostCamera(null) }
                 }
+                override fun onClosed(camera: CameraDevice) { live.end() }
             }, handler)
         } catch (e: Exception) {
-            open.end()
+            live.end()
             // Camera in use or disabled, or permission taken back: say so, the lens buttons stay for another try
             android.util.Log.w(TAG, "Preview could not open camera ${cam.id}", e)
             Toast.makeText(this, getString(R.string.preview_session_failed), Toast.LENGTH_SHORT).show()
@@ -607,12 +599,12 @@ class PreviewActivity : LookActivity() {
                 if (generation != standaloneGeneration) return
                 android.util.Log.w(TAG, "Preview session could not be configured")
                 // The lens buttons stay, so another lens can be tried
-                runOnUiThread { Toast.makeText(this@PreviewActivity, getString(R.string.preview_session_failed), Toast.LENGTH_SHORT).show() }
+                Toast.makeText(this@PreviewActivity, getString(R.string.preview_session_failed), Toast.LENGTH_SHORT).show()
             }
         }
         if (physId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val outCfg = OutputConfiguration(surface).also { it.setPhysicalCameraId(physId) }
-            val exec = Executor { cmd -> handler?.post(cmd) }
+            val exec = Executor { cmd -> handler.post(cmd) }
             camera.createCaptureSession(SessionConfiguration(
                 SessionConfiguration.SESSION_REGULAR, listOf(outCfg), exec, callback))
         } else {
@@ -623,10 +615,10 @@ class PreviewActivity : LookActivity() {
 
     private fun lostCamera(e: Exception?) {
         android.util.Log.w(TAG, "Preview lost the camera", e)
-        runOnUiThread { finish() }
+        finish()
     }
 
-    private fun closeStandaloneCamera(keepThread: Boolean = false) {
+    private fun closeStandaloneCamera() {
         // Invalidate in-flight callbacks so stale ones can't resurrect abandoned camera.
         standaloneGeneration++
         try { captureSession?.stopRepeating() } catch (_: Exception) {}
@@ -634,15 +626,6 @@ class PreviewActivity : LookActivity() {
         try { cameraDevice?.close() } catch (_: Exception) {}
         captureSession = null
         cameraDevice = null
-        if (!keepThread) {
-            val thread = handlerThread
-            val h = handler
-            handlerThread = null
-            handler = null
-            // A camera still opening answers on this thread and has to be closed there, so it stays up until that happens
-            opens.whenSettled { thread?.quitSafely() }
-            h?.postDelayed({ opens.giveUp() }, OPEN_SETTLE_MS)
-        }
     }
 
     private fun applyPreviewTransform(cameraId: String?, bufferSize: Size?, retryCount: Int = 0) {
@@ -842,20 +825,25 @@ class PreviewActivity : LookActivity() {
     }
 
     companion object {
-        // The Preview showing a camera of its own, with no stream to follow (main thread)
+        // The Preview showing a camera of its own, with no stream to follow (set on the main thread)
         @SuppressLint("StaticFieldLeak")  // cleared when it closes
-        private var standalone: PreviewActivity? = null
+        @Volatile private var standalone: PreviewActivity? = null
 
-        // Runs [then] once no Preview holds a camera of its own: a phone may not run a second camera beside it
-        fun releaseStandaloneCamera(then: () -> Unit) {
-            val preview = standalone
-            if (preview != null) preview.leaveForStream(then) else then()
+        // Closes any Preview camera and waits for it, as a phone may not run a second camera beside it. False when it
+        // didn't close in time. Blocks, so never call it on the main thread, which does the closing.
+        fun releaseStandaloneCamera(): Boolean {
+            if (standalone == null && LiveCameras.preview.idle) return true
+            val closed = CountDownLatch(1)
+            Handler(Looper.getMainLooper()).post {
+                standalone?.let { it.tearDownPreview(); it.finish() }
+                LiveCameras.preview.whenSettled { closed.countDown() }
+            }
+            return closed.await(LiveCameras.CLOSE_WAIT_MS, TimeUnit.MILLISECONDS)
         }
 
         private const val TAG = "PreviewActivity"
         private const val FOLLOW_MS = 500L
         private const val MAX_TRANSFORM_RETRIES = 3
-        private const val OPEN_SETTLE_MS = 5_000L  // how long closing waits for a camera still opening
         private const val TRANSFORM_RETRY_DELAY_MS = 150L
         // Debug builds only: open in a state for screenshots (adb shell am start ... --es demo_state ruler:ISO)
         private const val DEMO_STATE = "demo_state"
