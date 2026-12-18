@@ -52,6 +52,4 @@ It's greyed out or won't download
 
 {{ <shot src="steps/green-screen.webp" alt="A cat at a desk in front of a green screen, next to the same picture with the screen swapped for a room" /> }}
 
-{{ <shot src="chroma-poster.webp" alt="The result in Telescope with a blurred room where the screen was" /> }}
-
 Every setting is in [Framing and background](@/reference/framing.md).
