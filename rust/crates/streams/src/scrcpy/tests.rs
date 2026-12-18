@@ -124,9 +124,9 @@ fn a_start_asks_only_for_what_the_camera_has() {
 fn a_phone_is_turned_upright_only_when_it_says_how_it_is_held() {
     let turned = |dump: &str, facing| protocol::parse_held(dump).map(|held| upright_turn(facing, held));
     // Upright, then on its two sides: the sensor's own landscape needs no turn
-    for (quarters, back, front) in [(0, 90, 270), (1, 0, 0), (3, 180, 180)] {
-        let dump = format!("    mProposedRotation={quarters}\n");
-        assert_eq!((turned(&dump, Facing::Back), turned(&dump, Facing::Front)), (Some(back), Some(front)), "{quarters}");
+    for (value, back, front) in [("0", 90, 270), ("1", 0, 0), ("3", 180, 180), ("ROTATION_0", 90, 270), ("ROTATION_90", 0, 0), ("ROTATION_270", 180, 180)] {
+        let dump = format!("    mProposedRotation={value}\n");
+        assert_eq!((turned(&dump, Facing::Back), turned(&dump, Facing::Front)), (Some(back), Some(front)), "{value}");
     }
     assert_eq!(turned("    mProposedRotation=-1\n", Facing::Back), None, "flat, or the screen is off");
     assert_eq!(turned("", Facing::Back), None);
@@ -202,46 +202,136 @@ fn stopping_ends_an_open_that_waits_for_the_server() {
     drop(server.join().unwrap());
 }
 
-/// The whole open against a shell script that answers as adb would.
+/// A shell script that answers as adb would, writing down its calls. {at} in a case stands for the folder it works in.
+#[cfg(unix)]
+macro_rules! fake_adb {
+    ($name:literal, $cases:expr) => {{
+        use std::os::unix::fs::PermissionsExt;
+        static ADB: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+        let folder = telescope_core::testing::scratch_dir($name);
+        let cases = $cases.replace("{at}", &folder.display().to_string());
+        std::fs::write(folder.join("adb"), format!("#!/bin/sh\necho \"$@\" >> '{}/calls'\ncase \"$*\" in\n{cases}\nesac\n", folder.display())).unwrap();
+        std::fs::set_permissions(folder.join("adb"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        ADB.set(folder.join("adb")).unwrap();
+        (Adb { find: || ADB.get().cloned(), serve: || () }, folder)
+    }};
+}
+
+#[cfg(unix)]
+fn calls(folder: &std::path::Path) -> String {
+    std::fs::read_to_string(folder.join("calls")).unwrap_or_default()
+}
+
+/// Waits for something another thread or process does.
+#[cfg(unix)]
+fn until(what: &str, mut done: impl FnMut() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !done() {
+        assert!(Instant::now() < deadline, "{what}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// The port the script was asked to forward, once it was.
+#[cfg(unix)]
+fn forwarded(folder: &std::path::Path) -> u16 {
+    let mut port = 0;
+    until("no forward was asked for", || {
+        let text = std::fs::read_to_string(folder.join("forwarded")).unwrap_or_default();
+        port = text.trim().strip_prefix("tcp:").and_then(|p| p.parse().ok()).unwrap_or(0);
+        port != 0
+    });
+    port
+}
+
+/// The whole open against the script.
 #[cfg(unix)]
 #[test]
 fn a_wireless_phone_adb_dropped_is_connected_again_and_streams() {
-    use std::os::unix::fs::PermissionsExt;
-    static ADB: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-    let folder = telescope_core::testing::scratch_dir("scrcpy-adb");
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let at = folder.display();
-    let script = format!("#!/bin/sh\necho \"$@\" >> '{at}/calls'\ncase \"$*\" in\n\
+    let (adb, folder) = fake_adb!("scrcpy-adb", "\
         'devices -l') cat '{at}/devices' ;;\n\
         'connect 10.0.0.2:5555') cp '{at}/back' '{at}/devices' ;;\n\
-        *'forward tcp:0 '*) cat '{at}/port' ;;\n\
+        *'forward tcp:'*) echo \"$4\" > '{at}/forwarded' ;;\n\
         *list_camera_sizes=true) cat '{at}/cameras' ;;\n\
         *mProposedRotation*) echo '    mProposedRotation=0' ;;\n\
-        *video_source=camera*) exec sleep 30 ;;\n\
-        esac\n");
+        *video_source=camera*) exec sleep 30 ;;");
     let write = |name: &str, text: &str| std::fs::write(folder.join(name), text).unwrap();
-    write("adb", &script);
-    std::fs::set_permissions(folder.join("adb"), std::fs::Permissions::from_mode(0o755)).unwrap();
     write("devices", "List of devices attached\n");
     write("back", "List of devices attached\n10.0.0.2:5555 device model:Test_Phone\n");
-    write("port", &listener.local_addr().unwrap().port().to_string());
     write("cameras", include_str!("../../tests/scrcpy/cameras.txt"));
-    ADB.set(folder.join("adb")).unwrap();
-    let mut plugin = ScrcpyPlugin::new(Adb { find: || ADB.get().cloned(), serve: || () }, folder.clone());
+    let mut plugin = ScrcpyPlugin::new(adb, folder.clone());
     plugin.set_config(&json!({"device": "10.0.0.2:5555", "phones": {"10.0.0.2:5555": {"camera": "front"}}})).unwrap();
-    let server = std::thread::spawn(move || phone(&listener));
+    let asked = folder.clone();
+    let server = std::thread::spawn(move || phone(&TcpListener::bind(("127.0.0.1", forwarded(&asked))).unwrap()));
     let source = ScrcpySource(plugin.shared.clone());
     let (codec, mut feed) = source.open_feed().unwrap_or_else(|e| panic!("{e}"));
     let socket = server.join().unwrap();
     assert_eq!((codec, feed.read().unwrap().data), (Codec::H264, [CONFIG, KEY].concat()));
     assert_eq!((source.auto_canvas(), source.fps(), source.waiting_text()), (Some((1920, 1440)), 30, String::new()));
     drop(feed);
-    let calls = std::fs::read_to_string(folder.join("calls")).unwrap();
+    let calls = calls(&folder);
     let start = calls.lines().find(|l| l.contains("video_source=camera")).unwrap();
-    for part in ["-s 10.0.0.2:5555 shell CLASSPATH=/data/local/tmp/telescope-scrcpy-", "com.genymobile.scrcpy.Server 5.1", "audio=false",
+    for part in ["-s 10.0.0.2:5555 shell CLASSPATH=/data/local/tmp/telescope-scrcpy.jar", "com.genymobile.scrcpy.Server 5.1", "audio=false",
                  "control=false", "tunnel_forward=true", "camera_id=1", "camera_size=1920x1440", "camera_fps=30", "capture_orientation=270"] {
         assert!(start.contains(part), "{part} in {start}");
     }
     assert!(calls.contains("disconnect 10.0.0.2:5555") && calls.contains("forward --remove tcp:"), "{calls}");
     drop(socket);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_stop_while_adb_is_still_forwarding_removes_that_forward() {
+    let (adb, folder) = fake_adb!("scrcpy-forward", "*'forward tcp:'*) echo \"$4\" > '{at}/forwarded'; exec sleep 30 ;;");
+    let open = OpenStop::default();
+    let (stop, asked) = (open.clone(), folder.clone());
+    let stopping = std::thread::spawn(move || {
+        let port = forwarded(&asked);
+        stop.stop();
+        port
+    });
+    assert!(adb.start("cable1", &folder.join("adb"), &[], &open).is_err());
+    let port = stopping.join().unwrap();
+    assert!(calls(&folder).contains(&format!("-s cable1 forward --remove tcp:{port}")), "{}", calls(&folder));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_camera_telescopes_own_app_has_is_left_alone() {
+    let (adb, folder) = fake_adb!("scrcpy-taken", "\
+        'devices -l') printf 'List of devices attached\\ncable1 device model:Test_Phone\\n' ;;\n\
+        *media.camera*) cat '{at}/clients' ;;");
+    let clients = "Active Camera Clients:\n[\n(Camera ID: 0, Cost: 100, PID: 7, Score: 0, State: 2User Id: 0, Client Package Name: com.telescope, \
+                   Conflicting Client Devices: {})]\nAllowed user IDs: 0\n";
+    std::fs::write(folder.join("clients"), clients).unwrap();
+    let source = ScrcpySource(ScrcpyPlugin::new(adb, folder.clone()).shared.clone());
+    assert!(source.open_feed().is_err());
+    assert_eq!(source.waiting_text(), Trouble::TelescopeHasIt.text());
+    let calls = calls(&folder);
+    assert!(!calls.contains("push") && !calls.contains("forward"), "{calls}");
+    assert!(protocol::telescope_among(&clients.replace("com.telescope", "com.telescope.dev")));
+    assert!(!protocol::telescope_among(&clients.replace("com.telescope", "com.android.camera")));
+    assert!(!protocol::telescope_among("Active Camera Clients:\n[]\nAllowed user IDs: 0\nCONNECT device 0 client for Client Package Name: com.telescope,"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_helper_adb_leaves_behind_does_not_hold_the_answer() {
+    let (adb, _) = fake_adb!("scrcpy-helper", "'devices -l') echo 'cable1 device'; sleep 20 & ;;");
+    let began = Instant::now();
+    assert_eq!(adb.devices(&OpenStop::default()).unwrap().len(), 1);
+    assert!(began.elapsed() < Duration::from_secs(3), "{:?}", began.elapsed());
+}
+
+#[cfg(unix)]
+#[test]
+fn turning_the_plugin_off_ends_a_camera_listing() {
+    let (adb, folder) = fake_adb!("scrcpy-listing", "*list_camera_sizes=true) exec sleep 30 ;;");
+    let mut plugin = ScrcpyPlugin::new(adb, folder.clone());
+    plugin.shared.state().set_devices(vec![Device { serial: "cable1".into(), state: "device".into(), model: String::new() }]);
+    plugin.list_cameras();
+    until("no listing started", || calls(&folder).contains("list_camera_sizes"));
+    plugin.shutdown(&mut telescope_core::testing::FakeHost::new());
+    until("the listing went on", || !plugin.shared.listing.load(Ordering::SeqCst));
+    assert!(!plugin.shared.state().cameras.contains_key("cable1"), "a cancelled listing isn't a phone with no cameras");
 }

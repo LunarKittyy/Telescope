@@ -6189,6 +6189,9 @@ msgstr "Telescope strömmar"
 msgid "Telescope isn't running."
 msgstr "Telescope körs inte."
 
+msgid "Telescope on the phone is using the camera. Stop it there, or pick the phone itself."
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
 msgstr "Telescope på {phone} och den här datorn har olika appversioner."

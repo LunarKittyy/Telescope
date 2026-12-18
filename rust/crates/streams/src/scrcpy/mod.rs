@@ -15,7 +15,8 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
+use std::time::Duration;
 use telescope_core::event::Event;
 use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, Fields};
@@ -167,6 +168,7 @@ enum Trouble {
     NotAllowed,
     Away(String),
     OldAndroid,
+    TelescopeHasIt,
     Failed(String),
 }
 
@@ -178,6 +180,7 @@ impl Trouble {
             Trouble::NotAllowed => tr("Allow USB debugging on the phone"),
             Trouble::Away(name) => tr("Waiting for {name}").field("name", name),
             Trouble::OldAndroid => tr("The phone needs Android 12 or newer"),
+            Trouble::TelescopeHasIt => tr("Telescope on the phone is using the camera. Stop it there, or pick the phone itself."),
             Trouble::Failed(_) => tr("The phone couldn't start the camera. Another app may be using it."),
         }
     }
@@ -190,6 +193,7 @@ impl Trouble {
             Trouble::NotAllowed => "USB debugging not allowed".into(),
             Trouble::Away(_) => "the picked phone isn't connected".into(),
             Trouble::OldAndroid => "Android is older than 12".into(),
+            Trouble::TelescopeHasIt => "Telescope on the phone has the camera".into(),
             Trouble::Failed(why) => why.clone(),
         }
     }
@@ -250,6 +254,8 @@ struct Shared {
     poster: Mutex<Option<Arc<dyn Poster>>>,
     scanning: AtomicBool,
     listing: AtomicBool,
+    /// Held while a phone is asked for its cameras.
+    asking: Mutex<()>,
 }
 
 impl Shared {
@@ -265,6 +271,15 @@ impl Shared {
 
     /// The picked phone's cameras, asked of it once.
     fn cameras(&self, serial: &str, open: &OpenStop) -> Result<(), String> {
+        // One at a time: two would push the same file, which the server deletes as it starts
+        let _asking = loop {
+            match self.asking.try_lock() {
+                Ok(guard) => break guard,
+                Err(TryLockError::Poisoned(poisoned)) => break poisoned.into_inner(),
+                Err(TryLockError::WouldBlock) if open.stopped() => return Err("stopped".into()),
+                Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(10)),
+            }
+        };
         if self.state().cameras.get(serial).is_some_and(|c| !c.is_empty()) {
             return Ok(());
         }
@@ -302,6 +317,10 @@ impl Shared {
 
     fn open(&self, open: &OpenStop) -> Result<feed::ScrcpyFeed, Trouble> {
         let serial = self.ready_phone(open)?;
+        // The camera is left to Telescope's own stream: taking it would have the two fight over it
+        if self.adb.telescope_has_camera(&serial, open) {
+            return Err(Trouble::TelescopeHasIt);
+        }
         let started = self.cameras(&serial, open).and_then(|()| {
             let held = self.adb.held(&serial, open);
             let (options, chosen) = {
@@ -398,13 +417,15 @@ pub struct ScrcpyPlugin {
     shared: Arc<Shared>,
     picked_here: bool,
     stopped: bool,
+    /// Ends the listing threads' adb commands at shutdown.
+    background: OpenStop,
 }
 
 impl ScrcpyPlugin {
     /// folder is where the server file is written for adb to push.
     pub fn new(adb: Adb, folder: PathBuf) -> ScrcpyPlugin {
-        let shared = Shared { adb, folder, state: Mutex::default(), poster: Mutex::default(), scanning: AtomicBool::default(), listing: AtomicBool::default() };
-        ScrcpyPlugin { shared: Arc::new(shared), picked_here: false, stopped: false }
+        let shared = Shared { adb, folder, state: Mutex::default(), poster: Mutex::default(), scanning: AtomicBool::default(), listing: AtomicBool::default(), asking: Mutex::default() };
+        ScrcpyPlugin { shared: Arc::new(shared), picked_here: false, stopped: false, background: OpenStop::default() }
     }
 
     /// Lists adb's phones on a thread of its own.
@@ -412,12 +433,14 @@ impl ScrcpyPlugin {
         if self.shared.scanning.swap(true, Ordering::SeqCst) {
             return;
         }
-        let shared = self.shared.clone();
+        let (shared, quit) = (self.shared.clone(), self.background.clone());
         std::thread::spawn(move || {
-            let devices = if (shared.adb.find)().is_some() { shared.adb.devices(&OpenStop::default()).unwrap_or_default() } else { Vec::new() };
-            shared.state().set_devices(devices);
+            let devices = if (shared.adb.find)().is_some() { shared.adb.devices(&quit).unwrap_or_default() } else { Vec::new() };
+            if !quit.stopped() {
+                shared.state().set_devices(devices);
+                shared.post(P_DEVICES);
+            }
             shared.scanning.store(false, Ordering::SeqCst);
-            shared.post(P_DEVICES);
         });
     }
 
@@ -432,9 +455,13 @@ impl ScrcpyPlugin {
         if self.shared.listing.swap(true, Ordering::SeqCst) {
             return;
         }
-        let shared = self.shared.clone();
+        let (shared, quit) = (self.shared.clone(), self.background.clone());
         std::thread::spawn(move || {
-            if let Err(error) = shared.cameras(&serial, &OpenStop::default()) {
+            if let Err(error) = shared.cameras(&serial, &quit) {
+                if quit.stopped() {
+                    shared.listing.store(false, Ordering::SeqCst);
+                    return;
+                }
                 telescope_core::diagnostics::events().add("INFO", &format!("scrcpy: couldn't list the cameras: {error}"));
                 // Remembered as none, or every scan would ask again
                 shared.state().cameras.insert(serial, Vec::new());
@@ -596,12 +623,14 @@ impl Plugin for ScrcpyPlugin {
 
     fn setup(&mut self, host: &mut dyn Host) {
         self.stopped = false;
+        self.background = OpenStop::default();
         *self.shared.poster.lock().unwrap_or_else(|e| e.into_inner()) = host.poster();
         host.add_stream_source(Arc::new(ScrcpySource(self.shared.clone())));
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
         self.stopped = true;
+        self.background.stop();
         host.cancel_schedule(T_SCAN);
         host.clear_issue(Some(PLUGIN_NAME), None);
         host.remove_stream_source(SCRCPY_SOURCE);

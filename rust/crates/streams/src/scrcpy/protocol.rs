@@ -117,8 +117,20 @@ pub enum Facing {
 /// None while it lies flat or its screen is off.
 pub fn parse_held(dump: &str) -> Option<u32> {
     let value = dump.split_once("mProposedRotation=")?.1.split_whitespace().next()?;
-    let quarters: u32 = value.parse().ok().filter(|q| *q < 4)?;
+    // A number of quarter turns, or the constant's name (ROTATION_90)
+    let quarters: u32 = match value.strip_prefix("ROTATION_") {
+        Some(degrees) => degrees.parse().ok().filter(|d| d % 90 == 0).map(|d: u32| d / 90),
+        None => value.parse().ok(),
+    }.filter(|q| *q < 4)?;
     Some((360 - 90 * quarters) % 360)
+}
+
+/// Whether Telescope's phone app is among the active camera clients of `dumpsys media.camera`.
+pub fn telescope_among(dump: &str) -> bool {
+    let Some((_, after)) = dump.split_once("Active Camera Clients:") else { return false };
+    let clients = after.split("Allowed user").next().unwrap_or_default();
+    clients.split("Client Package Name: ").skip(1)
+        .any(|client| matches!(client.split([',', ')']).next().map(str::trim), Some("com.telescope" | "com.telescope.dev")))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -6174,6 +6174,9 @@ msgstr "Telescope đang truyền phát"
 msgid "Telescope isn't running."
 msgstr "Telescope hiện không chạy."
 
+msgid "Telescope on the phone is using the camera. Stop it there, or pick the phone itself."
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
 msgstr "{phone} và máy tính này đang dùng phiên bản ứng dụng khác nhau."

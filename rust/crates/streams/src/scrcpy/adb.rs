@@ -3,6 +3,7 @@
 use super::protocol::{self, Camera, Device};
 use std::collections::VecDeque;
 use std::io::Read;
+use std::net::{Ipv4Addr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -15,8 +16,13 @@ const LIST_TIME: Duration = Duration::from_secs(15);
 const PUSH_TIME: Duration = Duration::from_secs(20);
 const SHORT_TIME: Duration = Duration::from_secs(5);
 /// What a command may say before the rest is dropped.
-const MAX_OUTPUT: u64 = 256 << 10;
+const MAX_OUTPUT: usize = 256 << 10;
 const LOG_LINES: usize = 30;
+/// How long output may still take after a command ended.
+const DRAIN_TIME: Duration = Duration::from_millis(500);
+/// The server's file on the phone, one for each use. The next try overwrites what a pulled cable left behind.
+const CAMERA_FILE: &str = "/data/local/tmp/telescope-scrcpy.jar";
+const LIST_FILE: &str = "/data/local/tmp/telescope-scrcpy-list.jar";
 
 #[derive(Clone, Copy)]
 pub struct Adb {
@@ -47,30 +53,26 @@ impl Adb {
     /// The command's output, both streams. It's killed after timeout or once open is stopped.
     fn run(&self, serial: Option<&str>, args: &[&str], timeout: Duration, open: &OpenStop) -> Result<String, String> {
         let mut child = self.command(serial, args)?.spawn().map_err(|e| format!("adb couldn't run: {e}"))?;
-        let read = |pipe: Option<Box<dyn Read + Send>>| std::thread::spawn(move || {
-            let mut out = Vec::new();
-            if let Some(mut pipe) = pipe {
-                let _ = (&mut pipe).take(MAX_OUTPUT).read_to_end(&mut out);
-                let _ = std::io::copy(&mut pipe, &mut std::io::sink());
-            }
-            String::from_utf8_lossy(&out).into_owned()
-        });
-        let out = read(child.stdout.take().map(|p| Box::new(p) as _));
-        let err = read(child.stderr.take().map(|p| Box::new(p) as _));
+        let out = Pipe::read(child.stdout.take());
+        let err = Pipe::read(child.stderr.take());
         let deadline = Instant::now() + timeout;
         let status = loop {
             match child.try_wait() {
                 Ok(Some(status)) => break status,
                 Ok(None) if Instant::now() < deadline && !open.stopped() => std::thread::sleep(Duration::from_millis(10)),
                 _ => {
-                    // The readers aren't joined: a server adb started could still hold the pipes
                     let _ = child.kill();
                     let _ = child.wait();
                     return Err(format!("adb {} didn't finish", args.first().unwrap_or(&"")));
                 }
             }
         };
-        let text = out.join().unwrap_or_default() + &err.join().unwrap_or_default();
+        // A helper the command left behind can hold the pipes open. What has arrived by then is enough
+        let drained = Instant::now() + DRAIN_TIME;
+        while !(out.thread.is_finished() && err.thread.is_finished()) && Instant::now() < drained && !open.stopped() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let text = out.text() + &err.text();
         if status.success() { Ok(text) } else { Err(text.trim().lines().last().unwrap_or("adb failed").to_string()) }
     }
 
@@ -92,9 +94,8 @@ impl Adb {
     }
 
     pub fn cameras(&self, serial: &str, local: &Path, open: &OpenStop) -> Result<Vec<Camera>, String> {
-        let (_, remote) = remote_name();
-        self.push(serial, local, &remote, open)?;
-        let mut args = server_args(&remote);
+        self.push(serial, local, LIST_FILE, open)?;
+        let mut args = server_args(LIST_FILE);
         args.push("list_camera_sizes=true".into());
         let mut words = vec!["shell"];
         words.extend(args.iter().map(String::as_str));
@@ -112,14 +113,21 @@ impl Adb {
         protocol::parse_held(&out)
     }
 
+    /// Whether Telescope's own app on the phone has a camera open.
+    pub fn telescope_has_camera(&self, serial: &str, open: &OpenStop) -> bool {
+        let words = ["shell", "dumpsys media.camera | sed -n '/Active Camera Clients/,/Allowed user/p'"];
+        self.run(Some(serial), &words, SHORT_TIME, open).is_ok_and(|out| protocol::telescope_among(&out))
+    }
+
     /// Starts the server with these options and a forward to it. Both end when the Server drops.
     pub fn start(&self, serial: &str, local: &Path, options: &[String], open: &OpenStop) -> Result<Server, String> {
-        let (scid, remote) = remote_name();
-        self.push(serial, local, &remote, open)?;
-        let out = self.run(Some(serial), &["forward", "tcp:0", &format!("localabstract:scrcpy_{scid:08x}")], SHORT_TIME, open)?;
-        let port: u16 = out.trim().lines().last().and_then(|l| l.trim().parse().ok()).ok_or("adb gave no port")?;
+        let scid = session_id();
+        self.push(serial, local, CAMERA_FILE, open)?;
+        let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).and_then(|l| l.local_addr()).map_err(|e| format!("no free port: {e}"))?.port();
+        // Made before the forward: adb can have made it even when its command was stopped before saying so
         let mut server = Server { adb: *self, serial: serial.into(), port, child: None, log: Arc::default() };
-        let mut args = server_args(&remote);
+        self.run(Some(serial), &["forward", &format!("tcp:{port}"), &format!("localabstract:scrcpy_{scid:08x}")], SHORT_TIME, open)?;
+        let mut args = server_args(CAMERA_FILE);
         args.extend([format!("scid={scid:08x}"), "tunnel_forward=true".into(), "audio=false".into(), "control=false".into(),
                      "video_source=camera".into()]);
         args.extend_from_slice(options);
@@ -133,12 +141,38 @@ impl Adb {
     }
 }
 
-/// The session id and the server's file on the phone for one run.
-fn remote_name() -> (u32, String) {
+/// What one of a command's pipes has said so far.
+struct Pipe {
+    said: Arc<Mutex<Vec<u8>>>,
+    thread: std::thread::JoinHandle<()>,
+}
+
+impl Pipe {
+    fn read(pipe: Option<impl Read + Send + 'static>) -> Pipe {
+        let said: Arc<Mutex<Vec<u8>>> = Arc::default();
+        let kept = said.clone();
+        let thread = std::thread::spawn(move || {
+            let Some(mut pipe) = pipe else { return };
+            let mut chunk = [0; 4096];
+            while let Ok(count @ 1..) = pipe.read(&mut chunk) {
+                let mut kept = kept.lock().unwrap_or_else(|e| e.into_inner());
+                let room = MAX_OUTPUT.saturating_sub(kept.len());
+                kept.extend_from_slice(&chunk[..count.min(room)]);
+            }
+        });
+        Pipe { said, thread }
+    }
+
+    fn text(&self) -> String {
+        String::from_utf8_lossy(&self.said.lock().unwrap_or_else(|e| e.into_inner())).into_owned()
+    }
+}
+
+/// A name for one run's socket, apart from any other run's.
+fn session_id() -> u32 {
     static COUNT: AtomicU32 = AtomicU32::new(0);
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u32).unwrap_or_default();
-    let scid = (now ^ std::process::id().rotate_left(16)).wrapping_add(COUNT.fetch_add(1, Ordering::Relaxed)) & 0x7fff_ffff;
-    (scid, format!("/data/local/tmp/telescope-scrcpy-{scid:08x}.jar"))
+    (now ^ std::process::id().rotate_left(16)).wrapping_add(COUNT.fetch_add(1, Ordering::Relaxed)) & 0x7fff_ffff
 }
 
 fn server_args(remote: &str) -> Vec<String> {

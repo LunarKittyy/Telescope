@@ -6174,6 +6174,9 @@ msgstr "Telescope 正在串流"
 msgid "Telescope isn't running."
 msgstr "Telescope 未在运行。"
 
+msgid "Telescope on the phone is using the camera. Stop it there, or pick the phone itself."
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
 msgstr "{phone} 上的 Telescope 与这台电脑的应用版本不同。"
