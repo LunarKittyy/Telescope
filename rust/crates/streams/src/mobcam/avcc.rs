@@ -1,10 +1,8 @@
 //! Turns what Mobcam sends, an avcC record and access units with length prefixes, into the Annex B the decoder reads.
 
-use crate::h264;
+use crate::h264::{self, DELIMITER};
 
 const START_CODE: [u8; 4] = [0, 0, 0, 1];
-/// An access unit delimiter. The decoder gives a picture once the next unit starts, and this starts it right away.
-const DELIMITER: [u8; 6] = [0, 0, 0, 1, 0x09, 0xf0];
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Config {

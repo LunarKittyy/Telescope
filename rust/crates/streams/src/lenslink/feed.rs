@@ -121,7 +121,7 @@ impl LensLinkFeed {
             };
             match protocol::receive(&mut self.socket, progress)? {
                 Message::Video { .. } if !self.usable => {}
-                Message::Video { data, keyframe, arrived_ns } => {
+                Message::Video { mut data, keyframe, arrived_ns } => {
                     self.saw_video = true;
                     let idr = h264::check_access_unit(&data)?;
                     if !(self.synced || keyframe && idr) {
@@ -132,6 +132,7 @@ impl LensLinkFeed {
                     }
                     self.synced = true;
                     self.video_by = Instant::now() + VIDEO_TIME;
+                    data.extend_from_slice(&h264::DELIMITER);
                     return Ok(Packet { data, time_ns: arrived_ns });
                 }
                 // What we asked for: the picture starts again from a fresh keyframe
