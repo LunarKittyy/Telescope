@@ -982,10 +982,14 @@ class CameraSessionController(
     @Volatile private var wantedLens: CameraEntry? = null
     @Volatile private var wantedSize: Pair<Int, Int>? = null
     // The number of the computer's last camera control the camera has carried out, for the frames' tags
-    @Volatile private var openSwitch = 0L
+    private val switches = SwitchStamp()
 
-    // Queued behind the switch that control asked for, so no frame from before it gets its number
-    fun noteSwitch(number: Long) = post { openSwitch = number }
+    // Queued behind the switch that control asked for. Only requests built from here on carry the number, so a frame still on its way
+    // doesn't get it, and a pick of the lens already open builds the request again to carry it
+    fun noteSwitch(number: Long) = post {
+        switches.number = number
+        captureSession?.let(::stillRestartStream)
+    }
 
     fun switchTo(entry: CameraEntry) {
         // Asked again for the lens it's on or going to (the computer resends when a bad link lost the reply): no reopen
@@ -1700,7 +1704,7 @@ class CameraSessionController(
             val fps = cameraFps()
             if (!probe) sessionFps = fps
             applyControls(this, fps, requestZoom = if (probe) zoom else frameZoom.forRequest())
-            previewRecovery.requestTag()?.let { setTag(it) }
+            setTag(switches.tag(previewRecovery.requestTag()))
         }.build()
     }
 
@@ -1968,7 +1972,7 @@ class CameraSessionController(
                 ae == CaptureResult.CONTROL_AE_STATE_CONVERGED ||
                 ae == CaptureResult.CONTROL_AE_STATE_LOCKED || ae == CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED
             result.get(CaptureResult.SENSOR_TIMESTAMP)?.let {
-                if (previewRecovery.result(it, ready, request.tag as? Long)) {
+                if (previewRecovery.result(it, ready, (request.tag as? RequestTag)?.recovery)) {
                     android.util.Log.d(TAG, "Preview AE recovered after still: $ae")
                     previewRecovered()
                 }
@@ -1977,7 +1981,7 @@ class CameraSessionController(
             val cam = currentCamera
             val area = cam?.activeArray
             val taken = result.get(CaptureResult.SENSOR_TIMESTAMP)
-            if (cam != null && area != null && taken != null) CropLog.shared.put(taken / 1000, reportedShare(result, cam, area), cam.id, openSwitch)
+            if (cam != null && area != null && taken != null) CropLog.shared.put(taken / 1000, reportedShare(result, cam, area), cam.id, (request.tag as? RequestTag)?.switch ?: 0)
             result.get(CaptureResult.SENSOR_FRAME_DURATION)?.let { ns ->
                 synchronized(frameDurations) {
                     frameDurations.addLast(ns)

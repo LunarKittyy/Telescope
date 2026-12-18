@@ -275,6 +275,15 @@ class H264StreamTest {
     }
 
     @Test
+    fun `a capture request keeps the switch number it was built with`() {
+        val stamp = SwitchStamp().apply { number = 1 }
+        val onItsWay = stamp.tag(5)
+        stamp.number = 2
+        assertEquals(RequestTag(1, 5), onItsWay)
+        assertEquals(RequestTag(2, null), stamp.tag(null))
+    }
+
+    @Test
     fun `the crop log keeps each frame's lens with its crop`() {
         val log = CropLog()
         log.put(10_000, crop(1f), "0", 7)

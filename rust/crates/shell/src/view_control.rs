@@ -1514,6 +1514,29 @@ mod tests {
     }
 
     #[test]
+    fn a_frame_without_its_mark_doesnt_drop_the_wait_on_a_marked_stream() {
+        let (mut vc, mut view) = (ViewController::new(), View::default());
+        vc.hold_for_lens(&view, Some("2"));
+        vc.set_view(&mut view, &change(Some(2.0), None, None), 0.0);
+        vc.stream_start(&view, "p1", 1, 0.0);
+        let gate = vc.gate();
+        for k in 0..12 {
+            gate.for_frame_snapshot("p1", &named("2", &NEUTRAL), 0.1 + f64::from(k) * 0.03, true);
+        }
+        assert_eq!(total(gate.for_frame_snapshot("p1", &tagged(&NEUTRAL), 0.5, true).unwrap()), 1.0);
+    }
+
+    #[test]
+    fn a_phone_that_restarted_during_a_reconnect_is_taken_by_its_lens() {
+        let (mut vc, view, gate) = preset_on_a_stream("2", 2.0);
+        vc.lens_asked("2", 11);
+        assert_eq!(zoom_marked(&gate, "2", 0, &NEUTRAL, 1100), 1.0, "no restart: the control isn't carried out yet");
+        vc.stream_start(&view, "p1", 1, 1.5);
+        assert_eq!(zoom_marked(&gate, "0", 0, &NEUTRAL, 1600), 1.0, "the old lens");
+        assert_eq!(zoom_marked(&gate, "2", 0, &NEUTRAL, 1700), 2.0, "the lens asked for, counted from nothing");
+    }
+
+    #[test]
     fn nothing_is_waited_out_before_the_camera_list_has_come() {
         let (mut vc, mut view) = (ViewController::new(), View::default());
         vc.hold_for_lens(&view, Some("2"));

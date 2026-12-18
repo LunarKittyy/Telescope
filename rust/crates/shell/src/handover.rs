@@ -386,6 +386,8 @@ struct Hold {
     limit: Option<f64>,
     /// The next frame lets go.
     released: bool,
+    /// The stream connected again while this waited: the phone may have restarted and be counting from nothing.
+    reconnected: bool,
 }
 
 impl Hold {
@@ -399,7 +401,8 @@ impl Hold {
     /// Whether a frame marked so is the picture asked for: the lens, after the control that asked. A phone that sends no number has only the lens.
     fn arrived(&self, mark: &PhoneLens) -> bool {
         *mark.id == *self.lens && match (self.number, mark.switch) {
-            (Some(asked), Some(taken)) => taken == asked,
+            // 0 is a phone that has carried out no numbered control since its camera started
+            (Some(asked), Some(taken)) => taken == asked || taken == 0 && self.reconnected,
             // Back to a lens before the control for it is queued: nothing of it can be the new picture yet
             (None, _) => !self.returning,
             (Some(_), None) => true,
@@ -412,7 +415,7 @@ struct Inner {
     hold: Option<Hold>,
     /// The view and phone crop the window asked for last.
     latest: Option<(View, (f64, f64, f64))>,
-    /// A frame since the last reset named a lens the phone lists, and how many frames there have been.
+    /// A frame since the last reset marked its lens, and how many frames there have been.
     named: bool,
     frames: u32,
     /// The ids in the phone's camera list; empty until it has come.
@@ -486,7 +489,7 @@ impl ViewGate {
     /// Frames are shown in `framing` until `lens` delivers its first one; `crop` is what the phone was last told to send.
     pub fn hold(&self, lens: &str, framing: View, crop: Option<PhoneZoom>) {
         let mut inner = self.0.lock().unwrap();
-        let fresh = Hold { lens: lens.into(), framing, crop, returning: false, number: None, until: None, limit: None, released: false };
+        let fresh = Hold { lens: lens.into(), framing, crop, returning: false, number: None, until: None, limit: None, released: false, reconnected: false };
         inner.hold = Some(match inner.hold.take().filter(|h| !h.released) {
             Some(h) if h.lens == lens => h,
             // One already waiting has its framing on screen: a second preset keeps that, not the first preset's
@@ -519,7 +522,8 @@ impl ViewGate {
     /// The same stream connected again: everything said by the frames before goes, but a hold carries on. False when there is none.
     pub fn restart(&self) -> bool {
         let mut inner = self.0.lock().unwrap();
-        let Some(hold) = inner.hold.take() else { return false };
+        let Some(mut hold) = inner.hold.take() else { return false };
+        hold.reconnected = true;
         inner.reset();
         inner.hold = Some(hold);
         true
@@ -656,17 +660,17 @@ impl ViewGate {
         if inner.source.as_deref() != Some(source) {
             return Some(Checked::default());
         }
-        // Only a lens the phone lists shows that it marks its frames, or ends a wait
+        // Only a lens the phone lists ends a wait; any mark shows that the phone marks its frames
         let mark = frame.phone_lens.as_ref();
         let listed = mark.filter(|m| inner.lenses.iter().any(|l| **l == *m.id));
-        inner.named |= listed.is_some();
+        inner.named |= mark.is_some();
         inner.frames = inner.frames.saturating_add(1);
         if let Some(mut hold) = inner.hold.take() {
             let limit = *hold.limit.get_or_insert(now + UNSENT_S);
             let there = listed.is_some_and(|m| hold.arrived(m));
             let late = hold.released || now >= hold.until.unwrap_or(limit);
             // A phone that marks no frames can't say when the new lens is on: it is only waited on as a stream starts
-            if !there && !late && (inner.named || mark.is_some() || inner.frames <= UNNAMED_FRAMES) {
+            if !there && !late && (inner.named || inner.frames <= UNNAMED_FRAMES) {
                 hold.crop = frame.phone_share.or(hold.crop);
                 let shown = hold.shown();
                 inner.hold = Some(hold);

@@ -295,7 +295,7 @@ ss x 4        big-endian `switch` of the last `camera` control the camera has ca
 
 While a preset switches lenses, the computer holds the earlier framing on the old lens. Each frame's crop tag sets how much of that framing is left to crop on the computer. The hold ends at the first frame marked with the new lens's id and the `switch` number of the control that asked for it. A frame buffered from before that control has an older number. The hold gives up 3 seconds after the phone replies to the control, or 10 seconds after the first frame if no reply has come. It carries across a reconnect of the same stream.
 
-An id that isn't in the `cameras` list doesn't count as a lens mark and nothing counts before the list arrives. For an unmarked stream (an older phone, or MJPEG), only the first 10 frames are held. A preset applied later is framed at once.
+Only an id in the `cameras` list ends a hold, and none does before the list arrives. A stream that has shown any mark keeps a hold through frames without one. After a reconnect, a `switch` of 0 means the phone restarted its camera, and the lens id alone ends the hold. For an unmarked stream (an older phone, or MJPEG), only the first 10 frames are held. A preset applied later is framed at once.
 
 ## `GET /v1/video.udp` (experimental)
 

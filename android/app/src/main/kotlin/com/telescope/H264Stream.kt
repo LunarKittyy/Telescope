@@ -210,6 +210,14 @@ class H264ClientQueue(
     }
 }
 
+/** What a capture request remembers: the computer's switch it was built after, and the preview recovery it belongs to. */
+data class RequestTag(val switch: Long, val recovery: Long?)
+
+class SwitchStamp {
+    @Volatile var number = 0L
+    fun tag(recovery: Long?) = RequestTag(number, recovery)
+}
+
 /** What a frame is tagged with: the crop its camera reported, that camera's lens id and the computer's switch it came from. */
 class FrameTag(val share: FloatArray, val lens: String?, val switch: Long = 0)
 
