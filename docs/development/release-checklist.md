@@ -80,11 +80,13 @@ The APK signing key lives in the repository secrets (see [Packaging and CI](pack
 
 The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-Fi.
 
-<!-- due: android/app/src/main/kotlin/com/telescope/Pairing.kt android/app/src/main/kotlin/com/telescope/PairedComputers.kt android/app/src/main/kotlin/com/telescope/SessionServer.kt android/app/src/main/kotlin/com/telescope/SessionEndpoint.kt android/app/src/main/kotlin/com/telescope/LanAnnouncer.kt android/app/src/main/kotlin/com/telescope/Presence.kt android/app/src/main/kotlin/com/telescope/PresenceWorker.kt android/app/src/main/kotlin/com/telescope/PresenceSockets.kt android/app/src/main/kotlin/com/telescope/WifiLink.kt android/app/src/main/kotlin/com/telescope/TlsIdentity.kt android/app/src/main/kotlin/com/telescope/PhoneTls.kt android/app/src/main/kotlin/com/telescope/ScanActivity.kt android/app/src/main/kotlin/com/telescope/SetupSteps.kt android/app/src/main/kotlin/com/telescope/WaitingService.kt android/app/src/main/kotlin/com/telescope/Foreground.kt android/app/src/main/kotlin/com/telescope/RemoteStartNotice.kt android/app/src/main/kotlin/com/telescope/OldComputerNotice.kt rust/crates/link/** rust/tools/test_fake_presence.py  android/app/src/main/kotlin/com/telescope/AccessoryActivity.kt android/app/src/main/kotlin/com/telescope/AccessoryLink.kt android/app/src/main/kotlin/com/telescope/AccessoryService.kt android/app/src/main/kotlin/com/telescope/AccessorySession.kt android/app/src/dev/res/xml/accessory_filter.xml; packages: certifi -->
+<!-- due: android/app/src/main/kotlin/com/telescope/Pairing.kt android/app/src/main/kotlin/com/telescope/PairRequests.kt android/app/src/main/kotlin/com/telescope/PairedComputers.kt android/app/src/main/kotlin/com/telescope/SessionServer.kt android/app/src/main/kotlin/com/telescope/SessionEndpoint.kt android/app/src/main/kotlin/com/telescope/LanAnnouncer.kt android/app/src/main/kotlin/com/telescope/Presence.kt android/app/src/main/kotlin/com/telescope/PresenceWorker.kt android/app/src/main/kotlin/com/telescope/PresenceSockets.kt android/app/src/main/kotlin/com/telescope/WifiLink.kt android/app/src/main/kotlin/com/telescope/TlsIdentity.kt android/app/src/main/kotlin/com/telescope/PhoneTls.kt android/app/src/main/kotlin/com/telescope/ScanActivity.kt android/app/src/main/kotlin/com/telescope/SetupSteps.kt android/app/src/main/kotlin/com/telescope/WaitingService.kt android/app/src/main/kotlin/com/telescope/Foreground.kt android/app/src/main/kotlin/com/telescope/RemoteStartNotice.kt android/app/src/main/kotlin/com/telescope/OldComputerNotice.kt rust/crates/link/** rust/tools/test_fake_presence.py android/app/src/main/kotlin/com/telescope/AccessoryActivity.kt android/app/src/main/kotlin/com/telescope/AccessoryLink.kt android/app/src/main/kotlin/com/telescope/AccessoryService.kt android/app/src/main/kotlin/com/telescope/AccessorySession.kt android/app/src/dev/res/xml/accessory_filter.xml ; packages: certifi -->
 
 - [ ] Add a phone by QR over Wi-Fi on Linux and on Windows and by plugging in over USB on Windows.
 - [ ] The setup guide ticks each step as it's done and the video stage replaces it after the first stream. The APK installs through its QR download link and through its own Install over USB button.
 - [ ] With USB and the debugging prompt not yet accepted, Add a source asks to allow it and pairs once it's accepted.
+- [ ] A phone with Telescope open shows under Found on your network. Add brings up the same code on both screens. Codes match on the computer plus Accept on the phone pairs it (either order). Decline or a closed app is named on the computer with Try again.
+- [ ] A plugged-in phone with Telescope open and USB debugging allowed pairs without a click. With the app closed it shows under Plugged in with a note to open it.
 - [ ] With one phone paired with two computers, both stream (one at a time) and removing one computer on the phone leaves the other working.
 - [ ] With an offline router (no WAN uplink at all), pairing still works and the QR code lists the LAN address.
 - [ ] With a VPN on the desktop only (LAN access permitted), pairing works over the LAN address (the QR lists the LAN address along with the VPN one).
@@ -218,9 +220,9 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### Moblin Mobcam
 
-<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/h264.rs rust/crates/streams/src/mobcam/** -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/h264.rs rust/crates/streams/src/mobcam/** rust/crates/streams/src/usbmux/** -->
 
-- [ ] With an iPhone on a cable, run `iproxy 7790:7790`, set Moblin's stream URL to `mobcam://localhost:7790` and its codec to H.264, go live and start the desktop with `dev --keep --mobcam 127.0.0.1`. The picker lists Moblin Mobcam and the picture arrives the right way up. Changing the resolution in Moblin carries on at the new size, closing Moblin and opening it again brings the picture back, and Stop works at any point.
+- [ ] With an iPhone on a cable, set Moblin's stream URL to `mobcam://localhost:7790` and its codec to H.264, go live and start the desktop with `dev --keep --mobcam`. The picker lists Moblin Mobcam and the picture arrives the right way up. Changing the resolution in Moblin carries on at the new size, closing Moblin and opening it again brings the picture back, and Stop works at any point. Unplug the cable, then stop the stream in Moblin. The waiting screen shows what to do each time. Check Windows with Apple Devices installed too.
 
 ### Android through scrcpy
 
@@ -228,7 +230,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 With an Android 12 or newer phone that has USB debugging on. The Telescope app isn't needed.
 
-- [ ] Plugged in, **Android through scrcpy** in the device picker starts a stream. With the screen on, start it with the phone upright and on each side, for Back and Front. The picture is upright each time. Switching Camera between Back and Front, and picking another Resolution and Frame rate, changes what arrives.
+- [ ] Plugged in, **Android through scrcpy** in the source picker starts a stream. With the screen on, start it with the phone upright and on each side, for Back and Front. The picture is upright each time. Switching Camera between Back and Front, and picking another Resolution and Frame rate, changes what arrives.
 - [ ] After `adb pair` and `adb connect` over Wi-Fi with the cable out, the phone shows on the card as (Wi-Fi) and streams.
 - [ ] Unplugging the phone mid-stream shows the wait screen and plugging it back in picks the stream up. Switching the phone's Wi-Fi off and on does the same for a wireless one.
 - [ ] With the Telescope app on the same phone streaming, starting this source shows that the app is using the camera. The app's stream carries on.

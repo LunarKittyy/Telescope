@@ -1,4 +1,4 @@
-//! `telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...] [--lenslink [IP|auto|usb]] [--mobcam IP[:PORT]] [--rtsp URL | --srt-listen PORT | --rtmp-listen PORT]`: this checkout as a dev desktop next to the real one.
+//! `telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...] [--lenslink [IP|auto|usb]] [--mobcam] [--rtsp URL | --srt-listen PORT | --rtmp-listen PORT]`: this checkout as a dev desktop next to the real one.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -74,34 +74,8 @@ const USB: &str = "usb";
 
 const MOBCAM_ENV: &str = "TELESCOPE_DEV_MOBCAM";
 
-pub fn mobcam_target() -> Option<std::net::SocketAddr> {
-    if !telescope_core::dev_profile::supervised() {
-        return None;
-    }
-    mobcam_address(&std::env::var(MOBCAM_ENV).ok()?)
-}
-
-fn mobcam_address(value: &str) -> Option<std::net::SocketAddr> {
-    value.parse().ok().or_else(|| Some(std::net::SocketAddr::new(value.parse().ok()?, telescope_streams::mobcam::PORT)))
-}
-
-/// `--mobcam IP` or `IP:PORT` names where a forward to the phone's port listens. The value is what the app is told.
-fn take_mobcam(argv: Vec<String>) -> Result<(Option<String>, Vec<String>), String> {
-    let mut target = None;
-    let mut rest = Vec::new();
-    let mut words = argv.into_iter();
-    while let Some(word) = words.next() {
-        if word != "--mobcam" {
-            rest.push(word);
-            continue;
-        }
-        if target.is_some() {
-            return Err("--mobcam can only be given once".into());
-        }
-        let value = words.next().filter(|value| mobcam_address(value).is_some());
-        target = Some(value.ok_or("--mobcam needs a numeric IP address, with an optional port")?);
-    }
-    Ok((target, rest))
+pub fn mobcam() -> bool {
+    telescope_core::dev_profile::supervised() && std::env::var_os(MOBCAM_ENV).is_some()
 }
 
 /// `--lenslink IP` names the phone; `--lenslink` alone or with `auto` looks for the first one that announces itself, and `usb` takes the one on a
@@ -178,10 +152,10 @@ fn expand_home(path: &str) -> PathBuf {
 /// The launcher itself. `run_app` runs the app once with these arguments and settings and gives its exit code.
 pub fn main(launch: &Launch, argv: &[String], run_app: &mut dyn FnMut(&[String], &Env) -> i32) -> Result<i32, String> {
     let (keep, reset) = (argv.iter().any(|a| a == "--keep"), argv.iter().any(|a| a == "--reset"));
-    let others: Vec<String> = argv.iter().filter(|a| *a != "--keep" && *a != "--reset").cloned().collect();
+    let mobcam = argv.iter().any(|a| a == "--mobcam");
+    let others: Vec<String> = argv.iter().filter(|a| !["--keep", "--reset", "--mobcam"].contains(&a.as_str())).cloned().collect();
     let (plugins, rest) = take_plugins(&others)?;
     let (lenslink, rest) = take_lenslink(rest)?;
-    let (mobcam, rest) = take_mobcam(rest)?;
     let (network, rest) = take_network(rest)?;
     if reset {
         match std::fs::remove_dir_all(launch.kept_folder()) {
@@ -209,8 +183,8 @@ pub fn main(launch: &Launch, argv: &[String], run_app: &mut dyn FnMut(&[String],
     if let Some(value) = lenslink {
         env.insert(LENSLINK_ENV.into(), value);
     }
-    if let Some(value) = mobcam {
-        env.insert(MOBCAM_ENV.into(), value);
+    if mobcam {
+        env.insert(MOBCAM_ENV.into(), "1".into());
     }
     if let Some(value) = network {
         env.insert(NETWORK_ENV.into(), value);
@@ -483,25 +457,14 @@ mod tests {
     }
 
     #[test]
-    fn mobcam_takes_an_address_with_or_without_a_port() {
-        for (value, address) in [("192.168.1.5", "192.168.1.5:7790"), ("127.0.0.1:9000", "127.0.0.1:9000"), ("::1", "[::1]:7790"), ("[::1]:9000", "[::1]:9000")] {
-            assert_eq!(mobcam_address(value), Some(address.parse().unwrap()));
-            assert_eq!(take_mobcam(words(&["--mobcam", value, "--minimized"])).unwrap(), (Some(value.into()), words(&["--minimized"])));
-        }
-        for args in [&["--mobcam"][..], &["--mobcam", "--keep"], &["--mobcam", "localhost"], &["--mobcam", "::1", "--mobcam", "::1"]] {
-            assert!(take_mobcam(words(args)).is_err(), "{args:?}");
-        }
-    }
-
-    #[test]
     fn mobcam_is_passed_to_the_dev_app() {
         let launch = Launch { temp: scratch_dir("launcher-mobcam"), user: "test".into() };
         let mut run = |args: &[String], env: &Env| {
             assert!(args.is_empty());
-            assert_eq!(env[MOBCAM_ENV], "127.0.0.1");
+            assert_eq!(env[MOBCAM_ENV], "1");
             0
         };
-        assert_eq!(main(&launch, &words(&["--mobcam", "127.0.0.1"]), &mut run), Ok(0));
+        assert_eq!(main(&launch, &words(&["--mobcam"]), &mut run), Ok(0));
     }
 
     #[test]

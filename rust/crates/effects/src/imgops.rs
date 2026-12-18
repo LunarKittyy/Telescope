@@ -769,8 +769,13 @@ fn remap_row(src: &[u8], stride: usize, spots: &[Spot], out: &mut [u8], roomy: b
     let mut done = 0;
     #[cfg(target_arch = "x86_64")]
     if roomy && std::arch::is_x86_feature_detected!("ssse3") {
-        // SAFETY: the processor was just asked, and roomy says every spot of this row can be read 8 bytes at a time on both rows
-        done = if std::arch::is_x86_feature_detected!("avx2") { unsafe { remap_row_avx2(src, stride, spots, out) } } else { unsafe { remap_row_ssse3(src, stride, spots, out) } };
+        done = if std::arch::is_x86_feature_detected!("avx2") {
+            // SAFETY: AVX2 was just detected, and roomy says every spot of this row can be read 8 bytes at a time on both rows
+            unsafe { remap_row_avx2(src, stride, spots, out) }
+        } else {
+            // SAFETY: SSSE3 was detected above, and roomy holds as for AVX2
+            unsafe { remap_row_ssse3(src, stride, spots, out) }
+        };
     }
     #[cfg(not(target_arch = "x86_64"))]
     let _ = roomy;

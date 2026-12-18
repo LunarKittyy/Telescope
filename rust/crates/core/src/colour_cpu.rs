@@ -298,24 +298,22 @@ fn interleave(side: &[u16], out: &mut [u16], count: usize) -> usize {
     if crate::image::avx2_wanted() {
         let blocks = count.min(out.len() / 2) / 16;
         // SAFETY: the processor was just asked whether it has AVX2
-        unsafe { interleave_wide(side, out, blocks) };
-        return blocks * 16;
+        return unsafe { interleave_wide(side, out, blocks) } * 16;
     }
     #[cfg(target_arch = "x86_64")]
     if crate::image::sse41_wanted() {
         let blocks = count.min(out.len() / 2) / 16;
         // SAFETY: the processor was just asked whether it has SSE4.1
-        unsafe { interleave_narrow(side, out, blocks) };
-        return blocks * 16;
+        return unsafe { interleave_narrow(side, out, blocks) } * 16;
     }
     let _ = (side, out, count);
     0
 }
 
-/// `blocks` blocks of 16 neighbours at a time.
+/// `blocks` blocks of 16 neighbours at a time. Returns how many blocks it did.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
-fn interleave_wide(side: &[u16], out: &mut [u16], blocks: usize) {
+fn interleave_wide(side: &[u16], out: &mut [u16], blocks: usize) -> usize {
     use std::arch::x86_64::*;
     let three = _mm256_set1_epi16(3);
     // Only the blocks both slices have room for
@@ -331,12 +329,13 @@ fn interleave_wide(side: &[u16], out: &mut [u16], blocks: usize) {
             _mm256_storeu_si256(out.as_mut_ptr().add(i * 2 + 16).cast(), _mm256_permute2x128_si256::<0x31>(first, second));
         }
     }
+    blocks
 }
 
 /// interleave_wide in halves of 8 neighbours, for a processor with SSE4.1 but no AVX2.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "sse4.1")]
-fn interleave_narrow(side: &[u16], out: &mut [u16], blocks: usize) {
+fn interleave_narrow(side: &[u16], out: &mut [u16], blocks: usize) -> usize {
     use std::arch::x86_64::*;
     let three = _mm_set1_epi16(3);
     // Only the blocks both slices have room for
@@ -351,6 +350,7 @@ fn interleave_narrow(side: &[u16], out: &mut [u16], blocks: usize) {
             _mm_storeu_si128(out.as_mut_ptr().add(i * 2 + 8).cast(), _mm_unpackhi_epi16(low, high));
         }
     }
+    blocks
 }
 
 crate::avx2_too! {

@@ -222,6 +222,9 @@ msgstr "Ajouté"
 msgid "Added plugins"
 msgstr "Plugins ajoutés"
 
+msgid "Adding…"
+msgstr ""
+
 msgid "Address"
 msgstr "Adresse"
 
@@ -351,7 +354,7 @@ msgstr ""
 msgid "Android through scrcpy"
 msgstr ""
 
-msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgid "Android through scrcpy isn't in the source picker and its card is gone too."
 msgstr ""
 
 msgid "Android through scrcpy sends the picture without sound."
@@ -433,6 +436,10 @@ msgstr "Les touches fléchées déplacent légèrement l'image sélectionnée, M
 
 msgid "Arrow keys move the picked point, Shift with an arrow moves it further. Left and right square brackets pick another point. Delete removes the point and Home resets the curve."
 msgstr "Les touches fléchées déplacent le point sélectionné, Maj avec une flèche le déplace davantage. Les crochets gauche et droit sélectionnent un autre point. Suppr retire le point et Début réinitialise la courbe."
+
+#, python-brace-format
+msgid "Asking {phone}…"
+msgstr ""
 
 msgid "Aspect ratio"
 msgstr "Format d'image"
@@ -911,6 +918,10 @@ msgstr "Vérifiez le câble et l'application mobile."
 msgid "Check the camera settings before taking another photo."
 msgstr "Vérifiez les réglages de la caméra avant de prendre une autre photo."
 
+#, python-brace-format
+msgid "Check the code on {phone}, then click Codes match."
+msgstr ""
+
 msgid "Checking"
 msgstr "Vérification"
 
@@ -1047,6 +1058,12 @@ msgstr "Fermer d'autres programmes aidera."
 
 msgid "Cloudy"
 msgstr "Nuageux"
+
+msgid "Code"
+msgstr ""
+
+msgid "Codes match"
+msgstr ""
 
 msgid "Collapsed. Press Space or Enter to expand."
 msgstr "Réduit. Appuyez sur Espace ou Entrée pour développer."
@@ -1290,6 +1307,10 @@ msgstr "Impossible de joindre le téléphone. Ouvrez Telescope sur l'appareil et
 
 msgid "Couldn't reach vb-audio.com. Check the internet connection and try again."
 msgstr "Impossible de joindre vb-audio.com. Vérifiez la connexion Internet et réessayez."
+
+#, python-brace-format
+msgid "Couldn't reach {phone}."
+msgstr ""
 
 msgid "Couldn't read that image"
 msgstr "Impossible de lire cette image"
@@ -2833,7 +2854,7 @@ msgstr "Changement d'objectif"
 msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
-msgid "LensLink is removed from Add a source and its phones from the source picker."
+msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
@@ -3284,7 +3305,7 @@ msgstr "Votre langue est absente, ou vous avez repéré une erreur ?"
 msgid "Moblin Mobcam"
 msgstr ""
 
-msgid "Moblin Mobcam is removed from the device picker."
+msgid "Moblin Mobcam is removed from the source picker."
 msgstr ""
 
 msgid "Mode"
@@ -3849,6 +3870,9 @@ msgstr "Ouvrez d'abord Telescope sur le téléphone."
 msgid "Open Telescope on the phone once, then try again"
 msgstr "Ouvrez Telescope sur le téléphone une fois, puis réessayez"
 
+msgid "Open Telescope on the phone to add it"
+msgstr ""
+
 msgid "Open Telescope on the phone to see the script."
 msgstr "Ouvrez Telescope sur le téléphone pour voir le texte."
 
@@ -3954,6 +3978,10 @@ msgid "Pair over Wi-Fi"
 msgstr "Associer via Wi-Fi"
 
 #, python-brace-format
+msgid "Pair with {phone}"
+msgstr ""
+
+#, python-brace-format
 msgid "Pair {phone}"
 msgstr "Associer {phone}"
 
@@ -3972,6 +4000,10 @@ msgstr "Association requise"
 
 msgid "Pairing tokens, addresses and file paths are left out."
 msgstr "Les jetons d'association, les adresses et les chemins de fichiers sont exclus."
+
+#, python-brace-format
+msgid "Pairing with {phone} didn't work."
+msgstr ""
 
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
@@ -4228,6 +4260,9 @@ msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devi
 msgstr ""
 
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
+msgstr ""
+
+msgid "Plug it in again to add it"
 msgstr ""
 
 msgid "Plug it in, or pick another camera."
@@ -6245,6 +6280,10 @@ msgctxt "focus tap"
 msgid "Tap"
 msgstr "Point"
 
+#, python-brace-format
+msgid "Tap Accept on {phone} to finish."
+msgstr ""
+
 msgid "Tap a point"
 msgstr "Toucher un point"
 
@@ -6399,6 +6438,10 @@ msgstr ""
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
 msgstr "Telescope sur {phone} et sur cet ordinateur ont des versions différentes."
+
+#, python-brace-format
+msgid "Telescope on {phone} closed before an answer."
+msgstr ""
 
 #, python-brace-format
 msgid ""
@@ -7362,7 +7405,7 @@ msgstr "Cet objectif prend une photo à la fois"
 msgid "This mode sets its own exposure"
 msgstr "Ce mode définit sa propre exposition"
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 msgstr ""
 
 #, python-brace-format
@@ -7729,6 +7772,9 @@ msgstr "Désépingler de la barre inférieure"
 msgid "Update"
 msgstr "Mettre à jour"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "Mettez à jour Telescope sur le téléphone pour y afficher un texte."
 
@@ -7753,6 +7799,10 @@ msgstr "Mise à jour prête"
 #, python-brace-format
 msgid "Update the Telescope app on {phone} to connect"
 msgstr "Mettez à jour l'application Telescope sur {phone} pour vous connecter"
+
+#, python-brace-format
+msgid "Update the Telescope app on {phone} to pair over the network."
+msgstr ""
 
 msgid "Update the phone app"
 msgstr "Mettre à jour l'application mobile"
@@ -8044,7 +8094,7 @@ msgstr "Webcam"
 msgid "Webcams"
 msgstr "Webcams"
 
-msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr ""
 
 msgid "Webhook"
@@ -8199,8 +8249,8 @@ msgstr "Balayage"
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "Lorsque l'écran d'attente est désactivé dans Plugins, toute l'image est floutée à la place."
 
-msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
-msgstr "Sans la capture Spout, les émetteurs n'apparaissent pas dans le sélecteur d'appareils et la carte Capture Spout disparaît également."
+msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+msgstr ""
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr "Sans Spout send, la carte Spout send disparaît et aucune image n'est partagée."
@@ -8298,8 +8348,8 @@ msgstr "Sans le plugin Transformations, la carte Transformations n'est pas dispo
 msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
 msgstr "Sans le plugin Écran d'attente, l'option Écran d'attente n'apparaît pas dans les Paramètres et, entre deux diffusions, les applications peuvent voir une image noire ou rien du tout."
 
-msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
-msgstr "Sans le plugin Webcams, les webcams n'apparaissent pas dans le sélecteur d'appareils et la carte Webcam disparaît également."
+msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
+msgstr ""
 
 msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
 msgstr "Sans le plugin, ses ajouts à Telescope disparaissent. Ses paramètres sont conservés pour sa prochaine réactivation."
@@ -9387,7 +9437,19 @@ msgid "{phone} battery is at {level}%."
 msgstr "La batterie de {phone} est à {level} %."
 
 #, python-brace-format
+msgid "{phone} declined."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} didn't answer."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr ""
 
 #, python-brace-format
@@ -9399,12 +9461,20 @@ msgid "{phone} is streaming to {computer}"
 msgstr "{phone} diffuse vers {computer}"
 
 #, python-brace-format
+msgid "{phone} isn't taking requests. Is Telescope open?"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} only accepts USB while Local only is on in the phone app. Plug it in with a cable, or turn Local only off on the phone."
 msgstr "{phone} n'accepte l'USB que lorsque « Local uniquement » est activé dans l'application mobile. Branchez-le avec un câble ou désactivez « Local uniquement » sur le téléphone."
 
 #, python-brace-format
 msgid "{phone} stopped streaming"
 msgstr "{phone} a arrêté la diffusion"
+
+#, python-brace-format
+msgid "{phone} takes new requests again in {seconds} s."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
@@ -11663,6 +11733,9 @@ msgstr "∞"
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "Lorsque le micro du téléphone est activé, seule la caméra se désactive."
 
+#~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
+#~ msgstr "Sans la capture Spout, les émetteurs n'apparaissent pas dans le sélecteur d'appareils et la carte Capture Spout disparaît également."
+
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "Sans lui, les applications IA ne peuvent pas se connecter à Telescope."
 
@@ -11761,6 +11834,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Sans lui, tout ce qu'il apportait à Telescope disparaît. Ses paramètres restent enregistrés pour le moment où vous le réactiverez."
+
+#~ msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
+#~ msgstr "Sans le plugin Webcams, les webcams n'apparaissent pas dans le sélecteur d'appareils et la carte Webcam disparaît également."
 
 #~ msgid "Works on an iPhone or anything else with a browser and there's nothing to install."
 #~ msgstr "Fonctionne sur un iPhone ou tout autre appareil avec un navigateur, sans rien à installer."

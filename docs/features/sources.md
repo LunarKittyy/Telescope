@@ -29,6 +29,8 @@ Stream from anything with a browser (an iPhone, a tablet, another laptop) with n
 3. Press **Add** next to the phone under **Found on your network**, or type the phone's IP address. Found phones are also listed in **Settings**, **Sources**.
 4. For sound, turn on **Send phone mic to OBS** in LensLink and turn on the Microphone card in Telescope.
 
+The dev desktop can also reach LensLink over a cable ([how](../development/building.md#try-a-change-without-touching-your-real-install)).
+
 A phone added from the list is found again when its address changes. One added by address stays at that address. LensLink has to send H.264 in standard colour. If Telescope asks, turn off HEVC, HDR and Log there. To hide all of this, switch off **LensLink Camera** in **Settings**, **Plugins**.
 
 ## Network stream
@@ -52,19 +54,26 @@ Pick **Add a source**, then **Network stream** and the protocol the app or camer
 
 Stream the camera of an Android 12 or newer phone without installing the Telescope app on it. Telescope reaches it over adb and puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone for as long as the stream runs. There is nothing else to install, scrcpy itself included.
 
-1. Get adb on the computer. On Linux install your distro's Android platform tools. On Windows get it under **Add device**
+1. Get adb on the computer. On Linux install your distro's Android platform tools. On Windows click **Add a source**, pick **Phone with Telescope** and click **Get adb from Google**
 2. On the phone, turn on **USB debugging** in Developer options
 3. Plug the phone in and allow this computer when the phone asks
-4. Pick **Android through scrcpy** in the device picker and press Start
+4. Pick **Android through scrcpy** in the source picker and press Start
 
 - **Over Wi-Fi** connect the phone with adb first. With **Wireless debugging** in Developer options that's `adb pair <ip>:<pairing port>` once and then `adb connect <ip>:<port>`, with the addresses the phone shows. If adb drops a phone you connected this way, Telescope connects it again as long as the phone's address and port are the same
 - **Phone, Camera, Resolution and Frame rate** are on the Android through scrcpy card and saved for each phone. Cameras, sizes and frame rates are the ones the phone reports. **Auto** resolution takes 1920×1080 where the camera has it
 - **A phone that's unplugged** or drops off Wi-Fi shows the wait screen and the stream continues once it's back
-- **With the Telescope app on the phone using the camera**, this source waits. Stop it there, or pick the phone itself in the device picker
+- **With the Telescope app on the phone using the camera**, this source waits. Stop it there, or pick the phone itself in the source picker
 - **Which way up:** when a stream starts, Telescope turns the picture to match the way up of the phone. That needs the phone's screen on. With the phone lying flat or the screen off, the picture arrives as the camera sensor captures it (upright for a phone on its side). Turn it on the Transforms card, or press Stop and Start after moving the phone
 - **Picture only.** There is no sound from the phone. Pick another microphone in your call app
 - The Camera card's zoom, exposure, focus and the rest aren't available, neither are photos or the phone's alerts. Effects on the computer work as usual
 - Switching off **Android through scrcpy** in Plugins takes it out of the picker
+
+## Other camera apps (not in releases yet)
+
+Two more sources that take the video from another app are early Lab versions. Release and nightly builds don't have them yet. Only the dev desktop can add them, with a flag ([how to run each one](../development/building.md#try-a-change-without-touching-your-real-install)).
+
+- **Moblin Mobcam** takes an iPhone's picture from the Moblin app, only over a cable and only as H.264. There is no sound
+- **Network stream** takes H.264 over RTSP, SRT or RTMP from an app or an IP camera. There is no sound and no H.265 or RTSPS
 
 ## Webcams and capture cards
 

@@ -88,6 +88,8 @@ interface ControlTarget {
     fun cameras(): List<CameraEntry>
     fun snapshot(): TargetSnapshot
     fun switchCamera(entry: CameraEntry)
+    /** The computer numbers its camera controls; this one has just been asked for (after [switchCamera], if it needed one). */
+    fun noteSwitch(number: Long) {}
     fun switchResolution(width: Int, height: Int)
     fun setIso(iso: Int)
     fun setShutter(ns: Long)
@@ -351,7 +353,11 @@ class PhoneControls(
                 val id = params["id"] ?: return err("no id")
                 val entry = target.cameras().find { it.id == id } ?: return err("unknown id $id")
                 val cur = snap.camera
-                if (cur != null && cur.id == entry.id) return ControlResult(ok = true)
+                val switch = params["switch"]?.toLongOrNull()
+                if (cur != null && cur.id == entry.id) {
+                    switch?.let(target::noteSwitch)
+                    return ControlResult(ok = true, switch = switch)
+                }
                 val manualExp = snap.iso != null || snap.shutterNs != null
                 val expDropped = (manualExp && !entry.supportsManualSensor) ||
                     (snap.aeLock && !entry.supportsAeLock) ||
@@ -367,11 +373,12 @@ class PhoneControls(
                     bump(ControlGroup.ZOOM)
                 }
                 target.switchCamera(entry)
+                switch?.let(target::noteSwitch)
                 bump(ControlGroup.LENS)
                 if (expDropped) bump(ControlGroup.EXPOSURE)
                 if (wbDropped) bump(ControlGroup.WB)
                 if (focusDropped) bump(ControlGroup.FOCUS)
-                ControlResult(ok = true)
+                ControlResult(ok = true, switch = switch)
             }
             "resolution" -> {
                 val w = params["width"]?.toIntOrNull() ?: return err("bad width")

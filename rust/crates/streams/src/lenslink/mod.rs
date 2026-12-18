@@ -276,7 +276,7 @@ impl Plugin for LensLinkPlugin {
             name: PLUGIN_NAME.into(),
             title: n_("LensLink Camera").into(),
             about: n_("Stream from the LensLink camera on your iPhone.").into(),
-            when_off: n_("LensLink is removed from Add a source and its phones from the source picker.").into(),
+            when_off: n_("LensLink Camera is removed from Add a source and its phones from the source picker.").into(),
             category: "streaming".into(),
             icon: "video".into(),
             lab: true,
@@ -397,7 +397,7 @@ impl LensLinkSource {
         let failed = |reason: String| if open.stopped() { "LensLink: stopped".into() } else { format!("LensLink: {reason}") };
         if self.target == Target::Usb {
             return usbmux::connect(&self.usb, PORT, Instant::now() + CONNECT_TIME, open).map_err(|error| {
-                *problem = usb_problem(&error);
+                *problem = error.what_to_do(tr("Open LensLink on the iPhone."));
                 failed(error.to_string())
             });
         }
@@ -475,18 +475,6 @@ impl StreamSource for LensLinkSource {
 
     fn lost_hint(&self) -> String {
         tr("Start the camera in LensLink")
-    }
-}
-
-/// What to do when the cable doesn't get through.
-fn usb_problem(error: &usbmux::Error) -> String {
-    match error {
-        // Linux only starts usbmuxd while an iPhone is plugged in, so a missing daemon may just be a missing cable
-        usbmux::Error::Daemon(_) if cfg!(windows) => tr("Plug in the iPhone. If it already is, check that iTunes or the Apple Devices app is installed."),
-        usbmux::Error::Daemon(_) => tr("Plug in the iPhone. If it already is, check that usbmuxd is installed."),
-        usbmux::Error::NoDevice => tr("Plug in the iPhone with a USB cable. Unlock it and tap Trust."),
-        usbmux::Error::Refused => tr("Open LensLink on the iPhone."),
-        usbmux::Error::Failed(_) => String::new(),
     }
 }
 

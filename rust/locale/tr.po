@@ -222,6 +222,9 @@ msgstr "Eklendi"
 msgid "Added plugins"
 msgstr "Eklenen eklentiler"
 
+msgid "Adding…"
+msgstr ""
+
 msgid "Address"
 msgstr "Adres"
 
@@ -351,7 +354,7 @@ msgstr ""
 msgid "Android through scrcpy"
 msgstr ""
 
-msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgid "Android through scrcpy isn't in the source picker and its card is gone too."
 msgstr ""
 
 msgid "Android through scrcpy sends the picture without sound."
@@ -433,6 +436,10 @@ msgstr "Ok tuşları seçilen görüntüyü biraz taşır, Shift ile ok tuşu da
 
 msgid "Arrow keys move the picked point, Shift with an arrow moves it further. Left and right square brackets pick another point. Delete removes the point and Home resets the curve."
 msgstr "Ok tuşları seçilen noktayı taşır, Shift ile ok tuşu daha uzağa taşır. Sol ve sağ köşeli parantezler başka bir nokta seçer. Delete noktayı kaldırır ve Home eğriyi sıfırlar."
+
+#, python-brace-format
+msgid "Asking {phone}…"
+msgstr ""
 
 msgid "Aspect ratio"
 msgstr "En boy oranı"
@@ -911,6 +918,10 @@ msgstr "Kabloyu ve telefon uygulamasını kontrol et."
 msgid "Check the camera settings before taking another photo."
 msgstr "Bir sonraki fotoğrafı çekmeden önce kamera ayarlarını kontrol et."
 
+#, python-brace-format
+msgid "Check the code on {phone}, then click Codes match."
+msgstr ""
+
 msgid "Checking"
 msgstr "Denetleniyor"
 
@@ -1047,6 +1058,12 @@ msgstr "Diğer programları kapatmak yardımcı olur."
 
 msgid "Cloudy"
 msgstr "Bulutlu"
+
+msgid "Code"
+msgstr ""
+
+msgid "Codes match"
+msgstr ""
 
 msgid "Collapsed. Press Space or Enter to expand."
 msgstr "Daraltıldı. Genişletmek için Boşluk veya Enter tuşuna bas."
@@ -1290,6 +1307,10 @@ msgstr "Telefona ulaşılamadı. Telefonda Telescope'u aç ve tekrar dene."
 
 msgid "Couldn't reach vb-audio.com. Check the internet connection and try again."
 msgstr "vb-audio.com adresine ulaşılamadı. İnternet bağlantını kontrol et ve tekrar dene."
+
+#, python-brace-format
+msgid "Couldn't reach {phone}."
+msgstr ""
 
 msgid "Couldn't read that image"
 msgstr "Bu görsel okunamadı"
@@ -2833,7 +2854,7 @@ msgstr "Lens geçişi"
 msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
-msgid "LensLink is removed from Add a source and its phones from the source picker."
+msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
@@ -3284,7 +3305,7 @@ msgstr "Dilin eksik mi veya kulağa yanlış gelen bir metin mi gördün?"
 msgid "Moblin Mobcam"
 msgstr ""
 
-msgid "Moblin Mobcam is removed from the device picker."
+msgid "Moblin Mobcam is removed from the source picker."
 msgstr ""
 
 msgid "Mode"
@@ -3849,6 +3870,9 @@ msgstr "Önce telefonda Telescope'u aç."
 msgid "Open Telescope on the phone once, then try again"
 msgstr "Telefonda Telescope'u bir kez aç, ardından tekrar dene"
 
+msgid "Open Telescope on the phone to add it"
+msgstr ""
+
 msgid "Open Telescope on the phone to see the script."
 msgstr "Metni görmek için telefonda Telescope'u aç."
 
@@ -3954,6 +3978,10 @@ msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi üzerinden eşleştir"
 
 #, python-brace-format
+msgid "Pair with {phone}"
+msgstr ""
+
+#, python-brace-format
 msgid "Pair {phone}"
 msgstr "{phone} cihazını eşleştir"
 
@@ -3972,6 +4000,10 @@ msgstr "Eşleştirme gerekli"
 
 msgid "Pairing tokens, addresses and file paths are left out."
 msgstr "Eşleştirme belirteçleri, adresler ve dosya yolları hariç tutulur."
+
+#, python-brace-format
+msgid "Pairing with {phone} didn't work."
+msgstr ""
 
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
@@ -4228,6 +4260,9 @@ msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devi
 msgstr ""
 
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
+msgstr ""
+
+msgid "Plug it in again to add it"
 msgstr ""
 
 msgid "Plug it in, or pick another camera."
@@ -6245,6 +6280,10 @@ msgctxt "focus tap"
 msgid "Tap"
 msgstr "Dokun"
 
+#, python-brace-format
+msgid "Tap Accept on {phone} to finish."
+msgstr ""
+
 msgid "Tap a point"
 msgstr "Noktaya dokun"
 
@@ -6399,6 +6438,10 @@ msgstr ""
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
 msgstr "{phone} üzerindeki Telescope ile bu bilgisayar farklı uygulama sürümlerine sahip."
+
+#, python-brace-format
+msgid "Telescope on {phone} closed before an answer."
+msgstr ""
 
 #, python-brace-format
 msgid ""
@@ -7362,7 +7405,7 @@ msgstr "Bu lens bir seferde tek fotoğraf çeker"
 msgid "This mode sets its own exposure"
 msgstr "Bu mod kendi pozlamasını ayarlar"
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 msgstr ""
 
 #, python-brace-format
@@ -7729,6 +7772,9 @@ msgstr "Alt çubuktan sabitlemeyi kaldır"
 msgid "Update"
 msgstr "Güncelle"
 
+msgid "Update Telescope on the phone to add it"
+msgstr ""
+
 msgid "Update Telescope on the phone to show a script there."
 msgstr "Telefonda metin göstermek için telefondaki Telescope'u güncelle."
 
@@ -7753,6 +7799,10 @@ msgstr "Güncelleme hazır"
 #, python-brace-format
 msgid "Update the Telescope app on {phone} to connect"
 msgstr "Bağlanmak için {phone} üzerindeki Telescope uygulamasını güncelle"
+
+#, python-brace-format
+msgid "Update the Telescope app on {phone} to pair over the network."
+msgstr ""
 
 msgid "Update the phone app"
 msgstr "Telefon uygulamasını güncelle"
@@ -8044,7 +8094,7 @@ msgstr "Web kamerası"
 msgid "Webcams"
 msgstr "Web kameraları"
 
-msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
 msgstr ""
 
 msgid "Webhook"
@@ -8199,8 +8249,8 @@ msgstr "Silme"
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "Eklentiler bölümünde Bekleme ekranı kapatıldığında, bunun yerine tüm görüntü bulanıklaştırılır."
 
-msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
-msgstr "Spout yakalama olmadan göndericiler aygıt seçicide yer almaz ve Spout yakalama kartı da kaybolur."
+msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+msgstr ""
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr "Spout gönderimi olmadan Spout gönderimi kartı kaybolur ve hiçbir görüntü paylaşılmaz."
@@ -8298,8 +8348,8 @@ msgstr "Dönüştürmeler eklentisi olmadan Dönüştürmeler kartı olmaz ve g�
 msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
 msgstr "Bekleme ekranı eklentisi olmadan Bekleme ekranı Ayarlar'da yer almaz ve yayınlar arasında uygulamalar siyah bir görüntü görebilir veya hiçbir şey görmeyebilir."
 
-msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
-msgstr "Web kameraları eklentisi olmadan web kameraları aygıt seçicide yer almaz ve Web kamerası kartı da kaybolur."
+msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
+msgstr ""
 
 msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
 msgstr "Eklenti olmadan Telescope'a eklediği şeyler kaybolur. Ayarları, tekrar açtığın zaman için kaydedilir."
@@ -9387,7 +9437,19 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone} pili %{level} seviyesinde."
 
 #, python-brace-format
+msgid "{phone} declined."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} didn't answer."
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr ""
 
 #, python-brace-format
@@ -9399,12 +9461,20 @@ msgid "{phone} is streaming to {computer}"
 msgstr "{phone}, {computer} bilgisayarına yayın yapıyor"
 
 #, python-brace-format
+msgid "{phone} isn't taking requests. Is Telescope open?"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} only accepts USB while Local only is on in the phone app. Plug it in with a cable, or turn Local only off on the phone."
 msgstr "{phone}, telefon uygulamasında Sadece yerel açıkken sadece USB kabul eder. Bir kabloyla bağla veya telefonda Sadece yerel ayarını kapat."
 
 #, python-brace-format
 msgid "{phone} stopped streaming"
 msgstr "{phone} yayın yapmayı durdurdu"
+
+#, python-brace-format
+msgid "{phone} takes new requests again in {seconds} s."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
@@ -11663,6 +11733,9 @@ msgstr "∞"
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "Telefon mikrofonu açıkken sadece kamera kapanır."
 
+#~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
+#~ msgstr "Spout yakalama olmadan göndericiler aygıt seçicide yer almaz ve Spout yakalama kartı da kaybolur."
+
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "Bu olmadan yapay zeka uygulamaları Telescope'a bağlanamaz."
 
@@ -11761,6 +11834,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Bu olmadan Telescope'a eklediği her şey kaybolur. Tekrar açtığın zaman için ayarları kayıtlı kalır."
+
+#~ msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
+#~ msgstr "Web kameraları eklentisi olmadan web kameraları aygıt seçicide yer almaz ve Web kamerası kartı da kaybolur."
 
 #~ msgid "Works on an iPhone or anything else with a browser and there's nothing to install."
 #~ msgstr "iPhone'da veya tarayıcısı olan başka herhangi bir cihazda çalışır ve hiçbir şey yüklemen gerekmez."

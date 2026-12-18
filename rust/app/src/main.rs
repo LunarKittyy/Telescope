@@ -198,8 +198,8 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
     // Added plugins can't take a built-in's name (a test checks this list is every built-in plugin)
     let lenslink = dev::lenslink_target();
     let mut reserved: Vec<String> = telescope_shell::plugins::ORDER.iter().map(|n| n.to_string()).collect();
-    let mobcam = dev::mobcam_target();
-    if mobcam.is_some() {
+    let mobcam = dev::mobcam();
+    if mobcam {
         reserved.push(telescope_streams::mobcam::PLUGIN_NAME.into());
     }
     let network = dev::network_stream();
@@ -281,8 +281,8 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                 Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(setup_media.clone())),
                 Box::new(telescope_system::mcp::McpPlugin::new(telescope_system::mcp::McpHandle::global())),
             ];
-            if let Some(address) = mobcam {
-                plugins.push(Box::new(telescope_streams::mobcam::MobcamPlugin::new(address)));
+            if mobcam {
+                plugins.push(Box::new(telescope_streams::mobcam::MobcamPlugin));
             }
             // An added plugin whose built-in plugins aren't switched on is left out before any of its code runs
             let gate = telescope_shell::shell::needs_gate(plugins.iter().map(|p| p.info()).collect(), needs_admin.clone());

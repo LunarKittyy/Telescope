@@ -1634,6 +1634,7 @@ pub(crate) mod decode_bench {
                 let mut best: Option<(f64, f64, f64, usize, usize, u64, i32)> = None;
                 for _ in 0..3 {
                     let mut codec = Codec::h264_threaded(Threads { count, whole_frames }).unwrap();
+                    // SAFETY: the context is open and owned by codec
                     let active = unsafe { ((*codec.ctx).active_thread_type, (*codec.ctx).thread_count) };
                     let began = Instant::now();
                     let r = run(&mut codec, &packets);
@@ -1726,6 +1727,7 @@ mod extract_tests {
         // Odd sizes, and widths with padding on the end of each row
         for (w, h) in [(64, 48), (37, 21), (37, 22), (2, 2), (1, 1), (130, 7), (130, 8)] {
             for (n, (fmt, matrix, full, name)) in CASES.into_iter().enumerate() {
+                // SAFETY: codec is open, and load leaves it a picture of its own of the given size
                 unsafe {
                     load(&mut codec, fmt, w, h, matrix, full, n as u32 + 1);
                     let (want, want_bgr) = reference(expected(&codec, w, h), w, h, matrix, full);
@@ -1752,6 +1754,7 @@ mod extract_tests {
                 let mut times = Vec::new();
                 let mut hash = 0u64;
                 for round in 0..25 {
+                    // SAFETY: codec is open, and load leaves it a picture of its own of the given size
                     unsafe {
                         load(&mut codec, fmt, w, h, matrix, full, n as u32 + 1);
                         let began = Instant::now();
