@@ -81,6 +81,9 @@ pub struct UsbTunnels {
     /// Held while `adb forward` runs, so two opens of one forward don't both run it without blocking `held` meanwhile.
     opening: Mutex<()>,
     lingers: HashMap<u16, Duration>,
+    /// A paired phone answered over this route and isn't streaming (Linux: the moment to offer it the cable link).
+    answered: Option<Box<dyn Fn(&str) + Send + Sync>>,
+    on_shutdown: Option<Box<dyn Fn() + Send + Sync>>,
 }
 
 struct Held {
@@ -94,7 +97,25 @@ struct Held {
 impl UsbTunnels {
     pub fn new(forward: impl Fn(&str, u16) -> Option<u16> + Send + Sync + 'static,
                unforward: impl Fn(&str, u16) + Send + Sync + 'static) -> UsbTunnels {
-        UsbTunnels { forward: Box::new(forward), unforward: Arc::new(unforward), unforward_now: None, held: Arc::default(), opening: Mutex::new(()), lingers: HashMap::new() }
+        UsbTunnels { forward: Box::new(forward), unforward: Arc::new(unforward), unforward_now: None, held: Arc::default(), opening: Mutex::new(()), lingers: HashMap::new(), answered: None, on_shutdown: None }
+    }
+
+    /// Told of each plugged-in phone that answered as ours while idle.
+    pub fn with_answered(mut self, answered: impl Fn(&str) + Send + Sync + 'static) -> UsbTunnels {
+        self.answered = Some(Box::new(answered));
+        self
+    }
+
+    /// Runs first when quitting.
+    pub fn with_on_shutdown(mut self, hook: impl Fn() + Send + Sync + 'static) -> UsbTunnels {
+        self.on_shutdown = Some(Box::new(hook));
+        self
+    }
+
+    pub fn answered(&self, serial: &str) {
+        if let Some(answered) = &self.answered {
+            answered(serial);
+        }
     }
 
     /// How shutdown removes forwards without a thread that quitting would cut short.
@@ -105,6 +126,9 @@ impl UsbTunnels {
 
     /// Quitting: removes every forward still held or lingering, waiting up to a few seconds for adb.
     pub fn shutdown(&self) {
+        if let Some(hook) = &self.on_shutdown {
+            hook();
+        }
         let entries: Vec<(String, u16)> = self.held.lock().unwrap().drain().map(|((serial, _), e)| (serial, e.local)).collect();
         if entries.is_empty() {
             return;
@@ -356,7 +380,12 @@ impl RouteResolver {
         let ping = client.ping();
         match ping.status {
             PingStatus::NotPaired => Some(Resolution::new(PhoneStatus::NotPaired)),
-            PingStatus::Paired => Some(ready(route, &hello, &ping)),
+            PingStatus::Paired => {
+                if hello.accessory && !ping.streaming {
+                    self.tunnels.answered(serial);
+                }
+                Some(ready(route, &hello, &ping))
+            }
             PingStatus::Unreachable => None,
         }
     }
@@ -567,7 +596,7 @@ pub(crate) mod tests {
             }
             match a {
                 Some(Answer::Phone(id, _, _, protocol)) => Hello { status: HelloStatus::Ok, phone_id: id.to_string(),
-                    phone_name: "Phone".into(), protocol: *protocol, app_version: "1.0".into(), build: 7 },
+                    phone_name: "Phone".into(), protocol: *protocol, app_version: "1.0".into(), build: 7, accessory: false },
                 _ => Hello::status(HelloStatus::None),
             }
         }

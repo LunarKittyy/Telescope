@@ -10,6 +10,10 @@ pub const PHONE_DEV: &str = "/dev/video11";
 pub const OBS_DEV: &str = "/dev/video10";
 pub const PERSIST_MODPROBE_CONF: &str = "/etc/modprobe.d/99-telescope-v4l2loopback.conf";
 pub const PERSIST_MODULES_CONF: &str = "/etc/modules-load.d/99-telescope-v4l2loopback.conf";
+/// The rule that lets whoever is at this computer open a phone in USB accessory mode (18d1:2d00 and 2d01 get no permission of
+/// their own), which is what Telescope's direct USB link needs. The cameras don't depend on it and it doesn't depend on them.
+pub const USB_RULE_PATH: &str = "/etc/udev/rules.d/70-telescope-aoa.rules";
+pub const USB_RULE: &str = r#"SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d0[0145]", TAG+="uaccess""#;
 /// What OBS's own node is called.
 pub const OBS_LABEL: &str = "OBS Virtual Camera";
 /// What the cameras were called before they matched Windows. Old boot files and a module loaded under them still say so.
@@ -220,15 +224,23 @@ impl Setup<'_> {
     }
 
     /// Load v4l2loopback with Telescope's settings, and with persist at every boot too, behind one password prompt.
-    /// Never unloads an already-running module, since that could break other setups.
+    /// Never unloads an already-running module, since that could break other setups. Only the cameras: install adds the USB rule.
     pub fn setup(&self, persist: bool) -> SetupResult {
+        match self.load_steps(persist) {
+            Ok(steps) => self.run_load(&steps),
+            Err(refused) => refused,
+        }
+    }
+
+    /// What loading the cameras takes, or why it can't be done.
+    fn load_steps(&self, persist: bool) -> Result<Vec<Step>, SetupResult> {
         if self.module_loaded() {
-            return failed(tr("{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load.")
-                .field("device", PHONE_DEV));
+            return Err(failed(tr("{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load.")
+                .field("device", PHONE_DEV)));
         }
         for dev in [PHONE_DEV, OBS_DEV] {
             if self.sys.exists(dev) {
-                return failed(tr("{device} already exists and is not a v4l2loopback device.").field("device", dev));
+                return Err(failed(tr("{device} already exists and is not a v4l2loopback device.").field("device", dev)));
             }
         }
         let (modprobe_conf, modules_conf) = self.persist_status();
@@ -237,7 +249,11 @@ impl Setup<'_> {
         let shape = self.boot_shape();
         let mut steps = if persist { persist_steps(shape) } else { self.refresh_steps(shape) };
         steps.push(modprobe_step(shape));
-        let r = self.privileged(&steps, 60, &tr("modprobe failed"));
+        Ok(steps)
+    }
+
+    fn run_load(&self, steps: &[Step]) -> SetupResult {
+        let r = self.privileged(steps, 60, &tr("modprobe failed"));
         if r.ok {
             return ok(tr("Loaded: {phone} + {obs}").field("phone", PHONE_DEV).field("obs", OBS_DEV));
         }
@@ -245,6 +261,72 @@ impl Setup<'_> {
             return failed(tr("v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."));
         }
         r
+    }
+
+    /// Whether the USB rule is in place.
+    pub fn usb_rule_installed(&self) -> bool {
+        self.sys.exists(USB_RULE_PATH)
+    }
+
+    /// Writes the USB rule and has udev read it, if it isn't there yet.
+    fn usb_rule_install_steps(&self) -> Vec<Step> {
+        if self.usb_rule_installed() {
+            return Vec::new();
+        }
+        vec![Step::Write(USB_RULE_PATH.into(), USB_RULE.into()), Step::Run("udevadm control --reload-rules".into())]
+    }
+
+    fn usb_rule_remove_steps(&self) -> Vec<Step> {
+        if !self.usb_rule_installed() {
+            return Vec::new();
+        }
+        vec![Step::Run(format!("rm -f {}", quote(USB_RULE_PATH))), Step::Run("udevadm control --reload-rules".into())]
+    }
+
+    /// The cameras and the USB rule, whichever of them isn't there yet, behind one password prompt. Each is looked at on its own:
+    /// cameras that already work don't stop the rule from being written, and a rule that's there doesn't stop the cameras from loading.
+    pub fn install(&self, persist: bool) -> SetupResult {
+        let rule = self.usb_rule_install_steps();
+        match self.load_steps(persist) {
+            Ok(mut load) => {
+                let mut steps = rule;
+                steps.append(&mut load);
+                self.run_load(&steps)
+            }
+            // Cameras that are there (or in the way) stop only the cameras: the USB rule is its own button
+            Err(refused) => refused,
+        }
+    }
+
+    /// The USB rule alone: written or removed behind one password prompt, the cameras untouched.
+    pub fn set_usb_rule(&self, on: bool) -> SetupResult {
+        let steps = if on { self.usb_rule_install_steps() } else { self.usb_rule_remove_steps() };
+        if steps.is_empty() {
+            return ok(if on { tr("The USB link is already set up") } else { tr("The USB rule is not installed") });
+        }
+        let r = self.privileged(&steps, 30, &tr("Couldn't change the USB rule"));
+        if !r.ok {
+            return r;
+        }
+        ok(if on { tr("Wrote {path}").field("path", USB_RULE_PATH) } else { tr("Removed {path}").field("path", USB_RULE_PATH) })
+    }
+
+    /// Both pieces, whichever are there, behind one password prompt: cameras unloaded, boot files and USB rule removed. A busy camera stops the whole run.
+    pub fn remove_all(&self) -> SetupResult {
+        let mut steps = Vec::new();
+        if self.module_loaded() {
+            steps.push(Step::Run("modprobe -r v4l2loopback".into()));
+        }
+        let files: Vec<&str> = [PERSIST_MODPROBE_CONF, PERSIST_MODULES_CONF].into_iter().filter(|p| self.sys.exists(p)).collect();
+        if !files.is_empty() {
+            steps.push(Step::Run(format!("rm -f {}", files.iter().map(|p| quote(p)).collect::<Vec<_>>().join(" "))));
+        }
+        steps.extend(self.usb_rule_remove_steps());
+        if steps.is_empty() {
+            return ok(tr("Not set up"));
+        }
+        let r = self.privileged(&steps, 60, &tr("Couldn't remove the setup"));
+        if r.ok { ok(tr("Removed")) } else { r }
     }
 
     /// Add a v4l2loopback camera for each label to the running module, behind one password prompt. Telescope's boot file,
@@ -840,5 +922,139 @@ mod tests {
         f.confs = vec![(PERSIST_MODPROBE_CONF.into(), None)];
         assert!(setup(&f).reload().ok);
         assert!(!script_of(&f).contains(PERSIST_MODPROBE_CONF), "{}", script_of(&f));
+    }
+
+    // ── The cameras and the USB rule are two pieces, each there or not ──────────
+
+    const RULE_WRITE: &str = "70-telescope-aoa.rules";
+
+    /// One of the four states: v4l2loopback loaded with its files and nodes, and the udev rule, each there or not.
+    fn state(cameras: bool, rule: bool) -> Fake {
+        let mut f = Fake::with(&["pkexec"], &[(0, "", "")]);
+        if cameras {
+            f.lsmod = Some((0, "v4l2loopback 61440 0".into()));
+            f.existing.extend([PHONE_DEV, OBS_DEV, PERSIST_MODPROBE_CONF, PERSIST_MODULES_CONF].map(String::from));
+            f.confs = vec![(PERSIST_MODPROBE_CONF.into(), Some(options_line(Shape::Base)))];
+        }
+        if rule {
+            f.existing.push(USB_RULE_PATH.into());
+        }
+        f
+    }
+
+    fn only_call(f: &Fake) -> String {
+        assert_eq!(f.calls().len(), 1, "one password prompt: {:?}", f.calls());
+        f.calls()[0].0.last().unwrap().clone()
+    }
+
+    #[test]
+    fn each_piece_is_found_on_its_own() {
+        for (cameras, rule) in [(true, true), (true, false), (false, true), (false, false)] {
+            let f = state(cameras, rule);
+            let setup = setup(&f);
+            assert_eq!((setup.is_loaded(), setup.usb_rule_installed()), (cameras, rule), "cameras {cameras}, rule {rule}");
+        }
+    }
+
+    #[test]
+    fn with_neither_there_one_prompt_sets_up_both() {
+        let f = state(false, false);
+        assert!(setup(&f).install(true).ok);
+        let script = only_call(&f);
+        assert!(script.contains(RULE_WRITE) && script.contains("udevadm control --reload-rules"));
+        assert!(script.contains(PERSIST_MODPROBE_CONF) && script.contains("modprobe v4l2loopback"));
+        assert!(script.find(RULE_WRITE).unwrap() < script.find("modprobe v4l2loopback").unwrap());
+    }
+
+    #[test]
+    fn with_neither_there_one_prompt_removes_nothing() {
+        let f = state(false, false);
+        assert_eq!(setup(&f).remove_all(), ok("Not set up"));
+        assert_eq!(setup(&f).set_usb_rule(false), ok("The USB rule is not installed"));
+        assert!(f.calls().is_empty(), "no prompt for nothing");
+    }
+
+    #[test]
+    fn with_only_the_cameras_there_the_missing_rule_is_the_one_thing_set_up() {
+        let f = state(true, false);
+        assert!(setup(&f).set_usb_rule(true).ok);
+        let script = only_call(&f);
+        assert!(script.contains(RULE_WRITE) && script.contains("--reload-rules"));
+        assert!(!script.contains("modprobe") && !script.contains("v4l2loopback-ctl"), "the cameras are left alone: {script}");
+    }
+
+    #[test]
+    fn with_only_the_cameras_there_loading_again_is_refused_before_any_prompt() {
+        let f = state(true, false);
+        assert!(!setup(&f).install(true).ok);
+        assert!(f.calls().is_empty());
+    }
+
+    #[test]
+    fn with_only_the_cameras_there_one_prompt_removes_them_and_has_no_rule_to_touch() {
+        let f = state(true, false);
+        assert!(setup(&f).remove_all().ok);
+        let script = only_call(&f);
+        assert!(script.starts_with("modprobe -r v4l2loopback"), "unloaded first, so a busy camera changes nothing: {script}");
+        assert!(script.contains(PERSIST_MODPROBE_CONF) && script.contains(PERSIST_MODULES_CONF));
+        assert!(!script.contains("udevadm") && !script.contains(USB_RULE_PATH));
+    }
+
+    #[test]
+    fn with_only_the_rule_there_loading_sets_up_the_cameras_and_leaves_the_rule() {
+        let f = state(false, true);
+        assert!(setup(&f).install(false).ok);
+        let script = only_call(&f);
+        assert!(script.contains("modprobe v4l2loopback"));
+        assert!(!script.contains("udevadm") && !script.contains(RULE_WRITE), "already there: {script}");
+    }
+
+    #[test]
+    fn with_only_the_rule_there_it_can_be_removed_alone_or_set_up_again_for_free() {
+        let f = state(false, true);
+        assert_eq!(setup(&f).set_usb_rule(true), ok("The USB link is already set up"));
+        assert!(f.calls().is_empty());
+        assert!(setup(&f).set_usb_rule(false).ok);
+        let script = only_call(&f);
+        assert!(script.contains(&format!("rm -f {USB_RULE_PATH}")) && script.contains("--reload-rules"));
+        assert!(!script.contains("modprobe"));
+    }
+
+    #[test]
+    fn with_only_the_rule_there_remove_all_removes_the_rule_and_does_not_unload_what_is_not_loaded() {
+        let f = state(false, true);
+        assert!(setup(&f).remove_all().ok);
+        let script = only_call(&f);
+        assert!(script.contains(USB_RULE_PATH) && !script.contains("modprobe"));
+    }
+
+    #[test]
+    fn with_both_there_each_can_go_alone_or_both_go_in_one_prompt() {
+        let f = state(true, true);
+        assert!(!setup(&f).install(true).ok, "nothing missing to set up, and the cameras are loaded");
+        assert!(f.calls().is_empty());
+        assert!(setup(&f).set_usb_rule(false).ok);
+        let rule_only = only_call(&f);
+        assert!(rule_only.contains(USB_RULE_PATH) && !rule_only.contains("modprobe") && !rule_only.contains(PERSIST_MODPROBE_CONF));
+        let g = state(true, true);
+        assert!(setup(&g).remove_all().ok);
+        let all = only_call(&g);
+        assert!(all.contains("modprobe -r v4l2loopback") && all.contains(PERSIST_MODPROBE_CONF) && all.contains(USB_RULE_PATH), "{all}");
+        assert!(all.find("modprobe -r").unwrap() < all.find(USB_RULE_PATH).unwrap(), "a busy camera stops it before the rule goes");
+    }
+
+    #[test]
+    fn a_refused_prompt_for_both_changes_nothing_to_explain() {
+        let f = Fake::with(&["pkexec"], &[(126, "", "")]);
+        assert_eq!(setup(&f).install(true).message, CANCELLED);
+        assert_eq!(f.calls().len(), 1);
+    }
+
+    #[test]
+    fn without_a_prompt_the_command_for_both_comes_back_to_paste() {
+        let f = Fake::with(&[], &[(0, "", "")]);
+        let r = setup(&f).install(false);
+        let command = r.command.expect("a command to run in a terminal");
+        assert!(command.contains(RULE_WRITE) && command.contains("sudo modprobe v4l2loopback"));
     }
 }

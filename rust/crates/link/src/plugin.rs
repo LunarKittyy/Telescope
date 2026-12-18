@@ -1662,7 +1662,9 @@ impl Plugin for ConnectionPlugin {
             // Started by itself (nobody at the keyboard asked): no password prompt out of nowhere
             let again = IssueDoes::StartAgain { source_id: source_id.map(str::to_string), before: None };
             host.show_issue("start", Issue {
-                title: tr("The virtual camera is off"), text: tr("Your password is needed to switch on the virtual camera."),
+                title: tr("The virtual camera is off"),
+                text: if status.usb_rule { tr("Your password is needed to switch on the virtual camera.") }
+                    else { tr("Your password is needed to switch on the virtual camera and set up the USB link.") },
                 actions: vec![IssueAction { label: tr("Switch on"), does: again }],
                 kind: "warn".into(), details: String::new(), tell_dismiss: false,
             });
@@ -1670,7 +1672,7 @@ impl Plugin for ConnectionPlugin {
         }
         // Python's question held the Start up; here it ends this one and an OK starts again once the camera is on
         self.vcam_source = source_id.map(str::to_string);
-        host.set_ui_props("card", &json!({"vcam-open": true}));
+        host.set_ui_props("card", &json!({"vcam-open": true, "vcam-usb": !status.usb_rule}));
         false
     }
 
@@ -2292,6 +2294,22 @@ mod tests {
         let issue = e.start_issue().unwrap();
         assert_eq!(issue.title, "The virtual camera is off");
         assert!(matches!(&issue.actions[0].does, IssueDoes::StartAgain { source_id: Some(s), before: None } if s == "id-a"));
+    }
+
+    #[test]
+    fn the_prompt_says_whether_it_also_sets_up_the_usb_link() {
+        let _lock = linux();
+        // Cameras off, USB rule there or not: the question and the "switch on" issue name only what the prompt will do
+        for (rule, in_question) in [(false, true), (true, false)] {
+            let outputs = FakeOutputs::new(false);
+            outputs.status.lock().unwrap().usb_rule = rule;
+            let mut e = vcam_env(&outputs);
+            assert!(!e.start(true));
+            assert_eq!(e.props("card").get("vcam-usb").and_then(Value::as_bool), Some(in_question), "rule {rule}");
+            let mut e = vcam_env(&outputs);
+            assert!(!e.start(false));
+            assert_eq!(e.start_issue().unwrap().text.contains("USB link"), in_question, "rule {rule}");
+        }
     }
 
     #[test]

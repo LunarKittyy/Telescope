@@ -189,7 +189,22 @@ impl LinkService {
 fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> UsbTunnels {
     let unforward = adb.clone();
     let adb_now = adb.clone();
-    UsbTunnels::new(move |serial, remote| adb().forward_auto(remote, Some(serial)), move |serial, local| {
+    #[cfg(target_os = "linux")]
+    let cable = Arc::new(crate::aoa::Accessories::system());
+    #[cfg(target_os = "linux")]
+    let (forward_cable, unforward_cable, answered_cable, quit_cable) = (cable.clone(), cable.clone(), cable.clone(), cable);
+    let tunnels = UsbTunnels::new(move |serial, remote| {
+        // The cable link when this phone has one, else adb
+        #[cfg(target_os = "linux")]
+        if let Some(port) = forward_cable.forward(serial, remote) {
+            return Some(port);
+        }
+        adb().forward_auto(remote, Some(serial))
+    }, move |serial, local| {
+        #[cfg(target_os = "linux")]
+        if unforward_cable.unforward(local) {
+            return;
+        }
         let (adb, serial) = (unforward.clone(), serial.to_string());
         std::thread::spawn(move || adb().unforward(local, Some(&serial)));
     })
@@ -197,7 +212,10 @@ fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> UsbTunnels {
     .with_linger(PING_PORT, PING_FORWARD_LINGER)
     // A phone with the app closed is checked on its old port too, every time
     .with_linger(OLD_PING_PORT, PING_FORWARD_LINGER)
-    .with_blocking_unforward(move |serial, local| adb_now().unforward(local, Some(serial)))
+    .with_blocking_unforward(move |serial, local| adb_now().unforward(local, Some(serial)));
+    #[cfg(target_os = "linux")]
+    let tunnels = tunnels.with_answered(move |serial| answered_cable.offer(serial)).with_on_shutdown(move || quit_cable.shutdown());
+    tunnels
 }
 
 /// How long the session port's forward outlives its last user (two of the idle check's 3 s polls).

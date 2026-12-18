@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/outputs/src/linux_setup.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/wininstall.rs rust/crates/link/src/adb.rs rust/crates/link/src/adb_download.rs rust/windows; checked: 88de924b5 -->
+<!-- covers: rust/crates/outputs/src/linux_setup.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/wininstall.rs rust/crates/link/src/adb.rs rust/crates/link/src/adb_download.rs rust/crates/link/src/aoa rust/windows; checked: 88de924b5 -->
 # Manual setup
 
 The first-run checklist covers this for most people. This page is for doing it by hand or fixing an unusual setup.
@@ -65,6 +65,18 @@ echo "v4l2loopback" | sudo tee /etc/modules-load.d/v4l2loopback.conf
 sudo dracut --force
 ```
 </details>
+
+### The USB link without adb (optional)
+
+With a phone on the cable, Telescope can talk to it over USB directly instead of through `adb forward`, which has a lower and steadier delay. It needs a udev rule so your user may open the phone once it's in accessory mode. Click **Set up** on the **USB link** row under Virtual camera & phone in Settings, or let the prompt that loads the virtual camera write it too. Both ask for your password once. **Remove** takes the rule away again. **Remove all** (shown while the virtual camera and the rule are both there) removes both at once. The rule and the virtual camera don't depend on each other.
+
+Without the rule Telescope uses adb as before. The rule is one line in `/etc/udev/rules.d/70-telescope-aoa.rules`:
+
+```
+SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d0[0145]", TAG+="uaccess"
+```
+
+The first time, the phone shows "Open Telescope to handle Telescope USB link?". Tick **Always open** to skip that next time. Quitting Telescope returns the phone to its normal USB mode.
 
 ### OBS as a Flatpak
 

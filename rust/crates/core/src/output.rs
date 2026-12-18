@@ -108,6 +108,10 @@ pub enum SetupAction {
     /// Windows: install the camera (the Windows 11 one where it can, else UnityCapture) with devices cameras; reset
     /// goes back to fewer.
     Install { devices: u32, reset: bool },
+    /// Linux: write or remove the rule that lets Telescope open a phone in USB accessory mode, and nothing else.
+    UsbRule { on: bool },
+    /// Linux: unload the cameras, remove their boot files and the USB rule, whichever of them are there, behind one prompt.
+    RemoveAll,
 }
 
 /// SetupResult::message when the person said no at the password prompt. Compared, never shown, so it stays as it is.
@@ -126,6 +130,9 @@ pub struct SetupStatus {
     pub ready: bool,
     /// Linux: Telescope's boot-time files exist.
     pub persisted: bool,
+    /// Linux: the udev rule that lets Telescope use the USB cable without adb is in place. Separate from the cameras.
+    #[serde(default)]
+    pub usb_rule: bool,
     /// Windows: a newer Windows 11 camera is ready to replace the installed one.
     pub outdated: bool,
     /// Windows: the camera apps see is the Windows 11 one.
