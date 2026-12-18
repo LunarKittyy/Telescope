@@ -79,6 +79,7 @@ const OWN_CONTROLS: &[(&str, usize, usize)] = &[
     ("audio/ui/microphone.slint", 0, 1),
     ("effects/ui/composite_editor.slint", 8, 5),
     ("effects/ui/parts.slint", 1, 1),
+    ("link/ui/connection.slint", 1, 1),
     ("setup/ui/parts.slint", 0, 1),
     ("shell/ui/cards/onboarding.slint", 1, 0),
     ("shell/ui/cards/preview.slint", 1, 1),

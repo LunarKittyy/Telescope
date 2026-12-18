@@ -156,17 +156,17 @@ msgstr "Додати клона"
 msgid "Add a clone, move somewhere else and add another."
 msgstr "Додайте клона, перейдіть на інше місце й додайте ще одного."
 
-msgid "Add a phone"
-msgstr "Додати телефон"
-
 msgid "Add a phone to stream from."
 msgstr "Додайте телефон, з якого транслювати."
+
+msgid "Add a phone, the Browser camera or another source to stream from."
+msgstr ""
 
 msgid "Add a soft bloom around the bright parts, like an old lens or a diffusion filter."
 msgstr "Додає м'яке свічення навколо яскравих ділянок, як у вінтажних об'єктивів або дифузійних фільтрів."
 
-msgid "Add another device"
-msgstr "Додати інший пристрій"
+msgid "Add a source"
+msgstr ""
 
 msgid "Add camera"
 msgstr "Додати камеру"
@@ -174,11 +174,11 @@ msgstr "Додати камеру"
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Додає контраст середнім деталям, щоб плоска картинка виглядала об'ємнішою; значення нижче 0 пом'якшують її."
 
-msgid "Add device"
-msgstr "Додати пристрій"
-
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "Додає динамічне зерно, найпомітніше в середніх тонах, як на плівці."
+
+msgid "Add it to your sources."
+msgstr ""
 
 msgid "Add keyboard shortcut…"
 msgstr "Додати комбінацію клавіш…"
@@ -196,11 +196,18 @@ msgstr "Додати комбінацію клавіш для {action}…"
 msgid "Add silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Додавайте кумедні ефекти, як-от клони, плащ-невидимка, малювання світлом, ретростилі та датамош."
 
+msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
+msgstr ""
+
 msgid "Add your phone"
 msgstr "Додати ваш телефон"
 
-msgid "Add, rename or remove the phones you've paired."
-msgstr "Додати, перейменувати або вилучити телефони, з якими створено пару."
+#, python-brace-format
+msgid "Add {name}"
+msgstr ""
+
+msgid "Add, rename, hide or remove your sources."
+msgstr ""
 
 msgid "Added"
 msgstr "Додані"
@@ -325,6 +332,9 @@ msgstr "Інструмент Android для зв'язку з телефоном 
 msgid "Another app already uses this key"
 msgstr "Інша програма вже використовує цю клавішу"
 
+msgid "Another app is using it"
+msgstr ""
+
 msgid "Another app is using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "Вебкамеру використовує інша програма. Закрийте вебкамеру в тій програмі, а потім почніть трансляцію тут."
 
@@ -343,6 +353,9 @@ msgstr ""
 
 msgid "Anti-flicker"
 msgstr "Антимерехтіння"
+
+msgid "Any device with a browser"
+msgstr ""
 
 msgid "Any way"
 msgstr ""
@@ -527,6 +540,9 @@ msgid "Black writing on white paper"
 msgstr "Чорні написи на білому папері"
 
 msgid "Blinds"
+msgstr ""
+
+msgid "Blocked"
 msgstr ""
 
 msgid "Blocked by Windows or security software"
@@ -715,10 +731,6 @@ msgstr "Не вдалося відкрити цю картинку"
 msgid "Can't open this picture"
 msgstr "Не вдалося відкрити цю картинку"
 
-#, python-brace-format
-msgid "Can't open {name}"
-msgstr "Не вдалося відкрити {name}"
-
 msgid "Can't reach the phone"
 msgstr "Не вдається зв'язатися з телефоном"
 
@@ -770,8 +782,8 @@ msgstr "Порядок карток"
 msgid "Centre cross"
 msgstr "Центральний хрест"
 
-msgid "Change name"
-msgstr "Змінити назву"
+msgid "Change how this source is named."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "Змінити колір і яскравість середніх тонів, не змінюючи чорний чи білий."
@@ -796,12 +808,6 @@ msgstr "Змінити клавіші цієї комбінації."
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "Змінюйте вигляд картинки за допомогою колірних кругів, кривих і файлів LUT."
-
-msgid "Change the name your phones show for this computer."
-msgstr "Змінити ім'я цього комп'ютера, яке бачать ваші телефони."
-
-msgid "Change this computer's name"
-msgstr "Змінити назву цього комп'ютера"
 
 msgid "Channel"
 msgstr "Канал"
@@ -1478,9 +1484,6 @@ msgstr "Пристрій"
 msgid "Device camera"
 msgstr "Камера пристрою"
 
-msgid "Devices"
-msgstr "Пристрої"
-
 msgid "Diagnostics"
 msgstr "Діагностика"
 
@@ -1698,6 +1701,13 @@ msgstr "Редагувати"
 msgid "Edit picture"
 msgstr "Редагувати зображення"
 
+msgid "Edit source"
+msgstr ""
+
+#, python-brace-format
+msgid "Edit {name}"
+msgstr ""
+
 #, python-brace-format
 msgid "Edit {shortcut}"
 msgstr "Редагувати {shortcut}"
@@ -1743,6 +1753,9 @@ msgstr "Усі налаштування повернуться до значен
 
 msgid "Every setting will go back to default. Telescope will restart and the stream will stop. Your paired phones, presets and notes aren't reset."
 msgstr "Усі налаштування повернуться до значень за замовчуванням. Telescope перезапуститься, а трансляція зупиниться. Телефони, з якими створено пару, пресети та нотатки не скидаються."
+
+msgid "Everything you can pick to stream from."
+msgstr ""
 
 msgid "Everywhere"
 msgstr "Усюди"
@@ -1974,14 +1987,14 @@ msgstr ""
 msgid "Follow your body"
 msgstr ""
 
-msgid "Forget this device."
-msgstr "Забути цей пристрій."
-
 msgid "Format"
 msgstr "Формат"
 
 msgid "Found a code"
 msgstr "Знайдено код"
+
+msgid "Found on your network"
+msgstr ""
 
 #, python-brace-format
 msgid "Found {device}"
@@ -2249,8 +2262,15 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "Сховати"
 
+msgid "Hide from the picker"
+msgstr ""
+
 msgid "Hide preview"
 msgstr "Сховати попередній перегляд"
+
+#, python-brace-format
+msgid "Hide {name} from the picker"
+msgstr ""
 
 msgid "High Quality"
 msgstr "Висока якість"
@@ -2589,6 +2609,12 @@ msgid_plural "They ran into errors and are off until Telescope restarts. Everyth
 msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
+
+msgid "It stays in your sources and shows in the picker again."
+msgstr ""
+
+msgid "It stays in your sources but leaves the picker."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
 msgstr ""
@@ -3233,9 +3259,6 @@ msgstr "Назва"
 msgid "Name tag"
 msgstr "Плашка з ім'ям"
 
-msgid "Name your phones show (applies to phones you pair from now on)"
-msgstr "Назва, яку бачать ваші телефони (застосовується до телефонів, з якими ви створите пару надалі)"
-
 msgid "Name:"
 msgstr "Назва:"
 
@@ -3335,12 +3358,6 @@ msgstr "Тут немає кольору"
 msgid "No control matches that search."
 msgstr "Жоден елемент керування не відповідає цьому пошуку."
 
-msgid "No device yet"
-msgstr "Ще немає пристроїв"
-
-msgid "No devices yet"
-msgstr "Ще немає пристроїв"
-
 msgid "No face found. Auto used the background and brightness."
 msgstr "Обличчя не знайдено. Режим «Авто» використав фон і яскравість."
 
@@ -3391,6 +3408,12 @@ msgstr "Жоден плагін не відповідає запиту «{text}�
 
 msgid "No shortcuts yet"
 msgstr "Комбінацій клавіш ще немає"
+
+msgid "No source yet"
+msgstr ""
+
+msgid "No sources yet"
+msgstr ""
 
 msgid "No steady picture to analyse. Try again while nothing moves."
 msgstr "Немає стабільної картинки для аналізу. Спробуйте ще раз, коли нічого не рухається."
@@ -3586,6 +3609,9 @@ msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Вимкнено до перезапуску Telescope через збій відеокарти"
+
+msgid "Offline"
+msgstr ""
 
 msgid "Offset"
 msgstr "Зсув"
@@ -3786,14 +3812,8 @@ msgstr "Сторінка"
 msgid "Page failed to start"
 msgstr "Не вдалося запустити сторінку"
 
-msgid "Pair a new phone or add another device to stream from."
-msgstr "Створити пару з новим телефоном або додати інший пристрій для трансляції."
-
 msgid "Pair over Wi-Fi"
 msgstr "Створити пару через Wi-Fi"
-
-msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
-msgstr "Створювати пари з телефонами, вибирати пристрій і підключатися через Wi-Fi або USB."
 
 #, python-brace-format
 msgid "Pair {phone}"
@@ -3916,9 +3936,12 @@ msgstr "Лише з телефоном"
 msgid "Phone stream required."
 msgstr "Потрібна трансляція з телефону."
 
+msgid "Phone with Telescope"
+msgstr ""
+
 #, python-brace-format
-msgid "Phone · {ip}"
-msgstr "Телефон · {ip}"
+msgid "Phone with Telescope · {ip}"
+msgstr ""
 
 msgid "Phone's Wi-Fi"
 msgstr "Wi-Fi телефону"
@@ -3926,6 +3949,9 @@ msgstr "Wi-Fi телефону"
 #, python-brace-format
 msgid "Phone's camera is opening... ({seconds}s)"
 msgstr "Камера телефону відкривається... ({seconds} с)"
+
+msgid "Phones and cameras on this network that you can add in one press."
+msgstr ""
 
 msgid "Phones will be checked over HTTPS instead."
 msgstr ""
@@ -3970,14 +3996,14 @@ msgstr "Виберіть елемент керування та клавішу �
 msgid "Pick a control."
 msgstr "Виберіть елемент керування."
 
-msgid "Pick a device"
-msgstr "Виберіть пристрій"
-
 msgid "Pick a phone to pair over USB."
 msgstr "Виберіть телефон, щоб створити пару через USB."
 
 msgid "Pick a plugin's .zip file. You can also drop the file onto this window."
 msgstr "Виберіть файл .zip із плагіном. Ви також можете перетягнути файл у це вікно."
+
+msgid "Pick a source"
+msgstr ""
 
 msgid "Pick adb.exe or the platform-tools zip"
 msgstr "Виберіть adb.exe або архів platform-tools zip"
@@ -4050,6 +4076,9 @@ msgstr "Відтворити"
 
 msgid "Plug it in, or pick another camera."
 msgstr "Підключіть її або виберіть іншу камеру."
+
+msgid "Plugged in"
+msgstr ""
 
 msgid "Plugging it in will help."
 msgstr ""
@@ -4352,6 +4381,10 @@ msgid "Remove"
 msgstr "Вилучити"
 
 #, python-brace-format
+msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
+msgstr ""
+
+#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr "Вилучити \"{name}\"? Це видалить налаштування його камери на цьому комп'ютері, а також розірве пару на телефоні, якщо Telescope зможе з ним зв'язатися."
 
@@ -4374,8 +4407,8 @@ msgstr "Вилучити завантаження"
 msgid "Remove every zone. With none, the whole picture is watched."
 msgstr ""
 
-msgid "Remove phone"
-msgstr "Вилучити телефон"
+msgid "Remove source"
+msgstr ""
 
 msgid "Remove the download?"
 msgstr "Вилучити завантаження?"
@@ -4418,21 +4451,11 @@ msgstr "Перейменувати"
 msgid "Rename layout"
 msgstr "Перейменувати макет"
 
-msgid "Rename phone"
-msgstr "Перейменувати телефон"
-
 msgid "Rename preset"
 msgstr "Перейменувати пресет"
 
-msgid "Rename this computer"
-msgstr "Перейменувати цей комп'ютер"
-
 msgid "Rename this layout."
 msgstr "Перейменувати цю композицію."
-
-#, python-brace-format
-msgid "Rename {name}"
-msgstr "Перейменувати {name}"
 
 msgid "Reorder cards"
 msgstr "Змінити порядок карток"
@@ -5167,6 +5190,9 @@ msgstr "Показувати на попередньому перегляді ф
 msgid "Show hands"
 msgstr "Показувати руки"
 
+msgid "Show in the picker"
+msgstr ""
+
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr ""
 
@@ -5223,6 +5249,10 @@ msgstr "Показуйте текст на екрані телефону пря�
 
 msgid "Show your script on the phone's screen so you can read it while looking into the camera."
 msgstr "Показувати ваш текст на екрані телефону, щоб читати його, дивлячись у камеру."
+
+#, python-brace-format
+msgid "Show {name} in the picker"
+msgstr ""
 
 #, python-brace-format
 msgid "Shown at {size}"
@@ -5340,6 +5370,12 @@ msgstr "Щось пішло не так. Пункт «Скопіювати ді�
 msgid "Sound"
 msgstr "Звук"
 
+msgid "Source"
+msgstr ""
+
+msgid "Sources"
+msgstr ""
+
 msgid "Speed"
 msgstr "Швидкість"
 
@@ -5353,6 +5389,9 @@ msgid "Spout capture"
 msgstr "Захоплення Spout"
 
 msgid "Spout send"
+msgstr ""
+
+msgid "Spout sender"
 msgstr ""
 
 msgid "Spread"
@@ -5702,9 +5741,6 @@ msgstr "Трансляція обірвалася - повторне підкл�
 msgid "Stream error: {error}"
 msgstr "Помилка трансляції: {error}"
 
-msgid "Stream from any browser without the phone app by opening a link or entering a code"
-msgstr "Транслюйте з будь-якого браузера без додатка на телефоні, відкривши посилання або ввівши код"
-
 msgid "Stream from any device's web browser by scanning a code."
 msgstr "Транслювати з веббраузера будь-якого пристрою, відсканувавши код."
 
@@ -5949,6 +5985,9 @@ msgid "Take the empty room, then step back in."
 msgstr "Зніміть порожню кімнату, а потім поверніться в кадр."
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
+msgstr ""
+
+msgid "Take this source off your list."
 msgstr ""
 
 msgid "Take this stream out of the picture."
@@ -6268,7 +6307,7 @@ msgid "The Telescope app on the phone was signed differently. Uninstall it on th
 msgstr "Додаток Telescope на телефоні має інший цифровий підпис. Видаліть його на телефоні, а потім спробуйте знову."
 
 #, python-brace-format
-msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
+msgid "The Telescope app on {phone} has changed since you paired it. Click Add a source to pair it again."
 msgstr ""
 
 #, python-brace-format
@@ -6536,11 +6575,8 @@ msgstr "Телефон не прийняв ці налаштування фот�
 msgid ""
 "The phone doesn't recognise this computer anymore.\n"
 "\n"
-"Click Add device to pair it again."
+"Click Add a source to pair it again."
 msgstr ""
-"Телефон більше не впізнає цей комп'ютер.\n"
-"\n"
-"Натисніть «Додати пристрій», щоб створити пару знову."
 
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
@@ -7118,8 +7154,8 @@ msgid "This version"
 msgstr "Ця версія"
 
 #, python-brace-format
-msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
-msgstr "Ця версія Telescope шифрує з'єднання з {phone}, тому потрібно створити пару заново. Натисніть «Додати пристрій» і скануйте код ще раз."
+msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
+msgstr ""
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "Ці кути були згруповані або розташовані на одній лінії й не використовувалися. Позначте аркуш знову, поставивши точку на кожному куті."
@@ -7325,14 +7361,14 @@ msgstr "USB-кабель"
 msgid "USB can't be used until adb is installed"
 msgstr "USB не можна використовувати, доки не встановлено adb"
 
-msgid "USB can't be used until adb is installed (Add device can get it)"
-msgstr "USB не можна використовувати, доки не встановлено adb («Додати пристрій» може отримати його)"
+msgid "USB can't be used until adb is installed (Add a source can get it)"
+msgstr ""
 
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "Для USB потрібен adb, інструмент Google для зв'язку з телефонами Android."
 
-msgid "USB needs adb, which Add device can get."
-msgstr "Для USB потрібен adb, який можна завантажити через «Додати пристрій»."
+msgid "USB needs adb, which Add a source can get."
+msgstr ""
 
 msgid "USB not available"
 msgstr "USB недоступний"
@@ -7700,6 +7736,9 @@ msgstr "Вебкамера"
 msgid "Webcams"
 msgstr "Вебкамери"
 
+msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgstr ""
+
 msgid "Webhook"
 msgstr "Вебхук"
 
@@ -7718,11 +7757,11 @@ msgstr "Що надсилається, коли індикатор вмикає�
 msgid "What the shortcut does"
 msgstr "Дія комбінації клавіш"
 
-msgid "What to add"
-msgstr "Що додати"
+msgid "What your phones call this computer."
+msgstr ""
 
-msgid "What your phones call it"
-msgstr "Як його називають ваші телефони"
+msgid "What your phones call this computer. It applies to phones you pair from now on."
+msgstr ""
 
 #, python-brace-format
 msgid "What {name} adds to every frame"
@@ -7767,9 +7806,6 @@ msgstr "Чи можуть додатки ШІ лише переглядати в
 msgid "Whether the sign is on air right now"
 msgstr "Чи світиться табличка «В ефірі» просто зараз"
 
-msgid "Which device to stream from"
-msgstr "З якого пристрою транслювати"
-
 msgid "Which graphics API is tried first"
 msgstr ""
 
@@ -7787,6 +7823,9 @@ msgstr "Який параметр вибирає комбінація клаві
 
 msgid "Which scope is drawn on the preview."
 msgstr "Який прилад відображається на попередньому перегляді."
+
+msgid "Which source to stream from"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "У якому напрямку йдуть смуги."
@@ -8010,9 +8049,6 @@ msgstr[2] "Ви вимкнули це в Плагінах. Щоб поверну
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Графічне середовище вимагає підтвердження глобальних комбінацій клавіш, і ви можете змінити їх у налаштуваннях середовища. Призначена середовищем клавіша показана поруч із кожною комбінацією."
 
-msgid "Your devices"
-msgstr "Ваші пристрої"
-
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "Ваші власні колірні круги та криві призвели б до кліпування картинки. Режим «Авто» застосував лише частину змін."
 
@@ -8036,6 +8072,9 @@ msgstr "Потрібен ваш пароль."
 
 msgid "Your settings couldn't be read"
 msgstr "Не вдалося прочитати ваші налаштування"
+
+msgid "Your sources"
+msgstr ""
 
 msgid "Zebras"
 msgstr "Зебра"
@@ -8561,6 +8600,10 @@ msgctxt "search"
 msgid "smart home light home assistant url http request automation"
 msgstr "розумний дім лампа світильник автоматизація запит url smart home light home assistant url http request automation"
 
+msgctxt "search"
+msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+msgstr ""
+
 msgid "spring green"
 msgstr "весняно-зеленого"
 
@@ -8704,6 +8747,10 @@ msgstr "{action} не має налаштування {name}."
 #, python-brace-format
 msgid "{action} needs {name}=… for that."
 msgstr "Для цього {action} потребує {name}=…."
+
+#, python-brace-format
+msgid "{app} is using it"
+msgstr ""
 
 #, python-brace-format
 msgid "{app} is using the webcam. Close the webcam there, then start streaming here."
@@ -8985,8 +9032,8 @@ msgid "{phone} battery is at {level}%."
 msgstr "Рівень заряду {phone} становить {level} %."
 
 #, python-brace-format
-msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
-msgstr "{phone} більше не впізнає цей комп'ютер (його вилучили на телефоні або додаток перевстановили). Натисніть «Додати пристрій», щоб створити пару знову."
+msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} is at {temp} °C"
@@ -9070,10 +9117,6 @@ msgid "{size} at {fps} fps"
 msgstr "{size} з {fps} fps"
 
 #, python-brace-format
-msgid "{source}, no pairing needed"
-msgstr "{source}, створення пари не потрібне"
-
-#, python-brace-format
 msgid "{s} s left"
 msgstr ""
 
@@ -9149,8 +9192,20 @@ msgstr ""
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "Відеокарти AMD та Intel декодують через VA-API, підтримка якого відсутня в комплектному PyAV для Telescope. Замість цього Telescope може використовувати версію з його підтримкою."
 
+#~ msgid "Add a phone"
+#~ msgstr "Додати телефон"
+
+#~ msgid "Add another device"
+#~ msgstr "Додати інший пристрій"
+
+#~ msgid "Add device"
+#~ msgstr "Додати пристрій"
+
 #~ msgid "Add phone"
 #~ msgstr "Додати телефон"
+
+#~ msgid "Add, rename or remove the phones you've paired."
+#~ msgstr "Додати, перейменувати або вилучити телефони, з якими створено пару."
 
 #~ msgid "All the way right is Dynamic, which adjusts to what your connection can handle."
 #~ msgstr "Крайній праворуч - «Динамічний», який адаптується до можливостей вашого підключення."
@@ -9292,6 +9347,19 @@ msgstr ""
 #~ "\n"
 #~ "Мікрофон телефону досі транслює.\n"
 #~ "«Зупинити трансляцію» завершує її."
+
+#, python-brace-format
+#~ msgid "Can't open {name}"
+#~ msgstr "Не вдалося відкрити {name}"
+
+#~ msgid "Change name"
+#~ msgstr "Змінити назву"
+
+#~ msgid "Change the name your phones show for this computer."
+#~ msgstr "Змінити ім'я цього комп'ютера, яке бачать ваші телефони."
+
+#~ msgid "Change this computer's name"
+#~ msgstr "Змінити назву цього комп'ютера"
 
 #~ msgid "Change…"
 #~ msgstr "Змінити…"
@@ -9443,6 +9511,9 @@ msgstr ""
 #~ msgid "Delete this layout"
 #~ msgstr "Видалити цей макет"
 
+#~ msgid "Devices"
+#~ msgstr "Пристрої"
+
 #, python-brace-format
 #~ msgid "Doesn't load in Telescope's Python {version}"
 #~ msgstr "Не завантажується в Python {version} для Telescope"
@@ -9524,6 +9595,9 @@ msgstr ""
 
 #~ msgid "Follow you with the zoom and pan"
 #~ msgstr "Стежити за вами за допомогою масштабування та панорамування"
+
+#~ msgid "Forget this device."
+#~ msgstr "Забути цей пристрій."
 
 #~ msgid "Found a code. Click Copy to put it on the clipboard."
 #~ msgstr "Знайдено код. Натисніть «Копіювати», щоб помістити його в буфер обміну."
@@ -9947,6 +10021,9 @@ msgstr ""
 #~ msgid "Moves the phone's metering point to your face to keep you well lit whatever's behind you."
 #~ msgstr "Переміщує точку заміру телефону на ваше обличчя, щоб ви були добре освітлені незалежно від того, що позаду вас."
 
+#~ msgid "Name your phones show (applies to phones you pair from now on)"
+#~ msgstr "Назва, яку бачать ваші телефони (застосовується до телефонів, з якими ви створите пару надалі)"
+
 #~ msgid "Needs Light: Heavy sends whole pictures, with no keyframes to work with."
 #~ msgstr "Потрібен «Легкий»: «Важкий» надсилає цілі зображення, а ключових кадрів, з якими можна працювати, немає."
 
@@ -10014,6 +10091,12 @@ msgstr ""
 
 #~ msgid "Nightly: built from every change. Fixes first, less tested."
 #~ msgstr "Nightly: збирається з кожної зміни. Виправлення з'являються першими, але менше протестовані."
+
+#~ msgid "No device yet"
+#~ msgstr "Ще немає пристроїв"
+
+#~ msgid "No devices yet"
+#~ msgstr "Ще немає пристроїв"
 
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "Обличчя не знайдено, тож орієнтиром стали фон і яскравість."
@@ -10195,11 +10278,17 @@ msgstr ""
 #~ msgid "POST sends it as the body, GET adds it to the address"
 #~ msgstr "POST надсилає їх у тілі запиту, GET додає до адреси"
 
+#~ msgid "Pair a new phone or add another device to stream from."
+#~ msgstr "Створити пару з новим телефоном або додати інший пристрій для трансляції."
+
 #~ msgid "Pair a phone over Wi-Fi or USB"
 #~ msgstr "Створити пару з телефоном через Wi-Fi або USB"
 
 #~ msgid "Pair another phone"
 #~ msgstr "Створити пару з іншим телефоном"
+
+#~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
+#~ msgstr "Створювати пари з телефонами, вибирати пристрій і підключатися через Wi-Fi або USB."
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "Створення пари з телефонами, вибір одного з них і підключення через Wi-Fi або USB."
@@ -10222,6 +10311,10 @@ msgstr ""
 #~ msgid "Phone went quiet for a moment, still waiting... ({seconds}s)"
 #~ msgstr "Телефон на мить замовк, усе ще чекаємо... ({seconds} с)"
 
+#, python-brace-format
+#~ msgid "Phone · {ip}"
+#~ msgstr "Телефон · {ip}"
+
 #~ msgid "Phones"
 #~ msgstr "Телефони"
 
@@ -10236,6 +10329,9 @@ msgstr ""
 
 #~ msgid "Pick a control, what the key does to it, then press the key."
 #~ msgstr "Виберіть елемент керування, дію для нього, а потім натисніть потрібну клавішу."
+
+#~ msgid "Pick a device"
+#~ msgstr "Виберіть пристрій"
 
 #~ msgid "Pick a phone below to pair it over USB."
 #~ msgstr "Виберіть телефон нижче, щоб створити з ним пару через USB."
@@ -10341,8 +10437,21 @@ msgstr ""
 #~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. It can still connect with the code, and starts from the defaults."
 #~ msgstr "Вилучити «{name}»? Це видалить його налаштування на цьому комп'ютері. Він усе ще зможе підключатися за кодом і починатиме з налаштувань за замовчуванням."
 
+#~ msgid "Remove phone"
+#~ msgstr "Вилучити телефон"
+
+#~ msgid "Rename phone"
+#~ msgstr "Перейменувати телефон"
+
+#~ msgid "Rename this computer"
+#~ msgstr "Перейменувати цей комп'ютер"
+
 #~ msgid "Rename this layout"
 #~ msgstr "Перейменувати цей макет"
+
+#, python-brace-format
+#~ msgid "Rename {name}"
+#~ msgstr "Перейменувати {name}"
 
 #~ msgid "Rename…"
 #~ msgstr "Перейменувати…"
@@ -10575,6 +10684,9 @@ msgstr ""
 
 #~ msgid "Stream another camera at the same time, to a virtual camera of its own"
 #~ msgstr "Транслюйте ще одну камеру одночасно на окрему віртуальну камеру"
+
+#~ msgid "Stream from any browser without the phone app by opening a link or entering a code"
+#~ msgstr "Транслюйте з будь-якого браузера без додатка на телефоні, відкривши посилання або ввівши код"
 
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "Трансляція з будь-якого браузера: без додатка на телефоні, достатньо відкрити там посилання або код"
@@ -10865,6 +10977,15 @@ msgstr ""
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
 #~ "\n"
+#~ "Click Add device to pair it again."
+#~ msgstr ""
+#~ "Телефон більше не впізнає цей комп'ютер.\n"
+#~ "\n"
+#~ "Натисніть «Додати пристрій», щоб створити пару знову."
+
+#~ msgid ""
+#~ "The phone doesn't recognise this computer anymore.\n"
+#~ "\n"
 #~ "Click Add phone to pair it again."
 #~ msgstr ""
 #~ "Телефон більше не розпізнає цей комп'ютер.\n"
@@ -11017,6 +11138,10 @@ msgstr ""
 #~ msgstr "Збережені налаштування камери, вихідного потоку, трансформації, кадрування та фону цього телефону"
 
 #, python-brace-format
+#~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
+#~ msgstr "Ця версія Telescope шифрує з'єднання з {phone}, тому потрібно створити пару заново. Натисніть «Додати пристрій» і скануйте код ще раз."
+
+#, python-brace-format
 #~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add phone and scan the code again."
 #~ msgstr "Ця версія Telescope шифрує підключення до {phone}, тому потрібно знову створити пару. Натисніть «Додати телефон» і відскануйте код ще раз."
 
@@ -11038,6 +11163,12 @@ msgstr ""
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Вводьте або вставляйте нотатки. «Вперед» і «Назад» переміщують по одному рядку."
+
+#~ msgid "USB can't be used until adb is installed (Add device can get it)"
+#~ msgstr "USB не можна використовувати, доки не встановлено adb («Додати пристрій» може отримати його)"
+
+#~ msgid "USB needs adb, which Add device can get."
+#~ msgstr "Для USB потрібен adb, який можна завантажити через «Додати пристрій»."
 
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "Для USB потрібен adb, який можна отримати через «Додати телефон»."
@@ -11120,11 +11251,17 @@ msgstr ""
 #~ msgid "What happens while someone else is in the picture."
 #~ msgstr "Що відбувається, поки в кадрі є ще хтось."
 
+#~ msgid "What to add"
+#~ msgstr "Що додати"
+
 #~ msgid "What video calls see while the phone isn't streaming."
 #~ msgstr "Те, що бачать у відеодзвінках, поки телефон не транслює."
 
 #~ msgid "What you can do before the framing follows you: fidget, shift in your seat, lean over, take a step or move around"
 #~ msgstr "Що ви можете робити, перш ніж кадрування почне стежити за вами: йорзати, соватися в кріслі, нахилятися, зробити крок або ходити кімнатою"
+
+#~ msgid "What your phones call it"
+#~ msgstr "Як його називають ваші телефони"
 
 #~ msgid "When no app uses the camera, even if I started it"
 #~ msgstr "Коли жоден додаток не використовує камеру, навіть якщо її запустив я"
@@ -11143,6 +11280,9 @@ msgstr ""
 
 #~ msgid "Where your desktop lets you change the keys of global shortcuts"
 #~ msgstr "Розділ графічного середовища, де можна змінити глобальні комбінації клавіш"
+
+#~ msgid "Which device to stream from"
+#~ msgstr "З якого пристрою транслювати"
 
 #~ msgid "Which of this computer's addresses the code points to"
 #~ msgstr "На яку з адрес цього комп'ютера вказує код"
@@ -11280,6 +11420,9 @@ msgstr ""
 
 #~ msgid "Your desktop asks you to confirm global shortcuts, and you can change their keys in its own settings. The key it settled on shows next to each one."
 #~ msgstr "Графічне середовище просить підтвердити глобальні комбінації клавіш, і ви можете змінити їх у його власних налаштуваннях. Призначена клавіша відображається біля кожної з них."
+
+#~ msgid "Your devices"
+#~ msgstr "Ваші пристрої"
 
 #~ msgid "Your distro's PyAV"
 #~ msgstr "PyAV вашого дистрибутива"
@@ -11460,6 +11603,10 @@ msgstr ""
 #~ msgstr[2] "{n} плагінів не запустилося"
 
 #, python-brace-format
+#~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
+#~ msgstr "{phone} більше не впізнає цей комп'ютер (його вилучили на телефоні або додаток перевстановили). Натисніть «Додати пристрій», щоб створити пару знову."
+
+#, python-brace-format
 #~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add phone to pair it again."
 #~ msgstr "{phone} більше не розпізнає цей комп'ютер (його вилучили на телефоні або додаток перевстановили). Натисніть «Додати телефон», щоб знову створити пару."
 
@@ -11509,6 +11656,10 @@ msgstr ""
 #, python-brace-format
 #~ msgid "{q}%: Very low"
 #~ msgstr "{q} %: Дуже низька"
+
+#, python-brace-format
+#~ msgid "{source}, no pairing needed"
+#~ msgstr "{source}, створення пари не потрібне"
 
 #, python-brace-format
 #~ msgid "{source}, no phone needed"

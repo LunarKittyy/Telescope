@@ -153,12 +153,13 @@ fn pairing() -> MutexGuard<'static, ()> {
     PAIRING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Pairs a phone through Add device and the pairing server (hold pairing() meanwhile).
+/// Pairs a phone through Add a source and the pairing server (hold pairing() meanwhile).
 fn pair(app: &mut App, base: &Path, phone_id: &str, name: &str) {
     let offer_file = base.join("offer.json");
     let _ = std::fs::remove_file(&offer_file);
-    app.ui("connection", "card", "add-phone", vec![]);
-    let offer: Value = serde_json::from_str(&std::fs::read_to_string(&offer_file).expect("Add device wrote no offer")).unwrap();
+    app.ui("connection", "card", "add-source", vec![]);
+    app.ui("connection", "card", "add-kind-picked", vec![json!("phone")]);
+    let offer: Value = serde_json::from_str(&std::fs::read_to_string(&offer_file).expect("Add a source wrote no offer")).unwrap();
     assert_eq!(pair_as_phone(&offer, phone_id, name), 200);
     app.until("the phone to be saved", |a| a.phones_on_disk().iter().any(|p| p["id"] == phone_id));
     app.ui("connection", "card", "add-closed", vec![]);
@@ -177,7 +178,7 @@ fn pairing_renaming_and_forgetting_a_phone_reach_the_settings_file() {
     assert!(phones[0]["token"].as_str().is_some_and(|t| !t.is_empty()), "the token the phone proved is kept");
     assert_eq!(app.on_disk()["selected_device"], json!("ph-1"), "a first phone is picked");
 
-    app.ui("connection", "header", "rename", vec![json!("ph-1"), json!("  Work phone ")]);
+    app.ui("connection", "sources", "rename", vec![json!("ph-1"), json!("  Work phone ")]);
     assert_eq!(app.phones_on_disk()[0]["name"], json!("Work phone"));
 
     // A setting kept for this phone, so forgetting it has something to take along
@@ -185,7 +186,7 @@ fn pairing_renaming_and_forgetting_a_phone_reach_the_settings_file() {
     app.state.save_now();
     assert_eq!(app.on_disk().pointer("/devices/ph-1/plugin_configs/transforms/flip_h"), Some(&json!(true)), "{}", app.on_disk());
 
-    app.ui("connection", "header", "remove", vec![json!("ph-1")]);
+    app.ui("connection", "sources", "remove", vec![json!("ph-1")]);
     // A later save (anything changing) mustn't bring the forgotten phone's settings back
     app.state.save_now();
     let cfg = app.on_disk();
@@ -202,7 +203,7 @@ fn a_restart_reads_back_what_was_saved() {
         let mut app = App::start(&dir, connection_only);
         let _pairing = pairing();
         pair(&mut app, &base, "ph-2", "Galaxy");
-        app.ui("connection", "header", "rename-computer", vec![json!("Studio PC")]);
+        app.ui("connection", "sources", "rename-computer", vec![json!("Studio PC")]);
         app.state.save_now();
     }
     let app = App::start(&dir, connection_only);
@@ -240,7 +241,7 @@ fn each_phone_keeps_its_own_settings_when_picking_between_them() {
     assert_eq!(transforms(&app)["flip_v"], json!(true), "ph-b's back with it");
 
     // Forgetting the picked one moves to the other without saving the forgotten one's settings back anywhere
-    app.ui("connection", "header", "remove", vec![json!("ph-b")]);
+    app.ui("connection", "sources", "remove", vec![json!("ph-b")]);
     app.state.save_now();
     let cfg = app.on_disk();
     assert_eq!(app.state.selected.as_deref(), Some("ph-a"));
@@ -295,7 +296,8 @@ fn pairing_a_streaming_phone_again_restarts_that_phones_stream() {
     // ph-1 pairs again (its app was reinstalled): its stream still holds the old token
     let offer_file = base.join("offer.json");
     let _ = std::fs::remove_file(&offer_file);
-    app.ui("connection", "card", "add-phone", vec![]);
+    app.ui("connection", "card", "add-source", vec![]);
+    app.ui("connection", "card", "add-kind-picked", vec![json!("phone")]);
     let offer: Value = serde_json::from_str(&std::fs::read_to_string(&offer_file).unwrap()).unwrap();
     assert_eq!(pair_as_phone(&offer, "ph-1", "Pixel"), 200);
     app.until("the re-pairing to land", |a| a.seen.iter().any(|e| matches!(e, Effect::Reconnect(_))));

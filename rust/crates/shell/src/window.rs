@@ -1683,6 +1683,15 @@ impl Window {
         done
     }
 
+    /// call_ui with the arguments the callback takes (a scene picks a kind in Add a source this way).
+    pub fn call_ui_with(self: &Rc<Self>, plugin: &str, ui: &str, callback: &str, args: &[Value]) -> bool {
+        let Some(r) = self.pieces.iter().find(|r| r.plugin == plugin && r.ui == ui) else { return false };
+        let args: Vec<SValue> = args.iter().map(crate::slint_source::from_json).collect();
+        let done = self.ui.invoke(&format!("{}-{callback}", r.id), &args).is_ok();
+        self.process();
+        done
+    }
+
     /// Whether a plugin's card is shown in the window now (it has one and it isn't hidden).
     pub fn card_shown(&self, plugin: &str) -> bool {
         let Some(r) = self.pieces.iter().find(|r| r.plugin == plugin && r.ui == "card") else { return false };

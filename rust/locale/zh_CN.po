@@ -156,17 +156,17 @@ msgstr "添加克隆"
 msgid "Add a clone, move somewhere else and add another."
 msgstr "添加一个克隆，换个位置再添加一个。"
 
-msgid "Add a phone"
-msgstr "添加手机"
-
 msgid "Add a phone to stream from."
 msgstr "先添加一台手机才能串流。"
+
+msgid "Add a phone, the Browser camera or another source to stream from."
+msgstr ""
 
 msgid "Add a soft bloom around the bright parts, like an old lens or a diffusion filter."
 msgstr "在高光区域周围添加柔和的光晕，类似老镜头或柔光镜的效果。"
 
-msgid "Add another device"
-msgstr "添加其他设备"
+msgid "Add a source"
+msgstr ""
 
 msgid "Add camera"
 msgstr "添加相机"
@@ -174,11 +174,11 @@ msgstr "添加相机"
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "增强中等尺寸细节的对比度，使平淡的画面更有层次感；设为 0 以下则可柔化画面。"
 
-msgid "Add device"
-msgstr "添加设备"
-
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "添加每帧动态变化的颗粒感，且在中间调最明显，宛如真实胶片。"
+
+msgid "Add it to your sources."
+msgstr ""
 
 msgid "Add keyboard shortcut…"
 msgstr "添加快捷键…"
@@ -196,11 +196,18 @@ msgstr "为 {action} 添加快捷键…"
 msgid "Add silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "添加趣味特效，如分身、隐形斗篷、光绘、复古效果和数据故障艺术（Datamosh）。"
 
+msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
+msgstr ""
+
 msgid "Add your phone"
 msgstr "添加手机"
 
-msgid "Add, rename or remove the phones you've paired."
-msgstr "添加、重命名或移除已配对的手机。"
+#, python-brace-format
+msgid "Add {name}"
+msgstr ""
+
+msgid "Add, rename, hide or remove your sources."
+msgstr ""
 
 msgid "Added"
 msgstr "已添加"
@@ -325,6 +332,9 @@ msgstr "用于通过 USB 与手机通信的 Android 工具"
 msgid "Another app already uses this key"
 msgstr "其他应用已在使用此按键"
 
+msgid "Another app is using it"
+msgstr ""
+
 msgid "Another app is using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "其他应用正在使用摄像头。请在对应应用中关闭摄像头，然后在此处开始串流。"
 
@@ -343,6 +353,9 @@ msgstr ""
 
 msgid "Anti-flicker"
 msgstr "防闪烁"
+
+msgid "Any device with a browser"
+msgstr ""
 
 msgid "Any way"
 msgstr ""
@@ -525,6 +538,9 @@ msgid "Black writing on white paper"
 msgstr "白纸黑字"
 
 msgid "Blinds"
+msgstr ""
+
+msgid "Blocked"
 msgstr ""
 
 msgid "Blocked by Windows or security software"
@@ -713,10 +729,6 @@ msgstr "无法打开此图片"
 msgid "Can't open this picture"
 msgstr "无法打开此图片"
 
-#, python-brace-format
-msgid "Can't open {name}"
-msgstr "无法打开 {name}"
-
 msgid "Can't reach the phone"
 msgstr "连不上手机"
 
@@ -768,8 +780,8 @@ msgstr "卡片顺序"
 msgid "Centre cross"
 msgstr "中心十字"
 
-msgid "Change name"
-msgstr "更改名称"
+msgid "Change how this source is named."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "调整中间调的色彩和亮度，保持纯黑和纯白不变。"
@@ -794,12 +806,6 @@ msgstr "修改此快捷键的按键。"
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "通过色轮、曲线和 LUT 文件调整画面效果。"
-
-msgid "Change the name your phones show for this computer."
-msgstr "修改这台电脑在手机上显示的名称。"
-
-msgid "Change this computer's name"
-msgstr "更改这台电脑的名称"
 
 msgid "Channel"
 msgstr "通道"
@@ -1472,9 +1478,6 @@ msgstr "设备"
 msgid "Device camera"
 msgstr "设备相机"
 
-msgid "Devices"
-msgstr "设备"
-
 msgid "Diagnostics"
 msgstr "诊断信息"
 
@@ -1692,6 +1695,13 @@ msgstr "编辑"
 msgid "Edit picture"
 msgstr "编辑画面"
 
+msgid "Edit source"
+msgstr ""
+
+#, python-brace-format
+msgid "Edit {name}"
+msgstr ""
+
 #, python-brace-format
 msgid "Edit {shortcut}"
 msgstr "编辑 {shortcut}"
@@ -1737,6 +1747,9 @@ msgstr "所有设置都将恢复为默认值，且 Telescope 将重启。你已�
 
 msgid "Every setting will go back to default. Telescope will restart and the stream will stop. Your paired phones, presets and notes aren't reset."
 msgstr "所有设置都将恢复为默认值。Telescope 将重启，串流也将停止。你已配对的手机、预设和备注不会重置。"
+
+msgid "Everything you can pick to stream from."
+msgstr ""
 
 msgid "Everywhere"
 msgstr "全局"
@@ -1968,14 +1981,14 @@ msgstr ""
 msgid "Follow your body"
 msgstr ""
 
-msgid "Forget this device."
-msgstr "移除此设备。"
-
 msgid "Format"
 msgstr "格式"
 
 msgid "Found a code"
 msgstr "已识别二维码"
+
+msgid "Found on your network"
+msgstr ""
 
 #, python-brace-format
 msgid "Found {device}"
@@ -2243,8 +2256,15 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "隐藏"
 
+msgid "Hide from the picker"
+msgstr ""
+
 msgid "Hide preview"
 msgstr "隐藏预览"
+
+#, python-brace-format
+msgid "Hide {name} from the picker"
+msgstr ""
 
 msgid "High Quality"
 msgstr "高质量"
@@ -2577,6 +2597,12 @@ msgstr[0] ""
 msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
 msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
 msgstr[0] ""
+
+msgid "It stays in your sources and shows in the picker again."
+msgstr ""
+
+msgid "It stays in your sources but leaves the picker."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
 msgstr ""
@@ -3219,9 +3245,6 @@ msgstr "名称"
 msgid "Name tag"
 msgstr "姓名牌"
 
-msgid "Name your phones show (applies to phones you pair from now on)"
-msgstr "手机显示的名称（仅对之后配对的手机生效）"
-
 msgid "Name:"
 msgstr "名称："
 
@@ -3317,12 +3340,6 @@ msgstr "此处无颜色"
 msgid "No control matches that search."
 msgstr "没有匹配此搜索的控件。"
 
-msgid "No device yet"
-msgstr "尚无设备"
-
-msgid "No devices yet"
-msgstr "尚无设备"
-
 msgid "No face found. Auto used the background and brightness."
 msgstr "未检测到人脸。“自动”功能参考了背景和亮度。"
 
@@ -3373,6 +3390,12 @@ msgstr "没有与“{text}”匹配的插件。"
 
 msgid "No shortcuts yet"
 msgstr "尚无快捷键"
+
+msgid "No source yet"
+msgstr ""
+
+msgid "No sources yet"
+msgstr ""
 
 msgid "No steady picture to analyse. Try again while nothing moves."
 msgstr "没有可供分析的稳定画面。请在画面静止时重试。"
@@ -3568,6 +3591,9 @@ msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "因显卡故障已关闭，直到你重启 Telescope"
+
+msgid "Offline"
+msgstr ""
 
 msgid "Offset"
 msgstr "偏移"
@@ -3768,14 +3794,8 @@ msgstr "页面"
 msgid "Page failed to start"
 msgstr "页面启动失败"
 
-msgid "Pair a new phone or add another device to stream from."
-msgstr "配对新手机或添加其他串流设备。"
-
 msgid "Pair over Wi-Fi"
 msgstr "通过 Wi-Fi 配对"
-
-msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
-msgstr "配对手机、选择设备，并通过 Wi-Fi 或 USB 连接。"
 
 #, python-brace-format
 msgid "Pair {phone}"
@@ -3898,9 +3918,12 @@ msgstr "仅限手机"
 msgid "Phone stream required."
 msgstr "需要手机串流。"
 
+msgid "Phone with Telescope"
+msgstr ""
+
 #, python-brace-format
-msgid "Phone · {ip}"
-msgstr "手机 · {ip}"
+msgid "Phone with Telescope · {ip}"
+msgstr ""
 
 msgid "Phone's Wi-Fi"
 msgstr "手机 Wi-Fi"
@@ -3908,6 +3931,9 @@ msgstr "手机 Wi-Fi"
 #, python-brace-format
 msgid "Phone's camera is opening... ({seconds}s)"
 msgstr "正在打开手机相机...（{seconds} 秒）"
+
+msgid "Phones and cameras on this network that you can add in one press."
+msgstr ""
 
 msgid "Phones will be checked over HTTPS instead."
 msgstr ""
@@ -3952,14 +3978,14 @@ msgstr "选择控件及其对应按键"
 msgid "Pick a control."
 msgstr "请选择一个控件。"
 
-msgid "Pick a device"
-msgstr "选择设备"
-
 msgid "Pick a phone to pair over USB."
 msgstr "选择要通过 USB 配对的手机。"
 
 msgid "Pick a plugin's .zip file. You can also drop the file onto this window."
 msgstr "选择插件的 .zip 文件，也可以将文件拖入此窗口。"
+
+msgid "Pick a source"
+msgstr ""
 
 msgid "Pick adb.exe or the platform-tools zip"
 msgstr "选择 adb.exe 或 platform-tools zip 压缩包"
@@ -4032,6 +4058,9 @@ msgstr "播放"
 
 msgid "Plug it in, or pick another camera."
 msgstr "请将其插入，或选择其他相机。"
+
+msgid "Plugged in"
+msgstr ""
 
 msgid "Plugging it in will help."
 msgstr ""
@@ -4334,6 +4363,10 @@ msgid "Remove"
 msgstr "移除"
 
 #, python-brace-format
+msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
+msgstr ""
+
+#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr "是否移除“{name}”？这会删除其在这台电脑上的相机设置；若 Telescope 能连接到手机，还会在手机上也解除配对。"
 
@@ -4356,8 +4389,8 @@ msgstr "移除下载内容"
 msgid "Remove every zone. With none, the whole picture is watched."
 msgstr ""
 
-msgid "Remove phone"
-msgstr "移除手机"
+msgid "Remove source"
+msgstr ""
 
 msgid "Remove the download?"
 msgstr "是否要移除下载内容？"
@@ -4400,21 +4433,11 @@ msgstr "重命名"
 msgid "Rename layout"
 msgstr "重命名布局"
 
-msgid "Rename phone"
-msgstr "重命名手机"
-
 msgid "Rename preset"
 msgstr "重命名预设"
 
-msgid "Rename this computer"
-msgstr "重命名这台电脑"
-
 msgid "Rename this layout."
 msgstr "重命名此布局。"
-
-#, python-brace-format
-msgid "Rename {name}"
-msgstr "重命名 {name}"
 
 msgid "Reorder cards"
 msgstr "重排卡片"
@@ -5143,6 +5166,9 @@ msgstr "在预览上显示峰值对焦、斑马纹、伪色、示波器、参考
 msgid "Show hands"
 msgstr "露出双手"
 
+msgid "Show in the picker"
+msgstr ""
+
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr ""
 
@@ -5199,6 +5225,10 @@ msgstr "在手机屏幕上紧挨着相机下方显示台词，让你在注视相
 
 msgid "Show your script on the phone's screen so you can read it while looking into the camera."
 msgstr "在手机屏幕上显示讲稿，方便你看着镜头读稿。"
+
+#, python-brace-format
+msgid "Show {name} in the picker"
+msgstr ""
 
 #, python-brace-format
 msgid "Shown at {size}"
@@ -5316,6 +5346,12 @@ msgstr "出错了。“复制诊断信息”中有详细内容。"
 msgid "Sound"
 msgstr "声音"
 
+msgid "Source"
+msgstr ""
+
+msgid "Sources"
+msgstr ""
+
 msgid "Speed"
 msgstr "速度"
 
@@ -5329,6 +5365,9 @@ msgid "Spout capture"
 msgstr "Spout 采集"
 
 msgid "Spout send"
+msgstr ""
+
+msgid "Spout sender"
 msgstr ""
 
 msgid "Spread"
@@ -5672,9 +5711,6 @@ msgstr "串流中断 - 正在重新连接"
 msgid "Stream error: {error}"
 msgstr "串流错误：{error}"
 
-msgid "Stream from any browser without the phone app by opening a link or entering a code"
-msgstr "无需手机应用，通过打开链接或输入配对码即可从任意浏览器开启串流"
-
 msgid "Stream from any device's web browser by scanning a code."
 msgstr "用任意设备的网页浏览器扫码即可串流。"
 
@@ -5917,6 +5953,9 @@ msgid "Take the empty room, then step back in."
 msgstr "先拍下空房间，然后再走回画面。"
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
+msgstr ""
+
+msgid "Take this source off your list."
 msgstr ""
 
 msgid "Take this stream out of the picture."
@@ -6234,7 +6273,7 @@ msgid "The Telescope app on the phone was signed differently. Uninstall it on th
 msgstr "手机上的 Telescope 应用签名不一致。请先在手机上卸载它，然后重试。"
 
 #, python-brace-format
-msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
+msgid "The Telescope app on {phone} has changed since you paired it. Click Add a source to pair it again."
 msgstr ""
 
 #, python-brace-format
@@ -6502,11 +6541,8 @@ msgstr "手机未接受这些拍照设置。"
 msgid ""
 "The phone doesn't recognise this computer anymore.\n"
 "\n"
-"Click Add device to pair it again."
+"Click Add a source to pair it again."
 msgstr ""
-"手机已不再识别这台电脑。\n"
-"\n"
-"请点击“添加设备”重新配对。"
 
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
@@ -7082,8 +7118,8 @@ msgid "This version"
 msgstr "当前版本"
 
 #, python-brace-format
-msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
-msgstr "此版本的 Telescope 会加密与 {phone} 的连接，需要重新配对。请点击“添加设备”并重新扫码。"
+msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
+msgstr ""
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "这些角点靠得太近或连成一线，未能采用。请重新在纸张的各个角上各标记一个点。"
@@ -7289,14 +7325,14 @@ msgstr "USB 线"
 msgid "USB can't be used until adb is installed"
 msgstr "安装 adb 前无法使用 USB"
 
-msgid "USB can't be used until adb is installed (Add device can get it)"
-msgstr "安装 adb 前无法使用 USB（“添加设备”可自动获取）"
+msgid "USB can't be used until adb is installed (Add a source can get it)"
+msgstr ""
 
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "USB 需要 adb（Google 用于与 Android 手机通信的工具）。"
 
-msgid "USB needs adb, which Add device can get."
-msgstr "USB 连接需要 adb，可通过“添加设备”获取。"
+msgid "USB needs adb, which Add a source can get."
+msgstr ""
 
 msgid "USB not available"
 msgstr "USB 不可用"
@@ -7664,6 +7700,9 @@ msgstr "摄像头"
 msgid "Webcams"
 msgstr "摄像头"
 
+msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgstr ""
+
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -7682,11 +7721,11 @@ msgstr "指示牌亮起或熄灭时发送的内容。"
 msgid "What the shortcut does"
 msgstr "快捷键的功能"
 
-msgid "What to add"
-msgstr "要添加的内容"
+msgid "What your phones call this computer."
+msgstr ""
 
-msgid "What your phones call it"
-msgstr "手机上显示的名称"
+msgid "What your phones call this computer. It applies to phones you pair from now on."
+msgstr ""
 
 #, python-brace-format
 msgid "What {name} adds to every frame"
@@ -7731,9 +7770,6 @@ msgstr "AI 应用是只能查看设置还是也能修改设置"
 msgid "Whether the sign is on air right now"
 msgstr "提示牌当前是否处于点亮状态"
 
-msgid "Which device to stream from"
-msgstr "选择用于串流的设备"
-
 msgid "Which graphics API is tried first"
 msgstr ""
 
@@ -7751,6 +7787,9 @@ msgstr "快捷键选择的选项"
 
 msgid "Which scope is drawn on the preview."
 msgstr "选择在预览上绘制的示波器。"
+
+msgid "Which source to stream from"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "扫描条带的延伸方向。"
@@ -7972,9 +8011,6 @@ msgstr[0] "你在“插件”中关闭了它。要恢复，请在“设置”中
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "桌面环境会要求你确认全局快捷键，你可以在桌面环境的设置中更改按键。桌面环境分配的按键显示在每个快捷键旁边。"
 
-msgid "Your devices"
-msgstr "你的设备"
-
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "自定义色轮和曲线会导致画面削波。“自动”功能仅应用了部分调整。"
 
@@ -7998,6 +8034,9 @@ msgstr "需要输入你的密码。"
 
 msgid "Your settings couldn't be read"
 msgstr "无法读取你的设置"
+
+msgid "Your sources"
+msgstr ""
 
 msgid "Zebras"
 msgstr "斑马纹"
@@ -8523,6 +8562,10 @@ msgctxt "search"
 msgid "smart home light home assistant url http request automation"
 msgstr "智能家居 灯光 自动化 请求 网址 smart home light home assistant url http request automation"
 
+msgctxt "search"
+msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+msgstr ""
+
 msgid "spring green"
 msgstr "春绿"
 
@@ -8666,6 +8709,10 @@ msgstr "{action} 没有 {name} 设置项。"
 #, python-brace-format
 msgid "{action} needs {name}=… for that."
 msgstr "{action} 需要为此设置 {name}=…。"
+
+#, python-brace-format
+msgid "{app} is using it"
+msgstr ""
 
 #, python-brace-format
 msgid "{app} is using the webcam. Close the webcam there, then start streaming here."
@@ -8939,8 +8986,8 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone} 电量为 {level}%。"
 
 #, python-brace-format
-msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
-msgstr "{phone} 已不再识别这台电脑（可能在手机上移除了电脑，或重装了手机应用）。请点击“添加设备”重新配对。"
+msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} is at {temp} °C"
@@ -9018,10 +9065,6 @@ msgid "{size} at {fps} fps"
 msgstr "{size} {fps} fps"
 
 #, python-brace-format
-msgid "{source}, no pairing needed"
-msgstr "{source}，无需配对"
-
-#, python-brace-format
 msgid "{s} s left"
 msgstr ""
 
@@ -9097,8 +9140,20 @@ msgstr ""
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "AMD 和 Intel 显卡通过 VA-API 解码，而 Telescope 自带的 PyAV 未包含此功能。Telescope 可以改用支持 VA-API 的版本。"
 
+#~ msgid "Add a phone"
+#~ msgstr "添加手机"
+
+#~ msgid "Add another device"
+#~ msgstr "添加其他设备"
+
+#~ msgid "Add device"
+#~ msgstr "添加设备"
+
 #~ msgid "Add phone"
 #~ msgstr "添加手机"
+
+#~ msgid "Add, rename or remove the phones you've paired."
+#~ msgstr "添加、重命名或移除已配对的手机。"
 
 #~ msgid "All the way right is Dynamic, which adjusts to what your connection can handle."
 #~ msgstr "最右侧为“动态”，会根据网络连接承受能力自动调整。"
@@ -9240,6 +9295,19 @@ msgstr ""
 #~ "\n"
 #~ "手机麦克风仍在串流。\n"
 #~ "点击“停止串流”即可结束。"
+
+#, python-brace-format
+#~ msgid "Can't open {name}"
+#~ msgstr "无法打开 {name}"
+
+#~ msgid "Change name"
+#~ msgstr "更改名称"
+
+#~ msgid "Change the name your phones show for this computer."
+#~ msgstr "修改这台电脑在手机上显示的名称。"
+
+#~ msgid "Change this computer's name"
+#~ msgstr "更改这台电脑的名称"
 
 #~ msgid "Change…"
 #~ msgstr "更改…"
@@ -9391,6 +9459,9 @@ msgstr ""
 #~ msgid "Delete this layout"
 #~ msgstr "删除此布局"
 
+#~ msgid "Devices"
+#~ msgstr "设备"
+
 #, python-brace-format
 #~ msgid "Doesn't load in Telescope's Python {version}"
 #~ msgstr "无法在 Telescope 的 Python {version} 中加载"
@@ -9472,6 +9543,9 @@ msgstr ""
 
 #~ msgid "Follow you with the zoom and pan"
 #~ msgstr "用缩放和平移跟随你"
+
+#~ msgid "Forget this device."
+#~ msgstr "移除此设备。"
 
 #~ msgid "Found a code. Click Copy to put it on the clipboard."
 #~ msgstr "已发现二维码。点击“复制”将其复制到剪贴板。"
@@ -9895,6 +9969,9 @@ msgstr ""
 #~ msgid "Moves the phone's metering point to your face to keep you well lit whatever's behind you."
 #~ msgstr "将手机的测光点移到你的脸上，无论你身后是什么，都能让你保持光线充足。"
 
+#~ msgid "Name your phones show (applies to phones you pair from now on)"
+#~ msgstr "手机显示的名称（仅对之后配对的手机生效）"
+
 #~ msgid "Needs Light: Heavy sends whole pictures, with no keyframes to work with."
 #~ msgstr "需要“轻量”格式：“完整”格式发送的是完整图像，没有可用的关键帧。"
 
@@ -9962,6 +10039,12 @@ msgstr ""
 
 #~ msgid "Nightly: built from every change. Fixes first, less tested."
 #~ msgstr "Nightly：每次代码变动均会自动构建。第一时间获取修复，但测试较少。"
+
+#~ msgid "No device yet"
+#~ msgstr "尚无设备"
+
+#~ msgid "No devices yet"
+#~ msgstr "尚无设备"
 
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "未检测到人脸，已根据背景和整体亮度调整。"
@@ -10143,11 +10226,17 @@ msgstr ""
 #~ msgid "POST sends it as the body, GET adds it to the address"
 #~ msgstr "POST 将其作为请求体发送，GET 将其添加到地址中"
 
+#~ msgid "Pair a new phone or add another device to stream from."
+#~ msgstr "配对新手机或添加其他串流设备。"
+
 #~ msgid "Pair a phone over Wi-Fi or USB"
 #~ msgstr "通过 Wi-Fi 或 USB 配对手机"
 
 #~ msgid "Pair another phone"
 #~ msgstr "再配对一台手机"
+
+#~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
+#~ msgstr "配对手机、选择设备，并通过 Wi-Fi 或 USB 连接。"
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "配对手机，选择一台并通过 Wi-Fi 或 USB 连接。"
@@ -10170,6 +10259,10 @@ msgstr ""
 #~ msgid "Phone went quiet for a moment, still waiting... ({seconds}s)"
 #~ msgstr "手机暂时没有响应，仍在等待...（{seconds} 秒）"
 
+#, python-brace-format
+#~ msgid "Phone · {ip}"
+#~ msgstr "手机 · {ip}"
+
 #~ msgid "Phones"
 #~ msgstr "手机"
 
@@ -10184,6 +10277,9 @@ msgstr ""
 
 #~ msgid "Pick a control, what the key does to it, then press the key."
 #~ msgstr "选择控件及其触发操作，然后按下对应按键。"
+
+#~ msgid "Pick a device"
+#~ msgstr "选择设备"
 
 #~ msgid "Pick a phone below to pair it over USB."
 #~ msgstr "在下方选择一台手机，通过 USB 配对。"
@@ -10289,8 +10385,21 @@ msgstr ""
 #~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. It can still connect with the code, and starts from the defaults."
 #~ msgstr "移除“{name}”？这会删除它在这台电脑上的设置。它仍可以用配对码连接，并从默认设置开始。"
 
+#~ msgid "Remove phone"
+#~ msgstr "移除手机"
+
+#~ msgid "Rename phone"
+#~ msgstr "重命名手机"
+
+#~ msgid "Rename this computer"
+#~ msgstr "重命名这台电脑"
+
 #~ msgid "Rename this layout"
 #~ msgstr "重命名此布局"
+
+#, python-brace-format
+#~ msgid "Rename {name}"
+#~ msgstr "重命名 {name}"
 
 #~ msgid "Rename…"
 #~ msgstr "重命名…"
@@ -10523,6 +10632,9 @@ msgstr ""
 
 #~ msgid "Stream another camera at the same time, to a virtual camera of its own"
 #~ msgstr "同时串流另一个相机，输出到它专属的虚拟相机"
+
+#~ msgid "Stream from any browser without the phone app by opening a link or entering a code"
+#~ msgstr "无需手机应用，通过打开链接或输入配对码即可从任意浏览器开启串流"
 
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "从任意浏览器串流：手机无需安装应用，直接打开链接或扫码即可"
@@ -10811,6 +10923,15 @@ msgstr ""
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
 #~ "\n"
+#~ "Click Add device to pair it again."
+#~ msgstr ""
+#~ "手机已不再识别这台电脑。\n"
+#~ "\n"
+#~ "请点击“添加设备”重新配对。"
+
+#~ msgid ""
+#~ "The phone doesn't recognise this computer anymore.\n"
+#~ "\n"
 #~ "Click Add phone to pair it again."
 #~ msgstr ""
 #~ "手机不再识别这台电脑。\n"
@@ -10963,6 +11084,10 @@ msgstr ""
 #~ msgstr "此手机保存的相机、输出、变换、构图与背景设置"
 
 #, python-brace-format
+#~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
+#~ msgstr "此版本的 Telescope 会加密与 {phone} 的连接，需要重新配对。请点击“添加设备”并重新扫码。"
+
+#, python-brace-format
 #~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add phone and scan the code again."
 #~ msgstr "这个版本的 Telescope 会加密与 {phone} 的连接，因此需要重新配对。请点击“添加手机”，然后重新扫描配对码。"
 
@@ -10984,6 +11109,12 @@ msgstr ""
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "输入或粘贴提词内容。“下一行”和“上一行”可逐行移动。"
+
+#~ msgid "USB can't be used until adb is installed (Add device can get it)"
+#~ msgstr "安装 adb 前无法使用 USB（“添加设备”可自动获取）"
+
+#~ msgid "USB needs adb, which Add device can get."
+#~ msgstr "USB 连接需要 adb，可通过“添加设备”获取。"
 
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB 连接需要 adb，可以通过“添加手机”获取。"
@@ -11066,11 +11197,17 @@ msgstr ""
 #~ msgid "What happens while someone else is in the picture."
 #~ msgstr "当画面中有其他人出现时的处理方式。"
 
+#~ msgid "What to add"
+#~ msgstr "要添加的内容"
+
 #~ msgid "What video calls see while the phone isn't streaming."
 #~ msgstr "手机未串流时视频通话看到的画面。"
 
 #~ msgid "What you can do before the framing follows you: fidget, shift in your seat, lean over, take a step or move around"
 #~ msgstr "在构图跟上你之前，你可以做的动作：做小动作、在椅子上挪身、探身、迈步或四处溜达"
+
+#~ msgid "What your phones call it"
+#~ msgstr "手机上显示的名称"
 
 #~ msgid "When no app uses the camera, even if I started it"
 #~ msgstr "当没有应用使用相机时（即使由我手动启动）"
@@ -11089,6 +11226,9 @@ msgstr ""
 
 #~ msgid "Where your desktop lets you change the keys of global shortcuts"
 #~ msgstr "在桌面环境中更改全局快捷键按键的位置"
+
+#~ msgid "Which device to stream from"
+#~ msgstr "选择用于串流的设备"
 
 #~ msgid "Which of this computer's addresses the code points to"
 #~ msgstr "二维码指向这台电脑的哪个地址"
@@ -11226,6 +11366,9 @@ msgstr ""
 
 #~ msgid "Your desktop asks you to confirm global shortcuts, and you can change their keys in its own settings. The key it settled on shows next to each one."
 #~ msgstr "你的桌面环境会请求确认全局快捷键，你可以在其系统设置中更改按键。最终生效的按键会显示在每项旁边。"
+
+#~ msgid "Your devices"
+#~ msgstr "你的设备"
 
 #~ msgid "Your distro's PyAV"
 #~ msgstr "你的发行版提供的 PyAV"
@@ -11404,6 +11547,10 @@ msgstr ""
 #~ msgstr[0] "{n} 个插件未启动"
 
 #, python-brace-format
+#~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
+#~ msgstr "{phone} 已不再识别这台电脑（可能在手机上移除了电脑，或重装了手机应用）。请点击“添加设备”重新配对。"
+
+#, python-brace-format
 #~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add phone to pair it again."
 #~ msgstr "{phone} 不再识别这台电脑（可能是在手机上移除了它，或重装了应用）。请点击“添加手机”重新配对。"
 
@@ -11451,6 +11598,10 @@ msgstr ""
 #, python-brace-format
 #~ msgid "{q}%: Very low"
 #~ msgstr "{q}%：极低"
+
+#, python-brace-format
+#~ msgid "{source}, no pairing needed"
+#~ msgstr "{source}，无需配对"
 
 #, python-brace-format
 #~ msgid "{source}, no phone needed"

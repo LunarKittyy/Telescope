@@ -128,7 +128,7 @@ impl Shared {
     }
 }
 
-/// The pairing server for one Add device dialog.
+/// The pairing server for one Add a source dialog.
 pub struct PairingServer {
     pub offer: PairingOffer,
     shared: Arc<Shared>,

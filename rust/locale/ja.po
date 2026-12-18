@@ -156,17 +156,17 @@ msgstr "分身を追加"
 msgid "Add a clone, move somewhere else and add another."
 msgstr "分身を追加し、別の場所に移動してさらに追加します。"
 
-msgid "Add a phone"
-msgstr "スマートフォンを追加"
-
 msgid "Add a phone to stream from."
 msgstr "ストリーミング元のスマートフォンを追加してください。"
+
+msgid "Add a phone, the Browser camera or another source to stream from."
+msgstr ""
 
 msgid "Add a soft bloom around the bright parts, like an old lens or a diffusion filter."
 msgstr "オールドレンズや拡散フィルターのように、明るい部分の周囲に柔らかい光のにじみを加えます。"
 
-msgid "Add another device"
-msgstr "別のデバイスを追加"
+msgid "Add a source"
+msgstr ""
 
 msgid "Add camera"
 msgstr "カメラを追加"
@@ -174,11 +174,11 @@ msgstr "カメラを追加"
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "中域のディテールにコントラストを加えて平板な映像にメリハリを付けます。0未満にすると柔らかい印象になります。"
 
-msgid "Add device"
-msgstr "デバイスを追加"
-
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "フィルムのように、フレームごとに動き中間トーンで最も強調される粒子を加えます。"
+
+msgid "Add it to your sources."
+msgstr ""
 
 msgid "Add keyboard shortcut…"
 msgstr "キーボード ショートカットを追加…"
@@ -196,11 +196,18 @@ msgstr "{action}のショートカットを追加…"
 msgid "Add silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "分身、透明マント、ライトペインティング、レトロ風、データモッシュなど、ユニークなエフェクトを追加します。"
 
+msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
+msgstr ""
+
 msgid "Add your phone"
 msgstr "スマートフォンを追加"
 
-msgid "Add, rename or remove the phones you've paired."
-msgstr "ペアリング済みのスマートフォンの追加、名前の変更、削除をします。"
+#, python-brace-format
+msgid "Add {name}"
+msgstr ""
+
+msgid "Add, rename, hide or remove your sources."
+msgstr ""
 
 msgid "Added"
 msgstr "追加済み"
@@ -325,6 +332,9 @@ msgstr "USB経由でスマートフォンと通信するためのAndroidツー�
 msgid "Another app already uses this key"
 msgstr "別のアプリがすでにこのキーを使用しています"
 
+msgid "Another app is using it"
+msgstr ""
+
 msgid "Another app is using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "別のアプリがウェブカメラを使用しています。そのアプリでウェブカメラを閉じてから、ここでストリーミングを開始してください。"
 
@@ -343,6 +353,9 @@ msgstr ""
 
 msgid "Anti-flicker"
 msgstr "ちらつき防止"
+
+msgid "Any device with a browser"
+msgstr ""
 
 msgid "Any way"
 msgstr ""
@@ -525,6 +538,9 @@ msgid "Black writing on white paper"
 msgstr "白い紙に黒い文字"
 
 msgid "Blinds"
+msgstr ""
+
+msgid "Blocked"
 msgstr ""
 
 msgid "Blocked by Windows or security software"
@@ -713,10 +729,6 @@ msgstr "その画像を開けません"
 msgid "Can't open this picture"
 msgstr "この画像を開けません"
 
-#, python-brace-format
-msgid "Can't open {name}"
-msgstr "{name}を開けません"
-
 msgid "Can't reach the phone"
 msgstr "スマートフォンに接続できません"
 
@@ -768,8 +780,8 @@ msgstr "カードの順序"
 msgid "Centre cross"
 msgstr "中央クロス"
 
-msgid "Change name"
-msgstr "名前を変更"
+msgid "Change how this source is named."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "黒と白を変えずに中間調の色と明るさを変更します。"
@@ -794,12 +806,6 @@ msgstr "このショートカットのキーを変更します。"
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "カラー ホイール、カーブ、LUTファイルを使って映像の見た目を変更します。"
-
-msgid "Change the name your phones show for this computer."
-msgstr "スマートフォン側に表示されるこのコンピューターの名前を変更します。"
-
-msgid "Change this computer's name"
-msgstr "このコンピューターの名前を変更"
 
 msgid "Channel"
 msgstr "チャンネル"
@@ -1472,9 +1478,6 @@ msgstr "デバイス"
 msgid "Device camera"
 msgstr "デバイス カメラ"
 
-msgid "Devices"
-msgstr "デバイス"
-
 msgid "Diagnostics"
 msgstr "診断情報"
 
@@ -1692,6 +1695,13 @@ msgstr "編集"
 msgid "Edit picture"
 msgstr "画像を編集"
 
+msgid "Edit source"
+msgstr ""
+
+#, python-brace-format
+msgid "Edit {name}"
+msgstr ""
+
 #, python-brace-format
 msgid "Edit {shortcut}"
 msgstr "{shortcut}を編集"
@@ -1737,6 +1747,9 @@ msgstr "すべての設定がデフォルトに戻り、Telescopeが再起動し
 
 msgid "Every setting will go back to default. Telescope will restart and the stream will stop. Your paired phones, presets and notes aren't reset."
 msgstr "すべての設定がデフォルトに戻ります。Telescopeが再起動し、ストリームは停止します。ペアリング済みのスマートフォン、プリセット、メモはリセットされません。"
+
+msgid "Everything you can pick to stream from."
+msgstr ""
 
 msgid "Everywhere"
 msgstr "すべての場所"
@@ -1968,14 +1981,14 @@ msgstr ""
 msgid "Follow your body"
 msgstr ""
 
-msgid "Forget this device."
-msgstr "このデバイスを削除します。"
-
 msgid "Format"
 msgstr "形式"
 
 msgid "Found a code"
 msgstr "コードを検出"
+
+msgid "Found on your network"
+msgstr ""
 
 #, python-brace-format
 msgid "Found {device}"
@@ -2243,8 +2256,15 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "非表示"
 
+msgid "Hide from the picker"
+msgstr ""
+
 msgid "Hide preview"
 msgstr "プレビューを隠す"
+
+#, python-brace-format
+msgid "Hide {name} from the picker"
+msgstr ""
 
 msgid "High Quality"
 msgstr "高品質"
@@ -2577,6 +2597,12 @@ msgstr[0] ""
 msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
 msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
 msgstr[0] ""
+
+msgid "It stays in your sources and shows in the picker again."
+msgstr ""
+
+msgid "It stays in your sources but leaves the picker."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
 msgstr ""
@@ -3219,9 +3245,6 @@ msgstr "名前"
 msgid "Name tag"
 msgstr "ネームタグ"
 
-msgid "Name your phones show (applies to phones you pair from now on)"
-msgstr "スマートフォン側に表示される名前（今後ペアリングするスマートフォンに適用されます）"
-
 msgid "Name:"
 msgstr "名前:"
 
@@ -3317,12 +3340,6 @@ msgstr "色がありません"
 msgid "No control matches that search."
 msgstr "該当するコントロールが見つかりません。"
 
-msgid "No device yet"
-msgstr "デバイスがありません"
-
-msgid "No devices yet"
-msgstr "デバイスがありません"
-
 msgid "No face found. Auto used the background and brightness."
 msgstr "顔が見つかりませんでした。「自動」は背景と明るさを基準に使用しました。"
 
@@ -3373,6 +3390,12 @@ msgstr "「{text}」に一致するプラグインはありません。"
 
 msgid "No shortcuts yet"
 msgstr "ショートカットはまだありません"
+
+msgid "No source yet"
+msgstr ""
+
+msgid "No sources yet"
+msgstr ""
 
 msgid "No steady picture to analyse. Try again while nothing moves."
 msgstr "解析できる静止した映像がありません。動くものがない状態でもう一度お試しください。"
@@ -3568,6 +3591,9 @@ msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "グラフィックカードのエラーのため、Telescopeを再起動するまでオフになります"
+
+msgid "Offline"
+msgstr ""
 
 msgid "Offset"
 msgstr "オフセット"
@@ -3768,14 +3794,8 @@ msgstr "ページ"
 msgid "Page failed to start"
 msgstr "ページの起動に失敗しました"
 
-msgid "Pair a new phone or add another device to stream from."
-msgstr "新しいスマートフォンをペアリングするか、ストリーミング元の別のデバイスを追加します。"
-
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fiでペアリング"
-
-msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
-msgstr "スマートフォンのペアリング、デバイスの選択、Wi-FiまたはUSBでの接続をします。"
 
 #, python-brace-format
 msgid "Pair {phone}"
@@ -3898,9 +3918,12 @@ msgstr "スマートフォンのみ"
 msgid "Phone stream required."
 msgstr "スマートフォンのストリームが必要です。"
 
+msgid "Phone with Telescope"
+msgstr ""
+
 #, python-brace-format
-msgid "Phone · {ip}"
-msgstr "スマートフォン · {ip}"
+msgid "Phone with Telescope · {ip}"
+msgstr ""
 
 msgid "Phone's Wi-Fi"
 msgstr "スマートフォンのWi-Fi"
@@ -3908,6 +3931,9 @@ msgstr "スマートフォンのWi-Fi"
 #, python-brace-format
 msgid "Phone's camera is opening... ({seconds}s)"
 msgstr "スマートフォンのカメラを開いています... ({seconds}秒)"
+
+msgid "Phones and cameras on this network that you can add in one press."
+msgstr ""
 
 msgid "Phones will be checked over HTTPS instead."
 msgstr ""
@@ -3952,14 +3978,14 @@ msgstr "コントロールと対応するキーを選択します"
 msgid "Pick a control."
 msgstr "コントロールを選択してください。"
 
-msgid "Pick a device"
-msgstr "デバイスを選択"
-
 msgid "Pick a phone to pair over USB."
 msgstr "USBでペアリングするスマートフォンを選択してください。"
 
 msgid "Pick a plugin's .zip file. You can also drop the file onto this window."
 msgstr "プラグインの.zipファイルを選択します。このウィンドウにファイルをドロップすることもできます。"
+
+msgid "Pick a source"
+msgstr ""
 
 msgid "Pick adb.exe or the platform-tools zip"
 msgstr "adb.exeまたはplatform-toolsのzipを選択"
@@ -4032,6 +4058,9 @@ msgstr "再生"
 
 msgid "Plug it in, or pick another camera."
 msgstr "接続するか、別のカメラを選択してください。"
+
+msgid "Plugged in"
+msgstr ""
 
 msgid "Plugging it in will help."
 msgstr ""
@@ -4334,6 +4363,10 @@ msgid "Remove"
 msgstr "削除"
 
 #, python-brace-format
+msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
+msgstr ""
+
+#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr "「{name}」を削除しますか？これにより、このコンピューター上のカメラ設定が削除され、通信可能な場合はスマートフォン側でもペアリングが解除されます。"
 
@@ -4356,8 +4389,8 @@ msgstr "ダウンロードを削除"
 msgid "Remove every zone. With none, the whole picture is watched."
 msgstr ""
 
-msgid "Remove phone"
-msgstr "スマートフォンを削除"
+msgid "Remove source"
+msgstr ""
 
 msgid "Remove the download?"
 msgstr "ダウンロードを削除しますか？"
@@ -4400,21 +4433,11 @@ msgstr "名前を変更"
 msgid "Rename layout"
 msgstr "レイアウトの名前を変更"
 
-msgid "Rename phone"
-msgstr "スマートフォンの名前を変更"
-
 msgid "Rename preset"
 msgstr "プリセット名の変更"
 
-msgid "Rename this computer"
-msgstr "このコンピューターの名前を変更"
-
 msgid "Rename this layout."
 msgstr "このレイアウトの名前を変更します。"
-
-#, python-brace-format
-msgid "Rename {name}"
-msgstr "{name}の名前を変更"
 
 msgid "Reorder cards"
 msgstr "カードの並び替え"
@@ -5143,6 +5166,9 @@ msgstr "プレビューにフォーカス ピーキング、ゼブラ、フォ�
 msgid "Show hands"
 msgstr "手を表示"
 
+msgid "Show in the picker"
+msgstr ""
+
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr ""
 
@@ -5199,6 +5225,10 @@ msgstr "カメラを見つめながら読めるよう、スマートフォンの
 
 msgid "Show your script on the phone's screen so you can read it while looking into the camera."
 msgstr "カメラを見つめたまま読めるように、スマートフォンの画面に原稿を表示します。"
+
+#, python-brace-format
+msgid "Show {name} in the picker"
+msgstr ""
 
 #, python-brace-format
 msgid "Shown at {size}"
@@ -5316,6 +5346,12 @@ msgstr "問題が発生しました。詳細は「診断情報をコピー」で
 msgid "Sound"
 msgstr "サウンド"
 
+msgid "Source"
+msgstr ""
+
+msgid "Sources"
+msgstr ""
+
 msgid "Speed"
 msgstr "速度"
 
@@ -5329,6 +5365,9 @@ msgid "Spout capture"
 msgstr "Spoutキャプチャ"
 
 msgid "Spout send"
+msgstr ""
+
+msgid "Spout sender"
 msgstr ""
 
 msgid "Spread"
@@ -5672,9 +5711,6 @@ msgstr "ストリームが切断されました - 再接続中"
 msgid "Stream error: {error}"
 msgstr "ストリーム エラー: {error}"
 
-msgid "Stream from any browser without the phone app by opening a link or entering a code"
-msgstr "リンクを開くかコードを入力することで、スマートフォン版アプリなしで任意のブラウザーからストリーミングできます"
-
 msgid "Stream from any device's web browser by scanning a code."
 msgstr "コードをスキャンして、任意のデバイスのWebブラウザーからストリーミングします。"
 
@@ -5917,6 +5953,9 @@ msgid "Take the empty room, then step back in."
 msgstr "誰もいない部屋を撮影してから、画面内に戻ります。"
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
+msgstr ""
+
+msgid "Take this source off your list."
 msgstr ""
 
 msgid "Take this stream out of the picture."
@@ -6234,7 +6273,7 @@ msgid "The Telescope app on the phone was signed differently. Uninstall it on th
 msgstr "スマートフォンのTelescopeアプリは署名が異なります。スマートフォンからアンインストールしてから、再試行してください。"
 
 #, python-brace-format
-msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
+msgid "The Telescope app on {phone} has changed since you paired it. Click Add a source to pair it again."
 msgstr ""
 
 #, python-brace-format
@@ -6502,11 +6541,8 @@ msgstr "スマートフォンがその写真設定を受け付けませんでし
 msgid ""
 "The phone doesn't recognise this computer anymore.\n"
 "\n"
-"Click Add device to pair it again."
+"Click Add a source to pair it again."
 msgstr ""
-"スマートフォンがこのコンピューターを認識しなくなりました。\n"
-"\n"
-"「デバイスを追加」をクリックして再ペアリングしてください。"
 
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
@@ -7082,8 +7118,8 @@ msgid "This version"
 msgstr "現在のバージョン"
 
 #, python-brace-format
-msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
-msgstr "このバージョンのTelescopeは{phone}との接続を暗号化するため、再ペアリングが必要です。「デバイスを追加」をクリックしてコードをもう一度スキャンしてください。"
+msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
+msgstr ""
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "四隅のポイントが密集しているか一直線上に並んでいたため使用されませんでした。用紙の各角に1つずつポイントを指定し直してください。"
@@ -7289,14 +7325,14 @@ msgstr "USBケーブル"
 msgid "USB can't be used until adb is installed"
 msgstr "adbがインストールされるまでUSBは使用できません"
 
-msgid "USB can't be used until adb is installed (Add device can get it)"
-msgstr "adbがインストールされるまでUSBは使用できません（「デバイスを追加」から取得可能）"
+msgid "USB can't be used until adb is installed (Add a source can get it)"
+msgstr ""
 
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "USB接続には、Androidスマートフォンと通信するためのGoogleのツール「adb」が必要です。"
 
-msgid "USB needs adb, which Add device can get."
-msgstr "USB接続にはadbが必要です（「デバイスを追加」から取得できます）。"
+msgid "USB needs adb, which Add a source can get."
+msgstr ""
 
 msgid "USB not available"
 msgstr "USBが利用できません"
@@ -7664,6 +7700,9 @@ msgstr "ウェブカメラ"
 msgid "Webcams"
 msgstr "ウェブカメラ"
 
+msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgstr ""
+
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -7682,11 +7721,11 @@ msgstr "サインがオンまたはオフになったときに送信される内
 msgid "What the shortcut does"
 msgstr "ショートカットの動作"
 
-msgid "What to add"
-msgstr "追加する項目"
+msgid "What your phones call this computer."
+msgstr ""
 
-msgid "What your phones call it"
-msgstr "スマートフォンに表示される名称"
+msgid "What your phones call this computer. It applies to phones you pair from now on."
+msgstr ""
 
 #, python-brace-format
 msgid "What {name} adds to every frame"
@@ -7731,9 +7770,6 @@ msgstr "AIアプリに対して設定の閲覧のみを許可するか、変更�
 msgid "Whether the sign is on air right now"
 msgstr "サインが現在オンエア中かどうか"
 
-msgid "Which device to stream from"
-msgstr "ストリーミング元のデバイス"
-
 msgid "Which graphics API is tried first"
 msgstr ""
 
@@ -7751,6 +7787,9 @@ msgstr "ショートカットが選択するオプション"
 
 msgid "Which scope is drawn on the preview."
 msgstr "プレビューに表示するスコープです。"
+
+msgid "Which source to stream from"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "バンドが流れる方向です。"
@@ -7972,9 +8011,6 @@ msgstr[0] "「プラグイン」でオフに設定されています。元に戻
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "デスクトップ環境によりグローバル ショートカットの確認が求められ、デスクトップ環境の設定でキーを変更できます。デスクトップ環境によって割り当てられたキーが各ショートカットの横に表示されます。"
 
-msgid "Your devices"
-msgstr "登録デバイス"
-
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "設定したホイールとカーブでは映像がクリップしてしまうため、「自動」は変更の一部のみを適用しました。"
 
@@ -7998,6 +8034,9 @@ msgstr "パスワードが必要です。"
 
 msgid "Your settings couldn't be read"
 msgstr "設定を読み込めませんでした"
+
+msgid "Your sources"
+msgstr ""
 
 msgid "Zebras"
 msgstr "ゼブラ"
@@ -8523,6 +8562,10 @@ msgctxt "search"
 msgid "smart home light home assistant url http request automation"
 msgstr "スマートホーム 照明 ライト home assistant url http リクエスト 自動化 smart home light home assistant url http request automation"
 
+msgctxt "search"
+msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+msgstr ""
+
 msgid "spring green"
 msgstr "スプリンググリーン"
 
@@ -8666,6 +8709,10 @@ msgstr "{action}には{name}という設定がありません。"
 #, python-brace-format
 msgid "{action} needs {name}=… for that."
 msgstr "そのためには{action}に{name}=…の指定が必要です。"
+
+#, python-brace-format
+msgid "{app} is using it"
+msgstr ""
 
 #, python-brace-format
 msgid "{app} is using the webcam. Close the webcam there, then start streaming here."
@@ -8939,8 +8986,8 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone}のバッテリー残量は{level}%です。"
 
 #, python-brace-format
-msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
-msgstr "{phone}がこのコンピューターを認識しなくなりました（スマートフォン側で削除されたか、アプリが再インストールされました）。「デバイスを追加」をクリックして再ペアリングしてください。"
+msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} is at {temp} °C"
@@ -9018,10 +9065,6 @@ msgid "{size} at {fps} fps"
 msgstr "{size} {fps} fps"
 
 #, python-brace-format
-msgid "{source}, no pairing needed"
-msgstr "{source}（ペアリング不要）"
-
-#, python-brace-format
 msgid "{s} s left"
 msgstr ""
 
@@ -9097,8 +9140,20 @@ msgstr ""
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "AMDおよびIntelのグラフィック カードはVA-API経由でデコードしますが、Telescopeに付属のPyAVには含まれていません。TelescopeはVA-APIに対応したPyAVを使用できます。"
 
+#~ msgid "Add a phone"
+#~ msgstr "スマートフォンを追加"
+
+#~ msgid "Add another device"
+#~ msgstr "別のデバイスを追加"
+
+#~ msgid "Add device"
+#~ msgstr "デバイスを追加"
+
 #~ msgid "Add phone"
 #~ msgstr "スマートフォンを追加"
+
+#~ msgid "Add, rename or remove the phones you've paired."
+#~ msgstr "ペアリング済みのスマートフォンの追加、名前の変更、削除をします。"
 
 #~ msgid "All the way right is Dynamic, which adjusts to what your connection can handle."
 #~ msgstr "一番右は「ダイナミック」で、接続状況に合わせて調整されます。"
@@ -9240,6 +9295,19 @@ msgstr ""
 #~ "\n"
 #~ "スマートフォンのマイクはストリーミングを続けています。\n"
 #~ "終了するには「ストリーミング停止」を押してください。"
+
+#, python-brace-format
+#~ msgid "Can't open {name}"
+#~ msgstr "{name}を開けません"
+
+#~ msgid "Change name"
+#~ msgstr "名前を変更"
+
+#~ msgid "Change the name your phones show for this computer."
+#~ msgstr "スマートフォン側に表示されるこのコンピューターの名前を変更します。"
+
+#~ msgid "Change this computer's name"
+#~ msgstr "このコンピューターの名前を変更"
 
 #~ msgid "Change…"
 #~ msgstr "変更…"
@@ -9391,6 +9459,9 @@ msgstr ""
 #~ msgid "Delete this layout"
 #~ msgstr "このレイアウトを削除"
 
+#~ msgid "Devices"
+#~ msgstr "デバイス"
+
 #, python-brace-format
 #~ msgid "Doesn't load in Telescope's Python {version}"
 #~ msgstr "TelescopeのPython {version}で読み込めません"
@@ -9472,6 +9543,9 @@ msgstr ""
 
 #~ msgid "Follow you with the zoom and pan"
 #~ msgstr "ズームとパンで追従"
+
+#~ msgid "Forget this device."
+#~ msgstr "このデバイスを削除します。"
 
 #~ msgid "Found a code. Click Copy to put it on the clipboard."
 #~ msgstr "コードが見つかりました。「コピー」をクリックしてクリップボードにコピーしてください。"
@@ -9895,6 +9969,9 @@ msgstr ""
 #~ msgid "Moves the phone's metering point to your face to keep you well lit whatever's behind you."
 #~ msgstr "スマートフォンの測光ポイントを顔に合わせて移動し、背景に関係なく顔の明るさを適切に保ちます。"
 
+#~ msgid "Name your phones show (applies to phones you pair from now on)"
+#~ msgstr "スマートフォン側に表示される名前（今後ペアリングするスマートフォンに適用されます）"
+
 #~ msgid "Needs Light: Heavy sends whole pictures, with no keyframes to work with."
 #~ msgstr "「軽量」が必要です: 「高品質」は画像全体を送信するため、処理に必要なキーフレームがありません。"
 
@@ -9962,6 +10039,12 @@ msgstr ""
 
 #~ msgid "Nightly: built from every change. Fixes first, less tested."
 #~ msgstr "Nightly: 変更ごとにビルドされます。修正が迅速に届きますが、テストは少なめです。"
+
+#~ msgid "No device yet"
+#~ msgstr "デバイスがありません"
+
+#~ msgid "No devices yet"
+#~ msgstr "デバイスがありません"
 
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "顔が検出されなかったため、背景と明るさを基準にしました。"
@@ -10143,11 +10226,17 @@ msgstr ""
 #~ msgid "POST sends it as the body, GET adds it to the address"
 #~ msgstr "POSTはボディとして送信し、GETはアドレスの末尾に追加します"
 
+#~ msgid "Pair a new phone or add another device to stream from."
+#~ msgstr "新しいスマートフォンをペアリングするか、ストリーミング元の別のデバイスを追加します。"
+
 #~ msgid "Pair a phone over Wi-Fi or USB"
 #~ msgstr "Wi-FiまたはUSB経由でスマートフォンをペアリング"
 
 #~ msgid "Pair another phone"
 #~ msgstr "別のスマートフォンをペアリング"
+
+#~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
+#~ msgstr "スマートフォンのペアリング、デバイスの選択、Wi-FiまたはUSBでの接続をします。"
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "スマートフォンのペアリング、選択、Wi-FiまたはUSB経由での接続。"
@@ -10170,6 +10259,10 @@ msgstr ""
 #~ msgid "Phone went quiet for a moment, still waiting... ({seconds}s)"
 #~ msgstr "スマートフォンからの応答が一時的に途絶えました。待機中... ({seconds}秒)"
 
+#, python-brace-format
+#~ msgid "Phone · {ip}"
+#~ msgstr "スマートフォン · {ip}"
+
 #~ msgid "Phones"
 #~ msgstr "スマートフォン"
 
@@ -10184,6 +10277,9 @@ msgstr ""
 
 #~ msgid "Pick a control, what the key does to it, then press the key."
 #~ msgstr "コントロールとキーの動作を選択し、キーを押してください。"
+
+#~ msgid "Pick a device"
+#~ msgstr "デバイスを選択"
 
 #~ msgid "Pick a phone below to pair it over USB."
 #~ msgstr "下からスマートフォンを選択して、USB経由でペアリングしてください。"
@@ -10289,8 +10385,21 @@ msgstr ""
 #~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. It can still connect with the code, and starts from the defaults."
 #~ msgstr "「{name}」を削除しますか？このコンピューター上の設定が削除されます。コードを使用すれば引き続き接続可能ですが、デフォルト設定から開始されます。"
 
+#~ msgid "Remove phone"
+#~ msgstr "スマートフォンを削除"
+
+#~ msgid "Rename phone"
+#~ msgstr "スマートフォンの名前を変更"
+
+#~ msgid "Rename this computer"
+#~ msgstr "このコンピューターの名前を変更"
+
 #~ msgid "Rename this layout"
 #~ msgstr "このレイアウトの名前を変更"
+
+#, python-brace-format
+#~ msgid "Rename {name}"
+#~ msgstr "{name}の名前を変更"
 
 #~ msgid "Rename…"
 #~ msgstr "名前の変更…"
@@ -10523,6 +10632,9 @@ msgstr ""
 
 #~ msgid "Stream another camera at the same time, to a virtual camera of its own"
 #~ msgstr "別のカメラを同時にストリーミングし、専用の仮想カメラに出力します"
+
+#~ msgid "Stream from any browser without the phone app by opening a link or entering a code"
+#~ msgstr "リンクを開くかコードを入力することで、スマートフォン版アプリなしで任意のブラウザーからストリーミングできます"
 
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "任意のブラウザーからストリーミング: スマートフォンにアプリは不要で、リンクやコードを開くだけです"
@@ -10811,6 +10923,15 @@ msgstr ""
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
 #~ "\n"
+#~ "Click Add device to pair it again."
+#~ msgstr ""
+#~ "スマートフォンがこのコンピューターを認識しなくなりました。\n"
+#~ "\n"
+#~ "「デバイスを追加」をクリックして再ペアリングしてください。"
+
+#~ msgid ""
+#~ "The phone doesn't recognise this computer anymore.\n"
+#~ "\n"
 #~ "Click Add phone to pair it again."
 #~ msgstr ""
 #~ "スマートフォンがこのコンピューターを認識できなくなりました。\n"
@@ -10963,6 +11084,10 @@ msgstr ""
 #~ msgstr "このスマートフォン用に保存されたカメラ、出力、変形、フレーミング、背景の設定"
 
 #, python-brace-format
+#~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
+#~ msgstr "このバージョンのTelescopeは{phone}との接続を暗号化するため、再ペアリングが必要です。「デバイスを追加」をクリックしてコードをもう一度スキャンしてください。"
+
+#, python-brace-format
 #~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add phone and scan the code again."
 #~ msgstr "このバージョンのTelescopeは{phone}との接続を暗号化するため、新しいペアリングが必要です。「スマートフォンを追加」をクリックして、コードを再度スキャンしてください。"
 
@@ -10984,6 +11109,12 @@ msgstr ""
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "ノートを入力または貼り付けます。「次へ」と「前へ」で1行ずつ移動します。"
+
+#~ msgid "USB can't be used until adb is installed (Add device can get it)"
+#~ msgstr "adbがインストールされるまでUSBは使用できません（「デバイスを追加」から取得可能）"
+
+#~ msgid "USB needs adb, which Add device can get."
+#~ msgstr "USB接続にはadbが必要です（「デバイスを追加」から取得できます）。"
 
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB接続にはadbが必要です。「スマートフォンを追加」から取得できます。"
@@ -11066,11 +11197,17 @@ msgstr ""
 #~ msgid "What happens while someone else is in the picture."
 #~ msgstr "他の人が画像に映っている間の動作です。"
 
+#~ msgid "What to add"
+#~ msgstr "追加する項目"
+
 #~ msgid "What video calls see while the phone isn't streaming."
 #~ msgstr "スマートフォンがストリーミングしていない間にビデオ通話側に表示される内容です。"
 
 #~ msgid "What you can do before the framing follows you: fidget, shift in your seat, lean over, take a step or move around"
 #~ msgstr "フレーミングが追従を開始するまでの動作の許容範囲: もぞもぞ動く、椅子で姿勢を変える、体を傾ける、一歩動く、歩き回る"
+
+#~ msgid "What your phones call it"
+#~ msgstr "スマートフォンに表示される名称"
 
 #~ msgid "When no app uses the camera, even if I started it"
 #~ msgstr "手動で開始した場合も含め、カメラを使用中のアプリがなくなったとき"
@@ -11089,6 +11226,9 @@ msgstr ""
 
 #~ msgid "Where your desktop lets you change the keys of global shortcuts"
 #~ msgstr "デスクトップ環境でグローバル ショートカットのキーを変更する場所"
+
+#~ msgid "Which device to stream from"
+#~ msgstr "ストリーミング元のデバイス"
 
 #~ msgid "Which of this computer's addresses the code points to"
 #~ msgstr "コードが指すこのコンピューターのアドレス"
@@ -11226,6 +11366,9 @@ msgstr ""
 
 #~ msgid "Your desktop asks you to confirm global shortcuts, and you can change their keys in its own settings. The key it settled on shows next to each one."
 #~ msgstr "デスクトップ環境からグローバル ショートカットの確認が求められます。キーの変更はその環境の設定で行えます。確定したキーは各項目の横に表示されます。"
+
+#~ msgid "Your devices"
+#~ msgstr "登録デバイス"
 
 #~ msgid "Your distro's PyAV"
 #~ msgstr "ディストリビューションのPyAV"
@@ -11404,6 +11547,10 @@ msgstr ""
 #~ msgstr[0] "{n}個のプラグインが起動しませんでした"
 
 #, python-brace-format
+#~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
+#~ msgstr "{phone}がこのコンピューターを認識しなくなりました（スマートフォン側で削除されたか、アプリが再インストールされました）。「デバイスを追加」をクリックして再ペアリングしてください。"
+
+#, python-brace-format
 #~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add phone to pair it again."
 #~ msgstr "{phone}がこのコンピューターを認識できなくなりました（スマートフォン側で削除されたか、アプリが再インストールされました）。「スマートフォンを追加」をクリックして、再度ペアリングしてください。"
 
@@ -11451,6 +11598,10 @@ msgstr ""
 #, python-brace-format
 #~ msgid "{q}%: Very low"
 #~ msgstr "{q}%: 最低"
+
+#, python-brace-format
+#~ msgid "{source}, no pairing needed"
+#~ msgstr "{source}（ペアリング不要）"
 
 #, python-brace-format
 #~ msgid "{source}, no phone needed"

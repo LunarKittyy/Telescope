@@ -1,4 +1,4 @@
-//! Add device with the real pairing server and the real adb commands, only the adb program itself
+//! Add a source with the real pairing server and the real adb commands, only the adb program itself
 //! stood in for. What's in plugin.rs's tests drives the card through a stand-in offer.
 
 use super::*;
@@ -106,7 +106,7 @@ struct Rig {
 }
 
 impl Rig {
-    /// Add device open, with these lines in `adb devices -l` and the first look at them taken.
+    /// Add a source open, with these lines in `adb devices -l` and the first look at them taken.
     fn open(devices: &[&str]) -> Rig {
         let adb = Arc::new(FakeAdb::default());
         *adb.devices.lock().unwrap() = devices.iter().map(|d| d.to_string()).collect();
@@ -119,7 +119,7 @@ impl Rig {
     }
 
     fn add_phone(&mut self) {
-        self.ui("add-phone", vec![]);
+        self.ui("add-kind-picked", vec![json!("phone")]);
         self.usb_state();
     }
 
@@ -222,16 +222,19 @@ fn shows_a_qr_code_when_the_computer_is_on_a_network() {
 }
 
 #[test]
-fn browser_camera_sits_beside_android_and_picking_it_ends_the_pairing() {
+fn browser_camera_is_a_kind_and_picking_it_adds_it_and_ends_the_pairing() {
     let mut r = Rig::open(&[]);
-    r.add_phone();
-    assert_eq!(r.text("other-name"), "", "its plugin is off");
+    r.ui("add-closed", vec![]);
+    r.ui("add-source", vec![]);
+    assert_eq!(r.prop("add-kinds").as_array().unwrap().len(), 1, "its plugin is off");
     r.ui("add-closed", vec![]);
     let sources = vec![SourceName { id: "browser".into(), name: "Browser camera".into() }];
     r.plugin.on_event(&mut r.host, &Event::StreamSourcesChanged { sources });
+    r.ui("add-source", vec![]);
+    assert_eq!(r.prop("add-kinds").as_array().unwrap().iter().map(|k| k["id"].clone()).collect::<Vec<_>>(), [json!("phone"), json!("browser")]);
     r.add_phone();
-    assert_eq!(r.text("other-name"), "Browser camera");
-    r.ui("other-picked", vec![]);
+    r.ui("add-back", vec![]);
+    r.ui("add-kind-picked", vec![json!("browser")]);
     assert_eq!(r.prop("add-open"), json!(false));
     assert_eq!(r.shared.picked_source().as_deref(), Some("browser"));
 }

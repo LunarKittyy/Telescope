@@ -100,7 +100,7 @@ pub trait PairingOffer: Send + Sync {
     fn poll_old_phone(&self) -> Option<String> {
         None
     }
-    /// Sends the offer to one phone on a cable (the one picked in Add device), again each time it's called, since the
+    /// Sends the offer to one phone on a cable (the one picked in Add a source), again each time it's called, since the
     /// broadcast only lands while the app is on screen. Blocking.
     fn offer_to(&self, _serial: &str, _package: &str) -> bool {
         false

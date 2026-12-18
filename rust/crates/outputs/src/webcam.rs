@@ -419,6 +419,11 @@ enum Nudge {
     End,
 }
 
+/// Takes a webcam's problem off the Connection card's status line.
+fn clear_status(host: &mut dyn Host, id: &str) {
+    host.emit(Event::SourceStatus { source_id: id.to_string(), kind: String::new(), text: String::new(), detail: String::new() });
+}
+
 impl WebcamPlugin {
     pub fn new(scan: Scanner, controls_for: ControlsFor, system: System) -> WebcamPlugin {
         WebcamPlugin {
@@ -525,7 +530,7 @@ impl WebcamPlugin {
             self.backends.remove(&key);
             self.states.remove(&key);
             self.modes.remove(&key);
-            host.clear_issue(Some(&format!("webcam:{key}")), None);
+            clear_status(host, &id);
             host.remove_stream_source(&id);
         }
     }
@@ -541,24 +546,19 @@ impl WebcamPlugin {
             return;
         }
         self.states.insert(key.into(), (state.into(), detail.into()));
-        let issue_key = format!("webcam:{key}");
-        if state == "busy" && host.is_streaming_from(Some(&src.id())) {
-            let text = if detail.is_empty() {
-                tr("Another app may be using the webcam. Close the webcam in that app, then start streaming here.")
-            } else {
-                tr("{app} is using the webcam. Close the webcam there, then start streaming here.").field("app", detail)
-            };
-            host.show_issue(&issue_key, Issue { title: tr("Can't open {name}").field("name", src.name()), text, actions: Vec::new(),
-                                                kind: "warn".into(), details: String::new(), tell_dismiss: false });
-        } else if state == "claimed" && host.is_streaming_from(Some(&src.id())) {
-            host.show_issue(&issue_key, Issue { title: tr("Can't open {name}").field("name", src.name()), text: tr(webcam_capture::CLAIMED_TEXT),
-                                                actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false });
-        } else if state == "denied" && host.is_streaming_from(Some(&src.id())) {
-            host.show_issue(&issue_key, Issue { title: tr("Can't open {name}").field("name", src.name()),
-                                                text: tr(webcam_capture::DENIED_TEXT),
-                                                actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false });
-        } else {
-            host.clear_issue(Some(&issue_key), None);
+        let streaming = host.is_streaming_from(Some(&src.id()));
+        // The Connection card's status line says it, in a few words with the whole sentence as its tooltip
+        let problem = match state {
+            "busy" if streaming && detail.is_empty() => Some((tr("Another app is using it"), tr("Another app may be using the webcam. Close the webcam in that app, then start streaming here."))),
+            "busy" if streaming => Some((tr("{app} is using it").field("app", detail),
+                                         tr("{app} is using the webcam. Close the webcam there, then start streaming here.").field("app", detail))),
+            "claimed" if streaming => Some((tr("Mounted as a drive"), tr(webcam_capture::CLAIMED_TEXT))),
+            "denied" if streaming => Some((tr("Blocked"), tr(webcam_capture::DENIED_TEXT))),
+            _ => None,
+        };
+        match problem {
+            Some((text, whole)) => host.emit(Event::SourceStatus { source_id: src.id(), kind: "warn".into(), text, detail: whole }),
+            None => clear_status(host, &src.id()),
         }
         self.render(host);
     }
@@ -569,7 +569,7 @@ impl WebcamPlugin {
             let id = self.sources[&key].id();
             if !host.is_streaming_from(Some(&id)) && self.states.remove(&key).is_some() {
                 self.modes.remove(&key);
-                host.clear_issue(Some(&format!("webcam:{key}")), None);
+                clear_status(host, &id);
             }
         }
         self.drop_unplugged(host);

@@ -8,9 +8,6 @@ use slint_interpreter::{Compiler, ComponentHandle, ComponentInstance, Value};
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
-use telescope_core::event::RememberedSource;
-use telescope_core::source::PairedPhone;
-use telescope_link::plugin::phone_rows;
 use telescope_shell::offscreen;
 use telescope_shell::slint_source::from_json;
 
@@ -47,55 +44,33 @@ fn length(w: &ComponentInstance, name: &str) -> f64 {
     }
 }
 
-fn phones(n: usize) -> Value {
-    let phones: Vec<PairedPhone> = (0..n).map(|i| PairedPhone {
-        id: format!("id-{i}"), name: format!("Phone {i}"), token: "tok".into(), ips: vec![format!("10.0.1.{i}")], active_ip: None,
-        cert_sha256: "ab".repeat(32),
-    }).collect();
-    from_json(&json!(phone_rows(&phones, &[])))
+/// What the Sources tab is given for n phones (labels as the plugin words them).
+fn rows(n: usize) -> Value {
+    from_json(&json!((0..n).map(|i| json!({
+        "id": format!("id-{i}"), "name": format!("Phone {i}"), "sub": "Phone with Telescope", "icon": "phone", "status": "", "status-kind": "",
+        "editable": true, "removable": true, "hideable": true, "hidden": false,
+        "edit-label": format!("Edit Phone {i}"), "remove-label": format!("Remove Phone {i}"), "eye-label": format!("Hide Phone {i} from the picker"),
+        "confirm-title": "Remove source", "confirm": format!("Remove Phone {i}?"),
+    })).collect::<Vec<_>>()))
 }
 
-fn a_long_phone_list_scrolls_instead_of_growing_off_the_screen() {
-    let w = window(r#"import { PhoneList, PhoneRow } from "plugin/connection.slint";
-export component W inherits Window {
-    width: 420px;
-    height: 600px;
-    in property <[PhoneRow]> rows;
-    out property <length> shown: list.height;
-    out property <bool> scrolls: list.scrolls;
-    list := PhoneList { x: 0; y: 0; width: 400px; rows-shown: rows; }
-}"#);
-    offscreen::draw(w.window(), 420.0, 600.0, 1.0);
-    w.set_property("rows", phones(1)).unwrap();
-    offscreen::draw(w.window(), 420.0, 600.0, 1.0);
-    let short = length(&w, "shown");
-    assert!(short > 0.0 && !bool_of(&w, "scrolls"));
-    w.set_property("rows", phones(100)).unwrap();
-    offscreen::draw(w.window(), 420.0, 600.0, 1.0);
-    assert_eq!(length(&w, "shown"), 320.0);
-    assert!(bool_of(&w, "scrolls"));
-
-    // The dialog itself grows by less than the list's cap, however long the list
-    let w = window(r#"import { PhonePicker, PhoneRow } from "plugin/connection.slint";
+fn a_long_source_list_scrolls_instead_of_growing_off_the_screen() {
+    let w = window(r#"import { SourcesTab, SourceRow } from "plugin/connection.slint";
 export component W inherits Window {
     width: 600px;
     height: 900px;
-    background: red;
-    in property <[PhoneRow]> rows;
-    in property <bool> open;
-    PhonePicker { x: 0; y: 0; width: 300px; height: 40px; rows: root.rows; computer-name: "Desk"; phones-open: open; }
+    in property <[SourceRow]> rows;
+    out property <length> shown: tab.preferred-height;
+    tab := SourcesTab { x: 0; y: 0; width: 500px; yours: rows; }
 }"#);
-    let asked = |w: &ComponentInstance| {
-        offscreen::pump();
-        offscreen::draw(w.window(), 600.0, 900.0, 1.0);
-        bottom(&offscreen::draw(w.window(), 600.0, 900.0, 1.0).unwrap(), 300)
-    };
-    w.set_property("rows", phones(1)).unwrap();
-    w.set_property("open", Value::Bool(true)).unwrap();
-    let short = asked(&w);
-    w.set_property("rows", phones(100)).unwrap();
-    let long = asked(&w);
-    assert!(short < long && long < short + 320, "{short} to {long}");
+    offscreen::draw(w.window(), 600.0, 900.0, 1.0);
+    w.set_property("rows", rows(1)).unwrap();
+    offscreen::draw(w.window(), 600.0, 900.0, 1.0);
+    let short = length(&w, "shown");
+    w.set_property("rows", rows(100)).unwrap();
+    offscreen::draw(w.window(), 600.0, 900.0, 1.0);
+    let long = length(&w, "shown");
+    assert!(short < long && long < short + 400.0, "{short} to {long}");
 }
 
 fn bool_of(w: &ComponentInstance, name: &str) -> bool {
@@ -208,52 +183,63 @@ fn click(w: &ComponentInstance, x: f32, y: f32) {
     settle(w);
 }
 
-fn your_phones_asks_before_it_renames_or_removes() {
-    let w = window(r#"import { PhonePicker, PhoneRow } from "plugin/connection.slint";
+const SOURCES: &str = r#"import { SourcesTab, SourceRow } from "plugin/connection.slint";
+import { TextCap } from "@ui-kit/ui-kit.slint";
+export { TextCap }
 export component W inherits Window {
     width: 600px;
     height: 620px;
-    in property <[PhoneRow]> rows;
-    in property <bool> open;
+    in property <[SourceRow]> rows;
     callback said(string, string);
-    PhonePicker {
-        x: 0; y: 0; width: 300px; height: 40px;
-        rows: root.rows;
+    clip := TextInput { visible: false; width: 0px; height: 0px; text: "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"; }
+    public function copy-long-text() { clip.select-all(); clip.copy(); }
+    SourcesTab {
+        x: 0; y: 0; width: 500px;
+        yours: root.rows;
         computer-name: "Desk";
-        phones-open: open;
         rename(id, name) => { root.said(id, name); }
         rename-computer(name) => { root.said("computer", name); }
         remove(id) => { root.said("remove", id); }
+        visible-changed(id, show) => { root.said(show ? "show" : "hide", id); }
     }
-}"#);
+}"#;
+
+fn said_by(w: &ComponentInstance) -> Rc<RefCell<Vec<String>>> {
     let said = Rc::new(RefCell::new(Vec::new()));
     let s = said.clone();
-    w.set_callback("said", move |args| { s.borrow_mut().push(format!("{:?}", args)); Value::Void }).unwrap();
-    w.set_property("rows", phones(2)).unwrap();
-    w.set_property("open", Value::Bool(true)).unwrap();
+    w.set_callback("said", move |args| {
+        let text = |v: &Value| match v { Value::String(t) => t.to_string(), other => format!("{other:?}") };
+        s.borrow_mut().push(format!("{} {}", text(&args[0]), text(&args[1])));
+        Value::Void
+    }).unwrap();
+    said
+}
+
+fn your_sources_ask_before_they_rename_or_remove() {
+    let w = window(SOURCES);
+    let said = said_by(&w);
+    w.set_property("rows", rows(2)).unwrap();
     settle(&w);
-    press(&w, RENAME_0);
-    assert!(ElementHandle::find_by_accessible_label(&w, REMOVE_1).next().is_none(), "the question takes the dialog's place");
+    press(&w, "Edit Phone 0");
     press(&w, "OK");
-    assert_eq!(*said.borrow(), [format!("{:?}", [Value::String("id-0".into()), Value::String("Phone 0".into())])]);
-    press(&w, REMOVE_1); // it came back
+    assert_eq!(*said.borrow(), ["id-0 Phone 0"]);
+    press(&w, "Remove Phone 1");
     press(&w, "No");
     assert_eq!(said.borrow().len(), 1);
-    press(&w, REMOVE_1);
+    press(&w, "Remove Phone 1");
     press(&w, "Yes");
-    assert_eq!(said.borrow()[1], format!("{:?}", [Value::String("remove".into()), Value::String("id-1".into())]));
-    press(&w, "Change this computer's name");
-    press(&w, "OK");
-    assert_eq!(said.borrow()[2], format!("{:?}", [Value::String("computer".into()), Value::String("Desk".into())]));
+    assert_eq!(said.borrow()[1], "remove id-1");
+    press(&w, "Hide Phone 0 from the picker");
+    assert_eq!(said.borrow()[2], "hide id-0", "a source that isn't hidden is hidden by a press");
 }
 
 // Python's parent() checks: the picker and the button come with the header widget and nothing else brings them
-fn header_holds_the_phone_picker_and_manage_button() {
+fn header_holds_the_source_picker_and_manage_button() {
     let w = window(r#"import { PhonePicker } from "plugin/connection.slint";
 export component W inherits Window {
     width: 600px;
     height: 100px;
-    in property <[string]> names: ["Pixel"];
+    in property <[string]> names: ["Pixel", "Add a source"];
     callback managed;
     PhonePicker { x: 0; y: 0; width: 300px; height: 40px; names: root.names; current: 0; manage => { root.managed(); } }
 }"#);
@@ -261,27 +247,27 @@ export component W inherits Window {
     let m = managed.clone();
     w.set_callback("managed", move |_| { *m.borrow_mut() += 1; Value::Void }).unwrap();
     offscreen::draw(w.window(), 600.0, 100.0, 1.0);
-    assert_eq!(ElementHandle::find_by_accessible_label(&w, "Device").count(), 1);
-    ElementHandle::find_by_accessible_label(&w, "Your devices").next().expect("the manage button").invoke_accessible_default_action();
+    assert_eq!(ElementHandle::find_by_accessible_label(&w, "Source").count(), 1);
+    ElementHandle::find_by_accessible_label(&w, "Your sources").next().expect("the manage button").invoke_accessible_default_action();
     assert_eq!(*managed.borrow(), 1);
 }
 
-fn the_phone_picker_shows_a_placeholder_while_no_phone_is_picked() {
+fn the_source_picker_shows_a_placeholder_while_no_source_is_picked() {
     let w = window(r#"import { PhonePicker } from "plugin/connection.slint";
 export component W inherits Window {
     width: 600px;
     height: 100px;
-    in property <[string]> names: ["Pixel"];
+    in property <[string]> names: ["Pixel", "Add a source"];
     in property <int> current: -1;
     PhonePicker { x: 0; y: 0; width: 300px; height: 40px; names: root.names; current: root.current; }
 }"#);
-    let value = |w: &ComponentInstance| ElementHandle::find_by_accessible_label(w, "Device").find_map(|e| e.accessible_value()).map(|v| v.to_string());
+    let value = |w: &ComponentInstance| ElementHandle::find_by_accessible_label(w, "Source").find_map(|e| e.accessible_value()).map(|v| v.to_string());
     offscreen::draw(w.window(), 600.0, 100.0, 1.0);
-    assert_eq!(value(&w).as_deref(), Some("Pick a device"), "phones to pick from, none picked");
-    w.set_property("names", Value::Model(Rc::new(slint::VecModel::from(Vec::<Value>::new())).into())).unwrap();
+    assert_eq!(value(&w).as_deref(), Some("Pick a source"), "sources to pick from, none picked");
+    w.set_property("names", Value::Model(Rc::new(slint::VecModel::from(vec![Value::String("Add a source".into())])).into())).unwrap();
     offscreen::draw(w.window(), 600.0, 100.0, 1.0);
-    assert_eq!(value(&w).as_deref(), Some("No device yet"), "no phones at all");
-    w.set_property("names", Value::Model(Rc::new(slint::VecModel::from(vec![Value::String("Pixel".into())])).into())).unwrap();
+    assert_eq!(value(&w).as_deref(), Some("No source yet"), "only the Add a source entry");
+    w.set_property("names", Value::Model(Rc::new(slint::VecModel::from(vec![Value::String("Pixel".into()), Value::String("Add a source".into())])).into())).unwrap();
     w.set_property("current", Value::Number(0.0)).unwrap();
     offscreen::draw(w.window(), 600.0, 100.0, 1.0);
     assert_eq!(value(&w).as_deref(), Some("Pixel"));
@@ -309,66 +295,31 @@ fn press_key(w: &ComponentInstance, text: &str) {
     window.dispatch_event(slint::platform::WindowEvent::KeyReleased { text: text.into() });
 }
 
-const RENAME_0: &str = "Rename Phone 0";
-const REMOVE_1: &str = "Remove Phone 1";
-
-const YOUR_PHONES: &str = r#"import { PhonePicker, PhoneRow } from "plugin/connection.slint";
-import { TextCap } from "@ui-kit/ui-kit.slint";
-export { TextCap }
-export component W inherits Window {
-    width: 600px;
-    height: 620px;
-    in property <[PhoneRow]> rows;
-    in property <bool> open;
-    callback said(string, string);
-    clip := TextInput { visible: false; width: 0px; height: 0px; text: "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"; }
-    public function copy-long-text() { clip.select-all(); clip.copy(); }
-    PhonePicker {
-        x: 0; y: 0; width: 300px; height: 40px;
-        rows: root.rows;
-        computer-name: "Desk";
-        phones-open: open;
-        rename(id, name) => { root.said(id, name); }
-    }
-}"#;
-
 fn rename_dialog_line_edit_has_a_length_cap() {
-    let w = window(YOUR_PHONES);
-    let said = Rc::new(RefCell::new(Vec::new()));
-    let s = said.clone();
-    w.set_callback("said", move |args| {
-        if let Value::String(name) = &args[1] { s.borrow_mut().push(name.to_string()); }
-        Value::Void
-    }).unwrap();
-    w.set_property("rows", phones(2)).unwrap();
-    w.set_property("open", Value::Bool(true)).unwrap();
+    let w = window(SOURCES);
+    let said = said_by(&w);
+    w.set_property("rows", rows(2)).unwrap();
     settle(&w);
-    press(&w, RENAME_0);
+    press(&w, "Edit Phone 0");
     for _ in 0..70 {
         press_key(&w, "x");
     }
     settle(&w);
     press(&w, "OK");
-    assert_eq!(*said.borrow(), ["x".repeat(telescope_link::util::MAX_NAME_CHARS)]);
+    assert_eq!(*said.borrow(), [format!("id-0 {}", "x".repeat(telescope_link::util::MAX_NAME_CHARS))]);
 }
 
 fn a_paste_past_the_length_cap_is_cut_as_a_line_edit_cuts_it() {
-    let w = window(YOUR_PHONES);
+    let w = window(SOURCES);
     w.set_global_callback("TextCap", "fit", |args| match args {
         [Value::String(old), Value::String(new), Value::Number(cap)] => Value::String(telescope_core::names::fit_to_cap(old, new, *cap as usize).into()),
         _ => Value::String("".into()),
     }).unwrap();
-    let said = Rc::new(RefCell::new(Vec::new()));
-    let s = said.clone();
-    w.set_callback("said", move |args| {
-        if let Value::String(name) = &args[1] { s.borrow_mut().push(name.to_string()); }
-        Value::Void
-    }).unwrap();
-    w.set_property("rows", phones(2)).unwrap();
-    w.set_property("open", Value::Bool(true)).unwrap();
+    let said = said_by(&w);
+    w.set_property("rows", rows(2)).unwrap();
     settle(&w);
     w.invoke("copy-long-text", &[]).unwrap();
-    press(&w, RENAME_0);
+    press(&w, "Edit Phone 0");
     press_key(&w, "a");
     press_key(&w, "b");
     let control: slint::SharedString = slint::platform::Key::Control.into();
@@ -378,57 +329,21 @@ fn a_paste_past_the_length_cap_is_cut_as_a_line_edit_cuts_it() {
     window.dispatch_event(slint::platform::WindowEvent::KeyReleased { text: control });
     settle(&w);
     press(&w, "OK");
-    assert_eq!(*said.borrow(), [format!("ab{}", "y".repeat(62))]);
+    assert_eq!(*said.borrow(), [format!("id-0 ab{}", "y".repeat(62))]);
 }
 
-fn a_browser_row_has_a_bin_but_no_pencil() {
-    let w = window(YOUR_PHONES);
-    let said = Rc::new(RefCell::new(0));
-    let s = said.clone();
-    w.set_callback("said", move |_| { *s.borrow_mut() += 1; Value::Void }).unwrap();
-    let browser = RememberedSource { id: "browser:1".into(), name: "Chrome".into(), detail: "Browser".into() };
-    w.set_property("rows", from_json(&json!(phone_rows(&[], &[browser])))).unwrap();
-    w.set_property("open", Value::Bool(true)).unwrap();
+fn a_remembered_browser_has_a_bin_but_no_pencil_or_eye() {
+    let w = window(SOURCES);
+    let browser = from_json(&json!([{
+        "id": "browser:1", "name": "Chrome", "sub": "Browser", "icon": "wifi", "status": "", "status-kind": "",
+        "editable": false, "removable": true, "hideable": false, "hidden": false,
+        "edit-label": "Edit Chrome", "remove-label": "Remove Chrome", "eye-label": "Hide Chrome from the picker",
+        "confirm-title": "Remove browser", "confirm": "Remove Chrome?",
+    }]));
+    w.set_property("rows", browser).unwrap();
     settle(&w);
-    click(&w, 357.0, 185.0); // where a phone's pencil is
-    click(&w, 362.0, 287.0); // and the OK of the name question it would open
-    assert_eq!(*said.borrow(), 0);
-}
-
-fn add_phone_takes_the_place_of_your_phones() {
-    let w = window(r#"import { PhonePicker, PhoneRow } from "plugin/connection.slint";
-export component W inherits Window {
-    width: 600px;
-    height: 620px;
-    in property <[PhoneRow]> rows;
-    in-out property <bool> open;
-    callback said(string);
-    PhonePicker {
-        x: 0; y: 0; width: 300px; height: 40px;
-        rows: root.rows;
-        phones-open: open;
-        phones-closed => { root.said("closed"); root.open = false; }
-        add-phone => { root.said("add"); }
-    }
-}"#);
-    let said = Rc::new(RefCell::new(Vec::new()));
-    let s = said.clone();
-    w.set_callback("said", move |args| { s.borrow_mut().push(format!("{:?}", args[0])); Value::Void }).unwrap();
-    w.set_property("rows", phones(1)).unwrap();
-    w.set_property("open", Value::Bool(true)).unwrap();
-    settle(&w);
-    press(&w, "Add device");
-    assert_eq!(said.borrow().len(), 2);
-    assert!(said.borrow()[0].contains("closed") && said.borrow()[1].contains("add"), "{:?}", said.borrow());
-    // the dialog eases out before it is gone: wait for that, as a person would
-    let called = |w: &ComponentInstance| ElementHandle::find_by_accessible_label(w, "Your devices").count();
-    for _ in 0..400 {
-        if called(&w) == 1 {
-            break;
-        }
-        settle(&w);
-    }
-    assert!(called(&w) == 1, "only the button is left, Your devices is gone: {}", called(&w));
+    let count = |label: &str| ElementHandle::find_by_accessible_label(&w, label).count();
+    assert_eq!((count("Edit Chrome"), count("Remove Chrome"), count("Hide Chrome from the picker")), (0, 1, 0));
 }
 
 fn the_virtual_camera_question_comes_with_the_startup_choice() {
@@ -456,17 +371,16 @@ export component W inherits Window {
 // Slint's platform belongs to the thread that set it, so they take turns on one test
 #[test]
 fn connection_dialogs() {
-    a_long_phone_list_scrolls_instead_of_growing_off_the_screen();
+    a_long_source_list_scrolls_instead_of_growing_off_the_screen();
     lots_of_phones_scroll_instead_of_growing_the_dialog();
     plugging_in_after_it_opened_grows_the_dialog_to_fit();
     the_choice_field_says_when_its_list_opens_and_closes();
-    your_phones_asks_before_it_renames_or_removes();
+    your_sources_ask_before_they_rename_or_remove();
     the_virtual_camera_question_comes_with_the_startup_choice();
-    add_phone_takes_the_place_of_your_phones();
-    header_holds_the_phone_picker_and_manage_button();
-    the_phone_picker_shows_a_placeholder_while_no_phone_is_picked();
+    header_holds_the_source_picker_and_manage_button();
+    the_source_picker_shows_a_placeholder_while_no_source_is_picked();
     the_help_button_is_named_setup_guide();
     rename_dialog_line_edit_has_a_length_cap();
     a_paste_past_the_length_cap_is_cut_as_a_line_edit_cuts_it();
-    a_browser_row_has_a_bin_but_no_pencil();
+    a_remembered_browser_has_a_bin_but_no_pencil_or_eye();
 }

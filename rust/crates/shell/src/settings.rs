@@ -64,6 +64,7 @@ pub fn ordered_tabs(sections: &[(String, SettingsSection)], plugins_title: &str)
 fn tab_icon(tab: &str) -> &'static str {
     match tab {
         "general" => "sliders",
+        "sources" => "devices",
         "streaming" => "bolt",
         "video" => "video",
         "audio" => "mic",

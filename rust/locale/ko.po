@@ -156,17 +156,17 @@ msgstr "클론 추가"
 msgid "Add a clone, move somewhere else and add another."
 msgstr "클론을 추가하고 다른 곳으로 이동한 뒤 또 추가해 보세요."
 
-msgid "Add a phone"
-msgstr "휴대폰 추가"
-
 msgid "Add a phone to stream from."
 msgstr "스트리밍할 휴대폰을 추가하세요."
+
+msgid "Add a phone, the Browser camera or another source to stream from."
+msgstr ""
 
 msgid "Add a soft bloom around the bright parts, like an old lens or a diffusion filter."
 msgstr "오래된 렌즈나 디퓨전 필터처럼 밝은 부분 주변에 부드러운 빛 번짐 효과를 더해요."
 
-msgid "Add another device"
-msgstr "다른 기기 추가"
+msgid "Add a source"
+msgstr ""
 
 msgid "Add camera"
 msgstr "카메라 추가"
@@ -174,11 +174,11 @@ msgstr "카메라 추가"
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "중간 크기 디테일에 대비를 더해 밋밋한 화면을 입체적으로 만들거나, 0 아래로 내려 부드럽게 만들어요."
 
-msgid "Add device"
-msgstr "기기 추가"
-
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "실제 필름처럼 매 프레임 움직이며 중간 톤에서 가장 두드러지는 그레인을 추가해요."
+
+msgid "Add it to your sources."
+msgstr ""
 
 msgid "Add keyboard shortcut…"
 msgstr "키보드 단축키 추가…"
@@ -196,11 +196,18 @@ msgstr "{action} 단축키 추가…"
 msgid "Add silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "분신, 투명 망토, 라이트 페인팅, 레트로 분위기, 데이터모시 같은 재미있는 효과를 추가해요."
 
+msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
+msgstr ""
+
 msgid "Add your phone"
 msgstr "휴대폰 추가"
 
-msgid "Add, rename or remove the phones you've paired."
-msgstr "페어링한 휴대폰을 추가, 이름 바꾸기 또는 제거해요."
+#, python-brace-format
+msgid "Add {name}"
+msgstr ""
+
+msgid "Add, rename, hide or remove your sources."
+msgstr ""
 
 msgid "Added"
 msgstr "추가됨"
@@ -325,6 +332,9 @@ msgstr "USB를 통해 휴대폰과 통신하기 위한 Android 도구"
 msgid "Another app already uses this key"
 msgstr "다른 앱에서 이미 이 키를 사용하고 있어요"
 
+msgid "Another app is using it"
+msgstr ""
+
 msgid "Another app is using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "다른 앱에서 웹캠을 사용 중이에요. 해당 앱에서 웹캠을 닫은 다음, 여기서 스트리밍을 시작하세요."
 
@@ -343,6 +353,9 @@ msgstr ""
 
 msgid "Anti-flicker"
 msgstr "깜빡임 방지"
+
+msgid "Any device with a browser"
+msgstr ""
 
 msgid "Any way"
 msgstr ""
@@ -525,6 +538,9 @@ msgid "Black writing on white paper"
 msgstr "흰 종이에 검은 글씨"
 
 msgid "Blinds"
+msgstr ""
+
+msgid "Blocked"
 msgstr ""
 
 msgid "Blocked by Windows or security software"
@@ -713,10 +729,6 @@ msgstr "그 사진을 열 수 없음"
 msgid "Can't open this picture"
 msgstr "이 사진을 열 수 없음"
 
-#, python-brace-format
-msgid "Can't open {name}"
-msgstr "{name}을(를) 열 수 없음"
-
 msgid "Can't reach the phone"
 msgstr "휴대폰에 연결할 수 없음"
 
@@ -768,8 +780,8 @@ msgstr "카드 순서"
 msgid "Centre cross"
 msgstr "중앙 십자선"
 
-msgid "Change name"
-msgstr "이름 바꾸기"
+msgid "Change how this source is named."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "검은색과 흰색은 유지하면서 중간 톤의 색상과 밝기를 변경해요."
@@ -794,12 +806,6 @@ msgstr "이 단축키의 키를 변경해요."
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "컬러 휠, 커브 및 LUT 파일을 사용하여 화면의 분위기를 바꿔보세요."
-
-msgid "Change the name your phones show for this computer."
-msgstr "휴대폰에 표시되는 이 컴퓨터의 이름을 변경해요."
-
-msgid "Change this computer's name"
-msgstr "이 컴퓨터 이름 바꾸기"
 
 msgid "Channel"
 msgstr "채널"
@@ -1472,9 +1478,6 @@ msgstr "기기"
 msgid "Device camera"
 msgstr "기기 카메라"
 
-msgid "Devices"
-msgstr "기기"
-
 msgid "Diagnostics"
 msgstr "진단"
 
@@ -1692,6 +1695,13 @@ msgstr "편집"
 msgid "Edit picture"
 msgstr "화면 편집"
 
+msgid "Edit source"
+msgstr ""
+
+#, python-brace-format
+msgid "Edit {name}"
+msgstr ""
+
 #, python-brace-format
 msgid "Edit {shortcut}"
 msgstr "{shortcut} 편집"
@@ -1737,6 +1747,9 @@ msgstr "모든 설정이 기본값으로 돌아가고 Telescope가 다시 시작
 
 msgid "Every setting will go back to default. Telescope will restart and the stream will stop. Your paired phones, presets and notes aren't reset."
 msgstr "모든 설정이 기본값으로 돌아가요. Telescope가 다시 시작되고 스트림이 중지돼요. 페어링된 휴대폰, 프리셋 및 메모는 초기화되지 않아요."
+
+msgid "Everything you can pick to stream from."
+msgstr ""
 
 msgid "Everywhere"
 msgstr "모든 위치"
@@ -1968,14 +1981,14 @@ msgstr ""
 msgid "Follow your body"
 msgstr ""
 
-msgid "Forget this device."
-msgstr "이 기기를 목록에서 지워요."
-
 msgid "Format"
 msgstr "형식"
 
 msgid "Found a code"
 msgstr "코드 찾음"
+
+msgid "Found on your network"
+msgstr ""
 
 #, python-brace-format
 msgid "Found {device}"
@@ -2243,8 +2256,15 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "숨기기"
 
+msgid "Hide from the picker"
+msgstr ""
+
 msgid "Hide preview"
 msgstr "미리보기 숨기기"
+
+#, python-brace-format
+msgid "Hide {name} from the picker"
+msgstr ""
 
 msgid "High Quality"
 msgstr "고화질"
@@ -2577,6 +2597,12 @@ msgstr[0] ""
 msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
 msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
 msgstr[0] ""
+
+msgid "It stays in your sources and shows in the picker again."
+msgstr ""
+
+msgid "It stays in your sources but leaves the picker."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
 msgstr ""
@@ -3219,9 +3245,6 @@ msgstr "이름"
 msgid "Name tag"
 msgstr "이름표"
 
-msgid "Name your phones show (applies to phones you pair from now on)"
-msgstr "휴대폰에 표시될 이름(지금부터 페어링하는 휴대폰에 적용됨)"
-
 msgid "Name:"
 msgstr "이름:"
 
@@ -3317,12 +3340,6 @@ msgstr "색상이 없음"
 msgid "No control matches that search."
 msgstr "검색과 일치하는 컨트롤이 없어요."
 
-msgid "No device yet"
-msgstr "아직 기기 없음"
-
-msgid "No devices yet"
-msgstr "아직 기기 없음"
-
 msgid "No face found. Auto used the background and brightness."
 msgstr "얼굴을 찾을 수 없어요. 배경과 밝기를 기준으로 자동 조정했어요."
 
@@ -3373,6 +3390,12 @@ msgstr "“{text}”와(과) 일치하는 플러그인이 없어요."
 
 msgid "No shortcuts yet"
 msgstr "아직 단축키 없음"
+
+msgid "No source yet"
+msgstr ""
+
+msgid "No sources yet"
+msgstr ""
 
 msgid "No steady picture to analyse. Try again while nothing moves."
 msgstr "분석할 수 있는 안정적인 화면이 없어요. 움직임이 없을 때 다시 시도해 보세요."
@@ -3568,6 +3591,9 @@ msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "그래픽 카드 오류로 인해 Telescope를 다시 시작할 때까지 끔"
+
+msgid "Offline"
+msgstr ""
 
 msgid "Offset"
 msgstr "오프셋"
@@ -3768,14 +3794,8 @@ msgstr "페이지"
 msgid "Page failed to start"
 msgstr "페이지 시작 실패"
 
-msgid "Pair a new phone or add another device to stream from."
-msgstr "새 휴대폰을 페어링하거나 스트리밍할 다른 기기를 추가해요."
-
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fi로 페어링"
-
-msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
-msgstr "휴대폰을 페어링하고, 기기를 선택해 Wi-Fi나 USB로 연결해요."
 
 #, python-brace-format
 msgid "Pair {phone}"
@@ -3898,9 +3918,12 @@ msgstr "휴대폰 전용"
 msgid "Phone stream required."
 msgstr "휴대폰 스트림이 필요해요."
 
+msgid "Phone with Telescope"
+msgstr ""
+
 #, python-brace-format
-msgid "Phone · {ip}"
-msgstr "휴대폰 · {ip}"
+msgid "Phone with Telescope · {ip}"
+msgstr ""
 
 msgid "Phone's Wi-Fi"
 msgstr "휴대폰 Wi-Fi"
@@ -3908,6 +3931,9 @@ msgstr "휴대폰 Wi-Fi"
 #, python-brace-format
 msgid "Phone's camera is opening... ({seconds}s)"
 msgstr "휴대폰 카메라 여는 중... ({seconds}초)"
+
+msgid "Phones and cameras on this network that you can add in one press."
+msgstr ""
 
 msgid "Phones will be checked over HTTPS instead."
 msgstr ""
@@ -3952,14 +3978,14 @@ msgstr "컨트롤과 사용할 키를 선택하세요"
 msgid "Pick a control."
 msgstr "컨트롤을 선택하세요."
 
-msgid "Pick a device"
-msgstr "기기 선택"
-
 msgid "Pick a phone to pair over USB."
 msgstr "USB로 페어링할 휴대폰을 선택하세요."
 
 msgid "Pick a plugin's .zip file. You can also drop the file onto this window."
 msgstr "플러그인의 .zip 파일을 선택하세요. 파일을 이 창에 끌어다 놓아도 돼요."
+
+msgid "Pick a source"
+msgstr ""
 
 msgid "Pick adb.exe or the platform-tools zip"
 msgstr "adb.exe 또는 platform-tools zip 파일 선택"
@@ -4032,6 +4058,9 @@ msgstr "재생"
 
 msgid "Plug it in, or pick another camera."
 msgstr "케이블을 연결하거나 다른 카메라를 선택하세요."
+
+msgid "Plugged in"
+msgstr ""
 
 msgid "Plugging it in will help."
 msgstr ""
@@ -4334,6 +4363,10 @@ msgid "Remove"
 msgstr "제거"
 
 #, python-brace-format
+msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
+msgstr ""
+
+#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr "\"{name}\"을(를) 제거할까요? 이 컴퓨터에서 해당 카메라 설정이 삭제되며, Telescope와 연결할 수 있는 상태라면 휴대폰에서도 페어링이 해제돼요."
 
@@ -4356,8 +4389,8 @@ msgstr "다운로드 파일 제거"
 msgid "Remove every zone. With none, the whole picture is watched."
 msgstr ""
 
-msgid "Remove phone"
-msgstr "휴대폰 제거"
+msgid "Remove source"
+msgstr ""
 
 msgid "Remove the download?"
 msgstr "다운로드 파일을 제거할까요?"
@@ -4400,21 +4433,11 @@ msgstr "이름 바꾸기"
 msgid "Rename layout"
 msgstr "레이아웃 이름 바꾸기"
 
-msgid "Rename phone"
-msgstr "휴대폰 이름 바꾸기"
-
 msgid "Rename preset"
 msgstr "프리셋 이름 바꾸기"
 
-msgid "Rename this computer"
-msgstr "이 컴퓨터 이름 바꾸기"
-
 msgid "Rename this layout."
 msgstr "이 레이아웃의 이름을 바꿔요."
-
-#, python-brace-format
-msgid "Rename {name}"
-msgstr "{name} 이름 바꾸기"
 
 msgid "Reorder cards"
 msgstr "카드 순서 변경"
@@ -5143,6 +5166,9 @@ msgstr "미리보기에 포커스 피킹, 지브라, 폴스 컬러, 스코프, �
 msgid "Show hands"
 msgstr "손 표시"
 
+msgid "Show in the picker"
+msgstr ""
+
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr ""
 
@@ -5199,6 +5225,10 @@ msgstr "카메라를 바라보며 읽을 수 있도록 카메라 바로 아래 �
 
 msgid "Show your script on the phone's screen so you can read it while looking into the camera."
 msgstr "카메라를 보면서 읽을 수 있도록 휴대폰 화면에 대본을 표시해요."
+
+#, python-brace-format
+msgid "Show {name} in the picker"
+msgstr ""
 
 #, python-brace-format
 msgid "Shown at {size}"
@@ -5316,6 +5346,12 @@ msgstr "문제가 발생했어요. 자세한 내용은 진단 정보 복사를 �
 msgid "Sound"
 msgstr "사운드"
 
+msgid "Source"
+msgstr ""
+
+msgid "Sources"
+msgstr ""
+
 msgid "Speed"
 msgstr "속도"
 
@@ -5329,6 +5365,9 @@ msgid "Spout capture"
 msgstr "Spout 캡처"
 
 msgid "Spout send"
+msgstr ""
+
+msgid "Spout sender"
 msgstr ""
 
 msgid "Spread"
@@ -5672,9 +5711,6 @@ msgstr "스트림 끊김 - 다시 연결 중"
 msgid "Stream error: {error}"
 msgstr "스트림 오류: {error}"
 
-msgid "Stream from any browser without the phone app by opening a link or entering a code"
-msgstr "링크를 열거나 코드를 입력하여 휴대폰 앱 없이도 모든 브라우저에서 스트리밍"
-
 msgid "Stream from any device's web browser by scanning a code."
 msgstr "코드를 스캔하여 모든 기기의 웹 브라우저에서 스트리밍해요."
 
@@ -5917,6 +5953,9 @@ msgid "Take the empty room, then step back in."
 msgstr "빈 방을 먼저 촬영한 다음 다시 화면 안으로 들어가세요."
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
+msgstr ""
+
+msgid "Take this source off your list."
 msgstr ""
 
 msgid "Take this stream out of the picture."
@@ -6234,7 +6273,7 @@ msgid "The Telescope app on the phone was signed differently. Uninstall it on th
 msgstr "휴대폰의 Telescope 앱 서명이 달라요. 휴대폰에서 앱을 제거한 후 다시 시도해 보세요."
 
 #, python-brace-format
-msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
+msgid "The Telescope app on {phone} has changed since you paired it. Click Add a source to pair it again."
 msgstr ""
 
 #, python-brace-format
@@ -6502,11 +6541,8 @@ msgstr "휴대폰이 해당 사진 설정을 적용하지 못했어요."
 msgid ""
 "The phone doesn't recognise this computer anymore.\n"
 "\n"
-"Click Add device to pair it again."
+"Click Add a source to pair it again."
 msgstr ""
-"휴대폰이 이 컴퓨터를 더 이상 인식하지 못해요.\n"
-"\n"
-"다시 페어링하려면 기기 추가를 클릭하세요."
 
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
@@ -7082,8 +7118,8 @@ msgid "This version"
 msgstr "현재 버전"
 
 #, python-brace-format
-msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
-msgstr "이 버전의 Telescope는 {phone} 연결을 암호화하므로 새로 페어링해야 해요. 기기 추가를 클릭하고 코드를 다시 스캔하세요."
+msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
+msgstr ""
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "모서리들이 뭉쳐 있거나 일직선상에 있어 적용되지 않았어요. 각 모서리에 점을 찍어 용지를 다시 표시해 보세요."
@@ -7289,14 +7325,14 @@ msgstr "USB 케이블"
 msgid "USB can't be used until adb is installed"
 msgstr "adb가 설치될 때까지 USB를 사용할 수 없음"
 
-msgid "USB can't be used until adb is installed (Add device can get it)"
-msgstr "adb가 설치될 때까지 USB를 사용할 수 없음(기기 추가에서 설치 가능)"
+msgid "USB can't be used until adb is installed (Add a source can get it)"
+msgstr ""
 
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "USB 연결에는 Android 휴대폰과 통신하기 위한 Google 도구인 adb가 필요해요."
 
-msgid "USB needs adb, which Add device can get."
-msgstr "USB 연결에는 adb가 필요하며 기기 추가에서 설치할 수 있어요."
+msgid "USB needs adb, which Add a source can get."
+msgstr ""
 
 msgid "USB not available"
 msgstr "USB를 사용할 수 없음"
@@ -7664,6 +7700,9 @@ msgstr "웹캠"
 msgid "Webcams"
 msgstr "웹캠"
 
+msgid "Webcams and cameras connected to this computer. Plugging one in adds it here."
+msgstr ""
+
 msgid "Webhook"
 msgstr "웹훅"
 
@@ -7682,11 +7721,11 @@ msgstr "표시등이 켜지거나 꺼질 때 전송되는 내용이에요."
 msgid "What the shortcut does"
 msgstr "단축키 동작"
 
-msgid "What to add"
-msgstr "추가할 항목"
+msgid "What your phones call this computer."
+msgstr ""
 
-msgid "What your phones call it"
-msgstr "휴대폰에 표시되는 이름"
+msgid "What your phones call this computer. It applies to phones you pair from now on."
+msgstr ""
 
 #, python-brace-format
 msgid "What {name} adds to every frame"
@@ -7731,9 +7770,6 @@ msgstr "AI 앱이 설정을 확인만 할 수 있는지, 변경도 할 수 있�
 msgid "Whether the sign is on air right now"
 msgstr "현재 표시가 온에어 상태인지 여부"
 
-msgid "Which device to stream from"
-msgstr "스트리밍할 기기 선택"
-
 msgid "Which graphics API is tried first"
 msgstr ""
 
@@ -7751,6 +7787,9 @@ msgstr "단축키로 선택할 옵션"
 
 msgid "Which scope is drawn on the preview."
 msgstr "미리보기에 표시할 스코프를 선택해요."
+
+msgid "Which source to stream from"
+msgstr ""
 
 msgid "Which way the bands run."
 msgstr "띠가 지나가는 방향이에요."
@@ -7972,9 +8011,6 @@ msgstr[0] "플러그인에서 꺼 둔 상태예요. 다시 사용하려면 설�
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "데스크톱 환경에서 전역 단축키 확인을 요청하며, 데스크톱 환경 설정에서 단축키를 변경할 수 있어요. 데스크톱 환경에서 할당한 키는 각 단축키 옆에 표시돼요."
 
-msgid "Your devices"
-msgstr "내 기기"
-
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "직접 조정한 휠과 커브를 그대로 적용하면 화면이 클리핑될 수 있어요. 자동 조정은 일부만 적용했어요."
 
@@ -7998,6 +8034,9 @@ msgstr "비밀번호가 필요해요."
 
 msgid "Your settings couldn't be read"
 msgstr "설정을 읽을 수 없어요"
+
+msgid "Your sources"
+msgstr ""
 
 msgid "Zebras"
 msgstr "지브라"
@@ -8523,6 +8562,10 @@ msgctxt "search"
 msgid "smart home light home assistant url http request automation"
 msgstr "스마트홈 조명 홈어시스턴트 url http 요청 자동화 smart home light home assistant url http request automation"
 
+msgctxt "search"
+msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+msgstr ""
+
 msgid "spring green"
 msgstr "봄초록색"
 
@@ -8666,6 +8709,10 @@ msgstr "{action}에 {name} 설정이 없어요."
 #, python-brace-format
 msgid "{action} needs {name}=… for that."
 msgstr "그 동작을 수행하려면 {action}에 {name}=… 설정이 필요해요."
+
+#, python-brace-format
+msgid "{app} is using it"
+msgstr ""
 
 #, python-brace-format
 msgid "{app} is using the webcam. Close the webcam there, then start streaming here."
@@ -8939,8 +8986,8 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone} 배터리가 {level}%예요."
 
 #, python-brace-format
-msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
-msgstr "{phone}에서 이 컴퓨터를 더 이상 인식하지 못해요(휴대폰에서 삭제되었거나 앱이 다시 설치됨). 다시 페어링하려면 기기 추가를 클릭하세요."
+msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} is at {temp} °C"
@@ -9018,10 +9065,6 @@ msgid "{size} at {fps} fps"
 msgstr "{size} ({fps} fps)"
 
 #, python-brace-format
-msgid "{source}, no pairing needed"
-msgstr "{source}, 페어링 필요 없음"
-
-#, python-brace-format
 msgid "{s} s left"
 msgstr ""
 
@@ -9097,8 +9140,20 @@ msgstr ""
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "AMD 및 Intel 그래픽 카드는 VA-API를 통해 비디오를 디코딩하지만, Telescope에 기본 포함된 PyAV에는 이 기능이 빠져 있어요. 대신 VA-API가 포함된 버전을 사용할 수 있어요."
 
+#~ msgid "Add a phone"
+#~ msgstr "휴대폰 추가"
+
+#~ msgid "Add another device"
+#~ msgstr "다른 기기 추가"
+
+#~ msgid "Add device"
+#~ msgstr "기기 추가"
+
 #~ msgid "Add phone"
 #~ msgstr "휴대폰 추가"
+
+#~ msgid "Add, rename or remove the phones you've paired."
+#~ msgstr "페어링한 휴대폰을 추가, 이름 바꾸기 또는 제거해요."
 
 #~ msgid "All the way right is Dynamic, which adjusts to what your connection can handle."
 #~ msgstr "맨 오른쪽은 연결 상태에 맞춰 조절되는 동적이에요."
@@ -9240,6 +9295,19 @@ msgstr ""
 #~ "\n"
 #~ "휴대폰 마이크는 계속 스트리밍 중이에요.\n"
 #~ "스트리밍 중지를 누르면 종료돼요."
+
+#, python-brace-format
+#~ msgid "Can't open {name}"
+#~ msgstr "{name}을(를) 열 수 없음"
+
+#~ msgid "Change name"
+#~ msgstr "이름 바꾸기"
+
+#~ msgid "Change the name your phones show for this computer."
+#~ msgstr "휴대폰에 표시되는 이 컴퓨터의 이름을 변경해요."
+
+#~ msgid "Change this computer's name"
+#~ msgstr "이 컴퓨터 이름 바꾸기"
 
 #~ msgid "Change…"
 #~ msgstr "변경…"
@@ -9391,6 +9459,9 @@ msgstr ""
 #~ msgid "Delete this layout"
 #~ msgstr "이 레이아웃 삭제"
 
+#~ msgid "Devices"
+#~ msgstr "기기"
+
 #, python-brace-format
 #~ msgid "Doesn't load in Telescope's Python {version}"
 #~ msgstr "Telescope의 Python {version}에서 로드되지 않음"
@@ -9472,6 +9543,9 @@ msgstr ""
 
 #~ msgid "Follow you with the zoom and pan"
 #~ msgstr "줌과 팬으로 움직임 따라가기"
+
+#~ msgid "Forget this device."
+#~ msgstr "이 기기를 목록에서 지워요."
 
 #~ msgid "Found a code. Click Copy to put it on the clipboard."
 #~ msgstr "코드를 찾았어요. 복사를 누르면 클립보드에 복사돼요."
@@ -9895,6 +9969,9 @@ msgstr ""
 #~ msgid "Moves the phone's metering point to your face to keep you well lit whatever's behind you."
 #~ msgstr "배경 밝기와 상관없이 얼굴이 밝게 나오도록 휴대폰의 측광 기준을 얼굴로 이동해요."
 
+#~ msgid "Name your phones show (applies to phones you pair from now on)"
+#~ msgstr "휴대폰에 표시될 이름(지금부터 페어링하는 휴대폰에 적용됨)"
+
 #~ msgid "Needs Light: Heavy sends whole pictures, with no keyframes to work with."
 #~ msgstr "'가볍게'가 필요해요. '무겁게'는 키프레임 없이 프레임 전체를 보내요."
 
@@ -9962,6 +10039,12 @@ msgstr ""
 
 #~ msgid "Nightly: built from every change. Fixes first, less tested."
 #~ msgstr "Nightly: 모든 변경 사항을 반영해 빌드돼요. 수정 사항이 가장 먼저 적용되지만 테스트는 덜 거친 버전이에요."
+
+#~ msgid "No device yet"
+#~ msgstr "아직 기기 없음"
+
+#~ msgid "No devices yet"
+#~ msgstr "아직 기기 없음"
 
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "얼굴을 찾지 못해 배경과 밝기를 기준으로 조정했어요."
@@ -10143,11 +10226,17 @@ msgstr ""
 #~ msgid "POST sends it as the body, GET adds it to the address"
 #~ msgstr "POST는 본문으로 전송하고, GET은 주소에 추가해요"
 
+#~ msgid "Pair a new phone or add another device to stream from."
+#~ msgstr "새 휴대폰을 페어링하거나 스트리밍할 다른 기기를 추가해요."
+
 #~ msgid "Pair a phone over Wi-Fi or USB"
 #~ msgstr "Wi-Fi 또는 USB로 휴대폰 페어링"
 
 #~ msgid "Pair another phone"
 #~ msgstr "다른 휴대폰 페어링"
+
+#~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
+#~ msgstr "휴대폰을 페어링하고, 기기를 선택해 Wi-Fi나 USB로 연결해요."
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "휴대폰을 페어링하고 선택하여 Wi-Fi 또는 USB로 연결해요."
@@ -10170,6 +10259,10 @@ msgstr ""
 #~ msgid "Phone went quiet for a moment, still waiting... ({seconds}s)"
 #~ msgstr "휴대폰 응답이 일시적으로 중단되었어요. 대기 중... ({seconds}초)"
 
+#, python-brace-format
+#~ msgid "Phone · {ip}"
+#~ msgstr "휴대폰 · {ip}"
+
 #~ msgid "Phones"
 #~ msgstr "휴대폰"
 
@@ -10184,6 +10277,9 @@ msgstr ""
 
 #~ msgid "Pick a control, what the key does to it, then press the key."
 #~ msgstr "컨트롤과 키 동작을 선택한 다음 키를 누르세요."
+
+#~ msgid "Pick a device"
+#~ msgstr "기기 선택"
 
 #~ msgid "Pick a phone below to pair it over USB."
 #~ msgstr "USB로 페어링할 휴대폰을 아래에서 선택하세요."
@@ -10289,8 +10385,21 @@ msgstr ""
 #~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. It can still connect with the code, and starts from the defaults."
 #~ msgstr "\"{name}\"을(를) 제거할까요? 이 컴퓨터에 저장된 설정이 삭제돼요. 코드를 사용해 다시 연결할 수 있으며, 이 경우 기본 설정으로 시작해요."
 
+#~ msgid "Remove phone"
+#~ msgstr "휴대폰 제거"
+
+#~ msgid "Rename phone"
+#~ msgstr "휴대폰 이름 바꾸기"
+
+#~ msgid "Rename this computer"
+#~ msgstr "이 컴퓨터 이름 바꾸기"
+
 #~ msgid "Rename this layout"
 #~ msgstr "이 레이아웃 이름 바꾸기"
+
+#, python-brace-format
+#~ msgid "Rename {name}"
+#~ msgstr "{name} 이름 바꾸기"
 
 #~ msgid "Rename…"
 #~ msgstr "이름 바꾸기…"
@@ -10523,6 +10632,9 @@ msgstr ""
 
 #~ msgid "Stream another camera at the same time, to a virtual camera of its own"
 #~ msgstr "다른 카메라를 별도의 가상 카메라로 동시에 스트리밍해요"
+
+#~ msgid "Stream from any browser without the phone app by opening a link or entering a code"
+#~ msgstr "링크를 열거나 코드를 입력하여 휴대폰 앱 없이도 모든 브라우저에서 스트리밍"
 
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "모든 브라우저에서 스트리밍: 휴대폰에 앱을 설치할 필요 없이 링크나 코드만 열면 돼요"
@@ -10811,6 +10923,15 @@ msgstr ""
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
 #~ "\n"
+#~ "Click Add device to pair it again."
+#~ msgstr ""
+#~ "휴대폰이 이 컴퓨터를 더 이상 인식하지 못해요.\n"
+#~ "\n"
+#~ "다시 페어링하려면 기기 추가를 클릭하세요."
+
+#~ msgid ""
+#~ "The phone doesn't recognise this computer anymore.\n"
+#~ "\n"
 #~ "Click Add phone to pair it again."
 #~ msgstr ""
 #~ "휴대폰에서 이 컴퓨터를 더 이상 인식하지 못해요.\n"
@@ -10963,6 +11084,10 @@ msgstr ""
 #~ msgstr "이 휴대폰의 저장된 카메라, 출력, 화면 변형, 프레이밍 및 배경 설정"
 
 #, python-brace-format
+#~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
+#~ msgstr "이 버전의 Telescope는 {phone} 연결을 암호화하므로 새로 페어링해야 해요. 기기 추가를 클릭하고 코드를 다시 스캔하세요."
+
+#, python-brace-format
 #~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add phone and scan the code again."
 #~ msgstr "이번 버전의 Telescope는 {phone}과의 연결을 암호화하므로 다시 페어링해야 해요. '휴대폰 추가'를 누르고 코드를 다시 스캔해 보세요."
 
@@ -10984,6 +11109,12 @@ msgstr ""
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "노트를 입력하거나 붙여넣으세요. 다음 및 이전 버튼으로 한 줄씩 이동해요."
+
+#~ msgid "USB can't be used until adb is installed (Add device can get it)"
+#~ msgstr "adb가 설치될 때까지 USB를 사용할 수 없음(기기 추가에서 설치 가능)"
+
+#~ msgid "USB needs adb, which Add device can get."
+#~ msgstr "USB 연결에는 adb가 필요하며 기기 추가에서 설치할 수 있어요."
 
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB 연결에는 adb가 필요해요. '휴대폰 추가'에서 설치할 수 있어요."
@@ -11066,11 +11197,17 @@ msgstr ""
 #~ msgid "What happens while someone else is in the picture."
 #~ msgstr "화면에 다른 사람이 있을 때의 동작을 선택해요."
 
+#~ msgid "What to add"
+#~ msgstr "추가할 항목"
+
 #~ msgid "What video calls see while the phone isn't streaming."
 #~ msgstr "휴대폰이 스트리밍하지 않는 동안 영상 통화에 표시되는 내용이에요."
 
 #~ msgid "What you can do before the framing follows you: fidget, shift in your seat, lean over, take a step or move around"
 #~ msgstr "프레이밍이 따라오기 전에 허용되는 움직임: 꼼지락거리기, 의자에서 자세 바꾸기, 몸 기울이기, 한 걸음 걷기 또는 돌아다니기"
+
+#~ msgid "What your phones call it"
+#~ msgstr "휴대폰에 표시되는 이름"
 
 #~ msgid "When no app uses the camera, even if I started it"
 #~ msgstr "직접 시작했더라도 카메라를 사용하는 앱이 없을 때"
@@ -11089,6 +11226,9 @@ msgstr ""
 
 #~ msgid "Where your desktop lets you change the keys of global shortcuts"
 #~ msgstr "데스크톱 환경에서 전역 단축키를 변경할 수 있는 곳"
+
+#~ msgid "Which device to stream from"
+#~ msgstr "스트리밍할 기기 선택"
 
 #~ msgid "Which of this computer's addresses the code points to"
 #~ msgstr "코드가 가리킬 이 컴퓨터의 주소"
@@ -11226,6 +11366,9 @@ msgstr ""
 
 #~ msgid "Your desktop asks you to confirm global shortcuts, and you can change their keys in its own settings. The key it settled on shows next to each one."
 #~ msgstr "데스크톱 환경에서 전역 단축키 확인을 요청하며, 자체 설정에서 단축키를 변경할 수 있어요. 설정된 키는 각 항목 옆에 표시돼요."
+
+#~ msgid "Your devices"
+#~ msgstr "내 기기"
 
 #~ msgid "Your distro's PyAV"
 #~ msgstr "배포판의 PyAV"
@@ -11404,6 +11547,10 @@ msgstr ""
 #~ msgstr[0] "{n}개 플러그인이 시작되지 않았어요"
 
 #, python-brace-format
+#~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
+#~ msgstr "{phone}에서 이 컴퓨터를 더 이상 인식하지 못해요(휴대폰에서 삭제되었거나 앱이 다시 설치됨). 다시 페어링하려면 기기 추가를 클릭하세요."
+
+#, python-brace-format
 #~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add phone to pair it again."
 #~ msgstr "{phone}에서 이 컴퓨터를 더 이상 인식하지 못해요(휴대폰에서 제거되었거나 앱이 다시 설치됨). 다시 페어링하려면 '휴대폰 추가'를 누르세요."
 
@@ -11451,6 +11598,10 @@ msgstr ""
 #, python-brace-format
 #~ msgid "{q}%: Very low"
 #~ msgstr "{q}%: 매우 낮음"
+
+#, python-brace-format
+#~ msgid "{source}, no pairing needed"
+#~ msgstr "{source}, 페어링 필요 없음"
 
 #, python-brace-format
 #~ msgid "{source}, no phone needed"

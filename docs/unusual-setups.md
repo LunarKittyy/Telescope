@@ -8,7 +8,7 @@ This page is for the ideas that don't come to mind first, from a phone on the ot
 Telescope doesn't care where the phone is as long as the two can reach each other. [Tailscale](https://tailscale.com) is the easy way to get there. It gives every device an address that works from anywhere and Telescope already knows how to use it.
 
 1. Install Tailscale on the phone and the computer and sign in to the same tailnet.
-2. Open Telescope on both and press **Add device**.
+2. Open Telescope on both and press **Add a source** and pick **Phone with Telescope**.
 3. Scan the code. The stream, the effects and the virtual camera work the same.
 
 Some things to do with that:
@@ -23,7 +23,7 @@ Ports, access rules and checking the connection are in [Over Tailscale](features
 
 Use Telescope as a big live preview and an easier settings console for a DSLR while you take photos. This works with Nikon and Canon cameras on Linux and Windows.
 
-1. Plug the camera in with live view on. A Nikon needs its dial on M. It shows up in the device picker next to the webcams.
+1. Plug the camera in with live view on. A Nikon needs its dial on M. It shows up in the source picker next to the webcams.
 2. Switch on **Photos** under **Camera** and restart. Start the stream.
 3. The **Webcam** card has what the camera allows you to change right now, like white balance, focus and aperture. The **Photos** card has **ISO**, **Shutter** and **How many**.
 4. Press **Take photo**. RAW and JPEG together work if the camera supports them. The photos go to the **Save in** folder.
@@ -109,7 +109,7 @@ Two phones streaming at the same time become one 3D picture. It works as **Red/c
 
 Browser camera needs no install on the other device. An iPhone, a tablet or another laptop works.
 
-1. Pick **Browser camera** in the device picker, or click **+** to add it next to a phone.
+1. Pick **Browser camera** in the source picker, or click **+** to add it next to a phone.
 2. Scan the code with the other device and tap **Start** on the page. On the first visit the browser warns that the connection isn't private. Telescope makes its own certificate. Go on anyway.
 3. Leave the page open with the screen on.
 

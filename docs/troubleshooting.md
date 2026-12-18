@@ -77,7 +77,7 @@ Click **Retry**. If it fails again open an issue with your **Copy diagnostics** 
 ## Pairing and connecting
 
 **QR pairing fails ("Couldn't reach your computer.")**
-The phone and computer aren't on the same network, or the computer's firewall blocks port 7479. The dialog on the phone lists every address it tried and how each failed. Make sure both are on the same Wi-Fi and the Add device dialog is still open (the pairing server only runs while it is). Or plug the phone in and pair over USB.
+The phone and computer aren't on the same network, or the computer's firewall blocks port 7479. The dialog on the phone lists every address it tried and how each failed. Make sure both are on the same Wi-Fi and the **Phone with Telescope** step of Add a source is still open (the pairing server only runs while it is). Or plug the phone in and pair over USB.
 
 **"Update Telescope on <computer> to keep using this phone with it" or "Update the Telescope app on <phone> to connect"**
 The two apps are on different versions from before Telescope moved its ports (they were 8765 to 8768 and are now 7479 to 7482). Update the one the message names, or both. Telescope on the computer and on the phone has to be the same version.
@@ -92,10 +92,10 @@ Those networks usually block devices from talking to each other. There is no way
 The VPN is blocking local network traffic. Turn on its "allow local network access" option, pause it while pairing or use USB. Streaming over Wi-Fi needs the same. With Tailscale you don't need to pause it, see [Things to try](unusual-setups.md#use-a-phone-from-far-away).
 
 **Plugged in but USB pairing doesn't happen**
-Click the **Pair** button with your phone's name on it under USB in the Add device dialog first. A plugged-in phone isn't paired until you do. The USB line names which of these is in the way if it still doesn't (adb isn't installed, USB debugging isn't allowed on the phone or the app isn't on screen). Install `adb` (Linux) or click **Get adb from Google** in that line (Windows), [enable Developer options](https://developer.android.com/studio/debug/dev-options#enable) on the phone and turn on [USB debugging](https://developer.android.com/studio/debug/dev-options#Enable-debugging) in them, accept the prompt it shows and leave Telescope open there.
+Click the **Pair** button with your phone's name on it under USB in the Add a source dialog first. A plugged-in phone isn't paired until you do. The USB line names which of these is in the way if it still doesn't (adb isn't installed, USB debugging isn't allowed on the phone or the app isn't on screen). Install `adb` (Linux) or click **Get adb from Google** in that line (Windows), [enable Developer options](https://developer.android.com/studio/debug/dev-options#enable) on the phone and turn on [USB debugging](https://developer.android.com/studio/debug/dev-options#Enable-debugging) in them, accept the prompt it shows and leave Telescope open there.
 
 **"Google refused the download" (Windows)**
-Google blocks these downloads in some countries. Get Google's platform-tools for Windows another way, then click **Pick an adb you already have** in Add device (or **Use my own adb…** under Virtual camera & phone in Settings) and choose `adb.exe` or the zip. Wi-Fi works without adb.
+Google blocks these downloads in some countries. Get Google's platform-tools for Windows another way, then click **Pick an adb you already have** in Add a source (or **Use my own adb…** under Virtual camera & phone in Settings) and choose `adb.exe` or the zip. Wi-Fi works without adb.
 
 **It streams over Wi-Fi although the phone is plugged in**
 Hover the status line of the Connection panel and its tooltip names the reason (Telescope isn't open on the phone, USB debugging isn't allowed yet or the cable has a different phone on it). Fix that and the next connect uses USB. To never use Wi-Fi set **Connect via** to USB only.
@@ -104,7 +104,7 @@ Hover the status line of the Connection panel and its tooltip names the reason (
 Telescope isn't open on the phone, or the phone is on another network and not plugged in. Open Telescope on the phone and leave it on screen.
 
 **"Can't reach the phone" after reinstalling the phone app**
-A reinstall (or Clear data) gives the phone a new identity. Click **Add device** and pair again. A banner asks whether it's the same phone and **Yes** moves the old settings and presets over to it and takes the old entry out of the list. If you answer **No**, or remove the old entry yourself first, its settings go with it.
+A reinstall (or Clear data) gives the phone a new identity. Click **Add a source** and pair again. A banner asks whether it's the same phone and **Yes** moves the old settings and presets over to it and takes the old entry out of the list. If you answer **No**, or remove the old entry yourself first, its settings go with it.
 
 **"Can't reach <phone>" banner while streaming**
 The phone app was closed or killed, or the phone left the network. Open Telescope on the phone. If the stream is still running the picture returns without you doing anything. Otherwise click **Start streaming**.
@@ -113,7 +113,7 @@ The phone app was closed or killed, or the phone left the network. Open Telescop
 Android's power saving closed Telescope. Tap **Allow** next to Battery in the phone app's Get set up card if it's still there (that turns battery optimisation off for Telescope). Some phones close apps anyway and on those it helps to leave Telescope on screen and tap **Black screen** next to Preview instead of turning the screen off.
 
 **"Pairing required"**
-The phone removed this computer. It remains in the list here with its settings. Click **Add device** and pair again. Settings only go when you remove the phone from the list on the computer.
+The phone removed this computer. It remains in the list here with its settings. Click **Add a source** and pair again. Settings only go when you remove the phone from the list on the computer.
 
 **"Another app on the phone is using the camera"**
 Android gives the camera to the app on screen (the Camera app, a video call). Close or switch away from it and the stream picks back up.
@@ -231,11 +231,11 @@ Firefox can still drop frames or change size a bit when the phone or Wi-Fi strug
 
 ## Webcams
 
-**A webcam isn't in the device picker**
-Check that **Webcams** is on in Plugins and that the camera works in another app. On Linux your user needs access to `/dev/video*` (usually the `video` group). A camera that only offers H.264 or another format OpenCV can't read is left out. Virtual cameras, like OBS Virtual Camera, are left out by design. On Windows a camera only Media Foundation apps can open (a phone through Phone Link, for one) isn't listed either.
+**A webcam isn't in the source picker**
+Check that **Webcams** is on in Plugins, that its eye isn't crossed out in the Sources tab and that the camera works in another app. On Linux your user needs access to `/dev/video*` (usually the `video` group). A camera that only offers H.264 or another format OpenCV can't read is left out. Virtual cameras, like OBS Virtual Camera, are left out by design. On Windows a camera only Media Foundation apps can open (a phone through Phone Link, for one) isn't listed either.
 
 **"Can't open" and the webcam's name**
-On Linux only one app can stream from a webcam at a time. Close the camera in the app named in the banner (a browser tab with a call or a camera test page counts too). Telescope retries and starts streaming the moment it's free. On Windows the banner can't name the app. Check what has the camera open.
+On Linux only one app can stream from a webcam at a time. Close the camera in the app named on the Connection card (a browser tab with a call or a camera test page counts too). Telescope retries and starts streaming the moment it's free. On Windows the card can't name the app. Check what has the camera open.
 
 **The picture is choppy or the frame rate is low**
 Try a lower resolution or frame rate on the Webcam card. In dim light many webcams slow down to get a brighter picture. More light helps and on Linux `v4l2-ctl -d /dev/video0 -c exposure_dynamic_framerate=0` (with your camera's device) gives the full rate at the cost of a darker picture (**Slow down in the dark** on the Webcam card does the same). A camera behind a USB hub shared with other busy devices can also run out of bandwidth. Plugging it straight into the computer helps then.

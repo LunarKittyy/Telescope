@@ -54,7 +54,7 @@ pub trait ControlClient: Send + Sync {
     fn has_audio(&self) -> bool;
 }
 
-/// Browser camera in the picker, for Add device to offer it without knowing its plugin.
+/// Browser camera in the picker, for Add a source to offer it without knowing its plugin.
 pub const BROWSER_SOURCE: &str = "browser";
 
 /// Full-quality photos from a source that isn't a phone (a DSLR holding its own shutter), one at a time. Progress and results are
