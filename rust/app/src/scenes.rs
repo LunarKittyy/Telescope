@@ -517,6 +517,10 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
                 Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(None)),
                 Box::new(telescope_link::plugin::ConnectionPlugin::new(connection.clone(), shared).with_firewall(Arc::new(SceneFirewall(changes.firewall)))),
+                Box::new(telescope_streams::lenslink::LensLinkPlugin::new(None).without_discovery()),
+                Box::new(telescope_streams::network::NetworkStreamPlugin::new(Arc::new(telescope_media::FfmpegMedia), None)
+                    // A documentation address for where an SRT or RTMP app sends to
+                    .with_web(Arc::new(telescope_core::testing::FakeWeb { addresses: vec!["192.0.2.10".into()].into(), ..Default::default() }))),
                 Box::new(telescope_effects::chroma_key::ChromaKeyPlugin::with_reader(pictures)),
                 Box::new(telescope_effects::face_exposure::FaceExposurePlugin::new()),
                 Box::new(telescope_effects::framing::FramingPlugin::new()),
@@ -1450,6 +1454,8 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
             ..Setup::window(Some(services(quiet())), config, 940.0, 830.0)
         }
     }));
+    lenslink_scenes(scenes);
+    network_scenes(scenes);
     // The Connection card for a webcam: one status line, with and without a problem
     for (id, problem) in [("connection-webcam", false), ("connection-webcam-busy", true)] {
         scenes.push(Scene::new(id, move || {
@@ -1468,6 +1474,123 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
             }
         }));
     }
+}
+
+/// An added iPhone and one announcing itself, both made up.
+fn lenslink_setup(page: Page, width: f32, height: f32, pick: bool, call: fn(&std::rc::Rc<telescope_shell::window::Window>)) -> Setup {
+    let (mut config, sources) = sources_setup(1, 1);
+    config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
+    config["plugin_configs"]["connection"]["phones"][0]["name"] = json!("My phone");
+    if pick {
+        config["plugin_configs"]["connection"]["selected_phone"] = json!("lenslink:1");
+    }
+    config["plugin_configs"]["lenslink"] = json!({"phones": [{"id": "lenslink:1", "name": "Desk iPhone", "address": "192.168.1.20"}]});
+    Setup {
+        page,
+        then: Some(Box::new(move |w| {
+            // Next to the LensLink source the plugin offers itself
+            let mut all = sources.clone();
+            all.extend(w.streams.plugin_sources.borrow().iter().filter(|(id, _)| id.starts_with("lenslink:"))
+                .map(|(id, source)| telescope_core::event::SourceName { id: id.clone(), name: source.lock().unwrap().name() }));
+            w.emit(telescope_core::Event::StreamSourcesChanged { sources: all });
+            w.emit(telescope_core::Event::FoundKindSources { kind: "lenslink".into(), sources: vec![telescope_core::event::FoundSource {
+                id: "lenslink:iPad".into(), name: "iPad".into(), kind: "iPhone with LensLink".into(), address: "192.168.1.30".into(), icon: "video".into() }] });
+            if pick {
+                w.emit(telescope_core::Event::SelectSource { source_id: "lenslink:1".into() });
+            }
+            call(w);
+        })),
+        ..Setup::window(Some(services(quiet())), config, width, height)
+    }
+}
+
+fn lenslink_scenes(scenes: &mut Vec<Scene>) {
+    let dialog = || Page::Dialog { frame: "DialogFrame".into(), owner: "ConnectionCard".into() };
+    scenes.push(Scene::new("lenslink-picker", || {
+        lenslink_setup(Page::Picker { label: "Source".into(), size: (420.0, 360.0) }, WIDTH_THREE_COL, 700.0, true, |_| {})
+    }));
+    scenes.push(Scene::new("lenslink-card", || lenslink_setup(Page::Card { plugin: "connection".into() }, CARD_WIDTH, 400.0, true, |_| {})));
+    scenes.push(Scene::new("lenslink-kinds", move || {
+        lenslink_setup(dialog(), WIDTH_THREE_COL, 900.0, false, |w| {
+            w.call_ui("connection", "card", "add-source");
+        })
+    }));
+    scenes.push(Scene::new("lenslink-step", move || {
+        lenslink_setup(dialog(), WIDTH_THREE_COL, 900.0, false, |w| {
+            w.call_ui("connection", "card", "add-source");
+            w.call_ui_with("connection", "card", "add-kind-picked", &[json!("lenslink")]);
+        })
+    }));
+    scenes.push(Scene::new("lenslink-step-error", move || {
+        lenslink_setup(dialog(), WIDTH_THREE_COL, 900.0, false, |w| {
+            w.call_ui("connection", "card", "add-source");
+            w.call_ui_with("connection", "card", "add-kind-picked", &[json!("lenslink")]);
+            w.call_ui_with("connection", "card", "add-address", &[json!("desk phone")]);
+        })
+    }));
+    scenes.push(Scene::new("lenslink-sources-tab", || {
+        lenslink_setup(Page::Settings("sources".into()), 940.0, 830.0, true, |w| telescope_shell::settings::open(w, "sources"))
+    }));
+}
+
+/// Three made-up streams added in Add a source.
+fn network_setup(page: Page, width: f32, height: f32, call: fn(&std::rc::Rc<telescope_shell::window::Window>)) -> Setup {
+    let (mut config, sources) = sources_setup(1, 1);
+    config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
+    config["plugin_configs"]["connection"]["phones"][0]["name"] = json!("My phone");
+    config["plugin_configs"]["connection"]["phones"][0]["ips"] = json!(["192.0.2.30"]);
+    config["plugin_configs"]["connection"]["phones"][0]["active_ip"] = json!("192.0.2.30");
+    config["plugin_configs"]["network_stream"] = json!({"streams": [
+        {"id": "network:1", "protocol": "rtsp", "address": "rtsp://192.0.2.20:8554/stream"},
+        {"id": "network:2", "protocol": "srt", "address": "9000"},
+        {"id": "network:3", "protocol": "rtmp", "address": "1935"},
+    ]});
+    Setup {
+        page,
+        then: Some(Box::new(move |w| {
+            // Next to the sources the plugin offers itself
+            let mut all = sources.clone();
+            all.extend(w.streams.plugin_sources.borrow().iter().filter(|(id, _)| id.starts_with("network:"))
+                .map(|(id, source)| telescope_core::event::SourceName { id: id.clone(), name: source.lock().unwrap().name() }));
+            all.sort_by(|a, b| a.id.cmp(&b.id));
+            w.emit(telescope_core::Event::StreamSourcesChanged { sources: all });
+            call(w);
+        })),
+        ..Setup::window(Some(services(quiet())), config, width, height)
+    }
+}
+
+/// Opens the Network stream step and clicks the protocol at `choice`, with `entered` in the field and Add pressed.
+fn network_step(w: &std::rc::Rc<telescope_shell::window::Window>, choice: usize, entered: &str) {
+    let size = (WIDTH_THREE_COL, 900.0);
+    w.call_ui("connection", "card", "add-source");
+    w.call_ui_with("connection", "card", "add-kind-picked", &[json!("network")]);
+    let protocol = ["RTSP", "SRT", "RTMP"][choice];
+    if choice > 0 {
+        assert!(telescope_shell::scenes::click(w, &format!("Protocol: {protocol}"), size), "no {protocol} to click");
+    }
+    if !entered.is_empty() {
+        let label = if choice == 0 { "RTSP address" } else { "Port to listen on" };
+        assert!(telescope_shell::scenes::fill_field(w, label, entered, size), "no field called {label}");
+        w.call_ui_with("connection", "card", "add-address", &[json!(entered)]);
+    }
+}
+
+fn network_scenes(scenes: &mut Vec<Scene>) {
+    let dialog = || Page::Dialog { frame: "DialogFrame".into(), owner: "ConnectionCard".into() };
+    scenes.push(Scene::new("network-kinds", move || {
+        network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| { w.call_ui("connection", "card", "add-source"); })
+    }));
+    scenes.push(Scene::new("network-step-rtsp", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 0, ""))));
+    scenes.push(Scene::new("network-step-srt", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 1, ""))));
+    scenes.push(Scene::new("network-step-rtmp", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 2, ""))));
+    scenes.push(Scene::new("network-step-rtsp-error", move || {
+        network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 0, "http://192.0.2.20"))
+    }));
+    scenes.push(Scene::new("network-step-port-error", move || network_setup(dialog(), WIDTH_THREE_COL, 900.0, |w| network_step(w, 1, "80"))));
+    scenes.push(Scene::new("network-sources-tab", || {
+        network_setup(Page::Settings("sources".into()), 940.0, 830.0, |w| telescope_shell::settings::open(w, "sources"))
+    }));
 }
 
 #[cfg(test)]

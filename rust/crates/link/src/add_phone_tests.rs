@@ -238,7 +238,7 @@ fn a_firewall_that_blocks_is_named_at_once_and_one_that_only_might_waits() {
     r.plugin.on_event(&mut r.host, &Event::TimerFired { owner: NAME.into(), token: T_FIREWALL.into() });
     assert!(r.text("firewall-text").contains("ufw"));
     assert_eq!(r.text("firewall-command"), "sudo ufw allow 7479/tcp");
-    r.ui("copy-text", vec![json!("sudo ufw allow 7479/tcp")]);
+    r.ui("add-copy", vec![json!("sudo ufw allow 7479/tcp")]);
     assert!(r.host.calls.iter().any(|c| c == "copy_text sudo ufw allow 7479/tcp"));
 
     let mut r = Rig::open(&[]);

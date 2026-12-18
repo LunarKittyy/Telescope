@@ -6068,6 +6068,7 @@ dependencies = [
  "polling",
  "ring",
  "roxmltree",
+ "serde",
  "serde_json",
  "socket2",
  "telescope-core",

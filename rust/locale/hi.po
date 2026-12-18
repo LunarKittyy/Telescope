@@ -231,6 +231,9 @@ msgstr ""
 msgid "Address"
 msgstr "पता"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "हर फ़्रेम जोड़ता है और वह छोड़ देता है जो सिर्फ़ एक बार दिखता है, जैसे सैटेलाइट और नॉइज़. मंद चीज़ों के लिए."
 
@@ -326,6 +329,9 @@ msgstr "कोई ऐप कैमरे का इस्तेमाल कर 
 
 msgid "An app is using the camera or the mic is live"
 msgstr "कोई ऐप कैमरे का इस्तेमाल कर रहा है या माइक चालू है"
+
+msgid "An app or camera over RTSP, SRT or RTMP"
+msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "आपके नाम के नीचे एक वैकल्पिक छोटी लाइन, जैसे आपका पद."
@@ -1203,6 +1209,9 @@ msgstr "विवरण डायग्नोस्टिक्स कॉपी 
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "पेयरिंग टोकन, पते या फ़ाइल पाथ के बिना बग रिपोर्ट के लिए जानकारी कॉपी करें."
 
+msgid "Copy the address to paste it into the app."
+msgstr ""
+
 msgid "Copy the command to paste in a terminal."
 msgstr "टर्मिनल में पेस्ट करने के लिए कमांड कॉपी करें."
 
@@ -1821,8 +1830,20 @@ msgstr "आपातकालीन"
 msgid "Encoder frame rate"
 msgstr "एन्कोडर फ़्रेम रेट"
 
+msgid "Encrypted RTSP (rtsps://) isn't supported. Use an address that starts with rtsp://."
+msgstr ""
+
+msgid "Enter a port number from 1024 to 65535."
+msgstr ""
+
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "पहले ऐसा एड्रेस डालें जो http:// या https:// से शुरू होता हो."
+
+msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
+msgstr ""
+
+msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
 
 msgid "Even"
 msgstr "समान"
@@ -2200,6 +2221,9 @@ msgstr "गामा मास्टर"
 
 msgid "General"
 msgstr "सामान्य"
+
+msgid "Get LensLink"
+msgstr ""
 
 msgid "Get VB-Cable"
 msgstr "VB-Cable पाएं"
@@ -2626,6 +2650,9 @@ msgstr "बग रिपोर्ट में शामिल करने क�
 msgid "Install"
 msgstr "इंस्टॉल करें"
 
+msgid "Install LensLink on the iPhone and start its camera."
+msgstr ""
+
 msgid "Install VB-Cable"
 msgstr "VB-Cable इंस्टॉल करें"
 
@@ -2845,7 +2872,7 @@ msgstr "लेंस बदलें"
 msgid "LensLink Camera"
 msgstr "LensLink कैमरा"
 
-msgid "LensLink Camera is removed from the source picker."
+msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
@@ -3420,7 +3447,7 @@ msgstr "नेटवर्क पर उपस्थिति उपलब्ध
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the source picker."
+msgid "Network streams are removed from Add a source and the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -3841,6 +3868,9 @@ msgstr "सिर्फ़ तब जब एक कैमरा स्ट्र�
 
 msgid "Open"
 msgstr "खोलें"
+
+msgid "Open LensLink on the iPhone and start the camera."
+msgstr ""
 
 msgid "Open LensLink on the iPhone."
 msgstr ""
@@ -4290,6 +4320,9 @@ msgstr "अलग विंडो में खोलें"
 msgid "Pop out the preview"
 msgstr "प्रीव्यू को अलग विंडो में खोलें"
 
+msgid "Port to listen on"
+msgstr ""
+
 msgid "Position"
 msgstr "पोजीशन"
 
@@ -4375,6 +4408,9 @@ msgstr "सर्वनाम"
 msgid "Pronouns and second line"
 msgstr "सर्वनाम और दूसरी लाइन"
 
+msgid "Protocol"
+msgstr ""
+
 msgid "Pull the cutout's border in towards you."
 msgstr "कटआउट के बॉर्डर को अपनी ओर अंदर खींचें."
 
@@ -4435,6 +4471,19 @@ msgstr "RGB परेड"
 
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "Telescope की इस कॉपी में RNNoise नहीं है. इसे वापस पाने के लिए Telescope को फिर से इंस्टॉल करें."
+
+msgid "RTMP stream"
+msgstr ""
+
+#, python-brace-format
+msgid "RTMP · port {port}"
+msgstr ""
+
+msgid "RTSP address"
+msgstr ""
+
+msgid "RTSP camera"
+msgstr ""
 
 msgid "Radius"
 msgstr "रेडियस"
@@ -4827,6 +4876,13 @@ msgstr "फ़्रेम देर से आ रहे हों तब भ�
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "कार्ड व्यस्त हो तब भी, Telescope बंद होने तक इफ़ेक्ट ग्राफ़िक्स कार्ड पर चलते हैं."
 
+msgid "SRT stream"
+msgstr ""
+
+#, python-brace-format
+msgid "SRT · port {port}"
+msgstr ""
+
 msgid "Same as the system"
 msgstr "सिस्टम के अनुसार"
 
@@ -5016,6 +5072,12 @@ msgstr "APK चुनें"
 
 msgid "Select device"
 msgstr "डिवाइस चुनें"
+
+msgid "Send H.264 as the caller, with no passphrase."
+msgstr ""
+
+msgid "Send H.264 from the app to this computer."
+msgstr ""
 
 msgid "Send a test"
 msgstr "टेस्ट भेजें"
@@ -5713,6 +5775,9 @@ msgstr "आंकड़े देखने के लिए कोई स्ट�
 msgid "Start again to continue streaming."
 msgstr "स्ट्रीमिंग जारी रखने के लिए फिर से शुरू करें."
 
+msgid "Start an H.264 stream and enter its address."
+msgstr ""
+
 msgid "Start and stop automatically"
 msgstr "अपने आप शुरू और बंद करें"
 
@@ -5745,6 +5810,9 @@ msgid "Start streaming"
 msgstr "स्ट्रीमिंग शुरू करें"
 
 msgid "Start streaming from the app"
+msgstr ""
+
+msgid "Start streaming from the app or camera."
 msgstr ""
 
 msgid "Start streaming to load lenses"
@@ -5965,8 +6033,8 @@ msgstr "इस कंप्यूटर पर मौजूद गेम्स, 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "इस कंप्यूटर पर मौजूद उन प्रोग्राम से स्ट्रीम करें जो Spout के ज़रिए अपनी तस्वीर शेयर करते हैं."
 
-msgid "Stream from the LensLink camera on your phone."
-msgstr "आपके फ़ोन पर LensLink कैमरे से स्ट्रीम करें."
+msgid "Stream from the LensLink camera on your iPhone."
+msgstr ""
 
 msgid "Stream from the Moblin app on an iPhone."
 msgstr ""
@@ -6533,6 +6601,9 @@ msgstr "AI ने कुछ नहीं बदला है."
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "कैमरा कार्ड में फ़ोन की अपनी शार्पनेस और नॉइज़ रिडक्शन होती है. दोनों का इस्तेमाल करने पर यह और खराब दिखता है."
+
+msgid "The LensLink camera app over Wi-Fi"
+msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
 msgstr "Linux का वह हिस्सा जो वर्चुअल कैमरा उपलब्ध कराता है"
@@ -8714,6 +8785,16 @@ msgstr "हॉटकी कीबाइंडिंग म्यूट जोड
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "हार्डवेयर एक्सेलेरेशन ग्राफ़िक्स कार्ड डिकोड तेज़ प्रोसेसर hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+
+msgid "iPhone with LensLink"
+msgstr ""
+
+#, python-brace-format
+msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone's IP address"
+msgstr ""
 
 msgid "iPhone? Use Browser camera"
 msgstr ""
@@ -11108,6 +11189,9 @@ msgstr "∞"
 
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "किसी भी ब्राउज़र से स्ट्रीम करें: फ़ोन पर ऐप की ज़रूरत नहीं, बस वहाँ एक लिंक या कोड खोलें"
+
+#~ msgid "Stream from the LensLink camera on your phone."
+#~ msgstr "आपके फ़ोन पर LensLink कैमरे से स्ट्रीम करें."
 
 #~ msgid "Streaming from webcams and capture cards plugged into this computer."
 #~ msgstr "इस कंप्यूटर में प्लग इन वेबकैम और कैप्चर कार्ड से स्ट्रीमिंग."

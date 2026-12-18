@@ -13,9 +13,11 @@
     "face_exposure",
     "framing",
     "fun_pack",
+    "lenslink",
     "microphone",
     "monitoring",
     "name_tag",
+    "network_stream",
     "notes",
     "on_air",
     "onboarding",
@@ -599,6 +601,8 @@
       "browser:000000000000000000000003": 1
     },
     "plugin_configs": {
+      "lenslink": {},
+      "network_stream": {},
       "adjustments": {
         "balance": true,
         "dynamic": true,

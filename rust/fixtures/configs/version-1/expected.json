@@ -4,8 +4,10 @@
     "browser_camera",
     "camera_control",
     "connection",
+    "lenslink",
     "microphone",
     "monitoring",
+    "network_stream",
     "onboarding",
     "presets",
     "preview",
@@ -23,6 +25,8 @@
     "collapsed": [],
     "devices": {},
     "plugin_configs": {
+      "lenslink": {},
+      "network_stream": {},
       "adjustments": {
         "balance": true,
         "dynamic": true,

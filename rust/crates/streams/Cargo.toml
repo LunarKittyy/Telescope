@@ -7,8 +7,9 @@ publish.workspace = true
 
 [dependencies]
 telescope-core.workspace = true
-mdns-sd.workspace = true
+serde.workspace = true
 serde_json.workspace = true
+mdns-sd.workspace = true
 socket2.workspace = true
 polling.workspace = true
 # usbmuxd answers in XML property lists

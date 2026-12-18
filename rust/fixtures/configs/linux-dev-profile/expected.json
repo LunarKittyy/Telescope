@@ -6,8 +6,10 @@
     "chroma_key",
     "composite",
     "connection",
+    "lenslink",
     "microphone",
     "monitoring",
+    "network_stream",
     "onboarding",
     "presets",
     "preview",
@@ -190,6 +192,8 @@
       "00000000-0000-4000-8000-000000000001": 1
     },
     "plugin_configs": {
+      "lenslink": {},
+      "network_stream": {},
       "adjustments": {
         "balance": true,
         "dynamic": true,

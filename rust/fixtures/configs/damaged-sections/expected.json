@@ -5,8 +5,10 @@
     "camera_control",
     "cinema",
     "connection",
+    "lenslink",
     "microphone",
     "monitoring",
+    "network_stream",
     "onboarding",
     "presets",
     "preview",
@@ -97,6 +99,8 @@
       "browser:000000000000000000000003": 1
     },
     "plugin_configs": {
+      "lenslink": {},
+      "network_stream": {},
       "adjustments": {
         "balance": true,
         "dynamic": true,

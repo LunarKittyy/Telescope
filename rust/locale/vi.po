@@ -231,6 +231,9 @@ msgstr ""
 msgid "Address"
 msgstr "Địa chỉ"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "Cộng dồn mọi khung hình và bỏ những gì chỉ xuất hiện một lần, như vệ tinh và nhiễu. Dùng cho vật thể mờ."
 
@@ -326,6 +329,9 @@ msgstr "Một ứng dụng đang dùng camera"
 
 msgid "An app is using the camera or the mic is live"
 msgstr "Một ứng dụng đang dùng camera hoặc mic đang bật"
+
+msgid "An app or camera over RTSP, SRT or RTMP"
+msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "Một dòng nhỏ tùy chọn dưới tên của bạn, chẳng hạn như chức danh."
@@ -1202,6 +1208,9 @@ msgstr "Sao chép chẩn đoán có thông tin chi tiết."
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Sao chép thông tin cho báo cáo lỗi mà không kèm mã ghép đôi, địa chỉ hay đường dẫn tệp."
 
+msgid "Copy the address to paste it into the app."
+msgstr ""
+
 msgid "Copy the command to paste in a terminal."
 msgstr "Sao chép lệnh để dán vào cửa sổ dòng lệnh."
 
@@ -1818,8 +1827,20 @@ msgstr "Khẩn cấp"
 msgid "Encoder frame rate"
 msgstr "Tốc độ khung hình bộ mã hóa"
 
+msgid "Encrypted RTSP (rtsps://) isn't supported. Use an address that starts with rtsp://."
+msgstr ""
+
+msgid "Enter a port number from 1024 to 65535."
+msgstr ""
+
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Trước tiên hãy nhập địa chỉ bắt đầu bằng http:// hoặc https://."
+
+msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
+msgstr ""
+
+msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
 
 msgid "Even"
 msgstr "Đều"
@@ -2197,6 +2218,9 @@ msgstr "Gamma tổng"
 
 msgid "General"
 msgstr "Chung"
+
+msgid "Get LensLink"
+msgstr ""
 
 msgid "Get VB-Cable"
 msgstr "Tải VB-Cable"
@@ -2623,6 +2647,9 @@ msgstr "Thông tin về thiết lập của bạn để đưa vào báo cáo l�
 msgid "Install"
 msgstr "Cài đặt"
 
+msgid "Install LensLink on the iPhone and start its camera."
+msgstr ""
+
 msgid "Install VB-Cable"
 msgstr "Cài đặt VB-Cable"
 
@@ -2839,7 +2866,7 @@ msgstr "Chuyển ống kính"
 msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
-msgid "LensLink Camera is removed from the source picker."
+msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
@@ -3411,7 +3438,7 @@ msgstr "Không dò được hiện diện"
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the source picker."
+msgid "Network streams are removed from Add a source and the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -3832,6 +3859,9 @@ msgstr "Chỉ áp dụng khi một camera đang truyền phát."
 
 msgid "Open"
 msgstr "Mở"
+
+msgid "Open LensLink on the iPhone and start the camera."
+msgstr ""
 
 msgid "Open LensLink on the iPhone."
 msgstr ""
@@ -4281,6 +4311,9 @@ msgstr "Tách cửa sổ"
 msgid "Pop out the preview"
 msgstr "Tách cửa sổ xem trước"
 
+msgid "Port to listen on"
+msgstr ""
+
 msgid "Position"
 msgstr "Vị trí"
 
@@ -4366,6 +4399,9 @@ msgstr "Đại từ"
 msgid "Pronouns and second line"
 msgstr "Đại từ nhân xưng và dòng thứ hai"
 
+msgid "Protocol"
+msgstr ""
+
 msgid "Pull the cutout's border in towards you."
 msgstr "Kéo viền tách nền vào gần bạn hơn."
 
@@ -4426,6 +4462,19 @@ msgstr "RGB parade"
 
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "Bản sao Telescope này thiếu RNNoise. Cài đặt lại Telescope để khôi phục."
+
+msgid "RTMP stream"
+msgstr ""
+
+#, python-brace-format
+msgid "RTMP · port {port}"
+msgstr ""
+
+msgid "RTSP address"
+msgstr ""
+
+msgid "RTSP camera"
+msgstr ""
 
 msgid "Radius"
 msgstr "Bán kính"
@@ -4817,6 +4866,13 @@ msgstr "Chạy hiệu ứng ở chất lượng đầy đủ cho đến khi bạ
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "Chạy hiệu ứng trên card đồ họa cho đến khi bạn đóng Telescope, ngay cả khi card đang bận."
 
+msgid "SRT stream"
+msgstr ""
+
+#, python-brace-format
+msgid "SRT · port {port}"
+msgstr ""
+
 msgid "Same as the system"
 msgstr "Theo hệ thống"
 
@@ -5004,6 +5060,12 @@ msgstr "Chọn APK"
 
 msgid "Select device"
 msgstr "Chọn thiết bị"
+
+msgid "Send H.264 as the caller, with no passphrase."
+msgstr ""
+
+msgid "Send H.264 from the app to this computer."
+msgstr ""
 
 msgid "Send a test"
 msgstr "Gửi thử"
@@ -5699,6 +5761,9 @@ msgstr "Bắt đầu một luồng phát để xem thông số."
 msgid "Start again to continue streaming."
 msgstr "Bắt đầu lại để tiếp tục truyền phát."
 
+msgid "Start an H.264 stream and enter its address."
+msgstr ""
+
 msgid "Start and stop automatically"
 msgstr "Tự động bắt đầu và dừng"
 
@@ -5731,6 +5796,9 @@ msgid "Start streaming"
 msgstr "Bắt đầu truyền phát"
 
 msgid "Start streaming from the app"
+msgstr ""
+
+msgid "Start streaming from the app or camera."
 msgstr ""
 
 msgid "Start streaming to load lenses"
@@ -5950,8 +6018,8 @@ msgstr "Truyền phát từ trò chơi, OBS và các chương trình khác trên
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Truyền phát từ các chương trình trên máy tính này có chia sẻ hình ảnh qua Spout."
 
-msgid "Stream from the LensLink camera on your phone."
-msgstr "Truyền phát từ camera LensLink trên điện thoại của bạn."
+msgid "Stream from the LensLink camera on your iPhone."
+msgstr ""
 
 msgid "Stream from the Moblin app on an iPhone."
 msgstr ""
@@ -6516,6 +6584,9 @@ msgstr "AI chưa thay đổi gì cả."
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Thẻ Camera có sẵn tính năng Tăng độ nét và Giảm nhiễu của điện thoại. Sử dụng cả hai sẽ làm giảm chất lượng hình ảnh."
+
+msgid "The LensLink camera app over Wi-Fi"
+msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
 msgstr "Thành phần Linux cung cấp camera ảo"
@@ -8695,6 +8766,16 @@ msgstr "phím nóng gán phím nhấn để nói tắt tiếng thêm gỡ bỏ h
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "tăng tốc phần cứng card đồ họa giải mã nhanh hơn bộ xử lý máy tính xách tay hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+
+msgid "iPhone with LensLink"
+msgstr ""
+
+#, python-brace-format
+msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone's IP address"
+msgstr ""
 
 msgid "iPhone? Use Browser camera"
 msgstr ""
@@ -11081,6 +11162,9 @@ msgstr "∞"
 
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "Truyền phát từ bất kỳ trình duyệt nào: không cần ứng dụng trên điện thoại, chỉ cần mở liên kết hoặc mã trên đó"
+
+#~ msgid "Stream from the LensLink camera on your phone."
+#~ msgstr "Truyền phát từ camera LensLink trên điện thoại của bạn."
 
 #~ msgid "Streaming from webcams and capture cards plugged into this computer."
 #~ msgstr "Truyền phát từ webcam và thẻ thu tín hiệu cắm vào máy tính này."

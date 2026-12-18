@@ -173,6 +173,8 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
         Box::new(telescope_setup::stats::StatsPlugin::new()),
         Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(Arc::new(telescope_media::FfmpegMedia))),
         Box::new(telescope_system::mcp::McpPlugin::new(telescope_system::mcp::McpHandle::default())),
+        Box::new(telescope_streams::lenslink::LensLinkPlugin::new(None).without_discovery()),
+        Box::new(telescope_streams::network::NetworkStreamPlugin::new(Arc::new(telescope_media::FfmpegMedia), None)),
     ];
     plugins.extend(telescope_shell::plugins::builtins(None, bus));
     plugins
@@ -182,6 +184,8 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
 const NOT_IN_PRESETS: &[(&str, &str)] = &[
     ("setup", "machine-wide options, not a look"),
     ("connection", "connection state, not a look"),
+    ("lenslink", "the iPhones added, not a look"),
+    ("network_stream", "the streams added, not a look"),
     ("monitoring", "a readout, nothing to recall"),
     ("stats", "a readout, nothing to recall"),
     ("adjustments", "what the computer does to cope, not a look"),
@@ -704,8 +708,8 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let dir = telescope_core::testing::scratch_dir("lenslink-removal");
-    let w = build(&dir, None);
-    let plugin = telescope_streams::lenslink::LensLinkPlugin::new(telescope_streams::lenslink::Target::Address(listener.local_addr().unwrap()));
+    let w = build(&dir, Some("lenslink"));
+    let plugin = telescope_streams::lenslink::LensLinkPlugin::new(Some(telescope_streams::lenslink::Target::Address(listener.local_addr().unwrap()))).without_discovery();
     assert!(!w.streams.plugin_sources.borrow().contains_key("lenslink:camera"));
     w.state.borrow_mut().register(Box::new(plugin)).unwrap();
     w.process();
@@ -760,6 +764,42 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
 }
 
 #[test]
+fn an_added_iphone_is_still_a_source_after_a_restart() {
+    let dir = telescope_core::testing::scratch_dir("lenslink-restart");
+    let has_it = |w: &Window| w.streams.plugin_sources.borrow().contains_key("lenslink:1");
+    let w = build(&dir, None);
+    w.emit(telescope_core::Event::SourceAddressEntered { kind: "lenslink".into(), address: "192.168.1.20".into(), choice: String::new() });
+    w.process();
+    assert!(has_it(&w));
+    assert!(w.state.borrow_mut().save_now());
+    w.shut_down();
+    window::forget();
+
+    let again = build(&dir, None);
+    assert!(has_it(&again));
+    again.shut_down();
+    window::forget();
+}
+
+#[test]
+fn an_added_network_stream_is_still_a_source_after_a_restart() {
+    let dir = telescope_core::testing::scratch_dir("network-restart");
+    let has_it = |w: &Window| w.streams.plugin_sources.borrow().contains_key("network:1");
+    let w = build(&dir, None);
+    w.emit(telescope_core::Event::SourceAddressEntered { kind: "network".into(), address: "9000".into(), choice: "srt".into() });
+    w.process();
+    assert!(has_it(&w));
+    assert!(w.state.borrow_mut().save_now());
+    w.shut_down();
+    window::forget();
+
+    let again = build(&dir, None);
+    assert!(has_it(&again));
+    again.shut_down();
+    window::forget();
+}
+
+#[test]
 fn lenslink_can_be_removed_while_connecting() {
     remove_lenslink(None);
 }
@@ -782,9 +822,9 @@ fn network_stream_listens_only_while_streaming_and_can_be_removed_while_waiting(
     let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let free = || TcpListener::bind(("0.0.0.0", port)).is_ok();
     let dir = telescope_core::testing::scratch_dir("network-stream-removal");
-    let w = build(&dir, None);
+    let w = build(&dir, Some("network_stream"));
     let media: Arc<dyn telescope_core::media::Media> = Arc::new(telescope_media::FfmpegMedia);
-    let plugin = telescope_streams::network::NetworkStreamPlugin::new(media, NetworkStream::RtmpListen { port });
+    let plugin = telescope_streams::network::NetworkStreamPlugin::new(media, Some(NetworkStream::RtmpListen { port }));
     w.state.borrow_mut().register(Box::new(plugin)).unwrap();
     w.process();
     assert!(w.streams.plugin_sources.borrow().contains_key("network:stream"));

@@ -231,6 +231,9 @@ msgstr ""
 msgid "Address"
 msgstr "Adres"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "Dodaje każdą klatkę i pomija to, co pojawia się tylko raz, jak satelity i szum. Do słabo świecących obiektów."
 
@@ -326,6 +329,9 @@ msgstr "Aplikacja używa kamery"
 
 msgid "An app is using the camera or the mic is live"
 msgstr "Aplikacja używa kamery lub mikrofon jest aktywny"
+
+msgid "An app or camera over RTSP, SRT or RTMP"
+msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "Opcjonalny mniejszy wiersz pod imieniem, np. twoje stanowisko."
@@ -1204,6 +1210,9 @@ msgstr "Opcja Skopiuj dane diagnostyczne zawiera szczegóły."
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Skopiuj informacje do zgłoszenia błędu bez tokenów parowania, adresów ani ścieżek plików."
 
+msgid "Copy the address to paste it into the app."
+msgstr ""
+
 msgid "Copy the command to paste in a terminal."
 msgstr "Skopiuj polecenie do wklejenia w terminalu."
 
@@ -1824,8 +1833,20 @@ msgstr "Alarmowe"
 msgid "Encoder frame rate"
 msgstr "Klatki na sekundę z kodera"
 
+msgid "Encrypted RTSP (rtsps://) isn't supported. Use an address that starts with rtsp://."
+msgstr ""
+
+msgid "Enter a port number from 1024 to 65535."
+msgstr ""
+
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Wprowadź najpierw adres zaczynający się od http:// lub https://."
+
+msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
+msgstr ""
+
+msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
 
 msgid "Even"
 msgstr "Równy"
@@ -2203,6 +2224,9 @@ msgstr "Gamma główna"
 
 msgid "General"
 msgstr "Ogólne"
+
+msgid "Get LensLink"
+msgstr ""
 
 msgid "Get VB-Cable"
 msgstr "Pobierz VB-Cable"
@@ -2629,6 +2653,9 @@ msgstr "Informacje o konfiguracji do dołączenia do zgłoszenia błędu"
 msgid "Install"
 msgstr "Zainstaluj"
 
+msgid "Install LensLink on the iPhone and start its camera."
+msgstr ""
+
 msgid "Install VB-Cable"
 msgstr "Zainstaluj VB-Cable"
 
@@ -2851,7 +2878,7 @@ msgstr "Zmiana obiektywu"
 msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
-msgid "LensLink Camera is removed from the source picker."
+msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
@@ -3429,7 +3456,7 @@ msgstr "Obecność w sieci niedostępna"
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the source picker."
+msgid "Network streams are removed from Add a source and the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -3850,6 +3877,9 @@ msgstr "Tylko wtedy, gdy strumieniuje jedna kamera."
 
 msgid "Open"
 msgstr "Otwórz"
+
+msgid "Open LensLink on the iPhone and start the camera."
+msgstr ""
 
 msgid "Open LensLink on the iPhone."
 msgstr ""
@@ -4299,6 +4329,9 @@ msgstr "Osobne okno"
 msgid "Pop out the preview"
 msgstr "Otwórz podgląd w osobnym oknie"
 
+msgid "Port to listen on"
+msgstr ""
+
 msgid "Position"
 msgstr "Pozycja"
 
@@ -4384,6 +4417,9 @@ msgstr "Zaimki"
 msgid "Pronouns and second line"
 msgstr "Zaimki i drugi wiersz"
 
+msgid "Protocol"
+msgstr ""
+
 msgid "Pull the cutout's border in towards you."
 msgstr "Przyciągnij krawędź wycięcia bliżej siebie."
 
@@ -4444,6 +4480,19 @@ msgstr "Parada RGB"
 
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "W tej kopii programu Telescope brakuje RNNoise. Zainstaluj Telescope ponownie, aby go przywrócić."
+
+msgid "RTMP stream"
+msgstr ""
+
+#, python-brace-format
+msgid "RTMP · port {port}"
+msgstr ""
+
+msgid "RTSP address"
+msgstr ""
+
+msgid "RTSP camera"
+msgstr ""
 
 msgid "Radius"
 msgstr "Promień"
@@ -4837,6 +4886,13 @@ msgstr "Uruchamia efekty w pełnej jakości, aż zamkniesz Telescope, nawet gdy 
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "Uruchamia efekty na karcie graficznej, aż zamkniesz Telescope, nawet gdy jest zajęta."
 
+msgid "SRT stream"
+msgstr ""
+
+#, python-brace-format
+msgid "SRT · port {port}"
+msgstr ""
+
 msgid "Same as the system"
 msgstr "Taki sam jak systemowy"
 
@@ -5028,6 +5084,12 @@ msgstr "Wybierz plik APK"
 
 msgid "Select device"
 msgstr "Wybierz urządzenie"
+
+msgid "Send H.264 as the caller, with no passphrase."
+msgstr ""
+
+msgid "Send H.264 from the app to this computer."
+msgstr ""
 
 msgid "Send a test"
 msgstr "Wyślij test"
@@ -5727,6 +5789,9 @@ msgstr "Rozpocznij strumieniowanie, aby zobaczyć statystyki."
 msgid "Start again to continue streaming."
 msgstr "Uruchom ponownie, aby kontynuować strumieniowanie."
 
+msgid "Start an H.264 stream and enter its address."
+msgstr ""
+
 msgid "Start and stop automatically"
 msgstr "Uruchamiaj i zatrzymuj automatycznie"
 
@@ -5759,6 +5824,9 @@ msgid "Start streaming"
 msgstr "Rozpocznij strumieniowanie"
 
 msgid "Start streaming from the app"
+msgstr ""
+
+msgid "Start streaming from the app or camera."
 msgstr ""
 
 msgid "Start streaming to load lenses"
@@ -5980,8 +6048,8 @@ msgstr "Przesyłaj strumieniowo obraz z gier, OBS i innych programów na tym kom
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Przesyłaj strumieniowo z programów na tym komputerze, które udostępniają obraz przez Spout."
 
-msgid "Stream from the LensLink camera on your phone."
-msgstr "Przesyła strumień z kamery LensLink w telefonie."
+msgid "Stream from the LensLink camera on your iPhone."
+msgstr ""
 
 msgid "Stream from the Moblin app on an iPhone."
 msgstr ""
@@ -6550,6 +6618,9 @@ msgstr "AI nic nie zmieniło."
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Karta Kamera zawiera opcje Wyostrzanie i Redukcja szumów z samego telefonu. Użycie obu jednocześnie pogarsza jakość."
+
+msgid "The LensLink camera app over Wi-Fi"
+msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
 msgstr "Komponent Linuksa udostępniający wirtualną kamerę"
@@ -8733,6 +8804,16 @@ msgstr "skrót skróty klawiszowe przypisanie klawiszy klawisze naciśnij i mów
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "akceleracja sprzętowa karta graficzna dekodowanie szybciej procesor laptop hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+
+msgid "iPhone with LensLink"
+msgstr ""
+
+#, python-brace-format
+msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone's IP address"
+msgstr ""
 
 msgid "iPhone? Use Browser camera"
 msgstr ""
@@ -11135,6 +11216,9 @@ msgstr "∞"
 
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "Przesyłaj z dowolnej przeglądarki: bez aplikacji na telefonie, wystarczy otworzyć tam link lub kod"
+
+#~ msgid "Stream from the LensLink camera on your phone."
+#~ msgstr "Przesyła strumień z kamery LensLink w telefonie."
 
 #~ msgid "Streaming from webcams and capture cards plugged into this computer."
 #~ msgstr "Strumieniowanie z kamer internetowych i kart przechwytujących podłączonych do tego komputera."

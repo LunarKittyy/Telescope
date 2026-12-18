@@ -411,6 +411,40 @@ fn grown(w: &window::Window, width: f32, height: f32, scale: f32) -> Option<crat
     crate::offscreen::draw(w.ui.window(), width, height, scale)
 }
 
+/// Puts `text` in the field called `label` as typing would, in a window drawn at `size` first so the field is there; whether
+/// there was one.
+pub fn fill_field(w: &std::rc::Rc<window::Window>, label: &str, text: &str, size: (f32, f32)) -> bool {
+    use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+    settle(w);
+    crate::offscreen::draw(w.ui.window(), size.0, size.1, 1.0);
+    let Some(field) = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() == Some(AccessibleRole::TextInput)) else {
+        return false;
+    };
+    field.set_accessible_value(text);
+    settle(w);
+    true
+}
+
+/// Clicks the middle of the control called `label`, in a window drawn at `size` first so it is there; whether there was one.
+pub fn click(w: &std::rc::Rc<window::Window>, label: &str, size: (f32, f32)) -> bool {
+    use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+    use slint::platform::{PointerEventButton, WindowEvent};
+    settle(w);
+    crate::offscreen::draw(w.ui.window(), size.0, size.1, 1.0);
+    let Some(control) = ElementHandle::find_by_accessible_label(&w.ui, label).find(|e| e.accessible_role() != Some(AccessibleRole::Text)) else {
+        return false;
+    };
+    let (at, middle) = (control.absolute_position(), control.size());
+    let position = slint::LogicalPosition::new(at.x + middle.width / 2.0, at.y + middle.height / 2.0);
+    let button = PointerEventButton::Left;
+    w.ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+    w.ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+    w.ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+    w.ui.window().dispatch_event(WindowEvent::PointerExited);
+    settle(w);
+    true
+}
+
 /// Opens the Card order dialog and moves cards as a drop would: 1 sends the first left card to the top of the right rail, 2 puts every card on the left rail.
 pub fn arrange_card_order(w: &std::rc::Rc<window::Window>, how: u8) {
     use slint::Model;
