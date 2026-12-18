@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/outputs/src/linux_setup.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/wininstall.rs rust/crates/link/src/adb.rs rust/crates/link/src/adb_download.rs rust/crates/link/src/aoa rust/windows; checked: fd5c8ba9c -->
+<!-- covers: rust/crates/outputs/src/linux_setup.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/wininstall.rs rust/crates/link/src/adb.rs rust/crates/link/src/adb_download.rs rust/crates/link/src/aoa rust/windows; checked: c2558d614 -->
 # Manual setup
 
 The first-run checklist covers this for most people. This page is for doing it by hand or fixing an unusual setup.
