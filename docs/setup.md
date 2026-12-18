@@ -21,7 +21,7 @@ Install `v4l2loopback` through your distro's package manager. Telescope can load
 sudo apt install v4l2loopback-dkms
 ```
 
-On **Arch** it's `v4l2loopback-dkms` too. On **Fedora and Nobara** it's `v4l2loopback`, which comes from [RPM Fusion](https://rpmfusion.org/). Nobara has that on already but plain Fedora doesn't:
+On **Arch** it's `v4l2loopback-dkms` too, plus your kernel's headers (`linux-headers`, or `linux-lts-headers` with the LTS kernel). On **Fedora and Nobara** it's `v4l2loopback`, which comes from [RPM Fusion](https://rpmfusion.org/). Nobara has that on already but plain Fedora doesn't:
 
 ```bash
 sudo dnf install https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm
@@ -41,7 +41,7 @@ Setups from before the camera was renamed still call it **Phone Camera** until y
 
 ### Secure Boot
 
-With Secure Boot on, most distros only load modules signed with a key the computer trusts. Ubuntu, Debian and Fedora build `v4l2loopback` on your computer and sign it with a key made there. That key has to be enrolled once. Until then the checklist shows **Blocked by Secure Boot** with the command to run and loading the module fails with `Key was rejected by service`. Nobara ships the module signed already.
+With Secure Boot on, most distros only load modules signed with a key the computer trusts. Ubuntu, Debian and Fedora build `v4l2loopback` on your computer and sign it with a key made there. That key has to be enrolled once. Until then the checklist shows **Blocked by Secure Boot**, with the command to run when it finds the key, and loading the module fails with `Key was rejected by service`. Nobara ships the module signed already.
 
 1. Queue the key. It asks you to make up a password, which you need once after the restart.
 
@@ -50,6 +50,8 @@ With Secure Boot on, most distros only load modules signed with a key the comput
    sudo mokutil --import /var/lib/dkms/mok.pub                     # Debian
    sudo mokutil --import /etc/pki/akmods/certs/public_key.der      # Fedora
    ```
+
+   The key to enrol is the one `modinfo -F signer v4l2loopback` names. On Fedora it's the Debian path if you built the module with DKMS.
 
    Ubuntu usually offers this itself while installing the package. `sudo update-secureboot-policy --enroll-key` shows that question again.
 2. Restart. A blue **Perform MOK management** screen comes up before Linux starts. Pick **Enroll MOK**, **Continue**, **Yes**, type the password and restart.

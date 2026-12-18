@@ -185,7 +185,7 @@ impl Onboarding {
                 "pending" => (tr("Restart to finish"), tr("A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose.")),
                 "unsigned" => (tr("Blocked by Secure Boot"), tr("Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs.")),
                 "not_enrolled" if self.vcam.command.is_empty() => (tr("Blocked by Secure Boot"),
-                    tr("Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol it with mokutil, see Secure Boot in the docs.")),
+                    tr("Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it.")),
                 "not_enrolled" => (tr("Blocked by Secure Boot"),
                     tr("Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen.")),
                 _ => (tr("Not installed"), tr(LINUX_INSTALL_HINT)),
