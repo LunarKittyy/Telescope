@@ -190,6 +190,10 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
     if lenslink.is_some() {
         reserved.push(telescope_streams::lenslink::PLUGIN_NAME.into());
     }
+    let network = dev::network_stream();
+    if network.is_some() {
+        reserved.push(telescope_streams::network::PLUGIN_NAME.into());
+    }
     let admin: Arc<dyn telescope_core::plugin_admin::PluginAdmin> = Arc::new(telescope_plugin_host::admin::Admin::app(reserved.clone()));
     let added = telescope_plugin_host::load::factory(reserved, telescope_core::i18n::language(), problems.clone());
     let needs_admin = admin.clone();
@@ -264,6 +268,9 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
             ];
             if let Some(target) = lenslink {
                 plugins.push(Box::new(telescope_streams::lenslink::LensLinkPlugin::new(target)));
+            }
+            if let Some(stream) = network.clone() {
+                plugins.push(Box::new(telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), stream)));
             }
             // An added plugin whose built-in plugins aren't switched on is left out before any of its code runs
             let gate = telescope_shell::shell::needs_gate(plugins.iter().map(|p| p.info()).collect(), needs_admin.clone());

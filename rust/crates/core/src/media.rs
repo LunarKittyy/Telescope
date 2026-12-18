@@ -3,7 +3,7 @@
 use crate::frame::{Frame, FrameContext, FrameStage, FrameStep};
 use crate::host::{FrameStore, PacketStepFactory};
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -208,6 +208,47 @@ pub trait Scaler: Send {
     }
 }
 
+/// A video stream FFmpeg reads off the network, for the stream sources of other camera apps.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NetworkStream {
+    /// Telescope pulls it from a phone or camera. The URL is `rtsp://` with the host, an optional port and path.
+    Rtsp { url: String },
+    /// Telescope listens on the port for one app to send SRT (MPEG-TS inside), until the feed is closed.
+    SrtListen { port: u16 },
+    /// Telescope listens on the port for one RTMP publish, whatever the application path and stream key, until the feed is closed.
+    RtmpListen { port: u16 },
+}
+
+/// Why a network stream didn't open.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NetworkError {
+    /// The open was stopped from this side.
+    Stopped,
+    /// The stream carries video that isn't H.264; the codec's name.
+    Unsupported(String),
+    /// Anything else (English, for the log and bug reports).
+    Failed(String),
+}
+
+/// What a network stream leaves for the source's card besides an error: a picture too large, even one that grows while it runs.
+#[derive(Clone, Default)]
+pub struct NetworkNotes(Arc<Mutex<Option<(u64, u64)>>>);
+
+impl NetworkNotes {
+    pub fn too_large(&self, width: u64, height: u64) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some((width, height));
+    }
+
+    pub fn clear(&self) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
+    /// The size of the picture that was refused for being too large.
+    pub fn refused_size(&self) -> Option<(u64, u64)> {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
 /// What the media crate offers the rest of the app.
 pub trait Media: Send + Sync {
     fn decoder(&self, codec: Codec, options: &DecodeOptions) -> Result<Box<dyn Decoder>, String>;
@@ -247,6 +288,11 @@ pub trait Media: Send + Sync {
     fn decode_picture(&self, bytes: &[u8]) -> Result<Frame, String> {
         let _ = bytes;
         Err("pictures can't be read in this build".into())
+    }
+    /// The H.264 of a network stream as Annex B access units, with its audio left out. A listening stream waits for its sender until `open` stops it.
+    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+        let _ = (stream, open, notes);
+        Err(NetworkError::Failed("network streams aren't in this build".into()))
     }
 }
 

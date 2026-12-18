@@ -724,6 +724,9 @@ msgstr "Kan inte öppna den här bilden"
 msgid "Can't open {name}"
 msgstr "Kan inte öppna {name}"
 
+msgid "Can't reach the camera. Check that the app is still streaming."
+msgstr ""
+
 msgid "Can't reach the phone"
 msgstr "Kan inte nå telefonen"
 
@@ -837,6 +840,9 @@ msgstr "Sök nu"
 
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr "Sök en gång om dagen efter nya versioner av tillagda tillägg som publicerar utgåvor på GitHub och visa dem här. Inget laddas ner."
+
+msgid "Check that the app or camera is still streaming and on the same network"
+msgstr ""
 
 msgid "Check that the device is still on."
 msgstr "Kontrollera att enheten fortfarande är på."
@@ -1054,6 +1060,9 @@ msgstr "Ansluten"
 msgid "Connecting"
 msgstr "Ansluter"
 
+msgid "Connecting to the camera"
+msgstr ""
+
 #, python-brace-format
 msgid "Connecting to {url}..."
 msgstr "Ansluter till {url}..."
@@ -1262,6 +1271,9 @@ msgstr "Kunde inte ställa in Telescope att öppnas vid inloggning: {error}"
 
 msgid "Couldn't set up the virtual camera"
 msgstr "Kunde inte ställa in den virtuella kameran"
+
+msgid "Couldn't start reading the app's stream. Check its settings."
+msgstr ""
 
 msgid "Couldn't start streaming"
 msgstr "Kunde inte starta strömning"
@@ -3273,6 +3285,12 @@ msgstr "Nörd"
 
 msgid "Network presence unavailable"
 msgstr "Nätverksnärvaro är inte tillgänglig"
+
+msgid "Network stream"
+msgstr ""
+
+msgid "Network stream is removed from the device picker."
+msgstr ""
 
 msgid "Never fix lens distortion."
 msgstr "Korrigera aldrig objektivförvrängning."
@@ -5493,6 +5511,9 @@ msgstr "Starta eller stoppa"
 msgid "Start streaming"
 msgstr "Starta strömning"
 
+msgid "Start streaming from the app"
+msgstr ""
+
 msgid "Start streaming to load lenses"
 msgstr "Starta strömning för att ladda objektiv"
 
@@ -5917,6 +5938,9 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Flik"
 
+msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+msgstr ""
+
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Ta en serie foton när något rör sig i zonerna du ritar, för djurliv och allt som dyker upp när ingen tittar."
 
@@ -6154,6 +6178,10 @@ msgstr ""
 "\n"
 "Vill du öppna loggen?"
 
+#, python-brace-format
+msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+msgstr ""
+
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope avvisade begäran eftersom den inte kom från den här användarens Telescope-kommando."
 
@@ -6298,6 +6326,10 @@ msgstr "Adressen till den här datorn som länken använder."
 
 msgid "The app"
 msgstr "Programmet"
+
+#, python-brace-format
+msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Batterinivån som räknas som låg, även under laddning om nivån fortsätter att sjunka."
@@ -7651,6 +7683,14 @@ msgstr "Väntar på en telefon som kan ta foton"
 
 msgid "Waiting for camera"
 msgstr "Väntar på kamera"
+
+#, python-brace-format
+msgid "Waiting for the app to send RTMP to port {port}"
+msgstr ""
+
+#, python-brace-format
+msgid "Waiting for the app to send SRT to port {port}"
+msgstr ""
 
 msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 msgstr "Väntar på webbläsaren. Skanna koden på kortet Webbläsarkamera och tryck på Start."

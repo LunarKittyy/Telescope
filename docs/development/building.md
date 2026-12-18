@@ -70,6 +70,11 @@ Run both from the repository root.
 - Without `--keep` the profile is fresh on every run and you pair again each time. With it the profile remains (in `telescope-dev-profile-<user>` under your temp dir) until `telescope-rs dev --reset`
 - `--plugin FOLDER` loads a plugin you're writing straight from its folder and restarts the dev desktop on every save. See [Writing a plugin](writing-plugins.md#checking-your-plugin)
 - `--lenslink IP` adds the LensLink Camera source (an iPhone app that streams over Wi-Fi) to the device picker, pointed at that phone. `--lenslink` alone (or `--lenslink auto`) connects to the first phone that announces itself on the network. It is a prototype and shows nowhere else yet
+- `--rtsp URL`, `--srt-listen PORT` or `--rtmp-listen PORT` (one at a time) adds a Network stream source to the device picker, for the H.264 of another app or an IP camera. Another prototype, with no settings of its own yet:
+  - `--rtsp rtsp://192.168.1.20:8554/stream` pulls from a phone or camera over TCP. A user name and password go in the address (`rtsp://user:password@host/path`) and never show in the log
+  - `--srt-listen 9000` listens for an app sending SRT (MPEG-TS) to that UDP port. The app has to be the caller and can't use a passphrase
+  - `--rtmp-listen 1935` listens for one app publishing RTMP to that TCP port, with any application path and stream key (`rtmp://this-computer:1935/live/key`)
+  - A listening port opens only while that source is streaming and closes when it stops. Reading audio, H.265 and RTSPS isn't there yet. Windows asks to allow the firewall the first time
 
 `rust/tools/measure.py` times the first painted window and the CPU, memory and delivered frame rate of a streaming desktop. `rust/tools/stress/` runs it beside game-like loads. `rust/tools/fake_phone.py` is a stand-in phone that serves a recorded clip, takes photos (JPEG only, the same small picture each time), and emulates grouped controls, Camera2 lock capabilities, device orientation and `/v1/changes` long polling so you can exercise phone controls and Photos without hardware. `python3 -m unittest discover -s rust/tools -p 'test_fake_*.py'` checks it, and `rust/app/tests/fake_phone_photos.rs` runs a photo from it through the desktop's own client into Stargazer's stack.
 
