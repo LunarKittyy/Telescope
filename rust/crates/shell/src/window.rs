@@ -58,7 +58,7 @@ pub struct WindowOptions {
     pub minimized: bool,
     /// Runs once the window is up, for the app to start counting towards confirming an update.
     pub on_shown: Option<ShownHook>,
-    /// Runs when the window is closing for good, before the shutdown work, which can take seconds.
+    /// Runs when a quit is queued, before the event loop ends and the shutdown work, which can take seconds.
     pub on_closing: Option<fn()>,
 }
 
@@ -2366,8 +2366,11 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
         });
     }
     if let Some(secs) = opts.quit_after {
-        slint::Timer::single_shot(Duration::from_secs(secs), || {
-            let _ = slint::quit_event_loop();
+        let weak = Rc::downgrade(&window);
+        slint::Timer::single_shot(Duration::from_secs(secs), move || {
+            if let Some(w) = weak.upgrade() {
+                w.end_event_loop();
+            }
         });
     }
     if let Some(out) = opts.snapshot.clone() {
@@ -2376,8 +2379,8 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
         slint::Timer::single_shot(Duration::from_millis(if opts.autostart { 8000 } else { 1500 }), move || {
             if let Some(w) = weak.upgrade() {
                 crate::snapshot::save(w.ui.window(), &out);
+                w.end_event_loop();
             }
-            let _ = slint::quit_event_loop();
         });
     }
     if opts.minimized {
@@ -2422,9 +2425,6 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     })?;
     // A normal end is no crash, also when the window never drew (it stayed in the tray)
     telescope_core::gpu_marker::clear();
-    if let Some(closing) = opts.on_closing {
-        closing();
-    }
     drop(tray_timer);
     let _ = window.ui.hide();
     window.shut_down();
