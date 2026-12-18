@@ -185,7 +185,11 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
     let link = Arc::new(telescope_link::LinkService::new().with_desktop_version(&desktop_version));
     let problems = telescope_core::services::PluginProblems::default();
     // Added plugins can't take a built-in's name (a test checks this list is every built-in plugin)
-    let reserved: Vec<String> = telescope_shell::plugins::ORDER.iter().map(|n| n.to_string()).collect();
+    let lenslink = dev::lenslink_address();
+    let mut reserved: Vec<String> = telescope_shell::plugins::ORDER.iter().map(|n| n.to_string()).collect();
+    if lenslink.is_some() {
+        reserved.push(telescope_streams::lenslink::PLUGIN_NAME.into());
+    }
     let admin: Arc<dyn telescope_core::plugin_admin::PluginAdmin> = Arc::new(telescope_plugin_host::admin::Admin::app(reserved.clone()));
     let added = telescope_plugin_host::load::factory(reserved, telescope_core::i18n::language(), problems.clone());
     let needs_admin = admin.clone();
@@ -258,6 +262,9 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                 Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(setup_media.clone())),
                 Box::new(telescope_system::mcp::McpPlugin::new(telescope_system::mcp::McpHandle::global())),
             ];
+            if let Some(address) = lenslink {
+                plugins.push(Box::new(telescope_streams::lenslink::LensLinkPlugin::new(address)));
+            }
             // An added plugin whose built-in plugins aren't switched on is left out before any of its code runs
             let gate = telescope_shell::shell::needs_gate(plugins.iter().map(|p| p.info()).collect(), needs_admin.clone());
             plugins.extend(added(&gate));

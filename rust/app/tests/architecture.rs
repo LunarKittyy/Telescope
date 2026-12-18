@@ -16,6 +16,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("plugin-host", &["telescope-core", "telescope-ui-kit"]),
     ("effects", &["telescope-core", "telescope-ui-kit"]),
     ("setup", &["telescope-core", "telescope-ui-kit"]),
+    ("streams", &["telescope-core"]),
     ("vision", &["telescope-core"]),
     ("shell", &["telescope-core", "telescope-ui-kit"]),
 ];
@@ -54,6 +55,19 @@ fn crates_only_meet_through_core() {
             assert!(allowed.contains(&dep.as_str()) || (dev && tests_also.contains(&dep.as_str())), "crates/{name} depends on {dep}; go through a trait in core instead");
         }
     }
+}
+
+#[test]
+fn every_crate_is_in_the_architecture_table() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let doc = std::fs::read_to_string(root.join("ARCHITECTURE.md")).unwrap();
+    let mut missing: Vec<String> = std::fs::read_dir(root.join("crates")).unwrap().flatten()
+        .filter(|e| e.path().join("Cargo.toml").exists())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| !doc.contains(&format!("| `{name}` |")))
+        .collect();
+    missing.sort();
+    assert!(missing.is_empty(), "ARCHITECTURE.md's table of crates has no row for {missing:?}");
 }
 
 // ── Who may use whom inside a crate ───────────────────────────────────────────────────

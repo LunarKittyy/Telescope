@@ -2707,6 +2707,12 @@ msgstr "Lens hatları"
 msgid "Lens switch"
 msgstr "Lens geçişi"
 
+msgid "LensLink Camera"
+msgstr ""
+
+msgid "LensLink Camera is removed from the device picker."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Daha az aralık daha hassas adımlar sağlar. Daha fazla aralık sessiz bir telefona yardımcı olur."
 
@@ -5499,6 +5505,9 @@ msgstr "Fotoğraf çekmek için yayını başlat."
 msgid "Start streaming to use low light"
 msgstr "Düşük ışığı kullanmak için yayını başlat"
 
+msgid "Start the camera in LensLink"
+msgstr ""
+
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "Otomatik'in bakabileceği bir görüntü olması için önce yayını başlat."
 
@@ -5698,6 +5707,9 @@ msgstr "Görüntülerini Spout üzerinden paylaşan bu bilgisayardaki oyunlardan
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Görüntülerini Spout üzerinden paylaşan bu bilgisayardaki programlardan yayın yap."
+
+msgid "Stream from the LensLink camera on your phone."
+msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Bu bilgisayara takılı web kameralarından ve yakalama kartlarından yayın yap."
@@ -6587,6 +6599,9 @@ msgstr ""
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "Telefon elle seçtiğin noktaya göre ölçüm yapıyor."
+
+msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
+msgstr ""
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -7636,6 +7651,9 @@ msgstr "Tarayıcı bekleniyor. Tarayıcı kamerası kartındaki kodu tara ve Ba�
 
 msgid "Waiting for the first frame…"
 msgstr "İlk kare bekleniyor…"
+
+msgid "Waiting for the first picture from the phone"
+msgstr ""
 
 msgid "Waiting for the graphics card"
 msgstr "Ekran kartı bekleniyor"

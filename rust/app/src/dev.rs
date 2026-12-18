@@ -1,4 +1,4 @@
-//! `telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...]`: this checkout as a dev desktop next to the real one.
+//! `telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...] [--lenslink IP]`: this checkout as a dev desktop next to the real one.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -7,6 +7,33 @@ use telescope_core::dev_profile::{PLUGINS_ENV, RESTART_EXIT, RESTART_STREAMING, 
 
 /// What the launcher sets for the app, over the environment it was started with. A missing RESUME is taken out of it.
 pub type Env = BTreeMap<String, String>;
+
+const LENSLINK_ENV: &str = "TELESCOPE_DEV_LENSLINK";
+
+pub fn lenslink_address() -> Option<std::net::SocketAddr> {
+    if !telescope_core::dev_profile::supervised() {
+        return None;
+    }
+    let ip = std::env::var(LENSLINK_ENV).ok()?.parse::<std::net::IpAddr>().ok()?;
+    Some(std::net::SocketAddr::new(ip, telescope_streams::lenslink::PORT))
+}
+
+fn take_lenslink(argv: Vec<String>) -> Result<(Option<std::net::IpAddr>, Vec<String>), String> {
+    let mut address = None;
+    let mut rest = Vec::new();
+    let mut words = argv.into_iter();
+    while let Some(word) = words.next() {
+        if word == "--lenslink" {
+            if address.is_some() {
+                return Err("--lenslink can only be given once".into());
+            }
+            address = Some(words.next().and_then(|value| value.parse().ok()).ok_or("--lenslink needs a numeric IP address")?);
+        } else {
+            rest.push(word);
+        }
+    }
+    Ok((address, rest))
+}
 
 /// Where the launcher keeps its folders, and for whom.
 pub struct Launch {
@@ -61,6 +88,7 @@ pub fn main(launch: &Launch, argv: &[String], run_app: &mut dyn FnMut(&[String],
     let (keep, reset) = (argv.iter().any(|a| a == "--keep"), argv.iter().any(|a| a == "--reset"));
     let others: Vec<String> = argv.iter().filter(|a| *a != "--keep" && *a != "--reset").cloned().collect();
     let (plugins, rest) = take_plugins(&others)?;
+    let (lenslink, rest) = take_lenslink(rest)?;
     if reset {
         match std::fs::remove_dir_all(launch.kept_folder()) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(format!("Couldn't remove {}: {e}", launch.kept_folder().display())),
@@ -84,6 +112,9 @@ pub fn main(launch: &Launch, argv: &[String], run_app: &mut dyn FnMut(&[String],
         (SUPERVISED_ENV.to_string(), "1".to_string()),
         (PLUGINS_ENV.to_string(), joined),
     ]);
+    if let Some(ip) = lenslink {
+        env.insert(LENSLINK_ENV.into(), ip.to_string());
+    }
     for plugin in &plugins {
         println!("Plugin: {} (Telescope restarts when you save one of its files)", plugin.display());
     }
@@ -198,7 +229,7 @@ extern "C" fn on_signal(_: libc::c_int) {
 fn run_app(args: &[String], env: &Env) -> i32 {
     let Ok(exe) = telescope_core::system::current_exe() else { return 1 };
     let mut command = std::process::Command::new(exe);
-    command.args(args).env_remove(RESUME_ENV).envs(env);
+    command.args(args).env_remove(RESUME_ENV).env_remove(LENSLINK_ENV).envs(env);
     let Ok(child) = command.spawn() else { return 1 };
     let mut child = Process(child);
     let stopped = || STOPPED.load(std::sync::atomic::Ordering::SeqCst);
@@ -280,6 +311,33 @@ mod tests {
         ]);
         let e = main(&launch, &words(&["--plugin", launch.temp.to_str().unwrap()]), &mut run).unwrap_err();
         assert!(e.contains("plugin.json"), "{e}");
+    }
+
+    #[test]
+    fn lenslink_ip_is_passed_to_the_dev_app_on_each_launch() {
+        let launch = Launch { temp: scratch_dir("launcher-lenslink"), user: "test".into() };
+        let mut runs = 0;
+        let mut run = |args: &[String], env: &Env| {
+            assert_eq!(env[LENSLINK_ENV], "::1");
+            runs += 1;
+            if runs == 1 {
+                assert_eq!(args, words(&["--minimized"]));
+                RESTART_EXIT
+            } else {
+                assert_eq!(args, words(&["--restarted"]));
+                0
+            }
+        };
+        assert_eq!(main(&launch, &words(&["--lenslink", "::1", "--minimized"]), &mut run), Ok(0));
+        assert_eq!(runs, 2);
+        let mut absent = |_: &[String], env: &Env| {
+            assert!(!env.contains_key(LENSLINK_ENV));
+            0
+        };
+        assert_eq!(main(&launch, &[], &mut absent), Ok(0));
+        for args in [words(&["--lenslink"]), words(&["--lenslink", "localhost"])] {
+            assert_eq!(main(&launch, &args, &mut absent).unwrap_err(), "--lenslink needs a numeric IP address");
+        }
     }
 
     #[test]

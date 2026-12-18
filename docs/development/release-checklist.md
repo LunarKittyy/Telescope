@@ -197,6 +197,12 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] Android in Chrome and a second computer's browser behave the same. Resolution and Frame rate on the card change what arrives. New link drops the browser and the old code stops working. Opening the link in a second tab replaces the first.
 - [ ] On Windows the firewall prompt (or a rule) lets port 7481 through and picking a phone again stops the server.
 
+### LensLink Camera
+
+<!-- due: rust/crates/streams/** -->
+
+- [ ] Start the desktop with `dev --keep --lenslink <phone ip>` and the LensLink app on an iPhone. The picker lists LensLink Camera and the picture arrives. With the app set to HEVC, HDR or Log the card asks for H.264 in standard colour. While the app is waiting for the camera the card shows "Start the camera in LensLink". Stop works at any point.
+
 ### Webcams
 
 <!-- due: rust/crates/outputs/src/webcam*.rs rust/crates/outputs/src/scan_pace.rs rust/crates/outputs/src/webcam/** rust/crates/outputs/src/webcam_capture/** rust/crates/outputs/src/webcams/** rust/crates/outputs/ui/webcam.slint -->
