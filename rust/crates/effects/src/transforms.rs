@@ -162,6 +162,8 @@ pub struct TransformsPlugin {
     person_pan: Option<(f64, f64, [i32; 2])>,
     /// Saved Auto zoom waiting for the phone's lens range.
     deferred_family_zoom: Option<f64>,
+    /// A preset's zoom that didn't fit the lens the view was on, for when the view moves to the preset's lens.
+    preset_zoom: Option<f64>,
     /// The tooltip's first line: where the zoom happens (from the last split).
     zoom_where: String,
     /// The lens a multi-lens camera streams from right now, as the lens picker names it.
@@ -220,6 +222,7 @@ impl TransformsPlugin {
             person_zoom: None,
             zoom_before_scale: None,
             deferred_family_zoom: None,
+            preset_zoom: None,
             person_pan: None,
             zoom_where: String::new(),
             live_lens: String::new(),
@@ -340,6 +343,9 @@ impl TransformsPlugin {
             let mut change = self.manual_view();
             if !self.status.streaming {
                 change.family_zoom = self.deferred_family_zoom.map(|zoom| zoom as f32);
+            } else if self.person_zoom.is_some_and(|(_, family)| !family) {
+                // a preset zoom of one lens's picture doesn't pick a lens on the Auto scale
+                change.family_zoom = None;
             }
             host.set_view(change);
             self.show_all(host);
@@ -603,6 +609,7 @@ impl TransformsPlugin {
             self.person_zoom = None;
             self.zoom_before_scale = None;
             self.deferred_family_zoom = None;
+            self.preset_zoom = None;
         }
         if pan {
             self.person_pan = None;
@@ -632,6 +639,7 @@ impl TransformsPlugin {
         self.person_zoom = None;
         self.zoom_before_scale = None;
         self.deferred_family_zoom = None;
+        self.preset_zoom = None;
         self.person_pan = None;
         self.flip_h = false;
         self.flip_v = false;
@@ -740,8 +748,11 @@ impl TransformsPlugin {
         if scale_changed || restore.is_some() {
             let old_base = old.zoom_base.max(0.1);
             let new_base = status.zoom_base.max(0.1);
+            let preset = if !status.zoom_auto && (new_base - old_base).abs() > 1e-4 { self.preset_zoom.take() } else { None };
             let rescaled = if let Some(zoom) = restore {
                 (zoom * 100.0).round() as i32
+            } else if let Some(zoom) = preset {
+                (zoom * new_base * 100.0).round() as i32
             } else if !status.zoom_auto && (new_base - old_base).abs() > 1e-4 {
                 ((self.zoom / old_base) * new_base * 100.0).round() as i32
             } else {
@@ -749,6 +760,11 @@ impl TransformsPlugin {
             };
             self.zoom_steps = rescaled.clamp(self.zoom_min_steps(), self.zoom_max_steps_effective());
             self.zoom = self.zoom_steps as f64 / 100.0;
+            if preset.is_some() {
+                // the view was given what fitted the lens before
+                self.person_zoom = Some((self.local_zoom(), false));
+                host.set_view(self.manual_view());
+            }
             if restore.is_some() {
                 self.person_zoom = None;
                 if let Some((x, y, steps)) = self.person_pan.take() {
@@ -778,8 +794,19 @@ impl TransformsPlugin {
         self.show_zoom_where(host);
     }
 
+    /// A lens picked by hand starts unzoomed, so that's what gets saved; the window's view says where the card goes (view_adopted).
+    fn lens_picked(&mut self, host: &mut dyn Host) {
+        self.person_zoom = Some((1.0, false));
+        self.person_pan = Some((0.0, 0.0, [0, 0]));
+        self.zoom_before_scale = None;
+        self.deferred_family_zoom = None;
+        self.preset_zoom = None;
+        host.schedule_save();
+    }
+
     /// The phone was zoomed on the phone: the card shows where the framing is now, and what gets saved stays what the person set.
     fn view_adopted(&mut self, host: &mut dyn Host, zoom: f64, pan_x: f64, pan_y: f64) {
+        self.preset_zoom = None;
         let saved_zoom = self.zoom_before_scale.take().unwrap_or_else(|| self.config_zoom());
         self.person_zoom.get_or_insert(saved_zoom);
         self.person_pan.get_or_insert((self.pan_x, self.pan_y, self.pan_steps));
@@ -867,6 +894,7 @@ impl Plugin for TransformsPlugin {
             Event::FrameSizeChanged { .. } | Event::CameraOpened { .. } => self.follow_map_aspect(host),
             Event::ViewAdopted { zoom, pan_x, pan_y } => self.view_adopted(host, f64::from(*zoom), f64::from(*pan_x), f64::from(*pan_y)),
             Event::ViewTaken { owner } => self.view_taken(host, owner),
+            Event::CameraSwitched { camera } if camera.get(telescope_core::lens::PICKED) == Some(&Value::Bool(true)) => self.lens_picked(host),
             Event::TimerFired { owner, token } if owner == NAME && token == T_SETTLE => {
                 self.show_zoom_where(host);
             }
@@ -1193,12 +1221,19 @@ impl Plugin for TransformsPlugin {
         self.pending_view = true;
         self.person_zoom = None;
         self.zoom_before_scale = None;
+        self.preset_zoom = None;
         self.person_pan = None;
         Ok(())
     }
 
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
         self.set_config(cfg)?;
+        // The preset may switch lens too: its own zoom stays what's saved while the view moves over
+        let family = cfg.get("zoom_auto").and_then(Value::as_bool).unwrap_or(false);
+        self.person_zoom = Some(if family { self.config_zoom() } else { (self.local_zoom(), false) });
+        let wanted = number_of(cfg.get("zoom"), 1.0, 1.0, 30.0);
+        // Max zoom cut it on the lens the view is on, which the preset's lens may have room for
+        self.preset_zoom = (!family && wanted - self.local_zoom() > 0.01).then_some(wanted);
         self.catch_up(host);
         Ok(())
     }
