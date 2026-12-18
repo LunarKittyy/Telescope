@@ -1,20 +1,10 @@
 # Next release
 
-The next release follows 5.2.1. Ticked here means merged and not released yet. Everything ticked is in the nightly builds.
+The next release follows 5.3.0. Ticked here means merged and not released yet. Everything ticked is in the nightly builds.
 
-- [x] [Camera controls on the phone](#camera-controls-on-the-phone)
-- [x] [A Linux install command](#a-linux-install-command)
 - [ ] [Stills as raw YUV](#stills-as-raw-yuv)
 - [ ] [Doing the picture work on the GPU](#doing-the-picture-work-on-the-gpu)
 - [ ] [Cameras from other apps](#cameras-from-other-apps)
-
-## Camera controls on the phone
-
-Preview on the phone has real camera controls: EV, ISO, shutter, white balance and focus as dials, a zoom pill with the lens stops, tap to focus and a hold-to-flip button. A change on the phone shows on the computer's Camera card and zoom within a moment, and a change on the computer moves the phone's controls to match. Both apps use one zoom scale. Auto-rotate in Transforms turns the picture upright from how the phone is held, and Hold keeps auto's last value on a lens that can't be set by hand. The computer needs this release too, or the phone greys the controls out. See [Camera controls on the phone](../features/phone-controls.md).
-
-## A Linux install command
-
-The README has a one-line command (`tools/install.sh`) that asks whether to install or uninstall. Install downloads the AppImage into `~/Applications` and starts it, or asks you to quit and reopen Telescope if it's already running. Uninstall removes the AppImage and any menu entry and autostart entry that point at it, and leaves another copy's shortcuts alone.
 
 ## Stills as raw YUV
 
