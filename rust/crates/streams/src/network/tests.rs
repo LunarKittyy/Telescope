@@ -29,14 +29,14 @@ impl VideoFeed for EmptyFeed {
 }
 
 /// Answers each open with the next scripted result and counts them.
-struct Scripted {
+pub(super) struct Scripted {
     answers: Mutex<Vec<Result<(), NetworkError>>>,
     opens: AtomicUsize,
     last: Mutex<Option<NetworkStream>>,
 }
 
 impl Scripted {
-    fn new(answers: Vec<Result<(), NetworkError>>) -> Arc<Self> {
+    pub(super) fn new(answers: Vec<Result<(), NetworkError>>) -> Arc<Self> {
         Arc::new(Self { answers: Mutex::new(answers), opens: AtomicUsize::new(0), last: Mutex::new(None) })
     }
 }

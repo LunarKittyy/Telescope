@@ -228,6 +228,9 @@ msgstr ""
 msgid "Address"
 msgstr "アドレス"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "すべてのフレームを加算します。衛星やノイズのように一度しか写らないものは除外します。淡い対象向けです。"
 
@@ -317,6 +320,9 @@ msgstr "アプリがカメラを使用中"
 
 msgid "An app is using the camera or the mic is live"
 msgstr "アプリがカメラを使用中、またはマイクがオン"
+
+msgid "An app or camera over RTSP, SRT or RTMP"
+msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "名前の下に表示する役職などの小さなテキスト（任意）です。"
@@ -1190,6 +1196,9 @@ msgstr "詳細は「診断情報をコピー」で確認できます。"
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "ペアリング トークン、アドレス、ファイル パスを含めずに、バグ報告用の情報をコピーします。"
 
+msgid "Copy the address to paste it into the app."
+msgstr ""
+
 msgid "Copy the command to paste in a terminal."
 msgstr "ターミナルに貼り付けるコマンドをコピーします。"
 
@@ -1806,8 +1815,17 @@ msgstr "緊急"
 msgid "Encoder frame rate"
 msgstr "エンコーダーのフレームレート"
 
+msgid "Encrypted RTSP (rtsps://) isn't supported. Use an address that starts with rtsp://."
+msgstr ""
+
+msgid "Enter a port number from 1024 to 65535."
+msgstr ""
+
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "まずhttp://またはhttps://で始まるアドレスを入力してください。"
+
+msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
+msgstr ""
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr ""
@@ -3402,7 +3420,7 @@ msgstr "ネットワークの検出を利用できません"
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the source picker."
+msgid "Network streams are removed from Add a source and the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -4273,6 +4291,9 @@ msgstr "別ウィンドウで表示"
 msgid "Pop out the preview"
 msgstr "プレビューを別ウィンドウで表示"
 
+msgid "Port to listen on"
+msgstr ""
+
 msgid "Position"
 msgstr "位置"
 
@@ -4358,6 +4379,9 @@ msgstr "代名詞"
 msgid "Pronouns and second line"
 msgstr "代名詞と2行目"
 
+msgid "Protocol"
+msgstr ""
+
 msgid "Pull the cutout's border in towards you."
 msgstr "切り抜きの境界線を内側に寄せます。"
 
@@ -4421,6 +4445,19 @@ msgstr "RGBパレード"
 
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "このTelescopeにはRNNoiseがありません。元に戻すにはTelescopeを再インストールしてください。"
+
+msgid "RTMP stream"
+msgstr ""
+
+#, python-brace-format
+msgid "RTMP · port {port}"
+msgstr ""
+
+msgid "RTSP address"
+msgstr ""
+
+msgid "RTSP camera"
+msgstr ""
 
 msgid "Radius"
 msgstr "半径"
@@ -4809,6 +4846,13 @@ msgstr "フレームが遅れていても、Telescopeを閉じるまで効果を
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "混雑していても、Telescopeを閉じるまでグラフィックス カードで効果を動かします。"
 
+msgid "SRT stream"
+msgstr ""
+
+#, python-brace-format
+msgid "SRT · port {port}"
+msgstr ""
+
 msgid "Same as the system"
 msgstr "システムと同じ"
 
@@ -4981,6 +5025,12 @@ msgstr "APKを選択"
 
 msgid "Select device"
 msgstr "デバイスを選択"
+
+msgid "Send H.264 as the caller, with no passphrase."
+msgstr ""
+
+msgid "Send H.264 from the app to this computer."
+msgstr ""
 
 msgid "Send a test"
 msgstr "テスト送信"
@@ -5676,6 +5726,9 @@ msgstr "ストリームを開始すると数値が表示されます。"
 msgid "Start again to continue streaming."
 msgstr "ストリーミングを続けるには、もう一度開始してください。"
 
+msgid "Start an H.264 stream and enter its address."
+msgstr ""
+
 msgid "Start and stop automatically"
 msgstr "自動的に開始および停止"
 
@@ -5708,6 +5761,9 @@ msgid "Start streaming"
 msgstr "ストリーミング開始"
 
 msgid "Start streaming from the app"
+msgstr ""
+
+msgid "Start streaming from the app or camera."
 msgstr ""
 
 msgid "Start streaming to load lenses"

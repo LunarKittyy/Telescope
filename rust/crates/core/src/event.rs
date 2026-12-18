@@ -65,6 +65,27 @@ pub struct SourceKindOffer {
     /// Its sources now, each with the dim line under its name in Sources.
     #[serde(default)]
     pub sources: Vec<KindSource>,
+    /// Ways to reach a source, picked on the step (RTSP, SRT, RTMP). Each brings its own how_to, field_label and placeholder in place
+    /// of the ones above.
+    #[serde(default)]
+    pub choices: Vec<KindChoice>,
+}
+
+/// One choice on a SourceKindOffer's step.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct KindChoice {
+    pub id: String,
+    pub title: String,
+    pub how_to: String,
+    pub field_label: String,
+    #[serde(default)]
+    pub placeholder: String,
+    /// What the field starts with, like a default port.
+    #[serde(default)]
+    pub value: String,
+    /// Where the app or camera sends to, shown under the field with a copy button, with {entered} for what's in the field; "" for none.
+    #[serde(default)]
+    pub send_to: String,
 }
 
 /// One source of a SourceKindOffer.
@@ -241,8 +262,11 @@ events! {
     "source_kind_offered" => SourceKindOffered { offer: SourceKindOffer },
     /// The kind is gone (its plugin was switched off).
     "source_kind_removed" => SourceKindRemoved { kind: String },
-    /// An address was entered on a kind's step: its plugin answers with SourceAdded or SourceRefused.
-    "source_address_entered" => SourceAddressEntered { kind: String, address: String },
+    /// A kind's step was opened in Add a source: its plugin may offer it again with what changed since (this computer's addresses).
+    "source_kind_step_opened" => SourceKindStepOpened { kind: String },
+    /// An address was entered on a kind's step, with the id of the choice picked ("" without choices): its plugin answers with SourceAdded
+    /// or SourceRefused.
+    "source_address_entered" => SourceAddressEntered { kind: String, address: String, choice: String },
     /// A plugin added the source asked for (from an address, or FoundSourceAdded) and it's offered already: it gets picked.
     "source_added" => SourceAdded { source_id: String },
     /// The address wasn't taken: why, in the person's language.

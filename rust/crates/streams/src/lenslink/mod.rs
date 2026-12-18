@@ -166,6 +166,7 @@ impl LensLinkPlugin {
             field_label: tr("iPhone's IP address"),
             placeholder: "192.168.1.20".into(),
             sources,
+            choices: Vec::new(),
         }
     }
 
@@ -313,7 +314,7 @@ impl Plugin for LensLinkPlugin {
                     self.announce(host);
                 }
             }
-            Event::SourceAddressEntered { kind, address } if kind == KIND => self.add_typed(host, address),
+            Event::SourceAddressEntered { kind, address, .. } if kind == KIND => self.add_typed(host, address),
             Event::FoundSourceAdded { source_id } => self.add_found(host, source_id),
             Event::ForgetSourceRequested { source_id } => self.forget(host, source_id),
             _ => {}

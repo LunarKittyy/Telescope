@@ -228,6 +228,9 @@ msgstr ""
 msgid "Address"
 msgstr "Adres"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "Her kareyi ekler, sadece bir kez görünen şeyleri (uydular ve parazit gibi) dışarıda bırakır. Soluk nesneler için."
 
@@ -317,6 +320,9 @@ msgstr "Bir uygulama kamerayı kullanıyor"
 
 msgid "An app is using the camera or the mic is live"
 msgstr "Bir uygulama kamerayı kullanıyor veya mikrofon yayında"
+
+msgid "An app or camera over RTSP, SRT or RTMP"
+msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "Adının altında, unvanın gibi isteğe bağlı daha küçük bir satır."
@@ -1191,6 +1197,9 @@ msgstr "Ayrıntılar Tanılama bilgilerini kopyala seçeneğinde."
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Eşleştirme belirteçleri, adresler veya dosya yolları olmadan bir hata raporu için bilgileri kopyala."
 
+msgid "Copy the address to paste it into the app."
+msgstr ""
+
 msgid "Copy the command to paste in a terminal."
 msgstr "Bir uçbirime yapıştırmak için komutu kopyala."
 
@@ -1809,8 +1818,17 @@ msgstr "Acil"
 msgid "Encoder frame rate"
 msgstr "Kodlayıcı kare hızı"
 
+msgid "Encrypted RTSP (rtsps://) isn't supported. Use an address that starts with rtsp://."
+msgstr ""
+
+msgid "Enter a port number from 1024 to 65535."
+msgstr ""
+
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Önce http:// veya https:// ile başlayan bir adres gir."
+
+msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
+msgstr ""
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr ""
@@ -3411,7 +3429,7 @@ msgstr "Ağ varlığı kullanılamıyor"
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the source picker."
+msgid "Network streams are removed from Add a source and the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -4282,6 +4300,9 @@ msgstr "Ayrı pencere"
 msgid "Pop out the preview"
 msgstr "Önizlemeyi ayrı pencerede aç"
 
+msgid "Port to listen on"
+msgstr ""
+
 msgid "Position"
 msgstr "Konum"
 
@@ -4367,6 +4388,9 @@ msgstr "Zamirler"
 msgid "Pronouns and second line"
 msgstr "Zamirler ve ikinci satır"
 
+msgid "Protocol"
+msgstr ""
+
 msgid "Pull the cutout's border in towards you."
 msgstr "Kırpma kenarlığını kendine doğru çek."
 
@@ -4430,6 +4454,19 @@ msgstr "RGB parade"
 
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "Telescope'un bu kopyasında RNNoise eksik. Geri getirmek için Telescope'u yeniden yükle."
+
+msgid "RTMP stream"
+msgstr ""
+
+#, python-brace-format
+msgid "RTMP · port {port}"
+msgstr ""
+
+msgid "RTSP address"
+msgstr ""
+
+msgid "RTSP camera"
+msgstr ""
 
 msgid "Radius"
 msgstr "Yarıçap"
@@ -4819,6 +4856,13 @@ msgstr "Kareler gecikirken bile Telescope'u kapatana kadar efektleri tam kalited
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "Meşgul olsa bile Telescope'u kapatana kadar efektleri grafik kartında çalıştırır."
 
+msgid "SRT stream"
+msgstr ""
+
+#, python-brace-format
+msgid "SRT · port {port}"
+msgstr ""
+
 msgid "Same as the system"
 msgstr "Sistemle aynı"
 
@@ -4993,6 +5037,12 @@ msgstr "APK Seç"
 
 msgid "Select device"
 msgstr "Cihaz seç"
+
+msgid "Send H.264 as the caller, with no passphrase."
+msgstr ""
+
+msgid "Send H.264 from the app to this computer."
+msgstr ""
 
 msgid "Send a test"
 msgstr "Test gönder"
@@ -5690,6 +5740,9 @@ msgstr "Sayılarını görmek için bir yayın başlat."
 msgid "Start again to continue streaming."
 msgstr "Yayına devam etmek için tekrar başlat."
 
+msgid "Start an H.264 stream and enter its address."
+msgstr ""
+
 msgid "Start and stop automatically"
 msgstr "Otomatik olarak başlat ve durdur"
 
@@ -5722,6 +5775,9 @@ msgid "Start streaming"
 msgstr "Yayını başlat"
 
 msgid "Start streaming from the app"
+msgstr ""
+
+msgid "Start streaming from the app or camera."
 msgstr ""
 
 msgid "Start streaming to load lenses"

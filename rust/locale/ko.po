@@ -228,6 +228,9 @@ msgstr ""
 msgid "Address"
 msgstr "주소"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "모든 프레임을 더하고, 위성이나 노이즈처럼 한 번만 보이는 것은 빼요. 희미한 대상에 좋아요."
 
@@ -317,6 +320,9 @@ msgstr "앱에서 카메라를 사용하는 중"
 
 msgid "An app is using the camera or the mic is live"
 msgstr "앱에서 카메라를 사용하는 중이거나 마이크가 켜져 있음"
+
+msgid "An app or camera over RTSP, SRT or RTMP"
+msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "역할처럼 이름 아래에 작게 표시할 선택적 문구예요."
@@ -1190,6 +1196,9 @@ msgstr "자세한 내용은 '진단 정보 복사'에서 확인할 수 있어요
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "페어링 토큰, 주소 또는 파일 경로를 제외하고 버그 신고용 정보를 복사해요."
 
+msgid "Copy the address to paste it into the app."
+msgstr ""
+
 msgid "Copy the command to paste in a terminal."
 msgstr "터미널에 붙여넣을 명령어를 복사해요."
 
@@ -1806,8 +1815,17 @@ msgstr "비상"
 msgid "Encoder frame rate"
 msgstr "인코더 프레임 레이트"
 
+msgid "Encrypted RTSP (rtsps://) isn't supported. Use an address that starts with rtsp://."
+msgstr ""
+
+msgid "Enter a port number from 1024 to 65535."
+msgstr ""
+
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "먼저 http:// 또는 https://로 시작하는 주소를 입력하세요."
+
+msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
+msgstr ""
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr ""
@@ -3402,7 +3420,7 @@ msgstr "네트워크 연결 확인 불가"
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the source picker."
+msgid "Network streams are removed from Add a source and the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -4273,6 +4291,9 @@ msgstr "창 분리"
 msgid "Pop out the preview"
 msgstr "미리보기 창 분리"
 
+msgid "Port to listen on"
+msgstr ""
+
 msgid "Position"
 msgstr "위치"
 
@@ -4358,6 +4379,9 @@ msgstr "대명사"
 msgid "Pronouns and second line"
 msgstr "대명사 및 두 번째 줄"
 
+msgid "Protocol"
+msgstr ""
+
 msgid "Pull the cutout's border in towards you."
 msgstr "분리된 경계선을 안쪽으로 당겨요."
 
@@ -4421,6 +4445,19 @@ msgstr "RGB 퍼레이드"
 
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "현재 실행 중인 프로그램에 RNNoise가 없어요. 복구하려면 Telescope를 다시 설치하세요."
+
+msgid "RTMP stream"
+msgstr ""
+
+#, python-brace-format
+msgid "RTMP · port {port}"
+msgstr ""
+
+msgid "RTSP address"
+msgstr ""
+
+msgid "RTSP camera"
+msgstr ""
 
 msgid "Radius"
 msgstr "반경"
@@ -4809,6 +4846,13 @@ msgstr "프레임이 늦어도 Telescope를 닫을 때까지 효과를 최고 �
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "그래픽 카드가 바빠도 Telescope를 닫을 때까지 그래픽 카드에서 효과를 실행해요."
 
+msgid "SRT stream"
+msgstr ""
+
+#, python-brace-format
+msgid "SRT · port {port}"
+msgstr ""
+
 msgid "Same as the system"
 msgstr "시스템 설정과 동일"
 
@@ -4981,6 +5025,12 @@ msgstr "APK 선택"
 
 msgid "Select device"
 msgstr "기기 선택"
+
+msgid "Send H.264 as the caller, with no passphrase."
+msgstr ""
+
+msgid "Send H.264 from the app to this computer."
+msgstr ""
 
 msgid "Send a test"
 msgstr "테스트 보내기"
@@ -5676,6 +5726,9 @@ msgstr "수치를 보려면 스트림을 시작하세요."
 msgid "Start again to continue streaming."
 msgstr "스트리밍을 계속하려면 다시 시작하세요."
 
+msgid "Start an H.264 stream and enter its address."
+msgstr ""
+
 msgid "Start and stop automatically"
 msgstr "자동으로 시작 및 중지"
 
@@ -5708,6 +5761,9 @@ msgid "Start streaming"
 msgstr "스트리밍 시작"
 
 msgid "Start streaming from the app"
+msgstr ""
+
+msgid "Start streaming from the app or camera."
 msgstr ""
 
 msgid "Start streaming to load lenses"

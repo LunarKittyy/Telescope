@@ -163,6 +163,8 @@ pub struct ConnectionPlugin {
     /// Kinds of source other plugins offer in Add a source, by id, and why the address on the open one's step wasn't taken.
     kinds: BTreeMap<String, SourceKindOffer>,
     step_error: String,
+    /// The choice picked on the open step, as its place among the kind's.
+    step_choice: usize,
     statuses: HashMap<String, (String, String, String)>,
     same_phone: Option<SamePhone>,
     /// What the picker lists, in its order: the added sources, then the hardware, with each one's group.
@@ -209,7 +211,7 @@ impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
             link, shared, poster: None, sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None,
-            updating_phone: false, update_note: None, add: None, add_open: false, add_kind: String::new(), found: Vec::new(), kinds: BTreeMap::new(), step_error: String::new(), statuses: HashMap::new(), same_phone: None,
+            updating_phone: false, update_note: None, add: None, add_open: false, add_kind: String::new(), found: Vec::new(), kinds: BTreeMap::new(), step_error: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -961,7 +963,7 @@ impl ConnectionPlugin {
         self.net_tries += 1;
         let try_id = self.net_tries;
         self.net_flow = Some(net_pair::Flow::new(phone.clone(), try_id));
-        self.add_kind = "network".into();
+        self.add_kind = "phone-network".into();
         self.render_add(host, true);
         let (cid, cname) = {
             let c = self.conn();
@@ -1169,17 +1171,26 @@ impl ConnectionPlugin {
         let step = self.kinds.get(&self.add_kind);
         put("address-step", json!(step.is_some()));
         let text = |f: fn(&SourceKindOffer) -> &String| json!(step.map_or("", |k| f(k)));
-        put("how-to", text(|k| &k.how_to));
+        let choice = step.and_then(|k| k.choices.get(self.step_choice));
+        put("choices", json!(step.map_or_else(Vec::new, |k| k.choices.iter().map(|c| c.title.clone()).collect())));
+        put("choice", json!(self.step_choice));
+        put("how-to", choice.map_or_else(|| text(|k| &k.how_to), |c| json!(c.how_to)));
         put("link-text", text(|k| &k.link_text));
         put("link-url", text(|k| &k.link_url));
-        put("field-label", text(|k| &k.field_label));
-        put("placeholder", text(|k| &k.placeholder));
+        put("field-label", choice.map_or_else(|| text(|k| &k.field_label), |c| json!(c.field_label)));
+        put("placeholder", choice.map_or_else(|| text(|k| &k.placeholder), |c| json!(c.placeholder)));
+        put("field-value", json!(choice.map_or("", |c| c.value.as_str())));
+        // The window joins the two halves round what's typed
+        let send_to = choice.map_or("", |c| c.send_to.as_str());
+        let (before, after) = send_to.split_once("{entered}").unwrap_or((send_to, ""));
+        put("send-to-before", json!(before));
+        put("send-to-after", json!(after));
         put("error", json!(if step.is_some() { self.step_error.as_str() } else { "" }));
         put("step-found", json!(if step.is_some() { self.found.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect() } else { Vec::new() }));
-        if let Some(flow) = self.net_flow.as_ref().filter(|_| self.add_kind == "network") {
+        if let Some(flow) = self.net_flow.as_ref().filter(|_| self.add_kind == "phone-network") {
             let view = flow.view();
             let paired = flow.step == net_pair::Step::Paired;
-            put("kind", json!("network"));
+            put("kind", json!("phone-network"));
             put("title", json!(tr("Pair with {phone}").field("phone", &flow.phone.name)));
             put("kinds", json!(self.add_kinds()));
             put("qr-size", json!(0));
@@ -1260,7 +1271,9 @@ impl ConnectionPlugin {
             other if self.kinds.contains_key(other) => {
                 self.add_kind = other.to_string();
                 self.step_error.clear();
+                self.step_choice = 0;
                 self.render_add(host, true);
+                host.emit(Event::SourceKindStepOpened { kind: other.to_string() });
             }
             other => log::warn!("Add a source: no step for the kind {other}"),
         }
@@ -2344,8 +2357,15 @@ impl Plugin for ConnectionPlugin {
             ("card", "add-address") | ("sources", "add-address") if self.kinds.contains_key(&self.add_kind) => {
                 self.step_error.clear();
                 self.render_add(host, true);
-                host.emit(Event::SourceAddressEntered { kind: self.add_kind.clone(), address: s(0) });
+                let choice = self.kinds[&self.add_kind].choices.get(self.step_choice).map(|c| c.id.clone()).unwrap_or_default();
+                host.emit(Event::SourceAddressEntered { kind: self.add_kind.clone(), address: s(0), choice });
             }
+            ("card", "add-choice") | ("sources", "add-choice") => {
+                self.step_choice = event.args.first().and_then(Value::as_u64).unwrap_or(0) as usize;
+                self.step_error.clear();
+                self.render_add(host, true);
+            }
+            ("card", "add-copy") | ("sources", "add-copy") => host.copy_text(&s(0)),
             ("sources", "add-found") => match s(0).strip_prefix(FOUND_PHONE).and_then(|id| self.found_phones.iter().find(|f| f.id == id)).cloned() {
                 Some(phone) => self.ask_found(host, phone),
                 None if s(0).starts_with(FOUND_PHONE) => {} // gone from the network since the row was drawn
@@ -3398,7 +3418,7 @@ mod tests {
         assert_eq!((&e.props("card")["address-step"], &e.props("card")["how-to"]), (&json!(true), &json!("Switch it on.")));
 
         e.ui("card", "add-address", vec![json!("nonsense")]);
-        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::SourceAddressEntered { kind, address } if kind == "cam" && address == "nonsense")));
+        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::SourceAddressEntered { kind, address, .. } if kind == "cam" && address == "nonsense")));
         e.plugin.on_event(&mut e.host, &Event::SourceRefused { kind: "cam".into(), text: "Not an address".into() });
         assert_eq!(e.props("card")["error"], "Not an address");
 
@@ -3414,6 +3434,31 @@ mod tests {
         assert!(e.host.events.iter().any(|ev| matches!(ev, Event::ForgetSourceRequested { source_id } if source_id == "cam:1")));
         assert_eq!(e.plugin.conn().selected_id, None);
         assert!(e.plugin.get_config().get("added_sources").is_none());
+    }
+
+    #[test]
+    fn a_kind_with_choices_shows_each_ones_texts_and_says_which_was_picked() {
+        use telescope_core::event::{KindChoice, SourceKindOffer};
+        let mut e = env();
+        let choice = |id: &str| KindChoice { id: id.into(), title: id.to_uppercase(), how_to: format!("How {id}"), field_label: format!("Label {id}"), ..Default::default() };
+        let two = KindChoice { value: "9000".into(), send_to: "srt://192.0.2.10:{entered}/x".into(), ..choice("two") };
+        let offer = SourceKindOffer { id: "cam".into(), choices: vec![choice("one"), two], ..Default::default() };
+        e.plugin.on_event(&mut e.host, &Event::SourceKindOffered { offer });
+        e.ui("card", "add-source", vec![]);
+        e.ui("card", "add-kind-picked", vec![json!("cam")]);
+        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::SourceKindStepOpened { kind } if kind == "cam")), "its plugin hears the step opened");
+        assert_eq!((&e.props("card")["choices"], &e.props("card")["how-to"]), (&json!(["ONE", "TWO"]), &json!("How one")));
+        assert_eq!(e.props("card")["send-to-before"], "");
+
+        e.plugin.on_event(&mut e.host, &Event::SourceRefused { kind: "cam".into(), text: "No".into() });
+        e.ui("sources", "add-choice", vec![json!(1)]);
+        let card = e.props("card");
+        assert_eq!((&card["choice"], &card["field-label"], &card["error"]), (&json!(1), &json!("Label two"), &json!("")));
+        assert_eq!((&card["field-value"], &card["send-to-before"], &card["send-to-after"]), (&json!("9000"), &json!("srt://192.0.2.10:"), &json!("/x")));
+        e.ui("sources", "add-copy", vec![json!("srt://192.0.2.10:9000/x")]);
+        assert_eq!(e.host.clipboard.as_deref(), Some("srt://192.0.2.10:9000/x"));
+        e.ui("card", "add-address", vec![json!("x")]);
+        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::SourceAddressEntered { choice, .. } if choice == "two")));
     }
 
     #[test]
@@ -3907,7 +3952,7 @@ mod tests {
 
         // Not through e.ui: that settles before the asking step can be seen
         e.plugin.on_ui(&mut e.host, &UiEvent { ui: "sources".into(), callback: "add-found".into(), args: vec![rows[0]["id"].clone()] });
-        assert_eq!(add_view(&e)["kind"], "network");
+        assert_eq!(add_view(&e)["kind"], "phone-network");
         assert_eq!(add_view(&e)["pair-status"], "Asking Pixel 8…");
         e.settle();
         assert_eq!(add_view(&e)["code"], "123 456");

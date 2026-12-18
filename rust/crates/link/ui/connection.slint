@@ -75,11 +75,17 @@ export struct AddView {
     paired: bool,
     // A kind another plugin offers, whose step is an address field
     address-step: bool,
+    choices: [string],
+    choice: int,
     how-to: string,
     link-text: string,
     link-url: string,
     field-label: string,
     placeholder: string,
+    field-value: string,
+    // Where the app sends to, round what's typed in the field
+    send-to-before: string,
+    send-to-after: string,
     error: string,
     step-found: [FoundRow],
     // Pairing a phone found on the network: the code both screens show ("123 456" or ""), how it stands, its kind ("", "ok",
@@ -304,7 +310,12 @@ component AddSourceBody inherits VerticalLayout {
     callback address-entered(string);
     callback add-found(string);
     callback link-clicked;
+    callback choice-picked(int);
+    callback copy(string);
     property <string> address;
+    // A choice brings its own starting text (a port), also when the plugin picks it
+    property <int> step-choice: view.choice;
+    changed step-choice => { root.address = view.field-value; }
     callback confirm;
     callback retry;
     spacing: Theme.gap;
@@ -339,6 +350,14 @@ component AddSourceBody inherits VerticalLayout {
     }
     if view.address-step: VerticalLayout {
         spacing: Theme.gap;
+        init => { root.address = view.field-value; }
+        if view.choices.length > 1: Segmented {
+            items: view.choices;
+            current: view.choice;
+            label: @tr("Protocol");
+            hue: root.hue;
+            picked(i) => { root.choice-picked(i); }
+        }
         Status { text: view.how-to; }
         if view.link-text != "": HorizontalLayout {
             alignment: start;
@@ -368,12 +387,36 @@ component AddSourceBody inherits VerticalLayout {
             TextField {
                 label: view.field-label;
                 placeholder: view.placeholder;
-                text: root.address;
+                text <=> root.address;
                 init => { self.focus-all(); }
-                edited(text) => { root.address = text; }
                 accepted => { if (self.text != "") { root.address-entered(self.text); } }
             }
             if view.error != "": Status { text: view.error; kind: "err"; }
+        }
+        if view.send-to-before != "": VerticalLayout {
+            property <string> send-to: view.send-to-before + (root.address != "" ? root.address : view.placeholder) + view.send-to-after;
+            spacing: Theme.u(2);
+            Text { text: @tr("Address to send to"); font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; color: Theme.ink; accessible-role: none; }
+            HorizontalLayout {
+                spacing: Theme.gap;
+                Text {
+                    text: send-to;
+                    font-family: Theme.font;
+                    font-size: Theme.body;
+                    color: Theme.ink;
+                    overflow: elide;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                }
+                IconButton { raised: true;
+                    icon: Icons.copy;
+                    label: @tr("Copy");
+                    tip: @tr("Copy");
+                    tip-detail: @tr("Copy the address to paste it into the app.");
+                    clicked => { root.copy(send-to); }
+                }
+            }
         }
     }
     // The rows of the phone's step. Under one layout, so they sit in a dialog's flow and come and go inside it
@@ -426,7 +469,7 @@ component AddSourceBody inherits VerticalLayout {
         }
     }
     // A phone found on the network: the code to compare with the phone's, and how the request stands
-    if view.kind == "network" && !view.paired: VerticalLayout {
+    if view.kind == "phone-network" && !view.paired: VerticalLayout {
         spacing: Theme.u(3);
         padding-top: Theme.u(2);
         padding-bottom: Theme.u(2);
@@ -461,13 +504,13 @@ component AddSourceBody inherits VerticalLayout {
     DialogButtons {
         Button {
             // The network step has no step before it: Cancel while the phone is asked, Close once it has answered
-            text: view.paired ? @tr("Done") : view.kind == "" ? @tr("Close") : view.kind != "network" ? @tr("Back")
+            text: view.paired ? @tr("Done") : view.kind == "" ? @tr("Close") : view.kind != "phone-network" ? @tr("Back")
                 : view.pair-status-kind == "" ? @tr("Cancel") : @tr("Close");
             role: view.paired ? "primary" : "";
             dialog: true;
             hue: root.hue;
             clicked => {
-                if (view.paired || view.kind == "" || view.kind == "network") { root.closed(); } else { root.address = ""; root.back(); }
+                if (view.paired || view.kind == "" || view.kind == "phone-network") { root.closed(); } else { root.address = ""; root.back(); }
             }
         }
         if view.address-step: Button {
@@ -478,14 +521,14 @@ component AddSourceBody inherits VerticalLayout {
             enabled: root.address != "";
             clicked => { root.address-entered(root.address); }
         }
-        if view.kind == "network" && view.confirm && !view.paired: Button {
+        if view.kind == "phone-network" && view.confirm && !view.paired: Button {
             text: @tr("Codes match");
             role: "primary";
             dialog: true;
             hue: root.hue;
             clicked => { root.confirm(); }
         }
-        if view.kind == "network" && view.retry && !view.paired: Button {
+        if view.kind == "phone-network" && view.retry && !view.paired: Button {
             text: @tr("Try again");
             role: "primary";
             dialog: true;
@@ -554,16 +597,23 @@ export component ConnectionCard inherits Card {
     // Back: from a kind's step to the list of kinds
     callback add-back;
     in property <bool> address-step;
+    in property <[string]> choices;
+    in property <int> choice;
+    callback add-choice(int);
     in property <string> how-to;
     in property <string> link-text;
     in property <string> link-url;
     in property <string> field-label;
     in property <string> placeholder;
+    in property <string> field-value;
+    in property <string> send-to-before;
+    in property <string> send-to-after;
     in property <string> error;
     in property <[FoundRow]> step-found;
     callback add-address(string);
     callback add-found(string);
     callback add-link;
+    callback add-copy(string);
     callback pick(string);
     callback usb-action-clicked;
     callback usb-link-clicked;
@@ -739,12 +789,15 @@ export component ConnectionCard inherits Card {
                         usb-action: root.usb-action, usb-pick-action: root.usb-pick-action, picks: root.picks,
                         result-text: root.result-text, paired: root.paired, code: root.code, pair-status: root.pair-status,
                         pair-status-kind: root.pair-status-kind, confirm: root.confirm, retry: root.retry,
-                        address-step: root.address-step, how-to: root.how-to, link-text: root.link-text, link-url: root.link-url,
-                        field-label: root.field-label, placeholder: root.placeholder, error: root.error, step-found: root.step-found,
+                        address-step: root.address-step, choices: root.choices, choice: root.choice, how-to: root.how-to, link-text: root.link-text, link-url: root.link-url,
+                        field-label: root.field-label, placeholder: root.placeholder, field-value: root.field-value,
+                        send-to-before: root.send-to-before, send-to-after: root.send-to-after, error: root.error, step-found: root.step-found,
                     };
                     address-entered(text) => { root.add-address(text); }
                     add-found(id) => { root.add-found(id); }
                     link-clicked => { root.add-link(); }
+                    copy(text) => { root.add-copy(text); }
+                    choice-picked(i) => { root.add-choice(i); }
                     kind-picked(id) => { root.add-kind-picked(id); }
                     back => { root.add-back(); }
                     closed => { root.add-closed(); }
@@ -994,6 +1047,8 @@ export component SourcesTab inherits VerticalLayout {
     callback add-back;
     callback add-address(string);
     callback add-link;
+    callback add-choice(int);
+    callback add-copy(string);
     callback pick(string);
     callback usb-action-clicked;
     callback usb-link-clicked;
@@ -1099,6 +1154,8 @@ export component SourcesTab inherits VerticalLayout {
                         address-entered(text) => { root.add-address(text); }
                         add-found(id) => { root.add-found(id); }
                         link-clicked => { root.add-link(); }
+                        copy(text) => { root.add-copy(text); }
+                        choice-picked(i) => { root.add-choice(i); }
                         kind-picked(id) => { root.add-kind-picked(id); }
                         back => { root.add-back(); }
                         closed => { root.add-closed(); }

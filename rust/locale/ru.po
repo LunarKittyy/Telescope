@@ -228,6 +228,9 @@ msgstr ""
 msgid "Address"
 msgstr "Адрес"
 
+msgid "Address to send to"
+msgstr ""
+
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
 msgstr "Складывает каждый кадр и отбрасывает одноразовое, например спутники и шум. Для слабых объектов."
 
@@ -317,6 +320,9 @@ msgstr "Приложение использует камеру"
 
 msgid "An app is using the camera or the mic is live"
 msgstr "Приложение использует камеру или включен микрофон"
+
+msgid "An app or camera over RTSP, SRT or RTMP"
+msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "Необязательная мелкая строка под именем — например, должность."
@@ -1192,6 +1198,9 @@ msgstr "Подробности - в «Скопировать диагности�
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "Скопировать данные для отчета об ошибке без токенов сопряжения, адресов и путей к файлам."
 
+msgid "Copy the address to paste it into the app."
+msgstr ""
+
 msgid "Copy the command to paste in a terminal."
 msgstr "Скопировать команду для вставки в терминал."
 
@@ -1812,8 +1821,17 @@ msgstr "Аварийный"
 msgid "Encoder frame rate"
 msgstr "Частота кадров кодировщика"
 
+msgid "Encrypted RTSP (rtsps://) isn't supported. Use an address that starts with rtsp://."
+msgstr ""
+
+msgid "Enter a port number from 1024 to 65535."
+msgstr ""
+
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Сначала укажи адрес, начинающийся с http:// или https://."
+
+msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
+msgstr ""
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr ""
@@ -3420,7 +3438,7 @@ msgstr "Обнаружение в сети недоступно"
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the source picker."
+msgid "Network streams are removed from Add a source and the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -4291,6 +4309,9 @@ msgstr "Открыть в отдельном окне"
 msgid "Pop out the preview"
 msgstr "Открыть предпросмотр в отдельном окне"
 
+msgid "Port to listen on"
+msgstr ""
+
 msgid "Position"
 msgstr "Положение"
 
@@ -4376,6 +4397,9 @@ msgstr "Местоимения"
 msgid "Pronouns and second line"
 msgstr "Местоимения и вторая строка"
 
+msgid "Protocol"
+msgstr ""
+
 msgid "Pull the cutout's border in towards you."
 msgstr "Сдвинуть границу вырезания ближе к себе."
 
@@ -4439,6 +4463,19 @@ msgstr "RGB-парад"
 
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "В этой копии Telescope нет RNNoise. Переустанови Telescope, чтобы вернуть его."
+
+msgid "RTMP stream"
+msgstr ""
+
+#, python-brace-format
+msgid "RTMP · port {port}"
+msgstr ""
+
+msgid "RTSP address"
+msgstr ""
+
+msgid "RTSP camera"
+msgstr ""
 
 msgid "Radius"
 msgstr "Радиус"
@@ -4829,6 +4866,13 @@ msgstr "Эффекты работают в полном качестве, пок
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "Эффекты работают на видеокарте, пока ты не закроешь Telescope, даже когда она занята."
 
+msgid "SRT stream"
+msgstr ""
+
+#, python-brace-format
+msgid "SRT · port {port}"
+msgstr ""
+
 msgid "Same as the system"
 msgstr "Как в системе"
 
@@ -5005,6 +5049,12 @@ msgstr "Выбрать APK"
 
 msgid "Select device"
 msgstr "Выбрать устройство"
+
+msgid "Send H.264 as the caller, with no passphrase."
+msgstr ""
+
+msgid "Send H.264 from the app to this computer."
+msgstr ""
 
 msgid "Send a test"
 msgstr "Отправить тест"
@@ -5704,6 +5754,9 @@ msgstr "Запусти трансляцию, чтобы увидеть ее по
 msgid "Start again to continue streaming."
 msgstr "Запусти снова, чтобы продолжить трансляцию."
 
+msgid "Start an H.264 stream and enter its address."
+msgstr ""
+
 msgid "Start and stop automatically"
 msgstr "Автоматический запуск и остановка"
 
@@ -5736,6 +5789,9 @@ msgid "Start streaming"
 msgstr "Начать трансляцию"
 
 msgid "Start streaming from the app"
+msgstr ""
+
+msgid "Start streaming from the app or camera."
 msgstr ""
 
 msgid "Start streaming to load lenses"
