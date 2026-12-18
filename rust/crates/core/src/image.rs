@@ -293,8 +293,11 @@ pub fn over_rows<T: Send>(data: &mut [T], row_len: usize, row: impl Fn(usize, &m
 /// byte() for a value that can't be NaN, which lets the rounding go a vector at a time.
 #[inline(always)]
 pub(crate) fn byte_of(v: f32) -> u8 {
-    // SAFETY: clamped to 0..255.5 here, so it fits
-    unsafe { (v + 0.5).clamp(0.0, 255.5).to_int_unchecked::<i32>() as u8 }
+    // Not clamp, which lets a NaN through
+    #[allow(clippy::manual_clamp)]
+    let v = (v + 0.5).max(0.0).min(255.5);
+    // SAFETY: max and min drop a NaN, so v is a number from 0 to 255.5
+    unsafe { v.to_int_unchecked::<i32>() as u8 }
 }
 
 avx2_too! {
@@ -1110,6 +1113,8 @@ fn halve_row_wide(r0: &[u8], r1: &[u8], out: &mut [u8], ch: usize) {
         4 => out.len() / 16 * 16,
         _ => 0,
     };
+    // A row shorter than the loads below count on stops here
+    let (r0, r1) = (&r0[..2 * out.len()], &r1[..2 * out.len()]);
     for i in (0..done).step_by(16) {
         // SAFETY: AVX2 is enabled here, and i + 16 <= out.len(), half the rows' length, so the 32 bytes read from 2 * i and the 16 written are inside
         unsafe {
