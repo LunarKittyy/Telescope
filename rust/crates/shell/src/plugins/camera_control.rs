@@ -939,7 +939,16 @@ impl CameraControl {
             return;
         };
         self.last_state = Some(state.clone());
-        self.take_in_groups(state);
+        let newly_older = self.take_in_groups(state);
+        if newly_older && self.stream.is_some() {
+            // The new commands went out before the phone showed its age, and it didn't know them
+            if self.manual_exp {
+                self.send_exposure(None, None);
+            }
+            if self.manual_wb {
+                self.send_wb_gains();
+            }
+        }
         self.lenses.load(&view.lenses);
         let cur = view.current_camera.clone();
         let lens = self.pending_lens.take();
@@ -984,10 +993,13 @@ impl CameraControl {
     }
 
     /// The revisions of a state, as what later polls are told apart from.
-    fn take_in_groups(&mut self, state: &Value) {
+    /// True when this state is the first to show the phone is an older one.
+    fn take_in_groups(&mut self, state: &Value) -> bool {
         let revs = revs_of(state);
+        let was_older = self.older_phone;
         self.older_phone = revs.is_empty() && state.get("wb_mode").is_none() && state.get("cameras").is_some();
         self.revs = (!revs.is_empty()).then_some(revs);
+        self.older_phone && !was_older
     }
 
     fn show_lens(&mut self, view: &CameraControlView) {
@@ -1707,6 +1719,14 @@ impl CameraControl {
             for (key, value) in now {
                 if live.get(key) != Some(value) {
                     person.insert(key.clone(), value.clone());
+                }
+            }
+            // A value is only used in the mode it was set in, so an edit saves that mode with it (the phone may have changed the mode itself)
+            for (values, mode) in [(["iso", "shutter_ns"], "exp_manual"), (["wb_kelvin", "wb_tint"], "wb_manual")] {
+                if values.iter().any(|k| live.get(*k) != now.get(*k)) {
+                    if let Some(manual) = now.get(mode) {
+                        person.insert(mode.into(), manual.clone());
+                    }
                 }
             }
         }

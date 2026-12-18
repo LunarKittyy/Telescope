@@ -1798,3 +1798,47 @@ fn an_older_phone_gets_iso_shutter_and_wb_gains_for_manual() {
         assert!(actions.iter().any(|a| a == old), "{old} not sent: {actions:?}");
     }
 }
+
+fn older_phone_state(auto: bool) -> Value {
+    json!({
+        "cameras": [{"id": "wide", "label": "Wide", "current": true, "isoMin": 100, "isoMax": 1600, "shutterMinNs": 200_000, "shutterMaxNs": 500_000_000,
+            "supportsManualSensor": true, "supportsManualWB": true}],
+        "auto": auto, "iso": 100, "shutter_ns": 10_000_000,
+    })
+}
+
+#[test]
+fn saved_manual_settings_reach_an_older_phone_once_it_is_known_to_be_older() {
+    let mut r = Rig::new();
+    r.cam.set_config(&json!({"exp_manual": true, "iso": 400, "shutter_ns": 5_000_000, "wb_manual": true, "wb_kelvin": 5000})).unwrap();
+    r.start();
+    r.clear();
+    r.state(older_phone_state(true));
+    let sent = r.sent();
+    let iso = sent.iter().find(|m| m["action"] == "iso").expect("iso in the old form");
+    assert!(close(iso["value"].as_f64().unwrap(), 400.0, 0.02));
+    assert!(sent.iter().any(|m| m["action"] == "shutter"));
+    assert!(sent.iter().any(|m| m["action"] == "wb_gains"));
+}
+
+#[test]
+fn an_iso_edit_made_while_the_phone_is_manual_saves_manual() {
+    let mut r = Rig::new();
+    r.start();
+    let mut state = older_phone_state(false);
+    state["wb_manual"] = json!(true);
+    state["wb_mode"] = json!("kelvin");
+    state["wb_kelvin"] = json!(5000);
+    state["wb_tint"] = json!(0);
+    state["revs"] = json!({"exposure": 1});
+    r.state(state);
+    assert!(r.cam.manual_exp && r.cam.manual_wb);
+    r.cam.iso.set_value(800.0);
+    r.cam.on_iso_changed(800.0);
+    r.cam.kelvin.set(4000);
+    r.cam.on_wb_changed(4000);
+    r.flush();
+    let saved = r.cam.get_config();
+    assert_eq!(saved["exp_manual"], true);
+    assert_eq!(saved["wb_manual"], true);
+}
