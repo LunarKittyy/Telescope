@@ -93,7 +93,7 @@ A webcam plugged into the computer streams like a phone. It shows up in the sour
 
 ## Spout capture
 
-An optional early version that's still in Lab (switch it on under **Streaming and devices** in the Plugins tab of Settings). It streams from programs that share their picture through Spout, like games with a stream camera, OBS, VTuber programs and 3D tools. Each sender shows up in the source picker under the name it shares itself with. Every effect works on it like on a phone or a webcam. The result goes out on Telescope's virtual camera.
+Optional (switch it on under **Streaming and devices** in the Plugins tab of Settings). It streams from programs that share their picture through Spout, like games with a stream camera, OBS, VTuber programs and 3D tools. Each sender shows up in the source picker under the name it shares itself with. Every effect works on it like on a phone or a webcam. The result goes out on Telescope's virtual camera.
 
 - **On Windows** Telescope reads Spout's shared pictures directly. Any program sending through Spout shows up
 - **On Linux** Spout only exists inside Proton, for Windows games and programs. [Spout2PW](https://github.com/tasokait/spout2pw) passes their senders out to PipeWire and Telescope lists the ones it passes on. Its own page lists the Proton versions it works with. Telescope needs nothing extra for it, as long as PipeWire is running
@@ -109,7 +109,7 @@ An optional early version that's still in Lab (switch it on under **Streaming an
 - Switching off **Spout capture** in Plugins takes the senders out of the picker
 
 ## Spout send
-New and still in Lab. It shares a stream's picture with other programs on this computer, the other way round from Spout capture. Switch it on under **Streaming and devices** in the Plugins tab of Settings, then pick a stream and switch on **Share this stream** on the Spout send card.
+It shares a stream's picture with other programs on this computer, the other way round from Spout capture. Switch it on under **Streaming and devices** in the Plugins tab of Settings, then pick a stream and switch on **Share this stream** on the Spout send card.
 
 - **On Windows** the stream shows up as a Spout sender called **Telescope** followed by a dash and the phone's name in OBS and other Spout programs
 - **On Linux** it is a PipeWire video source with the same name. OBS and anything else that reads PipeWire video lists it as a camera. Programs inside Proton can't see it
