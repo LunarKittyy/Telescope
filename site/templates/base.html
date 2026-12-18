@@ -54,7 +54,7 @@
   <div><h3>Contact</h3><ul>
     <li><button class="copy-name" type="button" data-copy="{{ config.extra.discord }}" title="Copy the username">Discord: {{ config.extra.discord }}</button></li>
     {%- if config.extra.email %}
-    <li><a href="mailto:{{ config.extra.email }}">{{ config.extra.email }}</a></li>
+    <li><a href="mailto:{{ config.extra.email }}">{{ config.extra.email | replace(from="@", to="@<wbr>") | safe }}</a></li>
     {%- endif %}
     <li><a href="{{ config.extra.repo }}/issues">Report a bug</a></li>
   </ul></div>
@@ -62,5 +62,6 @@
 <script src="{{ get_url(path="js/site.js", cachebust=true) | replace(from=config.base_url, to="") }}"></script>
 <script src="{{ get_url(path="js/search.js", cachebust=true) | replace(from=config.base_url, to="") }}"></script>
 {% block scripts %}{% endblock scripts %}
-</body>
+{% if config.mode == "build" %}<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c1851548430f4d63865d53254f321e83"}'></script><!-- End Cloudflare Web Analytics -->
+{% endif %}</body>
 </html>

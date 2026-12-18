@@ -1,4 +1,4 @@
-<!-- covers: site/zola.toml site/templates site/static/js site/static/css tools/site.py .github/workflows/site.yml; checked: 3d2262b09 -->
+<!-- covers: site/zola.toml site/templates site/static/js site/static/css tools/site.py .github/workflows/site.yml; checked: 06894fdc5 -->
 # Website
 
 [telescope.webcam](https://telescope.webcam) is built with [Zola](https://www.getzola.org). The pages are Markdown in `site-docs/`. The templates, styles, scripts and pictures are in `site/`.
@@ -17,7 +17,7 @@ Open <http://127.0.0.1:1111>. The page reloads when you save a file.
 python3 tools/site.py check
 ```
 
-This builds the site into `site/public` and checks it. It finds links and anchors that lead nowhere, missing files, anything loaded from another website, pictures without alt text and old addresses that stopped working. Pull requests run it too.
+This builds the site into `site/public` and checks it. It finds links and anchors that lead nowhere, missing files, anything loaded from another website except the visit counter, pictures without alt text and old addresses that stopped working. Pull requests run it too.
 
 ## Kinds of page
 
@@ -27,6 +27,7 @@ This builds the site into `site/public` and checks it. It finds links and anchor
 | Troubleshooting | `site-docs/troubleshooting/` | One problem, named after what people see. The fix that helps most people comes first. Look at `site-docs/troubleshooting/not-in-camera-list.md` |
 | Reference | `site-docs/reference/` | What each setting does, without steps. Look at `site-docs/reference/camera.md` |
 | Comparison | `site-docs/compare/` | A wide table and the reasons behind it |
+| Single page | `site-docs/`, with `template = "single.html"` | A page outside the sections, like the downloads. Under `[extra]` it only needs `nav`, `h1`, `lede`, `covers` and `checked` |
 | Redirect | anywhere, with `template = "moved.html"` | Holds the address of a page that isn't written yet and sends people to the doc on GitHub |
 | Home and "page not found" | `site/templates/index.html` and `site/templates/404.html` | These two are written as HTML |
 
@@ -142,6 +143,6 @@ The video clips come from [automation/site-media](../../automation/site-media/RE
 
 ## Rules for the site
 
-- Nothing is loaded from other websites. Fonts and scripts are in `site/static`
+- Nothing is loaded from other websites except Cloudflare's visit counter, which is only in the published build. Fonts and scripts are in `site/static`
 - Addresses don't change. If a page has to move, add its old address to `aliases` in the new page
 - The logo is only used in the top bar, the footer and as the tab icon, always in its real shape

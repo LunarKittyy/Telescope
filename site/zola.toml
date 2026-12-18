@@ -16,5 +16,5 @@ include_description = true
 [extra]
 repo = "https://github.com/LunarKittyy/Telescope"
 discord = "lunarkittyy"
-# An address here puts it in the footer under Contact
-email = ""
+# Shown in the footer under Contact. Leave it empty to hide it
+email = "lunarkittyy@telescope.webcam"

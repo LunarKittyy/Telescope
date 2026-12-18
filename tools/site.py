@@ -42,6 +42,9 @@ ARCHIVES = {
 OLD_ADDRESSES = ["/", "/compare.html", "/favicon.svg", "/robots.txt", "/sitemap.xml"]
 OLD_ANCHORS = ["top", "setup", "connect", "get", "plugins", "controls", "more", "faq", "downloads"]
 
+# The only file pages may load from another website. It counts visits
+VISIT_COUNTER = "https://static.cloudflareinsights.com/beacon.min.js"
+
 
 def zola() -> Path:
     """The pinned Zola, downloaded the first time."""
@@ -150,7 +153,7 @@ def check_page(name: str, p: Page, pages: dict) -> list[str]:
             out.append(f"{href} has no such place on that page")
     for src in p.loads:
         at = resolve(name, src)
-        if not at and not src.startswith("data:"):
+        if not at and src != VISIT_COUNTER and not src.startswith("data:"):
             out.append(f"loads {src} from another site")
         elif at and not file_for(at[0]).is_file():
             out.append(f"{src} doesn't exist")
