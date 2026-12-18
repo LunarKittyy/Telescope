@@ -1835,7 +1835,10 @@ impl CameraControl {
     }
 
     fn on_ui_lens(&mut self, i: usize) {
-        let Some(cam) = self.lenses.cameras.get(i).cloned() else { return };
+        let Some(mut cam) = self.lenses.cameras.get(i).cloned() else { return };
+        if cam.get("id").and_then(Value::as_str) != self.lens_id.as_deref() {
+            cam[telescope_core::lens::PICKED] = json!(true);
+        }
         self.lenses.checked = Some(i);
         self.on_lens_selected(&cam);
     }
