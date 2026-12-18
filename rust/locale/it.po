@@ -2203,6 +2203,9 @@ msgstr "Torna a misurare l'esposizione sul tuo volto."
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Torna a una sola fotocamera. Usa Aggiungi fotocamera per configurare di nuovo le altre."
 
+msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "Va alla riga successiva."
 
@@ -3224,6 +3227,12 @@ msgstr "Specchiala per le app che capovolgono la fotocamera"
 
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "Manca la tua lingua o hai notato un errore nel testo?"
+
+msgid "Moblin Mobcam"
+msgstr ""
+
+msgid "Moblin Mobcam is removed from the device picker."
+msgstr ""
 
 msgid "Mode"
 msgstr "Modalità"
@@ -5844,6 +5853,9 @@ msgstr "Trasmetti in streaming da programmi su questo computer che condividono l
 msgid "Stream from the LensLink camera on your phone."
 msgstr "Trasmetti dalla fotocamera LensLink del tuo telefono."
 
+msgid "Stream from the Moblin app on an iPhone."
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Trasmetti in streaming da webcam e schede di acquisizione collegate a questo computer."
 
@@ -6773,6 +6785,9 @@ msgstr ""
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Il telefono deve inviare H.264 a colori standard. Disattiva HEVC, HDR e Log in LensLink."
+
+msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgstr ""
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."

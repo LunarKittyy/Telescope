@@ -2200,6 +2200,9 @@ msgstr "恢复以人脸为基准测光。"
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "恢复只保留一个相机。如需再次设置其他相机，请使用“添加相机”。"
 
+msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
+
 msgid "Go to the next line."
 msgstr "跳到下一行。"
 
@@ -3217,6 +3220,12 @@ msgstr "为翻转相机的应用镜像画面"
 
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "没有找到你的语言，或发现文本表述有误？"
+
+msgid "Moblin Mobcam"
+msgstr ""
+
+msgid "Moblin Mobcam is removed from the device picker."
+msgstr ""
 
 msgid "Mode"
 msgstr "模式"
@@ -5829,6 +5838,9 @@ msgstr "从这台电脑上通过 Spout 共享画面的程序串流。"
 msgid "Stream from the LensLink camera on your phone."
 msgstr "从手机上的 LensLink 相机串流。"
 
+msgid "Stream from the Moblin app on an iPhone."
+msgstr ""
+
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "从连接到这台电脑的网络摄像头和采集卡串流。"
 
@@ -6756,6 +6768,9 @@ msgstr ""
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "手机需要以标准色彩发送 H.264。请在 LensLink 中关闭 HEVC、HDR 和 Log。"
+
+msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgstr ""
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
