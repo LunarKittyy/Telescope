@@ -1,6 +1,6 @@
 //! Android through scrcpy: the camera of any Android 12 or newer phone over adb, without the Telescope phone app.
 //!
-//! One source in the device picker. Its card says which phone adb sees, which of its cameras, the size and the frame rate,
+//! One source in the source picker. Its card says which phone adb sees, which of its cameras, the size and the frame rate,
 //! kept for each phone. The scrcpy server is pushed to the phone at every start and runs only while the stream does.
 //! There are no live camera controls: what's picked applies by starting the camera again.
 
@@ -549,7 +549,7 @@ impl ScrcpyPlugin {
         let (picked, plan, serial) = (state.picked(), state.plan(), state.serial());
         let status = state.devices.iter().find(|d| Some(&d.serial) == serial.as_ref()).map(|d| d.state.as_str());
         let (kind, text, hint) = if !found {
-            ("status_warn", tr("adb not found"), tr("This needs adb. Install Android's platform tools, or on Windows get adb under Add device."))
+            ("status_warn", tr("adb not found"), tr("This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."))
         } else if status == Some("unauthorized") {
             ("status_warn", tr("Not allowed yet"), tr("Allow USB debugging in the question on the phone."))
         } else if status != Some("device") {
@@ -614,7 +614,7 @@ impl Plugin for ScrcpyPlugin {
             name: PLUGIN_NAME.into(),
             title: n_("Android through scrcpy").into(),
             about: n_("Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it.").into(),
-            when_off: n_("Android through scrcpy isn't in the device picker and its card is gone too.").into(),
+            when_off: n_("Android through scrcpy isn't in the source picker and its card is gone too.").into(),
             category: "streaming".into(),
             icon: "phone".into(),
             pinned: true,
@@ -674,7 +674,7 @@ impl Plugin for ScrcpyPlugin {
                     P_CHOSEN => host.schedule_save(),
                     P_NO_ADB => host.show_issue(PLUGIN_NAME, Issue {
                         title: tr("adb isn't installed"),
-                        text: tr("This needs adb. Install Android's platform tools, or on Windows get adb under Add device."),
+                        text: tr("This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."),
                         actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false,
                     }),
                     _ => {}

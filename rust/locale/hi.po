@@ -348,7 +348,7 @@ msgstr ""
 msgid "Android through scrcpy"
 msgstr ""
 
-msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgid "Android through scrcpy isn't in the source picker and its card is gone too."
 msgstr ""
 
 msgid "Android through scrcpy sends the picture without sound."
@@ -2827,8 +2827,8 @@ msgstr "लेंस बदलें"
 msgid "LensLink Camera"
 msgstr "LensLink कैमरा"
 
-msgid "LensLink Camera is removed from the device picker."
-msgstr "LensLink कैमरा डिवाइस चुनने की सूची से हटा दिया जाता है."
+msgid "LensLink Camera is removed from the source picker."
+msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "कम रेंज बारीक़ स्टेप्स देती है. ज़्यादा रेंज धीमे फ़ोन में मदद करती है."
@@ -3278,7 +3278,7 @@ msgstr "आपकी भाषा नहीं है, या कोई टे�
 msgid "Moblin Mobcam"
 msgstr ""
 
-msgid "Moblin Mobcam is removed from the device picker."
+msgid "Moblin Mobcam is removed from the source picker."
 msgstr ""
 
 msgid "Mode"
@@ -3402,7 +3402,7 @@ msgstr "नेटवर्क पर उपस्थिति उपलब्ध
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the device picker."
+msgid "Network stream is removed from the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -7334,7 +7334,7 @@ msgstr "यह लेंस एक समय में एक फ़ोटो �
 msgid "This mode sets its own exposure"
 msgstr "यह मोड अपना एक्सपोज़र खुद सेट करता है"
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 msgstr ""
 
 #, python-brace-format
@@ -8178,8 +8178,8 @@ msgstr "वाइप"
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "प्लगइन्स में वेट स्क्रीन बंद होने पर पूरी तस्वीर ब्लर हो जाती है."
 
-msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
-msgstr "Spout कैप्चर के बिना सेंडर डिवाइस पिकर में नहीं दिखते और Spout कैप्चर कार्ड भी हट जाता है."
+msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+msgstr ""
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr "Spout भेजें प्लगइन के बिना Spout भेजें कार्ड नहीं रहता और कोई तस्वीर शेयर नहीं होती."
@@ -8277,8 +8277,8 @@ msgstr "घुमाव और ज़ूम प्लगइन के बिन�
 msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
 msgstr "वेट स्क्रीन प्लगइन के बिना वेट स्क्रीन सेटिंग्स में नहीं दिखता और स्ट्रीम्स के बीच ऐप्स को काली तस्वीर या कुछ भी नहीं दिख सकता."
 
-msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
-msgstr "Webcams प्लगइन के बिना वेबकैम डिवाइस पिकर में नहीं होते और वेबकैम कार्ड भी हट जाता है."
+msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
+msgstr ""
 
 msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
 msgstr "प्लगइन के बिना, इसने Telescope में जो जोड़ा था वह हट जाता है. इसकी सेटिंग्स तब के लिए सेव रहती हैं जब आप इसे वापस चालू करते हैं."
@@ -10266,6 +10266,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "लाइन के बाईं ओर प्रीव्यू बिना ग्रेडिंग वाली तस्वीर दिखाता है (ऐप्स को हमेशा ग्रेड की गई तस्वीर ही मिलती है)"
 
+#~ msgid "LensLink Camera is removed from the device picker."
+#~ msgstr "LensLink कैमरा डिवाइस चुनने की सूची से हटा दिया जाता है."
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "अगला कीफ़्रेम आने दें ताकि तस्वीर वापस आ जाए"
 
@@ -11646,6 +11649,9 @@ msgstr "∞"
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "फ़ोन का माइक चालू रहने पर, सिर्फ़ कैमरा बंद होता है."
 
+#~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
+#~ msgstr "Spout कैप्चर के बिना सेंडर डिवाइस पिकर में नहीं दिखते और Spout कैप्चर कार्ड भी हट जाता है."
+
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "इसके बिना AI ऐप्स Telescope से कनेक्ट नहीं हो सकते."
 
@@ -11744,6 +11750,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "इसके बिना इसने Telescope में जो कुछ भी जोड़ा था वह हट जाता है. इसकी सेटिंग्स सुरक्षित रहती हैं ताकि जब आप इसे फिर से चालू करें तो वे काम आ सकें."
+
+#~ msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
+#~ msgstr "Webcams प्लगइन के बिना वेबकैम डिवाइस पिकर में नहीं होते और वेबकैम कार्ड भी हट जाता है."
 
 #~ msgid "Works on an iPhone or anything else with a browser and there's nothing to install."
 #~ msgstr "यह iPhone या ब्राउज़र वाले किसी भी डिवाइस पर काम करता है और कुछ भी इंस्टॉल करने की ज़रूरत नहीं है."

@@ -348,7 +348,7 @@ msgstr ""
 msgid "Android through scrcpy"
 msgstr ""
 
-msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgid "Android through scrcpy isn't in the source picker and its card is gone too."
 msgstr ""
 
 msgid "Android through scrcpy sends the picture without sound."
@@ -2821,8 +2821,8 @@ msgstr "切换镜头"
 msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
-msgid "LensLink Camera is removed from the device picker."
-msgstr "设备列表中已移除 LensLink Camera。"
+msgid "LensLink Camera is removed from the source picker."
+msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "更小的范围可提供更精细的调节步进。更大的范围有助于音量较小的手机。"
@@ -3271,7 +3271,7 @@ msgstr "没有找到你的语言，或发现文本表述有误？"
 msgid "Moblin Mobcam"
 msgstr ""
 
-msgid "Moblin Mobcam is removed from the device picker."
+msgid "Moblin Mobcam is removed from the source picker."
 msgstr ""
 
 msgid "Mode"
@@ -3393,7 +3393,7 @@ msgstr "网络在线检测不可用"
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the device picker."
+msgid "Network stream is removed from the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -7316,7 +7316,7 @@ msgstr "此镜头一次只能拍一张照片"
 msgid "This mode sets its own exposure"
 msgstr "此模式会自行设置曝光"
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 msgstr ""
 
 #, python-brace-format
@@ -8160,8 +8160,8 @@ msgstr "擦除"
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "若在“插件”中关闭了“等待画面”，则会改为虚化整个画面。"
 
-msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
-msgstr "没有 Spout 采集，发送端就不会出现在设备选择器中，“Spout 采集”卡片也会消失。"
+msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+msgstr ""
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr "没有“Spout 发送”插件，就没有“Spout 发送”卡片，也不会共享任何画面。"
@@ -8259,8 +8259,8 @@ msgstr "若没有“变换”插件，将没有“变换”卡片，画面将完
 msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
 msgstr "没有“等待画面”插件，“等待画面”就不会出现在“设置”中，在串流间隙其他应用可能会看到黑屏或完全看不到画面。"
 
-msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
-msgstr "没有“摄像头”插件，摄像头就不会出现在设备选择器中，“摄像头”卡片也会消失。"
+msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
+msgstr ""
 
 msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
 msgstr "没有此插件，它向 Telescope 添加的内容将消失。其设置已保存，以便在重新开启时使用。"
@@ -10239,6 +10239,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "分界线左侧的预览显示未调色画面（其他应用始终接收调色后的画面）"
 
+#~ msgid "LensLink Camera is removed from the device picker."
+#~ msgstr "设备列表中已移除 LensLink Camera。"
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "放行下一个关键帧，让画面恢复"
 
@@ -11618,6 +11621,9 @@ msgstr "∞"
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "手机麦克风开启时，仅关闭相机。"
 
+#~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
+#~ msgstr "没有 Spout 采集，发送端就不会出现在设备选择器中，“Spout 采集”卡片也会消失。"
+
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "关闭后，AI 应用将无法连接到 Telescope。"
 
@@ -11716,6 +11722,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "关闭后，此插件添加到 Telescope 的所有功能都将停用。其设置将保持保存状态，以便在重新开启时使用。"
+
+#~ msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
+#~ msgstr "没有“摄像头”插件，摄像头就不会出现在设备选择器中，“摄像头”卡片也会消失。"
 
 #~ msgid "Works on an iPhone or anything else with a browser and there's nothing to install."
 #~ msgstr "适用于 iPhone 或任何带浏览器的设备，无需安装任何内容。"
