@@ -44,6 +44,7 @@ impl StreamRef {
 /// The callbacks of a stream, all on the loop thread. From inside one, `update_params` and `dequeue` are safe, and so is
 /// `queue` on an input stream or a driver that has been triggered. A call that made PipeWire run another callback before it
 /// returned (activating the stream, say) would find that callback dropped.
+/// A dropped `remove_buffer` would be the harmful one, leaving the handler with a buffer whose pool has gone.
 pub trait StreamHandler: Send + 'static {
     fn state_changed(&mut self, _stream: &StreamRef, _state: StreamState, _error: Option<String>) {}
     /// A param changed: None for the pod when it was cleared.

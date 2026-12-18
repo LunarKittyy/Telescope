@@ -497,13 +497,27 @@ struct Copying {
 // SAFETY: as Parked
 unsafe impl Send for Copying {}
 
+/// The size of a buffer's memory, negative when it can't be read. The producer shares a memfd's file offset, so only a DMA-BUF is sought.
+fn memory_size(fd: std::os::fd::RawFd, dma_buf: bool) -> i64 {
+    if dma_buf {
+        // SAFETY: lseek only takes the descriptor's number
+        return unsafe { libc::lseek(fd, 0, libc::SEEK_END) };
+    }
+    let mut stat = std::mem::MaybeUninit::<libc::stat>::uninit();
+    // SAFETY: fstat writes one stat into the place it's given
+    if unsafe { libc::fstat(fd, stat.as_mut_ptr()) } != 0 {
+        return -1;
+    }
+    // SAFETY: a successful fstat filled it
+    unsafe { stat.assume_init() }.st_size
+}
+
 fn copy_mapped(shot: &Shot) -> Result<Copied, String> {
     let Negotiated { width, height, format } = shot.negotiated;
     let length = shot.map_offset + shot.max_size;
     let fd = shot.fd.as_raw_fd();
     // A read past the end of the memory kills the program, so a buffer that says it is bigger than it is gets refused
-    // SAFETY: lseek only takes the descriptor's number
-    let size = unsafe { libc::lseek(fd, 0, libc::SEEK_END) };
+    let size = memory_size(fd, shot.dma_buf);
     if size < 0 || (size as u64) < length as u64 {
         return Err(format!("a buffer's memory is smaller than it says ({size} of {length} bytes)"));
     }

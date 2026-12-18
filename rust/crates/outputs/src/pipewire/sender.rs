@@ -105,7 +105,8 @@ impl StreamHandler for Producer {
         if buffer.is_null() {
             return;
         }
-        fill(buffer, &self.0, &bytes);
+        // SAFETY: the buffer was just dequeued from this stream
+        unsafe { fill(buffer, &self.0, &bytes) };
         // SAFETY: the buffer was dequeued from this stream and is queued once here
         unsafe { stream.queue(buffer) };
     }
@@ -122,7 +123,10 @@ fn format_size(format: &ObjectPod) -> Option<(u32, u32)> {
 }
 
 /// Writes the latest picture into a buffer's memory, as much of it as the buffer holds.
-fn fill(buffer: *mut PwBuffer, latest: &Latest, bytes: &[u8]) {
+///
+/// # Safety
+/// `buffer` is a live pw_buffer whose pointers are null or valid for what their sizes say.
+unsafe fn fill(buffer: *mut PwBuffer, latest: &Latest, bytes: &[u8]) {
     let (width, height) = latest.size();
     let stride = width as usize * 4;
     let wanted = stride * height as usize;
@@ -255,6 +259,7 @@ mod tests {
     fn a_buffer_with_no_memory_in_it_is_left_alone() {
         let mut spa = super::super::ffi::SpaBuffer { n_metas: 0, n_datas: 0, metas: std::ptr::null_mut(), datas: std::ptr::null_mut() };
         let mut buffer = PwBuffer { buffer: &raw mut spa, user_data: std::ptr::null_mut(), size: 0, requested: 0 };
-        fill(&raw mut buffer, &latest(), &[0; 64]);
+        // SAFETY: both structs live across the call and hold no memory
+        unsafe { fill(&raw mut buffer, &latest(), &[0; 64]) };
     }
 }
