@@ -858,7 +858,8 @@ class CameraStreamService : Service() {
         ownerId = intent?.getStringExtra(EXTRA_OWNER)
         changesCallers.clear()
         phoneControls?.close()
-        phoneControls = PhoneControls(ServiceControlTarget(), initialEnabled = phoneControlsEnabled())
+        phoneControls = PhoneControls(ServiceControlTarget(), initialEnabled = phoneControlsEnabled(),
+            appliedBefore = StreamPrefs.appliedSeq(this), onApplied = { StreamPrefs.setAppliedSeq(this, it) })
         orientationWatcher?.stop()
         orientationWatcher = OrientationWatcher(this) { deg -> phoneControls?.setOrientation(deg) }.also { it.start() }
         val startOff  = intent?.getBooleanExtra(EXTRA_CAMERA_OFF, false) ?: false
@@ -1182,7 +1183,8 @@ class CameraStreamService : Service() {
     private fun buildCamerasJson(): String {
         // Values and revisions from the same moment, or the computer adopts old values under a new revision
         val pc = phoneControls
-        val (snap, changes) = if (pc != null) pc.consistent { controller?.snapshot() to pc.changesSnapshot() }
+        var applied: Long? = null
+        val (snap, changes) = if (pc != null) pc.consistent { applied = pc.appliedSeq(); controller?.snapshot() to pc.changesSnapshot() }
             else controller?.snapshot() to null
         val cams = staticCapabilities().map { it.copy(current = it.id == snap?.currentCamera?.id, stills = stillCaps[it.id]?.capability()) }
         val (battLevel, battCharging, battTempC) = getBatteryInfo()
@@ -1215,6 +1217,7 @@ class CameraStreamService : Service() {
             origin = changes?.origin ?: ControlGroup.defaultOriginWire(),
             orientation = changes?.orientation,
             phone_controls = phoneControlsEnabled(),
+            applied_seq = applied,
             lens_focus = snap?.lensFocus,
             frame_iso = snap?.frameIso, frame_shutter_ns = snap?.frameShutterNs,
             af_state = snap?.afState, ae_state = snap?.aeState,

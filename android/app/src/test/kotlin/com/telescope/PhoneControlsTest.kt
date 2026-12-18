@@ -121,6 +121,32 @@ class PhoneControlsTest {
     }
 
     @Test
+    fun `the computer's lens and zoom numbers are echoed`() {
+        val (_, controls) = makeControls()
+        assertEquals(0L, controls.appliedSeq())
+        // A switch to the lens it's on moves nothing and still counts
+        assertTrue(controls.handleHttp(mapOf("action" to "camera", "id" to "0", "seq" to "7")).ok)
+        assertEquals(7L, controls.appliedSeq())
+        // So does one it turns down
+        assertFalse(controls.handleHttp(mapOf("action" to "zoom", "seq" to "9")).ok)
+        assertEquals(9L, controls.appliedSeq())
+        assertTrue(controls.apply("zoom", mapOf("ratio" to "2", "crop" to "1", "x" to "0.5", "y" to "0.5", "seq" to "11")).ok)
+        assertTrue(controls.handleHttp(mapOf("action" to "iso", "value" to "100", "seq" to "12")).ok)
+        assertEquals(9L, controls.appliedSeq())
+    }
+
+    @Test
+    fun `the echo goes on from where the last stream left it`() {
+        val saved = mutableListOf<Long>()
+        val controls = PhoneControls(FakeTarget(listOf(backFull), backFull), appliedBefore = 20L, onApplied = { saved += it })
+        assertEquals(20L, controls.appliedSeq())
+        controls.handleHttp(mapOf("action" to "camera", "id" to "0", "seq" to "19"))
+        controls.handleHttp(mapOf("action" to "camera", "id" to "0", "seq" to "21"))
+        assertEquals(21L, controls.appliedSeq())
+        assertEquals(listOf(21L), saved)
+    }
+
+    @Test
     fun `a lens switch from the computer starts the new lens unzoomed`() {
         val (target, controls) = makeControls()
         assertTrue(controls.apply("zoom", mapOf("ratio" to "2", "crop" to "1.5", "x" to "0.2", "y" to "0.5")).ok)

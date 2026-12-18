@@ -36,7 +36,6 @@ const LENS_SETTLE_S: f64 = 2.0;
 const PAN_STEPS: f64 = 200.0;
 const DEFAULT_MAX_ZOOM: i32 = 10;
 const T_SETTLE: &str = "settle";
-const T_LANDED: &str = "landed";
 
 const RESET_TIP: &str = n_("Set flip, rotation, zoom, pan, stretch and lens correction back to default.");
 const PAN_TIP: &str = n_("Drag to move. Double-click to centre.");
@@ -163,7 +162,7 @@ pub struct TransformsPlugin {
     person_pan: Option<(f64, f64, [i32; 2])>,
     /// Saved Auto zoom waiting for the phone's lens range.
     deferred_family_zoom: Option<f64>,
-    /// A preset's zoom while the lens it switches to is still on the way: it lands there, held to Max zoom.
+    /// A preset's zoom, for whichever lens a switch from this computer lands on, until the zoom is changed another way.
     landing: Option<f64>,
     /// The tooltip's first line: where the zoom happens (from the last split).
     zoom_where: String,
@@ -757,7 +756,10 @@ impl TransformsPlugin {
             let old_base = old.zoom_base.max(0.1);
             let new_base = status.zoom_base.max(0.1);
             let moved = !status.zoom_auto && (new_base - old_base).abs() > 1e-4;
-            let landing = if moved { self.landing.take() } else { None };
+            if moved && status.from_phone {
+                self.landing = None;
+            }
+            let landing = self.landing.filter(|_| moved);
             let rescaled = if let Some(zoom) = restore {
                 zoom
             } else if let Some(zoom) = landing {
@@ -769,8 +771,10 @@ impl TransformsPlugin {
             };
             self.set_zoom(rescaled);
             if landing.is_some() {
-                // the view was given what fitted the lens before
                 self.person_zoom = Some((self.local_zoom(), false));
+            }
+            // The view carries the crop of the lens before. A switch from here that lands past Max zoom is cut in the picture too
+            if landing.is_some() || (moved && !status.from_phone && rescaled > self.zoom + 1e-6) {
                 host.set_view(self.manual_view());
             }
             if restore.is_some() {
@@ -804,6 +808,7 @@ impl TransformsPlugin {
 
     /// A lens picked by hand starts unzoomed, so that's what gets saved; the window's view says where the card goes (view_adopted).
     fn lens_picked(&mut self, host: &mut dyn Host) {
+        self.set_zoom(self.zoom_base());
         self.person_zoom = Some((1.0, false));
         self.person_pan = Some((0.0, 0.0, [0, 0]));
         self.zoom_before_scale = None;
@@ -903,7 +908,6 @@ impl Plugin for TransformsPlugin {
             Event::ViewAdopted { zoom, pan_x, pan_y } => self.view_adopted(host, f64::from(*zoom), f64::from(*pan_x), f64::from(*pan_y)),
             Event::ViewTaken { owner } => self.view_taken(host, owner),
             Event::CameraSwitched { camera } if camera.get(telescope_core::lens::PICKED) == Some(&Value::Bool(true)) => self.lens_picked(host),
-            Event::Posted { owner, token, .. } if owner == NAME && token == T_LANDED => self.landing = None,
             Event::TimerFired { owner, token } if owner == NAME && token == T_SETTLE => {
                 self.show_zoom_where(host);
             }
@@ -1241,10 +1245,6 @@ impl Plugin for TransformsPlugin {
         let family = cfg.get("zoom_auto").and_then(Value::as_bool).unwrap_or(false);
         self.person_zoom = Some(if family { self.config_zoom() } else { (self.local_zoom(), false) });
         self.landing = (!family).then(|| number_of(cfg.get("zoom"), 1.0, 1.0, 30.0));
-        // That switch is delivered before this post is, so a lens flipped later finds nothing left over
-        if let Some(poster) = self.landing.and_then(|_| host.poster()) {
-            poster.post(T_LANDED, Value::Null);
-        }
         self.catch_up(host);
         Ok(())
     }

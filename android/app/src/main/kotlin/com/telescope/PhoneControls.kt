@@ -146,11 +146,15 @@ class PhoneControls(
     private val target: ControlTarget,
     initialEnabled: Boolean = true,
     private val clock: () -> Long = IntervalClock::nowMs,
+    appliedBefore: Long = 0L,
+    private val onApplied: (Long) -> Unit = {},
 ) {
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
     private val revs = IntArray(ControlGroup.entries.size)
     private val origins = Array(ControlGroup.entries.size) { ControlOrigin.COMPUTER }
+    // The highest number of a computer's lens or zoom command taken in: a state tells the computer whether it was read after it
+    private var appliedSeq = appliedBefore
     private var pendingExposureOrigin = ControlOrigin.PHONE
     // Null until the phone has said how it is held, so the computer never takes a guess for the way the stream started
     private var orientation: Int? = null
@@ -254,6 +258,9 @@ class PhoneControls(
         return result
     }
 
+    // The highest "seq" of a computer's lens or zoom command ever taken in, 0 before any.
+    fun appliedSeq(): Long = lock.withLock { appliedSeq }
+
     // Runs block with no control change in between, so values read inside it match the revisions read inside it.
     fun <T> consistent(block: () -> T): T = lock.withLock(block)
 
@@ -308,6 +315,13 @@ class PhoneControls(
                 else applyLocked(params, origin, ::bump)
             } catch (e: Exception) {
                 err(e.message ?: "exception")
+            }
+            // One that moved nothing or was refused counts too: what the state shows now is after it
+            if (origin == ControlOrigin.COMPUTER && (params["action"] == "camera" || params["action"] == "zoom")) {
+                params["seq"]?.toLongOrNull()?.takeIf { it > appliedSeq }?.let {
+                    appliedSeq = it
+                    onApplied(it)
+                }
             }
             if (bumped) {
                 changed.signalAll()

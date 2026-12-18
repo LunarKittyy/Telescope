@@ -108,7 +108,7 @@ JSON body `{"action": "<action>", ...params}`.
 
 | `action` | extra params | effect |
 |---|---|---|
-| `camera` | `id=<id> reset_zoom=1` | Switch camera (group `lens`). `reset_zoom=1` (the desktop sends it) starts the new lens unzoomed (group `zoom`), so no frame of it gets the last lens's crop. Unsupported manual settings or Camera2 auto-hold locks (`ae_lock`, `awb_lock`, `af_lock`) drop on a lens without them and bump their group revision |
+| `camera` | `id=<id> reset_zoom=1 seq=<n>` | Switch camera (group `lens`). `reset_zoom=1` (the desktop sends it) starts the new lens unzoomed (group `zoom`), so no frame of it gets the last lens's crop. Unsupported manual settings or Camera2 auto-hold locks (`ae_lock`, `awb_lock`, `af_lock`) drop on a lens without them and bump their group revision |
 | `resolution` | `width=<int> height=<int>` | Set the capture resolution to one of the lens's reported supported sizes |
 | `auto` | - | Restore auto exposure and clear `ae_lock` (group `exposure`) |
 | `exposure` | `iso=<int> shutter=<long ns>` | Set manual ISO and shutter in one step, each fitted to the lens's range (0 or less is refused; group `exposure`) |
@@ -127,7 +127,7 @@ JSON body `{"action": "<action>", ...params}`.
 | `focus_point` | `x=<0..1> y=<0..1> [size=<0..1>]` | Focus on a point of the stream frame (group `focus`), and meter exposure there while it's automatic (group `exposure`). `size` is the region's side as a fraction of the frame's shorter side (default 0.1). Refused on a lens without `supportsFocusPoint`. `/v1/state` then reports `focus_mode: "point"` |
 | `meter_point` | `x=<0..1> y=<0..1> [size=<0..1>]` | Meter exposure on a point of the stream frame while it's automatic and leave focus as it is, for a lens that can't focus on a point. Leaves the exposure revision unchanged. Same `size` as `focus_point`. Refused on a lens without `supportsMeterPoint`. Ends with `focus_point`, `focus_mode` or a lens switch |
 | `focus_distance` | `value=<float diopters>` | Set manual focus distance, fitted to 0-`minFocusDistance` (group `focus`) |
-| `zoom` | `ratio=<float> crop=<float> x=<0..1> y=<0..1>` | Zoom on the phone (group `zoom`): `ratio` is the centred zoom (a multi-lens camera switches lens on it), `crop` extra zoom inside that, centred on `x`, `y` of the view. Android only crops inside the picture at `ratio` 1 and ignores the crop above it, so to a phone with `cropTags` the desktop sends `crop` 1 with a longer lens and crops the rest itself. The desktop sends at most ten a second, the latest framing |
+| `zoom` | `ratio=<float> crop=<float> x=<0..1> y=<0..1> seq=<n>` | Zoom on the phone (group `zoom`): `ratio` is the centred zoom (a multi-lens camera switches lens on it), `crop` extra zoom inside that, centred on `x`, `y` of the view. Android only crops inside the picture at `ratio` 1 and ignores the crop above it, so to a phone with `cropTags` the desktop sends `crop` 1 with a longer lens and crops the rest itself. The desktop sends at most ten a second, the latest framing |
 | `ae_comp` | `value=<int steps>` | Set exposure compensation, in the lens's AE-compensation steps (see `aeCompStep`), fitted to `aeCompMin`-`aeCompMax` (group `exposure`) |
 | `nr_mode` | `value=<int 0-4>` | Set noise reduction mode (desktop UI only offers 0/1/2 = Off/Fast/High Quality) |
 | `edge_mode` | `value=<int 0-3>` | Set sharpening/edge mode (desktop UI only offers 0/1/2 = Off/Fast/High Quality) |
@@ -156,6 +156,8 @@ All responses: `{"ok": true}` or `{"ok": false, "error": "..."}`.
 Five control groups can be changed on both the phone and the computer. `exposure` (`auto`, `iso`, `shutter`, `exposure`, `exposure_hold`, `ae_comp`, `ae_lock` and the metering part of `focus_point`), `wb` (`wb_auto`, `wb_gains`, `wb_kelvin`, `wb_hold`, `awb_lock`), `focus` (`focus_mode`, `focus_distance`, `af_lock` and the focus part of `focus_point`), `zoom` (`zoom`) and `lens` (`camera`). The other controls (`bitrate`, `fps_target`, `jpeg_quality`, `nr_mode`, `edge_mode`, `ois`, `torch`, `low_light`, `clean_video`, `black_level_lock`, `resolution`, `notes`, `stats`, `camera_on`, `keyframe`) are desktop-only and have no group or revision. `meter_point` also has no group or revision.
 
 Every applied change to a group bumps its revision number (starting at 0 per stream run) and records its `origin` (`phone` or `computer`). Side effects bump too, for example a lens switch that drops manual focus or `af_lock` bumps both `lens` and `focus`. All controls from HTTP and from the phone UI go through one serialized handler.
+
+The desktop numbers every `camera` and `zoom` it sends with a rising `seq`, and `/v1/state` echoes the highest one taken in as `applied_seq` (0 before any). The phone keeps that number over restarts of the stream and the app. The desktop doesn't take the lens or zoom from a state that echoes less than the last one it sent, since that state was read before it. An older phone leaves `applied_seq` out and every state counts.
 
 Revisions are only for adoption. The computer is above the phone and the phone does not refuse its changes (no lock or stale refusals). The last change wins. A control doesn't carry a revision.
 

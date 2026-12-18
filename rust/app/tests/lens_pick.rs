@@ -51,6 +51,8 @@ fn max_zoom(s: &mut State, max_zoom: i32) {
     s.deliver_events();
 }
 
+const NAMES: [&str; 4] = ["view", "camera_control", "transforms", "presets"];
+
 fn streaming(state: Value) -> State {
     let file = ConfigFile::at(scratch_dir("lens-pick").join("telescope_config.json"));
     let mut config = json!({"selected_device": "phone"});
@@ -61,14 +63,23 @@ fn streaming(state: Value) -> State {
     s.register(Box::new(PresetsPlugin::new())).unwrap();
     s.apply_saved_config();
     s.deliver_events();
-    let names = ["view", "camera_control", "transforms", "presets"].map(String::from);
-    s.call_hook(&names, &Hook::StreamStart(StreamInfo { source_id: "phone".into(), url: "url".into(), session: 1 }));
-    let said = s.vc.phone_state(&s.view, &state, 0.0);
-    s.apply_said(said);
-    s.each(|p, host| p.on_phone_state(host, &state));
+    start(&mut s, state);
     s.bus.emit(Event::PhonesChanged { count: 1 });
     s.deliver_events();
     s
+}
+
+fn start(s: &mut State, state: Value) {
+    s.call_hook(&NAMES.map(String::from), &Hook::StreamStart(StreamInfo { source_id: "phone".into(), url: "url".into(), session: 1 }));
+    let said = s.vc.phone_state(&s.view, &state, 0.0);
+    s.apply_said(said);
+    s.each(|p, host| p.on_phone_state(host, &state));
+    s.deliver_events();
+}
+
+fn stop(s: &mut State) {
+    s.call_hook(&NAMES.map(String::from), &Hook::StreamStop);
+    s.deliver_events();
 }
 
 fn ui(s: &mut State, plugin: &str, callback: &str, args: Vec<Value>) {
@@ -202,6 +213,29 @@ fn a_preset_for_a_longer_lens_stops_at_max_zoom() {
     apply(&mut s, "close");
     // 4x on the 51mm is 2.04 of its picture
     assert_eq!(framing(&s), (json!(4.0), json!(2.0392), json!(1.0), json!(2.04)));
+}
+
+#[test]
+fn a_lens_picked_under_a_low_max_zoom_still_starts_unzoomed() {
+    let mut s = streaming(phone("0"));
+    max_zoom(&mut s, 4);
+    zoom_to(&mut s, 3.0);
+    pick(&mut s, 2);
+    assert_eq!(framing(&s), (json!(1.96), json!(1.0), json!(1.0), json!(1.0)));
+}
+
+#[test]
+fn a_preset_applied_while_stopped_stops_at_max_zoom_when_its_lens_lands() {
+    let mut s = streaming(phone("0"));
+    pick(&mut s, 2);
+    zoom_to(&mut s, 6.0);
+    save(&mut s, "close");
+    pick(&mut s, 0);
+    stop(&mut s);
+    max_zoom(&mut s, 4);
+    apply(&mut s, "close");
+    start(&mut s, phone("0"));
+    assert_eq!((shown(&s, "zoom"), (f64::from(s.view.zoom) * 100.0).round() / 100.0), (json!(4.0), 2.04));
 }
 
 #[test]

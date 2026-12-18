@@ -143,6 +143,7 @@ data class V1State(
     val origin: Map<String, String> = emptyMap(),   // "phone" or "computer" per control group
     val orientation: Int? = null,                   // degrees clockwise from upright (0, 90, 180 or 270); left out until the phone has felt how it is held
     val phone_controls: Boolean = false,            // true when phone UI controls are enabled for this stream
+    val applied_seq: Long? = null,                  // highest "seq" of a lens or zoom command taken in (0 before any); an older phone leaves it out
     val lens_focus: Float? = null,  // diopters where the lens is focused now, from the camera's results, on auto too; an older phone leaves it out
     val frame_iso: Int? = null,  // the ISO the last frame used, on auto exposure too (iso is only the manual one); an older phone leaves it out
     val frame_shutter_ns: Long? = null,  // and its exposure time

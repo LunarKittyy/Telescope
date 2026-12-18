@@ -40,50 +40,72 @@ pub fn origin_of<'a>(state: &'a Value, group: &str) -> Option<&'a str> {
     state.get("origin")?.get(group)?.as_str()
 }
 
-/// The lens the computer last picked on a phone. A state read before the pick got there still shows what was done on the lens
-/// before, which mustn't take the pick back.
+/// Lens and zoom commands to a phone carry a rising number, and its state echoes the highest it applied (`applied_seq`). A state
+/// that echoes less than the last one sent was read before it, so its lens and zoom are old news. An older app echoes nothing
+/// and every state of it counts. The phone's echo never goes back, not even over a restart of its app.
 #[derive(Default)]
-pub struct LensPick {
+pub struct CommandOrder {
+    sent: u64,
+    /// The last one the phone answered.
+    acked: u64,
+    /// The lens as last picked here or shown by a state that counts.
     lens: Option<String>,
-    /// The lens revision of the newest state let through, and the first one that can hold the pick.
-    rev: u64,
-    floor: u64,
+    /// The lens and zoom revisions of the last state that counted.
+    revs: [u64; 2],
 }
 
-impl LensPick {
-    /// A "camera" control for `id` is going out.
-    pub fn sent(&mut self, id: &str) {
-        if self.lens.as_deref() != Some(id) {
-            self.floor = self.floor.max(self.rev) + 1;
-            self.lens = Some(id.to_string());
+impl CommandOrder {
+    /// The command numbered `seq` is queued, with the lens it picks if it is a lens switch. True when that is another lens than the one known.
+    pub fn sent(&mut self, seq: u64, lens: Option<&str>) -> bool {
+        self.sent = seq;
+        let Some(id) = lens.filter(|id| self.lens.as_deref() != Some(*id)) else { return false };
+        self.lens = Some(id.to_string());
+        true
+    }
+
+    /// The phone took the command numbered `seq`.
+    pub fn delivered(&mut self, seq: u64) {
+        self.acked = seq;
+    }
+
+    /// The command numbered `seq` never got there, or was turned down: no state has to echo it.
+    pub fn gave_up(&mut self, seq: u64) {
+        if self.sent == seq {
+            (self.sent, self.lens) = (self.acked, None);
         }
     }
 
-    /// The pick never got there.
-    pub fn failed(&mut self) {
-        (self.lens, self.floor) = (None, 0);
-    }
-
-    /// Marks the lens and zoom of a state from before the pick as the computer's, so nothing takes them over.
+    /// Takes the lens and zoom of a state read before the last command out of it: they stay as the last state that counted had them.
     pub fn screen(&mut self, state: &mut Value) {
-        let Some(&rev) = revs_of(state).get("lens") else { return };
+        if state.get("applied_seq").and_then(Value::as_u64).is_some_and(|echo| echo < self.sent) {
+            return self.take_out(state);
+        }
         let current = state.get("cameras").and_then(Value::as_array)
             .and_then(|c| c.iter().find(|c| c.get("current") == Some(&Value::Bool(true))))
-            .and_then(|c| c.get("id")).and_then(Value::as_str).map(str::to_string);
-        // A count that went back is a phone that started again
-        if rev < self.rev {
-            self.floor = 0;
-        } else if (rev < self.floor || (rev == self.floor && origin_of(state, "lens") == Some("phone"))) && current.is_some() && current != self.lens {
-            for group in ["lens", "zoom"] {
-                if origin_of(state, group).is_some() {
-                    state["origin"][group] = "computer".into();
-                }
-            }
-            return;
+            .and_then(|c| c.get("id")).and_then(Value::as_str);
+        if let Some(id) = current {
+            self.lens = Some(id.to_string());
         }
-        self.rev = rev;
-        if current.is_some() {
-            self.lens = current;
+        let revs = revs_of(state);
+        self.revs = ["lens", "zoom"].map(|group| revs.get(group).copied().unwrap_or(0));
+    }
+
+    fn take_out(&self, state: &mut Value) {
+        for (group, rev) in ["lens", "zoom"].into_iter().zip(self.revs) {
+            if state.get("revs").and_then(|r| r.get(group)).is_some() {
+                state["revs"][group] = rev.into();
+            }
+            if origin_of(state, group).is_some() {
+                state["origin"][group] = "computer".into();
+            }
+        }
+        let Some(lens) = self.lens.as_deref() else { return };
+        let Some(cameras) = state.get_mut("cameras").and_then(Value::as_array_mut) else { return };
+        if cameras.iter().any(|c| c.get("id").and_then(Value::as_str) == Some(lens)) {
+            for camera in cameras.iter_mut().filter_map(Value::as_object_mut) {
+                let current = camera.get("id").and_then(Value::as_str) == Some(lens);
+                camera.insert("current".into(), current.into());
+            }
         }
     }
 }
@@ -128,29 +150,34 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn a_state_from_before_the_pick_keeps_its_lens_and_zoom_to_itself() {
-        let state = |lens: &str, rev: u64, origin: &str| {
-            json!({"cameras": [{"id": lens, "current": true}], "revs": {"lens": rev}, "origin": {"lens": origin, "zoom": "phone"}})
+    fn a_state_from_before_the_last_command_keeps_its_lens_and_zoom_to_itself() {
+        let state = |lens: &str, rev: u64, applied: Option<u64>| {
+            let mut s = json!({"cameras": [{"id": "0", "current": lens == "0"}, {"id": "2", "current": lens == "2"}],
+                               "revs": {"lens": rev, "zoom": rev}, "origin": {"lens": "phone", "zoom": "phone"}});
+            if let Some(applied) = applied {
+                s["applied_seq"] = applied.into();
+            }
+            s
         };
-        let screened = |pick: &mut LensPick, mut s: Value| {
-            pick.screen(&mut s);
-            s["origin"]["zoom"] == "computer"
+        let screened = |order: &mut CommandOrder, mut s: Value| {
+            let was = s.clone();
+            order.screen(&mut s);
+            s != was
         };
-        let mut pick = LensPick::default();
-        assert!(!screened(&mut pick, state("0", 0, "computer")));
-        pick.sent("2");
-        assert!(screened(&mut pick, state("0", 0, "computer")), "zoomed before the pick got there");
-        assert!(screened(&mut pick, state("4", 1, "phone")), "switched before the pick got there");
-        assert!(!screened(&mut pick, state("2", 2, "computer")), "the pick is there");
-        assert!(!screened(&mut pick, state("0", 3, "phone")), "switched on the phone since");
-        // Picking the lens the phone is on moves nothing, so its next switch still counts
-        pick.sent("0");
-        assert!(!screened(&mut pick, state("4", 4, "phone")));
-        pick.sent("2");
-        pick.failed();
-        assert!(!screened(&mut pick, state("4", 4, "phone")), "the pick never got there");
-        pick.sent("2");
-        assert!(!screened(&mut pick, state("0", 0, "phone")), "the phone started again");
+        let mut order = CommandOrder::default();
+        assert!(!screened(&mut order, state("0", 0, Some(0))));
+        assert!(order.sent(5, Some("2")));
+        assert!(!order.sent(6, Some("2")), "the lens it is going to anyway");
+        assert!(screened(&mut order, state("0", 1, Some(5))), "one command short");
+        assert!(!screened(&mut order, state("2", 2, Some(6))));
+        assert!(!screened(&mut order, state("0", 3, Some(6))), "switched on the phone since");
+        order.delivered(6);
+        order.sent(7, None);
+        order.gave_up(7);
+        assert!(!screened(&mut order, state("0", 4, Some(6))), "it never got there");
+        assert!(screened(&mut order, state("2", 5, Some(5))), "the one that did still counts");
+        order.sent(9, None);
+        assert!(!screened(&mut order, state("0", 0, None)), "an older app");
     }
 
     #[test]

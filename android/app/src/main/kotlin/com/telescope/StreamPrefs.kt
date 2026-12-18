@@ -14,6 +14,7 @@ object StreamPrefs {
     private const val KEY_WIDTH = "last_width"
     private const val KEY_HEIGHT = "last_height"
     private const val KEY_OIS = "last_ois"
+    private const val KEY_APPLIED_SEQ = "applied_seq"
 
     val DEFAULT_SELECTION = Selection("0", "", 1920, 1080, true)
 
@@ -28,6 +29,13 @@ object StreamPrefs {
 
     fun of(context: Context): SharedPreferences =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    // The computer ignores the lens and zoom of an echo lower than its last command, so it has to outlive the stream and the app
+    fun appliedSeq(context: Context): Long = of(context).getLong(KEY_APPLIED_SEQ, 0L)
+
+    fun setAppliedSeq(context: Context, value: Long) {
+        of(context).edit().putLong(KEY_APPLIED_SEQ, value).apply()
+    }
 
     fun localOnly(context: Context): Boolean =
         of(context).getBoolean(KEY_LOCAL_ONLY, false)

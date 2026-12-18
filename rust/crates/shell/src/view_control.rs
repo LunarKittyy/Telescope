@@ -87,6 +87,16 @@ struct Behind {
     zoom_auto: bool,
 }
 
+/// Marks what these say about the zoom as following a lens flipped on the phone.
+fn by_phone(mut said: Vec<Said>) -> Vec<Said> {
+    for s in &mut said {
+        if let Said::Emit(Event::ViewStatus { status }) = s {
+            status["from_phone"] = Value::Bool(true);
+        }
+    }
+    said
+}
+
 fn with_crop(view: &View, (zoom, pan_x, pan_y): (f64, f64, f64)) -> View {
     View { zoom: zoom as f32, pan_x: pan_x as f32, pan_y: pan_y as f32, ..view.clone() }
 }
@@ -457,7 +467,7 @@ impl ViewController {
         if out.is_empty() {
             out.push(self.view_status());
         }
-        out
+        by_phone(out)
     }
 
     /// A phone poll found the phone on this lens, and CameraSwitched for it comes next.
@@ -478,7 +488,7 @@ impl ViewController {
         let current = self.family.as_ref().is_some_and(|f| Some(f.current_id.as_str()) == cam_id);
         // Already taken in by phone_lens_zoomed.
         if from_phone && current {
-            return self.camera_caps(view, Some(cam), now);
+            return by_phone(self.camera_caps(view, Some(cam), now));
         }
         // Same lens clicked explicitly on desktop (e.g. picking active ultrawide): drop Auto if it's a physical lens.
         if current {
@@ -547,7 +557,7 @@ impl ViewController {
         if let Some(ev) = adopt {
             out.push(Said::Emit(ev));
         }
-        out
+        if from_phone { by_phone(out) } else { out }
     }
 
     pub fn camera_caps(&mut self, view: &View, cam: Option<&Value>, now: f64) -> Vec<Said> {
@@ -649,6 +659,7 @@ impl ViewController {
             zoom_min: self.zoom_min(),
             zoom_auto: streaming && self.zoom_auto,
             zoom_stops: self.zoom_stops(),
+            from_phone: false,
         };
         Said::Emit(Event::ViewStatus { status: serde_json::to_value(status).unwrap_or(Value::Null) })
     }

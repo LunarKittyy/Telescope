@@ -144,6 +144,7 @@
     },
     "orientation": 90,
     "phone_controls": true,
+    "applied_seq": 1797000000000007,
     "lens_focus": 2.5,
     "frame_iso": 400,
     "frame_shutter_ns": 16666666,

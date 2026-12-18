@@ -45,6 +45,7 @@ class StateExampleTest {
         origin = mapOf("exposure" to "computer", "wb" to "phone", "focus" to "phone", "zoom" to "computer", "lens" to "computer"),
         orientation = 90,
         phone_controls = true,
+        applied_seq = 1_797_000_000_000_007L,
         lens_focus = 2.5f,
         frame_iso = 400, frame_shutter_ns = 16_666_666L, af_state = "focused", ae_state = "converged", nr_mode = 2, edge_mode = 2, ae_comp = -3,
         black_level_lock = true, torch = true, jpeg_quality = 90, phone_fps = 30, camera_fps = 29.8,

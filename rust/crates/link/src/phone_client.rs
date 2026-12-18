@@ -8,7 +8,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
-use telescope_core::control_groups::{LensPick, group_of, phone_moved, revs_of, Revs, GROUPS, REFUSED, STATE_READ_TICKET};
+use telescope_core::control_groups::{CommandOrder, group_of, phone_moved, revs_of, Revs, GROUPS, REFUSED, STATE_READ_TICKET};
 use telescope_core::link::PhoneControl;
 
 /// Each Next or Previous counts, so these go out one by one.
@@ -241,7 +241,7 @@ struct State {
     reads_taken: u64,
     /// How the phone is held (0, 90, 180 or 270), from the last state read.
     held: Option<i64>,
-    lens_pick: LensPick,
+    order: CommandOrder,
 }
 
 fn action_of(params: &Value) -> Option<&str> {
@@ -355,6 +355,8 @@ struct Inner {
     wake: (Mutex<bool>, Condvar),
     retry: Retry,
     sender: Sender,
+    /// What lens and zoom commands are numbered from: a clock, so a client that takes over counts on from the last one.
+    epoch: u64,
     /// Why the phone refused the last control the real sender sent ("no_measurement"), taken by deliver.
     refusal: Arc<Mutex<Option<String>>>,
     /// Whoever hears the phone's own changes (watch_changes), also told when it refused a control.
@@ -398,6 +400,7 @@ impl ControlClient {
             base: Mutex::new(base_of(stream_url)), auth, state: Mutex::default(), queued: Condvar::new(),
             closed: AtomicBool::new(false), watching: AtomicBool::new(false), wake: (Mutex::new(false), Condvar::new()), retry, sender,
             refusal, watcher: Mutex::new(None),
+            epoch: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64 * 1000),
         }) }
     }
 
@@ -527,21 +530,26 @@ impl ControlClient {
     /// send with the state already locked, so a resend decided under that lock can't land after a newer value.
     fn enqueue(&self, st: &mut State, params: &Value) {
         let action = get(params, "action").and_then(Value::as_str).map(str::to_string);
-        let mut params = params.clone();
-        if let (Some("camera"), Some(map)) = (action.as_deref(), params.as_object_mut()) {
-            if let Some(id) = map.get("id").and_then(Value::as_str) {
-                st.lens_pick.sent(id);
-            }
-            // The phone starts a new lens unzoomed. The old lens's zoom mustn't follow it there, and the new one's goes right away
-            map.insert("reset_zoom".into(), "1".into());
-            let zoom = Some("zoom".to_string());
-            st.pending.remove(&zoom);
-            st.paced_at.remove(&zoom);
-            st.settings.retain(|(a, _)| a != "zoom");
-        }
-        let params = &params;
         st.seq += 1;
         let seq = st.seq;
+        let mut params = params.clone();
+        let lens = action.as_deref() == Some("camera");
+        if lens || action.as_deref() == Some("zoom") {
+            let id = params.get("id").and_then(Value::as_str).filter(|_| lens);
+            let switches = st.order.sent(self.inner.epoch + seq, id);
+            if let Some(map) = params.as_object_mut().filter(|_| lens) {
+                // The phone starts a new lens unzoomed
+                map.insert("reset_zoom".into(), "1".into());
+            }
+            if switches {
+                // The old lens's zoom mustn't follow onto the new one, and the new one's goes right away
+                let zoom = Some("zoom".to_string());
+                st.pending.remove(&zoom);
+                st.paced_at.remove(&zoom);
+                st.settings.retain(|(a, _)| a != "zoom");
+            }
+        }
+        let params = &params;
         if let Some(a) = &action {
             st.resent.remove(a);
             if a == "focus_point" {
@@ -727,6 +735,12 @@ impl ControlClient {
     /// now would undo that change) isn't sent again.
     fn deliver_from(&self, params: &Value, seq: Option<u64>, pause: impl Fn(Duration) -> bool) {
         let action = get(params, "action").and_then(Value::as_str).map(str::to_string);
+        let number = seq.filter(|_| matches!(action.as_deref(), Some("camera" | "zoom"))).map(|seq| self.inner.epoch + seq);
+        let numbered = number.map(|n| {
+            let mut wire = params.clone();
+            wire["seq"] = n.to_string().into();
+            wire
+        });
         let retry = self.inner.retry;
         let deadline = Instant::now() + retry.for_;
         let mut wait = retry.first_wait;
@@ -740,7 +754,7 @@ impl ControlClient {
             if self.closed() || (retrying || seq.is_some()) && superseded() {
                 return;
             }
-            if (self.inner.sender)(&base, params) {
+            if (self.inner.sender)(&base, numbered.as_ref().unwrap_or(params)) {
                 break;
             }
             if self.closed() || superseded() {
@@ -748,8 +762,8 @@ impl ControlClient {
             }
             if Instant::now() + wait > deadline {
                 log::warn!("Gave up sending {} to the phone", action.as_deref().unwrap_or("?"));
-                if action.as_deref() == Some("camera") {
-                    self.inner.state.lock().unwrap().lens_pick.failed();
+                if let Some(number) = number {
+                    self.inner.state.lock().unwrap().order.gave_up(number);
                 }
                 return;
             }
@@ -760,6 +774,11 @@ impl ControlClient {
             wait = (wait * 2).min(retry.max_wait);
         }
         let refusal = self.inner.refusal.lock().unwrap().take();
+        if let Some(number) = number {
+            let order = &mut self.inner.state.lock().unwrap().order;
+            // A phone that wasn't ready to take it in won't echo it
+            if refusal.is_some() { order.gave_up(number) } else { order.delivered(number) }
+        }
         if let Some(why) = refusal {
             self.refused(params, &why);
         }
@@ -775,9 +794,6 @@ impl ControlClient {
                 st.settings.retain(|(a, _)| *a != action);
             }
             st.resent.remove(&action);
-            if action == "camera" {
-                st.lens_pick.failed();
-            }
         }
         let watcher = self.inner.watcher.lock().unwrap().clone();
         if let Some(watcher) = watcher.filter(|_| !self.closed()) {
@@ -846,7 +862,7 @@ impl PhoneControl for ControlClient {
     }
 
     fn note_state(&self, state: &mut Value) {
-        self.inner.state.lock().unwrap().lens_pick.screen(state);
+        self.inner.state.lock().unwrap().order.screen(state);
         ControlClient::note_state(self, state);
     }
 
@@ -864,6 +880,14 @@ mod tests {
 
     fn quick() -> Retry {
         Retry { for_: Duration::from_secs(15), first_wait: Duration::from_millis(10), max_wait: Duration::from_millis(20) }
+    }
+
+    /// A body without the number lens and zoom commands carry.
+    fn unnumbered(mut body: Value) -> Value {
+        if let Some(map) = body.as_object_mut() {
+            map.remove("seq");
+        }
+        body
     }
 
     /// A client whose sends are recorded and go by a script: true got there, false was lost on the way.
@@ -901,7 +925,7 @@ mod tests {
         }
 
         fn received(&self) -> Vec<Value> {
-            self.server.seen.lock().unwrap().iter().map(|s| serde_json::from_slice(&s.body).unwrap()).collect()
+            self.server.seen.lock().unwrap().iter().map(|s| unnumbered(serde_json::from_slice(&s.body).unwrap())).collect()
         }
 
         fn wait_for(&self, n: usize) {
@@ -971,7 +995,7 @@ mod tests {
         let sent: Arc<Mutex<Vec<Value>>> = Arc::default();
         let log = sent.clone();
         let sender: Sender = Box::new(move |_: &str, params: &Value| {
-            log.lock().unwrap().push(params.clone());
+            log.lock().unwrap().push(unnumbered(params.clone()));
             true
         });
         let client = ControlClient::unstarted("http://phone/video", PhoneAuth::new("tok", ""), Retry::default(), Some(sender));
@@ -990,18 +1014,87 @@ mod tests {
                                            json!({"action": "zoom", "crop": 1})]);
     }
 
+    /// A state of a phone that echoes `applied` as the last lens or zoom command it took in, on `lens` of "0" and "2".
+    fn ordered(lens: &str, revs: (u64, u64), origin: &str, applied: u64) -> Value {
+        let camera = |id: &str| json!({"id": id, "current": id == lens});
+        json!({"cameras": [camera("0"), camera("2")], "revs": {"lens": revs.0, "zoom": revs.1}, "origin": {"lens": origin, "zoom": origin},
+               "applied_seq": applied})
+    }
+
+    fn numbers(sent: &[Value]) -> Vec<u64> {
+        sent.iter().filter_map(|p| p["seq"].as_str()?.parse().ok()).collect()
+    }
+
     #[test]
-    fn a_state_from_before_a_lens_pick_doesnt_take_it_back() {
-        let client = ControlClient::unstarted("http://phone/video", PhoneAuth::new("tok", ""), Retry::default(), None);
-        let state = |lens: &str, rev: u64, origin: &str| json!({"cameras": [{"id": lens, "current": true}], "revs": {"lens": rev, "zoom": rev},
-            "origin": {"lens": origin, "zoom": origin}});
-        PhoneControl::note_state(&client, &mut state("0", 0, "computer"));
+    fn lens_and_zoom_commands_carry_a_rising_number() {
+        let (client, tries) = scripted(vec![true; 10], quick());
         client.send(&json!({"action": "camera", "id": "2"}));
-        // A pinch on the lens before, read before the pick got there
-        let mut late = state("0", 1, "phone");
+        client.send(&json!({"action": "iso", "value": 100}));
+        client.send(&json!({"action": "zoom", "crop": 2}));
+        let sent = sent_all(&client, &tries);
+        let [camera, zoom] = numbers(&sent)[..] else { panic!("{sent:?}") };
+        assert!(zoom > camera && sent[1].get("seq").is_none(), "{sent:?}");
+        // And a client that takes over goes on counting up
+        std::thread::sleep(Duration::from_millis(5));
+        let (next, tries) = scripted(vec![true; 10], quick());
+        next.send(&json!({"action": "zoom", "crop": 1}));
+        assert!(numbers(&sent_all(&next, &tries))[0] > zoom);
+    }
+
+    #[test]
+    fn a_pinch_from_before_two_picks_isnt_taken() {
+        let (client, _) = scripted(vec![true; 10], quick());
+        PhoneControl::note_state(&client, &mut ordered("0", (0, 0), "computer", 0));
+        client.send(&json!({"action": "camera", "id": "2"}));
+        client.send(&json!({"action": "camera", "id": "0"}));
+        // On the lens the second pick went back to, yet from before both
+        let mut late = ordered("0", (0, 1), "phone", 0);
         PhoneControl::note_state(&client, &mut late);
-        assert_eq!(late["origin"], json!({"lens": "computer", "zoom": "computer"}));
+        assert_eq!((&late["revs"], &late["origin"]), (&json!({"lens": 0, "zoom": 0}), &json!({"lens": "computer", "zoom": "computer"})));
+    }
+
+    #[test]
+    fn a_full_state_from_before_a_pick_shows_the_lens_picked() {
+        let (client, _) = scripted(vec![true; 10], quick());
+        PhoneControl::note_state(&client, &mut ordered("0", (0, 0), "computer", 0));
+        client.send(&json!({"action": "camera", "id": "2"}));
+        let mut late = ordered("0", (0, 0), "computer", 0);
+        PhoneControl::note_state(&client, &mut late);
+        assert_eq!(late["cameras"], ordered("2", (0, 0), "computer", 0)["cameras"]);
         assert_eq!(client.drain_queue(), [Some("camera".to_string())], "the pick still goes out");
+    }
+
+    #[test]
+    fn a_switch_on_the_phone_is_heard_after_a_pick_that_was_given_up() {
+        let tries: Arc<Mutex<Vec<Value>>> = Arc::default();
+        let record = tries.clone();
+        // The pick of "2" never gets there
+        let sender: Sender = Box::new(move |_: &str, params: &Value| {
+            record.lock().unwrap().push(params.clone());
+            params["id"] != "2"
+        });
+        let retry = Retry { for_: Duration::from_millis(25), first_wait: Duration::from_millis(10), max_wait: Duration::from_millis(10) };
+        let client = ControlClient::unstarted("http://phone/video", PhoneAuth::new("tok", ""), retry, Some(sender));
+        PhoneControl::note_state(&client, &mut ordered("0", (0, 0), "computer", 0));
+        client.send(&json!({"action": "camera", "id": "2"}));
+        sent_all(&client, &tries);
+        // Back to the lens the phone never left: it takes that in without moving anything
+        client.send(&json!({"action": "camera", "id": "0"}));
+        let applied = numbers(&sent_all(&client, &tries)).last().copied().unwrap_or(0);
+        let mut switched = ordered("2", (1, 1), "phone", applied);
+        PhoneControl::note_state(&client, &mut switched);
+        assert_eq!(switched["origin"], json!({"lens": "phone", "zoom": "phone"}));
+    }
+
+    #[test]
+    fn picking_the_lens_already_on_its_way_keeps_the_zoom_waiting_behind_it() {
+        let (client, tries) = scripted(vec![true; 10], quick());
+        client.send(&json!({"action": "camera", "id": "2"}));
+        client.send(&json!({"action": "zoom", "crop": 2}));
+        client.send(&json!({"action": "camera", "id": "2"}));
+        let sent = sent_all(&client, &tries);
+        assert!(sent.iter().any(|p| p["action"] == "zoom" && p["crop"] == 2), "{sent:?}");
+        assert!(client.settings().iter().any(|p| p["action"] == "zoom"), "and it is still sent again when needed");
     }
 
     #[test]
@@ -1090,7 +1183,7 @@ mod tests {
         client.resend_settings();
         client.end_queue();
         client.run_worker();
-        assert_eq!(*tries.lock().unwrap(), settings);
+        assert_eq!(tries.lock().unwrap().iter().cloned().map(unnumbered).collect::<Vec<_>>(), settings);
     }
 
     #[test]

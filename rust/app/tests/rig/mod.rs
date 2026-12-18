@@ -21,7 +21,7 @@ use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::services::Services;
 use telescope_core::system::{Notifier, Tray, TrayItem};
 use telescope_core::ui::Issue;
-use telescope_core::control_groups::LensPick;
+use telescope_core::control_groups::CommandOrder;
 use telescope_core::source::{ControlClient, PairedPhone, RouteSpec, StreamSource};
 use telescope_shell::offscreen;
 use telescope_shell::session::SourceRef;
@@ -63,7 +63,8 @@ pub struct Control {
     pub resent: AtomicU32,
     pub closed: AtomicBool,
     pub retargeted: Mutex<Vec<String>>,
-    pub lens_pick: Mutex<LensPick>,
+    /// The lens and zoom commands numbered as the real client does, from 1.
+    pub order: Mutex<(u64, CommandOrder)>,
 }
 
 impl Control {
@@ -75,13 +76,15 @@ impl Control {
 
 impl PhoneControl for Control {
     fn send(&self, body: &Value) {
-        if let ("camera", Some(id)) = (body["action"].as_str().unwrap_or(""), body["id"].as_str()) {
-            self.lens_pick.lock().unwrap().sent(id);
+        if matches!(body["action"].as_str(), Some("camera" | "zoom")) {
+            let (count, order) = &mut *self.order.lock().unwrap();
+            *count += 1;
+            order.sent(*count, body["id"].as_str());
         }
         self.sent.lock().unwrap().push(body.clone());
     }
     fn note_state(&self, state: &mut Value) {
-        self.lens_pick.lock().unwrap().screen(state);
+        self.order.lock().unwrap().1.screen(state);
     }
     fn get_state(&self) -> Option<Value> {
         match std::thread::current().name() {
