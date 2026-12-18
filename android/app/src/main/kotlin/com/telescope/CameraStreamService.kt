@@ -957,13 +957,16 @@ class CameraStreamService : Service() {
             onError = { op, error -> recordControlError(op, error) })
         watchThermalStatus()
 
-        if (startOff) {
-            ctrl.openOff(initialEntry, initialOis)
-            setState(StreamState.Streaming, "cameraOffStart")
-            return START_NOT_STICKY
+        PreviewActivity.releaseStandaloneCamera {
+            if (controller !== ctrl) return@releaseStandaloneCamera  // stopped while Preview was closing
+            if (startOff) {
+                ctrl.openOff(initialEntry, initialOis)
+                setState(StreamState.Streaming, "cameraOffStart")
+            } else {
+                setState(StreamState.OpeningCamera, "onStartCommand")
+                ctrl.open(openId, physId, initialEntry, initialOis)
+            }
         }
-        setState(StreamState.OpeningCamera, "onStartCommand")
-        controller!!.open(openId, physId, initialEntry, initialOis)
         return START_NOT_STICKY
     }
 

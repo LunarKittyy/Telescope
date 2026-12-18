@@ -1,5 +1,6 @@
 package com.telescope
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -399,9 +400,17 @@ class PreviewActivity : LookActivity() {
             .let { Size(it.first, it.second) }
     } catch (_: Exception) { stream }
 
+    // The stream is about to open its camera: close this one and leave, then run [then]
+    private fun leaveForStream(then: () -> Unit) {
+        tearDownPreview()
+        finish()
+        opens.whenSettled { runOnUiThread(then) }  // a camera still opening is closed first
+    }
+
     private fun tearDownPreview() {
         if (tornDown) return
         tornDown = true
+        if (standalone === this) standalone = null
         val surface = pendingSurface
         pendingSurface = null
         if (boundToRunningStream) {
@@ -521,6 +530,7 @@ class PreviewActivity : LookActivity() {
             return
         }
 
+        standalone = this
         handlerThread = HandlerThread("PreviewCamThread").also { it.start() }
         handler = Handler(handlerThread!!.looper)
 
@@ -552,8 +562,8 @@ class PreviewActivity : LookActivity() {
             @Suppress("MissingPermission")
             manager.openCamera(openId, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
+                    if (myGeneration != standaloneGeneration) { camera.close(); open.end(); return }
                     open.end()
-                    if (myGeneration != standaloneGeneration) { camera.close(); return }
                     cameraDevice = camera
                     // The camera can be taken back (a stream starting) between here and the session: close, don't crash.
                     try { openStandaloneSession(camera, surface, physId, myGeneration) } catch (e: Exception) { lostCamera(e) }
@@ -832,6 +842,16 @@ class PreviewActivity : LookActivity() {
     }
 
     companion object {
+        // The Preview showing a camera of its own, with no stream to follow (main thread)
+        @SuppressLint("StaticFieldLeak")  // cleared when it closes
+        private var standalone: PreviewActivity? = null
+
+        // Runs [then] once no Preview holds a camera of its own: a phone may not run a second camera beside it
+        fun releaseStandaloneCamera(then: () -> Unit) {
+            val preview = standalone
+            if (preview != null) preview.leaveForStream(then) else then()
+        }
+
         private const val TAG = "PreviewActivity"
         private const val FOLLOW_MS = 500L
         private const val MAX_TRANSFORM_RETRIES = 3
