@@ -55,6 +55,22 @@ class AccessorySession(
 
     private class Conn(val socket: Socket) {
         val queue = LinkedBlockingQueue<ByteArray>(BACKLOG)
+        @Volatile var closing = false
+
+        // The one way a connection ends, whoever ends it, and it wakes the writer however full the queue is. drain: the computer
+        // ended it, so what's queued still goes to the server first.
+        fun close(drain: Boolean = false) {
+            closing = true
+            if (!drain) {
+                runCatching { socket.close() }
+                queue.clear()
+            }
+            // Refused only while the queue is full, and then the writer sees closing before it would wait again
+            queue.offer(END)
+        }
+
+        // The next thing to write, or null when the connection is over
+        fun next(): ByteArray? = (if (closing) queue.poll() else queue.take())?.takeIf { it !== END }
     }
 
     private val conns = ConcurrentHashMap<Int, Conn>()
@@ -108,8 +124,8 @@ class AccessorySession(
         when (kind) {
             PING -> send(PONG, stream, b, off, len)
             OPEN -> if (len >= 2) open(stream, ByteBuffer.wrap(b, off, 2).order(ByteOrder.LITTLE_ENDIAN).getShort().toInt() and 0xFFFF)
-            DATA -> conns[stream]?.let { if (!it.queue.offer(b.copyOfRange(off, off + len))) end(stream, tellComputer = true) }
-            CLOSE -> conns.remove(stream)?.queue?.offer(END)
+            DATA -> conns[stream]?.let { if (!it.queue.offer(b.copyOfRange(off, off + len))) end(stream, it, tellComputer = true) }
+            CLOSE -> conns.remove(stream)?.close(drain = true)
             RESET -> closeAll()
         }
     }
@@ -123,19 +139,15 @@ class AccessorySession(
             return
         }
         val conn = Conn(socket)
-        conns.put(stream, conn)?.let { it.socket.close() }
+        conns.put(stream, conn)?.close()
         // Data from the computer is written by a thread of its own, so a slow server can't hold up the pings
         thread(name = "accessory-in-$stream", isDaemon = true) {
             try {
                 val o = socket.getOutputStream()
-                while (true) {
-                    val chunk = conn.queue.take()
-                    if (chunk === END || chunk.isEmpty()) break
-                    o.write(chunk)
-                }
+                while (true) o.write(conn.next() ?: break)
                 socket.shutdownOutput()
             } catch (_: Exception) {
-                end(stream, tellComputer = true)
+                end(stream, conn, tellComputer = true)
             }
         }
         thread(name = "accessory-out-$stream", isDaemon = true) {
@@ -149,21 +161,22 @@ class AccessorySession(
                 }
             } catch (_: Exception) {
             }
-            end(stream, tellComputer = true)
+            end(stream, conn, tellComputer = true)
             runCatching { socket.close() }
         }
     }
 
     // The connection is over: the computer hears of it unless it ended it
-    private fun end(stream: Int, tellComputer: Boolean) {
-        val conn = conns.remove(stream) ?: return
-        runCatching { conn.socket.close() }
+    private fun end(stream: Int, conn: Conn, tellComputer: Boolean) {
+        // Not one that has since taken the same number
+        if (!conns.remove(stream, conn)) return
+        conn.close()
         if (tellComputer) runCatching { send(CLOSE, stream, END, 0, 0) }
     }
 
     private fun closeAll() {
         for (stream in conns.keys.toList()) {
-            conns.remove(stream)?.let { runCatching { it.socket.close() } }
+            conns.remove(stream)?.close()
         }
     }
 }

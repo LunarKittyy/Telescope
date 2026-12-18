@@ -141,4 +141,97 @@ class AccessorySessionTest {
         c.ended.join(2000)
         assertTrue(!c.ended.isAlive)
     }
+
+    private fun writer(stream: Int) = Thread.getAllStackTraces().keys.firstOrNull { it.name == "accessory-in-$stream" && it.isAlive }
+
+    private fun assertWriterEnds(stream: Int) {
+        val thread = writer(stream) ?: return
+        thread.join(2000)
+        assertTrue(!thread.isAlive, "the writer of stream $stream is still waiting")
+    }
+
+    // A server that takes connections and then does nothing with them
+    private fun idleServer(): ServerSocket {
+        val server = ServerSocket(0, 4, java.net.InetAddress.getByName("127.0.0.1"))
+        val held = mutableListOf<java.net.Socket>()
+        thread(isDaemon = true) { runCatching { while (true) held.add(server.accept()) } }
+        return server
+    }
+
+    // A ping answered after it says the frames before have been dealt with
+    private fun Computer.caughtUp() {
+        send(AccessorySession.PING, 0, ByteArray(0))
+        while (frame().first != AccessorySession.PONG) continue
+    }
+
+    @Test
+    fun `the server closing a connection ends its writer`() {
+        val server = ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
+        val accepted = java.util.concurrent.CompletableFuture<java.net.Socket>()
+        thread(isDaemon = true) { accepted.complete(server.accept()) }
+        val c = Computer(setOf(server.localPort))
+        c.send(AccessorySession.OPEN, 41, c.port(server.localPort))
+        c.caughtUp()
+        assertTrue(writer(41) != null)
+        accepted.get().close()
+        assertEquals(AccessorySession.CLOSE, c.frame().first)
+        assertWriterEnds(41)
+        c.close()
+        server.close()
+    }
+
+    @Test
+    fun `a reset, a close and the cable going each end the writers`() {
+        val server = idleServer()
+        val c = Computer(setOf(server.localPort))
+        for (stream in listOf(42, 43, 44)) c.send(AccessorySession.OPEN, stream, c.port(server.localPort))
+        c.send(AccessorySession.CLOSE, 42, ByteArray(0))
+        c.caughtUp()
+        assertWriterEnds(42)
+        c.send(AccessorySession.RESET, 0, ByteArray(0))
+        c.caughtUp()
+        assertWriterEnds(43)
+        assertWriterEnds(44)
+        c.send(AccessorySession.OPEN, 45, c.port(server.localPort))
+        c.caughtUp()
+        c.close()
+        c.ended.join(2000)
+        assertWriterEnds(45)
+        server.close()
+    }
+
+    @Test
+    fun `a server that stops reading is cut and its writer ends`() {
+        val server = idleServer()
+        val c = Computer(setOf(server.localPort))
+        c.send(AccessorySession.OPEN, 46, c.port(server.localPort))
+        // Far more than the socket and the queue hold
+        val chunk = ByteArray(AccessorySession.MAX_PAYLOAD)
+        val sending = thread(isDaemon = true) { runCatching { repeat(2000) { c.send(AccessorySession.DATA, 46, chunk) } } }
+        val (kind, stream, _) = c.frame()
+        assertEquals(AccessorySession.CLOSE to 46, kind to stream)
+        sending.join(5000)
+        assertWriterEnds(46)
+        c.close()
+        server.close()
+    }
+
+    @Test
+    fun `an attached accessory is reopened only when it is ours and nothing has it`() {
+        assertEquals(AccessoryLink.Reopen.ATTACH, AccessoryLink.reopen(linked = false, ours = true, permitted = true, asked = false))
+        assertEquals(AccessoryLink.Reopen.ASK, AccessoryLink.reopen(linked = false, ours = true, permitted = false, asked = false))
+        assertEquals(AccessoryLink.Reopen.NOTHING, AccessoryLink.reopen(linked = false, ours = true, permitted = false, asked = true))
+        assertEquals(AccessoryLink.Reopen.NOTHING, AccessoryLink.reopen(linked = true, ours = true, permitted = true, asked = false))
+        assertEquals(AccessoryLink.Reopen.NOTHING, AccessoryLink.reopen(linked = false, ours = false, permitted = true, asked = false))
+    }
+
+    @Test
+    fun `the accessory this build answers to is the one its filter names`() {
+        for ((dir, buildType) in listOf("main" to "debug", "main" to "release", "dev" to "dev")) {
+            val filter = java.io.File("src/$dir/res/xml/accessory_filter.xml").readText()
+            fun value(name: String) = Regex("""$name="([^"]*)"""").findAll(filter).last().groupValues[1]
+            assertTrue(AccessoryLink.ours(value("manufacturer"), value("model"), value("version"), buildType), buildType)
+        }
+        assertTrue(!AccessoryLink.ours("Telescope", "TelescopeDev", "1", "release"))
+    }
 }
