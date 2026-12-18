@@ -676,7 +676,7 @@ impl Drop for Rig {
 
 pub fn options() -> WindowOptions {
     WindowOptions { prefs: RoutePrefs::default(), request: StreamRequest { width: 0, height: 0, fps: 30, camera_off: false, h264: false }, hardware_decode: false,
-                    package: String::new(), autostart: false, quit_after: None, snapshot: None, minimized: false, on_shown: None }
+                    package: String::new(), autostart: false, quit_after: None, snapshot: None, minimized: false, on_shown: None, on_closing: None }
 }
 
 /// Makes fake workers instead of the real ones, into `made`.

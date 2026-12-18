@@ -58,6 +58,8 @@ pub struct WindowOptions {
     pub minimized: bool,
     /// Runs once the window is up, for the app to start counting towards confirming an update.
     pub on_shown: Option<ShownHook>,
+    /// Runs when the window is closing for good, before the shutdown work, which can take seconds.
+    pub on_closing: Option<fn()>,
 }
 
 /// Which element of the document a plugin's piece of UI is.
@@ -2420,6 +2422,9 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     })?;
     // A normal end is no crash, also when the window never drew (it stayed in the tray)
     telescope_core::gpu_marker::clear();
+    if let Some(closing) = opts.on_closing {
+        closing();
+    }
     drop(tray_timer);
     let _ = window.ui.hide();
     window.shut_down();
