@@ -123,27 +123,42 @@ class PhoneControlsTest {
     @Test
     fun `the computer's lens and zoom numbers are echoed`() {
         val (_, controls) = makeControls()
-        assertEquals(0L, controls.appliedSeq())
+        assertEquals("" to 0L, controls.applied())
+        fun send(action: String, seq: String, vararg more: Pair<String, String>) =
+            controls.handleHttp(mapOf("action" to action, "session" to "a", "seq" to seq, *more))
         // A switch to the lens it's on moves nothing and still counts
-        assertTrue(controls.handleHttp(mapOf("action" to "camera", "id" to "0", "seq" to "7")).ok)
-        assertEquals(7L, controls.appliedSeq())
+        assertTrue(send("camera", "7", "id" to "0").ok)
+        assertEquals("a" to 7L, controls.applied())
         // So does one it turns down
-        assertFalse(controls.handleHttp(mapOf("action" to "zoom", "seq" to "9")).ok)
-        assertEquals(9L, controls.appliedSeq())
-        assertTrue(controls.apply("zoom", mapOf("ratio" to "2", "crop" to "1", "x" to "0.5", "y" to "0.5", "seq" to "11")).ok)
-        assertTrue(controls.handleHttp(mapOf("action" to "iso", "value" to "100", "seq" to "12")).ok)
-        assertEquals(9L, controls.appliedSeq())
+        assertFalse(send("zoom", "9").ok)
+        assertEquals("a" to 9L, controls.applied())
+        // The phone's own say has no number to give
+        assertTrue(controls.apply("zoom", mapOf("ratio" to "2", "crop" to "1", "x" to "0.5", "y" to "0.5", "session" to "a", "seq" to "11")).ok)
+        assertEquals("a" to 9L, controls.applied())
+    }
+
+    @Test
+    fun `a late copy of a zoom doesn't crop the next lens`() {
+        val (target, controls) = makeControls()
+        val zoom = mapOf("action" to "zoom", "ratio" to "1", "crop" to "2", "x" to "0.5", "y" to "0.5", "session" to "a", "seq" to "1")
+        assertTrue(controls.handleHttp(zoom).ok)
+        assertTrue(controls.handleHttp(mapOf("action" to "camera", "id" to "1", "reset_zoom" to "1", "session" to "a", "seq" to "2")).ok)
+        assertTrue(controls.handleHttp(zoom).ok)
+        assertEquals(ZoomRequest(), target.zoom)
+        // Another computer counts for itself
+        assertTrue(controls.handleHttp(zoom + ("session" to "b")).ok)
+        assertEquals(2f, target.zoom.crop)
     }
 
     @Test
     fun `the echo goes on from where the last stream left it`() {
-        val saved = mutableListOf<Long>()
-        val controls = PhoneControls(FakeTarget(listOf(backFull), backFull), appliedBefore = 20L, onApplied = { saved += it })
-        assertEquals(20L, controls.appliedSeq())
-        controls.handleHttp(mapOf("action" to "camera", "id" to "0", "seq" to "19"))
-        controls.handleHttp(mapOf("action" to "camera", "id" to "0", "seq" to "21"))
-        assertEquals(21L, controls.appliedSeq())
-        assertEquals(listOf(21L), saved)
+        val saved = mutableListOf<Pair<String, Long>>()
+        val controls = PhoneControls(FakeTarget(listOf(backFull), backFull), appliedBefore = "a" to 20L, onApplied = { s, n -> saved += s to n })
+        assertEquals("a" to 20L, controls.applied())
+        controls.handleHttp(mapOf("action" to "camera", "id" to "0", "session" to "a", "seq" to "19"))
+        controls.handleHttp(mapOf("action" to "camera", "id" to "0", "session" to "a", "seq" to "21"))
+        assertEquals("a" to 21L, controls.applied())
+        assertEquals(listOf("a" to 21L), saved)
     }
 
     @Test

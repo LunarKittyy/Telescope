@@ -146,15 +146,15 @@ class PhoneControls(
     private val target: ControlTarget,
     initialEnabled: Boolean = true,
     private val clock: () -> Long = IntervalClock::nowMs,
-    appliedBefore: Long = 0L,
-    private val onApplied: (Long) -> Unit = {},
+    appliedBefore: Pair<String, Long> = "" to 0L,
+    private val onApplied: (String, Long) -> Unit = { _, _ -> },
 ) {
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
     private val revs = IntArray(ControlGroup.entries.size)
     private val origins = Array(ControlGroup.entries.size) { ControlOrigin.COMPUTER }
-    // The highest number of a computer's lens or zoom command taken in: a state tells the computer whether it was read after it
-    private var appliedSeq = appliedBefore
+    // The session and number of the computer's last lens or zoom command taken in: a state tells the computer whether it was read after it
+    private var applied = appliedBefore
     private var pendingExposureOrigin = ControlOrigin.PHONE
     // Null until the phone has said how it is held, so the computer never takes a guess for the way the stream started
     private var orientation: Int? = null
@@ -258,8 +258,8 @@ class PhoneControls(
         return result
     }
 
-    // The highest "seq" of a computer's lens or zoom command ever taken in, 0 before any.
-    fun appliedSeq(): Long = lock.withLock { appliedSeq }
+    // "" to 0 before any computer has sent one.
+    fun applied(): Pair<String, Long> = lock.withLock { applied }
 
     // Runs block with no control change in between, so values read inside it match the revisions read inside it.
     fun <T> consistent(block: () -> T): T = lock.withLock(block)
@@ -309,19 +309,21 @@ class PhoneControls(
                 origins[group.ordinal] = origin
                 bumped = true
             }
+            val session = params["session"].takeIf { origin == ControlOrigin.COMPUTER }
+            val seq = params["seq"]?.toLongOrNull()
             val outcome = try {
+                // A copy that arrives late mustn't undo what came after it
+                if (session == applied.first && seq != null && seq <= applied.second) ControlResult(ok = true)
                 // The row greys out, but a tap or open ruler can still arrive: the computer's old version can't follow the phone
-                if (origin == ControlOrigin.PHONE && !enabled) err("controls_disabled")
+                else if (origin == ControlOrigin.PHONE && !enabled) err("controls_disabled")
                 else applyLocked(params, origin, ::bump)
             } catch (e: Exception) {
                 err(e.message ?: "exception")
             }
             // One that moved nothing or was refused counts too: what the state shows now is after it
-            if (origin == ControlOrigin.COMPUTER && (params["action"] == "camera" || params["action"] == "zoom")) {
-                params["seq"]?.toLongOrNull()?.takeIf { it > appliedSeq }?.let {
-                    appliedSeq = it
-                    onApplied(it)
-                }
+            if (session != null && seq != null && (session != applied.first || seq > applied.second)) {
+                applied = session to seq
+                onApplied(session, seq)
             }
             if (bumped) {
                 changed.signalAll()

@@ -571,6 +571,8 @@ fn a_phone_change_from_before_a_lens_was_picked_here_doesnt_take_the_pick_back()
     // The phone echoes the last lens or zoom command it took in
     let echoing = |mut state: Value, applied: u64| {
         state["applied_seq"] = json!(applied);
+        // the test rig's client has an empty session
+        state["applied_session"] = json!("");
         state
     };
     r.phone_says("pixel", echoing(two_lenses(0, 0, "computer"), 0));

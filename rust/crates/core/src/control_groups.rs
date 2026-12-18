@@ -40,11 +40,13 @@ pub fn origin_of<'a>(state: &'a Value, group: &str) -> Option<&'a str> {
     state.get("origin")?.get(group)?.as_str()
 }
 
-/// Lens and zoom commands to a phone carry a rising number, and its state echoes the highest it applied (`applied_seq`). A state
-/// that echoes less than the last one sent was read before it, so its lens and zoom are old news. An older app echoes nothing
-/// and every state of it counts. The phone's echo never goes back, not even over a restart of its app.
+/// Lens and zoom commands to a phone carry this client's session and a rising number, and its state echoes the pair of the last
+/// one it applied (`applied_session`, `applied_seq`). A state that doesn't echo the last one sent was read before it, so its
+/// lens and zoom are old news. An older app echoes nothing and every state of it counts.
 #[derive(Default)]
 pub struct CommandOrder {
+    /// Random per client, so another computer's numbers are never taken for this one's.
+    session: String,
     sent: u64,
     /// The last one the phone answered.
     acked: u64,
@@ -55,6 +57,19 @@ pub struct CommandOrder {
 }
 
 impl CommandOrder {
+    pub fn new(session: String) -> CommandOrder {
+        CommandOrder { session, ..CommandOrder::default() }
+    }
+
+    pub fn session(&self) -> &str {
+        &self.session
+    }
+
+    /// Whether this is the lens the phone is on, or on its way to.
+    pub fn is_on(&self, id: &str) -> bool {
+        self.lens.as_deref() == Some(id)
+    }
+
     /// The command numbered `seq` is queued, with the lens it picks if it is a lens switch. True when that is another lens than the one known.
     pub fn sent(&mut self, seq: u64, lens: Option<&str>) -> bool {
         self.sent = seq;
@@ -70,15 +85,20 @@ impl CommandOrder {
 
     /// The command numbered `seq` never got there, or was turned down: no state has to echo it.
     pub fn gave_up(&mut self, seq: u64) {
+        // Whichever lens it was meant for, the next pick goes out
+        self.lens = None;
         if self.sent == seq {
-            (self.sent, self.lens) = (self.acked, None);
+            self.sent = self.acked;
         }
     }
 
     /// Takes the lens and zoom of a state read before the last command out of it: they stay as the last state that counted had them.
     pub fn screen(&mut self, state: &mut Value) {
-        if state.get("applied_seq").and_then(Value::as_u64).is_some_and(|echo| echo < self.sent) {
-            return self.take_out(state);
+        if let Some(applied) = state.get("applied_seq").and_then(Value::as_u64) {
+            let ours = state.get("applied_session").and_then(Value::as_str) == Some(self.session.as_str());
+            if self.sent > if ours { applied } else { 0 } {
+                return self.take_out(state);
+            }
         }
         let current = state.get("cameras").and_then(Value::as_array)
             .and_then(|c| c.iter().find(|c| c.get("current") == Some(&Value::Bool(true))))
@@ -156,6 +176,7 @@ mod tests {
                                "revs": {"lens": rev, "zoom": rev}, "origin": {"lens": "phone", "zoom": "phone"}});
             if let Some(applied) = applied {
                 s["applied_seq"] = applied.into();
+                s["applied_session"] = "me".into();
             }
             s
         };
@@ -164,11 +185,14 @@ mod tests {
             order.screen(&mut s);
             s != was
         };
-        let mut order = CommandOrder::default();
+        let mut order = CommandOrder::new("me".into());
         assert!(!screened(&mut order, state("0", 0, Some(0))));
         assert!(order.sent(5, Some("2")));
         assert!(!order.sent(6, Some("2")), "the lens it is going to anyway");
         assert!(screened(&mut order, state("0", 1, Some(5))), "one command short");
+        let mut theirs = state("0", 1, Some(100));
+        theirs["applied_session"] = "them".into();
+        assert!(screened(&mut order, theirs), "another computer's number");
         assert!(!screened(&mut order, state("2", 2, Some(6))));
         assert!(!screened(&mut order, state("0", 3, Some(6))), "switched on the phone since");
         order.delivered(6);
