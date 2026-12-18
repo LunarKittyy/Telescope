@@ -19,7 +19,7 @@ groups = []
 | **Watermark on the free version** | None | On HD video | Yes | None |
 | **Ads on the free version** | None | Yes | Yes | None |
 | **Manual exposure and white balance from the computer** | Free | Pro | Pro | Free |
-| **Effects and add-ons** | Auto framing, background blur, chroma key, desk mode, fun effects and more, plus plugins other people made | Overlays and lower-thirds | Pinch zoom and mirroring | Background blur and replace, portrait mode, scenes and AR effects |
+| **Effects and add-ons** | Auto framing, background blur, chroma key, desk and document mode, fun effects and more, plus plugins other people made | Overlays and lower-thirds | Pinch zoom and mirroring | Background blur and replace, portrait mode, scenes and AR effects |
 | **Computer** | Windows, Linux | Windows 10+, Linux, Mac through the OBS plugin | Windows 7+, macOS 12.3+, Ubuntu 24.04+ | Windows 10+, macOS 12.3+ |
 | **Phone** | Android 8+, or any phone with an up-to-date browser | Android, iPhone (iOS 15+) | Android, iPhone (iOS 15+) | Android 9+, iPhone (iOS 15.6+) |
 | **Source code** | Public, [AGPL-3.0](https://github.com/LunarKittyy/Telescope/blob/master/LICENSE) | Computer apps and OBS plugin public (GPL-2.0). None I could find for the phone app | None I could find | None I could find |

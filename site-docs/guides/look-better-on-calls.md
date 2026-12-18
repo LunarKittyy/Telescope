@@ -17,19 +17,17 @@ checked = "cf78e81a2"
 
 ## Put the phone in a good place {#place .step}
 
-- Wipe the lens. A greasy one makes everything hazy
-- Hold it at eye height, about an arm's length away, on a tripod or a clip
-- Turn so the window or lamp is in front of you or a bit to one side, never behind you
+- Wipe the lens. A greasy one makes everything hazy.
+- Hold it at eye height, about an arm's length away, on a tripod or a clip.
+- Turn so the window or lamp is in front of you or a bit to one side, never behind you.
 
 The back cameras are usually much better than the front one. Point the back of the phone at yourself and watch the preview on the computer. If your phone shares its lenses with other apps, pick one under **Camera**, on the right of the window.
-
-<!-- Picture wanted: the same person with a window behind them and with the window in front. -->
 
 ## Fix the brightness {#brightness .step}
 
 Under **Camera**, leave Exposure on **Auto** and move **Brightness** until your face looks right. Click your face in the picture with Focus on **Tap a point** and the phone measures the light there.
 
-With a bright window behind you, switch on **Expose for my face** under **People** in the Plugins tab of Settings. The phone then measures light on your face as you move. It needs a [download](@/reference/framing.md#the-vision-download) the first time.
+With a bright window behind you, click the settings button next to **Start streaming** and open **Plugins**. Turn on **Expose for my face** under **People** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds. The phone then measures light on your face as you move. It needs a [download](@/reference/framing.md#the-vision-download) the first time.
 
 {% <trouble> %}
 The picture is still dark or grainy
@@ -46,9 +44,3 @@ If you look orange or blue, set White balance to **Manual** and move the tempera
 ## Lock it in {#lock .step}
 
 Set Focus to **Manual** or **Tap a point** if it goes on hunting. Then press **Presets** and save the settings under a name. Next time it's one click.
-
-## If you want more {#more .step}
-
-- [Colour grading](@/guides/colour-grading.md) has an **Auto** button that fixes a flat or tinted picture in one go
-- [Filters](@/reference/colour.md#filters) can smooth a grainy picture or soften skin
-- [Blur or replace the background](@/guides/background.md) if the room is a mess

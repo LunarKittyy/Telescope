@@ -22,7 +22,7 @@ While you stream, Preview shows **EV**, **ISO**, **S** (shutter), **WB** and foc
 Rulers
 : Tap a control to open its ruler and drag the dial. Tap elsewhere to close it. Shutter runs from slow on the left to fast on the right, and focus from ∞ to **Near**.
 
-A
+A (auto)
 : Switches that control between auto and manual. Manual starts from what the picture shows now. On a lens you can't set by hand it reads **Hold** and freezes the automatic value. On **EV** it reads **Reset**.
 
 White balance
@@ -44,7 +44,20 @@ Back
 
 ## With the computer {#with-the-computer}
 
-A change on either one shows on the other. The computer wins, and the phone shows a short message when it changes something. A change made on the phone isn't saved with the computer's settings. Bitrate, frame rate, noise reduction and other computer-only settings stay on the computer. If the controls are greyed out with **Update Telescope on the computer**, update the desktop app.
+Changes
+: A change on either one shows on the other.
+
+When they differ
+: The computer wins. The phone shows a short message when the computer changes something.
+
+Saving
+: A change made on the phone isn't saved with the computer's settings.
+
+Computer only
+: Bitrate, frame rate, noise reduction and the like can only be changed there.
+
+Greyed out
+: If you see **Update Telescope on the computer**, update the desktop app.
 
 ## The cog {#cog}
 

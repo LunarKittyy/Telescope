@@ -8,7 +8,7 @@ nav = "Photos, Phototrap and Stargazer"
 group = "Picture"
 hint = "Full-quality photos saved on the computer"
 h1 = "Photos and night sky stacking"
-lede = "Take real photos on the phone or camera while it streams. They're saved on your computer. All three are under Camera in the Plugins tab of Settings."
+lede = "Take real photos on the phone or camera while it streams. They're saved on your computer. Switch them on in Settings, under **Plugins** (**Camera**), then press **Restart now** to get their cards."
 describes = "5.3"
 next = ["reference/camera.md", "reference/effects.md", "guides/things-to-try.md"]
 covers = ["rust/crates/effects/src/photos*", "rust/crates/effects/src/stargazer*", "rust/crates/effects/src/phototrap.rs"]
@@ -16,6 +16,8 @@ checked = "cf78e81a2"
 +++
 
 ## Photos {#photos}
+
+{{ <shot src="steps/photos-phone.webp" alt="The Photos card with Take photo, the format and shot type choices and Customise camera" /> }}
 
 **Take photo** takes a photo at the camera's full quality, not a frame of the video, using the lens, focus and exposure the video has. It also works as a [keyboard shortcut](@/reference/desktop-app.md), even with Telescope in the background.
 
@@ -54,10 +56,10 @@ Save in
 : A Telescope folder in your Pictures by default. **Open folder** shows the latest. A photo taken with a keyboard shortcut shows a notification once it's saved.
 
 Mirror and rotation
-: Apply to every photo except RAW.
+: Apply to every photo except RAW. JPEGs are turned without being re-encoded, which may trim a sliver off an edge. HEIC and Ultra HDR photos aren't re-encoded either.
 
 DSLRs
-: Older DSLRs on a USB cable take photos from the card too, on Linux and Windows, and the picture goes to the computer. The card has its own ISO and Shutter dials.
+: Older DSLRs on a USB cable take photos from the card too, on Linux and Windows, and the picture goes to the computer. The card has its own ISO and Shutter dials. What you set there is left on the camera. Overrides from Stargazer or Phototrap are undone before live view returns. A failed undo shows a warning. Check the camera if you unplug it during a photo.
 
 Settings are per phone.
 
@@ -65,21 +67,13 @@ Settings are per phone.
 A plain photo hitches the video for a moment the first time. Night, HDR, Bokeh, long exposures and full resolution on some phones pause it for a few seconds, with **Taking a picture** and an estimated time over your preview. Apps keep showing the last frame. Then the stream resumes without a reconnect.
 {% </fold> %}
 
-{% <fold title="How turning photos works"> %}
-JPEGs are turned without being re-encoded, which may trim a sliver off an edge. HEIC and Ultra HDR photos aren't re-encoded either.
-{% </fold> %}
-
-{% <fold title="Camera settings on a DSLR after a photo"> %}
-What you set on the Photos card stays on the camera. Overrides from Stargazer or Phototrap are undone before live view returns, and a failed undo shows a warning. Check the camera if you unplug it during a photo.
-{% </fold> %}
-
 ## Phototrap {#phototrap}
 
-Draw up to four zones on the preview and arm it. When something moves in a zone, the phone takes a short burst. Nothing is saved until then and it never records video. Each phone has its own zones and settings.
+An early version (**Lab**). Draw up to four zones on the preview and arm it. When something moves in a zone, the phone takes a short burst. Nothing is saved until then and it never records video. Each phone has its own zones and settings.
 
 **Customise camera** sets shutter speed, ISO and focus for unattended photos (focus needs an up-to-date phone app). The phone maker's Night mode sets its own exposure and focus. **Use zoom** works as above.
 
-<!-- Picture wanted: a photo card with its Format, Mode and Shots rows. -->
+{{ <shot src="steps/phototrap-shot.webp" alt="The Phototrap card, not armed, with Draw zone, Clear zones and the folder photos are saved in" /> }}
 
 ## Stargazer {#stargazer}
 
@@ -103,15 +97,25 @@ With Photos
 Show the stack on the camera
 : Sends the stack to other apps instead of the live picture.
 
-**Start** begins and **Stop** ends a run. Stopping keeps what's stacked. Star trails are saved as the run ends and a live stack waits for **Save**. Everything goes to `Pictures/Telescope/Stargazer`, including the separate photos. Switching the mode or **Frames from** starts an empty stack. Each phone keeps its own settings and presets save them.
+Start and Stop
+: **Start** begins a run and **Stop** ends it. What's stacked is still there after stopping.
+
+Saving
+: Star trails are saved as the run ends. A live stack waits for **Save**. Everything goes to `Pictures/Telescope/Stargazer`, including the separate photos.
+
+A new stack
+: Switching the mode or **Frames from** starts an empty one.
+
+Settings
+: Each phone has its own. Presets save them.
 
 {% <fold title="Things that stop or pause a run"> %}
-- Less than 1 GB free on the drive stops it
-- A photo that can't be read or taken ends the run. **Save** still keeps the stack
-- A photo that can't be lined up is skipped and counted
-- While Privacy blur or the wait screen hides part of the picture, nothing is stacked
-- A stack from video belongs to one phone and one picture size
-- **Reset settings** restores the default numbers, when no run is going
+- Less than 1 GB free on the drive stops it.
+- A photo that can't be read or taken ends the run. **Save** still keeps the stack.
+- A photo that can't be lined up is skipped and counted.
+- While Privacy blur or the wait screen hides part of the picture, nothing is stacked.
+- A stack from video belongs to one phone and one picture size.
+- **Reset settings** restores the default numbers, when no run is going.
 {% </fold> %}
 
 {% <fold title="Size and quality"> %}

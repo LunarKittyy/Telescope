@@ -2,7 +2,7 @@
 title = "Help with Telescope"
 description = "Report how your phone does, report bugs, translate or write code."
 weight = 2
-template = "compare.html"
+template = "single.html"
 
 [extra]
 nav = "Help out"
@@ -30,6 +30,6 @@ Ideas and questions go in [Discussions](https://github.com/LunarKittyy/Telescope
 
 ## Write code {#code}
 
-[CONTRIBUTING](https://github.com/LunarKittyy/Telescope/blob/master/CONTRIBUTING.md) has how to build both apps. For anything bigger than a small fix, open an issue first.
+The [contributing guide](https://github.com/LunarKittyy/Telescope/blob/master/CONTRIBUTING.md) shows how to build both apps. For anything bigger than a small fix, open an issue first.
 
 Security problems go through a [private report](https://github.com/LunarKittyy/Telescope/blob/master/SECURITY.md) instead.

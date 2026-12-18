@@ -32,7 +32,7 @@ checked = "cf78e81a2"
 - Free full resolution without a watermark, plus free manual exposure, focus and white balance
 - [Colour grading](@/guides/colour-grading.md), [background blur](@/guides/background.md), a green screen key and other effects on the computer
 - Up to [four cameras](@/guides/several-cameras.md), which can also be webcams, capture cards or older DSLRs
-- Public source code for the phone app as well as the computer app (AGPL-3.0). DroidCam publishes its computer apps and OBS plugin
+- Public source code for the phone app as well as the computer app (AGPL-3.0). DroidCam publishes its computer apps and OBS plugin.
 
 ## Switching over {#switch}
 

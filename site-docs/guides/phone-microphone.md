@@ -17,7 +17,7 @@ checked = "cf78e81a2"
 {% <needs> %}
 **You need**
 
-- Telescope on your computer, with your phone paired. [Linux](@/guides/phone-webcam-linux.md) and [Windows](@/guides/phone-webcam-windows.md) show how
+- Telescope on your computer, with your phone paired. [Linux](@/guides/phone-webcam-linux.md) and [Windows](@/guides/phone-webcam-windows.md) show how.
 - On Windows, [VB-Audio Virtual Cable](https://vb-audio.com/Cable/), which is free
 {% </needs> %}
 
@@ -40,11 +40,7 @@ Switch on **Phone microphone** on the Microphone card, then start streaming. The
 An Android 12 or newer phone without the Telescope app can send its mic too, over USB debugging.
 {% </upcoming> %}
 
-<!-- Picture wanted: the Microphone card with the level meter moving. -->
-
-## Want only the mic? {#mic-only .step}
-
-Click the camera button under the preview to turn the phone's camera off. The sound carries on and apps see a waiting screen. If you press it before starting, the big button reads **Start mic only**.
+{{ <shot src="steps/mic.webp" alt="The Microphone card with its level meter, Gain, Auto level and Noise reduction" /> }}
 
 ## Pick it in your app {#pick .step}
 
@@ -70,3 +66,7 @@ Nothing moves on the meter
 The app doesn't list the microphone
 : Quit it fully (from the tray too) then open it again.
 {% </trouble> %}
+
+## Want only the mic? {#mic-only .step}
+
+Click the camera button under the preview to turn the phone's camera off. The sound carries on and apps see a waiting screen. If you press it before starting, the big button reads **Start mic only**.

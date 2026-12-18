@@ -17,21 +17,20 @@ checked = "cf78e81a2"
 
 ## Pick the way that fits {#pick .step}
 
-**Background** needs nothing but your camera
-: Blurs the room or puts a picture there. Edges and hair are good (better with High quality). It works the computer harder and downloads something once (about 47 MB on Linux, 28 MB on Windows).
+**Background**
+: Needs nothing but your camera. Blurs the room or puts a picture there. Edges and hair are good (better with High quality). It works the computer harder and downloads something once (about 47 MB on Linux, 28 MB on Windows).
 
-**Chroma key** needs a green or blue screen
-: Swaps the screen for a colour or a picture. Edges are sharper if the screen is lit evenly, it's much easier on the computer and there's nothing to download.
+**Chroma key**
+: Needs a green or blue screen. Swaps the screen for a colour or a picture. Edges are sharper if the screen is lit evenly, it's much easier on the computer and there's nothing to download.
 
 Neither one is a privacy tool. The room can still show for a moment or at the edges.
 
 ## Background: switch it on {#background .step}
 
-1. Open Settings, go to the Plugins tab and switch on **Background** under **Look**
-2. Let it download what it needs, the first time only
-3. On the Background card pick **Blur** or **Picture**. For a picture, choose a PNG, JPEG, WebP or BMP file
-
-{{ <shot src="chroma-poster.webp" alt="The camera picture with the room behind blurred" /> }}
+1. To switch it on, click the settings button next to **Start streaming** and open **Plugins**. Turn on **Background** under **Look**.
+2. Press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
+3. Let it download what it needs, the first time only.
+4. On the Background card pick **Blur** or **Picture**. For a picture, choose a PNG, JPEG, WebP or BMP file.
 
 **Edges** makes the outline around you softer or harder.
 
@@ -45,12 +44,14 @@ It's greyed out or won't download
 
 ## Or use a green screen {#chroma-key .step}
 
-1. Hang the screen and light it as evenly as you can
-2. Switch on **Chroma key** under **Look** in the Plugins tab of Settings
-3. Under **Screen** pick **Green** or **Blue**. If your screen is another shade, pick **Picked** and click the screen in the preview
-4. Choose a **Colour** or a **Picture** to go behind you
-5. Raise **Tolerance** until the creases disappear. Lower it if bits of you vanish. **Spill** takes the green glow off your skin
+1. Hang the screen and light it as evenly as you can.
+2. To switch it on, click the settings button next to **Start streaming** and open **Plugins**. Turn on **Chroma key** under **Look** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
+3. Under **Screen** pick **Green** or **Blue**. If your screen is another shade, pick **Picked** and click the screen in the preview.
+4. Choose a **Colour** or a **Picture** to go behind you.
+5. Raise **Tolerance** until the creases disappear. Lower it if bits of you vanish. **Spill** takes the green glow off your skin.
 
-<!-- Picture wanted: a green screen behind someone, next to the result. -->
+{{ <shot src="steps/green-screen.webp" alt="A cat at a desk in front of a green screen, next to the same picture with the screen swapped for a room" /> }}
+
+{{ <shot src="chroma-poster.webp" alt="The result in Telescope with a blurred room where the screen was" /> }}
 
 Every setting is in [Framing and background](@/reference/framing.md).

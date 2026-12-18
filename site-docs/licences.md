@@ -2,7 +2,7 @@
 title = "Licences: Telescope"
 description = "The AGPL-3.0 and the licences of everything Telescope includes."
 weight = 3
-template = "compare.html"
+template = "single.html"
 
 [extra]
 nav = "Licences"
@@ -18,7 +18,7 @@ Use it, change it and share it, also commercially. If you pass on a changed vers
 
 ## Name and artwork {#name}
 
-The AGPL-3.0 is for the code. The Telescope name, logo, app icons, banner, website design and screenshots aren't part of it. Forks need their own. [BRANDING](https://github.com/LunarKittyy/Telescope/blob/master/BRANDING.md) lists what you can do with them.
+The AGPL-3.0 is for the code. The Telescope name, logo, app icons, banner, website design and screenshots aren't part of it. Forks need their own. The [branding rules](https://github.com/LunarKittyy/Telescope/blob/master/BRANDING.md) list what you can do with them.
 
 ## Other people's work in it {#third-party}
 

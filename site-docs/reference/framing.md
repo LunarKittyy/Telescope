@@ -1,14 +1,14 @@
 +++
 title = "Framing and background: Telescope"
-description = "Auto framing, background blur, privacy blur, chroma key and desk mode settings."
+description = "Auto framing, background blur, privacy blur, chroma key and desk and document mode settings."
 weight = 3
 
 [extra]
 nav = "Framing and background"
 group = "Picture"
-hint = "Auto framing, Background, Chroma key and Desk mode"
+hint = "Auto framing, Background, Chroma key, Desk and document mode"
 h1 = "Framing and background"
-lede = "Framing you and changing or hiding what's behind you. Each one is off until you switch it on in the Plugins tab of Settings."
+lede = "Framing you and changing or hiding what's behind you. Each one is off until you switch it on in Settings, under **Plugins**. Press **Restart now** afterwards and its card appears."
 describes = "5.3"
 meta = "Looking for steps? [Blur or replace your background](@/guides/background.md) and [show paper or a whiteboard](@/guides/desk-and-whiteboard.md)."
 next = ["guides/background.md", "guides/desk-and-whiteboard.md", "reference/camera.md"]
@@ -18,9 +18,11 @@ checked = "cf78e81a2"
 
 ## Auto framing {#auto-framing}
 
-Under **People**. Finds you and zooms and pans to follow. Needs the [vision download](#the-vision-download).
+Finds you and zooms and pans to follow. It's under **People** and needs the [vision download](#the-vision-download).
 
-{{ <shot src="framing-poster.webp" alt="The picture zoomed in on the subject" /> }}
+{{ <shot src="steps/framing-wide.webp" alt="The wide picture from the camera with a cat at a desk" /> }}
+
+{{ <shot src="framing-poster.webp" alt="The same scene zoomed in on the cat by Auto framing" /> }}
 
 Framing
 : How much of you shows, from your head to your full body. Two people are framed together. With nobody there for two seconds it zooms out.
@@ -48,7 +50,7 @@ People walking past each other are told apart by which way they were going. If i
 
 ## Background {#background}
 
-Under **Look**. Needs the [vision download](#the-vision-download). It runs on the computer and works with any phone or the browser camera.
+Blurs the room behind you or puts a picture there. It's under **Look** and needs the [vision download](#the-vision-download). It runs on the computer and works with any phone or the browser camera.
 
 Blur or Picture
 : **Blur** softens what's behind you, **Picture** puts an image there (PNG, JPEG, WebP or BMP).
@@ -70,9 +72,13 @@ The previous outline is used until a new one is ready, which avoids a black pict
 
 ## Expose for my face {#expose-for-my-face}
 
-Under **People**, with the vision download. Measures the light on your face, which helps with a bright window behind you. It moves slowly and ignores small head movements. When you leave, the point is left where your face was.
+Measures the light on your face, which helps with a bright window behind you. It's under **People** and needs the vision download.
 
-Picking a point or a focus mode overrides it until you press **Follow my face**. It pauses while focus is on **Manual**. With manual exposure the point only sets focus. A front camera that can't focus on a point only measures light there, and a few lenses can do neither.
+It moves slowly and ignores small head movements. When you leave, the point is left where your face was.
+
+Picking a point or a focus mode overrides it until you press **Follow my face**.
+
+It pauses while focus is on **Manual**. With manual exposure the point only sets focus. A front camera that can't focus on a point only measures light there, and a few lenses can do neither.
 
 ## Privacy blur {#privacy-blur}
 
@@ -87,7 +93,7 @@ With several cameras it watches the one shown in the window, and blurs the other
 
 ## Chroma key {#chroma-key}
 
-Under **Look**, for a green or blue screen. No download, sharper edges than Background and much less work for the computer.
+Swaps a green or blue screen for a colour or a picture. No download, sharper edges than Background and much less work for the computer. It's under **Look**.
 
 Screen
 : **Green**, **Blue** or **Picked**, where you click the screen in the preview.
@@ -105,7 +111,7 @@ If the graphics card fails while it's on, the picture goes dark rather than show
 
 ## Desk and document mode {#desk-and-document-mode}
 
-**Desk mode** under **Camera**. Straightens a sheet you mark with four corners.
+Straightens a sheet you mark with four corners. It's **Desk and document mode** under **Camera**.
 
 Mark the sheet
 : Drag the corners onto the sheet's or drag the middle to move all four. Enter or **Done** saves, Esc or **Cancel** undoes. Marking shows you the camera's real picture. Zooming or flipping afterwards keeps the corners on the sheet, moving the phone or paper doesn't.
@@ -119,7 +125,11 @@ Shape
 Width and height pad
 : Drag it if the page still looks squashed, from 50% to 200%. Double-click to reset.
 
-The sheet is shown in its real proportions with bars beside it. Clicks, **Tap a point** and scroll zoom still land where you click. If zoom or Auto framing pushes part of the sheet off screen, the card warns you. Each phone remembers its corners and presets save them.
+The sheet is shown in its real proportions with bars beside it. Clicks, **Tap a point** and scroll zoom still land where you click.
+
+If zoom or Auto framing pushes part of the sheet off screen, the card warns you.
+
+Each phone remembers its corners and presets save them.
 
 ## The vision download {#the-vision-download}
 

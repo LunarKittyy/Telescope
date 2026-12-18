@@ -18,9 +18,9 @@ checked = "cf78e81a2"
 
 Put the phone or camera where it sees the whole sheet or board. An angle is fine. Get as much light on the page as you can without glare.
 
-## Switch Desk mode on {#switch-on .step}
+## Switch Desk and document mode on {#switch-on .step}
 
-Open Settings, go to the Plugins tab and switch on **Desk mode** under **Camera**.
+To switch it on, click the settings button next to **Start streaming** and open **Plugins**. Turn on **Desk and document mode** under **Camera** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds. After that its card is in the window.
 
 ## Mark the sheet {#mark .step}
 

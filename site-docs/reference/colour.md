@@ -18,7 +18,7 @@ checked = "cf78e81a2"
 
 ## Colour grading {#colour-grading}
 
-Switch it on under **Look** in the Plugins tab of Settings. Each phone has its own grade, saved in presets. The switch at the top of the card turns it off without losing it, and a double-click resets any wheel, slider or curve.
+Switch it on in Settings, under **Plugins** (**Look**), then press **Restart now** to get its card. Each phone has its own grade, saved in presets. The switch at the top of the card turns it off without losing it, and a double-click resets any wheel, slider or curve.
 
 Primaries
 : Four wheels. **Lift** is the shadows, **Gamma** the midtones, **Gain** the highlights and **Offset** all of it. Drag a wheel towards a colour and use the slider under it for the level.
@@ -50,7 +50,7 @@ Keys
 
 ## Filters {#filters}
 
-The basic filters of a photo editor, under **Look** in the Plugins tab. A filter at 0 is off and costs nothing. The switch at the top of the card sets them all aside. Each phone has its own settings and presets save them. No download needed, except for skin smoothing.
+The basic filters of a photo editor. Switch **Filters** on in Settings, under **Plugins** (**Look**), then press **Restart now**. A filter at 0 is off and costs nothing. The switch at the top of the card sets them all aside. Each phone has its own settings and presets save them. No download needed, except for skin smoothing.
 
 Denoise
 : Smooths noise without touching the edges. **Over time** also averages still parts of the picture with the frames before, which cleans up a dim room far better than blurring. Moving things are left out to avoid ghosts.

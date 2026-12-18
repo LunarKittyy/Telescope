@@ -18,6 +18,8 @@ checked = "cf78e81a2"
 
 ## Microphone {#microphone}
 
+{{ <shot src="steps/mic.webp" alt="The Microphone card with its level meter, Gain, Auto level and Noise reduction" /> }}
+
 Linux
 : Telescope creates **Telescope Microphone** through PulseAudio or PipeWire. Most desktops need nothing extra.
 

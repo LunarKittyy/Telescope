@@ -21,7 +21,7 @@ Set exposure and white balance under **Camera** so the picture is neither too da
 
 ## Switch Colour grading on {#switch-on .step}
 
-Open Settings, go to the Plugins tab and switch on **Colour grading** under **Look**. It needs no download. Its card shows up in the window.
+To switch it on, click the settings button next to **Start streaming** and open **Plugins**. Turn on **Colour grading** under **Look** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds. After that its card is in the window. It needs no download.
 
 {{ <shot src="grading-poster.webp" alt="The Colour grading card with its four colour wheels next to the picture" /> }}
 
@@ -38,10 +38,10 @@ The button reads **Looks fine**
 
 On **Primaries** there are four wheels:
 
-- **Lift** changes the dark parts
-- **Gamma** changes the middle
-- **Gain** changes the bright parts
-- **Offset** changes everything
+- **Lift** changes the dark parts.
+- **Gamma** changes the middle.
+- **Gain** changes the bright parts.
+- **Offset** changes everything.
 
 Drag a wheel towards a colour to push the picture that way and use the slider under it to make that part lighter or darker. A small move goes a long way. Double-click anything to reset it.
 

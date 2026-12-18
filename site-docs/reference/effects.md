@@ -1,6 +1,6 @@
 +++
 title = "Effects and overlays: Telescope"
-description = "Fun pack, VHS, clones, Cinema tools, QR codes, notes next to the lens and name tag."
+description = "Fun pack, VHS, clones, Cinema tools, QR codes, teleprompter and name tag."
 weight = 5
 
 [extra]
@@ -8,7 +8,7 @@ nav = "Effects and overlays"
 group = "Picture"
 hint = "Fun pack, Cinema tools, QR codes and name tags"
 h1 = "Effects and overlays"
-lede = "Fun effects, looks and things drawn over the picture. Each one is off until you switch it on in the Plugins tab of Settings."
+lede = "Fun effects, looks and things drawn over the picture. Each one is off until you switch it on in Settings, under **Plugins**. Press **Restart now** afterwards and its card appears."
 describes = "5.3"
 next = ["reference/colour.md", "reference/photos.md", "guides/things-to-try.md"]
 covers = ["rust/crates/effects/src/fun_*", "rust/crates/effects/src/cinema*", "rust/crates/effects/src/mosh.rs", "rust/crates/effects/src/qr_reader*", "rust/crates/effects/src/notes*", "rust/crates/effects/src/name_tag*"]
@@ -17,7 +17,7 @@ checked = "cf78e81a2"
 
 ## Fun pack {#fun-pack}
 
-Under **Look**. Its card has one **Effect** picker.
+One **Effect** picker with all the toys below. It's under **Look**.
 
 {{ <shot src="fun-poster.webp" alt="The picture in the green Game Boy look, with the Fun pack picker" /> }}
 
@@ -50,7 +50,7 @@ The shot of the empty room isn't saved. Take it again after the phone moves.
 
 ## Cinema tools {#cinema-tools}
 
-Under **Preview tools**, for judging focus and exposure while you set the camera by hand. What it draws shows only on your preview, never in apps.
+Helps you judge focus and exposure while you set the camera by hand. What it draws shows only on your preview, never in apps. It's under **Preview tools**.
 
 Focus peaking
 : Outlines what's sharp in red, green, blue or white.
@@ -74,15 +74,27 @@ Peaking colour, sensitivity and scope size are under Video in Settings.
 
 ## QR codes {#qr-codes}
 
-Switch on **QR codes** under **Preview tools**, then hold a code up to the camera. A Wi-Fi code copies its password to the clipboard, or the network's name if it has none. Links and other text are copied as they are. A code that's been read gets a green outline on the preview. You get a notification, which **Notify me when a code is read** turns off. The same code isn't copied again until it's been out of view for a few seconds.
+Reads a QR code you show to the camera and copies what's in it. Switch on **QR code reader** under **Preview tools**. Its card is called **QR codes**.
+
+Wi-Fi codes
+: The password goes to the clipboard, or the network's name if it has none.
+
+Links and text
+: Copied as they are.
+
+After reading
+: The code gets a green outline on the preview. You also get a notification, which **Notify me when a code is read** turns off.
+
+The same code again
+: Not copied until it's been out of view for a few seconds.
 
 {% <fold title="Nothing lands on the clipboard on Linux"> %}
 On Wayland a window in the background may not be allowed to change the clipboard. The card shows a note about it. **Copy** there takes one click.
 {% </fold> %}
 
-## Notes next to the lens {#notes-next-to-the-lens}
+## Teleprompter {#teleprompter}
 
-Under **On screen**. Type on the Notes card and **Send to phone** shows the text in big letters right under the front camera. Reading it there puts your eyes almost on the lens.
+Shows your notes next to the lens. Type on the **Teleprompter** card and **Send to phone** puts the text in big letters right under the front camera. Reading it there puts your eyes almost on the lens. It's under **On screen**.
 
 Needs
 : The front camera, the phone facing you and matching versions of both apps.
@@ -104,7 +116,7 @@ Android only lets an app open a screen while it's in front. Open Telescope on th
 
 ## Name tag {#name-tag}
 
-Under **On screen**. Puts your name and pronouns in a corner, with a smaller second line for something like your role. Each camera can have its own tag or none.
+Puts your name and pronouns in a corner, with a smaller second line for something like your role. Each camera can have its own tag or none. It's under **On screen**.
 
 Style
 : **Bar**, **Pill**, **Light** or **Shadow**.
@@ -115,7 +127,14 @@ Position and size
 Presets
 : Save the tag too, for example on in one and off in another.
 
-Names in any script work, and Arabic and Hebrew start from the right. Text that's too long is cut off with "…". Mirroring the picture doesn't mirror the text. If it looks backwards in your own view of a call, the call app is mirroring your self view and others see it right.
+Scripts
+: Names in any script work. Arabic and Hebrew start from the right.
+
+Long text
+: Cut off with "…".
+
+Mirroring
+: Mirroring the picture doesn't mirror the text. If it looks backwards in your own view of a call, the call app is mirroring your self view. Others see it right.
 
 {% <fold title="The tag sits oddly on a different canvas shape"> %}
 The tag is added before the picture is fitted to the **Canvas size**. A different shape puts it in the corner of the picture, not of the canvas. A low resolution on a big canvas also makes the text a bit soft.

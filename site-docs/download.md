@@ -2,7 +2,7 @@
 title = "Download Telescope for Linux, Windows and Android"
 description = "The Windows installer, the Linux AppImage and tarball, the Android app and nightly builds."
 weight = 1
-template = "compare.html"
+template = "single.html"
 
 [extra]
 nav = "All downloads"

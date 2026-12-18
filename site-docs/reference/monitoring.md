@@ -17,7 +17,7 @@ checked = "cf78e81a2"
 
 ## On Air sign {#on-air-sign}
 
-Switch it on under **On screen** in the Plugins tab of Settings and it gets its own **On Air** tab.
+Switch it on in Settings, under **Plugins** (**On screen**), then press **Restart now**. It gets its own **On Air** tab.
 
 On air when
 : By default, when an app is using the camera, even if it only sees the waiting screen. It can also count the mic being live, only the mic, or any stream.
@@ -38,7 +38,7 @@ Webhook
 
 While you're on air an **On air** button shows next to the settings button.
 
-<!-- Picture wanted: the On air page on an old tablet. -->
+{{ <shot src="steps/onair.webp" alt="The sign page in red with ON AIR in large letters" /> }}
 
 ## Monitoring {#monitoring}
 
@@ -52,24 +52,25 @@ Battery and heat
 : Alerts for the phone's battery and temperature can notify you, stop the stream or both, with **Start anyway** if you want to carry on. A hot phone lowers its frame rate, then its picture size, and pauses the camera when very hot (Android 10 and newer).
 
 Stats
-: A card you switch on under **Streaming and devices**: frames in, out, repeated and dropped with reasons, the link, and the bitrate against what was asked for. **Nerd** adds timings, costs per plugin and the app's processor and memory use.
+: A card you switch on in Settings, under **Plugins** (**Streaming and devices**), with **Restart now** afterwards. It shows frames in, out, repeated and dropped with reasons, the link, and the bitrate against what was asked for. **Nerd** adds timings, costs per plugin and the app's processor and memory use.
 
 Adjustments
 : Telescope makes small changes for a smoother stream. The top bar shows **Adjusting** with a count. Click it to see why or to undo a change or switch it off. **Automatic adjustments** on the Video tab in Settings has a switch for each.
 
   {% <fold title="What it may change"> %}
-  - Heavy effects work less often while frames run late or the computer is saving power
-  - Auto framing follows your face instead of your body
-  - Effects move to the processor while the graphics card is busy
-  - **Dynamic** lowers the bitrate or frame rate
-  - A hot phone lowers its frame rate
-  - Video decoding moves back to the processor
-  - The phone sends a smaller picture than the camera can use anyway, such as 4K into a 1080p camera. Your choice stays saved
+  - Heavy effects work less often while frames run late or the computer is saving power.
+  - Auto framing follows your face instead of your body.
+  - Effects move to the processor while the graphics card is busy.
+  - **Dynamic** lowers the bitrate or frame rate.
+  - A hot phone lowers its frame rate.
+  - Video decoding moves back to the processor.
+  - The phone sends a smaller picture than the camera can use anyway, such as 4K into a 1080p camera. Your choice stays saved.
   {% </fold> %}
 
   {% <fold title="The falling behind banner"> %}
   If the stream still loses more than a tenth of its frames with effects as light as they go, a banner names the likely cause, such as another program, battery saver or a costly effect. These readings aren't saved, logged or sent anywhere.
   {% </fold> %}
 
-Reporting a problem
-: **Open log**, **Copy diagnostics** and **Report a bug** are under Updates & About in Settings. Addresses, tokens and your home folder are stripped out.
+## Reporting a problem {#report}
+
+**Open log**, **Copy diagnostics** and **Report a bug** are under Updates & About in Settings. Addresses, tokens and your home folder are stripped out.
