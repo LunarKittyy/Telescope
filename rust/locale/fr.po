@@ -74,6 +74,9 @@ msgstr "<a href=\"{get}\">Réessayer</a> ou <a href=\"{pick}\">sélectionner un 
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">Faire un don ou en savoir plus</a>"
 
+msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+msgstr ""
+
 msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
 msgstr ""
 
@@ -243,6 +246,9 @@ msgstr "Réglage en cours · {n}"
 
 msgid "Adjustments"
 msgstr "Réglages"
+
+msgid "Admin access was refused"
+msgstr ""
 
 msgid "Advanced settings"
 msgstr "Paramètres avancés"
@@ -1242,6 +1248,9 @@ msgstr "Impossible d'enregistrer les paramètres. Vérifiez l'espace disque et l
 
 msgid "Couldn't add more virtual cameras"
 msgstr "Impossible d'ajouter des caméras virtuelles supplémentaires"
+
+msgid "Couldn't change Windows Firewall"
+msgstr ""
 
 msgid "Couldn't change the USB rule"
 msgstr ""
@@ -3690,6 +3699,9 @@ msgstr "Notes"
 msgid "Nothing"
 msgstr "Aucune"
 
+msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
+msgstr ""
+
 #, python-brace-format
 msgid "Nothing has reached this computer yet. Check that the device is on the same network as the address in the code and that the firewall allows port {port}."
 msgstr "Rien n'est encore parvenu à cet ordinateur. Vérifiez que l'appareil est sur le même réseau que l'adresse indiquée dans le code et que le pare-feu autorise le port {port}."
@@ -5049,10 +5061,13 @@ msgstr "Deuxième ligne"
 msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Run this in a terminal, restart and pick Enroll MOK on the blue screen, then try again."
 msgstr ""
 
-msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol it with mokutil, see Secure Boot in the docs."
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
 msgstr ""
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
 msgstr ""
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
@@ -8272,11 +8287,11 @@ msgstr "Windows demande une autorisation."
 msgid "Windows can't use this key everywhere"
 msgstr "Windows ne peut pas utiliser cette touche partout"
 
+msgid "Windows couldn't add the rule. Allow Telescope in Windows Security under Firewall & network protection, Allow an app through firewall."
+msgstr ""
+
 msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
 msgstr "Windows n'a pas pu lancer le programme d'installation en tant qu'administrateur. Rien n'a changé. Ouvrez la page de téléchargement pour le mettre à jour vous-même, ou réessayez."
-
-msgid "Windows didn't allow it"
-msgstr ""
 
 msgid "Windows didn't get permission to install VB-Cable."
 msgstr "Windows n'a pas obtenu l'autorisation d'installer VB-Cable."
@@ -8290,7 +8305,7 @@ msgstr "Windows ou votre logiciel de sécurité empêche Telescope d'accéder à
 msgid "Windows refused to register the driver (regsvr32 failed)"
 msgstr "Windows a refusé d'enregistrer le pilote (échec de regsvr32)"
 
-msgid "Windows treats this network as Public and its firewall keeps phones out. Allow lets devices on this network reach Telescope and nothing else. Setting the network to Private in Windows Settings works too."
+msgid "Windows treats this network as Public and its firewall blocks phones. Allow lets devices on this network reach Telescope and nothing else."
 msgstr ""
 
 msgid "Wipe"

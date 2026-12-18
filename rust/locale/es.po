@@ -74,6 +74,9 @@ msgstr "<a href=\"{get}\">Intenta de nuevo</a> o <a href=\"{pick}\">elige un adb
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">Hacer una donación o leer más</a>"
 
+msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+msgstr ""
+
 msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
 msgstr ""
 
@@ -243,6 +246,9 @@ msgstr "Ajustando · {n}"
 
 msgid "Adjustments"
 msgstr "Ajustes"
+
+msgid "Admin access was refused"
+msgstr ""
 
 msgid "Advanced settings"
 msgstr "Configuración avanzada"
@@ -1242,6 +1248,9 @@ msgstr "No se pudo guardar la configuración. Revisa el espacio en disco y los p
 
 msgid "Couldn't add more virtual cameras"
 msgstr "No se pudieron agregar más cámaras virtuales"
+
+msgid "Couldn't change Windows Firewall"
+msgstr ""
 
 msgid "Couldn't change the USB rule"
 msgstr ""
@@ -3690,6 +3699,9 @@ msgstr "Notas"
 msgid "Nothing"
 msgstr "Nada"
 
+msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
+msgstr ""
+
 #, python-brace-format
 msgid "Nothing has reached this computer yet. Check that the device is on the same network as the address in the code and that the firewall allows port {port}."
 msgstr "Aún no ha llegado nada a esta computadora. Comprueba que el dispositivo esté en la misma red que la dirección en el código y que el cortafuegos permita el puerto {port}."
@@ -5049,10 +5061,13 @@ msgstr "Segunda línea"
 msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Run this in a terminal, restart and pick Enroll MOK on the blue screen, then try again."
 msgstr ""
 
-msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol it with mokutil, see Secure Boot in the docs."
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
 msgstr ""
 
 msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
 msgstr ""
 
 msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
@@ -8272,11 +8287,11 @@ msgstr "Windows solicitará permiso."
 msgid "Windows can't use this key everywhere"
 msgstr "Windows no puede usar esta tecla en todas partes"
 
+msgid "Windows couldn't add the rule. Allow Telescope in Windows Security under Firewall & network protection, Allow an app through firewall."
+msgstr ""
+
 msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
 msgstr "Windows no pudo iniciar el instalador como administrador. No cambió nada. Abre la página de descarga para actualizar por tu cuenta, o inténtalo de nuevo."
-
-msgid "Windows didn't allow it"
-msgstr ""
 
 msgid "Windows didn't get permission to install VB-Cable."
 msgstr "Windows no obtuvo permiso para instalar VB-Cable."
@@ -8290,7 +8305,7 @@ msgstr "Windows o tu software de seguridad está bloqueando el acceso de Telesco
 msgid "Windows refused to register the driver (regsvr32 failed)"
 msgstr "Windows rechazó registrar el controlador (regsvr32 falló)"
 
-msgid "Windows treats this network as Public and its firewall keeps phones out. Allow lets devices on this network reach Telescope and nothing else. Setting the network to Private in Windows Settings works too."
+msgid "Windows treats this network as Public and its firewall blocks phones. Allow lets devices on this network reach Telescope and nothing else."
 msgstr ""
 
 msgid "Wipe"

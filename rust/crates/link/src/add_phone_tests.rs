@@ -248,21 +248,21 @@ fn a_firewall_that_blocks_is_named_at_once_and_one_that_only_might_waits() {
 }
 
 #[test]
-fn a_no_at_windows_prompt_leaves_allow_to_try_again_and_a_yes_clears_the_line() {
+fn allow_tells_a_no_from_a_failure_and_a_yes_clears_the_line() {
     let mut r = Rig::open(&[]);
     r.add_phone();
-    r.firewall(json!("WindowsPublic"), true, "");
-    let before = r.text("firewall-text");
-    r.ui("firewall-clicked", vec![]);
-    assert_eq!(r.prop("firewall-busy"), true);
-    let answer = |r: &mut Rig, ok: bool| {
-        r.plugin.on_event(&mut r.host, &Event::Posted { owner: NAME.into(), token: P_FIREWALL_ALLOWED.into(), data: json!({"ok": ok, "port": 7479}) });
+    r.firewall(json!("WindowsRule"), true, "");
+    assert_eq!(r.text("firewall-text"), "Windows Firewall blocks phones here");
+    let mut allow = |answer: &str| {
+        r.ui("firewall-clicked", vec![]);
+        assert_eq!(r.prop("firewall-busy"), true);
+        r.plugin.on_event(&mut r.host, &Event::Posted { owner: NAME.into(), token: P_FIREWALL_ALLOWED.into(), data: json!(answer) });
+        assert_eq!(r.prop("firewall-busy"), false);
+        (r.text("firewall-text"), r.text("firewall-action"))
     };
-    answer(&mut r, false);
-    assert_eq!((r.prop("firewall-busy"), r.text("firewall-action")), (json!(false), "Allow".into()));
-    assert_ne!(r.text("firewall-text"), before);
-    answer(&mut r, true);
-    assert_eq!(r.text("firewall-text"), "");
+    assert_eq!(allow("Refused"), ("Admin access was refused".into(), "Allow".into()));
+    assert_eq!(allow("Failed"), ("Couldn't change Windows Firewall".into(), "Allow".into()));
+    assert_eq!(allow("Yes"), (String::new(), String::new()));
 }
 
 #[test]

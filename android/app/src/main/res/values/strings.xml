@@ -138,7 +138,7 @@
         <item quantity="one">• %1$d more not tried - gave up after %2$d seconds</item>
         <item quantity="other">• %1$d more not tried - gave up after %2$d seconds</item>
     </plurals>
-    <string name="pairing_advice">Check that the phone and computer are on the same Wi-Fi. The computer\'s firewall may be blocking Telescope, like Windows does on a network set to Public. The computer shows how to allow it. A VPN that\'s on may be blocking local network access. Turn on its LAN access option or pause it. Or plug the phone in over USB to pair without scanning.</string>
+    <string name="pairing_advice">Check that the phone and computer are on the same Wi-Fi. The computer\'s firewall may be blocking Telescope. If so, the computer shows how to allow it. A VPN that\'s on may be blocking local network access. Turn on its LAN access option or pause it. Or plug the phone in over USB to pair without scanning.</string>
     <!-- What went wrong reaching one address, the end of a pairing_attempt line -->
     <string name="network_timed_out">timed out</string>
     <string name="network_no_route">no route to host</string>

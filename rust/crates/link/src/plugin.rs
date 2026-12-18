@@ -126,9 +126,9 @@ struct AddPhone {
     /// A firewall that keeps phones out, or may; named at once when it's known to, else once pairing is slow (firewall_due).
     firewall: Option<firewall::Blocked>,
     firewall_due: bool,
-    /// Windows: Allow is asking for admin; then whether it was refused.
+    /// Windows: Allow is asking for admin; then how it went, when not well.
     firewall_busy: bool,
-    firewall_refused: bool,
+    firewall_allowed: Option<firewall::Allowed>,
 }
 
 impl Drop for AddPhone {
@@ -1116,7 +1116,7 @@ impl ConnectionPlugin {
         let mut add = AddPhone {
             offer: None, qr: (Vec::new(), 0), wifi_text: String::new(), usb_text: String::new(), usb_kind: "status_dim",
             usb_action: String::new(), usb_pick_action: String::new(), usb_states: Vec::new(), chosen: None, last_offer: HashMap::new(), paired: None,
-            confirming: false, licence: None, firewall: None, firewall_due: false, firewall_busy: false, firewall_refused: false,
+            confirming: false, licence: None, firewall: None, firewall_due: false, firewall_busy: false, firewall_allowed: None,
         };
         match self.link.pair(&cid, &cname) {
             Ok(offer) => {
@@ -1131,7 +1131,7 @@ impl ConnectionPlugin {
                     add.qr = qr(&offer.payload());
                     // "Pair a computer" is the phone app's button (pair_a_computer in its strings.xml)
                     add.wifi_text = tr("In the phone app, tap Pair a computer");
-                    self.check_firewall(offer.port());
+                    self.check_firewall(offer.as_ref());
                     host.schedule(FIREWALL_WAIT_MS, T_FIREWALL);
                 }
                 add.offer = Some(offer);
@@ -1148,28 +1148,44 @@ impl ConnectionPlugin {
     }
 
     /// Looks for a firewall that keeps phones from the pairing port, off the UI thread.
-    fn check_firewall(&self, port: u16) {
-        let sys = self.firewall_sys.clone();
-        self.spawn(P_FIREWALL, move || json!(firewall::check(sys.as_ref(), port)));
+    fn check_firewall(&self, offer: &dyn PairingOffer) {
+        let (sys, port, payload) = (self.firewall_sys.clone(), offer.port(), offer.payload());
+        self.spawn(P_FIREWALL, move || json!(firewall::check(sys.as_ref(), port, &payload)));
+    }
+
+    /// Looks again now and then while the code shows: the answer changes when the person answers Windows' own prompt or runs the command.
+    fn firewall_tick(&mut self, host: &mut dyn Host) {
+        let Some(add) = self.add.as_mut().filter(|a| a.paired.is_none()) else { return };
+        let Some(offer) = add.offer.clone() else { return };
+        host.schedule(FIREWALL_WAIT_MS, T_FIREWALL);
+        let busy = add.firewall_busy;
+        if !std::mem::replace(&mut add.firewall_due, true) {
+            self.render_add(host, true);
+        }
+        if !busy {
+            self.check_firewall(offer.as_ref());
+        }
     }
 
     /// Windows' Allow: asks for admin and lets phones on the local network reach Telescope, then looks again.
     fn allow_through_firewall(&mut self, host: &mut dyn Host) {
         let Some(add) = self.add.as_mut().filter(|a| !a.firewall_busy) else { return };
         let Some(port) = add.offer.as_ref().map(|o| o.port()) else { return };
-        (add.firewall_busy, add.firewall_refused) = (true, false);
+        (add.firewall_busy, add.firewall_allowed) = (true, None);
         let sys = self.firewall_sys.clone();
-        self.spawn(P_FIREWALL_ALLOWED, move || json!({"ok": firewall::allow_on_windows(sys.as_ref(), port), "port": port}));
+        self.spawn(P_FIREWALL_ALLOWED, move || json!(firewall::allow_on_windows(sys.as_ref(), port)));
         self.render_add(host, true);
     }
 
     fn on_firewall_allowed(&mut self, host: &mut dyn Host, data: &Value) {
         let Some(add) = self.add.as_mut() else { return };
-        add.firewall_busy = false;
-        add.firewall_refused = data["ok"] != true;
-        if !add.firewall_refused {
+        let allowed = serde_json::from_value(data.clone()).unwrap_or(firewall::Allowed::Failed);
+        (add.firewall_busy, add.firewall_allowed) = (false, Some(allowed));
+        if allowed == firewall::Allowed::Yes {
             add.firewall = None;
-            self.check_firewall(data["port"].as_u64().unwrap_or_default() as u16);
+            if let Some(offer) = add.offer.clone() {
+                self.check_firewall(offer.as_ref());
+            }
         }
         self.render_add(host, true);
     }
@@ -1178,12 +1194,18 @@ impl ConnectionPlugin {
     fn firewall_view(add: &AddPhone) -> (String, String, String, String) {
         let Some(blocked) = add.firewall.as_ref().filter(|b| (b.known || add.firewall_due) && add.paired.is_none()) else { return Default::default() };
         match blocked.firewall {
-            firewall::Firewall::WindowsPublic => (
-                if add.firewall_refused { tr("Windows didn't allow it") } else { tr("Windows Firewall blocks phones here") },
-                tr("Windows treats this network as Public and its firewall keeps phones out. Allow lets devices on this network reach Telescope and nothing else. Setting the network to Private in Windows Settings works too."),
-                String::new(),
-                tr("Allow"),
-            ),
+            firewall::Firewall::WindowsPublic | firewall::Firewall::WindowsRule => {
+                let (text, detail) = match add.firewall_allowed {
+                    Some(firewall::Allowed::Refused) => (tr("Admin access was refused"), tr("Nothing changed. Click Allow again and pick Yes when Windows asks.")),
+                    Some(firewall::Allowed::Failed) => (tr("Couldn't change Windows Firewall"),
+                        tr("Windows couldn't add the rule. Allow Telescope in Windows Security under Firewall & network protection, Allow an app through firewall.")),
+                    _ if blocked.firewall == firewall::Firewall::WindowsRule => (tr("Windows Firewall blocks phones here"),
+                        tr("A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else.")),
+                    _ => (tr("Windows Firewall blocks phones here"),
+                        tr("Windows treats this network as Public and its firewall blocks phones. Allow lets devices on this network reach Telescope and nothing else.")),
+                };
+                (text, detail, String::new(), tr("Allow"))
+            }
             firewall::Firewall::Ufw => (tr("ufw may block the phone"),
                 tr("ufw is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."), blocked.command.clone(), String::new()),
             firewall::Firewall::Firewalld => (tr("firewalld blocks the phone"),
@@ -1912,12 +1934,7 @@ impl ConnectionPlugin {
                 self.look(host);
             }
             T_PAIR_POLL => self.poll_pairing(host),
-            T_FIREWALL => {
-                if let Some(add) = self.add.as_mut().filter(|a| a.paired.is_none() && !a.firewall_due) {
-                    add.firewall_due = true;
-                    self.render_add(host, true);
-                }
-            }
+            T_FIREWALL => self.firewall_tick(host),
             T_PAIR_USB if self.add.as_ref().is_some_and(|a| a.paired.is_none() && a.offer.is_some()) => {
                 host.schedule(PAIR_USB_POLL.as_millis() as u64, T_PAIR_USB);
                 self.poll_usb();

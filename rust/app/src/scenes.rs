@@ -155,7 +155,7 @@ impl Outputs for StatusOutputs {
 struct SceneFirewall(bool);
 
 impl telescope_link::firewall::System for SceneFirewall {
-    fn run(&self, _program: &str, args: &[String]) -> Option<(i32, String)> {
+    fn run(&self, _program: &str, args: &[String], _limit: Option<std::time::Duration>) -> Option<(i32, String)> {
         self.0.then(|| if args[0] == "--state" { (0, "running".into()) } else { (1, "no".into()) })
     }
     fn read(&self, _path: &str) -> Option<String> {

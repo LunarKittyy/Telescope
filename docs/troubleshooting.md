@@ -89,7 +89,9 @@ The phone and computer aren't on the same network, or the computer's firewall bl
 The two apps are on different versions from before Telescope moved its ports (they were 8765 to 8768 and are now 7479 to 7482). Update the one the message names, or both. Telescope on the computer and on the phone has to be the same version.
 
 **The Firewall line under the pairing code**
-- **Windows Firewall blocks phones here:** Windows treats a new Wi-Fi as **Public** and its firewall then blocks other devices. Click **Allow** and confirm the admin prompt. That adds a rule for Telescope's program and ports, only for devices on your local network, and removes rules that block Telescope. You can also open Settings, **Network & internet**, the network's properties and pick **Private network**, which changes it for every app
+- **Windows Firewall blocks phones here:** either the network counts as **Public** (Windows' choice for a new Wi-Fi) or Windows has a rule blocking Telescope, which it adds when its own firewall question is cancelled. Click **Allow** and confirm the admin prompt. That adds a rule for Telescope's program and ports, only for devices on your local network, and removes the rules that block this copy of Telescope
+- **Admin access was refused** (Windows): the admin prompt was answered with No or timed out and nothing changed. Click **Allow** again
+- **Couldn't change Windows Firewall:** Windows couldn't add the rule. Open Windows Security, **Firewall & network protection**, **Allow an app through firewall** and tick Telescope there
 - **ufw may block the phone** and **firewalld blocks the phone** (Linux): copy the command shown there and run it in a terminal. Telescope can't read ufw's rules without root. Its line shows up after 15 seconds without a pairing, even if the ports are open already
 
 Pairing with **Add** under **Found on your network** in the Sources tab connects from the computer to the phone and works with the ports closed. So does streaming afterwards.
@@ -155,8 +157,8 @@ sudo ufw allow from 192.168.1.0/24 to any port 7483 proto udp
 With firewalld, add the port to the zone containing the phone's interface:
 
 ```bash
+sudo firewall-cmd --zone=home --add-port=7483/udp
 sudo firewall-cmd --zone=home --add-port=7483/udp --permanent
-sudo firewall-cmd --reload
 ```
 
 Include the Tailscale interface or subnet too if you use it. The phone must permit UDP 7483 as well. Presence can recover an address only while either remembered addresses or network discovery still reach the other device; USB or pairing again is needed when both fail.
