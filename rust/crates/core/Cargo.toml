@@ -29,6 +29,8 @@ libjpeg-turbo-rs = { version = "0.9.0", default-features = false, features = ["s
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
+# The user's name and kernel release without libc's shared buffers
+nix = { workspace = true, features = ["user", "feature"] }
 
 # What the system offers for a script when the app's fonts lack a character: Qt asks fontconfig on Linux and DirectWrite on Windows
 [target.'cfg(all(unix, not(target_vendor = "apple")))'.dependencies]

@@ -128,8 +128,9 @@ fn sort(lang: Option<&str>) -> Sorted {
         }
         fc::FcConfigSubstitute(null_mut(), pattern, fc::FcMatchPattern);
         fc::FcDefaultSubstitute(pattern);
-        let (mut coverage, mut result) = (null_mut(), 0);
-        let found = fc::FcFontSort(null_mut(), pattern, 0, &mut coverage, &mut result);
+        let mut result = 0;
+        // No combined charset asked for: it would be ours to free and nothing reads it
+        let found = fc::FcFontSort(null_mut(), pattern, 0, null_mut(), &mut result);
         fc::FcPatternDestroy(pattern);
         if found.is_null() {
             return Sorted(Vec::new());
