@@ -103,6 +103,46 @@ fn is_bt601(matrix: i32) -> bool {
     coefficients(matrix) == coefficients(5)
 }
 
+/// Whether a picture in this encoding is changed on the processor to become BT.601 limited (a matrix to apply or a full range to squeeze).
+pub fn is_converted(enc: Encoding) -> bool {
+    !is_bt601(enc.matrix) || enc.full_range
+}
+
+/// The matrix's name as people know it, for the log and Copy diagnostics.
+fn matrix_name(matrix: i32) -> String {
+    match matrix {
+        0 => "RGB".into(),
+        1 => "BT.709".into(),
+        2 => "unspecified (read as BT.601)".into(),
+        4 => "FCC".into(),
+        5 | 6 => "BT.601".into(),
+        7 => "SMPTE 240M".into(),
+        8 => "YCgCo".into(),
+        9 | 10 => "BT.2020".into(),
+        n => format!("matrix {n}"),
+    }
+}
+
+/// "BT.709, limited range", what a stream's colour tags say.
+pub fn tags_text(enc: Encoding) -> String {
+    format!("{}, {} range", matrix_name(enc.matrix), if enc.full_range { "full" } else { "limited" })
+}
+
+/// The colour tags of the last stream picture, with whether it gets converted, for Copy diagnostics.
+static LAST_TAGS: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Logs a stream's tags and notes them for diagnostics; the caller only calls it when they changed.
+pub fn note_tags(enc: Encoding) {
+    let converted = is_converted(enc);
+    log::info!("Stream colours: {}; {}", tags_text(enc), if converted { "converted to BT.601 on the processor" } else { "not converted" });
+    *LAST_TAGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(format!("{}{}", tags_text(enc), if converted { " (converted)" } else { "" }));
+}
+
+/// What note_tags last saw, or None before any picture.
+pub fn last_tags() -> Option<String> {
+    LAST_TAGS.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 // The path a picture used to take (through BGR and back): what the tests measure the matrix against, and what a picture with an odd height still takes
 const SHIFT: u32 = 20;
 const ROUND: i32 = 1 << (SHIFT - 1);
@@ -535,6 +575,18 @@ pub fn lazy_bgr(i420: impl FnOnce() -> Vec<u8> + Send + 'static, width: usize, h
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tags_read_as_text_and_say_what_gets_converted() {
+        let enc = |matrix, full_range| Encoding { matrix, full_range };
+        assert_eq!(tags_text(enc(1, false)), "BT.709, limited range");
+        assert_eq!(tags_text(enc(5, true)), "BT.601, full range");
+        assert_eq!(tags_text(enc(2, false)), "unspecified (read as BT.601), limited range");
+        assert!(is_converted(enc(1, false)));
+        assert!(is_converted(enc(6, true)));
+        assert!(!is_converted(enc(5, false)));
+        assert!(!is_converted(enc(2, false)));
+    }
 
     #[test]
     fn the_ends_of_each_range_land_on_the_ends_of_the_other() {

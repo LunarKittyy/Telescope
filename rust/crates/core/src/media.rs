@@ -634,6 +634,9 @@ pub struct DecodingStatus {
     /// The graphics card was too slow lately, so the processor decodes for a while and the card gets another go after.
     #[serde(default)]
     pub hardware_slow: bool,
+    /// The colour tags of the last stream picture, like "BT.709, limited range (converted)", or None before one arrived.
+    #[serde(default)]
+    pub stream_colours: Option<String>,
 }
 
 /// Hands the newest packet from a stream's reader to its decoders (stream._Newest): one nobody took in time is

@@ -1403,7 +1403,8 @@ impl Plugin for SetupPlugin {
     }
 
     fn diagnostics(&self) -> Vec<(String, String)> {
-        vec![("Decoding".into(), self.decoding())]
+        let colours = self.media.decoding_status().stream_colours.unwrap_or_else(|| "not seen yet".into());
+        vec![("Decoding".into(), self.decoding()), ("Stream colours".into(), colours)]
     }
 
     fn settings(&self) -> Vec<telescope_core::settings::SettingSpec> {
