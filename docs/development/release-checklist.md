@@ -200,13 +200,13 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### LensLink Camera
 
-<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/tcp.rs rust/crates/streams/src/lenslink/** rust/crates/streams/src/network/** -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/tcp.rs rust/crates/streams/src/h264.rs rust/crates/streams/src/lenslink/** rust/crates/streams/src/network/** -->
 
 - [ ] Start the desktop with `dev --keep --lenslink <phone ip>` and the LensLink app on an iPhone. The picker lists LensLink Camera and the picture arrives, also with plain `--lenslink`, which looks for the phone on the network. With the app set to HEVC, HDR or Log, Telescope switches it to H.264 in standard colour and the picture arrives. While the app is waiting for the camera the card shows "Start the camera in LensLink". Stop works at any point.
 
 ### Moblin Mobcam
 
-<!-- due: rust/crates/streams/** -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/tcp.rs rust/crates/streams/src/h264.rs rust/crates/streams/src/mobcam/** -->
 
 - [ ] With an iPhone on a cable, run `iproxy 7790:7790`, set Moblin's stream URL to `mobcam://localhost:7790` and its codec to H.264, go live and start the desktop with `dev --keep --mobcam 127.0.0.1`. The picker lists Moblin Mobcam and the picture arrives the right way up. Changing the resolution in Moblin carries on at the new size, closing Moblin and opening it again brings the picture back, and Stop works at any point.
 
