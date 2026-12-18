@@ -208,6 +208,28 @@ pub trait Scaler: Send {
     }
 }
 
+/// A video stream FFmpeg reads off the network, for the stream sources of other camera apps.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NetworkStream {
+    /// Telescope pulls it from a phone or camera. The URL is `rtsp://` with the host, an optional port and path.
+    Rtsp { url: String },
+    /// Telescope listens on the port for one app to send SRT (MPEG-TS inside), until the feed is closed.
+    SrtListen { port: u16 },
+    /// Telescope listens on the port for one RTMP publish, whatever the application path and stream key, until the feed is closed.
+    RtmpListen { port: u16 },
+}
+
+/// Why a network stream didn't open.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NetworkError {
+    /// The open was stopped from this side.
+    Stopped,
+    /// The stream carries video that isn't H.264; the codec's name.
+    Unsupported(String),
+    /// Anything else (English, for the log and bug reports).
+    Failed(String),
+}
+
 /// What the media crate offers the rest of the app.
 pub trait Media: Send + Sync {
     fn decoder(&self, codec: Codec, options: &DecodeOptions) -> Result<Box<dyn Decoder>, String>;
@@ -247,6 +269,11 @@ pub trait Media: Send + Sync {
     fn decode_picture(&self, bytes: &[u8]) -> Result<Frame, String> {
         let _ = bytes;
         Err("pictures can't be read in this build".into())
+    }
+    /// The H.264 of a network stream as Annex B access units, with its audio left out. A listening stream waits for its sender until `open` stops it.
+    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop) -> Result<Box<dyn VideoFeed>, NetworkError> {
+        let _ = (stream, open);
+        Err(NetworkError::Failed("network streams aren't in this build".into()))
     }
 }
 

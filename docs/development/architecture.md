@@ -125,6 +125,7 @@ Tapping the version line five times in phone Settings reveals a developer **Came
 | UI | Slint, with the cards interpreted at start-up |
 | MJPEG decode | zune-jpeg, in `media/src/mjpeg.rs` |
 | H.264 decode | FFmpeg's libavcodec (VA-API on Linux, D3D11VA on Windows). Without it only MJPEG is offered |
+| RTSP, SRT and RTMP streams | FFmpeg's libavformat with libsrt built in, in `media/src/netfeed.rs`. Without FFmpeg the Network stream source can't open |
 | Frame steps and the preview | wgpu |
 | Virtual camera | v4l2loopback on Linux, the Windows 11 camera's shared memory and UnityCapture on Windows |
 | Browser camera | str0m (WebRTC) |

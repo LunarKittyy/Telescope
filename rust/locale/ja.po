@@ -831,6 +831,9 @@ msgstr "今すぐ確認"
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr "GitHubでリリースを公開している追加プラグインの新バージョンを1日1回確認し、ここに表示します。何もダウンロードされません。"
 
+msgid "Check that the app or camera is still streaming and on the same network"
+msgstr ""
+
 msgid "Check that the device is still on."
 msgstr "デバイスの電源がまだ入っていることを確認してください。"
 
@@ -1046,6 +1049,9 @@ msgstr "接続済み"
 
 msgid "Connecting"
 msgstr "接続中"
+
+msgid "Connecting to the camera"
+msgstr ""
 
 #, python-brace-format
 msgid "Connecting to {url}..."
@@ -3257,6 +3263,12 @@ msgid "Nerd"
 msgstr "詳細"
 
 msgid "Network presence unavailable"
+msgstr ""
+
+msgid "Network stream"
+msgstr ""
+
+msgid "Network stream is removed from the device picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -5473,6 +5485,9 @@ msgstr "開始または停止"
 msgid "Start streaming"
 msgstr "ストリーミング開始"
 
+msgid "Start streaming from the app"
+msgstr ""
+
 msgid "Start streaming to load lenses"
 msgstr "レンズを読み込むにはストリーミングを開始してください"
 
@@ -5895,6 +5910,9 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "タブ"
 
+msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+msgstr ""
+
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr ""
 
@@ -6131,6 +6149,10 @@ msgstr ""
 "ログの場所: {path}\n"
 "\n"
 "ログを開きますか？"
+
+#, python-brace-format
+msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+msgstr ""
 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "このユーザーのTelescopeコマンドから送信されたものではないため、Telescopeはリクエストを拒否しました。"
@@ -7627,6 +7649,14 @@ msgstr ""
 
 msgid "Waiting for camera"
 msgstr "カメラを待機中"
+
+#, python-brace-format
+msgid "Waiting for the app to send RTMP to port {port}"
+msgstr ""
+
+#, python-brace-format
+msgid "Waiting for the app to send SRT to port {port}"
+msgstr ""
 
 msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 msgstr "ブラウザーを待機中。「ブラウザー カメラ」カードのコードをスキャンして「開始」をタップしてください。"

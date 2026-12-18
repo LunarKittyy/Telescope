@@ -1,4 +1,4 @@
-//! `telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...] [--lenslink IP]`: this checkout as a dev desktop next to the real one.
+//! `telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...] [--lenslink IP] [--rtsp URL | --srt-listen PORT | --rtmp-listen PORT]`: this checkout as a dev desktop next to the real one.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -9,6 +9,8 @@ use telescope_core::dev_profile::{PLUGINS_ENV, RESTART_EXIT, RESTART_STREAMING, 
 pub type Env = BTreeMap<String, String>;
 
 const LENSLINK_ENV: &str = "TELESCOPE_DEV_LENSLINK";
+/// `rtsp:<url>`, `srt:<port>` or `rtmp:<port>`
+const NETWORK_ENV: &str = "TELESCOPE_DEV_NETWORK";
 
 pub fn lenslink_address() -> Option<std::net::SocketAddr> {
     if !telescope_core::dev_profile::supervised() {
@@ -16,6 +18,49 @@ pub fn lenslink_address() -> Option<std::net::SocketAddr> {
     }
     let ip = std::env::var(LENSLINK_ENV).ok()?.parse::<std::net::IpAddr>().ok()?;
     Some(std::net::SocketAddr::new(ip, telescope_streams::lenslink::PORT))
+}
+
+/// The network stream the launcher was asked for, as the dev app reads it back.
+pub fn network_stream() -> Option<telescope_core::media::NetworkStream> {
+    use telescope_core::media::NetworkStream;
+    use telescope_streams::network::{parse_port, parse_rtsp};
+    if !telescope_core::dev_profile::supervised() {
+        return None;
+    }
+    let value = std::env::var(NETWORK_ENV).ok()?;
+    match value.split_once(':')? {
+        ("rtsp", url) => parse_rtsp(url).ok(),
+        ("srt", port) => Some(NetworkStream::SrtListen { port: parse_port(port).ok()? }),
+        ("rtmp", port) => Some(NetworkStream::RtmpListen { port: parse_port(port).ok()? }),
+        _ => None,
+    }
+}
+
+/// The one of --rtsp URL, --srt-listen PORT and --rtmp-listen PORT that was given, checked, as the environment value for the dev app.
+fn take_network(argv: Vec<String>) -> Result<(Option<String>, Vec<String>), String> {
+    use telescope_streams::network::{parse_port, parse_rtsp};
+    let mut value = None;
+    let mut rest = Vec::new();
+    let mut words = argv.into_iter();
+    while let Some(word) = words.next() {
+        if !matches!(word.as_str(), "--rtsp" | "--srt-listen" | "--rtmp-listen") {
+            rest.push(word);
+            continue;
+        }
+        if value.is_some() {
+            return Err("only one of --rtsp, --srt-listen and --rtmp-listen can be given, once".into());
+        }
+        let argument = words.next().ok_or_else(|| format!("{word} needs a value"))?;
+        value = Some(match word.as_str() {
+            "--rtsp" => format!("rtsp:{}", match parse_rtsp(&argument).map_err(|e| format!("--rtsp: {e}"))? {
+                telescope_core::media::NetworkStream::Rtsp { url } => url,
+                _ => unreachable!(),
+            }),
+            "--srt-listen" => format!("srt:{}", parse_port(&argument).map_err(|e| format!("--srt-listen: {e}"))?),
+            _ => format!("rtmp:{}", parse_port(&argument).map_err(|e| format!("--rtmp-listen: {e}"))?),
+        });
+    }
+    Ok((value, rest))
 }
 
 fn take_lenslink(argv: Vec<String>) -> Result<(Option<std::net::IpAddr>, Vec<String>), String> {
@@ -89,6 +134,7 @@ pub fn main(launch: &Launch, argv: &[String], run_app: &mut dyn FnMut(&[String],
     let others: Vec<String> = argv.iter().filter(|a| *a != "--keep" && *a != "--reset").cloned().collect();
     let (plugins, rest) = take_plugins(&others)?;
     let (lenslink, rest) = take_lenslink(rest)?;
+    let (network, rest) = take_network(rest)?;
     if reset {
         match std::fs::remove_dir_all(launch.kept_folder()) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(format!("Couldn't remove {}: {e}", launch.kept_folder().display())),
@@ -114,6 +160,9 @@ pub fn main(launch: &Launch, argv: &[String], run_app: &mut dyn FnMut(&[String],
     ]);
     if let Some(ip) = lenslink {
         env.insert(LENSLINK_ENV.into(), ip.to_string());
+    }
+    if let Some(value) = network {
+        env.insert(NETWORK_ENV.into(), value);
     }
     for plugin in &plugins {
         println!("Plugin: {} (Telescope restarts when you save one of its files)", plugin.display());
@@ -229,7 +278,7 @@ extern "C" fn on_signal(_: libc::c_int) {
 fn run_app(args: &[String], env: &Env) -> i32 {
     let Ok(exe) = telescope_core::system::current_exe() else { return 1 };
     let mut command = std::process::Command::new(exe);
-    command.args(args).env_remove(RESUME_ENV).env_remove(LENSLINK_ENV).envs(env);
+    command.args(args).env_remove(RESUME_ENV).env_remove(LENSLINK_ENV).env_remove(NETWORK_ENV).envs(env);
     let Ok(child) = command.spawn() else { return 1 };
     let mut child = Process(child);
     let stopped = || STOPPED.load(std::sync::atomic::Ordering::SeqCst);
@@ -337,6 +386,36 @@ mod tests {
         assert_eq!(main(&launch, &[], &mut absent), Ok(0));
         for args in [words(&["--lenslink"]), words(&["--lenslink", "localhost"])] {
             assert_eq!(main(&launch, &args, &mut absent).unwrap_err(), "--lenslink needs a numeric IP address");
+        }
+    }
+
+    #[test]
+    fn a_network_stream_is_checked_and_passed_to_the_dev_app() {
+        let launch = Launch { temp: scratch_dir("launcher-network"), user: "test".into() };
+        for (args, value) in [
+            (["--rtsp", "rtsp://10.0.0.2:8554/live"], "rtsp:rtsp://10.0.0.2:8554/live"),
+            (["--srt-listen", "9000"], "srt:9000"),
+            (["--rtmp-listen", "1935"], "rtmp:1935"),
+        ] {
+            let mut run = |_: &[String], env: &Env| {
+                assert_eq!(env[NETWORK_ENV], value);
+                0
+            };
+            assert_eq!(main(&launch, &words(&args), &mut run), Ok(0));
+        }
+        let mut absent = |_: &[String], env: &Env| {
+            assert!(!env.contains_key(NETWORK_ENV));
+            0
+        };
+        assert_eq!(main(&launch, &[], &mut absent), Ok(0));
+        for (args, error) in [
+            (words(&["--rtsp"]), "--rtsp needs a value"),
+            (words(&["--rtsp", "http://x/"]), "--rtsp: the address has to start with rtsp://"),
+            (words(&["--srt-listen", "0"]), "--srt-listen: a port is a number from 1 to 65535"),
+            (words(&["--rtmp-listen", "x"]), "--rtmp-listen: a port is a number from 1 to 65535"),
+            (words(&["--srt-listen", "9000", "--rtmp-listen", "1935"]), "only one of --rtsp, --srt-listen and --rtmp-listen can be given, once"),
+        ] {
+            assert_eq!(main(&launch, &args, &mut absent).unwrap_err(), error);
         }
     }
 

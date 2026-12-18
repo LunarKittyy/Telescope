@@ -103,7 +103,7 @@ pub enum Fault {
     Broken(String),
 }
 
-fn err_text(code: i32) -> String {
+pub(crate) fn err_text(code: i32) -> String {
     let mut buf = [0 as std::ffi::c_char; 128];
     // SAFETY: buf is big enough and av_strerror always terminates it
     unsafe {

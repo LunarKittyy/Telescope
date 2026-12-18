@@ -832,6 +832,9 @@ msgstr "Verificar agora"
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr "Verifique uma vez ao dia se há novas versões dos plugins adicionados que publicam lançamentos no GitHub e mostre-as aqui. Nada é baixado."
 
+msgid "Check that the app or camera is still streaming and on the same network"
+msgstr ""
+
 msgid "Check that the device is still on."
 msgstr "Verifique se o dispositivo ainda está ligado."
 
@@ -1047,6 +1050,9 @@ msgstr "Conectado"
 
 msgid "Connecting"
 msgstr "Conectando"
+
+msgid "Connecting to the camera"
+msgstr ""
 
 #, python-brace-format
 msgid "Connecting to {url}..."
@@ -3268,6 +3274,12 @@ msgstr "Nerd"
 msgid "Network presence unavailable"
 msgstr ""
 
+msgid "Network stream"
+msgstr ""
+
+msgid "Network stream is removed from the device picker."
+msgstr ""
+
 msgid "Never fix lens distortion."
 msgstr "Nunca corrigir distorção da lente."
 
@@ -5487,6 +5499,9 @@ msgstr "Iniciar ou parar"
 msgid "Start streaming"
 msgstr "Iniciar transmissão"
 
+msgid "Start streaming from the app"
+msgstr ""
+
 msgid "Start streaming to load lenses"
 msgstr "Inicie a transmissão para carregar as lentes"
 
@@ -5911,6 +5926,9 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "Aba"
 
+msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+msgstr ""
+
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr ""
 
@@ -6147,6 +6165,10 @@ msgstr ""
 "O log está em {path}\n"
 "\n"
 "Abrir o log?"
+
+#, python-brace-format
+msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+msgstr ""
 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "O Telescope rejeitou a solicitação porque ela não veio do comando Telescope deste usuário."
@@ -7645,6 +7667,14 @@ msgstr ""
 
 msgid "Waiting for camera"
 msgstr "Aguardando a câmera"
+
+#, python-brace-format
+msgid "Waiting for the app to send RTMP to port {port}"
+msgstr ""
+
+#, python-brace-format
+msgid "Waiting for the app to send SRT to port {port}"
+msgstr ""
 
 msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 msgstr "Aguardando o navegador. Escaneie o código no cartão Câmera do navegador e toque em Iniciar."
