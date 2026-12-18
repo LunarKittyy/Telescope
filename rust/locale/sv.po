@@ -365,9 +365,6 @@ msgstr ""
 msgid "Android through scrcpy isn't in the source picker and its card is gone too."
 msgstr ""
 
-msgid "Android through scrcpy sends the picture without sound."
-msgstr ""
-
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Androids verktyg för att prata med en telefon via USB"
 
@@ -6895,6 +6892,9 @@ msgstr "Telefonappen är för gammal för Dynamisk och använder Auto tills appe
 msgid "The phone app that streams the camera to this computer"
 msgstr "Telefonappen som strömmar kameran till den här datorn"
 
+msgid "The phone couldn't start its microphone"
+msgstr ""
+
 msgid "The phone couldn't start the camera. Another app may be using it."
 msgstr ""
 
@@ -7644,6 +7644,9 @@ msgid "Turn on Send phone mic to OBS in LensLink"
 msgstr ""
 
 msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
+
+msgid "Turn on Wireless debugging and keep the phone on the same network as this computer. If it still doesn't show up, connect it with adb again."
 msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."

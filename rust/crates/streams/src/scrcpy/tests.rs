@@ -106,6 +106,36 @@ fn adb_devices_tells_usable_phones_and_wireless_ones_apart() {
 }
 
 #[test]
+fn a_wireless_phone_is_known_by_its_hardware_serial() {
+    assert_eq!(protocol::hardware_id("R58MC0\r\n").as_deref(), Some("R58MC0"));
+    for bad in ["", "\n", "error: closed", "a;reboot"] {
+        assert_eq!(protocol::hardware_id(bad), None, "{bad:?}");
+    }
+    let services = "List of discovered mdns services\n\
+        adb-R58MC0-XtV2dD\t_adb-tls-pairing._tcp\t192.168.1.9:44067\n\
+        adb-OTHER-aaaaaa\t_adb-tls-connect._tcp\t192.168.1.8:40000\n\
+        adb-R58MC0-XtV2dD\t_adb-tls-connect._tcp\t192.168.1.9:43057\n";
+    assert_eq!(protocol::advertised(services, "R58MC0").as_deref(), Some("192.168.1.9:43057"));
+    assert_eq!(protocol::advertised(services, "R58"), None);
+    let twice = protocol::parse_devices("adb-R58MC0-XtV2dD (2)._adb-tls-connect._tcp device model:Pixel_7\n");
+    assert_eq!((twice[0].serial.as_str(), twice[0].ready()), ("adb-R58MC0-XtV2dD (2)._adb-tls-connect._tcp", true));
+}
+
+#[test]
+fn one_wireless_phone_is_offered_once() {
+    let device = |serial: &str, state: &str| Device { serial: serial.into(), state: state.into(), model: "Pixel 7".into() };
+    let mdns = "adb-R58MC0-XtV2dD._adb-tls-connect._tcp";
+    let ids = ["10.0.0.2:40000", "10.0.0.2:43000", mdns, "R58MC0"].map(|s| (s.to_string(), "R58MC0".to_string()));
+    let mut state = State { ids: ids.into(), ..State::default() };
+    state.set_devices(vec![device("10.0.0.2:40000", "offline"), device("10.0.0.2:43000", "device"), device(mdns, "device"), device("R58MC0", "device")]);
+    let listed = |state: &State| state.listed().iter().map(|d| d.serial.clone()).collect::<Vec<_>>();
+    assert_eq!(listed(&state), [mdns, "R58MC0"], "the cable stays a choice of its own");
+    assert_eq!(state.serial().as_deref(), Some(mdns), "the one taken is one that's offered");
+    state.device = Some("10.0.0.2:43000".into());
+    assert_eq!(listed(&state), ["10.0.0.2:43000", "R58MC0"], "the picked entry stays the one shown");
+}
+
+#[test]
 fn a_start_asks_only_for_what_the_camera_has() {
     let cameras = cameras();
     let ask = |picked: Picked| plan(&picked, &cameras);
@@ -281,6 +311,43 @@ fn a_wireless_phone_adb_dropped_is_connected_again_and_streams() {
 
 #[cfg(unix)]
 #[test]
+fn a_phone_whose_wireless_port_changed_keeps_its_pick_and_settings() {
+    let (adb, folder) = fake_adb!("scrcpy-port", "\
+        'devices -l') cat '{at}/devices' ;;\n\
+        *'getprop ro.serialno') echo R58MC0 ;;");
+    let mdns = "adb-R58MC0-XtV2dD._adb-tls-connect._tcp";
+    let list = format!("List of devices attached\n10.0.0.2:40000 offline\n{mdns} device model:Test_Phone\n");
+    std::fs::write(folder.join("devices"), list).unwrap();
+    let mut plugin = ScrcpyPlugin::new(adb, folder.clone());
+    let saved = json!({"device": "10.0.0.2:40000", "phones": {"10.0.0.2:40000": {"id": "R58MC0", "camera": "front", "fps": 24}}});
+    plugin.set_config(&saved).unwrap();
+    assert_eq!(plugin.shared.ready_phone(true, &OpenStop::default()).map_err(|t| t.reason()), Ok(mdns.to_string()));
+    let kept = json!({"id": "R58MC0", "camera": "front", "fps": 24});
+    assert_eq!(plugin.get_config(), json!({"device": mdns, "phones": {mdns: kept}}));
+    assert_eq!(plugin.devices(), [(mdns.to_string(), "Test Phone (Wi-Fi)".to_string())]);
+    assert!(!calls(&folder).lines().any(|l| l.starts_with("connect ")), "nothing to connect: adb already had it");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_phone_on_a_new_port_is_found_by_what_it_announces() {
+    let (adb, folder) = fake_adb!("scrcpy-announced", "\
+        'devices -l') cat '{at}/devices' ;;\n\
+        'mdns services') printf 'adb-R58MC0-XtV2dD\\t_adb-tls-connect._tcp\\t10.0.0.2:43000\\n' ;;\n\
+        'connect 10.0.0.2:43000') cp '{at}/back' '{at}/devices' ;;\n\
+        *'getprop ro.serialno') echo R58MC0 ;;");
+    std::fs::write(folder.join("devices"), "List of devices attached\n").unwrap();
+    std::fs::write(folder.join("back"), "List of devices attached\n10.0.0.2:43000 device model:Test_Phone\n").unwrap();
+    let mut plugin = ScrcpyPlugin::new(adb, folder.clone());
+    plugin.set_config(&json!({"device": "10.0.0.2:40000", "phones": {"10.0.0.2:40000": {"id": "R58MC0", "size": [1280, 720]}}})).unwrap();
+    assert_eq!(plugin.shared.ready_phone(true, &OpenStop::default()).map_err(|t| t.reason()), Ok("10.0.0.2:43000".to_string()));
+    let kept = json!({"id": "R58MC0", "size": [1280, 720]});
+    assert_eq!(plugin.get_config(), json!({"device": "10.0.0.2:43000", "phones": {"10.0.0.2:43000": kept}}));
+    assert!(calls(&folder).contains("connect 10.0.0.2:40000"), "the old address is tried first: {}", calls(&folder));
+}
+
+#[cfg(unix)]
+#[test]
 fn a_stop_while_adb_is_still_forwarding_removes_that_forward() {
     let (adb, folder) = fake_adb!("scrcpy-forward", "*'forward tcp:'*) echo \"$4\" > '{at}/forwarded'; exec sleep 30 ;;");
     let open = OpenStop::default();
@@ -335,4 +402,113 @@ fn turning_the_plugin_off_ends_a_camera_listing() {
     plugin.shutdown(&mut telescope_core::testing::FakeHost::new());
     until("the listing went on", || !plugin.shared.listing.load(Ordering::SeqCst));
     assert!(!plugin.shared.state().cameras.contains_key("cable1"), "a cancelled listing isn't a phone with no cameras");
+}
+
+/// What the sound only server sends after the dummy byte: the device name, the codec, then blocks of stereo.
+fn sound(codec: &[u8; 4], frames: &[(i16, i16)]) -> Vec<u8> {
+    let mut out = b"Test Phone".to_vec();
+    out.resize(64, 0);
+    out.extend(codec);
+    if !frames.is_empty() {
+        let data: Vec<u8> = frames.iter().flat_map(|(l, r)| [l.to_le_bytes(), r.to_le_bytes()].concat()).collect();
+        out.extend(packet(1000, &data));
+    }
+    out
+}
+
+fn mono(samples: &[i16]) -> Vec<u8> {
+    samples.iter().flat_map(|s| s.to_le_bytes()).collect()
+}
+
+#[test]
+fn the_phones_stereo_sound_comes_out_mono() {
+    let bytes = sound(b"\0raw", &[(100, 300), (-32768, -32768), (32767, 32767), (-5, 5)]);
+    let from = &mut &bytes[..];
+    assert_eq!(protocol::read_sound_greeting(from), Ok(()));
+    assert_eq!(protocol::read_sound(from), Ok(mono(&[200, -32768, 32767, 0])));
+    for end in 0..bytes.len() {
+        let from = &mut &bytes[..end];
+        let read = protocol::read_sound_greeting(from).and_then(|()| protocol::read_sound(from));
+        assert!(read.is_err(), "cut at {end}: {read:?}");
+    }
+    for refused in [[0, 0, 0, 0], [0, 0, 0, 1], *b"opus"] {
+        assert!(protocol::read_sound_greeting(&mut &sound(&refused, &[])[..]).is_err(), "{refused:?}");
+    }
+    for bad in [packet(0, &[1, 2, 3, 4, 5, 6]), packet(1 << 62, &[0; 4]), session(1280, 720)] {
+        assert!(protocol::read_sound(&mut &bad[..]).is_err(), "{bad:?}");
+    }
+}
+
+/// The sound only server behind a forward.
+#[cfg(unix)]
+fn mic_phone(folder: &std::path::Path, codec: &'static [u8; 4]) -> std::thread::JoinHandle<TcpStream> {
+    let folder = folder.to_path_buf();
+    std::thread::spawn(move || {
+        let listener = TcpListener::bind(("127.0.0.1", forwarded(&folder))).unwrap();
+        let (mut socket, _) = listener.accept().unwrap();
+        let frames: &[(i16, i16)] = if codec == b"\0raw" { &[(1000, 2000)] } else { &[] };
+        socket.write_all(&[[0].as_slice(), &sound(codec, frames)].concat()).unwrap();
+        socket
+    })
+}
+
+#[cfg(unix)]
+#[test]
+fn the_microphone_comes_from_a_server_that_sends_only_sound() {
+    let (adb, folder) = fake_adb!("scrcpy-mic", "\
+        'devices -l') printf 'List of devices attached\\ncable1 device model:Test_Phone\\n' ;;\n\
+        *'forward tcp:'*) echo \"$4\" > '{at}/forwarded' ;;\n\
+        *video=false*) exec sleep 30 ;;");
+    let plugin = ScrcpyPlugin::new(adb, folder.clone());
+    let mics = plugin.mics();
+    assert!(mics.open("webcam:usb").is_none() && !mics.has("webcam:usb"));
+    let server = mic_phone(&folder, b"\0raw");
+    let mut mic = mics.open(SCRCPY_SOURCE).unwrap().unwrap_or_else(|e| panic!("{e}"));
+    let _socket = server.join().unwrap();
+    let said = calls(&folder);
+    let start = said.lines().find(|l| l.contains("com.genymobile.scrcpy.Server")).unwrap();
+    for part in ["-s cable1 shell CLASSPATH=/data/local/tmp/telescope-scrcpy-mic.jar", "video=false", "audio=true", "audio_source=mic",
+                 "audio_codec=raw", "control=false", "tunnel_forward=true"] {
+        assert!(start.contains(part), "{part} in {start}");
+    }
+    assert!(!start.contains("video_source") && !start.contains("audio=false"), "{start}");
+    assert!(said.contains("forward --remove tcp:"), "the forward goes once the socket is through it: {said}");
+    assert_eq!(mic.read().unwrap().data, mono(&[1500]));
+    let stopper = mic.stopper().unwrap();
+    let began = Instant::now();
+    let stopping = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        stopper.stop();
+    });
+    assert_eq!(mic.read().unwrap_err(), FeedEnd::Stopped);
+    assert!(began.elapsed() < Duration::from_secs(2), "the blocked read didn't end with the stop");
+    stopping.join().unwrap();
+    drop(mic);
+    assert_eq!(calls(&folder).matches("forward --remove").count(), 1, "removed once: the port may be someone else's by now");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_phone_that_wont_give_its_microphone_says_so() {
+    let (adb, folder) = fake_adb!("scrcpy-mic-refused", "\
+        'devices -l') printf 'List of devices attached\\ncable1 device model:Test_Phone\\n' ;;\n\
+        *'forward tcp:'*) echo \"$4\" > '{at}/forwarded' ;;\n\
+        *video=false*) exec sleep 30 ;;");
+    let mics = ScrcpyPlugin::new(adb, folder.clone()).mics();
+    let server = mic_phone(&folder, &[0, 0, 0, 0]);
+    let refused = mics.open(SCRCPY_SOURCE).unwrap().err();
+    assert_eq!(refused.as_deref(), Some("The phone couldn't start its microphone"));
+    drop(server.join().unwrap());
+}
+
+#[test]
+fn a_running_mic_follows_the_picked_phone_and_waits_for_it() {
+    let mut plugin = ScrcpyPlugin::new(Adb { find: || None, serve: || () }, PathBuf::new());
+    let mics = plugin.mics();
+    assert_eq!(mics.key(SCRCPY_SOURCE), "scrcpy://");
+    plugin.set_config(&json!({"device": "cable1"})).unwrap();
+    assert_eq!(mics.key(SCRCPY_SOURCE), "scrcpy://127.0.0.1/usb/cable1");
+    plugin.set_config(&json!({"device": "10.0.0.2:5555"})).unwrap();
+    assert_eq!(mics.key(SCRCPY_SOURCE), "scrcpy://10.0.0.2:5555");
+    assert_eq!(mics.open(SCRCPY_SOURCE).unwrap().err().as_deref(), Some("adb isn't installed"));
 }

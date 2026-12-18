@@ -23,6 +23,7 @@ const DRAIN_TIME: Duration = Duration::from_millis(500);
 /// The server's file on the phone, one for each use. The next try overwrites what a pulled cable left behind.
 const CAMERA_FILE: &str = "/data/local/tmp/telescope-scrcpy.jar";
 const LIST_FILE: &str = "/data/local/tmp/telescope-scrcpy-list.jar";
+const MIC_FILE: &str = "/data/local/tmp/telescope-scrcpy-mic.jar";
 
 #[derive(Clone, Copy)]
 pub struct Adb {
@@ -87,6 +88,16 @@ impl Adb {
         let _ = self.run(None, &["connect", serial], SHORT_TIME, open);
     }
 
+    /// The phone's own serial, the same over USB and whatever address Wi-Fi gives it.
+    pub fn hardware_id(&self, serial: &str, open: &OpenStop) -> Option<String> {
+        protocol::hardware_id(&self.run(Some(serial), &["shell", "getprop ro.serialno"], SHORT_TIME, open).ok()?)
+    }
+
+    /// Where the phone with this hardware id says it takes Wireless debugging connections now.
+    pub fn advertised(&self, id: &str, open: &OpenStop) -> Option<String> {
+        protocol::advertised(&self.run(None, &["mdns", "services"], SHORT_TIME, open).ok()?, id)
+    }
+
     /// Puts the server on the phone under a name of its own. The server deletes it as it ends.
     fn push(&self, serial: &str, local: &Path, remote: &str, open: &OpenStop) -> Result<(), String> {
         let local = local.to_str().ok_or("the settings folder's path isn't text")?;
@@ -119,17 +130,28 @@ impl Adb {
         self.run(Some(serial), &words, SHORT_TIME, open).is_ok_and(|out| protocol::telescope_among(&out))
     }
 
-    /// Starts the server with these options and a forward to it. Both end when the Server drops.
+    /// Starts the camera's server with these options and a forward to it. Both end when the Server drops.
     pub fn start(&self, serial: &str, local: &Path, options: &[String], open: &OpenStop) -> Result<Server, String> {
+        let mut all = vec!["audio=false".to_string(), "video_source=camera".into()];
+        all.extend_from_slice(options);
+        self.launch(serial, local, CAMERA_FILE, &all, open)
+    }
+
+    /// Starts a server that sends the phone's microphone, uncompressed, and nothing else.
+    pub fn start_mic(&self, serial: &str, local: &Path, open: &OpenStop) -> Result<Server, String> {
+        let options = ["video=false", "audio=true", "audio_source=mic", "audio_codec=raw"].map(String::from);
+        self.launch(serial, local, MIC_FILE, &options, open)
+    }
+
+    fn launch(&self, serial: &str, local: &Path, remote: &str, options: &[String], open: &OpenStop) -> Result<Server, String> {
         let scid = session_id();
-        self.push(serial, local, CAMERA_FILE, open)?;
+        self.push(serial, local, remote, open)?;
         let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).and_then(|l| l.local_addr()).map_err(|e| format!("no free port: {e}"))?.port();
         // Made before the forward: adb can have made it even when its command was stopped before saying so
-        let mut server = Server { adb: *self, serial: serial.into(), port, child: None, log: Arc::default() };
+        let mut server = Server { adb: *self, serial: serial.into(), port, forwarded: true, child: None, log: Arc::default() };
         self.run(Some(serial), &["forward", &format!("tcp:{port}"), &format!("localabstract:scrcpy_{scid:08x}")], SHORT_TIME, open)?;
-        let mut args = server_args(CAMERA_FILE);
-        args.extend([format!("scid={scid:08x}"), "tunnel_forward=true".into(), "audio=false".into(), "control=false".into(),
-                     "video_source=camera".into()]);
+        let mut args = server_args(remote);
+        args.extend([format!("scid={scid:08x}"), "tunnel_forward=true".into(), "control=false".into()]);
         args.extend_from_slice(options);
         let mut words = vec!["shell"];
         words.extend(args.iter().map(String::as_str));
@@ -214,6 +236,8 @@ pub struct Server {
     adb: Adb,
     serial: String,
     pub port: u16,
+    /// Whether the forward may still be there.
+    forwarded: bool,
     child: Option<Child>,
     log: Arc<Mutex<VecDeque<String>>>,
 }
@@ -222,11 +246,19 @@ impl Server {
     /// A server nothing started, for a test that stands in for the phone.
     #[cfg(test)]
     pub(super) fn standing_in(port: u16) -> Server {
-        Server { adb: Adb { find: || None, serve: || () }, serial: String::new(), port, child: None, log: Arc::default() }
+        Server { adb: Adb { find: || None, serve: || () }, serial: String::new(), port, forwarded: false, child: None, log: Arc::default() }
     }
 
     pub fn ended(&mut self) -> bool {
         self.child.as_mut().is_some_and(|c| !matches!(c.try_wait(), Ok(None)))
+    }
+
+    /// Removes the forward. A socket already through it stays connected.
+    pub fn close_forward(&mut self) {
+        // A phone that's gone takes its forwards along. This tidies up after one that's still there
+        if std::mem::take(&mut self.forwarded) {
+            let _ = self.adb.run(Some(&self.serial), &["forward", "--remove", &format!("tcp:{}", self.port)], SHORT_TIME, &OpenStop::default());
+        }
     }
 
     pub fn error(&self) -> String {
@@ -241,8 +273,7 @@ impl Drop for Server {
             let _ = child.kill();
             let _ = child.wait();
         }
-        // A phone that's gone takes its forwards along. This tidies up after one that's still there
-        let _ = self.adb.run(Some(&self.serial), &["forward", "--remove", &format!("tcp:{}", self.port)], SHORT_TIME, &OpenStop::default());
+        self.close_forward();
     }
 }
 
@@ -252,7 +283,8 @@ pub fn server_file(folder: &Path) -> Result<PathBuf, String> {
     if std::fs::read(&path).is_ok_and(|have| have == SERVER) {
         return Ok(path);
     }
-    let part = path.with_extension("part");
+    // A name of its own: the camera and the mic can both be the first to write it
+    let part = path.with_extension(format!("part{:08x}", session_id()));
     std::fs::create_dir_all(folder).and_then(|()| std::fs::write(&part, SERVER)).and_then(|()| std::fs::rename(&part, &path))
         .map_err(|e| format!("couldn't write the server file: {e}"))?;
     Ok(path)

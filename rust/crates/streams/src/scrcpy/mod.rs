@@ -3,6 +3,10 @@
 //! One source in the source picker. Its card says which phone adb sees, which of its cameras, the size and the frame rate,
 //! kept for each phone. The scrcpy server is pushed to the phone at every start and runs only while the stream does.
 //! There are no live camera controls: what's picked applies by starting the camera again.
+//!
+//! The phone's microphone goes to the Microphone plugin through [`ScrcpyPlugin::mics`], from a second server that sends only
+//! sound and runs only while the mic is on. The phone isn't recorded the rest of the time and the mic switches on and off
+//! without restarting the camera.
 
 mod adb;
 mod feed;
@@ -17,6 +21,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::time::Duration;
+use telescope_core::audio::{AudioFeed, SourceAudio};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, Fields};
@@ -43,6 +48,8 @@ const DEFAULT_SIZE: (u32, u32) = (1920, 1080);
 struct Picked {
     /// Its model, to name it while it's away.
     name: String,
+    /// Its hardware serial, to know it again over Wi-Fi under another address. "" until it has been seen.
+    id: String,
     /// "back", "front" or "id:N".
     camera: Option<String>,
     size: Option<(u32, u32)>,
@@ -57,6 +64,7 @@ impl Picked {
         });
         Picked {
             name: entry.get("name").and_then(Value::as_str).unwrap_or_default().into(),
+            id: entry.get("id").and_then(Value::as_str).and_then(protocol::hardware_id).unwrap_or_default(),
             camera: entry.get("camera").and_then(Value::as_str).filter(|c| matches!(*c, "back" | "front") || c.starts_with("id:")).map(Into::into),
             size,
             fps: entry.get("fps").and_then(Value::as_u64).filter(|f| (1..=240).contains(f)).map(|f| f as u32),
@@ -67,6 +75,9 @@ impl Picked {
         let mut out = Map::new();
         if !self.name.is_empty() {
             out.insert("name".into(), json!(self.name));
+        }
+        if !self.id.is_empty() {
+            out.insert("id".into(), json!(self.id));
         }
         if let Some(camera) = &self.camera {
             out.insert("camera".into(), json!(camera));
@@ -209,6 +220,8 @@ struct State {
     device: Option<String>,
     phones: BTreeMap<String, Picked>,
     devices: Vec<Device>,
+    /// The hardware serial of each wireless phone adb lists, by adb serial.
+    ids: HashMap<String, String>,
     cameras: HashMap<String, Vec<Camera>>,
     /// Why the last open failed, "" after one that worked.
     waiting: String,
@@ -217,7 +230,7 @@ struct State {
 impl State {
     /// The picked phone, else the first ready one.
     fn serial(&self) -> Option<String> {
-        self.device.clone().or_else(|| self.devices.iter().find(|d| d.ready()).map(|d| d.serial.clone()))
+        self.device.clone().or_else(|| self.listed().into_iter().find(|d| d.ready()).map(|d| d.serial.clone()))
     }
 
     fn picked(&self) -> Picked {
@@ -241,8 +254,66 @@ impl State {
     fn set_devices(&mut self, devices: Vec<Device>) {
         // A phone that comes back may have other cameras, after an update
         self.cameras.retain(|serial, _| devices.iter().any(|d| &d.serial == serial && d.ready()));
-        telescope_core::redact::set_hidden("adb", &devices.iter().map(|d| d.serial.clone()).collect::<Vec<_>>());
+        self.ids.retain(|serial, _| devices.iter().any(|d| &d.serial == serial));
+        let kept = self.phones.values().map(|p| p.id.clone()).filter(|id| !id.is_empty());
+        let hidden: Vec<String> = devices.iter().map(|d| d.serial.clone()).chain(self.ids.values().cloned()).chain(kept).collect();
+        telescope_core::redact::set_hidden("adb", &hidden);
         self.devices = devices;
+    }
+
+    /// The wireless serials among these that still need their hardware id asked: they have just become ready.
+    fn unknown(&self, devices: &[Device]) -> Vec<String> {
+        devices.iter().filter(|d| d.ready() && protocol::wireless(&d.serial))
+            .filter(|d| !self.ids.contains_key(&d.serial) || !self.is_ready(&d.serial))
+            .map(|d| d.serial.clone()).collect()
+    }
+
+    fn is_ready(&self, serial: &str) -> bool {
+        self.devices.iter().any(|d| d.serial == serial && d.ready())
+    }
+
+    fn id_of(&self, serial: &str) -> &str {
+        let kept = || self.phones.get(serial).map(|p| p.id.as_str()).filter(|id| !id.is_empty());
+        self.ids.get(serial).map(String::as_str).or_else(kept).unwrap_or_default()
+    }
+
+    /// How good a wireless entry is to stand for its phone: usable, then the picked one, then the name that outlives a port change.
+    fn rank(&self, device: &Device) -> (bool, bool, bool) {
+        (device.ready(), self.device.as_ref() == Some(&device.serial), !protocol::address(&device.serial))
+    }
+
+    /// The phones to offer: adb can list one wireless phone by its address and by its mDNS name, which is shown once.
+    fn listed(&self) -> Vec<&Device> {
+        let twin = |a: &Device, b: &Device| protocol::wireless(&a.serial) && protocol::wireless(&b.serial)
+            && !self.id_of(&a.serial).is_empty() && self.id_of(&a.serial) == self.id_of(&b.serial);
+        self.devices.iter().enumerate()
+            .filter(|(i, d)| !self.devices.iter().enumerate()
+                .any(|(j, other)| j != *i && twin(d, other) && (self.rank(other), *i) > (self.rank(d), j)))
+            .map(|(_, d)| d).collect()
+    }
+
+    /// Keeps the pick on a wireless phone whose address or name changed, with its settings. True when there's something to save.
+    fn follow(&mut self) -> bool {
+        let Some(picked) = self.device.clone().filter(|s| protocol::wireless(s)) else { return false };
+        let id = self.id_of(&picked).to_string();
+        if id.is_empty() {
+            return false;
+        }
+        if self.is_ready(&picked) {
+            let kept = self.phones.entry(picked).or_default();
+            let changed = kept.id != id;
+            kept.id = id;
+            return changed;
+        }
+        let same = |d: &&Device| d.ready() && protocol::wireless(&d.serial) && self.ids.get(&d.serial) == Some(&id);
+        let Some(now) = self.devices.iter().filter(same).max_by_key(|d| self.rank(d)).map(|d| d.serial.clone()) else { return false };
+        let mut settings = self.phones.remove(&picked).unwrap_or_default();
+        // The old entry adb may still list is this phone, and is hidden as such
+        self.ids.insert(picked, id.clone());
+        settings.id = id;
+        self.phones.insert(now.clone(), settings);
+        self.device = Some(now);
+        true
     }
 }
 
@@ -256,6 +327,8 @@ struct Shared {
     listing: AtomicBool,
     /// Held while a phone is asked for its cameras.
     asking: Mutex<()>,
+    /// Held while a microphone's server starts, with why the last one didn't ("" after one that did).
+    mic: Mutex<String>,
 }
 
 impl Shared {
@@ -267,6 +340,41 @@ impl Shared {
         if let Some(poster) = self.poster.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
             poster.post(token, Value::Null);
         }
+    }
+
+    /// Asks adb for its phones and follows the picked one if it has another address now.
+    fn refresh(&self, open: &OpenStop) -> Result<(), String> {
+        let devices = self.adb.devices(open)?;
+        let unknown = self.state().unknown(&devices);
+        let found: Vec<(String, String)> = unknown.into_iter().filter_map(|s| self.adb.hardware_id(&s, open).map(|id| (s, id))).collect();
+        let changed = {
+            let mut state = self.state();
+            state.ids.extend(found);
+            state.set_devices(devices);
+            state.follow()
+        };
+        if changed {
+            self.post(P_CHOSEN);
+        }
+        Ok(())
+    }
+
+    /// Connects to a wireless phone adb lost, at its old address or else the one it announces now.
+    fn bring_back(&self, serial: &str, open: &OpenStop) -> Result<(), String> {
+        if protocol::address(serial) {
+            self.adb.reconnect(serial, open);
+            self.refresh(open)?;
+        }
+        let id = {
+            let state = self.state();
+            let lost = state.serial().filter(|s| !state.is_ready(s));
+            lost.map(|s| state.id_of(&s).to_string()).filter(|id| !id.is_empty())
+        };
+        if let Some(address) = id.and_then(|id| self.adb.advertised(&id, open)) {
+            self.adb.reconnect(&address, open);
+            self.refresh(open)?;
+        }
+        Ok(())
     }
 
     /// The picked phone's cameras, asked of it once.
@@ -289,34 +397,31 @@ impl Shared {
         Ok(())
     }
 
-    /// The phone to stream from, ready to use, reconnecting a wireless one adb lost.
-    fn ready_phone(&self, open: &OpenStop) -> Result<String, Trouble> {
+    /// The phone to stream from, ready to use. reconnect brings back a wireless one adb lost.
+    fn ready_phone(&self, reconnect: bool, open: &OpenStop) -> Result<String, Trouble> {
         if (self.adb.find)().is_none() {
             return Err(Trouble::NoAdb);
         }
-        let devices = self.adb.devices(open).map_err(Trouble::Failed)?;
-        self.state().set_devices(devices);
+        self.refresh(open).map_err(Trouble::Failed)?;
         let Some(serial) = self.state().serial() else {
             let unauthorized = self.state().devices.iter().any(|d| d.state == "unauthorized");
             return Err(if unauthorized { Trouble::NotAllowed } else { Trouble::NoPhone });
         };
-        let found = |state: &State| state.devices.iter().find(|d| d.serial == serial).map(|d| d.state.clone());
-        let mut status = found(&self.state());
-        if status.as_deref() != Some("device") && protocol::address(&serial) {
-            self.adb.reconnect(&serial, open);
-            let devices = self.adb.devices(open).map_err(Trouble::Failed)?;
-            self.state().set_devices(devices);
-            status = found(&self.state());
+        if reconnect && protocol::wireless(&serial) && !self.state().is_ready(&serial) {
+            self.bring_back(&serial, open).map_err(Trouble::Failed)?;
         }
-        match status.as_deref() {
+        let state = self.state();
+        // It may be under another serial now
+        let serial = state.serial().unwrap_or(serial);
+        match state.devices.iter().find(|d| d.serial == serial).map(|d| d.state.as_str()) {
             Some("device") => Ok(serial),
             Some("unauthorized") => Err(Trouble::NotAllowed),
-            _ => Err(Trouble::Away(self.state().name_of(&serial))),
+            _ => Err(Trouble::Away(state.name_of(&serial))),
         }
     }
 
     fn open(&self, open: &OpenStop) -> Result<feed::ScrcpyFeed, Trouble> {
-        let serial = self.ready_phone(open)?;
+        let serial = self.ready_phone(true, open)?;
         // The camera is left to Telescope's own stream: taking it would have the two fight over it
         if self.adb.telescope_has_camera(&serial, open) {
             return Err(Trouble::TelescopeHasIt);
@@ -347,6 +452,66 @@ impl Shared {
             }
             Trouble::from_server(error)
         })
+    }
+
+    /// The picked phone's microphone, or what to say on the Microphone card.
+    fn listen(&self, open: &OpenStop) -> Result<feed::ScrcpyMic, String> {
+        // One at a time: two would push the same file, which the server deletes as it starts
+        let mut said = self.mic.lock().unwrap_or_else(|e| e.into_inner());
+        // A dropped wireless phone is the camera's to bring back: connecting it from here too would cut the other off
+        let opened = self.ready_phone(false, open).and_then(|serial| {
+            if self.adb.telescope_has_camera(&serial, open) {
+                return Err(Trouble::TelescopeHasIt);
+            }
+            let server = adb::server_file(&self.folder).and_then(|local| self.adb.start_mic(&serial, &local, open));
+            server.and_then(|server| feed::ScrcpyMic::open(server, open)).map_err(Trouble::Failed)
+        });
+        match opened {
+            Ok(mic) => {
+                said.clear();
+                Ok(mic)
+            }
+            // Switched off while it opened: nothing to say
+            Err(trouble) if open.stopped() => Err(trouble.text()),
+            Err(trouble) => {
+                // The worker tries again every few seconds: logged once for each reason
+                let reason = trouble.reason();
+                if *said != reason {
+                    telescope_core::diagnostics::events().add("INFO", &format!("scrcpy: microphone: {reason}"));
+                    *said = reason;
+                }
+                Err(match trouble {
+                    Trouble::Failed(_) => tr("The phone couldn't start its microphone"),
+                    other => other.text(),
+                })
+            }
+        }
+    }
+}
+
+/// The picked phone's microphone, for the Microphone plugin.
+struct Mics(Arc<Shared>);
+
+impl SourceAudio for Mics {
+    fn open(&self, source_id: &str) -> Option<Result<Box<dyn AudioFeed>, String>> {
+        self.open_stoppable(source_id, &OpenStop::default())
+    }
+
+    fn open_stoppable(&self, source_id: &str, stop: &OpenStop) -> Option<Result<Box<dyn AudioFeed>, String>> {
+        self.has(source_id).then(|| self.0.listen(stop).map(|mic| Box::new(mic) as Box<dyn AudioFeed>))
+    }
+
+    fn has(&self, source_id: &str) -> bool {
+        source_id == SCRCPY_SOURCE
+    }
+
+    fn key(&self, _source_id: &str) -> String {
+        // Changes with the phone, which moves a running mic over. A cabled one gets USB's shorter jitter buffer
+        match self.0.state().serial() {
+            Some(serial) if protocol::wireless(&serial) => format!("scrcpy://{serial}"),
+            Some(serial) => format!("scrcpy://127.0.0.1/usb/{serial}"),
+            None => "scrcpy://".into(),
+        }
     }
 }
 
@@ -426,8 +591,13 @@ pub struct ScrcpyPlugin {
 impl ScrcpyPlugin {
     /// folder is where the server file is written for adb to push.
     pub fn new(adb: Adb, folder: PathBuf) -> ScrcpyPlugin {
-        let shared = Shared { adb, folder, state: Mutex::default(), poster: Mutex::default(), scanning: AtomicBool::default(), listing: AtomicBool::default(), asking: Mutex::default() };
+        let shared = Shared { adb, folder, state: Mutex::default(), poster: Mutex::default(), scanning: AtomicBool::default(), listing: AtomicBool::default(), asking: Mutex::default(), mic: Mutex::default() };
         ScrcpyPlugin { shared: Arc::new(shared), picked_here: false, stopped: false, background: OpenStop::default() }
+    }
+
+    /// The phone's mic, for the Microphone plugin.
+    pub fn mics(&self) -> Arc<dyn SourceAudio> {
+        Arc::new(Mics(self.shared.clone()))
     }
 
     /// Lists adb's phones on a thread of its own.
@@ -437,9 +607,10 @@ impl ScrcpyPlugin {
         }
         let (shared, quit) = (self.shared.clone(), self.background.clone());
         std::thread::spawn(move || {
-            let devices = if (shared.adb.find)().is_some() { shared.adb.devices(&quit).unwrap_or_default() } else { Vec::new() };
+            if (shared.adb.find)().is_none() || shared.refresh(&quit).is_err() {
+                shared.state().set_devices(Vec::new());
+            }
             if !quit.stopped() {
-                shared.state().set_devices(devices);
                 shared.post(P_DEVICES);
             }
             shared.scanning.store(false, Ordering::SeqCst);
@@ -480,7 +651,7 @@ impl ScrcpyPlugin {
     /// Phones in the order the card lists them: adb's, then the picked one while it's away.
     fn devices(&self) -> Vec<(String, String)> {
         let state = self.shared.state();
-        let mut list: Vec<(String, String)> = state.devices.iter().map(|d| {
+        let mut list: Vec<(String, String)> = state.listed().into_iter().map(|d| {
             let label = if !d.ready() {
                 tr("{name} (not ready)")
             } else if protocol::wireless(&d.serial) {
@@ -552,6 +723,9 @@ impl ScrcpyPlugin {
             ("status_warn", tr("adb not found"), tr("This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."))
         } else if status == Some("unauthorized") {
             ("status_warn", tr("Not allowed yet"), tr("Allow USB debugging in the question on the phone."))
+        } else if status != Some("device") && state.device.as_deref().is_some_and(protocol::wireless) {
+            ("status_warn", tr("No phone"),
+             tr("Turn on Wireless debugging and keep the phone on the same network as this computer. If it still doesn't show up, connect it with adb again."))
         } else if status != Some("device") {
             ("status_warn", tr("No phone"),
              tr("Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."))

@@ -340,7 +340,6 @@ impl Plugin for SpoutSendPlugin {
             about: n_("Share a stream's picture with other programs on this computer, such as OBS.").into(),
             when_off: n_("Without Spout send the Spout send card is gone and no picture is shared.").into(),
             optional: true,
-            lab: true,
             category: "streaming".into(),
             icon: "arrow_out".into(),
             frame_stage: FrameStage::Final,

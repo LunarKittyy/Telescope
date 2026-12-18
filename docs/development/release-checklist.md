@@ -235,7 +235,8 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 - [ ] Unplugging the phone mid-stream shows the wait screen and plugging it back in picks the stream up. Switching the phone's Wi-Fi off and on does the same for a wireless one.
 - [ ] With the Telescope app on the same phone streaming, starting this source shows that the app is using the camera. The app's stream carries on.
 - [ ] Stop works at once while streaming and while it waits for a phone, and no `scrcpy` process is left on the phone (`adb shell ps -A | grep app_process`).
-- [ ] The picture shows in a call app or OBS through the virtual camera. The Camera card is hidden and the Microphone card shows that there is no sound.
+- [ ] The picture shows in a call app or OBS through the virtual camera and the Camera card is hidden.
+- [ ] Switching the mic on from the Microphone card mid-stream puts the phone's sound on the virtual mic without restarting the picture, on USB and over Wi-Fi. Switching it off leaves the picture running, and after Stop the mic is silent.
 
 ### Webcams
 
@@ -255,7 +256,7 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 
 <!-- due: rust/crates/outputs/src/spout/** rust/crates/outputs/src/spout_shared/** rust/crates/outputs/src/pipewire/** rust/crates/outputs/ui/spout.slint rust/crates/outputs/src/spout_send/** rust/crates/outputs/ui/spout_send.slint -->
 
-- [ ] Spout send (Lab, Streaming and devices). With a stream running, **Share this stream** on the Spout send card makes a sender called Telescope and the phone's name. On Windows OBS's Spout source and a Spout demo receiver show the picture and follow a size change, on Linux OBS's PipeWire capture lists it as a camera. Switching it off or stopping the stream removes it within a few seconds. With Several cameras on, the stream going to the Telescope camera shares the combined picture
+- [ ] Spout send (Streaming and devices). With a stream running, **Share this stream** on the Spout send card makes a sender called Telescope and the phone's name. On Windows OBS's Spout source and a Spout demo receiver show the picture and follow a size change, on Linux OBS's PipeWire capture lists it as a camera. Switching it off or stopping the stream removes it within a few seconds. With Several cameras on, the stream going to the Telescope camera shares the combined picture
 - [ ] Spout send's **Transparent background** shares a cut-out stream. A program that lays pictures over others shows the person with nothing behind them. The virtual camera still shows the normal picture. Switching it off returns Background to what it was
 - [ ] Windows with Spout capture switched on. A Spout sender (OBS with its Spout output, or Spout2's demo sender) shows in the source picker under its own name. Start streams it at the frame rate on the card with the right colours. Background works on it.
 - [ ] Closing the sender mid-stream shows the wait screen and opening it again picks the stream up. Stop is instant.

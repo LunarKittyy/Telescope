@@ -5,6 +5,7 @@ use std::io::Read;
 /// The server release in crates/streams/scrcpy/. It refuses a client that names another.
 pub const VERSION: &str = "5.1";
 const CODEC_H264: u32 = 0x6832_3634;
+const CODEC_RAW: u32 = 0x0072_6177;
 const FLAG_SESSION: u64 = 1 << 63;
 const FLAG_CONFIG: u64 = 1 << 62;
 const FLAG_KEY_FRAME: u64 = 1 << 61;
@@ -70,11 +71,38 @@ pub fn read_message(from: &mut impl Read) -> Result<Message, String> {
     let config = pts_flags & FLAG_CONFIG != 0;
     let len = word(&header[8..12]);
     if len == 0 || len > if config { MAX_CONFIG } else { MAX_PACKET } {
-        return Err(format!("impossible video packet size {len}"));
+        return Err(format!("impossible packet size {len}"));
     }
     let mut data = vec![0; len as usize];
     fill(from, &mut data)?;
     Ok(Message::Media { config, key: pts_flags & FLAG_KEY_FRAME != 0, data })
+}
+
+/// What follows the dummy byte when the server sends sound and no picture: the device name and the codec.
+pub fn read_sound_greeting(from: &mut impl Read) -> Result<(), String> {
+    let mut name = [0; NAME_FIELD];
+    fill(from, &mut name)?;
+    let mut codec = [0; 4];
+    fill(from, &mut codec)?;
+    match word(&codec) {
+        CODEC_RAW => Ok(()),
+        0 => Err("the phone couldn't capture its microphone".into()),
+        1 => Err("the server couldn't start the sound".into()),
+        other => Err(format!("unexpected audio codec {other:#010x}")),
+    }
+}
+
+/// One block of the server's raw sound (48 kHz stereo s16le), mixed down to the mono the virtual microphone takes.
+pub fn read_sound(from: &mut impl Read) -> Result<Vec<u8>, String> {
+    let Message::Media { config: false, data, .. } = read_message(from)? else { return Err("unexpected packet in the sound".into()) };
+    if data.len() % 4 != 0 {
+        return Err(format!("impossible sound packet size {}", data.len()));
+    }
+    Ok(data.as_chunks::<4>().0.iter().flat_map(|frame| {
+        let (left, right) = (i16::from_le_bytes([frame[0], frame[1]]), i16::from_le_bytes([frame[2], frame[3]]));
+        // The mean of two i16 is one
+        (((i32::from(left) + i32::from(right)) / 2) as i16).to_le_bytes()
+    }).collect())
 }
 
 fn annex_b(data: &[u8]) -> bool {
@@ -204,11 +232,33 @@ pub fn address(serial: &str) -> bool {
     serial.rsplit_once(':').is_some_and(|(host, port)| !host.is_empty() && port.parse::<u16>().is_ok())
 }
 
+/// A phone's hardware serial, as `getprop ro.serialno` says it.
+pub fn hardware_id(output: &str) -> Option<String> {
+    let id = output.trim();
+    let plain = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
+    ((1..=64).contains(&id.len()) && id.chars().all(plain)).then(|| id.into())
+}
+
+/// The address `adb mdns services` lists for this phone's Wireless debugging, named `adb-<hardware id>-<random>`.
+pub fn advertised(output: &str, id: &str) -> Option<String> {
+    let prefix = format!("adb-{id}-");
+    output.lines().find_map(|line| {
+        let mut words = line.split_whitespace();
+        let (name, kind, at) = (words.next()?, words.find(|w| w.starts_with('_'))?, words.next()?);
+        (name.starts_with(&prefix) && kind.starts_with("_adb-tls-connect.") && address(at)).then(|| at.into())
+    })
+}
+
 pub fn parse_devices(output: &str) -> Vec<Device> {
     output.lines().filter(|line| !line.starts_with("List of") && !line.starts_with('*')).filter_map(|line| {
         let mut words = line.split_whitespace();
-        let serial = words.next()?.to_string();
-        let state = words.next()?.to_string();
+        let mut serial = words.next()?.to_string();
+        let mut state = words.next()?.to_string();
+        // Two mDNS phones of one name: adb calls the second "adb-X (2)._adb-tls-connect._tcp"
+        if state.starts_with('(') && state.contains("._adb-tls-") {
+            serial = format!("{serial} {state}");
+            state = words.next()?.to_string();
+        }
         let model = words.find_map(|w| w.strip_prefix("model:")).unwrap_or_default().replace('_', " ");
         Some(Device { serial, state, model })
     }).collect()

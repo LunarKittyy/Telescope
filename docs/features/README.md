@@ -119,7 +119,7 @@ Stream from anything with a browser, like an iPhone, a tablet or another laptop,
 
 ### Android through scrcpy
 
-Stream an Android 12 or newer phone's camera over a cable or Wi-Fi with adb, without the Telescope app on the phone. Details in [Sources and layouts](sources.md#android-through-scrcpy).
+Stream an Android 12 or newer phone's camera and microphone over a cable or Wi-Fi with adb, without the Telescope app on the phone. Details in [Sources and layouts](sources.md#android-through-scrcpy).
 
 ### Webcams and capture cards
 
@@ -127,11 +127,11 @@ A webcam plugged into the computer streams like a phone, with every effect avail
 
 ### Spout capture
 
-Optional and in Lab. It streams the picture from programs that share through Spout, such as games with a stream camera, OBS and VTuber programs. Each sender shows up like a camera. On Linux it picks up Windows programs running in Proton. Details in [Sources and layouts](sources.md#spout-capture).
+Optional. It streams the picture from programs that share through Spout, such as games with a stream camera, OBS and VTuber programs. Each sender shows up like a camera. On Linux it picks up Windows programs running in Proton. Details in [Sources and layouts](sources.md#spout-capture).
 
 ### Spout send
 
-Optional and in Lab, the other way round from Spout capture. It shares a stream's picture, after every effect, with other programs on the same computer as a Spout sender on Windows or a PipeWire video source on Linux. Details in [Sources and layouts](sources.md#spout-send).
+Optional, the other way round from Spout capture. It shares a stream's picture, after every effect, with other programs on the same computer as a Spout sender on Windows or a PipeWire video source on Linux. Details in [Sources and layouts](sources.md#spout-send).
 
 ### Several cameras at once
 

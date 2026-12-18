@@ -231,7 +231,8 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
             let browser = machine.browser(browser_media.clone());
             let browser_mics = Arc::new(browser.mics());
             let lenslink = telescope_streams::lenslink::LensLinkPlugin::new(lenslink);
-            let mut microphone = telescope_audio::plugin::MicrophonePlugin::with_link(mic_link.clone()).with_source_audio(browser_mics);
+            let scrcpy = machine.scrcpy();
+            let mut microphone = telescope_audio::plugin::MicrophonePlugin::with_link(mic_link.clone()).with_source_audio(browser_mics).with_source_audio(scrcpy.mics());
             microphone = microphone.with_source_audio(lenslink.mics());
             let mut plugins: Vec<Box<dyn telescope_core::plugin::Plugin>> = vec![
                 // In the order of the plugin list, which is also the order frames go through them within a stage
@@ -245,7 +246,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                     .with_desktop_version(&desktop_version)),
                 Box::new(browser),
                 Box::new(machine.webcam()),
-                Box::new(machine.scrcpy()),
+                Box::new(scrcpy),
                 Box::new(machine.spout()),
                 Box::new(machine.spout_send()),
                 Box::new(lenslink),

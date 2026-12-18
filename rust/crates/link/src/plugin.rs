@@ -3410,6 +3410,15 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_pick_of_android_through_scrcpy_is_restored_too() {
+        let mut e = env();
+        e.plugin.set_config(&json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}], "selected_phone": "scrcpy"})).unwrap();
+        let sources = vec![telescope_core::event::SourceName { id: "scrcpy".into(), name: "Android through scrcpy".into() }];
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources });
+        assert_eq!(e.shared.conn().selected_id.as_deref(), Some("scrcpy"));
+    }
+
+    #[test]
     fn a_pick_made_before_the_saved_source_shows_up_wins() {
         let mut e = env();
         let source = |id: &str, name: &str| telescope_core::event::SourceName { id: id.into(), name: name.into() };
