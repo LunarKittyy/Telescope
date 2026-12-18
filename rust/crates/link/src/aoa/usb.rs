@@ -14,6 +14,8 @@ const CONTROL_TIMEOUT: Duration = Duration::from_secs(2);
 /// A write the phone doesn't take (its app died) fails after this.
 const WRITE_TIMEOUT: Duration = Duration::from_secs(2);
 const READ_SLICE: Duration = Duration::from_millis(300);
+/// How long a refused open is retried before it counts as no permission.
+const DENIED_GRACE: Duration = Duration::from_secs(3);
 
 const GET_PROTOCOL: u8 = 51;
 const SEND_STRING: u8 = 52;
@@ -81,9 +83,20 @@ impl std::fmt::Display for Fail {
     }
 }
 
+/// Opens the device, giving a refusal a moment to pass: a node that just appeared is root only until udev applies the rule.
+fn open_device(info: &DeviceInfo) -> Result<nusb::Device, Fail> {
+    let until = Instant::now() + DENIED_GRACE;
+    loop {
+        match info.open().wait() {
+            Err(e) if e.kind() == ErrorKind::PermissionDenied && Instant::now() < until => std::thread::sleep(Duration::from_millis(50)),
+            other => return other.map_err(|e| Fail::of("open", e)),
+        }
+    }
+}
+
 /// Asks a phone in its usual mode to come back as an accessory. It re-enumerates, so this returns once the request is accepted.
 pub fn request(info: &DeviceInfo, strings: &Strings, serial: &str) -> Result<(), Fail> {
-    let device = info.open().wait().map_err(|e| Fail::of("open", e))?;
+    let device = open_device(info)?;
     let version = device
         .control_in(ControlIn { control_type: ControlType::Vendor, recipient: Recipient::Device, request: GET_PROTOCOL, value: 0, index: 0, length: 2 }, CONTROL_TIMEOUT)
         .wait()
@@ -131,8 +144,12 @@ pub fn wait_not_accessory(serial: &str, within: Duration) -> bool {
 
 /// The USB reset that takes a phone out of accessory mode (nothing else does, with its app gone).
 pub fn reset(info: &DeviceInfo) -> Result<(), Fail> {
-    let device = info.open().wait().map_err(|e| Fail::of("open", e))?;
-    device.reset().wait().map_err(|e| Fail::of("reset", e))
+    let device = open_device(info)?;
+    // The phone re-enumerating under the reset is the point of it, so the device vanishing is success
+    match device.reset().wait() {
+        Err(e) if e.kind() != ErrorKind::Disconnected => Err(Fail::of("reset", e)),
+        _ => Ok(()),
+    }
 }
 
 struct UsbSink(nusb::io::EndpointWrite<Bulk>);
@@ -154,7 +171,7 @@ impl Source for UsbSource {
 
 /// Claims the accessory's data interface and returns its two bulk pipes.
 pub fn open(info: &DeviceInfo) -> Result<(Box<dyn Sink>, Box<dyn Source>), Fail> {
-    let device = info.open().wait().map_err(|e| Fail::of("open", e))?;
+    let device = open_device(info)?;
     let interface = device.claim_interface(0).wait().map_err(|e| Fail::of("claim", e))?;
     let (mut out_ep, mut in_ep) = (None, None);
     if let Some(alt) = interface.descriptor() {

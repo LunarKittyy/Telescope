@@ -702,6 +702,9 @@ msgstr "Fotocamera non attiva"
 msgid "Camera on"
 msgstr "Fotocamera attiva"
 
+msgid "Cameras and USB link"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "Impossibile connettersi al telefono"
 
@@ -1150,6 +1153,9 @@ msgstr "Impossibile salvare le impostazioni. Controlla lo spazio su disco e i pe
 msgid "Couldn't add more virtual cameras"
 msgstr "Impossibile aggiungere altre fotocamere virtuali"
 
+msgid "Couldn't change the USB rule"
+msgstr ""
+
 #, python-brace-format
 msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
 msgstr ""
@@ -1225,6 +1231,9 @@ msgid "Couldn't read that image"
 msgstr "Impossibile leggere questa immagine"
 
 msgid "Couldn't read the photo"
+msgstr ""
+
+msgid "Couldn't remove the setup"
 msgstr ""
 
 #, python-brace-format
@@ -2749,6 +2758,12 @@ msgstr "Lascia scegliere alla webcam o imposta tu."
 msgid "Let this stream be moved and changed again."
 msgstr ""
 
+msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
+msgstr ""
+
+msgid "Lets Telescope use the USB cable without adb"
+msgstr ""
+
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Letter"
 msgstr "Letter"
@@ -3469,6 +3484,12 @@ msgstr "Non salvato"
 
 msgid "Not sending anything"
 msgstr "Nessun dato inviato"
+
+msgid "Not set up"
+msgstr ""
+
+msgid "Not set up: Telescope uses adb over the cable"
+msgstr ""
 
 msgid "Not streaming"
 msgstr "Non in streaming"
@@ -4353,6 +4374,9 @@ msgstr "Vuoi rimuovere \"{name}\"? Questa operazione elimina le impostazioni con
 msgid "Remove LUT"
 msgstr "Rimuovi LUT"
 
+msgid "Remove all"
+msgstr ""
+
 msgid "Remove all clones, or all light trails in Light painting."
 msgstr "Rimuove tutti i cloni o tutte le scie luminose in Light painting."
 
@@ -4373,6 +4397,9 @@ msgstr "Vuoi rimuovere il download?"
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "Rimuove il colore del telo dai bordi e dalla pelle."
+
+msgid "Remove the virtual cameras and the USB link together"
+msgstr ""
 
 msgid "Remove typing, fan noise and room hiss."
 msgstr "Rimuove il rumore della tastiera, delle ventole e il fruscio di fondo."
@@ -4399,6 +4426,10 @@ msgstr "Rimosso"
 #, python-brace-format
 msgid "Removed {paths}"
 msgstr "Rimosso {paths}"
+
+#, python-brace-format
+msgid "Removed {path}"
+msgstr ""
 
 msgid "Removing…"
 msgstr "Rimozione in corso…"
@@ -4963,6 +4994,9 @@ msgstr "Imposta su"
 msgid "Set to output on {camera} but no stream is running there."
 msgstr "Impostato per trasmettere su {camera}, ma non c'è alcuno streaming attivo lì."
 
+msgid "Set up"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr "Configura altre fotocamere virtuali"
 
@@ -4977,6 +5011,9 @@ msgstr "Configura la fotocamera virtuale, le relative dimensioni, le fotocamere 
 
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "Configura passo passo la fotocamera virtuale, l'app del telefono e l'associazione."
+
+msgid "Set up: Telescope can use the cable without adb"
+msgstr ""
 
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "Reimposta le autorizzazioni per le app di IA sui valori predefiniti. Il log delle attività e la cronologia degli annullamenti non vengono ripristinati."
@@ -6266,6 +6303,12 @@ msgstr "L'app Telescope su {phone} è più vecchia di questa."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "L'app Telescope su {phone} è più vecchia di questa. Aggiornala sul telefono."
 
+msgid "The USB link is already set up"
+msgstr ""
+
+msgid "The USB rule is not installed"
+msgstr ""
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "Il componente Windows che fornisce la fotocamera virtuale"
 
@@ -6822,6 +6865,9 @@ msgstr "Il video è in pausa durante lo scatto della foto…"
 msgid "The video pauses while the phone maker's Night, HDR and Bokeh modes take a photo."
 msgstr "Il video va in pausa mentre le modalità Notte, HDR e Bokeh del telefono scattano una foto."
 
+msgid "The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once."
+msgstr ""
+
 msgid "The virtual camera has to be switched on first, which needs your password."
 msgstr "La fotocamera virtuale deve prima essere attivata, operazione che richiede la tua password."
 
@@ -6917,6 +6963,9 @@ msgstr "In questa LUT il valore di DOMAIN_MAX non è superiore a DOMAIN_MIN."
 
 msgid "This Telescope has no shortcuts."
 msgstr "Questa copia di Telescope non ha scorciatoie."
+
+msgid "This also sets up the USB link if it is missing."
+msgstr ""
 
 msgid "This app needs an update"
 msgstr "Quest'app richiede un aggiornamento"
@@ -7310,6 +7359,9 @@ msgstr "L'USB non può essere usato finché non viene installato adb"
 msgid "USB can't be used until adb is installed (Add device can get it)"
 msgstr "L'USB non può essere usato finché non viene installato adb (puoi scaricarlo da Aggiungi dispositivo)"
 
+msgid "USB link"
+msgstr ""
+
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "USB richiede adb, lo strumento di Google per comunicare con i telefoni Android."
 
@@ -7363,6 +7415,9 @@ msgstr "Scaricato - {message}"
 
 msgid "Unloading..."
 msgstr "Rimozione in corso..."
+
+msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
+msgstr ""
 
 msgid "Unlocked"
 msgstr ""
@@ -7955,6 +8010,10 @@ msgstr "Scrittura"
 msgid "Wrote {first} and {second}"
 msgstr "Scritti {first} e {second}"
 
+#, python-brace-format
+msgid "Wrote {path}"
+msgstr ""
+
 msgid "X"
 msgstr ""
 
@@ -8005,6 +8064,9 @@ msgstr "È richiesta la password (pkexec o sudo) per modificare le impostazioni 
 
 msgid "Your password (pkexec or sudo) is required."
 msgstr "È richiesta la password (pkexec o sudo)."
+
+msgid "Your password is needed to switch on the virtual camera and set up the USB link."
+msgstr ""
 
 msgid "Your password is needed to switch on the virtual camera."
 msgstr "La password è necessaria per attivare la fotocamera virtuale."
@@ -8512,6 +8574,10 @@ msgid "reload failed"
 msgstr "ricaricamento non riuscito"
 
 msgctxt "search"
+msgid "remove uninstall undo all cameras usb link rule unload"
+msgstr ""
+
+msgctxt "search"
 msgid "resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 msgstr "risoluzione dimensioni uscita 1080p 720p 4k verticale orizzontale proporzioni personalizzato larghezza altezza pixel applica ricarica resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 
@@ -8639,6 +8705,10 @@ msgstr "in alto"
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "aggiorna aggiornamento nuova versione versione scarica installa ultima update upgrade new version release download install latest"
+
+msgctxt "search"
+msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
+msgstr ""
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
 msgstr "v4l2loopback non è installato. Installalo tramite il gestore di pacchetti (v4l2loopback-dkms su Debian/Ubuntu/Arch, v4l2loopback tramite RPM Fusion su Fedora/Nobara), poi riprova."

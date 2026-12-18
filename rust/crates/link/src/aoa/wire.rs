@@ -79,7 +79,7 @@ impl Decoder {
     }
 
     /// The next whole frame, None while more bytes are needed. A frame of a kind this side doesn't know is skipped.
-    pub fn next(&mut self) -> Result<Option<Frame>, Desync> {
+    pub fn pull(&mut self) -> Result<Option<Frame>, Desync> {
         loop {
             if self.buf.len() < HEADER {
                 return Ok(None);
@@ -112,11 +112,11 @@ mod tests {
         let mut d = Decoder::default();
         for b in &bytes[..bytes.len() - 1] {
             d.push(&[*b]);
-            assert_eq!(d.next(), Ok(None));
+            assert_eq!(d.pull(), Ok(None));
         }
         d.push(&bytes[bytes.len() - 1..]);
-        assert_eq!(d.next(), Ok(Some(Frame { kind: Kind::Data, stream: 7, payload: b"hello".to_vec() })));
-        assert_eq!(d.next(), Ok(None));
+        assert_eq!(d.pull(), Ok(Some(Frame { kind: Kind::Data, stream: 7, payload: b"hello".to_vec() })));
+        assert_eq!(d.pull(), Ok(None));
     }
 
     #[test]
@@ -125,21 +125,21 @@ mod tests {
         bytes.extend(encode(Kind::Close, 1, &[]));
         let mut d = Decoder::default();
         d.push(&bytes);
-        assert_eq!(d.next().unwrap().unwrap().kind, Kind::Open);
-        assert_eq!(d.next().unwrap().unwrap().kind, Kind::Close);
-        assert_eq!(d.next(), Ok(None));
+        assert_eq!(d.pull().unwrap().unwrap().kind, Kind::Open);
+        assert_eq!(d.pull().unwrap().unwrap().kind, Kind::Close);
+        assert_eq!(d.pull(), Ok(None));
     }
 
     #[test]
     fn a_wrong_magic_or_an_oversize_length_is_a_desync() {
         let mut d = Decoder::default();
         d.push(&[0u8; HEADER]);
-        assert_eq!(d.next(), Err(Desync));
+        assert_eq!(d.pull(), Err(Desync));
         let mut d = Decoder::default();
         let mut bytes = encode(Kind::Data, 1, &[]);
         bytes[4..8].copy_from_slice(&(MAX_PAYLOAD as u32 + 1).to_le_bytes());
         d.push(&bytes);
-        assert_eq!(d.next(), Err(Desync));
+        assert_eq!(d.pull(), Err(Desync));
     }
 
     #[test]
@@ -149,6 +149,6 @@ mod tests {
         bytes.extend(encode(Kind::Pong, 0, &[]));
         let mut d = Decoder::default();
         d.push(&bytes);
-        assert_eq!(d.next().unwrap().unwrap().kind, Kind::Pong);
+        assert_eq!(d.pull().unwrap().unwrap().kind, Kind::Pong);
     }
 }

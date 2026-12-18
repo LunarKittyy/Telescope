@@ -153,6 +153,7 @@ impl Link {
         }
     }
 
+    #[cfg(test)]
     pub fn has_forward(&self, port: u16) -> bool {
         self.inner.listeners.lock().unwrap().iter().any(|l| l.port == port)
     }
@@ -242,7 +243,7 @@ impl Inner {
                 }
             }
             loop {
-                match decoder.next() {
+                match decoder.pull() {
                     Ok(Some(frame)) => self.dispatch(frame),
                     Ok(None) => break,
                     Err(_) => {
@@ -378,7 +379,7 @@ pub mod tests {
                     Ok(n) => decoder.push(&buf[..n]),
                     Err(_) => continue,
                 }
-                while let Ok(Some(frame)) = decoder.next() {
+                while let Ok(Some(frame)) = decoder.pull() {
                     if silent.load(Ordering::SeqCst) {
                         continue;
                     }

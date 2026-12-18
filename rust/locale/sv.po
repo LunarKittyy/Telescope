@@ -701,6 +701,9 @@ msgstr "Kamera av"
 msgid "Camera on"
 msgstr "Kamera på"
 
+msgid "Cameras and USB link"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "Kan inte ansluta till telefonen"
 
@@ -1149,6 +1152,9 @@ msgstr "Kunde inte spara inställningarna. Kontrollera diskutrymme och behörigh
 msgid "Couldn't add more virtual cameras"
 msgstr "Kunde inte lägga till fler virtuella kameror"
 
+msgid "Couldn't change the USB rule"
+msgstr ""
+
 #, python-brace-format
 msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
 msgstr ""
@@ -1224,6 +1230,9 @@ msgid "Couldn't read that image"
 msgstr "Kunde inte läsa den bilden"
 
 msgid "Couldn't read the photo"
+msgstr ""
+
+msgid "Couldn't remove the setup"
 msgstr ""
 
 #, python-brace-format
@@ -2748,6 +2757,12 @@ msgstr "Låt webbkameran välja eller ställ in det själv."
 msgid "Let this stream be moved and changed again."
 msgstr ""
 
+msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
+msgstr ""
+
+msgid "Lets Telescope use the USB cable without adb"
+msgstr ""
+
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Letter"
 msgstr "Letter"
@@ -3468,6 +3483,12 @@ msgstr "Inte sparad"
 
 msgid "Not sending anything"
 msgstr "Skickar ingenting"
+
+msgid "Not set up"
+msgstr ""
+
+msgid "Not set up: Telescope uses adb over the cable"
+msgstr ""
 
 msgid "Not streaming"
 msgstr "Strömmar inte"
@@ -4352,6 +4373,9 @@ msgstr "Ta bort \"{name}\"? Det här raderar inställningarna den hade på den h
 msgid "Remove LUT"
 msgstr "Ta bort LUT"
 
+msgid "Remove all"
+msgstr ""
+
 msgid "Remove all clones, or all light trails in Light painting."
 msgstr "Ta bort alla kloner, eller alla ljusspår i Ljusmålning."
 
@@ -4372,6 +4396,9 @@ msgstr "Vill du ta bort nedladdningen?"
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "Ta bort skärmens färg från kanter och hud."
+
+msgid "Remove the virtual cameras and the USB link together"
+msgstr ""
 
 msgid "Remove typing, fan noise and room hiss."
 msgstr "Ta bort tangentbordsljud, fläktbrus och rumsbrus."
@@ -4398,6 +4425,10 @@ msgstr "Borttagna"
 #, python-brace-format
 msgid "Removed {paths}"
 msgstr "Tog bort {paths}"
+
+#, python-brace-format
+msgid "Removed {path}"
+msgstr ""
 
 msgid "Removing…"
 msgstr "Tar bort…"
@@ -4962,6 +4993,9 @@ msgstr "Ställ in på"
 msgid "Set to output on {camera} but no stream is running there."
 msgstr "Inställd på att mata ut på {camera}, men ingen ström är igång där."
 
+msgid "Set up"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr "Ställ in fler virtuella kameror"
 
@@ -4976,6 +5010,9 @@ msgstr "Ställ in den virtuella kameran, dess storlek, extra kameror och gränse
 
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "Ställ in den virtuella kameran, telefonappen och parkoppling steg för steg."
+
+msgid "Set up: Telescope can use the cable without adb"
+msgstr ""
 
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "Återställ vad AI-appar tillåts göra till standard. Aktivitetsloggen och ångringshistoriken återställs inte."
@@ -6265,6 +6302,12 @@ msgstr "Telescope-appen på {phone} är äldre än den här."
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "Telescope-appen på {phone} är äldre än den här. Uppdatera den på telefonen."
 
+msgid "The USB link is already set up"
+msgstr ""
+
+msgid "The USB rule is not installed"
+msgstr ""
+
 msgid "The Windows part that provides the virtual camera"
 msgstr "Windows-delen som ger den virtuella kameran"
 
@@ -6821,6 +6864,9 @@ msgstr "Videon är pausad medan fotot tas…"
 msgid "The video pauses while the phone maker's Night, HDR and Bokeh modes take a photo."
 msgstr "Videon pausas medan telefontillverkarens lägen för Natt, HDR och Bokeh tar ett foto."
 
+msgid "The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once."
+msgstr ""
+
 msgid "The virtual camera has to be switched on first, which needs your password."
 msgstr "Den virtuella kameran måste slås på först, vilket kräver ditt lösenord."
 
@@ -6916,6 +6962,9 @@ msgstr "Den här LUT:ens DOMAIN_MAX är inte högre än dess DOMAIN_MIN."
 
 msgid "This Telescope has no shortcuts."
 msgstr "Det här Telescope har inga kortkommandon."
+
+msgid "This also sets up the USB link if it is missing."
+msgstr ""
 
 msgid "This app needs an update"
 msgstr "Den här appen behöver en uppdatering"
@@ -7309,6 +7358,9 @@ msgstr "USB kan inte användas förrän adb har installerats"
 msgid "USB can't be used until adb is installed (Add device can get it)"
 msgstr "USB kan inte användas förrän adb har installerats (Lägg till enhet kan hämta det)"
 
+msgid "USB link"
+msgstr ""
+
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "USB kräver adb, Googles verktyg för att prata med Android-telefoner."
 
@@ -7362,6 +7414,9 @@ msgstr "Laddades ur - {message}"
 
 msgid "Unloading..."
 msgstr "Laddar ur..."
+
+msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
+msgstr ""
 
 msgid "Unlocked"
 msgstr ""
@@ -7954,6 +8009,10 @@ msgstr "Text"
 msgid "Wrote {first} and {second}"
 msgstr "Skrev {first} och {second}"
 
+#, python-brace-format
+msgid "Wrote {path}"
+msgstr ""
+
 msgid "X"
 msgstr ""
 
@@ -8004,6 +8063,9 @@ msgstr "Ditt lösenord (pkexec eller sudo) krävs för att ändra systeminställ
 
 msgid "Your password (pkexec or sudo) is required."
 msgstr "Ditt lösenord (pkexec eller sudo) krävs."
+
+msgid "Your password is needed to switch on the virtual camera and set up the USB link."
+msgstr ""
 
 msgid "Your password is needed to switch on the virtual camera."
 msgstr "Ditt lösenord behövs för att slå på den virtuella kameran."
@@ -8511,6 +8573,10 @@ msgid "reload failed"
 msgstr "omladdning misslyckades"
 
 msgctxt "search"
+msgid "remove uninstall undo all cameras usb link rule unload"
+msgstr ""
+
+msgctxt "search"
 msgid "resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 msgstr "upplösning utgående storlek bildyta 1080p 720p 4k stående liggande bildförhållande anpassad bredd höjd pixlar verkställ ladda om resolution output size portrait landscape aspect ratio custom width height pixels apply reload"
 
@@ -8638,6 +8704,10 @@ msgstr "upp"
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "uppdatera uppdatering uppgradera ny version utgåva ladda ned ladda ner installera senaste update upgrade release download install latest"
+
+msgctxt "search"
+msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
+msgstr ""
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
 msgstr "v4l2loopback är inte installerad. Installera den via din pakethanterare (v4l2loopback-dkms på Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion på Fedora/Nobara) och försök igen."

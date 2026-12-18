@@ -700,6 +700,9 @@ msgstr ""
 msgid "Camera on"
 msgstr ""
 
+msgid "Cameras and USB link"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr ""
 
@@ -1148,6 +1151,9 @@ msgstr ""
 msgid "Couldn't add more virtual cameras"
 msgstr ""
 
+msgid "Couldn't change the USB rule"
+msgstr ""
+
 #, python-brace-format
 msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
 msgstr ""
@@ -1223,6 +1229,9 @@ msgid "Couldn't read that image"
 msgstr ""
 
 msgid "Couldn't read the photo"
+msgstr ""
+
+msgid "Couldn't remove the setup"
 msgstr ""
 
 #, python-brace-format
@@ -2747,6 +2756,12 @@ msgstr ""
 msgid "Let this stream be moved and changed again."
 msgstr ""
 
+msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
+msgstr ""
+
+msgid "Lets Telescope use the USB cable without adb"
+msgstr ""
+
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Letter"
 msgstr ""
@@ -3466,6 +3481,12 @@ msgid "Not saved"
 msgstr ""
 
 msgid "Not sending anything"
+msgstr ""
+
+msgid "Not set up"
+msgstr ""
+
+msgid "Not set up: Telescope uses adb over the cable"
 msgstr ""
 
 msgid "Not streaming"
@@ -4351,6 +4372,9 @@ msgstr ""
 msgid "Remove LUT"
 msgstr ""
 
+msgid "Remove all"
+msgstr ""
+
 msgid "Remove all clones, or all light trails in Light painting."
 msgstr ""
 
@@ -4370,6 +4394,9 @@ msgid "Remove the download?"
 msgstr ""
 
 msgid "Remove the screen's colour from your edges and skin."
+msgstr ""
+
+msgid "Remove the virtual cameras and the USB link together"
 msgstr ""
 
 msgid "Remove typing, fan noise and room hiss."
@@ -4396,6 +4423,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "Removed {paths}"
+msgstr ""
+
+#, python-brace-format
+msgid "Removed {path}"
 msgstr ""
 
 msgid "Removing…"
@@ -4961,6 +4992,9 @@ msgstr ""
 msgid "Set to output on {camera} but no stream is running there."
 msgstr ""
 
+msgid "Set up"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr ""
 
@@ -4974,6 +5008,9 @@ msgid "Set up the virtual camera, its size, extra cameras and the video and micr
 msgstr ""
 
 msgid "Set up the virtual camera, the phone app and pairing step by step."
+msgstr ""
+
+msgid "Set up: Telescope can use the cable without adb"
 msgstr ""
 
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
@@ -6251,6 +6288,12 @@ msgstr ""
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr ""
 
+msgid "The USB link is already set up"
+msgstr ""
+
+msgid "The USB rule is not installed"
+msgstr ""
+
 msgid "The Windows part that provides the virtual camera"
 msgstr ""
 
@@ -6788,6 +6831,9 @@ msgstr ""
 msgid "The video pauses while the phone maker's Night, HDR and Bokeh modes take a photo."
 msgstr ""
 
+msgid "The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once."
+msgstr ""
+
 msgid "The virtual camera has to be switched on first, which needs your password."
 msgstr ""
 
@@ -6882,6 +6928,9 @@ msgid "This LUT's DOMAIN_MAX isn't above its DOMAIN_MIN."
 msgstr ""
 
 msgid "This Telescope has no shortcuts."
+msgstr ""
+
+msgid "This also sets up the USB link if it is missing."
 msgstr ""
 
 msgid "This app needs an update"
@@ -7276,6 +7325,9 @@ msgstr ""
 msgid "USB can't be used until adb is installed (Add device can get it)"
 msgstr ""
 
+msgid "USB link"
+msgstr ""
+
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr ""
 
@@ -7328,6 +7380,9 @@ msgid "Unloaded - {message}"
 msgstr ""
 
 msgid "Unloading..."
+msgstr ""
+
+msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
 msgstr ""
 
 msgid "Unlocked"
@@ -7921,6 +7976,10 @@ msgstr ""
 msgid "Wrote {first} and {second}"
 msgstr ""
 
+#, python-brace-format
+msgid "Wrote {path}"
+msgstr ""
+
 msgid "X"
 msgstr ""
 
@@ -7970,6 +8029,9 @@ msgid "Your password (pkexec or sudo) is required to change system settings."
 msgstr ""
 
 msgid "Your password (pkexec or sudo) is required."
+msgstr ""
+
+msgid "Your password is needed to switch on the virtual camera and set up the USB link."
 msgstr ""
 
 msgid "Your password is needed to switch on the virtual camera."
@@ -8478,6 +8540,10 @@ msgid "reload failed"
 msgstr ""
 
 msgctxt "search"
+msgid "remove uninstall undo all cameras usb link rule unload"
+msgstr ""
+
+msgctxt "search"
 msgid "resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 msgstr ""
 
@@ -8604,6 +8670,10 @@ msgstr ""
 
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
+msgstr ""
+
+msgctxt "search"
+msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
 msgstr ""
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
