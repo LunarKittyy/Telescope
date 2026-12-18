@@ -471,7 +471,7 @@ Frames cross the two bulk pipes: `0xA5`, kind (u8), stream (u16), payload length
 | Close | 11 | both | none. The phone also sends it for a port it couldn't connect |
 | Reset | 14 | desktop to phone, first | none. Closes every stream left from an earlier link |
 
-A phone whose app died while linked gives the host no error. The desktop pings once a second and counts the phone gone after 4 s without a Pong. That closes the open connections and the next ones go over adb. Unplugging ends the link at once.
+A phone whose app died while linked gives the host no error. The desktop pings once a second and counts the phone gone after 4 s without a Pong. That closes the open connections and the next ones go over adb. The phone counts the desktop gone after 10 s without a byte and takes its side of the link down, with the cable still in. Unplugging ends the link at once.
 
 Switching a phone, either way, re-enumerates it and drops every adb forward. The desktop does it only while no stream is starting or running over the cable. New forwards wait until it's done. It switches only if a udev rule lets this user open the accessory. A `uaccess` rule counts only for whoever is logged in at the computer itself. If the accessory still can't be opened, no phone is switched until the rules or that login change. A switch that leads to no link is undone with a USB reset, unless a stream has started on adb meanwhile. Quitting waits up to 3 s for the resets. A switch still under way is undone after the window has closed.
 

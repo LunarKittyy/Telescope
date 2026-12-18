@@ -13,7 +13,8 @@ import kotlin.concurrent.thread
 
 class AccessorySessionTest {
     // The computer's side of a link: writes frames into the session and reads what comes back
-    private class Computer(ports: Set<Int>, drainMs: Long = AccessorySession.DRAIN_MS, smallBuffers: Boolean = false) {
+    private class Computer(ports: Set<Int>, drainMs: Long = AccessorySession.DRAIN_MS, smallBuffers: Boolean = false,
+                           silenceMs: Long = AccessorySession.SILENCE_MS, onSilent: () -> Unit = {}) {
         private val toPhone = PipedOutputStream()
         private val fromPhone = PipedOutputStream()
         private val phoneIn = PipedInputStream(toPhone, 1 shl 16)
@@ -23,7 +24,7 @@ class AccessorySessionTest {
                 sendBufferSize = 4096
                 connect(java.net.InetSocketAddress("127.0.0.1", port))
             }
-        }, drainMs)
+        }, drainMs, silenceMs, onSilent)
         val ended = thread(isDaemon = true) { session.run() }
 
         fun send(kind: Int, stream: Int, payload: ByteArray) {
@@ -261,6 +262,20 @@ class AccessorySessionTest {
         assertWriterEnds(48)
         c.close()
         server.close()
+    }
+
+    @Test
+    fun `a computer that stops pinging ends the session`() {
+        val silent = java.util.concurrent.CountDownLatch(1)
+        val c = Computer(emptySet(), silenceMs = 1500, onSilent = { silent.countDown() })
+        // Longer in all than the deadline. The pongs are left unread: a read through a Java pipe can take a second
+        repeat(12) {
+            c.send(AccessorySession.PING, 0, byteArrayOf(1))
+            Thread.sleep(200)
+        }
+        assertEquals(1L, silent.count, "pinged all along")
+        assertTrue(silent.await(10, java.util.concurrent.TimeUnit.SECONDS), "not noticed")
+        c.close()
     }
 
     @Test

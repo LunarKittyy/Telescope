@@ -113,7 +113,8 @@ object AccessoryLink {
                 runCatching { app.unregisterReceiver(this) }
                 val granted = i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
                 question.answered(granted)
-                if (granted) attach(app, accessory)
+                // The computer can have taken the phone out of accessory mode while the question was up
+                if (granted && inAccessoryMode(app)) attach(app, accessory)
             }
         }
         this@AccessoryLink.answer = answer
@@ -153,7 +154,9 @@ object AccessoryLink {
         ContextCompat.registerReceiver(app, detached, IntentFilter(UsbManager.ACTION_USB_ACCESSORY_DETACHED), ContextCompat.RECEIVER_NOT_EXPORTED)
         thread(name = "accessory-link", isDaemon = true) {
             try {
-                AccessorySession(FileInputStream(fd.fileDescriptor), FileOutputStream(fd.fileDescriptor), AccessorySession.ports()).run()
+                val input = FileInputStream(fd.fileDescriptor)
+                val output = FileOutputStream(fd.fileDescriptor)
+                AccessorySession(input, output, AccessorySession.ports(), onSilent = { closeIf(fd) }).run()
             } catch (e: Exception) {
                 Log.i(TAG, "link ended: $e")
             }

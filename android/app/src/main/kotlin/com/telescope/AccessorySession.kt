@@ -22,6 +22,8 @@ class AccessorySession(
     private val allowedPorts: Set<Int>,
     private val connect: (Int) -> Socket = ::connectToLoopback,
     private val drainMs: Long = DRAIN_MS,
+    private val silenceMs: Long = SILENCE_MS,
+    private val onSilent: () -> Unit = {},
 ) {
     companion object {
         const val BATCH = 16384
@@ -39,6 +41,8 @@ class AccessorySession(
         const val BACKLOG = 128
         // How long a connection the computer closed has to hand its server what was still queued
         const val DRAIN_MS = 10_000L
+        // The computer pings every second: this long without a byte and it is gone, though the cable may not be
+        const val SILENCE_MS = 10_000L
 
         // What the computer may reach: the session server, the stream server and the old session ports
         fun ports(): Set<Int> = setOf(SessionServer.DEFAULT_PORT, CameraStreamService.DEFAULT_PORT) + SessionServer.OLD_PORTS
@@ -84,6 +88,9 @@ class AccessorySession(
     // Closed by the computer and still being written to their server: a reset or the cable going ends these too
     private val draining = ConcurrentHashMap.newKeySet<Conn>()
     private val writeLock = Any()
+    private val ended = CountDownLatch(1)
+    @Volatile private var heard = System.nanoTime()
+    @Volatile private var silent = false
     private val out = ByteArray(BATCH)
 
     private fun send(kind: Int, stream: Int, p: ByteArray, off: Int, len: Int) {
@@ -96,16 +103,33 @@ class AccessorySession(
         }
     }
 
-    // Runs until the cable is pulled, the computer goes quiet for good or it sends something that isn't a frame. Accessory reads must
-    // always ask for 16 KB, so what arrives is collected here and cut into frames.
+    // A read of the accessory can't be interrupted, so a thread beside it notices the silence
+    private fun watch() {
+        thread(name = "accessory-watch", isDaemon = true) {
+            while (!ended.await(silenceMs / 4, TimeUnit.MILLISECONDS)) {
+                if (System.nanoTime() - heard < TimeUnit.MILLISECONDS.toNanos(silenceMs)) continue
+                silent = true
+                closeAll()
+                onSilent()
+                return@thread
+            }
+        }
+    }
+
+    // Runs until the cable is pulled or the computer sends something that isn't a frame. After silenceMs without a byte the session is
+    // over and onSilent has run, though this returns only once the read does. Accessory reads must always ask for 16 KB, so what
+    // arrives is collected here and cut into frames.
     fun run() {
+        heard = System.nanoTime()
+        watch()
         val tmp = ByteArray(BATCH)
         var acc = ByteArray(BATCH * 2)
         var have = 0
         try {
             while (true) {
                 val n = input.read(tmp)
-                if (n < 0) return
+                if (n < 0 || silent) return
+                heard = System.nanoTime()
                 if (have + n > acc.size) acc = acc.copyOf(maxOf(acc.size * 2, have + n))
                 System.arraycopy(tmp, 0, acc, have, n)
                 have += n
@@ -125,6 +149,7 @@ class AccessorySession(
                 have -= pos
             }
         } finally {
+            ended.countDown()
             closeAll()
         }
     }
