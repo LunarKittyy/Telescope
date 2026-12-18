@@ -17,11 +17,13 @@ checked = "e4e9dc258"
 
 ## Switching plugins on and off {#switching-plugins-on-and-off}
 
-The camera controls, transforms, the microphone, the wait screen and keyboard shortcuts are all plugins. Want to write one? Start with [Writing a plugin](https://github.com/LunarKittyy/Telescope/blob/master/docs/development/writing-plugins.md).
+The camera controls, transforms, the microphone, the wait screen and keyboard shortcuts are all plugins.
 
 1. Click the settings button next to **Start streaming** and open **Plugins**.
 2. Flip the switch on a plugin's tile. Telescope lists what will go missing.
-3. Click **Restart now** at the bottom. A running stream stops for a few seconds.
+3. Click **Restart now** at the bottom. A running stream stops for a few seconds. The plugin's card appears after the restart.
+
+{{ <shot src="steps/settings-plugins.webp" alt="The Plugins tab in settings, with a switch for each plugin and a Restart now button at the bottom" /> }}
 
 Groups
 : **Camera**, **Look**, **People**, **Preview tools**, **On screen**, **Sound**, **Streaming and devices** and **Extras**, each with its own colour, which its parts in the main window use too.
@@ -115,3 +117,7 @@ The reason is on its tile. A plugin may need a built-in one, such as "Needs Phot
 | It contains compiled code | Plugins have to be source code |
 | Two files have names that differ only in capitals | Rename one and zip it again |
 | The `.zip` doesn't hold one folder named as the plugin | Zip the plugin's folder itself |
+
+## Writing your own {#writing}
+
+Start with [Writing a plugin](https://github.com/LunarKittyy/Telescope/blob/master/docs/development/writing-plugins.md).

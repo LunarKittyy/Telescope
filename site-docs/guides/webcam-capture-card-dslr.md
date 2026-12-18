@@ -17,13 +17,15 @@ checked = "e4e9dc258"
 {% <needs> %}
 **You need**
 
-- Telescope with its virtual camera set up, which is what other apps see as a webcam. The [Linux guide](@/guides/phone-webcam-linux.md#package) and the [Windows guide](@/guides/phone-webcam-windows.md) have those steps
+- Telescope with its virtual camera set up, the part other apps see as a webcam ([Linux](@/guides/phone-webcam-linux.md#package) or [Windows](@/guides/phone-webcam-windows.md) steps)
 - Your camera and the cable or capture card it connects with
 {% </needs> %}
 
-Which one is yours? A camera with a USB webcam mode goes under **USB webcam**. If it has a clean HDMI output, a capture card usually gives the best picture. An older DSLR with neither can stream its live view over USB.
+Which one is yours?
 
-<!-- Picture wanted: the list at the top of the window with a webcam, a capture card and a DSLR in it. -->
+- A camera with a USB webcam mode, or a plain webcam: [USB webcam](#webcam)
+- A camera with a clean HDMI output, which usually gives the best picture: [Capture card](#capture-card)
+- An older DSLR with neither, streaming its live view over USB: [DSLR](#dslr)
 
 ## USB webcam {#webcam}
 
@@ -32,6 +34,8 @@ Which one is yours? A camera with a USB webcam mode goes under **USB webcam**. I
 3. In your call app, choose **Telescope** as the camera and your webcam's own microphone as the mic. Telescope doesn't pass that mic through.
 
 Resolution, frame rate and whatever the webcam lets you change (exposure, white balance, focus, zoom and so on) are on the **Webcam** card in the main window. Telescope saves them for each camera.
+
+{{ <shot src="steps/webcam-usb.webp" alt="The Webcam card with resolution, frame rate, exposure, white balance and focus settings" /> }}
 
 {% <trouble> %}
 It isn't in the list
@@ -57,13 +61,19 @@ Exposure and focus stay on the camera itself.
 
 ## DSLR {#dslr}
 
-Many mirrorless cameras and some DSLRs have a USB webcam mode. If yours does, switch it on and follow [USB webcam](#webcam). Older DSLRs can still stream their live view over USB, with a small picture (about 640 pixels wide) at around 30 fps. On Linux there's nothing to install. On Windows this works with Nikon and Canon cameras in PTP mode, and hasn't been tried on real cameras yet.
+Many mirrorless cameras and some DSLRs have a USB webcam mode. If yours does, switch it on and follow [USB webcam](#webcam).
+
+Older DSLRs can still stream their live view over USB, with a small picture (about 640 pixels wide) at around 30 fps.
+
+On Linux there's nothing to install. On Windows this works with Nikon and Canon cameras in PTP mode, and hasn't been tried on real cameras yet.
 
 1. Plug the camera in with a USB cable and switch live view on. On a Nikon, set the dial to **M**, or you can't change settings from the computer.
 2. It shows up in the device list next to the webcams. Pick it.
 3. Click **Start streaming**.
 
 The **Webcam** card shows what the camera lets you change right now, such as white balance, focus, aperture and exposure compensation. ISO and shutter speed aren't offered during live view.
+
+{{ <shot src="steps/webcam-dslr.webp" alt="The Webcam card for a DSLR, with a near to far focus slider, a Focus button, aperture, exposure and white balance" /> }}
 
 {% <trouble> %}
 The camera shows up as a drive
@@ -76,4 +86,8 @@ The mirror clicks now and then
 : The camera ends live view every few minutes and Telescope starts it again. You lose about a second of picture and the stream carries on.
 {% </trouble> %}
 
-Other makes such as Sony, Fuji and Panasonic need a webcam mode or a capture card. A DSLR can also be used to [take photos from your computer](@/guides/things-to-try.md#take-photos-with-a-dslr-from-your-computer). Tried one on Windows? [Reports are welcome](https://github.com/LunarKittyy/Telescope/discussions/categories/q-a).
+Other makes such as Sony, Fuji and Panasonic need a webcam mode or a capture card.
+
+A DSLR can also be used to [take photos from your computer](@/guides/things-to-try.md#take-photos-with-a-dslr-from-your-computer).
+
+Tried one on Windows? [Reports are welcome](https://github.com/LunarKittyy/Telescope/discussions/categories/q-a).

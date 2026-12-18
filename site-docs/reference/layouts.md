@@ -21,7 +21,11 @@ checked = "e4e9dc258"
 Click **+** next to **Stop** while streaming to add another phone, browser camera or webcam, up to four.
 
 Virtual cameras
-: Each gets its own: **Telescope** and **Telescope #2** to **#4**. The first time Telescope adds them and asks for your password (Linux) or permission (Windows). **Extra cameras** under **Virtual camera & phone** in settings removes them. On Linux, **Load when the computer starts** brings them back after a restart. A phone gets the same one as last time if it's free.
+: **Telescope** and **Telescope #2** to **#4**, one each. Adding them needs your password (Linux) or permission (Windows) once. A phone gets the same one as last time if it's free.
+
+  {% <fold title="Removing them or keeping them after a restart"> %}
+  **Extra cameras** under **Virtual camera & phone** in Settings removes them. On Linux, **Load when the computer starts** brings them back after a restart.
+  {% </fold> %}
 
 Tiles
 : A row shows every stream, its camera and whether it's live. Click one for its settings. The **x** stops that stream and **Stop** stops all of them.
@@ -37,9 +41,19 @@ Limits
 
 ## Several cameras in one picture {#several-cameras-in-one-picture}
 
-Switch on **Several cameras in one picture** under **Streaming and devices** in Plugins. It puts your running streams into one picture, for apps that only take one camera. The switch on the **One picture** card turns it on and **Edit picture…** opens the editor with a live preview.
+For apps that only take one camera. In Settings, under **Plugins**, switch on **Several cameras in one picture** (under **Streaming and devices**) and click **Restart now**. The switch on the **One picture** card turns it on and **Edit picture…** opens the editor with a live preview.
 
-It goes out on the **Telescope** camera, whichever stream is using it. The other streams also go to their own cameras, for OBS scenes that use them one by one. It needs at least two of its streams running. One that drops leaves the picture after 3 seconds and rejoins when it reconnects. It pauses while nothing goes to **Telescope** or that camera is off. Its frame rate is that of the stream on **Telescope** and its size is the canvas size.
+Where it goes
+: Out on the **Telescope** camera, whichever stream is using it. The other streams also go to their own cameras, for OBS scenes that use them one by one.
+
+Needs
+: At least two of its streams running. One that drops leaves the picture after 3 seconds and rejoins when it reconnects.
+
+Pauses
+: While nothing goes to **Telescope** or that camera is off.
+
+Size and frame rate
+: The canvas size, at the frame rate of the stream on **Telescope**.
 
 ### The editor {#editor}
 
@@ -79,11 +93,23 @@ With **Motion** set to Reduced under **Appearance**, every transition is a short
 
 ### Auto director {#auto-director}
 
-Off by default, and needs two saved layouts and the download that finds people. Your chosen layout is home. When hands stay in view of another camera for 3 seconds, such as yours on a desk, it switches to the saved layout that shows that camera biggest. After 6 seconds without hands it goes home, with at least 5 seconds between switches. Picking a layout or opening the editor takes over. It doesn't listen to audio.
+Switches layouts as people move. It's off by default.
+
+Needs
+: Two saved layouts and the download that finds people.
+
+Switches when
+: Hands stay in view of another camera for 3 seconds, such as yours on a desk. It picks the saved layout that shows that camera biggest.
+
+Returns
+: To the layout you picked, after 6 seconds without hands. Switches are at least 5 seconds apart.
+
+You take over
+: By picking a layout or opening the editor. It doesn't listen to audio.
 
 ## 3D from two phones {#3d-from-two-phones}
 
-Two phones streaming at once become one 3D picture on the **Telescope** camera. It's a Lab plugin: switch on **3D** under **Streaming and devices**, then the switch on the **3D** card. The first stream started is the left eye. Both phones need a recent phone app, and two phones of the same model work best.
+Two phones streaming at once become one 3D picture on the **Telescope** camera. It's a Lab plugin: in Settings, under **Plugins**, switch on **3D** (under **Streaming and devices**), click **Restart now** and turn on the switch on the **3D** card. The first stream started is the left eye. Both phones need a recent phone app, and two phones of the same model work best.
 
 Look
 : **Red/cyan** for glasses or **Side by side** for a headset or 3D screen. On a 16:9 canvas side by side squeezes each eye. Set 3840x1080 under **Video** for full width.
@@ -102,13 +128,17 @@ Fine tune
   {% </fold> %}
 
 Match
-: Evens out two different phones. It puts both on manual exposure with the same shutter, adjusts the right phone's ISO until they're about as bright, then matches the colour. Point both at the same light with something in the middle. **Brightness** then moves both together. The card reads **Matched**, **Partly matched** or **Match failed**, and **Reset match** drops the colour fix. Phones without manual exposure only get the colour fix.
+: Evens out two different phones. Point both at the same light with something in the middle. It sets their exposure to match, then their colour.
+
+  {% <fold title="What Match changes and reports"> %}
+  Both phones go to manual exposure with the same shutter and the right phone's ISO is adjusted. **Brightness** then moves both together. The card reads **Matched**, **Partly matched** or **Match failed**. **Reset match** drops the colour fix. Phones without manual exposure only get the colour fix.
+  {% </fold> %}
 
 Reset
 : The button at the top of the card restores the default look, eye order and sliders and drops the match.
 
 Other effects
-: Each eye can use that phone's own **Transforms** and **Colour grading**. Effects that act on each picture separately (Auto framing, Background, auto colour grading, Fun pack) make the eyes disagree. Leave them off or set both alike. Leave **One picture** off too. If it's on, it places the 3D picture in its layout.
+: Each eye can use that phone's own **Transforms** and **Colour grading**. Leave Auto framing, Background, auto colour grading and Fun pack off, or set both eyes alike, or they disagree. Leave **One picture** off too.
 
 ### In a headset {#headset}
 

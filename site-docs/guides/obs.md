@@ -21,7 +21,9 @@ checked = "e4e9dc258"
 - OBS
 {% </needs> %}
 
-<!-- Picture wanted: an OBS scene with a Video Capture Device source showing the Telescope camera. -->
+## Set the size before you open OBS {#size .step}
+
+**Canvas size** under **Video** in Telescope's settings decides the size of the picture other apps get. On Linux, close OBS before you change it, or Telescope keeps the old size.
 
 ## Add Telescope as a webcam {#webcam .step}
 
@@ -41,28 +43,26 @@ Still not listed
 
 With [several cameras](@/guides/several-cameras.md) running, each has its own device: **Telescope**, **Telescope #2** and so on. Add one source for each and arrange them in your scenes. A phone gets the same device as last time where it can, which saves redoing scenes.
 
-## Set the size before you open OBS {#size .step}
-
-**Canvas size** under **Video** in Telescope's settings decides the size of the picture other apps get. On Linux, close OBS before you change it, or Telescope keeps the old size.
-
 ## Send the picture straight to OBS {#spout-send}
 
 OBS can also take the picture as a video source. It can be see-through behind you, for laying yourself over a game without a green screen. This is a Lab feature (an early version that may change).
 
-1. Open **Plugins** in Telescope's settings, switch on **Spout send** under **Streaming and devices** and restart.
+1. Click the settings button next to **Start streaming** and open **Plugins**. Switch on **Spout send** under **Streaming and devices**, then click **Restart now**.
 2. Start the stream and switch on **Share this stream** on the **Spout send** card.
 3. Add it in OBS.
 
 {% <tabs group="os" label="Your system"> %}
 {% <tab key="linux" name="Linux"> %}
-It's a PipeWire video source called **Telescope** followed by your phone's name. In OBS add a PipeWire video capture source, which lists it as a camera.
+In OBS, add a **Video Capture Device (PipeWire)** source (OBS marks it BETA). Under **Device**, pick **Telescope** with your phone's name after it. It's only listed while **Share this stream** is on.
 {% </tab> %}
 {% <tab key="windows" name="Windows"> %}
 It's a Spout sender called **Telescope** followed by your phone's name. OBS needs a Spout plugin to receive it, which adds a Spout source.
 {% </tab> %}
 {% </tabs> %}
 
-For a see-through background, turn on **Transparent background** on the same card. It uses the cut-out from Background or Chroma key and switches Background to Blur if neither is on. Switch transparency on in OBS too, if your source has a setting for it.
+### A see-through background {#see-through}
+
+Turn on **Transparent background** on the same card. It uses the cut-out from Background or Chroma key and switches Background to Blur if neither is on. Whether it shows through depends on the program reading it.
 
 {% <upcoming version="5.4.0"> %}
 Spout send isn't a Lab plugin any more. It's still off until you switch it on.

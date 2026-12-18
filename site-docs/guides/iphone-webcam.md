@@ -24,8 +24,6 @@ checked = "e4e9dc258"
 The video goes straight from one to the other. Nothing passes through a server on the internet.
 {% </needs> %}
 
-<!-- Picture wanted: the Telescope window with Browser camera picked, its code showing, next to an iPhone with the Start button. -->
-
 ## Get Telescope on your computer {#computer .step}
 
 Install it and set up the virtual camera, which is what other apps see as a webcam. The [Linux guide](@/guides/phone-webcam-linux.md#package) and the [Windows guide](@/guides/phone-webcam-windows.md) have those steps. Skip the parts about the phone app.
@@ -42,7 +40,10 @@ The list is called the source picker. Browser camera is in it from the start. If
 
 Point the iPhone's camera at the code and open the link.
 
-Safari warns that the connection isn't private. That's expected. Your computer made the security certificate itself and nobody else vouches for it. The connection is still encrypted. Tap **Show Details**, then **visit this website**. In Chrome it's **Advanced**, then **Proceed**.
+Safari warns that the connection isn't private. That's expected. Your computer made the security certificate itself and nobody else vouches for it. The connection is still encrypted. To get past the warning:
+
+- **Safari:** tap **Show Details**, then **visit this website**.
+- **Chrome:** tap **Advanced**, then **Proceed**.
 
 {% <trouble> %}
 The page won't load
@@ -55,6 +56,8 @@ The camera can't scan the code
 ## Tap Start {#start .step}
 
 Tap **Start** on the page and let it use the camera and microphone. Telescope starts streaming and the picture shows up on your computer.
+
+{{ <shot src="steps/browser-page.webp" alt="The page in the phone's browser, with a short note and a Start button at the bottom" /> }}
 
 Leave the page open with the screen on. Switching apps or locking the phone pauses the camera until you return to the page.
 
@@ -78,6 +81,8 @@ Flip camera
 The browser camera can't change lenses, exposure, focus or zoom from the computer the way [the Android app](@/reference/camera.md) can. Resolution (480p to 1080p) and frame rate (15 to 30) are on the **Browser camera** card. Effects on the computer work as usual, and the phone's mic works with the **Microphone** card.
 
 ## Other ways with an iPhone {#other}
+
+Camera apps made by other people are another route.
 
 {% <upcoming version="5.4.0"> %}
 Two apps made by other people can send an iPhone's picture over Wi-Fi. Both are Lab plugins in Telescope (early versions that may change) and they're on by default. Neither gives you camera controls from the computer.
