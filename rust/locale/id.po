@@ -345,7 +345,7 @@ msgstr ""
 msgid "Android through scrcpy"
 msgstr ""
 
-msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgid "Android through scrcpy isn't in the source picker and its card is gone too."
 msgstr ""
 
 msgid "Android through scrcpy sends the picture without sound."
@@ -2800,8 +2800,8 @@ msgstr "Pindah lensa"
 msgid "LensLink Camera"
 msgstr "Kamera LensLink"
 
-msgid "LensLink Camera is removed from the device picker."
-msgstr "Kamera LensLink dihapus dari pemilih perangkat."
+msgid "LensLink Camera is removed from the source picker."
+msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Rentang yang lebih kecil memberikan tahapan yang lebih halus. Rentang yang lebih besar membantu ponsel yang suaranya kecil."
@@ -3250,7 +3250,7 @@ msgstr "Bahasa Anda belum ada, atau ada teks yang terasa keliru?"
 msgid "Moblin Mobcam"
 msgstr ""
 
-msgid "Moblin Mobcam is removed from the device picker."
+msgid "Moblin Mobcam is removed from the source picker."
 msgstr ""
 
 msgid "Mode"
@@ -3372,7 +3372,7 @@ msgstr "Presensi jaringan tidak tersedia"
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the device picker."
+msgid "Network stream is removed from the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -7273,7 +7273,7 @@ msgstr "Lensa ini hanya mengambil satu foto dalam satu waktu"
 msgid "This mode sets its own exposure"
 msgstr "Mode ini mengatur eksposurnya sendiri"
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 msgstr ""
 
 #, python-brace-format
@@ -8110,8 +8110,8 @@ msgstr "Sapu"
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "Jika Layar tunggu dinonaktifkan di Plugin, seluruh gambar akan diburamkan sebagai gantinya."
 
-msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
-msgstr "Tanpa Tangkapan Spout, pengirim tidak ada di pemilih perangkat dan kartu Tangkapan Spout juga hilang."
+msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+msgstr ""
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr "Tanpa Kirim Spout, kartu Kirim Spout hilang dan tidak ada gambar yang dibagikan."
@@ -8209,8 +8209,8 @@ msgstr "Tanpa plugin Transformasi, tidak ada kartu Transformasi dan gambar dikel
 msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
 msgstr "Tanpa plugin Layar tunggu, Layar tunggu tidak ada di Pengaturan dan di antara stream aplikasi mungkin melihat gambar hitam atau tidak melihat apa pun."
 
-msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
-msgstr "Tanpa plugin Webcam, webcam tidak ada di pemilih perangkat dan kartu Webcam juga hilang."
+msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
+msgstr ""
 
 msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
 msgstr "Tanpa plugin tersebut, apa yang ditambahkan ke Telescope akan hilang. Pengaturannya disimpan untuk saat Anda mengaktifkannya kembali."
@@ -10169,6 +10169,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "Di sebelah kiri garis, pratinjau menampilkan gambar tanpa grading (aplikasi selalu menerima hasil grading)"
 
+#~ msgid "LensLink Camera is removed from the device picker."
+#~ msgstr "Kamera LensLink dihapus dari pemilih perangkat."
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Lewatkan keyframe berikutnya agar gambar kembali normal"
 
@@ -11548,6 +11551,9 @@ msgstr "∞"
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "Dengan mikrofon ponsel aktif, hanya kamera yang dinonaktifkan."
 
+#~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
+#~ msgstr "Tanpa Tangkapan Spout, pengirim tidak ada di pemilih perangkat dan kartu Tangkapan Spout juga hilang."
+
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "Tanpa ini, aplikasi AI tidak dapat terhubung ke Telescope."
 
@@ -11646,6 +11652,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Tanpanya, apa pun yang ditambahkan ke Telescope akan hilang. Pengaturannya tetap tersimpan untuk saat Anda mengaktifkannya kembali."
+
+#~ msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
+#~ msgstr "Tanpa plugin Webcam, webcam tidak ada di pemilih perangkat dan kartu Webcam juga hilang."
 
 #~ msgid "Works on an iPhone or anything else with a browser and there's nothing to install."
 #~ msgstr "Bisa digunakan di iPhone atau perangkat apa pun yang memiliki browser, dan tidak ada yang perlu diinstal."

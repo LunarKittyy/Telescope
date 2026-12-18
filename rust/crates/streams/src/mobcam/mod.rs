@@ -36,7 +36,7 @@ impl Plugin for MobcamPlugin {
             name: PLUGIN_NAME.into(),
             title: n_("Moblin Mobcam").into(),
             about: n_("Stream from the Moblin app on an iPhone.").into(),
-            when_off: n_("Moblin Mobcam is removed from the device picker.").into(),
+            when_off: n_("Moblin Mobcam is removed from the source picker.").into(),
             category: "streaming".into(),
             icon: "video".into(),
             lab: true,

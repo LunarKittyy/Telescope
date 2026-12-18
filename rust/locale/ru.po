@@ -345,7 +345,7 @@ msgstr ""
 msgid "Android through scrcpy"
 msgstr ""
 
-msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgid "Android through scrcpy isn't in the source picker and its card is gone too."
 msgstr ""
 
 msgid "Android through scrcpy sends the picture without sound."
@@ -2812,8 +2812,8 @@ msgstr "Смена объектива"
 msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
-msgid "LensLink Camera is removed from the device picker."
-msgstr "LensLink Camera убрана из списка устройств."
+msgid "LensLink Camera is removed from the source picker."
+msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Меньший диапазон дает более точный шаг. Больший диапазон помогает, если звук с телефона тихий."
@@ -3264,7 +3264,7 @@ msgstr "Нет твоего языка или нашлась ошибка в т�
 msgid "Moblin Mobcam"
 msgstr ""
 
-msgid "Moblin Mobcam is removed from the device picker."
+msgid "Moblin Mobcam is removed from the source picker."
 msgstr ""
 
 msgid "Mode"
@@ -3390,7 +3390,7 @@ msgstr "Обнаружение в сети недоступно"
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the device picker."
+msgid "Network stream is removed from the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -7309,7 +7309,7 @@ msgstr "Этот объектив делает по одному снимку з
 msgid "This mode sets its own exposure"
 msgstr "Этот режим задает экспозицию сам"
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 msgstr ""
 
 #, python-brace-format
@@ -8146,8 +8146,8 @@ msgstr "Смахивание"
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "Если плагин «Экран ожидания» выключен в Плагинах, вместо этого размывается вся картинка."
 
-msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
-msgstr "Без захвата Spout отправителей не будет в списке устройств, а карточка «Захват Spout» тоже исчезнет."
+msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+msgstr ""
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr "Без плагина «Отправка Spout» пропадет карточка «Отправка Spout», и картинка ни с кем не будет передаваться."
@@ -8245,8 +8245,8 @@ msgstr "Без плагина «Трансформация» не будет к�
 msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
 msgstr "Без плагина «Экран ожидания» раздела «Экран ожидания» не будет в Настройках, а между трансляциями приложения могут видеть черную картинку или вообще ничего."
 
-msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
-msgstr "Без плагина «Веб-камеры» веб-камер не будет в списке устройств, а карточка «Веб-камера» тоже исчезнет."
+msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
+msgstr ""
 
 msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
 msgstr "Без этого плагина добавленные им возможности исчезнут из Telescope. Его настройки сохранятся на случай повторного включения."
@@ -10223,6 +10223,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "Слева от линии предпросмотр показывает картинку без цветокоррекции (приложения всегда получают ее с коррекцией)"
 
+#~ msgid "LensLink Camera is removed from the device picker."
+#~ msgstr "LensLink Camera убрана из списка устройств."
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Пропустить следующий ключевой кадр, чтобы картинка восстановилась"
 
@@ -11604,6 +11607,9 @@ msgstr "∞"
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "Когда микрофон телефона включен, выключается только камера."
 
+#~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
+#~ msgstr "Без захвата Spout отправителей не будет в списке устройств, а карточка «Захват Spout» тоже исчезнет."
+
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "Без него ИИ-приложения не смогут подключиться к Telescope."
 
@@ -11702,6 +11708,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Без него добавленные им возможности Telescope пропадут. Настройки сохранятся до следующего включения."
+
+#~ msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
+#~ msgstr "Без плагина «Веб-камеры» веб-камер не будет в списке устройств, а карточка «Веб-камера» тоже исчезнет."
 
 #~ msgid "Works on an iPhone or anything else with a browser and there's nothing to install."
 #~ msgstr "Работает на iPhone или любом другом устройстве с браузером, и ничего не нужно устанавливать."

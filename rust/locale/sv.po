@@ -344,7 +344,7 @@ msgstr ""
 msgid "Android through scrcpy"
 msgstr ""
 
-msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgid "Android through scrcpy isn't in the source picker and its card is gone too."
 msgstr ""
 
 msgid "Android through scrcpy sends the picture without sound."
@@ -2805,8 +2805,8 @@ msgstr "Objektivbyte"
 msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
-msgid "LensLink Camera is removed from the device picker."
-msgstr "LensLink Camera tas bort från enhetsväljaren."
+msgid "LensLink Camera is removed from the source picker."
+msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Mindre intervall ger finare steg. Större intervall hjälper en tyst telefon."
@@ -3256,7 +3256,7 @@ msgstr "Saknas ditt språk, eller har du hittat en text som blivit fel?"
 msgid "Moblin Mobcam"
 msgstr ""
 
-msgid "Moblin Mobcam is removed from the device picker."
+msgid "Moblin Mobcam is removed from the source picker."
 msgstr ""
 
 msgid "Mode"
@@ -3380,7 +3380,7 @@ msgstr "Nätverksnärvaro är inte tillgänglig"
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the device picker."
+msgid "Network stream is removed from the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -7290,7 +7290,7 @@ msgstr "Det här objektivet tar ett foto i taget"
 msgid "This mode sets its own exposure"
 msgstr "Det här läget ställer in sin egen exponering"
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 msgstr ""
 
 #, python-brace-format
@@ -8127,8 +8127,8 @@ msgstr "Svep"
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "Med Väntebild avstängd i Tillägg blir hela bilden oskarp i stället."
 
-msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
-msgstr "Utan Spout-fångst finns inte sändarna i enhetsväljaren och kortet Spout-fångst är också borta."
+msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+msgstr ""
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
 msgstr "Utan Spout send finns inget Spout send-kort och ingen bild delas."
@@ -8226,8 +8226,8 @@ msgstr "Utan tillägget Vändning och zoom finns inte kortet Vändning och zoom 
 msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
 msgstr "Utan tillägget Väntebild finns inte Väntebild i Inställningar och mellan strömningar kan appar se en svart bild eller ingenting alls."
 
-msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
-msgstr "Utan tillägget Webbkameror finns inte webbkameror i enhetsväljaren och kortet Webbkamera är också borta."
+msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
+msgstr ""
 
 msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
 msgstr "Utan tillägget är det som det lade till i Telescope borta. Dess inställningar sparas tills du slår på det igen."
@@ -10195,6 +10195,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "Till vänster om linjen visar förhandsvisningen bilden utan färgsättning (appar får den alltid färgsatt)"
 
+#~ msgid "LensLink Camera is removed from the device picker."
+#~ msgstr "LensLink Camera tas bort från enhetsväljaren."
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Släpp igenom nästa nyckelbild så att bilden kommer tillbaka"
 
@@ -11575,6 +11578,9 @@ msgstr "∞"
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "Med telefonmikrofonen på stängs bara kameran av."
 
+#~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
+#~ msgstr "Utan Spout-fångst finns inte sändarna i enhetsväljaren och kortet Spout-fångst är också borta."
+
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "Utan det kan AI-appar inte ansluta till Telescope."
 
@@ -11673,6 +11679,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Utan det försvinner allt som det lade till i Telescope. Inställningarna sparas tills du slår på det igen."
+
+#~ msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
+#~ msgstr "Utan tillägget Webbkameror finns inte webbkameror i enhetsväljaren och kortet Webbkamera är också borta."
 
 #~ msgid "Works on an iPhone or anything else with a browser and there's nothing to install."
 #~ msgstr "Fungerar på iPhone och andra enheter med en webbläsare. Inget behöver installeras."

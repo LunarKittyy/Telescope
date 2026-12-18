@@ -336,7 +336,7 @@ msgstr ""
 msgid "Android through scrcpy"
 msgstr ""
 
-msgid "Android through scrcpy isn't in the device picker and its card is gone too."
+msgid "Android through scrcpy isn't in the source picker and its card is gone too."
 msgstr ""
 
 msgid "Android through scrcpy sends the picture without sound."
@@ -2797,7 +2797,7 @@ msgstr ""
 msgid "LensLink Camera"
 msgstr ""
 
-msgid "LensLink Camera is removed from the device picker."
+msgid "LensLink Camera is removed from the source picker."
 msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
@@ -3248,7 +3248,7 @@ msgstr ""
 msgid "Moblin Mobcam"
 msgstr ""
 
-msgid "Moblin Mobcam is removed from the device picker."
+msgid "Moblin Mobcam is removed from the source picker."
 msgstr ""
 
 msgid "Mode"
@@ -3372,7 +3372,7 @@ msgstr ""
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the device picker."
+msgid "Network stream is removed from the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -7253,7 +7253,7 @@ msgstr ""
 msgid "This mode sets its own exposure"
 msgstr ""
 
-msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add device."
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 msgstr ""
 
 #, python-brace-format
@@ -8090,7 +8090,7 @@ msgstr ""
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr ""
 
-msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
+msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr ""
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
@@ -8189,7 +8189,7 @@ msgstr ""
 msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
 msgstr ""
 
-msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
+msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
 msgstr ""
 
 msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
