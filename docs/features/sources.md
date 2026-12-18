@@ -31,6 +31,23 @@ Stream from anything with a browser (an iPhone, a tablet, another laptop) with n
 
 A phone added from the list is found again when its address changes. One added by address stays at that address. LensLink has to send H.264 in standard colour. If Telescope asks, turn off HEVC, HDR and Log there. To hide all of this, switch off **LensLink Camera** in **Settings**, **Plugins**.
 
+## Network stream
+
+Take the picture from an app or camera that sends it over RTSP, SRT or RTMP, like most IP cameras, Larix or Moblin. New and still in Lab. It is on by default and tagged Lab in the Plugins tab of Settings.
+
+Pick **Add a source**, then **Network stream** and the protocol the app or camera has:
+
+- **RTSP:** Telescope connects to the camera. Start the stream there and enter its address, like `rtsp://192.168.1.20:8554/stream`. A user name and password go in the address (`rtsp://user:password@192.168.1.20/stream`). They're stored in Telescope's settings file and left out of the log
+- **SRT:** the app sends to Telescope. Enter a port (1024 or higher), then point the app at this computer's IP address and that port over UDP, as the caller and without a passphrase
+- **RTMP:** the app sends to Telescope too. Enter a port, then point the app at `rtmp://<this computer's IP address>:<port>/`. Any app path and stream key work
+
+- **H.264 only,** 8-bit. The Connection card names the codec if the app sends something else
+- **Picture only.** Sound isn't read
+- **Camera settings and photos** aren't available. Effects on the computer work as usual
+- **Encrypted streams** (rtsps:// and SRT passphrases) aren't supported
+- Telescope listens on an SRT or RTMP port only while that source is streaming. A firewall has to let the port through
+- Added streams are kept and can be renamed, hidden and removed under **Your sources** in the Sources tab
+
 ## Android through scrcpy
 
 Stream the camera of an Android 12 or newer phone without installing the Telescope app on it. Telescope reaches it over adb and puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone for as long as the stream runs. There is nothing else to install, scrcpy itself included.

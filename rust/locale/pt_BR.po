@@ -315,6 +315,9 @@ msgstr "Um aplicativo está usando a câmera"
 msgid "An app is using the camera or the mic is live"
 msgstr "Um aplicativo está usando a câmera ou o microfone está ativo"
 
+msgid "An app or camera over RTSP, SRT or RTMP"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "Uma linha menor opcional abaixo do seu nome, como seu cargo."
 
@@ -1788,8 +1791,17 @@ msgstr "Emergência"
 msgid "Encoder frame rate"
 msgstr "Taxa de quadros do codificador"
 
+msgid "Encrypted RTSP (rtsps://) isn't supported. Use an address that starts with rtsp://."
+msgstr ""
+
+msgid "Enter a port number from 1024 to 65535."
+msgstr ""
+
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "Primeiro digite um endereço que comece com http:// ou https://."
+
+msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
+msgstr ""
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr ""
@@ -3390,7 +3402,7 @@ msgstr "Presença na rede indisponível"
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the device picker."
+msgid "Network streams are removed from Add a source and the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -4247,6 +4259,9 @@ msgstr "Destacar janela"
 msgid "Pop out the preview"
 msgstr "Destacar a pré-visualização"
 
+msgid "Port to listen on"
+msgstr ""
+
 msgid "Position"
 msgstr "Posição"
 
@@ -4332,6 +4347,9 @@ msgstr "Pronomes"
 msgid "Pronouns and second line"
 msgstr "Pronomes e segunda linha"
 
+msgid "Protocol"
+msgstr ""
+
 msgid "Pull the cutout's border in towards you."
 msgstr "Puxe a borda do recorte para dentro, na sua direção."
 
@@ -4395,6 +4413,19 @@ msgstr "Parade RGB"
 
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "O RNNoise está faltando nesta cópia do Telescope. Reinstale o Telescope para recuperá-lo."
+
+msgid "RTMP stream"
+msgstr ""
+
+#, python-brace-format
+msgid "RTMP · port {port}"
+msgstr ""
+
+msgid "RTSP address"
+msgstr ""
+
+msgid "RTSP camera"
+msgstr ""
 
 msgid "Radius"
 msgstr "Raio"
@@ -4784,6 +4815,13 @@ msgstr "Executa os efeitos em qualidade total até você fechar o Telescope, mes
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "Executa os efeitos na placa de vídeo até você fechar o Telescope, mesmo quando ela estiver ocupada."
 
+msgid "SRT stream"
+msgstr ""
+
+#, python-brace-format
+msgid "SRT · port {port}"
+msgstr ""
+
 msgid "Same as the system"
 msgstr "Mesmo do sistema"
 
@@ -4958,6 +4996,12 @@ msgstr "Selecionar APK"
 
 msgid "Select device"
 msgstr "Selecionar dispositivo"
+
+msgid "Send H.264 from the app to this computer."
+msgstr ""
+
+msgid "Send H.264 to this computer, with no passphrase."
+msgstr ""
 
 msgid "Send a test"
 msgstr "Enviar teste"
@@ -5655,6 +5699,9 @@ msgstr "Inicie uma transmissão para ver os números."
 msgid "Start again to continue streaming."
 msgstr "Inicie novamente para continuar transmitindo."
 
+msgid "Start an H.264 stream and enter its address."
+msgstr ""
+
 msgid "Start and stop automatically"
 msgstr "Iniciar e parar automaticamente"
 
@@ -5687,6 +5734,9 @@ msgid "Start streaming"
 msgstr "Iniciar transmissão"
 
 msgid "Start streaming from the app"
+msgstr ""
+
+msgid "Start streaming from the app or camera."
 msgstr ""
 
 msgid "Start streaming to load lenses"

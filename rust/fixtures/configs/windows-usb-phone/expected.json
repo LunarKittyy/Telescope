@@ -9,6 +9,7 @@
     "lenslink",
     "microphone",
     "name_tag",
+    "network_stream",
     "onboarding",
     "photos",
     "presets",
@@ -363,6 +364,7 @@
     },
     "plugin_configs": {
       "lenslink": {},
+      "network_stream": {},
       "adjustments": {
         "balance": true,
         "dynamic": true,

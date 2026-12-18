@@ -203,9 +203,6 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
         reserved.push(telescope_streams::mobcam::PLUGIN_NAME.into());
     }
     let network = dev::network_stream();
-    if network.is_some() {
-        reserved.push(telescope_streams::network::PLUGIN_NAME.into());
-    }
     let admin: Arc<dyn telescope_core::plugin_admin::PluginAdmin> = Arc::new(telescope_plugin_host::admin::Admin::app(reserved.clone()));
     let added = telescope_plugin_host::load::factory(reserved, telescope_core::i18n::language(), problems.clone());
     let needs_admin = admin.clone();
@@ -252,6 +249,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                 Box::new(machine.spout()),
                 Box::new(machine.spout_send()),
                 Box::new(lenslink),
+                Box::new(telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), network.clone())),
                 Box::new(telescope_effects::cinema::CinemaPlugin::new()),
                 Box::new(telescope_effects::background::BackgroundPlugin::with_reader(pictures.clone())),
                 Box::new(telescope_effects::face_exposure::FaceExposurePlugin::new()),
@@ -285,9 +283,6 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
             ];
             if let Some(address) = mobcam {
                 plugins.push(Box::new(telescope_streams::mobcam::MobcamPlugin::new(address)));
-            }
-            if let Some(stream) = network.clone() {
-                plugins.push(Box::new(telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), stream)));
             }
             // An added plugin whose built-in plugins aren't switched on is left out before any of its code runs
             let gate = telescope_shell::shell::needs_gate(plugins.iter().map(|p| p.info()).collect(), needs_admin.clone());

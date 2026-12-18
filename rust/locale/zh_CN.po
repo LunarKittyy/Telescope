@@ -315,6 +315,9 @@ msgstr "有应用正在使用相机"
 msgid "An app is using the camera or the mic is live"
 msgstr "有应用正在使用相机或麦克风已开启"
 
+msgid "An app or camera over RTSP, SRT or RTMP"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "姓名下方可选的小字，如职位或头衔。"
 
@@ -1785,8 +1788,17 @@ msgstr "危急"
 msgid "Encoder frame rate"
 msgstr "编码器帧率"
 
+msgid "Encrypted RTSP (rtsps://) isn't supported. Use an address that starts with rtsp://."
+msgstr ""
+
+msgid "Enter a port number from 1024 to 65535."
+msgstr ""
+
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "请先输入以 http:// 或 https:// 开头的地址。"
+
+msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
+msgstr ""
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr ""
@@ -3381,7 +3393,7 @@ msgstr "网络在线检测不可用"
 msgid "Network stream"
 msgstr ""
 
-msgid "Network stream is removed from the device picker."
+msgid "Network streams are removed from Add a source and the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -4238,6 +4250,9 @@ msgstr "弹出独立窗口"
 msgid "Pop out the preview"
 msgstr "弹出独立预览窗口"
 
+msgid "Port to listen on"
+msgstr ""
+
 msgid "Position"
 msgstr "位置"
 
@@ -4323,6 +4338,9 @@ msgstr "人称代词"
 msgid "Pronouns and second line"
 msgstr "人称代词与副标题"
 
+msgid "Protocol"
+msgstr ""
+
 msgid "Pull the cutout's border in towards you."
 msgstr "向内收缩抠图边缘。"
 
@@ -4386,6 +4404,19 @@ msgstr "RGB 分量图"
 
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "此应用副本缺少 RNNoise。请重新安装 Telescope 以恢复。"
+
+msgid "RTMP stream"
+msgstr ""
+
+#, python-brace-format
+msgid "RTMP · port {port}"
+msgstr ""
+
+msgid "RTSP address"
+msgstr ""
+
+msgid "RTSP camera"
+msgstr ""
 
 msgid "Radius"
 msgstr "半径"
@@ -4774,6 +4805,13 @@ msgstr "即使帧处理延迟，效果也会以完整质量运行，直到关闭
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
 msgstr "即使显卡繁忙，效果也会在显卡上运行，直到关闭 Telescope。"
 
+msgid "SRT stream"
+msgstr ""
+
+#, python-brace-format
+msgid "SRT · port {port}"
+msgstr ""
+
 msgid "Same as the system"
 msgstr "跟随系统"
 
@@ -4946,6 +4984,12 @@ msgstr "选择 APK"
 
 msgid "Select device"
 msgstr "选择设备"
+
+msgid "Send H.264 from the app to this computer."
+msgstr ""
+
+msgid "Send H.264 to this computer, with no passphrase."
+msgstr ""
 
 msgid "Send a test"
 msgstr "发送测试"
@@ -5641,6 +5685,9 @@ msgstr "开始串流即可查看各项数值。"
 msgid "Start again to continue streaming."
 msgstr "重新开始以继续串流。"
 
+msgid "Start an H.264 stream and enter its address."
+msgstr ""
+
 msgid "Start and stop automatically"
 msgstr "自动启动和停止"
 
@@ -5673,6 +5720,9 @@ msgid "Start streaming"
 msgstr "开始串流"
 
 msgid "Start streaming from the app"
+msgstr ""
+
+msgid "Start streaming from the app or camera."
 msgstr ""
 
 msgid "Start streaming to load lenses"

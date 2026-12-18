@@ -7,7 +7,7 @@ fn seen(name: &str, address: &str) -> discovery::Found {
 }
 
 fn entered(address: &str) -> Event {
-    Event::SourceAddressEntered { kind: KIND.into(), address: address.into() }
+    Event::SourceAddressEntered { kind: KIND.into(), address: address.into(), choice: String::new() }
 }
 
 fn announce(plugin: &mut LensLinkPlugin, host: &mut FakeHost, found: &[discovery::Found]) {

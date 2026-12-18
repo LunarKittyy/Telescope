@@ -75,6 +75,8 @@ export struct AddView {
     paired: bool,
     // A kind another plugin offers, whose step is an address field
     address-step: bool,
+    choices: [string],
+    choice: int,
     how-to: string,
     link-text: string,
     link-url: string,
@@ -297,6 +299,7 @@ component AddSourceBody inherits VerticalLayout {
     callback address-entered(string);
     callback add-found(string);
     callback link-clicked;
+    callback choice-picked(int);
     property <string> address;
     spacing: Theme.gap;
     if view.kind == "": VerticalLayout {
@@ -330,6 +333,16 @@ component AddSourceBody inherits VerticalLayout {
     }
     if view.address-step: VerticalLayout {
         spacing: Theme.gap;
+        if view.choices.length > 1: Segmented {
+            items: view.choices;
+            current: view.choice;
+            label: @tr("Protocol");
+            hue: root.hue;
+            picked(i) => {
+                root.address = "";
+                root.choice-picked(i);
+            }
+        }
         Status { text: view.how-to; }
         if view.link-text != "": HorizontalLayout {
             alignment: start;
@@ -359,9 +372,8 @@ component AddSourceBody inherits VerticalLayout {
             TextField {
                 label: view.field-label;
                 placeholder: view.placeholder;
-                text: root.address;
+                text <=> root.address;
                 init => { self.focus-all(); }
-                edited(text) => { root.address = text; }
                 accepted => { if (self.text != "") { root.address-entered(self.text); } }
             }
             if view.error != "": Status { text: view.error; kind: "err"; }
@@ -497,6 +509,9 @@ export component ConnectionCard inherits Card {
     // Back: from a kind's step to the list of kinds
     callback add-back;
     in property <bool> address-step;
+    in property <[string]> choices;
+    in property <int> choice;
+    callback add-choice(int);
     in property <string> how-to;
     in property <string> link-text;
     in property <string> link-url;
@@ -681,12 +696,13 @@ export component ConnectionCard inherits Card {
                         usb-link-url: root.usb-link-url, usb-link-tail: root.usb-link-tail, usb-after: root.usb-after,
                         usb-action: root.usb-action, usb-pick-action: root.usb-pick-action, picks: root.picks,
                         result-text: root.result-text, paired: root.paired,
-                        address-step: root.address-step, how-to: root.how-to, link-text: root.link-text, link-url: root.link-url,
+                        address-step: root.address-step, choices: root.choices, choice: root.choice, how-to: root.how-to, link-text: root.link-text, link-url: root.link-url,
                         field-label: root.field-label, placeholder: root.placeholder, error: root.error, step-found: root.step-found,
                     };
                     address-entered(text) => { root.add-address(text); }
                     add-found(id) => { root.add-found(id); }
                     link-clicked => { root.add-link(); }
+                    choice-picked(i) => { root.add-choice(i); }
                     kind-picked(id) => { root.add-kind-picked(id); }
                     back => { root.add-back(); }
                     closed => { root.add-closed(); }
@@ -934,6 +950,7 @@ export component SourcesTab inherits VerticalLayout {
     callback add-back;
     callback add-address(string);
     callback add-link;
+    callback add-choice(int);
     callback pick(string);
     callback usb-action-clicked;
     callback usb-link-clicked;
@@ -1037,6 +1054,7 @@ export component SourcesTab inherits VerticalLayout {
                         address-entered(text) => { root.add-address(text); }
                         add-found(id) => { root.add-found(id); }
                         link-clicked => { root.add-link(); }
+                        choice-picked(i) => { root.add-choice(i); }
                         kind-picked(id) => { root.add-kind-picked(id); }
                         back => { root.add-back(); }
                         closed => { root.add-closed(); }

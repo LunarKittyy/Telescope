@@ -52,6 +52,13 @@ fn host_and_port(text: &str) -> Result<(&str, u16), String> {
         }
         (host, port)
     };
+    // No camera can be at these
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        let ip = ip.to_canonical();
+        if ip.is_unspecified() || ip.is_multicast() || matches!(ip, std::net::IpAddr::V4(a) if a.is_broadcast()) {
+            return Err("the address has no valid host".into());
+        }
+    }
     let port = match port {
         None => RTSP_PORT,
         Some(port) => parse_port(port)?,
@@ -126,6 +133,10 @@ mod tests {
             ("rtsp://[::1]x/x", "after the ]"),
             ("rtsp://host/x#frag", "#"),
             ("rtsp://ho$t/x", "no valid host"),
+            ("rtsp://255.255.255.255/x", "no valid host"),
+            ("rtsp://0.0.0.0:8554/x", "no valid host"),
+            ("rtsp://239.0.0.1/x", "no valid host"),
+            ("rtsp://[::]/x", "no valid host"),
         ] {
             let error = parse_rtsp(url).unwrap_err();
             assert!(error.contains(why), "{url:?}: {error}");

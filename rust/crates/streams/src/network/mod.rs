@@ -1,28 +1,194 @@
 //! One stream source for the standard protocols other camera apps and IP cameras speak: RTSP (Telescope pulls from the phone
 //! or camera), SRT and RTMP (the app sends to Telescope, which listens only while this source is in use). FFmpeg does the
-//! reading (telescope-media) and this side holds what people type, the texts and the status.
+//! reading (telescope-media) and this side holds what people add in Add a source, the texts and the status.
 
 mod address;
 
 pub use address::{parse_port, parse_rtsp};
 
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
+use telescope_core::event::{Event, KindChoice, KindSource, SourceKindOffer};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, VideoFeed};
+use telescope_core::plugin::ConfigRejected;
 use telescope_core::source::{ControlClient, StreamSource};
 use telescope_core::{Host, Plugin, PluginInfo};
 
-pub const PLUGIN_NAME: &str = "network-stream";
-const SOURCE_ID: &str = "network:stream";
+pub const PLUGIN_NAME: &str = "network_stream";
+/// The kind in Add a source; its sources' ids start with "network:".
+pub const KIND: &str = "network";
+/// The dev launcher's source.
+const DEV_SOURCE_ID: &str = "network:stream";
+/// The lowest port to listen on: the ones under it need an administrator.
+const FIRST_PORT: u16 = 1024;
+
+/// A stream added as a source, as the settings file keeps it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct Saved {
+    id: String,
+    /// "rtsp", "srt" or "rtmp".
+    protocol: String,
+    /// The camera's rtsp:// address (with its password), or the port listened on.
+    address: String,
+    /// The name carries the address or port, to tell it from the first of its protocol.
+    #[serde(default)]
+    numbered: bool,
+}
+
+impl Saved {
+    fn stream(&self) -> Result<NetworkStream, String> {
+        entered(&self.protocol, &self.address)
+    }
+
+    fn name(&self) -> String {
+        let name = match self.protocol.as_str() {
+            "rtsp" => tr("RTSP camera"),
+            "srt" => tr("SRT stream"),
+            _ => tr("RTMP stream"),
+        };
+        match self.stream() {
+            Ok(stream) if self.numbered => format!("{name} ({})", told_apart(&stream)),
+            _ => name,
+        }
+    }
+}
+
+/// The part of the address that tells two sources of one protocol apart.
+fn told_apart(stream: &NetworkStream) -> String {
+    match stream {
+        NetworkStream::Rtsp { .. } => {
+            let shown = address::shown(stream);
+            let rest = shown.trim_start_matches("rtsp://");
+            rest.split('/').next().unwrap_or(rest).to_string()
+        }
+        NetworkStream::SrtListen { port } | NetworkStream::RtmpListen { port } => port.to_string(),
+    }
+}
+
+/// The line under a source's name in Sources.
+fn detail(stream: &NetworkStream) -> String {
+    match stream {
+        NetworkStream::Rtsp { .. } => format!("RTSP \u{b7} {}", address::shown(stream)),
+        NetworkStream::SrtListen { port } => tr("SRT \u{b7} port {port}").field("port", port),
+        NetworkStream::RtmpListen { port } => tr("RTMP \u{b7} port {port}").field("port", port),
+    }
+}
+
+/// What someone entered on the kind's step, if it can be used, or why not in their language.
+fn entered(protocol: &str, text: &str) -> Result<NetworkStream, String> {
+    if protocol == "rtsp" {
+        return parse_rtsp(text).map_err(|_| {
+            if text.trim_start().to_ascii_lowercase().starts_with("rtsps:") {
+                tr("Encrypted RTSP (rtsps://) isn't supported. Use an address that starts with rtsp://.")
+            } else {
+                tr("Enter the camera's address, like rtsp://192.168.1.20:8554/stream.")
+            }
+        });
+    }
+    let port = parse_port(text).ok().filter(|p| *p >= FIRST_PORT).ok_or_else(|| tr("Enter a port number from 1024 to 65535."))?;
+    match protocol {
+        "srt" => Ok(NetworkStream::SrtListen { port }),
+        "rtmp" => Ok(NetworkStream::RtmpListen { port }),
+        _ => Err(tr("Enter a port number from 1024 to 65535.")),
+    }
+}
 
 pub struct NetworkStreamPlugin {
     media: Arc<dyn Media>,
-    stream: NetworkStream,
+    dev: Option<NetworkStream>,
+    saved: Vec<Saved>,
 }
 
 impl NetworkStreamPlugin {
-    pub fn new(media: Arc<dyn Media>, stream: NetworkStream) -> Self {
-        Self { media, stream }
+    /// With the dev launcher's source when it asks for one.
+    pub fn new(media: Arc<dyn Media>, dev: Option<NetworkStream>) -> Self {
+        Self { media, dev, saved: Vec::new() }
+    }
+
+    fn source(&self, saved: &Saved) -> Option<Arc<NetworkSource>> {
+        let stream = saved.stream().ok()?;
+        let mut source = NetworkSource::new(self.media.clone(), stream);
+        source.id = saved.id.clone();
+        source.saved = Some(saved.clone());
+        Some(Arc::new(source))
+    }
+
+    /// Offers every source there is; one offered before carries on.
+    fn register(&self, host: &mut dyn Host) {
+        if let Some(stream) = &self.dev {
+            host.add_stream_source(Arc::new(NetworkSource::new(self.media.clone(), stream.clone())));
+        }
+        for source in self.saved.iter().filter_map(|s| self.source(s)) {
+            host.add_stream_source(source);
+        }
+    }
+
+    fn offer(&self) -> SourceKindOffer {
+        let mut sources: Vec<KindSource> = self.saved.iter()
+            .filter_map(|s| Some(KindSource { id: s.id.clone(), sub: detail(&s.stream().ok()?) }))
+            .collect();
+        sources.extend(self.dev.as_ref().map(|stream| KindSource { id: DEV_SOURCE_ID.into(), sub: detail(stream) }));
+        let choice = |id: &str, title: &str, how_to: String, field_label: String, placeholder: &str| KindChoice {
+            id: id.into(), title: title.into(), how_to, field_label, placeholder: placeholder.into(),
+        };
+        SourceKindOffer {
+            id: KIND.into(),
+            title: tr("Network stream"),
+            sub: tr("An app or camera over RTSP, SRT or RTMP"),
+            icon: "stream".into(),
+            card_hint: tr("Start streaming from the app or camera."),
+            choices: vec![
+                choice("rtsp", "RTSP", tr("Start an H.264 stream and enter its address."), tr("RTSP address"), "rtsp://192.168.1.20:8554/stream"),
+                choice("srt", "SRT", tr("Send H.264 to this computer, with no passphrase."), tr("Port to listen on"), "9000"),
+                choice("rtmp", "RTMP", tr("Send H.264 from the app to this computer."), tr("Port to listen on"), "1935"),
+            ],
+            sources,
+            ..SourceKindOffer::default()
+        }
+    }
+
+    fn announce(&self, host: &mut dyn Host) {
+        host.emit(Event::SourceKindOffered { offer: self.offer() });
+    }
+
+    fn add(&mut self, host: &mut dyn Host, protocol: &str, text: &str) {
+        let stream = match entered(protocol, text) {
+            Ok(stream) => stream,
+            Err(text) => return host.emit(Event::SourceRefused { kind: KIND.into(), text }),
+        };
+        if let Some(there) = self.saved.iter().find(|s| s.stream().as_ref() == Ok(&stream)) {
+            return host.emit(Event::SourceAdded { source_id: there.id.clone() });
+        }
+        let next = 1 + self.saved.iter().filter_map(|s| s.id.rsplit(':').next()?.parse::<u32>().ok()).max().unwrap_or(0);
+        let address = match &stream {
+            NetworkStream::Rtsp { url } => url.clone(),
+            NetworkStream::SrtListen { port } | NetworkStream::RtmpListen { port } => port.to_string(),
+        };
+        let numbered = self.saved.iter().any(|s| s.protocol == protocol);
+        let saved = Saved { id: format!("{KIND}:{next}"), protocol: protocol.into(), address, numbered };
+        let Some(source) = self.source(&saved) else { return };
+        host.add_stream_source(source);
+        let source_id = saved.id.clone();
+        self.saved.push(saved);
+        host.save_now();
+        self.announce(host);
+        host.emit(Event::SourceAdded { source_id });
+    }
+
+    fn forget(&mut self, host: &mut dyn Host, source_id: &str) {
+        if source_id == DEV_SOURCE_ID && self.dev.take().is_some() {
+            host.remove_stream_source(DEV_SOURCE_ID);
+        } else if let Some(at) = self.saved.iter().position(|s| s.id == source_id) {
+            self.saved.remove(at);
+            host.remove_stream_source(source_id);
+            host.forget_device_settings(source_id);
+            host.save_now();
+        } else {
+            return;
+        }
+        self.announce(host);
     }
 }
 
@@ -32,24 +198,60 @@ impl Plugin for NetworkStreamPlugin {
             name: PLUGIN_NAME.into(),
             title: n_("Network stream").into(),
             about: n_("Take H.264 video from an app or camera over RTSP, SRT or RTMP.").into(),
-            when_off: n_("Network stream is removed from the device picker.").into(),
+            when_off: n_("Network streams are removed from Add a source and the source picker.").into(),
             category: "streaming".into(),
-            icon: "video".into(),
+            icon: "stream".into(),
             lab: true,
             ..PluginInfo::default()
         }
     }
 
+    fn get_config(&self) -> Value {
+        if self.saved.is_empty() { json!({}) } else { json!({"streams": self.saved}) }
+    }
+
+    fn set_config(&mut self, config: &Value) -> Result<(), ConfigRejected> {
+        let streams = config["streams"].as_array().into_iter().flatten();
+        self.saved = streams.filter_map(|s| Saved::deserialize(s).ok())
+            .filter(|s| s.id.starts_with("network:") && s.id != DEV_SOURCE_ID && s.stream().is_ok())
+            .collect();
+        Ok(())
+    }
+
     fn setup(&mut self, host: &mut dyn Host) {
-        host.add_stream_source(Arc::new(NetworkSource::new(self.media.clone(), self.stream.clone())));
+        self.register(host);
+        self.announce(host);
+    }
+
+    fn on_plugins_ready(&mut self, host: &mut dyn Host) {
+        // The saved streams: setup() runs before the settings are loaded
+        self.register(host);
+        self.announce(host);
+    }
+
+    fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
+        match event {
+            Event::SourceAddressEntered { kind, address, choice } if kind == KIND => self.add(host, choice, address),
+            Event::ForgetSourceRequested { source_id } => self.forget(host, source_id),
+            _ => {}
+        }
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
-        host.remove_stream_source(SOURCE_ID);
+        if self.dev.is_some() {
+            host.remove_stream_source(DEV_SOURCE_ID);
+        }
+        for saved in &self.saved {
+            host.remove_stream_source(&saved.id);
+        }
+        host.emit(Event::SourceKindRemoved { kind: KIND.into() });
     }
 }
 
 struct NetworkSource {
+    id: String,
+    /// The added stream; None for the dev launcher's.
+    saved: Option<Saved>,
     media: Arc<dyn Media>,
     stream: NetworkStream,
     /// Why the last open failed, when the sender itself has to change something.
@@ -60,7 +262,7 @@ struct NetworkSource {
 
 impl NetworkSource {
     fn new(media: Arc<dyn Media>, stream: NetworkStream) -> Self {
-        Self { media, stream, problem: Mutex::new(String::new()), notes: NetworkNotes::default() }
+        Self { id: DEV_SOURCE_ID.into(), saved: None, media, stream, problem: Mutex::new(String::new()), notes: NetworkNotes::default() }
     }
 
     /// What to tell the person once an open has failed and Telescope waits to try again.
@@ -82,11 +284,11 @@ impl NetworkSource {
 
 impl StreamSource for NetworkSource {
     fn id(&self) -> String {
-        SOURCE_ID.into()
+        self.id.clone()
     }
 
     fn name(&self) -> String {
-        tr("Network stream")
+        self.saved.as_ref().map_or_else(|| tr("Network stream"), Saved::name)
     }
 
     fn url(&self) -> String {
@@ -141,5 +343,7 @@ impl StreamSource for NetworkSource {
     }
 }
 
+#[cfg(test)]
+mod plugin_tests;
 #[cfg(test)]
 mod tests;

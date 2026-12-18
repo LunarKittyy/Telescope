@@ -17,6 +17,7 @@
     "microphone",
     "monitoring",
     "name_tag",
+    "network_stream",
     "notes",
     "on_air",
     "onboarding",
@@ -601,6 +602,7 @@
     },
     "plugin_configs": {
       "lenslink": {},
+      "network_stream": {},
       "adjustments": {
         "balance": true,
         "dynamic": true,

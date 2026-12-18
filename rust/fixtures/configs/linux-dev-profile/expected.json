@@ -9,6 +9,7 @@
     "lenslink",
     "microphone",
     "monitoring",
+    "network_stream",
     "onboarding",
     "presets",
     "preview",
@@ -192,6 +193,7 @@
     },
     "plugin_configs": {
       "lenslink": {},
+      "network_stream": {},
       "adjustments": {
         "balance": true,
         "dynamic": true,
