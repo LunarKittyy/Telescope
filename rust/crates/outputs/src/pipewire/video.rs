@@ -301,12 +301,10 @@ unsafe fn take_shot(buffer: *mut PwBuffer, negotiated: Negotiated) -> Result<Tak
     }
     // SAFETY: datas is null or holds n_datas entries
     let Some(data) = (unsafe { spa.datas.as_ref() }) else { return Ok(Taken::Nothing) };
-    if data.chunk.is_null() {
-        return Ok(Taken::Nothing);
-    }
+    let Some(chunk) = std::ptr::NonNull::new(data.chunk) else { return Ok(Taken::Nothing) };
     // The chunk is in memory the producer also maps, so it is read once, by value
     // SAFETY: a non-null chunk is the buffer's own, readable until the buffer is queued again
-    let chunk = unsafe { data.chunk.read_volatile() };
+    let chunk = unsafe { chunk.as_ptr().read_volatile() };
     // A chunk flagged corrupted (bit 0) or empty is no picture
     if chunk.size == 0 || chunk.flags & 1 != 0 {
         return Ok(Taken::Nothing);
