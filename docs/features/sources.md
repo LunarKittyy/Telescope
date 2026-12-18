@@ -59,7 +59,7 @@ Stream the camera and microphone of an Android 12 or newer phone without install
 3. Plug the phone in and allow this computer when the phone asks
 4. Pick **Android through scrcpy** in the source picker and press Start
 
-- **Over Wi-Fi** connect the phone with adb first. With **Wireless debugging** in Developer options that's `adb pair <ip>:<pairing port>` once and then `adb connect <ip>:<port>`, with the addresses the phone shows. If adb drops a phone you connected this way, Telescope connects it again as long as the phone's address and port are the same
+- **Over Wi-Fi** connect the phone with adb first ([how](#over-wi-fi))
 - **Phone, Camera, Resolution and Frame rate** are on the Android through scrcpy card and saved for each phone. Cameras, sizes and frame rates are the ones the phone reports. **Auto** resolution takes 1920×1080 where the camera has it
 - **A phone that's unplugged** or drops off Wi-Fi shows the wait screen and the stream continues once it's back
 - **With the Telescope app on the phone using the camera**, this source waits. Stop it there, or pick the phone itself in the source picker
@@ -67,6 +67,19 @@ Stream the camera and microphone of an Android 12 or newer phone without install
 - **The phone's microphone** works as it does with the app. Switch it on from the Microphone card (see [Microphone](output.md#microphone)). The phone only records while that switch is on and you're streaming. **Mic only** isn't available here
 - The Camera card's zoom, exposure, focus and the rest aren't available, neither are photos or the phone's alerts. Effects on the computer work as usual
 - Switching off **Android through scrcpy** in Plugins takes it out of the picker
+
+### Over Wi-Fi
+
+The phone and the computer need to be on the same network.
+
+1. On the phone, open Developer options, switch on **Wireless debugging** and tap **Pair device with pairing code**
+2. On the computer, run `adb pair <address>` with the address in that window and type the six digits. A `protocol fault` error here usually means the digits were wrong
+3. adb then finds the phone on the network and connects to it. If it isn't on the card after a few seconds, run `adb connect <address>` with the **IP address & Port** on the Wireless debugging screen. That port isn't the one you paired with
+
+- If you ticked **Always allow from this computer** for USB debugging, you can skip pairing and go straight to `adb connect`
+- On Windows, adb from **Get adb from Google** is `%LOCALAPPDATA%\Telescope\platform-tools\adb.exe`
+- The phone takes a new port whenever Wireless debugging is switched on again. Telescope follows it there and keeps the camera, resolution and frame rate you picked. You only pair once
+- If adb drops the phone, Telescope connects it again
 
 ## Other camera apps (not in releases yet)
 

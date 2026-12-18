@@ -232,11 +232,33 @@ pub fn address(serial: &str) -> bool {
     serial.rsplit_once(':').is_some_and(|(host, port)| !host.is_empty() && port.parse::<u16>().is_ok())
 }
 
+/// A phone's hardware serial, as `getprop ro.serialno` says it.
+pub fn hardware_id(output: &str) -> Option<String> {
+    let id = output.trim();
+    let plain = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
+    ((1..=64).contains(&id.len()) && id.chars().all(plain)).then(|| id.into())
+}
+
+/// The address `adb mdns services` lists for this phone's Wireless debugging, named `adb-<hardware id>-<random>`.
+pub fn advertised(output: &str, id: &str) -> Option<String> {
+    let prefix = format!("adb-{id}-");
+    output.lines().find_map(|line| {
+        let mut words = line.split_whitespace();
+        let (name, kind, at) = (words.next()?, words.find(|w| w.starts_with('_'))?, words.next()?);
+        (name.starts_with(&prefix) && kind.starts_with("_adb-tls-connect.") && address(at)).then(|| at.into())
+    })
+}
+
 pub fn parse_devices(output: &str) -> Vec<Device> {
     output.lines().filter(|line| !line.starts_with("List of") && !line.starts_with('*')).filter_map(|line| {
         let mut words = line.split_whitespace();
-        let serial = words.next()?.to_string();
-        let state = words.next()?.to_string();
+        let mut serial = words.next()?.to_string();
+        let mut state = words.next()?.to_string();
+        // Two mDNS phones of one name: adb calls the second "adb-X (2)._adb-tls-connect._tcp"
+        if state.starts_with('(') && state.contains("._adb-tls-") {
+            serial = format!("{serial} {state}");
+            state = words.next()?.to_string();
+        }
         let model = words.find_map(|w| w.strip_prefix("model:")).unwrap_or_default().replace('_', " ");
         Some(Device { serial, state, model })
     }).collect()
