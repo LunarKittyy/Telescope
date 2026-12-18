@@ -1727,6 +1727,21 @@ fn a_hold_the_phone_refused_puts_the_card_back_to_automatic() {
 }
 
 #[test]
+fn an_exposure_hold_the_phone_refused_sends_the_dials_instead() {
+    let mut r = Rig::new();
+    r.start();
+    r.state(grouped_state([0; 5], &[], json!({"frame_iso": 400, "frame_shutter_ns": 10_000_000})));
+    r.ui("exposure-picked", vec![json!(1)]);
+    assert!(r.cam.manual_exp && r.sent().contains(&json!({"action": "exposure_hold"})));
+    r.clear();
+    r.event(Event::PhoneControlRefused {
+        source_id: String::new(), session: 1, shown: true, action: "exposure_hold".into(), error: "no_measurement".into(),
+    });
+    assert!(r.cam.manual_exp && r.cam.exp.index == 1, "still Manual");
+    assert_eq!(r.sent(), vec![json!({"action": "exposure", "iso": 400, "shutter": 10_000_000})]);
+}
+
+#[test]
 fn a_poll_without_a_refusal_leaves_the_manual_white_balance_alone() {
     let mut r = Rig::new();
     r.start();
