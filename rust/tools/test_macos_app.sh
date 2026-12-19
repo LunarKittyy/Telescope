@@ -99,7 +99,7 @@ stays() {
 loaded_libraries() {
     # Every library mapped into the process that isn't macOS's own has to come out of the bundle
     local outside
-    vmmap "$(pgrep -x telescope-rs)" 2>/dev/null | grep -o '/[^ ].*\.dylib' | sort -u > "$out/libraries.txt"
+    vmmap "$(pgrep -x telescope-rs)" 2>/dev/null | grep -o ' /[A-Za-z].*\.dylib' | cut -c2- | sort -u > "$out/libraries.txt"
     outside=$(grep -v -e '^/usr/lib/' -e '^/System/' -e '^/Library/Apple/' -e '/Telescope\.app/Contents/' "$out/libraries.txt")
     grep '/Telescope\.app/' "$out/libraries.txt"
     if ! grep -q '/Telescope\.app/Contents/Frameworks/libavcodec' "$out/libraries.txt"; then
@@ -120,15 +120,16 @@ open "$app" > "$out/gatekeeper.open.txt" 2>&1 &
 opening=$!
 sleep 15
 shot gatekeeper
-if running; then
+if telescope_window >/dev/null; then
     info "macOS ran the unapproved download without asking (this runner does not enforce Gatekeeper)"
     quit gatekeeper
 else
-    info "macOS blocked the unapproved download, as expected (see gatekeeper.png)"
+    pass "macOS held the unapproved download behind its warning (see gatekeeper.png)"
 fi
 # Closes the warning, if there is one
 pkill -x CoreServicesUIAgent 2>/dev/null
 kill "$opening" 2>/dev/null
+pkill -9 -x telescope-rs 2>/dev/null
 cat "$out/gatekeeper.open.txt"
 # What Open Anyway leaves behind: the same mark with the approved bit set
 xattr -r -w com.apple.quarantine "01c3;$(printf '%x' "$(date +%s)");Safari;$(uuidgen)" "$app"
@@ -157,7 +158,8 @@ if codesign --verify --deep --strict "$app"; then pass "nothing was written into
 
 say "Browser camera"
 mkdir -p "$config"
-echo '{"version": 3, "selected_device": "browser", "plugin_configs": {}, "devices": {}}' > "$config/telescope_config.json"
+echo '{"version": 3, "selected_device": "browser", "devices": {}, "plugin_configs": {"connection": {"selected_phone": "browser"}}}' \
+    > "$config/telescope_config.json"
 start browser
 stays browser 20
 address=$(ipconfig getifaddr en0 || ipconfig getifaddr en1)
@@ -180,7 +182,7 @@ background+=($!)
 # Nothing answers at the saved address. Only the announcement can lead the app to the phone
 cat > "$config/telescope_config.json" <<'EOF'
 {"version": 3, "selected_device": "lenslink:test", "devices": {},
- "plugin_configs": {"lenslink": {"phones": [
+ "plugin_configs": {"connection": {"selected_phone": "lenslink:test"}, "lenslink": {"phones": [
    {"id": "lenslink:test", "name": "Fake iPhone", "numbered": false, "address": "192.0.2.1", "announced": "Fake iPhone"}]}}}
 EOF
 start lenslink --autostart
