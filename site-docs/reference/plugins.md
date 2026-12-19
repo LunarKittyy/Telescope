@@ -81,7 +81,7 @@ Changed files
 : If a plugin's files change after you switched it on, Telescope won't run it until you switch it on again.
 
 A plugin that won't start
-: Telescope starts without it and shows a banner. Its tile shows what went wrong and **Copy diagnostics** includes it.
+: Telescope starts without it and shows a banner. Its tile shows what went wrong. It's in the diagnostics too, under **Updates & About** in settings.
 
 Vision pack files
 : **Install** also takes the vision download's `.zip` files (`Telescope-vision-…` or `Telescope-matting-…`). They aren't plugins and get installed in the background.
@@ -101,7 +101,7 @@ The new version runs from the next start, and the bar at the bottom counts it. E
 
 ## When a plugin crashes {#when-a-plugin-crashes}
 
-It's switched off until you next start Telescope and a banner names it. Whatever it added goes away and its tile reads **Stopped after an error**. **Copy diagnostics** has the details. Devices and connection, Advanced settings and Updates carry on. If the plugin was hiding part of the picture, such as Privacy blur or the wait screen, Telescope closes instead so nothing hidden shows.
+It's switched off until you next start Telescope and a banner names it. Whatever it added goes away and its tile reads **Stopped after an error**. The diagnostics under **Updates & About** in settings have the details. Devices and connection, Advanced settings and Updates carry on. If the plugin was hiding part of the picture, such as Privacy blur or the wait screen, Telescope closes instead so nothing hidden shows.
 
 ## When an added plugin won't switch on {#when-an-added-plugin-wont-switch-on}
 

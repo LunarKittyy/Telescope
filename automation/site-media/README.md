@@ -67,10 +67,32 @@ python clips/grading.py
 
 **The README banner.** `python banner.py WINDOW.png OUT_DIR PHONE.png` writes `banner.png` and `banner@2x.png` into `OUT_DIR`. `WINDOW.png` is a 1600x900 window picture at 2x from `telescope-rs scenes`, `PHONE.png` a 1080x2400 phone screenshot. The logo and tagline are cut from the current `docs/assets/banner.png`. Write to a different folder first and copy it over once you like it. No window or phone pictures are stored in the repo.
 
+## Pictures in the guides
+
+`doc_pictures.py` cuts the small screenshots for the guides out of full captures and writes them to `site/media/steps`. `doc_pictures_list.py` has a line for each one with its capture, the crop and the box that gets outlined, in pixels of the capture. It also makes the drawings, which are the sections of `scenes/docs/index.html`.
+
+```
+python doc_pictures.py CAPTURES                  # all of them
+python doc_pictures.py CAPTURES wifi-guest       # only this one
+```
+
+The captures aren't in the repo. `CAPTURES` is a folder with these in it:
+
+| Folder | What | How |
+|---|---|---|
+| `app`, `pairing` | Whole windows of the desktop app | `telescope-rs scenes OUT --scale 2` |
+| `card` | One card | `telescope-rs scenes OUT --card NAME --card-width 400 --config-lines STATES.jsonl --scale 2` |
+| `live` | Cards and banners that need a running stream | The desktop app in a hidden session with a stand-in phone, the way `rust/tools/stress/stress.py` starts it, at 2x |
+| `phone` | The phone app and Android's questions | `adb exec-out screencap -p` on a 1440 pixel wide phone or emulator |
+| `windows` | Windows' own windows, the installer and OBS | A 1920x1200 screen at 150 % |
+
+If a capture comes out different, measure the crop again and change its line. Use two crops of the same height next to each other. Look for names, addresses, serial numbers and notifications before you add a picture.
+
 ## What's in here
 
-- `scenes/`: the pages (`setup`, `lenses`, `pro`, `tiles`), the shared cat in `common/`, and `fonts/`.
+- `scenes/`: the pages (`setup`, `lenses`, `pro`, `tiles`), the guides' drawings in `docs/`, the shared cat in `common/`, and `fonts/`.
 - `clips/`: the scripts that use the app (`lib.py` has the shared bits) and `encode.sh`.
+- `doc_pictures.py`, `doc_pictures_list.py`: the pictures in the guides.
 - `render.py`, `shoot.py`: frames of a page, `window.READY`, `seek(t)` and `DURATION` being what a page has to offer.
 
 Generated pictures such as `scenes/pro/card/`, `scenes/lenses/img/` and the app windows in `scenes/setup/img/` aren't committed.

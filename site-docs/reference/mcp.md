@@ -62,7 +62,7 @@ When the AI changes a control you can see, that control gets an outline for a se
 |---|---|
 | status | Whether a phone streams, the sources, plugins on and AI apps connected |
 | describe, get | The settings the model can change, with range, default, meaning and value |
-| diagnostics | The same text as **Copy diagnostics**, personal details left out |
+| diagnostics | The same text as **Copy** next to **Diagnostics**, personal details left out |
 | measure | Looks at the picture for about a second and reports face colour and brightness, colour cast, darkness, brightness and noise. Needs a stream and Colour grading on |
 | stats | Frame rates, drops and reasons, bitrate and timings over the last minute |
 | watch | The same, collected over 5 to 120 seconds while you reproduce a problem |

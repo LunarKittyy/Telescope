@@ -73,4 +73,4 @@ Adjustments
 
 ## Reporting a problem {#report}
 
-**Open log**, **Copy diagnostics** and **Report a bug** are under Updates & About in Settings. Addresses, tokens and your home folder are stripped out.
+**Log**, **Diagnostics** and **Bug reports** are under Updates & About in Settings. Addresses, tokens and your home folder are stripped out.

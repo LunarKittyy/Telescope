@@ -70,4 +70,4 @@ Phone and computer send each other small "I'm here" packets to find new addresse
 
 ## What the diagnostics contain {#diagnostics}
 
-**Copy diagnostics** copies what a bug report needs, which is versions, your system, settings and recent log lines. Pairing tokens, addresses and your home folder are left out. It's only copied. Nothing is sent until you paste it somewhere.
+**Copy** next to **Diagnostics** copies what a bug report needs, which is versions, your system, settings and recent log lines. Pairing tokens, addresses and your home folder are left out. It's only copied. Nothing is sent until you paste it somewhere.
