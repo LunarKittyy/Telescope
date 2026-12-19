@@ -14,8 +14,11 @@ pub fn library_path() -> PathBuf {
 
 /// library_path for a program in folder.
 fn library_in(folder: Option<&Path>) -> PathBuf {
-    let beside = folder.map(|f| f.join("ui-kit")).filter(|kit| kit.join("ui-kit.slint").is_file());
-    beside.unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("ui"))
+    let shipped = |kit: &PathBuf| kit.join("ui-kit.slint").is_file();
+    let beside = folder.map(|f| f.join("ui-kit")).filter(shipped);
+    // A macOS .app keeps what isn't code in Contents/Resources, next to the program's Contents/MacOS
+    let in_bundle = || folder.filter(|f| cfg!(target_os = "macos") && f.ends_with("Contents/MacOS")).map(|f| f.with_file_name("Resources").join("ui-kit")).filter(shipped);
+    beside.or_else(in_bundle).unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("ui"))
 }
 
 /// The kit's .slint files, for a build script's rerun-if-changed and for the plugin host's interpreter.
@@ -45,5 +48,15 @@ mod tests {
         assert_eq!(library_in(Some(&folder)), folder.join("ui-kit"));
         std::fs::remove_dir_all(&folder).unwrap();
         assert_eq!(library_in(None), source);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_app_bundle_finds_the_kit_in_its_resources() {
+        let contents = std::env::temp_dir().join(format!("telescope-kit-app-{}", std::process::id())).join("Telescope.app/Contents");
+        std::fs::create_dir_all(contents.join("Resources/ui-kit")).unwrap();
+        std::fs::write(contents.join("Resources/ui-kit/ui-kit.slint"), "").unwrap();
+        assert_eq!(library_in(Some(&contents.join("MacOS"))), contents.join("Resources").join("ui-kit"));
+        std::fs::remove_dir_all(contents.parent().unwrap().parent().unwrap()).unwrap();
     }
 }
