@@ -24,6 +24,10 @@ checked = "8ca8eafdf"
 
 Someone on your network can still see that a stream is running and roughly how much data it moves.
 
+## Data I can see {#data-i-see}
+
+- The number of downloads
+
 ## Permissions on the phone {#permissions}
 
 | Permission | What it's for |
