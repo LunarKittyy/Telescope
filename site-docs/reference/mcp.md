@@ -15,7 +15,7 @@ covers = ["docs/features/mcp.md", "rust/crates/system/src/mcp.rs"]
 checked = "8ca8eafdf"
 +++
 
-It's off until you switch it on, and it opens no network port. The AI app starts a small `telescope mcp` command that talks to the Telescope running on your computer. Telescope sends no data to a model. The model only sees what your AI app asks for and shows you.
+It's off until you switch it on and it opens no network port. Telescope sends no data to a model. The model only gets what your AI app asks for and shows you. Camera pictures are never sent.
 
 ## Switch it on {#on}
 
@@ -27,7 +27,7 @@ Telescope notifies you when the first AI app connects. Switching the plugin off 
 
 ## Add it to an AI app {#adding}
 
-In Claude Desktop open Settings, **Developer**, **Edit Config**, and add:
+In Claude Desktop open Settings, **Developer**, **Edit Config** and add:
 
 ```json
 {
@@ -37,20 +37,22 @@ In Claude Desktop open Settings, **Developer**, **Edit Config**, and add:
 }
 ```
 
-Use the program's full path if `telescope` isn't on your PATH. The **MCP** tab has the entry with a copy button. Other AI apps that run MCP servers from a command take the same command and argument. If Telescope isn't running yet, the command still starts, tells the model why the tools don't work and connects once Telescope is up.
+The **MCP** tab in Telescope has this entry with a copy button. If your computer can't find `telescope`, use the program's full path.
+
+Other AI apps that run MCP servers from a command take the same command and argument. You can start the AI app before Telescope. It connects once Telescope is open.
 
 ## In Telescope {#button}
 
-The **MCP** button in the top bar has a dot showing whether an AI app is connected, which lights up when it looks or changes something. Its left side opens the **MCP** tab. Its right side undoes what the AI changed, for every AI app.
+The **MCP** button in the top bar has a dot that shows whether an AI app is connected. It lights up when the app looks at something or changes something. Click the left side to open the **MCP** tab. Click the right side to undo what the AI changed, for every AI app.
 
 The **MCP** tab shows:
 
 - the AI apps connected now
-- **Access:** **Read and change** (default) or **Read only**, which turns away **set**, **revert** and **run_action** (Auto colour grading too). Reading still works, and the undo button still works
+- **Access**, either **Read and change** (default) or **Read only**. With **Read only** the AI can't use **set**, **revert** and **run_action**. The undo button still works
 - the settings entry to copy
-- the last 30 things the AI did, with refused ones marked (gone when Telescope quits)
+- the last 30 things the AI did, with refused ones marked. The list is empty again after a restart
 
-A control the AI changes gets an outline for a second and a half, and so do a few settings it reads by name. Folded sections and other tabs aren't opened.
+When the AI changes a control you can see, that control gets an outline for a second and a half. Folded sections and other tabs aren't opened.
 
 ## What it can do {#tools}
 
@@ -66,15 +68,23 @@ A control the AI changes gets an outline for a second and a half, and so do a fe
 | revert | Undoes what **set** and **run_action** changed, newest first |
 | actions, run_action | The actions keyboard shortcuts run |
 
-`stats` and `watch` need a stream. They work with the Stats panel off. At `level: nerd` they add stage times, balancing moves, CPU and memory, and make effects run while collecting even if no app reads the camera. Camera pictures are never sent to the model.
+**stats** and **watch** need a stream. They work with the Stats panel off. At `level: nerd` they add stage times, processor use and memory. Effects then run while they collect, even if no app is using the camera.
 
 ## Undo and limits {#limits}
 
-Each AI app only undoes its own changes, and leaves alone what you or another app changed afterwards. The last 200 steps survive a restart, after which only the undo button reaches them. An undo for a camera that isn't shown, or a plugin that's off, is kept and done later.
+Each AI app only undoes its own changes. What you or another app changed afterwards isn't touched. Telescope saves the last 200 steps. After a restart only the undo button can undo them.
+
+An undo for a camera that isn't shown or a plugin that's off is done later, when you undo with that camera or plugin there.
 
 Actions that change something unsaved, like a mute or Blur now, can't be undone. **revert** lists them in its answer.
 
-Starting or stopping the stream, switching the phone's camera off and picking another phone are left to you. Settings that guard your privacy or reach outside Telescope (Privacy blur's switch, when the stream starts, the update channel) aren't offered. Use `telescope --action` for those.
+An AI app can't:
+
+- start or stop the stream
+- switch the phone's camera off or pick another phone
+- change settings that guard your privacy or reach outside Telescope, like Privacy blur's switch, when the stream starts and the update channel
+
+Use `telescope --action` for those.
 
 {% <fold title="How many calls at once"> %}
 An AI app can have 4 calls running (12 across all), with up to 8 apps connected. A message over 1 MiB is refused, and an answer that long becomes an error asking for less.

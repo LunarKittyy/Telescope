@@ -19,7 +19,9 @@ checked = "8ca8eafdf"
 ## Starting and hiding {#system}
 
 Automatic streaming
-: Off by default, under **Streaming** in Settings. Starts when the phone is ready or when an app opens the camera, and stops once no app has used it for **Wait before stopping** (15 seconds by default). With the phone's mic on, it only turns the camera off. After you press **Stop** it waits for the phone or app to go away and return.
+: Off by default, under **Streaming** in Settings. It starts when the phone is ready or when an app opens the camera. It stops once no app has used the camera for **Wait before stopping** (15 seconds by default). With the phone's mic on, it only turns the camera off.
+
+  After you press **Stop** it waits until the phone or app goes away and returns.
 
 Open Telescope when I sign in
 : Under **General**. Starts quietly in the tray.
@@ -40,15 +42,9 @@ Preview
 
 Every card has a Reset button in its header, as do the Settings sections. It lights up once something differs from the default. Things you made or paired, like notes and layouts, are left alone.
 
-**Reset all settings** under **General** resets everything and restarts Telescope, including the plugin switches. Paired phones, presets, notes, saved layouts, files you picked and plugins you installed stay, and a copy of the old settings file is saved next to it.
+**Reset all settings** under **General** resets everything, the plugin switches too, and restarts Telescope. You don't lose paired phones, presets, notes, saved layouts, files you picked or plugins you installed. A copy of the old settings file is saved next to the new one.
 
 ## Cards and look {#look}
-
-{% <fold title="Folding and reordering cards"> %}
-Click a card's title to fold it, and again to open. Section titles inside a card work too. Folds are remembered and are the same for every phone. Shortcuts still work on folded controls. Tab reaches the titles, Space or Enter folds them.
-
-Right-click a card's header and pick **Reorder cards**, or open **Layout** under **General**. Drag cards up, down or into the other side. With a row focused, Alt+Up and Alt+Down move it and Alt+Left and Alt+Right change sides. **Reset order** restores the default. The new order applies after a restart, with **Revert** and **Restart now** at the bottom.
-{% </fold> %}
 
 The **Look** section of **General** has:
 
@@ -67,9 +63,17 @@ Motion
 Tooltips
 : **Tooltip delay** from instant to 1.5 seconds. **Show the next tooltip sooner** cuts the wait for the one after.
 
+{% <fold title="Folding and reordering cards"> %}
+Click a card's title to fold it and again to open it. Section titles inside a card work too. Folds are the same for every phone and shortcuts still work on folded controls. With the keyboard, Tab reaches the titles and Space or Enter folds them.
+
+Right-click a card's header and pick **Reorder cards**, or open **Layout** under **General**. Drag cards up, down or to the other side. On a focused row Alt+Up and Alt+Down move it and Alt+Left and Alt+Right change sides. **Reset order** restores the default. Click **Restart now** to use the new order or **Revert** to drop it.
+{% </fold> %}
+
 ## Keyboard shortcuts {#keyboard-shortcuts}
 
-The **Keyboard shortcuts** tab in Settings binds a key to almost any control. Right-clicking a control adds one for it. Each shortcut has its own settings: one key can raise exposure by 1 while another lowers it by 0.3, and a switch can toggle or work only while held (**Mute** as push to talk).
+The **Keyboard shortcuts** tab in Settings binds a key to almost any control. You can also right-click a control to add one for it.
+
+Each shortcut has its own settings. One key can raise exposure by 1 while another lowers it by 0.3. A switch can toggle or work only while the key is held, like **Mute** as push to talk.
 
 **Notify when one runs** shows a quick confirmation while Telescope is in the background. It's off by default.
 

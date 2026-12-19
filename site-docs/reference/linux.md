@@ -20,7 +20,7 @@ checked = "8ca8eafdf"
 
 `Telescope-x86_64.AppImage` is one file with the whole app. It needs Ubuntu 22.04, Debian 12, Fedora 36 or newer, and `libfuse2` doesn't need to be installed. Make it executable with `chmod +x`, or in your file manager's Properties.
 
-Put it somewhere you can write to, like `~/Applications`. Updating replaces the file there, removing the old one only once the new one has started. In a folder you can't write to, **Update** opens the download page.
+Put it in a folder you can write to, like `~/Applications`. Updating replaces the file there and removes the old one once the new one has started. In a folder you can't write to, **Update** opens the download page.
 
 The first start adds Telescope to your app menu. Starting the file from a new place points the entry there.
 
@@ -35,7 +35,9 @@ Telescope loads and unloads `v4l2loopback` but doesn't install it.
 | Nobara | `v4l2loopback` |
 | Fedora | `v4l2loopback` from [RPM Fusion](https://rpmfusion.org/) |
 
-Telescope loads the module when you start streaming. A dialog asks for your password, with **Also switch it on at every startup** ticked. Without a graphical password prompt (no pkexec or polkit agent) it shows the command to run, with a **Copy** button. Secure Boot can block it, see [Secure Boot](@/troubleshooting/virtual-camera-wont-load.md#secure-boot).
+Telescope loads the module when you start streaming. A dialog asks for your password, with **Also switch it on at every startup** ticked. If your desktop has no password dialog (pkexec or a polkit agent), Telescope shows the command to run with a **Copy** button.
+
+Secure Boot can block the module. See [Secure Boot](@/troubleshooting/virtual-camera-wont-load.md#secure-boot).
 
 **Virtual camera & phone** in Settings loads and unloads it too. By hand:
 
@@ -48,7 +50,9 @@ Old setups still call the camera **Phone Camera** until you click **Unload**, th
 
 ## Load it when the computer starts {#boot}
 
-**Load when the computer starts** under **Virtual camera & phone** writes `99-telescope-v4l2loopback.conf` to `/etc/modprobe.d/` and `/etc/modules-load.d/`. Unticking it removes them. It won't write them if another config already sets `v4l2loopback` options. Extra cameras added while it's on are included.
+**Load when the computer starts** under **Virtual camera & phone** writes `99-telescope-v4l2loopback.conf` to `/etc/modprobe.d/` and `/etc/modules-load.d/`. Unticking it removes them. Extra cameras you add while it's on are included.
+
+Telescope won't write them if another config already sets `v4l2loopback` options.
 
 {% <fold title="By hand on Fedora, Nobara and other dracut distros"> %}
 ```sh
@@ -73,10 +77,14 @@ sudo pacman -S android-tools     # Arch
 
 ## The USB link without adb {#usb-link}
 
-{% <upcoming version="5.4.0"> %}
-With a phone on the cable, Telescope can talk to it over USB itself instead of through `adb`, with a lower and steadier delay. It needs a one-time udev rule, so only the person logged in at the computer can open the phone. Over SSH with nobody at the desk, adb is used.
+Some setups can stream over the cable with a lower and steadier delay than through `adb`:
 
-Click **Set up** on the **USB link** row under **Virtual camera & phone**, or let the password prompt that loads the camera write it too. **Remove** takes it away. A plugged-in phone still has access until unplugged. **Remove all** removes the camera and the rule together. The rule and the camera don't depend on each other.
+{% <upcoming version="5.4.0"> %}
+Telescope can talk to a plugged-in phone over USB itself. It needs a one-time udev rule that gives the phone only to the person logged in at the computer. Over SSH with nobody at the desk, Telescope uses adb.
+
+Click **Set up** on the **USB link** row under **Virtual camera & phone**. The password prompt that loads the camera can write it too.
+
+**Remove** deletes the rule. A phone that's plugged in still has access until you unplug it. **Remove all** removes the camera and the rule together. Neither one needs the other.
 
 The rule is one line in `/etc/udev/rules.d/70-telescope-aoa.rules`:
 
@@ -84,7 +92,7 @@ The rule is one line in `/etc/udev/rules.d/70-telescope-aoa.rules`:
 SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d0[0145]", TAG+="uaccess"
 ```
 
-The first time, the phone asks to open Telescope for the USB link. Tick **Always open**. It shows a quiet notification while the link is up, and quitting Telescope returns the phone to normal USB.
+The first time, the phone asks to open Telescope for the USB link. Tick **Always open**. The phone shows a quiet notification while the link is up and returns to normal USB when you quit Telescope.
 {% </upcoming> %}
 
 ## OBS as a Flatpak {#flatpak}
