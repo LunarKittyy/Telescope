@@ -26,8 +26,11 @@ I used CRF 21 to 26 and WebP quality 50 to 70, depending on how much the picture
 ```
 ../../rust/target/debug/telescope-rs scenes work/setup-win --setup-clip --scale 2
 cp work/setup-win/2x/*.png scenes/setup/img/
-python render.py scenes/setup/index.html work/setup --prefix c
+python render.py scenes/setup/index.html work/setup --prefix c --fps 60
+clips/encode.sh setup 23 60 235 60 1080
 ```
+
+It's the one clip at 1080p and 60 fps. The places of the dialog, the buttons and the pointer are numbers in `scenes/setup`. Check them on a few `--stills` when the app's layout has changed.
 
 The phone's own screens are the three small pictures in `scenes/setup/img` (`p-home`, `p-paired`, `p-scan-clock`). They're crops of the Android app on an emulator. Redo them if the phone app's home screen changes.
 
@@ -65,7 +68,15 @@ python clips/grading.py
 
 **fun and one-picture.** Not scripted yet. They need the Fun looks and the several-cameras layouts, and `telescope-rs effect` only does chroma key, desk and colour grading. `scenes/tiles/shot_fun.html` and `shot_camA.html` are the pictures underneath them.
 
-**The README banner.** `python banner.py WINDOW.png OUT_DIR PHONE.png` writes `banner.png` and `banner@2x.png` into `OUT_DIR`. `WINDOW.png` is a 1600x900 window picture at 2x from `telescope-rs scenes`, `PHONE.png` a 1080x2400 phone screenshot. The logo and tagline are cut from the current `docs/assets/banner.png`. Write to a different folder first and copy it over once you like it. No window or phone pictures are stored in the repo.
+**The README banner and the social preview.** Both come from `scenes/banner/index.html`:
+
+```
+python banner.py work/banner
+```
+
+It writes `banner.png` for the README (2560x1280 with round, see-through corners) and `social-preview.png` (1280x640). Copy the first one to `docs/assets/banner.png` and the second to `site/media/social-preview.png`, which link previews of the website use. Upload the second one under Social preview in the repo's settings on GitHub too (it has to be under 1 MB).
+
+To change the picture in the app, replace `site/media/pictures/lens-24.webp`, or pass a 16:9 file with `--picture photo.jpg` to try it first. The window around it is `site/media/hero/app.webp`.
 
 ## Pictures in the guides
 
@@ -90,7 +101,7 @@ If a capture comes out different, measure the crop again and change its line. Us
 
 ## What's in here
 
-- `scenes/`: the pages (`setup`, `lenses`, `pro`, `tiles`), the guides' drawings in `docs/`, the shared cat in `common/`, and `fonts/`.
+- `scenes/`: the pages (`setup`, `lenses`, `pro`, `tiles`, `banner`), the guides' drawings in `docs/`, the shared cat in `common/`, and `fonts/`.
 - `clips/`: the scripts that use the app (`lib.py` has the shared bits) and `encode.sh`.
 - `doc_pictures.py`, `doc_pictures_list.py`: the pictures in the guides.
 - `render.py`, `shoot.py`: frames of a page, `window.READY`, `seek(t)` and `DURATION` being what a page has to offer.
