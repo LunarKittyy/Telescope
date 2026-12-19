@@ -27,9 +27,9 @@ checked = "8ca8eafdf"
 
 {{ <download os="windows" /> }}
 
-Run it. If you see **Windows protected your PC**, that's because the installer isn't signed yet. Click **More info**, then **Run anyway**. The installer offers to install for you alone (no admin) or for everyone on the PC.
+Run it. Windows can show **Windows protected your PC** because the installer isn't signed yet. Click **More info**, then **Run anyway**. The installer offers to install for you alone (no admin) or for everyone on the PC.
 
-Windows may ask whether Telescope may use the network. Click **Allow** for **private** networks.
+The first time Telescope opens, Windows can ask whether it may use the network. Click **Allow** for **private** networks.
 
 {% <trouble> %}
 The browser or Windows won't let the file through
@@ -59,8 +59,10 @@ Point the phone's camera at the code under **Phone app** to download it.
 
 The app isn't from the Play Store. Android checks with you before installing it. Allow installs from your browser when it asks. If Play Protect warns you, tap **More details**, then **Install anyway**.
 
+If you can't install the app on this phone at all:
+
 {% <upcoming version="5.4.0"> %}
-A phone with Android 12 or newer can stream without the Telescope app. USB debugging has to be on. You get the picture and mic without the camera controls.
+A phone with Android 12 or newer can stream over the cable without the Telescope app. USB debugging has to be on. You get the picture and the mic without the phone's camera controls.
 {% </upcoming> %}
 
 {% <trouble> %}
@@ -79,13 +81,15 @@ On the computer click **Add device**. A second code shows up. Open Telescope on 
 
 Both have to be on the same Wi-Fi. Leave the window on the computer open until the phone is done.
 
+If you don't see **Add device**:
+
 {% <upcoming version="5.4.0"> %}
 The button is **Add a source**, then **Phone with Telescope**. A **Firewall** line appears under the code if your computer's firewall is in the way. Click **Allow** there.
 {% </upcoming> %}
 
 {% <trouble> %}
 "Couldn't reach your computer."
-: Often the Wi-Fi is set to **Public**, and Windows blocks the phone there. [Pairing fails](@/troubleshooting/pairing-fails.md) has the fix.
+: Windows blocks the phone when the Wi-Fi is set to **Public**. [Pairing fails](@/troubleshooting/pairing-fails.md) shows how to change that.
 
 I want to use a cable
 : Plug the phone in and click its **Pair** button in the same window. Telescope offers to download Google's `adb`. Turn USB debugging on in the phone. See [USB](@/reference/connection.md#usb).
@@ -102,9 +106,13 @@ Click **Start streaming** at the top right. Your phone's picture appears in the 
 
 ## Pick Telescope in your app {#pick .step}
 
-Choose **Telescope** as the camera in Discord, Zoom, OBS or wherever. Windows 11 shows it as **Telescope (Windows Virtual Camera)**. An app that was already open needs quitting fully first. Discord stays in the tray when you close it. Right-click its icon there and pick **Quit**.
+Open Discord, Zoom, OBS or whichever app you want to use and choose **Telescope** as the camera. Windows 11 shows it as **Telescope (Windows Virtual Camera)**.
+
+Quit the app fully and open it again if it was already open. Discord hides in the tray when you close it. Right-click its icon there and pick **Quit Discord**.
 
 {{ <shot src="steps/pick.webp" alt="A video call with its camera menu open and Telescope picked in it" /> }}
+
+To see whether it worked, look at your picture in the app. The checklist can show it too:
 
 {% <upcoming version="5.4.0"> %}
 The checklist has a last step, **Pick Telescope in your app**, which ticks off when an app opens the camera.

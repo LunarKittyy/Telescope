@@ -28,7 +28,7 @@ checked = "8ca8eafdf"
 
 ## Discord {#discord}
 
-Open **User Settings**, then **Voice & Video**. Pick Telescope under **Camera**, and the microphone under **Input Device**. During a call the arrow next to the camera button lists cameras too.
+Open **User Settings**, then **Voice & Video**. Pick Telescope under **Camera** and the microphone under **Input Device**. During a call the arrow next to the camera button lists cameras too.
 
 ## Zoom {#zoom}
 
@@ -44,9 +44,9 @@ Add a **Video Capture Device** source and pick Telescope as the device. [Telesco
 
 ## Calls in a browser {#browser}
 
-Meet, Teams on the web and others ask which camera to use, usually in the call's settings (the gear or three dots). Choose Telescope, and allow the camera and microphone for the site.
+Meet, Teams on the web and others ask which camera to use, usually in the call's settings (the gear or three dots). Choose Telescope and allow the camera and microphone for the site.
 
-On Linux, Chrome and Chromium don't list Telescope. Use Firefox, or the desktop version of the app.
+On Linux, Chrome and Chromium don't list Telescope. Use Firefox or the desktop version of the app.
 
 ## Not in the list {#missing}
 

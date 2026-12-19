@@ -8,7 +8,7 @@ nav = "Use a phone from far away"
 group = "Day to day"
 hint = "Over Tailscale, without opening ports"
 h1 = "Use a phone from far away"
-lede = "A phone at a friend's place, or at the cottage, can be your camera. Tailscale joins your devices into one private network. Telescope uses it without any setting."
+lede = "A phone at a friend's place or at the cottage can be your camera. Tailscale joins your devices into one private network and Telescope finds the phone there. There's nothing to set up in Telescope."
 next = ["guides/keep-the-phone-streaming.md", "reference/connection.md", "guides/several-cameras.md", "guides/things-to-try.md"]
 covers = ["docs/features/connection.md", "docs/unusual-setups.md"]
 checked = "8ca8eafdf"
@@ -29,15 +29,17 @@ Install Tailscale on the computer and the phone and sign in. Each gets an addres
 
 Open Telescope on both. On the computer click **Add device**. On the phone tap **Pair a computer** and scan the code.
 
+If you don't see **Add device**:
+
 {% <upcoming version="5.4.0"> %}
 Click **Add a source**, then **Phone with Telescope**.
 {% </upcoming> %}
 
-The code holds all your computer's addresses. That's how the phone reaches it from wherever you pair.
+The code has all your computer's addresses in it, the Tailscale one too. The phone doesn't have to be at home to pair.
 
 {% <trouble> %}
 It can't connect
-: If you use Tailscale access rules, the phone needs to reach the computer on port 7479 while pairing. The computer needs to reach the phone on 7480 and 8080. Both need UDP 7483. The default rules allow this. See [ports](@/reference/connection.md#ports).
+: Check that Tailscale is connected on both. Its default rules let Telescope through. With your own access rules, allow 7479 to the computer, 7480 and 8080 to the phone and UDP 7483 both ways. See [ports](@/reference/connection.md#ports).
 {% </trouble> %}
 
 ## Start streaming {#start .step}
@@ -52,10 +54,15 @@ Tailscale links devices directly when it can and through a relay when it can't. 
 tailscale ping <name of the other device>
 ```
 
-`via <address>:<port>` is direct, `via DERP(<region>)` is relayed. The first few answers can be relayed while a direct path is being found. Look at several. If it stays relayed, a strict router on one side is usually why. Tailscale's page on [connection types](https://tailscale.com/docs/reference/connection-types) helps.
+The answer shows which one you have:
+
+- `via <address>:<port>` is direct.
+- `via DERP(<region>)` goes through a relay.
+
+Look at several answers. The first few can be relayed while Tailscale is looking for a direct path. A strict router on one side is usually the reason if all of them are. Tailscale's page on [connection types](https://tailscale.com/docs/reference/connection-types) helps with that.
 
 ## Things to do with it {#ideas}
 
-- **A friend as a guest.** Their phone shows up as a direct camera in your OBS, sharper than a screen-captured call. Share one machine with them to leave your other devices private. The pairing code works like a password. Show it only to the person who should scan it.
+- **A friend as a guest.** Their phone becomes a camera in your OBS and looks sharper than a captured video call. Share your computer with them in Tailscale and have them share the phone with you. None of your other devices are shared that way. The pairing code works like a password. Only show it to the person who should scan it.
 - **A phone at the cottage.** Plug it into power and turn on **Wait for my computer**, then start the camera from your desk.
 - **Showing someone something.** Pair your phone with their Telescope and use your camera.
