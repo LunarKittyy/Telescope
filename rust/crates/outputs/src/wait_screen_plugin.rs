@@ -1,6 +1,5 @@
-//! The Wait screen plugin: what the virtual camera shows while nothing streams, and whether an app is
-//! reading it. The picture itself is drawn and held on the camera by wait_screen.rs; this decides when, at what size and which
-//! picture, and holds the settings and the card.
+//! The Wait screen plugin: what the virtual camera shows while nothing streams. The picture itself is drawn and held on
+//! the camera by wait_screen.rs; this decides when, at what size and which picture, and holds the settings and the card.
 //!
 //! Holds the camera from app start to quit except while a stream has it (a stream with the camera off doesn't). The size follows
 //! the stream (the Setup canvas, or the size the last stream opened at) so a call that's already watching keeps working when the
@@ -277,8 +276,7 @@ pub struct WaitScreenPlugin {
     idle: Vec<u32>,
     /// Nothing streams to the main camera while others stream to extra ones.
     main_idle: bool,
-    watch: Option<Box<dyn Held>>,
-    /// An app reads the camera, as the watch last said.
+    /// An app reads the camera, as the window's watch last said.
     watched: bool,
     image_path: Option<String>,
     mirror: bool,
@@ -312,7 +310,6 @@ impl WaitScreenPlugin {
             extra_watches: BTreeMap::new(),
             idle: Vec::new(),
             main_idle: false,
-            watch: None,
             watched: false,
             image_path: None,
             mirror: false,
@@ -431,12 +428,11 @@ impl WaitScreenPlugin {
         }
     }
 
-    fn on_watched(&mut self, host: &mut dyn Host, watched: bool) {
+    fn on_watched(&mut self, watched: bool) {
         self.watched = watched;
         if let Some(screen) = &self.screen {
             screen.set_watched(watched);
         }
-        host.emit(Event::CameraWatched { watched });
     }
 
     // ── In place of the stream's picture ──────────────────────────────
@@ -619,11 +615,7 @@ impl Plugin for WaitScreenPlugin {
     fn setup(&mut self, host: &mut dyn Host) {
         self.screen = self.outputs.wait_screen(0);
         if let Some(poster) = host.poster() {
-            self.covers.tell_when_made(poster.clone());
-            self.watch = self.outputs.watch(Box::new(move |watched| poster.post("watched", json!(watched))));
-            if let Some(watch) = &self.watch {
-                watch.start();
-            }
+            self.covers.tell_when_made(poster);
         }
     }
 
@@ -646,9 +638,6 @@ impl Plugin for WaitScreenPlugin {
         for watch in self.extra_watches.values() {
             watch.stop();
         }
-        if let Some(watch) = &self.watch {
-            watch.stop();
-        }
     }
 
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
@@ -661,7 +650,7 @@ impl Plugin for WaitScreenPlugin {
                 }
             }
             Event::CoverRequested { owner, on, note } => self.on_cover_requested(host, owner, *on, note.as_deref()),
-            Event::Posted { owner, token, data } if owner == NAME && token == "watched" => self.on_watched(host, data.as_bool().unwrap_or(false)),
+            Event::CameraWatched { watched } => self.on_watched(*watched),
             Event::Posted { owner, token, data } if owner == NAME && token.starts_with(WATCHED_SLOT) => {
                 if let Ok(slot) = token[WATCHED_SLOT.len()..].parse() {
                     self.on_extra_watched(slot, data.as_bool().unwrap_or(false));

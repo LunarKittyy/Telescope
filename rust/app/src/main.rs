@@ -212,7 +212,6 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
     let connection = link.clone();
     let mic_link: Arc<dyn telescope_core::link::Link> = link.clone();
     let outputs = machine.outputs.clone();
-    let sign_outputs = outputs.clone();
     let setup_media = media.clone();
     let languages = telescope_setup::setup::Language::found(&[]);
     Arc::new(Services {
@@ -276,7 +275,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                 Box::new(telescope_effects::phototrap::PhototrapPlugin::new()),
                 Box::new(telescope_effects::stargazer::StargazerPlugin::new()),
                 Box::new(telescope_effects::qr_reader::QrReaderPlugin::new()),
-                Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(machine.web.clone(), Some(sign_outputs.clone()))),
+                Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(machine.web.clone())),
                 Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
                 Box::new(telescope_setup::stats::StatsPlugin::new()),
                 Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(setup_media.clone())),

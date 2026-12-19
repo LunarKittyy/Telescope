@@ -62,10 +62,7 @@ type OnChange = Box<dyn Fn(bool) + Send + Sync>;
 #[derive(Default)]
 struct FakeOutputs {
     log: Arc<Mutex<Log>>,
-    watch: FakeWatch,
-    /// What the watch thread would call when an app opens or closes the camera.
-    on_change: Mutex<Option<OnChange>>,
-    /// The same for each extra camera's watch.
+    /// What each extra camera's watch thread would call when an app opens or closes it.
     slot_changes: Mutex<std::collections::BTreeMap<u32, OnChange>>,
 }
 
@@ -82,14 +79,8 @@ impl Outputs for FakeOutputs {
     fn wait_screen(&self, slot: u32) -> Option<Box<dyn WaitScreen>> {
         Some(Box::new(FakeScreen { slot, log: self.log.clone() }))
     }
-    fn watch(&self, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn Held>> {
-        *self.on_change.lock().unwrap() = Some(on_change);
-        Some(Box::new(FakeWatch { started: self.watch.started.clone(), stopped: self.watch.stopped.clone() }))
-    }
     fn watch_slot(&self, slot: u32, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn Held>> {
-        if slot == 0 {
-            return self.watch(on_change);
-        }
+        assert_ne!(slot, 0, "the main camera's watch is the window's");
         self.slot_changes.lock().unwrap().insert(slot, on_change);
         Some(Box::new(FakeWatch::default()))
     }
@@ -157,12 +148,9 @@ impl Rig {
             .find_map(|p| p.get(prop).cloned()).unwrap_or(Value::Null)
     }
 
-    /// An app opens or lets go of the camera, as the watch's thread says it and the host brings it to the plugin.
+    /// An app opens or lets go of the camera, as the window's watch says it.
     fn app_reads(&mut self, reads: bool) {
-        (self.outputs.on_change.lock().unwrap().as_ref().expect("a watch"))(reads);
-        for (token, data) in self.host.take_posted() {
-            self.event(Event::Posted { owner: NAME.into(), token, data });
-        }
+        self.event(Event::CameraWatched { watched: reads });
     }
 }
 
@@ -185,10 +173,9 @@ fn png(path: &Path, color: [u8; 3], size: (u32, u32)) {
 }
 
 #[test]
-fn shows_the_default_screen_at_start_and_watches() {
+fn shows_the_default_screen_at_start() {
     let r = Rig::new();
     assert_eq!(r.shown(0), [((1920, 1080), None, false)]);
-    assert!(r.outputs.watch.started.load(Ordering::SeqCst));
 }
 
 #[test]
@@ -289,11 +276,10 @@ fn a_camera_off_stream_on_an_extra_camera_gets_its_wait_screen() {
 }
 
 #[test]
-fn a_reader_is_passed_to_the_screen_and_the_bus() {
+fn a_reader_is_passed_to_the_screen() {
     let mut r = Rig::new();
     r.app_reads(true);
     assert_eq!(r.outputs.log.lock().unwrap().watched, [(0, true)]);
-    assert!(r.host.events.contains(&Event::CameraWatched { watched: true }));
     assert!(r.plugin.diagnostics().contains(&("An app is reading the camera".into(), "yes".into())));
     r.app_reads(false);
     assert_eq!(r.outputs.log.lock().unwrap().watched, [(0, true), (0, false)]);
@@ -483,7 +469,6 @@ fn shutdown_lets_go_for_good() {
     let mut r = Rig::new();
     r.plugin.shutdown(&mut r.host);
     assert_eq!(r.stops(0), 1);
-    assert!(r.outputs.watch.stopped.load(Ordering::SeqCst));
     r.plugin.on_stream_stop(&mut r.host);
     assert_eq!(r.shown(0).len(), 1);
 }
@@ -890,7 +875,6 @@ fn an_extra_cameras_screen_hears_whether_an_app_reads_its_own_camera() {
     assert_eq!(r.watched(1), [true, false]);
     assert_eq!(r.watched(2), [true]);
     assert!(r.watched(0).is_empty(), "the main camera's screen is not told for them");
-    assert!(!r.host.events.iter().any(|e| matches!(e, Event::CameraWatched { .. })), "the main camera's reader state is only the main camera's");
     // The main camera's reader doesn't move an extra camera's screen
     r.app_reads(true);
     assert_eq!(r.watched(0), [true]);

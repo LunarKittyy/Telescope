@@ -184,7 +184,7 @@ Background and Auto framing cost the most. A 720p stream without them added abou
 - Use the Light format and turn on **Hardware acceleration** if your graphics card supports it
 - On battery, unplug the phone because over USB it runs off the laptop's power. On the test laptop it drew about 2.4 W even while not streaming. Use Wi-Fi, or charge the phone from the wall
 
-Minimising the window or putting it in the tray only saves power when no app is reading the virtual camera. Then Telescope pauses the effects and vision after about 8 seconds, provided the Wait screen plugin is on and it can tell that no app reads the camera (on Linux with v4l2loopback 0.13 or newer and on Windows 11 with Telescope's own camera but not on Windows 10 with UnityCapture). An app that opens the camera resumes them on the next frame.
+Minimising the window or putting it in the tray only saves power when no app is reading the virtual camera. Then Telescope pauses the effects and vision after about 8 seconds, provided it can tell that no app reads the camera (on Linux with v4l2loopback 0.13 or newer and on Windows 11 with Telescope's own camera but not on Windows 10 with UnityCapture). An app that opens the camera resumes them on the next frame.
 
 **Telescope uses a lot of RAM**
 Most of it isn't Telescope's own. Measured on a Linux laptop, streaming 1080p at 30 fps:

@@ -583,6 +583,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
     }));
     window.wire(&files, &cards, &headers);
     window.first_props();
+    window.state.borrow_mut().watch_main_camera();
     window.process();
     Ok(window)
 }
@@ -2183,6 +2184,7 @@ impl Window {
             self.state.borrow_mut().save_now();
         }
         self.state.borrow_mut().shut_down_plugins();
+        self.state.borrow_mut().release_main_camera();
         let vision = self.state.borrow().vision.clone();
         if let Some(vision) = vision {
             vision.shutdown();

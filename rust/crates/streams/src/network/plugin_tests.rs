@@ -23,7 +23,7 @@ fn each_protocol_is_added_kept_over_a_restart_and_removed() {
     assert!(offered(&host).sources.is_empty());
 
     p.on_event(&mut host, &entered("rtsp", " rtsp://admin:hunter2@192.168.1.20:8554/live "));
-    assert!(matches!(host.events.last(), Some(Event::SourceAdded { source_id }) if source_id == "network:1"));
+    assert!(matches!(host.events.last(), Some(Event::SourceAdded { source_id }) if *source_id == p.saved[0].id && source_id.starts_with("network:")));
     p.on_event(&mut host, &entered("srt", "9000"));
     p.on_event(&mut host, &entered("rtmp", "1935"));
     p.on_event(&mut host, &entered("srt", "9001"));
@@ -34,16 +34,17 @@ fn each_protocol_is_added_kept_over_a_restart_and_removed() {
 
     // The same stream again picks the one there
     p.on_event(&mut host, &entered("srt", "9000"));
-    assert!(matches!(host.events.last(), Some(Event::SourceAdded { source_id }) if source_id == "network:2"));
+    let srt = p.saved[1].id.clone();
+    assert!(matches!(host.events.last(), Some(Event::SourceAdded { source_id }) if *source_id == srt));
     assert_eq!(p.saved.len(), 4);
 
     let mut again = plugin(None);
     again.set_config(&p.get_config()).unwrap();
     assert_eq!(again.saved, p.saved);
 
-    p.on_event(&mut host, &Event::ForgetSourceRequested { source_id: "network:2".into() });
+    p.on_event(&mut host, &Event::ForgetSourceRequested { source_id: srt.clone() });
     assert_eq!(offered(&host).sources.len(), 3);
-    assert!(host.calls.iter().any(|c| c.contains("forget_device_settings network:2")), "{:?}", host.calls);
+    assert!(host.calls.iter().any(|c| c.contains(&format!("forget_device_settings {srt}"))), "{:?}", host.calls);
     p.shutdown(&mut host);
     assert!(matches!(host.events.last(), Some(Event::SourceKindRemoved { kind }) if kind == KIND));
 }

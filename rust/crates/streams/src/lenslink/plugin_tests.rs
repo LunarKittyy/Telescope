@@ -35,8 +35,11 @@ fn an_address_adds_a_phone_that_survives_a_restart_and_can_be_removed() {
     assert!(offered(&host).sources.is_empty());
 
     plugin.on_event(&mut host, &entered("  192.168.1.20 "));
-    assert!(matches!(host.events.last(), Some(Event::SourceAdded { source_id }) if source_id == "lenslink:1"));
+    let first = plugin.saved[0].id.clone();
+    assert!(matches!(host.events.last(), Some(Event::SourceAdded { source_id }) if *source_id == first && first.starts_with("lenslink:")));
     plugin.on_event(&mut host, &entered("192.168.1.21"));
+    let second = plugin.saved[1].id.clone();
+    assert_ne!(first, second);
     let names: Vec<String> = plugin.saved.iter().map(Saved::shown_name).collect();
     assert_eq!(names, ["LensLink Camera", "LensLink Camera (192.168.1.21)"]);
 
@@ -44,16 +47,16 @@ fn an_address_adds_a_phone_that_survives_a_restart_and_can_be_removed() {
 
     // The same address again picks the one there
     plugin.on_event(&mut host, &entered("192.168.1.20"));
-    assert!(matches!(host.events.last(), Some(Event::SourceAdded { source_id }) if source_id == "lenslink:1"));
+    assert!(matches!(host.events.last(), Some(Event::SourceAdded { source_id }) if *source_id == first));
 
     let mut again = LensLinkPlugin::new(None).without_discovery();
     again.set_config(&plugin.get_config()).unwrap();
     assert_eq!(again.saved, plugin.saved);
 
-    plugin.on_event(&mut host, &Event::ForgetSourceRequested { source_id: "lenslink:1".into() });
+    plugin.on_event(&mut host, &Event::ForgetSourceRequested { source_id: first.clone() });
     assert_eq!(offered(&host).sources.len(), 1);
-    assert!(host.calls.iter().any(|c| c.contains("forget_device_settings lenslink:1")), "{:?}", host.calls);
-    plugin.on_event(&mut host, &Event::ForgetSourceRequested { source_id: "lenslink:2".into() });
+    assert!(host.calls.iter().any(|c| c.contains(&format!("forget_device_settings {first}"))), "{:?}", host.calls);
+    plugin.on_event(&mut host, &Event::ForgetSourceRequested { source_id: second });
     assert_eq!(plugin.get_config(), json!({}));
 }
 
