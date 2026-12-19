@@ -8,7 +8,7 @@
 <meta property="og:url" content="{{ config.base_url }}/">
 <meta property="og:title" content="{{ section.title }}">
 <meta property="og:description" content="{{ config.description }}">
-<meta property="og:image" content="https://raw.githubusercontent.com/LunarKittyy/Telescope/master/docs/assets/banner.png">
+<meta property="og:image" content="{{ config.base_url }}/media/social-preview.png">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 { "@context": "https://schema.org", "@type": "WebSite", "name": "Telescope", "url": "{{ config.base_url }}/" }
@@ -24,7 +24,7 @@
   "operatingSystem": "Windows, Linux, Android 8+",
   "downloadUrl": "{{ config.extra.repo }}/releases/latest",
   "license": "https://www.gnu.org/licenses/agpl-3.0.html",
-  "image": "https://raw.githubusercontent.com/LunarKittyy/Telescope/master/docs/assets/banner.png",
+  "image": "{{ config.base_url }}/media/social-preview.png",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
 }
 </script>{% endblock head %}
