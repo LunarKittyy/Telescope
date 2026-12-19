@@ -582,6 +582,13 @@ fn a_camera_turned_off_by_hand_stays_off_when_an_app_opens_it() {
 // ── The settings window ───────────────────────────────────────────────
 
 #[test]
+fn it_is_a_streaming_plugin_that_can_be_switched_off() {
+    let info = StartupPlugin::new(Arc::new(FakeAutostart::default())).info();
+    assert_eq!((info.name.as_str(), info.category.as_str(), info.icon.as_str()), ("startup", "streaming", "power"));
+    assert!(!info.required && !info.optional && !info.device_local);
+}
+
+#[test]
 fn sign_in_switch_autostart_and_dev_profile_gate() {
     let mut r = Rig::new();
     let props = r.plugin.sign_in_props();

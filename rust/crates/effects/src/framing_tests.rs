@@ -472,6 +472,16 @@ fn unlocked(r: &mut Rig, people: &[Person]) -> bool {
 }
 
 #[test]
+fn another_camera_taking_focus_forgets_who_was_picked() {
+    let (left, right) = (at(0.2), at(0.8));
+    let mut r = picked_pair(&left, &right);
+    assert_eq!(r.prop("following"), json!(true));
+    r.plugin.on_focus_gained(&mut r.host, &StreamInfo { source_id: "phone".into(), url: "url".into(), session: 0 });
+    assert_eq!(r.prop("following"), json!(false));
+    assert!(unlocked(&mut r, &[left, right]), "both framed again");
+}
+
+#[test]
 fn picked_person_lock_after_unclear_gap_and_new_pick() {
     crate::shared::tests::run_case("when_it_is_unclear_who_is_who_after_a_gap_the_lock_lets_go_instead_of_guessing", || {
         let (a, b) = (at(0.45), at(0.6));
@@ -1025,6 +1035,15 @@ fn fixture() -> &'static Value {
 
 fn list(key: &str) -> &'static Vec<Value> {
     fixture()[key].as_array().expect("a list")
+}
+
+#[test]
+fn it_is_an_optional_vision_plugin_kept_per_device_and_in_presets() {
+    let r = Rig::new();
+    let info = r.plugin.info();
+    assert_eq!((info.name.as_str(), info.title.as_str(), info.category.as_str(), info.icon.as_str()), ("framing", "Auto framing", "vision", "framing"));
+    assert!(info.optional && info.needs_vision && info.in_presets && info.device_local);
+    assert_eq!(r.plugin.diagnostics(), [("Auto framing".to_string(), "off".to_string())]);
 }
 
 #[test]

@@ -97,6 +97,7 @@ class PairingTest {
             "port 70000" to payload(port = "70000"),
             "pairing_port 0" to (payload().dropLast(1) + ""","pairing_port":0}"""),
             "empty nonce" to payload(nonce = ""),
+            "empty token" to payload(token = ""),
             "blank token" to payload(token = "   "),
             "empty computer id" to payload(computerId = ""),
         )

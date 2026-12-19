@@ -773,6 +773,32 @@ mod tests {
     }
 
     #[test]
+    fn the_replaced_copy_goes_but_a_users_own_files_stay() {
+        let (root, old, new) = two_copies("remove");
+        write(&old.join("Telescope.apk"), "apk");
+        write(&old.join("platform-tools/adb.exe"), "adb");
+        write(&old.join("platform-tools/mine.txt"), "a SDK file");
+        write(&old.join("lib-12/PyQt6/qt.dll"), "qt");
+        write(&old.join("lib-project/main.rs"), "the user's");
+        write(&old.join("notes.txt"), "the user's");
+        write(&old.join("ui-kit/my-notes.md"), "the user's, added to the kit");
+        for file in ["ui-kit.slint", "theme.slint", "icons.slint", "menus/any.slint"] {
+            write(&old.join("ui-kit").join(file), "kit");
+        }
+        write(&new.join(PENDING_MOVE), &old.to_string_lossy());
+        let done = remove_unzipped_copy(&old, &new, 1, Duration::ZERO, &[]);
+        assert!(done, "Telescope's part of it is gone, the rest is left to the user");
+        assert!(!old.join("Telescope.apk").exists() && !old.join("lib-12").exists());
+        assert!(old.join("ui-kit/my-notes.md").exists(), "a file of the user's inside a recognised folder");
+        assert!(old.join("platform-tools/mine.txt").exists() && old.join("lib-project/main.rs").exists() && old.join("notes.txt").exists());
+        // Once the exe is gone there is nothing left to try again, so the marker goes
+        assert!(!old.join(EXE_NAME).exists() && new.join(PENDING_MOVE).exists());
+        assert!(!finish_move(&old, &new, &[]));
+        assert!(!new.join(PENDING_MOVE).exists());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
     fn a_newer_installed_copy_is_not_overwritten_by_an_older_build() {
         let (root, old, new) = two_copies("setup-newer");
         let ran = RefCell::new(false);
