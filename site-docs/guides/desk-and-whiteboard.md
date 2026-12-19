@@ -30,7 +30,7 @@ Press **Mark the sheet**{{ <button_icon name="corners" /> }}, then drag the four
 {{ <picture src="steps/desk-mark.webp" alt="The Desk mode card with the Mark the sheet button outlined" /> }}
 {% </pictures> %}
 
-{{ <shot src="desk-poster.webp" alt="A sheet of paper seen at an angle with a handle on each corner" /> }}
+{{ <shot src="desk-poster.webp" alt="A handwritten page seen at an angle with a handle on each corner" /> }}
 
 Now the page fills the picture in its real shape.
 

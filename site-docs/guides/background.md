@@ -58,6 +58,6 @@ It's greyed out or won't download
 {{ <picture src="steps/chroma-screen.webp" alt="The Chroma key card with the Green, Blue and Picked buttons outlined" /> }}
 {% </pictures> %}
 
-{{ <shot src="steps/green-screen.webp" alt="A cat at a desk in front of a green screen, next to the same picture with the screen swapped for a room" /> }}
+{{ <shot src="steps/green-screen.webp" alt="A plush shark in front of a paper backdrop, with most of the paper already swapped for a picture of a planet" /> }}
 
 Every setting is in [Framing and background](@/reference/framing.md).
