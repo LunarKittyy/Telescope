@@ -7,6 +7,7 @@ on:
     paths:
       - 'rust/tools/bundle_macos.sh'
       - 'rust/tools/test_macos_app.sh'
+      - 'rust/tools/fake_usbmuxd.py'
       - '.github/workflows/macos-test-app.yml'
   workflow_dispatch:
 

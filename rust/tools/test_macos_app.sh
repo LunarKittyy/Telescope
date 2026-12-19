@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tries the zipped Telescope.app on a CI Mac the way someone without developer tools would get it. Homebrew is hidden and there is no
 # source tree. The app is unzipped into Downloads and opened with `open`, then quit, a few times over. The script fetches the Browser
-# camera page and streams from LensLink's test phone (announced over Bonjour). It moves /opt/homebrew away and refuses to run outside CI.
+# camera page and streams from LensLink's test phone, announced over Bonjour and over a stand-in cable (fake_usbmuxd.py). It moves
+# /opt/homebrew away and refuses to run outside CI.
 # Usage: test_macos_app.sh ZIP LENSLINK_DIR OUT
 # LENSLINK_DIR comes from crates/streams/tests/lenslink/fetch.py. Screenshots and logs go into OUT.
 set -uo pipefail
@@ -58,8 +59,55 @@ for window in windows where window["kCGWindowOwnerName"] as? String == "UserNoti
 }
 EOF
 swiftc -o "$out/click" "$out/click.swift"
+# Reads the app's window the way VoiceOver does: "ax dump" lists what is in it, "ax click NAME" clicks the leftmost button of that name
+cat > "$out/ax.swift" <<'EOF'
+import AppKit
+import ApplicationServices
+func read(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+    var value: CFTypeRef?
+    return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+}
+func text(_ element: AXUIElement, _ name: String) -> String { read(element, name) as? String ?? "" }
+func frame(_ element: AXUIElement) -> CGRect {
+    var origin = CGPoint.zero, size = CGSize.zero
+    if let value = read(element, kAXPositionAttribute) { AXValueGetValue(value as! AXValue, .cgPoint, &origin) }
+    if let value = read(element, kAXSizeAttribute) { AXValueGetValue(value as! AXValue, .cgSize, &size) }
+    return CGRect(origin: origin, size: size)
+}
+func walk(_ element: AXUIElement, _ visit: (AXUIElement) -> Void) {
+    visit(element)
+    for child in read(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] { walk(child, visit) }
+}
+let arguments = CommandLine.arguments
+guard let target = NSWorkspace.shared.runningApplications.first(where: { $0.executableURL?.lastPathComponent == "telescope-rs" }) else { exit(2) }
+let app = AXUIElementCreateApplication(target.processIdentifier)
+var all: [AXUIElement] = []
+walk(read(app, kAXWindowsAttribute).map { ($0 as! [AXUIElement]) }?.first ?? app) { all.append($0) }
+if arguments[1] == "dump" {
+    print("trusted=\(AXIsProcessTrusted()) elements=\(all.count)")
+    for e in all {
+        let enabled = read(e, kAXEnabledAttribute) as? Bool ?? true
+        let names = [text(e, kAXTitleAttribute), text(e, kAXDescriptionAttribute), text(e, kAXValueAttribute), text(e, kAXHelpAttribute)]
+        if names.allSatisfy({ $0.isEmpty }) { continue }
+        print("\(text(e, kAXRoleAttribute))\(enabled ? "" : " (greyed)") | \(names.joined(separator: " | "))")
+    }
+} else {
+    let named = all.filter { e in
+        text(e, kAXRoleAttribute) == kAXButtonRole && [text(e, kAXTitleAttribute), text(e, kAXDescriptionAttribute)].contains(arguments[2])
+    }
+    guard let found = named.min(by: { frame($0).minX < frame($1).minX }) else { exit(1) }
+    target.activate(options: [])
+    Thread.sleep(forTimeInterval: 0.5)
+    let point = CGPoint(x: frame(found).midX, y: frame(found).midY)
+    for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.3)
+    }
+}
+EOF
 # Compiled up front: a slow first compile mustn't eat into the waits
 swiftc -o "$out/windows" "$out/windows.swift"
+swiftc -o "$out/ax" "$out/ax.swift"
 
 say "This Mac"
 sw_vers | tee "$out/system.txt"
@@ -200,6 +248,16 @@ done
 echo | openssl s_client -connect 127.0.0.1:7481 2>/dev/null | openssl x509 -noout -subject -enddate -ext subjectAltName
 quit browser
 
+dump() { "$out/ax" dump > "$out/$1.ax.txt" 2>&1; cat "$out/$1.ax.txt"; }
+click() {
+    if ! "$out/ax" click "$1"; then fail "no button called '$1'"; return 1; fi
+    sleep 3
+}
+shows() {
+    # A name on the screen right now, as the whole of a title, description or value
+    if "$out/ax" dump | grep -F -q "| $1 |"; then pass "the window says '$1'"; else fail "nothing in the window says '$1'"; fi
+}
+
 say "LensLink: a test phone announced over Bonjour"
 /usr/bin/python3 -u "$lenslink/fake-phone.py" --bind 0.0.0.0 --port 9979 > "$out/fake-phone.txt" 2>&1 &
 background+=($!)
@@ -224,6 +282,80 @@ else
     fail "no connection to the test phone"
 fi
 quit lenslink
+kill ${background[@]+"${background[@]}"} 2>/dev/null
+background=()
+
+say "Cable: the Mac's own usbmuxd, with no iPhone plugged in"
+ls -l /var/run/usbmuxd | tee "$out/usbmuxd.txt"
+# A phone added over its cable. The card says what's missing, which differs when usbmuxd can't be reached
+cat > "$config/telescope_config.json" <<'EOF'
+{"version": 3, "selected_device": "lenslink:cable", "devices": {},
+ "plugin_configs": {"connection": {"selected_phone": "lenslink:cable"}, "lenslink": {"phones": [
+   {"id": "lenslink:cable", "name": "Test iPhone", "numbered": false, "udid": "00008101-000A1B2C3D4E0001"}]}}}
+EOF
+start cable-real
+stays cable-real 15
+allow_prompt cable-real
+dump cable-real
+if grep -q "Plug in the iPhone with a USB cable" "$out/cable-real.ax.txt"; then
+    pass "the app reaches the Mac's own usbmuxd at /var/run/usbmuxd, with nothing installed"
+else
+    fail "the card doesn't ask for the cable"
+fi
+quit cable-real
+
+say "Cable: Add a source, with a stand-in usbmuxd and LensLink's test phone"
+/usr/bin/python3 -u "$lenslink/fake-phone.py" --bind 127.0.0.1 --port 9979 > "$out/cable-phone.txt" 2>&1 &
+background+=($!)
+/usr/bin/python3 -u "$(dirname "$0")/fake_usbmuxd.py" --port 27099 > "$out/fake-usbmuxd.txt" 2>&1 &
+background+=($!)
+launchctl setenv USBMUXD_SOCKET_ADDRESS 127.0.0.1:27099
+rm -rf "${config:?}"
+start cable
+stays cable 15
+allow_prompt cable
+# The + beside Connection
+if click "Add a source"; then
+    shot add-kinds
+    dump add-kinds
+    shows "iPhone with LensLink"
+    shows "iPhone with Moblin"
+fi
+if click "iPhone with Moblin"; then
+    shot add-moblin
+    dump add-moblin
+    shows "Plugged in"
+    click "Back"
+fi
+if click "iPhone with LensLink"; then
+    shot add-lenslink
+    dump add-lenslink
+    shows "Plugged in"
+fi
+if click "Add Test iPhone"; then
+    sleep 5
+    shot cable-added
+    dump cable-added
+    if grep -q -F "| Stop streaming |" "$out/cable-added.ax.txt"; then
+        info "Add started streaming by itself"
+    else
+        info "Add didn't start streaming by itself"
+    fi
+fi
+if click "Start streaming"; then
+    sleep 15
+    shot cable-streaming
+    dump cable-streaming
+    shows "Stop streaming"
+    if grep -q "| Streaming |" "$out/cable-streaming.ax.txt"; then
+        pass "streams LensLink's test phone over the stand-in cable (see cable-streaming.png)"
+    else
+        fail "not streaming over the stand-in cable"
+    fi
+fi
+cat "$out/fake-usbmuxd.txt" "$out/cable-phone.txt"
+quit cable
+launchctl unsetenv USBMUXD_SOCKET_ADDRESS
 
 say "Logs"
 cp "$log_file" "$out/telescope.log" && cat "$out/telescope.log"
@@ -235,7 +367,7 @@ if [ -n "$crashes" ]; then
 else
     pass "no crash reports"
 fi
-rm -f "${out:?}/windows" "${out:?}/windows.swift" "${out:?}/click" "${out:?}/click.swift"
+rm -f "${out:?}/windows" "${out:?}/windows.swift" "${out:?}/click" "${out:?}/click.swift" "${out:?}/ax" "${out:?}/ax.swift"
 
 say "Results on $(sw_vers -productVersion)"
 cat "$out/results.txt"
