@@ -84,6 +84,8 @@ Telescope can talk to a plugged-in phone over USB itself. It needs a one-time ud
 
 Click **Set up** on the **USB link** row under **Virtual camera & phone**{{ <button_icon name="phone" /> }}. The password prompt that loads the camera can write it too.
 
+The row then shows **Ready**. **Already allowed** means a rule from your distro does the job and there's nothing to set up. If it shows anything else, hover it to see what to do.
+
 **Remove** deletes the rule. A phone that's plugged in still has access until you unplug it. **Remove all** removes the camera and the rule together. Neither one needs the other.
 
 The rule is one line in `/etc/udev/rules.d/70-telescope-aoa.rules`:
