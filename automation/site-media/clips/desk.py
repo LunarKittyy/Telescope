@@ -1,4 +1,4 @@
-# Desk mode clip: corners dragged onto the sheet in a photo, the real straightening eased in and out and the real Contrast switched on. python desk.py
+# Desk mode clip: corners dragged onto the sheet in a photo, the real straightening eased in and out. python desk.py
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *
@@ -7,10 +7,10 @@ from lib import *
 CORNERS = [(535.6, 159.1), (1659.3, 377.4), (1494.2, 1053.1), (243.0, 777.0)]
 
 def desk():
-    L, N = 10.0, int(10.0 * FPS)
+    N = int(8.6 * FPS)
     still, sheet = bgr(photo("paper")), np.float32(CORNERS)
     norm = tuple((float(x) / W, float(y) / H) for x, y in sheet)
-    final, clear = (next(effect([photo("paper")], "desk", {"corners": [list(p) for p in norm], "cleanup": c})) for c in ("off", "contrast"))
+    final = next(effect([photo("paper")], "desk", {"corners": [list(p) for p in norm], "cleanup": "off"}))
     white = WORK / "_white.png"; cv2.imwrite(str(white), np.full((H, W, 3), 255, np.uint8))
     mask = next(effect([white], "desk", {"corners": [list(p) for p in norm]})).min(axis=2) > 200
     ys, xs_ = np.where(mask); rx, ry, rw, rh = xs_.min(), ys.min(), xs_.max() - xs_.min() + 1, ys.max() - ys.min() + 1
@@ -26,13 +26,12 @@ def desk():
     drags = [(1.6 + j * 0.72, 1.6 + j * 0.72 + 0.56) for j in range(4)]
     for i in range(N):
         t = i / FPS
-        # straightening: in at 4.8..5.9, out at 8.7..9.8, with Contrast on from 6.7 to 8.5
-        k = ramp(t, 4.8, 5.9) * (1 - ramp(t, 8.7, 9.8))
+        # straightening: in at 4.8..5.9, out at 7.4..8.5
+        k = ramp(t, 4.8, 5.9) * (1 - ramp(t, 7.4, 8.5))
         if k <= 0.0005:
             out = still.copy()
         elif k >= 0.9995:
-            on = ramp(t, 6.5, 7.1) * (1 - ramp(t, 8.05, 8.65))
-            out = cv2.addWeighted(clear, on, final, 1 - on, 0)
+            out = final.copy()
         else:
             d = src + (dst - src) * k
             hm = cv2.getPerspectiveTransform(src, d)
