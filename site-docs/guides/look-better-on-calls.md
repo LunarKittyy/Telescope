@@ -21,11 +21,20 @@ checked = "cf78e81a2"
 - Hold it at eye height, about an arm's length away, on a tripod or a clip.
 - Turn so the window or lamp is in front of you or a bit to one side, never behind you.
 
+{% <pictures> %}
+{{ <picture src="steps/light-front.webp" alt="A drawing with the window behind the phone, shining on you" caption="Light from the front" /> }}
+{{ <picture src="steps/light-behind.webp" alt="A drawing with the window behind you, shining into the phone" caption="Light from behind makes you dark" /> }}
+{% </pictures> %}
+
 The back cameras are usually much better than the front one. Point the back of the phone at yourself and watch the preview on the computer. If your phone shares its lenses with other apps, pick one under **Camera**, on the right of the window.
 
 ## Fix the brightness {#brightness .step}
 
 Under **Camera**, leave Exposure{{ <button_icon name="exposure" /> }} on **Auto** and move **Brightness**{{ <button_icon name="sun" /> }} until your face looks right. Click your face in the picture with Focus on **Tap a point** and the phone measures the light there.
+
+{% <pictures> %}
+{{ <picture src="steps/brightness.webp" alt="The Camera card with the Brightness slider outlined" /> }}
+{% </pictures> %}
 
 With a bright window behind you, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Expose for my face** under **People** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds. The phone then measures light on your face as you move. It needs a [download](@/reference/framing.md#the-vision-download) the first time.
 
@@ -40,6 +49,10 @@ The controls are greyed out
 ## Fix the colour {#white-balance .step}
 
 If you look orange or blue, set White balance{{ <button_icon name="thermometer" /> }} to **Manual** and move the temperature until something white, like a sheet of paper, looks white. Manual also stops the colour drifting during a call.
+
+{% <pictures> %}
+{{ <picture src="steps/white-balance-manual.webp" alt="The Camera card with Manual outlined in the White balance row" /> }}
+{% </pictures> %}
 
 ## Lock it in {#lock .step}
 

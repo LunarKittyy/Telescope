@@ -29,11 +29,23 @@ checked = "8ca8eafdf"
 
 Run it. Windows can show **Windows protected your PC** because the installer isn't signed yet. Click **More info**, then **Run anyway**. The installer offers to install for you alone (no admin) or for everyone on the PC.
 
-The first time Telescope opens, Windows can ask whether it may use the network. Click **Allow** for **private** networks.
+{% <pictures> %}
+{{ <picture src="steps/win-smartscreen-more.webp" alt="Windows protected your PC, with More info outlined" caption="First" /> }}
+{{ <picture src="steps/win-smartscreen-run.webp" alt="The same window with Run anyway outlined" caption="Then" /> }}
+{% </pictures> %}
+
+The first time Telescope opens, Windows can ask whether it may use the network. Click **Allow**.
+
+{% <pictures> %}
+{{ <picture src="steps/win-firewall-allow.webp" alt="Windows asking whether Telescope may use the network, with Allow outlined" /> }}
+{% </pictures> %}
 
 {% <trouble> %}
 The browser or Windows won't let the file through
 : [The install is blocked](@/troubleshooting/install-blocked.md) goes through each warning.
+
+You see "Unknown publisher"
+: That's expected, the installer isn't signed yet. Click **Yes**.
 
 I don't want to install anything
 : There's a [portable zip](https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope-windows-portable.zip). Right-click it, **Extract All** and open Telescope from the folder.
@@ -41,14 +53,11 @@ I don't want to install anything
 
 ## Install the camera driver {#driver .step}
 
-Telescope opens with a checklist. Click **Install driver** under **Virtual camera** and accept the admin prompt. This is what makes other apps see a webcam.
+Telescope opens with a checklist. Click **Install driver** under **Virtual camera** and accept the admin prompt. The prompt names **Windows PowerShell**, which does the installing. Click **Yes**. The driver is what makes other apps see a webcam.
 
 {{ <shot src="steps/checklist-windows.webp" alt="The Get set up checklist with an Install driver button under Virtual camera, a download code under Phone app and an Add device button" /> }}
 
 {% <trouble> %}
-You see "Unknown publisher"
-: That's the unsigned installer again. Click **Yes**.
-
 The install fails
 : See [a Windows driver install fails](@/troubleshooting/start-and-update.md#driver).
 {% </trouble> %}
@@ -58,6 +67,11 @@ The install fails
 Point the phone's camera at the code under **Phone app** in the same checklist to download it.
 
 The app isn't from the Play Store. Android checks with you before installing it. Allow installs from your browser when it asks. If Play Protect warns you, tap **More details**, then **Install anyway**.
+
+{% <pictures> %}
+{{ <picture src="steps/android-allow-source.webp" alt="Android's settings page with Allow from this source switched on" caption="Allow your browser" /> }}
+{{ <picture src="steps/android-install.webp" alt="Android asking whether to install this app, with Install outlined" caption="Then install" /> }}
+{% </pictures> %}
 
 If you can't install the app on this phone at all:
 
@@ -77,14 +91,23 @@ Android won't install it
 
 On the computer click **Add device**{{ <button_icon name="plus" /> }}. A second code shows up. Open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
 
-{{ <shot src="steps/pair.webp" alt="The Add a phone window with the pairing code, next to the phone app with its Pair a computer button" /> }}
+{% <pictures> %}
+{{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
+{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Pairing card with Pair a computer outlined" caption="Tap this on the phone, then scan" /> }}
+{% </pictures> %}
 
 Both have to be on the same Wi-Fi. Leave the window on the computer open until the phone is done.
 
 If you don't see **Add device**:
 
 {% <upcoming version="5.4.0"> %}
-The button is **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**. A **Firewall** line appears under the code if your computer's firewall is in the way. Click **Allow** there.
+The button is **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**.
+
+{% <pictures> %}
+{{ <picture src="steps/add-source-phone.webp" alt="The Add a source window with Phone with Telescope outlined" /> }}
+{% </pictures> %}
+
+A **Firewall** line appears under the code if your computer's firewall is in the way. Click **Allow** there.
 {% </upcoming> %}
 
 {% <trouble> %}
@@ -99,6 +122,10 @@ I want to use a cable
 
 Click **Start streaming**{{ <button_icon name="play" /> }} at the top right. Your phone's picture appears in the middle of the window.
 
+{% <pictures> %}
+{{ <picture src="steps/start-streaming.webp" alt="The top right of the window with Start streaming outlined" /> }}
+{% </pictures> %}
+
 {% <trouble> %}
 "Can't reach the phone"
 : Open Telescope on the phone and leave it on screen.
@@ -110,7 +137,10 @@ Open Discord, Zoom, OBS or whichever app you want to use and choose **Telescope*
 
 Quit the app fully and open it again if it was already open. Discord hides in the tray when you close it. Right-click its icon there and pick **Quit Discord**.
 
-{{ <shot src="steps/pick.webp" alt="A video call with its camera menu open and Telescope picked in it" /> }}
+{% <pictures> %}
+{{ <picture src="steps/pick-telescope.webp" alt="A call app's camera menu with Telescope picked" caption="In the call app" /> }}
+{{ <picture src="steps/quit-from-tray.webp" alt="An app's menu by the clock with Quit outlined" caption="Quitting an app from the tray" /> }}
+{% </pictures> %}
 
 To see whether it worked, look at your picture in the app. The checklist can show it too:
 

@@ -102,6 +102,11 @@ Telescope opens with a checklist. Point the phone's camera at the code under **P
 
 The app isn't from the Play Store. Android checks with you before installing it. Allow installs from your browser when it asks. If Play Protect warns you, tap **More details**, then **Install anyway**.
 
+{% <pictures> %}
+{{ <picture src="steps/android-allow-source.webp" alt="Android's settings page with Allow from this source switched on" caption="Allow your browser" /> }}
+{{ <picture src="steps/android-install.webp" alt="Android asking whether to install this app, with Install outlined" caption="Then install" /> }}
+{% </pictures> %}
+
 If you can't install the app on this phone at all:
 
 {% <upcoming version="5.4.0"> %}
@@ -120,7 +125,10 @@ Android won't install it
 
 On the computer click **Add device**{{ <button_icon name="plus" /> }}. A second code shows up. Open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
 
-{{ <shot src="steps/pair.webp" alt="The Add a phone window with the pairing code, next to the phone app with its Pair a computer button" /> }}
+{% <pictures> %}
+{{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
+{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Pairing card with Pair a computer outlined" caption="Tap this on the phone, then scan" /> }}
+{% </pictures> %}
 
 Both have to be on the same Wi-Fi for this. Leave the window on the computer open until the phone is done.
 
@@ -135,6 +143,10 @@ I want to use a cable
 ## Start streaming {#start .step}
 
 Click **Start streaming**{{ <button_icon name="play" /> }} at the top right. The first time it asks for your password to switch the virtual camera on. Leave **Also switch it on at every startup** ticked to only do that once.
+
+{% <pictures> %}
+{{ <picture src="steps/start-streaming.webp" alt="The top right of the window with Start streaming outlined" /> }}
+{% </pictures> %}
 
 Your phone's picture shows up in the middle of the window.
 
@@ -152,7 +164,9 @@ Open Discord, Zoom, OBS or whichever app you want to use and choose **Telescope*
 
 Quit the app fully and open it again if it was already open. Apps look for cameras when they start.
 
-{{ <shot src="steps/pick.webp" alt="A video call with its camera menu open and Telescope picked in it" /> }}
+{% <pictures> %}
+{{ <picture src="steps/pick-not-obs.webp" alt="A camera menu with Telescope picked and OBS Virtual Camera greyed out" /> }}
+{% </pictures> %}
 
 The list also has an **OBS Virtual Camera**. That one is for OBS to use and is blank until OBS sends a picture to it. Leave it alone here.
 

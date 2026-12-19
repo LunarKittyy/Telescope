@@ -33,6 +33,10 @@ Which one is yours?
 2. Pick it and click **Start streaming**{{ <button_icon name="play" /> }}.
 3. In your call app, choose **Telescope** as the camera and your webcam's own microphone as the mic. Telescope doesn't pass that mic through.
 
+{% <pictures> %}
+{{ <picture src="steps/list-webcam.webp" alt="The list at the top left of the window with a USB camera outlined" /> }}
+{% </pictures> %}
+
 Resolution, frame rate and whatever the webcam lets you change (exposure, white balance, focus, zoom and so on) are on the **Webcam** card in the main window. Telescope saves them for each camera.
 
 {{ <shot src="steps/webcam-usb.webp" alt="The Webcam card with resolution, frame rate, exposure, white balance and focus settings" /> }}

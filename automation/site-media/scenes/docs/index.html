@@ -46,6 +46,16 @@ i { display: block; width: 20px; height: 20px; color: var(--ink); }
 .rows p { display: flex; justify-content: space-between; padding: 0 14px; height: 38px; align-items: center; border-radius: 9px; }
 .rows span { color: var(--muted); }
 .rows .on { background: #313848; }
+/* settings of a call app */
+.field { font-size: 13px; font-weight: 600; color: var(--muted); }
+.select { display: flex; justify-content: space-between; align-items: center; height: 42px; padding: 0 14px; border-radius: 11px; background: var(--box); font-size: 14px; white-space: nowrap; }
+.select i { width: 18px; height: 18px; color: var(--muted); }
+.bar { display: flex; align-items: center; gap: 2px; }
+.bar div { display: grid; justify-items: center; gap: 6px; width: 78px; padding: 10px 0; font-size: 13px; border-radius: 11px; }
+.bar div.up { width: 32px; height: 46px; align-items: center; padding: 0; }
+.bar div.up i { width: 16px; height: 16px; }
+.side { border: 0; border-radius: 0; }
+.side p.on { background: #313848; }
 /* the firmware's text screen */
 .mok { inset: 0; background: #0b2f8a; font: 500 15px/1 "JetBrains Mono", monospace; color: #fff; }
 .mok h3 { position: absolute; top: 26px; left: 0; right: 0; text-align: center; font: inherit; }
@@ -130,4 +140,57 @@ i { display: block; width: 20px; height: 20px; color: var(--ink); }
 <section id="end-task">
   <div class="rows"><p><span>Name</span><span>Memory</span></p><p>Firefox<span>412 MB</span></p><p class="on">TelescopeDesktop<span>243 MB</span></p></div>
   <div class="btn ring" style="right:34px;bottom:24px">End task</div>
+</section>
+
+<section id="call-discord">
+  <div class="menu side" style="left:0;top:0;bottom:0;width:148px"><p class="off">My Account</p><p class="off">Privacy</p><p class="on">Voice & Video</p></div>
+  <span class="field" style="left:172px;top:22px">Input Device</span>
+  <div class="select" style="left:170px;right:22px;top:46px">Telescope Microphone<i data-icon="chevron"></i></div>
+  <span class="field" style="left:172px;top:122px">Camera</span>
+  <div class="select ring" style="left:170px;right:22px;top:146px">Telescope<i data-icon="chevron"></i></div>
+</section>
+
+<section id="call-teams">
+  <div class="menu side" style="left:0;top:0;bottom:0;width:148px"><p class="off">General</p><p class="off">Privacy</p><p class="on">Devices</p></div>
+  <span class="field" style="left:172px;top:22px">Microphone</span>
+  <div class="select" style="left:170px;right:22px;top:46px">Telescope Microphone<i data-icon="chevron"></i></div>
+  <span class="field" style="left:172px;top:122px">Camera</span>
+  <div class="select ring" style="left:170px;right:22px;top:146px">Telescope<i data-icon="chevron"></i></div>
+</section>
+
+<section id="call-zoom">
+  <div class="menu" style="left:98px;top:20px;width:230px"><b>Select a camera</b><p class="gap">Integrated Webcam</p><p class="ring"><i data-icon="check"></i>Telescope</p></div>
+  <div class="bar" style="left:0;right:0;bottom:0;height:76px;padding:0 34px;background:#0b0e12"><div><i data-icon="mic"></i>Audio</div><div class="up"><i data-icon="chevron" style="rotate:180deg"></i></div><div><i data-icon="video"></i>Video</div><div class="up ring"><i data-icon="chevron" style="rotate:180deg"></i></div><div><i data-icon="monitor"></i>Share</div></div>
+</section>
+
+<section id="call-browser">
+  <div class="menu" style="left:54px;right:54px;top:20px;bottom:20px;padding:18px 20px"><span style="font-size:14px;white-space:nowrap">Allow this site to use your camera?</span>
+    <div class="select ring" style="margin-top:16px;background:#313848">Telescope<i data-icon="chevron"></i></div></div>
+  <div class="btn" style="right:146px;bottom:38px">Block</div>
+  <div class="btn" style="right:74px;bottom:38px;background:var(--lavender);color:#15121f">Allow</div>
+</section>
+
+<section id="light-front">
+  <i data-icon="sun" style="left:44px;top:72px;width:66px;height:66px;color:#ffd58a"></i>
+  <div class="dev" style="left:150px;top:74px"><i data-icon="phone"></i>Phone</div>
+  <div class="dev" style="right:30px;top:74px"><i data-icon="person"></i>You</div>
+  <div class="sign" style="left:183px;top:186px"><i data-icon="check"></i></div>
+  <span style="left:34px;width:86px;top:142px;text-align:center;font-size:14px;color:var(--muted)">Window</span>
+</section>
+
+<section id="light-behind">
+  <i data-icon="sun" style="right:42px;top:72px;width:66px;height:66px;color:#ffd58a"></i>
+  <div class="dev" style="left:30px;top:74px"><i data-icon="phone"></i>Phone</div>
+  <div class="dev" style="left:150px;top:74px"><i data-icon="person"></i>You</div>
+  <div class="sign no" style="left:183px;top:186px"><i data-icon="x"></i></div>
+  <span style="right:32px;width:86px;top:142px;text-align:center;font-size:14px;color:var(--muted)">Window</span>
+</section>
+
+<section id="far-away">
+  <div class="net" style="left:24px;top:24px;bottom:24px;width:146px"><span>The cottage</span></div>
+  <div class="net" style="right:24px;top:24px;bottom:24px;width:146px"><span>Home</span></div>
+  <div class="dev" style="left:52px;top:56px"><i data-icon="phone"></i>Phone</div>
+  <div class="dev" style="right:52px;top:56px"><i data-icon="monitor"></i>Computer</div>
+  <div class="wire" style="left:138px;right:138px;top:87px"></div>
+  <div class="sign" style="left:183px;top:71px"><i data-icon="check"></i></div>
 </section>

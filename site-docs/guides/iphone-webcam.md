@@ -32,6 +32,10 @@ Install it and set up the virtual camera, which is what other apps see as a webc
 
 In Telescope, open the device list at the top left and choose **Browser camera**. A code appears in the **Browser camera** card in the main window.
 
+{% <pictures> %}
+{{ <picture src="steps/list-browser-camera.webp" alt="The list at the top left of the window with Browser camera outlined" /> }}
+{% </pictures> %}
+
 {% <upcoming version="5.4.0"> %}
 The list is called the source picker. Browser camera is in it from the start. If you've removed it, add it again with **Add a source**{{ <button_icon name="plus" /> }}.
 {% </upcoming> %}
@@ -44,6 +48,11 @@ Safari warns that the connection isn't private. That's expected. Your computer m
 
 - **Safari:** tap **Show Details**, then **visit this website**.
 - **Chrome:** tap **Advanced**, then **Proceed**.
+
+{% <pictures> %}
+{{ <picture src="steps/safari-details.webp" alt="A drawing of Safari's warning with Show Details outlined" caption="In Safari, first" /> }}
+{{ <picture src="steps/safari-visit.webp" alt="A drawing of the details with the link visit this website outlined" caption="In Safari, then" /> }}
+{% </pictures> %}
 
 {% <trouble> %}
 The page won't load

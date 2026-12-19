@@ -32,6 +32,10 @@ Neither one is a privacy tool. The room can still show for a moment or at the ed
 3. Let it download what it needs, the first time only.
 4. On the Background card pick **Blur** or **Picture**. For a picture, choose a PNG, JPEG, WebP or BMP file.
 
+{% <pictures> %}
+{{ <picture src="steps/background-blur.webp" alt="The Background card with Blur outlined" /> }}
+{% </pictures> %}
+
 **Edges**{{ <button_icon name="edges" /> }} makes the outline around you softer or harder.
 
 {% <trouble> %}
@@ -49,6 +53,10 @@ It's greyed out or won't download
 3. Under **Screen** pick **Green** or **Blue**. If your screen is another shade, pick **Picked** and click the screen in the preview.
 4. Choose a **Colour** or a **Picture** to go behind you.
 5. Raise **Tolerance**{{ <button_icon name="sliders" /> }} until the creases disappear. Lower it if bits of you vanish. **Spill**{{ <button_icon name="tint" /> }} takes the green glow off your skin.
+
+{% <pictures> %}
+{{ <picture src="steps/chroma-screen.webp" alt="The Chroma key card with the Green, Blue and Picked buttons outlined" /> }}
+{% </pictures> %}
 
 {{ <shot src="steps/green-screen.webp" alt="A cat at a desk in front of a green screen, next to the same picture with the screen swapped for a room" /> }}
 

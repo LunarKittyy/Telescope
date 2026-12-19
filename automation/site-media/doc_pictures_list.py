@@ -19,7 +19,7 @@ add("android-blocked", "window", "phone/a-blocked.png", (94, 1294, 1346, 1918), 
 add("android-allow-source", "panel", "phone/a-source-on.png", 0, 835, 1440, (50, 1312, 1396, 1488))
 add("android-install", "window", "phone/a-install.png", (94, 1317, 1346, 1893), 0, 1176, 1440, (1094, 1722, 1296, 1854), radius=112)
 add("phone-pairing-failed", "window", "phone/t-unreach.png", (122, 1036, 1318, 2176), 0, 940, 1440, radius=42)
-add("phone-pair-a-computer", "panel", "phone/t-battery.png", 0, 1182, 1440, (80, 1576, 1360, 1780))
+add("phone-pair-a-computer", "panel", "phone/t-battery.png", 0, 1135, 1440, (80, 1576, 1360, 1780), h=585)
 
 # Pairing on the computer, scenes at 2x
 add("code-download", "panel", "windows/checklist-narrow.png", 704, 322, 756, h=585)
@@ -92,3 +92,31 @@ add("phone-settings", "panel", "phone/t-battery.png", 0, 150, 1440, (1226, 190, 
 add("phone-copy-diagnostics", "panel", "phone/t-set.png", 0, 2230, 1440, (84, 2368, 1354, 2552), h=290)
 add("chrome-advanced", "panel", "phone/c-warn.png", 0, 2500, 1440, (70, 2772, 1370, 2971), h=290)
 add("chrome-proceed", "panel", "phone/c-proceed.png", 0, 1005, 1440, (60, 1205, 636, 1310), h=290)
+
+# OBS on Windows, at 1920x1200 and 150 %
+add("obs-plus", "panel", "windows/obs0.png", 12, 885, 470, (15, 1122, 54, 1161))
+add("obs-add-type", "panel", "windows/obs-add.png", 192, 600, 560, (203, 806, 578, 850))
+add("obs-add-new", "panel", "windows/obs-add.png", 590, 168, 780, (978, 270, 1340, 320))
+add("obs-device", "panel", "windows/obs2.png", 424, 548, 640, (632, 605, 1000, 653))
+
+# Guides
+add("canvas-size", "panel", "app/r2set-video-narrow.png", 505, 290, 880, (806, 590, 1352, 660), h=415)
+add("wait-for-computer", "panel", "phone/t-battery.png", 0, 2185, 1440, (1130, 2766, 1356, 2908))
+add("connected-usb", "panel", "app/connection-ready-usb.png", 21, 138, 816, h=308)
+add("brightness", "panel", "live/heavy.png", 1894, 568, 836, (1990, 666, 2706, 740), h=248)
+add("white-balance-manual", "panel", "live/heavy.png", 1894, 672, 836, (2350, 740, 2703, 819), h=366)
+add("stargazer-start", "panel", "live/g1.png", 1894, 440, 834, (1996, 960, 2702, 1040), h=TALL)
+add("phototrap-zone", "panel", "card/phototrap-000.png", 0, 0, 800, (116, 144, 434, 226), h=440)
+add("focus-peaking", "panel", "live/g4.png", 900, 738, 940)
+add("cinema-card", "panel", "live/g4.png", 1894, 436, 840, (1995, 541, 2353, 643))
+add("teleprompter-send", "panel", "app/main-wide.png", 1733, 8300, 840, (1835, 8684, 2472, 8772))
+add("desk-mark", "panel", "card/desk-000.png", 0, 0, 800, (116, 130, 752, 214))
+add("qr-outline", "panel", "live/g3.png", 866, 738, 940)
+add("focus-manual", "panel", "live/heavy.png", 1894, 952, 836, (2477, 964, 2705, 1048), h=246)
+add("photos-take", "panel", "app/photos-dslr.png", 0, 0, 960, (130, 130, 830, 214), h=410)
+add("background-blur", "panel", "live/g2.png", 1894, 436, 834, (2229, 543, 2470, 625))
+add("chroma-screen", "panel", "card/chroma_key-000.png", 0, 0, 800, (116, 132, 752, 212))
+add("mic-on", "panel", "card/microphone-000.png", 0, 0, 800, (622, 50, 752, 122))
+add("list-browser-camera", "panel", "app/sources-picker.png", 0, 272, 800, (42, 278, 540, 332), h=300)
+add("list-webcam", "panel", "app/sources-picker.png", 0, 272, 800, (42, 349, 540, 403), h=300)
+add("add-source-phone", "panel", "pairing/dialog-add-source.png", 0, 0, 920, (32, 104, 888, 236))

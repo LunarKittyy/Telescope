@@ -29,18 +29,24 @@ Most desktops need nothing extra. Telescope makes its own microphone called **Te
 {% </tab> %}
 {% <tab key="windows" name="Windows"> %}
 Windows needs a virtual cable to carry the sound. On the Microphone card press **Install VB-Cable**. Telescope downloads VB-Audio's own setup and opens it. Windows asks for admin access and VB-Audio asks you to restart. Restart, then switch the microphone off and on again in Telescope.
+
+{% <pictures> %}
+{{ <picture src="steps/mic-install-cable.webp" alt="The Microphone card saying VB-Cable required, with the Install VB-Cable button outlined" /> }}
+{% </pictures> %}
 {% </tab> %}
 {% </tabs> %}
 
 ## Switch the microphone on {#switch-on .step}
 
-Switch on **Phone microphone** on the Microphone card, then start streaming. The phone asks for permission to record the first time.
+Switch on the **Microphone** card, then start streaming. The phone asks for permission to record the first time.
 
 {% <upcoming version="5.4.0"> %}
 An Android 12 or newer phone without the Telescope app can send its mic too, over [USB debugging](@/guides/usb-debugging.md).
 {% </upcoming> %}
 
-{{ <shot src="steps/mic.webp" alt="The Microphone card with its level meter, Gain, Auto level and Noise reduction" /> }}
+{% <pictures> %}
+{{ <picture src="steps/mic-on.webp" alt="The Microphone card with its switch outlined and on" /> }}
+{% </pictures> %}
 
 ## Pick it in your app {#pick .step}
 
@@ -49,15 +55,28 @@ In Discord, Zoom or whichever app you use, choose the microphone. Quit and reope
 {% <tabs group="os" label="Your system"> %}
 {% <tab key="linux" name="Linux"> %}
 Pick **Telescope Microphone**.
+
+{% <pictures> %}
+{{ <picture src="steps/mic-linux.webp" alt="A call app's microphone menu with Telescope Microphone picked" /> }}
+{% </pictures> %}
 {% </tab> %}
 {% <tab key="windows" name="Windows"> %}
 Pick **CABLE Output**.
+
+{% <pictures> %}
+{{ <picture src="steps/mic-windows.webp" alt="A call app's microphone menu with CABLE Output picked" /> }}
+{% </pictures> %}
 {% </tab> %}
 {% </tabs> %}
 
 ## Get the sound right {#sound .step}
 
 Speak and watch the meter on the card. Move **Gain**{{ <button_icon name="volume" /> }} until it moves well without turning red. **Auto level**{{ <button_icon name="waveform" /> }} evens out quiet and loud speech. **Noise reduction**{{ <button_icon name="denoise" /> }} takes out typing, fan noise and hiss. If you switch it on, turn off the noise suppression in your call app, since both at once can make voices thin.
+
+{% <pictures> %}
+{{ <picture src="steps/mic-meter.webp" alt="The Microphone card with a green level meter" caption="A good level" /> }}
+{{ <picture src="steps/mic-too-loud.webp" alt="The Microphone card with a level meter that reaches into the red" caption="Too loud, lower Gain" /> }}
+{% </pictures> %}
 
 {% <trouble> %}
 Nothing moves on the meter
