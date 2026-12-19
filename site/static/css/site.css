@@ -91,10 +91,10 @@ img, video { display: block; max-width: 100%; }
 .docs .sky { opacity: 0.14; }
 .stars { position: absolute; left: 0; top: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 
-/* the picture's own colours on the wall behind the window, with the sky's grain against banding */
+/* the picture's own colours on the wall behind the window, with the sky's grain against banding. The hue turns a little towards red, since dimmed yellow looks olive */
 .home main { overflow-x: clip; }
 .glow { position: absolute; inset: -190px -240px; z-index: -1; opacity: 0.44; pointer-events: none; -webkit-mask: radial-gradient(closest-side, #000 62%, transparent); mask: radial-gradient(closest-side, #000 62%, transparent); }
-.glow > div { position: absolute; inset: 170px 190px; filter: blur(70px) saturate(1.5) brightness(1.25); }
+.glow > div { position: absolute; inset: 170px 190px; filter: blur(70px) hue-rotate(-10deg) saturate(1.35) brightness(1.25); }
 .glow img { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 900ms ease-in-out; }
 .glow img.in { opacity: 0; }
 .glow::after { content: ""; position: absolute; inset: 0; background: var(--grain); }
@@ -143,9 +143,9 @@ img, video { display: block; max-width: 100%; }
 .live { object-fit: cover; }
 .camera-card { position: relative; aspect-ratio: 824 / 508; background: #242424; overflow: hidden; }
 .camera-card img { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
-.camera-card[data-on="13"] img[data-lens="13"], .camera-card[data-on="24"] img[data-lens="24"], .camera-card[data-on="113"] img[data-lens="113"] { visibility: visible; }
+.camera-card[data-on="15"] img[data-lens="15"], .camera-card[data-on="23"] img[data-lens="23"], .camera-card[data-on="85"] img[data-lens="85"] { visibility: visible; }
 .camera-card button { position: absolute; top: 21.2%; width: 26.8%; height: 21.4%; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
-.camera-card button[data-lens="13"] { left: 12.6%; } .camera-card button[data-lens="24"] { left: 41%; } .camera-card button[data-lens="113"] { left: 69.4%; }
+.camera-card button[data-lens="15"] { left: 12.6%; } .camera-card button[data-lens="23"] { left: 41%; } .camera-card button[data-lens="85"] { left: 69.4%; }
 .camera-card button { transition: background-color 120ms ease-out, box-shadow 120ms ease-out; }
 .camera-card button:hover { background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55); }
 .camera-card button:active { background: rgba(255, 255, 255, 0.2); }

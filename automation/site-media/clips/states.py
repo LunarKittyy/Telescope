@@ -1,9 +1,11 @@
 # Phone states for the Camera card, as lines for `telescope-rs scenes OUT --card camera_control --window --config-lines`.
+# python states.py window > window-states.jsonl (for `scenes OUT --site-window`)
+# python states.py setup > setup-states.jsonl (for `scenes OUT --setup-clip`)
 # python states.py lenses > lenses-states.jsonl      python states.py pro pro-map.json > pro-states.jsonl
 import json, math, sys
 sizes = [(3840, 2160), (1920, 1080), (1280, 720), (854, 480), (640, 480), (1440, 1080)]
 def lens(id="0", current=True, **fields):
-    cam = {"id": id, "current": current, "label": "Back ~24mm OIS", "facing": "back", "focalMm": 24, "hasOis": True,
+    cam = {"id": id, "current": current, "label": "Back ~23mm OIS", "facing": "back", "focalMm": 23, "hasOis": True,
            "hwLevel": "FULL", "supportsManualSensor": True, "supportsManualWB": True, "supportsManualFocus": True,
            "supportsFocusPoint": True, "supportsFlash": True, "minFocusDistance": 10.0, "isoMin": 50, "isoMax": 3200,
            "shutterMinNs": 100_000, "shutterMaxNs": 500_000_000, "aeCompMin": -8, "aeCompMax": 8, "aeCompStep": 0.167,
@@ -11,9 +13,9 @@ def lens(id="0", current=True, **fields):
            "h264Sizes": [{"width": w, "height": h} for w, h in sizes[:-1]], "zoomRatioMax": 1.0}
     cam.update(fields); return cam
 def state(current, **extra):
-    cams = [lens("2", current == "2", label="Back ~13mm", focalMm=13, hasOis=False),
+    cams = [lens("2", current == "2", label="Back ~15mm", focalMm=15, hasOis=False),
             lens("0", current == "0", zoomRatioMax=8.0, lensZooms=[5.0]),
-            lens("4", current == "4", label="Back ~113mm", focalMm=113)]
+            lens("4", current == "4", label="Back ~85mm", focalMm=85)]
     s = {"cameras": cams, "auto": True, "wb_manual": False, "ois": True, "focus_mode": "continuous", "focus_distance": 0.0, "ae_comp": 0, "nr_mode": 1,
          "edge_mode": 1, "black_level_lock": False, "torch": False, "battery": 64, "charging": False, "battery_temp_c": 30.0, "codecs": ["h264", "mjpeg"],
          "codec": "h264", "dynamic_bitrate": True, "stream_width": 1920, "stream_height": 1080}
@@ -33,7 +35,12 @@ def pro_values(f):
     t = f / 60
     return round(math.exp(seg(t, ISO))), int(round(seg(t, KEL) / 10) * 10), round(seg(t, DIO) / 10.0 * 1000) / 1000 * 10
 def main():
-    if sys.argv[1] == "lenses":
+    if sys.argv[1] == "window":
+        for c in ("2", "0", "4"):
+            print(json.dumps(state(c, auto=False, iso=400, shutter_ns=8_000_000)))
+    elif sys.argv[1] == "setup":
+        print(json.dumps(state("0")))
+    elif sys.argv[1] == "lenses":
         # the three lenses with auto exposure, then the same three with manual exposure
         for extra in ({}, dict(auto=False, iso=400, shutter_ns=8_000_000)):
             for c in ("2", "0", "4"):
