@@ -2874,6 +2874,8 @@ mod tests {
         assert_eq!(run(&gpu, &frame(), std::slice::from_mut(&mut slot)).data[0], 102, "and what it drew then is the history now");
     }
 
+    // macOS has no Vulkan backend
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn an_encoder_gives_back_the_command_buffers_of_a_frame_with_many_passes() {
         use wgpu::hal::{api::Vulkan, CommandEncoder as _, Device as _};
