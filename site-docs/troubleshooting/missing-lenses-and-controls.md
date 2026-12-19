@@ -28,7 +28,7 @@ Look for yours on [Tested phones](@/reference/tested-phones.md) to see what othe
 
 ## A control is greyed out {#greyed}
 
-Try another lens. Some front cameras and telephoto lenses have no manual exposure or white balance. Hover **Full manual control** or **Limited manual control** on the **Camera** card to see what the current lens can do.
+Try another lens. Some front cameras and telephoto lenses have no manual exposure or white balance. Hover a greyed out control on the **Camera** card to see why.
 
 {% <pictures> %}
 {{ <picture src="steps/camera-manual.webp" alt="The Camera card with Exposure on Manual and the ISO and shutter dials active" caption="A back camera with manual exposure" /> }}

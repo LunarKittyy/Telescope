@@ -18,7 +18,7 @@ checked = "5145677a5"
 
 ## Camera control {#camera-control}
 
-These are under **Camera** on the right of the window. Anything the current lens can't do is greyed out. Hover **Full manual control** or **Limited manual control** to see what it can do, or read [why lenses and controls go missing](@/troubleshooting/missing-lenses-and-controls.md).
+These are under **Camera** on the right of the window. Anything the current lens can't do is greyed out. Hover a control to see why, or read [why lenses and controls go missing](@/troubleshooting/missing-lenses-and-controls.md).
 
 Lens
 : Switches between the phone's real wide, main and telephoto lenses. On **Auto** the phone picks the lens as you zoom.
