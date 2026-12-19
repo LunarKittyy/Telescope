@@ -684,6 +684,8 @@ pub struct CameraControl {
     revs: Option<Revs>,
     /// The phone's state came with neither revisions nor a white balance mode: a phone from before `exposure`, `exposure_hold`, `wb_hold` and `wb_kelvin`.
     older_phone: bool,
+    /// The phone was asked to hold its white balance and nothing sent since: the temperature it holds is in the states it reports.
+    wb_holding: bool,
     /// What the person set (and what is saved), as the card's settings. What the phone shows live is on the card too but isn't this.
     person: Value,
     /// The card's settings as of the last look, so what changed since is told apart: the person's edits join `person`, the phone's don't.
@@ -759,6 +761,7 @@ impl CameraControl {
             last_edit: None,
             revs: None,
             older_phone: false,
+            wb_holding: false,
             person: Value::Null,
             live: Value::Null,
         };
@@ -769,6 +772,9 @@ impl CameraControl {
     }
 
     fn send(&mut self, body: Value) {
+        if matches!(body.get("action").and_then(Value::as_str), Some("wb_auto" | "wb_kelvin" | "wb_gains")) {
+            self.wb_holding = false;
+        }
         if self.stream.is_some() {
             self.out.bodies.push(body);
             self.last_edit = Some(std::time::Instant::now());
@@ -929,6 +935,7 @@ impl CameraControl {
         self.last_state = None;
         self.revs = None;
         self.older_phone = false;
+        self.wb_holding = false;
         self.stream = None;
         self.session = None;
         self.set_point_available(false, Some(false));
@@ -1134,12 +1141,29 @@ impl CameraControl {
         if !groups.is_empty() {
             self.adopt(state, &groups);
         }
+        // Readings from before the hold are of whatever the phone showed then, so the card's guess at Manual is put right from the
+        // held gains. After adopt, so it counts as the person's own and is saved
+        let held = self.take_held_wb(state);
         if let Some(on) = torch {
             self.set_torch(on, true);
             self.torch_on = on;
         }
         self.take_in_groups(state);
-        !groups.is_empty() || torch.is_some()
+        !groups.is_empty() || torch.is_some() || held
+    }
+
+    /// The temperature the phone holds, once it says so. True when the card changed.
+    fn take_held_wb(&mut self, state: &Value) -> bool {
+        if !self.wb_holding || state.get("wb_mode").and_then(Value::as_str) != Some("hold") {
+            return false;
+        }
+        let was = (self.kelvin.value, self.tint.value);
+        self.estimate_wb_from(state);
+        let changed = was != (self.kelvin.value, self.tint.value);
+        if changed {
+            self.out.saves += 1;
+        }
+        changed
     }
 
     /// What the frames say now (the readings Manual starts from) from a poll of the lens the card shows, which no revision announces.
@@ -1270,9 +1294,12 @@ impl CameraControl {
             self.wb.tips[1].clear();
         }
 
-        let focus = self.slider_to_diopters(self.focus_slider.value);
-        self.focus_max_diopters = if caps.min_focus_distance > 0.0 { caps.min_focus_distance } else { 10.0 };
-        self.set_focus_slider_value(focus.min(self.focus_max_diopters)); // same distance on the new scale
+        // Only a lens that takes a distance changes the scale, so one that doesn't leaves the distance as it was (like the phone)
+        if caps.manual_focus {
+            let focus = self.slider_to_diopters(self.focus_slider.value);
+            self.focus_max_diopters = if caps.min_focus_distance > 0.0 { caps.min_focus_distance } else { 10.0 };
+            self.set_focus_slider_value(focus.min(self.focus_max_diopters)); // same distance on the new scale
+        }
         // A point is only let go of on a switch (drop_point_focus): this also runs for the lens the card is on already
         let focus_mode = self.focus_mode_on_card();
         if focus_mode != Mode::Point && mode_after_switch(focus_mode, caps.manual_focus, caps.af_lock) == Mode::Auto {
@@ -1409,6 +1436,7 @@ impl CameraControl {
                 self.send_wb_gains();
             } else {
                 self.send(json!({"action": "wb_hold"}));
+                self.wb_holding = true;
             }
         } else {
             self.send(json!({"action": "wb_auto"}));
@@ -2411,7 +2439,8 @@ mod hold_tests {
     fn a_lens_switch_leaves_the_card_what_the_phone_keeps() {
         let fixture: Value = serde_json::from_str(include_str!("../../../../../docs/lens-reset.json")).unwrap();
         let everything = json!({"id": "old", "supportsManualSensor": true, "supportsManualWB": true, "supportsManualFocus": true,
-                                "supportsAeLock": true, "supportsAwbLock": true, "supportsAfLock": true, "supportsFocusPoint": true});
+                                "supportsAeLock": true, "supportsAwbLock": true, "supportsAfLock": true, "supportsFocusPoint": true,
+                                "isoMin": 50, "isoMax": 3200, "shutterMinNs": 100_000, "shutterMaxNs": 1_000_000_000, "minFocusDistance": 20.0});
         let mode = |v: &Value| match v.as_str() {
             Some("manual") => Mode::Manual,
             Some("hold") => Mode::Hold,
@@ -2419,7 +2448,10 @@ mod hold_tests {
             _ => Mode::Auto,
         };
         for case in fixture["cases"].as_array().unwrap() {
-            let mut lens = case["lens"].clone();
+            let mut lens = everything.clone();
+            for (key, value) in case["lens"].as_object().unwrap() {
+                lens[key] = value.clone();
+            }
             lens["id"] = "new".into();
             // Picked on the computer, or heard of as a switch from elsewhere (Auto zoom)
             for picked in [true, false] {
@@ -2436,6 +2468,11 @@ mod hold_tests {
                 c.set_focus_index(match before("focus") { Mode::Auto => 0, Mode::Point => 1, _ => 2 });
                 c.manual_focus = before("focus") == Mode::Manual;
                 c.point_focus = before("focus") == Mode::Point;
+                if let Some(values) = case.get("values") {
+                    c.iso.set_value(values["iso"].as_f64().unwrap());
+                    c.shutter.set_value(values["shutter_ns"].as_f64().unwrap());
+                    c.set_focus_slider_value(values["focus_distance"].as_f64().unwrap());
+                }
                 if picked {
                     c.on_lens_selected(&lens);
                 } else {
@@ -2447,6 +2484,18 @@ mod hold_tests {
                 assert_eq!(c.wb_mode(), after("wb"), "{what}: wb");
                 assert_eq!(c.focus_mode_on_card(), after("focus"), "{what}: focus");
                 assert_eq!(c.focus.enabled[1], lens["supportsFocusPoint"] == true, "{what}: Point offered");
+                if let Some(kept) = case.get("kept") {
+                    // And back again, where what the switch left is what there is
+                    for back in [false, true] {
+                        if back {
+                            c.on_lens_selected(&everything);
+                        }
+                        for (key, config) in [("iso", "iso"), ("shutter_ns", "shutter_ns"), ("focus_distance", "focus_diopters")] {
+                            let (want, got) = (kept[key].as_f64().unwrap(), c.config()[config].as_f64().unwrap());
+                            assert!((got - want).abs() <= want * 0.01, "{what}, back {back}: {key} is {got}, not {want}");
+                        }
+                    }
+                }
             }
         }
     }
