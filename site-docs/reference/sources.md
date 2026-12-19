@@ -97,7 +97,7 @@ The camera in use is named on the **Connection** card instead of in a banner. Yo
 
 ### DSLR live view {#dslr-live-view}
 
-Linux has everything it needs built in. Windows uses its own camera driver, for Nikon and Canon cameras in PTP mode. It's been tried with a real Nikon. Canon hasn't been tried yet.
+Linux has everything it needs built in. Windows uses its own camera driver, for Nikon and Canon cameras in PTP mode.
 
 Picture
 : Small, about 640x426 at 30 fps on one older DSLR.
