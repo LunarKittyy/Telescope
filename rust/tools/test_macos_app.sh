@@ -82,7 +82,13 @@ let arguments = CommandLine.arguments
 guard let target = NSWorkspace.shared.runningApplications.first(where: { $0.executableURL?.lastPathComponent == "telescope-rs" }) else { exit(2) }
 let app = AXUIElementCreateApplication(target.processIdentifier)
 var all: [AXUIElement] = []
-walk(read(app, kAXWindowsAttribute).map { ($0 as! [AXUIElement]) }?.first ?? app) { all.append($0) }
+// The app only fills its tree once something has asked for it, so the first read finds little more than the window
+for _ in 0..<10 {
+    all = []
+    walk(read(app, kAXWindowsAttribute).map { ($0 as! [AXUIElement]) }?.first ?? app) { all.append($0) }
+    if all.count > 15 { break }
+    Thread.sleep(forTimeInterval: 1)
+}
 if arguments[1] == "dump" {
     print("trusted=\(AXIsProcessTrusted()) elements=\(all.count)")
     for e in all {
