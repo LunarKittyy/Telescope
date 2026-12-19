@@ -1764,6 +1764,27 @@ fn wb_hold_populates_desktop_kelvin_from_measured_gains() {
     assert_eq!(r.cam.tint.value, 0);
 }
 
+#[test]
+fn manual_white_balance_shows_what_the_phone_holds_not_an_old_reading() {
+    let held = |revs, wb_mode: &str, r: f64, b: f64| grouped_state(revs, &[], json!({"wb_mode": wb_mode, "wb_manual": wb_mode != "auto", "wb_r": r, "wb_b": b}));
+    let mut r = Rig::new();
+    r.start();
+    // The last state was read while 4000 K was set by hand; auto has moved on since
+    r.state(grouped_state([0; 5], &[], json!({"wb_mode": "kelvin", "wb_manual": true, "wb_kelvin": 4000, "wb_tint": 0, "wb_r": 1.4, "wb_b": 2.1})));
+    r.ui("wb-picked", vec![json!(0)]);
+    r.ui("wb-picked", vec![json!(1)]);
+    r.event(polled(held([0, 2, 0, 0, 0], "hold", 2.0, 2.0)));
+    assert_eq!((r.cam.kelvin.value, r.cam.tint.value), (5500, 0));
+    assert_eq!(r.props()["kelvin"], 5500);
+    assert_eq!((r.cam.get_config()["wb_manual"].clone(), r.cam.get_config()["wb_kelvin"].clone()), (json!(true), json!(5500)));
+    r.clear();
+    r.ui("kelvin-moved", vec![json!(4000)]);
+    assert_eq!(r.sent(), [json!({"action": "wb_kelvin", "kelvin": 4000, "tint": 0})]);
+    // A state read before that says nothing about what is set now
+    r.event(polled(held([0, 2, 0, 0, 0], "hold", 2.0, 2.0)));
+    assert_eq!(r.cam.kelvin.value, 4000);
+}
+
 // ── A lens the phone switched while holding ──
 
 #[test]
