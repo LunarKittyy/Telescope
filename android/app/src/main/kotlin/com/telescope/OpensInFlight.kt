@@ -32,6 +32,13 @@ class OpensInFlight {
         now?.invoke()
     }
 
+    // whenSettled, and while an open is still unanswered [later] is asked to run a give-up for it. Asked first: [block] may
+    // end the thread [later] posts to
+    fun whenSettledOrGivenUp(later: (() -> Unit) -> Unit, block: () -> Unit) {
+        if (!idle) later(::giveUp)
+        whenSettled(block)
+    }
+
     // Stops waiting: the camera service never answered
     fun giveUp() {
         val run = synchronized(this) { take() }

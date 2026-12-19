@@ -1117,12 +1117,11 @@ class CameraSessionController(
                 teardown()
             } finally {
                 // A camera still opening answers later: the thread stays up to close it, and the lease waits for that
-                opens.whenSettled {
+                opens.whenSettledOrGivenUp({ giveUp -> h.postDelayed(giveUp, OPEN_SETTLE_MS) }) {
                     runCatching { handlerThread?.quitSafely() }
                     onStopped?.invoke()
                     stopFinished()
                 }
-                h.postDelayed({ opens.giveUp() }, OPEN_SETTLE_MS)
             }
         }
         if (!posted) {
