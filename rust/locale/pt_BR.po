@@ -4186,6 +4186,9 @@ msgstr ""
 msgid "Pick Telescope as the camera in Discord, Zoom or your browser. Quit an app that was already open fully (closing the window isn't enough if it's still in the tray) and open it again."
 msgstr ""
 
+msgid "Pick Telescope in your app"
+msgstr ""
+
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "Escolha um arquivo LUT .cube para aplicar sobre a correção."
 

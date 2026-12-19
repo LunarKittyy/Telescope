@@ -492,6 +492,8 @@ pub struct State {
     pub preview_dirty: Arc<std::sync::atomic::AtomicBool>,
     /// The stream flow's slot_memory: which virtual camera each source went to last.
     pub slot_memory: Rc<RefCell<std::collections::BTreeMap<String, u32>>>,
+    /// The stream flow's mic_only: the sources whose next stream starts with the camera off.
+    pub mic_only: Rc<RefCell<std::collections::BTreeSet<String>>>,
     /// Sources only remembered once their settings change (a browser).
     pub changes_only: Vec<String>,
     pub save_failure_notified: bool,
@@ -633,6 +635,7 @@ impl State {
             photo_messages: BTreeMap::new(),
             preview_dirty: Arc::new(std::sync::atomic::AtomicBool::new(true)),
             slot_memory: Rc::default(),
+            mic_only: Rc::default(),
             changes_only: Vec::new(),
             save_failure_notified: false,
             reset_pending: None,
@@ -1249,6 +1252,7 @@ impl State {
             self.bus.emit(Event::CardFolded { key, folded: true });
         }
         *self.slot_memory.borrow_mut() = window.output_slots.iter().filter_map(|(id, slot)| Some((id.clone(), u32::try_from(slot.as_u64()?).ok()?))).collect();
+        *self.mic_only.borrow_mut() = profiles::mic_only(cfg);
         self.selected = window.selected_device.clone();
         self.bar.load(window.bar_pins.clone());
         self.saved_layout = window.card_layout.clone();
@@ -1704,6 +1708,7 @@ impl State {
         let window = WindowState { selected_device: self.selected.clone(), collapsed: self.collapse.keys(), output_slots: self.slot_memory.borrow().iter().map(|(id, slot)| (id.clone(), json!(slot))).collect(), bar_pins: Some(self.bar.persisted()), card_layout: self.saved_layout.clone() };
         merge_for_save(&mut cfg, &window, &sections);
         profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
+        profiles::set_mic_only(&mut cfg, &self.mic_only.borrow());
         if self.file.save(&mut cfg) {
             self.save_failure_notified = false;
             self.unsaved_profiles.clear();
@@ -1785,6 +1790,7 @@ impl State {
 
     pub fn forget_device_settings(&mut self, id: &str) {
         self.slot_memory.borrow_mut().remove(id);
+        self.mic_only.borrow_mut().remove(id);
         self.unsaved_profiles.retain(|s| s.device.as_deref() != Some(id));
         self.unsaved_copies.retain(|(_, new)| new != id);
         if let Ok(mut cfg) = self.file.load_strict() {
@@ -1806,6 +1812,11 @@ impl State {
             memory.insert(new.to_string(), slot);
         }
         drop(memory);
+        let mut mic_only = self.mic_only.borrow_mut();
+        if mic_only.contains(old) {
+            mic_only.insert(new.to_string());
+        }
+        drop(mic_only);
         let copies: Vec<_> = self.unsaved_profiles.iter().filter(|s| s.device.as_deref() == Some(old)).cloned()
             .map(|mut s| { s.device = Some(new.to_string()); s }).collect();
         self.unsaved_profiles.extend(copies);

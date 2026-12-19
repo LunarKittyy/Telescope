@@ -17,6 +17,7 @@ use telescope_core::{BusSender, Host};
 /// The phone app's download link (version.release_asset_url): dev builds point at nightly.
 pub const APK_URL: &str = "https://github.com/LunarKittyy/Telescope/releases/download/nightly/Telescope.apk";
 
+const PICK_TITLE: &str = n_("Pick Telescope in your app");
 const LINUX_INSTALL_HINT: &str = n_("Install the v4l2loopback package. Fedora and Nobara: v4l2loopback (from RPM Fusion). Debian, Ubuntu and Arch: v4l2loopback-dkms.");
 
 /// How far this computer's virtual camera is set up.
@@ -237,17 +238,17 @@ impl Onboarding {
             tipped(step("Start streaming", tr("Top right of this window"), "status_dim", false, String::new(), false), tr("Click Start streaming in the top right corner of this window."))
         };
         let pick = if self.no_vcam {
-            tipped(step("Pick Telescope in your app", tr("Not on macOS yet"), "status_dim", true, String::new(), false),
+            tipped(step(PICK_TITLE, tr("Not on macOS yet"), "status_dim", true, String::new(), false),
                    tr("The picture shows in this window. Other apps can't use it as a camera on macOS yet."))
         } else if self.picked {
-            step("Pick Telescope in your app", tr("Done."), "status_dim", true, String::new(), false)
+            step(PICK_TITLE, tr("Done."), "status_dim", true, String::new(), false)
         } else {
             let tip = if self.linux {
                 tr("Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again.")
             } else {
                 tr("Pick Telescope as the camera in Discord, Zoom or your browser. Quit an app that was already open fully (closing the window isn't enough if it's still in the tray) and open it again.")
             };
-            tipped(step("Pick Telescope in your app", tr("Already open? Quit it and open it again."), "status_dim", false, String::new(), false), tip)
+            tipped(step(PICK_TITLE, tr("Already open? Quit it and open it again."), "status_dim", false, String::new(), false), tip)
         };
         vec![vcam, app, pair, start, pick]
     }

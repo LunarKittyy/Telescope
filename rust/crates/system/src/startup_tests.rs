@@ -317,6 +317,17 @@ fn with_the_window_hidden_an_app_does_not_start_for_a_phone_that_left() {
 }
 
 #[test]
+fn starting_for_an_app_turns_a_mic_only_camera_on_first() {
+    let mut r = Rig::new();
+    r.start_on("watched");
+    r.host.camera_off = true;
+    r.ready("p1", true);
+    r.watched(true);
+    let calls = r.host.calls.join(",");
+    assert!(calls.contains("set_camera_on true true,start_stream"), "{calls}");
+}
+
+#[test]
 fn an_app_opening_the_camera_just_after_the_window_comes_back_waits_for_a_fresh_check() {
     // Hidden, the phone wasn't checked: the ready from before it was hidden says nothing about now
     let mut r = Rig::watching();
