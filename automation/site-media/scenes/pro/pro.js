@@ -13,8 +13,8 @@ $("world").style.transform = `translate(${-CROP.x * S}px, ${-CROP.y * S}px) scal
 const feed = makePhoto("main");
 $("feedbox").appendChild(feed);
 
-// the shark sits half a metre from the phone, 2 diopters (1 / metres); BLUR is how soft it gets for each one the focus is off
-const SHARK = 2.0, BLUR = 0.0045;
+// the moth sits half a metre from the phone, 2 diopters (1 / metres); BLUR is how soft it gets for each one the focus is off
+const MOTH = 2.0, BLUR = 0.0045;
 
 const stars = (() => {
   let s = 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -41,7 +41,7 @@ async function seek(t) {
   // ISO: each doubling is one stop brighter; white balance: a higher setting warms the picture
   const ev = Math.log2(st.iso / 400);
   const wb = clamp((st.k - 5500) / 2600, -1, 1) * 0.55;
-  feed.show({ t, loop: DURATION, wb, blur: Math.abs(st.d - SHARK) * BLUR, filter: `brightness(${Math.pow(2, ev * 0.42).toFixed(3)}) contrast(${(1 + Math.max(0, ev) * 0.04).toFixed(3)})` });
+  feed.show({ t, loop: DURATION, wb, blur: Math.abs(st.d - MOTH) * BLUR, filter: `brightness(${Math.pow(2, ev * 0.42).toFixed(3)}) contrast(${(1 + Math.max(0, ev) * 0.04).toFixed(3)})` });
 
   $("cursor").style.transform = `translate(${(st.cx - 2).toFixed(2)}px, ${(st.cy - 2).toFixed(2)}px) scale(${(1 - 0.1 * st.press).toFixed(3)})`;
   $("click").style.opacity = 0;

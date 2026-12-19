@@ -32,7 +32,7 @@ fn make(name: &str) -> Result<Box<dyn Plugin>, String> {
         "chroma_key" => Box::new(telescope_effects::chroma_key::ChromaKeyPlugin::with_reader(telescope_effects::shared::picture_reader(Arc::new(telescope_media::FfmpegMedia)))),
         "desk" => Box::new(telescope_effects::desk::DeskPlugin::new()),
         "fun_pack" => Box::new(telescope_effects::fun_pack::FunPackPlugin::new()),
-        other => return Err(format!("no effect called {other} (chroma_key, desk, colour_grading, fun_pack, framing, composite)")),
+        other => return Err(format!("no effect called {other} (chroma_key, desk, colour_grading, fun_pack, framing, composite, cinema)")),
     })
 }
 
@@ -166,6 +166,29 @@ fn grading(w: u32, h: u32, configs: &[Value]) -> Result<(), String> {
     })
 }
 
+/// Cinema tools as the preview shows them: the tint on the picture and the lines painted over it.
+fn cinema(w: u32, h: u32, configs: &[Value]) -> Result<(), String> {
+    use telescope_core::preview::PreviewPass;
+    let mut plugin = telescope_effects::cinema::CinemaPlugin::new();
+    plugin.set_config(&configs[0]).map_err(|_| "the plugin turned the settings down".to_string())?;
+    plugin.on_plugins_ready(&mut FakeHost::new());
+    let layer = plugin.layer();
+    each_frame(w, h, |_, mut frame| {
+        layer.tint(&mut frame);
+        if let Some(over) = layer.paint(w, h, w as f32 / 800.0) {
+            let mut data = frame.data.to_vec();
+            for (p, o) in data.as_chunks_mut::<4>().0.iter_mut().zip(over.data.as_chunks::<4>().0) {
+                let a = o[3] as u32;
+                for c in 0..3 {
+                    p[c] = ((o[c] as u32 * a + p[c] as u32 * (255 - a) + 127) / 255) as u8;
+                }
+            }
+            frame = Frame::new(w, h, PixelFormat::Rgba, data);
+        }
+        Ok(frame)
+    })
+}
+
 fn switched_on(config: &Value) -> Value {
     let mut config = config.clone();
     config["on"] = json!(true);
@@ -190,6 +213,7 @@ pub fn run(words: &[String]) -> Result<(), String> {
     match name.as_str() {
         "framing" => return framing(w, h, &configs),
         "colour_grading" => return grading(w, h, &configs),
+        "cinema" => return cinema(w, h, &configs),
         "composite" => return composite(w, h, &configs, &value("--second").ok_or("composite needs --second FILE, the other camera's frame")?),
         _ => {}
     }

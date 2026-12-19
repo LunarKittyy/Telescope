@@ -1,8 +1,8 @@
-// The camera's picture: a photo of a plush shark, which a page can crop, move, blur and expose. Include it as ../common/photo.js; ?pictures=FOLDER_URL/ takes the lens pictures from another folder
+// The camera's picture: a photo of a plush moth, which a page can crop, move, blur and expose. Include it as ../common/photo.js; ?pictures=FOLDER_URL/ takes the lens pictures from another folder
 (() => {
-  const LENS = { wide: "lens-15", main: "lens-23", tele: "lens-85" }, ROOM = { room: "room-23" };
+  const LENS = { wide: "lens-15", main: "lens-23", tele: "lens-85" };
   const here = document.currentScript.src, other = new URLSearchParams(location.search).get("pictures");
-  const file = name => new URL(LENS[name] ? `${LENS[name]}.webp` : `${ROOM[name]}.webp`, LENS[name] ? other || new URL("../../../../site/media/pictures/", here) : here).href;
+  const file = name => new URL(`${LENS[name]}.webp`, other || new URL("../../../../site/media/pictures/", here)).href;
   // a phone in a clamp still moves a little; both ways fit a whole number of times into the loop, so it never jumps
   const sway = (t, loop) => { const a = 2 * Math.PI * t / loop; return [Math.sin(a) * 0.0022 + Math.sin(2 * a + 1) * 0.0008 - 0.0008 * Math.sin(1), Math.sin(2 * a) * 0.0018]; };
   window.makePhoto = name => {

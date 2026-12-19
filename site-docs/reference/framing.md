@@ -20,9 +20,9 @@ checked = "cf78e81a2"
 
 Finds you and zooms and pans to follow. It's under **People** and needs the [vision download](#the-vision-download).
 
-{{ <shot src="steps/framing-wide.webp" alt="The wide picture from the camera with a plush shark on a chair" /> }}
+{{ <shot src="steps/framing-wide.webp" alt="The wide picture from the camera with a plush moth on a chair" /> }}
 
-{{ <shot src="framing-poster.webp" alt="The same scene zoomed in on the shark by Auto framing" /> }}
+{{ <shot src="framing-poster.webp" alt="The same scene zoomed in on the moth by Auto framing" /> }}
 
 Framing{{ <button_icon name="framing" /> }}
 : How much of you shows, from your head to your full body. Two people are framed together. With nobody there for two seconds it zooms out.

@@ -21,7 +21,7 @@ checked = "e4e9dc258"
 - Up to three more: a phone, the [browser camera](@/guides/iphone-webcam.md) or a [webcam](@/guides/webcam-capture-card-dslr.md)
 {% </needs> %}
 
-{{ <shot src="one-picture-poster.webp" alt="One picture with a plush shark filling the frame and a small view of a handwritten page in the bottom right corner" /> }}
+{{ <shot src="one-picture-poster.webp" alt="One picture with a plush moth filling the frame and a small view of a handwritten page in the bottom right corner" /> }}
 
 ## Switch on one picture {#switch-on .step}
 

@@ -1,6 +1,6 @@
 # Site media
 
-The tooling behind the clips on the website and in the README (setup, pro, lenses, framing, chroma, desk, fun, grading and one-picture). None of them are screen recordings. Each one is a small web page that can be seeked to any moment, photographed frame by frame in Chromium, then encoded. The app's own windows and cards come from `telescope-rs scenes`. The effects (chroma key, Desk mode, Auto framing, colour grading, the Fun pack and the several-cameras layouts) run through the real plugins with `telescope-rs effect`, to show what the current build does. The pictures are photos of a plush shark and of a handwritten page, and `scenes/common/photo.js` puts them in the pages. There's no stock or face footage.
+The tooling behind the clips on the website and in the README (setup, pro, lenses, framing, chroma, desk, fun, grading and one-picture). None of them are screen recordings. Each one is a small web page that can be seeked to any moment, photographed frame by frame in Chromium, then encoded. The app's own windows and cards come from `telescope-rs scenes`. The effects (chroma key, Desk mode, Auto framing, colour grading, the Fun pack and the several-cameras layouts) run through the real plugins with `telescope-rs effect`, to show what the current build does. The pictures are photos of a plush moth and of a handwritten page, and `scenes/common/photo.js` puts them in the pages. There's no stock or face footage.
 
 ## You need
 
@@ -61,6 +61,10 @@ python clips/one_picture.py
 
 **desk and framing.** These use a photo directly: `python clips/desk.py` and `python clips/framing.py`. Auto framing needs the vision download. Get it in the app, or point `TELESCOPE_VISION_PACK` at its folder.
 
+**The focus peaking still.** `site/media/steps/focus-peaking.webp` is the main photo with Cinema tools' own outlines and lines of thirds, made with `telescope-rs effect cinema 1600 900 --config '{"peaking": true, "guides": "thirds"}'` and halved to 800x450.
+
+**The QR outline still.** `site/media/steps/qr-outline.webp` is the main photo with a made-up Wi-Fi code put in its corner. The outline follows the corners QR code reader finds in that picture, in its own colours and widths for a 520 px wide preview.
+
 The scripts in `clips/` write `work/NAME/c%05d.png` directly. Skip `render.py` and go to `encode.sh`.
 
 Look at the frames before you encode them. An effect that does nothing looks like a fine clip until you compare it with the first frame.
@@ -85,7 +89,7 @@ To change the picture in the app, replace `site/media/pictures/lens-23.webp`, or
 
 ## Other photos
 
-The photos are in `site/media/pictures`, one for each lens button (15, 23 and 85 mm). To make every clip with another set, put files with the same names in a folder and set `SITE_MEDIA_PICTURES` to it. `render.py`, `shoot.py`, `banner.py` and the scripts in `clips/` take them from there. The chroma key picks its colour from the paper in the photo. If it leaves some paper behind, or Auto framing doesn't find the shark, put a `clips.json` in the same folder with another `chroma_tolerance` or `framing_view` (left, top and width of the crop).
+The photos are in `site/media/pictures`, one for each lens button (15, 23 and 85 mm). To make every clip with another set, put files with the same names in a folder and set `SITE_MEDIA_PICTURES` to it. `render.py`, `shoot.py`, `banner.py` and the scripts in `clips/` take them from there. The chroma key picks its colour from the paper in the photo. If it leaves some paper behind, or Auto framing doesn't find the moth, put a `clips.json` in the same folder with another `chroma_tolerance` or `framing_view` (left, top and width of the crop).
 
 ## Pictures in the guides
 
@@ -128,4 +132,4 @@ Generated pictures such as `scenes/pro/card/`, `scenes/lenses/img/` and the app 
 
 All fonts are free to redistribute under the SIL Open Font License 1.1 and come from Google Fonts: Bricolage Grotesque, Instrument Sans, Inter and JetBrains Mono.
 
-The three phone pictures are crops of Telescope's own Android app with the emulator's clock showing 9:41. The shark and the page are my own photos. The call window and the stars are drawn in code. The names in the scenes (Pixel 9 Pro, Studio PC, Sam) are made up.
+The three phone pictures are crops of Telescope's own Android app with the emulator's clock showing 9:41. The moth and the page are my own photos. The call window and the stars are drawn in code. The names in the scenes (Pixel 9 Pro, Studio PC, Sam) are made up.
