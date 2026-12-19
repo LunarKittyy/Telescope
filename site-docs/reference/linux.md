@@ -2,11 +2,95 @@
 title = "Virtual camera on Linux: Telescope"
 description = "Set up v4l2loopback and adb by hand, load the camera at startup, OBS as a Flatpak."
 weight = 15
-template = "moved.html"
 
 [extra]
 nav = "Virtual camera on Linux"
 group = "System"
 hint = "Setting up v4l2loopback by hand"
-to = "https://github.com/LunarKittyy/Telescope/blob/master/docs/setup.md#linux"
+h1 = "Virtual camera on Linux"
+lede = "The AppImage, the camera module, adb and the USB link. The setup checklist covers this for most people."
+describes = "5.3"
+meta = "Looking for steps? [Use your phone as a webcam on Linux](@/guides/phone-webcam-linux.md)."
+next = ["troubleshooting/virtual-camera-wont-load.md", "reference/connection.md", "guides/phone-webcam-linux.md"]
+covers = ["docs/setup.md", "rust/crates/outputs/src/linux_setup.rs", "rust/crates/link/src/adb.rs"]
+checked = "8ca8eafdf"
 +++
+
+## The AppImage {#appimage}
+
+`Telescope-x86_64.AppImage` is one file with the whole app. It needs Ubuntu 22.04, Debian 12, Fedora 36 or newer, and `libfuse2` doesn't need to be installed. Make it executable with `chmod +x`, or in your file manager's Properties.
+
+Put it somewhere you can write to, like `~/Applications`. Updating replaces the file there, removing the old one only once the new one has started. In a folder you can't write to, **Update** opens the download page.
+
+The first start adds Telescope to your app menu. Starting the file from a new place points the entry there.
+
+## The virtual camera package {#package}
+
+Telescope loads and unloads `v4l2loopback` but doesn't install it.
+
+| Distro | Package |
+|---|---|
+| Debian, Ubuntu, Mint | `v4l2loopback-dkms` |
+| Arch | `v4l2loopback-dkms`, plus `linux-headers` (or `linux-lts-headers`) |
+| Nobara | `v4l2loopback` |
+| Fedora | `v4l2loopback` from [RPM Fusion](https://rpmfusion.org/) |
+
+Telescope loads the module when you start streaming. A dialog asks for your password, with **Also switch it on at every startup** ticked. Without a graphical password prompt (no pkexec or polkit agent) it shows the command to run, with a **Copy** button. Secure Boot can block it, see [Secure Boot](@/troubleshooting/virtual-camera-wont-load.md#secure-boot).
+
+**Virtual camera & phone** in Settings loads and unloads it too. By hand:
+
+```sh
+sudo modprobe v4l2loopback devices=2 video_nr=10,11 \
+  card_label="OBS Virtual Camera,Telescope" exclusive_caps=1
+```
+
+Old setups still call the camera **Phone Camera** until you click **Unload**, then **Load**. Pick it again in apps like Discord.
+
+## Load it when the computer starts {#boot}
+
+**Load when the computer starts** under **Virtual camera & phone** writes `99-telescope-v4l2loopback.conf` to `/etc/modprobe.d/` and `/etc/modules-load.d/`. Unticking it removes them. It won't write them if another config already sets `v4l2loopback` options. Extra cameras added while it's on are included.
+
+{% <fold title="By hand on Fedora, Nobara and other dracut distros"> %}
+```sh
+echo 'options v4l2loopback devices=2 video_nr=10,11 card_label="OBS Virtual Camera,Telescope" exclusive_caps=1' \
+  | sudo tee /etc/modprobe.d/98-v4l2loopback.conf
+
+sudo rm -f /etc/modprobe.d/v4l2loopback.conf
+echo "v4l2loopback" | sudo tee /etc/modules-load.d/v4l2loopback.conf
+sudo dracut --force
+```
+{% </fold> %}
+
+## adb (optional) {#adb}
+
+Only for pairing or installing the phone app over USB. Wi-Fi works without it.
+
+```sh
+sudo apt install adb             # Debian, Ubuntu
+sudo dnf install android-tools   # Fedora, Nobara
+sudo pacman -S android-tools     # Arch
+```
+
+## The USB link without adb {#usb-link}
+
+{% <upcoming version="5.4.0"> %}
+With a phone on the cable, Telescope can talk to it over USB itself instead of through `adb`, with a lower and steadier delay. It needs a one-time udev rule, so only the person logged in at the computer can open the phone. Over SSH with nobody at the desk, adb is used.
+
+Click **Set up** on the **USB link** row under **Virtual camera & phone**, or let the password prompt that loads the camera write it too. **Remove** takes it away. A plugged-in phone still has access until unplugged. **Remove all** removes the camera and the rule together. The rule and the camera don't depend on each other.
+
+The rule is one line in `/etc/udev/rules.d/70-telescope-aoa.rules`:
+
+```
+SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d0[0145]", TAG+="uaccess"
+```
+
+The first time, the phone asks to open Telescope for the USB link. Tick **Always open**. It shows a quiet notification while the link is up, and quitting Telescope returns the phone to normal USB.
+{% </upcoming> %}
+
+## OBS as a Flatpak {#flatpak}
+
+It can't see cameras until you let it:
+
+```sh
+flatpak override --user --device=all com.obsproject.Studio
+```

@@ -8,7 +8,7 @@ nav = "Linux with an Android phone"
 group = "Set up"
 hint = "From nothing installed to a picture in a call"
 h1 = "Your Android phone as a webcam on Linux"
-lede = "Telescope makes the phone's camera show up as a normal webcam in Discord, Zoom, OBS and other apps. It's free, and this page goes from nothing installed to a picture in a call."
+lede = "Telescope makes the phone's camera show up as a normal webcam in Discord, Zoom, OBS and other apps. It's free. This page goes from nothing installed to a picture in a call."
 meta = "Not your setup? [Windows](@/guides/phone-webcam-windows.md), [iPhone](@/guides/iphone-webcam.md) or [a webcam or DSLR](@/guides/webcam-capture-card-dslr.md)"
 next = ["guides/look-better-on-calls.md", "guides/keep-the-phone-streaming.md", "guides/phone-microphone.md", "reference/camera.md"]
 covers = ["docs/setup.md", "tools/install.sh"]
@@ -100,7 +100,7 @@ Telescope opens with a checklist. Point the phone's camera at the code under **P
 
 {{ <shot src="steps/checklist.webp" alt="The Get set up checklist with a download code under Phone app and an Add device button under Add your phone" /> }}
 
-The app isn't from the Play Store, and Android checks with you before installing it. Allow installs from your browser when it asks. If Play Protect warns you, tap **More details**, then **Install anyway**.
+The app isn't from the Play Store. Android checks with you before installing it. Allow installs from your browser when it asks. If Play Protect warns you, tap **More details**, then **Install anyway**.
 
 {% <upcoming version="5.4.0"> %}
 A phone with Android 12 or newer can stream without the Telescope app on it. USB debugging has to be on, and you only get the picture, without the phone's camera controls.
