@@ -394,6 +394,9 @@ msgstr "Một ứng dụng khác đang dùng webcam. Hãy tắt webcam trong ứ
 msgid "Another app loaded v4l2loopback with other settings and without {device}. Close that app and run this command to give Telescope control:"
 msgstr "Một ứng dụng khác đã nạp v4l2loopback với các cài đặt khác và không có {device}. Hãy đóng ứng dụng đó và chạy lệnh này để cấp quyền điều khiển cho Telescope:"
 
+msgid "Another app loaded v4l2loopback without Telescope's camera. Close that app, run this command, then check again."
+msgstr ""
+
 msgid "Another app may be using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "Một ứng dụng khác có thể đang dùng webcam. Hãy tắt webcam trong ứng dụng đó, sau đó bắt đầu truyền phát tại đây."
 
@@ -5296,6 +5299,9 @@ msgstr "Đã đặt xuất ra {camera} nhưng không có luồng phát nào đan
 msgid "Set up"
 msgstr ""
 
+msgid "Set up differently"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr "Thiết lập thêm camera ảo"
 
@@ -8761,6 +8767,12 @@ msgid "firewalld blocks the phone"
 msgstr ""
 
 msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
+msgstr ""
+
+msgid "firewalld is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
+msgstr ""
+
+msgid "firewalld may block the phone"
 msgstr ""
 
 msgctxt "search"

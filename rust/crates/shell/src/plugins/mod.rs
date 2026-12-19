@@ -21,14 +21,12 @@ pub fn builtins(services: Option<&Services>, bus: &BusSender) -> Vec<Box<dyn Plu
             if ready || !cfg!(target_os = "linux") {
                 return onboarding::VcamState { ready, ..Default::default() };
             }
-            // Linux: a module that isn't loaded yet counts as ready once installed, unless Secure Boot will refuse it
+            // Linux: a camera the first Start can set up counts as ready once installed
             let status = outputs.setup_status();
             let blocked = !status.secure_boot.is_empty();
-            let installed = status.installed && !blocked;
-            onboarding::VcamState {
-                ready: installed, installed, command: if blocked { status.enrol_command } else { status.install_command },
-                secure_boot: status.secure_boot,
-            }
+            let installed = status.installed && !blocked && !status.taken;
+            let command = if status.taken { "sudo modprobe -r v4l2loopback".into() } else if blocked { status.enrol_command } else { status.install_command };
+            onboarding::VcamState { ready: installed, installed, command, taken: status.taken, secure_boot: status.secure_boot }
         }) as onboarding::VcamCheck
     });
     let installers = services.map(|s| {

@@ -205,7 +205,11 @@ enum SceneFirewall {
 impl telescope_link::firewall::System for SceneFirewall {
     fn run(&self, _program: &str, args: &[String], limit: Option<std::time::Duration>) -> Option<(i32, String)> {
         match self {
-            SceneFirewall::Firewalld => Some(if args[0] == "--state" { (0, "running".into()) } else { (1, "no".into()) }),
+            SceneFirewall::Firewalld => Some(match args.first().map(String::as_str) {
+                Some("is-active") => (0, "active".into()),
+                Some("--system") => (0, "b false".into()),
+                _ => (0, String::new()),
+            }),
             // Only Allow has no time limit: it waits for the person
             SceneFirewall::Windows(_) if limit.is_some() => Some((0, "network=4 on=1 allow=0 block=0".into())),
             SceneFirewall::Windows(Some(code)) => Some((*code, String::new())),

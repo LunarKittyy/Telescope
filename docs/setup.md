@@ -30,6 +30,8 @@ sudo dnf install v4l2loopback
 
 Once it's installed Telescope loads the module when you start streaming. A dialog asks for your password and **Also switch it on at every startup** is ticked there by default so later boots won't ask again. Without a graphical password prompt (no pkexec or polkit agent) it shows the command to run in a terminal, with a Copy button.
 
+If the module is loaded already, as Fedora's package does when the computer starts, Telescope adds its camera beside the one there and the apps using that one can stay open. This needs `v4l2loopback-ctl` (in `v4l2loopback-utils` on Debian, Ubuntu and Arch).
+
 **Virtual camera & phone** in Settings can load and unload the module too. To do it yourself:
 
 ```bash

@@ -658,7 +658,7 @@ impl SetupPlugin {
         let (outputs, link) = (self.outputs.clone(), self.link.clone());
         self.spawn(host, "v4l-status", move |_| {
             let s = outputs.setup_status();
-            json!({"ready": s.ready, "loaded": s.loaded, "persisted": s.persisted, "usb_rule": s.usb_rule, "cable": link.cable_access()})
+            json!({"ready": s.ready, "loaded": s.loaded, "taken": s.taken, "obs": s.obs_node, "persisted": s.persisted, "usb_rule": s.usb_rule, "cable": link.cable_access()})
         });
     }
 
@@ -727,11 +727,14 @@ impl SetupPlugin {
     }
 
     /// _v4l_check's answer, and _refresh_persist_status's with it.
-    pub fn show_v4l_status(&mut self, ready: bool, loaded: bool, persisted: bool) {
+    pub fn show_v4l_status(&mut self, ready: bool, loaded: bool, taken: bool, obs: bool, persisted: bool) {
         self.panel.cameras_there = loaded || persisted;
-        self.panel.v4l = if ready {
+        self.panel.v4l = if ready && obs {
             Line::new(tr("Ready: {phone} + {obs}").field("phone", V4L2_PHONE_DEV).field("obs", V4L2_OBS_DEV), "status_ok")
-        } else if loaded {
+        } else if ready {
+            // Added beside another app's camera, which keeps its own number
+            Line::new(tr("Ready"), "status_ok")
+        } else if taken {
             Line::new(tr("Module loaded but {device} not found - another config active").field("device", V4L2_PHONE_DEV), "status_warn")
         } else {
             Line::new(tr("Not loaded - click Load"), "status_err")
@@ -1235,7 +1238,7 @@ impl SetupPlugin {
             }
             "v4l-status" => {
                 let flag = |k: &str| data.get(k).and_then(Value::as_bool).unwrap_or(false);
-                self.show_v4l_status(flag("ready"), flag("loaded"), flag("persisted"));
+                self.show_v4l_status(flag("ready"), flag("loaded"), flag("taken"), flag("obs"), flag("persisted"));
                 self.show_usb_status(flag("usb_rule"), cable_in(data), flag("loaded") || flag("persisted"));
                 vec!["virtual-camera"]
             }

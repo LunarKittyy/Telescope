@@ -394,6 +394,9 @@ msgstr "其他应用正在使用摄像头。请在对应应用中关闭摄像头
 msgid "Another app loaded v4l2loopback with other settings and without {device}. Close that app and run this command to give Telescope control:"
 msgstr "另一个应用使用其他设置加载了 v4l2loopback，且不包含 {device}。请关闭那个应用并运行此命令，让 Telescope 接管控制："
 
+msgid "Another app loaded v4l2loopback without Telescope's camera. Close that app, run this command, then check again."
+msgstr ""
+
 msgid "Another app may be using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "其他应用可能正在使用摄像头。请在对应应用中关闭摄像头，然后在此处开始串流。"
 
@@ -5296,6 +5299,9 @@ msgstr "已设为输出到 {camera}，但那里未运行任何串流。"
 msgid "Set up"
 msgstr ""
 
+msgid "Set up differently"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr "配置更多虚拟相机"
 
@@ -8761,6 +8767,12 @@ msgid "firewalld blocks the phone"
 msgstr ""
 
 msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
+msgstr ""
+
+msgid "firewalld is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
+msgstr ""
+
+msgid "firewalld may block the phone"
 msgstr ""
 
 msgctxt "search"

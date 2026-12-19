@@ -63,6 +63,8 @@ pub fn params(shape: Shape) -> [(&'static str, String); 4] {
     ]
 }
 
+const CTL: &str = "v4l2loopback-ctl";
+
 pub const NO_PROMPT: &str = n_("Telescope couldn't ask for your password here. Run this in a terminal, then try again.");
 pub use telescope_core::output::SETUP_CANCELLED as CANCELLED;
 
@@ -72,6 +74,8 @@ pub trait System {
     fn run(&self, cmd: &[String], timeout_s: u64) -> (i32, String, String);
     fn which(&self, program: &str) -> bool;
     fn exists(&self, path: &str) -> bool;
+    /// Whether Telescope's main camera is there to stream to, under whatever number.
+    fn camera_ready(&self) -> bool;
     /// The .conf files in /etc/modprobe.d with what they say (None for one that can't be read).
     fn modprobe_confs(&self) -> Vec<(String, Option<String>)>;
     /// A file's bytes, None when it can't be read.
@@ -440,23 +444,37 @@ impl Setup<'_> {
     }
 
     /// Load v4l2loopback with Telescope's settings, and with persist at every boot too, behind one password prompt.
-    /// Never unloads an already-running module, since that could break other setups. Only the cameras: install adds the USB rule.
+    /// Never unloads an already-running module, since that could break other setups: Telescope's camera is added beside theirs.
+    /// Only the cameras: install adds the USB rule.
     pub fn setup(&self, persist: bool) -> SetupResult {
         match self.load_steps(persist) {
-            Ok(steps) => self.run_load(&steps),
+            Ok((steps, done)) => self.run_load(&steps, done),
             Err(refused) => refused,
         }
     }
 
-    /// What loading the cameras takes, or why it can't be done.
-    fn load_steps(&self, persist: bool) -> Result<Vec<Step>, SetupResult> {
-        if self.module_loaded() {
-            return Err(failed(tr("{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load.")
-                .field("device", PHONE_DEV)));
-        }
-        for dev in [PHONE_DEV, OBS_DEV] {
-            if self.sys.exists(dev) {
-                return Err(failed(tr("{device} already exists and is not a v4l2loopback device.").field("device", dev)));
+    /// Whether a camera can be added to the module while it runs, which leaves the ones it has to whoever uses them.
+    pub fn can_add(&self) -> bool {
+        self.sys.which(CTL)
+    }
+
+    /// What loading the cameras takes and how to report that it worked, or why it can't be done.
+    fn load_steps(&self, persist: bool) -> Result<(Vec<Step>, SetupResult), SetupResult> {
+        // The distro's package may load the module at boot, and OBS loads it too, both with OBS's camera alone
+        let add = self.module_loaded();
+        if add {
+            if self.sys.camera_ready() {
+                return Err(loaded());
+            }
+            if !self.can_add() {
+                return Err(failed(tr("{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load.")
+                    .field("device", PHONE_DEV)));
+            }
+        } else {
+            for dev in [PHONE_DEV, OBS_DEV] {
+                if self.sys.exists(dev) {
+                    return Err(failed(tr("{device} already exists and is not a v4l2loopback device.").field("device", dev)));
+                }
             }
         }
         let (modprobe_conf, modules_conf) = self.persist_status();
@@ -464,14 +482,22 @@ impl Setup<'_> {
         let persist = persist && !(modprobe_conf || modules_conf) && self.conflicting_confs().is_empty();
         let shape = self.boot_shape();
         let mut steps = if persist { persist_steps(shape) } else { self.refresh_steps(shape) };
-        steps.push(modprobe_step(shape));
-        Ok(steps)
+        if !add {
+            steps.push(modprobe_step(shape));
+            return Ok((steps, loaded()));
+        }
+        // Another app's camera may have the usual number, so then any free one: Telescope finds its own by name
+        let node = if self.sys.exists(PHONE_DEV) { String::new() } else { format!(" {PHONE_DEV}") };
+        steps.push(Step::Run(format!("{CTL} add -x 1 -n {}{node}", quote(&slot_label(0)))));
+        // The new node is root's alone until udev is done with it, and a waiting Start opens it straight away
+        steps.push(Step::Pause("udevadm settle --timeout=10".into()));
+        Ok((steps, ok(slot_label(0))))
     }
 
-    fn run_load(&self, steps: &[Step]) -> SetupResult {
+    fn run_load(&self, steps: &[Step], done: SetupResult) -> SetupResult {
         let r = self.privileged(steps, 60, &tr("modprobe failed"));
         if r.ok {
-            return loaded();
+            return done;
         }
         let enrol = self.enrol_command(&r.message);
         SetupResult { message: load_error(r.message, enrol.is_some()), command: r.command.or(enrol), ok: false }
@@ -518,13 +544,13 @@ impl Setup<'_> {
     /// and neither one failing stops the other.
     pub fn install(&self, persist: bool) -> SetupResult {
         // Cameras that are there (or in the way) stop only the cameras: the USB rule is its own button
-        let load = match self.load_steps(persist) {
-            Ok(steps) => steps,
+        let (load, done) = match self.load_steps(persist) {
+            Ok(load) => load,
             Err(refused) => return refused,
         };
         let rule = self.usb_rule_install_steps();
         if rule.is_empty() {
-            return self.run_load(&load);
+            return self.run_load(&load, done);
         }
         match self.privileged_groups(&[rule, load], 60, [tr("Couldn't change the USB rule"), tr("modprobe failed")]) {
             Err(refused) => refused,
@@ -533,8 +559,8 @@ impl Setup<'_> {
                 match cameras {
                     // The cameras work, so a start waiting on them goes ahead
                     None => match rule {
-                        None => loaded(),
-                        Some(rule) => ok(format!("{} {rule}", loaded().message)),
+                        None => done,
+                        Some(rule) => ok(format!("{} {rule}", done.message)),
                     },
                     Some(why) => {
                         let command = self.enrol_command(&why);
@@ -593,10 +619,10 @@ impl Setup<'_> {
     /// Add a v4l2loopback camera for each label to the running module, behind one password prompt. Telescope's boot file,
     /// if there is one, asks for the extra cameras from then on.
     pub fn add_devices(&self, labels: &[String]) -> SetupResult {
-        if !self.sys.which("v4l2loopback-ctl") {
+        if !self.can_add() {
             return failed(tr("This v4l2loopback can't add cameras while it runs (v4l2loopback-ctl is missing). Install v4l2loopback-utils or a newer v4l2loopback, then try again."));
         }
-        let mut steps: Vec<Step> = labels.iter().map(|l| Step::Run(format!("v4l2loopback-ctl add -n {}", quote(l)))).collect();
+        let mut steps: Vec<Step> = labels.iter().map(|l| Step::Run(format!("{CTL} add -n {}", quote(l)))).collect();
         steps.extend(self.refresh_steps(Shape::Extras));
         let r = self.privileged(&steps, 60, &tr("v4l2loopback-ctl add failed"));
         if r.ok { ok(labels.join(", ")) } else { r }
@@ -605,10 +631,10 @@ impl Setup<'_> {
     /// Take the cameras add_devices added (their /dev/video nodes) away again, behind one password prompt. Telescope's
     /// boot file, if there is one, stops asking for them.
     pub fn remove_devices(&self, devices: &[String]) -> SetupResult {
-        if !self.sys.which("v4l2loopback-ctl") {
+        if !self.sys.which(CTL) {
             return failed(tr("v4l2loopback-ctl is missing. Unloading the module, or a restart, removes them too."));
         }
-        let mut steps: Vec<Step> = devices.iter().map(|d| Step::Run(format!("v4l2loopback-ctl delete {}", quote(d)))).collect();
+        let mut steps: Vec<Step> = devices.iter().map(|d| Step::Run(format!("{CTL} delete {}", quote(d)))).collect();
         steps.extend(self.refresh_steps(Shape::Base));
         let r = self.privileged(&steps, 60, &tr("v4l2loopback-ctl delete failed (an app may still have one open)"));
         if r.ok { ok(devices.join(", ")) } else { r }
@@ -741,6 +767,13 @@ impl System for Real {
         std::path::Path::new(path).exists()
     }
 
+    fn camera_ready(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        return crate::v4l2::main_camera_ready_in(crate::v4l2::SYSFS, self.exists(PHONE_DEV));
+        #[cfg(not(target_os = "linux"))]
+        false
+    }
+
     fn modprobe_confs(&self) -> Vec<(String, Option<String>)> {
         let Ok(entries) = std::fs::read_dir("/etc/modprobe.d") else { return Vec::new() };
         entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "conf"))
@@ -774,6 +807,7 @@ mod tests {
         confs: Vec<(String, Option<String>)>,
         lsmod: Option<(i32, String)>,
         files: Vec<(String, Vec<u8>)>,
+        ready: bool,
     }
 
     impl Fake {
@@ -805,6 +839,9 @@ mod tests {
         fn exists(&self, path: &str) -> bool {
             self.existing.iter().any(|e| e == path)
         }
+        fn camera_ready(&self) -> bool {
+            self.ready
+        }
         fn modprobe_confs(&self) -> Vec<(String, Option<String>)> {
             self.confs.clone()
         }
@@ -815,6 +852,25 @@ mod tests {
 
     fn setup(f: &Fake) -> Setup<'_> {
         Setup { sys: f }
+    }
+
+    #[test]
+    fn a_module_someone_else_loaded_gets_a_camera_added_beside_theirs() {
+        // Fedora's package loads it at boot with OBS's camera alone
+        let script = |existing: &[&str], persist: bool| {
+            let mut f = Fake::with(&["pkexec", "v4l2loopback-ctl"], &[(0, "", "")]);
+            (f.lsmod, f.existing) = (Some((0, "v4l2loopback".into())), existing.iter().map(|p| p.to_string()).collect());
+            assert_eq!(setup(&f).setup(persist), ok("Telescope"));
+            f.calls()[0].0[3].clone().strip_suffix(" && udevadm settle --timeout=10").expect("waits for udev").to_string()
+        };
+        assert_eq!(script(&[], false), "v4l2loopback-ctl add -x 1 -n Telescope /dev/video11");
+        assert_eq!(script(&[PHONE_DEV], false), "v4l2loopback-ctl add -x 1 -n Telescope", "another app's camera has the number");
+        let kept = script(&[], true);
+        assert!(kept.contains(PERSIST_MODPROBE_CONF) && kept.ends_with("add -x 1 -n Telescope /dev/video11") && !kept.contains("modprobe -r"), "{kept}");
+
+        let mut f = Fake::with(&["pkexec", "v4l2loopback-ctl"], &[(0, "", "")]);
+        (f.lsmod, f.ready) = (Some((0, "v4l2loopback".into())), true);
+        assert!(setup(&f).setup(false).ok && f.calls().is_empty(), "Telescope's camera is there: nothing to ask a password for");
     }
 
     #[test]
@@ -1538,7 +1594,7 @@ mod tests {
             f.tools.push("pkexec");
             let rejected = (1, String::new(), "modprobe: ERROR: could not insert 'v4l2loopback': Key was rejected by service".to_string());
             f.results.borrow_mut().insert(0, rejected);
-            setup(&f).run_load(&[modprobe_step(Shape::Base)])
+            setup(&f).run_load(&[modprobe_step(Shape::Base)], loaded())
         };
         let r = load(b"DKMS module signing key");
         assert_eq!((r.ok, r.message.as_str(), r.command.as_deref()), (false, KEY_REJECTED, Some("sudo mokutil --import /var/lib/dkms/mok.pub")));

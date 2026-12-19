@@ -24,7 +24,7 @@ pub enum Firewall {
     WindowsRule,
     /// ufw is on. Its rules need root to read, which leaves open whether it lets Telescope in.
     Ufw,
-    /// firewalld is running and its zone doesn't open the pairing port.
+    /// firewalld is running and its zone doesn't open the pairing port, or won't say without a password.
     Firewalld,
 }
 
@@ -65,18 +65,40 @@ fn firewalld_command(pairing: u16) -> String {
 }
 
 /// Linux: ufw when it's on, else firewalld when it runs and its default zone doesn't open the pairing port (a range counts).
+/// Looking never asks for a password: what can't be told without one counts as may block.
 pub fn check_linux(sys: &dyn System, pairing: u16) -> Option<Blocked> {
     let ufw_on = sys.read("/etc/ufw/ufw.conf").is_some_and(|conf| conf.lines().any(|l| l.trim().eq_ignore_ascii_case("ENABLED=yes")));
     if ufw_on {
         return Some(Blocked { firewall: Firewall::Ufw, known: false, command: ufw_command(pairing) });
     }
-    let (rc, state) = sys.run("firewall-cmd", &["--state".into()], Some(CHECK_TIMEOUT))?;
-    if rc != 0 || state.trim() != "running" {
+    // Not firewall-cmd: where the policy wants a password for a question it asks for it on the spot, even for --state
+    let (_, state) = sys.run("systemctl", &["is-active".into(), "firewalld".into()], Some(CHECK_TIMEOUT))?;
+    if state.trim() != "active" {
         return None;
     }
-    // Asking needs no root; an answer that isn't yes or no (no polkit agent over SSH, say) tells nothing
-    let (_, open) = sys.run("firewall-cmd", &[format!("--query-port={pairing}/tcp")], Some(CHECK_TIMEOUT))?;
-    (open.trim() == "no").then(|| Blocked { firewall: Firewall::Firewalld, known: true, command: firewalld_command(pairing) })
+    let blocked = |known| Some(Blocked { firewall: Firewall::Firewalld, known, command: firewalld_command(pairing) });
+    // pkcheck only ever says whether polkit would allow it, so firewalld is asked when it would answer straight away
+    let may_ask = sys.run("pkcheck", &pkcheck_args(), Some(CHECK_TIMEOUT)).is_some_and(|(rc, _)| rc == 0);
+    if may_ask {
+        match sys.run("busctl", &query_port_args(pairing), Some(CHECK_TIMEOUT)) {
+            Some((0, open)) if open.trim() == "b true" => return None,
+            Some((0, open)) if open.trim() == "b false" => return blocked(true),
+            _ => {}
+        }
+    }
+    blocked(false)
+}
+
+/// Whether this process may ask firewalld what its zones open.
+fn pkcheck_args() -> Vec<String> {
+    ["--action-id", "org.fedoraproject.FirewallD1.config.info", "--process", &std::process::id().to_string()].map(String::from).to_vec()
+}
+
+/// firewalld's queryPort for a TCP port in the default zone (the empty name).
+fn query_port_args(port: u16) -> Vec<String> {
+    let port = port.to_string();
+    ["--system", "call", "org.fedoraproject.FirewallD1", "/org/fedoraproject/FirewallD1", "org.fedoraproject.FirewallD1.zone",
+     "queryPort", "sss", "", &port, "tcp"].map(String::from).to_vec()
 }
 
 /// What both scripts start with: cmdlets only from Windows' own folders, $exe and whether a rule's program is it.
@@ -306,21 +328,47 @@ mod tests {
         assert_eq!(check_linux(&off, 7479), None);
     }
 
+    /// firewalld running, with what pkcheck exits with and what queryPort prints for port 7500.
+    fn firewalld(pkcheck: i32, open: &'static str) -> Fake {
+        let line = |program: &str, args: Vec<String>| &*format!("{program} {}", args.join(" ")).leak();
+        Fake {
+            answers: vec![("systemctl is-active firewalld", (0, "active\n")), (line("pkcheck", pkcheck_args()), (pkcheck, "")),
+                          (line("busctl", query_port_args(7500)), (0, open))],
+            ..Fake::default()
+        }
+    }
+
     #[test]
     fn firewalld_is_named_only_when_its_zone_keeps_the_pairing_port_shut() {
-        let zone = |open: &'static str| Fake {
-            answers: vec![("firewall-cmd --state", (0, "running\n")), ("firewall-cmd --query-port=7500/tcp", (1, open))],
-            ..Fake::default()
-        };
-        let blocked = check_linux(&zone("no\n"), 7500).unwrap();
+        let blocked = check_linux(&firewalld(0, "b false\n"), 7500).unwrap();
         assert_eq!((blocked.firewall, blocked.known), (Firewall::Firewalld, true));
         assert_eq!(blocked.command, "sudo firewall-cmd --add-port=7500/tcp --add-port=7479/tcp --add-port=7481/tcp --add-port=7482/tcp --add-port=7483/udp \
                     && sudo firewall-cmd --permanent --add-port=7479/tcp --add-port=7481/tcp --add-port=7482/tcp --add-port=7483/udp");
-        assert_eq!(check_linux(&zone("yes\n"), 7500), None, "Fedora Workstation's zone opens 1025-65535");
-        assert_eq!(check_linux(&zone("Authorization failed.\n"), 7500), None);
-        let stopped = Fake { answers: vec![("firewall-cmd --state", (252, "not running\n"))], ..Fake::default() };
+        assert_eq!(check_linux(&firewalld(0, "b true\n"), 7500), None, "Fedora Workstation's zone opens 1025-65535");
+        let stopped = Fake { answers: vec![("systemctl is-active firewalld", (3, "inactive\n"))], ..Fake::default() };
         assert_eq!(check_linux(&stopped, 7479), None);
         assert_eq!(check_linux(&Fake::default(), 7479), None, "neither installed");
+    }
+
+    #[test]
+    fn firewalld_is_never_asked_what_would_bring_up_a_password_prompt() {
+        struct Watched(Fake, std::cell::RefCell<Vec<String>>);
+        impl System for Watched {
+            fn run(&self, program: &str, args: &[String], limit: Option<Duration>) -> Option<(i32, String)> {
+                self.1.borrow_mut().push(program.to_string());
+                self.0.run(program, args, limit)
+            }
+            fn read(&self, path: &str) -> Option<String> {
+                self.0.read(path)
+            }
+        }
+        // 1: not allowed, 2: only with a password
+        for refused in [1, 2] {
+            let sys = Watched(firewalld(refused, "b true\n"), Default::default());
+            let blocked = check_linux(&sys, 7500).unwrap();
+            assert_eq!((blocked.firewall, blocked.known), (Firewall::Firewalld, false), "can't tell, so only may block");
+            assert_eq!(*sys.1.borrow(), ["systemctl", "pkcheck"]);
+        }
     }
 
     #[test]
