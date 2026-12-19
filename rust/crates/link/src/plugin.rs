@@ -174,6 +174,8 @@ pub struct ConnectionPlugin {
     found: Vec<FoundSource>,
     /// Kinds of source other plugins offer in Add a source, by id, and why the address on the open one's step wasn't taken.
     kinds: BTreeMap<String, SourceKindOffer>,
+    /// What each kind found plugged in, with its note about the cable.
+    plugged: BTreeMap<String, (Vec<FoundSource>, String)>,
     step_error: String,
     /// The choice picked on the open step, as its place among the kind's.
     step_choice: usize,
@@ -225,7 +227,7 @@ impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
             link, shared, poster: None, sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None,
-            updating_phone: false, update_note: None, add: None, add_open: false, add_kind: String::new(), found: Vec::new(), kinds: BTreeMap::new(), step_error: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
+            updating_phone: false, update_note: None, add: None, add_open: false, add_kind: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -1283,6 +1285,9 @@ impl ConnectionPlugin {
         put("send-to-after", json!(after));
         put("error", json!(if step.is_some() { self.step_error.as_str() } else { "" }));
         put("step-found", json!(if step.is_some() { self.found.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect() } else { Vec::new() }));
+        let (plugged, note) = step.and_then(|k| self.plugged.get(&k.id)).map_or((&[][..], ""), |(rows, note)| (rows.as_slice(), note.as_str()));
+        put("step-plugged", json!(plugged.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect::<Vec<_>>()));
+        put("step-plugged-note", json!(note));
         if let Some(flow) = self.net_flow.as_ref().filter(|_| self.add_kind == "phone-network") {
             let view = flow.view();
             let paired = flow.step == net_pair::Step::Paired;
@@ -2253,6 +2258,12 @@ impl Plugin for ConnectionPlugin {
                 self.found.extend(sources.iter().filter(|f| of_kind(&f.id, kind)).cloned());
                 self.show_found(host);
             }
+            Event::PluggedKindSources { kind, sources, note } => {
+                self.plugged.insert(kind.clone(), (sources.clone(), note.clone()));
+                if self.add_open && self.add_kind == *kind {
+                    self.render_add(host, true);
+                }
+            }
             Event::SourceKindOffered { offer } => {
                 self.kinds.insert(offer.id.clone(), offer.clone());
                 self.refresh_picker(host);
@@ -2263,6 +2274,7 @@ impl Plugin for ConnectionPlugin {
             }
             Event::SourceKindRemoved { kind } => {
                 self.kinds.remove(kind);
+                self.plugged.remove(kind);
                 self.found.retain(|f| !of_kind(&f.id, kind));
                 if self.add_kind == *kind {
                     self.add_kind.clear();

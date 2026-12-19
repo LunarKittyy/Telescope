@@ -6,11 +6,13 @@
 
 use crate::socket::DeadlineSocket;
 use std::io::{self, Read};
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{Ipv4Addr, SocketAddr, ToSocketAddrs};
 use std::path::PathBuf;
-use std::time::Instant;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
 use telescope_core::media::OpenStop;
+use telescope_core::names::clean_name;
 use telescope_core::Value;
 
 const HEADER_LEN: usize = 16;
@@ -20,6 +22,11 @@ const PLIST_MESSAGE: u32 = 8;
 /// Apple Mobile Device Service listens here on Windows.
 const WINDOWS_PORT: u16 = 27015;
 const UNIX_PATH: &str = "/var/run/usbmuxd";
+/// The phone's own service for what it is called.
+const LOCKDOWN_PORT: u16 = 62078;
+const NAME_TIME: Duration = Duration::from_secs(2);
+/// How long to leave a service that can't be reached before trying again. Linux only runs it while an iPhone is plugged in.
+const RETRY: Duration = Duration::from_secs(3);
 
 // Result numbers of a Connect
 const CONNECTED: i64 = 0;
@@ -33,12 +40,22 @@ pub enum Daemon {
 }
 
 impl Daemon {
-    /// This computer's.
+    /// This computer's, or the one in USBMUXD_SOCKET_ADDRESS ("UNIX:/path" or "host:port"), which libimobiledevice reads too.
     pub fn system() -> Self {
+        if let Some(daemon) = std::env::var("USBMUXD_SOCKET_ADDRESS").ok().and_then(|text| Self::parse(&text)) {
+            return daemon;
+        }
         if cfg!(windows) {
             Self::Tcp(SocketAddr::from((Ipv4Addr::LOCALHOST, WINDOWS_PORT)))
         } else {
             Self::Unix(UNIX_PATH.into())
+        }
+    }
+
+    fn parse(text: &str) -> Option<Self> {
+        match text.strip_prefix("UNIX:") {
+            Some(path) => Some(Self::Unix(path.into())),
+            None => text.to_socket_addrs().ok()?.next().map(Self::Tcp),
         }
     }
 
@@ -90,53 +107,187 @@ impl std::fmt::Display for Error {
     }
 }
 
+/// A phone on a cable.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Device {
+    /// The service's number for it, which is new each time it's plugged in.
+    pub id: i64,
+    /// Its own identifier, which stays the same. Personal: saved with an added phone and never shown or logged.
+    pub udid: String,
+}
+
 /// A connection to `port` on the first USB-connected iPhone that accepts one.
 pub(crate) fn connect(daemon: &Daemon, port: u16, deadline: Instant, open: &OpenStop) -> Result<DeadlineSocket, Error> {
+    connect_phone(daemon, None, port, deadline, open)
+}
+
+/// A connection to `port` on the iPhone with that udid, or else the first that accepts one.
+pub(crate) fn connect_phone(daemon: &Daemon, udid: Option<&str>, port: u16, deadline: Instant, open: &OpenStop) -> Result<DeadlineSocket, Error> {
     let mut socket = daemon.dial(deadline, open).map_err(Error::Daemon)?;
     let reply = exchange(&mut socket, "ListDevices", "", deadline)?;
-    let devices = usb_devices(&reply)?;
+    let mut devices = usb_devices(&reply)?;
     drop(socket);
+    devices.retain(|device| udid.is_none_or(|udid| device.udid == udid));
     let mut failure = Error::NoDevice;
     let count = devices.len();
     for (index, device) in devices.into_iter().enumerate() {
         // Each phone gets its share of what's left, so one that doesn't answer can't use up the time of the next
         let share = deadline.saturating_duration_since(Instant::now()) / u32::try_from(count - index).unwrap_or(u32::MAX);
-        let until = Instant::now() + share;
-        let mut socket = daemon.dial(until, open).map_err(Error::Daemon)?;
-        // The port goes in network byte order
-        let extra = format!("<key>DeviceID</key><integer>{device}</integer><key>PortNumber</key><integer>{}</integer>", port.to_be());
-        let reply = exchange(&mut socket, "Connect", &extra, until).and_then(|reply| match reply["MessageType"].as_str() {
-            Some("Result") => Ok(reply),
-            _ => Err(Error::Failed("Connect: the reply isn't a Result".into())),
-        });
-        // A stop ends the whole search, not just this phone's turn
-        if open.stopped() {
-            return Err(Error::Failed("stopped".into()));
-        }
-        let reply = match reply {
-            Ok(reply) => reply,
-            Err(error) => {
-                failure = error;
-                continue;
-            }
-        };
-        match reply["Number"].as_i64() {
-            Some(CONNECTED) => return Ok(socket),
-            Some(REFUSED) => failure = Error::Refused,
-            number => failure = Error::Failed(format!("Connect failed with result {}", number.map_or_else(|| "missing".into(), |n| n.to_string()))),
+        match tunnel(daemon, device.id, port, Instant::now() + share, open) {
+            Ok(socket) => return Ok(socket),
+            // A stop ends the whole search, not just this phone's turn
+            Err(_) if open.stopped() => return Err(Error::Failed("stopped".into())),
+            Err(error @ Error::Daemon(_)) => return Err(error),
+            Err(error) => failure = error,
         }
     }
     Err(failure)
 }
 
-/// The DeviceIDs of the phones on a cable. A phone that syncs over Wi-Fi is listed too and left out.
-fn usb_devices(reply: &Value) -> Result<Vec<i64>, Error> {
+/// A pipe to `port` on one attached phone.
+fn tunnel(daemon: &Daemon, device: i64, port: u16, deadline: Instant, open: &OpenStop) -> Result<DeadlineSocket, Error> {
+    let mut socket = daemon.dial(deadline, open).map_err(Error::Daemon)?;
+    // The port goes in network byte order
+    let extra = format!("<key>DeviceID</key><integer>{device}</integer><key>PortNumber</key><integer>{}</integer>", port.to_be());
+    let reply = exchange(&mut socket, "Connect", &extra, deadline)?;
+    if reply["MessageType"].as_str() != Some("Result") {
+        return Err(Error::Failed("Connect: the reply isn't a Result".into()));
+    }
+    match reply["Number"].as_i64() {
+        Some(CONNECTED) => Ok(socket),
+        Some(REFUSED) => Err(Error::Refused),
+        number => Err(Error::Failed(format!("Connect failed with result {}", number.map_or_else(|| "missing".into(), |n| n.to_string())))),
+    }
+}
+
+/// Whether someone tapped Trust for this computer on that phone, going by the pairing the service keeps. None when it won't say.
+pub(crate) fn trusted(daemon: &Daemon, udid: &str, deadline: Instant, open: &OpenStop) -> Option<bool> {
+    // A udid is letters, digits and dashes; anything else doesn't go into the request
+    if !udid.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return None;
+    }
+    let mut socket = daemon.dial(deadline, open).ok()?;
+    let reply = exchange(&mut socket, "ReadPairRecord", &format!("<key>PairRecordID</key><string>{udid}</string>"), deadline).ok()?;
+    // Only whether there is one: its keys are never decoded
+    if reply.get("PairRecordData").is_some() {
+        return Some(true);
+    }
+    reply["Number"].as_i64().filter(|&number| number != 0).map(|_| false)
+}
+
+/// The name its owner gave the phone, which its lockdown service tells without the phone trusting this computer.
+pub(crate) fn device_name(daemon: &Daemon, device: i64, open: &OpenStop) -> Option<String> {
+    let deadline = Instant::now() + NAME_TIME;
+    let mut socket = tunnel(daemon, device, LOCKDOWN_PORT, deadline, open).ok()?;
+    let body = plist_of("<key>Label</key><string>telescope</string><key>Request</key><string>GetValue</string><key>Key</key><string>DeviceName</string>");
+    let request: Vec<u8> = u32::try_from(body.len()).ok()?.to_be_bytes().into_iter().chain(body.into_bytes()).collect();
+    socket.write_all(&request, deadline).ok()?;
+    let mut length = [0; 4];
+    socket.until(deadline).read_exact(&mut length).ok()?;
+    let length = u32::from_be_bytes(length) as usize;
+    if length > MAX_REPLY {
+        return None;
+    }
+    let mut reply = vec![0; length];
+    socket.until(deadline).read_exact(&mut reply).ok()?;
+    let name = clean_name(plist(&reply)?["Value"].as_str()?);
+    (!name.is_empty()).then_some(name)
+}
+
+/// The phones on a cable, or None while the service can't be reached.
+pub(crate) type Attached = Option<Vec<Device>>;
+
+/// Follows the service's own announcements until dropped, so nothing is asked over and over. Dialling registers each connection
+/// with `open`, so dropping the watcher ends a read at once.
+pub(crate) struct Watcher {
+    open: OpenStop,
+    /// Dropped with the watcher, which ends a wait to try again.
+    _wake: mpsc::Sender<()>,
+}
+
+impl Drop for Watcher {
+    fn drop(&mut self) {
+        self.open.stop();
+    }
+}
+
+/// Calls `changed` with the phones on a cable at the start and whenever that changes, on a thread of its own.
+pub(crate) fn watch(daemon: Daemon, changed: impl FnMut(Attached) + Send + 'static) -> Watcher {
+    watch_every(daemon, RETRY, changed)
+}
+
+fn watch_every(daemon: Daemon, retry: Duration, mut changed: impl FnMut(Attached) + Send + 'static) -> Watcher {
+    let open = OpenStop::default();
+    let (wake, woken) = mpsc::channel::<()>();
+    let stop = open.clone();
+    std::thread::spawn(move || {
+        let mut told: Option<Attached> = None;
+        let mut tell = |now: Attached| {
+            if told.as_ref() != Some(&now) && !stop.stopped() {
+                told = Some(now.clone());
+                changed(now);
+            }
+        };
+        while !stop.stopped() {
+            listen(&daemon, &stop, &mut tell);
+            tell(None);
+            if woken.recv_timeout(retry) != Err(mpsc::RecvTimeoutError::Timeout) {
+                break;
+            }
+        }
+    });
+    Watcher { open, _wake: wake }
+}
+
+/// One Listen connection, until the service or the watcher ends it.
+fn listen(daemon: &Daemon, open: &OpenStop, tell: &mut impl FnMut(Attached)) -> Option<()> {
+    let deadline = Instant::now() + NAME_TIME;
+    let mut socket = daemon.dial(deadline, open).ok()?;
+    let reply = exchange(&mut socket, "Listen", "", deadline).ok()?;
+    if reply["Number"].as_i64() != Some(0) {
+        return None;
+    }
+    let mut devices: Vec<Device> = Vec::new();
+    tell(Some(devices.clone()));
+    loop {
+        let event = receive(&mut socket)?;
+        match event["MessageType"].as_str() {
+            Some("Attached") => {
+                if let Some(device) = usb_device(&event) {
+                    devices.retain(|d| d.id != device.id && (device.udid.is_empty() || d.udid != device.udid));
+                    devices.push(device);
+                }
+            }
+            Some("Detached") => devices.retain(|d| Some(d.id) != event["DeviceID"].as_i64()),
+            _ => continue,
+        }
+        tell(Some(devices.clone()));
+    }
+}
+
+/// The next announcement on a Listen connection, however long it takes.
+fn receive(socket: &mut DeadlineSocket) -> Option<Value> {
+    let (header, mut body) = socket.message::<HEADER_LEN>(None, NAME_TIME).ok()?;
+    let length = u32::from_le_bytes(header[..4].try_into().unwrap()) as usize;
+    if !(HEADER_LEN..=MAX_REPLY).contains(&length) {
+        return None;
+    }
+    plist(&body.take(length - HEADER_LEN).ok()?)
+}
+
+/// The phone an entry is about, if it's on a cable. One that syncs over Wi-Fi is listed too and left out.
+fn usb_device(entry: &Value) -> Option<Device> {
+    let properties = &entry["Properties"];
+    if properties["ConnectionType"].as_str().is_some_and(|kind| kind != "USB") {
+        return None;
+    }
+    let udid = properties["SerialNumber"].as_str().unwrap_or_default().to_string();
+    Some(Device { id: entry["DeviceID"].as_i64()?, udid })
+}
+
+fn usb_devices(reply: &Value) -> Result<Vec<Device>, Error> {
     let list = reply["DeviceList"].as_array().ok_or_else(|| Error::Failed("ListDevices gave no DeviceList".into()))?;
-    Ok(list
-        .iter()
-        .filter(|device| device["Properties"]["ConnectionType"].as_str().is_none_or(|kind| kind == "USB"))
-        .filter_map(|device| device["DeviceID"].as_i64())
-        .collect())
+    Ok(list.iter().filter_map(usb_device).collect())
 }
 
 /// The tag each request carries and its reply has to repeat.
@@ -144,13 +295,11 @@ const TAG: u32 = 1;
 
 /// Sends one request and reads its reply.
 fn exchange(socket: &mut DeadlineSocket, message: &str, extra: &str, deadline: Instant) -> Result<Value, Error> {
-    let body = format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
-         <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
-         <plist version=\"1.0\"><dict><key>ClientVersionString</key><string>telescope</string>\
+    let body = plist_of(&format!(
+        "<key>ClientVersionString</key><string>telescope</string>\
          <key>MessageType</key><string>{message}</string><key>ProgName</key><string>telescope</string>\
-         <key>kLibUSBMuxVersion</key><integer>3</integer>{extra}</dict></plist>\n"
-    );
+         <key>kLibUSBMuxVersion</key><integer>3</integer>{extra}"
+    ));
     let failed = |error: io::Error| Error::Failed(format!("{message}: {error}"));
     socket.write_all(&packet(TAG, body.as_bytes()), deadline).map_err(failed)?;
     let mut header = [0; HEADER_LEN];
@@ -166,6 +315,15 @@ fn exchange(socket: &mut DeadlineSocket, message: &str, extra: &str, deadline: I
     let mut body = vec![0; length - HEADER_LEN];
     socket.until(deadline).read_exact(&mut body).map_err(failed)?;
     plist(&body).ok_or_else(|| Error::Failed(format!("{message}: the reply isn't a property list")))
+}
+
+/// An XML property list holding one dict.
+fn plist_of(entries: &str) -> String {
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+         <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
+         <plist version=\"1.0\"><dict>{entries}</dict></plist>\n"
+    )
 }
 
 fn packet(tag: u32, body: &[u8]) -> Vec<u8> {
