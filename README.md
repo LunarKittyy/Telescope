@@ -10,7 +10,7 @@
   <a href="https://ko-fi.com/lunarkittyy"><img src="https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white" alt="Ko-fi"></a>
 </p>
 
-<p align="center">Telescope is a camera studio for Linux and Windows.<br>Bring in your phone, a webcam or a camera, then grade the colour, frame the shot and add effects while it's live.<br>Use the result as a webcam or a video source in Discord, Zoom, OBS and other apps.</p>
+<p align="center">Bring in your phone or any other camera, then grade the colour, frame the shot and add effects while it's live.<br>Use the result as a webcam or a video source in Discord, Zoom, OBS and other apps.</p>
 
 <p align="center">
   <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/TelescopeSetup.exe"><img src="docs/assets/download-windows.svg" alt="Download for Windows" height="56"></a>
@@ -52,12 +52,12 @@ Run up to four cameras at once, each as its own webcam. Switch between [the lens
   </tr>
   <tr>
     <td valign="top"><img src="site/media/one-picture.avif" alt="Two cameras combined into one picture"><br><b>Several cameras in one picture</b><br>Put them side by side, in a grid or in your own layout.</td>
-    <td valign="top"><img src="site/media/desk.avif" alt="A sheet of paper on a desk straightened to face the camera"><br><b>Desk mode</b><br>Straighten something flat, like a page or a drawing.</td>
+    <td valign="top"><img src="site/media/grading.avif" alt="Colour wheels warming up and cooling down parts of the camera picture"><br><b>Colour grading</b><br>Set the look with colour wheels, curves and LUTs.</td>
     <td valign="top"><img src="site/media/fun.avif" alt="Retro looks like VHS and Game Boy on the camera picture"><br><b>Fun pack</b><br>Add clones, an invisibility cloak, VHS and lots more.</td>
   </tr>
 </table>
 
-Most of these are plugins you switch on when you want them, along with [Colour grading](https://telescope.webcam/reference/colour/), [Privacy blur](https://telescope.webcam/reference/framing/#privacy-blur), a [Name tag](https://telescope.webcam/reference/effects/#name-tag), a [Teleprompter](https://telescope.webcam/reference/effects/#teleprompter) and others. You can [install plugins other people made](https://telescope.webcam/reference/plugins/#installing-a-plugin-someone-made) too.
+Most of these are plugins you switch on when you want them, along with [Desk and document mode](https://telescope.webcam/reference/framing/#desk-and-document-mode), [Privacy blur](https://telescope.webcam/reference/framing/#privacy-blur), a [Name tag](https://telescope.webcam/reference/effects/#name-tag), a [Teleprompter](https://telescope.webcam/reference/effects/#teleprompter) and others. You can [install plugins other people made](https://telescope.webcam/reference/plugins/#installing-a-plugin-someone-made) too.
 
 [telescope.webcam](https://telescope.webcam) has [guides](https://telescope.webcam/guides/), [troubleshooting](https://telescope.webcam/troubleshooting/), a [reference](https://telescope.webcam/reference/) for every setting and [how it compares](https://telescope.webcam/compare/) with DroidCam, Iriun and Camo.
 
