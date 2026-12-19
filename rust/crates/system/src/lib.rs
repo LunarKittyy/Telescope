@@ -1,6 +1,8 @@
 //! The desktop around the window, behind core's system traits: a skeleton (tray, notifications, autostart, single instance, global shortcuts, updater and update guard to come).
 
 pub mod autostart;
+#[cfg(any(windows, test))]
+mod boundary;
 pub mod hotkeys;
 pub mod icon;
 #[cfg(target_os = "linux")]

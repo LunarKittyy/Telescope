@@ -1,8 +1,7 @@
 //! Installing Telescope's camera on Windows: the Windows 11 camera where it can be,
 //! else UnityCapture, downloaded first when it isn't here yet. Either way the DLLs go into Program Files\Telescope as
 //! admin, are checked there against their hashes and registered from there, so nothing can swap one between the check
-//! and a later load. The admin side is a PowerShell script run through Windows' elevation prompt; the scripts are
-//! Python's, word for word.
+//! and a later load. The admin side is a PowerShell script run through Windows' elevation prompt.
 //!
 //! The scripts and the steps are plain code behind InstallSys, which only hands out what Windows and the network have
 //! to answer, so tests run the real thing anywhere.
@@ -13,6 +12,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use telescope_core::i18n::tr;
+use telescope_core::powershell;
 
 /// UnityCapture at the commit whose DLLs the hashes below are of.
 pub const UC_URL_BASE: &str = "https://raw.githubusercontent.com/schellingb/UnityCapture/3ed54c325e0ad71afcf4f246c07e5e17b3d7f2d2/Install";
@@ -60,18 +60,18 @@ pub trait InstallSys {
     fn run(&self, program: &str, args: &[String], timeout: Duration) -> Result<i32, RunFailure>;
 }
 
-/// PowerShell's single-quoted string.
-pub fn ps_quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "''"))
+/// The files a script checks, as a table of names and hashes.
+fn table(digests: &[(String, String)]) -> String {
+    digests.iter().map(|(n, d)| format!("{} = {}", powershell::text(n), powershell::text(d))).collect::<Vec<_>>().join("; ")
 }
 
 /// The script that runs as admin: find Program Files itself, refuse a Telescope folder there that isn't admin-only all
 /// the way down, copy the DLLs into folder in it, check their hashes there, then run register (PowerShell) on those
 /// copies (_admin_install_script).
 pub fn admin_install_script(src: &Path, folder: &str, digests: &[(String, String)], register: &str) -> String {
-    let files = digests.iter().map(|(n, d)| format!("{} = {}", ps_quote(n), ps_quote(d))).collect::<Vec<_>>().join("; ");
-    let src = ps_quote(&src.to_string_lossy());
-    let folder = ps_quote(folder);
+    let files = table(digests);
+    let src = powershell::text(&src.to_string_lossy());
+    let folder = powershell::text(folder);
     format!(r#"$ErrorActionPreference = 'Stop'
 # Anything unexpected gets its own exit code, so it isn't mistaken for a cancelled admin prompt
 trap {{ exit {EXIT_ERROR} }}
@@ -202,13 +202,13 @@ pub fn uc_install_script(src: &Path, digests: &[(String, String)], devices: u32,
 /// UnityCapture unregistered, as apps would list Telescope twice. uc_dir: the folder an older Telescope registered
 /// UnityCapture from, if not Program Files, unregistered from a checked copy, never run from there (_mf_install_script).
 pub fn mf_install_script(src: &Path, digest: &str, devices: u32, uc_dir: Option<&Path>) -> String {
-    let uc = UC_SHA256.iter().map(|(n, h)| format!("{} = {}", ps_quote(n), ps_quote(h))).collect::<Vec<_>>().join("; ");
+    let uc = table(&UC_SHA256.map(|(n, h)| (n.to_string(), h.to_string())));
     let from_user_folder = match uc_dir {
         Some(dir) => format!(r#"$from = Join-Path {} $name
             if (-not (Test-Path -LiteralPath $from)) {{ continue }}
             $old = $copy = Join-Path $dst ($name + '.' + [guid]::NewGuid() + '.old')
             Copy-Item -LiteralPath $from -Destination $copy -Force
-            if ((Get-Sha256 $copy) -ne $uc[$name]) {{ Remove-Item -LiteralPath $copy -Force; continue }}"#, ps_quote(&dir.to_string_lossy())),
+            if ((Get-Sha256 $copy) -ne $uc[$name]) {{ Remove-Item -LiteralPath $copy -Force; continue }}"#, powershell::text(&dir.to_string_lossy())),
         None => "continue".into(),
     };
     let register = format!(r#"$p = Start-Process $regsvr32 -ArgumentList '/s', '/n', '/i:{devices}', ('"' + (Join-Path $dst {dll}) + '"') -Wait -PassThru
@@ -224,30 +224,17 @@ foreach ($name in $uc.Keys) {{
         Start-Process $regsvr32 -ArgumentList '/s', '/u', ('"' + $old + '"') -Wait
         if ($copy) {{ Remove-Item -LiteralPath $copy -Force -ErrorAction SilentlyContinue }}
     }} catch {{ }}  # the new camera is in either way
-}}"#, dll = ps_quote(MF_DLL));
+}}"#, dll = powershell::text(MF_DLL));
     admin_install_script(src, "VirtualCamera", &[(MF_DLL.to_string(), digest.to_string())], &register)
 }
 
 /// The unelevated PowerShell command that starts script as admin and passes its exit code back (_run_as_admin).
 pub fn elevate_command(script: &str) -> String {
-    let units: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
-    let encoded = base64(&units);
+    let encoded = powershell::encoded(script);
     format!("$ErrorActionPreference = 'Stop'; \
              $ps = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\\v1.0\\powershell.exe'; \
              $p = Start-Process $ps -ArgumentList '-NoProfile', '-NonInteractive', '-EncodedCommand', '{encoded}' \
              -Verb RunAs -Wait -PassThru -WindowStyle Hidden; exit $p.ExitCode")
-}
-
-fn base64(data: &[u8]) -> String {
-    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
-    for chunk in data.chunks(3) {
-        let n = chunk.iter().enumerate().fold(0u32, |n, (i, &b)| n | (u32::from(b) << (16 - 8 * i)));
-        for i in 0..4 {
-            out.push(if i <= chunk.len() { TABLE[(n >> (18 - 6 * i)) as usize & 63] as char } else { '=' });
-        }
-    }
-    out
 }
 
 /// What an admin run's exit code means: (ok, what to say).
@@ -478,6 +465,7 @@ mod real {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use telescope_core::powershell::testing::{decoded, text_after, ODD};
     use std::cell::RefCell;
     use std::collections::HashMap;
 
@@ -592,27 +580,12 @@ mod tests {
         fake
     }
 
-    fn unbase64(text: &str) -> Vec<u8> {
-        const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        let mut out = Vec::new();
-        for chunk in text.as_bytes().chunks(4) {
-            let n = chunk.iter().enumerate().fold(0u32, |n, (i, c)| {
-                n | (TABLE.iter().position(|t| t == c).unwrap_or(0) as u32) << (18 - 6 * i)
-            });
-            let kept = chunk.iter().filter(|&&c| c != b'=').count() - 1;
-            out.extend_from_slice(&n.to_be_bytes()[1..1 + kept]);
-        }
-        out
-    }
-
     /// The script that reaches the admin PowerShell, out of the command line (_elevated_script).
     fn elevated_script(run: &Run) -> String {
         let ps = run.args.last().unwrap();
         let marker = "'-EncodedCommand', '";
         let start = ps.find(marker).unwrap() + marker.len();
-        let bytes = unbase64(ps[start..].split('\'').next().unwrap());
-        let units: Vec<u16> = bytes.chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
-        String::from_utf16(&units).unwrap()
+        decoded(ps[start..].split('\'').next().unwrap())
     }
 
     #[test]
@@ -620,12 +593,12 @@ mod tests {
         let fake = windows_11(vec![]);
         assert_eq!(install_camera(&fake, 4, false, &|_| {}), (true, "Installed".into()));
         let script = elevated_script(&fake.runs.borrow()[0]);
-        assert!(script.contains("$dst = Join-Path $telescope 'VirtualCamera'"));
+        assert_eq!(text_after(&script, "$dst = Join-Path $telescope "), "VirtualCamera");
         let digest = hash(b"the camera").to_uppercase();
-        assert!(script.contains(&format!("$files = [ordered]@{{ 'TelescopeCamera.dll' = '{digest}' }}")), "hashed before the prompt, checked after");
+        assert!(script.contains(&format!("$files = [ordered]@{{ {} = {} }}", powershell::text("TelescopeCamera.dll"), powershell::text(&digest))), "hashed before the prompt, checked after");
         let (copy, check) = (script.find("Copy-Item").unwrap(), script.rfind("Get-Sha256 $target").unwrap());
         let register = script.find("'/s', '/n', '/i:4'").unwrap();
-        let unregister_uc = script.find("'UnityCaptureFilter64.dll'").unwrap();
+        let unregister_uc = script.find(&powershell::text("UnityCaptureFilter64.dll")).unwrap();
         assert!(script.find("Test-AdminOnly $telescope").unwrap() < copy);
         assert!(copy < check && check < register && register < unregister_uc);
         assert!(script[unregister_uc..].contains("'/u'"), "the old camera goes only once the new one is in");
@@ -674,20 +647,40 @@ mod tests {
     }
 
     #[test]
-    fn the_admin_script_starts_encoded_and_quotes_paths() {
-        assert_eq!(ps_quote("C:\\Bob's\\app"), "'C:\\Bob''s\\app'");
-        assert_eq!(base64(b"Man"), "TWFu");
-        assert_eq!(base64(b"Ma"), "TWE=");
-        assert_eq!(base64(b"M"), "TQ==");
+    fn the_admin_script_starts_encoded() {
         let cmd = elevate_command("exit 0");
         // "exit 0" as UTF-16LE, base64
         assert!(cmd.contains("'-EncodedCommand', 'ZQB4AGkAdAAgADAA'"), "{cmd}");
         assert!(cmd.contains("-Verb RunAs -Wait -PassThru -WindowStyle Hidden; exit $p.ExitCode"));
         let script = mf_install_script(Path::new("C:\\it's here"), "AB", 1, Some(Path::new("C:\\old")));
-        assert!(script.contains("$src = 'C:\\it''s here'"));
-        assert!(script.contains("$from = Join-Path 'C:\\old' $name"));
         assert!(script.starts_with("$ErrorActionPreference = 'Stop'\n# Anything unexpected"));
         assert!(script.trim_end().ends_with("exit 0"));
+    }
+
+    #[test]
+    fn a_folder_name_is_never_part_of_a_script() {
+        for odd in ODD {
+            let folder = |name: &str| format!(r"C:\Marker {odd}; calc {odd}\{name}");
+            let (src, old) = (folder("app"), folder("old"));
+            let mf = mf_install_script(Path::new(&src), "AB", 4, Some(Path::new(&old)));
+            let uc = uc_install_script(Path::new(&src), &[(folder("a.dll"), folder("hash"))], 4, true);
+            for script in [&mf, &uc, &elevate_command(&mf), &elevate_command(&uc)] {
+                assert!(!script.contains("Marker") && !script.contains("calc") && script.is_ascii(), "{odd:?}: {script}");
+            }
+            assert_eq!([text_after(&mf, "$src = "), text_after(&uc, "$src = "), text_after(&mf, "$from = Join-Path ")], [src.clone(), src, old]);
+            assert_eq!(text_after(&uc, "$files = [ordered]@{ "), folder("a.dll"));
+        }
+    }
+
+    /// Windows starts nothing with a command line of 32,767 characters or more.
+    #[test]
+    fn the_longest_folder_still_fits_a_command_line() {
+        for letter in ["a", "\u{2019}"] {
+            let folder = letter.repeat(260);
+            let script = mf_install_script(Path::new(&folder), &"A".repeat(64), 4, Some(Path::new(&folder)));
+            let length = powershell_path(Some(Path::new(r"C:\Windows\System32"))).len() + elevate_command(&script).len() + 100;
+            assert!(length < 32_000, "{letter}: {length}");
+        }
     }
 
     /// Where the pieces of the Windows 11 camera sit in the Python app's virtualcamera folder.
@@ -806,7 +799,7 @@ mod tests {
         let first_check = script.find("-not (Test-AdminOnly $telescope)").unwrap();
         let (new_item, copy) = (script.find("New-Item").unwrap(), script.find("Copy-Item").unwrap());
         assert!(first_check < new_item && new_item < copy);
-        assert!(!script.contains("/reset") && !script.contains("/T"));
+        assert!(!script.contains("/reset") && !script.contains(" /T"));
         // No cmdlet that needs a module loaded: started from PowerShell 7, Windows PowerShell can't load them
         assert!(!script.contains("Get-Acl -") && !script.contains("Get-FileHash -") && script.contains("PSModulePath"));
         // ...and the finished tree is checked again before the hashes that count and the registration
@@ -818,19 +811,19 @@ mod tests {
         assert!(copy < last_hash && last_hash < register);
         assert!(script[register - 200..].contains("Join-Path $dst $name"));
         for (_, digest) in fake.uc_files() {
-            assert!(script.contains(&digest));
+            assert!(script.contains(&powershell::text(&digest)));
         }
         assert_eq!(script.matches("\"/i:UnityCaptureName=Telescope\"").count(), 1, "once, inside the loop over both DLLs");
     }
 
     #[test]
-    fn register_unitycapture_survives_an_apostrophe_in_the_folder() {
-        let fake = fake();
-        let fake = with_dlls(Fake { app: fake.app.join("O'Brien"), ..fake });
-        register_unitycapture(&fake, 1, false);
-        let script = elevated_script(&fake.runs.borrow()[0]);
-        let src_line = script.lines().find(|line| line.starts_with("$src = ")).unwrap();
-        assert_eq!(src_line, format!("$src = '{}'", fake.uc_dir().to_string_lossy().replace('\'', "''")));
+    fn unitycapture_is_copied_from_the_apps_own_folder_whatever_its_name() {
+        for name in ["O'Brien", "O\u{2019}Brien"] {
+            let fake = fake();
+            let fake = with_dlls(Fake { app: fake.app.join(name), ..fake });
+            register_unitycapture(&fake, 1, false);
+            assert_eq!(text_after(&elevated_script(&fake.runs.borrow()[0]), "$src = "), fake.uc_dir().to_string_lossy());
+        }
     }
 
     #[test]
@@ -982,7 +975,7 @@ mod tests {
         let script = mf_install_script(Path::new("C:/app"), &"AB".repeat(32), 1, Some(Path::new("C:/app/unitycapture")));
         let (copy, check) = (script.find("Copy-Item -LiteralPath $from").unwrap(), script.find("Get-Sha256 $copy").unwrap());
         assert!(script.find("'/n', '/i:1'").unwrap() < copy && copy < check && check < script.rfind("'/u'").unwrap());
-        assert!(script.contains(UC_SHA256[1].1));
+        assert!(script.contains(&powershell::text(UC_SHA256[1].1)));
         assert!(!mf_install_script(Path::new("C:/app"), &"AB".repeat(32), 1, None).contains("$from"));
     }
 

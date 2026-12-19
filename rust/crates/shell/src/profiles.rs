@@ -2,7 +2,9 @@
 //! to the loaded settings so they can be tested without a window.
 
 use serde_json::{json, Map, Value};
+use std::collections::BTreeSet;
 use telescope_core::config::CONFIG_VERSION;
+use telescope_core::source::is_phone_id;
 
 /// devices.<id>.plugin_configs, made if missing (and replacing anything in the way that isn't an object).
 pub fn device_section<'a>(cfg: &'a mut Value, id: &str) -> &'a mut Map<String, Value> {
@@ -40,6 +42,23 @@ pub fn has_device_settings(cfg: &Value, id: &str) -> bool {
 
 fn escape(key: &str) -> String {
     key.replace('~', "~0").replace('/', "~1")
+}
+
+/// devices.<id>.mic_only: the sources whose next stream starts with the camera off.
+pub fn mic_only(cfg: &Value) -> BTreeSet<String> {
+    let devices = cfg.get("devices").and_then(Value::as_object).into_iter().flatten();
+    devices.filter(|(_, v)| v.get("mic_only") == Some(&Value::Bool(true))).map(|(id, _)| id.clone()).collect()
+}
+
+/// Writes ids as devices.<id>.mic_only and takes it off every other device.
+pub fn set_mic_only(cfg: &mut Value, ids: &BTreeSet<String>) {
+    if let Some(devices) = cfg.get_mut("devices").and_then(Value::as_object_mut) {
+        devices.values_mut().filter_map(Value::as_object_mut).for_each(|d| { d.shift_remove("mic_only"); });
+    }
+    for id in ids {
+        device_section(cfg, id);
+        cfg["devices"][id.as_str()]["mic_only"] = Value::Bool(true);
+    }
 }
 
 /// _spread_shared_settings: a plugin that kept one copy for the whole app and now keeps one per device starts every
@@ -107,11 +126,6 @@ pub fn forget_device(cfg: &mut Value, id: &str) -> bool {
     let b = cfg.get_mut("output_slots").and_then(Value::as_object_mut).and_then(|d| d.remove(id)).is_some();
     let c = set_kept(cfg, |kept| kept.retain(|k| k != id));
     a || b || c
-}
-
-/// A source id that is a phone's own: browsers and webcams carry a prefix (`browser:..`, `webcam:..`), a phone's id has none.
-fn is_phone_id(id: &str) -> bool {
-    id != "browser" && !id.contains(':')
 }
 
 /// The top-level list of phone ids whose settings the start's cleanup must leave alone.
@@ -274,16 +288,16 @@ mod tests {
     }
 
     #[test]
-    fn settings_of_phones_that_are_no_longer_paired_go_but_browsers_and_webcams_stay() {
+    fn settings_of_phones_that_are_no_longer_paired_go_but_other_sources_stay() {
         let mut cfg = json!({
             "version": 3,
             "plugin_configs": {"connection": {"phones": [phone("kept")]}},
-            "devices": {"kept": {}, "gone": {}, "browser": {}, "browser:abc": {}, "webcam:cam1": {}},
-            "output_slots": {"kept": 1, "gone": 2, "browser:abc": 3, "webcam:cam1": 4},
+            "devices": {"kept": {}, "gone": {}, "browser": {}, "browser:abc": {}, "webcam:cam1": {}, "scrcpy": {}},
+            "output_slots": {"kept": 1, "gone": 2, "browser:abc": 3, "webcam:cam1": 4, "scrcpy": 5},
         });
         assert!(drop_unpaired_phones(&mut cfg));
-        assert_eq!(cfg["devices"], json!({"kept": {}, "browser": {}, "browser:abc": {}, "webcam:cam1": {}}));
-        assert_eq!(cfg["output_slots"], json!({"kept": 1, "browser:abc": 3, "webcam:cam1": 4}));
+        assert_eq!(cfg["devices"], json!({"kept": {}, "browser": {}, "browser:abc": {}, "webcam:cam1": {}, "scrcpy": {}}));
+        assert_eq!(cfg["output_slots"], json!({"kept": 1, "browser:abc": 3, "webcam:cam1": 4, "scrcpy": 5}));
         assert!(!drop_unpaired_phones(&mut cfg));
     }
 

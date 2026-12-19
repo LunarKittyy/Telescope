@@ -33,8 +33,31 @@ fn window(doc: &str) -> ComponentInstance {
     w
 }
 
-// The QR code is a square of real cells, and the card shows the phone and hands the result over
+// Slint's platform belongs to the thread that set it, so they take turns on one test
 #[test]
+fn codes() {
+    the_code_is_a_square_of_real_cells_and_goes_once_paired();
+    a_flush_code_drops_its_border_only_in_light_and_keeps_room_above_and_below();
+}
+
+fn a_flush_code_drops_its_border_only_in_light_and_keeps_room_above_and_below() {
+    let w = window(r#"import { Theme, QrCode } from "@ui-kit/ui-kit.slint";
+export { Theme }
+export component W inherits Window {
+    width: 300px;
+    height: 300px;
+    QrCode { x: 0; y: 0; size: 21; cell: 4px; label: "code"; flush: true; gap: 6px; }
+}"#);
+    // Dark, Classic and OLED show the white border, so it is whole there. In Light it's 4 modules less the 6px the layout leaves, and none at the sides
+    for (look, width, height) in [(0, 116.0, 116.0), (1, 116.0, 116.0), (2, 116.0, 116.0), (3, 84.0, 104.0)] {
+        w.set_global_property("Theme", "look", Value::Number(f64::from(look))).unwrap();
+        offscreen::draw(w.window(), 300.0, 300.0, 1.0);
+        let side = ElementHandle::find_by_accessible_label(&w, "code").next().expect("the code").size();
+        assert_eq!((side.width, side.height), (width, height), "look {look}");
+    }
+}
+
+// The QR code is a square of real cells, and the card shows the phone and hands the result over
 fn the_code_is_a_square_of_real_cells_and_goes_once_paired() {
     let (cells, size) = telescope_link::plugin::qr("hello");
     let w = window(r#"import { ConnectionCard } from "plugin/connection.slint";
@@ -45,7 +68,7 @@ export component W inherits Window {
     in property <int> size;
     in property <bool> paired;
     in property <bool> open;
-    ConnectionCard { x: 0; y: 0; width: 500px; height: 10px; visible: true; add-open: open; qr-cells: cells; qr-size: size; paired: root.paired; add-subtitle: "Open it"; }
+    ConnectionCard { x: 0; y: 0; width: 500px; height: 10px; visible: true; add-open: open; add-kind: "phone"; qr-cells: cells; qr-size: size; paired: root.paired; add-subtitle: "Open it"; }
 }"#);
     w.set_property("cells", from_json(&json!(cells))).unwrap();
     w.set_property("size", Value::Number(size as f64)).unwrap();
@@ -56,7 +79,8 @@ export component W inherits Window {
     let code = ElementHandle::find_by_accessible_label(&w, "Pairing code").next().expect("the code");
     let side = code.size();
     assert!(side.width == side.height && side.width > 0.0, "{side:?}");
-    assert_eq!(side.width, (size as f32 + 8.0) * 6.0);
+    // The code and the four clear modules each side of it, 4px each
+    assert_eq!(side.width, (size as f32 + 8.0) * 4.0);
     assert!(ElementHandle::find_by_accessible_label(&w, "Back").next().is_some());
     w.set_property("paired", Value::Bool(true)).unwrap();
     offscreen::pump();

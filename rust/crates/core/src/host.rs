@@ -60,6 +60,9 @@ impl Default for View {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ViewChange {
     pub zoom: Option<f32>,
+    /// Display zoom on the phone's lens-family scale (1.0 = main lens) when Auto lens switching is active.
+    #[serde(default)]
+    pub family_zoom: Option<f32>,
     pub pan_x: Option<f32>,
     pub pan_y: Option<f32>,
     pub flip_h: Option<bool>,
@@ -665,6 +668,8 @@ pub trait HostView {
     fn take_view(&mut self, owner: &str) -> bool;
     fn steer_view(&mut self, owner: &str, zoom: f32, pan_x: f32, pan_y: f32);
     fn release_view(&mut self, owner: &str);
+    /// A preset is switching to this lens: the view keeps its framing until that lens's picture arrives. None: no lens is waited for any more.
+    fn hold_for_lens(&mut self, _lens: Option<&str>) {}
 }
 
 /// People in the picture. person_mask is on FrameContext, since it's only for frame steps.

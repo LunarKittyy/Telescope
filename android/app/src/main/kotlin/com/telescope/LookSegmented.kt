@@ -48,11 +48,15 @@ class LookSegmented @JvmOverloads constructor(context: Context, attrs: Attribute
         isFocusable = false
     }
 
-    fun setChoices(labels: List<String>, pick: Int) {
+    /** With [icons] the squares show a glyph (tinted with the pick) instead of words, the label staying as what screen readers say. */
+    fun setChoices(labels: List<String>, pick: Int, icons: List<Int>? = null) {
         removeAllViews()
         labels.forEachIndexed { i, label ->
             val tile = Tile(context).apply {
-                text = label
+                if (icons == null) text = label else {
+                    contentDescription = label
+                    glyph = context.lineIcon(icons[i])
+                }
                 gravity = Gravity.CENTER
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
@@ -90,11 +94,13 @@ class LookSegmented @JvmOverloads constructor(context: Context, attrs: Attribute
             val on = k == i
             tile.isSelected = on
             tile.typeface = if (on) semibold else medium
-            tile.setTextColor(context.attrColor(if (on) R.attr.tsInk else R.attr.tsInk2))
+            val ink = context.attrColor(if (on) R.attr.tsInk else R.attr.tsInk2)
+            tile.setTextColor(ink)
+            (tile as? Tile)?.glyph?.setTint(ink)
         }
         retarget()
         // The tile's own state change is not always spoken, so say the new pick
-        if (fromUser) (getChildAt(i) as TextView).let { it.announceForAccessibility(context.getString(R.string.choice_selected, it.text)) }
+        if (fromUser) (getChildAt(i) as TextView).let { it.announceForAccessibility(context.getString(R.string.choice_selected, it.contentDescription ?: it.text)) }
         if (fromUser) onPicked(i)
     }
 
@@ -133,6 +139,16 @@ class LookSegmented @JvmOverloads constructor(context: Context, attrs: Attribute
 
     // A square draws no surface of its own (the row does, under the outline), so a press has to ask the row to draw again
     private class Tile(context: Context) : androidx.appcompat.widget.AppCompatTextView(context) {
+        var glyph: android.graphics.drawable.Drawable? = null
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val g = glyph ?: return
+            val s = (24 * resources.displayMetrics.density).toInt()
+            g.setBounds((width - s) / 2, (height - s) / 2, (width + s) / 2, (height + s) / 2)
+            g.draw(canvas)
+        }
+
         override fun setPressed(pressed: Boolean) {
             super.setPressed(pressed)
             (parent as? android.view.View)?.invalidate()

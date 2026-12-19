@@ -149,14 +149,14 @@ fn the_photos_card_pictures_and_steppers_say_what_they_picked() {
 fn the_connection_card_route_row_and_fix_button_say_what_was_picked() {
     // Only the last component a file exports can be asked for by name, so the card is cut out of the file
     let file = include_str!("../../crates/link/ui/connection.slint");
-    let card_text = &file[..file.find("// The phone picker and the Your phones button").unwrap()];
+    let card_text = &file[..file.find("// The source picker and the Sources button").unwrap()];
     let (ui, heard) = card(card_text, "ConnectionCard", &json!({"status-text": "Phone app needs an update", "status-kind": "status_warn", "route-shown": true,
-                                                              "update-shown": true, "update-text": "Update over USB"}), &["route-picked", "update", "add-phone", "guide"]);
+                                                              "update-shown": true, "update-text": "Update over USB"}), &["route-picked", "update", "add-source", "guide"]);
     find(&ui, "Connect via: USB", |e| e.accessible_checkable() == Some(true)).invoke_accessible_default_action();
     assert_eq!(said(&heard, "route-picked"), [["1"]]);
     find(&ui, "Update over USB", |e| e.accessible_label().is_some()).invoke_accessible_default_action();
     assert_eq!(said(&heard, "update").len(), 1);
-    // The header has the plus (named Add device) and the guide
-    find(&ui, "Add device", |_| true).invoke_accessible_default_action();
-    assert_eq!(said(&heard, "add-phone").len(), 1);
+    // The header has the plus (named Add a source) and the guide
+    find(&ui, "Add a source", |_| true).invoke_accessible_default_action();
+    assert_eq!(said(&heard, "add-source").len(), 1);
 }

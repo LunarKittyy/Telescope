@@ -72,6 +72,7 @@ class MainActivity : LookActivity() {
             // The restarted service died before it connected: nothing is starting any more.
             if (starting && CameraStreamService.instance == null && !SessionStartWindow.open()) starting = false
             adoptRemoteStart()
+            NetworkPairing.requests.tick()
             updateStatusText()
             renderComputerVersion()
             renderOldComputer()
@@ -98,7 +99,7 @@ class MainActivity : LookActivity() {
         result.contents?.let { handleQrScan(it) }
     }
 
-    // Manage's "Pair new" closes it and asks for the scanner from here, where pairing lives
+    // Manage's "Pair a computer" closes it and asks for the scanner from here, where pairing lives
     private val manageLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == ManageActivity.RESULT_PAIR_NEW) launchScan()
     }
@@ -114,9 +115,10 @@ class MainActivity : LookActivity() {
         scanLauncher.launch(opts)
     }
 
-    // Registered at runtime; gated on DUMP permission (adb-only, not other apps).
+    // Registered at runtime; gated on DUMP permission (adb-only, not other apps). Only taken with the main screen in front.
     private val pairReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (!NetworkPairing.requests.inFront) return
             // Base64-encoded to survive adb shell command-line parsing.
             intent.getStringExtra(EXTRA_PAIR_PAYLOAD)?.let {
                 runCatching { String(android.util.Base64.decode(it, android.util.Base64.DEFAULT)) }
@@ -202,6 +204,8 @@ class MainActivity : LookActivity() {
 
     override fun onResume() {
         super.onResume()
+        NetworkPairing.requests.setInFront(true)
+        blackScreen.resume()
         checkPermissions()
         Updater.maybeCheck(this)
         val waiting = pendingUpdate
@@ -226,8 +230,11 @@ class MainActivity : LookActivity() {
         cardPortBusy.visibility = if (SessionEndpoint.portBusy) View.VISIBLE else View.GONE
         SessionEndpoint.screenStarted(this)
         syncWaitForComputer()
+        AccessoryLink.resume(this)
         // Notes the computer sent while the app wasn't on screen, and that weren't closed since
         if (NotesBoard.wantsScreen && CameraStreamService.instance?.isStreaming == true) startActivity(NotesActivity.intent(this))
+        NetworkPairing.requests.listener = { runOnUiThread { renderPairRequest() } }
+        renderPairRequest()
         // RECEIVER_EXPORTED is required for adb, but gated on DUMP permission (shell-only)
         ContextCompat.registerReceiver(
             this, pairReceiver, IntentFilter(ACTION_PAIR),
@@ -273,8 +280,6 @@ class MainActivity : LookActivity() {
         blackScreen.swallow(ev) || super.dispatchTouchEvent(ev)
 
     override fun onStop() {
-        // Coming back (or the power button turning the screen on again) shows the app, not a black screen nobody remembers
-        blackScreen.leave()
         setupPrefs().unregisterOnSharedPreferenceChangeListener(setupPrefsListener)
         StreamPrefs.unregister(this, streamPrefsListener)
         uiHandler.removeCallbacks(statusPoller)
@@ -282,9 +287,113 @@ class MainActivity : LookActivity() {
         Updater.removeListener(updateListener)
         unbind()
         unregisterReceiver(pairReceiver)
+        NetworkPairing.requests.listener = null
+        closePairDialog()
         SessionEndpoint.portBusyListener = null
         SessionEndpoint.screenStopped()
         super.onStop()
+    }
+
+    override fun onPause() {
+        // A request is only answered with the app in front. Turning the phone round keeps it
+        if (!isChangingConfigurations) NetworkPairing.requests.leave()
+        super.onPause()
+    }
+
+    // ── Pair requests from the network ───────────────────────────────────
+
+    private var pairDialog: androidx.appcompat.app.AlertDialog? = null
+    private var pairDialogSession: String? = null
+
+    // Shows the request waiting for an answer, or takes the prompt down once it has ended (answered, expired or cancelled)
+    private fun renderPairRequest() {
+        val prompt = NetworkPairing.requests.prompt()
+        if (prompt?.session == pairDialogSession) return
+        closePairDialog()
+        if (prompt == null || isFinishing || isDestroyed) return
+        val name = prompt.computerName.ifBlank { getString(R.string.default_computer_name) }
+        val d = resources.displayMetrics.density
+        val code = TextView(this).apply {
+            text = PairCode.shown(prompt.code)
+            typeface = ResourcesCompat.getFont(this@MainActivity, R.font.ibm_plex_sans_semibold)
+            textSize = 34f
+            fontFeatureSettings = "tnum"
+            letterSpacing = 0.06f
+            gravity = android.view.Gravity.CENTER
+            setTextColor(attrColor(R.attr.tsInk))
+            setPadding(0, (8 * d).toInt(), 0, (4 * d).toInt())
+            contentDescription = getString(R.string.pair_request_code_description, prompt.code.toCharArray().joinToString(" "))
+        }
+        // A computer this phone has already: Accept replaces its pairing, which the prompt says
+        val again = prompt.replaces(PairedComputers.list(this))
+        pairDialogSession = prompt.session
+        val dialog = lookDialog()
+            .setTitle(getString(if (again) R.string.pair_request_again_title else R.string.pair_request_title, name))
+            .setMessage(getString(if (again) R.string.pair_request_again_message else R.string.pair_request_message, name))
+            .setView(code)
+            .setNegativeButton(R.string.pair_request_decline) { _, _ -> NetworkPairing.requests.decline(prompt.session) }
+            .setPositiveButton(R.string.pair_request_accept) { _, _ -> acceptPairRequest(prompt.session, name) }
+            .setOnCancelListener { NetworkPairing.requests.decline(prompt.session) }
+            .showLook()
+        guardFromOverlays(dialog, prompt.session)
+        whenDrawn(dialog) { NetworkPairing.requests.shown(prompt.session) }
+        pairDialog = dialog
+    }
+
+    // Runs once, as the dialog is first drawn
+    private fun whenDrawn(dialog: androidx.appcompat.app.AlertDialog, then: () -> Unit) {
+        val decor = dialog.window?.decorView ?: return
+        decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                decor.viewTreeObserver.removeOnPreDrawListener(this)
+                then()
+                return true
+            }
+        })
+    }
+
+    // Another app's overlay could cover the code and leave Accept to be tapped: overlays are hidden where Android allows it,
+    // and a tap that went through one (fully or partly) doesn't count. Nor does a tap on Accept in its first moment on screen
+    private fun guardFromOverlays(dialog: androidx.appcompat.app.AlertDialog, session: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dialog.window?.setHideOverlayWindows(true)
+        val obscured = android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) android.view.MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED else 0
+        for (which in listOf(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE, androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE)) {
+            dialog.getButton(which)?.apply {
+                filterTouchesWhenObscured = true
+                val early = which == androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE
+                setOnTouchListener { _, event ->
+                    event.flags and obscured != 0 || (early && !NetworkPairing.requests.acceptable(session))
+                }
+            }
+        }
+    }
+
+    private fun closePairDialog() {
+        pairDialogSession = null
+        pairDialog?.dismiss()  // dismiss, not cancel: the request has ended already and isn't declined again
+        pairDialog = null
+    }
+
+    // Paired once the computer's Codes match is in too, which can come after Accept
+    private fun acceptPairRequest(session: String, name: String) {
+        val app = applicationContext
+        val answer = NetworkPairing.requests.accept(session) { computer, token ->
+            PairedComputers.add(app, PairedComputer(
+                id = computer.id,
+                name = name,
+                token = token,
+                pairedAtMs = System.currentTimeMillis(),
+                addresses = mergeComputerAddresses(computer.addresses, emptyList()),
+            ))
+            runOnUiThread { Toast.makeText(app, app.getString(R.string.paired_with, name), Toast.LENGTH_LONG).show() }
+        }
+        when (answer) {
+            PairRequests.Answer.WaitingForComputer -> Toast.makeText(this, getString(R.string.pair_request_finish, name), Toast.LENGTH_LONG).show()
+            // The button closed the dialog, but the request is still up: show it again
+            PairRequests.Answer.TooSoon -> { pairDialogSession = null; renderPairRequest() }
+            else -> {}
+        }
     }
 
     private fun handleQrScan(data: String) {
@@ -726,8 +835,6 @@ class MainActivity : LookActivity() {
         btnToggle.visibility = if (streaming || busy) View.VISIBLE else View.GONE
         btnToggle.isEnabled = streaming || (busy && service != null)
         btnToggle.setText(if (busy) R.string.cancel else R.string.stop_streaming)
-        btnBlackScreen.visibility = if (streaming) View.VISIBLE else View.GONE
-        blackScreen.onStreamState(streaming, busy)
         if (streaming) {
             // The camera stays on while the computer reconnects; say so rather than claim it's getting video.
             val viewed = service?.hasViewer == true

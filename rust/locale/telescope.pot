@@ -75,6 +75,12 @@ msgstr ""
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr ""
 
+msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+msgstr ""
+
+msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
+msgstr ""
+
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr ""
 
@@ -104,6 +110,9 @@ msgid "A newer Telescope is already installed. This copy is left unchanged. Open
 msgstr ""
 
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
+msgstr ""
+
+msgid "A phone that's still plugged in keeps access until you unplug it."
 msgstr ""
 
 msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
@@ -157,16 +166,16 @@ msgstr ""
 msgid "Add a clone, move somewhere else and add another."
 msgstr ""
 
-msgid "Add a phone"
+msgid "Add a phone to stream from."
 msgstr ""
 
-msgid "Add a phone to stream from."
+msgid "Add a phone, the Browser camera or another source to stream from."
 msgstr ""
 
 msgid "Add a soft bloom around the bright parts, like an old lens or a diffusion filter."
 msgstr ""
 
-msgid "Add another device"
+msgid "Add a source"
 msgstr ""
 
 msgid "Add camera"
@@ -175,10 +184,10 @@ msgstr ""
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr ""
 
-msgid "Add device"
+msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr ""
 
-msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
+msgid "Add it to your sources."
 msgstr ""
 
 msgid "Add keyboard shortcut…"
@@ -197,10 +206,17 @@ msgstr ""
 msgid "Add silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr ""
 
+msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
+msgstr ""
+
 msgid "Add your phone"
 msgstr ""
 
-msgid "Add, rename or remove the phones you've paired."
+#, python-brace-format
+msgid "Add {name}"
+msgstr ""
+
+msgid "Add, rename, hide or remove your sources."
 msgstr ""
 
 msgid "Added"
@@ -209,7 +225,13 @@ msgstr ""
 msgid "Added plugins"
 msgstr ""
 
+msgid "Adding…"
+msgstr ""
+
 msgid "Address"
+msgstr ""
+
+msgid "Address to send to"
 msgstr ""
 
 msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
@@ -220,6 +242,9 @@ msgid "Adjusting · {n}"
 msgstr ""
 
 msgid "Adjustments"
+msgstr ""
+
+msgid "Admin access was refused"
 msgstr ""
 
 msgid "Advanced settings"
@@ -247,6 +272,15 @@ msgstr ""
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr ""
 
+msgid "Allow"
+msgstr ""
+
+msgid "Allow USB debugging in the question on the phone."
+msgstr ""
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
+
 msgid "Allow USB debugging on the phone."
 msgstr ""
 
@@ -257,6 +291,12 @@ msgid "Allow the microphone in Telescope on the phone"
 msgstr ""
 
 msgid "Almost done"
+msgstr ""
+
+msgid "Already allowed"
+msgstr ""
+
+msgid "Already open? Quit it and open it again."
 msgstr ""
 
 #, python-brace-format
@@ -296,6 +336,9 @@ msgstr ""
 msgid "An app is using the camera or the mic is live"
 msgstr ""
 
+msgid "An app or camera over RTSP, SRT or RTMP"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr ""
 
@@ -317,10 +360,22 @@ msgid ""
 "Bring Telescope to the front on the phone and try again."
 msgstr ""
 
+msgid "Android phone"
+msgstr ""
+
+msgid "Android through scrcpy"
+msgstr ""
+
+msgid "Android through scrcpy isn't in the source picker and its card is gone too."
+msgstr ""
+
 msgid "Android's tool for talking to a phone over USB"
 msgstr ""
 
 msgid "Another app already uses this key"
+msgstr ""
+
+msgid "Another app is using it"
 msgstr ""
 
 msgid "Another app is using the webcam. Close the webcam in that app, then start streaming here."
@@ -340,6 +395,12 @@ msgid "Another program is keeping the graphics card busy."
 msgstr ""
 
 msgid "Anti-flicker"
+msgstr ""
+
+msgid "Any device with a browser"
+msgstr ""
+
+msgid "Any way"
 msgstr ""
 
 msgid "Aperture"
@@ -383,6 +444,10 @@ msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it
 msgstr ""
 
 msgid "Arrow keys move the picked point, Shift with an arrow moves it further. Left and right square brackets pick another point. Delete removes the point and Home resets the curve."
+msgstr ""
+
+#, python-brace-format
+msgid "Asking {phone}…"
 msgstr ""
 
 msgid "Aspect ratio"
@@ -429,6 +494,9 @@ msgid "Auto framing: how much of you"
 msgstr ""
 
 msgid "Auto level"
+msgstr ""
+
+msgid "Auto-rotate"
 msgstr ""
 
 msgid "Automatic"
@@ -518,6 +586,12 @@ msgid "Black writing on white paper"
 msgstr ""
 
 msgid "Blinds"
+msgstr ""
+
+msgid "Blocked"
+msgstr ""
+
+msgid "Blocked by Secure Boot"
 msgstr ""
 
 msgid "Blocked by Windows or security software"
@@ -694,6 +768,21 @@ msgstr ""
 msgid "Camera on"
 msgstr ""
 
+#, python-brace-format
+msgid "Camera {id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (back)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (front)"
+msgstr ""
+
+msgid "Cameras and USB link"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr ""
 
@@ -706,8 +795,7 @@ msgstr ""
 msgid "Can't open this picture"
 msgstr ""
 
-#, python-brace-format
-msgid "Can't open {name}"
+msgid "Can't reach the camera. Check that the app is still streaming."
 msgstr ""
 
 msgid "Can't reach the phone"
@@ -761,7 +849,7 @@ msgstr ""
 msgid "Centre cross"
 msgstr ""
 
-msgid "Change name"
+msgid "Change how this source is named."
 msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
@@ -786,12 +874,6 @@ msgid "Change the keys of this shortcut."
 msgstr ""
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
-msgstr ""
-
-msgid "Change the name your phones show for this computer."
-msgstr ""
-
-msgid "Change this computer's name"
 msgstr ""
 
 msgid "Channel"
@@ -824,10 +906,16 @@ msgstr ""
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr ""
 
+msgid "Check that the app or camera is still streaming and on the same network"
+msgstr ""
+
 msgid "Check that the device is still on."
 msgstr ""
 
 msgid "Check that the phone is on the same network."
+msgstr ""
+
+msgid "Check that the phone is plugged in or on the same network."
 msgstr ""
 
 msgid "Check that the sender is still running."
@@ -840,6 +928,10 @@ msgid "Check the cable and the phone app."
 msgstr ""
 
 msgid "Check the camera settings before taking another photo."
+msgstr ""
+
+#, python-brace-format
+msgid "Check the code on {phone}, then click Codes match."
 msgstr ""
 
 msgid "Checking"
@@ -979,6 +1071,12 @@ msgstr ""
 msgid "Cloudy"
 msgstr ""
 
+msgid "Code"
+msgstr ""
+
+msgid "Codes match"
+msgstr ""
+
 msgid "Collapsed. Press Space or Enter to expand."
 msgstr ""
 
@@ -1025,9 +1123,6 @@ msgstr ""
 msgid "Compare before and after"
 msgstr ""
 
-msgid "Compensation"
-msgstr ""
-
 msgid "Computer"
 msgstr ""
 
@@ -1041,6 +1136,9 @@ msgid "Connected"
 msgstr ""
 
 msgid "Connecting"
+msgstr ""
+
+msgid "Connecting to the camera"
 msgstr ""
 
 #, python-brace-format
@@ -1111,6 +1209,9 @@ msgstr ""
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr ""
 
+msgid "Copy the address to paste it into the app."
+msgstr ""
+
 msgid "Copy the command to paste in a terminal."
 msgstr ""
 
@@ -1143,6 +1244,12 @@ msgid "Could not save settings. Check disk space and permissions."
 msgstr ""
 
 msgid "Couldn't add more virtual cameras"
+msgstr ""
+
+msgid "Couldn't change Windows Firewall"
+msgstr ""
+
+msgid "Couldn't change the USB rule"
 msgstr ""
 
 #, python-brace-format
@@ -1216,10 +1323,17 @@ msgstr ""
 msgid "Couldn't reach vb-audio.com. Check the internet connection and try again."
 msgstr ""
 
+#, python-brace-format
+msgid "Couldn't reach {phone}."
+msgstr ""
+
 msgid "Couldn't read that image"
 msgstr ""
 
 msgid "Couldn't read the photo"
+msgstr ""
+
+msgid "Couldn't remove the setup"
 msgstr ""
 
 #, python-brace-format
@@ -1250,6 +1364,9 @@ msgid "Couldn't set Telescope to open at sign-in: {error}"
 msgstr ""
 
 msgid "Couldn't set up the virtual camera"
+msgstr ""
+
+msgid "Couldn't start reading the app's stream. Check its settings."
 msgstr ""
 
 msgid "Couldn't start streaming"
@@ -1470,9 +1587,6 @@ msgstr ""
 msgid "Device camera"
 msgstr ""
 
-msgid "Devices"
-msgstr ""
-
 msgid "Diagnostics"
 msgstr ""
 
@@ -1690,6 +1804,13 @@ msgstr ""
 msgid "Edit picture"
 msgstr ""
 
+msgid "Edit source"
+msgstr ""
+
+#, python-brace-format
+msgid "Edit {name}"
+msgstr ""
+
 #, python-brace-format
 msgid "Edit {shortcut}"
 msgstr ""
@@ -1712,7 +1833,19 @@ msgstr ""
 msgid "Encoder frame rate"
 msgstr ""
 
+msgid "Encrypted RTSP (rtsps://) isn't supported. Use an address that starts with rtsp://."
+msgstr ""
+
+msgid "Enter a port number from 1024 to 65535."
+msgstr ""
+
 msgid "Enter an address starting with http:// or https:// first."
+msgstr ""
+
+msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
+msgstr ""
+
+msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr ""
 
 msgid "Even"
@@ -1734,6 +1867,9 @@ msgid "Every setting will go back to default and Telescope will restart. Your pa
 msgstr ""
 
 msgid "Every setting will go back to default. Telescope will restart and the stream will stop. Your paired phones, presets and notes aren't reset."
+msgstr ""
+
+msgid "Everything you can pick to stream from."
 msgstr ""
 
 msgid "Everywhere"
@@ -1888,6 +2024,9 @@ msgstr ""
 msgid "Finish"
 msgstr ""
 
+msgid "Firewall"
+msgstr ""
+
 msgid "Fit its shape"
 msgstr ""
 
@@ -1913,6 +2052,9 @@ msgid "Flip the picture top to bottom."
 msgstr ""
 
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
+msgstr ""
+
+msgid "Flip upside down"
 msgstr ""
 
 msgid "Flip vertical"
@@ -1963,13 +2105,13 @@ msgstr ""
 msgid "Follow your body"
 msgstr ""
 
-msgid "Forget this device."
-msgstr ""
-
 msgid "Format"
 msgstr ""
 
 msgid "Found a code"
+msgstr ""
+
+msgid "Found on your network"
 msgstr ""
 
 #, python-brace-format
@@ -2039,6 +2181,9 @@ msgstr ""
 msgid "From the plugin “{name}”"
 msgstr ""
 
+msgid "Front"
+msgstr ""
+
 #. part of a lens name: the front (selfie) camera
 msgctxt "lens"
 msgid "Front"
@@ -2078,6 +2223,9 @@ msgid "Gamma master"
 msgstr ""
 
 msgid "General"
+msgstr ""
+
+msgid "Get LensLink"
 msgstr ""
 
 msgid "Get VB-Cable"
@@ -2129,6 +2277,9 @@ msgid "Go back to metering the exposure on your face."
 msgstr ""
 
 msgid "Go back to one camera. Use Add camera to set up the others again."
+msgstr ""
+
+msgid "Go live in Moblin with the Mobcam stream"
 msgstr ""
 
 msgid "Go to the next line."
@@ -2238,7 +2389,14 @@ msgstr ""
 msgid "Hide"
 msgstr ""
 
+msgid "Hide from the picker"
+msgstr ""
+
 msgid "Hide preview"
+msgstr ""
+
+#, python-brace-format
+msgid "Hide {name} from the picker"
 msgstr ""
 
 msgid "High Quality"
@@ -2278,6 +2436,9 @@ msgid "Highlights"
 msgstr ""
 
 msgid "Histogram"
+msgstr ""
+
+msgid "Hold"
 msgstr ""
 
 msgid "Hold Shift to go slower. Double-click to reset."
@@ -2356,6 +2517,9 @@ msgid "How many photos to take before the run ends."
 msgstr ""
 
 msgid "How many pictures a second the browser sends."
+msgstr ""
+
+msgid "How many pictures a second the phone sends."
 msgstr ""
 
 msgid "How many stops each press moves"
@@ -2454,6 +2618,9 @@ msgstr ""
 msgid "In sync"
 msgstr ""
 
+msgid "In the phone app, tap Pair a computer"
+msgstr ""
+
 msgid "In the picture"
 msgstr ""
 
@@ -2484,6 +2651,9 @@ msgid "Info about your setup to include in a bug report"
 msgstr ""
 
 msgid "Install"
+msgstr ""
+
+msgid "Install LensLink on the iPhone and start its camera."
 msgstr ""
 
 msgid "Install VB-Cable"
@@ -2573,6 +2743,12 @@ msgid_plural "They ran into errors and are off until Telescope restarts. Everyth
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "It stays in your sources and shows in the picker again."
+msgstr ""
+
+msgid "It stays in your sources but leaves the picker."
+msgstr ""
+
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
 msgstr ""
 
@@ -2601,6 +2777,9 @@ msgid "Keep the black level from changing as the light changes."
 msgstr ""
 
 msgid "Keep the phone's flash on as a light."
+msgstr ""
+
+msgid "Keep the picture as it is when the phone is turned."
 msgstr ""
 
 msgid "Keep the shortcut working when another app is in front"
@@ -2693,6 +2872,12 @@ msgstr ""
 msgid "Lens switch"
 msgstr ""
 
+msgid "LensLink Camera"
+msgstr ""
+
+msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr ""
 
@@ -2733,6 +2918,12 @@ msgid "Let the webcam pick or set it yourself."
 msgstr ""
 
 msgid "Let this stream be moved and changed again."
+msgstr ""
+
+msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
+msgstr ""
+
+msgid "Lets Telescope use the USB cable without adb"
 msgstr ""
 
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
@@ -2825,6 +3016,11 @@ msgstr ""
 msgid "Lists the changes Telescope makes for a smoother stream, with a button to undo each one."
 msgstr ""
 
+msgid "Live"
+msgstr ""
+
+#. Stargazer's mode that keeps adding every frame into the picture, not "on air"
+msgctxt "Stargazer mode"
 msgid "Live"
 msgstr ""
 
@@ -3127,6 +3323,12 @@ msgstr ""
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr ""
 
+msgid "Moblin Mobcam"
+msgstr ""
+
+msgid "Moblin Mobcam is removed from the source picker."
+msgstr ""
+
 msgid "Mode"
 msgstr ""
 
@@ -3212,9 +3414,6 @@ msgstr ""
 msgid "Name tag"
 msgstr ""
 
-msgid "Name your phones show (applies to phones you pair from now on)"
-msgstr ""
-
 msgid "Name:"
 msgstr ""
 
@@ -3246,6 +3445,12 @@ msgid "Nerd"
 msgstr ""
 
 msgid "Network presence unavailable"
+msgstr ""
+
+msgid "Network stream"
+msgstr ""
+
+msgid "Network streams are removed from Add a source and the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -3312,12 +3517,6 @@ msgstr ""
 msgid "No control matches that search."
 msgstr ""
 
-msgid "No device yet"
-msgstr ""
-
-msgid "No devices yet"
-msgstr ""
-
 msgid "No face found. Auto used the background and brightness."
 msgstr ""
 
@@ -3325,6 +3524,15 @@ msgid "No graphics card Telescope can use"
 msgstr ""
 
 msgid "No key set in the desktop's shortcut settings"
+msgstr ""
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr ""
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr ""
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
 msgstr ""
 
 msgid "No mic"
@@ -3336,6 +3544,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "No microphone: {problem}"
+msgstr ""
+
+msgid "No phone"
 msgstr ""
 
 msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
@@ -3360,6 +3571,12 @@ msgstr ""
 msgid "No shortcuts yet"
 msgstr ""
 
+msgid "No source yet"
+msgstr ""
+
+msgid "No sources yet"
+msgstr ""
+
 msgid "No steady picture to analyse. Try again while nothing moves."
 msgstr ""
 
@@ -3379,6 +3596,9 @@ msgid "None"
 msgstr ""
 
 msgid "Normal"
+msgstr ""
+
+msgid "Not allowed yet"
 msgstr ""
 
 msgid "Not armed"
@@ -3429,6 +3649,9 @@ msgstr ""
 msgid "Not needed"
 msgstr ""
 
+msgid "Not on macOS yet"
+msgstr ""
+
 msgid "Not on the phone yet"
 msgstr ""
 
@@ -3447,6 +3670,9 @@ msgstr ""
 msgid "Not sending anything"
 msgstr ""
 
+msgid "Not set up"
+msgstr ""
+
 msgid "Not streaming"
 msgstr ""
 
@@ -3461,10 +3687,16 @@ msgstr ""
 msgid "Not using USB: {reason}."
 msgstr ""
 
+msgid "Not working"
+msgstr ""
+
 msgid "Notes"
 msgstr ""
 
 msgid "Nothing"
+msgstr ""
+
+msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
 msgstr ""
 
 #, python-brace-format
@@ -3555,6 +3787,9 @@ msgstr ""
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr ""
 
+msgid "Offline"
+msgstr ""
+
 msgid "Offset"
 msgstr ""
 
@@ -3596,10 +3831,6 @@ msgstr ""
 msgid "On the phone"
 msgstr ""
 
-#. "Scan pairing code" is a button in the phone app: use the phone app's translation of it
-msgid "On the phone, tap Scan pairing code and point it at this code."
-msgstr ""
-
 msgid "On this computer"
 msgstr ""
 
@@ -3626,6 +3857,9 @@ msgstr ""
 msgid "Only needed when the status isn't Ready."
 msgstr ""
 
+msgid "Only used in Auto exposure."
+msgstr ""
+
 msgid "Only used with Auto scrolling."
 msgstr ""
 
@@ -3641,6 +3875,12 @@ msgstr ""
 msgid "Open"
 msgstr ""
 
+msgid "Open LensLink on the iPhone and start the camera."
+msgstr ""
+
+msgid "Open LensLink on the iPhone."
+msgstr ""
+
 msgid "Open Telescope on it."
 msgstr ""
 
@@ -3648,6 +3888,9 @@ msgid "Open Telescope on the phone first."
 msgstr ""
 
 msgid "Open Telescope on the phone once, then try again"
+msgstr ""
+
+msgid "Open Telescope on the phone to add it"
 msgstr ""
 
 msgid "Open Telescope on the phone to see the script."
@@ -3751,13 +3994,11 @@ msgstr ""
 msgid "Page failed to start"
 msgstr ""
 
-msgid "Pair a new phone or add another device to stream from."
-msgstr ""
-
 msgid "Pair over Wi-Fi"
 msgstr ""
 
-msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
+#, python-brace-format
+msgid "Pair with {phone}"
 msgstr ""
 
 #, python-brace-format
@@ -3778,6 +4019,10 @@ msgid "Pairing required"
 msgstr ""
 
 msgid "Pairing tokens, addresses and file paths are left out."
+msgstr ""
+
+#, python-brace-format
+msgid "Pairing with {phone} didn't work."
 msgstr ""
 
 #, python-brace-format
@@ -3881,8 +4126,11 @@ msgstr ""
 msgid "Phone stream required."
 msgstr ""
 
+msgid "Phone with Telescope"
+msgstr ""
+
 #, python-brace-format
-msgid "Phone · {ip}"
+msgid "Phone with Telescope · {ip}"
 msgstr ""
 
 msgid "Phone's Wi-Fi"
@@ -3890,6 +4138,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Phone's camera is opening... ({seconds}s)"
+msgstr ""
+
+msgid "Phones and cameras on this network that you can add in one press."
 msgstr ""
 
 msgid "Phones will be checked over HTTPS instead."
@@ -3926,6 +4177,15 @@ msgstr ""
 msgid "Pick"
 msgstr ""
 
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
+msgstr ""
+
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser. Quit an app that was already open fully (closing the window isn't enough if it's still in the tray) and open it again."
+msgstr ""
+
+msgid "Pick Telescope in your app"
+msgstr ""
+
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr ""
 
@@ -3935,13 +4195,16 @@ msgstr ""
 msgid "Pick a control."
 msgstr ""
 
-msgid "Pick a device"
+msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
 msgstr ""
 
 msgid "Pick a phone to pair over USB."
 msgstr ""
 
 msgid "Pick a plugin's .zip file. You can also drop the file onto this window."
+msgstr ""
+
+msgid "Pick a source"
 msgstr ""
 
 msgid "Pick adb.exe or the platform-tools zip"
@@ -3963,6 +4226,9 @@ msgid "Pick the colour that goes behind you."
 msgstr ""
 
 msgid "Pick the picture that goes behind you."
+msgstr ""
+
+msgid "Pick which of the phone's cameras to stream."
 msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
@@ -4013,7 +4279,25 @@ msgstr ""
 msgid "Play"
 msgstr ""
 
+msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
+
+msgid "Plug in the iPhone with a USB cable. Unlock it and tap Trust."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devices app is installed."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
+msgstr ""
+
+msgid "Plug it in again to add it"
+msgstr ""
+
 msgid "Plug it in, or pick another camera."
+msgstr ""
+
+msgid "Plugged in"
 msgstr ""
 
 msgid "Plugging it in will help."
@@ -4043,6 +4327,9 @@ msgid "Pop out"
 msgstr ""
 
 msgid "Pop out the preview"
+msgstr ""
+
+msgid "Port to listen on"
 msgstr ""
 
 msgid "Position"
@@ -4130,6 +4417,9 @@ msgstr ""
 msgid "Pronouns and second line"
 msgstr ""
 
+msgid "Protocol"
+msgstr ""
+
 msgid "Pull the cutout's border in towards you."
 msgstr ""
 
@@ -4170,9 +4460,6 @@ msgstr ""
 msgid "Quit"
 msgstr ""
 
-msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
-msgstr ""
-
 msgid "R"
 msgstr ""
 
@@ -4192,6 +4479,19 @@ msgid "RGB parade"
 msgstr ""
 
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
+msgstr ""
+
+msgid "RTMP stream"
+msgstr ""
+
+#, python-brace-format
+msgid "RTMP · port {port}"
+msgstr ""
+
+msgid "RTSP address"
+msgstr ""
+
+msgid "RTSP camera"
 msgstr ""
 
 msgid "Radius"
@@ -4317,6 +4617,10 @@ msgid "Remove"
 msgstr ""
 
 #, python-brace-format
+msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
+msgstr ""
+
+#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr ""
 
@@ -4325,6 +4629,9 @@ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The
 msgstr ""
 
 msgid "Remove LUT"
+msgstr ""
+
+msgid "Remove all"
 msgstr ""
 
 msgid "Remove all clones, or all light trails in Light painting."
@@ -4339,13 +4646,19 @@ msgstr ""
 msgid "Remove every zone. With none, the whole picture is watched."
 msgstr ""
 
-msgid "Remove phone"
+msgid "Remove source"
+msgstr ""
+
+msgid "Remove the USB rule and set it up again, because the one on this computer doesn't give access."
 msgstr ""
 
 msgid "Remove the download?"
 msgstr ""
 
 msgid "Remove the screen's colour from your edges and skin."
+msgstr ""
+
+msgid "Remove the virtual cameras and the USB link together"
 msgstr ""
 
 msgid "Remove typing, fan noise and room hiss."
@@ -4374,6 +4687,10 @@ msgstr ""
 msgid "Removed {paths}"
 msgstr ""
 
+#, python-brace-format
+msgid "Removed {path}"
+msgstr ""
+
 msgid "Removing…"
 msgstr ""
 
@@ -4383,20 +4700,10 @@ msgstr ""
 msgid "Rename layout"
 msgstr ""
 
-msgid "Rename phone"
-msgstr ""
-
 msgid "Rename preset"
 msgstr ""
 
-msgid "Rename this computer"
-msgstr ""
-
 msgid "Rename this layout."
-msgstr ""
-
-#, python-brace-format
-msgid "Rename {name}"
 msgstr ""
 
 msgid "Reorder cards"
@@ -4514,6 +4821,9 @@ msgid_plural "Restart to apply {n} changes"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "Restart to finish"
+msgstr ""
+
 msgid "Restart to switch"
 msgstr ""
 
@@ -4573,6 +4883,13 @@ msgid "Runs effects at full quality until you close Telescope, even while frames
 msgstr ""
 
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
+msgstr ""
+
+msgid "SRT stream"
+msgstr ""
+
+#, python-brace-format
+msgid "SRT · port {port}"
 msgstr ""
 
 msgid "Same as the system"
@@ -4680,6 +4997,9 @@ msgstr ""
 msgid "Scan"
 msgstr ""
 
+msgid "Scan it from the Telescope app. The phone's camera app can't pair."
+msgstr ""
+
 msgid "Scan the code on the Browser camera card with the device to use."
 msgstr ""
 
@@ -4689,10 +5009,10 @@ msgstr ""
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr ""
 
-msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
+msgid "Scan to download"
 msgstr ""
 
-msgid "Scan to download"
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
 msgstr ""
 
 msgid "Scope"
@@ -4738,6 +5058,21 @@ msgstr ""
 msgid "Second line"
 msgstr ""
 
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Run this in a terminal, restart and pick Enroll MOK on the blue screen, then try again."
+msgstr ""
+
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+msgstr ""
+
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+msgstr ""
+
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr ""
 
@@ -4748,6 +5083,12 @@ msgid "Select APK"
 msgstr ""
 
 msgid "Select device"
+msgstr ""
+
+msgid "Send H.264 as the caller, with no passphrase."
+msgstr ""
+
+msgid "Send H.264 from the app to this computer."
 msgstr ""
 
 msgid "Send a test"
@@ -4935,6 +5276,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Set to output on {camera} but no stream is running there."
+msgstr ""
+
+msgid "Set up"
 msgstr ""
 
 msgid "Set up more virtual cameras"
@@ -5129,6 +5473,9 @@ msgstr ""
 msgid "Show hands"
 msgstr ""
 
+msgid "Show in the picker"
+msgstr ""
+
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr ""
 
@@ -5187,6 +5534,10 @@ msgid "Show your script on the phone's screen so you can read it while looking i
 msgstr ""
 
 #, python-brace-format
+msgid "Show {name} in the picker"
+msgstr ""
+
+#, python-brace-format
 msgid "Shown at {size}"
 msgstr ""
 
@@ -5206,6 +5557,9 @@ msgid "Side by side"
 msgstr ""
 
 msgid "Side by side suits a headset or a 3D screen and red and cyan suits glasses."
+msgstr ""
+
+msgid "Sign in at this computer itself to use the cable without adb, because only the person there is allowed to."
 msgstr ""
 
 msgid "Sign on another device"
@@ -5302,6 +5656,12 @@ msgstr ""
 msgid "Sound"
 msgstr ""
 
+msgid "Source"
+msgstr ""
+
+msgid "Sources"
+msgstr ""
+
 msgid "Speed"
 msgstr ""
 
@@ -5315,6 +5675,9 @@ msgid "Spout capture"
 msgstr ""
 
 msgid "Spout send"
+msgstr ""
+
+msgid "Spout sender"
 msgstr ""
 
 msgid "Spread"
@@ -5424,6 +5787,9 @@ msgstr ""
 msgid "Start again to continue streaming."
 msgstr ""
 
+msgid "Start an H.264 stream and enter its address."
+msgstr ""
+
 msgid "Start and stop automatically"
 msgstr ""
 
@@ -5455,6 +5821,12 @@ msgstr ""
 msgid "Start streaming"
 msgstr ""
 
+msgid "Start streaming from the app"
+msgstr ""
+
+msgid "Start streaming from the app or camera."
+msgstr ""
+
 msgid "Start streaming to load lenses"
 msgstr ""
 
@@ -5473,6 +5845,9 @@ msgstr ""
 msgid "Start streaming to use low light"
 msgstr ""
 
+msgid "Start the camera in LensLink"
+msgstr ""
+
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr ""
 
@@ -5483,9 +5858,6 @@ msgid "Starting"
 msgstr ""
 
 msgid "Starting Telescope…"
-msgstr ""
-
-msgid "Starting a stream may ask for your password to switch on the virtual camera."
 msgstr ""
 
 msgid "Starting the phone's camera..."
@@ -5651,6 +6023,9 @@ msgstr ""
 msgid "Straighten the marked sheet."
 msgstr ""
 
+msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
+msgstr ""
+
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr ""
 
@@ -5661,9 +6036,6 @@ msgstr ""
 msgid "Stream error: {error}"
 msgstr ""
 
-msgid "Stream from any browser without the phone app by opening a link or entering a code"
-msgstr ""
-
 msgid "Stream from any device's web browser by scanning a code."
 msgstr ""
 
@@ -5671,6 +6043,12 @@ msgid "Stream from games, OBS and other programs on this computer that share the
 msgstr ""
 
 msgid "Stream from programs on this computer that share their picture through Spout."
+msgstr ""
+
+msgid "Stream from the LensLink camera on your iPhone."
+msgstr ""
+
+msgid "Stream from the Moblin app on an iPhone."
 msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
@@ -5873,6 +6251,9 @@ msgstr ""
 msgid "Tab"
 msgstr ""
 
+msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
+msgstr ""
+
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr ""
 
@@ -5909,6 +6290,9 @@ msgstr ""
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
 msgstr ""
 
+msgid "Take this source off your list."
+msgstr ""
+
 msgid "Take this stream out of the picture."
 msgstr ""
 
@@ -5938,6 +6322,10 @@ msgstr ""
 
 msgctxt "focus tap"
 msgid "Tap"
+msgstr ""
+
+#, python-brace-format
+msgid "Tap Accept on {phone} to finish."
 msgstr ""
 
 msgid "Tap a point"
@@ -5971,6 +6359,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
+msgstr ""
+
+msgid "Telescope can use the USB cable without adb."
 msgstr ""
 
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
@@ -6085,8 +6476,15 @@ msgstr ""
 msgid "Telescope isn't running."
 msgstr ""
 
+msgid "Telescope on the phone is using the camera. Stop it there, or pick the phone itself."
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
+msgstr ""
+
+#, python-brace-format
+msgid "Telescope on {phone} closed before an answer."
 msgstr ""
 
 #, python-brace-format
@@ -6100,6 +6498,10 @@ msgid ""
 "Open the log?"
 msgstr ""
 
+#, python-brace-format
+msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+msgstr ""
+
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr ""
 
@@ -6110,6 +6512,9 @@ msgid "Telescope stopped streaming"
 msgstr ""
 
 msgid "Telescope switched graphics card"
+msgstr ""
+
+msgid "Telescope uses adb over the cable until you set up the USB link."
 msgstr ""
 
 msgid "Telescope was installed but its folder wasn't where expected. Open it from the Start menu."
@@ -6135,6 +6540,12 @@ msgstr ""
 
 #, python-brace-format
 msgid "Telescope {version} is available."
+msgstr ""
+
+msgid "Telescope's USB rule is on this computer."
+msgstr ""
+
+msgid "Telescope's USB rule isn't on this computer."
 msgstr ""
 
 msgid "Telescope's mic is live"
@@ -6202,6 +6613,9 @@ msgstr ""
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr ""
 
+msgid "The LensLink camera app over Wi-Fi"
+msgstr ""
+
 msgid "The Linux part that provides the virtual camera"
 msgstr ""
 
@@ -6212,7 +6626,7 @@ msgid "The Telescope app on the phone was signed differently. Uninstall it on th
 msgstr ""
 
 #, python-brace-format
-msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
+msgid "The Telescope app on {phone} has changed since you paired it. Click Add a source to pair it again."
 msgstr ""
 
 #, python-brace-format
@@ -6225,6 +6639,20 @@ msgstr ""
 
 #, python-brace-format
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
+msgstr ""
+
+msgid "The USB link is already set up"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB link wasn't set up: {message}"
+msgstr ""
+
+msgid "The USB rule is not installed"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB rule wasn't removed: {message}"
 msgstr ""
 
 msgid "The Windows part that provides the virtual camera"
@@ -6240,6 +6668,10 @@ msgid "The address of this computer that the link uses."
 msgstr ""
 
 msgid "The app"
+msgstr ""
+
+#, python-brace-format
+msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
 msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
@@ -6305,6 +6737,10 @@ msgid "The camera's mode doesn't allow that setting."
 msgstr ""
 
 msgid "The camera's photo settings could not be restored. Check its ISO and shutter speed."
+msgstr ""
+
+#, python-brace-format
+msgid "The cameras weren't removed: {message}"
 msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
@@ -6400,6 +6836,9 @@ msgstr ""
 msgid "The file type photos are saved as."
 msgstr ""
 
+msgid "The first stream switches it on, which asks for your password."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr ""
 
@@ -6464,6 +6903,12 @@ msgstr ""
 msgid "The phone app that streams the camera to this computer"
 msgstr ""
 
+msgid "The phone couldn't start its microphone"
+msgstr ""
+
+msgid "The phone couldn't start the camera. Another app may be using it."
+msgstr ""
+
 msgid "The phone couldn't take the photo."
 msgstr ""
 
@@ -6476,7 +6921,7 @@ msgstr ""
 msgid ""
 "The phone doesn't recognise this computer anymore.\n"
 "\n"
-"Click Add device to pair it again."
+"Click Add a source to pair it again."
 msgstr ""
 
 #, python-brace-format
@@ -6534,6 +6979,15 @@ msgid "The phone lowers its frame rate when it gets hot to protect itself. There
 msgstr ""
 
 msgid "The phone meters on the point you picked by hand."
+msgstr ""
+
+msgid "The phone needs Android 12 or newer"
+msgstr ""
+
+msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
+msgstr ""
+
+msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
 msgstr ""
 
 #, python-brace-format
@@ -6624,6 +7078,9 @@ msgstr ""
 msgid "The picture changed. Take the empty room again."
 msgstr ""
 
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
+
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr ""
 
@@ -6707,6 +7164,9 @@ msgstr ""
 msgid "The size the browser sends. If the camera doesn't support this size the browser sends what the camera can do."
 msgstr ""
 
+msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
+msgstr ""
+
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr ""
 
@@ -6762,6 +7222,9 @@ msgid "The video is paused while the photo is taken…"
 msgstr ""
 
 msgid "The video pauses while the phone maker's Night, HDR and Bokeh modes take a photo."
+msgstr ""
+
+msgid "The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once."
 msgstr ""
 
 msgid "The virtual camera has to be switched on first, which needs your password."
@@ -6860,6 +7323,9 @@ msgstr ""
 msgid "This Telescope has no shortcuts."
 msgstr ""
 
+msgid "This also sets up the USB link if it is missing."
+msgstr ""
+
 msgid "This app needs an update"
 msgstr ""
 
@@ -6890,6 +7356,9 @@ msgid "This choice has no effect on Intel graphics."
 msgstr ""
 
 msgid "This computer"
+msgstr ""
+
+msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
 msgstr ""
 
 msgid "This computer couldn't set up the video connection."
@@ -6948,19 +7417,19 @@ msgstr ""
 msgid "This lens can't meter on a point."
 msgstr ""
 
+msgid "This lens can't set or hold exposure."
+msgstr ""
+
+msgid "This lens can't set or hold focus."
+msgstr ""
+
+msgid "This lens can't set or hold white balance."
+msgstr ""
+
 msgid "This lens has no Night mode to offer"
 msgstr ""
 
 msgid "This lens has no flash to use as a torch"
-msgstr ""
-
-msgid "This lens has no manual exposure"
-msgstr ""
-
-msgid "This lens has no manual focus"
-msgstr ""
-
-msgid "This lens has no manual white balance"
 msgstr ""
 
 msgid "This lens has no optical stabilisation"
@@ -6970,6 +7439,9 @@ msgid "This lens takes one photo at a time"
 msgstr ""
 
 msgid "This mode sets its own exposure"
+msgstr ""
+
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 msgstr ""
 
 #, python-brace-format
@@ -7042,7 +7514,7 @@ msgid "This version"
 msgstr ""
 
 #, python-brace-format
-msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
+msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
 msgstr ""
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
@@ -7112,6 +7584,9 @@ msgstr ""
 msgid "Top right"
 msgstr ""
 
+msgid "Top right of this window"
+msgstr ""
+
 msgid "Torch"
 msgstr ""
 
@@ -7167,6 +7642,15 @@ msgstr ""
 msgid "Turn on"
 msgstr ""
 
+msgid "Turn on Send phone mic to OBS in LensLink"
+msgstr ""
+
+msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
+
+msgid "Turn on Wireless debugging and keep the phone on the same network as this computer. If it still doesn't show up, connect it with adb again."
+msgstr ""
+
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr ""
 
@@ -7183,6 +7667,12 @@ msgid "Turn the phone's camera back on."
 msgstr ""
 
 msgid "Turn the phone's camera off and keep streaming its mic."
+msgstr ""
+
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr ""
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
 msgstr ""
 
 msgid "Turn the right eye's picture to line it up with the left."
@@ -7243,13 +7733,16 @@ msgstr ""
 msgid "USB can't be used until adb is installed"
 msgstr ""
 
-msgid "USB can't be used until adb is installed (Add device can get it)"
+msgid "USB can't be used until adb is installed (Add a source can get it)"
+msgstr ""
+
+msgid "USB link"
 msgstr ""
 
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr ""
 
-msgid "USB needs adb, which Add device can get."
+msgid "USB needs adb, which Add a source can get."
 msgstr ""
 
 msgid "USB not available"
@@ -7300,6 +7793,9 @@ msgstr ""
 msgid "Unloading..."
 msgstr ""
 
+msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
+msgstr ""
+
 msgid "Unlocked"
 msgstr ""
 
@@ -7316,6 +7812,9 @@ msgid "Unpin from the bottom bar"
 msgstr ""
 
 msgid "Update"
+msgstr ""
+
+msgid "Update Telescope on the phone to add it"
 msgstr ""
 
 msgid "Update Telescope on the phone to show a script there."
@@ -7341,6 +7840,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "Update the Telescope app on {phone} to connect"
+msgstr ""
+
+#, python-brace-format
+msgid "Update the Telescope app on {phone} to pair over the network."
 msgstr ""
 
 msgid "Update the phone app"
@@ -7443,6 +7946,9 @@ msgid "Use the size I picked"
 msgstr ""
 
 msgid "Use zoom"
+msgstr ""
+
+msgid "Using adb"
 msgstr ""
 
 #, python-brace-format
@@ -7567,10 +8073,21 @@ msgstr ""
 msgid "Waiting for camera"
 msgstr ""
 
+#, python-brace-format
+msgid "Waiting for the app to send RTMP to port {port}"
+msgstr ""
+
+#, python-brace-format
+msgid "Waiting for the app to send SRT to port {port}"
+msgstr ""
+
 msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 msgstr ""
 
 msgid "Waiting for the first frame…"
+msgstr ""
+
+msgid "Waiting for the first picture from the phone"
 msgstr ""
 
 msgid "Waiting for the graphics card"
@@ -7587,6 +8104,10 @@ msgid "Waiting for the phone's camera... ({seconds}s)"
 msgstr ""
 
 msgid "Waiting for the picture"
+msgstr ""
+
+#, python-brace-format
+msgid "Waiting for {name}"
 msgstr ""
 
 #, python-brace-format
@@ -7618,6 +8139,9 @@ msgstr ""
 msgid "Webcams"
 msgstr ""
 
+msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
+msgstr ""
+
 msgid "Webhook"
 msgstr ""
 
@@ -7636,10 +8160,10 @@ msgstr ""
 msgid "What the shortcut does"
 msgstr ""
 
-msgid "What to add"
+msgid "What your phones call this computer."
 msgstr ""
 
-msgid "What your phones call it"
+msgid "What your phones call this computer. It applies to phones you pair from now on."
 msgstr ""
 
 #, python-brace-format
@@ -7685,9 +8209,6 @@ msgstr ""
 msgid "Whether the sign is on air right now"
 msgstr ""
 
-msgid "Which device to stream from"
-msgstr ""
-
 msgid "Which graphics API is tried first"
 msgstr ""
 
@@ -7704,6 +8225,9 @@ msgid "Which option the shortcut picks"
 msgstr ""
 
 msgid "Which scope is drawn on the preview."
+msgstr ""
+
+msgid "Which source to stream from"
 msgstr ""
 
 msgid "Which way the bands run."
@@ -7740,6 +8264,9 @@ msgstr ""
 msgid "Will output on {camera} once the stream there sends a picture."
 msgstr ""
 
+msgid "Windows Firewall blocks phones here"
+msgstr ""
+
 msgid "Windows asks for admin access."
 msgstr ""
 
@@ -7747,6 +8274,9 @@ msgid "Windows asks for permission."
 msgstr ""
 
 msgid "Windows can't use this key everywhere"
+msgstr ""
+
+msgid "Windows couldn't add the rule. Allow Telescope in Windows Security under Firewall & network protection, Allow an app through firewall."
 msgstr ""
 
 msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
@@ -7764,13 +8294,16 @@ msgstr ""
 msgid "Windows refused to register the driver (regsvr32 failed)"
 msgstr ""
 
+msgid "Windows treats this network as Public and its firewall blocks phones. Allow lets devices on this network reach Telescope and nothing else."
+msgstr ""
+
 msgid "Wipe"
 msgstr ""
 
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr ""
 
-msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
+msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
 msgstr ""
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
@@ -7869,7 +8402,7 @@ msgstr ""
 msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
 msgstr ""
 
-msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
+msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
 msgstr ""
 
 msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
@@ -7889,6 +8422,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "Wrote {first} and {second}"
+msgstr ""
+
+#, python-brace-format
+msgid "Wrote {path}"
 msgstr ""
 
 msgid "X"
@@ -7927,9 +8464,6 @@ msgstr[1] ""
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr ""
 
-msgid "Your devices"
-msgstr ""
-
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr ""
 
@@ -7942,6 +8476,9 @@ msgstr ""
 msgid "Your password (pkexec or sudo) is required."
 msgstr ""
 
+msgid "Your password is needed to switch on the virtual camera and set up the USB link."
+msgstr ""
+
 msgid "Your password is needed to switch on the virtual camera."
 msgstr ""
 
@@ -7952,6 +8489,9 @@ msgid "Your password is required."
 msgstr ""
 
 msgid "Your settings couldn't be read"
+msgstr ""
+
+msgid "Your sources"
 msgstr ""
 
 msgid "Zebras"
@@ -8022,6 +8562,12 @@ msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from 
 msgstr ""
 
 msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
+msgstr ""
+
+msgid "adb isn't installed"
+msgstr ""
+
+msgid "adb not found"
 msgstr ""
 
 msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
@@ -8170,6 +8716,12 @@ msgctxt "search"
 msgid "effects step down quality lag late frames background auto framing"
 msgstr ""
 
+msgid "firewalld blocks the phone"
+msgstr ""
+
+msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
+msgstr ""
+
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
 msgstr ""
@@ -8239,6 +8791,19 @@ msgstr ""
 
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+msgstr ""
+
+msgid "iPhone with LensLink"
+msgstr ""
+
+#, python-brace-format
+msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone's IP address"
+msgstr ""
+
+msgid "iPhone? Use Browser camera"
 msgstr ""
 
 msgctxt "search"
@@ -8448,6 +9013,10 @@ msgid "reload failed"
 msgstr ""
 
 msgctxt "search"
+msgid "remove uninstall undo all cameras usb link rule unload"
+msgstr ""
+
+msgctxt "search"
 msgid "resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 msgstr ""
 
@@ -8476,6 +9045,10 @@ msgstr ""
 
 msgctxt "search"
 msgid "smart home light home assistant url http request automation"
+msgstr ""
+
+msgctxt "search"
+msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
 msgstr ""
 
 msgid "spring green"
@@ -8526,6 +9099,9 @@ msgstr ""
 msgid "the phone plugged in over USB is a different one"
 msgstr ""
 
+msgid "the preview only"
+msgstr ""
+
 msgid "the processor was late too and not much quicker than the card"
 msgstr ""
 
@@ -8559,6 +9135,12 @@ msgctxt "search"
 msgid "udp tcp transport network lag freezes stutter wifi"
 msgstr ""
 
+msgid "ufw is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
+msgstr ""
+
+msgid "ufw may block the phone"
+msgstr ""
+
 msgctxt "search"
 msgid "unitycapture unity video capture windows virtual camera install reinstall rename register missing not showing obs zoom"
 msgstr ""
@@ -8574,6 +9156,10 @@ msgstr ""
 
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
+msgstr ""
+
+msgctxt "search"
+msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
 msgstr ""
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
@@ -8620,6 +9206,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{action} needs {name}=… for that."
+msgstr ""
+
+#, python-brace-format
+msgid "{app} is using it"
 msgstr ""
 
 #, python-brace-format
@@ -8756,6 +9346,22 @@ msgid "{m} min {s} s left"
 msgstr ""
 
 #, python-brace-format
+msgid "{name} (USB)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (Wi-Fi)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not connected)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not ready)"
+msgstr ""
+
+#, python-brace-format
 msgid "{name} can be {options}, not {value}."
 msgstr ""
 
@@ -8828,8 +9434,10 @@ msgid "{n} fps"
 msgstr ""
 
 #, python-brace-format
-msgid "{n} frames"
-msgstr ""
+msgid "{n} frame"
+msgid_plural "{n} frames"
+msgstr[0] ""
+msgstr[1] ""
 
 #, python-brace-format
 msgid "{n} in all"
@@ -8898,7 +9506,19 @@ msgid "{phone} battery is at {level}%."
 msgstr ""
 
 #, python-brace-format
-msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
+msgid "{phone} declined."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} didn't answer."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} has Local only on. Pair it over USB or scan the code."
 msgstr ""
 
 #, python-brace-format
@@ -8910,11 +9530,19 @@ msgid "{phone} is streaming to {computer}"
 msgstr ""
 
 #, python-brace-format
+msgid "{phone} isn't taking requests. Is Telescope open?"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} only accepts USB while Local only is on in the phone app. Plug it in with a cable, or turn Local only off on the phone."
 msgstr ""
 
 #, python-brace-format
 msgid "{phone} stopped streaming"
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} takes new requests again in {seconds} s."
 msgstr ""
 
 #, python-brace-format
@@ -8977,10 +9605,6 @@ msgstr ""
 
 #, python-brace-format
 msgid "{size} at {fps} fps"
-msgstr ""
-
-#, python-brace-format
-msgid "{source}, no pairing needed"
 msgstr ""
 
 #, python-brace-format

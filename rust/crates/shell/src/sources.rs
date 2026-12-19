@@ -58,6 +58,9 @@ pub enum Report {
     State { source_id: String, session_id: u64, state: Value },
     /// A poll's answer (host.request_phone_state).
     Polled { source_id: String, session_id: u64, state: Value },
+    ControlRefused { source_id: String, session_id: u64, action: String, error: String },
+    /// The phone answered the lens switch with this number.
+    LensSwitched { source_id: String, session_id: u64, number: u32 },
     RecoveryProbed { source_id: String, session_id: u64, generation: u64, resolution: Resolution },
     VersionChecked { source_id: String, session_id: u64, phone: PairedPhone, version: String },
     /// recovery moved the stream to a new route: its session there.
@@ -127,7 +130,7 @@ pub fn on_phone_state(host: &dyn SourceHost, source: &SourceRef, state: &Value) 
     } else {
         host.clear_issue(&key);
     }
-    show_heat(host, source, state);
+    show_heat(host, source, session.id, state);
     let toggle = truthy(state, "camera_toggle");
     source.state.borrow_mut().camera_toggle = Some(toggle);
     if !toggle {
@@ -144,7 +147,10 @@ pub fn on_phone_state(host: &dyn SourceHost, source: &SourceRef, state: &Value) 
 }
 
 /// Says so while the phone streams a smaller picture than asked because it's critically hot.
-pub fn show_heat(host: &dyn SourceHost, source: &SourceRef, state: &Value) {
+pub fn show_heat(host: &dyn SourceHost, source: &SourceRef, session_id: u64, state: &Value) {
+    if !source.accept_heat(session_id, state) {
+        return;
+    }
     let heat_key = format!("heat:{}", source.id_str());
     match heat_text(state) {
         Some(text) => {
@@ -250,6 +256,11 @@ pub fn on_camera_check(host: &dyn SourceHost, source: &SourceRef, session_id: u6
     }
     if truthy(state, "camera_off") && truthy(state, "camera_error") {
         source.state.borrow_mut().camera_off = true;
+        if let Some(phone) = source.kind.as_phone() {
+            if let Some(id) = phone.id.as_deref() {
+                phone.link.camera_failed(id, &camera_error_text(state));
+            }
+        }
         host.camera_stayed_off(source);
         host.show_issue("camera", &tr("The camera didn't turn back on"), &camera_error_text(state),
                         vec![IssueAction { label: tr("Try again"), does: IssueDoes::CameraOnAgain { source_id: source.id.clone() } }]);
@@ -369,6 +380,14 @@ impl Client for PhoneClient {
     fn send(&self, body: &Value) {
         if let Some(c) = &self.0 {
             c.send(body);
+        }
+    }
+    fn switch_number(&self) -> Option<u32> {
+        self.0.as_ref().and_then(|c| c.switch_number())
+    }
+    fn note_state(&self, state: &mut Value) {
+        if let Some(c) = &self.0 {
+            c.note_state(state);
         }
     }
 }
@@ -512,6 +531,7 @@ pub struct PhoneKind {
     rates_timer: slint::Timer,
     heat_check_busy: Arc<AtomicBool>,
     alive_busy: Arc<AtomicBool>,
+    /// The session the phone's own control changes are reported for.
     /// The window's hooks the timers call: park(source id), unreachable(source id), probe(source id), heat(source id).
     pub on_timer: TimerHook,
 }
@@ -1012,11 +1032,26 @@ impl SourceKind for PhoneKind {
     fn started(&self, _source: &Source, session_id: u64) {
         let Some(controls) = self.session().and_then(|s| s.controls()) else { return };
         let (post, sid) = (self.post.clone(), self.sid());
+        let watched = controls.clone();
         let _ = std::thread::Builder::new().name("state-fetch".into()).spawn(move || {
             fetch_state(&*controls, std::thread::sleep, true, |state| post(Report::State { source_id: sid.clone(), session_id, state }));
         });
         let (cb, sid) = (self.on_timer.clone(), self.sid());
         self.heat_timer.start(slint::TimerMode::Repeated, HEAT_CHECK, move || cb("heat", &sid));
+        // Route handovers retain the session id, so a report can keep the id of the run that started the watcher.
+        let (post, sid) = (self.post.clone(), self.sid());
+        watched.watch_changes(Box::new(move |state| {
+            let source_id = sid.clone();
+            if let Some(refusal) = state.get(telescope_core::control_groups::REFUSED) {
+                if let (Some(action), Some(error)) = (refusal["action"].as_str(), refusal["error"].as_str()) {
+                    post(Report::ControlRefused { source_id, session_id, action: action.into(), error: error.into() });
+                }
+            } else if let Some(number) = state.get(telescope_core::control_groups::SWITCHED).and_then(Value::as_u64) {
+                post(Report::LensSwitched { source_id, session_id, number: number as u32 });
+            } else {
+                post(Report::Polled { source_id, session_id, state });
+            }
+        }));
     }
 
     fn fetch_state(&self, _source: &Source, session_id: u64) {
@@ -1199,7 +1234,7 @@ impl SourceKind for PluginKind {
         self.source().stills()
     }
     fn lost_hint(&self) -> String {
-        Some(self.source().lost_hint()).filter(|h| !h.is_empty()).unwrap_or_else(|| tr("Open the Telescope page in the browser again."))
+        Some(self.source().lost_hint()).filter(|h| !h.is_empty()).unwrap_or_else(|| tr("Check that the device is still on."))
     }
     fn start_lost_clock(&self, source: &Source) {
         let Some(hook) = &self.on_timer else { return };
@@ -2150,6 +2185,6 @@ mod tests {
         offline.kind.as_phone().unwrap().inner.borrow_mut().route = Some(usb());
         assert_eq!(offline.kind.lost_hint(), "Open Telescope on it.", "a cable that came out is the phone's side, whatever the network does");
         let browser = PluginKind::new(Arc::new(Mutex::new(Arc::new(Offered("x")))), None);
-        assert_eq!(browser.lost_hint(), "Open the Telescope page in the browser again.");
+        assert_eq!(browser.lost_hint(), "Check that the device is still on.", "one that names nothing to check gets the usual");
     }
 }

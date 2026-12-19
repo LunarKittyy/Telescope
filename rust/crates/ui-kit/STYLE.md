@@ -110,7 +110,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | Kind | Widget | May vary |
 |---|---|---|
 | `card` | Card | title, icon, hue, header action or switch |
-| `row` | FormRow, RailRow, SwitchRow | label, or an icon and its tooltip word (FormRow only in Settings' pages, where the rows are named) |
+| `row` | FormRow, RailRow, SwitchRow | label, or an icon and its tooltip word (FormRow only in Settings' pages, where the rows are named); `icon-on-first-line` for a row of several lines |
 | `section` | SectionHeading, Section | title, folding |
 | `button` | Button | text, icon, role (plain, primary, danger, quiet, outline: no fill and a thin dark line, only for a button on a coloured bar) |
 | `icon-button` | IconButton | icon (a raised square at rest; `bare` only for an icon inside a field) |
@@ -130,10 +130,10 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `strip` | SettingRow | title, controls: a row of a Settings card, on the card itself (no box of its own) |
 | `badge` | Tag, ProblemMark | text, tint, detail (tooltip); the round red "!" and its reason |
 | `status` | Status | one coloured word or short phrase, kind (quiet, ok, warn, err), detail (tooltip) |
-| `well` | Well | what is in it: a recessed box for a command, an empty slot, a meter's track (outlined in OLED) |
+| `well` | Well, CommandWell | what is in it: a recessed box for an empty slot or a meter's track (outlined in OLED); a command to copy, which wraps at its spaces and never inside an option or a path |
 | `ghost` | Ghost | a row on no fill that answers the pointer (a tab, a search result) |
 | `list-row` | ListRow, DragRow | name, a dim line, icon, the row's buttons: a raised strip in a list (dialogs, devices); a DragRow is one that is dragged to another place |
-| `dialog` | DialogFrame | title |
+| `dialog` | DialogFrame | title; `room` is how tall its inside may get before it has to scroll |
 | `menu` | MenuSurface, MenuItem | the rows: a context menu, the Presets menu |
 | `bubble` | Bubble, BubbleFrame | what is inside, width |
 | `colour` | ColourField | colour, hex and channels shown |
@@ -142,9 +142,9 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `outline` | FocusRing, TouchRing, Worm | radius, the picked cell's place (the inside is a `WormFill` under the text) |
 | `scrollbar` | ScrollBar, ColumnScrollbar, FlickBar | extent |
 | `progress` | ProgressBar | value (0 to 1), track and fill colours |
-| `image` | QrCode | picture |
+| `image` | QrCode | picture; `flush` lines its squares up with the text in Light, where the white round them can't be seen, and `gap` is the room the layout leaves above and below it |
 | `readout` | PinReadout, PinChip | a pin of the bottom bar (its icon, value and place) and the "+N" that holds the pins that did not fit |
-| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `RowHover`, `FlickWheel`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
+| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `CommandWords`, `RowHover`, `FlickWheel`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
 
 A menu button must be a `picker`, showing the value and a chevron and no "..." in a label. Glyphs inside controls (the chevron, a clear cross, a tick, a plus, the stepper's arrows) are heavier than the card icons, with a 2px stroke against the icons' 1.4px. The picker's chevron is 16px.
 
@@ -210,7 +210,7 @@ Two or more switches that belong together are `ToggleTile`s, each its own tile w
 
 ### Bars: raised squares and one rule for labels
 
-The top bar's controls are one height (`Theme.u(18)`, a little taller than a card's row) and all raised squares or raised buttons. They are the device picker, the devices button, Presets, Settings, Add camera and the MCP button (two raised segments side by side, outlined in the accent while an AI is changing things). A layout of their own centres each on the bar's height (a `y` inside a layout is ignored). The preview's chin follows the card rule. Every control is an icon with its word in the tooltip, the actions (Hide, Pop out) are raised icon buttons and the ones that remain on (Camera, Skeleton, Lens outlines, Smooth) are icon `ToggleTile`s lit with the outline in the preview's colour. Smooth also shows its word (`natural`, `text`). People look for it by name and the tile shows its full word at any width of the row. The window's footer is the top bar's colour, with the streaming camera in ink and its size dim on the left (or the status in a word) and while streaming the frame rate and throughput on the right as readouts in a card's value type, each behind a small icon with its full name as the tooltip, in a box wide enough for its widest value. It has no dot or pill.
+The top bar's controls are one height (`Theme.u(18)`, a little taller than a card's row) and all raised squares or raised buttons. They are the source picker, the Sources button, Presets, Settings, Add camera and the MCP button (two raised segments side by side, outlined in the accent while an AI is changing things). A layout of their own centres each on the bar's height (a `y` inside a layout is ignored). The preview's chin follows the card rule. Every control is an icon with its word in the tooltip, the actions (Hide, Pop out) are raised icon buttons and the ones that remain on (Camera, Skeleton, Lens outlines, Smooth) are icon `ToggleTile`s lit with the outline in the preview's colour. Smooth also shows its word (`natural`, `text`). People look for it by name and the tile shows its full word at any width of the row. The window's footer is the top bar's colour, with the streaming camera in ink and its size dim on the left (or the status in a word) and while streaming the frame rate and throughput on the right as readouts in a card's value type, each behind a small icon with its full name as the tooltip, in a box wide enough for its widest value. It has no dot or pill.
 
 On Windows 11 and on KDE Plasma the OS title bar's caption takes the top bar's colour (`Theme.chrome`) and its text the bar's ink, set again when the look changes (`frame::dress` and `kde.rs` for Plasma). GNOME and the other desktops draw their own from the system.
 

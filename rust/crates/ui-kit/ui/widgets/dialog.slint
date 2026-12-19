@@ -33,6 +33,8 @@ export component DialogFrame inherits Rectangle {
     // `leave()` (instead of closing its pop-up) and closes the pop-up in `left`, which comes once the fade is over. A press on the window
     // beside it eases out too, then says `dismissed` (and `left`).
     callback left();
+    // How tall what is in it may get before the dialog is taller than the window, for a dialog that scrolls
+    out property <length> room: WindowBox.height > 0 ? WindowBox.height - 16px - 2 * Theme.u(9) - head.preferred-height - Theme.u(7) : 10000px;
     property <bool> arrived;
     property <bool> leaving;
     property <bool> from-outside;
@@ -112,7 +114,7 @@ export component DialogFrame inherits Rectangle {
         padding-top: Theme.u(9);
         padding-bottom: Theme.u(9);
         spacing: Theme.u(7);
-        VerticalLayout {
+        head := VerticalLayout {
             spacing: Theme.u(1);
             Text {
                 text: title;

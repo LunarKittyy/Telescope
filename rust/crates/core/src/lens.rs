@@ -4,6 +4,9 @@
 use crate::i18n::{number, tr_ctx};
 use serde_json::Value;
 
+/// Set to true on the camera of a CameraSwitched whose lens the person picked by hand on the computer.
+pub const PICKED: &str = "picked";
+
 /// Strips Android boilerplate ("Back", "[phys]") from a camera name; "[auto]" marks a multi-lens camera and goes first, since a
 /// tile elides from the right and it's what tells the multi-lens camera from the physical lens it's named after.
 pub fn shorten_lens_label(raw: &str, compact: bool) -> String {

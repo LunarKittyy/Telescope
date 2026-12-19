@@ -15,9 +15,9 @@ fn spin_on<F: std::future::Future>(f: F) -> F::Output {
 #[test]
 fn the_connection_ui_compiles_with_every_component_it_hands_out() {
     // As the shell does: each piece imported into a window of its own making
-    let doc = r#"import { ConnectionCard, PhonePicker, ConnectionSettings } from "plugin/connection.slint";
+    let doc = r#"import { ConnectionCard, PhonePicker, ConnectionSettings, SourcesTab } from "plugin/connection.slint";
 export component Wrapper inherits Window {
-    VerticalLayout { PhonePicker {} ConnectionCard {} ConnectionSettings {} }
+    VerticalLayout { PhonePicker {} ConnectionCard {} ConnectionSettings {} SourcesTab {} }
 }"#;
     let mut compiler = slint_interpreter::Compiler::default();
     compiler.set_library_paths([(telescope_ui_kit::LIBRARY.to_string(), telescope_ui_kit::library_path())].into_iter().collect());

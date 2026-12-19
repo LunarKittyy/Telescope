@@ -6,6 +6,7 @@ members = [
     "crates/ui-kit",
     "crates/link",
     "crates/media",
+    "crates/streams",
     "crates/outputs",
     "crates/audio",
     "crates/shell",
@@ -19,6 +20,7 @@ members = [
 [workspace.lints.clippy]
 type_complexity = "allow"
 too_many_arguments = "allow"
+undocumented_unsafe_blocks = "warn"
 
 [workspace.package]
 edition = "2021"
@@ -31,6 +33,7 @@ telescope-core = { path = "crates/core" }
 telescope-ui-kit = { path = "crates/ui-kit" }
 telescope-link = { path = "crates/link" }
 telescope-media = { path = "crates/media" }
+telescope-streams = { path = "crates/streams" }
 telescope-outputs = { path = "crates/outputs" }
 telescope-audio = { path = "crates/audio" }
 telescope-shell = { path = "crates/shell" }
@@ -46,6 +49,9 @@ serde_json = { version = "1", features = ["preserve_order"] }
 log = "0.4"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 libc = "0.2"
+# Safe wrappers over libc's reentrant user, group and system calls (already in Cargo.lock for other crates)
+nix = { version = "0.31", default-features = false }
+nusb = "0.2"
 # The UDP video socket's receive buffer, on Windows too (already in Cargo.lock for other crates)
 socket2 = "0.6"
 polling = "3.11"
@@ -56,7 +62,7 @@ ring = "0.17"
 str0m = { version = "0.26.0", default-features = false, features = ["rust-crypto"] }
 mdns-sd = { version = "0.22", default-features = false }
 if-addrs = "0.15"
-ffmpeg-sys-next = { version = "8", default-features = false, features = ["avcodec", "swscale"] }
+ffmpeg-sys-next = { version = "8", default-features = false, features = ["avcodec", "avformat", "swscale"] }
 # GPU frame steps: 30 is the version Slint 1.18's unstable-wgpu-30 takes, so the preview can share textures later
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "gles", "dx12"] }
 pollster = "1"
@@ -94,7 +100,7 @@ slint-interpreter = { version = "1.18", default-features = false, features = ["s
 # femtovg 0.27 (the version Slint 1.18 takes) drops every pipeline a flush didn't use and compiles it again on the next one, which was most of a frame's cost: see vendor/femtovg/PATCH.txt
 [patch.crates-io]
 femtovg = { path = "vendor/femtovg" }
-# wgpu 30 opens Intel's Windows Vulkan driver with a descriptor pool it crashes on (gfx-rs/wgpu#9845): see vendor/wgpu-hal/PATCH.txt
+# wgpu 30 opens Intel's Windows Vulkan driver with a descriptor pool it crashes on (gfx-rs/wgpu#9845), and never frees a command buffer: see vendor/wgpu-hal/PATCH.txt
 wgpu-hal = { path = "vendor/wgpu-hal" }
 # The Slint interpreter (1.18.1) clones every item's geometry expression and builds a hash map from it on every walk of the item tree: see vendor/slint-interpreter/PATCH.txt
 slint-interpreter = { path = "vendor/slint-interpreter" }

@@ -2,6 +2,7 @@
 //! removing the extra cameras, each behind one password prompt. Nothing here runs as root by itself: pkexec asks, sudo
 //! is only tried where it can't ask, and otherwise the command to paste into a terminal comes back.
 
+use telescope_core::accessory::{PRODUCT_PATTERN, VENDOR_PATTERN};
 use telescope_core::i18n::Fields;
 use telescope_core::i18n::{n_, tr};
 use telescope_core::output::SetupResult;
@@ -10,6 +11,9 @@ pub const PHONE_DEV: &str = "/dev/video11";
 pub const OBS_DEV: &str = "/dev/video10";
 pub const PERSIST_MODPROBE_CONF: &str = "/etc/modprobe.d/99-telescope-v4l2loopback.conf";
 pub const PERSIST_MODULES_CONF: &str = "/etc/modules-load.d/99-telescope-v4l2loopback.conf";
+/// The rule that lets whoever is at this computer open a phone in USB accessory mode (a phone in that mode gets no permission of
+/// its own), which is what Telescope's direct USB link needs. The cameras don't depend on it and it doesn't depend on them.
+pub use telescope_core::accessory::{RULE as USB_RULE, RULE_PATH as USB_RULE_PATH};
 /// What OBS's own node is called.
 pub const OBS_LABEL: &str = "OBS Virtual Camera";
 /// What the cameras were called before they matched Windows. Old boot files and a module loaded under them still say so.
@@ -70,6 +74,8 @@ pub trait System {
     fn exists(&self, path: &str) -> bool;
     /// The .conf files in /etc/modprobe.d with what they say (None for one that can't be read).
     fn modprobe_confs(&self) -> Vec<(String, Option<String>)>;
+    /// A file's bytes, None when it can't be read.
+    fn read(&self, path: &str) -> Option<Vec<u8>>;
 }
 
 /// One step of a root operation.
@@ -80,6 +86,8 @@ pub enum Step {
     Write(String, String),
     /// Needs no root (a sleep between steps).
     Pause(String),
+    /// Steps that make one change, and what takes it back when one of them fails, so trying again starts over.
+    Apply(Vec<Step>, Vec<Step>),
 }
 
 fn param(shape: Shape, name: &str) -> String {
@@ -118,6 +126,7 @@ pub fn script(steps: &[Step]) -> String {
     steps.iter().map(|s| match s {
         Step::Write(path, line) => format!("printf '%s\\n' {} > {path}", quote(line)),
         Step::Run(cmd) | Step::Pause(cmd) => cmd.clone(),
+        Step::Apply(steps, undo) => format!("{{ {} || {{ {}; false; }}; }}", script(steps), script(undo)),
     }).collect::<Vec<_>>().join(" && ")
 }
 
@@ -127,6 +136,8 @@ pub fn manual_command(steps: &[Step]) -> String {
         Step::Write(path, line) => format!("echo {} | sudo tee {path} > /dev/null", quote(line)),
         Step::Pause(cmd) => cmd.clone(),
         Step::Run(cmd) => format!("sudo {cmd}"),
+        // The first undo step is enough by hand, and fish has no braces to group more. It ends in false so the command still fails
+        Step::Apply(steps, undo) => format!("{} || sudo sh -c {}", manual_command(steps), quote(&format!("{}; false", script(&undo[..1])))),
     }).collect::<Vec<_>>().join(" && ")
 }
 
@@ -136,6 +147,115 @@ fn ok(message: impl Into<String>) -> SetupResult {
 
 fn failed(message: impl Into<String>) -> SetupResult {
     SetupResult { ok: false, message: message.into(), command: None }
+}
+
+/// A phone already in accessory mode keeps its old permissions until udev looks at it again.
+fn udev_trigger() -> Step {
+    Step::Run(format!("udevadm trigger --subsystem-match=usb --attr-match=idVendor={VENDOR_PATTERN} --attr-match='idProduct={PRODUCT_PATTERN}'"))
+}
+
+fn loaded() -> SetupResult {
+    ok(tr("Loaded: {phone} + {obs}").field("phone", PHONE_DEV).field("obs", OBS_DEV))
+}
+
+/// What to show when loading failed. enrol: the command that enrols the module's key is shown with it.
+fn load_error(why: String, enrol: bool) -> String {
+    if why.to_lowercase().contains("not found") {
+        return tr("v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again.");
+    }
+    if key_rejected(&why) {
+        return tr(if enrol { KEY_REJECTED } else { KEY_REJECTED_NO_COMMAND });
+    }
+    why
+}
+
+/// What modprobe says when Secure Boot refuses a module whose signing key this computer doesn't trust.
+fn key_rejected(why: &str) -> bool {
+    let why = why.to_lowercase();
+    why.contains("key was rejected") || why.contains("required key not available")
+}
+
+const KEY_REJECTED: &str = n_("Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Run this in a terminal, restart and pick Enroll MOK on the blue screen, then try again.");
+const KEY_REJECTED_NO_COMMAND: &str = n_("Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key.");
+
+/// Secure Boot's EFI variable: four bytes of attributes, then 1 while it's on.
+const SECURE_BOOT_VAR: &str = "/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c";
+/// Where the kernel shows that it refuses modules it can't check. Secure Boot alone doesn't turn that on everywhere (Arch).
+const LOCKDOWN: &str = "/sys/kernel/security/lockdown";
+const SIG_ENFORCE: &str = "/sys/module/module/parameters/sig_enforce";
+/// The certificates DKMS signs modules with, its own and Ubuntu's. Anyone can read them, and the signer's name is in them.
+const DKMS_CERTS: [&str; 2] = ["/var/lib/dkms/mok.pub", "/var/lib/shim-signed/mok/MOK.der"];
+/// Fedora's akmods keeps a certificate per key here, in a file named after the signer. Only root can look inside.
+const AKMODS_CERTS: &str = "/etc/pki/akmods/certs";
+/// There on image-based systems (Silverblue, Bazzite), where packages aren't installed with dnf.
+const OSTREE_BOOTED: &str = "/run/ostree-booted";
+const KERNEL_RELEASE: &str = "/proc/sys/kernel/osrelease";
+/// The yum repo file RPM Fusion's free repository adds.
+const RPMFUSION_REPO: &str = "/etc/yum.repos.d/rpmfusion-free.repo";
+const RPMFUSION_ADD: &str = "sudo dnf install https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm";
+
+/// Whether Secure Boot lets v4l2loopback load.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SecureBoot {
+    /// It's off, or the module is signed with a key the kernel trusts (or nobody can tell).
+    Fine,
+    /// The module isn't signed at all.
+    Unsigned,
+    /// Signed with a key that isn't enrolled. The command enrols it ("" when its certificate isn't found).
+    NotEnrolled { command: String },
+    /// The key is queued for enrolment, which finishes in the blue screen at the next start.
+    Pending,
+}
+
+impl SecureBoot {
+    /// The short name SetupStatus carries ("" for Fine).
+    pub fn name(&self) -> &'static str {
+        match self {
+            SecureBoot::Fine => "",
+            SecureBoot::Unsigned => "unsigned",
+            SecureBoot::NotEnrolled { .. } => "not_enrolled",
+            SecureBoot::Pending => "pending",
+        }
+    }
+}
+
+/// A field of `modinfo`'s output ("signer", "filename").
+fn modinfo_field<'a>(out: &'a str, field: &str) -> Option<&'a str> {
+    out.lines().find_map(|l| l.strip_prefix(field)?.strip_prefix(':')).map(str::trim).filter(|v| !v.is_empty())
+}
+
+/// Whether akmods made the key signer names: <host>_<Unix time>_<8 hex digits>, which is also its certificate's file name.
+fn akmods_signer(signer: &str) -> bool {
+    let mut parts = signer.rsplitn(3, '_');
+    let (Some(id), Some(time), Some(host)) = (parts.next(), parts.next(), parts.next()) else { return false };
+    id.len() == 8 && id.chars().all(|c| c.is_ascii_hexdigit()) && time.len() >= 10 && time.chars().all(|c| c.is_ascii_digit())
+        && !host.is_empty() && host.chars().all(|c| c.is_ascii_alphanumeric() || "-._".contains(c))
+}
+
+/// Whether mokutil's list of certificates names signer as one's common name.
+fn lists_signer(list: &str, signer: &str) -> bool {
+    let cn = format!("CN={signer}");
+    list.lines().any(|l| l.match_indices(&cn).any(|(i, _)| matches!(l[i + cn.len()..].chars().next(), None | Some(',' | '/'))))
+}
+
+/// The command that installs v4l2loopback on the distro /etc/os-release describes, None where the docs don't say. headers: Arch's
+/// package with the running kernel's headers, which building the module needs.
+pub fn install_command(os_release: &str, rpmfusion: bool, headers: &str) -> Option<String> {
+    let value = |key: &str| os_release.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix('='))
+        .map(|v| v.trim().trim_matches('"').to_lowercase()).unwrap_or_default();
+    let (id, like) = (value("ID"), value("ID_LIKE"));
+    let is = |name: &str| id == name || like.split_whitespace().any(|l| l == name);
+    if id == "nobara" || (is("fedora") && !is("rhel") && rpmfusion) {
+        Some("sudo dnf install v4l2loopback".into())
+    } else if is("fedora") && !is("rhel") {
+        Some(format!("{RPMFUSION_ADD} && sudo dnf install v4l2loopback"))
+    } else if is("debian") || is("ubuntu") {
+        Some("sudo apt install v4l2loopback-dkms".into())
+    } else if is("arch") {
+        Some(format!("sudo pacman -S v4l2loopback-dkms {headers}"))
+    } else {
+        None
+    }
 }
 
 fn modprobe_step(shape: Shape) -> Step {
@@ -148,6 +268,20 @@ fn persist_steps(shape: Shape) -> Vec<Step> {
          Step::Write(PERSIST_MODULES_CONF.into(), "v4l2loopback".into())]
 }
 
+/// Groups of steps run whatever happened to the ones before: the exit code says which failed (21, 22, both 23) and a
+/// line on stderr keeps their errors apart.
+const GROUP_FAILED: i32 = 20;
+const NEXT_GROUP: &str = "telescope-next";
+
+fn grouped_script(groups: &[Vec<Step>]) -> String {
+    let parts: Vec<String> = groups.iter().enumerate().map(|(i, steps)| format!("{{ {}; }} || failed=$((failed+{}))", script(steps), 1 << i)).collect();
+    format!("failed=0; {}; [ $failed = 0 ] || exit $((failed+{GROUP_FAILED}))", parts.join(&format!("; echo {NEXT_GROUP} >&2; ")))
+}
+
+fn grouped_command(groups: &[Vec<Step>]) -> String {
+    groups.iter().map(|steps| manual_command(steps)).collect::<Vec<_>>().join("; ")
+}
+
 pub struct Setup<'a> {
     pub sys: &'a dyn System,
 }
@@ -155,31 +289,52 @@ pub struct Setup<'a> {
 impl Setup<'_> {
     /// Runs a shell script as root with one password prompt. pkexec shows a graphical prompt. Without it (or without
     /// a polkit agent, exit 127) sudo can only be used non-interactively: a GUI app has no terminal to ask in.
-    pub fn privileged(&self, steps: &[Step], timeout: u64, failed_text: &str) -> SetupResult {
-        let script = script(steps);
+    /// The script's exit code and stderr, or why it wasn't run.
+    fn elevated(&self, script: String, manual: String, timeout: u64) -> Result<(i32, String), SetupResult> {
         let sh = |pre: &[&str]| pre.iter().map(|s| s.to_string()).chain(["sh".into(), "-c".into(), script.clone()]).collect::<Vec<String>>();
         if self.sys.which("pkexec") {
             let (rc, _, err) = self.sys.run(&sh(&["pkexec"]), timeout);
-            if rc == 0 {
-                return ok("");
-            }
             if rc == 126 {
-                return failed(CANCELLED);
+                return Err(failed(CANCELLED));
             }
             if rc != 127 {
-                return failed(if err.trim().is_empty() { failed_text.to_string() } else { err.trim().to_string() });
+                return Ok((rc, err));
             }
         }
         if self.sys.which("sudo") {
             let (rc, _, err) = self.sys.run(&sh(&["sudo", "-n"]), timeout);
-            if rc == 0 {
-                return ok("");
-            }
-            if !err.to_lowercase().contains("password") {
-                return failed(if err.trim().is_empty() { failed_text.to_string() } else { err.trim().to_string() });
+            if rc == 0 || rc > GROUP_FAILED && rc <= GROUP_FAILED + 3 || !err.to_lowercase().contains("password") {
+                return Ok((rc, err));
             }
         }
-        SetupResult { ok: false, message: tr(NO_PROMPT), command: Some(manual_command(steps)) }
+        Err(SetupResult { ok: false, message: tr(NO_PROMPT), command: Some(manual) })
+    }
+
+    pub fn privileged(&self, steps: &[Step], timeout: u64, failed_text: &str) -> SetupResult {
+        match self.elevated(script(steps), manual_command(steps), timeout) {
+            Err(refused) => refused,
+            Ok((0, _)) => ok(""),
+            Ok((_, err)) => failed(if err.trim().is_empty() { failed_text.to_string() } else { err.trim().to_string() }),
+        }
+    }
+
+    /// Up to two independent groups of steps behind one prompt: one failing doesn't stop the other. Why each failed, None where
+    /// it worked.
+    fn privileged_groups(&self, groups: &[Vec<Step>; 2], timeout: u64, failed_texts: [String; 2]) -> Result<[Option<String>; 2], SetupResult> {
+        let (rc, err) = self.elevated(grouped_script(groups), grouped_command(groups), timeout)?;
+        let split = err.split_once(NEXT_GROUP);
+        let errors = [split.map_or(err.as_str(), |(first, _)| first), split.map_or("", |(_, second)| second)];
+        // Anything but the groups' own codes (a timeout, say) says nothing about either having worked
+        let mask = match rc {
+            0 => 0,
+            r if r > GROUP_FAILED && r <= GROUP_FAILED + 3 => r - GROUP_FAILED,
+            _ => 3,
+        };
+        Ok(std::array::from_fn(|i| (mask & (1 << i) != 0).then(|| {
+            let why = errors[i].trim();
+            let why = if why.is_empty() && mask == 3 { err.trim() } else { why };
+            if why.is_empty() { failed_texts[i].clone() } else { why.to_string() }
+        })))
     }
 
     pub fn module_loaded(&self) -> bool {
@@ -200,6 +355,67 @@ impl Setup<'_> {
         self.sys.exists(PHONE_DEV)
     }
 
+    /// The command that installs v4l2loopback here, "" when this distro isn't one the docs cover.
+    pub fn install_command(&self) -> String {
+        if self.sys.exists(OSTREE_BOOTED) {
+            return String::new();
+        }
+        let release = self.sys.read("/etc/os-release").or_else(|| self.sys.read("/usr/lib/os-release")).unwrap_or_default();
+        install_command(&String::from_utf8_lossy(&release), self.sys.exists(RPMFUSION_REPO), &self.arch_headers()).unwrap_or_default()
+    }
+
+    /// Arch names the running kernel's package in its modules folder (linux, linux-lts, linux-zen). Its headers are in <package>-headers.
+    fn arch_headers(&self) -> String {
+        let text = |path: &str| self.sys.read(path).map(|b| String::from_utf8_lossy(&b).trim().to_string());
+        let package = text(KERNEL_RELEASE).and_then(|release| text(&format!("/usr/lib/modules/{release}/pkgbase")))
+            .filter(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || "-._+".contains(c)));
+        format!("{}-headers", package.as_deref().unwrap_or("linux"))
+    }
+
+    /// The certificate of the key signer names, None when none of the known ones is for sure that key's.
+    fn signing_cert(&self, signer: &str) -> Option<String> {
+        let has = |cert: &&&str| self.sys.read(cert).is_some_and(|der| der.windows(signer.len()).any(|w| w == signer.as_bytes()));
+        DKMS_CERTS.iter().find(has).map(|c| c.to_string())
+            .or_else(|| (akmods_signer(signer) && self.sys.exists(AKMODS_CERTS)).then(|| format!("{AKMODS_CERTS}/{signer}.der")))
+    }
+
+    /// Whether Secure Boot will refuse v4l2loopback. A module counts as trusted when the kernel's own modules carry the same signer,
+    /// or its key is in the enrolled MOK list. Anything that can't be read counts as fine: the load's own error still says why.
+    pub fn secure_boot(&self) -> SecureBoot {
+        let text = |path| String::from_utf8_lossy(&self.sys.read(path).unwrap_or_default()).into_owned();
+        let on = self.sys.read(SECURE_BOOT_VAR).is_some_and(|v| v.get(4) == Some(&1));
+        let locked = text(LOCKDOWN);
+        if !on || !(locked.contains("[integrity]") || locked.contains("[confidentiality]") || text(SIG_ENFORCE).trim() == "Y") {
+            return SecureBoot::Fine;
+        }
+        let (rc, out, _) = self.sys.run(&["modinfo".into(), "v4l2loopback".into()], 10);
+        if rc != 0 || modinfo_field(&out, "filename").is_none_or(|f| f == "(builtin)") {
+            return SecureBoot::Fine;
+        }
+        let Some(signer) = modinfo_field(&out, "signer") else { return SecureBoot::Unsigned };
+        // videodev ships with every kernel that has V4L2, signed with the kernel's own key
+        let (rc, kernel, _) = self.sys.run(&["modinfo".into(), "videodev".into()], 10);
+        if rc == 0 && modinfo_field(&kernel, "signer") == Some(signer) || signer == "Build time autogenerated kernel key" {
+            return SecureBoot::Fine;
+        }
+        if !self.sys.which("mokutil") {
+            return SecureBoot::Fine;
+        }
+        // An empty list is still an answer (exit 0); a failure tells nothing about the key
+        let listed = |flag: &str| {
+            let (rc, out, _) = self.sys.run(&["mokutil".into(), flag.into()], 10);
+            (rc == 0).then(|| lists_signer(&out, signer))
+        };
+        match (listed("--list-new"), listed("--list-enrolled")) {
+            (_, Some(true)) => SecureBoot::Fine,
+            (Some(true), _) => SecureBoot::Pending,
+            (Some(false), Some(false)) => SecureBoot::NotEnrolled {
+                command: self.signing_cert(signer).map(|cert| format!("sudo mokutil --import {cert}")).unwrap_or_default(),
+            },
+            _ => SecureBoot::Fine,
+        }
+    }
+
     pub fn is_loaded(&self) -> bool {
         self.module_loaded() && self.devices_ready()
     }
@@ -216,19 +432,31 @@ impl Setup<'_> {
         let mut steps = vec![Step::Run("modprobe -r v4l2loopback".into()), Step::Pause("sleep 0.5".into()), modprobe_step(shape)];
         steps.extend(self.refresh_steps(shape));
         let r = self.privileged(&steps, 90, &tr("reload failed"));
-        if r.ok { ok(format!("{PHONE_DEV} + {OBS_DEV}")) } else { r }
+        if r.ok {
+            return ok(format!("{PHONE_DEV} + {OBS_DEV}"));
+        }
+        let enrol = self.enrol_command(&r.message);
+        SetupResult { message: load_error(r.message, enrol.is_some()), command: r.command.or(enrol), ok: false }
     }
 
     /// Load v4l2loopback with Telescope's settings, and with persist at every boot too, behind one password prompt.
-    /// Never unloads an already-running module, since that could break other setups.
+    /// Never unloads an already-running module, since that could break other setups. Only the cameras: install adds the USB rule.
     pub fn setup(&self, persist: bool) -> SetupResult {
+        match self.load_steps(persist) {
+            Ok(steps) => self.run_load(&steps),
+            Err(refused) => refused,
+        }
+    }
+
+    /// What loading the cameras takes, or why it can't be done.
+    fn load_steps(&self, persist: bool) -> Result<Vec<Step>, SetupResult> {
         if self.module_loaded() {
-            return failed(tr("{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load.")
-                .field("device", PHONE_DEV));
+            return Err(failed(tr("{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load.")
+                .field("device", PHONE_DEV)));
         }
         for dev in [PHONE_DEV, OBS_DEV] {
             if self.sys.exists(dev) {
-                return failed(tr("{device} already exists and is not a v4l2loopback device.").field("device", dev));
+                return Err(failed(tr("{device} already exists and is not a v4l2loopback device.").field("device", dev)));
             }
         }
         let (modprobe_conf, modules_conf) = self.persist_status();
@@ -237,14 +465,129 @@ impl Setup<'_> {
         let shape = self.boot_shape();
         let mut steps = if persist { persist_steps(shape) } else { self.refresh_steps(shape) };
         steps.push(modprobe_step(shape));
-        let r = self.privileged(&steps, 60, &tr("modprobe failed"));
+        Ok(steps)
+    }
+
+    fn run_load(&self, steps: &[Step]) -> SetupResult {
+        let r = self.privileged(steps, 60, &tr("modprobe failed"));
         if r.ok {
-            return ok(tr("Loaded: {phone} + {obs}").field("phone", PHONE_DEV).field("obs", OBS_DEV));
+            return loaded();
         }
-        if r.message.to_lowercase().contains("not found") {
-            return failed(tr("v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."));
+        let enrol = self.enrol_command(&r.message);
+        SetupResult { message: load_error(r.message, enrol.is_some()), command: r.command.or(enrol), ok: false }
+    }
+
+    /// The command that enrols the module's key, when why is Secure Boot refusing it and the key's certificate is where the distros put it.
+    fn enrol_command(&self, why: &str) -> Option<String> {
+        if !key_rejected(why) {
+            return None;
         }
-        r
+        match self.secure_boot() {
+            SecureBoot::NotEnrolled { command } if !command.is_empty() => Some(command),
+            _ => None,
+        }
+    }
+
+    /// Whether the USB rule is in place.
+    pub fn usb_rule_installed(&self) -> bool {
+        self.sys.exists(USB_RULE_PATH)
+    }
+
+    /// Writes the USB rule and has udev read it, if it isn't there yet.
+    fn usb_rule_install_steps(&self) -> Vec<Step> {
+        if self.usb_rule_installed() {
+            return Vec::new();
+        }
+        let reload = || Step::Run("udevadm control --reload-rules".into());
+        // A rule udev didn't take up isn't left behind to pass for set up
+        // Readable by everyone whatever the umask, so the link can check it
+        let readable = Step::Run(format!("chmod 644 {}", quote(USB_RULE_PATH)));
+        vec![Step::Apply(vec![Step::Write(USB_RULE_PATH.into(), USB_RULE.into()), readable, reload(), udev_trigger()],
+                         vec![Step::Run(format!("rm -f {}", quote(USB_RULE_PATH))), reload()])]
+    }
+
+    fn usb_rule_remove_steps(&self) -> Vec<Step> {
+        if !self.usb_rule_installed() {
+            return Vec::new();
+        }
+        vec![Step::Run(format!("rm -f {}", quote(USB_RULE_PATH))), Step::Run("udevadm control --reload-rules".into()), udev_trigger()]
+    }
+
+    /// The cameras and the USB rule, whichever of them isn't there yet, behind one password prompt. Each is looked at on its own:
+    /// cameras that already work don't stop the rule from being written, a rule that's there doesn't stop the cameras from loading
+    /// and neither one failing stops the other.
+    pub fn install(&self, persist: bool) -> SetupResult {
+        // Cameras that are there (or in the way) stop only the cameras: the USB rule is its own button
+        let load = match self.load_steps(persist) {
+            Ok(steps) => steps,
+            Err(refused) => return refused,
+        };
+        let rule = self.usb_rule_install_steps();
+        if rule.is_empty() {
+            return self.run_load(&load);
+        }
+        match self.privileged_groups(&[rule, load], 60, [tr("Couldn't change the USB rule"), tr("modprobe failed")]) {
+            Err(refused) => refused,
+            Ok([rule, cameras]) => {
+                let rule = rule.map(|why| tr("The USB link wasn't set up: {message}").field("message", &why));
+                match cameras {
+                    // The cameras work, so a start waiting on them goes ahead
+                    None => match rule {
+                        None => loaded(),
+                        Some(rule) => ok(format!("{} {rule}", loaded().message)),
+                    },
+                    Some(why) => {
+                        let command = self.enrol_command(&why);
+                        SetupResult { command: command.clone(), ..failed(std::iter::once(load_error(why, command.is_some())).chain(rule).collect::<Vec<_>>().join(" ")) }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The USB rule alone: written or removed behind one password prompt, the cameras untouched.
+    pub fn set_usb_rule(&self, on: bool) -> SetupResult {
+        let steps = if on { self.usb_rule_install_steps() } else { self.usb_rule_remove_steps() };
+        if steps.is_empty() {
+            return ok(if on { tr("The USB link is already set up") } else { tr("The USB rule is not installed") });
+        }
+        let r = self.privileged(&steps, 30, &tr("Couldn't change the USB rule"));
+        if !r.ok {
+            return r;
+        }
+        ok(if on { tr("Wrote {path}").field("path", USB_RULE_PATH) } else { tr("Removed {path}").field("path", USB_RULE_PATH) })
+    }
+
+    /// Both pieces, whichever are there, behind one password prompt: cameras unloaded, boot files and USB rule removed. A busy
+    /// camera stops only the cameras' part.
+    pub fn remove_all(&self) -> SetupResult {
+        let mut cameras = Vec::new();
+        if self.module_loaded() {
+            cameras.push(Step::Run("modprobe -r v4l2loopback".into()));
+        }
+        let files: Vec<&str> = [PERSIST_MODPROBE_CONF, PERSIST_MODULES_CONF].into_iter().filter(|p| self.sys.exists(p)).collect();
+        if !files.is_empty() {
+            cameras.push(Step::Run(format!("rm -f {}", files.iter().map(|p| quote(p)).collect::<Vec<_>>().join(" "))));
+        }
+        let rule = self.usb_rule_remove_steps();
+        let text = tr("Couldn't remove the setup");
+        if cameras.is_empty() || rule.is_empty() {
+            let steps = [cameras, rule].concat();
+            if steps.is_empty() {
+                return ok(tr("Not set up"));
+            }
+            let r = self.privileged(&steps, 60, &text);
+            return if r.ok { ok(tr("Removed")) } else { r };
+        }
+        match self.privileged_groups(&[cameras, rule], 60, [text.clone(), text]) {
+            Err(refused) => refused,
+            Ok([None, None]) => ok(tr("Removed")),
+            Ok([cameras, rule]) => {
+                let cameras = cameras.map(|why| tr("The cameras weren't removed: {message}").field("message", &why));
+                let rule = rule.map(|why| tr("The USB rule wasn't removed: {message}").field("message", &why));
+                failed(cameras.into_iter().chain(rule).collect::<Vec<_>>().join(" "))
+            }
+        }
     }
 
     /// Add a v4l2loopback camera for each label to the running module, behind one password prompt. Telescope's boot file,
@@ -403,6 +746,10 @@ impl System for Real {
         entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "conf"))
             .map(|p| (p.to_string_lossy().to_string(), std::fs::read_to_string(&p).ok())).collect()
     }
+
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        std::fs::read(path).ok()
+    }
 }
 
 #[cfg(test)]
@@ -454,6 +801,7 @@ mod tests {
         existing: Vec<String>,
         confs: Vec<(String, Option<String>)>,
         lsmod: Option<(i32, String)>,
+        files: Vec<(String, Vec<u8>)>,
     }
 
     impl Fake {
@@ -487,6 +835,9 @@ mod tests {
         }
         fn modprobe_confs(&self) -> Vec<(String, Option<String>)> {
             self.confs.clone()
+        }
+        fn read(&self, path: &str) -> Option<Vec<u8>> {
+            self.files.iter().find(|(p, _)| p == path).map(|(_, b)| b.clone())
         }
     }
 
@@ -711,6 +1062,359 @@ mod tests {
         format!("printf '%s\\n' {} > {PERSIST_MODPROBE_CONF}", quote(options_line(Shape::Extras).trim_end()))
     }
 
+    // ── The cameras and the USB rule are two pieces, each there or not ──────────
+
+    const RULE_WRITE: &str = "70-telescope-aoa.rules";
+
+    /// One of the four states: v4l2loopback loaded with its files and nodes, and the udev rule, each there or not.
+    fn state(cameras: bool, rule: bool) -> Fake {
+        let mut f = Fake::with(&["pkexec"], &[(0, "", "")]);
+        if cameras {
+            f.lsmod = Some((0, "v4l2loopback 61440 0".into()));
+            f.existing.extend([PHONE_DEV, OBS_DEV, PERSIST_MODPROBE_CONF, PERSIST_MODULES_CONF].map(String::from));
+            f.confs = vec![(PERSIST_MODPROBE_CONF.into(), Some(options_line(Shape::Base)))];
+        }
+        if rule {
+            f.existing.push(USB_RULE_PATH.into());
+        }
+        f
+    }
+
+    fn only_call(f: &Fake) -> String {
+        assert_eq!(f.calls().len(), 1, "one password prompt: {:?}", f.calls());
+        f.calls()[0].0.last().unwrap().clone()
+    }
+
+    #[test]
+    fn each_piece_is_found_on_its_own() {
+        for (cameras, rule) in [(true, true), (true, false), (false, true), (false, false)] {
+            let f = state(cameras, rule);
+            let setup = setup(&f);
+            assert_eq!((setup.is_loaded(), setup.usb_rule_installed()), (cameras, rule), "cameras {cameras}, rule {rule}");
+        }
+    }
+
+    #[test]
+    fn with_neither_there_one_prompt_sets_up_both() {
+        let f = state(false, false);
+        assert!(setup(&f).install(true).ok);
+        let script = only_call(&f);
+        assert!(script.contains(RULE_WRITE) && script.contains("udevadm control --reload-rules"));
+        assert!(script.contains(PERSIST_MODPROBE_CONF) && script.contains("modprobe v4l2loopback"));
+        assert!(script.find(RULE_WRITE).unwrap() < script.find("modprobe v4l2loopback").unwrap());
+    }
+
+    #[test]
+    fn with_neither_there_one_prompt_removes_nothing() {
+        let f = state(false, false);
+        assert_eq!(setup(&f).remove_all(), ok("Not set up"));
+        assert_eq!(setup(&f).set_usb_rule(false), ok("The USB rule is not installed"));
+        assert!(f.calls().is_empty(), "no prompt for nothing");
+    }
+
+    #[test]
+    fn with_only_the_cameras_there_the_missing_rule_is_the_one_thing_set_up() {
+        let f = state(true, false);
+        assert!(setup(&f).set_usb_rule(true).ok);
+        let script = only_call(&f);
+        assert!(script.contains(RULE_WRITE) && script.contains("--reload-rules"));
+        assert!(!script.contains("modprobe") && !script.contains("v4l2loopback-ctl"), "the cameras are left alone: {script}");
+    }
+
+    #[test]
+    fn with_only_the_cameras_there_loading_again_is_refused_before_any_prompt() {
+        let f = state(true, false);
+        assert!(!setup(&f).install(true).ok);
+        assert!(f.calls().is_empty());
+    }
+
+    #[test]
+    fn with_only_the_cameras_there_one_prompt_removes_them_and_has_no_rule_to_touch() {
+        let f = state(true, false);
+        assert!(setup(&f).remove_all().ok);
+        let script = only_call(&f);
+        assert!(script.starts_with("modprobe -r v4l2loopback"), "unloaded first, so a busy camera changes nothing: {script}");
+        assert!(script.contains(PERSIST_MODPROBE_CONF) && script.contains(PERSIST_MODULES_CONF));
+        assert!(!script.contains("udevadm") && !script.contains(USB_RULE_PATH));
+    }
+
+    #[test]
+    fn with_only_the_rule_there_loading_sets_up_the_cameras_and_leaves_the_rule() {
+        let f = state(false, true);
+        assert!(setup(&f).install(false).ok);
+        let script = only_call(&f);
+        assert!(script.contains("modprobe v4l2loopback"));
+        assert!(!script.contains("udevadm") && !script.contains(RULE_WRITE), "already there: {script}");
+    }
+
+    #[test]
+    fn with_only_the_rule_there_it_can_be_removed_alone_or_set_up_again_for_free() {
+        let f = state(false, true);
+        assert_eq!(setup(&f).set_usb_rule(true), ok("The USB link is already set up"));
+        assert!(f.calls().is_empty());
+        assert!(setup(&f).set_usb_rule(false).ok);
+        let script = only_call(&f);
+        assert!(script.contains(&format!("rm -f {USB_RULE_PATH}")) && script.contains("--reload-rules"));
+        assert!(!script.contains("modprobe"));
+    }
+
+    #[test]
+    fn with_only_the_rule_there_remove_all_removes_the_rule_and_does_not_unload_what_is_not_loaded() {
+        let f = state(false, true);
+        assert!(setup(&f).remove_all().ok);
+        let script = only_call(&f);
+        assert!(script.contains(USB_RULE_PATH) && !script.contains("modprobe"));
+    }
+
+    #[test]
+    fn with_both_there_each_can_go_alone_or_both_go_in_one_prompt() {
+        let f = state(true, true);
+        assert!(!setup(&f).install(true).ok, "nothing missing to set up, and the cameras are loaded");
+        assert!(f.calls().is_empty());
+        assert!(setup(&f).set_usb_rule(false).ok);
+        let rule_only = only_call(&f);
+        assert!(rule_only.contains(USB_RULE_PATH) && !rule_only.contains("modprobe") && !rule_only.contains(PERSIST_MODPROBE_CONF));
+        let g = state(true, true);
+        assert!(setup(&g).remove_all().ok);
+        let all = only_call(&g);
+        assert!(all.contains("modprobe -r v4l2loopback") && all.contains(PERSIST_MODPROBE_CONF) && all.contains(USB_RULE_PATH), "{all}");
+        assert!(all.find("modprobe -r").unwrap() < all.find(USB_RULE_PATH).unwrap(), "cameras first, then the rule");
+    }
+
+    #[test]
+    fn a_change_to_the_rule_reaches_a_phone_already_plugged_in() {
+        for (rule, on) in [(false, true), (true, false)] {
+            let f = state(true, rule);
+            assert!(setup(&f).set_usb_rule(on).ok);
+            let script = only_call(&f);
+            assert!(script.find("--reload-rules").unwrap() < script.find("udevadm trigger").unwrap(), "{script}");
+        }
+    }
+
+    #[test]
+    fn a_step_that_fails_doesnt_stop_the_other_and_the_script_says_which() {
+        let dir = std::env::temp_dir().join(format!("telescope-groups-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let touch = |name: &str| Step::Run(format!("touch {}", quote(&dir.join(name).to_string_lossy())));
+        let fails = Step::Run("false".into());
+        for (groups, code, made) in [
+            ([vec![fails.clone(), touch("skipped")], vec![touch("second")]], Some(21), "second"),
+            ([vec![touch("first")], vec![fails.clone()]], Some(22), "first"),
+            ([vec![fails.clone()], vec![fails.clone()]], Some(23), ""),
+            ([vec![touch("both")], vec![touch("too")]], Some(0), "too"),
+        ] {
+            let status = std::process::Command::new("sh").args(["-c", &grouped_script(&groups)]).output().unwrap().status;
+            assert_eq!(status.code(), code, "{groups:?}");
+            assert!(made.is_empty() || dir.join(made).exists(), "{made} of {groups:?}");
+        }
+        assert!(!dir.join("skipped").exists(), "a group still stops at its own failure");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // Runs the script for real, with its paths put where the test can write
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_rule_udev_didnt_take_up_is_removed_so_it_can_be_set_up_again() {
+        let dir = std::env::temp_dir().join(format!("telescope-rule-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let rule = dir.join("70-telescope-aoa.rules");
+        let steps = setup(&state(true, false)).usb_rule_install_steps();
+        let script = script(&steps).replace(USB_RULE_PATH, &rule.to_string_lossy());
+        // A stand-in for udevadm that fails at one of its two jobs, or at neither
+        for failing in ["control", "trigger", "nothing"] {
+            let fake = format!("udevadm() {{ [ \"$1\" != {failing} ]; }}; {script}");
+            let worked = std::process::Command::new("sh").args(["-c", &fake]).status().unwrap().success();
+            assert_eq!((worked, rule.exists()), (failing == "nothing", failing == "nothing"), "{failing}: {fake}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    // Runs the script for real, with its paths put where the test can write
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_pasted_command_takes_the_rule_away_when_udev_didnt_take_it_up() {
+        let dir = std::env::temp_dir().join(format!("telescope-paste-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let rule = dir.join("70-telescope-aoa.rules");
+        let steps = setup(&state(true, false)).usb_rule_install_steps();
+        let command = manual_command(&steps).replace(USB_RULE_PATH, &rule.to_string_lossy());
+        for (failing, stays) in [("control", false), ("nothing", true)] {
+            let fake = format!("sudo() {{ \"$@\"; }}; udevadm() {{ [ \"$1\" != {failing} ]; }}; {command}");
+            let worked = std::process::Command::new("sh").args(["-c", &fake]).status().unwrap().success();
+            assert_eq!((worked, rule.exists()), (stays, stays), "{failing}: {fake}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn setting_up_both_reports_each_result() {
+        let answer = |rc, err: &str| {
+            let mut f = state(false, false);
+            f.results = vec![(rc, String::new(), err.to_string())].into();
+            setup(&f).install(false)
+        };
+        let r = answer(21, "no such directory\ntelescope-next\n");
+        assert!(r.ok, "the cameras loaded, so a start goes ahead: {r:?}");
+        assert!(r.message.starts_with("Loaded: ") && r.message.ends_with("The USB link wasn't set up: no such directory"), "{r:?}");
+        let r = answer(22, "telescope-next\nmodprobe: FATAL: Module v4l2loopback not found\n");
+        assert!(!r.ok && r.message.starts_with("v4l2loopback isn't installed") && !r.message.contains("USB link"), "{r:?}");
+        let r = answer(23, "read-only\ntelescope-next\nbusy\n");
+        assert_eq!(r, failed("busy The USB link wasn't set up: read-only"));
+    }
+
+    #[test]
+    fn removing_both_reports_each_result() {
+        let answer = |rc, err: &str| {
+            let mut f = state(true, true);
+            f.results = vec![(rc, String::new(), err.to_string())].into();
+            setup(&f).remove_all()
+        };
+        assert_eq!(answer(0, ""), ok("Removed"));
+        assert_eq!(answer(21, "in use\ntelescope-next\n"), failed("The cameras weren't removed: in use"));
+        assert_eq!(answer(22, "telescope-next\nread-only\n"), failed("The USB rule wasn't removed: read-only"));
+    }
+
+    #[test]
+    fn a_refused_prompt_for_both_changes_nothing_to_explain() {
+        let f = Fake::with(&["pkexec"], &[(126, "", "")]);
+        assert_eq!(setup(&f).install(true).message, CANCELLED);
+        assert_eq!(f.calls().len(), 1);
+    }
+
+    #[test]
+    fn without_a_prompt_the_command_for_both_comes_back_to_paste() {
+        let f = Fake::with(&[], &[(0, "", "")]);
+        let r = setup(&f).install(false);
+        let command = r.command.expect("a command to run in a terminal");
+        assert!(command.contains(RULE_WRITE) && command.contains("sudo modprobe v4l2loopback"));
+    }
+
+    #[test]
+    fn the_install_command_follows_the_distro() {
+        let cmd = |release: &str, rpmfusion| install_command(release, rpmfusion, "linux-zen-headers").unwrap_or_default();
+        assert_eq!(cmd("ID=ubuntu\nID_LIKE=debian\n", false), "sudo apt install v4l2loopback-dkms");
+        assert_eq!(cmd("ID=linuxmint\nID_LIKE=\"ubuntu debian\"\n", false), "sudo apt install v4l2loopback-dkms");
+        assert_eq!(cmd("ID=endeavouros\nID_LIKE=arch\n", false), "sudo pacman -S v4l2loopback-dkms linux-zen-headers");
+        assert_eq!(cmd("ID=nobara\nID_LIKE=\"rhel centos fedora\"\n", false), "sudo dnf install v4l2loopback");
+        assert_eq!(cmd("ID=fedora\n", true), "sudo dnf install v4l2loopback");
+        assert!(cmd("ID=fedora\n", false).starts_with(RPMFUSION_ADD), "plain Fedora needs RPM Fusion first");
+        assert_eq!(cmd("ID=almalinux\nID_LIKE=\"rhel centos fedora\"\n", false), "", "RPM Fusion's Fedora repo isn't for RHEL");
+        assert_eq!(cmd("ID=opensuse-tumbleweed\n", false), "");
+    }
+
+    /// A computer with Secure Boot on, v4l2loopback signed by signer and the kernel's own modules by the kernel's key.
+    fn secure(signer: Option<&str>, mok: &[(i32, &str, &str)]) -> Fake {
+        let module = match signer {
+            Some(s) => format!("filename: /lib/modules/x/v4l2loopback.ko\nsigner: {s}\nsig_key: 01:02\n"),
+            None => "filename: /lib/modules/x/v4l2loopback.ko\n".into(),
+        };
+        let mut results = vec![(0, module, String::new()), (0, "filename: /lib/modules/x/videodev.ko\nsigner: Distro kernel key\n".into(), String::new())];
+        results.extend(mok.iter().map(|(a, b, c)| (*a, b.to_string(), c.to_string())));
+        Fake { tools: vec!["mokutil"], results: results.into(), files: vec![(SECURE_BOOT_VAR.into(), vec![6, 0, 0, 0, 1]), (LOCKDOWN.into(), b"none [integrity] confidentiality\n".to_vec())],
+               ..Fake::default() }
+    }
+
+    #[test]
+    fn secure_boot_off_never_blocks() {
+        let mut f = secure(None, &[]);
+        f.files[0].1[4] = 0;
+        assert_eq!(setup(&f).secure_boot(), SecureBoot::Fine);
+        f.files.clear();
+        assert_eq!(setup(&f).secure_boot(), SecureBoot::Fine, "no EFI variable: a BIOS boot");
+        let mut f = secure(None, &[]);
+        f.files[1].1 = b"[none] integrity confidentiality\n".to_vec();
+        assert_eq!(setup(&f).secure_boot(), SecureBoot::Fine, "this kernel loads unsigned modules anyway");
+        f.files.push((SIG_ENFORCE.into(), b"Y\n".to_vec()));
+        assert_eq!(setup(&f).secure_boot(), SecureBoot::Unsigned);
+    }
+
+    #[test]
+    fn secure_boot_tells_unsigned_from_untrusted_from_waiting_for_a_restart() {
+        assert_eq!(setup(&secure(None, &[])).secure_boot(), SecureBoot::Unsigned);
+        assert_eq!(setup(&secure(Some("Distro kernel key"), &[])).secure_boot(), SecureBoot::Fine, "signed like the kernel's own");
+        let enrolled = [(0, "", ""), (0, "Subject: CN=DKMS module signing key", "")];
+        assert_eq!(setup(&secure(Some("DKMS module signing key"), &enrolled)).secure_boot(), SecureBoot::Fine);
+        let waiting = [(0, "Subject: CN=DKMS module signing key", ""), (0, "", "")];
+        assert_eq!(setup(&secure(Some("DKMS module signing key"), &waiting)).secure_boot(), SecureBoot::Pending);
+    }
+
+    /// The same computer with nothing queued and only the distro's own key enrolled.
+    fn untrusted(signer: &str) -> Fake {
+        secure(Some(signer), &[(0, "MokNew is empty", ""), (0, "Subject: CN=Distro CA", "")])
+    }
+
+    fn enrol(f: &Fake) -> String {
+        match setup(f).secure_boot() {
+            SecureBoot::NotEnrolled { command } => command,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_key_to_enrol_is_the_one_the_module_is_signed_with() {
+        const DKMS: &str = "DKMS module signing key";
+        const AKMODS: &str = "studio-pc_1769264957_427eecc8";
+        let both = |signer: &str, dkms_name: &str| {
+            let mut f = untrusted(signer);
+            f.files.push((DKMS_CERTS[0].into(), [b"0\x82", dkms_name.as_bytes(), b"0\x1e"].concat()));
+            f.existing = vec![AKMODS_CERTS.into(), DKMS_CERTS[0].into()];
+            f
+        };
+        assert_eq!(enrol(&both(DKMS, DKMS)), "sudo mokutil --import /var/lib/dkms/mok.pub");
+        assert_eq!(enrol(&both(AKMODS, DKMS)), "sudo mokutil --import /etc/pki/akmods/certs/studio-pc_1769264957_427eecc8.der", "Fedora can have both");
+        assert_eq!(enrol(&both("Someone's own key", DKMS)), "", "neither of them signed it");
+        assert_eq!(enrol(&both(DKMS, "An older key")), "");
+        let mut ubuntu = untrusted("studio-pc Secure Boot Module Signature key");
+        ubuntu.files.push((DKMS_CERTS[1].into(), b"0\x82studio-pc Secure Boot Module Signature key0".to_vec()));
+        assert_eq!(enrol(&ubuntu), "sudo mokutil --import /var/lib/shim-signed/mok/MOK.der");
+        for odd in ["a b_1769264957_427eecc8", "$(x)_1769264957_427eecc8", "../x_1769264957_427eecc8", "x_1_427eecc8", "x_1769264957_zzzzzzzz"] {
+            assert!(!akmods_signer(odd), "{odd}");
+        }
+    }
+
+    #[test]
+    fn a_mokutil_that_fails_doesnt_count_as_not_enrolled() {
+        let state = |new: (i32, &str), enrolled: (i32, &str)| {
+            setup(&secure(Some("DKMS module signing key"), &[(new.0, new.1, ""), (enrolled.0, enrolled.1, "")])).secure_boot()
+        };
+        let no_key = (0, "Subject: CN=DKMS module signing key 2");
+        assert_eq!(state((1, ""), (1, "")), SecureBoot::Fine);
+        assert_eq!(state((0, ""), (-2, "")), SecureBoot::Fine);
+        assert_eq!(state((1, ""), no_key), SecureBoot::Fine, "it may be queued already");
+        assert_eq!(state((0, ""), no_key), SecureBoot::NotEnrolled { command: String::new() }, "another key whose name starts the same");
+    }
+
+    #[test]
+    fn image_based_systems_get_no_install_command_and_arch_gets_its_kernels_headers() {
+        let file = |path: &str, text: &str| (path.to_string(), text.as_bytes().to_vec());
+        let mut bazzite = Fake { files: vec![file("/etc/os-release", "ID=bazzite\nID_LIKE=\"fedora\"\n")], ..Fake::default() };
+        assert!(setup(&bazzite).install_command().contains("dnf"));
+        bazzite.existing = vec![OSTREE_BOOTED.into()];
+        assert_eq!(setup(&bazzite).install_command(), "");
+        let arch = |pkgbase: &str| Fake {
+            files: vec![file("/etc/os-release", "ID=arch\n"), file(KERNEL_RELEASE, "6.12.1-lts\n"), file("/usr/lib/modules/6.12.1-lts/pkgbase", pkgbase)],
+            ..Fake::default()
+        };
+        assert_eq!(setup(&arch("linux-lts\n")).install_command(), "sudo pacman -S v4l2loopback-dkms linux-lts-headers");
+        assert_eq!(setup(&arch("x; reboot\n")).install_command(), "sudo pacman -S v4l2loopback-dkms linux-headers");
+    }
+
+    #[test]
+    fn a_key_secure_boot_rejects_says_so_with_the_command_that_enrols_it() {
+        let load = |cert: &[u8]| {
+            let mut f = untrusted("DKMS module signing key");
+            f.files.push((DKMS_CERTS[0].into(), cert.to_vec()));
+            f.tools.push("pkexec");
+            let rejected = (1, String::new(), "modprobe: ERROR: could not insert 'v4l2loopback': Key was rejected by service".to_string());
+            f.results.borrow_mut().insert(0, rejected);
+            setup(&f).run_load(&[modprobe_step(Shape::Base)])
+        };
+        let r = load(b"DKMS module signing key");
+        assert_eq!((r.ok, r.message.as_str(), r.command.as_deref()), (false, KEY_REJECTED, Some("sudo mokutil --import /var/lib/dkms/mok.pub")));
+        let r = load(b"Another key");
+        assert_eq!((r.ok, r.message.as_str(), r.command), (false, KEY_REJECTED_NO_COMMAND, None), "no command to run, so no telling to run one");
+    }
+
     #[test]
     fn boot_config_rewrites_only_old_files_that_belong_to_telescope() {
         {
@@ -834,6 +1538,4 @@ mod tests {
             }
         }
     }
-
-
 }

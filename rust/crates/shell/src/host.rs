@@ -50,11 +50,6 @@ impl Ctx<'_> {
         if self.state.packet_makers.0.iter().any(|(o, _)| *o == me) {
             self.change_packets(&me, None);
         }
-        if self.state.camera_watcher.as_deref() == Some(me.as_str()) {
-            self.state.camera_watcher = None;
-            self.state.watch_cut = true;
-            self.state.idle.forget_watched();
-        }
     }
 
     /// The plugin whose hook this is asked to save: its settings are looked at for what moved when the hook ends.
@@ -471,6 +466,10 @@ impl HostUi for Ctx<'_> {
 }
 
 impl HostView for Ctx<'_> {
+    fn hold_for_lens(&mut self, lens: Option<&str>) {
+        let st = &mut *self.state;
+        st.vc.hold_for_lens(&st.view, lens);
+    }
     fn view(&self) -> View {
         self.state.view.clone()
     }
@@ -809,10 +808,6 @@ impl HostPackets for Ctx<'_> {
 
 impl Host for Ctx<'_> {
     fn emit(&mut self, event: Event) {
-        if matches!(event, Event::CameraWatched { .. }) {
-            self.state.camera_watcher = Some(self.me.clone());
-            self.state.watch_cut = false;
-        }
         self.state.bus.emit(event);
     }
     fn share(&mut self, owner: &str, name: &str, value: Option<Value>) -> Result<(), String> {

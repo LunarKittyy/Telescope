@@ -50,12 +50,21 @@ class BlackScreen(private val activity: AppCompatActivity, private val status: (
         state.enter()
         overlay.visibility = View.VISIBLE
         back.isEnabled = true
-        bars().apply {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.systemBars())
-        }
+        hideBars()
         hideUnderneath()
         showHint()
+    }
+
+    // The app is back in front (after Home or the power button): it is still black until tapped, with the bars hidden again and the hint to say so
+    fun resume() {
+        if (!state.black) return
+        hideBars()
+        showHint()
+    }
+
+    private fun hideBars() = bars().apply {
+        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        hide(WindowInsetsCompat.Type.systemBars())
     }
 
     fun leave() {
@@ -71,9 +80,6 @@ class BlackScreen(private val activity: AppCompatActivity, private val status: (
         hidden.clear()
     }
 
-    fun onStreamState(streaming: Boolean, busy: Boolean) {
-        if (state.shouldLeave(streaming, busy)) leave()
-    }
 
     // Whole gestures that start just after a double tap woke the screen are dropped, so a third tap can't press Stop
     fun swallow(ev: MotionEvent): Boolean {

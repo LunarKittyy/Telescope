@@ -36,6 +36,7 @@ pub fn scratch_dir(label: &str) -> PathBuf {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     #[cfg(unix)]
+    // SAFETY: the callback is a plain function over a static that ignores every error, so it can't unwind into the C runtime
     REGISTER.call_once(|| unsafe {
         libc::atexit(remove_scratch_dirs);
     });
@@ -107,6 +108,8 @@ pub struct FakeHost {
     pub revisions: Vec<(String, String, u64)>,
     /// Stands in for a plugin's own rules in apply_preset: puts right the config it was given, as a plugin does for settings that depend on each other.
     pub preset_rules: Option<fn(&str, &mut Value)>,
+    /// Every lens hold_for_lens was given.
+    pub held_lenses: Vec<Option<String>>,
     /// Plugins has_plugin() says are there.
     pub plugins: Vec<String>,
     /// What share() put in, for shared() to read.
@@ -625,6 +628,9 @@ impl HostUi for FakeHost {
 }
 
 impl HostView for FakeHost {
+    fn hold_for_lens(&mut self, lens: Option<&str>) {
+        self.held_lenses.push(lens.map(str::to_string));
+    }
     fn view(&self) -> View {
         self.view.clone()
     }

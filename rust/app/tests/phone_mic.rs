@@ -41,7 +41,7 @@ fn serve(mut conn: TcpStream, answer: &[u8], seen: &Mutex<VecDeque<String>>) {
 
 fn opener(url: &str) -> Opener {
     let url = url.to_string();
-    Arc::new(move || open_audio(&url, &PhoneAuth::new(TOKEN, "")).map(|feed| Box::new(feed) as Box<dyn AudioFeed>))
+    Arc::new(move |_| open_audio(&url, &PhoneAuth::new(TOKEN, "")).map(|feed| Box::new(feed) as Box<dyn AudioFeed>))
 }
 
 #[derive(Clone, Default)]

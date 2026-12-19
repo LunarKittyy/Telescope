@@ -87,19 +87,21 @@ export component BrowserCameraCard inherits Card {
 
     // The code is the card: centred, with what the browser is doing in one quiet line under it. The certificate steps are its tooltip.
     Rectangle {
-        height: (qr-size > 0 ? (qr-size + 8) * 5px : Theme.u(56));
-        if url != "": QrCode {
-            x: (parent.width - self.width) / 2;
-            cells: qr-cells;
-            size: qr-size;
-            cell: 5px;
-            label: url;
-        }
-        if url == "": Well {
-            x: (parent.width - self.width) / 2;
-            width: Theme.u(56);
-            height: Theme.u(56);
-            rim: Theme.dis-outline;
+        HorizontalLayout {
+            alignment: center;
+            if url != "": QrCode {
+                cells: qr-cells;
+                size: qr-size;
+                cell: 5px;
+                label: url;
+                flush: true;
+                gap: Theme.gap;
+            }
+            if url == "": Well {
+                width: Theme.u(56);
+                height: Theme.u(56);
+                rim: Theme.dis-outline;
+            }
         }
         Tip { says: note-title; detail: note-text; inert: true; }
     }

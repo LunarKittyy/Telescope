@@ -75,6 +75,7 @@ pub fn decode_checked<T>(data: &[u8], decode: impl FnOnce(&[u8]) -> Option<T>) -
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    #[cfg(ffmpeg)]
     use crate::mjpeg::Mjpeg;
 
     /// A minimal baseline JPEG header: SOI, an APP0, a DQT, SOF0 for w x h, a DHT, then SOS.
@@ -110,8 +111,15 @@ pub(crate) mod tests {
     fn reads_real_baseline_progressive_and_all_sof_variants() {
         assert_eq!(jpeg_size(CV2_64X48), Some((64, 48)));
         assert_eq!(jpeg_size(CV2_33X7), Some((33, 7)));
-        let decoded = Mjpeg::new().unwrap().decode_jpeg(CV2_33X7).expect("a real JPEG decodes");
-        assert_eq!((decoded.width, decoded.height), (33, 7));
+        #[cfg(ffmpeg)]
+        {
+            let decoded = Mjpeg::new().unwrap().decode_jpeg(CV2_33X7).expect("a real JPEG decodes");
+            assert_eq!((decoded.width, decoded.height), (33, 7));
+        }
+    }
+
+    #[test]
+    fn reads_a_progressive_jpeg() {
         assert!(CV2_PROGRESSIVE.windows(2).any(|p| p == [0xFF, 0xC2]));
         assert_eq!(jpeg_size(CV2_PROGRESSIVE), Some((80, 60)));
         for marker in [0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF] {
@@ -158,10 +166,12 @@ pub(crate) mod tests {
             b"", b"\xff", b"\xff\xd8", b"not a jpeg at all", b"\xff\xd8\xff\xda\x00\x02", b"\xff\xd8\xff\xc0\x00",
             b"\xff\xd8\xff\xc0\x00\x0b\x08\x00", b"\xff\xd8\x00\x00", b"\xff\xd8\xff\xe0\x00\x01", b"\xff\xd8\xff\xe0\xff\xff\x00",
         ];
+        #[cfg(ffmpeg)]
         let mut dec = Mjpeg::new().unwrap();
         for data in cases {
             assert_eq!(jpeg_size(data), None, "{data:?}");
             assert!(!within_limits(data));
+            #[cfg(ffmpeg)]
             assert!(dec.decode_jpeg(data).is_none(), "{data:?}");
         }
     }

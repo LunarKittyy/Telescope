@@ -47,8 +47,8 @@ pub(crate) struct Locked<'a>(&'a DeviceContext);
 
 impl<'a> Locked<'a> {
     pub(crate) fn new(d3d: &'a DeviceContext) -> Self {
-        // SAFETY: FFmpeg's own lock functions for this device context.
         if let Some(lock) = d3d.lock {
+            // SAFETY: FFmpeg's own lock function, with its own context
             unsafe { lock(d3d.lock_ctx) }
         }
         Locked(d3d)
@@ -57,8 +57,8 @@ impl<'a> Locked<'a> {
 
 impl Drop for Locked<'_> {
     fn drop(&mut self) {
-        // SAFETY: pairs with the lock taken in new.
         if let Some(unlock) = self.0.unlock {
+            // SAFETY: pairs with the lock taken in new
             unsafe { unlock(self.0.lock_ctx) }
         }
     }
@@ -88,6 +88,9 @@ impl Copier {
     }
 
     /// The picture in `frame` (a D3D11VA surface) as NV12 in `out`, or false for a card this isn't used on; on failure the copier stays off for this decoder.
+    ///
+    /// # Safety
+    /// frame is a live D3D11VA frame and out an AVFrame that nothing else uses during the call.
     pub(crate) unsafe fn copy(&mut self, frame: *const ff::AVFrame, out: *mut ff::AVFrame) -> Result<bool, String> {
         // SAFETY: the caller owns both live frames for this call.
         let result = unsafe { self.try_copy(frame, out) };
@@ -96,12 +99,16 @@ impl Copier {
             // SAFETY: as above; the device outlives the frame.
             self.removed = unsafe { frame_parts(frame) }
                 .ok()
-                .and_then(|(d3d, _, _)| unsafe { ID3D11Device::from_raw_borrowed(&d3d.device) }.map(|d| unsafe { d.GetDeviceRemovedReason() }.is_err()))
-                .unwrap_or(false);
+                // SAFETY: the frame's device context holds a reference on its device
+                .and_then(|(d3d, _, _)| unsafe { ID3D11Device::from_raw_borrowed(&d3d.device) })
+                // SAFETY: a live device, and the call only reads its state
+                .is_some_and(|d| unsafe { d.GetDeviceRemovedReason() }.is_err());
         }
         result
     }
 
+    /// # Safety
+    /// As copy.
     unsafe fn try_copy(&mut self, frame: *const ff::AVFrame, out: *mut ff::AVFrame) -> Result<bool, String> {
         // SAFETY: frame is a live D3D11VA frame; everything taken from it lives as long as its device context.
         unsafe {

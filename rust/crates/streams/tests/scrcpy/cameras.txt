@@ -1,0 +1,19 @@
+[server] INFO: Device: [samsung] samsung SM-G975F (Android 16)
+[server] List of cameras:
+    --camera-id=0    (back, 4032x3024, fps={15, 20, 24, 30}, zoom-range=[1, 8])
+        - 4032x3024
+        - 3840x2160
+        - 1920x1080
+        - 1280x720
+        - 176x144
+      High speed capture (--camera-high-speed):
+        - 1280x720 (fps={120, 240})
+        - 960x540 (fps={120, 240})
+    --camera-id=1    (front, 3648x2736, fps={15, 20, 24, 30}, zoom-range=[1, 4])
+        - 3840x2160
+        - 3648x2736
+        - 1920x1440
+        - 1440x1080
+        - 640x480
+      High speed capture (--camera-high-speed):
+        - 1920x1080 (fps={120})

@@ -70,6 +70,9 @@ export component HeaderIconButton inherits Rectangle {
 // Start streaming: the one white button in the window (violet in Classic), black with a white outline while streaming (red in Classic).
 export component StartButton inherits Rectangle {
     in property <string> text;
+    // The translators' short form, and whether the window is narrow enough for it anyway
+    in property <string> short-text;
+    in property <bool> narrow;
     in property <bool> streaming;
     in property <bool> enabled: true;
     // The action a key can stand in for: a right-click on it offers a keyboard shortcut
@@ -79,12 +82,27 @@ export component StartButton inherits Rectangle {
     callback clicked;
     height: Theme.u(18);
     // Start and Stop are the same size: the width never drops below what "Start streaming" and "Stop streaming" take
-    width: max(btn.min-width, Theme.u(88));
+    // Both labels are measured apart from the button, so what it says never decides how wide it may be
+    property <length> around: 2 * Theme.u(9) + Theme.icon + Theme.u(4);
+    property <length> long-w: around + long.preferred-width;
+    property <length> short-w: around + short.preferred-width;
+    property <bool> shortened: narrow || self.width < long-w - 0.5px;
+    // For the window: the width beyond its full label, the first thing a narrow top bar takes, and how much narrower than that it is now
+    property <length> full-size: max(long-w, Theme.u(88));
+    out property <length> bar-give: full-size - long-w;
+    out property <length> bar-saving: full-size - self.preferred-width;
+    out property <length> bar-label: long-w - short-w;
+    min-width: short-w;
+    preferred-width: max(narrow ? short-w : long-w, Theme.u(88));
+    max-width: self.preferred-width;
+    horizontal-stretch: 10000000;
     accessible-role: none;
+    long := Text { visible: false; text: root.text; font-family: Theme.font; font-size: Theme.body * 1.08; font-weight: Theme.w-value; accessible-role: none; }
+    short := Text { visible: false; text: root.short-text; font-family: Theme.font; font-size: Theme.body * 1.08; font-weight: Theme.w-value; accessible-role: none; }
     btn := Button {
         width: parent.width;
         height: parent.height;
-        text: root.text;
+        text: root.shortened ? root.short-text : root.text;
         role: root.streaming ? "stop" : "go";
         has-icon: true;
         icon: root.streaming ? Icons.v-stop : Icons.v-play;
@@ -265,7 +283,8 @@ component BannerButton inherits Rectangle {
     in property <bool> live: true;
     callback clicked;
     height: Theme.row;
-    width: btn.min-width;
+    // The whole label: the banner's text wraps to make room, however long a translation is
+    width: btn.preferred-width;
     accessible-role: none;
     btn := Button {
         width: parent.width;

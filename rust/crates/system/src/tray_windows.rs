@@ -85,11 +85,12 @@ pub use real::{balloon, WindowsTray};
 #[cfg(windows)]
 mod real {
     use super::*;
+    use crate::boundary::caught;
     use crate::icon::TrayShows;
-    use std::cell::{Cell, RefCell};
+    use std::cell::RefCell;
     use std::collections::VecDeque;
     use std::ffi::c_void;
-    use std::sync::{Arc, Mutex};
+    use std::sync::{Arc, Mutex, MutexGuard};
     use telescope_core::system::Tray;
 
     type Hwnd = *mut c_void;
@@ -224,9 +225,14 @@ mod real {
 
     type Shared = Arc<Mutex<State>>;
 
+    /// The lock even after a panic left it poisoned: what it holds stays whole.
+    fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+        mutex.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     fn click(shared: &Shared, id: String) {
         let wake = {
-            let mut st = shared.lock().unwrap();
+            let mut st = locked(shared);
             st.clicks.push_back(id);
             st.wake.clone()
         };
@@ -235,13 +241,26 @@ mod real {
         }
     }
 
+    /// An icon handle, destroyed when dropped if this made it: LoadIconW's is Windows' own.
+    struct Icon {
+        handle: *mut c_void,
+        drawn: bool,
+    }
+
+    impl Drop for Icon {
+        fn drop(&mut self) {
+            if self.drawn && !self.handle.is_null() {
+                // SAFETY: made by CreateIcon, destroyed once; the tray has another icon or is gone by now
+                unsafe { DestroyIcon(self.handle) };
+            }
+        }
+    }
+
     /// What the window procedure needs, on the tray's own thread.
     struct Here {
         shared: Shared,
         instance: *mut c_void,
-        icon: Cell<*mut c_void>,
-        // Whether icon is one this made, for destroying; LoadIconW's isn't
-        drawn: Cell<bool>,
+        icon: RefCell<Icon>,
         taskbar_created: u32,
     }
 
@@ -258,7 +277,7 @@ mod real {
         d.size = std::mem::size_of::<NotifyIconData>() as u32;
         d.hwnd = hwnd;
         d.id = 1;
-        d.icon = here.icon.get();
+        d.icon = here.icon.borrow().handle;
         d
     }
 
@@ -277,43 +296,84 @@ mod real {
         let mut d = data(hwnd, here);
         d.flags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
         d.callback_message = WM_ICON;
-        d.tip = wide_field(&here.shared.lock().unwrap().tooltip);
+        d.tip = wide_field(&locked(&here.shared).tooltip);
         // SAFETY: d is a filled NOTIFYICONDATAW whose size field matches
         unsafe {
-            Shell_NotifyIconW(NIM_ADD, &mut d);
+            if Shell_NotifyIconW(NIM_ADD, &mut d) == 0 {
+                log::warn!("Windows didn't take the tray icon");
+            }
             d.version = NOTIFYICON_VERSION_4;
             Shell_NotifyIconW(NIM_SETVERSION, &mut d);
         }
     }
 
+    /// A popup menu, destroyed when dropped.
+    struct Menu(*mut c_void);
+
+    impl Drop for Menu {
+        fn drop(&mut self) {
+            // SAFETY: made by CreatePopupMenu and destroyed once
+            unsafe { DestroyMenu(self.0) };
+        }
+    }
+
     fn show_menu(hwnd: Hwnd, here: &Here) {
-        let items = here.shared.lock().unwrap().items.clone();
+        let items = locked(&here.shared).items.clone();
         let lines = menu_lines(&items);
         if lines.is_empty() {
             return;
         }
-        // SAFETY: the menu is made, shown and destroyed here; texts outlive the AppendMenuW calls
-        unsafe {
-            let menu = CreatePopupMenu();
-            for line in &lines {
-                let text = wide(&line.text);
-                AppendMenuW(menu, line.flags, line.command as usize, text.as_ptr());
-            }
-            let mut at = Point { x: 0, y: 0 };
+        // SAFETY: no arguments
+        let menu = unsafe { CreatePopupMenu() };
+        if menu.is_null() {
+            log::warn!("Couldn't make the tray's menu");
+            return;
+        }
+        let menu = Menu(menu);
+        for line in &lines {
+            let text = wide(&line.text);
+            // SAFETY: a live menu; text is NUL-terminated and copied by the call
+            unsafe { AppendMenuW(menu.0, line.flags, line.command as usize, text.as_ptr()) };
+        }
+        let mut at = Point { x: 0, y: 0 };
+        // SAFETY: a live menu and this thread's window; at is a valid out value and no rectangle is given
+        let command = unsafe {
             GetCursorPos(&mut at);
             // Without this the menu stays open when clicking elsewhere
             SetForegroundWindow(hwnd);
-            let command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, at.x, at.y, 0, hwnd, std::ptr::null());
+            let command = TrackPopupMenu(menu.0, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, at.x, at.y, 0, hwnd, std::ptr::null());
             PostMessageW(hwnd, WM_NULL, 0, 0);
-            DestroyMenu(menu);
-            if let Some(id) = picked(&items, command.max(0) as u32) {
-                click(&here.shared, id);
-            }
+            command
+        };
+        drop(menu);
+        if let Some(id) = picked(&items, command.max(0) as u32) {
+            click(&here.shared, id);
         }
     }
 
-    unsafe extern "system" fn window_proc(hwnd: Hwnd, msg: u32, wparam: usize, lparam: isize) -> isize {
-        let handled = HERE.with(|h| {
+    /// The icon for what the stream shows now, or None if Windows won't draw it.
+    fn drawn_now(here: &Here) -> Option<Icon> {
+        let shows = locked(&here.shared).shows;
+        let icon = Icon { handle: icon_for(here.instance, shows), drawn: true };
+        (!icon.handle.is_null()).then_some(icon)
+    }
+
+    /// Puts the icon drawn for what the stream shows in place of the one there, which stays if Windows won't swap.
+    fn redraw(hwnd: Hwnd, here: &Here) {
+        let Some(icon) = drawn_now(here) else { return };
+        let mut d = data(hwnd, here);
+        d.flags = NIF_ICON;
+        d.icon = icon.handle;
+        // SAFETY: a filled NOTIFYICONDATAW with a live icon
+        if unsafe { Shell_NotifyIconW(NIM_MODIFY, &mut d) } != 0 {
+            // The old one is destroyed as it is replaced
+            *here.icon.borrow_mut() = icon;
+        }
+    }
+
+    /// What the window does with a message; None leaves it to Windows.
+    fn handle(hwnd: Hwnd, msg: u32, lparam: isize) -> Option<isize> {
+        HERE.with(|h| {
             let h = h.borrow();
             let here = h.as_ref()?;
             match msg {
@@ -322,33 +382,16 @@ mod real {
                     IconEvent::Menu => show_menu(hwnd, here),
                     IconEvent::Other => {}
                 },
-                WM_SHOWS => {
-                    let shows = here.shared.lock().unwrap().shows;
-                    let icon = icon_for(here.instance, shows);
-                    if !icon.is_null() {
-                        let mut d = data(hwnd, here);
-                        d.flags = NIF_ICON;
-                        d.icon = icon;
-                        // SAFETY: a filled NOTIFYICONDATAW, and the old icon isn't used once the new one is in
-                        unsafe {
-                            Shell_NotifyIconW(NIM_MODIFY, &mut d);
-                            if here.drawn.replace(true) {
-                                DestroyIcon(here.icon.replace(icon));
-                            } else {
-                                here.icon.set(icon);
-                            }
-                        }
-                    }
-                }
+                WM_SHOWS => redraw(hwnd, here),
                 WM_TIP => {
                     let mut d = data(hwnd, here);
                     d.flags = NIF_TIP | NIF_SHOWTIP;
-                    d.tip = wide_field(&here.shared.lock().unwrap().tooltip);
+                    d.tip = wide_field(&locked(&here.shared).tooltip);
                     // SAFETY: a filled NOTIFYICONDATAW
                     unsafe { Shell_NotifyIconW(NIM_MODIFY, &mut d) };
                 }
                 WM_BALLOON => {
-                    let queued: Vec<_> = here.shared.lock().unwrap().balloons.drain(..).collect();
+                    let queued: Vec<_> = locked(&here.shared).balloons.drain(..).collect();
                     for (title, body, urgent) in queued {
                         let mut d = data(hwnd, here);
                         d.flags = NIF_INFO;
@@ -367,15 +410,33 @@ mod real {
                         DestroyWindow(hwnd);
                     }
                 }
+                // SAFETY: ends this thread's message loop
                 WM_DESTROY => unsafe { PostQuitMessage(0) },
                 // Explorer started again (it crashed or restarted): the icon has to be added anew
-                m if m == here.taskbar_created && m != 0 => add_icon(hwnd, here),
+                m if m == here.taskbar_created && m != 0 => {
+                    // The one held can be behind the stream: a swap fails while there's no tray to swap in
+                    if let Some(icon) = drawn_now(here) {
+                        *here.icon.borrow_mut() = icon;
+                    }
+                    add_icon(hwnd, here);
+                }
                 _ => return None,
             }
             Some(0)
-        });
-        // SAFETY: the default handling for everything not handled above
-        handled.unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) })
+        })
+    }
+
+    /// # Safety
+    /// For Windows to call, with a message of this window's.
+    unsafe extern "system" fn window_proc(hwnd: Hwnd, msg: u32, wparam: usize, lparam: isize) -> isize {
+        match caught("The tray's message handler", || handle(hwnd, msg, lparam)) {
+            Some(Some(result)) => result,
+            Some(None) => {
+                // SAFETY: the message as Windows gave it
+                unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+            }
+            None => 0,
+        }
     }
 
     pub struct WindowsTray {
@@ -407,13 +468,12 @@ mod real {
                                                std::ptr::null_mut(), instance, std::ptr::null_mut());
                     if !hwnd.is_null() {
                         // Drawn as on Linux; Windows' generic one if that fails
-                        let mut icon = icon_for(instance, TrayShows::default());
-                        let drawn = !icon.is_null();
-                        if !drawn {
-                            icon = LoadIconW(std::ptr::null_mut(), IDI_APPLICATION as *const u16);
+                        let mut icon = Icon { handle: icon_for(instance, TrayShows::default()), drawn: true };
+                        if icon.handle.is_null() {
+                            icon = Icon { handle: LoadIconW(std::ptr::null_mut(), IDI_APPLICATION as *const u16), drawn: false };
                         }
                         let taskbar_created = RegisterWindowMessageW(wide("TaskbarCreated").as_ptr());
-                        let here = Here { shared: theirs, instance, icon: Cell::new(icon), drawn: Cell::new(drawn), taskbar_created };
+                        let here = Here { shared: theirs, instance, icon: RefCell::new(icon), taskbar_created };
                         add_icon(hwnd, &here);
                         HERE.with(|h| *h.borrow_mut() = Some(here));
                     }
@@ -423,9 +483,11 @@ mod real {
                 if hwnd.is_null() {
                     return;
                 }
-                // SAFETY: msg is a live Msg for each call
+                // SAFETY: a C struct of numbers and a pointer, for which all zeroes is valid
                 let mut msg: Msg = unsafe { std::mem::zeroed() };
+                // SAFETY: msg is a live Msg for each call
                 while unsafe { GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) } > 0 {
+                    // SAFETY: the message just received, dispatched on the thread that owns its window
                     unsafe {
                         TranslateMessage(&msg);
                         DispatchMessageW(&msg);
@@ -439,25 +501,25 @@ mod real {
                 log::warn!("Couldn't make the tray icon's window");
                 return None;
             }
-            *BALLOONS.lock().unwrap() = Some((hwnd, shared.clone()));
+            *locked(&BALLOONS) = Some((hwnd, shared.clone()));
             Some(WindowsTray { shared, hwnd, thread: Some(thread) })
         }
 
-        fn post(&self, msg: u32) {
+        fn post(&self, msg: u32) -> bool {
             // SAFETY: plain values; the window belongs to the tray thread, which handles it there
-            unsafe { PostMessageW(self.hwnd as Hwnd, msg, 0, 0) };
+            unsafe { PostMessageW(self.hwnd as Hwnd, msg, 0, 0) != 0 }
         }
     }
 
     impl Tray for WindowsTray {
         fn set_items(&mut self, items: &[TrayItem]) {
             // The menu is built from these each time it opens
-            self.shared.lock().unwrap().items = items.to_vec();
+            locked(&self.shared).items = items.to_vec();
         }
 
         fn set_tooltip(&mut self, text: &str) {
             {
-                let mut st = self.shared.lock().unwrap();
+                let mut st = locked(&self.shared);
                 if st.tooltip == text {
                     return;
                 }
@@ -469,7 +531,7 @@ mod real {
         fn set_state(&mut self, camera: bool, mic: Option<bool>) {
             let shows = TrayShows::from_stream(camera, mic);
             {
-                let mut st = self.shared.lock().unwrap();
+                let mut st = locked(&self.shared);
                 if st.shows == shows {
                     return;
                 }
@@ -479,20 +541,21 @@ mod real {
         }
 
         fn poll_click(&mut self) -> Option<String> {
-            self.shared.lock().unwrap().clicks.pop_front()
+            locked(&self.shared).clicks.pop_front()
         }
 
         fn set_wake(&mut self, wake: Arc<dyn Fn() + Send + Sync>) -> bool {
-            self.shared.lock().unwrap().wake = Some(wake);
+            locked(&self.shared).wake = Some(wake);
             true
         }
     }
 
     impl Drop for WindowsTray {
         fn drop(&mut self) {
-            *BALLOONS.lock().unwrap() = None;
-            self.post(WM_CLOSE);
-            if let Some(thread) = self.thread.take() {
+            *locked(&BALLOONS) = None;
+            let asked = self.post(WM_CLOSE);
+            // A loop that never heard the request isn't waited for
+            if let Some(thread) = self.thread.take().filter(|t| asked || t.is_finished()) {
                 let _ = thread.join();
             }
         }
@@ -500,8 +563,8 @@ mod real {
 
     /// Shows a notification as the tray icon's balloon; false when there's no tray to show it from.
     pub fn balloon(title: &str, body: &str, urgent: bool) -> bool {
-        let Some((hwnd, shared)) = BALLOONS.lock().unwrap().clone() else { return false };
-        shared.lock().unwrap().balloons.push_back((title.into(), body.into(), urgent));
+        let Some((hwnd, shared)) = locked(&BALLOONS).clone() else { return false };
+        locked(&shared).balloons.push_back((title.into(), body.into(), urgent));
         // SAFETY: plain values; the tray thread handles it
         unsafe { PostMessageW(hwnd as Hwnd, WM_BALLOON, 0, 0) != 0 }
     }

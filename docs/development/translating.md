@@ -1,4 +1,4 @@
-<!-- covers: rust/locale/telescope.pot rust/tools/i18n.py rust/crates/core/src/i18n* rust/crates/core/tests/i18n.rs rust/app/tests/texts_in_code.rs rust/app/tests/text_fits.rs android/app/src/main/res/values/strings.xml automation/translation; checked: 88de924b5 -->
+<!-- covers: rust/locale/telescope.pot rust/tools/i18n.py rust/crates/core/src/i18n* rust/crates/core/tests/i18n.rs rust/app/tests/texts_in_code.rs rust/app/tests/text_fits.rs android/app/src/main/res/values/strings.xml automation/translation; checked: ee6e32977 -->
 # Translating Telescope
 
 ## Helping without any tools
@@ -107,8 +107,8 @@ To try a layout before any real translation exists, start the desktop with `TELE
 Hand it one file and the notes above. Things worth asking for:
 
 - Translate `todo`'s output in chunks of a hundred entries or so, and paste the result back into the `.po`
-- Keep the app's tone short, plain and friendly, addressed to the person using it. Buttons are verbs ("Add phone", "Start streaming")
-- Use one word for each thing across both apps. "Add phone" on the desktop and "Scan pairing code" on the phone are names of buttons that the other app's texts refer to
+- Keep the app's tone short, plain and friendly, addressed to the person using it. Buttons are verbs ("Add a source", "Start streaming")
+- Use one word for each thing across both apps. "Add a source" and "Phone with Telescope" on the desktop and "Pair a computer" on the phone are names of buttons that the other app's texts refer to
 - Have a person who speaks the language read through it in the running app before it ships
 
 For bigger runs, [automation/translation](../../automation/translation/README.md) has the setup used for the languages so far, with a glossary per language, prompts and `kit.py` for what's left and for the checks no model needs to do.

@@ -141,7 +141,7 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
         Box::new(telescope_setup::setup::SetupPlugin::new(outputs.clone(), link.clone(), media, "1.0", telescope_setup::setup::Language::found(&[])).for_platform(!WINDOWS.with(|w| w.get()))),
         Box::new(telescope_link::plugin::ConnectionPlugin::new(link, telescope_link::shared::Shared::new(Arc::new(NoTunnels))).with_outputs(outputs.clone())),
         Box::new(telescope_link::browser::plugin::BrowserCameraPlugin::new(server, Vec::new)),
-        Box::new(telescope_outputs::webcam::WebcamPlugin::system()),
+        Box::new(telescope_outputs::webcam::WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), Default::default())),
         Box::new(telescope_outputs::spout::SpoutPlugin::system()),
         Box::new(telescope_outputs::spout_send::SpoutSendPlugin::system()),
         Box::new(telescope_effects::cinema::CinemaPlugin::new()),
@@ -167,7 +167,7 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
         Box::new(telescope_system::startup::StartupPlugin::new(Arc::new(NoAutostart))),
         Box::new(telescope_effects::photos::PhotosPlugin::new()),
         Box::new(telescope_effects::qr_reader::QrReaderPlugin::new()),
-        Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(telescope_link::web::SystemWeb), Some(outputs))),
+        Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(telescope_link::web::SystemWeb))),
         Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
         Box::new(telescope_setup::stats::StatsPlugin::new()),
     ];

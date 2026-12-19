@@ -295,6 +295,21 @@ fn a_computer_busy_mostly_with_telescope_says_so() {
 }
 
 #[test]
+fn a_wine_program_is_named_without_its_extension() {
+    assert_eq!(comm_name("game.exe"), "game");
+    assert_eq!(comm_name("Game.EXE"), "Game");
+    // Cut off by the kernel at 15 bytes
+    assert_eq!(comm_name("elevenchars.exe"), "elevenchars");
+    assert_eq!(comm_name("twelve_chars.ex"), "twelve_chars");
+    assert_eq!(comm_name("thirteen_char.e"), "thirteen_char");
+    assert_eq!(comm_name("fourteen_chars."), "fourteen_chars");
+    // Other dots are part of the name
+    assert_eq!(comm_name("python3.11"), "python3.11");
+    assert_eq!(comm_name("tool.e"), "tool.e");
+    assert_eq!(comm_name(".exe"), ".exe");
+}
+
+#[test]
 fn the_computer_can_be_read_here() {
     let mut reader = os::Reader::new();
     let first = reader.sample();

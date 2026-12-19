@@ -2,6 +2,7 @@ package com.telescope
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
@@ -120,16 +121,19 @@ class LookSwitch @JvmOverloads constructor(context: Context, attrs: AttributeSet
         canvas.drawRoundRect(rect, radius, radius, paint)
 
         // The border: the outline OLED draws at rest, the thick one in the card's colour when on
+        // A theme with no outline of its own gets a dim one, so the off track clears 3:1 against the card
+        val rest = ctx.attrColor(R.attr.tsOutline).let { if (Color.alpha(it) == 0) ctx.attrColor(R.attr.tsDim) else it }
         val offEdge = when {
             !isEnabled -> ctx.attrColor(R.attr.tsDisOutline)
-            held -> ctx.attrColor(R.attr.tsOutlinePress)
-            else -> ctx.attrColor(R.attr.tsOutline)
+            held -> ctx.attrColor(R.attr.tsOutlinePress).let { if (Color.alpha(it) == 0) ctx.attrColor(R.attr.tsFaint) else it }
+            else -> rest
         }
+        val restW = ctx.attrPx(R.attr.tsOutlineW).let { if (it > 0) it.toFloat() else 1.5f * d }
         val offW = when {
-            !isEnabled -> ctx.attrPx(R.attr.tsOutlineW)
-            held -> ctx.attrPx(R.attr.tsOutlineWOver)
-            else -> ctx.attrPx(R.attr.tsOutlineW)
-        }.toFloat()
+            !isEnabled -> ctx.attrPx(R.attr.tsOutlineW).toFloat()
+            held -> maxOf(ctx.attrPx(R.attr.tsOutlineWOver).toFloat(), restW)
+            else -> restW
+        }
         val edgeW = if (!isEnabled) offW else offW + (stroke - offW) * on
         if (edgeW > 0.01f) {
             val from = if (ColorUtils.setAlphaComponent(offEdge, 0) == offEdge) ColorUtils.setAlphaComponent(lit, 0) else offEdge

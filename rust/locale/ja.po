@@ -25,7 +25,7 @@ msgid "(beta)"
 msgstr "（ベータ）"
 
 msgid "(not found)"
-msgstr ""
+msgstr "（見つかりません）"
 
 #. what goes between the items of a list but the last two, as in "Camera, Microphone and Preview"
 msgid ", "
@@ -33,7 +33,7 @@ msgstr "、"
 
 #, python-brace-format
 msgid "1/{n} s"
-msgstr ""
+msgstr "1/{n}秒"
 
 msgid "1080p 16:9 Portrait - 1080 x 1920"
 msgstr "1080p 16:9 縦向き - 1080 x 1920"
@@ -74,6 +74,12 @@ msgstr "<a href=\"{get}\">もう一度試す</a>か、<a href=\"{pick}\">既存�
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">寄付・詳細はこちら</a>"
 
+msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+msgstr ""
+
+msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
+msgstr ""
+
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr "ブラウザーからこのコンピューターに接続されましたが、証明書がまだ承認されていません。警告を進めて承認してください。"
 
@@ -88,7 +94,7 @@ msgid "A copy of the old file is at {path}."
 msgstr "古いファイルのコピーが{path}にあります。"
 
 msgid "A focus bracket sets its own focus"
-msgstr ""
+msgstr "フォーカスブラケットが独自にフォーカスを設定します"
 
 msgid "A frame step failed"
 msgstr "フレーム処理の失敗"
@@ -105,6 +111,9 @@ msgstr "より新しいTelescopeが既にインストールされています。
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "一方のスマートフォンのISO感度範囲の上限/下限に達したか、2台のスマートフォンで共通のシャッター速度がありません。可能な限り近い値でマッチングされました。"
 
+msgid "A phone that's still plugged in keeps access until you unplug it."
+msgstr ""
+
 msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
 msgstr "プラグインはこのコンピューター上で何でも実行できます。配布元を信頼できる場合のみオンにしてください。"
 
@@ -118,6 +127,13 @@ msgid ""
 "\n"
 "Open the log?"
 msgstr ""
+"映像の一部を隠すプラグインで問題が発生したため、隠していた内容を表示しないようTelescopeを終了しました。\n"
+"\n"
+"原因: {reason}\n"
+"\n"
+"ログの場所: {path}\n"
+"\n"
+"ログを開きますか？"
 
 msgid "A record of what the app did to help track down a problem"
 msgstr "問題の特定に役立つ、アプリの動作記録"
@@ -126,7 +142,7 @@ msgid "A stick figure takes your place."
 msgstr "人物が棒人間に置き換わります。"
 
 msgid "A stream started while the update downloaded. Stop streaming and update again."
-msgstr ""
+msgstr "アップデートのダウンロード中にストリーミングが開始されました。ストリーミングを停止して、もう一度アップデートしてください。"
 
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "A4"
@@ -156,17 +172,17 @@ msgstr "分身を追加"
 msgid "Add a clone, move somewhere else and add another."
 msgstr "分身を追加し、別の場所に移動してさらに追加します。"
 
-msgid "Add a phone"
-msgstr "スマートフォンを追加"
-
 msgid "Add a phone to stream from."
 msgstr "ストリーミング元のスマートフォンを追加してください。"
+
+msgid "Add a phone, the Browser camera or another source to stream from."
+msgstr ""
 
 msgid "Add a soft bloom around the bright parts, like an old lens or a diffusion filter."
 msgstr "オールドレンズや拡散フィルターのように、明るい部分の周囲に柔らかい光のにじみを加えます。"
 
-msgid "Add another device"
-msgstr "別のデバイスを追加"
+msgid "Add a source"
+msgstr ""
 
 msgid "Add camera"
 msgstr "カメラを追加"
@@ -174,11 +190,11 @@ msgstr "カメラを追加"
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "中域のディテールにコントラストを加えて平板な映像にメリハリを付けます。0未満にすると柔らかい印象になります。"
 
-msgid "Add device"
-msgstr "デバイスを追加"
-
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "フィルムのように、フレームごとに動き中間トーンで最も強調される粒子を加えます。"
+
+msgid "Add it to your sources."
+msgstr ""
 
 msgid "Add keyboard shortcut…"
 msgstr "キーボード ショートカットを追加…"
@@ -196,11 +212,18 @@ msgstr "{action}のショートカットを追加…"
 msgid "Add silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "分身、透明マント、ライトペインティング、レトロ風、データモッシュなど、ユニークなエフェクトを追加します。"
 
+msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
+msgstr ""
+
 msgid "Add your phone"
 msgstr "スマートフォンを追加"
 
-msgid "Add, rename or remove the phones you've paired."
-msgstr "ペアリング済みのスマートフォンの追加、名前の変更、削除をします。"
+#, python-brace-format
+msgid "Add {name}"
+msgstr ""
+
+msgid "Add, rename, hide or remove your sources."
+msgstr ""
 
 msgid "Added"
 msgstr "追加済み"
@@ -208,17 +231,26 @@ msgstr "追加済み"
 msgid "Added plugins"
 msgstr "追加されたプラグイン"
 
+msgid "Adding…"
+msgstr ""
+
 msgid "Address"
 msgstr "アドレス"
 
-msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
+msgid "Address to send to"
 msgstr ""
+
+msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
+msgstr "すべてのフレームを加算します。衛星やノイズのように一度しか写らないものは除外します。淡い対象向けです。"
 
 #, python-brace-format
 msgid "Adjusting · {n}"
-msgstr ""
+msgstr "調整中 · {n}"
 
 msgid "Adjustments"
+msgstr "調整"
+
+msgid "Admin access was refused"
 msgstr ""
 
 msgid "Advanced settings"
@@ -246,16 +278,31 @@ msgstr "全ストリーム"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "右端は「ダイナミック」で、接続状況に合わせて自動調整されます。"
 
+msgid "Allow"
+msgstr ""
+
+msgid "Allow USB debugging in the question on the phone."
+msgstr ""
+
+msgid "Allow USB debugging on the phone"
+msgstr ""
+
 msgid "Allow USB debugging on the phone."
 msgstr "スマートフォンでUSBデバッグを許可してください。"
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
-msgstr ""
+msgstr "フレームが遅れている間、背景や自動フレーミングなどの重い効果を動かす頻度を下げることを許可します。余裕ができると、元の品質に戻ります。"
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "スマートフォンのTelescopeでマイクを許可してください"
 
 msgid "Almost done"
+msgstr "もうすぐ完了"
+
+msgid "Already allowed"
+msgstr ""
+
+msgid "Already open? Quit it and open it again."
 msgstr ""
 
 #, python-brace-format
@@ -295,6 +342,9 @@ msgstr "アプリがカメラを使用中"
 msgid "An app is using the camera or the mic is live"
 msgstr "アプリがカメラを使用中、またはマイクがオン"
 
+msgid "An app or camera over RTSP, SRT or RTMP"
+msgstr ""
+
 msgid "An optional smaller line under your name, like your role."
 msgstr "名前の下に表示する役職などの小さなテキスト（任意）です。"
 
@@ -319,11 +369,23 @@ msgstr ""
 "\n"
 "スマートフォンでTelescopeを前面に表示して、再試行してください。"
 
+msgid "Android phone"
+msgstr ""
+
+msgid "Android through scrcpy"
+msgstr ""
+
+msgid "Android through scrcpy isn't in the source picker and its card is gone too."
+msgstr ""
+
 msgid "Android's tool for talking to a phone over USB"
 msgstr "USB経由でスマートフォンと通信するためのAndroidツール"
 
 msgid "Another app already uses this key"
 msgstr "別のアプリがすでにこのキーを使用しています"
+
+msgid "Another app is using it"
+msgstr ""
 
 msgid "Another app is using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "別のアプリがウェブカメラを使用しています。そのアプリでウェブカメラを閉じてから、ここでストリーミングを開始してください。"
@@ -339,10 +401,16 @@ msgid "Another app on the phone is using the camera"
 msgstr "スマートフォンの別のアプリがカメラを使用しています"
 
 msgid "Another program is keeping the graphics card busy."
-msgstr ""
+msgstr "別のプログラムがグラフィックス カードを占有しています。"
 
 msgid "Anti-flicker"
 msgstr "ちらつき防止"
+
+msgid "Any device with a browser"
+msgstr ""
+
+msgid "Any way"
+msgstr "どちらでも"
 
 msgid "Aperture"
 msgstr "絞り"
@@ -367,15 +435,15 @@ msgid "Apps list it as “{name}”"
 msgstr "アプリには「{name}」として表示されます"
 
 msgid "Armed"
-msgstr ""
+msgstr "監視オン"
 
 msgid "Armed and watching the whole picture"
-msgstr ""
+msgstr "映像全体を監視中"
 
 #, python-brace-format
 msgid "Armed and watching {n} zone"
 msgid_plural "Armed and watching {n} zones"
-msgstr[0] ""
+msgstr[0] "{n}個のゾーンを監視中"
 
 msgid "Arrived too late"
 msgstr "到着遅延"
@@ -386,11 +454,15 @@ msgstr "矢印キーで選択した画像を少し移動し、Shift+矢印キー
 msgid "Arrow keys move the picked point, Shift with an arrow moves it further. Left and right square brackets pick another point. Delete removes the point and Home resets the curve."
 msgstr "矢印キーで選択したポイントを移動し、Shift+矢印キーで大きく移動します。[ と ] で別のポイントを選択します。Deleteでポイントを削除し、Homeでカーブをリセットします。"
 
+#, python-brace-format
+msgid "Asking {phone}…"
+msgstr ""
+
 msgid "Aspect ratio"
 msgstr "アスペクト比"
 
 msgid "At least this long from the start of one photo to the start of the next. A photo that takes longer is followed straight away, never by extra ones to catch up."
-msgstr ""
+msgstr "1枚の撮影開始から次の撮影開始までの最短時間です。撮影に時間がかかった場合は、すぐ次を撮ります。遅れを取り戻すための追加撮影はしません。"
 
 msgid "Audio"
 msgstr "音声"
@@ -415,13 +487,13 @@ msgid "Auto colour grading"
 msgstr "自動カラー グレーディング"
 
 msgid "Auto director"
-msgstr ""
+msgstr "自動ディレクター"
 
 msgid "Auto framing"
 msgstr "自動フレーミング"
 
 msgid "Auto framing follows your body until you close Telescope, even while effects are lighter."
-msgstr ""
+msgstr "効果を軽くしている間も、Telescopeを閉じるまで自動フレーミングが体を追い続けます。"
 
 msgid "Auto framing speed"
 msgstr "自動フレーミング速度"
@@ -432,14 +504,17 @@ msgstr "自動フレーミング: 画角の範囲"
 msgid "Auto level"
 msgstr "自動レベル調整"
 
+msgid "Auto-rotate"
+msgstr "自動回転"
+
 msgid "Automatic"
 msgstr "自動"
 
 msgid "Automatic adjustments"
-msgstr ""
+msgstr "自動調整"
 
 msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
-msgstr ""
+msgstr "自動は、システムが選んだものに従います。別のものを選んでほしい場合は、ここでグラフィックス カードを選んでください。変更は再起動後に適用されます。"
 
 msgid "Automatic streaming"
 msgstr "自動ストリーミング"
@@ -481,14 +556,14 @@ msgid "Bar"
 msgstr "バー"
 
 msgid "Battery saver is slowing the computer down."
-msgstr ""
+msgstr "バッテリー セーバーによって、コンピューターの動作が遅くなっています。"
 
 msgid "Battery under"
 msgstr "次のバッテリー残量以下:"
 
 #, python-brace-format
 msgid "Behind at {n} fps"
-msgstr ""
+msgstr "{n} fpsで遅延中"
 
 msgid "Behind you"
 msgstr "背景"
@@ -519,6 +594,12 @@ msgid "Black writing on white paper"
 msgstr "白い紙に黒い文字"
 
 msgid "Blinds"
+msgstr "ブラインド"
+
+msgid "Blocked"
+msgstr ""
+
+msgid "Blocked by Secure Boot"
 msgstr ""
 
 msgid "Blocked by Windows or security software"
@@ -571,7 +652,7 @@ msgid "Border colour"
 msgstr "枠線の色"
 
 msgid "Both"
-msgstr ""
+msgstr "両方"
 
 msgid "Both streams have to send a picture and one of them has to be on the Telescope camera."
 msgstr "両方のストリームから映像が送信されており、そのうちの1つがTelescopeカメラである必要があります。"
@@ -586,10 +667,10 @@ msgid "Bottom right"
 msgstr "右下"
 
 msgid "Bounce"
-msgstr ""
+msgstr "バウンス"
 
 msgid "Bouncy"
-msgstr ""
+msgstr "弾む"
 
 msgid "Brighten a dark room when exposure is automatic. The frame rate can drop as low as 10 fps."
 msgstr "露出が自動のときに暗い部屋を明るくします。フレームレートが最大10 fpsまで下がることがあります。"
@@ -616,7 +697,7 @@ msgid "Bring forward"
 msgstr "前面へ移動"
 
 msgid "Bring this layout"
-msgstr ""
+msgstr "このレイアウトに変更"
 
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
@@ -695,6 +776,21 @@ msgstr "カメラ オフ"
 msgid "Camera on"
 msgstr "カメラ オン"
 
+#, python-brace-format
+msgid "Camera {id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (back)"
+msgstr ""
+
+#, python-brace-format
+msgid "Camera {id} (front)"
+msgstr ""
+
+msgid "Cameras and USB link"
+msgstr ""
+
 msgid "Can't connect to the phone"
 msgstr "スマートフォンに接続できません"
 
@@ -707,9 +803,8 @@ msgstr "その画像を開けません"
 msgid "Can't open this picture"
 msgstr "この画像を開けません"
 
-#, python-brace-format
-msgid "Can't open {name}"
-msgstr "{name}を開けません"
+msgid "Can't reach the camera. Check that the app is still streaming."
+msgstr ""
 
 msgid "Can't reach the phone"
 msgstr "スマートフォンに接続できません"
@@ -762,8 +857,8 @@ msgstr "カードの順序"
 msgid "Centre cross"
 msgstr "中央クロス"
 
-msgid "Change name"
-msgstr "名前を変更"
+msgid "Change how this source is named."
+msgstr ""
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "黒と白を変えずに中間調の色と明るさを変更します。"
@@ -788,12 +883,6 @@ msgstr "このショートカットのキーを変更します。"
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "カラー ホイール、カーブ、LUTファイルを使って映像の見た目を変更します。"
-
-msgid "Change the name your phones show for this computer."
-msgstr "スマートフォン側に表示されるこのコンピューターの名前を変更します。"
-
-msgid "Change this computer's name"
-msgstr "このコンピューターの名前を変更"
 
 msgid "Channel"
 msgstr "チャンネル"
@@ -825,11 +914,17 @@ msgstr "今すぐ確認"
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr "GitHubでリリースを公開している追加プラグインの新バージョンを1日1回確認し、ここに表示します。何もダウンロードされません。"
 
+msgid "Check that the app or camera is still streaming and on the same network"
+msgstr ""
+
 msgid "Check that the device is still on."
 msgstr "デバイスの電源がまだ入っていることを確認してください。"
 
 msgid "Check that the phone is on the same network."
 msgstr "スマートフォンが同じネットワーク上にあることを確認してください。"
+
+msgid "Check that the phone is plugged in or on the same network."
+msgstr ""
 
 msgid "Check that the sender is still running."
 msgstr "送信元が実行中であることを確認してください。"
@@ -841,6 +936,10 @@ msgid "Check the cable and the phone app."
 msgstr "ケーブルとスマートフォン版アプリを確認してください。"
 
 msgid "Check the camera settings before taking another photo."
+msgstr "次の撮影の前に、カメラの設定を確認してください。"
+
+#, python-brace-format
+msgid "Check the code on {phone}, then click Codes match."
 msgstr ""
 
 msgid "Checking"
@@ -869,7 +968,7 @@ msgid "Choose a wait screen"
 msgstr "待機画面を選択"
 
 msgid "Choose how much of the app moves. System follows your desktop's animation setting."
-msgstr ""
+msgstr "アプリの動きの量を選びます。「システムと同じ」は、お使いのデスクトップのアニメーション設定に従います。"
 
 msgid "Choose image"
 msgstr "画像を選択"
@@ -927,7 +1026,7 @@ msgid "Clear the current layout without touching saved layouts."
 msgstr "保存済みのレイアウトには手を加えず、現在のレイアウトをクリアします。"
 
 msgid "Clear zones"
-msgstr ""
+msgstr "ゾーンを消去"
 
 msgid "Click Copy on the QR codes card to copy the code."
 msgstr "コードをコピーするには、「QRコード」カードの「コピー」をクリックしてください。"
@@ -942,10 +1041,10 @@ msgid "Click a point on the picture. Esc cancels."
 msgstr "画像上のポイントをクリックしてください。Escでキャンセルします。"
 
 msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
-msgstr ""
+msgstr "プレビューで1人をクリックすると、自動フレーミングはその人だけを追い、他の人は無視します。"
 
 msgid "Click the person to follow on the preview. Esc cancels."
-msgstr ""
+msgstr "プレビューで追跡する人をクリックしてください。Escでキャンセルします。"
 
 msgid "Click the preview to focus on that point."
 msgstr "プレビューをクリックしてその位置にフォーカスを合わせます。"
@@ -972,12 +1071,18 @@ msgid "Closed on the phone"
 msgstr "スマートフォンで閉じられました"
 
 msgid "Closing it will help the most."
-msgstr ""
+msgstr "閉じると最も効果があります。"
 
 msgid "Closing other programs will help."
-msgstr ""
+msgstr "ほかのプログラムを閉じると効果があります。"
 
 msgid "Cloudy"
+msgstr "曇天"
+
+msgid "Code"
+msgstr ""
+
+msgid "Codes match"
 msgstr ""
 
 msgid "Collapsed. Press Space or Enter to expand."
@@ -985,7 +1090,7 @@ msgstr "折りたたまれています。SpaceキーまたはEnterキーを押�
 
 #, python-brace-format
 msgid "Collecting frame {done} of {total}"
-msgstr ""
+msgstr "フレーム{done} / {total}を収集中"
 
 msgid "Colour"
 msgstr "単色"
@@ -1000,7 +1105,7 @@ msgid "Colour grading"
 msgstr "カラー グレーディング"
 
 msgid "Colour temperature"
-msgstr ""
+msgstr "色温度"
 
 msgid "Colour wheels and sliders."
 msgstr "カラー ホイールとスライダーです。"
@@ -1012,22 +1117,19 @@ msgid "Combine the running streams into one picture."
 msgstr "実行中のストリームを1つの画像に合成します。"
 
 msgid "Comfortable"
-msgstr ""
+msgstr "ゆったり"
 
 msgid "Command"
 msgstr "コマンド"
 
 msgid "Compact"
-msgstr ""
+msgstr "コンパクト"
 
 msgid "Compare"
 msgstr "比較"
 
 msgid "Compare before and after"
 msgstr "適用前後を比較"
-
-msgid "Compensation"
-msgstr "露出補正"
 
 msgid "Computer"
 msgstr "コンピューター"
@@ -1043,6 +1145,9 @@ msgstr "接続済み"
 
 msgid "Connecting"
 msgstr "接続中"
+
+msgid "Connecting to the camera"
+msgstr ""
 
 #, python-brace-format
 msgid "Connecting to {url}..."
@@ -1112,6 +1217,9 @@ msgstr "詳細は「診断情報をコピー」で確認できます。"
 msgid "Copy info for a bug report without pairing tokens, addresses or file paths."
 msgstr "ペアリング トークン、アドレス、ファイル パスを含めずに、バグ報告用の情報をコピーします。"
 
+msgid "Copy the address to paste it into the app."
+msgstr ""
+
 msgid "Copy the command to paste in a terminal."
 msgstr "ターミナルに貼り付けるコマンドをコピーします。"
 
@@ -1125,7 +1233,7 @@ msgid "Copy the last code to the clipboard again."
 msgstr "最後のコードをもう一度クリップボードにコピーします。"
 
 msgid "Copy the link to open it in a browser that can't scan the code."
-msgstr ""
+msgstr "コードを読み取れないブラウザーでは、リンクをコピーして開いてください。"
 
 msgid "Copy the link to open it on a device that can't scan the code."
 msgstr "コードをスキャンできないデバイスで開くためにリンクをコピーします。"
@@ -1146,13 +1254,19 @@ msgstr "設定を保存できませんでした。ディスクの空き容量と
 msgid "Couldn't add more virtual cameras"
 msgstr "仮想カメラを追加できませんでした"
 
-#, python-brace-format
-msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
+msgid "Couldn't change Windows Firewall"
+msgstr ""
+
+msgid "Couldn't change the USB rule"
 msgstr ""
 
 #, python-brace-format
+msgid "Couldn't change the camera size and the virtual camera is gone. Stream stopped: {message}"
+msgstr "カメラ サイズを変更できず、仮想カメラが消えました。ストリーミングを停止しました: {message}"
+
+#, python-brace-format
 msgid "Couldn't change the camera size: {message}"
-msgstr ""
+msgstr "カメラ サイズを変更できませんでした: {message}"
 
 #, python-brace-format
 msgid "Couldn't check for updates (HTTP {code})."
@@ -1217,10 +1331,17 @@ msgstr "スマートフォンに接続できませんでした。スマートフ
 msgid "Couldn't reach vb-audio.com. Check the internet connection and try again."
 msgstr "vb-audio.comにアクセスできませんでした。インターネット接続を確認して再試行してください。"
 
+#, python-brace-format
+msgid "Couldn't reach {phone}."
+msgstr ""
+
 msgid "Couldn't read that image"
 msgstr "その画像を読み込めませんでした"
 
 msgid "Couldn't read the photo"
+msgstr "写真を読み込めませんでした"
+
+msgid "Couldn't remove the setup"
 msgstr ""
 
 #, python-brace-format
@@ -1235,10 +1356,10 @@ msgid "Couldn't restart"
 msgstr "再起動できませんでした"
 
 msgid "Couldn't restore the camera settings."
-msgstr ""
+msgstr "カメラの設定を復元できませんでした。"
 
 msgid "Couldn't save the picture"
-msgstr ""
+msgstr "画像を保存できませんでした"
 
 msgid "Couldn't save the settings."
 msgstr "設定を保存できませんでした。"
@@ -1252,6 +1373,9 @@ msgstr "サインイン時にTelescopeを開くよう設定できませんでし
 
 msgid "Couldn't set up the virtual camera"
 msgstr "仮想カメラを設定できませんでした"
+
+msgid "Couldn't start reading the app's stream. Check its settings."
+msgstr ""
 
 msgid "Couldn't start streaming"
 msgstr "ストリーミングを開始できませんでした"
@@ -1286,7 +1410,7 @@ msgid "Couldn't stop Telescope opening at sign-in: {error}"
 msgstr "サインイン時にTelescopeを開く設定を解除できませんでした: {error}"
 
 msgid "Couldn't take the photo"
-msgstr ""
+msgstr "写真を撮影できませんでした"
 
 msgid "Couldn't unpack VB-Cable. Try again, or get it from their site."
 msgstr "VB-Cableを展開できませんでした。再試行するか、公式サイトから入手してください。"
@@ -1308,31 +1432,31 @@ msgid "Crop"
 msgstr "切り抜き"
 
 msgid "Crop bottom"
-msgstr ""
+msgstr "下をトリミング"
 
 msgid "Crop in %"
-msgstr ""
+msgstr "%でトリミング"
 
 msgid "Crop left"
-msgstr ""
+msgstr "左をトリミング"
 
 msgid "Crop right"
-msgstr ""
+msgstr "右をトリミング"
 
 msgid "Crop the photo to the zoom and position set in Transforms."
-msgstr ""
+msgstr "「変形」カードで設定したズームと位置で、写真をトリミングします。"
 
 msgid "Crop top"
-msgstr ""
+msgstr "上をトリミング"
 
 msgid "Crossfade"
-msgstr ""
+msgstr "クロスフェード"
 
 msgid "Crushed"
 msgstr "黒つぶれ"
 
 msgid "Curtain"
-msgstr ""
+msgstr "カーテン"
 
 msgid "Curve"
 msgstr "カーブ"
@@ -1344,28 +1468,28 @@ msgid "Custom..."
 msgstr "カスタム..."
 
 msgid "Customise camera"
-msgstr ""
+msgstr "カメラを設定"
 
 msgid "Cut"
-msgstr ""
+msgstr "カット"
 
 msgid "Cut out"
-msgstr ""
+msgstr "切り抜き"
 
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "約40%のCPUコア使用率で、髪の毛や輪郭をよりきれいに切り抜きます。"
 
 msgid "Cut the wait for the next tooltip to a short rest."
-msgstr ""
+msgstr "次のツールチップまでの待ち時間を短くします。"
 
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
-msgstr ""
+msgstr "自分を切り抜き、背景を透明にした映像を共有します。ほかの映像に重ねられるプログラム向けです。"
 
 msgid "Cut-in"
 msgstr "カットイン"
 
 msgid "Cutout"
-msgstr ""
+msgstr "切り抜き"
 
 msgid "Dangerous! Whoever controls a plugin's repo can then run new code on this computer every time they publish a release."
 msgstr "危険！プラグインのリポジトリを管理している人物がリリースを公開するたびに、このコンピューター上で新しいコードを実行できるようになります。"
@@ -1380,7 +1504,7 @@ msgid "Darken the corners, or lighten them below 0."
 msgstr "四隅を暗くします。0未満にすると明るくなります。"
 
 msgid "Darker"
-msgstr ""
+msgstr "暗め"
 
 msgid "Darker writing on lighter paper"
 msgstr "明るい紙に濃い文字"
@@ -1392,7 +1516,7 @@ msgid "Datamosh smear"
 msgstr "データモッシュ残像"
 
 msgid "Daylight"
-msgstr ""
+msgstr "太陽光"
 
 msgid "Decode the Light format on the graphics card from the next stream on. The processor is used until you restart Telescope if the graphics card fails."
 msgstr "次回のストリームから、「軽量」フォーマットをグラフィックカードでデコードします。グラフィックカードのエラーが発生した場合、Telescopeを再起動するまでプロセッサが使用されます。"
@@ -1413,13 +1537,13 @@ msgid "Decoding"
 msgstr "デコード"
 
 msgid "Decoding on the processor"
-msgstr ""
+msgstr "プロセッサーでデコード中"
 
 msgid "Decrease by"
 msgstr "減少量"
 
 msgid "Default"
-msgstr ""
+msgstr "標準"
 
 msgid "Dehaze"
 msgstr "かすみの除去"
@@ -1446,7 +1570,7 @@ msgid "Denoise"
 msgstr "ノイズ低減"
 
 msgid "Density"
-msgstr ""
+msgstr "表示密度"
 
 msgid "Depth"
 msgstr "奥行き"
@@ -1469,9 +1593,6 @@ msgstr "デバイス"
 msgid "Device camera"
 msgstr "デバイス カメラ"
 
-msgid "Devices"
-msgstr "デバイス"
-
 msgid "Diagnostics"
 msgstr "診断情報"
 
@@ -1480,10 +1601,10 @@ msgid "Didn't install: {detail}"
 msgstr "インストールできませんでした: {detail}"
 
 msgid "Different app versions"
-msgstr ""
+msgstr "アプリのバージョンが異なります"
 
 msgid "DirectX 12 first"
-msgstr ""
+msgstr "DirectX 12を優先"
 
 msgid "Direction"
 msgstr "方向"
@@ -1492,7 +1613,7 @@ msgid "Dismiss"
 msgstr "閉じる"
 
 msgid "Dissolve"
-msgstr ""
+msgstr "ディゾルブ"
 
 msgid "Distance"
 msgstr "距離"
@@ -1585,16 +1706,16 @@ msgid "Downloading… {percent}%"
 msgstr "ダウンロード中… {percent}%"
 
 msgid "Drag a stream to move it. Hold Ctrl to move it without snapping. The arrow keys move it a pixel and Shift with them ten."
-msgstr ""
+msgstr "ストリームをドラッグして移動します。Ctrlを押しながら動かすと、スナップせずに移動します。矢印キーで1ピクセルずつ移動し、Shiftを併用すると10ピクセルずつ動きます。"
 
 msgid "Drag across the picture to mark a zone. Esc cancels."
-msgstr ""
+msgstr "映像上をドラッグしてゾーンを指定します。Escでキャンセルします。"
 
 msgid "Drag across the picture to mark an area. Esc cancels."
 msgstr "画像をドラッグして領域を指定してください。Escでキャンセルします。"
 
 msgid "Drag across the preview to mark a place to watch. Up to four."
-msgstr ""
+msgstr "プレビュー上をドラッグして監視場所を指定します。最大4か所まで指定できます。"
 
 msgid "Drag the corners into place, then press Enter. Esc cancels."
 msgstr "四隅をドラッグして位置を合わせ、Enterキーを押してください。Escでキャンセルします。"
@@ -1618,7 +1739,7 @@ msgid "Draw the skeleton MediaPipe finds on the preview only, not in the camera 
 msgstr "MediaPipeが検出した骨格をプレビューにのみ描画し、カメラ出力には含めません。"
 
 msgid "Draw zone"
-msgstr ""
+msgstr "ゾーンを描画"
 
 msgid "Driver"
 msgstr "ドライバー"
@@ -1642,27 +1763,27 @@ msgid "Dynamic"
 msgstr "ダイナミック"
 
 msgid "Dynamic bitrate"
-msgstr ""
+msgstr "ダイナミック ビットレート"
 
 #, python-brace-format
 msgid "Dynamic is following the connection: {n} Mbps"
-msgstr ""
+msgstr "ダイナミックは接続に合わせています: {n} Mbps"
 
 #, python-brace-format
 msgid "Dynamic lowered the frame rate to {fps} fps to keep up with a slow connection."
 msgstr "接続が遅いため、「ダイナミック」がフレームレートを{fps} fpsに下げました。"
 
 msgid "Dynamic lowers how much video the phone sends when the connection can't carry more."
-msgstr ""
+msgstr "接続に余裕がないとき、ダイナミックはスマートフォンが送る映像の量を減らします。"
 
 msgid "Dynamic lowers the frame rate when the connection is too slow for the one asked for."
-msgstr ""
+msgstr "接続が要求されたフレームレートに対して遅すぎるとき、ダイナミックはフレームレートを下げます。"
 
 msgid "EV"
-msgstr ""
+msgstr "EV"
 
 msgid "EV between photos"
-msgstr ""
+msgstr "写真ごとのEV差"
 
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "画面の各ラインが少しずつ遅れて描画されます。"
@@ -1674,7 +1795,7 @@ msgid "Each plugin's frame step"
 msgstr "各プラグインのフレーム処理"
 
 msgid "Easing"
-msgstr ""
+msgstr "イージング"
 
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Easy"
@@ -1689,6 +1810,13 @@ msgstr "編集"
 msgid "Edit picture"
 msgstr "画像を編集"
 
+msgid "Edit source"
+msgstr ""
+
+#, python-brace-format
+msgid "Edit {name}"
+msgstr ""
+
 #, python-brace-format
 msgid "Edit {shortcut}"
 msgstr "{shortcut}を編集"
@@ -1697,13 +1825,13 @@ msgid "Effect"
 msgstr "エフェクト"
 
 msgid "Effects off a busy graphics card"
-msgstr ""
+msgstr "混雑したグラフィックス カードから効果を外す"
 
 msgid "Effects on the processor"
-msgstr ""
+msgstr "プロセッサーで効果を処理"
 
 msgid "Effects that can run on either the graphics card or the processor moved to the processor because the card is busy. They move back when it has room."
-msgstr ""
+msgstr "グラフィックス カードでもプロセッサーでも動かせる効果は、カードが混雑しているためプロセッサーに移りました。余裕ができると戻ります。"
 
 msgid "Emergency"
 msgstr "緊急"
@@ -1711,11 +1839,23 @@ msgstr "緊急"
 msgid "Encoder frame rate"
 msgstr "エンコーダーのフレームレート"
 
+msgid "Encrypted RTSP (rtsps://) isn't supported. Use an address that starts with rtsp://."
+msgstr ""
+
+msgid "Enter a port number from 1024 to 65535."
+msgstr ""
+
 msgid "Enter an address starting with http:// or https:// first."
 msgstr "まずhttp://またはhttps://で始まるアドレスを入力してください。"
 
-msgid "Even"
+msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr ""
+
+msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
+
+msgid "Even"
+msgstr "一定"
 
 msgid "Even out quiet and loud speech."
 msgstr "小さな声と大きな声の音量を均一にします。"
@@ -1724,7 +1864,7 @@ msgid "Even out two different phones with the same shutter, similar brightness a
 msgstr "同じシャッター速度、同等の明るさ、そして右側の映像を左側に合わせるカラー カーブによって、2台の異なるスマートフォンの差異を整えます。"
 
 msgid "Every"
-msgstr ""
+msgstr "間隔"
 
 msgid "Every plugin is switched on."
 msgstr "すべてのプラグインがオンになっています。"
@@ -1734,6 +1874,9 @@ msgstr "すべての設定がデフォルトに戻り、Telescopeが再起動し
 
 msgid "Every setting will go back to default. Telescope will restart and the stream will stop. Your paired phones, presets and notes aren't reset."
 msgstr "すべての設定がデフォルトに戻ります。Telescopeが再起動し、ストリームは停止します。ペアリング済みのスマートフォン、プリセット、メモはリセットされません。"
+
+msgid "Everything you can pick to stream from."
+msgstr ""
 
 msgid "Everywhere"
 msgstr "すべての場所"
@@ -1848,7 +1991,7 @@ msgid "Fast movement can look doubled because the two pictures were taken a litt
 msgstr "2つの映像の撮影タイミングにわずかなズレがあるため、素早い動きが二重に見える場合があります。"
 
 msgid "Favour the darker or the lighter photos of an exposure bracket in the merged picture."
-msgstr ""
+msgstr "合成画像で、露出ブラケットの暗い写真と明るい写真のどちらを優先するかを設定します。"
 
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Fidget"
@@ -1879,13 +2022,16 @@ msgid "Finding the current adb…"
 msgstr "最新のadbを検索中…"
 
 msgid "Finding your face costs a fraction of finding your body. Auto framing uses your body again when it finds no face or sees several people."
-msgstr ""
+msgstr "顔を見つけるのは、体を見つけるより負荷が小さいです。顔が見つからない場合や複数の人が映っている場合は、自動フレーミングが再び体を使います。"
 
 msgid "Fine tune"
 msgstr "微調整"
 
 msgid "Finish"
 msgstr "仕上げ"
+
+msgid "Firewall"
+msgstr ""
 
 msgid "Fit its shape"
 msgstr "元の比率に合わせる"
@@ -1897,7 +2043,7 @@ msgid "Fixes for the common problems"
 msgstr "よくある問題の解決策"
 
 msgid "Flash"
-msgstr ""
+msgstr "フラッシュ"
 
 msgid "Flip"
 msgstr "反転"
@@ -1914,11 +2060,14 @@ msgstr "画像を上下に反転します。"
 msgid "Flip the wait screen so it shows the right way round in apps that mirror the camera"
 msgstr "カメラを左右反転するアプリで正しく表示されるよう、待機画面を反転します"
 
+msgid "Flip upside down"
+msgstr "上下反転"
+
 msgid "Flip vertical"
 msgstr "上下反転"
 
 msgid "Fluorescent"
-msgstr ""
+msgstr "蛍光灯"
 
 msgid "Focus"
 msgstr "フォーカス"
@@ -1945,25 +2094,22 @@ msgid "Focus position"
 msgstr "フォーカス位置"
 
 msgid "Focus range"
-msgstr ""
+msgstr "フォーカス範囲"
 
 msgid "Follow a step by step checklist until the first stream works."
 msgstr "最初のストリームが機能するまで、段階的なチェックリストに従って進めます。"
 
 msgid "Follow everyone"
-msgstr ""
+msgstr "全員を追跡"
 
 msgid "Follow my face"
 msgstr "顔を追従"
 
 msgid "Follow one person"
-msgstr ""
+msgstr "1人を追跡"
 
 msgid "Follow your body"
-msgstr ""
-
-msgid "Forget this device."
-msgstr "このデバイスを削除します。"
+msgstr "全身を追跡"
 
 msgid "Format"
 msgstr "形式"
@@ -1971,12 +2117,15 @@ msgstr "形式"
 msgid "Found a code"
 msgstr "コードを検出"
 
+msgid "Found on your network"
+msgstr ""
+
 #, python-brace-format
 msgid "Found {device}"
 msgstr "{device}が見つかりました"
 
 msgid "Frame everyone in view again."
-msgstr ""
+msgstr "映っている全員を再びフレームに収めます。"
 
 msgid "Frame rate"
 msgstr "フレームレート"
@@ -1991,13 +2140,13 @@ msgid "Frames"
 msgstr "フレーム"
 
 msgid "Frames from"
-msgstr ""
+msgstr "フレームの取得元"
 
 msgid "Frames from photos"
-msgstr ""
+msgstr "写真からのフレーム"
 
 msgid "Frames from the video"
-msgstr ""
+msgstr "映像からのフレーム"
 
 msgid "Frames in"
 msgstr "受信フレーム"
@@ -2010,19 +2159,19 @@ msgstr "スマートフォンの撮影と仮想カメラの両方の秒間フレ
 
 #, python-brace-format
 msgid "Frames ran late and the camera can't use more than {sent}, picked {picked}"
-msgstr ""
+msgstr "フレームが遅れ、カメラは{sent}以上を使えないため、{picked}に切り替えました"
 
 msgid "Frames to collect"
-msgstr ""
+msgstr "収集するフレーム数"
 
 msgid "Frames were running late"
-msgstr ""
+msgstr "フレームが遅れていました"
 
 msgid "Framing"
 msgstr "フレーミング"
 
 msgid "Framing by face"
-msgstr ""
+msgstr "顔でフレーミング"
 
 #, python-brace-format
 msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
@@ -2036,6 +2185,9 @@ msgstr "スマートフォンから"
 
 #, python-brace-format
 msgid "From the plugin “{name}”"
+msgstr "プラグイン「{name}」から"
+
+msgid "Front"
 msgstr ""
 
 #. part of a lens name: the front (selfie) camera
@@ -2079,6 +2231,9 @@ msgstr "ガンマ マスター"
 msgid "General"
 msgstr "一般"
 
+msgid "Get LensLink"
+msgstr ""
+
 msgid "Get VB-Cable"
 msgstr "VB-Cableを取得"
 
@@ -2110,7 +2265,7 @@ msgid "Give the box the stream's original shape again, without cropping or stret
 msgstr "切り抜きや伸縮をせず、枠をストリームの元の形状に戻します。"
 
 msgid "Glide"
-msgstr ""
+msgstr "グライド"
 
 msgid "Global shortcuts"
 msgstr "グローバル ショートカット"
@@ -2129,6 +2284,9 @@ msgstr "顔の露出測光に戻ります。"
 
 msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "カメラを1台に戻します。他のカメラを再度設定するには「カメラを追加」を使用してください。"
+
+msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
 
 msgid "Go to the next line."
 msgstr "次の行に進みます。"
@@ -2166,10 +2324,10 @@ msgid "Grain size"
 msgstr "粒子のサイズ"
 
 msgid "Graphics API"
-msgstr ""
+msgstr "グラフィックスAPI"
 
 msgid "Graphics card"
-msgstr ""
+msgstr "グラフィックス カード"
 
 msgid "Green"
 msgstr "グリーン"
@@ -2181,7 +2339,7 @@ msgid "Guides"
 msgstr "ガイド"
 
 msgid "H"
-msgstr ""
+msgstr "H"
 
 #, python-brace-format
 msgid "H.264 at {size} stopped the camera on this phone"
@@ -2204,7 +2362,7 @@ msgid "Hardware acceleration"
 msgstr "ハードウェア アクセラレーション"
 
 msgid "Hardware acceleration is set there."
-msgstr ""
+msgstr "ハードウェア アクセラレーションはそこで設定します。"
 
 msgid "Hardware acceleration, power saving, zoom range and the virtual camera's size."
 msgstr "ハードウェア アクセラレーション、省電力、ズーム範囲、仮想カメラのサイズを設定します。"
@@ -2214,16 +2372,16 @@ msgid "Head"
 msgstr "頭部"
 
 msgid "Headset"
-msgstr ""
+msgstr "ヘッドセット"
 
 msgid "Headset failed to start"
-msgstr ""
+msgstr "ヘッドセットを開始できませんでした"
 
 msgid "Heavy"
 msgstr "高品質"
 
 msgid "Heavy effects work less often while frames run late or the computer is saving power. They return to full quality once there is room."
-msgstr ""
+msgstr "フレームが遅れている間、またはコンピューターが省電力中は、重い効果の処理頻度が下がります。余裕ができると、元の品質に戻ります。"
 
 msgid "Height"
 msgstr "高さ"
@@ -2237,8 +2395,15 @@ msgstr "Hex"
 msgid "Hide"
 msgstr "非表示"
 
+msgid "Hide from the picker"
+msgstr ""
+
 msgid "Hide preview"
 msgstr "プレビューを隠す"
+
+#, python-brace-format
+msgid "Hide {name} from the picker"
+msgstr ""
 
 msgid "High Quality"
 msgstr "高品質"
@@ -2256,10 +2421,10 @@ msgid "Higher ISO makes the picture brighter but grainier."
 msgstr "ISOを高くすると画像は明るくなりますが、ざらつきが増えます。"
 
 msgid "Higher catches smaller movements and more false alarms."
-msgstr ""
+msgstr "高くすると小さな動きも検出しますが、誤検知も増えます。"
 
 msgid "Higher contrast"
-msgstr ""
+msgstr "コントラストを高くする"
 
 msgid "Higher gain makes the picture brighter but grainier."
 msgstr "ゲインを高くすると画像は明るくなりますが、ざらつきが増えます。"
@@ -2278,6 +2443,9 @@ msgstr "ハイライト"
 
 msgid "Histogram"
 msgstr "ヒストグラム"
+
+msgid "Hold"
+msgstr "保持"
 
 msgid "Hold Shift to go slower. Double-click to reset."
 msgstr "Shiftを押しながらで微調整。ダブルクリックでリセットします。"
@@ -2301,7 +2469,7 @@ msgid "How bright something has to be to get stripes."
 msgstr "縞模様を表示する明るさのしきい値です。"
 
 msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr ""
+msgstr "スマートフォンが表示する数値で、カメラの合焦距離を示します。∞ は遠く、数値が大きいほど近いことを示します。"
 
 msgid "How far away the camera focuses."
 msgstr "カメラのフォーカス距離です。"
@@ -2313,31 +2481,31 @@ msgid "How far the Zoom slider goes"
 msgstr "ズーム スライダーの最大範囲"
 
 msgid "How far the left edge of the stream is from the left edge of the picture, in pixels."
-msgstr ""
+msgstr "ストリームの左端の、映像左端からの距離（ピクセル）。"
 
 msgid "How far the top edge of the stream is from the top of the picture, in pixels."
-msgstr ""
+msgstr "ストリームの上端の、映像上端からの距離（ピクセル）。"
 
 msgid "How fast the text scrolls on the phone."
 msgstr "スマートフォンで文字がスクロールする速さです。"
 
 msgid "How long a transition takes."
-msgstr ""
+msgstr "切り替えにかかる時間です。"
 
 msgid "How long the light trails last."
 msgstr "光の軌跡が残る時間です。"
 
 msgid "How long to rest on something before its tooltip shows."
-msgstr ""
+msgstr "ツールチップが表示されるまでの待ち時間です。"
 
 msgid "How long to wait after a burst before it can go off again."
-msgstr ""
+msgstr "連続撮影の後、再び作動するまでの待ち時間です。"
 
 msgid "How long to wait after the last app stops using the camera"
 msgstr "最後のアプリがカメラの使用を停止した後の待機時間"
 
 msgid "How long to wait before the next frame goes into the trails."
-msgstr ""
+msgstr "次のフレームを光跡に加えるまでの待ち時間です。"
 
 msgid "How many"
 msgstr "枚数"
@@ -2349,13 +2517,16 @@ msgid "How many frames pass between one end of the picture and the other."
 msgstr "画像の端から端までに経過するフレーム数です。"
 
 msgid "How many frames to look at before stacking the sharpest ones."
-msgstr ""
+msgstr "最も鮮明なフレームを重ねる前に、確認するフレーム数です。"
 
 msgid "How many photos to take before the run ends."
-msgstr ""
+msgstr "実行を終えるまでに撮影する枚数です。"
 
 msgid "How many pictures a second the browser sends."
 msgstr "ブラウザーが1秒あたりに送信するフレーム数。"
+
+msgid "How many pictures a second the phone sends."
+msgstr ""
 
 msgid "How many stops each press moves"
 msgstr "1回押すごとに移動する段数"
@@ -2367,19 +2538,19 @@ msgid "How much each press changes it"
 msgstr "1回押すごとの変更量"
 
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
-msgstr ""
+msgstr "ストリーム下側のトリミング量（高さに対する%）。"
 
 msgid "How much of the stream is cut off at its left side, in percent of its width."
-msgstr ""
+msgstr "ストリーム左側のトリミング量（幅に対する%）。"
 
 msgid "How much of the stream is cut off at its right side, in percent of its width."
-msgstr ""
+msgstr "ストリーム右側のトリミング量（幅に対する%）。"
 
 msgid "How much of the stream is cut off at its top, in percent of its height."
-msgstr ""
+msgstr "ストリーム上側のトリミング量（高さに対する%）。"
 
 msgid "How much room there is between and inside controls"
-msgstr ""
+msgstr "コントロール同士の間隔と内側の余白の広さ"
 
 msgid "How much you can move before the framing follows you, from a fidget to walking around."
 msgstr "フレーミングが追従し始めるまでの動きの許容範囲（もぞもぞ動く程度から歩き回るまで）です。"
@@ -2394,10 +2565,10 @@ msgid "How round the corners are."
 msgstr "角の丸みです。"
 
 msgid "How round the corners of cards and controls are"
-msgstr ""
+msgstr "カードとコントロールの角の丸み"
 
 msgid "How sharp the picture is now and the best so far. Turn the focuser to the highest number."
-msgstr ""
+msgstr "現在の鮮明度と、これまでの最高値。フォーカスを最大値まで回してください。"
 
 msgid "How soft the edge around you is."
 msgstr "人物の輪郭のぼかし具合です。"
@@ -2406,7 +2577,7 @@ msgid "How strongly the LUT is applied."
 msgstr "LUTを適用する強さです。"
 
 msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
-msgstr ""
+msgstr "レイアウトの切り替え方法です。グライドはタイルを新しい位置へ動かし、それ以外は2つの映像を混ぜて切り替えます。"
 
 msgid "How the request is sent"
 msgstr "リクエストの送信方法"
@@ -2431,7 +2602,7 @@ msgstr "ISO"
 
 #, python-brace-format
 msgid "ISO {iso}"
-msgstr ""
+msgstr "ISO {iso}"
 
 msgid "Image"
 msgstr "画質"
@@ -2453,12 +2624,15 @@ msgstr "Telescope内: {status}"
 msgid "In sync"
 msgstr "同期済み"
 
-msgid "In the picture"
+msgid "In the phone app, tap Pair a computer"
 msgstr ""
+
+msgid "In the picture"
+msgstr "映像内"
 
 #, python-brace-format
 msgid "In the stack: {frames}, refused: {refused}, time: {time}"
-msgstr ""
+msgstr "スタック内: {frames}、除外: {refused}、時間: {time}"
 
 msgid "In use"
 msgstr "使用中"
@@ -2477,13 +2651,16 @@ msgid "Increase by"
 msgstr "増加量"
 
 msgid "Infinity"
-msgstr ""
+msgstr "無限遠"
 
 msgid "Info about your setup to include in a bug report"
 msgstr "バグ報告に含める環境情報"
 
 msgid "Install"
 msgstr "インストール"
+
+msgid "Install LensLink on the iPhone and start its camera."
+msgstr ""
 
 msgid "Install VB-Cable"
 msgstr "VB-Cableをインストール"
@@ -2543,13 +2720,13 @@ msgid "Installing…"
 msgstr "インストール中…"
 
 msgid "Instant"
-msgstr ""
+msgstr "即時"
 
 msgid "Invisibility cloak"
 msgstr "透明マント"
 
 msgid "Iris"
-msgstr ""
+msgstr "アイリス"
 
 #, python-brace-format
 msgid "Is this {name} again?"
@@ -2558,19 +2735,25 @@ msgstr "これは再び「{name}」ですか？"
 #, python-brace-format
 msgid "It needs a plugin called {plugins}, which this version of Telescope doesn't have."
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
-msgstr[0] ""
+msgstr[0] "{plugins}プラグインが必要ですが、このバージョンのTelescopeにはありません。"
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
 msgid_plural "It needs {plugins}, which are switched off."
-msgstr[0] ""
+msgstr[0] "{plugins}が必要ですが、オフになっています。"
 
 msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
 msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
-msgstr[0] ""
+msgstr[0] "エラーが発生したため、Telescopeを再起動するまでオフになっています。ほかの部分は動き続けます。"
+
+msgid "It stays in your sources and shows in the picker again."
+msgstr ""
+
+msgid "It stays in your sources but leaves the picker."
+msgstr ""
 
 msgid "It uses the person cut-out of Background or Chroma key. For the stream you are looking at it switches Background to Blur while nothing else uses it. Another stream only has a see-through background while Background or Chroma key is on for it."
-msgstr ""
+msgstr "背景またはクロマキーの人物切り抜きを使います。表示中のストリームでは、ほかに使う機能がなければ背景がぼかしに切り替わります。別のストリームは、背景またはクロマキーがオンのときだけ透明な背景になります。"
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "プラグインの設定は、再度オンにしたときのために保存されます。"
@@ -2599,6 +2782,9 @@ msgstr "明るさが変わっても黒レベルが変化しないように保ち
 msgid "Keep the phone's flash on as a light."
 msgstr "スマートフォンのフラッシュをライトとして点灯し続けます。"
 
+msgid "Keep the picture as it is when the phone is turned."
+msgstr "スマートフォンを回しても、映像はそのままにします。"
+
 msgid "Keep the shortcut working when another app is in front"
 msgstr "他のアプリが最前面にあるときもショートカットを機能させます"
 
@@ -2621,7 +2807,7 @@ msgid "Keyboard shortcuts"
 msgstr "キーボード ショートカット"
 
 msgid "L"
-msgstr ""
+msgstr "L"
 
 msgid "LUT"
 msgstr "LUT"
@@ -2660,22 +2846,22 @@ msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr "肌や壁を滑らかに保つため、この値より細かいディテールにはシャープ化を適用しません。"
 
 msgid "Leave the layout"
-msgstr ""
+msgstr "レイアウトを維持"
 
 msgid "Left"
-msgstr ""
+msgstr "左"
 
 msgid "Left rail"
 msgstr "左レール"
 
 msgid "Left tilt"
-msgstr ""
+msgstr "左に傾ける"
 
 msgid "Legacy"
 msgstr "レガシー"
 
 msgid "Length"
-msgstr ""
+msgstr "長さ"
 
 msgid "Lens"
 msgstr "レンズ"
@@ -2689,14 +2875,20 @@ msgstr "レンズ枠"
 msgid "Lens switch"
 msgstr "レンズ切り替え"
 
+msgid "LensLink Camera"
+msgstr "LensLinkカメラ"
+
+msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "範囲を狭くするとステップが細かくなります。範囲を広くすると音量が小さいスマートフォンで役立ちます。"
 
 msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr ""
+msgstr "接続が遅いとき、ダイナミックでビットレートとフレームレートを下げることを許可します。これは「ビットレート」が「ダイナミック」に設定されている間のみ有効です。"
 
 msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
-msgstr ""
+msgstr "フレームが遅れていて、仮想カメラが選んだサイズを使い切れないとき、Telescopeはスマートフォンに小さめの映像を要求することを許可します。"
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "AIアプリによるTelescopeの設定の読み取りと変更を許可します。"
@@ -2705,7 +2897,7 @@ msgid "Let an AI app such as Claude Desktop read and change Telescope's settings
 msgstr "ネットワーク ポートを開かないコマンド経由で、Claude DesktopなどのAIアプリがTelescopeの設定を読み取ったり変更したりできるようにします。"
 
 msgid "Let effects that can run on either the graphics card or the processor use the processor while the card is busy, for example during a game."
-msgstr ""
+msgstr "グラフィックス カードでもプロセッサーでも動かせる効果が、カードの混雑時にプロセッサーを使うことを許可します。たとえばゲーム中などです。"
 
 msgid "Let the camera decide."
 msgstr "カメラの設定に従います。"
@@ -2729,6 +2921,12 @@ msgid "Let the webcam pick or set it yourself."
 msgstr "ウェブカメラに任せるか、手動で設定します。"
 
 msgid "Let this stream be moved and changed again."
+msgstr "このストリームを再び移動・変更できるようにします。"
+
+msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
+msgstr ""
+
+msgid "Lets Telescope use the USB cable without adb"
 msgstr ""
 
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
@@ -2774,16 +2972,16 @@ msgid "Light painting"
 msgstr "ライトペインティング"
 
 msgid "Lighter"
-msgstr ""
+msgstr "明るめ"
 
 msgid "Lighter effects"
-msgstr ""
+msgstr "軽い効果"
 
 msgid "Lighter effects when saving power"
-msgstr ""
+msgstr "省電力中は効果を軽くする"
 
 msgid "Like the camera"
-msgstr ""
+msgstr "カメラと同じ"
 
 msgid "Limited"
 msgstr "制限付き"
@@ -2819,16 +3017,21 @@ msgid "Listed the {plugin} settings"
 msgstr "{plugin}の設定を一覧表示"
 
 msgid "Lists the changes Telescope makes for a smoother stream, with a button to undo each one."
-msgstr ""
+msgstr "Telescopeが行う変更を、スムーズなストリームのために一覧表示します。各変更は、ボタンで元に戻せます。"
 
 msgid "Live"
 msgstr "ライブ"
+
+#. Stargazer's mode that keeps adding every frame into the picture, not "on air"
+msgctxt "Stargazer mode"
+msgid "Live"
+msgstr ""
 
 msgid "Live numbers about the running stream."
 msgstr "実行中のストリームのリアルタイム数値です。"
 
 msgid "Live stack"
-msgstr ""
+msgstr "ライブ スタック"
 
 msgid "Load"
 msgstr "ロード"
@@ -2864,13 +3067,13 @@ msgid "Loading..."
 msgstr "ロード中..."
 
 msgid "Lock"
-msgstr ""
+msgstr "ロック"
 
 msgid "Locked"
-msgstr ""
+msgstr "ロック中"
 
 msgid "Locked. Unlock it in the Streams list to change it."
-msgstr ""
+msgstr "ロック中です。変更するには、ストリーム一覧でロックを解除してください。"
 
 msgid "Log"
 msgstr "ログ"
@@ -2916,28 +3119,28 @@ msgid "Low light"
 msgstr "低照度"
 
 msgid "Lower bitrate"
-msgstr ""
+msgstr "低いビットレート"
 
 msgid "Lower by"
 msgstr "下げる量"
 
 msgid "Lower frame rate"
-msgstr ""
+msgstr "低いフレームレート"
 
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "数値が小さいほど絞りが開き、より多くの光を取り込みます。"
 
 msgid "Lucky"
-msgstr ""
+msgstr "ラッキー"
 
 msgid "Lucky imaging"
-msgstr ""
+msgstr "ラッキーイメージング"
 
 msgid "Lucky imaging looks at hundreds of frames, which photos are too slow to give. Pick Live or Trails to use photos."
-msgstr ""
+msgstr "ラッキーイメージングは、写真では追いつかない数百フレームを確認します。写真を使う場合は「ライブ」か「光跡」を選んでください。"
 
 msgid "Lucky imaging needs the video"
-msgstr ""
+msgstr "ラッキーイメージングには映像が必要です"
 
 msgid "MCP"
 msgstr "MCP"
@@ -2957,7 +3160,7 @@ msgid "Make a new code. The old code stops working."
 msgstr "新しいコードを作成します。古いコードは使えなくなります。"
 
 msgid "Make a new link. The old link stops working and headsets on it are disconnected."
-msgstr ""
+msgstr "新しいリンクを作成します。古いリンクは使えなくなり、そのリンクのヘッドセットは切断されます。"
 
 msgid "Make a new link. The old link stops working."
 msgstr "新しいリンクを作成します。古いリンクは使えなくなります。"
@@ -2978,7 +3181,7 @@ msgid "Make edges look crisper."
 msgstr "輪郭をくっきり見せます。"
 
 msgid "Make every text in the app smaller or larger"
-msgstr ""
+msgstr "アプリ内のすべての文字を小さくまたは大きくします"
 
 msgid "Make one 3D picture from two phones."
 msgstr "2台のスマートフォンから1つの3D映像を作成します。"
@@ -3008,7 +3211,7 @@ msgid "Make the writing stand out"
 msgstr "文字をくっきり強調"
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr ""
+msgstr "ダイナミックの代わりに、Telescopeを閉じるまでスマートフォンが一定のビットレートで送るようにします。"
 
 msgid "Manual"
 msgstr "手動"
@@ -3081,22 +3284,22 @@ msgstr "メモリ"
 #, python-brace-format
 msgid "Memory limits this run to the sharpest {n} frame"
 msgid_plural "Memory limits this run to the sharpest {n} frames"
-msgstr[0] ""
+msgstr[0] "メモリの制限により、この実行では最も鮮明な{n}フレームだけを使います"
 
 msgid "Merge bracket"
-msgstr ""
+msgstr "ブラケットを統合"
 
 msgid "Merged"
-msgstr ""
+msgstr "統合"
 
 msgid "Merged brightness"
-msgstr ""
+msgstr "統合後の明るさ"
 
 msgid "Merging the bracket…"
-msgstr ""
+msgstr "ブラケットを統合しています…"
 
 msgid "Merging works on focus and exposure brackets saved as JPEG."
-msgstr ""
+msgstr "統合できるのは、JPEGで保存された露出ブラケットとフォーカスブラケットだけです。"
 
 msgid "Meter the phone's exposure on your face."
 msgstr "スマートフォンの露出を顔に合わせて測光します。"
@@ -3108,7 +3311,7 @@ msgid "Microphone"
 msgstr "マイク"
 
 msgid "Middle"
-msgstr ""
+msgstr "中間"
 
 msgid "Middle grey"
 msgstr "中間グレー"
@@ -3121,6 +3324,12 @@ msgstr "カメラを反転するアプリ向けに左右反転します"
 
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "お使いの言語が見つからない場合や、不自然な表現にお気づきですか？"
+
+msgid "Moblin Mobcam"
+msgstr ""
+
+msgid "Moblin Mobcam is removed from the source picker."
+msgstr ""
 
 msgid "Mode"
 msgstr "モード"
@@ -3148,7 +3357,7 @@ msgid "More"
 msgstr "その他"
 
 msgid "Motion"
-msgstr ""
+msgstr "動き"
 
 msgid "Mounted as a drive"
 msgstr "ドライブとしてマウント中"
@@ -3207,9 +3416,6 @@ msgstr "名前"
 msgid "Name tag"
 msgstr "ネームタグ"
 
-msgid "Name your phones show (applies to phones you pair from now on)"
-msgstr "スマートフォン側に表示される名前（今後ペアリングするスマートフォンに適用されます）"
-
 msgid "Name:"
 msgstr "名前:"
 
@@ -3225,7 +3431,7 @@ msgstr "ヘルプが必要ですか？"
 #, python-brace-format
 msgid "Needs a plugin called {plugins}, which this version of Telescope doesn't have."
 msgid_plural "Needs plugins called {plugins}, which this version of Telescope doesn't have."
-msgstr[0] ""
+msgstr[0] "{plugins}プラグインが必要ですが、このバージョンのTelescopeにはありません。"
 
 msgid "Needs attention"
 msgstr "要確認"
@@ -3233,12 +3439,18 @@ msgstr "要確認"
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
 msgid_plural "Needs {plugins}, which are switched off. Switch them on too."
-msgstr[0] ""
+msgstr[0] "{plugins}が必要ですが、オフになっています。こちらもオンにしてください。"
 
 msgid "Nerd"
 msgstr "詳細"
 
 msgid "Network presence unavailable"
+msgstr "ネットワークの検出を利用できません"
+
+msgid "Network stream"
+msgstr ""
+
+msgid "Network streams are removed from Add a source and the source picker."
 msgstr ""
 
 msgid "Never fix lens distortion."
@@ -3267,7 +3479,7 @@ msgid "Night"
 msgstr "夜景"
 
 msgid "Night mode sets its own exposure"
-msgstr ""
+msgstr "夜景モードが独自に露出を設定します"
 
 msgid "Nightly"
 msgstr "Nightly"
@@ -3305,12 +3517,6 @@ msgstr "色がありません"
 msgid "No control matches that search."
 msgstr "該当するコントロールが見つかりません。"
 
-msgid "No device yet"
-msgstr "デバイスがありません"
-
-msgid "No devices yet"
-msgstr "デバイスがありません"
-
 msgid "No face found. Auto used the background and brightness."
 msgstr "顔が見つかりませんでした。「自動」は背景と明るさを基準に使用しました。"
 
@@ -3319,6 +3525,15 @@ msgstr "Telescopeで使用可能なグラフィックカードがありません
 
 msgid "No key set in the desktop's shortcut settings"
 msgstr "デスクトップ環境のショートカット設定でキーが設定されていません"
+
+msgid "No manual exposure on this lens. Hold freezes the current exposure."
+msgstr "このレンズは手動露出に対応していません。保持を押すと、現在の露出が固定されます。"
+
+msgid "No manual focus on this lens. Hold freezes the current focus."
+msgstr "このレンズは手動フォーカスに対応していません。保持を押すと、現在のフォーカスが固定されます。"
+
+msgid "No manual white balance on this lens. Hold freezes the current white balance."
+msgstr "このレンズは手動ホワイト バランスに対応していません。保持を押すと、現在のホワイト バランスが固定されます。"
 
 msgid "No mic"
 msgstr "マイクなし"
@@ -3331,11 +3546,14 @@ msgstr "マイクなし"
 msgid "No microphone: {problem}"
 msgstr "マイクがありません: {problem}"
 
+msgid "No phone"
+msgstr ""
+
 msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
 msgstr "USB接続のスマートフォンが見つかりません。接続し、スマートフォンに表示されたらUSBデバッグを許可してください。"
 
 msgid "No photo was taken while part of the picture is hidden."
-msgstr ""
+msgstr "映像の一部が隠れている間は、写真を撮影しませんでした。"
 
 msgid "No picture"
 msgstr "画像なし"
@@ -3353,6 +3571,12 @@ msgstr "「{text}」に一致するプラグインはありません。"
 msgid "No shortcuts yet"
 msgstr "ショートカットはまだありません"
 
+msgid "No source yet"
+msgstr ""
+
+msgid "No sources yet"
+msgstr ""
+
 msgid "No steady picture to analyse. Try again while nothing moves."
 msgstr "解析できる静止した映像がありません。動くものがない状態でもう一度お試しください。"
 
@@ -3360,7 +3584,7 @@ msgid "No stream"
 msgstr "ストリームなし"
 
 msgid "No wait"
-msgstr ""
+msgstr "待ち時間なし"
 
 msgid "Noise reduction"
 msgstr "ノイズ低減"
@@ -3374,8 +3598,11 @@ msgstr "なし"
 msgid "Normal"
 msgstr "標準"
 
-msgid "Not armed"
+msgid "Not allowed yet"
 msgstr ""
+
+msgid "Not armed"
+msgstr "監視オフ"
 
 msgid "Not available in a dev profile."
 msgstr "開発プロファイルでは利用できません。"
@@ -3399,7 +3626,7 @@ msgid "Not going out"
 msgstr "出力なし"
 
 msgid "Not in the picture"
-msgstr ""
+msgstr "映像外"
 
 msgid "Not in this version of Telescope"
 msgstr "このバージョンのTelescopeでは利用できません"
@@ -3422,6 +3649,9 @@ msgstr "未ロード - 「ロード」をクリックしてください"
 msgid "Not needed"
 msgstr "不要"
 
+msgid "Not on macOS yet"
+msgstr ""
+
 msgid "Not on the phone yet"
 msgstr "スマートフォンに未送信"
 
@@ -3440,6 +3670,9 @@ msgstr "未保存"
 msgid "Not sending anything"
 msgstr "データ未送信"
 
+msgid "Not set up"
+msgstr ""
+
 msgid "Not streaming"
 msgstr "ストリーミング停止中"
 
@@ -3454,18 +3687,24 @@ msgstr "未同期"
 msgid "Not using USB: {reason}."
 msgstr "USBを使用していません: {reason}。"
 
+msgid "Not working"
+msgstr ""
+
 msgid "Notes"
 msgstr "ノート"
 
 msgid "Nothing"
 msgstr "なし"
 
+msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
+msgstr ""
+
 #, python-brace-format
 msgid "Nothing has reached this computer yet. Check that the device is on the same network as the address in the code and that the firewall allows port {port}."
 msgstr "このコンピューターにはまだ何も届いていません。デバイスがコード内のアドレスと同じネットワーク上にあること、およびファイアウォールでポート{port}が許可されていることを確認してください。"
 
 msgid "Nothing has set it off yet"
-msgstr ""
+msgstr "まだ作動していません"
 
 msgid "Nothing in it"
 msgstr "中身なし"
@@ -3503,10 +3742,10 @@ msgstr "現在"
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
-msgstr ""
+msgstr "現在{now}、最高{best}"
 
 msgid "Number of photos each time it goes off."
-msgstr ""
+msgstr "作動するたびに撮影する枚数です。"
 
 msgid "Number of photos from the nearest focus to the farthest, for focus stacking."
 msgstr "フォーカス合成用に、最も近いフォーカスから最も遠いフォーカスまで撮影する写真の枚数です。"
@@ -3515,7 +3754,7 @@ msgid "Number of photos in the burst."
 msgstr "連写する写真の枚数です。"
 
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
-msgstr ""
+msgstr "露出ブラケットの枚数です。映像の露出を中心に、均等に広げて撮影します。"
 
 msgid "OK"
 msgstr "OK"
@@ -3539,14 +3778,17 @@ msgstr "プラグインをオンにした後にファイルが変更されたた
 
 #, python-brace-format
 msgid "Off since the {size} GB photo limit is reached"
-msgstr ""
+msgstr "写真の上限{size} GBに達したため、オフになっています"
 
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
-msgstr ""
+msgstr "ドライブの空き容量が{size} GB未満のため、オフになっています"
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "グラフィックカードのエラーのため、Telescopeを再起動するまでオフになります"
+
+msgid "Offline"
+msgstr ""
 
 msgid "Offset"
 msgstr "オフセット"
@@ -3589,10 +3831,6 @@ msgstr "画面表示"
 msgid "On the phone"
 msgstr "スマートフォンに表示中"
 
-#. "Scan pairing code" is a button in the phone app: use the phone app's translation of it
-msgid "On the phone, tap Scan pairing code and point it at this code."
-msgstr "スマートフォンで「ペアリング コードをスキャン」をタップし、このコードに向けてください。"
-
 msgid "On this computer"
 msgstr "このコンピューター"
 
@@ -3600,10 +3838,10 @@ msgid "One picture"
 msgstr "1画面に統合"
 
 msgid "One picture layout"
-msgstr ""
+msgstr "1つの映像レイアウト"
 
 msgid "One-push automatic"
-msgstr ""
+msgstr "ワンプッシュ オート"
 
 #, python-brace-format
 msgid "One-time download required (about {mb} MB)."
@@ -3618,6 +3856,9 @@ msgstr "カメラをオフにしてマイクのみのストリーミングを継
 
 msgid "Only needed when the status isn't Ready."
 msgstr "ステータスが「準備完了」でない場合にのみ必要です。"
+
+msgid "Only used in Auto exposure."
+msgstr "露出の「自動」のときのみ使われます。"
 
 msgid "Only used with Auto scrolling."
 msgstr "自動スクロール時のみ使用されます。"
@@ -3634,6 +3875,12 @@ msgstr "ストリーミング中のカメラが1台の場合のみ利用でき�
 msgid "Open"
 msgstr "開く"
 
+msgid "Open LensLink on the iPhone and start the camera."
+msgstr ""
+
+msgid "Open LensLink on the iPhone."
+msgstr ""
+
 msgid "Open Telescope on it."
 msgstr "そちらでTelescopeを開いてください。"
 
@@ -3642,6 +3889,9 @@ msgstr "まずスマートフォンでTelescopeを開いてください。"
 
 msgid "Open Telescope on the phone once, then try again"
 msgstr "スマートフォンでTelescopeを一度開いてから、再試行してください"
+
+msgid "Open Telescope on the phone to add it"
+msgstr ""
 
 msgid "Open Telescope on the phone to see the script."
 msgstr "原稿を表示するにはスマートフォンでTelescopeを開いてください。"
@@ -3660,7 +3910,7 @@ msgid "Open Telescope when you sign in."
 msgstr "サインイン時にTelescopeを開きます。"
 
 msgid "Open Video settings"
-msgstr ""
+msgstr "映像の設定を開く"
 
 msgid "Open download page"
 msgstr "ダウンロード ページを開く"
@@ -3693,7 +3943,7 @@ msgid "Open the editor for the layout."
 msgstr "レイアウトのエディターを開きます。"
 
 msgid "Open the folder the stacks are saved in."
-msgstr ""
+msgstr "スタックを保存するフォルダーを開きます。"
 
 msgid "Open the folder with the last photos taken."
 msgstr "最後に撮影した写真があるフォルダーを開きます。"
@@ -3705,10 +3955,10 @@ msgid "Open the link in a browser on any device on the same network and tap the 
 msgstr "同じネットワーク上の任意のデバイスのブラウザーでリンクを開き、ページをタップして全画面表示にします。Telescopeの再起動後もリンクは変わりません。"
 
 msgid "Open the link in the headset's browser on the same Wi-Fi and accept the certificate warning once, then press Enter VR."
-msgstr ""
+msgstr "ヘッドセットのブラウザーで、同じWi-Fi上のリンクを開き、証明書の警告を一度許可してから、Enter VRを押してください。"
 
 msgid "Open the list to see what Telescope has adjusted for a smoother stream and to undo any of it."
-msgstr ""
+msgstr "リストを開くと、スムーズなストリームのためにTelescopeが調整した内容を確認でき、元に戻すこともできます。"
 
 msgid "Open the preview in a separate window."
 msgstr "プレビューを別ウィンドウで開きます。"
@@ -3744,14 +3994,12 @@ msgstr "ページ"
 msgid "Page failed to start"
 msgstr "ページの起動に失敗しました"
 
-msgid "Pair a new phone or add another device to stream from."
-msgstr "新しいスマートフォンをペアリングするか、ストリーミング元の別のデバイスを追加します。"
-
 msgid "Pair over Wi-Fi"
 msgstr "Wi-Fiでペアリング"
 
-msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
-msgstr "スマートフォンのペアリング、デバイスの選択、Wi-FiまたはUSBでの接続をします。"
+#, python-brace-format
+msgid "Pair with {phone}"
+msgstr ""
 
 #, python-brace-format
 msgid "Pair {phone}"
@@ -3772,6 +4020,10 @@ msgstr "ペアリングが必要"
 
 msgid "Pairing tokens, addresses and file paths are left out."
 msgstr "ペアリング トークン、アドレス、ファイル パスは除外されます。"
+
+#, python-brace-format
+msgid "Pairing with {phone} didn't work."
+msgstr ""
 
 #, python-brace-format
 msgid "Pairing {phone}. Keep the app open."
@@ -3800,7 +4052,7 @@ msgid "Pause"
 msgstr "一時停止"
 
 msgid "Pause between triggers"
-msgstr ""
+msgstr "トリガー間の待ち時間"
 
 msgid "Paused for a few minutes because the graphics card was too slow"
 msgstr "グラフィックカードの処理が遅すぎるため、数分間一時停止しました"
@@ -3809,10 +4061,10 @@ msgid "Paused for privacy"
 msgstr "プライバシー保護のため一時停止中"
 
 msgid "Paused while part of the picture is hidden"
-msgstr ""
+msgstr "映像の一部が隠れている間は一時停止中"
 
 msgid "Paused while the picture is hidden"
-msgstr ""
+msgstr "映像が隠れている間は一時停止中"
 
 msgid "Peaking colour"
 msgstr "ピーキング色"
@@ -3824,13 +4076,13 @@ msgid "People"
 msgstr "人物"
 
 msgid "People can't be picked while the preview shows a combined picture or another camera. Switch 3D or One picture off, or show a single camera."
-msgstr ""
+msgstr "プレビューに合成映像や別のカメラが表示されている間は、人物を選べません。3Dまたは1つの映像をオフにするか、1台のカメラだけを表示してください。"
 
 msgid "People tracking"
-msgstr ""
+msgstr "人物の追跡"
 
 msgid "Person mask"
-msgstr ""
+msgstr "人物マスク"
 
 msgid "Phone"
 msgstr "スマートフォン"
@@ -3842,7 +4094,7 @@ msgid "Phone app"
 msgstr "スマートフォン版アプリ"
 
 msgid "Phone app is out of date"
-msgstr ""
+msgstr "スマートフォン版アプリが古くなっています"
 
 msgid "Phone app needs an update"
 msgstr "スマートフォン版アプリのアップデートが必要です"
@@ -3874,9 +4126,12 @@ msgstr "スマートフォンのみ"
 msgid "Phone stream required."
 msgstr "スマートフォンのストリームが必要です。"
 
+msgid "Phone with Telescope"
+msgstr ""
+
 #, python-brace-format
-msgid "Phone · {ip}"
-msgstr "スマートフォン · {ip}"
+msgid "Phone with Telescope · {ip}"
+msgstr ""
 
 msgid "Phone's Wi-Fi"
 msgstr "スマートフォンのWi-Fi"
@@ -3885,8 +4140,11 @@ msgstr "スマートフォンのWi-Fi"
 msgid "Phone's camera is opening... ({seconds}s)"
 msgstr "スマートフォンのカメラを開いています... ({seconds}秒)"
 
-msgid "Phones will be checked over HTTPS instead."
+msgid "Phones and cameras on this network that you can add in one press."
 msgstr ""
+
+msgid "Phones will be checked over HTTPS instead."
+msgstr "代わりにHTTPSで確認します。"
 
 msgid "Photo mode"
 msgstr "写真モード"
@@ -3905,19 +4163,28 @@ msgid "Photos"
 msgstr "写真"
 
 msgid "Photos per trigger"
-msgstr ""
+msgstr "トリガーごとの撮影枚数"
 
 msgid "Photos to take"
-msgstr ""
+msgstr "撮影枚数"
 
 msgid "Phototrap"
-msgstr ""
+msgstr "カメラトラップ"
 
 msgid "Phototrap is armed on another phone. Switch to that one to draw zones."
-msgstr ""
+msgstr "別のスマートフォンでカメラトラップが監視中です。ゾーンを描くには、そのスマートフォンに切り替えてください。"
 
 msgid "Pick"
 msgstr "選択"
+
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
+msgstr ""
+
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser. Quit an app that was already open fully (closing the window isn't enough if it's still in the tray) and open it again."
+msgstr ""
+
+msgid "Pick Telescope in your app"
+msgstr ""
 
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "グレードの上に適用する.cube LUTファイルを選択します。"
@@ -3928,14 +4195,17 @@ msgstr "コントロールと対応するキーを選択します"
 msgid "Pick a control."
 msgstr "コントロールを選択してください。"
 
-msgid "Pick a device"
-msgstr "デバイスを選択"
+msgid "Pick a phone that's plugged in or connected with adb over Wi-Fi."
+msgstr ""
 
 msgid "Pick a phone to pair over USB."
 msgstr "USBでペアリングするスマートフォンを選択してください。"
 
 msgid "Pick a plugin's .zip file. You can also drop the file onto this window."
 msgstr "プラグインの.zipファイルを選択します。このウィンドウにファイルをドロップすることもできます。"
+
+msgid "Pick a source"
+msgstr ""
 
 msgid "Pick adb.exe or the platform-tools zip"
 msgstr "adb.exeまたはplatform-toolsのzipを選択"
@@ -3947,16 +4217,19 @@ msgid "Pick from the preview"
 msgstr "プレビューから選択"
 
 msgid "Pick someone"
-msgstr ""
+msgstr "人を選択"
 
 msgid "Pick someone else"
-msgstr ""
+msgstr "別の人を選択"
 
 msgid "Pick the colour that goes behind you."
 msgstr "背景に表示する色を選択します。"
 
 msgid "Pick the picture that goes behind you."
 msgstr "背景に表示する画像を選択します。"
+
+msgid "Pick which of the phone's cameras to stream."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "複数のスマートフォンが接続されている場合に、アプリをインストールするスマートフォンを選択します"
@@ -3971,7 +4244,7 @@ msgid "Picture"
 msgstr "画像"
 
 msgid "Picture frozen"
-msgstr ""
+msgstr "映像が停止中"
 
 msgid "Picture layout"
 msgstr "画面レイアウト"
@@ -3986,7 +4259,7 @@ msgid "Pill"
 msgstr "カプセル"
 
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
-msgstr ""
+msgstr "ロックを解除するまで、このストリームを移動・変更できないように固定します。"
 
 msgid "Pin to the bottom bar"
 msgstr "下部バーにピン留め"
@@ -3998,23 +4271,41 @@ msgid "Pivot"
 msgstr "ピボット"
 
 msgid "Pixelate"
-msgstr ""
+msgstr "ピクセル化"
 
 msgid "Place"
-msgstr ""
+msgstr "配置"
 
 msgid "Play"
 msgstr "再生"
 
+msgid "Plug in a phone with USB debugging on, or connect one with adb over Wi-Fi"
+msgstr ""
+
+msgid "Plug in the iPhone with a USB cable. Unlock it and tap Trust."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devices app is installed."
+msgstr ""
+
+msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
+msgstr ""
+
+msgid "Plug it in again to add it"
+msgstr ""
+
 msgid "Plug it in, or pick another camera."
 msgstr "接続するか、別のカメラを選択してください。"
 
-msgid "Plugging it in will help."
+msgid "Plugged in"
 msgstr ""
+
+msgid "Plugging it in will help."
+msgstr "電源を接続すると改善します。"
 
 #, python-brace-format
 msgid "Plugin “{name}”: {title}"
-msgstr ""
+msgstr "プラグイン「{name}」: {title}"
 
 msgid "Plugins"
 msgstr "プラグイン"
@@ -4038,6 +4329,9 @@ msgstr "別ウィンドウで表示"
 msgid "Pop out the preview"
 msgstr "プレビューを別ウィンドウで表示"
 
+msgid "Port to listen on"
+msgstr ""
+
 msgid "Position"
 msgstr "位置"
 
@@ -4048,7 +4342,7 @@ msgid "Power-saving effects"
 msgstr "省電力エフェクト"
 
 msgid "Power-saving effects is on"
-msgstr ""
+msgstr "省電力効果がオンです"
 
 msgid "Preset"
 msgstr "プリセット"
@@ -4123,11 +4417,14 @@ msgstr "代名詞"
 msgid "Pronouns and second line"
 msgstr "代名詞と2行目"
 
+msgid "Protocol"
+msgstr ""
+
 msgid "Pull the cutout's border in towards you."
 msgstr "切り抜きの境界線を内側に寄せます。"
 
 msgid "Push"
-msgstr ""
+msgstr "プッシュ"
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "背景幕があった場所に色や画像を表示します。"
@@ -4136,7 +4433,7 @@ msgid "Put the streams you run side by side or inside each other on one virtual 
 msgstr "実行中の複数のストリームを、1つの仮想カメラ上に並べて、または重ねて配置します。"
 
 msgid "Put this stream in the picture."
-msgstr ""
+msgstr "このストリームを映像内に表示します。"
 
 msgid "QR code copied"
 msgstr "QRコードをコピーしました"
@@ -4163,9 +4460,6 @@ msgstr "はやい"
 msgid "Quit"
 msgstr "終了"
 
-msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
-msgstr "DiscordやZoomなどのアプリが既に開いている場合は完全に終了し（トレイに残っている場合はウィンドウを閉じるだけでは不十分です）、再度開いてカメラを認識させてください。"
-
 msgid "R"
 msgstr "R"
 
@@ -4186,6 +4480,19 @@ msgstr "RGBパレード"
 
 msgid "RNNoise is missing from this copy of Telescope. Reinstall Telescope to get it back."
 msgstr "このTelescopeにはRNNoiseがありません。元に戻すにはTelescopeを再インストールしてください。"
+
+msgid "RTMP stream"
+msgstr ""
+
+#, python-brace-format
+msgid "RTMP · port {port}"
+msgstr ""
+
+msgid "RTSP address"
+msgstr ""
+
+msgid "RTSP camera"
+msgstr ""
 
 msgid "Radius"
 msgstr "半径"
@@ -4256,7 +4563,7 @@ msgid "Reconnecting"
 msgstr "再接続中"
 
 msgid "Recording the trails"
-msgstr ""
+msgstr "光跡を記録中"
 
 msgid "Red"
 msgstr "赤"
@@ -4274,7 +4581,7 @@ msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "レンズの光学式手ぶれ補正で揺れを軽減します。"
 
 msgid "Reduced"
-msgstr ""
+msgstr "軽減"
 
 #, python-brace-format
 msgid "Refused (read only): {what}"
@@ -4310,6 +4617,10 @@ msgid "Remove"
 msgstr "削除"
 
 #, python-brace-format
+msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
+msgstr ""
+
+#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr "「{name}」を削除しますか？これにより、このコンピューター上のカメラ設定が削除され、通信可能な場合はスマートフォン側でもペアリングが解除されます。"
 
@@ -4319,6 +4630,9 @@ msgstr "「{name}」を削除しますか？これにより、このコンピュ
 
 msgid "Remove LUT"
 msgstr "LUTを削除"
+
+msgid "Remove all"
+msgstr ""
 
 msgid "Remove all clones, or all light trails in Light painting."
 msgstr "すべての分身、または「ライト ペインティング」のすべての光の軌跡を消去します。"
@@ -4330,16 +4644,22 @@ msgid "Remove download"
 msgstr "ダウンロードを削除"
 
 msgid "Remove every zone. With none, the whole picture is watched."
+msgstr "すべてのゾーンを削除します。ゾーンがない場合は、映像全体を監視します。"
+
+msgid "Remove source"
 msgstr ""
 
-msgid "Remove phone"
-msgstr "スマートフォンを削除"
+msgid "Remove the USB rule and set it up again, because the one on this computer doesn't give access."
+msgstr ""
 
 msgid "Remove the download?"
 msgstr "ダウンロードを削除しますか？"
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "輪郭や肌から背景色の映り込みを除去します。"
+
+msgid "Remove the virtual cameras and the USB link together"
+msgstr ""
 
 msgid "Remove typing, fan noise and room hiss."
 msgstr "タイピング音、ファン音、室内のノイズを除去します。"
@@ -4367,6 +4687,10 @@ msgstr "削除完了"
 msgid "Removed {paths}"
 msgstr "{paths}を削除しました"
 
+#, python-brace-format
+msgid "Removed {path}"
+msgstr ""
+
 msgid "Removing…"
 msgstr "削除中…"
 
@@ -4376,21 +4700,11 @@ msgstr "名前を変更"
 msgid "Rename layout"
 msgstr "レイアウトの名前を変更"
 
-msgid "Rename phone"
-msgstr "スマートフォンの名前を変更"
-
 msgid "Rename preset"
 msgstr "プリセット名の変更"
 
-msgid "Rename this computer"
-msgstr "このコンピューターの名前を変更"
-
 msgid "Rename this layout."
 msgstr "このレイアウトの名前を変更します。"
-
-#, python-brace-format
-msgid "Rename {name}"
-msgstr "{name}の名前を変更"
 
 msgid "Reorder cards"
 msgstr "カードの並び替え"
@@ -4439,7 +4753,7 @@ msgid "Reset all settings?"
 msgstr "すべての設定をリセットしますか？"
 
 msgid "Reset crop"
-msgstr ""
+msgstr "トリミングをリセット"
 
 msgid "Reset grade"
 msgstr "グレードをリセット"
@@ -4451,7 +4765,7 @@ msgid "Reset order"
 msgstr "順序をリセット"
 
 msgid "Reset settings"
-msgstr ""
+msgstr "設定をリセット"
 
 msgid "Reset to default"
 msgstr "デフォルトにリセット"
@@ -4487,10 +4801,10 @@ msgid "Restart Telescope to switch to the new language."
 msgstr "新しい言語に切り替えるには、Telescopeを再起動してください。"
 
 msgid "Restart Telescope to use the graphics choices you made."
-msgstr ""
+msgstr "グラフィックス設定を反映するには、Telescopeを再起動してください。"
 
 msgid "Restart Telescope with the graphics choices you made."
-msgstr ""
+msgstr "選択したグラフィックス設定でTelescopeを再起動してください。"
 
 msgid "Restart now"
 msgstr "今すぐ再起動"
@@ -4505,6 +4819,9 @@ msgstr "変更を適用するには再起動してください。"
 msgid "Restart to apply {n} change"
 msgid_plural "Restart to apply {n} changes"
 msgstr[0] "再起動して{n}件の変更を適用"
+
+msgid "Restart to finish"
+msgstr ""
 
 msgid "Restart to switch"
 msgstr "再起動して切り替え"
@@ -4531,7 +4848,7 @@ msgid "Right rail"
 msgstr "右レール"
 
 msgid "Right tilt"
-msgstr ""
+msgstr "右に傾ける"
 
 msgid "Right-click the tray icon to quit."
 msgstr "終了するには、システム トレイ アイコンを右クリックしてください。"
@@ -4550,7 +4867,7 @@ msgid "Rough sync"
 msgstr "概ね同期"
 
 msgid "Round"
-msgstr ""
+msgstr "丸め"
 
 msgid "Round trip, jitter and clock offset"
 msgstr "往復遅延、ジッター、クロックずれ"
@@ -4559,12 +4876,19 @@ msgid "Roundness"
 msgstr "丸み"
 
 msgid "Run"
-msgstr ""
+msgstr "実行"
 
 msgid "Runs effects at full quality until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "フレームが遅れていても、Telescopeを閉じるまで効果を最高品質で動かします。"
 
 msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
+msgstr "混雑していても、Telescopeを閉じるまでグラフィックス カードで効果を動かします。"
+
+msgid "SRT stream"
+msgstr ""
+
+#, python-brace-format
+msgid "SRT · port {port}"
 msgstr ""
 
 msgid "Same as the system"
@@ -4598,10 +4922,10 @@ msgid "Save layout"
 msgstr "レイアウトを保存"
 
 msgid "Save only the merged picture and delete the photos."
-msgstr ""
+msgstr "合成した映像のみを保存し、写真は削除します。"
 
 msgid "Save only the photos of the bracket."
-msgstr ""
+msgstr "ブラケットの写真のみを保存します。"
 
 msgid "Save photos in"
 msgstr "写真の保存先"
@@ -4613,18 +4937,18 @@ msgid "Save the grade and LUT as a .cube file to use in other apps."
 msgstr "他のアプリで使用できるように、グレードとLUTを.cubeファイルとして保存します。"
 
 msgid "Save the photos and one picture merged from them."
-msgstr ""
+msgstr "写真と、そこから合成した映像を保存します。"
 
 msgid "Save this layout under a new name."
 msgstr "このレイアウトを新しい名前で保存します。"
 
 msgid "Saved"
-msgstr ""
+msgstr "保存済み"
 
 #, python-brace-format
 msgid "Saved a stack of {n} frame"
 msgid_plural "Saved a stack of {n} frames"
-msgstr[0] ""
+msgstr[0] "{n}フレームのスタックを保存しました"
 
 msgid "Saved camera, output, transform, framing and background settings for this phone."
 msgstr "このスマートフォン用に保存されたカメラ、出力、変形、フレーミング、背景の設定です。"
@@ -4634,18 +4958,18 @@ msgstr "保存済みの原稿"
 
 #, python-brace-format
 msgid "Saved the merged picture {name}"
-msgstr ""
+msgstr "合成映像{name}を保存しました"
 
 #, python-brace-format
 msgid "Saved the merged picture {name} from {used} of {frames} photos"
-msgstr ""
+msgstr "{frames}枚中{used}枚の写真から、合成映像{name}を保存しました"
 
 #, python-brace-format
 msgid "Saved the merged picture {name}. Some photos couldn't be deleted."
-msgstr ""
+msgstr "合成映像{name}を保存しました。一部の写真は削除できませんでした。"
 
 msgid "Saved the trails"
-msgstr ""
+msgstr "光跡を保存しました"
 
 #, python-brace-format
 msgid "Saved {file}."
@@ -4662,13 +4986,16 @@ msgstr[0] "{name}と他{n}件を保存しました"
 
 #, python-brace-format
 msgid "Saved {name} from {used} of {frames} photos. The photos are still saved."
-msgstr ""
+msgstr "{frames}枚中{used}枚の写真から{name}を保存しました。写真は残っています。"
 
 msgid "Scale"
 msgstr "拡大縮小"
 
 msgid "Scan"
 msgstr "スキャン"
+
+msgid "Scan it from the Telescope app. The phone's camera app can't pair."
+msgstr ""
 
 msgid "Scan the code on the Browser camera card with the device to use."
 msgstr "使用するデバイスで「ブラウザー カメラ」カードのコードをスキャンしてください。"
@@ -4677,13 +5004,13 @@ msgid "Scan the code to open the sign on another device"
 msgstr "コードをスキャンして別のデバイスでサインを開きます"
 
 msgid "Scan the code with a phone, or type the link into the headset's browser."
-msgstr ""
-
-msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
-msgstr "スマートフォンのカメラ アプリでコードをスキャンしてTelescope.apkをダウンロードし、ファイルを開いてインストールしてください。このコードはダウンロード用のリンクであり、ペアリング コードではありません。"
+msgstr "スマートフォンでコードをスキャンするか、リンクをヘッドセットのブラウザーに入力してください。"
 
 msgid "Scan to download"
 msgstr "スキャンしてダウンロード"
+
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+msgstr ""
 
 msgid "Scope"
 msgstr "スコープ"
@@ -4728,6 +5055,21 @@ msgstr "設定を検索"
 msgid "Second line"
 msgstr "2行目"
 
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Run this in a terminal, restart and pick Enroll MOK on the blue screen, then try again."
+msgstr ""
+
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+msgstr ""
+
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+msgstr ""
+
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "実行中のストリームに関する数値を表示します: 入出力フレーム数、ドロップされたフレームとその理由、リンクとビットレート、各処理にかかった時間、アプリのリソース使用状況。"
 
@@ -4739,6 +5081,12 @@ msgstr "APKを選択"
 
 msgid "Select device"
 msgstr "デバイスを選択"
+
+msgid "Send H.264 as the caller, with no passphrase."
+msgstr ""
+
+msgid "Send H.264 from the app to this computer."
+msgstr ""
 
 msgid "Send a test"
 msgstr "テスト送信"
@@ -4783,13 +5131,13 @@ msgid "Sending…"
 msgstr "送信中…"
 
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "フレームが遅れていても、Telescopeを閉じるまで選んだサイズで送ります。"
 
 msgid "Sends the stack to the virtual camera in place of the live picture, refreshed about once a second."
-msgstr ""
+msgstr "ライブ映像の代わりに、約1秒ごとに更新されるスタックを仮想カメラへ送ります。"
 
 msgid "Sensitivity"
-msgstr ""
+msgstr "感度"
 
 msgid "Set Exposure to Manual to use this"
 msgstr "使用するには露出を手動に設定してください"
@@ -4843,7 +5191,7 @@ msgid "Set settings"
 msgstr "設定を変更"
 
 msgid "Set the ISO for the photo."
-msgstr ""
+msgstr "この写真のISOを設定します。"
 
 msgid "Set the background, blur, edges and picture choice back to default."
 msgstr "背景、ぼかし、輪郭、画像の選択をデフォルトに戻します。"
@@ -4852,13 +5200,13 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "バッテリーと温度のアラートをデフォルトに戻します。"
 
 msgid "Set the focus for the photos."
-msgstr ""
+msgstr "写真のフォーカスを設定します。"
 
 msgid "Set the frame rate, format, quality and bitrate back to default."
 msgstr "フレームレート、フォーマット、画質、ビットレートをデフォルトに戻します。"
 
 msgid "Set the frames, sharpest share, time between frames and photo settings back to default. The mode, where the frames come from and the camera switch aren't reset."
-msgstr ""
+msgstr "フレーム、鮮明さの割合、フレーム間隔、写真の設定を既定に戻します。モード、フレームの取得元、カメラの切り替えはリセットされません。"
 
 msgid "Set the framing, speed, room and hand settings back to default."
 msgstr "フレーミング、速度、可動範囲、手の設定をデフォルトに戻します。"
@@ -4879,7 +5227,7 @@ msgid "Set the peaking colour, sensitivity, zebra level and scope size back to d
 msgstr "ピーキング色、感度、ゼブラ レベル、スコープ サイズをデフォルトに戻します。"
 
 msgid "Set the photo settings back to default. Your zones aren't reset."
-msgstr ""
+msgstr "写真の設定を既定に戻します。ゾーンはリセットされません。"
 
 msgid "Set the resolution, frame rate and format of the stream."
 msgstr "ストリームの解像度、フレームレート、フォーマットを設定します。"
@@ -4891,10 +5239,10 @@ msgid "Set the shortcut notice back to default. Your shortcuts aren't reset."
 msgstr "ショートカットの通知設定をデフォルトに戻します。ショートカットはリセットされません。"
 
 msgid "Set the shutter speed for the photo."
-msgstr ""
+msgstr "この写真のシャッター速度を設定します。"
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
-msgstr ""
+msgstr "この写真のシャッター速度を設定します。ISOは、下で設定しない限りカメラの値を使います。シャッターが開いている間、映像は一時停止します。"
 
 msgid "Set the size and frame rate back to default."
 msgstr "サイズとフレームレートをデフォルトに戻します。"
@@ -4909,7 +5257,7 @@ msgid "Set the text size, scroll mode and speed back to default. Your scripts ar
 msgstr "テキスト サイズ、スクロール モード、速度をデフォルトに戻します。原稿はリセットされません。"
 
 msgid "Set the theme, colours, sizes, motion, tooltips and language back to default."
-msgstr ""
+msgstr "テーマ、色、サイズ、動き、ツールチップ、言語を既定に戻します。"
 
 msgid "Set the update channel and automatic checking back to default."
 msgstr "アップデート チャンネルと自動確認設定をデフォルトに戻します。"
@@ -4926,6 +5274,9 @@ msgstr "設定値"
 #, python-brace-format
 msgid "Set to output on {camera} but no stream is running there."
 msgstr "{camera}に出力するよう設定されていますが、ストリームが実行されていません。"
+
+msgid "Set up"
+msgstr ""
 
 msgid "Set up more virtual cameras"
 msgstr "追加の仮想カメラを設定"
@@ -4969,7 +5320,7 @@ msgstr "セットアップ中…"
 
 #, python-brace-format
 msgid "Setting {value}"
-msgstr ""
+msgstr "{value}を設定中"
 
 msgid "Settings"
 msgstr "設定"
@@ -4987,7 +5338,7 @@ msgid "Severe"
 msgstr "高"
 
 msgid "Shade"
-msgstr ""
+msgstr "日陰"
 
 msgid "Shadow"
 msgstr "シャドウ"
@@ -5002,30 +5353,30 @@ msgid "Shape the vignette from the frame's own shape to a circle."
 msgstr "ビネットの形状をフレームの形から円形へと変化させます。"
 
 msgid "Share a stream's picture with other programs on this computer, such as OBS."
-msgstr ""
+msgstr "このコンピューターの他のプログラム（OBSなど）と、ストリームの映像を共有します。"
 
 msgid "Share of frames to stack"
-msgstr ""
+msgstr "スタックするフレームの割合"
 
 msgid "Share this stream"
-msgstr ""
+msgstr "このストリームを共有"
 
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
-msgstr ""
+msgstr "このコンピューターの他のプログラム（OBSなど）と、このストリームの映像を共有します。"
 
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
-msgstr ""
+msgstr "このストリームの実行中は{name}として共有されます"
 
 msgid "Sharing pictures isn't available on this system."
-msgstr ""
+msgstr "このシステムでは映像の共有を利用できません。"
 
 #, python-brace-format
 msgid "Sharing {size} as {name}"
-msgstr ""
+msgstr "{name}として{size}を共有中"
 
 msgid "Sharp"
-msgstr ""
+msgstr "シャープ"
 
 msgid "Sharpen"
 msgstr "シャープ化"
@@ -5043,7 +5394,7 @@ msgid "Sharpening"
 msgstr "シャープ化"
 
 msgid "Sharpest"
-msgstr ""
+msgstr "最も鮮明"
 
 msgid "Sharpness"
 msgstr "シャープネス"
@@ -5078,7 +5429,7 @@ msgstr "ショートカット"
 
 #, python-brace-format
 msgid "Shot {n} of {m}"
-msgstr ""
+msgstr "{n} / {m}枚目"
 
 msgid "Shots"
 msgstr "撮影枚数"
@@ -5119,8 +5470,11 @@ msgstr "プレビューにフォーカス ピーキング、ゼブラ、フォ�
 msgid "Show hands"
 msgstr "手を表示"
 
-msgid "Show only the person, using this stream's Background or Chroma key"
+msgid "Show in the picker"
 msgstr ""
+
+msgid "Show only the person, using this stream's Background or Chroma key"
+msgstr "このストリームの背景またはクロマキーを使い、人物だけを表示します"
 
 msgid "Show or hide Telescope"
 msgstr "Telescopeの表示/非表示"
@@ -5138,7 +5492,7 @@ msgid "Show stripes on areas that are about to clip to white."
 msgstr "白飛びしそうな部分に縞模様を表示します。"
 
 msgid "Show the next tooltip sooner"
-msgstr ""
+msgstr "次のツールチップを早めに表示します"
 
 msgid "Show the people around you that your camera or microphone is in use, on another device's screen or through a smart home light."
 msgstr "別のデバイスの画面やスマートホームの照明を使って、カメラやマイクが使用中であることを周囲の人に知らせます。"
@@ -5153,7 +5507,7 @@ msgid "Show the sliders that line the two pictures up by hand."
 msgstr "2つの映像を手動で位置合わせするためのスライダーを表示します。"
 
 msgid "Show the stack on the camera"
-msgstr ""
+msgstr "スタックをカメラに表示"
 
 msgid "Show the ungraded picture left of the line on the preview. Apps always get the graded picture."
 msgstr "プレビューの線の左側に未補正の画像を表示します。アプリには常に補正後の画像が送られます。"
@@ -5177,26 +5531,33 @@ msgid "Show your script on the phone's screen so you can read it while looking i
 msgstr "カメラを見つめたまま読めるように、スマートフォンの画面に原稿を表示します。"
 
 #, python-brace-format
+msgid "Show {name} in the picker"
+msgstr ""
+
+#, python-brace-format
 msgid "Shown at {size}"
 msgstr "{size}で表示中"
 
 msgid "Shuffle"
-msgstr ""
+msgstr "シャッフル"
 
 msgid "Shutter"
 msgstr "シャッター速度"
 
 msgid "Shutter and ISO"
-msgstr ""
+msgstr "シャッターとISO"
 
 msgid "Shutter speed"
-msgstr ""
+msgstr "シャッター速度"
 
 msgid "Side by side"
 msgstr "左右に並べる"
 
 msgid "Side by side suits a headset or a 3D screen and red and cyan suits glasses."
 msgstr "サイド バイ サイドはヘッドセットや3Dディスプレイに適しており、赤/シアンはメガネに適しています。"
+
+msgid "Sign in at this computer itself to use the cable without adb, because only the person there is allowed to."
+msgstr ""
 
 msgid "Sign on another device"
 msgstr "別のデバイスにサインを表示"
@@ -5223,7 +5584,7 @@ msgid "Skipped waiting for a keyframe"
 msgstr "キーフレーム待機でスキップ"
 
 msgid "Slide"
-msgstr ""
+msgstr "スライド"
 
 msgid "Slide the two pictures apart or together to change how far forward the 3D reaches."
 msgstr "2つの映像の間隔を調整して、3Dの飛び出し感を変更します。"
@@ -5248,7 +5609,7 @@ msgid "Small"
 msgstr "小"
 
 msgid "Smaller stream size"
-msgstr ""
+msgstr "ストリーム サイズを小さく"
 
 msgid "Smear"
 msgstr "残像"
@@ -5258,7 +5619,7 @@ msgstr "スムーズ"
 
 #, python-brace-format
 msgid "Smooth at {n} fps"
-msgstr ""
+msgstr "{n} fpsでスムーズ"
 
 msgid "Smooth out grain in the picture."
 msgstr "画像のざらつきをなめらかにします。"
@@ -5284,13 +5645,19 @@ msgstr "他の機能がズームとパンを制御しています。"
 
 #, python-brace-format
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
-msgstr ""
+msgstr "{phone}で別のアプリがTelescopeの代わりに応答しています。そちらのアプリを閉じてから、もう一度お試しください。"
 
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "問題が発生しました。詳細は「診断情報をコピー」で確認できます。"
 
 msgid "Sound"
 msgstr "サウンド"
+
+msgid "Source"
+msgstr ""
+
+msgid "Sources"
+msgstr ""
 
 msgid "Speed"
 msgstr "速度"
@@ -5305,6 +5672,9 @@ msgid "Spout capture"
 msgstr "Spoutキャプチャ"
 
 msgid "Spout send"
+msgstr "Spout送信"
+
+msgid "Spout sender"
 msgstr ""
 
 msgid "Spread"
@@ -5317,10 +5687,10 @@ msgid "Spread the tones apart around the pivot."
 msgstr "基準点を中心に明暗の差を広げます。"
 
 msgid "Springy"
-msgstr ""
+msgstr "ばね"
 
 msgid "Springy and Bouncy overshoot a little and settle, Smooth glides without overshooting and Even goes at one speed."
-msgstr ""
+msgstr "ばねと弾むは少し行き過ぎてから落ち着き、なめらかは行き過ぎずに動き、一定は一定の速さで動きます。"
 
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Square"
@@ -5336,58 +5706,58 @@ msgid "Stable is tested more and nightly gets fixes first"
 msgstr "安定版はよりテストされており、Nightlyには修正が先行して適用されます"
 
 msgid "Stack"
-msgstr ""
+msgstr "スタック"
 
 msgid "Stack frames from a phone clipped to a telescope into a sharper moon or planet, a clearer faint sky or a star trail."
-msgstr ""
+msgstr "望遠鏡に取り付けたスマートフォンのフレームを重ねると、月や惑星をよりくっきり、淡い空や星の光跡をより鮮明に写せます。"
 
 msgid "Stack frames from a telescope into a sharper moon or planet, a faint sky or star trails."
-msgstr ""
+msgstr "望遠鏡のフレームを重ねると、月や惑星をよりくっきり、淡い空や星の光跡を写せます。"
 
 msgid "Stack photos the camera takes one after the other, with a shutter speed and ISO of your own. For faint things the video can't show."
-msgstr ""
+msgstr "カメラが連続で撮影する写真を、自分で設定したシャッター速度とISOで重ねます。映像では写らない淡い対象向けです。"
 
 msgid "Stack the frames of the video stream."
-msgstr ""
+msgstr "映像ストリームのフレームを重ねます。"
 
 #, python-brace-format
 msgid "Stacked {n} photo. Save keeps it, Reset starts a new stack"
 msgid_plural "Stacked {n} photos. Save keeps it, Reset starts a new stack"
-msgstr[0] ""
+msgstr[0] "{n}枚の写真をスタック済み。保存で残り、リセットで新しいスタックを始めます"
 
 msgid "Stacking"
-msgstr ""
+msgstr "スタック中"
 
 #, python-brace-format
 msgid "Stacking at {width} x {height}"
-msgstr ""
+msgstr "{width} x {height}でスタック中"
 
 #, python-brace-format
 msgid "Stacking at {width} x {height} to save memory"
-msgstr ""
+msgstr "メモリを節約するため{width} x {height}でスタック中"
 
 msgid "Stacking every frame"
-msgstr ""
+msgstr "すべてのフレームをスタック中"
 
 msgid "Stacking the photo"
-msgstr ""
+msgstr "写真をスタック中"
 
 #, python-brace-format
 msgid "Stacking the sharpest {n} frame"
 msgid_plural "Stacking the sharpest {n} frames"
-msgstr[0] ""
+msgstr[0] "最も鮮明な{n}フレームをスタック中"
 
 msgid "Stacks only the sharpest frames of a burst. For the moon and planets. It needs the video."
-msgstr ""
+msgstr "連続撮影の中から最も鮮明なフレームだけを重ねます。月や惑星向けです。映像が必要です。"
 
 msgid "Standard"
 msgstr "標準"
 
 msgid "Star trails"
-msgstr ""
+msgstr "星の光跡"
 
 msgid "Stargazer"
-msgstr ""
+msgstr "星空観察"
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Start"
@@ -5398,7 +5768,7 @@ msgid "Start"
 msgstr "開始"
 
 msgid "Start Background and Auto framing at Power-saving level while the computer is in battery saver or a power-saver mode. Telescope only looks at this while a stream runs and doesn't keep or send it."
-msgstr ""
+msgstr "コンピューターが省電力モードまたはバッテリー セーバーの間、背景と自動フレーミングを省電力レベルで開始します。Telescopeはストリーミング中にだけこれを確認し、保存や送信はしません。"
 
 msgid "Start a new layout with the running streams arranged like this."
 msgstr "実行中のストリームをこのように配置して新しいレイアウトを開始します。"
@@ -5411,6 +5781,9 @@ msgstr "ストリームを開始すると数値が表示されます。"
 
 msgid "Start again to continue streaming."
 msgstr "ストリーミングを続けるには、もう一度開始してください。"
+
+msgid "Start an H.264 stream and enter its address."
+msgstr ""
 
 msgid "Start and stop automatically"
 msgstr "自動的に開始および停止"
@@ -5443,6 +5816,12 @@ msgstr "開始または停止"
 msgid "Start streaming"
 msgstr "ストリーミング開始"
 
+msgid "Start streaming from the app"
+msgstr ""
+
+msgid "Start streaming from the app or camera."
+msgstr ""
+
 msgid "Start streaming to load lenses"
 msgstr "レンズを読み込むにはストリーミングを開始してください"
 
@@ -5461,6 +5840,9 @@ msgstr "写真を撮影するにはストリーミングを開始してくださ
 msgid "Start streaming to use low light"
 msgstr "暗所モードを使用するにはストリーミングを開始してください"
 
+msgid "Start the camera in LensLink"
+msgstr "LensLinkでカメラを開始"
+
 msgid "Start the stream first so Auto has a picture to look at."
 msgstr "自動調整で確認する映像を取得するため、先にストリームを開始してください。"
 
@@ -5472,9 +5854,6 @@ msgstr "開始中"
 
 msgid "Starting Telescope…"
 msgstr "Telescopeを起動中…"
-
-msgid "Starting a stream may ask for your password to switch on the virtual camera."
-msgstr "ストリームを開始する際、仮想カメラをオンにするためにパスワードの入力を求められる場合があります。"
 
 msgid "Starting the phone's camera..."
 msgstr "スマートフォンのカメラを起動中..."
@@ -5498,7 +5877,7 @@ msgid "Stats view"
 msgstr "統計の表示"
 
 msgid "Status"
-msgstr ""
+msgstr "状態"
 
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Steady"
@@ -5518,7 +5897,7 @@ msgid "Stick figure"
 msgstr "棒人間"
 
 msgid "Still merging the last brackets. Try again in a moment."
-msgstr ""
+msgstr "最後の統合を処理中です。少し待ってから、もう一度お試しください。"
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -5532,13 +5911,13 @@ msgid "Stop Telescope from opening when you sign in."
 msgstr "サインイン時にTelescopeが開かないようにします。"
 
 msgid "Stop all"
-msgstr ""
+msgstr "すべて停止"
 
 msgid "Stop all but one camera first, then apply again"
 msgstr "まず1台を残してすべてのカメラを停止し、再度適用してください"
 
 msgid "Stop all streams"
-msgstr ""
+msgstr "すべてのストリームを停止"
 
 msgid "Stop drawing the preview without changing the camera output."
 msgstr "カメラ出力は変えずに、プレビューの描画を停止します。"
@@ -5575,22 +5954,22 @@ msgid "Stop the streams going to them first."
 msgstr "先にそれらへのストリームを停止してください。"
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."
-msgstr ""
+msgstr "エラーのため停止しました。Telescopeを再起動するまでオフになります。再起動時に再び試します。"
 
 msgid "Stopped because the picture size changed"
-msgstr ""
+msgstr "映像サイズが変わったため停止しました"
 
 #, python-brace-format
 msgid "Stopped because there's less than {size} GB free on the drive"
-msgstr ""
+msgstr "ドライブの空き容量が{size} GB未満のため停止しました"
 
 msgid "Stopped before enough frames came in. Nothing was saved"
-msgstr ""
+msgstr "十分なフレームが集まる前に停止しました。何も保存されていません"
 
 #, python-brace-format
 msgid "Stopped early and stacked the sharpest {n} frame it had"
 msgid_plural "Stopped early and stacked the sharpest {n} frames it had"
-msgstr[0] ""
+msgstr[0] "早めに停止し、それまでに集まった最も鮮明な{n}フレームをスタックしました"
 
 msgid "Stopped streaming to let the phone cool down."
 msgstr "スマートフォンを冷却するため、ストリーミングを停止しました。"
@@ -5599,32 +5978,32 @@ msgid "Stopped streaming."
 msgstr "ストリーミングを停止しました。"
 
 msgid "Stopped. Reset starts a new stack"
-msgstr ""
+msgstr "停止しました。リセットで新しいスタックを始めます"
 
 #. the unit after a number of stops, with its space: "1.5 stops"
 msgid "Stops"
 msgstr "段"
 
 msgid "Stops Auto framing following your face to save effort, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "負荷を減らすため、自動フレーミングが顔を追うのを止めます。設定の「映像」でオンに戻すまで続きます。"
 
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "ダイナミックによるビットレートやフレームレートの低下を止めます。設定の「映像」でオンに戻すまで続きます。"
 
 msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "フレームが遅れたときにスマートフォンへより小さい映像を要求する動きを止めます。設定の「映像」でオンに戻すまで続きます。"
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "フレームが遅れたときに効果を軽くする動きを止めます。設定の「映像」でオンに戻すまで続きます。"
 
 msgid "Stops Telescope lightening effects when the computer is saving power, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "コンピューターが省電力中に効果を軽くする動きを止めます。設定の「映像」でオンに戻すまで続きます。"
 
 msgid "Stops Telescope moving effects to the processor when the graphics card is busy, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "グラフィックス カードが混雑したとき、効果をプロセッサーへ移す動きを止めます。設定の「映像」でオンに戻すまで続きます。"
 
 msgid "Stops every stream you have running."
-msgstr ""
+msgstr "実行中のストリームをすべて停止します。"
 
 msgid "Straighten a sheet of paper you mark on the preview and optionally make the writing on it stand out."
 msgstr "プレビュー上で指定した用紙の傾きを補正し、必要に応じて文字を強調します。"
@@ -5638,6 +6017,9 @@ msgstr "広角レンズ（右）や望遠レンズ（左）による歪んだ直
 msgid "Straighten the marked sheet."
 msgstr "指定した用紙をまっすぐに補正します。"
 
+msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
+msgstr ""
+
 msgid "Stream another camera at the same time on a separate virtual camera."
 msgstr "別の仮想カメラで、もう1台のカメラを同時にストリーミングします。"
 
@@ -5648,9 +6030,6 @@ msgstr "ストリームが切断されました - 再接続中"
 msgid "Stream error: {error}"
 msgstr "ストリーム エラー: {error}"
 
-msgid "Stream from any browser without the phone app by opening a link or entering a code"
-msgstr "リンクを開くかコードを入力することで、スマートフォン版アプリなしで任意のブラウザーからストリーミングできます"
-
 msgid "Stream from any device's web browser by scanning a code."
 msgstr "コードをスキャンして、任意のデバイスのWebブラウザーからストリーミングします。"
 
@@ -5659,6 +6038,12 @@ msgstr "このコンピューター上で、Spout経由で画像を共有して�
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "このコンピューター上で、Spout経由で画像を共有しているプログラムからストリーミングします。"
+
+msgid "Stream from the LensLink camera on your iPhone."
+msgstr ""
+
+msgid "Stream from the Moblin app on an iPhone."
+msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "このコンピューターに接続されたウェブカメラやキャプチャー カードからストリーミングします。"
@@ -5765,19 +6150,19 @@ msgid "Swap which phone is the left eye and which is the right if the 3D looks i
 msgstr "3Dの奥行きが反転して見える場合は、左右の目に対応するスマートフォンを入れ替えます。"
 
 msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave."
-msgstr ""
+msgstr "人の動きに合わせて、保存したレイアウトを切り替えます。別のストリームの前に手をかざすと、そのストリームを最も大きく見せるレイアウトに切り替わります。手を下ろすと、選んだレイアウトに戻ります。"
 
 msgid "Swaps position and size with the stream you pick."
-msgstr ""
+msgstr "選んだストリームと位置とサイズを入れ替えます。"
 
 msgid "Switch every automatic adjustment back on."
-msgstr ""
+msgstr "自動調整をすべてオンに戻します。"
 
 msgid "Switch off"
 msgstr "オフにする"
 
 msgid "Switch off any of the automatic changes Telescope makes for a smoother stream."
-msgstr ""
+msgstr "スムーズなストリームのためにTelescopeが行う自動変更を、個別にオフにできます。"
 
 #, python-brace-format
 msgid "Switch off {plugin}?"
@@ -5793,7 +6178,7 @@ msgid "Switch on or off"
 msgstr "オンまたはオフに切り替え"
 
 msgid "Switch on the Preview plugin to draw zones on the preview."
-msgstr ""
+msgstr "プレビューでゾーンを描くには、プレビュー プラグインをオンにしてください。"
 
 #, python-brace-format
 msgid "Switch on {plugin}?"
@@ -5812,7 +6197,7 @@ msgid "Switch to Heavy"
 msgstr "「高品質」に切り替え"
 
 msgid "Switch to JPEG to use zoom. HEIC and Ultra HDR can't be cropped losslessly."
-msgstr ""
+msgstr "ズームを使うにはJPEGに切り替えてください。HEICとUltra HDRは、画質を落とさずにトリミングできません。"
 
 msgid "Switch to Light"
 msgstr "「軽量」に切り替え"
@@ -5839,19 +6224,19 @@ msgid_plural "Switches are back as they were. {n} other changes still need a res
 msgstr[0] "スイッチは元の状態に戻りました。他に{n}件の変更を適用するには再起動が必要です"
 
 msgid "Switches the lens outlines and skeleton off and stops smoothing."
-msgstr ""
+msgstr "レンズの輪郭とスケルトンをオフにし、スムージングを止めます。"
 
 msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
-msgstr ""
+msgstr "オフにすると「調整中」の一覧、「自動調整」の設定、「遅れ」のお知らせが消えます。Telescopeは、これまで通り効果、フレームレート、ビットレートを下げます。"
 
 msgid "Switching needs a restart."
 msgstr "切り替えには再起動が必要です。"
 
 msgid "System"
-msgstr ""
+msgstr "システムと同じ"
 
 msgid "T"
-msgstr ""
+msgstr "T"
 
 msgid "TCP"
 msgstr "TCP"
@@ -5859,8 +6244,11 @@ msgstr "TCP"
 msgid "Tab"
 msgstr "タブ"
 
-msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
+msgid "Take H.264 video from an app or camera over RTSP, SRT or RTMP."
 msgstr ""
+
+msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
+msgstr "ゾーン内で何かが動いたときに連続撮影します。野生動物や、誰も見ていない間に現れるものを撮るのに使えます。"
 
 msgid "Take a photo on the phone with the settings below."
 msgstr "以下の設定でスマートフォンで写真を撮影します。"
@@ -5875,7 +6263,7 @@ msgid "Take photo"
 msgstr "写真を撮影"
 
 msgid "Take photos when something moves in the zones you draw on the preview."
-msgstr ""
+msgstr "プレビュー上で描いたゾーン内で何かが動いたときに撮影します。"
 
 msgid "Take the empty room"
 msgstr "背景を撮影"
@@ -5893,27 +6281,30 @@ msgid "Take the empty room, then step back in."
 msgstr "誰もいない部屋を撮影してから、画面内に戻ります。"
 
 msgid "Take the focus bracket between the two handles, from the farthest focus on the left to the nearest on the right. The mark shows where the phone is focused now."
+msgstr "2つのハンドルの間でフォーカスブラケットを撮影します。左が最も遠く、右が最も近いフォーカス位置です。現在のフォーカス位置はマークで示されます。"
+
+msgid "Take this source off your list."
 msgstr ""
 
 msgid "Take this stream out of the picture."
-msgstr ""
+msgstr "このストリームを映像の外に出します。"
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
-msgstr ""
+msgstr "数秒ごとに1フレームの最も明るい値を取り、星を線として描きます。"
 
 msgid "Taking a picture"
-msgstr ""
+msgstr "写真を撮影中"
 
 #, python-brace-format
 msgid "Taking photo {n} of {total}"
-msgstr ""
+msgstr "写真{n} / {total}を撮影中"
 
 #, python-brace-format
 msgid "Taking the empty room in {n}…"
 msgstr "{n}秒後に無人の部屋を撮影します…"
 
 msgid "Taking the photo"
-msgstr ""
+msgstr "写真を撮影中"
 
 #, python-brace-format
 msgid "Taking the photo in {seconds} s"
@@ -5925,6 +6316,10 @@ msgstr "写真を撮影中…"
 msgctxt "focus tap"
 msgid "Tap"
 msgstr "タップ"
+
+#, python-brace-format
+msgid "Tap Accept on {phone} to finish."
+msgstr ""
 
 msgid "Tap a point"
 msgstr "ポイントをタップ"
@@ -5958,6 +6353,9 @@ msgstr "Telescope - 映像プレビュー"
 #, python-brace-format
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "TelescopeはGoogleからadb（約{size}）をダウンロードし、現在のユーザー用に保存できます。adbはGoogleのソフトウェアであり、Android SDKライセンスが適用されます（<a href=\"{url}\">ライセンスを読む</a>）。<br><br>Wi-Fiならadbなしでも動作します。"
+
+msgid "Telescope can use the USB cable without adb."
+msgstr ""
 
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescopeは撮影時刻に基づいて映像を一致させることができません（両方のスマートフォンに最新のスマートフォン版アプリが必要です）。それぞれ最新の映像が使用されます。"
@@ -6051,7 +6449,7 @@ msgid "Telescope doesn't pass on this camera's microphone. To use it, choose it 
 msgstr "Telescopeはこのカメラのマイク音声を転送しません。使用するには、カメラを使うアプリでマイクとして選択してください。"
 
 msgid "Telescope had to close"
-msgstr ""
+msgstr "Telescopeが終了しました"
 
 msgid "Telescope is already running"
 msgstr "Telescopeは既に実行中です"
@@ -6063,7 +6461,7 @@ msgid "Telescope is evening out the two phones' brightness and colour, which tak
 msgstr "Telescopeが2台のスマートフォンの明るさと色を均一に調整しています。これには数秒かかります。"
 
 msgid "Telescope is falling behind"
-msgstr ""
+msgstr "Telescopeの処理が追いついていません"
 
 msgid "Telescope is still running"
 msgstr "Telescopeは実行中です"
@@ -6074,8 +6472,15 @@ msgstr "Telescopeがストリーミング中"
 msgid "Telescope isn't running."
 msgstr "Telescopeは実行されていません。"
 
+msgid "Telescope on the phone is using the camera. Stop it there, or pick the phone itself."
+msgstr ""
+
 #, python-brace-format
 msgid "Telescope on {phone} and this computer have different app versions."
+msgstr "{phone}のTelescopeとこのコンピューターのアプリ バージョンが異なります。"
+
+#, python-brace-format
+msgid "Telescope on {phone} closed before an answer."
 msgstr ""
 
 #, python-brace-format
@@ -6096,6 +6501,10 @@ msgstr ""
 "\n"
 "ログを開きますか？"
 
+#, python-brace-format
+msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+msgstr ""
+
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "このユーザーのTelescopeコマンドから送信されたものではないため、Telescopeはリクエストを拒否しました。"
 
@@ -6108,11 +6517,14 @@ msgstr "Telescopeがストリーミングを停止しました"
 msgid "Telescope switched graphics card"
 msgstr "Telescopeがグラフィック カードを切り替えました"
 
+msgid "Telescope uses adb over the cable until you set up the USB link."
+msgstr ""
+
 msgid "Telescope was installed but its folder wasn't where expected. Open it from the Start menu."
 msgstr "Telescopeはインストールされましたが、フォルダーが想定された場所にありませんでした。スタート メニューから開いてください。"
 
 msgid "Telescope was installed for the whole system, so update it the way you installed it, such as through your package manager."
-msgstr ""
+msgstr "Telescopeはシステム全体にインストールされているため、パッケージ マネージャーなど、インストールしたときと同じ方法でアップデートしてください。"
 
 msgid ""
 "Telescope will install new versions of the plugins you switched on and switch them on too, without showing them to you first.\n"
@@ -6135,11 +6547,17 @@ msgstr "Telescope {version}が利用可能です"
 msgid "Telescope {version} is available."
 msgstr "Telescope {version}が利用可能です。"
 
+msgid "Telescope's USB rule is on this computer."
+msgstr ""
+
+msgid "Telescope's USB rule isn't on this computer."
+msgstr ""
+
 msgid "Telescope's mic is live"
 msgstr "Telescopeのマイクがオン"
 
 msgid "Telescope's own effects are using most of the computer."
-msgstr ""
+msgstr "Telescopeの効果がコンピューターのほとんどを使っています。"
 
 msgid "Telescope: hidden"
 msgstr "Telescope: 非表示"
@@ -6200,6 +6618,9 @@ msgstr "AIによる変更はありません。"
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "「カメラ」カードにはスマートフォン独自の「シャープ化」と「ノイズ低減」があります。両方を使用すると画質が低下します。"
 
+msgid "The LensLink camera app over Wi-Fi"
+msgstr ""
+
 msgid "The Linux part that provides the virtual camera"
 msgstr "仮想カメラを提供するLinuxコンポーネント"
 
@@ -6210,7 +6631,7 @@ msgid "The Telescope app on the phone was signed differently. Uninstall it on th
 msgstr "スマートフォンのTelescopeアプリは署名が異なります。スマートフォンからアンインストールしてから、再試行してください。"
 
 #, python-brace-format
-msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
+msgid "The Telescope app on {phone} has changed since you paired it. Click Add a source to pair it again."
 msgstr ""
 
 #, python-brace-format
@@ -6224,6 +6645,20 @@ msgstr "{phone}のTelescopeアプリは、このアプリより古いバージ�
 #, python-brace-format
 msgid "The Telescope app on {phone} is older than this one. Update it on the phone."
 msgstr "{phone}のTelescopeアプリは、このアプリより古いバージョンです。スマートフォン側でアップデートしてください。"
+
+msgid "The USB link is already set up"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB link wasn't set up: {message}"
+msgstr ""
+
+msgid "The USB rule is not installed"
+msgstr ""
+
+#, python-brace-format
+msgid "The USB rule wasn't removed: {message}"
+msgstr ""
 
 msgid "The Windows part that provides the virtual camera"
 msgstr "仮想カメラを提供するWindowsコンポーネント"
@@ -6239,6 +6674,10 @@ msgstr "リンクが使用するこのコンピューターのアドレスです
 
 msgid "The app"
 msgstr "アプリ"
+
+#, python-brace-format
+msgid "The app is sending a picture of {width} by {height}, which is larger than Telescope takes. Lower the resolution in its settings."
+msgstr ""
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "低バッテリーとみなす残量です。充電中でも残量が減り続けている場合は対象になります。"
@@ -6303,6 +6742,10 @@ msgid "The camera's mode doesn't allow that setting."
 msgstr "カメラのモードにより、その設定は許可されていません。"
 
 msgid "The camera's photo settings could not be restored. Check its ISO and shutter speed."
+msgstr "カメラの写真設定を復元できませんでした。ISOとシャッター速度を確認してください。"
+
+#, python-brace-format
+msgid "The cameras weren't removed: {message}"
 msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
@@ -6327,16 +6770,16 @@ msgid "The colour that marks the sharp parts of the picture"
 msgstr "映像内のピントが合っているシャープな部分を示す色"
 
 msgid "The computer is low on memory."
-msgstr ""
+msgstr "コンピューターのメモリが少なくなっています。"
 
 msgid "The computer is running on battery."
-msgstr ""
+msgstr "コンピューターはバッテリーで動作しています。"
 
 msgid "The computer is saving power"
-msgstr ""
+msgstr "コンピューターが省電力中です"
 
 msgid "The computer is too slow for the effects in use."
-msgstr ""
+msgstr "使用中の効果に対して、コンピューターの処理能力が足りません。"
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Automatic to use Wi-Fi instead."
@@ -6344,7 +6787,7 @@ msgstr "接続が「USBのみ」に設定されています: {why}。Wi-Fiを使
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
-msgstr ""
+msgstr "接続が遅くなっています: {n} fps"
 
 msgid "The decoder failed"
 msgstr "デコーダーの失敗"
@@ -6402,6 +6845,9 @@ msgstr "設定する正確な値"
 msgid "The file type photos are saved as."
 msgstr "写真を保存するファイル形式です。"
 
+msgid "The first stream switches it on, which asks for your password."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "フォルダー名はプラグインと同じ名前で、英小文字、数字、_ のみを使用し、英字で始まる必要があります。"
 
@@ -6412,13 +6858,13 @@ msgid "The graphics card"
 msgstr "グラフィックス カード"
 
 msgid "The graphics card is busy"
-msgstr ""
+msgstr "グラフィックス カードが混雑しています"
 
 msgid "The graphics card was too slow"
-msgstr ""
+msgstr "グラフィックス カードの処理が遅すぎました"
 
 msgid "The height of the stream's box in pixels."
-msgstr ""
+msgstr "ストリームの枠の高さ（ピクセル）。"
 
 msgid "The high quality cutout didn't load on this computer. The normal one is used instead."
 msgstr "このコンピューターで高品質切り抜きを読み込めませんでした。代わりに標準の切り抜きが使用されます。"
@@ -6434,7 +6880,7 @@ msgid "The language of every text in the app"
 msgstr "アプリ内のすべてのテキストの言語"
 
 msgid "The last start of Telescope closed while it was looking for graphics cards. Telescope now draws on the processor and doesn't look again until it is updated."
-msgstr ""
+msgstr "前回の起動時、グラフィックス カードを探している最中にTelescopeが終了しました。以後は、アップデートされるまでプロセッサーで描画し、再び探しません。"
 
 #, python-brace-format
 msgid "The last start of Telescope closed while it was opening {card}. Telescope now uses another graphics card, or the processor if there is none left."
@@ -6466,11 +6912,17 @@ msgstr "スマートフォン版アプリが古いため「ダイナミック」
 msgid "The phone app that streams the camera to this computer"
 msgstr "カメラの映像をこのコンピューターにストリーミングするスマートフォン版アプリ"
 
+msgid "The phone couldn't start its microphone"
+msgstr ""
+
+msgid "The phone couldn't start the camera. Another app may be using it."
+msgstr ""
+
 msgid "The phone couldn't take the photo."
 msgstr "スマートフォンで写真を撮影できませんでした。"
 
 msgid "The phone couldn't take the photos"
-msgstr ""
+msgstr "スマートフォンで写真を撮影できませんでした"
 
 msgid "The phone didn't accept those photo settings."
 msgstr "スマートフォンがその写真設定を受け付けませんでした。"
@@ -6478,11 +6930,8 @@ msgstr "スマートフォンがその写真設定を受け付けませんでし
 msgid ""
 "The phone doesn't recognise this computer anymore.\n"
 "\n"
-"Click Add device to pair it again."
+"Click Add a source to pair it again."
 msgstr ""
-"スマートフォンがこのコンピューターを認識しなくなりました。\n"
-"\n"
-"「デバイスを追加」をクリックして再ペアリングしてください。"
 
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
@@ -6515,7 +6964,7 @@ msgstr ""
 
 #, python-brace-format
 msgid "The phone is hot: {n} fps"
-msgstr ""
+msgstr "スマートフォンが熱くなっています: {n} fps"
 
 msgid "The phone is on 2.4 GHz Wi-Fi which is slower and often crowded. A 5 GHz network or a cable will help the most."
 msgstr "スマートフォンが低速で混雑しやすい2.4 GHzのWi-Fiに接続されています。5 GHzネットワークにするかケーブルで接続すると最も効果的です。"
@@ -6542,10 +6991,19 @@ msgid "The phone isn't ready for photos yet. Try again in a moment."
 msgstr "スマートフォンの写真撮影の準備がまだできていません。しばらくしてから再試行してください。"
 
 msgid "The phone lowers its frame rate when it gets hot to protect itself. There is no way to override that."
-msgstr ""
+msgstr "スマートフォンは熱から身を守るため、熱くなるとフレームレートを下げます。これを上書きする方法はありません。"
 
 msgid "The phone meters on the point you picked by hand."
 msgstr "スマートフォンは手動で選択したポイントで測光しています。"
+
+msgid "The phone needs Android 12 or newer"
+msgstr ""
+
+msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
+msgstr "スマートフォンはH.264を標準の色で送る必要があります。LensLinkでHEVC、HDR、Logをオフにしてください。"
+
+msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgstr ""
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -6556,7 +7014,7 @@ msgid "The phone rejected the request to start streaming ({error})."
 msgstr "スマートフォンがストリーミング開始のリクエストを拒否しました（{error}）。"
 
 msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."
-msgstr ""
+msgstr "スマートフォンは、仮想カメラを満たせる最小のサイズで映像を送り、このコンピューターでデコードしやすくします。ズームや自動フレーミングを使うと、選んだサイズまで上がります。写真は撮影を始めたときのサイズを保ちます。"
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "スマートフォンからこのバージョンで読み取れないデータが送信されました。両方のアプリを同じバージョンにアップデートしてください。"
@@ -6612,24 +7070,24 @@ msgid "The photo arrived late. Saved {name}"
 msgstr "写真の受信が遅れました。{name}を保存しました"
 
 msgid "The photo is too big to stack in the memory there is"
-msgstr ""
+msgstr "写真が、使えるメモリに対して大きすぎてスタックできません"
 
 msgid "The photo was interrupted because the camera stopped."
 msgstr "カメラが停止したため、写真の撮影が中断されました。"
 
 msgid "The photo was interrupted."
-msgstr ""
+msgstr "写真の撮影が中断されました。"
 
 msgid "The photo's settings aren't numbers."
-msgstr ""
+msgstr "写真の設定が数値ではありません。"
 
 msgid "The photos are saved but couldn't be merged."
-msgstr ""
+msgstr "写真は保存されましたが、統合できませんでした。"
 
 #, python-brace-format
 msgid "The photos arrived late. Saved {name} and {n} more"
 msgid_plural "The photos arrived late. Saved {name} and {n} more"
-msgstr[0] ""
+msgstr[0] "写真が遅れて届きました。{name}と、ほか{n}枚を保存しました"
 
 msgid "The picture already looks right and needs no changes."
 msgstr "映像はすでに適切な状態のため、変更の必要はありません。"
@@ -6639,6 +7097,9 @@ msgstr "切り替え時に映像が一瞬揺れることがあります。"
 
 msgid "The picture changed. Take the empty room again."
 msgstr "映像が変化しました。もう一度無人の部屋を撮影してください。"
+
+msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
+msgstr ""
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "このコンピューター向けのダウンロードが提供されるまで、プラグインをオンにすることはできません。"
@@ -6682,7 +7143,7 @@ msgid "The processor"
 msgstr "プロセッサー"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
-msgstr ""
+msgstr "グラフィックス カードの処理が遅かったため、しばらくプロセッサーでデコードしています。その後、カードが再び処理を担当します。"
 
 msgid "The result may drift with the camera set to auto."
 msgstr "カメラが自動に設定されていると、結果が変動する可能性があります。"
@@ -6700,7 +7161,7 @@ msgid "The script was closed on the phone. Send again to show it."
 msgstr "スマートフォンで原稿が閉じられました。表示するには再送信してください。"
 
 msgid "The sender couldn't be started. It tries again with the next picture."
-msgstr ""
+msgstr "送信側を開始できませんでした。次の映像で再試行します。"
 
 msgid "The sender isn't running. Start it again to continue."
 msgstr "送信側が実行されていません。続行するには再度開始してください。"
@@ -6709,10 +7170,10 @@ msgid "The sender isn't sharing a picture. Check that it's running and sending."
 msgstr "送信側から映像が共有されていません。実行中で送信が行われているか確認してください。"
 
 msgid "The sender stopped. It tries again with the next picture."
-msgstr ""
+msgstr "送信側が停止しました。次の映像で再試行します。"
 
 msgid "The sharpest share of the frames that gets stacked."
-msgstr ""
+msgstr "スタックされるフレームのうち、最も鮮明なものの割合です。"
 
 msgid "The sheet as the camera sees it"
 msgstr "カメラに映ったままの用紙"
@@ -6722,6 +7183,9 @@ msgstr "他のアプリが仮想カメラから取得する画像のサイズ"
 
 msgid "The size the browser sends. If the camera doesn't support this size the browser sends what the camera can do."
 msgstr "ブラウザーが送信するサイズです。カメラがこのサイズに対応していない場合、カメラが対応するサイズで送信されます。"
+
+msgid "The size the phone sends. Auto takes 1920×1080 where the camera has it."
+msgstr ""
 
 msgid "The size the stream opens the camera at. Still images and GIFs work; transparent parts show the dark background."
 msgstr "ストリームがカメラを開くときのサイズです。静止画とGIFに対応しており、透過部分は暗い背景で表示されます。"
@@ -6780,6 +7244,9 @@ msgstr "写真の撮影中は動画が一時停止します…"
 msgid "The video pauses while the phone maker's Night, HDR and Bokeh modes take a photo."
 msgstr "スマートフォン独自のナイト、HDR、ボケ モードでの写真撮影中はビデオが一時停止します。"
 
+msgid "The virtual camera has to be switched on first, and the USB cable can then be used without adb. This needs your password once."
+msgstr ""
+
 msgid "The virtual camera has to be switched on first, which needs your password."
 msgstr "先に仮想カメラをオンにする必要があり、これにはパスワードが必要です。"
 
@@ -6788,7 +7255,7 @@ msgstr "仮想カメラがオフになっています"
 
 #, python-brace-format
 msgid "The virtual camera {device} is set to {format}, which Telescope can't write. Close the apps using it, or reload v4l2loopback without keep_format."
-msgstr ""
+msgstr "仮想カメラ{device}は{format}に設定されており、Telescopeが書き込めません。使用中のアプリを閉じるか、keep_formatを外してv4l2loopbackを再読み込みしてください。"
 
 msgid "The virtual microphone stopped taking audio."
 msgstr "仮想マイクへの音声の取り込みが停止しました。"
@@ -6810,13 +7277,13 @@ msgid "The webhook returned: {error}"
 msgstr "Webhookの応答: {error}"
 
 msgid "The width of the stream's box in pixels."
-msgstr ""
+msgstr "ストリームの枠の幅（ピクセル）。"
 
 msgid "Theme"
 msgstr "テーマ"
 
 msgid "Theme, colours, sizes, motion and language."
-msgstr ""
+msgstr "テーマ、色、サイズ、動き、言語。"
 
 msgid "There are none to remove"
 msgstr "削除するものがありません"
@@ -6876,21 +7343,24 @@ msgstr "このLUTのDOMAIN_MAXがDOMAIN_MINより大きくありません。"
 msgid "This Telescope has no shortcuts."
 msgstr "このTelescopeにはショートカットがありません。"
 
+msgid "This also sets up the USB link if it is missing."
+msgstr ""
+
 msgid "This app needs an update"
 msgstr "このアプリのアップデートが必要です"
 
 msgid "This camera can't set the ISO."
-msgstr ""
+msgstr "このカメラではISOを設定できません。"
 
 msgid "This camera can't set the focus for a photo."
-msgstr ""
+msgstr "このカメラでは写真のフォーカスを設定できません。"
 
 msgid "This camera can't set the shutter speed."
-msgstr ""
+msgstr "このカメラではシャッター速度を設定できません。"
 
 #, python-brace-format
 msgid "This camera can't set {what} for one photo."
-msgstr ""
+msgstr "このカメラでは、1枚の撮影で{what}を設定できません。"
 
 msgid "This camera can't take that kind of photo."
 msgstr "このカメラではその種類の写真を撮影できません。"
@@ -6903,26 +7373,29 @@ msgid "This can take a minute while Windows runs a security scan."
 msgstr "Windowsのセキュリティ スキャン実行中は1分ほどかかる場合があります。"
 
 msgid "This choice has no effect on Intel graphics."
-msgstr ""
+msgstr "この設定はIntelのグラフィックスには効果がありません。"
 
 msgid "This computer"
 msgstr "このコンピューター"
+
+msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
+msgstr ""
 
 msgid "This computer couldn't set up the video connection."
 msgstr "このコンピューターで映像接続を設定できませんでした。"
 
 msgid "This computer has no network"
-msgstr ""
+msgstr "このコンピューターはネットワークに接続されていません"
 
 msgid "This computer isn't connected to a network."
-msgstr ""
+msgstr "このコンピューターはネットワークに接続されていません。"
 
 #, python-brace-format
 msgid "This computer isn't connected to a network. Connect it to the same network as {phone}, or plug the phone in with a USB cable."
-msgstr ""
+msgstr "このコンピューターはネットワークに接続されていません。{phone}と同じネットワークに接続するか、USBケーブルでスマートフォンを接続してください。"
 
 msgid "This computer isn't connected to a network. Reconnect it, or plug the phone in with a USB cable."
-msgstr ""
+msgstr "このコンピューターはネットワークに接続されていません。再接続するか、USBケーブルでスマートフォンを接続してください。"
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "このコンピューターは現在ネットワークに接続されていません。USB経由でペアリングしてください。"
@@ -6964,28 +7437,31 @@ msgstr "このレンズはポイント フォーカスに対応していませ�
 msgid "This lens can't meter on a point."
 msgstr "このレンズはスポット測光に対応していません。"
 
+msgid "This lens can't set or hold exposure."
+msgstr "このレンズでは露出の設定と保持ができません。"
+
+msgid "This lens can't set or hold focus."
+msgstr "このレンズではフォーカスの設定と保持ができません。"
+
+msgid "This lens can't set or hold white balance."
+msgstr "このレンズではホワイト バランスの設定と保持ができません。"
+
 msgid "This lens has no Night mode to offer"
-msgstr ""
+msgstr "このレンズには夜景モードがありません"
 
 msgid "This lens has no flash to use as a torch"
 msgstr "このレンズにはライトとして使用できるフラッシュがありません"
-
-msgid "This lens has no manual exposure"
-msgstr "このレンズは手動露出に対応していません"
-
-msgid "This lens has no manual focus"
-msgstr "このレンズは手動フォーカスに対応していません"
-
-msgid "This lens has no manual white balance"
-msgstr "このレンズは手動ホワイト バランスに対応していません"
 
 msgid "This lens has no optical stabilisation"
 msgstr "このレンズには光学式手ぶれ補正がありません"
 
 msgid "This lens takes one photo at a time"
-msgstr ""
+msgstr "このレンズは一度に1枚だけ撮影します"
 
 msgid "This mode sets its own exposure"
+msgstr "このモードは独自に露出を設定します"
+
+msgid "This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."
 msgstr ""
 
 #, python-brace-format
@@ -6997,14 +7473,14 @@ msgid "This one-time download (about {mb} MB) is shared by every plugin that fin
 msgstr "この初回のみのダウンロード（約{mb} MB）は、画像内の人物を検出するすべてのプラグインで共有されます。"
 
 msgid "This phone can't set the ISO."
-msgstr ""
+msgstr "このスマートフォンではISOを設定できません。"
 
 msgid "This phone can't set the shutter speed."
-msgstr ""
+msgstr "このスマートフォンではシャッター速度を設定できません。"
 
 #, python-brace-format
 msgid "This phone can't set {what} for one photo."
-msgstr ""
+msgstr "このスマートフォンでは、1枚の撮影で{what}を設定できません。"
 
 msgid "This phone can't take photos from Telescope yet. Update the app on the phone."
 msgstr "このスマートフォンではまだTelescopeから写真を撮影できません。スマートフォン版アプリをアップデートしてください。"
@@ -7028,7 +7504,7 @@ msgid "This phone's camera can't take that photo."
 msgstr "このスマートフォンのカメラではその写真を撮影できません。"
 
 msgid "This picture can't be shared."
-msgstr ""
+msgstr "この映像は共有できません。"
 
 msgid "This plugin can't be switched off. Telescope needs it to work."
 msgstr "このプラグインはオフにできません。Telescopeの動作に必要です。"
@@ -7058,8 +7534,8 @@ msgid "This version"
 msgstr "現在のバージョン"
 
 #, python-brace-format
-msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
-msgstr "このバージョンのTelescopeは{phone}との接続を暗号化するため、再ペアリングが必要です。「デバイスを追加」をクリックしてコードをもう一度スキャンしてください。"
+msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add a source and scan the code again."
+msgstr ""
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "四隅のポイントが密集しているか一直線上に並んでいたため使用されませんでした。用紙の各角に1つずつポイントを指定し直してください。"
@@ -7077,10 +7553,10 @@ msgid "Tilt"
 msgstr "チルト"
 
 msgid "Time between frames"
-msgstr ""
+msgstr "フレーム間隔"
 
 msgid "Time between photos"
-msgstr ""
+msgstr "写真間隔"
 
 msgid "Timed out"
 msgstr "タイムアウトしました"
@@ -7117,10 +7593,10 @@ msgid "Tools"
 msgstr "ツール"
 
 msgid "Tooltip delay"
-msgstr ""
+msgstr "ツールチップの表示遅延"
 
 msgid "Top"
-msgstr ""
+msgstr "上"
 
 msgid "Top left"
 msgstr "左上"
@@ -7128,11 +7604,14 @@ msgstr "左上"
 msgid "Top right"
 msgstr "右上"
 
+msgid "Top right of this window"
+msgstr ""
+
 msgid "Torch"
 msgstr "ライト"
 
 msgid "Trade places with"
-msgstr ""
+msgstr "位置を入れ替える"
 
 msgid "Trails"
 msgstr "光跡"
@@ -7141,14 +7620,14 @@ msgid "Transforms"
 msgstr "変形"
 
 msgid "Transition"
-msgstr ""
+msgstr "切り替え"
 
 msgid "Transparent background"
-msgstr ""
+msgstr "背景を透明に"
 
 #, python-brace-format
 msgid "Triggers: {triggers}, photos: {photos}, last at {time}"
-msgstr ""
+msgstr "トリガー: {triggers}、写真: {photos}、最終: {time}"
 
 msgid "Troubleshooting"
 msgstr "トラブルシューティング"
@@ -7172,7 +7651,7 @@ msgid "Try lower quality."
 msgstr "画質を下げてみてください。"
 
 msgid "Tungsten"
-msgstr ""
+msgstr "白熱灯"
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "すべてのフィルターをオフにして、フィルターなしの映像を確認します。"
@@ -7182,6 +7661,15 @@ msgstr "オフにする"
 
 msgid "Turn on"
 msgstr "オンにする"
+
+msgid "Turn on Send phone mic to OBS in LensLink"
+msgstr ""
+
+msgid "Turn on USB debugging on an Android 12 or newer phone and plug it in. For Wi-Fi, connect it with adb first."
+msgstr ""
+
+msgid "Turn on Wireless debugging and keep the phone on the same network as this computer. If it still doesn't show up, connect it with adb again."
+msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "まずスマートフォン マイクをオンにしてください。カメラがオフの場合、マイクのみがストリーミングされます。"
@@ -7193,7 +7681,7 @@ msgid "Turn the grade off to see the camera's original colours."
 msgstr "グレーディングをオフにして、カメラ本来の色を表示します。"
 
 msgid "Turn the left eye's picture to line it up with the right."
-msgstr ""
+msgstr "左目の映像を右目に合わせて回転させます。"
 
 msgid "Turn the phone's camera back on."
 msgstr "スマートフォンのカメラを再びオンにします。"
@@ -7201,14 +7689,20 @@ msgstr "スマートフォンのカメラを再びオンにします。"
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "スマートフォンのカメラをオフにし、マイクのストリーミングを続けます。"
 
+msgid "Turn the picture over when the phone is turned upside down."
+msgstr "スマートフォンを逆さまにすると、映像も上下逆にします。"
+
+msgid "Turn the picture to match the phone, including quarter turns. The picture changes shape when that happens."
+msgstr "スマートフォンの向きに合わせて映像を回転します（90度単位も含む）。その際、映像の縦横比が変わります。"
+
 msgid "Turn the right eye's picture to line it up with the left."
-msgstr ""
+msgstr "右目の映像を左目に合わせて回転させます。"
 
 msgid "Turn the tools off and set the guides and scope back to default."
 msgstr "ツールをオフにし、ガイドとスコープをデフォルトに戻します。"
 
 msgid "Turn this off"
-msgstr ""
+msgstr "これをオフにする"
 
 msgid "Turn two phones into one 3D picture, side by side for a headset or red and cyan for glasses."
 msgstr "2台のスマートフォンを1つの3D映像に変換します（ヘッドセット用のサイド バイ サイド、またはメガネ用の赤/シアン）。"
@@ -7217,14 +7711,14 @@ msgid "Turn two running streams into one 3D picture."
 msgstr "実行中の2つのストリームを1つの3D映像に変換します。"
 
 msgid "Turning it off will help."
-msgstr ""
+msgstr "オフにすると改善します。"
 
 msgid "Turning off an effect or lowering the frame rate will help."
-msgstr ""
+msgstr "効果をオフにするか、フレームレートを下げると改善します。"
 
 #, python-brace-format
 msgid "Turning off {name} will help the most."
-msgstr ""
+msgstr "{name}をオフにすると最も効果があります。"
 
 msgid "Turning the phone's camera on…"
 msgstr "スマートフォンのカメラをオンにしています…"
@@ -7259,14 +7753,17 @@ msgstr "USBケーブル"
 msgid "USB can't be used until adb is installed"
 msgstr "adbがインストールされるまでUSBは使用できません"
 
-msgid "USB can't be used until adb is installed (Add device can get it)"
-msgstr "adbがインストールされるまでUSBは使用できません（「デバイスを追加」から取得可能）"
+msgid "USB can't be used until adb is installed (Add a source can get it)"
+msgstr ""
+
+msgid "USB link"
+msgstr ""
 
 msgid "USB needs adb, Google's tool for talking to Android phones."
 msgstr "USB接続には、Androidスマートフォンと通信するためのGoogleのツール「adb」が必要です。"
 
-msgid "USB needs adb, which Add device can get."
-msgstr "USB接続にはadbが必要です（「デバイスを追加」から取得できます）。"
+msgid "USB needs adb, which Add a source can get."
+msgstr ""
 
 msgid "USB not available"
 msgstr "USBが利用できません"
@@ -7316,8 +7813,11 @@ msgstr "アンロード完了 - {message}"
 msgid "Unloading..."
 msgstr "アンロード中..."
 
-msgid "Unlocked"
+msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
 msgstr ""
+
+msgid "Unlocked"
+msgstr "ロック解除"
 
 msgid "Unmute"
 msgstr "ミュート解除"
@@ -7333,6 +7833,9 @@ msgstr "下部バーのピン留めを解除"
 
 msgid "Update"
 msgstr "アップデート"
+
+msgid "Update Telescope on the phone to add it"
+msgstr ""
 
 msgid "Update Telescope on the phone to show a script there."
 msgstr "スマートフォンに原稿を表示するには、スマートフォンのTelescopeをアップデートしてください。"
@@ -7357,6 +7860,10 @@ msgstr "アップデートの準備完了"
 
 #, python-brace-format
 msgid "Update the Telescope app on {phone} to connect"
+msgstr "接続するには、{phone}のTelescopeアプリをアップデートしてください"
+
+#, python-brace-format
+msgid "Update the Telescope app on {phone} to pair over the network."
 msgstr ""
 
 msgid "Update the phone app"
@@ -7388,7 +7895,7 @@ msgid "Updating also installs it for your user with a Start menu entry and remov
 msgstr "アップデートすると、現在のユーザー向けにスタート メニューの項目とともにインストールされ、この展開されたコピーは削除されます。設定とペアリング済みのスマートフォンは引き継がれます。"
 
 msgid "Updating needs admin permission because Telescope is installed for all users."
-msgstr ""
+msgstr "Telescopeがすべてのユーザー向けにインストールされているため、アップデートには管理者の権限が必要です。"
 
 msgid "Updating the phone app over USB…"
 msgstr "USB経由でスマートフォン版アプリをアップデート中…"
@@ -7403,7 +7910,7 @@ msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "USBまたはWi-Fiを使用するか、Telescopeに自動選択させます。"
 
 msgid "Use a fixed bitrate"
-msgstr ""
+msgstr "固定ビットレートを使う"
 
 msgid "Use default"
 msgstr "デフォルトを使用"
@@ -7412,13 +7919,13 @@ msgid "Use extra noise reduction and sharpening on the photo only, not the video
 msgstr "ビデオではなく写真にのみ、追加のノイズ低減とシャープ化を適用します。撮影に少し時間がかかります。"
 
 msgid "Use full colours with brighter text and lines."
-msgstr ""
+msgstr "文字と線をより明るくし、色をフルで使います。"
 
 msgid "Use full quality"
-msgstr ""
+msgstr "最高品質を使う"
 
 msgid "Use graphics card"
-msgstr ""
+msgstr "グラフィックス カードを使う"
 
 msgid "Use green, blue or a colour picked from the preview as the screen colour."
 msgstr "緑、青、またはプレビューから選択した色を背景色として使用します。"
@@ -7440,13 +7947,13 @@ msgid "Use the browser's microphone on this computer while streaming. Apps list 
 msgstr "ストリーミング中、ブラウザーのマイクをこのコンピューターで使用します。他のアプリには「{name}」として表示されます。"
 
 msgid "Use the camera's own ISO."
-msgstr ""
+msgstr "このカメラ自身のISOを使います。"
 
 msgid "Use the camera's own shutter speed."
-msgstr ""
+msgstr "このカメラ自身のシャッター速度を使います。"
 
 msgid "Use the phone maker's Night mode for the photos."
-msgstr ""
+msgstr "写真にはスマートフォンメーカーの夜景モードを使います。"
 
 #, python-brace-format
 msgid "Use the phone's microphone on this computer while streaming. Apps list it as “{name}”."
@@ -7456,22 +7963,25 @@ msgid "Use the phone's microphone on this computer."
 msgstr "スマートフォンのマイクをこのコンピューターで使用します。"
 
 msgid "Use the size I picked"
-msgstr ""
+msgstr "選んだサイズを使う"
 
 msgid "Use zoom"
+msgstr "ズームを使う"
+
+msgid "Using adb"
 msgstr ""
 
 #, python-brace-format
 msgid "Using {card}"
-msgstr ""
+msgstr "{card}を使用中"
 
 #, python-brace-format
 msgid "Using {card} with DirectX 12"
-msgstr ""
+msgstr "{card}をDirectX 12で使用中"
 
 #, python-brace-format
 msgid "Using {card} with Vulkan"
-msgstr ""
+msgstr "{card}をVulkanで使用中"
 
 msgid "VB-Audio Virtual Cable required. It's a free virtual audio cable by VB-Audio."
 msgstr "VB-Audio Virtual Cableが必要です。VB-Audioによる無料の仮想オーディオ ケーブルです。"
@@ -7522,10 +8032,10 @@ msgid "Video"
 msgstr "映像"
 
 msgid "Video paused while exposing"
-msgstr ""
+msgstr "露出中は映像を一時停止しています"
 
 msgid "Video will come back when done."
-msgstr ""
+msgstr "完了後に映像が戻ります。"
 
 msgid "Vignette"
 msgstr "ビネット"
@@ -7544,19 +8054,19 @@ msgid "Virtual camera is set up differently"
 msgstr "仮想カメラが異なる設定になっています"
 
 msgid "Virtual camera problem"
-msgstr ""
+msgstr "仮想カメラの問題"
 
 msgid "Vision download required"
 msgstr "Visionのダウンロードが必要"
 
 msgid "Vulkan first"
-msgstr ""
+msgstr "Vulkanを優先"
 
 msgid "Vulkan first is the default and how Telescope drew before. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
-msgstr ""
+msgstr "Vulkanを優先は既定の動作で、以前のTelescopeと同じ描画方法です。DirectX 12を優先すると、グラフィックス カードが効果へ映像をメモリ経由でコピーせずに渡せます。カードによっては、効果を使う際のプロセッサーの負荷が下がる一方で、メモリの使用量が増えることがあります。変更は再起動後に適用されます。"
 
 msgid "W"
-msgstr ""
+msgstr "W"
 
 #. keep these short, they sit in the slider's narrow readout column
 msgid "Waist"
@@ -7578,10 +8088,18 @@ msgid "Waiting for a browser"
 msgstr "ブラウザーを待機中"
 
 msgid "Waiting for a phone that can take photos"
-msgstr ""
+msgstr "写真を撮れるスマートフォンを待っています"
 
 msgid "Waiting for camera"
 msgstr "カメラを待機中"
+
+#, python-brace-format
+msgid "Waiting for the app to send RTMP to port {port}"
+msgstr ""
+
+#, python-brace-format
+msgid "Waiting for the app to send SRT to port {port}"
+msgstr ""
 
 msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 msgstr "ブラウザーを待機中。「ブラウザー カメラ」カードのコードをスキャンして「開始」をタップしてください。"
@@ -7589,11 +8107,14 @@ msgstr "ブラウザーを待機中。「ブラウザー カメラ」カード�
 msgid "Waiting for the first frame…"
 msgstr "最初のフレームを待機中…"
 
+msgid "Waiting for the first picture from the phone"
+msgstr "スマートフォンから最初の映像を待っています"
+
 msgid "Waiting for the graphics card"
 msgstr "グラフィックス カードを待機"
 
 msgid "Waiting for the next photo"
-msgstr ""
+msgstr "次の写真を待っています"
 
 msgid "Waiting for the phone"
 msgstr "スマートフォンを待機中"
@@ -7603,6 +8124,10 @@ msgid "Waiting for the phone's camera... ({seconds}s)"
 msgstr "スマートフォンのカメラを待機中... ({seconds}秒)"
 
 msgid "Waiting for the picture"
+msgstr "映像を待っています"
+
+#, python-brace-format
+msgid "Waiting for {name}"
 msgstr ""
 
 #, python-brace-format
@@ -7613,13 +8138,13 @@ msgid "Warm"
 msgstr "やや高温"
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
-msgstr ""
+msgstr "同じWi-Fi上のヘッドセットのブラウザーで、3D映像を見ることができます。"
 
 msgid "Watch the phone's battery and temperature and get a warning when they get too low or too high."
 msgstr "スマートフォンのバッテリー残量と温度を監視し、低すぎたり高すぎたりしたときに警告を受け取ります。"
 
 msgid "Watch the zones and take photos when something moves in them."
-msgstr ""
+msgstr "ゾーンを見張り、中で何かが動くと撮影します。"
 
 #, python-brace-format
 msgid "Watched stats for {n} s"
@@ -7633,6 +8158,9 @@ msgstr "ウェブカメラ"
 
 msgid "Webcams"
 msgstr "ウェブカメラ"
+
+msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
+msgstr ""
 
 msgid "Webhook"
 msgstr "Webhook"
@@ -7652,15 +8180,15 @@ msgstr "サインがオンまたはオフになったときに送信される内
 msgid "What the shortcut does"
 msgstr "ショートカットの動作"
 
-msgid "What to add"
-msgstr "追加する項目"
+msgid "What your phones call this computer."
+msgstr ""
 
-msgid "What your phones call it"
-msgstr "スマートフォンに表示される名称"
+msgid "What your phones call this computer. It applies to phones you pair from now on."
+msgstr ""
 
 #, python-brace-format
 msgid "What {name} adds to every frame"
-msgstr ""
+msgstr "{name}が各フレームに加える効果"
 
 msgid "What's new"
 msgstr "新機能"
@@ -7690,7 +8218,7 @@ msgid "Where the cards sit in the window."
 msgstr "ウィンドウ内でのカードの配置場所。"
 
 msgid "Where the photos go. Click to open the folder."
-msgstr ""
+msgstr "写真の保存先です。クリックするとフォルダーを開きます。"
 
 msgid "Where your desktop lets you change the keys of global shortcuts."
 msgstr "デスクトップ環境側でグローバル ショートカットのキーを変更する場所です。"
@@ -7701,14 +8229,11 @@ msgstr "AIアプリに対して設定の閲覧のみを許可するか、変更�
 msgid "Whether the sign is on air right now"
 msgstr "サインが現在オンエア中かどうか"
 
-msgid "Which device to stream from"
-msgstr "ストリーミング元のデバイス"
-
 msgid "Which graphics API is tried first"
-msgstr ""
+msgstr "最初に試すグラフィックスAPI"
 
 msgid "Which graphics card Telescope uses"
-msgstr ""
+msgstr "Telescopeが使うグラフィックス カード"
 
 msgid "Which of this computer's addresses the code points to."
 msgstr "コードが指し示すこのコンピューターのアドレスです。"
@@ -7722,6 +8247,9 @@ msgstr "ショートカットが選択するオプション"
 msgid "Which scope is drawn on the preview."
 msgstr "プレビューに表示するスコープです。"
 
+msgid "Which source to stream from"
+msgstr ""
+
 msgid "Which way the bands run."
 msgstr "バンドが流れる方向です。"
 
@@ -7729,7 +8257,7 @@ msgid "While Telescope is in the background"
 msgstr "Telescopeがバックグラウンドにある場合"
 
 msgid "While effects are lighter, let Auto framing find your face rather than your body. That costs a fraction as much and only happens at Head or Chest with Show hands off."
-msgstr ""
+msgstr "効果を軽くしている間は、自動フレーミングが体ではなく顔を見つけるようにします。顔の検出は体より負荷が小さく、頭部または胸部で「手を表示」をオフにしているときだけ行われます。"
 
 msgid "White"
 msgstr "白"
@@ -7756,6 +8284,9 @@ msgstr "幅"
 msgid "Will output on {camera} once the stream there sends a picture."
 msgstr "該当のストリームから映像が送信されると、{camera}に出力されます。"
 
+msgid "Windows Firewall blocks phones here"
+msgstr ""
+
 msgid "Windows asks for admin access."
 msgstr "Windowsが管理者権限を求めます。"
 
@@ -7765,14 +8296,17 @@ msgstr "Windowsから許可を求められます。"
 msgid "Windows can't use this key everywhere"
 msgstr "Windowsはこのキーをすべての場所で使用できません"
 
-msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
+msgid "Windows couldn't add the rule. Allow Telescope in Windows Security under Firewall & network protection, Allow an app through firewall."
 msgstr ""
+
+msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
+msgstr "Windowsが管理者としてインストーラーを起動できませんでした。何も変更されていません。ダウンロード ページを開いて手動でアップデートするか、もう一度お試しください。"
 
 msgid "Windows didn't get permission to install VB-Cable."
 msgstr "VB-CableをインストールするためのWindowsの許可が得られませんでした。"
 
 msgid "Windows didn't get permission to update Telescope. Nothing changed. Open the download page to update it yourself, or try again."
-msgstr ""
+msgstr "WindowsがTelescopeのアップデート権限を取得できませんでした。何も変更されていません。ダウンロード ページを開いて手動でアップデートするか、もう一度お試しください。"
 
 msgid "Windows or your security software is blocking Telescope from the webcam. Allow it there, then start the webcam again."
 msgstr "Windowsまたはセキュリティ ソフトがTelescopeのウェブカメラへのアクセスをブロックしています。そちらで許可してから、ウェブカメラをもう一度開始してください。"
@@ -7780,17 +8314,20 @@ msgstr "Windowsまたはセキュリティ ソフトがTelescopeのウェブカ�
 msgid "Windows refused to register the driver (regsvr32 failed)"
 msgstr "Windowsがドライバーの登録を拒否しました（regsvr32に失敗しました）"
 
-msgid "Wipe"
+msgid "Windows treats this network as Public and its firewall blocks phones. Allow lets devices on this network reach Telescope and nothing else."
 msgstr ""
+
+msgid "Wipe"
+msgstr "ワイプ"
 
 msgid "With Wait screen switched off in Plugins the whole picture gets blurred instead."
 msgstr "「プラグイン」で待機画面がオフになっている場合、代わりに画面全体がぼかされます。"
 
-msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
-msgstr "Spoutキャプチャがない場合、デバイス選択に送信元が表示されず、「Spoutキャプチャ」カードも表示されません。"
+msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+msgstr ""
 
 msgid "Without Spout send the Spout send card is gone and no picture is shared."
-msgstr ""
+msgstr "「Spout送信」プラグインがないと、「Spout送信」カードが消え、映像は共有されません。"
 
 msgid "Without it there's no Filters card and the picture isn't sharpened, cleaned up or finished."
 msgstr "このプラグインがない場合、「フィルター」カードは表示されず、映像のシャープ化、ノイズ除去、仕上げ処理は行われません。"
@@ -7847,7 +8384,7 @@ msgid "Without the Photos plugin there's no Photos card and no Take photo shortc
 msgstr "写真プラグインがない場合、「写真」カードは表示されず、「写真を撮影」ショートカットも利用できません。"
 
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
-msgstr ""
+msgstr "「カメラトラップ」プラグインがないと、「カメラトラップ」カードが表示されず、動きの監視もされません。"
 
 msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
 msgstr "「プリセット」プラグインがない場合、ヘッダーに「プリセット」ボタンが表示されません（保存されたプリセットは削除されません）。"
@@ -7868,7 +8405,7 @@ msgid "Without the Several cameras in one picture plugin there's no One picture 
 msgstr "「複数のカメラを1つの画面に」プラグインがない場合、「1つの画面」カードは表示されず、各ストリームはそれぞれのカメラにのみ出力されます。"
 
 msgid "Without the Stargazer plugin there's no Stargazer card and no frames are stacked."
-msgstr ""
+msgstr "「星空観察」プラグインがないと、「星空観察」カードが表示されず、フレームもスタックされません。"
 
 msgid "Without the Stats plugin there's no Stats card. The stream is not affected."
 msgstr "「統計」プラグインがない場合、「統計」カードは表示されません。ストリームには影響しません。"
@@ -7885,8 +8422,8 @@ msgstr "変形プラグインがない場合、「変形」カードは表示さ
 msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
 msgstr "「待機画面」プラグインがない場合、「設定」に待機画面が表示されず、ストリームの合間にアプリに黒い画面または何も表示されないことがあります。"
 
-msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
-msgstr "「ウェブカメラ」プラグインがない場合、デバイス選択にウェブカメラが表示されず、「ウェブカメラ」カードも表示されません。"
+msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
+msgstr ""
 
 msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
 msgstr "プラグインがない場合、それがTelescopeに追加した機能は削除されます。プラグインの設定は、再度オンにしたときのために保存されます。"
@@ -7907,11 +8444,15 @@ msgstr "文字"
 msgid "Wrote {first} and {second}"
 msgstr "{first}と{second}を書き込みました"
 
-msgid "X"
+#, python-brace-format
+msgid "Wrote {path}"
 msgstr ""
 
+msgid "X"
+msgstr "X"
+
 msgid "Y"
-msgstr ""
+msgstr "Y"
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "黄: リミッターがピークを抑えています。赤: 音割れが発生しました。"
@@ -7942,9 +8483,6 @@ msgstr[0] "「プラグイン」でオフに設定されています。元に戻
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "デスクトップ環境によりグローバル ショートカットの確認が求められ、デスクトップ環境の設定でキーを変更できます。デスクトップ環境によって割り当てられたキーが各ショートカットの横に表示されます。"
 
-msgid "Your devices"
-msgstr "登録デバイス"
-
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "設定したホイールとカーブでは映像がクリップしてしまうため、「自動」は変更の一部のみを適用しました。"
 
@@ -7956,6 +8494,9 @@ msgstr "システム設定を変更するには、パスワード（pkexecまた
 
 msgid "Your password (pkexec or sudo) is required."
 msgstr "パスワード（pkexecまたはsudo）が必要です。"
+
+msgid "Your password is needed to switch on the virtual camera and set up the USB link."
+msgstr ""
 
 msgid "Your password is needed to switch on the virtual camera."
 msgstr "仮想カメラをオンにするにはパスワードが必要です。"
@@ -7969,6 +8510,9 @@ msgstr "パスワードが必要です。"
 msgid "Your settings couldn't be read"
 msgstr "設定を読み込めませんでした"
 
+msgid "Your sources"
+msgstr ""
+
 msgid "Zebras"
 msgstr "ゼブラ"
 
@@ -7980,7 +8524,7 @@ msgid "Zippy"
 msgstr "イナズマ"
 
 msgid "Zones"
-msgstr ""
+msgstr "ゾーン"
 
 msgid "Zoom"
 msgstr "ズーム"
@@ -8039,6 +8583,12 @@ msgstr "USBを使用するにはadbが必要ですが、Telescopeで<a href=\"{l
 msgid "adb is required for USB but isn't installed. Wi-Fi works without it."
 msgstr "USBを使用するにはadbが必要ですが、インストールされていません。Wi-Fiならadbなしでも動作します。"
 
+msgid "adb isn't installed"
+msgstr ""
+
+msgid "adb not found"
+msgstr ""
+
 msgid "adb.exe or platform-tools zip (adb.exe *.zip)"
 msgstr "adb.exeまたはplatform-toolsのzip（adb.exe *.zip）"
 
@@ -8066,7 +8616,7 @@ msgstr "オーディオ 音声 声 入力 音量 audio sound voice input volume"
 
 msgctxt "search"
 msgid "auto framing face head body tracking power saving lighter effects processor battery"
-msgstr ""
+msgstr "オートフレーミング 顔 頭 体 追跡 省電力 軽い効果 プロセッサー バッテリー auto framing face head body tracking power saving lighter effects processor battery"
 
 msgctxt "search"
 msgid "auto start stop camera app opens discord obs zoom meet teams phone device ready idle hands free"
@@ -8074,7 +8624,7 @@ msgstr "自動 開始 停止 カメラ アプリ 起動 スマートフォン �
 
 msgctxt "search"
 msgid "automatic adjustments adjusting lag stutter choppy falling behind slow computer old pc frames late step down lighter effects power saving dynamic bitrate frame rate stream size resolution 4k"
-msgstr ""
+msgstr "自動調整 遅れ カクつき 遅延 フレーム 軽い効果 省電力 ダイナミック ビットレート フレームレート ストリーム サイズ 解像度 4K automatic adjustments adjusting lag stutter choppy falling behind slow computer old pc frames late step down lighter effects power saving dynamic bitrate frame rate stream size resolution 4k"
 
 msgctxt "search"
 msgid "automatic updates auto check every day background"
@@ -8098,7 +8648,7 @@ msgstr "バッテリー 電源 省電力 ワット ノートpc プロセッサ c
 
 msgctxt "search"
 msgid "battery saver power saver profile mode laptop effects power saving"
-msgstr ""
+msgstr "バッテリー セーバー 省電力 プロファイル モード ラップトップ 効果 battery saver power saver profile mode laptop effects power saving"
 
 msgid "blue"
 msgstr "青"
@@ -8130,7 +8680,7 @@ msgstr "色 カラー テーマ 外観 モノクロ カラフル 紫 色相 ア�
 
 msgctxt "search"
 msgid "contrast accessibility vision bright text lines outline colours"
-msgstr ""
+msgstr "コントラスト アクセシビリティ 視覚 明るい 文字 線 輪郭 色 contrast accessibility vision bright text lines outline colours"
 
 msgid "contrast and blacks"
 msgstr "コントラストと黒レベル"
@@ -8141,7 +8691,7 @@ msgstr "コピー 診断情報 情報 システム 詳細 copy diagnostics info 
 
 msgctxt "search"
 msgid "corners round rounded sharp square radius shape"
-msgstr ""
+msgstr "角 丸角 角丸 四角 半径 形 corners round rounded sharp square radius shape"
 
 msgctxt "search"
 msgid "crop framing"
@@ -8164,18 +8714,18 @@ msgstr "待機時間 タイムアウト アイドル 秒 分 猶予期間 自動
 
 msgctxt "search"
 msgid "density compact comfortable spacing padding room tight cramped"
-msgstr ""
+msgstr "密度 コンパクト ゆったり 間隔 余白 詰める density compact comfortable spacing padding room tight cramped"
 
 msgctxt "search"
 msgid "directx dx12 vulkan graphics api priority processor cpu memory ram usage laptop windows"
-msgstr ""
+msgstr "DirectX Vulkan グラフィックス API 優先 プロセッサー CPU メモリ RAM 使用量 ラップトップ Windows directx dx12 vulkan graphics api priority processor cpu memory ram usage laptop windows"
 
 msgid "down"
 msgstr "下"
 
 msgctxt "search"
 msgid "dynamic bitrate frame rate fps connection wifi slow lower"
-msgstr ""
+msgstr "ダイナミック ビットレート フレームレート fps 接続 Wi-Fi 遅い 下げる dynamic bitrate frame rate fps connection wifi slow lower"
 
 msgctxt "search"
 msgid "edge"
@@ -8183,6 +8733,12 @@ msgstr "エッジ 輪郭 シャープ edge"
 
 msgctxt "search"
 msgid "effects step down quality lag late frames background auto framing"
+msgstr "効果 段階的に下げる 画質 遅れ フレーム 背景 自動フレーミング effects step down quality lag late frames background auto framing"
+
+msgid "firewalld blocks the phone"
+msgstr ""
+
+msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
 msgstr ""
 
 msgctxt "search"
@@ -8191,7 +8747,7 @@ msgstr "フォーカス ピーキング ゼブラ フォールスカラー ス�
 
 #, python-brace-format
 msgid "focus {distance}"
-msgstr ""
+msgstr "フォーカス {distance}"
 
 #, python-brace-format
 msgid "frames waited {n} for the card"
@@ -8225,11 +8781,11 @@ msgstr "グローバル システム全体 ホットキー バックグラウン
 
 msgctxt "search"
 msgid "gpu graphics card busy game balance processor cpu move effects"
-msgstr ""
+msgstr "GPU グラフィックス カード 混雑 ゲーム バランス プロセッサー CPU 効果を移動 gpu graphics card busy game balance processor cpu move effects"
 
 msgctxt "search"
 msgid "gpu graphics card nvidia amd intel integrated discrete laptop hybrid switch choose select"
-msgstr ""
+msgstr "GPU グラフィックス カード NVIDIA AMD Intel 内蔵 ディスクリート ラップトップ ハイブリッド 切り替え 選択 gpu graphics card nvidia amd intel integrated discrete laptop hybrid switch choose select"
 
 msgid "green"
 msgstr "緑"
@@ -8255,6 +8811,19 @@ msgstr "ホットキー キーバインド キー割り当て プッシュトゥ
 msgctxt "search"
 msgid "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
 msgstr "ハードウェア アクセラレーション gpu グラフィックカード nvidia cuda amd intel vaapi d3d11 デコード 高速化 cpu プロセッサ ノートpc 4k hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k"
+
+msgid "iPhone with LensLink"
+msgstr ""
+
+#, python-brace-format
+msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone's IP address"
+msgstr ""
+
+msgid "iPhone? Use Browser camera"
+msgstr ""
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -8338,7 +8907,7 @@ msgstr "modprobeに失敗しました"
 
 msgctxt "search"
 msgid "motion animation animations reduce reduced off movement transitions"
-msgstr ""
+msgstr "モーション アニメーション 動き 減らす 削減 オフ 切り替え motion animation animations reduce reduced off movement transitions"
 
 msgctxt "search"
 msgid "multiple second cameras add camera several streams remove virtual cameras"
@@ -8360,7 +8929,7 @@ msgid "no picture picked"
 msgstr "画像未選択"
 
 msgid "noise reduction"
-msgstr ""
+msgstr "ノイズ低減"
 
 msgid "not streaming"
 msgstr "ストリーミング停止中"
@@ -8463,6 +9032,10 @@ msgid "reload failed"
 msgstr "リロードに失敗しました"
 
 msgctxt "search"
+msgid "remove uninstall undo all cameras usb link rule unload"
+msgstr ""
+
+msgctxt "search"
 msgid "resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 msgstr "解像度 出力サイズ 1080p 720p 4k 縦向き 横向き アスペクト比 カスタム 幅 高さ ピクセル 適用 再ロード resolution output size 1080p 720p 4k portrait landscape aspect ratio custom width height pixels apply reload"
 
@@ -8480,7 +9053,7 @@ msgid "seconds"
 msgstr "秒"
 
 msgid "sharpening"
-msgstr ""
+msgstr "シャープ化"
 
 msgid "sky blue"
 msgstr "スカイブルー"
@@ -8493,6 +9066,10 @@ msgctxt "search"
 msgid "smart home light home assistant url http request automation"
 msgstr "スマートホーム 照明 ライト home assistant url http リクエスト 自動化 smart home light home assistant url http request automation"
 
+msgctxt "search"
+msgid "sources add phone browser camera webcam plugged in hide eye remove rename computer name"
+msgstr ""
+
 msgid "spring green"
 msgstr "スプリンググリーン"
 
@@ -8502,7 +9079,7 @@ msgstr "安定版 nightly ベータ リリース トラック ビルド テス�
 
 msgctxt "search"
 msgid "stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
-msgstr ""
+msgstr "ストリーム サイズ 解像度 4K 1080p 720p 小さく 下げる デコード 遅い フレーム遅れ stream size resolution 4k 1080p 720p smaller lower decode slow late frames"
 
 msgctxt "search"
 msgid "stretch squish aspect tall"
@@ -8518,10 +9095,10 @@ msgstr "タブレット スマートフォン スマホ 画面 ページ リン�
 
 msgctxt "search"
 msgid "text size font bigger smaller large small zoom readable"
-msgstr ""
+msgstr "文字サイズ フォント 大きく 小さく 大 小 ズーム 読みやすい text size font bigger smaller large small zoom readable"
 
 msgid "the ISO"
-msgstr ""
+msgstr "ISO"
 
 msgid "the card was clear for a while"
 msgstr "カードの負荷がしばらく低下"
@@ -8530,7 +9107,7 @@ msgid "the device"
 msgstr "デバイス"
 
 msgid "the focus"
-msgstr ""
+msgstr "フォーカス"
 
 msgid "the main camera"
 msgstr "メイン カメラ"
@@ -8541,11 +9118,14 @@ msgstr "スマートフォンがUSB経由で応答しません"
 msgid "the phone plugged in over USB is a different one"
 msgstr "USB接続されているスマートフォンは別の端末です"
 
-msgid "the processor was late too and not much quicker than the card"
+msgid "the preview only"
 msgstr ""
 
+msgid "the processor was late too and not much quicker than the card"
+msgstr "プロセッサーも遅れており、カードとあまり差がありませんでした"
+
 msgid "the shutter speed"
-msgstr ""
+msgstr "シャッター速度"
 
 msgid "the telephoto"
 msgstr "望遠カメラ"
@@ -8561,11 +9141,11 @@ msgstr "出力先: {output}"
 
 msgctxt "search"
 msgid "tooltip tooltips delay wait hint hover instant"
-msgstr ""
+msgstr "ツールチップ 遅延 待ち時間 ヒント ホバー 即時 tooltip tooltips delay wait hint hover instant"
 
 msgctxt "search"
 msgid "tooltip tooltips instant next quick hover hint"
-msgstr ""
+msgstr "ツールチップ 即時 次 すぐ ホバー ヒント tooltip tooltips instant next quick hover hint"
 
 msgid "towards"
 msgstr "方向:"
@@ -8573,6 +9153,12 @@ msgstr "方向:"
 msgctxt "search"
 msgid "udp tcp transport network lag freezes stutter wifi"
 msgstr "udp tcp トランスポート ネットワーク 遅延 フリーズ カクつき wifi udp tcp transport network lag freezes stutter wifi"
+
+msgid "ufw is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
+msgstr ""
+
+msgid "ufw may block the phone"
+msgstr ""
 
 msgctxt "search"
 msgid "unitycapture unity video capture windows virtual camera install reinstall rename register missing not showing obs zoom"
@@ -8590,6 +9176,10 @@ msgstr "上"
 msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "アップデート 更新 新バージョン リリース ダウンロード インストール 最新 update upgrade new version release download install latest"
+
+msgctxt "search"
+msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
+msgstr ""
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
 msgstr "v4l2loopbackがインストールされていません。パッケージ マネージャー経由でインストールしてから（Debian/Ubuntu/Archではv4l2loopback-dkms、Fedora/NobaraではRPM Fusion経由のv4l2loopback）、再試行してください。"
@@ -8638,6 +9228,10 @@ msgid "{action} needs {name}=… for that."
 msgstr "そのためには{action}に{name}=…の指定が必要です。"
 
 #, python-brace-format
+msgid "{app} is using it"
+msgstr ""
+
+#, python-brace-format
 msgid "{app} is using the webcam. Close the webcam there, then start streaming here."
 msgstr "{app}がウェブカメラを使用しています。そのアプリでウェブカメラを閉じてから、ここでストリーミングを開始してください。"
 
@@ -8675,7 +9269,7 @@ msgstr "{error}。「ストリーム出力」で再度「軽量」を試すこ�
 
 #, python-brace-format
 msgid "{far}-{near}"
-msgstr ""
+msgstr "{far}-{near}"
 
 #, python-brace-format
 msgid "{file} failed checksum verification (got {digest}...) - not registering"
@@ -8766,6 +9360,22 @@ msgstr "{mode}、スナップなし"
 
 #, python-brace-format
 msgid "{m} min {s} s left"
+msgstr "残り{m}分{s}秒"
+
+#, python-brace-format
+msgid "{name} (USB)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (Wi-Fi)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not connected)"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (not ready)"
 msgstr ""
 
 #, python-brace-format
@@ -8782,15 +9392,15 @@ msgstr "{name}は{value}ではなく、数値である必要があります。"
 
 #, python-brace-format
 msgid "{name} is keeping the graphics card busy."
-msgstr ""
+msgstr "{name}がグラフィックス カードを占有しています。"
 
 #, python-brace-format
 msgid "{name} is using most of the processor."
-msgstr ""
+msgstr "{name}がプロセッサーのほとんどを使っています。"
 
 #, python-brace-format
 msgid "{name} is using the graphics card"
-msgstr ""
+msgstr "{name}がグラフィックス カードを使っています"
 
 #, python-brace-format
 msgid "{name} isn't plugged in"
@@ -8814,7 +9424,7 @@ msgstr "{name}を{value}に"
 
 #, python-brace-format
 msgid "{name} {ms} ms"
-msgstr ""
+msgstr "{name} {ms} ms"
 
 #, python-brace-format
 msgid "{n} EV"
@@ -8841,8 +9451,9 @@ msgid "{n} fps"
 msgstr "{n} fps"
 
 #, python-brace-format
-msgid "{n} frames"
-msgstr ""
+msgid "{n} frame"
+msgid_plural "{n} frames"
+msgstr[0] ""
 
 #, python-brace-format
 msgid "{n} in all"
@@ -8859,12 +9470,12 @@ msgstr "{n} ms"
 #, python-brace-format
 msgid "{n} photo"
 msgid_plural "{n} photos"
-msgstr[0] ""
+msgstr[0] "{n}枚"
 
 #, python-brace-format
 msgid "{n} plugin stopped working"
 msgid_plural "{n} plugins stopped working"
-msgstr[0] ""
+msgstr[0] "{n}個のプラグインが動作を停止しました"
 
 #, python-brace-format
 msgid "{n} s"
@@ -8909,8 +9520,20 @@ msgid "{phone} battery is at {level}%."
 msgstr "{phone}のバッテリー残量は{level}%です。"
 
 #, python-brace-format
-msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
-msgstr "{phone}がこのコンピューターを認識しなくなりました（スマートフォン側で削除されたか、アプリが再インストールされました）。「デバイスを追加」をクリックして再ペアリングしてください。"
+msgid "{phone} declined."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} didn't answer."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add a source to pair it again."
+msgstr ""
+
+#, python-brace-format
+msgid "{phone} has Local only on. Pair it over USB or scan the code."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} is at {temp} °C"
@@ -8921,12 +9544,20 @@ msgid "{phone} is streaming to {computer}"
 msgstr "{phone}は{computer}にストリーミング中です"
 
 #, python-brace-format
+msgid "{phone} isn't taking requests. Is Telescope open?"
+msgstr ""
+
+#, python-brace-format
 msgid "{phone} only accepts USB while Local only is on in the phone app. Plug it in with a cable, or turn Local only off on the phone."
 msgstr "{phone}のスマートフォン版アプリで「ローカルのみ」がオンになっている間は、USB接続のみを受け付けます。ケーブルで接続するか、スマートフォン側で「ローカルのみ」をオフにしてください。"
 
 #, python-brace-format
 msgid "{phone} stopped streaming"
 msgstr "{phone}のストリーミングが停止しました"
+
+#, python-brace-format
+msgid "{phone} takes new requests again in {seconds} s."
+msgstr ""
 
 #, python-brace-format
 msgid "{phone}'s battery is at {level}%"
@@ -8944,12 +9575,12 @@ msgstr[0] "{plugins}はオフになっています"
 #, python-brace-format
 msgid "{plugins} needs it and won't start without it."
 msgid_plural "{plugins} need it and won't start without it."
-msgstr[0] ""
+msgstr[0] "{plugins}はこれが必要で、ないと起動しません。"
 
 #, python-brace-format
 msgid "{plugins} stopped working"
 msgid_plural "{plugins} stopped working"
-msgstr[0] ""
+msgstr[0] "{plugins}が動作を停止しました"
 
 #, python-brace-format
 msgid "{plugin} is installed but switched off. To use it, switch it on and restart Telescope."
@@ -8988,12 +9619,8 @@ msgid "{size} at {fps} fps"
 msgstr "{size} {fps} fps"
 
 #, python-brace-format
-msgid "{source}, no pairing needed"
-msgstr "{source}（ペアリング不要）"
-
-#, python-brace-format
 msgid "{s} s left"
-msgstr ""
+msgstr "残り{s}秒"
 
 #, python-brace-format
 msgid "{temp} °C"
@@ -9012,7 +9639,7 @@ msgid "{wheel} colour"
 msgstr "{wheel}の色"
 
 msgid "∞"
-msgstr ""
+msgstr "∞"
 
 #~ msgid "3 photos, 1 EV apart"
 #~ msgstr "3枚（1 EV間隔）"
@@ -9067,8 +9694,20 @@ msgstr ""
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "AMDおよびIntelのグラフィック カードはVA-API経由でデコードしますが、Telescopeに付属のPyAVには含まれていません。TelescopeはVA-APIに対応したPyAVを使用できます。"
 
+#~ msgid "Add a phone"
+#~ msgstr "スマートフォンを追加"
+
+#~ msgid "Add another device"
+#~ msgstr "別のデバイスを追加"
+
+#~ msgid "Add device"
+#~ msgstr "デバイスを追加"
+
 #~ msgid "Add phone"
 #~ msgstr "スマートフォンを追加"
+
+#~ msgid "Add, rename or remove the phones you've paired."
+#~ msgstr "ペアリング済みのスマートフォンの追加、名前の変更、削除をします。"
 
 #~ msgid "All the way right is Dynamic, which adjusts to what your connection can handle."
 #~ msgstr "一番右は「ダイナミック」で、接続状況に合わせて調整されます。"
@@ -9211,6 +9850,19 @@ msgstr ""
 #~ "スマートフォンのマイクはストリーミングを続けています。\n"
 #~ "終了するには「ストリーミング停止」を押してください。"
 
+#, python-brace-format
+#~ msgid "Can't open {name}"
+#~ msgstr "{name}を開けません"
+
+#~ msgid "Change name"
+#~ msgstr "名前を変更"
+
+#~ msgid "Change the name your phones show for this computer."
+#~ msgstr "スマートフォン側に表示されるこのコンピューターの名前を変更します。"
+
+#~ msgid "Change this computer's name"
+#~ msgstr "このコンピューターの名前を変更"
+
 #~ msgid "Change…"
 #~ msgstr "変更…"
 
@@ -9276,6 +9928,9 @@ msgstr ""
 
 #~ msgid "Comes with this app"
 #~ msgstr "このアプリに付属"
+
+#~ msgid "Compensation"
+#~ msgstr "露出補正"
 
 #~ msgid "Copies a QR code you hold up to the camera, or the password from a Wi-Fi code."
 #~ msgstr "カメラにかざしたQRコードの内容や、Wi-Fi接続用コードのパスワードをコピーします。"
@@ -9358,6 +10013,9 @@ msgstr ""
 #~ msgid "Delete this layout"
 #~ msgstr "このレイアウトを削除"
 
+#~ msgid "Devices"
+#~ msgstr "デバイス"
+
 #, python-brace-format
 #~ msgid "Doesn't load in Telescope's Python {version}"
 #~ msgstr "TelescopeのPython {version}で読み込めません"
@@ -9439,6 +10097,9 @@ msgstr ""
 
 #~ msgid "Follow you with the zoom and pan"
 #~ msgstr "ズームとパンで追従"
+
+#~ msgid "Forget this device."
+#~ msgstr "このデバイスを削除します。"
 
 #~ msgid "Found a code. Click Copy to put it on the clipboard."
 #~ msgstr "コードが見つかりました。「コピー」をクリックしてクリップボードにコピーしてください。"
@@ -9766,6 +10427,9 @@ msgstr ""
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "境界線の左側にはグレーディング前の映像が表示されます（他のアプリには常に適用後の映像が出力されます）"
 
+#~ msgid "LensLink Camera is removed from the device picker."
+#~ msgstr "LensLinkカメラはデバイス選択から除かれています。"
+
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "次のキーフレームを受信して映像を元に戻します"
 
@@ -9862,6 +10526,9 @@ msgstr ""
 #~ msgid "Moves the phone's metering point to your face to keep you well lit whatever's behind you."
 #~ msgstr "スマートフォンの測光ポイントを顔に合わせて移動し、背景に関係なく顔の明るさを適切に保ちます。"
 
+#~ msgid "Name your phones show (applies to phones you pair from now on)"
+#~ msgstr "スマートフォン側に表示される名前（今後ペアリングするスマートフォンに適用されます）"
+
 #~ msgid "Needs Light: Heavy sends whole pictures, with no keyframes to work with."
 #~ msgstr "「軽量」が必要です: 「高品質」は画像全体を送信するため、処理に必要なキーフレームがありません。"
 
@@ -9929,6 +10596,12 @@ msgstr ""
 
 #~ msgid "Nightly: built from every change. Fixes first, less tested."
 #~ msgstr "Nightly: 変更ごとにビルドされます。修正が迅速に届きますが、テストは少なめです。"
+
+#~ msgid "No device yet"
+#~ msgstr "デバイスがありません"
+
+#~ msgid "No devices yet"
+#~ msgstr "デバイスがありません"
 
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "顔が検出されなかったため、背景と明るさを基準にしました。"
@@ -10046,6 +10719,9 @@ msgstr ""
 #~ msgid "On for {name}. Turning it on here turns it off there."
 #~ msgstr "「{name}」でオンになっています。ここでオンにすると、そちらはオフになります。"
 
+#~ msgid "On the phone, tap Scan pairing code and point it at this code."
+#~ msgstr "スマートフォンで「ペアリング コードをスキャン」をタップし、このコードに向けてください。"
+
 #~ msgid "On to the next line"
 #~ msgstr "次の行に進む"
 
@@ -10110,11 +10786,17 @@ msgstr ""
 #~ msgid "POST sends it as the body, GET adds it to the address"
 #~ msgstr "POSTはボディとして送信し、GETはアドレスの末尾に追加します"
 
+#~ msgid "Pair a new phone or add another device to stream from."
+#~ msgstr "新しいスマートフォンをペアリングするか、ストリーミング元の別のデバイスを追加します。"
+
 #~ msgid "Pair a phone over Wi-Fi or USB"
 #~ msgstr "Wi-FiまたはUSB経由でスマートフォンをペアリング"
 
 #~ msgid "Pair another phone"
 #~ msgstr "別のスマートフォンをペアリング"
+
+#~ msgid "Pair phones, pick a device and connect over Wi-Fi or USB."
+#~ msgstr "スマートフォンのペアリング、デバイスの選択、Wi-FiまたはUSBでの接続をします。"
 
 #~ msgid "Pairing phones, picking one and connecting to it over Wi-Fi or USB."
 #~ msgstr "スマートフォンのペアリング、選択、Wi-FiまたはUSB経由での接続。"
@@ -10137,6 +10819,10 @@ msgstr ""
 #~ msgid "Phone went quiet for a moment, still waiting... ({seconds}s)"
 #~ msgstr "スマートフォンからの応答が一時的に途絶えました。待機中... ({seconds}秒)"
 
+#, python-brace-format
+#~ msgid "Phone · {ip}"
+#~ msgstr "スマートフォン · {ip}"
+
 #~ msgid "Phones"
 #~ msgstr "スマートフォン"
 
@@ -10151,6 +10837,9 @@ msgstr ""
 
 #~ msgid "Pick a control, what the key does to it, then press the key."
 #~ msgstr "コントロールとキーの動作を選択し、キーを押してください。"
+
+#~ msgid "Pick a device"
+#~ msgstr "デバイスを選択"
 
 #~ msgid "Pick a phone below to pair it over USB."
 #~ msgstr "下からスマートフォンを選択して、USB経由でペアリングしてください。"
@@ -10235,6 +10924,9 @@ msgstr ""
 #~ msgid "Python's development files"
 #~ msgstr "Pythonの開発ファイル"
 
+#~ msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
+#~ msgstr "DiscordやZoomなどのアプリが既に開いている場合は完全に終了し（トレイに残っている場合はウィンドウを閉じるだけでは不十分です）、再度開いてカメラを認識させてください。"
+
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "このTelescopeにRNNoiseが見つかりません。再インストールすると元に戻ります。"
 
@@ -10256,8 +10948,21 @@ msgstr ""
 #~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. It can still connect with the code, and starts from the defaults."
 #~ msgstr "「{name}」を削除しますか？このコンピューター上の設定が削除されます。コードを使用すれば引き続き接続可能ですが、デフォルト設定から開始されます。"
 
+#~ msgid "Remove phone"
+#~ msgstr "スマートフォンを削除"
+
+#~ msgid "Rename phone"
+#~ msgstr "スマートフォンの名前を変更"
+
+#~ msgid "Rename this computer"
+#~ msgstr "このコンピューターの名前を変更"
+
 #~ msgid "Rename this layout"
 #~ msgstr "このレイアウトの名前を変更"
+
+#, python-brace-format
+#~ msgid "Rename {name}"
+#~ msgstr "{name}の名前を変更"
 
 #~ msgid "Rename…"
 #~ msgstr "名前の変更…"
@@ -10288,6 +10993,9 @@ msgstr ""
 
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "使用するデバイスで「ブラウザー カメラ」カードのコードをスキャンしてください。接続されるとすぐにストリーミングが開始されます。"
+
+#~ msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
+#~ msgstr "スマートフォンのカメラ アプリでコードをスキャンしてTelescope.apkをダウンロードし、ファイルを開いてインストールしてください。このコードはダウンロード用のリンクであり、ペアリング コードではありません。"
 
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "スマートフォンのカメラアプリでこれをスキャンしてTelescope.apkをダウンロードし、ファイルを開いてインストールしてください。これはダウンロードリンクであり、ペアリング コードではありません。"
@@ -10435,6 +11143,9 @@ msgstr ""
 #~ msgid "Starting a stream may ask for your password to switch it on."
 #~ msgstr "ストリーム開始時に、オンにするためのパスワードを求められることがあります。"
 
+#~ msgid "Starting a stream may ask for your password to switch on the virtual camera."
+#~ msgstr "ストリームを開始する際、仮想カメラをオンにするためにパスワードの入力を求められる場合があります。"
+
 #~ msgid "Starting the build..."
 #~ msgstr "ビルドを開始中..."
 
@@ -10491,8 +11202,14 @@ msgstr ""
 #~ msgid "Stream another camera at the same time, to a virtual camera of its own"
 #~ msgstr "別のカメラを同時にストリーミングし、専用の仮想カメラに出力します"
 
+#~ msgid "Stream from any browser without the phone app by opening a link or entering a code"
+#~ msgstr "リンクを開くかコードを入力することで、スマートフォン版アプリなしで任意のブラウザーからストリーミングできます"
+
 #~ msgid "Stream from any browser: no app on the phone, just a link or a code to open there"
 #~ msgstr "任意のブラウザーからストリーミング: スマートフォンにアプリは不要で、リンクやコードを開くだけです"
+
+#~ msgid "Stream from the LensLink camera on your phone."
+#~ msgstr "スマートフォンのLensLinkカメラからストリーミングします。"
 
 #~ msgid "Streaming from webcams and capture cards plugged into this computer."
 #~ msgstr "このコンピューターに接続されたウェブカメラやキャプチャ カードからストリーミングします。"
@@ -10675,6 +11392,10 @@ msgstr ""
 #~ msgid "The On Air webhook didn't go through"
 #~ msgstr "オンエア Webhookを送信できませんでした"
 
+#, python-brace-format
+#~ msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
+#~ msgstr "{phone}のTelescopeアプリは、ペアリング後に変更されました。「デバイスを追加」をクリックして、もう一度ペアリングしてください。"
+
 #~ msgid "The browser warns that the connection isn't private: it's this computer's own certificate. On iPhone tap Show Details, then visit this website. In Chrome tap Advanced, then Proceed."
 #~ msgstr "接続がプライベートではないという警告がブラウザーに表示されますが、これはこのコンピューター独自の証明書によるものです。iPhoneでは「詳細を表示」をタップしてから「このWebサイトを閲覧」をタップしてください。Chromeでは「詳細設定」をタップしてから「アクセスする」をタップしてください。"
 
@@ -10774,6 +11495,15 @@ msgstr ""
 #, python-brace-format
 #~ msgid "The phone app has to match. A newer phone app may not connect to {version}. Android won't install an older app over a newer one. Uninstall Telescope on the phone, install Telescope.apk from the {version} release and pair again."
 #~ msgstr "スマートフォン版アプリも一致させる必要があります。新しいスマートフォン版アプリは{version}に接続できない場合があります。Androidでは新しいアプリの上に古いアプリをインストールできません。スマートフォンのTelescopeをアンインストールし、{version}リリースからTelescope.apkをインストールして再度ペアリングしてください。"
+
+#~ msgid ""
+#~ "The phone doesn't recognise this computer anymore.\n"
+#~ "\n"
+#~ "Click Add device to pair it again."
+#~ msgstr ""
+#~ "スマートフォンがこのコンピューターを認識しなくなりました。\n"
+#~ "\n"
+#~ "「デバイスを追加」をクリックして再ペアリングしてください。"
 
 #~ msgid ""
 #~ "The phone doesn't recognise this computer anymore.\n"
@@ -10911,6 +11641,15 @@ msgstr ""
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "これは.cube LUTではありません: サイズが指定されていません。"
 
+#~ msgid "This lens has no manual exposure"
+#~ msgstr "このレンズは手動露出に対応していません"
+
+#~ msgid "This lens has no manual focus"
+#~ msgstr "このレンズは手動フォーカスに対応していません"
+
+#~ msgid "This lens has no manual white balance"
+#~ msgstr "このレンズは手動ホワイト バランスに対応していません"
+
 #~ msgid "This lens has no optical stabilization"
 #~ msgstr "このレンズには光学式手ぶれ補正がありません"
 
@@ -10919,6 +11658,10 @@ msgstr ""
 
 #~ msgid "This phone's saved camera, output, transform, framing and background settings"
 #~ msgstr "このスマートフォン用に保存されたカメラ、出力、変形、フレーミング、背景の設定"
+
+#, python-brace-format
+#~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
+#~ msgstr "このバージョンのTelescopeは{phone}との接続を暗号化するため、再ペアリングが必要です。「デバイスを追加」をクリックしてコードをもう一度スキャンしてください。"
 
 #, python-brace-format
 #~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add phone and scan the code again."
@@ -10942,6 +11685,12 @@ msgstr ""
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "ノートを入力または貼り付けます。「次へ」と「前へ」で1行ずつ移動します。"
+
+#~ msgid "USB can't be used until adb is installed (Add device can get it)"
+#~ msgstr "adbがインストールされるまでUSBは使用できません（「デバイスを追加」から取得可能）"
+
+#~ msgid "USB needs adb, which Add device can get."
+#~ msgstr "USB接続にはadbが必要です（「デバイスを追加」から取得できます）。"
 
 #~ msgid "USB needs adb, which Add phone can get."
 #~ msgstr "USB接続にはadbが必要です。「スマートフォンを追加」から取得できます。"
@@ -11024,11 +11773,17 @@ msgstr ""
 #~ msgid "What happens while someone else is in the picture."
 #~ msgstr "他の人が画像に映っている間の動作です。"
 
+#~ msgid "What to add"
+#~ msgstr "追加する項目"
+
 #~ msgid "What video calls see while the phone isn't streaming."
 #~ msgstr "スマートフォンがストリーミングしていない間にビデオ通話側に表示される内容です。"
 
 #~ msgid "What you can do before the framing follows you: fidget, shift in your seat, lean over, take a step or move around"
 #~ msgstr "フレーミングが追従を開始するまでの動作の許容範囲: もぞもぞ動く、椅子で姿勢を変える、体を傾ける、一歩動く、歩き回る"
+
+#~ msgid "What your phones call it"
+#~ msgstr "スマートフォンに表示される名称"
 
 #~ msgid "When no app uses the camera, even if I started it"
 #~ msgstr "手動で開始した場合も含め、カメラを使用中のアプリがなくなったとき"
@@ -11048,6 +11803,9 @@ msgstr ""
 #~ msgid "Where your desktop lets you change the keys of global shortcuts"
 #~ msgstr "デスクトップ環境でグローバル ショートカットのキーを変更する場所"
 
+#~ msgid "Which device to stream from"
+#~ msgstr "ストリーミング元のデバイス"
+
 #~ msgid "Which of this computer's addresses the code points to"
 #~ msgstr "コードが指すこのコンピューターのアドレス"
 
@@ -11065,6 +11823,9 @@ msgstr ""
 
 #~ msgid "With the phone mic on, only the camera turns off."
 #~ msgstr "スマートフォン マイクがオンの場合、カメラのみがオフになります。"
+
+#~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
+#~ msgstr "Spoutキャプチャがない場合、デバイス選択に送信元が表示されず、「Spoutキャプチャ」カードも表示されません。"
 
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "オフにすると、AIアプリがTelescopeに接続できなくなります。"
@@ -11165,6 +11926,9 @@ msgstr ""
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "オフにすると、Telescopeに追加された機能は使えなくなります。設定は再度オンにしたときのために保存されたままになります。"
 
+#~ msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
+#~ msgstr "「ウェブカメラ」プラグインがない場合、デバイス選択にウェブカメラが表示されず、「ウェブカメラ」カードも表示されません。"
+
 #~ msgid "Works on an iPhone or anything else with a browser and there's nothing to install."
 #~ msgstr "iPhoneなど、ブラウザーが使えるデバイスで動作し、インストールも不要です。"
 
@@ -11184,6 +11948,9 @@ msgstr ""
 
 #~ msgid "Your desktop asks you to confirm global shortcuts, and you can change their keys in its own settings. The key it settled on shows next to each one."
 #~ msgstr "デスクトップ環境からグローバル ショートカットの確認が求められます。キーの変更はその環境の設定で行えます。確定したキーは各項目の横に表示されます。"
+
+#~ msgid "Your devices"
+#~ msgstr "登録デバイス"
 
 #~ msgid "Your distro's PyAV"
 #~ msgstr "ディストリビューションのPyAV"
@@ -11353,6 +12120,10 @@ msgstr ""
 #~ msgstr "{name}はTelescopePluginクラスではありません。"
 
 #, python-brace-format
+#~ msgid "{n} frames"
+#~ msgstr "{n}フレーム"
+
+#, python-brace-format
 #~ msgid "{n} m"
 #~ msgstr "{n} m"
 
@@ -11360,6 +12131,10 @@ msgstr ""
 #~ msgid "{n} plugin didn't start"
 #~ msgid_plural "{n} plugins didn't start"
 #~ msgstr[0] "{n}個のプラグインが起動しませんでした"
+
+#, python-brace-format
+#~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add device to pair it again."
+#~ msgstr "{phone}がこのコンピューターを認識しなくなりました（スマートフォン側で削除されたか、アプリが再インストールされました）。「デバイスを追加」をクリックして再ペアリングしてください。"
 
 #, python-brace-format
 #~ msgid "{phone} doesn't recognise this computer anymore (it was removed on the phone, or the app was reinstalled). Click Add phone to pair it again."
@@ -11409,6 +12184,10 @@ msgstr ""
 #, python-brace-format
 #~ msgid "{q}%: Very low"
 #~ msgstr "{q}%: 最低"
+
+#, python-brace-format
+#~ msgid "{source}, no pairing needed"
+#~ msgstr "{source}（ペアリング不要）"
 
 #, python-brace-format
 #~ msgid "{source}, no phone needed"

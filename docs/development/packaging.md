@@ -1,4 +1,4 @@
-<!-- covers: .github/workflows .github/check_release.py rust/tools installer rust/windows rust/crates/system/src/update_guard.rs rust/crates/vision/src/pack.rs rust/crates/vision/vision_pack.json rust/crates/vision/matting_pack.json; checked: 88de924b5 -->
+<!-- covers: .github/workflows .github/check_release.py rust/tools installer rust/windows rust/crates/system/src/update_guard.rs rust/crates/vision/src/pack.rs rust/crates/vision/vision_pack.json rust/crates/vision/matting_pack.json rust/crates/streams/scrcpy rust/crates/streams/src/scrcpy/protocol.rs; checked: 9ed63fe59 -->
 # Packaging and CI
 
 How the desktop app is packaged and what each workflow does. [Building](building.md) covers building and trying a change.
@@ -7,21 +7,23 @@ How the desktop app is packaged and what each workflow does. [Building](building
 
 The desktop app packages into the shape the old Python release had, which lets the Python app's updater install it ([the update path](#the-update-path)). `release.yml` runs everything below through `rust-package.yml`.
 
-FFmpeg comes first. `rust/tools/build_ffmpeg.sh` makes a small LGPL build with only the decoders the app opens (about 5 MB instead of about 170 MB) and it needs Ubuntu 22.04 for both targets, Windows' through mingw:
+FFmpeg comes first. `rust/tools/build_ffmpeg.sh` makes a small LGPL build with only the decoders the app opens and the demuxers and protocols for RTSP, SRT and RTMP streams (about 6 MB instead of about 170 MB) and it needs Ubuntu 22.04 for both targets, Windows' through mingw:
 
 ```bash
 docker run --rm -v "$PWD:/src" -w /src ubuntu:22.04 bash -c '
-  apt-get update && apt-get install -y --no-install-recommends build-essential curl ca-certificates xz-utils nasm patchelf pkg-config \
-    libva-dev libdrm-dev zlib1g-dev gcc-mingw-w64-x86-64-win32 libz-mingw-w64-dev
+  apt-get update && apt-get install -y --no-install-recommends build-essential cmake curl ca-certificates xz-utils nasm patchelf pkg-config \
+    libva-dev libdrm-dev zlib1g-dev gcc-mingw-w64-x86-64-win32 g++-mingw-w64-x86-64-win32 libz-mingw-w64-dev
   bash rust/tools/build_ffmpeg.sh linux rust/target/ffmpeg-linux
   bash rust/tools/build_ffmpeg.sh windows rust/target/ffmpeg-windows'
 ```
+
+The script also builds libsrt (a pinned version and checksum, static and without encryption) into libavformat. It is MPL-2.0: its licence and source address go into `THIRD_PARTY_NOTICES.txt` next to FFmpeg's. The script makes one change to it: the Windows destructor returns at once, because otherwise the app could stay running after it quit once a stream had come in over SRT. The only protocols turned on are tcp, udp, rtp, rtmp and srt, and `check_package.py` fails the package when a protocol or demuxer the network stream source needs is missing or others come along. An SRT sender with a passphrase can't connect, since the build has no encryption.
 
 The GPL build with libx264 is only for the tests, which need an H.264 encoder.
 
 On Linux `rust/tools/package_linux.sh --ffmpeg DIR --channel nightly --build 123 --commit <sha>` writes the folder that becomes `Telescope-linux.tar.gz`. Build it on Ubuntu 22.04 as well, because the machine it's built on sets the oldest Linux it runs on. Besides the program it contains a `start.sh`, a `main.py` that only hands over to `start.sh` and a `telescope/` folder with the stamp, because the Python updater turns down a tarball without the last two. FFmpeg is in `lib/`. `lib/fallback/` has libva for a system that has none (`start.sh` only uses it then, because a system's own libva already knows where its video drivers are). `lib/fallback-fonts/` does the same for fontconfig and what it needs, in a folder of its own so that a missing libva can't put those ahead of the system's.
 
-`rust/tools/package_appimage.sh BUNDLE OUT` turns that folder into `Telescope-x86_64.AppImage`. It needs `squashfs-tools` 4.5 or newer and `curl` for the runtime, which is the pinned static type 2 runtime from `AppImage/type2-runtime` with its checksum in the script. `APPIMAGE_RUNTIME=<file>` uses a copy you already have. The static runtime doesn't need `libfuse2`, only a `fusermount` or `fusermount3` on the system. Without one, `--appimage-extract-and-run` still starts the program. The AppImage contains the folder without `start.sh`, `main.py` and `telescope/` and adds `rust/tools/AppRun` as its entry point, a `.desktop` file and the icon from `telescope-rs app-icon`. Change the runtime release and `RUNTIME_SHA256` together.
+`rust/tools/package_appimage.sh BUNDLE OUT` turns that folder into `Telescope-x86_64.AppImage`. It needs `squashfs-tools` 4.5 or newer and `curl` for the runtime, which is the pinned static type 2 runtime from `AppImage/type2-runtime` with its checksum in the script. `APPIMAGE_RUNTIME=<file>` uses a copy you already have. The static runtime doesn't need `libfuse2`, only a `fusermount` or `fusermount3` on the system. Without one, `--appimage-extract-and-run` still starts the program. The AppImage contains the folder without `start.sh`, `main.py` and `telescope/` and adds `rust/tools/AppRun` as its entry point, a `.desktop` file and the icon from `telescope-rs app-icon`. Change the runtime release and `RUNTIME_SHA256` together. `tools/install.sh` downloads and installs (or uninstalls) the latest AppImage for Linux users in one command.
 
 The mount is read-only and the program writes nothing inside it. Settings, plugins, vision packs and logs live in the user's folders as they do for the tarball. Its first lines in `main` note the AppImage and clear `APPIMAGE`, `APPDIR`, `ARGV0`, `OWD` and `AppRun`'s folders in `LD_LIBRARY_PATH` from the process, which covers every program it starts from then on (other apps, adb, pkexec, browsers). `FONTCONFIG_FILE` is the exception, because fontconfig loads it late and `AppRun` only sets it on a system with no fontconfig of its own. The mount goes when the process quits. Anything that starts Telescope again or writes a menu, sign-in or shortcut entry has to use the file's path and not `current_exe` (`telescope_core::system::start_command`).
 
@@ -48,6 +50,19 @@ The pack zips are LZMA, about a quarter smaller than deflate. The app reads both
 ### The matting pack
 
 Background's **High quality** option runs Robust Video Matting (the model, GPL-3.0) with ONNX Runtime (MIT) from a second download, stored in a `matting` folder next to the vision packs. `python tools/build_matting_pack.py --check --out ../vision` from `rust/` builds the pack for both systems from pinned downloads (every file is checked against a sha256 in the script) and checks it against `crates/vision/matting_pack.json`. After changing a pin, run it with `--write` and commit the result. The app loads the library by path from the pack with the `ort` crate's `load-dynamic` feature instead of linking or bundling it. The library is `libonnxruntime.so` on Linux and `onnxruntime.dll` on Windows (CPU only for now). `release.yml` builds it in the same job as the vision packs and publishes `Telescope-matting-<system>-<id>.zip` next to the other files, where nightly builds find it under the `nightly` tag.
+
+### The scrcpy server
+
+[Android through scrcpy](../features/sources.md#android-through-scrcpy) carries scrcpy's server inside the program, from `rust/crates/streams/scrcpy/`, used as released. `scrcpy.yml` opens an issue when there's a newer release. To update:
+
+1. Run `python3 rust/tools/update_scrcpy.py <version>`. It downloads the server, checks it against the release's `SHA256SUMS.txt`, replaces the file and the licence and changes the version everywhere it's named.
+2. Read the [release notes](https://github.com/Genymobile/scrcpy/releases) of every version in between and compare scrcpy's [developer guide](https://github.com/Genymobile/scrcpy/blob/master/doc/develop.md) and server code between the two tags. The protocol is internal to scrcpy and can change in any release. Check:
+   - the names of the options that `rust/crates/streams/src/scrcpy/adb.rs` passes to the server
+   - the greeting, the 12-byte packet headers and their flags in `rust/crates/streams/src/scrcpy/protocol.rs`
+   - the output of `list_camera_sizes` that `parse_cameras` reads (`rust/crates/streams/tests/scrcpy/cameras.txt` is a sample)
+   - the oldest Android version that can use a camera
+3. Run the desktop tests. They use a stand-in for the server and still pass when the new one behaves differently.
+4. Try it on a real phone before release, with the **Android through scrcpy** section of the [release checklist](release-checklist.md#android-through-scrcpy).
 
 ## The update path
 
@@ -79,6 +94,7 @@ These run on pull requests without publishing. `release.yml` calls them for the 
 | `build-apk.yml` | `android/**` | `./gradlew lintDebug testDebugUnitTest`, then `assembleRelease`. In a release it checks the APK isn't debug-signed and keeps its R8 `mapping.txt` for 90 days as the `android-mapping-<build>` artifact, to read crash traces from that build |
 | `rust.yml` | `rust/**` | The `linux` and `windows` checks: each runs its tests with `cargo nextest` in two halves (`linux (1/2)` and `linux (2/2)`, the check named `linux` is green when both pass), and any compiler warning fails them. The `linux` check also runs the Python tests of the fake phone (`rust/tools/test_fake_*.py`). Its `changes` job also checks `VERSION` and that the release checklist names every file. On `master` it runs inside `release.yml` and doesn't start a second time |
 | `rust-package.yml` | `rust/tools/**`, `rust/windows/**`, `installer/**` | Builds both FFmpegs and both packages and an AppImage and runs `check_package.py` on them. On pull requests it also builds a quick `TelescopeSetup.exe` and checks the installer, update and uninstall paths and an unzipped copy moving to the installed one. A release does those on the setup it publishes, in `release.yml` |
+| `lenslink.yml` | `rust/crates/streams/**`, and daily | Runs the LensLink receiver against LensLink's own test phone at a pinned commit. The daily run uses their newest `main` and opens an issue when their test phone or protocol document changed or the test fails |
 | `docs.yml` | every pull request | Lists the docs whose code changed since they were checked in the job summary (it never fails on that) and fails when a doc mentions a file that doesn't exist. See [Keeping docs fresh](../../CONTRIBUTING.md#keeping-docs-fresh) |
 
 The Windows setup (`installer/Telescope.iss`) installs for the current user by default, to `%LOCALAPPDATA%\Programs\Telescope` without admin, because the app updates itself in place and needs a writable folder. The first page also offers "Install for all users (requires admin)", which goes to `Program Files\Telescope Desktop`. `/ALLUSERS` and `/CURRENTUSER` pick a mode from a command line. A computer that already has one install gets no mode page, since Setup reuses the earlier mode. The folder page is shown. A folder with other files in it gets a `Telescope` folder inside it, because the uninstaller clears what the app adds there by name. `Program Files\Telescope` is refused because the camera driver lives there. The setup doesn't touch the camera driver (the first-run checklist installs that).
@@ -93,9 +109,11 @@ None of these publish anything or block a pull request.
 
 | Workflow | Runs | What it does |
 |---|---|---|
-| `rust-arm64.yml` | On pushes to `master` that touch `rust/**`, or by hand | Builds the workspace and runs its tests on GitHub's ARM64 runners for Linux (in an Ubuntu 26.04 container, since the code needs FFmpeg 8) and Windows 11. A failure doesn't turn the commit red. See the [ARM64 item](../roadmap/next.md#arm64) for what still fails |
+| `rust-arm64.yml` | On pushes to `master` that touch `rust/**`, or by hand | Builds the workspace and runs its tests on GitHub's ARM64 runners for Linux (in an Ubuntu 26.04 container, since the code needs FFmpeg 8) and Windows 11. A failure doesn't turn the commit red. See the [ARM64 item](../roadmap/future.md#arm64) for what still fails |
+| `rust-macos.yml` | On pushes to `master` that touch `rust/**`, on pull requests that change the workflow, or by hand | Builds the workspace, starts the app and runs the desktop tests on GitHub's Apple Silicon runner. It isn't a required check, but a failure turns the commit red. See the [macOS item](../roadmap/future.md#macos) |
 | `rust-speed.yml` | On pushes to `master`, or by hand | Runs the release-mode test that checks four 1080p streams draw quickly |
 | `deny.yml` | Mondays, or by hand | Runs `cargo deny` on `rust/Cargo.lock` against `rust/deny.toml` (advisories, yanked crates, licences and sources) |
+| `scrcpy.yml` | Mondays, or by hand | Opens or updates an issue when scrcpy has a newer release than [the bundled server](#the-scrcpy-server) |
 
 ### `pages.yml`
 

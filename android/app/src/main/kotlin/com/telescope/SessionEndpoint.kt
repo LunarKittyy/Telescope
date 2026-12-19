@@ -36,6 +36,21 @@ data class Hello(
     val appVersion: String = "",
     val build: Int = 0,
     val presence: Int = 0,
+    // Over USB only: the main screen is in front, where a pairing offer sent over adb lands
+    val pairable: Boolean? = null,
+    // 1: this app can carry the session over a USB accessory link (AccessoryLink); the desktop on Linux then asks the phone to switch.
+    val accessory: Int = 0,
+)
+
+// What a /v1/pair step answers: ok, or why not (error, and seconds to wait), plus the step's own fields
+@Serializable
+data class PairAnswer(
+    val ok: Boolean,
+    val error: String? = null,
+    val seconds: Int? = null,
+    val session: String? = null,
+    val nonce: String? = null,
+    val state: String? = null,
 )
 
 // Narrow interface: server owns HTTP, this owns camera lifecycle - they don't cross.
@@ -94,6 +109,7 @@ object SessionEndpoint {
     const val OWNER_ACTIVITY = "activity"
     const val OWNER_SERVICE = "service"
     const val OWNER_WAITING = "waiting"  // WaitingService, while "Wait for my computer" is on
+    const val OWNER_ACCESSORY = "accessory"  // the USB cable link, while the computer has the phone in accessory mode (AccessoryLink)
     const val OWNER_STOPPED = "stopped"  // briefly after a stream stops, so its computer hears it stopped rather than dropped
 
     private const val STOPPED_HOLD_MS = 6_000L  // the computer asks within a second or two of its stream ending
@@ -184,6 +200,9 @@ object SessionEndpoint {
                 socketFactory = PhoneTls.identity(app).serverSocketFactory(),
                 localOnly = { StreamPrefs.localOnly(app) },
                 authenticatedContact = { computer, headers, address -> PairedComputers.authenticatedContact(app, computer, headers, address) },
+                pairing = NetworkPairing.requests,
+                certSha256 = { PhoneTls.identity(app).fingerprint },
+                pairable = { NetworkPairing.requests.inFront },
             ).also { it.start() }
         } catch (e: Exception) {
             android.util.Log.e("SessionEndpoint", "Could not start the session server", e)  // storage full saving the identity, say

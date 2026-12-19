@@ -94,7 +94,8 @@ fn ui(r: &Rig, which: &str, callback: &str, args: Vec<Value>) {
 fn pair(r: &Rig, link: &Pairs, id: &str, name: &str, token: &str) {
     *link.next.lock().unwrap() = Some(PairedPhone { id: id.into(), name: name.into(), token: token.into(), ips: vec!["10.0.0.5".into()],
                                                     active_ip: None, cert_sha256: "ab".repeat(32) });
-    ui(r, "card", "add-phone", vec![]);
+    ui(r, "card", "add-source", vec![]);
+    ui(r, "card", "add-kind-picked", vec![json!("phone")]);
     to_connection(r, |p, host| p.on_event(host, &Event::TimerFired { owner: "connection".into(), token: "pair_poll".into() }));
     ui(r, "card", "add-closed", vec![]);
 }
@@ -154,7 +155,7 @@ fn removing_a_phone_deletes_its_stored_settings() {
     pair(&r, &link, "id-b", "B", "tok-b");
     assert!(r.w.state.borrow_mut().save_now());
     assert!(r.w.state.borrow().file.load()["devices"].get("id-b").is_some());
-    ui(&r, "header", "remove", vec![json!("id-b")]);
+    ui(&r, "sources", "remove", vec![json!("id-b")]);
     assert!(r.w.state.borrow().file.load()["devices"].get("id-b").is_none());
 }
 
@@ -188,7 +189,7 @@ fn removing_a_phone_leaves_the_other_phones_browsers_and_webcams_alone() {
     }
     cfg["output_slots"]["id-b"] = json!(2);
     r.w.state.borrow().file.save(&mut cfg);
-    ui(&r, "header", "remove", vec![json!("id-b")]);
+    ui(&r, "sources", "remove", vec![json!("id-b")]);
     let saved = r.w.state.borrow().file.load();
     assert!(saved["devices"].get("id-b").is_none() && saved["output_slots"].get("id-b").is_none());
     assert!(["id-a", "browser:abc", "webcam:cam1"].iter().all(|id| saved["devices"].get(*id).is_some()), "{saved}");

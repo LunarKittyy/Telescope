@@ -15,6 +15,8 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::Duration;
+#[cfg(target_os = "linux")]
+use telescope_core::link::CableAccess;
 use telescope_core::link::{Link, PairingOffer, PhoneControl, PhoneSensors, PhoneSession, PhoneStatus, Resolution, RoutePreference,
                            RoutePrefs, StreamFormat, StreamRequest, StreamTarget, Unreachable, UsbDevice, UsbNote, PresenceUpdate};
 use telescope_core::media::{Codec, VideoFeed};
@@ -74,6 +76,11 @@ impl PresenceSearch {
 impl LinkService {
     pub fn new() -> LinkService {
         LinkService::with_discovery(LanDiscovery::start())
+    }
+
+    /// After the plugins have shut down and the window has gone: what quitting left to finish over USB.
+    pub fn finish_quitting(&self) {
+        self.tunnels.finish_quitting();
     }
 
     pub fn with_desktop_version(self, version: &str) -> Self {
@@ -189,7 +196,23 @@ impl LinkService {
 fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> UsbTunnels {
     let unforward = adb.clone();
     let adb_now = adb.clone();
-    UsbTunnels::new(move |serial, remote| adb().forward_auto(remote, Some(serial)), move |serial, local| {
+    #[cfg(target_os = "linux")]
+    let cable = Arc::new(crate::aoa::Accessories::system());
+    #[cfg(target_os = "linux")]
+    let (forward_cable, unforward_cable, answered_cable, listed_cable, quit_cable, left_cable) =
+        (cable.clone(), cable.clone(), cable.clone(), cable.clone(), cable.clone(), cable.clone());
+    let tunnels = UsbTunnels::new(move |serial, remote| {
+        // The cable link when this phone has one, else adb
+        #[cfg(target_os = "linux")]
+        if let Some(port) = forward_cable.forward(serial, remote) {
+            return Some(port);
+        }
+        adb().forward_auto(remote, Some(serial))
+    }, move |serial, local| {
+        #[cfg(target_os = "linux")]
+        if unforward_cable.unforward(local) {
+            return;
+        }
         let (adb, serial) = (unforward.clone(), serial.to_string());
         std::thread::spawn(move || adb().unforward(local, Some(&serial)));
     })
@@ -197,7 +220,13 @@ fn adb_tunnels(adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> UsbTunnels {
     .with_linger(PING_PORT, PING_FORWARD_LINGER)
     // A phone with the app closed is checked on its old port too, every time
     .with_linger(OLD_PING_PORT, PING_FORWARD_LINGER)
-    .with_blocking_unforward(move |serial, local| adb_now().unforward(local, Some(serial)))
+    .with_blocking_unforward(move |serial, local| adb_now().unforward(local, Some(serial)));
+    #[cfg(target_os = "linux")]
+    let tunnels = tunnels.with_answered(move |serial| answered_cable.offer(serial)).with_cabled(move |adb| listed_cable.reachable(adb))
+        .with_on_shutdown(move |by| quit_cable.shutdown(by)).with_after_quit(move || left_cable.finish_rollbacks());
+    #[cfg(target_os = "linux")]
+    cable.set_gate(tunnels.gate());
+    tunnels
 }
 
 /// How long the session port's forward outlives its last user (two of the idle check's 3 s polls).
@@ -246,6 +275,11 @@ impl Link for LinkService {
 
     fn network_up(&self) -> bool { crate::net::network_present() }
 
+    #[cfg(target_os = "linux")]
+    fn cable_access(&self) -> Option<CableAccess> {
+        crate::adb::REAL_DEVICES.then(crate::aoa::access)
+    }
+
     fn presence_wake(&self, wake: Option<Arc<dyn Fn() + Send + Sync>>) { self.presence.set_wake(wake); }
 
     fn presence_updates(&self) -> Vec<PresenceUpdate> {
@@ -266,6 +300,8 @@ impl Link for LinkService {
             (false, true) => RoutePreference::Wifi,
             _ => RoutePreference::Auto,
         };
+        // Nothing switches the phone between the check and the hold on its route
+        let _starting = self.tunnels.hold_off_switching();
         let res = self.check(phone, preference);
         match (&res.status, &res.route) {
             (PhoneStatus::Ready, Some(route)) => self.open_route(phone, route, VIDEO_H264, None).map_err(|_| Unreachable::NoAnswer),
@@ -273,9 +309,42 @@ impl Link for LinkService {
         }
     }
 
+    fn found_phones(&self) -> Vec<telescope_core::link::FoundPhone> {
+        self.lan.found()
+    }
+
+    fn ask_to_pair(&self, phone: &telescope_core::link::FoundPhone, computer_id: &str, computer_name: &str)
+                   -> Result<Arc<dyn telescope_core::link::NetworkPairing>, telescope_core::link::PairRefused> {
+        let addresses: Vec<String> = crate::net::pairing_addresses().into_iter().map(|a| a.ip).collect();
+        Ok(Arc::new(crate::net_pair::ask(phone, computer_id, computer_name, &addresses)?))
+    }
+
+    fn usb_hello(&self, serial: &str) -> Option<telescope_core::link::UsbHello> {
+        let port = crate::session_client::PING_PORT;
+        let local = self.tunnels.acquire(serial, port)?;
+        // Not paired yet, so there's no pin: any certificate, only to hear who it is and which certificate it has
+        let answer = crate::https::PhoneAuth::look_unpinned(&format!("https://127.0.0.1:{local}/v1/hello"), crate::session_client::REQUEST_TIMEOUT)
+            .and_then(|mut resp| {
+                let cert = resp.peer_sha256.clone().filter(|c| crate::https::is_fingerprint(c)).unwrap_or_default();
+                resp.json().map(|hello| (hello, cert))
+            });
+        self.tunnels.release(serial, port);
+        let (hello, cert_sha256) = answer.ok()?;
+        let phone_id = hello["phoneId"].as_str().filter(|id| !id.is_empty())?.to_string();
+        // Every app that pairs over the cable says whether it's in front when asked over USB, as this is
+        let outdated = hello.get("pairable").is_none();
+        Some(telescope_core::link::UsbHello { phone_id, name: crate::util::clean_name(hello["phoneName"].as_str().unwrap_or_default()),
+                                              pairable: hello["pairable"].as_bool() == Some(true) && !cert_sha256.is_empty(), cert_sha256, outdated })
+    }
+
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<Arc<dyn PairingOffer>, String> {
         self.presence.hint();
         Ok(Arc::new(Offer::start(computer_id, computer_name, Arc::new(Adb::system))?))
+    }
+
+    fn pair_over_usb(&self, computer_id: &str, computer_name: &str, hello: &telescope_core::link::UsbHello) -> Result<Arc<dyn PairingOffer>, String> {
+        let only = crate::pairing::OnlyPhone { phone_id: hello.phone_id.clone(), cert_sha256: hello.cert_sha256.clone() };
+        Ok(Arc::new(Offer::start_for_usb(computer_id, computer_name, only, Arc::new(Adb::system))?))
     }
 
     fn check(&self, phone: &PairedPhone, preference: RoutePreference) -> Resolution {
@@ -360,6 +429,7 @@ impl Link for LinkService {
 
     fn start_route(&self, source_id: Option<&str>, format: StreamFormat) -> Result<StreamTarget, String> {
         self.presence.hint();
+        let _starting = self.tunnels.hold_off_switching();
         self.shared.start_route(source_id, format, &|phone, pref| self.check(phone, pref))
     }
 
@@ -397,6 +467,10 @@ impl Link for LinkService {
 
     fn accept_recovery(&self, source_id: Option<&str>, res: &Resolution) {
         self.shared.accept_recovery(source_id, res);
+    }
+
+    fn camera_failed(&self, phone_id: &str, why: &str) {
+        self.shared.conn().camera_error = Some((phone_id.into(), why.into()));
     }
 
     fn accept_phone_version(&self, phone: &PairedPhone, version: &str) {
@@ -557,6 +631,8 @@ pub(crate) struct Offer {
     /// Serials with an adb reverse to the pairing server, taken down when it's revoked (None from then on).
     reversed: Mutex<Option<HashSet<String>>>,
     adb: Arc<dyn Fn() -> Adb + Send + Sync>,
+    /// For one plugged-in phone: it lists no network address and goes out only once adb reverse worked.
+    cable_only: bool,
 }
 
 /// Who set up the adb reverse of each (serial, port) last. A removal holds the slot's lock, so it can't overlap a setup's claim.
@@ -570,14 +646,16 @@ fn reverse_slot(serial: &str, port: u16) -> ReverseSlot {
 /// Sets up the tunnel for the offer called owner, which owns it from the start of the call (a removal by an older offer
 /// then skips it), and again at the end unless a newer offer has taken it. The adb call itself runs unlocked, so a
 /// revoke needn't wait for a stalled one.
-fn reverse_for(owner: &str, adb: &Adb, serial: &str, port: u16) {
+/// True when adb set the tunnel up.
+fn reverse_for(owner: &str, adb: &Adb, serial: &str, port: u16) -> bool {
     let slot = reverse_slot(serial, port);
     *slot.lock().unwrap() = Some(owner.to_string());
-    adb.reverse(port, Some(serial));
+    let (made, _) = adb.reverse(port, Some(serial));
     let mut held_by = slot.lock().unwrap();
     if held_by.is_none() {
         *held_by = Some(owner.to_string()); // its own revoke removed it meanwhile; the tunnel is back
     }
+    made
 }
 
 /// Takes the tunnel down unless a newer offer on the same port has set it up since (its removal would cut that one).
@@ -608,7 +686,16 @@ impl Offer {
         let server = PairingServer::start(old_port, computer_id, computer_name, advertise, move |r| {
             let _ = tx.lock().unwrap().send(r);
         }).map_err(|e| e.to_string())?;
-        Ok(Offer { server, paired: Mutex::new(rx), reversed: Mutex::new(Some(HashSet::new())), adb })
+        Ok(Offer { server, paired: Mutex::new(rx), reversed: Mutex::new(Some(HashSet::new())), adb, cable_only: false })
+    }
+
+    /// An offer for the one plugged-in phone that answered as `only`, reached through adb reverse and nothing else.
+    pub(crate) fn start_for_usb(computer_id: &str, computer_name: &str, only: crate::pairing::OnlyPhone,
+                                adb: Arc<dyn Fn() -> Adb + Send + Sync>) -> Result<Offer, String> {
+        let mut offer = Offer::start_with(None, computer_id, computer_name, Some(Vec::new()), adb)?;
+        offer.server.only_for(only);
+        offer.cable_only = true;
+        Ok(offer)
     }
 
     /// What a phone on a cable reaches through adb reverse: the pairing port, and the old one for phones that still use it.
@@ -627,8 +714,12 @@ impl Offer {
         };
         // Every time, not only the first: unplugging makes adb drop the tunnel, and a first reverse can fail
         let owner = &self.server.offer.nonce;
+        let mut tunnelled = true;
         for port in &ports {
-            reverse_for(owner, adb, serial, *port);
+            tunnelled &= reverse_for(owner, adb, serial, *port);
+        }
+        if self.cable_only && !tunnelled {
+            return false; // nothing else would reach this computer, and nothing else may
         }
         if self.reversed.lock().unwrap().is_none() {
             // Revoked during that reverse: its removal may have gone first

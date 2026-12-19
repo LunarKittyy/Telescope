@@ -9,13 +9,14 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use telescope_core::config::{ConfigFile, CONFIG_FILENAME};
 use telescope_core::frame::PixelFormat;
 use telescope_core::host::Host;
 use telescope_core::link::{Link, PairingOffer, PhoneSession, RoutePrefs, Unreachable};
 use telescope_core::media::{Codec, Media, VideoFeed};
-use telescope_core::output::{Outputs, Slot, VideoOutput};
+use telescope_core::output::{Held, Outputs, Slot, VideoOutput, WaitScreen};
 use telescope_core::plugin::{Plugin, PluginInfo};
 use telescope_core::services::Services;
 use telescope_core::source::{ControlClient, PairedPhone, StreamSource};
@@ -53,6 +54,83 @@ impl Outputs for OneCamera {
     }
     fn open(&self, _slot: u32, _width: u32, _height: u32, _fps: u32) -> Result<Box<dyn VideoOutput>, String> {
         Err("no cameras in tests".into())
+    }
+}
+
+/// OneCamera whose watch the test speaks for: what was asked to watch the main camera hears it say whether an app reads it.
+#[derive(Default)]
+struct WatchedCamera {
+    watches: Arc<Mutex<Vec<Arc<Watch>>>>,
+    /// Whether the black picture the window can hold is on the camera.
+    black: Arc<std::sync::atomic::AtomicBool>,
+}
+
+struct Black(Arc<std::sync::atomic::AtomicBool>);
+
+impl Held for Black {
+    fn start(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+    fn stop(&self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+    fn running(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+impl WaitScreen for Black {
+    fn show(&self, _width: u32, _height: u32, _path: Option<&str>, _mirror: bool) {
+        self.start();
+    }
+    fn set_watched(&self, _watched: bool) {}
+}
+
+struct Watch {
+    on_change: Box<dyn Fn(bool) + Send + Sync>,
+    running: std::sync::atomic::AtomicBool,
+}
+
+struct WatchHandle(Arc<Watch>);
+
+impl Held for WatchHandle {
+    fn start(&self) {
+        self.0.running.store(true, Ordering::SeqCst);
+    }
+    fn stop(&self) {
+        self.0.running.store(false, Ordering::SeqCst);
+    }
+    fn running(&self) -> bool {
+        self.0.running.load(Ordering::SeqCst)
+    }
+}
+
+impl WatchedCamera {
+    /// An app opens or lets go of the camera, told to whatever watches it now.
+    fn says(&self, watched: bool) {
+        let running: Vec<_> = self.watches.lock().unwrap().iter().filter(|w| w.running.load(Ordering::SeqCst)).cloned().collect();
+        assert_eq!(running.len(), 1, "the main camera has one watch");
+        (running[0].on_change)(watched);
+    }
+}
+
+impl Outputs for WatchedCamera {
+    fn slots(&self) -> Vec<Slot> {
+        OneCamera.slots()
+    }
+    fn formats(&self) -> Vec<PixelFormat> {
+        OneCamera.formats()
+    }
+    fn open(&self, slot: u32, width: u32, height: u32, fps: u32) -> Result<Box<dyn VideoOutput>, String> {
+        OneCamera.open(slot, width, height, fps)
+    }
+    fn watch(&self, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn Held>> {
+        let watch = Arc::new(Watch { on_change, running: Default::default() });
+        self.watches.lock().unwrap().push(watch.clone());
+        Some(Box::new(WatchHandle(watch)))
+    }
+    fn blank_screen(&self) -> Option<Box<dyn WaitScreen>> {
+        Some(Box::new(Black(self.black.clone())))
     }
 }
 
@@ -129,17 +207,26 @@ thread_local! {
 
 /// Every built-in plugin there is.
 fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
+    every_plugin_on(bus, Arc::new(OneCamera))
+}
+
+fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>) -> Vec<Box<dyn Plugin>> {
     let link: Arc<dyn Link> = Arc::new(NoLink);
-    let outputs: Arc<dyn Outputs> = Arc::new(OneCamera);
     let media: Arc<dyn Media> = Arc::new(telescope_media::FfmpegMedia);
     let pictures = telescope_effects::shared::picture_reader(media.clone());
     let web: Arc<dyn telescope_core::web::Web> = Arc::new(telescope_link::web::SystemWeb);
     let server = telescope_link::browser::plugin::system_server(web, std::env::temp_dir(), media.clone());
+    let browser = telescope_link::browser::plugin::BrowserCameraPlugin::new(server, Vec::new);
+    let scrcpy = telescope_streams::scrcpy::ScrcpyPlugin::new(telescope_streams::scrcpy::Adb { find: || None, serve: || () }, std::env::temp_dir());
+    let lenslink = telescope_streams::lenslink::LensLinkPlugin::new(None).without_discovery();
+    let microphone = telescope_audio::plugin::MicrophonePlugin::new(Arc::new(TestMic), None).with_denoise_problem(Box::new(String::new))
+        .with_source_audio(Arc::new(browser.mics())).with_source_audio(scrcpy.mics()).with_source_audio(lenslink.mics());
     let mut plugins: Vec<Box<dyn Plugin>> = vec![
         Box::new(telescope_setup::setup::SetupPlugin::new(outputs.clone(), link.clone(), media, "1.0", telescope_setup::setup::Language::found(&[])).for_platform(LINUX.get())),
         Box::new(telescope_link::plugin::ConnectionPlugin::new(link, telescope_link::shared::Shared::new(Arc::new(NoTunnels))).with_outputs(outputs.clone())),
-        Box::new(telescope_link::browser::plugin::BrowserCameraPlugin::new(server, Vec::new)),
-        Box::new(telescope_outputs::webcam::WebcamPlugin::system()),
+        Box::new(browser),
+        Box::new(telescope_outputs::webcam::WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), Default::default())),
+        Box::new(scrcpy),
         Box::new(telescope_outputs::spout::SpoutPlugin::system()),
         Box::new(telescope_outputs::spout_send::SpoutSendPlugin::system()),
         Box::new(telescope_effects::cinema::CinemaPlugin::new()),
@@ -158,7 +245,7 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
         Box::new(telescope_effects::notes::NotesPlugin::new()),
         Box::new(telescope_effects::stereo_plugin::StereoPlugin::new()),
         Box::new(telescope_effects::composite_plugin::CompositePlugin::with(pictures, Some(outputs.clone()))),
-        Box::new(telescope_audio::plugin::MicrophonePlugin::new(Arc::new(TestMic), None).with_denoise_problem(Box::new(String::new))),
+        Box::new(microphone),
         Box::new(UpdatesPlugin::new(Arc::new(NoUpdates), "stable")),
         Box::new(telescope_outputs::wait_screen_plugin::WaitScreenPlugin::new(outputs.clone())),
         Box::new(ShortcutsPlugin::with_backend(RemoteActions::default(), Box::new(|_| None))),
@@ -167,11 +254,13 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
         Box::new(telescope_effects::phototrap::PhototrapPlugin::new()),
         Box::new(telescope_effects::stargazer::StargazerPlugin::new()),
         Box::new(telescope_effects::qr_reader::QrReaderPlugin::new()),
-        Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(telescope_link::web::SystemWeb), Some(outputs))),
+        Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(telescope_link::web::SystemWeb))),
         Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
         Box::new(telescope_setup::stats::StatsPlugin::new()),
         Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(Arc::new(telescope_media::FfmpegMedia))),
         Box::new(telescope_system::mcp::McpPlugin::new(telescope_system::mcp::McpHandle::default())),
+        Box::new(lenslink),
+        Box::new(telescope_streams::network::NetworkStreamPlugin::new(Arc::new(telescope_media::FfmpegMedia), None)),
     ];
     plugins.extend(telescope_shell::plugins::builtins(None, bus));
     plugins
@@ -181,6 +270,8 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
 const NOT_IN_PRESETS: &[(&str, &str)] = &[
     ("setup", "machine-wide options, not a look"),
     ("connection", "connection state, not a look"),
+    ("lenslink", "the iPhones added, not a look"),
+    ("network_stream", "the streams added, not a look"),
     ("monitoring", "a readout, nothing to recall"),
     ("stats", "a readout, nothing to recall"),
     ("adjustments", "what the computer does to cope, not a look"),
@@ -197,6 +288,7 @@ const NOT_IN_PRESETS: &[(&str, &str)] = &[
     ("wait_screen", "an image path and a size cache, both machine-bound"),
     ("notes", "the teleprompter's text and display are people's own content, kept out on purpose"),
     ("browser_camera", "its address and known browsers belong to one computer"),
+    ("scrcpy", "which phone is connected to this computer and its camera"),
     ("spout_send", "where pictures are shared with other programs on this computer, not a look"),
 ];
 
@@ -261,10 +353,15 @@ fn init() {
 
 /// A window with the built-in plugins but left_out, saving to folder.
 fn build(folder: &Path, left_out: Option<&str>) -> Rc<Window> {
+    build_on(folder, left_out, Arc::new(OneCamera))
+}
+
+/// build() on a computer with these virtual cameras.
+fn build_on(folder: &Path, left_out: Option<&str>, outputs: Arc<dyn Outputs>) -> Rc<Window> {
     init();
     let left_out = left_out.map(String::from);
     let services = Arc::new(Services {
-        link: Arc::new(NoLink), media: Arc::new(telescope_media::FfmpegMedia), outputs: Arc::new(OneCamera), audio: None, notifier: None, autostart: None,
+        link: Arc::new(NoLink), media: Arc::new(telescope_media::FfmpegMedia), outputs: outputs.clone(), audio: None, notifier: None, autostart: None,
         updater: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
     });
     let file = ConfigFile::at(folder.join(CONFIG_FILENAME));
@@ -272,7 +369,7 @@ fn build(folder: &Path, left_out: Option<&str>) -> Rc<Window> {
         cfg["plugins"] = serde_json::json!({"on": ORDER}); // the optional ones start out off
     }));
     let w = window::build(file, move |bus| {
-        let mut plugins = every_plugin(bus);
+        let mut plugins = every_plugin_on(bus, outputs);
         plugins.retain(|p| Some(p.info().name) != left_out);
         plugins.push(Box::new(Offers));
         telescope_shell::plugins::in_order(plugins)
@@ -385,7 +482,7 @@ fn every_card_in_the_window_folds() {
     };
     assert!(titles.len() > 20, "{titles:?}");
     // Three show only while their source is picked, which Python's findChildren doesn't mind
-    for name in ["browser_camera", "webcam", "spout", "spout_send"] {
+    for name in ["browser_camera", "webcam", "scrcpy", "spout", "spout_send"] {
         w.state.borrow_mut().effects.push(telescope_shell::shell::Effect::Props { plugin: name.into(), ui: "card".into(), props: serde_json::json!({"visible": true}) });
     }
     w.process();
@@ -474,6 +571,8 @@ fn the_list_here_is_the_one_the_app_starts_with() {
     let bus = telescope_core::EventBus::default();
     let here = every_plugin(&bus.sender()).len() - telescope_shell::plugins::builtins(None, &bus.sender()).len();
     assert_eq!(here, in_main, "a plugin added in main.rs also goes in every_plugin here, and the other way round");
+    let mics = |code: &str| code.matches(&format!(".with_source_audio{}", '(')).count();
+    assert_eq!(mics(include_str!("plugin_removal.rs")), mics(main), "a source's mic given to Microphone in main.rs is given to it here too");
 }
 
 #[test]
@@ -681,4 +780,374 @@ fn every_setting_can_be_found_by_its_own_name() {
     let lost: Vec<&str> = entries.iter().filter(|e| !telescope_shell::search::search_ex(&entries, &e.name, 5).0.contains(e)).map(|e| e.name.as_str()).collect();
     assert!(lost.is_empty(), "{lost:?}");
     telescope_shell::settings::forget();
+}
+
+fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
+    use std::io::{ErrorKind, Read, Write};
+    use std::net::TcpListener;
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+    use telescope_core::media::FrameSlot;
+    use telescope_shell::worker::{StreamWorker, WorkerEvent};
+
+    fn send(socket: &mut impl Write, kind: u8, keyframe: bool, payload: &[u8]) {
+        let mut bytes = vec![b'O', b'B', b'S', b'C', 1, kind, 0, u8::from(keyframe)];
+        bytes.extend_from_slice(&0u64.to_be_bytes());
+        bytes.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+        bytes.extend_from_slice(payload);
+        socket.write_all(&bytes).unwrap();
+    }
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let dir = telescope_core::testing::scratch_dir("lenslink-removal");
+    let w = build(&dir, Some("lenslink"));
+    let plugin = telescope_streams::lenslink::LensLinkPlugin::new(Some(telescope_streams::lenslink::Target::Address(listener.local_addr().unwrap()))).without_discovery();
+    assert!(!w.streams.plugin_sources.borrow().contains_key("lenslink:camera"));
+    w.state.borrow_mut().register(Box::new(plugin)).unwrap();
+    w.process();
+
+    let (standby, waiting) = mpsc::channel();
+    let frame_slot = Arc::new(Mutex::new(None::<Arc<dyn FrameSlot>>));
+    let worker_slot = frame_slot.clone();
+    *w.streams.maker.borrow_mut() = Some(Rc::new(move |setup, slot, events| {
+        *worker_slot.lock().unwrap() = Some(slot.clone());
+        let standby = standby.clone();
+        let events = Arc::new(move |event| {
+            if matches!(&event, WorkerEvent::Status(_, text) if text == "Start the camera in LensLink") {
+                let _ = standby.send(());
+            }
+            events(event);
+        });
+        Arc::new(StreamWorker::start(setup, Arc::new(telescope_media::FfmpegMedia), Arc::new(OneCamera), slot, events).unwrap())
+    }));
+    w.stream_plugin_source("lenslink:camera");
+    assert!(w.is_streaming());
+
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let mut socket = loop {
+        match listener.accept() {
+            Ok((socket, _)) => break socket,
+            Err(error) if error.kind() == ErrorKind::WouldBlock && Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(error) => panic!("LensLink did not connect: {error}"),
+        }
+    };
+    socket.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    send(&mut socket, 1, false, br#"{"protocol":1,"kind":"camera","standby":true}"#);
+    waiting.recv_timeout(Duration::from_secs(2)).unwrap();
+    if let Some(video) = video {
+        send(&mut socket, 2, false, br#"{"codec":"h264","width":64,"height":64}"#);
+        for unit in video {
+            send(&mut socket, 3, true, &unit);
+        }
+        let slot = frame_slot.lock().unwrap().clone().unwrap();
+        assert!(slot.wait_newer(0, Duration::from_secs(3)), "LensLink did not publish a picture");
+    }
+
+    let i = w.state.borrow().index(telescope_streams::lenslink::PLUGIN_NAME).unwrap();
+    w.state.borrow_mut().call(i, |plugin, host| plugin.shutdown(host)).unwrap();
+    w.process();
+    assert!(!w.streams.plugin_sources.borrow().contains_key("lenslink:camera"));
+    assert!(!w.is_streaming());
+    assert_eq!(socket.read(&mut [0]).unwrap(), 0, "removal closes the connection");
+    w.shut_down();
+    window::forget();
+}
+
+#[test]
+fn an_added_iphone_is_still_a_source_after_a_restart() {
+    let dir = telescope_core::testing::scratch_dir("lenslink-restart");
+    let w = build(&dir, None);
+    let id = add_source(&w, "lenslink", "", "192.168.1.20");
+    assert!(w.state.borrow_mut().save_now());
+    w.shut_down();
+    window::forget();
+
+    let again = build(&dir, None);
+    assert_eq!(added(&again, "lenslink"), BTreeSet::from([id]));
+    again.shut_down();
+    window::forget();
+}
+
+#[test]
+fn an_added_network_stream_is_still_a_source_after_a_restart() {
+    let dir = telescope_core::testing::scratch_dir("network-restart");
+    let w = build(&dir, None);
+    let id = add_source(&w, "network", "srt", "9000");
+    assert!(w.state.borrow_mut().save_now());
+    w.shut_down();
+    window::forget();
+
+    let again = build(&dir, None);
+    assert_eq!(added(&again, "network"), BTreeSet::from([id]));
+    again.shut_down();
+    window::forget();
+}
+
+/// The ids of the added sources of one kind.
+fn added(w: &Window, kind: &str) -> BTreeSet<String> {
+    w.streams.plugin_sources.borrow().keys().filter(|id| id.starts_with(&format!("{kind}:"))).cloned().collect()
+}
+
+/// Adds a source the way the Add a source dialog does and gives the id it got.
+fn add_source(w: &Rc<Window>, kind: &str, choice: &str, address: &str) -> String {
+    let before = added(w, kind);
+    w.emit(telescope_core::Event::SourceAddressEntered { kind: kind.into(), address: address.into(), choice: choice.into() });
+    w.process();
+    let mut new = added(w, kind).into_iter().filter(|id| !before.contains(id));
+    let id = new.next().expect("a new source");
+    assert_eq!(new.next(), None);
+    id
+}
+
+/// Every source there is without a webcam or a Spout sender here: its plugin, what the Microphone card calls its mic and what it says it is.
+const SOURCES: [(&str, &str, &str, &str); 5] = [
+    ("browser_camera", "Browser microphone", "wifi", "Any device with a browser"),
+    ("scrcpy", "Phone microphone", "phone", "Android phone"),
+    ("lenslink", "Phone microphone", "video", "iPhone with LensLink"),
+    ("network_stream", "Camera microphone", "stream", "Network stream"),
+    ("mobcam", "Camera microphone", "phone", "Phone"),
+];
+
+/// A window with everything but left_out and, as with `dev --mobcam`, Mobcam; with the id each plugin in SOURCES gave its source.
+fn with_every_source(left_out: Option<&str>) -> (Rc<Window>, Vec<(&'static str, &'static str, String)>) {
+    let dir = telescope_core::testing::scratch_dir("source-removal");
+    let w = build(&dir, left_out);
+    if left_out != Some("mobcam") {
+        w.state.borrow_mut().register(Box::new(telescope_streams::mobcam::MobcamPlugin)).unwrap();
+    }
+    w.process();
+    let sources = SOURCES.iter().filter(|(plugin, ..)| Some(*plugin) != left_out).map(|&(plugin, mic, icon, description)| {
+        let id = match plugin {
+            "lenslink" => add_source(&w, "lenslink", "", "192.168.1.20"),
+            "network_stream" => add_source(&w, "network", "srt", "9000"),
+            "mobcam" => "mobcam:camera".into(),
+            "browser_camera" => "browser".to_string(),
+            _ => plugin.into(),
+        };
+        let about = w.streams.plugin_sources.borrow()[&id].lock().unwrap().about();
+        assert_eq!((about.icon.as_str(), about.description.as_str(), about.added), (icon, description, plugin == "browser_camera"), "{plugin}");
+        (plugin, mic, id)
+    }).collect();
+    (w, sources)
+}
+
+/// What the Microphone card calls the picked source's mic, when there's a card.
+fn mic_name(w: &Window) -> Option<String> {
+    let name = (0..200).find_map(|i| w.ui.get_property(&format!("p{i}-toggle-name")).ok())?;
+    slint::SharedString::try_from(name).ok().map(String::from)
+}
+
+fn pick(w: &Rc<Window>, id: &str) {
+    w.emit(telescope_core::Event::SelectSource { source_id: id.into() });
+    w.process();
+}
+
+#[test]
+fn a_sources_plugin_can_go_while_its_source_is_picked() {
+    // Browser camera only stops its server here: it goes at a restart, which the next test covers
+    for (plugin, ..) in SOURCES.into_iter().filter(|(plugin, ..)| *plugin != "browser_camera") {
+        let (w, sources) = with_every_source(None);
+        let offered = |id: &str| w.streams.plugin_sources.borrow().contains_key(id);
+        let (_, mic, id) = sources.iter().find(|(p, ..)| *p == plugin).unwrap();
+        pick(&w, id);
+        assert_eq!(w.state.borrow().selected.as_deref(), Some(id.as_str()));
+        assert_eq!(mic_name(&w).as_deref(), Some(*mic), "{id}");
+
+        let i = w.state.borrow().index(plugin).unwrap();
+        w.state.borrow_mut().call(i, |plugin, host| plugin.shutdown(host)).unwrap();
+        w.process();
+        assert!(!offered(id), "{id} goes with {plugin}");
+        assert_ne!(w.state.borrow().selected.as_deref(), Some(id.as_str()));
+        for (other, _, id) in sources.iter().filter(|(p, ..)| *p != plugin) {
+            assert!(offered(id), "{other} keeps its source without {plugin}");
+        }
+        w.shut_down();
+        window::forget();
+    }
+}
+
+#[test]
+fn a_source_can_be_picked_without_the_microphone_card_or_any_other_sources_plugin() {
+    for left_out in ["microphone"].into_iter().chain(SOURCES.map(|(plugin, ..)| plugin)) {
+        let (w, sources) = with_every_source(Some(left_out));
+        for (plugin, mic, id) in &sources {
+            pick(&w, id);
+            assert_eq!(w.state.borrow().selected.as_deref(), Some(id.as_str()), "{plugin} without {left_out}");
+            assert_eq!(mic_name(&w).as_deref(), (left_out != "microphone").then_some(*mic), "{plugin} without {left_out}");
+        }
+        w.shut_down();
+        window::forget();
+    }
+}
+
+/// What the settings file holds under a source's id: its name in Sources, its virtual camera and its own settings.
+fn saved_under(dir: &Path, id: &str) -> [Value; 3] {
+    let cfg = ConfigFile::at(dir.join(CONFIG_FILENAME)).load();
+    [&cfg["plugin_configs"]["connection"]["source_names"], &cfg["output_slots"], &cfg["devices"]].map(|by_id| by_id[id].clone())
+}
+
+#[test]
+fn a_source_added_after_a_reset_or_a_removal_never_gets_an_old_ones_settings() {
+    for (kind, choice, first, second, third) in [("lenslink", "", "192.168.1.20", "192.168.1.21", "192.168.1.22"), ("network", "srt", "9000", "9001", "9002")] {
+        let dir = telescope_core::testing::scratch_dir("added-source-ids");
+        let restart = |w: Rc<Window>| {
+            w.shut_down();
+            window::forget();
+            build(&dir, None)
+        };
+        let w = build(&dir, None);
+        let old = add_source(&w, kind, choice, first);
+        assert!(w.state.borrow_mut().save_now());
+        w.shut_down();
+        window::forget();
+        assert!(ConfigFile::at(dir.join(CONFIG_FILENAME)).update(|cfg| {
+            cfg["plugin_configs"]["connection"]["source_names"][&old] = "Desk".into();
+            cfg["output_slots"][&old] = 2.into();
+            cfg["devices"][&old]["plugin_configs"]["name_tag"]["name"] = "Old".into();
+        }));
+        let before = saved_under(&dir, &old);
+        assert!(before.iter().all(|v| !v.is_null()), "{before:?}");
+
+        let w = build(&dir, None);
+        w.state.borrow_mut().reset_all_settings().unwrap();
+        let w = restart(w);
+        assert_eq!(added(&w, kind), BTreeSet::from([old.clone()]), "a reset keeps the {kind} sources people added");
+        assert_eq!(saved_under(&dir, &old)[..2], before[..2], "and what goes with them");
+        let new = add_source(&w, kind, choice, second);
+        assert!(w.state.borrow_mut().save_now());
+        assert_ne!(new, old);
+        assert_eq!(saved_under(&dir, &new)[0], Value::Null, "{new} came with a name");
+
+        // Removing the newest and adding another doesn't hand its id on either
+        w.emit(telescope_core::Event::ForgetSourceRequested { source_id: new.clone() });
+        w.process();
+        let again = add_source(&w, kind, choice, third);
+        assert!(again != old && again != new, "{again}");
+        w.shut_down();
+        window::forget();
+    }
+}
+
+/// A file that was reset by an older Telescope, which dropped the added sources but left what was saved under their ids.
+#[test]
+fn a_new_source_skips_what_an_earlier_reset_left_behind() {
+    let dir = telescope_core::testing::scratch_dir("added-source-leftovers");
+    assert!(ConfigFile::at(dir.join(CONFIG_FILENAME)).update(|cfg| {
+        cfg["version"] = 3.into();
+        for id in ["lenslink:1", "network:1"] {
+            cfg["plugin_configs"]["connection"]["source_names"][id] = "Desk".into();
+            cfg["output_slots"][id] = 2.into();
+        }
+    }));
+    let w = build(&dir, None);
+    assert_ne!(add_source(&w, "lenslink", "", "192.168.1.20"), "lenslink:1");
+    assert_ne!(add_source(&w, "network", "srt", "9000"), "network:1");
+    w.shut_down();
+    window::forget();
+}
+
+#[test]
+fn automatic_streaming_starts_for_a_camera_app_without_any_one_optional_plugin() {
+    for left_out in [None, Some("wait_screen")] {
+        let dir = telescope_core::testing::scratch_dir("automatic-removal");
+        assert!(ConfigFile::at(dir.join(CONFIG_FILENAME)).update(|cfg| {
+            cfg["version"] = 3.into();
+            cfg["plugin_configs"]["startup"]["start_on"] = "watched".into();
+        }));
+        let camera = Arc::new(WatchedCamera::default());
+        let w = build_on(&dir, left_out, camera.clone());
+        w.state.borrow_mut().selected = Some("test:cam".into()); // as picked in the header
+        let workers: Arc<Mutex<Vec<Arc<rig::FakeWorker>>>> = Arc::default();
+        *w.streams.maker.borrow_mut() = Some(rig::worker_maker(workers.clone()));
+        w.emit(telescope_core::Event::PhoneReady { phone_id: "test:cam".into(), ready: true });
+        w.process();
+        assert!(!w.is_streaming(), "nothing reads the camera yet");
+        // Without Wait screen the window holds the camera itself: v4l2loopback offers it to apps only while something writes to it
+        let black = || camera.black.load(Ordering::SeqCst);
+        let stands_in = left_out == Some("wait_screen");
+        assert_eq!(black(), stands_in, "apps can open the camera without {left_out:?}");
+        camera.says(true);
+        w.process();
+        assert!(w.is_streaming(), "without {left_out:?}");
+        assert!(!black(), "the stream has the camera");
+        // The stream can leave the camera while it goes on (the phone's camera turned off with the mic on)
+        w.emit(telescope_core::Event::IdleOutputs { slots: vec![0] });
+        w.process();
+        assert_eq!(black(), stands_in);
+        w.stop_all_streams();
+        w.process();
+        assert!(!w.is_streaming());
+        assert_eq!(black(), stands_in);
+        w.shut_down();
+        assert!(!black(), "quitting lets the camera go");
+        window::forget();
+    }
+}
+
+#[test]
+fn lenslink_can_be_removed_while_connecting() {
+    remove_lenslink(None);
+}
+
+#[test]
+fn lenslink_can_be_removed_while_streaming() {
+    if let Some(video) = telescope_media::test_h264(&[96, 112], 64, 64, 1, false) {
+        remove_lenslink(Some(video));
+    }
+}
+
+#[test]
+fn network_stream_listens_only_while_streaming_and_can_be_removed_while_waiting() {
+    use std::net::TcpListener;
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+    use telescope_core::media::NetworkStream;
+    use telescope_shell::worker::{StreamWorker, WorkerEvent};
+
+    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let free = || TcpListener::bind(("0.0.0.0", port)).is_ok();
+    let dir = telescope_core::testing::scratch_dir("network-stream-removal");
+    let w = build(&dir, Some("network_stream"));
+    let media: Arc<dyn telescope_core::media::Media> = Arc::new(telescope_media::FfmpegMedia);
+    let plugin = telescope_streams::network::NetworkStreamPlugin::new(media, Some(NetworkStream::RtmpListen { port }));
+    w.state.borrow_mut().register(Box::new(plugin)).unwrap();
+    w.process();
+    assert!(w.streams.plugin_sources.borrow().contains_key("network:stream"));
+    assert!(free(), "adding the source opens no port");
+
+    let (waiting_tx, waiting) = mpsc::channel();
+    *w.streams.maker.borrow_mut() = Some(Rc::new(move |setup, slot, events| {
+        let waiting_tx = waiting_tx.clone();
+        let events = Arc::new(move |event| {
+            if matches!(&event, WorkerEvent::Status(_, text) if text.starts_with("Waiting for the app to send RTMP")) {
+                let _ = waiting_tx.send(());
+            }
+            events(event);
+        });
+        Arc::new(StreamWorker::start(setup, Arc::new(telescope_media::FfmpegMedia), Arc::new(OneCamera), slot, events).unwrap())
+    }));
+    w.stream_plugin_source("network:stream");
+    assert!(w.is_streaming());
+    waiting.recv_timeout(Duration::from_secs(5)).expect("the source says it is waiting for the app");
+    let until = Instant::now() + Duration::from_secs(3);
+    while free() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(!free(), "the port is open while the source waits");
+
+    let i = w.state.borrow().index(telescope_streams::network::PLUGIN_NAME).unwrap();
+    w.state.borrow_mut().call(i, |plugin, host| plugin.shutdown(host)).unwrap();
+    w.process();
+    assert!(!w.streams.plugin_sources.borrow().contains_key("network:stream"));
+    assert!(!w.is_streaming());
+    let until = Instant::now() + Duration::from_secs(3);
+    while !free() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(free(), "removal frees the port");
+    w.shut_down();
+    window::forget();
 }

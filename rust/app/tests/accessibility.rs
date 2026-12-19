@@ -138,7 +138,7 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
         Box::new(telescope_setup::setup::SetupPlugin::new(outputs.clone(), link.clone(), media, "1.0", telescope_setup::setup::Language::found(&[])).for_platform(LINUX.get())),
         Box::new(telescope_link::plugin::ConnectionPlugin::new(link, telescope_link::shared::Shared::new(Arc::new(NoTunnels))).with_outputs(outputs.clone())),
         Box::new(telescope_link::browser::plugin::BrowserCameraPlugin::new(server, Vec::new)),
-        Box::new(telescope_outputs::webcam::WebcamPlugin::system()),
+        Box::new(telescope_outputs::webcam::WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), Default::default())),
         Box::new(telescope_outputs::spout::SpoutPlugin::system()),
         Box::new(telescope_outputs::spout_send::SpoutSendPlugin::system()),
         Box::new(telescope_effects::cinema::CinemaPlugin::new()),
@@ -166,7 +166,7 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
         Box::new(telescope_effects::phototrap::PhototrapPlugin::new()),
         Box::new(telescope_effects::stargazer::StargazerPlugin::new()),
         Box::new(telescope_effects::qr_reader::QrReaderPlugin::new()),
-        Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(telescope_link::web::SystemWeb), Some(outputs))),
+        Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(telescope_link::web::SystemWeb))),
         Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
         Box::new(telescope_setup::stats::StatsPlugin::new()),
         Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(Arc::new(telescope_media::FfmpegMedia))),
@@ -519,7 +519,7 @@ fn a_real_cards_dropdown_works_from_the_keyboard_and_says_so() {
     assert!(items.len() >= 2, "{name}: its list items are exposed");
     assert_eq!(items.iter().filter(|i| i.accessible_item_selected() == Some(true)).count(), 1, "{name}: one item is the highlighted one");
     // (a dropdown with nothing picked yet reads empty, or its placeholder, which isn't one of the items)
-    assert_eq!(items.iter().filter(|i| i.accessible_label().as_deref() == Some(before.as_str())).count(), usize::from(!before.is_empty() && before != "Pick a device"), "{name}: the current choice {before:?} is among them ({:?})", items.iter().map(|i| i.accessible_label()).collect::<Vec<_>>());
+    assert_eq!(items.iter().filter(|i| i.accessible_label().as_deref() == Some(before.as_str())).count(), usize::from(!before.is_empty() && before != "Pick a source"), "{name}: the current choice {before:?} is among them ({:?})", items.iter().map(|i| i.accessible_label()).collect::<Vec<_>>());
     keys(&w, Key::Escape.into());
     assert_eq!(dropdown.accessible_expanded(), Some(false), "{name}: Esc closes it");
     assert_eq!(dropdown.accessible_value().unwrap_or_default(), before, "{name}: and keeps the choice");

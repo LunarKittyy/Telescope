@@ -109,6 +109,10 @@ fn asked(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     for pattern in ["state.get(\"", "state[\"", "(state, \""] {
         for (at, _) in text.match_indices(pattern) {
+            // origin_of takes a control group's name, not a state field's
+            if text[..at].ends_with("origin_of") {
+                continue;
+            }
             let before = text[..at].chars().next_back();
             if before.is_some_and(|c| c.is_alphanumeric() || c == '_') && !pattern.starts_with('(') {
                 continue;
@@ -148,6 +152,10 @@ fn every_state_field_the_desktop_asks_for_is_one_the_phone_sends() {
     for file in files {
         // The On Air sign's own page state, not the phone's
         if file.ends_with("effects/src/on_air.rs") {
+            continue;
+        }
+        // Other camera apps' own states, which have their own protocols
+        if file.starts_with(root().join("rust/crates/streams")) {
             continue;
         }
         let text = std::fs::read_to_string(&file).unwrap();

@@ -128,6 +128,7 @@ pub struct Reader {
     stop: Arc<dyn FeedStopper>,
     /// Set when the Reader is dropped, which the feed-reader thread can't see while the queue is full and it isn't sending.
     gone: Arc<AtomicBool>,
+    halt: Arc<Halt>,
     decoder: Box<dyn Decoder>,
     max_bytes: u64,
     pending_bytes: u64,
@@ -136,12 +137,33 @@ pub struct Reader {
     shown: bool,
 }
 
-/// Ends the feed's blocked read, for however many copies of it are asked for.
-struct Stop(Arc<dyn FeedStopper>);
+/// Ends the feed's blocked read and the wait for a picture's time, for however many copies of it are asked for.
+struct Stop(Arc<dyn FeedStopper>, Arc<Halt>);
 
 impl FeedStopper for Stop {
     fn stop(&self) {
+        self.1.set();
         self.0.stop();
+    }
+}
+
+/// Set by a stop, which ends a hold in progress.
+#[derive(Default)]
+struct Halt {
+    stopped: Mutex<bool>,
+    changed: Condvar,
+}
+
+impl Halt {
+    fn set(&self) {
+        *self.stopped.lock().unwrap_or_else(|e| e.into_inner()) = true;
+        self.changed.notify_all();
+    }
+
+    /// Waits this long, or until a stop: true when stopped.
+    fn wait(&self, time: Duration) -> bool {
+        let stopped = self.stopped.lock().unwrap_or_else(|e| e.into_inner());
+        *self.changed.wait_timeout_while(stopped, time, |stopped| !*stopped).unwrap_or_else(|e| e.into_inner()).0
     }
 }
 
@@ -219,7 +241,7 @@ impl Reader {
         if let Err(e) = spawned {
             log::error!("Couldn't start the thread that reads the stream: {e}");
         }
-        Reader { shared, decoded, decoded_flag, skipped, stop, gone, decoder, max_bytes: MAX_BYTES_WITHOUT_FRAME, pending_bytes: 0, pending_frames: 0, shown: false }
+        Reader { shared, decoded, decoded_flag, skipped, stop, gone, halt: Arc::default(), decoder, max_bytes: MAX_BYTES_WITHOUT_FRAME, pending_bytes: 0, pending_frames: 0, shown: false }
     }
 
     /// The next packet read, waiting for one; the end of the feed once the thread has gone.
@@ -286,7 +308,9 @@ impl Reader {
                 // Decoded already, so the wait for the time the feed wants it shown (a browser's bursts evened out) hides behind the decoding
                 if let (Some(at), false) = (show_at_ns, unseen) {
                     let left = at.saturating_sub(telescope_core::time::monotonic_ns());
-                    std::thread::sleep(Duration::from_nanos(left).min(MAX_HOLD));
+                    if self.halt.wait(Duration::from_nanos(left).min(MAX_HOLD)) {
+                        return Err(FeedEnd::Stopped);
+                    }
                 }
                 let bytes = std::mem::take(&mut self.pending_bytes);
                 // Frames that arrived for it, the ones skipped to keep up included
@@ -311,7 +335,7 @@ impl FrameReader for Reader {
     }
 
     fn stopper(&self) -> Box<dyn FeedStopper> {
-        Box::new(Stop(self.stop.clone()))
+        Box::new(Stop(self.stop.clone(), self.halt.clone()))
     }
 
     fn hardware(&self) -> bool {
@@ -578,6 +602,21 @@ mod age_tests {
         fn show_at_ns(&mut self) -> Option<u64> {
             self.show.take()
         }
+    }
+
+    #[test]
+    fn a_stop_ends_the_wait_for_a_pictures_time() {
+        let (mut feed, _) = Scripted::new(vec![packet(0, true)], vec![], Duration::ZERO);
+        feed.show_first_at = Some(u64::MAX);
+        let (decoder, _) = logging(Duration::ZERO);
+        let mut reader = Reader::new(Box::new(feed), Box::new(decoder));
+        let stop = reader.stopper();
+        let stopping = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(30));
+            stop.stop();
+        });
+        assert_eq!(reader.read().err(), Some(FeedEnd::Stopped));
+        stopping.join().unwrap();
     }
 
     /// Notes which packets it was given and when, and sits on the `stall_at`th for `stall`. Packets numbered below `silent_until` give no picture.

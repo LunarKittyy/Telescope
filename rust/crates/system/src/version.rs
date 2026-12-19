@@ -33,16 +33,6 @@ fn display_for(version: &str, channel: &str, build: i64) -> String {
     }
 }
 
-/// Download link for a file from the release this build belongs to (dev builds use nightly).
-pub fn release_asset_url(name: &str) -> String {
-    asset_url_for(version(), channel(), name)
-}
-
-fn asset_url_for(version: &str, channel: &str, name: &str) -> String {
-    let tag = if channel == "stable" { format!("v{version}") } else { "nightly".into() };
-    format!("https://github.com/{REPO}/releases/download/{tag}/{name}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -61,7 +51,6 @@ mod tests {
                 println!(\"{{}}\", version::build());\n\
                 println!(\"{{}}\", version::commit());\n\
                 println!(\"{{}}\", version::display_version());\n\
-                println!(\"{{}}\", version::release_asset_url(\"Telescope.apk\"));\n\
             }}\n")).unwrap();
         let rustc = |args: &[&str]| {
             let out = Command::new("rustc").current_dir(&dir).args(args).env("TELESCOPE_BUILD", "99").env("TELESCOPE_CHANNEL", channel)
@@ -80,14 +69,11 @@ mod tests {
         assert_eq!(build(), 0);
         assert_eq!(version().matches('.').count(), 2, "{}", version());
         assert_eq!(display_version(), format!("{} dev", version()));
-        assert!(release_asset_url("x.apk").ends_with("/releases/download/nightly/x.apk"));
 
         let stable = stamped("stable");
         assert_eq!(stable[..4], ["1.2.3", "stable", "99", "abc"]);
         assert_eq!(stable[4], "1.2.3");
-        assert!(stable[5].ends_with("/releases/download/v1.2.3/Telescope.apk"), "{}", stable[5]);
         let nightly = stamped("nightly");
         assert_eq!(nightly[4], "1.2.3 nightly 99");
-        assert!(nightly[5].ends_with("/releases/download/nightly/Telescope.apk"), "{}", nightly[5]);
     }
 }

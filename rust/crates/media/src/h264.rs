@@ -16,12 +16,15 @@ use std::sync::{mpsc, Arc, Mutex, Weak};
 use telescope_core::stats::SourceStats;
 use telescope_core::clock::PhoneClock;
 use telescope_core::frame::Frame;
-use telescope_core::media::{Decoded, Decoder, DecodingStatus, Packet, TimingProbe};
+use telescope_core::h264::{has_idr, start_codes};
+use telescope_core::media::{Decoded, Decoder, DecodingStatus, Packet, TimingProbe, ACCESS_UNIT_DELIMITER};
 
-/// Card decoders to try, best first: D3D11 works on any Windows card; VA-API covers AMD and Intel on Linux.
+/// Card decoders to try, best first: D3D11 works on any Windows card; VA-API covers AMD and Intel on Linux; macOS has VideoToolbox.
 #[cfg(windows)]
 const HW_TYPES: [Hw; 2] = [Hw::D3d11va, Hw::Cuda];
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+const HW_TYPES: [Hw; 1] = [Hw::VideoToolbox];
+#[cfg(not(any(windows, target_os = "macos")))]
 const HW_TYPES: [Hw; 2] = [Hw::Vaapi, Hw::Cuda];
 
 /// Pieces of the stream a card decoder may take in a row without a picture before software takes over: half a second at 30 fps.
@@ -68,17 +71,13 @@ pub fn hardware_slow() -> bool {
     all.iter().any(|(_, policy)| policy.lock().unwrap().cooldown.active())
 }
 
-/// Whether this Annex-B data holds an IDR picture, where a new decoder can start.
-fn has_keyframe(data: &[u8]) -> bool {
-    start_codes(data).into_iter().any(|(_, end)| data.get(end).is_some_and(|b| b & 31 == 5))
-}
-
 pub fn status() -> DecodingStatus {
     DecodingStatus {
         hardware_device: hardware_device().map(|h| h.name().to_string()),
         backends: LIVE.lock().unwrap().iter().filter(|(_, n)| **n > 0).map(|(k, _)| k.to_string()).collect(),
         hardware_failed: hardware_failed(),
         hardware_slow: hardware_slow(),
+        stream_colours: crate::yuv::last_tags(),
     }
 }
 
@@ -92,28 +91,6 @@ fn count_live(hw: Option<Hw>, by: isize) {
     *n = n.saturating_add_signed(by);
 }
 
-/// Where each Annex-B start code is: (start, end) of the 00 00 01 or 00 00 00 01, left to right without overlap.
-pub(crate) fn start_codes(data: &[u8]) -> Vec<(usize, usize)> {
-    let mut out = Vec::new();
-    let mut p = 0;
-    while p + 2 < data.len() {
-        if data[p] == 0 && data[p + 1] == 0 {
-            if data[p + 2] == 1 {
-                out.push((p, p + 3));
-                p += 3;
-                continue;
-            }
-            if data[p + 2] == 0 && p + 3 < data.len() && data[p + 3] == 1 {
-                out.push((p, p + 4));
-                p += 4;
-                continue;
-            }
-        }
-        p += 1;
-    }
-    out
-}
-
 /// Marks every plain Baseline SPS (profile 66) as Constrained Baseline, which FFmpeg's VA-API accepts and plain Baseline it refuses.
 /// Phone encoders never use the Baseline-only tools (FMO, ASO, redundant slices), so the stream already is Constrained Baseline.
 /// Only one bit of the byte after profile_idc changes: that can't make a 00 00 0x sequence, and the length stays the same.
@@ -125,9 +102,6 @@ fn mark_constrained_baseline(unit: &mut [u8]) {
         }
     }
 }
-
-/// An access unit delimiter, which ends the NAL unit before it and takes any stray bytes after it.
-const END_OF_SETUP: &[u8] = b"\x00\x00\x00\x01\x09\xf0";
 
 /// The stream's SPS and PPS as last seen, kept so a fresh decoder or a new packet step can start from a keyframe.
 #[derive(Default)]
@@ -163,7 +137,7 @@ impl Headers {
 
     /// The SPS and PPS closed off by a delimiter, so data that starts mid-picture can't end up stuck to the PPS.
     fn setup(&self) -> Vec<u8> {
-        [self.sps.as_deref().unwrap_or_default(), self.pps.as_deref().unwrap_or_default(), END_OF_SETUP].concat()
+        [self.sps.as_deref().unwrap_or_default(), self.pps.as_deref().unwrap_or_default(), &ACCESS_UNIT_DELIMITER].concat()
     }
 }
 
@@ -354,7 +328,7 @@ impl Gate {
         if !self.waiting {
             return Some(std::borrow::Cow::Borrowed(unit));
         }
-        if !has_keyframe(unit) {
+        if !has_idr(unit) {
             self.headers.remember(unit);
             return None;
         }
@@ -1317,9 +1291,9 @@ fn decode(codec: &mut Codec, steps: Option<&Steps>, data: &[u8], strict: bool, c
             None => std::borrow::Cow::Borrowed(unit),
         };
         let unit = &unit[..];
-        let (found, crop) = stamp::read(unit);
+        let (found, tag) = stamp::read(unit);
         let pts = found.and_then(Stamp::to_pts);
-        crops.note(pts, crop);
+        crops.note(pts, tag);
         let units = match steps {
             Some(s) => s.step(unit),
             None => vec![unit.to_vec()],
@@ -1353,7 +1327,8 @@ fn decode(codec: &mut Codec, steps: Option<&Steps>, data: &[u8], strict: bool, c
             Ok(taken) => {
                 newest = taken.map(|(mut frame, pts)| {
                     frame.capture_ns = pts.and_then(Stamp::from_pts).and_then(|s| clock?.to_desktop(s.clock, s.ns));
-                    frame.phone_share = crops.take(pts);
+                    let tag = crops.take(pts);
+                    (frame.phone_share, frame.phone_lens) = (tag.crop, tag.lens);
                     frame
                 })
             }
@@ -1458,6 +1433,63 @@ pub(crate) mod tests {
         }
     }
 
+    /// Which picture (by its grey) each push of one access unit gave.
+    fn pictures_by_push(dec: &mut H264, units: &[Vec<u8>], values: &[u8]) -> Vec<Option<usize>> {
+        units.iter().map(|unit| dec.feed(unit).0.map(|frame| {
+            let seen = mean(&frame);
+            values.iter().position(|&v| (seen - luma(v)).abs() <= 8.0).expect("one of the greys")
+        })).collect()
+    }
+
+    fn slices_in(unit: &[u8]) -> usize {
+        unit.windows(4).filter(|w| w[..3] == [0, 0, 1] && matches!(w[3] & 0x1f, 1 | 5)).count()
+    }
+
+    #[test]
+    fn a_delimiter_after_a_unit_gives_its_picture_on_the_same_push() {
+        use telescope_core::media::ACCESS_UNIT_DELIMITER;
+        let values = [20, 60, 100, 140, 180, 220, 40, 80];
+        let _turn = card_test();
+        for slices in [1, 4] {
+            let Some(bare) = testenc::h264_bare(&values, 320, 240, slices) else { return };
+            assert_eq!(bare.iter().map(|unit| slices_in(unit)).collect::<Vec<_>>(), vec![slices as usize; values.len()]);
+            // What a sender may put in front of a picture itself: a delimiter and an SEI
+            let dressed: Vec<Vec<u8>> = bare.iter().map(|unit| [&ACCESS_UNIT_DELIMITER[..], &[0, 0, 0, 1, 6, 5, 1, 0, 0x80], unit].concat()).collect();
+            for hardware in [false, true] {
+                for units in [&bare, &dressed] {
+                    let ended: Vec<Vec<u8>> = units.iter().map(|unit| [&unit[..], &ACCESS_UNIT_DELIMITER].concat()).collect();
+                    let mut dec = H264::new(hardware, None).unwrap();
+                    let with = pictures_by_push(&mut dec, &ended, &values);
+                    let on = dec.hw().map_or("software", Hw::name);
+                    let without = pictures_by_push(&mut H264::new(hardware, None).unwrap(), units, &values);
+                    eprintln!("{slices} slices on {on}, delimiter after: {with:?}");
+                    eprintln!("{slices} slices on {on}, none after:      {without:?}");
+                    assert_eq!(with, (0..values.len()).map(Some).collect::<Vec<_>>());
+                    let late: Vec<_> = std::iter::once(None).chain((0..values.len() - 1).map(Some)).collect();
+                    assert_eq!(without, late, "the decoder waits for the next unit to start");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_lost_unit_does_not_put_the_pictures_after_it_behind() {
+        use telescope_core::media::ACCESS_UNIT_DELIMITER;
+        let values = [20, 60, 100, 140, 180, 220, 40, 80, 120, 160];
+        let Some(bare) = testenc::h264_bare(&values, 320, 240, 4) else { return };
+        let mut units: Vec<Vec<u8>> = bare.iter().map(|unit| [&unit[..], &ACCESS_UNIT_DELIMITER].concat()).collect();
+        // Half of one picture is lost, then decoding starts again at the next keyframe, as a feed does it
+        let half = units[2].len() / 2;
+        units[2].truncate(half);
+        units.drain(3..5);
+        let mut dec = software();
+        let pictures: Vec<_> = units.iter().map(|unit| dec.feed(unit).0.map(|f| mean(&f))).collect();
+        for (push, value) in [(3, 220), (4, 40), (5, 80)] {
+            let seen = pictures[push].expect("the picture of this push");
+            assert!((seen - luma(value)).abs() <= 8.0, "push {push}: {seen} vs {}", luma(value));
+        }
+    }
+
     #[test]
     fn pictures_nobody_looks_at_are_decoded_but_not_handed_over_and_the_next_needs_no_keyframe() {
         // One keyframe, then P-frames only: the picture after the unseen ones can only be right if they went through the decoder
@@ -1530,13 +1562,6 @@ pub(crate) mod tests {
         let mut cut = vec![0, 0, 1, 0x67, 66];
         mark_constrained_baseline(&mut cut);
         assert_eq!(cut, [0, 0, 1, 0x67, 66]);
-    }
-
-    #[test]
-    fn start_codes_match_three_and_four_byte_forms() {
-        assert_eq!(start_codes(b"\x00\x00\x01\x67\x00\x00\x00\x01\x68"), [(0, 3), (4, 8)]);
-        assert_eq!(start_codes(b"\x00\x00\x00\x00\x01\x65"), [(1, 5)]);
-        assert!(start_codes(b"\x00\x00\x02\x00\x00").is_empty());
     }
 
     fn tap_with(make: Arc<dyn telescope_core::host::PacketStepFactory>) -> Arc<Tap> {
@@ -1878,7 +1903,7 @@ pub(crate) mod tests {
         }
         let mut pictures = 0;
         for p in &packets {
-            pictures += card.feed(&[&p[..], END_OF_SETUP].concat()).1;
+            pictures += card.feed(&[&p[..], &ACCESS_UNIT_DELIMITER].concat()).1;
         }
         assert!(pictures >= 1 && card.hw().is_some(), "{pictures} pictures, on {:?}", card.hw());
     }
@@ -2354,7 +2379,7 @@ pub(crate) mod tests {
 
     #[test]
     fn linux_tries_va_api_before_cuda_when_ffmpeg_has_it() {
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "macos")))]
         {
             assert_eq!(first_that_opens(|_| true), Some(Hw::Vaapi));
             // FFmpeg built without VA-API, or a card without it
@@ -2365,6 +2390,8 @@ pub(crate) mod tests {
             assert_eq!(first_that_opens(|_| true), Some(Hw::D3d11va));
             assert_eq!(first_that_opens(|h| h == Hw::Cuda), Some(Hw::Cuda));
         }
+        #[cfg(target_os = "macos")]
+        assert_eq!(first_that_opens(|_| true), Some(Hw::VideoToolbox));
         assert_eq!(first_that_opens(|_| false), None);
     }
 

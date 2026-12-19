@@ -252,10 +252,13 @@ fn a_frozen_step_keeps_its_settings() {
 
 #[test]
 fn the_effects_shaders_compile() {
-    for (name, plugin) in [("chroma_key", Box::new({ let mut p = ChromaKeyPlugin::new(); p.set_config(&json!({"on": true})).unwrap(); p }) as Box<dyn Plugin>), ("game_boy", Box::new({ let mut p = FunPackPlugin::new(); p.set_config(&json!({"effect": "game_boy"})).unwrap(); p }))] {
-        let mut plugin = plugin;
-        let Some(FrameStep::Shader(step)) = plugin.frame_step() else { panic!("{name}: a shader") };
-        telescope_plugin_host::testing::validate_shader(&step, name).unwrap();
+    let mut plugins: Vec<(String, Box<dyn Plugin>)> = vec![("chroma_key".into(), Box::new({ let mut p = ChromaKeyPlugin::new(); p.set_config(&json!({"on": true})).unwrap(); p }))];
+    for effect in ["game_boy", "crt", "vhs", "ascii"] {
+        plugins.push((effect.into(), Box::new({ let mut p = FunPackPlugin::new(); p.set_config(&json!({"effect": effect})).unwrap(); p })));
+    }
+    for (name, mut plugin) in plugins {
+        let Some(FrameStep::Shader(step) | FrameStep::Either(step, _)) = plugin.frame_step() else { panic!("{name}: a shader") };
+        telescope_plugin_host::testing::validate_shader(&step, &name).unwrap();
     }
 }
 

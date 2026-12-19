@@ -43,7 +43,7 @@ impl Audio for VirtualMic {
             return Err(err);
         }
         let once = Arc::new(Mutex::new(Some(feed)));
-        let open: worker::Opener = Arc::new(move || {
+        let open: worker::Opener = Arc::new(move |_| {
             once.lock().unwrap_or_else(|e| e.into_inner()).take().ok_or_else(|| telescope_core::i18n::tr("The phone's microphone stopped."))
         });
         let mut w = worker::AudioWorker::new("", open, self.backend.open_sink(), Arc::new(|kind, text| {

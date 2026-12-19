@@ -1,7 +1,7 @@
 // The Updates plugin: the green Update button in the header and the Telescope card on
 // Updates & About. Texts with blanks come filled from Rust.
 
-import { Theme, Icons, Icon, Button, Card, RailRow, SwitchRow, ChoiceField, Status, UnfoldGroup, Unfolding } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, Button, Card, RailRow, SwitchRow, ChoiceField, Status, UnfoldGroup, Unfolding, TopBar } from "@ui-kit/ui-kit.slint";
 
 // The kit's Status takes ok, warn and err; the plugin says it the way the other cards' notes did
 global StatusKind {
@@ -16,7 +16,11 @@ export component UpdateButton inherits Rectangle {
     in property <string> tip;
     callback clicked;
     visible: shown;
-    width: shown ? lay.preferred-width : 0px;
+    // The whole word, or in a narrow top bar the icon alone
+    property <length> full-w: 13px + 16px + 8px + word.preferred-width + 13px;
+    out property <length> bar-collapse: shown ? full-w - 36px : 0px;
+    out property <length> bar-saving: TopBar.icons ? self.bar-collapse : 0px;
+    width: !shown ? 0px : TopBar.icons ? 36px : full-w;
     height: 36px;
     border-radius: 10px;
     background: touch.pressed ? Theme.update-press : touch.has-hover ? Theme.update-hover : Theme.update-fill;
@@ -28,20 +32,19 @@ export component UpdateButton inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
-    lay := HorizontalLayout {
-        padding-left: 13px;
-        padding-right: 13px;
-        spacing: 8px;
-        alignment: center;
-        Icon { source: Icons.v-update; tint: Theme.on-fill; width: 16px; height: 16px; y: (parent.height - self.height) / 2; accessible-role: none; }
-        Text {
-            text: @tr("Update");
-            font-family: Theme.font;
-            font-size: Theme.body;
-            font-weight: 600;
-            color: Theme.on-fill;
-            vertical-alignment: center;
-        }
+    word := Text { visible: false; text: @tr("Update"); font-family: Theme.font; font-size: Theme.body; font-weight: 600; accessible-role: none; }
+    Icon { x: TopBar.icons ? (root.width - self.width) / 2 : 13px; y: (parent.height - self.height) / 2; source: Icons.v-update; tint: Theme.on-fill; width: 16px; height: 16px; accessible-role: none; }
+    Text {
+        visible: !TopBar.icons;
+        x: 13px + 16px + 8px;
+        width: word.preferred-width;
+        height: parent.height;
+        text: @tr("Update");
+        font-family: Theme.font;
+        font-size: Theme.body;
+        font-weight: 600;
+        color: Theme.on-fill;
+        vertical-alignment: center;
     }
 }
 

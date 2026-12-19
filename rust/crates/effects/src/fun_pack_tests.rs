@@ -4,6 +4,7 @@ use telescope_core::media::{Media, StagedStep};
 use telescope_core::testing::FakeHost;
 
 const W: usize = 160;
+
 const H: usize = 90;
 
 fn room() -> Rgb {
@@ -91,7 +92,7 @@ impl Rig {
 
     /// What the shown stream's step does with a frame, and what the plugin hears about it after.
     fn stream(&mut self, source: &'static str, rgb: &Rgb) -> Rgb {
-        let Some(FrameStep::Cpu(mut step)) = self.plugin.frame_step() else { panic!("a CPU step") };
+        let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = self.plugin.frame_step() else { panic!("a CPU step") };
         let mut f = frame_of(rgb);
         step.process(&mut f, &Ctx(source));
         for (token, data) in self.host.take_posted() {
@@ -173,7 +174,7 @@ fn datamosh_packet_steps_clean_up_and_shutdown() {
         // Neither has a frame step, and one handed out earlier stops changing the shown stream too
         let mut r = Rig::new();
         r.pick("vhs");
-        let Some(FrameStep::Cpu(mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+        let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
         for effect in ["off", "mosh"] {
             r.pick(effect);
             assert!(r.plugin.frame_step().is_none(), "{effect}");
@@ -322,7 +323,7 @@ fn empty_room_and_clone_capture_invalidation_and_switching() {
         let mut r = Rig::new();
         r.pick("cloak");
         r.count_down("plate", 3);
-        let Some(FrameStep::Cpu(mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+        let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
         let mut f = frame_of(&room());
         step.process(&mut f, &Ctx("phone"));
         // the panels moved to another camera before the plugin heard of what was taken
@@ -384,29 +385,29 @@ fn empty_room_and_clone_capture_invalidation_and_switching() {
         let mut r = Rig::new();
         for effect in ["clones", "cloak"] {
             r.pick(effect);
-            let Some(FrameStep::Cpu(step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+            let Some(FrameStep::Cpu(step) | FrameStep::Either(_, step)) = r.plugin.frame_step() else { panic!("a CPU step") };
             assert_eq!(step.touch(&Ctx("phone")), Touch::Nothing, "{effect} with nothing taken");
         }
         // Taking the empty room needs the picture, and with it taken both have something to do
         r.pick("cloak");
         r.count_down("plate", 3);
-        let Some(FrameStep::Cpu(step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+        let Some(FrameStep::Cpu(step) | FrameStep::Either(_, step)) = r.plugin.frame_step() else { panic!("a CPU step") };
         assert_eq!(step.touch(&Ctx("phone")), Touch::Changes, "the room is about to be taken");
         r.stream("phone", &room());
         assert!(r.plugin.plate.is_some());
         for effect in ["cloak", "clones"] {
             r.pick(effect);
-            let Some(FrameStep::Cpu(step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+            let Some(FrameStep::Cpu(step) | FrameStep::Either(_, step)) = r.plugin.frame_step() else { panic!("a CPU step") };
             assert_eq!(step.touch(&Ctx("phone")), Touch::Changes, "{effect} with the room taken");
         }
         // A stream behind the panels has no room or figure of its own
         for effect in ["stick", "cloak", "clones"] {
             r.pick(effect);
-            let Some(FrameStep::Cpu(step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+            let Some(FrameStep::Cpu(step) | FrameStep::Either(_, step)) = r.plugin.frame_step() else { panic!("a CPU step") };
             assert_eq!(step.touch(&Ctx("elsewhere")), Touch::Nothing, "{effect} elsewhere");
         }
         r.pick("vhs");
-        let Some(FrameStep::Cpu(step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+        let Some(FrameStep::Cpu(step) | FrameStep::Either(_, step)) = r.plugin.frame_step() else { panic!("a CPU step") };
         assert_eq!(step.touch(&Ctx("elsewhere")), Touch::Changes);
     });
 }
@@ -416,7 +417,7 @@ fn history_isolation_trails_frozen_steps_and_planes() {
     crate::shared::tests::run_case("light_trails_start_again_after_the_pipeline_forgets_history", || {
         let mut r = Rig::new();
         r.pick("light");
-        let Some(FrameStep::Cpu(mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+        let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
         let dark = Rgb::new(W, H);
         let mut bright = Rgb::new(W, H);
         for y in 0..H {
@@ -438,9 +439,9 @@ fn history_isolation_trails_frozen_steps_and_planes() {
     crate::shared::tests::run_case("a_frozen_step_keeps_its_settings", || {
         let mut r = Rig::new();
         r.pick("game_boy");
-        assert!(matches!(r.plugin.frame_step(), Some(FrameStep::Shader(_))));
+        assert!(matches!(r.plugin.frame_step(), Some(FrameStep::Either(..))));
         r.pick("vhs");
-        let Some(FrameStep::Cpu(mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+        let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
         r.pick("off");
         assert!(r.plugin.frame_step().is_none());
         // the stream it was for goes on with the effect it was given
@@ -469,7 +470,7 @@ fn history_isolation_trails_frozen_steps_and_planes() {
         assert!(r.stream("phone", &Rgb::filled(W, H, [10; 3])).data.iter().all(|&v| v < 50));
     });
     crate::shared::tests::run_case("an_effect_that_is_off_or_not_a_picture_step_forgets_the_trail", || {
-        for between in ["off", "mosh", "game_boy"] {
+        for between in ["off", "mosh"] {
             let mut r = Rig::new();
             r.pick("light");
             let dark = Rgb::filled(W, H, [10; 3]);
@@ -487,7 +488,7 @@ fn history_isolation_trails_frozen_steps_and_planes() {
         for effect in ["vhs", "ascii", "stick", "webcam"] {
             let mut r = Rig::new();
             r.pick(effect);
-            let Some(FrameStep::Cpu(mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+            let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
             let mut f = Frame::new(big.w as u32, big.h as u32, PixelFormat::I420, vec![0; PixelFormat::I420.size(big.w as u32, big.h as u32)]);
             big.write_to(&mut f);
             let before = f.data.clone();
@@ -676,13 +677,9 @@ fn keeps_cut_out_through(effect: &str) -> bool {
     let mut r = Rig::new();
     r.pick(effect);
     let step = r.plugin.frame_step().expect("a step");
-    if let FrameStep::Shader(shader) = &step {
-        return shader.keeps_geometry;
-    }
     let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Cpu)));
     pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Effects, step }]);
     let mut frame = frame_of(&room());
     assert!(frame.set_alpha(Arc::new(Alpha::new(frame.width, frame.height, vec![200; W * H], false))));
     pipeline.process(frame, &Ctx("phone")).alpha().is_some()
 }
-

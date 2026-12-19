@@ -76,6 +76,7 @@ fn phone(frame_size: usize) -> (String, std::thread::JoinHandle<()>) {
 
 #[cfg(target_os = "linux")]
 fn switches() -> i64 {
+    // SAFETY: rusage is plain integers, so all zeroes is a valid value
     let mut u: libc::rusage = unsafe { std::mem::zeroed() };
     // SAFETY: the call fills the struct it's given
     unsafe { libc::getrusage(libc::RUSAGE_THREAD, &mut u) };
@@ -84,6 +85,7 @@ fn switches() -> i64 {
 
 #[cfg(target_os = "linux")]
 fn cpu_us() -> i64 {
+    // SAFETY: rusage is plain integers, so all zeroes is a valid value
     let mut u: libc::rusage = unsafe { std::mem::zeroed() };
     // SAFETY: the call fills the struct it's given
     unsafe { libc::getrusage(libc::RUSAGE_THREAD, &mut u) };

@@ -67,6 +67,31 @@ fn webcams_are_listed_by_name() {
     assert_eq!(env.plugin.sources["usb-c920"].name(), "HD Pro Webcam C920");
 }
 
+/// The last thing the webcam told the Connection card's status line: (kind, text, detail), or None once it took it back.
+fn said(env: &Env) -> Option<(String, String, String)> {
+    let last = env.host.events.iter().rev().find_map(|e| match e {
+        Event::SourceStatus { source_id, kind, text, detail } if source_id == "webcam:usb-c920" => Some((kind.clone(), text.clone(), detail.clone())),
+        _ => None,
+    })?;
+    (!last.1.is_empty()).then_some(last)
+}
+
+#[test]
+fn a_busy_webcam_says_which_app_on_the_connection_cards_line_until_it_opens() {
+    let mut env = cams();
+    stream(&mut env, "usb-c920");
+    pick(&mut env, Some("usb-c920"));
+    report(&mut env, "usb-c920", "busy", "zoom");
+    assert!(!env.host.issues.iter().any(|(k, _)| k == "webcam:usb-c920"), "no banner: the card's line says it");
+    let (kind, text, detail) = said(&env).expect("a status");
+    assert_eq!((kind.as_str(), text.as_str()), ("warn", "zoom is using it"));
+    assert!(detail.contains("zoom") && detail.contains("Close the webcam"), "{detail}");
+    assert_eq!(status(&env), "In use by zoom");
+    report(&mut env, "usb-c920", "ok", "1280×720, MJPEG, 30 fps");
+    assert!(matches!(env.host.events.last(), Some(Event::SourceStatus { text, .. }) if text.is_empty()), "the line goes back to the usual");
+    assert_eq!(status(&env), "1280×720, MJPEG, 30 fps");
+}
+
 #[test]
 fn webcam_picker_updates_on_plug_remove_and_rename() {
     {
@@ -146,27 +171,13 @@ fn unplugged_webcam_stream_recovers_or_leaves_when_stopped() {
 }
 
 #[test]
-fn a_busy_webcam_reports_what_is_known_about_its_holder() {
-    {
-        let mut env = cams();
-        stream(&mut env, "usb-c920");
-        pick(&mut env, Some("usb-c920"));
-        report(&mut env, "usb-c920", "busy", "zoom");
-        let issue = &env.host.issues.iter().find(|(k, _)| k == "webcam:usb-c920").expect("a banner").1;
-        assert!(issue.title.contains("HD Pro Webcam C920") && issue.text.contains("zoom"), "known holder: {issue:?}");
-        assert_eq!(status(&env), "In use by zoom", "known holder");
-        report(&mut env, "usb-c920", "ok", "1280×720, MJPEG, 30 fps");
-        assert!(!env.host.issues.iter().any(|(k, _)| k == "webcam:usb-c920"), "known holder");
-        assert_eq!(status(&env), "1280×720, MJPEG, 30 fps", "known holder");
-    }
-
-    {
-        let mut env = cams();
-        stream(&mut env, "usb-c920");
-        report(&mut env, "usb-c920", "busy", "");
-        let issue = &env.host.issues.iter().find(|(k, _)| k == "webcam:usb-c920").expect("a banner").1;
-        assert!(issue.text.contains("Another app"), "unknown holder: {issue:?}");
-    }
+fn a_busy_webcam_without_a_known_app_still_says_what_to_do() {
+    let mut env = cams();
+    stream(&mut env, "usb-c920");
+    report(&mut env, "usb-c920", "busy", "");
+    let (_, text, detail) = said(&env).expect("a status");
+    assert_eq!(text, "Another app is using it");
+    assert!(detail.contains("Another app"), "{detail}");
 }
 
 #[test]
@@ -260,6 +271,7 @@ fn the_source_reads_through_the_plugin() {
     assert_eq!(control.send(&json!({"action": "resolution", "width": 1, "height": 1})), Ok(()));
     assert_eq!(src.auto_canvas(), None);
     assert!(src.lost_hint().contains("plugged in"));
+    assert_eq!((src.about().description, src.about().added), ("Webcam".into(), false));
     assert!(src.open_feed().is_err(), "the stand-in opener has no camera");
     assert_eq!(src.waiting_text(), webcam_capture::BUSY_TEXT);
 }

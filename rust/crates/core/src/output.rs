@@ -108,6 +108,10 @@ pub enum SetupAction {
     /// Windows: install the camera (the Windows 11 one where it can, else UnityCapture) with devices cameras; reset
     /// goes back to fewer.
     Install { devices: u32, reset: bool },
+    /// Linux: write or remove the rule that lets Telescope open a phone in USB accessory mode, and nothing else.
+    UsbRule { on: bool },
+    /// Linux: unload the cameras, remove their boot files and the USB rule, whichever of them are there, behind one prompt.
+    RemoveAll,
 }
 
 /// SetupResult::message when the person said no at the password prompt. Compared, never shown, so it stays as it is.
@@ -126,6 +130,9 @@ pub struct SetupStatus {
     pub ready: bool,
     /// Linux: Telescope's boot-time files exist.
     pub persisted: bool,
+    /// Linux: the udev rule that lets Telescope use the USB cable without adb is in place. Separate from the cameras.
+    #[serde(default)]
+    pub usb_rule: bool,
     /// Windows: a newer Windows 11 camera is ready to replace the installed one.
     pub outdated: bool,
     /// Windows: the camera apps see is the Windows 11 one.
@@ -142,6 +149,15 @@ pub struct SetupStatus {
     /// Windows: UnityCapture's DLLs are downloaded already.
     #[serde(default)]
     pub driver_files: bool,
+    /// Linux: why Secure Boot won't load the module ("" when it will, "unsigned", "not_enrolled" or "pending" a restart).
+    #[serde(default)]
+    pub secure_boot: String,
+    /// Linux: the command that enrols the module's signing key with Secure Boot ("" when there's none to give).
+    #[serde(default)]
+    pub enrol_command: String,
+    /// Linux: the command that installs the module on this distro ("" where the docs don't cover it).
+    #[serde(default)]
+    pub install_command: String,
 }
 
 pub trait Outputs: Send + Sync {
@@ -150,6 +166,10 @@ pub trait Outputs: Send + Sync {
     /// The formats send() takes, preferred first.
     fn formats(&self) -> Vec<PixelFormat>;
     fn open(&self, slot: u32, width: u32, height: u32, fps: u32) -> Result<Box<dyn VideoOutput>, String>;
+    /// Whether this system has virtual cameras at all. Where it doesn't, streams only show in the preview and nothing is set up.
+    fn available(&self) -> bool {
+        true
+    }
     /// How many cameras streams can go to at once (vcam.MAX_SLOTS).
     fn max_slots(&self) -> u32 {
         4
@@ -183,6 +203,10 @@ pub trait Outputs: Send + Sync {
     }
     /// The wait screen for slot's camera (vcam.WaitScreen). Not running until shown.
     fn wait_screen(&self, _slot: u32) -> Option<Box<dyn WaitScreen>> {
+        None
+    }
+    /// A plain black picture held on the main camera, for when the Wait screen plugin is off: None where apps can open the camera without anything writing to it.
+    fn blank_screen(&self) -> Option<Box<dyn WaitScreen>> {
         None
     }
     /// The image or animation at path as the wait screen shows it, first frame, RGBA at width x height; None if it

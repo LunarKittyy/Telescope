@@ -3,6 +3,8 @@
 
 #[cfg(ffmpeg)]
 pub mod ffmpeg;
+#[cfg(ffmpeg)]
+mod netfeed;
 mod decode_card;
 pub mod frames;
 pub mod gpu;
@@ -119,7 +121,7 @@ pub fn ffmpeg_available() -> bool {
             use ffmpeg_sys_next as ff;
             // These pull in whatever else they need, so a missing swresample fails the avcodec line too
             let libraries = [format!("avutil-{}.dll", ff::LIBAVUTIL_VERSION_MAJOR), format!("swscale-{}.dll", ff::LIBSWSCALE_VERSION_MAJOR),
-                             format!("avcodec-{}.dll", ff::LIBAVCODEC_VERSION_MAJOR)];
+                             format!("avcodec-{}.dll", ff::LIBAVCODEC_VERSION_MAJOR), format!("avformat-{}.dll", ff::LIBAVFORMAT_VERSION_MAJOR)];
             // SAFETY: FFmpeg's libraries run no code of ours on load, and stay loaded for the calls to come
             libraries.iter().all(|name| match unsafe { libloading::Library::new(name) } {
                 Ok(library) => {
@@ -322,6 +324,15 @@ impl Media for FfmpegMedia {
 
     fn decode_picture(&self, bytes: &[u8]) -> Result<Frame, String> {
         read_picture(bytes, ffmpeg_available())
+    }
+
+    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+        #[cfg(ffmpeg)]
+        if ffmpeg_available() {
+            return Ok(Box::new(netfeed::open(stream, open, notes)?));
+        }
+        let _ = (stream, open, notes);
+        Err(NetworkError::Failed(decoder_missing("Network stream", FFMPEG_WHY.get().map(String::as_str))))
     }
 }
 

@@ -3,6 +3,7 @@ use telescope_core::frame::PixelFormat;
 use telescope_core::image::over_rows;
 
 const W: usize = 160;
+
 const H: usize = 90;
 
 /// A room with a bit of texture, so differences from it are real ones.
@@ -328,7 +329,7 @@ fn retro_crt_and_vhs_effects() {
         picture.write_to(&mut frame);
         let seen = Rgb::from_frame(&frame).unwrap();
         for t in 0..4 {
-            let (mut by_rgb, mut by_planes) = (Vhs { t, noise: Noise(7) }, Vhs { t, noise: Noise(7) });
+            let (mut by_rgb, mut by_planes) = (Vhs { t, seed: 7 }, Vhs { t, seed: 7 });
             let want = by_rgb.run(&seen);
             let mut planes = frame.clone();
             assert!(by_planes.run_i420(planes.data_mut(), w, h));
@@ -682,4 +683,3 @@ fn twin_webcams() -> (Webcam, Webcam) {
     b.noise = Noise(0x1234_5678_9abc_def1);
     (a, b)
 }
-

@@ -12,7 +12,7 @@
     <string name="close_preview">Close preview</string>
     <!-- The header button next to Preview that turns the screen black while streaming, kept short -->
     <string name="black_screen_button">Black screen</string>
-    <string name="black_screen_description">Turn the screen black while the camera is still running</string>
+    <string name="black_screen_description">Turn the screen black without stopping the stream</string>
     <!-- Shown on the black screen for a few seconds, then it fades -->
     <string name="black_screen_hint">Double tap to wake</string>
 
@@ -84,7 +84,6 @@
     <string name="pair_intro">Pair with Telescope on your computer so it can use this phone\'s camera.</string>
     <string name="pair_a_computer">Pair a computer</string>
     <string name="manage">Manage</string>
-    <string name="pair_new">Pair new</string>
     <plurals name="computers_paired">
         <item quantity="one">%1$d computer paired</item>
         <item quantity="other">%1$d computers paired</item>
@@ -105,7 +104,7 @@
     <string name="remove_all_title">Remove all computers?</string>
     <string name="remove_all_message">None of them will be able to use this phone\'s camera until you pair them again.</string>
     <string name="scan_prompt">Point the camera at the pairing code on your computer</string>
-    <string name="scan_download_link">That code downloads the app. Scan the one under Add phone on the computer.</string>
+    <string name="scan_download_link">That code downloads the app. The one for pairing is on the computer under Add a source, Phone with Telescope.</string>
     <string name="scan_not_pairing_code">That\'s not a Telescope pairing code.</string>
     <string name="scan_other_version">This code is from a different Telescope version. Update the app on your computer and this app to the same version, then try again.</string>
     <!-- Name saved for a computer that didn't send one -->
@@ -113,6 +112,16 @@
     <!-- %1$s is the computer's name -->
     <string name="paired_with">Paired with %1$s.</string>
     <string name="paired_with_your_computer">Paired with your computer.</string>
+    <!-- A computer on the network asks to pair. %1$s is its name. The code under the message shows on the computer too -->
+    <string name="pair_request_title">Pair with %1$s?</string>
+    <string name="pair_request_message">Accept only if %1$s shows the same code.</string>
+    <string name="pair_request_again_title">Pair with %1$s again?</string>
+    <string name="pair_request_again_message">Accept only if %1$s shows the same code. This replaces its pairing from before.</string>
+    <string name="pair_request_finish">Now click Codes match on %1$s.</string>
+    <string name="pair_request_accept">Accept</string>
+    <string name="pair_request_decline">Decline</string>
+    <!-- What a screen reader says for the code. %1$s is its digits with spaces between them -->
+    <string name="pair_request_code_description">Code %1$s</string>
 
     <!-- Pairing failure dialog -->
     <string name="pairing_failed">Pairing failed</string>
@@ -129,7 +138,7 @@
         <item quantity="one">• %1$d more not tried - gave up after %2$d seconds</item>
         <item quantity="other">• %1$d more not tried - gave up after %2$d seconds</item>
     </plurals>
-    <string name="pairing_advice">Check that the phone and computer are on the same Wi-Fi. A VPN that\'s on may be blocking local network access. Turn on its LAN access option or pause it. Or plug the phone in over USB to pair without scanning.</string>
+    <string name="pairing_advice">Check that the phone and computer are on the same Wi-Fi. The computer\'s firewall may be blocking Telescope. If so, the computer shows how to allow it. A VPN that\'s on may be blocking local network access. Turn on its LAN access option or pause it. Or plug the phone in over USB to pair without scanning.</string>
     <!-- What went wrong reaching one address, the end of a pairing_attempt line -->
     <string name="network_timed_out">timed out</string>
     <string name="network_no_route">no route to host</string>
@@ -252,6 +261,7 @@
     <string name="notif_channel_streaming_desc">Shown while the camera is streaming to your computer</string>
     <string name="notif_channel_waiting">Waiting for the computer</string>
     <string name="notif_channel_waiting_desc">Shown while Telescope is waiting for a paired computer to start the camera</string>
+    <string name="notif_channel_usb">USB link to the computer</string>
     <string name="notif_streaming_title">Streaming</string>
     <string name="notif_camera_streaming">Camera is streaming</string>
     <string name="notif_streaming_usb">To %1$s over USB</string>
@@ -259,7 +269,80 @@
     <string name="notif_mic_streaming">Microphone is streaming, camera off</string>
     <string name="notif_camera_off">Camera is off</string>
     <string name="notif_waiting">Waiting for your computer</string>
+    <string name="notif_usb_link">Linked to your computer over USB</string>
     <string name="notif_stop_waiting">Stop waiting</string>
     <string name="computer_version_title">Computer connection</string>
     <string name="computer_version_different">%1$s and this phone have different app versions (%2$s and %3$s).</string>
+
+    <!-- Preview's camera controls while a stream runs. Values keep their numbers; these are the words around them. -->
+    <string name="preview_ev">Brightness</string>
+    <string name="preview_iso">ISO</string>
+    <string name="preview_shutter">Shutter speed</string>
+    <string name="preview_wb">White balance</string>
+    <string name="preview_focus">Focus</string>
+    <string name="preview_zoom">Zoom</string>
+    <string name="preview_flip_camera">Flip camera</string>
+    <!-- The letters on the row's buttons for shutter speed and white balance (ISO's is its name above) and on the auto button -->
+    <string name="preview_shutter_short">S</string>
+    <string name="preview_wb_short">WB</string>
+    <string name="preview_auto_letter">A</string>
+    <!-- The two-way switch on the white balance ruler: temperature in kelvin or green/magenta tint -->
+    <string name="preview_wb_kelvin">K</string>
+    <string name="preview_wb_temperature">Temperature</string>
+    <string name="preview_wb_tint">Tint</string>
+    <!-- The green and magenta ends of the tint ruler -->
+    <string name="preview_tint_green">G</string>
+    <string name="preview_tint_magenta">M</string>
+    <!-- A control's value while the camera sets it itself -->
+    <string name="preview_auto">Auto</string>
+    <!-- Under the A button when auto is off: set by hand, or held where it was on a lens that can't be set by hand -->
+    <string name="preview_manual">Manual</string>
+    <string name="preview_hold">Hold</string>
+    <string name="preview_reset">Reset</string>
+    <!-- Focus in the row: automatic, point or manual -->
+    <string name="preview_af">AF</string>
+    <string name="preview_tap">Tap</string>
+    <string name="preview_mf">MF</string>
+    <!-- The near end of the focus ruler; the far end is the infinity sign -->
+    <string name="preview_near">Near</string>
+    <!-- How the dials write a value with its unit; the number inside is already in the language's digits and decimal mark -->
+    <string name="preview_shutter_fraction">1/%1$s</string>
+    <string name="preview_shutter_seconds">%1$ss</string>
+    <string name="preview_kelvin">%1$sK</string>
+    <string name="preview_zoom_times">%1$s×</string>
+    <!-- A lens's 35 mm focal length on the zoom arc -->
+    <string name="preview_zoom_mm">%1$d mm</string>
+    <!-- A short note when the computer changes a control -->
+    <string name="preview_set_exposure">Exposure set on the computer</string>
+    <string name="preview_set_wb">White balance set on the computer</string>
+    <string name="preview_set_focus">Focus set on the computer</string>
+    <string name="preview_set_zoom">Zoom set on the computer</string>
+    <string name="preview_set_lens">Lens changed on the computer</string>
+    <!-- The controls are off because the computer runs an older Telescope -->
+    <string name="preview_update_computer">Update Telescope on the computer</string>
+    <!-- The cog's settings -->
+    <string name="preview_settings">Preview settings</string>
+    <string name="preview_peaking">Peaking</string>
+    <string name="preview_magnify">Magnify while focusing</string>
+    <string name="preview_guides">Guides</string>
+    <string name="preview_guide_thirds">Thirds</string>
+    <string name="preview_guide_centre">Centre cross</string>
+    <string name="preview_guide_safe">Safe area</string>
+    <string name="preview_turn">Orientation</string>
+    <string name="preview_turn_auto">Auto</string>
+    <string name="preview_turn_portrait">Portrait</string>
+    <string name="preview_turn_left">Landscape left</string>
+    <string name="preview_turn_right">Landscape right</string>
+    <string name="preview_level">Level</string>
+    <string name="preview_gpu_pass">GPU pass</string>
+    <string name="preview_zebras">Zebras</string>
+    <string name="preview_hold_to_flip">Hold to flip camera</string>
+    <!-- Which hand holds the phone: the ruler's dial goes under that thumb -->
+    <string name="preview_hand">Hand</string>
+    <string name="preview_hand_left">Left</string>
+    <string name="preview_hand_right">Right</string>
+    <!-- Show the whole picture, or fill the screen and crop -->
+    <string name="preview_picture">Picture</string>
+    <string name="preview_fit">Fit</string>
+    <string name="preview_fill">Fill</string>
 </resources>

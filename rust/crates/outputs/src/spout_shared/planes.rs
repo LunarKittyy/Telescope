@@ -21,29 +21,26 @@ pub fn card_formats(format: u32) -> Option<(u32, u32)> {
     }
 }
 
-/// How many bytes of a mapped texture its `height` rows take when they are `pitch` bytes apart and `row` bytes are wanted of each (the last row has no padding after it).
-pub fn mapped_len(pitch: usize, row: usize, height: usize) -> usize {
-    if height == 0 {
-        0
-    } else {
-        pitch * (height - 1) + row
-    }
-}
-
-/// Appends the `height` rows of `row` bytes `pitch` bytes apart in `src` to `out`, in one copy when there's no padding; None (and `out` as it was) for a short `src` or a `pitch` under `row`.
-pub fn pack_rows(src: &[u8], pitch: usize, row: usize, height: usize, out: &mut Vec<u8>) -> Option<()> {
+/// Appends `height` rows of `row` bytes that lie `pitch` bytes apart at `data`, as a mapped texture has them. None, with `out` as it was, for a null
+/// `data`, a pitch under the row or sizes too big to be one stretch of memory. Nothing between the rows is read.
+///
+/// # Safety
+/// `data` must be null or point at `height` rows `pitch` bytes apart, each starting with `row` initialised bytes.
+pub unsafe fn append_rows(data: *const u8, pitch: usize, row: usize, height: usize, out: &mut Vec<u8>) -> Option<()> {
     if height == 0 || row == 0 {
         return Some(());
     }
-    if pitch < row || src.len() < mapped_len(pitch, row, height) {
+    if data.is_null() || pitch < row || pitch.checked_mul(height)? > isize::MAX as usize {
         return None;
     }
     out.reserve(row * height);
     if pitch == row {
-        out.extend_from_slice(&src[..row * height]);
+        // SAFETY: the rows touch, so they're one initialised stretch
+        out.extend_from_slice(unsafe { std::slice::from_raw_parts(data, row * height) });
     } else {
         for y in 0..height {
-            out.extend_from_slice(&src[y * pitch..][..row]);
+            // SAFETY: row y starts y * pitch in and holds `row` initialised bytes
+            out.extend_from_slice(unsafe { std::slice::from_raw_parts(data.add(y * pitch), row) });
         }
     }
     Some(())
@@ -83,45 +80,36 @@ mod tests {
         assert_eq!(card_formats(0), None);
     }
 
-    #[test]
-    fn spout_plane_copy_removes_padding_and_checks_source_bounds() {
-        {
-            // 3 rows of 5 bytes, 8 apart
-            let src: Vec<u8> = (0..21).collect();
-            let mut out = vec![99];
-            assert_eq!(pack_rows(&src, 8, 5, 3, &mut out), Some(()), "padded rows");
-            assert_eq!(out, [99, 0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 16, 17, 18, 19, 20], "padded rows");
-        }
-
-        {
-            let src: Vec<u8> = (0..12).collect();
-            let mut out = Vec::new();
-            assert_eq!(pack_rows(&src, 4, 4, 3, &mut out), Some(()), "tight rows");
-            assert_eq!(out, src, "tight rows");
-        }
-
-        {
-            assert_eq!(mapped_len(8, 5, 3), 21, "unpadded final row");
-            assert_eq!(mapped_len(8, 5, 0), 0, "unpadded final row");
-            let src = vec![7u8; 21];
-            assert_eq!(pack_rows(&src, 8, 5, 3, &mut Vec::new()), Some(()), "unpadded final row");
-            assert_eq!(pack_rows(&src[..20], 8, 5, 3, &mut Vec::new()), None, "unpadded final row");
-        }
-
-        {
-            let mut out = vec![1, 2];
-            assert_eq!(pack_rows(&[0; 100], 3, 5, 2, &mut out), None, "invalid pitch and source length");
-            assert_eq!(pack_rows(&[0; 4], 5, 5, 1, &mut out), None, "invalid pitch and source length");
-            assert_eq!(out, [1, 2], "invalid pitch and source length");
-        }
-
-        {
-            let src = [10u8, 0, 0, 0, 11, 0, 0, 0, 12];
-            let mut out = Vec::new();
-            assert_eq!(pack_rows(&src, 4, 1, 3, &mut out), Some(()), "one pixel wide");
-            assert_eq!(out, [10, 11, 12], "one pixel wide");
-        }
+    /// append_rows on a slice that holds the rows asked for.
+    fn append(src: &[u8], pitch: usize, row: usize, height: usize, out: &mut Vec<u8>) -> Option<()> {
+        assert!(pitch < row || src.len() >= pitch * (height - 1) + row);
+        // SAFETY: the assertion above covers every row read; a pitch under the row is refused before anything is read
+        unsafe { append_rows(src.as_ptr(), pitch, row, height, out) }
     }
 
+    #[test]
+    fn a_short_pitch_a_null_pointer_or_sizes_past_memory_are_refused_and_leave_out_alone() {
+        let mut out = vec![1, 2];
+        assert_eq!(append(&[0; 100], 3, 5, 2, &mut out), None);
+        // SAFETY: both are refused before anything is read
+        unsafe {
+            assert_eq!(append_rows(std::ptr::null(), 8, 5, 2, &mut out), None);
+            assert_eq!(append_rows([0u8].as_ptr(), usize::MAX / 2, 1, 3, &mut out), None);
+        }
+        assert_eq!(out, [1, 2]);
+    }
 
+    #[test]
+    fn rows_are_packed_without_their_padding() {
+        let cases: [(&str, Vec<u8>, usize, usize, Vec<u8>, Vec<u8>); 3] = [
+            // the last row has no padding after it
+            ("padded rows, added after what's there", (0..21).collect(), 8, 5, vec![99], vec![99, 0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 16, 17, 18, 19, 20]),
+            ("rows with no padding", (0..12).collect(), 4, 4, vec![], (0..12).collect()),
+            ("one pixel wide", vec![10, 0, 0, 0, 11, 0, 0, 0, 12], 4, 1, vec![], vec![10, 11, 12]),
+        ];
+        for (case, src, pitch, row, mut out, want) in cases {
+            assert_eq!(append(&src, pitch, row, 3, &mut out), Some(()), "{case}");
+            assert_eq!(out, want, "{case}");
+        }
+    }
 }

@@ -110,7 +110,9 @@ fn load_bundled(dir: &Path) -> Option<Library> {
     for _ in 0..3 {
         left.retain(|name| {
             // SAFETY: loading runs the library's initialisers only, and it stays loaded for the whole run
-            let loaded = unsafe { Library::new(name) }.or_else(|_| unsafe { Library::new(dir.join(name)) });
+            let loaded = unsafe { Library::new(name) }
+                // SAFETY: as above, from the bundled folder
+                .or_else(|_| unsafe { Library::new(dir.join(name)) });
             match loaded {
                 Ok(l) => {
                     std::mem::forget(l);
@@ -130,9 +132,11 @@ fn load_bundled(dir: &Path) -> Option<Library> {
     Some(lib)
 }
 
-/// Points libgphoto2 at the bundled camera drivers when there is a bundle. It has to run at startup before the program starts any
-/// thread, since changing the environment while others read it isn't safe.
-pub fn prepare_environment() {
+/// Points libgphoto2 at the bundled camera drivers when there is a bundle.
+///
+/// # Safety
+/// Call it before the program starts any other thread: it changes the environment, which nothing may be reading meanwhile.
+pub unsafe fn prepare_environment() {
     let Some(dir) = bundle_dir() else { return };
     let (camlibs, iolibs) = (dir.join("camlibs"), dir.join("iolibs"));
     if dir.join(SONAME).exists() && camlibs.is_dir() && iolibs.is_dir() {
@@ -212,6 +216,7 @@ fn say(api: &Api, code: c_int) -> String {
     if p.is_null() {
         format!("libgphoto2 error {code}")
     } else {
+        // SAFETY: not null, so a static NUL-terminated string
         unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()
     }
 }
@@ -245,6 +250,9 @@ pub fn auto_detect() -> Result<Vec<(String, String)>, String> {
         })();
         (api.cams_free)(list);
         (api.context_unref)(ctx);
+        // The search loads the list of every camera model, and glibc holds on to it after it's freed
+        #[cfg(target_env = "gnu")]
+        libc::malloc_trim(0);
         done
     }
 }
@@ -293,7 +301,9 @@ impl GpCamera {
         // SAFETY: the camera is open; the path's strings end in a zero (the library wrote them, or it is the zeroed rest); the file is
         // made, filled by the call, copied while it lives and freed
         unsafe {
-            let text = |p: &[c_char]| CStr::from_ptr(p.as_ptr()).to_string_lossy().into_owned();
+            // Both go to the library as C strings, so one with no end is refused
+            let name = terminated(&path.name)?;
+            terminated(&path.folder)?;
             let mut file: File = std::ptr::null_mut();
             check(api, (api.file_new)(&mut file))?;
             let done = (|| {
@@ -303,7 +313,7 @@ impl GpCamera {
                 if data.is_null() || size == 0 {
                     return Err("the camera sent an empty file".to_string());
                 }
-                Ok(Shot { name: text(&path.name), data: std::slice::from_raw_parts(data.cast::<u8>(), size as usize).to_vec() })
+                Ok(Shot { name, data: std::slice::from_raw_parts(data.cast::<u8>(), size as usize).to_vec() })
             })();
             (api.file_unref)(file);
             done
@@ -364,6 +374,34 @@ impl GpCamera {
     }
 }
 
+/// A file path's string, or why it can't be used: a driver that filled the whole array left it without its end.
+fn terminated(array: &[c_char]) -> Result<String, String> {
+    let bytes: Vec<u8> = array.iter().map(|&c| c as u8).collect();
+    let text = CStr::from_bytes_until_nul(&bytes).map_err(|_| "the camera sent a file name with no end".to_string())?;
+    Ok(text.to_string_lossy().into_owned())
+}
+
+/// What gp_widget_set_value takes a pointer to, by the widget's kind.
+#[derive(Debug, PartialEq)]
+enum WidgetValue {
+    Toggle(c_int),
+    Range(c_float),
+    Text(CString),
+}
+
+/// The value to write into a widget. A date or button widget takes another type than a string, so only known kinds are written.
+fn widget_value(setting: &Setting, value: &str) -> Result<WidgetValue, String> {
+    if setting.readonly {
+        return Err("this setting can't be changed".into());
+    }
+    match setting.kind {
+        Kind::Toggle => Ok(WidgetValue::Toggle((value == "1" || value == "true") as c_int)),
+        Kind::Range { .. } => value.parse().map(WidgetValue::Range).map_err(|_| format!("{value} isn't a number")),
+        Kind::Choice | Kind::Text => CString::new(value).map(WidgetValue::Text).map_err(|e| e.to_string()),
+        Kind::Other => Err("this kind of setting can't be set".into()),
+    }
+}
+
 /// Points the camera at the USB port, when the library knows it.
 ///
 /// # Safety
@@ -419,22 +457,15 @@ impl Rig for GpCamera {
         let done = (|| {
             let setting = self.describe(w)?;
             let cname = CString::new(name).map_err(|e| e.to_string())?;
-            // SAFETY: w is live; each value is a pointer to a local of the type that kind of widget takes
+            let value = widget_value(&setting, value)?;
+            let pointer: *const c_void = match &value {
+                WidgetValue::Toggle(v) => (v as *const c_int).cast(),
+                WidgetValue::Range(v) => (v as *const c_float).cast(),
+                WidgetValue::Text(v) => v.as_ptr().cast(),
+            };
+            // SAFETY: w is live, and pointer is to a value of the type that kind of widget takes, alive for the call
             unsafe {
-                match setting.kind {
-                    Kind::Toggle => {
-                        let v: c_int = (value == "1" || value == "true") as c_int;
-                        check(api, (api.widget_set_value)(w, (&v as *const c_int).cast()))?;
-                    }
-                    Kind::Range { .. } => {
-                        let v: c_float = value.parse().map_err(|_| format!("{value} isn't a number"))?;
-                        check(api, (api.widget_set_value)(w, (&v as *const c_float).cast()))?;
-                    }
-                    _ => {
-                        let v = CString::new(value).map_err(|e| e.to_string())?;
-                        check(api, (api.widget_set_value)(w, v.as_ptr().cast()))?;
-                    }
-                }
+                check(api, (api.widget_set_value)(w, pointer))?;
                 check(api, (api.set_single_config)(self.cam, cname.as_ptr(), w, self.ctx))
             }
         })();
@@ -513,5 +544,50 @@ impl Rig for GpCamera {
 impl Drop for GpCamera {
     fn drop(&mut self) {
         self.close();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_widgets_that_take_the_value_being_written_are_written() {
+        let setting = |kind, readonly| Setting { kind, readonly, value: String::new(), choices: Vec::new() };
+        // A date or button widget would read a string as an int or a function
+        assert!(widget_value(&setting(Kind::Other, false), "1").is_err());
+        assert!(widget_value(&setting(Kind::Toggle, true), "1").is_err());
+        assert_eq!(widget_value(&setting(Kind::Toggle, false), "1"), Ok(WidgetValue::Toggle(1)));
+        assert_eq!(widget_value(&setting(Kind::Text, false), "a"), Ok(WidgetValue::Text(c"a".to_owned())));
+    }
+
+    #[cfg(target_env = "gnu")]
+    #[test]
+    fn repeated_searches_dont_grow_the_memory_in_use() {
+        // In KB; each test has a process of its own under nextest
+        let in_use = || {
+            let rollup = std::fs::read_to_string("/proc/self/smaps_rollup").unwrap();
+            rollup.lines().find_map(|l| l.strip_prefix("Anonymous:")?.split_whitespace().next()?.parse::<u64>().ok()).unwrap()
+        };
+        if !available() {
+            return eprintln!("no libgphoto2; skipped");
+        }
+        auto_detect().unwrap();
+        let first = in_use();
+        // glibc only starts keeping the camera model list from the second search on
+        for _ in 0..3 {
+            auto_detect().unwrap();
+        }
+        let grown = in_use().saturating_sub(first);
+        assert!(grown < 3000, "{grown} KB more than after the first search");
+    }
+
+    #[test]
+    fn a_file_name_that_fills_its_array_is_refused() {
+        let filled = [b'a' as c_char; 128];
+        assert!(terminated(&filled).is_err());
+        let mut ended = filled;
+        ended[3] = 0;
+        assert_eq!(terminated(&ended), Ok("aaa".to_string()));
     }
 }

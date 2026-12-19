@@ -282,6 +282,17 @@ fn ready_tray_start_and_phone_wanted_polling_states() {
 // ── Streaming while an app uses the camera ────────────────────────────
 
 #[test]
+fn starting_for_an_app_turns_a_mic_only_camera_on_first() {
+    let mut r = Rig::new();
+    r.start_on("watched");
+    r.host.camera_off = true;
+    r.ready("p1", true);
+    r.watched(true);
+    let calls = r.host.calls.join(",");
+    assert!(calls.contains("set_camera_on true true,start_stream"), "{calls}");
+}
+
+#[test]
 fn hidden_window_waits_for_fresh_phone_check_before_watching_start() {
     // Hidden -> watched waits for fresh ready(true)
     let mut r = Rig::watching();

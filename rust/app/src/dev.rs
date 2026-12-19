@@ -1,4 +1,4 @@
-//! `telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...]`: this checkout as a dev desktop next to the real one.
+//! `telescope-rs dev [--keep] [--reset] [--plugin FOLDER ...] [--lenslink [IP|auto|usb]] [--mobcam] [--rtsp URL | --srt-listen PORT | --rtmp-listen PORT]`: this checkout as a dev desktop next to the real one.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -7,6 +7,99 @@ use telescope_core::dev_profile::{PLUGINS_ENV, RESTART_EXIT, RESTART_STREAMING, 
 
 /// What the launcher sets for the app, over the environment it was started with. A missing RESUME is taken out of it.
 pub type Env = BTreeMap<String, String>;
+
+const LENSLINK_ENV: &str = "TELESCOPE_DEV_LENSLINK";
+/// `rtsp:<url>`, `srt:<port>` or `rtmp:<port>`
+const NETWORK_ENV: &str = "TELESCOPE_DEV_NETWORK";
+
+pub fn lenslink_target() -> Option<telescope_streams::lenslink::Target> {
+    use telescope_streams::lenslink::{Target, PORT};
+    if !telescope_core::dev_profile::supervised() {
+        return None;
+    }
+    let value = std::env::var(LENSLINK_ENV).ok()?;
+    match value.as_str() {
+        AUTO => return Some(Target::Discover),
+        USB => return Some(Target::Usb),
+        _ => {}
+    }
+    Some(Target::Address(std::net::SocketAddr::new(value.parse().ok()?, PORT)))
+}
+
+/// The network stream the launcher was asked for, as the dev app reads it back.
+pub fn network_stream() -> Option<telescope_core::media::NetworkStream> {
+    use telescope_core::media::NetworkStream;
+    use telescope_streams::network::{parse_port, parse_rtsp};
+    if !telescope_core::dev_profile::supervised() {
+        return None;
+    }
+    let value = std::env::var(NETWORK_ENV).ok()?;
+    match value.split_once(':')? {
+        ("rtsp", url) => parse_rtsp(url).ok(),
+        ("srt", port) => Some(NetworkStream::SrtListen { port: parse_port(port).ok()? }),
+        ("rtmp", port) => Some(NetworkStream::RtmpListen { port: parse_port(port).ok()? }),
+        _ => None,
+    }
+}
+
+/// The one of --rtsp URL, --srt-listen PORT and --rtmp-listen PORT that was given, checked, as the environment value for the dev app.
+fn take_network(argv: Vec<String>) -> Result<(Option<String>, Vec<String>), String> {
+    use telescope_streams::network::{parse_port, parse_rtsp};
+    let mut value = None;
+    let mut rest = Vec::new();
+    let mut words = argv.into_iter();
+    while let Some(word) = words.next() {
+        if !matches!(word.as_str(), "--rtsp" | "--srt-listen" | "--rtmp-listen") {
+            rest.push(word);
+            continue;
+        }
+        if value.is_some() {
+            return Err("only one of --rtsp, --srt-listen and --rtmp-listen can be given, once".into());
+        }
+        let argument = words.next().ok_or_else(|| format!("{word} needs a value"))?;
+        value = Some(match word.as_str() {
+            "--rtsp" => format!("rtsp:{}", match parse_rtsp(&argument).map_err(|e| format!("--rtsp: {e}"))? {
+                telescope_core::media::NetworkStream::Rtsp { url } => url,
+                _ => unreachable!(),
+            }),
+            "--srt-listen" => format!("srt:{}", parse_port(&argument).map_err(|e| format!("--srt-listen: {e}"))?),
+            _ => format!("rtmp:{}", parse_port(&argument).map_err(|e| format!("--rtmp-listen: {e}"))?),
+        });
+    }
+    Ok((value, rest))
+}
+
+const AUTO: &str = "auto";
+const USB: &str = "usb";
+
+const MOBCAM_ENV: &str = "TELESCOPE_DEV_MOBCAM";
+
+pub fn mobcam() -> bool {
+    telescope_core::dev_profile::supervised() && std::env::var_os(MOBCAM_ENV).is_some()
+}
+
+/// `--lenslink IP` names the phone; `--lenslink` alone or with `auto` looks for the first one that announces itself, and `usb` takes the one on a
+/// cable. The value is what the app is told.
+fn take_lenslink(argv: Vec<String>) -> Result<(Option<String>, Vec<String>), String> {
+    let mut target = None;
+    let mut rest = Vec::new();
+    let mut words = argv.into_iter().peekable();
+    while let Some(word) = words.next() {
+        if word != "--lenslink" {
+            rest.push(word);
+            continue;
+        }
+        if target.is_some() {
+            return Err("--lenslink can only be given once".into());
+        }
+        let value = words.next_if(|next| !next.starts_with("--")).unwrap_or_else(|| AUTO.into());
+        if value != AUTO && value != USB && value.parse::<std::net::IpAddr>().is_err() {
+            return Err("--lenslink needs a numeric IP address, auto or usb".into());
+        }
+        target = Some(value);
+    }
+    Ok((target, rest))
+}
 
 /// Where the launcher keeps its folders, and for whom.
 pub struct Launch {
@@ -59,8 +152,11 @@ fn expand_home(path: &str) -> PathBuf {
 /// The launcher itself. `run_app` runs the app once with these arguments and settings and gives its exit code.
 pub fn main(launch: &Launch, argv: &[String], run_app: &mut dyn FnMut(&[String], &Env) -> i32) -> Result<i32, String> {
     let (keep, reset) = (argv.iter().any(|a| a == "--keep"), argv.iter().any(|a| a == "--reset"));
-    let others: Vec<String> = argv.iter().filter(|a| *a != "--keep" && *a != "--reset").cloned().collect();
+    let mobcam = argv.iter().any(|a| a == "--mobcam");
+    let others: Vec<String> = argv.iter().filter(|a| !["--keep", "--reset", "--mobcam"].contains(&a.as_str())).cloned().collect();
     let (plugins, rest) = take_plugins(&others)?;
+    let (lenslink, rest) = take_lenslink(rest)?;
+    let (network, rest) = take_network(rest)?;
     if reset {
         match std::fs::remove_dir_all(launch.kept_folder()) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(format!("Couldn't remove {}: {e}", launch.kept_folder().display())),
@@ -84,6 +180,15 @@ pub fn main(launch: &Launch, argv: &[String], run_app: &mut dyn FnMut(&[String],
         (SUPERVISED_ENV.to_string(), "1".to_string()),
         (PLUGINS_ENV.to_string(), joined),
     ]);
+    if let Some(value) = lenslink {
+        env.insert(LENSLINK_ENV.into(), value);
+    }
+    if mobcam {
+        env.insert(MOBCAM_ENV.into(), "1".into());
+    }
+    if let Some(value) = network {
+        env.insert(NETWORK_ENV.into(), value);
+    }
     for plugin in &plugins {
         println!("Plugin: {} (Telescope restarts when you save one of its files)", plugin.display());
     }
@@ -198,7 +303,7 @@ extern "C" fn on_signal(_: libc::c_int) {
 fn run_app(args: &[String], env: &Env) -> i32 {
     let Ok(exe) = telescope_core::system::current_exe() else { return 1 };
     let mut command = std::process::Command::new(exe);
-    command.args(args).env_remove(RESUME_ENV).envs(env);
+    command.args(args).env_remove(RESUME_ENV).env_remove(LENSLINK_ENV).env_remove(NETWORK_ENV).envs(env);
     let Ok(child) = command.spawn() else { return 1 };
     let mut child = Process(child);
     let stopped = || STOPPED.load(std::sync::atomic::Ordering::SeqCst);
@@ -280,6 +385,86 @@ mod tests {
         ]);
         let e = main(&launch, &words(&["--plugin", launch.temp.to_str().unwrap()]), &mut run).unwrap_err();
         assert!(e.contains("plugin.json"), "{e}");
+    }
+
+    #[test]
+    fn lenslink_ip_is_passed_to_the_dev_app_on_each_launch() {
+        let launch = Launch { temp: scratch_dir("launcher-lenslink"), user: "test".into() };
+        let mut runs = 0;
+        let mut run = |args: &[String], env: &Env| {
+            assert_eq!(env[LENSLINK_ENV], "::1");
+            runs += 1;
+            if runs == 1 {
+                assert_eq!(args, words(&["--minimized"]));
+                RESTART_EXIT
+            } else {
+                assert_eq!(args, words(&["--restarted"]));
+                0
+            }
+        };
+        assert_eq!(main(&launch, &words(&["--lenslink", "::1", "--minimized"]), &mut run), Ok(0));
+        assert_eq!(runs, 2);
+        let mut absent = |_: &[String], env: &Env| {
+            assert!(!env.contains_key(LENSLINK_ENV));
+            0
+        };
+        assert_eq!(main(&launch, &[], &mut absent), Ok(0));
+        for args in [words(&["--lenslink", "localhost"]), words(&["--lenslink", "auto", "--lenslink", "::1"])] {
+            assert!(main(&launch, &args, &mut absent).is_err());
+        }
+    }
+
+    #[test]
+    fn a_network_stream_is_checked_and_passed_to_the_dev_app() {
+        let launch = Launch { temp: scratch_dir("launcher-network"), user: "test".into() };
+        for (args, value) in [
+            (["--rtsp", "rtsp://10.0.0.2:8554/live"], "rtsp:rtsp://10.0.0.2:8554/live"),
+            (["--srt-listen", "9000"], "srt:9000"),
+            (["--rtmp-listen", "1935"], "rtmp:1935"),
+        ] {
+            let mut run = |_: &[String], env: &Env| {
+                assert_eq!(env[NETWORK_ENV], value);
+                0
+            };
+            assert_eq!(main(&launch, &words(&args), &mut run), Ok(0));
+        }
+        let mut absent = |_: &[String], env: &Env| {
+            assert!(!env.contains_key(NETWORK_ENV));
+            0
+        };
+        assert_eq!(main(&launch, &[], &mut absent), Ok(0));
+        for (args, error) in [
+            (words(&["--rtsp"]), "--rtsp needs a value"),
+            (words(&["--rtsp", "http://x/"]), "--rtsp: the address has to start with rtsp://"),
+            (words(&["--srt-listen", "0"]), "--srt-listen: a port is a number from 1 to 65535"),
+            (words(&["--rtmp-listen", "x"]), "--rtmp-listen: a port is a number from 1 to 65535"),
+            (words(&["--srt-listen", "9000", "--rtmp-listen", "1935"]), "only one of --rtsp, --srt-listen and --rtmp-listen can be given, once"),
+        ] {
+            assert_eq!(main(&launch, &args, &mut absent).unwrap_err(), error);
+        }
+    }
+
+    #[test]
+    fn lenslink_without_an_address_or_with_auto_looks_for_a_phone() {
+        assert_eq!(take_lenslink(words(&["--lenslink", "usb"])).unwrap(), (Some("usb".into()), Vec::new()));
+        for argv in [words(&["--lenslink"]), words(&["--lenslink", "auto"])] {
+            assert_eq!(take_lenslink(argv).unwrap(), (Some("auto".into()), Vec::new()));
+        }
+        let (target, rest) = take_lenslink(words(&["--lenslink", "--keep"])).unwrap();
+        assert_eq!((target.as_deref(), rest), (Some("auto"), words(&["--keep"])));
+        let (target, rest) = take_lenslink(words(&["--minimized", "--lenslink", "192.168.1.5"])).unwrap();
+        assert_eq!((target.as_deref(), rest), (Some("192.168.1.5"), words(&["--minimized"])));
+    }
+
+    #[test]
+    fn mobcam_is_passed_to_the_dev_app() {
+        let launch = Launch { temp: scratch_dir("launcher-mobcam"), user: "test".into() };
+        let mut run = |args: &[String], env: &Env| {
+            assert!(args.is_empty());
+            assert_eq!(env[MOBCAM_ENV], "1");
+            0
+        };
+        assert_eq!(main(&launch, &words(&["--mobcam"]), &mut run), Ok(0));
     }
 
     #[test]

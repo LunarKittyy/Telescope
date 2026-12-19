@@ -1,6 +1,7 @@
 //! Everything on the event bus: one variant per EventBus signal.
 
 use crate::host::{Pick, RequestId, View};
+use crate::source::SourceAbout;
 use crate::stats::Snapshot;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,10 +17,85 @@ pub struct LensBox {
 }
 
 /// A StreamSource as the phone picker lists it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SourceName {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub about: SourceAbout,
+}
+
+/// Something found on the network that Sources offers with an Add button: a plugin that finds it puts it on the bus (FoundSources) and
+/// hears FoundSourceAdded when the person presses Add.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FoundSource {
+    pub id: String,
+    pub name: String,
+    /// What it is, in the person's language ("Phone with Telescope", "iPhone with LensLink").
+    pub kind: String,
+    /// Where it is on the network, "" when there's no address to show.
+    #[serde(default)]
+    pub address: String,
+    /// An icon's name (Icons.named); "" for a phone's.
+    #[serde(default)]
+    pub icon: String,
+}
+
+/// A kind of source a plugin offers in Add a source, whose own step asks for an address (SourceKindOffered). Every text is in the person's
+/// language already. The ids of its sources, and of what it finds on the network (FoundSources), start with "<id>:".
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SourceKindOffer {
+    pub id: String,
+    /// "iPhone with LensLink", and a few words under it in the list of kinds.
+    pub title: String,
+    pub sub: String,
+    /// An icon's name (Icons.named).
+    pub icon: String,
+    /// One short line on getting the other end ready, on the kind's step.
+    pub how_to: String,
+    /// The same for the Connection card while one of its sources waits.
+    #[serde(default)]
+    pub card_hint: String,
+    /// A link under how_to; both "" for none.
+    #[serde(default)]
+    pub link_text: String,
+    #[serde(default)]
+    pub link_url: String,
+    /// The address field's label and what it shows while empty.
+    pub field_label: String,
+    #[serde(default)]
+    pub placeholder: String,
+    /// Its sources now, each with the dim line under its name in Sources.
+    #[serde(default)]
+    pub sources: Vec<KindSource>,
+    /// Ways to reach a source, picked on the step (RTSP, SRT, RTMP). Each brings its own how_to, field_label and placeholder in place
+    /// of the ones above.
+    #[serde(default)]
+    pub choices: Vec<KindChoice>,
+}
+
+/// One choice on a SourceKindOffer's step.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct KindChoice {
+    pub id: String,
+    pub title: String,
+    pub how_to: String,
+    pub field_label: String,
+    #[serde(default)]
+    pub placeholder: String,
+    /// What the field starts with, like a default port.
+    #[serde(default)]
+    pub value: String,
+    /// Where the app or camera sends to, shown under the field with a copy button, with {entered} for what's in the field; "" for none.
+    #[serde(default)]
+    pub send_to: String,
+}
+
+/// One source of a SourceKindOffer.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct KindSource {
+    pub id: String,
+    pub sub: String,
 }
 
 /// A source a plugin remembers settings for (browsers), as the phones list shows it.
@@ -119,6 +195,9 @@ events! {
     "view_changed" => ViewChanged { view: View },
     /// Something took the view (what's moving it), or "" once it let go.
     "view_taken" => ViewTaken { owner: String },
+    /// The phone was zoomed on the phone itself and the shown stream's framing followed it: this is where it is now (zoom, pan). It is the stream's
+    /// live framing and not a setting the person made, so it isn't saved.
+    "view_adopted" => ViewAdopted { zoom: f32, pan_x: f32, pan_y: f32 },
     /// Where the people are in a stream as the vision service's Person records, in its frame before the view.
     "people_seen" => PeopleSeen { source_id: String, people: Vec<Value> },
     /// people_seen made steady, right after it: the stream's source id, its Track records and how many people are there.
@@ -146,7 +225,7 @@ events! {
     /// The size a stream's frames are fitted to before they reach the virtual camera changed: the size it opened at, then the one an app reading it picks
     /// where the camera can tell (the Windows 11 camera).
     "camera_fit" => CameraFit { source_id: String, width: u32, height: u32 },
-    /// Whether an app is reading the virtual camera (Wait screen watches it).
+    /// Whether an app is reading the virtual camera (the window watches it).
     "camera_watched" => CameraWatched { watched: bool },
     /// Something asks for the wait screen in place of the shown stream's picture, or lets go. `note` is the line to show under the name instead of the usual one (the default screen only).
     "cover_requested" => CoverRequested { owner: String, on: bool, note: Option<String> },
@@ -174,7 +253,31 @@ events! {
     "idle_outputs" => IdleOutputs { slots: Vec<u32> },
     /// How many streams run at once now.
     "streams_changed" => StreamsChanged { count: u32 },
-    /// StreamSources a plugin remembers settings for (browsers); the phones list shows them.
+    /// Everything of one kind or another found on the network now that could be added as a source; replaces the last list. Sources shows
+    /// them in Found on your network, and FoundSourceAdded comes back when Add is pressed.
+    "found_sources" => FoundSources { sources: Vec<FoundSource> },
+    /// What one kind of source (SourceKindOffered) found now; replaces that kind's last list and leaves the others. Their ids start
+    /// with "<kind>:".
+    "found_kind_sources" => FoundKindSources { kind: String, sources: Vec<FoundSource> },
+    /// Add was pressed on one of found_sources: whoever found it adds it.
+    "found_source_added" => FoundSourceAdded { source_id: String },
+    /// A plugin offers a kind of source in Add a source; again whenever its sources change.
+    "source_kind_offered" => SourceKindOffered { offer: SourceKindOffer },
+    /// The kind is gone (its plugin was switched off).
+    "source_kind_removed" => SourceKindRemoved { kind: String },
+    /// A kind's step was opened in Add a source: its plugin may offer it again with what changed since (this computer's addresses).
+    "source_kind_step_opened" => SourceKindStepOpened { kind: String },
+    /// An address was entered on a kind's step, with the id of the choice picked ("" without choices): its plugin answers with SourceAdded
+    /// or SourceRefused.
+    "source_address_entered" => SourceAddressEntered { kind: String, address: String, choice: String },
+    /// A plugin added the source asked for (from an address, or FoundSourceAdded) and it's offered already: it gets picked.
+    "source_added" => SourceAdded { source_id: String },
+    /// The address wasn't taken: why, in the person's language.
+    "source_refused" => SourceRefused { kind: String, text: String },
+    /// How a source that isn't a phone is doing, for the Connection card's one status line: kind is "warn", "err" or "" and text is a
+    /// few words ("Firefox is using it"); detail is the longer sentence for its tooltip. An empty text takes the line back to the usual.
+    "source_status" => SourceStatus { source_id: String, kind: String, text: String, detail: String },
+    /// StreamSources a plugin remembers settings for (browsers); Sources lists them.
     "remembered_sources" => RememberedSources { sources: Vec<RememberedSource> },
     /// Remove was clicked on one of remembered_sources in the phones list: its plugin forgets it.
     "forget_source_requested" => ForgetSourceRequested { source_id: String },
@@ -204,8 +307,11 @@ events! {
     /// A stream's /v1/state as it arrives, the streams behind the panels too (Monitoring reads their
     /// batteries the way Python's ctrl.get_state() did).
     "stream_state" => StreamState { source_id: String, state: Value },
-    /// The answer to host.request_phone_state, to whoever polls and nobody else: the stream's session, and whether the panels show it.
+    /// The answer to host.request_phone_state, to whoever polls and nobody else: the stream's session, and whether the panels show it. It also comes
+    /// when the phone says a control group moved or was locked there (its /v1/changes), with the whole state.
     "phone_polled" => PhonePolled { source_id: String, session: u64, shown: bool, state: Value },
+    /// The phone refused a camera control.
+    "phone_control_refused" => PhoneControlRefused { source_id: String, session: u64, shown: bool, action: String, error: String },
     /// A timer from Host::schedule went off; only the plugin that scheduled it (owner) hears it.
     "timer_fired" => TimerFired { owner: String, token: String },
     /// A Poster's post arrived on the host thread; only the plugin it belongs to (owner) hears it.

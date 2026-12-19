@@ -237,6 +237,36 @@ class H264StreamTest {
         assertEquals(0, H264Stream.captureTimeSei(null, 1).size)
     }
 
+    @Test
+    fun `the lens goes after the crop in the same SEI, and only with a time`() {
+        val share = floatArrayOf(1f, 2f, 0.5f, 0f)
+        val plain = H264Stream.captureTimeSei(false, 0x0102030405060708L, share)
+        // The id, a NUL and the switch number, 0x01020304
+        val lens = hex(0x05, 22) + "TELESCOPE-LENS11".toByteArray(Charsets.US_ASCII) + "2".toByteArray() + hex(0, 1, 2, 3, 4)
+        assertArrayEquals(plain.copyOfRange(0, plain.size - 1) + lens + hex(0x80), H264Stream.captureTimeSei(false, 0x0102030405060708L, share, "2", 0x01020304L))
+        assertEquals(0, H264Stream.captureTimeSei(null, 1, share, "2").size)
+        assertArrayEquals(H264Stream.captureTimeSei(true, 5), H264Stream.captureTimeSei(true, 5, null, "x".repeat(65)))
+    }
+
+    @Test
+    fun `a capture request keeps the switch number it was built with`() {
+        val stamp = SwitchStamp().apply { number = 1 }
+        val onItsWay = stamp.tag(5)
+        stamp.number = 2
+        assertEquals(RequestTag(1, 5), onItsWay)
+        assertEquals(RequestTag(2, null), stamp.tag(null))
+    }
+
+    @Test
+    fun `the crop log keeps each frame's lens with its crop`() {
+        val log = CropLog()
+        log.put(10_000, crop(1f), "0", 7)
+        log.put(43_333, crop(2f), "2")
+        val first = log.takeTag(10_000, 0)
+        assertEquals("0" to 7L, first?.lens to first?.switch)
+        assertEquals("2", log.takeTag(43_333, 0)?.lens)
+    }
+
     private fun crop(c: Float) = floatArrayOf(1f, c, 0.5f, 0.5f)
 
     @Test
@@ -250,6 +280,8 @@ class H264StreamTest {
         assertArrayEquals(crop(1f), log.take(10_000, 0))
         assertNull(log.take(12_000, 0), "a frame between two results gets neither")
         assertNull(log.take(80_000, 0), "a frame whose result hasn't come gets none")
+        assertArrayEquals(crop(2f), log.forPreview(80_000), "Preview can use the latest result without waiting")
+        assertNull(log.forPreview(1_000_000), "a stale crop must not carry over to another session")
         for (t in 1..3) log.put(43_333L + t * 33_333, crop(3f))
         assertNull(log.take(10_000, 0), "the oldest go once it's full")
     }

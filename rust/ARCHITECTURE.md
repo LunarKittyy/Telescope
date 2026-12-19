@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/*/Cargo.toml rust/app/tests/architecture.rs rust/app/tests/plugin_removal.rs rust/crates/plugin-host/src rust/crates/core/src/plugin.rs rust/crates/core/src/snapshot.rs rust/app/build.rs rust/crates/plugin-host/tests/plugin_api.txt; checked: 88de924b5 -->
+<!-- covers: rust/crates/*/Cargo.toml rust/app/tests/architecture.rs rust/app/tests/plugin_removal.rs rust/crates/plugin-host/src rust/crates/core/src/plugin.rs rust/crates/core/src/snapshot.rs rust/app/build.rs rust/crates/plugin-host/tests/plugin_api.txt; checked: 5abe9814d -->
 # How the desktop app is put together
 
 How the desktop app in `rust/` is split up and the rules behind that split, for people changing the code. [crates/shell/README.md](crates/shell/README.md) covers how the window is built and [docs/development/writing-plugins.md](../docs/development/writing-plugins.md) is the guide to writing a plugin. [docs/development/packaging.md](../docs/development/packaging.md#the-update-path) has the update path from the old Python app.
@@ -7,10 +7,11 @@ How the desktop app in `rust/` is split up and the rules behind that split, for 
 
 | Crate | What it holds | Uses |
 |---|---|---|
-| `core` | The plugin API, the event bus, frames, sources, the traits between crates and the settings file | nothing of ours |
+| `core` | The plugin API, the event bus, frames, sources, the checks on H.264 from outside, running adb, the traits between crates and the settings file | nothing of ours |
 | `ui-kit` | The Slint theme, icons and the shared widgets every card is built from | nothing of ours |
 | `link` | Discovery, pairing, routes over USB and Wi-Fi, sessions, the video feed, the Browser camera's page and server | `core` |
-| `media` | Decoding with FFmpeg (VA-API on Linux, D3D11VA on Windows), the frame steps on the graphics card and the preview | `core` |
+| `media` | Decoding with FFmpeg (VA-API on Linux, D3D11VA on Windows, VideoToolbox on macOS), reading RTSP, SRT and RTMP streams with it, the frame steps on the graphics card and the preview | `core` |
+| `streams` | Stream sources for other camera apps, like LensLink Camera and the Network stream (RTSP, SRT, RTMP), each with its own connection and framing. `feed.rs` and `socket.rs` hold what the ones with a protocol of their own share. Every source puts its video through `core::h264`. FFmpeg's part reaches it through `core::media::Media::open_network_stream` | `core` |
 | `outputs` | Virtual cameras (v4l2loopback, the Windows 11 camera, UnityCapture), the wait screen, Stream output and Webcam | `core` |
 | `audio` | The phone's microphone into a virtual one, RNNoise and the Microphone card | `core` |
 | `system` | Tray, notifications, autostart, single instance, global shortcuts, the updater and its journal | `core` |
@@ -49,6 +50,8 @@ Crates only meet through traits in `core`. The shell never names `link` or `medi
 
 **Each hook means one thing.** `on_stream_start` and `on_stream_stop` are for a stream that really starts or ends. `on_focus_gained` and `on_focus_lost` are for the panels moving between streams that continue running. Events about a stream carry its source id. A card about the shown stream compares it with the focused one.
 
+**A source describes itself.** Lists take its icon and words from `StreamSource::about`. Microphone takes whose mic it brings from `SourceAudio::mic_of`. Don't work either out from an id in another plugin. Use an id only to tell a saved phone from a source that isn't there yet (`source::is_phone_id`).
+
 **Text is translated where it's shown.** Wrap what people see in `tr()` at the place it's shown. Don't do it in a `const` or `static` that runs before the language loads. A table of texts holds `n_("...")`, which marks the text and gets its `tr()` where it's displayed. Texts used as an identity or saved (a fold key, a canvas preset, a shortcut's choice) remain in English. Diagnostics remain in English for bug reports. Slint texts use `@tr()`. [docs/development/translating.md](../docs/development/translating.md) has the details.
 
 **The window drives the flow and sources.** The stream flow, sessions and sources don't use the window. What they need from it goes through `FlowHost` or `SourceHost`, and the session state has no Slint in it.
@@ -80,7 +83,7 @@ What a plugin can use is listed in `crates/plugin-host/tests/plugin_api.txt` and
 
 ## The event bus
 
-Any thread can emit (`BusSender`) and the host delivers on a thread of its own in emit order. An event emitted from inside a hook waits until that hook returns. Code that emitted and then read back what another plugin did in response has to wait for the event that answers it instead.
+Any thread can emit (`BusSender`) and the host delivers on a thread of its own in emit order. An event emitted from inside a hook waits until that hook returns. Code that emitted and then read back what another plugin did in response has to wait for the event that answers it instead. Live phone camera readings are refreshed in `core::control_groups::refresh_live` so plugins don't reach into the window, and phone-driven framing or lens-scale updates reach `Transforms` via `Event::ViewAdopted`.
 
 ## Stats
 
@@ -96,7 +99,7 @@ A frame can also carry an alpha plane (`Frame::alpha`), the cut-out Background o
 
 ## Pausing while the camera isn't watched
 
-The main camera's frame steps and vision stop while no app has read the virtual camera for about 8 s and no other part needs frames; decoding and the phone's link carry on and the camera continues sending the last picture. `shell::idle::IdleGate` holds the answer and the stream worker (`spawn_steps`) looks at it once per frame and no plugin knows about it. The reader comes from the Wait screen plugin's `Event::CameraWatched`. A computer with no such signal doesn't pause and only slot 0 does. A reader or any other need for frames ends the pause at the next frame. The steps that hold on to pictures start again (`FramePipeline::forget_history`).
+The main camera's frame steps and vision stop while no app has read the virtual camera for about 8 s and no other part needs frames; decoding and the phone's link carry on and the camera continues sending the last picture. `shell::idle::IdleGate` holds the answer and the stream worker (`spawn_steps`) looks at it once per frame and no plugin knows about it. The reader comes from the window's watch of the main camera (`crates/shell/src/main_camera.rs`), which emits `Event::CameraWatched` whatever plugins are on. Without the Wait screen plugin it also holds a black picture on that camera between streams on Linux, since v4l2loopback offers a camera to apps only while something writes to it. A computer with no reader signal doesn't pause and only slot 0 does. A reader or any other need for frames ends the pause at the next frame. The steps that hold on to pictures start again (`FramePipeline::forget_history`).
 
 Frames are needed while the window is on screen, the preview is popped out, a plugin window is open, a motion watch runs, or any plugin has asked with `Host::want_frames`. A plugin that reads pictures and reports what it found, or draws from other streams' frames, asks for as long as it needs them (QR code reader, Composite, Auto colour grading's look, the MCP server's watch). A script's `host.want_people` asks for it. Any new code that acts on frames while no viewer is looking has to ask too, or it silently stops.
 

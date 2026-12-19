@@ -13,9 +13,13 @@ use linux as os;
 mod win;
 #[cfg(windows)]
 use win as os;
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(target_os = "macos")]
+mod mac;
+#[cfg(target_os = "macos")]
+use mac as os;
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 mod other;
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 use other as os;
 
 /// Whether the computer says it is saving power (battery saver, a power-saver profile, Windows' best power efficiency mode); None where it can't tell. Cheap enough to ask every few seconds.
@@ -235,6 +239,17 @@ pub(crate) fn program_name(path: &str) -> String {
         Some((stem, ext)) if !stem.is_empty() && ext.len() <= 4 => stem.to_string(),
         _ => file.to_string(),
     }
+}
+
+/// A Linux process's comm as a program name: Wine programs keep ".exe" there, which the kernel's 15-byte limit can cut short.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) fn comm_name(comm: &str) -> &str {
+    let endings: &[&str] = if comm.len() == 15 { &[".exe", ".ex", ".e", "."] } else { &[".exe"] };
+    let stem = endings.iter().find_map(|end| {
+        let (stem, tail) = comm.split_at_checked(comm.len().checked_sub(end.len())?)?;
+        (!stem.is_empty() && tail.eq_ignore_ascii_case(end)).then_some(stem)
+    });
+    stem.unwrap_or(comm)
 }
 
 /// The first line of /proc/stat ("cpu  user nice system idle iowait irq softirq steal ...") as busy and total jiffies.

@@ -154,13 +154,15 @@ pub use real::WindowsHotkeys;
 mod real {
     use super::*;
     use crate::hotkeys::HotkeyBackend;
-    use std::sync::mpsc::{channel, Sender};
+    use std::sync::mpsc::{channel, Sender, TryRecvError};
 
     const WM_HOTKEY: u32 = 0x0312;
     const WM_APP: u32 = 0x8000;
     const PM_REMOVE: u32 = 0x1;
     const QS_ALLINPUT: u32 = 0x04FF;
-    const INFINITE: u32 = 0xFFFF_FFFF;
+    /// The longest the thread sleeps with nothing due, in milliseconds.
+    const IDLE_WAIT: u32 = 5000;
+    const WAIT_FAILED: u32 = 0xFFFF_FFFF;
     const KEYEVENTF_KEYUP: u32 = 0x2;
 
     #[repr(C)]
@@ -241,9 +243,11 @@ mod real {
             let (id_tx, id_rx) = channel();
             let shared = statuses.clone();
             let thread = std::thread::Builder::new().name("windows-hotkeys".into()).spawn(move || {
+                // SAFETY: a C struct of numbers and a pointer, for which all zeroes is valid
                 let mut msg: Msg = unsafe { std::mem::zeroed() };
                 // SAFETY: makes this thread's message queue, so posts to it from now on aren't lost
                 unsafe { PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, 0) };
+                // SAFETY: no arguments
                 let _ = id_tx.send(unsafe { GetCurrentThreadId() });
                 let mut reg = Registrar::new(Real, shared, signals);
                 let mut watching = false;
@@ -254,19 +258,24 @@ mod real {
                             reg.hotkey_came(msg.wparam as i32, msg.lparam, &mut watching);
                         }
                     }
-                    for cmd in rx.try_iter() {
-                        match cmd {
-                            Cmd::Apply(h) => reg.apply(&h),
-                            Cmd::Suspend(on) => reg.suspend(on),
-                            Cmd::Stop => {
+                    loop {
+                        match rx.try_recv() {
+                            Ok(Cmd::Apply(h)) => reg.apply(&h),
+                            Ok(Cmd::Suspend(on)) => reg.suspend(on),
+                            Ok(Cmd::Stop) | Err(TryRecvError::Disconnected) => {
                                 reg.unregister_all();
                                 return;
                             }
+                            Err(TryRecvError::Empty) => break,
                         }
                     }
-                    let wait = reg.next_wait(&mut watching).unwrap_or(INFINITE);
-                    // SAFETY: no handles, just this thread's queue
-                    unsafe { MsgWaitForMultipleObjects(0, std::ptr::null(), 0, wait, QS_ALLINPUT) };
+                    // Never for ever: a command whose wake-up was lost is still picked up
+                    let wait = reg.next_wait(&mut watching).unwrap_or(IDLE_WAIT);
+                    // SAFETY: a count of zero asks for no handle array, only this thread's queue
+                    if unsafe { MsgWaitForMultipleObjects(0, std::ptr::null(), 0, wait, QS_ALLINPUT) } == WAIT_FAILED {
+                        log::warn!("Waiting for hotkeys failed: {}", std::io::Error::last_os_error());
+                        std::thread::sleep(std::time::Duration::from_millis(u64::from(IDLE_WAIT)));
+                    }
                 }
             }).ok();
             let thread_id = id_rx.recv().unwrap_or(0);
@@ -276,7 +285,9 @@ mod real {
         fn send(&self, cmd: Cmd) {
             if self.cmds.send(cmd).is_ok() {
                 // SAFETY: plain values; wakes the thread's wait
-                unsafe { PostThreadMessageW(self.thread_id, WM_APP, 0, 0) };
+                if unsafe { PostThreadMessageW(self.thread_id, WM_APP, 0, 0) } == 0 {
+                    log::debug!("The hotkey thread wasn't woken: {}", std::io::Error::last_os_error());
+                }
             }
         }
     }

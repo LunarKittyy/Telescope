@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flip camera: two circular arrows switching between back and front -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:pathData="M2.8 8A5.2 5.2 0 0 1 11.68 4.32M9.08 4.32H11.68V1.72M13.2 8A5.2 5.2 0 0 1 4.32 11.68M6.92 11.68H4.32V14.28"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

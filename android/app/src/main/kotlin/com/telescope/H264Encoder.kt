@@ -13,6 +13,7 @@ import android.view.Surface
 
 // Hardware H.264 from a camera Surface. Packets come out in Annex-B form, on the encoder's own thread.
 class H264Encoder(
+    lens: String,
     width: Int,
     height: Int,
     fps: Int,
@@ -24,7 +25,7 @@ class H264Encoder(
     private val onReorder: () -> Unit = {},
     private val onFrameAllowed: (timestampNs: Long, key: Boolean) -> Boolean = { _, _ -> true },
     // The crop the camera used for the frame with this encoder timestamp (us), looked up on the camera's own clock
-    private val cropFor: (timestampUs: Long, waitMs: Long) -> FloatArray? = { _, _ -> null },
+    private val tagFor: (timestampUs: Long, waitMs: Long) -> FrameTag? = { _, _ -> null },
 ) {
     // Optional settings. Some encoders refuse one of them outright (an Exynos S10+ threw IllegalArgumentException
     // at 1080p), so a refused setup is retried with a fresh encoder and fewer of them.
@@ -62,12 +63,18 @@ class H264Encoder(
 
         // What the encoder accepted for a size and rate, kept until the app restarts: a rebuild starts there instead of
         // configuring the ones this phone already refused
-        data class Shape(val width: Int, val height: Int, val fps: Int)
+        data class Shape(val lens: String, val width: Int, val height: Int, val fps: Int)
         private val accepted = java.util.concurrent.ConcurrentHashMap<Shape, Attempt>()
 
         // The accepted attempt first, then the rest as they were, so one that stops working still falls back to them
         fun ordered(attempts: List<Attempt>, accepted: Attempt?): List<Attempt> =
             if (accepted == null || accepted !in attempts) attempts else listOf(accepted) + (attempts - accepted)
+
+        // Attempts an encoder took and then put out nothing with, kept until the app restarts: a rebuild of the same lens
+        // skips them, and with none left the size isn't available there
+        private val silent = java.util.concurrent.ConcurrentHashMap<Shape, Set<Attempt>>()
+
+        fun usable(attempts: List<Attempt>, silent: Set<Attempt>): List<Attempt> = attempts - silent
 
         // Set once an encoder ignored KEY_MAX_B_FRAMES at High; Baseline from then on, until the app restarts
         @Volatile var highReorders = false
@@ -119,6 +126,10 @@ class H264Encoder(
     @Volatile var intraRefresh = false  // whether it was set up with intra refresh
         private set
     val outputRate = FrameRate()  // frames it actually encodes, to check a cap from setMaxFps took
+    @Volatile var encoded = 0L  // frames it has put out so far, whether or not they were sent
+        private set
+    private val shape = Shape(lens, width, height, fps)
+    private var attempt: Attempt? = null  // the one it was set up with
     @Volatile private var lastPtsUs = Long.MIN_VALUE
     @Volatile private var reordered = false
     private var backwards = 0
@@ -152,8 +163,9 @@ class H264Encoder(
     init {
         var opened: Pair<MediaCodec, Surface>? = null
         var failure: Exception? = null
-        val shape = Shape(width, height, fps)
-        for (attempt in ordered(attemptsFor(Build.VERSION.SDK_INT), accepted[shape])) {
+        val left = usable(attemptsFor(Build.VERSION.SDK_INT), silent[shape].orEmpty())
+        if (left.isEmpty()) failure = IllegalArgumentException("This phone's H.264 encoder sent nothing at ${width}x$height")
+        for (attempt in ordered(left, accepted[shape])) {
             val mc = try { MediaCodec.createEncoderByType(MIME) } catch (e: Exception) { failure = e; break }
             val caps = try { mc.codecInfo.getCapabilitiesForType(MIME).videoCapabilities } catch (_: Exception) { null }
             // 4:3 4K is past what H.264 encoders do (its usual 4K tops out near 4096x2304), and the camera then fails
@@ -179,6 +191,7 @@ class H264Encoder(
                 mc.start()
                 opened = mc to surface
                 accepted[shape] = attempt
+                this.attempt = attempt
                 break
             } catch (e: Exception) {
                 failure = e
@@ -216,14 +229,18 @@ class H264Encoder(
         if (!config) {
             checkOrder(info.presentationTimeUs)
             outputRate.tick()
+            encoded++
             if (PhoneStats.shared.active()) {
                 PhoneStats.delayMs(info.presentationTimeUs, System.nanoTime(), SystemClock.elapsedRealtimeNanos(), PhoneStats.shared.realtimeStamps)?.let { PhoneStats.shared.addEncode(it) }
             }
         }
         if (!config && !onFrameAllowed(info.presentationTimeUs * 1000, key)) return null
         return if (config) ByteArray(info.size).also { buf.get(it) }
-        else H264Stream.packet(buf, PhoneStats.stampClock(info.presentationTimeUs, System.nanoTime(), SystemClock.elapsedRealtimeNanos(), PhoneStats.shared.realtimeStamps), info.presentationTimeUs * 1000,
-                               cropFor(info.presentationTimeUs, CROP_WAIT_MS))
+        else {
+            val clock = PhoneStats.stampClock(info.presentationTimeUs, System.nanoTime(), SystemClock.elapsedRealtimeNanos(), PhoneStats.shared.realtimeStamps)
+            val tag = tagFor(info.presentationTimeUs, CROP_WAIT_MS)
+            H264Stream.packet(buf, clock, info.presentationTimeUs * 1000, tag?.share, tag?.lens, tag?.switch ?: 0)
+        }
     }
 
     private fun checkOrder(ptsUs: Long) {
@@ -264,6 +281,13 @@ class H264Encoder(
                 Profile.ANY -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
             }
         }
+
+    // The camera ran and this encoder put out nothing: the next one at this size skips how it was set up
+    fun markSilent() {
+        val used = attempt ?: return
+        silent.merge(shape, setOf(used)) { a, b -> a + b }
+        accepted.remove(shape, used)
+    }
 
     fun requestKeyFrame() = setParam(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0)
 

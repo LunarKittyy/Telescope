@@ -253,25 +253,7 @@ pub fn run_vb_cable_setup(setup: &Path, start: Start, pins: &Pins) -> String {
 /// ShellExecuteW: with "runas", UAC asks for the setup itself.
 #[cfg(windows)]
 pub fn start_as_admin(program: &Path, verb: &str, folder: &Path) -> Result<(), i32> {
-    use std::os::windows::ffi::OsStrExt;
-    #[link(name = "shell32")]
-    extern "system" {
-        fn ShellExecuteW(hwnd: *mut std::ffi::c_void, op: *const u16, file: *const u16, params: *const u16,
-                         dir: *const u16, show: i32) -> isize;
-    }
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn GetLastError() -> u32;
-    }
-    let wide = |s: &std::ffi::OsStr| s.encode_wide().chain([0]).collect::<Vec<u16>>();
-    let (op, file, dir) = (wide(verb.as_ref()), wide(program.as_os_str()), wide(folder.as_os_str()));
-    // SAFETY: every string is NUL-terminated UTF-16 that outlives the call; SW_SHOWNORMAL is 1
-    let result = unsafe { ShellExecuteW(std::ptr::null_mut(), op.as_ptr(), file.as_ptr(), std::ptr::null(), dir.as_ptr(), 1) };
-    if result > 32 {
-        return Ok(());
-    }
-    // SAFETY: no arguments
-    Err(unsafe { GetLastError() } as i32)
+    telescope_core::shell_start::shell_start(verb, program, None, Some(folder), true)
 }
 
 #[cfg(not(windows))]

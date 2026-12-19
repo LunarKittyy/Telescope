@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/setup/src rust/crates/outputs/src/linux_setup.rs rust/crates/link/src/pairing.rs rust/crates/shell/src/plugins installer; checked: 88de924b5 -->
+<!-- covers: rust/crates/setup/src rust/crates/outputs/src/linux_setup.rs rust/crates/link/src/pairing.rs rust/crates/shell/src/plugins installer; checked: 9ed63fe59 -->
 <p align="center"><img src="docs/assets/banner.png" alt="Telescope: usa tu teléfono como cámara web, con todas sus lentes y control manual completo. La app de escritorio muestra el video de un teléfono, con la app del teléfono al lado." width="720"></p>
 
 <p align="center"><a href="README.md">English</a> · Español · <a href="README.ru.md">Русский</a></p>
@@ -17,6 +17,14 @@
   <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope-linux.tar.gz"><img src="docs/assets/download-linux.svg" alt="Descargar para Linux" height="56"></a>
   <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope.apk"><img src="docs/assets/download-android.svg" alt="Descargar para Android" height="56"></a>
 </p>
+<details>
+<summary>O instala Telescope con un solo comando en Linux:</summary>
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/LunarKittyy/Telescope/master/tools/install.sh | bash
+```
+
+</details>
 
 ## Todo listo en unos dos minutos
 

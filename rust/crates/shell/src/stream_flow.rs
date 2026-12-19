@@ -7,7 +7,7 @@
 use crate::session::{same, stream_label, Sessions, Source, SourceRef, StreamSession, Worker};
 use serde_json::Value;
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::rc::Rc;
 use telescope_core::event::Event;
@@ -106,6 +106,8 @@ pub struct StreamFlow {
     pub start_id: Option<String>,
     /// Source id: the extra virtual camera it went to last, so it goes there again.
     pub slot_memory: Rc<RefCell<BTreeMap<String, u32>>>,
+    /// Source ids last started mic only by hand, which stay that way; shared with the window, which saves them.
+    pub mic_only: Rc<RefCell<BTreeSet<String>>>,
     /// Source id: the banner action to tell once the panels show it, as it starts next to the others.
     befores: BTreeMap<String, (String, String)>,
     /// What asked for the next stop, for the log. A stop nobody labelled is a restart.
@@ -182,6 +184,13 @@ impl StreamFlow {
             }
         }
         self.start_id = source.id.clone();
+        let next_to_others = self.sessions.streams.iter().any(|s| !Rc::ptr_eq(s, &source));
+        if source.camera_off() && (next_to_others || !host.mic_enabled() || !source.kind.mic_alone()) {
+            let mut st = source.state.borrow_mut();
+            (st.camera_off, st.camera_off_auto) = (false, false);
+            drop(st);
+            host.emit(Event::CameraOnChanged { on: true });
+        }
         host.clear_issue(&format!("stopped:{}", source.id_str()));
         host.emit(Event::StreamStartBegan); // before the phone wakes, so nothing takes the camera or the phone's connection from under it
         self.each_plugin(host, Hook::StreamStartBegan); // the event only gets there after the wake has begun, this is at once
@@ -216,6 +225,10 @@ impl StreamFlow {
 
     pub fn start_failed(&mut self, host: &mut dyn FlowHost, source: &SourceRef) {
         source.state.borrow_mut().keep_slot = None;
+        if !source.has_session() && !source.camera_off() && self.remembers_mic_only(source) && host.mic_enabled() {
+            source.state.borrow_mut().camera_off = true; // a start that had the camera on for an app left nothing behind
+            host.emit(Event::CameraOnChanged { on: false });
+        }
         let streams = !self.sessions.streams.is_empty();
         if streams && !source.has_session() && source.kind.waiting() {
             self.sessions.pending = Some(source.clone()); // a tile of its own, with the panels on it, until what it waits for comes
@@ -265,6 +278,11 @@ impl StreamFlow {
         let session_id = self.next_session_id.max(1);
         self.next_session_id = session_id + 1;
         source.state.borrow_mut().camera_toggle = None;
+        let restart = source.state.borrow().keep_slot.is_some();
+        let by_hand = { let st = source.state.borrow(); st.camera_off && !st.camera_off_auto };
+        if by_hand && !restart {
+            self.remember_mic_only(host, source, true);
+        }
         let first = self.sessions.streams.is_empty();
         if first {
             self.sessions.focus = Some(source.clone());
@@ -480,7 +498,7 @@ impl StreamFlow {
             return;
         }
         if self.sessions.focus.as_ref().is_some_and(|f| f.camera_off()) {
-            self.set_camera_on(host, true, false); // one camera off is for the mic alone; with two it would just be confusing
+            self.set_camera_on(host, true, true); // one camera off is for the mic alone; with two it would just be confusing
         }
         self.move_focus(host, &source); // its own settings first, so it starts with them
         if let Some((key, action)) = self.befores.remove(source_id) {
@@ -562,10 +580,25 @@ impl StreamFlow {
         (false, why)
     }
 
+    fn remembers_mic_only(&self, source: &SourceRef) -> bool {
+        source.id.as_ref().is_some_and(|id| self.mic_only.borrow().contains(id))
+    }
+
+    fn remember_mic_only(&self, host: &mut dyn FlowHost, source: &SourceRef, on: bool) {
+        let Some(id) = source.id.as_ref().filter(|id| !id.is_empty()) else { return };
+        let changed = if on { self.mic_only.borrow_mut().insert(id.clone()) } else { self.mic_only.borrow_mut().remove(id) };
+        if changed {
+            host.schedule_save();
+        }
+    }
+
     /// Turns the camera off (the stream carries on with just the mic) or back on; before a start, picks what it starts
     /// with. auto: Automatic streaming did it, not the person.
     pub fn set_camera_on(&mut self, host: &mut dyn FlowHost, on: bool, auto: bool) {
         let source = self.active_source(host);
+        if on && !auto {
+            self.remember_mic_only(host, &source, false);
+        }
         if on != source.camera_off() {
             if on || !auto {
                 source.state.borrow_mut().camera_off_auto = false; // a choice by hand isn't the rule's to undo
@@ -809,9 +842,10 @@ impl StreamFlow {
         }
         let camera_was_off = source.camera_off();
         if !self.sessions.restarting {
+            let mic_only = self.remembers_mic_only(&source) && host.mic_enabled();
             self.sessions.canvas_restart = false; // stopped for real: a canvas resize under way doesn't start it again
             let mut st = source.state.borrow_mut();
-            st.camera_off = false; // each stream starts with the camera on
+            st.camera_off = mic_only; // a stream started mic only stays that way, any other starts with the camera on
             st.camera_off_auto = false;
             st.keep_slot = None;
             drop(st);
@@ -867,8 +901,8 @@ impl StreamFlow {
         host.show_stopped();
         host.emit(Event::StreamStopped);
         self.each_plugin(host, Hook::StreamStop);
-        if camera_was_off && !source.camera_off() {
-            host.emit(Event::CameraOnChanged { on: true });
+        if camera_was_off != source.camera_off() {
+            host.emit(Event::CameraOnChanged { on: camera_was_off });
         }
         self.streams_changed(host);
     }
@@ -968,6 +1002,9 @@ mod tests {
     }
 
     impl SourceKind for Rc<Stand> {
+        fn mic_alone(&self) -> bool {
+            true
+        }
         fn name(&self) -> String {
             self.id.clone()
         }
@@ -1468,6 +1505,23 @@ mod tests {
         assert!(source.state.borrow().camera_off_auto, "the rule again: still the rule's");
         flow.set_camera_on(&mut host, false, false);
         assert!(!source.state.borrow().camera_off_auto);
+    }
+
+    #[test]
+    fn a_stream_started_mic_only_by_hand_is_remembered_until_the_camera_is_turned_on() {
+        let (mut flow, mut host) = setup();
+        let source = flow.active_source(&mut host);
+        source.state.borrow_mut().camera_off = true;
+        flow.start(&mut host, true, None);
+        flow.stop(&mut host, true, None, false);
+        assert!(source.camera_off() && flow.mic_only.borrow().contains("a"));
+        flow.set_camera_on(&mut host, true, true);
+        flow.start(&mut host, true, None);
+        assert!(!source.camera_off(), "on for whatever asked");
+        flow.stop(&mut host, true, None, false);
+        assert!(source.camera_off());
+        flow.set_camera_on(&mut host, true, false);
+        assert!(flow.mic_only.borrow().is_empty());
     }
 
     #[test]

@@ -13,12 +13,13 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use telescope_core::audio::{AudioFeed, AudioPacket, MicLevel, MicSettings, MicStream};
 use telescope_core::i18n::tr;
-use telescope_core::media::{FeedEnd, FeedStopper};
+use telescope_core::media::{FeedEnd, FeedStopper, OpenStop};
 
 pub const RETRY: Duration = Duration::from_secs(3);
 
-/// Opens the phone's audio on one route; the error is what the card shows.
-pub type Opener = Arc<dyn Fn() -> Result<Box<dyn AudioFeed>, String> + Send + Sync>;
+/// Opens the phone's audio on one route; the error is what the card shows. An open that waits for audio ends when the
+/// OpenStop is stopped.
+pub type Opener = Arc<dyn Fn(&OpenStop) -> Result<Box<dyn AudioFeed>, String> + Send + Sync>;
 
 /// Where the virtual microphone takes the audio (FifoSink, the Windows output, a test's stand-in).
 pub trait MicSink: Send {
@@ -54,6 +55,8 @@ struct Shared {
     current: AtomicU64,
     /// Ends a read stuck on the connection going into the buffer.
     reading: Mutex<Option<Box<dyn FeedStopper>>>,
+    /// Ends an open that's still waiting.
+    opening: OpenStop,
     wakes: Mutex<Vec<Wake>>,
     signal: Condvar,
     retry: Duration,
@@ -116,6 +119,7 @@ impl AudioWorker {
                 route: Mutex::new(Route { url: url.into(), open }),
                 current: AtomicU64::new(0),
                 reading: Mutex::new(None),
+                opening: OpenStop::default(),
                 wakes: Mutex::new(Vec::new()),
                 signal: Condvar::new(),
                 retry,
@@ -154,6 +158,7 @@ impl AudioWorker {
         self.shared.stop.store(true, Ordering::SeqCst);
         self.shared.current.store(u64::MAX, Ordering::SeqCst);
         self.shared.signal.notify_all();
+        self.shared.opening.stop();
         let reading = self.shared.reading.lock().unwrap_or_else(|e| e.into_inner()).take();
         if let Some(reading) = reading {
             reading.stop();
@@ -170,7 +175,7 @@ impl AudioWorker {
         let s = self.shared.clone();
         let url = url.to_string();
         let _ = std::thread::Builder::new().name("mic-handover".into()).spawn(move || {
-            let mut feed = match open() {
+            let mut feed = match open(&s.opening) {
                 Ok(f) => f,
                 Err(_) => {
                     log::info!("Couldn't open the microphone's new connection; staying on the old one");
@@ -236,7 +241,13 @@ fn pump(s: Arc<Shared>, id: u64, mut feed: Box<dyn AudioFeed>, first: Option<Aud
         if s.stopped() || s.current.load(Ordering::SeqCst) != id {
             break None;
         }
-        s.buffer.lock().unwrap_or_else(|e| e.into_inner()).push(&packet.data);
+        {
+            let mut buffer = s.buffer.lock().unwrap_or_else(|e| e.into_inner());
+            if feed.restarted() {
+                buffer.splice(); // fade across, and don't count the gap as audio running late
+            }
+            buffer.push(&packet.data);
+        }
         s.measure.lock().unwrap_or_else(|e| e.into_inner()).measure(&s.controls, &packet.data);
         if !told {
             (s.on_status)("ok", "");
@@ -300,7 +311,7 @@ fn read_loop(s: &Arc<Shared>) {
                 let r = s.route.lock().unwrap_or_else(|e| e.into_inner());
                 (r.url.clone(), r.open.clone())
             };
-            match open() {
+            match open(&s.opening) {
                 Ok(_) if s.stopped() => break, // stopped while it opened: the connection goes unread
                 Ok(feed) => {
                     next_id += 1;
@@ -385,6 +396,7 @@ fn write_once(s: &Shared, open_sink: &OpenSink, shaper: &mut Shaper, recovering:
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::jitter::{MAX_MS, WIFI_TARGET_MS};
     use crate::shape::tests::{bytes, chunk};
     use std::collections::VecDeque;
 
@@ -464,7 +476,7 @@ pub(crate) mod tests {
     fn worker_plays_the_phone_audio_into_the_sink() {
         let pcm = bytes(&vec![16i16; 200 * 48]);
         let sink = Sink::default();
-        let (mut w, statuses) = worker("https://phone/v1/audio", Arc::new(move || Ok(Box::new(Resp(pcm.clone().into())) as Box<dyn AudioFeed>)), sink_opener(&sink));
+        let (mut w, statuses) = worker("https://phone/v1/audio", Arc::new(move |_| Ok(Box::new(Resp(pcm.clone().into())) as Box<dyn AudioFeed>)), sink_opener(&sink));
         w.start();
         assert!(until(|| contains(&sink.data.lock().unwrap(), 16, 8), 3.0));
         w.stop();
@@ -476,7 +488,7 @@ pub(crate) mod tests {
     fn worker_reports_phone_and_output_open_errors() {
         let calls = Arc::new(Mutex::new(0));
         let c2 = calls.clone();
-        let (mut w, statuses) = worker("https://phone/v1/audio", Arc::new(move || {
+        let (mut w, statuses) = worker("https://phone/v1/audio", Arc::new(move |_| {
             *c2.lock().unwrap() += 1;
             Err("Allow the microphone in Telescope on the phone".into())
         }), sink_opener(&Sink::default()));
@@ -485,7 +497,7 @@ pub(crate) mod tests {
         w.stop();
         assert_eq!(statuses.lock().unwrap()[0], ("err".into(), "Allow the microphone in Telescope on the phone".into()), "phone reason reported");
 
-        let (mut w, statuses) = worker("https://p/v1/audio", Arc::new(|| Ok(Box::new(Resp(VecDeque::new())) as Box<dyn AudioFeed>)),
+        let (mut w, statuses) = worker("https://p/v1/audio", Arc::new(|_| Ok(Box::new(Resp(VecDeque::new())) as Box<dyn AudioFeed>)),
                                        Arc::new(|| Err("no reader".into())));
         w.start();
         assert!(until(|| statuses.lock().unwrap().iter().any(|(k, t)| k == "err" && t.contains("no reader")), 3.0), "output open error reported");
@@ -503,7 +515,7 @@ pub(crate) mod tests {
             Ok(Box::new(if *n == 1 { SinkHandle(d2.clone(), true) } else { SinkHandle(g2.clone(), false) }) as Box<dyn MicSink>)
         });
         let pcm = bytes(&vec![16i16; 4000]);
-        let (mut w, statuses) = worker("https://p/v1/audio", Arc::new(move || Ok(Box::new(Resp(pcm.clone().into())) as Box<dyn AudioFeed>)), open_sink);
+        let (mut w, statuses) = worker("https://p/v1/audio", Arc::new(move |_| Ok(Box::new(Resp(pcm.clone().into())) as Box<dyn AudioFeed>)), open_sink);
         w.start();
         assert!(until(|| !good.data.lock().unwrap().is_empty(), 3.0));
         w.stop();
@@ -527,7 +539,7 @@ pub(crate) mod tests {
         let resumed = Arc::new(AtomicBool::new(false));
         let r2 = resumed.clone();
         let pcm = bytes(&vec![16384i16; 48_000]);
-        let (mut w, _) = worker("https://p/v1/audio", Arc::new(move || Ok(Box::new(Resp(pcm.clone().into())) as Box<dyn AudioFeed>)),
+        let (mut w, _) = worker("https://p/v1/audio", Arc::new(move |_| Ok(Box::new(Resp(pcm.clone().into())) as Box<dyn AudioFeed>)),
                                Arc::new(move || Ok(Box::new(Stuck(r2.clone())) as Box<dyn MicSink>)));
         w.start();
         let seen = Mutex::new(0f32);
@@ -559,7 +571,42 @@ pub(crate) mod tests {
 
     fn endless(v: i16, closed: &Arc<AtomicBool>) -> Opener {
         let closed = closed.clone();
-        Arc::new(move || Ok(Box::new(Endless(v, closed.clone())) as Box<dyn AudioFeed>))
+        Arc::new(move |_| Ok(Box::new(Endless(v, closed.clone())) as Box<dyn AudioFeed>))
+    }
+
+    #[test]
+    fn a_source_that_reconnected_doesnt_count_its_gap_as_late_audio() {
+        /// 10 ms at a time on a clock of its own, with 300 ms before the 20th, which it may own up to as a new run.
+        struct Gap(u32, bool, bool, Arc<AtomicU64>);
+        impl AudioFeed for Gap {
+            fn read(&mut self) -> Result<AudioPacket, FeedEnd> {
+                std::thread::sleep(Duration::from_millis(1));
+                self.0 += 1;
+                self.3.fetch_add(if self.0 == 20 { 300 } else { 10 }, Ordering::SeqCst);
+                self.2 = self.1 && self.0 == 20;
+                Ok(AudioPacket { data: bytes(&vec![1; 480]), time_ns: 0 })
+            }
+
+            fn restarted(&mut self) -> bool {
+                std::mem::take(&mut self.2)
+            }
+        }
+        let target = |says_so: bool| {
+            let now_ms = Arc::new(AtomicU64::new(1000));
+            let (fed, read) = (now_ms.clone(), now_ms.clone());
+            let (mut w, _) = worker("lenslink://wifi/audio", Arc::new(move |_| {
+                Ok(Box::new(Gap(0, says_so, false, fed.clone())) as Box<dyn AudioFeed>)
+            }), sink_opener(&Sink::default()));
+            let clock = Box::new(move || read.load(Ordering::SeqCst) as f64 / 1000.0);
+            *w.shared.buffer.lock().unwrap() = JitterBuffer::new(WIFI_TARGET_MS, MAX_MS, clock, true);
+            w.start();
+            // Well past the gap on the feed's clock, which starts at 1 s
+            assert!(until(|| now_ms.load(Ordering::SeqCst) > 1700, 10.0));
+            let target = w.shared.buffer.lock().unwrap().target_ms();
+            w.stop();
+            target
+        };
+        assert_eq!((target(true), target(false)), (40, 120));
     }
 
     #[test]
@@ -581,7 +628,7 @@ pub(crate) mod tests {
         w.start();
         assert!(until(|| contains(&sink.data.lock().unwrap(), 100, 8), 3.0), "initial route playing");
         // The route moved on to usb, whose connection never comes up, while an older hand-over was already on its way
-        w.hand_over("https://usb/v1/audio", Arc::new(|| Err("refused".into())));
+        w.hand_over("https://usb/v1/audio", Arc::new(|_| Err("refused".into())));
         let first = AudioPacket { data: bytes(&chunk(300)), time_ns: 0 };
         w.shared.wake(Wake::Ready(Box::new(Endless(300, stale_closed.clone())), first, "https://old/v1/audio".into()));
         assert!(until(|| stale_closed.load(Ordering::SeqCst), 3.0), "stale hand-over dropped");
@@ -597,7 +644,7 @@ pub(crate) mod tests {
         let (mut w, statuses) = worker("https://wifi/v1/audio", endless(100, &closed), sink_opener(&sink));
         w.start();
         assert!(until(|| contains(&sink.data.lock().unwrap(), 100, 8), 3.0));
-        w.hand_over("https://usb/v1/audio", Arc::new(|| Err("refused".into())));
+        w.hand_over("https://usb/v1/audio", Arc::new(|_| Err("refused".into())));
         std::thread::sleep(Duration::from_millis(200));
         let before = sink.data.lock().unwrap().len();
         assert!(until(|| sink.data.lock().unwrap().len() > before + 2000, 3.0)); // still playing
@@ -636,7 +683,7 @@ pub(crate) mod tests {
 
     fn silent(feed: &Silent) -> Opener {
         let feed = feed.clone();
-        Arc::new(move || Ok(Box::new(feed.clone()) as Box<dyn AudioFeed>))
+        Arc::new(move |_| Ok(Box::new(feed.clone()) as Box<dyn AudioFeed>))
     }
 
     #[test]
@@ -674,7 +721,7 @@ pub(crate) mod tests {
         let stalled = Arc::new(AtomicBool::new(false));
         let st = stalled.clone();
         let sink = Sink::default();
-        let (mut w, _) = worker("https://phone/old", Arc::new(move || Ok(Box::new(Stalls(true, st.clone())) as Box<dyn AudioFeed>)),
+        let (mut w, _) = worker("https://phone/old", Arc::new(move |_| Ok(Box::new(Stalls(true, st.clone())) as Box<dyn AudioFeed>)),
                                sink_opener(&sink));
         w.start();
         assert!(until(|| stalled.load(Ordering::SeqCst), 10.0), "old route stalled");
@@ -691,7 +738,7 @@ pub(crate) mod tests {
         let (opening, feed) = (Arc::new(AtomicBool::new(false)), Silent::default());
         let (o2, f2) = (opening.clone(), feed.clone());
         let sink = Sink::default();
-        let (mut w, _) = worker("https://phone/v1/audio", Arc::new(move || {
+        let (mut w, _) = worker("https://phone/v1/audio", Arc::new(move |_| {
             o2.store(true, Ordering::SeqCst);
             std::thread::sleep(Duration::from_secs(2));
             Ok(Box::new(f2.clone()) as Box<dyn AudioFeed>)
@@ -713,7 +760,7 @@ pub(crate) mod tests {
         // Stopped before the write thread got going, mid-way, or after: opened means closed once stop returns
         for lag_ms in [0u64, 1, 5, 20] {
             let sink = Sink::default();
-            let (mut w, _) = worker("https://phone/v1/audio", Arc::new(|| Ok(Box::new(Silent::default()) as Box<dyn AudioFeed>)),
+            let (mut w, _) = worker("https://phone/v1/audio", Arc::new(|_| Ok(Box::new(Silent::default()) as Box<dyn AudioFeed>)),
                                    sink_opener(&sink));
             w.start();
             std::thread::sleep(Duration::from_millis(lag_ms));

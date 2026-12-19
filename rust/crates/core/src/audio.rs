@@ -40,6 +40,18 @@ pub trait AudioFeed: Send {
     fn stopper(&self) -> Option<Box<dyn crate::media::FeedStopper>> {
         None
     }
+    /// Whether what the last read() gave starts a new run of audio (its source reconnected), so its timing says nothing about
+    /// what came before.
+    fn restarted(&mut self) -> bool {
+        false
+    }
+}
+
+/// Whose microphone a source brings, which is what the Microphone card calls it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MicOf {
+    Phone,
+    Browser,
 }
 
 /// The microphones of stream sources that aren't phones (a browser's), by source id.
@@ -47,8 +59,16 @@ pub trait SourceAudio: Send + Sync {
     /// None: not one of its sources. Otherwise the source's mic, 48 kHz mono s16le like the phone's /v1/audio, or the
     /// reason there's none to show on the Microphone card.
     fn open(&self, source_id: &str) -> Option<Result<Box<dyn AudioFeed>, String>>;
+    /// open(), which `stop` ends while it's still waiting for the mic; a source that opens at once just opens.
+    fn open_stoppable(&self, source_id: &str, _stop: &crate::media::OpenStop) -> Option<Result<Box<dyn AudioFeed>, String>> {
+        self.open(source_id)
+    }
     /// Whether this source is one of its own.
     fn has(&self, source_id: &str) -> bool;
+    /// Whose mic the card is about while this source is picked; None: not one of its sources.
+    fn mic_of(&self, source_id: &str) -> Option<MicOf> {
+        self.has(source_id).then_some(MicOf::Phone)
+    }
     /// What the audio worker goes by (its key and jitter target), the way a phone's goes by its URL.
     fn key(&self, source_id: &str) -> String;
 }

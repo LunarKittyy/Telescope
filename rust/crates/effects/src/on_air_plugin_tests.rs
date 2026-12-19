@@ -2,50 +2,8 @@ use super::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
-use telescope_core::output::{Held, Slot};
 use telescope_core::testing::{scratch_dir, FakeHost, FakeWeb};
 use telescope_core::web::Request;
-
-/// An output set that only has a camera watch to hand out: the callback it was given, and whether it runs.
-#[derive(Default)]
-struct WatchState {
-    on_change: Option<Box<dyn Fn(bool) + Send + Sync>>,
-    started: bool,
-    stopped: bool,
-}
-
-struct FakeWatch(Arc<Mutex<WatchState>>);
-
-impl Held for FakeWatch {
-    fn start(&self) {
-        self.0.lock().unwrap().started = true;
-    }
-    fn stop(&self) {
-        self.0.lock().unwrap().stopped = true;
-    }
-    fn running(&self) -> bool {
-        self.0.lock().unwrap().started
-    }
-}
-
-struct FakeOutputs(Arc<Mutex<WatchState>>, Arc<Mutex<u32>>);
-
-impl Outputs for FakeOutputs {
-    fn slots(&self) -> Vec<Slot> {
-        Vec::new()
-    }
-    fn formats(&self) -> Vec<telescope_core::frame::PixelFormat> {
-        Vec::new()
-    }
-    fn open(&self, _slot: u32, _width: u32, _height: u32, _fps: u32) -> Result<Box<dyn telescope_core::output::VideoOutput>, String> {
-        Err("no camera here".into())
-    }
-    fn watch(&self, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn Held>> {
-        *self.1.lock().unwrap() += 1;
-        self.0.lock().unwrap().on_change = Some(on_change);
-        Some(Box::new(FakeWatch(self.0.clone())))
-    }
-}
 
 struct Rig {
     plugin: OnAirPlugin,
@@ -56,27 +14,20 @@ struct Rig {
     /// Sends wait while this is on: a hub that takes its time.
     hold: Arc<AtomicBool>,
     refuse: Arc<AtomicBool>,
-    watch: Arc<Mutex<WatchState>>,
-    watches: Arc<Mutex<u32>>,
 }
 
 impl Rig {
     fn new(cfg: Value) -> Rig {
-        Rig::with(cfg, true)
-    }
-
-    fn with(cfg: Value, wait_screen: bool) -> Rig {
         let web = Arc::new(FakeWeb::default());
         *web.addresses.lock().unwrap() = vec!["192.168.1.20".into()];
         let (now, sent) = (Arc::new(Mutex::new(100.0)), Arc::new(Mutex::new(Vec::new())));
-        let (watch, watches) = (Arc::new(Mutex::new(WatchState::default())), Arc::new(Mutex::new(0)));
         let (clock, record) = (now.clone(), sent.clone());
         let held = Arc::new(AtomicBool::new(false));
         let holding = held.clone();
         let refuse = Arc::new(AtomicBool::new(false));
         let refusing = refuse.clone();
         let mut plugin = OnAirPlugin::for_test(
-            web.clone(), Some(Arc::new(FakeOutputs(watch.clone(), watches.clone()))), scratch_dir("on-air"),
+            web.clone(), scratch_dir("on-air"),
             move || *clock.lock().unwrap(),
             move |request| {
                 record.lock().unwrap().push(request.clone());
@@ -87,14 +38,11 @@ impl Rig {
             },
         );
         let mut host = FakeHost::new();
-        if wait_screen {
-            host.plugin_configs.insert("wait_screen".into(), json!({}));
-        }
         plugin.setup(&mut host);
         plugin.set_config(&cfg).unwrap();
         plugin.on_plugins_ready(&mut host);
         plugin.sender.as_ref().unwrap().wait_idle(Duration::from_secs(2));
-        Rig { plugin, host, web, now, sent, hold: held, refuse, watch, watches }
+        Rig { plugin, host, web, now, sent, hold: held, refuse }
     }
 
     fn event(&mut self, event: Event) {
@@ -242,24 +190,6 @@ fn camera_and_mic_triggers_and_watch_ownership() {
         rig.later(on_air::OFF_AFTER_S + 1.0);
         assert!(!rig.plugin.on());
     });
-    crate::shared::tests::run_case("without_wait_screen_it_watches_the_camera_itself", || {
-        let mut rig = Rig::with(json!({}), false);
-        assert!(rig.watch.lock().unwrap().started);
-        // From the watch's thread, through the host's post
-        (rig.watch.lock().unwrap().on_change.as_ref().unwrap())(true);
-        let posted = rig.host.take_posted();
-        assert_eq!(posted.len(), 1);
-        let (token, data) = posted.into_iter().next().unwrap();
-        rig.event(Event::Posted { owner: NAME.into(), token, data });
-        rig.later(2.0);
-        assert!(rig.plugin.on());
-        rig.plugin.shutdown(&mut rig.host);
-        assert!(rig.watch.lock().unwrap().stopped);
-    });
-    crate::shared::tests::run_case("with_wait_screen_there_is_no_second_watch", || {
-        let rig = Rig::new(json!({}));
-        assert_eq!(*rig.watches.lock().unwrap(), 0);
-    });
     crate::shared::tests::run_case("the_trigger_is_picked_from_the_list", || {
         let mut rig = Rig::new(json!({}));
         rig.host.streaming = true;
@@ -353,7 +283,7 @@ fn sign_server_link_cert_and_network_changes() {
     crate::shared::tests::run_case("a_sign_that_wont_start_says_why", || {
         let web = FakeWeb::default();
         *web.certificate_error.lock().unwrap() = Some("no disk".into());
-        let mut plugin = OnAirPlugin::for_test(Arc::new(web), None, scratch_dir("on-air"), || 0.0, |_| String::new());
+        let mut plugin = OnAirPlugin::for_test(Arc::new(web), scratch_dir("on-air"), || 0.0, |_| String::new());
         let mut host = FakeHost::new();
         plugin.setup(&mut host);
         plugin.set_config(&json!({})).unwrap();
@@ -673,4 +603,3 @@ fn address_clearing_editing_and_half_typed_guards() {
         assert_eq!(rig.sent_count(), before + 1);
     });
 }
-

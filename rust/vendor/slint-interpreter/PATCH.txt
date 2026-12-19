@@ -1,4 +1,4 @@
-slint-interpreter 1.18.1 from crates.io with eight changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
+slint-interpreter 1.18.1 from crates.io with nine changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
 the item's geometry expression and no longer builds a Struct from it.
 
 Why: Slint asks every item for its geometry on every walk of the item tree (rendering, hit testing, dirty tracking). The interpreter answered by cloning the
@@ -117,3 +117,9 @@ What it does now: Unit::shared_slot takes the expression out of its MutExpressio
 
 Measured (release without LTO, idle main window with every built-in plugin at 35 s, headless nested KWin, dev profile, no phone; other builds were running): heap in use from malloc_stats 130.5 -> 120.1 MB (medians of 5 runs each, every patched run below every base run), RSS 295 -> 287 MB (medians of 8 runs each, spread about 10 MB). Peak and first paint within noise.
 Pixels: the appearance_render pictures (main window with every card and each Settings tab, every appearance option, the longest languages) are byte for byte the same.
+
+Ninth change, in component.rs (search for shrink_lists): build_from_document shrinks each sub-component's lists to their length.
+
+Why: the compiler fills them by pushing, and the unit is kept for as long as the window lives, spare room included.
+
+Measured (nightly profile, idle main window with every built-in plugin, headless KWin, malloc_stats, two runs each, Linux): heap in use 107.4 and 107.9 -> 94.5 and 95.0 MB. The shrink takes under 1 ms. crates/shell/src/compile.rs has the test.

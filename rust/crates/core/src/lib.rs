@@ -1,6 +1,8 @@
 //! What every crate agrees on. Crates only meet through what's here; see rust/ARCHITECTURE.md for why it's shaped this way.
 
+pub mod accessory;
 pub mod actions;
+pub mod adb;
 pub mod audio;
 pub mod bar;
 pub mod bus;
@@ -10,6 +12,7 @@ pub mod balance;
 pub mod colour;
 pub mod colour_cpu;
 pub mod config;
+pub mod control_groups;
 pub mod dev_profile;
 pub mod diagnostics;
 pub mod effort;
@@ -18,6 +21,7 @@ pub mod frame;
 pub mod gpu_marker;
 pub mod gpu_pick;
 pub mod fuzzy;
+pub mod h264;
 pub mod hold;
 pub mod host;
 pub mod i18n;
@@ -40,12 +44,15 @@ pub mod photo;
 pub mod plugin;
 pub mod plugin_admin;
 pub mod pose;
+pub mod powershell;
 pub mod preview;
 pub mod priority;
 pub mod qr;
 pub mod redact;
 pub mod services;
 pub mod settings;
+#[cfg(windows)]
+pub mod shell_start;
 pub mod shot;
 pub mod shader;
 pub mod snapshot;

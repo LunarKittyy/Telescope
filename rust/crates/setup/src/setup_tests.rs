@@ -53,6 +53,7 @@ impl Outputs for FakeOutputs {
 #[derive(Default)]
 struct FakeLink {
     adb: Mutex<bool>,
+    cable: Mutex<Option<CableAccess>>,
     apk: Mutex<Option<String>>,
     serials: Mutex<Vec<String>>,
     installs: Mutex<Vec<(String, String)>>,
@@ -72,6 +73,9 @@ impl Link for FakeLink {
     }
     fn adb_available(&self) -> bool {
         *self.adb.lock().unwrap()
+    }
+    fn cable_access(&self) -> Option<CableAccess> {
+        *self.cable.lock().unwrap()
     }
     fn usb_devices(&self) -> Vec<UsbDevice> {
         self.serials.lock().unwrap().iter().map(|s| UsbDevice { serial: s.clone(), state: "device".into(), model: String::new() }).collect()
@@ -705,7 +709,12 @@ fn hardware_decoding_defaults_overrides_and_decoder_choice() {
     }
     r.ui("video", "hw-toggled", vec![json!(true)]);
     assert_eq!(r.plugin.get_config()["hw_decode"], json!(true));
-    assert_eq!(r.plugin.diagnostics(), vec![("Decoding".to_string(), "not streaming (graphics card selected)".to_string())]);
+    assert_eq!(r.plugin.diagnostics(), vec![
+        ("Decoding".to_string(), "not streaming (graphics card selected)".to_string()),
+        ("Stream colours".to_string(), "not seen yet".to_string()),
+    ]);
+    r.media.status.lock().unwrap().stream_colours = Some("BT.709, limited range (converted)".into());
+    assert_eq!(r.plugin.diagnostics()[1].1, "BT.709, limited range (converted)");
     r.media.status.lock().unwrap().backends = vec!["processor".into()];
     r.media.status.lock().unwrap().hardware_failed = true;
     assert_eq!(r.plugin.diagnostics()[0].1, "processor (graphics card failed; processor until restart)");
@@ -978,4 +987,144 @@ fn a_preset_applied_while_idle_reaches_the_host_and_the_open_sections() {
     r.plugin.apply_preset(&mut r.host, &json!({"limiter": false, "plugin_hues": false})).unwrap();
     assert!(r.events().iter().any(|e| matches!(e, Event::LimiterChanged { on: false })));
     assert!(r.host.calls.iter().any(|c| c.starts_with("set_ui_props microphone ")));
+}
+
+// ── The cameras and the USB link are two pieces: all four mixes read right and act on their own ──
+
+fn pieces(cameras: bool, rule: bool) -> SetupStatus {
+    SetupStatus { ready: cameras, loaded: cameras, persisted: cameras, usb_rule: rule, ..SetupStatus::default() }
+}
+
+#[test]
+fn the_usb_row_says_what_the_link_may_do_and_the_button_goes_by_telescopes_own_rule() {
+    use CableAccess::{Allowed, NoRule, SeatOnly};
+    for (rule, access, text, kind, tip) in [
+        (true, Some(Allowed), "Ready", "status_ok", "can use the USB cable"),
+        (false, Some(Allowed), "Already allowed", "status_ok", "nothing to set up"),
+        (true, Some(SeatOnly), "Using adb", "status_warn", "Sign in at this computer"),
+        (false, Some(SeatOnly), "Using adb", "status_warn", "Sign in at this computer"),
+        (true, Some(NoRule), "Not working", "status_warn", "set it up again"),
+        (false, Some(NoRule), "Not set up", "status_dim", "uses adb"),
+        // A link that can't say: only what the rule file tells
+        (true, None, "Set up", "status_dim", "is on this computer"),
+        (false, None, "Not set up", "status_dim", "isn't on this computer"),
+    ] {
+        let mut r = Rig::linux();
+        *r.outputs.status.lock().unwrap() = pieces(false, rule);
+        *r.link.cable.lock().unwrap() = access;
+        r.ui("virtual-camera", "check-clicked", vec![]);
+        let what = format!("rule {rule}, access {access:?}");
+        assert_eq!(r.plugin.panel.usb, Line::new(text, kind), "{what}");
+        let props = r.plugin.camera_props();
+        assert!(props["usb-detail"].as_str().unwrap().contains(tip), "{what}: {}", props["usb-detail"]);
+        assert_eq!(props["usb-button"], json!(if rule { "Remove" } else { "Set up" }), "{what}");
+        assert!(r.plugin.panel.usb_enabled, "{what}");
+        // Another rule that already opens the cable makes "without it adb is used" untrue
+        assert_eq!(props["usb-tip"].as_str().unwrap().contains("Without it"), rule || access != Some(Allowed), "{what}: {}", props["usb-tip"]);
+    }
+}
+
+#[test]
+fn remove_all_shows_only_with_cameras_and_rule_and_load_promises_the_rule_only_when_missing() {
+    for (cameras, rule) in [(true, true), (true, false), (false, true), (false, false)] {
+        let mut r = Rig::linux();
+        *r.outputs.status.lock().unwrap() = pieces(cameras, rule);
+        r.ui("virtual-camera", "check-clicked", vec![]);
+        let what = format!("cameras {cameras}, rule {rule}");
+        let props = r.plugin.camera_props();
+        assert_eq!(props["all-shown"], json!(cameras && rule), "{what}");
+        assert_eq!(props["load-tip"].as_str().unwrap().contains("USB link"), !rule, "{what}: {}", props["load-tip"]);
+    }
+}
+
+#[test]
+fn the_usb_button_sets_up_what_is_missing_and_removes_only_what_is_there() {
+    for (rule, expected) in [(false, SetupAction::UsbRule { on: true }), (true, SetupAction::UsbRule { on: false })] {
+        for cameras in [false, true] {
+            let mut r = Rig::linux();
+            *r.outputs.status.lock().unwrap() = pieces(cameras, rule);
+            r.ui("virtual-camera", "check-clicked", vec![]);
+            r.ui("virtual-camera", "usb-clicked", vec![]);
+            assert_eq!(*r.outputs.actions.lock().unwrap(), vec![expected.clone()], "cameras {cameras}, rule {rule}");
+        }
+    }
+}
+
+#[test]
+fn remove_all_is_one_action_and_only_offered_when_both_are_there() {
+    let mut r = Rig::linux();
+    *r.outputs.status.lock().unwrap() = pieces(true, true);
+    r.ui("virtual-camera", "check-clicked", vec![]);
+    assert_eq!(r.plugin.camera_props()["all-shown"], json!(true));
+    // Once it has run, the next look finds neither
+    *r.outputs.status.lock().unwrap() = pieces(false, false);
+    r.ui("virtual-camera", "all-clicked", vec![]);
+    assert_eq!(*r.outputs.actions.lock().unwrap(), vec![SetupAction::RemoveAll]);
+    assert_eq!(r.plugin.camera_props()["all-shown"], json!(false));
+    assert_eq!(r.plugin.panel.usb.kind, "status_dim");
+    assert_eq!(r.plugin.panel.v4l.kind, "status_err", "the camera line follows the fresh look");
+}
+
+#[test]
+fn a_usb_rule_that_fails_or_is_cancelled_says_so_and_can_be_tried_again() {
+    for (message, kind) in [("denied", "status_err"), (CANCELLED, "status_dim")] {
+        let mut r = Rig::linux();
+        *r.outputs.status.lock().unwrap() = pieces(false, false);
+        r.ui("virtual-camera", "check-clicked", vec![]);
+        *r.outputs.answer.lock().unwrap() = Some(SetupResult { ok: false, message: message.into(), command: None });
+        r.ui("virtual-camera", "usb-clicked", vec![]);
+        assert_eq!(r.plugin.panel.usb, Line::new(format!("Failed - {message}"), kind));
+        assert!(r.plugin.panel.usb_enabled);
+        assert_eq!(r.plugin.panel.usb_button, "Set up");
+    }
+}
+
+#[test]
+fn a_usb_rule_with_no_prompt_to_ask_shows_the_command_to_paste() {
+    let mut r = Rig::linux();
+    *r.outputs.answer.lock().unwrap() = Some(SetupResult { ok: false, message: "no prompt".into(), command: Some("sudo tee x".into()) });
+    r.ui("virtual-camera", "usb-clicked", vec![]);
+    assert_eq!(r.plugin.camera_props()["usb-command"], json!("sudo tee x"));
+}
+
+#[test]
+fn loading_the_cameras_refreshes_the_usb_row_since_it_sets_up_the_rule_too() {
+    let mut r = Rig::linux();
+    *r.outputs.status.lock().unwrap() = pieces(false, false);
+    r.ui("virtual-camera", "check-clicked", vec![]);
+    assert_eq!(r.plugin.panel.usb_button, "Set up");
+    *r.outputs.status.lock().unwrap() = pieces(true, true);
+    r.ui("virtual-camera", "load-clicked", vec![]);
+    assert_eq!(r.plugin.panel.usb_button, "Remove");
+    assert!(r.plugin.panel.all_shown);
+}
+
+#[test]
+fn a_remove_all_that_got_halfway_shows_what_is_left_and_why() {
+    let mut r = Rig::linux();
+    *r.outputs.status.lock().unwrap() = pieces(true, true);
+    r.ui("virtual-camera", "check-clicked", vec![]);
+    // The rule went, the cameras were busy
+    *r.outputs.status.lock().unwrap() = pieces(true, false);
+    *r.outputs.answer.lock().unwrap() = Some(SetupResult { ok: false, message: "busy".into(), command: None });
+    r.ui("virtual-camera", "all-clicked", vec![]);
+    assert!(!r.plugin.panel.usb_rule, "the USB row follows a fresh look");
+    assert_eq!(r.plugin.panel.v4l.kind, "status_ok", "and so does the camera line");
+    let props = r.plugin.camera_props();
+    assert_eq!((&props["all-shown"], &props["all-text"]), (&json!(true), &json!("Failed - busy")));
+}
+
+#[test]
+fn removing_the_rule_says_a_plugged_in_phone_keeps_access() {
+    let mut r = Rig::linux();
+    *r.outputs.status.lock().unwrap() = pieces(false, true);
+    r.ui("virtual-camera", "check-clicked", vec![]);
+    *r.outputs.status.lock().unwrap() = pieces(false, false);
+    r.ui("virtual-camera", "usb-clicked", vec![]);
+    assert_eq!(r.plugin.panel.usb.text, "Removed");
+    assert!(r.plugin.panel.usb_detail.contains("until you unplug it"), "{}", r.plugin.panel.usb_detail);
+    // Set up again and the note is gone
+    *r.outputs.status.lock().unwrap() = pieces(false, true);
+    r.ui("virtual-camera", "usb-clicked", vec![]);
+    assert_eq!(r.plugin.panel.usb.text, "Set up");
 }

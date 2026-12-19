@@ -155,8 +155,11 @@ impl Stop {
         let (stop, grace) = (self.clone(), self.grace);
         std::thread::spawn(move || {
             std::thread::sleep(grace);
-            if *stop.pid.lock().unwrap() == Some(pid) {
-                stop.signal(libc::SIGKILL);
+            // Checked and signalled under one lock, so a gphoto2 started since isn't the one killed
+            let running = stop.pid.lock().unwrap();
+            if *running == Some(pid) {
+                // SAFETY: as in signal: the pid is still this child's while the lock is held
+                unsafe { libc::kill(pid as libc::pid_t, libc::SIGKILL) };
             }
         });
     }

@@ -100,7 +100,7 @@ pub trait PairingOffer: Send + Sync {
     fn poll_old_phone(&self) -> Option<String> {
         None
     }
-    /// Sends the offer to one phone on a cable (the one picked in Add device), again each time it's called, since the
+    /// Sends the offer to one phone on a cable (the one picked in Add a source), again each time it's called, since the
     /// broadcast only lands while the app is on screen. Blocking.
     fn offer_to(&self, _serial: &str, _package: &str) -> bool {
         false
@@ -110,6 +110,75 @@ pub trait PairingOffer: Send + Sync {
     fn revoke(&self) {}
 }
 
+/// A phone with Telescope that announces itself on this network (mDNS), as the person would add it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoundPhone {
+    pub id: String,
+    pub name: String,
+    pub address: String,
+}
+
+/// Why a phone on the network didn't take a pair request.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "why", content = "detail", rename_all = "snake_case")]
+pub enum PairRefused {
+    /// The phone isn't taking requests now: its app isn't in front, another request is up or prompts are paused. It says no
+    /// more than that to a computer it doesn't know.
+    Unavailable,
+    /// This computer's requests wait this many seconds, after one ended without pairing.
+    Wait(u32),
+    /// The phone has Local only on.
+    LocalOnly,
+    /// Its app is older than pairing over the network.
+    Outdated,
+    /// Nothing answered, or something that isn't that phone did.
+    Unreachable,
+}
+
+/// How a pair request stands on the phone.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum PairAnswer {
+    /// Nobody has answered yet.
+    Pending,
+    /// Accepted on the phone after Codes match here: the phone to save.
+    Accepted { phone: PairedPhone },
+    Declined,
+    /// Nobody answered in time.
+    Expired,
+    /// The app left the screen, or this computer cancelled.
+    Cancelled,
+    Failed,
+}
+
+/// A pair request a phone has taken, with the code both screens show.
+pub trait NetworkPairing: Send + Sync {
+    /// Six digits.
+    fn code(&self) -> String;
+    /// Codes match, clicked here: sends the phone the token its request committed to. The phone pairs once its own Accept
+    /// is in too. Blocking.
+    fn confirm(&self) -> bool;
+    /// Waits a while (up to about 15 s) for the person's answer on the phone. Blocking.
+    fn wait(&self) -> PairAnswer;
+    /// Takes the request back on the phone. Blocking.
+    fn cancel(&self);
+}
+
+/// Who answers on a plugged-in phone's session port, for pairing it over the cable.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UsbHello {
+    pub phone_id: String,
+    pub name: String,
+    /// The app's main screen is in front, where a pairing offer sent over adb lands.
+    pub pairable: bool,
+    /// The certificate it answered with: pairing over the cable only saves this one.
+    #[serde(default)]
+    pub cert_sha256: String,
+    /// Its app is from before pairing over the cable: it can't tell whether it's in front.
+    #[serde(default)]
+    pub outdated: bool,
+}
+
 /// A presence hint still requires the existing pinned HTTPS readiness check.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PresenceUpdate {
@@ -117,6 +186,16 @@ pub enum PresenceUpdate {
     Reachable { phone_id: String, address: String, addresses: Vec<String> },
     Degraded(String),
     Restored,
+}
+
+/// Linux: whether the udev rules let this user open a phone for the direct cable link.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CableAccess {
+    Allowed,
+    /// Only whoever is signed in at the computer itself may, and that doesn't seem to be this user.
+    SeatOnly,
+    NoRule,
 }
 
 pub trait Link: Send + Sync {
@@ -137,8 +216,26 @@ pub trait Link: Send + Sync {
     fn new_identity(&self) -> (String, String);
     /// The way to this phone right now: USB first when it answers over a cable, else the network.
     fn resolve(&self, phone: &PairedPhone, prefs: RoutePrefs) -> Result<Box<dyn PhoneSession>, Unreachable>;
+    /// Phones with Telescope announcing themselves on this network right now.
+    fn found_phones(&self) -> Vec<FoundPhone> {
+        Vec::new()
+    }
+    /// Asks a phone found on the network to pair with this computer: once it takes the request, both screens show a code
+    /// and the person accepts on the phone. Blocking.
+    fn ask_to_pair(&self, _phone: &FoundPhone, _computer_id: &str, _computer_name: &str) -> Result<std::sync::Arc<dyn NetworkPairing>, PairRefused> {
+        Err(PairRefused::Unreachable)
+    }
+    /// Who answers on this plugged-in phone's session port; None when nothing does (the app is closed). Blocking.
+    fn usb_hello(&self, _serial: &str) -> Option<UsbHello> {
+        None
+    }
     /// Opens a pairing offer as this computer.
     fn pair(&self, computer_id: &str, computer_name: &str) -> Result<std::sync::Arc<dyn PairingOffer>, String>;
+    /// An offer for one plugged-in phone only: reached through adb reverse alone, taken only by the phone hello said
+    /// (its id and certificate) and only from the tunnel.
+    fn pair_over_usb(&self, _computer_id: &str, _computer_name: &str, _hello: &UsbHello) -> Result<std::sync::Arc<dyn PairingOffer>, String> {
+        Err("Pairing over USB isn't available".into())
+    }
 
     /// How this phone can be reached right now, and why not USB (RouteResolver.resolve). Blocking.
     fn check(&self, _phone: &PairedPhone, _preference: RoutePreference) -> Resolution {
@@ -162,6 +259,10 @@ pub trait Link: Send + Sync {
     fn unpair(&self, _phone: &PairedPhone) {}
     fn adb_available(&self) -> bool {
         false
+    }
+    /// The check the direct cable link makes before it switches a phone; None where it can't say. Touches no device. Blocking.
+    fn cable_access(&self) -> Option<CableAccess> {
+        None
     }
     /// Everything adb sees on a cable, with model names. Blocking.
     fn usb_devices(&self) -> Vec<UsbDevice> {
@@ -220,6 +321,8 @@ pub trait Link: Send + Sync {
     }
     /// Stores a ready recovery result after the stream flow accepts its session and generation.
     fn accept_recovery(&self, _source_id: Option<&str>, _res: &Resolution) {}
+    /// The phone's camera didn't turn back on: the Connection card says why until it is turned on again.
+    fn camera_failed(&self, _phone_id: &str, _why: &str) {}
     /// Stores a checked version only while the phone still has the same pairing.
     fn accept_phone_version(&self, _phone: &PairedPhone, _version: &str) {}
     /// Moves the running stream onto a route recovery_check found; the new video URL, or None. Blocking.
@@ -376,12 +479,20 @@ pub trait PhoneControl: Send + Sync {
     fn send(&self, body: &Value);
     /// The phone's /v1/state, or None when it didn't answer with one; sends again any setting it doesn't show.
     fn get_state(&self) -> Option<Value>;
+    /// The number of the last `camera` control queued (`switch` on the wire and in the frames' lens marks).
+    fn switch_number(&self) -> Option<u32> { None }
     /// The same stream on a new route: its stream base ("https://host:port/v1").
     fn retarget(&self, stream_base: &str);
     /// Sends the phone every setting again, for a stream that came back.
     fn resend_settings(&self);
     fn close(&self);
     fn closed(&self) -> bool;
+    /// The window took in a /v1/state: from then on a control carries the revisions it shows. A group the phone changed since the last one
+    /// loses what waited to go out for it, and what is sent again for it becomes what the phone shows. A lens and zoom read
+    /// before the computer's last lens or zoom command are taken out of the state first (control_groups::CommandOrder).
+    fn note_state(&self, _state: &mut Value) {}
+    /// Watches the phone's changes once per client, reporting full states and control refusals (see control_groups::REFUSED).
+    fn watch_changes(&self, _on_change: Box<dyn Fn(Value) + Send + Sync>) {}
 }
 
 /// The shown stream's phone sensors (telescope.sensors.SensorHub): who wants which kinds, and the stream it follows.

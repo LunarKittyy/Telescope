@@ -93,11 +93,13 @@ pub struct Hello {
     pub protocol: i64,
     pub app_version: String,
     pub build: i64,
+    /// The phone app can carry the session over a USB accessory link (Linux uses it); absent on older apps.
+    pub accessory: bool,
 }
 
 impl Hello {
     pub fn status(status: HelloStatus) -> Hello {
-        Hello { status, phone_id: String::new(), phone_name: String::new(), protocol: 0, app_version: String::new(), build: 0 }
+        Hello { status, phone_id: String::new(), phone_name: String::new(), protocol: 0, app_version: String::new(), build: 0, accessory: false }
     }
 
     pub fn ok(&self) -> bool {
@@ -171,7 +173,7 @@ impl SessionClient {
         let text = |key: &str| body.get(key).and_then(Value::as_str).unwrap_or("").to_string();
         let int = |key: &str| body.get(key).and_then(Value::as_i64).unwrap_or(0);
         Hello { status: HelloStatus::Ok, phone_id: phone_id.to_string(), phone_name: clean_name(&text("phoneName")),
-                protocol: int("protocol"), app_version: text("appVersion"), build: int("build") }
+                protocol: int("protocol"), app_version: text("appVersion"), build: int("build"), accessory: int("accessory") == 1 }
     }
 
     /// The pin said no: OtherCert only if a Telescope app answers with its own identity, else just another program.
@@ -475,7 +477,7 @@ mod tests {
     fn hello_reads_identity_and_version() {
         let (server, client) = phone(200, br#"{"protocol": 2, "phoneId": "p1", "phoneName": "Pixel", "appVersion": "0.5.0", "build": 60}"#);
         assert_eq!(client.hello(REQUEST_TIMEOUT), Hello { status: HelloStatus::Ok, phone_id: "p1".into(), phone_name: "Pixel".into(),
-                                                          protocol: 2, app_version: "0.5.0".into(), build: 60 });
+                                                          protocol: 2, app_version: "0.5.0".into(), build: 60, accessory: false });
         assert_eq!(sent(&server)[0].auth, None);
     }
 

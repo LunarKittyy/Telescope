@@ -58,6 +58,8 @@ pub struct WindowOptions {
     pub minimized: bool,
     /// Runs once the window is up, for the app to start counting towards confirming an update.
     pub on_shown: Option<ShownHook>,
+    /// Runs when a quit is queued, before the event loop ends and the shutdown work, which can take seconds.
+    pub on_closing: Option<fn()>,
 }
 
 /// Which element of the document a plugin's piece of UI is.
@@ -563,6 +565,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
     });
     WINDOW.with(|w| *w.borrow_mut() = Some(window.clone()));
     window.streams.flow.borrow_mut().slot_memory = window.state.borrow().slot_memory.clone();
+    window.streams.flow.borrow_mut().mic_only = window.state.borrow().mic_only.clone();
     // Events emitted from other threads get delivered on this one
     window.state.borrow().bus.set_waker(|| {
         let _ = slint::invoke_from_event_loop(|| with_window(|w| w.process()));
@@ -581,6 +584,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
     }));
     window.wire(&files, &cards, &headers);
     window.first_props();
+    window.state.borrow_mut().watch_main_camera();
     window.process();
     Ok(window)
 }
@@ -676,6 +680,7 @@ impl Window {
         let _ = ui.set_global_callback("Reveal", "show", move |args| {
             if let (Some(w), [SValue::Number(x), SValue::Number(y), _, SValue::Number(h)]) = (weak.upgrade(), args) {
                 w.reveal(*x as f32, *y as f32, *h as f32);
+                crate::appearance::tell_revealed(&w.ui, *y, *h);
             }
             SValue::Void
         });
@@ -1683,6 +1688,15 @@ impl Window {
         done
     }
 
+    /// call_ui with the arguments the callback takes (a scene picks a kind in Add a source this way).
+    pub fn call_ui_with(self: &Rc<Self>, plugin: &str, ui: &str, callback: &str, args: &[Value]) -> bool {
+        let Some(r) = self.pieces.iter().find(|r| r.plugin == plugin && r.ui == ui) else { return false };
+        let args: Vec<SValue> = args.iter().map(crate::slint_source::from_json).collect();
+        let done = self.ui.invoke(&format!("{}-{callback}", r.id), &args).is_ok();
+        self.process();
+        done
+    }
+
     /// Whether a plugin's card is shown in the window now (it has one and it isn't hidden).
     pub fn card_shown(&self, plugin: &str) -> bool {
         let Some(r) = self.pieces.iter().find(|r| r.plugin == plugin && r.ui == "card") else { return false };
@@ -2172,6 +2186,7 @@ impl Window {
             self.state.borrow_mut().save_now();
         }
         self.state.borrow_mut().shut_down_plugins();
+        self.state.borrow_mut().release_main_camera();
         let vision = self.state.borrow().vision.clone();
         if let Some(vision) = vision {
             vision.shutdown();
@@ -2364,8 +2379,11 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
         });
     }
     if let Some(secs) = opts.quit_after {
-        slint::Timer::single_shot(Duration::from_secs(secs), || {
-            let _ = slint::quit_event_loop();
+        let weak = Rc::downgrade(&window);
+        slint::Timer::single_shot(Duration::from_secs(secs), move || {
+            if let Some(w) = weak.upgrade() {
+                w.end_event_loop();
+            }
         });
     }
     if let Some(out) = opts.snapshot.clone() {
@@ -2374,8 +2392,8 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
         slint::Timer::single_shot(Duration::from_millis(if opts.autostart { 8000 } else { 1500 }), move || {
             if let Some(w) = weak.upgrade() {
                 crate::snapshot::save(w.ui.window(), &out);
+                w.end_event_loop();
             }
-            let _ = slint::quit_event_loop();
         });
     }
     if opts.minimized {

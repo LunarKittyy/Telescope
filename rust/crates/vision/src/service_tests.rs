@@ -637,7 +637,7 @@ fn people_due_and_grey_probe_skip_colour_decode_until_needed() {
     hold();
     feed_counted();
     assert_eq!((looks.get(), pictures.get()), (2, 1));
-    rewind(PEOPLE_STILL_EVERY_S);
+    rewind(PEOPLE_STILL_EVERY_S + TICK);
     feed_counted();
     assert_eq!((looks.get(), pictures.get()), (3, 2), "still refresh builds colour");
 }

@@ -628,7 +628,7 @@ impl Gpu {
     }
 
     fn convert_draw(&self, enc: &mut wgpu::CommandEncoder, planes: &[wgpu::TextureView; 3], target: &wgpu::Texture, settings: &[u32; 12]) {
-        let buf = self.uniform(bytemuck_u32(settings));
+        let buf = self.uniform(bytemuck::cast_slice(settings));
         let view = target.create_view(&Default::default());
         let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("convert"),
@@ -1412,11 +1412,6 @@ fn device_removed(device: &wgpu::Device) -> Option<String> {
 #[cfg(not(windows))]
 fn device_removed(_device: &wgpu::Device) -> Option<String> {
     None
-}
-
-fn bytemuck_u32(v: &[u32]) -> &[u8] {
-    // SAFETY: u32 has no padding and any byte pattern is a valid u8
-    unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, std::mem::size_of_val(v)) }
 }
 
 fn draw(enc: &mut wgpu::CommandEncoder, pipeline: &wgpu::RenderPipeline, binds: &[&wgpu::BindGroup], view: &wgpu::TextureView) {
@@ -2238,6 +2233,7 @@ mod tests {
         assert!(!BACKENDS[0].contains(wgpu::Backends::GL));
         assert!(BACKENDS[1].contains(wgpu::Backends::GL | wgpu::Backends::PRIMARY));
     }
+
     use serde_json::json;
 
     fn step(wgsl: &str, uniforms: serde_json::Value) -> ShaderStep {
@@ -2503,6 +2499,7 @@ mod tests {
     }
 
     const BLURRED: &str = "fn effect(uv: vec2<f32>) -> vec4<f32> { return vec4<f32>(blurred(uv).rgb, 1.0); }";
+
     const BLURRED_WEIGHTED: &str = "fn effect(uv: vec2<f32>) -> vec4<f32> { return vec4<f32>(blurred_weighted(uv).rgb, 1.0); }";
 
     fn noisy_rgba(w: usize, h: usize) -> Frame {
@@ -2888,6 +2885,22 @@ mod tests {
         assert!(out.data[0] > 60, "{}", out.data[0]);
     }
 
+    // macOS has no Vulkan backend
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn an_encoder_gives_back_the_command_buffers_of_a_frame_with_many_passes() {
+        use wgpu::hal::{api::Vulkan, CommandEncoder as _, Device as _};
+        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
+        // SAFETY: the encoder is made, used and dropped here, and its buffers are never submitted
+        unsafe {
+            let (Some(device), Some(queue)) = (gpu.device.as_hal::<Vulkan>(), gpu.queue.as_hal::<Vulkan>()) else { return eprintln!("not Vulkan; skipped") };
+            let mut encoder = device.create_command_encoder(&wgpu::hal::CommandEncoderDescriptor { label: None, queue: &*queue }).unwrap();
+            let buffers: Vec<_> = (0..200).map(|_| { encoder.begin_encoding(None).unwrap(); encoder.end_encoding().unwrap() }).collect();
+            encoder.reset_all(buffers.into_iter());
+            assert!(encoder.idle_command_buffers() <= 80, "{} kept", encoder.idle_command_buffers());
+        }
+    }
+
     #[test]
     fn a_trial_says_how_long_the_card_took() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
@@ -2972,6 +2985,15 @@ fn effect(uv: vec2<f32>) -> vec4<f32> {
         let out = run(&gpu, &frame, std::slice::from_mut(&mut slot));
         assert_eq!(out.data[2], 9);
         assert_eq!(out.data[15 * 4 + 1], 8);
+    }
+
+    #[test]
+    fn a_broken_shader_is_refused_when_built() {
+        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
+        let mut slot = ShaderSlot::new(step("fn effect(uv: vec2<f32>) -> vec4<f32> { return 1; }", json!({})));
+        assert!(slot.prepare(&gpu).is_err());
+        let mut slot = ShaderSlot::new(step("fn other() {}", json!({})));
+        assert!(slot.prepare(&gpu).unwrap_err().contains("effect"));
     }
 
     #[test]

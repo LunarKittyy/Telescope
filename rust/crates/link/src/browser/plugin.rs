@@ -23,13 +23,13 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use telescope_core::audio::{AudioFeed, SourceAudio};
+use telescope_core::audio::{AudioFeed, MicOf, SourceAudio};
 use telescope_core::event::{Event, RememberedSource};
 use telescope_core::host::{Host, OutputChange, Poster};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::media::{Codec, Media, VideoFeed};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
-use telescope_core::source::{ControlClient, StreamSource};
+use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
 use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec};
 use telescope_core::web::{ServerStats, Step, Web};
 
@@ -140,6 +140,10 @@ impl SourceAudio for BrowserMics {
     }
     fn has(&self, source_id: &str) -> bool {
         source_id.starts_with(BROWSER_PREFIX)
+    }
+    fn mic_of(&self, source_id: &str) -> Option<MicOf> {
+        // Also with Browser camera picked and no browser there yet
+        (source_id == SOURCE_ID || self.has(source_id)).then_some(MicOf::Browser)
     }
     fn key(&self, _source_id: &str) -> String {
         "browser:/audio".into()
@@ -341,6 +345,11 @@ impl ControlClient for BrowserControl {
     }
 }
 
+/// What Browser camera and the browsers that connect to it say they are.
+fn about() -> SourceAbout {
+    SourceAbout { icon: "wifi".into(), description: tr("Any device with a browser"), added: true }
+}
+
 /// Browser camera in the picker: Start streams a browser that's there, or waits for one to connect.
 struct Launcher {
     shared: Arc<Shared>,
@@ -352,6 +361,9 @@ impl StreamSource for Launcher {
     }
     fn name(&self) -> String {
         tr("Browser camera")
+    }
+    fn about(&self) -> SourceAbout {
+        about()
     }
     fn url(&self) -> String {
         "browser:".into()
@@ -384,6 +396,9 @@ impl StreamSource for Launcher {
         self.shared.waiting.store(false, Ordering::SeqCst);
         self.shared.post(POST_CANCEL, json!({}));
     }
+    fn lost_hint(&self) -> String {
+        tr("Open the Telescope page in the browser again.")
+    }
     fn waiting_text(&self) -> String {
         waiting_text()
     }
@@ -410,6 +425,9 @@ impl StreamSource for BrowserSource {
     fn name(&self) -> String {
         self.name.clone()
     }
+    fn about(&self) -> SourceAbout {
+        about()
+    }
     fn url(&self) -> String {
         "browser:".into()
     }
@@ -432,6 +450,9 @@ impl StreamSource for BrowserSource {
     }
     fn remember_changes_only(&self) -> bool {
         true
+    }
+    fn lost_hint(&self) -> String {
+        tr("Open the Telescope page in the browser again.")
     }
     fn waiting_text(&self) -> String {
         waiting_text()
@@ -1217,7 +1238,7 @@ impl Plugin for BrowserCameraPlugin {
             name: NAME.into(),
             title: "Browser camera".into(),
             about: "Streaming from any device's web browser, by scanning a code.".into(),
-            when_off: "Without it Browser camera isn't in the device picker and its card is gone too.".into(),
+            when_off: "Without it Browser camera isn't in the source picker and its card is gone too.".into(),
             category: "streaming".into(),
             icon: "wifi".into(),
             pinned: true,

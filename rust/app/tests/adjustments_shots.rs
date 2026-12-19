@@ -316,3 +316,115 @@ fn the_chip_comes_and_goes_without_moving_what_is_beside_it() {
         }
     }
 }
+
+struct NoTunnels;
+
+impl telescope_link::connection::Tunnels for NoTunnels {
+    fn acquire(&self, _: &str, _: u16) -> Option<u16> {
+        None
+    }
+    fn release(&self, _: &str, _: u16) {}
+}
+
+/// A window with everything that can sit in the top bar, a source with a long name picked and streaming.
+fn full_bar() -> Rig {
+    let r = Rig::seeded("top-bar", json!({"plugins": {"on": ["adjustments", "mcp", "on_air"]}}), |link, heard| {
+        link.pair("pixel", "The phone on the tripod by the window");
+        vec![
+            Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>,
+            Box::new(telescope_link::plugin::ConnectionPlugin::new(link.clone(), telescope_link::shared::Shared::new(std::sync::Arc::new(NoTunnels)))),
+            Box::new(telescope_shell::plugins::presets::PresetsPlugin::new()),
+            Box::new(telescope_system::mcp::McpPlugin::new(telescope_system::mcp::McpHandle::default())),
+            Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(std::sync::Arc::new(telescope_link::web::SystemWeb))),
+            Box::new(AdjustmentsPlugin::new(std::sync::Arc::new(telescope_media::FfmpegMedia))),
+            Box::new(telescope_system::updates_plugin::UpdatesPlugin::new(std::sync::Arc::new(telescope_system::updates_plugin::RealBackend::default()), "dev")),
+        ]
+    });
+    r.w.ui.window().set_size(slint::LogicalSize::new(1380.0, 700.0));
+    r.w.ui.show().unwrap();
+    r.w.process();
+    // The picker's list, as if the long name were an added source
+    let name = slint_interpreter::Value::String("The phone on the tripod by the window".into());
+    for i in 0..9 {
+        let _ = r.w.ui.set_property(&format!("h{i}-names"), Value::Model(slint::ModelRc::new(slint::VecModel::from(vec![name.clone()]))));
+        let _ = r.w.ui.set_property(&format!("h{i}-current"), Value::Number(0.0));
+    }
+    r
+}
+
+/// One step of dragging the window's edge: the size, the change handlers it sets off and the layout after them.
+fn resize(r: &Rig, width: f32) {
+    r.w.ui.window().set_size(slint::LogicalSize::new(width, 700.0));
+    offscreen::pump();
+}
+
+fn width_of(r: &Rig, label: &str) -> f32 {
+    ElementHandle::find_by_accessible_label(&r.w.ui, label).next().unwrap_or_else(|| panic!("no {label}")).size().width
+}
+
+#[test]
+fn start_stays_whole_in_a_narrow_window_in_every_language() {
+    use telescope_core::i18n::{self, tr};
+    let dir = out();
+    let locale = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../locale");
+    i18n::use_folder(&locale);
+    let mut languages = vec!["en".to_string()];
+    languages.extend(std::fs::read_dir(&locale).unwrap().filter_map(|f| f.ok()?.file_name().to_str()?.strip_suffix(".po").map(String::from)));
+    for lang in languages {
+        i18n::load(Some(&lang));
+        let r = full_bar();
+        let set = |name: &str, on: bool| {
+            let _ = r.w.ui.set_property(name, Value::Bool(on));
+        };
+        let text = |name: &str, text: String| r.w.ui.set_property(name, Value::String(text.into())).unwrap();
+        let check = |state: &str, most: f32| {
+            settle(&r, 1380.0);
+            let picker_wide = width_of(&r, &tr("Source"));
+            assert!((picker_wide - 260.0).abs() < 0.5 && width_of(&r, &tr("Presets")) > 40.0, "{lang} {state}: the bar is as before at 1380");
+            let least = narrowest(&r);
+            assert!(least <= most, "{lang} {state}: the window can't go under {least}");
+            // Every pixel from wide to the least: the words go once and stay gone, and the name is the last to give way
+            let mut icons_at = None;
+            for width in ((least.ceil() as u32)..=1000).rev().map(|w| w as f32) {
+                resize(&r, width);
+                let (presets, name) = (width_of(&r, &tr("Presets")), width_of(&r, &tr("Source")));
+                assert!(start_right(&r) <= width - 7.5, "{lang} {state} at {width}: Start ends at {}", start_right(&r));
+                if presets <= 36.5 {
+                    icons_at.get_or_insert(width);
+                } else {
+                    assert!(icons_at.is_none(), "{lang} {state} at {width}: the word is back after {icons_at:?}");
+                    assert!(name >= 147.5, "{lang} {state} at {width}: the name is {name} beside a word");
+                }
+            }
+            if !["en", "de"].contains(&lang.as_str()) {
+                return;
+            }
+            for (look_name, look) in LOOKS {
+                dress(&r, look, false);
+                for width in [560.0, 640.0, 720.0, 800.0, least] {
+                    if width >= least {
+                        shot(&r, &dir, &format!("bar-{state}-{lang}-{look_name}-{width:.0}"), width, 60.0);
+                    }
+                }
+            }
+            shot(&r, &dir, &format!("bar-{state}-{lang}-wide"), 1380.0, 60.0);
+            dress(&r, 0.0, false);
+        };
+        r.pump();
+        check("idle", 560.0);
+        r.start();
+        r.pump();
+        text("start-text", tr("Stop streaming"));
+        check("streaming", 600.0);
+        feed(&r, snapshot(3, 0, 2));
+        for i in 0..9 {
+            set(&format!("h{i}-shown"), true);
+        }
+        set("add-visible", true);
+        text("start-text", tr("Stop all streams"));
+        text("start-short", tr("Stop all"));
+        // Every button the bar can hold at once: wider than half a small screen, but Start is still whole
+        check("everything", 920.0);
+    }
+    i18n::load(Some("en"));
+}

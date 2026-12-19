@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use telescope_core::frame::{DecodedSurface, Frame, PixelFormat};
-use windows::core::{Interface, PCWSTR};
+use windows::core::{Interface, Owned, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::Graphics::Direct3D11::*;
 use windows::Win32::Graphics::Direct3D12::{ID3D12Device, ID3D12Fence, ID3D12Resource};
@@ -76,9 +76,9 @@ struct Opened {
     texture: wgpu::Texture,
 }
 
-/// A free slot handed to one picture: the D3D11 texture pointer, its NT handle, the busy flag and the texture as last opened.
+/// A free slot handed to one picture: a reference to the D3D11 texture, its NT handle, the busy flag and the texture as last opened.
 struct Claim {
-    texture: *mut c_void,
+    texture: ID3D11Texture2D,
     handle: HANDLE,
     busy: Arc<AtomicBool>,
     opened: Arc<Mutex<Option<Opened>>>,
@@ -96,7 +96,6 @@ impl Drop for Slot {
 
 struct Fence {
     fence: ID3D11Fence,
-    event: HANDLE,
     value: AtomicU64,
     /// The fence's NT handle when it could be shared, so a DX12 queue can wait on it.
     shared: Option<HANDLE>,
@@ -107,10 +106,12 @@ struct Fence {
 impl Fence {
     /// Wait on the processor until the copy that signals value has finished.
     fn wait(&self, value: u64) -> Result<(), String> {
-        // SAFETY: the fence and event are live and owned by self.
+        // An event of its own for each wait: two pictures can wait at once, and a late signal mustn't end the next wait
+        // SAFETY: the fence is live; the new event is owned here and closed when the wait is over
         unsafe {
-            self.fence.SetEventOnCompletion(value, self.event).map_err(|e| e.to_string())?;
-            if WaitForSingleObject(self.event, COPY_WAIT_MS) != WAIT_OBJECT_0 {
+            let event = Owned::new(CreateEventW(None, false, false, PCWSTR::null()).map_err(|e| e.to_string())?);
+            self.fence.SetEventOnCompletion(value, *event).map_err(|e| e.to_string())?;
+            if WaitForSingleObject(*event, COPY_WAIT_MS) != WAIT_OBJECT_0 {
                 return Err("the copy into the shared texture didn't finish in time".into());
             }
         }
@@ -138,16 +139,16 @@ impl Fence {
     }
 }
 
-// SAFETY: the fence is free-threaded; the event handle is used by one waiter at a time, under the stream's lock; the D3D12 objects are free-threaded.
+// SAFETY: the fences are free-threaded and the shared handle is a plain NT handle value
 unsafe impl Send for Fence {}
+// SAFETY: as Send: nothing is changed through &Fence.
 unsafe impl Sync for Fence {}
 
 impl Drop for Fence {
     fn drop(&mut self) {
-        // SAFETY: the event and shared handle were made in Stream::fence and are closed once.
-        unsafe {
-            let _ = CloseHandle(self.event);
-            if let Some(handle) = self.shared { let _ = CloseHandle(handle); }
+        if let Some(handle) = self.shared {
+            // SAFETY: made in Stream::fence and closed once
+            unsafe { let _ = CloseHandle(handle); }
         }
     }
 }
@@ -275,15 +276,17 @@ impl Surface {
                 return Err("empty D3D11 surface".into());
             }
             let ctx = &*((*(*frame).hw_frames_ctx).data as *const ff::AVHWFramesContext);
-            if ctx.sw_format != ff::AVPixelFormat::AV_PIX_FMT_NV12 || (*frame).width % 2 != 0 || (*frame).height % 2 != 0 {
+            // C's enums are read as ints: the FFmpeg that's running may have values the Rust enums don't
+            let int_of = |field: *const i32| field.read();
+            if int_of(std::ptr::addr_of!(ctx.sw_format).cast()) != ff::AVPixelFormat::AV_PIX_FMT_NV12 as i32 || (*frame).width % 2 != 0 || (*frame).height % 2 != 0 {
                 return Err("surface sharing needs even-sized NV12".into());
             }
-            let matrix = (*frame).colorspace as i32;
+            let matrix = int_of(std::ptr::addr_of!((*frame).colorspace).cast());
             let coefficients = std::slice::from_raw_parts(ff::sws_getCoefficients(matrix), 4);
             let bt601 = std::slice::from_raw_parts(ff::sws_getCoefficients(5), 4);
             let bt709 = std::slice::from_raw_parts(ff::sws_getCoefficients(1), 4);
             let colour = if coefficients == bt601 { 0 } else if coefficients == bt709 { 16 } else { return Err("unsupported surface colour matrix".into()) }
-                | if (*frame).color_range == ff::AVColorRange::AVCOL_RANGE_JPEG { 32 } else { 0 };
+                | if int_of(std::ptr::addr_of!((*frame).color_range).cast()) == ff::AVColorRange::AVCOL_RANGE_JPEG as i32 { 32 } else { 0 };
             stream.first.get_or_init(Instant::now);
             if stream.live.try_update(Ordering::AcqRel, Ordering::Acquire, |n| (n < MAX_HELD).then_some(n + 1)).is_err() {
                 return Ok(None);
@@ -333,7 +336,7 @@ impl Surface {
             let guard = SlotGuard(claim.busy.clone());
             let fence = self.stream.fence(&d3d_device)?;
             // SAFETY: texture and index belong to the retained frame; the claimed texture is this stream's and idle; the context is locked.
-            let value = unsafe { self.copy(d3d, texture, index, claim.texture, &fence)? };
+            let value = unsafe { self.copy(d3d, texture, index, &claim.texture, &fence)? };
             drop(source);
             let on_card = if backend == wgpu::Backend::Dx12 { fence.dx12(device) } else { None };
             let wait = match on_card {
@@ -366,24 +369,21 @@ impl Surface {
     }
 
     /// Enqueue the copy of this picture's array slice into the shared texture and signal the stream's fence after it; returns the value signalled.
-    unsafe fn copy(&self, d3d: &DeviceContext, source: *mut c_void, index: u32, dest: *mut c_void, fence: &Fence) -> Result<u64, String> {
-        // SAFETY: see the caller; the lock functions are FFmpeg's own for this device.
+    ///
+    /// # Safety
+    /// source and index come from a retained frame of d3d's device, and dest is an idle texture of that device.
+    unsafe fn copy(&self, d3d: &DeviceContext, source: *mut c_void, index: u32, dest: &ID3D11Texture2D, fence: &Fence) -> Result<u64, String> {
+        // SAFETY: see above; the immediate context is only touched under FFmpeg's lock
         unsafe {
             let source = ID3D11Resource::from_raw_borrowed(&source).ok_or("no decoder texture")?;
-            let dest = ID3D11Resource::from_raw_borrowed(&dest).ok_or("no shared texture")?;
             let context = ID3D11DeviceContext::from_raw_borrowed(&d3d.device_context).ok_or("no D3D11 context")?;
             let value = fence.value.fetch_add(1, Ordering::AcqRel) + 1;
             let region = D3D11_BOX { left: 0, top: 0, front: 0, right: self.size.0, bottom: self.size.1, back: 1 };
-            if let Some(lock) = d3d.lock { lock(d3d.lock_ctx) }
-            let queued = (|| -> Result<(), String> {
-                context.CopySubresourceRegion(dest, 0, 0, 0, 0, source, index, Some(&region));
-                let context4 = context.cast::<ID3D11DeviceContext4>().map_err(|e| e.to_string())?;
-                context4.Signal(&fence.fence, value).map_err(|e| e.to_string())?;
-                context.Flush();
-                Ok(())
-            })();
-            if let Some(unlock) = d3d.unlock { unlock(d3d.lock_ctx) }
-            queued?;
+            let _locked = crate::d3d11_copy::Locked::new(d3d);
+            context.CopySubresourceRegion(dest, 0, 0, 0, 0, source, index, Some(&region));
+            let context4 = context.cast::<ID3D11DeviceContext4>().map_err(|e| e.to_string())?;
+            context4.Signal(&fence.fence, value).map_err(|e| e.to_string())?;
+            context.Flush();
             Ok(value)
         }
     }
@@ -425,7 +425,7 @@ impl Stream {
         slots.retain(|s| s.size == size || s.busy.load(Ordering::Acquire));
         for slot in slots.iter().filter(|s| s.size == size) {
             if slot.busy.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_ok() {
-                return Ok(Some(Claim { texture: slot.texture.as_raw(), handle: slot.handle, busy: slot.busy.clone(), opened: slot.opened.clone() }));
+                return Ok(Some(Claim { texture: slot.texture.clone(), handle: slot.handle, busy: slot.busy.clone(), opened: slot.opened.clone() }));
             }
         }
         if slots.len() >= MAX_SURFACES {
@@ -446,7 +446,7 @@ impl Stream {
         };
         let texture = texture.ok_or("no shared texture")?;
         let busy = Arc::new(AtomicBool::new(true));
-        let claim = Claim { texture: texture.as_raw(), handle, busy: busy.clone(), opened: Arc::default() };
+        let claim = Claim { texture: texture.clone(), handle, busy: busy.clone(), opened: Arc::default() };
         slots.push(Slot { texture, handle, size, busy, opened: claim.opened.clone() });
         Ok(Some(claim))
     }
@@ -466,8 +466,7 @@ impl Stream {
             }
             let fence = made_fence.ok_or("no D3D11 fence")?;
             let shared = fence.CreateSharedHandle(None, SHARED_ALL, PCWSTR::null()).ok();
-            let event = CreateEventW(None, false, false, PCWSTR::null()).map_err(|e| e.to_string())?;
-            Arc::new(Fence { fence, event, value: AtomicU64::new(0), shared, on_dx12: Mutex::default() })
+            Arc::new(Fence { fence, value: AtomicU64::new(0), shared, on_dx12: Mutex::default() })
         };
         *kept = Some(made.clone());
         Ok(made)
@@ -475,7 +474,10 @@ impl Stream {
 }
 
 /// The device context, texture and array slice of a D3D11 frame (data[0] is the texture, data[1] the slice index).
-pub(crate) unsafe fn frame_parts(frame: *const ff::AVFrame) -> Result<(&'static DeviceContext, *mut c_void, u32), String> {
+///
+/// # Safety
+/// frame is a live D3D11VA frame, and the device context is only used while that reference to it is held.
+pub(crate) unsafe fn frame_parts<'a>(frame: *const ff::AVFrame) -> Result<(&'a DeviceContext, *mut c_void, u32), String> {
     // SAFETY: the caller holds the frame; hwctx of a D3D11VA device context is an AVD3D11VADeviceContext.
     unsafe {
         let frames = &*((*(*frame).hw_frames_ctx).data as *const ff::AVHWFramesContext);
@@ -596,7 +598,8 @@ impl DecodedSurface for Surface {
                     if download.is_none() {
                         *download = Some(crate::ffmpeg::Codec::h264(None).map_err(|e| format!("{e:?}"))?);
                     }
-                    download.as_mut().unwrap().download_surface(source.0).map_err(|e| format!("{e:?}"))
+                    // SAFETY: source's lock keeps the retained frame alive and unchanged
+                    unsafe { download.as_mut().unwrap().download_surface(source.0) }.map_err(|e| format!("{e:?}"))
                 })();
                 match tried {
                     Ok(frame) => return frame,
@@ -633,7 +636,8 @@ impl DecodedSurface for Surface {
             if download.is_none() {
                 *download = Some(crate::ffmpeg::Codec::h264(None).map_err(|e| format!("{e:?}"))?);
             }
-            download.as_mut().unwrap().fit_surface(source.0, (width, height)).map_err(|e| format!("{e:?}"))
+            // SAFETY: source's lock keeps the retained frame alive and unchanged
+            unsafe { download.as_mut().unwrap().fit_surface(source.0, (width, height)) }.map_err(|e| format!("{e:?}"))
         })();
         match tried {
             Ok(frame) => {

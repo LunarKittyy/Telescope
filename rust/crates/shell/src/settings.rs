@@ -64,6 +64,7 @@ pub fn ordered_tabs(sections: &[(String, SettingsSection)], plugins_title: &str)
 fn tab_icon(tab: &str) -> &'static str {
     match tab {
         "general" => "sliders",
+        "sources" => "devices",
         "streaming" => "bolt",
         "video" => "video",
         "audio" => "mic",
@@ -663,6 +664,7 @@ impl Settings {
         let _ = ui.set_global_callback("Reveal", "show", move |args| {
             if let (Some(st), [_, SValue::Number(y), _, SValue::Number(h)]) = (weak.upgrade(), args) {
                 st.reveal(*y as f32, *h as f32);
+                crate::appearance::tell_revealed(&st.ui, *y, *h);
             }
             SValue::Void
         });

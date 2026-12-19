@@ -252,7 +252,6 @@ body.static .band, body.static .landing { min-height: 0; }
 .compare td { color: var(--ink-muted); }
 .compare .us { color: var(--ink); background: rgba(170, 156, 245, 0.08); }
 .compare thead .us { color: var(--lavender-light); }
-.compare .span-note { font-style: italic; color: var(--ink-faint); }
 .cols { margin-top: 72px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(40px, 7vw, 110px); }
 .cols h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
 .ticks { list-style: none; margin: 24px 0 0; padding: 0; display: grid; row-gap: 16px; }

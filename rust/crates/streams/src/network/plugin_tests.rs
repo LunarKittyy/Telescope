@@ -1,0 +1,119 @@
+use super::*;
+use serde_json::json;
+use telescope_core::testing::FakeHost;
+
+fn plugin(dev: Option<NetworkStream>) -> NetworkStreamPlugin {
+    NetworkStreamPlugin::new(tests::Scripted::new(vec![]), dev)
+}
+
+fn entered(protocol: &str, address: &str) -> Event {
+    Event::SourceAddressEntered { kind: KIND.into(), address: address.into(), choice: protocol.into() }
+}
+
+fn offered(host: &FakeHost) -> SourceKindOffer {
+    host.events.iter().rev().find_map(|e| match e {
+        Event::SourceKindOffered { offer } => Some(offer.clone()),
+        _ => None,
+    }).expect("an offer")
+}
+
+#[test]
+fn each_protocol_is_added_kept_over_a_restart_and_removed() {
+    let (mut p, mut host) = (plugin(None), FakeHost::new());
+    p.setup(&mut host);
+    assert!(offered(&host).sources.is_empty());
+
+    p.on_event(&mut host, &entered("rtsp", " rtsp://admin:hunter2@192.168.1.20:8554/live "));
+    assert!(matches!(host.events.last(), Some(Event::SourceAdded { source_id }) if *source_id == p.added.saved[0].id && source_id.starts_with("network:")));
+    p.on_event(&mut host, &entered("srt", "9000"));
+    p.on_event(&mut host, &entered("rtmp", "1935"));
+    p.on_event(&mut host, &entered("srt", "9001"));
+    let names: Vec<String> = p.added.saved.iter().map(Saved::name).collect();
+    assert_eq!(names, ["RTSP camera", "SRT stream", "RTMP stream", "SRT stream (9001)"]);
+    let subs: Vec<String> = offered(&host).sources.into_iter().map(|s| s.sub).collect();
+    assert_eq!(subs, ["RTSP \u{b7} rtsp://192.168.1.20:8554/live", "SRT \u{b7} port 9000", "RTMP \u{b7} port 1935", "SRT \u{b7} port 9001"], "no password shown");
+
+    // The same stream again picks the one there
+    p.on_event(&mut host, &entered("srt", "9000"));
+    let srt = p.added.saved[1].id.clone();
+    assert!(matches!(host.events.last(), Some(Event::SourceAdded { source_id }) if *source_id == srt));
+    assert_eq!(p.added.saved.len(), 4);
+
+    let mut again = plugin(None);
+    again.set_config(&p.get_config()).unwrap();
+    assert_eq!(again.added.saved, p.added.saved);
+
+    p.on_event(&mut host, &Event::ForgetSourceRequested { source_id: srt.clone() });
+    assert_eq!(offered(&host).sources.len(), 3);
+    assert!(host.calls.iter().any(|c| c.contains(&format!("forget_device_settings {srt}"))), "{:?}", host.calls);
+    p.shutdown(&mut host);
+    assert!(matches!(host.events.last(), Some(Event::SourceKindRemoved { kind }) if kind == KIND));
+}
+
+#[test]
+fn what_cannot_be_used_is_refused_and_says_what_to_enter() {
+    let (mut p, mut host) = (plugin(None), FakeHost::new());
+    let why = |p: &mut NetworkStreamPlugin, host: &mut FakeHost, protocol: &str, text: &str| {
+        p.on_event(host, &entered(protocol, text));
+        match host.events.last() {
+            Some(Event::SourceRefused { kind, text }) if kind == KIND => text.clone(),
+            other => panic!("{protocol} {text:?} gave {other:?}"),
+        }
+    };
+    for text in ["", "192.168.1.20", "http://camera/x", "rtsp://255.255.255.255/x", "rtsp://host:0/x"] {
+        assert!(why(&mut p, &mut host, "rtsp", text).contains("rtsp://192.168.1.20:8554/stream"), "{text}");
+    }
+    assert!(why(&mut p, &mut host, "rtsp", "RTSPS://camera/x").contains("isn't supported"));
+    for protocol in ["srt", "rtmp", ""] {
+        for text in ["", "0", "80", "1023", "65536", "9000a"] {
+            assert!(why(&mut p, &mut host, protocol, text).contains("1024 to 65535"), "{protocol} {text}");
+        }
+    }
+    assert!(p.added.saved.is_empty());
+}
+
+#[test]
+fn a_settings_entry_that_cannot_be_opened_is_left_out() {
+    let mut p = plugin(None);
+    p.set_config(&json!({"streams": [
+        {"id": "network:1", "protocol": "srt", "address": "9000"},
+        {"id": "network:2", "protocol": "srt", "address": "nine"},
+        {"id": "network:stream", "protocol": "srt", "address": "9002"},
+        {"id": "other:1", "protocol": "srt", "address": "9003"},
+        {"id": "network:3"},
+    ]})).unwrap();
+    assert_eq!(p.added.saved.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["network:1"]);
+}
+
+#[test]
+fn the_dev_launchers_source_is_listed_but_not_saved() {
+    let (mut p, mut host) = (plugin(Some(NetworkStream::SrtListen { port: 9000 })), FakeHost::new());
+    p.setup(&mut host);
+    assert_eq!(offered(&host).sources[0].id, "network:stream");
+    assert_eq!(p.get_config(), json!({}));
+    p.on_event(&mut host, &Event::ForgetSourceRequested { source_id: "network:stream".into() });
+    assert!(offered(&host).sources.is_empty());
+}
+
+#[test]
+fn a_port_starts_at_the_usual_one_and_says_where_to_send_at_the_address_this_computer_has_now() {
+    let web = Arc::new(telescope_core::testing::FakeWeb { addresses: vec!["192.0.2.10".into(), "100.64.0.7".into()].into(), ..Default::default() });
+    let (mut p, mut host) = (plugin(None).with_web(web.clone()), FakeHost::new());
+    p.setup(&mut host);
+    let send_to = |host: &FakeHost| offered(host).choices.into_iter().map(|c| (c.id, c.value, c.send_to)).collect::<Vec<_>>();
+    assert_eq!(send_to(&host), [
+        ("rtsp".into(), "".into(), "".into()),
+        ("srt".into(), "9000".into(), "srt://192.0.2.10:{entered}".into()),
+        ("rtmp".into(), "1935".into(), "rtmp://192.0.2.10:{entered}/live/telescope".into()),
+    ]);
+
+    *web.addresses.lock().unwrap() = vec!["192.0.2.11".into()];
+    p.on_event(&mut host, &Event::SourceKindStepOpened { kind: "lenslink".into() });
+    assert_eq!(send_to(&host)[1].2, "srt://192.0.2.10:{entered}", "another kind's step");
+    p.on_event(&mut host, &Event::SourceKindStepOpened { kind: KIND.into() });
+    assert_eq!(send_to(&host)[1].2, "srt://192.0.2.11:{entered}");
+
+    web.addresses.lock().unwrap().clear();
+    p.on_event(&mut host, &Event::SourceKindStepOpened { kind: KIND.into() });
+    assert_eq!(send_to(&host)[1], ("srt".into(), "9000".into(), "".into()), "no address, no line");
+}

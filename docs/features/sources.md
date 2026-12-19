@@ -1,11 +1,11 @@
-<!-- covers: rust/crates/link/src/browser rust/crates/link/web rust/crates/outputs/src/webcam* rust/crates/outputs/src/spout* rust/crates/outputs/src/pipewire/sender.rs rust/crates/shell/src/sources.rs rust/crates/shell/src/extra_cameras.rs rust/crates/effects/src/composite* rust/crates/effects/src/compositor* rust/crates/effects/src/stereo*; checked: 88de924b5 -->
+<!-- covers: rust/crates/link/src/browser rust/crates/link/web rust/crates/outputs/src/webcam* rust/crates/outputs/src/spout* rust/crates/outputs/src/pipewire/sender.rs rust/crates/shell/src/sources.rs rust/crates/shell/src/extra_cameras.rs rust/crates/streams rust/crates/effects/src/composite* rust/crates/effects/src/compositor* rust/crates/effects/src/stereo*; checked: 2796c4d4f -->
 # Sources and layouts
 
-Other cameras and the browser, putting several cameras on screen and making 3D from two phones.
+Other phones, cameras and the browser, putting several cameras on screen and making 3D from two phones.
 
 ## Browser camera
 
-Stream from anything with a browser (an iPhone, a tablet, another laptop) with nothing to install on it. Pick **Browser camera** in the device picker, scan the code and tap **Start** on the page. Any up-to-date browser works because it uses WebRTC like browser video calls do. Nothing goes through a server outside your network.
+Stream from anything with a browser (an iPhone, a tablet, another laptop) with nothing to install on it. Pick **Browser camera** in the source picker (it's there from the start, and if you removed it, add it again with **Add a source**), scan the code and tap **Start** on the page. Any up-to-date browser works because it uses WebRTC like browser video calls do. Nothing goes through a server outside your network.
 
 - **First visit warning:** the browser warns that the connection isn't private because Telescope makes its own certificate. It's still encrypted. On iPhone tap **Show Details** then **visit this website**. In Chrome it's **Advanced** then **Proceed**
 - **Leave the page open with the screen on.** Phones pause the camera when you switch apps or lock and it picks up again when you return
@@ -15,30 +15,98 @@ Stream from anything with a browser (an iPhone, a tablet, another laptop) with n
 - **New link** makes a fresh code and the old one stops working at once. Connected browsers are dropped and apps fall back to the wait screen
 - Several devices can scan the same code. Each gets its own virtual camera (see [Several cameras](#several-cameras-at-once))
 - The browser's microphone works with the Microphone card too. It's sent raw (no echo cancellation or noise suppression) because Discord, Zoom and similar do their own
-- Browsers show up in the device picker under their device name. A browser only gets saved settings once you change a setting. Saved browsers are listed under **Your devices** (the bin button removes that browser) and are removed after 60 days without connecting
+- Browsers show up in the source picker under their device name. A browser only gets saved settings once you change a setting. Saved browsers are listed under **Your sources** in the Sources tab (the bin button removes that browser) and are removed after 60 days without connecting
 - Camera, output and alert settings don't apply to browsers. Resolution (480p to 1080p) and frame rate (15 to 30) are on the card
 - The card shows what the browser really sends, like "H.264, 1280×720 at 30 fps". It can be lower than what you picked when the device or Wi-Fi can't keep up. If the device's processor is the limit the card warns and a lower resolution or frame rate usually helps
 - On Linux the virtual camera is 1920x1080 unless you set another canvas under Video in Settings
 
+## iPhone with LensLink
+
+[LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi. It's an early version in Telescope: you get the picture and the phone's mic, without camera controls.
+
+1. Install LensLink on the iPhone, open it and start the camera. The phone and the computer have to be on the same network.
+2. In Telescope choose **Add a source** and **iPhone with LensLink**.
+3. Press **Add** next to the phone under **Found on your network**, or type the phone's IP address. Found phones are also listed in **Settings**, **Sources**.
+4. For sound, turn on **Send phone mic to OBS** in LensLink and turn on the Microphone card in Telescope.
+
+The dev desktop can also reach LensLink over a cable ([how](../development/building.md#try-a-change-without-touching-your-real-install)).
+
+A phone added from the list is found again when its address changes. One added by address stays at that address. LensLink has to send H.264 in standard colour. If Telescope asks, turn off HEVC, HDR and Log there. To hide all of this, switch off **LensLink Camera** in **Settings**, **Plugins**.
+
+## Network stream
+
+Take the picture from an app or camera that sends it over RTSP, SRT or RTMP, like most IP cameras, Larix or Moblin. New and still in Lab. It is on by default and tagged Lab in the Plugins tab of Settings.
+
+Pick **Add a source**, then **Network stream** and the protocol the app or camera has:
+
+- **RTSP:** Telescope connects to the camera. Start the stream there and enter its address, like `rtsp://192.168.1.20:8554/stream`. A user name and password go in the address (`rtsp://user:password@192.168.1.20/stream`). They're stored in Telescope's settings file and left out of the log
+- **SRT:** the app sends to Telescope. Leave the port at 9000 or enter another (1024 or higher), then copy the address under it into the app, like `srt://192.168.1.10:9000`. The app sends as the caller, over UDP and without a passphrase
+- **RTMP:** the app sends to Telescope too. Leave the port at 1935 or enter another, then copy the address under it into the app, like `rtmp://192.168.1.10:1935/live/telescope`. Any app path and stream key work
+
+- **H.264 only,** 8-bit. The Connection card names the codec if the app sends something else
+- **Picture only.** Sound isn't read
+- **Camera settings and photos** aren't available. Effects on the computer work as usual
+- **Encrypted streams** (rtsps:// and SRT passphrases) aren't supported
+- Telescope listens on an SRT or RTMP port only while that source is streaming. A firewall has to let the port through
+- Added streams are kept and can be renamed, hidden and removed under **Your sources** in the Sources tab
+
+## Android through scrcpy
+
+Stream the camera and microphone of an Android 12 or newer phone without installing the Telescope app on it. Telescope reaches it over adb and puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone for as long as the stream runs. There is nothing else to install, scrcpy itself included.
+
+1. Get adb on the computer. On Linux install your distro's Android platform tools. On Windows click **Add a source**, pick **Phone with Telescope** and click **Get adb from Google**
+2. On the phone, turn on **USB debugging** in Developer options
+3. Plug the phone in and allow this computer when the phone asks
+4. Pick **Android through scrcpy** in the source picker and press Start
+
+- **Over Wi-Fi** connect the phone with adb first ([how](#over-wi-fi))
+- **Phone, Camera, Resolution and Frame rate** are on the Android through scrcpy card and saved for each phone. Cameras, sizes and frame rates are the ones the phone reports. **Auto** resolution takes 1920×1080 where the camera has it
+- **A phone that's unplugged** or drops off Wi-Fi shows the wait screen and the stream continues once it's back
+- **With the Telescope app on the phone using the camera**, this source waits. Stop it there, or pick the phone itself in the source picker
+- **Which way up:** when a stream starts, Telescope turns the picture to match the way up of the phone. That needs the phone's screen on. With the phone lying flat or the screen off, the picture arrives as the camera sensor captures it (upright for a phone on its side). Turn it on the Transforms card, or press Stop and Start after moving the phone
+- **The phone's microphone** works as it does with the app. Switch it on from the Microphone card (see [Microphone](output.md#microphone)). The phone only records while that switch is on and you're streaming. **Mic only** isn't available here
+- The Camera card's zoom, exposure, focus and the rest aren't available, neither are photos or the phone's alerts. Effects on the computer work as usual
+- Switching off **Android through scrcpy** in Plugins takes it out of the picker
+
+### Over Wi-Fi
+
+The phone and the computer need to be on the same network.
+
+1. On the phone, open Developer options, switch on **Wireless debugging** and tap **Pair device with pairing code**
+2. On the computer, run `adb pair <address>` with the address in that window and type the six digits. A `protocol fault` error here usually means the digits were wrong
+3. adb then finds the phone on the network and connects to it. If it isn't on the card after a few seconds, run `adb connect <address>` with the **IP address & Port** on the Wireless debugging screen. That port isn't the one you paired with
+
+- If you ticked **Always allow from this computer** for USB debugging, you can skip pairing and go straight to `adb connect`
+- On Windows, adb from **Get adb from Google** is `%LOCALAPPDATA%\Telescope\platform-tools\adb.exe`
+- The phone takes a new port whenever Wireless debugging is switched on again. Telescope follows it there and keeps the camera, resolution and frame rate you picked. You only pair once
+- If adb drops the phone, Telescope connects it again
+
+## Other camera apps (not in releases yet)
+
+Two more sources that take the video from another app are early Lab versions. Release and nightly builds don't have them yet. Only the dev desktop can add them, with a flag ([how to run each one](../development/building.md#try-a-change-without-touching-your-real-install)).
+
+- **Moblin Mobcam** takes an iPhone's picture from the Moblin app, only over a cable and only as H.264. There is no sound
+- **Network stream** takes H.264 over RTSP, SRT or RTMP from an app or an IP camera. There is no sound and no H.265 or RTSPS
+
 ## Webcams and capture cards
 
-A webcam plugged into the computer streams like a phone. It shows up in the device picker under its own name and every effect works on it (Background, Chroma key, Colour grading, Auto framing, Transforms, One picture and the rest). The result goes out on Telescope's virtual camera like a phone's would. With **+** it can stream next to a phone or another webcam (see [Several cameras](#several-cameras-at-once)).
+A webcam plugged into the computer streams like a phone. It shows up in the source picker under its own name, without you adding it, and every effect works on it (Background, Chroma key, Colour grading, Auto framing, Transforms, One picture and the rest). The result goes out on Telescope's virtual camera like a phone's would. With **+** it can stream next to a phone or another webcam (see [Several cameras](#several-cameras-at-once)).
 
 - **Cameras with a webcam mode** show up here too. Many mirrorless cameras and some DSLRs have a USB webcam (UVC) mode. Any camera with a clean HDMI output works through an HDMI capture card too, since computers see the card as a webcam. Cameras that only do live view over USB (many older DSLRs) work through gphoto2, see below. Maker software isn't supported
-- **Older DSLRs over USB:** plug the camera in and it shows in the picker next to the webcams if it can do live view. There is nothing to install because the Linux download includes what it needs (libgphoto2). Expect a small picture (a Nikon D5100 sends 640×426 at about 30 fps). The Webcam card shows what you can change on the camera right now. That's White balance, a focus jog with a Focus button beside it (drag the jog toward Near or Far and the focus moves on in bigger steps the further out you hold it until you let go) and Aperture and Exposure compensation as dials you step with the arrows or the mouse wheel. On a Nikon that means the dial has to be on M, since the other modes refuse most changes and the card then shows none. A change the camera makes itself, like zooming the lens (which changes the aperture and the apertures it offers) or turning the mode dial, shows up on the card within a couple of seconds. ISO and shutter speed aren't there because live view doesn't show them. On a Nikon D5100 a new aperture only reaches the picture once live view starts again. About a second after you stop changing it the picture freezes briefly and the mirror clicks (several steps in a row cost one restart). Every few minutes the camera ends live view and Telescope starts it again, which clicks the mirror and drops about a second of frames while the stream continues. If the stream reports the camera is mounted as a drive, unmount it in your file manager and start it again. Not every camera can do this (some only show up as a USB drive). Your user needs access to the camera's USB device, which the udev rules of most distros give you. On Windows a Nikon or Canon in PTP mode shows up the same way and streams live view through Windows' own camera driver and there is nothing to install. Its focus buttons, Aperture, Exposure compensation and White balance work like on Linux. This is new and hasn't been tried on real cameras yet. Reports are welcome in [Q&A](https://github.com/LunarKittyy/Telescope/discussions/categories/q-a) or an issue. Photos work from the Photos card on Linux and Windows, see [Photos](effects.md#photos). The picture goes to the computer rather than the camera's card. Other makes such as Sony, Fuji and Panasonic aren't listed. They need a webcam mode or a capture card
+- **Older DSLRs over USB:** plug the camera in and it shows in the picker next to the webcams (under **Plugged in** in the Sources tab) if it can do live view. There is nothing to install because the Linux download includes what it needs (libgphoto2). Expect a small picture (a Nikon D5100 sends 640×426 at about 30 fps). The Webcam card shows what you can change on the camera right now. That's White balance, a focus jog with a Focus button beside it (drag the jog toward Near or Far and the focus moves on in bigger steps the further out you hold it until you let go) and Aperture and Exposure compensation as dials you step with the arrows or the mouse wheel. On a Nikon that means the dial has to be on M, since the other modes refuse most changes and the card then shows none. A change the camera makes itself, like zooming the lens (which changes the aperture and the apertures it offers) or turning the mode dial, shows up on the card within a couple of seconds. ISO and shutter speed aren't there because live view doesn't show them. On a Nikon D5100 a new aperture only reaches the picture once live view starts again. About a second after you stop changing it the picture freezes briefly and the mirror clicks (several steps in a row cost one restart). Every few minutes the camera ends live view and Telescope starts it again, which clicks the mirror and drops about a second of frames while the stream continues. If the stream reports the camera is mounted as a drive, unmount it in your file manager and start it again. Not every camera can do this (some only show up as a USB drive). Your user needs access to the camera's USB device, which the udev rules of most distros give you. On Windows a Nikon or Canon in PTP mode shows up the same way and streams live view through Windows' own camera driver and there is nothing to install. Its focus buttons, Aperture, Exposure compensation and White balance work like on Linux. This is new and hasn't been tried on real cameras yet. Reports are welcome in [Q&A](https://github.com/LunarKittyy/Telescope/discussions/categories/q-a) or an issue. Photos work from the Photos card on Linux and Windows, see [Photos](effects.md#photos). The picture goes to the computer rather than the camera's card. Other makes such as Sony, Fuji and Panasonic aren't listed. They need a webcam mode or a capture card
 - **Camera quirks (for contributors):** cameras that behave differently are listed in one table (`rust/crates/outputs/src/webcam_capture/quirks.rs`). The rest of the code looks it up by kind of quirk and never by model. To add a camera put its model name as libgphoto2 lists it (`gphoto2 --auto-detect`) and the quirk in the table with a note of where you saw it but only once you've confirmed it on the real camera. A new kind of quirk is a new variant with a test against the fake camera.
 - **Plugging in and out** is noticed while Telescope runs. A webcam that's unplugged while it streams isn't removed. Apps see the wait screen and the stream continues once it's plugged back in. A webcam that isn't streaming leaves the picker
 - **Resolution and Frame rate** are on the Webcam card, saved for each camera. **Auto** takes the largest size up to 1080p the camera can send at the frame rate picked. The card shows what the camera really sends, like "1920×1080, MJPEG, 30 fps"
 - **Picture settings** the webcam itself offers are on the Webcam card too, like exposure (time shown as a shutter speed such as 1/60), gain, white balance, focus, zoom, anti-flicker and the like. Only what the camera has shows up, with its own range. A manual slider is greyed out while its Auto is on. Settings are saved for each camera and applied every time it's opened because most webcams forget them when unplugged. **Reset** restores the camera's defaults. Anti-flicker is set to your mains frequency at first (50 or 60 Hz, guessed from the time zone) to stop lights flickering or banding. On Windows some cameras don't offer anti-flicker or the frame-rate switch and those rows are left out
 - **MJPEG or raw:** Telescope requests raw video when the camera can send it at that size and rate and for MJPEG when it can't. Bigger sizes tend to come as MJPEG because a USB 2 webcam usually can't fit raw 1080p at 30 fps through the cable
-- **In use somewhere else:** a webcam can only stream to one app at a time on Linux (Windows sometimes shares it). With another app holding it a banner names that app (where Telescope can tell) and the stream starts as soon as the app releases it
+- **In use somewhere else:** a webcam can only stream to one app at a time on Linux (Windows sometimes shares it). With another app holding it the Connection card shows it in its one status line, with the app's name where Telescope can tell, and the stream starts as soon as the app releases it
 - Telescope's own virtual cameras are never listed, to stop a stream looping back into itself. Other virtual cameras (OBS Virtual Camera and similar) are left out too
 - A webcam's microphone isn't passed through the Microphone card. Pick it in your call app instead
-- The phone's Camera card, Stream output and the phone's alerts don't apply to webcams. Switching off **Webcams** in Plugins takes them out of the picker
+- The phone's Camera card, Stream output and the phone's alerts don't apply to webcams. Switching off **Webcams** in Plugins takes them out of the picker. Hide one you don't use with the eye button in the Sources tab
 
 ## Spout capture
 
-An optional early version that's still in Lab (switch it on under **Streaming and devices** in the Plugins tab of Settings). It streams from programs that share their picture through Spout, like games with a stream camera, OBS, VTuber programs and 3D tools. Each sender shows up in the device picker under the name it shares itself with. Every effect works on it like on a phone or a webcam. The result goes out on Telescope's virtual camera.
+Optional (switch it on under **Streaming and devices** in the Plugins tab of Settings). It streams from programs that share their picture through Spout, like games with a stream camera, OBS, VTuber programs and 3D tools. Each sender shows up in the source picker under the name it shares itself with. Every effect works on it like on a phone or a webcam. The result goes out on Telescope's virtual camera.
 
 - **On Windows** Telescope reads Spout's shared pictures directly. Any program sending through Spout shows up
 - **On Linux** Spout only exists inside Proton, for Windows games and programs. [Spout2PW](https://github.com/tasokait/spout2pw) passes their senders out to PipeWire and Telescope lists the ones it passes on. Its own page lists the Proton versions it works with. Telescope needs nothing extra for it, as long as PipeWire is running
@@ -54,7 +122,7 @@ An optional early version that's still in Lab (switch it on under **Streaming an
 - Switching off **Spout capture** in Plugins takes the senders out of the picker
 
 ## Spout send
-New and still in Lab. It shares a stream's picture with other programs on this computer, the other way round from Spout capture. Switch it on under **Streaming and devices** in the Plugins tab of Settings, then pick a stream and switch on **Share this stream** on the Spout send card.
+It shares a stream's picture with other programs on this computer, the other way round from Spout capture. Switch it on under **Streaming and devices** in the Plugins tab of Settings, then pick a stream and switch on **Share this stream** on the Spout send card.
 
 - **On Windows** the stream shows up as a Spout sender called **Telescope** followed by a dash and the phone's name in OBS and other Spout programs
 - **On Linux** it is a PipeWire video source with the same name. OBS and anything else that reads PipeWire video lists it as a camera. Programs inside Proton can't see it

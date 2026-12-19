@@ -4,11 +4,14 @@
     "browser_camera",
     "camera_control",
     "connection",
+    "lenslink",
     "microphone",
     "monitoring",
+    "network_stream",
     "onboarding",
     "presets",
     "preview",
+    "scrcpy",
     "setup",
     "shortcuts",
     "startup",
@@ -22,6 +25,8 @@
     "collapsed": [],
     "devices": {},
     "plugin_configs": {
+      "lenslink": {},
+      "network_stream": {},
       "adjustments": {
         "balance": true,
         "dynamic": true,
@@ -45,11 +50,15 @@
         "udp": false
       },
       "onboarding": {
+        "picked": false,
         "streamed": false
       },
       "preview": {
         "lens_boxes": false,
         "skeleton": false
+      },
+      "scrcpy": {
+        "phones": {}
       },
       "setup": {
         "canvas_preset": "720p 16:9 - 1280 x 720",

@@ -114,6 +114,7 @@ impl Value {
             }
             Value::Choice(kind, values) => {
                 let first = values.first().copied().unwrap_or(Scalar::Int(0));
+                debug_assert!(values.iter().all(|v| v.kind() == first.kind()), "a choice's values share one child type and size");
                 let child = first.bytes().len() as u32;
                 header(out, 16 + child * values.len() as u32, TYPE_CHOICE);
                 out.extend((*kind as u32).to_ne_bytes());

@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/setup/src rust/crates/outputs/src/linux_setup.rs rust/crates/link/src/pairing.rs rust/crates/shell/src/plugins installer; checked: 88de924b5 -->
+<!-- covers: rust/crates/setup/src rust/crates/outputs/src/linux_setup.rs rust/crates/link/src/pairing.rs rust/crates/shell/src/plugins installer; checked: 9ed63fe59 -->
 <p align="center"><img src="docs/assets/banner.png" alt="Telescope: используй телефон как веб-камеру с любым из его объективов и полным ручным управлением. Приложение на компьютере принимает видео с телефона, рядом показано приложение на телефоне." width="720"></p>
 
 <p align="center"><a href="README.md">English</a> · <a href="README.es.md">Español</a> · Русский</p>
@@ -17,6 +17,14 @@
   <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope-linux.tar.gz"><img src="docs/assets/download-linux.svg" alt="Скачать для Linux" height="56"></a>
   <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope.apk"><img src="docs/assets/download-android.svg" alt="Скачать для Android" height="56"></a>
 </p>
+<details>
+<summary>Или установите Telescope одной командой в Linux:</summary>
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/LunarKittyy/Telescope/master/tools/install.sh | bash
+```
+
+</details>
 
 ## Всё готово примерно за две минуты
 

@@ -1,4 +1,4 @@
-<!-- covers: .github/checklist_due.py .github/check_release.py rust/app/tests/release_checklist.rs automation/release-testing rust/tools/check_package.py rust/tools/windows_move_check.ps1; checked: 88de924b5 -->
+<!-- covers: .github/checklist_due.py .github/check_release.py rust/app/tests/release_checklist.rs automation/release-testing rust/tools/check_package.py rust/tools/windows_move_check.ps1; checked: 532e11545 -->
 # Release checklist
 
 Everything that has to hold before a version gets tagged. Most of it is checked by something other than a person now:
@@ -41,23 +41,23 @@ The APK signing key lives in the repository secrets (see [Packaging and CI](pack
 
 <!-- shared: android/app/src/main/kotlin/com/telescope/MainActivity.kt android/app/src/main/kotlin/com/telescope/CameraStreamService.kt android/app/src/main/kotlin/com/telescope/Protocol.kt android/app/src/main/kotlin/com/telescope/Strings.kt android/app/src/main/kotlin/com/telescope/StreamPrefs.kt android/app/src/main/kotlin/com/telescope/CardHeader.kt android/app/src/main/kotlin/com/telescope/SystemBars.kt android/app/src/main/kotlin/com/telescope/Look.kt android/app/src/main/kotlin/com/telescope/LookButton.kt android/app/src/main/kotlin/com/telescope/LookSegmented.kt android/app/src/main/kotlin/com/telescope/LookSwitch.kt android/app/src/main/kotlin/com/telescope/Springs.kt android/app/src/main/kotlin/com/telescope/Tag.kt android/app/src/main/kotlin/com/telescope/SettingsActivity.kt android/app/src/main/kotlin/com/telescope/ManageActivity.kt android/app/src/main/res/font/** android/app/src/main/assets/IBMPlexSans-OFL.txt android/app/src/main/AndroidManifest.xml android/app/src/main/res/layout/** android/app/src/main/res/values/** android/app/src/main/res/xml/** android/app/src/main/res/menu/** android/app/src/main/res/resources.properties android/app/build.gradle android/build.gradle android/settings.gradle android/gradle.properties android/gradle/** android/gradlew android/gradlew.bat .github/workflows/build-apk.yml VERSION rust/Cargo.toml rust/Cargo.lock rust/app/Cargo.toml rust/app/build.rs rust/app/src/** rust/crates/core/** rust/crates/shell/** rust/crates/ui-kit/** rust/crates/plugin-host/** rust/crates/*/Cargo.toml -->
 
-<!-- ignore: rust/.config/nextest.toml rust/tools/stress/** android/app/src/test/** android/app/proguard-rules.pro android/tools/gen_look.py docs/** site/** automation/** README.md README.es.md README.ru.md CONTRIBUTING.md SECURITY.md CLAUDE.md LICENSE BRANDING.md .gitignore .github/release-notes/** .github/pull_request_template.md .github/ISSUE_TEMPLATE/** .github/NIGHTLY_NOTES.md .github/DOWNLOADS.md .github/dependabot.yml .github/check_release.py .github/checklist_due.py .github/workflows/pages.yml .github/workflows/dependency-graph.yml .github/workflows/codeql.yml .github/codeql/** .github/DISCUSSION_TEMPLATE/** .github/FUNDING.yml .github/python_dependency_snapshot.py android/app/src/main/res/drawable*/** android/app/src/main/res/mipmap*/** android/app/src/main/res/color/** android/app/src/main/res/values-*/** rust/app/tests/** rust/crates/*/tests/** rust/crates/**/*_tests.rs rust/parity/** rust/docs/** rust/tools/fake_*.py rust/tools/measure.py rust/tools/python_probe.py rust/tools/compare_python.py rust/ARCHITECTURE.md rust/.gitignore .github/workflows/rust.yml .github/workflows/rust-speed.yml .github/workflows/rust-arm64.yml .github/workflows/deny.yml rust/deny.toml rust/tools/check_package.py rust/tools/write_notices.py rust/fixtures/** rust/locale/** rust/tools/i18n.py rust/tools/test_fake_launchers.py rust/tools/test_fake_check_package.py rust/tools/test_fake_serve.py rust/vendor/** tools/docs_fresh.py tools/device_row.py .github/workflows/docs.yml rust/tools/test_i18n.py -->
+<!-- ignore: rust/.config/nextest.toml rust/tools/stress/** android/app/src/test/** android/app/proguard-rules.pro android/tools/gen_look.py docs/** site/** automation/** README.md README.es.md README.ru.md CONTRIBUTING.md SECURITY.md CLAUDE.md LICENSE BRANDING.md .gitignore .github/release-notes/** .github/pull_request_template.md .github/ISSUE_TEMPLATE/** .github/NIGHTLY_NOTES.md .github/DOWNLOADS.md .github/dependabot.yml .github/check_release.py .github/checklist_due.py .github/workflows/pages.yml .github/workflows/dependency-graph.yml .github/workflows/codeql.yml .github/workflows/lenslink.yml .github/codeql/** .github/DISCUSSION_TEMPLATE/** .github/FUNDING.yml .github/python_dependency_snapshot.py android/app/src/main/res/drawable*/** android/app/src/main/res/mipmap*/** android/app/src/main/res/color/** android/app/src/main/res/values-*/** rust/app/tests/** rust/crates/*/tests/** rust/crates/**/*_tests.rs rust/parity/** rust/docs/** rust/tools/fake_*.py rust/tools/check_macos.sh rust/tools/measure.py rust/tools/python_probe.py rust/tools/compare_python.py rust/ARCHITECTURE.md rust/.gitignore .github/workflows/rust.yml .github/workflows/rust-speed.yml .github/workflows/rust-arm64.yml .github/workflows/rust-macos.yml .github/workflows/deny.yml .github/workflows/scrcpy.yml rust/tools/update_scrcpy.py rust/deny.toml rust/tools/check_package.py rust/tools/write_notices.py rust/fixtures/** rust/locale/** rust/tools/i18n.py rust/tools/test_fake_launchers.py rust/tools/test_fake_check_package.py rust/tools/test_fake_serve.py rust/vendor/** tools/docs_fresh.py tools/device_row.py .github/workflows/docs.yml rust/tools/test_i18n.py -->
 
 ### Windows packaging
 
-<!-- due: installer/** .github/workflows/release.yml .github/workflows/rust-package.yml rust/tools/build_windows.ps1 rust/tools/build_ffmpeg.sh rust/tools/ffmpeg_libs.ps1 rust/tools/fetch_rnnoise.py rust/tools/windows_move_check.ps1 rust/crates/outputs/src/win*.rs rust/crates/outputs/src/mf.rs rust/crates/outputs/src/unitycapture.rs rust/crates/outputs/src/wait_screen.rs rust/crates/outputs/src/webcams_win.rs rust/crates/system/src/splash*.rs rust/crates/system/src/winapp.rs rust/crates/system/src/registry.rs rust/crates/system/src/single_instance.rs rust/crates/system/src/update_guard.rs rust/crates/system/src/setup_move*.rs rust/crates/system/src/*_windows.rs rust/crates/link/src/winjob.rs rust/crates/link/src/adb_download.rs rust/windows/** rust/app/resources/** -->
+<!-- due: installer/** .github/workflows/release.yml .github/workflows/rust-package.yml rust/tools/build_windows.ps1 rust/tools/build_ffmpeg.sh rust/tools/ffmpeg_libs.ps1 rust/tools/fetch_rnnoise.py rust/tools/windows_move_check.ps1 rust/crates/outputs/src/win*.rs rust/crates/outputs/src/mf.rs rust/crates/outputs/src/unitycapture.rs rust/crates/outputs/src/wait_screen.rs rust/crates/outputs/src/webcams_win.rs rust/crates/outputs/src/shared_region.rs rust/crates/system/src/splash*.rs rust/crates/system/src/winapp.rs rust/crates/system/src/registry.rs rust/crates/system/src/single_instance.rs rust/crates/system/src/update_guard.rs rust/crates/system/src/setup_move*.rs rust/crates/system/src/*_windows.rs rust/crates/link/src/winjob.rs rust/crates/link/src/adb_download.rs rust/windows/** rust/app/resources/** -->
 
 `windows_pass.py` checks the rest of Windows packaging. These need a real phone:
 
 - [ ] After **Get adb**, plugging a phone in and clicking its **Pair** button pairs it over USB.
 - [ ] An all-users install updating from the previous release with a real UAC prompt: Yes restarts into the new version and the stream works, No leaves the old one running and offers the release page.
-- [ ] After an unzipped copy updated into the installed one, Windows asks about the firewall once more and Add phone over Wi-Fi works after allowing it.
+- [ ] After an unzipped copy updated into the installed one, Windows asks about the firewall once more and adding a phone over Wi-Fi works after allowing it.
 - [ ] On a machine an older version registered the driver on, streaming works before and after **Rename** or **Reinstall for a security fix**.
 - [ ] Windows 11: after **Install driver** (or **Update** over UnityCapture) the phone's picture shows in the Windows Camera app and in OBS, Automatic streaming starts and stops with the app, and uninstalling removes the camera from both.
 
 ### Linux system setup
 
-<!-- due: .github/workflows/rust-package.yml rust/tools/package_linux.sh rust/tools/package_appimage.sh rust/tools/bundle_gphoto2.sh rust/tools/build_libxml2.sh rust/tools/AppRun rust/tools/fonts.conf rust/tools/start.sh rust/tools/main_stub.py rust/tools/build_ffmpeg.sh rust/crates/outputs/src/linux_setup.rs rust/crates/outputs/src/v4l2.rs rust/crates/system/src/autostart.rs rust/crates/system/src/hotkeys_portal.rs -->
+<!-- due: tools/install.sh .github/workflows/rust-package.yml rust/tools/package_linux.sh rust/tools/package_appimage.sh rust/tools/bundle_gphoto2.sh rust/tools/build_libxml2.sh rust/tools/AppRun rust/tools/fonts.conf rust/tools/start.sh rust/tools/main_stub.py rust/tools/build_ffmpeg.sh rust/crates/outputs/src/linux_setup.rs rust/crates/outputs/src/v4l2.rs rust/crates/system/src/autostart.rs rust/crates/system/src/hotkeys_portal.rs -->
 
 - [ ] With the module not loaded, Start shows a prompt once with the startup box ticked and after a reboot Start shows no prompt. Unticked, the prompt returns after a reboot.
 - [ ] With the startup box ticked, the extra cameras Telescope #2 to #4 are still there after adding them and rebooting. Removing them and rebooting leaves only Telescope. A setup from before the rename shows Telescope after Unload and Load, and after a reboot too.
@@ -80,11 +80,13 @@ The APK signing key lives in the repository secrets (see [Packaging and CI](pack
 
 The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-Fi.
 
-<!-- due: android/app/src/main/kotlin/com/telescope/Pairing.kt android/app/src/main/kotlin/com/telescope/PairedComputers.kt android/app/src/main/kotlin/com/telescope/SessionServer.kt android/app/src/main/kotlin/com/telescope/SessionEndpoint.kt android/app/src/main/kotlin/com/telescope/LanAnnouncer.kt android/app/src/main/kotlin/com/telescope/Presence.kt android/app/src/main/kotlin/com/telescope/PresenceWorker.kt android/app/src/main/kotlin/com/telescope/PresenceSockets.kt android/app/src/main/kotlin/com/telescope/WifiLink.kt android/app/src/main/kotlin/com/telescope/TlsIdentity.kt android/app/src/main/kotlin/com/telescope/PhoneTls.kt android/app/src/main/kotlin/com/telescope/ScanActivity.kt android/app/src/main/kotlin/com/telescope/SetupSteps.kt android/app/src/main/kotlin/com/telescope/WaitingService.kt android/app/src/main/kotlin/com/telescope/Foreground.kt android/app/src/main/kotlin/com/telescope/RemoteStartNotice.kt android/app/src/main/kotlin/com/telescope/OldComputerNotice.kt rust/crates/link/** rust/tools/test_fake_presence.py ; packages: certifi -->
+<!-- due: android/app/src/main/kotlin/com/telescope/Pairing.kt android/app/src/main/kotlin/com/telescope/PairRequests.kt android/app/src/main/kotlin/com/telescope/PairedComputers.kt android/app/src/main/kotlin/com/telescope/SessionServer.kt android/app/src/main/kotlin/com/telescope/SessionEndpoint.kt android/app/src/main/kotlin/com/telescope/LanAnnouncer.kt android/app/src/main/kotlin/com/telescope/Presence.kt android/app/src/main/kotlin/com/telescope/PresenceWorker.kt android/app/src/main/kotlin/com/telescope/PresenceSockets.kt android/app/src/main/kotlin/com/telescope/WifiLink.kt android/app/src/main/kotlin/com/telescope/TlsIdentity.kt android/app/src/main/kotlin/com/telescope/PhoneTls.kt android/app/src/main/kotlin/com/telescope/ScanActivity.kt android/app/src/main/kotlin/com/telescope/SetupSteps.kt android/app/src/main/kotlin/com/telescope/WaitingService.kt android/app/src/main/kotlin/com/telescope/Foreground.kt android/app/src/main/kotlin/com/telescope/RemoteStartNotice.kt android/app/src/main/kotlin/com/telescope/OldComputerNotice.kt rust/crates/link/** rust/tools/test_fake_presence.py android/app/src/main/kotlin/com/telescope/AccessoryActivity.kt android/app/src/main/kotlin/com/telescope/AccessoryLink.kt android/app/src/main/kotlin/com/telescope/AccessoryService.kt android/app/src/main/kotlin/com/telescope/AccessorySession.kt android/app/src/dev/res/xml/accessory_filter.xml ; packages: certifi -->
 
-- [ ] Add phone by QR over Wi-Fi on Linux and on Windows and by plugging in over USB on Windows.
-- [ ] The setup guide ticks each step as it's done and the video stage replaces it after the first stream. The APK installs through its QR download link and through its own Install over USB button.
-- [ ] With USB and the debugging prompt not yet accepted, Add phone asks to allow it and pairs once it's accepted.
+- [ ] Add a phone by QR over Wi-Fi on Linux and on Windows and by plugging in over USB on Windows.
+- [ ] The setup guide ticks each step as it's done. The video stage replaces it during the first stream and it comes up again afterwards until an app has read the camera or it's closed. The APK installs through its QR download link and through its own Install over USB button.
+- [ ] With USB and the debugging prompt not yet accepted, Add a source asks to allow it and pairs once it's accepted.
+- [ ] A phone with Telescope open shows under Found on your network. Add brings up the same code on both screens. Codes match on the computer plus Accept on the phone pairs it (either order). Decline or a closed app is named on the computer with Try again.
+- [ ] A plugged-in phone with Telescope open and USB debugging allowed pairs without a click. With the app closed it shows under Plugged in with a note to open it.
 - [ ] With one phone paired with two computers, both stream (one at a time) and removing one computer on the phone leaves the other working.
 - [ ] With an offline router (no WAN uplink at all), pairing still works and the QR code lists the LAN address.
 - [ ] With a VPN on the desktop only (LAN access permitted), pairing works over the LAN address (the QR lists the LAN address along with the VPN one).
@@ -102,6 +104,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] With both apps on this build, presence on UDP 7483 finds a phone that gets a new IP again without re-pairing. With UDP 7483 blocked, the stream still starts over HTTPS.
 - [ ] USB-only viewers hold no Wi-Fi performance lock.
 - [ ] With the window closed to the tray, a phone waiting and Automatic streaming off, the phone stops getting checked (no new `/v1/ping` in its logs) and opening the window checks it straight away.
+- [ ] On Linux with the USB link set up, a paired phone on the cable shows a one-time prompt to open Telescope and streams over USB accessory mode. Closing the phone app or pulling the cable mid-stream recovers. After quitting Telescope the phone is in its usual USB mode. Without the setup the cable still works through adb.
 
 ### Streaming
 
@@ -126,20 +129,32 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 - [ ] With the phone in the foreground, the desktop's Start and Stop control the camera, also with the screen dark. A lens, size and OIS setting picked on the desktop return after Stop and Start and the phone's Stop streaming stops the stream.
 - [ ] On the Auto lens, the lens marks on the zoom slider switch to the telephoto (the dot turns lavender) and panning out of its view falls back (red dot). Sliding the zoom back and forth quickly on the telephoto doesn't turn the dot red. Scrolling the preview zooms around the mouse, dragging pans and the lens outlines show and fade.
-- [ ] Zoom and Brightness sliders and the pan pad stick at their neutral spots and marks when dragged but not with the arrow keys, and Temperature and Tint don't stick. A double-click resets them all.
+- [ ] When dragged, the Zoom slider sticks at its marks and the pan pad sticks to the outlines of longer lenses, but neither does with the arrow keys. Brightness, Temperature and Tint don't stick. A double-click resets them all.
 - [ ] With Point focus, clicking a near and a far object in the preview focuses each (with and without zoom, flip and rotation), exposure follows the point in auto and Auto returns to continuous. The pop-out works the same.
 - [ ] With Presets, switching between two presets while streaming changes lens, exposure, WB, zoom and fps together. A second phone doesn't see the first one's presets.
 
+### Phone camera controls
+
+<!-- due: android/app/src/main/kotlin/com/telescope/AeHandoff.kt android/app/src/main/kotlin/com/telescope/CameraControls.kt android/app/src/main/kotlin/com/telescope/CogPanel.kt android/app/src/main/kotlin/com/telescope/ControlScales.kt android/app/src/main/kotlin/com/telescope/ControlViews.kt android/app/src/main/kotlin/com/telescope/DeviceOrientation.kt android/app/src/main/kotlin/com/telescope/FakeCameraControls.kt android/app/src/main/kotlin/com/telescope/FlipHold.kt android/app/src/main/kotlin/com/telescope/LensReset.kt android/app/src/main/kotlin/com/telescope/LensZoom.kt android/app/src/main/kotlin/com/telescope/OverlayGeometry.kt android/app/src/main/kotlin/com/telescope/PhoneCameraControls.kt android/app/src/main/kotlin/com/telescope/PhoneControls.kt android/app/src/main/kotlin/com/telescope/PreviewControlsView.kt android/app/src/main/kotlin/com/telescope/PreviewLayoutRules.kt android/app/src/main/kotlin/com/telescope/PreviewLook.kt android/app/src/main/kotlin/com/telescope/PreviewOptions.kt android/app/src/main/kotlin/com/telescope/PreviewOverlayView.kt android/app/src/main/kotlin/com/telescope/PreviewPass.kt android/app/src/main/kotlin/com/telescope/PreviewPassHost.kt android/app/src/main/kotlin/com/telescope/ZoomViews.kt rust/tools/test_fake_controls.py rust/crates/effects/src/transforms.rs -->
+
+- [ ] On a real phone, tapping to focus and switching A off on any control never flashes the picture dark, also with Peaking on.
+- [ ] In a dim room, switching A off for exposure keeps the picture as bright as it was. If the camera never reports a locked frame, A off still takes effect as Hold and the picture doesn't move. With the phone set to a language that writes a decimal comma, the dials show it.
+- [ ] Tap to focus lands where you tapped with the phone held upright and sideways. Nothing moves while focus is off auto.
+- [ ] Peaking sits on what's sharp and Magnify eases in while a finger is on the focus ruler and out again when it lifts. Zebras show on a bright window.
+- [ ] The level reads level on a table and turns green when the phone is level.
+- [ ] With Transforms set to Flip upside down and then Any way, turning the phone changes the picture on the desktop to match.
+- [ ] A lens switched on the phone shows on the desktop. A change made on the desktop shows on the phone with its toast.
+
 ### Photos
 
-<!-- due: android/app/src/main/kotlin/com/telescope/StillCapture.kt android/app/src/main/kotlin/com/telescope/StillCatalog.kt android/app/src/main/kotlin/com/telescope/StillJobs.kt android/app/src/main/kotlin/com/telescope/StillOptions.kt android/app/src/main/kotlin/com/telescope/StillRebuild.kt android/app/src/main/kotlin/com/telescope/CameraSessionController.kt android/app/src/main/kotlin/com/telescope/PreviewRecovery.kt android/app/src/main/kotlin/com/telescope/MjpegServer.kt rust/crates/effects/src/photos.rs rust/tools/fake_phone_still.jpg rust/tools/test_fake_still.py -->
+<!-- due: android/app/src/main/kotlin/com/telescope/StillCapture.kt android/app/src/main/kotlin/com/telescope/TorchSettle.kt android/app/src/main/kotlin/com/telescope/StillCatalog.kt android/app/src/main/kotlin/com/telescope/StillJobs.kt android/app/src/main/kotlin/com/telescope/StillOptions.kt android/app/src/main/kotlin/com/telescope/StillRebuild.kt android/app/src/main/kotlin/com/telescope/CameraSessionController.kt android/app/src/main/kotlin/com/telescope/PreviewRecovery.kt android/app/src/main/kotlin/com/telescope/MjpegServer.kt rust/crates/effects/src/photos.rs rust/tools/fake_phone_still.jpg rust/tools/test_fake_still.py -->
 
 - [ ] When a JPEG is taken while streaming on Light, the video continues (a short hitch the first time only). On Heavy it pauses for about two seconds and recovers. Either way the photo is the lens's full size, upright with the desktop's rotation.
 - [ ] With RAW and JPEG together on a phone that lists RAW, the DNG opens in a raw editor with the right colours and orientation. The same with full resolution on a 50 MP or 200 MP phone, where the file is the sensor's real size.
 - [ ] With Night, HDR and Bokeh on a phone whose maker offers them, the video pauses for a few seconds and picks up again without a reconnect, and the photo looks like the phone's own camera app.
 - [ ] With a 10 s long exposure in the dark, an exposure bracket and a focus bracket, the brackets really step (brightness, then near to far) and the stream returns after each.
 - [ ] When the lens or the size is switched during a timer, or the camera is turned off during one, the photo fails or goes ahead cleanly and the next one works.
-- [ ] In the Photos card on a phone and on a DSLR in M mode, ISO, Shutter and How many step with their arrows, the mouse wheel and Left and Right, holding an arrow repeats (in threes on a long list) and stops on release. Clicking the value opens the whole list. The tiles wrap cleanly when the card is narrow and Timer and Save in remain on one line.
+- [ ] In the Photos card on a phone and on a DSLR in M mode, ISO, Shutter and How many change by dragging the dial, clicking a neighbouring value, the mouse wheel and Left and Right. Holding a key repeats and stops on release. The tiles wrap cleanly when the card is narrow and Timer and Save in remain on one line.
 
 ### Microphone
 
@@ -168,12 +183,12 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] With Start set to "When an app opens the camera" and Stop to "When no app uses the camera, if it started the stream" on Linux and Windows, opening the camera in OBS or a call starts the stream and closing it stops it 15 s later.
 - [ ] Windows, Stop set to "when no app uses the camera, even if you started it": a stream started manually before any app opened the camera stops after the wait.
 - [ ] To test Camera off, press the camera button under the preview in a call using both Telescope devices. The call shows the wait screen and still hears the mic, the phone's camera light goes out and the tray icon loses its red dot. Press it again and the picture returns.
-- [ ] To start with the mic only, press the camera button with the mic on, then **Start mic only**. The phone opens no camera and the call hears the mic.
+- [ ] To start with the mic only, press the camera button with the mic on, then **Start mic only**. The phone opens no camera and the call hears the mic. Stop and restart Telescope and check the button still reads **Start mic only**. With Start set to "When an app opens the camera", opening the camera still starts with the picture.
 - [ ] With the mic on and Stop set to "when no app uses the camera": turn the camera off in the call. After the wait only the camera turns off and turning it back on in the call restores the picture.
 - [ ] With a phone in the background (screen off, **Wait for my computer** on), turn the camera off and on again. It resumes and if another app holds the camera it remains off with a banner explaining why.
 - [ ] With the wait screen, a chosen image and a GIF reach apps and Mirror flips them. Starting and stopping a stream while a call has the camera open leaves the call showing the picture.
 - [ ] Tray minimise and restore work.
-- [ ] For the phone app's Black screen, tap it next to Preview while streaming. The screen goes pure black at the lowest brightness without the status and nav bars and the stream doesn't stutter going in or out. One tap shows the hint, a double tap or Back shows the app again and the brightness returns. Stopping the stream from the computer, the power button or the Home button also show the app again.
+- [ ] For the phone app's Black screen, tap it next to Preview while streaming and once with no stream. The screen goes pure black at the lowest brightness without the status and nav bars and the stream doesn't stutter going in or out. One tap shows the hint, a double tap or Back shows the app again and the brightness returns. Starting or stopping the stream from the computer leaves it black. The power button and the Home button leave it black too: the app is still black with the hint showing when you return, and only a double tap or Back shows it.
 
 ### Browser camera
 
@@ -185,11 +200,49 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] Android in Chrome and a second computer's browser behave the same. Resolution and Frame rate on the card change what arrives. New link drops the browser and the old code stops working. Opening the link in a second tab replaces the first.
 - [ ] On Windows the firewall prompt (or a rule) lets port 7481 through and picking a phone again stops the server.
 
+### LensLink Camera
+
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/lenslink/** rust/crates/streams/src/usbmux/** -->
+
+- [ ] With the LensLink app's camera started on an iPhone, **Add a source**, **iPhone with LensLink** lists the phone under Found on your network. **Add** picks it and Start shows the picture. With the app set to HEVC, HDR or Log, Telescope switches it to H.264 in standard colour and the picture arrives. While the app is waiting for the camera the preview shows "Start the camera in LensLink". Stop works at any point.
+- [ ] Adding the same phone by its IP address works too. It is still there after a restart, can be renamed, hidden and removed, and a phone added from the list is still reached after its address changes.
+- [ ] `dev --keep --lenslink <phone ip>` and plain `--lenslink` still list a LensLink Camera source that streams.
+- [ ] Turn the Microphone card on with **Send phone mic to OBS** on in LensLink. The phone's voice comes out of the virtual mic for a few minutes without clicks or gaps and the meter moves. Turning that toggle off brings up a hint on the card to turn it on. The sound returns within seconds of doing so.
+- [ ] Start with `dev --keep --lenslink usb`, the iPhone on a cable and Wi-Fi off. Picture and mic arrive. Unplug the cable, then close LensLink. The waiting screen shows what to do each time and streaming resumes once it's done. Check Windows with Apple Devices installed too.
+
+### Network stream
+
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/core/src/h264.rs rust/crates/streams/src/network/** -->
+
+- [ ] **Add a source**, **Network stream**, **RTSP** with a camera's address adds it, Start shows the picture and Stop works while it is still connecting. A camera that sends HEVC shows the H.264 note.
+- [ ] **SRT** and **RTMP** with a port: the address under the port is this computer's and follows the port typed. Start waits for the app, the picture arrives once it sends to the copied address and returns after the app stops and starts again.
+- [ ] Added streams are still there after a restart, can be renamed, hidden and removed. `dev --keep --srt-listen 9000` still lists a Network stream source.
+
+### Moblin Mobcam
+
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/mobcam/** rust/crates/streams/src/usbmux/** -->
+
+- [ ] With an iPhone on a cable, set Moblin's stream URL to `mobcam://localhost:7790` and its codec to H.264, go live and start the desktop with `dev --keep --mobcam`. The picker lists Moblin Mobcam and the picture arrives the right way up. Changing the resolution in Moblin carries on at the new size, closing Moblin and opening it again brings the picture back, and Stop works at any point. Unplug the cable, then stop the stream in Moblin. The waiting screen shows what to do each time. Check Windows with Apple Devices installed too.
+
+### Android through scrcpy
+
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/core/src/adb.rs rust/crates/streams/src/scrcpy/** rust/crates/streams/scrcpy/** rust/crates/streams/ui/scrcpy.slint -->
+
+With an Android 12 or newer phone that has USB debugging on. The Telescope app isn't needed.
+
+- [ ] Plugged in, **Android through scrcpy** in the source picker starts a stream. With the screen on, start it with the phone upright and on each side, for Back and Front. The picture is upright each time. Switching Camera between Back and Front, and picking another Resolution and Frame rate, changes what arrives.
+- [ ] After `adb pair` and `adb connect` over Wi-Fi with the cable out, the phone shows on the card as (Wi-Fi) and streams.
+- [ ] Unplugging the phone mid-stream shows the wait screen and plugging it back in picks the stream up. Switching the phone's Wi-Fi off and on does the same for a wireless one.
+- [ ] With the Telescope app on the same phone streaming, starting this source shows that the app is using the camera. The app's stream carries on.
+- [ ] Stop works at once while streaming and while it waits for a phone, and no `scrcpy` process is left on the phone (`adb shell ps -A | grep app_process`).
+- [ ] The picture shows in a call app or OBS through the virtual camera and the Camera card is hidden.
+- [ ] Switching the mic on from the Microphone card mid-stream puts the phone's sound on the virtual mic without restarting the picture, on USB and over Wi-Fi. Switching it off leaves the picture running, and after Stop the mic is silent.
+
 ### Webcams
 
 <!-- due: rust/crates/outputs/src/webcam*.rs rust/crates/outputs/src/scan_pace.rs rust/crates/outputs/src/webcam/** rust/crates/outputs/src/webcam_capture/** rust/crates/outputs/src/webcams/** rust/crates/outputs/ui/webcam.slint -->
 
-- [ ] A USB webcam shows in the device picker under its own name, and Telescope's own cameras (Telescope, OBS Virtual Camera) don't. Start streams it to the virtual camera and Background, Chroma key and Transforms work on it.
+- [ ] A USB webcam shows in the source picker under its own name, and Telescope's own cameras (Telescope, OBS Virtual Camera) don't. Start streams it to the virtual camera and Background, Chroma key and Transforms work on it.
 - [ ] Resolution and Frame rate on the Webcam card change what arrives. 1080p at 30 fps on a USB 2 webcam shows MJPEG on the card.
 - [ ] With the webcam open in another app (a browser's camera test page will do) Start gives a banner naming the app on Linux. Closing it there lets the stream start without any button press.
 - [ ] Unplugging the webcam mid-stream shows the wait screen and plugging it back in picks the stream up again. Plugging one in while Telescope runs adds it to the picker within a few seconds.
@@ -203,9 +256,9 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 <!-- due: rust/crates/outputs/src/spout/** rust/crates/outputs/src/spout_shared/** rust/crates/outputs/src/pipewire/** rust/crates/outputs/ui/spout.slint rust/crates/outputs/src/spout_send/** rust/crates/outputs/ui/spout_send.slint -->
 
-- [ ] Spout send (Lab, Streaming and devices). With a stream running, **Share this stream** on the Spout send card makes a sender called Telescope and the phone's name. On Windows OBS's Spout source and a Spout demo receiver show the picture and follow a size change, on Linux OBS's PipeWire capture lists it as a camera. Switching it off or stopping the stream removes it within a few seconds. With Several cameras on, the stream going to the Telescope camera shares the combined picture
+- [ ] Spout send (Streaming and devices). With a stream running, **Share this stream** on the Spout send card makes a sender called Telescope and the phone's name. On Windows OBS's Spout source and a Spout demo receiver show the picture and follow a size change, on Linux OBS's PipeWire capture lists it as a camera. Switching it off or stopping the stream removes it within a few seconds. With Several cameras on, the stream going to the Telescope camera shares the combined picture
 - [ ] Spout send's **Transparent background** shares a cut-out stream. A program that lays pictures over others shows the person with nothing behind them. The virtual camera still shows the normal picture. Switching it off returns Background to what it was
-- [ ] Windows with Spout capture switched on. A Spout sender (OBS with its Spout output, or Spout2's demo sender) shows in the device picker under its own name. Start streams it at the frame rate on the card with the right colours. Background works on it.
+- [ ] Windows with Spout capture switched on. A Spout sender (OBS with its Spout output, or Spout2's demo sender) shows in the source picker under its own name. Start streams it at the frame rate on the card with the right colours. Background works on it.
 - [ ] Closing the sender mid-stream shows the wait screen and opening it again picks the stream up. Stop is instant.
 - [ ] On Linux a Windows game or program sending Spout under Proton with Spout2PW shows in the picker and streams the same way. With PipeWire stopped when Telescope starts and started later, the sender still shows up.
 - [ ] Linux, from the AppImage on a machine without libpipewire. Telescope starts and Spout capture lists nothing.
@@ -220,12 +273,12 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### Settings, keyboard and folding
 
-<!-- due: rust/crates/system/src/shortcuts.rs rust/crates/system/ui/shortcuts.slint rust/crates/system/src/hotkeys*.rs rust/crates/system/src/keys.rs rust/crates/system/src/tray*.rs rust/crates/system/src/icon.rs rust/crates/system/src/memory.rs rust/crates/system/src/lib.rs rust/crates/system/src/version.rs rust/crates/system/src/test_bus.rs rust/crates/setup/** -->
+<!-- due: rust/crates/system/src/shortcuts.rs rust/crates/system/ui/shortcuts.slint rust/crates/system/src/hotkeys*.rs rust/crates/system/src/keys.rs rust/crates/system/src/tray*.rs rust/crates/system/src/boundary.rs rust/crates/system/src/icon.rs rust/crates/system/src/memory.rs rust/crates/system/src/lib.rs rust/crates/system/src/version.rs rust/crates/system/src/test_bus.rs rust/crates/setup/** -->
 
 - [ ] Every Settings tab opens and the settings button shows the window again on the tab it was left on.
 - [ ] For folding, clicking a card title and a section title folds and unfolds them, Tab reaches the titles and Space or Enter toggles them. A shortcut for a control in a folded card still works. Folds return after a restart.
 - [ ] Tab through the tiles and switches, use rotation and pan shortcuts saved before this release, pan with arrow keys and Home on the pan pad, open and pick from a dropdown with the keyboard and inspect labels with a screen reader.
-- [ ] In Your devices, Rename works, Change name changes what a newly paired phone shows and saved browsers are listed with the phones.
+- [ ] In the Sources tab, the pencil renames a phone, a plugged-in webcam and the Browser camera, the name field under This computer changes what a newly paired phone shows, the eye hides a source from the picker and saved browsers are listed under Your sources. An old config opens with the Browser camera added and the phones where they were.
 - [ ] With plugins, installing a newer `.zip` of an added plugin asks, replaces it with its settings preserved and leaves it switched off. One with a GitHub `repo` shows its link and, once a release is newer, a line about it on its tile. **Install updates without asking** asks before it goes on.
 
 ### MCP server

@@ -54,7 +54,6 @@
             android:insetTop="4dp"
             android:insetBottom="4dp"
             android:contentDescription="@string/black_screen_button"
-            android:visibility="gone"
             app:icon="@drawable/ic_moon"
             app:iconSize="16dp"
             app:iconPadding="0dp"
@@ -361,7 +360,7 @@
                             android:layout_weight="1"
                             android:minHeight="48dp"
                             android:layout_marginStart="4dp"
-                            android:text="@string/pair_new" />
+                            android:text="@string/pair_a_computer" />
 
                     </LinearLayout>
                 </LinearLayout>

@@ -16,7 +16,7 @@ pub const DELAY: usize = 2 * FRAME;
 
 /// One frame at a time, in place of rnnoise_process_frame: float samples at 16-bit scale.
 pub trait FrameProcessor: Send {
-    fn process_frame(&mut self, out: &mut [f32], input: &[f32]);
+    fn process_frame(&mut self, out: &mut [f32; FRAME], input: &[f32; FRAME]);
 }
 
 type Create = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
@@ -125,7 +125,7 @@ impl Rnnoise {
 }
 
 impl FrameProcessor for Rnnoise {
-    fn process_frame(&mut self, out: &mut [f32], input: &[f32]) {
+    fn process_frame(&mut self, out: &mut [f32; FRAME], input: &[f32; FRAME]) {
         // SAFETY: both are FRAME samples long, which is what the library said it takes
         unsafe { (self.lib.process)(self.state, out.as_mut_ptr(), input.as_ptr()) };
     }
@@ -171,7 +171,7 @@ impl<P: FrameProcessor> Denoise for Denoiser<P> {
         all.extend_from_slice(samples);
         let whole = all.len() - all.len() % FRAME;
         let mut out = std::mem::take(&mut self.out);
-        let mut frame = vec![0f32; FRAME];
+        let mut frame = [0f32; FRAME];
         for chunk in all[..whole].as_chunks::<FRAME>().0 {
             match self.state.as_mut() {
                 Some(state) => state.process_frame(&mut frame, chunk),
@@ -217,7 +217,7 @@ mod tests {
     struct EchoState(Echo);
 
     impl FrameProcessor for EchoState {
-        fn process_frame(&mut self, out: &mut [f32], input: &[f32]) {
+        fn process_frame(&mut self, out: &mut [f32; FRAME], input: &[f32; FRAME]) {
             self.0.frames.lock().unwrap().push(input.to_vec());
             out.copy_from_slice(input);
         }

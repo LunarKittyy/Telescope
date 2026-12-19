@@ -21,6 +21,9 @@ event focus_point(x: f32, y: f32)
 event focus_point_available(available: bool)
 event focus_point_picked(x: f32, y: f32)
 event forget_source_requested(source_id: String)
+event found_kind_sources(kind: String, sources: Vec<FoundSource>)
+event found_source_added(source_id: String)
+event found_sources(sources: Vec<FoundSource>)
 event frame_size_changed(source_id: String, width: u32, height: u32)
 event idle_outputs(slots: Vec<u32>)
 event lens_boxes(boxes: Vec<LensBox>, moved: bool)
@@ -35,6 +38,7 @@ event mic_changed(enabled: bool, muted: bool)
 event motion_seen(source_id: String, owner: String, zones: Vec<u32>)
 event people_seen(source_id: String, people: Vec<Value>)
 event people_tracked(source_id: String, tracks: Vec<Value>, count: u32)
+event phone_control_refused(source_id: String, session: u64, shown: bool, action: String, error: String)
 event phone_polled(source_id: String, session: u64, shown: bool, state: Value)
 event phone_ready(phone_id: String, ready: bool)
 event phone_state_updated(state: Value)
@@ -57,8 +61,15 @@ event settings_touched(ids: Vec<String>, changed: bool)
 event setup_guide_requested()
 event setup_needed(showing: bool)
 event shared_changed(key: String)
+event source_added(source_id: String)
+event source_address_entered(kind: String, address: String, choice: String)
+event source_kind_offered(offer: SourceKindOffer)
+event source_kind_removed(kind: String)
+event source_kind_step_opened(kind: String)
+event source_refused(kind: String, text: String)
 event source_selected(source_id: String)
 event source_shown(source_id: String)
+event source_status(source_id: String, kind: String, text: String, detail: String)
 event stats_updated(snapshot: Snapshot)
 event still_busy_changed(source_id: String, busy: bool)
 event still_caps_changed(source_id: String)
@@ -80,6 +91,7 @@ event streams_changed(count: u32)
 event timer_fired(owner: String, token: String)
 event update_requested()
 event vcam_opened(width: u32, height: u32)
+event view_adopted(zoom: f32, pan_x: f32, pan_y: f32)
 event view_changed(view: View)
 event view_dragged(du: f32, dv: f32)
 event view_pannable(pannable: bool)
@@ -303,6 +315,9 @@ payload PreviewMessage.total_ms: number
 payload RememberedSource.detail: text
 payload RememberedSource.id: text
 payload RememberedSource.name: text
+payload SourceName.about.added: true or false
+payload SourceName.about.description: text
+payload SourceName.about.icon: text
 payload SourceName.id: text
 payload SourceName.name: text
 payload StillCaps.shot.freezes_from_ns: number

@@ -12,10 +12,16 @@ static NEXT: AtomicUsize = AtomicUsize::new(0);
 
 pub struct Guard;
 
+/// layout with room for the canary, or None when that's past what an allocation can be.
+fn with_canary(layout: Layout) -> Option<Layout> {
+    layout.size().checked_add(CANARY).and_then(|size| Layout::from_size_align(size, layout.align()).ok())
+}
+
 // SAFETY: a thin wrapper over System that asks for CANARY more bytes than the caller sees
 unsafe impl GlobalAlloc for Guard {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        let p = System.alloc(Layout::from_size_align_unchecked(layout.size() + CANARY, layout.align()));
+        let Some(more) = with_canary(layout) else { return std::ptr::null_mut() };
+        let p = System.alloc(more);
         if !p.is_null() {
             std::ptr::write_bytes(p.add(layout.size()), FILL, CANARY);
         }
@@ -31,6 +37,7 @@ unsafe impl GlobalAlloc for Guard {
                 OVERRUNS[at].store(layout.size(), Ordering::Relaxed);
             }
         }
+        // alloc only hands out what with_canary accepted
         System.dealloc(p, Layout::from_size_align_unchecked(layout.size() + CANARY, layout.align()));
     }
 }

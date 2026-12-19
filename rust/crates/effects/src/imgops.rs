@@ -704,8 +704,9 @@ impl Remap {
 
     /// places holds w * h positions (x, y) in the source, in 32nds of a pixel.
     pub fn new(w: usize, h: usize, src_w: usize, src_h: usize, places: &[(i32, i32)]) -> Remap {
-        let stride = src_w * 3;
-        let src_len = stride * src_h;
+        let stride = src_w.checked_mul(3).expect("a picture too wide to address");
+        // Spots are u32 offsets into the source
+        let src_len = stride.checked_mul(src_h).filter(|&n| u32::try_from(n).is_ok()).expect("a picture too big to warp");
         // Two taps along an axis, as the first one and how far towards the second. The last pixel is reached from the one before it
         let axis = |q: i32, n: usize| -> (usize, u8) {
             let (at, part) = (q >> 5, (q & 31) as u8);
@@ -746,7 +747,8 @@ impl Remap {
     /// Row y of the warped picture, `w * 3` bytes, for a caller that uses each row as it is made.
     pub fn run_row(&self, src: &[u8], y: usize, line: &mut [u8]) {
         let (w, stride) = (self.w, self.stride);
-        debug_assert_eq!(src.len(), self.src_len);
+        // The spots and roomy were worked out for this size, and the SIMD loops read without looking
+        assert_eq!(src.len(), self.src_len, "a remap is made for one size of picture");
         let (first, end, roomy) = self.rows[y];
         let (first, end) = (first as usize, end as usize);
         let (before, rest) = line.split_at_mut(first * 3);
@@ -767,8 +769,13 @@ fn remap_row(src: &[u8], stride: usize, spots: &[Spot], out: &mut [u8], roomy: b
     let mut done = 0;
     #[cfg(target_arch = "x86_64")]
     if roomy && std::arch::is_x86_feature_detected!("ssse3") {
-        // SAFETY: the processor was just asked, and roomy says every spot of this row can be read 8 bytes at a time on both rows
-        done = if std::arch::is_x86_feature_detected!("avx2") { unsafe { remap_row_avx2(src, stride, spots, out) } } else { unsafe { remap_row_ssse3(src, stride, spots, out) } };
+        done = if std::arch::is_x86_feature_detected!("avx2") {
+            // SAFETY: AVX2 was just detected, and roomy says every spot of this row can be read 8 bytes at a time on both rows
+            unsafe { remap_row_avx2(src, stride, spots, out) }
+        } else {
+            // SAFETY: SSSE3 was detected above, and roomy holds as for AVX2
+            unsafe { remap_row_ssse3(src, stride, spots, out) }
+        };
     }
     #[cfg(not(target_arch = "x86_64"))]
     let _ = roomy;
@@ -784,6 +791,9 @@ fn remap_row(src: &[u8], stride: usize, spots: &[Spot], out: &mut [u8], roomy: b
 }
 
 /// All but the last spot of a row, one at a time, as the last would write past the row. Answers how many it did.
+///
+/// # Safety
+/// The CPU has SSSE3, `out` holds 3 bytes per spot, and `src` has 8 readable bytes at every spot's `at` and at `at + stride`.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "ssse3")]
 unsafe fn remap_row_ssse3(src: &[u8], stride: usize, spots: &[Spot], out: &mut [u8]) -> usize {
@@ -799,19 +809,23 @@ unsafe fn remap_row_ssse3(src: &[u8], stride: usize, spots: &[Spot], out: &mut [
         let (fx, fy) = (spot.fx as i16, spot.fy as i32);
         let across = _mm_set1_epi16((fx << 8) | (32 - fx));
         let down = _mm_set1_epi32((fy << 16) | (32 - fy));
+        // The caller's 8 readable bytes on both rows cover these two loads
         let top = from.add(spot.at as usize).cast();
         let top = _mm_maddubs_epi16(_mm_shuffle_epi8(_mm_loadl_epi64(top), side_by_side), across);
         let below = from.add(spot.at as usize + stride).cast();
         let below = _mm_maddubs_epi16(_mm_shuffle_epi8(_mm_loadl_epi64(below), side_by_side), across);
         let sums = _mm_madd_epi16(_mm_unpacklo_epi16(top, below), down);
         let px = _mm_shuffle_epi8(_mm_srli_epi32::<10>(_mm_add_epi32(sums, round)), bytes);
-        // 4 bytes down, the last one lands on the next pixel, which comes after it
+        // 4 bytes down, the last one lands on the next pixel, which comes after it (the last spot is never stored here)
         to.add(i * 3).cast::<i32>().write_unaligned(_mm_cvtsi128_si32(px));
     }
     done
 }
 
 /// remap_row_ssse3 two pixels at a time; answers how many it did (an even number, never the last pixel).
+///
+/// # Safety
+/// As remap_row_ssse3, with AVX2.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 unsafe fn remap_row_avx2(src: &[u8], stride: usize, spots: &[Spot], out: &mut [u8]) -> usize {
@@ -829,6 +843,7 @@ unsafe fn remap_row_avx2(src: &[u8], stride: usize, spots: &[Spot], out: &mut [u
         let across = lanes(_mm_set1_epi16((fx_a << 8) | (32 - fx_a)), _mm_set1_epi16((fx_b << 8) | (32 - fx_b)));
         let (fy_a, fy_b) = (a.fy as i32, b.fy as i32);
         let down = lanes(_mm_set1_epi32((fy_a << 16) | (32 - fy_a)), _mm_set1_epi32((fy_b << 16) | (32 - fy_b)));
+        // The caller's 8 readable bytes on both rows cover these four loads
         let top = lanes(_mm_loadl_epi64(from.add(a.at as usize).cast()), _mm_loadl_epi64(from.add(b.at as usize).cast()));
         let top = _mm256_maddubs_epi16(_mm256_shuffle_epi8(top, side_by_side), across);
         let below = lanes(_mm_loadl_epi64(from.add(a.at as usize + stride).cast()), _mm_loadl_epi64(from.add(b.at as usize + stride).cast()));
@@ -864,6 +879,14 @@ mod tests {
         (17, 11, 3, 5, 4, &[44, 73, 196, 57, 76, 125, 115, 38, 91, 106, 175, 97, 178, 136, 251, 208, 174, 207, 167, 102, 97, 98, 35, 97, 30, 118, 76, 147, 170, 56, 143, 250, 189, 10, 106, 100, 18, 178, 9, 151, 30, 45, 130, 112, 118, 247, 228, 154, 184, 250, 25, 114, 113, 190, 83, 163, 68, 43, 18, 140, 218, 215, 43, 173, 15, 138, 238, 244, 42, 11, 154, 38, 215, 79, 199, 143, 37, 98, 184, 112, 16, 151, 165, 91, 85, 16, 84, 61, 39, 237, 96, 13, 227, 32, 10, 103, 73, 48, 127, 211, 120, 153, 193, 24, 129, 154, 246, 103, 67, 148, 195, 247, 170, 95, 147, 243, 44, 129, 10, 55, 202, 123, 241, 1, 60, 205, 248, 171, 138, 180, 166, 3, 153, 84, 232, 76, 190, 59, 63, 127, 17, 131, 195, 223, 131, 117, 197, 23, 180, 231, 134, 169, 170, 223, 116, 136, 248, 146, 177, 33, 145, 56, 122, 216, 106, 202, 86, 216, 83, 28, 146, 123, 147, 31, 232, 241, 110, 121, 91, 155, 51, 23, 103, 231, 18, 219, 232, 245, 51, 29, 217, 145, 127, 1, 230, 71, 16, 221, 60, 37, 244, 210, 22, 144, 160, 73, 69, 49, 53, 85, 14, 192, 25, 58, 139, 237, 23, 131, 213, 62, 201, 68, 101, 141, 29, 40, 150, 12, 68, 176, 56, 46, 147, 67, 142, 96, 120, 141, 81, 226, 121, 161, 49, 248, 19, 11, 62, 164, 189, 47, 93, 149, 229, 123, 215, 145, 67, 109, 132, 15, 78, 102, 84, 96, 129, 53, 187, 251, 136, 93, 52, 105, 89, 164, 155, 54, 64, 42, 79, 61, 204, 72, 159, 182, 81, 31, 190, 9, 229, 215, 43, 248, 52, 224, 79, 224, 40, 202, 73, 145, 224, 42, 189, 119, 39, 159, 237, 194, 6, 210, 49, 140, 168, 184, 40, 122, 111, 75, 121, 82, 9, 87, 93, 114, 119, 212, 86, 192, 246, 232, 26, 14, 88, 77, 115, 6, 96, 245, 107, 184, 181, 136, 71, 95, 112, 102, 193, 205, 113, 9, 197, 7, 154, 147, 62, 232, 87, 219, 117, 31, 242, 35, 114, 106, 217, 6, 151, 247, 73, 247, 198, 27, 216, 1, 99, 168, 201, 163, 86, 186, 145, 215, 159, 109, 36, 238, 58, 20, 235, 212, 19, 134, 216, 250, 239, 110, 158, 108, 112, 223, 65, 219, 169, 174, 181, 48, 30, 88, 36, 183, 219, 14, 80, 79, 29, 151, 6, 134, 147, 71, 104, 240, 5, 175, 13, 90, 35, 221, 180, 101, 252, 90, 72, 155, 67, 231, 110, 163, 227, 132, 150, 155, 228, 135, 164, 64, 231, 195, 234, 82, 4, 202, 187, 249, 191, 232, 230, 72, 202, 255, 119, 4, 172, 38, 210, 39, 160, 105, 195, 146, 244, 238, 179, 97, 194, 78, 243, 102, 83, 1, 120, 180, 121, 147, 56, 34, 195, 192, 207, 107, 60, 190, 180, 175, 126, 207, 242, 28, 211, 164, 8, 248, 2, 35, 227, 147, 221, 216, 8, 69, 61, 107, 173, 144, 239, 216, 171, 162, 180, 208, 150, 34, 109, 248, 212, 70, 167, 3, 252, 178, 189, 221, 216, 225, 226, 160, 154, 99, 63, 124, 52, 153, 3, 203, 70, 61, 196, 243, 234, 51, 84, 131, 229, 111, 100, 22, 131, 68, 209, 185, 107], &[104, 107, 130, 168, 144, 117, 138, 108, 102, 87, 115, 119, 132, 128, 139, 122, 116, 105, 113, 128, 123, 103, 135, 87, 150, 129, 121, 129, 77, 180, 165, 123, 70, 152, 133, 83, 106, 164, 104, 129, 174, 139, 123, 112, 157, 118, 139, 134, 153, 155, 116, 155, 150, 132, 164, 155, 116, 179, 118, 123]),
         (7, 5, 3, 7, 5, &[173, 227, 246, 57, 15, 74, 98, 49, 46, 72, 210, 50, 221, 195, 243, 232, 72, 227, 245, 92, 183, 226, 45, 27, 173, 141, 237, 45, 215, 251, 16, 101, 131, 123, 151, 88, 92, 174, 101, 79, 44, 66, 184, 242, 114, 101, 215, 221, 215, 238, 197, 146, 62, 180, 134, 252, 107, 179, 14, 87, 26, 150, 55, 35, 50, 163, 130, 69, 230, 167, 220, 22, 45, 220, 184, 243, 213, 74, 15, 56, 238, 82, 201, 113, 153, 82, 195, 51, 128, 38, 251, 250, 10, 223, 118, 40, 44, 75, 249, 131, 140, 37, 87, 243, 183], &[173, 227, 246, 57, 15, 74, 98, 49, 46, 72, 210, 50, 221, 195, 243, 232, 72, 227, 245, 92, 183, 226, 45, 27, 173, 141, 237, 45, 215, 251, 16, 101, 131, 123, 151, 88, 92, 174, 101, 79, 44, 66, 184, 242, 114, 101, 215, 221, 215, 238, 197, 146, 62, 180, 134, 252, 107, 179, 14, 87, 26, 150, 55, 35, 50, 163, 130, 69, 230, 167, 220, 22, 45, 220, 184, 243, 213, 74, 15, 56, 238, 82, 201, 113, 153, 82, 195, 51, 128, 38, 251, 250, 10, 223, 118, 40, 44, 75, 249, 131, 140, 37, 87, 243, 183]),
     ];
+
+    #[test]
+    #[should_panic(expected = "one size of picture")]
+    fn a_row_is_not_warped_from_a_shorter_picture_than_the_remap_is_for() {
+        let places: Vec<(i32, i32)> = (0..16).flat_map(|y| (0..16).map(move |x| (x * 32, y * 32))).collect();
+        let map = Remap::new(16, 16, 16, 16, &places);
+        map.run_row(&[0; 16 * 3], 8, &mut [0; 16 * 3]);
+    }
 
     #[test]
     fn grey_resize_area_linear_nearest_and_shrink() {
@@ -1125,5 +1148,4 @@ mod tests {
         }
         out
     }
-
 }

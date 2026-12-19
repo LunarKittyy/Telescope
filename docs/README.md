@@ -6,6 +6,7 @@ New here? The [Quick Start](../README.md#up-and-running-in-about-two-minutes) is
 ## For users
 
 - [Features](features/README.md) is a tour of what the apps can do, grouped by area, with a link to the details for each
+- [Camera controls on the phone](features/phone-controls.md) covers changing zoom, focus and exposure from Preview, peaking, zebras and auto-rotate
 - [Troubleshooting](troubleshooting.md) has common problems and their fixes
 - [Plugins](features/plugins.md) explains switching parts of the app off and installing plugins other people made
 - [MCP server](features/mcp.md) covers letting an AI app like Claude Desktop read and change Telescope's settings
@@ -24,6 +25,7 @@ New here? The [Quick Start](../README.md#up-and-running-in-about-two-minutes) is
 - [Writing a plugin](development/writing-plugins.md) is a guide with examples in Lua, plus the [WASM design](development/plugin-wasm.md) for later
 - [Translating](development/translating.md) covers adding a language to either app and keeping new texts translatable
 - [Building](development/building.md) covers building the apps and trying a change with a dev app
+- [A virtual camera on macOS](development/macos-virtual-camera.md) is a design note for the missing part of the macOS alpha
 - [Packaging and CI](development/packaging.md) explains how the desktop app is packaged, the update path from the Python app and what each workflow does
 - [Release checklist](development/release-checklist.md) lists what to test by hand before tagging a release
 - [Automation](../automation/README.md) covers translating with AI models and release testing in a VM and the emulator

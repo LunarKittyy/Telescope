@@ -95,7 +95,8 @@ const PIPE_GRACE: Duration = Duration::from_millis(500);
 fn stop_group(child: &mut std::process::Child) {
     #[cfg(unix)]
     {
-        // SAFETY: kill on a negative pid signals only the group we made for this child
+        // The child's number stays taken while anything is in its group, though an emptied group's could be reused in the grace wait
+        // SAFETY: kill takes two numbers
         unsafe { libc::kill(-(child.id() as i32), libc::SIGKILL) };
     }
     let _ = child.kill();

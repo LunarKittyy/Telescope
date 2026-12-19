@@ -1,4 +1,4 @@
-<!-- covers: docs/features/camera.md docs/features/picture.md docs/features/effects.md docs/features/sources.md docs/features/output.md docs/features/connection.md docs/features/app.md; checked: 88de924b5 -->
+<!-- covers: docs/features/phone-controls.md docs/features/camera.md docs/features/picture.md docs/features/effects.md docs/features/sources.md docs/features/output.md docs/features/connection.md docs/features/app.md; checked: ee6e32977 -->
 # Features
 
 Telescope streams your phone's camera to your computer, where it shows up as a virtual webcam that Discord, Zoom, OBS and any other app can pick. This page is a tour of what it can do. Each feature has a few plain lines here and a link to the page with every setting and the small print.
@@ -18,6 +18,10 @@ Most of the desktop app is plugins. A feature marked optional is switched on und
 ### Camera control
 
 Pick between the phone's real wide, main and telephoto lenses and set ISO, shutter speed, brightness, white balance and focus yourself, like the Pro mode in a camera app. Anything the current lens can't do is greyed out. Details in [Camera and quality](camera.md#camera-control).
+
+### Camera controls on the phone
+
+The person holding the phone can set zoom, focus, exposure and white balance from Preview, with peaking, zebras, guides and a level to help. The computer follows what they change and can still override it. It also turns the picture when the phone is turned, if you choose. Details in [Camera controls on the phone](phone-controls.md).
 
 ### Stream transforms
 
@@ -113,17 +117,21 @@ Optional. It puts your name and pronouns in a corner of the picture, with a smal
 
 Stream from anything with a browser, like an iPhone, a tablet or another laptop, with no app to install. Pick **Browser camera**, scan the code and tap **Start** on the page. Details in [Sources and layouts](sources.md#browser-camera).
 
+### Android through scrcpy
+
+Stream an Android 12 or newer phone's camera and microphone over a cable or Wi-Fi with adb, without the Telescope app on the phone. Details in [Sources and layouts](sources.md#android-through-scrcpy).
+
 ### Webcams and capture cards
 
 A webcam plugged into the computer streams like a phone, with every effect available. Cameras with a USB webcam mode, HDMI capture cards and many older DSLRs over USB work too. Details in [Sources and layouts](sources.md#webcams-and-capture-cards).
 
 ### Spout capture
 
-Optional and in Lab. It streams the picture from programs that share through Spout, such as games with a stream camera, OBS and VTuber programs. Each sender shows up like a camera. On Linux it picks up Windows programs running in Proton. Details in [Sources and layouts](sources.md#spout-capture).
+Optional. It streams the picture from programs that share through Spout, such as games with a stream camera, OBS and VTuber programs. Each sender shows up like a camera. On Linux it picks up Windows programs running in Proton. Details in [Sources and layouts](sources.md#spout-capture).
 
 ### Spout send
 
-Optional and in Lab, the other way round from Spout capture. It shares a stream's picture, after every effect, with other programs on the same computer as a Spout sender on Windows or a PipeWire video source on Linux. Details in [Sources and layouts](sources.md#spout-send).
+Optional, the other way round from Spout capture. It shares a stream's picture, after every effect, with other programs on the same computer as a Spout sender on Windows or a PipeWire video source on Linux. Details in [Sources and layouts](sources.md#spout-send).
 
 ### Several cameras at once
 

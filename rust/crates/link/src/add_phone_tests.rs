@@ -1,4 +1,4 @@
-//! Add device with the real pairing server and the real adb commands, only the adb program itself
+//! Add a source with the real pairing server and the real adb commands, only the adb program itself
 //! stood in for. What's in plugin.rs's tests drives the card through a stand-in offer.
 
 use super::*;
@@ -106,7 +106,7 @@ struct Rig {
 }
 
 impl Rig {
-    /// Add device open, with these lines in `adb devices -l` and the first look at them taken.
+    /// Add a source open, with these lines in `adb devices -l` and the first look at them taken.
     fn open(devices: &[&str]) -> Rig {
         let adb = Arc::new(FakeAdb::default());
         *adb.devices.lock().unwrap() = devices.iter().map(|d| d.to_string()).collect();
@@ -119,7 +119,7 @@ impl Rig {
     }
 
     fn add_phone(&mut self) {
-        self.ui("add-phone", vec![]);
+        self.ui("add-kind-picked", vec![json!("phone")]);
         self.usb_state();
     }
 
@@ -217,21 +217,68 @@ fn shows_a_qr_code_when_the_computer_is_on_a_network() {
     let mut r = Rig::open(&[]);
     r.add_phone();
     assert!(r.prop("qr-size").as_u64().unwrap() > 0);
-    assert!(r.text("wifi-text").contains("Scan pairing code"), "{}", r.text("wifi-text"));
+    assert!(r.text("wifi-text").contains("Pair a computer"), "{}", r.text("wifi-text"));
     assert!(r.offer().payload().contains("computer-id"));
 }
 
+impl Rig {
+    fn firewall(&mut self, firewall: Value, known: bool, command: &str) {
+        let data = json!({"firewall": firewall, "known": known, "command": command});
+        self.plugin.on_event(&mut self.host, &Event::Posted { owner: NAME.into(), token: P_FIREWALL.into(), data });
+    }
+}
+
 #[test]
-fn browser_camera_sits_beside_android_and_picking_it_ends_the_pairing() {
+fn a_firewall_that_blocks_is_named_at_once_and_one_that_only_might_waits() {
     let mut r = Rig::open(&[]);
     r.add_phone();
-    assert_eq!(r.text("other-name"), "", "its plugin is off");
-    r.ui("add-closed", vec![]);
-    let sources = vec![SourceName { id: "browser".into(), name: "Browser camera".into() }];
-    r.plugin.on_event(&mut r.host, &Event::StreamSourcesChanged { sources });
+    assert_eq!(r.text("firewall-text"), "");
+    r.firewall(json!("Ufw"), false, "sudo ufw allow 7479/tcp");
+    assert_eq!(r.text("firewall-text"), "", "its rules can't be read, and the phone may just not have scanned yet");
+    r.plugin.on_event(&mut r.host, &Event::TimerFired { owner: NAME.into(), token: T_FIREWALL.into() });
+    assert!(r.text("firewall-text").contains("ufw"));
+    assert_eq!(r.text("firewall-command"), "sudo ufw allow 7479/tcp");
+    r.ui("add-copy", vec![json!("sudo ufw allow 7479/tcp")]);
+    assert!(r.host.calls.iter().any(|c| c == "copy_text sudo ufw allow 7479/tcp"));
+
+    let mut r = Rig::open(&[]);
     r.add_phone();
-    assert_eq!(r.text("other-name"), "Browser camera");
-    r.ui("other-picked", vec![]);
+    r.firewall(json!("WindowsPublic"), true, "");
+    assert_eq!((r.text("firewall-action").as_str(), r.text("firewall-command").as_str()), ("Allow", ""));
+}
+
+#[test]
+fn allow_tells_a_no_from_a_failure_and_a_yes_clears_the_line() {
+    let mut r = Rig::open(&[]);
+    r.add_phone();
+    r.firewall(json!("WindowsRule"), true, "");
+    assert_eq!(r.text("firewall-text"), "Windows Firewall blocks phones here");
+    let mut allow = |answer: &str| {
+        r.ui("firewall-clicked", vec![]);
+        assert_eq!(r.prop("firewall-busy"), true);
+        r.plugin.on_event(&mut r.host, &Event::Posted { owner: NAME.into(), token: P_FIREWALL_ALLOWED.into(), data: json!(answer) });
+        assert_eq!(r.prop("firewall-busy"), false);
+        (r.text("firewall-text"), r.text("firewall-action"))
+    };
+    assert_eq!(allow("Refused"), ("Admin access was refused".into(), "Allow".into()));
+    assert_eq!(allow("Failed"), ("Couldn't change Windows Firewall".into(), "Allow".into()));
+    assert_eq!(allow("Yes"), (String::new(), String::new()));
+}
+
+#[test]
+fn browser_camera_is_a_kind_and_picking_it_adds_it_and_ends_the_pairing() {
+    let mut r = Rig::open(&[]);
+    r.ui("add-closed", vec![]);
+    r.ui("add-source", vec![]);
+    assert_eq!(r.prop("add-kinds").as_array().unwrap().len(), 1, "its plugin is off");
+    r.ui("add-closed", vec![]);
+    let sources = vec![SourceName { id: "browser".into(), name: "Browser camera".into(), ..Default::default() }];
+    r.plugin.on_event(&mut r.host, &Event::StreamSourcesChanged { sources });
+    r.ui("add-source", vec![]);
+    assert_eq!(r.prop("add-kinds").as_array().unwrap().iter().map(|k| k["id"].clone()).collect::<Vec<_>>(), [json!("phone"), json!("browser")]);
+    r.add_phone();
+    r.ui("add-back", vec![]);
+    r.ui("add-kind-picked", vec![json!("browser")]);
     assert_eq!(r.prop("add-open"), json!(false));
     assert_eq!(r.shared.picked_source().as_deref(), Some("browser"));
 }

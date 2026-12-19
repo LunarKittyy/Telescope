@@ -481,3 +481,10 @@ fn strings_split_and_strip_as_python_does() {
     assert!(py_lines("").is_empty());
     assert_eq!(py_strip("\u{1c} a\u{a0}\u{3000}"), "a");
 }
+
+#[test]
+fn a_shown_command_has_no_place_to_break_inside_an_option_or_a_path() {
+    let shown = whole_words("sudo mokutil --import /var/lib/mok.pub");
+    assert!(shown.split(' ').all(|word| word.match_indices(['-', '/']).all(|(at, _)| word[at + 1..].starts_with('\u{2060}'))), "{shown:?}");
+    assert_eq!(shown.replace('\u{2060}', ""), "sudo mokutil --import /var/lib/mok.pub");
+}

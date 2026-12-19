@@ -7,6 +7,7 @@ use slint_interpreter::Value as SValue;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use telescope_core::event::Event;
+use telescope_core::config::CONFIG_FILENAME;
 use telescope_core::frame::PixelFormat;
 use telescope_core::host::{Host, HostStreams};
 use telescope_core::link::{PhoneStatus, Resolution};
@@ -136,9 +137,131 @@ fn start_mic_only_opens_the_phone_with_its_camera_off() {
     assert_eq!(r.text("start-text"), "Stop streaming");
     r.stop(None);
     r.pump();
+    assert!(!r.host_says_camera_on(), "the next stream is mic only too");
+    assert_eq!(changes(&r), ["false"]);
+    assert_eq!(r.text("start-text"), "Start mic only");
+    r.w.toggle_stream();
+    r.until("the next stream", |r| r.streaming() == ["pixel"]);
+    assert!(r.link.openings.lock().unwrap().last().expect("an opening").1.camera_off);
+    assert_eq!(r.workers_made(), 0);
+}
+
+/// Starts a stream that may have no video worker to wait for.
+fn begin(r: &Rig) {
+    r.w.toggle_stream();
+    r.until("the stream", |r| r.streaming() == ["pixel"]);
+    r.pump();
+}
+
+/// The window with a mic, started mic only by hand and stopped again.
+fn after_a_mic_only_stream(name: &str) -> Rig {
+    let r = with_mic(name, true);
+    r.w.set_camera_on(false, false);
+    r.pump();
+    begin(&r);
+    r.stop(None);
+    r.pump();
+    r
+}
+
+#[test]
+fn a_camera_turned_off_during_a_stream_is_on_for_the_next_one() {
+    for (name, auto) in [("camera-off-midway", false), ("camera-off-rule", true)] {
+        let r = on_air(name);
+        r.w.set_camera_on(false, auto);
+        r.pump();
+        r.w.with_flow(|flow, host| flow.reconnect_stream(host, None));
+        r.until("the stream's back", |r| r.streaming() == ["pixel"]);
+        r.stop(None);
+        r.pump();
+        assert!(r.host_says_camera_on(), "{name}");
+        assert_eq!(r.text("start-text"), "Start streaming", "{name}");
+    }
+}
+
+#[test]
+fn turning_the_camera_on_by_hand_forgets_mic_only() {
+    let r = after_a_mic_only_stream("camera-mic-only-on-idle");
+    r.w.set_camera_on(true, false);
+    r.pump();
+    r.start();
+    r.pump();
+    r.stop(None);
+    r.pump();
     assert!(r.host_says_camera_on());
-    assert_eq!(changes(&r), ["false", "true"], "the next stream starts with the camera on");
+    drop(r);
+
+    let r = after_a_mic_only_stream("camera-mic-only-on-midway");
+    begin(&r);
+    r.w.set_camera_on(true, false);
+    r.pump();
+    r.stop(None);
+    r.pump();
+    assert!(r.host_says_camera_on());
     assert_eq!(r.text("start-text"), "Start streaming");
+}
+
+#[test]
+fn a_camera_turned_on_for_an_app_leaves_mic_only_for_the_next_stream() {
+    let r = after_a_mic_only_stream("camera-mic-only-watched");
+    r.w.set_camera_on(true, true); // what starting for an app that opened the camera does
+    r.pump();
+    r.start();
+    r.pump();
+    assert!(!r.link.openings.lock().unwrap().last().expect("an opening").1.camera_off);
+    r.stop(None);
+    r.pump();
+    assert!(!r.host_says_camera_on());
+    assert_eq!(r.text("start-text"), "Start mic only");
+}
+
+#[test]
+fn mic_only_survives_a_restart_of_the_app() {
+    let r = after_a_mic_only_stream("camera-mic-only-saved");
+    assert!(r.w.state.borrow_mut().save_now());
+    let saved: Value = serde_json::from_str(&std::fs::read_to_string(r.dir.join(CONFIG_FILENAME)).unwrap()).unwrap();
+    assert_eq!(saved["devices"]["pixel"]["mic_only"], json!(true));
+    drop(r);
+
+    let r = Rig::seeded("camera-mic-only-reopened", saved, |_, heard| {
+        let mut mic = Listener::new("microphone", heard);
+        mic.config = json!({"enabled": true});
+        vec![Box::new(mic) as Box<dyn Plugin>]
+    });
+    r.pump();
+    assert!(!r.host_says_camera_on());
+    assert_eq!(r.text("start-text"), "Start mic only");
+    begin(&r);
+    assert!(r.link.openings.lock().unwrap().last().expect("an opening").1.camera_off);
+    assert_eq!(r.workers_made(), 0);
+}
+
+#[test]
+fn without_the_mic_a_remembered_mic_only_starts_with_the_camera() {
+    // The mic switched off on its card, and the Microphone plugin off with its saved "on" left behind
+    for (name, plugin) in [("camera-mic-only-no-mic", true), ("camera-mic-only-no-plugin", false)] {
+        let mut seed = json!({"version": 3, "devices": {"pixel": {"mic_only": true}}});
+        if !plugin {
+            seed["plugin_configs"]["microphone"] = json!({"enabled": true});
+        }
+        let r = Rig::seeded(name, seed, |_, heard| {
+            let other = if plugin { "microphone" } else { "panel" };
+            vec![Box::new(Listener::new(other, heard)) as Box<dyn Plugin>]
+        });
+        r.pump();
+        assert_eq!(r.text("start-text"), "Start streaming", "{name}");
+        assert!(r.host_says_camera_on(), "{name}");
+        r.start();
+        r.pump();
+        assert!(!r.link.openings.lock().unwrap().last().expect("an opening").1.camera_off, "{name}");
+        assert_eq!(r.workers_made(), 1, "{name}");
+        r.stop(None);
+        r.pump();
+        assert_eq!(r.text("start-text"), "Start streaming", "{name}");
+        r.w.state.borrow_mut().save_now();
+        let saved = telescope_core::config::ConfigFile::at(r.dir.join(telescope_core::config::CONFIG_FILENAME)).load();
+        assert_eq!(saved["devices"]["pixel"]["mic_only"], json!(true), "{name}: kept for when the mic is back");
+    }
 }
 
 #[test]

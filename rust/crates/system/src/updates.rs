@@ -503,25 +503,54 @@ fn swap(directory: &Path, journal: Value, mv: Mover) -> Result<Vec<String>> {
     Ok(skipped)
 }
 
+/// The process error mode with loader message boxes off, held by one caller at a time and put back on drop.
+#[cfg(windows)]
+struct QuietLoader {
+    before: u32,
+    _turn: std::sync::MutexGuard<'static, ()>,
+}
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetErrorMode() -> u32;
+    fn SetErrorMode(mode: u32) -> u32;
+}
+
+#[cfg(windows)]
+impl QuietLoader {
+    fn new() -> Self {
+        static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        const SEM_FAILCRITICALERRORS: u32 = 1;
+        // SAFETY: both take and return plain flags
+        let before = unsafe { GetErrorMode() };
+        // SAFETY: as above
+        unsafe { SetErrorMode(before | SEM_FAILCRITICALERRORS) };
+        Self { before, _turn: turn }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for QuietLoader {
+    fn drop(&mut self) {
+        // SAFETY: takes plain flags, the ones that were set before
+        unsafe { SetErrorMode(self.before) };
+    }
+}
+
 /// Whether exe gets past Windows' loader. Nothing can roll back from an exe that never runs, so this is the only chance to refuse one.
 #[cfg(windows)]
 fn exe_loads(exe: &Path) -> bool {
     use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn SetErrorMode(mode: u32) -> u32;
-    }
-    const SEM_FAILCRITICALERRORS: u32 = 1;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     // A DLL or an entry point not found, a bad image, a failed start
     const LOADER_FAILED: [u32; 4] = [0xC000_0135, 0xC000_0139, 0xC000_007B, 0xC000_0142];
     // The child inherits this, and the loader's message box would otherwise wait for a click
-    // SAFETY: takes and returns plain flags
-    let before = unsafe { SetErrorMode(SEM_FAILCRITICALERRORS) };
+    let quiet = QuietLoader::new();
     let spawned = Command::new(exe).arg("build-info").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW).spawn();
-    // SAFETY: as above
-    unsafe { SetErrorMode(before) };
+    drop(quiet);
     let Ok(mut child) = spawned else { return false };
     // Security software can scan a new exe for a while first, and that isn't a failure
     let deadline = std::time::Instant::now() + Duration::from_secs(45);
@@ -1056,10 +1085,12 @@ mod tests {
     fn socket_linger_zero(conn: &std::net::TcpStream) {
         use std::os::fd::AsRawFd;
         let linger = libc::linger { l_onoff: 1, l_linger: 0 };
-        unsafe {
+        // SAFETY: conn keeps the socket open and the length is the size of the value pointed to
+        let set = unsafe {
             libc::setsockopt(conn.as_raw_fd(), libc::SOL_SOCKET, libc::SO_LINGER, &linger as *const _ as *const libc::c_void,
-                             std::mem::size_of::<libc::linger>() as libc::socklen_t);
-        }
+                             std::mem::size_of::<libc::linger>() as libc::socklen_t)
+        };
+        assert_eq!(set, 0, "{}", std::io::Error::last_os_error());
     }
 
     #[cfg(not(unix))]

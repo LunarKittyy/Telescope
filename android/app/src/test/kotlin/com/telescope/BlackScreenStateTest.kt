@@ -33,15 +33,11 @@ class BlackScreenStateTest {
         assertFalse(reentered.justWoke(10), "leaving without wake sets no touch guard")
         reentered.enter()
         assertEquals(BlackScreenState.Tap.ShowHint, reentered.tap(2000), "re-entering forgets prior tap")
-    }
 
-    @Test
-    fun `only a stream that ended wakes the screen`() {
-        val state = BlackScreenState()
-        assertFalse(state.shouldLeave(streaming = false, busy = false))
-        state.enter()
-        assertFalse(state.shouldLeave(streaming = true, busy = false))
-        assertFalse(state.shouldLeave(streaming = false, busy = true))
-        assertTrue(state.shouldLeave(streaming = false, busy = false))
+        // Back (or anything else that calls leave) isn't a double tap, so the touch after it goes through
+        val byBack = BlackScreenState()
+        byBack.enter()
+        byBack.leave()
+        assertFalse(byBack.justWoke(10), "no touch guard after Back")
     }
 }

@@ -107,8 +107,8 @@ fn the_phone_card_keeps_its_bars_when_the_readings_arrive() {
 fn the_connection_card_keeps_its_rows_when_a_device_connects() {
     // Only the last component a file exports can be asked for by name, so the card is cut out of the file
     let file = include_str!("../../crates/link/ui/connection.slint");
-    let card = &file[..file.find("// The phone picker and the Your phones button").unwrap()];
-    let seen = steps_of(card, "ConnectionCard", json!({"status-text": "No device yet", "status-kind": "status_dim"}),
+    let card = &file[..file.find("// The source picker and the Sources button").unwrap()];
+    let seen = steps_of(card, "ConnectionCard", json!({"status-text": "No source yet", "status-kind": "status_dim"}),
                         json!({"status-text": "Streaming over Wi-Fi", "status-kind": "", "route-shown": true, "using-shown": true, "using-text": "Wi-Fi"}), "Connect via");
     assert!((seen[0] - *seen.last().unwrap()).abs() < 0.5, "a device moved the route row: {seen:?}");
     let seen = steps_of(card, "ConnectionCard", json!({"status-text": "Checking", "status-kind": "status_dim", "route-shown": true}),

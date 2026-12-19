@@ -5,11 +5,14 @@
     "camera_control",
     "cinema",
     "connection",
+    "lenslink",
     "microphone",
     "monitoring",
+    "network_stream",
     "onboarding",
     "presets",
     "preview",
+    "scrcpy",
     "setup",
     "shortcuts",
     "startup",
@@ -96,6 +99,8 @@
       "browser:000000000000000000000003": 1
     },
     "plugin_configs": {
+      "lenslink": {},
+      "network_stream": {},
       "adjustments": {
         "balance": true,
         "dynamic": true,
@@ -221,6 +226,7 @@
         "webhook_url": ""
       },
       "onboarding": {
+        "picked": true,
         "streamed": true
       },
       "photos": {
@@ -248,6 +254,9 @@
       "qr_reader": {
         "notify": true,
         "on": true
+      },
+      "scrcpy": {
+        "phones": {}
       },
       "setup": {
         "canvas_preset": "1080p 16:9 - 1920 x 1080",

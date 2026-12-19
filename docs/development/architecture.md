@@ -1,4 +1,4 @@
-<!-- covers: rust/Cargo.toml android/app/src/main/AndroidManifest.xml rust/crates/*/src/lib.rs rust/windows/virtualcamera rust/crates/core/src/config.rs rust/crates/link/src/feeds.rs rust/crates/link/src/net.rs rust/crates/link/src/plugin.rs rust/crates/media/src/mjpeg.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/wincam.rs rust/crates/shell/src/window.rs rust/crates/shell/src/worker.rs rust/crates/ui-kit/ui/theme.slint; checked: 88de924b5 -->
+<!-- covers: rust/Cargo.toml android/app/src/main/AndroidManifest.xml rust/crates/*/src/lib.rs rust/windows/virtualcamera rust/crates/core/src/config.rs rust/crates/link/src/feeds.rs rust/crates/link/src/net.rs rust/crates/link/src/plugin.rs rust/crates/media/src/mjpeg.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/wincam.rs rust/crates/shell/src/window.rs rust/crates/shell/src/worker.rs rust/crates/ui-kit/ui/theme.slint; checked: 9ed63fe59 -->
 # Architecture
 
 How Telescope fits together, for contributors. The wire format is in [protocol.md](protocol.md) and the desktop's crates and plugin rules in [rust/ARCHITECTURE.md](../../rust/ARCHITECTURE.md).
@@ -45,7 +45,9 @@ Desktop paths are under `rust/crates/` and phone files under `android/app/src/ma
 | The main window or the Settings window | `shell/src/window.rs`, `doc.rs`, `settings.rs` |
 | Colours and styling | `ui-kit/ui/theme.slint`. Shared controls are in `ui-kit/ui/widgets/` |
 | Pairing and reaching the phone | `link/src/plugin.rs` (Connection), `pairing.rs`, `phones.rs` (`RouteResolver`) |
-| Receiving and decoding video | `link/src/feeds.rs`, `media/src/mjpeg.rs`, `h264.rs`, `reader.rs`, and `shell/src/worker.rs` for the stream worker |
+| Receiving and decoding video | `link/src/feeds.rs`, `core/src/h264.rs`, `media/src/mjpeg.rs`, `h264.rs`, `reader.rs`, and `shell/src/worker.rs` for the stream worker |
+| LensLink Camera (an iPhone as the source) | `streams/src/lenslink/` |
+| Moblin Mobcam (an iPhone as the source) | `streams/src/mobcam/`, with a stand-in sender in `fake_phone.rs` for its tests |
 | The virtual camera | `outputs/src/v4l2.rs` and `linux_setup.rs` on Linux, `mf.rs`, `wincam.rs` and `wininstall.rs` on Windows. The Windows 11 camera's DLL is `rust/windows/virtualcamera/` |
 | The microphone | `audio/src/` (`worker.rs`, `denoise.rs`, `virtual_mic.rs`, `plugin.rs`) |
 | Saved settings | `core/src/config.rs` |
@@ -82,7 +84,7 @@ A second responder, `SessionServer` on port 7480, runs independently so the desk
 
 `SessionServer` remains up while any of four owners holds it (refcounted in `SessionEndpoint`): `MainActivity` is on screen, `CameraStreamService` is running, `WaitingService` is running because **Wait for my computer** is on, or a stream stopped less than 6 seconds ago. With **Wait for my computer** off (the default) a backgrounded idle app can't be told to open the camera, which is also what makes the start legal, as Android 12 and newer blocks starting a camera foreground service from the background. `WaitingService` is the opt-in exception. It owns the port, opens neither camera nor mic and starts `CameraStreamService` as a plain service running under it.
 
-`CameraStreamService` stops itself after 60 seconds with no authorised request and no viewer, to avoid a crashed desktop leaving the camera running. The desktop polls `/v1/state` every 15 seconds while streaming. The phone app has no pickers, only Stop, Local only and the preview.
+`CameraStreamService` stops itself after 60 seconds with no authorised request and no viewer, to avoid a crashed desktop leaving the camera running. While streaming, Preview lets the phone operator adjust exposure, white balance, focus, zoom and lens locally through `PhoneControls`; each control group carries a revision and origin, and the desktop keeps a `/v1/changes` long poll open (alongside the 15-second `/v1/state` poll) to adopt phone edits live without overwriting saved desktop settings.
 
 The app also enumerates the **physical sub-cameras** of logical multi-camera groups (`CameraCharacteristics.physicalCameraIds`, API 28+), since many phones hide their wide, main and telephoto sensors behind one logical back camera.
 
@@ -91,7 +93,7 @@ The app also enumerates the **physical sub-cameras** of logical multi-camera gro
 - Both servers speak TLS with a self-signed P-256 certificate made on first run and stored in no-backup storage. A restored or reinstalled phone gets a new one and pairs again. Each server lets at most 4 connections per address (32 in total) sit sending a request. A request has 5 seconds to arrive
 - Each paired computer has its own token. Pairing again from the same computer replaces only that token. Pairing another computer doesn't disturb a running stream
 - **QR:** the code contains a list of desktop address candidates ([protocol](protocol.md#qr-pairing-payload)). LAN candidates are tried first over the phone's actual Wi-Fi network (`Network.openConnection()`, to stop a VPN owning the default route swallowing them), then all of them again over the default network. Attempts are capped at 2 seconds each and 12 in total. A dialog lists every address and how it failed if no address answers. The pairing POST is plain HTTP (`usesCleartextTraffic`) but none of it is secret. The logic that doesn't need Android is in `Pairing.kt` and unit tested
-- **USB:** no scan. While Add phone is open the desktop pushes the same payload with `adb shell am broadcast` to an intent gated on the `DUMP` permission, which `adb shell` holds and ordinary apps can't get. It resends every few seconds since the broadcast only lands while the app is on screen
+- **USB:** no scan. While the Phone with Telescope step of Add a source is open the desktop pushes the same payload with `adb shell am broadcast` to an intent gated on the `DUMP` permission, which `adb shell` holds and ordinary apps can't get. It resends every few seconds since the broadcast only lands while the app is on screen
 - While port 7480 is up and **Local only** is off, the app announces `_telescope._tcp` over mDNS with its phone id so the desktop finds its current address. The announcement proves nothing since every connection still authenticates
 
 ### Copy diagnostics
@@ -113,6 +115,7 @@ Tapping the version line five times in phone Settings reveals a developer **Came
 | `ACCESS_NETWORK_STATE` | Show the device IP in the UI |
 | `ACCESS_LOCAL_NETWORK` | Android 17 and newer block Wi-Fi traffic to the computer without it. USB doesn't need it |
 | `POST_PROMOTED_NOTIFICATIONS` | Ask Android to show the streaming notification as a live one |
+| `HIDE_OVERLAY_WINDOWS` | Hide other apps' overlays over a pair request, so nothing covers its code while Accept is tapped |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | The Battery step of Get set up |
 | `REQUEST_INSTALL_PACKAGES` | Installing its own updates |
 
@@ -125,6 +128,7 @@ Tapping the version line five times in phone Settings reveals a developer **Came
 | UI | Slint, with the cards interpreted at start-up |
 | MJPEG decode | zune-jpeg, in `media/src/mjpeg.rs` |
 | H.264 decode | FFmpeg's libavcodec (VA-API on Linux, D3D11VA on Windows). Without it only MJPEG is offered |
+| RTSP, SRT and RTMP streams | FFmpeg's libavformat with libsrt built in, in `media/src/netfeed.rs`. Without FFmpeg the Network stream source can't open |
 | Frame steps and the preview | wgpu |
 | Virtual camera | v4l2loopback on Linux, the Windows 11 camera's shared memory and UnityCapture on Windows |
 | Browser camera | str0m (WebRTC) |

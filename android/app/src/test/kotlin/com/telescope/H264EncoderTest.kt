@@ -40,4 +40,23 @@ class H264EncoderTest {
         assertEquals(attempts - third, ordered.drop(1), "remaining fallbacks preserve order")
         assertEquals(attempts, H264Encoder.ordered(attempts, null), "null preferred keeps original order")
     }
+
+    @Test
+    fun `a setup the encoder went silent with is skipped and the plainer ones stay in order`() {
+        val attempts = H264Encoder.attemptsFor(28)
+        val first = attempts.first()
+        val left = H264Encoder.usable(attempts, setOf(first))
+        assertEquals(attempts.drop(1), left)
+        assertEquals(left, H264Encoder.ordered(left, first))  // the one it accepted before isn't put back in front
+        assertTrue(H264Encoder.usable(attempts, attempts.toSet()).isEmpty())
+    }
+
+    @Test
+    fun `a silent lens does not mark the same size and rate on another lens`() {
+        val silent = mutableMapOf<H264Encoder.Companion.Shape, Set<H264Encoder.Attempt>>()
+        val attempts = H264Encoder.attemptsFor(28)
+        silent[H264Encoder.Companion.Shape("2", 1920, 1080, 30)] = attempts.toSet()
+        val other = silent[H264Encoder.Companion.Shape("0", 1920, 1080, 30)].orEmpty()
+        assertEquals(attempts, H264Encoder.usable(attempts, other))
+    }
 }

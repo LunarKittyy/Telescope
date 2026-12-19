@@ -208,7 +208,7 @@ fn connection_shots() {
         "route-current": 1, "update-shown": true, "update-text": "Update over USB", "note-text": "The Telescope app on Pixel is older than this one."})]);
     shoot(&dir, "connection-streaming", &card, &[json!({"status-text": "Streaming over Wi-Fi", "status-kind": "", "route-shown": true, "route-current": 2,
         "using-shown": true, "using-text": "Wi-Fi \u{b7} 10.0.0.77"})]);
-    shoot(&dir, "connection-none", &card, &[json!({"status-text": "No device yet", "status-kind": "status_dim"})]);
+    shoot(&dir, "connection-none", &card, &[json!({"status-text": "No source yet", "status-kind": "status_dim"})]);
     shoot(&dir, "connection-german", &card, &[json!({"status-text": "Smartphone-App benötigt ein Update", "status-kind": "status_warn", "route-shown": true,
         "update-shown": true, "update-text": "Per USB aktualisieren"})]);
 }

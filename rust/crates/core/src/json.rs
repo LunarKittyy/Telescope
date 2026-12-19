@@ -33,6 +33,11 @@ pub fn loads(text: &str) -> Result<Value, ParseError> {
     Ok(v)
 }
 
+/// Parse strict UTF-8 JSON received over the network.
+pub fn from_wire(data: &[u8]) -> Result<Value, String> {
+    serde_json::from_slice(data).map_err(|error| error.to_string())
+}
+
 struct Parser<'a> {
     s: &'a [u8],
     i: usize,

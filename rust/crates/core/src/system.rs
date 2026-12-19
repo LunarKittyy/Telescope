@@ -404,10 +404,14 @@ impl Drop for ThreadPriority {
     }
 }
 
-/// Call this first in main, before any thread starts. Notes the AppImage this copy runs from and clears what its runtime and AppRun added
+/// Call this first in main. Notes the AppImage this copy runs from and clears what its runtime and AppRun added
 /// to the environment, which every program started from here on would inherit: another app's own libraries must not lose to ours.
 /// Starting this copy again has to go through start_command, since the mount ends with this process.
-pub fn leave_appimage_environment() {
+///
+/// # Safety
+/// Call it before the program starts any other thread or opens descriptors it means to pass on: it changes the environment, which
+/// nothing may be reading meanwhile.
+pub unsafe fn leave_appimage_environment() {
     let mount = std::env::var_os("APPDIR");
     let exe = std::env::current_exe().ok();
     let Some(image) = appimage_from(std::env::var_os("APPIMAGE"), mount.clone(), exe.as_deref()) else { return };
@@ -484,19 +488,21 @@ mod appimage_tests {
         std::fs::remove_file(&file).unwrap();
     }
 
-    #[cfg(unix)]
+    // Reads /proc, which only Linux (the only home of AppImages) has
+    #[cfg(target_os = "linux")]
     #[test]
     fn what_the_runtime_left_open_doesnt_reach_other_programs() {
+        use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
         let mut ends = [0; 2];
         // SAFETY: room for the two descriptors
         assert_eq!(unsafe { libc::pipe(ends.as_mut_ptr()) }, 0);
+        // SAFETY: fresh descriptors nothing else owns
+        let ends = ends.map(|fd| unsafe { OwnedFd::from_raw_fd(fd) });
+        // The sweep marks every descriptor in the process; nextest gives each test its own
         stop_passing_descriptors_on();
-        for fd in ends {
-            // SAFETY: reads a flag, then closes this test's own descriptor
-            unsafe {
-                assert_eq!(libc::fcntl(fd, libc::F_GETFD), libc::FD_CLOEXEC);
-                libc::close(fd);
-            }
+        for fd in &ends {
+            // SAFETY: reads a flag of a descriptor held here
+            assert_eq!(unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_GETFD) }, libc::FD_CLOEXEC);
         }
     }
 

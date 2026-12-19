@@ -42,7 +42,7 @@ fn window(plugin: &mut TransformsPlugin) -> ComponentInstance {
     let SlintSource::Text(source) = card.ui.source.clone() else { panic!("source text") };
     let kinds: [(&str, &[&str]); 7] = [
         ("bool", &["active", "pan-enabled", "zoom-free"]),
-        ("float", &["pan-x", "pan-y", "rotation", "stretch-x", "stretch-y", "zoom", "zoom-max", "map-aspect", "distortion"]),
+        ("float", &["pan-x", "pan-y", "rotation", "stretch-x", "stretch-y", "zoom", "zoom-min", "zoom-max", "zoom-default", "local-zoom", "map-aspect", "distortion"]),
         ("string", &["dot-level", "dot-tip", "pan-add-x", "pan-add-y", "pan-tip", "reset-help", "stretch-x-text", "stretch-y-text", "zoom-text", "zoom-tip", "distortion-text", "distortion-tip"]),
         ("[bool]", &["flips"]),
         ("[float]", &["zoom-marks"]),
@@ -454,9 +454,8 @@ fn point(x: f64, y: f64) -> slint::LogicalPosition {
 fn dragging_the_zoom_sticks_to_a_lens_but_keys_dont() {
     let rig = rig(true);
     let w = window(&mut rig.borrow_mut().0);
-    for (name, value) in [("zoom-max", Value::Number(10.0)), ("active", Value::Bool(true)), ("zoom-marks", from_json(&serde_json::json!([3.7])))] {
-        w.set_property(name, value).unwrap();
-    }
+    sync(&rig, &w);
+    w.set_property("zoom-marks", from_json(&serde_json::json!([3.7]))).unwrap();
     // The handle at 1x and at 10x say where the track runs
     w.set_property("zoom", Value::Number(1.0)).unwrap();
     let (x1, y) = disc(&w, "zoom-free");

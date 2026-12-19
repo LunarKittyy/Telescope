@@ -281,7 +281,7 @@ impl Gpu {
             peak[0] as u32, peak[1] as u32, peak[2] as u32, 0,
             w, h, ww, wh,
         ];
-        let buf = self.uniform(bytemuck_u32(&settings));
+        let buf = self.uniform(bytemuck::cast_slice(&settings));
         let picture = src.create_view(&Default::default());
         let taps = self.taps_view(&kit, (w, h), (ww, wh), smaller && flags & (ZEBRAS | PEAKING) != 0);
         let bind = |work: &wgpu::TextureView, marks: &wgpu::TextureView| self.tint_binds(&kit, [&picture, work, marks, &colours], &taps, &buf);
@@ -321,7 +321,7 @@ impl Gpu {
             let small = ((ow, oh) != (w, h)).then(|| {
                 let kit = self.tint_kit();
                 let settings: [u32; 12] = [0, 0, 0, 0, 0, 0, 0, 0, w, h, ow, oh];
-                let buf = self.uniform(bytemuck_u32(&settings));
+                let buf = self.uniform(bytemuck::cast_slice(&settings));
                 let picture = src.create_view(&Default::default());
                 let colours = kit.lut.lock().unwrap().texture.create_view(&Default::default());
                 let taps = self.taps_view(&kit, (w, h), (ow, oh), false);
@@ -367,7 +367,7 @@ impl Gpu {
             Ok(Err(mpsc::TryRecvError::Empty)) => Scope::Waiting,
             Ok(Err(mpsc::TryRecvError::Disconnected)) => Scope::Failed("the card dropped the readback".into()),
             Ok(Ok(Ok(()))) => match self.scope_frame(read) {
-                Ok(frame) => Scope::Ready(frame),
+                Ok(frame) => Scope::Ready(Box::new(frame)),
                 Err(e) => Scope::Failed(e),
             },
         }
@@ -405,7 +405,7 @@ impl Gpu {
         let until = Instant::now() + self.wait_limit;
         loop {
             match self.scope_poll(&read) {
-                Scope::Ready(frame) => return Ok(frame),
+                Scope::Ready(frame) => return Ok(*frame),
                 Scope::Failed(e) => return Err(e),
                 Scope::Waiting if Instant::now() > until => return Err("the scope's picture didn't come back in time".into()),
                 Scope::Waiting => std::thread::sleep(Duration::from_millis(1)),
@@ -440,7 +440,7 @@ pub struct ScopeRead {
 /// Where a `ScopeRead` is.
 pub enum Scope {
     Waiting,
-    Ready(Frame),
+    Ready(Box<Frame>),
     Failed(String),
 }
 
@@ -494,7 +494,7 @@ impl ScopeSamples {
             Scope::Ready(frame) => {
                 self.flight = None;
                 self.misses.clear();
-                Some(frame)
+                Some(*frame)
             }
             Scope::Failed(e) => {
                 log::warn!("Couldn't read back the preview for the scopes: {e}");

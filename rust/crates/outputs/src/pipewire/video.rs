@@ -301,8 +301,10 @@ unsafe fn take_shot(buffer: *mut PwBuffer, negotiated: Negotiated) -> Result<Tak
     }
     // SAFETY: datas is null or holds n_datas entries
     let Some(data) = (unsafe { spa.datas.as_ref() }) else { return Ok(Taken::Nothing) };
-    // SAFETY: the chunk is null or the buffer's own
-    let Some(chunk) = (unsafe { data.chunk.as_ref() }) else { return Ok(Taken::Nothing) };
+    let Some(chunk) = std::ptr::NonNull::new(data.chunk) else { return Ok(Taken::Nothing) };
+    // The chunk is in memory the producer also maps, so it is read once, by value
+    // SAFETY: a non-null chunk is the buffer's own, readable until the buffer is queued again
+    let chunk = unsafe { chunk.as_ptr().read_volatile() };
     // A chunk flagged corrupted (bit 0) or empty is no picture
     if chunk.size == 0 || chunk.flags & 1 != 0 {
         return Ok(Taken::Nothing);
@@ -324,8 +326,8 @@ unsafe fn take_shot(buffer: *mut PwBuffer, negotiated: Negotiated) -> Result<Tak
             }
             let mut packed = vec![0u8; row * height];
             for (y, out) in packed.chunks_exact_mut(row).enumerate() {
-                // SAFETY: the bounds check above keeps every row inside the buffer's memory
-                out.copy_from_slice(unsafe { std::slice::from_raw_parts((data.data as *const u8).add(offset + y * stride), row) });
+                // SAFETY: the bounds check above keeps every row inside the buffer's memory, and out is row bytes of our own
+                unsafe { std::ptr::copy_nonoverlapping((data.data as *const u8).add(offset + y * stride), out.as_mut_ptr(), row) };
             }
             Ok(Taken::Frame(VideoFrame { width: negotiated.width, height: negotiated.height, format: negotiated.format, data: packed }))
         }
@@ -383,7 +385,7 @@ fn fence_gate(shot: &Shot, until: Instant, cancelled: &dyn Fn() -> bool) -> Opti
 fn copy_shot(shot: &Shot, until: Instant, cancelled: &dyn Fn() -> bool) -> Result<Copied, String> {
     match fence_gate(shot, until, cancelled) {
         Some(early) => Ok(early),
-        None => copy_mapped(shot),
+        None => copy_memory(shot),
     }
 }
 
@@ -495,10 +497,45 @@ struct Copying {
 // SAFETY: as Parked
 unsafe impl Send for Copying {}
 
+/// Copies a shot's picture out of its memory: a DMA-BUF through a mapping, a memfd with pread.
+#[cfg(test)]
+fn copy_memory(shot: &Shot) -> Result<Copied, String> {
+    if shot.dma_buf { copy_mapped(shot) } else { copy_read(shot) }
+}
+
+/// Reads a memfd shot with pread. A producer may shrink an unsealed memfd at any moment, and a mapping would then raise SIGBUS where pread
+/// only comes up short.
+fn copy_read(shot: &Shot) -> Result<Copied, String> {
+    let Negotiated { width, height, format } = shot.negotiated;
+    let row = width as usize * 4;
+    let rows = height as usize;
+    let span = rows.checked_sub(1).map_or(0, |last| shot.stride * last + row);
+    let mut data = vec![0u8; span];
+    let file = std::fs::File::from(shot.fd.try_clone().map_err(|e| format!("a buffer's memory couldn't be held on to ({e})"))?);
+    std::os::unix::fs::FileExt::read_exact_at(&file, &mut data, (shot.map_offset + shot.offset) as u64).map_err(|e| match e.kind() {
+        std::io::ErrorKind::UnexpectedEof => "a buffer's memory is smaller than it says".to_string(),
+        _ => format!("a buffer couldn't be read ({e})"),
+    })?;
+    if shot.stride != row {
+        for y in 1..rows {
+            data.copy_within(y * shot.stride..y * shot.stride + row, y * row);
+        }
+        data.truncate(row * rows);
+    }
+    Ok(Copied::Frame(VideoFrame { width, height, format, data }))
+}
+
+/// Maps a DMA-BUF shot and copies its rows out, synced for the CPU around the read.
 fn copy_mapped(shot: &Shot) -> Result<Copied, String> {
     let Negotiated { width, height, format } = shot.negotiated;
     let length = shot.map_offset + shot.max_size;
     let fd = shot.fd.as_raw_fd();
+    // A read past the end of the memory kills the program, so a buffer that says it is bigger than it is gets refused
+    // SAFETY: lseek only takes the descriptor's number
+    let size = unsafe { libc::lseek(fd, 0, libc::SEEK_END) };
+    if size < 0 || (size as u64) < length as u64 {
+        return Err(format!("a buffer's memory is smaller than it says ({size} of {length} bytes)"));
+    }
     // SAFETY: a read-only shared mapping of the shot's own descriptor, unmapped below
     let map = unsafe { libc::mmap(std::ptr::null_mut(), length, libc::PROT_READ, libc::MAP_SHARED, fd, 0) };
     if map == libc::MAP_FAILED {
@@ -513,28 +550,17 @@ fn copy_mapped(shot: &Shot) -> Result<Copied, String> {
     })
 }
 
-/// Reads the shot's rows from the mapping `base` points into (the DMA-BUF synced around the read), packed. Needs the whole shot to lie inside the mapping.
+/// Reads the shot's rows from the DMA-BUF mapping `base` points into, synced around the read, packed. Needs the whole shot to lie inside the mapping.
 fn copy_rows(shot: &Shot, base: *const u8, fd: i32) -> std::io::Result<Vec<u8>> {
     let Negotiated { width, height, .. } = shot.negotiated;
     let row = width as usize * 4;
-    if shot.dma_buf {
-        dma_buf_sync(fd, SYNC_START)?;
-    }
+    dma_buf_sync(fd, SYNC_START)?;
     let mut packed = vec![0u8; row * height as usize];
     for (y, out) in packed.chunks_exact_mut(row).enumerate() {
-        // SAFETY: take_shot checked that every row lies inside max_size, which the mapping covers
-        let src = unsafe { base.add(shot.offset + y * shot.stride) };
-        if shot.dma_buf {
-            // SAFETY: src holds row readable bytes (checked above) and out is row bytes long
-            unsafe { copy_from_gpu(src, out) };
-        } else {
-            // SAFETY: as above
-            out.copy_from_slice(unsafe { std::slice::from_raw_parts(src, row) });
-        }
+        // SAFETY: take_shot checked that every row lies inside max_size, which the mapping covers, and out is row bytes long
+        unsafe { copy_from_gpu(base.add(shot.offset + y * shot.stride), out) };
     }
-    if shot.dma_buf {
-        dma_buf_sync(fd, SYNC_END)?;
-    }
+    dma_buf_sync(fd, SYNC_END)?;
     Ok(packed)
 }
 
@@ -548,7 +574,7 @@ unsafe fn copy_from_gpu(src: *const u8, out: &mut [u8]) {
         return;
     }
     // SAFETY: the caller vouches for src
-    out.copy_from_slice(unsafe { std::slice::from_raw_parts(src, out.len()) });
+    unsafe { std::ptr::copy_nonoverlapping(src, out.as_mut_ptr(), out.len()) };
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -780,7 +806,7 @@ impl VideoConsumer {
                             Some(Ok(early))
                         }
                         None if !parked.shot.dma_buf => {
-                            let copied = copy_mapped(&parked.shot);
+                            let copied = copy_read(&parked.shot);
                             self.give_back(parked.buffer);
                             Some(copied)
                         }
@@ -990,9 +1016,9 @@ mod tests {
     #[test]
     fn only_an_interrupted_syscall_is_tried_again() {
         let mut calls = 0;
-        // SAFETY: setting errno for the test's fake syscall
         let result = retry_interrupted(|| {
             calls += 1;
+            // SAFETY: errno is this thread's own, set for the test's fake syscall
             unsafe { *libc::__errno_location() = if calls < 3 { libc::EINTR } else { libc::EIO } };
             -1
         });
@@ -1141,6 +1167,52 @@ mod tests {
         assert!(matches!(copied, Copied::Skipped(_)));
         let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
         assert!(!maps.contains(&name), "the mapping was left behind");
+    }
+
+    #[test]
+    fn a_buffer_that_claims_more_memory_than_it_has_is_refused() {
+        // One page, said to be three: reading the third would raise SIGBUS
+        let fd = memfd("telescope-short-test", &[0u8; 4096]);
+        let shot = Shot { negotiated: Negotiated { width: 1024, height: 3, format: VideoFormat::Bgra }, fd, dma_buf: false, map_offset: 0, max_size: 12288, offset: 0, stride: 4096 };
+        assert!(copy_memory(&shot).is_err());
+    }
+
+    #[test]
+    fn a_memfd_the_producer_shrinks_mid_read_doesnt_crash() {
+        // Through a mapping, a read past the new end raises SIGBUS and takes the whole test process down
+        let (width, height) = (1024u32, 1024u32);
+        let size = (width * height * 4) as i64;
+        let fd = memfd("telescope-shrink-test", &vec![1u8; size as usize]);
+        let producer = fd.try_clone().unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let shrinker = std::thread::spawn({
+            let stop = stop.clone();
+            move || {
+                while !stop.load(Ordering::Relaxed) {
+                    for len in [0, size] {
+                        // SAFETY: ftruncate only takes the descriptor's number and a length
+                        assert_eq!(unsafe { libc::ftruncate(producer.as_raw_fd(), len) }, 0);
+                    }
+                }
+            }
+        });
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_millis(500) {
+            let shot = Shot { negotiated: Negotiated { width, height, format: VideoFormat::Bgra }, fd: fd.try_clone().unwrap(), dma_buf: false, map_offset: 0, max_size: size as usize, offset: 0, stride: width as usize * 4 };
+            let _ = copy_memory(&shot);
+        }
+        stop.store(true, Ordering::Relaxed);
+        shrinker.join().unwrap();
+    }
+
+    #[test]
+    fn a_memfd_picture_with_padded_rows_is_packed() {
+        let bytes: Vec<u8> = (0u8..40).collect();
+        let fd = memfd("telescope-stride-test", &bytes);
+        let shot = Shot { negotiated: Negotiated { width: 2, height: 3, format: VideoFormat::Bgra }, fd, dma_buf: false, map_offset: 4, max_size: 36, offset: 2, stride: 12 };
+        let Copied::Frame(frame) = copy_memory(&shot).unwrap() else { panic!("a padded picture should copy") };
+        let rows: Vec<u8> = [6..14, 18..26, 30..38].into_iter().flatten().collect();
+        assert_eq!(frame.data, rows);
     }
 
     #[test]

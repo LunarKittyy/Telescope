@@ -525,6 +525,8 @@ pub fn linux_scanner() -> LinuxScanner {
 
 /// What a DSLR's location starts with, so the opener tells it from a V4L2 node.
 pub const GPHOTO_PREFIX: &str = "gphoto2:";
+/// What the key of a camera read through gphoto2 starts with.
+pub const GPHOTO_KEY: &str = "gphoto2-";
 /// How long `gphoto2 --auto-detect` gets before it counts as stuck.
 pub const GPHOTO_DETECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 /// What live view sends, roughly: gphoto2 doesn't say before it starts, and the stream is decoded from its own JPEGs.
@@ -593,8 +595,8 @@ pub fn gphoto_devices(found: &[Detected]) -> Vec<Device> {
     let mode = Mode::new("MJPG", GPHOTO_MODE.0, GPHOTO_MODE.1, &[GPHOTO_MODE.2]);
     let mut devices: Vec<Device> = found.iter().map(|d| {
         let twins = found.iter().filter(|f| f.model == d.model).count() > 1;
-        let key = if !d.identity.is_empty() { format!("gphoto2-{}", d.identity) }
-            else if twins { format!("gphoto2-{}-{}", d.model, d.port) } else { format!("gphoto2-{}", d.model) };
+        let key = if !d.identity.is_empty() { format!("{GPHOTO_KEY}{}", d.identity) }
+            else if twins { format!("{GPHOTO_KEY}{}-{}", d.model, d.port) } else { format!("{GPHOTO_KEY}{}", d.model) };
         Device { key, name: d.model.clone(), location: format!("{GPHOTO_PREFIX}{}", d.port), modes: vec![mode.clone()] }
     }).collect();
     // The same order whichever way gphoto2 lists them, so the "(2)" stays on the same camera

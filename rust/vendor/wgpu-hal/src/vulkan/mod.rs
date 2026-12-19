@@ -536,6 +536,19 @@ struct DeviceShared {
     drop_guard: Option<crate::DropGuard>,
 }
 
+impl DeviceShared {
+    /// Telescope patch: `vkTrimCommandPool` is only there from Vulkan 1.1 on.
+    fn can_trim_command_pool(&self) -> bool {
+        let device = unsafe {
+            self.instance
+                .raw
+                .get_physical_device_properties(self.physical_device)
+        };
+        self.instance.instance_api_version >= vk::API_VERSION_1_1
+            && device.api_version >= vk::API_VERSION_1_1
+    }
+}
+
 impl Drop for DeviceShared {
     fn drop(&mut self) {
         for &raw in self.render_passes.lock().values() {
@@ -1120,6 +1133,11 @@ impl Drop for CommandEncoder {
 }
 
 impl CommandEncoder {
+    /// Telescope patch: how many command buffers it holds ready for later use.
+    pub fn idle_command_buffers(&self) -> usize {
+        self.free.len()
+    }
+
     /// # Safety
     ///
     /// - The command buffer handle must not be manually destroyed

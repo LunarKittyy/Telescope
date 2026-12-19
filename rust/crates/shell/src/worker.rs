@@ -75,6 +75,8 @@ pub enum WorkerEvent {
     VcamOpened(u32, u32),
     /// The size the virtual camera's frames are fitted to changed (the size it opened at, then the one an app reading it picked).
     CameraFit(u32, u32),
+    /// The picture stopped waiting for this lens's first frame.
+    LensWaitOver(String),
     /// The frames coming in changed size (also the first frame's size), at this width and height.
     FrameSizeChanged(u32, u32),
     /// A picture for the preview, RGB24 at the size set_preview_size() asked for.
@@ -304,6 +306,7 @@ pub fn fit_frame(frame: &Frame, width: u32, height: u32) -> Frame {
     fitted.time_ns = frame.time_ns;
     fitted.capture_ns = frame.capture_ns;
     fitted.phone_share = frame.phone_share;
+    fitted.phone_lens = frame.phone_lens.clone();
     fitted
 }
 
@@ -910,7 +913,10 @@ impl Shared {
     /// The reader the opener makes and the clock its capture times are read against (the slot takes it once the reader is the stream's).
     fn open_cap_with(&self, opener: &Opener) -> Result<(Cap, Option<Arc<telescope_core::clock::PhoneClock>>), String> {
         // Listed before the stop flag is looked at, so a stop either sees this open in the list or is seen here
-        let open = telescope_core::media::OpenStop::default();
+        let events = self.events.clone();
+        let open = telescope_core::media::OpenStop::with_waiting(move |text| {
+            events(WorkerEvent::Status("info".into(), text.into()));
+        });
         self.opening.lock().unwrap().push(open.clone());
         if self.stopped() {
             // Not even begun: a hand-over's opener opens the phone's session on its route first, and nothing would release that one
@@ -1264,7 +1270,11 @@ impl Shared {
         // The phone's window this frame shows, when its tags say (vision maps what it finds through it)
         let mut phone_crop = None;
         if let Some(gate) = &self.gate {
-            let checked = gate.for_frame_checked(&self.source_id, &frame, crate::shell::now_s(), replaced)?;
+            let checked = gate.for_frame_checked(&self.source_id, &frame, crate::shell::now_s(), replaced);
+            if let Some(lens) = gate.take_expired() {
+                (self.events)(WorkerEvent::LensWaitOver(lens));
+            }
+            let checked = checked?;
             if let Some((view, source_crop)) = checked.changed {
                 pipeline.replace_steps("view", telescope_core::frame::FrameStage::View, telescope_core::view_step::steps_in(&view, source_crop));
             }
@@ -1632,6 +1642,8 @@ impl Shared {
             self.status("reconnecting", &tr("Stream dropped - reconnecting"));
         }
         let mut failures = 0u32;
+        // Whether the card shows a source's own reason for not coming back
+        let mut explained = false;
         while !self.stopped() {
             // A photo that lost the camera never brings the video back: this has to be reported as a drop after all
             if quiet && !on_hold() {
@@ -1661,13 +1673,24 @@ impl Shared {
                 return Some(moved);
             }
             let url = self.url.lock().unwrap().clone();
-            if let Ok(mut cap) = self.open_cap() {
-                if let Ok((frame, bytes, count)) = cap.read_frame() {
-                    self.count_arrived(count, bytes);
-                    let seq = self.next_seq();
-                    // Like any frame: not run through the steps while they are paused, since the camera is already sending the cached picture
-                    self.accept(seq, frame);
-                    return Some(cap);
+            match self.open_cap() {
+                Ok(mut cap) => {
+                    if let Ok((frame, bytes, count)) = cap.read_frame() {
+                        self.count_arrived(count, bytes);
+                        let seq = self.next_seq();
+                        // Like any frame: not run through the steps while they are paused, since the camera is already sending the cached picture
+                        self.accept(seq, frame);
+                        return Some(cap);
+                    }
+                }
+                // A source that knows why says so, as when it first connects
+                Err(e) => {
+                    log::debug!("Reopening the stream failed: {e}");
+                    let own = self.waiting_text.as_ref().map(|f| f()).filter(|t| !t.is_empty());
+                    if own.is_some() || explained {
+                        explained = own.is_some();
+                        self.status("reconnecting", &own.unwrap_or_else(|| tr("Stream dropped - reconnecting")));
+                    }
                 }
             }
             if url == *self.url.lock().unwrap() {
@@ -2215,6 +2238,7 @@ fn stretch(frame: &Frame, width: u32, height: u32) -> Frame {
     f.time_ns = frame.time_ns;
     f.capture_ns = frame.capture_ns;
     f.phone_share = frame.phone_share;
+    f.phone_lens = frame.phone_lens.clone();
     f
 }
 
@@ -2765,6 +2789,17 @@ mod tests {
         wait_for(|| log.lock().unwrap().iter().any(|e| matches!(e, WorkerEvent::Status(k, _) if k == "waiting")));
         w.stop();
         assert!(log.lock().unwrap().contains(&WorkerEvent::Status("waiting".into(), "Another app is using this camera.".into())));
+    }
+
+    #[test]
+    fn a_source_says_why_it_cant_come_back_after_a_drop() {
+        let (opener, _) = scripted(vec![Some(vec![Step::Frame(10), Step::End]), None, Some(vec![Step::Frame(40)])]);
+        let (cams, log) = (Arc::new(Cams::default()), Log::default());
+        let waiting: WaitingText = Arc::new(|| "Set the codec to H.264.".into());
+        let w = started(WorkerSetup { waiting_text: Some(waiting), plugin_source: true, ..setup(opener) }, &cams, &log);
+        wait_for(|| log.lock().unwrap().contains(&WorkerEvent::Reconnected));
+        w.stop();
+        assert!(log.lock().unwrap().contains(&WorkerEvent::Status("reconnecting".into(), "Set the codec to H.264.".into())));
     }
 
     #[test]
