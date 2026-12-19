@@ -44,13 +44,13 @@ Merge bracket
   {% </fold> %}
 
 Exposure
-: A shutter speed from 1/4000 s to what the sensor allows, 30 s or more on some phones. **Customise camera** sets ISO and focus for photos only. **Camera** means use the camera's own. A dot on the focus slider shows where the phone is focused now. Focus brackets set their own focus.
+: A shutter speed from 1/4000 s to what the sensor allows, 30 s or more on some phones. **Customise camera** sets ISO and focus for photos only. **Camera** means use the camera's own. These choices are saved with the Photos settings and in presets. A dot on the focus slider shows where the phone is focused now. Focus brackets set their own focus.
 
 Timer and quality
 : A 3 or 10 second timer, best-quality noise reduction and sharpening, and distortion correction where the phone allows it.
 
 Use zoom
-: Off by default. Crops the photo to your manual zoom and position. Pick JPEG for it, since HEIC and Ultra HDR aren't cropped. Stretch, lens correction and Auto framing don't apply to photos. If zoom moved the preview to a telephoto lens, the photo uses it too.
+: Off by default. Crops the photo to your manual zoom and position. Pick JPEG for it, since HEIC and Ultra HDR aren't cropped. Stretch, lens correction and Auto framing don't apply to photos. If zoom moved the preview to a telephoto lens, the photo uses it too. If a phone maker's mode can't use that lens, Telescope says so.
 
 Save in
 : A Telescope folder in your Pictures by default. **Open folder** shows the latest. A photo taken with a keyboard shortcut shows a notification once it's saved.
@@ -71,7 +71,7 @@ A plain photo hitches the video for a moment the first time. Night, HDR, Bokeh, 
 
 An early version (**Lab**). Draw up to four zones on the preview and arm it. When something moves in a zone, the phone takes a short burst. Nothing is saved until then and it never records video. Each phone has its own zones and settings.
 
-**Customise camera** sets shutter speed, ISO and focus for unattended photos (focus needs an up-to-date phone app). The phone maker's Night mode sets its own exposure and focus. **Use zoom** works as above.
+**Customise camera** sets shutter speed, ISO and focus for unattended photos (focus needs an up-to-date phone app). The phone maker's Night mode sets its own exposure and focus. **Use zoom** works as above. All of these are saved in presets.
 
 {{ <shot src="steps/phototrap-shot.webp" alt="The Phototrap card, not armed, with Draw zone, Clear zones and the folder photos are saved in" /> }}
 
@@ -98,7 +98,7 @@ Show the stack on the camera
 : Sends the stack to other apps instead of the live picture.
 
 Start and Stop
-: **Start** begins a run and **Stop** ends it. What's stacked is still there after stopping.
+: **Start** begins a run and **Stop** ends it. What's stacked is still there after stopping. A lucky run stopped early needs at least 3 good frames.
 
 Saving
 : Star trails are saved as the run ends. A live stack waits for **Save**. Everything goes to `Pictures/Telescope/Stargazer`, including the separate photos.

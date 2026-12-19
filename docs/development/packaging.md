@@ -53,7 +53,7 @@ Background's **High quality** option runs Robust Video Matting (the model, GPL-3
 
 ### The scrcpy server
 
-[Android through scrcpy](../features/sources.md#android-through-scrcpy) carries scrcpy's server inside the program, from `rust/crates/streams/scrcpy/`, used as released. `scrcpy.yml` opens an issue when there's a newer release. To update:
+[Android through scrcpy](https://telescope.webcam/reference/sources/#android-through-scrcpy) carries scrcpy's server inside the program, from `rust/crates/streams/scrcpy/`, used as released. `scrcpy.yml` opens an issue when there's a newer release. To update:
 
 1. Run `python3 rust/tools/update_scrcpy.py <version>`. It downloads the server, checks it against the release's `SHA256SUMS.txt`, replaces the file and the licence and changes the version everywhere it's named.
 2. Read the [release notes](https://github.com/Genymobile/scrcpy/releases) of every version in between and compare scrcpy's [developer guide](https://github.com/Genymobile/scrcpy/blob/master/doc/develop.md) and server code between the two tags. The protocol is internal to scrcpy and can change in any release. Check:

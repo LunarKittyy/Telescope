@@ -9,7 +9,7 @@ group = "Getting started"
 hint = "A missing package, Secure Boot or another app"
 h1 = "The virtual camera won't load"
 lede = "On Linux the virtual camera is a kernel module called `v4l2loopback`. These are the ways it fails to load."
-covers = ["docs/setup.md", "docs/troubleshooting.md", "rust/crates/outputs/src/linux_setup.rs"]
+covers = ["rust/crates/outputs/src/linux_setup.rs"]
 checked = "8ca8eafdf"
 +++
 

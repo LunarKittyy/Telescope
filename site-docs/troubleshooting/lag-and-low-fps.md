@@ -9,7 +9,7 @@ group = "While streaming"
 hint = "When the picture can't keep up"
 h1 = "Lag, freezes or a low frame rate"
 lede = "Try these from the top. The first ones fix the most."
-covers = ["docs/troubleshooting.md", "rust/crates/link/src", "rust/crates/media/src"]
+covers = ["rust/crates/link/src", "rust/crates/media/src"]
 checked = "8ca8eafdf"
 +++
 

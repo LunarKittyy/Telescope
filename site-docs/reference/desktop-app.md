@@ -12,7 +12,7 @@ lede = "How the app starts and hides, how it looks and the keys that drive it."
 describes = "5.3"
 meta = "Looking for steps? [Presets and shortcuts](@/guides/presets-and-shortcuts.md)."
 next = ["guides/presets-and-shortcuts.md", "reference/plugins.md", "reference/mcp.md"]
-covers = ["docs/features/app.md", "rust/crates/system/src", "rust/crates/shell/src"]
+covers = ["rust/crates/system/src", "rust/crates/shell/src"]
 checked = "8ca8eafdf"
 +++
 

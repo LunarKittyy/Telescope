@@ -9,7 +9,7 @@ group = "Getting started"
 hint = "The phone can't reach the computer"
 h1 = "Pairing fails"
 lede = "The phone says “Couldn't reach your computer.” after you scan the pairing code, or nothing happens."
-covers = ["docs/troubleshooting.md", "rust/crates/link/src/firewall.rs", "rust/crates/link/src/pairing.rs"]
+covers = ["rust/crates/link/src/firewall.rs", "rust/crates/link/src/pairing.rs"]
 checked = "8ca8eafdf"
 +++
 

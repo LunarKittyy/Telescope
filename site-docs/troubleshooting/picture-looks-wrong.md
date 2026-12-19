@@ -9,7 +9,7 @@ group = "While streaming"
 hint = "Black, frozen, mirrored or the wrong colours"
 h1 = "The picture is black or looks wrong"
 lede = "What you see in the other app is the clue."
-covers = ["docs/troubleshooting.md", "docs/features/effects.md", "rust/crates/outputs/src"]
+covers = ["rust/crates/outputs/src", "rust/crates/core/src/gpu_marker.rs"]
 checked = "8ca8eafdf"
 +++
 

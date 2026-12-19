@@ -12,7 +12,7 @@ lede = "How phones connect, what the computer listens on and how to open a firew
 describes = "5.3"
 meta = "Stuck? [Pairing fails](@/troubleshooting/pairing-fails.md)."
 next = ["guides/away-from-home.md", "reference/privacy.md", "troubleshooting/pairing-fails.md"]
-covers = ["docs/features/connection.md", "rust/crates/link/src"]
+covers = ["rust/crates/link/src"]
 checked = "8ca8eafdf"
 +++
 

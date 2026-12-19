@@ -9,7 +9,7 @@ group = "Getting started"
 hint = "Warnings from Windows, the browser or Android"
 h1 = "The install is blocked"
 lede = "Telescope's installer isn't signed yet and the Android app isn't on the Play Store. Both set off warnings."
-covers = ["docs/setup.md", "docs/troubleshooting.md", "installer/Telescope.iss"]
+covers = ["installer/Telescope.iss"]
 checked = "8ca8eafdf"
 +++
 

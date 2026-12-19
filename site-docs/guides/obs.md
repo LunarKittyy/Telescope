@@ -10,7 +10,7 @@ hint = "As a webcam or as a video source"
 h1 = "Telescope with OBS"
 lede = "Add Telescope to a scene as a webcam. There's also a way to hand OBS the picture directly, without going through the webcam."
 next = ["guides/several-cameras.md", "guides/phone-microphone.md", "reference/sources.md", "troubleshooting/not-in-camera-list.md"]
-covers = ["docs/features/sources.md", "docs/setup.md"]
+covers = ["rust/crates/outputs/src/spout*", "rust/crates/outputs/src/pipewire/sender.rs"]
 checked = "e4e9dc258"
 +++
 

@@ -82,7 +82,7 @@ It pauses while focus is on **Manual**. With manual exposure the point only sets
 
 ## Privacy blur {#privacy-blur}
 
-**Limited**: it can't promise to hide every person, because it can only blur someone once it has found them. Don't rely on it to protect anything private.
+**Limited**: it can't promise to hide every person, because it can only blur someone once it has found them. It can miss someone who is turned away, small or half out of the frame, and it takes a moment to react. Don't rely on it to protect anything private.
 
 When it sees more than one person it hides everything, with **Blur the whole picture** or **Show the wait screen**. It stops after 4 seconds with one person or nobody.
 

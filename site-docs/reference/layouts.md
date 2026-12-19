@@ -12,7 +12,7 @@ lede = "Running more than one camera, putting them in one picture and making 3D 
 describes = "5.3"
 meta = "Looking for steps? [Several cameras in one picture](@/guides/several-cameras.md)."
 next = ["guides/several-cameras.md", "reference/sources.md", "guides/presets-and-shortcuts.md"]
-covers = ["docs/features/sources.md"]
+covers = ["rust/crates/shell/src/extra_cameras.rs", "rust/crates/effects/src/composite*", "rust/crates/effects/src/compositor*", "rust/crates/effects/src/stereo*"]
 checked = "e4e9dc258"
 +++
 

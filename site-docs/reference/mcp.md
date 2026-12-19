@@ -11,7 +11,7 @@ h1 = "MCP server"
 lede = "An AI app like Claude Desktop can look at Telescope and change its settings. Ask why the picture lags, or describe the look you want."
 describes = "5.3"
 next = ["reference/desktop-app.md", "reference/colour.md", "reference/privacy.md"]
-covers = ["docs/features/mcp.md", "rust/crates/system/src/mcp.rs"]
+covers = ["rust/crates/system/src/mcp*.rs"]
 checked = "8ca8eafdf"
 +++
 
@@ -66,7 +66,7 @@ A control the AI changes gets an outline for a second and a half, and so do a fe
 | revert | Undoes what **set** and **run_action** changed, newest first |
 | actions, run_action | The actions keyboard shortcuts run |
 
-`stats` and `watch` need a stream. They work with the Stats panel off. At `level: nerd` they add stage times, balancing moves, CPU and memory, and make effects run while collecting even if no app reads the camera. Camera pictures are never sent to the model.
+`stats` and `watch` need a stream. They work with the Stats panel off. At `level: nerd` they add stage times, balancing moves, CPU and memory, and make effects run while collecting even if no app reads the camera. A plugin that's switched off has no settings in **describe**. Camera pictures are never sent to the model.
 
 ## Undo and limits {#limits}
 

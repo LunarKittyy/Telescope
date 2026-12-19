@@ -9,7 +9,7 @@ group = "Features"
 hint = "What your phone shares with other apps"
 h1 = "Which lenses and controls your phone shares"
 lede = "Phone makers choose what apps other than their own camera app get. Telescope shows what your phone hands over."
-covers = ["docs/troubleshooting.md", "docs/device-compatibility.md", "android/app/src/main/kotlin/com/telescope"]
+covers = ["docs/device-compatibility.md", "android/app/src/main/kotlin/com/telescope"]
 checked = "8ca8eafdf"
 +++
 
@@ -21,7 +21,7 @@ The lens you're on doesn't support it. Some front cameras and telephoto lenses h
 
 ## A lens is missing {#lens}
 
-If the phone has it but apps can't open it, Telescope can't either. Some phones keep the telephoto or macro lens for their own camera app. [Tested phones](@/reference/tested-phones.md) shows what people have found.
+Telescope asks Android for its cameras, including the separate lenses behind a combined one, and lists what it gets. If the phone has a lens but apps can't open it, Telescope can't either. Some phones keep the telephoto or macro lens for their own camera app. [Tested phones](@/reference/tested-phones.md) shows what people have found.
 
 ## Brightness is greyed out {#brightness}
 

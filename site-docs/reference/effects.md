@@ -100,7 +100,7 @@ Needs
 : The front camera, the phone facing you and matching versions of both apps.
 
 Moving through
-: Each line is one step for **Next** and **Previous**, which can go on keys or a presenter clicker. **Auto** scrolls at your **Speed** after **Play**. **By hand** moves only when you do.
+: Each line is one step for **Next** and **Previous**, which can go on keys or a presenter clicker. **Auto** scrolls at your **Speed** after **Play**. **By hand** moves only with **Next**, **Previous** or a drag on the text on the phone.
 
 Text size
 : Changes on the phone straight away. Edits to the text show after you send again.

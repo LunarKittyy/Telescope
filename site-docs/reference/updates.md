@@ -11,7 +11,7 @@ h1 = "Updates"
 lede = "Both apps check for a new version at launch and once a day."
 describes = "5.3"
 next = ["troubleshooting/start-and-update.md", "reference/privacy.md"]
-covers = ["docs/features/connection.md", "rust/crates/system/src/updates.rs", "android/app/src/main/kotlin/com/telescope/Updater.kt"]
+covers = ["rust/crates/system/src/updates.rs", "android/app/src/main/kotlin/com/telescope/Updater.kt"]
 checked = "8ca8eafdf"
 +++
 

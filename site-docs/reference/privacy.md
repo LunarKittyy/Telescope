@@ -11,7 +11,7 @@ h1 = "Privacy and permissions"
 lede = "Video goes straight from the phone to your computer, encrypted. There's no account."
 describes = "5.3"
 next = ["reference/connection.md", "troubleshooting/report-a-bug.md", "reference/updates.md"]
-covers = ["docs/features/connection.md", "android/app/src/main/AndroidManifest.xml", "rust/crates/core/src/diagnostics.rs"]
+covers = ["android/app/src/main/AndroidManifest.xml", "rust/crates/core/src/diagnostics.rs", "rust/crates/link/src/https.rs", "rust/crates/link/src/discovery.rs"]
 checked = "8ca8eafdf"
 +++
 

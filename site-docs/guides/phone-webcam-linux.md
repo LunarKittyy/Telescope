@@ -11,7 +11,7 @@ h1 = "Your Android phone as a webcam on Linux"
 lede = "Telescope makes the phone's camera show up as a normal webcam in Discord, Zoom, OBS and other apps. It's free. This page goes from nothing installed to a picture in a call."
 meta = "Not your setup? [Windows](@/guides/phone-webcam-windows.md), [iPhone](@/guides/iphone-webcam.md) or [a webcam or DSLR](@/guides/webcam-capture-card-dslr.md)"
 next = ["guides/look-better-on-calls.md", "guides/keep-the-phone-streaming.md", "guides/phone-microphone.md", "reference/camera.md"]
-covers = ["docs/setup.md", "tools/install.sh"]
+covers = ["tools/install.sh", "rust/crates/outputs/src/linux_setup.rs"]
 checked = "5145677a5"
 +++
 

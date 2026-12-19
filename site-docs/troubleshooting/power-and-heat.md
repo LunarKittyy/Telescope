@@ -9,7 +9,7 @@ group = "While streaming"
 hint = "Less heat, fan noise and battery use"
 h1 = "Hot, loud or low on battery"
 lede = "Less work for the phone and the computer means less heat and noise."
-covers = ["docs/troubleshooting.md", "rust/crates/effects/src"]
+covers = ["rust/crates/effects/src"]
 checked = "8ca8eafdf"
 +++
 

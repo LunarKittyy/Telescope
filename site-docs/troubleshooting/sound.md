@@ -9,7 +9,7 @@ group = "While streaming"
 hint = "No microphone, echo or a thin voice"
 h1 = "No sound, or it sounds bad"
 lede = "The phone's mic reaches other apps as a microphone on the computer. Here is where it goes missing."
-covers = ["docs/features/output.md", "rust/crates/audio/src"]
+covers = ["rust/crates/audio/src"]
 checked = "8ca8eafdf"
 +++
 
