@@ -57,7 +57,6 @@
     <string name="pair_intro">コンピューターのTelescopeとペアリングして、このスマートフォンのカメラを使用できるようにします。</string>
     <string name="pair_a_computer">コンピューターをペアリング</string>
     <string name="manage">管理</string>
-    <string name="pair_new">新しくペアリング</string>
     <plurals name="computers_paired">
         <item quantity="other">%1$d台のコンピューターをペアリング済み</item>
     </plurals>
@@ -74,7 +73,6 @@
     <string name="remove_all_title">すべてのコンピューターを削除しますか？</string>
     <string name="remove_all_message">再度ペアリングするまで、どのコンピューターもこのスマートフォンのカメラを使用できなくなります。</string>
     <string name="scan_prompt">カメラをコンピューターのペアリング コードに向けてください</string>
-    <string name="scan_download_link">そのコードはアプリのダウンロード用です。コンピューターの「スマートフォンを追加」の下にあるコードをスキャンしてください。</string>
     <string name="scan_not_pairing_code">これはTelescopeのペアリング コードではありません。</string>
     <string name="scan_other_version">このコードは異なるバージョンのTelescopeのものです。コンピューターのアプリとこのアプリを同じバージョンにアップデートしてから、再試行してください。</string>
     <string name="default_computer_name">コンピューター</string>
@@ -90,7 +88,6 @@
     <plurals name="pairing_untried">
         <item quantity="other">• 他の%1$d件は未試行 - %2$d秒後に中止しました</item>
     </plurals>
-    <string name="pairing_advice">スマートフォンとコンピューターが同じWi-Fiに接続されていることを確認してください。VPNがオンになっていると、ローカル ネットワークへのアクセスがブロックされる場合があります。VPNのLANアクセス オプションをオンにするか、一時停止してください。または、USB経由でスマートフォンを接続すれば、スキャンなしでペアリングできます。</string>
     <string name="network_timed_out">タイムアウト</string>
     <string name="network_no_route">ホストへのルートがありません</string>
     <string name="network_refused">接続が拒否されました</string>

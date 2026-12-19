@@ -57,7 +57,6 @@
     <string name="pair_intro">अपने कंप्यूटर पर Telescope के साथ पेयर करें ताकि वह इस फ़ोन के कैमरे का इस्तेमाल कर सके.</string>
     <string name="pair_a_computer">एक कंप्यूटर पेयर करें</string>
     <string name="manage">मैनेज करें</string>
-    <string name="pair_new">नया पेयर करें</string>
     <plurals name="computers_paired">
         <item quantity="one">%1$d कंप्यूटर पेयर किया गया</item>
         <item quantity="other">%1$d कंप्यूटर पेयर किए गए</item>
@@ -75,7 +74,6 @@
     <string name="remove_all_title">सभी कंप्यूटर हटाएं?</string>
     <string name="remove_all_message">जब तक आप इन्हें फिर से पेयर नहीं करते, इनमें से कोई भी इस फ़ोन के कैमरे का उपयोग नहीं कर पाएगा.</string>
     <string name="scan_prompt">कैमरे को अपने कंप्यूटर पर दिख रहे पेयरिंग कोड की तरफ़ करें</string>
-    <string name="scan_download_link">वह कोड ऐप डाउनलोड करता है. कंप्यूटर पर फ़ोन जोड़ें के तहत दिख रहा कोड स्कैन करें.</string>
     <string name="scan_not_pairing_code">वह Telescope पेयरिंग कोड नहीं है.</string>
     <string name="scan_other_version">यह कोड Telescope के किसी दूसरे वर्शन का है. अपने कंप्यूटर के ऐप और इस ऐप को एक ही वर्शन पर अपडेट करें, फिर कोशिश करें.</string>
     <string name="default_computer_name">कंप्यूटर</string>
@@ -92,7 +90,6 @@
         <item quantity="one">• %1$d और आज़माया नहीं गया - %2$d सेकंड बाद छोड़ दिया गया</item>
         <item quantity="other">• %1$d और आज़माए नहीं गए - %2$d सेकंड बाद छोड़ दिए गए</item>
     </plurals>
-    <string name="pairing_advice">जांचें कि फ़ोन और कंप्यूटर एक ही Wi-Fi पर हैं. चालू VPN लोकल नेटवर्क एक्सेस को ब्लॉक कर सकता है. इसका LAN एक्सेस विकल्प चालू करें या इसे रोकें. या बिना स्कैन किए पेयर करने के लिए फ़ोन को USB से लगाएं.</string>
     <string name="network_timed_out">टाइम आउट हो गया</string>
     <string name="network_no_route">होस्ट तक कोई रूट नहीं</string>
     <string name="network_refused">कनेक्शन अस्वीकार कर दिया</string>

@@ -152,6 +152,15 @@ pub struct SetupStatus {
     /// Windows: UnityCapture's DLLs are downloaded already.
     #[serde(default)]
     pub driver_files: bool,
+    /// Linux: why Secure Boot won't load the module ("" when it will, "unsigned", "not_enrolled" or "pending" a restart).
+    #[serde(default)]
+    pub secure_boot: String,
+    /// Linux: the command that enrols the module's signing key with Secure Boot ("" when there's none to give).
+    #[serde(default)]
+    pub enrol_command: String,
+    /// Linux: the command that installs the module on this distro ("" where the docs don't cover it).
+    #[serde(default)]
+    pub install_command: String,
 }
 
 pub trait Outputs: Send + Sync {

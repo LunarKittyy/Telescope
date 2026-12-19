@@ -57,7 +57,6 @@
     <string name="pair_intro">Vincula con Telescope en tu computadora para que pueda usar la cámara de este teléfono.</string>
     <string name="pair_a_computer">Vincular una computadora</string>
     <string name="manage">Administrar</string>
-    <string name="pair_new">Vincular nuevo</string>
     <plurals name="computers_paired">
         <item quantity="one">%1$d computadora vinculada</item>
         <item quantity="other">%1$d computadoras vinculadas</item>
@@ -75,7 +74,6 @@
     <string name="remove_all_title">¿Quieres quitar todas las computadoras?</string>
     <string name="remove_all_message">Ninguna podrá usar la cámara de este teléfono hasta que las vincules de nuevo.</string>
     <string name="scan_prompt">Apunta la cámara al código de vinculación en tu computadora</string>
-    <string name="scan_download_link">Ese código descarga la app. Escanea el que está en Agregar teléfono en la computadora.</string>
     <string name="scan_not_pairing_code">Ese no es un código de vinculación de Telescope.</string>
     <string name="scan_other_version">Este código es de una versión diferente de Telescope. Actualiza la app en tu computadora y esta app a la misma versión, y luego intenta de nuevo.</string>
     <string name="default_computer_name">Computadora</string>
@@ -92,7 +90,6 @@
         <item quantity="one">• %1$d más no probada - se canceló después de %2$d segundos</item>
         <item quantity="other">• %1$d más no probadas - se canceló después de %2$d segundos</item>
     </plurals>
-    <string name="pairing_advice">Comprueba que el teléfono y la computadora estén en la misma red Wi-Fi. Si hay una VPN activa, puede estar bloqueando el acceso a la red local. Activa su opción de acceso a LAN o ponla en pausa. O conecta el teléfono por USB para vincularlo sin escanear.</string>
     <string name="network_timed_out">se agotó el tiempo de espera</string>
     <string name="network_no_route">no hay ruta al host</string>
     <string name="network_refused">conexión rechazada</string>

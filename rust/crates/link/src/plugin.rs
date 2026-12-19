@@ -6,6 +6,7 @@ use telescope_core::source::BROWSER_SOURCE;
 use telescope_core::i18n::Fields;
 use crate::adb_download;
 use crate::app_versions::{compare, Difference};
+use crate::firewall;
 use crate::net_pair;
 use crate::connection::{self, is_added_kind, fix_actions, outdated_action, problem_text, route_text, status_line,
                         Check, Connection, Fix, ProbeOutcome, RouteChange, UsbWatch, UseRoute, PAIR_USB_POLL,
@@ -60,6 +61,11 @@ const P_NET_ANSWER: &str = "net_answer";
 /// How long one plugged-in phone's offer is good for before a new one replaces it.
 const USB_OFFER_LIFE_S: f64 = 30.0;
 const P_USB_LOOK: &str = "usb_look";
+const P_FIREWALL: &str = "firewall";
+const P_FIREWALL_ALLOWED: &str = "firewall_allowed";
+const T_FIREWALL: &str = "firewall";
+/// How long the phone's step waits for a pairing before it names a firewall it can't read the rules of (ufw).
+const FIREWALL_WAIT_MS: u64 = 15_000;
 
 /// How a phone on a cable that isn't paired shows under Plugged in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -117,6 +123,12 @@ struct AddPhone {
     confirming: bool,
     /// The licence question's parts after usb_text: the link's words, the rest of its sentence and the line under it.
     licence: Option<(String, String, String)>,
+    /// A firewall that keeps phones out, or may; named at once when it's known to, else once pairing is slow (firewall_due).
+    firewall: Option<firewall::Blocked>,
+    firewall_due: bool,
+    /// Windows: Allow is asking for admin; then how it went, when not well.
+    firewall_busy: bool,
+    firewall_allowed: Option<firewall::Allowed>,
 }
 
 impl Drop for AddPhone {
@@ -199,6 +211,8 @@ pub struct ConnectionPlugin {
     net_asked: Arc<std::sync::Mutex<HashMap<u64, Arc<dyn NetworkPairing>>>>,
     net_tries: u64,
     usb_auto: UsbAuto,
+    /// What the firewall check reads and runs.
+    firewall_sys: Arc<dyn firewall::System + Send + Sync>,
 }
 
 /// In a dev profile with TELESCOPE_TEST_OFFER set, Add a source writes its QR code's content to that file for a test to read.
@@ -216,7 +230,14 @@ impl ConnectionPlugin {
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
             found_phones: Vec::new(), net_flow: None, net_asked: Arc::default(), net_tries: 0, usb_auto: UsbAuto::default(),
+            firewall_sys: if cfg!(test) { Arc::new(firewall::Nothing) } else { Arc::new(firewall::Real) },
         }
+    }
+
+    /// With another firewall to check (tests and scenes).
+    pub fn with_firewall(mut self, sys: Arc<dyn firewall::System + Send + Sync>) -> ConnectionPlugin {
+        self.firewall_sys = sys;
+        self
     }
 
     /// With the virtual camera to check at Start.
@@ -1095,7 +1116,7 @@ impl ConnectionPlugin {
         let mut add = AddPhone {
             offer: None, qr: (Vec::new(), 0), wifi_text: String::new(), usb_text: String::new(), usb_kind: "status_dim",
             usb_action: String::new(), usb_pick_action: String::new(), usb_states: Vec::new(), chosen: None, last_offer: HashMap::new(), paired: None,
-            confirming: false, licence: None,
+            confirming: false, licence: None, firewall: None, firewall_due: false, firewall_busy: false, firewall_allowed: None,
         };
         match self.link.pair(&cid, &cname) {
             Ok(offer) => {
@@ -1108,8 +1129,10 @@ impl ConnectionPlugin {
                     add.wifi_text = tr("This computer isn't on a network right now. Pair over USB.");
                 } else {
                     add.qr = qr(&offer.payload());
-                    // "Scan pairing code" is a button in the phone app
-                    add.wifi_text = tr("On the phone, tap Scan pairing code and point it at this code.");
+                    // "Pair a computer" is the phone app's button (pair_a_computer in its strings.xml)
+                    add.wifi_text = tr("In the phone app, tap Pair a computer");
+                    self.check_firewall(offer.as_ref());
+                    host.schedule(FIREWALL_WAIT_MS, T_FIREWALL);
                 }
                 add.offer = Some(offer);
                 host.schedule(PAIR_POLL_MS, T_PAIR_POLL);
@@ -1122,6 +1145,72 @@ impl ConnectionPlugin {
         self.add = Some(add);
         self.start_usb(host);
         self.render_add(host, true);
+    }
+
+    /// Looks for a firewall that keeps phones from the pairing port, off the UI thread.
+    fn check_firewall(&self, offer: &dyn PairingOffer) {
+        let (sys, port, payload) = (self.firewall_sys.clone(), offer.port(), offer.payload());
+        self.spawn(P_FIREWALL, move || json!(firewall::check(sys.as_ref(), port, &payload)));
+    }
+
+    /// Looks again now and then while the code shows: the answer changes when the person answers Windows' own prompt or runs the command.
+    fn firewall_tick(&mut self, host: &mut dyn Host) {
+        let Some(add) = self.add.as_mut().filter(|a| a.paired.is_none()) else { return };
+        let Some(offer) = add.offer.clone() else { return };
+        host.schedule(FIREWALL_WAIT_MS, T_FIREWALL);
+        let busy = add.firewall_busy;
+        if !std::mem::replace(&mut add.firewall_due, true) {
+            self.render_add(host, true);
+        }
+        if !busy {
+            self.check_firewall(offer.as_ref());
+        }
+    }
+
+    /// Windows' Allow: asks for admin and lets phones on the local network reach Telescope, then looks again.
+    fn allow_through_firewall(&mut self, host: &mut dyn Host) {
+        let Some(add) = self.add.as_mut().filter(|a| !a.firewall_busy) else { return };
+        let Some(port) = add.offer.as_ref().map(|o| o.port()) else { return };
+        (add.firewall_busy, add.firewall_allowed) = (true, None);
+        let sys = self.firewall_sys.clone();
+        self.spawn(P_FIREWALL_ALLOWED, move || json!(firewall::allow_on_windows(sys.as_ref(), port)));
+        self.render_add(host, true);
+    }
+
+    fn on_firewall_allowed(&mut self, host: &mut dyn Host, data: &Value) {
+        let Some(add) = self.add.as_mut() else { return };
+        let allowed = serde_json::from_value(data.clone()).unwrap_or(firewall::Allowed::Failed);
+        (add.firewall_busy, add.firewall_allowed) = (false, Some(allowed));
+        if allowed == firewall::Allowed::Yes {
+            add.firewall = None;
+            if let Some(offer) = add.offer.clone() {
+                self.check_firewall(offer.as_ref());
+            }
+        }
+        self.render_add(host, true);
+    }
+
+    /// The firewall line's props: (text, detail, command, action), all blank when nothing is in the way or it isn't time to say so.
+    fn firewall_view(add: &AddPhone) -> (String, String, String, String) {
+        let Some(blocked) = add.firewall.as_ref().filter(|b| (b.known || add.firewall_due) && add.paired.is_none()) else { return Default::default() };
+        match blocked.firewall {
+            firewall::Firewall::WindowsPublic | firewall::Firewall::WindowsRule => {
+                let (text, detail) = match add.firewall_allowed {
+                    Some(firewall::Allowed::Refused) => (tr("Admin access was refused"), tr("Nothing changed. Click Allow again and pick Yes when Windows asks.")),
+                    Some(firewall::Allowed::Failed) => (tr("Couldn't change Windows Firewall"),
+                        tr("Windows couldn't add the rule. Allow Telescope in Windows Security under Firewall & network protection, Allow an app through firewall.")),
+                    _ if blocked.firewall == firewall::Firewall::WindowsRule => (tr("Windows Firewall blocks phones here"),
+                        tr("A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else.")),
+                    _ => (tr("Windows Firewall blocks phones here"),
+                        tr("Windows treats this network as Public and its firewall blocks phones. Allow lets devices on this network reach Telescope and nothing else.")),
+                };
+                (text, detail, String::new(), tr("Allow"))
+            }
+            firewall::Firewall::Ufw => (tr("ufw may block the phone"),
+                tr("ufw is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."), blocked.command.clone(), String::new()),
+            firewall::Firewall::Firewalld => (tr("firewalld blocks the phone"),
+                tr("firewalld doesn't open Telescope's ports on this network. Run this to open them."), blocked.command.clone(), String::new()),
+        }
     }
 
     fn start_usb(&mut self, host: &mut dyn Host) {
@@ -1150,6 +1239,12 @@ impl ConnectionPlugin {
     fn poll_usb(&self) {
         let link = self.link.clone();
         self.spawn(P_USB_STATE, move || json!(link.usb_devices()));
+    }
+
+    /// The Browser camera is in the picker: added and not hidden.
+    fn browser_listed(&self) -> bool {
+        let c = self.conn();
+        c.added_sources.iter().any(|a| a == BROWSER_SOURCE) && !c.hidden_sources.iter().any(|h| h == BROWSER_SOURCE)
     }
 
     /// The kinds Add a source offers: the phone and the Browser camera, then what plugins offer (SourceKindOffered), whose step is an
@@ -1233,6 +1328,12 @@ impl ConnectionPlugin {
         put("picks", json!(picks));
         put("paired", json!(paired));
         put("result-text", json!(add.paired.as_ref().map(|n| tr("Paired with {name}").field("name", n)).unwrap_or_default()));
+        let (text, detail, command, action) = Self::firewall_view(add);
+        put("firewall-text", json!(text));
+        put("firewall-detail", json!(detail));
+        put("firewall-command", json!(command));
+        put("firewall-action", json!(action));
+        put("firewall-busy", json!(add.firewall_busy));
         m
     }
 
@@ -1447,6 +1548,7 @@ impl ConnectionPlugin {
         host.clear_issue(Some("old_phone"), None);
         host.cancel_schedule(T_PAIR_POLL);
         host.cancel_schedule(T_PAIR_USB);
+        host.cancel_schedule(T_FIREWALL);
     }
 
     fn poll_pairing(&mut self, host: &mut dyn Host) {
@@ -1472,6 +1574,7 @@ impl ConnectionPlugin {
         add.usb_states.clear();
         add.chosen = None;
         host.cancel_schedule(T_PAIR_USB);
+        host.cancel_schedule(T_FIREWALL);
         self.render_add(host, true);
         self.phone_paired(host, phone);
     }
@@ -1775,6 +1878,13 @@ impl ConnectionPlugin {
             P_NET_ASKED => self.on_net_asked(host, data),
             P_NET_ANSWER => self.on_net_answer(host, data),
             P_USB_LOOK => self.on_usb_look(host, data),
+            P_FIREWALL => {
+                if let Some(add) = self.add.as_mut() {
+                    add.firewall = serde_json::from_value(data.clone()).ok().flatten();
+                    self.render_add(host, true);
+                }
+            }
+            P_FIREWALL_ALLOWED => self.on_firewall_allowed(host, data),
             POST_PRESENCE => self.presence_tick(host),
             P_UPDATED => {
                 self.updating_phone = false;
@@ -1824,6 +1934,7 @@ impl ConnectionPlugin {
                 self.look(host);
             }
             T_PAIR_POLL => self.poll_pairing(host),
+            T_FIREWALL => self.firewall_tick(host),
             T_PAIR_USB if self.add.as_ref().is_some_and(|a| a.paired.is_none() && a.offer.is_some()) => {
                 host.schedule(PAIR_USB_POLL.as_millis() as u64, T_PAIR_USB);
                 self.poll_usb();
@@ -2117,6 +2228,10 @@ impl Plugin for ConnectionPlugin {
             Event::AddPhoneRequested => self.open_add_phone(host),
             Event::StreamStartBegan => self.link.presence_hint(),
             Event::ForgetSourceRequested { source_id } => self.forget_picked_source(host, source_id),
+            // The setup guide's Browser camera link: one removed or hidden comes back the way Add a source adds it
+            Event::SelectSource { source_id } if source_id == BROWSER_SOURCE && !self.browser_listed() && self.add_kinds().iter().any(|k| k["id"] == BROWSER_SOURCE) => {
+                self.kind_picked(host, BROWSER_SOURCE);
+            }
             Event::SelectSource { source_id } => self.select(host, Some(source_id.as_str()).filter(|s| !s.is_empty()), false, false),
             Event::SourceShown { source_id } => self.show_selected(host, Some(source_id.as_str()).filter(|s| !s.is_empty())),
             Event::StreamSourcesChanged { sources } => {
@@ -2320,6 +2435,7 @@ impl Plugin for ConnectionPlugin {
             ("card", "add-closed") | ("sources", "add-closed") => self.close_add(host),
             ("card", "pick") | ("sources", "pick") => self.pick_usb(host, &s(0)),
             ("card", "usb-action-clicked") | ("sources", "usb-action-clicked") => self.get_adb(host),
+            ("card", "firewall-clicked") | ("sources", "firewall-clicked") => self.allow_through_firewall(host),
             ("card", "usb-link-clicked") | ("sources", "usb-link-clicked") => host.open_url(adb_download::LICENSE_URL),
             ("card", "usb-pick-clicked") | ("sources", "usb-pick-clicked") => self.pick_adb(host),
             ("card", "vcam-answered") => {

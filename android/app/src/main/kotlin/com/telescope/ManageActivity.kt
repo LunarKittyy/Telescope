@@ -10,7 +10,7 @@ import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
 import com.google.android.material.button.MaterialButton
 
-// The paired computers, opened from the pairing card on Main: each with its delete button, Remove all, and Pair new
+// The paired computers, opened from the pairing card on Main: each with its delete button, Remove all, and Pair a computer
 class ManageActivity : LookActivity() {
 
     private lateinit var layoutComputers: LinearLayout
@@ -54,7 +54,7 @@ class ManageActivity : LookActivity() {
         super.onStop()
     }
 
-    // Newest first, all of them: the screen scrolls. Remove all only once there are two to remove; with none, Pair new is the main action.
+    // Newest first, all of them: the screen scrolls. Remove all only once there are two to remove; with none, Pair a computer is the main action.
     private fun render() {
         val paired = PairedComputers.list(this)
         layoutComputers.removeAllViews()
@@ -143,7 +143,7 @@ class ManageActivity : LookActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
-        // Result code: Pair new was tapped, so Main starts the scanner
+        // Result code: Pair a computer was tapped, so Main starts the scanner
         const val RESULT_PAIR_NEW = Activity.RESULT_FIRST_USER
     }
 }

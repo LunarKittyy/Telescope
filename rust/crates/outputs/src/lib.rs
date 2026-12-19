@@ -362,8 +362,16 @@ impl Outputs for VirtualCameras {
         {
             let setup = linux_setup::Setup { sys: &linux_setup::Real };
             let loaded = setup.module_loaded();
-            return SetupStatus { installed: setup.module_installed(), loaded, ready: v4l2::main_camera_ready_in(v4l2::SYSFS, setup.devices_ready()), persisted: setup.persisted(), usb_rule: setup.usb_rule_installed(),
-                                 ..SetupStatus::default() };
+            let installed = setup.module_installed();
+            // A loaded module got past Secure Boot already
+            let secure_boot = if installed && !loaded { setup.secure_boot() } else { linux_setup::SecureBoot::Fine };
+            let enrol_command = match &secure_boot {
+                linux_setup::SecureBoot::NotEnrolled { command } => command.clone(),
+                _ => String::new(),
+            };
+            return SetupStatus { installed, loaded, ready: v4l2::main_camera_ready_in(v4l2::SYSFS, setup.devices_ready()), persisted: setup.persisted(), usb_rule: setup.usb_rule_installed(),
+                                 secure_boot: secure_boot.name().into(), enrol_command,
+                                 install_command: if installed { String::new() } else { setup.install_command() }, ..SetupStatus::default() };
         }
         #[cfg(windows)]
         {

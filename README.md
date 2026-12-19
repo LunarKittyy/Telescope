@@ -32,9 +32,9 @@ curl -fsSL https://raw.githubusercontent.com/LunarKittyy/Telescope/master/tools/
 
 <p align="center"><img src="site/media/setup.avif" alt="The desktop app's checklist, the phone scanning the pairing code and a video call picking Telescope as its camera" width="800"></p>
 
-1. **Get the desktop app.** On Windows run `TelescopeSetup.exe` (it installs for your user without admin; its first page can install for all users instead). On Linux allow `Telescope-x86_64.AppImage` to run as a program (in its Properties, or `chmod +x`) and open it. The tarball on the [releases page](../../releases) works too. Extract it and run `./start.sh`.
-2. **Follow the checklist it opens with.** It sets up the virtual camera, puts the phone app on your phone with a QR code and pairs the two.
-3. **Pick the camera in your app.** It's called **Telescope**, in Discord, Zoom, OBS or any other app that takes a webcam.
+1. **Get the desktop app.** On Windows run `TelescopeSetup.exe`. It isn't signed yet and Windows shows **Windows protected your PC** the first time. Click **More info**, then **Run anyway**. The app installs for your user without admin (its first page can install for all users instead) but the camera driver in the checklist asks for admin once, with "Unknown publisher". On Linux allow `Telescope-x86_64.AppImage` to run as a program (in its Properties, or `chmod +x`) and open it. The tarball on the [releases page](../../releases) works too. Extract it and run `./start.sh`.
+2. **Follow the checklist it opens with.** It sets up the virtual camera, puts the phone app on your phone with a QR code and pairs the two. Android asks you to allow installs from your browser and Play Protect can warn about an app it doesn't know. **Install over USB** in the checklist skips most of that if you have a cable and USB debugging on ([more on both](docs/setup.md#the-phone-app)).
+3. **Pick the camera in your app.** It's called **Telescope**, in Discord, Zoom, OBS or any other app that takes a webcam. Quit and reopen an app that was already running. On Linux you'll also see **OBS Virtual Camera**, which is there for OBS itself and stays blank otherwise.
 
 <details>
 <summary>What Linux needs</summary>
@@ -87,7 +87,7 @@ No. It goes straight from the phone to your computer, over USB or your own netwo
 <details>
 <summary><b>Will it work with Discord / Zoom / Teams / OBS / my browser?</b></summary>
 
-If it can use a webcam, yes. Telescope shows up there as an ordinary camera and you pick it like any other one.
+If it can use a webcam, yes. Telescope shows up there as an ordinary camera and you pick it like any other one. The exception is Chrome on Linux, [which doesn't list it](docs/troubleshooting.md#virtual-camera). Use Firefox or the call's desktop app there.
 </details>
 
 <details>

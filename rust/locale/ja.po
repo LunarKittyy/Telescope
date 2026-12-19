@@ -74,6 +74,12 @@ msgstr "<a href=\"{get}\">もう一度試す</a>か、<a href=\"{pick}\">既存�
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">寄付・詳細はこちら</a>"
 
+msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+msgstr ""
+
+msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
+msgstr ""
+
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr "ブラウザーからこのコンピューターに接続されましたが、証明書がまだ承認されていません。警告を進めて承認してください。"
 
@@ -241,6 +247,9 @@ msgstr "調整中 · {n}"
 msgid "Adjustments"
 msgstr "調整"
 
+msgid "Admin access was refused"
+msgstr ""
+
 msgid "Advanced settings"
 msgstr "詳細設定"
 
@@ -266,6 +275,9 @@ msgstr "全ストリーム"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "右端は「ダイナミック」で、接続状況に合わせて自動調整されます。"
 
+msgid "Allow"
+msgstr ""
+
 msgid "Allow USB debugging in the question on the phone."
 msgstr ""
 
@@ -283,6 +295,9 @@ msgstr "スマートフォンのTelescopeでマイクを許可してください
 
 msgid "Almost done"
 msgstr "もうすぐ完了"
+
+msgid "Already open? Quit it and open it again."
+msgstr ""
 
 #, python-brace-format
 msgid "Already persisted: {path}"
@@ -576,6 +591,9 @@ msgid "Blinds"
 msgstr "ブラインド"
 
 msgid "Blocked"
+msgstr ""
+
+msgid "Blocked by Secure Boot"
 msgstr ""
 
 msgid "Blocked by Windows or security software"
@@ -1229,6 +1247,9 @@ msgstr "設定を保存できませんでした。ディスクの空き容量と
 
 msgid "Couldn't add more virtual cameras"
 msgstr "仮想カメラを追加できませんでした"
+
+msgid "Couldn't change Windows Firewall"
+msgstr ""
 
 msgid "Couldn't change the USB rule"
 msgstr ""
@@ -2003,6 +2024,9 @@ msgstr "微調整"
 msgid "Finish"
 msgstr "仕上げ"
 
+msgid "Firewall"
+msgstr ""
+
 msgid "Fit its shape"
 msgstr "元の比率に合わせる"
 
@@ -2593,6 +2617,9 @@ msgstr "Telescope内: {status}"
 
 msgid "In sync"
 msgstr "同期済み"
+
+msgid "In the phone app, tap Pair a computer"
+msgstr ""
 
 msgid "In the picture"
 msgstr "映像内"
@@ -3663,6 +3690,9 @@ msgstr "ノート"
 msgid "Nothing"
 msgstr "なし"
 
+msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
+msgstr ""
+
 #, python-brace-format
 msgid "Nothing has reached this computer yet. Check that the device is on the same network as the address in the code and that the firewall allows port {port}."
 msgstr "このコンピューターにはまだ何も届いていません。デバイスがコード内のアドレスと同じネットワーク上にあること、およびファイアウォールでポート{port}が許可されていることを確認してください。"
@@ -3794,10 +3824,6 @@ msgstr "画面表示"
 
 msgid "On the phone"
 msgstr "スマートフォンに表示中"
-
-#. "Scan pairing code" is a button in the phone app: use the phone app's translation of it
-msgid "On the phone, tap Scan pairing code and point it at this code."
-msgstr "スマートフォンで「ペアリング コードをスキャン」をタップし、このコードに向けてください。"
 
 msgid "On this computer"
 msgstr "このコンピューター"
@@ -4145,6 +4171,12 @@ msgstr "別のスマートフォンでカメラトラップが監視中です。
 msgid "Pick"
 msgstr "選択"
 
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
+msgstr ""
+
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser. Quit an app that was already open fully (closing the window isn't enough if it's still in the tray) and open it again."
+msgstr ""
+
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "グレードの上に適用する.cube LUTファイルを選択します。"
 
@@ -4418,9 +4450,6 @@ msgstr "はやい"
 
 msgid "Quit"
 msgstr "終了"
-
-msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
-msgstr "DiscordやZoomなどのアプリが既に開いている場合は完全に終了し（トレイに残っている場合はウィンドウを閉じるだけでは不十分です）、再度開いてカメラを認識させてください。"
 
 msgid "R"
 msgstr "R"
@@ -4782,6 +4811,9 @@ msgid "Restart to apply {n} change"
 msgid_plural "Restart to apply {n} changes"
 msgstr[0] "再起動して{n}件の変更を適用"
 
+msgid "Restart to finish"
+msgstr ""
+
 msgid "Restart to switch"
 msgstr "再起動して切り替え"
 
@@ -4953,6 +4985,9 @@ msgstr "拡大縮小"
 msgid "Scan"
 msgstr "スキャン"
 
+msgid "Scan it from the Telescope app. The phone's camera app can't pair."
+msgstr ""
+
 msgid "Scan the code on the Browser camera card with the device to use."
 msgstr "使用するデバイスで「ブラウザー カメラ」カードのコードをスキャンしてください。"
 
@@ -4962,11 +4997,11 @@ msgstr "コードをスキャンして別のデバイスでサインを開きま
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "スマートフォンでコードをスキャンするか、リンクをヘッドセットのブラウザーに入力してください。"
 
-msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
-msgstr "スマートフォンのカメラ アプリでコードをスキャンしてTelescope.apkをダウンロードし、ファイルを開いてインストールしてください。このコードはダウンロード用のリンクであり、ペアリング コードではありません。"
-
 msgid "Scan to download"
 msgstr "スキャンしてダウンロード"
+
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+msgstr ""
 
 msgid "Scope"
 msgstr "スコープ"
@@ -5010,6 +5045,21 @@ msgstr "設定を検索"
 
 msgid "Second line"
 msgstr "2行目"
+
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Run this in a terminal, restart and pick Enroll MOK on the blue screen, then try again."
+msgstr ""
+
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+msgstr ""
+
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "実行中のストリームに関する数値を表示します: 入出力フレーム数、ドロップされたフレームとその理由、リンクとビットレート、各処理にかかった時間、アプリのリソース使用状況。"
@@ -5795,9 +5845,6 @@ msgstr "開始中"
 
 msgid "Starting Telescope…"
 msgstr "Telescopeを起動中…"
-
-msgid "Starting a stream may ask for your password to switch on the virtual camera."
-msgstr "ストリームを開始する際、仮想カメラをオンにするためにパスワードの入力を求められる場合があります。"
 
 msgid "Starting the phone's camera..."
 msgstr "スマートフォンのカメラを起動中..."
@@ -6777,6 +6824,9 @@ msgstr "設定する正確な値"
 msgid "The file type photos are saved as."
 msgstr "写真を保存するファイル形式です。"
 
+msgid "The first stream switches it on, which asks for your password."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "フォルダー名はプラグインと同じ名前で、英小文字、数字、_ のみを使用し、英字で始まる必要があります。"
 
@@ -7530,6 +7580,9 @@ msgstr "左上"
 msgid "Top right"
 msgstr "右上"
 
+msgid "Top right of this window"
+msgstr ""
+
 msgid "Torch"
 msgstr "ライト"
 
@@ -8204,6 +8257,9 @@ msgstr "幅"
 msgid "Will output on {camera} once the stream there sends a picture."
 msgstr "該当のストリームから映像が送信されると、{camera}に出力されます。"
 
+msgid "Windows Firewall blocks phones here"
+msgstr ""
+
 msgid "Windows asks for admin access."
 msgstr "Windowsが管理者権限を求めます。"
 
@@ -8212,6 +8268,9 @@ msgstr "Windowsから許可を求められます。"
 
 msgid "Windows can't use this key everywhere"
 msgstr "Windowsはこのキーをすべての場所で使用できません"
+
+msgid "Windows couldn't add the rule. Allow Telescope in Windows Security under Firewall & network protection, Allow an app through firewall."
+msgstr ""
 
 msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
 msgstr "Windowsが管理者としてインストーラーを起動できませんでした。何も変更されていません。ダウンロード ページを開いて手動でアップデートするか、もう一度お試しください。"
@@ -8227,6 +8286,9 @@ msgstr "Windowsまたはセキュリティ ソフトがTelescopeのウェブカ�
 
 msgid "Windows refused to register the driver (regsvr32 failed)"
 msgstr "Windowsがドライバーの登録を拒否しました（regsvr32に失敗しました）"
+
+msgid "Windows treats this network as Public and its firewall blocks phones. Allow lets devices on this network reach Telescope and nothing else."
+msgstr ""
 
 msgid "Wipe"
 msgstr "ワイプ"
@@ -8646,6 +8708,12 @@ msgctxt "search"
 msgid "effects step down quality lag late frames background auto framing"
 msgstr "効果 段階的に下げる 画質 遅れ フレーム 背景 自動フレーミング effects step down quality lag late frames background auto framing"
 
+msgid "firewalld blocks the phone"
+msgstr ""
+
+msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
+msgstr ""
+
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
 msgstr "フォーカス ピーキング ゼブラ フォールスカラー スコープ 波形 ウェーブフォーム パレード ベクトルスコープ ヒストグラム 露出 モニター グリッド ガイド 三分割 黄金比 構図 フレーミング focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
@@ -8725,6 +8793,9 @@ msgid "iPhone with LensLink · {ip}"
 msgstr ""
 
 msgid "iPhone's IP address"
+msgstr ""
+
+msgid "iPhone? Use Browser camera"
 msgstr ""
 
 msgctxt "search"
@@ -9055,6 +9126,12 @@ msgstr "方向:"
 msgctxt "search"
 msgid "udp tcp transport network lag freezes stutter wifi"
 msgstr "udp tcp トランスポート ネットワーク 遅延 フリーズ カクつき wifi udp tcp transport network lag freezes stutter wifi"
+
+msgid "ufw is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
+msgstr ""
+
+msgid "ufw may block the phone"
+msgstr ""
 
 msgctxt "search"
 msgid "unitycapture unity video capture windows virtual camera install reinstall rename register missing not showing obs zoom"
@@ -10615,6 +10692,9 @@ msgstr "∞"
 #~ msgid "On for {name}. Turning it on here turns it off there."
 #~ msgstr "「{name}」でオンになっています。ここでオンにすると、そちらはオフになります。"
 
+#~ msgid "On the phone, tap Scan pairing code and point it at this code."
+#~ msgstr "スマートフォンで「ペアリング コードをスキャン」をタップし、このコードに向けてください。"
+
 #~ msgid "On to the next line"
 #~ msgstr "次の行に進む"
 
@@ -10817,6 +10897,9 @@ msgstr "∞"
 #~ msgid "Python's development files"
 #~ msgstr "Pythonの開発ファイル"
 
+#~ msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
+#~ msgstr "DiscordやZoomなどのアプリが既に開いている場合は完全に終了し（トレイに残っている場合はウィンドウを閉じるだけでは不十分です）、再度開いてカメラを認識させてください。"
+
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "このTelescopeにRNNoiseが見つかりません。再インストールすると元に戻ります。"
 
@@ -10883,6 +10966,9 @@ msgstr "∞"
 
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "使用するデバイスで「ブラウザー カメラ」カードのコードをスキャンしてください。接続されるとすぐにストリーミングが開始されます。"
+
+#~ msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
+#~ msgstr "スマートフォンのカメラ アプリでコードをスキャンしてTelescope.apkをダウンロードし、ファイルを開いてインストールしてください。このコードはダウンロード用のリンクであり、ペアリング コードではありません。"
 
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "スマートフォンのカメラアプリでこれをスキャンしてTelescope.apkをダウンロードし、ファイルを開いてインストールしてください。これはダウンロードリンクであり、ペアリング コードではありません。"
@@ -11029,6 +11115,9 @@ msgstr "∞"
 
 #~ msgid "Starting a stream may ask for your password to switch it on."
 #~ msgstr "ストリーム開始時に、オンにするためのパスワードを求められることがあります。"
+
+#~ msgid "Starting a stream may ask for your password to switch on the virtual camera."
+#~ msgstr "ストリームを開始する際、仮想カメラをオンにするためにパスワードの入力を求められる場合があります。"
 
 #~ msgid "Starting the build..."
 #~ msgstr "ビルドを開始中..."

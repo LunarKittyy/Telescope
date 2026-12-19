@@ -1,6 +1,6 @@
-// The setup checklist on the video stage: virtual camera, phone app, add a phone, start.
+// The setup checklist on the video stage: virtual camera, phone app, add a phone, start, pick Telescope in an app.
 
-import { Theme, Icons, Card, Button, Tip, TipBody } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Card, Button, IconButton, LinkText, Tip, TipBody, Well } from "@ui-kit/ui-kit.slint";
 
 export struct Step {
     title: string,
@@ -16,6 +16,10 @@ export struct Step {
     busy: bool,
     // How to do the step, for a tooltip
     tip: string,
+    // A command that fixes a stuck step, to copy into a terminal ("" for none)
+    command: string,
+    // A quiet link under the QR code to another way through ("" for none)
+    link: string,
 }
 
 component StepRow inherits HorizontalLayout {
@@ -27,6 +31,8 @@ component StepRow inherits HorizontalLayout {
     // Some step shows a button: they share one grid in Qt, so every step's text leaves room for the button column
     in property <bool> button-column;
     callback clicked;
+    callback copy(string);
+    callback link-clicked;
     // How much more room Qt's size hints want for its text than it needs at this width
     out property <length> hint-gap: max(0px, step.title-lines * Theme.u(8) - title.preferred-height) + max(0px, step.text-lines * Theme.u(8) - body.preferred-height);
     spacing: Theme.u(7);
@@ -80,6 +86,40 @@ component StepRow inherits HorizontalLayout {
             font-size: Theme.small;
             color: Theme.ink2;
         }
+        // The fix as a command with its Copy button, the way the manual setup gives it
+        if step.kind == "status_warn" && step.command != "": HorizontalLayout {
+            padding-top: Theme.u(1);
+            spacing: Theme.gap;
+            // As tall as the command wraps to: a Rectangle doesn't take its height from a wrapped text by itself
+            Well {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                height: max(Theme.row, command.preferred-height + 2 * Theme.u(4));
+                accessible-role: text;
+                accessible-label: step.command;
+                command := Text {
+                    x: Theme.u(4);
+                    y: Theme.u(4);
+                    width: parent.width - 2 * Theme.u(4);
+                    text: step.command;
+                    font-family: Theme.mono;
+                    font-size: Theme.mono-size;
+                    color: Theme.ink;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                IconButton {
+                    icon: Icons.copy;
+                    label: @tr("Copy");
+                    tip: @tr("Copy");
+                    tip-detail: @tr("Copy the command to paste in a terminal.");
+                    clicked => { root.copy(step.command); }
+                }
+            }
+        }
         if qr-shown: HorizontalLayout {
             padding-top: Theme.u(2);
             alignment: start;
@@ -99,6 +139,10 @@ component StepRow inherits HorizontalLayout {
                 }
             }
         }
+        if qr-shown && step.link != "": HorizontalLayout {
+            alignment: start;
+            LinkText { text: step.link; font-size: Theme.body; wraps: true; opened => { root.link-clicked(); } }
+        }
     }
     VerticalLayout {
         alignment: start;
@@ -117,18 +161,22 @@ component StepRow inherits HorizontalLayout {
 export component OnboardingCard inherits Card {
     in property <[Step]> steps;
     in property <bool> asked;
+    // The close button: when it was asked for, or when only picking Telescope in an app is left
+    in property <bool> closable: asked;
     in property <bool> qr-shown;
     in property <[int]> qr-cells;
     in property <int> qr-size;
     callback step-clicked(int);
     callback close;
+    callback copy(string);
+    callback browser-camera;
     // What its wrapped text's size hints add to the card's: a column with a stage card grows by it (doc.rs)
-    out property <length> hint-extra: s0.hint-gap + s1.hint-gap + s2.hint-gap + s3.hint-gap;
-    property <bool> any-button: steps[0].button != "" || steps[1].button != "" || steps[2].button != "" || steps[3].button != "";
+    out property <length> hint-extra: s0.hint-gap + s1.hint-gap + s2.hint-gap + s3.hint-gap + s4.hint-gap;
+    property <bool> any-button: steps[0].button != "" || steps[1].button != "" || steps[2].button != "" || steps[3].button != "" || steps[4].button != "";
     title: @tr("Get set up");
     tip: @tr("Set up the virtual camera, the phone app and pairing step by step.");
     icon: Icons.check;
-    has-action: asked;
+    has-action: closable;
     action-icon: Icons.v-close;
     action-label: @tr("Close the setup guide");
     action => { root.close(); }
@@ -144,6 +192,7 @@ export component OnboardingCard inherits Card {
             qr-size: root.qr-size;
             button-column: root.any-button;
             clicked => { root.step-clicked(0); }
+            copy(text) => { root.copy(text); }
         }
         s1 := StepRow {
             number: 2;
@@ -153,6 +202,7 @@ export component OnboardingCard inherits Card {
             qr-size: root.qr-size;
             button-column: root.any-button;
             clicked => { root.step-clicked(1); }
+            link-clicked => { root.browser-camera(); }
         }
         s2 := StepRow {
             number: 3;
@@ -171,6 +221,15 @@ export component OnboardingCard inherits Card {
             qr-size: root.qr-size;
             button-column: root.any-button;
             clicked => { root.step-clicked(3); }
+        }
+        s4 := StepRow {
+            number: 5;
+            step: steps[4];
+            qr-shown: false;
+            qr-cells: root.qr-cells;
+            qr-size: root.qr-size;
+            button-column: root.any-button;
+            clicked => { root.step-clicked(4); }
         }
     }
 }

@@ -57,7 +57,6 @@
     <string name="pair_intro">Kopple das Smartphone mit Telescope auf deinem Computer, damit es dessen Kamera nutzen kann.</string>
     <string name="pair_a_computer">Computer koppeln</string>
     <string name="manage">Verwalten</string>
-    <string name="pair_new">Neu koppeln</string>
     <plurals name="computers_paired">
         <item quantity="one">%1$d Computer gekoppelt</item>
         <item quantity="other">%1$d Computer gekoppelt</item>
@@ -75,7 +74,6 @@
     <string name="remove_all_title">Alle Computer entfernen?</string>
     <string name="remove_all_message">Keiner davon kann die Kamera des Smartphones nutzen, bis du sie erneut koppelst.</string>
     <string name="scan_prompt">Richte die Kamera auf den Kopplungscode auf deinem Computer</string>
-    <string name="scan_download_link">Dieser Code lädt die App herunter. Scanne den Code unter „Gerät hinzufügen“ auf dem Computer.</string>
     <string name="scan_not_pairing_code">Das ist kein Kopplungscode von Telescope.</string>
     <string name="scan_other_version">Der Code stammt von einer anderen Telescope-Version. Aktualisiere das Programm auf deinem Computer und diese App auf dieselbe Version und versuche es erneut.</string>
     <string name="default_computer_name">Computer</string>
@@ -92,7 +90,6 @@
         <item quantity="one">• %1$d weitere nicht versucht - nach %2$d Sekunden abgebrochen</item>
         <item quantity="other">• %1$d weitere nicht versucht - nach %2$d Sekunden abgebrochen</item>
     </plurals>
-    <string name="pairing_advice">Prüfe, ob Smartphone und Computer mit demselben Wi-Fi-Netzwerk verbunden sind. Ein aktives VPN blockiert möglicherweise den Zugriff auf das lokale Netzwerk. Schalte dessen LAN-Zugriff ein oder pausiere das VPN. Oder schließe das Smartphone über USB an, um es ohne Scannen zu koppeln.</string>
     <string name="network_timed_out">Zeitüberschreitung</string>
     <string name="network_no_route">Keine Route zum Host</string>
     <string name="network_refused">Verbindung abgelehnt</string>

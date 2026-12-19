@@ -74,6 +74,12 @@ msgstr "<a href=\"{get}\">重试</a>或<a href=\"{pick}\">选择已有的 adb</a
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">捐赠或了解更多</a>"
 
+msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+msgstr ""
+
+msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
+msgstr ""
+
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr "已有浏览器连接到这台电脑，但尚未接受其证书。请在警告页面中选择继续访问。"
 
@@ -241,6 +247,9 @@ msgstr "调整中 · {n}"
 msgid "Adjustments"
 msgstr "调整"
 
+msgid "Admin access was refused"
+msgstr ""
+
 msgid "Advanced settings"
 msgstr "高级设置"
 
@@ -266,6 +275,9 @@ msgstr "全部串流"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "滑到最右侧为“动态”，会根据连接状况自动调节。"
 
+msgid "Allow"
+msgstr ""
+
 msgid "Allow USB debugging in the question on the phone."
 msgstr ""
 
@@ -283,6 +295,9 @@ msgstr "在手机端 Telescope 中允许使用麦克风"
 
 msgid "Almost done"
 msgstr "即将完成"
+
+msgid "Already open? Quit it and open it again."
+msgstr ""
 
 #, python-brace-format
 msgid "Already persisted: {path}"
@@ -576,6 +591,9 @@ msgid "Blinds"
 msgstr "百叶窗"
 
 msgid "Blocked"
+msgstr ""
+
+msgid "Blocked by Secure Boot"
 msgstr ""
 
 msgid "Blocked by Windows or security software"
@@ -1229,6 +1247,9 @@ msgstr "无法保存设置。请检查磁盘空间和权限。"
 
 msgid "Couldn't add more virtual cameras"
 msgstr "无法添加更多虚拟相机"
+
+msgid "Couldn't change Windows Firewall"
+msgstr ""
 
 msgid "Couldn't change the USB rule"
 msgstr ""
@@ -2003,6 +2024,9 @@ msgstr "微调"
 msgid "Finish"
 msgstr "修饰"
 
+msgid "Firewall"
+msgstr ""
+
 msgid "Fit its shape"
 msgstr "适应原始比例"
 
@@ -2593,6 +2617,9 @@ msgstr "在 Telescope 内：{status}"
 
 msgid "In sync"
 msgstr "已同步"
+
+msgid "In the phone app, tap Pair a computer"
+msgstr ""
 
 msgid "In the picture"
 msgstr "在画面中"
@@ -3663,6 +3690,9 @@ msgstr "提词"
 msgid "Nothing"
 msgstr "无"
 
+msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
+msgstr ""
+
 #, python-brace-format
 msgid "Nothing has reached this computer yet. Check that the device is on the same network as the address in the code and that the firewall allows port {port}."
 msgstr "尚未接收到任何数据。请检查设备是否与配对码中的地址处于同一网络，并确认防火墙已放行端口 {port}。"
@@ -3794,10 +3824,6 @@ msgstr "屏幕显示"
 
 msgid "On the phone"
 msgstr "已在手机上显示"
-
-#. "Scan pairing code" is a button in the phone app: use the phone app's translation of it
-msgid "On the phone, tap Scan pairing code and point it at this code."
-msgstr "在手机上点击“扫描配对码”，然后对准此码。"
 
 msgid "On this computer"
 msgstr "在这台电脑上"
@@ -4145,6 +4171,12 @@ msgstr "动体抓拍已在另一部手机上布防。请切换到那部手机来
 msgid "Pick"
 msgstr "选择"
 
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
+msgstr ""
+
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser. Quit an app that was already open fully (closing the window isn't enough if it's still in the tray) and open it again."
+msgstr ""
+
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "选择要叠加在当前调色上的 .cube LUT 文件。"
 
@@ -4418,9 +4450,6 @@ msgstr "敏捷"
 
 msgid "Quit"
 msgstr "退出"
-
-msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
-msgstr "如果 Discord、Zoom 或类似应用已在运行，请将其完全退出（若仍在系统托盘中，仅关闭窗口是不够的），然后重新打开应用以查看相机。"
 
 msgid "R"
 msgstr "R"
@@ -4782,6 +4811,9 @@ msgid "Restart to apply {n} change"
 msgid_plural "Restart to apply {n} changes"
 msgstr[0] "重启以应用 {n} 项更改"
 
+msgid "Restart to finish"
+msgstr ""
+
 msgid "Restart to switch"
 msgstr "重启以切换"
 
@@ -4953,6 +4985,9 @@ msgstr "缩放"
 msgid "Scan"
 msgstr "扫描"
 
+msgid "Scan it from the Telescope app. The phone's camera app can't pair."
+msgstr ""
+
 msgid "Scan the code on the Browser camera card with the device to use."
 msgstr "使用要连接的设备扫描“浏览器相机”卡片上的二维码。"
 
@@ -4962,11 +4997,11 @@ msgstr "扫描二维码在另一台设备上打开提示牌"
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "用手机扫描二维码，或在耳机浏览器中输入链接。"
 
-msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
-msgstr "使用手机相机应用扫描此二维码下载 Telescope.apk，然后打开文件安装。此二维码是下载链接，并非配对码。"
-
 msgid "Scan to download"
 msgstr "扫码下载"
+
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+msgstr ""
 
 msgid "Scope"
 msgstr "示波器"
@@ -5010,6 +5045,21 @@ msgstr "搜索设置"
 
 msgid "Second line"
 msgstr "第二行"
+
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Run this in a terminal, restart and pick Enroll MOK on the blue screen, then try again."
+msgstr ""
+
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+msgstr ""
+
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "在串流运行时查看相关数据：输入与输出帧数、丢帧数及原因、连接与码率、各步骤耗时以及应用资源占用。"
@@ -5795,9 +5845,6 @@ msgstr "正在启动"
 
 msgid "Starting Telescope…"
 msgstr "正在启动 Telescope…"
-
-msgid "Starting a stream may ask for your password to switch on the virtual camera."
-msgstr "开始串流可能会要求输入你的密码以开启虚拟相机。"
 
 msgid "Starting the phone's camera..."
 msgstr "正在启动手机相机..."
@@ -6777,6 +6824,9 @@ msgstr "要设置的具体数值"
 msgid "The file type photos are saved as."
 msgstr "照片保存的文件格式。"
 
+msgid "The first stream switches it on, which asks for your password."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "文件夹名称必须与插件同名，且只能使用小写字母、数字和 _（必须以字母开头）。"
 
@@ -7530,6 +7580,9 @@ msgstr "左上角"
 msgid "Top right"
 msgstr "右上角"
 
+msgid "Top right of this window"
+msgstr ""
+
 msgid "Torch"
 msgstr "手电筒"
 
@@ -8204,6 +8257,9 @@ msgstr "宽度"
 msgid "Will output on {camera} once the stream there sends a picture."
 msgstr "一旦那里的串流发送画面，便会输出到 {camera}。"
 
+msgid "Windows Firewall blocks phones here"
+msgstr ""
+
 msgid "Windows asks for admin access."
 msgstr "Windows 会请求管理员权限。"
 
@@ -8212,6 +8268,9 @@ msgstr "Windows 将请求权限。"
 
 msgid "Windows can't use this key everywhere"
 msgstr "Windows 无法在全局使用此按键"
+
+msgid "Windows couldn't add the rule. Allow Telescope in Windows Security under Firewall & network protection, Allow an app through firewall."
+msgstr ""
 
 msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
 msgstr "Windows 无法以管理员身份启动安装程序。未做任何更改。请打开下载页面自行更新，或重试。"
@@ -8227,6 +8286,9 @@ msgstr "Windows 或安全软件拦截了 Telescope 访问网络摄像头。请�
 
 msgid "Windows refused to register the driver (regsvr32 failed)"
 msgstr "Windows 拒绝注册驱动程序（regsvr32 失败）"
+
+msgid "Windows treats this network as Public and its firewall blocks phones. Allow lets devices on this network reach Telescope and nothing else."
+msgstr ""
 
 msgid "Wipe"
 msgstr "擦除"
@@ -8646,6 +8708,12 @@ msgctxt "search"
 msgid "effects step down quality lag late frames background auto framing"
 msgstr "效果 降低质量 卡顿 延迟 帧 背景 自动构图 effects step down quality lag late frames background auto framing"
 
+msgid "firewalld blocks the phone"
+msgstr ""
+
+msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
+msgstr ""
+
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
 msgstr "对焦峰值 斑马纹 伪色 示波器 波形图 RGB分量图 矢量示波器 直方图 曝光 监看 网格 辅助线 三分线 九宫格 黄金比例 构图 取景 focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
@@ -8725,6 +8793,9 @@ msgid "iPhone with LensLink · {ip}"
 msgstr ""
 
 msgid "iPhone's IP address"
+msgstr ""
+
+msgid "iPhone? Use Browser camera"
 msgstr ""
 
 msgctxt "search"
@@ -9055,6 +9126,12 @@ msgstr "偏向"
 msgctxt "search"
 msgid "udp tcp transport network lag freezes stutter wifi"
 msgstr "udp tcp transport network lag freezes stutter wifi 传输 网络 延迟 卡顿 卡住 无线"
+
+msgid "ufw is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
+msgstr ""
+
+msgid "ufw may block the phone"
+msgstr ""
 
 msgctxt "search"
 msgid "unitycapture unity video capture windows virtual camera install reinstall rename register missing not showing obs zoom"
@@ -10615,6 +10692,9 @@ msgstr "∞"
 #~ msgid "On for {name}. Turning it on here turns it off there."
 #~ msgstr "已为 {name} 开启。在这里开启后，那边会自动关闭。"
 
+#~ msgid "On the phone, tap Scan pairing code and point it at this code."
+#~ msgstr "在手机上点击“扫描配对码”，然后对准此码。"
+
 #~ msgid "On to the next line"
 #~ msgstr "移动到下一行"
 
@@ -10817,6 +10897,9 @@ msgstr "∞"
 #~ msgid "Python's development files"
 #~ msgstr "Python 开发文件"
 
+#~ msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
+#~ msgstr "如果 Discord、Zoom 或类似应用已在运行，请将其完全退出（若仍在系统托盘中，仅关闭窗口是不够的），然后重新打开应用以查看相机。"
+
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "此应用副本缺少 RNNoise。重新安装即可恢复。"
 
@@ -10883,6 +10966,9 @@ msgstr "∞"
 
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "用要连接的设备扫描“浏览器相机”卡片上的二维码。连接后会立即开始串流。"
+
+#~ msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
+#~ msgstr "使用手机相机应用扫描此二维码下载 Telescope.apk，然后打开文件安装。此二维码是下载链接，并非配对码。"
 
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "扫码下载并安装 Telescope.apk。这是下载链接，不是配对码。"
@@ -11029,6 +11115,9 @@ msgstr "∞"
 
 #~ msgid "Starting a stream may ask for your password to switch it on."
 #~ msgstr "开始串流时可能需要输入密码以将其开启。"
+
+#~ msgid "Starting a stream may ask for your password to switch on the virtual camera."
+#~ msgstr "开始串流可能会要求输入你的密码以开启虚拟相机。"
 
 #~ msgid "Starting the build..."
 #~ msgstr "正在开始构建..."

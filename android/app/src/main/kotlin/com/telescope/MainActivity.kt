@@ -99,7 +99,7 @@ class MainActivity : LookActivity() {
         result.contents?.let { handleQrScan(it) }
     }
 
-    // Manage's "Pair new" closes it and asks for the scanner from here, where pairing lives
+    // Manage's "Pair a computer" closes it and asks for the scanner from here, where pairing lives
     private val manageLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == ManageActivity.RESULT_PAIR_NEW) launchScan()
     }
