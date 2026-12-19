@@ -84,7 +84,7 @@ To change the picture in the app, replace `site/media/pictures/lens-23.webp`, or
 
 ## Other photos
 
-The photos are in `site/media/pictures`, one for each lens button (15, 23 and 85 mm). To make every clip with another set, put files with the same names in a folder and set `SITE_MEDIA_PICTURES` to it. `render.py`, `shoot.py`, `banner.py` and the scripts in `clips/` take them from there. The chroma key picks its colour from the paper in the photo.
+The photos are in `site/media/pictures`, one for each lens button (15, 23 and 85 mm). To make every clip with another set, put files with the same names in a folder and set `SITE_MEDIA_PICTURES` to it. `render.py`, `shoot.py`, `banner.py` and the scripts in `clips/` take them from there. The chroma key picks its colour from the paper in the photo. If it leaves some paper behind, or Auto framing doesn't find the shark, put a `clips.json` in the same folder with another `chroma_tolerance` or `framing_view` (left, top and width of the crop).
 
 ## Pictures in the guides
 

@@ -8,7 +8,7 @@ if len(sys.argv) > 1:
     frames = frames[:int(sys.argv[1])]
 # the paper's own colour, a little right of the shark
 paper = np.median(bgr(frames[0])[340:380, 1540:1580].reshape(-1, 3), axis=0).astype(int).tolist()
-cfg = {"screen": "picked", "picked": paper, "tolerance": 30, "softness": 30, "spill": 20, "background": "picture", "picture": str(photo("lost/still"))}
+cfg = {"screen": "picked", "picked": paper, "tolerance": SET.get("chroma_tolerance", 30), "softness": 30, "spill": 20, "background": "picture", "picture": str(photo("lost/still"))}
 xs = np.arange(W, dtype=np.float32)
 for i, (p, keyed) in enumerate(zip(frames, effect(frames, "chroma_key", cfg))):
     t = i / 30
