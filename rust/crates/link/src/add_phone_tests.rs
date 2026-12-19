@@ -272,7 +272,7 @@ fn browser_camera_is_a_kind_and_picking_it_adds_it_and_ends_the_pairing() {
     r.ui("add-source", vec![]);
     assert_eq!(r.prop("add-kinds").as_array().unwrap().len(), 1, "its plugin is off");
     r.ui("add-closed", vec![]);
-    let sources = vec![SourceName { id: "browser".into(), name: "Browser camera".into() }];
+    let sources = vec![SourceName { id: "browser".into(), name: "Browser camera".into(), ..Default::default() }];
     r.plugin.on_event(&mut r.host, &Event::StreamSourcesChanged { sources });
     r.ui("add-source", vec![]);
     assert_eq!(r.prop("add-kinds").as_array().unwrap().iter().map(|k| k["id"].clone()).collect::<Vec<_>>(), [json!("phone"), json!("browser")]);

@@ -1,6 +1,6 @@
 # Settings files
 
-Real and made-up `telescope_config.json` files, each next to an `expected.json` that describes what the app does with it: whether it sets the file aside as unreadable, which plugins come up and what it saves straight after starting. The expected files were recorded from the last Python app, and `app/tests/config_fixtures.rs` checks that `telescope-rs config-snapshot` still prints the same for each. Change an expected file only when the app is meant to save something different, because updating must never cost a person their pairings or settings.
+Real and made-up `telescope_config.json` files, each next to an `expected.json` that describes what the app does with it: whether it sets the file aside as unreadable, which plugins come up and what it saves straight after starting. The expected files were recorded from the last Python app (`webcam-picked` and `added-sources` from the one after 5.3.0), and `app/tests/config_fixtures.rs` checks that `telescope-rs config-snapshot` still prints the same for each. Change an expected file only when the app is meant to save something different, because updating must never cost a person their pairings or settings.
 
 | Folder | What it is |
 |---|---|
@@ -12,6 +12,8 @@ Real and made-up `telescope_config.json` files, each next to an `expected.json` 
 | `version-1` | Too old to read: set aside and started fresh |
 | `future-version` | Saved by a newer Telescope: kept as it is, unknown parts included |
 | `cut-off` | Half a file, as a crash or a full disk mid-save leaves it: set aside and started fresh |
+| `webcam-picked` | Made up, as 5.3.0 saves it: a webcam picked, with settings for it, a Spout sender, a browser and a phone |
+| `added-sources` | Made up, as the nightlies after 5.3.0 save it: iPhones and network streams added as sources, one of them picked, one hidden, one renamed and some that can't be read |
 | `fresh-install` | No settings file at all |
 
 The real ones had their pairing tokens, certificate pins, ids, addresses, names and paths swapped for made-up ones.

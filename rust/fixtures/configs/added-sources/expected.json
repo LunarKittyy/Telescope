@@ -1,0 +1,342 @@
+{
+  "plugins": [
+    "adjustments",
+    "browser_camera",
+    "camera_control",
+    "composite",
+    "connection",
+    "lenslink",
+    "microphone",
+    "monitoring",
+    "name_tag",
+    "network_stream",
+    "onboarding",
+    "presets",
+    "preview",
+    "scrcpy",
+    "setup",
+    "shortcuts",
+    "startup",
+    "stream_output",
+    "transforms",
+    "updates",
+    "wait_screen",
+    "webcam"
+  ],
+  "saved": {
+    "collapsed": [],
+    "devices": {
+      "00000000-0000-4000-8000-000000000001": {
+        "plugin_configs": {
+          "camera_control": {
+            "ae_comp": 0,
+            "bll": false,
+            "edge_mode": 1,
+            "exp_manual": false,
+            "focus_diopters": 0.0,
+            "focus_manual": false,
+            "iso": 50,
+            "lens": null,
+            "low_light": false,
+            "nr_mode": 1,
+            "ois": true,
+            "shutter_ns": 100000.00000000001,
+            "wb_kelvin": 5500,
+            "wb_manual": false,
+            "wb_tint": 0
+          },
+          "microphone": {
+            "auto_level": false,
+            "enabled": false,
+            "gain_db": 0,
+            "noise_reduction": false
+          },
+          "monitoring": {
+            "battery_alert": 20,
+            "battery_notify": true,
+            "battery_stop": false,
+            "temp_alert": 45,
+            "temp_notify": true,
+            "temp_stop": false
+          },
+          "name_tag": {
+            "name": "Drone",
+            "on": false,
+            "position": "bottom_left",
+            "pronouns": "",
+            "second": "",
+            "size": "medium",
+            "style": "bar"
+          },
+          "presets": {
+            "presets": []
+          },
+          "stream_output": {
+            "bitrate_mbps": 0,
+            "format": "h264",
+            "fps": 30,
+            "jpeg_quality": 85
+          },
+          "transforms": {
+            "flip_h": false,
+            "flip_v": false,
+            "pan_x": 0.0,
+            "pan_y": 0.0,
+            "rotation": "None",
+            "stretch_x": 1.0,
+            "stretch_y": 1.0,
+            "zoom": 1.0
+          }
+        }
+      },
+      "browser:aaaaaaaaaaaaaaaaaaaaaaaa": {
+        "plugin_configs": {
+          "name_tag": {
+            "name": "Tablet"
+          }
+        }
+      },
+      "network:2": {
+        "plugin_configs": {
+          "camera_control": {
+            "ae_comp": 0,
+            "bll": false,
+            "edge_mode": 1,
+            "exp_manual": false,
+            "focus_diopters": 0.0,
+            "focus_manual": false,
+            "iso": 50,
+            "lens": null,
+            "low_light": false,
+            "nr_mode": 1,
+            "ois": true,
+            "shutter_ns": 100000.00000000001,
+            "wb_kelvin": 5500,
+            "wb_manual": false,
+            "wb_tint": 0
+          },
+          "microphone": {
+            "auto_level": false,
+            "enabled": false,
+            "gain_db": 0,
+            "noise_reduction": false
+          },
+          "monitoring": {
+            "battery_alert": 20,
+            "battery_notify": true,
+            "battery_stop": false,
+            "temp_alert": 45,
+            "temp_notify": true,
+            "temp_stop": false
+          },
+          "name_tag": {
+            "name": "Drone",
+            "on": false,
+            "position": "bottom_left",
+            "pronouns": "",
+            "second": "",
+            "size": "medium",
+            "style": "bar"
+          },
+          "presets": {
+            "presets": []
+          },
+          "stream_output": {
+            "bitrate_mbps": 0,
+            "format": "h264",
+            "fps": 30,
+            "jpeg_quality": 85
+          },
+          "transforms": {
+            "flip_h": false,
+            "flip_v": false,
+            "pan_x": 0.0,
+            "pan_y": 0.0,
+            "rotation": "None",
+            "stretch_x": 1.0,
+            "stretch_y": 1.0,
+            "zoom": 1.0
+          }
+        }
+      },
+      "spout:OBS": {
+        "plugin_configs": {
+          "name_tag": {
+            "name": "Stream"
+          }
+        }
+      },
+      "webcam:usb-046d:082d-FAKE0001": {
+        "plugin_configs": {
+          "name_tag": {
+            "name": "Desk"
+          }
+        }
+      }
+    },
+    "output_slots": {
+      "00000000-0000-4000-8000-000000000001": 0,
+      "network:2": 3,
+      "spout:OBS": 2,
+      "webcam:usb-046d:082d-FAKE0001": 1
+    },
+    "plugin_configs": {
+      "adjustments": {
+        "balance": true,
+        "dynamic": true,
+        "effects": true,
+        "heads": true,
+        "power": true,
+        "stream_size": true
+      },
+      "browser_camera": {
+        "address": "",
+        "fps": 30,
+        "known": {},
+        "size": "720p"
+      },
+      "composite": {
+        "layout": {
+          "background": "#15151a",
+          "name": "",
+          "picture": "",
+          "tiles": []
+        },
+        "layouts": [],
+        "on": false,
+        "transition": {
+          "ease": "springy",
+          "kind": "glide",
+          "ms": 600
+        }
+      },
+      "connection": {
+        "added_sources": [],
+        "computer_id": "00000000000000000000000000000009",
+        "computer_name": "desk",
+        "hidden_sources": [
+          "lenslink:2"
+        ],
+        "phones": [
+          {
+            "active_ip": "192.168.1.21",
+            "cert_sha256": "0707070707070707070707070707070707070707070707070707070707070707",
+            "id": "00000000-0000-4000-8000-000000000001",
+            "ips": [
+              "192.168.1.21"
+            ],
+            "name": "Pixel 8",
+            "token": "fake-pairing-token-06xxxxxxxxxxxxxxxxxxxxxx"
+          }
+        ],
+        "route": "auto",
+        "selected_phone": "network:2",
+        "source_names": {
+          "network:1": "Garden"
+        },
+        "udp": false
+      },
+      "lenslink": {
+        "phones": [
+          {
+            "address": "192.168.1.30",
+            "announced": "",
+            "id": "lenslink:1",
+            "name": "",
+            "numbered": false
+          },
+          {
+            "address": "192.168.1.31",
+            "announced": "Test.s iPhone",
+            "id": "lenslink:2",
+            "name": "Test.s iPhone",
+            "numbered": false
+          }
+        ]
+      },
+      "network_stream": {
+        "streams": [
+          {
+            "address": "rtsp://user:pass@192.168.1.40:8554/stream",
+            "id": "network:1",
+            "numbered": false,
+            "protocol": "rtsp"
+          },
+          {
+            "address": "9000",
+            "id": "network:2",
+            "numbered": false,
+            "protocol": "srt"
+          },
+          {
+            "address": "9001",
+            "id": "network:18826a4f3b2c1d00",
+            "numbered": true,
+            "protocol": "srt"
+          }
+        ]
+      },
+      "onboarding": {
+        "picked": false,
+        "streamed": false
+      },
+      "preview": {
+        "lens_boxes": false,
+        "skeleton": false
+      },
+      "scrcpy": {
+        "phones": {}
+      },
+      "setup": {
+        "canvas_preset": "Auto (from first frame)",
+        "custom_canvas_h": 1080,
+        "custom_canvas_w": 1920,
+        "hw_decode": false,
+        "language": "",
+        "limiter": true,
+        "max_gain": 12,
+        "max_zoom": 10,
+        "plugin_hues": true,
+        "power_saving": false
+      },
+      "shortcuts": {
+        "bindings": [],
+        "notify": false
+      },
+      "startup": {
+        "notify_stop": true,
+        "start_on": "off",
+        "stop_delay_s": 15,
+        "stop_idle": "own"
+      },
+      "updates": {
+        "auto_check": true,
+        "channel": "stable",
+        "keep_portable": false,
+        "last_check": 0.0
+      },
+      "wait_screen": {
+        "image": null,
+        "last_size": null,
+        "mirror": false
+      },
+      "webcam": {
+        "cameras": {}
+      }
+    },
+    "plugins": {
+      "on": [
+        "webcam",
+        "name_tag",
+        "composite",
+        "browser_camera",
+        "lenslink",
+        "network_stream",
+        "scrcpy"
+      ]
+    },
+    "selected_device": "network:2",
+    "version": 3
+  },
+  "set_aside": false
+}

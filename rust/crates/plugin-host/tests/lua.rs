@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use telescope_core::event::{LensBox, RememberedSource, SourceName};
 use telescope_core::host::{HostShell, Pick, PickKind, PreviewMessage, View};
 use telescope_core::plugin::{load_config_tolerantly, Plugin, PluginInfo, StreamInfo};
+use telescope_core::source::SourceAbout;
 use telescope_core::testing::{scratch_dir, FakeHost};
 use telescope_core::ui::{added_issue_key, SlintSource, UiEvent};
 use telescope_core::Event;
@@ -916,9 +917,10 @@ fn current_api() -> String {
     let point = [0.5f32, 0.5];
     let pick = Pick { kind: PickKind::Point, shown: vec![point], full: vec![point], in_picture: vec![point], picture: None };
     let view = View { rotation: Some(90), ..View::default() };
+    let about = SourceAbout { icon: "x".into(), description: "x".into(), added: false };
     let samples = [
         ("LensBox", to_value(LensBox { label: "x".into(), x0: 0.0, y0: 0.0, x1: 1.0, y1: 1.0 })),
-        ("SourceName", to_value(SourceName { id: "x".into(), name: "x".into() })),
+        ("SourceName", to_value(SourceName { id: "x".into(), name: "x".into(), about })),
         ("RememberedSource", to_value(RememberedSource { id: "x".into(), name: "x".into(), detail: "x".into() })),
         ("View", to_value(view)),
         ("Pick", to_value(pick)),

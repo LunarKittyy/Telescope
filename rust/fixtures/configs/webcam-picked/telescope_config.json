@@ -1,0 +1,69 @@
+{
+  "version": 3,
+  "selected_device": "webcam:usb-046d:082d-FAKE0001",
+  "plugin_configs": {
+    "connection": {
+      "computer_id": "00000000000000000000000000000009",
+      "computer_name": "desk",
+      "route": "auto",
+      "udp": false,
+      "phones": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "Pixel 8",
+          "token": "fake-pairing-token-06xxxxxxxxxxxxxxxxxxxxxx",
+          "ips": [
+            "192.168.1.21"
+          ],
+          "active_ip": "192.168.1.21",
+          "cert_sha256": "0707070707070707070707070707070707070707070707070707070707070707"
+        }
+      ],
+      "selected_phone": "webcam:usb-046d:082d-FAKE0001"
+    },
+    "webcam": {}
+  },
+  "devices": {
+    "00000000-0000-4000-8000-000000000001": {
+      "plugin_configs": {
+        "name_tag": {
+          "name": "Phone"
+        }
+      }
+    },
+    "webcam:usb-046d:082d-FAKE0001": {
+      "plugin_configs": {
+        "name_tag": {
+          "name": "Desk"
+        }
+      }
+    },
+    "spout:OBS": {
+      "plugin_configs": {
+        "name_tag": {
+          "name": "Stream"
+        }
+      }
+    },
+    "browser:aaaaaaaaaaaaaaaaaaaaaaaa": {
+      "plugin_configs": {
+        "name_tag": {
+          "name": "Tablet"
+        }
+      }
+    }
+  },
+  "output_slots": {
+    "00000000-0000-4000-8000-000000000001": 0,
+    "webcam:usb-046d:082d-FAKE0001": 1,
+    "spout:OBS": 2
+  },
+  "plugins": {
+    "on": [
+      "webcam",
+      "name_tag",
+      "composite",
+      "browser_camera"
+    ]
+  }
+}

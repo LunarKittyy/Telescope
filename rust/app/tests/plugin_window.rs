@@ -14,7 +14,7 @@ use telescope_core::media::{Codec, VideoFeed};
 use telescope_core::output::{Outputs, SetupAction, SetupResult, Slot, VideoOutput};
 use telescope_core::services::Services;
 use telescope_core::plugin::{Plugin, PluginInfo};
-use telescope_core::source::{ControlClient, PairedPhone, StreamSource};
+use telescope_core::source::{ControlClient, PairedPhone, SourceAbout, StreamSource};
 use telescope_core::ui::{SlintSource, UiEvent, UiSpec, WindowSpec};
 use telescope_shell::window;
 
@@ -224,7 +224,7 @@ fn sources_are_announced_on_the_bus() {
     let h = heard.clone();
     let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), move |_| vec![Box::new(Offers(h)) as Box<dyn Plugin>], None, None).unwrap();
     w.process();
-    assert_eq!(*heard.lock().unwrap(), [[SourceName { id: "browser:".into(), name: "Browser camera".into() }]]);
+    assert_eq!(*heard.lock().unwrap(), [[SourceName { id: "browser:".into(), name: "Browser camera".into(), about: SourceAbout::found("video", "Camera".into()) }]]);
     w.remove_plugin_source("browser:");
     w.process();
     assert_eq!(heard.lock().unwrap().last().unwrap(), &Vec::<SourceName>::new());
