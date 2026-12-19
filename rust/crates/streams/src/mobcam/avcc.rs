@@ -1,6 +1,7 @@
 //! Turns what Mobcam sends, an avcC record and access units with length prefixes, into the Annex B the decoder reads.
 
-use crate::h264::{self, DELIMITER};
+use crate::h264;
+use telescope_core::media::ACCESS_UNIT_DELIMITER;
 
 const START_CODE: [u8; 4] = [0, 0, 0, 1];
 
@@ -61,7 +62,7 @@ impl Config {
             // What the decoder gets is checked as a whole
             idr = h264::check_access_unit(&data)?;
         }
-        data.extend_from_slice(&DELIMITER);
+        data.extend_from_slice(&ACCESS_UNIT_DELIMITER);
         Ok((data, idr))
     }
 
@@ -113,7 +114,7 @@ mod tests {
     }
 
     fn joined(nals: &[&[u8]]) -> Vec<u8> {
-        nals.iter().flat_map(|nal| [&START_CODE[..], nal].concat()).chain(DELIMITER).collect()
+        nals.iter().flat_map(|nal| [&START_CODE[..], nal].concat()).chain(ACCESS_UNIT_DELIMITER).collect()
     }
 
     #[test]

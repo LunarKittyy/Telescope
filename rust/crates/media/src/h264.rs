@@ -1462,6 +1462,63 @@ pub(crate) mod tests {
         }
     }
 
+    /// Which picture (by its grey) each push of one access unit gave.
+    fn pictures_by_push(dec: &mut H264, units: &[Vec<u8>], values: &[u8]) -> Vec<Option<usize>> {
+        units.iter().map(|unit| dec.feed(unit).0.map(|frame| {
+            let seen = mean(&frame);
+            values.iter().position(|&v| (seen - luma(v)).abs() <= 8.0).expect("one of the greys")
+        })).collect()
+    }
+
+    fn slices_in(unit: &[u8]) -> usize {
+        unit.windows(4).filter(|w| w[..3] == [0, 0, 1] && matches!(w[3] & 0x1f, 1 | 5)).count()
+    }
+
+    #[test]
+    fn a_delimiter_after_a_unit_gives_its_picture_on_the_same_push() {
+        use telescope_core::media::ACCESS_UNIT_DELIMITER;
+        let values = [20, 60, 100, 140, 180, 220, 40, 80];
+        let _turn = card_test();
+        for slices in [1, 4] {
+            let Some(bare) = testenc::h264_bare(&values, 320, 240, slices) else { return };
+            assert_eq!(bare.iter().map(|unit| slices_in(unit)).collect::<Vec<_>>(), vec![slices as usize; values.len()]);
+            // What a sender may put in front of a picture itself: a delimiter and an SEI
+            let dressed: Vec<Vec<u8>> = bare.iter().map(|unit| [&ACCESS_UNIT_DELIMITER[..], &[0, 0, 0, 1, 6, 5, 1, 0, 0x80], unit].concat()).collect();
+            for hardware in [false, true] {
+                for units in [&bare, &dressed] {
+                    let ended: Vec<Vec<u8>> = units.iter().map(|unit| [&unit[..], &ACCESS_UNIT_DELIMITER].concat()).collect();
+                    let mut dec = H264::new(hardware, None).unwrap();
+                    let with = pictures_by_push(&mut dec, &ended, &values);
+                    let on = dec.hw().map_or("software", Hw::name);
+                    let without = pictures_by_push(&mut H264::new(hardware, None).unwrap(), units, &values);
+                    eprintln!("{slices} slices on {on}, delimiter after: {with:?}");
+                    eprintln!("{slices} slices on {on}, none after:      {without:?}");
+                    assert_eq!(with, (0..values.len()).map(Some).collect::<Vec<_>>());
+                    let late: Vec<_> = std::iter::once(None).chain((0..values.len() - 1).map(Some)).collect();
+                    assert_eq!(without, late, "the decoder waits for the next unit to start");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_lost_unit_does_not_put_the_pictures_after_it_behind() {
+        use telescope_core::media::ACCESS_UNIT_DELIMITER;
+        let values = [20, 60, 100, 140, 180, 220, 40, 80, 120, 160];
+        let Some(bare) = testenc::h264_bare(&values, 320, 240, 4) else { return };
+        let mut units: Vec<Vec<u8>> = bare.iter().map(|unit| [&unit[..], &ACCESS_UNIT_DELIMITER].concat()).collect();
+        // Half of one picture is lost, then decoding starts again at the next keyframe, as a feed does it
+        let half = units[2].len() / 2;
+        units[2].truncate(half);
+        units.drain(3..5);
+        let mut dec = software();
+        let pictures: Vec<_> = units.iter().map(|unit| dec.feed(unit).0.map(|f| mean(&f))).collect();
+        for (push, value) in [(3, 220), (4, 40), (5, 80)] {
+            let seen = pictures[push].expect("the picture of this push");
+            assert!((seen - luma(value)).abs() <= 8.0, "push {push}: {seen} vs {}", luma(value));
+        }
+    }
+
     #[test]
     fn pictures_nobody_looks_at_are_decoded_but_not_handed_over_and_the_next_needs_no_keyframe() {
         // One keyframe, then P-frames only: the picture after the unseen ones can only be right if they went through the decoder

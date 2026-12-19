@@ -15,6 +15,7 @@ use telescope_core::audio::{AudioFeed, SourceAudio};
 use telescope_core::event::{Event, FoundSource, KindSource, SourceKindOffer};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
+use telescope_core::names::clean_name;
 use telescope_core::plugin::ConfigRejected;
 use telescope_core::source::{ControlClient, StreamSource};
 use telescope_core::{Host, Plugin, PluginInfo};
@@ -266,6 +267,12 @@ fn typed_address(text: &str) -> Option<IpAddr> {
     (!unusable).then_some(address)
 }
 
+/// A saved name as discovery gives it now. 5.3.0 saved it with mDNS's escapes and whatever else it held.
+fn migrated_name(saved: &str) -> String {
+    let escaped = saved.contains("\\.") || saved.contains("\\\\");
+    if escaped { discovery::shown_name(saved) } else { clean_name(saved) }
+}
+
 fn current_address(last: IpAddr, announced: &str, seen: &[discovery::Found]) -> IpAddr {
     seen.iter().find(|f| !announced.is_empty() && f.name == announced).map_or(last, |f| f.address.into())
 }
@@ -290,7 +297,9 @@ impl Plugin for LensLinkPlugin {
 
     fn set_config(&mut self, config: &Value) -> Result<(), ConfigRejected> {
         let phones = config["phones"].as_array().into_iter().flatten();
-        self.saved = phones.filter_map(|p| Saved::deserialize(p).ok()).filter(|p| p.id.starts_with("lenslink:")).collect();
+        self.saved = phones.filter_map(|p| Saved::deserialize(p).ok()).filter(|p| p.id.starts_with("lenslink:"))
+            .map(|p| Saved { name: migrated_name(&p.name), announced: migrated_name(&p.announced), ..p })
+            .collect();
         Ok(())
     }
 

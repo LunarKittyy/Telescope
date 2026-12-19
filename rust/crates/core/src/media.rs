@@ -18,6 +18,9 @@ pub enum Codec {
     Vp8,
 }
 
+/// The H.264 access unit delimiter. The decoder knows a picture is complete once the next unit starts, so a feed puts this after each one.
+pub const ACCESS_UNIT_DELIMITER: [u8; 6] = [0, 0, 0, 1, 0x09, 0xf0];
+
 /// A piece of encoded video as it arrived.
 #[derive(Clone, Debug)]
 pub struct Packet {

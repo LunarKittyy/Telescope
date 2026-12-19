@@ -3,7 +3,7 @@ use crate::h264;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
-use telescope_core::media::{FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
+use telescope_core::media::{FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed, ACCESS_UNIT_DELIMITER};
 use crate::socket::DeadlineSocket;
 use telescope_core::Value;
 
@@ -133,7 +133,7 @@ impl LensLinkFeed {
                     }
                     self.synced = true;
                     self.video_by = Instant::now() + VIDEO_TIME;
-                    data.extend_from_slice(&h264::DELIMITER);
+                    data.extend_from_slice(&ACCESS_UNIT_DELIMITER);
                     return Ok(Packet { data, time_ns: arrived_ns });
                 }
                 // What we asked for: the picture starts again from a fresh keyframe

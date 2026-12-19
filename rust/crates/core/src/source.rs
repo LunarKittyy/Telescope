@@ -59,6 +59,68 @@ pub const BROWSER_SOURCE: &str = "browser";
 /// An Android phone's camera through scrcpy, for the cards that word things differently for it.
 pub const SCRCPY_SOURCE: &str = "scrcpy";
 
+/// What a source is, told from its id: all there is to go on until sources describe themselves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SourceType {
+    /// A paired phone, whose id is its own with no prefix.
+    Phone,
+    /// The Browser camera or one browser that connected to it.
+    Browser,
+    Scrcpy,
+    Webcam,
+    /// A DSLR or mirrorless camera, which is listed with the webcams.
+    Dslr,
+    Spout,
+    LensLink,
+    Network,
+    Mobcam,
+    /// A prefix that isn't listed here.
+    Other,
+}
+
+impl SourceType {
+    pub fn of(id: &str) -> SourceType {
+        match id.split_once(':') {
+            None if id == BROWSER_SOURCE => SourceType::Browser,
+            None if id == SCRCPY_SOURCE => SourceType::Scrcpy,
+            None => SourceType::Phone,
+            Some(("browser", _)) => SourceType::Browser,
+            Some(("webcam", key)) if key.starts_with("gphoto2-") => SourceType::Dslr,
+            Some(("webcam", _)) => SourceType::Webcam,
+            Some(("spout", _)) => SourceType::Spout,
+            Some(("lenslink", _)) => SourceType::LensLink,
+            Some(("network", _)) => SourceType::Network,
+            Some(("mobcam", _)) => SourceType::Mobcam,
+            Some(_) => SourceType::Other,
+        }
+    }
+
+    pub fn icon(self) -> &'static str {
+        match self {
+            SourceType::Phone | SourceType::Scrcpy | SourceType::Mobcam => "phone",
+            SourceType::Browser => "wifi",
+            SourceType::Spout => "monitor",
+            SourceType::Network => "stream",
+            SourceType::Webcam | SourceType::Dslr | SourceType::LensLink | SourceType::Other => "video",
+        }
+    }
+
+    /// What it is, in a few words under its name.
+    pub fn description(self) -> String {
+        match self {
+            SourceType::Phone => tr("Phone with Telescope"),
+            SourceType::Browser => tr("Any device with a browser"),
+            SourceType::Scrcpy => tr("Android phone"),
+            SourceType::Webcam => tr("Webcam"),
+            SourceType::Dslr | SourceType::Other => tr("Camera"),
+            SourceType::Spout => tr("Spout sender"),
+            SourceType::LensLink => tr("iPhone with LensLink"),
+            SourceType::Network => tr("Network stream"),
+            SourceType::Mobcam => tr("Phone"),
+        }
+    }
+}
+
 /// Full-quality photos from a source that isn't a phone (a DSLR holding its own shutter), one at a time. Progress and results are
 /// plain data in the shapes PhoneStills uses: progress {"state", "shots", "taken", "countdown_ms", "paused"}, result {"ok", "files",
 /// "code", "error"} with error in this app's language. What the camera can take is the same JSON the phone's stills service gives,
@@ -265,5 +327,21 @@ mod stills_tests {
             assert_eq!(refused["error"], json!("No photo was taken while part of the picture is hidden."));
         }
         assert_eq!(camera.0.load(Ordering::SeqCst), 0, "nothing was taken");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_sources_id_says_what_it_is() {
+        use SourceType as T;
+        for (id, kind) in [("9f3a1c", T::Phone), ("", T::Phone), ("browser", T::Browser), ("browser:abc", T::Browser), ("scrcpy", T::Scrcpy),
+                           ("webcam:usb-046d:082d-X1", T::Webcam), ("webcam:gphoto2-usb-04a9:32d1-X1", T::Dslr), ("webcam:gphoto2-wpd-x", T::Dslr),
+                           ("spout:OBS", T::Spout), ("lenslink:1", T::LensLink), ("lenslink:camera", T::LensLink), ("network:2", T::Network),
+                           ("mobcam:camera", T::Mobcam), ("new:1", T::Other)] {
+            assert_eq!(SourceType::of(id), kind, "{id}");
+        }
     }
 }

@@ -1,6 +1,7 @@
 //! The scrcpy server's documented wire format and text output. Releases change it, which ties VERSION to the vendored server.
 
 use std::io::Read;
+use telescope_core::media::ACCESS_UNIT_DELIMITER;
 
 /// The server release in crates/streams/scrcpy/. It refuses a client that names another.
 pub const VERSION: &str = "5.1";
@@ -109,7 +110,8 @@ fn annex_b(data: &[u8]) -> bool {
     data.starts_with(&[0, 0, 0, 1]) || data.starts_with(&[0, 0, 1])
 }
 
-/// Puts the parameter sets in front of every keyframe. Nothing comes out before the first one.
+/// Puts the parameter sets in front of every keyframe and a delimiter after every picture, so the decoder shows it without
+/// waiting for the next one. Nothing comes out before the first keyframe.
 #[derive(Default)]
 pub struct Assembler {
     config: Vec<u8>,
@@ -128,9 +130,9 @@ impl Assembler {
         }
         if key {
             self.synced = !self.config.is_empty();
-            return Ok(self.synced.then(|| [&self.config[..], &data].concat()));
+            return Ok(self.synced.then(|| [&self.config[..], &data, &ACCESS_UNIT_DELIMITER].concat()));
         }
-        Ok(self.synced.then_some(data))
+        Ok(self.synced.then(|| [&data[..], &ACCESS_UNIT_DELIMITER].concat()))
     }
 }
 

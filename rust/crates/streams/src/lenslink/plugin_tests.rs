@@ -84,6 +84,20 @@ fn a_found_phone_is_added_in_one_press_and_followed_to_a_new_address() {
 }
 
 #[test]
+fn a_phone_saved_with_an_escaped_name_reads_cleanly_and_is_still_followed() {
+    let (mut plugin, mut host) = (LensLinkPlugin::new(None).without_discovery(), FakeHost::new());
+    let saved = |name: &str| json!({"id": "lenslink:1", "name": name, "numbered": false, "address": "192.168.1.30", "announced": name});
+    // What 5.3.0 wrote for "Luna 12.5", then what this version writes back
+    for name in [r"Luna 12\.5", "Luna 12.5"] {
+        plugin.set_config(&json!({"phones": [saved(name)]})).unwrap();
+        assert_eq!((plugin.saved[0].name.as_str(), plugin.saved[0].announced.as_str()), ("Luna 12.5", "Luna 12.5"));
+    }
+    announce(&mut plugin, &mut host, &[seen("Luna 12.5", "192.168.1.31")]);
+    assert!(found(&host).is_empty(), "it's the one already added");
+    assert_eq!(offered(&host).sources[0].sub, "iPhone with LensLink \u{b7} 192.168.1.31");
+}
+
+#[test]
 fn an_added_phone_has_its_own_mic_until_it_is_removed() {
     let (mut plugin, mut host) = (LensLinkPlugin::new(None).without_discovery(), FakeHost::new());
     let mics = plugin.mics();

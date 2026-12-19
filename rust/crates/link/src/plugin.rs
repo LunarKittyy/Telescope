@@ -2,7 +2,7 @@
 //! setting. Its decisions are connection.rs's; its state is shared with
 //! LinkService (shared.rs), which the window's stream flow calls, so the window never reaches into this plugin.
 
-use telescope_core::source::BROWSER_SOURCE;
+use telescope_core::source::{SourceType, BROWSER_SOURCE};
 use telescope_core::i18n::Fields;
 use crate::adb_download;
 use crate::app_versions::{compare, Difference};
@@ -275,7 +275,7 @@ impl ConnectionPlugin {
     }
 
     fn icon_of(&self, id: &str) -> String {
-        self.offered(id).map_or_else(|| source_icon(id).to_string(), |(kind, _)| kind.icon.clone())
+        self.offered(id).map_or_else(|| SourceType::of(id).icon().to_string(), |(kind, _)| kind.icon.clone())
     }
 
     /// What's been found, on the Sources tab and on an open kind's step.
@@ -469,10 +469,12 @@ impl ConnectionPlugin {
                         continue; // the Browser camera taken off the list, or a browser that streamed (which has its own line below)
                     }
                     let status = if live { status } else { (tr("Ready"), "") };
-                    yours.push(source_row(&s.id, &name, &tr("Any device with a browser"), source_icon(&s.id), (&status.0, status.1), true, true, c.is_hidden(&s.id),
+                    let kind = SourceType::of(&s.id);
+                    yours.push(source_row(&s.id, &name, &kind.description(), kind.icon(), (&status.0, status.1), true, true, c.is_hidden(&s.id),
                         tr("Remove \"{name}\" from your sources? You can add it again from Add a source.").field("name", &name), tr("Remove source")));
                 } else {
-                    plugged.push(source_row(&s.id, &name, &hardware_kind(&s.id), source_icon(&s.id), (&status.0, status.1), true, false, c.is_hidden(&s.id), String::new(), String::new()));
+                    let kind = SourceType::of(&s.id);
+                    plugged.push(source_row(&s.id, &name, &kind.description(), kind.icon(), (&status.0, status.1), true, false, c.is_hidden(&s.id), String::new(), String::new()));
                 }
             }
             for (serial, name, row) in &self.usb_auto.rows {
@@ -2101,17 +2103,6 @@ fn copy_action(command: &str) -> IssueAction {
     IssueAction { label: tr("Copy command"), does: IssueDoes::OpenUrl { url: format!("copy:{command}") } }
 }
 
-/// A source's icon: the Browser camera's wifi, a screen for something that sends one, a camera for the rest.
-fn source_icon(id: &str) -> &'static str {
-    if id == BROWSER_SOURCE || id.starts_with("browser:") {
-        "wifi"
-    } else if id.starts_with("spout:") {
-        "monitor"
-    } else {
-        "video"
-    }
-}
-
 /// Whether a source's or a found one's id is this kind's.
 fn of_kind(id: &str, kind: &str) -> bool {
     id.strip_prefix(kind).is_some_and(|rest| rest.starts_with(':'))
@@ -2122,11 +2113,6 @@ fn found_row(f: &FoundSource) -> Value {
     let sub = if f.address.is_empty() { f.kind.clone() } else { format!("{} · {}", f.kind, f.address) };
     json!({"id": f.id, "name": f.name, "sub": sub, "icon": if f.icon.is_empty() { "phone" } else { f.icon.as_str() },
            "add-label": tr("Add {name}").field("name", &f.name)})
-}
-
-/// What a piece of hardware is, in a few words under its name.
-fn hardware_kind(id: &str) -> String {
-    if id.starts_with("spout:") { tr("Spout sender") } else { tr("Webcam") }
 }
 
 /// One row of Your sources or Plugged in. `removable` rows ask first, with confirm.
@@ -3990,6 +3976,20 @@ mod tests {
         // The phone being used stays in the box even when its eye is shut
         e.ui("sources", "visible-changed", vec![json!("id-a"), json!(false)]);
         assert_eq!(e.props("header")["names"][0], "Pixel");
+    }
+
+    #[test]
+    fn each_kind_of_source_has_its_own_words_and_icon() {
+        let mut e = env();
+        let ids = ["scrcpy", "webcam:a", "webcam:gphoto2-usb-port-1-2", "spout:obs", "mobcam:camera", "lenslink:1", "network:1"];
+        let sources = ids.iter().map(|id| telescope_core::event::SourceName { id: (*id).into(), name: (*id).into() }).collect();
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources });
+        let rows = e.props("sources")["plugged"].clone();
+        let seen: Vec<_> = rows.as_array().unwrap().iter().map(|r| (r["sub"].as_str().unwrap(), r["icon"].as_str().unwrap())).collect();
+        // LensLink and Network sources are normally offered by their kind, and keep their words if that hasn't arrived
+        assert_eq!(seen, [("Android phone", "phone"), ("Webcam", "video"), ("Camera", "video"), ("Spout sender", "monitor"),
+                          ("Phone", "phone"), ("iPhone with LensLink", "video"), ("Network stream", "stream")]);
+        assert_eq!(e.props("header")["icons"], json!(["phone", "video", "video", "monitor", "phone", "video", "stream", "plus"]));
     }
 
     #[test]

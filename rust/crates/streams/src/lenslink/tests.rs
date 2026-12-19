@@ -19,7 +19,7 @@ const KEYFRAME: &[u8] = &[
 
 /// A picture as the feed passes it on.
 fn delimited(unit: &[u8]) -> Vec<u8> {
-    [unit, &crate::h264::DELIMITER].concat()
+    [unit, &telescope_core::media::ACCESS_UNIT_DELIMITER].concat()
 }
 
 fn header(kind: u8, keyframe: bool, len: u32) -> Vec<u8> {

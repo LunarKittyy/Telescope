@@ -13,8 +13,6 @@ use telescope_core::{vision, Event, Host};
 
 // Translators: the preview area doesn't wrap lines, so keep the line breaks and each line about as long as this one
 const IDLE_TEXT: &str = "Not streaming";
-const IDLE_BROWSER_TEXT: &str = "Not streaming";
-const IDLE_WEBCAM_TEXT: &str = "Not streaming";
 const IDLE_MIC_TEXT: &str = "Not streaming";
 const WAITING_TEXT: &str = "Waiting for the first frame\u{2026}";
 const CAMERA_OFF_TEXT: &str = "Camera off\n\nThe phone's mic is still streaming.\nStopping the stream ends the mic too.";
@@ -77,8 +75,6 @@ pub struct Preview {
     hidden: bool,
     /// The first-run checklist has the stage.
     setup_needed: bool,
-    /// Another source (Browser camera, a webcam) has its own idle text.
-    picked: String,
     /// The pop-out window is open, and whether opening it hid the card (so closing it shows the card again).
     popout: bool,
     hid_for_popout: bool,
@@ -110,11 +106,7 @@ impl Preview {
             if !host.is_camera_on() {
                 return tr(IDLE_MIC_TEXT);
             }
-            if self.picked.is_empty() {
-                return tr(IDLE_TEXT);
-            }
-            let browser = self.picked == "browser" || self.picked.starts_with("browser:");
-            return tr(if browser { IDLE_BROWSER_TEXT } else { IDLE_WEBCAM_TEXT });
+            return tr(IDLE_TEXT);
         }
         if !host.is_camera_on() {
             return tr(if host.is_camera_off_auto() { CAMERA_OFF_AUTO_TEXT } else { CAMERA_OFF_TEXT });
@@ -427,7 +419,6 @@ impl Plugin for Preview {
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         match event {
             Event::SetupNeeded { showing } => self.setup_needed = *showing,
-            Event::SourceSelected { source_id } => self.picked = source_id.clone(),
             Event::WindowShown { shown } => {
                 self.window_hidden = !*shown;
                 return self.sync_skeleton_demand(host);
@@ -590,16 +581,6 @@ mod tests {
         click(&mut p, &mut host, "toggle");
         let c = card(&host);
         assert_eq!((c["toggle-text"].as_str(), c["stage-text"].as_str()), (Some("Hide"), Some(IDLE_TEXT)));
-    }
-
-    #[test]
-    fn the_idle_text_names_the_browser_while_a_browser_source_is_picked() {
-        let (mut p, mut host) = ready();
-        for (sid, text) in [("browser", IDLE_BROWSER_TEXT), ("browser:b1", IDLE_BROWSER_TEXT), ("webcam:usb-c920", IDLE_WEBCAM_TEXT), ("", IDLE_TEXT)] {
-            p.on_event(&mut host, &Event::SourceSelected { source_id: sid.into() });
-            assert_eq!(card(&host)["stage-text"], text, "{sid}");
-        }
-        assert!(!IDLE_BROWSER_TEXT.contains("phone"));
     }
 
     #[test]
