@@ -434,6 +434,8 @@ pub struct ZoomFamily {
 }
 
 const ZOOM_NEAR: f64 = 0.05;
+/// Exactly on a limit counts as inside it: rounding would decide it otherwise, and differently from the phone's.
+const ZOOM_SLACK: f64 = 1e-4;
 
 impl ZoomFamily {
     /// Build a family from `/v1/state`'s `cameras[]` and the current camera entry (or the `current: true` entry).
@@ -468,7 +470,7 @@ impl ZoomFamily {
                     let Some(id) = lens.get("id").and_then(Value::as_str) else { continue };
                     let Some(f) = lens.get("focalMm").and_then(Value::as_f64) else { continue };
                     let base = f / mm;
-                    if base < 1.0 - ZOOM_NEAR || (base > 1.0 + ZOOM_NEAR && base > ratio_max * 1.02) {
+                    if base < 1.0 - ZOOM_NEAR - ZOOM_SLACK || (base > 1.0 + ZOOM_NEAR + ZOOM_SLACK && base > ratio_max * 1.02 + ZOOM_SLACK) {
                         lenses.push(ZoomLens { id: id.to_string(), base });
                         stops.push(base);
                     }
@@ -489,7 +491,7 @@ impl ZoomFamily {
         stops.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
         let mut distinct: Vec<f64> = Vec::new();
         for s in stops {
-            if distinct.last().is_none_or(|&last| (s - last).abs() / last > ZOOM_NEAR) {
+            if distinct.last().is_none_or(|&last| (s - last).abs() / last > ZOOM_NEAR + ZOOM_SLACK) {
                 distinct.push(s);
             }
         }
@@ -600,6 +602,38 @@ mod tests {
 
     fn close(a: (f64, f64), b: (f64, f64)) -> bool {
         (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9
+    }
+
+    // docs/lenses.json is also read by the phone's LensFixtureTest.kt
+    #[test]
+    fn lens_families_match_the_phones() {
+        let fixture: Value = serde_json::from_str(include_str!("../../../../docs/lenses.json")).unwrap();
+        let near = |a: f64, b: f64| (a - b).abs() < 1e-4;
+        let all_near = |a: &[f64], b: &[f64]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| near(*a, *b));
+        for set in fixture["sets"].as_array().unwrap() {
+            let cameras = set["cameras"].as_array().unwrap();
+            for want in set["families"].as_array().unwrap() {
+                let what = format!("{} on {}", set["name"], want["current"]);
+                let current = cameras.iter().find(|c| c["id"] == want["current"]).unwrap();
+                let family = ZoomFamily::from_cameras(cameras, Some(current));
+                let Some(main) = want["main"].as_str() else {
+                    assert_eq!(family, None, "{what}");
+                    continue;
+                };
+                let family = family.expect(&what);
+                assert_eq!(family.main_id, main, "{what}");
+                assert!(near(family.current_base, want["base"].as_f64().unwrap()), "{what}: base {}", family.current_base);
+                let lenses: Vec<(&str, f64)> = want["lenses"].as_array().unwrap().iter().map(|l| (l[0].as_str().unwrap(), l[1].as_f64().unwrap())).collect();
+                assert_eq!(family.lenses.iter().map(|l| l.id.as_str()).collect::<Vec<_>>(), lenses.iter().map(|l| l.0).collect::<Vec<_>>(), "{what}");
+                assert!(all_near(&family.lenses.iter().map(|l| l.base).collect::<Vec<_>>(), &lenses.iter().map(|l| l.1).collect::<Vec<_>>()), "{what}: {:?}", family.lenses);
+                let stops: Vec<f64> = want["stops"].as_array().unwrap().iter().filter_map(Value::as_f64).collect();
+                assert!(all_near(&family.stops, &stops), "{what}: stops {:?}", family.stops);
+                assert!(near(family.family_min(), want["min"].as_f64().unwrap()), "{what}: min {}", family.family_min());
+                for pick in want["picks"].as_array().unwrap() {
+                    assert_eq!(family.plan(pick[0].as_f64().unwrap()).0.id, pick[1].as_str().unwrap(), "{what} at {}", pick[0]);
+                }
+            }
+        }
     }
 
     #[test]

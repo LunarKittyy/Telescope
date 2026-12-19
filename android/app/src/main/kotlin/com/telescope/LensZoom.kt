@@ -13,6 +13,9 @@ object LensZoom {
     // A lens within this share of a stop's ratio counts as the stop itself
     private const val NEAR = 0.05f
 
+    // Exactly on a limit counts as inside it: rounding would decide it otherwise, and differently from the desktop's
+    private const val SLACK = 1e-4f
+
     /** [camera] frames [base] times the main lens's picture (0.5 is an ultra-wide, 3 a telephoto). */
     class Lens(val camera: CameraEntry, val base: Float)
 
@@ -64,7 +67,7 @@ object LensZoom {
             main.lensZooms.forEach { z -> stops += LensStop(z, (mm * z).roundToInt()) }
             side.filter { it.logicalId == main.id }.forEach { lens ->
                 val base = lens.focalMm / mm
-                if (base < 1f - NEAR || (base > 1f + NEAR && base > main.zoomRatioMax * 1.02f)) {
+                if (base < 1f - NEAR - SLACK || (base > 1f + NEAR + SLACK && base > main.zoomRatioMax * 1.02f + SLACK)) {
                     lenses += Lens(lens, base)
                     stops += LensStop(base, lens.focalMm)
                 }
@@ -77,7 +80,7 @@ object LensZoom {
             }
         }
         val distinct = stops.sortedBy { it.zoom }.fold(mutableListOf<LensStop>()) { out, s ->
-            if (out.isEmpty() || abs(s.zoom - out.last().zoom) / out.last().zoom > NEAR) out += s
+            if (out.isEmpty() || abs(s.zoom - out.last().zoom) / out.last().zoom > NEAR + SLACK) out += s
             out
         }
         return Family(main, lenses.sortedBy { it.base }, distinct)
