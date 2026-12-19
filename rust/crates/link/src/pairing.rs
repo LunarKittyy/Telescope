@@ -800,6 +800,20 @@ mod tests {
     }
 
     #[test]
+    fn an_offer_for_one_plugged_in_phone_takes_only_that_phone_through_the_cable() {
+        let (server, _) = server();
+        server.only_for(OnlyPhone { phone_id: "ph-1".into(), cert_sha256: PIN.into() });
+        let takes = |phone_id: &str, cert: &str, from: &str| {
+            server.shared.takes(&PairingResult { name: "Phone".into(), ips: Vec::new(), token: String::new(), source_ip: from.into(), phone_id: phone_id.into(), cert_sha256: cert.into() })
+        };
+        assert!(takes("ph-1", PIN, "127.0.0.1"));
+        let other = "cd".repeat(32);
+        for (case, (phone_id, cert, from)) in [("ph-1", PIN, "192.168.1.55"), ("ph-2", PIN, "127.0.0.1"), ("ph-1", other.as_str(), "127.0.0.1")].into_iter().enumerate() {
+            assert!(!takes(phone_id, cert, from), "case {case}");
+        }
+    }
+
+    #[test]
     fn a_second_phone_is_refused_once_one_paired() {
         let (server, paired) = server();
         let offer = &server.offer;
