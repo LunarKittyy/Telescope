@@ -808,8 +808,8 @@ mod tests {
         };
         assert!(takes("ph-1", PIN, "127.0.0.1"));
         let other = "cd".repeat(32);
-        for (phone_id, cert, from) in [("ph-1", PIN, "192.168.1.55"), ("ph-2", PIN, "127.0.0.1"), ("ph-1", other.as_str(), "127.0.0.1")] {
-            assert!(!takes(phone_id, cert, from), "{phone_id} {cert} {from}");
+        for (case, (phone_id, cert, from)) in [("ph-1", PIN, "192.168.1.55"), ("ph-2", PIN, "127.0.0.1"), ("ph-1", other.as_str(), "127.0.0.1")].into_iter().enumerate() {
+            assert!(!takes(phone_id, cert, from), "case {case}");
         }
     }
 
