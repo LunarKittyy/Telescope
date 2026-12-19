@@ -31,6 +31,14 @@ pub fn motion_of(appearance: &Appearance) -> Motion {
     }
 }
 
+/// Commands in this window wrap at their spaces only (CommandWell).
+fn wire_commands(ui: &ComponentInstance) {
+    let _ = ui.set_global_callback("CommandWords", "whole", |args| match args {
+        [Value::String(command)] => Value::String(telescope_core::text::whole_words(command).into()),
+        _ => Value::String(Default::default()),
+    });
+}
+
 /// Writes what is picked into a window's globals.
 pub fn apply_to(ui: &ComponentInstance, appearance: &Appearance) {
     let number = |value: f64| Value::Number(value);
@@ -46,4 +54,5 @@ pub fn apply_to(ui: &ComponentInstance, appearance: &Appearance) {
 /// A window just built starts as the app is.
 pub fn apply(ui: &ComponentInstance) {
     apply_to(ui, &current());
+    wire_commands(ui);
 }
