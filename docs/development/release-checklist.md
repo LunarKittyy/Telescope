@@ -208,7 +208,9 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] Adding the same phone by its IP address works too. It is still there after a restart, can be renamed, hidden and removed, and a phone added from the list is still reached after its address changes.
 - [ ] `dev --keep --lenslink <phone ip>` and plain `--lenslink` still list a LensLink Camera source that streams.
 - [ ] Turn the Microphone card on with **Send phone mic to OBS** on in LensLink. The phone's voice comes out of the virtual mic for a few minutes without clicks or gaps and the meter moves. Turning that toggle off brings up a hint on the card to turn it on. The sound returns within seconds of doing so.
-- [ ] Start with `dev --keep --lenslink usb`, the iPhone on a cable and Wi-Fi off. Picture and mic arrive. Unplug the cable, then close LensLink. The waiting screen shows what to do each time and streaming resumes once it's done. Check Windows with Apple Devices installed too.
+- [ ] With the iPhone on a cable and Wi-Fi off, **Add a source**, **iPhone with LensLink** lists it under Plugged in with its name. **Add** picks it, picture and mic arrive and it is still there after a restart. Unplug the cable, then close LensLink. The card or the waiting screen shows what to do each time and streaming resumes once it's done. Reset **Location & Privacy** on the iPhone and tap Trust only when asked. Check Windows with Apple Devices installed, and without it the page asks for Apple Devices or iTunes.
+- [ ] With two iPhones plugged in, each added one streams from its own phone.
+- [ ] `dev --keep --lenslink usb` still streams from the iPhone on a cable.
 
 ### Network stream
 

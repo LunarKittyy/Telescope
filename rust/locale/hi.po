@@ -933,6 +933,9 @@ msgstr "जांचें कि सेंडर अभी भी चल रह
 msgid "Check that the webcam is plugged in."
 msgstr "जांचें कि वेबकैम कनेक्टेड है."
 
+msgid "Check the cable and start the camera in LensLink"
+msgstr ""
+
 msgid "Check the cable and the phone app."
 msgstr "केबल और फ़ोन ऐप जांचें."
 
@@ -2661,6 +2664,9 @@ msgstr "बग रिपोर्ट में शामिल करने क�
 
 msgid "Install"
 msgstr "इंस्टॉल करें"
+
+msgid "Install Apple Devices or iTunes to use a USB cable."
+msgstr ""
 
 msgid "Install LensLink on the iPhone and start its camera."
 msgstr ""
@@ -6337,6 +6343,9 @@ msgstr "टैप"
 msgid "Tap Accept on {phone} to finish."
 msgstr ""
 
+msgid "Tap Trust on the iPhone and open LensLink."
+msgstr ""
+
 msgid "Tap a point"
 msgstr "पॉइंट पर टैप करें"
 
@@ -6635,7 +6644,7 @@ msgstr "AI ने कुछ नहीं बदला है."
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "कैमरा कार्ड में फ़ोन की अपनी शार्पनेस और नॉइज़ रिडक्शन होती है. दोनों का इस्तेमाल करने पर यह और खराब दिखता है."
 
-msgid "The LensLink camera app over Wi-Fi"
+msgid "The LensLink camera app over Wi-Fi or USB"
 msgstr ""
 
 msgid "The Linux part that provides the virtual camera"

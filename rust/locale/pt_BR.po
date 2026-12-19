@@ -933,6 +933,9 @@ msgstr "Verifique se o emissor ainda está em execução."
 msgid "Check that the webcam is plugged in."
 msgstr "Verifique se a webcam está conectada."
 
+msgid "Check the cable and start the camera in LensLink"
+msgstr ""
+
 msgid "Check the cable and the phone app."
 msgstr "Verifique o cabo e o app do celular."
 
@@ -2661,6 +2664,9 @@ msgstr "Informações sobre a sua configuração para incluir em um relatório d
 
 msgid "Install"
 msgstr "Instalar"
+
+msgid "Install Apple Devices or iTunes to use a USB cable."
+msgstr ""
 
 msgid "Install LensLink on the iPhone and start its camera."
 msgstr ""
@@ -6337,6 +6343,9 @@ msgstr "Toque"
 msgid "Tap Accept on {phone} to finish."
 msgstr ""
 
+msgid "Tap Trust on the iPhone and open LensLink."
+msgstr ""
+
 msgid "Tap a point"
 msgstr "Toque no ponto"
 
@@ -6635,7 +6644,7 @@ msgstr "A IA não alterou nada."
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "O cartão Câmera tem a Nitidez e a Redução de ruído próprias do celular. Usar ambas piora o resultado."
 
-msgid "The LensLink camera app over Wi-Fi"
+msgid "The LensLink camera app over Wi-Fi or USB"
 msgstr ""
 
 msgid "The Linux part that provides the virtual camera"

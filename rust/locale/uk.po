@@ -934,6 +934,9 @@ msgstr "Перевірте, чи відправник усе ще працює."
 msgid "Check that the webcam is plugged in."
 msgstr "Перевірте, чи вебкамера підключена."
 
+msgid "Check the cable and start the camera in LensLink"
+msgstr ""
+
 msgid "Check the cable and the phone app."
 msgstr "Перевірте кабель і додаток на телефоні."
 
@@ -2664,6 +2667,9 @@ msgstr "Відомості про вашу систему для додаван�
 
 msgid "Install"
 msgstr "Встановити"
+
+msgid "Install Apple Devices or iTunes to use a USB cable."
+msgstr ""
 
 msgid "Install LensLink on the iPhone and start its camera."
 msgstr ""
@@ -6353,6 +6359,9 @@ msgstr "Дотик"
 msgid "Tap Accept on {phone} to finish."
 msgstr ""
 
+msgid "Tap Trust on the iPhone and open LensLink."
+msgstr ""
+
 msgid "Tap a point"
 msgstr "Вказати точку"
 
@@ -6652,7 +6661,7 @@ msgstr "ШІ нічого не змінював."
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Картка «Камера» містить власні параметри «Різкість» і «Шумозаглушення» телефону. Одночасне використання обох погіршує вигляд."
 
-msgid "The LensLink camera app over Wi-Fi"
+msgid "The LensLink camera app over Wi-Fi or USB"
 msgstr ""
 
 msgid "The Linux part that provides the virtual camera"

@@ -924,6 +924,9 @@ msgstr ""
 msgid "Check that the webcam is plugged in."
 msgstr ""
 
+msgid "Check the cable and start the camera in LensLink"
+msgstr ""
+
 msgid "Check the cable and the phone app."
 msgstr ""
 
@@ -2651,6 +2654,9 @@ msgid "Info about your setup to include in a bug report"
 msgstr ""
 
 msgid "Install"
+msgstr ""
+
+msgid "Install Apple Devices or iTunes to use a USB cable."
 msgstr ""
 
 msgid "Install LensLink on the iPhone and start its camera."
@@ -6328,6 +6334,9 @@ msgstr ""
 msgid "Tap Accept on {phone} to finish."
 msgstr ""
 
+msgid "Tap Trust on the iPhone and open LensLink."
+msgstr ""
+
 msgid "Tap a point"
 msgstr ""
 
@@ -6613,7 +6622,7 @@ msgstr ""
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr ""
 
-msgid "The LensLink camera app over Wi-Fi"
+msgid "The LensLink camera app over Wi-Fi or USB"
 msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
