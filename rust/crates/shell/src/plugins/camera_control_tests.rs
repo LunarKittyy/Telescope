@@ -409,8 +409,8 @@ fn capability_gating_forces_unsupported_modes_off() {
     r.cam.set_exp(true);
     r.cam.set_wb_mode(true);
     r.cam.focus.index = 2;
-    r.cam.update_camera_caps(Caps { manual_sensor: false, manual_wb: false, manual_focus: false, min_focus_distance: 0.0, flash: false,
-                                    ois: false });
+    r.cam.update_camera_caps(Caps { manual_sensor: false, manual_wb: false, manual_focus: false, ae_lock: false, awb_lock: false, af_lock: false,
+                                    min_focus_distance: 0.0, flash: false, ois: false });
     let c = &r.cam;
     // Manual reads Hold there: the buttons stay on, the dials don't
     assert!(c.exp.enabled[1] && c.exp.index == 0 && !c.manual_exp);
