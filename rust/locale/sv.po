@@ -110,6 +110,9 @@ msgstr "Ett nyare Telescope är redan installerat. Den här kopian lämnas oför
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "En telefon nådde gränsen för sitt ISO-omfång eller så har de två telefonerna ingen gemensam slutartid. Matchningen är så nära det gick att komma."
 
+msgid "A phone that's still plugged in keeps access until you unplug it."
+msgstr ""
+
 msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
 msgstr "Ett tillägg kan göra vad som helst på datorn. Slå bara på det om du litar på källan."
 
@@ -294,6 +297,9 @@ msgstr "Tillåt mikrofonen för Telescope på telefonen"
 
 msgid "Almost done"
 msgstr "Nästan klart"
+
+msgid "Already allowed"
+msgstr ""
 
 msgid "Already open? Quit it and open it again."
 msgstr ""
@@ -3675,9 +3681,6 @@ msgstr "Skickar ingenting"
 msgid "Not set up"
 msgstr ""
 
-msgid "Not set up: Telescope uses adb over the cable"
-msgstr ""
-
 msgid "Not streaming"
 msgstr "Strömmar inte"
 
@@ -3691,6 +3694,9 @@ msgstr "Inte i synk"
 #, python-brace-format
 msgid "Not using USB: {reason}."
 msgstr "Använder inte USB: {reason}."
+
+msgid "Not working"
+msgstr ""
 
 msgid "Notes"
 msgstr "Anteckningar"
@@ -4651,6 +4657,9 @@ msgstr "Ta bort alla zoner. Om det inte finns några bevakas hela bilden."
 msgid "Remove source"
 msgstr ""
 
+msgid "Remove the USB rule and set it up again, because the one on this computer doesn't give access."
+msgstr ""
+
 msgid "Remove the download?"
 msgstr "Vill du ta bort nedladdningen?"
 
@@ -4688,9 +4697,6 @@ msgstr "Tog bort {paths}"
 
 #, python-brace-format
 msgid "Removed {path}"
-msgstr ""
-
-msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
 msgstr ""
 
 msgid "Removing…"
@@ -5298,9 +5304,6 @@ msgstr "Ställ in den virtuella kameran, dess storlek, extra kameror och gränse
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "Ställ in den virtuella kameran, telefonappen och parkoppling steg för steg."
 
-msgid "Set up: Telescope can use the cable without adb"
-msgstr ""
-
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "Återställ vad AI-appar tillåts göra till standard. Aktivitetsloggen och ångringshistoriken återställs inte."
 
@@ -5563,6 +5566,9 @@ msgstr "Sida vid sida"
 
 msgid "Side by side suits a headset or a 3D screen and red and cyan suits glasses."
 msgstr "Sida vid sida passar ett headset eller en 3D-skärm, och röd och cyan passar glasögon."
+
+msgid "Sign in at this computer itself to use the cable without adb, because only the person there is allowed to."
+msgstr ""
 
 msgid "Sign on another device"
 msgstr "Skylt på en annan enhet"
@@ -6363,6 +6369,9 @@ msgstr "Telescope - Videoförhandsvisning"
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope kan ladda ner adb från Google (cirka {size}) och spara det för din användare. adb är Googles programvara och deras Android SDK-licens gäller (<a href=\"{url}\">läs den här</a>).<br><br>Wi-Fi fungerar utan adb."
 
+msgid "Telescope can use the USB cable without adb."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope kan inte matcha bilderna efter när de togs (båda telefonerna behöver den nyare telefonappen). Den senaste av varje används."
 
@@ -6523,6 +6532,9 @@ msgstr "Telescope slutade strömma"
 msgid "Telescope switched graphics card"
 msgstr "Telescope bytte grafikkort"
 
+msgid "Telescope uses adb over the cable until you set up the USB link."
+msgstr ""
+
 msgid "Telescope was installed but its folder wasn't where expected. Open it from the Start menu."
 msgstr "Telescope installerades men dess mapp fanns inte där den förväntades. Öppna det från Start-menyn."
 
@@ -6550,6 +6562,12 @@ msgstr "Telescope {version} är tillgänglig"
 #, python-brace-format
 msgid "Telescope {version} is available."
 msgstr "Telescope {version} är tillgänglig."
+
+msgid "Telescope's USB rule is on this computer."
+msgstr ""
+
+msgid "Telescope's USB rule isn't on this computer."
+msgstr ""
 
 msgid "Telescope's mic is live"
 msgstr "Telescopes mikrofon är igång"
@@ -7377,6 +7395,9 @@ msgstr "Det här valet påverkar inte Intel-grafik."
 msgid "This computer"
 msgstr "Den här datorn"
 
+msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
+msgstr ""
+
 msgid "This computer couldn't set up the video connection."
 msgstr "Den här datorn kunde inte upprätta videoanslutningen."
 
@@ -7963,6 +7984,9 @@ msgstr "Använd storleken jag valde"
 
 msgid "Use zoom"
 msgstr "Använd zoom"
+
+msgid "Using adb"
+msgstr ""
 
 #, python-brace-format
 msgid "Using {card}"

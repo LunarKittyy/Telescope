@@ -111,6 +111,9 @@ msgstr "Daha yeni bir Telescope zaten yüklü. Bu kopya değiştirilmeden bırak
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "Bir telefonun ISO aralığı yetmedi veya iki telefonun ortak bir enstantane hızı yok. Eşleme olabildiğince yakın yapıldı."
 
+msgid "A phone that's still plugged in keeps access until you unplug it."
+msgstr ""
+
 msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
 msgstr "Bir eklenti bilgisayarında her şeyi yapabilir. Bunu sadece kaynağına güveniyorsan aç."
 
@@ -295,6 +298,9 @@ msgstr "Telefonda Telescope için mikrofona izin ver"
 
 msgid "Almost done"
 msgstr "Neredeyse bitti"
+
+msgid "Already allowed"
+msgstr ""
 
 msgid "Already open? Quit it and open it again."
 msgstr ""
@@ -3676,9 +3682,6 @@ msgstr "Hiçbir şey göndermiyor"
 msgid "Not set up"
 msgstr ""
 
-msgid "Not set up: Telescope uses adb over the cable"
-msgstr ""
-
 msgid "Not streaming"
 msgstr "Yayın yapmıyor"
 
@@ -3692,6 +3695,9 @@ msgstr "Senkronize değil"
 #, python-brace-format
 msgid "Not using USB: {reason}."
 msgstr "USB kullanılmıyor: {reason}."
+
+msgid "Not working"
+msgstr ""
 
 msgid "Notes"
 msgstr "Notlar"
@@ -4652,6 +4658,9 @@ msgstr "Tüm bölgeleri kaldır. Hiç bölge yoksa tüm görüntü izlenir."
 msgid "Remove source"
 msgstr ""
 
+msgid "Remove the USB rule and set it up again, because the one on this computer doesn't give access."
+msgstr ""
+
 msgid "Remove the download?"
 msgstr "İndirmeyi kaldırmak istiyor musun?"
 
@@ -4689,9 +4698,6 @@ msgstr "{paths} kaldırıldı"
 
 #, python-brace-format
 msgid "Removed {path}"
-msgstr ""
-
-msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
 msgstr ""
 
 msgid "Removing…"
@@ -5299,9 +5305,6 @@ msgstr "Sanal kamerayı, boyutunu, ek kameraları, video ve mikrofon sınırlar�
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "Sanal kamerayı, telefon uygulamasını ve eşleştirmeyi adım adım kur."
 
-msgid "Set up: Telescope can use the cable without adb"
-msgstr ""
-
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "Yapay zeka uygulamalarının yapmasına izin verilenleri varsayılana sıfırla. Etkinlik günlüğü ve geri alma geçmişi sıfırlanmaz."
 
@@ -5564,6 +5567,9 @@ msgstr "Yan yana"
 
 msgid "Side by side suits a headset or a 3D screen and red and cyan suits glasses."
 msgstr "Yan yana modu başlığa veya 3D ekrana, kırmızı ve camgöbeği ise gözlüklere uygundur."
+
+msgid "Sign in at this computer itself to use the cable without adb, because only the person there is allowed to."
+msgstr ""
 
 msgid "Sign on another device"
 msgstr "Başka bir cihazdaki tabela"
@@ -6364,6 +6370,9 @@ msgstr "Telescope - Video Önizlemesi"
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope, Google'dan adb'yi indirip (yaklaşık {size}) kullanıcın için kaydedebilir. adb bir Google yazılımıdır ve Android SDK Lisansı geçerlidir (<a href=\"{url}\">buradan oku</a>).<br><br>Wi-Fi, adb olmadan da çalışır."
 
+msgid "Telescope can use the USB cable without adb."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope, görüntüleri çekildikleri zamana göre eşleştiremiyor (her iki telefonda da daha yeni telefon uygulaması olmalı). Her birinin en yenisi kullanılır."
 
@@ -6524,6 +6533,9 @@ msgstr "Telescope yayını durdurdu"
 msgid "Telescope switched graphics card"
 msgstr "Telescope ekran kartını değiştirdi"
 
+msgid "Telescope uses adb over the cable until you set up the USB link."
+msgstr ""
+
 msgid "Telescope was installed but its folder wasn't where expected. Open it from the Start menu."
 msgstr "Telescope yüklendi ancak klasörü beklenen yerde değildi. Başlat menüsünden aç."
 
@@ -6551,6 +6563,12 @@ msgstr "Telescope {version} mevcut"
 #, python-brace-format
 msgid "Telescope {version} is available."
 msgstr "Telescope {version} mevcut."
+
+msgid "Telescope's USB rule is on this computer."
+msgstr ""
+
+msgid "Telescope's USB rule isn't on this computer."
+msgstr ""
 
 msgid "Telescope's mic is live"
 msgstr "Telescope'un mikrofonu yayında"
@@ -7378,6 +7396,9 @@ msgstr "Bu seçim Intel grafiklerini etkilemez."
 msgid "This computer"
 msgstr "Bu bilgisayar"
 
+msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
+msgstr ""
+
 msgid "This computer couldn't set up the video connection."
 msgstr "Bu bilgisayar video bağlantısını kuramadı."
 
@@ -7964,6 +7985,9 @@ msgstr "Seçtiğim boyutu kullan"
 
 msgid "Use zoom"
 msgstr "Yakınlaştır"
+
+msgid "Using adb"
+msgstr ""
 
 #, python-brace-format
 msgid "Using {card}"

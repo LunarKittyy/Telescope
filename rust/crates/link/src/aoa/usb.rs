@@ -8,8 +8,8 @@ use nusb::transfer::{Bulk, ControlIn, ControlOut, ControlType, Direction, In, Ou
 use nusb::{DeviceInfo, ErrorKind, MaybeFuture};
 use std::io::{self, Write};
 use std::time::{Duration, Instant};
+use telescope_core::accessory::{PRODUCT_IDS, VENDOR_ID};
 
-const GOOGLE: u16 = 0x18d1;
 const CONTROL_TIMEOUT: Duration = Duration::from_secs(2);
 /// A write the phone doesn't take (its app died) fails after this.
 const WRITE_TIMEOUT: Duration = Duration::from_secs(2);
@@ -33,7 +33,7 @@ pub struct Strings {
 
 /// Where a phone is on the bus right now.
 pub enum Found {
-    /// Already in accessory mode (18d1:2d00 or 2d01).
+    /// Already in accessory mode.
     Accessory(DeviceInfo),
     /// In its usual mode.
     Normal(DeviceInfo),
@@ -41,7 +41,7 @@ pub enum Found {
 }
 
 fn is_accessory(d: &DeviceInfo) -> bool {
-    d.vendor_id() == GOOGLE && matches!(d.product_id(), 0x2d00 | 0x2d01)
+    d.vendor_id() == VENDOR_ID && PRODUCT_IDS.contains(&d.product_id())
 }
 
 pub fn locate(serial: &str) -> Found {

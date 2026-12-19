@@ -40,6 +40,7 @@ export component VirtualCameraSettings inherits Card {
     in property <string> persist-command;
     in property <string> persist-tip;
     in property <string> usb-text;
+    in property <string> usb-detail;
     in property <string> usb-kind: "status_dim";
     in property <string> usb-command;
     in property <string> usb-button;
@@ -143,7 +144,7 @@ export component VirtualCameraSettings inherits Card {
             keywords: @tr("search" => "usb cable adb accessory udev rule permission direct faster latency linux phone");
             Button { text: usb-button; tip: @tr("USB link"); tip-detail: root.usb-tip; enabled: root.usb-enabled; clicked => { root.usb-clicked(); } }
         }
-        StatusRow { text: usb-text; kind: usb-kind; detail: usb-text; }
+        StatusRow { text: usb-text; kind: usb-kind; detail: usb-detail; }
         CommandRow { command: usb-command; copy(c) => { root.copy(c); } }
         Unfolding {
             open: all-shown;

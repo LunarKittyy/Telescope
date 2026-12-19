@@ -53,6 +53,7 @@ impl Outputs for FakeOutputs {
 #[derive(Default)]
 struct FakeLink {
     adb: Mutex<bool>,
+    cable: Mutex<Option<CableAccess>>,
     apk: Mutex<Option<String>>,
     serials: Mutex<Vec<String>>,
     installs: Mutex<Vec<(String, String)>>,
@@ -72,6 +73,9 @@ impl Link for FakeLink {
     }
     fn adb_available(&self) -> bool {
         *self.adb.lock().unwrap()
+    }
+    fn cable_access(&self) -> Option<CableAccess> {
+        *self.cable.lock().unwrap()
     }
     fn usb_devices(&self) -> Vec<UsbDevice> {
         self.serials.lock().unwrap().iter().map(|s| UsbDevice { serial: s.clone(), state: "device".into(), model: String::new() }).collect()
@@ -1114,25 +1118,44 @@ fn pieces(cameras: bool, rule: bool) -> SetupStatus {
 }
 
 #[test]
-fn the_usb_row_and_the_remove_all_row_say_what_each_mix_is() {
-    // (cameras there, rule there) -> the USB line, its button, whether Remove all shows and what Load's tip promises
-    for (cameras, rule, text, kind, button, all, load_sets_up_usb) in [
-        (true, true, "Set up: Telescope can use the cable without adb", "status_ok", "Remove", true, false),
-        (true, false, "Not set up: Telescope uses adb over the cable", "status_dim", "Set up", false, true),
-        (false, true, "Set up: Telescope can use the cable without adb", "status_ok", "Remove", false, false),
-        (false, false, "Not set up: Telescope uses adb over the cable", "status_dim", "Set up", false, true),
+fn the_usb_row_says_what_the_link_may_do_and_the_button_goes_by_telescopes_own_rule() {
+    use CableAccess::{Allowed, NoRule, SeatOnly};
+    for (rule, access, text, kind, tip) in [
+        (true, Some(Allowed), "Ready", "status_ok", "can use the USB cable"),
+        (false, Some(Allowed), "Already allowed", "status_ok", "nothing to set up"),
+        (true, Some(SeatOnly), "Using adb", "status_warn", "Sign in at this computer"),
+        (false, Some(SeatOnly), "Using adb", "status_warn", "Sign in at this computer"),
+        (true, Some(NoRule), "Not working", "status_warn", "set it up again"),
+        (false, Some(NoRule), "Not set up", "status_dim", "uses adb"),
+        // A link that can't say: only what the rule file tells
+        (true, None, "Set up", "status_dim", "is on this computer"),
+        (false, None, "Not set up", "status_dim", "isn't on this computer"),
     ] {
+        let mut r = Rig::linux();
+        *r.outputs.status.lock().unwrap() = pieces(false, rule);
+        *r.link.cable.lock().unwrap() = access;
+        r.ui("virtual-camera", "check-clicked", vec![]);
+        let what = format!("rule {rule}, access {access:?}");
+        assert_eq!(r.plugin.panel.usb, Line::new(text, kind), "{what}");
+        let props = r.plugin.camera_props();
+        assert!(props["usb-detail"].as_str().unwrap().contains(tip), "{what}: {}", props["usb-detail"]);
+        assert_eq!(props["usb-button"], json!(if rule { "Remove" } else { "Set up" }), "{what}");
+        assert!(r.plugin.panel.usb_enabled, "{what}");
+        // Another rule that already opens the cable makes "without it adb is used" untrue
+        assert_eq!(props["usb-tip"].as_str().unwrap().contains("Without it"), rule || access != Some(Allowed), "{what}: {}", props["usb-tip"]);
+    }
+}
+
+#[test]
+fn remove_all_shows_only_with_cameras_and_rule_and_load_promises_the_rule_only_when_missing() {
+    for (cameras, rule) in [(true, true), (true, false), (false, true), (false, false)] {
         let mut r = Rig::linux();
         *r.outputs.status.lock().unwrap() = pieces(cameras, rule);
         r.ui("virtual-camera", "check-clicked", vec![]);
         let what = format!("cameras {cameras}, rule {rule}");
-        assert_eq!(r.plugin.panel.usb, Line::new(text, kind), "{what}");
-        assert_eq!(r.plugin.panel.usb_button, button, "{what}");
-        assert!(r.plugin.panel.usb_enabled, "{what}");
         let props = r.plugin.camera_props();
-        assert_eq!(props["all-shown"], json!(all), "{what}");
-        assert_eq!(props["usb-button"], json!(button), "{what}");
-        assert_eq!(props["load-tip"].as_str().unwrap().contains("USB link"), load_sets_up_usb, "{what}: {}", props["load-tip"]);
+        assert_eq!(props["all-shown"], json!(cameras && rule), "{what}");
+        assert_eq!(props["load-tip"].as_str().unwrap().contains("USB link"), !rule, "{what}: {}", props["load-tip"]);
     }
 }
 
@@ -1220,9 +1243,10 @@ fn removing_the_rule_says_a_plugged_in_phone_keeps_access() {
     r.ui("virtual-camera", "check-clicked", vec![]);
     *r.outputs.status.lock().unwrap() = pieces(false, false);
     r.ui("virtual-camera", "usb-clicked", vec![]);
-    assert!(r.plugin.panel.usb.text.contains("until it's unplugged"), "{:?}", r.plugin.panel.usb);
+    assert_eq!(r.plugin.panel.usb.text, "Removed");
+    assert!(r.plugin.panel.usb_detail.contains("until you unplug it"), "{}", r.plugin.panel.usb_detail);
     // Set up again and the note is gone
     *r.outputs.status.lock().unwrap() = pieces(false, true);
     r.ui("virtual-camera", "usb-clicked", vec![]);
-    assert_eq!(r.plugin.panel.usb.kind, "status_ok");
+    assert_eq!(r.plugin.panel.usb.text, "Set up");
 }

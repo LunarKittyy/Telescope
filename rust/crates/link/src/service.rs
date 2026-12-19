@@ -15,6 +15,8 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::Duration;
+#[cfg(target_os = "linux")]
+use telescope_core::link::CableAccess;
 use telescope_core::link::{Link, PairingOffer, PhoneControl, PhoneSensors, PhoneSession, PhoneStatus, Resolution, RoutePreference,
                            RoutePrefs, StreamFormat, StreamRequest, StreamTarget, Unreachable, UsbDevice, UsbNote, PresenceUpdate};
 use telescope_core::media::{Codec, VideoFeed};
@@ -272,6 +274,11 @@ impl Link for LinkService {
     fn presence_hint(&self) { self.presence.hint(); }
 
     fn network_up(&self) -> bool { crate::net::network_present() }
+
+    #[cfg(target_os = "linux")]
+    fn cable_access(&self) -> Option<CableAccess> {
+        crate::adb::REAL_DEVICES.then(crate::aoa::access)
+    }
 
     fn presence_wake(&self, wake: Option<Arc<dyn Fn() + Send + Sync>>) { self.presence.set_wake(wake); }
 

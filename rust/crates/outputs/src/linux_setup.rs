@@ -2,6 +2,7 @@
 //! removing the extra cameras, each behind one password prompt. Nothing here runs as root by itself: pkexec asks, sudo
 //! is only tried where it can't ask, and otherwise the command to paste into a terminal comes back.
 
+use telescope_core::accessory::{PRODUCT_PATTERN, VENDOR_PATTERN};
 use telescope_core::i18n::Fields;
 use telescope_core::i18n::{n_, tr};
 use telescope_core::output::SetupResult;
@@ -10,10 +11,9 @@ pub const PHONE_DEV: &str = "/dev/video11";
 pub const OBS_DEV: &str = "/dev/video10";
 pub const PERSIST_MODPROBE_CONF: &str = "/etc/modprobe.d/99-telescope-v4l2loopback.conf";
 pub const PERSIST_MODULES_CONF: &str = "/etc/modules-load.d/99-telescope-v4l2loopback.conf";
-/// The rule that lets whoever is at this computer open a phone in USB accessory mode (18d1:2d00 and 2d01 get no permission of
-/// their own), which is what Telescope's direct USB link needs. The cameras don't depend on it and it doesn't depend on them.
-pub use telescope_core::output::USB_RULE_PATH;
-pub const USB_RULE: &str = r#"SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d0[0145]", TAG+="uaccess""#;
+/// The rule that lets whoever is at this computer open a phone in USB accessory mode (a phone in that mode gets no permission of
+/// its own), which is what Telescope's direct USB link needs. The cameras don't depend on it and it doesn't depend on them.
+pub use telescope_core::accessory::{RULE as USB_RULE, RULE_PATH as USB_RULE_PATH};
 /// What OBS's own node is called.
 pub const OBS_LABEL: &str = "OBS Virtual Camera";
 /// What the cameras were called before they matched Windows. Old boot files and a module loaded under them still say so.
@@ -151,7 +151,7 @@ fn failed(message: impl Into<String>) -> SetupResult {
 
 /// A phone already in accessory mode keeps its old permissions until udev looks at it again.
 fn udev_trigger() -> Step {
-    Step::Run("udevadm trigger --subsystem-match=usb --attr-match=idVendor=18d1 --attr-match='idProduct=2d0[0145]'".into())
+    Step::Run(format!("udevadm trigger --subsystem-match=usb --attr-match=idVendor={VENDOR_PATTERN} --attr-match='idProduct={PRODUCT_PATTERN}'"))
 }
 
 fn loaded() -> SetupResult {
@@ -500,7 +500,9 @@ impl Setup<'_> {
         }
         let reload = || Step::Run("udevadm control --reload-rules".into());
         // A rule udev didn't take up isn't left behind to pass for set up
-        vec![Step::Apply(vec![Step::Write(USB_RULE_PATH.into(), USB_RULE.into()), reload(), udev_trigger()],
+        // Readable by everyone whatever the umask, so the link can check it
+        let readable = Step::Run(format!("chmod 644 {}", quote(USB_RULE_PATH)));
+        vec![Step::Apply(vec![Step::Write(USB_RULE_PATH.into(), USB_RULE.into()), readable, reload(), udev_trigger()],
                          vec![Step::Run(format!("rm -f {}", quote(USB_RULE_PATH))), reload()])]
     }
 
