@@ -19,6 +19,11 @@ checked = "8ca8eafdf"
 - **Plug the phone in.** Telescope uses the cable whenever it's in. It needs `adb` and [USB debugging](@/guides/usb-debugging.md). See [USB](@/reference/connection.md#usb).
 - **Set Format to Light.** Heavy sends several times more data.
 - **Move closer to the router**, or use 5 GHz. Telescope shows a note when a weak signal or 2.4 GHz is the cause.
+
+{% <pictures> %}
+{{ <picture src="steps/format-light.webp" alt="The Stream output card with Light picked and outlined" caption="Light on the Stream output card" /> }}
+{{ <picture src="steps/usb-allow.webp" alt="The phone's question about USB debugging with Allow outlined" caption="The question when you plug the phone in" /> }}
+{% </pictures> %}
 {% </first> %}
 
 ## Ask the phone for less {#lower}
@@ -27,19 +32,36 @@ checked = "8ca8eafdf"
 - Lower the resolution or the frame rate.
 - On Heavy, lower **JPEG quality**{{ <button_icon name="gem" /> }}.
 
+{% <pictures> %}
+{{ <picture src="steps/bitrate-dynamic.webp" alt="The Stream output card on Light with the bitrate slider all the way right, at Dynamic" caption="Dynamic on Light" /> }}
+{{ <picture src="steps/jpeg-quality.webp" alt="The Stream output card on Heavy with the JPEG quality slider at 85 %" caption="JPEG quality on Heavy" /> }}
+{% </pictures> %}
+
 ## Light freezes for a moment now and then on Wi-Fi {#udp}
 
 Try **Dynamic** bitrate or USB first. Then try **UDP on Wi-Fi** in Settings, on the **Streaming**{{ <button_icon name="bolt" /> }} tab. It's experimental. It skips lost packets instead of waiting for them, and on some networks it stutters more.
+
+{% <pictures> %}
+{{ <picture src="steps/udp-switch.webp" alt="The Streaming settings with the UDP on Wi-Fi switch outlined" /> }}
+{% </pictures> %}
 
 ## The frame rate is stuck at 30 with 60 picked {#sixty}
 
 Some phones keep their faster modes for their own camera app. They accept 60 and then give other apps 30. Telescope can't change that. Rates a lens doesn't offer at all are greyed out.
 
-To check, click **Copy diagnostics** while streaming and look for the "Camera did" line. It reads 33.4 ms with range [60, 60] on these phones.
+To check, click **Copy** next to **Diagnostics** in **Updates & About**{{ <button_icon name="download" /> }} while streaming and look for the "Camera did" line. It reads 33.4 ms with range [60, 60] on these phones.
+
+{% <pictures> %}
+{{ <picture src="steps/copy-diagnostics.webp" alt="The Updates & About page with the Copy button next to Diagnostics outlined" /> }}
+{% </pictures> %}
 
 ## Effects make it choppy {#effects}
 
 Background and Auto framing cost the most. Switch off the one you don't need, or turn on **Power-saving effects** under **Video**{{ <button_icon name="video" /> }} in Settings. **Hardware acceleration** helps with Light on a supported graphics card.
+
+{% <pictures> %}
+{{ <picture src="steps/power-saving.webp" alt="The Video settings with the Power-saving effects switch outlined" /> }}
+{% </pictures> %}
 
 **Adjusting** in the top bar means Telescope is holding something back to run smoothly. Click it to see what and why.
 

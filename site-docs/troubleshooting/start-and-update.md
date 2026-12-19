@@ -18,6 +18,10 @@ checked = "8ca8eafdf"
 
 An earlier Telescope is usually still running without a window. Restart the computer, or end **TelescopeDesktop** in Task Manager (Windows) or `telescope-rs` (Linux), then open it again.
 
+{% <pictures> %}
+{{ <picture src="steps/end-task.webp" alt="A list of running programs with TelescopeDesktop picked and End task outlined" caption="Task Manager on Windows" /> }}
+{% </pictures> %}
+
 If you see the message again, another program is using port 47823. Telescope needs that one to run only once.
 {% </first> %}
 
@@ -28,6 +32,10 @@ Another account on this PC has it open. Close it there.
 ## "Telescope can't start from inside the zip." (Windows) {#zip}
 
 Right-click the zip, choose **Extract All** and open Telescope from the folder you get.
+
+{% <pictures> %}
+{{ <picture src="steps/extract-all.webp" alt="A zip file's menu with Extract All outlined" /> }}
+{% </pictures> %}
 
 ## Nothing happens at all (Linux) {#nothing}
 
@@ -59,11 +67,19 @@ A copy that came from a package manager is updated there.
 
 ## Windows asks about the firewall again after an update {#firewall-again}
 
-The update turned your unzipped copy into an installed one. Windows treats that as a new app. Click **Allow** for private networks, like the first time.
+The update turned your unzipped copy into an installed one. Windows treats that as a new app. Click **Allow**, like the first time.
+
+{% <pictures> %}
+{{ <picture src="steps/win-firewall-allow.webp" alt="Windows asking whether Telescope may use the network, with Allow outlined" /> }}
+{% </pictures> %}
 
 ## "Virtual camera error" (Windows) {#driver-open}
 
 Open Settings{{ <button_icon name="sliders" /> }}, go to **Virtual camera & phone**{{ <button_icon name="phone" /> }} and click **Reinstall** or **Install driver** next to **Driver**.
+
+{% <pictures> %}
+{{ <picture src="steps/driver-install.webp" alt="The Virtual camera & phone settings with the Install driver button outlined" /> }}
+{% </pictures> %}
 
 ## A Windows driver install fails {#driver}
 

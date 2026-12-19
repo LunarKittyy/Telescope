@@ -17,6 +17,10 @@ checked = "8ca8eafdf"
 ## Switch off what you don't need {#effects}
 
 Background and Auto framing cost the most. Turn off the ones you're not using, or turn on **Power-saving effects** under **Video**{{ <button_icon name="video" /> }} in Settings.
+
+{% <pictures> %}
+{{ <picture src="steps/power-saving.webp" alt="The Video settings with the Power-saving effects switch outlined" /> }}
+{% </pictures> %}
 {% </first> %}
 
 ## The computer {#computer}
@@ -38,7 +42,16 @@ A 720p stream without effects added about 0.2 W of processor power, and about 1.
 - Take off a thick case and move the phone out of the sun.
 - Lower the resolution or frame rate.
 
+{% <pictures> %}
+{{ <picture src="steps/phone-moon.webp" alt="The top of the phone app with the moon button outlined" caption="The moon button" /> }}
+{{ <picture src="steps/phone-black.webp" alt="A black screen with the dim words Double tap to wake" caption="Double tap to get the screen back" /> }}
+{% </pictures> %}
+
 On Android 10 and newer a hot phone lowers its frame rate, then its picture size, and pauses the camera when it gets very hot. The **Phone** card can warn you or stop the stream before that.
+
+{% <pictures> %}
+{{ <picture src="steps/phone-limits.webp" alt="The Phone card with a battery and a temperature limit, Stop the stream outlined" /> }}
+{% </pictures> %}
 
 ## It uses a lot of memory {#memory}
 

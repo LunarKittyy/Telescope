@@ -48,3 +48,47 @@ add("driver-install", "panel", "windows/set-driver.png", 480, 150, 580, (850, 23
 add("win-camera-list", "panel", "windows/cams.png", 600, 290, 710, (612, 498, 1302, 612))
 add("copy-diagnostics", "panel", "windows/nabout.png", 480, 520, 580, (918, 694, 1022, 762))
 add("report-a-bug", "panel", "windows/nabout.png", 480, 520, 580, (854, 752, 1022, 820))
+add("graphics-api", "panel", "windows/nvideo.png", 484, 150, 560, (703, 408, 1020, 470))
+add("graphics-card", "panel", "windows/nvideo.png", 484, 150, 560, (707, 351, 1020, 413))
+add("win-firewall-allow", "window", "windows/firewall-1.png", (628, 254, 1290, 874), 559, 194, 800, (655, 782, 961, 847), radius=0, h=TALL)
+add("wait-screen", "panel", "windows/obs3.png", 716, 106, 916)
+
+# Settings in a narrow window, scenes at 2x
+add("power-saving", "panel", "app/r2set-video-narrow.png", 505, 100, 880, (535, 440, 1355, 508), h=440)
+add("udp-switch", "panel", "app/r2set-streaming-narrow.png", 505, 20, 880, (535, 213, 1355, 278), h=290)
+add("max-gain", "panel", "app/r2set-audio-narrow.png", 505, 20, 880, (806, 214, 1352, 280), h=345)
+add("plugin-switch", "panel", "app/r2set-plugins-narrow.png", 505, 20, 880, (1236, 464, 1352, 518))
+add("plugin-restart", "panel", "app/r2set-plugins-narrow.png", 525, 905, 880, (1167, 1269, 1383, 1356), h=450)
+add("shortcut-open", "panel", "app/r2set-shortcuts-narrow.png", 505, 470, 880, (1215, 588, 1352, 646), h=330)
+
+# The app with a phone streaming, at 2x
+add("format-light", "panel", "live/tall.png", 29, 462, 808, (128, 796, 472, 884), h=520)
+add("bitrate-dynamic", "panel", "live/tall.png", 29, 462, 808, (112, 878, 808, 954), h=520)
+add("jpeg-quality", "panel", "live/heavy.png", 29, 462, 808, (112, 878, 808, 954), h=520)
+add("mirror", "panel", "live/heavy.png", 29, 1010, 808, (128, 1109, 472, 1206), h=400)
+add("auto-rotate", "panel", "live/heavy.png", 29, 1010, 808, (592, 1279, 806, 1358), h=400)
+add("white-balance-auto", "panel", "live/heavy.png", 1894, 672, 836, (1995, 740, 2353, 819), h=366)
+add("banner-camera-taken", "panel", "live/s-taken.png", 26, 130, 900, h=330)
+add("banner-battery", "panel", "live/s-battery.png", 10, 120, 1160, (820, 186, 1050, 266))
+add("phone-limits", "panel", "card/monitoring-000.png", 0, 0, 800, (432, 208, 748, 302))
+add("pairing-required", "panel", "app/connection-not-paired.png", 21, 138, 816, (728, 165, 808, 245), h=308)
+add("cant-reach", "panel", "app/connection-unreachable.png", 21, 138, 816, h=308)
+add("webcam-busy", "panel", "app/connection-webcam-busy.png", 20, 16, 720, h=275)
+
+# The Microphone card, 400 wide at 2x
+add("mic-meter", "panel", "card/microphone-000.png", 0, 0, 800, (118, 140, 600, 196))
+add("mic-too-loud", "panel", "card/microphone-001.png", 0, 0, 800, (118, 140, 600, 196))
+add("mic-gain", "panel", "card/microphone-000.png", 0, 0, 800, (54, 210, 752, 282))
+add("mic-mute", "panel", "card/microphone-003.png", 0, 0, 800, (472, 46, 554, 132))
+add("mic-noise", "panel", "card/microphone-000.png", 0, 0, 800, (54, 358, 752, 436))
+add("mic-install-cable", "panel", "card/microphone-002.png", 0, 54, 800, (474, 433, 738, 517))
+
+# The phone app
+add("phone-battery-allow", "panel", "phone/t-battery.png", 0, 380, 1440, (1078, 924, 1350, 1100))
+add("phone-battery-dialog", "window", "phone/t-batdlg.png", (92, 1240, 1348, 1966), 0, 1175, 1440, (1100, 1806, 1290, 1930), radius=112)
+add("phone-moon", "panel", "phone/t-battery.png", 0, 150, 1440, (694, 190, 866, 362), h=275)
+add("phone-black", "panel", "phone/t-black.png", 0, 1310, 1440, h=275)
+add("phone-settings", "panel", "phone/t-battery.png", 0, 150, 1440, (1226, 190, 1398, 362), h=290)
+add("phone-copy-diagnostics", "panel", "phone/t-set.png", 0, 2230, 1440, (84, 2368, 1354, 2552), h=290)
+add("chrome-advanced", "panel", "phone/c-warn.png", 0, 2500, 1440, (70, 2772, 1370, 2971), h=290)
+add("chrome-proceed", "panel", "phone/c-proceed.png", 0, 1005, 1440, (60, 1205, 636, 1310), h=290)

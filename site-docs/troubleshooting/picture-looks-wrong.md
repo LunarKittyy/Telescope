@@ -19,19 +19,36 @@ checked = "8ca8eafdf"
 - Click **Start streaming**{{ <button_icon name="play" /> }} in Telescope. Other apps only get a picture while it streams.
 - On Linux pick **Telescope** in the app, not **OBS Virtual Camera**. That one is blank until OBS sends a picture to it.
 - Quit the other app fully and open it again if it was open before you started.
+
+{% <pictures> %}
+{{ <picture src="steps/wait-screen.webp" alt="Telescope's logo with the text Waiting for camera" caption="The wait screen. Telescope isn't streaming yet" /> }}
+{{ <picture src="steps/pick-not-obs.webp" alt="A camera menu with Telescope picked and OBS Virtual Camera greyed out" caption="The right camera in the other app" /> }}
+{% </pictures> %}
 {% </first> %}
 
 ## The picture is mirrored {#mirrored}
 
 Most call apps only mirror your own preview. Others see you the right way round. Switch on **Mirror**{{ <button_icon name="mirror" /> }} on the **Transforms** card if they don't.
 
+{% <pictures> %}
+{{ <picture src="steps/mirror.webp" alt="The Transforms card with the Mirror button outlined" /> }}
+{% </pictures> %}
+
 ## It's sideways or upside down {#rotated}
 
 Set **Auto-rotate**{{ <button_icon name="auto_rotate" /> }} on the **Transforms** card to **Any way**, or pick the angle above it.
 
+{% <pictures> %}
+{{ <picture src="steps/auto-rotate.webp" alt="The Transforms card with Any way outlined in the Auto-rotate row" /> }}
+{% </pictures> %}
+
 ## The colours are wrong {#colours}
 
 Set **White balance**{{ <button_icon name="thermometer" /> }} on the **Camera** card back to **Auto**. Then check whether a filter or **Colour grading** is on. The Reset button{{ <button_icon name="reset" /> }} in a card's header sets that card back to default.
+
+{% <pictures> %}
+{{ <picture src="steps/white-balance-auto.webp" alt="The Camera card with Auto outlined in the White balance row" /> }}
+{% </pictures> %}
 
 ## A webcam or capture card shows black {#capture}
 
@@ -40,6 +57,10 @@ Set the camera's HDMI output to a resolution the capture card accepts and pick t
 ## The window or effects look wrong on Windows {#graphics}
 
 Open **Video**{{ <button_icon name="video" /> }} in Settings, set **Graphics API** to **DirectX 12 first** and restart.
+
+{% <pictures> %}
+{{ <picture src="steps/graphics-api.webp" alt="The Video settings on Windows with the Graphics API menu outlined" /> }}
+{% </pictures> %}
 
 "No graphics card Telescope can use"
 : Hardware acceleration has nothing to work with. Telescope still decodes Light on the processor.

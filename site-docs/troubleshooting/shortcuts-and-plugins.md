@@ -17,6 +17,11 @@ checked = "8ca8eafdf"
 ## A card or setting is gone {#gone}
 
 Its plugin is switched off. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming**, open **Plugins**{{ <button_icon name="plug" /> }}, switch it on and click **Restart now**. The **Off** filter shows only the ones that are off.
+
+{% <pictures> %}
+{{ <picture src="steps/plugin-switch.webp" alt="The Plugins page with the switch of a plugin that's off outlined" caption="Switch it on" /> }}
+{{ <picture src="steps/plugin-restart.webp" alt="The orange bar at the bottom of the page with Restart now outlined" caption="Then restart" /> }}
+{% </pictures> %}
 {% </first> %}
 
 ## A shortcut does nothing {#nothing}
@@ -36,6 +41,10 @@ Keys that work everywhere go through your desktop. Not every desktop has that.
 Plasma, GNOME or Hyprland
 : It works on Plasma 5.27, GNOME 48 and Hyprland or newer. The desktop asks once and you may have declined it. On Plasma click **Open** next to **Desktop shortcut settings** to set the key.
 
+{% <pictures> %}
+{{ <picture src="steps/shortcut-open.webp" alt="The Keyboard shortcuts page with the Open button outlined" /> }}
+{% </pictures> %}
+
 Other desktops
 : Right-click the shortcut, pick **Copy command line** and bind that command to a key in your desktop's keyboard settings.
 
@@ -51,7 +60,7 @@ If that fails, get the vision pack zip for your system from the [releases page](
 
 It needs a 64-bit Intel or AMD processor.
 
-On Linux a graphics library can be missing too. If **Copy diagnostics** shows `libEGL.so.1 missing` or `libGLESv2.so.2 missing`, install `libegl1` and `libgles2` (Debian, Ubuntu) or `libglvnd-egl` and `libglvnd-gles` (Fedora), then restart Telescope.
+On Linux a graphics library can be missing too. If the diagnostics (**Copy** in **Updates & About**{{ <button_icon name="download" /> }}) show `libEGL.so.1 missing` or `libGLESv2.so.2 missing`, install `libegl1` and `libgles2` (Debian, Ubuntu) or `libglvnd-egl` and `libglvnd-gles` (Fedora), then restart Telescope.
 
 ## A plugin you added won't switch on {#added}
 

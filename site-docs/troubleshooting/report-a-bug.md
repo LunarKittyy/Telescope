@@ -17,9 +17,18 @@ checked = "8ca8eafdf"
 
 Open Settings{{ <button_icon name="sliders" /> }} on the computer, go to **Updates & About**{{ <button_icon name="download" /> }} and click **Report a bug**. It copies the diagnostics and opens the bug form on GitHub.
 
+{% <pictures> %}
+{{ <picture src="steps/report-a-bug.webp" alt="The Updates & About page with the Report a bug button outlined" /> }}
+{% </pictures> %}
+
 Do it **while the problem is happening** if it's about the stream.
 
 For a problem on the phone, copy the diagnostics there too. They're in the settings{{ <button_icon name="sliders" app="phone" /> }} at the top right of the phone app.
+
+{% <pictures> %}
+{{ <picture src="steps/phone-settings.webp" alt="The top of the phone app with the settings button outlined" caption="Open the settings" /> }}
+{{ <picture src="steps/phone-copy-diagnostics.webp" alt="The phone app's settings with the Copy diagnostics button outlined" caption="Further down, under About" /> }}
+{% </pictures> %}
 
 Addresses, pairing tokens and your home folder are left out. Read it through before you post it anyway.
 
