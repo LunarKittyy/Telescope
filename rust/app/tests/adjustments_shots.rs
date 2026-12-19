@@ -352,6 +352,12 @@ fn full_bar() -> Rig {
     r
 }
 
+/// One step of dragging the window's edge: the size, the change handlers it sets off and the layout after them.
+fn resize(r: &Rig, width: f32) {
+    r.w.ui.window().set_size(slint::LogicalSize::new(width, 700.0));
+    offscreen::pump();
+}
+
 fn width_of(r: &Rig, label: &str) -> f32 {
     ElementHandle::find_by_accessible_label(&r.w.ui, label).next().unwrap_or_else(|| panic!("no {label}")).size().width
 }
@@ -377,19 +383,31 @@ fn start_stays_whole_in_a_narrow_window_in_every_language() {
             assert!((picker_wide - 260.0).abs() < 0.5 && width_of(&r, &tr("Presets")) > 40.0, "{lang} {state}: the bar is as before at 1380");
             let least = narrowest(&r);
             assert!(least <= most, "{lang} {state}: the window can't go under {least}");
+            // Every pixel from wide to the least: the words go once and stay gone, and the name is the last to give way
+            let mut icons_at = None;
+            for width in ((least.ceil() as u32)..=1000).rev().map(|w| w as f32) {
+                resize(&r, width);
+                let (presets, name) = (width_of(&r, &tr("Presets")), width_of(&r, &tr("Source")));
+                assert!(start_right(&r) <= width - 7.5, "{lang} {state} at {width}: Start ends at {}", start_right(&r));
+                if presets <= 36.5 {
+                    icons_at.get_or_insert(width);
+                } else {
+                    assert!(icons_at.is_none(), "{lang} {state} at {width}: the word is back after {icons_at:?}");
+                    assert!(name >= 147.5, "{lang} {state} at {width}: the name is {name} beside a word");
+                }
+            }
+            if !["en", "de"].contains(&lang.as_str()) {
+                return;
+            }
             for (look_name, look) in LOOKS {
                 dress(&r, look, false);
-                for width in [least, least.max(720.0)] {
-                    settle(&r, width);
-                    assert!(start_right(&r) <= width - 7.5, "{lang} {state} at {width}: Start ends at {}", start_right(&r));
-                    if ["en", "de", "pl"].contains(&lang.as_str()) {
+                for width in [560.0, 640.0, 720.0, 800.0, least] {
+                    if width >= least {
                         shot(&r, &dir, &format!("bar-{state}-{lang}-{look_name}-{width:.0}"), width, 60.0);
                     }
                 }
             }
-            if ["en", "de", "pl"].contains(&lang.as_str()) {
-                shot(&r, &dir, &format!("bar-{state}-{lang}-wide"), 1380.0, 60.0);
-            }
+            shot(&r, &dir, &format!("bar-{state}-{lang}-wide"), 1380.0, 60.0);
             dress(&r, 0.0, false);
         };
         r.pump();

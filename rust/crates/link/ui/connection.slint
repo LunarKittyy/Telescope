@@ -1036,6 +1036,8 @@ export component ConnectionCard inherits Card {
 // The source picker and the Sources button, next to the window's title. The list holds the added sources, the hardware that is plugged
 // in and last "Add a source", which is a row that does something (the rows from `actions-from` on).
 export component PhonePicker inherits HorizontalLayout {
+    // What the name may give up in the top bar before the buttons beside it lose their words: the rest stays about a dozen characters
+    out property <length> bar-give: Theme.control-w - Theme.u(74);
     in property <[string]> names;
     in property <[string]> icons;
     in property <[bool]> gaps;
@@ -1052,7 +1054,7 @@ export component PhonePicker inherits HorizontalLayout {
 
     // The header's controls are one height, centred on the bar by the layout that holds this
     ChoiceField {
-        // A narrow top bar takes from the name first
+        // A narrow top bar takes from the name after the spare room
         min-width: Theme.u(44);
         max-width: Theme.control-w;
         horizontal-stretch: 1000;

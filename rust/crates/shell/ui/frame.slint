@@ -87,10 +87,15 @@ export component StartButton inherits Rectangle {
     property <length> long-w: around + long.preferred-width;
     property <length> short-w: around + short.preferred-width;
     property <bool> shortened: narrow || self.width < long-w - 0.5px;
+    // For the window: the width beyond its full label, the first thing a narrow top bar takes, and how much narrower than that it is now
+    property <length> full-size: max(long-w, Theme.u(88));
+    out property <length> bar-give: full-size - long-w;
+    out property <length> bar-saving: full-size - self.preferred-width;
+    out property <length> bar-label: long-w - short-w;
     min-width: short-w;
     preferred-width: max(narrow ? short-w : long-w, Theme.u(88));
     max-width: self.preferred-width;
-    horizontal-stretch: 1;
+    horizontal-stretch: 10000000;
     accessible-role: none;
     long := Text { visible: false; text: root.text; font-family: Theme.font; font-size: Theme.body * 1.08; font-weight: Theme.w-value; accessible-role: none; }
     short := Text { visible: false; text: root.short-text; font-family: Theme.font; font-size: Theme.body * 1.08; font-weight: Theme.w-value; accessible-role: none; }

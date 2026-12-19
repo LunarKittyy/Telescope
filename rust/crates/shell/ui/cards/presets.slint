@@ -1,7 +1,7 @@
 // The Presets button in the header: a menu of the saved presets with Save, Rename and Delete under
 // them, and the two questions those ask (a name, and whether to replace a preset). The plugin says which question is open.
 
-import { Theme, Icons, Button, TextField, Segmented, DialogFrame, DialogButtons, WindowBox, MenuSurface, MenuItem, Motion } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Button, TextField, Segmented, DialogFrame, DialogButtons, WindowBox, MenuSurface, MenuItem, Motion, TopBar } from "@ui-kit/ui-kit.slint";
 
 // One more question in the Save preset dialog: a label over the choices
 export struct SaveOption {
@@ -43,6 +43,9 @@ component SubmenuItem inherits Rectangle {
 }
 
 export component PresetsHeader inherits HorizontalLayout {
+    // For the window: what dropping the word frees, and how much narrower than with it this is now
+    out property <length> bar-collapse: button.word-room;
+    out property <length> bar-saving: TopBar.icons ? button.word-room : 0px;
     in property <string> label;
     in property <string> tip;
     in property <[string]> names;
@@ -120,9 +123,7 @@ export component PresetsHeader inherits HorizontalLayout {
         has-icon: true;
         icon: Icons.bookmark;
         height: Theme.u(18);
-        // Narrow top bar: after the source picker has given all it can
-        collapses: true;
-        horizontal-stretch: 20;
+        collapsed: TopBar.icons;
         max-width: self.preferred-width;
         tip: root.label;
         tip-detail: root.tip;
