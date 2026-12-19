@@ -308,6 +308,12 @@ details.fold > summary:hover { color: #fff; }
 .shot { margin: var(--s3) 0 0; }
 .shot img { border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.1); }
 .shot figcaption { margin-top: 8px; font-size: var(--t-sm); color: var(--ink-faint); }
+.phones { margin: var(--s3) 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.phones figure { margin: 0; }
+.phones img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.1); }
+.phones figcaption { margin-top: 8px; font-size: var(--t-sm); color: var(--ink-faint); }
+.phones + p { margin-top: var(--s3); }
+@media (max-width: 560px) { .phones { grid-template-columns: 1fr; } }
 .needs { margin: var(--s3) 0 0; padding: 18px 22px; background: var(--night-raised); border-radius: 10px; }
 .needs p { font-size: var(--t-md); line-height: 1.4; }
 .needs ul { margin-top: 6px !important; }

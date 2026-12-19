@@ -28,11 +28,23 @@ Android hides them until you tap the build number seven times. Open **Settings**
 
 Keep tapping until it says you're a developer. It can ask for your PIN first.
 
+It looks like this on plain Android. Other phones are close:
+
+{% <phones> %}
+{{ <phone src="steps/usb-about-phone.webp" alt="The end of the Settings list with About phone marked" caption="In Settings" /> }}
+{{ <phone src="steps/usb-build-number.webp" alt="The end of the About phone page with Build number marked" caption="In About phone" /> }}
+{% </phones> %}
+
 ## Switch on USB debugging {#switch-on .step}
 
 Search Settings for "developer options" and open it. Without searching, it's under **System** on a Pixel, at the very bottom of Settings on a Samsung and under **Additional settings** on a Xiaomi.
 
 Scroll to the **Debugging** heading and turn on **USB debugging**. Leave the other options alone.
+
+{% <phones> %}
+{{ <phone src="steps/usb-developer-options.webp" alt="The System page with Developer options marked" caption="In System" /> }}
+{{ <phone src="steps/usb-debugging.webp" alt="The Debugging part of Developer options with USB debugging marked and on" caption="In Developer options" /> }}
+{% </phones> %}
 
 {% <trouble> %}
 USB debugging is greyed out on a Samsung
@@ -43,6 +55,10 @@ USB debugging is greyed out on a Samsung
 
 Unlock the phone and connect it to the computer. The phone asks **Allow USB debugging?** Tick **Always allow from this computer** and tap **Allow**.
 
+{% <phones> %}
+{{ <phone src="steps/usb-allow.webp" alt="The Allow USB debugging question with Always allow from this computer ticked and Allow marked" caption="On the phone's screen" /> }}
+{% </phones> %}
+
 The computer needs `adb` too. On Windows, Telescope offers to download it. On Linux, install your distro's Android platform tools.
 
 {% <trouble> %}
@@ -50,7 +66,7 @@ The phone doesn't ask
 : Try another cable first because some only charge. If that isn't it, pull down the phone's notifications, tap the one about USB and pick **File transfer**.
 
 You tapped Cancel by accident
-: Unplug the phone and plug it back in. If it still doesn't ask, tap **Revoke USB debugging authorisations** in Developer options and try again.
+: Unplug the phone and plug it back in. If it still doesn't ask, tap **Revoke USB debugging authorizations** in Developer options and try again.
 
 Telescope can't install its app on a Xiaomi
 : Turn on **Install via USB** as well. It's right by USB debugging and can ask for a Xiaomi account.

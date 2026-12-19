@@ -56,6 +56,16 @@
 <figure class="shot"><img src="/media/{{ src }}" width="{{ size.width }}" height="{{ size.height }}" alt="{{ alt }}" loading="lazy"></figure>
 {%- endcomponent shot %}
 
+{# Phone screens next to each other, or under each other on a narrow window. Wrap `phone` pictures in it #}
+{% component phones() %}
+<div class="phones">{{ body | safe }}</div>
+{% endcomponent phones %}
+
+{% component phone(src, alt, caption) %}
+{%- set size = get_image_metadata(path="static/media/" ~ src) -%}
+<figure><img src="/media/{{ src }}" width="{{ size.width }}" height="{{ size.height }}" alt="{{ alt }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>
+{%- endcomponent phone %}
+
 {% component download(os, @config) %}
 {%- if os == "linux" %}{% set file = "Telescope-x86_64.AppImage" %}{% set label = "Download for Linux" -%}
 {%- elif os == "windows" %}{% set file = "TelescopeSetup.exe" %}{% set label = "Download for Windows" -%}
