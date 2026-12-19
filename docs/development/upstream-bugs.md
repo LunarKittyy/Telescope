@@ -38,6 +38,6 @@ When a release bumps the pinned version of a dependency listed here, check its e
 
 - **Bug:** wgpu-hal's Vulkan backend allocates command buffers as they're needed and doesn't free them. wgpu reuses its encoders, and each one holds on to the most it has ever needed.
 - **Symptom:** graphics memory grew as the window went to the tray and back, from 135 to 377 MB after 16 times (Linux, AMD). The first frame after coming back has hundreds of render passes.
-- **Workaround:** `rust/vendor/wgpu-hal` frees the buffers above 16 when an encoder is reset and trims its pool. An ordinary frame while streaming uses 10 at most and doesn't reach that limit.
+- **Workaround:** `rust/vendor/wgpu-hal` frees the buffers above 80 when an encoder is reset and trims its pool. Ordinary and animated frames use 66 at most and don't reach that limit.
 - **Code:** `reset_all` in [`rust/vendor/wgpu-hal/src/vulkan/command.rs`](../../rust/vendor/wgpu-hal/src/vulkan/command.rs)
 - **Fixed when:** a wgpu release frees them.

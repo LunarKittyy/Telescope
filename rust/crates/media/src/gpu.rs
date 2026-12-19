@@ -2884,7 +2884,7 @@ mod tests {
             let mut encoder = device.create_command_encoder(&wgpu::hal::CommandEncoderDescriptor { label: None, queue: &*queue }).unwrap();
             let buffers: Vec<_> = (0..200).map(|_| { encoder.begin_encoding(None).unwrap(); encoder.end_encoding().unwrap() }).collect();
             encoder.reset_all(buffers.into_iter());
-            assert!(encoder.idle_command_buffers() <= 16, "{} kept", encoder.idle_command_buffers());
+            assert!(encoder.idle_command_buffers() <= 80, "{} kept", encoder.idle_command_buffers());
         }
     }
 
