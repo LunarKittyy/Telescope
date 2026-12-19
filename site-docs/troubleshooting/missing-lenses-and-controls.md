@@ -40,7 +40,7 @@ The computer has an older Telescope that doesn't accept changes from the phone. 
 
 ## A webcam isn't in the list {#webcam-list}
 
-- **Webcams** has to be on in **Plugins**, and the camera has to work in another app.
+- **Webcams** has to be on in **Plugins**{{ <button_icon name="plug" /> }}, and the camera has to work in another app.
 - On Linux your user needs access to `/dev/video*`, usually through the `video` group.
 - A camera that only offers H.264, or another format Telescope can't read, is left out. So are virtual cameras, like OBS Virtual Camera.
 - On Windows a camera that only newer-style (Media Foundation) apps can open, like a phone through Phone Link, isn't listed either.
@@ -48,12 +48,12 @@ The computer has an older Telescope that doesn't accept changes from the phone. 
 You may have hidden it too:
 
 {% <upcoming version="5.4.0"> %}
-Open Settings, go to **Sources** and click the crossed-out eye next to the webcam.
+Open Settings{{ <button_icon name="sliders" /> }}, go to **Sources** and click the crossed-out eye{{ <button_icon name="eye_off" /> }} next to the webcam.
 {% </upcoming> %}
 
 ## A webcam setting does nothing {#webcam}
 
-Some webcams list a setting and ignore it. Others only take it in one mode. Pan and tilt usually need some zoom first and exposure time needs **Exposure** on **Manual**. **Reset** restores the camera's defaults.
+Some webcams list a setting and ignore it. Others only take it in one mode. Pan and tilt usually need some zoom first and exposure time needs **Exposure** on **Manual**. **Reset**{{ <button_icon name="reset" /> }} restores the camera's defaults.
 
 ## Your phone isn't on the list {#report}
 

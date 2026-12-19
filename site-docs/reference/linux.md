@@ -35,11 +35,11 @@ Telescope loads and unloads `v4l2loopback` but doesn't install it.
 | Nobara | `v4l2loopback` |
 | Fedora | `v4l2loopback` from [RPM Fusion](https://rpmfusion.org/) |
 
-Telescope loads the module when you start streaming. A dialog asks for your password, with **Also switch it on at every startup** ticked. If your desktop has no password dialog (pkexec or a polkit agent), Telescope shows the command to run with a **Copy** button.
+Telescope loads the module when you start streaming. A dialog asks for your password, with **Also switch it on at every startup** ticked. If your desktop has no password dialog (pkexec or a polkit agent), Telescope shows the command to run with a **Copy**{{ <button_icon name="copy" /> }} button.
 
 Secure Boot can block the module. See [Secure Boot](@/troubleshooting/virtual-camera-wont-load.md#secure-boot).
 
-**Virtual camera & phone** in Settings loads and unloads it too. By hand:
+**Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings loads and unloads it too. By hand:
 
 ```sh
 sudo modprobe v4l2loopback devices=2 video_nr=10,11 \
@@ -50,7 +50,7 @@ Old setups still call the camera **Phone Camera** until you click **Unload**, th
 
 ## Load it when the computer starts {#boot}
 
-**Load when the computer starts** under **Virtual camera & phone** writes `99-telescope-v4l2loopback.conf` to `/etc/modprobe.d/` and `/etc/modules-load.d/`. Unticking it removes them. Extra cameras you add while it's on are included.
+**Load when the computer starts** under **Virtual camera & phone**{{ <button_icon name="phone" /> }} writes `99-telescope-v4l2loopback.conf` to `/etc/modprobe.d/` and `/etc/modules-load.d/`. Unticking it removes them. Extra cameras you add while it's on are included.
 
 Telescope won't write them if another config already sets `v4l2loopback` options.
 
@@ -82,7 +82,7 @@ Some setups can stream over the cable with a lower and steadier delay than throu
 {% <upcoming version="5.4.0"> %}
 Telescope can talk to a plugged-in phone over USB itself. It needs a one-time udev rule that gives the phone only to the person logged in at the computer. Over SSH with nobody at the desk, Telescope uses adb.
 
-Click **Set up** on the **USB link** row under **Virtual camera & phone**. The password prompt that loads the camera can write it too.
+Click **Set up** on the **USB link** row under **Virtual camera & phone**{{ <button_icon name="phone" /> }}. The password prompt that loads the camera can write it too.
 
 **Remove** deletes the rule. A phone that's plugged in still has access until you unplug it. **Remove all** removes the camera and the rule together. Neither one needs the other.
 

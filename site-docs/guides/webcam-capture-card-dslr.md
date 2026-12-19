@@ -30,7 +30,7 @@ Which one is yours?
 ## USB webcam {#webcam}
 
 1. Plug it in. It shows up in the device list at the top left under its own name, with nothing to add.
-2. Pick it and click **Start streaming**.
+2. Pick it and click **Start streaming**{{ <button_icon name="play" /> }}.
 3. In your call app, choose **Telescope** as the camera and your webcam's own microphone as the mic. Telescope doesn't pass that mic through.
 
 Resolution, frame rate and whatever the webcam lets you change (exposure, white balance, focus, zoom and so on) are on the **Webcam** card in the main window. Telescope saves them for each camera.
@@ -54,7 +54,7 @@ An HDMI capture card looks like a webcam to the computer. This works for any cam
 
 1. Connect the camera to the card with HDMI and plug the card into the computer.
 2. Turn the camera on and switch off the on-screen information in its HDMI settings.
-3. Pick the card in the device list and click **Start streaming**.
+3. Pick the card in the device list and click **Start streaming**{{ <button_icon name="play" /> }}.
 4. Choose **Telescope** as the camera in your app.
 
 Exposure and focus stay on the camera itself.
@@ -69,7 +69,7 @@ On Linux there's nothing to install. On Windows this works with Nikon and Canon 
 
 1. Plug the camera in with a USB cable and switch live view on. On a Nikon, set the dial to **M**, or you can't change settings from the computer.
 2. It shows up in the device list next to the webcams. Pick it.
-3. Click **Start streaming**.
+3. Click **Start streaming**{{ <button_icon name="play" /> }}.
 
 The **Webcam** card shows what the camera lets you change right now, such as white balance, focus, aperture and exposure compensation. ISO and shutter speed aren't offered during live view.
 

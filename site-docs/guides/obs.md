@@ -23,7 +23,7 @@ checked = "e4e9dc258"
 
 ## Set the size before you open OBS {#size .step}
 
-**Canvas size** under **Video** in Telescope's settings decides the size of the picture other apps get. On Linux, close OBS before you change it, or Telescope keeps the old size.
+**Canvas size** under **Video**{{ <button_icon name="video" /> }} in Telescope's settings decides the size of the picture other apps get. On Linux, close OBS before you change it, or Telescope keeps the old size.
 
 ## Add Telescope as a webcam {#webcam .step}
 
@@ -47,7 +47,7 @@ With [several cameras](@/guides/several-cameras.md) running, each has its own de
 
 OBS can also take the picture as a video source. It can be see-through behind you, for laying yourself over a game without a green screen. This is a Lab feature (an early version that may change).
 
-1. Click the settings button next to **Start streaming** and open **Plugins**. Switch on **Spout send** under **Streaming and devices**, then click **Restart now**.
+1. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Switch on **Spout send** under **Streaming and devices**, then click **Restart now**.
 2. Start the stream and switch on **Share this stream** on the **Spout send** card.
 3. Add it in OBS.
 

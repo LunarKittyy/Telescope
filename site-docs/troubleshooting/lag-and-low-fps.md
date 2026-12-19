@@ -23,13 +23,13 @@ checked = "8ca8eafdf"
 
 ## Ask the phone for less {#lower}
 
-- Set **Bitrate** to **Dynamic**, all the way right. It backs off when the connection is too slow.
+- Set **Bitrate**{{ <button_icon name="gauge" /> }} to **Dynamic**, all the way right. It backs off when the connection is too slow.
 - Lower the resolution or the frame rate.
-- On Heavy, lower **JPEG quality**.
+- On Heavy, lower **JPEG quality**{{ <button_icon name="gem" /> }}.
 
 ## Light freezes for a moment now and then on Wi-Fi {#udp}
 
-Try **Dynamic** bitrate or USB first. Then try **UDP on Wi-Fi** in Settings, on the **Streaming** tab. It's experimental. It skips lost packets instead of waiting for them, and on some networks it stutters more.
+Try **Dynamic** bitrate or USB first. Then try **UDP on Wi-Fi** in Settings, on the **Streaming**{{ <button_icon name="bolt" /> }} tab. It's experimental. It skips lost packets instead of waiting for them, and on some networks it stutters more.
 
 ## The frame rate is stuck at 30 with 60 picked {#sixty}
 
@@ -39,7 +39,7 @@ To check, click **Copy diagnostics** while streaming and look for the "Camera di
 
 ## Effects make it choppy {#effects}
 
-Background and Auto framing cost the most. Switch off the one you don't need, or turn on **Power-saving effects** under **Video** in Settings. **Hardware acceleration** helps with Light on a supported graphics card.
+Background and Auto framing cost the most. Switch off the one you don't need, or turn on **Power-saving effects** under **Video**{{ <button_icon name="video" /> }} in Settings. **Hardware acceleration** helps with Light on a supported graphics card.
 
 **Adjusting** in the top bar means Telescope is holding something back to run smoothly. Click it to see what and why.
 

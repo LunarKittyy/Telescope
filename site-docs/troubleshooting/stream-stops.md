@@ -18,7 +18,7 @@ checked = "8ca8eafdf"
 
 Android's battery saving closed Telescope. Open it on the phone and tap **Allow** next to **Battery** in the **Get set up** card.
 
-Some phones close apps anyway. On those, leave Telescope open and tap **the moon button** {{ <phone_icon name="moon" /> }} to the left of **Preview** instead of turning the screen off. It makes the screen black.
+Some phones close apps anyway. On those, leave Telescope open and tap **the moon button**{{ <button_icon name="moon" app="phone" /> }} to the left of **Preview**{{ <button_icon name="eye" app="phone" /> }} instead of turning the screen off. It makes the screen black.
 
 [Keep the phone streaming](@/guides/keep-the-phone-streaming.md) has the rest.
 {% </first> %}
@@ -27,21 +27,21 @@ Some phones close apps anyway. On those, leave Telescope open and tap **the moon
 
 Open Telescope on the phone and leave it on screen. Check that the phone is on the same network as the computer, or plug it in.
 
-A stream that's still running picks up again once the phone is back. Click **Start streaming** if it stopped. The banner can show your phone's name in place of "the phone".
+A stream that's still running picks up again once the phone is back. Click **Start streaming**{{ <button_icon name="play" /> }} if it stopped. The banner can show your phone's name in place of "the phone".
 
 ## You reinstalled the phone app {#reinstalled}
 
-A reinstall (or **Clear data**) gives the phone a new identity. Click **Add device** and pair again. A banner asks whether it's the same phone. Click **Yes** to move your settings and presets over. They're lost if you click **No** or remove the old entry first.
+A reinstall (or **Clear data**) gives the phone a new identity. Click **Add device**{{ <button_icon name="plus" /> }} and pair again. A banner asks whether it's the same phone. Click **Yes** to move your settings and presets over. They're lost if you click **No** or remove the old entry first.
 
 If you don't see **Add device**:
 
 {% <upcoming version="5.4.0"> %}
-The button is **Add a source**, then **Phone with Telescope**.
+The button is **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**.
 {% </upcoming> %}
 
 ## "Pairing required" {#pairing-required}
 
-This computer was removed on the phone. Click **Add device** and pair again. The phone's settings are still on the computer.
+This computer was removed on the phone. Click **Add device**{{ <button_icon name="plus" /> }} and pair again. The phone's settings are still on the computer.
 
 ## "Another app on the phone is using the camera" {#camera-taken}
 
@@ -49,7 +49,7 @@ Android gives the camera to the app on screen, like the Camera app or a video ca
 
 ## "The phone is streaming to another computer." {#other-computer}
 
-Another computer started the phone's camera first. Stop it there or on the phone, then click **Start streaming** again.
+Another computer started the phone's camera first. Stop it there or on the phone, then click **Start streaming**{{ <button_icon name="play" /> }} again.
 
 ## A battery or temperature banner stops it {#battery}
 

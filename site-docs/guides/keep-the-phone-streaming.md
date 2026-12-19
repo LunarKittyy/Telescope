@@ -27,7 +27,7 @@ It still stops
 
 Android only runs Wi-Fi at full speed with the screen on. That's why the screen is on all the time while Telescope is open. Pick one:
 
-- **The moon button** {{ <phone_icon name="moon" /> }} to the left of **Preview** makes the screen black and dim. A black screen saves battery on OLED phones. A single tap shows the status for a few seconds. Double tap or press Back to wake it.
+- **The moon button**{{ <button_icon name="moon" app="phone" /> }} to the left of **Preview**{{ <button_icon name="eye" app="phone" /> }} makes the screen black and dim. A black screen saves battery on OLED phones. A single tap shows the status for a few seconds. Double tap or press Back to wake it.
 - **The power button** turns the screen off. The stream carries on.
 
 ## Give it power and air {#power .step}

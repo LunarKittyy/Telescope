@@ -18,13 +18,13 @@ checked = "e4e9dc258"
 
 ## Several cameras at once {#several-cameras-at-once}
 
-Click **+** next to **Stop** while streaming to add another phone, browser camera or webcam, up to four.
+Click the plus button{{ <button_icon name="plus" /> }} next to **Stop** while streaming to add another phone, browser camera or webcam, up to four.
 
 Virtual cameras
 : **Telescope** and **Telescope #2** to **#4**, one each. Adding them needs your password (Linux) or permission (Windows) once. A phone gets the same one as last time if it's free.
 
   {% <fold title="Removing them or keeping them after a restart"> %}
-  **Extra cameras** under **Virtual camera & phone** in Settings removes them. On Linux, **Load when the computer starts** brings them back after a restart.
+  **Extra cameras** under **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings removes them. On Linux, **Load when the computer starts** brings them back after a restart.
   {% </fold> %}
 
 Tiles
@@ -41,7 +41,7 @@ Limits
 
 ## Several cameras in one picture {#several-cameras-in-one-picture}
 
-For apps that only take one camera. In Settings, under **Plugins**, switch on **Several cameras in one picture** (under **Streaming and devices**) and click **Restart now**. The switch on the **One picture** card turns it on and **Edit picture…** opens the editor with a live preview.
+For apps that only take one camera. In Settings, under **Plugins**{{ <button_icon name="plug" /> }}, switch on **Several cameras in one picture** (under **Streaming and devices**) and click **Restart now**. The switch on the **One picture** card turns it on and **Edit picture…**{{ <button_icon name="pencil" /> }} opens the editor with a live preview.
 
 Where it goes
 : Out on the **Telescope** camera, whichever stream is using it. The other streams also go to their own cameras, for OBS scenes that use them one by one.
@@ -109,7 +109,7 @@ You take over
 
 ## 3D from two phones {#3d-from-two-phones}
 
-Two phones streaming at once become one 3D picture on the **Telescope** camera. It's a Lab plugin: in Settings, under **Plugins**, switch on **3D** (under **Streaming and devices**), click **Restart now** and turn on the switch on the **3D** card. The first stream started is the left eye. Both phones need a recent phone app, and two phones of the same model work best.
+Two phones streaming at once become one 3D picture on the **Telescope** camera. It's a Lab plugin: in Settings, under **Plugins**{{ <button_icon name="plug" /> }}, switch on **3D** (under **Streaming and devices**), click **Restart now** and turn on the switch on the **3D** card. The first stream started is the left eye. Both phones need a recent phone app, and two phones of the same model work best.
 
 Look
 : **Red/cyan** for glasses or **Side by side** for a headset or 3D screen. On a 16:9 canvas side by side squeezes each eye. Set 3840x1080 under **Video** for full width.

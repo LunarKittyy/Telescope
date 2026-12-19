@@ -33,7 +33,7 @@ Install it and set up the virtual camera, which is what other apps see as a webc
 In Telescope, open the device list at the top left and choose **Browser camera**. A code appears in the **Browser camera** card in the main window.
 
 {% <upcoming version="5.4.0"> %}
-The list is called the source picker. Browser camera is in it from the start. If you've removed it, add it again with **Add a source**.
+The list is called the source picker. Browser camera is in it from the start. If you've removed it, add it again with **Add a source**{{ <button_icon name="plus" /> }}.
 {% </upcoming> %}
 
 ## Open the page on the iPhone {#open .step}
@@ -50,7 +50,7 @@ The page won't load
 : Check that the iPhone is on the same network as the computer, and that the computer's firewall lets through port 7481. If that port was taken, the link on the card shows the one in use. See [The browser camera doesn't work](@/troubleshooting/browser-camera.md).
 
 The camera can't scan the code
-: Press **Copy** on the card and send yourself the link.
+: Press **Copy**{{ <button_icon name="copy" /> }} on the card and send yourself the link.
 {% </trouble> %}
 
 ## Tap Start {#start .step}
@@ -87,6 +87,6 @@ Camera apps made by other people are another route.
 {% <upcoming version="5.4.0"> %}
 Two apps made by other people can send an iPhone's picture over Wi-Fi. Both are Lab plugins in Telescope (early versions that may change) and they're on by default. Neither gives you camera controls from the computer.
 
-- [LensLink](https://github.com/MyNamesEMurray/LensLink) sends the picture and the phone's mic. Open it on the iPhone, then in Telescope choose **Add a source** and **iPhone with LensLink**. The [sources page](@/reference/sources.md#lenslink) has the rest.
+- [LensLink](https://github.com/MyNamesEMurray/LensLink) sends the picture and the phone's mic. Open it on the iPhone, then in Telescope choose **Add a source**{{ <button_icon name="plus" /> }} and **iPhone with LensLink**. The [sources page](@/reference/sources.md#lenslink) has the rest.
 - Moblin sends the picture only, through [Network stream](@/reference/sources.md#network-stream).
 {% </upcoming> %}

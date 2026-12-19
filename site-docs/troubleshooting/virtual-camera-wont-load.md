@@ -46,7 +46,7 @@ sudo pacman -S v4l2loopback-dkms
 {% </tab> %}
 {% </tabs> %}
 
-Then click **Start streaming** again. You can also load it from **Virtual camera & phone** in Settings.
+Then click **Start streaming**{{ <button_icon name="play" /> }} again. You can also load it from **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings.
 {% </first> %}
 
 ## "Key was rejected by service" {#secure-boot}
@@ -87,7 +87,7 @@ Arch doesn't set up a signing key for you. If Secure Boot is on, sign the module
 {% </tabs> %}
 
 2. Restart. A blue **Perform MOK management** screen appears before Linux starts. Pick **Enroll MOK**, **Continue**, **Yes**, type the password and restart. The screen only waits a few seconds. If you miss it, start again from step 1.
-3. Click **Start streaming** in Telescope.
+3. Click **Start streaming**{{ <button_icon name="play" /> }} in Telescope.
 
 {% <fold title="Which key is the right one?"> %}
 `modinfo -F signer v4l2loopback` names it. If it prints nothing, the module isn't signed at all. Install a DKMS version that signs modules (3.0 or newer does it by default), reinstall the package and go through the steps above.
@@ -103,7 +103,7 @@ That means the same thing. The checklist has the command for your computer if it
 
 ## "Virtual camera is set up differently" {#differently}
 
-Another app, often OBS's own virtual camera, loaded the module with other settings. Close that app, click **Unload** under **Virtual camera & phone** in Settings (or run `sudo modprobe -r v4l2loopback`), then click **Start streaming** again.
+Another app, often OBS's own virtual camera, loaded the module with other settings. Close that app, click **Unload** under **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings (or run `sudo modprobe -r v4l2loopback`), then click **Start streaming**{{ <button_icon name="play" /> }} again.
 
 ## "Failed: still in use" when you change the canvas size {#in-use}
 
@@ -111,7 +111,7 @@ OBS or another app has the camera open. Close every app that uses it and apply t
 
 ## The camera is gone after a restart {#after-restart}
 
-Click **Start streaming** and it's back. To have it there after every restart, leave **Also switch it on at every startup** ticked in the password dialog, or switch on **Load when the computer starts** under **Virtual camera & phone** in Settings.
+Click **Start streaming**{{ <button_icon name="play" /> }} and it's back. To have it there after every restart, leave **Also switch it on at every startup** ticked in the password dialog, or switch on **Load when the computer starts** under **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings.
 
 ## It loads now {#after}
 

@@ -19,7 +19,7 @@ It's off until you switch it on and it opens no network port. Telescope sends no
 
 ## Switch it on {#on}
 
-1. Click the settings button next to **Start streaming** and open **Plugins**.
+1. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}.
 2. Switch on **MCP server** under **Extras** and click **Restart now**.
 3. Add Telescope to your AI app.
 
@@ -37,17 +37,17 @@ In Claude Desktop open Settings, **Developer**, **Edit Config** and add:
 }
 ```
 
-The **MCP** tab in Telescope has this entry with a copy button. If your computer can't find `telescope`, use the program's full path.
+The **MCP**{{ <button_icon name="plug" /> }} tab in Telescope has this entry with a copy button. If your computer can't find `telescope`, use the program's full path.
 
 Other AI apps that run MCP servers from a command take the same command and argument. You can start the AI app before Telescope. It connects once Telescope is open.
 
 ## In Telescope {#button}
 
-The **MCP** button in the top bar has a dot that shows whether an AI app is connected. It lights up when the app looks at something or changes something. Click the left side to open the **MCP** tab. Click the right side to undo what the AI changed, for every AI app.
+The **MCP**{{ <button_icon name="plug" /> }} button in the top bar has a dot that shows whether an AI app is connected. It lights up when the app looks at something or changes something. Click the left side to open the **MCP** tab. Click the right side to undo what the AI changed, for every AI app.
 
 {{ <shot src="steps/mcp.webp" alt="The MCP tab with a connected AI app, the Access choice, the entry to copy and the recent activity" /> }}
 
-The **MCP** tab shows:
+The **MCP**{{ <button_icon name="plug" /> }} tab shows:
 
 - the AI apps connected now
 - **Access**, either **Read and change** (default) or **Read only**. With **Read only** the AI can't use **set**, **revert** and **run_action**. The undo button still works

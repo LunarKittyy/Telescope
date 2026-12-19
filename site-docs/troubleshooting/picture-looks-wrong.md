@@ -16,22 +16,22 @@ checked = "8ca8eafdf"
 {% <first> %}
 ## It shows the wait screen or a blank picture {#blank}
 
-- Click **Start streaming** in Telescope. Other apps only get a picture while it streams.
+- Click **Start streaming**{{ <button_icon name="play" /> }} in Telescope. Other apps only get a picture while it streams.
 - On Linux pick **Telescope** in the app, not **OBS Virtual Camera**. That one is blank until OBS sends a picture to it.
 - Quit the other app fully and open it again if it was open before you started.
 {% </first> %}
 
 ## The picture is mirrored {#mirrored}
 
-Most call apps only mirror your own preview. Others see you the right way round. Switch on **Mirror** on the **Transforms** card if they don't.
+Most call apps only mirror your own preview. Others see you the right way round. Switch on **Mirror**{{ <button_icon name="mirror" /> }} on the **Transforms** card if they don't.
 
 ## It's sideways or upside down {#rotated}
 
-Set **Auto-rotate** on the **Transforms** card to **Any way**, or pick the angle above it.
+Set **Auto-rotate**{{ <button_icon name="auto_rotate" /> }} on the **Transforms** card to **Any way**, or pick the angle above it.
 
 ## The colours are wrong {#colours}
 
-Set **White balance** on the **Camera** card back to **Auto**. Then check whether a filter or **Colour grading** is on. The Reset button in a card's header sets that card back to default.
+Set **White balance**{{ <button_icon name="thermometer" /> }} on the **Camera** card back to **Auto**. Then check whether a filter or **Colour grading** is on. The Reset button{{ <button_icon name="reset" /> }} in a card's header sets that card back to default.
 
 ## A webcam or capture card shows black {#capture}
 
@@ -39,7 +39,7 @@ Set the camera's HDMI output to a resolution the capture card accepts and pick t
 
 ## The window or effects look wrong on Windows {#graphics}
 
-Open **Video** in Settings, set **Graphics API** to **DirectX 12 first** and restart.
+Open **Video**{{ <button_icon name="video" /> }} in Settings, set **Graphics API** to **DirectX 12 first** and restart.
 
 "No graphics card Telescope can use"
 : Hardware acceleration has nothing to work with. Telescope still decodes Light on the processor.
@@ -48,7 +48,7 @@ Open **Video** in Settings, set **Graphics API** to **DirectX 12 first** and res
 : Telescope closed while it was opening that card last time. It uses another card or the processor for 3 starts or a day, then tries the card again. Updating the graphics driver makes it try sooner.
 
 Telescope uses the other graphics card
-: Pick the right one under **Graphics card** in **Video** settings and restart. **Automatic** follows what Windows has set for Telescope (**Settings**, **System**, **Display**, **Graphics**) and takes the high performance card if there's nothing set.
+: Pick the right one under **Graphics card** in **Video**{{ <button_icon name="video" /> }} settings and restart. **Automatic** follows what Windows has set for Telescope (**Settings**, **System**, **Display**, **Graphics**) and takes the high performance card if there's nothing set.
 
 {% <fold title="Forget the skipped card now"> %}
 Delete `gpu_skipped.json` from Telescope's settings folder (`%APPDATA%\Telescope` on Windows, `~/.config/telescope` on Linux) and start Telescope again. The wait doubles each time the card fails again, up to 48 starts or 16 days.

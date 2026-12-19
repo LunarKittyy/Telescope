@@ -19,12 +19,12 @@ checked = "8ca8eafdf"
 ## Starting and hiding {#system}
 
 Automatic streaming
-: Off by default, under **Streaming** in Settings. It starts when the phone is ready or when an app opens the camera. It stops once no app has used the camera for **Wait before stopping** (15 seconds by default). With the phone's mic on, it only turns the camera off.
+: Off by default, under **Streaming**{{ <button_icon name="bolt" /> }} in Settings. It starts when the phone is ready or when an app opens the camera. It stops once no app has used the camera for **Wait before stopping** (15 seconds by default). With the phone's mic on, it only turns the camera off.
 
-  After you press **Stop** it waits until the phone or app goes away and returns.
+  After you press **Stop**{{ <button_icon name="stop" /> }} it waits until the phone or app goes away and returns.
 
 Open Telescope when I sign in
-: Under **General**. Starts quietly in the tray.
+: Under **General**{{ <button_icon name="sliders" /> }}. Starts quietly in the tray.
 
 Closing the window
 : While streaming, Telescope hides to the tray. In the tray it checks the phone less often to save its battery.
@@ -40,13 +40,13 @@ Preview
 
 ## Resetting {#reset}
 
-Every card has a Reset button in its header, as do the Settings sections. It lights up once something differs from the default. Things you made or paired, like notes and layouts, are left alone.
+Every card has a Reset button{{ <button_icon name="reset" /> }} in its header, as do the Settings sections. It lights up once something differs from the default. Things you made or paired, like notes and layouts, are left alone.
 
-**Reset all settings** under **General** resets everything, the plugin switches too, and restarts Telescope. You don't lose paired phones, presets, notes, saved layouts, files you picked or plugins you installed. A copy of the old settings file is saved next to the new one.
+**Reset all settings** under **General**{{ <button_icon name="sliders" /> }} resets everything, the plugin switches too, and restarts Telescope. You don't lose paired phones, presets, notes, saved layouts, files you picked or plugins you installed. A copy of the old settings file is saved next to the new one.
 
 ## Cards and look {#look}
 
-The **Look** section of **General** has:
+The **Look** section of **General**{{ <button_icon name="sliders" /> }} has:
 
 Look and card colours
 : **Dark**, **Classic**, **OLED** or **Light**. **Monochrome** gives every card the app's purple.
@@ -66,12 +66,12 @@ Tooltips
 {% <fold title="Folding and reordering cards"> %}
 Click a card's title to fold it and again to open it. Section titles inside a card work too. Folds are the same for every phone and shortcuts still work on folded controls. With the keyboard, Tab reaches the titles and Space or Enter folds them.
 
-Right-click a card's header and pick **Reorder cards**, or open **Layout** under **General**. Drag cards up, down or to the other side. On a focused row Alt+Up and Alt+Down move it and Alt+Left and Alt+Right change sides. **Reset order** restores the default. Click **Restart now** to use the new order or **Revert** to drop it.
+Right-click a card's header and pick **Reorder cards**, or open **Layout** under **General**{{ <button_icon name="sliders" /> }}. Drag cards up, down or to the other side. On a focused row Alt+Up and Alt+Down move it and Alt+Left and Alt+Right change sides. **Reset order** restores the default. Click **Restart now** to use the new order or **Revert** to drop it.
 {% </fold> %}
 
 ## Keyboard shortcuts {#keyboard-shortcuts}
 
-The **Keyboard shortcuts** tab in Settings binds a key to almost any control. You can also right-click a control to add one for it.
+The **Keyboard shortcuts**{{ <button_icon name="keyboard" /> }} tab in Settings binds a key to almost any control. You can also right-click a control to add one for it.
 
 Each shortcut has its own settings. One key can raise exposure by 1 while another lowers it by 0.3. A switch can toggle or work only while the key is held, like **Mute** as push to talk.
 

@@ -34,19 +34,19 @@ Quit the call app fully and open it again if it was already open.
 
 - Turn the mic on in the **Microphone** card.
 - Allow the microphone for Telescope on the phone.
-- Switch **Mute** off. It's on the card and in the tray menu.
+- Switch **Mute**{{ <button_icon name="mic" /> }} off. It's on the card and in the tray menu.
 
 ## Too quiet {#quiet}
 
-Raise **Gain**, or turn on **Auto level** to even out quiet and loud speech. **Max gain** under **Audio** in Settings raises the top of the slider.
+Raise **Gain**{{ <button_icon name="volume" /> }}, or turn on **Auto level**{{ <button_icon name="waveform" /> }} to even out quiet and loud speech. **Max gain** under **Audio**{{ <button_icon name="mic" /> }} in Settings raises the top of the slider.
 
 ## The meter turns red {#loud}
 
-The sound is too loud and distorts. Lower **Gain**. Yellow is fine and only means loud moments are being held down.
+The sound is too loud and distorts. Lower **Gain**{{ <button_icon name="volume" /> }}. Yellow is fine and only means loud moments are being held down.
 
 ## Thin, robotic or cutting out {#thin}
 
-Two noise removers are often working on the same sound. Use either **Noise reduction** in Telescope or the noise suppression in your call app and switch the other one off.
+Two noise removers are often working on the same sound. Use either **Noise reduction**{{ <button_icon name="denoise" /> }} in Telescope or the noise suppression in your call app and switch the other one off.
 
 ## Echo {#echo}
 

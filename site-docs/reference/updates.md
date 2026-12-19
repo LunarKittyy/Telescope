@@ -17,7 +17,7 @@ checked = "8ca8eafdf"
 
 ## Stable and nightly {#channels}
 
-Pick **Stable** or **Nightly** under **Updates & About** in Settings. Stable is tested more, nightly gets fixes sooner. The phone app has **Nightly updates** in its settings {{ <phone_icon name="sliders" /> }} at the top right.
+Pick **Stable** or **Nightly** under **Updates & About**{{ <button_icon name="download" /> }} in Settings. Stable is tested more, nightly gets fixes sooner. The phone app has **Nightly updates** in its settings{{ <button_icon name="sliders" app="phone" /> }} at the top right.
 
 ## On the computer {#desktop}
 

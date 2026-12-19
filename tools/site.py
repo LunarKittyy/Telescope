@@ -11,6 +11,7 @@ The first run downloads the Zola version below into site/.zola. docs/development
 import argparse
 import hashlib
 import io
+import json
 import os
 import platform
 import re
@@ -83,9 +84,29 @@ def link(where: Path, to: Path) -> None:
         where.symlink_to(os.path.relpath(to, where.parent))
 
 
+def icons() -> dict:
+    """The icons of both apps as SVG for the button_icon component, from the files the apps are built with."""
+    desktop = {}
+    for f in sorted((ROOT / "rust/crates/ui-kit/ui/icons").glob("*.svg")):
+        svg = f.read_text(encoding="utf-8").strip()
+        # Some cut a gap with a mask, whose id can't be on a page twice. The same shape in the button's colour looks no different
+        if mask := re.search(r'<mask.*?stroke="none"/>(.*?)</mask>', svg):
+            gap = mask[1].replace("#000000", "var(--night-raised)")
+            svg = re.sub(r'(<g) mask="[^"]+"(>.*?</g>)|(<rect[^>]*?) mask="[^"]+"(/>)',
+                         lambda m: "".join(p or "" for p in m.groups()) + gap, svg.replace(mask[0], ""))
+        desktop[f.stem] = svg.replace("#ffffff", "currentColor")
+    phone = {}
+    for f in sorted((ROOT / "android/app/src/main/res/drawable").glob("ic_*.xml")):
+        paths = "".join(f'<path d="{d}"/>' for d in re.findall(r'android:pathData="([^"]+)"', f.read_text(encoding="utf-8")))
+        phone[f.stem.removeprefix("ic_")] = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" '
+                                             f'stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">{paths}</svg>')
+    return {"desktop": desktop, "phone": phone}
+
+
 def run(*args: str) -> int:
     link(SITE / "content", ROOT / "site-docs")
     link(SITE / "static" / "media", SITE / "media")
+    (SITE / "icons.json").write_text(json.dumps(icons(), indent=1), encoding="utf-8")
     return subprocess.run([str(zola()), "--root", str(SITE), *args]).returncode
 
 

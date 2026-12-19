@@ -17,7 +17,7 @@ checked = "cf78e81a2"
 
 ## Preview controls {#preview}
 
-While you stream, Preview shows **EV**, **ISO**, **S** (shutter), **WB** and focus, plus a zoom pill with the lens stops. Without a stream it shows only the cog.
+While you stream, Preview{{ <button_icon name="eye" app="phone" /> }} shows **EV**, **ISO**, **S** (shutter), **WB** and focus, plus a zoom pill with the lens stops. Without a stream it shows only the cog{{ <button_icon name="cog" app="phone" /> }}.
 
 Rulers
 : Tap a control to open its ruler and drag the dial. Tap elsewhere to close it. Shutter runs from slow on the left to fast on the right, and focus from ∞ to **Near**.
@@ -31,7 +31,7 @@ White balance
 Zoom
 : Tap a lens stop, or drag the pill to open an arc marked in millimetres. Let go near a stop and it settles on it. `1x` is the main lens. Zooming past a lens you picked on the computer sets the lens back to **Auto**. Preview also shows any extra crop set on the computer.
 
-Flip camera
+Flip camera{{ <button_icon name="flip_camera" app="phone" /> }}
 : Hold the button beside the zoom pill for a second. **Hold to flip camera** in the cog turns this into one tap.
 
 Tap to focus
@@ -61,19 +61,19 @@ Greyed out
 
 Settings for this phone's Preview. They don't change the stream and are remembered.
 
-Peaking
+Peaking{{ <button_icon name="peaking" app="phone" /> }}
 : Outlines sharp edges in red.
 
-Magnify while focusing
+Magnify while focusing{{ <button_icon name="magnify" app="phone" /> }}
 : Zooms Preview about 5x while your finger is on the focus ruler.
 
-Guides
+Guides{{ <button_icon name="guides" app="phone" /> }}
 : **Thirds**, **Centre cross** and **Safe area**.
 
-Level
+Level{{ <button_icon name="level" app="phone" /> }}
 : A line that follows the horizon and turns green when the phone is level.
 
-Zebras
+Zebras{{ <button_icon name="zebra" app="phone" /> }}
 : Stripes on anything brighter than 95% of white. On some phones they only show with the stream format set to **Heavy**.
 
   {% <upcoming version="5.4.0"> %}

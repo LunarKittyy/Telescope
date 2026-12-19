@@ -18,9 +18,9 @@ checked = "8ca8eafdf"
 
 ## Pairing {#pairing}
 
-On the computer click **Add device**. Then either:
+On the computer click **Add device**{{ <button_icon name="plus" /> }}. Then either:
 
-- **QR code:** tap **Pair a computer** in the phone app and scan it. Telescope listens for this only while the window is open, on port 7479 by default.
+- **QR code:** tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} in the phone app and scan it. Telescope listens for this only while the window is open, on port 7479 by default.
 - **Cable:** plug the phone in and click its **Pair** button. A plugged-in phone isn't paired until you click it.
 
 Several phones or computers
@@ -35,12 +35,12 @@ Removing a phone
 A browser camera or webcam you picked
 : Telescope picks it again at the next start. You see a phone until it turns up. Picking something else cancels that.
 
-The **?** next to **Add device** opens the setup checklist again.
+The question mark button{{ <button_icon name="help" /> }} next to **Add device** opens the setup checklist again.
 
 If you don't see **Add device**:
 
 {% <upcoming version="5.4.0"> %}
-Open **Sources** in Settings, click **Add a source** and pick **Phone with Telescope**. There you can pair by QR code or cable.
+Open **Sources**{{ <button_icon name="devices" /> }} in Settings, click **Add a source**{{ <button_icon name="plus" /> }} and pick **Phone with Telescope**. There you can pair by QR code or cable.
 
 A plugged-in phone pairs without a click while Telescope is open on it. If you remove a phone that's plugged in, it's only added again once you unplug it and plug it back in.
 

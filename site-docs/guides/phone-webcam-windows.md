@@ -75,7 +75,7 @@ Android won't install it
 
 ## Pair the phone with the computer {#pair .step}
 
-On the computer click **Add device**. A second code shows up. Open Telescope on the phone, tap **Pair a computer** and scan it from there. The phone's own camera app can't read this one.
+On the computer click **Add device**{{ <button_icon name="plus" /> }}. A second code shows up. Open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
 
 {{ <shot src="steps/pair.webp" alt="The Add a phone window with the pairing code, next to the phone app with its Pair a computer button" /> }}
 
@@ -84,7 +84,7 @@ Both have to be on the same Wi-Fi. Leave the window on the computer open until t
 If you don't see **Add device**:
 
 {% <upcoming version="5.4.0"> %}
-The button is **Add a source**, then **Phone with Telescope**. A **Firewall** line appears under the code if your computer's firewall is in the way. Click **Allow** there.
+The button is **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**. A **Firewall** line appears under the code if your computer's firewall is in the way. Click **Allow** there.
 {% </upcoming> %}
 
 {% <trouble> %}
@@ -97,7 +97,7 @@ I want to use a cable
 
 ## Start streaming {#start .step}
 
-Click **Start streaming** at the top right. Your phone's picture appears in the middle of the window.
+Click **Start streaming**{{ <button_icon name="play" /> }} at the top right. Your phone's picture appears in the middle of the window.
 
 {% <trouble> %}
 "Can't reach the phone"

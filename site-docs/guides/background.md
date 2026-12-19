@@ -27,12 +27,12 @@ Neither one is a privacy tool. The room can still show for a moment or at the ed
 
 ## Background: switch it on {#background .step}
 
-1. To switch it on, click the settings button next to **Start streaming** and open **Plugins**. Turn on **Background** under **Look**.
+1. To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Background** under **Look**.
 2. Press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
 3. Let it download what it needs, the first time only.
 4. On the Background card pick **Blur** or **Picture**. For a picture, choose a PNG, JPEG, WebP or BMP file.
 
-**Edges** makes the outline around you softer or harder.
+**Edges**{{ <button_icon name="edges" /> }} makes the outline around you softer or harder.
 
 {% <trouble> %}
 My hair or hands get cut off
@@ -45,10 +45,10 @@ It's greyed out or won't download
 ## Or use a green screen {#chroma-key .step}
 
 1. Hang the screen and light it as evenly as you can.
-2. To switch it on, click the settings button next to **Start streaming** and open **Plugins**. Turn on **Chroma key** under **Look** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
+2. To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Chroma key** under **Look** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
 3. Under **Screen** pick **Green** or **Blue**. If your screen is another shade, pick **Picked** and click the screen in the preview.
 4. Choose a **Colour** or a **Picture** to go behind you.
-5. Raise **Tolerance** until the creases disappear. Lower it if bits of you vanish. **Spill** takes the green glow off your skin.
+5. Raise **Tolerance**{{ <button_icon name="sliders" /> }} until the creases disappear. Lower it if bits of you vanish. **Spill**{{ <button_icon name="tint" /> }} takes the green glow off your skin.
 
 {{ <shot src="steps/green-screen.webp" alt="A cat at a desk in front of a green screen, next to the same picture with the screen swapped for a room" /> }}
 

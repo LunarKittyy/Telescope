@@ -24,13 +24,13 @@ Finds you and zooms and pans to follow. It's under **People** and needs the [vis
 
 {{ <shot src="framing-poster.webp" alt="The same scene zoomed in on the cat by Auto framing" /> }}
 
-Framing
+Framing{{ <button_icon name="framing" /> }}
 : How much of you shows, from your head to your full body. Two people are framed together. With nobody there for two seconds it zooms out.
 
-Speed
+Speed{{ <button_icon name="gauge" /> }}
 : From **Sloth** to **Zippy**. **Easy** is the default.
 
-Room to move
+Room to move{{ <button_icon name="room" /> }}
 : How far you can move before it follows, from **Fidget** to **Roam**. **Off** follows every move.
 
 Pick someone
@@ -39,7 +39,7 @@ Pick someone
 Show hands
 : Off by default. Widens the view so your hands are in it too.
 
-Skeleton button
+Skeleton button{{ <button_icon name="skeleton" /> }}
 : Under the preview. Shows what the framing is reacting to, only on your preview.
 
 While it's on, Zoom and Pan are greyed out. Flip and rotation still work.
@@ -55,10 +55,10 @@ Blurs the room behind you or puts a picture there. It's under **Look** and needs
 Blur or Picture
 : **Blur** softens what's behind you, **Picture** puts an image there (PNG, JPEG, WebP or BMP).
 
-Edges
+Edges{{ <button_icon name="edges" /> }}
 : How soft the outline is.
 
-Cut-in
+Cut-in{{ <button_icon name="cut_in" /> }}
 : Pulls the outline in towards you, to trim a rim of room around you.
 
 High quality cutout
@@ -95,16 +95,16 @@ With several cameras it watches the one shown in the window, and blurs the other
 
 Swaps a green or blue screen for a colour or a picture. No download, sharper edges than Background and much less work for the computer. It's under **Look**.
 
-Screen
+Screen{{ <button_icon name="monitor" /> }}
 : **Green**, **Blue** or **Picked**, where you click the screen in the preview.
 
-Tolerance
+Tolerance{{ <button_icon name="sliders" /> }}
 : How many shades of the screen go. Raise it for creases and shadows, lower it if bits of you vanish.
 
 Edges and Spill
 : Soften the outline, and take the green or blue glow off your skin.
 
-Behind you
+Behind you{{ <button_icon name="person" /> }}
 : A **Colour** or a **Picture**, scaled to cover the frame.
 
 If the graphics card fails while it's on, the picture goes dark rather than showing the room. Presets save it.
@@ -113,13 +113,13 @@ If the graphics card fails while it's on, the picture goes dark rather than show
 
 Straightens a sheet you mark with four corners. It's **Desk and document mode** under **Camera**.
 
-Mark the sheet
+Mark the sheet{{ <button_icon name="corners" /> }}
 : Drag the corners onto the sheet's or drag the middle to move all four. Enter or **Done** saves, Esc or **Cancel** undoes. Marking shows you the camera's real picture. Zooming or flipping afterwards keeps the corners on the sheet, moving the phone or paper doesn't.
 
-Writing
+Writing{{ <button_icon name="contrast" /> }}
 : **Contrast** evens out the light for white paper and dark ink. **Black and white** makes pure black ink on white.
 
-Shape
+Shape{{ <button_icon name="corners" /> }}
 : **Auto** works out the real shape from the corners. **A4**, **Letter** and **Square** force one. **Fill** stretches it over the whole frame.
 
 Width and height pad

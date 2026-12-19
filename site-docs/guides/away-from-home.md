@@ -27,12 +27,12 @@ Install Tailscale on the computer and the phone and sign in. Each gets an addres
 
 ## Pair {#pair .step}
 
-Open Telescope on both. On the computer click **Add device**. On the phone tap **Pair a computer** and scan the code.
+Open Telescope on both. On the computer click **Add device**{{ <button_icon name="plus" /> }}. On the phone tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan the code.
 
 If you don't see **Add device**:
 
 {% <upcoming version="5.4.0"> %}
-Click **Add a source**, then **Phone with Telescope**.
+Click **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**.
 {% </upcoming> %}
 
 The code has all your computer's addresses in it, the Tailscale one too. The phone doesn't have to be at home to pair.
@@ -44,7 +44,7 @@ It can't connect
 
 ## Start streaming {#start .step}
 
-Click **Start streaming**. The stream, effects and virtual camera work as at home.
+Click **Start streaming**{{ <button_icon name="play" /> }}. The stream, effects and virtual camera work as at home.
 
 ## Check the path {#path .step}
 

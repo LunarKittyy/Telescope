@@ -118,7 +118,7 @@ Android won't install it
 
 ## Pair the phone with the computer {#pair .step}
 
-On the computer click **Add device**. A second code shows up. Open Telescope on the phone, tap **Pair a computer** and scan it from there. The phone's own camera app can't read this one.
+On the computer click **Add device**{{ <button_icon name="plus" /> }}. A second code shows up. Open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
 
 {{ <shot src="steps/pair.webp" alt="The Add a phone window with the pairing code, next to the phone app with its Pair a computer button" /> }}
 
@@ -134,7 +134,7 @@ I want to use a cable
 
 ## Start streaming {#start .step}
 
-Click **Start streaming** at the top right. The first time it asks for your password to switch the virtual camera on. Leave **Also switch it on at every startup** ticked to only do that once.
+Click **Start streaming**{{ <button_icon name="play" /> }} at the top right. The first time it asks for your password to switch the virtual camera on. Leave **Also switch it on at every startup** ticked to only do that once.
 
 Your phone's picture shows up in the middle of the window.
 

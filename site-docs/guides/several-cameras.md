@@ -27,11 +27,11 @@ checked = "e4e9dc258"
 
 Skip this if you only want each camera to stay separate.
 
-Click the settings button next to **Start streaming** and open **Plugins**. Switch on **Several cameras in one picture** under **Streaming and devices**, then click **Restart now**. The **One picture** card appears after the restart.
+Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Switch on **Several cameras in one picture** under **Streaming and devices**, then click **Restart now**. The **One picture** card appears after the restart.
 
 ## Start your cameras {#cameras .step}
 
-Start the first one as usual. Then click **+** next to **Stop** and pick another phone, browser or webcam. Do that for each camera, up to four.
+Start the first one as usual. Then click the plus button{{ <button_icon name="plus" /> }} next to **Stop** and pick another phone, browser or webcam. Do that for each camera, up to four.
 
 The first time, Telescope adds a virtual camera for each extra one (**Telescope #2** to **#4**) and asks for your password on Linux or for permission on Windows.
 
@@ -46,7 +46,7 @@ The phone won't join
 
 Turn on the switch on the **One picture** card. **Start from** gives you **Side by side**, **Big and small** or a **Grid** of your running cameras. For face and desk, take **Big and small** and put your face in the big one.
 
-Click **Edit picture…** to fine-tune it. Drag a stream to move it and pull its corners or sides to resize it. Scroll over it to zoom in. There's more in [the editor's controls](@/reference/layouts.md#editor).
+Click **Edit picture…**{{ <button_icon name="pencil" /> }} to fine-tune it. Drag a stream to move it and pull its corners or sides to resize it. Scroll over it to zoom in. There's more in [the editor's controls](@/reference/layouts.md#editor).
 
 The combined picture goes out on the **Telescope** camera, the one your apps already use.
 

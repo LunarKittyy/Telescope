@@ -35,6 +35,7 @@ rust/windows/virtualcamera/build/
 # The website: what tools/site.py downloads, links in and builds, and the README's badge files
 site/.zola/
 site/content
+site/icons.json
 site/public/
 site/static/media
 site/static/release.json

@@ -16,18 +16,18 @@ checked = "8ca8eafdf"
 {% <first> %}
 ## A card or setting is gone {#gone}
 
-Its plugin is switched off. Click the settings button next to **Start streaming**, open **Plugins**, switch it on and click **Restart now**. The **Off** filter shows only the ones that are off.
+Its plugin is switched off. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming**, open **Plugins**{{ <button_icon name="plug" /> }}, switch it on and click **Restart now**. The **Off** filter shows only the ones that are off.
 {% </first> %}
 
 ## A shortcut does nothing {#nothing}
 
-Its control is greyed out or hidden right now. That happens without a phone, with a manual slider while Auto is on, or with **Mute** while the mic is off.
+Its control is greyed out or hidden right now. That happens without a phone, with a manual slider while Auto is on, or with **Mute**{{ <button_icon name="mic" /> }} while the mic is off.
 
 To see the exact reason, right-click the shortcut, pick **Copy command line** and run that in a terminal.
 
 ## "Another app already uses this key" (Windows) {#key-taken}
 
-Windows gives the key to the other program, even with Telescope in front. Pick another one under **Keyboard shortcuts** in Settings.
+Windows gives the key to the other program, even with Telescope in front. Pick another one under **Keyboard shortcuts**{{ <button_icon name="keyboard" /> }} in Settings.
 
 ## Shortcuts only work inside Telescope (Linux) {#global}
 
@@ -45,7 +45,7 @@ Other desktops
 
 Plugins that find people, like Background and Auto framing, need a one-time download from GitHub. Click **Download** on the card. A new Telescope can need it again.
 
-If that fails, get the vision pack zip for your system from the [releases page](https://github.com/LunarKittyy/Telescope/releases) and add it with **Install** on the **Plugins** tab.
+If that fails, get the vision pack zip for your system from the [releases page](https://github.com/LunarKittyy/Telescope/releases) and add it with **Install** on the **Plugins**{{ <button_icon name="plug" /> }} tab.
 
 ## "MediaPipe didn't load on this computer." {#mediapipe}
 
@@ -55,7 +55,7 @@ On Linux a graphics library can be missing too. If **Copy diagnostics** shows `l
 
 ## A plugin you added won't switch on {#added}
 
-Its tile on the **Plugins** tab shows the reason. [Plugins](@/reference/plugins.md#when-an-added-plugin-wont-switch-on) explains each one.
+Its tile on the **Plugins**{{ <button_icon name="plug" /> }} tab shows the reason. [Plugins](@/reference/plugins.md#when-an-added-plugin-wont-switch-on) explains each one.
 
 ## None of this helped {#ask}
 

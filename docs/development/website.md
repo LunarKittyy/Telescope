@@ -116,11 +116,14 @@ Something that isn't in a stable release yet.
 
 {{ <shot src="steps/pair.webp" alt="What the picture shows" /> }}
 
+Click **Add a source**{{ <button_icon name="plus" /> }} or tap the moon button{{ <button_icon name="moon" app="phone" /> }}.
+
 {{ <download os="linux" /> }}
 ```
 
 - `upcoming` shows up folded as "New in the next version". Once that version is released it turns into normal text
 - `shot` takes a file from `site/media`
+- `button_icon` draws a button's icon after its name, without a space between them. `name` is a file from `rust/crates/ui-kit/ui/icons`, or with `app="phone"` one from `android/app/src/main/res/drawable` without its `ic_`. Look up which icon the button has in the running app. Use it for the first mention in a step, at most two in a sentence and never in a heading. A button without a label is named in words, like "the moon button"
 - `download` takes `linux`, `windows` or `android`
 - Tabs with the same `group` switch together and the site remembers the choice. Use `os` for Linux and Windows and `distro` for distros
 - A fold inside a definition list has to be indented by two spaces, like the rest of the text there

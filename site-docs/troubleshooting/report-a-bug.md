@@ -15,11 +15,11 @@ checked = "8ca8eafdf"
 
 ## Copy the diagnostics {#copy .step}
 
-Open Settings on the computer, go to **Updates & About** and click **Report a bug**. It copies the diagnostics and opens the bug form on GitHub.
+Open Settings{{ <button_icon name="sliders" /> }} on the computer, go to **Updates & About**{{ <button_icon name="download" /> }} and click **Report a bug**. It copies the diagnostics and opens the bug form on GitHub.
 
 Do it **while the problem is happening** if it's about the stream.
 
-For a problem on the phone, copy the diagnostics there too. They're in the settings {{ <phone_icon name="sliders" /> }} at the top right of the phone app.
+For a problem on the phone, copy the diagnostics there too. They're in the settings{{ <button_icon name="sliders" app="phone" /> }} at the top right of the phone app.
 
 Addresses, pairing tokens and your home folder are left out. Read it through before you post it anyway.
 

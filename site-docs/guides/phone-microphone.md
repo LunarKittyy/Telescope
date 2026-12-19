@@ -57,11 +57,11 @@ Pick **CABLE Output**.
 
 ## Get the sound right {#sound .step}
 
-Speak and watch the meter on the card. Move **Gain** until it moves well without turning red. **Auto level** evens out quiet and loud speech. **Noise reduction** takes out typing, fan noise and hiss. If you switch it on, turn off the noise suppression in your call app, since both at once can make voices thin.
+Speak and watch the meter on the card. Move **Gain**{{ <button_icon name="volume" /> }} until it moves well without turning red. **Auto level**{{ <button_icon name="waveform" /> }} evens out quiet and loud speech. **Noise reduction**{{ <button_icon name="denoise" /> }} takes out typing, fan noise and hiss. If you switch it on, turn off the noise suppression in your call app, since both at once can make voices thin.
 
 {% <trouble> %}
 Nothing moves on the meter
-: Check the card for a warning and make sure **Mute** is off. [Sound problems](@/troubleshooting/sound.md) has more.
+: Check the card for a warning and make sure **Mute**{{ <button_icon name="mic" /> }} is off. [Sound problems](@/troubleshooting/sound.md) has more.
 
 The app doesn't list the microphone
 : Quit it fully (from the tray too) then open it again.
@@ -69,4 +69,4 @@ The app doesn't list the microphone
 
 ## Want only the mic? {#mic-only .step}
 
-Click the camera button under the preview to turn the phone's camera off. The sound carries on and apps see a waiting screen. If you press it before starting, the big button reads **Start mic only**.
+Click the camera button{{ <button_icon name="camera" /> }} under the preview to turn the phone's camera off. The sound carries on and apps see a waiting screen. If you press it before starting, the big button reads **Start mic only**.

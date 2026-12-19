@@ -63,7 +63,7 @@ The update turned your unzipped copy into an installed one. Windows treats that 
 
 ## "Virtual camera error" (Windows) {#driver-open}
 
-Open Settings, go to **Virtual camera & phone** and click **Reinstall** or **Install driver** next to **Driver**.
+Open Settings{{ <button_icon name="sliders" /> }}, go to **Virtual camera & phone**{{ <button_icon name="phone" /> }} and click **Reinstall** or **Install driver** next to **Driver**.
 
 ## A Windows driver install fails {#driver}
 

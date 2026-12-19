@@ -30,23 +30,23 @@ ISO and shutter
   **Hold** freezes the automatic exposure where the lens can lock it. Telescope also falls back to Hold if the camera can't settle.
   {% </fold> %}
 
-Brightness
+Brightness{{ <button_icon name="sun" /> }}
 : Makes the automatic exposure brighter or darker, usually up to 8 EV either way. Only on while Exposure is on **Auto**.
 
-White balance
+White balance{{ <button_icon name="thermometer" /> }}
 : 2000 to 10000 K, with a green to magenta tint. **Manual** starts from the current white balance.
 
-Focus
+Focus{{ <button_icon name="focus" /> }}
 : **Auto**, **Tap a point** (click the picture to focus and measure the light there) or **Manual**.
 
   {% <fold title="What the focus numbers mean"> %}
   They're the phone's own focus numbers rather than metres, since few phones report real distances. ∞ is far away and bigger numbers are nearer. The same number means the same focus everywhere in the app.
   {% </fold> %}
 
-Low light
+Low light{{ <button_icon name="moon" /> }}
 : Lets the automatic exposure slow the camera down, usually to 10 fps at the lowest, to catch more light in each frame.
 
-Torch
+Torch{{ <button_icon name="torch" /> }}
 : Turns on the flash as a light, on lenses that have one.
 
   {% <upcoming version="5.4.0"> %}
@@ -75,12 +75,12 @@ Zoom and pan
 Width and height
 : Stretch or squash the picture from 50% to 200%.
 
-Lens correction
+Lens correction{{ <button_icon name="distortion" /> }}
 : Straightens the curved lines of a wide lens and stops faces near the edge from looking stretched. 0% leaves the picture as it is.
 
 ## Presets {#presets}
 
-The **Presets** button saves your camera, output and transform settings under a name, along with the picture effects that are on. A webcam's size, frame rate and picture settings, the microphone's gain, **Auto level** and noise reduction (not whether it's on) and a Spout sender's frame rate are saved too. Each phone has its own presets and each preset can have a [keyboard shortcut](@/reference/desktop-app.md#keyboard-shortcuts).
+The **Presets**{{ <button_icon name="bookmark" /> }} button saves your camera, output and transform settings under a name, along with the picture effects that are on. A webcam's size, frame rate and picture settings, the microphone's gain, **Auto level** and noise reduction (not whether it's on) and a Spout sender's frame rate are saved too. Each phone has its own presets and each preset can have a [keyboard shortcut](@/reference/desktop-app.md#keyboard-shortcuts).
 
 {% <fold title="What a preset leaves out"> %}
 Layouts you saved for several cameras in one picture aren't part of it. When the Save box asks, pick **Bring this layout** to have the preset restore the current layout, or **Leave the layout** to not touch it.
@@ -90,10 +90,10 @@ A preset only changes the source it was saved for. For a webcam it has the size,
 
 ## Resolution and frame rate {#resolution-and-fps}
 
-Resolution
+Resolution{{ <button_icon name="grid" /> }}
 : The list shows what the current lens supports. On **Light** it only has sizes the phone's encoder can take.
 
-FPS
+FPS{{ <button_icon name="film" /> }}
 : 15 to 60, for the phone and the virtual camera together. Some phones offer 60 and still give other apps 30.
 
 Canvas size
@@ -114,10 +114,10 @@ Leave this on **Light** unless you have a reason to change it.
 
 A phone that can't do Light switches to Heavy.
 
-Bitrate
+Bitrate{{ <button_icon name="gauge" /> }}
 : For Light. **Auto**, a fixed 1 to 100 Mbps, or **Dynamic**, which sends as much as the connection can carry and backs off before the video starts to lag. If that isn't enough it lowers the frame rate too, down to 15.
 
-JPEG quality
+JPEG quality{{ <button_icon name="gem" /> }}
 : For Heavy. Lower it if the picture lags.
 
 Hardware acceleration
