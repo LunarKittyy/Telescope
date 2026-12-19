@@ -327,7 +327,7 @@ export component StereoCard inherits Card {
                 hue: root.hue;
                 HorizontalLayout {
                     alignment: end;
-                    QrCode { cells: held-cells; size: held-size; cell: Theme.unit * 2; label: headset-qr-label; }
+                    QrCode { cells: held-cells; size: held-size; cell: Theme.unit * 2; label: headset-qr-label; flush: true; gap: Theme.gap; }
                 }
             }
         }

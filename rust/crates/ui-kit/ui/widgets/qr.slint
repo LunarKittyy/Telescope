@@ -13,15 +13,18 @@ export component QrCode inherits Rectangle {
     // Lines the squares up with what is around them where the card is as white as the code (Light), since the quiet zone can't be seen there. Whoever
     // sets it keeps four modules clear around the code
     in property <bool> flush;
+    // How much of that the layout leaves above and below a flush code: the code brings what is missing
+    in property <length> gap: 4 * cell;
     property <length> quiet: flush && Theme.card == #ffffff ? 0px : 4 * cell;
     width: size * cell + 2 * quiet;
-    height: self.width;
+    property <length> above: max(quiet, 4 * cell - gap);
+    height: size * cell + 2 * above;
     background: white;
     accessible-role: image;
     accessible-label: label;
     for i in cells: Rectangle {
         x: mod(i, size) * cell + quiet;
-        y: floor(i / size) * cell + quiet;
+        y: floor(i / size) * cell + above;
         width: cell;
         height: cell;
         background: black;
