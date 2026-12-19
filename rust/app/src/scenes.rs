@@ -1311,12 +1311,15 @@ fn card_props(w: &std::rc::Rc<telescope_shell::window::Window>, plugin: &str, pr
     }
 }
 
-/// `scenes OUT --setup-clip [--scale S]`: the Get set up stages and the Add phone dialog as the site's setup clip shows them, in a 1300 x 760 window.
-fn setup_clip_scenes() -> Vec<Scene> {
+/// `scenes OUT --setup-clip LINES [--scale S]`: the Get set up stages and the Add phone dialog as the site's setup clip shows them, in a 1300 x 760 window. The file's one line is the streaming phone's state.
+fn setup_clip_scenes(line: &str) -> Result<Vec<Scene>, String> {
+    let mut state: Value = serde_json::from_str(line).map_err(|e| format!("the phone's state isn't JSON: {e}"))?;
+    state["name"] = json!("Pixel 9 Pro");
     SITE_PHONE.store(true, std::sync::atomic::Ordering::Relaxed);
-    let window = |id: &'static str, phone: bool, vcam: bool, stream: bool| {
+    let window = move |id: &'static str, phone: bool, vcam: bool, stream: bool| {
+        let state = state.clone();
         Scene::new(id, move || {
-            let mut config = main_window_config(phone);
+            let (mut config, state) = (main_window_config(phone), state.clone());
             if phone {
                 config["plugin_configs"]["connection"]["phones"][0]["name"] = json!("Pixel 9 Pro");
             }
@@ -1327,11 +1330,12 @@ fn setup_clip_scenes() -> Vec<Scene> {
             }
             let link = if phone { SceneLink { answer: Some(res(PhoneStatus::Ready, Some("wifi"), None)), adb: true, network: true, pairs: false, stills: false } } else { quiet() };
             Setup { page: Page::WindowTop, then: Some(Box::new(move |w| {
+                telescope_shell::scenes::hold_still(w);
                 if phone {
                     w.emit(telescope_core::event::Event::PhonesChanged { count: 1 });
                 }
                 if stream {
-                    streaming_phone(w, &json!({"name": "Pixel 9 Pro"}));
+                    streaming_phone(w, &state);
                     w.emit(telescope_core::event::Event::StreamConnected { source_id: "phone:a".into() });
                     w.process();
                     telescope_shell::scenes::show_live(w, "30", "7.8 Mbps");
@@ -1339,14 +1343,14 @@ fn setup_clip_scenes() -> Vec<Scene> {
             })), ..Setup::window(Some(services_with(link, Changes { vcam_ready: vcam, ..Changes::default() })), config, 1300.0, 760.0) }
         })
     };
-    vec![
+    Ok(vec![
         window("s1-checking", false, false, false),
         window("s2-vcam", false, true, false),
         window("s3-paired", true, true, false),
         window("s4-live", true, true, true),
         Scene::new("d-add", || add_phone(true, true)),
         Scene::new("d-paired", || add_phone_pairing(true, true, true)),
-    ]
+    ])
 }
 
 /// `scenes OUT --site-window LINES [--scale S]`: the wide streaming window of the site's first screen, once per line of phone state.
@@ -1383,12 +1387,11 @@ pub fn run(words: &[String]) -> Result<(), String> {
     if words.iter().any(|w| w == "--card") {
         return run_card(out, &words[1..]);
     }
-    let site_window = words.iter().position(|w| w == "--site-window").map(|i| words.get(i + 1).ok_or("--site-window needs a file")).transpose()?;
-    if site_window.is_some() || words.iter().any(|w| w == "--setup-clip") {
-        let scenes = match site_window {
-            Some(file) => site_window_scenes(&std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?)?,
-            None => setup_clip_scenes(),
-        };
+    let file_after = |flag: &str| words.iter().position(|w| w == flag).map(|i| words.get(i + 1).ok_or(format!("{flag} needs a file"))).transpose();
+    let (site_window, setup_clip) = (file_after("--site-window")?, file_after("--setup-clip")?);
+    if let Some(file) = site_window.or(setup_clip) {
+        let lines = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+        let scenes = if site_window.is_some() { site_window_scenes(&lines)? } else { setup_clip_scenes(&lines)? };
         let scale = words.iter().position(|w| w == "--scale").and_then(|i| words.get(i + 1)).and_then(|s| s.parse::<f32>().ok()).unwrap_or(2.0);
         let (n, failed) = telescope_shell::scenes::render(&scenes, &[scale], std::path::Path::new(out))?;
         for line in &failed {
