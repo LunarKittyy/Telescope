@@ -24,6 +24,9 @@
   const fold = () => $$(".side > details, .toc > details").forEach(d => d.open = wide.matches);
   wide.addEventListener("change", fold);
   fold();
+  // The list can be longer than the screen: bring the page you're on into view
+  const current = $(".side a[aria-current]"), list = current?.closest("details");
+  if (wide.matches && list && current.offsetTop + current.offsetHeight > list.clientHeight) list.scrollTop = current.offsetTop - list.clientHeight / 2;
 
   // Code blocks get a copy button. Lines break between the words of a command or after the slashes of a long address
   $$(".body pre > code").forEach(code => {
