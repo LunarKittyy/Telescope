@@ -69,7 +69,7 @@ Many mirrorless cameras and some DSLRs have a USB webcam mode. If yours does, sw
 
 Older DSLRs can still stream their live view over USB, with a small picture (about 640 pixels wide) at around 30 fps.
 
-On Linux there's nothing to install. On Windows this works with Nikon and Canon cameras in PTP mode, and hasn't been tried on real cameras yet.
+On Linux there's nothing to install. On Windows this works with Nikon and Canon cameras in PTP mode. It's been tried with a real Nikon. Canon hasn't been tried yet.
 
 1. Plug the camera in with a USB cable and switch live view on. On a Nikon, set the dial to **M**, or you can't change settings from the computer.
 2. It shows up in the device list next to the webcams. Pick it.
