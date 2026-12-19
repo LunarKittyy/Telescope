@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+# Tries the zipped Telescope.app on a CI Mac the way someone without developer tools would get it. Homebrew is hidden and there is no
+# source tree. The app is unzipped into Downloads and opened with `open`, then quit, a few times over. The script fetches the Browser
+# camera page and streams from LensLink's test phone (announced over Bonjour). It moves /opt/homebrew away and refuses to run outside CI.
+# Usage: test_macos_app.sh ZIP LENSLINK_DIR OUT
+# LENSLINK_DIR comes from crates/streams/tests/lenslink/fetch.py. Screenshots and logs go into OUT.
+set -uo pipefail
+
+[ "${CI:-}" = true ] || { echo "Only for a CI machine: it hides Homebrew and replaces Telescope's settings" >&2; exit 2; }
+zip=${1:?the zip}
+lenslink=${2:?LensLink's folder}
+out=${3:?the output folder}
+mkdir -p "$out"
+downloads=${HOME:?}/Downloads
+app=$downloads/Telescope.app
+config=$HOME/.config/telescope
+failures=0
+background=()
+
+say() { echo; echo "=== $*"; }
+pass() { echo "PASS: $*" | tee -a "$out/results.txt"; }
+fail() { echo "FAIL: $*" | tee -a "$out/results.txt"; failures=$((failures + 1)); }
+info() { echo "INFO: $*" | tee -a "$out/results.txt"; }
+
+hidden=()
+hide() {
+    if [ -e "$1" ]; then
+        sudo mv "$1" "$1.hidden" && hidden+=("$1")
+    fi
+}
+restore() {
+    for folder in ${hidden[@]+"${hidden[@]}"}; do sudo mv "$folder.hidden" "$folder"; done
+    for process in ${background[@]+"${background[@]}"}; do kill "$process" 2>/dev/null; done
+    pkill -x telescope-rs 2>/dev/null
+}
+trap restore EXIT
+
+cat > "$out/windows.swift" <<'EOF'
+import CoreGraphics
+let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+for window in windows {
+    let bounds = window["kCGWindowBounds"] as? [String: Any] ?? [:]
+    print("\(window["kCGWindowOwnerName"] ?? "?") layer=\(window["kCGWindowLayer"] ?? "?") size=\(bounds["Width"] ?? 0)x\(bounds["Height"] ?? 0)")
+}
+EOF
+# Compiled up front: a slow first compile mustn't eat into the waits
+swiftc -o "$out/windows" "$out/windows.swift"
+
+say "This Mac"
+sw_vers | tee "$out/system.txt"
+uname -m | tee -a "$out/system.txt"
+
+say "Hide Homebrew"
+hide /opt/homebrew
+hide /usr/local/opt
+hide /usr/local/Cellar
+hide /usr/local/lib
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+command -v brew && fail "brew is still on the path"
+
+say "Unzip into Downloads"
+rm -rf "${app:?}"
+ditto -x -k "$zip" "$downloads"
+if codesign --verify --deep --strict "$app"; then pass "the signature is intact after unzipping"; else fail "the signature is broken after unzipping"; fi
+codesign -dv "$app" 2>&1 | grep -e Identifier -e Signature
+info "Gatekeeper on this runner: $(spctl --status 2>&1)"
+info "Gatekeeper's own verdict: $(spctl --assess --type execute -v "$app" 2>&1 | tr '\n' ' ')"
+
+running() { pgrep -x telescope-rs >/dev/null; }
+telescope_window() { "$out/windows" | grep -E '^Telescope layer=0 size=[0-9]{3,}' ; }
+shot() { screencapture -x "$out/$1.png" || echo "no screenshot"; }
+log_file=${TMPDIR:-/tmp}/telescope-$(id -un)/telescope.log
+start() {
+    open --stdout "$out/$1.stdout.txt" --stderr "$out/$1.stderr.txt" "$app" ${2:+--args $2}
+}
+quit() {
+    osascript -e 'tell application "Telescope" to quit' || echo "the quit request failed"
+    for _ in $(seq 20); do
+        running || { pass "$1: quit when asked"; return; }
+        sleep 1
+    done
+    fail "$1: still running 20 s after being asked to quit"
+    pkill -x telescope-rs
+    sleep 3
+    pkill -9 -x telescope-rs
+}
+stays() {
+    for _ in $(seq 30); do
+        telescope_window >/dev/null && break
+        sleep 1
+    done
+    sleep "$2"
+    "$out/windows" | tee "$out/$1.windows.txt"
+    if telescope_window >/dev/null && running; then pass "$1: the window is up after $2 s: $(telescope_window | head -1)"; else fail "$1: no window after $2 s"; fi
+    shot "$1"
+}
+loaded_libraries() {
+    # Every library mapped into the process that isn't macOS's own has to come out of the bundle
+    local outside
+    vmmap "$(pgrep -x telescope-rs)" 2>/dev/null | grep -o '/[^ ].*\.dylib' | sort -u > "$out/libraries.txt"
+    outside=$(grep -v -e '^/usr/lib/' -e '^/System/' -e '^/Library/Apple/' -e '/Telescope\.app/Contents/' "$out/libraries.txt")
+    grep '/Telescope\.app/' "$out/libraries.txt"
+    if ! grep -q '/Telescope\.app/Contents/Frameworks/libavcodec' "$out/libraries.txt"; then
+        fail "FFmpeg wasn't loaded from the bundle"
+    elif [ -n "$outside" ]; then
+        fail "libraries from outside the bundle: $outside"
+    else
+        pass "FFmpeg is loaded from inside the bundle and nothing comes from outside macOS"
+    fi
+}
+
+say "First open, with the quarantine mark a download gets"
+# Safari's mark on a file the person hasn't approved
+xattr -r -w com.apple.quarantine "0083;$(printf '%x' "$(date +%s)");Safari;$(uuidgen)" "$app"
+sudo spctl --global-enable 2>/dev/null || sudo spctl --master-enable 2>/dev/null
+info "Gatekeeper after switching it on: $(spctl --status 2>&1)"
+open "$app" 2>&1 | tee "$out/gatekeeper.open.txt"
+sleep 12
+shot gatekeeper
+if running; then
+    info "macOS ran the unapproved download without asking (this runner does not enforce Gatekeeper)"
+    quit gatekeeper
+else
+    info "macOS blocked the unapproved download, as expected (see gatekeeper.png)"
+fi
+# Closes the warning, if there is one
+pkill -x CoreServicesUIAgent 2>/dev/null
+# What Open Anyway leaves behind: the same mark with the approved bit set
+xattr -r -w com.apple.quarantine "01c3;$(printf '%x' "$(date +%s)");Safari;$(uuidgen)" "$app"
+sleep 3
+
+say "Open as a new user"
+rm -rf "${config:?}"
+start first
+sleep 3
+if ! running; then
+    info "still blocked with the approved mark, removing it"
+    xattr -dr com.apple.quarantine "$app"
+    start first
+fi
+stays first 25
+if running; then
+    ps -o comm= -p "$(pgrep -x telescope-rs)" | tee "$out/path.txt"
+    info "running from $(cat "$out/path.txt")"
+    loaded_libraries
+    quit first
+fi
+xattr -dr com.apple.quarantine "$app" 2>/dev/null
+if codesign --verify --deep --strict "$app"; then pass "nothing was written into the bundle"; else fail "running it changed the bundle"; fi
+
+say "Browser camera"
+mkdir -p "$config"
+echo '{"version": 3, "selected_device": "browser", "plugin_configs": {}, "devices": {}}' > "$config/telescope_config.json"
+start browser
+stays browser 20
+address=$(ipconfig getifaddr en0 || ipconfig getifaddr en1)
+for host in 127.0.0.1 "$address"; do
+    code=$(curl -sk -m 20 -o "$out/page-$host.html" -w '%{http_code}' "https://$host:7481/")
+    if [ "$code" = 200 ] && grep -qi '<html' "$out/page-$host.html"; then
+        pass "the Browser camera page answers over HTTPS on $host:7481"
+    else
+        fail "https://$host:7481/ gave $code"
+    fi
+done
+echo | openssl s_client -connect 127.0.0.1:7481 2>/dev/null | openssl x509 -noout -subject -enddate -ext subjectAltName
+quit browser
+
+say "LensLink: a test phone announced over Bonjour"
+/usr/bin/python3 -u "$lenslink/fake-phone.py" --bind 0.0.0.0 --port 9979 > "$out/fake-phone.txt" 2>&1 &
+background+=($!)
+dns-sd -R "Fake iPhone" _lenslink._tcp local 9979 > "$out/dns-sd.txt" 2>&1 &
+background+=($!)
+# Nothing answers at the saved address. Only the announcement can lead the app to the phone
+cat > "$config/telescope_config.json" <<'EOF'
+{"version": 3, "selected_device": "lenslink:test", "devices": {},
+ "plugin_configs": {"lenslink": {"phones": [
+   {"id": "lenslink:test", "name": "Fake iPhone", "numbered": false, "address": "192.0.2.1", "announced": "Fake iPhone"}]}}}
+EOF
+start lenslink --autostart
+stays lenslink 30
+cat "$out/fake-phone.txt"
+if lsof -nP -iTCP:9979 -sTCP:ESTABLISHED | grep -q '^telescope'; then
+    pass "found the phone through Bonjour and holds a connection to it (check lenslink.png for the picture)"
+    lsof -nP -iTCP:9979 -sTCP:ESTABLISHED | grep '^telescope' | tee "$out/connection.txt"
+else
+    fail "no connection to the test phone"
+fi
+quit lenslink
+
+say "Logs"
+cp "$log_file" "$out/telescope.log" && cat "$out/telescope.log"
+cat "$out"/*.stderr.txt
+crashes=$(find "$HOME/Library/Logs/DiagnosticReports" -name 'telescope*' 2>/dev/null)
+if [ -n "$crashes" ]; then
+    fail "crash reports: $crashes"
+    cp $crashes "$out/"
+else
+    pass "no crash reports"
+fi
+rm -f "${out:?}/windows" "${out:?}/windows.swift"
+
+say "Results on $(sw_vers -productVersion)"
+cat "$out/results.txt"
+[ "$failures" -eq 0 ]
