@@ -21,37 +21,68 @@ fn caps(lens: Option<f64>, crop_max: f64, tags: bool) -> Value {
     json!({"cameras": [cam]})
 }
 
+fn cell(x: i64, y: i64) -> f64 {
+    ((x.wrapping_mul(7_919) ^ y.wrapping_mul(104_729)).wrapping_mul(2_654_435_761) >> 13 & 255) as f64
+}
+
+/// What a column of pixels fixes: where it is in the scene, its place between two texture cells, and its parts of the head.
+struct Column {
+    cell: i64,
+    fx: f64,
+    head: f64,
+    wave: f64,
+}
+
 /// What the phone sends for a share: that part of a scene with `amp` levels of texture, tagged with the share by a phone that does.
 fn from_phone(share: &PhoneZoom, amp: f64, k: usize, tags: bool) -> Frame {
-    let cell = |x: i64, y: i64| ((x.wrapping_mul(7_919) ^ y.wrapping_mul(104_729)).wrapping_mul(2_654_435_761) >> 13 & 255) as f64;
-    let scene = |u: f64, v: f64| {
-        let (x, y) = (u * 32.0, v * 18.0);
-        let (x0, y0) = (x.floor(), y.floor());
-        let (fx, fy) = (x - x0, y - y0);
-        let (x0, y0) = (x0 as i64, y0 as i64);
-        let top = cell(x0, y0) * (1.0 - fx) + cell(x0 + 1, y0) * fx;
-        let bottom = cell(x0, y0 + 1) * (1.0 - fx) + cell(x0 + 1, y0 + 1) * fx;
-        128.0 + (top * (1.0 - fy) + bottom * fy - 128.0) * amp
-    };
     let (zoom, px, py) = phone_window(Some(share));
     let ((x0, w), (y0, h)) = (window(zoom, px), window(zoom, py));
     let (fw, fh) = (320u32, 180u32);
     // A head that sways about, and the sensor's noise
     let t = k as f64 / FPS;
     let head = (0.5 + 0.08 * (t * 1.3).sin(), 0.42 + 0.03 * (t * 0.9).sin());
-    let data = (0..fw * fh).flat_map(|i| {
-        let (u, v) = ((i % fw) as f64 / fw as f64, (i / fw) as f64 / fh as f64);
-        let (x, y) = (x0 + u * w, y0 + v * h);
-        let mut g = scene(x, y);
-        let d = ((x - head.0).powi(2) + ((y - head.1) * 1.4).powi(2)).sqrt();
-        if d < 0.12 {
-            g = 70.0 + 40.0 * amp.min(1.0) * ((x * 90.0).sin() * (y * 70.0).cos());
-        }
-        let noise = ((i as u64 ^ (k as u64).wrapping_mul(0x9E37_79B9)).wrapping_mul(2_654_435_761) >> 11 & 7) as f64 - 3.5;
-        let g = (g + noise * NOISE.with(|n| n.get())).clamp(0.0, 255.0) as u8;
-        [g, g, g, 255]
+    let level = NOISE.with(|n| n.get());
+    // Columns and rows are worked out once each, not per pixel: this is unoptimised code run for every pixel of every frame
+    let columns: Vec<Column> = (0..fw).map(|i| {
+        let x = x0 + i as f64 / fw as f64 * w;
+        let across = x * 32.0;
+        let left = across.floor();
+        Column { cell: left as i64, fx: across - left, head: (x - head.0).powi(2), wave: (x * 90.0).sin() }
     }).collect();
-    let mut frame = Frame::new(fw, fh, PixelFormat::Rgba, data);
+    let mut pixels: Vec<[u8; 4]> = Vec::with_capacity((fw * fh) as usize);
+    // The texture at each column along the cell rows above and below, kept while pixel rows stay between the same two
+    let (mut above, mut texture) = (i64::MIN, Vec::new());
+    for j in 0..fh {
+        let y = y0 + j as f64 / fh as f64 * h;
+        let down = y * 18.0;
+        let top_row = down.floor();
+        let fy = down - top_row;
+        if above != top_row as i64 {
+            above = top_row as i64;
+            texture = columns.iter().map(|c| {
+                let top = cell(c.cell, above) * (1.0 - c.fx) + cell(c.cell + 1, above) * c.fx;
+                let bottom = cell(c.cell, above + 1) * (1.0 - c.fx) + cell(c.cell + 1, above + 1) * c.fx;
+                (top, bottom)
+            }).collect();
+        }
+        let (head_y, wave_y) = (((y - head.1) * 1.4).powi(2), (y * 70.0).cos());
+        let mut i = 0;
+        while i < fw {
+            let (column, (top, bottom)) = (&columns[i as usize], texture[i as usize]);
+            let mut g = 128.0 + (top * (1.0 - fy) + bottom * fy - 128.0) * amp;
+            if (column.head + head_y).sqrt() < 0.12 {
+                g = 70.0 + 40.0 * amp.min(1.0) * (column.wave * wave_y);
+            }
+            if level != 0.0 {
+                let noise = (((j * fw + i) as u64 ^ (k as u64).wrapping_mul(0x9E37_79B9)).wrapping_mul(2_654_435_761) >> 11 & 7) as f64 - 3.5;
+                g += noise * level;
+            }
+            let g = g.clamp(0.0, 255.0) as u8;
+            pixels.push([g, g, g, 255]);
+            i += 1;
+        }
+    }
+    let mut frame = Frame::new(fw, fh, PixelFormat::Rgba, pixels.into_flattened());
     let every = MISSING.with(|m| m.get());
     let lost = every > 0 && k.is_multiple_of(every);
     frame.phone_share = (tags && !lost).then_some(*share);
