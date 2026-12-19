@@ -6,33 +6,17 @@ import org.junit.jupiter.api.Test
 // The desktop writes no look until one is picked and reads a missing or unknown one as Dark; the phone follows that rule
 class LookTest {
     @Test
-    fun `no saved look is the default Dark`() {
-        assertEquals(Look.DARK, Look.of(null))
-        assertEquals(Look.DARK, Look.DEFAULT)
+    fun `saved looks round-trip and missing or unknown values default to Dark`() {
+        assertEquals(Look.DARK, Look.of(null), "null defaults to Dark")
+        assertEquals(Look.DARK, Look.DEFAULT, "default is Dark")
+        assertEquals(Look.DARK, Look.of("blue"), "unknown defaults to Dark")
+        Look.entries.forEach { assertEquals(it, Look.of(it.key), "round-trip ${it.key}") }
     }
 
     @Test
-    fun `an unknown saved look falls back to Dark`() {
-        assertEquals(Look.DARK, Look.of("blue"))
-    }
-
-    @Test
-    fun `a saved look comes back as it was picked`() {
-        Look.entries.forEach { assertEquals(it, Look.of(it.key)) }
-    }
-
-    @Test
-    fun `a stream on its own notification leaves the waiting one to refresh too`() {
-        assertEquals(true, Look.waitingNotificationNeedsRefresh(streaming = true, streamCovered = false))
-    }
-
-    @Test
-    fun `a stream under waiting refreshes the one shared notification`() {
-        assertEquals(false, Look.waitingNotificationNeedsRefresh(streaming = true, streamCovered = true))
-    }
-
-    @Test
-    fun `waiting alone refreshes its notification`() {
-        assertEquals(true, Look.waitingNotificationNeedsRefresh(streaming = false, streamCovered = false))
+    fun `waitingNotificationNeedsRefresh refreshes unless covered by a shared stream notification`() {
+        assertEquals(true, Look.waitingNotificationNeedsRefresh(streaming = true, streamCovered = false), "separate stream notification")
+        assertEquals(false, Look.waitingNotificationNeedsRefresh(streaming = true, streamCovered = true), "shared notification")
+        assertEquals(true, Look.waitingNotificationNeedsRefresh(streaming = false, streamCovered = false), "waiting alone")
     }
 }

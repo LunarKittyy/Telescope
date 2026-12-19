@@ -111,40 +111,30 @@ fn cutout_stream(v: &Vision) -> Arc<StreamVision> {
 }
 
 #[test]
-fn a_service_without_a_cutout_says_it_is_missing_and_gives_no_mask() {
+fn missing_cutout_stays_missing_until_downloaded() {
     let r = ready();
-    assert_eq!(r.v.cutout_state(), MISSING);
+    assert_eq!(r.v.cutout_state(), MISSING, "no cutout configured");
     assert!(ask(&r.v, 1).is_none());
-    // the normal model neither knows nor cares
-    assert_eq!(r.v.state(), READY);
+    assert_eq!(r.v.state(), READY, "normal model unaffected");
     r.v.load_cutout();
     r.v.cutout_downloaded();
-}
 
-#[test]
-fn at_the_lightest_effort_level_the_cutout_rests_and_comes_back_after() {
-    let r = rig_taking(Duration::ZERO);
-    let v = &r.normal.v;
-    first_mask(v);
-    let runs = || r.counts.runs.load(Ordering::SeqCst);
-    v.inner.effort.set_floor(MOST);
-    // a run the polling asks left queued may still land, so count from when the thread has been quiet a moment
-    let mut before = runs();
-    loop {
-        std::thread::sleep(Duration::from_millis(60));
-        if runs() == before {
-            break;
-        }
-        before = runs();
-    }
-    for seq in 100..110 {
-        assert!(ask(v, seq).is_none(), "the normal mask stands in");
-        cutout_stream(v).mask.lock().unwrap().at -= CUTOUT_STILL_EVERY_S + 0.02;
-    }
-    assert_eq!(runs(), before, "the model wasn't asked");
-    v.inner.effort.set_floor(FULL);
-    cutout_stream(v).mask.lock().unwrap().at -= CUTOUT_STILL_EVERY_S + 0.02;
-    wait(|| ask(v, 200).is_some() && runs() > before);
+    let normal = ready();
+    let there = Arc::new(AtomicBool::new(false));
+    let backend: Arc<dyn Backend> = Arc::new(Cutouts { counts: Default::default(), took: Duration::ZERO, broken: Default::default() });
+    let (t, states): (Arc<AtomicBool>, Arc<Mutex<Vec<String>>>) = (there.clone(), Default::default());
+    let heard = states.clone();
+    normal.v.set_cutout(
+        Box::new(move || if t.load(Ordering::SeqCst) { Ok(backend.clone()) } else { Err(LoadError::Missing("no".into())) }),
+        None, Box::new(move |s| heard.lock().unwrap().push(s.to_string())));
+    assert!(ask(&normal.v, 1).is_none());
+    wait(|| normal.v.cutout_state() == MISSING);
+    assert!(ask(&normal.v, 2).is_none(), "waits LOOK_AGAIN_S before retry");
+    there.store(true, Ordering::SeqCst);
+    normal.v.cutout_downloaded();
+    assert_eq!(normal.v.cutout_state(), OFF);
+    first_mask(&normal.v);
+    assert_eq!(*states.lock().unwrap(), [LOADING, MISSING, OFF, LOADING, READY]);
 }
 
 #[test]
@@ -160,43 +150,36 @@ fn the_cutout_loads_when_first_asked_and_makes_masks_of_the_frames_size() {
 }
 
 #[test]
-fn a_cutout_not_downloaded_stays_missing_until_it_is() {
-    let normal = ready();
-    let there = Arc::new(AtomicBool::new(false));
-    let backend: Arc<dyn Backend> = Arc::new(Cutouts { counts: Default::default(), took: Duration::ZERO, broken: Default::default() });
-    let (t, states): (Arc<AtomicBool>, Arc<Mutex<Vec<String>>>) = (there.clone(), Default::default());
-    let heard = states.clone();
-    normal.v.set_cutout(
-        Box::new(move || if t.load(Ordering::SeqCst) { Ok(backend.clone()) } else { Err(LoadError::Missing("no".into())) }),
-        None, Box::new(move |s| heard.lock().unwrap().push(s.to_string())));
-    assert!(ask(&normal.v, 1).is_none());
-    wait(|| normal.v.cutout_state() == MISSING);
-    // asked again at once it doesn't look again (it waits LOOK_AGAIN_S)
-    assert!(ask(&normal.v, 2).is_none());
-    there.store(true, Ordering::SeqCst);
-    normal.v.cutout_downloaded();
-    assert_eq!(normal.v.cutout_state(), OFF);
-    first_mask(&normal.v);
-    assert_eq!(*states.lock().unwrap(), [LOADING, MISSING, OFF, LOADING, READY]);
-}
-
-#[test]
-fn a_cutout_that_wont_load_fails_alone_and_the_normal_mask_carries_on() {
+fn cutout_load_and_runtime_failures_leave_normal_model_running() {
     let normal = ready();
     let e = VisionError::new("OSError", "libonnxruntime.so: cannot open shared object file: No such file or directory");
     normal.v.set_cutout(Box::new(move || Err(LoadError::Failed(e.clone()))), None, Box::new(|_| {}));
     ask(&normal.v, 1);
     wait(|| normal.v.cutout_state() == FAILED);
-    assert_eq!(normal.v.cutout_problem(), "OSError: libonnxruntime.so missing");
+    assert_eq!(normal.v.cutout_problem(), "OSError: libonnxruntime.so missing", "load failure problem");
     assert_eq!(normal.v.state(), READY);
     assert!(normal.v.person_mask("a", 1, 6, 4, &mut || Some(Rgb::filled(6, 4, 0))).is_some());
     assert!(ask(&normal.v, 2).is_none());
     let d = format!("{:?}", normal.v.diagnostics());
     assert!(d.contains("High quality cutout") && d.contains("didn't load"), "{d}");
+
+    let r = rig_taking(Duration::ZERO);
+    let v = &r.normal.v;
+    first_mask(v);
+    r.broken.store(true, Ordering::SeqCst);
+    let seq = std::cell::Cell::new(1000);
+    wait(|| {
+        seq.set(seq.get() + 1);
+        ask(v, seq.get());
+        v.cutout_state() == FAILED
+    });
+    assert_eq!(v.state(), READY, "normal stays ready on runtime failures");
+    assert_eq!(v.cutout_problem(), "RuntimeError", "runtime failure problem");
+    assert!(ask(v, seq.get() + 1).is_none());
 }
 
 #[test]
-fn a_slow_cutout_never_holds_a_frame_up() {
+fn slow_cutout_and_normal_fallback_never_block_frames() {
     let r = rig_taking(Duration::from_millis(300));
     let v = &r.normal.v;
     ask(v, 1);
@@ -205,7 +188,7 @@ fn a_slow_cutout_never_holds_a_frame_up() {
     for seq in 2..12 {
         let began = Instant::now();
         let mask = ask(v, seq);
-        assert!(began.elapsed() < Duration::from_millis(50), "{:?}", began.elapsed());
+        assert!(began.elapsed() < Duration::from_millis(50), "cutout blocked for {:?}", began.elapsed());
         assert!(mask.is_none() || seq > 2);
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -215,7 +198,25 @@ fn a_slow_cutout_never_holds_a_frame_up() {
         ask(v, seq);
         std::thread::sleep(Duration::from_millis(10));
     });
-    assert!(r.counts.runs.load(Ordering::SeqCst) < 12, "{}", r.counts.runs.load(Ordering::SeqCst));
+    assert!(r.counts.runs.load(Ordering::SeqCst) < 12, "runs={}", r.counts.runs.load(Ordering::SeqCst));
+
+    let (counts, broken): (Arc<Counts>, Arc<AtomicBool>) = Default::default();
+    let slow = Cutouts { counts, took: Duration::from_millis(400), broken };
+    let backend: Arc<dyn Backend> = Arc::new(slow);
+    let (v, _, _) = super::tests::make(Box::new(move || Ok(backend.clone())));
+    v.load();
+    wait(|| v.state() == READY);
+    for seq in 1..6 {
+        let f = frame();
+        let began = Instant::now();
+        v.newest_mask_nowait_in("a", seq, f.w, f.h, Box::new(move || Some(f)), v.view_epoch());
+        assert!(began.elapsed() < Duration::from_millis(100), "fallback blocked for {:?}", began.elapsed());
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    wait(|| {
+        let f = frame();
+        v.newest_mask_nowait_in("a", 100, f.w, f.h, Box::new(move || Some(f)), v.view_epoch()).is_some()
+    });
 }
 
 #[test]
@@ -273,7 +274,7 @@ fn the_models_memory_starts_again_after_a_gap_a_new_size_and_a_new_stream() {
 }
 
 #[test]
-fn ending_a_stream_ends_its_cutout_and_its_thread() {
+fn cutout_stream_drop_and_idle_close_lifecycle() {
     let r = rig_taking(Duration::ZERO);
     let v = &r.normal.v;
     first_mask(v);
@@ -281,35 +282,29 @@ fn ending_a_stream_ends_its_cutout_and_its_thread() {
     v.drop_stream("a");
     assert!(!v.inner.streams.lock().unwrap().contains_key(&cutout_key("a")));
     wait(|| r.counts.closed.load(Ordering::SeqCst) == 1);
-}
 
-#[test]
-fn a_cutout_that_keeps_failing_is_given_up_without_touching_the_normal_model() {
-    let r = rig_taking(Duration::ZERO);
-    let v = &r.normal.v;
-    first_mask(v);
-    r.broken.store(true, Ordering::SeqCst);
-    let seq = std::cell::Cell::new(1000);
-    wait(|| {
-        seq.set(seq.get() + 1);
-        ask(v, seq.get());
-        v.cutout_state() == FAILED
-    });
-    assert_eq!(v.state(), READY);
-    assert_eq!(v.cutout_problem(), "RuntimeError");
-    assert!(ask(v, seq.get() + 1).is_none());
-}
-
-#[test]
-fn the_cutout_closes_when_nobody_asks_and_comes_back_when_asked() {
     let r = rig_taking(Duration::ZERO);
     let v = &r.normal.v;
     first_mask(v);
     assert_eq!(r.counts.closed.load(Ordering::SeqCst), 0);
     v.tidy(Some(monotonic() + IDLE_CLOSE_S + 1.0));
-    assert_eq!(r.counts.closed.load(Ordering::SeqCst), 1);
+    assert_eq!(r.counts.closed.load(Ordering::SeqCst), 1, "idle tidy closes cutout");
     first_mask(v);
-    assert_eq!(r.counts.made.load(Ordering::SeqCst), 2);
+    assert_eq!(r.counts.made.load(Ordering::SeqCst), 2, "reopens when asked again");
+
+    let r = rig_taking(Duration::from_millis(1500));
+    wait(|| {
+        ask(&r.normal.v, 1);
+        r.counts.runs.load(Ordering::SeqCst) > 0
+    });
+    let began = Instant::now();
+    r.normal.v.drop_stream("a");
+    assert!(began.elapsed() < Duration::from_millis(500), "ending the stream waited {:?} for the model", began.elapsed());
+    let end = Instant::now() + Duration::from_secs(5);
+    while r.counts.closed.load(Ordering::SeqCst) == 0 {
+        assert!(Instant::now() < end, "the model was never closed");
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }
 
 #[test]
@@ -332,47 +327,6 @@ fn a_turn_of_the_view_leaves_no_cutout_mask_of_the_old_picture_and_clears_the_mo
     assert!(go(3, before).is_none(), "a picture from before the turn gets nothing");
     assert!(go(3, v.view_epoch()).is_some(), "the turned picture gets a new mask");
     assert_eq!(r.counts.resets.load(Ordering::SeqCst), resets + 1, "and the model starts again");
-}
-
-#[test]
-fn the_fallback_to_the_normal_mask_never_holds_a_frame_up() {
-    let (counts, broken): (Arc<Counts>, Arc<AtomicBool>) = Default::default();
-    let slow = Cutouts { counts, took: Duration::from_millis(400), broken };
-    let backend: Arc<dyn Backend> = Arc::new(slow);
-    let (v, _, _) = super::tests::make(Box::new(move || Ok(backend.clone())));
-    v.load();
-    wait(|| v.state() == READY);
-    // the normal model's first mask is 400 ms away and no cutout is ready: the old waiting ask would sit here for up to FIRST_MASK_WAIT_S
-    for seq in 1..6 {
-        let f = frame();
-        let began = Instant::now();
-        v.newest_mask_nowait_in("a", seq, f.w, f.h, Box::new(move || Some(f)), v.view_epoch());
-        assert!(began.elapsed() < Duration::from_millis(100), "{:?}", began.elapsed());
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    wait(|| {
-        let f = frame();
-        v.newest_mask_nowait_in("a", 100, f.w, f.h, Box::new(move || Some(f)), v.view_epoch()).is_some()
-    });
-}
-
-#[test]
-fn ending_a_stream_does_not_wait_for_a_mask_still_being_made() {
-    let r = rig_taking(Duration::from_millis(1500));
-    // the first asks load the cutout and then hand the frame to its thread, whose run takes a while
-    wait(|| {
-        ask(&r.normal.v, 1);
-        r.counts.runs.load(Ordering::SeqCst) > 0
-    });
-    let began = Instant::now();
-    r.normal.v.drop_stream("a");
-    assert!(began.elapsed() < Duration::from_millis(500), "ending the stream waited {:?} for the model", began.elapsed());
-    // the model closes once its run ends
-    let end = Instant::now() + Duration::from_secs(5);
-    while r.counts.closed.load(Ordering::SeqCst) == 0 {
-        assert!(Instant::now() < end, "the model was never closed");
-        std::thread::sleep(Duration::from_millis(10));
-    }
 }
 
 fn ask_snapshot(v: &Vision, seq: u64, f: &Rgb) -> MaskSnapshot {
@@ -444,14 +398,35 @@ fn runs_at(level: u8) -> [usize; 3] {
 }
 
 #[test]
-fn a_higher_effort_level_never_runs_the_mask_the_cutout_or_people_more_often_than_a_lower_one() {
+fn effort_levels_throttle_and_rest_cutout_monotonically() {
+    let r = rig_taking(Duration::ZERO);
+    let v = &r.normal.v;
+    first_mask(v);
+    let runs = || r.counts.runs.load(Ordering::SeqCst);
+    v.inner.effort.set_floor(MOST);
+    let mut before = runs();
+    loop {
+        std::thread::sleep(Duration::from_millis(60));
+        if runs() == before {
+            break;
+        }
+        before = runs();
+    }
+    for seq in 100..110 {
+        assert!(ask(v, seq).is_none(), "the normal mask stands in");
+        cutout_stream(v).mask.lock().unwrap().at -= CUTOUT_STILL_EVERY_S + 0.02;
+    }
+    assert_eq!(runs(), before, "the model wasn't asked at MOST");
+    v.inner.effort.set_floor(FULL);
+    cutout_stream(v).mask.lock().unwrap().at -= CUTOUT_STILL_EVERY_S + 0.02;
+    wait(|| ask(v, 200).is_some() && runs() > before);
+
     let runs: Vec<[usize; 3]> = (0..=MOST).map(runs_at).collect();
     for level in 1..=MOST as usize {
         for (i, what) in ["mask", "cutout", "people"].into_iter().enumerate() {
             assert!(runs[level][i] <= runs[level - 1][i], "{what} runs at level {level} {} against {} one level down: {runs:?}", runs[level][i], runs[level - 1][i]);
         }
     }
-    // The script is busy enough for the levels to differ, and the lightest level has no cutout at all
     assert!(runs[0][0] > runs[MOST as usize][0] && runs[0][2] > runs[MOST as usize][2], "{runs:?}");
     assert_eq!(runs[MOST as usize][1], 0);
 }

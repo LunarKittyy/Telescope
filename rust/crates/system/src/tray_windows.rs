@@ -537,7 +537,7 @@ mod tests {
     }
 
     #[test]
-    fn the_menu_shows_visible_items_with_their_state() {
+    fn menu_lines_icon_events_and_wide_field_truncation() {
         let mut keep = item("keep", "Keep in tray");
         keep.checkable = true;
         keep.checked = true;
@@ -557,25 +557,19 @@ mod tests {
         assert_eq!(picked(&items, 4), None, "greyed out");
         assert_eq!(picked(&items, 5), None, "not shown");
         assert_eq!(picked(&items, 99), None);
-    }
 
-    #[test]
-    fn a_left_click_activates_and_a_right_click_opens_the_menu() {
+        // Left click activates, right click opens menu, mouse move is other
         assert_eq!(icon_event(0x0400), IconEvent::Activate);
         assert_eq!(icon_event(0x0401), IconEvent::Activate);
-        // The icon's id rides in the high word
         assert_eq!(icon_event(0x0001_007B), IconEvent::Menu);
         assert_eq!(icon_event(0x0200), IconEvent::Other, "mouse moves");
-    }
 
-    #[test]
-    fn long_texts_are_cut_to_fit_with_their_closing_zero() {
+        // Long texts are cut to fit with closing zero, never splitting a surrogate pair
         let tip: [u16; TIP_UNITS] = wide_field(&"x".repeat(300));
         assert_eq!(tip[TIP_UNITS - 2], u16::from(b'x'));
         assert_eq!(tip[TIP_UNITS - 1], 0);
         let short: [u16; 8] = wide_field("Hi");
         assert_eq!(short[..3], [u16::from(b'H'), u16::from(b'i'), 0]);
-        // An emoji is two units; cut through the middle it goes altogether
         let cut: [u16; 4] = wide_field("ab😀");
         assert_eq!(cut, [u16::from(b'a'), u16::from(b'b'), 0, 0]);
     }

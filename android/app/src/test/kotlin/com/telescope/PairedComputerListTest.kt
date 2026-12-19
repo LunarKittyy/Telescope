@@ -11,24 +11,16 @@ class PairedComputerListTest {
     private fun pc(id: String, token: String) = PairedComputer(id, "PC $id", token, 0L)
 
     @Test
-    fun `re-pairing the same computer replaces its entry and old token`() {
-        val list = PairedComputerList().withAdded(pc("a", "old")).withAdded(pc("a", "new"))
-        assertEquals(listOf("new"), list.computers.map { it.token })
-        assertNull(list.matchToken("old"))
-    }
+    fun `adding, replacing, removing, and token matching preserve other computers and reject blank tokens`() {
+        val replaced = PairedComputerList().withAdded(pc("a", "old")).withAdded(pc("a", "new"))
+        assertEquals(listOf("new"), replaced.computers.map { it.token }, "re-pair replaces token")
+        assertNull(replaced.matchToken("old"), "old token revoked")
 
-    @Test
-    fun `other computers survive adding and removing one`() {
-        val list = PairedComputerList().withAdded(pc("a", "ta")).withAdded(pc("b", "tb")).without("a")
-        assertEquals(listOf("b"), list.computers.map { it.id })
-        assertEquals("b", list.matchToken("tb")?.id)
-    }
-
-    @Test
-    fun `missing or empty tokens never match`() {
-        val list = PairedComputerList().withAdded(pc("a", "ta"))
-        assertNull(list.matchToken(null))
-        assertNull(list.matchToken(""))
+        val kept = PairedComputerList().withAdded(pc("a", "ta")).withAdded(pc("b", "tb")).without("a")
+        assertEquals(listOf("b"), kept.computers.map { it.id }, "other computer survives removal")
+        assertEquals("b", kept.matchToken("tb")?.id, "remaining token matches")
+        assertNull(kept.matchToken(null), "null token never matches")
+        assertNull(kept.matchToken(""), "empty token never matches")
     }
 
     @Test
@@ -40,15 +32,11 @@ class PairedComputerListTest {
     }
 
     @Test
-    fun `the Manage screen lists the newest first`() {
+    fun `Manage screen orders newest first and offers Remove all from two computers on`() {
         val list = (1..5).fold(PairedComputerList()) { l, i -> l.withAdded(PairedComputer("$i", "PC $i", "t$i", i * 1000L)) }
-        assertEquals(listOf("5", "4", "3", "2", "1"), list.newestFirst.map { it.id })
-    }
-
-    @Test
-    fun `Remove all is offered from two computers on`() {
-        assertFalse(PairedComputerList().offersRemoveAll)
-        assertFalse(PairedComputerList().withAdded(pc("a", "ta")).offersRemoveAll)
-        assertTrue(PairedComputerList().withAdded(pc("a", "ta")).withAdded(pc("b", "tb")).offersRemoveAll)
+        assertEquals(listOf("5", "4", "3", "2", "1"), list.newestFirst.map { it.id }, "newest first")
+        assertFalse(PairedComputerList().offersRemoveAll, "0 computers")
+        assertFalse(PairedComputerList().withAdded(pc("a", "ta")).offersRemoveAll, "1 computer")
+        assertTrue(PairedComputerList().withAdded(pc("a", "ta")).withAdded(pc("b", "tb")).offersRemoveAll, "2 computers")
     }
 }

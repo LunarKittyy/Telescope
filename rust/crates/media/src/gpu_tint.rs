@@ -658,7 +658,7 @@ mod tests {
     }
 
     #[test]
-    fn a_scope_picture_that_never_comes_back_holds_nothing_up_and_the_card_is_given_up_on_after_three() {
+    fn scope_samples_give_up_after_three_misses_and_clear_on_success() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
         let source = gpu.picture(640, 360);
         let mut samples = ScopeSamples::default();
@@ -667,48 +667,19 @@ mod tests {
             let (read, _held_back) = stalled(&gpu);
             let at = read.began;
             samples.flight = Some(read);
-            // One read is in flight: asking for another starts nothing, and looking doesn't wait
             samples.start(&gpu, &source, 256);
             assert!(samples.in_flight());
             assert!(samples.poll(&gpu, at).is_none() && samples.in_flight(), "round {round}: still on its way");
             assert!(!samples.gave_up() || round == MISSES);
-            // Past the patience it is let go of, and counts
             assert!(samples.poll(&gpu, at + SCOPE_PATIENCE + Duration::from_millis(1)).is_none());
             assert!(!samples.in_flight(), "round {round}: given up on");
             assert_eq!(samples.gave_up(), round == MISSES, "round {round}");
         }
         assert!(began.elapsed() < SCOPE_PATIENCE, "nothing waited out a patience");
-        // Given up on: no read is started again
         samples.start(&gpu, &source, 256);
         assert!(!samples.in_flight() && samples.gave_up());
-    }
 
-    #[test]
-    fn successful_preview_paints_clear_consecutive_failures() {
-        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
-        let mut card = CardPreview::new(gpu, 256);
-        let frame = rgba(64, 64, 10);
-        for _ in 0..MISSES + 1 {
-            card.refused.miss();
-            assert!(card.on_card());
-            assert!(card.paint(&frame, 64, 64, None).is_some());
-            assert_eq!(card.refused.0, 0);
-            assert!(card.on_card());
-        }
-        for _ in 0..MISSES {
-            card.refused.miss();
-        }
-        assert!(!card.on_card());
-        assert!(card.paint(&frame, 64, 64, None).is_some());
-        assert!(!card.on_card(), "a good untinted paint doesn't bring the card route back");
-        card.restart();
-        assert!(card.on_card());
-    }
-
-    #[test]
-    fn a_scope_picture_that_comes_back_clears_the_misses() {
-        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
-        let source = gpu.picture(640, 360);
+        // A picture that comes back clears prior misses
         gpu.paint(&rgba(640, 360, 90), &source).unwrap();
         let mut samples = ScopeSamples::default();
         let (read, _held_back) = stalled(&gpu);
@@ -733,12 +704,30 @@ mod tests {
     }
 
     #[test]
-    fn a_tint_the_card_refuses_is_an_error_and_not_the_old_pixels_passed_off_as_new() {
+    fn preview_paints_track_failures_and_refused_tint_errors_cleanly() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
+        let mut card = CardPreview::new(gpu.clone(), 256);
+        let frame = rgba(64, 64, 10);
+        for _ in 0..MISSES + 1 {
+            card.refused.miss();
+            assert!(card.on_card());
+            assert!(card.paint(&frame, 64, 64, None).is_some());
+            assert_eq!(card.refused.0, 0);
+            assert!(card.on_card());
+        }
+        for _ in 0..MISSES {
+            card.refused.miss();
+        }
+        assert!(!card.on_card());
+        assert!(card.paint(&frame, 64, 64, None).is_some());
+        assert!(!card.on_card(), "a good untinted paint doesn't bring the card route back");
+        card.restart();
+        assert!(card.on_card());
+
+        // A tint the card refuses is an error without poisoning the card
         let src = gpu.picture(64, 64);
         gpu.paint(&rgba(64, 64, 200), &src).unwrap();
         let spec = TintSpec { zebra: Some(100), ..TintSpec::default() };
-        // A target that can't be drawn into: the card refuses the pass, which used to go unnoticed
         let no_target = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("no target"),
             size: wgpu::Extent3d { width: 64, height: 64, depth_or_array_layers: 1 },
@@ -750,14 +739,13 @@ mod tests {
             view_formats: &[],
         });
         assert!(gpu.tint(&src, &no_target, &spec).is_err());
-        // And the card is no worse for it
         let good = gpu.picture(64, 64);
         gpu.tint(&src, &good, &spec).unwrap();
         assert!(!gpu.is_lost());
     }
 
     #[test]
-    fn the_shaders_whole_number_brightness_and_its_half_way_table_are_the_cpus_float_one_for_every_colour() {
+    fn shader_luma_table_and_resize_taps_match_cpu() {
         let halves = half_way_levels();
         assert!(halves.iter().filter(|&&l| l != 0).count() > 3000, "the table has its colours");
         for r in 0..256u32 {
@@ -772,12 +760,8 @@ mod tests {
                 }
             }
         }
-    }
 
-    #[test]
-    fn the_taps_are_the_cpus() {
         use telescope_core::image::{resample_linear, resize_linear_fixed};
-        // A picture of noise grown by these taps is the CPU's own bilinear resize to the byte
         for ((n, m), (k, l)) in [((1280usize, 1531usize), (742usize, 887usize)), ((200, 641), (113, 360)), ((7, 9), (5, 8))] {
             let mut x = 12345u32;
             let src: Vec<u8> = (0..n * k).map(|_| { x = x.wrapping_mul(1664525).wrapping_add(1013904223); (x >> 24) as u8 }).collect();

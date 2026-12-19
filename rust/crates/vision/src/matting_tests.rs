@@ -8,66 +8,50 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 #[test]
-fn the_model_gets_the_same_number_of_pixels_whatever_shape_the_picture_is() {
-    assert_eq!(input_size(1920, 1080), (640, 360));
-    assert_eq!(input_size(1280, 720), (640, 360));
-    // a phone held upright costs what a landscape one does
-    assert_eq!(input_size(1080, 1920), (360, 640));
-    assert_eq!(input_size(640, 480), (554, 416));
+fn matting_input_sizing_and_downsample_ratio() {
+    for ((w, h), want) in [((1920, 1080), (640, 360)), ((1280, 720), (640, 360)), ((1080, 1920), (360, 640)), ((640, 480), (554, 416))] {
+        assert_eq!(input_size(w, h), want, "input_size({w}, {h})");
+    }
     for (w, h) in [(1920, 1080), (1080, 1920), (1000, 1000), (640, 480), (3840, 2160)] {
         let (iw, ih) = input_size(w, h);
         let pixels = (iw * ih) as f64;
-        assert!((pixels / INPUT_PIXELS - 1.0).abs() < 0.02, "{w}x{h} -> {iw}x{ih}");
+        assert!((pixels / INPUT_PIXELS - 1.0).abs() < 0.02, "pixel budget {w}x{h} -> {iw}x{ih}");
     }
-}
 
-#[test]
-fn a_smaller_copy_of_the_frame_goes_to_the_model_at_the_size_the_whole_frame_would() {
-    // The size the media crate shrinks a frame to before the model sees it must be the one it picks for the whole frame, or a stream that moves between the two starts the model's memory over
     for (w, h) in [(1920, 1080), (3840, 2160), (2560, 1440), (1440, 1080), (1280, 960), (1600, 1200), (1920, 1200), (2048, 1536), (1080, 1920), (1000, 1000), (2592, 1944), (3000, 2000), (4096, 2160), (2560, 1080), (1281, 721), (1279, 723), (1440, 1081)] {
         let size = crate::ops::model_input_size(w as usize, h as usize, input_size(w as usize, h as usize)).map(|(mw, mh)| (mw as u32, mh as u32));
-        assert_eq!(telescope_core::vision::cutout_input_size(w, h), size, "{w}x{h}");
+        assert_eq!(telescope_core::vision::cutout_input_size(w, h), size, "cutout_input_size {w}x{h}");
         let small = telescope_core::frame::Frame::new(size.unwrap().0, size.unwrap().1, telescope_core::frame::PixelFormat::I420, vec![90; telescope_core::frame::PixelFormat::I420.size(size.unwrap().0, size.unwrap().1)]);
         let given = crate::cutout_rgb(&small).unwrap();
         assert_eq!(((given.w as u32), (given.h as u32)), size.unwrap(), "{w}x{h}: the copy comes whole");
         assert!(model_picture(&given).is_none(), "{w}x{h}: the model leaves the copy at its size");
     }
-}
 
-#[test]
-fn the_frame_is_shrunk_to_that_size_and_a_small_one_is_left_alone() {
     let small = model_picture(&Rgb::filled(1920, 1080, 10)).unwrap();
-    assert_eq!((small.w, small.h), (640, 360));
+    assert_eq!((small.w, small.h), (640, 360), "landscape shrunk");
     let upright = model_picture(&Rgb::filled(1080, 1920, 10)).unwrap();
-    assert_eq!((upright.w, upright.h), (360, 640));
-    assert!(model_picture(&Rgb::filled(320, 180, 10)).is_none());
+    assert_eq!((upright.w, upright.h), (360, 640), "portrait shrunk");
+    assert!(model_picture(&Rgb::filled(320, 180, 10)).is_none(), "small frame left alone");
+
+    assert_eq!(downsample_ratio(640, 360), 0.5, "ratio 640x360");
+    assert_eq!(downsample_ratio(360, 640), 0.5, "ratio 360x640");
+    assert_eq!(downsample_ratio(320, 180), 1.0, "ratio 320x180");
+    assert_eq!(downsample_ratio(100, 100), 1.0, "ratio 100x100");
+    assert!((downsample_ratio(554, 416) - 320.0 / 554.0).abs() < 1e-6, "ratio 554x416");
 }
 
 #[test]
-fn the_downsample_ratio_keeps_the_working_copy_near_320_pixels() {
-    assert_eq!(downsample_ratio(640, 360), 0.5);
-    assert_eq!(downsample_ratio(360, 640), 0.5);
-    assert_eq!(downsample_ratio(320, 180), 1.0);
-    assert_eq!(downsample_ratio(100, 100), 1.0);
-    assert!((downsample_ratio(554, 416) - 320.0 / 554.0).abs() < 1e-6);
-}
-
-#[test]
-fn the_library_has_the_name_its_platform_gives_it() {
+fn matting_library_name_and_missing_files() {
     if cfg!(windows) {
         assert_eq!(library_name(), "onnxruntime.dll");
     } else {
         assert_eq!(library_name(), "libonnxruntime.so");
     }
-}
-
-#[test]
-fn a_folder_without_the_files_is_missing_not_failed() {
     let folder = scratch_dir("matting-empty");
-    assert!(matches!(Matting::load(&folder), Err(LoadError::Missing(_))));
+    assert!(matches!(Matting::load(&folder), Err(LoadError::Missing(_))), "empty folder is Missing");
     std::fs::create_dir_all(folder.join("lib")).unwrap();
     std::fs::write(folder.join("lib").join(library_name()), b"x").unwrap();
-    assert!(matches!(Matting::load(&folder), Err(LoadError::Missing(_))), "the model is missing too");
+    assert!(matches!(Matting::load(&folder), Err(LoadError::Missing(_))), "missing model is Missing");
 }
 
 #[test]

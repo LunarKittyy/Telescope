@@ -384,50 +384,44 @@ mod tests {
     }
 
     #[test]
-    fn linux_setup_creates_an_input_only_source() {
+    fn linux_setup_creates_input_only_source_and_clears_stale_modules() {
         let p = Pactl::new("", false);
         let fifo = scratch("setup").join("mic.fifo");
         let (ids, err) = linux_setup(&|c| p.run(c), Some(fifo.clone()));
-        assert!(err.is_empty() && ids == vec![41]);
+        assert!(err.is_empty() && ids == vec![41], "fresh load");
         let load = p.calls.borrow()[1].clone();
         assert_eq!(load[2], "module-pipe-source");
         assert!(load.contains(&"source_name=telescope_mic".into()) && load.contains(&format!("file={}", fifo.display())));
         for arg in ["format=s16le", "rate=48000", "channels=1"] {
-            assert!(load.contains(&arg.to_string()));
+            assert!(load.contains(&arg.to_string()), "missing arg {arg}");
         }
         assert!(load.contains(&"source_properties=\"device.description='Telescope Microphone'\"".to_string()));
-        assert!(!load.iter().any(|a| a.contains("sink"))); // nothing that shows up as a speaker
+        assert!(!load.iter().any(|a| a.contains("sink")), "no speaker sink");
         linux_teardown(&ids, &|c| p.run(c));
         assert_eq!(p.calls.borrow().last().unwrap(), &strings(&["pactl", "unload-module", "41"]));
-    }
 
-    #[test]
-    fn linux_setup_clears_what_an_earlier_run_left_loaded() {
         let p = Pactl::new(&["7\tmodule-null-sink\tsink_name=telescope_mic_sink sink_properties=...",
                              "8\tmodule-remap-source\tmaster=telescope_mic_sink.monitor source_name=telescope_mic",
                              "9\tmodule-alsa-card\tdevice_id=0"].join("\n"), false);
         let stale = scratch("stale").join("mic.fifo");
         std::fs::write(&stale, "left over").unwrap();
         let (ids, err) = linux_setup(&|c| p.run(c), Some(stale.clone()));
-        assert!(err.is_empty() && ids == vec![41]);
-        assert!(p.called(&["pactl", "unload-module", "8"]) && p.called(&["pactl", "unload-module", "7"]));
-        assert!(!p.called(&["pactl", "unload-module", "9"]));
-        assert!(!stale.exists()); // the module makes a fresh FIFO
+        assert!(err.is_empty() && ids == vec![41], "stale cleanup load");
+        assert!(p.called(&["pactl", "unload-module", "8"]) && p.called(&["pactl", "unload-module", "7"]), "unloaded stale modules");
+        assert!(!p.called(&["pactl", "unload-module", "9"]), "kept unrelated module");
+        assert!(!stale.exists(), "removed stale fifo");
     }
 
     #[test]
-    fn linux_setup_reports_a_failed_load() {
+    fn linux_setup_reports_failed_load_and_needs_only_pactl() {
         let p = Pactl::new("", true);
         let (ids, err) = linux_setup(&|c| p.run(c), Some(scratch("fail").join("f")));
-        assert!(ids.is_empty() && err.contains("Module initialization failed"));
+        assert!(ids.is_empty() && err.contains("Module initialization failed"), "failed load error");
         let loads: Vec<Vec<String>> = p.calls.borrow().iter().filter(|c| c[1] == "load-module").cloned().collect();
-        assert!(loads.len() == 2 && !loads[1].iter().any(|a| a.contains("source_properties"))); // retried plain
-    }
+        assert!(loads.len() == 2 && !loads[1].iter().any(|a| a.contains("source_properties")), "retried plain");
 
-    #[test]
-    fn linux_needs_only_pactl() {
-        assert_eq!(linux_tools_missing(&|_| None), vec!["pactl".to_string()]);
-        assert!(linux_tools_missing(&|t| Some(PathBuf::from("/usr/bin").join(t))).is_empty());
+        assert_eq!(linux_tools_missing(&|_| None), vec!["pactl".to_string()], "missing pactl reported");
+        assert!(linux_tools_missing(&|t| Some(PathBuf::from("/usr/bin").join(t))).is_empty(), "present pactl ok");
     }
 
     #[cfg(unix)]
@@ -465,41 +459,35 @@ mod tests {
     }
 
     #[test]
-    fn a_vanished_cable_never_hands_over_another_output() {
+    fn vb_cable_is_found_by_playback_end_and_vanished_cable_never_falls_back() {
         let with = vec![("Speakers".to_string(), 2, "speakers"), ("CABLE Input (VB-Audio Virtual Cable)".to_string(), 2, "cable")];
-        assert_eq!(pick_vb_cable(with), Some("cable"));
+        assert_eq!(pick_vb_cable(with), Some("cable"), "picks vb-cable");
         let without = vec![("Speakers".to_string(), 2, "speakers"), ("Headphones".to_string(), 2, "headphones")];
-        assert_eq!(pick_vb_cable(without), None);
-        assert_eq!(pick_vb_cable(Vec::<(String, u32, ())>::new()), None);
-    }
+        assert_eq!(pick_vb_cable(without), None, "never hands over another output");
+        assert_eq!(pick_vb_cable(Vec::<(String, u32, ())>::new()), None, "empty list");
 
-    #[test]
-    fn vb_cable_is_found_by_its_playback_end() {
         let devices = vec![("Speakers".to_string(), 2), ("CABLE Output (VB-Audio Virtual Cable)".to_string(), 0),
                            ("CABLE Input (VB-Audio Virtual Cable)".to_string(), 2)];
-        assert_eq!(find_vb_cable(&devices), Some(2));
-        assert_eq!(find_vb_cable(&devices[..2]), None);
+        assert_eq!(find_vb_cable(&devices), Some(2), "found by playback end");
+        assert_eq!(find_vb_cable(&devices[..2]), None, "capture end alone not matched");
     }
 
     #[test]
-    fn remove_stale_source_unloads_only_ours() {
+    fn remove_stale_source_unloads_only_ours_and_is_quiet_without_server() {
         let p = Pactl::new(&["8\tmodule-pipe-source\tsource_name=telescope_mic file=/run/user/1000/telescope-mic.fifo",
                              "10\tmodule-pipe-source\tsource_name=telescope_dev_mic file=/run/user/1000/telescope-dev-mic.fifo",
                              "9\tmodule-alsa-card\tdevice_id=0"].join("\n"), false);
         remove_stale_source(&|c| p.run(c));
-        assert!(p.called(&["pactl", "unload-module", "8"]));
-        assert!(!p.calls.borrow().iter().any(|c| c[1] == "load-module"));
-        assert!(!p.called(&["pactl", "unload-module", "9"]));
-        assert!(!p.called(&["pactl", "unload-module", "10"])); // a running dev profile's source stays
-    }
+        assert!(p.called(&["pactl", "unload-module", "8"]), "unloads ours");
+        assert!(!p.calls.borrow().iter().any(|c| c[1] == "load-module"), "does not load");
+        assert!(!p.called(&["pactl", "unload-module", "9"]), "leaves alsa card");
+        assert!(!p.called(&["pactl", "unload-module", "10"]), "leaves dev profile source");
 
-    #[test]
-    fn remove_stale_source_is_quiet_without_a_sound_server() {
         let calls = RefCell::new(Vec::new());
         remove_stale_source(&|c| {
             calls.borrow_mut().push(c.to_vec());
             (false, "No such file or directory".into())
         });
-        assert_eq!(calls.into_inner(), vec![strings(&["pactl", "list", "short", "modules"])]);
+        assert_eq!(calls.into_inner(), vec![strings(&["pactl", "list", "short", "modules"])], "quiet without server");
     }
 }

@@ -7,79 +7,55 @@ import org.junit.jupiter.api.Test
 
 class StillRebuildTest {
     @Test
-    fun `a rebuilt session of the same camera doesn't end a photo`() {
-        assertFalse(StillRebuild.interrupts(StillRebuild.Cause.SESSION))
-    }
-
-    @Test
-    fun `a new lens, a reopen or the camera stopping ends a photo`() {
-        assertTrue(StillRebuild.interrupts(StillRebuild.Cause.LENS))
-        assertTrue(StillRebuild.interrupts(StillRebuild.Cause.REOPEN))
-        assertTrue(StillRebuild.interrupts(StillRebuild.Cause.OFF))
-    }
-
-    @Test
-    fun `the text says what ended the photo`() {
+    fun `only lens change, reopen, or stop interrupts a photo and reports its cause text`() {
+        assertFalse(StillRebuild.interrupts(StillRebuild.Cause.SESSION), "same-camera session rebuild does not interrupt")
+        assertTrue(StillRebuild.interrupts(StillRebuild.Cause.LENS), "lens interrupts")
+        assertTrue(StillRebuild.interrupts(StillRebuild.Cause.REOPEN), "reopen interrupts")
+        assertTrue(StillRebuild.interrupts(StillRebuild.Cause.OFF), "off interrupts")
         assertEquals("The lens changed during the photo", StillRebuild.text(StillRebuild.Cause.LENS))
         assertEquals("The stream restarted during the photo", StillRebuild.text(StillRebuild.Cause.REOPEN))
         assertEquals("The camera stopped during the photo", StillRebuild.text(StillRebuild.Cause.OFF))
     }
 
     @Test
-    fun `captures a rebuild dropped are asked again once in the new session`() {
-        assertEquals(StillRebuild.Lost.RETRY, StillRebuild.afterLostSession(retried = false, outputsInSession = true, sessionUp = true))
-        assertEquals(StillRebuild.Lost.FAIL, StillRebuild.afterLostSession(retried = true, outputsInSession = true, sessionUp = true))
+    fun `afterLostSession chooses retry, alone, or fail from session and retry state`() {
+        assertEquals(StillRebuild.Lost.RETRY, StillRebuild.afterLostSession(retried = false, outputsInSession = true, sessionUp = true), "first retry with outputs")
+        assertEquals(StillRebuild.Lost.FAIL, StillRebuild.afterLostSession(retried = true, outputsInSession = true, sessionUp = true), "already retried")
+        assertEquals(StillRebuild.Lost.ALONE, StillRebuild.afterLostSession(retried = false, outputsInSession = false, sessionUp = true), "session lacks photo outputs")
+        assertEquals(StillRebuild.Lost.FAIL, StillRebuild.afterLostSession(retried = false, outputsInSession = true, sessionUp = false), "no stream session")
     }
 
     @Test
-    fun `a new session without the photo outputs takes the photo in its own session`() {
-        assertEquals(StillRebuild.Lost.ALONE, StillRebuild.afterLostSession(retried = false, outputsInSession = false, sessionUp = true))
-    }
-
-    @Test
-    fun `no stream session to go back to fails the photo`() {
-        assertEquals(StillRebuild.Lost.FAIL, StillRebuild.afterLostSession(retried = false, outputsInSession = true, sessionUp = false))
-    }
-
-    @Test
-    fun `without a photo nothing waits`() {
+    fun `PhotoHold passes changes through when idle and defers them until the photo ends`() {
         val hold = PhotoHold<String>()
-        assertFalse(hold.hold("frameRate", "cap 24"))
-        assertTrue(hold.end().isEmpty())
-    }
+        assertFalse(hold.hold("frameRate", "cap 24"), "idle passes through")
+        assertTrue(hold.end().isEmpty(), "idle end empty")
 
-    @Test
-    fun `automatic changes during a photo wait until it ends`() {
-        val hold = PhotoHold<String>()
         hold.start()
-        assertTrue(hold.hold("frameRate", "cap 24"))
-        assertTrue(hold.hold("thermal", "severe"))
-        assertTrue(hold.busy)
-        assertEquals(listOf("cap 24", "severe"), hold.end())
-        assertFalse(hold.busy)
-        assertFalse(hold.hold("frameRate", "cap 30"))
+        assertTrue(hold.hold("frameRate", "cap 24"), "held during photo")
+        assertTrue(hold.hold("thermal", "severe"), "second kind held")
+        assertTrue(hold.busy, "busy while photo active")
+        assertEquals(listOf("cap 24", "severe"), hold.end(), "released in order")
+        assertFalse(hold.busy, "not busy after end")
+        assertFalse(hold.hold("frameRate", "cap 30"), "passes through again after end")
     }
 
     @Test
-    fun `only the newest change of a kind runs after the photo`() {
+    fun `PhotoHold coalesces repeated changes of a kind so hitches cannot cascade rebuilds`() {
         val hold = PhotoHold<String>()
         hold.start()
         hold.hold("frameRate", "cap 24")
         hold.hold("capCheck", "check")
         hold.hold("frameRate", "cap 15")
-        assertEquals(listOf("check", "cap 15"), hold.end())
-    }
+        assertEquals(listOf("check", "cap 15"), hold.end(), "newest change per kind wins")
 
-    @Test
-    fun `a photo's own hitch can't cascade into rebuilds`() {
-        // Dynamic steps several times while the first photo is set up and taken: one rebuild afterwards, not one each
-        val hold = PhotoHold<() -> Unit>()
+        val actions = PhotoHold<() -> Unit>()
         var rebuilds = 0
-        hold.start()
-        repeat(5) { if (!hold.hold("frameRate") { rebuilds++ }) rebuilds++ }
-        assertEquals(0, rebuilds)
-        hold.end().forEach { it() }
-        assertEquals(1, rebuilds)
+        actions.start()
+        repeat(5) { if (!actions.hold("frameRate") { rebuilds++ }) rebuilds++ }
+        assertEquals(0, rebuilds, "deferred during photo")
+        actions.end().forEach { it() }
+        assertEquals(1, rebuilds, "coalesced into one rebuild")
     }
 
     @Test

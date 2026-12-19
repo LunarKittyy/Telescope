@@ -1,4 +1,11 @@
-//! Timings by hand, through Pipeline::process with the app's allocator: cargo test --release -p telescope-media --test pipeline_cost -- --ignored --nocapture
+//! Manual pipeline cost benchmark (moved from `#[ignore]` integration tests).
+//!
+//! Run all standard cases (in release mode):
+//!   cargo bench -p telescope-media --bench pipeline_cost
+//!
+//! Run specific cases by name (`cpu`, `card`, `copy`, `stream`, `mask`, `covered`, `mask-picture`):
+//!   cargo bench -p telescope-media --bench pipeline_cost -- card stream
+//!   IN=in.i420 OUT=out.i420 cargo bench -p telescope-media --bench pipeline_cost -- mask-picture
 
 use std::sync::Arc;
 use telescope_core::colour::{bake, lattice};
@@ -66,8 +73,6 @@ fn grade_steps() -> Vec<StagedStep> {
     vec![StagedStep { owner: "colour".into(), stage: FrameStage::Colour, step: FrameStep::Cpu(Box::new(Graded::new(&cube))) }]
 }
 
-#[test]
-#[ignore]
 fn cpu_steps_cost() {
     for (w, h) in [(1920, 1080), (3840, 2160)] {
         for format in [PixelFormat::I420, PixelFormat::Nv12] {
@@ -89,46 +94,26 @@ fn cpu_steps_cost() {
 
 const IDENTITY: &str = "fn effect(uv: vec2<f32>) -> vec4<f32> { return sample(uv); }";
 
-/// A shader step round trip, one case a test so the stage times (the latest 512) are only this case's.
-fn card_case(w: u32, h: u32, format: PixelFormat) {
+fn card_round_trips() {
     let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
-    let source = noise(w, h, format);
-    let steps = || vec![StagedStep { owner: "fx".into(), stage: FrameStage::Effects,
-                                     step: FrameStep::Shader(ShaderStep { keeps_geometry: false, wgsl: IDENTITY.into(), uniforms: serde_json::json!({}), textures: vec![] }) }];
-    // Only the pipeline holds the frame, as it does when the decoder hands it over
-    let (best, median) = cost(steps, &source, false);
-    let stages: Vec<String> = telescope_core::perf::stage_summaries().iter().filter(|s| ["upload", "submit", "gpu_wait", "readback"].contains(&s.stage))
-        .map(|s| format!("{} {:.2}", s.stage, s.p50_ms)).collect();
-    println!("{w}x{h} {format:?} shader step on {}: best {best:.2} ms, median {median:.2} ms a frame (p50 ms: {})", gpu.adapter_name, stages.join(", "));
+    for (w, h) in [(1920, 1080), (3840, 2160)] {
+        for format in [PixelFormat::I420, PixelFormat::Nv12] {
+            let source = noise(w, h, format);
+            let steps = || vec![StagedStep {
+                owner: "fx".into(),
+                stage: FrameStage::Effects,
+                step: FrameStep::Shader(ShaderStep { keeps_geometry: false, wgsl: IDENTITY.into(), uniforms: serde_json::json!({}), textures: vec![] }),
+            }];
+            let (best, median) = cost(steps, &source, false);
+            let stages: Vec<String> = telescope_core::perf::stage_summaries().iter()
+                .filter(|s| ["upload", "submit", "gpu_wait", "readback"].contains(&s.stage))
+                .map(|s| format!("{} {:.2}", s.stage, s.p50_ms))
+                .collect();
+            println!("{w}x{h} {format:?} shader step on {}: best {best:.2} ms, median {median:.2} ms a frame (p50 ms: {})", gpu.adapter_name, stages.join(", "));
+        }
+    }
 }
 
-#[test]
-#[ignore]
-fn card_round_trip_1080p_i420() {
-    card_case(1920, 1080, PixelFormat::I420);
-}
-
-#[test]
-#[ignore]
-fn card_round_trip_1080p_nv12() {
-    card_case(1920, 1080, PixelFormat::Nv12);
-}
-
-#[test]
-#[ignore]
-fn card_round_trip_4k_i420() {
-    card_case(3840, 2160, PixelFormat::I420);
-}
-
-#[test]
-#[ignore]
-fn card_round_trip_4k_nv12() {
-    card_case(3840, 2160, PixelFormat::Nv12);
-}
-
-/// What the copy the rollback frame forces costs a step that changes the pixels in place (Frame::data_mut on shared pixels).
-#[test]
-#[ignore]
 fn forced_copy_cost() {
     for (w, h) in [(1920, 1080), (3840, 2160)] {
         let held = noise(w, h, PixelFormat::I420);
@@ -146,7 +131,6 @@ fn forced_copy_cost() {
     }
 }
 
-/// Draws a few thousand pixels in place, as the name tag does.
 struct Tag;
 
 impl telescope_core::frame::CpuStep for Tag {
@@ -158,9 +142,6 @@ impl telescope_core::frame::CpuStep for Tag {
     }
 }
 
-/// A stream's CPU steps in a row (view, stretch, a grade, a tag), the work that runs one after another on the stream's thread, with the input held only here.
-#[test]
-#[ignore]
 fn stream_steps_cost() {
     for (w, h) in [(1920, 1080), (3840, 2160)] {
         let source = noise(w, h, PixelFormat::I420);
@@ -176,7 +157,6 @@ fn stream_steps_cost() {
     }
 }
 
-/// Stands in for the vision service's masks: the model's 256x144 mask changes every other frame (about 15 a second at 30), and a size asked for is made from it once per change.
 struct ServiceMasks {
     frame: std::sync::atomic::AtomicU64,
     made: std::sync::Mutex<Vec<((usize, usize), u64, Arc<Vec<u8>>)>>,
@@ -212,9 +192,6 @@ impl FrameContext for ServiceMasks {
     }
 }
 
-/// A shader that reads the person mask (skin smoothing's way) on a 4K frame, the mask changing every other frame: ms a frame and the share of the process's CPU, the best round of 8.
-#[test]
-#[ignore]
 fn mask_shader_cost_4k() {
     let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
     let source = noise(3840, 2160, PixelFormat::I420);
@@ -247,7 +224,6 @@ fn mask_shader_cost_4k() {
     println!("4K I420 mask shader on {}: best {:.2} ms, median {:.2} ms a frame, process cpu {:.2} ms a frame (median round), mask uploads {uploads} in {} frames", gpu.adapter_name, rounds[0].0, rounds[rounds.len() / 2].0, rounds[rounds.len() / 2].1, rounds.len() * 8);
 }
 
-/// A soft-edged person-shaped mask at the model's size (144x256 for a portrait frame), made to any size the way the service does.
 struct Blob;
 
 impl Blob {
@@ -276,9 +252,6 @@ impl FrameContext for Blob {
     }
 }
 
-/// The picture a mask shader makes of a real frame, written out for comparing builds: IN is a raw I420 file of 2160x3840, OUT where the result goes.
-#[test]
-#[ignore]
 fn mask_shader_picture() {
     let (Ok(input), Ok(out)) = (std::env::var("IN"), std::env::var("OUT")) else { return eprintln!("IN and OUT not set") };
     if Gpu::shared().is_none() {
@@ -293,7 +266,6 @@ fn mask_shader_picture() {
     std::fs::write(out, &done.data[..]).unwrap();
 }
 
-/// Puts a picture of its own over every frame, like the wait screen; `says` is whether it tells the pipeline so (what a build without the skip did).
 struct Cover(Frame, bool);
 
 impl telescope_core::frame::CpuStep for Cover {
@@ -312,8 +284,6 @@ impl telescope_core::frame::CpuStep for Cover {
     }
 }
 
-#[test]
-#[ignore = "timing by hand"]
 fn covered_frames_cost() {
     if Gpu::shared().is_none() {
         return eprintln!("no graphics card; skipped");
@@ -341,4 +311,16 @@ fn covered_frames_cost() {
             println!("{line}");
         }
     }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
+    let run = |name: &str| args.is_empty() || args.iter().any(|a| a == name);
+    if run("cpu") { cpu_steps_cost(); }
+    if run("card") { card_round_trips(); }
+    if run("copy") { forced_copy_cost(); }
+    if run("stream") { stream_steps_cost(); }
+    if run("mask") { mask_shader_cost_4k(); }
+    if run("covered") { covered_frames_cost(); }
+    if args.iter().any(|a| a == "mask-picture") { mask_shader_picture(); }
 }

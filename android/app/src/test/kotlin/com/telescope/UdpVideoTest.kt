@@ -55,14 +55,18 @@ class UdpVideoTest {
     }
 
     @Test
-    fun `revoking pairing cuts off an existing udp session`() {
+    fun `revoking pairing or feedback timeout cuts off an existing udp session`() {
         val authorized = java.util.concurrent.atomic.AtomicBoolean(true)
         Session(authorized::get).use { session ->
             session.hello()
             authorized.set(false)
             session.runner.join(1500)
-            assertFalse(session.runner.isAlive)
-            assertFalse(session.client.hasActiveViewer())
+            assertFalse(session.runner.isAlive, "revoked session stops")
+            assertFalse(session.client.hasActiveViewer(), "revoked session clears viewer")
+        }
+        Session(timeoutMs = 100L).use { session ->
+            session.runner.join(1000)
+            assertFalse(session.runner.isAlive, "silent desktop session times out")
         }
     }
 
@@ -87,59 +91,37 @@ class UdpVideoTest {
     }
 
     @Test
-    fun `pacing spreads bytes at the rate, catches up an oversleep, and banks no more than a burst`() {
-        val pacer = UdpPacer(burst = 10_000)  // 8 Mbps below: 1000 bytes a millisecond
-        assertEquals(0L, pacer.waitNs(10_000, 8_000_000, 0))  // the burst goes at once
-        assertEquals(0L, pacer.waitNs(1_000, 8_000_000, 0))  // under a millisecond owed: no sleep yet
-        assertEquals(1_000_000L, pacer.waitNs(1_000, 8_000_000, 0))
-        // It asked for 1 ms and the phone slept 40: the time it's behind goes out now, not lost to the cap
+    fun `pacing spreads bytes, handles oversleep without banking idle time, and computes paceFor bounds`() {
+        val pacer = UdpPacer(burst = 10_000)  // 8 Mbps: 1000 bytes/ms
+        assertEquals(0L, pacer.waitNs(10_000, 8_000_000, 0), "initial burst")
+        assertEquals(0L, pacer.waitNs(1_000, 8_000_000, 0), "under 1 ms owed")
+        assertEquals(1_000_000L, pacer.waitNs(1_000, 8_000_000, 0), "paced wait")
         pacer.woke(40_000_000)
-        repeat(39) { assertEquals(0L, pacer.waitNs(1_000, 8_000_000, 40_000_000)) }
-        assertTrue(pacer.waitNs(1_000, 8_000_000, 40_000_000) > 0)
-        assertEquals(0L, pacer.waitNs(5_000, 0, 41_000_000))  // off
-        assertEquals(0L, pacer.waitNs(10_000, 8_000_000, 600_000_000_000L))  // on again ten minutes later: one burst
+        repeat(39) { assertEquals(0L, pacer.waitNs(1_000, 8_000_000, 40_000_000), "catch up oversleep") }
+        assertTrue(pacer.waitNs(1_000, 8_000_000, 40_000_000) > 0, "resumes pacing after catchup")
+        assertEquals(0L, pacer.waitNs(5_000, 0, 41_000_000), "pacing off")
+        assertEquals(0L, pacer.waitNs(10_000, 8_000_000, 600_000_000_000L), "long idle grants one burst")
         assertEquals(0L, pacer.waitNs(1_000, 8_000_000, 600_000_000_000L))
-        assertEquals(1_000_000L, pacer.waitNs(1_000, 8_000_000, 600_000_000_000L))  // not ten minutes' worth
+        assertEquals(1_000_000L, pacer.waitNs(1_000, 8_000_000, 600_000_000_000L), "no idle banking")
         val steady = UdpPacer(burst = 10_000)
         steady.waitNs(10_000, 100_000_000, 0)
-        assertEquals(0L, steady.waitNs(1_000, 100_000_000, 900_000_000_000L))  // minutes at one rate: no overflow
-    }
+        assertEquals(0L, steady.waitNs(1_000, 100_000_000, 900_000_000_000L), "no long-run overflow")
 
-    @Test
-    fun `a frame whose last datagram overslept doesn't bank the idle after it`() {
-        val pacer = UdpPacer(burst = 10_000)  // 8 Mbps: 1000 bytes a millisecond
-        pacer.waitNs(10_000, 8_000_000, 0)
-        pacer.waitNs(1_000, 8_000_000, 0)
-        assertEquals(1_000_000L, pacer.waitNs(1_000, 8_000_000, 0))  // the frame's last datagram sleeps
-        pacer.woke(5_000_000)  // 4 ms late
-        // The next frame, a big keyframe, comes 33 ms later: a burst goes at once and the rest is paced
+        val lateLast = UdpPacer(burst = 10_000)
+        lateLast.waitNs(10_000, 8_000_000, 0)
+        lateLast.waitNs(1_000, 8_000_000, 0)
+        assertEquals(1_000_000L, lateLast.waitNs(1_000, 8_000_000, 0))
+        lateLast.woke(5_000_000)
         var atOnce = 0
-        while (pacer.waitNs(1_000, 8_000_000, 33_000_000) <= 0) atOnce++
-        assertTrue(atOnce * 1_000 <= 10_000 + 1_000, "$atOnce datagrams at once")
-    }
+        while (lateLast.waitNs(1_000, 8_000_000, 33_000_000) <= 0) atOnce++
+        assertTrue(atOnce * 1_000 <= 10_000 + 1_000, "overslept last datagram does not bank idle: $atOnce")
 
-    @Test
-    fun `pacing follows Dynamic's bitrate as well as what the encoder made`() {
-        assertEquals(UdpVideoClient.PACE_MIN_BPS, UdpVideoClient.paceFor(100_000.0))
-        assertEquals((6_000_000 * UdpVideoClient.PACE).toInt(), UdpVideoClient.paceFor(500_000.0, 6_000_000))
-        assertEquals((8_000_000 * UdpVideoClient.PACE).toInt(), UdpVideoClient.paceFor(8_000_000.0, 6_000_000))
-    }
-
-    @Test
-    fun `once the link's speed is known pacing stays a little over it`() {
-        // 3 Mbps video on a 4 Mbps link: 2.5 times would overflow a short router buffer with each keyframe
-        assertEquals((4_000_000 * UdpVideoClient.PACE_OVER_LINK).toInt(), UdpVideoClient.paceFor(2_500_000.0, 3_000_000, 4_000_000.0))
-        // never slower than a little over the video, nor faster than without it
-        assertEquals((3_000_000 * UdpVideoClient.PACE_FLOOR).toInt(), UdpVideoClient.paceFor(2_500_000.0, 3_000_000, 1_000_000.0))
-        assertEquals((3_000_000 * UdpVideoClient.PACE).toInt(), UdpVideoClient.paceFor(2_500_000.0, 3_000_000, 50_000_000.0))
-    }
-
-    @Test
-    fun `a desktop that sends no feedback loses its session`() {
-        Session(timeoutMs = 100L).use { session ->
-            session.runner.join(1000)
-            assertFalse(session.runner.isAlive)
-        }
+        assertEquals(UdpVideoClient.PACE_MIN_BPS, UdpVideoClient.paceFor(100_000.0), "pace floor")
+        assertEquals((6_000_000 * UdpVideoClient.PACE).toInt(), UdpVideoClient.paceFor(500_000.0, 6_000_000), "follows Dynamic bitrate")
+        assertEquals((8_000_000 * UdpVideoClient.PACE).toInt(), UdpVideoClient.paceFor(8_000_000.0, 6_000_000), "follows encoded rate")
+        assertEquals((4_000_000 * UdpVideoClient.PACE_OVER_LINK).toInt(), UdpVideoClient.paceFor(2_500_000.0, 3_000_000, 4_000_000.0), "link-bounded pace")
+        assertEquals((3_000_000 * UdpVideoClient.PACE_FLOOR).toInt(), UdpVideoClient.paceFor(2_500_000.0, 3_000_000, 1_000_000.0), "link pace floor")
+        assertEquals((3_000_000 * UdpVideoClient.PACE).toInt(), UdpVideoClient.paceFor(2_500_000.0, 3_000_000, 50_000_000.0), "link pace cap")
     }
 
     @Test
@@ -159,76 +141,66 @@ class UdpVideoTest {
     }
 
     @Test
-    fun `seals exactly like the desktop expects`() {
+    fun `seals match the desktop wire vector and reused-buffer sealing matches fresh arrays`() {
         // The same vector is in the desktop's test_udp_reader.py
         val seal = UdpSeal(key, UdpWire.TO_DESKTOP)
         repeat(5) { seal.seal(ByteArray(0)) }
-        assertArrayEquals(hex("00000000000000055e76b1e3a4fb9044e263c4c95177c93d06d25e7b83374ba48c"), seal.seal("telescope".toByteArray()))
-    }
+        assertArrayEquals(hex("00000000000000055e76b1e3a4fb9044e263c4c95177c93d06d25e7b83374ba48c"), seal.seal("telescope".toByteArray()), "desktop vector")
 
-    @Test
-    fun `sealing into a reused buffer gives the same datagram as sealing to a new array`() {
         val a = UdpSeal(key, UdpWire.TO_DESKTOP)
         val b = UdpSeal(key, UdpWire.TO_DESKTOP)
         val buf = ByteArray(2048) { 7 }
         val plain = ByteArray(UdpWire.HEADER + UdpWire.MAX_PAYLOAD) { it.toByte() }
         for (size in listOf(plain.size, 810, 10, 0)) {
             val length = a.sealInto(plain, buf, size)
-            assertEquals(8 + size + UdpSeal.TAG, length)
-            assertArrayEquals(b.seal(plain.copyOf(size)), buf.copyOf(length))
+            assertEquals(8 + size + UdpSeal.TAG, length, "sealed length for $size")
+            assertArrayEquals(b.seal(plain.copyOf(size)), buf.copyOf(length), "reused buffer matches for $size")
         }
-        assertEquals(-1, a.sealInto(ByteArray(100), ByteArray(50)))
+        assertEquals(-1, a.sealInto(ByteArray(100), ByteArray(50)), "too-small output buffer")
         val length = a.sealInto(plain, buf)
-        assertArrayEquals(b.seal(plain), buf.copyOf(length))
+        assertArrayEquals(b.seal(plain), buf.copyOf(length), "full-array sealInto")
     }
 
     @Test
-    fun `opens what the other side sealed, once, and nothing forged`() {
+    fun `opens what the other side sealed once and rejects replays, forgeries, wrong keys, and expired counters`() {
         val desktop = UdpSeal(key, UdpWire.TO_PHONE)
         val phone = UdpSeal(key, UdpWire.TO_PHONE)
         val a = desktop.seal(byteArrayOf(UdpWire.HELLO))
         val b = desktop.seal(byteArrayOf(UdpWire.KEYFRAME))
-        assertArrayEquals(byteArrayOf(UdpWire.KEYFRAME), phone.open(b))
-        assertArrayEquals(byteArrayOf(UdpWire.HELLO), phone.open(a))  // late but new: fine
-        assertNull(phone.open(a))  // replayed
+        assertArrayEquals(byteArrayOf(UdpWire.KEYFRAME), phone.open(b), "newest")
+        assertArrayEquals(byteArrayOf(UdpWire.HELLO), phone.open(a), "late but new")
+        assertNull(phone.open(a), "replayed")
         val forged = b.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
-        assertNull(phone.open(forged))
-        assertNull(UdpSeal(ByteArray(32), UdpWire.TO_PHONE).open(desktop.seal(byteArrayOf(1))))  // another key
-        assertNull(UdpSeal(key, UdpWire.TO_DESKTOP).open(desktop.seal(byteArrayOf(1))))  // the other direction
+        assertNull(phone.open(forged), "forged tag")
+        assertNull(UdpSeal(ByteArray(32), UdpWire.TO_PHONE).open(desktop.seal(byteArrayOf(1))), "wrong key")
+        assertNull(UdpSeal(key, UdpWire.TO_DESKTOP).open(desktop.seal(byteArrayOf(1))), "wrong direction")
+
+        val d2 = UdpSeal(key, UdpWire.TO_PHONE)
+        val p2 = UdpSeal(key, UdpWire.TO_PHONE)
+        val old = d2.seal(byteArrayOf(1))
+        repeat(UdpSeal.WINDOW + 1) { p2.open(d2.seal(byteArrayOf(2))) }
+        assertNull(p2.open(old), "outside replay window")
     }
 
     @Test
-    fun `far too old is refused even if never seen`() {
-        val desktop = UdpSeal(key, UdpWire.TO_PHONE)
-        val phone = UdpSeal(key, UdpWire.TO_PHONE)
-        val old = desktop.seal(byteArrayOf(1))
-        repeat(UdpSeal.WINDOW + 1) { phone.open(desktop.seal(byteArrayOf(2))) }
-        assertNull(phone.open(old))
-    }
-
-    @Test
-    fun `fragments match the old header and payload bytes`() {
+    fun `fragments match header and payload wire bytes and transmitter reuses one buffer for live and repair`() {
         val buf = ByteArray(UdpWire.HEADER + UdpWire.MAX_PAYLOAD) { 7 }
-        val sizes = listOf(0, 1, 1100, 1101, 3000, 300_000)
-        for (key in listOf(false, true)) {
-            for (size in sizes) {
+        for (isKey in listOf(false, true)) {
+            for (size in listOf(0, 1, 1100, 1101, 3000, 300_000)) {
                 val data = ByteArray(size) { (it % 251).toByte() }
-                val frame = UdpFrame(0x89ABCDEF.toInt(), data, key)
-                assertEquals(maxOf(1, (size + 1099) / 1100), frame.count)
+                val frame = UdpFrame(0x89ABCDEF.toInt(), data, isKey)
+                assertEquals(maxOf(1, (size + 1099) / 1100), frame.count, "count for key=$isKey size=$size")
                 val back = java.io.ByteArrayOutputStream()
                 for (index in 0 until frame.count) {
                     val length = UdpWire.writeFragment(frame, index, buf)
                     assertEquals(UdpWire.fragmentSize(frame, index), length)
-                    assertArrayEquals(oldFragment(frame.seq, data, key, index), buf.copyOf(length))
+                    assertArrayEquals(oldFragment(frame.seq, data, isKey, index), buf.copyOf(length), "fragment $index of $size")
                     back.write(buf, UdpWire.HEADER, length - UdpWire.HEADER)
                 }
-                assertArrayEquals(data, back.toByteArray())
+                assertArrayEquals(data, back.toByteArray(), "reassembled size=$size")
             }
         }
-    }
 
-    @Test
-    fun `live frames and repairs use the same buffer and send only their fragment bytes`() {
         val frame = UdpFrame(7, ByteArray(3000) { (it % 251).toByte() }, key = true)
         val parts = mutableListOf<ByteArray>()
         var buffer: ByteArray? = null
@@ -243,8 +215,8 @@ class UdpVideoTest {
         transmitter.frame(empty, 0, 0)
         assertEquals(5, parts.size)
         repeat(frame.count) { assertArrayEquals(oldFragment(frame.seq, frame.data, frame.key, it), parts[it]) }
-        assertArrayEquals(parts[2], parts[3])
-        assertArrayEquals(oldFragment(empty.seq, empty.data, empty.key, 0), parts[4])
+        assertArrayEquals(parts[2], parts[3], "repair matches original fragment")
+        assertArrayEquals(oldFragment(empty.seq, empty.data, empty.key, 0), parts[4], "empty frame fragment")
     }
 
     @Test

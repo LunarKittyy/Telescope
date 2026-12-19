@@ -11,22 +11,6 @@ import java.nio.ByteBuffer
 // How old the video on the phone's UDP path can get: its queue, repairs and what Dynamic reads from it
 class UdpLatencyTest {
 
-    @Test
-    fun `a stall asks for a keyframe at once, not after the poll times out`() {
-        var now = 0L
-        var asks = 0
-        val q = UdpSendQueue(clock = { now }, onNeedKey = { asks++ })
-        q.maxAgeMs = 100
-        q.offer(ByteArray(10), true)
-        now = 1_000
-        val started = System.nanoTime()
-        val job = q.poll(2_000)
-        val tookMs = (System.nanoTime() - started) / 1_000_000
-        assertNull(job)
-        assertEquals(1, asks)
-        assertTrue(tookMs < 1_000) { "poll waited $tookMs ms before asking" }
-    }
-
     // ---- the queue's age
 
     private class Drained(val maxAgeMs: Long, val firstAfterStallIsKey: Boolean, val keyAsks: Int, val sent: Int)
@@ -62,108 +46,116 @@ class UdpLatencyTest {
     }
 
     @Test
-    fun `a frame older than the budget is never sent, and the picture starts again at a keyframe`() {
-        // 15 fps: eight frames fit before the queue is full, which is more than half a second of video
-        val old = drainAfterStall(Long.MAX_VALUE, 66, 15, 450)  // what the count limit alone did
-        val now = drainAfterStall(UdpVideoClient.MAX_AGE_MS, 66, 15, 450)
-        println("udp sender stalled 450 ms at 15 fps: oldest frame sent %d ms old before, %d ms now; frames sent %d -> %d; keyframe asks %d -> %d"
-            .format(old.maxAgeMs, now.maxAgeMs, old.sent, now.sent, old.keyAsks, now.keyAsks))
-        assertTrue(old.maxAgeMs >= 400)
-        assertTrue(now.maxAgeMs <= UdpVideoClient.MAX_AGE_MS, "oldest frame sent was ${now.maxAgeMs} ms old")
-        assertTrue(now.firstAfterStallIsKey)
-        assertTrue(now.keyAsks >= 1)
-    }
+    fun `stale and full queues bound age, ask for keyframes immediately, and reuse young keyframes`() {
+        // Immediate keyframe ask on stale poll
+        var stallNow = 0L
+        var stallAsks = 0
+        val stallQ = UdpSendQueue(clock = { stallNow }, onNeedKey = { stallAsks++ })
+        stallQ.maxAgeMs = 100
+        stallQ.offer(ByteArray(10), true)
+        stallNow = 1_000
+        val started = System.nanoTime()
+        assertNull(stallQ.poll(2_000), "stale frame dropped")
+        val tookMs = (System.nanoTime() - started) / 1_000_000
+        assertEquals(1, stallAsks, "asked for keyframe immediately")
+        assertTrue(tookMs < 1_000) { "poll waited $tookMs ms before asking" }
 
-    @Test
-    fun `a stale backlog goes on from a keyframe that is still young instead of starting over`() {
-        var now = 0L
-        var asks = 0
-        val q = UdpSendQueue(clock = { now }, onNeedKey = { asks++ })
-        q.offer(byteArrayOf(1), key = true)
-        now = 100; q.offer(byteArrayOf(2), key = false)
-        now = 200; q.offer(byteArrayOf(3), key = false)
-        now = 250; q.offer(byteArrayOf(4), key = true)
-        now = 300; q.offer(byteArrayOf(5), key = false)
-        now = 420  // the first is 420 ms old, the second keyframe 170
-        val a = q.poll(0) as UdpJob.Live
-        assertEquals(4, a.frame[0].toInt())
-        assertEquals(5, (q.poll(0) as UdpJob.Live).frame[0].toInt())
-        assertEquals(0, asks)
-    }
+        // Bounded age after 450 ms stall at 15 fps
+        val old = drainAfterStall(Long.MAX_VALUE, 66, 15, 450)
+        val fresh = drainAfterStall(UdpVideoClient.MAX_AGE_MS, 66, 15, 450)
+        assertTrue(old.maxAgeMs >= 400, "unbounded ages past 400ms")
+        assertTrue(fresh.maxAgeMs <= UdpVideoClient.MAX_AGE_MS, "oldest frame sent was ${fresh.maxAgeMs} ms old")
+        assertTrue(fresh.firstAfterStallIsKey, "restarts on keyframe")
+        assertTrue(fresh.keyAsks >= 1)
 
-    @Test
-    fun `a full queue still drops everything and a keyframe offered then starts afresh`() {
-        var now = 0L
-        val q = UdpSendQueue(capacity = 3, clock = { now })
-        q.offer(byteArrayOf(1), key = true)
-        q.offer(byteArrayOf(2), key = false)
-        q.offer(byteArrayOf(3), key = false)
-        assertTrue(q.offer(byteArrayOf(4), key = false))
-        assertEquals(0, q.size())
-        assertFalse(q.offer(byteArrayOf(5), key = false))
-        assertFalse(q.offer(byteArrayOf(6), key = true))
-        assertEquals(6, (q.poll(0) as UdpJob.Live).frame[0].toInt())
+        // Young keyframe inside stale backlog continues without asking
+        var youngNow = 0L
+        var youngAsks = 0
+        val youngQ = UdpSendQueue(clock = { youngNow }, onNeedKey = { youngAsks++ })
+        youngQ.offer(byteArrayOf(1), key = true)
+        youngNow = 100; youngQ.offer(byteArrayOf(2), key = false)
+        youngNow = 200; youngQ.offer(byteArrayOf(3), key = false)
+        youngNow = 250; youngQ.offer(byteArrayOf(4), key = true)
+        youngNow = 300; youngQ.offer(byteArrayOf(5), key = false)
+        youngNow = 420
+        assertEquals(4, (youngQ.poll(0) as UdpJob.Live).frame[0].toInt(), "starts at young keyframe")
+        assertEquals(5, (youngQ.poll(0) as UdpJob.Live).frame[0].toInt(), "keeps following frame")
+        assertEquals(0, youngAsks, "no keyframe ask needed")
+
+        // Full queue drops everything until next keyframe
+        val fullQ = UdpSendQueue(capacity = 3, clock = { 0L })
+        fullQ.offer(byteArrayOf(1), key = true)
+        fullQ.offer(byteArrayOf(2), key = false)
+        fullQ.offer(byteArrayOf(3), key = false)
+        assertTrue(fullQ.offer(byteArrayOf(4), key = false), "full queue asks for keyframe")
+        assertEquals(0, fullQ.size())
+        assertFalse(fullQ.offer(byteArrayOf(5), key = false), "non-key ignored while waiting")
+        assertFalse(fullQ.offer(byteArrayOf(6), key = true), "keyframe accepted")
+        assertEquals(6, (fullQ.poll(0) as UdpJob.Live).frame[0].toInt())
     }
 
     // ---- repairs
 
     @Test
-    fun `repair credit counts the header and the short last fragment`() {
+    fun `repair credit accounts for headers and tails, paces without blocking live frames, and allows re-requests`() {
         var now = 0L
-        val q = UdpSendQueue(clock = { now })
-        q.repairBps = 80_000  // ten bytes of credit per millisecond
+        val creditQ = UdpSendQueue(clock = { now })
+        creditQ.repairBps = 80_000  // 10 bytes/ms
         val frame = UdpFrame(5, ByteArray(30 * UdpWire.MAX_PAYLOAD + 1), key = false)
-        repeat(29) { assertTrue(q.offerRepair(frame, it)) }
-        assertFalse(q.offerRepair(frame, 0))
-        assertFalse(q.offerRepair(frame, -1))
-        assertFalse(q.offerRepair(frame, frame.count))
-        assertTrue(q.offerRepair(frame, 30))
-        assertTrue(q.offerRepair(frame, 29))
-        val indexes = (0 until 29).toList() + listOf(30, 29)
-        for (index in indexes) {
-            val repair = q.poll(0) as UdpJob.Repair
+        repeat(29) { assertTrue(creditQ.offerRepair(frame, it)) }
+        assertFalse(creditQ.offerRepair(frame, 0), "duplicate repair")
+        assertFalse(creditQ.offerRepair(frame, -1), "negative index")
+        assertFalse(creditQ.offerRepair(frame, frame.count), "out of bounds index")
+        assertTrue(creditQ.offerRepair(frame, 30))
+        assertTrue(creditQ.offerRepair(frame, 29))
+        for (index in (0 until 29).toList() + listOf(30, 29)) {
+            val repair = creditQ.poll(0) as UdpJob.Repair
             assertSame(frame, repair.frame)
             assertEquals(index, repair.index)
         }
-        // The 30 full fragments and the ten-byte tail spent 33280 bytes, leaving 512 owed
-        assertTrue(q.offerRepair(frame, 0))
+        assertTrue(creditQ.offerRepair(frame, 0))
         now = 51
-        assertNull(q.poll(0))
+        assertNull(creditQ.poll(0), "not enough repair credit at 51 ms")
         now = 52
-        assertTrue(q.poll(0) is UdpJob.Repair)
-    }
+        assertTrue(creditQ.poll(0) is UdpJob.Repair, "repair credit available at 52 ms")
 
-    @Test
-    fun `repairs are spread over time, expire, and don't hold up a live frame`() {
-        var now = 0L
-        val q = UdpSendQueue(clock = { now })
-        q.repairBps = UdpVideoClient.repairBpsFor(8_000_000)  // 2.4 Mbps
-        q.offer(ByteArray(10), key = true)
-        q.poll(0)
+        var paceNow = 0L
+        val paceQ = UdpSendQueue(clock = { paceNow })
+        paceQ.repairBps = UdpVideoClient.repairBpsFor(8_000_000)
+        paceQ.offer(ByteArray(10), key = true)
+        paceQ.poll(0)
         val whole = UdpFrame(1, ByteArray(1000 * UdpWire.MAX_PAYLOAD), key = false)
-        repeat(whole.count) { q.offerRepair(whole, it) }
-        assertFalse(q.offerRepair(whole, 0), "the same datagram asked for twice waits once")
+        repeat(whole.count) { paceQ.offerRepair(whole, it) }
+        assertFalse(paceQ.offerRepair(whole, 0), "duplicate datagram waits once")
         var repaired = 0
         var repairedBytes = 0
         var bytesAt100 = 0
         var liveWaited = -1L
-        while (now < 600) {
-            if (now == 40L) q.offer(ByteArray(10), key = true)
+        while (paceNow < 600) {
+            if (paceNow == 40L) paceQ.offer(ByteArray(10), key = true)
             while (true) {
-                when (val job = q.poll(0)) {
+                when (val job = paceQ.poll(0)) {
                     is UdpJob.Repair -> { repaired++; repairedBytes += UdpWire.fragmentSize(job.frame, job.index) }
-                    is UdpJob.Live -> liveWaited = now - job.atMs
+                    is UdpJob.Live -> liveWaited = paceNow - job.atMs
                     null -> break
                 }
             }
-            if (now == 100L) bytesAt100 = repairedBytes
-            now++
+            if (paceNow == 100L) bytesAt100 = repairedBytes
+            paceNow++
         }
-        println("whole 1 MB frame asked for again: sent %d KB in the first 100 ms and %d KB in all (the rest expired); old code sent 1000 KB at once; live frame waited %d ms"
-            .format(bytesAt100 / 1000, repairedBytes / 1000, liveWaited))
         assertTrue(bytesAt100 <= UdpVideoClient.REPAIR_BURST + 2_400_000 / 8 / 10 + UdpWire.HEADER + UdpWire.MAX_PAYLOAD, "$bytesAt100 bytes in 100 ms")
         assertTrue(repaired < 400, "$repaired datagrams in all")
-        assertTrue(liveWaited in 0..1, "the live frame waited $liveWaited ms")
+        assertTrue(liveWaited in 0..1, "live frame waited $liveWaited ms")
+
+        var reNow = 0L
+        val reQ = UdpSendQueue(clock = { reNow })
+        val small = UdpFrame(5, ByteArray(2201), key = false)
+        assertTrue(reQ.offerRepair(small, 2))
+        assertTrue(reQ.poll(0) is UdpJob.Repair)
+        assertTrue(reQ.offerRepair(small, 2), "re-requested after sent")
+        reNow = UdpVideoClient.REPAIR_TTL_MS + 1
+        assertEquals(null, reQ.poll(0), "expired repair dropped")
+        assertTrue(reQ.offerRepair(small, 2), "re-requested after expiry")
     }
 
     @Test
@@ -183,19 +175,6 @@ class UdpLatencyTest {
         println("150 KB keyframe asked for again on a thin link: %d of 140 datagrams out before they expire with the quota, %d without".format(held, exempt))
         assertTrue(held < 140)
         assertEquals(140, exempt)
-    }
-
-    @Test
-    fun `a repair asked for again after it went out is sent again`() {
-        var now = 0L
-        val q = UdpSendQueue(clock = { now })
-        val frame = UdpFrame(5, ByteArray(2201), key = false)
-        assertTrue(q.offerRepair(frame, 2))
-        assertTrue(q.poll(0) is UdpJob.Repair)
-        assertTrue(q.offerRepair(frame, 2))
-        now = UdpVideoClient.REPAIR_TTL_MS + 1
-        assertEquals(null, q.poll(0))  // too late: the desktop gave up on it
-        assertTrue(q.offerRepair(frame, 2))
     }
 
     // On the real client over loopback: a whole-frame request used to go out at once from the thread reading feedback
@@ -350,45 +329,32 @@ class UdpLatencyTest {
     }
 
     @Test
-    fun `a socket that blocks on every keyframe makes Dynamic cut, though the frames behind it are dropped unsent`() {
-        // 5 Mbps into a socket that takes 4: each keyframe blocks 0.3 s and the frames behind it age out unsent
-        val r = zeroDelay(1920, 1080, 30, 60, blockedAtBps = 4_000_000, still = true, startBps = 5_000_000)
-        println("keyframes blocking a 4 Mbps socket, video starting at 5.0 Mbps: ends at %.1f Mbps, never above %.1f Mbps in the second half; queue read up to %d ms"
-            .format(r.bitrate / 1e6, r.lateMaxBitrate / 1e6, r.maxPressureMs))
-        assertTrue(r.lateMaxBitrate <= 4_000_000, "kept up to ${r.lateMaxBitrate}")
-    }
+    fun `blocking sockets make Dynamic cut while paced keyframes and pacing waits do not read as congestion`() {
+        val blocked = zeroDelay(1920, 1080, 30, 60, blockedAtBps = 4_000_000, still = true, startBps = 5_000_000)
+        assertTrue(blocked.lateMaxBitrate <= 4_000_000, "blocking socket kept up to ${blocked.lateMaxBitrate}")
 
-    @Test
-    fun `a big keyframe paced out doesn't read as congestion or collapse Dynamic`() {
-        // A still scene on an unconstrained link, its keyframe 0.4 s of video, paced at 1.2 times the video: it takes
-        // 0.33 s to go out and the frames behind it wait that long on purpose
         for (start in listOf(5_000_000, 10_000_000)) {
-            val r = zeroDelay(1920, 1080, 30, 60, still = true, startBps = start, keySeconds = 0.4)
-            println("0.4 s keyframes paced at 1.2x, video starting at %d Mbps: %s Mbps every 5 s; queue read up to %d ms"
-                .format(start / 1_000_000, r.path.joinToString(" ") { "%.1f".format(it / 1e6) }, r.maxPressureMs))
-            assertTrue(r.bitrate >= start * 0.9, "ended at ${r.bitrate}")
-            assertTrue(r.maxPressureMs <= DynamicBitrate.CLEAR_MS, "queue read ${r.maxPressureMs} ms")
+            val paced = zeroDelay(1920, 1080, 30, 60, still = true, startBps = start, keySeconds = 0.4)
+            assertTrue(paced.bitrate >= start * 0.9, "paced keyframe at $start ended at ${paced.bitrate}")
+            assertTrue(paced.maxPressureMs <= DynamicBitrate.CLEAR_MS, "paced keyframe at $start queue ${paced.maxPressureMs} ms")
         }
-    }
 
-    @Test
-    fun `frames waiting out the sender's own pacing aren't stale`() {
         var now = 0L
         var slept = 0L
         var asks = 0
         val stale = ArrayList<Long>()
         val q = UdpSendQueue(clock = { now }, onNeedKey = { asks++ }, onStale = { stale.add(it) }, paced = { slept })
         q.offer(byteArrayOf(1), key = true)
-        q.poll(0)  // the keyframe goes out, paced
+        q.poll(0)
         now = 33; q.offer(byteArrayOf(2), key = false)
         now = 66; q.offer(byteArrayOf(3), key = false)
-        now = 450; slept = 400  // 0.4 s of it was pacing
-        assertEquals(17, q.oldestAgeMs())
+        now = 450; slept = 400
+        assertEquals(17, q.oldestAgeMs(), "pacing subtracted from age")
         assertEquals(2, (q.poll(0) as UdpJob.Live).frame[0].toInt())
         assertEquals(0, asks)
         assertTrue(stale.isEmpty())
-        now = 900  // now it waits on something else for half a second
-        assertEquals(null, q.poll(0))
+        now = 900
+        assertEquals(null, q.poll(0), "non-pacing wait is stale")
         assertEquals(1, asks)
         assertTrue(stale.single() >= UdpVideoClient.MAX_AGE_MS)
     }

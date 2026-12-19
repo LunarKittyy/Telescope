@@ -13,33 +13,34 @@ class PhoneStatsTest {
     private val stats = PhoneStats { now }
 
     @Test
-    fun `measures nothing until the desktop asks, and stops when it lets go`() {
+    fun `measures only while leased, clears on release, expires after lease, and uses monotonic clock`() {
         stats.addEncode(12.0)
         stats.addQueue(5)
-        assertNull(stats.report(30.0, 0, null))
+        assertNull(stats.report(30.0, 0, null), "unleased")
         stats.ask(true)
         stats.addEncode(12.0)
         assertEquals(12.0, stats.report(null, null, null)?.encode_ms)
         stats.ask(false)
-        assertFalse(stats.active())
+        assertFalse(stats.active(), "released")
         assertNull(stats.report(null, null, null))
         stats.ask(true)
         assertNull(stats.report(null, null, null)!!.encode_ms, "what was measured before is gone")
-    }
 
-    @Test
-    fun `a desktop that stops asking times out`() {
-        stats.ask(true)
         now += PhoneStats.LEASE_MS - 1
-        assertTrue(stats.active())
+        assertTrue(stats.active(), "still active before lease expiry")
         now += 2
-        assertFalse(stats.active())
+        assertFalse(stats.active(), "expired after lease")
         stats.addEncode(9.0)
-        assertNull(stats.report(null, null, null))
+        assertNull(stats.report(null, null, null), "no report after expiry")
+
+        val live = PhoneStats()
+        live.ask(true)
+        assertTrue(live.active())
+        assertTrue(kotlin.math.abs(PhoneStats.monotonicMs() - System.nanoTime() / 1_000_000) < 1_000, "monotonic clock")
     }
 
     @Test
-    fun `averages encode times, keeps the slowest and the longest queue over two seconds`() {
+    fun `averages encode times, keeps peak queue over window, and omits unmeasured fields`() {
         stats.ask(true)
         stats.addEncode(10.0); stats.addEncode(20.0); stats.addEncode(30.0)
         stats.addQueue(3); stats.addQueue(40)
@@ -53,54 +54,33 @@ class PhoneStatsTest {
         now += PhoneStats.WINDOW_MS + 1
         stats.ask(true)
         assertNull(stats.report(null, null, null)!!.queue_ms, "old samples fall out of the window")
+
+        val empty = stats.report(0.0, null, Float.NaN)!!
+        assertNull(empty.encoder_fps)
+        assertNull(empty.thermal)
+        assertNull(empty.thermal_headroom)
+        assertEquals("{}", Json.encodeToString(empty), "unmeasured fields omitted")
     }
 
     @Test
-    fun `leaves out what could not be measured`() {
-        stats.ask(true)
-        val r = stats.report(0.0, null, Float.NaN)!!
-        assertNull(r.encoder_fps)
-        assertNull(r.thermal)
-        assertNull(r.thermal_headroom)
-        assertEquals("{}", Json.encodeToString(r))
-    }
-
-    @Test
-    fun `a camera timestamp only counts when it is on the clock it is compared with`() {
+    fun `delayMs resolves single-clock, dual-clock, and named-clock camera timestamps`() {
         val nowNs = 50_000_000_000L
-        assertEquals(25.0, PhoneStats.delayMs((nowNs - 25_000_000L) / 1000, nowNs)!!, 0.001)
+        assertEquals(25.0, PhoneStats.delayMs((nowNs - 25_000_000L) / 1000, nowNs)!!, 0.001, "single clock")
         assertNull(PhoneStats.delayMs((nowNs + 5_000_000L) / 1000, nowNs), "from the future")
-        assertNull(PhoneStats.delayMs(1_000_000L, nowNs), "from another clock, seconds away")
-        assertNull(PhoneStats.delayMs(0, nowNs))
-    }
+        assertNull(PhoneStats.delayMs(1_000_000L, nowNs), "seconds away")
+        assertNull(PhoneStats.delayMs(0, nowNs), "zero stamp")
 
-    @Test
-    fun `a timestamp is read on whichever clock it is from, even after the phone slept`() {
-        val monoNs = 50_000_000_000L
-        val realNs = monoNs + 3_600_000_000_000L
-        assertEquals(25.0, PhoneStats.delayMs((monoNs - 25_000_000L) / 1000, monoNs, realNs)!!, 0.001, "monotonic stamp")
-        assertEquals(25.0, PhoneStats.delayMs((realNs - 25_000_000L) / 1000, monoNs, realNs)!!, 0.001, "elapsed-realtime stamp")
-        assertNull(PhoneStats.delayMs(1_000_000L, monoNs, realNs), "on neither")
-    }
+        val realFar = nowNs + 3_600_000_000_000L
+        assertEquals(25.0, PhoneStats.delayMs((nowNs - 25_000_000L) / 1000, nowNs, realFar)!!, 0.001, "monotonic stamp")
+        assertEquals(25.0, PhoneStats.delayMs((realFar - 25_000_000L) / 1000, nowNs, realFar)!!, 0.001, "elapsed-realtime stamp")
+        assertNull(PhoneStats.delayMs(1_000_000L, nowNs, realFar), "on neither")
 
-    @Test
-    fun `a camera that names its clock is read on it, even when the phone has slept only a moment`() {
-        // Slept 20 ms in all: both clocks give a believable delay for the same stamp, and only the camera knows which is right
-        val monoNs = 50_000_000_000L
-        val realNs = monoNs + 20_000_000L
-        val stamp = (realNs - 93_000_000L) / 1000
-        assertEquals(93.0, PhoneStats.delayMs(stamp, monoNs, realNs, realtime = true)!!, 0.001)
-        assertEquals(73.0, PhoneStats.delayMs(stamp, monoNs, realNs, realtime = null)!!, 0.001, "unnamed: the first believable clock")
-        assertEquals(93.0, PhoneStats.delayMs((monoNs - 93_000_000L) / 1000, monoNs, realNs, realtime = false)!!, 0.001)
-        assertNull(PhoneStats.delayMs((monoNs - 93_000_000L) / 1000, monoNs, realNs + 9_000_000_000L, realtime = true), "a named clock is not second-guessed")
-    }
-
-    @Test
-    fun `the lease runs on the monotonic clock, not the wall clock`() {
-        val live = PhoneStats()
-        live.ask(true)
-        assertTrue(live.active())
-        assertTrue(kotlin.math.abs(PhoneStats.monotonicMs() - System.nanoTime() / 1_000_000) < 1_000)
+        val realClose = nowNs + 20_000_000L
+        val stamp = (realClose - 93_000_000L) / 1000
+        assertEquals(93.0, PhoneStats.delayMs(stamp, nowNs, realClose, realtime = true)!!, 0.001, "named realtime")
+        assertEquals(73.0, PhoneStats.delayMs(stamp, nowNs, realClose, realtime = null)!!, 0.001, "unnamed picks first believable")
+        assertEquals(93.0, PhoneStats.delayMs((nowNs - 93_000_000L) / 1000, nowNs, realClose, realtime = false)!!, 0.001, "named monotonic")
+        assertNull(PhoneStats.delayMs((nowNs - 93_000_000L) / 1000, nowNs, realClose + 9_000_000_000L, realtime = true), "named clock not second-guessed")
     }
 
     @Test
@@ -125,31 +105,20 @@ class PhoneStatsTest {
     }
 
     @Test
-    fun `stamp clock is read from the timestamp itself`() {
+    fun `stampClock identifies realtime vs monotonic clocks using delay and camera source`() {
         val monoNs = 5_000_000_000_000L
-        val realNs = 9_000_000_000_000L
-        assertEquals(true, PhoneStats.stampClock((realNs - 25_000_000L) / 1000, monoNs, realNs), "realtime stamp")
-        assertEquals(false, PhoneStats.stampClock((monoNs - 25_000_000L) / 1000, monoNs, realNs), "monotonic stamp")
-        assertNull(PhoneStats.stampClock(1_000_000L, monoNs, realNs), "neither")
-        assertNull(PhoneStats.stampClock(0, monoNs, realNs), "no stamp")
-    }
+        val realFar = 9_000_000_000_000L
+        assertEquals(true, PhoneStats.stampClock((realFar - 25_000_000L) / 1000, monoNs, realFar), "realtime stamp")
+        assertEquals(false, PhoneStats.stampClock((monoNs - 25_000_000L) / 1000, monoNs, realFar), "monotonic stamp")
+        assertNull(PhoneStats.stampClock(1_000_000L, monoNs, realFar), "neither")
+        assertNull(PhoneStats.stampClock(0, monoNs, realFar), "no stamp")
 
-    @Test
-    fun `stamp clock takes the smaller delay when both fit`() {
-        val monoNs = 5_000_000_000_000L
-        val realNs = monoNs + 100_000_000L
-        assertEquals(false, PhoneStats.stampClock((monoNs - 10_000_000L) / 1000, monoNs, realNs))
-        assertEquals(true, PhoneStats.stampClock((realNs - 10_000_000L) / 1000, monoNs, realNs))
-    }
-
-    @Test
-    fun `stamp clock follows the camera's source when both fit`() {
-        val monoNs = 5_000_000_000_000L
-        val realNs = monoNs + 100_000_000L
-        // A realtime stamp older than the clocks' difference looks monotonic by delay alone
-        val old = (realNs - 150_000_000L) / 1000
-        assertEquals(false, PhoneStats.stampClock(old, monoNs, realNs), "unknown: smaller delay")
-        assertEquals(true, PhoneStats.stampClock(old, monoNs, realNs, true), "camera says realtime")
-        assertEquals(false, PhoneStats.stampClock((monoNs - 10_000_000L) / 1000, monoNs, realNs, false), "camera says monotonic")
+        val realNear = monoNs + 100_000_000L
+        assertEquals(false, PhoneStats.stampClock((monoNs - 10_000_000L) / 1000, monoNs, realNear), "closer monotonic")
+        assertEquals(true, PhoneStats.stampClock((realNear - 10_000_000L) / 1000, monoNs, realNear), "closer realtime")
+        val old = (realNear - 150_000_000L) / 1000
+        assertEquals(false, PhoneStats.stampClock(old, monoNs, realNear), "unknown prefers smaller delay")
+        assertEquals(true, PhoneStats.stampClock(old, monoNs, realNear, true), "camera says realtime")
+        assertEquals(false, PhoneStats.stampClock((monoNs - 10_000_000L) / 1000, monoNs, realNear, false), "camera says monotonic")
     }
 }

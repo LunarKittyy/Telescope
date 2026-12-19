@@ -181,32 +181,69 @@ class DynamicBitrateSimTest {
     }
 
     @Test
-    fun `strong wifi climbs to the ceiling and stays there`() {
-        val (dyn, autoR, _) = compare("Strong Wi-Fi, 60 Mbps", { 60.0 }, 60)
-        assertTrue(dyn.bitrates.last() == top, "reaches the ceiling")
-        assertTrue(dyn.meanMbps > autoR.meanMbps * 1.8, "sends much more than Auto")
-        assertTrue(dyn.p95Ms < 150, "stays quick: ${dyn.p95Ms}")
-        assertTrue(dyn.skips == 0)
+    fun `strong links climb to each resolution's ceiling without lag`() {
+        val (wifi, wifiAuto, _) = compare("Strong Wi-Fi, 60 Mbps", { 60.0 }, 60)
+        assertTrue(wifi.bitrates.last() == top, "1080p Wi-Fi reaches ceiling")
+        assertTrue(wifi.meanMbps > wifiAuto.meanMbps * 1.8, "1080p Wi-Fi sends much more than Auto")
+        assertTrue(wifi.p95Ms < 150, "1080p Wi-Fi stays quick: ${wifi.p95Ms}")
+        assertTrue(wifi.skips == 0, "1080p Wi-Fi has zero skips")
+
+        val (usb, _, _) = compare("USB, 300 Mbps", { 300.0 }, 40)
+        assertTrue(usb.bitrates.last() == top, "USB reaches ceiling")
+        assertTrue(usb.p95Ms < 50, "USB p95: ${usb.p95Ms}")
+
+        val top720 = H264Stream.dynamicCeiling(1280, 720, 30)
+        val (hd, _, _) = compare("720p30 on strong Wi-Fi", { 60.0 }, 40,
+            auto = H264Stream.defaultBitrate(1280, 720, 30), ceiling = top720)
+        assertTrue(hd.bitrates.last() == top720, "720p ceiling: ${hd.bitrates.last()}")
+        assertTrue(hd.p95Ms < 50, "720p p95: ${hd.p95Ms}")
+
+        val auto4k = H264Stream.defaultBitrate(3840, 2160, 30)
+        val top4k = H264Stream.dynamicCeiling(3840, 2160, 30)
+        assertTrue(top4k in 75_000_000..85_000_000, "4K ceiling: $top4k")
+        val (uhd, uhdAuto, _) = compare("4K30 on very strong Wi-Fi, 200 Mbps", { 200.0 }, 40, auto = auto4k, ceiling = top4k)
+        assertTrue(uhd.bitrates.last() == top4k, "4K reaches ceiling: ${uhd.bitrates.last()}")
+        assertTrue(uhd.meanMbps > uhdAuto.meanMbps * 1.8 && uhd.p95Ms < 100, "4K: ${uhd.meanMbps} ${uhd.p95Ms}")
     }
 
     @Test
-    fun `weak wifi settles just under the link without lag or a sawtooth`() {
-        val (dyn, autoR, maxed) = compare("Weak Wi-Fi, 5 Mbps", { 5.0 }, 90)
-        assertTrue(dyn.p95Ms < 400, "no lag: ${dyn.p95Ms}")
-        assertTrue(dyn.bitrates.take(5).all { it >= 3_800_000 }, "doesn't overshoot on the way down: ${dyn.bitrates.take(5)}")
-        assertTrue(autoR.p95Ms > 1_000 && maxed.p95Ms > 1_000, "the fixed ones lag")
-        assertTrue(dyn.meanMbps > 3.5, "uses most of the link: ${dyn.meanMbps}")
-        assertTrue(dyn.bitrates.drop(20).all { it in 4_000_000..7_000_000 }, "settles near it: ${dyn.bitrates.drop(20)}")
-        assertTrue(swings(dyn, 20) <= 12, "doesn't keep swinging: ${swings(dyn, 20)}")
+    fun `constrained and noisy steady links settle under capacity without lag or sawtooth`() {
+        val (weak, weakAuto, weakMax) = compare("Weak Wi-Fi, 5 Mbps", { 5.0 }, 90)
+        assertTrue(weak.p95Ms < 400, "weak Wi-Fi no lag: ${weak.p95Ms}")
+        assertTrue(weak.bitrates.take(5).all { it >= 3_800_000 }, "weak Wi-Fi no initial overshoot: ${weak.bitrates.take(5)}")
+        assertTrue(weakAuto.p95Ms > 1_000 && weakMax.p95Ms > 1_000, "weak Wi-Fi fixed modes lag")
+        assertTrue(weak.meanMbps > 3.5, "weak Wi-Fi uses link: ${weak.meanMbps}")
+        assertTrue(weak.bitrates.drop(20).all { it in 4_000_000..7_000_000 }, "weak Wi-Fi settles: ${weak.bitrates.drop(20)}")
+        assertTrue(swings(weak, 20) <= 12, "weak Wi-Fi swings: ${swings(weak, 20)}")
+
+        val rnd = Random(3)
+        val noise = DoubleArray(1200) { 12.0 * (0.7 + 0.6 * rnd.nextDouble()) }
+        val (noisy, noisyAuto, _) = compare("Noisy Wi-Fi: 12 Mbps +-30% every 100 ms", { ms -> noise[(ms / 100).toInt() % noise.size] }, 100)
+        assertTrue(noisy.p95Ms < 300, "noisy Wi-Fi p95 ${noisy.p95Ms}")
+        assertTrue(noisy.meanMbps > noisyAuto.meanMbps, "noisy Wi-Fi beats Auto: ${noisy.meanMbps}")
+        assertTrue(swings(noisy, 20) <= 10, "noisy Wi-Fi swings: ${swings(noisy, 20)}")
+        assertTrue(noisy.bitrates.drop(20).all { it in 7_000_000..16_000_000 }, "noisy Wi-Fi stays near link: ${noisy.bitrates.drop(20)}")
+
+        val auto4k = H264Stream.defaultBitrate(3840, 2160, 30)
+        val (uhd, _, uhdMax) = compare("4K30 on 50 Mbps Wi-Fi", { 50.0 }, 90, auto = auto4k,
+            ceiling = H264Stream.dynamicCeiling(3840, 2160, 30))
+        assertTrue(uhd.p95Ms < 300 && uhdMax.p95Ms > 1_000, "4K 50 Mbps: ${uhd.p95Ms} ${uhdMax.p95Ms}")
+        assertTrue(uhd.bitrates.drop(30).all { it in 35_000_000..62_000_000 }, "4K 50 Mbps settles: ${uhd.bitrates.drop(30)}")
     }
 
     @Test
-    fun `a link that drops recovers within seconds and climbs back after`() {
-        val link = Link { ms -> if (ms in 30_000 until 60_000) 4.0 else 25.0 }
-        val (dyn, _, _) = compare("Wi-Fi drops from 25 to 4 Mbps at 30 s, back at 60 s", link, 100)
-        assertTrue(dyn.bitrates[33] <= 4_000_000, "down within 3 s: ${dyn.bitrates[33]}")
-        assertTrue(dyn.bitrates[99] >= 15_000_000, "back up by the end: ${dyn.bitrates[99]}")
-        assertTrue(dyn.p95Ms < 400, "p95 ${dyn.p95Ms}")
+    fun `link drops and gradual fades follow capacity down and climb back`() {
+        val stepLink = Link { ms -> if (ms in 30_000 until 60_000) 4.0 else 25.0 }
+        val (dropped, _, _) = compare("Wi-Fi drops from 25 to 4 Mbps at 30 s, back at 60 s", stepLink, 100)
+        assertTrue(dropped.bitrates[33] <= 4_000_000, "step drop down within 3 s: ${dropped.bitrates[33]}")
+        assertTrue(dropped.bitrates[99] >= 15_000_000, "step drop back up: ${dropped.bitrates[99]}")
+        assertTrue(dropped.p95Ms < 400, "step drop p95 ${dropped.p95Ms}")
+
+        val walkLink = Link { ms -> val t = (ms / 1000.0).coerceAtMost(120.0); if (t < 60) 30 - 27 * t / 60 else 3 + 27 * (t - 60) / 60 }
+        val (walk, walkAuto, walkMax) = compare("Walking away: 30 Mbps down to 3 over 60 s, back over 60 s", walkLink, 130)
+        assertTrue(walk.p95Ms < 400 && walk.p95Ms < walkAuto.p95Ms && walk.p95Ms < walkMax.p95Ms, "walk p95 ${walk.p95Ms}")
+        assertTrue(walk.bitrates[60] <= 4_000_000, "walk down with link: ${walk.bitrates[60]}")
+        assertTrue(walk.bitrates[125] >= 15_000_000, "walk back up: ${walk.bitrates[125]}")
     }
 
     @Test
@@ -230,92 +267,27 @@ class DynamicBitrateSimTest {
     }
 
     @Test
-    fun `usb climbs to the ceiling`() {
-        val (dyn, _, _) = compare("USB, 300 Mbps", { 300.0 }, 40)
-        assertTrue(dyn.bitrates.last() == top)
-        assertTrue(dyn.p95Ms < 50)
-    }
+    fun `still scenes hold flat on unused budget and settle quickly once motion starts`() {
+        val (still, _, _) = compare("Strong Wi-Fi, still scene (20% of the budget)", { 60.0 }, 40, usage = { 0.2 })
+        assertTrue(still.bitrates.all { it == still.bitrates.first() }, "still scene stays at Auto's rate")
 
-    @Test
-    fun `a still scene doesn't climb on a budget it isn't using`() {
-        val (dyn, _, _) = compare("Strong Wi-Fi, still scene (20% of the budget)", { 60.0 }, 40, usage = { 0.2 })
-        assertTrue(dyn.bitrates.all { it == dyn.bitrates.first() }, "stays at Auto's rate")
-    }
-
-    @Test
-    fun `a still scene that starts moving on a middling link settles quickly`() {
-        val (dyn, _, _) = compare("10 Mbps Wi-Fi, still for 20 s then moving", { 10.0 }, 60,
+        val (moving, _, _) = compare("10 Mbps Wi-Fi, still for 20 s then moving", { 10.0 }, 60,
             usage = { ms -> if (ms < 20_000) 0.2 else 0.9 })
-        assertTrue(dyn.p95Ms < 300, "p95 ${dyn.p95Ms}")
-        assertTrue(dyn.bitrates.drop(30).all { it in 8_000_000..13_500_000 }, "settles: ${dyn.bitrates.drop(30)}")
-        assertTrue(swings(dyn, 30) <= 6, "doesn't keep swinging: ${swings(dyn, 30)}")
+        assertTrue(moving.p95Ms < 300, "still-to-moving p95 ${moving.p95Ms}")
+        assertTrue(moving.bitrates.drop(30).all { it in 8_000_000..13_500_000 }, "still-to-moving settles: ${moving.bitrates.drop(30)}")
+        assertTrue(swings(moving, 30) <= 6, "still-to-moving swings: ${swings(moving, 30)}")
     }
 
     @Test
-    fun `walking away from the router and back follows the link`() {
-        // 30 Mbps down to 3 over a minute, then back up over the next.
-        val link = Link { ms -> val t = (ms / 1000.0).coerceAtMost(120.0); if (t < 60) 30 - 27 * t / 60 else 3 + 27 * (t - 60) / 60 }
-        val (dyn, autoR, maxed) = compare("Walking away: 30 Mbps down to 3 over 60 s, back over 60 s", link, 130)
-        assertTrue(dyn.p95Ms < 400 && dyn.p95Ms < autoR.p95Ms && dyn.p95Ms < maxed.p95Ms, "p95 ${dyn.p95Ms}")
-        assertTrue(dyn.bitrates[60] <= 4_000_000, "down with the link: ${dyn.bitrates[60]}")
-        assertTrue(dyn.bitrates[125] >= 15_000_000, "back up with it: ${dyn.bitrates[125]}")
-    }
+    fun `dynamic frame rate steps down on very thin links and recovers on flaky or fading links`() {
+        val (w720, h720) = 1280 to 720
+        val thin = simulate("Dynamic at 0.7 Mbps", H264Stream.DYNAMIC, { 0.7 }, 90, w = w720, h = h720, stepFps = true,
+            auto = H264Stream.defaultBitrate(w720, h720, 30), ceiling = H264Stream.dynamicCeiling(w720, h720, 30))
+        assertTrue(thin.fpsSteps.isNotEmpty() && thin.fpsSteps.first().first < 10_000, "thin link first step: ${thin.fpsSteps}")
+        val thinFps = thin.fpsSteps.last().second
+        assertTrue(thin.framesLate >= thinFps * 10 * 0.8, "thin link delivered ${thin.framesLate} frames at $thinFps fps")
+        assertTrue(thin.p95Ms < 1_000, "thin link p95 ${thin.p95Ms} ms")
 
-    @Test
-    fun `noisy but steady wifi doesn't make it jump around`() {
-        // 12 Mbps give or take 30%, a new value every 100 ms: ordinary Wi-Fi.
-        val rnd = Random(3)
-        val noise = DoubleArray(1200) { 12.0 * (0.7 + 0.6 * rnd.nextDouble()) }
-        val (dyn, autoR, _) = compare("Noisy Wi-Fi: 12 Mbps +-30% every 100 ms", { ms -> noise[(ms / 100).toInt() % noise.size] }, 100)
-        assertTrue(dyn.p95Ms < 300, "p95 ${dyn.p95Ms}")
-        assertTrue(dyn.meanMbps > autoR.meanMbps, "more than Auto: ${dyn.meanMbps}")
-        assertTrue(swings(dyn, 20) <= 10, "doesn't keep swinging: ${swings(dyn, 20)}")
-        assertTrue(dyn.bitrates.drop(20).all { it in 7_000_000..16_000_000 }, "stays near the link: ${dyn.bitrates.drop(20)}")
-    }
-
-    @Test
-    fun `a 720p stream tops out at its own ceiling`() {
-        val top720 = H264Stream.dynamicCeiling(1280, 720, 30)
-        val (dyn, _, _) = compare("720p30 on strong Wi-Fi", { 60.0 }, 40,
-            auto = H264Stream.defaultBitrate(1280, 720, 30), ceiling = top720)
-        assertTrue(dyn.bitrates.last() == top720, "${dyn.bitrates.last()}")
-        assertTrue(dyn.p95Ms < 50)
-    }
-
-    @Test
-    fun `4k gets far more than auto's 30 mbps when the link has it`() {
-        val auto4k = H264Stream.defaultBitrate(3840, 2160, 30)
-        val top4k = H264Stream.dynamicCeiling(3840, 2160, 30)
-        assertTrue(top4k in 75_000_000..85_000_000, "$top4k")
-        val (dyn, autoR, _) = compare("4K30 on very strong Wi-Fi, 200 Mbps", { 200.0 }, 40, auto = auto4k, ceiling = top4k)
-        assertTrue(dyn.bitrates.last() == top4k, "${dyn.bitrates.last()}")
-        assertTrue(dyn.meanMbps > autoR.meanMbps * 1.8 && dyn.p95Ms < 100, "${dyn.meanMbps} ${dyn.p95Ms}")
-    }
-
-    @Test
-    fun `4k on a link that can't carry the ceiling settles under it`() {
-        val auto4k = H264Stream.defaultBitrate(3840, 2160, 30)
-        val (dyn, _, maxed) = compare("4K30 on 50 Mbps Wi-Fi", { 50.0 }, 90, auto = auto4k,
-            ceiling = H264Stream.dynamicCeiling(3840, 2160, 30))
-        assertTrue(dyn.p95Ms < 300 && maxed.p95Ms > 1_000, "${dyn.p95Ms} ${maxed.p95Ms}")
-        assertTrue(dyn.bitrates.drop(30).all { it in 35_000_000..62_000_000 }, "${dyn.bitrates.drop(30)}")
-    }
-
-    @Test
-    fun `a link thinner than the lowest bitrate steps the frame rate down soon and gets frames through`() {
-        val (w, h) = 1280 to 720
-        val r = simulate("Dynamic at 0.7 Mbps", H264Stream.DYNAMIC, { 0.7 }, 90, w = w, h = h, stepFps = true,
-            auto = H264Stream.defaultBitrate(w, h, 30), ceiling = H264Stream.dynamicCeiling(w, h, 30))
-        println("\n$r\n  frame rate steps: ${r.fpsSteps}  frames in the last 10 s: ${r.framesLate}")
-        println("  bitrate each second (Mbps): " + r.bitrates.joinToString(" ") { "%.1f".format(it / 1e6) })
-        assertTrue(r.fpsSteps.isNotEmpty() && r.fpsSteps.first().first < 10_000, "first step at ${r.fpsSteps}")
-        val fps = r.fpsSteps.last().second
-        assertTrue(r.framesLate >= fps * 10 * 0.8, "${r.framesLate} frames in 10 s at $fps fps")
-        assertTrue(r.p95Ms < 1_000, "p95 ${r.p95Ms} ms")
-    }
-
-    @Test
-    fun `flaky but adequate wifi keeps the frame rate`() {
         for (seed in listOf(7, 21, 99)) {
             val rnd = Random(seed)
             val speeds = DoubleArray(240) { 4.0 + rnd.nextDouble() * 16.0 }
@@ -324,14 +296,12 @@ class DynamicBitrateSimTest {
                 if (stalls.any { (at, len) -> ms in at until at + len }) 0.0 else speeds[(ms / 500).toInt() % speeds.size]
             }
             val r = simulate("Flaky Wi-Fi with frame rate steps", H264Stream.DYNAMIC, link, 120, seed = seed, stepFps = true)
-            // At most a short step to 24 while it dips under 4 Mbps for a while (as before), and back
             val ok = r.fpsSteps.all { it.second >= 24 } && (r.fpsSteps.isEmpty() || r.fpsSteps.last().second == 30)
-            assertTrue(ok && r.fpsSteps.size <= 2, "seed $seed stepped: ${r.fpsSteps}")
+            assertTrue(ok && r.fpsSteps.size <= 2, "flaky seed $seed stepped: ${r.fpsSteps}")
         }
-        // Walking far away: 30 Mbps down to 1.5 and back. Steps down on the way and comes back to 30 after
+
         val walk = Link { ms -> val t = (ms / 1000.0).coerceAtMost(120.0); if (t < 60) 30 - 28.5 * t / 60 else 1.5 + 28.5 * (t - 60) / 60 }
         val r = simulate("Walking away with frame rate steps", H264Stream.DYNAMIC, walk, 130, stepFps = true)
-        println("\n$r\n  frame rate steps: ${r.fpsSteps}")
-        assertTrue(r.fpsSteps.isNotEmpty() && r.fpsSteps.last().second == 30, "back to 30 once the link is: ${r.fpsSteps}")
+        assertTrue(r.fpsSteps.isNotEmpty() && r.fpsSteps.last().second == 30, "walk back to 30: ${r.fpsSteps}")
     }
 }

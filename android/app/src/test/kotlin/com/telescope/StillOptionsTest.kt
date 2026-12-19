@@ -34,153 +34,122 @@ class StillOptionsTest {
     }
 
     @Test
-    fun `a plain JPEG works on any lens and goes next to the stream`() {
+    fun `plain JPEG defaults, quality clamping, and RAW file counts work as expected`() {
         val req = ok(mapOf("format" to "jpeg", "quality" to "90"), plain, null)
-        assertEquals("jpeg", req.format)
-        assertFalse(req.raw)
-        assertEquals(90, req.quality)
-        assertEquals(1, req.shots.size)
-        assertFalse(req.ownSession)
-        assertEquals(StillShot(), req.shots.single())
+        assertEquals("jpeg", req.format, "format")
+        assertFalse(req.raw, "not raw")
+        assertEquals(90, req.quality, "explicit quality")
+        assertEquals(1, req.shots.size, "single shot")
+        assertFalse(req.ownSession, "shared session")
+        assertEquals(StillShot(), req.shots.single(), "default shot")
+        assertEquals(100, ok(mapOf("format" to "jpeg", "quality" to "500"), plain).quality, "clamped quality")
+        assertEquals(95, ok(mapOf("format" to "jpeg"), plain).quality, "default quality")
+
+        val rawOnly = ok(mapOf("raw" to "1"))
+        assertNull(rawOnly.format, "raw-only format null")
+        assertEquals(1, rawOnly.filesPerShot, "raw-only 1 file")
+        assertEquals(2, ok(mapOf("format" to "jpeg", "raw" to "1")).filesPerShot, "jpeg+raw 2 files")
     }
 
     @Test
-    fun `desktop transforms request a whole processed photo while old requests keep their crop`() {
-        assertFalse(ok(mapOf("format" to "jpeg")).wholePhoto)
-        assertTrue(ok(mapOf("format" to "jpeg", "desktop_transforms" to "true")).wholePhoto)
-        assertTrue(ok(mapOf("format" to "jpeg", "desktop_transforms" to "1")).wholePhoto)
-        assertFalse(ok(mapOf("format" to "jpeg", "desktop_transforms" to "false")).wholePhoto)
-        assertTrue(ok(mapOf("format" to "jpeg", "raw" to "1", "desktop_transforms" to "true")).wholePhoto)
-        assertFalse(ok(mapOf("raw" to "1", "desktop_transforms" to "true")).wholePhoto)
-    }
+    fun `desktop transforms request whole processed photos and preserve lens ratio without digital crop`() {
+        assertFalse(ok(mapOf("format" to "jpeg")).wholePhoto, "default wholePhoto false")
+        assertTrue(ok(mapOf("format" to "jpeg", "desktop_transforms" to "true")).wholePhoto, "true")
+        assertTrue(ok(mapOf("format" to "jpeg", "desktop_transforms" to "1")).wholePhoto, "1")
+        assertFalse(ok(mapOf("format" to "jpeg", "desktop_transforms" to "false")).wholePhoto, "false")
+        assertTrue(ok(mapOf("format" to "jpeg", "raw" to "1", "desktop_transforms" to "true")).wholePhoto, "jpeg+raw")
+        assertFalse(ok(mapOf("raw" to "1", "desktop_transforms" to "true")).wholePhoto, "raw-only")
 
-    @Test
-    fun `whole photos keep the preview lens ratio without its digital crop or pan`() {
         val preview = ZoomRequest(ratio = 3.7f, crop = 2f, x = 0.8f, y = 0.2f)
         val jpeg = ok(mapOf("format" to "jpeg", "desktop_transforms" to "true"))
-        assertEquals(ZoomRequest(ratio = 3.7f), preview.forStill(jpeg.wholePhoto))
+        assertEquals(ZoomRequest(ratio = 3.7f), preview.forStill(jpeg.wholePhoto), "whole jpeg strips crop")
         val raw = ok(mapOf("raw" to "1", "desktop_transforms" to "true"))
-        assertEquals(preview, preview.forStill(raw.wholePhoto))
-        assertEquals(preview, preview.forStill(ok(mapOf("format" to "jpeg")).wholePhoto))
+        assertEquals(preview, preview.forStill(raw.wholePhoto), "raw keeps preview")
+        assertEquals(preview, preview.forStill(ok(mapOf("format" to "jpeg")).wholePhoto), "legacy keeps preview")
     }
 
     @Test
-    fun `quality is fitted to 1 to 100 and defaults to 95`() {
-        assertEquals(100, ok(mapOf("format" to "jpeg", "quality" to "500"), plain).quality)
-        assertEquals(95, ok(mapOf("format" to "jpeg"), plain).quality)
+    fun `unsupported formats, max_res, and maker extensions are validated against lens capabilities`() {
+        val refusals = listOf(
+            Triple("heic on plain", "unsupported", refused(mapOf("format" to "heic"), plain)),
+            Triple("ultrahdr on plain", "unsupported", refused(mapOf("format" to "ultrahdr"), plain)),
+            Triple("raw on plain", "unsupported", refused(mapOf("format" to "jpeg", "raw" to "1"), plain)),
+            Triple("max_res on plain", "unsupported", refused(mapOf("format" to "jpeg", "max_res" to "1"), plain)),
+            Triple("extension on plain", "unsupported", refused(mapOf("format" to "jpeg", "extension" to "night"), plain)),
+            Triple("unknown format png", "bad_option", refused(mapOf("format" to "png"), full)),
+            Triple("empty options", "bad_option", refused(emptyMap(), full)),
+            Triple("heic max_res", "unsupported", refused(mapOf("format" to "heic", "max_res" to "1"))),
+            Triple("raw max_res unavailable", "unsupported", refused(mapOf("raw" to "1", "max_res" to "1"), full.copy(maxResRaw = null))),
+            Triple("unknown extension auto", "unsupported", refused(mapOf("format" to "jpeg", "extension" to "auto"))),
+            Triple("extension with raw", "unsupported", refused(mapOf("format" to "jpeg", "raw" to "1", "extension" to "hdr"))),
+            Triple("extension with bracket", "unsupported", refused(mapOf("format" to "jpeg", "extension" to "hdr", "bracket_ev" to "-1,1"))),
+            Triple("extension with manual exposure", "unsupported", refused(mapOf("format" to "jpeg", "extension" to "hdr", "exposure_ns" to "1000000"))),
+        )
+        for ((label, expected, actual) in refusals) assertEquals(expected, actual, label)
+
+        assertTrue(ok(mapOf("format" to "jpeg", "raw" to "1", "max_res" to "1")).maxRes, "full res jpeg+raw")
+        val ext = ok(mapOf("format" to "jpeg", "extension" to "night", "count" to "2"))
+        assertEquals("night", ext.extension, "extension name")
+        assertTrue(ext.ownSession, "extension needs own session")
+        assertEquals(2, ext.shots.size, "extension burst count")
     }
 
     @Test
-    fun `formats the lens doesn't have are refused`() {
-        assertEquals("unsupported", refused(mapOf("format" to "heic"), plain))
-        assertEquals("unsupported", refused(mapOf("format" to "ultrahdr"), plain))
-        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "raw" to "1"), plain))
-        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "max_res" to "1"), plain))
-        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "extension" to "night"), plain))
-        assertEquals("bad_option", refused(mapOf("format" to "png"), full))
-        assertEquals("bad_option", refused(emptyMap(), full))
-    }
-
-    @Test
-    fun `RAW on its own and RAW with a JPEG both make files per shot`() {
-        val rawOnly = ok(mapOf("raw" to "1"))
-        assertNull(rawOnly.format)
-        assertEquals(1, rawOnly.filesPerShot)
-        assertEquals(2, ok(mapOf("format" to "jpeg", "raw" to "1")).filesPerShot)
-    }
-
-    @Test
-    fun `full resolution takes JPEG and RAW only where the lens has them`() {
-        assertTrue(ok(mapOf("format" to "jpeg", "raw" to "1", "max_res" to "1")).maxRes)
-        assertEquals("unsupported", refused(mapOf("format" to "heic", "max_res" to "1")))
-        assertEquals("unsupported", refused(mapOf("raw" to "1", "max_res" to "1"), full.copy(maxResRaw = null)))
-    }
-
-    @Test
-    fun `the maker's modes need their own session and only save JPEG`() {
-        val req = ok(mapOf("format" to "jpeg", "extension" to "night", "count" to "2"))
-        assertEquals("night", req.extension)
-        assertTrue(req.ownSession)
-        assertEquals(2, req.shots.size)
-        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "extension" to "auto")))
-        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "raw" to "1", "extension" to "hdr")))
-        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "extension" to "hdr", "bracket_ev" to "-1,1")))
-        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "extension" to "hdr", "exposure_ns" to "1000000")))
-    }
-
-    @Test
-    fun `a long exposure is fitted to the sensor and keeps the stream's ISO`() {
+    fun `manual exposure clamps to sensor range, keeps stream ISO, and requires sensor support and reading`() {
         val shot = ok(mapOf("format" to "jpeg", "exposure_ns" to "60000000000")).shots.single()
-        assertEquals(30_000_000_000L, shot.exposureNs)
-        assertEquals(200, shot.iso)
-        assertEquals(800, ok(mapOf("format" to "jpeg", "exposure_ns" to "1000000000", "iso" to "800")).shots.single().iso)
-        assertEquals(1_000L, ok(mapOf("format" to "jpeg", "exposure_ns" to "1000000000")).exposureMs)
+        assertEquals(30_000_000_000L, shot.exposureNs, "clamped exposure")
+        assertEquals(200, shot.iso, "inherited stream ISO")
+        assertEquals(800, ok(mapOf("format" to "jpeg", "exposure_ns" to "1000000000", "iso" to "800")).shots.single().iso, "explicit ISO")
+        assertEquals(1_000L, ok(mapOf("format" to "jpeg", "exposure_ns" to "1000000000")).exposureMs, "exposureMs")
+
+        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "exposure_ns" to "1000"), full.copy(manualSensor = false)), "manual exposure unsupported")
+        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "bracket_ev" to "-1,1"), full.copy(manualSensor = false)), "bracket unsupported")
+        assertEquals("not_ready", refused(mapOf("format" to "jpeg", "bracket_ev" to "-1,1"), full, null), "bracket without light reading")
     }
 
     @Test
-    fun `manual exposure needs a lens that has it, and a light reading to start from`() {
-        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "exposure_ns" to "1000"), full.copy(manualSensor = false)))
-        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "bracket_ev" to "-1,1"), full.copy(manualSensor = false)))
-        assertEquals("not_ready", refused(mapOf("format" to "jpeg", "bracket_ev" to "-1,1"), full, null))
-    }
-
-    @Test
-    fun `bracketing steps the exposure time from the stream's exposure`() {
+    fun `exposure bracketing steps exposure then ISO and validates EV and shot count bounds`() {
         val shots = ok(mapOf("format" to "jpeg", "bracket_ev" to "-2, 0, 2")).shots
-        assertEquals(listOf(2_500_000L, 10_000_000L, 40_000_000L), shots.map { it.exposureNs })
-        assertEquals(listOf(200, 200, 200), shots.map { it.iso })
-    }
+        assertEquals(listOf(2_500_000L, 10_000_000L, 40_000_000L), shots.map { it.exposureNs }, "bracket exposure times")
+        assertEquals(listOf(200, 200, 200), shots.map { it.iso }, "bracket constant ISO")
 
-    @Test
-    fun `bracketing moves ISO once the exposure time runs out`() {
         val caps = full.copy(exposureMaxNs = 20_000_000L, exposureMinNs = 5_000_000L)
         val (longTime, highIso) = StillOptions.bracketed(10_000_000L, 200, 2.0, caps)
-        assertEquals(20_000_000L, longTime)
-        assertEquals(400, highIso)
+        assertEquals(20_000_000L, longTime, "capped max time")
+        assertEquals(400, highIso, "overflow to higher ISO")
         val (shortTime, lowIso) = StillOptions.bracketed(10_000_000L, 200, -2.0, caps)
-        assertEquals(5_000_000L, shortTime)
-        assertEquals(100, lowIso)
-        assertEquals(50, StillOptions.bracketed(10_000_000L, 100, -4.0, caps).second)  // ISO's floor
+        assertEquals(5_000_000L, shortTime, "capped min time")
+        assertEquals(100, lowIso, "underflow to lower ISO")
+        assertEquals(50, StillOptions.bracketed(10_000_000L, 100, -4.0, caps).second, "ISO floor")
+
+        assertEquals("bad_option", refused(mapOf("format" to "jpeg", "bracket_ev" to "-13,0")), "outside 12 EV")
+        assertEquals("bad_option", refused(mapOf("format" to "jpeg", "bracket_ev" to "a,b")), "non-numeric EV")
+        assertEquals("bad_option", refused(mapOf("format" to "jpeg", "bracket_ev" to (1..16).joinToString(","))), "past 15 pictures")
+        assertEquals(15, ok(mapOf("format" to "jpeg", "bracket_ev" to (-7..7).joinToString(","))).shots.size, "15 pictures allowed")
+        assertEquals(2, ok(mapOf("format" to "jpeg", "bracket_ev" to "-12,12")).shots.size, "+/-12 EV allowed")
     }
 
     @Test
-    fun `bracket steps outside 12 EV or past 15 pictures are refused`() {
-        assertEquals("bad_option", refused(mapOf("format" to "jpeg", "bracket_ev" to "-13,0")))
-        assertEquals("bad_option", refused(mapOf("format" to "jpeg", "bracket_ev" to "a,b")))
-        assertEquals("bad_option", refused(mapOf("format" to "jpeg", "bracket_ev" to (1..16).joinToString(","))))
-        // the widest bracket the phone says it takes
-        assertEquals(15, ok(mapOf("format" to "jpeg", "bracket_ev" to (-7..7).joinToString(","))).shots.size)
-        assertEquals(2, ok(mapOf("format" to "jpeg", "bracket_ev" to "-12,12")).shots.size)
-    }
-
-    @Test
-    fun `focus bracketing takes up to 100 steps`() {
-        assertEquals(100, ok(mapOf("format" to "jpeg", "focus_steps" to "100")).shots.size)
-        assertEquals("bad_option", refused(mapOf("format" to "jpeg", "focus_steps" to "101")))
-    }
-
-    @Test
-    fun `one focus distance is kept to what the lens does`() {
-        assertEquals(listOf(0f), ok(mapOf("format" to "jpeg", "focus_diopters" to "0")).shots.map { it.focus })
-        assertEquals(listOf(10f), ok(mapOf("format" to "jpeg", "focus_diopters" to "40")).shots.map { it.focus })
+    fun `focus distance and focus bracketing clamp to lens range and validate step limits`() {
+        assertEquals(listOf(0f), ok(mapOf("format" to "jpeg", "focus_diopters" to "0")).shots.map { it.focus }, "infinity focus")
+        assertEquals(listOf(10f), ok(mapOf("format" to "jpeg", "focus_diopters" to "40")).shots.map { it.focus }, "clamped focus")
         val long = ok(mapOf("format" to "jpeg", "focus_diopters" to "2.5", "exposure_ns" to "10000000000", "iso" to "800")).shots.single()
-        assertEquals(StillShot(10_000_000_000L, 800, 2.5f), long)
-        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "focus_diopters" to "1"), full.copy(manualFocus = false)))
-        assertEquals("bad_option", refused(mapOf("format" to "jpeg", "focus_diopters" to "-1")))
-        assertEquals("bad_option", refused(mapOf("format" to "jpeg", "focus_diopters" to "1", "focus_steps" to "3")))
-        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "focus_diopters" to "1", "extension" to "night")))
-        assertTrue(full.capability().focusDistance)
-        assertFalse(plain.capability().focusDistance)
-    }
+        assertEquals(StillShot(10_000_000_000L, 800, 2.5f), long, "focus with manual exposure")
+        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "focus_diopters" to "1"), full.copy(manualFocus = false)), "focus unsupported")
+        assertEquals("bad_option", refused(mapOf("format" to "jpeg", "focus_diopters" to "-1")), "negative diopters")
+        assertEquals("bad_option", refused(mapOf("format" to "jpeg", "focus_diopters" to "1", "focus_steps" to "3")), "diopters + focus_steps")
+        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "focus_diopters" to "1", "extension" to "night")), "diopters + extension")
+        assertTrue(full.capability().focusDistance, "flagship supports focusDistance")
+        assertFalse(plain.capability().focusDistance, "plain lacks focusDistance")
 
-    @Test
-    fun `focus bracketing spreads the steps from near to far`() {
         val shots = ok(mapOf("format" to "jpeg", "focus_steps" to "5", "focus_from" to "8", "focus_to" to "0")).shots
-        assertEquals(listOf(8f, 6f, 4f, 2f, 0f), shots.map { it.focus })
-        assertEquals(listOf(10f, 0f), ok(mapOf("format" to "jpeg", "focus_steps" to "2")).shots.map { it.focus })
-        assertEquals(10f, ok(mapOf("format" to "jpeg", "focus_steps" to "2", "focus_from" to "99")).shots.first().focus)
-        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "focus_steps" to "3"), full.copy(manualFocus = false)))
-        assertEquals("bad_option", refused(mapOf("format" to "jpeg", "focus_steps" to "1")))
+        assertEquals(listOf(8f, 6f, 4f, 2f, 0f), shots.map { it.focus }, "focus sweep")
+        assertEquals(listOf(10f, 0f), ok(mapOf("format" to "jpeg", "focus_steps" to "2")).shots.map { it.focus }, "default sweep")
+        assertEquals(10f, ok(mapOf("format" to "jpeg", "focus_steps" to "2", "focus_from" to "99")).shots.first().focus, "clamped focus_from")
+        assertEquals(100, ok(mapOf("format" to "jpeg", "focus_steps" to "100")).shots.size, "max 100 steps")
+        assertEquals("bad_option", refused(mapOf("format" to "jpeg", "focus_steps" to "101")), "past 100 steps")
+        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "focus_steps" to "3"), full.copy(manualFocus = false)), "focus steps unsupported")
+        assertEquals("bad_option", refused(mapOf("format" to "jpeg", "focus_steps" to "1")), "fewer than 2 focus steps")
     }
 
     @Test
@@ -194,19 +163,28 @@ class StillOptionsTest {
     }
 
     @Test
-    fun `timer, rotation and the quality switches`() {
+    fun `timer, rotation, quality switches, and HQ retry backstop behave as specified`() {
         val req = ok(mapOf("format" to "jpeg", "timer_s" to "99", "rotation" to "90", "nr_hq" to "1", "edge_hq" to "1",
             "hot_pixel_hq" to "1", "distortion" to "0"))
-        assertEquals(30_000L, req.timerMs)
-        assertEquals(90, req.rotation)
-        assertTrue(req.nrHq && req.edgeHq && req.hotPixelHq)
-        assertEquals(false, req.distortion)
-        assertEquals(0, ok(mapOf("format" to "jpeg", "rotation" to "45")).rotation)
-        // Asked of a lens without them: quietly left as the camera does it, except distortion, which is a promise
+        assertEquals(30_000L, req.timerMs, "clamped timer")
+        assertEquals(90, req.rotation, "valid rotation")
+        assertTrue(req.nrHq && req.edgeHq && req.hotPixelHq, "HQ switches")
+        assertEquals(false, req.distortion, "distortion off")
+        assertEquals(0, ok(mapOf("format" to "jpeg", "rotation" to "45")).rotation, "non-quadrant rotation defaults to 0")
         val plainReq = ok(mapOf("format" to "jpeg", "nr_hq" to "1"), plain)
-        assertFalse(plainReq.nrHq)
-        assertNull(plainReq.distortion)
-        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "distortion" to "1"), plain))
+        assertFalse(plainReq.nrHq, "plain ignores nr_hq")
+        assertNull(plainReq.distortion, "plain distortion null")
+        assertEquals("unsupported", refused(mapOf("format" to "jpeg", "distortion" to "1"), plain), "distortion refused on plain")
+
+        val best = ok(mapOf("format" to "heic", "nr_hq" to "1", "edge_hq" to "1", "hot_pixel_hq" to "1"))
+        assertTrue(best.hq, "best has hq")
+        val without = best.withoutHq()
+        assertFalse(without.hq, "withoutHq clears hq")
+        assertEquals(best.format, without.format, "withoutHq keeps format")
+        assertEquals(best.shots, without.shots, "withoutHq keeps shots")
+        assertEquals(2 * StillTiming.limitMs(best) + StillTiming.BACKSTOP_MS, StillTiming.backstopMs(best), "hq backstop doubles limit")
+        assertEquals(StillTiming.limitMs(without) + StillTiming.BACKSTOP_MS, StillTiming.backstopMs(without), "plain backstop")
+        assertFalse(ok(mapOf("format" to "jpeg", "nr_hq" to "1"), plain, null).hq, "plain never sets hq")
     }
 
     @Test
@@ -236,13 +214,15 @@ class StillOptionsTest {
     }
 
     @Test
-    fun `a long exposure next to the stream counts as pausing the video`() {
-        assertFalse(ok(mapOf("format" to "jpeg")).pausesVideo)
-        assertTrue(ok(mapOf("format" to "jpeg", "bracket_ev" to "-2,0,2")).pausesVideo)
-        assertTrue(ok(mapOf("format" to "jpeg", "exposure_ns" to "4000000000")).pausesVideo)
-        // Short ones add up in a burst
-        assertTrue(ok(mapOf("format" to "jpeg", "exposure_ns" to "100000000", "count" to "6")).pausesVideo)
-        assertTrue(ok(mapOf("format" to "jpeg", "extension" to "night")).pausesVideo)
+    fun `pausesVideo covers long exposures, brackets, extensions, and short manual bursts`() {
+        assertFalse(ok(mapOf("format" to "jpeg")).pausesVideo, "plain jpeg")
+        assertTrue(ok(mapOf("format" to "jpeg", "bracket_ev" to "-2,0,2")).pausesVideo, "bracket")
+        assertTrue(ok(mapOf("format" to "jpeg", "exposure_ns" to "4000000000")).pausesVideo, "long single exposure")
+        assertTrue(ok(mapOf("format" to "jpeg", "exposure_ns" to "100000000", "count" to "6")).pausesVideo, "summed burst")
+        assertTrue(ok(mapOf("format" to "jpeg", "extension" to "night")).pausesVideo, "extension")
+        val shortManualBurst = ok(mapOf("format" to "jpeg", "exposure_ns" to "10000000", "count" to "3"))
+        assertTrue(shortManualBurst.exposureMs < StillOptions.PAUSE_MS, "short manual burst under PAUSE_MS")
+        assertTrue(shortManualBurst.pausesVideo, "short manual burst still reports preview hold")
     }
 
     @Test
@@ -256,60 +236,30 @@ class StillOptionsTest {
     }
 
     @Test
-    fun `a single photo gets a bounded time, plus the exposure of a long one`() {
+    fun `still timing limits, stall thresholds, and inherited video shutter behave consistently`() {
         val plainShot = ok(mapOf("format" to "heic", "nr_hq" to "1", "edge_hq" to "1", "hot_pixel_hq" to "1"))
-        assertEquals(StillTiming.SETUP_MS + StillTiming.SHOT_MS, StillTiming.limitMs(plainShot))
-        assertTrue(StillTiming.limitMs(plainShot) <= 20_000L)
+        assertEquals(StillTiming.SETUP_MS + StillTiming.SHOT_MS, StillTiming.limitMs(plainShot), "plain limit")
+        assertTrue(StillTiming.limitMs(plainShot) <= 20_000L, "plain limit <= 20s")
         val long = ok(mapOf("format" to "jpeg", "exposure_ns" to "8000000000"))
-        assertEquals(StillTiming.SETUP_MS + 8_000L + StillTiming.SHOT_MS, StillTiming.limitMs(long))
+        assertEquals(StillTiming.SETUP_MS + 8_000L + StillTiming.SHOT_MS, StillTiming.limitMs(long), "long exposure limit")
         val burst = ok(mapOf("format" to "jpeg", "count" to "10"))
-        assertEquals(StillTiming.SETUP_MS + 10 * StillTiming.SHOT_MS, StillTiming.limitMs(burst))
-    }
+        assertEquals(StillTiming.SETUP_MS + 10 * StillTiming.SHOT_MS, StillTiming.limitMs(burst), "burst limit")
 
-    @Test
-    fun `a photo stalls after a while without news, a long exposure later`() {
-        val plainShot = ok(mapOf("format" to "heic"))
-        assertFalse(StillTiming.stalled(1_000L + StillTiming.STALL_MS, 1_000L, plainShot))
-        assertTrue(StillTiming.stalled(1_001L + StillTiming.STALL_MS, 1_000L, plainShot))
-        val long = ok(mapOf("format" to "jpeg", "bracket_ev" to "-1,0,1", "exposure_ns" to "4000000000"))
-        assertEquals(8_000L, long.longestExposureMs)  // +1 EV of 4 s
-        assertFalse(StillTiming.stalled(StillTiming.STALL_MS + 8_000L, 0L, long))
-        assertTrue(StillTiming.stalled(StillTiming.STALL_MS + 8_001L, 0L, long))
-    }
+        val heic = ok(mapOf("format" to "heic"))
+        assertFalse(StillTiming.stalled(1_000L + StillTiming.STALL_MS, 1_000L, heic), "plain not stalled at boundary")
+        assertTrue(StillTiming.stalled(1_001L + StillTiming.STALL_MS, 1_000L, heic), "plain stalled past boundary")
+        val longBracket = ok(mapOf("format" to "jpeg", "bracket_ev" to "-1,0,1", "exposure_ns" to "4000000000"))
+        assertEquals(8_000L, longBracket.longestExposureMs, "+1 EV of 4s")
+        assertFalse(StillTiming.stalled(StillTiming.STALL_MS + 8_000L, 0L, longBracket), "long bracket boundary")
+        assertTrue(StillTiming.stalled(StillTiming.STALL_MS + 8_001L, 0L, longBracket), "long bracket past boundary")
 
-    @Test
-    fun `shots that keep the video's own long shutter get its time`() {
         val params = mapOf("format" to "jpeg", "count" to "2")
-        val parsed = StillOptions.parse(params, full, base, videoShutterNs = 10_000_000_000L)
-        val req = (parsed as StillOptions.Parsed.Ok).request
-        assertEquals(10_000L, req.longestExposureMs)
-        assertFalse(StillTiming.stalled(StillTiming.STALL_MS + 10_000L, 0L, req))
-        assertEquals(StillTiming.SETUP_MS + 20_000L + 2 * StillTiming.SHOT_MS, StillTiming.limitMs(req))
-        // The video keeps its frames: they're its own exposure
-        assertFalse(req.pausesVideo)
-        // Their own exposure wins over the video's
+        val inherited = (StillOptions.parse(params, full, base, videoShutterNs = 10_000_000_000L) as StillOptions.Parsed.Ok).request
+        assertEquals(10_000L, inherited.longestExposureMs, "inherited video shutter")
+        assertFalse(StillTiming.stalled(StillTiming.STALL_MS + 10_000L, 0L, inherited), "inherited stall threshold")
+        assertEquals(StillTiming.SETUP_MS + 20_000L + 2 * StillTiming.SHOT_MS, StillTiming.limitMs(inherited), "inherited limit")
+        assertFalse(inherited.pausesVideo, "video shutter does not pause video")
         val own = (StillOptions.parse(params + ("exposure_ns" to "1000000000"), full, base, 10_000_000_000L) as StillOptions.Parsed.Ok).request
-        assertEquals(1_000L, own.longestExposureMs)
+        assertEquals(1_000L, own.longestExposureMs, "own exposure wins over video shutter")
     }
-
-    @Test
-    fun `the best quality modes can be dropped for a second go, which the backstop leaves room for`() {
-        val best = ok(mapOf("format" to "heic", "nr_hq" to "1", "edge_hq" to "1", "hot_pixel_hq" to "1"))
-        assertTrue(best.hq)
-        val without = best.withoutHq()
-        assertFalse(without.hq)
-        assertEquals(best.format, without.format)
-        assertEquals(best.shots, without.shots)
-        assertEquals(2 * StillTiming.limitMs(best) + StillTiming.BACKSTOP_MS, StillTiming.backstopMs(best))
-        assertEquals(StillTiming.limitMs(without) + StillTiming.BACKSTOP_MS, StillTiming.backstopMs(without))
-        // Lenses without the modes never get them asked for
-        assertFalse(ok(mapOf("format" to "jpeg", "nr_hq" to "1"), plain, null).hq)
-    }
-    @Test
-    fun `a short manual burst reports the preview hold even below half a second`() {
-        val request = ok(mapOf("format" to "jpeg", "exposure_ns" to "10000000", "count" to "3"))
-        assertTrue(request.exposureMs < StillOptions.PAUSE_MS)
-        assertTrue(request.pausesVideo)
-    }
-
 }

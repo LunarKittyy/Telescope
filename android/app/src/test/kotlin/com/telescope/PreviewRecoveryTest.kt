@@ -22,25 +22,22 @@ class PreviewRecoveryTest {
     }
 
     @Test
-    fun `searching or missing AE metadata cannot freeze preview past the cap`() {
+    fun `searching, missing AE metadata, or an absent capture callback releases at the cap`() {
         val recovery = PreviewRecovery()
         recovery.start()
         recovery.resume(5_000)
-        assertFalse(recovery.result(40, ready = false, tag = recovery.requestTag()))
-        assertFalse(recovery.timeout(5_000 + PreviewRecovery.MAX_MS - 1))
-        assertTrue(recovery.timeout(5_000 + PreviewRecovery.MAX_MS))
-        assertFalse(recovery.keep(39))
-        assertTrue(recovery.keep(40))
-        assertFalse(recovery.timeout(10_000))
-    }
+        assertFalse(recovery.result(40, ready = false, tag = recovery.requestTag()), "searching does not release")
+        assertFalse(recovery.timeout(5_000 + PreviewRecovery.MAX_MS - 1), "before cap")
+        assertTrue(recovery.timeout(5_000 + PreviewRecovery.MAX_MS), "at cap")
+        assertFalse(recovery.keep(39), "frame before cap timestamp")
+        assertTrue(recovery.keep(40), "frame at cap timestamp")
+        assertFalse(recovery.timeout(10_000), "timeout fires once")
 
-    @Test
-    fun `an absent capture callback still releases at the cap`() {
-        val recovery = PreviewRecovery()
-        recovery.start()
-        recovery.resume(0)
-        assertTrue(recovery.timeout(PreviewRecovery.MAX_MS))
-        assertTrue(recovery.keep(1))
+        val absent = PreviewRecovery()
+        absent.start()
+        absent.resume(0)
+        assertTrue(absent.timeout(PreviewRecovery.MAX_MS), "absent callback releases at cap")
+        assertTrue(absent.keep(1), "keeps frame after absent-callback release")
     }
 
     @Test
@@ -65,105 +62,90 @@ class PreviewRecoveryTest {
     }
 
     @Test
-    fun `an earlier recovery timeout cannot release the next shot`() {
-        val recovery = PreviewRecovery()
-        recovery.start()
-        recovery.resume(0)
-        recovery.start()
-        assertFalse(recovery.timeout(PreviewRecovery.MAX_MS))
-        recovery.resume(2_000)
-        assertFalse(recovery.timeout(PreviewRecovery.MAX_MS))
-        assertTrue(recovery.timeout(2_000 + PreviewRecovery.MAX_MS))
+    fun `earlier timeouts and stale preview tags cannot release or converge the current shot`() {
+        val timeoutCase = PreviewRecovery()
+        timeoutCase.start()
+        timeoutCase.resume(0)
+        timeoutCase.start()
+        assertFalse(timeoutCase.timeout(PreviewRecovery.MAX_MS), "earlier timeout ignored before resume")
+        timeoutCase.resume(2_000)
+        assertFalse(timeoutCase.timeout(PreviewRecovery.MAX_MS), "earlier timeout ignored after new resume")
+        assertTrue(timeoutCase.timeout(2_000 + PreviewRecovery.MAX_MS), "current shot timeout fires")
+
+        val tagCase = PreviewRecovery()
+        tagCase.start()
+        val beforeRestore = tagCase.requestTag()
+        tagCase.resume(0)
+        assertFalse(tagCase.result(10, ready = true, tag = beforeRestore), "pre-restore tag rejected")
+        val previousShot = tagCase.requestTag()
+        tagCase.start()
+        tagCase.resume(10)
+        assertFalse(tagCase.result(20, ready = true, tag = previousShot), "previous shot tag rejected")
+        assertTrue(tagCase.result(30, ready = true, tag = tagCase.requestTag()), "current restored tag converges")
     }
 
     @Test
-    fun `only the restored preview request can report convergence`() {
+    fun `reset clears hold and restore requirement, and ordinary photos only restore after abort or hold`() {
         val recovery = PreviewRecovery()
+        assertFalse(recovery.restoreRequired(aborted = false), "idle no abort")
+        assertTrue(recovery.restoreRequired(aborted = true), "idle aborted")
         recovery.start()
-        val beforeRestore = recovery.requestTag()
-        recovery.resume(0)
-        assertFalse(recovery.result(10, ready = true, tag = beforeRestore))
-        val previousShot = recovery.requestTag()
-        recovery.start()
-        recovery.resume(10)
-        assertFalse(recovery.result(20, ready = true, tag = previousShot))
-        assertTrue(recovery.result(30, ready = true, tag = recovery.requestTag()))
-    }
-
-    @Test
-    fun `camera changes clear the hold and keyframe requirement`() {
-        val recovery = PreviewRecovery()
-        recovery.start()
+        assertTrue(recovery.restoreRequired(aborted = false), "holding requires restore")
         recovery.reset()
-        assertFalse(recovery.holding)
-        assertTrue(recovery.keep(1, key = false))
-        assertFalse(recovery.timeout(100_000))
+        assertFalse(recovery.holding, "reset clears hold")
+        assertTrue(recovery.keep(1, key = false), "reset clears keyframe requirement")
+        assertFalse(recovery.timeout(100_000), "reset clears timeout")
+        assertFalse(recovery.restoreRequired(aborted = false), "reset clears restore requirement")
     }
+
     @Test
-    fun `recovery schedules and checks the same uptime deadline without extending it`() {
+    fun `recovery keeps one uptime deadline until a rebuilt session restarts it`() {
         val recovery = PreviewRecovery()
         recovery.start()
         val uptime = 5_000L
         val deadline = recovery.resume(uptime)!!
-        assertEquals(uptime + PreviewRecovery.MAX_MS, deadline)
-        assertEquals(deadline, recovery.resume(uptime + 300))
-        assertFalse(recovery.timeout(deadline - 1))
-        assertTrue(recovery.timeout(deadline))
-        assertTrue(recovery.keep(1))
+        assertEquals(uptime + PreviewRecovery.MAX_MS, deadline, "initial deadline")
+        assertEquals(deadline, recovery.resume(uptime + 300), "resume does not extend deadline")
+        assertFalse(recovery.timeout(deadline - 1), "before deadline")
+        assertTrue(recovery.timeout(deadline), "at deadline")
+        assertTrue(recovery.keep(1), "keeps after deadline")
+
+        val rebuilt = PreviewRecovery()
+        rebuilt.start()
+        rebuilt.resume(0)
+        rebuilt.restartDeadline()
+        assertEquals(10_000 + PreviewRecovery.MAX_MS, rebuilt.resume(10_000), "rebuilt session gets fresh deadline")
     }
 
     @Test
-    fun `a rebuilt session gets a fresh deadline`() {
-        val recovery = PreviewRecovery()
-        recovery.start()
-        recovery.resume(0)
-        recovery.restartDeadline()
-        assertEquals(10_000 + PreviewRecovery.MAX_MS, recovery.resume(10_000))
-    }
-
-    @Test
-    fun `missing keyframes reach a fixed rebuild deadline even with repeated sync requests`() {
+    fun `missing keyframes hit a fixed rebuild deadline unless cancelled by a keyframe or new photo`() {
         val recovery = PreviewRecovery()
         recovery.start()
         recovery.resume(0)
         recovery.timeout(PreviewRecovery.MAX_MS)
-        assertTrue(recovery.requestKeyframe(1_500))
+        assertTrue(recovery.requestKeyframe(1_500), "first sync request")
         val deadline = recovery.keyframeDeadline()!!
-        assertTrue(recovery.requestKeyframe(2_000))
-        assertEquals(deadline, recovery.keyframeDeadline())
-        assertFalse(recovery.keep(null, key = false))
-        assertFalse(recovery.keyframeTimeout(deadline - 1))
-        assertTrue(recovery.keyframeTimeout(deadline))
+        assertTrue(recovery.requestKeyframe(2_000), "repeated sync request")
+        assertEquals(deadline, recovery.keyframeDeadline(), "deadline fixed across repeated requests")
+        assertFalse(recovery.keep(null, key = false), "non-keyframe rejected while waiting")
+        assertFalse(recovery.keyframeTimeout(deadline - 1), "before keyframe deadline")
+        assertTrue(recovery.keyframeTimeout(deadline), "at keyframe deadline")
         recovery.reset()
-        assertTrue(recovery.keep(null, key = false))
-    }
+        assertTrue(recovery.keep(null, key = false), "reset clears keyframe wait")
 
-    @Test
-    fun `a keyframe or a new photo cancels an older keyframe timeout`() {
-        val recovery = PreviewRecovery()
-        recovery.start()
-        recovery.resume(0)
-        recovery.timeout(PreviewRecovery.MAX_MS)
-        recovery.requestKeyframe(1_500)
-        assertTrue(recovery.keep(null, key = true))
-        assertFalse(recovery.keyframeTimeout(3_000))
-        recovery.start()
-        recovery.resume(3_000)
-        recovery.timeout(4_500)
-        recovery.requestKeyframe(4_500)
-        recovery.start()
-        assertFalse(recovery.keyframeTimeout(6_000))
-    }
-
-    @Test
-    fun `ordinary photos only restore repeating after an abort or a preview hold`() {
-        val recovery = PreviewRecovery()
-        assertFalse(recovery.restoreRequired(aborted = false))
-        assertTrue(recovery.restoreRequired(aborted = true))
-        recovery.start()
-        assertTrue(recovery.restoreRequired(aborted = false))
-        recovery.reset()
-        assertFalse(recovery.restoreRequired(aborted = false))
+        val cancelled = PreviewRecovery()
+        cancelled.start()
+        cancelled.resume(0)
+        cancelled.timeout(PreviewRecovery.MAX_MS)
+        cancelled.requestKeyframe(1_500)
+        assertTrue(cancelled.keep(null, key = true), "keyframe arrives")
+        assertFalse(cancelled.keyframeTimeout(3_000), "keyframe cancels timeout")
+        cancelled.start()
+        cancelled.resume(3_000)
+        cancelled.timeout(4_500)
+        cancelled.requestKeyframe(4_500)
+        cancelled.start()
+        assertFalse(cancelled.keyframeTimeout(6_000), "new photo cancels older keyframe timeout")
     }
 
     @Test

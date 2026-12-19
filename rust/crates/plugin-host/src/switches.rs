@@ -162,32 +162,26 @@ mod tests {
     }
 
     #[test]
-    fn built_in_plugins_switch_off_and_back_on() {
+    fn switches_toggle_survive_saves_and_match_python_format() {
         let s = switches();
         s.set_builtin_off("presets", true).unwrap();
         s.set_builtin_off("preview", true).unwrap();
         let set = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<BTreeSet<_>>();
-        assert_eq!(s.builtin_off(), set(&["presets", "preview"]));
-        assert_eq!(s.unnoticed_off(), set(&["presets", "preview"]));
+        assert_eq!(s.builtin_off(), set(&["presets", "preview"]), "builtin_off tracks disabled");
+        assert_eq!(s.unnoticed_off(), set(&["presets", "preview"]), "unnoticed_off initially matches");
         s.notice_off().unwrap();
-        assert!(s.unnoticed_off().is_empty());
+        assert!(s.unnoticed_off().is_empty(), "notice_off clears unnoticed");
         s.set_builtin_off("monitoring", true).unwrap();
-        assert_eq!(s.unnoticed_off(), set(&["monitoring"]));
+        assert_eq!(s.unnoticed_off(), set(&["monitoring"]), "new disable becomes unnoticed");
         s.set_optional_on("framing", true).unwrap();
         s.reset_to_defaults().unwrap();
-        assert!(s.builtin_off().is_empty() && s.optional_on().is_empty());
-    }
+        assert!(s.builtin_off().is_empty() && s.optional_on().is_empty(), "reset clears both sets");
 
-    #[test]
-    fn the_switches_survive_a_settings_save() {
         let s = switches();
         s.set_builtin_off("presets", true).unwrap();
         assert!(s.file.update(|cfg| cfg["selected_device"] = json!("x")));
-        assert_eq!(s.builtin_off().into_iter().collect::<Vec<_>>(), ["presets"]);
-    }
+        assert_eq!(s.builtin_off().into_iter().collect::<Vec<_>>(), ["presets"], "survives settings save");
 
-    #[test]
-    fn the_section_is_written_as_python_writes_it() {
         let s = switches();
         s.set_switch(AUTO_UPDATE, true).unwrap();
         s.set_optional_on("cinema", true).unwrap();
@@ -196,8 +190,8 @@ mod tests {
         let cfg = s.file.load();
         assert_eq!(cfg["plugins"], json!({"off": ["presets"], "noticed": [], "added": {"extra": "abc"}, "auto_update": true, "on": ["cinema"]}));
         assert_eq!(serde_json::to_string(&cfg["plugins"]).unwrap(),
-                   r#"{"off":["presets"],"noticed":[],"added":{"extra":"abc"},"auto_update":true,"on":["cinema"]}"#);
-        assert!(s.switch(AUTO_UPDATE, false) && s.switch(CHECK_UPDATES, true));
+                   r#"{"off":["presets"],"noticed":[],"added":{"extra":"abc"},"auto_update":true,"on":["cinema"]}"#, "python key order");
+        assert!(s.switch(AUTO_UPDATE, false) && s.switch(CHECK_UPDATES, true), "switch defaults");
     }
 
     #[test]

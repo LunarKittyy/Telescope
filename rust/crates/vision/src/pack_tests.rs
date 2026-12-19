@@ -84,30 +84,40 @@ fn test_a_good_download_is_unpacked_under_its_id_and_older_packs_go() {
 }
 
 #[test]
-fn test_a_download_with_other_files_is_refused_and_leaves_nothing() {
+fn malicious_and_oversized_zips_are_refused() {
     let f = Fixture::new();
     *f.served.lock().unwrap() = zipped(&[FILES[0], ("models/a.task", b"something else"), FILES[2]]);
     let e = f.download().unwrap_err();
-    assert!(e.0.contains("didn't match"), "{e}");
-    assert!(!f.info.installed(&f.folder));
-    assert!(names(&f.folder).is_empty());
-}
+    assert!(e.0.contains("didn't match"), "wrong files: {e}");
+    assert!(!f.info.installed(&f.folder) && names(&f.folder).is_empty(), "wrong files leave nothing");
 
-#[test]
-fn test_a_download_that_escapes_its_folder_is_refused() {
     let f = Fixture::new();
     *f.served.lock().unwrap() = zipped(&[("../evil.py", b"x")]);
-    assert!(f.download().unwrap_err().0.contains("unexpected paths"));
-    assert!(!f.folder.parent().unwrap().join("evil.py").exists());
-}
+    assert!(f.download().unwrap_err().0.contains("unexpected paths"), "path escape refused");
+    assert!(!f.folder.parent().unwrap().join("evil.py").exists(), "escaped file not created");
 
-#[test]
-fn test_a_download_much_bigger_than_expected_is_stopped() {
     let f = Fixture::new();
     let mut big = zipped(FILES);
     big.extend(vec![0u8; 10_000]);
     *f.served.lock().unwrap() = big;
-    assert!(f.download().unwrap_err().0.contains("bigger"));
+    assert!(f.download().unwrap_err().0.contains("bigger"), "oversized download stopped");
+
+    let mut f = Fixture::new();
+    let bomb = zeros_zipped(8);
+    assert!(bomb.len() < 100_000, "the zip is small: {}", bomb.len());
+    let e = download_capped_with(&mut f, bomb, 1 << 20).unwrap_err();
+    assert!(e.0.contains("unpacks to more"), "declared bomb refused: {e}");
+    assert!(names(&f.folder).is_empty(), "declared bomb writes nothing");
+
+    let mut f = Fixture::new();
+    let bomb = claiming(zeros_zipped(8), 10);
+    assert!(download_capped_with(&mut f, bomb, 1 << 20).is_err(), "lying bomb stopped");
+    assert!(names(&f.folder).is_empty(), "lying bomb leaves nothing: {:?}", names(&f.folder));
+
+    assert!(inside("models/a.task").is_some(), "valid path allowed");
+    for bad in ["a/../C:/evil", "..\\..\\evil", "C:evil"] {
+        assert!(inside(bad).is_none(), "windows path refused: {bad}");
+    }
 }
 
 #[test]
@@ -129,13 +139,9 @@ fn test_a_computer_without_a_pack_gets_no_download() {
 }
 
 #[test]
-fn test_the_asset_is_named_by_platform_and_pack_id() {
+fn vision_pack_asset_naming_and_committed_metadata() {
     let f = Fixture::new();
     assert_eq!(f.info.asset_name(), Some(format!("Telescope-vision-linux-{}.zip", &f.tree[..16])));
-}
-
-#[test]
-fn test_the_committed_packs_are_for_both_platforms() {
     let info: Value = serde_json::from_str(PACK_INFO).unwrap();
     let mut keys: Vec<&String> = info.as_object().unwrap().keys().collect();
     keys.sort();
@@ -205,25 +211,6 @@ fn download_capped_with(f: &mut Fixture, served: Vec<u8>, cap: u64) -> Result<Pa
 }
 
 #[test]
-fn a_small_zip_that_says_it_is_big_is_refused_before_anything_is_written() {
-    let mut f = Fixture::new();
-    let bomb = zeros_zipped(8);
-    assert!(bomb.len() < 100_000, "the zip is small: {}", bomb.len());
-    let e = download_capped_with(&mut f, bomb, 1 << 20).unwrap_err();
-    assert!(e.0.contains("unpacks to more"), "{e}");
-    assert!(names(&f.folder).is_empty());
-}
-
-#[test]
-fn a_zip_that_lies_about_its_size_is_stopped_while_unpacking_and_leaves_nothing() {
-    // The zip crate reads no more of an entry than the zip says it has, so what's written can't pass what the first check added up
-    let mut f = Fixture::new();
-    let bomb = claiming(zeros_zipped(8), 10);
-    assert!(download_capped_with(&mut f, bomb, 1 << 20).is_err());
-    assert!(names(&f.folder).is_empty(), "the unpacking folder is gone: {:?}", names(&f.folder));
-}
-
-#[test]
 fn unpack_cleans_up_after_itself_and_takes_what_fits_under_the_ceiling() {
     let tmp = scratch_dir("vision-bomb");
     let (archive, staging) = (tmp.join("bomb.zip"), tmp.join("staging"));
@@ -244,27 +231,22 @@ fn unpack_cleans_up_after_itself_and_takes_what_fits_under_the_ceiling() {
 }
 
 #[test]
-fn the_ceiling_leaves_room_for_the_real_packs() {
+fn matting_pack_naming_and_unpack_ceiling() {
     // The Linux pack unpacks to 135,048,734 bytes
     const { assert!(MAX_UNPACKED > 135_048_734 && MAX_UNPACKED < 256 * 1024 * 1024) };
-}
 
-#[test]
-fn the_cutouts_download_is_named_and_kept_apart_from_the_vision_pack() {
     let info: Value = serde_json::from_str(MATTING_INFO).unwrap();
     for key in ["linux", "windows"] {
         let entry = PackInfo::from_json_for(Kind::Matting, &info, Some(key));
         let id = entry.id.clone().expect(key);
         assert!(id.len() == 64 && id.chars().all(|c| c.is_ascii_hexdigit()), "{key}: {id}");
         assert_eq!(entry.asset_name().unwrap(), format!("Telescope-matting-{key}-{}.zip", &id[..16]));
-        // about the size the notes promise and under the cap the app stops unpacking at
         assert!(entry.size > 1_000_000 && entry.size < MAX_UNPACKED, "{key}: {}", entry.size);
     }
     let vision = PackInfo::from_json(&serde_json::from_str(PACK_INFO).unwrap(), Some("linux"));
     assert_ne!(vision.asset_name().unwrap().split('-').nth(1), Some("matting"));
     assert_ne!(default_dir(), matting_dir());
     assert_eq!(default_dir().parent(), matting_dir().parent());
-    // a build for another computer has none, and says so
     assert!(PackInfo::from_json_for(Kind::Matting, &info, None).asset_name().is_none());
 }
 
@@ -316,7 +298,7 @@ fn a_download_that_goes_quiet_fails_as_a_connection_problem_and_leaves_nothing()
 }
 
 #[test]
-fn a_pack_zip_downloaded_by_hand_is_installed_like_the_download() {
+fn manual_zip_install_and_user_zip_preservation() {
     let f = Fixture::new();
     let zip = f.folder.parent().unwrap().join("Telescope-vision-linux-0123456789abcdef.zip");
     std::fs::write(&zip, f.served.lock().unwrap().clone()).unwrap();
@@ -324,38 +306,7 @@ fn a_pack_zip_downloaded_by_hand_is_installed_like_the_download() {
     let last = install_zip(&f.info, &f.folder, &zip).unwrap();
     assert_eq!(last, f.info.folder(&f.folder));
     assert!(f.info.installed(&f.folder));
-}
 
-#[test]
-fn a_pack_zip_for_another_version_is_refused_in_plain_words() {
-    let f = Fixture::new();
-    let other = zipped(&[("site/x.py", b"other")]);
-    let zip = f.folder.parent().unwrap().join("Telescope-vision-linux-fedcba9876543210.zip");
-    std::fs::write(&zip, other).unwrap();
-    let e = install_zip(&f.info, &f.folder, &zip).unwrap_err();
-    assert!(e.0.contains("didn't match"), "{e}");
-    assert!(!f.info.installed(&f.folder));
-}
-
-#[test]
-fn a_corrupted_pack_zip_is_refused_in_plain_words_and_leaves_nothing() {
-    let f = Fixture::new();
-    let mut bytes = f.served.lock().unwrap().clone();
-    let mid = bytes.len() / 2;
-    for b in &mut bytes[mid..mid + 16] {
-        *b ^= 0xff;
-    }
-    let zip = f.folder.parent().unwrap().join("Telescope-vision-linux-0123456789abcdef.zip");
-    std::fs::write(&zip, bytes).unwrap();
-    let e = install_zip(&f.info, &f.folder, &zip).unwrap_err();
-    eprintln!("corrupt zip error: {e}");
-    assert!(!e.0.is_empty() && !f.info.installed(&f.folder));
-    assert!(!f.folder.join(f.info.pack_id().unwrap()).exists());
-    assert!(zip.exists());
-}
-
-#[test]
-fn installing_a_zip_from_inside_the_pack_folder_leaves_the_zip_alone() {
     let f = Fixture::new();
     std::fs::create_dir_all(&f.folder).unwrap();
     std::fs::create_dir_all(f.folder.join("0123456789abcdef")).unwrap();
@@ -366,6 +317,37 @@ fn installing_a_zip_from_inside_the_pack_folder_leaves_the_zip_alone() {
     assert!(zip.exists(), "the chosen zip must stay");
     assert!(f.info.installed(&f.folder));
     assert_eq!(names(&f.folder), [f.tree[..16].to_string(), "Telescope-vision-linux-0123456789abcdef.zip".to_string()]);
+
+    let dir = scratch_dir("vision-pack-remove");
+    std::fs::create_dir_all(dir.join("0123456789abcdef")).unwrap();
+    std::fs::write(dir.join(".x.zip.part"), b"x").unwrap();
+    std::fs::write(dir.join("Telescope-vision-linux-0123456789abcdef.zip"), b"x").unwrap();
+    remove(&dir, None).unwrap();
+    assert_eq!(names(&dir), ["Telescope-vision-linux-0123456789abcdef.zip".to_string()], "remove keeps user zip");
+}
+
+#[test]
+fn wrong_version_and_corrupted_pack_zips_are_refused() {
+    let f = Fixture::new();
+    let other = zipped(&[("site/x.py", b"other")]);
+    let zip = f.folder.parent().unwrap().join("Telescope-vision-linux-fedcba9876543210.zip");
+    std::fs::write(&zip, other).unwrap();
+    let e = install_zip(&f.info, &f.folder, &zip).unwrap_err();
+    assert!(e.0.contains("didn't match"), "wrong version: {e}");
+    assert!(!f.info.installed(&f.folder));
+
+    let f = Fixture::new();
+    let mut bytes = f.served.lock().unwrap().clone();
+    let mid = bytes.len() / 2;
+    for b in &mut bytes[mid..mid + 16] {
+        *b ^= 0xff;
+    }
+    let zip = f.folder.parent().unwrap().join("Telescope-vision-linux-0123456789abcdef.zip");
+    std::fs::write(&zip, bytes).unwrap();
+    let e = install_zip(&f.info, &f.folder, &zip).unwrap_err();
+    assert!(!e.0.is_empty() && !f.info.installed(&f.folder), "corrupt zip refused: {e}");
+    assert!(!f.folder.join(f.info.pack_id().unwrap()).exists());
+    assert!(zip.exists(), "corrupt zip itself untouched");
 }
 
 /// What the Python writers in tools/build_vision_pack.py made of these files: testdata/lzma.zip with write_zip now, testdata/deflate.zip as it was
@@ -390,24 +372,21 @@ fn installs_from_python_zip(bytes: &[u8], method: zip::CompressionMethod) {
 }
 
 #[test]
-fn a_pack_zipped_with_lzma_installs() {
-    installs_from_python_zip(include_bytes!("../testdata/lzma.zip"), zip::CompressionMethod::Lzma);
+fn python_lzma_and_deflate_pack_zips_install() {
+    for (bytes, method) in [
+        (include_bytes!("../testdata/lzma.zip").as_slice(), zip::CompressionMethod::Lzma),
+        (include_bytes!("../testdata/deflate.zip").as_slice(), zip::CompressionMethod::Deflated),
+    ] {
+        installs_from_python_zip(bytes, method);
+    }
 }
 
 #[test]
-fn a_pack_zipped_with_deflate_from_an_older_release_still_installs() {
-    installs_from_python_zip(include_bytes!("../testdata/deflate.zip"), zip::CompressionMethod::Deflated);
-}
-
-#[test]
-fn older_pack_ids_come_from_the_platforms_entry() {
+fn older_pack_metadata_and_precedence() {
     let info = PackInfo::from_json(&serde_json::json!({"linux": {"id": "a", "size": 1, "older": ["b", 3, "c"]}, "windows": {"id": "d"}}), Some("linux"));
     assert_eq!(info.older, ["b", "c"]);
     assert!(PackInfo::from_json(&serde_json::json!({"windows": {"id": "d"}}), Some("windows")).older.is_empty());
-}
 
-#[test]
-fn this_versions_pack_comes_before_an_older_one() {
     let f = Fixture::new();
     f.download().unwrap();
     let older = f.tree.clone();
@@ -417,10 +396,16 @@ fn this_versions_pack_comes_before_an_older_one() {
     ahead.id = Some("e".repeat(64));
     assert_eq!(ahead.usable(&f.folder).and_then(|p| p.id), Some(f.tree.clone()));
     assert!(PackInfo { older: Vec::new(), ..ahead }.usable(&f.folder).is_none());
+
+    for (key, id) in [("linux", "a0043f336d81658ece87fc335229ae5da881c5e92f7fe4dbc1fed894db2d8a5e"), ("windows", "c751cea79917c7f1248f7b11e7c118bf83bb95fb0953f4efac298a889b0a3f13")] {
+        let info = PackInfo::from_json(&serde_json::from_str(PACK_INFO).unwrap(), Some(key));
+        assert!(info.older.iter().any(|o| o == id), "5.1.4 pack kept for {key}");
+        assert!(info.older.len() <= 3, "{key}: the build script keeps three");
+    }
 }
 
 #[test]
-fn a_pack_zip_of_an_older_pack_this_version_still_runs_is_installed() {
+fn older_pack_zip_install_and_coexistence() {
     let f = Fixture::new();
     let newer = PackInfo { id: Some("e".repeat(64)), older: vec![f.tree.clone()], ..f.info.clone() };
     let zip = f.folder.parent().unwrap().join("Telescope-vision-linux-0123456789abcdef.zip");
@@ -429,10 +414,7 @@ fn a_pack_zip_of_an_older_pack_this_version_still_runs_is_installed() {
     assert_eq!(last, f.folder.join(&f.tree[..16]));
     assert_eq!(newer.usable(&f.folder).and_then(|p| p.id), Some(f.tree.clone()));
     assert!(!newer.installed(&f.folder), "this version's own pack is still missing");
-}
 
-#[test]
-fn installing_an_older_pack_zip_keeps_this_versions_pack() {
     let f = Fixture::new();
     let newer = PackInfo { id: Some("e".repeat(64)), older: vec![f.tree.clone()], ..f.info.clone() };
     let own = f.folder.join(newer.pack_id().unwrap());
@@ -441,33 +423,5 @@ fn installing_an_older_pack_zip_keeps_this_versions_pack() {
     let zip = f.folder.parent().unwrap().join("Telescope-vision-linux-0123456789abcdef.zip");
     std::fs::write(&zip, f.served.lock().unwrap().clone()).unwrap();
     install_zip(&newer, &f.folder, &zip).unwrap();
-    assert!(newer.installed(&f.folder), "{:?}", names(&f.folder));
-}
-
-#[test]
-fn zip_paths_that_change_meaning_on_windows_are_refused() {
-    assert!(inside("models/a.task").is_some());
-    assert!(inside("a/../C:/evil").is_none());
-    assert!(inside("..\\..\\evil").is_none());
-    assert!(inside("C:evil").is_none());
-}
-
-#[test]
-fn removing_the_download_leaves_a_zip_the_person_kept_there() {
-    let dir = scratch_dir("vision-pack-remove");
-    std::fs::create_dir_all(dir.join("0123456789abcdef")).unwrap();
-    std::fs::write(dir.join(".x.zip.part"), b"x").unwrap();
-    std::fs::write(dir.join("Telescope-vision-linux-0123456789abcdef.zip"), b"x").unwrap();
-    remove(&dir, None).unwrap();
-    assert_eq!(names(&dir), ["Telescope-vision-linux-0123456789abcdef.zip".to_string()]);
-}
-
-#[test]
-fn the_pack_5_1_4_shipped_still_runs() {
-    // Same MediaPipe library and models as the current pack minus the face finder, which Auto framing does without
-    for (key, id) in [("linux", "a0043f336d81658ece87fc335229ae5da881c5e92f7fe4dbc1fed894db2d8a5e"), ("windows", "c751cea79917c7f1248f7b11e7c118bf83bb95fb0953f4efac298a889b0a3f13")] {
-        let info = PackInfo::from_json(&serde_json::from_str(PACK_INFO).unwrap(), Some(key));
-        assert!(info.older.iter().any(|o| o == id), "{key}");
-        assert!(info.older.len() <= 3, "{key}: the build script keeps three");
-    }
+    assert!(newer.installed(&f.folder), "keeps current pack alongside older: {:?}", names(&f.folder));
 }

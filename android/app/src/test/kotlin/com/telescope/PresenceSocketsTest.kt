@@ -86,7 +86,7 @@ class PresenceSocketsTest {
     }
 
     @Test
-    fun `hints wake an indefinite wait even without sockets`() {
+    fun `wakeup, close, timed expiry, and zero timeout unblock readable waits`() {
         PresenceSockets().use { sockets ->
             val executor = Executors.newSingleThreadExecutor()
             val started = CountDownLatch(1)
@@ -97,42 +97,34 @@ class PresenceSocketsTest {
                 }
                 assertTrue(started.await(2, TimeUnit.SECONDS))
                 sockets.wakeup()
-                assertTrue(waiting.get(2, TimeUnit.SECONDS).isEmpty())
+                assertTrue(waiting.get(2, TimeUnit.SECONDS).isEmpty(), "wakeup unblocks indefinite wait")
                 sockets.wakeup()
-                assertTrue(sockets.readable(60_000).isEmpty())
+                assertTrue(sockets.readable(60_000).isEmpty(), "pre-queued wakeup unblocks next wait")
+
+                val start = System.nanoTime()
+                assertTrue(sockets.readable(30).isEmpty(), "timed wait returns empty")
+                assertTrue(System.nanoTime() - start >= TimeUnit.MILLISECONDS.toNanos(20), "waited for timeout")
+                assertTrue(sockets.readable(0).isEmpty(), "zero timeout returns immediately")
             } finally {
                 sockets.wakeup()
                 executor.shutdownNow()
             }
         }
-    }
 
-    @Test
-    fun `stop wakes a worker blocked in the selector`() {
-        val sockets = PresenceSockets()
+        val closing = PresenceSockets()
         val executor = Executors.newSingleThreadExecutor()
         val started = CountDownLatch(1)
         try {
             val waiting = executor.submit {
                 started.countDown()
-                runCatching { sockets.readable(null) }
+                runCatching { closing.readable(null) }
             }
             assertTrue(started.await(2, TimeUnit.SECONDS))
-            sockets.close()
+            closing.close()
             waiting.get(2, TimeUnit.SECONDS)
         } finally {
-            sockets.close()
+            closing.close()
             executor.shutdownNow()
-        }
-    }
-
-    @Test
-    fun `timer expires without a datagram and zero timeout never blocks`() {
-        PresenceSockets().use { sockets ->
-            val start = System.nanoTime()
-            assertTrue(sockets.readable(30).isEmpty())
-            assertTrue(System.nanoTime() - start >= TimeUnit.MILLISECONDS.toNanos(20))
-            assertTrue(sockets.readable(0).isEmpty())
         }
     }
 }

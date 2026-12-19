@@ -1560,56 +1560,55 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn steps_that_keep_pictures_start_again_on_the_frame_after_a_pause() {
-        let forgot = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut p = Pipeline::new();
-        p.set_steps(vec![step("filters", FrameStage::Effects, Keeps(forgot.clone()))]);
-        p.process(grey(4, 2, 0), &NoContext);
-        assert!(forgot.lock().unwrap().is_empty());
-        FramePipeline::forget_history(&mut p);
-        assert!(forgot.lock().unwrap().is_empty(), "not until a frame comes");
-        p.process(grey(4, 2, 0), &NoContext);
-        p.process(grey(4, 2, 0), &NoContext);
-        assert_eq!(forgot.lock().unwrap().len(), 1, "once");
-    }
+    fn history_forgets_on_pause_view_or_geometry_change_only() {
+        // Case 1: pause triggers forget_history once on the next frame
+        {
+            let forgot = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let mut p = Pipeline::new();
+            p.set_steps(vec![step("filters", FrameStage::Effects, Keeps(forgot.clone()))]);
+            p.process(grey(4, 2, 0), &NoContext);
+            assert!(forgot.lock().unwrap().is_empty(), "pause: initial");
+            FramePipeline::forget_history(&mut p);
+            assert!(forgot.lock().unwrap().is_empty(), "pause: not until a frame comes");
+            p.process(grey(4, 2, 0), &NoContext);
+            p.process(grey(4, 2, 0), &NoContext);
+            assert_eq!(forgot.lock().unwrap().len(), 1, "pause: once");
+        }
 
-    #[test]
-    fn steps_that_keep_pictures_start_again_when_the_view_moves_the_picture_but_not_when_only_they_change() {
-        let forgot = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut p = Pipeline::new();
-        p.set_steps(vec![step("view", FrameStage::View, Moves(1)), step("filters", FrameStage::Effects, Keeps(forgot.clone()))]);
-        p.process(grey(4, 2, 0), &NoContext);
-        // The filters' own settings change, the view doesn't
-        p.set_steps(vec![step("view", FrameStage::View, Moves(1)), step("filters", FrameStage::Effects, Keeps(forgot.clone()))]);
-        p.process(grey(4, 2, 0), &NoContext);
-        p.replace_steps("view", FrameStage::View, vec![FrameStep::Cpu(Box::new(Moves(1)))]);
-        p.process(grey(4, 2, 0), &NoContext);
-        assert!(forgot.lock().unwrap().is_empty(), "a refresh that moves nothing keeps what they remember");
-        // A flip, a pan, a zoom or a lens change
-        p.replace_steps("view", FrameStage::View, vec![FrameStep::Cpu(Box::new(Moves(2)))]);
-        p.process(grey(4, 2, 0), &NoContext);
-        p.process(grey(4, 2, 0), &NoContext);
-        assert_eq!(*forgot.lock().unwrap(), [""], "once, on the first frame after");
-        // The view going away is a change too
-        p.replace_steps("view", FrameStage::View, Vec::new());
-        p.process(grey(4, 2, 0), &NoContext);
-        assert_eq!(forgot.lock().unwrap().len(), 2);
-    }
+        // Case 2: view change forgets history, filter-only refresh does not
+        {
+            let forgot = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let mut p = Pipeline::new();
+            p.set_steps(vec![step("view", FrameStage::View, Moves(1)), step("filters", FrameStage::Effects, Keeps(forgot.clone()))]);
+            p.process(grey(4, 2, 0), &NoContext);
+            p.set_steps(vec![step("view", FrameStage::View, Moves(1)), step("filters", FrameStage::Effects, Keeps(forgot.clone()))]);
+            p.process(grey(4, 2, 0), &NoContext);
+            p.replace_steps("view", FrameStage::View, vec![FrameStep::Cpu(Box::new(Moves(1)))]);
+            p.process(grey(4, 2, 0), &NoContext);
+            assert!(forgot.lock().unwrap().is_empty(), "view_unchanged: keeps history");
+            p.replace_steps("view", FrameStage::View, vec![FrameStep::Cpu(Box::new(Moves(2)))]);
+            p.process(grey(4, 2, 0), &NoContext);
+            p.process(grey(4, 2, 0), &NoContext);
+            assert_eq!(*forgot.lock().unwrap(), [""], "view_moved: once on first frame after");
+            p.replace_steps("view", FrameStage::View, Vec::new());
+            p.process(grey(4, 2, 0), &NoContext);
+            assert_eq!(forgot.lock().unwrap().len(), 2, "view_removed: forgets again");
+        }
 
-    #[test]
-    fn steps_that_keep_pictures_start_again_when_a_geometry_step_moves_the_picture_to_the_same_size() {
-        let forgot = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut p = Pipeline::new();
-        p.set_steps(vec![step("desk", FrameStage::Geometry, Moves(1)), step("filters", FrameStage::Effects, Keeps(forgot.clone()))]);
-        p.process(grey(4, 2, 0), &NoContext);
-        p.set_steps(vec![step("desk", FrameStage::Geometry, Moves(1)), step("filters", FrameStage::Effects, Keeps(forgot.clone()))]);
-        p.process(grey(4, 2, 0), &NoContext);
-        assert!(forgot.lock().unwrap().is_empty(), "the same sheet again moves nothing");
-        // The corners of the sheet moved: same size out, other pixels in
-        p.replace_steps("desk", FrameStage::Geometry, vec![FrameStep::Cpu(Box::new(Moves(2)))]);
-        p.process(grey(4, 2, 0), &NoContext);
-        p.process(grey(4, 2, 0), &NoContext);
-        assert_eq!(*forgot.lock().unwrap(), [""], "once, on the first frame after");
+        // Case 3: geometry step moving picture at same size forgets history once
+        {
+            let forgot = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let mut p = Pipeline::new();
+            p.set_steps(vec![step("desk", FrameStage::Geometry, Moves(1)), step("filters", FrameStage::Effects, Keeps(forgot.clone()))]);
+            p.process(grey(4, 2, 0), &NoContext);
+            p.set_steps(vec![step("desk", FrameStage::Geometry, Moves(1)), step("filters", FrameStage::Effects, Keeps(forgot.clone()))]);
+            p.process(grey(4, 2, 0), &NoContext);
+            assert!(forgot.lock().unwrap().is_empty(), "geometry_unchanged: keeps history");
+            p.replace_steps("desk", FrameStage::Geometry, vec![FrameStep::Cpu(Box::new(Moves(2)))]);
+            p.process(grey(4, 2, 0), &NoContext);
+            p.process(grey(4, 2, 0), &NoContext);
+            assert_eq!(*forgot.lock().unwrap(), [""], "geometry_moved: once on first frame after");
+        }
     }
 
     /// What number the frame has when it gets here.
@@ -1622,35 +1621,30 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_step_that_builds_a_new_frame_keeps_its_number() {
-        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut p = Pipeline::new();
-        p.set_steps(vec![step("view", FrameStage::View, Rebuilds), step("blur", FrameStage::Effects, Numbers(seen.clone()))]);
-        let mut frame = grey(4, 2, 0);
-        frame.number = 7;
-        assert_eq!(p.process(frame, &NoContext).number, 7);
-        assert_eq!(*seen.lock().unwrap(), [7]);
-    }
+    fn rebuilt_frame_keeps_number_geometry_and_mask_space() {
+        // Case 1: rebuilding at View keeps frame number
+        {
+            let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let mut p = Pipeline::new();
+            p.set_steps(vec![step("view", FrameStage::View, Rebuilds), step("blur", FrameStage::Effects, Numbers(seen.clone()))]);
+            let mut frame = grey(4, 2, 0);
+            frame.number = 7;
+            assert_eq!(p.process(frame, &NoContext).number, 7, "frame number preserved");
+            assert_eq!(*seen.lock().unwrap(), [7], "downstream step saw preserved number");
+        }
 
-    #[test]
-    fn frames_go_through_the_stages_in_order_whatever_order_plugins_are_registered_in() {
-        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut p = Pipeline::new();
-        p.set_steps(vec![
-            step("preview", FrameStage::Final, Push(9, seen.clone())),
-            step("tag", FrameStage::Overlay, Push(7, seen.clone())),
-            step("grade", FrameStage::Colour, Push(6, seen.clone())),
-            // A plugin naming a stage that doesn't exist gets the default (core's test_a_stage_that_doesnt_exist_counts_as_effects)
-            step("odd", FrameStage::default(), Push(4, seen.clone())),
-            step("blur", FrameStage::Privacy, Push(10, seen.clone())),
-            step("key", FrameStage::Background, Push(3, seen.clone())),
-            step("view", FrameStage::View, Push(1, seen.clone())),
-            step("more", FrameStage::Effects, Push(5, seen.clone())),
-            step("desk", FrameStage::Geometry, Push(2, seen.clone())),
-        ]);
-        let out = p.process(grey(4, 2, 0), &NoContext);
-        assert_eq!(*seen.lock().unwrap(), [1, 2, 3, 4, 5, 6, 10, 7, 9]);
-        assert_eq!(out.data[0], 9);
+        // Case 2: rebuilding at Effects preserves source geometry and mask_space
+        {
+            let mut p = Pipeline::default();
+            p.gpu = Some(None);
+            p.set_steps(vec![step("filter", FrameStage::Effects, Rebuilds)]);
+            let mut frame = grey(8, 8, 100);
+            frame.geometry = Some(Box::new(telescope_core::view::Geometry { zoom: 2.0, pan_x: 0.5, ..Default::default() }));
+            frame.mask_space = telescope_core::frame::MaskSpace { source_size: (1920, 1080), source_epoch: 2, warp: Some(4), crop_unsure: false };
+            let out = p.process(frame.clone(), &NoContext);
+            assert_eq!(out.geometry, frame.geometry, "geometry preserved");
+            assert_eq!(out.mask_space, frame.mask_space, "mask_space preserved");
+        }
     }
 
     /// Adds to the picture or multiplies it, so what comes out says which ran first.
@@ -1664,22 +1658,39 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn worker_processes_pipeline_in_order() {
-        let mut p = Pipeline::new();
-        p.set_steps(vec![step("first", FrameStage::Effects, Maths(Box::new(|v| v + 2))), step("second", FrameStage::Effects, Maths(Box::new(|v| v * 3)))]);
-        assert_eq!(p.process(grey(4, 2, 1), &NoContext).data[0], 9, "(1 + 2) * 3");
-    }
-
-    #[test]
-    fn a_new_pipeline_takes_over_from_the_next_frame() {
+    fn stages_run_in_order_and_new_pipeline_takes_over_next_frame() {
+        // Case 1: stages sort into canonical order regardless of registration order
         let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
         let mut p = Pipeline::new();
         assert!(p.is_empty());
+        p.set_steps(vec![
+            step("preview", FrameStage::Final, Push(9, seen.clone())),
+            step("tag", FrameStage::Overlay, Push(7, seen.clone())),
+            step("grade", FrameStage::Colour, Push(6, seen.clone())),
+            step("odd", FrameStage::default(), Push(4, seen.clone())),
+            step("blur", FrameStage::Privacy, Push(10, seen.clone())),
+            step("key", FrameStage::Background, Push(3, seen.clone())),
+            step("view", FrameStage::View, Push(1, seen.clone())),
+            step("more", FrameStage::Effects, Push(5, seen.clone())),
+            step("desk", FrameStage::Geometry, Push(2, seen.clone())),
+        ]);
+        let out = p.process(grey(4, 2, 0), &NoContext);
+        assert_eq!(*seen.lock().unwrap(), [1, 2, 3, 4, 5, 6, 10, 7, 9], "stage_order");
+        assert_eq!(out.data[0], 9, "stage_order output");
+
+        // Case 2: same-stage steps preserve registration order
+        let mut p = Pipeline::new();
+        p.set_steps(vec![step("first", FrameStage::Effects, Maths(Box::new(|v| v + 2))), step("second", FrameStage::Effects, Maths(Box::new(|v| v * 3)))]);
+        assert_eq!(p.process(grey(4, 2, 1), &NoContext).data[0], 9, "within_stage: (1 + 2) * 3");
+
+        // Case 3: replacing pipeline takes over from next frame
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut p = Pipeline::new();
         p.set_steps(vec![step("a", FrameStage::Effects, Push(1, seen.clone()))]);
         p.process(grey(4, 2, 0), &NoContext);
         p.set_steps(vec![step("b", FrameStage::Effects, Push(2, seen.clone()))]);
         p.process(grey(4, 2, 0), &NoContext);
-        assert_eq!(*seen.lock().unwrap(), [1, 2]);
+        assert_eq!(*seen.lock().unwrap(), [1, 2], "hot_swap");
     }
 
     #[test]
@@ -1720,45 +1731,9 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
-    fn a_step_that_hides_things_never_lets_the_clear_picture_through_when_it_fails_or_is_skipped() {
-        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut p = Pipeline::new();
-        p.set_steps(vec![step("blur", FrameStage::Privacy, HidingPanics), step("tag", FrameStage::Overlay, Push(5, seen.clone()))]);
-        let source = grey(4, 2, 200);
-        let dark = |out: &Frame| out.data[1..8].iter().all(|v| *v == 16) && out.data[8..].iter().all(|v| *v == 128);
-        for n in 0..STEP_FAILS_BEFORE_SKIP + 5 {
-            let out = quietly(|| p.process(source.clone(), &NoContext));
-            assert!(dark(&out), "frame {n}: {:?}", out.data);
-            assert_eq!(out.number, source.number);
-        }
-        assert!(p.steps[0].skipped(), "skipped by now, and still nothing clear goes out");
-        assert_eq!(seen.lock().unwrap().len(), STEP_FAILS_BEFORE_SKIP as usize + 5, "the steps after it still run");
-        // One that doesn't say it hides keeps the old way
-        let mut p = Pipeline::new();
-        p.set_steps(vec![step("fun", FrameStage::Effects, Panics)]);
-        quietly(|| p.process(source.clone(), &NoContext));
-        assert_eq!(quietly(|| p.process(source.clone(), &NoContext)).data, source.data);
-    }
-
     fn is_dark(out: &Frame) -> bool {
         let luma = out.width as usize * out.height as usize;
         out.data[..luma].iter().all(|v| *v == 16) && out.data[luma..].iter().all(|v| *v == 128)
-    }
-
-    #[test]
-    fn a_skipped_hiding_step_after_a_shader_never_lets_the_cards_picture_through() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        let mut p = Pipeline::new();
-        p.set_steps(vec![shader(INVERT), step("blur", FrameStage::Privacy, HidingPanics)]);
-        let source = grey(8, 8, 200);
-        for n in 0..STEP_FAILS_BEFORE_SKIP + 5 {
-            let out = quietly(|| p.process(source.clone(), &NoContext));
-            assert!(is_dark(&out), "frame {n}: the inverted picture from the card is {:?}", out.data[0]);
-        }
-        assert!(p.steps[1].skipped(), "past the skip, with the shader's work still waiting on the card each frame");
     }
 
     /// Hides, fails, and counts how often the pipeline says it withheld a frame for it.
@@ -1777,18 +1752,53 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_skipped_hiding_step_hears_that_its_frame_is_withheld() {
-        let heard = Arc::new(std::sync::Mutex::new(0));
-        let mut p = Pipeline::new();
-        p.set_steps(vec![step("blur", FrameStage::Privacy, HidingCounts(heard.clone()))]);
-        for _ in 0..STEP_FAILS_BEFORE_SKIP {
-            quietly(|| p.process(grey(4, 2, 200), &NoContext));
+    fn hiding_step_failure_and_skip_never_leak_clear_picture() {
+        // Case 1: failing & skipped hiding step goes dark while non-hiding passes through
+        {
+            let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let mut p = Pipeline::new();
+            p.set_steps(vec![step("blur", FrameStage::Privacy, HidingPanics), step("tag", FrameStage::Overlay, Push(5, seen.clone()))]);
+            let source = grey(4, 2, 200);
+            let dark = |out: &Frame| out.data[1..8].iter().all(|v| *v == 16) && out.data[8..].iter().all(|v| *v == 128);
+            for n in 0..STEP_FAILS_BEFORE_SKIP + 5 {
+                let out = quietly(|| p.process(source.clone(), &NoContext));
+                assert!(dark(&out), "cpu_hiding frame {n}: {:?}", out.data);
+                assert_eq!(out.number, source.number);
+            }
+            assert!(p.steps[0].skipped(), "cpu_hiding: skipped and still dark");
+            assert_eq!(seen.lock().unwrap().len(), STEP_FAILS_BEFORE_SKIP as usize + 5, "cpu_hiding: overlay still ran");
+            let mut p = Pipeline::new();
+            p.set_steps(vec![step("fun", FrameStage::Effects, Panics)]);
+            quietly(|| p.process(source.clone(), &NoContext));
+            assert_eq!(quietly(|| p.process(source.clone(), &NoContext)).data, source.data, "non_hiding: passed through");
         }
-        assert_eq!(*heard.lock().unwrap(), 0, "while it runs, it knows from process");
-        assert!(is_dark(&p.process(grey(4, 2, 200), &NoContext)));
-        assert_eq!(*heard.lock().unwrap(), 1, "skipped: told, though neither touch nor process is asked");
-        assert!(is_dark(&p.hide_again(grey(4, 2, 200), &NoContext).expect("dark")));
-        assert_eq!(*heard.lock().unwrap(), 2);
+
+        // Case 2: skipped hiding step hears that its frame is withheld
+        {
+            let heard = Arc::new(std::sync::Mutex::new(0));
+            let mut p = Pipeline::new();
+            p.set_steps(vec![step("blur", FrameStage::Privacy, HidingCounts(heard.clone()))]);
+            for _ in 0..STEP_FAILS_BEFORE_SKIP {
+                quietly(|| p.process(grey(4, 2, 200), &NoContext));
+            }
+            assert_eq!(*heard.lock().unwrap(), 0, "withheld: not called while running");
+            assert!(is_dark(&p.process(grey(4, 2, 200), &NoContext)), "withheld: process dark");
+            assert_eq!(*heard.lock().unwrap(), 1, "withheld: called on skipped process");
+            assert!(is_dark(&p.hide_again(grey(4, 2, 200), &NoContext).expect("dark")), "withheld: hide_again dark");
+            assert_eq!(*heard.lock().unwrap(), 2, "withheld: called on skipped hide_again");
+        }
+
+        // Case 3: skipped hiding step after a shader never lets the card's picture through
+        if Gpu::shared().is_some() {
+            let mut p = Pipeline::new();
+            p.set_steps(vec![shader(INVERT), step("blur", FrameStage::Privacy, HidingPanics)]);
+            let source = grey(8, 8, 200);
+            for n in 0..STEP_FAILS_BEFORE_SKIP + 5 {
+                let out = quietly(|| p.process(source.clone(), &NoContext));
+                assert!(is_dark(&out), "after_shader frame {n}: {:?}", out.data[0]);
+            }
+            assert!(p.steps[1].skipped(), "after_shader: skipped with shader ahead");
+        }
     }
 
     /// Hides, and does nothing to the picture.
@@ -1802,41 +1812,54 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_background_step_that_is_new_hides_the_frame_a_stalled_feed_keeps_sending() {
-        let mut p = Pipeline::new();
-        let went_out = grey(4, 2, 200);
-        p.set_steps(vec![step("tag", FrameStage::Overlay, Idle)]);
-        assert!(p.hide_again(went_out.clone(), &NoContext).is_none(), "no hiding step, nothing to hide");
-        p.set_steps(vec![step("tag", FrameStage::Overlay, Idle), step("background", FrameStage::Background, Hides)]);
-        let hidden = p.hide_again(went_out.clone(), &NoContext).expect("the room was in the picture that went out");
-        assert!(is_dark(&hidden));
-        assert_eq!(hidden.number, went_out.number);
-        // Handed over again with the step already in: its picture went out with it, so there's nothing new to hide
-        p.set_steps(vec![step("tag", FrameStage::Overlay, Idle), step("background", FrameStage::Background, Hides)]);
-        assert!(p.hide_again(went_out.clone(), &NoContext).is_none());
-        // Swapped for another of its kind (a new picture or blur): the same
-        p.set_steps(vec![step("background", FrameStage::Background, Hides)]);
-        assert!(p.hide_again(went_out.clone(), &NoContext).is_none());
-        // Asked for once: a frame that went through the new steps settles it
-        p.set_steps(Vec::new());
-        p.set_steps(vec![step("background", FrameStage::Background, Hides)]);
-        p.process(grey(4, 2, 1), &NoContext);
-        assert!(p.hide_again(went_out, &NoContext).is_none());
-    }
+    fn stalled_feed_hiding_for_new_background_forgotten_history_and_comfort() {
+        // Case 1: new hiding background step hides stalled frame; unchanged/swapped/settled does not
+        {
+            let mut p = Pipeline::new();
+            let went_out = grey(4, 2, 200);
+            p.set_steps(vec![step("tag", FrameStage::Overlay, Idle)]);
+            assert!(p.hide_again(went_out.clone(), &NoContext).is_none(), "new_bg: no hiding step");
+            p.set_steps(vec![step("tag", FrameStage::Overlay, Idle), step("background", FrameStage::Background, Hides)]);
+            let hidden = p.hide_again(went_out.clone(), &NoContext).expect("new_bg: must hide");
+            assert!(is_dark(&hidden) && hidden.number == went_out.number, "new_bg: dark");
+            p.set_steps(vec![step("tag", FrameStage::Overlay, Idle), step("background", FrameStage::Background, Hides)]);
+            assert!(p.hide_again(went_out.clone(), &NoContext).is_none(), "new_bg: already in");
+            p.set_steps(vec![step("background", FrameStage::Background, Hides)]);
+            assert!(p.hide_again(went_out.clone(), &NoContext).is_none(), "new_bg: swapped kind");
+            p.set_steps(Vec::new());
+            p.set_steps(vec![step("background", FrameStage::Background, Hides)]);
+            p.process(grey(4, 2, 1), &NoContext);
+            assert!(p.hide_again(went_out, &NoContext).is_none(), "new_bg: settled by process");
+        }
 
-    #[test]
-    fn a_frame_a_hiding_step_has_not_seen_goes_dark_once_the_history_is_forgotten() {
-        let mut p = Pipeline::new();
-        p.set_steps(vec![step("background", FrameStage::Background, Hides)]);
-        let went_out = p.process(grey(4, 2, 200), &NoContext);
-        assert!(p.hide_again(went_out.clone(), &NoContext).is_none(), "it went through the step, so nothing is new");
-        p.forget_history();
-        let hidden = p.hide_again(went_out.clone(), &NoContext).expect("after a gap nothing can vouch for the frame");
-        assert!(is_dark(&hidden));
-        assert_eq!(hidden.number, went_out.number);
-        // A frame that goes through the step settles it again
-        p.process(grey(4, 2, 1), &NoContext);
-        assert!(p.hide_again(went_out, &NoContext).is_none());
+        // Case 2: forgetting history makes an unseen frame go dark until next processed frame
+        {
+            let mut p = Pipeline::new();
+            p.set_steps(vec![step("background", FrameStage::Background, Hides)]);
+            let went_out = p.process(grey(4, 2, 200), &NoContext);
+            assert!(p.hide_again(went_out.clone(), &NoContext).is_none(), "forgotten: already seen");
+            p.forget_history();
+            let hidden = p.hide_again(went_out.clone(), &NoContext).expect("forgotten: dark after gap");
+            assert!(is_dark(&hidden) && hidden.number == went_out.number, "forgotten: dark");
+            p.process(grey(4, 2, 1), &NoContext);
+            assert!(p.hide_again(went_out, &NoContext).is_none(), "forgotten: settled");
+        }
+
+        // Case 3: comfort (non-hiding) background refresh keeps current picture showing
+        {
+            struct Comfort;
+            impl CpuStep for Comfort {
+                fn process(&mut self, _: &mut Frame, _: &dyn FrameContext) {}
+            }
+            let mut pipeline = Pipeline::default();
+            pipeline.gpu = Some(None);
+            let comfort_step = || StagedStep { owner: "background".into(), stage: FrameStage::Background, step: FrameStep::Cpu(Box::new(Comfort)) };
+            pipeline.set_steps(vec![comfort_step()]);
+            let current = pipeline.process(grey(8, 8, 100), &NoContext);
+            pipeline.set_steps(vec![comfort_step()]);
+            assert!(pipeline.hide_again(current, &NoContext).is_none(), "comfort: does not blank stalled picture");
+            assert_eq!(pipeline.process(grey(8, 8, 150), &NoContext).data[0], 150, "comfort: current frame moves");
+        }
     }
 
     /// Hides when told to: it paints the picture 9, and says it has nothing to do otherwise.
@@ -1855,58 +1878,53 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_steps_that_hide_things_can_run_again_on_a_frame_that_already_went_out() {
-        let on = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut p = Pipeline::new();
-        p.set_steps(vec![step("blur", FrameStage::Privacy, HidesOnCue(on.clone())), step("grade", FrameStage::Colour, Push(3, seen.clone())), step("tag", FrameStage::Overlay, Push(4, seen.clone()))]);
-        let went_out = grey(4, 2, 200);
-        assert!(p.hide_again(went_out.clone(), &NoContext).is_none(), "nothing to hide, nothing to send again");
-        on.store(true, Ordering::SeqCst);
-        let hidden = p.hide_again(went_out.clone(), &NoContext).expect("hidden now");
-        assert!(hidden.data.iter().all(|v| *v == 9));
-        assert!(seen.lock().unwrap().is_empty(), "only the steps that hide ran, not the rest of the pipeline");
-        assert_eq!(went_out.data[0], 200);
-    }
-
-    #[test]
-    fn a_frame_sent_again_hidden_is_also_what_the_last_steps_see() {
-        let on = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let read = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut p = Pipeline::new();
-        p.set_steps(vec![step("blur", FrameStage::Privacy, HidesOnCue(on.clone())), step("spout", FrameStage::Final, Looks(read.clone()))]);
-        let went_out = grey(4, 2, 200);
-        assert!(p.hide_again(went_out.clone(), &NoContext).is_none());
-        assert!(read.lock().unwrap().is_empty(), "nothing was hidden, so the last steps keep what they have");
-        on.store(true, Ordering::SeqCst);
-        let hidden = p.hide_again(went_out, &NoContext).expect("hidden now");
-        assert_eq!(*read.lock().unwrap(), [hidden.data[0]], "the picture that goes out in place is the one they get");
-        assert_eq!(hidden.data[0], 9);
-    }
-
-    #[test]
-    fn a_replay_that_was_stopped_gives_the_last_steps_nothing() {
-        let on = Arc::new(std::sync::atomic::AtomicBool::new(true));
-        let read = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut p = Pipeline::new();
-        p.set_steps(vec![step("blur", FrameStage::Privacy, HidesOnCue(on)), step("spout", FrameStage::Final, Looks(read.clone()))]);
-        struct Stopped;
-        impl FrameContext for Stopped {
-            fn source_id(&self) -> &str {
-                ""
-            }
-            fn person_mask(&self, _frame: &Frame) -> Option<Arc<Vec<u8>>> {
-                None
-            }
-            fn colour_preview(&self, frame: &Frame) -> Frame {
-                frame.clone()
-            }
-            fn stopped(&self) -> bool {
-                true
-            }
+    fn hiding_replay_runs_only_hiding_and_final_steps_unless_stopped() {
+        // Case 1: only hiding steps run, not Colour/Overlay
+        {
+            let on = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let mut p = Pipeline::new();
+            p.set_steps(vec![step("blur", FrameStage::Privacy, HidesOnCue(on.clone())), step("grade", FrameStage::Colour, Push(3, seen.clone())), step("tag", FrameStage::Overlay, Push(4, seen.clone()))]);
+            let went_out = grey(4, 2, 200);
+            assert!(p.hide_again(went_out.clone(), &NoContext).is_none(), "only_hiding: off");
+            on.store(true, Ordering::SeqCst);
+            let hidden = p.hide_again(went_out.clone(), &NoContext).expect("only_hiding: on");
+            assert!(hidden.data.iter().all(|v| *v == 9), "only_hiding: painted");
+            assert!(seen.lock().unwrap().is_empty(), "only_hiding: non-hiding skipped");
+            assert_eq!(went_out.data[0], 200, "only_hiding: original untouched");
         }
-        p.hide_again(grey(4, 2, 200), &Stopped);
-        assert!(read.lock().unwrap().is_empty());
+
+        // Case 2: Final steps see the hidden replay frame
+        {
+            let on = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let read = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let mut p = Pipeline::new();
+            p.set_steps(vec![step("blur", FrameStage::Privacy, HidesOnCue(on.clone())), step("spout", FrameStage::Final, Looks(read.clone()))]);
+            let went_out = grey(4, 2, 200);
+            assert!(p.hide_again(went_out.clone(), &NoContext).is_none());
+            assert!(read.lock().unwrap().is_empty(), "final_sees: nothing hidden");
+            on.store(true, Ordering::SeqCst);
+            let hidden = p.hide_again(went_out, &NoContext).expect("final_sees: hidden");
+            assert_eq!(*read.lock().unwrap(), [hidden.data[0]], "final_sees: got hidden picture");
+            assert_eq!(hidden.data[0], 9);
+        }
+
+        // Case 3: stopped replay gives Final steps nothing
+        {
+            let on = Arc::new(std::sync::atomic::AtomicBool::new(true));
+            let read = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let mut p = Pipeline::new();
+            p.set_steps(vec![step("blur", FrameStage::Privacy, HidesOnCue(on)), step("spout", FrameStage::Final, Looks(read.clone()))]);
+            struct Stopped;
+            impl FrameContext for Stopped {
+                fn source_id(&self) -> &str { "" }
+                fn person_mask(&self, _frame: &Frame) -> Option<Arc<Vec<u8>>> { None }
+                fn colour_preview(&self, frame: &Frame) -> Frame { frame.clone() }
+                fn stopped(&self) -> bool { true }
+            }
+            p.hide_again(grey(4, 2, 200), &Stopped);
+            assert!(read.lock().unwrap().is_empty(), "stopped_replay: final step must not run");
+        }
     }
 
     /// Notes where the pixels were when the step got them and when it was done.
@@ -1920,14 +1938,38 @@ pub(crate) mod tests {
         }
     }
 
+    /// Writes a whole new picture into a spare buffer, then panics before swapping it in.
+    struct RewritesThenPanics;
+
+    impl CpuStep for RewritesThenPanics {
+        fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+            let mut out = telescope_core::image::spare_bytes(frame.data.len());
+            out.fill(9);
+            if out.len() > 1 {
+                panic!("before the swap")
+            }
+            frame.replace_data(out);
+        }
+    }
+
     #[test]
-    fn an_in_place_step_that_works_does_not_copy_the_picture() {
+    fn in_place_and_whole_frame_writer_avoid_unnecessary_copies() {
+        // Case 1: working in-place step mutates buffer without copying
         let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
         let mut p = Pipeline::new();
         p.set_steps(vec![step("tag", FrameStage::Overlay, Where(seen.clone()))]);
         p.process(grey(64, 64, 1), &NoContext);
         let seen = seen.lock().unwrap();
-        assert_eq!(seen[0].0, seen[0].1, "changed where it was");
+        assert_eq!(seen[0].0, seen[0].1, "in_place: changed where it was");
+
+        // Case 2: panicking whole-frame writer leaves original buffer intact with no copy
+        let mut p = Pipeline::new();
+        p.set_steps(vec![step("fx", FrameStage::Effects, RewritesThenPanics)]);
+        let source = grey(8, 8, 1);
+        let out = quietly(|| p.process(source.clone(), &NoContext));
+        assert_eq!(out.data, source.data, "whole_frame_panic: intact");
+        assert!(Arc::ptr_eq(&out.data, &source.data), "whole_frame_panic: not copied");
+        assert_eq!(p.steps[0].fails, 1, "whole_frame_panic: fail counted");
     }
 
     /// Breaks the picture halfway, then panics twice.
@@ -1960,31 +2002,6 @@ pub(crate) mod tests {
         let out = p.process(grey(8, 8, 1), &NoContext);
         assert_eq!(out.data[0], 200, "its good frame stands");
         assert_eq!(p.steps[0].fails, 0, "and it is back to running without a copy");
-    }
-
-    /// Writes a whole new picture into a spare buffer, then panics before swapping it in.
-    struct RewritesThenPanics;
-
-    impl CpuStep for RewritesThenPanics {
-        fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
-            let mut out = telescope_core::image::spare_bytes(frame.data.len());
-            out.fill(9);
-            if out.len() > 1 {
-                panic!("before the swap")
-            }
-            frame.replace_data(out);
-        }
-    }
-
-    #[test]
-    fn a_whole_frame_writer_that_panics_leaves_the_frame_intact_with_no_copy() {
-        let mut p = Pipeline::new();
-        p.set_steps(vec![step("fx", FrameStage::Effects, RewritesThenPanics)]);
-        let source = grey(8, 8, 1);
-        let out = quietly(|| p.process(source.clone(), &NoContext));
-        assert_eq!(out.data, source.data);
-        assert!(Arc::ptr_eq(&out.data, &source.data), "not even copied");
-        assert_eq!(p.steps[0].fails, 1);
     }
 
     #[test]
@@ -2020,40 +2037,68 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_card_picture_lands_once_across_readers_and_keeps_the_same_pixels_and_stamps() {
+    fn card_picture_landing_caching_and_cpu_reader() {
         use crate::transfers::measurement::measure;
         let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
         let gpu = Arc::new(gpu);
-        let mut pipeline = card_pipeline(gpu.clone());
-        let mut source = grey(17, 9, 100);
-        let mut keep = shader(INVERT);
-        if let FrameStep::Shader(ref mut shader) = keep.step {
-            shader.keeps_geometry = true;
+
+        // Case 1: lands once across readers and preserves pixels, alpha, mask_space, and stamps
+        {
+            let mut pipeline = card_pipeline(gpu.clone());
+            let mut source = grey(17, 9, 100);
+            let mut keep = shader(INVERT);
+            if let FrameStep::Shader(ref mut shader) = keep.step {
+                shader.keeps_geometry = true;
+            }
+            pipeline.set_steps(vec![keep]);
+            source.set_alpha(Arc::new(Alpha::new(17, 9, vec![128; 17 * 9], false)));
+            source.number = 42;
+            source.capture_ns = Some(1234);
+            source.mask_space = telescope_core::frame::MaskSpace { source_size: (1920, 1080), source_epoch: 2, warp: Some(4), crop_unsure: false };
+            let mut eager = card_pipeline(gpu.clone());
+            let mut keep = shader(INVERT);
+            if let FrameStep::Shader(ref mut shader) = keep.step {
+                shader.keeps_geometry = true;
+            }
+            eager.set_steps(vec![keep]);
+            let expected = eager.process(source.clone(), &NoContext);
+            let (picture, costs) = measure(|| pipeline.process_picture(source.clone(), &NoContext));
+            assert!(picture.picture().is_some(), "land_once: stays on card");
+            assert_eq!((costs.up, costs.down), (1, 0), "land_once: upload only");
+            let twin = picture.clone();
+            let ((first, second), costs) = measure(|| (picture.land(), twin.land()));
+            assert_eq!(costs.down, 1, "land_once: single download");
+            assert_eq!(first.data, expected.data);
+            assert_eq!(first.alpha(), expected.alpha());
+            assert_eq!(first.mask_space, source.mask_space);
+            assert_eq!(expected.mask_space, source.mask_space);
+            assert!(Arc::ptr_eq(&first.data, &second.data), "land_once: shared Arc");
+            assert_eq!((first.number, first.time_ns, first.capture_ns), (42, source.time_ns, Some(1234)));
         }
-        pipeline.set_steps(vec![keep]);
-        source.set_alpha(Arc::new(Alpha::new(17, 9, vec![128; 17 * 9], false)));
-        source.number = 42;
-        source.capture_ns = Some(1234);
-        source.mask_space = telescope_core::frame::MaskSpace { source_size: (1920, 1080), source_epoch: 2, warp: Some(4), crop_unsure: false };
-        let mut eager = card_pipeline(gpu);
-        let mut keep = shader(INVERT);
-        if let FrameStep::Shader(ref mut shader) = keep.step {
-            shader.keeps_geometry = true;
+
+        // Case 2: already-landed picture is not read back again to be fitted
+        {
+            let mut pipeline = card_pipeline(gpu.clone());
+            let picture = pipeline.process_picture(grey(64, 36, 100), &NoContext);
+            let (fitted, costs) = measure(|| {
+                picture.land();
+                picture.land_fitted_until(40, 40, &|| false)
+            });
+            assert!(fitted.is_none(), "already_landed: camera fits from memory");
+            assert_eq!(costs.down, 1, "already_landed: no second readback");
+            assert!(picture.fits_on_card(40, 40), "already_landed: fits_on_card true");
         }
-        eager.set_steps(vec![keep]);
-        let expected = eager.process(source.clone(), &NoContext);
-        let (picture, costs) = measure(|| pipeline.process_picture(source.clone(), &NoContext));
-        assert!(picture.picture().is_some());
-        assert_eq!((costs.up, costs.down), (1, 0));
-        let twin = picture.clone();
-        let ((first, second), costs) = measure(|| (picture.land(), twin.land()));
-        assert_eq!(costs.down, 1);
-        assert_eq!(first.data, expected.data);
-        assert_eq!(first.alpha(), expected.alpha());
-        assert_eq!(first.mask_space, source.mask_space);
-        assert_eq!(expected.mask_space, source.mask_space);
-        assert!(Arc::ptr_eq(&first.data, &second.data));
-        assert_eq!((first.number, first.time_ns, first.capture_ns), (42, source.time_ns, Some(1234)));
+
+        // Case 3: CPU reader inside pipeline lands before it reads
+        {
+            let mut pipeline = card_pipeline(gpu);
+            let read = Arc::new(std::sync::Mutex::new(Vec::new()));
+            pipeline.set_steps(vec![shader(INVERT), step("reader", FrameStage::Final, Looks(read.clone()))]);
+            let (picture, costs) = measure(|| pipeline.process_picture(grey(32, 18, 100), &NoContext));
+            assert_eq!((costs.up, costs.down), (1, 1), "cpu_reader: transfers");
+            assert!(picture.picture().is_none(), "cpu_reader: landed");
+            assert_eq!(read.lock().unwrap().as_slice(), &[picture.land().data[0]], "cpu_reader: saw card output");
+        }
     }
 
     #[test]
@@ -2085,62 +2130,79 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_hiding_picture_the_card_cant_fit_is_left_to_land_whole_and_comes_out_dark() {
+    fn losing_card_on_deferred_hiding_picture_lands_dark_and_skips_fit() {
         use telescope_core::media::StandIn;
-        let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
-        let gpu = Arc::new(gpu);
-        let mut pipeline = card_pipeline(gpu.clone());
-        let mut hiding = shader(INVERT);
-        hiding.stage = FrameStage::Privacy;
-        pipeline.set_steps(vec![hiding]);
-        let picture = pipeline.process_picture(grey(32, 18, 200), &NoContext);
-        assert!(picture.fits_on_card(16, 16) && picture.stood_in().is_none());
-        gpu.inject(gpu::Fault::Lost);
-        assert!(picture.land_fitted_until(16, 16, &|| false).is_none());
-        // Showing the room would be worse than a dark frame, so that is what a picture that hides things stands in with
-        assert!(picture.land().data[..32 * 18].iter().all(|&p| p == 16));
-        assert_eq!(picture.stood_in(), Some(StandIn::Dark));
-        assert!(!picture.fits_on_card(16, 16));
+        // Case 1: fit refused on lost card, whole landing comes out dark with StandIn::Dark
+        {
+            let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
+            let gpu = Arc::new(gpu);
+            let mut pipeline = card_pipeline(gpu.clone());
+            let mut hiding = shader(INVERT);
+            hiding.stage = FrameStage::Privacy;
+            pipeline.set_steps(vec![hiding]);
+            let picture = pipeline.process_picture(grey(32, 18, 200), &NoContext);
+            assert!(picture.fits_on_card(16, 16) && picture.stood_in().is_none(), "fit_case: before loss");
+            gpu.inject(gpu::Fault::Lost);
+            assert!(picture.land_fitted_until(16, 16, &|| false).is_none(), "fit_case: fit returns None");
+            assert!(picture.land().data[..32 * 18].iter().all(|&p| p == 16), "fit_case: dark");
+            assert_eq!(picture.stood_in(), Some(StandIn::Dark), "fit_case: StandIn::Dark");
+            assert!(!picture.fits_on_card(16, 16), "fit_case: no longer fits on card");
+        }
+
+        // Case 2: direct landing of lost deferred hiding picture returns dark with no alpha and caches it
+        {
+            let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
+            let gpu = Arc::new(gpu);
+            let mut pipeline = card_pipeline(gpu.clone());
+            let mut hiding = shader(INVERT);
+            hiding.stage = FrameStage::Privacy;
+            pipeline.set_steps(vec![hiding]);
+            let picture = pipeline.process_picture(grey(32, 18, 200), &NoContext);
+            gpu.inject(gpu::Fault::Lost);
+            let out = picture.land();
+            assert!(out.data[..32 * 18].iter().all(|&p| p == 16), "direct_case: dark");
+            assert!(out.alpha().is_none(), "direct_case: no alpha");
+            assert_eq!(picture.land().data, out.data, "direct_case: repeated land matches");
+        }
     }
 
     #[test]
-    fn a_picture_the_card_fails_to_land_says_it_stands_in_for_one_and_the_camera_is_told_not_to_send_it() {
-        use telescope_core::media::StandIn;
-        let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
-        let gpu = Arc::new(gpu);
-        let mut pipeline = card_pipeline(gpu.clone());
-        let source = grey(32, 18, 200);
-        // Landing fails after the fit did (a device lost between the two), and the other way round
-        let picture = pipeline.process_picture(source.clone(), &NoContext);
-        assert!(picture.stood_in().is_none());
-        gpu.inject(gpu::Fault::Lost);
-        let landed = picture.land();
-        assert_eq!(picture.stood_in(), Some(StandIn::Unprocessed));
-        assert_eq!(landed.data.as_slice(), source.data.as_slice(), "what the steps began from, uncropped and unshaded");
-        // The same again: every landing of it is the one stand-in, and it is no more a picture to fit on the card
-        assert_eq!(picture.land().data.as_slice(), landed.data.as_slice());
-        assert!(picture.land_fitted_until(16, 16, &|| false).is_none());
-        // A picture that landed fine says nothing of the kind
-        let mut again = card_pipeline(Arc::new(Gpu::open().unwrap()));
-        let fine = again.process_picture(source, &NoContext);
-        fine.land();
-        assert!(fine.stood_in().is_none());
-    }
-
-    #[test]
-    fn a_crop_the_card_fails_to_land_leaves_the_uncropped_picture_marked_as_a_stand_in() {
+    fn failed_card_landing_marks_picture_and_crop_as_unprocessed_stand_in() {
         use telescope_core::host::View;
         use telescope_core::media::StandIn;
-        let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
-        let gpu = Arc::new(gpu);
-        let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        pipeline.gpu = Some(Some(gpu.clone()));
-        pipeline.set_steps(view_staged(&View { zoom: 2.0, pan_x: 0.3, ..View::default() }));
-        let picture = pipeline.process_picture(pattern(64, 36, PixelFormat::I420), &NoContext);
-        assert!(picture.picture().is_some(), "the crop ran on the card");
-        gpu.inject(gpu::Fault::Lost);
-        picture.land();
-        assert_eq!(picture.stood_in(), Some(StandIn::Unprocessed), "the camera is told this isn't the cropped picture");
+        // Case 1: failed shader landing returns unprocessed stand-in; healthy landing clears stood_in
+        {
+            let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
+            let gpu = Arc::new(gpu);
+            let mut pipeline = card_pipeline(gpu.clone());
+            let source = grey(32, 18, 200);
+            let picture = pipeline.process_picture(source.clone(), &NoContext);
+            assert!(picture.stood_in().is_none());
+            gpu.inject(gpu::Fault::Lost);
+            let landed = picture.land();
+            assert_eq!(picture.stood_in(), Some(StandIn::Unprocessed), "shader_fail: stand-in");
+            assert_eq!(landed.data.as_slice(), source.data.as_slice(), "shader_fail: unprocessed pixels");
+            assert_eq!(picture.land().data.as_slice(), landed.data.as_slice(), "shader_fail: cached");
+            assert!(picture.land_fitted_until(16, 16, &|| false).is_none(), "shader_fail: no fit");
+            let mut again = card_pipeline(Arc::new(Gpu::open().unwrap()));
+            let fine = again.process_picture(source, &NoContext);
+            fine.land();
+            assert!(fine.stood_in().is_none(), "healthy_land: not a stand-in");
+        }
+
+        // Case 2: failed crop landing marks uncropped picture as StandIn::Unprocessed
+        {
+            let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
+            let gpu = Arc::new(gpu);
+            let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            pipeline.gpu = Some(Some(gpu.clone()));
+            pipeline.set_steps(view_staged(&View { zoom: 2.0, pan_x: 0.3, ..View::default() }));
+            let picture = pipeline.process_picture(pattern(64, 36, PixelFormat::I420), &NoContext);
+            assert!(picture.picture().is_some(), "crop_fail: ran on card");
+            gpu.inject(gpu::Fault::Lost);
+            picture.land();
+            assert_eq!(picture.stood_in(), Some(StandIn::Unprocessed), "crop_fail: marked unprocessed");
+        }
     }
 
     #[test]
@@ -2165,61 +2227,35 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_picture_already_in_memory_is_not_read_back_again_to_be_fitted() {
-        use crate::transfers::measurement::measure;
-        let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
-        let mut pipeline = card_pipeline(Arc::new(gpu));
-        let picture = pipeline.process_picture(grey(64, 36, 100), &NoContext);
-        let (fitted, costs) = measure(|| {
-            picture.land();
-            picture.land_fitted_until(40, 40, &|| false)
-        });
-        assert!(fitted.is_none(), "the camera fits it from memory");
-        assert_eq!(costs.down, 1, "a second readback was made for the fit");
-        assert!(picture.fits_on_card(40, 40), "it is still one the card could fit");
-    }
-
-    #[test]
-    fn the_preview_draws_a_card_picture_repeatedly_without_landing() {
-        use crate::transfers::measurement::measure;
-        let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
-        let gpu = Arc::new(gpu);
-        let mut pipeline = card_pipeline(gpu.clone());
-        let mut preview = gpu::CardPreview::new(gpu, 16);
-        let (_, costs) = measure(|| {
-            let picture = pipeline.process_picture(grey(32, 18, 100), &NoContext);
-            assert!(preview.paint_picture(&picture, 16, 9, None).is_some());
-            assert!(preview.paint_picture(&picture, 16, 9, None).is_some());
-        });
-        assert_eq!((costs.up, costs.down), (1, 0));
-    }
-
-    #[test]
-    fn a_cpu_reader_inside_the_pipeline_lands_before_it_reads() {
-        use crate::transfers::measurement::measure;
-        let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
-        let mut pipeline = card_pipeline(Arc::new(gpu));
-        let read = Arc::new(std::sync::Mutex::new(Vec::new()));
-        pipeline.set_steps(vec![shader(INVERT), step("reader", FrameStage::Final, Looks(read.clone()))]);
-        let (picture, costs) = measure(|| pipeline.process_picture(grey(32, 18, 100), &NoContext));
-        assert_eq!((costs.up, costs.down), (1, 1));
-        assert!(picture.picture().is_none());
-        assert_eq!(read.lock().unwrap().as_slice(), &[picture.land().data[0]]);
-    }
-
-    #[test]
-    fn a_preview_on_another_device_paints_the_picture_only_once_something_else_landed_it() {
+    fn card_preview_draws_without_landing_and_other_device_waits_for_landing() {
         use crate::transfers::measurement::measure;
         let (Ok(source), Ok(window)) = (Gpu::open(), Gpu::open()) else { return eprintln!("no graphics cards; skipped") };
-        let picture = card_pipeline(Arc::new(source)).process_picture(grey(32, 18, 100), &NoContext);
-        let mut preview = gpu::CardPreview::new(Arc::new(window), 16);
-        let (_, costs) = measure(|| {
-            assert!(preview.paint_picture(&picture, 16, 9, None).is_none(), "the window's painter doesn't read a picture back itself");
-            picture.land();
-            assert!(preview.paint_picture(&picture, 16, 9, None).is_some());
-            assert!(preview.paint_picture(&picture, 16, 9, None).is_some());
-        });
-        assert_eq!(costs.down, 1);
+        let source = Arc::new(source);
+
+        // Case 1: same-device preview draws repeatedly without landing
+        {
+            let mut pipeline = card_pipeline(source.clone());
+            let mut preview = gpu::CardPreview::new(source.clone(), 16);
+            let (_, costs) = measure(|| {
+                let picture = pipeline.process_picture(grey(32, 18, 100), &NoContext);
+                assert!(preview.paint_picture(&picture, 16, 9, None).is_some(), "same_device: first paint");
+                assert!(preview.paint_picture(&picture, 16, 9, None).is_some(), "same_device: second paint");
+            });
+            assert_eq!((costs.up, costs.down), (1, 0), "same_device: zero downloads");
+        }
+
+        // Case 2: preview on another device paints only once landed
+        {
+            let picture = card_pipeline(source).process_picture(grey(32, 18, 100), &NoContext);
+            let mut preview = gpu::CardPreview::new(Arc::new(window), 16);
+            let (_, costs) = measure(|| {
+                assert!(preview.paint_picture(&picture, 16, 9, None).is_none(), "other_device: does not land itself");
+                picture.land();
+                assert!(preview.paint_picture(&picture, 16, 9, None).is_some(), "other_device: paints after land");
+                assert!(preview.paint_picture(&picture, 16, 9, None).is_some(), "other_device: repeats paint");
+            });
+            assert_eq!(costs.down, 1, "other_device: single download");
+        }
     }
 
     #[test]
@@ -2239,22 +2275,6 @@ pub(crate) mod tests {
         assert_eq!((costs.up, costs.down), (0, 0));
         assert_eq!(next.data[0], 167);
         assert!(pipeline.card_lost);
-    }
-
-    #[test]
-    fn losing_a_deferred_hiding_picture_never_returns_the_clear_pixels() {
-        let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
-        let gpu = Arc::new(gpu);
-        let mut pipeline = card_pipeline(gpu.clone());
-        let mut hiding = shader(INVERT);
-        hiding.stage = FrameStage::Privacy;
-        pipeline.set_steps(vec![hiding]);
-        let picture = pipeline.process_picture(grey(32, 18, 200), &NoContext);
-        gpu.inject(gpu::Fault::Lost);
-        let out = picture.land();
-        assert!(out.data[..32 * 18].iter().all(|&p| p == 16));
-        assert!(out.alpha().is_none());
-        assert_eq!(picture.land().data, out.data);
     }
 
     /// Only looks, and notes the luma it was shown.
@@ -2299,10 +2319,11 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_frame_crosses_as_few_times_as_the_order_allows() {
+    fn pipeline_minimizes_card_crossings_and_preserves_order() {
         if Gpu::shared().is_none() {
             return eprintln!("no graphics card; skipped");
         }
+        // Case 1: transfer counts across CPU/shader/idle/reader chains
         let noted = Arc::new(std::sync::Mutex::new(Vec::new()));
         let chains: Vec<(&str, Vec<StagedStep>, (u32, u32))> = vec![
             ("nothing on the card", vec![cpu(Rebuilds)], (0, 0)),
@@ -2318,6 +2339,44 @@ pub(crate) mod tests {
             p.set_steps(steps);
             p.process(grey(8, 8, 126), &NoContext);
             assert_eq!(p.last_transfers, want, "{what}");
+        }
+
+        // Case 2: skipped step does not split a shader run
+        {
+            let mut p = Pipeline::new();
+            p.set_steps(vec![shader(INVERT), cpu(Panics), shader(DIM)]);
+            p.steps[1].fails = STEP_FAILS_BEFORE_SKIP;
+            p.process(grey(8, 8, 126), &NoContext);
+            assert_eq!(p.last_transfers, (1, 1), "skipped_step_no_split");
+        }
+
+        // Case 3: keeping picture on card doesn't change output or what a reader sees
+        {
+            let run = |steps: Vec<StagedStep>| {
+                let mut p = Pipeline::new();
+                p.set_steps(steps);
+                p.process(grey(8, 8, 200), &NoContext).data[0]
+            };
+            struct Nothing;
+            impl CpuStep for Nothing {
+                fn process(&mut self, _frame: &mut Frame, _ctx: &dyn FrameContext) {}
+            }
+            let apart = run(vec![shader(INVERT), cpu(Nothing), shader(DIM), cpu(Nothing), shader(INVERT)]);
+            let noted = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let together = run(vec![shader(INVERT), cpu(Looks(noted.clone())), shader(DIM), cpu(Idle), shader(INVERT)]);
+            assert!((apart as i32 - together as i32).abs() <= 1, "keep_up: {apart} {together}");
+            let inverted = run(vec![shader(INVERT)]);
+            assert_eq!(*noted.lock().unwrap(), [inverted], "keep_up: reader sees intermediate");
+            assert!(run(vec![shader(DIM), shader(INVERT)]) > run(vec![shader(INVERT), shader(DIM)]) + 50, "keep_up: order");
+        }
+
+        // Case 4: step that claims Touch::Reads but modifies pixels still wins
+        {
+            let mut p = Pipeline::new();
+            p.set_steps(vec![shader(INVERT), cpu(Lies), shader(DIM)]);
+            let out = p.process(grey(8, 8, 235), &NoContext);
+            assert_eq!(p.last_transfers, (2, 2), "lying_reader: transfers");
+            assert!((out.data[0] as i32 - 126).abs() <= 3, "lying_reader: {}", out.data[0]);
         }
     }
 
@@ -2373,34 +2432,45 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_mirrored_view_never_visits_the_card() {
+    fn view_routing_and_geometry_preservation() {
         use telescope_core::host::View;
-        let mut p = Pipeline::new();
-        let view = telescope_core::view_step::steps(&View { flip_h: true, ..View::default() });
-        p.set_steps(view.into_iter().map(|step| StagedStep { owner: "view".into(), stage: FrameStage::View, step }).collect());
-        let mut frame = grey(8, 8, 10);
-        frame.data_mut()[0] = 99;
-        let out = p.process(frame, &NoContext);
-        assert_eq!(p.last_transfers, (0, 0), "a busy card can't hold the frame up");
-        assert_eq!(out.data[7], 99, "and the picture is still mirrored");
-    }
 
-    #[test]
-    fn a_stretched_view_never_visits_the_card_and_a_zoom_only_while_the_card_has_room() {
-        use telescope_core::host::View;
+        // Case 1: mirrored view never visits the card
+        {
+            let mut p = Pipeline::new();
+            let view = telescope_core::view_step::steps(&View { flip_h: true, ..View::default() });
+            p.set_steps(view.into_iter().map(|step| StagedStep { owner: "view".into(), stage: FrameStage::View, step }).collect());
+            let mut frame = grey(8, 8, 10);
+            frame.data_mut()[0] = 99;
+            let out = p.process(frame, &NoContext);
+            assert_eq!(p.last_transfers, (0, 0), "mirrored: no card");
+            assert_eq!(out.data[7], 99, "mirrored: flipped");
+        }
+
+        // Case 2: stretched view never visits the card; zoom visits only while card has room
         for view in [View { stretch_x: 0.5, ..View::default() }, View { rotation: Some(90), zoom: 1.5, stretch_y: 1.2, ..View::default() }, View { zoom: 2.0, ..View::default() }] {
             let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Cpu)));
             p.set_steps(view_staged(&view));
             let out = p.process(grey(8, 8, 10), &NoContext);
-            assert_eq!(p.last_transfers, (0, 0), "{view:?}: a busy card can't hold the frame up");
-            assert_eq!(out.data.len(), out.format.size(out.width, out.height), "{view:?}: a whole picture comes out");
+            assert_eq!(p.last_transfers, (0, 0), "{view:?}: cpu pinned");
+            assert_eq!(out.data.len(), out.format.size(out.width, out.height), "{view:?}: whole picture");
             if view.zoom > 1.0 {
                 continue;
             }
             let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
             p.set_steps(view_staged(&view));
             p.process(grey(8, 8, 10), &NoContext);
-            assert_eq!(p.last_transfers, (0, 0), "{view:?}: a stretch stays on the CPU");
+            assert_eq!(p.last_transfers, (0, 0), "{view:?}: stretch stays on CPU");
+        }
+
+        // Case 3: step without geometry leaves frame's own geometry intact on the card
+        if Gpu::shared().is_some() {
+            let (mut p, _) = either(Place::Card);
+            let mut frame = grey(8, 8, 100);
+            frame.geometry = Some(Box::new(telescope_core::view::Geometry { zoom: 2.0, ..Default::default() }));
+            let out = p.process(frame.clone(), &NoContext);
+            assert_eq!(p.last_transfers, (1, 1), "geometry_preserved: transfers");
+            assert_eq!(out.geometry, frame.geometry, "geometry_preserved");
         }
     }
 
@@ -2426,11 +2496,12 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_crop_on_the_card_gives_the_cpus_picture_and_geometry() {
+    fn card_crop_matches_cpu_and_reuses_shader_across_sizes_and_formats() {
         use telescope_core::host::View;
         if Gpu::shared().is_none() {
             return eprintln!("no graphics card; skipped");
         }
+        // Case 1: card crop matches CPU pixels and geometry across views, sizes, and formats
         let views = [View { zoom: 2.0, pan_x: 0.3, pan_y: -0.6, ..View::default() }, View { zoom: 1.37, flip_h: true, ..View::default() },
                      View { zoom: 3.1, pan_x: 1.0, pan_y: 1.0, rotation: Some(180), ..View::default() }, View { zoom: 1.8, rotation: Some(90), flip_v: true, ..View::default() }];
         for format in [PixelFormat::I420, PixelFormat::Rgba] {
@@ -2440,26 +2511,19 @@ pub(crate) mod tests {
                     let mut card = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
                     card.set_steps(view_staged(view));
                     let on_card = card.process(frame.clone(), &NoContext);
-                    assert!(card.last_transfers.0 == 1, "{view:?}: the crop ran on the card");
+                    assert!(card.last_transfers.0 == 1, "{view:?}: crop ran on card");
                     let mut cpu = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Cpu)));
                     cpu.set_steps(view_staged(view));
                     let on_cpu = cpu.process(frame.clone(), &NoContext);
                     let (worst, mean) = gap(&on_card, &on_cpu);
-                    eprintln!("{format:?} {w}x{h} {view:?}: max {worst} mean {mean:.3}");
                     assert!(worst <= 2 && mean <= 0.25, "{format:?} {w}x{h} {view:?}: max {worst} mean {mean:.3}");
-                    assert_eq!(on_card.geometry, on_cpu.geometry, "the card records where the picture came from as the CPU does");
+                    assert_eq!(on_card.geometry, on_cpu.geometry, "card records geometry as CPU does");
                     assert!(on_card.geometry.is_some());
                 }
             }
         }
-    }
 
-    #[test]
-    fn a_crop_made_again_keeps_its_shader_across_sizes_and_formats() {
-        use telescope_core::host::View;
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
+        // Case 2: replacing view reuses built shader across sizes and formats
         let mut card = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
         let mut cpu = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Cpu)));
         let first = View { zoom: 2.0, pan_x: 0.3, ..View::default() };
@@ -2467,33 +2531,19 @@ pub(crate) mod tests {
         cpu.set_steps(view_staged(&first));
         card.process(pattern(320, 180, PixelFormat::I420), &NoContext);
         let built = |p: &mut Pipeline| p.steps[0].kind.slot_mut().is_some_and(|slot| slot.is_built());
-        assert!(built(&mut card), "the first frame built it");
-        // Each new view takes the built shader over, and the frames after it (another size, another format) are still the CPU's
+        assert!(built(&mut card), "reuse: first frame built shader");
         for (n, (w, h, format)) in [(320, 180, PixelFormat::I420), (318, 178, PixelFormat::I420), (318, 178, PixelFormat::Rgba), (640, 360, PixelFormat::I420)].into_iter().enumerate() {
             let view = View { zoom: 1.5 + n as f32 * 0.4, pan_x: 0.3 - n as f32 * 0.2, flip_h: n == 2, ..View::default() };
             card.replace_steps("view", FrameStage::View, telescope_core::view_step::steps(&view));
             cpu.replace_steps("view", FrameStage::View, telescope_core::view_step::steps(&view));
-            assert!(built(&mut card), "{view:?}: made again, it was built already");
+            assert!(built(&mut card), "reuse {view:?}: kept built shader");
             let frame = pattern(w, h, format);
             let (on_card, on_cpu) = (card.process(frame.clone(), &NoContext), cpu.process(frame, &NoContext));
-            assert_eq!(card.last_transfers.0, 1, "{view:?}: still on the card");
+            assert_eq!(card.last_transfers.0, 1, "reuse {view:?}: still on card");
             let (worst, mean) = gap(&on_card, &on_cpu);
-            assert!(worst <= 2 && mean <= 0.25, "{w}x{h} {format:?} {view:?}: max {worst} mean {mean:.3}");
-            assert_eq!(on_card.geometry, on_cpu.geometry);
+            assert!(worst <= 2 && mean <= 0.25, "reuse {w}x{h} {format:?} {view:?}: max {worst} mean {mean:.3}");
+            assert_eq!(on_card.geometry, on_cpu.geometry, "reuse {view:?}: geometry");
         }
-    }
-
-    #[test]
-    fn a_step_with_no_geometry_to_record_leaves_the_frames_own_on_the_card() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        let (mut p, _) = either(Place::Card);
-        let mut frame = grey(8, 8, 100);
-        frame.geometry = Some(Box::new(telescope_core::view::Geometry { zoom: 2.0, ..Default::default() }));
-        let out = p.process(frame.clone(), &NoContext);
-        assert_eq!(p.last_transfers, (1, 1));
-        assert_eq!(out.geometry, frame.geometry);
     }
 
     #[test]
@@ -2573,56 +2623,6 @@ pub(crate) mod tests {
         assert!(lefts.windows(2).all(|pair| (-1..=3).contains(&(pair[1] - pair[0]))), "the pan jumped: {lefts:?}");
     }
 
-    #[test]
-    fn a_skipped_step_doesnt_split_a_run_either() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        let mut p = Pipeline::new();
-        p.set_steps(vec![shader(INVERT), cpu(Panics), shader(DIM)]);
-        p.steps[1].fails = STEP_FAILS_BEFORE_SKIP;
-        p.process(grey(8, 8, 126), &NoContext);
-        assert_eq!(p.last_transfers, (1, 1));
-    }
-
-    #[test]
-    fn keeping_the_picture_up_doesnt_change_what_comes_out_or_what_a_reader_sees() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        let run = |steps: Vec<StagedStep>| {
-            let mut p = Pipeline::new();
-            p.set_steps(steps);
-            p.process(grey(8, 8, 200), &NoContext).data[0]
-        };
-        // Taken apart by a step that changes nothing but says it might, as every CPU step used to
-        struct Nothing;
-        impl CpuStep for Nothing {
-            fn process(&mut self, _frame: &mut Frame, _ctx: &dyn FrameContext) {}
-        }
-        let apart = run(vec![shader(INVERT), cpu(Nothing), shader(DIM), cpu(Nothing), shader(INVERT)]);
-        let noted = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let together = run(vec![shader(INVERT), cpu(Looks(noted.clone())), shader(DIM), cpu(Idle), shader(INVERT)]);
-        assert!((apart as i32 - together as i32).abs() <= 1, "{apart} {together}");
-        let inverted = run(vec![shader(INVERT)]);
-        assert_eq!(*noted.lock().unwrap(), [inverted], "the reader sees the picture as it is at its place in the order");
-        // Order counts: dimming before inverting isn't inverting before dimming
-        assert!(run(vec![shader(DIM), shader(INVERT)]) > run(vec![shader(INVERT), shader(DIM)]) + 50);
-    }
-
-    #[test]
-    fn a_step_that_only_said_it_reads_still_wins() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        let mut p = Pipeline::new();
-        p.set_steps(vec![shader(INVERT), cpu(Lies), shader(DIM)]);
-        let out = p.process(grey(8, 8, 235), &NoContext);
-        // Its white dimmed to about half: the card's copy from before it was the inverted picture's
-        assert_eq!(p.last_transfers, (2, 2));
-        assert!((out.data[0] as i32 - 126).abs() <= 3, "{}", out.data[0]);
-    }
-
     /// Answers person_mask with what it's given, and counts how often it's asked.
     struct Masked(std::sync::Mutex<Option<Arc<Vec<u8>>>>, std::sync::atomic::AtomicU32);
 
@@ -2648,40 +2648,6 @@ pub(crate) mod tests {
         Arc::new((0..16 * 8).map(|i| if i % 16 < 8 { left } else { right }).collect())
     }
 
-    #[test]
-    fn a_shader_reads_the_person_mask_and_it_only_goes_up_when_it_changes() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        let luma = |f: &Frame, x: usize| f.data[x] as i32;
-        let ctx = Masked(std::sync::Mutex::new(None), Default::default());
-        let mut p = Pipeline::new();
-        p.set_steps(vec![shader(SHOW_MASK)]);
-        // No mask yet: the shader can tell, and nothing goes up
-        let before = transfers::totals().mask_up;
-        let out = p.process(grey(16, 8, 16), &ctx);
-        assert!((luma(&out, 0) - 126).abs() <= 3, "{}", luma(&out, 0));
-
-        *ctx.0.lock().unwrap() = Some(half_mask(255, 0));
-        for _ in 0..5 {
-            let out = p.process(grey(16, 8, 16), &ctx);
-            assert!(luma(&out, 0) >= 232 && luma(&out, 15) <= 19, "{} {}", luma(&out, 0), luma(&out, 15));
-        }
-        assert_eq!(transfers::totals().mask_up - before, 1, "the same mask stays on the card");
-        // A new Arc with the same pixels isn't a change either
-        *ctx.0.lock().unwrap() = Some(half_mask(255, 0));
-        p.process(grey(16, 8, 16), &ctx);
-        assert_eq!(transfers::totals().mask_up - before, 1);
-        *ctx.0.lock().unwrap() = Some(half_mask(0, 255));
-        let out = p.process(grey(16, 8, 16), &ctx);
-        assert_eq!(transfers::totals().mask_up - before, 2);
-        assert!(luma(&out, 0) <= 19 && luma(&out, 15) >= 232, "{} {}", luma(&out, 0), luma(&out, 15));
-        // A mask of the wrong size isn't bound, and the shader says there's none
-        *ctx.0.lock().unwrap() = Some(Arc::new(vec![255; 4]));
-        let out = p.process(grey(16, 8, 16), &ctx);
-        assert!((luma(&out, 0) - 126).abs() <= 3, "{}", luma(&out, 0));
-    }
-
     /// Answers person_mask_at with a left half that is a person, and notes the sizes it was asked at; the full size it has none of.
     struct MaskedSmall(std::sync::Mutex<Vec<(usize, usize)>>);
 
@@ -2703,41 +2669,69 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_big_frames_mask_goes_up_small_and_a_small_frames_at_its_own_size() {
-        assert_eq!([mask_up_size(3840, 2160), mask_up_size(1920, 1080), mask_up_size(1280, 720), mask_up_size(640, 480), mask_up_size(16, 8), mask_up_size(1080, 1920)], [(640, 360), (640, 360), (640, 360), (640, 480), (16, 8), (640, 1138)]);
+    fn shader_person_mask_caching_sizing_and_request_count() {
+        assert_eq!([mask_up_size(3840, 2160), mask_up_size(1920, 1080), mask_up_size(1280, 720), mask_up_size(640, 480), mask_up_size(16, 8), mask_up_size(1080, 1920)], [(640, 360), (640, 360), (640, 360), (640, 480), (16, 8), (640, 1138)], "mask_up_size");
         if Gpu::shared().is_none() {
             return eprintln!("no graphics card; skipped");
         }
-        let ctx = MaskedSmall(Default::default());
-        let mut p = Pipeline::new();
-        p.set_steps(vec![shader(SHOW_MASK)]);
-        let before = transfers::totals().mask_up;
-        let out = p.process(grey(1280, 720, 16), &ctx);
-        assert_eq!(*ctx.0.lock().unwrap(), [(640, 360)]);
-        assert_eq!(transfers::totals().mask_up - before, 1);
-        let (left, right) = (out.data[100 * 1280 + 100] as i32, out.data[100 * 1280 + 1180] as i32);
-        assert!(left >= 232 && right <= 19, "{left} {right}");
-    }
 
-    #[test]
-    fn a_mask_is_asked_for_once_a_frame_of_the_picture_as_it_reaches_the_step() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
+        // Case 1: mask uploads only when pixels change; wrong-size mask is unbound
+        {
+            let luma = |f: &Frame, x: usize| f.data[x] as i32;
+            let ctx = Masked(std::sync::Mutex::new(None), Default::default());
+            let mut p = Pipeline::new();
+            p.set_steps(vec![shader(SHOW_MASK)]);
+            let before = transfers::totals().mask_up;
+            let out = p.process(grey(16, 8, 16), &ctx);
+            assert!((luma(&out, 0) - 126).abs() <= 3, "no_mask: {}", luma(&out, 0));
+
+            *ctx.0.lock().unwrap() = Some(half_mask(255, 0));
+            for _ in 0..5 {
+                let out = p.process(grey(16, 8, 16), &ctx);
+                assert!(luma(&out, 0) >= 232 && luma(&out, 15) <= 19, "mask_1: {} {}", luma(&out, 0), luma(&out, 15));
+            }
+            assert_eq!(transfers::totals().mask_up - before, 1, "same mask stays on card");
+            *ctx.0.lock().unwrap() = Some(half_mask(255, 0));
+            p.process(grey(16, 8, 16), &ctx);
+            assert_eq!(transfers::totals().mask_up - before, 1, "same pixels new Arc");
+            *ctx.0.lock().unwrap() = Some(half_mask(0, 255));
+            let out = p.process(grey(16, 8, 16), &ctx);
+            assert_eq!(transfers::totals().mask_up - before, 2, "changed mask uploaded");
+            assert!(luma(&out, 0) <= 19 && luma(&out, 15) >= 232, "mask_2: {} {}", luma(&out, 0), luma(&out, 15));
+            *ctx.0.lock().unwrap() = Some(Arc::new(vec![255; 4]));
+            let out = p.process(grey(16, 8, 16), &ctx);
+            assert!((luma(&out, 0) - 126).abs() <= 3, "wrong_size: {}", luma(&out, 0));
         }
-        let ctx = Masked(std::sync::Mutex::new(None), Default::default());
-        let mut p = Pipeline::new();
-        p.set_steps(vec![shader(SHOW_MASK), shader(SHOW_MASK)]);
-        p.process(grey(16, 8, 16), &ctx);
-        assert_eq!(ctx.1.load(std::sync::atomic::Ordering::SeqCst), 1);
-        assert_eq!(p.last_transfers, (1, 1), "the first thing on the card asks with the frame in hand");
-        p.set_steps(vec![shader(INVERT), shader(SHOW_MASK), shader(SHOW_MASK)]);
-        p.process(grey(16, 8, 16), &ctx);
-        assert_eq!(ctx.1.load(std::sync::atomic::Ordering::SeqCst), 2);
-        assert_eq!(p.last_transfers, (1, 2), "after a shader the picture has to come down for the model, once");
-        // A shader that doesn't ask costs no mask at all
-        p.set_steps(vec![shader(INVERT)]);
-        p.process(grey(16, 8, 16), &ctx);
-        assert_eq!(ctx.1.load(std::sync::atomic::Ordering::SeqCst), 2);
+
+        // Case 2: big frame mask goes up at small size
+        {
+            let ctx = MaskedSmall(Default::default());
+            let mut p = Pipeline::new();
+            p.set_steps(vec![shader(SHOW_MASK)]);
+            let before = transfers::totals().mask_up;
+            let out = p.process(grey(1280, 720, 16), &ctx);
+            assert_eq!(*ctx.0.lock().unwrap(), [(640, 360)], "small_upload: size");
+            assert_eq!(transfers::totals().mask_up - before, 1, "small_upload: count");
+            let (left, right) = (out.data[100 * 1280 + 100] as i32, out.data[100 * 1280 + 1180] as i32);
+            assert!(left >= 232 && right <= 19, "small_upload: {left} {right}");
+        }
+
+        // Case 3: mask asked once per frame before/after shader; unused shader asks nothing
+        {
+            let ctx = Masked(std::sync::Mutex::new(None), Default::default());
+            let mut p = Pipeline::new();
+            p.set_steps(vec![shader(SHOW_MASK), shader(SHOW_MASK)]);
+            p.process(grey(16, 8, 16), &ctx);
+            assert_eq!(ctx.1.load(std::sync::atomic::Ordering::SeqCst), 1, "once_before_shader");
+            assert_eq!(p.last_transfers, (1, 1), "once_before_shader: transfers");
+            p.set_steps(vec![shader(INVERT), shader(SHOW_MASK), shader(SHOW_MASK)]);
+            p.process(grey(16, 8, 16), &ctx);
+            assert_eq!(ctx.1.load(std::sync::atomic::Ordering::SeqCst), 2, "once_after_shader");
+            assert_eq!(p.last_transfers, (1, 2), "once_after_shader: transfers");
+            p.set_steps(vec![shader(INVERT)]);
+            p.process(grey(16, 8, 16), &ctx);
+            assert_eq!(ctx.1.load(std::sync::atomic::Ordering::SeqCst), 2, "no_mask_shader");
+        }
     }
 
     #[test]
@@ -2787,109 +2781,120 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_step_with_two_ways_goes_where_the_balance_says() {
-        let (mut p, _) = either(Place::Cpu);
-        let out = p.process(grey(8, 8, 100), &NoContext);
-        assert_eq!(p.last_transfers, (0, 0), "nothing on the card");
-        assert_eq!(out.data[0], 167);
+    fn balance_routes_two_way_steps_and_falls_back_on_busy_card_or_broken_shader() {
+        // Case 1: pinned CPU runs on CPU; pinned Card runs on Card and reports wait
+        {
+            let (mut p, _) = either(Place::Cpu);
+            let out = p.process(grey(8, 8, 100), &NoContext);
+            assert_eq!(p.last_transfers, (0, 0), "pinned_cpu: no card");
+            assert_eq!(out.data[0], 167, "pinned_cpu: output");
+        }
         if Gpu::shared().is_none() {
             return eprintln!("no graphics card; skipped");
         }
-        let (mut p, balance) = either(Place::Card);
-        let out = p.process(grey(8, 8, 100), &NoContext);
-        assert_eq!(p.last_transfers, (1, 1));
-        assert!((out.data[0] as i32 - 151).abs() <= 3, "{}", out.data[0]);
-        assert!(balance.last_wait() > 0, "the balance hears what the frame waited");
-    }
-
-    #[test]
-    fn a_busy_card_moves_the_step_from_the_next_frame_on() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
+        {
+            let (mut p, balance) = either(Place::Card);
+            let out = p.process(grey(8, 8, 100), &NoContext);
+            assert_eq!(p.last_transfers, (1, 1), "pinned_card: transfers");
+            assert!((out.data[0] as i32 - 151).abs() <= 3, "pinned_card: {}", out.data[0]);
+            assert!(balance.last_wait() > 0, "pinned_card: balance heard wait");
         }
-        let balance = Arc::new(Balance::free());
-        let (mut p, _) = either(Place::Card);
-        p.balance = balance.lane();
-        p.process(grey(8, 8, 100), &NoContext);
-        assert_eq!(p.last_transfers, (1, 1));
-        (0..8).for_each(|_| p.balance.note_wait(50_000_000));
-        assert_eq!(p.balance.place(), Place::Cpu);
-        p.process(grey(8, 8, 100), &NoContext);
-        assert_eq!(p.last_transfers, (0, 0));
-    }
 
-    #[test]
-    fn a_step_off_the_card_tells_the_balance_what_it_cost_the_cpu_and_the_stream_s_rate_sets_the_late_line() {
-        let balance = Arc::new(Balance::free());
-        let (mut p, _) = either(Place::Card);
-        p.balance = balance.lane();
-        let hub = telescope_core::stats::Hub::new();
-        let stats = hub.register("cost", 1);
-        stats.set_target_fps(60);
-        p.set_stats(stats);
-        (0..8).for_each(|_| p.balance.note_wait(50_000_000));
-        assert_eq!((p.balance.place(), p.balance.cpu_cost()), (Place::Cpu, None));
-        for _ in 0..10 {
-            p.process(grey(64, 64, 100), &NoContext);
-        }
-        assert!(p.balance.cpu_cost().is_some(), "ten frames on the CPU were heard");
-        assert_eq!(p.balance.late_ns() / 1000, 12_499, "three quarters of a 60 fps frame");
-        let other = Balance::lane(&balance);
-        assert_eq!((other.cpu_cost(), other.late_ns() / 1000), (None, 24_999), "another stream's rate and cost are its own");
-    }
-
-    #[test]
-    fn the_decoder_s_copy_counts_for_the_cpu_only_when_the_card_s_way_would_have_spared_it() {
-        let (mut p, _) = either(Place::Card);
-        p.balance = Arc::new(Balance::free()).lane();
-        (0..8).for_each(|_| p.balance.note_wait(50_000_000));
-        // A decoder that couldn't have left the picture on the card notes nothing: every way pays for its copy
-        for _ in 0..8 {
+        // Case 2: busy card moves step to CPU from next frame on
+        {
+            let balance = Arc::new(Balance::free());
+            let (mut p, _) = either(Place::Card);
+            p.balance = balance.lane();
             p.process(grey(8, 8, 100), &NoContext);
+            assert_eq!(p.last_transfers, (1, 1), "busy_card: initial on card");
+            (0..8).for_each(|_| p.balance.note_wait(50_000_000));
+            assert_eq!(p.balance.place(), Place::Cpu, "busy_card: moved to CPU");
+            p.process(grey(8, 8, 100), &NoContext);
+            assert_eq!(p.last_transfers, (0, 0), "busy_card: stayed on CPU");
         }
-        assert!(p.balance.cpu_cost().unwrap() < 40_000_000, "{:?}", p.balance.cpu_cost());
-        // One that could have notes the copy on the very frame it made
-        p.balance.work_changed();
-        for _ in 0..8 {
-            p.process(grey(8, 8, 100).with_copied_off_card(40_000_000), &NoContext);
+
+        // Case 3: shader that fails to compile leaves two-way step on CPU without skipping it
+        {
+            let (mut p, _) = either(Place::Card);
+            let broken = ShaderStep { keeps_geometry: false, wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { return nope; }".into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+            let Kind::Either(slot, _) = &mut p.steps[0].kind else { panic!("two ways") };
+            *slot = gpu::ShaderSlot::new(broken);
+            for _ in 0..3 {
+                assert_eq!(p.process(grey(8, 8, 100), &NoContext).data[0], 167, "broken_shader: cpu output");
+                assert_eq!(p.last_transfers, (0, 0), "broken_shader: no transfers");
+            }
+            assert!(!p.steps[0].skipped() && p.steps[0].no_shader, "broken_shader: marked no_shader");
         }
-        assert!(p.balance.cpu_cost().unwrap() >= 40_000_000, "{:?}", p.balance.cpu_cost());
-        // A step whose shader samples pictures made in memory has the decoder's picture brought there on the card too
-        struct Masked;
-        impl CpuStep for Masked {
-            fn process(&mut self, _frame: &mut Frame, _ctx: &dyn FrameContext) {}
-            fn card_textures_offered(&self) -> Option<bool> {
-                Some(true)
+    }
+
+    #[test]
+    fn balance_cpu_cost_target_fps_size_reset_and_decoder_copy_credit() {
+        // Case 1: off-card step reports CPU cost and stream rate sets per-lane late_ns
+        {
+            let balance = Arc::new(Balance::free());
+            let (mut p, _) = either(Place::Card);
+            p.balance = balance.lane();
+            let hub = telescope_core::stats::Hub::new();
+            let stats = hub.register("cost", 1);
+            stats.set_target_fps(60);
+            p.set_stats(stats);
+            (0..8).for_each(|_| p.balance.note_wait(50_000_000));
+            assert_eq!((p.balance.place(), p.balance.cpu_cost()), (Place::Cpu, None), "fps_cost: before samples");
+            for _ in 0..10 {
+                p.process(grey(64, 64, 100), &NoContext);
+            }
+            assert!(p.balance.cpu_cost().is_some(), "fps_cost: samples heard");
+            assert_eq!(p.balance.late_ns() / 1000, 12_499, "fps_cost: 60fps late line");
+            let other = Balance::lane(&balance);
+            assert_eq!((other.cpu_cost(), other.late_ns() / 1000), (None, 24_999), "fps_cost: isolated lane");
+        }
+
+        // Case 2: decoder copy counts for CPU only when card path would have spared it
+        {
+            let (mut p, _) = either(Place::Card);
+            p.balance = Arc::new(Balance::free()).lane();
+            (0..8).for_each(|_| p.balance.note_wait(50_000_000));
+            for _ in 0..8 {
+                p.process(grey(8, 8, 100), &NoContext);
+            }
+            assert!(p.balance.cpu_cost().unwrap() < 40_000_000, "copy_credit none: {:?}", p.balance.cpu_cost());
+            p.balance.work_changed();
+            for _ in 0..8 {
+                p.process(grey(8, 8, 100).with_copied_off_card(40_000_000), &NoContext);
+            }
+            assert!(p.balance.cpu_cost().unwrap() >= 40_000_000, "copy_credit spared: {:?}", p.balance.cpu_cost());
+            struct Masked;
+            impl CpuStep for Masked {
+                fn process(&mut self, _frame: &mut Frame, _ctx: &dyn FrameContext) {}
+                fn card_textures_offered(&self) -> Option<bool> { Some(true) }
+            }
+            let step = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+            p.set_steps(vec![StagedStep { owner: "masked".into(), stage: FrameStage::Effects, step: FrameStep::Either(step, Box::new(Masked)) }]);
+            for _ in 0..8 {
+                p.process(grey(8, 8, 100).with_copied_off_card(40_000_000), &NoContext);
+            }
+            assert!(p.balance.cpu_cost().unwrap() < 40_000_000, "copy_credit paid either way: {:?}", p.balance.cpu_cost());
+        }
+
+        // Case 3: size change resets CPU cost; immovable card-only shader waits are not reported
+        {
+            let (mut p, _) = either(Place::Card);
+            p.balance = Arc::new(Balance::free()).lane();
+            (0..8).for_each(|_| p.balance.note_wait(50_000_000));
+            for _ in 0..8 {
+                p.process(grey(64, 64, 100), &NoContext);
+            }
+            assert!(p.balance.cpu_cost().is_some(), "size_reset: initial");
+            p.process(grey(32, 32, 100), &NoContext);
+            assert_eq!(p.balance.cpu_cost(), None, "size_reset: cleared on new size");
+            if Gpu::shared().is_some() {
+                let balance = Arc::new(Balance::free());
+                let mut p = Pipeline::with_balance(balance.clone());
+                p.set_steps(vec![shader(INVERT)]);
+                p.process(grey(64, 64, 100), &NoContext);
+                assert_eq!(balance.last_wait(), 0, "immovable_shader: no wait heard");
             }
         }
-        let step = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
-        p.set_steps(vec![StagedStep { owner: "masked".into(), stage: FrameStage::Effects, step: FrameStep::Either(step, Box::new(Masked)) }]);
-        for _ in 0..8 {
-            p.process(grey(8, 8, 100).with_copied_off_card(40_000_000), &NoContext);
-        }
-        assert!(p.balance.cpu_cost().unwrap() < 40_000_000, "paid either way: {:?}", p.balance.cpu_cost());
-    }
-
-    #[test]
-    fn a_picture_of_another_size_is_measured_again_and_waits_of_steps_that_cant_move_are_not_heard() {
-        let (mut p, _) = either(Place::Card);
-        p.balance = Arc::new(Balance::free()).lane();
-        (0..8).for_each(|_| p.balance.note_wait(50_000_000));
-        for _ in 0..8 {
-            p.process(grey(64, 64, 100), &NoContext);
-        }
-        assert!(p.balance.cpu_cost().is_some());
-        p.process(grey(32, 32, 100), &NoContext);
-        assert_eq!(p.balance.cpu_cost(), None, "another size costs something else");
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        // A shader that only runs on the card waits for it on every frame, but moving nothing can't help that
-        let balance = Arc::new(Balance::free());
-        let mut p = Pipeline::with_balance(balance.clone());
-        p.set_steps(vec![shader(INVERT)]);
-        p.process(grey(64, 64, 100), &NoContext);
-        assert_eq!(balance.last_wait(), 0, "no wait heard");
     }
 
     #[test]
@@ -2913,22 +2918,6 @@ pub(crate) mod tests {
         let cost_ms = p.balance.cpu_cost().unwrap() as f64 / 1e6;
         // a busy runner's timing noise (2 ms seen on Windows) stays well under a quarter of the readback a wrong charge would add
         assert!(cost_ms <= own_ms * 1.25 + (readback_ms / 4.0).max(1.0), "the CPU's cost was {cost_ms:.2} ms for a step that took {own_ms:.2} ms, with a readback of {readback_ms:.2} ms in front of it");
-    }
-
-    #[test]
-    fn a_shader_that_wont_build_leaves_a_step_with_two_ways_on_the_cpu() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        let (mut p, _) = either(Place::Card);
-        let broken = ShaderStep { keeps_geometry: false, wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { return nope; }".into(), uniforms: serde_json::json!({}), textures: Vec::new() };
-        let Kind::Either(slot, _) = &mut p.steps[0].kind else { panic!("two ways") };
-        *slot = gpu::ShaderSlot::new(broken);
-        for _ in 0..3 {
-            assert_eq!(p.process(grey(8, 8, 100), &NoContext).data[0], 167);
-            assert_eq!(p.last_transfers, (0, 0));
-        }
-        assert!(!p.steps[0].skipped() && p.steps[0].no_shader);
     }
 
     // Opening a second connection to the card rescans the Vulkan drivers, and that crashes the loader under other tests' threads
@@ -3042,75 +3031,46 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_cpu_half_hands_the_shader_pictures_that_go_up_only_when_they_change() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        let (cpu, asked) = Pictures::new(true);
-        let handle = cpu.picture.clone();
-        let mut p = with_pictures(cpu, Place::Card, Vec::new());
-        let before = transfers::totals();
-        for _ in 0..3 {
+    fn cpu_half_card_textures_upload_caching_and_cpu_fallback() {
+        // Case 1: on CPU, pictures are not asked for (with or without has_any)
+        for has_any in [false, true] {
+            let (cpu, asked) = Pictures::new(has_any);
+            let mut p = with_pictures(cpu, Place::Cpu, Vec::new());
             let out = p.process(grey(8, 8, 100), &NoContext);
-            assert!((out.data[0] as i32 - 188).abs() <= 2, "{}", out.data[0]);
-            assert_eq!(p.last_transfers, (1, 1), "asking for pictures on a frame that's on the CPU costs no crossing");
+            assert_eq!((out.data[0], p.last_transfers, asked.load(Ordering::SeqCst)), (99, (0, 0), 0), "cpu_fallback has_any={has_any}");
         }
-        assert_eq!(asked.load(Ordering::SeqCst), 3);
-        assert_eq!(transfers::totals().mask_up - before.mask_up, 1, "one picture, sent once");
-        // a new picture goes up
-        *handle.lock().unwrap() = Frame::new(1, 1, PixelFormat::Rgba, vec![100, 0, 0, 255]);
-        let out = p.process(grey(8, 8, 100), &NoContext);
-        assert!((out.data[0] as i32 - 102).abs() <= 2, "{}", out.data[0]);
-        assert_eq!(transfers::totals().mask_up - before.mask_up, 2);
-    }
-
-    #[test]
-    fn a_step_with_no_pictures_is_asked_once() {
-        let (cpu, asked) = Pictures::new(false);
-        let mut p = with_pictures(cpu, Place::Cpu, Vec::new());
-        let out = p.process(grey(8, 8, 100), &NoContext);
-        assert_eq!((out.data[0], asked.load(Ordering::SeqCst)), (99, 0), "on the CPU the shader's pictures aren't asked for");
         if Gpu::shared().is_none() {
             return eprintln!("no graphics card; skipped");
         }
-        let (cpu, asked) = Pictures::new(false);
-        let mut p = with_pictures(cpu, Place::Card, Vec::new());
-        for _ in 0..3 {
-            p.process(grey(8, 8, 100), &NoContext);
-        }
-        assert_eq!(asked.load(Ordering::SeqCst), 1);
-    }
 
-    #[test]
-    fn a_step_that_wants_pictures_after_a_shader_brings_the_frame_down_once_for_them() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
+        // Case 2: on Card with pictures, uploads only when pixels change
+        {
+            let (cpu, asked) = Pictures::new(true);
+            let handle = cpu.picture.clone();
+            let mut p = with_pictures(cpu, Place::Card, Vec::new());
+            let before = transfers::totals();
+            for _ in 0..3 {
+                let out = p.process(grey(8, 8, 100), &NoContext);
+                assert!((out.data[0] as i32 - 188).abs() <= 2, "upload_cache: {}", out.data[0]);
+                assert_eq!(p.last_transfers, (1, 1), "upload_cache: no extra crossing");
+            }
+            assert_eq!(asked.load(Ordering::SeqCst), 3, "upload_cache: asked each frame");
+            assert_eq!(transfers::totals().mask_up - before.mask_up, 1, "upload_cache: sent once");
+            *handle.lock().unwrap() = Frame::new(1, 1, PixelFormat::Rgba, vec![100, 0, 0, 255]);
+            let out = p.process(grey(8, 8, 100), &NoContext);
+            assert!((out.data[0] as i32 - 102).abs() <= 2, "upload_cache changed: {}", out.data[0]);
+            assert_eq!(transfers::totals().mask_up - before.mask_up, 2, "upload_cache: sent again");
         }
-        let (cpu, _) = Pictures::new(true);
-        let mut p = with_pictures(cpu, Place::Card, vec![shader(INVERT)]);
-        p.process(grey(8, 8, 100), &NoContext);
-        assert_eq!(p.last_transfers, (1, 2), "up once, down for the pictures and down at the end");
-    }
 
-    #[test]
-    fn a_step_with_no_pictures_after_a_shader_doesnt_bring_the_frame_down_to_say_so() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
+        // Case 3: on Card with no pictures, asked only once
+        {
+            let (cpu, asked) = Pictures::new(false);
+            let mut p = with_pictures(cpu, Place::Card, Vec::new());
+            for _ in 0..3 {
+                p.process(grey(8, 8, 100), &NoContext);
+            }
+            assert_eq!(asked.load(Ordering::SeqCst), 1, "no_pictures: asked once");
         }
-        let (cpu, asked) = Pictures::new(false);
-        let mut p = with_pictures(cpu, Place::Card, vec![shader(INVERT)]);
-        p.process(grey(8, 8, 100), &NoContext);
-        assert_eq!((p.last_transfers, asked.load(Ordering::SeqCst)), ((1, 1), 1));
-        p.process(grey(8, 8, 100), &NoContext);
-        assert_eq!((p.last_transfers, asked.load(Ordering::SeqCst)), ((1, 1), 1), "not asked again");
-    }
-
-    #[test]
-    fn the_cpu_half_that_asks_for_pictures_is_still_the_picture_when_the_balance_moves_it() {
-        let (cpu, asked) = Pictures::new(true);
-        let mut p = with_pictures(cpu, Place::Cpu, Vec::new());
-        let out = p.process(grey(8, 8, 100), &NoContext);
-        assert_eq!((out.data[0], p.last_transfers, asked.load(Ordering::SeqCst)), (99, (0, 0), 0));
     }
 
     /// Asks for a mask the way Background does for its picture, and notes the luma of the frame it was shown.
@@ -3129,20 +3089,42 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_step_that_always_has_pictures_asks_for_its_mask_once_on_the_picture_the_card_made() {
+    fn cpu_half_card_textures_after_shader_readbacks_and_mask() {
         if Gpu::shared().is_none() {
             return eprintln!("no graphics card; skipped");
         }
-        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        let step = ShaderStep { keeps_geometry: false, wgsl: DIM.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
-        p.set_steps(vec![shader(INVERT), StagedStep { owner: "either".into(), stage: FrameStage::Effects, step: FrameStep::Either(step, Box::new(AsksMask(seen.clone()))) }]);
-        let ctx = Masked(std::sync::Mutex::new(None), std::sync::atomic::AtomicU32::new(0));
-        p.process(grey(8, 8, 100), &ctx);
-        assert_eq!(ctx.1.load(Ordering::SeqCst), 1, "one request for the mask");
-        let seen = seen.lock().unwrap();
-        assert_eq!(seen.len(), 1);
-        assert!((seen[0] as i32 - 151).abs() <= 2, "the mask was asked for on the picture from before the card's work ({})", seen[0]);
+
+        // Case 1: step wanting pictures after a shader brings frame down once for them
+        {
+            let (cpu, _) = Pictures::new(true);
+            let mut p = with_pictures(cpu, Place::Card, vec![shader(INVERT)]);
+            p.process(grey(8, 8, 100), &NoContext);
+            assert_eq!(p.last_transfers, (1, 2), "wants_pictures: up once, down for pictures and end");
+        }
+
+        // Case 2: step with no pictures after a shader does not bring frame down or ask again
+        {
+            let (cpu, asked) = Pictures::new(false);
+            let mut p = with_pictures(cpu, Place::Card, vec![shader(INVERT)]);
+            p.process(grey(8, 8, 100), &NoContext);
+            assert_eq!((p.last_transfers, asked.load(Ordering::SeqCst)), ((1, 1), 1), "no_pictures_after_shader: frame 1");
+            p.process(grey(8, 8, 100), &NoContext);
+            assert_eq!((p.last_transfers, asked.load(Ordering::SeqCst)), ((1, 1), 1), "no_pictures_after_shader: not asked again");
+        }
+
+        // Case 3: step that always has pictures asks for mask once on the card's processed picture
+        {
+            let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            let step = ShaderStep { keeps_geometry: false, wgsl: DIM.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+            p.set_steps(vec![shader(INVERT), StagedStep { owner: "either".into(), stage: FrameStage::Effects, step: FrameStep::Either(step, Box::new(AsksMask(seen.clone()))) }]);
+            let ctx = Masked(std::sync::Mutex::new(None), std::sync::atomic::AtomicU32::new(0));
+            p.process(grey(8, 8, 100), &ctx);
+            assert_eq!(ctx.1.load(Ordering::SeqCst), 1, "asks_mask: one request");
+            let seen = seen.lock().unwrap();
+            assert_eq!(seen.len(), 1);
+            assert!((seen[0] as i32 - 151).abs() <= 2, "asks_mask: saw card output ({})", seen[0]);
+        }
     }
 
     /// Says it needs nothing of the frame but its person mask, which it asks for at a quarter of the frame's size.
@@ -3182,8 +3164,9 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_step_that_only_needs_the_mask_gets_a_small_picture_of_the_cards_work_and_the_picture_comes_down_once() {
-        assert_eq!([vision_size(3840, 2160), vision_size(1920, 1080), vision_size(1080, 1920), vision_size(1280, 720), vision_size(640, 360)], [Some((640, 360)), Some((640, 360)), Some((360, 640)), Some((640, 360)), None]);
+    fn mask_only_step_small_picture_and_cutout_model_sizes() {
+        assert_eq!([vision_size(3840, 2160), vision_size(1920, 1080), vision_size(1080, 1920), vision_size(1280, 720), vision_size(640, 360)], [Some((640, 360)), Some((640, 360)), Some((360, 640)), Some((640, 360)), None], "vision_size standard");
+        assert_eq!([vision_size(1440, 1080), vision_size(1920, 1200), vision_size(2560, 1080), vision_size(1440, 1081)], [Some((555, 416)), Some((607, 379)), Some((740, 312)), Some((554, 416))], "vision_size cutout model match");
         // A card the processor draws in software gains nothing from it, so there the picture comes down as before
         if Gpu::shared().is_none_or(|gpu| gpu.is_software()) {
             return eprintln!("no graphics card in hardware; skipped");
@@ -3198,15 +3181,9 @@ pub(crate) mod tests {
         let seen = ctx.0.lock().unwrap().clone();
         assert_eq!(seen.len(), 1);
         let (size, number, luma, asked) = seen[0];
-        assert_eq!((size, number, asked), ((640, 360), 7, (480, 270)), "the small picture, numbered as the frame, and the mask at the size the step asked");
-        assert!((luma as i32 - 151).abs() <= 2, "the picture after the card's work ({luma})");
-        assert_eq!(p.last_transfers, (1, 1), "up once, and down only at the end");
-    }
-
-    #[test]
-    fn the_small_picture_has_the_size_the_cutout_model_takes_of_the_whole_frame() {
-        // Another size (554 x 416 for the 555 x 416 the whole frame gets) would start the model's memory over each time a stream moved between the card and the processor
-        assert_eq!([vision_size(1440, 1080), vision_size(1920, 1200), vision_size(2560, 1080), vision_size(1440, 1081)], [Some((555, 416)), Some((607, 379)), Some((740, 312)), Some((554, 416))]);
+        assert_eq!((size, number, asked), ((640, 360), 7, (480, 270)), "small picture, frame number, and requested mask size");
+        assert!((luma as i32 - 151).abs() <= 2, "picture after card work ({luma})");
+        assert_eq!(p.last_transfers, (1, 1), "up once, down only at end");
     }
 
     thread_local! {
@@ -3246,23 +3223,20 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_refused_small_picture_never_lets_the_mask_or_the_camera_see_what_the_crop_never_made() {
+    fn failed_small_picture_readback_falls_back_to_cpu_without_extra_wait() {
         let Ok(_) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
+        // Case 1: refused submit falls back to CPU crop for both mask and output
         let (seen, out, _, lost) = a_small_readback_that_fails(crate::gpu::Fault::RefusedSubmit);
-        // The CPU's picture of this frame (the crop's own steps, done there)
-        assert_eq!(out.data[0], 167, "the camera got the CPU's cropped picture of this frame");
-        assert!(out.data.iter().step_by(4099).all(|&v| v == 167), "the whole picture is the CPU's");
-        assert!(seen.iter().all(|&luma| (luma as i32 - 167).abs() <= 2), "the mask was asked on a picture the crop didn't make: {seen:?}");
-        assert!(lost, "the stream goes on the CPU after the card failed");
-    }
+        assert_eq!(out.data[0], 167, "refused: camera got CPU cropped picture");
+        assert!(out.data.iter().step_by(4099).all(|&v| v == 167), "refused: whole picture is CPU's");
+        assert!(seen.iter().all(|&luma| (luma as i32 - 167).abs() <= 2), "refused: mask saw CPU picture: {seen:?}");
+        assert!(lost, "refused: stream moved to CPU");
 
-    #[test]
-    fn a_stalled_small_picture_costs_one_wait_on_the_card_and_the_frame_is_the_cpus() {
-        let Ok(_) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
+        // Case 2: stalled small picture costs only one wait and falls back to CPU
         let (_, out, stalls, lost) = a_small_readback_that_fails(crate::gpu::Fault::Stalled);
-        assert_eq!(stalls, 1, "the whole picture was waited for on a card that had just not answered");
-        assert_eq!(out.data[0], 167);
-        assert!(lost);
+        assert_eq!(stalls, 1, "stalled: only waited once");
+        assert_eq!(out.data[0], 167, "stalled: CPU output");
+        assert!(lost, "stalled: card marked lost");
     }
 
     /// The card goes wrong on a readback (see Fault): the frame the CPU makes goes out, never what was left in the kept buffer, and the stream stays on the CPU unless the card is fine.
@@ -3485,48 +3459,42 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_card_only_step_at_a_hiding_stage_hides_a_frame_sent_again_when_there_is_no_card() {
+    fn card_only_hiding_without_card_and_on_active_card() {
+        // Case 1: without a card, Privacy/Cover hide_again always returns dark even past skip threshold
         for stage in [FrameStage::Privacy, FrameStage::Cover] {
             let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
             p.gpu = Some(None);
             let key = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
             p.set_steps(vec![StagedStep { owner: "card".into(), stage, step: FrameStep::Shader(key) }]);
             for _ in 0..=STEP_FAILS_BEFORE_SKIP {
-                let out = quietly(|| p.hide_again(grey(8, 8, 100), &NoContext)).expect("something to hide");
-                assert!(is_dark(&out), "{stage:?}: the clear picture went out again");
+                let out = quietly(|| p.hide_again(grey(8, 8, 100), &NoContext)).expect("no_card_hide_again");
+                assert!(is_dark(&out), "no_card_hide_again {stage:?}: clear picture leaked");
             }
         }
-    }
 
-    #[test]
-    fn a_card_only_step_at_privacy_runs_on_a_frame_sent_again() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        let key = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
-        p.set_steps(vec![StagedStep { owner: "key".into(), stage: FrameStage::Privacy, step: FrameStep::Shader(key) }]);
-        let went_out = grey(8, 8, 100);
-        let again = p.hide_again(went_out.clone(), &NoContext).expect("a card-only hiding step always has something to hide");
-        assert_ne!(again.data[0], 100, "the step ran on the frame sent again");
-        assert_eq!(went_out.data[0], 100);
-    }
-
-    #[test]
-    fn a_card_only_step_at_any_hiding_stage_goes_dark_when_there_is_no_card() {
+        // Case 2: without a card, every hiding stage goes dark on process and non-hiding stages pass through
         let hiding: Vec<FrameStage> = FrameStage::ALL.into_iter().filter(|s| s.hides()).collect();
-        // A new hiding stage has to be looked at here, and in hide_again, before it is added
-        assert_eq!(hiding, [FrameStage::Background, FrameStage::Privacy, FrameStage::Cover]);
+        assert_eq!(hiding, [FrameStage::Background, FrameStage::Privacy, FrameStage::Cover], "hiding_stages_list");
         for stage in FrameStage::ALL {
             let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
             p.gpu = Some(None);
             let key = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
             p.set_steps(vec![StagedStep { owner: "card".into(), stage, step: FrameStep::Shader(key) }]);
-            // Past the point where it is skipped for failing too often, which has to stay dark too
             for _ in 0..=STEP_FAILS_BEFORE_SKIP {
                 let out = p.process(grey(8, 8, 100), &NoContext);
-                assert_eq!(is_dark(&out), stage.hides(), "{stage:?}: a card-only step that fails hides the picture only where it hides things");
+                assert_eq!(is_dark(&out), stage.hides(), "no_card_process {stage:?}");
             }
+        }
+
+        // Case 3: on an active card, Privacy shader runs on hide_again without mutating caller frame
+        if Gpu::shared().is_some() {
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            let key = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+            p.set_steps(vec![StagedStep { owner: "key".into(), stage: FrameStage::Privacy, step: FrameStep::Shader(key) }]);
+            let went_out = grey(8, 8, 100);
+            let again = p.hide_again(went_out.clone(), &NoContext).expect("active_card_privacy");
+            assert_ne!(again.data[0], 100, "active_card_privacy: shader ran");
+            assert_eq!(went_out.data[0], 100, "active_card_privacy: original intact");
         }
     }
 
@@ -3539,82 +3507,77 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
-    fn no_step_after_a_blackout_brings_the_camera_back() {
-        let clear = grey(4, 2, 200);
-        for stage in [FrameStage::Effects, FrameStage::Colour] {
-            let mut p = Pipeline::new();
-            p.set_steps(vec![step("blur", FrameStage::Background, HidingPanics), step("denoise", stage, Restores(clear.clone()))]);
-            let out = quietly(|| p.process(grey(4, 2, 60), &NoContext));
-            assert!(is_dark(&out), "{stage:?}: the step after the blackout put the clear picture back: {:?}", out.data[0]);
+    /// Hides, and panics while the cue is set.
+    struct HidesUntilCued(Arc<std::sync::atomic::AtomicBool>);
+
+    impl CpuStep for HidesUntilCued {
+        fn hides(&self) -> bool {
+            true
         }
-        // A card-only Background step with no card is the same, and what comes after that only draws on top still runs
-        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        p.gpu = Some(None);
-        let key = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
-        p.set_steps(vec![StagedStep { owner: "key".into(), stage: FrameStage::Background, step: FrameStep::Shader(key) }, step("denoise", FrameStage::Effects, Restores(clear)), step("tag", FrameStage::Overlay, Push(4, seen.clone()))]);
-        let out = quietly(|| p.process(grey(4, 2, 60), &NoContext));
-        assert_eq!(out.data[0], 4, "the tag is drawn on the dark frame, not on the restored one");
-        assert!(out.data[1..8].iter().all(|v| *v == 16), "{:?}", &out.data[..8]);
-        assert_eq!(*seen.lock().unwrap(), vec![4]);
+        fn process(&mut self, _frame: &mut Frame, _ctx: &dyn FrameContext) {
+            if self.0.load(Ordering::SeqCst) {
+                panic!("cued")
+            }
+        }
     }
 
     #[test]
-    fn a_hiding_step_added_beside_one_already_there_hides_the_frame_sent_again() {
-        let mut p = Pipeline::new();
-        p.set_steps(vec![step("blur", FrameStage::Background, Hides)]);
-        p.process(grey(4, 2, 200), &NoContext);
-        p.set_steps(vec![step("blur", FrameStage::Background, Hides)]);
-        assert!(p.hide_again(grey(4, 2, 200), &NoContext).is_none(), "the blur was on that picture");
-        p.set_steps(vec![step("blur", FrameStage::Background, Hides), step("redact", FrameStage::Background, Hides)]);
-        let out = p.hide_again(grey(4, 2, 200), &NoContext).expect("the redaction wasn't on the picture that went out");
-        assert!(is_dark(&out));
-        // The dark frame is what's out now: the same steps again have nothing new to hide
-        p.set_steps(vec![step("blur", FrameStage::Background, Hides), step("redact", FrameStage::Background, Hides)]);
-        assert!(p.hide_again(grey(4, 2, 200), &NoContext).is_none());
-        // A card-only redaction with no card to run on is the same
-        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        p.gpu = Some(None);
-        p.set_steps(vec![step("blur", FrameStage::Background, Hides)]);
-        p.process(grey(4, 2, 200), &NoContext);
-        let key = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
-        p.set_steps(vec![step("blur", FrameStage::Background, Hides), StagedStep { owner: "redact".into(), stage: FrameStage::Background, step: FrameStep::Shader(key) }]);
-        assert!(is_dark(&quietly(|| p.hide_again(grey(4, 2, 200), &NoContext)).expect("hidden")));
-    }
-
-    #[test]
-    fn a_settings_refresh_does_not_run_a_card_only_hiding_step_again_on_its_own_output() {
-        for stage in [FrameStage::Privacy, FrameStage::Cover] {
+    fn no_step_or_history_after_blackout_restores_clear_picture() {
+        // Case 1: Effects/Colour steps after a hiding blackout cannot restore clear picture; Overlay draws on dark
+        {
+            let clear = grey(4, 2, 200);
+            for stage in [FrameStage::Effects, FrameStage::Colour] {
+                let mut p = Pipeline::new();
+                p.set_steps(vec![step("blur", FrameStage::Background, HidingPanics), step("denoise", stage, Restores(clear.clone()))]);
+                let out = quietly(|| p.process(grey(4, 2, 60), &NoContext));
+                assert!(is_dark(&out), "post_blackout {stage:?}: {:?}", out.data[0]);
+            }
+            let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
             let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
             p.gpu = Some(None);
-            let staged = |wgsl: &str| {
-                let step = ShaderStep { keeps_geometry: false, wgsl: wgsl.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
-                StagedStep { owner: "cover".into(), stage, step: FrameStep::Shader(step) }
-            };
-            p.set_steps(vec![staged(INVERT)]);
-            quietly(|| p.process(grey(8, 8, 100), &NoContext));
-            // Every plugin's steps are handed over again when one of them changes
-            p.set_steps(vec![staged(INVERT)]);
-            assert!(quietly(|| p.hide_again(grey(8, 8, 100), &NoContext)).is_none(), "{stage:?}: it was on the picture that went out");
-            // Another shader is a change, and the card can't run it
-            p.set_steps(vec![staged(DIM)]);
-            assert!(is_dark(&quietly(|| p.hide_again(grey(8, 8, 100), &NoContext)).expect("changed")), "{stage:?}");
+            let key = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+            p.set_steps(vec![StagedStep { owner: "key".into(), stage: FrameStage::Background, step: FrameStep::Shader(key) }, step("denoise", FrameStage::Effects, Restores(clear)), step("tag", FrameStage::Overlay, Push(4, seen.clone()))]);
+            let out = quietly(|| p.process(grey(4, 2, 60), &NoContext));
+            assert_eq!(out.data[0], 4, "post_blackout overlay: tag drawn on dark");
+            assert!(out.data[1..8].iter().all(|v| *v == 16), "post_blackout overlay: {:?}", &out.data[..8]);
+            assert_eq!(*seen.lock().unwrap(), vec![4]);
         }
-    }
 
-    #[test]
-    fn an_unchanged_shader_on_a_healthy_card_leaves_the_frame_sent_again_as_it_was() {
         if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
+            return;
         }
-        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        let staged = || StagedStep { owner: "cover".into(), stage: FrameStage::Cover, step: FrameStep::Shader(ShaderStep { keeps_geometry: false, wgsl: DIM.into(), uniforms: serde_json::json!({}), textures: Vec::new() }) };
-        p.set_steps(vec![staged()]);
-        let out = p.process(grey(8, 8, 200), &NoContext);
-        assert!(out.data[0] < 150, "dimmed: {}", out.data[0]);
-        p.set_steps(vec![staged()]);
-        assert!(p.hide_again(out, &NoContext).is_none(), "dimmed once already, not again");
+
+        // Case 2: skipped Cover step leaves no Privacy GPU work to overwrite dark frame
+        {
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            let privacy = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+            p.set_steps(vec![StagedStep { owner: "p".into(), stage: FrameStage::Privacy, step: FrameStep::Shader(privacy) }, step("cover", FrameStage::Cover, HidingPanics)]);
+            for _ in 0..=STEP_FAILS_BEFORE_SKIP {
+                quietly(|| p.process(grey(8, 8, 100), &NoContext));
+            }
+            assert!(p.steps[1].skipped(), "skipped_cover: skipped");
+            let out = p.hide_again(grey(8, 8, 90), &NoContext).expect("skipped_cover: dark");
+            assert!(is_dark(&out), "skipped_cover: privacy overwrote dark: {:?}", out.data[0]);
+        }
+
+        // Case 3: hiding shader with previous-frame history resets on a dark frame
+        {
+            let cue = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            let cover = ShaderStep { keeps_geometry: false, wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { if has_previous() { return vec4<f32>(previous(uv).r + 0.2, 0.0, 0.0, 1.0); } return vec4<f32>(0.2, 0.0, 0.0, 1.0); }".into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+            p.set_steps(vec![step("blur", FrameStage::Background, HidesUntilCued(cue.clone())), StagedStep { owner: "cover".into(), stage: FrameStage::Cover, step: FrameStep::Shader(cover) }]);
+            let frame = |n: u64| {
+                let mut f = grey(8, 8, 100);
+                f.time_ns = 1_000_000_000 + n * 33_000_000;
+                f
+            };
+            let first = p.process(frame(0), &NoContext).data[0];
+            let second = p.process(frame(1), &NoContext).data[0];
+            assert_ne!(first, second, "shader_history: advances from last frame");
+            cue.store(true, Ordering::SeqCst);
+            let dark = quietly(|| p.process(frame(2), &NoContext)).data[0];
+            assert_eq!(dark, first, "shader_history: dark frame did not reuse clear history");
+        }
     }
 
     /// Says it can't wait for the card.
@@ -3635,20 +3598,6 @@ pub(crate) mod tests {
         }
     }
 
-    #[test]
-    fn a_hurried_frame_sent_again_goes_dark_for_a_new_card_step_without_the_card() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        let key = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
-        p.set_steps(vec![StagedStep { owner: "key".into(), stage: FrameStage::Privacy, step: FrameStep::Shader(key) }]);
-        let out = p.hide_again(grey(8, 8, 100), &Hurried).expect("a new card step has something to hide");
-        assert!(is_dark(&out));
-        let later = p.hide_again(grey(8, 8, 100), &NoContext).expect("the real run is still due");
-        assert!(!is_dark(&later), "the same step run for real draws its picture");
-    }
-
     /// The window's hand-over on a stalled feed, as the worker makes it: the new steps in, then the hurried hide on the window's thread.
     fn handed_over_on_a_stall(p: &mut Pipeline, steps: impl Fn() -> Vec<StagedStep>, out: &Frame) -> Option<Frame> {
         p.set_steps(steps());
@@ -3656,58 +3605,159 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_replay_that_was_discarded_leaves_no_hiding_step_marked_as_done_on_the_clear_frame() {
-        let mut cases: Vec<(&str, Box<dyn Fn() -> Vec<StagedStep>>, Pipeline)> = vec![("background", Box::new(|| vec![step("key", FrameStage::Background, Hides)]), Pipeline::new())];
-        if let Some(gpu) = Gpu::shared() {
-            let card = Box::new(|| {
-                let key = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
-                vec![StagedStep { owner: "key".into(), stage: FrameStage::Privacy, step: FrameStep::Shader(key) }]
-            });
+    fn stalled_feed_added_or_turned_on_hiding_steps() {
+        // Case 1: adding a second hiding step beside an existing one hides stalled frame (CPU and card-only)
+        {
+            let mut p = Pipeline::new();
+            p.set_steps(vec![step("blur", FrameStage::Background, Hides)]);
+            p.process(grey(4, 2, 200), &NoContext);
+            p.set_steps(vec![step("blur", FrameStage::Background, Hides)]);
+            assert!(p.hide_again(grey(4, 2, 200), &NoContext).is_none(), "added_beside: unchanged");
+            p.set_steps(vec![step("blur", FrameStage::Background, Hides), step("redact", FrameStage::Background, Hides)]);
+            let out = p.hide_again(grey(4, 2, 200), &NoContext).expect("added_beside: new redaction");
+            assert!(is_dark(&out), "added_beside: dark");
+            p.set_steps(vec![step("blur", FrameStage::Background, Hides), step("redact", FrameStage::Background, Hides)]);
+            assert!(p.hide_again(grey(4, 2, 200), &NoContext).is_none(), "added_beside: settled");
+
             let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-            p.gpu = Some(Some(gpu));
-            cases.push(("card shader", card, p));
+            p.gpu = Some(None);
+            p.set_steps(vec![step("blur", FrameStage::Background, Hides)]);
+            p.process(grey(4, 2, 200), &NoContext);
+            let key = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+            p.set_steps(vec![step("blur", FrameStage::Background, Hides), StagedStep { owner: "redact".into(), stage: FrameStage::Background, step: FrameStep::Shader(key) }]);
+            assert!(is_dark(&quietly(|| p.hide_again(grey(4, 2, 200), &NoContext)).expect("added_beside_card: hidden")));
         }
-        for (name, steps, mut p) in cases {
-            // The picture the stalled feed keeps sending, made before any hiding step came on
+
+        if Gpu::shared().is_none() {
+            return;
+        }
+
+        // Case 2: hurried hide_again goes dark for new card step without touching card, leaving real run due
+        {
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            let key = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+            p.set_steps(vec![StagedStep { owner: "key".into(), stage: FrameStage::Privacy, step: FrameStep::Shader(key) }]);
+            let out = p.hide_again(grey(8, 8, 100), &Hurried).expect("hurried: dark");
+            assert!(is_dark(&out), "hurried: dark frame");
+            let later = p.hide_again(grey(8, 8, 100), &NoContext).expect("hurried: real run still due");
+            assert!(!is_dark(&later), "hurried: real run draws");
+        }
+
+        // Case 3: card-only background step turned on while stalled hides under both Hurried and NoContext
+        {
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            p.set_steps(Vec::new());
+            let went_out = p.process(grey(8, 8, 200), &NoContext);
+            let key = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+            p.set_steps(vec![StagedStep { owner: "chroma_key".into(), stage: FrameStage::Background, step: FrameStep::Shader(key) }]);
+            for context in [&Hurried as &dyn FrameContext, &NoContext] {
+                let out = p.hide_again(went_out.clone(), context).expect("chroma_key_turned_on");
+                assert!(is_dark(&out), "chroma_key_turned_on: dark");
+            }
+        }
+    }
+
+    #[test]
+    fn stalled_feed_hiding_settings_refresh_vs_change() {
+        // Case 1: settings refresh with identical Privacy/Cover shader is a no-op; different shader goes dark (no card)
+        for stage in [FrameStage::Privacy, FrameStage::Cover] {
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            p.gpu = Some(None);
+            let staged = |wgsl: &str| {
+                let step = ShaderStep { keeps_geometry: false, wgsl: wgsl.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+                StagedStep { owner: "cover".into(), stage, step: FrameStep::Shader(step) }
+            };
+            p.set_steps(vec![staged(INVERT)]);
+            quietly(|| p.process(grey(8, 8, 100), &NoContext));
+            p.set_steps(vec![staged(INVERT)]);
+            assert!(quietly(|| p.hide_again(grey(8, 8, 100), &NoContext)).is_none(), "refresh_no_card {stage:?}: unchanged");
+            p.set_steps(vec![staged(DIM)]);
+            assert!(is_dark(&quietly(|| p.hide_again(grey(8, 8, 100), &NoContext)).expect("changed")), "refresh_no_card {stage:?}: changed");
+        }
+
+        // Case 2: Background shader uniforms unchanged vs moved while stalled
+        {
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            p.gpu = Some(None);
+            let staged = |uniforms: serde_json::Value| {
+                let step = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms, textures: Vec::new() };
+                StagedStep { owner: "redact".into(), stage: FrameStage::Background, step: FrameStep::Shader(step) }
+            };
+            p.set_steps(vec![staged(serde_json::json!({"x": 1}))]);
+            quietly(|| p.process(grey(8, 8, 100), &NoContext));
+            p.set_steps(vec![staged(serde_json::json!({"x": 1}))]);
+            assert!(quietly(|| p.hide_again(grey(8, 8, 100), &NoContext)).is_none(), "bg_uniforms: unchanged");
+            p.set_steps(vec![staged(serde_json::json!({"x": 2}))]);
+            assert!(is_dark(&quietly(|| p.hide_again(grey(8, 8, 100), &NoContext)).expect("bg_uniforms: moved")));
+        }
+
+        if Gpu::shared().is_none() {
+            return;
+        }
+
+        // Case 3: unchanged Cover shader on healthy card leaves stalled frame untouched
+        {
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            let staged = || StagedStep { owner: "cover".into(), stage: FrameStage::Cover, step: FrameStep::Shader(ShaderStep { keeps_geometry: false, wgsl: DIM.into(), uniforms: serde_json::json!({}), textures: Vec::new() }) };
+            p.set_steps(vec![staged()]);
+            let out = p.process(grey(8, 8, 200), &NoContext);
+            assert!(out.data[0] < 150, "healthy_unchanged: dimmed {}", out.data[0]);
+            p.set_steps(vec![staged()]);
+            assert!(p.hide_again(out, &NoContext).is_none(), "healthy_unchanged: not dimmed again");
+        }
+
+        // Case 4: changed uniforms on card-only Privacy shader goes dark instead of re-running on old output
+        {
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            let staged = |uniforms: serde_json::Value| {
+                let step = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms, textures: Vec::new() };
+                StagedStep { owner: "cover".into(), stage: FrameStage::Privacy, step: FrameStep::Shader(step) }
+            };
+            p.set_steps(vec![staged(serde_json::json!({"x": 1}))]);
+            let out = p.process(grey(8, 8, 100), &NoContext);
+            assert_ne!(out.data[0], 100, "healthy_changed: inverted");
+            p.set_steps(vec![staged(serde_json::json!({"x": 2}))]);
+            let again = p.hide_again(out, &NoContext).expect("healthy_changed: dark");
+            assert!(is_dark(&again), "healthy_changed: {:?}", &again.data[..4]);
+        }
+    }
+
+    #[test]
+    fn discarded_vs_published_replay_hiding_state() {
+        // Case 1: discarded replay (forget_history) leaves no hiding step marked done on clear frame
+        {
+            let mut cases: Vec<(&str, Box<dyn Fn() -> Vec<StagedStep>>, Pipeline)> = vec![("background", Box::new(|| vec![step("key", FrameStage::Background, Hides)]), Pipeline::new())];
+            if let Some(gpu) = Gpu::shared() {
+                let card = Box::new(|| {
+                    let key = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+                    vec![StagedStep { owner: "key".into(), stage: FrameStage::Privacy, step: FrameStep::Shader(key) }]
+                });
+                let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+                p.gpu = Some(Some(gpu));
+                cases.push(("card shader", card, p));
+            }
+            for (name, steps, mut p) in cases {
+                let clear = grey(8, 8, 200);
+                p.process(clear.clone(), &NoContext);
+                assert!(is_dark(&handed_over_on_a_stall(&mut p, &steps, &clear).expect("something to hide")), "discarded {name}");
+                p.hide_again(clear.clone(), &NoContext).expect("discarded: replay hides");
+                FramePipeline::forget_history(&mut p);
+                let again = handed_over_on_a_stall(&mut p, &steps, &clear);
+                assert!(again.as_ref().is_some_and(is_dark), "discarded {name}: clear frame leaked");
+            }
+        }
+
+        // Case 2: published replay leaves identical steps with nothing new to hide
+        {
+            let mut p = Pipeline::new();
+            let steps = || vec![step("key", FrameStage::Background, Hides)];
             let clear = grey(8, 8, 200);
             p.process(clear.clone(), &NoContext);
-            // Hand-over 1: dark at once, and the replay's real run notes the steps as done, but a second hand-over discards what it made
-            assert!(is_dark(&handed_over_on_a_stall(&mut p, &steps, &clear).expect("something to hide")), "{name}");
-            p.hide_again(clear.clone(), &NoContext).expect("the replay has something to hide");
-            // What the worker does with a replay it discards
-            FramePipeline::forget_history(&mut p);
-            // Hand-over 2 carries the same steps again: no picture out has them, so None here would put the clear frame out
-            let again = handed_over_on_a_stall(&mut p, &steps, &clear);
-            assert!(again.as_ref().is_some_and(is_dark), "{name}: the same steps again took the discarded replay for done and left the clear frame to go out");
+            assert!(handed_over_on_a_stall(&mut p, steps, &clear).is_some(), "published: initial hurried");
+            let hidden = p.hide_again(clear, &NoContext).expect("published: replay hides");
+            assert!(is_dark(&hidden), "published: dark");
+            assert!(handed_over_on_a_stall(&mut p, steps, &hidden).is_none(), "published: already hidden");
         }
-    }
-
-    #[test]
-    fn a_replay_that_was_published_leaves_the_same_steps_again_nothing_to_hide() {
-        let mut p = Pipeline::new();
-        let steps = || vec![step("key", FrameStage::Background, Hides)];
-        let clear = grey(8, 8, 200);
-        p.process(clear.clone(), &NoContext);
-        assert!(handed_over_on_a_stall(&mut p, steps, &clear).is_some());
-        let hidden = p.hide_again(clear.clone(), &NoContext).expect("the replay has something to hide");
-        assert!(is_dark(&hidden));
-        assert!(handed_over_on_a_stall(&mut p, steps, &hidden).is_none(), "the picture out already has them");
-    }
-
-    #[test]
-    fn a_skipped_cover_step_leaves_no_privacy_work_on_the_card_to_overwrite_its_dark_frame() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        let privacy = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
-        p.set_steps(vec![StagedStep { owner: "p".into(), stage: FrameStage::Privacy, step: FrameStep::Shader(privacy) }, step("cover", FrameStage::Cover, HidingPanics)]);
-        for _ in 0..=STEP_FAILS_BEFORE_SKIP {
-            quietly(|| p.process(grey(8, 8, 100), &NoContext));
-        }
-        assert!(p.steps[1].skipped());
-        let out = p.hide_again(grey(8, 8, 90), &NoContext).expect("dark");
-        assert!(is_dark(&out), "the privacy step's picture came down over the dark frame: {:?}", out.data[0]);
     }
 
     /// A context that says stop from its second question on.
@@ -3742,41 +3792,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_comfort_background_refresh_keeps_the_current_picture_showing() {
-        struct Comfort;
-        impl CpuStep for Comfort {
-            fn process(&mut self, _: &mut Frame, _: &dyn FrameContext) {}
-        }
-        let mut pipeline = Pipeline::default();
-        pipeline.gpu = Some(None);
-        let step = || StagedStep { owner: "background".into(), stage: FrameStage::Background, step: FrameStep::Cpu(Box::new(Comfort)) };
-        pipeline.set_steps(vec![step()]);
-        let current = pipeline.process(grey(8, 8, 100), &NoContext);
-        pipeline.set_steps(vec![step()]);
-        assert!(pipeline.hide_again(current.clone(), &NoContext).is_none(), "comfort settings do not blank a stalled picture");
-        assert_eq!(pipeline.process(grey(8, 8, 150), &NoContext).data[0], 150, "the current frame keeps moving");
-    }
-
-    #[test]
-    fn source_geometry_survives_a_step_that_rebuilds_the_frame() {
-        struct Rebuild;
-        impl CpuStep for Rebuild {
-            fn process(&mut self, frame: &mut Frame, _: &dyn FrameContext) {
-                *frame = Frame::new(frame.width, frame.height, frame.format, frame.data.to_vec());
-            }
-        }
-        let mut pipeline = Pipeline::default();
-        pipeline.gpu = Some(None);
-        pipeline.set_steps(vec![StagedStep { owner: "filter".into(), stage: FrameStage::Effects, step: FrameStep::Cpu(Box::new(Rebuild)) }]);
-        let mut frame = grey(8, 8, 100);
-        frame.geometry = Some(Box::new(telescope_core::view::Geometry { zoom: 2.0, pan_x: 0.5, ..Default::default() }));
-        frame.mask_space = telescope_core::frame::MaskSpace { source_size: (1920, 1080), source_epoch: 2, warp: Some(4), crop_unsure: false };
-        let out = pipeline.process(frame.clone(), &NoContext);
-        assert_eq!(out.geometry, frame.geometry);
-        assert_eq!(out.mask_space, frame.mask_space);
-    }
-
-    #[test]
     fn a_geometry_warp_invalidates_camera_remapping_when_the_view_or_warp_changes() {
         struct Warp(u64);
         impl CpuStep for Warp {
@@ -3799,97 +3814,6 @@ pub(crate) mod tests {
         assert_ne!(pipeline.process(frame.clone(), &NoContext).mask_space, first);
         pipeline.set_steps(Vec::new());
         assert_ne!(pipeline.process(frame, &NoContext).mask_space, first);
-    }
-
-    #[test]
-    fn a_background_step_moved_while_the_feed_stalls_hides_the_frame_sent_again() {
-        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        p.gpu = Some(None);
-        let staged = |uniforms: serde_json::Value| {
-            let step = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms, textures: Vec::new() };
-            StagedStep { owner: "redact".into(), stage: FrameStage::Background, step: FrameStep::Shader(step) }
-        };
-        p.set_steps(vec![staged(serde_json::json!({"x": 1}))]);
-        quietly(|| p.process(grey(8, 8, 100), &NoContext));
-        // A refresh with the same settings has nothing new to hide
-        p.set_steps(vec![staged(serde_json::json!({"x": 1}))]);
-        assert!(quietly(|| p.hide_again(grey(8, 8, 100), &NoContext)).is_none());
-        // The rectangle moved: what went out still shows the new place
-        p.set_steps(vec![staged(serde_json::json!({"x": 2}))]);
-        assert!(is_dark(&quietly(|| p.hide_again(grey(8, 8, 100), &NoContext)).expect("the picture that went out has the old settings")));
-    }
-
-    #[test]
-    fn a_card_only_hiding_step_with_new_settings_is_not_run_on_the_picture_that_has_the_old_ones() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        let staged = |uniforms: serde_json::Value| {
-            let step = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms, textures: Vec::new() };
-            StagedStep { owner: "cover".into(), stage: FrameStage::Privacy, step: FrameStep::Shader(step) }
-        };
-        p.set_steps(vec![staged(serde_json::json!({"x": 1}))]);
-        let out = p.process(grey(8, 8, 100), &NoContext);
-        assert_ne!(out.data[0], 100, "inverted");
-        // Run again on its own output it would undo itself and give back the clear picture
-        p.set_steps(vec![staged(serde_json::json!({"x": 2}))]);
-        let again = p.hide_again(out, &NoContext).expect("changed settings are to be done");
-        assert!(is_dark(&again), "{:?}", &again.data[..4]);
-    }
-
-    /// Hides, and panics while the cue is set.
-    struct HidesUntilCued(Arc<std::sync::atomic::AtomicBool>);
-
-    impl CpuStep for HidesUntilCued {
-        fn hides(&self) -> bool {
-            true
-        }
-        fn process(&mut self, _frame: &mut Frame, _ctx: &dyn FrameContext) {
-            if self.0.load(Ordering::SeqCst) {
-                panic!("cued")
-            }
-        }
-    }
-
-    #[test]
-    fn a_hiding_shader_that_keeps_its_last_frame_starts_again_on_a_frame_that_went_dark() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        let cue = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        let cover = ShaderStep { keeps_geometry: false, wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { if has_previous() { return vec4<f32>(previous(uv).r + 0.2, 0.0, 0.0, 1.0); } return vec4<f32>(0.2, 0.0, 0.0, 1.0); }".into(), uniforms: serde_json::json!({}), textures: Vec::new() };
-        p.set_steps(vec![step("blur", FrameStage::Background, HidesUntilCued(cue.clone())), StagedStep { owner: "cover".into(), stage: FrameStage::Cover, step: FrameStep::Shader(cover) }]);
-        // Frames a frame apart on their own clock: a history is dropped when its frame is too old, and a busy machine must not decide that
-        let frame = |n: u64| {
-            let mut f = grey(8, 8, 100);
-            f.time_ns = 1_000_000_000 + n * 33_000_000;
-            f
-        };
-        let first = p.process(frame(0), &NoContext).data[0];
-        let second = p.process(frame(1), &NoContext).data[0];
-        assert_ne!(first, second, "the step goes on from its last frame");
-        cue.store(true, Ordering::SeqCst);
-        let dark = quietly(|| p.process(frame(2), &NoContext)).data[0];
-        assert_eq!(dark, first, "a frame that went dark isn't drawn from what the step drew for the clear one");
-    }
-
-    #[test]
-    fn a_card_only_background_step_turned_on_while_the_feed_stalls_hides_the_frame_sent_again() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        // The chroma key is one: a shader of its own at the Background stage
-        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        p.set_steps(Vec::new());
-        let went_out = p.process(grey(8, 8, 200), &NoContext);
-        let key = ShaderStep { keeps_geometry: false, wgsl: INVERT.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
-        p.set_steps(vec![StagedStep { owner: "chroma_key".into(), stage: FrameStage::Background, step: FrameStep::Shader(key) }]);
-        for context in [&Hurried as &dyn FrameContext, &NoContext] {
-            let out = p.hide_again(went_out.clone(), context).expect("the room is in the picture that went out");
-            assert!(is_dark(&out));
-        }
     }
 
     /// Cuts the picture out: gives the frame an alpha plane, as the steps that cut a person out do.
@@ -3992,41 +3916,39 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_cut_out_goes_through_colour_and_privacy_steps_but_not_a_step_that_moves_pixels() {
+    fn cpu_and_shader_alpha_cutout_propagation_and_blackout() {
+        // Case 1: CPU stages keeping/dropping alpha
         let cut = || step("background", FrameStage::Background, Cuts);
         let out = after(vec![cut(), step("grade", FrameStage::Colour, Brightens), step("blur", FrameStage::Privacy, Brightens), step("tag", FrameStage::Overlay, Push(7, Arc::default()))]);
-        assert_eq!(out.data[1], 102, "the colour and privacy steps ran");
-        assert_eq!(out.alpha().map(|a| a.data[0]), Some(128));
-        let out = after(vec![cut(), step("filters", FrameStage::Effects, Brightens)]);
-        assert!(out.alpha().is_some(), "a step that says it keeps every pixel in place");
+        assert_eq!(out.data[1], 102, "colour_privacy: steps ran");
+        assert_eq!(out.alpha().map(|a| a.data[0]), Some(128), "colour_privacy: alpha kept");
+        assert!(after(vec![cut(), step("filters", FrameStage::Effects, Brightens)]).alpha().is_some(), "keeps_geometry: alpha kept");
         let out = after(vec![cut(), step("fun", FrameStage::Effects, Push(7, Arc::default()))]);
         assert_eq!(out.data[0], 7);
-        assert!(out.alpha().is_none(), "an Effects step that doesn't say so may have moved pixels");
-        let out = after(vec![cut(), step("wait", FrameStage::Cover, Rebuilds)]);
-        assert!(out.alpha().is_none(), "the wait screen replaces the picture");
+        assert!(out.alpha().is_none(), "moving_effects: alpha dropped");
+        assert!(after(vec![cut(), step("wait", FrameStage::Cover, Rebuilds)]).alpha().is_none(), "cover: alpha dropped");
         let out = after(vec![cut(), step("view", FrameStage::Colour, Halves)]);
-        assert_eq!((out.width, out.alpha().is_none()), (4, true), "a plane of the old size doesn't fit the new picture");
-    }
+        assert_eq!((out.width, out.alpha().is_none()), (4, true), "resized: alpha dropped");
 
-    #[test]
-    fn a_step_that_only_reads_keeps_the_cut_out() {
-        let cut = || step("background", FrameStage::Background, Cuts);
-        let out = after(vec![cut(), step("handoff", FrameStage::Effects, Reads)]);
-        assert!(out.alpha().is_some(), "reading isn't moving");
-        let out = after(vec![cut(), step("handoff", FrameStage::Cover, Reads)]);
-        assert!(out.alpha().is_some());
-    }
+        // Case 2: Touch::Reads steps preserve alpha at any stage
+        assert!(after(vec![cut(), step("handoff", FrameStage::Effects, Reads)]).alpha().is_some(), "reads_effects: alpha kept");
+        assert!(after(vec![cut(), step("handoff", FrameStage::Cover, Reads)]).alpha().is_some(), "reads_cover: alpha kept");
 
-    #[test]
-    fn a_plugin_shader_drops_the_cut_out_unless_it_is_known_to_keep_pixels_in_place() {
+        // Case 3: shader drops_alpha respects keeps_geometry and Background stage; built-in colour shaders keep geometry
         let owned = |stage, keeps| Entry::new("p".into(), stage, FrameStep::Shader(ShaderStep { keeps_geometry: keeps, wgsl: String::new(), uniforms: serde_json::json!({}), textures: Vec::new() }), None);
         for stage in [FrameStage::Effects, FrameStage::Colour, FrameStage::Privacy, FrameStage::Overlay, FrameStage::Combine, FrameStage::Cover, FrameStage::Final] {
-            assert!(owned(stage, false).drops_alpha(), "{stage:?}");
-            assert!(!owned(stage, true).drops_alpha(), "{stage:?}");
+            assert!(owned(stage, false).drops_alpha(), "shader_drops {stage:?}");
+            assert!(!owned(stage, true).drops_alpha(), "shader_keeps {stage:?}");
         }
-        assert!(!owned(FrameStage::Background, false).drops_alpha(), "the stage that makes the cut-out");
+        assert!(!owned(FrameStage::Background, false).drops_alpha(), "background_shader: makes cut-out");
         let (table, cube) = (telescope_core::colour::Baked::Table(vec![0.0; 3 * 256]), telescope_core::colour::Baked::Cube { size: 2, rgb: vec![0.0; 24] });
-        assert!(table.shader().keeps_geometry && cube.shader().keeps_geometry, "the built-in colour shaders work on each pixel alone");
+        assert!(table.shader().keeps_geometry && cube.shader().keeps_geometry, "builtin_colour: keeps_geometry");
+
+        // Case 4: darkened frame has no cut-out
+        let mut p = Pipeline::new();
+        p.set_steps(vec![cut(), step("blur", FrameStage::Privacy, HidingPanics)]);
+        let out = quietly(|| p.process(grey(8, 8, 100), &NoContext));
+        assert!(is_dark(&out) && out.alpha().is_none(), "blackout_drops_alpha");
     }
 
     /// An Either's CPU half whose shader on the card makes no cut-out: it gives the plane itself.
@@ -4046,38 +3968,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_cut_out_an_either_gives_for_its_card_shader_is_on_the_frame_that_comes_down() {
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        let blur = ShaderStep { keeps_geometry: false, wgsl: DIM.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
-        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        let background = StagedStep { owner: "background".into(), stage: FrameStage::Background, step: FrameStep::Either(blur, Box::new(CutsOnTheCard)) };
-        let keeping = match shader(INVERT).step {
-            FrameStep::Shader(mut s) => {
-                s.keeps_geometry = true;
-                StagedStep { stage: FrameStage::Colour, step: FrameStep::Shader(s), ..shader(INVERT) }
-            }
-            _ => unreachable!(),
-        };
-        p.set_steps(vec![background, keeping, step("blur", FrameStage::Privacy, Brightens)]);
-        let before = transfers::totals();
-        let out = p.process(grey(8, 8, 100), &NoContext);
-        assert!(transfers::totals().up > before.up, "the frame went to the card");
-        assert_ne!(out.data[0], 100, "the card's work landed");
-        assert_eq!(out.alpha().map(|a| a.data[0]), Some(77), "the plane the CPU half made went down with the picture");
-    }
-
-    #[test]
-    fn a_frame_that_goes_dark_has_no_cut_out() {
-        let mut p = Pipeline::new();
-        p.set_steps(vec![step("background", FrameStage::Background, Cuts), step("blur", FrameStage::Privacy, HidingPanics)]);
-        let out = quietly(|| p.process(grey(8, 8, 100), &NoContext));
-        assert!(is_dark(&out) && out.alpha().is_none());
-    }
-
-    #[test]
-    fn a_cut_out_is_still_there_after_the_card_has_worked_on_the_picture() {
+    fn card_alpha_cutout_from_either_and_after_card_shaders() {
         if Gpu::shared().is_none() {
             return eprintln!("no graphics card; skipped");
         }
@@ -4089,15 +3980,32 @@ pub(crate) mod tests {
             }
             _ => unreachable!(),
         };
-        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        p.set_steps(vec![step("background", FrameStage::Background, Cuts), keeping(FrameStage::Colour), step("blur", FrameStage::Privacy, Brightens)]);
-        let out = p.process(grey(8, 8, 100), &NoContext);
-        assert_ne!(out.data[0], 100, "the card's work landed");
-        assert_eq!(out.alpha().map(|a| a.data[0]), Some(128), "re-attached to the frame the card gave back");
-        p.set_steps(vec![step("background", FrameStage::Background, Cuts), on_card(FrameStage::Effects)]);
-        assert!(p.process(grey(8, 8, 100), &NoContext).alpha().is_none(), "a card-only step in Effects may move anything");
-        p.set_steps(vec![step("background", FrameStage::Background, Cuts), on_card(FrameStage::Colour)]);
-        assert!(p.process(grey(8, 8, 100), &NoContext).alpha().is_none(), "so may a plugin's shader at Colour that doesn't say otherwise");
+
+        // Case 1: cut-out provided by Either CPU half attaches to card result
+        {
+            let blur = ShaderStep { keeps_geometry: false, wgsl: DIM.into(), uniforms: serde_json::json!({}), textures: Vec::new() };
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            let background = StagedStep { owner: "background".into(), stage: FrameStage::Background, step: FrameStep::Either(blur, Box::new(CutsOnTheCard)) };
+            p.set_steps(vec![background, keeping(FrameStage::Colour), step("blur", FrameStage::Privacy, Brightens)]);
+            let before = transfers::totals();
+            let out = p.process(grey(8, 8, 100), &NoContext);
+            assert!(transfers::totals().up > before.up, "either_cutout: went to card");
+            assert_ne!(out.data[0], 100, "either_cutout: card work landed");
+            assert_eq!(out.alpha().map(|a| a.data[0]), Some(77), "either_cutout: alpha attached");
+        }
+
+        // Case 2: CPU cut-out survives keeps_geometry card shader and is dropped by non-keeping shaders
+        {
+            let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            p.set_steps(vec![step("background", FrameStage::Background, Cuts), keeping(FrameStage::Colour), step("blur", FrameStage::Privacy, Brightens)]);
+            let out = p.process(grey(8, 8, 100), &NoContext);
+            assert_ne!(out.data[0], 100, "after_card_keep: card work landed");
+            assert_eq!(out.alpha().map(|a| a.data[0]), Some(128), "after_card_keep: re-attached");
+            p.set_steps(vec![step("background", FrameStage::Background, Cuts), on_card(FrameStage::Effects)]);
+            assert!(p.process(grey(8, 8, 100), &NoContext).alpha().is_none(), "after_card_effects: dropped");
+            p.set_steps(vec![step("background", FrameStage::Background, Cuts), on_card(FrameStage::Colour)]);
+            assert!(p.process(grey(8, 8, 100), &NoContext).alpha().is_none(), "after_card_colour: dropped");
+        }
     }
 
     /// A decoder picture still on the card, with this grey as the picture it would land as.
@@ -4122,23 +4030,40 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_decoder_is_only_asked_for_pictures_on_the_card_while_the_first_step_runs_there() {
+    fn decoder_surface_wish_and_plain_stream_gating() {
+        // Case 1: first step placement governs surface wish
         let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        assert_eq!(wish(&p), plain_allowed(), "no steps: the picture is converted on the card for the camera, where that's on");
+        assert_eq!(wish(&p), plain_allowed(), "no steps");
         p.set_steps(vec![shader(INVERT)]);
-        assert!(wish(&p), "a card step first");
+        assert!(wish(&p), "card step first");
         p.set_steps(vec![step("first", FrameStage::Background, Brightens), shader(INVERT)]);
-        assert!(!wish(&p), "a CPU step first, whatever follows it");
+        assert!(!wish(&p), "CPU step first");
         p.set_steps(vec![shader(INVERT), step("last", FrameStage::Privacy, Brightens)]);
-        assert!(wish(&p), "a card step first, a CPU step after it");
+        assert!(wish(&p), "card first, CPU after");
         p.set_steps(Vec::new());
-        assert_eq!(wish(&p), plain_allowed(), "steps taken off again");
+        assert_eq!(wish(&p), plain_allowed(), "steps cleared");
         p.set_steps(vec![step("first", FrameStage::Background, Brightens)]);
-        assert!(!wish(&p), "a CPU step alone");
+        assert!(!wish(&p), "CPU step alone");
         let (p, _) = either(Place::Card);
-        assert!(wish(&p), "a step with both ways, with the card ahead");
+        assert!(wish(&p), "either on Card");
         let (p, _) = either(Place::Cpu);
-        assert!(!wish(&p), "a step with both ways, with the CPU ahead");
+        assert!(!wish(&p), "either on CPU");
+
+        // Case 2: plain_gate platform defaults and opt-in
+        assert!(plain_gate(false, false), "Linux: on by default");
+        assert!(!plain_gate(true, false), "Windows: off by default");
+        assert!(plain_gate(true, true), "Windows: opted in");
+
+        // Case 3: plain stream with no card / busy card / lost card does not wish for card surfaces
+        assert!(!wish(&Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Cpu)))), "busy card");
+        let mut missing = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+        missing.gpu = Some(None);
+        missing.set_steps(Vec::new());
+        assert!(!wish(&missing), "no card");
+        let mut lost = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+        lost.lost_card("a test");
+        lost.set_steps(Vec::new());
+        assert!(!wish(&lost), "lost card");
     }
 
     /// A decoder picture the card can scale to the camera's size: the picture that comes down scaled is a flat 200, the whole one a flat 90.
@@ -4179,98 +4104,59 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_plain_stream_into_a_smaller_camera_keeps_its_pictures_on_the_card_and_goes_back_whole_when_a_step_comes_on() {
+    fn plain_stream_camera_scaling_and_shape_boundaries() {
         let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        assert_eq!(wish(&p), plain_allowed(), "no camera open, nothing to scale for");
+        assert_eq!(wish(&p), plain_allowed(), "no camera open");
         camera(&p, Some((64, 36)));
         let (frame, surface) = scalable(128, 72);
         let out = p.process_picture(frame, &NoContext);
-        assert!(out.picture().is_some(), "left on the card");
-        assert_eq!((out.metadata().width, out.metadata().height), (128, 72), "anything reading the source size still sees it");
-        assert!(wish(&p), "the next pictures are kept too");
+        assert!(out.picture().is_some(), "left on card");
+        assert_eq!((out.metadata().width, out.metadata().height), (128, 72), "source size");
+        assert!(wish(&p), "keeps next pictures");
         assert!(out.fits_on_card(64, 36));
         let fitted = out.land_fitted_until(64, 36, &|| false).unwrap();
         assert_eq!((fitted.width, fitted.height, fitted.data[0]), (64, 36, 200));
         assert_eq!(surface.fits.load(Ordering::SeqCst), 1);
         let whole = out.land();
-        assert_eq!((whole.width, whole.height, whole.data[0]), (128, 72, 90), "landing it whole still gives the real picture");
-        assert!(out.land_fitted_until(64, 36, &|| false).is_none(), "one in memory is fitted from there, not read back again");
+        assert_eq!((whole.width, whole.height, whole.data[0]), (128, 72, 90), "whole landing");
+        assert!(out.land_fitted_until(64, 36, &|| false).is_none(), "in memory not read back again");
         let (frame, surface) = scalable(128, 72);
         let again = p.process_picture(frame, &NoContext);
-        assert!(again.landed_fitted(64, 36).is_none(), "nothing scaled yet");
+        assert!(again.landed_fitted(64, 36).is_none());
         let first = again.land_fitted_until(64, 36, &|| false).unwrap();
         let second = again.land_fitted_until(64, 36, &|| false).unwrap();
-        assert_eq!((first.width, second.width, surface.fits.load(Ordering::SeqCst)), (64, 64, 1), "the camera and the preview share one scaling");
+        assert_eq!((first.width, second.width, surface.fits.load(Ordering::SeqCst)), (64, 64, 1), "shared scaling");
         assert_eq!(again.landed_fitted(64, 36).map(|f| f.height), Some(36));
-        assert!(again.landed_fitted(32, 18).is_none(), "another size isn't the kept one");
-        // A step that needs the whole picture comes on: the next picture is whole, not dark, and the decoder is no longer asked to keep them
+        assert!(again.landed_fitted(32, 18).is_none());
+
+        // Step needing whole picture comes on -> drops card surface wish
         p.set_steps(vec![step("first", FrameStage::Background, Brightens)]);
         assert!(!wish(&p));
         let (frame, surface) = scalable(128, 72);
         let out = p.process_picture(frame, &NoContext);
-        assert!(out.picture().is_none());
-        assert_eq!((out.metadata().width, out.metadata().height), (128, 72));
-        assert!(out.land().data[0] >= 90, "the picture the step began from, not a dark one");
+        assert!(out.picture().is_none() && (out.metadata().width, out.metadata().height) == (128, 72));
+        assert!(out.land().data[0] >= 90);
         assert_eq!(surface.fits.load(Ordering::SeqCst), 0);
-        // A picture kept before the step came on still comes down whole when the steps run
         p.set_steps(Vec::new());
         let (kept, _) = scalable(128, 72);
         p.set_steps(vec![step("first", FrameStage::Background, Brightens)]);
         let out = p.process_picture(kept, &NoContext);
         assert!(out.picture().is_none() && out.land().data[0] >= 90);
-        // The camera closes: pictures come down whole as before
+
+        // Camera closes -> whole frames
         p.set_steps(Vec::new());
         camera(&p, None);
         let (frame, _) = scalable(128, 72);
-        assert!(p.process_picture(frame, &NoContext).picture().is_none(), "nothing is scaled for a closed camera, and a plain stream without a card converts on the CPU here");
+        assert!(p.process_picture(frame, &NoContext).picture().is_none());
         assert_eq!(wish(&p), plain_allowed());
-    }
 
-    #[test]
-    fn a_camera_as_big_as_the_stream_or_of_another_shape_leaves_its_pictures_alone() {
-        let mut p = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+        // Camera same size, larger, or different aspect ratio leaves pictures alone
         for size in [(128, 72), (64, 48), (256, 144)] {
             camera(&p, Some(size));
             let (frame, _) = scalable(128, 72);
             let out = p.process_picture(frame, &NoContext);
-            assert!(out.picture().is_none(), "{size:?}");
+            assert!(out.picture().is_none(), "shape_boundary {size:?}");
         }
-    }
-
-    #[test]
-    fn a_plain_stream_converts_on_the_card_on_windows_only_when_asked_to() {
-        assert!(plain_gate(false, false), "Linux: on by default");
-        assert!(!plain_gate(true, false), "Windows: off by default");
-        assert!(plain_gate(true, true), "Windows: opted in");
-    }
-
-    #[test]
-    fn a_stream_with_no_steps_only_converts_on_the_card_while_one_is_there_to_use() {
-        assert!(!wish(&Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Cpu)))), "the balance moved work off a busy card");
-        let mut missing = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        missing.gpu = Some(None);
-        missing.set_steps(Vec::new());
-        assert!(!wish(&missing), "no card");
-        let mut lost = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        lost.lost_card("a test");
-        lost.set_steps(Vec::new());
-        assert!(!wish(&lost), "a card that failed a frame");
-    }
-
-    #[test]
-    fn a_stream_with_no_card_step_gets_full_pixels_even_from_a_picture_left_on_the_card() {
-        let mut none = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        let out = none.process_picture(surface(8, 8, 90), &NoContext);
-        assert!(out.metadata().surface().is_none(), "the picture came into memory before the steps");
-        assert_eq!(out.land().data, grey(8, 8, 90).data);
-        assert_eq!(none.process(surface(8, 8, 90), &NoContext).data, grey(8, 8, 90).data);
-        let mut cpu = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        cpu.set_steps(vec![step("first", FrameStage::Background, Push(5, Arc::default()))]);
-        let out = cpu.process_picture(surface(8, 8, 90), &NoContext);
-        assert!(out.metadata().surface().is_none());
-        let landed = out.land();
-        assert_eq!(landed.data.len(), PixelFormat::I420.size(8, 8), "the CPU step had a whole picture to work on");
-        assert_eq!((landed.data[0], landed.data[1]), (5, 90));
     }
 
     /// A decoder picture that says whether anything still holds it.
@@ -4287,24 +4173,43 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_card_picture_lets_go_of_the_decoder_picture_it_was_made_from_once_it_has_landed() {
-        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
-        let alive = Arc::new(());
-        let mut p = card_pipeline(gpu);
-        let out = p.process_picture(Frame::from_surface(8, 8, PixelFormat::I420, Arc::new(Counted(grey(8, 8, 100), alive.clone()))), &NoContext);
-        assert!(out.metadata().data.is_empty() && out.metadata().surface().is_none(), "what is left of the input in the slot's record has no pixels and no hold on the decoder");
-        out.land();
-        assert_eq!(Arc::strong_count(&alive), 1, "the decoder's surface is free again, not held until the picture goes");
-    }
+    fn decoder_surface_landing_and_release_lifecycle() {
+        // Case 1: no card step -> full pixels in memory for plain and CPU pipelines
+        {
+            let mut none = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            let out = none.process_picture(surface(8, 8, 90), &NoContext);
+            assert!(out.metadata().surface().is_none(), "plain: came into memory");
+            assert_eq!(out.land().data, grey(8, 8, 90).data);
+            assert_eq!(none.process(surface(8, 8, 90), &NoContext).data, grey(8, 8, 90).data);
+            let mut cpu = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            cpu.set_steps(vec![step("first", FrameStage::Background, Push(5, Arc::default()))]);
+            let out = cpu.process_picture(surface(8, 8, 90), &NoContext);
+            assert!(out.metadata().surface().is_none(), "cpu_step: came into memory");
+            let landed = out.land();
+            assert_eq!(landed.data.len(), PixelFormat::I420.size(8, 8));
+            assert_eq!((landed.data[0], landed.data[1]), (5, 90));
+        }
 
-    #[test]
-    fn a_picture_left_on_the_card_is_landed_whole_for_a_card_step_and_a_reader_in_memory() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
-        let mut p = card_pipeline(gpu);
-        let out = p.process_picture(surface(8, 8, 100), &NoContext);
-        let landed = out.land();
-        assert_eq!(landed.data.len(), PixelFormat::I420.size(8, 8));
-        assert!((landed.data[0] as i32 - 151).abs() <= 2, "the card worked on the picture ({})", landed.data[0]);
-        assert!(!p.process(surface(8, 8, 100), &NoContext).data.is_empty());
+
+        // Case 2: card picture releases decoder surface once landed
+        {
+            let alive = Arc::new(());
+            let mut p = card_pipeline(gpu.clone());
+            let out = p.process_picture(Frame::from_surface(8, 8, PixelFormat::I420, Arc::new(Counted(grey(8, 8, 100), alive.clone()))), &NoContext);
+            assert!(out.metadata().data.is_empty() && out.metadata().surface().is_none(), "release: metadata empty");
+            out.land();
+            assert_eq!(Arc::strong_count(&alive), 1, "release: surface freed after land");
+        }
+
+        // Case 3: card surface processed by card step lands whole
+        {
+            let mut p = card_pipeline(gpu);
+            let out = p.process_picture(surface(8, 8, 100), &NoContext);
+            let landed = out.land();
+            assert_eq!(landed.data.len(), PixelFormat::I420.size(8, 8));
+            assert!((landed.data[0] as i32 - 151).abs() <= 2, "card_step_surface: ({})", landed.data[0]);
+            assert!(!p.process(surface(8, 8, 100), &NoContext).data.is_empty());
+        }
     }
 }

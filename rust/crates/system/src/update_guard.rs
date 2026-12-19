@@ -768,62 +768,58 @@ mod appimage_tests {
     }
 
     #[test]
-    fn an_appimage_that_cant_start_here_is_refused_before_anything_changes() {
+    fn appimage_install_refuses_bad_downloads_and_failed_swaps() {
+        // AppImage that cannot start here is refused before anything changes
         let (dir, current, new) = placed("refused");
         let e = install_appimage(&new, &current, false, 131, &mut rename, &|_| false).unwrap_err();
-        assert!(e.0.contains("can't start"), "{e}");
-        assert_eq!(std::fs::read(&current).unwrap(), image("old"));
-        assert!(!dir.join(STAGING_DIR).exists() && !dir.join(PREVIOUS_DIR).exists() && read_journal(&dir).is_none());
+        assert!(e.0.contains("can't start"), "refused: {e}");
+        assert_eq!(std::fs::read(&current).unwrap(), image("old"), "refused: current intact");
+        assert!(!dir.join(STAGING_DIR).exists() && !dir.join(PREVIOUS_DIR).exists() && read_journal(&dir).is_none(), "refused: no leftovers");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // A download that isn't an AppImage is refused
+        let (dir, current, new) = placed("notimage");
+        std::fs::write(&new, "<html>not one</html>").unwrap();
+        assert!(install_appimage(&new, &current, false, 131, &mut rename, &|_| panic!("never run")).is_err(), "notimage");
+        assert_eq!(std::fs::read(&current).unwrap(), image("old"), "notimage: current intact");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // A swap that fails leaves the old file in place
+        let (dir, current, new) = placed("fails");
+        let mut mv = |a: &Path, b: &Path| if b == current { Err(io::Error::other("no")) } else { std::fs::rename(a, b) };
+        assert!(install_appimage(&new, &current, false, 131, &mut mv, &|_| true).is_err(), "swap-fails");
+        assert_eq!(std::fs::read(&current).unwrap(), image("old"), "swap-fails: current intact");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
-    fn another_appimage_still_finishing_its_update_keeps_its_way_back() {
-        let (dir, current, new) = placed("sibling");
+    fn appimage_install_protects_sibling_journals_and_foreign_folders() {
+        // Another AppImage still finishing its update keeps its way back
+        let (dir, _current, new) = placed("sibling");
         std::fs::create_dir_all(dir.join(PREVIOUS_DIR)).unwrap();
         write_journal(&dir, &json!({"appimage": "Other.AppImage", "state": "swapped"})).unwrap();
-        assert!(install_appimage(&new, &current, false, 131, &mut rename, &|_| panic!("never run")).is_err());
-        assert_eq!(read_journal(&dir).unwrap()["appimage"], "Other.AppImage");
-        assert!(dir.join(PREVIOUS_DIR).exists());
+        assert!(install_appimage(&new, &_current, false, 131, &mut rename, &|_| panic!("never run")).is_err(), "sibling");
+        assert_eq!(read_journal(&dir).unwrap()["appimage"], "Other.AppImage", "sibling journal kept");
+        assert!(dir.join(PREVIOUS_DIR).exists(), "sibling .previous kept");
         std::fs::remove_dir_all(&dir).unwrap();
-    }
 
-    #[test]
-    fn folders_of_the_same_names_that_hold_other_things_survive_clean_up_and_block_an_install() {
+        // Folders of the same names holding user files survive clean-up and block an install
         let (dir, current, new) = placed("foreign");
         for name in [PREVIOUS_DIR, STAGING_DIR] {
             std::fs::create_dir_all(dir.join(name)).unwrap();
             std::fs::write(dir.join(name).join("holiday.jpg"), "theirs").unwrap();
         }
         clean_up_appimage_folder(&dir, "Telescope.AppImage");
-        assert!(dir.join(PREVIOUS_DIR).join("holiday.jpg").exists() && dir.join(STAGING_DIR).join("holiday.jpg").exists());
-        assert!(install_appimage(&new, &current, false, 131, &mut rename, &|_| true).is_err());
-        assert!(dir.join(PREVIOUS_DIR).join("holiday.jpg").exists() && dir.join(STAGING_DIR).join("holiday.jpg").exists());
-        assert_eq!(std::fs::read(&current).unwrap(), image("old"));
+        assert!(dir.join(PREVIOUS_DIR).join("holiday.jpg").exists() && dir.join(STAGING_DIR).join("holiday.jpg").exists(), "foreign kept on cleanup");
+        assert!(install_appimage(&new, &current, false, 131, &mut rename, &|_| true).is_err(), "foreign blocks install");
+        assert!(dir.join(PREVIOUS_DIR).join("holiday.jpg").exists() && dir.join(STAGING_DIR).join("holiday.jpg").exists(), "foreign kept on failed install");
+        assert_eq!(std::fs::read(&current).unwrap(), image("old"), "foreign: current intact");
         // Its own leftovers still go
         std::fs::remove_file(dir.join(PREVIOUS_DIR).join("holiday.jpg")).unwrap();
         std::fs::write(dir.join(PREVIOUS_DIR).join("Telescope.AppImage"), "old").unwrap();
         std::fs::remove_dir_all(dir.join(STAGING_DIR)).unwrap();
         clean_up_appimage_folder(&dir, "Telescope.AppImage");
-        assert!(!dir.join(PREVIOUS_DIR).exists());
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn a_download_that_isnt_an_appimage_is_refused() {
-        let (dir, current, new) = placed("notimage");
-        std::fs::write(&new, "<html>not one</html>").unwrap();
-        assert!(install_appimage(&new, &current, false, 131, &mut rename, &|_| panic!("never run")).is_err());
-        assert_eq!(std::fs::read(&current).unwrap(), image("old"));
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn a_swap_that_fails_leaves_the_old_file_in_place() {
-        let (dir, current, new) = placed("fails");
-        let mut mv = |a: &Path, b: &Path| if b == current { Err(io::Error::other("no")) } else { std::fs::rename(a, b) };
-        assert!(install_appimage(&new, &current, false, 131, &mut mv, &|_| true).is_err());
-        assert_eq!(std::fs::read(&current).unwrap(), image("old"));
+        assert!(!dir.join(PREVIOUS_DIR).exists(), "own leftovers cleaned");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -852,21 +848,18 @@ mod appimage_tests {
     }
 
     #[test]
-    fn a_copy_that_cant_mount_passes_its_flag_on() {
+    fn appimage_extract_flag_and_journal_ownership() {
         let (dir, current, new) = placed("extracted");
         let result = install_appimage(&new, &current, true, 131, &mut rename, &|argv| argv[1] == "--appimage-extract-and-run").unwrap();
-        assert_eq!(result.relaunch[1..], ["--appimage-extract-and-run", "--after-update"]);
+        assert_eq!(result.relaunch[1..], ["--appimage-extract-and-run", "--after-update"], "extract-and-run flag");
         std::fs::remove_dir_all(&dir).unwrap();
-    }
 
-    #[test]
-    fn a_journal_belongs_to_the_copy_that_wrote_it() {
         let image = json!({"state": "trial", "appimage": "Telescope.AppImage"});
-        assert!(is_ours(&image, Some("Telescope.AppImage")));
+        assert!(is_ours(&image, Some("Telescope.AppImage")), "same appimage");
         assert!(!is_ours(&image, Some("Telescope-old.AppImage")), "another AppImage in the folder");
         assert!(!is_ours(&image, None), "a tarball unpacked in the same folder");
-        assert!(is_ours(&json!({"state": "trial"}), None));
-        assert!(!is_ours(&json!({"state": "trial"}), Some("Telescope.AppImage")));
+        assert!(is_ours(&json!({"state": "trial"}), None), "tarball journal owned by tarball");
+        assert!(!is_ours(&json!({"state": "trial"}), Some("Telescope.AppImage")), "tarball journal not owned by appimage");
     }
 }
 
@@ -1010,62 +1003,49 @@ mod tests {
     }
 
     #[test]
-    fn a_windows_update_that_never_confirms_rolls_back_and_isnt_offered_again() {
+    fn windows_trial_retries_once_confirms_or_rolls_back() {
+        // Never confirms: first start, one retry, third start rolls back and isn't offered again
         let base = root("win-roll");
         let app = updated_windows_app(&base);
-        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None); // the new version's first start
-        assert_eq!(read_journal(&app).unwrap()["started"], true);
-        // It never confirmed twice, so the start after that goes back (once it's had its time to start up)
-        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
+        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None, "first start");
+        assert_eq!(read_journal(&app).unwrap()["started"], true, "first start marked started");
+        // Killed before confirming: gets one more start before rollback
+        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None, "second start retry");
+        assert_eq!(read(&app.join(EXE_NAME)), "exe 131", "still new exe on retry");
+        assert_eq!(failed_build(&app), None, "not marked failed yet on retry");
+        // Killed again: rolls back
         let relaunch = recover(&app, Duration::ZERO, &nobody, Duration::ZERO).expect("rolls back");
-        assert!(!relaunch.contains(&"--after-update".to_string()));
+        assert!(!relaunch.contains(&"--after-update".to_string()), "rollback relaunch has no --after-update");
         assert_eq!(read(&app.join(EXE_NAME)), "exe 130");
         assert_eq!(read(&app.join(FAILED_EXE_NAME)), "exe 131");
-        assert_eq!(read(&app.join("Telescope.apk")), "apk 130"); // and what else the new version replaced
+        assert_eq!(read(&app.join("Telescope.apk")), "apk 130");
         assert!(!app.join(PREVIOUS_DIR).exists());
         assert!(read_journal(&app).is_none());
         assert_eq!(failed_build(&app), Some(131));
         let at_130 = Updates { opener: &Offline, build: 130, directory: app.clone() };
-        assert!(!at_130.is_newer(Some(&parse_manifest(&manifest(131)).unwrap())));
-        assert!(at_130.is_newer(Some(&parse_manifest(&manifest(132)).unwrap())));
+        assert!(!at_130.is_newer(Some(&parse_manifest(&manifest(131)).unwrap())), "failed build not offered again");
+        assert!(at_130.is_newer(Some(&parse_manifest(&manifest(132)).unwrap())), "newer build still offered");
         // The old version's clean-up takes the failed one's leftovers, lib folders and all
         clean_up_after_update(&app, Some(130));
-        assert!(!app.join(FAILED_EXE_NAME).exists() && !app.join("lib-131").exists());
+        assert!(!app.join(FAILED_EXE_NAME).exists() && !app.join("lib-131").exists(), "failed leftovers cleaned");
         std::fs::remove_dir_all(&base).unwrap();
-    }
 
-    #[test]
-    fn a_new_version_killed_once_before_it_confirms_gets_another_start_before_it_is_rolled_back() {
-        let base = root("win-retry");
-        let app = updated_windows_app(&base);
-        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None); // the first start
-        // Killed before its window was up: nothing says it failed, so it starts again
-        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
-        assert_eq!(read(&app.join(EXE_NAME)), "exe 131");
-        assert_eq!(failed_build(&app), None);
-        // and killed again
-        assert!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO).is_some());
-        assert_eq!(read(&app.join(EXE_NAME)), "exe 130");
-        assert_eq!(failed_build(&app), Some(131));
-        std::fs::remove_dir_all(&base).unwrap();
-    }
-
-    #[test]
-    fn a_second_start_that_gets_going_keeps_the_update() {
+        // Second start that confirms keeps the update
         let base = root("win-retry-ok");
         let app = updated_windows_app(&base);
-        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
-        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
+        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None, "retry-ok: first");
+        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None, "retry-ok: second");
         confirm(&app);
-        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
-        assert_eq!(read(&app.join(EXE_NAME)), "exe 131");
-        assert!(read_journal(&app).is_none());
-        assert_eq!(failed_build(&app), None);
+        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None, "retry-ok: after confirm");
+        assert_eq!(read(&app.join(EXE_NAME)), "exe 131", "retry-ok: stays on 131");
+        assert!(read_journal(&app).is_none(), "retry-ok: journal cleared");
+        assert_eq!(failed_build(&app), None, "retry-ok: no failed build");
         std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
-    fn clean_up_leaves_other_lib_folders_alone() {
+    fn clean_up_removes_confirmed_leftovers_and_keeps_unconfirmed_and_user_libs() {
+        // Leaves user/non-Qt/non-numeric lib folders alone while deleting old Python Qt lib folder
         let base = root("lib-others");
         let app = base.join("app");
         write(&app.join(EXE_NAME), "exe");
@@ -1078,31 +1058,16 @@ mod tests {
         assert!(app.join("lib-130").exists() && app.join("lib-x1").exists());
         assert!(!app.join("lib-129").exists());
         std::fs::remove_dir_all(&base).unwrap();
-    }
 
-    #[cfg(not(windows))]
-    #[test]
-    fn the_python_tarballs_leftovers_go_but_not_lookalikes() {
-        let base = root("py-leftovers");
-        let app = base.join("app");
-        write(&app.join("requirements.txt"), "someone's project");
-        clean_up_after_update(&app, None);
-        assert_eq!(read(&app.join("requirements.txt")), "someone's project");
-        for name in ["update_guard.py", "requirements-nodeps.txt", "constraints.txt", "__pycache__/update_guard.pyc"] {
-            write(&app.join(name), "python's");
-        }
-        clean_up_after_update(&app, None);
-        assert_eq!(std::fs::read_dir(&app).unwrap().count(), 0);
-        std::fs::remove_dir_all(&base).unwrap();
-    }
-
-    #[test]
-    fn a_confirmed_update_stays_and_its_leftovers_go() {
+        // Waits while an update is unconfirmed, then removes leftovers once confirmed
         let base = root("win-confirm");
         let app = windows_app(&base);
         // Without PyQt6: this app has no lib folder of its own, so a Python build's next to it would count as a leftover
         let archive = zip_of(&base.join(WINDOWS_ASSET), &[(EXE_NAME, b"exe 131"), ("lib-131/python311.dll", b"py 131"), ("Telescope.apk", b"apk 131")]);
         install_windows(&archive, &app, 131, &mut rename).unwrap();
+        clean_up_after_update(&app, Some(131));
+        assert_eq!(read(&app.join(OLD_EXE_NAME)), "exe 130", "unconfirmed keeps old exe");
+        assert!(app.join("lib-130").exists(), "unconfirmed keeps old lib");
         assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
         confirm(&app);
         assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
@@ -1111,33 +1076,84 @@ mod tests {
         assert_eq!(read(&app.join("lib-131/python311.dll")), "py 131");
         assert_eq!(read(&app.join("Telescope.apk")), "apk 131");
         assert!(!app.join(STAGING_DIR).exists());
-        assert!(!app.join(OLD_EXE_NAME).exists() && !app.join("lib-130").exists());
+        assert!(!app.join(OLD_EXE_NAME).exists() && !app.join("lib-130").exists(), "confirmed removes leftovers");
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn python_tarball_leftovers_and_venv_cleanup_rules() {
+        let base = root("py-leftovers");
+        let app = base.join("app");
+        write(&app.join("requirements.txt"), "someone's project");
+        clean_up_after_update(&app, None);
+        assert_eq!(read(&app.join("requirements.txt")), "someone's project", "lookalike kept");
+        for name in ["update_guard.py", "requirements-nodeps.txt", "constraints.txt", "__pycache__/update_guard.pyc"] {
+            write(&app.join(name), "python's");
+        }
+        clean_up_after_update(&app, None);
+        assert_eq!(std::fs::read_dir(&app).unwrap().count(), 0, "python leftovers removed");
+        std::fs::remove_dir_all(&base).unwrap();
+
+        let base = root("venv");
+        let (app, data) = (base.join("app"), base.join("data"));
+        write(&data.join("Telescope/venv/.telescope-requirements"), "stamp");
+        write(&app.join("telescope-rs"), "new");
+        assert_eq!(python_venv_left(&app, Some(131), &data), None, "not after a Rust update");
+        write(&app.join("update_guard.py"), "python's");
+        assert_eq!(python_venv_left(&app, Some(131), &data), Some(data.join("Telescope/venv")));
+        write(&app.join(JOURNAL), r#"{"state": "trial"}"#);
+        assert_eq!(python_venv_left(&app, Some(131), &data), None, "not while the update can still roll back");
+        std::fs::remove_file(app.join(JOURNAL)).unwrap();
+        write(&app.join(FAILED), r#"{"build": 131}"#);
+        assert_eq!(python_venv_left(&app, Some(131), &data), None, "not from a copy rolled back underneath it");
+        std::fs::remove_file(app.join(FAILED)).unwrap();
+        std::fs::remove_file(data.join("Telescope/venv/.telescope-requirements")).unwrap();
+        assert_eq!(python_venv_left(&app, Some(131), &data), None, "not someone's own folder");
         std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
-    fn a_second_copy_starting_leaves_the_update_to_the_running_one() {
+    fn concurrent_copy_and_underneath_rollback_handling() {
+        // A second copy starting leaves the update to the running one
         let base = root("second");
         let app = updated_windows_app(&base);
         write_journal(&app, &with(&read_journal(&app).unwrap(), json!({"started": true}))).unwrap();
         let before = read_journal(&app);
-        assert_eq!(recover(&app, Duration::ZERO, &|| true, Duration::ZERO), None);
-        assert_eq!(read(&app.join(EXE_NAME)), "exe 131"); // not rolled back under the running copy
+        assert_eq!(recover(&app, Duration::ZERO, &|| true, Duration::ZERO), None, "second copy");
+        assert_eq!(read(&app.join(EXE_NAME)), "exe 131", "not rolled back under the running copy");
         assert_eq!(read_journal(&app), before);
         std::fs::remove_dir_all(&base).unwrap();
-    }
 
-    #[test]
-    fn a_second_launch_while_the_new_version_is_still_loading_leaves_it_alone() {
+        // A second launch while the new version is still loading leaves it alone
         let base = root("loading");
         let app = updated_windows_app(&base);
-        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None); // the new version starts loading
-        // The double-click lands before it takes the lock
+        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
         let bound_yet = std::cell::RefCell::new([false, false, true].into_iter());
         let running = || bound_yet.borrow_mut().next().expect("asked again after it was found running");
-        assert_eq!(recover(&app, Duration::ZERO, &running, TRIAL_GRACE), None);
-        assert_eq!(read(&app.join(EXE_NAME)), "exe 131");
-        assert_eq!(failed_build(&app), None);
+        assert_eq!(recover(&app, Duration::ZERO, &running, TRIAL_GRACE), None, "loading");
+        assert_eq!(read(&app.join(EXE_NAME)), "exe 131", "loading: still 131");
+        assert_eq!(failed_build(&app), None, "loading: not failed");
+        std::fs::remove_dir_all(&base).unwrap();
+
+        // After an update the new copy waits for the old one to exit
+        let base = root("waits");
+        let app = updated_windows_app(&base);
+        let still_running = std::cell::RefCell::new([true, true, false].into_iter());
+        let running = || still_running.borrow_mut().next().unwrap();
+        assert_eq!(recover(&app, Duration::from_secs(5), &running, Duration::ZERO), None, "waits for old copy");
+        assert_eq!(read_journal(&app).unwrap()["started"], true, "waits: marked started");
+        std::fs::remove_dir_all(&base).unwrap();
+
+        // A first start rolled back underneath it leaves the old version whole during clean-up
+        let base = root("underneath");
+        let app = updated_windows_app(&base);
+        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
+        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
+        assert!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO).is_some(), "underneath: rolled back");
+        assert_eq!(read(&app.join(EXE_NAME)), "exe 130");
+        clean_up_after_update(&app, Some(131));
+        assert_eq!(read(&app.join("lib-130/python311.dll")), "py 130", "the exe in place still starts");
         std::fs::remove_dir_all(&base).unwrap();
     }
 
@@ -1152,10 +1168,15 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn a_first_start_that_crashed_is_retried_and_then_rolled_back_without_waiting_out_the_grace() {
+    fn crashed_first_start_retries_fast_and_respects_running_copy() {
+        // A gone first start does not hide a copy that is running
+        let journal = json!({"started_at": now(), "started_pid": dead_pid()});
+        assert!(first_start_still_loading(&journal, &|| true, Duration::from_secs(1)), "running copy still wins");
+
+        // A first start that crashed is retried and then rolled back without waiting out the grace
         let base = root("crashed");
         let app = updated_windows_app(&base);
-        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None); // the new version starts
+        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
         let crashed = |app: &Path| write_journal(app, &with(&read_journal(app).unwrap(), json!({"started_pid": dead_pid()}))).unwrap();
         crashed(&app);
         let began = Instant::now();
@@ -1166,30 +1187,6 @@ mod tests {
         assert!(began.elapsed() < Duration::from_secs(10), "neither start waited for a copy that was already gone");
         assert_eq!(read(&app.join(EXE_NAME)), "exe 130");
         assert_eq!(failed_build(&app), Some(131));
-        std::fs::remove_dir_all(&base).unwrap();
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_gone_first_start_does_not_hide_a_copy_that_is_running() {
-        let journal = json!({"started_at": now(), "started_pid": dead_pid()});
-        let running = || true;
-        assert!(first_start_still_loading(&journal, &running, Duration::from_secs(1)));
-    }
-
-    #[test]
-    fn a_first_start_rolled_back_underneath_it_leaves_the_old_version_whole() {
-        let base = root("underneath");
-        let app = updated_windows_app(&base);
-        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None); // the new version starts, slowly
-        // The first start never confirmed (killed, or slow): it gets one more before it is rolled back
-        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
-        // A third launch gives up waiting for it to take the lock, and puts the old version back
-        assert!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO).is_some());
-        assert_eq!(read(&app.join(EXE_NAME)), "exe 130");
-        // The slow first start carries on regardless (renamed, still 131) and gets as far as its clean-up
-        clean_up_after_update(&app, Some(131));
-        assert_eq!(read(&app.join("lib-130/python311.dll")), "py 130"); // the exe in place still starts
         std::fs::remove_dir_all(&base).unwrap();
     }
 
@@ -1219,18 +1216,28 @@ mod tests {
     }
 
     #[test]
-    fn a_roll_back_cut_short_between_keeping_the_failed_exe_and_replacing_it_is_finished() {
-        // The one step that isn't a move: the failed exe's second name is made, then the old exe goes over the new one
+    fn windows_partial_rollback_finishes_and_preserves_blame() {
+        // Cut short between hard-linking the failed exe and replacing the exe
         let base = root("roll-link");
         let app = updated_windows_app(&base);
         let journal = with(&read_journal(&app).unwrap(), json!({"started": true}));
         write_journal(&app, &with(&journal, json!({"state": "rolling_back", "blame": true}))).unwrap();
         std::fs::hard_link(app.join(EXE_NAME), app.join(FAILED_EXE_NAME)).unwrap();
         assert_eq!((read(&app.join(EXE_NAME)), read(&app.join(OLD_EXE_NAME))), ("exe 131".into(), "exe 130".into()));
-        assert!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO).is_some());
-        assert_eq!(read(&app.join(EXE_NAME)), "exe 130");
-        assert_eq!(read(&app.join(FAILED_EXE_NAME)), "exe 131");
-        assert!(read_journal(&app).is_none());
+        assert!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO).is_some(), "roll-link finishes");
+        assert_eq!(read(&app.join(EXE_NAME)), "exe 130", "roll-link restored exe");
+        assert_eq!(read(&app.join(FAILED_EXE_NAME)), "exe 131", "roll-link kept failed exe");
+        assert!(read_journal(&app).is_none(), "roll-link cleared journal");
+        std::fs::remove_dir_all(&base).unwrap();
+
+        // A roll-back that was not the build's fault stays that way when cut short
+        let base = root("roll-blame");
+        let app = updated_windows_app(&base);
+        let journal = read_journal(&app).unwrap();
+        let _ = catch_unwind(AssertUnwindSafe(|| roll_back(&app, &journal, false, &mut killed_at(3))));
+        assert!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO).is_some(), "roll-blame finishes");
+        assert_eq!(read(&app.join(EXE_NAME)), "exe 130", "roll-blame restored exe");
+        assert_eq!(failed_build(&app), None, "an installer's own failure doesn't hide the build from the updater");
         std::fs::remove_dir_all(&base).unwrap();
     }
 
@@ -1251,18 +1258,6 @@ mod tests {
         let mut stuck = |s: &Path, d: &Path| if d == target && s.ends_with(OLD_EXE_NAME) { Err(io::Error::from_raw_os_error(5)) } else { rename(s, d) };
         assert!(roll_back(&app, &journal, true, &mut stuck).is_err());
         assert_eq!(read(&target), "exe 131", "the new exe is still there to start");
-        std::fs::remove_dir_all(&base).unwrap();
-    }
-
-    #[test]
-    fn a_roll_back_that_was_not_the_builds_fault_stays_that_way_when_cut_short() {
-        let base = root("roll-blame");
-        let app = updated_windows_app(&base);
-        let journal = read_journal(&app).unwrap();
-        let _ = catch_unwind(AssertUnwindSafe(|| roll_back(&app, &journal, false, &mut killed_at(3))));
-        assert!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO).is_some());
-        assert_eq!(read(&app.join(EXE_NAME)), "exe 130");
-        assert_eq!(failed_build(&app), None, "an installer's own failure doesn't hide the build from the updater");
         std::fs::remove_dir_all(&base).unwrap();
     }
 
@@ -1308,13 +1303,13 @@ mod tests {
     }
 
     #[test]
-    fn a_loaded_dll_is_moved_aside_for_the_new_one_and_comes_back_on_a_roll_back() {
+    fn windows_loaded_dll_and_held_file_handling() {
+        // Loaded DLL is moved aside and comes back on roll-back
         let base = root("loaded-dll");
         let app = windows_app(&base);
         write(&app.join("ui-kit/ui-kit.slint"), "kit 130");
         write(&app.join("avcodec-62.dll"), "codec 130");
         let archive = zip_of(&base.join(WINDOWS_ASSET), &[(EXE_NAME, b"exe 131"), ("ui-kit/ui-kit.slint", b"kit 131"), ("avcodec-62.dll", b"codec 131")]);
-        // What Windows does with a loaded DLL: it can move, but nothing can be written over it
         let staging = app.join(STAGING_DIR);
         let mut loaded = |s: &Path, d: &Path| {
             if s.starts_with(&staging) && d.ends_with("avcodec-62.dll") && d.exists() {
@@ -1323,21 +1318,18 @@ mod tests {
             rename(s, d)
         };
         let result = install_windows(&archive, &app, 131, &mut loaded).unwrap();
-        assert!(result.skipped.is_empty(), "{:?}", result.skipped);
+        assert!(result.skipped.is_empty(), "loaded-dll: {:?}", result.skipped);
         assert_eq!(read(&app.join("avcodec-62.dll")), "codec 131");
         assert_eq!(read(&app.join(PREVIOUS_DIR).join("avcodec-62.dll")), "codec 130");
         assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
-        // The first start never confirmed (killed, or slow): it gets one more before it is rolled back
         assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
         assert!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO).is_some());
         assert_eq!(read(&app.join("avcodec-62.dll")), "codec 130");
         assert_eq!(read(&app.join("ui-kit/ui-kit.slint")), "kit 130");
         assert!(!app.join(PREVIOUS_DIR).exists());
         std::fs::remove_dir_all(&base).unwrap();
-    }
 
-    #[test]
-    fn a_file_that_cant_be_moved_keeps_its_old_version() {
+        // A file that can't be moved keeps its old version and is reported in skipped
         let base = root("held");
         let app = windows_app(&base);
         write(&app.join("held.dll"), "held 130");
@@ -1345,14 +1337,15 @@ mod tests {
         let held = app.join("held.dll");
         let mut opened_elsewhere = |s: &Path, d: &Path| if s == held || d == held { Err(io::Error::from_raw_os_error(5)) } else { rename(s, d) };
         let result = install_windows(&archive, &app, 131, &mut opened_elsewhere).unwrap();
-        assert_eq!(result.skipped, vec!["held.dll".to_string()]);
+        assert_eq!(result.skipped, vec!["held.dll".to_string()], "held-file");
         assert_eq!(read(&held), "held 130");
         assert_eq!(read(&app.join(EXE_NAME)), "exe 131");
         std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
-    fn a_file_a_scanner_holds_for_a_moment_is_still_replaced() {
+    fn windows_scanner_retry_keeps_exe_path_occupied_and_replaces_files() {
+        // Scanner temporarily holding staged files still succeeds
         let base = root("scanned");
         let app = windows_app(&base);
         write(&app.join("ui-kit/extra.slint"), "extra 130");
@@ -1367,14 +1360,12 @@ mod tests {
             rename(s, d)
         };
         let result = install_windows(&archive, &app, 131, &mut scanned).unwrap();
-        assert!(result.skipped.is_empty(), "{:?}", result.skipped);
+        assert!(result.skipped.is_empty(), "scanned: {:?}", result.skipped);
         assert_eq!(read(&app.join(EXE_NAME)), "exe 131");
         assert_eq!(read(&app.join("ui-kit/extra.slint")), "extra 131");
         std::fs::remove_dir_all(&base).unwrap();
-    }
 
-    #[test]
-    fn the_exe_path_is_never_empty_while_a_scanner_holds_the_new_exe() {
+        // Exe path is never empty while a scanner holds the new exe
         let base = root("scanned-exe-path");
         let app = windows_app(&base);
         let archive = zip_of(&base.join(WINDOWS_ASSET), &[(EXE_NAME, b"exe 131")]);
@@ -1394,39 +1385,35 @@ mod tests {
     }
 
     #[test]
-    fn a_windows_that_will_not_replace_a_running_exe_still_gets_the_update() {
-        let base = root("exe-no-replace");
-        let app = windows_app(&base);
-        let archive = zip_of(&base.join(WINDOWS_ASSET), &[(EXE_NAME, b"exe 131")]);
-        let target = app.join(EXE_NAME);
-        // Only a rename onto an exe that is there fails, as on a Windows before 10
-        let mut old_windows = |s: &Path, d: &Path| if d == target && d.exists() { Err(io::Error::from_raw_os_error(5)) } else { rename(s, d) };
-        install_windows(&archive, &app, 131, &mut old_windows).unwrap();
-        assert_eq!(read(&target), "exe 131");
-        assert_eq!(read(&app.join(OLD_EXE_NAME)), "exe 130");
-        std::fs::remove_dir_all(&base).unwrap();
-    }
-
-    #[test]
-    fn the_old_exe_is_kept_whole_beside_the_new_one() {
+    fn windows_exe_swap_old_backup_no_replace_and_stuck() {
+        // Normal swap keeps the old exe whole beside the new one
         let base = root("exe-old");
         let app = windows_app(&base);
         let archive = zip_of(&base.join(WINDOWS_ASSET), &[(EXE_NAME, b"exe 131")]);
         install_windows(&archive, &app, 131, &mut rename).unwrap();
-        assert_eq!(read(&app.join(EXE_NAME)), "exe 131");
-        assert_eq!(read(&app.join(OLD_EXE_NAME)), "exe 130");
+        assert_eq!(read(&app.join(EXE_NAME)), "exe 131", "normal: new exe");
+        assert_eq!(read(&app.join(OLD_EXE_NAME)), "exe 130", "normal: old exe");
         std::fs::remove_dir_all(&base).unwrap();
-    }
 
-    #[test]
-    fn an_exe_that_cannot_be_moved_into_place_leaves_the_old_one_there() {
+        // Windows that won't replace an existing running exe still gets the update
+        let base = root("exe-no-replace");
+        let app = windows_app(&base);
+        let archive = zip_of(&base.join(WINDOWS_ASSET), &[(EXE_NAME, b"exe 131")]);
+        let target = app.join(EXE_NAME);
+        let mut old_windows = |s: &Path, d: &Path| if d == target && d.exists() { Err(io::Error::from_raw_os_error(5)) } else { rename(s, d) };
+        install_windows(&archive, &app, 131, &mut old_windows).unwrap();
+        assert_eq!(read(&target), "exe 131", "no-replace: new exe");
+        assert_eq!(read(&app.join(OLD_EXE_NAME)), "exe 130", "no-replace: old exe");
+        std::fs::remove_dir_all(&base).unwrap();
+
+        // An exe that cannot be moved into place leaves the old one there
         let base = root("exe-stuck");
         let app = windows_app(&base);
         let archive = zip_of(&base.join(WINDOWS_ASSET), &[(EXE_NAME, b"exe 131")]);
         let target = app.join(EXE_NAME);
         let mut stuck = |s: &Path, d: &Path| if d == target && s.ends_with(READY_EXE_NAME) { Err(io::Error::from_raw_os_error(5)) } else { rename(s, d) };
         let _ = install_windows(&archive, &app, 131, &mut stuck);
-        assert_eq!(read(&target), "exe 130");
+        assert_eq!(read(&target), "exe 130", "stuck: old exe intact");
         std::fs::remove_dir_all(&base).unwrap();
     }
 
@@ -1449,48 +1436,6 @@ mod tests {
         assert!(!lib.join("VCRUNTIME140.dll").exists(), "and one held file doesn't stop the rest");
         clean_up_after_update(&base, None);
         assert!(!lib.exists());
-        std::fs::remove_dir_all(&base).unwrap();
-    }
-
-    #[cfg(not(windows))]
-    #[test]
-    fn the_python_venv_counts_as_left_only_beside_a_confirmed_python_update() {
-        let base = root("venv");
-        let (app, data) = (base.join("app"), base.join("data"));
-        write(&data.join("Telescope/venv/.telescope-requirements"), "stamp");
-        write(&app.join("telescope-rs"), "new");
-        assert_eq!(python_venv_left(&app, Some(131), &data), None, "not after a Rust update");
-        write(&app.join("update_guard.py"), "python's");
-        assert_eq!(python_venv_left(&app, Some(131), &data), Some(data.join("Telescope/venv")));
-        write(&app.join(JOURNAL), r#"{"state": "trial"}"#);
-        assert_eq!(python_venv_left(&app, Some(131), &data), None, "not while the update can still roll back");
-        std::fs::remove_file(app.join(JOURNAL)).unwrap();
-        write(&app.join(FAILED), r#"{"build": 131}"#);
-        assert_eq!(python_venv_left(&app, Some(131), &data), None, "not from a copy rolled back underneath it");
-        std::fs::remove_file(app.join(FAILED)).unwrap();
-        std::fs::remove_file(data.join("Telescope/venv/.telescope-requirements")).unwrap();
-        assert_eq!(python_venv_left(&app, Some(131), &data), None, "not someone's own folder");
-        std::fs::remove_dir_all(&base).unwrap();
-    }
-
-    #[test]
-    fn clean_up_waits_while_an_update_is_unconfirmed() {
-        let base = root("wait");
-        let app = updated_windows_app(&base);
-        clean_up_after_update(&app, Some(131));
-        assert_eq!(read(&app.join(OLD_EXE_NAME)), "exe 130");
-        assert!(app.join("lib-130").exists());
-        std::fs::remove_dir_all(&base).unwrap();
-    }
-
-    #[test]
-    fn after_an_update_the_new_copy_waits_for_the_old_one_to_exit() {
-        let base = root("waits");
-        let app = updated_windows_app(&base);
-        let still_running = std::cell::RefCell::new([true, true, false].into_iter());
-        let running = || still_running.borrow_mut().next().unwrap();
-        assert_eq!(recover(&app, Duration::from_secs(5), &running, Duration::ZERO), None);
-        assert_eq!(read_journal(&app).unwrap()["started"], true);
         std::fs::remove_dir_all(&base).unwrap();
     }
 
@@ -1718,25 +1663,23 @@ mod tests {
     }
 
     #[test]
-    fn a_linux_update_that_never_confirms_rolls_back() {
+    fn linux_trial_rollback_failed_install_and_confirm() {
+        // An unconfirmed Linux update retries once then rolls back
         let base = root("lin-roll");
         let app = linux_app(&base);
         install_linux(&linux_tarball(&base.join("u.tar.gz")), &app, 131, &mut rename).unwrap();
-        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
-        // The first start never confirmed (killed, or slow): it gets one more before it is rolled back
-        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None);
+        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None, "lin-roll: first");
+        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None, "lin-roll: retry");
         assert_eq!(tree(&app), new_tree());
         let relaunch = recover(&app, Duration::ZERO, &nobody, Duration::ZERO);
         let start = app.join(if cfg!(windows) { EXE_NAME } else { "start.sh" });
-        assert_eq!(relaunch, Some(vec![start.to_string_lossy().into_owned()]));
-        assert_eq!(tree(&app), old_tree()); // including the module 131 dropped, and without the file 131 added
-        assert_eq!(failed_build(&app), Some(131));
+        assert_eq!(relaunch, Some(vec![start.to_string_lossy().into_owned()]), "lin-roll: relaunch");
+        assert_eq!(tree(&app), old_tree(), "lin-roll: old tree restored");
+        assert_eq!(failed_build(&app), Some(131), "lin-roll: failed build recorded");
         std::fs::remove_dir_all(&base).unwrap();
-    }
 
-    #[test]
-    fn a_linux_install_that_fails_outright_is_undone_but_not_blamed_on_the_build() {
-        let base = root("lin-fail");
+        // A Linux install that fails outright is undone and not blamed on the build
+        let base = root("lin-fail-outright");
         let app = linux_app(&base);
         let staging = app.join(STAGING_DIR);
         let mut flaky = |s: &Path, d: &Path| {
@@ -1746,28 +1689,26 @@ mod tests {
             rename(s, d)
         };
         let UpdateError(message) = install_linux(&linux_tarball(&base.join("u.tar.gz")), &app, 131, &mut flaky).unwrap_err();
-        assert!(message.contains("denied") && !message.contains("os error"), "{message}");
-        assert_eq!(tree(&app), old_tree());
-        assert!(read_journal(&app).is_none());
-        assert_eq!(failed_build(&app), None);
+        assert!(message.contains("denied") && !message.contains("os error"), "lin-fail: {message}");
+        assert_eq!(tree(&app), old_tree(), "lin-fail: old tree");
+        assert!(read_journal(&app).is_none(), "lin-fail: no journal");
+        assert_eq!(failed_build(&app), None, "lin-fail: no blame");
+        std::fs::remove_dir_all(&base).unwrap();
+
+        // Confirming with no update leaves no journal, and clears a trial journal
+        let base = root("confirm-none");
+        confirm(&base);
+        assert!(!base.join(JOURNAL).exists(), "confirm-none");
+        write_journal(&base, &json!({"platform": "linux", "state": "trial", "started": true})).unwrap();
+        confirm(&base);
+        assert!(read_journal(&base).is_none(), "confirm-trial");
         std::fs::remove_dir_all(&base).unwrap();
     }
 
     // ── A logout during the first start is not a failed start: tests/terminate.rs, with real signals ──
 
     #[test]
-    fn confirming_with_no_update_in_progress_leaves_no_journal_behind() {
-        let base = root("confirm-none");
-        confirm(&base);
-        assert!(!base.join(JOURNAL).exists());
-        write_journal(&base, &json!({"platform": "linux", "state": "trial", "started": true})).unwrap();
-        confirm(&base);
-        assert!(read_journal(&base).is_none());
-        std::fs::remove_dir_all(&base).unwrap();
-    }
-
-    #[test]
-    fn the_guard_sees_a_running_copy_through_the_same_address_the_app_binds() {
+    fn guard_detects_running_copy_and_legacy_port() {
         use crate::single_instance::{acquire, Acquired, Address};
         // A dev profile's address is its own, so this doesn't meet a real Telescope running here
         let folder = root("guard-address");
@@ -1789,19 +1730,17 @@ mod tests {
             assert!(!copy_running_at(&theirs, None));
             drop(lock);
         }
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn right_after_an_update_a_copy_from_before_the_per_user_lock_counts() {
-        use crate::single_instance::Address;
-        let address = Address::Abstract(format!("telescope-guard-legacy-{}", std::process::id()));
-        let holder = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
-        let port = holder.local_addr().unwrap().port();
-        assert!(!copy_running_at(&address, None), "only right after an update does the old port count");
-        assert!(copy_running_at(&address, Some(port)));
-        drop(holder);
-        assert!(!copy_running_at(&address, Some(port)));
+        // Right after an update a copy from before the per-user lock counts
+        #[cfg(unix)]
+        {
+            let address = Address::Abstract(format!("telescope-guard-legacy-{}", std::process::id()));
+            let holder = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+            let port = holder.local_addr().unwrap().port();
+            assert!(!copy_running_at(&address, None), "only right after an update does the old port count");
+            assert!(copy_running_at(&address, Some(port)));
+            drop(holder);
+            assert!(!copy_running_at(&address, Some(port)));
+        }
     }
 
     // subprocess.Popen(start_new_session=True): the new copy has to outlive this one and its terminal
@@ -1889,30 +1828,25 @@ mod launcher_tests {
     }
 
     #[test]
-    fn a_stub_run_by_the_old_launcher_finishes_the_cut_short_update_instead_of_looping() {
+    fn old_launcher_stub_finishes_or_stops_without_looping() {
         if !python() {
             return eprintln!("skipped: no python3");
         }
-        // The Python updater rightly leaves the swap to a running Telescope, and the lock is per user, not per test
+        // Without a journal, stub says cut short and exits without looping
+        let dir = cut_short("stub-stuck", false);
+        let (code, out) = run(&dir, None);
+        assert!(code != 0 && out.contains("cut short") && !out.contains("LOOPED"), "stuck: {code} {out}");
+        assert_eq!(std::fs::read_to_string(dir.join("count")).unwrap().trim(), "1", "stuck: ran once");
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        // With a swapping journal, stub finishes the cut-short update instead of looping
         if another_copy_running(false) {
             return eprintln!("skipped: a real Telescope holds this user's lock");
         }
         let dir = cut_short("stub-finishes", true);
         let (code, out) = run(&dir, None);
-        assert!(code == 0 && out.contains("telescope-rs started") && !out.contains("LOOPED"), "{code} {out}");
-        assert_eq!(read_journal(&dir).unwrap()["state"], "trial");
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn a_stub_that_cant_finish_anything_says_so_instead_of_looping() {
-        if !python() {
-            return eprintln!("skipped: no python3");
-        }
-        let dir = cut_short("stub-stuck", false);
-        let (code, out) = run(&dir, None);
-        assert!(code != 0 && out.contains("cut short") && !out.contains("LOOPED"), "{code} {out}");
-        assert_eq!(std::fs::read_to_string(dir.join("count")).unwrap().trim(), "1");
+        assert!(code == 0 && out.contains("telescope-rs started") && !out.contains("LOOPED"), "finishes: {code} {out}");
+        assert_eq!(read_journal(&dir).unwrap()["state"], "trial", "finishes: moved to trial");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -1969,7 +1903,8 @@ mod launcher_tests {
     }
 
     #[test]
-    fn a_roll_back_cut_short_between_removing_and_restoring_lib_is_finished_by_the_launcher() {
+    fn launcher_rollback_restores_lib_handles_errors_and_replaces_start_sh_atomically() {
+        // Cut short between removing and restoring lib is finished by the launcher
         let dir = scratch_dir("launch-rolling-back");
         let app = packaged(&dir, "131");
         std::fs::create_dir_all(app.join(PREVIOUS_DIR)).unwrap();
@@ -1977,13 +1912,11 @@ mod launcher_tests {
         std::fs::write(app.join(PREVIOUS_DIR).join("lib/marker"), "130").unwrap();
         write_journal(&app, &json!({"state": "rolling_back", "to_build": 131, "entries": ["lib"], "added": []})).unwrap();
         let (code, out) = run(&app, Some(needs_lib(&dir)));
-        assert!(code == 0 && out.contains("telescope-rs started 130"), "{code} {out}");
-        assert!(!app.join(JOURNAL).exists());
+        assert!(code == 0 && out.contains("telescope-rs started 130"), "lib-restore: {code} {out}");
+        assert!(!app.join(JOURNAL).exists(), "lib-restore: journal gone");
         std::fs::remove_dir_all(&dir).unwrap();
-    }
 
-    #[test]
-    fn a_launcher_that_cant_restore_an_entry_keeps_the_backup_and_the_journal() {
+        // A launcher that can't restore an entry keeps the backup and the journal
         let dir = scratch_dir("start-sh-restore-fails");
         let app = dir.join("app");
         std::fs::create_dir_all(app.join(PREVIOUS_DIR)).unwrap();
@@ -1994,34 +1927,29 @@ mod launcher_tests {
             std::fs::write(app.join(PREVIOUS_DIR).join(name), "old").unwrap();
         }
         write_journal(&app, &json!({"state": "trial", "started": false, "to_build": 5000, "entries": ["a", "b"], "added": []})).unwrap();
-        // A permission error on one entry
         let tools = dir.join("tools");
         std::fs::create_dir(&tools).unwrap();
         executable(&tools.join("mv"), "#!/usr/bin/env bash\nfor a in \"$@\"; do [ \"$a\" = ./b ] && exit 1; done\nexec /bin/mv \"$@\"\n");
         let (_, out) = run(&app, Some(format!("{}:{}", tools.display(), std::env::var("PATH").unwrap_or_default())));
-        assert_eq!(read_journal(&app).unwrap()["state"], "trial", "{out}");
-        assert_eq!(std::fs::read_to_string(app.join(PREVIOUS_DIR).join("b")).unwrap(), "old", "{out}");
-        assert_eq!(std::fs::read_to_string(app.join("a")).unwrap(), "old", "{out}");
+        assert_eq!(read_journal(&app).unwrap()["state"], "trial", "restore-fails: {out}");
+        assert_eq!(std::fs::read_to_string(app.join(PREVIOUS_DIR).join("b")).unwrap(), "old", "restore-fails: backup kept");
+        assert_eq!(std::fs::read_to_string(app.join("a")).unwrap(), "old", "restore-fails: other entry restored");
         std::fs::remove_dir_all(&dir).unwrap();
-    }
 
-    #[test]
-    fn going_back_from_a_launcher_that_cant_run_replaces_start_sh_in_one_step() {
+        // Going back replaces start.sh in one step without removing it first
         let dir = scratch_dir("start-sh-rollback");
         std::fs::create_dir(dir.join(PREVIOUS_DIR)).unwrap();
-        // The new version can't start, so its launcher puts the old one back
         executable(&dir.join("start.sh"), START_SH);
         executable(&dir.join(PREVIOUS_DIR).join("start.sh"), "#!/usr/bin/env bash\necho old launcher\n");
         executable(&dir.join("telescope-rs"), "#!/usr/bin/env bash\nexit 1\n");
         write_journal(&dir, &json!({"state": "trial", "started": false, "to_build": 5000, "entries": ["start.sh"], "added": []})).unwrap();
-        // A power cut after an rm would leave no launcher, so this rm records being asked to remove it
         let tools = dir.join("tools");
         std::fs::create_dir(&tools).unwrap();
         let log = dir.join("removed");
         let spy = format!("#!/usr/bin/env bash\nfor a in \"$@\"; do [ \"$a\" = ./start.sh ] && echo \"$a\" >> {}; done\nexec /bin/rm \"$@\"\n", log.display());
         executable(&tools.join("rm"), &spy);
         let (_, out) = run(&dir, Some(format!("{}:{}", tools.display(), std::env::var("PATH").unwrap_or_default())));
-        assert!(out.contains("old launcher"), "{out}");
+        assert!(out.contains("old launcher"), "atomic-start-sh: {out}");
         assert!(!log.exists(), "start.sh was removed before it was replaced");
         std::fs::remove_dir_all(&dir).unwrap();
     }

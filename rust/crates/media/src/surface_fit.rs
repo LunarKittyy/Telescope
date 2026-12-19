@@ -89,7 +89,7 @@ mod tests {
     use telescope_core::media::{pack_camera_fit, unpack_camera_fit};
 
     #[test]
-    fn only_a_smaller_camera_of_the_same_shape_is_scaled_to() {
+    fn surface_scaling_eligibility_and_packing() {
         assert!(scales_to((3840, 2160), (1920, 1080)));
         assert!(scales_to((3840, 2160), (1280, 720)));
         assert!(!scales_to((1920, 1080), (1920, 1080)), "same size");
@@ -98,16 +98,18 @@ mod tests {
         assert!(!scales_to((3840, 2160), (1919, 1079)), "odd sizes can't be NV12");
         assert!(!scales_to((3840, 2160), (0, 0)));
         assert!(!scales_to((3840, 2160), (3840, 1080)), "narrower in one direction only");
-    }
 
-    #[test]
-    fn a_stream_is_scaled_only_when_plain_on_windows_with_a_smaller_camera_open() {
         let big = (3840, 2160);
         assert!(wanted(true, true, Some((1920, 1080)), big));
         assert!(!wanted(false, true, Some((1920, 1080)), big), "Linux fits on the card another way");
         assert!(!wanted(true, false, Some((1920, 1080)), big), "a step needs the whole picture");
         assert!(!wanted(true, true, None, big), "no camera open");
         assert!(!wanted(true, true, Some(big), big), "camera as big as the stream");
+
+        let frame = Frame::dark(4, 4, telescope_core::frame::PixelFormat::I420);
+        assert!(SurfacePicture::new(Arc::new(Whole(frame))).keeps_fitted());
+        assert_eq!(unpack_camera_fit(pack_camera_fit((1920, 1080))), Some((1920, 1080)));
+        assert_eq!(unpack_camera_fit(0), None);
     }
 
     #[derive(Debug)]
@@ -163,17 +165,5 @@ mod tests {
         reader.join().unwrap();
         assert!(scaling.join().unwrap().is_some());
         assert!(picture.landed_fitted(4, 4).is_some(), "the scaled copy isn't kept once it is made");
-    }
-
-    #[test]
-    fn only_a_surface_picture_keeps_what_it_fitted() {
-        let frame = Frame::dark(4, 4, telescope_core::frame::PixelFormat::I420);
-        assert!(SurfacePicture::new(Arc::new(Whole(frame))).keeps_fitted());
-    }
-
-    #[test]
-    fn the_camera_size_survives_the_trip_through_one_number() {
-        assert_eq!(unpack_camera_fit(pack_camera_fit((1920, 1080))), Some((1920, 1080)));
-        assert_eq!(unpack_camera_fit(0), None);
     }
 }

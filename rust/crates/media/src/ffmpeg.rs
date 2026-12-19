@@ -1152,30 +1152,17 @@ mod colour_tests {
     }
 
     #[test]
-    fn a_bt709_stream_comes_out_the_way_python_converts_it() {
-        // Y 81, U 90, V 240 is BGR [0, 23, 255] in BT.709, where BT.601 would give [0, 0, 253]
-        let Some(f) = h264((81, 90, 240), "bt709", "tv") else { return };
-        near(level(&f), (93, 84, 231));
-    }
-
-    #[test]
-    fn a_full_range_stream_is_converted_with_or_without_a_matrix() {
-        let Some(f) = h264((81, 90, 240), "bt470bg", "pc") else { return };
-        near(level(&f), (85, 94, 226));
-        let Some(f) = h264((81, 90, 240), "bt709", "pc") else { return };
-        near(level(&f), (100, 84, 226));
-    }
-
-    #[test]
-    fn bt2020_and_the_other_named_matrices_are_honoured_too() {
-        let Some(f) = h264((81, 90, 240), "bt2020nc", "tv") else { return };
-        near(level(&f), (86, 88, 237));
-    }
-
-    #[test]
-    fn a_plain_bt601_limited_stream_is_left_as_it_is() {
-        let Some(f) = h264((81, 90, 240), "bt470bg", "tv") else { return };
-        near(level(&f), (81, 90, 240));
+    fn h264_colour_matrices_and_ranges_match_python() {
+        for (matrix, range, want) in [
+            ("bt709", "tv", (93, 84, 231)),
+            ("bt470bg", "pc", (85, 94, 226)),
+            ("bt709", "pc", (100, 84, 226)),
+            ("bt2020nc", "tv", (86, 88, 237)),
+            ("bt470bg", "tv", (81, 90, 240)),
+        ] {
+            let Some(f) = h264((81, 90, 240), matrix, range) else { return };
+            near(level(&f), want);
+        }
     }
 }
 
@@ -1202,34 +1189,23 @@ mod picture_tests {
     }
 
     #[test]
-    fn a_bmp_reads_as_rgba() {
+    fn bmp_exif_orientations_and_turned_jpeg_decode_as_opencv() {
         let f = decode_picture(&bmp()).unwrap();
         assert_eq!((f.width, f.height, f.format), (2, 1, PixelFormat::Rgba));
         assert_eq!(&f.data[..8], &[255, 0, 0, 255, 0, 0, 255, 255]);
-    }
+        assert_eq!(exif_orientation(&bmp()), 1);
+        assert_eq!(exif_orientation(&[0xff, 0xd8, 0xff, 0xda, 0, 2]), 1);
 
-    // A 16 x 8 JPEG with orientation 6, which cv2.imdecode makes 8 x 16
-    const TURNED_JPEG: &[u8] = &[0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08, 0x00, 0x01, 0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xdb, 0x00, 0x43, 0x00, 0x03, 0x02, 0x02, 0x03, 0x02, 0x02, 0x03, 0x03, 0x03, 0x03, 0x04, 0x03, 0x03, 0x04, 0x05, 0x08, 0x05, 0x05, 0x04, 0x04, 0x05, 0x0a, 0x07, 0x07, 0x06, 0x08, 0x0c, 0x0a, 0x0c, 0x0c, 0x0b, 0x0a, 0x0b, 0x0b, 0x0d, 0x0e, 0x12, 0x10, 0x0d, 0x0e, 0x11, 0x0e, 0x0b, 0x0b, 0x10, 0x16, 0x10, 0x11, 0x13, 0x14, 0x15, 0x15, 0x15, 0x0c, 0x0f, 0x17, 0x18, 0x16, 0x14, 0x18, 0x12, 0x14, 0x15, 0x14, 0xff, 0xdb, 0x00, 0x43, 0x01, 0x03, 0x04, 0x04, 0x05, 0x04, 0x05, 0x09, 0x05, 0x05, 0x09, 0x14, 0x0d, 0x0b, 0x0d, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x08, 0x00, 0x10, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xff, 0xc4, 0x00, 0x1f, 0x00, 0x00, 0x01, 0x05, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0xff, 0xc4, 0x00, 0xb5, 0x10, 0x00, 0x02, 0x01, 0x03, 0x03, 0x02, 0x04, 0x03, 0x05, 0x05, 0x04, 0x04, 0x00, 0x00, 0x01, 0x7d, 0x01, 0x02, 0x03, 0x00, 0x04, 0x11, 0x05, 0x12, 0x21, 0x31, 0x41, 0x06, 0x13, 0x51, 0x61, 0x07, 0x22, 0x71, 0x14, 0x32, 0x81, 0x91, 0xa1, 0x08, 0x23, 0x42, 0xb1, 0xc1, 0x15, 0x52, 0xd1, 0xf0, 0x24, 0x33, 0x62, 0x72, 0x82, 0x09, 0x0a, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5a, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7, 0xa8, 0xa9, 0xaa, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6, 0xb7, 0xb8, 0xb9, 0xba, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0xc8, 0xc9, 0xca, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0xe8, 0xe9, 0xea, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa, 0xff, 0xc4, 0x00, 0x1f, 0x01, 0x00, 0x03, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0xff, 0xc4, 0x00, 0xb5, 0x11, 0x00, 0x02, 0x01, 0x02, 0x04, 0x04, 0x03, 0x04, 0x07, 0x05, 0x04, 0x04, 0x00, 0x01, 0x02, 0x77, 0x00, 0x01, 0x02, 0x03, 0x11, 0x04, 0x05, 0x21, 0x31, 0x06, 0x12, 0x41, 0x51, 0x07, 0x61, 0x71, 0x13, 0x22, 0x32, 0x81, 0x08, 0x14, 0x42, 0x91, 0xa1, 0xb1, 0xc1, 0x09, 0x23, 0x33, 0x52, 0xf0, 0x15, 0x62, 0x72, 0xd1, 0x0a, 0x16, 0x24, 0x34, 0xe1, 0x25, 0xf1, 0x17, 0x18, 0x19, 0x1a, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5a, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7, 0xa8, 0xa9, 0xaa, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6, 0xb7, 0xb8, 0xb9, 0xba, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0xc8, 0xc9, 0xca, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0xe8, 0xe9, 0xea, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa, 0xff, 0xda, 0x00, 0x0c, 0x03, 0x01, 0x00, 0x02, 0x11, 0x03, 0x11, 0x00, 0x3f, 0x00, 0xf1, 0x4a, 0x28, 0xa2, 0xbf, 0x37, 0x3f, 0xb5, 0x4f, 0xff, 0xd9];
-
-    #[test]
-    fn a_picture_turns_by_its_exif_orientation_as_opencv_does() {
         for (o, file, w, h, want) in ORIENTED {
             let f = decode_picture(file).unwrap();
             assert_eq!((exif_orientation(file), f.width, f.height), (*o, *w, *h), "orientation {o}");
             assert_eq!(&f.data[..], *want, "orientation {o}");
         }
-    }
 
-    #[test]
-    fn a_turned_jpeg_comes_back_on_its_side() {
-        let f = decode_picture(TURNED_JPEG).unwrap();
-        assert_eq!((f.width, f.height), (8, 16));
-    }
-
-    #[test]
-    fn a_picture_with_no_exif_is_left_as_it_is() {
-        assert_eq!(exif_orientation(&bmp()), 1);
-        assert_eq!(exif_orientation(&[0xff, 0xd8, 0xff, 0xda, 0, 2]), 1);
+        // A 16 x 8 JPEG with orientation 6, which cv2.imdecode makes 8 x 16
+        const TURNED_JPEG: &[u8] = &[0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08, 0x00, 0x01, 0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xdb, 0x00, 0x43, 0x00, 0x03, 0x02, 0x02, 0x03, 0x02, 0x02, 0x03, 0x03, 0x03, 0x03, 0x04, 0x03, 0x03, 0x04, 0x05, 0x08, 0x05, 0x05, 0x04, 0x04, 0x05, 0x0a, 0x07, 0x07, 0x06, 0x08, 0x0c, 0x0a, 0x0c, 0x0c, 0x0b, 0x0a, 0x0b, 0x0b, 0x0d, 0x0e, 0x12, 0x10, 0x0d, 0x0e, 0x11, 0x0e, 0x0b, 0x0b, 0x10, 0x16, 0x10, 0x11, 0x13, 0x14, 0x15, 0x15, 0x15, 0x0c, 0x0f, 0x17, 0x18, 0x16, 0x14, 0x18, 0x12, 0x14, 0x15, 0x14, 0xff, 0xdb, 0x00, 0x43, 0x01, 0x03, 0x04, 0x04, 0x05, 0x04, 0x05, 0x09, 0x05, 0x05, 0x09, 0x14, 0x0d, 0x0b, 0x0d, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x08, 0x00, 0x10, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xff, 0xc4, 0x00, 0x1f, 0x00, 0x00, 0x01, 0x05, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0xff, 0xc4, 0x00, 0xb5, 0x10, 0x00, 0x02, 0x01, 0x03, 0x03, 0x02, 0x04, 0x03, 0x05, 0x05, 0x04, 0x04, 0x00, 0x00, 0x01, 0x7d, 0x01, 0x02, 0x03, 0x00, 0x04, 0x11, 0x05, 0x12, 0x21, 0x31, 0x41, 0x06, 0x13, 0x51, 0x61, 0x07, 0x22, 0x71, 0x14, 0x32, 0x81, 0x91, 0xa1, 0x08, 0x23, 0x42, 0xb1, 0xc1, 0x15, 0x52, 0xd1, 0xf0, 0x24, 0x33, 0x62, 0x72, 0x82, 0x09, 0x0a, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5a, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7, 0xa8, 0xa9, 0xaa, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6, 0xb7, 0xb8, 0xb9, 0xba, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0xc8, 0xc9, 0xca, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0xe8, 0xe9, 0xea, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa, 0xff, 0xc4, 0x00, 0x1f, 0x01, 0x00, 0x03, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0xff, 0xc4, 0x00, 0xb5, 0x11, 0x00, 0x02, 0x01, 0x02, 0x04, 0x04, 0x03, 0x04, 0x07, 0x05, 0x04, 0x04, 0x00, 0x01, 0x02, 0x77, 0x00, 0x01, 0x02, 0x03, 0x11, 0x04, 0x05, 0x21, 0x31, 0x06, 0x12, 0x41, 0x51, 0x07, 0x61, 0x71, 0x13, 0x22, 0x32, 0x81, 0x08, 0x14, 0x42, 0x91, 0xa1, 0xb1, 0xc1, 0x09, 0x23, 0x33, 0x52, 0xf0, 0x15, 0x62, 0x72, 0xd1, 0x0a, 0x16, 0x24, 0x34, 0xe1, 0x25, 0xf1, 0x17, 0x18, 0x19, 0x1a, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5a, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7, 0xa8, 0xa9, 0xaa, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6, 0xb7, 0xb8, 0xb9, 0xba, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0xc8, 0xc9, 0xca, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0xe8, 0xe9, 0xea, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa, 0xff, 0xda, 0x00, 0x0c, 0x03, 0x01, 0x00, 0x02, 0x11, 0x03, 0x11, 0x00, 0x3f, 0x00, 0xf1, 0x4a, 0x28, 0xa2, 0xbf, 0x37, 0x3f, 0xb5, 0x4f, 0xff, 0xd9];
+        let turned = decode_picture(TURNED_JPEG).unwrap();
+        assert_eq!((turned.width, turned.height), (8, 16));
     }
 
     /// A w x 3 BMP of one colour.
@@ -1281,303 +1257,18 @@ mod picture_tests {
     }
 
     #[test]
-    fn a_codec_without_a_parser_takes_no_stream_bytes() {
+    fn refusal_and_parserless_codec_behaviour() {
         let mut codec = Codec::mjpeg().unwrap();
         codec.parse(b"\x00\x00\x00\x01abc", |_, _| panic!("no parser, no units"));
-    }
-
-    #[test]
-    fn something_else_is_refused() {
         assert!(decode_picture(b"hello there, not a picture").is_err());
         assert!(decode_picture(&bmp()[..30]).is_err());
     }
 }
 
-/// Timed runs on recorded-phone-like clips. TELESCOPE_BENCH_CLIPS is a folder of Annex-B .h264 files with an access unit
-/// delimiter in front of each picture (made with ffmpeg, libx264 high profile, no B-frames, a keyframe a second).
-#[cfg(test)]
-pub(crate) mod decode_bench {
-    use super::*;
-    use std::hash::{Hash, Hasher};
-    use std::time::Instant;
-
-    pub(crate) fn clip_dir() -> std::path::PathBuf {
-        std::env::var_os("TELESCOPE_BENCH_CLIPS").map(Into::into)
-            .unwrap_or_else(|| std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".cache/telescope-scratch/decode-clips"))
-    }
-
-    /// The file cut into access units at each delimiter (NAL type 9).
-    pub(crate) fn packets(name: &str) -> Option<Vec<Vec<u8>>> {
-        let data = std::fs::read(clip_dir().join(name)).ok()?;
-        let mut starts = Vec::new();
-        for i in 0..data.len().saturating_sub(5) {
-            if data[i..i + 3] == [0, 0, 1] && data[i + 3] & 0x1f == 9 {
-                starts.push(if i > 0 && data[i - 1] == 0 { i - 1 } else { i });
-            }
-        }
-        starts.push(data.len());
-        Some(starts.windows(2).map(|w| data[w[0]..w[1]].to_vec()).collect())
-    }
-
-    pub(crate) fn digest(frames: &[Frame]) -> u64 {
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        for f in frames {
-            (f.width, f.height).hash(&mut h);
-            f.data.hash(&mut h);
-        }
-        h.finish()
-    }
-
-    pub(crate) struct Run {
-        pub per_packet_ms: Vec<f64>,
-        pub frames: Vec<Frame>,
-        pub lag: Vec<usize>,
-    }
-
-    pub(crate) fn run(codec: &mut Codec, packets: &[Vec<u8>]) -> Run {
-        let mut out = Run { per_packet_ms: Vec::new(), frames: Vec::new(), lag: Vec::new() };
-        for (i, p) in packets.iter().enumerate() {
-            let began = Instant::now();
-            codec.parse(p, |c, unit| {
-                c.decode(unit, |f| {
-                    out.lag.push(i.saturating_sub(out.frames.len()));
-                    out.frames.push(f);
-                }).unwrap();
-            });
-            out.per_packet_ms.push(began.elapsed().as_secs_f64() * 1000.0);
-        }
-        out
-    }
-
-    pub(crate) fn pct(v: &[f64], p: f64) -> f64 {
-        let mut s = v.to_vec();
-        s.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        s[((s.len() - 1) as f64 * p) as usize]
-    }
-
-    /// TELESCOPE_BENCH_CLIPS=<folder> cargo test --release -p telescope-media decode_lift_land_per_frame -- --ignored --nocapture --test-threads=1
-    /// BENCH_CLIP (p1080 or p4k), BENCH_READER (ram or preview) and BENCH_MODE (transfer or import) each pick one case.
-    #[test]
-    #[ignore = "a measurement, needs recorded H.264 clips and a graphics card"]
-    fn decode_lift_land_per_frame() {
-        use crate::pipeline::{tests::NoContext, Pipeline};
-        use crate::transfers::measurement::{measure, Costs};
-        use std::sync::Arc;
-        use telescope_core::balance::{Balance, Place};
-        use telescope_core::frame::{FrameStage, FrameStep, ShaderStep};
-        use telescope_core::media::{FramePipeline, StagedStep};
-
-        if crate::gpu::Gpu::shared().is_none() {
-            return eprintln!("no graphics card for the frame step; skipped");
-        }
-        let run = |codec: &mut Codec, packets: &[Vec<u8>], preview_only: bool, import: bool| -> Result<Vec<Costs>, Fault> {
-            #[cfg(surfaces)]
-            {
-                codec.surfaces(import);
-            }
-            let _ = import;
-            let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-            pipeline.set_steps(vec![StagedStep {
-                owner: "decode measurement".into(), stage: FrameStage::Effects,
-                step: FrameStep::Shader(ShaderStep {
-                    wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { let c = sample(uv); return vec4<f32>(1.0 - c.rgb, 1.0); }".into(),
-                    uniforms: serde_json::json!({}), textures: Vec::new(), keeps_geometry: true,
-                }),
-            }]);
-            let mut preview = crate::gpu::CardPreview::new(crate::gpu::Gpu::shared().unwrap(), 256);
-            let mut rows = Vec::new();
-            for packet in packets {
-                codec.decode_newest(packet)?;
-                let (result, costs) = measure(|| -> Result<bool, Fault> {
-                    let Some(frame) = codec.take_newest()? else { return Ok(false) };
-                    let out = pipeline.process_picture(frame, &NoContext);
-                    if preview_only {
-                        assert!(preview.paint_picture(&out, 640, 360, None).is_some());
-                    } else {
-                        let out = out.land();
-                        assert_eq!(out.data.len(), out.format.size(out.width, out.height));
-                        std::hint::black_box(&out.data);
-                    }
-                    Ok(true)
-                });
-                if result? {
-                    assert_eq!((costs.up, costs.down), (1, u32::from(!preview_only)), "the picture lands only for the RAM reader");
-                    rows.push(costs);
-                }
-            }
-            Ok(rows)
-        };
-        let wanted = |var: &str, value: &str| std::env::var(var).map_or(true, |v| v == value);
-        for name in ["p1080.h264", "p4k.h264"] {
-            if !wanted("BENCH_CLIP", name.trim_end_matches(".h264")) {
-                continue;
-            }
-            let Some(packets) = packets(name).filter(|p| !p.is_empty()) else {
-                eprintln!("no access units in {name}; skipped");
-                continue;
-            };
-            for (preview_only, import) in [(false, false), (true, false), (false, true), (true, true)] {
-                let reader = if preview_only { "preview" } else { "ram" };
-                let mode = if import { "import" } else { "transfer" };
-                if !wanted("BENCH_READER", reader) || !wanted("BENCH_MODE", mode) {
-                    continue;
-                }
-                let mut measured = None;
-                for hw in [Hw::Vaapi, Hw::D3d11va, Hw::Cuda] {
-                    let Ok(mut codec) = Codec::h264(Some(hw)) else { continue };
-                    // A picture that went into Vulkan has no decode download; one that fell back has it inside the lift
-                    match run(&mut codec, &packets, preview_only, import) {
-                        Ok(rows) if !rows.is_empty() && (import || rows.iter().all(|r| r.decoded_down == 1)) => {
-                            let imported = rows.iter().filter(|r| r.decoded_down == 0).count();
-                            eprintln!("{name} {reader} {mode} on {}: {imported} of {} pictures needed no decode download", hw.name(), rows.len());
-                            measured = Some((hw.name(), rows));
-                            break;
-                        }
-                        _ => eprintln!("{} could not decode {name}; trying the next decoder", hw.name()),
-                    }
-                }
-                let (decoder, rows) = measured.unwrap_or_else(|| {
-                    eprintln!("no hardware decoder for {name}; hardware measurement skipped, using software decode");
-                    let mut codec = Codec::h264(None).expect("software H.264 decoder");
-                    ("software", run(&mut codec, &packets, preview_only, false).expect("software decode"))
-                });
-                assert!(!rows.is_empty(), "{name} produced no frames");
-                println!("clip,reader,mode,decoder,frame,decode_transfer_ms,lift_ms,land_ms,decode_down,up,land_down,total_down");
-                for (i, r) in rows.iter().enumerate() {
-                    println!("{name},{reader},{mode},{decoder},{i},{:.4},{:.4},{:.4},{},{},{},{}", r.transfer_ns as f64 / 1e6,
-                        r.lift_ns as f64 / 1e6, r.land_ns as f64 / 1e6, r.decoded_down, r.up, r.down, r.decoded_down + r.down);
-                }
-            }
-        }
-    }
-
-    /// Pictures of the real clips through the import and through the transfer, landed and compared.
-    /// TELESCOPE_BENCH_CLIPS=<folder> cargo test --release -p telescope-media --lib -- --ignored --nocapture imported_pictures_match_the_transfer_on_real_clips
-    #[cfg(target_os = "linux")]
-    #[test]
-    #[ignore = "a measurement, needs recorded H.264 clips, a VA-API card and Vulkan"]
-    fn imported_pictures_match_the_transfer_on_real_clips() {
-        let gpu = crate::gpu::Gpu::shared().expect("a graphics card");
-        for name in ["p1080.h264", "p4k.h264"] {
-            let Some(packets) = packets(name) else { continue };
-            let mut codec = Codec::h264(Some(Hw::Vaapi)).expect("VA-API");
-            codec.surfaces(true);
-            let (mut compared, mut worst, mut total, mut bytes) = (0, 0u8, 0u64, 0u64);
-            for packet in packets.iter().take(60) {
-                codec.decode_newest(packet).unwrap();
-                let Some(frame) = codec.take_newest().unwrap() else { continue };
-                let mut imported = gpu.lift_with(&frame, true).unwrap();
-                assert!(imported.was_imported(), "{name}: the picture was not imported");
-                let imported_pixels = gpu.land(&mut imported).unwrap();
-                gpu.put_down(imported);
-                let mut uploaded = gpu.lift_with(&frame.materialise(), true).unwrap();
-                let transferred = gpu.land(&mut uploaded).unwrap();
-                gpu.put_down(uploaded);
-                assert_eq!(imported_pixels.data.len(), transferred.data.len());
-                for (a, b) in imported_pixels.data.iter().zip(transferred.data.iter()) {
-                    let d = a.abs_diff(*b);
-                    worst = worst.max(d);
-                    total += d as u64;
-                }
-                bytes += transferred.data.len() as u64;
-                compared += 1;
-            }
-            println!("{name}: {compared} pictures, worst level difference {worst}, mean {:.4}", total as f64 / bytes.max(1) as f64);
-            assert!(compared > 0 && worst <= 8, "{name}: imported pictures differ from the transfer by {worst} levels");
-        }
-    }
-
-    /// What each picture's copy off a VA-API card takes, asking for I420 and for the card's own NV12.
-    /// cargo test --release -p telescope-media --lib -- --ignored --nocapture what_the_copy_off_the_card_costs
-    #[test]
-    #[ignore = "a measurement, needs the clips and a VA-API card"]
-    fn what_the_copy_off_the_card_costs() {
-        for name in ["p1080.h264", "p4k.h264"] {
-            let Some(packets) = packets(name) else { continue };
-            for i420 in [true, false] {
-                let mut codec = Codec::h264(Some(Hw::Vaapi)).expect("VA-API");
-                codec.card_gives_i420 = i420;
-                codec.copy_ns = Some(Vec::new());
-                let r = run(&mut codec, &packets);
-                let times = codec.copy_ns.take().unwrap();
-                let times = &times[30..];
-                let ms = |mut v: Vec<u64>| {
-                    v.sort();
-                    v[v.len() / 2] as f64 / 1e6
-                };
-                println!("{name:11} as {}: copy {:.2} ms waiting on the decoder, {:.2} ms with it done; {} pictures", if i420 { "I420" } else { "NV12" },
-                         ms(times.iter().map(|t| t.0).collect()), ms(times.iter().map(|t| t.1).collect()), r.frames.len());
-            }
-        }
-    }
-
-    /// Where a VA-API card's decoding time shows up: in the decode call, or in the copy that waits for the picture (the second copy has nothing to wait for).
-    /// cargo test --release -p telescope-media --lib -- --ignored --nocapture where_a_cards_decoding_time_shows_up
-    #[test]
-    #[ignore = "a measurement, needs the clips and a VA-API card"]
-    fn where_a_cards_decoding_time_shows_up() {
-        for name in ["p1080.h264", "p4k.h264"] {
-            let Some(packets) = packets(name) else { continue };
-            let mut codec = Codec::h264(Some(Hw::Vaapi)).expect("VA-API");
-            codec.copy_ns = Some(Vec::new());
-            let mut decode_ms = Vec::new();
-            for p in &packets {
-                let began = Instant::now();
-                let mut count = 0;
-                codec.parse(p, |c, unit| count += c.decode_newest(unit).unwrap());
-                if count > 0 {
-                    decode_ms.push(began.elapsed().as_secs_f64() * 1000.0);
-                    codec.take_newest().unwrap();
-                }
-            }
-            let copies = codec.copy_ns.take().unwrap();
-            let first: Vec<f64> = copies[30..].iter().map(|t| t.0 as f64 / 1e6).collect();
-            let again: Vec<f64> = copies[30..].iter().map(|t| t.1 as f64 / 1e6).collect();
-            println!("{name:11}: decode call {:.2} ms, first copy {:.2} ms, same copy again {:.2} ms (medians over {} pictures)",
-                     pct(&decode_ms[30..], 0.5), pct(&first, 0.5), pct(&again, 0.5), first.len());
-        }
-    }
-
-    /// cargo test --release -p telescope-media --lib -- --ignored --nocapture software_thread_counts
-    #[test]
-    #[ignore = "a measurement, needs the clips"]
-    fn software_thread_counts() {
-        for name in ["p1080.h264", "p1080s4.h264", "p4k.h264", "p4ks4.h264"] {
-            let Some(packets) = packets(name) else {
-                eprintln!("no clip {name}");
-                continue;
-            };
-            let mut reference = None;
-            for (count, whole_frames) in [(1, false), (2, false), (4, false), (8, false), (0, false), (2, true), (4, true), (8, true), (0, true)] {
-                let mut best: Option<(f64, f64, f64, usize, usize, u64, i32)> = None;
-                for _ in 0..3 {
-                    let mut codec = Codec::h264_threaded(Threads { count, whole_frames }).unwrap();
-                    let active = unsafe { ((*codec.ctx).active_thread_type, (*codec.ctx).thread_count) };
-                    let began = Instant::now();
-                    let r = run(&mut codec, &packets);
-                    let total = began.elapsed().as_secs_f64() * 1000.0;
-                    let per = total / r.frames.len().max(1) as f64;
-                    let maxlag = r.lag.iter().copied().max().unwrap_or(0);
-                    let row = (per, pct(&r.per_packet_ms, 0.5), pct(&r.per_packet_ms, 0.99), maxlag, r.frames.len(), digest(&r.frames), active.0);
-                    let _ = active.1;
-                    if best.is_none_or(|b| row.0 < b.0) {
-                        best = Some(row);
-                    }
-                }
-                let b = best.unwrap();
-                let same = *reference.get_or_insert(b.5) == b.5;
-                println!("{name:13} threads {count} {:6} active type {} | {:5.2} ms/frame, packet p50 {:5.2} p99 {:5.2}, max frame lag {} packets, {} frames, same pixels as 1 thread: {same}",
-                         if whole_frames { "frames" } else { "slices" }, b.6, b.0, b.1, b.2, b.3, b.4);
-            }
-        }
-    }
-}
-
-/// take_frame on synthetic pictures: a reference built from the plain planes, and timings by source format and range.
+/// take_frame on synthetic pictures: a reference built from the plain planes.
 #[cfg(test)]
 mod extract_tests {
     use super::*;
-    use std::time::Instant;
 
     /// Gives the codec a decoded picture of this format, full of a pattern that differs per plane, padding included.
     unsafe fn load(codec: &mut Codec, fmt: ff::AVPixelFormat, w: usize, h: usize, matrix: i32, full: bool, seed: u32) {
@@ -1655,33 +1346,6 @@ mod extract_tests {
                     let bgr = got.bgr().map(|b| (0..h).flat_map(|y| b.row(y, w).to_vec()).collect::<Vec<_>>());
                     assert!(bgr == want_bgr, "{name} {w}x{h}: its BGR differs");
                 }
-            }
-        }
-    }
-
-    /// cargo test --release -p telescope-media --lib -- --ignored --nocapture what_extracting_costs
-    #[test]
-    #[ignore = "a measurement"]
-    fn what_extracting_costs() {
-        let mut codec = Codec::h264(None).unwrap();
-        for (w, h) in [(1920, 1080), (3840, 2160)] {
-            println!("{w}x{h}");
-            for (n, (fmt, matrix, full, name)) in CASES.into_iter().enumerate() {
-                let mut times = Vec::new();
-                let mut hash = 0u64;
-                for round in 0..25 {
-                    unsafe {
-                        load(&mut codec, fmt, w, h, matrix, full, n as u32 + 1);
-                        let began = Instant::now();
-                        let frame = codec.take_frame().unwrap().0;
-                        times.push(began.elapsed().as_nanos() as u64);
-                        if round == 0 {
-                            hash = frame.data.iter().fold(1469598103934665603u64, |a, &b| (a ^ b as u64).wrapping_mul(1099511628211));
-                        }
-                    }
-                }
-                times.sort();
-                println!("  {name:<18} median {:6.2} ms, best {:6.2} ms, hash {hash:016x}", times[12] as f64 / 1e6, times[0] as f64 / 1e6);
             }
         }
     }

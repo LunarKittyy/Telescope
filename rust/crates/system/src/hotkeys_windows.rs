@@ -374,63 +374,20 @@ mod tests {
     }
 
     #[test]
-    fn registers_and_reports() {
+    fn registers_reports_and_suspends() {
         let (mut reg, posted) = registrar(Fake { taken: HashSet::from([(MOD_CONTROL, 'T' as u32)]), ..Default::default() });
         reg.apply(&[hk("a", "Ctrl+Alt+M"), hk("b", "Ctrl+T"), hk("c", "Ctrl+/")]);
         assert_eq!(reg.user32.registered, HashMap::from([(1, (MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'M' as u32))]));
         let st = |id: &str| reg.statuses.lock().unwrap()[id].clone();
         assert!(st("a").working);
         assert_eq!(st("b").text, "Another app already uses this key");
-        // Windows gives it to the other app
         assert!(st("a").reaches_app && !st("b").reaches_app);
         assert!(st("c").reaches_app && !st("c").working);
         assert!(posted.lock().unwrap().iter().any(|d| d["kind"] == "changed"));
         reg.apply(&[]);
         assert!(reg.user32.registered.is_empty());
-    }
 
-    #[test]
-    fn presses_and_watches_for_the_release() {
-        let (mut reg, posted) = registrar(Fake::default());
-        reg.apply(&[hk("a", "Ctrl+Space")]);
-        let mut watching = false;
-        assert_eq!(reg.next_wait(&mut watching), None, "nothing to watch yet: it sleeps until a message comes");
-        reg.user32.down.insert(0x20);
-        let lparam = (MOD_CONTROL as isize) | (0x20 << 16);
-        reg.hotkey_came(1, lparam, &mut watching);
-        // Still down: not pressed twice
-        reg.hotkey_came(1, lparam, &mut watching);
-        // Not ours
-        reg.hotkey_came(99, lparam, &mut watching);
-        assert_eq!(reg.next_wait(&mut watching), Some(RELEASE_POLL_MS), "the loop comes back by itself");
-        assert_eq!(presses(&posted), ["pressed a"]);
-        assert_eq!(reg.next_wait(&mut watching), Some(RELEASE_POLL_MS));
-        assert_eq!(presses(&posted), ["pressed a"]);
-        reg.user32.down.clear();
-        assert_eq!(reg.next_wait(&mut watching), None);
-        assert_eq!(presses(&posted), ["pressed a", "released a"]);
-    }
-
-    #[test]
-    fn masks_alt_so_the_app_in_front_shows_no_menu_keys() {
-        let (mut reg, _) = registrar(Fake::default());
-        reg.apply(&[hk("a", "Alt+M"), hk("b", "Ctrl+Alt+K"), hk("c", "Meta+Alt+J"), hk("d", "Ctrl+Shift+L")]);
-        reg.on_hotkey(1);
-        assert_eq!(reg.user32.sent, [(0x11, "down"), (0x11, "up")]);
-        reg.user32.sent.clear();
-        // Ctrl is part of the key and still held: it stays held
-        reg.user32.down.insert(0x11);
-        reg.on_hotkey(2);
-        assert_eq!(reg.user32.sent, [(0x11, "up"), (0x11, "down")]);
-        reg.user32.sent.clear();
-        // Windows already keeps a Win key from opening Start
-        reg.on_hotkey(3);
-        reg.on_hotkey(4);
-        assert!(reg.user32.sent.is_empty());
-    }
-
-    #[test]
-    fn lets_go_while_suspended() {
+        // Lets go while suspended and restores on resume
         let (mut reg, _) = registrar(Fake::default());
         reg.apply(&[hk("a", "Ctrl+F1")]);
         reg.suspend(true);
@@ -440,21 +397,53 @@ mod tests {
     }
 
     #[test]
-    fn a_message_queued_before_a_new_set_does_not_run_the_new_binding() {
+    fn presses_watches_release_and_ignores_stale_messages() {
+        let (mut reg, posted) = registrar(Fake::default());
+        reg.apply(&[hk("a", "Ctrl+Space")]);
+        let mut watching = false;
+        assert_eq!(reg.next_wait(&mut watching), None, "nothing to watch yet: it sleeps until a message comes");
+        reg.user32.down.insert(0x20);
+        let lparam = (MOD_CONTROL as isize) | (0x20 << 16);
+        reg.hotkey_came(1, lparam, &mut watching);
+        reg.hotkey_came(1, lparam, &mut watching);
+        reg.hotkey_came(99, lparam, &mut watching);
+        assert_eq!(reg.next_wait(&mut watching), Some(RELEASE_POLL_MS), "the loop comes back by itself");
+        assert_eq!(presses(&posted), ["pressed a"]);
+        assert_eq!(reg.next_wait(&mut watching), Some(RELEASE_POLL_MS));
+        assert_eq!(presses(&posted), ["pressed a"]);
+        reg.user32.down.clear();
+        assert_eq!(reg.next_wait(&mut watching), None);
+        assert_eq!(presses(&posted), ["pressed a", "released a"]);
+
+        // A message queued before a new set does not run the new binding
         let (mut reg, posted) = registrar(Fake::default());
         reg.apply(&[hk("a", "Ctrl+F1")]);
         let stale = (MOD_CONTROL as isize) | (0x70 << 16);
-        // The set changes before the loop gets to the message: the old number must not mean the new key
         reg.apply(&[hk("b", "Ctrl+F2")]);
         let mut watching = false;
         reg.hotkey_came(1, stale, &mut watching);
         assert!(presses(&posted).is_empty() && !watching);
         let number = *reg.user32.registered.keys().next().unwrap();
         assert_ne!(number, 1, "a number is not reused by the next set");
-        // The same number with the wrong keys is refused too, and with the right ones it runs
         reg.hotkey_came(number, stale, &mut watching);
         assert!(presses(&posted).is_empty());
         reg.hotkey_came(number, (MOD_CONTROL as isize) | (0x71 << 16), &mut watching);
         assert_eq!(presses(&posted), ["pressed b"]);
+    }
+
+    #[test]
+    fn masks_alt_so_the_app_in_front_shows_no_menu_keys() {
+        let (mut reg, _) = registrar(Fake::default());
+        reg.apply(&[hk("a", "Alt+M"), hk("b", "Ctrl+Alt+K"), hk("c", "Meta+Alt+J"), hk("d", "Ctrl+Shift+L")]);
+        reg.on_hotkey(1);
+        assert_eq!(reg.user32.sent, [(0x11, "down"), (0x11, "up")]);
+        reg.user32.sent.clear();
+        reg.user32.down.insert(0x11);
+        reg.on_hotkey(2);
+        assert_eq!(reg.user32.sent, [(0x11, "up"), (0x11, "down")]);
+        reg.user32.sent.clear();
+        reg.on_hotkey(3);
+        reg.on_hotkey(4);
+        assert!(reg.user32.sent.is_empty());
     }
 }

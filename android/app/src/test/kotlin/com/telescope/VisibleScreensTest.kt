@@ -11,28 +11,19 @@ class VisibleScreensTest {
     private val screens = VisibleScreens({ ups++ }, { downs++ })
 
     @Test
-    fun movingFromMainToSettingsKeepsTheHold() {
+    fun `tracks overlapping screens, releases on last stop, and ignores stray stops`() {
+        screens.stopped()
+        assertEquals(0, downs, "stray stop does nothing")
+
         screens.started()  // main
         screens.started()  // settings starts before main stops
         screens.stopped()
-        assertEquals(1, ups)
-        assertEquals(0, downs)
+        assertEquals(1, ups, "single up callback")
+        assertEquals(0, downs, "still held while one screen visible")
         assertTrue(screens.any())
-    }
 
-    @Test
-    fun lastScreenGoneReleases() {
-        screens.started()
-        screens.started()
         screens.stopped()
-        screens.stopped()
-        assertEquals(1, downs)
+        assertEquals(1, downs, "releases when last screen stops")
         assertFalse(screens.any())
-    }
-
-    @Test
-    fun strayStopDoesNothing() {
-        screens.stopped()
-        assertEquals(0, downs)
     }
 }

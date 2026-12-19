@@ -223,32 +223,27 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn steps_run_one_after_the_other() {
+    fn tap_chaining_isolation_and_lifecycle() {
         let tap = Tap::default();
         tap.set(vec![
             ("a".into(), maker(|| Box::new(FnStep(|u: &[u8]| vec![u.to_vec(), u.to_vec()])))),
             ("b".into(), maker(|| Box::new(FnStep(|u: &[u8]| vec![[u, b"!"].concat()])))),
         ]);
         assert_eq!(tap.open().step(b"x"), vec![b"x!".to_vec(), b"x!".to_vec()]);
-    }
 
-    #[test]
-    fn each_stream_gets_a_fresh_step_and_a_step_coming_on_or_off_says_so() {
+        // Per-stream fresh steps and set() change reporting
         let made = Arc::new(AtomicUsize::new(0));
         let (one, two) = (Tap::default(), Tap::default());
         let steps = one.open();
         assert!(one.set(vec![("fun".into(), counting(&made))]));
-        // Already on: it keeps its step
         assert!(!one.set(vec![("fun".into(), counting(&made))]));
         assert!(two.set(vec![("fun".into(), counting(&made))]));
         let _two_steps = two.open();
         assert_eq!(made.load(Ordering::SeqCst), 2);
         assert!(one.set(vec![]) && !steps.on());
         assert!(!one.set(vec![]));
-    }
 
-    #[test]
-    fn each_open_gives_every_owner_a_fresh_step() {
+        // Each open() gives every owner a fresh step and stops cleanly when cleared
         let made = Arc::new(AtomicUsize::new(0));
         let tap = Tap::default();
         assert!(!tap.open().on() && made.load(Ordering::SeqCst) == 0);

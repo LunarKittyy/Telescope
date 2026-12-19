@@ -17,30 +17,21 @@ class StopForComputerTest {
     }
 
     @Test
-    fun `a stop reaches a stream nobody else has`() {
-        val service = Service(owner = null)
-        assertTrue(stopForComputer(service, b))
-        assertEquals(listOf("remoteStop"), service.stops)
+    fun `stop reaches unowned streams and streams owned by the caller`() {
+        val unowned = Service(owner = null)
+        assertTrue(stopForComputer(unowned, b), "unowned stream stopped")
+        assertEquals(listOf("remoteStop"), unowned.stops)
+
+        val owned = Service(owner = b)
+        assertTrue(stopForComputer(owned, b), "own stream stopped")
+        assertEquals(listOf("remoteStop"), owned.stops)
     }
 
     @Test
-    fun `a stop reaches the stream of the computer that sent it`() {
-        val service = Service(owner = b)
-        assertTrue(stopForComputer(service, b))
-        assertEquals(listOf("remoteStop"), service.stops)
-    }
-
-    @Test
-    fun `a start queued for another computer that has reached the service is left alone`() {
-        // B's stop was answered while the service was idle, then A's queued start ran before B's stop did
-        val service = Service(owner = null)
-        service.owner = a
-        assertFalse(stopForComputer(service, b))
-        assertTrue(service.stops.isEmpty())
-    }
-
-    @Test
-    fun `no service means nothing to stop`() {
-        assertFalse(stopForComputer(null, b))
+    fun `stop leaves another computer's stream alone and handles missing service`() {
+        val other = Service(owner = a)
+        assertFalse(stopForComputer(other, b), "other owner untouched")
+        assertTrue(other.stops.isEmpty())
+        assertFalse(stopForComputer(null, b), "null service returns false")
     }
 }

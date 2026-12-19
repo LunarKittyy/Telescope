@@ -41,8 +41,6 @@ mod d3d11_copy;
 mod d3d11_fit;
 #[cfg(test)]
 mod guard_alloc;
-#[cfg(all(test, ffmpeg, target_os = "linux"))]
-mod card_bench;
 #[cfg(ffmpeg)]
 #[allow(dead_code)] // the tests use the rest of what it makes
 mod testenc;
@@ -348,25 +346,35 @@ fn arc_tap(tap: &Arc<dyn PacketTap>) -> Option<Arc<packets::Tap>> {
 mod tests {
     use super::*;
 
-    // test_without_pyav_the_reader_never_opens
     #[test]
-    fn without_ffmpeg_h264_never_opens_and_mjpeg_still_does() {
+    fn without_ffmpeg_decoders_and_picture_fallback() {
         let options = DecodeOptions::default();
         assert!(make_decoder(Codec::H264, &options, new_tap(), false).is_err());
         assert!(make_decoder(Codec::Vp8, &options, new_tap(), false).is_err());
         assert!(!make_decoder(Codec::Mjpeg, &options, new_tap(), false).unwrap().hardware());
-    }
 
-    #[test]
-    fn a_decoder_blocked_by_windows_says_so() {
+        // Decoder missing messages including Windows Smart App Control (os error 4551)
         assert_eq!(decoder_missing("H264", None), "H264 decoding isn't in this build");
         let blocked = decoder_missing("H264", Some("LoadLibraryExW failed: An Application Control policy has blocked this file. (os error 4551)"));
         assert!(blocked.contains("Smart App Control") && blocked.contains("os error 4551"), "{blocked}");
         assert!(decoder_missing("Opus", Some("file not found (os error 126)")).contains("couldn't be loaded"));
-        // The decoder that can't be made gives that reason once FFmpeg failed to load
         let _ = FFMPEG_WHY.set("LoadLibraryExW failed: An Application Control policy has blocked this file. (os error 4551)".into());
         let error = make_decoder(Codec::H264, &DecodeOptions::default(), new_tap(), false).err().expect("no decoder");
         assert!(error.contains("Smart App Control"), "{error}");
+
+        // 1x1 BMP decodes without FFmpeg
+        let mut bmp = b"BM".to_vec();
+        bmp.extend_from_slice(&58u32.to_le_bytes());
+        bmp.extend_from_slice(&[0; 4]);
+        bmp.extend_from_slice(&54u32.to_le_bytes());
+        bmp.extend_from_slice(&40u32.to_le_bytes());
+        bmp.extend_from_slice(&1i32.to_le_bytes());
+        bmp.extend_from_slice(&1i32.to_le_bytes());
+        bmp.extend_from_slice(&1u16.to_le_bytes());
+        bmp.extend_from_slice(&24u16.to_le_bytes());
+        bmp.extend_from_slice(&[0; 24]);
+        bmp.extend_from_slice(&[0, 0, 255, 0]);
+        assert_eq!(&read_picture(&bmp, false).unwrap().data[..], &[255, 0, 0, 255]);
     }
 
     /// Flat salmon pink: Y 180, U 100, V 160.
@@ -380,53 +388,23 @@ mod tests {
     }
 
     #[test]
-    fn with_no_card_and_no_ffmpeg_the_preview_still_shows_the_picture() {
-        let mut scaler = PreviewScaler { gpu: Some(None), ..PreviewScaler::new(false) };
-        let rgb = scaler.rgb(&pink(64, 48), 32, 24);
-        assert_eq!(rgb.len(), 32 * 24 * 3);
-        assert!(is_pink(&rgb));
-    }
-
-    #[test]
-    fn the_preview_gives_the_same_picture_as_rgb_rgba_or_into_a_buffer() {
+    fn preview_scaler_without_card_matches_across_formats_and_backends() {
+        let frame = pink(64, 48);
+        let rgba_frame = Frame::new(4, 2, telescope_core::frame::PixelFormat::Rgba, [10, 20, 30, 255].repeat(8));
         for ffmpeg in [false, true] {
             let mut scaler = PreviewScaler { gpu: Some(None), ..PreviewScaler::new(ffmpeg && ffmpeg_available()) };
-            let frame = pink(64, 48);
             let rgb = scaler.rgb(&frame, 32, 24);
+            assert_eq!(rgb.len(), 32 * 24 * 3, "ffmpeg={ffmpeg}");
+            assert!(is_pink(&rgb), "ffmpeg={ffmpeg}");
             let rgba = scaler.rgba(&frame, 32, 24);
-            assert_eq!(rgba.len(), 32 * 24 * 4);
-            assert!(rgba.as_chunks::<4>().0.iter().zip(rgb.as_chunks::<3>().0).all(|(a, c)| a[..3] == c[..] && a[3] == 255));
+            assert_eq!(rgba.len(), 32 * 24 * 4, "ffmpeg={ffmpeg}");
+            assert!(rgba.as_chunks::<4>().0.iter().zip(rgb.as_chunks::<3>().0).all(|(a, c)| a[..3] == c[..] && a[3] == 255), "ffmpeg={ffmpeg}");
             let mut into = vec![0; 32 * 24 * 3];
-            assert!(scaler.rgb_into(&frame, 32, 24, &mut into));
-            assert_eq!(into, rgb);
-            assert!(!scaler.rgb_into(&frame, 32, 24, &mut [0; 30]));
+            assert!(scaler.rgb_into(&frame, 32, 24, &mut into), "ffmpeg={ffmpeg}");
+            assert_eq!(into, rgb, "ffmpeg={ffmpeg}");
+            assert!(!scaler.rgb_into(&frame, 32, 24, &mut [0; 30]), "ffmpeg={ffmpeg}");
+            assert_eq!(scaler.rgb(&rgba_frame, 2, 1), [10, 20, 30].repeat(2), "non-i420 ffmpeg={ffmpeg}");
         }
-    }
-
-    #[test]
-    fn with_no_card_a_picture_that_isnt_i420_isnt_black_either() {
-        let rgba = Frame::new(4, 2, telescope_core::frame::PixelFormat::Rgba, [10, 20, 30, 255].repeat(8));
-        for ffmpeg in [false, true] {
-            let mut scaler = PreviewScaler { gpu: Some(None), ..PreviewScaler::new(ffmpeg && ffmpeg_available()) };
-            assert_eq!(scaler.rgb(&rgba, 2, 1), [10, 20, 30].repeat(2));
-        }
-    }
-
-    #[test]
-    fn without_ffmpeg_a_picture_still_reads() {
-        // A 1 x 1 BMP with one red pixel
-        let mut bmp = b"BM".to_vec();
-        bmp.extend_from_slice(&58u32.to_le_bytes());
-        bmp.extend_from_slice(&[0; 4]);
-        bmp.extend_from_slice(&54u32.to_le_bytes());
-        bmp.extend_from_slice(&40u32.to_le_bytes());
-        bmp.extend_from_slice(&1i32.to_le_bytes());
-        bmp.extend_from_slice(&1i32.to_le_bytes());
-        bmp.extend_from_slice(&1u16.to_le_bytes());
-        bmp.extend_from_slice(&24u16.to_le_bytes());
-        bmp.extend_from_slice(&[0; 24]);
-        bmp.extend_from_slice(&[0, 0, 255, 0]);
-        assert_eq!(&read_picture(&bmp, false).unwrap().data[..], &[255, 0, 0, 255]);
     }
 
     #[cfg(ffmpeg)]

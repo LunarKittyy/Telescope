@@ -45,18 +45,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_text_cant_fill_in_to_more_than_it_may_hold() {
-        let big = "x".repeat(1 << 20);
-        assert_eq!(fill("{a}", &[("a", &big)]).unwrap().len(), 1 << 20);
-        assert!(fill(&"{a}".repeat(32), &[("a", &big)]).is_err());
-        assert_eq!(tr(&"{a}".repeat(32), &[("a", &big)]), "{a}".repeat(32), "the text stays as it was written");
-    }
-
-    #[test]
-    fn fields_fill_like_str_format() {
+    fn fields_fill_like_str_format_and_respect_size_limit() {
         assert_eq!(fill("The plugin has no {file}.", &[("file", &"plugin.json")]).unwrap(), "The plugin has no plugin.json.");
         assert_eq!(fill("{{n}} is {n}", &[("n", &3)]).unwrap(), "{n} is 3");
-        assert!(fill("Hi {who}", &[]).is_err());
-        assert_eq!(tr("Hi {who}", &[]), "Hi {who}");
+        assert!(fill("Hi {who}", &[]).is_err(), "missing field errors");
+        assert_eq!(tr("Hi {who}", &[]), "Hi {who}", "tr falls back on missing field");
+
+        let big = "x".repeat(1 << 20);
+        assert_eq!(fill("{a}", &[("a", &big)]).unwrap().len(), 1 << 20, "max allowed size succeeds");
+        assert!(fill(&"{a}".repeat(32), &[("a", &big)]).is_err(), "overflow errors");
+        assert_eq!(tr(&"{a}".repeat(32), &[("a", &big)]), "{a}".repeat(32), "the text stays as it was written");
     }
 }

@@ -66,64 +66,50 @@ fn texts(folder: &Path, lang: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_plugin_with_a_catalog_shows_its_texts_in_the_language() {
+fn plugin_catalog_precedence_and_fallback_chain() {
     let folder = add(&scratch_dir("i18n"), "cats", Some(&po(SV)), "sv.po");
     let t = texts(&folder, "sv");
     assert_eq!(t[0], "Hej", "the plugin's catalog beats Telescope's translation of the same English");
-    assert_eq!(t[3], "2 katter");
-    assert_eq!(t[4], "Hej", "a text marked with N_() when loading, translated where it's shown");
-    assert_eq!(t[5], "Hej you");
-    assert_eq!(t[6], "Hej", "from another module of the plugin");
-    assert_eq!(telescope_core::i18n::tr("Hello"), "Hallå från Telescope", "Telescope's own code still uses its own catalog");
-}
-
-#[test]
-fn a_plugin_without_a_catalog_stays_in_english_but_gets_telescopes_words() {
-    let folder = add(&scratch_dir("i18n"), "cats", None, "");
-    let t = texts(&folder, "sv");
-    assert_eq!(t[0], "Hallå från Telescope", "Telescope's own translation of the same English");
-    assert!(t[1] == "Not translated" && t[3] == "2 cats");
-}
-
-#[test]
-fn a_plugin_with_another_language_only_has_english() {
-    let folder = add(&scratch_dir("i18n"), "cats", Some(&po(SV)), "de.po");
-    assert_eq!(texts(&folder, "sv")[3], "2 cats");
-}
-
-#[test]
-fn a_text_the_plugin_hasnt_translated_falls_back_to_telescope_then_english() {
-    let folder = add(&scratch_dir("i18n"), "cats", Some(&po(SV)), "sv.po");
-    let t = texts(&folder, "sv");
     assert_eq!(t[1], "Not translated", "nobody has it: English");
     assert_eq!(t[2], "Kamera", "only Telescope has it");
+    assert_eq!(t[3], "2 katter", "plural from plugin catalog");
+    assert_eq!(t[4], "Hej", "a text marked with N_() when loading, translated where it's shown");
+    assert_eq!(t[5], "Hej you", "formatted field from plugin catalog");
+    assert_eq!(t[6], "Hej", "from another module of the plugin");
+    assert_eq!(telescope_core::i18n::tr("Hello"), "Hallå från Telescope", "Telescope's own code still uses its own catalog");
+    assert_eq!(texts(&folder, "en")[0], "Hello", "everything is English in English");
 }
 
 #[test]
-fn an_empty_or_fuzzy_translation_counts_as_missing() {
-    let folder = add(&scratch_dir("i18n"), "cats", Some(&po("msgid \"Hello\"\nmsgstr \"\"\n\n#, fuzzy\nmsgid \"Not translated\"\nmsgstr \"Gammal\"\n")), "sv.po");
-    let t = texts(&folder, "sv");
-    assert!(t[0] == "Hallå från Telescope" && t[1] == "Not translated", "{t:?}");
+fn missing_other_language_empty_and_fuzzy_translations_fall_back() {
+    let no_cat = add(&scratch_dir("i18n"), "cats", None, "");
+    let t = texts(&no_cat, "sv");
+    assert_eq!(t[0], "Hallå från Telescope", "no catalog gets Telescope's translation");
+    assert!(t[1] == "Not translated" && t[3] == "2 cats", "no catalog keeps English for own strings: {t:?}");
+
+    let other_lang = add(&scratch_dir("i18n"), "cats", Some(&po(SV)), "de.po");
+    assert_eq!(texts(&other_lang, "sv")[3], "2 cats", "other language only has English");
+
+    let empty_fuzzy = add(&scratch_dir("i18n"), "cats", Some(&po("msgid \"Hello\"\nmsgstr \"\"\n\n#, fuzzy\nmsgid \"Not translated\"\nmsgstr \"Gammal\"\n")), "sv.po");
+    let t = texts(&empty_fuzzy, "sv");
+    assert!(t[0] == "Hallå från Telescope" && t[1] == "Not translated", "empty/fuzzy counts as missing: {t:?}");
 }
 
 #[test]
-fn a_broken_file_leaves_the_plugin_in_english_and_still_loading() {
+fn broken_catalog_files_plurals_and_fields_fall_back_to_english() {
     let broken: [Vec<u8>; 4] = [po("msgid \"Hello\"\nnonsense\n"), po("msgid \"Hello\"\nmsgstr \"Hej\"\n\"unfinished\n"),
                                 po("msgid \"{n} cat\"\nmsgid_plural \"{n} cats\"\nmsgstr[x] \"a\"\n"), b"\xff\xfe\x00 not text".to_vec()];
-    for body in broken {
+    for (i, body) in broken.into_iter().enumerate() {
         let folder = add(&scratch_dir("i18n"), "cats", Some(&body), "sv.po");
         let t = texts(&folder, "sv");
-        assert!(t[3] == "2 cats" && t[5] == "Hi you" && t[0] == "Hallå från Telescope", "{t:?}");
+        assert!(t[3] == "2 cats" && t[5] == "Hi you" && t[0] == "Hallå från Telescope", "broken file {i}: {t:?}");
     }
-}
 
-#[test]
-fn a_broken_plural_rule_or_field_shows_english_instead_of_failing() {
     let body = "msgid \"{n} cat\"\nmsgid_plural \"{n} cats\"\nmsgstr[0] \"a\"\nmsgstr[1] \"b\"\n\nmsgid \"Hi {who}\"\nmsgstr \"Hej {someone}\"\n";
     let catalog = format!("{}{body}", HEADER.replace("(n != 1)", "(n % 0)")).into_bytes();
     let folder = add(&scratch_dir("i18n"), "cats", Some(&catalog), "sv.po");
     let t = texts(&folder, "sv");
-    assert!(t[3] == "2 cats" && t[5] == "Hi you", "{t:?}");
+    assert!(t[3] == "2 cats" && t[5] == "Hi you", "broken plural/field: {t:?}");
 }
 
 #[test]
@@ -150,12 +136,6 @@ fn one_plugin_doesnt_see_anothers_texts() {
     assert_eq!(cat(&mut cats), "2 katter");
 }
 
-#[test]
-fn everything_is_english_in_english() {
-    let folder = add(&scratch_dir("i18n"), "cats", Some(&po(SV)), "sv.po");
-    assert_eq!(texts(&folder, "en")[0], "Hello");
-}
-
 /// The command people run: its exit code, what it printed and what it complained about.
 fn plugin_texts(args: &[&str]) -> (i32, String, String) {
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_plugin-texts")).args(args).output().unwrap();
@@ -163,8 +143,9 @@ fn plugin_texts(args: &[&str]) -> (i32, String, String) {
 }
 
 #[test]
-fn the_script_extracts_and_updates_a_plugins_own_catalogs() {
-    let folder = add(&scratch_dir("i18n"), "cats", None, "");
+fn the_script_extracts_updates_and_validates_plugin_folders() {
+    let dir = scratch_dir("i18n");
+    let folder = add(&dir, "cats", None, "");
     let path = folder.to_str().unwrap();
     let (code, _, said) = plugin_texts(&["new", "sv", path]);
     assert!(code == 1 && said.contains("run extract first"), "nothing extracted yet: {said}");
@@ -182,13 +163,8 @@ fn the_script_extracts_and_updates_a_plugins_own_catalogs() {
     let (code, said, _) = plugin_texts(&["status", path]);
     assert!(code == 0 && said.contains("sv: 1/5 translated"), "{said}");
     assert_eq!(texts(&folder, "sv")[0], "Hej");
-}
 
-#[test]
-fn the_script_wants_a_plugins_folder() {
-    let dir = scratch_dir("i18n");
-    add(&dir, "cats", None, "");
     let (code, _, said) = plugin_texts(&["extract", dir.to_str().unwrap()]);
-    assert!(code != 0 && said.contains("point at your plugin's folder"), "{code} {said}");
+    assert!(code != 0 && said.contains("point at your plugin's folder"), "parent dir refused: {code} {said}");
     assert_eq!(plugin_texts(&["extract"]).0, 2, "no folder at all");
 }

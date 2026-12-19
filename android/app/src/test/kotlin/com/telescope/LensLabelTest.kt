@@ -5,18 +5,15 @@ import org.junit.jupiter.api.Test
 
 class LensLabelTest {
     @Test
-    fun `the label sent over the wire is the one older desktops read`() {
-        assertEquals("Back ~24mm OIS [auto]", LensLabel.english("back", 24, true, "auto"))
-        assertEquals("Front ~25mm", LensLabel.english("front", 25, false, ""))
-        assertEquals("Back ~13mm [phys]", LensLabel.english("back", 13, false, "physical"))
-        assertEquals("Ext ?", LensLabel.english("external", 0, false, ""))
-    }
+    fun `wire English and localized lens labels match expected formatting`() {
+        assertEquals("Back ~24mm OIS [auto]", LensLabel.english("back", 24, true, "auto"), "english auto")
+        assertEquals("Front ~25mm", LensLabel.english("front", 25, false, ""), "english front")
+        assertEquals("Back ~13mm [phys]", LensLabel.english("back", 13, false, "physical"), "english phys")
+        assertEquals("Ext ?", LensLabel.english("external", 0, false, ""), "english external")
 
-    @Test
-    fun `the label on the phone comes from its strings`() {
-        assertEquals("Back ~24mm OIS [auto]", LensLabel.local(EnglishStrings, "back", 24, true, "auto"))
-        assertEquals("Front ~25mm", LensLabel.local(EnglishStrings, "front", 25, false, ""))
-        assertEquals("Back ~13mm", LensLabel.local(EnglishStrings, "back", 13, false, "physical"))
+        assertEquals("Back ~24mm OIS [auto]", LensLabel.local(EnglishStrings, "back", 24, true, "auto"), "local auto")
+        assertEquals("Front ~25mm", LensLabel.local(EnglishStrings, "front", 25, false, ""), "local front")
+        assertEquals("Back ~13mm", LensLabel.local(EnglishStrings, "back", 13, false, "physical"), "local phys")
     }
 
     @Test

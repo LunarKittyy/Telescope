@@ -165,7 +165,7 @@ mod tests {
     }
 
     #[test]
-    fn the_camera_dot_is_red_and_cut_clear_of_the_ring() {
+    fn tray_icon_camera_dot_and_mic_states() {
         let on = TrayShows { camera: true, mic: Mic::Off };
         let icon = tray_rgba(64, on);
         let d = 64.0 * 0.36;
@@ -173,15 +173,12 @@ mod tests {
         assert_eq!(pixel(&icon, 64, cx as u32, cy as u32), [0xef, 0x6f, 0x6b, 255]);
         assert_eq!(pixel(&icon, 64, (cx - d / 2.0 - 2.0) as u32, cy as u32)[3], 0, "the gap around it shows the panel");
         assert_ne!(icon, app_icon_rgba(64));
-    }
 
-    #[test]
-    fn a_muted_mic_differs_from_one_thats_on() {
         for size in TRAY_SIZES {
             let on = tray_rgba(size, TrayShows { camera: false, mic: Mic::On });
             let muted = tray_rgba(size, TrayShows { camera: false, mic: Mic::Muted });
-            assert_ne!(on, muted, "{size}");
-            assert_ne!(on, app_icon_rgba(size), "{size}");
+            assert_ne!(on, muted, "muted differs at {size}");
+            assert_ne!(on, app_icon_rgba(size), "mic on differs at {size}");
         }
     }
 }

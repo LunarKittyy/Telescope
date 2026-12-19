@@ -103,7 +103,7 @@ fn a_plugin_that_changed_after_it_was_switched_on_stays_off() {
 }
 
 #[test]
-fn a_manifest_that_doesnt_fit_says_why() {
+fn invalid_manifests_python_plugins_and_bad_folders_report_problems() {
     for (extra, expect) in [(json!({"name": "other"}), "folder's name"), (json!({"api": 99}), "newer Telescope"), (json!({"api": 0}), "older Telescope"),
                             (json!({"api": 1}), "plugin API 1"), (json!({"main": "../x.lua"}), "isn't valid"), (json!({"main": "other.lua"}), "has no other.lua")] {
         let p = plugins();
@@ -111,16 +111,25 @@ fn a_manifest_that_doesnt_fit_says_why() {
         let problem = one(&p).problem;
         assert!(problem.contains(expect), "{extra}: {problem}");
     }
-}
 
-#[test]
-fn a_python_plugin_says_it_needs_an_update() {
     let p = plugins();
     let folder = p.folder.join("old_one");
     fs::create_dir(&folder).unwrap();
     fs::write(folder.join(MANIFEST), r#"{"name": "old_one", "api": 1, "class": "P"}"#).unwrap();
     fs::write(folder.join("__init__.py"), "").unwrap();
-    assert_eq!(one(&p).problem, "The plugin was made for an older Telescope (plugin API 1) and needs an update.");
+    assert_eq!(one(&p).problem, "The plugin was made for an older Telescope (plugin API 1) and needs an update.", "python plugin message");
+
+    let p = plugins();
+    let folder = plugin(&p.folder, "thing", SIMPLE, json!({"api": 1}));
+    fs::create_dir(folder.join("__pycache__")).unwrap();
+    fs::write(folder.join("__pycache__/__init__.cpython-312.pyc"), b"\0").unwrap();
+    assert!(one(&p).problem.contains("older Telescope"), "python pycache says too old: {}", one(&p).problem);
+
+    let p = plugins();
+    fs::create_dir(p.folder.join("no_manifest")).unwrap();
+    fs::create_dir(p.folder.join("Bad-Name")).unwrap();
+    let problems: BTreeMap<String, String> = p.find_installed().into_iter().map(|i| (i.name, i.problem)).collect();
+    assert!(problems["no_manifest"].contains("plugin.json") && problems["Bad-Name"].contains("lowercase"), "missing manifest / bad folder name: {problems:?}");
 }
 
 #[test]
@@ -129,15 +138,6 @@ fn a_built_in_name_cant_be_taken() {
     p.reserved.insert("camera_control".into());
     plugin(&p.folder, "camera_control", SIMPLE, json!({}));
     assert!(one(&p).problem.contains("included in Telescope"));
-}
-
-#[test]
-fn a_folder_without_a_manifest_or_with_a_bad_name_is_listed_with_why() {
-    let p = plugins();
-    fs::create_dir(p.folder.join("no_manifest")).unwrap();
-    fs::create_dir(p.folder.join("Bad-Name")).unwrap();
-    let problems: BTreeMap<String, String> = p.find_installed().into_iter().map(|i| (i.name, i.problem)).collect();
-    assert!(problems["no_manifest"].contains("plugin.json") && problems["Bad-Name"].contains("lowercase"));
 }
 
 use std::collections::BTreeMap;
@@ -182,39 +182,27 @@ fn group_write_is_fine_when_the_group_is_the_users_own() {
 }
 
 #[test]
-fn compiled_code_never_runs() {
+fn compiled_code_and_compiled_files_are_refused() {
     let p = plugins();
     let folder = plugin(&p.folder, "thing", SIMPLE, json!({}));
     let bytecode = mlua::Lua::new().load("return {}").into_function().unwrap().dump(false);
     fs::write(folder.join("main.lua"), bytecode).unwrap();
     p.set_enabled(&one(&p), true).unwrap();
     let (loaded, failed) = p.load_enabled("en");
-    assert!(loaded.is_empty() && failed[0].error.contains("main.lua"), "{:?}", failed[0].error);
+    assert!(loaded.is_empty() && failed[0].error.contains("main.lua"), "bytecode rejected: {:?}", failed[0].error);
     // Nor from inside: load() only takes text, and string.dump is gone
     fs::write(folder.join("main.lua"), "local f, err = load(string.char(27) .. 'Lua')\nassert(f == nil and err:find('binary'), err)\n\
         assert(string.dump == nil)\nreturn {}\n").unwrap();
     p.set_enabled(&one(&p), true).unwrap();
     let (loaded, failed) = p.load_enabled("en");
-    assert!(failed.is_empty() && loaded.len() == 1, "{failed:?}");
-}
+    assert!(failed.is_empty() && loaded.len() == 1, "load rejects binary: {failed:?}");
 
-#[test]
-fn compiled_files_next_to_the_source_are_refused() {
     for name in ["helper.luac", "native.so", "lib.dll", "helper.pyc"] {
         let p = plugins();
         let folder = plugin(&p.folder, "thing", SIMPLE, json!({}));
         fs::write(folder.join(name), b"\0").unwrap();
-        assert!(one(&p).problem.contains("compiled code"), "{name}");
+        assert!(one(&p).problem.contains("compiled code"), "compiled file {name}");
     }
-}
-
-#[test]
-fn a_python_plugin_says_its_too_old_not_that_its_compiled() {
-    let p = plugins();
-    let folder = plugin(&p.folder, "thing", SIMPLE, json!({"api": 1}));
-    fs::create_dir(folder.join("__pycache__")).unwrap();
-    fs::write(folder.join("__pycache__/__init__.cpython-312.pyc"), b"\0").unwrap();
-    assert!(one(&p).problem.contains("older Telescope"), "{}", one(&p).problem);
 }
 
 #[test]
@@ -267,7 +255,8 @@ fn a_plugins_own_modules_load_and_nothing_else_does() {
 }
 
 #[test]
-fn a_module_loaded_late_is_the_one_the_plugin_started_with() {
+fn late_loaded_modules_and_shaders_use_the_startup_snapshot() {
+    use telescope_core::Plugin as _;
     let p = plugins();
     let folder = plugin(&p.folder, "late", "return { value = function() return require('lib.helper').VALUE end }\n", json!({}));
     fs::create_dir(folder.join("lib")).unwrap();
@@ -276,12 +265,8 @@ fn a_module_loaded_late_is_the_one_the_plugin_started_with() {
     let running = crate::load::load(&one(&p), "en").unwrap();
     // A newer version of the plugin is unpacked over the folder while this one runs
     fs::write(folder.join("lib/helper.lua"), "return { VALUE = 2 }\n").unwrap();
-    assert_eq!(running.call(None, "value", vec![]).unwrap(), json!(1));
-}
+    assert_eq!(running.call(None, "value", vec![]).unwrap(), json!(1), "late module reads startup snapshot");
 
-#[test]
-fn a_shader_read_late_is_the_one_the_plugin_started_with() {
-    use telescope_core::Plugin as _;
     let p = plugins();
     let folder = example(&p.folder, "black_and_white");
     p.set_enabled(&one(&p), true).unwrap();
@@ -292,21 +277,18 @@ fn a_shader_read_late_is_the_one_the_plugin_started_with() {
     // A newer version of the plugin is unpacked over the folder while this one runs
     fs::write(&shader, "fn effect() {}").unwrap();
     let Some(FrameStep::Shader(step)) = running.frame_step() else { panic!("no shader") };
-    assert!(step.wgsl.contains("fn effect") && step.wgsl.len() > 20, "{}", step.wgsl);
+    assert!(step.wgsl.contains("fn effect") && step.wgsl.len() > 20, "late shader reads startup snapshot: {}", step.wgsl);
 }
 
 #[test]
-fn a_plugin_that_raises_on_load_is_reported_not_raised() {
+fn load_errors_and_non_table_mains_are_reported() {
     let p = plugins();
     plugin(&p.folder, "thing", "error('broken on purpose')\n", json!({}));
     p.set_enabled(&one(&p), true).unwrap();
     let (loaded, failed) = p.load_enabled("en");
     assert!(loaded.is_empty() && failed[0].error.contains("broken on purpose"), "{}", failed[0].error);
     assert!(failed[0].error.contains("main.lua:1"), "it says where: {}", failed[0].error);
-}
 
-#[test]
-fn a_main_that_doesnt_return_a_table_is_refused() {
     let p = plugins();
     plugin(&p.folder, "thing", "local plugin = {}\n", json!({}));
     p.set_enabled(&one(&p), true).unwrap();
@@ -386,8 +368,8 @@ fn a_zip_installs_switched_off() {
 }
 
 #[test]
-fn a_zip_that_could_write_elsewhere_is_refused() {
-    // The files in the zip, its folders, and a word of the refusal
+fn bad_zips_are_refused() {
+    // Escaping paths, multi-root, bad names, symlinks
     type Case<'a> = (&'a [(&'a str, &'a [u8])], &'a [&'a str], &'a str);
     let cases: &[Case] = &[
         (&[("black_and_white/../../evil.lua", b"")], &[], "outside"),
@@ -397,6 +379,11 @@ fn a_zip_that_could_write_elsewhere_is_refused() {
         (&[("a/x.lua", b""), ("b/y.lua", b"")], &[], "one folder"),
         (&[("Black And White/x.lua", b"")], &[], "lowercase"),
         (&[("black_and_white/x.lua", b"")], &["black_and_white/link"], "link"),
+        // Names Windows would merge
+        (&[("black_and_white/Icon.png", b"a"), ("black_and_white/icon.png", b"b")], &[], "capital letters"),
+        (&[("black_and_white/img/a.png", b"a"), ("black_and_white/IMG/a.png", b"b")], &[], "capital letters"),
+        (&[("black_and_white/a.wgsl", b"a"), ("black_and_white/a.wgsl.", b"b")], &[], "capital letters"),
+        (&[("black_and_white/Data", b"a"), ("black_and_white/data/x.txt", b"b")], &[], "capital letters"),
     ];
     for (files, links, expect) in cases {
         let p = plugins();
@@ -406,55 +393,31 @@ fn a_zip_that_could_write_elsewhere_is_refused() {
             Err(InstallError::Invalid(why)) => assert!(why.contains(expect), "{files:?}: {why}"),
             other => panic!("{files:?}: {other:?}"),
         }
-        assert!(listing(&p.folder).is_empty() && !scratch(&p).join("evil.lua").exists());
+        assert!(listing(&p.folder).is_empty() && !scratch(&p).join("evil.lua").exists(), "{files:?}");
     }
-}
 
-#[test]
-fn a_zip_with_names_windows_would_merge_is_refused() {
-    let cases: &[&[(&str, &[u8])]] = &[
-        &[("black_and_white/Icon.png", b"a"), ("black_and_white/icon.png", b"b")],
-        &[("black_and_white/img/a.png", b"a"), ("black_and_white/IMG/a.png", b"b")],
-        &[("black_and_white/a.wgsl", b"a"), ("black_and_white/a.wgsl.", b"b")],
-        &[("black_and_white/Data", b"a"), ("black_and_white/data/x.txt", b"b")],
-    ];
-    for files in cases {
-        let p = plugins();
-        let owned: Vec<(&str, Vec<u8>)> = files.iter().map(|(n, d)| (*n, d.to_vec())).collect();
-        let archive = write_zip(&scratch(&p).join("clash.zip"), &owned, &[]);
-        match p.install_zip(&archive, false) {
-            Err(InstallError::Invalid(why)) => assert!(why.contains("capital letters"), "{files:?}: {why}"),
-            other => panic!("{files:?}: {other:?}"),
-        }
-        assert!(listing(&p.folder).is_empty(), "{files:?}");
-    }
-    let p = plugins();
-    let archive = zip_of(&scratch(&p).join("fine.zip"), &example_files("black_and_white/"));
-    assert!(p.install_zip(&archive, false).is_ok(), "names that differ in more than capitals are fine");
-}
-
-#[test]
-fn a_zip_too_big_is_refused() {
+    // Too big
     let p = plugins();
     let archive = write_zip(&scratch(&p).join("big.zip"), &[("black_and_white/plugin.json", b"{}".to_vec()),
                                                              ("black_and_white/big.bin", vec![0; MAX_BYTES as usize + 1])], &[]);
-    assert!(matches!(p.install_zip(&archive, false), Err(InstallError::Invalid(why)) if why.contains("too big")));
-}
+    assert!(matches!(p.install_zip(&archive, false), Err(InstallError::Invalid(why)) if why.contains("too big")), "oversized zip");
 
-#[test]
-fn a_zip_thats_not_a_zip_is_refused() {
+    // Not a zip
     let p = plugins();
     let path = scratch(&p).join("x.zip");
     fs::write(&path, b"nope").unwrap();
-    assert!(matches!(p.install_zip(&path, false), Err(InstallError::Invalid(why)) if why.contains("isn't a .zip")));
-}
+    assert!(matches!(p.install_zip(&path, false), Err(InstallError::Invalid(why)) if why.contains("isn't a .zip")), "non-zip refused");
 
-#[test]
-fn installing_over_one_already_there_needs_replace() {
+    // Single file instead of folder leaves installed plugin alone
     let p = plugins();
     example(&p.folder, "black_and_white");
-    let archive = zip_of(&scratch(&p).join("bw.zip"), &example_files("black_and_white/"));
-    assert!(matches!(p.install_zip(&archive, false), Err(InstallError::Exists(name)) if name == "black_and_white"));
+    p.set_enabled(&one(&p), true).unwrap();
+    let archive = write_zip(&scratch(&p).join("file.zip"), &[("black_and_white", b"not a folder".to_vec())], &[]);
+    assert!(matches!(p.install_zip(&archive, true), Err(InstallError::Invalid(why)) if why.contains("folder")), "file over installed");
+    assert!(one(&p).enabled && p.folder.join("black_and_white/plugin.json").is_file());
+    let archive = write_zip(&scratch(&p).join("file2.zip"), &[("fresh_one", b"x".to_vec())], &[]);
+    assert!(matches!(p.install_zip(&archive, false), Err(InstallError::Invalid(_))), "file fresh install");
+    assert_eq!(listing(&p.folder), ["black_and_white"], "no stray file in the plugins folder");
 }
 
 fn newer_example(p: &PluginFolder, version: &str) -> PathBuf {
@@ -471,10 +434,11 @@ fn newer_example(p: &PluginFolder, version: &str) -> PathBuf {
 }
 
 #[test]
-fn replacing_keeps_the_settings_and_switches_it_off() {
+fn replacing_keeps_settings_and_update_switches_and_switches_plugin_off() {
     let p = plugins();
     example(&p.folder, "black_and_white");
     fs::write(p.folder.join("black_and_white/old_only.lua"), "").unwrap();
+    p.switches.set_switch(AUTO_UPDATE, true).unwrap();
     p.set_enabled(&one(&p), true).unwrap();
     assert!(p.switches.file.update(|cfg| {
         cfg["plugin_configs"]["black_and_white"] = json!({"on": true});
@@ -488,27 +452,19 @@ fn replacing_keeps_the_settings_and_switches_it_off() {
     let cfg = p.switches.file.load();
     assert_eq!(cfg["plugin_configs"]["black_and_white"], json!({"on": true}));
     assert_eq!(cfg["devices"]["phone"]["plugin_configs"]["black_and_white"], json!({"on": true}));
+    assert!(p.switches.switch(AUTO_UPDATE, false), "update switches preserved");
     let (loaded, failed) = p.load_enabled("en");
     assert!(loaded.is_empty() && failed.is_empty(), "off, not \"changed since switched on\"");
 }
 
 #[test]
-fn replacing_an_identical_copy_still_switches_it_off() {
+fn installing_existing_requires_replace_and_identical_replace_still_disables() {
     let p = plugins();
     example(&p.folder, "black_and_white");
     p.set_enabled(&one(&p), true).unwrap();
     let archive = zip_of(&scratch(&p).join("bw.zip"), &example_files("black_and_white/"));
-    assert!(!p.install_zip(&archive, true).unwrap().enabled);
-}
-
-#[test]
-fn replacing_leaves_the_update_switches_alone() {
-    let p = plugins();
-    example(&p.folder, "black_and_white");
-    p.switches.set_switch(AUTO_UPDATE, true).unwrap();
-    p.set_enabled(&one(&p), true).unwrap();
-    p.install_zip(&newer_example(&p, "2.0"), true).unwrap();
-    assert!(p.switches.switch(AUTO_UPDATE, false));
+    assert!(matches!(p.install_zip(&archive, false), Err(InstallError::Exists(name)) if name == "black_and_white"), "requires replace");
+    assert!(!p.install_zip(&archive, true).unwrap().enabled, "identical replace still switches off");
 }
 
 #[test]
@@ -531,19 +487,6 @@ fn a_bad_zip_leaves_the_installed_one_alone() {
     let archive = write_zip(&scratch(&p).join("bad.zip"), &[("black_and_white/../evil.lua", vec![])], &[]);
     assert!(matches!(p.install_zip(&archive, true), Err(InstallError::Invalid(why)) if why.contains("outside")));
     assert!(one(&p).enabled);
-}
-
-#[test]
-fn a_zip_holding_one_file_instead_of_a_folder_is_refused_and_leaves_the_installed_one_alone() {
-    let p = plugins();
-    example(&p.folder, "black_and_white");
-    p.set_enabled(&one(&p), true).unwrap();
-    let archive = write_zip(&scratch(&p).join("file.zip"), &[("black_and_white", b"not a folder".to_vec())], &[]);
-    assert!(matches!(p.install_zip(&archive, true), Err(InstallError::Invalid(why)) if why.contains("folder")));
-    assert!(one(&p).enabled && p.folder.join("black_and_white/plugin.json").is_file());
-    let archive = write_zip(&scratch(&p).join("file2.zip"), &[("fresh_one", b"x".to_vec())], &[]);
-    assert!(matches!(p.install_zip(&archive, false), Err(InstallError::Invalid(_))));
-    assert_eq!(listing(&p.folder), ["black_and_white"], "no stray file in the plugins folder");
 }
 
 #[cfg(unix)]
@@ -617,7 +560,7 @@ fn removing_refuses_a_folder_outside_the_plugins_folder() {
 }
 
 #[test]
-fn a_plugin_being_written_loads_from_its_folder_and_stays_on_when_it_changes() {
+fn dev_plugins_load_stay_enabled_override_installed_and_report_errors() {
     let p = plugins();
     let work = scratch(&p).join("work");
     let folder = example(&work, "black_and_white");
@@ -626,25 +569,19 @@ fn a_plugin_being_written_loads_from_its_folder_and_stays_on_when_it_changes() {
     fs::write(folder.join(".git/packed.so"), "a repository around it doesn't count as part of the plugin").unwrap();
     let p = p.with_dev_folders(vec![folder.clone()]);
     let found = one(&p);
-    assert!(found.dev && found.enabled && found.problem.is_empty() && found.folder == folder, "{found:?}");
+    assert!(found.dev && found.enabled && found.problem.is_empty() && found.folder == folder, "dev plugin loaded: {found:?}");
     let main = folder.join("main.lua");
     fs::write(&main, fs::read_to_string(&main).unwrap() + "\n-- changed\n").unwrap();
     let (loaded, failed) = p.load_enabled("en");
-    assert!(failed.is_empty() && names(&loaded) == ["black_and_white"]);
-}
+    assert!(failed.is_empty() && names(&loaded) == ["black_and_white"], "dev plugin stays on after edit");
 
-#[test]
-fn a_plugin_being_written_stands_in_for_an_installed_copy() {
     let p = plugins();
     example(&p.folder, "black_and_white");
     let folder = example(&scratch(&p).join("work"), "black_and_white");
     let p = p.with_dev_folders(vec![folder.clone()]);
     let found = one(&p);
-    assert!(found.dev && found.folder == folder);
-}
+    assert!(found.dev && found.folder == folder, "dev plugin overrides installed copy");
 
-#[test]
-fn a_plugin_being_written_that_cant_load_says_why() {
     let p = plugins();
     let work = scratch(&p).join("work");
     fs::create_dir(&work).unwrap();
@@ -729,27 +666,25 @@ fn eocd(entries: u16, directory_size: u32) -> Vec<u8> {
 }
 
 #[test]
-fn a_zip_claiming_too_many_entries_is_refused_before_it_is_read() {
+fn central_directory_limits_and_valid_zip_checks() {
     let refused = |bytes: Vec<u8>| matches!(check_central_directory(&mut io::Cursor::new(bytes)), Err(InstallError::Invalid(why)) if why.contains("too big"));
-    assert!(refused(eocd(60_000, 60_000 * 46)));
-    assert!(refused(eocd(10, MAX_DIRECTORY_BYTES + 1)));
-    assert!(refused(eocd(u16::MAX, 100)));
-    assert!(refused(eocd(1, u32::MAX)));
+    assert!(refused(eocd(60_000, 60_000 * 46)), "60k entries");
+    assert!(refused(eocd(10, MAX_DIRECTORY_BYTES + 1)), "directory over max bytes");
+    assert!(refused(eocd(u16::MAX, 100)), "u16::MAX entries");
+    assert!(refused(eocd(1, u32::MAX)), "u32::MAX directory size");
     // A small record hidden in the comment of a bigger lie is looked at too
     let mut hidden = eocd(60_000, 46);
     hidden.truncate(20);
     hidden.extend(22u16.to_le_bytes());
     hidden.extend(eocd(1, 46));
-    assert!(refused(hidden));
-    assert!(check_central_directory(&mut io::Cursor::new(eocd(3, 300))).is_ok());
+    assert!(refused(hidden), "hidden eocd in comment");
+    assert!(check_central_directory(&mut io::Cursor::new(eocd(3, 300))).is_ok(), "small eocd ok");
     assert!(matches!(check_central_directory(&mut io::Cursor::new(b"nope".to_vec())), Err(InstallError::Invalid(why)) if why.contains("isn't a .zip")));
-}
 
-#[test]
-fn a_real_zip_passes_the_directory_check() {
     let p = plugins();
     let archive = zip_of(&scratch(&p).join("fine.zip"), &example_files("black_and_white/"));
-    assert!(check_central_directory(&mut fs::File::open(archive).unwrap()).is_ok());
+    assert!(check_central_directory(&mut fs::File::open(&archive).unwrap()).is_ok(), "real zip passes directory check");
+    assert!(p.install_zip(&archive, false).is_ok(), "names that differ in more than capitals are fine");
 }
 
 #[test]

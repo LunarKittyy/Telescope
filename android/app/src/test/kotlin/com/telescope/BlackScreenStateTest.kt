@@ -8,52 +8,31 @@ import org.junit.jupiter.api.Test
 class BlackScreenStateTest {
 
     @Test
-    fun `the first tap brings the hint back and the second wakes the screen`() {
+    fun `double-tap wakes screen, faded hints or re-entry reset first tap, and wake guard protects immediate touches`() {
         val state = BlackScreenState()
+        assertFalse(state.justWoke(0), "not guarded initially")
         state.enter()
-        assertEquals(BlackScreenState.Tap.ShowHint, state.tap(1000))
+        assertEquals(BlackScreenState.Tap.ShowHint, state.tap(1000), "first tap shows hint")
         assertTrue(state.black)
-        assertEquals(BlackScreenState.Tap.Wake, state.tap(1200))
+        assertEquals(BlackScreenState.Tap.Wake, state.tap(1200), "second tap wakes")
         assertFalse(state.black)
-    }
+        assertTrue(state.justWoke(1200 + BlackScreenState.WAKE_GUARD_MS - 1), "guarded right after wake")
+        assertFalse(state.justWoke(1200 + BlackScreenState.WAKE_GUARD_MS), "unguarded after WAKE_GUARD_MS")
 
-    @Test
-    fun `a tap after the hint faded starts over`() {
-        val state = BlackScreenState()
-        state.enter()
-        state.tap(1000)
-        state.hintGone()
-        assertEquals(BlackScreenState.Tap.ShowHint, state.tap(9000))
-        assertTrue(state.black)
-    }
+        val faded = BlackScreenState()
+        faded.enter()
+        faded.tap(1000)
+        faded.hintGone()
+        assertEquals(BlackScreenState.Tap.ShowHint, faded.tap(9000), "tap after hint faded starts over")
+        assertTrue(faded.black)
 
-    @Test
-    fun `going black again forgets a tap from last time`() {
-        val state = BlackScreenState()
-        state.enter()
-        state.tap(1000)
-        state.leave()
-        state.enter()
-        assertEquals(BlackScreenState.Tap.ShowHint, state.tap(2000))
-    }
-
-    @Test
-    fun `touches just after waking are guarded, later ones are not`() {
-        val state = BlackScreenState()
-        assertFalse(state.justWoke(0))
-        state.enter()
-        state.tap(1000)
-        state.tap(1100)
-        assertTrue(state.justWoke(1100 + BlackScreenState.WAKE_GUARD_MS - 1))
-        assertFalse(state.justWoke(1100 + BlackScreenState.WAKE_GUARD_MS))
-    }
-
-    @Test
-    fun `leaving by Back or a stopped stream doesn't guard the next touch`() {
-        val state = BlackScreenState()
-        state.enter()
-        state.leave()
-        assertFalse(state.justWoke(10))
+        val reentered = BlackScreenState()
+        reentered.enter()
+        reentered.tap(1000)
+        reentered.leave()
+        assertFalse(reentered.justWoke(10), "leaving without wake sets no touch guard")
+        reentered.enter()
+        assertEquals(BlackScreenState.Tap.ShowHint, reentered.tap(2000), "re-entering forgets prior tap")
     }
 
     @Test

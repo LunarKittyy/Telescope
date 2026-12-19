@@ -107,62 +107,49 @@ pub(crate) mod tests {
     const CV2_PROGRESSIVE: &[u8] = include_bytes!("../fixtures/jpeg/cv2_80x60_progressive.jpg");
 
     #[test]
-    fn reads_the_size_of_real_encoder_output() {
+    fn reads_real_baseline_progressive_and_all_sof_variants() {
         assert_eq!(jpeg_size(CV2_64X48), Some((64, 48)));
         assert_eq!(jpeg_size(CV2_33X7), Some((33, 7)));
         let decoded = Mjpeg::new().unwrap().decode_jpeg(CV2_33X7).expect("a real JPEG decodes");
         assert_eq!((decoded.width, decoded.height), (33, 7));
-    }
-
-    #[test]
-    fn reads_a_progressive_jpeg() {
         assert!(CV2_PROGRESSIVE.windows(2).any(|p| p == [0xFF, 0xC2]));
         assert_eq!(jpeg_size(CV2_PROGRESSIVE), Some((80, 60)));
-    }
-
-    #[test]
-    fn every_start_of_frame_variant_is_read() {
         for marker in [0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF] {
             assert_eq!(jpeg_size(&header(1234, 567, marker)), Some((1234, 567)), "{marker:x}");
         }
     }
 
     #[test]
-    fn the_dht_marker_is_not_a_frame_header() {
-        // A DHT (C4) before the frame header is skipped as a segment, not mistaken for one
+    fn skips_segments_exif_fill_bytes_and_standalone_markers() {
+        // DHT before SOF is skipped
         let mut j = header(64, 48, 0xC0);
         let dht = [0xFF, 0xC4, 0x00, 0x14, 0x00].iter().copied().chain([0u8; 17]).collect::<Vec<_>>();
         j.splice(2..2, dht);
-        assert_eq!(jpeg_size(&j), Some((64, 48)));
-    }
+        assert_eq!(jpeg_size(&j), Some((64, 48)), "dht before sof");
 
-    #[test]
-    fn segments_are_skipped_by_their_length_not_by_searching() {
+        // Comment containing a fake SOF is skipped by length
         let jpg = header(20, 10, 0xC0);
-        // A comment segment whose payload looks like a start-of-frame for 9999x9999 must not be believed
         let mut fake = vec![0xFF, 0xC0, 0x00, 0x11, 0x08, 0x27, 0x0F, 0x27, 0x0F, 0x03];
         fake.extend([0u8; 8]);
         let mut comment = vec![0xFF, 0xFE];
         comment.extend(((2 + fake.len()) as u16).to_be_bytes());
         comment.extend(fake);
-        let data = [&jpg[..2], &comment, &jpg[2..]].concat();
-        assert_eq!(jpeg_size(&data), Some((20, 10)));
-    }
+        assert_eq!(jpeg_size(&[&jpg[..2], &comment, &jpg[2..]].concat()), Some((20, 10)), "comment fake sof");
 
-    #[test]
-    fn fill_bytes_and_standalone_markers_are_tolerated() {
-        let jpg = header(20, 10, 0xC0);
-        assert_eq!(jpeg_size(&[&jpg[..2], &[0xFF, 0xFF, 0xFF][..], &jpg[2..]].concat()), Some((20, 10)));
-        assert_eq!(jpeg_size(&[&jpg[..2], &[0xFF, 0x01][..], &jpg[2..]].concat()), Some((20, 10)));
-    }
-
-    #[test]
-    fn exif_in_front_is_skipped() {
-        let jpg = header(20, 10, 0xC0);
+        // Fill bytes, standalone TEM marker, and EXIF APP1
+        assert_eq!(jpeg_size(&[&jpg[..2], &[0xFF, 0xFF, 0xFF][..], &jpg[2..]].concat()), Some((20, 10)), "fill bytes");
+        assert_eq!(jpeg_size(&[&jpg[..2], &[0xFF, 0x01][..], &jpg[2..]].concat()), Some((20, 10)), "standalone TEM");
         let mut exif = vec![0xFF, 0xE1];
         exif.extend((2u16 + 300).to_be_bytes());
         exif.extend([0u8; 300]);
-        assert_eq!(jpeg_size(&[&jpg[..2], &exif, &jpg[2..]].concat()), Some((20, 10)));
+        assert_eq!(jpeg_size(&[&jpg[..2], &exif, &jpg[2..]].concat()), Some((20, 10)), "exif");
+
+        // Truncated after vs inside SOF header
+        let jpg64 = header(64, 48, 0xC0);
+        let sos = jpg64.windows(2).position(|p| p == [0xFF, 0xDA]).unwrap();
+        let sof = jpg64.windows(2).position(|p| p == [0xFF, 0xC0]).unwrap();
+        assert_eq!(jpeg_size(&jpg64[..sos + 2]), Some((64, 48)), "whole header");
+        assert_eq!(jpeg_size(&jpg64[..sof + 4]), None, "truncated sof");
     }
 
     #[test]
@@ -177,15 +164,6 @@ pub(crate) mod tests {
             assert!(!within_limits(data));
             assert!(dec.decode_jpeg(data).is_none(), "{data:?}");
         }
-    }
-
-    #[test]
-    fn a_truncated_real_jpeg_is_still_sized_when_its_header_is_whole() {
-        let jpg = header(64, 48, 0xC0);
-        let sos = jpg.windows(2).position(|p| p == [0xFF, 0xDA]).unwrap();
-        let sof = jpg.windows(2).position(|p| p == [0xFF, 0xC0]).unwrap();
-        assert_eq!(jpeg_size(&jpg[..sos + 2]), Some((64, 48)));
-        assert_eq!(jpeg_size(&jpg[..sof + 4]), None);
     }
 
     #[test]

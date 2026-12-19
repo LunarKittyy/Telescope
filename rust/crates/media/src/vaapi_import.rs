@@ -435,16 +435,13 @@ mod tests {
     }
 
     #[test]
-    fn separate_nv12_layers_keep_their_sizes_offsets_and_shared_object() {
+    fn drm_descriptors_valid_layouts_and_refusals() {
         let desc = descriptor();
         let planes = layouts(&desc, (32, 16)).unwrap();
         assert_eq!((planes[0].width, planes[0].height, planes[0].offset), (32, 16, 0));
         assert_eq!((planes[1].width, planes[1].height, planes[1].offset), (16, 8, 512));
         assert_eq!(planes[0].fd, planes[1].fd);
-    }
 
-    #[test]
-    fn unsupported_or_invalid_drm_descriptors_are_refused_before_vulkan() {
         for corrupt in [0, 1, 2, 3, 4, 5, 6, 7] {
             let mut desc = descriptor();
             match corrupt {
@@ -473,10 +470,17 @@ mod tests {
     }
 
     #[test]
-    fn an_imported_vaapi_picture_matches_the_transfer_path() {
+    fn imported_vaapi_matches_transfer_plain_pipeline_and_card_cpu_switching() {
+        use crate::pipeline::{tests::NoContext, Pipeline};
+        use telescope_core::balance::{Balance, Place};
+        use telescope_core::frame::{CpuStep, FrameContext, FrameStage, FrameStep};
+        use telescope_core::media::{Decoder, FramePipeline, Packet, StagedStep};
+
         let Some(gpu) = Gpu::shared() else { return eprintln!("no Vulkan device; skipped") };
         let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
         codec.surfaces(true);
+
+        // 1. Direct import matches transfer path
         for (y, u, v, matrix, range) in [(70, 112, 145, "smpte170m", "tv"), (170, 150, 110, "bt709", "tv"), (110, 100, 152, "bt709", "pc")] {
             let Some(packets) = testenc::h264_yuv(y, u, v, 256, 144, matrix, range) else { return eprintln!("no H.264 encoder; skipped") };
             let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
@@ -495,18 +499,8 @@ mod tests {
             let worst = imported_pixels.data.iter().zip(transferred_pixels.data.iter()).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
             assert_eq!(worst, 0, "{matrix}/{range}: imported and transferred pixels differ by {worst} levels");
         }
-    }
 
-    #[test]
-    fn a_stream_with_no_steps_converts_the_decoders_picture_on_the_card_as_the_cpu_would() {
-        use crate::pipeline::{tests::NoContext, Pipeline};
-        use telescope_core::balance::{Balance, Place};
-        use telescope_core::media::FramePipeline;
-        if Gpu::shared().is_none() {
-            return eprintln!("no Vulkan device; skipped");
-        }
-        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
-        codec.surfaces(true);
+        // 2. Plain stream with no steps converts on card identically to CPU
         let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
         for (y, u, v, matrix, range) in [(70, 112, 145, "smpte170m", "tv"), (170, 150, 110, "bt709", "tv"), (110, 100, 152, "bt709", "pc"), (110, 100, 152, "smpte170m", "pc"), (16, 128, 128, "bt709", "tv"), (235, 128, 128, "bt709", "tv"), (200, 40, 230, "bt709", "pc")] {
             let Some(packets) = testenc::h264_yuv(y, u, v, 256, 144, matrix, range) else { return eprintln!("no H.264 encoder; skipped") };
@@ -523,24 +517,15 @@ mod tests {
             let again = decode_surface(&mut codec, &packets).expect("a decoded frame");
             assert_eq!(pipeline.process(again, &NoContext).data, on_card.data, "{matrix}/{range}: a reader in memory gets the same picture");
         }
-    }
 
-    #[test]
-    fn a_stream_moving_between_the_card_and_the_cpu_sends_every_picture_as_the_cpu_makes_it() {
-        use crate::pipeline::{tests::NoContext, Pipeline};
-        use telescope_core::balance::{Balance, Place};
-        use telescope_core::frame::{CpuStep, FrameContext, FrameStage, FrameStep};
-        use telescope_core::media::{Decoder, FramePipeline, Packet, StagedStep};
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
+        // 3. Stream moving between card and CPU produces identical pictures
         let Ok(mut decoder) = crate::h264::H264::new(true, None) else { return eprintln!("no decoder; skipped") };
         if decoder.hw().is_none() {
             return eprintln!("no VA-API device; skipped");
         }
         let Some(packets) = testenc::h264_hd(48, 256, 144) else { return eprintln!("no H.264 encoder; skipped") };
         let balance = Arc::new(Balance::free());
-        let mut pipeline = Pipeline::with_balance(balance.clone());
+        let mut pipeline = Pipeline::with_balance(balance);
         decoder.set_surface_wish(pipeline.surface_wish().unwrap());
         struct Untouched;
         impl CpuStep for Untouched {
@@ -549,7 +534,6 @@ mod tests {
         let mut ways = [0; 2];
         for (i, data) in packets.into_iter().enumerate() {
             match i {
-                // A CPU step comes on and goes, then the balance moves work off a busy card
                 12 => pipeline.set_steps(vec![StagedStep { owner: "cpu".into(), stage: FrameStage::Effects, step: FrameStep::Cpu(Box::new(Untouched)) }]),
                 24 => pipeline.set_steps(Vec::new()),
                 36 => while pipeline.lane().place() == Place::Card {
@@ -566,7 +550,7 @@ mod tests {
     }
 
     #[test]
-    fn a_plain_stream_on_a_card_drawing_in_software_converts_on_the_cpu() {
+    fn plain_stream_falls_back_to_cpu_on_software_card_or_refused_import() {
         use crate::pipeline::{tests::NoContext, Pipeline};
         use telescope_core::balance::{Balance, Place};
         use telescope_core::media::FramePipeline;
@@ -584,18 +568,8 @@ mod tests {
             assert!(out.picture().is_none(), "picture {i} went to a software card");
             assert_eq!(out.land().data, frame.materialise().data, "picture {i}");
         }
-    }
 
-    #[test]
-    fn a_plain_stream_whose_import_is_refused_gets_the_cpus_picture() {
-        use crate::pipeline::{tests::NoContext, Pipeline};
-        use telescope_core::balance::{Balance, Place};
-        use telescope_core::media::FramePipeline;
-        if Gpu::shared().is_none() {
-            return eprintln!("no graphics card; skipped");
-        }
-        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
-        codec.surfaces(true);
+        // Refused import falls back to CPU picture
         let Some(packets) = testenc::h264_hd(1, 256, 144) else { return eprintln!("no H.264 encoder; skipped") };
         let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
         frame.surface().unwrap().as_any().downcast_ref::<Surface>().unwrap().disable("a test");
@@ -606,7 +580,7 @@ mod tests {
     }
 
     #[test]
-    fn a_card_lost_mid_stream_leaves_a_plain_stream_the_same_pictures_from_the_cpu() {
+    fn card_loss_and_forced_import_failure_fall_back_to_cpu_pictures() {
         use crate::pipeline::{tests::NoContext, Pipeline};
         use telescope_core::balance::{Balance, Place};
         use telescope_core::media::FramePipeline;
@@ -622,15 +596,12 @@ mod tests {
             let out = pipeline.process_picture(frame.clone(), &NoContext);
             assert_eq!(out.picture().is_some(), i < 2, "picture {i}");
             if i == 1 {
-                // Lost with a picture out that hasn't come down yet
                 gpu.lose();
             }
             assert_eq!(out.land().data, frame.materialise().data, "picture {i}");
         }
-    }
 
-    #[test]
-    fn forced_import_failures_still_transfer_this_and_following_vaapi_frames() {
+        // Forced import failure transfers this and following frames
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
         let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
         codec.surfaces(true);
@@ -642,7 +613,6 @@ mod tests {
         assert!(!held.was_imported());
         let out = gpu.land(&mut held).unwrap();
         gpu.put_down(held);
-        // the encoder gets greys in limited range, so luma 70 is 76 and 180 is 171
         assert!(out.data[0].abs_diff(76) <= 3, "fallback lost the original pixels");
         assert!(!surface.stream.enabled());
         let next = decode_surface(&mut codec, &packets[1..]).expect("another frame");
@@ -651,7 +621,7 @@ mod tests {
     }
 
     #[test]
-    fn the_decoder_leaves_a_picture_on_the_card_only_while_the_pipeline_wishes_it() {
+    fn decoder_surface_wish_and_small_pool_rules() {
         use telescope_core::media::{Decoder, Packet};
         if Gpu::shared().is_none() {
             return eprintln!("no graphics card; skipped");
@@ -665,7 +635,6 @@ mod tests {
         decoder.set_surface_wish(wish.clone());
         let mut seen = [0, 0];
         for (i, data) in packets.into_iter().enumerate() {
-            // pictures 0, 2 and 4 are the ones the pipeline wants on the card
             let wanted = i % 2 == 0;
             wish.store(wanted, Ordering::Relaxed);
             let Some(frame) = decoder.decode(&Packet { data, time_ns: 0 }).newest else { continue };
@@ -676,20 +645,13 @@ mod tests {
             seen[wanted as usize] += 1;
         }
         assert!(seen[0] > 0 && seen[1] > 0, "pictures with and without the wish: {seen:?}");
-    }
 
-    #[test]
-    fn a_decoder_opened_for_a_stream_with_no_card_step_keeps_its_small_pool_and_never_leaves_pictures_on_the_card() {
-        use telescope_core::media::{Decoder, Packet};
+        // Opened with wish=false keeps small pool and never leaves pictures on card even if wish flips true later
         let Ok(mut decoder) = crate::h264::H264::new(true, None) else { return eprintln!("no decoder; skipped") };
-        if decoder.hw().is_none() {
-            return eprintln!("no VA-API device; skipped");
-        }
         let Some(packets) = testenc::h264(&[70, 120, 180], 256, 144, 1) else { return eprintln!("no H.264 encoder; skipped") };
         let wish = Arc::new(AtomicBool::new(false));
         decoder.set_surface_wish(wish.clone());
         for (i, data) in packets.into_iter().enumerate() {
-            // A card step that arrives later finds a pool with no room for pictures kept on the card
             wish.store(i > 0, Ordering::Relaxed);
             let Some(frame) = decoder.decode(&Packet { data, time_ns: 0 }).newest else { continue };
             assert!(frame.surface().is_none(), "picture {i} was left on the card");

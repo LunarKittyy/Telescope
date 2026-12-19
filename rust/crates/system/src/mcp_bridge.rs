@@ -276,7 +276,7 @@ mod tests {
     }
 
     #[test]
-    fn requests_go_to_telescope_and_its_answers_come_back_and_notifications_get_none() {
+    fn bridge_forwards_requests_notifications_and_connects_later() {
         let (seen_tx, seen) = channel();
         let (out_tx, out) = channel();
         let mut pipe = Some(fake_telescope(None, seen_tx));
@@ -289,10 +289,25 @@ mod tests {
         let forwarded: Vec<Value> = (0..3).map(|_| seen.recv_timeout(Duration::from_secs(5)).unwrap()).collect();
         assert_eq!(forwarded[1]["method"], json!("notifications/initialized"), "notifications are passed on too");
         assert!(out.recv_timeout(Duration::from_millis(100)).is_err(), "and get no answer");
+
+        // Connects again when Telescope comes up later without restarting the bridge
+        let (seen_tx, _seen) = channel();
+        let (out_tx, out) = channel();
+        let mut tries = 0;
+        let mut pipe = Some(fake_telescope(None, seen_tx));
+        let input = lines(&[json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "status"}}),
+                            json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})]);
+        run(input, Box::new(ChanWriter(out_tx)), || {
+            tries += 1;
+            if tries == 1 { Err("MCP is off".to_string()) } else { pipe.take().ok_or_else(|| "no".to_string()) }
+        });
+        let answers = collect(&out, 2);
+        assert_eq!(answers[0]["result"]["isError"], json!(true));
+        assert_eq!(answers[1]["result"], json!({"echo": "tools/list"}));
     }
 
     #[test]
-    fn with_telescope_not_running_the_bridge_still_answers_and_says_why() {
+    fn bridge_answers_when_offline_and_reports_parse_errors() {
         let (out_tx, out) = channel();
         let why = "Telescope isn't running. Start Telescope, then try again.";
         let input = lines(&[
@@ -311,23 +326,11 @@ mod tests {
         assert_eq!((answers[2]["result"]["isError"].clone(), answers[2]["result"]["content"][0]["text"].clone()), (json!(true), json!(why)));
         assert_eq!(answers[3]["result"], json!({}));
         assert_eq!(answers[4]["error"]["message"], json!(why));
-    }
 
-    #[test]
-    fn it_connects_again_when_telescope_comes_up_later_without_a_restart() {
-        let (seen_tx, _seen) = channel();
+        // Malformed JSON gets a parse error
         let (out_tx, out) = channel();
-        let mut tries = 0;
-        let mut pipe = Some(fake_telescope(None, seen_tx));
-        let input = lines(&[json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "status"}}),
-                            json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})]);
-        run(input, Box::new(ChanWriter(out_tx)), || {
-            tries += 1;
-            if tries == 1 { Err("MCP is off".to_string()) } else { pipe.take().ok_or_else(|| "no".to_string()) }
-        });
-        let answers = collect(&out, 2);
-        assert_eq!(answers[0]["result"]["isError"], json!(true));
-        assert_eq!(answers[1]["result"], json!({"echo": "tools/list"}));
+        run(Cursor::new("{nope\n\n".to_string()), Box::new(ChanWriter(out_tx)), || Err("off".into()));
+        assert_eq!(collect(&out, 1)[0]["error"]["code"], json!(-32700));
     }
 
     #[test]
@@ -352,16 +355,14 @@ mod tests {
     }
 
     #[test]
-    fn a_line_without_a_newline_is_skipped_as_it_comes_in_and_never_kept_whole() {
-        // Longer than the cap, with no newline in it: the reader never holds more than the cap
+    fn bridge_line_framing_cap_and_oversize_handling() {
+        // Long line without newline is skipped in streaming fashion
         let long = std::io::repeat(b'a').take(3 * MAX_LINE as u64);
         let mut input = std::io::BufReader::with_capacity(8192, long);
         assert!(matches!(read_line(&mut input, MAX_LINE), Ok(Line::TooLong)));
         assert!(matches!(read_line(&mut input, MAX_LINE), Ok(Line::End)), "and what follows is the end, not the rest of the line");
-    }
 
-    #[test]
-    fn an_oversize_message_is_refused_and_the_next_one_is_still_served() {
+        // Oversize message is refused and the next one is still served
         let (out_tx, out) = channel();
         let mut input = format!("{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":{{\"pad\":\"{}\"}}}}\n", "x".repeat(MAX_LINE + 10));
         input.push_str("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}\n");
@@ -370,20 +371,11 @@ mod tests {
         assert_eq!(answers[0]["error"]["code"], json!(-32600));
         assert!(answers[0]["error"]["message"].as_str().unwrap().contains("longer than 1 MiB"));
         assert_eq!((answers[1]["id"].clone(), answers[1]["result"].clone()), (json!(2), json!({})), "the next message is answered as usual");
-    }
 
-    #[test]
-    fn a_line_right_at_the_cap_is_taken_and_a_last_line_without_a_newline_too() {
+        // Line right at the cap (with CRLF) and final line without newline are both accepted
         let mut input = Cursor::new(format!("{}\r\nlast", "a".repeat(MAX_LINE - 1)));
         assert!(matches!(read_line(&mut input, MAX_LINE), Ok(Line::Text(t)) if t.len() == MAX_LINE - 1), "a carriage return is not part of the message");
         assert!(matches!(read_line(&mut input, MAX_LINE), Ok(Line::Text(t)) if t == "last"));
         assert!(matches!(read_line(&mut input, MAX_LINE), Ok(Line::End)));
-    }
-
-    #[test]
-    fn something_that_is_not_json_is_answered_with_a_parse_error() {
-        let (out_tx, out) = channel();
-        run(Cursor::new("{nope\n\n".to_string()), Box::new(ChanWriter(out_tx)), || Err("off".into()));
-        assert_eq!(collect(&out, 1)[0]["error"]["code"], json!(-32700));
     }
 }

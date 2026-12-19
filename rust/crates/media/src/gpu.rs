@@ -2245,9 +2245,14 @@ mod tests {
     }
 
     #[test]
-    fn a_mistake_in_a_shader_points_at_it() {
+    fn shader_validation_and_build_errors() {
         let src = shader::assemble(&step("fn effect(uv: vec2<f32>) -> vec4<f32> { return nope; }", json!({}))).unwrap();
         assert!(validate(&src).unwrap_err().contains("nope"));
+        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
+        let mut slot = ShaderSlot::new(step("fn effect(uv: vec2<f32>) -> vec4<f32> { return 1; }", json!({})));
+        assert!(slot.prepare(&gpu).is_err());
+        let mut slot = ShaderSlot::new(step("fn other() {}", json!({})));
+        assert!(slot.prepare(&gpu).unwrap_err().contains("effect"));
     }
 
     fn yuv_frame(w: u32, h: u32, y: impl Fn(u32, u32) -> u8, u: u8, v: u8) -> Frame {
@@ -2275,7 +2280,7 @@ mod tests {
     const COUNTS: &str = "fn effect(uv: vec2<f32>) -> vec4<f32> { if has_previous() { return vec4<f32>(previous(uv).r + 0.2, 0.0, 0.0, 1.0); } return vec4<f32>(0.2, 0.0, 0.0, 1.0); }";
 
     #[test]
-    fn a_step_that_asks_gets_what_it_drew_for_the_last_frame_until_the_size_or_the_time_changes() {
+    fn shader_history_reset_and_unhistoried_frame() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
         let frame = |w: u32, time_ns: u64| {
             let mut f = Frame::new(w, 4, PixelFormat::Rgba, vec![0; (w * 4 * 4) as usize]);
@@ -2285,23 +2290,32 @@ mod tests {
         let red = |f: &Frame| f.data[0];
         let mut slots = [ShaderSlot::new(step(COUNTS, json!({})))];
         let ms = 1_000_000;
-        // 0.2 is 51 of 255, and every frame adds another
         assert_eq!(red(&run(&gpu, &frame(8, 100 * ms), &mut slots)), 51);
         assert_eq!(red(&run(&gpu, &frame(8, 133 * ms), &mut slots)), 102);
         assert_eq!(red(&run(&gpu, &frame(8, 166 * ms), &mut slots)), 153);
-        // another size starts again, so does a gap too long for it to be the same scene, and so does a clock that went back
         assert_eq!(red(&run(&gpu, &frame(16, 199 * ms), &mut slots)), 51);
         assert_eq!(red(&run(&gpu, &frame(16, 232 * ms), &mut slots)), 102);
         assert_eq!(red(&run(&gpu, &frame(16, 232 * ms + shader::HISTORY_MAX_AGE_NS + 1), &mut slots)), 51);
         assert_eq!(red(&run(&gpu, &frame(16, 5 * ms), &mut slots)), 51);
-        // a step that doesn't ask keeps nothing, and the frames after it are as they were
         let mut plain = [ShaderSlot::new(step(IDENTITY, json!({})))];
         run(&gpu, &frame(8, 400 * ms), &mut plain);
         assert!(plain[0].history.lock().unwrap().is_none());
+
+        // Shaded without history sees no previous frame, and next frame continues from it
+        let mut slot = ShaderSlot::new(step(COUNTS, json!({})));
+        slot.prepare(&gpu).unwrap();
+        assert_eq!(run(&gpu, &frame(8, 1), std::slice::from_mut(&mut slot)).data[0], 51);
+        assert_eq!(run(&gpu, &frame(8, 1), std::slice::from_mut(&mut slot)).data[0], 102);
+        let mut held = gpu.lift(&frame(8, 1)).unwrap();
+        gpu.shade_with(&mut held, &slot, 0.0, None, false).unwrap();
+        let out = gpu.land(&mut held).unwrap();
+        gpu.put_down(held);
+        assert_eq!(out.data[0], 51, "previous() had nothing");
+        assert_eq!(run(&gpu, &frame(8, 1), std::slice::from_mut(&mut slot)).data[0], 102, "and what it drew then is the history now");
     }
 
     #[test]
-    fn the_colour_lut_on_the_cpu_gives_the_picture_the_shader_does() {
+    fn colour_luts_match_cpu_identity_and_trilinear_interpolation() {
         use telescope_core::colour::{bake, lattice};
         use telescope_core::colour_cpu::Graded;
         use telescope_core::frame::{CpuStep, FrameContext};
@@ -2340,10 +2354,59 @@ mod tests {
                 let mut cpu = frame.clone();
                 Graded::new(lut).process(&mut cpu, &Nothing);
                 let worst = card.data.iter().zip(cpu.data.iter()).map(|(a, b)| (*a as i32 - *b as i32).abs()).max();
-                // A CI runner's software GL filters a 3D texture a touch coarser than any graphics card
                 let limit = if gpu.adapter_name.contains("llvmpipe") { 3 } else { 2 };
                 assert!(worst <= Some(limit), "{w}x{h} {} on {}: {worst:?}", lut.kind(), gpu.adapter_name);
             }
+        }
+
+        // Identity LUT leaves RGBA frames untouched across all supported sizes
+        let mut x = 11u32;
+        let mut next_id = || { x = x.wrapping_mul(1664525).wrapping_add(1013904223); (x >> 24) as u8 };
+        let mut data = Vec::new();
+        for _ in 0..128 * 72 {
+            data.extend([next_id(), next_id(), next_id(), 255]);
+        }
+        let rgba_frame = Frame::new(128, 72, PixelFormat::Rgba, data);
+        for size in telescope_core::colour::SIZES.map(|s| s as usize) {
+            let lut = telescope_core::colour::Baked::Cube { size, rgb: lattice(size) };
+            let out = run(&gpu, &rgba_frame, &mut [ShaderSlot::new(lut.shader())]);
+            assert_eq!(out.data, rgba_frame.data, "identity size {size}");
+        }
+
+        // 3D LUT matches exact trilinear interpolation
+        let mut x = 7u32;
+        let mut next_tri = || { x = x.wrapping_mul(1664525).wrapping_add(1013904223); (x >> 24) as u8 };
+        let mut data = Vec::new();
+        for _ in 0..128 * 72 {
+            data.extend([next_tri(), next_tri(), next_tri(), 255]);
+        }
+        let tri_frame = Frame::new(128, 72, PixelFormat::Rgba, data);
+        for size in telescope_core::colour::SIZES.map(|s| s as usize) {
+            let mut cube = lattice(size);
+            for px in cube.as_chunks_mut::<3>().0 {
+                let (r, g, b) = (px[0], px[1], px[2]);
+                px.copy_from_slice(&[r.powf(0.8), g * 0.9 + b * 0.1, b.sqrt()]);
+            }
+            let lut = telescope_core::colour::Baked::Cube { size, rgb: cube.clone() };
+            let out = run(&gpu, &tri_frame, &mut [ShaderSlot::new(lut.shader())]);
+            let point = |b: usize, g: usize, r: usize, c: usize| cube[(b * size * size + g * size + r) * 3 + c] as f64;
+            let lerp = |a: f64, b: f64, t: f64| a + (b - a) * t;
+            let mut worst = 0;
+            for (px, shown) in tri_frame.data.chunks(4).zip(out.data.chunks(4)) {
+                let cell = [px[0], px[1], px[2]].map(|v| {
+                    let at = v as f64 / 255.0 * (size - 1) as f64;
+                    let low = (at.floor() as usize).min(size - 2);
+                    (low, at - low as f64)
+                });
+                let (r, g, b) = (cell[0], cell[1], cell[2]);
+                for (c, got) in shown.iter().take(3).enumerate() {
+                    let line = |bi: usize, gi: usize| lerp(point(bi, gi, r.0, c), point(bi, gi, r.0 + 1, c), r.1);
+                    let plane = |bi: usize| lerp(line(bi, g.0), line(bi, g.0 + 1), g.1);
+                    let want = (lerp(plane(b.0), plane(b.0 + 1), b.1) * 255.0 + 0.5) as i32;
+                    worst = worst.max((*got as i32 - want).abs());
+                }
+            }
+            assert!(worst <= 1, "trilinear off by {worst} at size {size}");
         }
     }
 
@@ -2465,7 +2528,7 @@ mod tests {
     }
 
     #[test]
-    fn the_card_blurs_a_shrunk_copy_of_the_picture_as_a_program_would() {
+    fn blur_plain_weighted_and_declared_weights_match_reference() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
         let (w, h, shrink) = (200usize, 120usize, 8usize);
         let frame = noisy_rgba(w, h);
@@ -2484,23 +2547,14 @@ mod tests {
             }
             assert!(worst <= 1.5, "sigma {sigma}: the card is {worst} levels from the reference");
         }
-    }
 
-    #[test]
-    fn the_weighted_blur_leaves_out_what_the_weights_mark_and_a_missing_weight_is_the_plain_blur() {
-        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
+        // Weighted blur via set_textures (and upload dedup) + declared weights
         let (w, h, shrink, sigma) = (192usize, 128usize, 8usize, 2.9f64);
         let frame = noisy_rgba(w, h);
         let (sw, sh) = (w / shrink, h / shrink);
         let share = |x: u32, y: u32| if (4..12).contains(&x) && (3..11).contains(&y) { 0 } else { 255 };
         let weights = weights_frame(sw as u32, sh as u32, share);
         let placeholder = Frame::new(1, 1, PixelFormat::Rgba, vec![255, 0, 0, 255]);
-        let weighted_step = || ShaderStep {
-           keeps_geometry: false,
-            wgsl: BLURRED_WEIGHTED.into(),
-            uniforms: json!({"blur_shrink": shrink, "blur_sigma": sigma}),
-            textures: vec![("blur_weights".into(), placeholder.clone())],
-        };
         let compare = |out: &Frame, want: &blur_reference::Small| {
             let mut worst = 0f32;
             for y in 0..h {
@@ -2513,49 +2567,33 @@ mod tests {
         };
         let taps = shader::blur_taps(sigma) as usize;
         let small = blur_reference::shrunk(&frame.data, w, h, shrink);
-        let mut slot = ShaderSlot::new(weighted_step());
+        let shares: Vec<f32> = (0..sw * sh).map(|i| share((i % sw) as u32, (i / sw) as u32) as f32 / 255.0).collect();
+        let weighted_ref = blur_reference::weighted(&small, &shares, sigma, taps);
+        let mut slot = ShaderSlot::new(ShaderStep {
+            keeps_geometry: false,
+            wgsl: BLURRED_WEIGHTED.into(),
+            uniforms: json!({"blur_shrink": shrink, "blur_sigma": sigma}),
+            textures: vec![("blur_weights".into(), placeholder)],
+        });
         slot.prepare(&gpu).unwrap();
-        // no weights given yet: the plain blur
         let out = run(&gpu, &frame, std::slice::from_mut(&mut slot));
-        let worst = compare(&out, &blur_reference::gauss(&small, sigma, taps));
-        assert!(worst <= 1.5, "without weights {worst} levels from the plain blur");
-        // weights given
+        assert!(compare(&out, &blur_reference::gauss(&small, sigma, taps)) <= 1.5, "without weights");
         let uploads = crate::transfers::totals().mask_up;
         slot.set_textures(&gpu, &[("blur_weights".into(), weights.clone())]).unwrap();
         assert_eq!(crate::transfers::totals().mask_up, uploads + 1);
         let out = run(&gpu, &frame, std::slice::from_mut(&mut slot));
-        let shares: Vec<f32> = (0..sw * sh).map(|i| share((i % sw) as u32, (i / sw) as u32) as f32 / 255.0).collect();
-        let worst = compare(&out, &blur_reference::weighted(&small, &shares, sigma, taps));
-        assert!(worst <= 2.0, "with weights {worst} levels from the reference");
-        // the same data again goes up no more, a changed one does, and leaving it out goes back to the plain blur
+        assert!(compare(&out, &weighted_ref) <= 2.0, "with set_textures weights");
         slot.set_textures(&gpu, &[("blur_weights".into(), weights.clone())]).unwrap();
         assert_eq!(crate::transfers::totals().mask_up, uploads + 1, "the same picture isn't sent again");
         slot.set_textures(&gpu, &[("blur_weights".into(), weights_frame(sw as u32, sh as u32, |_, _| 255))]).unwrap();
         assert_eq!(crate::transfers::totals().mask_up, uploads + 2);
         slot.set_textures(&gpu, &[]).unwrap();
         let out = run(&gpu, &frame, std::slice::from_mut(&mut slot));
-        assert!(compare(&out, &blur_reference::gauss(&small, sigma, taps)) <= 1.5);
-    }
+        assert!(compare(&out, &blur_reference::gauss(&small, sigma, taps)) <= 1.5, "cleared weights revert to plain");
 
-    #[test]
-    fn weights_a_step_declares_count_like_the_ones_its_cpu_half_gives() {
-        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
-        let (w, h, shrink, sigma) = (192usize, 128usize, 8usize, 2.9f64);
-        let frame = noisy_rgba(w, h);
-        let (sw, sh) = (w / shrink, h / shrink);
-        let share = |x: u32, y: u32| if (4..12).contains(&x) && (3..11).contains(&y) { 0 } else { 255 };
-        let declared = ShaderStep { keeps_geometry: false, wgsl: BLURRED_WEIGHTED.into(), uniforms: json!({"blur_shrink": shrink, "blur_sigma": sigma}), textures: vec![("blur_weights".into(), weights_frame(sw as u32, sh as u32, share))] };
+        let declared = ShaderStep { keeps_geometry: false, wgsl: BLURRED_WEIGHTED.into(), uniforms: json!({"blur_shrink": shrink, "blur_sigma": sigma}), textures: vec![("blur_weights".into(), weights)] };
         let out = run(&gpu, &frame, &mut [ShaderSlot::new(declared)]);
-        let shares: Vec<f32> = (0..sw * sh).map(|i| share((i % sw) as u32, (i / sw) as u32) as f32 / 255.0).collect();
-        let want = blur_reference::weighted(&blur_reference::shrunk(&frame.data, w, h, shrink), &shares, sigma, shader::blur_taps(sigma) as usize);
-        let mut worst = 0f32;
-        for y in 0..h {
-            for x in 0..w {
-                let at = blur_reference::read(&want, x, y, w, h);
-                (0..3).for_each(|c| worst = worst.max((out.data[(y * w + x) * 4 + c] as f32 - at[c]).abs()));
-            }
-        }
-        assert!(worst <= 2.0, "declared weights are {worst} levels from the reference");
+        assert!(compare(&out, &weighted_ref) <= 2.0, "declared weights match reference");
     }
 
     /// The step texture a Background-like shader lays over its blur: a soft disc in the middle.
@@ -2571,18 +2609,27 @@ mod tests {
     }
 
     #[test]
-    fn a_shader_keeps_its_pictures_on_the_card_and_not_the_textures_they_went_up_in() {
+    fn plugin_textures_sampling_and_upload_retention() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
         let step = ShaderStep { keeps_geometry: false, wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { return sample(uv); }".into(), uniforms: json!({}), textures: vec![("overlay".into(), disc(64, 48)), ("dirt".into(), disc(32, 32))] };
         let built = build(&gpu, &step).expect("the shader builds");
         assert_eq!(built.kept_textures(), 2, "one texture per picture, no copy of the upload");
+
+        let logo = Frame::new(1, 1, PixelFormat::Rgba, vec![255, 255, 255, 255]);
+        let s = ShaderStep {
+            keeps_geometry: false,
+            wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { return sample_texture(logo, uv); }".into(),
+            uniforms: json!({}),
+            textures: vec![("logo".into(), logo)],
+        };
+        let out = run(&gpu, &yuv_frame(4, 4, |_, _| 16, 128, 128), &mut [ShaderSlot::new(s)]);
+        assert!((out.data[0] as i32 - 235).abs() <= 2, "{}", out.data[0]);
     }
 
     #[test]
-    fn a_shader_after_a_plane_step_sees_the_planes_that_come_back() {
+    fn plane_compose_matches_landed_planes_and_skips_dead_draw() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
         let (w, h) = (160usize, 96usize);
-        // colours well inside the range, so a trip through RGB and back has nothing to clip
         let rgb: Vec<u8> = (0..w * h).flat_map(|i| {
             let (x, y) = (i % w, i / w);
             [(70 + x * 90 / w + (x / 9 % 2) * 40) as u8, (80 + y * 80 / h + (y / 7 % 2) * 30) as u8, (130 + ((x + y) / 11 % 3) * 25) as u8]
@@ -2590,9 +2637,10 @@ mod tests {
         let mut data = vec![0u8; PixelFormat::I420.size(w as u32, h as u32)];
         telescope_core::image::rgb_to_420(&rgb, w, h, &mut data, false);
         let frame = Frame::new(w as u32, h as u32, PixelFormat::I420, data);
+        let bg_wgsl = "fn effect(uv: vec2<f32>) -> vec4<f32> { return vec4<f32>(mix(blurred_weighted(uv).rgb, sample(uv).rgb, sample_texture(blur_cutout, uv).r), 1.0); }";
         let like_background = || ShaderStep {
             keeps_geometry: false,
-            wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { return vec4<f32>(mix(blurred_weighted(uv).rgb, sample(uv).rgb, sample_texture(blur_cutout, uv).r), 1.0); }".into(),
+            wgsl: bg_wgsl.into(),
             uniforms: json!({"blur_shrink": 8, "blur_sigma": 2.5, "blur_planes": 1}),
             textures: vec![("blur_cutout".into(), disc(w as u32, h as u32)), ("blur_weights".into(), Frame::new(1, 1, PixelFormat::Rgba, vec![0, 0, 0, 255]))],
         };
@@ -2608,7 +2656,6 @@ mod tests {
             out
         };
         let alone = go(&[]);
-        // what the next shader is given is the picture that lands: the same colours as from those planes put on the card as they are
         let mut held = gpu.lift_with(&frame, true).unwrap();
         let mut slot = ShaderSlot::new(like_background());
         slot.prepare(&gpu).unwrap();
@@ -2625,22 +2672,10 @@ mod tests {
         gpu.put_down(again);
         assert_eq!(landed.data, alone.data);
         let then_identity = go(&[IDENTITY]);
-        // an identity shader reads the planes' colours and writes them as planes again: a level here and there from the rounding, no more
         let worst = alone.data.iter().zip(then_identity.data.iter()).map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap();
         assert!(worst <= 2, "an identity shader after the step changed the picture by {worst} levels");
-    }
 
-    #[test]
-    fn plane_compose_skips_the_dead_draw_unless_history_needs_it() {
-        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
-        let (w, h) = (160usize, 96usize);
-        let rgb: Vec<u8> = (0..w * h).flat_map(|i| {
-            let (x, y) = (i % w, i / w);
-            [(70 + x * 90 / w + (x / 9 % 2) * 40) as u8, (80 + y * 80 / h + (y / 7 % 2) * 30) as u8, (130 + ((x + y) / 11 % 3) * 25) as u8]
-        }).collect();
-        let mut data = vec![0u8; PixelFormat::I420.size(w as u32, h as u32)];
-        telescope_core::image::rgb_to_420(&rgb, w, h, &mut data, false);
-        let i420 = Frame::new(w as u32, h as u32, PixelFormat::I420, data);
+        // Dead-draw skip unless history is needed or frame is RGBA
         let cutout = disc(w as u32, h as u32);
         let weights = weights_frame((w / 8) as u32, (h / 8) as u32, |x, y| if (6..14).contains(&x) && (3..9).contains(&y) { 0 } else { 255 });
         let placeholder = Frame::new(1, 1, PixelFormat::Rgba, vec![0, 0, 0, 255]);
@@ -2650,13 +2685,11 @@ mod tests {
             uniforms: json!({"blur_shrink": 8, "blur_sigma": 2.5, "blur_planes": 1}),
             textures: vec![("blur_cutout".into(), placeholder.clone()), ("blur_weights".into(), placeholder.clone())],
         });
-        let bg_wgsl = "fn effect(uv: vec2<f32>) -> vec4<f32> { return vec4<f32>(mix(blurred_weighted(uv).rgb, sample(uv).rgb, sample_texture(blur_cutout, uv).r), 1.0); }";
         let bg_with_history = "fn effect(uv: vec2<f32>) -> vec4<f32> { if has_previous() { return previous(uv); } return vec4<f32>(mix(blurred_weighted(uv).rgb, sample(uv).rgb, sample_texture(blur_cutout, uv).r), 1.0); }";
-
-        let shade_and_capture = |slot: &mut ShaderSlot, frame: &Frame| -> (Frame, Vec<u8>) {
+        let shade_and_capture = |slot: &mut ShaderSlot, f: &Frame| -> (Frame, Vec<u8>) {
             slot.prepare(&gpu).unwrap();
             slot.set_textures(&gpu, &[("blur_cutout".into(), cutout.clone()), ("blur_weights".into(), weights.clone())]).unwrap();
-            let mut held = gpu.lift_with(frame, true).unwrap();
+            let mut held = gpu.lift_with(f, true).unwrap();
             gpu.shade(&mut held, slot, 0.0, None).unwrap();
             let a = gpu.ensure_rgba(&mut held);
             let enc = std::mem::replace(&mut held.enc, gpu.device.create_command_encoder(&Default::default()));
@@ -2665,23 +2698,18 @@ mod tests {
             gpu.put_down(held);
             (landed, rgba)
         };
-
         let mut plain = make(bg_wgsl);
-        let (plain_landed, plain_rgba) = shade_and_capture(&mut plain, &i420);
-        assert_eq!(plain.draws.load(Ordering::Relaxed), 0, "I420 compose overwrites held.b, so slot.draw is skipped");
+        let (plain_landed, plain_rgba) = shade_and_capture(&mut plain, &frame);
+        assert_eq!(plain.draws.load(Ordering::Relaxed), 0);
         assert!(plain.history.lock().unwrap().is_none());
-        assert_ne!(plain_landed.data, i420.data);
-
+        assert_ne!(plain_landed.data, frame.data);
         let mut with_history = make(bg_with_history);
-        let (history_landed, history_rgba) = shade_and_capture(&mut with_history, &i420);
-        assert_eq!(with_history.draws.load(Ordering::Relaxed), 1, "a step that keeps history still needs slot.draw");
+        let (history_landed, history_rgba) = shade_and_capture(&mut with_history, &frame);
+        assert_eq!(with_history.draws.load(Ordering::Relaxed), 1);
         assert!(with_history.history.lock().unwrap().is_some());
-        assert_eq!(plain_landed.data, history_landed.data, "skipping slot.draw keeps the landed I420 planes identical");
-        assert_eq!(plain_rgba, history_rgba, "skipping slot.draw keeps the RGBA picture for later shaders identical");
-
-        // On an RGBA frame compose doesn't run, so the same slot still draws
-        let rgba_frame = noisy_rgba(w, h);
-        let _ = shade_and_capture(&mut plain, &rgba_frame);
+        assert_eq!(plain_landed.data, history_landed.data);
+        assert_eq!(plain_rgba, history_rgba);
+        let _ = shade_and_capture(&mut plain, &noisy_rgba(w, h));
         assert_eq!(plain.draws.load(Ordering::Relaxed), 1, "non-I420 frames still run slot.draw");
     }
 
@@ -2760,11 +2788,9 @@ mod tests {
         let seam_x = w / 2 - 4;
         assert!(y_at(&plain_blur, seam_x, h / 2) >= 120, "unweighted blur near seam should mix both halves: {}", y_at(&plain_blur, seam_x, h / 2));
         assert!(y_at(&weighted_blur, seam_x, h / 2) <= 50, "R8 blur_weights should exclude the bright left half: {}", y_at(&weighted_blur, seam_x, h / 2));
-    }
 
-    #[test]
-    fn bad_upload_fault_fires_on_a_one_by_one_r8_mask() {
-        let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
+        // Bad upload fault fires cleanly on a 1x1 R8 mask
+        let Ok(gpu_own) = Gpu::open() else { return };
         let step = ShaderStep {
             keeps_geometry: false,
             wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { return vec4<f32>(sample_texture(blur_cutout, uv).r, 0.0, 0.0, 1.0); }".into(),
@@ -2772,12 +2798,12 @@ mod tests {
             textures: vec![("blur_cutout".into(), Frame::new(1, 1, PixelFormat::Rgba, vec![0, 0, 0, 255]))],
         };
         let mut slot = ShaderSlot::new(step);
-        slot.prepare(&gpu).unwrap();
-        gpu.inject(Fault::BadUpload);
+        slot.prepare(&gpu_own).unwrap();
+        gpu_own.inject(Fault::BadUpload);
         let one_by_one = Frame::new(1, 1, PixelFormat::Rgba, vec![255, 0, 0, 255]);
-        let why = slot.set_textures(&gpu, &[("blur_cutout".into(), one_by_one.clone())]).unwrap_err();
+        let why = slot.set_textures(&gpu_own, &[("blur_cutout".into(), one_by_one.clone())]).unwrap_err();
         assert!(why.contains("refused"), "{why}");
-        slot.set_textures(&gpu, &[("blur_cutout".into(), one_by_one)]).unwrap();
+        slot.set_textures(&gpu_own, &[("blur_cutout".into(), one_by_one)]).unwrap();
         let built = slot.built.as_ref().unwrap().as_ref().unwrap();
         assert_eq!(built.views[0].texture().format(), wgpu::TextureFormat::R8Unorm);
     }
@@ -2863,23 +2889,6 @@ mod tests {
     }
 
     #[test]
-    fn a_step_shaded_without_history_has_no_previous_frame_and_the_next_one_goes_on_from_it() {
-        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
-        // One time for every picture, so a slow card between them can't age the history out
-        let frame = || { let mut f = Frame::new(8, 4, PixelFormat::Rgba, vec![0; 8 * 4 * 4]); f.time_ns = 1; f };
-        let mut slot = ShaderSlot::new(step(COUNTS, json!({})));
-        slot.prepare(&gpu).unwrap();
-        assert_eq!(run(&gpu, &frame(), std::slice::from_mut(&mut slot)).data[0], 51);
-        assert_eq!(run(&gpu, &frame(), std::slice::from_mut(&mut slot)).data[0], 102);
-        let mut held = gpu.lift(&frame()).unwrap();
-        gpu.shade_with(&mut held, &slot, 0.0, None, false).unwrap();
-        let out = gpu.land(&mut held).unwrap();
-        gpu.put_down(held);
-        assert_eq!(out.data[0], 51, "previous() had nothing");
-        assert_eq!(run(&gpu, &frame(), std::slice::from_mut(&mut slot)).data[0], 102, "and what it drew then is the history now");
-    }
-
-    #[test]
     fn a_trial_says_how_long_the_card_took() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
         assert!(gpu.trial(&yuv_frame(64, 36, |_, _| 100, 128, 128), &|| false).unwrap() > 0);
@@ -2898,117 +2907,31 @@ mod tests {
     }
 
     #[test]
-    fn a_plugin_shader_can_use_derivatives_and_discard() {
+    fn shader_round_trip_chaining_uniforms_and_derivatives() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
+        // Odd sizes and gradient round-trip
+        let frame = yuv_frame(37, 21, |x, y| (40 + x * 3 + y * 2) as u8, 115, 140);
+        let out = run(&gpu, &frame, &mut [ShaderSlot::new(step(IDENTITY, json!({})))]);
+        assert_eq!((out.width, out.height, out.format), (37, 21, PixelFormat::I420));
+        let worst = frame.data.iter().zip(out.data.iter()).map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap();
+        assert!(worst <= 3, "round trip off by {worst}");
+
+        // Ordered chaining with uniforms
+        let invert = "fn effect(uv: vec2<f32>) -> vec4<f32> { let c = sample(uv); return vec4<f32>(1.0 - c.rgb, 1.0); }";
+        let scale = "struct Params { k: f32 }\nfn effect(uv: vec2<f32>) -> vec4<f32> { return sample(uv) * params.k; }";
+        let white = yuv_frame(8, 8, |_, _| 235, 128, 128);
+        let out = run(&gpu, &white, &mut [ShaderSlot::new(step(scale, json!({"k": 0.5}))), ShaderSlot::new(step(invert, json!({})))]);
+        assert!((out.data[0] as i32 - 126).abs() <= 3, "{}", out.data[0]);
+        let out = run(&gpu, &white, &mut [ShaderSlot::new(step(invert, json!({}))), ShaderSlot::new(step(scale, json!({"k": 0.5})))]);
+        assert!((out.data[0] as i32 - 16).abs() <= 2, "{}", out.data[0]);
+
+        // Derivatives and discard
         let wgsl = "fn effect(uv: vec2<f32>) -> vec4<f32> {
     if uv.x < 0.5 + 100.0 * abs(dpdx(uv.y)) && fwidth(uv.x) > 0.0 { discard; }
     return sample(uv);
 }";
         let out = run(&gpu, &yuv_frame(16, 8, |_, _| 200, 128, 128), &mut [ShaderSlot::new(step(wgsl, json!({})))]);
         assert!(out.data[0] <= 18 && (out.data[15] as i32 - 200).abs() <= 3, "{} {}", out.data[0], out.data[15]);
-    }
-
-    #[test]
-    fn a_picture_comes_back_from_the_card_as_it_went() {
-        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
-        // Odd sizes and a gradient, so a plane put back one row or column off shows
-        // Colours inside what RGB can hold, or clipping them would count as a difference
-        let frame = yuv_frame(37, 21, |x, y| (40 + x * 3 + y * 2) as u8, 115, 140);
-        let out = run(&gpu, &frame, &mut [ShaderSlot::new(step(IDENTITY, json!({})))]);
-        assert_eq!((out.width, out.height, out.format), (37, 21, PixelFormat::I420));
-        let worst = frame.data.iter().zip(out.data.iter()).map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap();
-        assert!(worst <= 3, "round trip off by {worst}");
-    }
-
-    #[test]
-    fn shader_steps_run_one_after_the_other_with_their_uniforms() {
-        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
-        let invert = "fn effect(uv: vec2<f32>) -> vec4<f32> { let c = sample(uv); return vec4<f32>(1.0 - c.rgb, 1.0); }";
-        let scale = "struct Params { k: f32 }\nfn effect(uv: vec2<f32>) -> vec4<f32> { return sample(uv) * params.k; }";
-        // Grey 235 is white: inverted it's black, and black scaled stays black; scaled first it's grey, then inverted
-        let white = yuv_frame(8, 8, |_, _| 235, 128, 128);
-        let out = run(&gpu, &white, &mut [ShaderSlot::new(step(scale, json!({"k": 0.5}))), ShaderSlot::new(step(invert, json!({})))]);
-        assert!((out.data[0] as i32 - 126).abs() <= 3, "{}", out.data[0]);
-        let out = run(&gpu, &white, &mut [ShaderSlot::new(step(invert, json!({}))), ShaderSlot::new(step(scale, json!({"k": 0.5})))]);
-        assert!((out.data[0] as i32 - 16).abs() <= 2, "{}", out.data[0]);
-    }
-
-    // The lattice isn't rounded to whole levels on its way to the card
-    #[test]
-    fn an_identity_lut_on_the_card_leaves_frames_alone() {
-        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
-        let mut x = 11u32;
-        let mut next = || {
-            x = x.wrapping_mul(1664525).wrapping_add(1013904223);
-            (x >> 24) as u8
-        };
-        let mut data = Vec::new();
-        for _ in 0..128 * 72 {
-            data.extend([next(), next(), next(), 255]);
-        }
-        let frame = Frame::new(128, 72, PixelFormat::Rgba, data);
-        for size in telescope_core::colour::SIZES.map(|s| s as usize) {
-            let lut = telescope_core::colour::Baked::Cube { size, rgb: telescope_core::colour::lattice(size) };
-            let out = run(&gpu, &frame, &mut [ShaderSlot::new(lut.shader())]);
-            assert_eq!(out.data, frame.data, "size {size}");
-        }
-    }
-
-    // Here the card applies it
-    #[test]
-    fn the_card_applies_a_3d_lut_like_trilinear_interpolation_does() {
-        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
-        let mut x = 7u32;
-        let mut next = || {
-            x = x.wrapping_mul(1664525).wrapping_add(1013904223);
-            (x >> 24) as u8
-        };
-        let mut data = Vec::new();
-        for _ in 0..128 * 72 {
-            data.extend([next(), next(), next(), 255]);
-        }
-        let frame = Frame::new(128, 72, PixelFormat::Rgba, data);
-        for size in telescope_core::colour::SIZES.map(|s| s as usize) {
-            let mut cube = telescope_core::colour::lattice(size);
-            for px in cube.as_chunks_mut::<3>().0 {
-                let (r, g, b) = (px[0], px[1], px[2]);
-                px.copy_from_slice(&[r.powf(0.8), g * 0.9 + b * 0.1, b.sqrt()]);
-            }
-            let lut = telescope_core::colour::Baked::Cube { size, rgb: cube.clone() };
-            let out = run(&gpu, &frame, &mut [ShaderSlot::new(lut.shader())]);
-            let point = |b: usize, g: usize, r: usize, c: usize| cube[(b * size * size + g * size + r) * 3 + c] as f64;
-            let lerp = |a: f64, b: f64, t: f64| a + (b - a) * t;
-            let mut worst = 0;
-            for (px, shown) in frame.data.chunks(4).zip(out.data.chunks(4)) {
-                let cell = [px[0], px[1], px[2]].map(|v| {
-                    let at = v as f64 / 255.0 * (size - 1) as f64;
-                    let low = (at.floor() as usize).min(size - 2);
-                    (low, at - low as f64)
-                });
-                let (r, g, b) = (cell[0], cell[1], cell[2]);
-                for (c, got) in shown.iter().take(3).enumerate() {
-                    let line = |bi: usize, gi: usize| lerp(point(bi, gi, r.0, c), point(bi, gi, r.0 + 1, c), r.1);
-                    let plane = |bi: usize| lerp(line(bi, g.0), line(bi, g.0 + 1), g.1);
-                    let want = (lerp(plane(b.0), plane(b.0 + 1), b.1) * 255.0 + 0.5) as i32;
-                    worst = worst.max((*got as i32 - want).abs());
-                }
-            }
-            assert!(worst <= 1, "off by {worst} at size {size}");
-        }
-    }
-
-    #[test]
-    fn a_plugin_texture_is_there_to_sample() {
-        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
-        let logo = Frame::new(1, 1, PixelFormat::Rgba, vec![255, 255, 255, 255]);
-        let s = ShaderStep {
-            keeps_geometry: false,
-            wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { return sample_texture(logo, uv); }".into(),
-            uniforms: json!({}),
-            textures: vec![("logo".into(), logo)],
-        };
-        let out = run(&gpu, &yuv_frame(4, 4, |_, _| 16, 128, 128), &mut [ShaderSlot::new(s)]);
-        assert!((out.data[0] as i32 - 235).abs() <= 2, "{}", out.data[0]);
     }
 
     /// Each pass sees the ones before it at the size it was given, an f32 pass keeps numbers past 8 bits exactly, and effect() reads them all.
@@ -3049,15 +2972,6 @@ fn effect(uv: vec2<f32>) -> vec4<f32> {
         let out = run(&gpu, &frame, std::slice::from_mut(&mut slot));
         assert_eq!(out.data[2], 9);
         assert_eq!(out.data[15 * 4 + 1], 8);
-    }
-
-    #[test]
-    fn a_broken_shader_is_refused_when_built() {
-        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
-        let mut slot = ShaderSlot::new(step("fn effect(uv: vec2<f32>) -> vec4<f32> { return 1; }", json!({})));
-        assert!(slot.prepare(&gpu).is_err());
-        let mut slot = ShaderSlot::new(step("fn other() {}", json!({})));
-        assert!(slot.prepare(&gpu).unwrap_err().contains("effect"));
     }
 
     #[test]
@@ -3102,179 +3016,5 @@ fn effect(uv: vec2<f32>) -> vec4<f32> {
         assert!(rgba[0] <= 3 && rgba[15 * 4] >= 252, "{} {}", rgba[0], rgba[15 * 4]);
         let grey = gpu.rgba(&yuv_frame(10, 10, |_, _| 126, 128, 128), 10, 10).unwrap();
         assert!((grey[0] as i32 - 128).abs() <= 2 && grey[0] == grey[1] && grey[1] == grey[2], "{:?}", &grey[..4]);
-    }
-}
-
-#[cfg(all(test, ffmpeg))]
-mod timing {
-    use super::*;
-    use crate::ffmpeg::{Codec, Hw};
-    use crate::testenc;
-    use std::time::Instant;
-
-    fn line(what: &str, mut ns: Vec<u64>) {
-        ns.sort();
-        let ms = |n: u64| n as f64 / 1e6;
-        println!("  {what:<46} median {:6.2} ms, 95% {:6.2} ms", ms(ns[ns.len() / 2]), ms(ns[ns.len() * 95 / 100]));
-    }
-
-    /// What a picture costs each way, for deciding about importing decoded frames straight into Vulkan. Run with
-    /// cargo test --release -p telescope-media --lib -- --ignored --nocapture what_a_crossing_costs
-    #[test]
-    #[ignore = "a measurement, needs a VA-API card"]
-    fn what_a_crossing_costs() {
-        let gpu = Gpu::shared().expect("a graphics card");
-        println!("on {}", gpu.adapter_name);
-        for (w, h) in [(1920, 1080), (3840, 2160)] {
-            println!("{w}x{h}");
-            let values: Vec<u8> = (0..180).map(|i| 40 + (i % 150) as u8).collect();
-            let packets = testenc::h264_noisy(&values, w, h, 30).expect("an H.264 encoder");
-            let mut frames = Vec::new();
-            for (i420, name) in [(true, "as I420"), (false, "as NV12, the card's own")] {
-                let mut codec = Codec::h264(Some(Hw::Vaapi)).expect("VA-API");
-                codec.card_gives_i420 = i420;
-                codec.copy_ns = Some(Vec::new());
-                let mut decoded = Vec::new();
-                for p in &packets {
-                    codec.parse(p, |c, unit| {
-                        c.decode(unit, |f| decoded.push(f)).unwrap();
-                    });
-                }
-                let times = codec.copy_ns.take().unwrap();
-                let times = &times[30.min(times.len() / 2)..];
-                line(&format!("download {name}, waiting on the decoder"), times.iter().map(|t| t.0).collect());
-                line(&format!("download {name}, decoder already done"), times.iter().map(|t| t.1).collect());
-                frames = decoded;
-            }
-            let (mut written, mut converted, mut landed) = (Vec::new(), Vec::new(), Vec::new());
-            for f in &frames[30..] {
-                let start = Instant::now();
-                let mut used = Vec::new();
-                let mut enc = gpu.device.create_command_encoder(&Default::default());
-                let planes = gpu.upload(f, &mut used);
-                written.push(start.elapsed().as_nanos() as u64);
-                let t = gpu.texture(w, h, WORK);
-                gpu.convert_pass(&mut enc, &planes.views, planes.mode, &t, 1, (w, h));
-                gpu.queue.submit([enc.finish()]);
-                gpu.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-                converted.push(start.elapsed().as_nanos() as u64);
-                used.push(t);
-                gpu.give_back(used);
-
-                let mut held = gpu.lift(f).unwrap();
-                let slot = &mut ShaderSlot::new(ShaderStep { keeps_geometry: false, wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { return sample(uv); }".into(), uniforms: serde_json::json!({}), textures: vec![] });
-                slot.prepare(&gpu).unwrap();
-                gpu.shade(&mut held, slot, 0.0, None).unwrap();
-                gpu.queue.submit([]);
-                let start = Instant::now();
-                gpu.land(&mut held).unwrap();
-                landed.push(start.elapsed().as_nanos() as u64);
-                gpu.put_down(held);
-            }
-            line("upload I420, writing the planes", written);
-            line("upload I420, on the card as RGBA and done", converted);
-            line("back down as I420 after a shader", landed);
-        }
-    }
-}
-
-#[cfg(test)]
-mod preview_bench {
-    use super::*;
-    use std::time::Instant;
-
-    /// A picture with gradients, edges and noise, as I420 or NV12.
-    pub(super) fn picture(w: u32, h: u32, nv12: bool) -> Frame {
-        let (cw, ch) = (chroma(w) as usize, chroma(h) as usize);
-        let mut noise = 2463534242u32;
-        let mut data = Vec::with_capacity((w * h) as usize + 2 * cw * ch);
-        for y in 0..h {
-            for x in 0..w {
-                noise ^= noise << 13;
-                noise ^= noise >> 17;
-                noise ^= noise << 5;
-                let edge = if (x / 64 + y / 64) % 5 == 0 { 40 } else { 0 };
-                let fine = if (x / 3 + y / 3) % 2 == 0 { 12 } else { 0 };
-                data.push(16u8.saturating_add((x * 150 / w + y * 60 / h) as u8).saturating_add(edge).saturating_add(fine).saturating_add((noise & 7) as u8).min(235));
-            }
-        }
-        let u = |i: usize| (90 + (i % cw) * 70 / cw + (i / cw) % 7) as u8;
-        let v = |i: usize| (150 - (i % cw) * 60 / cw + (i / cw) % 5) as u8;
-        if nv12 {
-            for i in 0..cw * ch {
-                data.push(u(i));
-                data.push(v(i));
-            }
-            Frame::new(w, h, PixelFormat::Nv12, data)
-        } else {
-            data.extend((0..cw * ch).map(u));
-            data.extend((0..cw * ch).map(v));
-            Frame::new(w, h, PixelFormat::I420, data)
-        }
-    }
-
-    /// What painting the preview costs the thread that asks for it (the UI's), before and after the card has finished.
-    /// cargo test --release -p telescope-media --lib -- --ignored --nocapture what_the_preview_paint_costs
-    #[test]
-    #[ignore = "a measurement, needs a graphics card"]
-    fn what_the_preview_paint_costs() {
-        let gpu = Gpu::shared().expect("a graphics card");
-        println!("on {}", gpu.adapter_name);
-        for (w, h) in [(1920, 1080), (3840, 2160)] {
-            for nv12 in [false, true] {
-                // Several frames in turn, so each one comes in cold from memory as a decoded one does
-                let frames: Vec<Frame> = (0..8).map(|_| picture(w, h, nv12)).collect();
-                let target = gpu.picture(960, 540);
-                let (mut asked, mut done) = (Vec::new(), Vec::new());
-                for i in 0..80 {
-                    let start = Instant::now();
-                    gpu.paint(&frames[i % frames.len()], &target).unwrap();
-                    let a = start.elapsed().as_nanos() as u64;
-                    gpu.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-                    if i >= 10 {
-                        asked.push(a);
-                        done.push(start.elapsed().as_nanos() as u64);
-                    }
-                }
-                let med = |mut v: Vec<u64>| { v.sort(); v[v.len() / 2] as f64 / 1e6 };
-                println!("{w}x{h} {:<5} paint() returns after {:5.2} ms, card done after {:5.2} ms", if nv12 { "NV12" } else { "I420" }, med(asked), med(done));
-            }
-        }
-    }
-
-    /// What the fallback costs the UI thread when the card can't hand its texture to the window: the readback, and the processor's own scaler.
-    /// cargo test --release -p telescope-media --lib -- --ignored --nocapture what_the_preview_fallback_costs
-    #[test]
-    #[ignore = "a measurement, needs a graphics card"]
-    fn what_the_preview_fallback_costs() {
-        let gpu = Gpu::shared().expect("a graphics card");
-        for (w, h) in [(1920, 1080), (3840, 2160)] {
-            let frames: Vec<Frame> = (0..8).map(|_| picture(w, h, false)).collect();
-            let (mut card, mut cpu) = (Vec::new(), Vec::new());
-            #[cfg(ffmpeg)]
-            let mut scaler = crate::ffmpeg::CpuScaler::default();
-            for i in 0..60 {
-                let f = &frames[i % frames.len()];
-                let start = Instant::now();
-                let rgba = gpu.rgba(f, 960, 540).unwrap();
-                let mut rgb = vec![0u8; 960 * 540 * 3];
-                telescope_core::image::drop_alpha(&rgba, 960, &mut rgb);
-                let a = start.elapsed().as_nanos() as u64;
-                #[cfg(ffmpeg)]
-                let b = {
-                    let start = Instant::now();
-                    let _ = scaler.rgb(f, 960, 540);
-                    start.elapsed().as_nanos() as u64
-                };
-                #[cfg(not(ffmpeg))]
-                let b = 0;
-                if i >= 10 {
-                    card.push(a);
-                    cpu.push(b);
-                }
-            }
-            let med = |mut v: Vec<u64>| { v.sort(); v[v.len() / 2] as f64 / 1e6 };
-            println!("{w}x{h} I420 to 960x540 RGB: through the card {:5.2} ms, swscale on the processor {:5.2} ms", med(card), med(cpu));
-        }
     }
 }

@@ -70,15 +70,12 @@ mod tests {
         assert_eq!(reached.get(), 0, "never reached the decoder");
         assert_eq!(crate::jpeg_guard::decode_checked(&good, decoder), Some(()));
         assert_eq!(reached.get(), 1);
-    }
 
-    #[test]
-    fn the_reader_drops_an_oversized_frame_and_decodes_a_normal_one() {
-        let mut dec = Mjpeg::new().unwrap();
-        let (good, huge) = (testenc::jpeg(20, 32, 24), patch_size(&testenc::jpeg(20, 32, 24), 32767, 32767));
-        let d = dec.decode(&Packet { data: good, time_ns: 5 });
+        // Decoder::decode preserves timestamp and drops oversized packets
+        let (good32, huge32) = (testenc::jpeg(20, 32, 24), patch_size(&testenc::jpeg(20, 32, 24), 32767, 32767));
+        let d = dec.decode(&Packet { data: good32, time_ns: 5 });
         assert_eq!((d.count, d.newest.as_ref().map(|f| (f.width, f.height, f.time_ns))), (1, Some((32, 24, 5))));
-        let d = dec.decode(&Packet { data: huge, time_ns: 6 });
+        let d = dec.decode(&Packet { data: huge32, time_ns: 6 });
         assert!(d.newest.is_none() && d.count == 0);
     }
 

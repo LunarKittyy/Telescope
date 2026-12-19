@@ -8,27 +8,16 @@ import org.junit.jupiter.api.Test
 
 class RemoteStartPolicyTest {
     @Test
-    fun refusesInTheBackgroundWithoutNotifications() {
-        assertFalse(RemoteStartPolicy.allowed(foreground = false, notificationsShown = false))
-    }
+    fun `remote start policy gates background notifications, channel importance, and refusal code`() {
+        assertFalse(RemoteStartPolicy.allowed(foreground = false, notificationsShown = false), "background without notifications")
+        assertTrue(RemoteStartPolicy.allowed(foreground = false, notificationsShown = true), "background with notifications")
+        assertTrue(RemoteStartPolicy.allowed(foreground = true, notificationsShown = false), "foreground without notifications")
+        assertTrue(RemoteStartPolicy.allowed(foreground = true, notificationsShown = true), "foreground with notifications")
 
-    @Test
-    fun allowsWithNotificationsOrInTheForeground() {
-        assertTrue(RemoteStartPolicy.allowed(foreground = false, notificationsShown = true))
-        assertTrue(RemoteStartPolicy.allowed(foreground = true, notificationsShown = false))
-        assertTrue(RemoteStartPolicy.allowed(foreground = true, notificationsShown = true))
-    }
-
-    @Test
-    fun aDisabledChannelCountsAsNoNotification() {
-        assertFalse(RemoteStartPolicy.channelShown(NotificationManagerCompat.IMPORTANCE_NONE))
-        assertTrue(RemoteStartPolicy.channelShown(NotificationManagerCompat.IMPORTANCE_LOW))
-        assertTrue(RemoteStartPolicy.channelShown(null))
-        assertFalse(RemoteStartPolicy.allowed(foreground = false, notificationsShown = RemoteStartPolicy.channelShown(0)))
-    }
-
-    @Test
-    fun refusalUsesTheCodeTheDesktopKnows() {
-        assertEquals("start_refused", RemoteStartPolicy.REFUSED)
+        assertFalse(RemoteStartPolicy.channelShown(NotificationManagerCompat.IMPORTANCE_NONE), "disabled channel")
+        assertTrue(RemoteStartPolicy.channelShown(NotificationManagerCompat.IMPORTANCE_LOW), "low importance channel")
+        assertTrue(RemoteStartPolicy.channelShown(null), "missing channel defaults shown")
+        assertFalse(RemoteStartPolicy.allowed(foreground = false, notificationsShown = RemoteStartPolicy.channelShown(0)), "disabled channel refuses background")
+        assertEquals("start_refused", RemoteStartPolicy.REFUSED, "refusal code")
     }
 }

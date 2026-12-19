@@ -49,18 +49,29 @@ class LauncherTest(unittest.TestCase):
         self.program(self.dir, body)
         return subprocess.run([str(self.dir / "start.sh")], capture_output=True, text=True, timeout=30)
 
-    def test_start_sh_keeps_an_appimages_rollback_state(self):
-        self.journal(appimage="Telescope-x86_64.AppImage")
-        result = self.run_start()
-        self.assertEqual(result.returncode, 3)
-        self.assertTrue((self.dir / ".previous").is_dir())
-        self.assertTrue((self.dir / ".update.json").is_file())
-
-    def test_start_sh_still_rolls_a_failed_trial_back(self):
-        self.journal(entries=["telescope-rs"], added=[])
-        self.run_start()
-        self.assertFalse((self.dir / ".update.json").exists())
-        self.assertEqual((self.dir / "telescope-rs").read_text(), "old")
+    def test_start_sh_journal_rollback_decisions(self):
+        cases = (
+            ("appimage_journal_kept", dict(appimage="Telescope-x86_64.AppImage"), FAILS, False, 3, True, True, None, None),
+            ("failed_trial_rolls_back", dict(entries=["telescope-rs"], added=[]), FAILS, False, None, False, None, "old", None),
+            ("already_retried_rolls_back_at_once", dict(entries=["telescope-rs"], added=[], started=True, retried=True), CRASHES, True, None, False, None, None, 1),
+        )
+        for name, fields, body, use_old, want_rc, want_journal, want_prev, want_bin, want_runs in cases:
+            with self.subTest(case=name):
+                self.dir = Path(tempfile.mkdtemp())
+                self.addCleanup(shutil.rmtree, self.dir, True)
+                self.journal(**fields)
+                if use_old:
+                    self.old_build()
+                result = self.run_start(body)
+                if want_rc is not None:
+                    self.assertEqual(result.returncode, want_rc, name)
+                self.assertEqual((self.dir / ".update.json").is_file(), want_journal, name)
+                if want_prev is not None:
+                    self.assertEqual((self.dir / ".previous").is_dir(), want_prev, name)
+                if want_bin is not None:
+                    self.assertEqual((self.dir / "telescope-rs").read_text(), want_bin, name)
+                if want_runs is not None:
+                    self.assertEqual(self.runs(), want_runs, name)
 
     def old_build(self):
         (self.dir / ".previous" / "telescope-rs").write_text(OLD)
@@ -78,13 +89,6 @@ class LauncherTest(unittest.TestCase):
         self.assertFalse((self.dir / ".update.json").exists())
         self.assertEqual((self.dir / "telescope-rs").read_text(), OLD)
         self.assertEqual(json.loads((self.dir / ".update-failed").read_text()), {"build": 5})
-
-    def test_start_sh_rolls_back_at_once_when_the_guard_already_retried(self):
-        self.journal(entries=["telescope-rs"], added=[], started=True, retried=True)
-        self.old_build()
-        self.run_start(CRASHES)
-        self.assertEqual(self.runs(), 1)
-        self.assertFalse((self.dir / ".update.json").exists())
 
     def test_start_sh_keeps_a_build_whose_retry_got_as_far_as_confirming(self):
         self.journal(entries=["telescope-rs"], added=[], started=False)

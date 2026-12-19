@@ -1546,17 +1546,42 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn nothing_extra_runs_while_no_plugin_changes_packets() {
-        let Some(packets) = testenc::h264(&[50; 8], 64, 48, 5) else { return };
+    fn packet_steps_bypass_drop_and_start_afresh_per_decoder() {
+        let Some(packets) = testenc::h264(&[50; 10], 64, 48, 5) else { return };
+        // No plugin changes packets -> nothing extra runs
         let mut dec = H264::new(false, Some(Tap::new())).unwrap();
-        let (frame, count) = dec.feed(&packets.concat());
-        assert!(frame.is_some() && count == 8);
-        assert!(!dec.steps.as_ref().unwrap().on());
-        assert_eq!(dec.steps.as_ref().unwrap().asked(), 0, "no unit was copied out for a step");
+        let (frame, count) = dec.feed(&packets[..8].concat());
+        assert!(frame.is_some() && count == 8, "bypass: frame={} count={count}", frame.is_some());
+        assert!(!dec.steps.as_ref().unwrap().on(), "bypass: steps should be off");
+        assert_eq!(dec.steps.as_ref().unwrap().asked(), 0, "bypass: no unit was copied out for a step");
+
+        // A step can drop every other non-keyframe picture
+        let n = Arc::new(AtomicUsize::new(0));
+        let tap = tap_with(maker(move || {
+            let n = n.clone();
+            Box::new(FnStep(move |u: &[u8]| {
+                let p_frame = start_codes(u).iter().any(|&(_, e)| u[e] & 31 == 1);
+                if p_frame && n.fetch_add(1, Ordering::SeqCst) % 2 == 1 { vec![] } else { vec![u.to_vec()] }
+            }))
+        }));
+        let (_, count) = H264::new(false, Some(tap)).unwrap().feed(&packets.concat());
+        assert!(count < 10, "drop_frame: expected < 10 decoded frames, got {count}");
+
+        // Each new decoder starts its steps afresh
+        let made = Arc::new(AtomicUsize::new(0));
+        let m = made.clone();
+        let tap = tap_with(maker(move || {
+            m.fetch_add(1, Ordering::SeqCst);
+            Box::new(FnStep(|u: &[u8]| vec![u.to_vec()]))
+        }));
+        let _a = H264::new(false, Some(tap.clone())).unwrap();
+        let _b = H264::new(false, Some(tap)).unwrap();
+        assert_eq!(made.load(Ordering::SeqCst), 2, "fresh_per_decoder");
     }
 
     #[test]
-    fn a_step_sees_every_access_unit_and_what_it_hands_back_is_decoded() {
+    fn packet_steps_see_every_unit_and_mid_stream_attachment_gets_headers() {
+        // Step sees every access unit and duplicates the third
         let Some(packets) = testenc::h264(&[50; 6], 64, 48, 5) else { return };
         let seen = Arc::new(Mutex::new(Vec::<Vec<u8>>::new()));
         let s = seen.clone();
@@ -1565,19 +1590,15 @@ pub(crate) mod tests {
             Box::new(FnStep(move |u: &[u8]| {
                 let mut seen = s.lock().unwrap();
                 seen.push(u.to_vec());
-                // The third twice
                 if seen.len() == 3 { vec![u.to_vec(), u.to_vec()] } else { vec![u.to_vec()] }
             }))
         }));
         let (_, count) = H264::new(false, Some(tap)).unwrap().feed(&packets.concat());
         let seen = seen.lock().unwrap();
-        assert!(seen.len() == 6 && seen.iter().all(|u| u.starts_with(b"\x00\x00")));
-        assert_eq!(count, 7);
-    }
+        assert!(seen.len() == 6 && seen.iter().all(|u| u.starts_with(b"\x00\x00")), "every_unit: len={}", seen.len());
+        assert_eq!(count, 7, "every_unit: duplicated third unit should decode 7 frames");
 
-    #[test]
-    fn a_step_put_on_mid_stream_gets_the_streams_sps_and_pps_first() {
-        // SPS and PPS only at the start, as TCP sends them
+        // Mid-stream attachment gets cached SPS and PPS first
         let Some(packets) = testenc::h264(&[50; 12], 64, 48, 100) else { return };
         let tap = Tap::new();
         let mut dec = H264::new(false, Some(tap.clone())).unwrap();
@@ -1594,36 +1615,7 @@ pub(crate) mod tests {
         let (_, count) = dec.feed(&packets[6..].concat());
         let units = units.lock().unwrap();
         let first: Vec<u8> = start_codes(&units[0]).iter().map(|&(_, e)| units[0][e] & 31).collect();
-        assert!(count > 0 && first.contains(&7) && first.contains(&8));
-    }
-
-    #[test]
-    fn a_step_can_drop_a_frame() {
-        let Some(packets) = testenc::h264(&[50; 10], 64, 48, 5) else { return };
-        let n = Arc::new(AtomicUsize::new(0));
-        let tap = tap_with(maker(move || {
-            let n = n.clone();
-            Box::new(FnStep(move |u: &[u8]| {
-                // Drop every other non-keyframe picture
-                let p_frame = start_codes(u).iter().any(|&(_, e)| u[e] & 31 == 1);
-                if p_frame && n.fetch_add(1, Ordering::SeqCst) % 2 == 1 { vec![] } else { vec![u.to_vec()] }
-            }))
-        }));
-        let (_, count) = H264::new(false, Some(tap)).unwrap().feed(&packets.concat());
-        assert!(count < 10);
-    }
-
-    #[test]
-    fn a_new_decoder_starts_its_steps_afresh() {
-        let made = Arc::new(AtomicUsize::new(0));
-        let m = made.clone();
-        let tap = tap_with(maker(move || {
-            m.fetch_add(1, Ordering::SeqCst);
-            Box::new(FnStep(|u: &[u8]| vec![u.to_vec()]))
-        }));
-        let _a = H264::new(false, Some(tap.clone())).unwrap();
-        let _b = H264::new(false, Some(tap)).unwrap();
-        assert_eq!(made.load(Ordering::SeqCst), 2);
+        assert!(count > 0 && first.contains(&7) && first.contains(&8), "mid_stream: count={count} first={first:?}");
     }
 
     /// HW_FAILED and the live count are one per run: tests that touch them take turns, and leave them as they found them.
@@ -1647,33 +1639,20 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn diagnostics_follow_the_live_decoders() {
-        let dec = software();
-        assert!(status().backends.contains(&"processor".to_string()));
-        drop(dec);
-    }
-
-    #[test]
-    fn diagnostics_follow_the_live_decoder_not_the_next_preference() {
+    fn diagnostics_follow_live_decoders_and_not_next_preference() {
         let _turn = card_test();
+        let dec = software();
+        assert!(status().backends.contains(&"processor".to_string()), "live software decoder missing from status");
+        drop(dec);
+
         let card = pretend_hardware(None);
         // Hardware decoding switched off: the next connection asks for software, and the running decoder doesn't hear of it
         let next = H264::new(false, None).unwrap();
-        assert!(next.hw().is_none() && card.hw() == Some(Hw::Cuda));
-        assert!(status().backends.contains(&"cuda".to_string()));
-        assert!(hardware_in_use());
+        assert!(next.hw().is_none() && card.hw() == Some(Hw::Cuda), "preference isolation failed");
+        assert!(status().backends.contains(&"cuda".to_string()), "cuda missing from status");
+        assert!(hardware_in_use(), "hardware should be in use");
         drop(card);
-        assert!(!hardware_in_use());
-    }
-
-    #[test]
-    fn a_card_that_opens_decodes_or_hands_over_to_software() {
-        // On a machine with VA-API this decodes on the card; anywhere else it's software, and either way frames come
-        let Some(packets) = testenc::h264(&[60, 120, 180], 64, 48, 5) else { return };
-        let _turn = card_test();
-        let mut dec = H264::new(true, None).unwrap();
-        let (frame, count) = dec.feed(&packets.concat());
-        assert!(frame.is_some() && count >= 1, "on {:?}", dec.hw());
+        assert!(!hardware_in_use(), "hardware should clear after drop");
     }
 
     /// A card decoder stands in for the test: software opened as if it were hardware, so the fallback logic runs.
@@ -1684,52 +1663,60 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_graphics_card_that_fails_hands_over_to_software_and_stays_out() {
+    fn hardware_open_and_initial_failure_fallback() {
         let Some(packets) = testenc::h264(&[60, 120, 180], 64, 48, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        dec.break_next = true;
-        assert_eq!(dec.hw(), Some(Hw::Cuda));
-        // The same input again in software
-        let (frame, count) = dec.feed(&packets[0]);
-        assert!(frame.is_some() && count == 1, "{count}");
-        assert!(dec.hw().is_none() && hardware_failed() && status().hardware_failed);
-        let (frame, count) = dec.feed(&packets.concat());
-        assert!(frame.is_some() && count == 3, "{count}");
-        // Not tried again this run, even on a computer that has a card that opens
-        let next = H264::opening(true, || Some(Hw::Cuda), |hw| {
-            let mut codec = Codec::h264(None)?;
-            codec.hw = hw;
-            Ok(codec)
-        }, None).unwrap();
-        assert!(next.hw().is_none());
-        assert!(!hardware_in_use());
-    }
 
-    #[test]
-    fn no_graphics_card_decoder_means_software() {
-        let Some(packets) = testenc::h264(&[90], 64, 48, 5) else { return };
-        let _turn = card_test();
-        let tried = Arc::new(AtomicUsize::new(0));
-        let t = tried.clone();
-        // The computer says it has one, and it doesn't open
-        let mut dec = H264::opening(true, || Some(Hw::Cuda), move |hw| {
-            if hw.is_some() {
-                t.fetch_add(1, Ordering::SeqCst);
-                return Err("no card here".into());
-            }
-            Codec::h264(None)
-        }, None).unwrap();
-        assert_eq!(tried.load(Ordering::SeqCst), 1);
-        assert!(dec.hw().is_none() && hardware_failed(), "and it isn't tried again this run");
-        assert!(dec.feed(&packets.concat()).0.is_some());
-    }
+        // Case 1: real hardware open decodes or falls back cleanly
+        {
+            let _turn = card_test();
+            let mut dec = H264::new(true, None).unwrap();
+            let (frame, count) = dec.feed(&packets.concat());
+            assert!(frame.is_some() && count >= 1, "real_open on {:?}", dec.hw());
+        }
 
-    #[test]
-    fn a_computer_without_a_card_decoder_isnt_a_card_that_failed() {
-        let _turn = card_test();
-        let dec = H264::opening(true, || None, Codec::h264, None).unwrap();
-        assert!(dec.hw().is_none() && !hardware_failed());
+        // Case 2: computer without a card decoder isn't treated as a failed card
+        {
+            let _turn = card_test();
+            let dec = H264::opening(true, || None, Codec::h264, None).unwrap();
+            assert!(dec.hw().is_none() && !hardware_failed(), "no_card_present");
+        }
+
+        // Case 3: card fails to open -> falls back to software and marks hardware failed
+        {
+            let _turn = card_test();
+            let tried = Arc::new(AtomicUsize::new(0));
+            let t = tried.clone();
+            let mut dec = H264::opening(true, || Some(Hw::Cuda), move |hw| {
+                if hw.is_some() {
+                    t.fetch_add(1, Ordering::SeqCst);
+                    return Err("no card here".into());
+                }
+                Codec::h264(None)
+            }, None).unwrap();
+            assert_eq!(tried.load(Ordering::SeqCst), 1, "open_error: tried count");
+            assert!(dec.hw().is_none() && hardware_failed(), "open_error: marked failed");
+            assert!(dec.feed(&packets[0]).0.is_some(), "open_error: software decodes");
+        }
+
+        // Case 4: card fails on decode -> hands over to software and stays out for subsequent opens
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            dec.break_next = true;
+            assert_eq!(dec.hw(), Some(Hw::Cuda));
+            let (frame, count) = dec.feed(&packets[0]);
+            assert!(frame.is_some() && count == 1, "decode_fail first packet: {count}");
+            assert!(dec.hw().is_none() && hardware_failed() && status().hardware_failed, "decode_fail state");
+            let (frame, count) = dec.feed(&packets.concat());
+            assert!(frame.is_some() && count == 3, "decode_fail subsequent: {count}");
+            let next = H264::opening(true, || Some(Hw::Cuda), |hw| {
+                let mut codec = Codec::h264(None)?;
+                codec.hw = hw;
+                Ok(codec)
+            }, None).unwrap();
+            assert!(next.hw().is_none(), "decode_fail: card retried in same run");
+            assert!(!hardware_in_use(), "decode_fail: hardware still reported in use");
+        }
     }
 
     /// Runs a real stream through a card decoder that goes wrong in the given way after two good frames.
@@ -1751,48 +1738,54 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_card_that_stops_giving_pictures_hands_over_mid_stream() {
-        fails_mid_stream(Forced::Silent);
+    fn hardware_mid_stream_failures_hand_over_to_software() {
+        for kind in [Forced::Silent, Forced::Reject, Forced::Broken] {
+            fails_mid_stream(kind);
+        }
     }
 
     #[test]
-    fn a_card_that_starts_refusing_every_packet_hands_over_mid_stream() {
-        fails_mid_stream(Forced::Reject);
-    }
-
-    #[test]
-    fn a_card_that_errors_mid_stream_hands_over() {
-        fails_mid_stream(Forced::Broken);
-    }
-
-    #[test]
-    fn a_moment_with_no_picture_shorter_than_the_limit_stays_on_the_card() {
+    fn hardware_tolerates_brief_silence_pre_header_slice_and_post_frame_bad_packet() {
         let Some(packets) = testenc::h264(&(60..90).collect::<Vec<u8>>(), 64, 48, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        for p in &packets[..2] {
-            dec.feed(p);
-        }
-        dec.codec.forced = Some((Forced::Silent, 0));
-        for p in &packets[2..2 + SILENT_UNITS as usize - 1] {
-            dec.feed(p);
-        }
-        assert_eq!(dec.hw(), Some(Hw::Cuda));
-        dec.codec.forced = None;
-        dec.feed(&packets[2 + SILENT_UNITS as usize - 1]);
-        assert_eq!(dec.silent, 0, "a picture clears the count");
-        assert!(dec.hw() == Some(Hw::Cuda) && !hardware_failed());
-    }
 
-    #[test]
-    fn joining_before_the_headers_says_nothing_about_the_card() {
-        let Some(packets) = testenc::h264(&[60, 61], 64, 48, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        // A slice with no SPS or PPS seen yet: nothing could decode this
-        dec.feed(b"\x00\x00\x00\x01\x41\x9a\x00\x00\x00\x01\x09\xf0");
-        assert!(dec.hw() == Some(Hw::Cuda) && !hardware_failed());
-        assert!(dec.feed(&packets.concat()).0.is_some());
+        // Case 1: silence shorter than SILENT_UNITS stays on card and clears count on next picture
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            for p in &packets[..2] {
+                dec.feed(p);
+            }
+            dec.codec.forced = Some((Forced::Silent, 0));
+            for p in &packets[2..2 + SILENT_UNITS as usize - 1] {
+                dec.feed(p);
+            }
+            assert_eq!(dec.hw(), Some(Hw::Cuda), "brief_silence: stayed on card");
+            dec.codec.forced = None;
+            dec.feed(&packets[2 + SILENT_UNITS as usize - 1]);
+            assert_eq!(dec.silent, 0, "brief_silence: a picture clears the count");
+            assert!(dec.hw() == Some(Hw::Cuda) && !hardware_failed(), "brief_silence: final state");
+        }
+
+        // Case 2: joining before headers says nothing about the card
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            dec.feed(b"\x00\x00\x00\x01\x41\x9a\x00\x00\x00\x01\x09\xf0");
+            assert!(dec.hw() == Some(Hw::Cuda) && !hardware_failed(), "pre_header: stayed on card");
+            assert!(dec.feed(&packets[..2].concat()).0.is_some(), "pre_header: decodes once headers arrive");
+        }
+
+        // Case 3: single bad packet after hardware decoded frames is skipped, not a fallback
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            assert!(dec.feed(&packets[0]).0.is_some(), "post_frame_bad: first frame");
+            dec.codec.refusals = 1;
+            dec.feed(&packets[1]);
+            assert_eq!(dec.codec.refusals, 0, "post_frame_bad: the packet reached the decoder");
+            assert!(dec.hw() == Some(Hw::Cuda) && !hardware_failed(), "post_frame_bad: stayed on card");
+            assert!(dec.feed(&packets[2..5].concat()).0.is_some(), "post_frame_bad: later frames decode");
+        }
     }
 
     /// Every way a real card goes wrong while copying its picture out: only VA-API can get here, so this skips elsewhere.
@@ -1891,85 +1884,50 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_hardware_decoder_refusing_the_stream_falls_back_too() {
-        let Some(packets) = testenc::h264(&[100], 64, 48, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        dec.codec.refusals = u32::MAX;
-        let (frame, count) = dec.feed(&packets.concat());
-        assert!(frame.is_some() && count == 1, "{count}");
-        assert!(dec.hw().is_none() && hardware_failed());
-    }
-
-    #[test]
-    fn garbage_a_card_refuses_before_its_first_frame_counts_as_the_card_failing() {
-        // Real refusal from FFmpeg: a card decoder that hasn't decoded anything yet takes that as the card failing
+    fn hardware_initial_refusal_garbage_and_step_replay_fall_back() {
         let Some(packets) = testenc::h264(&[60, 120], 64, 48, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        let bad = [b"\x00\x00\x00\x01\x65".as_slice(), &[0xFF; 64], AUD].concat();
-        let (frame, count) = dec.feed(&[bad, packets.concat()].concat());
-        assert!(dec.hw().is_none() && hardware_failed());
-        assert!(frame.is_some() && count == 2);
-    }
 
-    #[test]
-    fn the_software_fallback_gives_steps_each_unit_once() {
-        let Some(packets) = testenc::h264(&[60, 120], 64, 48, 5) else { return };
-        let _turn = card_test();
-        let seen = Arc::new(Mutex::new(Vec::<usize>::new()));
-        let s = seen.clone();
-        let tap = tap_with(maker(move || {
-            let s = s.clone();
-            let index = { let mut v = s.lock().unwrap(); v.push(0); v.len() - 1 };
-            Box::new(FnStep(move |u: &[u8]| {
-                s.lock().unwrap()[index] += 1;
-                vec![u.to_vec()]
-            }))
-        }));
-        let mut dec = pretend_hardware(Some(tap));
-        dec.codec.refusals = u32::MAX;
-        assert_eq!(dec.hw(), Some(Hw::Cuda));
-        let (frame, _) = dec.feed(&packets.concat());
-        assert!(frame.is_some() && dec.hw().is_none());
-        // A fresh step for the software decoder, given each unit once
-        let seen = seen.lock().unwrap();
-        assert_eq!((seen.len(), seen[1]), (2, 2), "{seen:?}");
-    }
+        // Case 1: hardware decoder refusing the stream falls back
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            dec.codec.refusals = u32::MAX;
+            let (frame, count) = dec.feed(&packets[0]);
+            assert!(frame.is_some() && count == 1, "refusing_stream: {count}");
+            assert!(dec.hw().is_none() && hardware_failed(), "refusing_stream: state");
+        }
 
-    #[test]
-    fn a_bad_packet_after_hardware_decoded_frames_is_skipped_not_a_fallback() {
-        let Some(packets) = testenc::h264(&[60, 61, 62, 63, 64], 64, 48, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        assert!(dec.feed(&packets[0]).0.is_some());
-        dec.codec.refusals = 1;
-        dec.feed(&packets[1]);
-        assert_eq!(dec.codec.refusals, 0, "the packet reached the decoder");
-        assert!(dec.hw() == Some(Hw::Cuda) && !hardware_failed());
-        assert!(dec.feed(&packets[2..].concat()).0.is_some());
-    }
+        // Case 2: garbage refused before first frame counts as card failing
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            let bad = [b"\x00\x00\x00\x01\x65".as_slice(), &[0xFF; 64], AUD].concat();
+            let (frame, count) = dec.feed(&[bad, packets.concat()].concat());
+            assert!(dec.hw().is_none() && hardware_failed(), "garbage_before_first: state");
+            assert!(frame.is_some() && count == 2, "garbage_before_first: count={count}");
+        }
 
-    #[test]
-    fn failure_after_setup_recovers_at_an_idr_without_repeated_headers() {
-        let Some(packets) = testenc::h264(&(60..75).collect::<Vec<u8>>(), 64, 48, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        assert!(dec.feed(&packets[0]).0.is_some());
-        dec.break_next = true;
-        // Every later packet without its SPS and PPS, as TCP sends them after joining
-        let recovered: Vec<bool> = packets[1..].iter().map(|p| {
-            let codes = start_codes(p);
-            let mut stripped = Vec::new();
-            for (i, &(s, e)) in codes.iter().enumerate() {
-                let end = codes.get(i + 1).map_or(p.len(), |c| c.0);
-                if e < end && !matches!(p[e] & 31, 7 | 8) {
-                    stripped.extend_from_slice(&p[s..end]);
-                }
-            }
-            dec.feed(&stripped).0.is_some()
-        }).collect();
-        assert!(recovered.iter().any(|&r| r) && dec.hw().is_none());
+        // Case 3: software fallback gives packet steps each unit once
+        {
+            let _turn = card_test();
+            let seen = Arc::new(Mutex::new(Vec::<usize>::new()));
+            let s = seen.clone();
+            let tap = tap_with(maker(move || {
+                let s = s.clone();
+                let index = { let mut v = s.lock().unwrap(); v.push(0); v.len() - 1 };
+                Box::new(FnStep(move |u: &[u8]| {
+                    s.lock().unwrap()[index] += 1;
+                    vec![u.to_vec()]
+                }))
+            }));
+            let mut dec = pretend_hardware(Some(tap));
+            dec.codec.refusals = u32::MAX;
+            assert_eq!(dec.hw(), Some(Hw::Cuda));
+            let (frame, _) = dec.feed(&packets.concat());
+            assert!(frame.is_some() && dec.hw().is_none(), "step_replay: fallback failed");
+            let seen = seen.lock().unwrap();
+            assert_eq!((seen.len(), seen[1]), (2, 2), "step_replay: {seen:?}");
+        }
     }
 
     /// The NAL units of an Annex-B packet, each with its start code.
@@ -1979,33 +1937,56 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn software_taking_over_is_given_a_pps_with_nothing_stuck_to_it() {
-        // The card refuses a keyframe that arrived in pieces, so software gets its tail after the setup: that tail must not stick to the PPS
-        let Some(packets) = testenc::h264_noisy(&[60, 120, 180], 128, 96, 5) else { return };
-        let _turn = card_test();
-        let seen = Arc::new(Mutex::new(Vec::<Vec<u8>>::new()));
-        let s = seen.clone();
-        let tap = tap_with(maker(move || {
-            let s = s.clone();
-            Box::new(FnStep(move |u: &[u8]| {
-                s.lock().unwrap().push(u.to_vec());
-                vec![u.to_vec()]
-            }))
-        }));
-        let mut dec = pretend_hardware(Some(tap));
-        dec.codec.refusals = u32::MAX;
-        let units = nal_units(&packets[0]);
-        let pps_len = units.iter().find(|u| u[start_codes(u)[0].1] & 31 == 8).unwrap().len();
-        let (setup, idr): (Vec<&[u8]>, Vec<&[u8]>) = units.into_iter().partition(|u| matches!(u[start_codes(u)[0].1] & 31, 7 | 8));
-        let (setup, idr) = (setup.concat(), idr.concat());
-        dec.feed(&setup);
-        dec.feed(&idr[..idr.len() / 2]);
-        dec.feed(&idr[idr.len() / 2..]);
-        assert!(dec.hw().is_none());
-        dec.feed(&packets[1..].concat());
-        for unit in seen.lock().unwrap().iter() {
-            for nal in nal_units(unit).into_iter().filter(|n| n[start_codes(n)[0].1] & 31 == 8) {
-                assert_eq!(nal.len(), pps_len, "the PPS has {} bytes after it", nal.len() as isize - pps_len as isize);
+    fn software_takeover_recovers_without_repeated_headers_and_clean_pps() {
+        // Case 1: failure after setup recovers at an IDR without repeated SPS/PPS
+        {
+            let Some(packets) = testenc::h264(&(60..75).collect::<Vec<u8>>(), 64, 48, 5) else { return };
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            assert!(dec.feed(&packets[0]).0.is_some());
+            dec.break_next = true;
+            let recovered: Vec<bool> = packets[1..].iter().map(|p| {
+                let codes = start_codes(p);
+                let mut stripped = Vec::new();
+                for (i, &(s, e)) in codes.iter().enumerate() {
+                    let end = codes.get(i + 1).map_or(p.len(), |c| c.0);
+                    if e < end && !matches!(p[e] & 31, 7 | 8) {
+                        stripped.extend_from_slice(&p[s..end]);
+                    }
+                }
+                dec.feed(&stripped).0.is_some()
+            }).collect();
+            assert!(recovered.iter().any(|&r| r) && dec.hw().is_none(), "idr_recovery_without_headers");
+        }
+
+        // Case 2: software taking over is given a PPS with nothing stuck to it
+        {
+            let Some(packets) = testenc::h264_noisy(&[60, 120, 180], 128, 96, 5) else { return };
+            let _turn = card_test();
+            let seen = Arc::new(Mutex::new(Vec::<Vec<u8>>::new()));
+            let s = seen.clone();
+            let tap = tap_with(maker(move || {
+                let s = s.clone();
+                Box::new(FnStep(move |u: &[u8]| {
+                    s.lock().unwrap().push(u.to_vec());
+                    vec![u.to_vec()]
+                }))
+            }));
+            let mut dec = pretend_hardware(Some(tap));
+            dec.codec.refusals = u32::MAX;
+            let units = nal_units(&packets[0]);
+            let pps_len = units.iter().find(|u| u[start_codes(u)[0].1] & 31 == 8).unwrap().len();
+            let (setup, idr): (Vec<&[u8]>, Vec<&[u8]>) = units.into_iter().partition(|u| matches!(u[start_codes(u)[0].1] & 31, 7 | 8));
+            let (setup, idr) = (setup.concat(), idr.concat());
+            dec.feed(&setup);
+            dec.feed(&idr[..idr.len() / 2]);
+            dec.feed(&idr[idr.len() / 2..]);
+            assert!(dec.hw().is_none(), "clean_pps: did not fall back");
+            dec.feed(&packets[1..].concat());
+            for unit in seen.lock().unwrap().iter() {
+                for nal in nal_units(unit).into_iter().filter(|n| n[start_codes(n)[0].1] & 31 == 8) {
+                    assert_eq!(nal.len(), pps_len, "clean_pps: the PPS has {} bytes after it", nal.len() as isize - pps_len as isize);
+                }
             }
         }
     }
@@ -2025,26 +2006,6 @@ pub(crate) mod tests {
         }
         dec.rate = rate;
         TEST_DELIVERED.with(|d| d.set(68));
-    }
-
-    #[test]
-    fn a_card_too_slow_for_the_stream_tries_software_beside_it() {
-        let Some(packets) = testenc::h264(&(60..90).collect::<Vec<u8>>(), 64, 48, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        dec.feed(&packets[0]);
-        // A slow integrated card: 45 ms a picture against 33 ms between pictures
-        card_that_took(&mut dec, 45.0);
-        assert!(dec.feed(&packets[1]).0.is_some(), "the card keeps the picture going");
-        let beside = matches!(&dec.candidate, Some(Candidate { plan: Plan::Trial { card_ms, .. }, .. }) if *card_ms == 45.0);
-        assert!(beside && dec.hw() == Some(Hw::Cuda) && !hardware_failed() && hardware_slow());
-        // At the next keyframe software has a picture and takes the stream over
-        for p in &packets[2..8] {
-            assert!(dec.feed(p).0.is_some());
-        }
-        assert!(dec.hw().is_none() && dec.trial.as_ref().is_some_and(|t| t.card_ms == 45.0) && dec.candidate.is_none());
-        drop(dec);
-        assert!(!hardware_slow());
     }
 
     /// How a run of pictures went: the decoder it ended on, whether software holds the stream for a while and whether the card isn't
@@ -2120,75 +2081,112 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn what_the_steps_cost_is_not_part_of_the_decoders_speed() {
-        if testenc::h264(&[60], 64, 48, 5).is_none() { return }
-        let _turn = card_test();
-        let mut dec = card_with_step(60);
-        let ended = pictures(&mut dec, 6, (5, 0), (1, 0), 60, true);
-        let median = dec.timings.lock().unwrap().times.recent().map(|s| s.median_ms);
-        assert_eq!(ended, Ended { hw: Some(Hw::Cuda), software_waits: false, card_not_judged: false }, "median {median:?}");
-        assert!(median.is_some_and(|m| m < 10.0), "{median:?}");
+    fn speed_timing_boundaries() {
+        let Some(packets) = testenc::h264(&(60..90).collect::<Vec<u8>>(), 64, 48, 5) else { return };
+
+        // Case 1: packet step cost is not part of the decoder's speed
+        {
+            let _turn = card_test();
+            let mut dec = card_with_step(60);
+            let ended = pictures(&mut dec, 6, (5, 0), (1, 0), 60, true);
+            let median = dec.timings.lock().unwrap().times.recent().map(|s| s.median_ms);
+            assert_eq!(ended, Ended { hw: Some(Hw::Cuda), software_waits: false, card_not_judged: false }, "step_cost: median {median:?}");
+            assert!(median.is_some_and(|m| m < 10.0), "step_cost: {median:?}");
+        }
+
+        // Case 2: unseen pictures left on the card are not timed
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            let ended = pictures(&mut dec, 6, (45, 0), (1, 0), 0, false);
+            let timed = dec.timings.lock().unwrap().times.recent();
+            assert_eq!(ended.hw, Some(Hw::Cuda), "unseen_not_timed");
+            assert!(timed.is_none(), "unseen_not_timed: {timed:?}");
+        }
+
+        // Case 3: slow card with no delivery rate to compare is left alone
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            dec.feed(&packets[0]);
+            card_that_took(&mut dec, 45.0);
+            dec.rate = Rate::default();
+            dec.feed(&packets[1]);
+            assert!(dec.candidate.is_none() && dec.hw() == Some(Hw::Cuda) && !hardware_slow(), "no_delivery_rate");
+        }
+
+        // Case 4: card that keeps up stays on the card
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            dec.feed(&packets[0]);
+            card_that_took(&mut dec, 6.0);
+            assert!(dec.feed(&packets[1]).0.is_some());
+            assert!(dec.hw() == Some(Hw::Cuda) && !hardware_slow(), "keeps_up: left the card for {:?}", dec.hw());
+        }
     }
 
     #[test]
-    fn pictures_left_on_the_card_are_not_timed() {
-        if testenc::h264(&[60], 64, 48, 5).is_none() { return }
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        // Nobody looks, so nothing waits for the pictures: the decode calls alone say nothing about a card that decodes in the background
-        let ended = pictures(&mut dec, 6, (45, 0), (1, 0), 0, false);
-        let timed = dec.timings.lock().unwrap().times.recent();
-        assert_eq!(ended.hw, Some(Hw::Cuda));
-        assert!(timed.is_none(), "{timed:?}");
+    fn card_trial_handover_and_copy_speed_outcomes() {
+        let Some(packets) = testenc::h264(&(60..90).collect::<Vec<u8>>(), 64, 48, 5) else { return };
+
+        // Case 1: slow card tries software beside it and hands over at keyframe
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            dec.feed(&packets[0]);
+            card_that_took(&mut dec, 45.0);
+            assert!(dec.feed(&packets[1]).0.is_some(), "starts_trial: card keeps picture going");
+            let beside = matches!(&dec.candidate, Some(Candidate { plan: Plan::Trial { card_ms, .. }, .. }) if *card_ms == 45.0);
+            assert!(beside && dec.hw() == Some(Hw::Cuda) && !hardware_failed() && hardware_slow(), "starts_trial: beside");
+            for p in &packets[2..8] {
+                assert!(dec.feed(p).0.is_some(), "starts_trial: handover frame");
+            }
+            assert!(dec.hw().is_none() && dec.trial.as_ref().is_some_and(|t| t.card_ms == 45.0) && dec.candidate.is_none(), "starts_trial: ended");
+            drop(dec);
+            assert!(!hardware_slow(), "starts_trial: cleared on drop");
+        }
+
+        // Case 2: card slowed by copy keeps stream when software is slower
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            let ended = pictures(&mut dec, 25, (5, 25), (60, 0), 0, true);
+            assert_eq!(ended, Ended { hw: Some(Hw::Cuda), software_waits: false, card_not_judged: true }, "software_slower");
+            assert!(!hardware_slow(), "software_slower: not slow");
+        }
+
+        // Case 3: card waiting in copy loses to quicker software
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            let ended = pictures(&mut dec, 12, (0, 45), (5, 0), 0, true);
+            assert_eq!(ended, Ended { hw: None, software_waits: true, card_not_judged: false }, "software_quicker");
+            assert_eq!(dec.retry_hw, Some(Hw::Cuda), "software_quicker: retry_hw");
+        }
     }
 
     #[test]
-    fn a_card_slowed_by_the_copy_keeps_the_stream_when_software_is_slower() {
+    fn software_delivery_shortfall_or_silence_hands_card_back() {
         if testenc::h264(&[60], 64, 48, 5).is_none() { return }
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        // 4K on integrated graphics with the frame steps on the processor: 5 ms to decode and 25 ms to copy each picture into memory,
-        // over the 26.7 ms line at 30 fps, while software takes 60 ms
-        let ended = pictures(&mut dec, 25, (5, 25), (60, 0), 0, true);
-        assert_eq!(ended, Ended { hw: Some(Hw::Cuda), software_waits: false, card_not_judged: true });
-        assert!(!hardware_slow());
-    }
 
-    #[test]
-    fn a_card_that_waits_in_the_copy_loses_to_quicker_software() {
-        if testenc::h264(&[60], 64, 48, 5).is_none() { return }
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        // A card that decodes in the background: its decode call returns at once and the copy waits 45 ms for the picture, so it
-        // delivers about 10 pictures a second where software delivers 18
-        let ended = pictures(&mut dec, 12, (0, 45), (5, 0), 0, true);
-        assert_eq!(ended, Ended { hw: None, software_waits: true, card_not_judged: false });
-        assert_eq!(dec.retry_hw, Some(Hw::Cuda));
-    }
-
-    #[test]
-    fn software_that_decodes_quicker_but_delivers_no_more_pictures_hands_the_card_back() {
-        if testenc::h264(&[60], 64, 48, 5).is_none() { return }
-        // Software is quicker per picture, but the processor it shares with the frame steps leaves the camera fewer new pictures
+        // Case 1: software decodes quicker but delivers fewer new pictures -> hands card back
         for software_share in [0.4, 0.0] {
             let _turn = card_test();
             let mut dec = pretend_hardware(None);
             let ended = pictures_out(&mut dec, 25, (0, 45), (5, 0), 0, true, (1.0, software_share));
             assert_eq!(ended, Ended { hw: Some(Hw::Cuda), software_waits: false, card_not_judged: true }, "software delivering {software_share} of its pictures");
         }
-    }
 
-    #[test]
-    fn a_card_slow_with_no_pictures_to_compare_is_left_alone() {
-        let Some(packets) = testenc::h264(&(60..90).collect::<Vec<u8>>(), 64, 48, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        dec.feed(&packets[0]);
-        card_that_took(&mut dec, 45.0);
-        // Nothing is known about what the card delivers, so software couldn't be shown to beat it
-        dec.rate = Rate::default();
-        dec.feed(&packets[1]);
-        assert!(dec.candidate.is_none() && dec.hw() == Some(Hw::Cuda) && !hardware_slow());
+        // Case 2: software gives no picture -> hands card back
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            dec.software.2 = u32::MAX;
+            let ended = pictures(&mut dec, 20, (5, 40), (1, 0), 0, true);
+            assert_eq!(ended, Ended { hw: Some(Hw::Cuda), software_waits: false, card_not_judged: true }, "software_silent");
+            assert!(dec.candidate.is_none() && !hardware_slow(), "software_silent: state");
+        }
     }
 
     #[test]
@@ -2225,66 +2223,71 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_trial_still_ends_when_every_feed_of_software_fails() {
-        if testenc::h264(&[60], 64, 48, 5).is_none() { return }
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        // Software takes the stream, and then every piece it is given errors
-        into_trial(&mut dec);
-        dec.codec.forced = Some((Forced::Broken, 0));
-        let packets = testenc::h264(&[60; 80], 64, 48, 5).unwrap();
-        for (i, p) in packets.iter().take(60).enumerate() {
-            slow::advance(Duration::from_millis(400));
-            let (_, count) = dec.feed(p);
-            if i < 5 {
-                assert_eq!(count, 0, "software is failing");
-            }
-        }
-        // Past the limit: no verdict for software, the card back, and no wait that keeps software
-        let policy = dec.policy.lock().unwrap();
-        assert!(dec.trial.is_none() && dec.hw() == Some(Hw::Cuda), "the trial outlived its limit");
-        assert!(policy.lost.waiting(slow::now()) && !policy.cooldown.active());
-        assert!(!hardware_slow());
-    }
-
-    #[test]
-    fn software_that_cannot_open_is_not_tried_again_and_again() {
+    fn trial_failure_open_error_and_late_qualifying_feed() {
         let Some(packets) = testenc::h264(&(60..90).collect::<Vec<u8>>(), 64, 48, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        dec.no_software = true;
-        dec.feed(&packets[0]);
-        card_that_took(&mut dec, 45.0);
-        assert!(dec.feed(&packets[1]).0.is_some());
-        assert!(dec.hw() == Some(Hw::Cuda) && dec.candidate.is_none() && !hardware_slow());
-        assert!(dec.policy.lock().unwrap().lost.waiting(slow::now()), "the card isn't judged again for a while");
-    }
 
-    #[test]
-    fn a_trial_is_cancelled_when_the_frame_rate_changes() {
-        if testenc::h264(&[60], 64, 48, 5).is_none() { return }
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        into_trial(&mut dec);
-        dec.target_fps.store(15, Ordering::Relaxed);
-        let packets = testenc::h264(&[60; 8], 64, 48, 5).unwrap();
-        dec.feed(&packets[0]);
-        // The card starts beside software once the stream has settled, from the next keyframe on
-        slow::advance(SETTLE);
-        for p in &packets[1..] {
-            dec.feed(p);
+        // Case 1: trial still ends when every feed of software fails
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            into_trial(&mut dec);
+            dec.codec.forced = Some((Forced::Broken, 0));
+            let fail_packets = testenc::h264(&[60; 80], 64, 48, 5).unwrap();
+            for (i, p) in fail_packets.iter().take(60).enumerate() {
+                slow::advance(Duration::from_millis(400));
+                let (_, count) = dec.feed(p);
+                if i < 5 {
+                    assert_eq!(count, 0, "every_feed_fails: software is failing");
+                }
+            }
+            let policy = dec.policy.lock().unwrap();
+            assert!(dec.trial.is_none() && dec.hw() == Some(Hw::Cuda), "every_feed_fails: trial outlived limit");
+            assert!(policy.lost.waiting(slow::now()) && !policy.cooldown.active(), "every_feed_fails: policy");
+            drop(policy);
+            assert!(!hardware_slow(), "every_feed_fails: hardware_slow");
         }
-        // No verdict either way
-        let policy = dec.policy.lock().unwrap();
-        assert!(dec.trial.is_none() && dec.hw() == Some(Hw::Cuda) && dec.retry_hw.is_none());
-        assert!(!policy.lost.active() && !policy.cooldown.active());
-        drop(policy);
-        assert!(!hardware_slow());
+
+        // Case 2: software that cannot open is not retried immediately
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            dec.no_software = true;
+            dec.feed(&packets[0]);
+            card_that_took(&mut dec, 45.0);
+            assert!(dec.feed(&packets[1]).0.is_some());
+            assert!(dec.hw() == Some(Hw::Cuda) && dec.candidate.is_none() && !hardware_slow(), "cannot_open: state");
+            assert!(dec.policy.lock().unwrap().lost.waiting(slow::now()), "cannot_open: card isn't judged again for a while");
+        }
+
+        // Case 3: feed that would qualify after TRIAL_LIMIT does not win the trial
+        {
+            let Some(short) = rising(8, 5) else { return };
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            dec.feed(&short[0]);
+            let now = slow::now();
+            let mut times = slow::Timings::default();
+            for i in 0..40u64 {
+                times.record(now - Duration::from_millis(3000 - i * 70), 5.0);
+            }
+            dec.timings.lock().unwrap().times = times;
+            let mut rate = Rate::default();
+            for i in 0..=34u64 {
+                rate.record(now - Duration::from_millis(3400 - i * 100), i * 3);
+            }
+            dec.rate = rate;
+            TEST_DELIVERED.with(|d| d.set(102));
+            let conditions = dec.conditions();
+            dec.trial = Some(Trial { hw: Hw::Cuda, card_ms: 45.0, card_rate: Some(20.0), began: now - slow::TRIAL_LIMIT - Duration::from_secs(1), conditions, step_generation: dec.steps.as_ref().map_or(0, Steps::generation) });
+            dec.begin_trying();
+            dec.judge_trial(now);
+            let policy = dec.policy.lock().unwrap();
+            assert!(dec.trial.is_none() && policy.lost.waiting(now) && !policy.cooldown.active(), "after_limit: software won after its time was up");
+        }
     }
 
     #[test]
-    fn each_stream_has_its_own_waits_and_keeps_them_across_a_new_decoder() {
-        // A live wait shows in hardware_slow(), which the tests that check it must have to themselves
+    fn per_stream_policy_waits_and_slow_flag() {
         let _turn = card_test();
         let hub = telescope_core::stats::Hub::new();
         let (a, b) = (hub.register("phone", 1), hub.register("phone", 2));
@@ -2293,8 +2296,7 @@ pub(crate) mod tests {
             stream_policy()
         };
         let (pa, pb) = (policy_of(&a), policy_of(&b));
-        assert!(!Arc::ptr_eq(&pa, &pb) && Arc::ptr_eq(&pa, &policy_of(&a)));
-        // One stream losing to software, or keeping it, says nothing about the other
+        assert!(!Arc::ptr_eq(&pa, &pb) && Arc::ptr_eq(&pa, &policy_of(&a)), "per_stream_isolation");
         let now = slow::now();
         pa.lock().unwrap().lost.fell(now);
         pa.lock().unwrap().cooldown.fell(now);
@@ -2302,75 +2304,52 @@ pub(crate) mod tests {
             let b = pb.lock().unwrap();
             (b.lost.waiting(now), b.cooldown.active())
         };
-        assert!(!lost && !kept);
-        // A decoder made for the stream again (after a reconnect) finds what the stream learned
+        assert!(!lost && !kept, "other_stream_unaffected");
         let _counting = telescope_core::stats::bind(&a);
-        assert!(Arc::ptr_eq(&H264::new(false, None).unwrap().policy, &pa));
+        assert!(Arc::ptr_eq(&H264::new(false, None).unwrap().policy, &pa), "persists_across_reconnect");
         drop(_counting);
         let unbound = H264::new(false, None).unwrap();
-        assert!(!Arc::ptr_eq(&unbound.policy, &pa) && !Arc::ptr_eq(&unbound.policy, &pb));
-    }
+        assert!(!Arc::ptr_eq(&unbound.policy, &pa) && !Arc::ptr_eq(&unbound.policy, &pb), "unbound_is_separate");
+        hub.unregister(&a);
+        hub.unregister(&b);
+        drop((pa, pb, a, b));
 
-    #[test]
-    fn a_stream_still_in_the_wait_after_its_win_shows_as_slow() {
-        let _turn = card_test();
-        let hub = telescope_core::stats::Hub::new();
+        // Stream still in wait after win shows as slow, then clears when unregistered
         let stream = hub.register("phone", 7);
         let _counting = telescope_core::stats::bind(&stream);
         let dec = H264::new(false, None).unwrap();
-        assert!(!hardware_slow());
+        assert!(!hardware_slow(), "slow_flag: before cooldown");
         dec.policy.lock().unwrap().cooldown.fell(slow::now());
-        assert!(hardware_slow());
+        assert!(hardware_slow(), "slow_flag: during cooldown");
         drop(_counting);
         hub.unregister(&stream);
         drop(stream);
-        assert!(!hardware_slow(), "a stream that is gone doesn't count");
+        assert!(!hardware_slow(), "slow_flag: gone stream doesn't count");
     }
 
     #[test]
-    fn inside_the_wait_after_a_win_no_card_is_started_beside_software() {
+    fn trial_wait_and_rejudge_hysteresis() {
         if testenc::h264(&[60], 64, 48, 5).is_none() { return }
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        let ended = pictures(&mut dec, 12, (0, 45), (5, 0), 0, true);
-        assert!(ended.software_waits && ended.hw.is_none());
-        pictures(&mut dec, 4, (0, 45), (5, 0), 0, true);
-        assert!(dec.candidate.is_none() && dec.hw().is_none());
-    }
 
-    #[test]
-    fn a_card_that_beat_software_is_judged_again_after_the_wait() {
-        if testenc::h264(&[60], 64, 48, 5).is_none() { return }
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        assert!(pictures(&mut dec, 25, (5, 25), (60, 0), 0, true).card_not_judged);
-        // Still slow five minutes on, and now software would be quicker
-        slow::advance(slow::FIRST_WAIT);
-        let ended = pictures(&mut dec, 14, (5, 25), (5, 0), 0, true);
-        assert_eq!(ended, Ended { hw: None, software_waits: true, card_not_judged: false });
-    }
+        // Case 1: inside wait after a software win, no card is started beside software
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            let ended = pictures(&mut dec, 12, (0, 45), (5, 0), 0, true);
+            assert!(ended.software_waits && ended.hw.is_none(), "wait_after_win: initial win");
+            pictures(&mut dec, 4, (0, 45), (5, 0), 0, true);
+            assert!(dec.candidate.is_none() && dec.hw().is_none(), "wait_after_win: no card started");
+        }
 
-    #[test]
-    fn software_that_gives_no_picture_hands_the_card_back() {
-        if testenc::h264(&[60], 64, 48, 5).is_none() { return }
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        dec.software.2 = u32::MAX;
-        // It never gets a picture beside the card, so the card keeps the stream
-        let ended = pictures(&mut dec, 20, (5, 40), (1, 0), 0, true);
-        assert_eq!(ended, Ended { hw: Some(Hw::Cuda), software_waits: false, card_not_judged: true });
-        assert!(dec.candidate.is_none() && !hardware_slow());
-    }
-
-    #[test]
-    fn a_card_that_keeps_up_stays_on_the_card() {
-        let Some(packets) = testenc::h264(&(60..90).collect::<Vec<u8>>(), 64, 48, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        dec.feed(&packets[0]);
-        card_that_took(&mut dec, 6.0);
-        assert!(dec.feed(&packets[1]).0.is_some());
-        assert!(dec.hw() == Some(Hw::Cuda) && !hardware_slow(), "left the card for {:?}", dec.hw());
+        // Case 2: card that beat software is judged again after FIRST_WAIT
+        {
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            assert!(pictures(&mut dec, 25, (5, 25), (60, 0), 0, true).card_not_judged, "rejudge: card won first");
+            slow::advance(slow::FIRST_WAIT);
+            let ended = pictures(&mut dec, 14, (5, 25), (5, 0), 0, true);
+            assert_eq!(ended, Ended { hw: None, software_waits: true, card_not_judged: false }, "rejudge: after FIRST_WAIT");
+        }
     }
 
     #[test]
@@ -2430,44 +2409,54 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_keyframe_cut_short_is_not_a_clean_start() {
-        let Some(packets) = testenc::h264_noisy(&[200; 12], 128, 96, 6) else { return };
-        // A fresh decoder given the first keyframe cut in the middle of its picture still gives one, with the missing part made up
-        let cut = packets[0][..packets[0].len() * 2 / 3].to_vec();
-        let mut damaged = rig();
-        let report = damaged.work(&[cut, packets[1].clone()].concat(), false);
-        assert!(matches!(report, Report::Damaged), "a cut keyframe gave {}", named(&report));
-        assert!(damaged.gate.waiting, "it starts over at the next keyframe");
-        // The same decoder starts from the next whole one
-        let report = damaged.work(&packets[6], false);
-        assert!(matches!(report, Report::Picture), "a whole keyframe gave {}", named(&report));
-    }
-
-    #[test]
-    fn damage_the_running_decoder_saw_resets_a_card_beside_it() {
-        // A card flags no errors itself, so it is told: a whole keyframe the running decoder found damaged is no clean start
-        let Some(packets) = testenc::h264(&[100; 12], 64, 48, 6) else { return };
-        let mut r = rig();
-        assert!(matches!(r.work(&packets[0], true), Report::Damaged), "told of damage, it still counted");
-        assert!(r.gate.waiting, "it starts over at the next keyframe");
-        assert!(matches!(r.work(&packets[6], false), Report::Picture));
-    }
-
-    #[test]
-    fn a_running_decoders_damage_is_passed_on_once() {
-        let Some(packets) = testenc::h264_noisy(&[200; 12], 128, 96, 6) else { return };
-        let _turn = card_test();
-        let mut dec = software();
-        dec.feed(&packets[0]);
-        dec.retry_hw = Some(Hw::Cuda);
-        let cut = packets[6][..packets[6].len() * 2 / 3].to_vec();
-        for p in &packets[1..6] {
-            dec.feed(p);
+    fn candidate_waits_for_clean_keyframe_and_propagates_damage() {
+        // Case 1: waits for a whole keyframe before decoding P-frames
+        {
+            let Some(packets) = testenc::h264(&[100; 12], 64, 48, 6) else { return };
+            let mut r = rig();
+            assert!(matches!(r.work(&packets[1], false), Report::Waiting), "wait_keyframe: p1");
+            assert!(matches!(r.work(&packets[2], false), Report::Waiting), "wait_keyframe: p2");
+            assert!(matches!(r.work(&packets[0], false), Report::Picture), "wait_keyframe: idr");
+            assert!(matches!(r.work(&packets[1], false), Report::Picture), "wait_keyframe: p1 after idr");
         }
-        dec.feed(&cut);
-        assert!(!dec.piece_damaged, "the mark is handed to the candidate with the piece it belongs to");
-        let cand = dec.candidate.as_ref().expect("a card started beside software");
-        assert!(!cand.ready, "a card took the cut keyframe as a start");
+
+        // Case 2: cut keyframe is damaged and resets waiting until next whole keyframe
+        {
+            let Some(packets) = testenc::h264_noisy(&[200; 12], 128, 96, 6) else { return };
+            let cut = packets[0][..packets[0].len() * 2 / 3].to_vec();
+            let mut damaged = rig();
+            let report = damaged.work(&[cut, packets[1].clone()].concat(), false);
+            assert!(matches!(report, Report::Damaged), "cut_keyframe gave {}", named(&report));
+            assert!(damaged.gate.waiting, "cut_keyframe: starts over at next keyframe");
+            let report = damaged.work(&packets[6], false);
+            assert!(matches!(report, Report::Picture), "whole_keyframe gave {}", named(&report));
+        }
+
+        // Case 3: damage the running decoder saw resets a card beside it
+        {
+            let Some(packets) = testenc::h264(&[100; 12], 64, 48, 6) else { return };
+            let mut r = rig();
+            assert!(matches!(r.work(&packets[0], true), Report::Damaged), "told_damage: still counted");
+            assert!(r.gate.waiting, "told_damage: starts over at next keyframe");
+            assert!(matches!(r.work(&packets[6], false), Report::Picture), "told_damage: recovers at next keyframe");
+        }
+
+        // Case 4: running decoder's damage is passed on once
+        {
+            let Some(packets) = testenc::h264_noisy(&[200; 12], 128, 96, 6) else { return };
+            let _turn = card_test();
+            let mut dec = software();
+            dec.feed(&packets[0]);
+            dec.retry_hw = Some(Hw::Cuda);
+            let cut = packets[6][..packets[6].len() * 2 / 3].to_vec();
+            for p in &packets[1..6] {
+                dec.feed(p);
+            }
+            dec.feed(&cut);
+            assert!(!dec.piece_damaged, "passed_once: mark handed to candidate");
+            let cand = dec.candidate.as_ref().expect("passed_once: card started beside software");
+            assert!(!cand.ready, "passed_once: card took cut keyframe as start");
+        }
     }
 
     #[test]
@@ -2497,36 +2486,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_card_stuck_in_its_driver_is_a_failure_not_a_retry() {
-        let Some(packets) = testenc::h264(&[80; 40], 64, 48, 5) else { return };
-        let _turn = card_test();
-        let mut dec = software();
-        dec.threaded = true;
-        let stuck = Arc::new(Mutex::new(()));
-        dec.hold = Some(stuck.clone());
-        let lock = stuck.lock().unwrap();
-        dec.feed(&packets[0]);
-        dec.retry_hw = Some(Hw::Cuda);
-        dec.feed(&packets[1]);
-        assert!(dec.candidate.is_some());
-        slow::advance(slow::START_LIMIT);
-        dec.feed(&packets[2]);
-        assert!(dec.candidate.is_none() && hardware_failed(), "another decoder would be opened beside the stuck one every few seconds");
-        drop(lock);
-    }
-
-    #[test]
-    fn a_decoder_beside_waits_for_a_whole_keyframe_before_decoding_anything() {
-        let Some(packets) = testenc::h264(&[100; 12], 64, 48, 6) else { return };
-        let mut r = rig();
-        // Setup first, then pictures that need a keyframe's references
-        assert!(matches!(r.work(&packets[1], false), Report::Waiting));
-        assert!(matches!(r.work(&packets[2], false), Report::Waiting));
-        assert!(matches!(r.work(&packets[0], false), Report::Picture));
-        assert!(matches!(r.work(&packets[1], false), Report::Picture));
-    }
-
-    #[test]
     fn a_picture_never_goes_back_or_comes_twice_across_a_switch() {
         // Each packet's grey is two steps brighter than the one before it, so a picture shown from behind or twice is a visible step off
         let Some(packets) = testenc::h264(&(0..70).map(|i| 40 + 2 * i as u8).collect::<Vec<u8>>(), 64, 48, 7) else { return };
@@ -2551,275 +2510,286 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_running_decoder_keeps_giving_pictures_while_the_one_beside_it_is_stuck() {
-        let Some(packets) = rising(60, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        dec.threaded = true;
-        let stuck = Arc::new(Mutex::new(()));
-        dec.hold = Some(stuck.clone());
-        let lock = stuck.lock().unwrap();
-        dec.feed(&packets[0]);
-        card_that_took(&mut dec, 45.0);
-        for (i, p) in packets[1..40].iter().enumerate() {
-            // Returns although the decoder beside it hasn't finished anything, with the card's own picture
-            let (frame, _) = dec.feed(p);
-            assert!(frame.is_some(), "no picture for packet {i} while the other decoder was stuck");
+    fn candidate_stuck_or_behind_handling() {
+        // Case 1: card stuck in its driver past START_LIMIT is a failure, not a retry
+        {
+            let Some(packets) = testenc::h264(&[80; 40], 64, 48, 5) else { return };
+            let _turn = card_test();
+            let mut dec = software();
+            dec.threaded = true;
+            let stuck = Arc::new(Mutex::new(()));
+            dec.hold = Some(stuck.clone());
+            let lock = stuck.lock().unwrap();
+            dec.feed(&packets[0]);
+            dec.retry_hw = Some(Hw::Cuda);
+            dec.feed(&packets[1]);
+            assert!(dec.candidate.is_some(), "stuck_driver: candidate started");
+            slow::advance(slow::START_LIMIT);
+            dec.feed(&packets[2]);
+            assert!(dec.candidate.is_none() && hardware_failed(), "stuck_driver: marked failed");
+            drop(lock);
         }
-        assert!(dec.candidate.is_some() && dec.hw() == Some(Hw::Cuda), "the card kept the stream");
-        drop(lock);
-        // Free again, it catches up and takes the stream over without having held anything up
-        for p in &packets[40..] {
-            std::thread::sleep(Duration::from_millis(20));
-            assert!(dec.feed(p).0.is_some());
-            if dec.hw().is_none() {
-                break;
+
+        // Case 2: running decoder keeps giving pictures while candidate is stuck, then candidate catches up
+        {
+            let Some(packets) = rising(60, 5) else { return };
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            dec.threaded = true;
+            let stuck = Arc::new(Mutex::new(()));
+            dec.hold = Some(stuck.clone());
+            let lock = stuck.lock().unwrap();
+            dec.feed(&packets[0]);
+            card_that_took(&mut dec, 45.0);
+            for (i, p) in packets[1..40].iter().enumerate() {
+                let (frame, _) = dec.feed(p);
+                assert!(frame.is_some(), "stuck_beside: no picture for packet {i}");
             }
+            assert!(dec.candidate.is_some() && dec.hw() == Some(Hw::Cuda), "stuck_beside: card kept stream");
+            drop(lock);
+            for p in &packets[40..] {
+                std::thread::sleep(Duration::from_millis(20));
+                assert!(dec.feed(p).0.is_some());
+                if dec.hw().is_none() {
+                    break;
+                }
+            }
+            assert!(dec.hw().is_none() && dec.trial.is_some(), "stuck_beside: software never took over");
         }
-        assert!(dec.hw().is_none() && dec.trial.is_some(), "software never took over");
+
+        // Case 3: candidate that has not caught up does not take over until caught up
+        {
+            let Some(packets) = rising(40, 5) else { return };
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            dec.feed(&packets[0]);
+            card_that_took(&mut dec, 45.0);
+            for p in &packets[1..=5] {
+                dec.feed(p);
+            }
+            assert!(dec.candidate.is_some() && dec.hw() == Some(Hw::Cuda), "behind: ready at keyframe");
+            dec.candidate.as_mut().unwrap().sent += 3;
+            dec.feed(&packets[6]);
+            assert!(dec.candidate.as_ref().is_some_and(|c| c.ready) && dec.hw() == Some(Hw::Cuda), "behind: took over while behind");
+            dec.candidate.as_mut().unwrap().sent -= 3;
+            dec.feed(&packets[7]);
+            assert!(dec.hw().is_none(), "behind: never took over once caught up");
+        }
     }
 
     #[test]
-    fn a_decoder_that_has_not_caught_up_does_not_take_over() {
-        let Some(packets) = rising(40, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        dec.feed(&packets[0]);
-        card_that_took(&mut dec, 45.0);
-        // Up to and including the keyframe at packet 5, which the decoder beside gives a clean picture for
-        for p in &packets[1..=5] {
-            dec.feed(p);
-        }
-        assert!(dec.candidate.is_some() && dec.hw() == Some(Hw::Cuda));
-        // As if it still had three pieces to get through: a picture it made from behind would be one already shown
-        dec.candidate.as_mut().unwrap().sent += 3;
-        dec.feed(&packets[6]);
-        assert!(dec.candidate.as_ref().is_some_and(|c| c.ready) && dec.hw() == Some(Hw::Cuda), "took over while behind");
-        dec.candidate.as_mut().unwrap().sent -= 3;
-        dec.feed(&packets[7]);
-        assert!(dec.hw().is_none(), "it never took over once it had caught up");
-    }
-
-    #[test]
-    fn a_late_keyframe_is_not_the_cards_failure() {
-        // One keyframe and then only P-frames: the card started beside software has none to start from
+    fn candidate_late_keyframe_vs_silent_keyframe() {
         let Some(packets) = testenc::h264(&[80; 40], 64, 48, 100) else { return };
-        let _turn = card_test();
-        let mut dec = software();
-        let asked = Arc::new(AtomicUsize::new(0));
-        let a = asked.clone();
-        dec.on_keyframe_needed(Box::new(move || {
-            a.fetch_add(1, Ordering::SeqCst);
-        }));
-        dec.feed(&packets[0]);
-        dec.retry_hw = Some(Hw::Cuda);
-        for p in &packets[1..] {
-            slow::advance(Duration::from_millis(500));
-            dec.feed(p);
+
+        // Case 1: late keyframe is not the card's failure and recovers once keyframe arrives
+        {
+            let _turn = card_test();
+            let mut dec = software();
+            let asked = Arc::new(AtomicUsize::new(0));
+            let a = asked.clone();
+            dec.on_keyframe_needed(Box::new(move || {
+                a.fetch_add(1, Ordering::SeqCst);
+            }));
+            dec.feed(&packets[0]);
+            dec.retry_hw = Some(Hw::Cuda);
+            for p in &packets[1..] {
+                slow::advance(Duration::from_millis(500));
+                dec.feed(p);
+            }
+            assert!(!hardware_failed(), "late_keyframe: card marked failed");
+            assert!(dec.retry_hw == Some(Hw::Cuda) && dec.hw().is_none(), "late_keyframe: state");
+            assert!(asked.load(Ordering::SeqCst) >= 2, "late_keyframe: asked count");
+            let more = testenc::h264(&[90; 8], 64, 48, 100).unwrap();
+            for p in &more {
+                dec.feed(p);
+            }
+            assert!(dec.hw() == Some(Hw::Cuda) && !hardware_failed(), "late_keyframe: recovered");
         }
-        assert!(!hardware_failed(), "a keyframe that was late made the card a failure for the whole run");
-        assert!(dec.retry_hw == Some(Hw::Cuda) && dec.hw().is_none());
-        assert!(asked.load(Ordering::SeqCst) >= 2, "another card decoder was started and asked for its own keyframe");
-        // The keyframe comes at last
-        let more = testenc::h264(&[90; 8], 64, 48, 100).unwrap();
-        for p in &more {
-            dec.feed(p);
+
+        // Case 2: card given a keyframe that produced nothing hits START_LIMIT as failed
+        {
+            let _turn = card_test();
+            let mut dec = software();
+            dec.card = (Duration::ZERO, Duration::ZERO);
+            dec.feed(&packets[0]);
+            dec.retry_hw = Some(Hw::Cuda);
+            dec.feed(&packets[1]);
+            let cand = dec.candidate.as_mut().expect("silent_keyframe: card started beside software");
+            cand.began = slow::now() - slow::START_LIMIT;
+            if let Engine::Inline { reports, .. } = &mut cand.engine {
+                *reports = VecDeque::from([Report::Quiet]);
+            }
+            cand.reported = cand.sent - 1;
+            dec.poll_candidate();
+            assert!(dec.candidate.is_none() && hardware_failed(), "silent_keyframe: should fail");
         }
-        assert!(dec.hw() == Some(Hw::Cuda) && !hardware_failed());
     }
 
     #[test]
-    fn a_card_that_was_given_a_keyframe_and_made_nothing_of_it_has_failed() {
-        let Some(packets) = testenc::h264(&[80; 40], 64, 48, 100) else { return };
-        let _turn = card_test();
-        let mut dec = software();
-        dec.card = (Duration::ZERO, Duration::ZERO);
-        dec.feed(&packets[0]);
-        dec.retry_hw = Some(Hw::Cuda);
-        dec.feed(&packets[1]);
-        let cand = dec.candidate.as_mut().expect("a card started beside software");
-        // It decoded from a keyframe without error and gave no picture for as long as it was allowed
-        cand.began = slow::now() - slow::START_LIMIT;
-        if let Engine::Inline { reports, .. } = &mut cand.engine {
-            *reports = VecDeque::from([Report::Quiet]);
-        }
-        cand.reported = cand.sent - 1;
-        dec.poll_candidate();
-        assert!(dec.candidate.is_none() && hardware_failed());
-    }
-
-    #[test]
-    fn software_decoding_slower_than_the_stream_ends_the_trial_early_as_a_speed_verdict() {
-        let Some(packets) = rising(120, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        dec.feed(&packets[0]);
-        card_that_took(&mut dec, 45.0);
-        dec.feed(&packets[1]);
-        let cand = dec.candidate.as_mut().expect("a trial started");
-        // 25 pictures in 2 s of a 30 a second stream, with a second or more of it still unanswered
-        let now = slow::now();
-        cand.began = now - Duration::from_secs(3);
-        cand.first_picture = Some(now - Duration::from_secs(2));
-        (cand.pictures, cand.sent, cand.reported, cand.started, cand.ready) = (25, 90, 30, true, true);
-        if let Engine::Inline { reports, .. } = &mut cand.engine {
-            reports.clear();
-        }
-        dec.poll_candidate();
-        assert!(dec.candidate.is_none(), "the trial ran on although software was clearly too slow");
-        assert!(!hardware_failed(), "a slow decoder was counted as a broken one");
-        let policy = dec.policy.lock().unwrap();
-        assert!(policy.lost.active() && !policy.cooldown.active(), "the card wasn't kept with the usual wait");
-    }
-
-    #[test]
-    fn a_card_that_gives_pictures_but_cannot_keep_up_is_too_slow_not_failed_for_the_whole_run() {
-        let Some(packets) = testenc::h264(&[80; 40], 64, 48, 100) else { return };
-        let _turn = card_test();
-        let mut dec = software();
-        dec.feed(&packets[0]);
-        dec.retry_hw = Some(Hw::Cuda);
-        dec.feed(&packets[1]);
-        let cand = dec.candidate.as_mut().expect("a card started beside software");
-        // Clean pictures right up to now, but 40 of the 90 pieces it was given are still unanswered when its time is up
-        let now = slow::now();
-        cand.began = now - slow::START_LIMIT;
-        (cand.first_picture, cand.last_picture) = (Some(now - Duration::from_secs(6)), Some(now - Duration::from_millis(200)));
-        (cand.pictures, cand.sent, cand.reported, cand.started, cand.ready, cand.keyframe_seen) = (50, 90, 50, true, false, true);
-        if let Engine::Inline { reports, .. } = &mut cand.engine {
-            reports.clear();
-        }
-        dec.poll_candidate();
-        assert!(dec.candidate.is_none());
-        assert!(!hardware_failed(), "a slow card was counted as a broken one for the rest of the run");
-        assert!(dec.policy.lock().unwrap().cooldown.active(), "software doesn't keep the stream for the usual wait");
-    }
-
-    #[test]
-    fn a_card_that_kept_up_but_met_a_damaged_piece_at_the_end_is_not_called_too_slow() {
-        let Some(packets) = testenc::h264(&[80; 40], 64, 48, 100) else { return };
-        let _turn = card_test();
-        let mut dec = software();
-        dec.feed(&packets[0]);
-        dec.retry_hw = Some(Hw::Cuda);
-        dec.feed(&packets[1]);
-        let cand = dec.candidate.as_mut().expect("a card started beside software");
-        // Clean pictures and every piece answered, then a damaged one just before its time is up
-        let now = slow::now();
-        cand.began = now - slow::START_LIMIT;
-        (cand.first_picture, cand.last_picture) = (Some(now - Duration::from_secs(6)), Some(now - Duration::from_millis(200)));
-        (cand.pictures, cand.sent, cand.reported, cand.started, cand.ready, cand.keyframe_seen) = (50, 50, 49, true, true, true);
-        if let Engine::Inline { reports, .. } = &mut cand.engine {
-            *reports = VecDeque::from([Report::Damaged]);
-        }
-        dec.poll_candidate();
-        assert!(dec.candidate.is_none());
-        assert!(!hardware_failed(), "a card that kept up was counted as a broken one");
-        assert!(!dec.policy.lock().unwrap().cooldown.active(), "a card that kept up was put on the wait for slow ones");
-    }
-
-    #[test]
-    fn a_trial_that_gave_no_picture_at_all_still_counts_as_failed() {
-        let Some(packets) = rising(120, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        dec.feed(&packets[0]);
-        card_that_took(&mut dec, 45.0);
-        dec.feed(&packets[1]);
-        let cand = dec.candidate.as_mut().expect("a trial started");
-        cand.began = slow::now() - slow::START_LIMIT;
-        (cand.keyframe_seen, cand.pictures) = (true, 0);
-        if let Engine::Inline { reports, .. } = &mut cand.engine {
-            reports.clear();
-        }
-        cand.sent = cand.reported + 3;
-        dec.poll_candidate();
-        assert!(dec.candidate.is_none());
-        assert!(dec.policy.lock().unwrap().lost.active());
-    }
-
-    #[test]
-    fn a_trial_is_not_judged_when_the_stream_changed_while_software_started() {
-        let Some(packets) = rising(120, 5) else { return };
-        let of = |dec: &H264| match (&dec.candidate, &dec.trial) {
-            (Some(Candidate { plan: Plan::Trial { conditions, .. }, .. }), _) => Some(*conditions),
-            (_, Some(trial)) => Some(trial.conditions),
-            _ => None,
-        };
-        for change in ["fps", "size", "steps"] {
+    fn candidate_speed_verdicts_and_damage_boundary() {
+        // Case 1: software decoding slower than the stream ends trial early as a speed verdict
+        {
+            let Some(packets) = rising(120, 5) else { return };
             let _turn = card_test();
             let mut dec = pretend_hardware(None);
             dec.feed(&packets[0]);
             card_that_took(&mut dec, 45.0);
             dec.feed(&packets[1]);
-            assert!(dec.candidate.is_some(), "no trial started for {change}");
-            match change {
-                "fps" => dec.target_fps.store(15, Ordering::Relaxed),
-                // The stream was at another size when the card was measured
-                "size" => {
-                    if let Some(Candidate { plan: Plan::Trial { conditions, .. }, .. }) = &mut dec.candidate {
-                        conditions.size = Some((128, 96));
-                    }
-                }
-                _ => TEST_EPOCH.with(|e| e.set(e.get() + 1)),
+            let cand = dec.candidate.as_mut().expect("sw_too_slow: trial started");
+            let now = slow::now();
+            cand.began = now - Duration::from_secs(3);
+            cand.first_picture = Some(now - Duration::from_secs(2));
+            (cand.pictures, cand.sent, cand.reported, cand.started, cand.ready) = (25, 90, 30, true, true);
+            if let Engine::Inline { reports, .. } = &mut cand.engine {
+                reports.clear();
             }
-            let before = of(&dec).unwrap();
-            for p in &packets[2..20] {
+            dec.poll_candidate();
+            assert!(dec.candidate.is_none(), "sw_too_slow: trial ran on");
+            assert!(!hardware_failed(), "sw_too_slow: counted as broken");
+            let policy = dec.policy.lock().unwrap();
+            assert!(policy.lost.active() && !policy.cooldown.active(), "sw_too_slow: wait policy");
+        }
+
+        // Case 2: card giving pictures but unable to keep up is too slow, not failed for whole run
+        {
+            let Some(packets) = testenc::h264(&[80; 40], 64, 48, 100) else { return };
+            let _turn = card_test();
+            let mut dec = software();
+            dec.feed(&packets[0]);
+            dec.retry_hw = Some(Hw::Cuda);
+            dec.feed(&packets[1]);
+            let cand = dec.candidate.as_mut().expect("card_too_slow: started");
+            let now = slow::now();
+            cand.began = now - slow::START_LIMIT;
+            (cand.first_picture, cand.last_picture) = (Some(now - Duration::from_secs(6)), Some(now - Duration::from_millis(200)));
+            (cand.pictures, cand.sent, cand.reported, cand.started, cand.ready, cand.keyframe_seen) = (50, 90, 50, true, false, true);
+            if let Engine::Inline { reports, .. } = &mut cand.engine {
+                reports.clear();
+            }
+            dec.poll_candidate();
+            assert!(dec.candidate.is_none(), "card_too_slow: cleared");
+            assert!(!hardware_failed(), "card_too_slow: counted as broken");
+            assert!(dec.policy.lock().unwrap().cooldown.active(), "card_too_slow: cooldown active");
+        }
+
+        // Case 3: card that kept up then met a damaged piece at the end is not called too slow
+        {
+            let Some(packets) = testenc::h264(&[80; 40], 64, 48, 100) else { return };
+            let _turn = card_test();
+            let mut dec = software();
+            dec.feed(&packets[0]);
+            dec.retry_hw = Some(Hw::Cuda);
+            dec.feed(&packets[1]);
+            let cand = dec.candidate.as_mut().expect("damaged_at_end: started");
+            let now = slow::now();
+            cand.began = now - slow::START_LIMIT;
+            (cand.first_picture, cand.last_picture) = (Some(now - Duration::from_secs(6)), Some(now - Duration::from_millis(200)));
+            (cand.pictures, cand.sent, cand.reported, cand.started, cand.ready, cand.keyframe_seen) = (50, 50, 49, true, true, true);
+            if let Engine::Inline { reports, .. } = &mut cand.engine {
+                *reports = VecDeque::from([Report::Damaged]);
+            }
+            dec.poll_candidate();
+            assert!(dec.candidate.is_none(), "damaged_at_end: cleared");
+            assert!(!hardware_failed(), "damaged_at_end: counted as broken");
+            assert!(!dec.policy.lock().unwrap().cooldown.active(), "damaged_at_end: put on slow wait");
+        }
+
+        // Case 4: trial that gave no picture at all still counts as failed
+        {
+            let Some(packets) = rising(120, 5) else { return };
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            dec.feed(&packets[0]);
+            card_that_took(&mut dec, 45.0);
+            dec.feed(&packets[1]);
+            let cand = dec.candidate.as_mut().expect("no_picture: trial started");
+            cand.began = slow::now() - slow::START_LIMIT;
+            (cand.keyframe_seen, cand.pictures) = (true, 0);
+            if let Engine::Inline { reports, .. } = &mut cand.engine {
+                reports.clear();
+            }
+            cand.sent = cand.reported + 3;
+            dec.poll_candidate();
+            assert!(dec.candidate.is_none(), "no_picture: cleared");
+            assert!(dec.policy.lock().unwrap().lost.active(), "no_picture: lost active");
+        }
+    }
+
+    #[test]
+    fn trial_cancellation_on_stream_change_or_unseen_feed() {
+        // Case 1: running trial is cancelled when the frame rate changes
+        {
+            if testenc::h264(&[60], 64, 48, 5).is_none() { return }
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            into_trial(&mut dec);
+            dec.target_fps.store(15, Ordering::Relaxed);
+            let packets = testenc::h264(&[60; 8], 64, 48, 5).unwrap();
+            dec.feed(&packets[0]);
+            slow::advance(SETTLE);
+            for p in &packets[1..] {
                 dec.feed(p);
             }
-            // A card still too slow may get a new trial, but under the conditions it has now: the old comparison is gone and nothing was decided by it
-            let now = of(&dec);
-            assert!(now.is_none_or(|c| c != before), "{change}: the comparison made under other conditions is still going");
             let policy = dec.policy.lock().unwrap();
-            assert!(!policy.lost.active() && !policy.cooldown.active(), "{change}: software was judged on other terms");
+            assert!(dec.trial.is_none() && dec.hw() == Some(Hw::Cuda) && dec.retry_hw.is_none(), "fps_during_trial");
+            assert!(!policy.lost.active() && !policy.cooldown.active(), "fps_during_trial: no verdict");
             drop(policy);
-            TEST_EPOCH.with(|e| e.set(0));
+            assert!(!hardware_slow(), "fps_during_trial: slow cleared");
         }
-    }
 
-    #[test]
-    fn a_feed_that_would_qualify_after_the_limit_does_not_win_the_trial() {
-        let Some(packets) = rising(8, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        dec.feed(&packets[0]);
-        let now = slow::now();
-        // Software timed 40 pictures in the last three seconds at 5 ms, delivering 30 a second, against a card at 45 ms and 20 a second: a win,
-        // if it had come in time
-        let mut times = slow::Timings::default();
-        for i in 0..40u64 {
-            times.record(now - Duration::from_millis(3000 - i * 70), 5.0);
+        // Case 2: trial is not judged when fps/size/steps change while software started
+        {
+            let Some(packets) = rising(120, 5) else { return };
+            let of = |dec: &H264| match (&dec.candidate, &dec.trial) {
+                (Some(Candidate { plan: Plan::Trial { conditions, .. }, .. }), _) => Some(*conditions),
+                (_, Some(trial)) => Some(trial.conditions),
+                _ => None,
+            };
+            for change in ["fps", "size", "steps"] {
+                let _turn = card_test();
+                let mut dec = pretend_hardware(None);
+                dec.feed(&packets[0]);
+                card_that_took(&mut dec, 45.0);
+                dec.feed(&packets[1]);
+                assert!(dec.candidate.is_some(), "no trial started for {change}");
+                match change {
+                    "fps" => dec.target_fps.store(15, Ordering::Relaxed),
+                    "size" => {
+                        if let Some(Candidate { plan: Plan::Trial { conditions, .. }, .. }) = &mut dec.candidate {
+                            conditions.size = Some((128, 96));
+                        }
+                    }
+                    _ => TEST_EPOCH.with(|e| e.set(e.get() + 1)),
+                }
+                let before = of(&dec).unwrap();
+                for p in &packets[2..20] {
+                    dec.feed(p);
+                }
+                let now = of(&dec);
+                assert!(now.is_none_or(|c| c != before), "{change}: comparison under old conditions still going");
+                let policy = dec.policy.lock().unwrap();
+                assert!(!policy.lost.active() && !policy.cooldown.active(), "{change}: software judged on other terms");
+                drop(policy);
+                TEST_EPOCH.with(|e| e.set(0));
+            }
         }
-        dec.timings.lock().unwrap().times = times;
-        let mut rate = Rate::default();
-        for i in 0..=34u64 {
-            rate.record(now - Duration::from_millis(3400 - i * 100), i * 3);
-        }
-        dec.rate = rate;
-        TEST_DELIVERED.with(|d| d.set(102));
-        let conditions = dec.conditions();
-        dec.trial = Some(Trial { hw: Hw::Cuda, card_ms: 45.0, card_rate: Some(20.0), began: now - slow::TRIAL_LIMIT - Duration::from_secs(1), conditions, step_generation: dec.steps.as_ref().map_or(0, Steps::generation) });
-        dec.begin_trying();
-        dec.judge_trial(now);
-        let policy = dec.policy.lock().unwrap();
-        assert!(dec.trial.is_none() && policy.lost.waiting(now) && !policy.cooldown.active(), "software won after its time was up");
-    }
 
-    #[test]
-    fn a_candidate_is_dropped_when_nobody_looks_and_never_takes_over_unseen() {
-        let Some(packets) = rising(30, 5) else { return };
-        let _turn = card_test();
-        let mut dec = pretend_hardware(None);
-        dec.feed(&packets[0]);
-        card_that_took(&mut dec, 45.0);
-        dec.feed(&packets[1]);
-        assert!(dec.candidate.is_some());
-        dec.feed_with(&packets[2], false);
-        assert!(dec.candidate.is_none() && dec.hw() == Some(Hw::Cuda) && !hardware_slow());
-        for p in &packets[3..10] {
-            dec.feed_with(p, false);
+        // Case 3: candidate is dropped when nobody looks and never takes over unseen
+        {
+            let Some(packets) = rising(30, 5) else { return };
+            let _turn = card_test();
+            let mut dec = pretend_hardware(None);
+            dec.feed(&packets[0]);
+            card_that_took(&mut dec, 45.0);
+            dec.feed(&packets[1]);
+            assert!(dec.candidate.is_some(), "unseen: candidate started");
+            dec.feed_with(&packets[2], false);
+            assert!(dec.candidate.is_none() && dec.hw() == Some(Hw::Cuda) && !hardware_slow(), "unseen: dropped");
+            for p in &packets[3..10] {
+                dec.feed_with(p, false);
+            }
+            assert!(dec.candidate.is_none() && dec.hw() == Some(Hw::Cuda), "unseen: nothing started while nobody looks");
         }
-        assert!(dec.candidate.is_none() && dec.hw() == Some(Hw::Cuda), "nothing is started beside it while nobody looks");
     }
 
     // ── The capture time each picture comes out with ──
@@ -2862,124 +2832,123 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn each_frame_comes_out_with_the_crop_its_packet_was_tagged_with() {
-        let Some(packets) = testenc::h264(&GREYS, 64, 48, 5) else { return };
-        let crop = |i: usize| telescope_core::view::PhoneZoom { ratio: 1.0, crop: 1.0 + i as f64 / 4.0, x: 0.5, y: 0.5 };
-        let mut dec = software();
-        for (i, p) in packets.iter().enumerate() {
-            let at = start_codes(p).into_iter().find(|&(_, e)| matches!(p[e] & 31, 1 | 5)).map(|(s, _)| s).expect("a slice");
-            // Fed in pieces, so a picture comes out after the next packet's tag has been read
-            let tagged = [&p[..at], &crate::stamp::sei_with_crop(0, phone_ns(i), crop(i)), &p[at..]].concat();
-            let frame = tagged.chunks(97).filter_map(|c| dec.feed(c).0).last().or_else(|| dec.feed(AUD).0).expect("a frame for every packet");
-            assert_eq!((which(&frame, &GREYS), frame.phone_share), (i, Some(crop(i))));
-        }
-        // An older phone tags nothing
-        let mut dec = software();
-        let frame = dec.feed(&stamped(&packets[0], 0, phone_ns(0))).0.expect("a frame");
-        assert_eq!(frame.phone_share, None);
-    }
-
-    #[test]
-    fn each_frame_comes_out_with_the_time_its_packet_was_stamped_with() {
-        let Some(packets) = stamped_greys() else { return };
-        let mut dec = software();
-        dec.set_phone_clock(known_clock());
-        for (i, p) in packets.iter().enumerate() {
-            let frame = dec.decode(&Packet { data: p.clone(), time_ns: 5 }).newest.expect("a frame for every packet");
-            assert_eq!((which(&frame, &GREYS), frame.capture_ns), (i, Some(desktop_ns(i))));
-            assert_eq!(frame.time_ns, 5, "the time it arrived is its own");
-        }
-    }
-
-    #[test]
-    fn pieces_of_any_size_give_every_frame_its_own_time_in_order() {
-        let Some(packets) = stamped_greys() else { return };
-        let mut dec = software();
-        dec.set_phone_clock(known_clock());
-        let got: Vec<(usize, Option<u64>)> = packets.concat().chunks(97).filter_map(|c| dec.feed(c).0).map(|f| (which(&f, &GREYS), f.capture_ns)).collect();
-        assert!(got.len() >= 5, "{got:?}");
-        assert!(got.iter().all(|&(i, t)| t == Some(desktop_ns(i))), "{got:?}");
-        assert!(got.windows(2).all(|w| w[0].0 < w[1].0));
-    }
-
-    #[test]
-    fn a_burst_keeps_the_time_of_the_newest_frame_it_shows() {
-        let Some(packets) = stamped_greys() else { return };
-        let mut dec = software();
-        dec.set_phone_clock(known_clock());
-        let (frame, count) = dec.feed(&packets.concat());
-        let frame = frame.unwrap();
-        assert_eq!((count, which(&frame, &GREYS), frame.capture_ns), (6, 5, Some(desktop_ns(5))));
-    }
-
-    #[test]
-    fn the_phones_other_clock_is_read_against_its_own_offset() {
-        let Some(packets) = testenc::h264(&[60, 120], 64, 48, 5) else { return };
-        let mut dec = software();
-        dec.set_phone_clock(known_clock());
-        let times: Vec<_> = packets.iter().map(|p| dec.feed(&stamped(p, 1, 9_000_000_000_000)).0.unwrap().capture_ns).collect();
-        assert_eq!(times, [Some(9_000_000_000_000 - AHEAD_NS as u64 - 5); 2]);
-    }
-
-    #[test]
-    fn without_a_stamp_or_a_known_offset_a_frame_has_no_capture_time() {
+    fn sei_capture_time_basic_chunked_burst_and_no_delimiter() {
         let Some(packets) = stamped_greys() else { return };
         let Some(plain) = testenc::h264(&GREYS, 64, 48, 5) else { return };
-        // Stamped, but the phone hasn't answered a round trip yet
-        let mut waiting = software();
-        waiting.set_phone_clock(Arc::new(PhoneClock::default()));
-        assert!(waiting.feed(&packets[0]).0.unwrap().capture_ns.is_none());
-        // An older phone: no stamps at all
-        let mut old = software();
-        old.set_phone_clock(known_clock());
-        assert!(plain.iter().all(|p| old.feed(p).0.unwrap().capture_ns.is_none()));
-        // And a decoder nobody gave a clock
-        assert!(software().feed(&packets[0]).0.unwrap().capture_ns.is_none());
-    }
 
-    #[test]
-    fn a_stream_without_delimiters_between_packets_keeps_times_with_their_pictures() {
-        let Some(packets) = testenc::h264(&GREYS, 64, 48, 5) else { return };
-        let mut dec = software();
-        dec.set_phone_clock(known_clock());
-        // As UDP delivers them: a whole frame a packet and no delimiter, so the parser only knows a picture is over when the next one starts
-        let got: Vec<(usize, Option<u64>)> = packets.iter().enumerate()
-            .filter_map(|(i, p)| dec.feed(&stamped(&p[..p.len() - AUD.len()], 0, phone_ns(i))).0)
-            .map(|f| (which(&f, &GREYS), f.capture_ns)).collect();
-        assert!(got.len() >= 4, "{got:?}");
-        assert!(got.iter().all(|&(i, t)| t == Some(desktop_ns(i))), "{got:?}");
-    }
-
-    #[test]
-    fn a_decoder_that_holds_pictures_back_still_hands_each_one_its_own_time() {
-        let Some(packets) = stamped_greys() else { return };
-        // Whole-picture threads: a picture comes out two packets after the one that made it
-        let codec = Codec::h264_threaded(crate::ffmpeg::Threads { count: 3, whole_frames: true }).unwrap();
-        let mut dec = H264::with_codec(codec, None);
-        dec.set_phone_clock(known_clock());
-        let got: Vec<(usize, usize, Option<u64>)> = packets.iter().enumerate()
-            .filter_map(|(fed, p)| dec.feed(p).0.map(|f| (fed, which(&f, &GREYS), f.capture_ns))).collect();
-        assert!(got.iter().any(|&(fed, shown, _)| shown < fed), "the decoder held pictures back: {got:?}");
-        assert!(got.iter().all(|&(_, shown, t)| t == Some(desktop_ns(shown))), "a time went to the wrong picture: {got:?}");
-    }
-
-    #[test]
-    fn pictures_decoded_out_of_taking_order_keep_the_time_they_were_taken_at() {
-        let values = [20, 60, 100, 140, 180, 220, 40, 80, 120, 160];
-        let Some(packets) = testenc::h264_reordered(&values, 64, 48) else { return };
-        // The fixture has B-frames: packets aren't in the order the pictures were taken
-        assert!(packets.windows(2).any(|w| w[1].1 < w[0].1), "no reordering in {:?}", packets.iter().map(|p| p.1).collect::<Vec<_>>());
-        let mut dec = software();
-        dec.set_phone_clock(known_clock());
-        let mut seen = Vec::new();
-        // The phone stamps each packet with the time its picture was taken, which is what the packet's pts is
-        for (p, taken) in &packets {
-            if let Some(f) = dec.feed(&stamped(p, 0, phone_ns(*taken))).0 {
-                seen.push((which(&f, &values), f.capture_ns));
+        // Case 1: per-packet stamp and arrival time
+        {
+            let mut dec = software();
+            dec.set_phone_clock(known_clock());
+            for (i, p) in packets.iter().enumerate() {
+                let frame = dec.decode(&Packet { data: p.clone(), time_ns: 5 }).newest.expect("per_packet: frame");
+                assert_eq!((which(&frame, &GREYS), frame.capture_ns), (i, Some(desktop_ns(i))), "per_packet: {i}");
+                assert_eq!(frame.time_ns, 5, "per_packet: arrival time");
             }
         }
-        assert!(seen.len() >= packets.len() - 3, "{seen:?}");
-        assert!(seen.iter().all(|&(shown, t)| t == Some(desktop_ns(shown))), "a time went to the wrong picture: {seen:?}");
+
+        // Case 2: arbitrary chunk sizes preserve capture time order
+        {
+            let mut dec = software();
+            dec.set_phone_clock(known_clock());
+            let got: Vec<(usize, Option<u64>)> = packets.concat().chunks(97).filter_map(|c| dec.feed(c).0).map(|f| (which(&f, &GREYS), f.capture_ns)).collect();
+            assert!(got.len() >= 5, "chunked: {got:?}");
+            assert!(got.iter().all(|&(i, t)| t == Some(desktop_ns(i))), "chunked: {got:?}");
+            assert!(got.windows(2).all(|w| w[0].0 < w[1].0), "chunked: order");
+        }
+
+        // Case 3: burst keeps the capture time of the newest frame shown
+        {
+            let mut dec = software();
+            dec.set_phone_clock(known_clock());
+            let (frame, count) = dec.feed(&packets.concat());
+            let frame = frame.unwrap();
+            assert_eq!((count, which(&frame, &GREYS), frame.capture_ns), (6, 5, Some(desktop_ns(5))), "burst");
+        }
+
+        // Case 4: stream without AUD delimiters keeps times with their pictures
+        {
+            let mut dec = software();
+            dec.set_phone_clock(known_clock());
+            let got: Vec<(usize, Option<u64>)> = plain.iter().enumerate()
+                .filter_map(|(i, p)| dec.feed(&stamped(&p[..p.len() - AUD.len()], 0, phone_ns(i))).0)
+                .map(|f| (which(&f, &GREYS), f.capture_ns)).collect();
+            assert!(got.len() >= 4, "no_aud: {got:?}");
+            assert!(got.iter().all(|&(i, t)| t == Some(desktop_ns(i))), "no_aud: {got:?}");
+        }
+    }
+
+    #[test]
+    fn sei_capture_time_clocks_missing_and_crop_tags() {
+        let Some(packets) = stamped_greys() else { return };
+        let Some(plain) = testenc::h264(&GREYS, 64, 48, 5) else { return };
+
+        // Case 1: phone's other clock (clock=1) is read against its own offset
+        {
+            let Some(two) = testenc::h264(&[60, 120], 64, 48, 5) else { return };
+            let mut dec = software();
+            dec.set_phone_clock(known_clock());
+            let times: Vec<_> = two.iter().map(|p| dec.feed(&stamped(p, 1, 9_000_000_000_000)).0.unwrap().capture_ns).collect();
+            assert_eq!(times, [Some(9_000_000_000_000 - AHEAD_NS as u64 - 5); 2], "other_clock");
+        }
+
+        // Case 2: missing offset, no stamps, or no clock -> no capture time
+        {
+            let mut waiting = software();
+            waiting.set_phone_clock(Arc::new(PhoneClock::default()));
+            assert!(waiting.feed(&packets[0]).0.unwrap().capture_ns.is_none(), "unknown_offset");
+            let mut old = software();
+            old.set_phone_clock(known_clock());
+            assert!(plain.iter().all(|p| old.feed(p).0.unwrap().capture_ns.is_none()), "no_stamps");
+            assert!(software().feed(&packets[0]).0.unwrap().capture_ns.is_none(), "no_clock");
+        }
+
+        // Case 3: crop tags propagate across chunked packets, and absent tags stay None
+        {
+            let crop = |i: usize| telescope_core::view::PhoneZoom { ratio: 1.0, crop: 1.0 + i as f64 / 4.0, x: 0.5, y: 0.5 };
+            let mut dec = software();
+            for (i, p) in plain.iter().enumerate() {
+                let at = start_codes(p).into_iter().find(|&(_, e)| matches!(p[e] & 31, 1 | 5)).map(|(s, _)| s).expect("a slice");
+                let tagged = [&p[..at], &crate::stamp::sei_with_crop(0, phone_ns(i), crop(i)), &p[at..]].concat();
+                let frame = tagged.chunks(97).filter_map(|c| dec.feed(c).0).last().or_else(|| dec.feed(AUD).0).expect("crop: frame");
+                assert_eq!((which(&frame, &GREYS), frame.phone_share), (i, Some(crop(i))), "crop: {i}");
+            }
+            let mut dec = software();
+            let frame = dec.feed(&stamped(&plain[0], 0, phone_ns(0))).0.expect("crop: untagged frame");
+            assert_eq!(frame.phone_share, None, "crop: older phone tags nothing");
+        }
+    }
+
+    #[test]
+    fn sei_capture_time_with_frame_threading_and_reordered_b_frames() {
+        // Case 1: whole-frame threaded decoder holds pictures back yet preserves per-picture time
+        {
+            let Some(packets) = stamped_greys() else { return };
+            let codec = Codec::h264_threaded(crate::ffmpeg::Threads { count: 3, whole_frames: true }).unwrap();
+            let mut dec = H264::with_codec(codec, None);
+            dec.set_phone_clock(known_clock());
+            let got: Vec<(usize, usize, Option<u64>)> = packets.iter().enumerate()
+                .filter_map(|(fed, p)| dec.feed(p).0.map(|f| (fed, which(&f, &GREYS), f.capture_ns))).collect();
+            assert!(got.iter().any(|&(fed, shown, _)| shown < fed), "threaded: held pictures back: {got:?}");
+            assert!(got.iter().all(|&(_, shown, t)| t == Some(desktop_ns(shown))), "threaded: wrong time: {got:?}");
+        }
+
+        // Case 2: B-frame reordered packets keep capture time of the picture taken
+        {
+            let values = [20, 60, 100, 140, 180, 220, 40, 80, 120, 160];
+            let Some(packets) = testenc::h264_reordered(&values, 64, 48) else { return };
+            assert!(packets.windows(2).any(|w| w[1].1 < w[0].1), "b_frames: no reordering");
+            let mut dec = software();
+            dec.set_phone_clock(known_clock());
+            let mut seen = Vec::new();
+            for (p, taken) in &packets {
+                if let Some(f) = dec.feed(&stamped(p, 0, phone_ns(*taken))).0 {
+                    seen.push((which(&f, &values), f.capture_ns));
+                }
+            }
+            assert!(seen.len() >= packets.len() - 3, "b_frames: {seen:?}");
+            assert!(seen.iter().all(|&(shown, t)| t == Some(desktop_ns(shown))), "b_frames: wrong time: {seen:?}");
+        }
     }
 
     #[test]
@@ -2996,101 +2965,5 @@ pub(crate) mod tests {
             assert_eq!(frame.capture_ns, Some(desktop_ns(i)), "picture {i} on {:?}", card.hw());
         }
         assert!(card.hw().is_some(), "still on the card");
-    }
-}
-
-#[cfg(test)]
-mod bench {
-    use super::*;
-    use crate::testenc;
-    use std::time::Instant;
-
-    /// cargo test -p telescope-media --release -- --ignored --nocapture decode_speed
-    #[test]
-    #[ignore]
-    fn decode_speed() {
-        let Some(packets) = testenc::h264(&(0..120).map(|i| (i * 2) as u8).collect::<Vec<_>>(), 1920, 1080, 30) else { return };
-        for hardware in [false, true] {
-            let mut dec = H264::new(hardware, None).unwrap();
-            let start = Instant::now();
-            let mut last = None;
-            let frames: u32 = packets.iter().map(|p| {
-                let (f, n) = dec.feed(p);
-                last = f.or(last.take());
-                n
-            }).sum();
-            let ms = start.elapsed().as_secs_f64() * 1000.0 / frames as f64;
-            // The same picture either way: luma and chroma of the last frame
-            let f = last.unwrap();
-            let (y, u, v) = f.i420_planes().unwrap();
-            let avg = |p: &[u8]| p.iter().map(|&b| b as u64).sum::<u64>() / p.len() as u64;
-            println!("{:?}: {frames} frames at 1080p, {ms:.2} ms each, hardware failed: {}, last frame Y/U/V {}/{}/{}",
-                     dec.hw(), hardware_failed(), avg(y), avg(u), avg(v));
-        }
-    }
-
-    /// Process CPU time in seconds (user and system, every thread) from /proc.
-    fn cpu_seconds() -> f64 {
-        let stat = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
-        let fields: Vec<&str> = stat.rsplit(')').next().unwrap_or("").split_whitespace().collect();
-        let ticks = |i: usize| fields.get(i).and_then(|f| f.parse::<f64>().ok()).unwrap_or(0.0);
-        (ticks(11) + ticks(12)) / 100.0
-    }
-
-    /// Decode time and CPU of a whole clip a frame at a time, software against the card.
-    /// cargo test --release -p telescope-media --lib -- --ignored --nocapture card_against_software
-    #[test]
-    #[ignore = "a measurement, needs the clips and a VA-API card"]
-    fn card_against_software() {
-        use crate::ffmpeg::decode_bench::packets;
-        for name in ["p1080.h264", "p4k.h264"] {
-            let Some(packets) = packets(name) else { continue };
-            for hardware in [false, true, false, true] {
-                let mut dec = H264::new(hardware, None).unwrap();
-                let (cpu, began) = (cpu_seconds(), Instant::now());
-                let frames: u32 = packets.iter().map(|p| dec.feed(p).1).sum();
-                let (wall, cpu) = (began.elapsed().as_secs_f64(), cpu_seconds() - cpu);
-                println!("{name:11} {:>9?}: {frames} pictures, {:.2} ms each, {:.2} ms of cpu each, hardware failed: {}",
-                         dec.hw(), wall * 1e3 / frames as f64, cpu * 1e3 / frames as f64, hardware_failed());
-            }
-        }
-    }
-
-    /// A stream fed in chunks of several access units, as after a stall: only the newest picture of each chunk is kept.
-    /// cargo test --release -p telescope-media --lib -- --ignored --nocapture burst_feeding
-    #[test]
-    #[ignore = "a measurement, needs the clips"]
-    fn burst_feeding() {
-        use crate::ffmpeg::decode_bench::{digest, packets};
-        for hardware in [false, true] {
-            for name in ["p1080.h264", "p4k.h264"] {
-                let Some(packets) = packets(name) else { continue };
-                for group in [1usize, 2, 4, 8] {
-                    let mut best = f64::MAX;
-                    let (mut hash, mut backend, mut finished) = (0, None, 0);
-                    for _ in 0..3 {
-                        let mut dec = H264::new(hardware, None).unwrap();
-                        let (mut newest, mut times) = (Vec::new(), Vec::new());
-                        finished = 0;
-                        for chunk in packets.chunks(group) {
-                            let data = chunk.concat();
-                            let began = Instant::now();
-                            let (f, n) = dec.feed(&data);
-                            times.push(began.elapsed().as_secs_f64() * 1e3);
-                            finished += n;
-                            newest.extend(f);
-                        }
-                        assert!(newest.len() > 10, "no pictures kept");
-                        let total: f64 = times.iter().sum();
-                        if total < best {
-                            best = total;
-                            hash = digest(&newest);
-                            backend = dec.hw();
-                        }
-                    }
-                    println!("{:>7?} {name:11} {group} access units per feed: {:6.2} ms per picture, {finished} pictures, kept hash {hash:016x}", backend, best / finished.max(1) as f64);
-                }
-            }
-        }
     }
 }

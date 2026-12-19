@@ -1032,66 +1032,62 @@ mod tests {
     }
 
     #[test]
-    fn a_newer_build_shows_the_update_button() {
+    fn check_updates_header_and_status_for_newer_current_and_missing() {
         let (mut plugin, mut host, fake) = env();
         assert_eq!(plugin.header_widget().unwrap().props["shown"], false);
         assert!(!button_shown(&host));
         assert!(host.is_scheduled("first") && host.is_scheduled("tick"));
         plugin.on_event(&mut host, &Event::TimerFired { owner: "updates".into(), token: "first".into() });
         assert_eq!(*fake.channels.lock().unwrap(), vec!["nightly"]);
-        assert!(button_shown(&host));
+        assert!(button_shown(&host), "newer build shows header button");
         assert!(last_props(&host, "header")["tip"].as_str().unwrap().contains("0.6.0 nightly 200"));
+
+        // Up to date and no release yet
+        *fake.result.lock().unwrap() = Some(Ok(Some(manifest("0.5.0", 150, ""))));
+        plugin.check(&mut host, true);
+        assert_eq!(plugin.status_text(&host).0, "You have the latest version.");
+        assert!(!button_shown(&host), "up to date hides header button");
+        *fake.result.lock().unwrap() = Some(Ok(None));
+        plugin.set_channel(&mut host, "stable");
+        assert_eq!(fake.channels.lock().unwrap().last().unwrap(), "stable");
+        assert_eq!(plugin.status_text(&host).0, "There's no stable release yet.");
+
+        // A newer phone app opens settings on updates
+        plugin.on_event(&mut host, &Event::UpdateRequested);
+        assert!(host.calls.contains(&"open_settings about".to_string()));
     }
 
     #[test]
-    fn reset_puts_the_channel_and_checking_back_and_keeps_the_last_check() {
-        let (mut plugin, mut host, _fake) = env();
-        plugin.set_config(&json!({"channel": "stable", "auto_check": false, "keep_portable": true, "last_check": 1234.0})).unwrap();
-        assert!(plugin.reset_shown());
-        plugin.reset(&mut host);
-        let default = plugin.built_channel.clone();
-        assert_eq!(plugin.get_config(), json!({"channel": default, "auto_check": true, "last_check": plugin.last_check, "keep_portable": false}));
-        assert!(plugin.last_check >= 1234.0);
-        assert!(!plugin.reset_shown());
-        assert_eq!(last_props(&host, SECTION)["reset-shown"], false);
-        assert!(host.calls.iter().any(|c| c == "schedule_save"));
-    }
-
-    #[test]
-    fn the_daily_check_waits_a_day_and_skips_source_checkouts() {
+    fn auto_check_runs_on_launch_waits_a_day_and_skips_dev() {
         let (mut plugin, mut host, fake) = env();
         plugin.maybe_auto_check(&mut host);
         plugin.maybe_auto_check(&mut host);
-        assert_eq!(fake.channels.lock().unwrap().len(), 1);
+        assert_eq!(fake.channels.lock().unwrap().len(), 1, "waits a day");
         plugin.last_check = 0.0;
         plugin.built_channel = "dev".into();
         plugin.maybe_auto_check(&mut host);
-        assert_eq!(fake.channels.lock().unwrap().len(), 1);
-    }
+        assert_eq!(fake.channels.lock().unwrap().len(), 1, "skips source checkouts");
 
-    #[test]
-    fn each_launch_checks_even_if_the_last_check_was_recent() {
+        // Each launch checks even if the last check was recent
         let (mut plugin, mut host, fake) = env();
         plugin.set_config(&json!({"last_check": now() - 60.0})).unwrap();
         plugin.maybe_auto_check(&mut host);
-        assert_eq!(*fake.channels.lock().unwrap(), vec!["nightly"]);
+        assert_eq!(*fake.channels.lock().unwrap(), vec!["nightly"], "launch checks despite recent last_check");
         plugin.maybe_auto_check(&mut host);
-        assert_eq!(fake.channels.lock().unwrap().len(), 1);
+        assert_eq!(fake.channels.lock().unwrap().len(), 1, "does not repeat immediately");
     }
 
     #[test]
-    fn background_failures_stay_quiet_but_a_manual_check_explains() {
+    fn offline_check_stays_quiet_retries_on_tick_and_explains_manually() {
         let (mut plugin, mut host, fake) = env();
         *fake.result.lock().unwrap() = Some(Err("Couldn't check for updates. Check the internet connection.".into()));
         plugin.check(&mut host, false);
-        assert_eq!(plugin.status_text(&host), (String::new(), "status_dim"));
+        assert_eq!(plugin.status_text(&host), (String::new(), "status_dim"), "background failure stays quiet");
         assert!(!button_shown(&host));
         plugin.check(&mut host, true);
-        assert_eq!(plugin.status_text(&host).1, "status_err");
-    }
+        assert_eq!(plugin.status_text(&host).1, "status_err", "manual failure explains");
 
-    #[test]
-    fn a_launch_without_internet_checks_again_on_the_next_tick() {
+        // A launch without internet retries on the next tick
         let (mut plugin, mut host, fake) = env();
         *fake.result.lock().unwrap() = Some(Err("Couldn't check for updates. Check the internet connection.".into()));
         plugin.maybe_auto_check(&mut host);
@@ -1104,25 +1100,20 @@ mod tests {
     }
 
     #[test]
-    fn up_to_date_and_no_release_yet() {
-        let (mut plugin, mut host, fake) = env();
-        *fake.result.lock().unwrap() = Some(Ok(Some(manifest("0.5.0", 150, ""))));
-        plugin.check(&mut host, true);
-        assert_eq!(plugin.status_text(&host).0, "You have the latest version.");
-        assert!(!button_shown(&host));
-        *fake.result.lock().unwrap() = Some(Ok(None));
-        plugin.set_channel(&mut host, "stable");
-        assert_eq!(fake.channels.lock().unwrap().last().unwrap(), "stable");
-        assert_eq!(plugin.status_text(&host).0, "There's no stable release yet.");
-    }
-
-    #[test]
-    fn updating_downloads_installs_relaunches_and_quits() {
+    fn update_relaunches_and_quits_or_stays_open_on_relaunch_error() {
         let (mut plugin, mut host, fake) = env();
         plugin.check(&mut host, false);
         plugin.update_now(&mut host);
         assert_eq!(*fake.relaunched.lock().unwrap(), vec![vec!["start.sh".to_string(), "--after-update".into()]]);
         assert_eq!(quits(&host), 1);
+
+        let (mut plugin, mut host, fake) = env();
+        plugin.check(&mut host, false);
+        fake.relaunch_fails.store(true, Ordering::SeqCst);
+        plugin.update_now(&mut host);
+        assert_eq!(quits(&host), 0, "relaunch failure stays open");
+        assert!(!plugin.busy());
+        assert!(plugin.status_text(&host).0.contains("reopen Telescope"));
     }
 
     // An unzipped Windows copy updates through the installer
@@ -1153,76 +1144,29 @@ mod tests {
     }
 
     #[test]
-    fn an_all_users_install_updates_through_the_setup_as_admin_and_quits_for_it() {
+    fn windows_admin_and_per_user_update_routing() {
+        // All-users install updates through the setup as admin and quits for it
         let (mut plugin, mut host, fake) = all_users_env();
         plugin.check(&mut host, false);
         assert!(plugin.updates_as_admin() && !plugin.moves_on_update());
         assert!(plugin.status_text(&host).0.contains("needs admin permission"));
-        // The folder isn't writable, yet that isn't a blocker: the setup does the work
-        assert_eq!(plugin.update_blocker(), None);
+        assert_eq!(plugin.update_blocker(), None, "setup handles unwritable folder");
         assert_eq!(last_props(&host, "updates")["update-text"], "Update and restart");
         plugin.update_now(&mut host);
         assert_eq!(*fake.admin_asked.lock().unwrap(), vec![updates::WINDOWS_SETUP_ASSET.to_string()]);
         assert!(fake.asked_for.lock().unwrap().is_empty(), "nothing was swapped in place");
-        // The setup restarts Telescope itself
         assert_eq!(quits(&host), 1);
         assert!(fake.relaunched.lock().unwrap().is_empty());
-    }
 
-    #[test]
-    fn saying_no_at_the_admin_prompt_says_so_offers_the_release_page_and_can_be_retried() {
-        let (mut plugin, mut host, fake) = all_users_env();
-        plugin.check(&mut host, false);
-        *fake.admin_result.lock().unwrap() = Some(Err(setup_move::declined_text()));
-        fake.admin_refused.store(true, Ordering::SeqCst);
-        plugin.update_now(&mut host);
-        assert_eq!(quits(&host), 0);
-        assert_eq!(plugin.status_text(&host), (setup_move::declined_text(), "status_err"));
-        let props = last_props(&host, "updates");
-        assert_eq!((props["busy"].clone(), props["update-text"].clone(), props["retry-shown"].clone()), (false.into(), "Open download page".into(), true.into()));
-        // The button now opens the release page instead of asking again
-        plugin.update_now(&mut host);
-        assert_eq!(*fake.opened.lock().unwrap(), vec!["https://notes".to_string()]);
-        assert_eq!(fake.admin_asked.lock().unwrap().len(), 1);
-        // Try again checks once more and the update is offered as before
-        plugin.try_again(&mut host);
-        assert!(!plugin.admin_declined);
-        assert_eq!(last_props(&host, "updates")["update-text"], "Update and restart");
-        plugin.update_now(&mut host);
-        assert_eq!(fake.admin_asked.lock().unwrap().len(), 2);
-        assert_eq!(quits(&host), 1);
-    }
-
-    #[test]
-    fn a_failure_before_the_setup_ran_is_a_message_and_the_update_can_be_tried_again() {
-        let (mut plugin, mut host, fake) = all_users_env();
-        plugin.check(&mut host, false);
-        // The download failed: the setup never got to ask for admin
-        *fake.admin_result.lock().unwrap() = Some(Err("The download failed. Check the internet connection and try again.".into()));
-        plugin.update_now(&mut host);
-        assert_eq!(plugin.status_text(&host), ("The download failed. Check the internet connection and try again.".to_string(), "status_err"));
-        assert!(!plugin.admin_declined);
-        assert_eq!(last_props(&host, "updates")["update-text"], "Update and restart");
-        // Windows couldn't start the setup as admin: the release page is offered, as after a No
-        *fake.admin_result.lock().unwrap() = Some(Err(setup_move::not_started_text()));
-        fake.admin_refused.store(true, Ordering::SeqCst);
-        plugin.update_now(&mut host);
-        assert_eq!(plugin.status_text(&host), (setup_move::not_started_text(), "status_err"));
-        assert_eq!(last_props(&host, "updates")["update-text"], "Open download page");
-    }
-
-    #[test]
-    fn an_all_users_install_without_a_setup_in_the_release_gets_the_release_page() {
+        // All-users install without a setup asset falls back to release page
         let (mut plugin, mut host, fake) = all_users_env();
         *fake.result.lock().unwrap() = Some(Ok(Some(newer())));
         plugin.check(&mut host, false);
         assert!(!plugin.updates_as_admin());
         assert!(plugin.update_blocker().is_some());
         assert_eq!(last_props(&host, "updates")["update-text"], "Open download page");
-    }
 
-    #[test]
-    fn a_per_user_install_updates_in_place_with_no_prompt() {
+        // Per-user install updates in place with no admin prompt
         let (mut plugin, mut host, fake) = env();
         fake.windows.store(true, Ordering::SeqCst);
         *fake.result.lock().unwrap() = Some(Ok(Some(with_setup())));
@@ -1234,20 +1178,53 @@ mod tests {
     }
 
     #[test]
-    fn an_unzipped_copy_updates_through_the_installer_and_says_so() {
+    fn windows_admin_prompt_decline_and_pre_setup_failures() {
+        // Declining admin prompt says so, offers the release page, and can be retried
+        let (mut plugin, mut host, fake) = all_users_env();
+        plugin.check(&mut host, false);
+        *fake.admin_result.lock().unwrap() = Some(Err(setup_move::declined_text()));
+        fake.admin_refused.store(true, Ordering::SeqCst);
+        plugin.update_now(&mut host);
+        assert_eq!(quits(&host), 0);
+        assert_eq!(plugin.status_text(&host), (setup_move::declined_text(), "status_err"));
+        let props = last_props(&host, "updates");
+        assert_eq!((props["busy"].clone(), props["update-text"].clone(), props["retry-shown"].clone()), (false.into(), "Open download page".into(), true.into()));
+        plugin.update_now(&mut host);
+        assert_eq!(*fake.opened.lock().unwrap(), vec!["https://notes".to_string()]);
+        assert_eq!(fake.admin_asked.lock().unwrap().len(), 1);
+        plugin.try_again(&mut host);
+        assert!(!plugin.admin_declined);
+        assert_eq!(last_props(&host, "updates")["update-text"], "Update and restart");
+        plugin.update_now(&mut host);
+        assert_eq!(fake.admin_asked.lock().unwrap().len(), 2);
+        assert_eq!(quits(&host), 1);
+
+        // A failure before the setup ran stays retryable; failure to start as admin offers download page
+        let (mut plugin, mut host, fake) = all_users_env();
+        plugin.check(&mut host, false);
+        *fake.admin_result.lock().unwrap() = Some(Err("The download failed. Check the internet connection and try again.".into()));
+        plugin.update_now(&mut host);
+        assert_eq!(plugin.status_text(&host), ("The download failed. Check the internet connection and try again.".to_string(), "status_err"));
+        assert!(!plugin.admin_declined);
+        assert_eq!(last_props(&host, "updates")["update-text"], "Update and restart");
+        *fake.admin_result.lock().unwrap() = Some(Err(setup_move::not_started_text()));
+        fake.admin_refused.store(true, Ordering::SeqCst);
+        plugin.update_now(&mut host);
+        assert_eq!(plugin.status_text(&host), (setup_move::not_started_text(), "status_err"));
+        assert_eq!(last_props(&host, "updates")["update-text"], "Open download page");
+    }
+
+    #[test]
+    fn unzipped_copy_moves_via_installer_unless_kept_portable() {
         let (mut plugin, mut host, fake) = unzipped_env();
         plugin.check(&mut host, false);
         assert!(plugin.moves_on_update());
         assert!(plugin.status_text(&host).0.contains("installs it for your user"));
-        // The installer needs no writable folder, so a move has no blocker
         *fake.blocker.lock().unwrap() = Some("Telescope's folder isn't writable.".into());
-        assert_eq!(plugin.update_blocker(), None);
+        assert_eq!(plugin.update_blocker(), None, "move has no folder-writable blocker");
         plugin.update_now(&mut host);
         assert_eq!(*fake.asked_for.lock().unwrap(), vec![(updates::WINDOWS_SETUP_ASSET.to_string(), true)]);
-    }
 
-    #[test]
-    fn keeping_it_portable_updates_in_place_with_the_zip() {
         let (mut plugin, mut host, fake) = unzipped_env();
         plugin.check(&mut host, false);
         assert_eq!(last_props(&host, SECTION)["portable-shown"], true);
@@ -1259,22 +1236,21 @@ mod tests {
     }
 
     #[test]
-    fn no_move_without_a_setup_or_with_the_driver_in_this_folder() {
+    fn move_eligibility_portable_switch_and_driver_cache() {
+        // No move without a setup asset or with the camera driver in this folder
         let (mut plugin, mut host, fake) = unzipped_env();
-        *fake.result.lock().unwrap() = Some(Ok(Some(newer()))); // from before the installer
+        *fake.result.lock().unwrap() = Some(Ok(Some(newer())));
         plugin.check(&mut host, false);
-        assert!(!plugin.moves_on_update());
+        assert!(!plugin.moves_on_update(), "no setup asset");
         *fake.result.lock().unwrap() = Some(Ok(Some(with_setup())));
         plugin.check(&mut host, false);
-        fake.driver_here.store(true, Ordering::SeqCst); // deleting this folder would take the camera
+        fake.driver_here.store(true, Ordering::SeqCst);
         plugin.driver_here = Mutex::new(None);
-        assert!(!plugin.moves_on_update());
+        assert!(!plugin.moves_on_update(), "driver in this folder");
         plugin.update_now(&mut host);
         assert!(!fake.asked_for.lock().unwrap()[0].1);
-    }
 
-    #[test]
-    fn an_installed_copy_never_moves_and_hides_the_portable_switch() {
+        // Installed copy never moves and hides the portable switch
         let (mut plugin, mut host, fake) = unzipped_env();
         fake.unzipped.store(false, Ordering::SeqCst);
         plugin.check(&mut host, false);
@@ -1283,10 +1259,8 @@ mod tests {
         fake.unzipped.store(true, Ordering::SeqCst);
         plugin.refresh(&mut host);
         assert_eq!(last_props(&host, SECTION)["portable-shown"], true);
-    }
 
-    #[test]
-    fn the_camera_driver_check_is_remembered_for_half_a_minute() {
+        // Camera driver check is remembered for half a minute
         let (mut plugin, mut host, fake) = unzipped_env();
         plugin.check(&mut host, false);
         let before = *fake.driver_asked.lock().unwrap();
@@ -1299,7 +1273,7 @@ mod tests {
     }
 
     #[test]
-    fn the_installed_copy_starting_marks_the_old_folder_with_the_build() {
+    fn move_marks_old_folder_while_in_place_marks_nothing() {
         let (mut plugin, mut host, fake) = unzipped_env();
         plugin.check(&mut host, false);
         *fake.installed.lock().unwrap() = Some(Ok((200, InstallResult {
@@ -1309,10 +1283,7 @@ mod tests {
         plugin.update_now(&mut host);
         assert_eq!(*fake.started_from.lock().unwrap(), vec![200]);
         assert_eq!(quits(&host), 1);
-    }
 
-    #[test]
-    fn an_in_place_update_marks_nothing() {
         let (mut plugin, mut host, fake) = env();
         plugin.check(&mut host, false);
         plugin.update_now(&mut host);
@@ -1320,18 +1291,22 @@ mod tests {
     }
 
     #[test]
-    fn an_update_that_cant_restart_stays_open_and_says_so() {
+    fn streaming_blocks_updates_and_defers_restart_until_stop() {
+        // Cannot start update while streaming
         let (mut plugin, mut host, fake) = env();
         plugin.check(&mut host, false);
-        fake.relaunch_fails.store(true, Ordering::SeqCst);
+        host.streaming = true;
+        plugin.on_event(&mut host, &Event::StreamStarted { url: "x".into() });
+        let props = last_props(&host, SECTION);
+        assert_eq!(props["update-enabled"], false);
+        assert!(props["status-text"].as_str().unwrap().contains("Stop streaming to update"));
         plugin.update_now(&mut host);
-        assert_eq!(quits(&host), 0);
-        assert!(!plugin.busy());
-        assert!(plugin.status_text(&host).0.contains("reopen Telescope"));
-    }
+        assert_eq!(*fake.installs.lock().unwrap(), 0);
+        host.streaming = false;
+        plugin.on_event(&mut host, &Event::StreamStopped);
+        assert_eq!(last_props(&host, SECTION)["update-enabled"], true);
 
-    #[test]
-    fn an_update_that_lands_during_a_stream_restarts_only_once_it_stops() {
+        // An update that lands during a stream restarts only once it stops
         let (mut plugin, mut host, fake) = env();
         plugin.check(&mut host, false);
         plugin.phase = Phase::Downloading;
@@ -1350,20 +1325,22 @@ mod tests {
     }
 
     #[test]
-    fn a_stream_that_is_still_starting_counts_as_streaming() {
+    fn starting_stream_counts_as_streaming_immediately() {
         let (mut plugin, mut host, fake) = env();
         plugin.check(&mut host, false);
-        // The order of a real start: it begins and wakes the phone (no worker yet, so no on_stream_starting), the host thread hears of it
         host.starting = true;
         plugin.on_event(&mut host, &Event::StreamStartBegan);
         assert_eq!(last_props(&host, SECTION)["update-enabled"], false);
         plugin.update_now(&mut host);
         assert_eq!(*fake.installs.lock().unwrap(), 0);
-        // An install that was already downloading sees it too, so it leaves adb alone while the phone wakes
+        // An install that was already downloading sees it too, both via event and direct hook
         plugin.phase = Phase::Downloading;
         plugin.streaming.store(false, Ordering::SeqCst);
+        plugin.on_stream_start_began(&mut host);
+        assert!(plugin.streaming.load(Ordering::SeqCst), "direct hook sets flag before event arrives");
+        plugin.streaming.store(false, Ordering::SeqCst);
         plugin.on_event(&mut host, &Event::StreamStartBegan);
-        assert!(plugin.streaming.load(Ordering::SeqCst));
+        assert!(plugin.streaming.load(Ordering::SeqCst), "event sets flag");
         // An update that lands meanwhile waits, and goes once the start has failed
         plugin.on_installed(&mut host, Ok((200, InstallResult { relaunch: vec!["start.sh".into()], skipped: vec![] })));
         assert!(fake.relaunched.lock().unwrap().is_empty() && quits(&host) == 0);
@@ -1373,35 +1350,10 @@ mod tests {
         assert!(host.is_scheduled("restart"));
     }
 
+    // What Python's `except Exception` catches: failures, panics, and blockers never leave the card stuck
     #[test]
-    fn a_download_sees_a_start_before_the_event_for_it_arrives() {
-        let (mut plugin, mut host, _fake) = env();
-        plugin.check(&mut host, false);
-        plugin.phase = Phase::Downloading;
-        plugin.streaming.store(false, Ordering::SeqCst);
-        // The flow calls the hook as the start begins, on the host thread, while the event is still queued
-        plugin.on_stream_start_began(&mut host);
-        assert!(plugin.streaming.load(Ordering::SeqCst));
-    }
-
-    #[test]
-    fn no_update_while_streaming() {
-        let (mut plugin, mut host, fake) = env();
-        plugin.check(&mut host, false);
-        host.streaming = true;
-        plugin.on_event(&mut host, &Event::StreamStarted { url: "x".into() });
-        let props = last_props(&host, SECTION);
-        assert_eq!(props["update-enabled"], false);
-        assert!(props["status-text"].as_str().unwrap().contains("Stop streaming to update"));
-        plugin.update_now(&mut host);
-        assert_eq!(*fake.installs.lock().unwrap(), 0);
-        host.streaming = false;
-        plugin.on_event(&mut host, &Event::StreamStopped);
-        assert_eq!(last_props(&host, SECTION)["update-enabled"], true);
-    }
-
-    #[test]
-    fn a_failed_update_says_why_and_keeps_running() {
+    fn update_errors_panics_and_blockers_stay_recoverable() {
+        // Failed install says why and keeps running
         let (mut plugin, mut host, fake) = env();
         plugin.check(&mut host, false);
         *fake.installed.lock().unwrap() = Some(Err("The download didn't match its checksum.".into()));
@@ -1409,11 +1361,8 @@ mod tests {
         assert_eq!(plugin.status_text(&host), ("The download didn't match its checksum.".to_string(), "status_err"));
         assert_eq!(quits(&host), 0);
         assert!(!plugin.busy());
-    }
 
-    // What Python's `except Exception` catches: a check or an install that goes wrong in a way nobody planned for ends as a message
-    #[test]
-    fn a_bug_in_a_check_or_an_install_ends_as_a_message_not_a_stuck_card() {
+        // Panics in check or install end as a message, not a stuck card
         let (mut plugin, mut host, fake) = env();
         fake.fetch_panics.store(true, Ordering::SeqCst);
         plugin.check(&mut host, true);
@@ -1426,6 +1375,16 @@ mod tests {
         assert!(!plugin.busy());
         assert_eq!(plugin.status_text(&host), ("The update failed.".to_string(), "status_err"));
         assert_eq!(quits(&host), 0);
+
+        // A copy that can't replace itself links to the release page
+        let (mut plugin, mut host, fake) = env();
+        plugin.check(&mut host, false);
+        *fake.blocker.lock().unwrap() = Some("This is a source checkout. Update it with git.".into());
+        plugin.on_event(&mut host, &Event::StreamStopped);
+        assert_eq!(last_props(&host, SECTION)["update-text"], "Open download page");
+        plugin.on_ui(&mut host, &UiEvent { ui: SECTION.into(), callback: "update".into(), args: vec![] });
+        assert_eq!(*fake.opened.lock().unwrap(), vec!["https://notes"]);
+        assert_eq!(*fake.installs.lock().unwrap(), 0);
     }
 
     /// The real download and install, with only the network, the installer, adb and restarting stood in for.
@@ -1532,12 +1491,12 @@ mod tests {
     }
 
     #[test]
-    fn the_installer_route_stops_adb_then_relaunches_the_installed_copy() {
+    fn installer_route_stops_adb_relaunches_and_marks_actual_build() {
         let body = b"setup".to_vec();
         let setup = real_asset(updates::WINDOWS_SETUP_ASSET, &body);
         let zip = real_asset(updates::platform_asset(&newer()).unwrap().name.as_str(), b"zip");
         let m = release(200, &[&setup, &zip]);
-        let served = vec![(setup.url.clone(), body), (updates::manifest_url("nightly"), release_json(&m))];
+        let served = vec![(setup.url.clone(), body.clone()), (updates::manifest_url("nightly"), release_json(&m))];
         let (mut plugin, mut host, backend, root) = real_env("installer-route", true, served);
         plugin.check(&mut host, false);
         assert!(plugin.moves_on_update());
@@ -1548,12 +1507,8 @@ mod tests {
         assert_eq!(*backend.relaunched.lock().unwrap(), [argv]);
         assert_eq!(*backend.marked.lock().unwrap(), [200], "marked in this folder once the installed copy is started, should it not start");
         assert_eq!(quits(&host), 1);
-    }
 
-    // Through the installer
-    #[test]
-    fn a_setup_replaced_before_its_download_marks_the_build_that_went_in() {
-        let body = b"setup".to_vec();
+        // Setup replaced before download marks the build that actually went in
         let fresh = real_asset(updates::WINDOWS_SETUP_ASSET, &body);
         let stale = Asset { url: "https://h/stale".into(), sha256: "a".repeat(64), ..fresh.clone() };
         let (old, latest) = (release(200, &[&stale]), release(201, &[&fresh]));
@@ -1566,9 +1521,9 @@ mod tests {
         assert_eq!(quits(&host), 1);
     }
 
-    // _spawn_install: a stream started meanwhile may run over USB, so adb is left alone on either route
+    // _spawn_install: a stream started meanwhile may run over USB, so adb is left alone; otherwise zip route stops adb too
     #[test]
-    fn a_stream_that_started_during_the_download_keeps_adb() {
+    fn zip_route_stops_adb_and_streaming_keeps_adb() {
         let body = b"setup".to_vec();
         let setup = real_asset(updates::WINDOWS_SETUP_ASSET, &body);
         let zip = real_asset(updates::platform_asset(&newer()).unwrap().name.as_str(), b"zip");
@@ -1576,7 +1531,6 @@ mod tests {
         let served = vec![(setup.url.clone(), body), (updates::manifest_url("nightly"), release_json(&m))];
         let (mut plugin, mut host, backend, _root) = real_env("adb-kept", true, served);
         plugin.check(&mut host, false);
-        // The host thread hears of the stream before the download ends; this backend runs in line, so the flag is what it reads
         let stream = plugin.streaming.clone();
         let asked = Arc::new(AtomicBool::new(false));
         let b = asked.clone();
@@ -1588,12 +1542,11 @@ mod tests {
         let (done, _) = backend.install_via_setup(&m, &setup, &mut |_| {}, &|| false, &streaming).unwrap();
         assert_eq!(done, 200);
         assert!(asked.load(Ordering::SeqCst));
-        assert_eq!(*backend.order.lock().unwrap(), ["setup"]);
-    }
+        assert_eq!(*backend.order.lock().unwrap(), ["setup"], "streaming keeps adb");
 
-    // The zip route stops adb too (an old zip's platform-tools): Python does it before either install
-    #[test]
-    fn the_zip_route_stops_adb_as_well_and_installs_the_build_it_downloaded() {
+        if cfg!(windows) {
+            return; // the archive below is the Linux one
+        }
         let files: &[(&str, &[u8])] = &[("telescope-rs", b"new")];
         let archive = telescope_core::testing::scratch_dir("zip-route-archive").join("a.tar.gz");
         {
@@ -1613,12 +1566,8 @@ mod tests {
         let stale = Asset { name: name.clone(), url: "https://h/stale".into(), sha256: "a".repeat(64), size: body.len() as u64 };
         let fresh = real_asset(&name, &body);
         let (old, latest) = (release(200, &[&stale]), release(201, &[&fresh]));
-        // The nightly was replaced before its download: the file served at the old address is the new build's
         let served = vec![(stale.url.clone(), body.clone()), (fresh.url.clone(), body), (updates::manifest_url("nightly"), release_json(&latest))];
         let (mut plugin, mut host, backend, root) = real_env("zip-route", false, served);
-        if cfg!(windows) {
-            return; // the archive here is the Linux one
-        }
         plugin.available = Some(old);
         plugin.update_now(&mut host);
         assert_eq!(*backend.order.lock().unwrap(), ["stop adb"]);
@@ -1630,38 +1579,34 @@ mod tests {
     }
 
     #[test]
-    fn a_copy_that_cant_replace_itself_links_to_the_release() {
-        let (mut plugin, mut host, fake) = env();
-        plugin.check(&mut host, false);
-        *fake.blocker.lock().unwrap() = Some("This is a source checkout. Update it with git.".into());
-        plugin.on_event(&mut host, &Event::StreamStopped);
-        assert_eq!(last_props(&host, SECTION)["update-text"], "Open download page");
-        plugin.on_ui(&mut host, &UiEvent { ui: SECTION.into(), callback: "update".into(), args: vec![] });
-        assert_eq!(*fake.opened.lock().unwrap(), vec!["https://notes"]);
-        assert_eq!(*fake.installs.lock().unwrap(), 0);
-    }
-
-    #[test]
-    fn config_round_trips_and_defaults_to_the_build_s_channel() {
-        let (mut plugin, _host, _fake) = env();
+    fn config_round_trip_reset_and_channel_change() {
+        let (mut plugin, mut host, _fake) = env();
         plugin.set_config(&json!({"channel": "stable", "auto_check": false, "last_check": 5.0})).unwrap();
         assert_eq!(plugin.get_config(), json!({"channel": "stable", "auto_check": false, "last_check": 5.0, "keep_portable": false}));
         plugin.set_config(&json!({"channel": "bogus", "last_check": "x", "keep_portable": "yes"})).unwrap();
         assert_eq!(plugin.get_config(), json!({"channel": "nightly", "auto_check": true, "last_check": 0.0, "keep_portable": false}));
         plugin.set_config(&json!({"keep_portable": true})).unwrap();
         assert_eq!(plugin.get_config()["keep_portable"], true);
-    }
 
-    #[test]
-    fn a_channel_set_from_the_saved_settings_forgets_the_versions_of_the_old_one() {
-        let (mut plugin, _host, _fake) = env();
+        // Changing channel from saved settings forgets versions from the old channel; same channel keeps them
         plugin.available = Some(manifest("9.9.9", 99, "n"));
         plugin.latest = Some(manifest("9.9.9", 99, "n"));
         plugin.set_config(&json!({"channel": "stable"})).unwrap();
-        assert!(plugin.available.is_none() && plugin.latest.is_none());
+        assert!(plugin.available.is_none() && plugin.latest.is_none(), "channel change clears versions");
         plugin.available = Some(manifest("9.9.9", 99, "n"));
         plugin.set_config(&json!({"channel": "stable"})).unwrap();
         assert!(plugin.available.is_some(), "the same channel keeps what was found");
+
+        // Reset restores defaults and keeps last_check
+        plugin.set_config(&json!({"channel": "stable", "auto_check": false, "keep_portable": true, "last_check": 1234.0})).unwrap();
+        assert!(plugin.reset_shown());
+        plugin.reset(&mut host);
+        let default = plugin.built_channel.clone();
+        assert_eq!(plugin.get_config(), json!({"channel": default, "auto_check": true, "last_check": plugin.last_check, "keep_portable": false}));
+        assert!(plugin.last_check >= 1234.0);
+        assert!(!plugin.reset_shown());
+        assert_eq!(last_props(&host, SECTION)["reset-shown"], false);
+        assert!(host.calls.iter().any(|c| c == "schedule_save"));
     }
 
     // The four saved keys against what Python saved for every config fixture
@@ -1683,13 +1628,6 @@ mod tests {
         }
         assert!(seen > 0);
         assert_eq!(UpdatesPlugin::new(Arc::new(Fake::default()), "dev").get_config(), json!({"channel": "stable", "auto_check": true, "last_check": 0.0, "keep_portable": false}));
-    }
-
-    #[test]
-    fn a_newer_phone_app_opens_settings_on_updates() {
-        let (mut plugin, mut host, _fake) = env();
-        plugin.on_event(&mut host, &Event::UpdateRequested);
-        assert!(host.calls.contains(&"open_settings about".to_string()));
     }
 
     #[test]

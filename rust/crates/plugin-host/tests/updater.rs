@@ -126,27 +126,32 @@ fn a_newer_release_is_only_mentioned_by_default() {
 }
 
 #[test]
-fn with_auto_update_on_a_plugin_thats_on_is_replaced_and_stays_on() {
+fn auto_update_replaces_enabled_newer_plugin_and_skips_disabled_or_not_newer() {
     let p = plugins();
     install(&p, "extra", "1.0", true);
     p.switches.set_switch(AUTO_UPDATE, true).unwrap();
     let mut u = updater(&p, &Arc::new(GitHub::new()));
     check(&p, &mut u);
     let now = item(&p, "extra");
-    assert!(now.version == "1.1" && now.enabled, "{now:?}");
+    assert!(now.version == "1.1" && now.enabled, "enabled plugin updated: {now:?}");
     assert_eq!(u.updated.get("extra").map(String::as_str), Some("1.1"));
     assert!(u.newer(&p, &now).is_none());
-}
 
-#[test]
-fn auto_update_leaves_a_plugin_thats_off_alone() {
     let p = plugins();
     install(&p, "extra", "1.0", false);
     p.switches.set_switch(AUTO_UPDATE, true).unwrap();
     let github = Arc::new(GitHub::new());
     let mut u = updater(&p, &github);
     check(&p, &mut u);
-    assert!(item(&p, "extra").version == "1.0" && u.newer(&p, &item(&p, "extra")).is_some() && github.asked().len() == 1);
+    assert!(item(&p, "extra").version == "1.0" && u.newer(&p, &item(&p, "extra")).is_some() && github.asked().len() == 1, "disabled plugin left alone");
+
+    let p = plugins();
+    install(&p, "extra", "1.1", true);
+    p.switches.set_switch(AUTO_UPDATE, true).unwrap();
+    let mut u = updater(&p, &Arc::new(GitHub { tag: "v1.2".into(), data: zip_bytes("extra", "1.0"), ..GitHub::new() }));
+    check(&p, &mut u);
+    let now = item(&p, "extra");
+    assert!(now.version == "1.1" && now.enabled && u.updated.is_empty(), "non-newer zip ignored");
 }
 
 #[test]
@@ -176,28 +181,25 @@ fn a_release_auto_update_tried_isnt_downloaded_again() {
 }
 
 #[test]
-fn offline_nothing_happens_and_nothing_is_said() {
+fn offline_and_check_disabled_stay_quiet() {
     let p = plugins();
     install(&p, "extra", "1.0", true);
     p.switches.set_switch(AUTO_UPDATE, true).unwrap();
     let mut u = updater(&p, &Arc::new(GitHub { offline: true, ..GitHub::new() }));
     let changed = check(&p, &mut u);
-    assert!(u.newer(&p, &item(&p, "extra")).is_none() && item(&p, "extra").version == "1.0" && changed);
-}
+    assert!(u.newer(&p, &item(&p, "extra")).is_none() && item(&p, "extra").version == "1.0" && changed, "offline is silent");
 
-#[test]
-fn with_the_check_off_github_isnt_asked() {
     let p = plugins();
     install(&p, "extra", "1.0", true);
     p.switches.set_switch(CHECK_UPDATES, false).unwrap();
     p.switches.set_switch(AUTO_UPDATE, true).unwrap();
     let github = Arc::new(GitHub::new());
     check(&p, &mut updater(&p, &github));
-    assert!(github.asked().is_empty());
+    assert!(github.asked().is_empty(), "check_updates=false does not query github");
 }
 
 #[test]
-fn a_download_that_fails_isnt_tried_again_every_hour() {
+fn failed_download_backs_off_in_session_and_retries_after_restart() {
     let p = plugins();
     install(&p, "extra", "1.0", true);
     p.switches.set_switch(AUTO_UPDATE, true).unwrap();
@@ -207,34 +209,19 @@ fn a_download_that_fails_isnt_tried_again_every_hour() {
     check(&p, &mut u);
     // The next hourly tick, the release still cached as newer
     check(&p, &mut u);
-    assert_eq!(github.zips_asked(), 1);
+    assert_eq!(github.zips_asked(), 1, "corrupt download not retried immediately");
     assert!(item(&p, "extra").version == "1.0" && u.newer(&p, &item(&p, "extra")).unwrap().tag == "v1.1");
-}
 
-#[test]
-fn a_download_that_failed_is_tried_again_after_a_restart() {
     let p = plugins();
     install(&p, "extra", "1.0", true);
     p.switches.set_switch(AUTO_UPDATE, true).unwrap();
     // The connection dropped mid-download
     check(&p, &mut updater(&p, &Arc::new(GitHub { offline_downloads: true, ..GitHub::new() })));
-    assert_eq!(item(&p, "extra").version, "1.0");
+    assert_eq!(item(&p, "extra").version, "1.0", "still old version after offline download");
     let mut u = updater(&p, &Arc::new(GitHub::new()));
     // A day later
     u.cache_mut().repos.clear();
     u.cache().save();
     check(&p, &mut u);
-    assert_eq!(item(&p, "extra").version, "1.1");
-}
-
-#[test]
-fn a_release_whose_zip_isnt_newer_isnt_installed() {
-    let p = plugins();
-    install(&p, "extra", "1.1", true);
-    p.switches.set_switch(AUTO_UPDATE, true).unwrap();
-    // Mislabelled
-    let mut u = updater(&p, &Arc::new(GitHub { tag: "v1.2".into(), data: zip_bytes("extra", "1.0"), ..GitHub::new() }));
-    check(&p, &mut u);
-    let now = item(&p, "extra");
-    assert!(now.version == "1.1" && now.enabled && u.updated.is_empty());
+    assert_eq!(item(&p, "extra").version, "1.1", "retried and installed after restart");
 }

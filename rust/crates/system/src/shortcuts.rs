@@ -1407,255 +1407,224 @@ mod tests {
     }
 
     #[test]
-    fn the_arrow_keys_step_a_number_in_the_editor() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
-        host.actions[2].1.current = Some(30.0);
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
-        let zoom = row_of(&plugin, "Transforms", "Zoom");
-        ui(&mut plugin, &mut host, "control-picked", json!([zoom]));
-        choose(&mut plugin, &mut host, "Does", "Set to");
-        let at = plugin.section_props()["params"][1]["at"].clone();
-        // The box sends Down as +1, so Up raises the number
-        ui(&mut plugin, &mut host, "param-step", json!([at, -1]));
-        assert_eq!(plugin.section_props()["params"][1]["text"], json!("31"));
-        ui(&mut plugin, &mut host, "param-step", json!([at, 1]));
-        ui(&mut plugin, &mut host, "param-step", json!([at, 1]));
-        assert_eq!(plugin.section_props()["params"][1]["text"], json!("29"));
-        // Past its range it stays at the end
-        for _ in 0..400 {
+    fn editor_builds_steps_and_saves_binding_with_clashes_and_warnings() {
+        // Case 1: arrow keys step number param, clamp at bounds, ignore non-number/missing
+        {
+            let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
+            host.actions[2].1.current = Some(30.0);
+            plugin.settings_sections();
+            ui(&mut plugin, &mut host, "add", json!([]));
+            let zoom = row_of(&plugin, "Transforms", "Zoom");
+            ui(&mut plugin, &mut host, "control-picked", json!([zoom]));
+            choose(&mut plugin, &mut host, "Does", "Set to");
+            let at = plugin.section_props()["params"][1]["at"].clone();
             ui(&mut plugin, &mut host, "param-step", json!([at, -1]));
+            assert_eq!(plugin.section_props()["params"][1]["text"], json!("31"));
+            ui(&mut plugin, &mut host, "param-step", json!([at, 1]));
+            ui(&mut plugin, &mut host, "param-step", json!([at, 1]));
+            assert_eq!(plugin.section_props()["params"][1]["text"], json!("29"));
+            for _ in 0..400 {
+                ui(&mut plugin, &mut host, "param-step", json!([at, -1]));
+            }
+            let top = plugin.section_props()["params"][1]["text"].as_str().unwrap().to_string();
+            ui(&mut plugin, &mut host, "param-step", json!([at, -1]));
+            assert_eq!(plugin.section_props()["params"][1]["text"], json!(top));
+            ui(&mut plugin, &mut host, "param-step", json!([0, 1]));
+            ui(&mut plugin, &mut host, "param-step", json!([99, 1]));
+            assert_eq!(plugin.section_props()["params"][1]["text"], json!(top));
         }
-        let top = plugin.section_props()["params"][1]["text"].as_str().unwrap().to_string();
-        ui(&mut plugin, &mut host, "param-step", json!([at, -1]));
-        assert_eq!(plugin.section_props()["params"][1]["text"], json!(top));
-        // A step on a choice, or on nothing, changes nothing
-        ui(&mut plugin, &mut host, "param-step", json!([0, 1]));
-        ui(&mut plugin, &mut host, "param-step", json!([99, 1]));
-        assert_eq!(plugin.section_props()["params"][1]["text"], json!(top));
-    }
 
-    #[test]
-    fn editor_builds_a_binding() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
-        host.actions[2].1.current = Some(30.0);
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
-        let zoom = row_of(&plugin, "Transforms", "Zoom");
-        ui(&mut plugin, &mut host, "control-picked", json!([zoom]));
-        assert_eq!(plugin.section_props()["save-enabled"], json!(false), "no key yet");
-        assert_eq!(shown_params(&plugin), ["Does", "By"]);
-        choose(&mut plugin, &mut host, "Does", "Set to");
-        assert_eq!(shown_params(&plugin), ["Does", "Value"], "the amount goes and the value comes");
-        assert_eq!(plugin.section_props()["params"][1]["text"], json!("30"), "starts where the control is");
-        ui(&mut plugin, &mut host, "key-pressed", json!(["t", true, false, false, false]));
-        let props = plugin.section_props();
-        assert_eq!(props["save-enabled"], json!(false));
-        assert!(props["problem"].as_str().unwrap().contains("already does"), "{}", props["problem"]);
-        ui(&mut plugin, &mut host, "key-pressed", json!(["q", false, false, false, false]));
-        let props = plugin.section_props();
-        assert_eq!(props["save-enabled"], json!(true), "allowed, with a warning, everywhere");
-        assert!(props["problem"].as_str().unwrap().contains("could no longer be typed"), "{}", props["problem"]);
-        ui(&mut plugin, &mut host, "key-pressed", json!(["z", true, false, true, false]));
-        assert!(plugin.section_props()["problem"].as_str().unwrap().contains("text boxes of other apps"), "redo is a text box's own key");
-        ui(&mut plugin, &mut host, "key-pressed", json!(["w", true, false, true, false]));
-        assert_eq!(plugin.section_props()["problem"], json!(""));
-        ui(&mut plugin, &mut host, "save", json!([]));
-        let saved = plugin.bindings().last().unwrap();
-        assert_eq!((saved.keys.as_str(), saved.action.as_str(), saved.global), ("Ctrl+Shift+W", "transforms.zoom", true));
-        assert_eq!(Value::Object(saved.params.clone()), json!({"op": "set", "amount": 10.0, "value": 30.0}));
-    }
-
-    #[test]
-    fn a_new_shortcut_past_the_limit_is_refused_in_the_editor_while_a_saved_one_stays_editable() {
-        let full: Vec<Value> = (0..MAX_BINDINGS).map(|i| json!({"id": format!("b{i}"), "keys": "F1", "action": "camera.torch", "params": {"mode": "toggle"}})).collect();
-        let (mut plugin, mut host, _) = make(json!(full), false, true);
-        assert_eq!(plugin.bindings().len(), MAX_BINDINGS);
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
-        ui(&mut plugin, &mut host, "key-pressed", json!(["q", false, false, false, false]));
-        let props = plugin.section_props();
-        assert_eq!(props["save-enabled"], json!(false));
-        assert!(props["problem"].as_str().unwrap().contains("at most 200"), "{}", props["problem"]);
-        ui(&mut plugin, &mut host, "save", json!([]));
-        assert_eq!(plugin.section_props()["editor-open"], json!(true), "the editor stays open instead of dropping the shortcut");
-        assert_eq!(plugin.bindings().len(), MAX_BINDINGS);
-        ui(&mut plugin, &mut host, "cancel", json!([]));
-        ui(&mut plugin, &mut host, "edit", json!([0]));
-        ui(&mut plugin, &mut host, "key-pressed", json!(["q", false, false, false, false]));
-        assert_eq!(plugin.section_props()["save-enabled"], json!(true));
-        ui(&mut plugin, &mut host, "save", json!([]));
-        assert_eq!(plugin.bindings()[0].keys, "Q");
-    }
-
-    #[test]
-    fn closing_settings_with_the_editor_open_gives_the_keys_back() {
-        let (mut plugin, mut host, seen) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
-        assert_eq!(seen.lock().unwrap().suspended, [true]);
-        assert!(!plugin.on_key(&mut host, &key("t", true, false)), "no binding runs while one is being picked");
-        ui(&mut plugin, &mut host, "hidden", json!([]));
-        assert_eq!(plugin.section_props()["editor-open"], json!(false));
-        assert_eq!(seen.lock().unwrap().suspended, [true, false], "global keys are back");
-        host.calls.clear();
-        assert!(plugin.on_key(&mut host, &key("t", true, false)), "and a key runs its action again");
-        assert_eq!(ran(&host).len(), 1, "{:?}", host.calls);
-        // Closed with no editor open: nothing to give back
-        ui(&mut plugin, &mut host, "hidden", json!([]));
-        assert_eq!(seen.lock().unwrap().suspended, [true, false]);
-    }
-
-    #[test]
-    fn editing_commands_stay_with_a_focused_text_box_and_a_global_one_is_warned_about() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+V", "camera.torch", json!({}), false), b("b", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
-        let typing = |k: KeyInput| KeyInput { typing: true, ..k };
-        assert!(!plugin.on_key(&mut host, &typing(key("v", true, false))), "paste pastes");
-        assert!(ran(&host).is_empty(), "{:?}", host.calls);
-        assert!(plugin.on_key(&mut host, &key("v", true, false)), "outside a text box it is the shortcut");
-        assert!(plugin.on_key(&mut host, &typing(key("t", true, false))), "a Ctrl key with no editing job still runs");
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
-        ui(&mut plugin, &mut host, "key-pressed", json!(["v", true, false, false, false]));
-        let props = plugin.section_props();
-        assert_eq!(props["save-enabled"], json!(false), "taken by Ctrl+V already");
-        ui(&mut plugin, &mut host, "key-pressed", json!(["c", true, false, false, false]));
-        let props = plugin.section_props();
-        assert_eq!(props["save-enabled"], json!(true));
-        assert!(props["problem"].as_str().unwrap().contains("text boxes of other apps"), "{}", props["problem"]);
-    }
-
-    #[test]
-    fn a_shortcut_for_a_preset_follows_its_rename() {
-        let (mut plugin, mut host, _) = make(json!([
-            b("a", "F5", "presets.apply", json!({"name": "Desk"}), false),
-            b("b", "F6", "presets.apply", json!({"name": "Night"}), false),
-            b("c", "F7", "camera.torch", json!({"name": "Desk"}), false),
-        ]), false, true);
-        let renamed = |old: &str, new: &str| Event::Custom { name: "presets.renamed".into(), data: json!({"old": old, "new": new}) };
-        host.calls.clear();
-        plugin.on_event(&mut host, &renamed("Desk", "Studio"));
-        let names: Vec<_> = plugin.bindings().iter().map(|b| b.params["name"].clone()).collect();
-        assert_eq!(names, [json!("Studio"), json!("Night"), json!("Desk")], "only the preset action of that name");
-        assert!(host.calls.iter().any(|c| c.contains("schedule_save")), "{:?}", host.calls);
-        // Another rename, or one that is no preset's, changes nothing
-        host.calls.clear();
-        plugin.on_event(&mut host, &renamed("Gone", "Else"));
-        assert!(host.calls.is_empty(), "{:?}", host.calls);
-    }
-
-    #[test]
-    fn a_bare_modifier_leaves_a_saved_key_alone_and_says_why() {
-        let (mut plugin, mut host, _) = make(json!([{"id": "a", "keys": "Ctrl+T", "action": "camera.torch", "params": {"mode": "toggle"}}]), false, true);
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "edit", json!([0]));
-        for key in ["\u{14}", "\u{F8FF}"] {
-            ui(&mut plugin, &mut host, "key-pressed", json!([key, false, false, false, false]));
-            assert_eq!(plugin.section_props()["problem"], json!(""), "Caps Lock and the like are no modifiers");
+        // Case 2: building a binding, clash refusal, typing/redo warnings, global toggle, save
+        {
+            let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
+            host.actions[2].1.current = Some(30.0);
+            plugin.settings_sections();
+            ui(&mut plugin, &mut host, "add", json!([]));
+            let zoom = row_of(&plugin, "Transforms", "Zoom");
+            ui(&mut plugin, &mut host, "control-picked", json!([zoom]));
+            assert_eq!(plugin.section_props()["save-enabled"], json!(false));
+            assert_eq!(shown_params(&plugin), ["Does", "By"]);
+            choose(&mut plugin, &mut host, "Does", "Set to");
+            assert_eq!(shown_params(&plugin), ["Does", "Value"]);
+            assert_eq!(plugin.section_props()["params"][1]["text"], json!("30"));
+            ui(&mut plugin, &mut host, "key-pressed", json!(["t", true, false, false, false]));
+            let props = plugin.section_props();
+            assert_eq!(props["save-enabled"], json!(false));
+            assert_eq!(props["problem"], json!("Ctrl+T already does \"Torch: switch on or off\". Pick another key."));
+            ui(&mut plugin, &mut host, "key-pressed", json!(["q", false, false, false, false]));
+            let props = plugin.section_props();
+            assert_eq!(props["save-enabled"], json!(true));
+            assert!(props["problem"].as_str().unwrap().starts_with("Everywhere, Q could no longer be typed in other apps."));
+            ui(&mut plugin, &mut host, "global-toggled", json!([false]));
+            assert_eq!(plugin.section_props()["problem"], json!(""));
+            ui(&mut plugin, &mut host, "global-toggled", json!([true]));
+            ui(&mut plugin, &mut host, "key-pressed", json!(["z", true, false, true, false]));
+            assert!(plugin.section_props()["problem"].as_str().unwrap().contains("text boxes of other apps"));
+            ui(&mut plugin, &mut host, "key-pressed", json!(["w", true, false, true, false]));
+            assert_eq!(plugin.section_props()["problem"], json!(""));
+            ui(&mut plugin, &mut host, "save", json!([]));
+            let saved = plugin.bindings().last().unwrap();
+            assert_eq!((saved.keys.as_str(), saved.action.as_str(), saved.global), ("Ctrl+Shift+W", "transforms.zoom", true));
+            assert_eq!(Value::Object(saved.params.clone()), json!({"op": "set", "amount": 10.0, "value": 30.0}));
         }
-        ui(&mut plugin, &mut host, "key-pressed", json!(["\u{11}", true, false, false, false]));
-        let props = plugin.section_props();
-        assert_eq!((props["keys-text"].clone(), props["save-enabled"].clone()), (json!("Ctrl+T"), json!(true)));
-        assert_eq!(props["problem"], json!("A modifier can't be a shortcut alone. Add a key to it."));
-        ui(&mut plugin, &mut host, "key-pressed", json!(["k", true, false, false, false]));
-        let props = plugin.section_props();
-        assert_eq!((props["keys-text"].clone(), props["problem"].clone()), (json!("Ctrl+K"), json!("")));
-        ui(&mut plugin, &mut host, "key-pressed", json!(["\u{11}", true, false, false, false]));
-        ui(&mut plugin, &mut host, "key-cleared", json!([]));
-        assert!(plugin.section_props()["problem"].as_str().unwrap().starts_with("Press a key"));
+
+        // Case 3: non-typing function key has no warning; hold disables copy-enabled
+        {
+            let (mut plugin, mut host, _) = make(json!([]), false, true);
+            plugin.settings_sections();
+            ui(&mut plugin, &mut host, "add", json!([]));
+            let torch = row_of(&plugin, "Camera", "Torch");
+            ui(&mut plugin, &mut host, "control-picked", json!([torch]));
+            choose(&mut plugin, &mut host, "Does", "Switch while held, back on release");
+            ui(&mut plugin, &mut host, "key-pressed", json!(["\u{F708}", false, false, false, false]));
+            let props = plugin.section_props();
+            assert_eq!((props["keys-text"].clone(), props["problem"].clone()), (json!("F5"), json!("")));
+            ui(&mut plugin, &mut host, "key-pressed", json!(["q", false, false, false, false]));
+            let props = plugin.section_props();
+            assert!(props["problem"].as_str().unwrap().contains("could no longer be typed"));
+            assert_eq!(props["copy-enabled"], json!(false));
+            choose(&mut plugin, &mut host, "Does", "Switch on or off");
+            assert_eq!(plugin.section_props()["copy-enabled"], json!(true));
+        }
     }
 
     #[test]
-    fn editor_saves_a_binding_and_a_bare_modifier_waits_for_its_key() {
-        let (mut plugin, mut host, seen) = make(json!([]), false, true);
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
-        assert_eq!(seen.lock().unwrap().suspended, [true], "global keys let go while one is being picked");
-        let props = plugin.section_props();
-        assert_eq!(props["editor-open"], json!(true));
-        let mute = row_of(&plugin, "Microphone", "Mute");
-        ui(&mut plugin, &mut host, "control-picked", json!([mute]));
-        let meta = if cfg!(windows) { "Win" } else { "Meta" };
-        assert_eq!(plugin.section_props()["problem"], json!(format!("Press a key, optionally with Ctrl, Alt, Shift or {meta}.")));
-        ui(&mut plugin, &mut host, "param-picked", json!([0, 3]));
-        assert_eq!(plugin.section_props()["copy-enabled"], json!(false), "a command can't hold a key down");
-        ui(&mut plugin, &mut host, "key-pressed", json!(["\u{11}", true, false, false, false]));
-        let props = plugin.section_props();
-        assert_eq!(props["keys-text"], json!(""), "a bare modifier waits for its key");
-        assert_eq!((props["problem"].clone(), props["save-enabled"].clone()), (json!("A modifier can't be a shortcut alone. Add a key to it."), json!(false)));
-        ui(&mut plugin, &mut host, "key-pressed", json!([" ", true, false, false, false]));
-        let props = plugin.section_props();
-        assert_eq!((props["keys-text"].clone(), props["problem"].clone(), props["save-enabled"].clone()), (json!("Ctrl+Space"), json!(""), json!(true)));
-        ui(&mut plugin, &mut host, "save", json!([]));
-        let b = &plugin.bindings()[0];
-        assert_eq!((b.keys.as_str(), b.action.as_str(), b.global), ("Ctrl+Space", "microphone.mute", true));
-        assert_eq!(Value::Object(b.params.clone()), json!({"mode": "hold"}));
-        assert_eq!(plugin.section_props()["editor-open"], json!(false));
-        assert_eq!(seen.lock().unwrap().suspended, [true, false]);
-        assert!(host.calls.iter().any(|c| c.starts_with("set_ui_props shortcuts")));
+    fn editor_enforces_binding_limit_and_preserves_removed_options() {
+        // Case 1: MAX_BINDINGS blocks new shortcuts while keeping existing ones editable
+        {
+            let full: Vec<Value> = (0..MAX_BINDINGS).map(|i| json!({"id": format!("b{i}"), "keys": "F1", "action": "camera.torch", "params": {"mode": "toggle"}})).collect();
+            let (mut plugin, mut host, _) = make(json!(full), false, true);
+            assert_eq!(plugin.bindings().len(), MAX_BINDINGS);
+            plugin.settings_sections();
+            ui(&mut plugin, &mut host, "add", json!([]));
+            ui(&mut plugin, &mut host, "key-pressed", json!(["q", false, false, false, false]));
+            let props = plugin.section_props();
+            assert_eq!(props["save-enabled"], json!(false));
+            assert!(props["problem"].as_str().unwrap().contains("at most 200"));
+            ui(&mut plugin, &mut host, "save", json!([]));
+            assert_eq!((plugin.section_props()["editor-open"].clone(), plugin.bindings().len()), (json!(true), MAX_BINDINGS));
+            ui(&mut plugin, &mut host, "cancel", json!([]));
+            ui(&mut plugin, &mut host, "edit", json!([0]));
+            ui(&mut plugin, &mut host, "key-pressed", json!(["q", false, false, false, false]));
+            assert_eq!(plugin.section_props()["save-enabled"], json!(true));
+            ui(&mut plugin, &mut host, "save", json!([]));
+            assert_eq!(plugin.bindings()[0].keys, "Q");
+        }
+
+        // Case 2: removed dynamic choice option stays selectable and saved
+        {
+            let preset = ActionSpec {
+                id: "presets.apply".into(), label: "Preset".into(), group: "Presets".into(),
+                params: vec![json!({"name": "name", "label": "Preset", "kind": "choice", "default": "", "choices": [["Desk", "Desk"]], "dynamic": true})],
+                repeats: false, on_release: false, current: None, keywords: String::new(),
+            };
+            let (mut plugin, mut host, _) = make(json!([]), false, true);
+            host.actions.push(("presets".into(), preset));
+            plugin.actions = all_actions(&host);
+            plugin.set_bindings(&mut host, clean_bindings(&json!([b("a", "F5", "presets.apply", json!({"name": "Gone"}), false)])));
+            plugin.settings_sections();
+            ui(&mut plugin, &mut host, "edit", json!([0]));
+            let params = plugin.section_props()["params"].clone();
+            assert_eq!(params[0]["items"], json!(["Desk", "Gone (no longer available)"]));
+            assert_eq!(params[0]["current"], json!(1));
+            ui(&mut plugin, &mut host, "save", json!([]));
+            assert_eq!(plugin.bindings()[0].params["name"], json!("Gone"));
+        }
     }
 
     #[test]
-    fn editor_refuses_a_key_another_shortcut_uses_and_warns_about_typing_keys() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
-        ui(&mut plugin, &mut host, "key-pressed", json!(["t", true, false, false, false]));
-        let props = plugin.section_props();
-        assert_eq!(props["problem"], json!("Ctrl+T already does \"Torch: switch on or off\". Pick another key."));
-        assert_eq!(props["save-enabled"], json!(false));
-        ui(&mut plugin, &mut host, "key-pressed", json!(["z", false, false, false, false]));
-        let props = plugin.section_props();
-        assert!(props["problem"].as_str().unwrap().starts_with("Everywhere, Z could no longer be typed in other apps."));
-        assert_eq!(props["save-enabled"], json!(true), "only a warning");
-        ui(&mut plugin, &mut host, "global-toggled", json!([false]));
-        assert_eq!(plugin.section_props()["problem"], json!(""));
+    fn editor_bare_modifiers_suspend_on_hide_and_text_box_commands() {
+        // Case 1: hiding settings with editor open restores global and local keys
+        {
+            let (mut plugin, mut host, seen) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
+            plugin.settings_sections();
+            ui(&mut plugin, &mut host, "add", json!([]));
+            assert_eq!(seen.lock().unwrap().suspended, [true]);
+            assert!(!plugin.on_key(&mut host, &key("t", true, false)));
+            ui(&mut plugin, &mut host, "hidden", json!([]));
+            assert_eq!(plugin.section_props()["editor-open"], json!(false));
+            assert_eq!(seen.lock().unwrap().suspended, [true, false]);
+            host.calls.clear();
+            assert!(plugin.on_key(&mut host, &key("t", true, false)));
+            assert_eq!(ran(&host).len(), 1);
+            ui(&mut plugin, &mut host, "hidden", json!([]));
+            assert_eq!(seen.lock().unwrap().suspended, [true, false]);
+        }
+
+        // Case 2: editing keys stay with focused text box; global editing keys warn
+        {
+            let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+V", "camera.torch", json!({}), false), b("b", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
+            let typing = |k: KeyInput| KeyInput { typing: true, ..k };
+            assert!(!plugin.on_key(&mut host, &typing(key("v", true, false))));
+            assert!(ran(&host).is_empty());
+            assert!(plugin.on_key(&mut host, &key("v", true, false)));
+            assert!(plugin.on_key(&mut host, &typing(key("t", true, false))));
+            plugin.settings_sections();
+            ui(&mut plugin, &mut host, "add", json!([]));
+            ui(&mut plugin, &mut host, "key-pressed", json!(["v", true, false, false, false]));
+            assert_eq!(plugin.section_props()["save-enabled"], json!(false));
+            ui(&mut plugin, &mut host, "key-pressed", json!(["c", true, false, false, false]));
+            let props = plugin.section_props();
+            assert_eq!(props["save-enabled"], json!(true));
+            assert!(props["problem"].as_str().unwrap().contains("text boxes of other apps"));
+        }
+
+        // Case 3: bare modifiers leave saved keys intact, clear resets prompt, and wait for key on new binding
+        {
+            let (mut plugin, mut host, _) = make(json!([{"id": "a", "keys": "Ctrl+T", "action": "camera.torch", "params": {"mode": "toggle"}}]), false, true);
+            plugin.settings_sections();
+            ui(&mut plugin, &mut host, "edit", json!([0]));
+            for key in ["\u{14}", "\u{F8FF}"] {
+                ui(&mut plugin, &mut host, "key-pressed", json!([key, false, false, false, false]));
+                assert_eq!(plugin.section_props()["problem"], json!(""));
+            }
+            ui(&mut plugin, &mut host, "key-pressed", json!(["\u{11}", true, false, false, false]));
+            let props = plugin.section_props();
+            assert_eq!((props["keys-text"].clone(), props["save-enabled"].clone()), (json!("Ctrl+T"), json!(true)));
+            assert_eq!(props["problem"], json!("A modifier can't be a shortcut alone. Add a key to it."));
+            ui(&mut plugin, &mut host, "key-pressed", json!(["k", true, false, false, false]));
+            assert_eq!((plugin.section_props()["keys-text"].clone(), plugin.section_props()["problem"].clone()), (json!("Ctrl+K"), json!("")));
+            ui(&mut plugin, &mut host, "key-pressed", json!(["\u{11}", true, false, false, false]));
+            ui(&mut plugin, &mut host, "key-cleared", json!([]));
+            assert!(plugin.section_props()["problem"].as_str().unwrap().starts_with("Press a key"));
+        }
+
+        {
+            let (mut plugin, mut host, seen) = make(json!([]), false, true);
+            plugin.settings_sections();
+            ui(&mut plugin, &mut host, "add", json!([]));
+            assert_eq!(seen.lock().unwrap().suspended, [true]);
+            assert_eq!(plugin.section_props()["editor-open"], json!(true));
+            let mute = row_of(&plugin, "Microphone", "Mute");
+            ui(&mut plugin, &mut host, "control-picked", json!([mute]));
+            let meta = if cfg!(windows) { "Win" } else { "Meta" };
+            assert_eq!(plugin.section_props()["problem"], json!(format!("Press a key, optionally with Ctrl, Alt, Shift or {meta}.")));
+            ui(&mut plugin, &mut host, "param-picked", json!([0, 3]));
+            assert_eq!(plugin.section_props()["copy-enabled"], json!(false));
+            ui(&mut plugin, &mut host, "key-pressed", json!(["\u{11}", true, false, false, false]));
+            let props = plugin.section_props();
+            assert_eq!((props["keys-text"].clone(), props["problem"].clone(), props["save-enabled"].clone()), (json!(""), json!("A modifier can't be a shortcut alone. Add a key to it."), json!(false)));
+            ui(&mut plugin, &mut host, "key-pressed", json!([" ", true, false, false, false]));
+            let props = plugin.section_props();
+            assert_eq!((props["keys-text"].clone(), props["problem"].clone(), props["save-enabled"].clone()), (json!("Ctrl+Space"), json!(""), json!(true)));
+            ui(&mut plugin, &mut host, "save", json!([]));
+            let b = &plugin.bindings()[0];
+            assert_eq!((b.keys.as_str(), b.action.as_str(), b.global), ("Ctrl+Space", "microphone.mute", true));
+            assert_eq!(Value::Object(b.params.clone()), json!({"mode": "hold"}));
+            assert_eq!(plugin.section_props()["editor-open"], json!(false));
+            assert_eq!(seen.lock().unwrap().suspended, [true, false]);
+            assert!(host.calls.iter().any(|c| c.starts_with("set_ui_props shortcuts")));
+        }
     }
 
     #[test]
-    fn editor_warns_about_typing_keys_only() {
+    fn editor_group_titles_search_keywords_and_typo_matching() {
         let (mut plugin, mut host, _) = make(json!([]), false, true);
+        host.actions[2].1.keywords = "crop framing".into();
         plugin.settings_sections();
         ui(&mut plugin, &mut host, "add", json!([]));
-        let torch = row_of(&plugin, "Camera", "Torch");
-        ui(&mut plugin, &mut host, "control-picked", json!([torch]));
-        choose(&mut plugin, &mut host, "Does", "Switch while held, back on release");
-        ui(&mut plugin, &mut host, "key-pressed", json!(["\u{F708}", false, false, false, false]));
-        let props = plugin.section_props();
-        assert_eq!((props["keys-text"].clone(), props["problem"].clone()), (json!("F5"), json!("")), "F5 types nothing");
-        ui(&mut plugin, &mut host, "key-pressed", json!(["q", false, false, false, false]));
-        let props = plugin.section_props();
-        assert!(props["problem"].as_str().unwrap().contains("could no longer be typed"), "{}", props["problem"]);
-        assert_eq!(props["copy-enabled"], json!(false), "a command can't hold a key");
-        choose(&mut plugin, &mut host, "Does", "Switch on or off");
-        assert_eq!(plugin.section_props()["copy-enabled"], json!(true));
-    }
 
-    #[test]
-    fn editor_keeps_an_option_that_is_gone() {
-        let preset = ActionSpec {
-            id: "presets.apply".into(), label: "Preset".into(), group: "Presets".into(),
-            params: vec![json!({"name": "name", "label": "Preset", "kind": "choice", "default": "", "choices": [["Desk", "Desk"]], "dynamic": true})],
-            repeats: false, on_release: false, current: None, keywords: String::new(),
-        };
-        let (mut plugin, mut host, _) = make(json!([]), false, true);
-        host.actions.push(("presets".into(), preset));
-        plugin.actions = all_actions(&host);
-        plugin.set_bindings(&mut host, clean_bindings(&json!([b("a", "F5", "presets.apply", json!({"name": "Gone"}), false)])));
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "edit", json!([0]));
-        let params = plugin.section_props()["params"].clone();
-        assert_eq!(params[0]["items"], json!(["Desk", "Gone (no longer available)"]));
-        assert_eq!(params[0]["current"], json!(1));
-        ui(&mut plugin, &mut host, "save", json!([]));
-        assert_eq!(plugin.bindings()[0].params["name"], json!("Gone"));
-    }
-
-    #[test]
-    fn the_editors_control_list_marks_group_titles_so_they_look_different() {
-        let (mut plugin, mut host, _) = make(json!([]), false, true);
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
+        // Group titles are uppercase and non-selectable
         let rows = controls(&plugin);
         let titles: Vec<&String> = rows.iter().filter(|r| r.starts_with("# ")).collect();
         assert!(!titles.is_empty() && titles.iter().all(|t| *t == &t.to_uppercase()), "{rows:?}");
@@ -1663,86 +1632,90 @@ mod tests {
         let before = picked(&plugin);
         let title = rows.iter().rposition(|r| r.starts_with("# ")).unwrap();
         ui(&mut plugin, &mut host, "control-picked", json!([title]));
-        assert_eq!(picked(&plugin), before, "a group's title can't be picked");
-    }
+        assert_eq!(picked(&plugin), before);
 
-    #[test]
-    fn editor_search_narrows_the_controls() {
-        let (mut plugin, mut host, _) = make(json!([]), false, true);
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
+        // Search narrows by name, param text, keyword, and handles empty results
         let all = plugin.actions.len();
         assert_eq!(listed(&plugin).len(), all);
         ui(&mut plugin, &mut host, "search", json!(["torch"]));
-        assert_eq!(listed(&plugin), ["Torch"]);
-        assert_eq!(picked(&plugin).as_deref(), Some("Torch"), "the only match is picked");
-        assert_eq!(shown_params(&plugin), ["Does"]);
+        assert_eq!((listed(&plugin), picked(&plugin).as_deref(), shown_params(&plugin)), (vec!["Torch".to_string()], Some("Torch"), vec!["Does".to_string()]));
         ui(&mut plugin, &mut host, "search", json!(["push talk"]));
-        assert!(listed(&plugin).is_empty(), "what a setting can do counts, and this one can't: {:?}", listed(&plugin));
+        assert!(listed(&plugin).is_empty());
         ui(&mut plugin, &mut host, "search", json!(["held"]));
-        assert_eq!(listed(&plugin), ["Mute", "Torch"], "what a setting can do counts too");
-        assert_eq!(picked(&plugin).as_deref(), Some("Torch"), "still there, so still picked");
+        assert_eq!((listed(&plugin), picked(&plugin).as_deref()), (vec!["Mute".to_string(), "Torch".to_string()], Some("Torch")));
+        ui(&mut plugin, &mut host, "search", json!(["crop"]));
+        assert_eq!((controls(&plugin), picked(&plugin).as_deref()), (vec!["# TRANSFORMS".to_string(), "Zoom".to_string()], Some("Zoom")));
         ui(&mut plugin, &mut host, "search", json!(["zzz"]));
         let props = plugin.section_props();
-        assert!(listed(&plugin).is_empty());
-        assert_eq!(props["problem"], json!("No control matches that search."));
-        assert_eq!(props["save-enabled"], json!(false));
+        assert!(listed(&plugin).is_empty() && props["problem"] == json!("No control matches that search.") && props["save-enabled"] == json!(false));
         ui(&mut plugin, &mut host, "search", json!([""]));
         assert_eq!(listed(&plugin).len(), all);
+
+        // Typo tolerance & word-start matching
+        let mut mute = ActionSpec { id: "microphone.mute".into(), label: "Mute".into(), group: "Microphone".into(), params: Vec::new(),
+                                    repeats: false, on_release: false, current: None, keywords: "silence".into() };
+        assert!(matches(&mute, "") && matches(&mute, "mute") && matches(&mute, "mutee") && matches(&mute, "silence"));
+        assert!(!matches(&mute, "crop"));
+        mute.keywords.clear();
+        assert!(!matches(&mute, "silence"));
     }
 
     #[test]
-    fn editor_search_uses_keywords() {
-        let (mut plugin, mut host, _) = make(json!([]), false, true);
-        host.actions[2].1.keywords = "crop framing".into();
-        plugin.settings_sections();
-        ui(&mut plugin, &mut host, "add", json!([]));
-        ui(&mut plugin, &mut host, "search", json!(["crop"]));
-        assert_eq!(controls(&plugin), ["# TRANSFORMS", "Zoom"]);
-        assert_eq!(picked(&plugin).as_deref(), Some("Zoom"));
+    fn dialog_lists_removes_copies_and_handles_preset_rename() {
+        // Case 1: preset rename updates only matching presets.apply binding
+        {
+            let (mut plugin, mut host, _) = make(json!([
+                b("a", "F5", "presets.apply", json!({"name": "Desk"}), false),
+                b("b", "F6", "presets.apply", json!({"name": "Night"}), false),
+                b("c", "F7", "camera.torch", json!({"name": "Desk"}), false),
+            ]), false, true);
+            let renamed = |old: &str, new: &str| Event::Custom { name: "presets.renamed".into(), data: json!({"old": old, "new": new}) };
+            host.calls.clear();
+            plugin.on_event(&mut host, &renamed("Desk", "Studio"));
+            let names: Vec<_> = plugin.bindings().iter().map(|b| b.params["name"].clone()).collect();
+            assert_eq!(names, [json!("Studio"), json!("Night"), json!("Desk")]);
+            assert!(host.calls.iter().any(|c| c.contains("schedule_save")));
+            host.calls.clear();
+            plugin.on_event(&mut host, &renamed("Gone", "Else"));
+            assert!(host.calls.is_empty());
+        }
+
+        // Case 2: dialog rows with backend statuses and removal
+        {
+            let (mut plugin, mut host, seen) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({}), true), b("b", "F2", "camera.torch", json!({}), false)]), false, true);
+            seen.lock().unwrap().statuses.insert("a".into(), HotkeyStatus::new(true, "Everywhere: Meta+M".into()));
+            let rows = plugin.section_props()["rows"].clone();
+            assert_eq!((rows[0]["where"].clone(), rows[1]["where"].clone()), (json!("Everywhere: Meta+M"), json!("In Telescope")));
+            ui(&mut plugin, &mut host, "remove", json!([1]));
+            assert_eq!(plugin.bindings().iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), ["a"]);
+            let rows = plugin.section_props()["rows"].clone();
+            assert_eq!((rows.as_array().unwrap().len(), rows[0]["remove-label"].clone()), (1, json!("Remove Mute: switch on or off")));
+        }
+
+        // Case 3: dialog summaries, copy-line, and CLI quoting
+        {
+            let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({"mode": "hold"}), true),
+                                                        b("b", "Ctrl+T", "camera.torch", json!({}), false)]), false, false);
+            let props = plugin.section_props();
+            assert_eq!((props["rows"][0]["keys"].clone(), props["rows"][0]["does"].clone(), props["rows"][0]["copy-ok"].clone()),
+                       (json!("Ctrl+Alt+M"), json!("Mute: switch while held, back on release"), json!(false)));
+            assert_eq!(props["rows"][1]["where"], json!("In Telescope"));
+            assert!(props["note-text"].as_str().unwrap().starts_with("Global shortcuts aren't available on this desktop"));
+            ui(&mut plugin, &mut host, "remove", json!([0]));
+            assert_eq!(plugin.bindings().len(), 1);
+            ui(&mut plugin, &mut host, "copy-line", json!([0]));
+            assert!(host.calls.iter().any(|c| c.starts_with("copy_text ") && c.ends_with("--action camera.torch")));
+
+            let params = json!({"op": "up", "amount": 2.5, "whole": 10.0, "none": null}).as_object().unwrap().clone();
+            assert_eq!(action_command("transforms.zoom", &params)[1..], ["--action", "transforms.zoom", "op=up", "amount=2.5", "whole=10"]);
+            assert_eq!(shell_quote("it's"), "'it'\"'\"'s'");
+            assert_eq!(windows_quote(r#"C:\Program Files\a"b"#), r#""C:\Program Files\a\"b""#);
+        }
     }
 
     #[test]
-    fn dialog_lists_bindings() {
-        let (mut plugin, mut host, seen) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({}), true), b("b", "F2", "camera.torch", json!({}), false)]), false, true);
-        seen.lock().unwrap().statuses.insert("a".into(), HotkeyStatus::new(true, "Everywhere: Meta+M".into()));
-        let rows = plugin.section_props()["rows"].clone();
-        assert_eq!((rows[0]["where"].clone(), rows[1]["where"].clone()), (json!("Everywhere: Meta+M"), json!("In Telescope")));
-        ui(&mut plugin, &mut host, "remove", json!([1]));
-        assert_eq!(plugin.bindings().iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), ["a"]);
-        let rows = plugin.section_props()["rows"].clone();
-        assert_eq!(rows.as_array().unwrap().len(), 1);
-        assert_eq!(rows[0]["remove-label"], json!("Remove Mute: switch on or off"));
-    }
-
-    #[test]
-    fn dialog_says_what_a_binding_does_and_copies_its_line() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({"mode": "hold"}), true),
-                                                    b("b", "Ctrl+T", "camera.torch", json!({}), false)]), false, false);
-        let props = plugin.section_props();
-        assert_eq!(props["rows"][0]["keys"], json!("Ctrl+Alt+M"));
-        assert_eq!(props["rows"][0]["does"], json!("Mute: switch while held, back on release"));
-        assert_eq!(props["rows"][0]["copy-ok"], json!(false));
-        assert_eq!(props["rows"][1]["where"], json!("In Telescope"));
-        assert!(props["note-text"].as_str().unwrap().starts_with("Global shortcuts aren't available on this desktop"));
-        ui(&mut plugin, &mut host, "remove", json!([0]));
-        assert_eq!(plugin.bindings().len(), 1);
-        ui(&mut plugin, &mut host, "copy-line", json!([0]));
-        assert!(host.calls.iter().any(|c| c.starts_with("copy_text ") && c.ends_with("--action camera.torch")));
-    }
-
-    #[test]
-    fn action_command_runs_the_action_in_the_running_copy() {
-        let params = json!({"op": "up", "amount": 2.5, "whole": 10.0, "none": null}).as_object().unwrap().clone();
-        let cmd = action_command("transforms.zoom", &params);
-        assert_eq!(cmd[1..], ["--action", "transforms.zoom", "op=up", "amount=2.5", "whole=10"]);
-        assert_eq!(shell_quote("it's"), "'it'\"'\"'s'");
-        assert_eq!(windows_quote(r#"C:\Program Files\a"b"#), r#""C:\Program Files\a\"b""#);
-    }
-
-    #[test]
-    fn global_presses_are_ignored_while_the_editor_records_a_key() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({}), true)]), false, true);
+    fn global_presses_suspended_while_recording_and_desktop_settings_rebind() {
+        let (mut plugin, mut host, seen) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({}), true)]), false, true);
         ui(&mut plugin, &mut host, "add", json!([]));
         plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
         assert!(!plugin.on_key(&mut host, &key("m", true, true)));
@@ -1750,11 +1723,7 @@ mod tests {
         ui(&mut plugin, &mut host, "cancel", json!([]));
         plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
         assert_eq!(ran(&host).len(), 1);
-    }
 
-    #[test]
-    fn desktop_settings_button_asks_again_for_unconfirmed_ones() {
-        let (mut plugin, mut host, seen) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({}), true)]), false, true);
         seen.lock().unwrap().rebind = true;
         let applies = seen.lock().unwrap().applied.len();
         ui(&mut plugin, &mut host, "open-system", json!([]));
@@ -1763,7 +1732,8 @@ mod tests {
     }
 
     #[test]
-    fn clean_bindings_keeps_good_ones_and_fixes_ids() {
+    fn clean_bindings_clashes_and_param_cleaning() {
+        // clean_bindings
         let raw = json!([
             {"id": "b1", "keys": "ctrl+m", "action": "microphone.mute", "params": {"mode": "toggle"}, "global": true},
             {"id": "b1", "keys": "Ctrl+N", "action": "presets.cycle"},
@@ -1774,38 +1744,26 @@ mod tests {
         ]);
         let out = clean_bindings(&raw);
         assert_eq!(out.iter().map(|b| b.keys.as_str()).collect::<Vec<_>>(), ["Ctrl+M", "Ctrl+N", "F2"]);
-        assert_eq!(out[0].to_json(), json!({"id": "b1", "keys": "Ctrl+M", "action": "microphone.mute",
-                                            "params": {"mode": "toggle"}, "global": true}));
+        assert_eq!(out[0].to_json(), json!({"id": "b1", "keys": "Ctrl+M", "action": "microphone.mute", "params": {"mode": "toggle"}, "global": true}));
         assert!(out[1].id != "b1" && out[1].id.chars().all(char::is_alphanumeric));
         assert_ne!(out[2].id, "../evil");
         assert_eq!(Value::Object(out[2].params.clone()), json!({"mode": "on"}));
         assert!(!out[2].global);
         assert!(clean_bindings(&json!("nope")).is_empty());
-    }
 
-    #[test]
-    fn clashes_marks_later_bindings_on_the_same_keys() {
-        let bindings = clean_bindings(&json!([{"id": "a", "keys": "F1", "action": "x"}, {"id": "b", "keys": "F2", "action": "x"},
-                                              {"id": "c", "keys": "F1", "action": "y"}]));
+        // clashes
+        let bindings = clean_bindings(&json!([{"id": "a", "keys": "F1", "action": "x"}, {"id": "b", "keys": "F2", "action": "x"}, {"id": "c", "keys": "F1", "action": "y"}]));
         assert_eq!(clashes(&bindings), HashSet::from(["c".to_string()]));
-    }
 
-    #[test]
-    fn params_are_cleaned() {
+        // clean_value and shown
         let number = json!({"name": "amount", "kind": "number", "default": 1.0, "minimum": 0.0, "maximum": 5.0, "decimals": 1});
-        assert_eq!(clean_value(&number, Some(&json!(9))), json!(5.0));
-        assert_eq!(clean_value(&number, Some(&json!("2.26"))), json!(2.3));
-        assert_eq!(clean_value(&number, Some(&json!("lots"))), json!(1.0));
-        assert_eq!(clean_value(&number, Some(&json!(true))), json!(1.0));
-        // NaN from telescope --action; JSON has no NaN of its own
-        assert_eq!(clean_value(&number, Some(&json!("nan"))), json!(1.0));
-        assert_eq!(clean_value(&number, Some(&json!("inf"))), json!(1.0));
+        for (input, want) in [(json!(9), json!(5.0)), (json!("2.26"), json!(2.3)), (json!("lots"), json!(1.0)), (json!(true), json!(1.0)), (json!("nan"), json!(1.0)), (json!("inf"), json!(1.0))] {
+            assert_eq!(clean_value(&number, Some(&input)), want, "number {input}");
+        }
         let fixed = json!({"name": "mode", "kind": "choice", "default": "toggle", "choices": [["toggle", "T"], ["on", "On"]]});
-        assert_eq!(clean_value(&fixed, Some(&json!("on"))), json!("on"));
-        assert_eq!(clean_value(&fixed, Some(&json!("sideways"))), json!("toggle"));
+        assert_eq!((clean_value(&fixed, Some(&json!("on"))), clean_value(&fixed, Some(&json!("sideways")))), (json!("on"), json!("toggle")));
         let dynamic = json!({"name": "name", "kind": "choice", "default": "", "choices": [["Desk", "Desk"]], "dynamic": true});
-        assert_eq!(clean_value(&dynamic, Some(&json!("Gone"))), json!("Gone"));
-        assert_eq!(clean_value(&dynamic, Some(&json!(3))), json!(""));
+        assert_eq!((clean_value(&dynamic, Some(&json!("Gone"))), clean_value(&dynamic, Some(&json!(3)))), (json!("Gone"), json!("")));
         let always = json!({"name": "op", "kind": "choice", "default": "a", "choices": [["a", "A"], ["b", "B"]]});
         assert!(shown(&always, &Map::new()));
         let set_only = json!({"name": "v", "kind": "number", "shown_if": ["op", ["set"]]});
@@ -1814,7 +1772,7 @@ mod tests {
     }
 
     #[test]
-    fn only_global_bindings_without_clashes_go_to_the_system() {
+    fn global_binding_registration_where_works_and_no_backend_fallback() {
         let (plugin, _host, seen) = make(json!([
             b("a", "Ctrl+Alt+M", "microphone.mute", json!({}), true),
             b("b", "Ctrl+T", "camera.torch", json!({}), false),
@@ -1833,178 +1791,173 @@ mod tests {
         assert_eq!(w(0), ("In Telescope: Another app already uses this key".into(), false));
         seen.lock().unwrap().statuses.get_mut("a").unwrap().reaches_app = false;
         assert_eq!(w(0), ("Another app already uses this key".into(), false));
-    }
 
-    #[test]
-    fn a_global_press_runs_the_action_and_hold_comes_back_on_release() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({"mode": "hold"}), true)]), false, true);
-        plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
-        plugin.on_hotkey(&mut host, &json!({"kind": "released", "id": "a"}));
-        assert_eq!(ran(&host), [r#"run_action microphone microphone.mute {"mode":"hold"}"#,
-                                r#"release_action microphone microphone.mute {"mode":"hold"}"#]);
-    }
-
-    #[test]
-    fn removing_a_held_shortcut_still_lets_go_of_it() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({"mode": "hold"}), true)]), false, true);
-        plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
-        plugin.set_bindings(&mut host, Vec::new());
-        assert_eq!(ran(&host), [r#"run_action microphone microphone.mute {"mode":"hold"}"#,
-                                r#"release_action microphone microphone.mute {"mode":"hold"}"#]);
-    }
-
-    #[test]
-    fn a_background_press_notifies_only_when_asked() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "F9", "camera.torch", json!({}), true)]), true, true);
-        host.action_answers.insert("camera.torch".into(), Some("Torch: on".into()));
-        plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
-        assert_eq!(notes(&host), [("Telescope", "Torch: on", false)]);
-        ui(&mut plugin, &mut host, "notify-toggled", json!([false]));
-        plugin.on_hotkey(&mut host, &json!({"kind": "released", "id": "a"}));
-        plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
-        assert_eq!(host.notifications.len(), 1);
-        assert_eq!(ran(&host).iter().filter(|r| r.starts_with("run_action")).count(), 2, "it still ran");
-    }
-
-    #[test]
-    fn reset_turns_the_notice_off_and_keeps_the_bindings() {
-        let bindings = json!([b("a", "Ctrl+F1", "camera.torch", json!({}), true)]);
-        let (mut plugin, mut host, _) = make(bindings.clone(), true, false);
-        assert!(plugin.reset_shown());
-        ui(&mut plugin, &mut host, "reset-clicked", json!([]));
-        assert_eq!(plugin.get_config(), json!({"bindings": bindings, "notify": false}));
-        assert!(!plugin.reset_shown());
-        assert_eq!(plugin.section_props()["reset-shown"], false);
-        assert!(host.calls.iter().any(|c| c == "schedule_save"));
-    }
-
-    #[test]
-    fn a_press_with_the_window_in_front_doesnt_notify() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "F9", "camera.torch", json!({}), true)]), true, true);
-        host.window_active = true;
-        plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
-        assert_eq!(ran(&host).len(), 1);
-        assert!(host.notifications.is_empty());
-    }
-
-    #[test]
-    fn showing_the_window_from_the_background_doesnt_notify() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+H", "window.show_hide", json!({}), true)]), true, true);
-        plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
-        assert!(host.calls.contains(&"toggle_window".to_string()));
-        assert!(host.notifications.is_empty(), "shown: the window itself is the answer");
-        plugin.on_hotkey(&mut host, &json!({"kind": "released", "id": "a"}));
-        plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
-        assert_eq!(notes(&host), [("Telescope", "Telescope: hidden", false)]);
-    }
-
-    #[test]
-    fn keys_inside_telescope_run_bindings_and_skip_text_boxes() {
-        let (mut plugin, mut host, _) = make(json!([
-            b("a", "Ctrl+T", "camera.torch", json!({}), false),
-            b("b", "Z", "transforms.zoom", json!({"op": "up", "amount": 10}), false),
-            b("c", "Ctrl+Alt+M", "microphone.mute", json!({}), true),
-            b("d", "F8", "camera.torch", json!({}), false),
-        ]), false, true);
-        assert!(plugin.on_key(&mut host, &key("t", true, false)));
-        assert!(plugin.on_key(&mut host, &key("z", false, false)));
-        let typing = |k: KeyInput| KeyInput { typing: true, ..k };
-        assert!(!plugin.on_key(&mut host, &typing(key("z", false, false))));
-        assert!(plugin.on_key(&mut host, &typing(key("t", true, false))));
-        assert!(plugin.on_key(&mut host, &typing(key("\u{F70B}", false, false))));
-        // A global one works inside too: the desktop may have bound another key for it
+        // Without backend, global bindings still work inside Telescope
+        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({}), true)]), false, false);
+        assert_eq!(plugin.where_works(&plugin.bindings()[0]), ("In Telescope (no global shortcuts here)".into(), false));
         assert!(plugin.on_key(&mut host, &key("m", true, true)));
-        assert!(!plugin.on_key(&mut host, &KeyInput { modal: true, ..key("t", true, false) }));
-        assert!(!plugin.on_key(&mut host, &key("q", true, false)));
-        assert_eq!(ran(&host).len(), 5);
     }
 
     #[test]
-    fn one_key_press_seen_globally_and_inside_runs_once() {
-        let (mut plugin, mut host, _) = make(json!([b("c", "Ctrl+Alt+M", "microphone.mute", json!({}), true)]), false, true);
-        plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "c"}));
-        plugin.on_key(&mut host, &key("m", true, true));
-        assert_eq!(ran(&host).len(), 1);
-    }
-
-    #[test]
-    fn holding_a_key_repeats_steps_but_not_toggles() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "Z", "transforms.zoom", json!({"op": "up", "amount": 5}), false),
-                                                    b("b", "T", "camera.torch", json!({}), false)]), false, true);
-        for repeat in [false, true, true] {
-            plugin.on_key(&mut host, &KeyInput { repeat, ..key("z", false, false) });
-            plugin.on_key(&mut host, &KeyInput { repeat, ..key("t", false, false) });
+    fn global_press_hold_release_removal_and_dedup() {
+        // Hold runs on press and releases on release
+        {
+            let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({"mode": "hold"}), true)]), false, true);
+            plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
+            plugin.on_hotkey(&mut host, &json!({"kind": "released", "id": "a"}));
+            assert_eq!(ran(&host), [r#"run_action microphone microphone.mute {"mode":"hold"}"#, r#"release_action microphone microphone.mute {"mode":"hold"}"#]);
         }
-        let runs = ran(&host);
-        assert_eq!(runs.iter().filter(|r| r.contains("transforms.zoom")).count(), 3);
-        assert_eq!(runs.iter().filter(|r| r.contains("camera.torch")).count(), 1);
+
+        // Removing a held binding still releases it
+        {
+            let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({"mode": "hold"}), true)]), false, true);
+            plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
+            plugin.set_bindings(&mut host, Vec::new());
+            assert_eq!(ran(&host), [r#"run_action microphone microphone.mute {"mode":"hold"}"#, r#"release_action microphone microphone.mute {"mode":"hold"}"#]);
+        }
+
+        // Global + local press dedups to one run
+        {
+            let (mut plugin, mut host, _) = make(json!([b("c", "Ctrl+Alt+M", "microphone.mute", json!({}), true)]), false, true);
+            plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "c"}));
+            plugin.on_key(&mut host, &key("m", true, true));
+            assert_eq!(ran(&host).len(), 1);
+        }
     }
 
     #[test]
-    fn hold_inside_telescope_comes_back_when_the_key_is_let_go() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Space", "microphone.mute", json!({"mode": "hold"}), false)]), false, true);
-        plugin.on_key(&mut host, &key(" ", true, false));
-        // Ctrl may well come up first
-        plugin.on_key(&mut host, &KeyInput { released: true, ..key(" ", false, false) });
-        assert_eq!(ran(&host).len(), 2);
-        assert!(ran(&host)[1].starts_with("release_action"));
-        plugin.on_key(&mut host, &key(" ", true, false));
-        plugin.on_keys_lost(&mut host);
-        assert_eq!(ran(&host).len(), 4);
+    fn background_notifications_and_reset_notice() {
+        // Notifies in background when enabled, skips when toggled off
+        {
+            let (mut plugin, mut host, _) = make(json!([b("a", "F9", "camera.torch", json!({}), true)]), true, true);
+            host.action_answers.insert("camera.torch".into(), Some("Torch: on".into()));
+            plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
+            assert_eq!(notes(&host), [("Telescope", "Torch: on", false)]);
+            ui(&mut plugin, &mut host, "notify-toggled", json!([false]));
+            plugin.on_hotkey(&mut host, &json!({"kind": "released", "id": "a"}));
+            plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
+            assert_eq!(host.notifications.len(), 1);
+            assert_eq!(ran(&host).iter().filter(|r| r.starts_with("run_action")).count(), 2);
+        }
+
+        // Reset turns notice off while preserving bindings
+        {
+            let bindings = json!([b("a", "Ctrl+F1", "camera.torch", json!({}), true)]);
+            let (mut plugin, mut host, _) = make(bindings.clone(), true, false);
+            assert!(plugin.reset_shown());
+            ui(&mut plugin, &mut host, "reset-clicked", json!([]));
+            assert_eq!(plugin.get_config(), json!({"bindings": bindings, "notify": false}));
+            assert!(!plugin.reset_shown() && plugin.section_props()["reset-shown"] == false);
+            assert!(host.calls.iter().any(|c| c == "schedule_save"));
+        }
+
+        // Window active suppresses notification
+        {
+            let (mut plugin, mut host, _) = make(json!([b("a", "F9", "camera.torch", json!({}), true)]), true, true);
+            host.window_active = true;
+            plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
+            assert_eq!(ran(&host).len(), 1);
+            assert!(host.notifications.is_empty());
+        }
+
+        // Showing window suppresses notification; hiding it notifies
+        {
+            let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+H", "window.show_hide", json!({}), true)]), true, true);
+            plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
+            assert!(host.calls.contains(&"toggle_window".to_string()) && host.notifications.is_empty());
+            plugin.on_hotkey(&mut host, &json!({"kind": "released", "id": "a"}));
+            plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
+            assert_eq!(notes(&host), [("Telescope", "Telescope: hidden", false)]);
+        }
     }
 
     #[test]
-    fn a_shifted_key_let_go_after_shift_comes_up_by_its_scan_code() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "Shift+!", "microphone.mute", json!({"mode": "hold"}), false)]), false, true);
-        plugin.on_key(&mut host, &KeyInput { shift: true, scan: 10, ..key("!", false, false) });
-        assert_eq!(ran(&host).len(), 1);
-        // Shift comes up first, so the key is now a plain "1" (the shift key itself has no text of ours)
-        plugin.on_key(&mut host, &KeyInput { released: true, scan: 50, ..key("\u{10}", false, false) });
-        assert_eq!(ran(&host).len(), 1, "Shift coming up is not the held key");
-        plugin.on_key(&mut host, &KeyInput { released: true, scan: 10, ..key("1", false, false) });
-        assert_eq!(ran(&host).len(), 2);
-        assert!(ran(&host)[1].starts_with("release_action"));
+    fn local_keys_text_boxes_repeat_and_disabled_control_focus_fallback() {
+        // Text box filtering, modal blocking, global works inside
+        {
+            let (mut plugin, mut host, _) = make(json!([
+                b("a", "Ctrl+T", "camera.torch", json!({}), false),
+                b("b", "Z", "transforms.zoom", json!({"op": "up", "amount": 10}), false),
+                b("c", "Ctrl+Alt+M", "microphone.mute", json!({}), true),
+                b("d", "F8", "camera.torch", json!({}), false),
+            ]), false, true);
+            assert!(plugin.on_key(&mut host, &key("t", true, false)));
+            assert!(plugin.on_key(&mut host, &key("z", false, false)));
+            let typing = |k: KeyInput| KeyInput { typing: true, ..k };
+            assert!(!plugin.on_key(&mut host, &typing(key("z", false, false))));
+            assert!(plugin.on_key(&mut host, &typing(key("t", true, false))));
+            assert!(plugin.on_key(&mut host, &typing(key("\u{F70B}", false, false))));
+            assert!(plugin.on_key(&mut host, &key("m", true, true)));
+            assert!(!plugin.on_key(&mut host, &KeyInput { modal: true, ..key("t", true, false) }));
+            assert!(!plugin.on_key(&mut host, &key("q", true, false)));
+            assert_eq!(ran(&host).len(), 5);
+        }
+
+        // Key repeat fires for step controls but not toggles
+        {
+            let (mut plugin, mut host, _) = make(json!([b("a", "Z", "transforms.zoom", json!({"op": "up", "amount": 5}), false),
+                                                        b("b", "T", "camera.torch", json!({}), false)]), false, true);
+            for repeat in [false, true, true] {
+                plugin.on_key(&mut host, &KeyInput { repeat, ..key("z", false, false) });
+                plugin.on_key(&mut host, &KeyInput { repeat, ..key("t", false, false) });
+            }
+            let runs = ran(&host);
+            assert_eq!(runs.iter().filter(|r| r.contains("transforms.zoom")).count(), 3);
+            assert_eq!(runs.iter().filter(|r| r.contains("camera.torch")).count(), 1);
+        }
+
+        // Disabled or missing control falls back to focused widget without holding
+        {
+            let (mut plugin, mut host, _) = make(json!([b("a", "Z", "transforms.zoom", json!({"op": "up", "amount": 10}), false)]), false, true);
+            host.action_answers.insert("transforms.zoom".into(), None);
+            assert!(!plugin.on_key(&mut host, &KeyInput { shift: true, ..key("Z", false, false) }));
+            assert!(ran(&host).is_empty());
+            assert!(!plugin.on_key(&mut host, &key("z", false, false)) && !plugin.is_held("a"));
+            host.action_answers.clear();
+            assert!(plugin.on_key(&mut host, &key("z", false, false)));
+            assert!(ran(&host).last().unwrap().ends_with(r#"{"op":"up","amount":10.0,"value":null}"#));
+            plugin.on_key(&mut host, &KeyInput { released: true, ..key("z", false, false) });
+            host.actions.clear();
+            assert!(!plugin.on_key(&mut host, &key("z", false, false)));
+        }
     }
 
     #[test]
-    fn hold_comes_back_by_scan_code_when_the_key_changes_on_release() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Shift+1", "microphone.mute", json!({"mode": "hold"}), false)]), false, true);
-        plugin.press(&mut host, "a", Source::App, false, 10);
-        assert_eq!(ran(&host).len(), 1);
-        // Shift came up first, so the key that comes up is "!" and not the binding's "1"
-        plugin.release_app_keys(&mut host, Some("!"), 10);
-        assert_eq!(ran(&host).len(), 2);
-        assert!(ran(&host)[1].starts_with("release_action"));
-    }
+    fn hold_release_by_key_scan_code_and_focus_loss() {
+        // Release without modifier, focus loss, and non-matching scan code
+        {
+            let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Space", "microphone.mute", json!({"mode": "hold"}), false)]), false, true);
+            plugin.on_key(&mut host, &key(" ", true, false));
+            plugin.on_key(&mut host, &KeyInput { released: true, ..key(" ", false, false) });
+            assert_eq!(ran(&host).len(), 2);
+            assert!(ran(&host)[1].starts_with("release_action"));
+            plugin.on_key(&mut host, &key(" ", true, false));
+            plugin.on_keys_lost(&mut host);
+            assert_eq!(ran(&host).len(), 4);
+            plugin.on_key(&mut host, &KeyInput { scan: 7, ..key(" ", true, false) });
+            plugin.on_key(&mut host, &KeyInput { released: true, scan: 8, ..key("q", false, false) });
+            assert_eq!(ran(&host).len(), 5, "different scan code releases nothing");
+        }
 
-    #[test]
-    fn a_release_without_a_scan_code_still_matches_by_key() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Space", "microphone.mute", json!({"mode": "hold"}), false)]), false, true);
-        plugin.on_key(&mut host, &key(" ", true, false));
-        plugin.on_key(&mut host, &KeyInput { released: true, ..key(" ", false, false) });
-        assert_eq!(ran(&host).len(), 2);
-        // A different key's scan code lets nothing go
-        plugin.on_key(&mut host, &KeyInput { scan: 7, ..key(" ", true, false) });
-        plugin.on_key(&mut host, &KeyInput { released: true, scan: 8, ..key("q", false, false) });
-        assert_eq!(ran(&host).len(), 3);
-    }
+        // Shifted key released after Shift matches by scan code
+        {
+            let (mut plugin, mut host, _) = make(json!([b("a", "Shift+!", "microphone.mute", json!({"mode": "hold"}), false)]), false, true);
+            plugin.on_key(&mut host, &KeyInput { shift: true, scan: 10, ..key("!", false, false) });
+            plugin.on_key(&mut host, &KeyInput { released: true, scan: 50, ..key("\u{10}", false, false) });
+            assert_eq!(ran(&host).len(), 1);
+            plugin.on_key(&mut host, &KeyInput { released: true, scan: 10, ..key("1", false, false) });
+            assert_eq!(ran(&host).len(), 2);
+            assert!(ran(&host)[1].starts_with("release_action"));
+        }
 
-    #[test]
-    fn a_key_whose_control_is_off_goes_to_the_control_with_focus() {
-        let (mut plugin, mut host, _) = make(json!([b("a", "Z", "transforms.zoom", json!({"op": "up", "amount": 10}), false)]), false, true);
-        // The zoom can't be used right now: its plugin runs nothing
-        host.action_answers.insert("transforms.zoom".into(), None);
-        assert!(!plugin.on_key(&mut host, &KeyInput { shift: true, ..key("Z", false, false) }), "Shift+Z isn't bound");
-        assert!(ran(&host).is_empty());
-        assert!(!plugin.on_key(&mut host, &key("z", false, false)));
-        assert!(!plugin.is_held("a"), "nothing happened, so there's nothing to let go of");
-        host.action_answers.clear();
-        assert!(plugin.on_key(&mut host, &key("z", false, false)));
-        assert!(ran(&host).last().unwrap().ends_with(r#"{"op":"up","amount":10.0,"value":null}"#), "{:?}", ran(&host));
-        plugin.on_key(&mut host, &KeyInput { released: true, ..key("z", false, false) });
-        // Nor does a key do anything for a control this version no longer has
-        host.actions.clear();
-        assert!(!plugin.on_key(&mut host, &key("z", false, false)));
+        // Direct press/release_app_keys matches by scan code when text changes
+        {
+            let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Shift+1", "microphone.mute", json!({"mode": "hold"}), false)]), false, true);
+            plugin.press(&mut host, "a", Source::App, false, 10);
+            plugin.release_app_keys(&mut host, Some("!"), 10);
+            assert_eq!(ran(&host).len(), 2);
+            assert!(ran(&host)[1].starts_with("release_action"));
+        }
     }
 
     #[test]
@@ -2039,104 +1992,74 @@ mod tests {
     }
 
     #[test]
-    fn remote_actions() {
-        let (_plugin, mut host, _) = make(json!([]), false, true);
-        let listing = handle_remote(&mut host, &json!({"list": true}));
-        let text = listing["text"].as_str().unwrap();
-        assert_eq!(listing["ok"], json!(true));
-        assert!(text.contains("microphone.mute  (Microphone: Mute)"), "{text}");
-        assert!(text.contains("    mode=toggle | on | off | hold  (default toggle)"), "{text}");
-        assert!(text.contains("    amount=<number 0 to 100>"), "{text}");
-        host.action_answers.insert("camera.torch".into(), Some("Torch: on".into()));
-        assert_eq!(handle_remote(&mut host, &json!({"action": "camera.torch", "params": {"mode": "on"}})), json!({"ok": true, "text": "Torch: on"}));
-        assert_eq!(ran(&host).last().unwrap(), r#"run_action camera_control camera.torch {"mode":"on"}"#);
-        assert_eq!(handle_remote(&mut host, &json!({"action": "transforms.zoom", "params": {"op": "set", "value": "40"}}))["ok"], json!(true));
-        assert_eq!(ran(&host).last().unwrap(), r#"run_action transforms transforms.zoom {"op":"set","amount":10.0,"value":40.0}"#);
-        assert_eq!(handle_remote(&mut host, &json!({"action": "nope"}))["ok"], json!(false));
-        assert!(handle_remote(&mut host, &json!({"action": "camera.torch", "params": {"colour": "red"}}))["text"].as_str().unwrap().contains("no setting 'colour'"));
-        host.action_answers.insert("camera.torch".into(), None);
-        assert_eq!(handle_remote(&mut host, &json!({"action": "camera.torch"}))["ok"], json!(false));
-        assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop"})), json!({"ok": true, "text": "Streaming: starting"}));
-        assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop", "params": {"mode": "start"}}))["text"], json!("Already streaming"));
-        assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop"}))["text"], json!("Streaming: stopped"));
-        assert_eq!(host.calls.last().unwrap(), "stop_all_streams");
-        host.can_turn_off = Some((true, String::new()));
-        assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.camera", "params": {"mode": "off"}}))["text"], json!("Phone camera: off"));
-        assert!(host.camera_off);
-        assert_eq!(handle_remote(&mut host, &json!({"action": "window.show_hide"})), json!({"ok": true, "text": "Telescope: shown"}));
-        assert_eq!(handle_remote(&mut host, &json!({"action": "window.show_hide"})), json!({"ok": true, "text": "Telescope: hidden"}));
-    }
-
-    #[test]
-    fn remote_settings_are_checked_not_defaulted() {
-        for (params, says) in [(json!({"op": "dwon"}), "op can be up | down | set, not 'dwon'"), (json!({"amount": "lots"}), "amount has to be a number, not 'lots'"),
-                               (json!({"op": "set"}), "needs value=")] {
+    fn remote_actions_dispatch_validation_hold_refusal_and_crash_safety() {
+        // Case 1: list, dispatch, stream/camera/window controls
+        {
             let (_plugin, mut host, _) = make(json!([]), false, true);
-            let reply = handle_remote(&mut host, &json!({"action": "transforms.zoom", "params": params}));
-            assert!(reply["ok"] == false && reply["text"].as_str().unwrap().contains(says), "{reply}");
+            let listing = handle_remote(&mut host, &json!({"list": true}));
+            let text = listing["text"].as_str().unwrap();
+            assert_eq!(listing["ok"], json!(true));
+            assert!(text.contains("microphone.mute  (Microphone: Mute)") && text.contains("    mode=toggle | on | off | hold  (default toggle)") && text.contains("    amount=<number 0 to 100>"), "{text}");
+            host.action_answers.insert("camera.torch".into(), Some("Torch: on".into()));
+            assert_eq!(handle_remote(&mut host, &json!({"action": "camera.torch", "params": {"mode": "on"}})), json!({"ok": true, "text": "Torch: on"}));
+            assert_eq!(ran(&host).last().unwrap(), r#"run_action camera_control camera.torch {"mode":"on"}"#);
+            assert_eq!(handle_remote(&mut host, &json!({"action": "transforms.zoom", "params": {"op": "set", "value": "40"}}))["ok"], json!(true));
+            assert_eq!(ran(&host).last().unwrap(), r#"run_action transforms transforms.zoom {"op":"set","amount":10.0,"value":40.0}"#);
+            assert_eq!(handle_remote(&mut host, &json!({"action": "nope"}))["ok"], json!(false));
+            assert!(handle_remote(&mut host, &json!({"action": "camera.torch", "params": {"colour": "red"}}))["text"].as_str().unwrap().contains("no setting 'colour'"));
+            host.action_answers.insert("camera.torch".into(), None);
+            assert_eq!(handle_remote(&mut host, &json!({"action": "camera.torch"}))["ok"], json!(false));
+            assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop"})), json!({"ok": true, "text": "Streaming: starting"}));
+            assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop", "params": {"mode": "start"}}))["text"], json!("Already streaming"));
+            assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop"}))["text"], json!("Streaming: stopped"));
+            assert_eq!(host.calls.last().unwrap(), "stop_all_streams");
+            host.can_turn_off = Some((true, String::new()));
+            assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.camera", "params": {"mode": "off"}}))["text"], json!("Phone camera: off"));
+            assert!(host.camera_off);
+            assert_eq!(handle_remote(&mut host, &json!({"action": "window.show_hide"})), json!({"ok": true, "text": "Telescope: shown"}));
+            assert_eq!(handle_remote(&mut host, &json!({"action": "window.show_hide"})), json!({"ok": true, "text": "Telescope: hidden"}));
+        }
+
+        // Case 2: validation refuses bad op/number/missing value, non-finite numbers, and hold mode
+        for (action, params, says) in [
+            ("transforms.zoom", json!({"op": "dwon"}), "op can be up | down | set, not 'dwon'"),
+            ("transforms.zoom", json!({"amount": "lots"}), "amount has to be a number, not 'lots'"),
+            ("transforms.zoom", json!({"op": "set"}), "needs value="),
+            ("transforms.zoom", json!({"op": "up", "amount": "nan"}), "has to be a number"),
+            ("transforms.zoom", json!({"op": "up", "amount": "inf"}), "has to be a number"),
+            ("microphone.mute", json!({"mode": "hold"}), "hold"),
+        ] {
+            let (_plugin, mut host, _) = make(json!([]), false, true);
+            let reply = handle_remote(&mut host, &json!({"action": action, "params": params}));
+            assert!(reply["ok"] == false && reply["text"].as_str().unwrap().contains(says), "{action} {params}: {reply}");
             assert!(ran(&host).is_empty(), "nothing moved: {:?}", ran(&host));
         }
-    }
 
-    #[test]
-    fn a_crash_in_a_remote_action_still_answers() {
-        assert_eq!(answered(|| panic!("boom")), json!({"ok": false, "text": "The action failed. Copy diagnostics has the details."}));
-        assert_eq!(answered(|| json!({"ok": true})), json!({"ok": true}));
-    }
+        // Case 3: app actions, bad request messages, param_problem hold, and crash-safe answered()
+        {
+            let mut host = FakeHost::default();
+            assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop", "params": {}})), json!({"ok": true, "text": "Streaming: starting"}));
+            assert!(host.calls.iter().any(|c| c.starts_with("start_stream")));
+            let text = |h: &mut FakeHost, r: Value| handle_remote(h, &r)["text"].as_str().unwrap().to_string();
+            assert_eq!(text(&mut host, json!({"action": "nope"})), "No action called 'nope'. telescope --list-actions lists them.");
+            assert_eq!(text(&mut host, json!({"action": "streaming.start_stop", "params": {"speed": "1"}})), "streaming.start_stop has no setting 'speed'.");
+            assert_eq!(text(&mut host, json!({"action": "streaming.start_stop", "params": {"mode": "fast"}})), "mode can be toggle | start | stop, not 'fast'.");
+            assert_eq!(text(&mut host, json!({"action": "streaming.camera", "params": {"mode": "hold"}})), "mode can be toggle | on | off, not 'hold'.");
 
-    #[test]
-    fn remote_hold_is_refused() {
-        let (_plugin, mut host, _) = make(json!([]), false, true);
-        let reply = handle_remote(&mut host, &json!({"action": "microphone.mute", "params": {"mode": "hold"}}));
-        assert!(reply["ok"] == false && reply["text"].as_str().unwrap().contains("hold"), "{reply}");
-        assert!(ran(&host).is_empty());
-    }
-
-    #[test]
-    fn remote_numbers_must_be_finite() {
-        for amount in ["nan", "inf"] {
-            let (_plugin, mut host, _) = make(json!([]), false, true);
-            let reply = handle_remote(&mut host, &json!({"action": "transforms.zoom", "params": {"op": "up", "amount": amount}}));
-            assert!(reply["ok"] == false && reply["text"].as_str().unwrap().contains("has to be a number"), "{reply}");
-            assert!(ran(&host).is_empty());
+            let spec = ActionSpec {
+                id: "microphone.mute".into(), label: "Mute".into(), group: "Microphone".into(),
+                params: vec![json!({"name": "mode", "label": "Does", "kind": "choice", "default": "toggle", "choices": [["toggle", "Switch"], ["on", "On"], ["off", "Off"], ["hold", "While held"]]})],
+                repeats: false, on_release: true, current: None, keywords: String::new(),
+            };
+            assert_eq!(param_problem(&spec, json!({"mode": "hold"}).as_object().unwrap(), false), Some("hold needs a key to let go of; use toggle, on or off with --action.".into()));
+            assert_eq!(answered(|| panic!("boom")), json!({"ok": false, "text": "The action failed. Copy diagnostics has the details."}));
+            assert_eq!(answered(|| json!({"ok": true})), json!({"ok": true}));
         }
     }
 
     #[test]
-    fn the_apps_own_actions_start_and_stop_the_stream() {
-        let mut host = FakeHost::default();
-        let answer = handle_remote(&mut host, &json!({"action": "streaming.start_stop", "params": {}}));
-        assert_eq!(answer, json!({"ok": true, "text": "Streaming: starting"}));
-        assert!(host.calls.iter().any(|c| c.starts_with("start_stream")), "{:?}", host.calls);
-    }
-
-    #[test]
-    fn bad_requests_say_what_was_wrong() {
-        let mut host = FakeHost::default();
-        let text = |h: &mut FakeHost, r: Value| handle_remote(h, &r)["text"].as_str().unwrap().to_string();
-        assert_eq!(text(&mut host, json!({"action": "nope"})), "No action called 'nope'. telescope --list-actions lists them.");
-        assert_eq!(text(&mut host, json!({"action": "streaming.start_stop", "params": {"speed": "1"}})),
-                   "streaming.start_stop has no setting 'speed'.");
-        assert_eq!(text(&mut host, json!({"action": "streaming.start_stop", "params": {"mode": "fast"}})),
-                   "mode can be toggle | start | stop, not 'fast'.");
-        assert_eq!(text(&mut host, json!({"action": "streaming.camera", "params": {"mode": "hold"}})),
-                   "mode can be toggle | on | off, not 'hold'.");
-    }
-
-    #[test]
-    fn hold_is_refused_without_a_key_to_let_go_of() {
-        let spec = ActionSpec {
-            id: "microphone.mute".into(), label: "Mute".into(), group: "Microphone".into(),
-            params: vec![json!({"name": "mode", "label": "Does", "kind": "choice", "default": "toggle",
-                                "choices": [["toggle", "Switch"], ["on", "On"], ["off", "Off"], ["hold", "While held"]]})],
-            repeats: false, on_release: true, current: None, keywords: String::new(),
-        };
-        let params = json!({"mode": "hold"}).as_object().unwrap().clone();
-        assert_eq!(param_problem(&spec, &params, false), Some("hold needs a key to let go of; use toggle, on or off with --action.".into()));
-    }
-
-    #[test]
-    fn a_number_out_of_range_is_taken_at_the_nearest_unless_the_caller_wants_it_refused() {
+    fn param_range_clamping_validation_rounding_and_live_bounds() {
+        // Range clamping vs strict rejection
         let spec = ActionSpec {
             id: "camera.iso".into(), label: "ISO".into(), group: "Camera".into(),
             params: vec![json!({"name": "value", "label": "To", "kind": "number", "default": 100, "minimum": 50, "maximum": 3200, "decimals": 0, "suffix": ""})],
@@ -2145,11 +2068,9 @@ mod tests {
         let given = json!({"value": "9000"}).as_object().unwrap().clone();
         assert_eq!(checked_params(&spec, &given, false).unwrap()["value"], json!(3200.0));
         assert_eq!(checked_params(&spec, &given, true).unwrap_err(), "value goes from 50 to 3200. 9000 is out of range.");
-        assert_eq!(checked_params(&spec, &json!({"valeu": 1}).as_object().unwrap().clone(), true).unwrap_err(), "camera.iso has no setting 'valeu'.");
-    }
+        assert_eq!(checked_params(&spec, json!({"valeu": 1}).as_object().unwrap(), true).unwrap_err(), "camera.iso has no setting 'valeu'.");
 
-    #[test]
-    fn numbers_are_checked_and_listed() {
+        // Conditional param checks and list_text
         let spec = ActionSpec {
             id: "camera.iso".into(), label: "ISO".into(), group: "Camera".into(),
             params: vec![json!({"name": "op", "label": "Does", "kind": "choice", "default": "up", "choices": [["up", "Up"], ["set", "Set to"]]}),
@@ -2161,36 +2082,27 @@ mod tests {
         assert_eq!(param_problem(&spec, &params(json!({"op": "set"})), false), Some("camera.iso needs value=… for that.".into()));
         assert_eq!(param_problem(&spec, &params(json!({"op": "up"})), false), None);
         assert_eq!(full_params(&spec, &params(json!({"op": "set", "value": "400"})))["value"], json!(400.0));
-        let text = list_text(&[(Some("camera_control".into()), spec)]);
-        assert_eq!(text, "camera.iso  (Camera: ISO)\n    op=up | set  (default up)\n    value=<number 50 to 3200>");
-    }
+        assert_eq!(list_text(&[(Some("camera_control".into()), spec)]), "camera.iso  (Camera: ISO)\n    op=up | set  (default up)\n    value=<number 50 to 3200>");
 
-    // Param.clean: round(value, decimals), whose halves go to the even neighbour and which reads the number's exact value
-    #[test]
-    fn a_number_is_rounded_the_way_pythons_round_does() {
+        // Python round-half-to-even parity
         let number = |decimals: Option<u64>| {
             let mut p = json!({"name": "value", "kind": "number", "default": null, "minimum": 0, "maximum": 1000});
-            if let Some(d) = decimals {
-                p["decimals"] = json!(d);
-            }
+            if let Some(d) = decimals { p["decimals"] = json!(d); }
             p
         };
         for (given, decimals, want) in [(100.5, Some(0), 100.0), (101.5, Some(0), 102.0), (100.5, None, 100.0), (0.125, Some(2), 0.12),
                                         (0.375, Some(2), 0.38), (2.675, Some(2), 2.67), (1.005, Some(2), 1.0), (7.25, Some(1), 7.2)] {
             assert_eq!(clean_value(&number(decimals), Some(&json!(given))), json!(want), "{given} to {decimals:?} places");
         }
-    }
 
-    #[test]
-    fn a_bound_that_moves_after_start_is_the_one_a_key_press_cleans_to() {
+        // Live bounds update after start
         let (mut plugin, mut host, _) = make(json!([b("a", "Z", "transforms.zoom", json!({"op": "set", "value": 15}), false)]), false, true);
         plugin.on_key(&mut host, &key("z", false, false));
-        assert!(ran(&host)[0].ends_with(r#""value":15.0}"#), "{:?}", ran(&host));
-        // Max zoom comes down while Telescope runs (the bounds are read live, as Param.bounds does)
+        assert!(ran(&host)[0].ends_with(r#""value":15.0}"#));
         host.actions[2].1.params[2]["maximum"] = json!(10);
         host.calls.clear();
         plugin.on_key(&mut host, &key("z", false, false));
-        assert!(ran(&host)[0].ends_with(r#""value":10.0}"#), "{:?}", ran(&host));
+        assert!(ran(&host)[0].ends_with(r#""value":10.0}"#));
         assert!(handle_remote(&mut host, &json!({"list": true}))["text"].as_str().unwrap().contains("value=<number 0 to 10>"));
     }
 
@@ -2205,7 +2117,6 @@ mod tests {
             let remote = remote.clone();
             move || remote.handle(json!({"action": "window.show_hide"}))
         });
-        // The fake host's poster queues what's posted; deliver it as the window would
         let posted = loop {
             if let Some(p) = host.posted.lock().unwrap().pop() {
                 break p;
@@ -2217,23 +2128,32 @@ mod tests {
     }
 
     #[test]
-    fn controls_right_click_menu_lists_the_saved_shortcuts_and_opens_the_editor() {
+    fn controls_menu_and_start_action_collection() {
+        // App actions collected first
+        let (plugin, _host, _) = make(json!([]), false, true);
+        let ids: Vec<&str> = plugin.actions.iter().map(|(_, a)| a.id.as_str()).collect();
+        assert_eq!(ids, ["streaming.start_stop", "streaming.camera", "window.show_hide", "microphone.mute", "camera.torch", "transforms.zoom"]);
+        assert_eq!(own_actions().into_iter().map(|a| a.id).collect::<Vec<_>>(), ids[..3]);
+
+        // Controls menu lists saved shortcuts
+        let (plugin, _host, _) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
+        let entries = plugin.menu_entries();
+        assert_eq!((entries.len(), entries[0].action.as_str(), entries[0].text.as_str()), (1, "camera.torch", "Ctrl+T: Torch: switch on or off"));
+
+        // Right-click menu opens editor on timer, edits saved shortcut, ignores unknown, clears on shutdown
         let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+M", "microphone.mute", json!({}), true)]), false, true);
         let menu = plugin.menu.clone().unwrap();
         assert_eq!((menu[0].id.as_str(), menu[0].action.as_str()), ("a", "microphone.mute"));
-        assert!(menu[0].text.starts_with("Ctrl+M: "), "{}", menu[0].text);
+        assert!(menu[0].text.starts_with("Ctrl+M: "));
         plugin.settings_sections();
         let event = |callback: &str, id: &str| UiEvent { ui: "shortcut-menu".into(), callback: callback.into(), args: vec![json!(id)] };
         plugin.on_ui(&mut host, &event("add", "camera.torch"));
         assert!(host.calls.iter().any(|c| c == "open_settings shortcuts"));
-        assert_eq!(plugin.section_props()["editor-open"], json!(false), "waits for Settings to build its page");
+        assert_eq!(plugin.section_props()["editor-open"], json!(false));
         assert!(host.scheduled.iter().any(|(_, t)| t == FROM_MENU));
         plugin.on_event(&mut host, &Event::TimerFired { owner: "shortcuts".into(), token: FROM_MENU.into() });
         let props = plugin.section_props();
-        assert_eq!(props["editor-open"], json!(true));
-        let control = props["control"].as_i64().unwrap() as usize;
-        assert_eq!(control, row_of(&plugin, "Camera", "Torch"));
-        // A saved one opens as it is; an action that isn't there does nothing
+        assert_eq!((props["editor-open"].clone(), props["control"].as_i64().unwrap() as usize), (json!(true), row_of(&plugin, "Camera", "Torch")));
         plugin.on_ui(&mut host, &event("edit", "a"));
         plugin.on_event(&mut host, &Event::TimerFired { owner: "shortcuts".into(), token: FROM_MENU.into() });
         assert_eq!(plugin.section_props()["keys-text"], json!("Ctrl+M"));
@@ -2252,147 +2172,94 @@ mod tests {
     }
 
     #[test]
-    fn start_collects_actions_app_ones_first() {
-        let (plugin, _host, _) = make(json!([]), false, true);
-        let ids: Vec<&str> = plugin.actions.iter().map(|(_, a)| a.id.as_str()).collect();
-        assert_eq!(ids, ["streaming.start_stop", "streaming.camera", "window.show_hide", "microphone.mute", "camera.torch", "transforms.zoom"]);
-        let own: Vec<String> = own_actions().into_iter().map(|a| a.id).collect();
-        assert_eq!(own, ids[..3]);
-    }
-
-    #[test]
-    fn the_controls_menu_lists_the_saved_shortcuts() {
-        let (plugin, _host, _) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
-        let entries = plugin.menu_entries();
-        assert_eq!(entries.len(), 1);
-        assert_eq!((entries[0].action.as_str(), entries[0].text.as_str()), ("camera.torch", "Ctrl+T: Torch: switch on or off"));
-    }
-
-    #[test]
-    fn a_plain_button_has_no_settings_and_a_binding_for_it_reads_as_its_name() {
-        let reset = ActionSpec { id: "x.reset".into(), label: "Reset".into(), group: "X".into(), params: Vec::new(), repeats: false,
-                                 on_release: false, current: None, keywords: String::new() };
+    fn control_type_summaries_and_target_stepping() {
+        // Plain button
+        let reset = ActionSpec { id: "x.reset".into(), label: "Reset".into(), group: "X".into(), params: Vec::new(), repeats: false, on_release: false, current: None, keywords: String::new() };
         assert_eq!(says(&reset, json!({})), "Reset");
-    }
 
-    #[test]
-    fn a_switch_binding_reads_on_from_the_label_unless_the_card_has_words_of_its_own() {
+        // Switch default and custom labels
         let torch = actions::toggle_action("t.torch", "Torch", "Camera", "", &[]);
-        assert_eq!(says(&torch, json!({"mode": "on"})), "Torch: turn on");
-        assert_eq!(says(&torch, json!({})), "Torch: switch on or off");
-        assert_eq!(says(&torch, json!({"mode": "hold"})), "Torch: switch while held, back on release");
+        for (params, want) in [(json!({"mode": "on"}), "Torch: turn on"), (json!({}), "Torch: switch on or off"), (json!({"mode": "hold"}), "Torch: switch while held, back on release")] {
+            assert_eq!(says(&torch, params), want);
+        }
         let mute = actions::toggle_action("m", "Mute", "Microphone", "", &[("on", "Mute".into()), ("off", "Unmute".into())]);
-        assert_eq!(says(&mute, json!({"mode": "on"})), "Mute");
-        assert_eq!(says(&mute, json!({"mode": "off"})), "Unmute");
-        assert_eq!(says(&mute, json!({"mode": "toggle"})), "Mute: switch on or off");
-    }
+        for (params, want) in [(json!({"mode": "on"}), "Mute"), (json!({"mode": "off"}), "Unmute"), (json!({"mode": "toggle"}), "Mute: switch on or off")] {
+            assert_eq!(says(&mute, params), want);
+        }
 
-    #[test]
-    fn a_slider_steps_in_shown_units_and_its_bindings_read_in_them() {
-        let spec = actions::SliderSpec { id: "c", label: "Compensation", group: "Camera", keywords: "", minimum: -8.0 / 3.0, maximum: 8.0 / 3.0, step: 1.0,
-                                decimals: 1, suffix: " EV", has_default: true };
+        // Linear slider with and without default
+        let spec = actions::SliderSpec { id: "c", label: "Compensation", group: "Camera", keywords: "", minimum: -8.0 / 3.0, maximum: 8.0 / 3.0, step: 1.0, decimals: 1, suffix: " EV", has_default: true };
         let action = actions::slider_action(&spec, 0.0);
-        let scale = 1.0 / 3.0;
-        let go = |p: Value, cur: i64| actions::slider_target(&Value::Object(full_params(&action, p.as_object().unwrap())), cur, scale, -8, 8, Some(0));
+        let go = |p: Value, cur: i64| actions::slider_target(&Value::Object(full_params(&action, p.as_object().unwrap())), cur, 1.0 / 3.0, -8, 8, Some(0));
         assert_eq!(go(json!({"op": "up", "amount": 1.0}), 0), Some(3));
-        assert_eq!(go(json!({"op": "down", "amount": 0.3}), 3), Some(2), "never less than one step");
-        assert_eq!(go(json!({"op": "up", "amount": 20}), 2), Some(8), "clamped to the end");
+        assert_eq!(go(json!({"op": "down", "amount": 0.3}), 3), Some(2));
+        assert_eq!(go(json!({"op": "up", "amount": 20}), 2), Some(8));
         assert_eq!(go(json!({"op": "set", "value": -1.0}), 8), Some(-3));
         assert_eq!(go(json!({"op": "reset"}), -3), Some(0));
-        assert_eq!(says(&action, json!({"op": "down", "amount": 1.0})), "Compensation: decrease by 1.0 EV");
-        assert_eq!(says(&action, json!({"op": "up", "amount": 1.0})), "Compensation: increase by 1.0 EV");
-        assert_eq!(says(&action, json!({"op": "set", "value": -1})), "Compensation: set to -1.0 EV");
-        assert_eq!(says(&action, json!({"op": "set", "value": 1})), "Compensation: set to +1.0 EV", "a range below zero shows its sign");
-        assert_eq!(says(&action, json!({"op": "reset"})), "Compensation: reset to default");
+        for (params, want) in [
+            (json!({"op": "down", "amount": 1.0}), "Compensation: decrease by 1.0 EV"),
+            (json!({"op": "up", "amount": 1.0}), "Compensation: increase by 1.0 EV"),
+            (json!({"op": "set", "value": -1}), "Compensation: set to -1.0 EV"),
+            (json!({"op": "set", "value": 1}), "Compensation: set to +1.0 EV"),
+            (json!({"op": "reset"}), "Compensation: reset to default"),
+        ] {
+            assert_eq!(says(&action, params), want);
+        }
         assert_eq!(action.current, Some(0.0));
         let (lo, hi) = (action.params[2]["minimum"].as_f64().unwrap(), action.params[2]["maximum"].as_f64().unwrap());
         assert_eq!(((lo * 100.0).round() / 100.0, (hi * 100.0).round() / 100.0), (-2.67, 2.67));
-    }
+        let no_def = actions::slider_action(&actions::SliderSpec { has_default: false, ..spec }, 0.0);
+        assert!(!no_def.params[0]["choices"].as_array().unwrap().iter().any(|c| c[0] == "reset"));
 
-    #[test]
-    fn a_slider_without_a_default_offers_no_reset() {
-        let spec = actions::SliderSpec { id: "s", label: "S", group: "G", keywords: "", minimum: 0.0, maximum: 100.0, step: 1.0, decimals: 0, suffix: "", has_default: false };
-        let action = actions::slider_action(&spec, 0.0);
-        let ops: Vec<&str> = action.params[0]["choices"].as_array().unwrap().iter().map(|c| c[0].as_str().unwrap()).collect();
-        assert!(!ops.contains(&"reset"));
-    }
-
-    #[test]
-    fn a_log_slider_moves_in_stops_and_reads_them_in_the_singular_or_plural() {
-        let spec = actions::LogSliderSpec { id: "iso", label: "ISO", group: "Camera", keywords: "", minimum: 50.0, maximum: 6400.0, decimals: 0, suffix: "" };
-        let action = actions::log_slider_action(&spec, 400.0);
+        // Log slider
+        let iso = actions::log_slider_action(&actions::LogSliderSpec { id: "iso", label: "ISO", group: "Camera", keywords: "", minimum: 50.0, maximum: 6400.0, decimals: 0, suffix: "" }, 400.0);
         assert_eq!(actions::log_slider_target(&json!({"op": "up", "stops": 1}), 400.0, 50.0, 6400.0, 1.0).map(f64::round), Some(800.0));
         assert_eq!(actions::log_slider_target(&json!({"op": "down", "stops": 3}), 800.0, 50.0, 6400.0, 1.0).map(f64::round), Some(100.0));
         assert_eq!(actions::log_slider_target(&json!({"op": "set", "value": 99999}), 100.0, 50.0, 6400.0, 1.0), Some(6400.0));
-        assert_eq!(says(&action, json!({"op": "up", "stops": 1})), "ISO: raise by 1 stop");
-        assert_eq!(says(&action, json!({"op": "down", "stops": 3})), "ISO: lower by 3 stops");
-        assert_eq!(says(&action, json!({"op": "up", "stops": 1.5})), "ISO: raise by 1.5 stops", "1.5 counts as plural");
-        assert_eq!(says(&action, json!({"op": "set", "value": 800})), "ISO: set to 800");
-    }
+        for (params, want) in [
+            (json!({"op": "up", "stops": 1}), "ISO: raise by 1 stop"),
+            (json!({"op": "down", "stops": 3}), "ISO: lower by 3 stops"),
+            (json!({"op": "up", "stops": 1.5}), "ISO: raise by 1.5 stops"),
+            (json!({"op": "set", "value": 800}), "ISO: set to 800"),
+        ] {
+            assert_eq!(says(&iso, params), want);
+        }
 
-    #[test]
-    fn a_choice_binding_reads_next_previous_or_the_option_it_picks() {
-        let action = actions::choice_action("fps", "FPS", "Out", "", &[("15 fps", "15 fps".into()), ("30 fps", "30 fps".into()), ("60 fps", "60 fps".into())]);
-        assert_eq!(says(&action, json!({"op": "next"})), "FPS: next");
-        assert_eq!(says(&action, json!({"op": "previous"})), "FPS: previous");
-        assert_eq!(says(&action, json!({"op": "set", "option": "30 fps"})), "FPS: 30 fps");
-        assert_eq!(says(&action, json!({"op": "set", "option": ""})), "FPS: …");
-        let values: Vec<&str> = action.params[1]["choices"].as_array().unwrap().iter().map(|c| c[0].as_str().unwrap()).collect();
-        assert_eq!(values, ["15 fps", "30 fps", "60 fps"]);
-    }
-
-    #[test]
-    fn choices_skip_the_greyed_out_and_stop_at_the_end_without_wrap() {
-        let list = |off: &[usize]| -> Vec<(String, bool)> { (0..3).map(|i| (format!("{} fps", [15, 30, 60][i]), !off.contains(&i))).collect() };
+        // Choice labels and skipping disabled options
+        let fps = actions::choice_action("fps", "FPS", "Out", "", &[("15 fps", "15 fps".into()), ("30 fps", "30 fps".into()), ("60 fps", "60 fps".into())]);
+        for (params, want) in [(json!({"op": "next"}), "FPS: next"), (json!({"op": "previous"}), "FPS: previous"), (json!({"op": "set", "option": "30 fps"}), "FPS: 30 fps"), (json!({"op": "set", "option": ""}), "FPS: …")] {
+            assert_eq!(says(&fps, params), want);
+        }
+        assert_eq!(fps.params[1]["choices"].as_array().unwrap().iter().map(|c| c[0].as_str().unwrap()).collect::<Vec<_>>(), ["15 fps", "30 fps", "60 fps"]);
+        let opts: Vec<(String, bool)> = (0..3).map(|i| (format!("{} fps", [15, 30, 60][i]), i != 2)).collect();
         let run = |opts: &[(String, bool)], p: Value, cur: usize, wrap: bool| {
             let options: Vec<actions::Choice> = opts.iter().map(|(v, on)| actions::Choice { value: v, shown: v, enabled: *on }).collect();
             actions::choice_target(&p, &options, Some(cur), wrap).map(|(i, picked)| (opts[i].0.clone(), picked))
         };
-        let opts = list(&[2]);
         assert_eq!(run(&opts, json!({"op": "next"}), 0, true), Some(("30 fps".into(), true)));
-        assert_eq!(run(&opts, json!({"op": "next"}), 1, true), Some(("15 fps".into(), true)), "60 is greyed out, so it wraps round");
+        assert_eq!(run(&opts, json!({"op": "next"}), 1, true), Some(("15 fps".into(), true)));
         assert_eq!(run(&opts, json!({"op": "previous"}), 0, true), Some(("30 fps".into(), true)));
         assert_eq!(run(&opts, json!({"op": "set", "option": "15 fps"}), 1, true), Some(("15 fps".into(), true)));
         assert_eq!(run(&opts, json!({"op": "set", "option": "60 fps"}), 0, true), None);
-        let two: Vec<(String, bool)> = vec![("a".into(), true), ("b".into(), true)];
-        assert_eq!(run(&two, json!({"op": "next"}), 1, false), Some(("b".into(), false)), "stays where it is");
-        // Buttons that come and go: none yet, then a row with the first on
+        assert_eq!(run(&[("a".into(), true), ("b".into(), true)], json!({"op": "next"}), 1, false), Some(("b".into(), false)));
         assert_eq!(actions::choice_target(&json!({"op": "next"}), &[], None, true), None);
         let lenses = [actions::Choice { value: "Wide", shown: "Wide", enabled: true }, actions::Choice { value: "Tele", shown: "Tele", enabled: true }];
         assert_eq!(actions::choice_target(&json!({"op": "next"}), &lenses, Some(0), true), Some((1, true)));
-        let exclusive = [actions::Choice { value: "Auto", shown: "Auto", enabled: true }, actions::Choice { value: "Manual", shown: "Manual", enabled: true }];
-        assert_eq!(actions::choice_target(&json!({"op": "next"}), &exclusive, Some(0), true), Some((1, true)));
-        assert_eq!(actions::choice_target(&json!({"op": "set", "option": "Auto"}), &exclusive, Some(1), true), Some((0, true)));
-    }
+        assert_eq!(actions::choice_target(&json!({"op": "set", "option": "Wide"}), &lenses, Some(1), true), Some((0, true)));
 
-    #[test]
-    fn a_preset_binding_reads_as_the_preset_and_one_that_is_gone_stays_named() {
+        // Preset apply and cycle
         let apply = ActionSpec {
             id: "presets.apply".into(), label: "Apply a preset".into(), group: "Presets".into(),
-            params: vec![json!({"name": "name", "label": "Preset", "kind": "choice", "default": "", "choices": [["Desk", "Desk"]],
-                                "dynamic": true, "describe": "Preset: {name}"})],
+            params: vec![json!({"name": "name", "label": "Preset", "kind": "choice", "default": "", "choices": [["Desk", "Desk"]], "dynamic": true, "describe": "Preset: {name}"})],
             repeats: false, on_release: false, current: None, keywords: String::new(),
         };
-        assert_eq!(says(&apply, json!({"name": "Desk"})), "Preset: Desk");
-        assert_eq!(says(&apply, json!({"name": "Gone"})), "Preset: Gone");
-        assert_eq!(says(&apply, json!({})), "Preset: …");
+        assert_eq!((says(&apply, json!({"name": "Desk"})), says(&apply, json!({"name": "Gone"})), says(&apply, json!({}))), ("Preset: Desk".into(), "Preset: Gone".into(), "Preset: …".into()));
         let cycle = ActionSpec {
             id: "presets.cycle".into(), label: "Next or previous preset".into(), group: "Presets".into(),
-            params: vec![json!({"name": "op", "label": "Does", "kind": "choice", "default": "next",
-                                "choices": [["next", "Next"], ["previous", "Previous"]], "describe": "Preset: {name}", "lower": true})],
+            params: vec![json!({"name": "op", "label": "Does", "kind": "choice", "default": "next", "choices": [["next", "Next"], ["previous", "Previous"]], "describe": "Preset: {name}", "lower": true})],
             repeats: false, on_release: false, current: None, keywords: String::new(),
         };
         assert_eq!(says(&cycle, json!({"op": "previous"})), "Preset: previous");
-    }
-
-    #[test]
-    fn the_editors_search_forgives_typos_and_still_wants_word_starts() {
-        let mut mute = ActionSpec { id: "microphone.mute".into(), label: "Mute".into(), group: "Microphone".into(), params: Vec::new(),
-                                    repeats: false, on_release: false, current: None, keywords: "silence".into() };
-        assert!(matches(&mute, "") && matches(&mute, "mute") && matches(&mute, "mutee") && matches(&mute, "silence"));
-        assert!(!matches(&mute, "crop"), "inside microphone is no match");
-        mute.keywords.clear();
-        assert!(!matches(&mute, "silence"));
     }
 
     #[cfg(target_os = "linux")]

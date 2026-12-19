@@ -198,59 +198,43 @@ mod tests {
     const VIDEO: &[u8] = &[0, 0, 0, 1, 0x65, 0x88, 0x84, 0x00, 0x10];
 
     #[test]
-    fn a_time_in_an_sei_in_front_of_a_picture_is_found() {
+    fn sei_time_parsing_emulation_prevention_and_edge_cases() {
         let unit = [&[0, 0, 0, 1, 9, 0xF0][..], &sei(1, 812_345_678_901_234), VIDEO].concat();
         assert_eq!(find(&unit), Some(Stamp { clock: 1, ns: 812_345_678_901_234 }));
         assert_eq!(find(&[&sei(0, 5)[..], VIDEO].concat()), Some(Stamp { clock: 0, ns: 5 }));
-    }
 
-    #[test]
-    fn a_value_that_needed_emulation_prevention_comes_back_whole() {
-        // The bytes as the phone writes time 0x0000000300000000 on clock 1: 03 after each 00 00 that a 00..03 follows
+        // Emulation prevention wire bytes round-trip
         let wire = [0, 0, 0, 1, 6, 5, 25, b'T', b'E', b'L', b'E', b'S', b'C', b'O', b'P', b'E', b'-', b'T', b'I', b'M', b'E', b'1', b'1',
                     1, 0, 0, 3, 0, 3, 0, 0, 3, 0, 0, 0x80];
-        let unit = [&wire[..], VIDEO].concat();
-        assert_eq!(find(&unit), Some(Stamp { clock: 1, ns: 0x0000_0003_0000_0000 }));
-        // And this side's writer says the same thing
+        assert_eq!(find(&[&wire[..], VIDEO].concat()), Some(Stamp { clock: 1, ns: 0x0000_0003_0000_0000 }));
         assert_eq!(sei(1, 0x0000_0003_0000_0000), wire);
-    }
 
-    #[test]
-    fn times_that_are_all_zero_bytes_survive_too() {
+        // Zero-heavy values
         for ns in [0, 1, 0x0000_0000_0000_0300, 0x0003_0000_0000_0000, 0x0100_0000_0000_0000, u64::from(u32::MAX)] {
             assert_eq!(find(&[&sei(0, ns)[..], VIDEO].concat()), Some(Stamp { clock: 0, ns }), "{ns:#x}");
         }
-    }
 
-    #[test]
-    fn no_sei_other_data_or_a_cut_off_one_gives_nothing() {
+        // Missing, foreign, truncated, or other-payload SEI gives None
         assert_eq!(find(VIDEO), None);
         assert_eq!(find(&[]), None);
-        // Another program's SEI (x264's own version message) is ignored
         let mut other = vec![0, 0, 0, 1, 6, 5, 25];
         other.extend_from_slice(b"x264 - core 164 r3095 ");
         other.extend_from_slice(&[1; 3]);
         other.push(0x80);
         assert_eq!(find(&[&other[..], VIDEO].concat()), None);
-        // A time cut off before its end
         let whole = sei(0, 99);
         assert_eq!(find(&whole[..whole.len() - 6]), None);
-        // An SEI with another payload type
         let mut recovery = vec![0, 0, 0, 1, 6, 6, 1, 0xC0, 0x80];
         recovery.extend_from_slice(VIDEO);
         assert_eq!(find(&recovery), None);
-    }
 
-    #[test]
-    fn it_is_found_beside_other_messages_and_other_units() {
-        // After a message of another kind in the same SEI, among SPS and PPS
+        // Found beside other SEI messages, SPS/PPS, and 3-byte start codes
         let mut sei_nal = vec![0, 0, 0, 1, 6, 1, 1, 0x40];
         let ours = sei(1, 4242);
         sei_nal.extend_from_slice(&ours[5..ours.len() - 1]);
         sei_nal.push(0x80);
         let unit = [&[0, 0, 0, 1, 0x67, 0x42, 0xC0, 0x1E][..], &[0, 0, 0, 1, 0x68, 0xCE, 0x3C, 0x80], &sei_nal, VIDEO].concat();
         assert_eq!(find(&unit), Some(Stamp { clock: 1, ns: 4242 }));
-        // Three byte start codes
         let short = [&[0, 0, 1, 0x65, 1][..], &ours[1..], VIDEO].concat();
         assert_eq!(find(&short), Some(Stamp { clock: 1, ns: 4242 }));
     }
@@ -288,21 +272,16 @@ mod tests {
     }
 
     #[test]
-    fn a_reordered_picture_does_not_take_a_later_ones_crop() {
+    fn crop_tags_preserve_b_frame_reordering_late_arrival_and_capacity() {
         let crop = |c: f64| PhoneZoom { ratio: 1.0, crop: c, x: 0.5, y: 0.5 };
         let mut tags = CropTags::default();
-        // Decoded as I0 P2 B1, shown as I0 B1 P2
         for (pts, c) in [(0, 1.0), (2, 2.0), (1, 1.5)] {
             tags.note(Some(pts), Some(crop(c)));
         }
         assert_eq!(tags.take(Some(0)), Some(crop(1.0)));
         assert_eq!(tags.take(Some(1)), Some(crop(1.5)));
         assert_eq!(tags.take(Some(2)), Some(crop(2.0)));
-    }
 
-    #[test]
-    fn each_picture_gets_its_own_crop_however_late_it_comes_out() {
-        let crop = |c: f64| PhoneZoom { ratio: 1.0, crop: c, x: 0.5, y: 0.5 };
         let mut tags = CropTags::default();
         for (pts, c) in [(10, 1.0), (20, 1.2), (30, 1.4)] {
             tags.note(Some(pts), Some(crop(c)));

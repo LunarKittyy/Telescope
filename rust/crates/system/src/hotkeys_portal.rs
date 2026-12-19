@@ -833,50 +833,45 @@ mod tests {
     }
 
     #[test]
-    fn has_plasma_forget_shortcuts_no_session_binds_any_more() {
+    fn plasma_cleanup_forgets_removed_and_empty_shortcuts() {
         let Some(mut s) = setup(Some(2), true, true, &[]) else { return };
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute"), hk("b2", "Ctrl+T", "Torch")]);
-        assert!(wait_for(|| cleaned(&s.portal)));
+        assert!(wait_for(|| cleaned(&s.portal)), "initial cleanUp");
         s.portal.state.lock().unwrap().calls.clear();
         // b2 removed: Plasma would keep listing it
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
-        assert!(wait_for(|| cleaned(&s.portal)));
+        assert!(wait_for(|| cleaned(&s.portal)), "removed shortcut cleanUp");
         let calls = s.portal.calls();
         let at = |m: &str| calls.iter().position(|c| c == m).unwrap();
         assert!(at("BindShortcuts") < at("cleanUp"));
         s.portal.state.lock().unwrap().calls.clear();
         // The last one removed: its session closes, and nothing binds again
         s.backend.apply(&[]);
-        assert!(wait_for(|| cleaned(&s.portal)));
+        assert!(wait_for(|| cleaned(&s.portal)), "empty shortcuts cleanUp");
         s.backend.stop();
-    }
 
-    #[test]
-    fn tidies_plasma_without_a_session_when_nothing_is_global() {
+        // Tidies Plasma without opening a session when nothing is global
         let Some(mut s) = setup(Some(2), true, true, &[]) else { return };
         s.backend.apply(&[]);
-        assert!(wait_for(|| cleaned(&s.portal)));
+        assert!(wait_for(|| cleaned(&s.portal)), "no-session cleanUp");
         assert!(!*s.prepared.lock().unwrap());
         assert!(!s.portal.calls().iter().any(|c| c == "Register" || c == "CreateSession"));
         s.backend.stop();
     }
 
     #[test]
-    fn keeps_shortcuts_the_user_turned_down_and_works_without_plasma() {
+    fn portal_declined_missing_and_no_plasma_handling() {
+        // Declined shortcuts stay unconfirmed, don't tidy Plasma, and work without kglobalaccel once accepted
         let Some(mut s) = setup(Some(2), false, false, &[]) else { return };
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
-        assert!(wait_for(|| s.backend.status("b1").is_some_and(|st| st.text.contains("Not confirmed"))));
-        // Declined: nothing to tidy
+        assert!(wait_for(|| s.backend.status("b1").is_some_and(|st| st.text.contains("Not confirmed"))), "no-plasma declined");
         assert!(!s.portal.calls().iter().any(|c| c == "getComponent" || c == "cleanUp"));
         s.portal.state.lock().unwrap().accept = true;
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
-        // No kglobalaccel on this bus: binding still works
-        assert!(wait_for(|| working(&s.backend, "b1")));
+        assert!(wait_for(|| working(&s.backend, "b1")), "no-plasma accepted");
         s.backend.stop();
-    }
 
-    #[test]
-    fn without_global_shortcuts_says_so() {
+        // Without global shortcuts portal says so
         let Some(mut s) = setup(None, true, true, &[]) else { return };
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
         assert!(wait_for(|| s.backend.status("b1").is_some()));
@@ -885,13 +880,11 @@ mod tests {
         assert!(!s.backend.can_configure());
         assert!(!s.backend.can_rebind());
         s.backend.stop();
-    }
 
-    #[test]
-    fn shortcuts_the_user_turned_down() {
+        // Declined shortcuts with portal offer can_rebind until accepted
         let Some(mut s) = setup(Some(2), false, true, &[]) else { return };
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
-        assert!(wait_for(|| s.backend.status("b1").is_some_and(|st| st.text.contains("Not confirmed"))));
+        assert!(wait_for(|| s.backend.status("b1").is_some_and(|st| st.text.contains("Not confirmed"))), "with-plasma declined");
         assert!(s.backend.can_rebind());
         s.portal.state.lock().unwrap().accept = true;
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
@@ -901,83 +894,76 @@ mod tests {
     }
 
     #[test]
-    fn binds_again_when_the_portal_closes_the_session() {
+    fn portal_rebinds_on_external_close_or_restart_not_self_close() {
+        // Rebinds when the portal closes the session
         let Some(mut s) = setup(Some(2), true, true, &[]) else { return };
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
         assert!(wait_for(|| working(&s.backend, "b1")));
         let old = s.portal.state.lock().unwrap().session.clone();
         s.portal.close_session();
-        assert!(wait_for(|| s.portal.count("CreateSession") == 2 && working(&s.backend, "b1")));
+        assert!(wait_for(|| s.portal.count("CreateSession") == 2 && working(&s.backend, "b1")), "rebound after close");
         assert_ne!(s.portal.state.lock().unwrap().session, old);
         assert_eq!(s.portal.count("Register"), 2);
         s.portal.emit("Activated", "b1");
         assert!(wait_for(|| s.posted.lock().unwrap().iter().any(|(_, d)| d["kind"] == "pressed")));
         s.backend.stop();
-    }
 
-    #[test]
-    fn binds_again_when_a_new_portal_takes_over() {
+        // Rebinds when a new portal takes over the bus name
         let Some(mut s) = setup(Some(2), true, true, &[]) else { return };
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
         assert!(wait_for(|| working(&s.backend, "b1")));
-        // A restart: the name is let go and taken again
         s.portal.conn.release_name(BUS_NAME).unwrap();
         s.portal.conn.request_name(BUS_NAME).unwrap();
-        assert!(wait_for(|| s.portal.count("CreateSession") == 2 && working(&s.backend, "b1")));
+        assert!(wait_for(|| s.portal.count("CreateSession") == 2 && working(&s.backend, "b1")), "rebound after takeover");
         s.backend.stop();
-    }
 
-    #[test]
-    fn a_session_closed_by_the_app_itself_is_not_rebound() {
+        // A session closed by the app itself is not rebound
         let Some(mut s) = setup(Some(2), true, true, &[]) else { return };
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
         assert!(wait_for(|| working(&s.backend, "b1")));
         s.backend.apply(&[hk("b2", "Ctrl+T", "Torch")]);
         assert!(wait_for(|| working(&s.backend, "b2")));
         std::thread::sleep(Duration::from_millis(1200));
-        assert_eq!(s.portal.count("CreateSession"), 2);
+        assert_eq!(s.portal.count("CreateSession"), 2, "self-closed session not rebound");
         s.backend.stop();
     }
 
     #[test]
-    fn a_portal_that_restarts_during_the_confirmation_dialog_is_bound_again() {
+    fn portal_pending_confirmation_dialog_restart_replace_and_stop() {
+        // Portal restarting during the confirmation dialog binds again
         let Some(mut s) = setup(Some(2), true, false, &[]) else { return };
         s.portal.state.lock().unwrap().hold = true;
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
         assert!(wait_for(|| s.portal.count("BindShortcuts") == 1));
-        // The dialog's request is gone with the old portal, and the new one answers at once
         s.portal.state.lock().unwrap().hold = false;
         s.portal.close_session();
-        assert!(wait_for(|| s.portal.count("CreateSession") == 2 && working(&s.backend, "b1")));
+        assert!(wait_for(|| s.portal.count("CreateSession") == 2 && working(&s.backend, "b1")), "dialog restart");
         s.backend.stop();
-    }
 
-    #[test]
-    fn new_bindings_replace_a_confirmation_dialog_nobody_answered() {
+        // New bindings replace an unanswered confirmation dialog
         let Some(mut s) = setup(Some(2), true, false, &[]) else { return };
         s.portal.state.lock().unwrap().hold = true;
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
         assert!(wait_for(|| s.portal.count("BindShortcuts") == 1));
         s.portal.state.lock().unwrap().hold = false;
         s.backend.apply(&[hk("b2", "Ctrl+T", "Torch")]);
-        assert!(wait_for(|| working(&s.backend, "b2")));
+        assert!(wait_for(|| working(&s.backend, "b2")), "dialog replaced");
         assert!(s.portal.calls().contains(&"Close".to_string()), "the old request is closed");
         s.backend.stop();
-    }
 
-    #[test]
-    fn stopping_ends_the_wait_for_a_dialog_nobody_answered() {
+        // Stopping ends the wait for an unanswered dialog promptly
         let Some(mut s) = setup(Some(2), true, false, &[]) else { return };
         s.portal.state.lock().unwrap().hold = true;
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
         assert!(wait_for(|| s.portal.count("BindShortcuts") == 1));
         let started = Instant::now();
         s.backend.stop();
-        assert!(started.elapsed() < Duration::from_millis(1900), "{:?}", started.elapsed());
+        assert!(started.elapsed() < Duration::from_millis(1900), "stop wait: {:?}", started.elapsed());
     }
 
     #[test]
-    fn a_held_shortcut_comes_up_when_its_session_is_lost() {
+    fn portal_held_shortcut_release_on_session_loss_and_normal_release() {
+        // Held shortcut comes up when its session is lost
         let Some(mut s) = setup(Some(2), true, true, &[]) else { return };
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
         assert!(wait_for(|| working(&s.backend, "b1")));
@@ -985,15 +971,12 @@ mod tests {
         let kinds = |posted: &Mutex<Vec<(String, Json)>>| posted.lock().unwrap().iter()
             .filter(|(_, d)| d["kind"] != "changed").map(|(_, d)| d["kind"].as_str().unwrap().to_string()).collect::<Vec<_>>();
         assert!(wait_for(|| kinds(&s.posted) == ["pressed"]));
-        // The key is let go while the portal is away: no Deactivated will ever come for that session
         s.portal.close_session();
-        assert!(wait_for(|| kinds(&s.posted) == ["pressed", "released"]));
+        assert!(wait_for(|| kinds(&s.posted) == ["pressed", "released"]), "released on session loss");
         assert!(wait_for(|| s.portal.count("CreateSession") == 2 && working(&s.backend, "b1")));
         s.backend.stop();
-    }
 
-    #[test]
-    fn a_shortcut_let_go_normally_is_not_released_twice() {
+        // A shortcut let go normally is not released twice
         let Some(mut s) = setup(Some(2), true, true, &[]) else { return };
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
         assert!(wait_for(|| working(&s.backend, "b1")));
@@ -1002,7 +985,7 @@ mod tests {
         s.portal.close_session();
         assert!(wait_for(|| s.portal.count("CreateSession") == 2 && working(&s.backend, "b1")));
         let released = s.posted.lock().unwrap().iter().filter(|(_, d)| d["kind"] == "released").count();
-        assert_eq!(released, 1);
+        assert_eq!(released, 1, "not released twice");
         s.backend.stop();
     }
 }

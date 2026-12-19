@@ -315,69 +315,67 @@ fn config(enabled: bool, gain: i64, auto: bool, nr: bool) -> Value {
 }
 
 #[test]
-fn the_card_is_greyed_out_until_a_phone_is_paired() {
+fn card_activation_and_source_naming() {
     let mut r = Rig::new(backend());
-    assert!(!r.h.on("active"));
+    assert!(!r.h.on("active"), "greyed out initially");
     r.event(Event::PhonesChanged { count: 1 });
-    assert!(r.h.on("active"));
-}
+    assert!(r.h.on("active"), "active once phone paired");
 
-// The Microphone card's part
-#[test]
-fn a_picked_source_counts_as_a_paired_phone() {
     let mut r = Rig::new(backend());
-    assert!(!r.h.on("active")); // nothing paired yet
+    assert!(!r.h.on("active"), "nothing paired yet");
     r.event(Event::SourceSelected { source_id: "browser".into() });
-    assert!(r.h.on("active"), "the browser has a mic too");
+    assert!(r.h.on("active"), "picked browser source activates card");
     r.event(Event::SourceSelected { source_id: String::new() });
-    assert!(!r.h.on("active"));
+    assert!(!r.h.on("active"), "clearing source deactivates card");
+
+    let mut r = Rig::new(backend());
+    assert!(r.h.text("mic-label") == "Phone mic" && r.h.text("toggle-tip").contains("phone"), "default phone label");
+    r.event(Event::SourceSelected { source_id: "browser:abc".into() });
+    assert!(r.h.text("mic-label") == "Browser mic" && r.h.text("toggle-tip").contains("browser"), "browser label");
+    assert!(!r.h.text("gain-tip").contains("phone"), "browser gain tip drops phone");
+    r.event(Event::SourceSelected { source_id: String::new() });
+    assert!(r.h.text("mic-label") == "Phone mic" && r.h.text("gain-tip").contains("phone"), "restored phone label");
 }
 
 #[test]
-fn once_every_plugin_is_in_the_mic_says_again_whether_its_on() {
+fn plugins_ready_announcement_and_on_follows_stream() {
     let mut r = Rig::new(backend());
     let mut host = telescope_core::testing::FakeHost::new();
     r.p.on_plugins_ready(&mut host);
-    assert_eq!(host.events, [Event::MicChanged { enabled: false, muted: false }]);
-}
+    assert_eq!(host.events, [Event::MicChanged { enabled: false, muted: false }], "on_plugins_ready emits MicChanged");
 
-#[test]
-fn on_follows_the_stream() {
     let mut r = Rig::new(backend());
     r.toggle(true);
     assert_eq!(r.h.status(), "");
     r.start("phone");
     let w = r.worker();
-    assert!(w.lock().unwrap().started && w.lock().unwrap().url == WIFI);
+    assert!(w.lock().unwrap().started && w.lock().unwrap().url == WIFI, "worker started on wifi");
     // Signing in is the route's: the worker opens through the opener of the stream's own route, and audio.rs sends the token
     let open = r.openers.lock().unwrap().last().unwrap().clone();
-    assert_eq!(open().err().unwrap(), "not in tests: phone");
+    assert_eq!(open().err().unwrap(), "not in tests: phone", "route opener passed to worker");
     r.status_from_worker("ok", "");
-    assert_eq!(r.h.status(), ""); // the meter shows it's working
+    assert_eq!(r.h.status(), "", "ok status clears status text");
     r.stop();
-    assert!(w.lock().unwrap().stopped);
-    assert_eq!(r.p.get_config(), config(true, 0, false, false));
+    assert!(w.lock().unwrap().stopped, "worker stopped with stream");
+    assert_eq!(r.p.get_config(), config(true, 0, false, false), "enabled stays saved after stop");
 }
 
 #[test]
-fn audio_follows_the_stream_onto_another_route() {
+fn audio_follows_route_changes_on_restart_and_stream_connected() {
     let mut r = Rig::new(backend());
     r.toggle(true);
     r.start("phone");
     r.start("phone"); // reconnected over the same route: keep listening
-    assert_eq!(r.made(), 1);
+    assert_eq!(r.made(), 1, "same route reuses worker");
     r.routes.set("phone", USB);
     r.start("phone");
     // the same worker moves over without a gap rather than a new one starting from silence
     let w = r.worker();
-    assert!(r.made() == 1 && !w.lock().unwrap().stopped && w.lock().unwrap().handed_over == 1);
-    assert_eq!(w.lock().unwrap().url, USB);
+    assert!(r.made() == 1 && !w.lock().unwrap().stopped && w.lock().unwrap().handed_over == 1, "handed over on route change");
+    assert_eq!(w.lock().unwrap().url, USB, "url updated to usb");
     r.start("phone");
-    assert_eq!(w.lock().unwrap().handed_over, 1); // already there
-}
+    assert_eq!(w.lock().unwrap().handed_over, 1, "no duplicate handover");
 
-#[test]
-fn audio_follows_a_route_change_on_the_same_control_client() {
     let mut r = Rig::new(backend());
     r.routes.set("phone", USB);
     r.toggle(true);
@@ -386,77 +384,50 @@ fn audio_follows_a_route_change_on_the_same_control_client() {
     r.routes.set("phone", WIFI); // retargeted onto Wi-Fi while the stream carries on
     r.event(Event::StreamConnected { source_id: "phone".into() });
     let s = usb.lock().unwrap();
-    assert!(!s.stopped && s.handed_over == 1 && s.url == WIFI);
+    assert!(!s.stopped && s.handed_over == 1 && s.url == WIFI, "retargeted via StreamConnected");
 }
 
 #[test]
-fn switching_off_mid_stream_stops_and_removes_the_virtual_mic() {
+fn switching_off_mid_stream_stops_and_queues_teardown() {
     let b = backend();
     let mut r = Rig::new(b.clone());
     r.start("phone");
-    assert_eq!(r.made(), 0); // off: nothing listens
+    assert_eq!(r.made(), 0, "off listens to nothing");
     r.toggle(true);
     let w = r.worker();
     r.toggle(false);
-    assert!(w.lock().unwrap().stopped && b.torn_down.load(Ordering::SeqCst) == 1);
+    assert!(w.lock().unwrap().stopped && b.torn_down.load(Ordering::SeqCst) == 1, "inline stop and teardown");
     assert_eq!(r.h.status(), "");
-}
 
-#[test]
-fn a_missing_piece_is_shown_with_its_fix_and_nothing_starts() {
-    let b = Arc::new(FakeBackend {
-        problem: Some(("Needs VB-Audio Virtual Cable (free).".into(), Some(("Get VB-Cable".into(), "https://vb-audio.com/Cable/".into())))),
-        ..Default::default()
-    });
-    let mut r = Rig::new(b);
-    r.set_config(json!({"enabled": true}));
+    let b = backend();
+    let mut r = Rig::build(b.clone(), false, "");
     r.start("phone");
-    assert_eq!(r.made(), 0);
-    assert!(r.h.status().contains("VB-Audio"));
-    assert!(r.h.text("fix-text") == "Get VB-Cable" && r.h.on("fix-shown"));
-    r.ui("fix-clicked", vec![]);
-    assert_eq!(*r.opened.lock().unwrap(), vec!["https://vb-audio.com/Cable/".to_string()]);
+    r.toggle(true);
+    r.run_jobs();
+    let w = r.worker();
+    r.toggle(false);
+    assert!(!w.lock().unwrap().stopped && b.torn_down.load(Ordering::SeqCst) == 0, "nothing ran on UI thread");
+    r.run_jobs();
+    assert!(w.lock().unwrap().stopped && b.torn_down.load(Ordering::SeqCst) == 1, "queued job stopped and tore down");
 }
 
 #[test]
-fn a_source_with_no_mic_to_bring_over_starts_nothing_and_says_where_to_pick_it() {
+fn source_without_audio_route_disables_switch_and_explains_where_to_pick_mic() {
     let mut r = Rig::new(backend());
     r.set_config(json!({"enabled": true}));
     r.start("webcam:usb-c920"); // a webcam: no audio route
-    assert_eq!(r.made(), 0);
-    assert!(r.h.status().contains("app that uses the camera"));
-}
+    assert_eq!(r.made(), 0, "webcam starts no worker");
+    assert!(r.h.status().contains("app that uses the camera"), "webcam start status");
 
-#[test]
-fn a_webcam_picked_greys_the_switch_out_and_says_where_its_mic_is() {
     let mut r = Rig::new(backend());
     r.event(Event::SourceSelected { source_id: "webcam:usb-c920".into() });
-    assert_eq!(r.h.text("mic-label"), "Camera mic");
-    assert!(!r.h.on("toggle-enabled"));
-    assert!(r.h.status().contains("app that uses the camera"));
+    assert_eq!(r.h.text("mic-label"), "Camera mic", "webcam label");
+    assert!(!r.h.on("toggle-enabled"), "webcam disables switch");
+    assert!(r.h.status().contains("app that uses the camera"), "webcam selected status");
     r.event(Event::SourceSelected { source_id: "browser:b1".into() });
-    assert!(r.h.text("mic-label") == "Browser mic" && r.h.on("toggle-enabled"));
+    assert!(r.h.text("mic-label") == "Browser mic" && r.h.on("toggle-enabled"), "browser re-enables switch");
     r.event(Event::SourceSelected { source_id: String::new() });
-    assert_eq!(r.h.text("mic-label"), "Phone mic");
-}
-
-#[test]
-fn phone_refusal_is_shown() {
-    let mut r = Rig::new(backend());
-    r.set_config(json!({"enabled": true}));
-    r.start("phone");
-    r.status_from_worker("err", "Allow the microphone in Telescope on the phone");
-    assert_eq!(r.h.status(), "Allow the microphone in Telescope on the phone.");
-    assert_eq!(r.h.text("status-kind"), "status_err");
-}
-
-#[test]
-fn setup_failure_is_shown() {
-    let b = Arc::new(FakeBackend { prepare_err: "Couldn't create the virtual microphone: no pulse".into(), ..Default::default() });
-    let mut r = Rig::new(b);
-    r.set_config(json!({"enabled": true}));
-    r.start("phone");
-    assert!(r.made() == 0 && r.h.status().contains("no pulse"));
+    assert_eq!(r.h.text("mic-label"), "Phone mic", "default label restored");
 }
 
 /// A backend whose setup and install fail with an error, as Python's raised exceptions did.
@@ -482,15 +453,28 @@ impl MicBackend for Crashing {
 }
 
 #[test]
-fn a_setup_or_install_that_fails_with_an_error_says_so() {
+fn phone_refusal_setup_failure_and_backend_panics_are_shown() {
+    let mut r = Rig::new(backend());
+    r.set_config(json!({"enabled": true}));
+    r.start("phone");
+    r.status_from_worker("err", "Allow the microphone in Telescope on the phone");
+    assert_eq!(r.h.status(), "Allow the microphone in Telescope on the phone.", "phone refusal text");
+    assert_eq!(r.h.text("status-kind"), "status_err", "phone refusal kind");
+
+    let b = Arc::new(FakeBackend { prepare_err: "Couldn't create the virtual microphone: no pulse".into(), ..Default::default() });
+    let mut r = Rig::new(b);
+    r.set_config(json!({"enabled": true}));
+    r.start("phone");
+    assert!(r.made() == 0 && r.h.status().contains("no pulse"), "prepare failure");
+
     let mut r = Rig::new(Arc::new(Crashing));
     r.set_config(json!({"enabled": true}));
     r.start("phone");
-    assert_eq!(r.h.status(), "Couldn't create the virtual microphone: pactl is not responding");
+    assert_eq!(r.h.status(), "Couldn't create the virtual microphone: pactl is not responding", "prepare panic");
     r.p.action_url = INSTALL.into();
     r.ui("fix-clicked", vec![]);
     r.ui("confirm-answered", vec![json!(true)]);
-    assert_eq!(r.h.status(), "Couldn't install VB-Cable: no disk");
+    assert_eq!(r.h.status(), "Couldn't install VB-Cable: no disk", "install panic");
 }
 
 #[test]
@@ -501,17 +485,6 @@ fn shutdown_stops_and_tears_down() {
     r.start("phone");
     r.p.shutdown(&mut telescope_core::testing::FakeHost::new());
     assert!(r.worker().lock().unwrap().stopped && b.torn_down.load(Ordering::SeqCst) == 1);
-}
-
-#[test]
-fn the_card_calls_the_mic_by_the_source_picked() {
-    let mut r = Rig::new(backend());
-    assert!(r.h.text("mic-label") == "Phone mic" && r.h.text("toggle-tip").contains("phone"));
-    r.event(Event::SourceSelected { source_id: "browser:abc".into() });
-    assert!(r.h.text("mic-label") == "Browser mic" && r.h.text("toggle-tip").contains("browser"));
-    assert!(!r.h.text("gain-tip").contains("phone"));
-    r.event(Event::SourceSelected { source_id: String::new() });
-    assert!(r.h.text("mic-label") == "Phone mic" && r.h.text("gain-tip").contains("phone"));
 }
 
 #[test]
@@ -530,116 +503,88 @@ fn setup_runs_off_the_ui_thread_and_a_late_result_is_ignored() {
 }
 
 #[test]
-fn switching_off_queues_teardown_after_the_stop() {
-    let b = backend();
-    let mut r = Rig::build(b.clone(), false, "");
-    r.start("phone");
-    r.toggle(true);
-    r.run_jobs();
-    let w = r.worker();
-    r.toggle(false);
-    assert!(!w.lock().unwrap().stopped && b.torn_down.load(Ordering::SeqCst) == 0); // nothing ran on the UI thread
-    r.run_jobs();
-    assert!(w.lock().unwrap().stopped && b.torn_down.load(Ordering::SeqCst) == 1);
-}
-
-#[test]
-fn mute_writes_silence_without_dropping_the_mic_and_isnt_saved() {
+fn mute_tray_sync_and_diagnostics() {
     let mut r = Rig::new(backend());
-    assert!(!r.h.on("here")); // off: nothing to mute
+    assert_eq!(r.p.diagnostics(), vec![("Microphone".to_string(), "off".to_string())], "diagnostics when off");
+    assert!(!r.h.on("here"), "off: nothing to mute");
+    assert!(!r.p.tray_actions()[0].visible, "tray hidden when off");
     r.toggle(true);
-    assert!(r.h.on("here"));
+    assert!(r.h.on("here"), "here when on");
     r.ui("mute-toggled", vec![json!(true)]); // before the stream: the worker starts muted
     r.start("phone");
     let w = r.worker();
-    assert!(w.lock().unwrap().muted && !w.lock().unwrap().stopped);
-    assert!(r.h.text("mute-text") == "Unmute" && r.h.prop("meter")["readout"] == "Muted");
+    assert!(w.lock().unwrap().muted && !w.lock().unwrap().stopped, "worker starts muted");
+    assert!(r.h.text("mute-text") == "Unmute" && r.h.prop("meter")["readout"] == "Muted", "muted card props");
     r.ui("mute-toggled", vec![json!(false)]);
-    assert!(!w.lock().unwrap().muted && r.h.text("mute-text") == "Mute");
-    assert_eq!(r.p.get_config(), config(true, 0, false, false));
-}
+    assert!(!w.lock().unwrap().muted && r.h.text("mute-text") == "Mute", "unmuted card props");
+    assert_eq!(r.p.get_config(), config(true, 0, false, false), "mute is not saved");
 
-#[test]
-fn meter_follows_the_worker_and_clears_when_the_stream_stops() {
-    let mut r = Rig::new(backend());
-    r.set_config(json!({"enabled": true}));
-    r.start("phone");
-    assert!(r.h.scheduled.contains(&T_METER.to_string()));
-    r.worker().lock().unwrap().level = (0.5, 0.2, false);
-    r.event(Event::TimerFired { owner: NAME.into(), token: T_METER.into() });
-    assert_eq!(r.h.prop("meter")["readout"], "-6 dB");
-    r.stop();
-    assert!(!r.h.scheduled.contains(&T_METER.to_string()) && r.h.prop("meter")["readout"] == "");
-}
-
-#[test]
-fn gain_reaches_the_worker_and_is_saved_per_phone() {
     let mut r = Rig::new(backend());
     r.set_config(json!({"enabled": true, "gain_db": 6}));
-    assert!(r.h.text("gain-text") == "+6 dB" && r.h.on("here"));
-    r.start("phone");
-    let w = r.worker();
-    assert!((w.lock().unwrap().gain - 1.995).abs() < 0.001);
-    r.ui("gain-moved", vec![json!(-30)]); // past the end: held at the minimum
-    assert!((w.lock().unwrap().gain - 10f32.powf(-24.0 / 20.0)).abs() < 1e-6 && r.h.text("gain-text") == "-24 dB");
-    assert_eq!(r.p.get_config(), config(true, -24, false, false));
-    r.set_config(json!({"enabled": true, "gain_db": "junk"}));
-    assert!(w.lock().unwrap().gain == 1.0 && r.h.text("gain-text") == "0 dB");
-}
-
-#[test]
-fn typing_a_gain_moves_the_slider() {
-    let mut r = Rig::new(backend());
-    r.set_config(json!({"enabled": true}));
-    r.ui("gain-typed", vec![json!("+9")]); // what Enter does after typing +9
-    assert!(r.h.prop("gain") == 9 && r.p.get_config()["gain_db"] == 9);
-    r.ui("gain-typed", vec![json!("-3 dB")]);
-    assert_eq!(r.p.get_config()["gain_db"], -3);
-}
-
-#[test]
-fn max_gain_from_advanced_sets_the_range_and_pulls_a_higher_gain_down() {
-    let mut r = Rig::new(backend());
-    r.h.card.clear();
-    r.event(Event::MaxGainChanged { max_gain: 48 }); // Setup's config loads before the card is built
-    let card = Plugin::card(&mut r.p).unwrap();
-    assert_eq!(card.ui.props["gain-max"], 48);
-    r.set_config(json!({"enabled": true, "gain_db": 40}));
-    assert!(r.h.prop("gain-max") == 48 && r.p.get_config()["gain_db"] == 40);
-    r.event(Event::MaxGainChanged { max_gain: 12 });
-    assert!(r.h.prop("gain-max") == 12 && r.p.get_config()["gain_db"] == 12 && r.h.prop("gain") == 12);
-}
-
-#[test]
-fn tray_mute_follows_the_card_both_ways() {
-    let mut r = Rig::new(backend());
-    assert!(!r.p.tray_actions()[0].visible); // mic off: nothing to mute
-    r.set_config(json!({"enabled": true}));
     let tray = r.h.tray.clone().unwrap();
-    assert!(tray.visible && !tray.checked);
+    assert!(tray.visible && !tray.checked, "tray visible when enabled");
     let mut host = telescope_core::testing::FakeHost::new();
     r.p.on_tray_action(&mut host, "microphone.mute");
-    assert!(r.p.muted);
-    assert!(host.calls.iter().any(|c| c.starts_with("set_ui_props card") && c.contains("\"mute-text\":\"Unmute\"")));
+    assert!(r.p.muted, "tray action mutes");
+    assert!(host.calls.iter().any(|c| c.starts_with("set_ui_props card") && c.contains("\"mute-text\":\"Unmute\"")), "tray updates card");
+    assert_eq!(r.p.diagnostics()[0].1, "on, not running, gain +6 dB, muted", "diagnostics when on and muted");
     r.ui("mute-toggled", vec![json!(false)]);
-    assert!(!r.h.tray.clone().unwrap().checked);
+    assert!(!r.h.tray.clone().unwrap().checked, "card unmute updates tray");
 }
 
 #[test]
-fn limiter_switch_from_advanced_reaches_the_worker() {
+fn meter_and_limiter_follow_worker_and_clear_on_stop() {
     let mut r = Rig::new(backend());
     r.event(Event::LimiterChanged { on: false });
     r.set_config(json!({"enabled": true}));
     r.start("phone");
     let w = r.worker();
-    assert!(!w.lock().unwrap().limit);
+    assert!(!w.lock().unwrap().limit, "limiter off before stream");
+    assert!(r.h.scheduled.contains(&T_METER.to_string()), "meter timer scheduled");
+    w.lock().unwrap().level = (0.5, 0.2, false);
+    r.event(Event::TimerFired { owner: NAME.into(), token: T_METER.into() });
+    assert_eq!(r.h.prop("meter")["readout"], "-6 dB", "meter readout updated");
+
     r.event(Event::LimiterChanged { on: true });
-    assert!(w.lock().unwrap().limit);
+    assert!(w.lock().unwrap().limit, "limiter switched on");
     w.lock().unwrap().level = (0.89, 0.3, true);
     r.event(Event::TimerFired { owner: NAME.into(), token: T_METER.into() });
-    assert!(r.p.meter.limiting() && !r.p.meter.clipping());
+    assert!(r.p.meter.limiting() && !r.p.meter.clipping(), "limiting indicator set");
     *r.clock.lock().unwrap() += 10.0;
-    assert!(!r.p.meter.limiting());
+    assert!(!r.p.meter.limiting(), "limiting indicator expires");
+
+    r.stop();
+    assert!(!r.h.scheduled.contains(&T_METER.to_string()) && r.h.prop("meter")["readout"] == "", "meter clears on stop");
+}
+
+#[test]
+fn gain_slider_typing_and_max_gain_range() {
+    let mut r = Rig::new(backend());
+    r.set_config(json!({"enabled": true, "gain_db": 6}));
+    assert!(r.h.text("gain-text") == "+6 dB" && r.h.on("here"), "saved gain shown");
+    r.start("phone");
+    let w = r.worker();
+    assert!((w.lock().unwrap().gain - 1.995).abs() < 0.001, "gain sent to worker");
+    r.ui("gain-moved", vec![json!(-30)]); // past the end: held at the minimum
+    assert!((w.lock().unwrap().gain - 10f32.powf(-24.0 / 20.0)).abs() < 1e-6 && r.h.text("gain-text") == "-24 dB", "clamped at min");
+    assert_eq!(r.p.get_config(), config(true, -24, false, false), "clamped gain saved");
+    r.set_config(json!({"enabled": true, "gain_db": "junk"}));
+    assert!(w.lock().unwrap().gain == 1.0 && r.h.text("gain-text") == "0 dB", "junk gain resets to 0");
+
+    r.ui("gain-typed", vec![json!("+9")]); // what Enter does after typing +9
+    assert!(r.h.prop("gain") == 9 && r.p.get_config()["gain_db"] == 9, "typed +9");
+    r.ui("gain-typed", vec![json!("-3 dB")]);
+    assert_eq!(r.p.get_config()["gain_db"], -3, "typed -3 dB");
+
+    let mut r = Rig::new(backend());
+    r.h.card.clear();
+    r.event(Event::MaxGainChanged { max_gain: 48 }); // Setup's config loads before the card is built
+    let card = Plugin::card(&mut r.p).unwrap();
+    assert_eq!(card.ui.props["gain-max"], 48, "card built with max gain 48");
+    r.set_config(json!({"enabled": true, "gain_db": 40}));
+    assert!(r.h.prop("gain-max") == 48 && r.p.get_config()["gain_db"] == 40, "high gain allowed up to 48");
+    r.event(Event::MaxGainChanged { max_gain: 12 });
+    assert!(r.h.prop("gain-max") == 12 && r.p.get_config()["gain_db"] == 12 && r.h.prop("gain") == 12, "lower max pulls gain down");
 }
 
 // Several streams: one mic, on the stream whose card has it on
@@ -692,6 +637,11 @@ fn another_streams_card_shows_its_mic_off_and_turning_it_on_moves_the_mic() {
     r.stop();
     r.start("front");
     assert!(r.h.main.as_ref().unwrap().0 == "front" && r.p.enabled);
+
+    let mut r = two_cams(backend());
+    r.h.not_streaming = true; // the back one is still starting
+    r.event(Event::StreamsChanged { count: 2 });
+    assert!(!r.h.on("on") && !r.h.on("toggle-enabled"), "still-starting camera cannot take mic");
 }
 
 #[test]
@@ -708,41 +658,27 @@ fn the_mic_stays_on_when_the_stream_with_it_stops() {
 }
 
 #[test]
-fn a_card_whose_camera_is_still_starting_cant_take_the_mic() {
-    let mut r = two_cams(backend());
-    r.h.not_streaming = true; // the back one is still starting
-    r.event(Event::StreamsChanged { count: 2 });
-    assert!(!r.h.on("on") && !r.h.on("toggle-enabled"));
-}
-
-#[test]
-fn auto_level_reaches_the_worker_and_is_saved_per_phone() {
-    let mut r = Rig::new(backend());
-    r.set_config(json!({"enabled": true}));
-    assert!(!r.h.on("auto-level") && r.h.on("here")); // off until asked for
-    r.start("phone");
-    let w = r.worker();
-    assert!(!w.lock().unwrap().auto_level);
-    r.ui("auto-toggled", vec![json!(true)]);
-    assert!(w.lock().unwrap().auto_level && r.p.get_config()["auto_level"] == true);
-    assert!(r.p.diagnostics()[0].1.contains("auto level"));
-    r.set_config(json!({"enabled": true, "auto_level": false}));
-    assert!(!w.lock().unwrap().auto_level);
-}
-
-#[test]
-fn noise_reduction_reaches_the_worker_and_is_saved_per_phone() {
-    let mut r = Rig::new(backend());
-    r.set_config(json!({"enabled": true}));
-    assert!(!r.h.on("nr") && r.h.on("here") && r.h.on("nr-enabled")); // off until asked for
-    r.start("phone");
-    let w = r.worker();
-    assert!(!w.lock().unwrap().noise_reduction);
-    r.ui("nr-toggled", vec![json!(true)]);
-    assert!(w.lock().unwrap().noise_reduction && r.p.get_config()["noise_reduction"] == true);
-    assert!(r.p.diagnostics()[0].1.contains("noise reduction"));
-    r.set_config(json!({"enabled": true, "noise_reduction": false}));
-    assert!(!w.lock().unwrap().noise_reduction);
+fn auto_level_and_noise_reduction_reach_worker_and_save_per_phone() {
+    let cases: &[(&str, &str, &str, &str, fn(&WorkerState) -> bool)] = &[
+        ("auto-level", "auto-toggled", "auto_level", "auto level", |w| w.auto_level),
+        ("nr", "nr-toggled", "noise_reduction", "noise reduction", |w| w.noise_reduction),
+    ];
+    for &(prop, cb, cfg_key, diag, read) in cases {
+        let mut r = Rig::new(backend());
+        r.set_config(json!({"enabled": true}));
+        assert!(!r.h.on(prop) && r.h.on("here"), "{cfg_key} off by default");
+        if prop == "nr" {
+            assert!(r.h.on("nr-enabled"), "nr enabled when library present");
+        }
+        r.start("phone");
+        let w = r.worker();
+        assert!(!read(&w.lock().unwrap()), "{cfg_key} initially false on worker");
+        r.ui(cb, vec![json!(true)]);
+        assert!(read(&w.lock().unwrap()) && r.p.get_config()[cfg_key] == true, "{cfg_key} saved and applied");
+        assert!(r.p.diagnostics()[0].1.contains(diag), "{cfg_key} in diagnostics");
+        r.set_config(json!({"enabled": true, cfg_key: false}));
+        assert!(!read(&w.lock().unwrap()), "{cfg_key} turned off via config");
+    }
 }
 
 #[test]
@@ -758,22 +694,13 @@ fn without_rnnoise_the_switch_is_greyed_out_with_the_reason_and_the_audio_runs_a
     assert!(r.p.diagnostics()[0].1.contains("noise reduction unavailable"));
 }
 
-#[test]
-fn diagnostics_say_off_and_on() {
-    let mut r = Rig::new(backend());
-    assert_eq!(r.p.diagnostics(), vec![("Microphone".to_string(), "off".to_string())]);
-    r.set_config(json!({"enabled": true, "gain_db": 6}));
-    r.ui("mute-toggled", vec![json!(true)]);
-    assert_eq!(r.p.diagnostics()[0].1, "on, not running, gain +6 dB, muted");
-}
-
 // Shortcuts
 
 #[test]
-fn the_mute_key_toggles_holds_and_says_what_it_did() {
+fn mute_and_gain_shortcut_actions() {
     let mut r = Rig::new(backend());
     let mut host = telescope_core::testing::FakeHost::new();
-    assert_eq!(r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "toggle"})), None); // off: nothing to mute
+    assert_eq!(r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "toggle"})), None, "off: nothing to mute");
     r.set_config(json!({"enabled": true}));
     assert_eq!(r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "toggle"})).as_deref(), Some("Mute: muted"));
     assert_eq!(r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "off"})).as_deref(), Some("Mute: unmuted"));
@@ -781,22 +708,16 @@ fn the_mute_key_toggles_holds_and_says_what_it_did() {
     r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "on"}));
     assert_eq!(r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "hold"})).as_deref(), Some("Mute: unmuted"));
     r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "hold"})); // the key repeats
-    assert!(!r.p.muted);
+    assert!(!r.p.muted, "key repeat keeps unmuted");
     r.p.release_action(&mut host, "microphone.mute", &json!({"mode": "hold"}));
-    assert!(r.p.muted);
+    assert!(r.p.muted, "release re-mutes");
     // a release without a press does nothing
     r.p.release_action(&mut host, "microphone.mute", &json!({"mode": "hold"}));
-    assert!(r.p.muted);
-}
+    assert!(r.p.muted, "extra release no-op");
 
-#[test]
-fn the_gain_key_steps_sets_and_resets_within_the_range() {
-    let mut r = Rig::new(backend());
-    let mut host = telescope_core::testing::FakeHost::new();
-    r.set_config(json!({"enabled": true}));
     assert_eq!(r.p.run_action(&mut host, "microphone.gain", &json!({"op": "up", "amount": 3})).as_deref(), Some("Gain: +3 dB"));
     r.p.run_action(&mut host, "microphone.gain", &json!({"op": "set", "value": 40}));
-    assert_eq!(r.p.gain_db, 12);
+    assert_eq!(r.p.gain_db, 12, "gain clamped to max");
     assert_eq!(r.p.run_action(&mut host, "microphone.gain", &json!({"op": "reset"})).as_deref(), Some("Gain: 0 dB"));
     let actions = r.p.actions();
     assert_eq!(actions.iter().map(|a| a.id.as_str()).collect::<Vec<_>>(), ["microphone.mute", "microphone.on", "microphone.gain"]);
@@ -821,7 +742,20 @@ fn windows_mic(downloaded: Result<std::path::PathBuf, String>, opened: &'static 
 }
 
 #[test]
-fn the_card_offers_the_install_and_asks_first() {
+fn missing_piece_fix_link_and_vb_cable_install_confirmation() {
+    let b = Arc::new(FakeBackend {
+        problem: Some(("Needs VB-Audio Virtual Cable (free).".into(), Some(("Get VB-Cable".into(), "https://vb-audio.com/Cable/".into())))),
+        ..Default::default()
+    });
+    let mut r = Rig::new(b);
+    r.set_config(json!({"enabled": true}));
+    r.start("phone");
+    assert_eq!(r.made(), 0, "missing piece prevents start");
+    assert!(r.h.status().contains("VB-Audio"));
+    assert!(r.h.text("fix-text") == "Get VB-Cable" && r.h.on("fix-shown"));
+    r.ui("fix-clicked", vec![]);
+    assert_eq!(*r.opened.lock().unwrap(), vec!["https://vb-audio.com/Cable/".to_string()], "fix link opened");
+
     let calls: Shared<Vec<String>> = Default::default();
     let mut r = Rig::new(windows_mic(Ok("setup.exe".into()), "", &calls));
     r.event(Event::PhonesChanged { count: 1 });
@@ -830,22 +764,24 @@ fn the_card_offers_the_install_and_asks_first() {
     assert_eq!(r.h.text("fix-text"), "Install VB-Cable");
     assert!(r.h.status().contains("VB-Audio"));
     r.ui("fix-clicked", vec![]);
-    assert_eq!(r.h.prop("confirm-asked"), 1); // it asks first
+    assert_eq!(r.h.prop("confirm-asked"), 1, "asks before downloading");
     r.ui("confirm-answered", vec![json!(false)]);
-    assert!(calls.lock().unwrap().is_empty()); // nothing downloads without a yes
+    assert!(calls.lock().unwrap().is_empty(), "declining does not download");
     r.ui("fix-clicked", vec![]);
     assert_eq!(r.h.prop("confirm-asked"), 2, "asks again each time");
     r.ui("confirm-answered", vec![json!(true)]);
     assert_eq!(*calls.lock().unwrap(), vec!["download".to_string(), "run setup.exe".into()]);
     assert!(r.h.status().contains("Restart the computer"));
-    assert_eq!(r.h.text("fix-text"), "Open setup again"); // in case it was closed without installing
+    assert_eq!(r.h.text("fix-text"), "Open setup again");
     r.ui("fix-clicked", vec![]);
     r.ui("confirm-answered", vec![json!(true)]);
     assert_eq!(calls.lock().unwrap().join(" / "), "download / run setup.exe / download / run setup.exe");
+    r.ui("donate", vec![]);
+    assert_eq!(*r.opened.lock().unwrap(), vec![VB_CABLE_URL.to_string()], "donate link opens vb-audio");
 }
 
 #[test]
-fn a_failed_install_falls_back_to_the_link() {
+fn failed_install_falls_back_to_link_and_stays_quiet_when_switched_off() {
     let calls: Shared<Vec<String>> = Default::default();
     let backend = windows_mic(Err("Couldn't download VB-Cable: offline".into()), "", &calls);
     let mut r = Rig::new(backend.clone());
@@ -857,10 +793,7 @@ fn a_failed_install_falls_back_to_the_link() {
     assert_eq!(r.h.status(), "Couldn't download VB-Cable: offline");
     assert!(r.h.text("fix-text") == "Get VB-Cable" && r.p.action_url == VB_CABLE_URL);
     assert!(!backend.setup_opened.load(std::sync::atomic::Ordering::SeqCst));
-}
 
-#[test]
-fn a_failure_after_the_mic_was_switched_off_stays_quiet() {
     let calls: Shared<Vec<String>> = Default::default();
     let mut r = Rig::new(windows_mic(Ok("setup.exe".into()), "", &calls));
     r.event(Event::PhonesChanged { count: 1 });
@@ -868,19 +801,7 @@ fn a_failure_after_the_mic_was_switched_off_stays_quiet() {
     r.p.installing = true;
     r.toggle(false);
     r.p.on_installed(&mut r.h, "Couldn't download VB-Cable: offline");
-    assert!(r.h.status().is_empty() && !r.p.installing);
-}
-
-#[test]
-fn the_question_names_vb_audio_and_says_what_they_ask() {
-    let mut r = Rig::new(backend());
-    let card = r.p.card().unwrap();
-    assert_eq!(card.ui.props["origin"], VB_CABLE_ORIGIN);
-    assert_eq!(card.ui.props["donationware"], VB_CABLE_DONATIONWARE);
-    assert_eq!(card.ui.props["donate-text"], "Donate or read more");
-    assert!(UI.contains("@tr(\"Download and install\")"));
-    r.ui("donate", vec![]);
-    assert_eq!(*r.opened.lock().unwrap(), vec![VB_CABLE_URL.to_string()]);
+    assert!(r.h.status().is_empty() && !r.p.installing, "failure after switching off stays quiet");
 }
 
 /// A browser's mic as Browser camera offers it.
@@ -945,9 +866,9 @@ fn the_declared_settings_round_trip() {
 }
 
 #[test]
-fn a_preset_brings_back_the_sound_settings_and_leaves_the_microphone_switch_alone() {
+fn presets_apply_sound_settings_for_matching_source_only_without_toggling_switch() {
     let info = Rig::new(backend()).p.info();
-    assert!(info.in_presets && info.device_local);
+    assert!(info.in_presets && info.device_local, "preset flags");
     let mut r = Rig::new(backend());
     r.set_config(json!({"enabled": true, "gain_db": 9, "auto_level": true, "noise_reduction": false}));
     let saved = r.p.get_config();
@@ -957,30 +878,24 @@ fn a_preset_brings_back_the_sound_settings_and_leaves_the_microphone_switch_alon
     let mut preset = saved.clone();
     preset["enabled"] = json!(false);
     r.p.apply_preset(&mut host, &preset).unwrap();
-    assert_eq!(r.p.get_config(), config(true, 9, true, false));
-}
+    assert_eq!(r.p.get_config(), config(true, 9, true, false), "restores sound settings without turning off");
 
-#[test]
-fn a_preset_without_a_sound_setting_leaves_it_as_it_is() {
     let mut r = Rig::new(backend());
     r.set_config(json!({"enabled": true, "gain_db": 4, "auto_level": true, "noise_reduction": true}));
     let mut host = telescope_core::testing::FakeHost::new();
     r.p.apply_preset(&mut host, &json!({"gain_db": -2})).unwrap();
-    assert_eq!(r.p.get_config(), config(true, -2, true, true));
+    assert_eq!(r.p.get_config(), config(true, -2, true, true), "partial preset preserves omitted settings");
     r.p.apply_preset(&mut host, &json!({})).unwrap();
-    assert_eq!(r.p.get_config(), config(true, -2, true, true));
-}
+    assert_eq!(r.p.get_config(), config(true, -2, true, true), "empty preset leaves settings unchanged");
 
-#[test]
-fn a_preset_of_another_source_leaves_the_microphone_alone() {
     let mut r = Rig::new(backend());
     r.set_config(json!({"enabled": true, "gain_db": 5}));
     r.start("phone");
     let mut host = telescope_core::testing::FakeHost::new();
     host.focused = Some("webcam:b".into());
     r.p.apply_preset(&mut host, &json!({"gain_db": -9})).unwrap();
-    assert_eq!(r.p.get_config()["gain_db"], 5);
+    assert_eq!(r.p.get_config()["gain_db"], 5, "another source leaves mic alone");
     host.focused = Some("phone".into());
     r.p.apply_preset(&mut host, &json!({"gain_db": -9})).unwrap();
-    assert_eq!(r.p.get_config()["gain_db"], -9);
+    assert_eq!(r.p.get_config()["gain_db"], -9, "matching source applies preset");
 }

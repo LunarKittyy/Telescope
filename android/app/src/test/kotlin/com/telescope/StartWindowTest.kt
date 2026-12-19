@@ -10,90 +10,63 @@ class StartWindowTest {
     private val window = StartWindow { now }
 
     @Test
-    fun `closed until a start is accepted`() {
-        assertFalse(window.open())
-    }
-
-    @Test
-    fun `stays open while the service hasn't reported`() {
+    fun `closed initially and stays open until PENDING_MS elapses`() {
+        assertFalse(window.open(), "closed initially")
         window.begin()
         now += StartWindow.PENDING_MS - 1
-        assertTrue(window.open())
+        assertTrue(window.open(), "open before PENDING_MS")
         now += 1
-        assertFalse(window.open())
+        assertFalse(window.open(), "closed at PENDING_MS")
     }
 
     @Test
-    fun `a start that fails at once still shows as busy for a poll or two`() {
+    fun `settle bounds the window to SETTLE_MS without extending or opening a closed window`() {
+        window.settle()
+        assertFalse(window.open(), "settling when closed keeps closed")
+
         window.begin()
         window.settle()
         now += StartWindow.SETTLE_MS - 1
-        assertTrue(window.open())
+        assertTrue(window.open(), "open during SETTLE_MS")
         now += 1
-        assertFalse(window.open())
+        assertFalse(window.open(), "closed after SETTLE_MS")
+
+        val shortWindow = StartWindow { now }
+        shortWindow.begin()
+        now += StartWindow.PENDING_MS - 100
+        shortWindow.settle()
+        now += 100
+        assertFalse(shortWindow.open(), "settling never extends past PENDING_MS")
     }
 
     @Test
-    fun `a start that couldn't be made closes the window`() {
+    fun `cancel closes a failed start while leaving another computer's start queued`() {
         val ticket = window.begin()
         window.cancel(ticket)
-        assertFalse(window.open())
-    }
+        assertFalse(window.open(), "sole cancelled start closes window")
 
-    @Test
-    fun `a start that couldn't be made leaves another computer's start queued`() {
         val a = window.begin("a")
         val b = window.begin("b")
         window.cancel(b)
-        assertTrue(window.open())
+        assertTrue(window.open(), "a remains queued after b cancelled")
         assertTrue(window.abort("a"))
         assertTrue(window.aborted(a))
         assertFalse(window.open())
     }
 
     @Test
-    fun `settling never makes the window longer`() {
-        window.begin()
-        now += StartWindow.PENDING_MS - 100
-        window.settle()
-        now += 100
-        assertFalse(window.open())
-    }
+    fun `abort cancels in-flight starts without affecting later starts, idle window, or ticket zero`() {
+        assertFalse(window.abort(), "abort on idle cancels nothing")
+        assertFalse(window.aborted(window.begin()), "start after idle abort not cancelled")
 
-    @Test
-    fun `settling without a start keeps it closed`() {
-        window.settle()
-        assertFalse(window.open())
-    }
-
-    @Test
-    fun `a stop while a start is queued cancels that start and closes the window`() {
-        val ticket = window.begin()
-        assertTrue(window.abort())
-        assertFalse(window.open())
-        assertTrue(window.aborted(ticket))
-    }
-
-    @Test
-    fun `a start made after the stop is not cancelled`() {
-        val before = window.begin()
-        window.abort()
-        val after = window.begin()
-        assertTrue(window.aborted(before))
-        assertFalse(window.aborted(after))
-    }
-
-    @Test
-    fun `a stop with no start in flight cancels nothing`() {
-        assertFalse(window.abort())
-        assertFalse(window.aborted(window.begin()))
-    }
-
-    @Test
-    fun `a start with no ticket is never cancelled`() {
-        window.begin()
-        window.abort()
-        assertFalse(window.aborted(0L))
+        val w2 = StartWindow { now }
+        val before = w2.begin()
+        assertTrue(w2.abort(), "abort cancels in-flight start")
+        assertFalse(w2.open(), "window closed after abort")
+        assertTrue(w2.aborted(before), "before ticket aborted")
+        assertFalse(w2.aborted(0L), "ticket 0 never aborted")
+        val after = w2.begin()
+        assertFalse(w2.aborted(after), "start after abort not cancelled")
     }
 
     @Test
@@ -107,49 +80,38 @@ class StartWindowTest {
     }
 
     @Test
-    fun `a stop that names nobody still cancels a start`() {
-        val ticket = window.begin("a")
-        assertTrue(window.abort(null))
-        assertTrue(window.aborted(ticket))
+    fun `unnamed stops cancel any start and unowned starts are cancelled by any stop`() {
+        val owned = window.begin("a")
+        assertTrue(window.abort(null), "unnamed stop cancels owned start")
+        assertTrue(window.aborted(owned))
+
+        val unowned = window.begin()
+        assertTrue(window.abort("b"), "any stop cancels unowned start")
+        assertTrue(window.aborted(unowned))
     }
 
     @Test
-    fun `a start nobody owns is cancelled by any stop`() {
-        val ticket = window.begin()
-        assertTrue(window.abort("b"))
-        assertTrue(window.aborted(ticket))
-    }
-
-    @Test
-    fun `a stop only cancels the starts its own computer made`() {
+    fun `per-computer abort cancels only matching starts, ignores third computers, and ignores expired starts`() {
         val a = window.begin("a")
         val b = window.begin("b")
-        assertTrue(window.abort("b"))
-        assertTrue(window.aborted(b))
-        assertFalse(window.aborted(a))
-        assertTrue(window.open())
-        assertTrue(window.abort("a"))
-        assertTrue(window.aborted(a))
-        assertFalse(window.open())
-    }
-
-    @Test
-    fun `a stop from a third computer cancels neither of two queued starts`() {
-        val a = window.begin("a")
-        val b = window.begin("b")
-        assertFalse(window.abort("c"))
+        assertFalse(window.abort("c"), "third computer cancels neither")
         assertFalse(window.aborted(a))
         assertFalse(window.aborted(b))
         assertTrue(window.open())
-    }
 
-    @Test
-    fun `starts from an earlier window don't count as queued`() {
+        assertTrue(window.abort("b"), "cancels only b")
+        assertTrue(window.aborted(b))
+        assertFalse(window.aborted(a))
+        assertTrue(window.open())
+        assertTrue(window.abort("a"), "then cancels a")
+        assertTrue(window.aborted(a))
+        assertFalse(window.open())
+
         window.begin("a")
         now += StartWindow.PENDING_MS
-        val b = window.begin("b")
-        assertTrue(window.abort("b"))
-        assertTrue(window.aborted(b))
+        val freshB = window.begin("b")
+        assertTrue(window.abort("b"), "expired earlier start does not keep window open")
+        assertTrue(window.aborted(freshB))
         assertFalse(window.open())
     }
 

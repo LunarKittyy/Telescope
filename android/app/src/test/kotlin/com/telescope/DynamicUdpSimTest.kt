@@ -278,50 +278,46 @@ class DynamicUdpSimTest {
     }
 
     @Test
-    fun `a thin router settles under it without freezing`() {
-        val (dyn, fixed) = compare("Router at 5 Mbps, 100 ms buffer, 0.5% loss", { Path(40.0, 5.0, 100, 0.005) }, 90)
-        assertTrue(dyn.p95Ms < 300, "p95 ${dyn.p95Ms}")
-        assertTrue(dyn.frozenPct < 5 && fixed.frozenPct > 50, "frozen ${dyn.frozenPct} vs ${fixed.frozenPct}")
-        assertTrue(dyn.gaveUpAt.count { it >= 5_000 } <= 1, "freezes while it finds the link, then at most once when a probe overshoots: ${dyn.gaveUpAt}")
-        assertTrue(dyn.bitrates.drop(10).all { it in 2_800_000..5_200_000 }, "${dyn.bitrates.drop(10)}")
+    fun `thin router, deep router buffer, and slow phone wifi settle without lag or freezing`() {
+        val (thin, thinFixed) = compare("Router at 5 Mbps, 100 ms buffer, 0.5% loss", { Path(40.0, 5.0, 100, 0.005) }, 90)
+        assertTrue(thin.p95Ms < 300, "thin router p95 ${thin.p95Ms}")
+        assertTrue(thin.frozenPct < 5 && thinFixed.frozenPct > 50, "thin router frozen ${thin.frozenPct} vs ${thinFixed.frozenPct}")
+        assertTrue(thin.gaveUpAt.count { it >= 5_000 } <= 1, "thin router gaveUpAt: ${thin.gaveUpAt}")
+        assertTrue(thin.bitrates.drop(10).all { it in 2_800_000..5_200_000 }, "thin router settles: ${thin.bitrates.drop(10)}")
+
+        val (deep, deepFixed) = compare("Router at 5 Mbps, 1 s buffer, no loss", { Path(40.0, 5.0, 1000, 0.0) }, 90)
+        assertTrue(deep.p95Ms < 300 && deep.frozenPct < 3, "deep buffer p95 ${deep.p95Ms} frozen ${deep.frozenPct}")
+        assertTrue(deepFixed.frozenPct > 50, "deep buffer Auto loses most: ${deepFixed.frozenPct}")
+
+        val (wifi, wifiFixed) = compare("Phone's Wi-Fi at 6 Mbps", { Path(6.0, 100.0, 100, 0.0) }, 90)
+        assertTrue(wifi.p95Ms < 300 && wifi.frozenPct < 3, "slow phone Wi-Fi p95 ${wifi.p95Ms} frozen ${wifi.frozenPct}")
+        assertTrue(wifiFixed.p95Ms > 1_000, "slow phone Wi-Fi Auto lags: ${wifiFixed.p95Ms}")
+        assertTrue(wifi.bitrates.drop(10).all { it in 3_000_000..6_500_000 }, "slow phone Wi-Fi settles: ${wifi.bitrates.drop(10)}")
     }
 
     @Test
-    fun `a deep router buffer doesn't build up lag`() {
-        val (dyn, fixed) = compare("Router at 5 Mbps, 1 s buffer, no loss", { Path(40.0, 5.0, 1000, 0.0) }, 90)
-        assertTrue(dyn.p95Ms < 300 && dyn.frozenPct < 3, "p95 ${dyn.p95Ms} frozen ${dyn.frozenPct}")
-        assertTrue(fixed.frozenPct > 50, "Auto loses most of it: ${fixed.frozenPct}")
+    fun `light random loss still climbs to ceiling while heavier random loss holds steady`() {
+        val (light, _) = compare("Strong Wi-Fi, 1% random loss", { Path(60.0, 60.0, 100, 0.01) }, 60)
+        assertTrue(light.bitrates.last() == top, "1% loss reaches ceiling: ${light.bitrates.last()}")
+        assertTrue(light.p95Ms < 150 && light.frozenPct < 1, "1% loss p95 ${light.p95Ms} frozen ${light.frozenPct}")
+
+        val (heavy, _) = compare("Strong Wi-Fi, 4% random loss", { Path(60.0, 60.0, 100, 0.04) }, 60)
+        assertTrue(heavy.bitrates.all { it >= auto * 0.9 }, "4% loss holds bitrate: ${heavy.bitrates}")
+        assertTrue(heavy.p95Ms < 150 && heavy.frozenPct < 1, "4% loss p95 ${heavy.p95Ms} frozen ${heavy.frozenPct}")
     }
 
     @Test
-    fun `slow wifi on the phone queues there and settles like over tcp`() {
-        val (dyn, fixed) = compare("Phone's Wi-Fi at 6 Mbps", { Path(6.0, 100.0, 100, 0.0) }, 90)
-        assertTrue(dyn.p95Ms < 300 && dyn.frozenPct < 3, "p95 ${dyn.p95Ms} frozen ${dyn.frozenPct}")
-        assertTrue(fixed.p95Ms > 1_000, "Auto lags: ${fixed.p95Ms}")
-        assertTrue(dyn.bitrates.drop(10).all { it in 3_000_000..6_500_000 }, "${dyn.bitrates.drop(10)}")
-    }
-
-    @Test
-    fun `random loss the resends cover doesn't hold it back`() {
-        val (dyn, _) = compare("Strong Wi-Fi, 1% random loss", { Path(60.0, 60.0, 100, 0.01) }, 60)
-        assertTrue(dyn.bitrates.last() == top, "reaches the ceiling: ${dyn.bitrates.last()}")
-        assertTrue(dyn.p95Ms < 150 && dyn.frozenPct < 1, "p95 ${dyn.p95Ms} frozen ${dyn.frozenPct}")
-    }
-
-    @Test
-    fun `heavy random loss holds it where it is rather than driving it down`() {
-        val (dyn, _) = compare("Strong Wi-Fi, 4% random loss", { Path(60.0, 60.0, 100, 0.04) }, 60)
-        assertTrue(dyn.bitrates.all { it >= auto * 0.9 }, "${dyn.bitrates}")
-        assertTrue(dyn.p95Ms < 150 && dyn.frozenPct < 1, "p95 ${dyn.p95Ms} frozen ${dyn.frozenPct}")
-    }
-
-    @Test
-    fun `a link that drops recovers within seconds and climbs back after`() {
-        val (dyn, _) = compare("Router drops from 25 to 4 Mbps at 30 s, back at 60 s",
+    fun `link drop recovery works cleanly with and without background random loss`() {
+        val (drop, _) = compare("Router drops from 25 to 4 Mbps at 30 s, back at 60 s",
             { ms -> Path(60.0, if (ms in 30_000 until 60_000) 4.0 else 25.0, 100, 0.002) }, 100)
-        assertTrue(dyn.bitrates[33] <= 4_000_000, "down within 3 s: ${dyn.bitrates[33]}")
-        assertTrue(dyn.bitrates[99] >= 15_000_000, "back up by the end: ${dyn.bitrates[99]}")
-        assertTrue(dyn.p95Ms < 300 && dyn.frozenPct < 4, "p95 ${dyn.p95Ms} frozen ${dyn.frozenPct}")
+        assertTrue(drop.bitrates[33] <= 4_000_000, "drop down within 3 s: ${drop.bitrates[33]}")
+        assertTrue(drop.bitrates[99] >= 15_000_000, "drop back up: ${drop.bitrates[99]}")
+        assertTrue(drop.p95Ms < 300 && drop.frozenPct < 4, "drop p95 ${drop.p95Ms} frozen ${drop.frozenPct}")
+
+        val (lossy, _) = compare("Router at 1.5 Mbps for 20 s then 25 Mbps, 2% random loss throughout",
+            { ms -> Path(40.0, if (ms < 20_000) 1.5 else 25.0, 100, 0.02) }, 90)
+        assertTrue(lossy.bitrates[19] < 2_000_000, "2% loss down while thin: ${lossy.bitrates[19]}")
+        assertTrue(lossy.bitrates.last() >= 12_000_000, "2% loss climbs back: ${lossy.bitrates.last()}")
     }
 
     @Test
@@ -334,52 +330,28 @@ class DynamicUdpSimTest {
     }
 
     @Test
-    fun `a still scene that starts moving doesn't overflow the phone's queue`() {
-        val (dyn, _) = compare("6 Mbps router, still for 20 s then moving", { Path(40.0, 6.0, 100, 0.002) }, 60,
+    fun `still scenes survive starting motion and fit big keyframes on thin routers`() {
+        val (moving, _) = compare("6 Mbps router, still for 20 s then moving", { Path(40.0, 6.0, 100, 0.002) }, 60,
             usage = { ms -> if (ms < 20_000) 0.1 else 0.9 })
-        assertTrue(dyn.skips <= 1, "skips ${dyn.skips}")
-        assertTrue(dyn.p95Ms < 300 && dyn.frozenPct < 4, "p95 ${dyn.p95Ms} frozen ${dyn.frozenPct}")
-    }
+        assertTrue(moving.skips <= 1, "still-to-moving skips ${moving.skips}")
+        assertTrue(moving.p95Ms < 300 && moving.frozenPct < 4, "still-to-moving p95 ${moving.p95Ms} frozen ${moving.frozenPct}")
 
-    @Test
-    fun `random loss doesn't keep it down once the link is back`() {
-        val (dyn, _) = compare("Router at 1.5 Mbps for 20 s then 25 Mbps, 2% random loss throughout",
-            { ms -> Path(40.0, if (ms < 20_000) 1.5 else 25.0, 100, 0.02) }, 90)
-        assertTrue(dyn.bitrates[19] < 2_000_000, "down while thin: ${dyn.bitrates[19]}")
-        assertTrue(dyn.bitrates.last() >= 12_000_000, "back up: ${dyn.bitrates.last()}")
-    }
-
-    @Test
-    fun `steady heavy loss at a low bitrate still cuts`() {
-        // At 1 Mbps a loss share takes a couple of samples, which mustn't read as clear in between
-        val dyn = simulate("Dynamic over UDP", true, { Path(40.0, 40.0, 100, 0.15) }, 20, startBps = 1_000_000)
-        println("\n1 Mbps, 15% loss\n  $dyn\n  " + dyn.bitrates.joinToString(" ") { "%.2f".format(it / 1e6) })
-        assertTrue(dyn.bitrates.drop(5).all { it < 1_000_000 }, "${dyn.bitrates}")
-    }
-
-    @Test
-    fun `a still scene's big keyframes fit a thin router once the link's speed is known`() {
-        // A desk with nothing moving puts half of each second into its keyframe. Paced at 2.5 times the video, that
-        // overflowed a 4 Mbps router's 100 ms buffer every few seconds and the loss held Dynamic near half the link
         val link = Link { Path(40.0, 4.0, 100, 0.0) }
         val dyn = simulate("Dynamic over UDP", true, link, 60, usage = { 0.8 }, keyShare = 0.5)
         val before = simulate("2.5 times throughout", true, link, 60, usage = { 0.8 }, keyShare = 0.5, linkPace = false)
-        println("\nStill scene, 4 Mbps router, 100 ms buffer\n  $dyn\n  $before")
-        for (r in listOf(dyn, before)) {
-            println("  ${r.name} (Mbps): " + r.bitrates.joinToString(" ") { "%.1f".format(it / 1e6) })
-            println("  ${r.name} loss (%): " + r.lossPerSecond.joinToString(" ") { "%.0f".format(it) })
-        }
         val lossy = dyn.lossPerSecond.drop(10).count { it > 3 }
-        assertTrue(lossy <= 3 && lossy < before.lossPerSecond.drop(10).count { it > 3 }, "seconds over 3% loss: ${dyn.lossPerSecond}")
+        assertTrue(lossy <= 3 && lossy < before.lossPerSecond.drop(10).count { it > 3 }, "big keyframes loss: ${dyn.lossPerSecond}")
         val settled = dyn.bitrates.drop(20).sorted()[20]
-        assertTrue(settled >= 2_600_000 && settled > before.bitrates.drop(20).sorted()[20], "settled at $settled: ${dyn.bitrates}")
+        assertTrue(settled >= 2_600_000 && settled > before.bitrates.drop(20).sorted()[20], "big keyframes settled at $settled: ${dyn.bitrates}")
     }
 
     @Test
-    fun `steady heavy loss at the floor never climbs`() {
+    fun `steady heavy loss cuts at low bitrate and never climbs at the floor`() {
+        val low = simulate("Dynamic over UDP", true, { Path(40.0, 40.0, 100, 0.15) }, 20, startBps = 1_000_000)
+        assertTrue(low.bitrates.drop(5).all { it < 1_000_000 }, "1 Mbps 15% loss cuts: ${low.bitrates}")
+
         val start = H264Stream.DYNAMIC_MIN_BPS
-        val dyn = simulate("Dynamic over UDP", true, { Path(40.0, 40.0, 100, 0.15) }, 30, startBps = start)
-        println("\nFloor, 15% loss\n  $dyn\n  " + dyn.bitrates.joinToString(" ") { "%.2f".format(it / 1e6) })
-        assertTrue(dyn.bitrates.all { it <= start }, "${dyn.bitrates}")
+        val floor = simulate("Dynamic over UDP", true, { Path(40.0, 40.0, 100, 0.15) }, 30, startBps = start)
+        assertTrue(floor.bitrates.all { it <= start }, "floor 15% loss stays at floor: ${floor.bitrates}")
     }
 }

@@ -537,15 +537,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_ends_of_each_range_land_on_the_ends_of_the_other() {
+    fn range_ends_and_bgr_to_i420_match_opencv() {
         let mut p = vec![0, 255, 16, 235, 0, 255, 128, 16];
         full_to_limited(&mut p, 4, 1);
         assert_eq!(p, [16, 235, 30, 218, 16, 240, 128, 30]);
-    }
 
-    #[test]
-    fn bgr_becomes_i420_as_opencv_makes_it() {
-        // A 6 x 4 picture of random bytes and what cv2.cvtColor(.., COLOR_BGR2YUV_I420) made of it
         let bgr: [u8; 72] = [
             139, 74, 229, 241, 169, 65, 6, 160, 149, 106, 38, 175, 188, 205, 175, 229, 98, 249, 10, 148, 95, 86, 147, 198, 66, 39, 106, 213, 171, 45,
             167, 57, 69, 81, 55, 14, 153, 178, 215, 76, 52, 39, 250, 72, 215, 50, 161, 223, 112, 172, 161, 233, 38, 17, 89, 1, 221, 6, 242, 127, 143,
@@ -556,7 +552,6 @@ mod tests {
             191, 134, 116, 146, 178, 127,
         ];
         assert_eq!(bgr_to_i420(&bgr, 18, 6, 4), want);
-        // Rows padded past their pixels change nothing
         let mut padded = Vec::new();
         for row in bgr.chunks(18) {
             padded.extend_from_slice(row);
@@ -683,7 +678,7 @@ mod tests {
     }
 
     #[test]
-    fn a_picture_comes_with_its_bgr_made_only_when_asked() {
+    fn lazy_bgr_creation_by_colour_matrix() {
         let (w, h) = (34, 18);
         let source = a_picture(w, h);
         let (_, bgr) = Converter::default().standard(source.clone(), w, h, bt709());
@@ -693,27 +688,13 @@ mod tests {
         let got = bgr.get();
         assert_eq!((0..h).flat_map(|y| got.row(y, w).to_vec()).collect::<Vec<_>>(), (0..h).flat_map(|y| want.row(y, w).to_vec()).collect::<Vec<_>>());
         assert!(bgr.is_made());
+
+        let (_, bgr601) = Converter::default().standard(a_picture(34, 18), 34, 18, Encoding { matrix: 5, full_range: false });
+        assert!(bgr601.is_none(), "BT.601 makes no BGR");
     }
 
     #[test]
-    fn bt601_pictures_make_no_bgr() {
-        let (_, bgr) = Converter::default().standard(a_picture(34, 18), 34, 18, Encoding { matrix: 5, full_range: false });
-        assert!(bgr.is_none());
-    }
-
-    #[test]
-    fn the_matrix_gives_what_the_trip_through_bgr_gives_to_within_three_levels() {
-        {
-            let (w, h) = (385usize, 257usize);
-            let source = a_natural_picture(w, h);
-            let got = Converter::default().standard(source.clone(), w, h, bt709()).0;
-            let old = through_bgr(&source, w, h, bt709());
-            for (i, (a, b)) in got.iter().zip(&old).enumerate() {
-                if (*a as i32 - *b as i32).abs() > 2 {
-                    println!("DIFF at {i} luma x {} y {}: new {a} old {b}", i % w, i / w);
-                }
-            }
-        }
+    fn matrix_conversion_matches_bgr_path_for_natural_flat_and_odd_pictures() {
         // Every matrix swscale doesn't read as BT.601 and both ranges
         for (w, h, room) in [(384, 256, 3), (385, 256, 3), (385, 257, 3)] {
             let source = a_natural_picture(w, h);
@@ -725,6 +706,25 @@ mod tests {
                     assert!(diff <= room, "matrix {matrix} full {full_range} {w}x{h}: {diff} levels from the old path");
                 }
             }
+        }
+        // Tiny and odd pictures
+        for (w, h) in [(1, 1), (1, 5), (5, 1), (2, 2), (3, 3), (7, 2), (2, 7)] {
+            let source = a_picture(w, h);
+            for full_range in [false, true] {
+                let (out, bgr) = Converter::default().standard(source.clone(), w, h, Encoding { matrix: 1, full_range });
+                assert_eq!(out.len(), source.len(), "{w}x{h}");
+                assert!(bgr.is_some());
+            }
+        }
+        // Flat colours at the ends of the range
+        let (w, h, cw, ch) = (32, 16, 16, 8);
+        for (y, u, v) in [(16u8, 128u8, 128u8), (235, 128, 128), (128, 128, 128), (81, 90, 240), (180, 170, 20)] {
+            let mut source = vec![y; w * h];
+            source.extend(vec![u; cw * ch]);
+            source.extend(vec![v; cw * ch]);
+            let got = Converter::default().standard(source.clone(), w, h, bt709()).0;
+            let diff = worst(&got, &through_bgr(&source, w, h, bt709()));
+            assert!(diff <= 3, "{y} {u} {v}: {diff} levels from the old path");
         }
     }
 
@@ -768,105 +768,5 @@ mod tests {
         }
         println!("SHARP worst {top}, over the room {bad}");
         assert_eq!(bad, 0);
-    }
-
-    #[test]
-    fn tiny_and_odd_pictures_convert_without_trouble() {
-        for (w, h) in [(1, 1), (1, 5), (5, 1), (2, 2), (3, 3), (7, 2), (2, 7)] {
-            let source = a_picture(w, h);
-            for full_range in [false, true] {
-                let (out, bgr) = Converter::default().standard(source.clone(), w, h, Encoding { matrix: 1, full_range });
-                assert_eq!(out.len(), source.len(), "{w}x{h}");
-                assert!(bgr.is_some());
-            }
-        }
-    }
-
-    #[test]
-    fn flat_colours_at_the_ends_of_the_range_land_where_the_old_path_puts_them() {
-        let (w, h) = (32, 16);
-        let (cw, ch) = (16, 8);
-        for (y, u, v) in [(16u8, 128u8, 128u8), (235, 128, 128), (128, 128, 128), (81, 90, 240), (180, 170, 20)] {
-            let mut source = vec![y; w * h];
-            source.extend(vec![u; cw * ch]);
-            source.extend(vec![v; cw * ch]);
-            let got = Converter::default().standard(source.clone(), w, h, bt709()).0;
-            let diff = worst(&got, &through_bgr(&source, w, h, bt709()));
-            assert!(diff <= 3, "{y} {u} {v}: {diff} levels from the old path");
-        }
-    }
-
-    /// cargo test --release -p telescope-media --lib -- --ignored --nocapture how_far_real_frames_are_from_the_old_path
-    /// Raw yuv420p frames named in R6_FRAMES (as WxH:path, comma separated), all BT.709 limited.
-    #[test]
-    #[ignore = "reads frames from the files R6_FRAMES names"]
-    fn how_far_real_frames_are_from_the_old_path() {
-        let list = std::env::var("R6_FRAMES").unwrap();
-        for item in list.split(',') {
-            let (size, path) = item.split_once(':').unwrap();
-            let (w, h) = size.split_once('x').unwrap();
-            let (w, h): (usize, usize) = (w.parse().unwrap(), h.parse().unwrap());
-            let source = std::fs::read(path).unwrap();
-            let got = Converter::default().standard(source.clone(), w, h, bt709()).0;
-            let old = through_bgr(&source, w, h, bt709());
-            if let Ok(dir) = std::env::var("R6_DUMP") {
-                let name = std::path::Path::new(path).file_stem().unwrap().to_string_lossy().to_string();
-                std::fs::write(format!("{dir}/{name}.old"), &old).unwrap();
-                std::fs::write(format!("{dir}/{name}.new"), &got).unwrap();
-            }
-            let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
-            let planes = [(0, w * h, "Y"), (w * h, cw * ch, "U"), (w * h + cw * ch, cw * ch, "V")];
-            for (from, len, name) in planes {
-                let (a, b) = (&got[from..from + len], &old[from..from + len]);
-                let mut hist = [0usize; 8];
-                for (a, b) in a.iter().zip(b) {
-                    hist[((*a as i32 - *b as i32).unsigned_abs() as usize).min(7)] += 1;
-                }
-                println!("{item} {name}: worst {}, differences 0..7+ {hist:?}", worst(a, b));
-            }
-        }
-    }
-
-    /// cargo test --release -p telescope-media --lib -- --ignored --nocapture what_the_conversion_costs (CARGO_PROFILE_RELEASE_LTO=off for a build without link-time optimisation)
-    #[test]
-    #[ignore = "a measurement"]
-    #[cfg(target_arch = "x86_64")]
-    fn what_the_conversion_costs() {
-        use std::time::Instant;
-        let med = |mut v: Vec<f64>| {
-            v.sort_by(|a, b| a.partial_cmp(b).unwrap());
-            v[v.len() / 2]
-        };
-        for (w, h) in [(1920usize, 1080usize), (3840, 2160)] {
-            let pic = a_natural_picture(w, h);
-            let mut conv = Converter::default();
-            let (mut old, mut new, mut with_bgr) = (Vec::new(), Vec::new(), Vec::new());
-            for _ in 0..20 {
-                let t = Instant::now();
-                let out = through_bgr(&pic, w, h, bt709());
-                old.push(t.elapsed().as_secs_f64() * 1e3);
-                drop(out);
-                let copy = pic.clone();
-                let t = Instant::now();
-                let (out, lazy) = conv.standard(copy, w, h, bt709());
-                new.push(t.elapsed().as_secs_f64() * 1e3);
-                drop(out);
-                let t = Instant::now();
-                let _ = lazy.unwrap().get();
-                with_bgr.push(t.elapsed().as_secs_f64() * 1e3);
-            }
-            let m = Matrix::new(bt709());
-            let mut out = vec![MaybeUninit::new(0u8); pic.len()];
-            let mut offsets = Scratch::default();
-            let mut rows_only = Vec::new();
-            for _ in 0..20 {
-                let t = Instant::now();
-                // SAFETY: the bench runs where AVX2 is
-                unsafe { matrix_rows_avx2(&m, &Planes::packed(&pic, w, h), &mut out, &mut offsets, w, h) };
-                rows_only.push(t.elapsed().as_secs_f64() * 1e3);
-            }
-            println!("{w}x{h}: the rows alone on a buffer already touched {:.2} ms", med(rows_only));
-            println!("{w}x{h}: old path (BGR made and back) {:.2} ms, matrix standard() {:.2} ms, the BGR made later when asked {:.2} ms", med(old), med(new), med(with_bgr));
-        }
     }
 }

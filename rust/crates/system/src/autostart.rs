@@ -314,17 +314,7 @@ mod tests {
     }
 
     #[test]
-    fn a_run_line_past_windows_limit_is_refused_not_saved() {
-        let key = FakeKey::default();
-        let long = argv(&[&format!("C:\\{}\\telescope.exe", "a".repeat(260))]);
-        assert!(enable(&long, &Place::Registry(&key)).is_err());
-        assert!(!is_enabled(&Place::Registry(&key)));
-        assert_eq!(enable(&argv(&["C:\\Telescope\\telescope.exe"]), &Place::Registry(&key)), Ok(()));
-        assert!(is_enabled(&Place::Registry(&key)));
-    }
-
-    #[test]
-    fn linux_desktop_entry_round_trip() {
+    fn linux_autostart_desktop_entry_round_trip_follow_and_quoting() {
         let dir = tmp("round");
         let place = Place::Xdg(dir.clone());
         let command = argv(&["/home/someone/My Apps/Telescope/start.sh", "--minimized"]);
@@ -336,10 +326,8 @@ mod tests {
         assert_eq!(disable(&place), Ok(()));
         assert!(!is_enabled(&place));
         assert_eq!(disable(&place), Ok(()));
-    }
 
-    #[test]
-    fn the_sign_in_entry_follows_this_copy_when_it_is_on() {
+        // Follow this copy only when enabled
         let dir = tmp("follow");
         let place = Place::Xdg(dir.clone());
         assert!(!refresh(&argv(&["/new/start.sh", "--minimized"]), &place));
@@ -348,10 +336,8 @@ mod tests {
         assert!(refresh(&argv(&["/new/start.sh", "--minimized"]), &place));
         assert!(std::fs::read_to_string(dir.join("autostart/telescope.desktop")).unwrap().contains("Exec=/new/start.sh --minimized\n"));
         assert!(!refresh(&argv(&["/new/start.sh", "--minimized"]), &place));
-    }
 
-    #[test]
-    fn exec_quoting_follows_the_desktop_entry_rules() {
+        // Exec quoting follows desktop entry rules
         assert_eq!(exec_arg("/usr/bin/python3"), "/usr/bin/python3");
         assert_eq!(exec_arg("/a b/\"x\"$y"), "\"/a b/\\\"x\\\"\\$y\"");
         assert!(desktop_entry(&argv(&["/x/100%", "--minimized"]), false).contains("100%%"));
@@ -365,7 +351,7 @@ mod tests {
 
     #[cfg(not(windows))]
     #[test]
-    fn launch_command_prefers_start_sh_on_linux() {
+    fn launch_command_and_dev_checkout_checks() {
         let dir = tmp("launch");
         let exe = std::env::current_exe().unwrap().canonicalize().unwrap().to_string_lossy().into_owned();
         assert_eq!(launch_command(&dir, true), vec![exe.clone(), MINIMIZED.to_string()]);
@@ -373,43 +359,50 @@ mod tests {
         let start = dir.join("start.sh").to_string_lossy().into_owned();
         assert_eq!(launch_command(&dir, true), vec![start.clone(), MINIMIZED.to_string()]);
         assert_eq!(launch_command(&dir, false), vec![start]);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn menu_entry_opens_the_window_and_skips_dev_checkouts() {
-        let dir = tmp("dev-checkout");
-        std::fs::write(dir.join("start.sh"), "#!/bin/sh\n").unwrap();
-        assert_eq!(launch_command(&dir, false), vec![dir.join("start.sh").to_string_lossy().into_owned()]);
-        std::fs::create_dir(dir.join(".git")).unwrap();
         assert!(!is_dev_checkout("nightly"));
         assert!(is_dev_checkout("dev"));
     }
 
-    #[cfg(unix)]
     #[test]
-    fn menu_entry_follows_this_copy_and_only_writes_on_change() {
-        let dir = tmp("menu");
-        let icons = RefCell::new(Vec::new());
-        let save_icon = |p: &Path| {
-            icons.borrow_mut().push(p.to_path_buf());
-            std::fs::write(p, b"png").is_ok()
-        };
-        let command = argv(&["/home/someone/My Apps/Telescope/start.sh"]);
-        assert!(update_menu_entry(save_icon, &command, Some(&dir)));
-        let text = std::fs::read_to_string(dir.join("applications/telescope.desktop")).unwrap();
-        assert!(text.contains("Exec=\"/home/someone/My Apps/Telescope/start.sh\"\n"));
-        assert!(text.contains(&format!("Icon={}\n", dir.join("icons/hicolor/256x256/apps/telescope.png").display())));
-        assert!(text.contains("Categories=") && !text.contains("Autostart"));
-        assert_eq!(*icons.borrow(), vec![dir.join("icons/hicolor/256x256/apps/telescope.png")]);
-        assert!(!update_menu_entry(save_icon, &command, Some(&dir)));
-        assert!(update_menu_entry(save_icon, &argv(&["/elsewhere/start.sh"]), Some(&dir)));
-        assert!(std::fs::read_to_string(dir.join("applications/telescope.desktop")).unwrap().contains("Exec=/elsewhere/start.sh\n"));
-        assert_eq!(icons.borrow().len(), 1);
+    fn menu_entry_updates_on_change_and_handles_errors() {
+        #[cfg(unix)]
+        {
+            let dir = tmp("menu");
+            let icons = RefCell::new(Vec::new());
+            let save_icon = |p: &Path| {
+                icons.borrow_mut().push(p.to_path_buf());
+                std::fs::write(p, b"png").is_ok()
+            };
+            let command = argv(&["/home/someone/My Apps/Telescope/start.sh"]);
+            assert!(update_menu_entry(save_icon, &command, Some(&dir)));
+            let text = std::fs::read_to_string(dir.join("applications/telescope.desktop")).unwrap();
+            assert!(text.contains("Exec=\"/home/someone/My Apps/Telescope/start.sh\"\n"));
+            assert!(text.contains(&format!("Icon={}\n", dir.join("icons/hicolor/256x256/apps/telescope.png").display())));
+            assert!(text.contains("Categories=") && !text.contains("Autostart"));
+            assert_eq!(*icons.borrow(), vec![dir.join("icons/hicolor/256x256/apps/telescope.png")]);
+            assert!(!update_menu_entry(save_icon, &command, Some(&dir)));
+            assert!(update_menu_entry(save_icon, &argv(&["/elsewhere/start.sh"]), Some(&dir)));
+            assert!(std::fs::read_to_string(dir.join("applications/telescope.desktop")).unwrap().contains("Exec=/elsewhere/start.sh\n"));
+            assert_eq!(icons.borrow().len(), 1);
+        }
+
+        // Menu entry trouble is not fatal
+        let dir = tmp("trouble");
+        std::fs::write(dir.join("applications"), "a file where the folder should be").unwrap();
+        assert!(!update_menu_entry(|_| true, &argv(&["/x/start.sh"]), Some(&dir)));
     }
 
     #[test]
-    fn the_app_icon_is_an_accent_disc_with_a_dark_centre() {
+    fn portal_entry_and_app_icon_png() {
+        let dir = tmp("portal");
+        assert!(ensure_portal_entry("telescope-dev", &argv(&["/x/start.sh"]), Some(&dir)));
+        let path = dir.join("applications/telescope-dev.desktop");
+        assert!(std::fs::read_to_string(&path).unwrap().ends_with("NoDisplay=true\n"));
+        std::fs::write(&path, "mine").unwrap();
+        assert!(ensure_portal_entry("telescope-dev", &argv(&["/y/start.sh"]), Some(&dir)));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "mine");
+
+        // PNG encoder wraps the mark icon cleanly
         use std::io::Read;
         let png = app_icon_png(256);
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
@@ -422,24 +415,6 @@ mod tests {
         assert_eq!(at(128, 128), [0x0f, 0x12, 0x16, 255]);
         assert_eq!(at(128, 20), [0xaa, 0x9c, 0xf5, 255]);
         assert_eq!(at(0, 0)[3], 0);
-    }
-
-    #[test]
-    fn menu_entry_trouble_is_not_fatal() {
-        let dir = tmp("trouble");
-        std::fs::write(dir.join("applications"), "a file where the folder should be").unwrap();
-        assert!(!update_menu_entry(|_| true, &argv(&["/x/start.sh"]), Some(&dir)));
-    }
-
-    #[test]
-    fn a_portal_entry_is_hidden_and_only_written_when_missing() {
-        let dir = tmp("portal");
-        assert!(ensure_portal_entry("telescope-dev", &argv(&["/x/start.sh"]), Some(&dir)));
-        let path = dir.join("applications/telescope-dev.desktop");
-        assert!(std::fs::read_to_string(&path).unwrap().ends_with("NoDisplay=true\n"));
-        std::fs::write(&path, "mine").unwrap();
-        assert!(ensure_portal_entry("telescope-dev", &argv(&["/y/start.sh"]), Some(&dir)));
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "mine");
     }
 
     #[derive(Default)]
@@ -460,7 +435,14 @@ mod tests {
     }
 
     #[test]
-    fn windows_run_key_round_trip() {
+    fn windows_run_key_round_trip_and_length_limit() {
+        let key = FakeKey::default();
+        let long = argv(&[&format!("C:\\{}\\telescope.exe", "a".repeat(260))]);
+        assert!(enable(&long, &Place::Registry(&key)).is_err(), "past Windows limit refused");
+        assert!(!is_enabled(&Place::Registry(&key)));
+        assert_eq!(enable(&argv(&["C:\\Telescope\\telescope.exe"]), &Place::Registry(&key)), Ok(()));
+        assert!(is_enabled(&Place::Registry(&key)));
+
         let key = FakeKey::default();
         let place = Place::Registry(&key);
         assert!(!is_enabled(&place));

@@ -91,24 +91,23 @@ mod glibc {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn glibc_takes_the_arena_cap_and_trimming_is_harmless() {
+    fn glibc_arena_cap_trimming_and_release_throttle() {
         let taken = super::limit_malloc_arenas(4);
         assert_eq!(taken, cfg!(all(target_os = "linux", target_env = "gnu")));
         let kept: Vec<Vec<u8>> = (0..64).map(|_| vec![1u8; 1 << 16]).collect();
         drop(kept);
         super::release_freed_memory();
         super::release_freed_memory_soon();
-    }
 
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
-    #[test]
-    fn releases_that_follow_each_other_closely_are_let_through_once() {
-        let t = super::glibc::Throttle::new();
-        assert!(t.allow(1_000, 5_000), "the first one goes");
-        assert!(!t.allow(1_001, 5_000), "one right after is held back");
-        assert!(!t.allow(5_999, 5_000), "so is one inside the gap");
-        assert!(t.allow(6_000, 5_000), "one after the gap goes");
-        t.note(7_000);
-        assert!(!t.allow(8_000, 5_000), "a release that ran on its own counts too");
+        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        {
+            let t = super::glibc::Throttle::new();
+            assert!(t.allow(1_000, 5_000), "the first one goes");
+            assert!(!t.allow(1_001, 5_000), "one right after is held back");
+            assert!(!t.allow(5_999, 5_000), "so is one inside the gap");
+            assert!(t.allow(6_000, 5_000), "one after the gap goes");
+            t.note(7_000);
+            assert!(!t.allow(8_000, 5_000), "a release that ran on its own counts too");
+        }
     }
 }

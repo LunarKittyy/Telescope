@@ -347,11 +347,10 @@ mod tests {
     }
 
     #[test]
-    fn readers_land_a_picture_with_no_lock_held_and_ask_for_pictures_in_memory_from_then_on() {
+    fn card_picture_landing_slots_and_replacements() {
         let reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let slot = Slot::new();
         assert!(!slot.ram_wanted(), "nothing reads pixels yet, so pictures may stay on the card");
-        // The readback asks the slot for what a reader of its lock would need: a readback made under the lock would never get an answer
         let probe = {
             let slot = slot.clone();
             move || {
@@ -366,15 +365,12 @@ mod tests {
         assert_eq!(slot.latest().unwrap().0.data[0], 5);
         assert_eq!(reads.load(Ordering::SeqCst), 1);
         assert!(slot.ram_wanted(), "a reader of pixels makes the stream land its pictures from now on");
-        slot.publish_picture_at(away(&reads, probe.clone()), slot.epoch());
+        slot.publish_picture_at(away(&reads, probe), slot.epoch());
         assert_eq!(slot.published().unwrap().data[0], 5);
         assert_eq!(reads.load(Ordering::SeqCst), 2);
-        // History readers find every picture in memory, so a stream that keeps history always lands before it publishes
         assert!(Slot::with_history(Arc::new(AtomicUsize::new(3))).ram_wanted());
-    }
 
-    #[test]
-    fn slots_keep_card_pictures_until_a_ram_reader_asks_and_replacements_drop_them() {
+        // Real GPU picture stays on card until RAM reader asks, and replacement drops it
         use crate::pipeline::{tests::NoContext, Pipeline};
         use crate::transfers::measurement::measure;
         use telescope_core::frame::{FrameStage, FrameStep, ShaderStep};
@@ -403,7 +399,7 @@ mod tests {
     }
 
     #[test]
-    fn a_published_frame_carries_a_number_and_when_it_was_made() {
+    fn publishing_ordering_read_only_sharing_and_age() {
         let (a, b) = (Slot::new(), Slot::new());
         let before = monotonic_ns();
         a.publish(frame(1));
@@ -414,22 +410,24 @@ mod tests {
         let got = frames.stream_frames();
         let (fa, fb) = (&got[0], &got[1]);
         assert_eq!((fa.source_id.as_str(), fa.name.as_str(), fb.source_id.as_str()), ("a", "Phone A", "b"));
-        // Numbered across every stream, in the order they came
         assert!(fa.frame.number > fb.frame.number);
         assert!(fa.frame.data[0] == 3 && before <= fa.frame.time_ns && fa.frame.time_ns <= monotonic_ns());
-    }
 
-    #[test]
-    fn frames_are_handed_out_read_only_and_without_copying() {
+        // Read-only zero-copy sharing with copy-on-write isolation
         let slot = Slot::new();
         slot.publish(frame(7));
         let frames = Frames::default();
         frames.set_streams(streams(&[("a", "A", &slot)]));
         let mut shared = frames.stream_frame(Some("a")).unwrap();
         assert!(Arc::ptr_eq(&shared.frame.data, &slot.published().unwrap().data));
-        // Yours to change, and the stream's is left alone
         shared.frame.data_mut()[0] = 1;
         assert_eq!(slot.published().unwrap().data[0], 7);
+
+        // Dropped/idle stream keeps its last frame and ages without freshening
+        let seen = frames.stream_frame(Some("a")).unwrap();
+        assert_eq!(seen.age(seen.frame.time_ns + 5_000_000_000), 5_000_000_000);
+        assert_eq!(frames.stream_frame(Some("a")).unwrap().frame.number, seen.frame.number);
+        assert_eq!(frames.stream_frame(Some("a")).unwrap().frame.time_ns, seen.frame.time_ns, "reading it again doesn't freshen it");
     }
 
     #[test]
@@ -445,62 +443,20 @@ mod tests {
     }
 
     #[test]
-    fn a_dropped_stream_keeps_its_last_frame_which_only_gets_older() {
-        let slot = Slot::new();
-        slot.publish(frame(1));
-        let frames = Frames::default();
-        frames.set_streams(streams(&[("a", "A", &slot)]));
-        let seen = frames.stream_frame(Some("a")).unwrap();
-        assert_eq!(seen.age(seen.frame.time_ns + 5_000_000_000), 5_000_000_000);
-        assert_eq!(frames.stream_frame(Some("a")).unwrap().frame.number, seen.frame.number);
-        assert_eq!(frames.stream_frame(Some("a")).unwrap().frame.time_ns, seen.frame.time_ns, "reading it again doesn't freshen it");
-    }
-
-    #[test]
-    fn forgetting_history_leaves_nothing_for_near_to_hand_back() {
-        let slot = Slot::with_history(Arc::new(AtomicUsize::new(4)));
-        for ms in [100u64, 133] {
-            let mut f = frame(1);
-            f.capture_ns = Some(ms * 1_000_000);
-            slot.publish(f);
-        }
-        assert_eq!(slot.near(100_000_000).and_then(|f| f.capture_ns), Some(100_000_000));
-        slot.forget_history();
-        assert!(slot.near(100_000_000).is_none(), "a frame from before the steps changed isn't handed out");
-        assert!(slot.published().is_some(), "the newest frame is still the stream's");
-    }
-
-    #[test]
-    fn a_frame_is_told_by_the_epoch_it_was_made_under_not_the_one_it_comes_out_in() {
+    fn pipeline_epoch_invalidation_across_streams_and_in_flight_frames() {
+        // In-flight frame tagged with old epoch is not returned after forget_history
         let frames = Frames::new();
         frames.set_history(4);
         let (a, b) = (frames.new_slot(), frames.new_slot());
         frames.set_streams(vec![("a".into(), "A".into(), a.clone()), ("b".into(), "B".into(), b.clone())]);
-        // a's steps began on this frame, then b's steps were handed out, then a's frame came out
         let entered = a.epoch();
         b.forget_history();
         a.publish_at(taken_at(1, Some(100)), entered);
         assert!(frames.stream_frame_near(Some("a"), 100).is_none(), "made before the change, so it isn't handed out");
         a.publish_at(taken_at(2, Some(133)), a.epoch());
         assert_eq!(frames.stream_frame_near(Some("a"), 100).map(|f| f.frame.data[0]), Some(2));
-    }
 
-    #[test]
-    fn replace_if_only_replaces_the_picture_it_was_told_about() {
-        let slot = Slot::new();
-        let number = slot.publish(frame(1));
-        let (shown, _) = slot.latest().unwrap();
-        // another plugin put its own picture out in place of it
-        assert!(slot.replace(frame(2), number));
-        assert!(!slot.replace_if(frame(3), number, &shown.data), "it isn't the one that was meant");
-        assert_eq!(slot.latest().unwrap().0.data[0], 2);
-        let (now, _) = slot.latest().unwrap();
-        assert!(slot.replace_if(frame(4), number, &now.data));
-        assert_eq!(slot.latest().unwrap().0.data[0], 4);
-    }
-
-    #[test]
-    fn a_change_of_steps_on_any_stream_hides_every_streams_older_history() {
+        // Step change on any stream invalidates older history across all streams
         let frames = Frames::new();
         frames.set_history(4);
         let (a, b) = (frames.new_slot(), frames.new_slot());
@@ -512,45 +468,44 @@ mod tests {
         let epoch = frames.pipeline_epoch();
         assert_eq!(frames.stream_frame_near(Some("a"), 100).map(|f| f.frame.data[0]), Some(1));
         assert_eq!(frames.stream_frame_near(Some("b"), 200).map(|f| f.frame.data[0]), Some(1));
-        // Only B's steps are handed out again, but A may blur too (a flag they share), so A's clear history can't stay
         b.forget_history();
         assert!(frames.pipeline_epoch() > epoch);
         assert!(frames.stream_frame_near(Some("a"), 100).is_none() && frames.stream_frame_near(Some("a"), 133).is_none());
         assert!(frames.stream_frame_near(Some("b"), 200).is_none());
-        assert_eq!(frames.stream_frame(Some("a")).unwrap().frame.data[0], 2, "the newest frame is still there to fall back to");
-        // Frames published after it are of the new epoch and come back, next to none of the old ones
+        assert_eq!(frames.stream_frame(Some("a")).unwrap().frame.data[0], 2);
         a.publish(taken_at(3, Some(166)));
-        assert_eq!(frames.stream_frame_near(Some("a"), 100).map(|f| f.frame.data[0]), Some(3), "never one of the older ones, even if they were nearer");
+        assert_eq!(frames.stream_frame_near(Some("a"), 100).map(|f| f.frame.data[0]), Some(3));
         assert!(frames.stream_frame_near(Some("b"), 200).is_none());
     }
 
     #[test]
-    fn what_goes_out_is_the_replaced_frame_when_there_is_one() {
+    fn frame_replacement_and_conditional_replace_if() {
+        // replace_if matches only the exact picture it was told about
+        let slot = Slot::new();
+        let number = slot.publish(frame(1));
+        let (shown, _) = slot.latest().unwrap();
+        assert!(slot.replace(frame(2), number));
+        assert!(!slot.replace_if(frame(3), number, &shown.data), "it isn't the one that was meant");
+        assert_eq!(slot.latest().unwrap().0.data[0], 2);
+        let (now, _) = slot.latest().unwrap();
+        assert!(slot.replace_if(frame(4), number, &now.data));
+        assert_eq!(slot.latest().unwrap().0.data[0], 4);
+
+        // Outgoing frame uses replacement while stream_frame keeps published; newer publish supersedes
         let slot = Slot::new();
         let frames = Frames::default();
         frames.set_streams(streams(&[("", "Main", &slot)]));
         assert!(frames.outgoing_frame(None).is_none());
-        let n = slot.publish(frame(1));
-        assert_eq!(frames.outgoing_frame(None).map(|f| (f.frame.data[0], f.frame.number)), Some((1, n)));
-        assert!(frames.replace_frame(None, frame(9), n));
-        assert_eq!(frames.outgoing_frame(None).map(|f| (f.frame.data[0], f.frame.number)), Some((9, n)), "the replacement, under the number it replaced");
-        assert_eq!(frames.stream_frame(None).unwrap().frame.data[0], 1, "the stream's own frame is what plugins read");
-    }
-
-    #[test]
-    fn a_replaced_frame_goes_out_until_a_newer_one_comes() {
-        let slot = Slot::new();
-        let frames = Frames::default();
-        frames.set_streams(streams(&[("", "Main", &slot)]));
         assert!(!frames.replace_frame(None, frame(9), 1));
         let n = slot.publish(frame(1));
         let (_, version) = slot.latest().unwrap();
+        assert_eq!(frames.outgoing_frame(None).map(|f| (f.frame.data[0], f.frame.number)), Some((1, n)));
         assert!(!frames.replace_frame(None, frame(9), n + 1));
         assert!(frames.replace_frame(None, frame(9), n));
         assert!(slot.wait_newer(version, Duration::ZERO));
-        assert_eq!(slot.latest().unwrap().0.data[0], 9);
-        assert_eq!(slot.latest().unwrap().0.number, n, "the replacement keeps the number it replaced, so it isn't counted as a new frame");
-        // The stream's own frame stays what plugins read
+        assert_eq!(frames.outgoing_frame(None).map(|f| (f.frame.data[0], f.frame.number)), Some((9, n)));
+        assert_eq!(frames.stream_frame(None).unwrap().frame.data[0], 1);
+        assert_eq!((slot.latest().unwrap().0.data[0], slot.latest().unwrap().0.number), (9, n));
         assert_eq!(slot.published().unwrap().data[0], 1);
         slot.publish(frame(2));
         assert!(!frames.replace_frame(None, frame(9), n));
@@ -585,110 +540,16 @@ mod tests {
     }
 
     #[test]
-    fn the_capture_time_survives_publishing_and_replacing() {
+    fn capture_time_survival_and_phone_clock_sync() {
         let slot = Slot::new();
         let n = slot.publish(taken_at(1, Some(1_234)));
         assert_eq!(slot.published().unwrap().capture_ns, Some(1_234));
         assert_eq!(slot.latest().unwrap().0.capture_ns, Some(1_234));
-        // A replacement made from that frame carries its own, as a step that builds a new picture hands on
         assert!(slot.replace(taken_at(2, Some(1_234)), n));
         assert_eq!(slot.latest().unwrap().0.capture_ns, Some(1_234));
         assert_eq!(slot.published().unwrap().capture_ns, Some(1_234));
-    }
 
-    #[test]
-    fn the_frame_nearest_a_capture_time_comes_from_the_history() {
-        let (frames, slot) = one_stream(6);
-        for (value, at) in [(1, 1_000), (2, 1_034), (3, 1_066), (4, 1_100)] {
-            slot.publish(taken_at(value, Some(at)));
-        }
-        let near = |at: u64| frames.stream_frame_near(Some("a"), at).map(|f| (f.frame.data[0], f.source_id, f.name));
-        assert_eq!(near(1_040), Some((2, "a".into(), "Phone A".into())));
-        assert_eq!(near(1_060).map(|f| f.0), Some(3));
-        assert_eq!(near(0).map(|f| f.0), Some(1), "before all of them it's the first");
-        assert_eq!(near(9_999).map(|f| f.0), Some(4), "after all of them it's the newest");
-        // Right between two, the newer
-        assert_eq!(near(1_049).map(|f| f.0), Some(2));
-        assert_eq!(near(1_050).map(|f| f.0), Some(3));
-        assert!(frames.stream_frame_near(Some("nobody"), 1_000).is_none());
-    }
-
-    #[test]
-    fn it_looks_at_capture_times_not_when_frames_were_published() {
-        let (frames, slot) = one_stream(6);
-        // Published in this order, taken in another
-        slot.publish(taken_at(1, Some(5_000)));
-        slot.publish(taken_at(2, Some(1_000)));
-        slot.publish(taken_at(3, None));
-        assert_eq!(frames.stream_frame_near(Some("a"), 1_100).map(|f| f.frame.data[0]), Some(2));
-        assert_eq!(frames.stream_frame_near(Some("a"), 4_000).map(|f| f.frame.data[0]), Some(1));
-    }
-
-    #[test]
-    fn a_stream_with_no_capture_times_has_nothing_near() {
-        let (frames, slot) = one_stream(6);
-        slot.publish(taken_at(1, None));
-        slot.publish(taken_at(2, None));
-        assert!(frames.stream_frame_near(Some("a"), 1_000).is_none());
-    }
-
-    #[test]
-    fn the_history_holds_as_many_frames_as_asked_and_no_more() {
-        let frames = Frames::new();
-        frames.set_history(3);
-        let slot = Slot::with_history(frames.history.clone());
-        for i in 0..10u8 {
-            slot.publish(taken_at(i, Some(u64::from(i) * 100)));
-        }
-        assert_eq!(slot.held(), 3);
-        assert_eq!(slot.near(0).unwrap().data[0], 7, "the oldest kept is the 8th");
-        // Asking for fewer takes effect with the next frame, and asking for none empties it
-        frames.set_history(1);
-        slot.publish(taken_at(10, Some(1_000)));
-        assert_eq!(slot.held(), 1);
-        frames.set_history(0);
-        slot.publish(taken_at(11, Some(1_100)));
-        assert_eq!(slot.held(), 0);
-        assert!(slot.near(1_100).is_none());
-    }
-
-    #[test]
-    fn asking_for_no_history_frees_what_was_held_at_once() {
-        let (frames, slot) = one_stream(4);
-        for i in 0..4u8 {
-            slot.publish(taken_at(i, Some(u64::from(i))));
-        }
-        let held = frames.slots.lock().unwrap()[0].upgrade().unwrap();
-        assert_eq!(held.held(), 4);
-        frames.set_history(0);
-        assert_eq!(held.held(), 0, "no publish needed");
-    }
-
-    #[test]
-    fn no_history_is_kept_when_nobody_asked() {
-        let (frames, slot) = one_stream(0);
-        let first = taken_at(1, Some(1_000));
-        let watch = Arc::downgrade(&first.data);
-        slot.publish(first);
-        for i in 2..6u8 {
-            slot.publish(taken_at(i, Some(u64::from(i) * 1_000)));
-        }
-        // Only the newest is held: the first one's pixels are gone, and a lookup has nothing to find
-        assert!(watch.upgrade().is_none(), "an older frame is still held");
-        assert!(frames.stream_frame_near(Some("a"), 1_000).is_none());
-        assert_eq!(frames.stream_frame(Some("a")).unwrap().frame.data[0], 5);
-    }
-
-    #[test]
-    fn the_replaced_picture_for_the_camera_is_not_what_the_history_holds() {
-        let (frames, slot) = one_stream(4);
-        let n = slot.publish(taken_at(1, Some(1_000)));
-        assert!(slot.replace(taken_at(9, Some(1_000)), n));
-        assert_eq!(frames.stream_frame_near(Some("a"), 1_000).unwrap().frame.data[0], 1, "the stream's own frame");
-    }
-
-    #[test]
-    fn a_streams_sync_error_comes_from_its_phone_clock() {
+        // Phone clock sync error reporting
         let (frames, slot) = one_stream(0);
         assert_eq!(frames.clock_sync(Some("a")), None, "no clock yet");
         let clock = Arc::new(PhoneClock::default());
@@ -703,6 +564,96 @@ mod tests {
         assert_eq!(frames.clock_sync(Some("b")), None);
         slot.set_phone_clock(None);
         assert_eq!(frames.clock_sync(Some("a")), None, "a stream with no phone clock says nothing");
+    }
+
+    #[test]
+    fn history_nearest_capture_time_ordering_and_missing_stamps() {
+        let (frames, slot) = one_stream(6);
+        for (value, at) in [(1, 1_000), (2, 1_034), (3, 1_066), (4, 1_100)] {
+            slot.publish(taken_at(value, Some(at)));
+        }
+        let near = |at: u64| frames.stream_frame_near(Some("a"), at).map(|f| (f.frame.data[0], f.source_id, f.name));
+        assert_eq!(near(1_040), Some((2, "a".into(), "Phone A".into())));
+        assert_eq!(near(1_060).map(|f| f.0), Some(3));
+        assert_eq!(near(0).map(|f| f.0), Some(1), "before all of them it's the first");
+        assert_eq!(near(9_999).map(|f| f.0), Some(4), "after all of them it's the newest");
+        assert_eq!(near(1_049).map(|f| f.0), Some(2));
+        assert_eq!(near(1_050).map(|f| f.0), Some(3));
+        assert!(frames.stream_frame_near(Some("nobody"), 1_000).is_none());
+
+        // Looks at capture times, not publish order
+        let (frames, slot) = one_stream(6);
+        slot.publish(taken_at(1, Some(5_000)));
+        slot.publish(taken_at(2, Some(1_000)));
+        slot.publish(taken_at(3, None));
+        assert_eq!(frames.stream_frame_near(Some("a"), 1_100).map(|f| f.frame.data[0]), Some(2));
+        assert_eq!(frames.stream_frame_near(Some("a"), 4_000).map(|f| f.frame.data[0]), Some(1));
+
+        // Stream with no capture times has nothing near
+        let (frames, slot) = one_stream(6);
+        slot.publish(taken_at(1, None));
+        slot.publish(taken_at(2, None));
+        assert!(frames.stream_frame_near(Some("a"), 1_000).is_none());
+    }
+
+    #[test]
+    fn history_capacity_immediate_clear_and_zero_history_release() {
+        let frames = Frames::new();
+        frames.set_history(3);
+        let slot = Slot::with_history(frames.history.clone());
+        for i in 0..10u8 {
+            slot.publish(taken_at(i, Some(u64::from(i) * 100)));
+        }
+        assert_eq!(slot.held(), 3);
+        assert_eq!(slot.near(0).unwrap().data[0], 7, "the oldest kept is the 8th");
+        frames.set_history(1);
+        slot.publish(taken_at(10, Some(1_000)));
+        assert_eq!(slot.held(), 1);
+        frames.set_history(0);
+        slot.publish(taken_at(11, Some(1_100)));
+        assert_eq!(slot.held(), 0);
+        assert!(slot.near(1_100).is_none());
+
+        // Setting history to 0 frees immediately without waiting for publish
+        let (frames, slot) = one_stream(4);
+        for i in 0..4u8 {
+            slot.publish(taken_at(i, Some(u64::from(i))));
+        }
+        let held = frames.slots.lock().unwrap()[0].upgrade().unwrap();
+        assert_eq!(held.held(), 4);
+        frames.set_history(0);
+        assert_eq!(held.held(), 0, "no publish needed");
+
+        // Zero history keeps no older pixels
+        let (frames, slot) = one_stream(0);
+        let first = taken_at(1, Some(1_000));
+        let watch = Arc::downgrade(&first.data);
+        slot.publish(first);
+        for i in 2..6u8 {
+            slot.publish(taken_at(i, Some(u64::from(i) * 1_000)));
+        }
+        assert!(watch.upgrade().is_none(), "an older frame is still held");
+        assert!(frames.stream_frame_near(Some("a"), 1_000).is_none());
+        assert_eq!(frames.stream_frame(Some("a")).unwrap().frame.data[0], 5);
+    }
+
+    #[test]
+    fn history_forget_and_replacement_isolation() {
+        let slot = Slot::with_history(Arc::new(AtomicUsize::new(4)));
+        for ms in [100u64, 133] {
+            let mut f = frame(1);
+            f.capture_ns = Some(ms * 1_000_000);
+            slot.publish(f);
+        }
+        assert_eq!(slot.near(100_000_000).and_then(|f| f.capture_ns), Some(100_000_000));
+        slot.forget_history();
+        assert!(slot.near(100_000_000).is_none(), "a frame from before the steps changed isn't handed out");
+        assert!(slot.published().is_some(), "the newest frame is still the stream's");
+
+        let (frames, slot) = one_stream(4);
+        let n = slot.publish(taken_at(1, Some(1_000)));
+        assert!(slot.replace(taken_at(9, Some(1_000)), n));
+        assert_eq!(frames.stream_frame_near(Some("a"), 1_000).unwrap().frame.data[0], 1, "the stream's own frame");
     }
 
     #[test]

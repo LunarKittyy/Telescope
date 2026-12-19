@@ -15,48 +15,58 @@ class CameraOwnershipTest {
     private val lock = CameraOwnerLock(clock = { now }, pendingMs = 5_000L)
 
     @Test
-    fun `stream and probe are mutually exclusive`() {
+    fun `stream and probe are mutually exclusive, and release is idempotent and owner-scoped`() {
         val probe = lock.tryAcquire(CameraOwner.PROBE)
         assertNotNull(probe)
         assertEquals(CameraOwner.PROBE, lock.holder())
         assertTrue(lock.isHeldBy(CameraOwner.PROBE))
-        assertNull(lock.tryAcquire(CameraOwner.STREAM, adopted = false))
-        assertNull(lock.tryAcquire(CameraOwner.PROBE))
+        assertNull(lock.tryAcquire(CameraOwner.STREAM, adopted = false), "stream blocked by probe")
+        assertNull(lock.tryAcquire(CameraOwner.PROBE), "second probe blocked")
 
-        assertTrue(lock.release(probe!!.id))
+        assertTrue(lock.release(probe!!.id), "probe release succeeds")
+        assertFalse(lock.release(probe.id), "duplicate release ignored")
         assertFalse(lock.isHeld())
         assertNull(lock.holder())
 
-        val stream = lock.tryAcquire(CameraOwner.STREAM, adopted = false)
+        val stream = lock.tryAcquire(CameraOwner.STREAM, adopted = true)
         assertNotNull(stream)
-        assertNull(lock.tryAcquire(CameraOwner.PROBE))
+        assertNull(lock.tryAcquire(CameraOwner.PROBE), "probe blocked by stream")
+        assertFalse(lock.release(probe.id), "old lease cannot clear current holder")
+        assertEquals(CameraOwner.STREAM, lock.holder())
         assertTrue(lock.release(stream!!.id))
         assertFalse(lock.isHeld())
     }
 
     @Test
-    fun `unadopted stream lease expires after pending timeout and re-acquires on adopt when camera is free`() {
+    fun `pending and adopted stream leases enforce expiry, re-acquisition, and releaseIfUnadopted`() {
         val stream = lock.tryAcquire(CameraOwner.STREAM, adopted = false)!!
         now += 4_999L
-        assertEquals(CameraOwner.STREAM, lock.holder())
+        assertEquals(CameraOwner.STREAM, lock.holder(), "held before expiry")
         assertNull(lock.tryAcquire(CameraOwner.PROBE))
 
         now += 1L
-        assertNull(lock.holder())
-        // Nobody holds the camera, so a slow start adopting its expired lease re-acquires and succeeds.
-        assertTrue(lock.adopt(stream.id, CameraOwner.STREAM))
+        assertNull(lock.holder(), "expired at pendingMs")
+        assertTrue(lock.adopt(stream.id, CameraOwner.STREAM), "expired lease re-acquires when free")
         assertEquals(CameraOwner.STREAM, lock.holder())
         assertNull(lock.tryAcquire(CameraOwner.PROBE))
+        now += 60_000L
+        assertEquals(CameraOwner.STREAM, lock.holder(), "adopted lease does not expire")
+        assertNull(lock.tryAcquire(CameraOwner.PROBE))
+        assertFalse(lock.releaseIfUnadopted(stream.id), "releaseIfUnadopted keeps adopted lease")
         assertTrue(lock.release(stream.id))
         assertNull(lock.holder())
 
-        // If a probe took the camera after the unadopted lease expired, late adoption must still be refused.
+        val pending = lock.tryAcquire(CameraOwner.STREAM, adopted = false)!!
+        assertTrue(lock.releaseIfUnadopted(pending.id), "releaseIfUnadopted clears pending lease")
+        assertFalse(lock.isHeld())
+        assertFalse(lock.releaseIfUnadopted(pending.id))
+
         val slowStream = lock.tryAcquire(CameraOwner.STREAM, adopted = false)!!
         now += 5_000L
         assertNull(lock.holder())
         val probe = lock.tryAcquire(CameraOwner.PROBE)
         assertNotNull(probe)
-        assertFalse(lock.adopt(slowStream.id, CameraOwner.STREAM))
+        assertFalse(lock.adopt(slowStream.id, CameraOwner.STREAM), "late adopt refused after probe acquires")
         assertEquals(CameraOwner.PROBE, lock.holder())
         assertTrue(lock.release(probe!!.id))
     }
@@ -83,47 +93,6 @@ class CameraOwnershipTest {
         assertTrue(lock.release(restart.id))
         assertNull(lock.holder())
         assertNotNull(lock.tryAcquire(CameraOwner.PROBE))
-    }
-
-    @Test
-    fun `releaseIfUnadopted clears pending lease at once without disturbing an adopted lease`() {
-        val pending = lock.tryAcquire(CameraOwner.STREAM, adopted = false)!!
-        assertTrue(lock.releaseIfUnadopted(pending.id))
-        assertFalse(lock.isHeld())
-        assertFalse(lock.releaseIfUnadopted(pending.id))
-
-        val adopted = lock.tryAcquire(CameraOwner.STREAM, adopted = false)!!
-        assertTrue(lock.adopt(adopted.id, CameraOwner.STREAM))
-        assertFalse(lock.releaseIfUnadopted(adopted.id))
-        assertEquals(CameraOwner.STREAM, lock.holder())
-        assertTrue(lock.release(adopted.id))
-        assertFalse(lock.isHeld())
-    }
-
-    @Test
-    fun `adopted stream lease stays held indefinitely until released`() {
-        val stream = lock.tryAcquire(CameraOwner.STREAM, adopted = false)!!
-        assertTrue(lock.adopt(stream.id, CameraOwner.STREAM))
-
-        now += 60_000L
-        assertEquals(CameraOwner.STREAM, lock.holder())
-        assertNull(lock.tryAcquire(CameraOwner.PROBE))
-
-        assertTrue(lock.release(stream.id))
-        assertNotNull(lock.tryAcquire(CameraOwner.PROBE))
-    }
-
-    @Test
-    fun `release is idempotent and cannot clear another holder's lease`() {
-        val first = lock.tryAcquire(CameraOwner.PROBE)!!
-        assertTrue(lock.release(first.id))
-        assertFalse(lock.release(first.id))
-
-        val second = lock.tryAcquire(CameraOwner.STREAM, adopted = true)!!
-        assertFalse(lock.release(first.id))
-        assertEquals(CameraOwner.STREAM, lock.holder())
-        assertTrue(lock.release(second.id))
-        assertNull(lock.holder())
     }
 
     @Test

@@ -29,23 +29,19 @@ class TlsIdentityTest {
     }
 
     @Test
-    fun `a generated certificate is a valid self-signed P-256 certificate`() {
+    fun `a generated certificate is a valid self-signed P-256 certificate with a unique SHA-256 fingerprint`() {
         val identity = TlsIdentity.generate("Test phone")
         val cert = identity.certificate
         cert.checkValidity()
         cert.verify(cert.publicKey)
-        assertEquals(3, cert.version)
-        assertEquals("SHA256withECDSA", cert.sigAlgName)
-        assertTrue(cert.subjectX500Principal.name.contains("CN=Test phone"))
-        assertTrue(cert.notAfter.time - cert.notBefore.time > 90L * 365 * 24 * 60 * 60 * 1000)
-    }
+        assertEquals(3, cert.version, "X.509 v3")
+        assertEquals("SHA256withECDSA", cert.sigAlgName, "P-256 ECDSA")
+        assertTrue(cert.subjectX500Principal.name.contains("CN=Test phone"), "subject CN")
+        assertTrue(cert.notAfter.time - cert.notBefore.time > 90L * 365 * 24 * 60 * 60 * 1000, "validity > 90y")
 
-    @Test
-    fun `the fingerprint is the SHA-256 of the certificate and differs per identity`() {
-        val a = TlsIdentity.generate()
-        assertEquals(TlsIdentity.sha256Hex(a.certificate.encoded), a.fingerprint)
-        assertEquals(64, a.fingerprint.length)
-        assertNotEquals(a.fingerprint, TlsIdentity.generate().fingerprint)
+        assertEquals(TlsIdentity.sha256Hex(cert.encoded), identity.fingerprint, "fingerprint matches cert SHA-256")
+        assertEquals(64, identity.fingerprint.length, "64 hex chars")
+        assertNotEquals(identity.fingerprint, TlsIdentity.generate().fingerprint, "differs per identity")
     }
 
     @Test

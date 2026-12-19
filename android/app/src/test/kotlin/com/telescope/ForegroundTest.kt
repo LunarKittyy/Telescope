@@ -9,26 +9,15 @@ import org.junit.jupiter.api.Test
 
 class ForegroundTest {
     @Test
-    fun cameraAloneWithoutMic() {
-        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA, Foreground.types(false))
-    }
-
-    @Test
-    fun micAddedWhenAllowed() {
+    fun `foreground service types and Android 11+ microphone permission rules`() {
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA, Foreground.types(false), "camera alone without mic")
         assertEquals(
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
             Foreground.types(true),
+            "mic added when allowed",
         )
-    }
-
-    @Test
-    fun micCountsBeforeAndroid11() {
-        assertTrue(Foreground.micInForce(Build.VERSION_CODES.Q, false))
-    }
-
-    @Test
-    fun micNeedsPermissionFromAndroid11() {
-        assertFalse(Foreground.micInForce(Build.VERSION_CODES.R, false))
-        assertTrue(Foreground.micInForce(Build.VERSION_CODES.R, true))
+        assertTrue(Foreground.micInForce(Build.VERSION_CODES.Q, false), "pre-Android 11 needs no mic permission")
+        assertFalse(Foreground.micInForce(Build.VERSION_CODES.R, false), "Android 11+ refuses without mic permission")
+        assertTrue(Foreground.micInForce(Build.VERSION_CODES.R, true), "Android 11+ allows with mic permission")
     }
 }

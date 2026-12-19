@@ -92,20 +92,14 @@ class UpdateHttpTest {
     }
 
     @Test
-    fun `a check without internet fails instead of reading as up to date`() {
-        for ((name, url) in offline) {
-            timed(name) { assertThrows<IOException>(name) { http.fetchManifest(url()) } }
-        }
-    }
-
-    @Test
-    fun `a download without internet says so and leaves nothing`() {
+    fun `offline failures fail manifest checks and leave no partial download behind`() {
         val sha = MessageDigest.getInstance("SHA-256").digest(payload).joinToString("") { "%02x".format(it) }
         for ((name, url) in offline) {
+            timed("manifest:$name") { assertThrows<IOException>(name) { http.fetchManifest(url()) } }
             val dir = File(root, name).apply { mkdirs() }
             val asset = ManifestAsset("Telescope.apk", url(), sha, payload.size.toLong())
             var message: String? = null
-            timed(name) { message = http.download(asset, File(dir, "Telescope.apk"), EnglishStrings) {} }
+            timed("download:$name") { message = http.download(asset, File(dir, "Telescope.apk"), EnglishStrings) {} }
             assertNotNull(message, name)
             if (name != "login page") assertTrue("internet connection" in message!!, "$name: $message")
             assertEquals(emptyList<String>(), dir.list()!!.toList(), name)
@@ -132,20 +126,20 @@ class UpdateHttpTest {
     }
 
     @Test
-    fun `a replaced nightly retries with its new size and checksum`() {
+    fun `a replaced nightly retries once with its new checksum while unchanged or corrupt releases fail`() {
         val bytes = "newer".toByteArray()
-        val url = serve { conn ->
+        val goodUrl = serve { conn ->
             send(conn, "HTTP/1.1 200 OK\r\nContent-Length: ${bytes.size}\r\n\r\nnewer")
         }
         for (old in listOf("old", "old build much larger than new", "older")) {
             val dir = Files.createTempDirectory("update").toFile()
             try {
                 val dest = File(dir, "Telescope.apk")
-                val latest = manifest(121, url, bytes)
+                val latest = manifest(121, goodUrl, bytes)
                 val seen = mutableListOf<Int>()
-                val (selected, problem) = http.downloadUpdate(manifest(120, url, old.toByteArray()), dest,
+                val (selected, problem) = http.downloadUpdate(manifest(120, goodUrl, old.toByteArray()), dest,
                     EnglishStrings, fetchLatest = { latest }, progress = { current, _ -> seen += current.build })
-                assertEquals(null, problem)
+                assertEquals(null, problem, "replaced nightly for $old")
                 assertEquals(latest, selected)
                 assertEquals("newer", dest.readText())
                 assertEquals(121, seen.last())
@@ -154,17 +148,14 @@ class UpdateHttpTest {
                 dir.deleteRecursively()
             }
         }
-    }
 
-    @Test
-    fun `an unchanged or corrupt release still fails and retries at most once`() {
         var requests = 0
-        val url = serve { conn ->
+        val badUrl = serve { conn ->
             requests++
             send(conn, "HTTP/1.1 200 OK\r\nContent-Length: 8\r\n\r\ntampered")
         }
-        val old = manifest(120, url, "old".toByteArray())
-        val latest = manifest(121, url, "newer".toByteArray())
+        val old = manifest(120, badUrl, "old".toByteArray())
+        val latest = manifest(121, badUrl, "newer".toByteArray())
         for (replacement in listOf(null, old, latest.copy(build = 119), latest.copy(channel = "stable"),
                                    latest.copy(android = old.android), latest)) {
             val dir = Files.createTempDirectory("update").toFile()
@@ -172,9 +163,9 @@ class UpdateHttpTest {
                 val before = requests
                 val (_, problem) = http.downloadUpdate(old, File(dir, "Telescope.apk"), EnglishStrings,
                     fetchLatest = { replacement }, progress = { _, _ -> })
-                assertNotNull(problem)
-                assertEquals(if (replacement == latest) 2 else 1, requests - before)
-                assertEquals(emptyList<String>(), dir.list()!!.toList())
+                assertNotNull(problem, "corrupt/unchanged for $replacement")
+                assertEquals(if (replacement == latest) 2 else 1, requests - before, "retry count for $replacement")
+                assertEquals(emptyList<String>(), dir.list()!!.toList(), "no leftover files for $replacement")
             } finally {
                 dir.deleteRecursively()
             }

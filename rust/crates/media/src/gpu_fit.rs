@@ -210,9 +210,8 @@ mod tests {
     }
 
     #[test]
-    fn a_picture_fitted_on_the_card_is_the_cpus_fit_to_the_byte() {
+    fn card_fit_matches_cpu_for_plain_and_shaded_i420_and_rejects_rgba() {
         let Some(gpu) = Gpu::shared() else { return };
-        // Down from 4K and from odd sizes, letterboxed and pillarboxed, up from a small one, and a shape that needs no scaling but bars
         for (from, to) in [((3840, 2160), (1920, 1080)), ((1920, 1080), (1280, 720)), ((1921, 1079), (1280, 720)), ((1080, 1920), (1920, 1080)),
                            ((1920, 800), (1920, 1080)), ((2560, 1440), (1280, 960)), ((640, 360), (1920, 1080)), ((1279, 723), (853, 481))] {
             let frame = noisy(from.0, from.1, from.0 ^ to.1);
@@ -223,22 +222,23 @@ mod tests {
             assert_eq!(worst(&fitted.data, &expected), 0, "{from:?} into {to:?}");
             gpu.put_down(held);
         }
-    }
 
-    #[test]
-    fn a_shaded_picture_is_fitted_from_what_landing_it_would_give() {
-        let Some(gpu) = Gpu::shared() else { return };
+        // Shaded picture is fitted from what landing would give
         let frame = noisy(1920, 1080, 7);
-        let invert = ShaderSlot::new(ShaderStep { keeps_geometry: false, wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { let c = sample(uv); return vec4<f32>(1.0 - c.rgb, 1.0); }".into(), uniforms: serde_json::json!({}), textures: vec![] });
-        let mut slot = invert;
+        let mut slot = ShaderSlot::new(ShaderStep { keeps_geometry: false, wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { let c = sample(uv); return vec4<f32>(1.0 - c.rgb, 1.0); }".into(), uniforms: serde_json::json!({}), textures: vec![] });
         slot.prepare(&gpu).unwrap();
         let mut held = gpu.lift(&frame).unwrap();
         gpu.shade(&mut held, &slot, 0.0, None).unwrap();
         let fitted = gpu.land_fitted(&mut held, 1280, 720, &|| false).unwrap();
-        // Landing after the fit still gives the whole picture, which the CPU's fit agrees with
         let landed = gpu.land(&mut held).unwrap();
         assert_eq!((landed.width, landed.height), (1920, 1080));
         assert_eq!(worst(&fitted.data, &cpu_fit(&landed, 1280, 720)), 0);
+        gpu.put_down(held);
+
+        // Non-I420 is rejected
+        let rgba = Frame::new(64, 32, PixelFormat::Rgba, vec![90; 64 * 32 * 4]);
+        let mut held = gpu.lift(&rgba).unwrap();
+        assert!(gpu.land_fitted(&mut held, 32, 16, &|| false).is_err());
         gpu.put_down(held);
     }
 
@@ -260,15 +260,6 @@ mod tests {
         let fitted = gpu.land_fitted(&mut held, to.0, to.1, &|| false).unwrap();
         assert_eq!(worst(&fitted.data, &cpu_fit(&frame, to.0, to.1)), 0);
         assert!(kit.taps.lock().unwrap().is_some(), "taps that went through are kept for the next picture");
-        gpu.put_down(held);
-    }
-
-    #[test]
-    fn only_i420_pictures_are_fitted_on_the_card() {
-        let Some(gpu) = Gpu::shared() else { return };
-        let rgba = Frame::new(64, 32, PixelFormat::Rgba, vec![90; 64 * 32 * 4]);
-        let mut held = gpu.lift(&rgba).unwrap();
-        assert!(gpu.land_fitted(&mut held, 32, 16, &|| false).is_err());
         gpu.put_down(held);
     }
 }

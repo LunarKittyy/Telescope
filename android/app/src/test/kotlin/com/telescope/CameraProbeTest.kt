@@ -19,7 +19,7 @@ import org.junit.jupiter.api.io.TempDir
 class CameraProbeTest {
 
     @Test
-    fun `orders main back lens first, then back, physical back, front and external`() {
+    fun `orders main back lens first and falls back to standard OIS back lens when id 0 is front`() {
         val lenses = listOf(
             ProbeLens("8", null, "Ext ~35mm", LensLabel.EXTERNAL, 35, false, "", 2_000_000L),
             ProbeLens("1", null, "Front ~26mm", LensLabel.FRONT, 26, false, "", 10_000_000L),
@@ -30,27 +30,19 @@ class CameraProbeTest {
             ProbeLens("0", null, "Back ~26mm OIS [auto]", LensLabel.BACK, 26, true, LensLabel.AUTO, 12_000_000L),
             ProbeLens("7", "1", "Front ~22mm [phys]", LensLabel.FRONT, 22, false, LensLabel.PHYSICAL, 8_000_000L),
         )
+        assertEquals(listOf("0", "2", "10", "6", "5", "1", "7", "8"), ProbePlan.orderLenses(lenses).map { it.id }, "main back first")
 
-        val ordered = ProbePlan.orderLenses(lenses)
-        assertEquals(listOf("0", "2", "10", "6", "5", "1", "7", "8"), ordered.map { it.id })
-    }
-
-    @Test
-    fun `picks standard focal length with OIS first when camera id 0 is not back-facing`() {
-        val lenses = listOf(
+        val frontZero = listOf(
             ProbeLens("0", null, "Front ~24mm", LensLabel.FRONT, 24, false, "", 12_000_000L),
             ProbeLens("1", null, "Back ~13mm", LensLabel.BACK, 13, false, "", 16_000_000L),
             ProbeLens("3", null, "Back ~52mm OIS", LensLabel.BACK, 52, true, "", 12_000_000L),
             ProbeLens("2", null, "Back ~25mm OIS", LensLabel.BACK, 25, true, "", 12_000_000L),
         )
-
-        val ordered = ProbePlan.orderLenses(lenses)
-        assertEquals(listOf("2", "1", "3", "0"), ordered.map { it.id })
+        assertEquals(listOf("2", "1", "3", "0"), ProbePlan.orderLenses(frontZero).map { it.id }, "standard OIS back first")
     }
 
     @Test
-    fun `bounds exposure steps by both sensor range and max frame duration`() {
-        // Sensor claims 30 s max exposure, but max frame duration caps it at 10 s.
+    fun `bounds exposure steps by sensor range and frame duration and detects clamping`() {
         val steps = ProbePlan.exposureSteps(
             minExposureNs = 100_000L,
             maxExposureNs = 30_000_000_000L,
@@ -58,90 +50,61 @@ class CameraProbeTest {
             minFrameDurationNs = 33_333_333L,
         )
         assertEquals(
-            listOf(
-                33_333_333L,
-                125_000_000L,
-                500_000_000L,
-                1_000_000_000L,
-                2_000_000_000L,
-                4_000_000_000L,
-                8_000_000_000L,
-                10_000_000_000L,
-            ),
+            listOf(33_333_333L, 125_000_000L, 500_000_000L, 1_000_000_000L, 2_000_000_000L, 4_000_000_000L, 8_000_000_000L, 10_000_000_000L),
             steps.map { it.askedExposureNs },
+            "capped by maxFrameDurationNs",
         )
-        // Timeout is twice the frame duration plus 2 s.
-        val last = steps.last()
-        assertEquals(10_000_000_000L, last.askedFrameDurationNs)
-        assertEquals(22_000L, last.timeoutMs)
+        assertEquals(10_000_000_000L, steps.last().askedFrameDurationNs)
+        assertEquals(22_000L, steps.last().timeoutMs)
 
-        // When sensor max is tighter than max frame duration, sensor max wins and adds a capped ceiling step.
         val shortSteps = ProbePlan.exposureSteps(
             minExposureNs = 100_000L,
             maxExposureNs = 350_000_000L,
             maxFrameDurationNs = 1_000_000_000L,
             minFrameDurationNs = 50_000_000L,
         )
-        assertEquals(listOf(33_333_333L, 125_000_000L, 350_000_000L), shortSteps.map { it.askedExposureNs })
+        assertEquals(listOf(33_333_333L, 125_000_000L, 350_000_000L), shortSteps.map { it.askedExposureNs }, "capped by sensor max")
         assertEquals(50_000_000L, shortSteps.first().askedFrameDurationNs)
+
+        assertFalse(ProbePlan.isExposureClamped(1_000_000_000L, 995_000_000L, 1_005_000_000L), "not clamped")
+        assertTrue(ProbePlan.isExposureClamped(1_000_000_000L, 500_000_000L, 1_000_000_000L), "echoed exposure clamped")
+        assertTrue(ProbePlan.isExposureClamped(1_000_000_000L, 1_000_000_000L, 500_000_000L), "timestamp gap clamped")
     }
 
     @Test
-    fun `detects clamping from echoed exposure or real timestamp gap`() {
-        assertFalse(ProbePlan.isExposureClamped(1_000_000_000L, 995_000_000L, 1_005_000_000L))
-        assertTrue(ProbePlan.isExposureClamped(1_000_000_000L, 500_000_000L, 1_000_000_000L))
-        assertTrue(ProbePlan.isExposureClamped(1_000_000_000L, 1_000_000_000L, 500_000_000L))
-    }
-
-    @Test
-    fun `matches results and images by exact timestamp in either arrival order`() {
+    fun `TimestampMatcher matches out-of-order arrivals, computes FPS, and evicts oldest pending`() {
         val matcher = TimestampMatcher<String>(maxPending = 4)
-
-        // Result before image
         assertNull(matcher.onResult(1_000_000_000L, "frame1"))
-        val m1 = matcher.onImage(1_000_000_000L)
-        assertNotNull(m1)
-        assertEquals("frame1", m1!!.payload)
+        assertEquals("frame1", matcher.onImage(1_000_000_000L)!!.payload)
 
-        // Image before result, interleaved with another frame
         assertNull(matcher.onImage(3_000_000_000L))
         assertNull(matcher.onResult(2_000_000_000L, "frame2"))
-        val m3 = matcher.onResult(3_000_000_000L, "frame3")
-        val m2 = matcher.onImage(2_000_000_000L)
-        assertEquals("frame3", m3!!.payload)
-        assertEquals("frame2", m2!!.payload)
+        assertEquals("frame3", matcher.onResult(3_000_000_000L, "frame3")!!.payload)
+        assertEquals("frame2", matcher.onImage(2_000_000_000L)!!.payload)
 
-        // Dropped image leaves an unmatched result
         assertNull(matcher.onResult(4_000_000_000L, "dropped"))
         assertEquals(3, matcher.matched.size)
         assertEquals(3, matcher.imagesSeen)
         assertEquals(4, matcher.resultsSeen)
         assertEquals(1, matcher.unmatchedResultsCount)
         assertEquals(0, matcher.unmatchedImagesCount)
-
-        // Sensor gaps and FPS are computed from sorted matched timestamps
         assertEquals(listOf(1_000_000_000L, 1_000_000_000L), matcher.timestampGapsNs())
         assertEquals(1.0, matcher.sensorFps()!!, 1e-6)
+
+        val bounded = TimestampMatcher<Int>(maxPending = 2)
+        bounded.onResult(10L, 1)
+        bounded.onResult(20L, 2)
+        bounded.onResult(30L, 3)
+        assertEquals(1, bounded.evictedResults, "evicted oldest")
+        assertEquals(3, bounded.unmatchedResultsCount)
+        assertNull(bounded.onImage(10L), "evicted entry does not match")
+        assertNotNull(bounded.onImage(20L))
+        assertNotNull(bounded.onImage(30L))
+        assertEquals(2, bounded.matched.size)
     }
 
     @Test
-    fun `evicts oldest unmatched entries when pending queue exceeds bound`() {
-        val matcher = TimestampMatcher<Int>(maxPending = 2)
-        matcher.onResult(10L, 1)
-        matcher.onResult(20L, 2)
-        matcher.onResult(30L, 3)
-
-        assertEquals(1, matcher.evictedResults)
-        assertEquals(3, matcher.unmatchedResultsCount)
-        // Oldest entry (10L) was evicted so a late image does not match it.
-        assertNull(matcher.onImage(10L))
-        assertNotNull(matcher.onImage(20L))
-        assertNotNull(matcher.onImage(30L))
-        assertEquals(2, matcher.matched.size)
-    }
-
-    @Test
-    fun `filters vendor keys and keyword matches and chooses least processing modes`() {
+    fun `filters vendor keys, picks least processing modes and sizes, and truncates previews`() {
         val keys = listOf(
             "android.sensor.exposureTime",
             "android.control.aeMode",
@@ -164,12 +127,18 @@ class CameraProbeTest {
             ),
             selected.keywordKeys,
         )
-
         assertEquals(0, ProbePlan.leastNrMode(listOf(1, 2, 0, 3)))
         assertEquals(3, ProbePlan.leastNrMode(listOf(1, 2, 3)))
         assertEquals(1, ProbePlan.leastNrMode(listOf(1, 2)))
         assertEquals(0, ProbePlan.leastEdgeMode(listOf(2, 1, 0)))
         assertEquals(1, ProbePlan.leastEdgeMode(listOf(2, 1)))
+
+        val sizes = listOf(ProbeSize(4000, 3000), ProbeSize(1920, 1080), ProbeSize(1280, 720), ProbeSize(640, 480), ProbeSize(320, 240))
+        assertEquals(ProbeSize(640, 480), ProbePlan.pickSmallYuvSize(sizes))
+        assertEquals(ProbeSize(1920, 1080), ProbePlan.pickStreamSize(sizes))
+        assertEquals(ProbeSize(1280, 720), ProbePlan.pickStreamSize(sizes.filter { it != ProbeSize(1920, 1080) }))
+        assertEquals("short", CameraProbeReport.preview("short", maxChars = 10))
+        assertEquals("0123456789\n...", CameraProbeReport.preview("0123456789abcdef", maxChars = 10))
     }
 
     @Test
@@ -493,43 +462,36 @@ class CameraProbeTest {
     }
 
     @Test
-    fun `a late device is closed before the open settles and the lease can go`() {
-        val tracker = PendingOpenTracker()
+    fun `PendingOpenTracker settles once every open resolves and closes late devices first`() {
+        val orderTracker = PendingOpenTracker()
         val order = mutableListOf<String>()
-        val token = tracker.begin()
-        tracker.whenSettled { order += "settled" }
+        val token = orderTracker.begin()
+        orderTracker.whenSettled { order += "settled" }
         assertTrue(order.isEmpty())
-        tracker.resolveAfter(token) { order += "closed" }
-        assertEquals(listOf("closed", "settled"), order)
-    }
+        orderTracker.resolveAfter(token) { order += "closed" }
+        assertEquals(listOf("closed", "settled"), order, "close runs before settled")
 
-    @Test
-    fun `pending open tracker waits for every open and settles at once when idle`() {
         val tracker = PendingOpenTracker()
         var settled = 0
         tracker.whenSettled { settled++ }
-        assertEquals(1, settled)
-
+        assertEquals(1, settled, "idle settles immediately")
         val a = tracker.begin()
         val b = tracker.begin()
         tracker.whenSettled { settled++ }
         tracker.resolve(a)
-        assertEquals(1, settled)
+        assertEquals(1, settled, "still waiting on b")
         tracker.resolve(a)
-        assertEquals(1, settled)
+        assertEquals(1, settled, "duplicate resolve ignored")
         tracker.resolve(b)
-        assertEquals(2, settled)
+        assertEquals(2, settled, "all opens resolved")
     }
 
     @Test
-    fun `a stale or late disconnect does not fail the run`() {
-        assertTrue(ProbeOpenPolicy.disconnectIsFatal(runFinished = false, isCurrentLens = true))
-        assertFalse(ProbeOpenPolicy.disconnectIsFatal(runFinished = false, isCurrentLens = false))
-        assertFalse(ProbeOpenPolicy.disconnectIsFatal(runFinished = true, isCurrentLens = true))
-    }
+    fun `disconnect and thermal policies gate fatal disconnects, hot starts, and mid-run heat stops`() {
+        assertTrue(ProbeOpenPolicy.disconnectIsFatal(runFinished = false, isCurrentLens = true), "current lens disconnect fatal")
+        assertFalse(ProbeOpenPolicy.disconnectIsFatal(runFinished = false, isCurrentLens = false), "stale lens disconnect ignored")
+        assertFalse(ProbeOpenPolicy.disconnectIsFatal(runFinished = true, isCurrentLens = true), "late disconnect ignored")
 
-    @Test
-    fun `thermal policy refuses hot start and stops mid-run when heat rises`() {
         assertFalse(ProbeThermalPolicy.tooHotToStart(ProbeThermalSnapshot(status = 0, headroom = 0.5f, batteryTempC = 35.0)))
         assertFalse(ProbeThermalPolicy.tooHotToStart(ProbeThermalSnapshot(status = 2, headroom = 0.8f, batteryTempC = 41.9)))
         assertTrue(ProbeThermalPolicy.tooHotToStart(ProbeThermalSnapshot(status = HeatStep.SEVERE, headroom = 0.5f, batteryTempC = 35.0)))
@@ -542,115 +504,91 @@ class CameraProbeTest {
     }
 
     @Test
-    fun `unexpected runner failure preserves partial results and releases ownership`(@TempDir tempDir: File) {
-        val lock = CameraOwnerLock(clock = { 1_000L })
+    fun `unexpected runner failure and mid-run thermal stop preserve partial results and release ownership`(@TempDir tempDir: File) {
         val lens1 = ProbeLens("0", null, "Back ~26mm OIS", LensLabel.BACK, 26, true, "")
         val lens2 = ProbeLens("2", null, "Back ~13mm", LensLabel.BACK, 13, false, "")
-        val finishedLatch = CountDownLatch(1)
-        val finishedData = AtomicReference<ProbeReportData?>()
 
-        val backend = FakeProbeBackend(
-            tempDir = tempDir,
-            lenses = listOf(lens1, lens2),
-        ) { lens, acc, host ->
+        // Part 1: unexpected HAL exception
+        val crashDir = File(tempDir, "crash").apply { mkdirs() }
+        val crashLock = CameraOwnerLock(clock = { 1_000L })
+        val crashLatch = CountDownLatch(1)
+        val crashData = AtomicReference<ProbeReportData?>()
+        val crashBackend = FakeProbeBackend(crashDir, listOf(lens1, lens2)) { lens, acc, host ->
             when (lens.id) {
                 "0" -> host.onLensFinished(ProbeOutcome.OK)
                 "2" -> {
-                    acc.setDurations(
-                        listOf(FormatDurationEntry("JPEG", "largest", ProbeSize(4000, 3000), 33_333_333L, 0L)),
-                    )
+                    acc.setDurations(listOf(FormatDurationEntry("JPEG", "largest", ProbeSize(4000, 3000), 33_333_333L, 0L)))
                     throw IllegalStateException("simulated HAL crash")
                 }
             }
         }
-
-        val runner = CameraProbeRunner(
-            backend = backend,
+        val crashRunner = CameraProbeRunner(
+            backend = crashBackend,
             listener = object : CameraProbeRunner.Listener {
                 override fun onProgress(progress: ProbeProgress) {}
                 override fun onFinished(data: ProbeReportData, reportText: String, savedToCache: Boolean) {
-                    finishedData.set(data)
-                    finishedLatch.countDown()
+                    crashData.set(data); crashLatch.countDown()
                 }
             },
-            ownership = lock,
+            ownership = crashLock,
         )
+        assertEquals(CameraProbeRunner.StartResult.Started, crashRunner.start())
+        assertTrue(crashLatch.await(5, TimeUnit.SECONDS))
+        assertFalse(crashLock.isHeld(), "crash releases lock")
+        val crashLease = crashLock.tryAcquire(CameraOwner.STREAM, adopted = false)
+        assertNotNull(crashLease)
+        assertTrue(crashLock.release(crashLease!!.id))
+        assertTrue(crashBackend.lastAbort.get())
+        val crashSnap = crashData.get()!!
+        assertEquals(ProbeRunStatus.FAILED, crashSnap.status)
+        assertTrue(crashSnap.stopReason!!.contains("simulated HAL crash"))
+        assertEquals(1, crashSnap.completedLenses)
+        assertEquals(2, crashSnap.lenses.size)
+        assertEquals(ProbeOutcome.ERROR, crashSnap.lenses[1].status)
+        assertEquals(1, crashSnap.lenses[1].durations.size)
 
-        assertEquals(CameraProbeRunner.StartResult.Started, runner.start())
-        assertTrue(finishedLatch.await(5, TimeUnit.SECONDS))
-
-        assertFalse(lock.isHeld())
-        val streamLease = lock.tryAcquire(CameraOwner.STREAM, adopted = false)
-        assertNotNull(streamLease)
-        assertTrue(lock.release(streamLease!!.id))
-        assertTrue(backend.lastAbort.get())
-
-        val snapshot = finishedData.get()!!
-        assertEquals(ProbeRunStatus.FAILED, snapshot.status)
-        assertTrue(snapshot.stopReason!!.contains("simulated HAL crash"))
-        assertEquals(1, snapshot.completedLenses)
-        assertEquals(2, snapshot.lenses.size)
-        assertEquals(ProbeOutcome.ERROR, snapshot.lenses[1].status)
-        assertEquals(1, snapshot.lenses[1].durations.size)
-    }
-
-    @Test
-    fun `mid-run thermal stop preserves partial results and releases ownership`(@TempDir tempDir: File) {
-        val lock = CameraOwnerLock(clock = { 1_000L })
-        val lens1 = ProbeLens("0", null, "Back ~26mm OIS", LensLabel.BACK, 26, true, "")
-        val lens2 = ProbeLens("2", null, "Back ~13mm", LensLabel.BACK, 13, false, "")
+        // Part 2: mid-run thermal stop
+        val heatDir = File(tempDir, "heat").apply { mkdirs() }
+        val heatLock = CameraOwnerLock(clock = { 1_000L })
         val enteredLens2 = CountDownLatch(1)
-        val finishedLatch = CountDownLatch(1)
-        val finishedData = AtomicReference<ProbeReportData?>()
-        val finishedText = AtomicReference<String?>()
-
-        val backend = FakeProbeBackend(
-            tempDir = tempDir,
-            lenses = listOf(lens1, lens2),
-        ) { lens, acc, host ->
+        val heatLatch = CountDownLatch(1)
+        val heatData = AtomicReference<ProbeReportData?>()
+        val heatText = AtomicReference<String?>()
+        val heatBackend = FakeProbeBackend(heatDir, listOf(lens1, lens2)) { lens, acc, host ->
             when (lens.id) {
                 "0" -> host.onLensFinished(ProbeOutcome.OK)
                 "2" -> {
-                    acc.setDurations(
-                        listOf(FormatDurationEntry("JPEG", "largest", ProbeSize(4000, 3000), 33_333_333L, 0L)),
-                    )
+                    acc.setDurations(listOf(FormatDurationEntry("JPEG", "largest", ProbeSize(4000, 3000), 33_333_333L, 0L)))
                     enteredLens2.countDown()
                 }
             }
         }
-
-        val runner = CameraProbeRunner(
-            backend = backend,
+        val heatRunner = CameraProbeRunner(
+            backend = heatBackend,
             listener = object : CameraProbeRunner.Listener {
                 override fun onProgress(progress: ProbeProgress) {}
                 override fun onFinished(data: ProbeReportData, reportText: String, savedToCache: Boolean) {
-                    finishedData.set(data)
-                    finishedText.set(reportText)
-                    finishedLatch.countDown()
+                    heatData.set(data); heatText.set(reportText); heatLatch.countDown()
                 }
             },
-            ownership = lock,
+            ownership = heatLock,
         )
-
-        assertEquals(CameraProbeRunner.StartResult.Started, runner.start())
+        assertEquals(CameraProbeRunner.StartResult.Started, heatRunner.start())
         assertTrue(enteredLens2.await(5, TimeUnit.SECONDS))
-        assertTrue(lock.isHeldBy(CameraOwner.PROBE))
-
-        backend.triggerThermal(ProbeThermalSnapshot(status = HeatStep.SEVERE, batteryTempC = 44.5))
-        assertTrue(finishedLatch.await(5, TimeUnit.SECONDS))
-
-        assertFalse(lock.isHeld())
-        val streamLease = lock.tryAcquire(CameraOwner.STREAM, adopted = false)
-        assertNotNull(streamLease)
-        assertTrue(lock.release(streamLease!!.id))
-        assertTrue(backend.lastAbort.get())
-
-        val snapshot = finishedData.get()!!
-        assertEquals(ProbeRunStatus.THERMAL_STOP, snapshot.status)
-        assertEquals(1, snapshot.completedLenses)
-        assertEquals(2, snapshot.lenses.size)
-        assertEquals(ProbeOutcome.THERMAL_STOP, snapshot.lenses[1].status)
-        assertTrue(finishedText.get()!!.contains("Status: thermal_stop"))
+        assertTrue(heatLock.isHeldBy(CameraOwner.PROBE))
+        heatBackend.triggerThermal(ProbeThermalSnapshot(status = HeatStep.SEVERE, batteryTempC = 44.5))
+        assertTrue(heatLatch.await(5, TimeUnit.SECONDS))
+        assertFalse(heatLock.isHeld(), "thermal stop releases lock")
+        val heatLease = heatLock.tryAcquire(CameraOwner.STREAM, adopted = false)
+        assertNotNull(heatLease)
+        assertTrue(heatLock.release(heatLease!!.id))
+        assertTrue(heatBackend.lastAbort.get())
+        val heatSnap = heatData.get()!!
+        assertEquals(ProbeRunStatus.THERMAL_STOP, heatSnap.status)
+        assertEquals(1, heatSnap.completedLenses)
+        assertEquals(2, heatSnap.lenses.size)
+        assertEquals(ProbeOutcome.THERMAL_STOP, heatSnap.lenses[1].status)
+        assertTrue(heatText.get()!!.contains("Status: thermal_stop"))
     }
 
     @Test
@@ -842,22 +780,5 @@ class CameraProbeTest {
         }
 
         override fun whenOpensSettled(onSettled: () -> Unit) = tracker.whenSettled(onSettled)
-    }
-
-    @Test
-    fun `picks small YUV and stream sizes and truncates long report previews`() {
-        val sizes = listOf(
-            ProbeSize(4000, 3000),
-            ProbeSize(1920, 1080),
-            ProbeSize(1280, 720),
-            ProbeSize(640, 480),
-            ProbeSize(320, 240),
-        )
-        assertEquals(ProbeSize(640, 480), ProbePlan.pickSmallYuvSize(sizes))
-        assertEquals(ProbeSize(1920, 1080), ProbePlan.pickStreamSize(sizes))
-        assertEquals(ProbeSize(1280, 720), ProbePlan.pickStreamSize(sizes.filter { it != ProbeSize(1920, 1080) }))
-
-        assertEquals("short", CameraProbeReport.preview("short", maxChars = 10))
-        assertEquals("0123456789\n...", CameraProbeReport.preview("0123456789abcdef", maxChars = 10))
     }
 }

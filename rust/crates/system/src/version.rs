@@ -48,15 +48,6 @@ mod tests {
     use super::*;
     use std::process::Command;
 
-    #[test]
-    fn a_source_build_is_dev_with_the_repo_version() {
-        assert_eq!(channel(), "dev");
-        assert_eq!(build(), 0);
-        assert_eq!(version().matches('.').count(), 2, "{}", version());
-        assert_eq!(display_version(), format!("{} dev", version()));
-        assert!(release_asset_url("x.apk").ends_with("/releases/download/nightly/x.apk"));
-    }
-
     /// What a build of this file stamped with these says: the stamp is read at compile time, so this compiles it, with a stand-in for core's VERSION.
     fn stamped(channel: &str) -> Vec<String> {
         let dir = telescope_core::testing::scratch_dir(&format!("stamped-{channel}"));
@@ -84,7 +75,13 @@ mod tests {
     }
 
     #[test]
-    fn a_stamped_build_reports_itself() {
+    fn source_and_stamped_builds_report_versions() {
+        assert_eq!(channel(), "dev");
+        assert_eq!(build(), 0);
+        assert_eq!(version().matches('.').count(), 2, "{}", version());
+        assert_eq!(display_version(), format!("{} dev", version()));
+        assert!(release_asset_url("x.apk").ends_with("/releases/download/nightly/x.apk"));
+
         let stable = stamped("stable");
         assert_eq!(stable[..4], ["1.2.3", "stable", "99", "abc"]);
         assert_eq!(stable[4], "1.2.3");

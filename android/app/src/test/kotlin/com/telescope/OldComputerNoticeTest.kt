@@ -6,27 +6,17 @@ import org.junit.jupiter.api.Test
 
 class OldComputerNoticeTest {
     @Test
-    fun `nothing is shown until a computer knocks`() {
-        assertNull(OldComputerNotice { 0L }.current())
-    }
-
-    @Test
-    fun `a knock shows its name, or an empty one when it is not known`() {
-        val notice = OldComputerNotice { 0L }
-        notice.knocked("Desk")
-        assertEquals("Desk", notice.current())
-        notice.knocked(null)
-        assertEquals("", notice.current())
-    }
-
-    @Test
-    fun `it goes away when the computer stops knocking`() {
+    fun `notice stays hidden until a knock, shows named or unnamed knocks, and expires after SHOW_MS`() {
         var now = 0L
         val notice = OldComputerNotice { now }
+        assertNull(notice.current(), "hidden initially")
         notice.knocked("Desk")
+        assertEquals("Desk", notice.current(), "named knock")
         now = OldComputerNotice.SHOW_MS
-        assertEquals("Desk", notice.current())
+        assertEquals("Desk", notice.current(), "still visible at SHOW_MS")
         now += 1
-        assertNull(notice.current())
+        assertNull(notice.current(), "expired past SHOW_MS")
+        notice.knocked(null)
+        assertEquals("", notice.current(), "unnamed knock shows empty string")
     }
 }

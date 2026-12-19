@@ -38,21 +38,16 @@ fn worst_chroma_error(big: (u32, u32), small: (u32, u32), (du, dv): (usize, usiz
 }
 
 #[test]
-fn a_small_picture_of_odd_sizes_has_its_chroma_where_the_big_one_has_it() {
-    // A picture an odd number of pixels wide has half a sample more chroma than it has luma to cover, which the shrink must not stretch across the picture
+fn small_picture_odd_chroma_and_refused_readback() {
     for (big, small) in [((101, 61), (50, 30)), ((101, 61), (51, 31)), ((100, 60), (51, 31)), ((100, 60), (50, 30))] {
         let worst = worst_chroma_error(big, small, (5, 8));
         assert!(worst <= 1.0, "{big:?} shrunk to {small:?}: chroma off by {worst} levels");
     }
-}
 
-#[test]
-fn a_refused_small_readback_leaves_nothing_to_land_from_the_card() {
     let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
     let mut held = gpu.lift(&ramps(64, 36, 4, 4)).unwrap();
     gpu.inject(Fault::RefusedSubmit);
     assert!(gpu.land_small(&mut held, (32, 18), &|| false).is_err());
-    // The steps the refused submission carried never ran, so what the card holds isn't the picture and no readback may pass it off as one
     assert!(gpu.land(&mut held).is_err(), "landed a picture that was never made");
     assert!(gpu.land_small(&mut held, (32, 18), &|| false).is_err());
     gpu.put_down(held);

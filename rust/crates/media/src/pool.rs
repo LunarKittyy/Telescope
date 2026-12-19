@@ -107,14 +107,23 @@ mod tests {
     }
 
     #[test]
-    fn a_size_nobody_asks_for_any_more_is_let_go_after_a_while() {
+    fn pool_per_size_cap_idle_eviction_and_clear() {
         let alive = Arc::new(AtomicUsize::new(0));
         let mut pool = Pool::new(1 << 30);
+        for _ in 0..10 {
+            pool.give((64, 36), Tex::new(&alive), 100);
+        }
+        assert_eq!(alive.load(Ordering::SeqCst), PER_SIZE);
+        assert!(pool.take((64, 36)).is_some());
+        assert!(pool.take((32, 18)).is_none());
+        assert_eq!(pool.len(), PER_SIZE - 1);
+        pool.clear();
+        assert_eq!((pool.bytes(), alive.load(Ordering::SeqCst)), (0, 0));
+
         for _ in 0..4 {
             pool.give((3840, 2160), Tex::new(&alive), 33_000_000);
         }
         assert_eq!(pool.bytes(), 4 * 33_000_000);
-        // the preview moved to a smaller size and works there
         for _ in 0..(IDLE_TICKS as usize) {
             let t = pool.take((1280, 720)).unwrap_or_else(|| Tex::new(&alive));
             pool.give((1280, 720), t, 3_600_000);
@@ -126,24 +135,9 @@ mod tests {
     }
 
     #[test]
-    fn a_size_keeps_a_few_and_hands_them_back() {
+    fn pool_budget_evicts_oldest_and_drops_oversized() {
         let alive = Arc::new(AtomicUsize::new(0));
-        let mut pool = Pool::new(1 << 30);
-        for _ in 0..10 {
-            pool.give((64, 36), Tex::new(&alive), 100);
-        }
-        assert_eq!(alive.load(Ordering::SeqCst), PER_SIZE);
-        assert!(pool.take((64, 36)).is_some());
-        assert!(pool.take((32, 18)).is_none());
-        assert_eq!(pool.len(), PER_SIZE - 1);
-    }
-
-    #[test]
-    fn sizes_nobody_uses_any_more_are_dropped_first_when_over_budget() {
-        let alive = Arc::new(AtomicUsize::new(0));
-        // Room for ten textures of 100 bytes
         let mut pool = Pool::new(1000);
-        // A window dragged through 200 sizes while a 1080p stream carries on
         for i in 0..200u32 {
             pool.give((1920, 1080), Tex::new(&alive), 100);
             let t = pool.take((1920, 1080)).unwrap();
@@ -151,20 +145,14 @@ mod tests {
             pool.give((1920, 1080), t, 100);
             assert!(alive.load(Ordering::SeqCst) <= 10, "{} textures kept after {i} sizes", alive.load(Ordering::SeqCst));
         }
-        // The size in use survived all that
         assert!(pool.take((1920, 1080)).is_some());
-        // ...and the first size dragged through didn't
         assert!(pool.take((100, 50)).is_none());
         drop(pool);
         assert_eq!(alive.load(Ordering::SeqCst), 0);
-    }
 
-    #[test]
-    fn one_texture_over_the_whole_budget_is_not_kept() {
-        let alive = Arc::new(AtomicUsize::new(0));
-        let mut pool = Pool::new(10);
-        pool.give(1, Tex::new(&alive), 50);
-        assert!(pool.is_empty());
+        let mut tiny = Pool::new(10);
+        tiny.give(1, Tex::new(&alive), 50);
+        assert!(tiny.is_empty());
         assert_eq!(alive.load(Ordering::SeqCst), 0);
     }
 }
