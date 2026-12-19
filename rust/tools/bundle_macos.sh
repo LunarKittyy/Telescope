@@ -43,9 +43,11 @@ python3 tools/write_notices.py macos "$ffmpeg" "$contents/Resources/THIRD_PARTY_
 # The app's own icon, drawn by the program in each size macOS asks for
 iconset=$(mktemp -d)/Telescope.iconset
 mkdir "$iconset"
+# The program just built looks for FFmpeg by @rpath, which only the bundled copy has set
+draw() { DYLD_LIBRARY_PATH="$ffmpeg/lib" "$binary" app-icon "$@"; }
 for size in 16 32 128 256 512; do
-    "$binary" app-icon "$iconset/icon_${size}x${size}.png" "$size"
-    "$binary" app-icon "$iconset/icon_${size}x${size}@2x.png" "$((size * 2))"
+    draw "$iconset/icon_${size}x${size}.png" "$size"
+    draw "$iconset/icon_${size}x${size}@2x.png" "$((size * 2))"
 done
 iconutil -c icns -o "$contents/Resources/Telescope.icns" "$iconset"
 
