@@ -70,12 +70,11 @@ function drawStars(t, cam) {
   sctx.globalAlpha = 1;
 }
 
-// ── the camera's picture, shared by the preview, the Transforms card and the call tile ──
+// ── the camera's picture, shared by the preview and the call tile ──
 const appFeed = makePhoto("main"); $("feedbox").appendChild(appFeed);
-const cropFeed = makePhoto("main"); $("cropbox").appendChild(cropFeed);
 const callFeed = makePhoto("main"); $("tilefeed").appendChild(callFeed);
 function feedAt(r) {
-  for (const f of [appFeed, cropFeed, callFeed]) f.show({ t: r, loop: DURATION });
+  for (const f of [appFeed, callFeed]) f.show({ t: r, loop: DURATION });
 }
 
 // ── where things sit in the world, measured once from the layout ──
@@ -160,7 +159,6 @@ function seek(r) {
   vis($("s3"), t < 8.8 ? ramp(t, 5.3, 5.45) : 0);
   vis($("s4"), s4);
   vis($("feedbox"), s4);
-  vis($("cropbox"), s4);
   const dlgIn = ramp(t, 2.15, 2.55, E.expo) * (1 - ramp(t, 6.65, 6.95, E.io3));
   const callIn = ramp(t, 9.6, 10.3, E.expo), callOut = ramp(t, 13.6, 14.15, E.io3);
   vis($("appdim"), Math.max(0.45 * dlgIn, 0.16 * callIn * (1 - callOut)));

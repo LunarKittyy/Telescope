@@ -19,8 +19,7 @@ body { width: 1920px; height: 1080px; overflow: hidden; font-family: "Inter", sa
   box-shadow: 0 0 0 1px #2a303a, 0 40px 90px rgba(0,0,0,0.55), 0 12px 30px rgba(0,0,0,0.35); background: #0f1216; }
 .appwin img, .shot { position: absolute; left: 0; top: 0; width: 1300px; height: 760px; display: block; }
 #feedbox { position: absolute; left: 432px; top: 247px; width: 422px; height: 238px; overflow: hidden; background: #000; }
-#cropbox { position: absolute; left: 101px; top: 452px; width: 266px; height: 148px; overflow: hidden; border-radius: 3px; background: #000; }
-#feedbox .feed, #cropbox .feed, #tilefeed .feed { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#feedbox .feed, #tilefeed .feed { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #appdim { position: absolute; inset: 0; background: #07090c; opacity: 0; }
 .ring { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; border: 2px solid var(--lav-light); opacity: 0; }
 
@@ -92,7 +91,6 @@ body { width: 1920px; height: 1080px; overflow: hidden; font-family: "Inter", sa
       <img class="shot" id="s3" src="img/s3-paired.png">
       <img class="shot" id="s4" src="img/s4-live.png">
       <div id="feedbox"></div>
-      <div id="cropbox"></div>
       <div class="ring" id="r1"></div><div class="ring" id="r2"></div><div class="ring" id="r3"></div>
       <div id="appdim"></div>
     </div>
