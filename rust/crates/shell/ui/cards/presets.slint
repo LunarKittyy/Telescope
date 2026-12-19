@@ -120,6 +120,10 @@ export component PresetsHeader inherits HorizontalLayout {
         has-icon: true;
         icon: Icons.bookmark;
         height: Theme.u(18);
+        // Narrow top bar: after the source picker has given all it can
+        collapses: true;
+        horizontal-stretch: 20;
+        max-width: self.preferred-width;
         tip: root.label;
         tip-detail: root.tip;
         shortcut: "presets.apply";

@@ -473,16 +473,15 @@ const HEADER: &str = r#"
             // Every control is centred on the bar's height by a layout of its own: a y in a layout is ignored
             VerticalLayout {
                 alignment: center;
-                horizontal-stretch: 0;
                 HorizontalLayout {
                     // Header widgets keep their own width, like Qt's header row; the gap takes the rest
                     spacing: Theme.u(7);
 {left}                }
             }
-            Rectangle { horizontal-stretch: 1; }
+            // Takes all the spare room, so nothing that can shrink grows
+            Rectangle { horizontal-stretch: 100000; }
             VerticalLayout {
                 alignment: center;
-                horizontal-stretch: 0;
                 HorizontalLayout {
                     spacing: Theme.u(4);
 {right}                }
@@ -512,7 +511,9 @@ const HEADER: &str = r#"
             VerticalLayout {
                 alignment: center;
                 start-button := StartButton {
-                    text: root.mode == 2 ? start-short : start-text;
+                    text: start-text;
+                    short-text: start-short;
+                    narrow: root.mode == 2;
                     tip: start-tip;
                     tip-detail: start-tip-detail;
                     streaming: root.streaming;

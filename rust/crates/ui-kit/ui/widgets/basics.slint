@@ -176,6 +176,10 @@ export component Button inherits Rectangle {
     in property <string> shortcut;
     // The label gives way to a narrow place and ends in an ellipsis (a folder's name)
     in property <bool> shrinks;
+    // In a narrow place the label ends in an ellipsis and then only the icon is left (needs an icon and a tooltip)
+    in property <bool> collapses;
+    property <length> full-w: widest + 2 * padding-x + icon-size + gap;
+    property <bool> collapsed: collapses && self.width < 2 * padding-x + icon-size + gap + Theme.u(20);
     // Every text the label can be, so the button is as wide as the widest of them and never changes width when the label does
     in property <[string]> reserve;
     // A button in a dialog's button row: a floor on its width so Cancel and Save sit as even blocks
@@ -187,8 +191,8 @@ export component Button inherits Rectangle {
     callback clicked;
     height: Theme.row;
     // A long label gives way to a narrow place at some width and ends in an ellipsis; a short one never shrinks
-    min-width: shrinks ? 0px : max(min(lay.preferred-width, Theme.u(70)), reserved-w, dialog ? Theme.u(40) : 0px);
-    preferred-width: max(lay.preferred-width, reserved-w, dialog ? Theme.u(40) : 0px);
+    min-width: collapses ? self.height : shrinks ? 0px : max(min(lay.preferred-width, Theme.u(70)), reserved-w, dialog ? Theme.u(40) : 0px);
+    preferred-width: collapses ? full-w : max(lay.preferred-width, reserved-w, dialog ? Theme.u(40) : 0px);
     border-radius: Theme.r-ctl;
     // Stop streaming's thick outline sits inside the button, so the button keeps its size in both states
     border-width: !enabled && !at-full ? Theme.outline-w : outlined ? (touch.has-hover || touch.pressed ? Theme.stroke : 1px) : role == "stop" ? Theme.stop-edge-w : plain ? Theme.ctl-outline-w(touch.has-hover, touch.pressed) : role == "danger" ? Theme.outline-w : 0px;
@@ -251,7 +255,17 @@ export component Button inherits Rectangle {
             for t in reserve: Text { text: t; font-family: Theme.font; font-size: root.font-size; font-weight: root.font-weight; accessible-role: none; }
         }
     }
+    // Hidden and not removed: the layout's sizes must not follow the width it is given
+    if collapsed: Icon {
+        source: icon;
+        tint: !enabled && !at-full ? Theme.dis : filled ? ink-on-fill : icon-tint;
+        width: icon-size;
+        height: icon-size;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 + press-t.value * 1px;
+    }
     lay := HorizontalLayout {
+        visible: !collapsed;
         // The words sink a pixel with the press
         y: press-t.value * 1px;
         height: parent.height;
@@ -277,8 +291,8 @@ export component Button inherits Rectangle {
         }
         // The label sits in a box of its own so it can be lifted (lift) without lifting an icon beside it
         if text != "": Rectangle {
-            horizontal-stretch: root.shrinks ? 1 : 0;
-            min-width: root.shrinks ? 0px : min(label.preferred-width, Theme.u(60));
+            horizontal-stretch: root.shrinks || root.collapses ? 1 : 0;
+            min-width: root.shrinks || root.collapses ? 0px : min(label.preferred-width, Theme.u(60));
             preferred-width: label.preferred-width;
             label := Text {
                 y: -lift;

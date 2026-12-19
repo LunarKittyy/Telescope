@@ -16,7 +16,13 @@ export component UpdateButton inherits Rectangle {
     in property <string> tip;
     callback clicked;
     visible: shown;
-    width: shown ? lay.preferred-width : 0px;
+    // In a narrow top bar the word ends in an ellipsis and then only the icon is left
+    property <length> full-w: 13px + 16px + 8px + word.preferred-width + 13px;
+    property <bool> worded: self.width >= 13px + 16px + 8px + 40px + 13px;
+    min-width: shown ? 36px : 0px;
+    preferred-width: shown ? full-w : 0px;
+    max-width: self.preferred-width;
+    horizontal-stretch: 20;
     height: 36px;
     border-radius: 10px;
     background: touch.pressed ? Theme.update-press : touch.has-hover ? Theme.update-hover : Theme.update-fill;
@@ -28,20 +34,20 @@ export component UpdateButton inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
-    lay := HorizontalLayout {
-        padding-left: 13px;
-        padding-right: 13px;
-        spacing: 8px;
-        alignment: center;
-        Icon { source: Icons.v-update; tint: Theme.on-fill; width: 16px; height: 16px; y: (parent.height - self.height) / 2; accessible-role: none; }
-        Text {
-            text: @tr("Update");
-            font-family: Theme.font;
-            font-size: Theme.body;
-            font-weight: 600;
-            color: Theme.on-fill;
-            vertical-alignment: center;
-        }
+    word := Text { visible: false; text: @tr("Update"); font-family: Theme.font; font-size: Theme.body; font-weight: 600; accessible-role: none; }
+    Icon { x: root.worded ? 13px : (root.width - self.width) / 2; y: (parent.height - self.height) / 2; source: Icons.v-update; tint: Theme.on-fill; width: 16px; height: 16px; accessible-role: none; }
+    Text {
+        visible: root.worded;
+        x: 13px + 16px + 8px;
+        width: root.width - self.x - 13px;
+        overflow: elide;
+        height: parent.height;
+        text: @tr("Update");
+        font-family: Theme.font;
+        font-size: Theme.body;
+        font-weight: 600;
+        color: Theme.on-fill;
+        vertical-alignment: center;
     }
 }
 
