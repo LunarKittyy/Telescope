@@ -2874,6 +2874,22 @@ mod tests {
         assert_eq!(run(&gpu, &frame(), std::slice::from_mut(&mut slot)).data[0], 102, "and what it drew then is the history now");
     }
 
+    // macOS has no Vulkan backend
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn an_encoder_gives_back_the_command_buffers_of_a_frame_with_many_passes() {
+        use wgpu::hal::{api::Vulkan, CommandEncoder as _, Device as _};
+        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
+        // SAFETY: the encoder is made, used and dropped here, and its buffers are never submitted
+        unsafe {
+            let (Some(device), Some(queue)) = (gpu.device.as_hal::<Vulkan>(), gpu.queue.as_hal::<Vulkan>()) else { return eprintln!("not Vulkan; skipped") };
+            let mut encoder = device.create_command_encoder(&wgpu::hal::CommandEncoderDescriptor { label: None, queue: &*queue }).unwrap();
+            let buffers: Vec<_> = (0..200).map(|_| { encoder.begin_encoding(None).unwrap(); encoder.end_encoding().unwrap() }).collect();
+            encoder.reset_all(buffers.into_iter());
+            assert!(encoder.idle_command_buffers() <= 80, "{} kept", encoder.idle_command_buffers());
+        }
+    }
+
     #[test]
     fn a_trial_says_how_long_the_card_took() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
