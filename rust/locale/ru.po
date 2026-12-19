@@ -394,6 +394,9 @@ msgstr "Веб-камеру использует другое приложени
 msgid "Another app loaded v4l2loopback with other settings and without {device}. Close that app and run this command to give Telescope control:"
 msgstr "Другое приложение загрузило v4l2loopback с другими настройками и без {device}. Закрой то приложение и выполни эту команду, чтобы передать управление Telescope:"
 
+msgid "Another app loaded v4l2loopback without Telescope's camera. Close that app, run this command, then check again."
+msgstr ""
+
 msgid "Another app may be using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "Возможно, веб-камеру использует другое приложение. Отключи веб-камеру в нем, затем начни трансляцию здесь."
 
@@ -5306,6 +5309,9 @@ msgid "Set to output on {camera} but no stream is running there."
 msgstr "Вывод настроен на {camera}, но трансляция там не запущена."
 
 msgid "Set up"
+msgstr ""
+
+msgid "Set up differently"
 msgstr ""
 
 msgid "Set up more virtual cameras"

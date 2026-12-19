@@ -394,6 +394,9 @@ msgstr "다른 앱에서 웹캠을 사용 중이에요. 해당 앱에서 웹캠�
 msgid "Another app loaded v4l2loopback with other settings and without {device}. Close that app and run this command to give Telescope control:"
 msgstr "다른 앱에서 {device} 없이 다른 설정으로 v4l2loopback을 로드했어요. 해당 앱을 닫고 다음 명령어를 실행하여 Telescope에 제어권을 부여하세요:"
 
+msgid "Another app loaded v4l2loopback without Telescope's camera. Close that app, run this command, then check again."
+msgstr ""
+
 msgid "Another app may be using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "다른 앱에서 웹캠을 사용 중일 수 있어요. 해당 앱에서 웹캠을 닫은 다음, 여기서 스트리밍을 시작하세요."
 
@@ -5282,6 +5285,9 @@ msgid "Set to output on {camera} but no stream is running there."
 msgstr "{camera}로 출력하도록 설정되었지만 실행 중인 스트림이 없어요."
 
 msgid "Set up"
+msgstr ""
+
+msgid "Set up differently"
 msgstr ""
 
 msgid "Set up more virtual cameras"

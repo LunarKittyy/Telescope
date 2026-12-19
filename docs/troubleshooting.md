@@ -54,7 +54,7 @@ Secure Boot is on and the key `v4l2loopback` is signed with isn't enrolled on yo
 The module isn't loaded at boot. Starting a stream loads it again. Leave **Also switch it on at every startup** ticked in the dialog that comes up when a stream starts, or switch on **Load when the computer starts** under Virtual camera & phone in Settings.
 
 **Linux: "Virtual camera is set up differently"**
-Another app (OBS's own virtual camera, for example) already loaded the module with different settings. Close that app, click **Unload** under Virtual camera & phone in Settings (or run `sudo modprobe -r v4l2loopback`) and click **Start streaming** again.
+Another app (OBS's own virtual camera, for example) already loaded the module with different settings and `v4l2loopback-ctl` is missing. With it Telescope adds its camera beside the others. Install `v4l2loopback-utils` (Debian, Ubuntu, Arch) and click **Start streaming** again. Or close that app, click **Unload** under Virtual camera & phone in Settings (or run `sudo modprobe -r v4l2loopback`) and start again.
 
 **Canvas change fails with "module in use" on Linux**
 OBS or another app still holds the device. Telescope keeps the old size and starts the stream again at it, with a message that the change was blocked. Close every app using the virtual camera and apply the size again.

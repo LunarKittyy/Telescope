@@ -2537,7 +2537,7 @@ impl Plugin for ConnectionPlugin {
         if status.ready {
             return true;
         }
-        if status.loaded {
+        if status.taken {
             let command = "sudo modprobe -r v4l2loopback";
             host.show_issue("start", Issue {
                 title: tr("Virtual camera is set up differently"),
@@ -3035,7 +3035,7 @@ mod tests {
     impl FakeOutputs {
         fn new(loaded: bool) -> Arc<FakeOutputs> {
             Arc::new(FakeOutputs {
-                status: Mutex::new(SetupStatus { loaded, ..SetupStatus::default() }),
+                status: Mutex::new(SetupStatus { loaded, taken: loaded, ..SetupStatus::default() }),
                 result: Mutex::new(SetupResult { ok: true, message: "ok".into(), command: None }),
                 asked: Mutex::default(),
                 none: Default::default(),
@@ -3203,7 +3203,8 @@ mod tests {
         assert!(matches!(&issue.actions[0].does, IssueDoes::OpenUrl { url } if url == "copy:sudo modprobe -r v4l2loopback"));
 
         e.host.issues.clear();
-        outputs.status.lock().unwrap().loaded = false;
+        // Loaded by someone else, but Telescope's camera can be added: the same question as with nothing loaded
+        outputs.status.lock().unwrap().taken = false;
         assert!(!e.start(true));
         assert!(e.vcam_open());
         e.answer_vcam(false, false);
