@@ -47,6 +47,13 @@ pub trait AudioFeed: Send {
     }
 }
 
+/// Whose microphone a source brings, which is what the Microphone card calls it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MicOf {
+    Phone,
+    Browser,
+}
+
 /// The microphones of stream sources that aren't phones (a browser's), by source id.
 pub trait SourceAudio: Send + Sync {
     /// None: not one of its sources. Otherwise the source's mic, 48 kHz mono s16le like the phone's /v1/audio, or the
@@ -58,6 +65,10 @@ pub trait SourceAudio: Send + Sync {
     }
     /// Whether this source is one of its own.
     fn has(&self, source_id: &str) -> bool;
+    /// Whose mic the card is about while this source is picked; None: not one of its sources.
+    fn mic_of(&self, source_id: &str) -> Option<MicOf> {
+        self.has(source_id).then_some(MicOf::Phone)
+    }
     /// What the audio worker goes by (its key and jitter target), the way a phone's goes by its URL.
     fn key(&self, source_id: &str) -> String;
 }

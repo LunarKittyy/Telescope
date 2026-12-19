@@ -1,0 +1,140 @@
+{
+  "version": 3,
+  "selected_device": "network:2",
+  "plugin_configs": {
+    "connection": {
+      "computer_id": "00000000000000000000000000000009",
+      "computer_name": "desk",
+      "route": "auto",
+      "udp": false,
+      "phones": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "Pixel 8",
+          "token": "fake-pairing-token-06xxxxxxxxxxxxxxxxxxxxxx",
+          "ips": [
+            "192.168.1.21"
+          ],
+          "active_ip": "192.168.1.21",
+          "cert_sha256": "0707070707070707070707070707070707070707070707070707070707070707"
+        }
+      ],
+      "selected_phone": "network:2",
+      "hidden_sources": [
+        "lenslink:2"
+      ],
+      "source_names": {
+        "network:1": "Garden"
+      },
+      "added_sources": []
+    },
+    "webcam": {},
+    "lenslink": {
+      "phones": [
+        {
+          "id": "lenslink:1",
+          "name": "",
+          "numbered": false,
+          "address": "192.168.1.30",
+          "announced": ""
+        },
+        {
+          "id": "lenslink:2",
+          "name": "Test\\.s iPhone",
+          "address": "192.168.1.31",
+          "announced": "Test\\.s iPhone"
+        },
+        {
+          "id": "lenslink:3",
+          "name": "No address"
+        },
+        {
+          "id": "network:9",
+          "name": "",
+          "address": "192.168.1.32"
+        }
+      ]
+    },
+    "network_stream": {
+      "streams": [
+        {
+          "id": "network:1",
+          "protocol": "rtsp",
+          "address": "rtsp://user:pass@192.168.1.40:8554/stream"
+        },
+        {
+          "id": "network:2",
+          "protocol": "srt",
+          "address": "9000",
+          "numbered": false
+        },
+        {
+          "id": "network:18826a4f3b2c1d00",
+          "protocol": "srt",
+          "address": "9001",
+          "numbered": true
+        },
+        {
+          "id": "network:4",
+          "protocol": "srt",
+          "address": "80"
+        },
+        "broken"
+      ]
+    }
+  },
+  "devices": {
+    "00000000-0000-4000-8000-000000000001": {
+      "plugin_configs": {
+        "name_tag": {
+          "name": "Phone"
+        }
+      }
+    },
+    "webcam:usb-046d:082d-FAKE0001": {
+      "plugin_configs": {
+        "name_tag": {
+          "name": "Desk"
+        }
+      }
+    },
+    "spout:OBS": {
+      "plugin_configs": {
+        "name_tag": {
+          "name": "Stream"
+        }
+      }
+    },
+    "browser:aaaaaaaaaaaaaaaaaaaaaaaa": {
+      "plugin_configs": {
+        "name_tag": {
+          "name": "Tablet"
+        }
+      }
+    },
+    "network:2": {
+      "plugin_configs": {
+        "name_tag": {
+          "name": "Drone"
+        }
+      }
+    }
+  },
+  "output_slots": {
+    "00000000-0000-4000-8000-000000000001": 0,
+    "webcam:usb-046d:082d-FAKE0001": 1,
+    "spout:OBS": 2,
+    "network:2": 3
+  },
+  "plugins": {
+    "on": [
+      "webcam",
+      "name_tag",
+      "composite",
+      "browser_camera",
+      "lenslink",
+      "network_stream",
+      "scrcpy"
+    ]
+  }
+}

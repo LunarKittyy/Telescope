@@ -228,7 +228,8 @@ impl Rig {
         let mut p = MicrophonePlugin::new(backend.clone(), Some(routes.clone() as Arc<dyn AudioRoutes>))
             .with_parts(make_worker, run_job, Box::new(move || problem.clone()))
             .with_meter_clock(Box::new(move || *c.lock().unwrap()))
-            .with_link_opener(Box::new(move |url| o.lock().unwrap().push(url.into())));
+            .with_link_opener(Box::new(move |url| o.lock().unwrap().push(url.into())))
+            .with_source_audio(Arc::new(Browsers));
         let posts = Arc::new(Posts::default());
         p.poster = Some(posts.clone());
         p.nr_problem = (p.denoise_problem)();
@@ -443,7 +444,6 @@ fn a_webcam_picked_greys_the_switch_out_and_says_where_its_mic_is() {
 #[test]
 fn a_camera_app_with_a_mic_of_its_own_is_a_phone_mic() {
     let mut r = Rig::new(backend());
-    r.p = r.p.with_source_audio(Arc::new(Browsers));
     r.event(Event::SourceSelected { source_id: "browser:b1".into() });
     assert_eq!(r.h.text("mic-label"), "Browser mic");
     r.p = r.p.with_source_audio(Arc::new(CameraApp));
@@ -905,6 +905,9 @@ impl telescope_core::audio::SourceAudio for Browsers {
     }
     fn has(&self, source_id: &str) -> bool {
         source_id.starts_with("browser:")
+    }
+    fn mic_of(&self, source_id: &str) -> Option<MicOf> {
+        source_id.starts_with("browser").then_some(MicOf::Browser)
     }
     fn key(&self, _source_id: &str) -> String {
         "browser:/audio".into()

@@ -1234,7 +1234,7 @@ impl SourceKind for PluginKind {
         self.source().stills()
     }
     fn lost_hint(&self) -> String {
-        Some(self.source().lost_hint()).filter(|h| !h.is_empty()).unwrap_or_else(|| tr("Open the Telescope page in the browser again."))
+        Some(self.source().lost_hint()).filter(|h| !h.is_empty()).unwrap_or_else(|| tr("Check that the device is still on."))
     }
     fn start_lost_clock(&self, source: &Source) {
         let Some(hook) = &self.on_timer else { return };
@@ -2185,6 +2185,6 @@ mod tests {
         offline.kind.as_phone().unwrap().inner.borrow_mut().route = Some(usb());
         assert_eq!(offline.kind.lost_hint(), "Open Telescope on it.", "a cable that came out is the phone's side, whatever the network does");
         let browser = PluginKind::new(Arc::new(Mutex::new(Arc::new(Offered("x")))), None);
-        assert_eq!(browser.lost_hint(), "Open the Telescope page in the browser again.");
+        assert_eq!(browser.lost_hint(), "Check that the device is still on.", "one that names nothing to check gets the usual");
     }
 }

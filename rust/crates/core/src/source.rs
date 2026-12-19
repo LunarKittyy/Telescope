@@ -56,68 +56,30 @@ pub trait ControlClient: Send + Sync {
 
 /// Browser camera in the picker, for Add a source to offer it without knowing its plugin.
 pub const BROWSER_SOURCE: &str = "browser";
-/// An Android phone's camera through scrcpy, for the cards that word things differently for it.
+/// An Android phone's camera through scrcpy. It and the Browser camera are the only sources whose id has no "<prefix>:".
 pub const SCRCPY_SOURCE: &str = "scrcpy";
 
-/// What a source is, told from its id: all there is to go on until sources describe themselves.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SourceType {
-    /// A paired phone, whose id is its own with no prefix.
-    Phone,
-    /// The Browser camera or one browser that connected to it.
-    Browser,
-    Scrcpy,
-    Webcam,
-    /// A DSLR or mirrorless camera, which is listed with the webcams.
-    Dslr,
-    Spout,
-    LensLink,
-    Network,
-    Mobcam,
-    /// A prefix that isn't listed here.
-    Other,
+/// Whether an id from the settings file is a paired phone's. Only for ids whose source may not be there (yet): one that is says what it is (StreamSource::about).
+pub fn is_phone_id(id: &str) -> bool {
+    !id.contains(':') && id != BROWSER_SOURCE && id != SCRCPY_SOURCE
 }
 
-impl SourceType {
-    pub fn of(id: &str) -> SourceType {
-        match id.split_once(':') {
-            None if id == BROWSER_SOURCE => SourceType::Browser,
-            None if id == SCRCPY_SOURCE => SourceType::Scrcpy,
-            None => SourceType::Phone,
-            Some(("browser", _)) => SourceType::Browser,
-            Some(("webcam", key)) if key.starts_with("gphoto2-") => SourceType::Dslr,
-            Some(("webcam", _)) => SourceType::Webcam,
-            Some(("spout", _)) => SourceType::Spout,
-            Some(("lenslink", _)) => SourceType::LensLink,
-            Some(("network", _)) => SourceType::Network,
-            Some(("mobcam", _)) => SourceType::Mobcam,
-            Some(_) => SourceType::Other,
-        }
-    }
+/// What a source says it is, for the lists that show it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceAbout {
+    /// An icon's name (Icons.named).
+    pub icon: String,
+    /// What it is, in a few words under its name and in the person's language.
+    pub description: String,
+    /// It's there because someone added or connected it, not because it was found on this computer.
+    #[serde(default)]
+    pub added: bool,
+}
 
-    pub fn icon(self) -> &'static str {
-        match self {
-            SourceType::Phone | SourceType::Scrcpy | SourceType::Mobcam => "phone",
-            SourceType::Browser => "wifi",
-            SourceType::Spout => "monitor",
-            SourceType::Network => "stream",
-            SourceType::Webcam | SourceType::Dslr | SourceType::LensLink | SourceType::Other => "video",
-        }
-    }
-
-    /// What it is, in a few words under its name.
-    pub fn description(self) -> String {
-        match self {
-            SourceType::Phone => tr("Phone with Telescope"),
-            SourceType::Browser => tr("Any device with a browser"),
-            SourceType::Scrcpy => tr("Android phone"),
-            SourceType::Webcam => tr("Webcam"),
-            SourceType::Dslr | SourceType::Other => tr("Camera"),
-            SourceType::Spout => tr("Spout sender"),
-            SourceType::LensLink => tr("iPhone with LensLink"),
-            SourceType::Network => tr("Network stream"),
-            SourceType::Mobcam => tr("Phone"),
-        }
+impl SourceAbout {
+    /// Something found on this computer, like a webcam.
+    pub fn found(icon: &str, description: String) -> SourceAbout {
+        SourceAbout { icon: icon.into(), description, added: false }
     }
 }
 
@@ -149,6 +111,10 @@ pub trait StreamSource: Send + Sync {
     /// Also the key its per-device settings are saved under, so it mustn't look like a phone id.
     fn id(&self) -> String;
     fn name(&self) -> String;
+    /// What it is, for the lists of other plugins.
+    fn about(&self) -> SourceAbout {
+        SourceAbout::found("video", tr("Camera"))
+    }
     /// What stream_started and on_stream_start get as the stream's URL.
     fn url(&self) -> String;
     /// On the host's thread, at Start: get ready, or show a banner and return false.
@@ -174,9 +140,9 @@ pub trait StreamSource: Send + Sync {
     fn auto_canvas(&self) -> Option<(u32, u32)> {
         None
     }
-    /// What to check when it can't be reached for a while.
+    /// What to check when it can't be reached for a while, "" for the usual.
     fn lost_hint(&self) -> String {
-        tr("Open the Telescope page in the browser again.")
+        String::new()
     }
     /// A decoder for packets only the source itself understands (a webcam's raw frames); None: media decodes them as
     /// open_feed's codec says. Asked each time a feed opens, after open_feed.
@@ -335,13 +301,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_sources_id_says_what_it_is() {
-        use SourceType as T;
-        for (id, kind) in [("9f3a1c", T::Phone), ("", T::Phone), ("browser", T::Browser), ("browser:abc", T::Browser), ("scrcpy", T::Scrcpy),
-                           ("webcam:usb-046d:082d-X1", T::Webcam), ("webcam:gphoto2-usb-04a9:32d1-X1", T::Dslr), ("webcam:gphoto2-wpd-x", T::Dslr),
-                           ("spout:OBS", T::Spout), ("lenslink:1", T::LensLink), ("lenslink:camera", T::LensLink), ("network:2", T::Network),
-                           ("mobcam:camera", T::Mobcam), ("new:1", T::Other)] {
-            assert_eq!(SourceType::of(id), kind, "{id}");
+    fn a_sources_id_never_passes_for_a_phones() {
+        assert!(is_phone_id("9f3a1c"));
+        for id in ["browser", "browser:abc", "scrcpy", "webcam:gphoto2-x", "spout:OBS", "lenslink:1", "network:2", "mobcam:camera", "new:1"] {
+            assert!(!is_phone_id(id), "{id}");
         }
     }
 }

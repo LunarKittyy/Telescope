@@ -1,3 +1,4 @@
+mod added;
 mod feed;
 pub mod lenslink;
 pub mod mobcam;

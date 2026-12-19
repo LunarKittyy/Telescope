@@ -2,13 +2,13 @@
 //! setting. Its decisions are connection.rs's; its state is shared with
 //! LinkService (shared.rs), which the window's stream flow calls, so the window never reaches into this plugin.
 
-use telescope_core::source::{SourceType, BROWSER_SOURCE};
+use telescope_core::source::BROWSER_SOURCE;
 use telescope_core::i18n::Fields;
 use crate::adb_download;
 use crate::app_versions::{compare, Difference};
 use crate::firewall;
 use crate::net_pair;
-use crate::connection::{self, is_added_kind, fix_actions, outdated_action, problem_text, route_text, status_line,
+use crate::connection::{self, fix_actions, outdated_action, problem_text, route_text, status_line,
                         Check, Connection, Fix, ProbeOutcome, RouteChange, UsbWatch, UseRoute, PAIR_USB_POLL,
                         STATUS_POLL, USB_WATCH};
 use crate::phones::is_usb;
@@ -274,10 +274,6 @@ impl ConnectionPlugin {
         self.kinds.values().find_map(|k| k.sources.iter().find(|s| s.id == id).map(|s| (k, s.sub.as_str())))
     }
 
-    fn icon_of(&self, id: &str) -> String {
-        self.offered(id).map_or_else(|| SourceType::of(id).icon().to_string(), |(kind, _)| kind.icon.clone())
-    }
-
     /// What's been found, on the Sources tab and on an open kind's step.
     fn show_found(&mut self, host: &mut dyn Host) {
         self.refresh_sources(host);
@@ -362,12 +358,15 @@ impl ConnectionPlugin {
         let mut out: Vec<(String, String, String, u8)> = c.phones.iter().filter(|p| keep(&p.id)).map(|p| (p.id.clone(), p.name.clone(), "phone".to_string(), 0)).collect();
         for want_added in [true, false] {
             for s in &self.sources {
-                let offered = self.offered(&s.id).is_some();
-                let added = offered || is_added_kind(&s.id, &c.added_sources);
-                if added != want_added || !keep(&s.id) || (added && !offered && !c.added_sources.iter().any(|a| a == &s.id) && !s.id.starts_with("browser:")) {
+                let offered = self.offered(&s.id);
+                let listed = c.added_sources.iter().any(|a| a == &s.id);
+                let added = offered.is_some() || s.about.added || listed;
+                // Browser camera goes when it's taken off the list; the browsers that connect stay
+                if added != want_added || !keep(&s.id) || (s.id == BROWSER_SOURCE && !listed) {
                     continue;
                 }
-                out.push((s.id.clone(), named(&s.id, &s.name), self.icon_of(&s.id), if added { 0 } else { 1 }));
+                let icon = offered.map_or(&s.about.icon, |(kind, _)| &kind.icon);
+                out.push((s.id.clone(), named(&s.id, &s.name), icon.clone(), if added { 0 } else { 1 }));
             }
         }
         out
@@ -459,22 +458,22 @@ impl ConnectionPlugin {
             for s in &self.sources {
                 let name = c.source_names.get(&s.id).cloned().unwrap_or_else(|| s.name.clone());
                 let live = streaming(&s.id);
+                let listed = c.added_sources.iter().any(|a| a == &s.id);
+                let about = &s.about;
                 let status = if live { (tr_ctx("status", "Streaming"), "ok") } else { (String::new(), "") };
                 if let Some((kind, sub)) = self.offered(&s.id) {
                     let status = if live { status } else { (tr("Ready"), "") };
                     yours.push(source_row(&s.id, &name, sub, &kind.icon, (&status.0, status.1), true, true, c.is_hidden(&s.id),
                         tr("Remove \"{name}\" from your sources? You can add it again from Add a source.").field("name", &name), tr("Remove source")));
-                } else if is_added_kind(&s.id, &c.added_sources) {
-                    if !c.added_sources.iter().any(|a| a == &s.id) {
+                } else if about.added || listed {
+                    if !listed {
                         continue; // the Browser camera taken off the list, or a browser that streamed (which has its own line below)
                     }
                     let status = if live { status } else { (tr("Ready"), "") };
-                    let kind = SourceType::of(&s.id);
-                    yours.push(source_row(&s.id, &name, &kind.description(), kind.icon(), (&status.0, status.1), true, true, c.is_hidden(&s.id),
+                    yours.push(source_row(&s.id, &name, &about.description, &about.icon, (&status.0, status.1), true, true, c.is_hidden(&s.id),
                         tr("Remove \"{name}\" from your sources? You can add it again from Add a source.").field("name", &name), tr("Remove source")));
                 } else {
-                    let kind = SourceType::of(&s.id);
-                    plugged.push(source_row(&s.id, &name, &kind.description(), kind.icon(), (&status.0, status.1), true, false, c.is_hidden(&s.id), String::new(), String::new()));
+                    plugged.push(source_row(&s.id, &name, &about.description, &about.icon, (&status.0, status.1), true, false, c.is_hidden(&s.id), String::new(), String::new()));
                 }
             }
             for (serial, name, row) in &self.usb_auto.rows {
@@ -2630,6 +2629,8 @@ mod tests {
     use std::time::Duration;
     use telescope_core::host::HostStreams;
     use telescope_core::link::{PhoneSession, RoutePrefs, Unreachable};
+    use telescope_core::event::SourceName;
+    use telescope_core::source::SourceAbout;
     use telescope_core::output::{SetupStatus, Slot, VideoOutput};
     use telescope_core::PixelFormat;
     use telescope_core::testing::FakeHost;
@@ -3408,7 +3409,7 @@ mod tests {
     #[test]
     fn a_saved_source_pick_is_restored_when_its_source_registers_after_startup() {
         let mut e = env();
-        let source = |id: &str, name: &str| telescope_core::event::SourceName { id: id.into(), name: name.into() };
+        let source = |id: &str, name: &str| SourceName { id: id.into(), name: name.into(), ..Default::default() };
         let cfg = json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}], "selected_phone": "webcam:cam1"});
         e.plugin.set_config(&cfg).unwrap();
         // Source plugin switched off or not there yet: the first phone shows and the pick stays saved
@@ -3425,7 +3426,7 @@ mod tests {
     fn a_saved_pick_of_android_through_scrcpy_is_restored_too() {
         let mut e = env();
         e.plugin.set_config(&json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}], "selected_phone": "scrcpy"})).unwrap();
-        let sources = vec![telescope_core::event::SourceName { id: "scrcpy".into(), name: "Android through scrcpy".into() }];
+        let sources = vec![SourceName { id: "scrcpy".into(), name: "Android through scrcpy".into(), ..Default::default() }];
         e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources });
         assert_eq!(e.shared.conn().selected_id.as_deref(), Some("scrcpy"));
     }
@@ -3433,7 +3434,7 @@ mod tests {
     #[test]
     fn a_pick_made_before_the_saved_source_shows_up_wins() {
         let mut e = env();
-        let source = |id: &str, name: &str| telescope_core::event::SourceName { id: id.into(), name: name.into() };
+        let source = |id: &str, name: &str| SourceName { id: id.into(), name: name.into(), ..Default::default() };
         e.plugin.set_config(&json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}], "selected_phone": "browser"})).unwrap();
         e.plugin.on_event(&mut e.host, &Event::SelectSource { source_id: "id-a".into() });
         e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![source("browser", "Browser camera")] });
@@ -3542,7 +3543,7 @@ mod tests {
         e.plugin.on_event(&mut e.host, &Event::SourceRefused { kind: "cam".into(), text: "Not an address".into() });
         assert_eq!(e.props("card")["error"], "Not an address");
 
-        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![SourceName { id: "cam:1".into(), name: "Porch".into() }] });
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![SourceName { id: "cam:1".into(), name: "Porch".into(), ..Default::default() }] });
         e.plugin.on_event(&mut e.host, &Event::SourceAdded { source_id: "cam:1".into() });
         assert_eq!(e.props("card")["add-open"], false);
         assert_eq!(e.plugin.conn().selected_id.as_deref(), Some("cam:1"));
@@ -3889,7 +3890,7 @@ mod tests {
     #[test]
     fn a_source_unplugged_while_the_picker_is_open_greys_out_and_leaves_when_it_closes() {
         let mut e = env();
-        let source = |id: &str, name: &str| telescope_core::event::SourceName { id: id.into(), name: name.into() };
+        let source = |id: &str, name: &str| SourceName { id: id.into(), name: name.into(), ..Default::default() };
         e.add("id-a", "Pixel");
         e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![source("webcam:a", "HD Webcam")] });
         e.ui("header", "picker-open", vec![json!(true)]);
@@ -3906,7 +3907,7 @@ mod tests {
     #[test]
     fn a_source_plugged_in_while_the_picker_is_open_appears_without_moving_the_rest() {
         let mut e = env();
-        let source = |id: &str, name: &str| telescope_core::event::SourceName { id: id.into(), name: name.into() };
+        let source = |id: &str, name: &str| SourceName { id: id.into(), name: name.into(), ..Default::default() };
         e.add("id-a", "Pixel");
         e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![source("webcam:a", "HD Webcam")] });
         e.ui("header", "picker-open", vec![json!(true)]);
@@ -3923,7 +3924,7 @@ mod tests {
     }
 
     fn browser_camera_offered(e: &mut Env) {
-        let sources = vec![telescope_core::event::SourceName { id: "browser".into(), name: "Browser camera".into() }];
+        let sources = vec![browser_camera()];
         e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources });
     }
 
@@ -3948,12 +3949,13 @@ mod tests {
         assert_eq!(picked(&e).as_deref(), Some(""));
     }
 
+    fn browser_camera() -> SourceName {
+        SourceName { id: "browser".into(), name: "Browser camera".into(), about: SourceAbout { icon: "wifi".into(), description: "Any device with a browser".into(), added: true } }
+    }
+
     fn webcams_plugged_in(e: &mut Env) {
-        let sources = vec![
-            telescope_core::event::SourceName { id: "browser".into(), name: "Browser camera".into() },
-            telescope_core::event::SourceName { id: "webcam:a".into(), name: "HD Webcam".into() },
-            telescope_core::event::SourceName { id: "webcam:b".into(), name: "Brio".into() },
-        ];
+        let webcam = |id: &str, name: &str| SourceName { id: id.into(), name: name.into(), about: SourceAbout::found("video", "Webcam".into()) };
+        let sources = vec![browser_camera(), webcam("webcam:a", "HD Webcam"), webcam("webcam:b", "Brio")];
         e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources });
     }
 
@@ -3988,17 +3990,19 @@ mod tests {
     }
 
     #[test]
-    fn each_kind_of_source_has_its_own_words_and_icon() {
+    fn a_source_is_listed_as_what_it_says_it_is_whatever_its_id() {
         let mut e = env();
-        let ids = ["scrcpy", "webcam:a", "webcam:gphoto2-usb-port-1-2", "spout:obs", "mobcam:camera", "lenslink:1", "network:1"];
-        let sources = ids.iter().map(|id| telescope_core::event::SourceName { id: (*id).into(), name: (*id).into() }).collect();
-        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources });
-        let rows = e.props("sources")["plugged"].clone();
-        let seen: Vec<_> = rows.as_array().unwrap().iter().map(|r| (r["sub"].as_str().unwrap(), r["icon"].as_str().unwrap())).collect();
-        // LensLink and Network sources are normally offered by their kind, and keep their words if that hasn't arrived
-        assert_eq!(seen, [("Android phone", "phone"), ("Webcam", "video"), ("Camera", "video"), ("Spout sender", "monitor"),
-                          ("Phone", "phone"), ("iPhone with LensLink", "video"), ("Network stream", "stream")]);
-        assert_eq!(e.props("header")["icons"], json!(["phone", "video", "video", "monitor", "phone", "video", "stream", "plus"]));
+        let connected = SourceName { id: "browser:phone".into(), name: "Safari".into(), ..browser_camera() };
+        let sender = SourceName { id: "new:1".into(), name: "OBS".into(), about: SourceAbout::found("monitor", "Spout sender".into()) };
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![sender, browser_camera(), connected] });
+        let plugged = e.props("sources")["plugged"].clone();
+        assert_eq!((&plugged[0]["sub"], &plugged[0]["icon"], plugged.as_array().unwrap().len()), (&json!("Spout sender"), &json!("monitor"), 1));
+        assert_eq!(e.props("header")["names"], json!(["Browser camera", "Safari", "OBS", "Add a source"]));
+        assert_eq!(e.props("header")["icons"], json!(["wifi", "wifi", "monitor", "plus"]));
+        // Taken off the list, Browser camera leaves the picker and the browser streaming stays in it
+        e.shared.conn().added_sources.clear();
+        e.plugin.refresh_picker(&mut e.host);
+        assert_eq!(e.props("header")["names"], json!(["Safari", "OBS", "Add a source"]));
     }
 
     #[test]

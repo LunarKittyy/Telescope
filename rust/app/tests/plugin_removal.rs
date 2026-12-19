@@ -216,12 +216,17 @@ fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>) -
     let pictures = telescope_effects::shared::picture_reader(media.clone());
     let web: Arc<dyn telescope_core::web::Web> = Arc::new(telescope_link::web::SystemWeb);
     let server = telescope_link::browser::plugin::system_server(web, std::env::temp_dir(), media.clone());
+    let browser = telescope_link::browser::plugin::BrowserCameraPlugin::new(server, Vec::new);
+    let scrcpy = telescope_streams::scrcpy::ScrcpyPlugin::new(telescope_streams::scrcpy::Adb { find: || None, serve: || () }, std::env::temp_dir());
+    let lenslink = telescope_streams::lenslink::LensLinkPlugin::new(None).without_discovery();
+    let microphone = telescope_audio::plugin::MicrophonePlugin::new(Arc::new(TestMic), None).with_denoise_problem(Box::new(String::new))
+        .with_source_audio(Arc::new(browser.mics())).with_source_audio(scrcpy.mics()).with_source_audio(lenslink.mics());
     let mut plugins: Vec<Box<dyn Plugin>> = vec![
         Box::new(telescope_setup::setup::SetupPlugin::new(outputs.clone(), link.clone(), media, "1.0", telescope_setup::setup::Language::found(&[])).for_platform(LINUX.get())),
         Box::new(telescope_link::plugin::ConnectionPlugin::new(link, telescope_link::shared::Shared::new(Arc::new(NoTunnels))).with_outputs(outputs.clone())),
-        Box::new(telescope_link::browser::plugin::BrowserCameraPlugin::new(server, Vec::new)),
+        Box::new(browser),
         Box::new(telescope_outputs::webcam::WebcamPlugin::new(Box::new(|| Ok(Vec::new())), Box::new(|_| None), Default::default())),
-        Box::new(telescope_streams::scrcpy::ScrcpyPlugin::new(telescope_streams::scrcpy::Adb { find: || None, serve: || () }, std::env::temp_dir())),
+        Box::new(scrcpy),
         Box::new(telescope_outputs::spout::SpoutPlugin::system()),
         Box::new(telescope_outputs::spout_send::SpoutSendPlugin::system()),
         Box::new(telescope_effects::cinema::CinemaPlugin::new()),
@@ -240,7 +245,7 @@ fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>) -
         Box::new(telescope_effects::notes::NotesPlugin::new()),
         Box::new(telescope_effects::stereo_plugin::StereoPlugin::new()),
         Box::new(telescope_effects::composite_plugin::CompositePlugin::with(pictures, Some(outputs.clone()))),
-        Box::new(telescope_audio::plugin::MicrophonePlugin::new(Arc::new(TestMic), None).with_denoise_problem(Box::new(String::new))),
+        Box::new(microphone),
         Box::new(UpdatesPlugin::new(Arc::new(NoUpdates), "stable")),
         Box::new(telescope_outputs::wait_screen_plugin::WaitScreenPlugin::new(outputs.clone())),
         Box::new(ShortcutsPlugin::with_backend(RemoteActions::default(), Box::new(|_| None))),
@@ -254,7 +259,7 @@ fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>) -
         Box::new(telescope_setup::stats::StatsPlugin::new()),
         Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(Arc::new(telescope_media::FfmpegMedia))),
         Box::new(telescope_system::mcp::McpPlugin::new(telescope_system::mcp::McpHandle::default())),
-        Box::new(telescope_streams::lenslink::LensLinkPlugin::new(None).without_discovery()),
+        Box::new(lenslink),
         Box::new(telescope_streams::network::NetworkStreamPlugin::new(Arc::new(telescope_media::FfmpegMedia), None)),
     ];
     plugins.extend(telescope_shell::plugins::builtins(None, bus));
@@ -566,6 +571,8 @@ fn the_list_here_is_the_one_the_app_starts_with() {
     let bus = telescope_core::EventBus::default();
     let here = every_plugin(&bus.sender()).len() - telescope_shell::plugins::builtins(None, &bus.sender()).len();
     assert_eq!(here, in_main, "a plugin added in main.rs also goes in every_plugin here, and the other way round");
+    let mics = |code: &str| code.matches(&format!(".with_source_audio{}", '(')).count();
+    assert_eq!(mics(include_str!("plugin_removal.rs")), mics(main), "a source's mic given to Microphone in main.rs is given to it here too");
 }
 
 #[test]
@@ -893,6 +900,87 @@ fn add_source(w: &Rc<Window>, kind: &str, choice: &str, address: &str) -> String
     let id = new.next().expect("a new source");
     assert_eq!(new.next(), None);
     id
+}
+
+/// Every source there is without a webcam or a Spout sender here: its plugin, what the Microphone card calls its mic and what it says it is.
+const SOURCES: [(&str, &str, &str, &str); 5] = [
+    ("browser_camera", "Browser microphone", "wifi", "Any device with a browser"),
+    ("scrcpy", "Phone microphone", "phone", "Android phone"),
+    ("lenslink", "Phone microphone", "video", "iPhone with LensLink"),
+    ("network_stream", "Camera microphone", "stream", "Network stream"),
+    ("mobcam", "Camera microphone", "phone", "Phone"),
+];
+
+/// A window with everything but left_out and, as with `dev --mobcam`, Mobcam; with the id each plugin in SOURCES gave its source.
+fn with_every_source(left_out: Option<&str>) -> (Rc<Window>, Vec<(&'static str, &'static str, String)>) {
+    let dir = telescope_core::testing::scratch_dir("source-removal");
+    let w = build(&dir, left_out);
+    if left_out != Some("mobcam") {
+        w.state.borrow_mut().register(Box::new(telescope_streams::mobcam::MobcamPlugin)).unwrap();
+    }
+    w.process();
+    let sources = SOURCES.iter().filter(|(plugin, ..)| Some(*plugin) != left_out).map(|&(plugin, mic, icon, description)| {
+        let id = match plugin {
+            "lenslink" => add_source(&w, "lenslink", "", "192.168.1.20"),
+            "network_stream" => add_source(&w, "network", "srt", "9000"),
+            "mobcam" => "mobcam:camera".into(),
+            "browser_camera" => "browser".to_string(),
+            _ => plugin.into(),
+        };
+        let about = w.streams.plugin_sources.borrow()[&id].lock().unwrap().about();
+        assert_eq!((about.icon.as_str(), about.description.as_str(), about.added), (icon, description, plugin == "browser_camera"), "{plugin}");
+        (plugin, mic, id)
+    }).collect();
+    (w, sources)
+}
+
+/// What the Microphone card calls the picked source's mic, when there's a card.
+fn mic_name(w: &Window) -> Option<String> {
+    let name = (0..200).find_map(|i| w.ui.get_property(&format!("p{i}-toggle-name")).ok())?;
+    slint::SharedString::try_from(name).ok().map(String::from)
+}
+
+fn pick(w: &Rc<Window>, id: &str) {
+    w.emit(telescope_core::Event::SelectSource { source_id: id.into() });
+    w.process();
+}
+
+#[test]
+fn a_sources_plugin_can_go_while_its_source_is_picked() {
+    // Browser camera only stops its server here: it goes at a restart, which the next test covers
+    for (plugin, ..) in SOURCES.into_iter().filter(|(plugin, ..)| *plugin != "browser_camera") {
+        let (w, sources) = with_every_source(None);
+        let offered = |id: &str| w.streams.plugin_sources.borrow().contains_key(id);
+        let (_, mic, id) = sources.iter().find(|(p, ..)| *p == plugin).unwrap();
+        pick(&w, id);
+        assert_eq!(w.state.borrow().selected.as_deref(), Some(id.as_str()));
+        assert_eq!(mic_name(&w).as_deref(), Some(*mic), "{id}");
+
+        let i = w.state.borrow().index(plugin).unwrap();
+        w.state.borrow_mut().call(i, |plugin, host| plugin.shutdown(host)).unwrap();
+        w.process();
+        assert!(!offered(id), "{id} goes with {plugin}");
+        assert_ne!(w.state.borrow().selected.as_deref(), Some(id.as_str()));
+        for (other, _, id) in sources.iter().filter(|(p, ..)| *p != plugin) {
+            assert!(offered(id), "{other} keeps its source without {plugin}");
+        }
+        w.shut_down();
+        window::forget();
+    }
+}
+
+#[test]
+fn a_source_can_be_picked_without_the_microphone_card_or_any_other_sources_plugin() {
+    for left_out in ["microphone"].into_iter().chain(SOURCES.map(|(plugin, ..)| plugin)) {
+        let (w, sources) = with_every_source(Some(left_out));
+        for (plugin, mic, id) in &sources {
+            pick(&w, id);
+            assert_eq!(w.state.borrow().selected.as_deref(), Some(id.as_str()), "{plugin} without {left_out}");
+            assert_eq!(mic_name(&w).as_deref(), (left_out != "microphone").then_some(*mic), "{plugin} without {left_out}");
+        }
+        w.shut_down();
+        window::forget();
+    }
 }
 
 /// What the settings file holds under a source's id: its name in Sources, its virtual camera and its own settings.

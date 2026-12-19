@@ -518,7 +518,7 @@ fn the_phones_mic_arrives_downmixed_while_the_picture_is_read() {
     let (_, mut video) = source.open_feed().unwrap();
     let stop = video.stopper();
     let reading = thread::spawn(move || while video.read().is_ok() {});
-    let mics = mic::Mics(source.mic.clone());
+    let mics = PhoneMics(Arc::new(Mutex::new([(SOURCE_ID.to_string(), source.mic.clone())].into())));
     assert!(mics.open("lenslink:other").is_none());
     let mut audio = mics.open(SOURCE_ID).unwrap().unwrap();
     for _ in 0..3 {
@@ -547,7 +547,6 @@ fn no_audio_says_what_to_do_on_the_phone() {
 
 #[test]
 fn a_stop_ends_the_wait_for_the_first_audio() {
-    use telescope_core::audio::SourceAudio;
     let mic = Arc::new(mic::Mic::with_silence(false, Duration::from_secs(20)));
     let open = OpenStop::default();
     let stop = open.clone();
@@ -556,7 +555,7 @@ fn a_stop_ends_the_wait_for_the_first_audio() {
         stop.stop();
     });
     let started = Instant::now();
-    assert!(mic::Mics(mic).open_stoppable(SOURCE_ID, &open).unwrap().is_err());
+    assert!(mic.listen(&open).is_err());
     assert!(started.elapsed() < Duration::from_secs(3));
     stopping.join().unwrap();
 }
@@ -723,9 +722,8 @@ fn a_worker_that_fell_behind_gets_the_backlog_at_once_and_only_the_newest_of_it(
 
 #[test]
 fn the_cable_takes_the_shorter_audio_buffer() {
-    use telescope_core::audio::SourceAudio;
-    assert_eq!(mic::Mics(Arc::new(mic::Mic::new(true))).key(SOURCE_ID), "lenslink://127.0.0.1/audio");
-    assert_eq!(mic::Mics(Arc::new(mic::Mic::new(false))).key(SOURCE_ID), "lenslink://wifi/audio");
+    assert_eq!(mic::Mic::new(true).key(), "lenslink://127.0.0.1/audio");
+    assert_eq!(mic::Mic::new(false).key(), "lenslink://wifi/audio");
 }
 
 #[test]

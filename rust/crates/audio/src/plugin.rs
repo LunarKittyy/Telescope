@@ -12,7 +12,7 @@ use crate::worker::{AudioWorker, OnStatus, OpenSink, Opener};
 use serde_json::{json, Value};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
-use telescope_core::audio::{AudioFeed, AudioPacket, SourceAudio};
+use telescope_core::audio::{AudioFeed, AudioPacket, MicOf, SourceAudio};
 use telescope_core::media::FeedStopper;
 use telescope_core::event::Event;
 use telescope_core::host::{Host, Poster};
@@ -21,7 +21,7 @@ use telescope_core::link::{Link, PhoneSession};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::media::FeedEnd;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
-use telescope_core::source::{RouteSpec, SourceType};
+use telescope_core::source::RouteSpec;
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, TrayAction, UiEvent, UiSpec};
 
 pub const NAME: &str = "microphone";
@@ -282,14 +282,6 @@ pub fn open_url(url: &str) {
     telescope_core::launch::open_url(url);
 }
 
-/// The source picked: its mic is called by what it is, and a webcam's isn't brought over.
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Kind {
-    Phone,
-    Browser,
-    Other,
-}
-
 fn signed_db(db: i32) -> String {
     if db != 0 { format!("{db:+}") } else { "0".into() }
 }
@@ -434,17 +426,12 @@ impl MicrophonePlugin {
         self
     }
 
-    fn kind(&self) -> Kind {
-        let sid = &self.picked;
-        if sid.is_empty() {
-            Kind::Phone
-        } else if SourceType::of(sid) == SourceType::Browser {
-            Kind::Browser
-        } else if self.own_mics.iter().any(|mics| mics.has(sid)) {
-            Kind::Phone
-        } else {
-            Kind::Other
+    /// Whose mic the picked source brings; None for a webcam, whose mic isn't brought over.
+    fn mic_of(&self) -> Option<MicOf> {
+        if self.picked.is_empty() {
+            return Some(MicOf::Phone);
         }
+        self.own_mics.iter().find_map(|mics| mics.mic_of(&self.picked))
     }
 
     // ── State ─────────────────────────────────────────────────────────────
@@ -609,7 +596,7 @@ impl MicrophonePlugin {
 
     fn refresh(&mut self, h: &mut dyn MicHost) {
         self.show_mute(h);
-        if self.kind() == Kind::Other {
+        if self.mic_of().is_none() {
             self.show(h, &tr(NO_MIC_NOTE), "dim", None);
             return;
         }
@@ -655,7 +642,7 @@ impl MicrophonePlugin {
 
     fn show_toggle(&mut self, h: &mut dyn MicHost) {
         let shown = h.focused_source_id();
-        let enabled = (self.elsewhere.is_none() || h.is_streaming_from(shown.as_deref())) && self.kind() != Kind::Other;
+        let enabled = (self.elsewhere.is_none() || h.is_streaming_from(shown.as_deref())) && self.mic_of().is_some();
         h.set_card(&json!({"on": self.here(), "toggle-enabled": enabled}));
     }
 
@@ -673,11 +660,11 @@ impl MicrophonePlugin {
     }
 
     fn source_words(&self) -> Value {
-        if self.kind() == Kind::Other {
+        if self.mic_of().is_none() {
             return json!({"mic-label": tr("Camera mic"), "toggle-name": tr("Camera microphone"), "toggle-tip": tr(NO_MIC_TIP),
                           "gain-tip": ""});
         }
-        let phone = self.kind() == Kind::Phone;
+        let phone = self.mic_of() == Some(MicOf::Phone);
         let name = self.backend.pick_name();
         json!({
             "mic-label": if phone { tr("Phone mic") } else { tr("Browser mic") },
@@ -1016,7 +1003,7 @@ impl MicrophonePlugin {
                 Some(group_label(tr("Mute"), if self.muted { tr("muted") } else { tr("unmuted") }))
             }
             "microphone.on" => {
-                if self.kind() == Kind::Other || (self.elsewhere.is_some() && !h.is_streaming_from(h.focused_source_id().as_deref())) {
+                if self.mic_of().is_none() || (self.elsewhere.is_some() && !h.is_streaming_from(h.focused_source_id().as_deref())) {
                     return None;
                 }
                 let checked = self.here();
