@@ -1,6 +1,6 @@
 +++
 title = "The virtual camera won't load on Linux: Telescope"
-description = "“Key was rejected by service”, “The virtual camera won't open”, Secure Boot, v4l2loopback, module in use."
+description = "“Key was rejected by service”, “Couldn't set up the virtual camera”, “v4l2loopback isn't installed”, Secure Boot, v4l2loopback, module in use."
 weight = 4
 
 [extra]
@@ -8,13 +8,15 @@ nav = "The virtual camera won't load"
 group = "Getting started"
 hint = "A missing package, Secure Boot or another app"
 h1 = "The virtual camera won't load"
-lede = "On Linux the virtual camera is a kernel module called `v4l2loopback`. These are the ways it fails to load."
+lede = "Telescope shows “Couldn't set up the virtual camera” on Linux. The text under it names the reason."
 covers = ["docs/setup.md", "docs/troubleshooting.md", "rust/crates/outputs/src/linux_setup.rs"]
 checked = "8ca8eafdf"
 +++
 
 {% <first> %}
-## Is the package installed? {#package}
+## "v4l2loopback isn't installed" {#package}
+
+Install it from your distro. Telescope can't do that for you.
 
 {% <tabs group="distro" label="Your distro"> %}
 {% <tab key="debian" name="Debian, Ubuntu, Mint"> %}
@@ -49,7 +51,7 @@ Then click **Start streaming** again. You can also load it from **Virtual camera
 
 ## "Key was rejected by service" {#secure-boot}
 
-Secure Boot is on, and the computer doesn't trust the key the module is signed with. You enrol that key once.
+Secure Boot is on and the computer doesn't trust the key the module is signed with. You have to enrol that key once.
 
 1. Queue the key. It asks you to make up a password that you need once after the restart.
 
@@ -77,7 +79,7 @@ sudo mokutil --import /etc/pki/akmods/certs/public_key.der
 If you built the module with DKMS, use `/var/lib/dkms/mok.pub`.
 {% </tab> %}
 {% <tab key="nobara" name="Nobara"> %}
-Nobara ships the module signed already. You shouldn't need this.
+Nobara ships the module signed already. You don't need this.
 {% </tab> %}
 {% <tab key="arch" name="Arch"> %}
 Arch doesn't set up a signing key for you. If Secure Boot is on, sign the module with your own key, or turn Secure Boot off.
@@ -93,26 +95,28 @@ Arch doesn't set up a signing key for you. If Secure Boot is on, sign the module
 Turning Secure Boot off in the firmware settings works too, and turns it off for everything.
 {% </fold> %}
 
+If the setup checklist shows **Blocked by Secure Boot**:
+
 {% <upcoming version="5.4.0"> %}
-The setup checklist shows **Blocked by Secure Boot** with the command for your computer, when it finds the key. **Restart to finish** means the key is queued and only the restart is left. Telescope shows the command and doesn't run it for you.
+That means the same thing. The checklist has the command for your computer if it finds the key. Copy it and run it in a terminal. **Restart to finish** means the key is queued and only the restart is left.
 {% </upcoming> %}
 
 ## "Virtual camera is set up differently" {#differently}
 
 Another app, often OBS's own virtual camera, loaded the module with other settings. Close that app, click **Unload** under **Virtual camera & phone** in Settings (or run `sudo modprobe -r v4l2loopback`), then click **Start streaming** again.
 
-## "module in use" when changing the canvas size {#in-use}
+## "Failed: still in use" when you change the canvas size {#in-use}
 
-OBS or another app still holds the camera. Telescope keeps the old size. Close every app using it and apply the size again.
+OBS or another app has the camera open. Close every app that uses it and apply the size again.
 
 ## The camera is gone after a restart {#after-restart}
 
-The module isn't loaded at boot, and starting a stream loads it again. To load it at every startup, leave **Also switch it on at every startup** ticked in the password dialog, or switch on **Load when the computer starts** under **Virtual camera & phone** in Settings.
-
-## "Cannot mount AppImage" {#appimage}
-
-That's Telescope itself failing to open, see [Telescope won't start](@/troubleshooting/start-and-update.md#appimage).
+Click **Start streaming** and it's back. To have it there after every restart, leave **Also switch it on at every startup** ticked in the password dialog, or switch on **Load when the computer starts** under **Virtual camera & phone** in Settings.
 
 ## It loads now {#after}
 
-Carry on with [picking Telescope in your app](@/guides/phone-webcam-linux.md#pick). Still stuck? [Report it](@/troubleshooting/report-a-bug.md).
+Carry on with [picking Telescope in your app](@/guides/phone-webcam-linux.md#pick).
+
+## None of this helped {#ask}
+
+[Report it](@/troubleshooting/report-a-bug.md) with the exact message and the name of your distro.
