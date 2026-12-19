@@ -190,6 +190,18 @@ impl crate::CommandEncoder for super::CommandEncoder {
                 .raw
                 .reset_command_pool(self.raw, vk::CommandPoolResetFlags::default())
         };
+        // Telescope patch: give back what a frame with many passes grew the pool to, see PATCH.txt
+        if self.free.len() > ALLOCATION_GRANULARITY as usize {
+            let extra = self.free.split_off(ALLOCATION_GRANULARITY as usize);
+            unsafe { self.device.raw.free_command_buffers(self.raw, &extra) };
+            if self.device.can_trim_command_pool() {
+                unsafe {
+                    self.device
+                        .raw
+                        .trim_command_pool(self.raw, vk::CommandPoolTrimFlags::empty())
+                };
+            }
+        }
     }
 
     unsafe fn transition_buffers<'a, T>(&mut self, barriers: T)
