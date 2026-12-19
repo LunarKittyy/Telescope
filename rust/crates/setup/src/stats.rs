@@ -765,7 +765,8 @@ impl Plugin for StatsPlugin {
             about: n_("See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses.").into(),
             when_off: n_("Without the Stats plugin there's no Stats card. The stream is not affected.").into(),
             optional: true,
-            category: "streaming".into(),
+            category: "extras".into(),
+            cards_like: "streaming".into(),
             icon: "chip".into(),
             ..Default::default()
         }

@@ -7,6 +7,7 @@
     "connection",
     "lenslink",
     "microphone",
+    "mobcam",
     "monitoring",
     "name_tag",
     "network_stream",
@@ -254,6 +255,7 @@
           }
         ]
       },
+      "mobcam": {},
       "network_stream": {
         "streams": [
           {

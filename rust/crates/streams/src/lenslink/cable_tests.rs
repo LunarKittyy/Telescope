@@ -151,7 +151,7 @@ fn a_missing_service_is_said_and_only_windows_is_told_what_to_install() {
     });
     for windows in [false, true] {
         let mut plugin = LensLinkPlugin::new(None).without_discovery().with_usb(nobody.clone());
-        plugin.windows = windows;
+        plugin.cable.windows = windows;
         plugin.set_config(&json!({"phones": [{"id": "lenslink:1", "name": "Desk iPhone", "udid": usb_phone(1).udid}]})).unwrap();
         let mut host = FakeHost::new();
         plugin.setup(&mut host);
@@ -207,5 +207,5 @@ fn a_phone_added_over_wifi_keeps_working_beside_the_same_one_on_a_cable() {
     assert_eq!(plugin.source(&plugin.added.saved[0]).url(), "lenslink://192.168.1.20:9979");
 
     plugin.shutdown(&mut host);
-    assert!(plugin.cable_watcher.is_none());
+    assert!(!plugin.cable.follows());
 }

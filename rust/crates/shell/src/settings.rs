@@ -412,7 +412,7 @@ fn plan(window: &Rc<Window>) -> Result<Plan, String> {
     sections.push((crate::card_order::SHELL.to_string(), crate::card_order::settings_section()));
     let (panel, off, categories) = {
         let state = window.state.borrow();
-        let categories: std::collections::HashMap<String, String> = state.slots.iter().map(|s| (s.info.name.clone(), s.info.category.clone())).collect();
+        let categories: std::collections::HashMap<String, String> = state.slots.iter().map(|s| (s.info.name.clone(), s.info.card_group().to_string())).collect();
         let running = state.slots.iter().map(|s| s.info.name.clone()).collect();
         let download: Box<dyn Download> = match &state.vision {
             Some(service) => Box::new(VisionDownload::new(service.clone())),

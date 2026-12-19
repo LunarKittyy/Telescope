@@ -1848,8 +1848,8 @@ fn network_scenes(scenes: &mut Vec<Scene>) {
 
 #[cfg(test)]
 mod tests {
-    // The plugins that say category = "extras" themselves in Python
-    const IN_EXTRAS: [&str; 5] = ["mcp", "onboarding", "presets", "shortcuts", "updates"];
+    // The plugins listed under Extras on purpose
+    const IN_EXTRAS: [&str; 9] = ["adjustments", "mcp", "monitoring", "onboarding", "presets", "setup", "shortcuts", "stats", "updates"];
 
     #[test]
     fn the_built_in_plugins_frame_order_is_the_one_written_down() {

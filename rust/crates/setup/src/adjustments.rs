@@ -623,7 +623,8 @@ impl Plugin for AdjustmentsPlugin {
             title: n_("Adjustments").into(),
             about: n_("Lists the changes Telescope makes for a smoother stream, with a button to undo each one.").into(),
             when_off: n_("Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before.").into(),
-            category: "streaming".into(),
+            category: "extras".into(),
+            cards_like: "streaming".into(),
             icon: "sliders".into(),
             header_side: "right".into(),
             ..Default::default()
