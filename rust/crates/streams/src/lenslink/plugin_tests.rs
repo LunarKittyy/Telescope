@@ -82,7 +82,7 @@ fn a_found_phone_is_added_in_one_press_and_followed_to_a_new_address() {
 
     announce(&mut plugin, &mut host, &[seen("Test iPhone", "192.168.1.31")]);
     assert_eq!(offered(&host).sources[0].sub, "iPhone with LensLink \u{b7} 192.168.1.31");
-    let source = LensLinkSource::saved(&plugin.added.saved[0], plugin.seen.clone(), plugin.mics.of(&plugin.added.saved[0].id, false));
+    let source = LensLinkSource::saved(&plugin.added.saved[0], plugin.seen.clone(), plugin.mics.of(&plugin.added.saved[0].id, false), usbmux::Daemon::system());
     assert_eq!(source.resolve(&OpenStop::default()).unwrap(), "192.168.1.31:9979".parse().unwrap());
 }
 
@@ -124,7 +124,7 @@ fn a_followed_phone_that_stops_announcing_is_not_looked_for_at_its_old_address()
     announce(&mut plugin, &mut host, &[seen("Test iPhone", "192.168.1.30")]);
     plugin.on_event(&mut host, &Event::FoundSourceAdded { source_id: "lenslink:Test iPhone".into() });
     announce(&mut plugin, &mut host, &[]);
-    let source = LensLinkSource::saved(&plugin.added.saved[0], plugin.seen.clone(), plugin.mics.of(&plugin.added.saved[0].id, false));
+    let source = LensLinkSource::saved(&plugin.added.saved[0], plugin.seen.clone(), plugin.mics.of(&plugin.added.saved[0].id, false), usbmux::Daemon::system());
 
     // It waits for the phone, wherever that turns up
     let seen_now = plugin.seen.clone();

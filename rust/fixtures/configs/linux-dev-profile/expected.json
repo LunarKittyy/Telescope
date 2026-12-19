@@ -8,6 +8,7 @@
     "connection",
     "lenslink",
     "microphone",
+    "mobcam",
     "monitoring",
     "network_stream",
     "onboarding",
@@ -202,6 +203,7 @@
         "power": true,
         "stream_size": true
       },
+      "mobcam": {},
       "browser_camera": {
         "address": "192.168.1.10",
         "fps": 30,

@@ -174,6 +174,8 @@ pub struct ConnectionPlugin {
     found: Vec<FoundSource>,
     /// Kinds of source other plugins offer in Add a source, by id, and why the address on the open one's step wasn't taken.
     kinds: BTreeMap<String, SourceKindOffer>,
+    /// What each kind found plugged in, with its note about the cable.
+    plugged: BTreeMap<String, (Vec<FoundSource>, String)>,
     step_error: String,
     /// The choice picked on the open step, as its place among the kind's.
     step_choice: usize,
@@ -225,7 +227,7 @@ impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
             link, shared, poster: None, sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None,
-            updating_phone: false, update_note: None, add: None, add_open: false, add_kind: String::new(), found: Vec::new(), kinds: BTreeMap::new(), step_error: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
+            updating_phone: false, update_note: None, add: None, add_open: false, add_kind: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -1209,8 +1211,10 @@ impl ConnectionPlugin {
             }
             firewall::Firewall::Ufw => (tr("ufw may block the phone"),
                 tr("ufw is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."), blocked.command.clone(), String::new()),
-            firewall::Firewall::Firewalld => (tr("firewalld blocks the phone"),
+            firewall::Firewall::Firewalld if blocked.known => (tr("firewalld blocks the phone"),
                 tr("firewalld doesn't open Telescope's ports on this network. Run this to open them."), blocked.command.clone(), String::new()),
+            firewall::Firewall::Firewalld => (tr("firewalld may block the phone"),
+                tr("firewalld is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."), blocked.command.clone(), String::new()),
         }
     }
 
@@ -1283,6 +1287,9 @@ impl ConnectionPlugin {
         put("send-to-after", json!(after));
         put("error", json!(if step.is_some() { self.step_error.as_str() } else { "" }));
         put("step-found", json!(if step.is_some() { self.found.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect() } else { Vec::new() }));
+        let (plugged, note) = step.and_then(|k| self.plugged.get(&k.id)).map_or((&[][..], ""), |(rows, note)| (rows.as_slice(), note.as_str()));
+        put("step-plugged", json!(plugged.iter().filter(|f| of_kind(&f.id, &self.add_kind)).map(found_row).collect::<Vec<_>>()));
+        put("step-plugged-note", json!(note));
         if let Some(flow) = self.net_flow.as_ref().filter(|_| self.add_kind == "phone-network") {
             let view = flow.view();
             let paired = flow.step == net_pair::Step::Paired;
@@ -2148,7 +2155,7 @@ impl Plugin for ConnectionPlugin {
             name: NAME.into(),
             title: "Devices and connection".into(),
             about: "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB.".into(),
-            category: "streaming".into(),
+            category: "sources".into(),
             icon: "connection".into(),
             pinned: true,
             required: true,
@@ -2253,6 +2260,12 @@ impl Plugin for ConnectionPlugin {
                 self.found.extend(sources.iter().filter(|f| of_kind(&f.id, kind)).cloned());
                 self.show_found(host);
             }
+            Event::PluggedKindSources { kind, sources, note } => {
+                self.plugged.insert(kind.clone(), (sources.clone(), note.clone()));
+                if self.add_open && self.add_kind == *kind {
+                    self.render_add(host, true);
+                }
+            }
             Event::SourceKindOffered { offer } => {
                 self.kinds.insert(offer.id.clone(), offer.clone());
                 self.refresh_picker(host);
@@ -2263,6 +2276,7 @@ impl Plugin for ConnectionPlugin {
             }
             Event::SourceKindRemoved { kind } => {
                 self.kinds.remove(kind);
+                self.plugged.remove(kind);
                 self.found.retain(|f| !of_kind(&f.id, kind));
                 if self.add_kind == *kind {
                     self.add_kind.clear();
@@ -2523,7 +2537,7 @@ impl Plugin for ConnectionPlugin {
         if status.ready {
             return true;
         }
-        if status.loaded {
+        if status.taken {
             let command = "sudo modprobe -r v4l2loopback";
             host.show_issue("start", Issue {
                 title: tr("Virtual camera is set up differently"),
@@ -3021,7 +3035,7 @@ mod tests {
     impl FakeOutputs {
         fn new(loaded: bool) -> Arc<FakeOutputs> {
             Arc::new(FakeOutputs {
-                status: Mutex::new(SetupStatus { loaded, ..SetupStatus::default() }),
+                status: Mutex::new(SetupStatus { loaded, taken: loaded, ..SetupStatus::default() }),
                 result: Mutex::new(SetupResult { ok: true, message: "ok".into(), command: None }),
                 asked: Mutex::default(),
                 none: Default::default(),
@@ -3189,7 +3203,8 @@ mod tests {
         assert!(matches!(&issue.actions[0].does, IssueDoes::OpenUrl { url } if url == "copy:sudo modprobe -r v4l2loopback"));
 
         e.host.issues.clear();
-        outputs.status.lock().unwrap().loaded = false;
+        // Loaded by someone else, but Telescope's camera can be added: the same question as with nothing loaded
+        outputs.status.lock().unwrap().taken = false;
         assert!(!e.start(true));
         assert!(e.vcam_open());
         e.answer_vcam(false, false);

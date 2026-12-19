@@ -27,18 +27,20 @@ pub struct VcamState {
     pub installed: bool,
     /// Linux: why Secure Boot won't load it (SetupStatus::secure_boot).
     pub secure_boot: String,
+    /// Linux: another app's cameras are loaded and Telescope's can't be added (SetupStatus::taken).
+    pub taken: bool,
     /// Linux: the command that fixes it, to copy (installs the module, or enrols its key).
     pub command: String,
 }
 
 impl VcamState {
     fn to_json(&self) -> Value {
-        json!({"ready": self.ready, "installed": self.installed, "secure_boot": self.secure_boot, "command": self.command})
+        json!({"ready": self.ready, "installed": self.installed, "secure_boot": self.secure_boot, "taken": self.taken, "command": self.command})
     }
 
     fn from_json(v: &Value) -> VcamState {
         let text = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
-        VcamState { ready: v.get("ready") == Some(&json!(true)), installed: v.get("installed") == Some(&json!(true)), secure_boot: text("secure_boot"), command: text("command") }
+        VcamState { ready: v.get("ready") == Some(&json!(true)), installed: v.get("installed") == Some(&json!(true)), secure_boot: text("secure_boot"), taken: v.get("taken") == Some(&json!(true)), command: text("command") }
     }
 }
 
@@ -187,6 +189,7 @@ impl Onboarding {
                     tr("Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it.")),
                 "not_enrolled" => (tr("Blocked by Secure Boot"),
                     tr("Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen.")),
+                _ if self.vcam.taken => (tr("Set up differently"), tr("Another app loaded v4l2loopback without Telescope's camera. Close that app, run this command, then check again.")),
                 _ => (tr("Not installed"), tr(LINUX_INSTALL_HINT)),
             };
             let mut s = tipped(step("Virtual camera", text, "status_warn", false, tr("Check again"), false), tip);
@@ -580,6 +583,8 @@ mod tests {
         assert_eq!((env.step(0)["text"].as_str(), env.step(0)["kind"].as_str()), (Some("Blocked by Secure Boot"), Some("status_warn")));
         assert_eq!(env.step(0)["command"], command);
         assert_eq!(env.step(0)["button"], "Check again");
+        linux_vcam(&mut env, VcamState { taken: true, command: "sudo modprobe -r v4l2loopback".into(), ..Default::default() });
+        assert_eq!((env.step(0)["text"].as_str(), env.step(0)["command"].as_str()), (Some("Set up differently"), Some("sudo modprobe -r v4l2loopback")));
         linux_vcam(&mut env, VcamState { secure_boot: "pending".into(), ..Default::default() });
         assert_eq!(env.step(0)["text"], "Restart to finish");
         linux_vcam(&mut env, VcamState { command: "sudo apt install v4l2loopback-dkms".into(), ..Default::default() });

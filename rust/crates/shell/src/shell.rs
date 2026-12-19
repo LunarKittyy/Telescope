@@ -1019,7 +1019,7 @@ impl State {
         };
         if let Some(card) = &card {
             let region = Region::from_name(&card.region);
-            self.panels.place_named(region, i, info.pinned, &info.category, &info.name);
+            self.panels.place_named(region, i, info.pinned, info.card_group(), &info.name);
         }
         let slot = &mut self.slots[i];
         (slot.card, slot.header, slot.tray, slot.defaults) = (card, header, tray, defaults);
@@ -1112,7 +1112,7 @@ impl State {
             tried.push(("header".into(), crate::compile::compile("window.slint", &text, vec![file], "TelescopeWindow").map(drop)));
         }
         for s in &sections {
-            let (place, files) = crate::settings::section_place(name, s, 0, 0, &slot.info.category);
+            let (place, files) = crate::settings::section_place(name, s, 0, 0, slot.info.card_group());
             let text = crate::doc::settings(1, None, None, &[place]);
             let ui = format!("settings {}{}", s.id, if s.footer.is_some() { " (or its footer)" } else { "" });
             tried.push((ui, crate::compile::compile("settings.slint", &text, files, "TelescopeSettings").map(drop)));

@@ -58,7 +58,7 @@ Telescope loads a plugin you're working on straight from its folder when it runs
 - `name` is your plugin's id, made of lowercase letters, digits and `_`, starting with a letter and 2 to 32 characters long. A name Windows keeps for a device (`con`, `nul`, `com1`) is refused. Your settings are saved under it. Don't change it once people use your plugin or their settings won't find their way back.
 - `title`, `version`, `author` and `description` show on the Plugins tab. Write the description for someone who hasn't heard of your plugin.
 - `api` is the plugin API you wrote it for, which is `2` (Python plugins were `1`). It only goes up for a change that would break existing plugins.
-- `category` picks the group on the Plugins tab: `camera`, `look`, `vision` (People), `preview`, `on_screen`, `sound` or `streaming`. Any other value lands under Extras.
+- `category` picks the group on the Plugins tab: `sources` (for something that brings pictures in), `camera`, `look`, `vision` (People), `preview`, `on_screen`, `sound` or `streaming`. Any other value lands under Extras.
 - `when_off` tells people what goes missing when they switch your plugin off.
 - `repo` is an optional `https://` link to your plugin's source, shown next to the author. A GitHub address also lets Telescope tell people about new versions (see [Sharing it](#sharing-it)).
 - `permissions` lists the parts of the host API your plugin needs that could surprise someone. See the table under [Events and the host](#events-and-the-host).

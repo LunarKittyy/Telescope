@@ -394,6 +394,9 @@ msgstr "Aplikasi lain sedang menggunakan webcam. Tutup webcam di aplikasi terseb
 msgid "Another app loaded v4l2loopback with other settings and without {device}. Close that app and run this command to give Telescope control:"
 msgstr "Aplikasi lain memuat v4l2loopback dengan pengaturan lain dan tanpa {device}. Tutup aplikasi tersebut dan jalankan perintah ini untuk memberikan kontrol kepada Telescope:"
 
+msgid "Another app loaded v4l2loopback without Telescope's camera. Close that app, run this command, then check again."
+msgstr ""
+
 msgid "Another app may be using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "Aplikasi lain mungkin sedang menggunakan webcam. Tutup webcam di aplikasi tersebut, lalu mulai streaming di sini."
 
@@ -931,6 +934,12 @@ msgstr "Pastikan pengirim masih berjalan."
 
 msgid "Check that the webcam is plugged in."
 msgstr "Pastikan webcam terpasang."
+
+msgid "Check the cable and go live in Moblin"
+msgstr ""
+
+msgid "Check the cable and start the camera in LensLink"
+msgstr ""
 
 msgid "Check the cable and the phone app."
 msgstr "Periksa kabel dan aplikasi ponsel."
@@ -2234,6 +2243,9 @@ msgstr "Umum"
 msgid "Get LensLink"
 msgstr ""
 
+msgid "Get Moblin"
+msgstr ""
+
 msgid "Get VB-Cable"
 msgstr "Dapatkan VB-Cable"
 
@@ -2286,6 +2298,9 @@ msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Kembali ke satu kamera. Gunakan Tambahkan kamera untuk menyiapkan yang lain lagi."
 
 msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
+
+msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
 msgstr ""
 
 msgid "Go to the next line."
@@ -2658,6 +2673,9 @@ msgstr "Info tentang penyiapan Anda untuk disertakan dalam laporan bug"
 
 msgid "Install"
 msgstr "Instal"
+
+msgid "Install Apple Devices or iTunes to use a USB cable."
+msgstr ""
 
 msgid "Install LensLink on the iPhone and start its camera."
 msgstr ""
@@ -3325,10 +3343,10 @@ msgstr "Cerminkan untuk aplikasi yang membalik kamera"
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "Bahasa Anda belum ada, atau ada teks yang terasa keliru?"
 
-msgid "Moblin Mobcam"
+msgid "Moblin"
 msgstr ""
 
-msgid "Moblin Mobcam is removed from the source picker."
+msgid "Moblin is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Mode"
@@ -4289,6 +4307,9 @@ msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devi
 msgstr ""
 
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
+msgstr ""
+
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 msgstr ""
 
 msgid "Plug it in again to add it"
@@ -5278,6 +5299,9 @@ msgstr "Disetel untuk output di {camera}, tetapi tidak ada stream yang berjalan 
 msgid "Set up"
 msgstr ""
 
+msgid "Set up differently"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr "Siapkan kamera virtual tambahan"
 
@@ -6042,7 +6066,7 @@ msgstr "Streaming dari program di komputer ini yang membagikan gambarnya melalui
 msgid "Stream from the LensLink camera on your iPhone."
 msgstr ""
 
-msgid "Stream from the Moblin app on an iPhone."
+msgid "Stream from the Moblin app on your iPhone over a USB cable."
 msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
@@ -6064,9 +6088,6 @@ msgstr "Streaming"
 msgctxt "status"
 msgid "Streaming"
 msgstr "Streaming"
-
-msgid "Streaming and devices"
-msgstr "Streaming dan perangkat"
 
 #, python-brace-format
 msgid "Streaming at {size} and {fps} fps until the phone cools down."
@@ -6319,6 +6340,10 @@ msgstr "Ketuk"
 
 #, python-brace-format
 msgid "Tap Accept on {phone} to finish."
+msgstr ""
+
+#, python-brace-format
+msgid "Tap Trust on the iPhone and open {app}."
 msgstr ""
 
 msgid "Tap a point"
@@ -6618,11 +6643,14 @@ msgstr "AI belum mengubah apa pun."
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Kartu Kamera memiliki fitur Penajaman dan Pengurangan noise bawaan ponsel. Menggunakan keduanya akan membuat tampilan lebih buruk."
 
-msgid "The LensLink camera app over Wi-Fi"
+msgid "The LensLink camera app over Wi-Fi or USB"
 msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
 msgstr "Komponen Linux yang menyediakan kamera virtual"
+
+msgid "The Moblin app over a USB cable"
+msgstr ""
 
 msgid "The On Air webhook failed"
 msgstr "Webhook On Air gagal"
@@ -7002,7 +7030,7 @@ msgstr ""
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Ponsel perlu mengirim H.264 dengan warna standar. Matikan HEVC, HDR, dan Log di LensLink."
 
-msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
 msgstr ""
 
 #, python-brace-format
@@ -8741,6 +8769,12 @@ msgstr ""
 msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
 msgstr ""
 
+msgid "firewalld is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
+msgstr ""
+
+msgid "firewalld may block the phone"
+msgstr ""
+
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
 msgstr "fokus fokus peaking zebra warna semu false colour scope waveform parade vectorscope histogram eksposur monitor kisi panduan aturan sepertiga rasio emas komposisi pembingkaian focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
@@ -8817,6 +8851,12 @@ msgstr ""
 
 #, python-brace-format
 msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone with Moblin"
+msgstr ""
+
+msgid "iPhone with Moblin · USB"
 msgstr ""
 
 msgid "iPhone's IP address"
@@ -11210,6 +11250,9 @@ msgstr "∞"
 
 #~ msgid "Stream from the LensLink camera on your phone."
 #~ msgstr "Streaming dari kamera LensLink di ponsel Anda."
+
+#~ msgid "Streaming and devices"
+#~ msgstr "Streaming dan perangkat"
 
 #~ msgid "Streaming from webcams and capture cards plugged into this computer."
 #~ msgstr "Streaming dari webcam dan capture card yang tersambung ke komputer ini."

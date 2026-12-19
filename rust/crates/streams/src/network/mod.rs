@@ -210,7 +210,7 @@ impl Plugin for NetworkStreamPlugin {
             title: n_("Network stream").into(),
             about: n_("Take H.264 video from an app or camera over RTSP, SRT or RTMP.").into(),
             when_off: n_("Network streams are removed from Add a source and the source picker.").into(),
-            category: "streaming".into(),
+            category: "sources".into(),
             icon: "stream".into(),
             lab: true,
             ..PluginInfo::default()

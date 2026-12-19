@@ -206,7 +206,11 @@ enum SceneFirewall {
 impl telescope_link::firewall::System for SceneFirewall {
     fn run(&self, _program: &str, args: &[String], limit: Option<std::time::Duration>) -> Option<(i32, String)> {
         match self {
-            SceneFirewall::Firewalld => Some(if args[0] == "--state" { (0, "running".into()) } else { (1, "no".into()) }),
+            SceneFirewall::Firewalld => Some(match args.first().map(String::as_str) {
+                Some("is-active") => (0, "active".into()),
+                Some("--system") => (0, "b false".into()),
+                _ => (0, String::new()),
+            }),
             // Only Allow has no time limit: it waits for the person
             SceneFirewall::Windows(_) if limit.is_some() => Some((0, "network=4 on=1 allow=0 block=0".into())),
             SceneFirewall::Windows(Some(code)) => Some((*code, String::new())),
@@ -1789,6 +1793,22 @@ fn lenslink_scenes(scenes: &mut Vec<Scene>) {
             w.call_ui_with("connection", "card", "add-kind-picked", &[json!("lenslink")]);
         })
     }));
+    scenes.push(Scene::new("lenslink-step-plugged", move || {
+        lenslink_setup(dialog(), WIDTH_THREE_COL, 900.0, false, |w| {
+            w.call_ui("connection", "card", "add-source");
+            w.call_ui_with("connection", "card", "add-kind-picked", &[json!("lenslink")]);
+            w.emit(telescope_core::Event::PluggedKindSources { kind: "lenslink".into(), note: String::new(), sources: vec![telescope_core::event::FoundSource {
+                id: "lenslink:usb:1".into(), name: "iPhone".into(), kind: "iPhone with LensLink".into(), address: "USB".into(), icon: "video".into() }] });
+        })
+    }));
+    scenes.push(Scene::new("lenslink-step-cable-note", move || {
+        lenslink_setup(dialog(), WIDTH_THREE_COL, 900.0, false, |w| {
+            w.call_ui("connection", "card", "add-source");
+            w.call_ui_with("connection", "card", "add-kind-picked", &[json!("lenslink")]);
+            w.emit(telescope_core::Event::PluggedKindSources { kind: "lenslink".into(), sources: Vec::new(),
+                note: "Install Apple Devices or iTunes to use a USB cable.".into() });
+        })
+    }));
     scenes.push(Scene::new("lenslink-step-error", move || {
         lenslink_setup(dialog(), WIDTH_THREE_COL, 900.0, false, |w| {
             w.call_ui("connection", "card", "add-source");
@@ -1862,8 +1882,8 @@ fn network_scenes(scenes: &mut Vec<Scene>) {
 
 #[cfg(test)]
 mod tests {
-    // The plugins that say category = "extras" themselves in Python
-    const IN_EXTRAS: [&str; 5] = ["mcp", "onboarding", "presets", "shortcuts", "updates"];
+    // The plugins listed under Extras on purpose
+    const IN_EXTRAS: [&str; 9] = ["adjustments", "mcp", "monitoring", "onboarding", "presets", "setup", "shortcuts", "stats", "updates"];
 
     #[test]
     fn the_built_in_plugins_frame_order_is_the_one_written_down() {

@@ -186,7 +186,7 @@ impl Window {
     fn show_card_order(&self) {
         let (running, next, pending, categories) = {
             let st = self.state.borrow();
-            let categories: Vec<(String, String)> = st.slots.iter().map(|s| (s.info.name.clone(), s.info.category.clone())).collect();
+            let categories: Vec<(String, String)> = st.slots.iter().map(|s| (s.info.name.clone(), s.info.card_group().to_string())).collect();
             (st.running_card_layout(), st.saved_card_layout(), st.card_layout_restart_pending(), categories)
         };
         let places = places(&next);
