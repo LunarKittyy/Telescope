@@ -21,9 +21,8 @@
 
   /* the app's window in its own pixels, scaled as a whole */
   .app { position: absolute; left: 64px; top: 258px; width: 1640px; height: 740px; transform: scale(0.7024); transform-origin: 0 0; border-radius: 12px; overflow: hidden; background: var(--app) 0 0 / 100% 100%; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.12), 0 34px 80px rgba(0, 0, 0, 0.55); }
-  .feed, .mini { position: absolute; background: var(--picture) 50% 50% / cover; }
+  .feed { position: absolute; background: var(--picture) 50% 50% / cover; }
   .feed { left: 432px; top: 141.7px; width: 762px; height: 428.6px; }
-  .mini { left: 101.5px; top: 451.8px; width: 265px; height: 149px; border-radius: 3px; }
   .camera-card { position: absolute; left: 1211px; top: 76px; width: 412px; height: 254px; background: var(--camera) 0 0 / 100% 100%; }
   .glow { position: absolute; z-index: -1; left: 120px; top: 270px; width: 1040px; height: 420px; background: var(--picture) 50% 50% / 100% 100%; filter: blur(80px) saturate(1.8) brightness(1.2); opacity: 0.5; }
 </style>
@@ -32,7 +31,7 @@
   <div class="glow"></div>
   <div class="lockup"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#aa9cf5"/><circle cx="32" cy="32" r="14" fill="#0f1216"/><ellipse cx="27" cy="27" rx="4" ry="2.6" fill="#fff" fill-opacity="0.3" transform="rotate(-30 27 27)"/></svg>Telescope</div>
   <p class="tagline">A camera studio for Linux and Windows.</p>
-  <div class="app"><div class="feed"></div><div class="mini"></div><div class="camera-card"></div></div>
+  <div class="app"><div class="feed"></div><div class="camera-card"></div></div>
 </div>
 <script>
   const q = new URLSearchParams(location.search), root = document.documentElement;

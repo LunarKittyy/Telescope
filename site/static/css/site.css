@@ -172,7 +172,6 @@ img, video { display: block; max-width: 100%; }
 .app { position: relative; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1); background: #1b1b1b; }
 .app .window { width: 100%; }
 .app .feed { position: absolute; left: 26.341%; width: 46.463%; top: 19.15%; }
-.app .mini { position: absolute; left: 6.19%; top: 61.05%; width: 16.16%; height: auto; border-radius: 3px; }
 .app .camera-card { position: absolute; left: 73.841%; width: 25.122%; top: 10.27%; }
 .studio { --try: 24px; }
 .studio .call { position: absolute; left: -28px; bottom: calc(40px + 10px + var(--try)); }
@@ -185,7 +184,7 @@ img, video { display: block; max-width: 100%; }
   /* too small to read as a whole window: the picture, the Camera card and the call at a readable size */
   .studio { margin-top: 36px; display: grid; gap: 10px; --call: calc(100vw - 2 * var(--gutter)); }
   .app { display: grid; gap: 10px; overflow: visible; box-shadow: none; background: none; border-radius: 0; }
-  .app .window, .app .mini { display: none; }
+  .app .window { display: none; }
   .glow { inset: -90px -60px; }
   .glow > div { inset: 70px 40px 54%; }
   .app .feed, .app .camera-card { position: relative; inset: auto; width: 100%; border-radius: 10px; }
