@@ -7,6 +7,8 @@ use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
+use telescope_core::accessory::{PRODUCT_IDS, VENDOR_ID};
+use telescope_core::link::CableAccess;
 
 const RULE_DIRS: [&str; 4] = ["/etc/udev/rules.d", "/run/udev/rules.d", "/usr/local/lib/udev/rules.d", "/usr/lib/udev/rules.d"];
 
@@ -21,10 +23,10 @@ enum Grant {
     AtTheSeat,
 }
 
-/// Whether this process, as things are now, could open a phone in accessory mode.
-pub fn accessory_allowed() -> bool {
+/// Whether this process, as things are now, could open a phone in accessory mode. Reads the rules and asks logind, no device.
+pub fn access() -> CableAccess {
     let uid = own_uid();
-    uid == 0 || allowed(&RULE_DIRS.map(Path::new), uid, seat_user)
+    if uid == 0 { CableAccess::Allowed } else { access_in(&RULE_DIRS.map(Path::new), uid, seat_user) }
 }
 
 /// Changes when the rules or who sits at this computer do, so a refusal can be tried again.
@@ -64,9 +66,17 @@ fn answer_within(command: &mut Command, wait: Duration) -> Option<String> {
     Some(said.trim().to_string()).filter(|s| status.success() && !s.is_empty())
 }
 
-fn allowed(dirs: &[&Path], uid: u32, seat: impl Fn() -> Option<u32>) -> bool {
+fn access_in(dirs: &[&Path], uid: u32, seat: impl Fn() -> Option<u32>) -> CableAccess {
     let grants = grants_in(dirs);
-    grants.contains(&Grant::Anyone) || grants.contains(&Grant::AtTheSeat) && seat() == Some(uid)
+    if grants.contains(&Grant::Anyone) {
+        CableAccess::Allowed
+    } else if !grants.contains(&Grant::AtTheSeat) {
+        CableAccess::NoRule
+    } else if seat() == Some(uid) {
+        CableAccess::Allowed
+    } else {
+        CableAccess::SeatOnly
+    }
 }
 
 fn stamp_of(dirs: &[&Path], seat: Option<u32>) -> u64 {
@@ -119,9 +129,9 @@ fn line_grant(file: &str, line: &str) -> Option<Grant> {
         let held = match name {
             "ATTR{idVendor}" | "ATTRS{idVendor}" if test => {
                 vendor = true;
-                op == "==" && matches(value, "18d1")
+                op == "==" && matches(value, &usb_id(VENDOR_ID))
             }
-            "ATTR{idProduct}" | "ATTRS{idProduct}" if test => op == "==" && matches(value, "2d00") && matches(value, "2d01"),
+            "ATTR{idProduct}" | "ATTRS{idProduct}" if test => op == "==" && PRODUCT_IDS.iter().all(|&id| matches(value, &usb_id(id))),
             "SUBSYSTEM" | "SUBSYSTEMS" if test => holds("usb"),
             "DEVTYPE" | "ENV{DEVTYPE}" if test => holds("usb_device"),
             "ACTION" if test => holds("add"),
@@ -145,6 +155,11 @@ fn line_grant(file: &str, line: &str) -> Option<Grant> {
         }
     }
     grant.filter(|_| vendor)
+}
+
+/// An id as udev reads it from the device.
+fn usb_id(id: u16) -> String {
+    format!("{id:04x}")
 }
 
 /// udev's match patterns: alternatives split by |, each with *, ? and [].
@@ -178,8 +193,8 @@ fn matches(patterns: &str, text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const OURS: &str = r#"SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d0[0145]", TAG+="uaccess""#;
+    use telescope_core::accessory::RULE as OURS;
+    use CableAccess::{Allowed, NoRule, SeatOnly};
 
     #[test]
     fn a_rule_counts_only_when_it_really_opens_both_accessory_ids() {
@@ -210,15 +225,16 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("telescope-rules-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let dirs = [dir.as_path()];
+        assert_eq!(access_in(&dirs, 1000, || Some(1000)), NoRule);
         std::fs::write(dir.join("70-telescope-aoa.rules"), OURS).unwrap();
-        assert!(allowed(&dirs, 1000, || Some(1000)));
-        assert!(!allowed(&dirs, 1000, || None), "a computer with nobody at it");
-        assert!(!allowed(&dirs, 1000, || Some(1001)), "somebody else is at it");
+        assert_eq!(access_in(&dirs, 1000, || Some(1000)), Allowed);
+        assert_eq!(access_in(&dirs, 1000, || None), SeatOnly, "a computer with nobody at it");
+        assert_eq!(access_in(&dirs, 1000, || Some(1001)), SeatOnly, "somebody else is at it");
         let before = stamp_of(&dirs, Some(1000));
         assert_ne!(before, stamp_of(&dirs, Some(1001)));
         std::fs::write(dir.join("71-open.rules"), r#"ATTR{idVendor}=="18d1", MODE="0666""#).unwrap();
         assert_ne!(before, stamp_of(&dirs, Some(1000)));
-        assert!(allowed(&dirs, 1000, || None));
+        assert_eq!(access_in(&dirs, 1000, || None), Allowed);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -230,9 +246,9 @@ mod tests {
         std::fs::create_dir_all(&lib).unwrap();
         let dirs = [etc.as_path(), lib.as_path()];
         std::fs::write(lib.join("51-open.rules"), r#"ATTR{idVendor}=="18d1", MODE="0666""#).unwrap();
-        assert!(allowed(&dirs, 1000, || None));
+        assert_eq!(access_in(&dirs, 1000, || None), Allowed);
         std::os::unix::fs::symlink("/dev/null", etc.join("51-open.rules")).unwrap();
-        assert!(!allowed(&dirs, 1000, || None));
+        assert_eq!(access_in(&dirs, 1000, || None), NoRule);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

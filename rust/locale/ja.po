@@ -111,6 +111,9 @@ msgstr "より新しいTelescopeが既にインストールされています。
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "一方のスマートフォンのISO感度範囲の上限/下限に達したか、2台のスマートフォンで共通のシャッター速度がありません。可能な限り近い値でマッチングされました。"
 
+msgid "A phone that's still plugged in keeps access until you unplug it."
+msgstr ""
+
 msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
 msgstr "プラグインはこのコンピューター上で何でも実行できます。配布元を信頼できる場合のみオンにしてください。"
 
@@ -295,6 +298,9 @@ msgstr "スマートフォンのTelescopeでマイクを許可してください
 
 msgid "Almost done"
 msgstr "もうすぐ完了"
+
+msgid "Already allowed"
+msgstr ""
 
 msgid "Already open? Quit it and open it again."
 msgstr ""
@@ -3667,9 +3673,6 @@ msgstr "データ未送信"
 msgid "Not set up"
 msgstr ""
 
-msgid "Not set up: Telescope uses adb over the cable"
-msgstr ""
-
 msgid "Not streaming"
 msgstr "ストリーミング停止中"
 
@@ -3683,6 +3686,9 @@ msgstr "未同期"
 #, python-brace-format
 msgid "Not using USB: {reason}."
 msgstr "USBを使用していません: {reason}。"
+
+msgid "Not working"
+msgstr ""
 
 msgid "Notes"
 msgstr "ノート"
@@ -4643,6 +4649,9 @@ msgstr "すべてのゾーンを削除します。ゾーンがない場合は、
 msgid "Remove source"
 msgstr ""
 
+msgid "Remove the USB rule and set it up again, because the one on this computer doesn't give access."
+msgstr ""
+
 msgid "Remove the download?"
 msgstr "ダウンロードを削除しますか？"
 
@@ -4680,9 +4689,6 @@ msgstr "{paths}を削除しました"
 
 #, python-brace-format
 msgid "Removed {path}"
-msgstr ""
-
-msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
 msgstr ""
 
 msgid "Removing…"
@@ -5287,9 +5293,6 @@ msgstr "仮想カメラ、そのサイズ、追加のカメラ、映像とマイ
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "仮想カメラ、スマートフォン版アプリ、ペアリングを順を追って設定します。"
 
-msgid "Set up: Telescope can use the cable without adb"
-msgstr ""
-
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "AIアプリに許可される操作をデフォルトに戻します。アクティビティ ログと取り消し履歴はリセットされません。"
 
@@ -5552,6 +5555,9 @@ msgstr "左右に並べる"
 
 msgid "Side by side suits a headset or a 3D screen and red and cyan suits glasses."
 msgstr "サイド バイ サイドはヘッドセットや3Dディスプレイに適しており、赤/シアンはメガネに適しています。"
+
+msgid "Sign in at this computer itself to use the cable without adb, because only the person there is allowed to."
+msgstr ""
 
 msgid "Sign on another device"
 msgstr "別のデバイスにサインを表示"
@@ -6348,6 +6354,9 @@ msgstr "Telescope - 映像プレビュー"
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "TelescopeはGoogleからadb（約{size}）をダウンロードし、現在のユーザー用に保存できます。adbはGoogleのソフトウェアであり、Android SDKライセンスが適用されます（<a href=\"{url}\">ライセンスを読む</a>）。<br><br>Wi-Fiならadbなしでも動作します。"
 
+msgid "Telescope can use the USB cable without adb."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescopeは撮影時刻に基づいて映像を一致させることができません（両方のスマートフォンに最新のスマートフォン版アプリが必要です）。それぞれ最新の映像が使用されます。"
 
@@ -6508,6 +6517,9 @@ msgstr "Telescopeがストリーミングを停止しました"
 msgid "Telescope switched graphics card"
 msgstr "Telescopeがグラフィック カードを切り替えました"
 
+msgid "Telescope uses adb over the cable until you set up the USB link."
+msgstr ""
+
 msgid "Telescope was installed but its folder wasn't where expected. Open it from the Start menu."
 msgstr "Telescopeはインストールされましたが、フォルダーが想定された場所にありませんでした。スタート メニューから開いてください。"
 
@@ -6534,6 +6546,12 @@ msgstr "Telescope {version}が利用可能です"
 #, python-brace-format
 msgid "Telescope {version} is available."
 msgstr "Telescope {version}が利用可能です。"
+
+msgid "Telescope's USB rule is on this computer."
+msgstr ""
+
+msgid "Telescope's USB rule isn't on this computer."
+msgstr ""
 
 msgid "Telescope's mic is live"
 msgstr "Telescopeのマイクがオン"
@@ -7360,6 +7378,9 @@ msgstr "この設定はIntelのグラフィックスには効果がありませ�
 msgid "This computer"
 msgstr "このコンピューター"
 
+msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
+msgstr ""
+
 msgid "This computer couldn't set up the video connection."
 msgstr "このコンピューターで映像接続を設定できませんでした。"
 
@@ -7946,6 +7967,9 @@ msgstr "選んだサイズを使う"
 
 msgid "Use zoom"
 msgstr "ズームを使う"
+
+msgid "Using adb"
+msgstr ""
 
 #, python-brace-format
 msgid "Using {card}"

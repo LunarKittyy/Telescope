@@ -111,6 +111,9 @@ msgstr "Versi Telescope yang lebih baru sudah terinstal. Salinan ini dibiarkan t
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "Rentang ISO salah satu ponsel habis atau kedua ponsel tidak memiliki kecepatan shutter yang sama. Hasil pencocokan sedekat mungkin yang dicapai."
 
+msgid "A phone that's still plugged in keeps access until you unplug it."
+msgstr ""
+
 msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
 msgstr "Plugin dapat melakukan apa saja di komputer Anda. Hanya aktifkan jika Anda mempercayai sumbernya."
 
@@ -295,6 +298,9 @@ msgstr "Izinkan mikrofon di Telescope pada ponsel"
 
 msgid "Almost done"
 msgstr "Hampir selesai"
+
+msgid "Already allowed"
+msgstr ""
 
 msgid "Already open? Quit it and open it again."
 msgstr ""
@@ -3667,9 +3673,6 @@ msgstr "Tidak mengirim apa pun"
 msgid "Not set up"
 msgstr ""
 
-msgid "Not set up: Telescope uses adb over the cable"
-msgstr ""
-
 msgid "Not streaming"
 msgstr "Tidak streaming"
 
@@ -3683,6 +3686,9 @@ msgstr "Tidak sinkron"
 #, python-brace-format
 msgid "Not using USB: {reason}."
 msgstr "Tidak menggunakan USB: {reason}."
+
+msgid "Not working"
+msgstr ""
 
 msgid "Notes"
 msgstr "Catatan"
@@ -4643,6 +4649,9 @@ msgstr "Hapus semua zona. Jika tidak ada, seluruh gambar dipantau."
 msgid "Remove source"
 msgstr ""
 
+msgid "Remove the USB rule and set it up again, because the one on this computer doesn't give access."
+msgstr ""
+
 msgid "Remove the download?"
 msgstr "Ingin menghapus unduhan?"
 
@@ -4680,9 +4689,6 @@ msgstr "Berhasil menghapus {paths}"
 
 #, python-brace-format
 msgid "Removed {path}"
-msgstr ""
-
-msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
 msgstr ""
 
 msgid "Removing…"
@@ -5287,9 +5293,6 @@ msgstr "Siapkan kamera virtual, ukurannya, kamera tambahan, serta batas video da
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "Siapkan kamera virtual, aplikasi ponsel, dan penyandingan langkah demi langkah."
 
-msgid "Set up: Telescope can use the cable without adb"
-msgstr ""
-
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "Kembalikan izin tindakan aplikasi AI ke default. Log aktivitas dan riwayat pembatalan tidak direset."
 
@@ -5552,6 +5555,9 @@ msgstr "Berdampingan"
 
 msgid "Side by side suits a headset or a 3D screen and red and cyan suits glasses."
 msgstr "Berdampingan cocok untuk headset atau layar 3D, dan merah sian cocok untuk kacamata."
+
+msgid "Sign in at this computer itself to use the cable without adb, because only the person there is allowed to."
+msgstr ""
 
 msgid "Sign on another device"
 msgstr "Tanda di perangkat lain"
@@ -6348,6 +6354,9 @@ msgstr "Telescope - Pratinjau Video"
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope dapat mengunduh adb dari Google (sekitar {size}) dan menyimpannya untuk pengguna Anda. adb adalah software dari Google dan Lisensi Android SDK mereka berlaku (<a href=\"{url}\">baca di sini</a>).<br><br>Wi-Fi dapat berfungsi tanpa adb."
 
+msgid "Telescope can use the USB cable without adb."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope tidak dapat mencocokkan gambar berdasarkan waktu pengambilannya (kedua ponsel memerlukan aplikasi ponsel yang lebih baru). Gambar terbaru dari masing-masing ponsel yang digunakan."
 
@@ -6508,6 +6517,9 @@ msgstr "Telescope menghentikan streaming"
 msgid "Telescope switched graphics card"
 msgstr "Telescope beralih kartu grafis"
 
+msgid "Telescope uses adb over the cable until you set up the USB link."
+msgstr ""
+
 msgid "Telescope was installed but its folder wasn't where expected. Open it from the Start menu."
 msgstr "Telescope telah diinstal tetapi foldernya tidak berada di lokasi yang diharapkan. Buka dari menu Mulai."
 
@@ -6534,6 +6546,12 @@ msgstr "Telescope {version} tersedia"
 #, python-brace-format
 msgid "Telescope {version} is available."
 msgstr "Telescope {version} tersedia."
+
+msgid "Telescope's USB rule is on this computer."
+msgstr ""
+
+msgid "Telescope's USB rule isn't on this computer."
+msgstr ""
 
 msgid "Telescope's mic is live"
 msgstr "Mikrofon Telescope aktif"
@@ -7360,6 +7378,9 @@ msgstr "Pilihan ini tidak berpengaruh pada grafis Intel."
 msgid "This computer"
 msgstr "Komputer ini"
 
+msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
+msgstr ""
+
 msgid "This computer couldn't set up the video connection."
 msgstr "Komputer ini tidak dapat menyiapkan koneksi video."
 
@@ -7946,6 +7967,9 @@ msgstr "Pakai ukuran yang saya pilih"
 
 msgid "Use zoom"
 msgstr "Pakai zoom"
+
+msgid "Using adb"
+msgstr ""
 
 #, python-brace-format
 msgid "Using {card}"

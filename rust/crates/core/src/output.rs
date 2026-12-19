@@ -114,9 +114,6 @@ pub enum SetupAction {
     RemoveAll,
 }
 
-/// Linux: the udev rule that lets Telescope open a phone in USB accessory mode (written by the setup, looked for by the link).
-pub const USB_RULE_PATH: &str = "/etc/udev/rules.d/70-telescope-aoa.rules";
-
 /// SetupResult::message when the person said no at the password prompt. Compared, never shown, so it stays as it is.
 pub const SETUP_CANCELLED: &str = "Cancelled.";
 /// Slot 0's node, as the Linux setup makes it.
