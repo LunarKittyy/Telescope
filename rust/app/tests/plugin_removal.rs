@@ -766,17 +766,14 @@ fn remove_lenslink(video: Option<Vec<Vec<u8>>>) {
 #[test]
 fn an_added_iphone_is_still_a_source_after_a_restart() {
     let dir = telescope_core::testing::scratch_dir("lenslink-restart");
-    let has_it = |w: &Window| w.streams.plugin_sources.borrow().contains_key("lenslink:1");
     let w = build(&dir, None);
-    w.emit(telescope_core::Event::SourceAddressEntered { kind: "lenslink".into(), address: "192.168.1.20".into(), choice: String::new() });
-    w.process();
-    assert!(has_it(&w));
+    let id = add_source(&w, "lenslink", "", "192.168.1.20");
     assert!(w.state.borrow_mut().save_now());
     w.shut_down();
     window::forget();
 
     let again = build(&dir, None);
-    assert!(has_it(&again));
+    assert_eq!(added(&again, "lenslink"), BTreeSet::from([id]));
     again.shut_down();
     window::forget();
 }
@@ -784,18 +781,97 @@ fn an_added_iphone_is_still_a_source_after_a_restart() {
 #[test]
 fn an_added_network_stream_is_still_a_source_after_a_restart() {
     let dir = telescope_core::testing::scratch_dir("network-restart");
-    let has_it = |w: &Window| w.streams.plugin_sources.borrow().contains_key("network:1");
     let w = build(&dir, None);
-    w.emit(telescope_core::Event::SourceAddressEntered { kind: "network".into(), address: "9000".into(), choice: "srt".into() });
-    w.process();
-    assert!(has_it(&w));
+    let id = add_source(&w, "network", "srt", "9000");
     assert!(w.state.borrow_mut().save_now());
     w.shut_down();
     window::forget();
 
     let again = build(&dir, None);
-    assert!(has_it(&again));
+    assert_eq!(added(&again, "network"), BTreeSet::from([id]));
     again.shut_down();
+    window::forget();
+}
+
+/// The ids of the added sources of one kind.
+fn added(w: &Window, kind: &str) -> BTreeSet<String> {
+    w.streams.plugin_sources.borrow().keys().filter(|id| id.starts_with(&format!("{kind}:"))).cloned().collect()
+}
+
+/// Adds a source the way the Add a source dialog does and gives the id it got.
+fn add_source(w: &Rc<Window>, kind: &str, choice: &str, address: &str) -> String {
+    let before = added(w, kind);
+    w.emit(telescope_core::Event::SourceAddressEntered { kind: kind.into(), address: address.into(), choice: choice.into() });
+    w.process();
+    let mut new = added(w, kind).into_iter().filter(|id| !before.contains(id));
+    let id = new.next().expect("a new source");
+    assert_eq!(new.next(), None);
+    id
+}
+
+/// What the settings file holds under a source's id: its name in Sources, its virtual camera and its own settings.
+fn saved_under(dir: &Path, id: &str) -> [Value; 3] {
+    let cfg = ConfigFile::at(dir.join(CONFIG_FILENAME)).load();
+    [&cfg["plugin_configs"]["connection"]["source_names"], &cfg["output_slots"], &cfg["devices"]].map(|by_id| by_id[id].clone())
+}
+
+#[test]
+fn a_source_added_after_a_reset_or_a_removal_never_gets_an_old_ones_settings() {
+    for (kind, choice, first, second, third) in [("lenslink", "", "192.168.1.20", "192.168.1.21", "192.168.1.22"), ("network", "srt", "9000", "9001", "9002")] {
+        let dir = telescope_core::testing::scratch_dir("added-source-ids");
+        let restart = |w: Rc<Window>| {
+            w.shut_down();
+            window::forget();
+            build(&dir, None)
+        };
+        let w = build(&dir, None);
+        let old = add_source(&w, kind, choice, first);
+        assert!(w.state.borrow_mut().save_now());
+        w.shut_down();
+        window::forget();
+        assert!(ConfigFile::at(dir.join(CONFIG_FILENAME)).update(|cfg| {
+            cfg["plugin_configs"]["connection"]["source_names"][&old] = "Desk".into();
+            cfg["output_slots"][&old] = 2.into();
+            cfg["devices"][&old]["plugin_configs"]["name_tag"]["name"] = "Old".into();
+        }));
+        let before = saved_under(&dir, &old);
+        assert!(before.iter().all(|v| !v.is_null()), "{before:?}");
+
+        let w = build(&dir, None);
+        w.state.borrow_mut().reset_all_settings().unwrap();
+        let w = restart(w);
+        assert_eq!(added(&w, kind), BTreeSet::from([old.clone()]), "a reset keeps the {kind} sources people added");
+        assert_eq!(saved_under(&dir, &old)[..2], before[..2], "and what goes with them");
+        let new = add_source(&w, kind, choice, second);
+        assert!(w.state.borrow_mut().save_now());
+        assert_ne!(new, old);
+        assert_eq!(saved_under(&dir, &new)[0], Value::Null, "{new} came with a name");
+
+        // Removing the newest and adding another doesn't hand its id on either
+        w.emit(telescope_core::Event::ForgetSourceRequested { source_id: new.clone() });
+        w.process();
+        let again = add_source(&w, kind, choice, third);
+        assert!(again != old && again != new, "{again}");
+        w.shut_down();
+        window::forget();
+    }
+}
+
+/// A file that was reset by an older Telescope, which dropped the added sources but left what was saved under their ids.
+#[test]
+fn a_new_source_skips_what_an_earlier_reset_left_behind() {
+    let dir = telescope_core::testing::scratch_dir("added-source-leftovers");
+    assert!(ConfigFile::at(dir.join(CONFIG_FILENAME)).update(|cfg| {
+        cfg["version"] = 3.into();
+        for id in ["lenslink:1", "network:1"] {
+            cfg["plugin_configs"]["connection"]["source_names"][id] = "Desk".into();
+            cfg["output_slots"][id] = 2.into();
+        }
+    }));
+    let w = build(&dir, None);
+    assert_ne!(add_source(&w, "lenslink", "", "192.168.1.20"), "lenslink:1");
+    assert_ne!(add_source(&w, "network", "srt", "9000"), "network:1");
+    w.shut_down();
     window::forget();
 }
 

@@ -177,13 +177,12 @@ impl NetworkStreamPlugin {
         if let Some(there) = self.saved.iter().find(|s| s.stream().as_ref() == Ok(&stream)) {
             return host.emit(Event::SourceAdded { source_id: there.id.clone() });
         }
-        let next = 1 + self.saved.iter().filter_map(|s| s.id.rsplit(':').next()?.parse::<u32>().ok()).max().unwrap_or(0);
         let address = match &stream {
             NetworkStream::Rtsp { url } => url.clone(),
             NetworkStream::SrtListen { port } | NetworkStream::RtmpListen { port } => port.to_string(),
         };
         let numbered = self.saved.iter().any(|s| s.protocol == protocol);
-        let saved = Saved { id: format!("{KIND}:{next}"), protocol: protocol.into(), address, numbered };
+        let saved = Saved { id: crate::new_source_id(KIND), protocol: protocol.into(), address, numbered };
         let Some(source) = self.source(&saved) else { return };
         host.add_stream_source(source);
         let source_id = saved.id.clone();

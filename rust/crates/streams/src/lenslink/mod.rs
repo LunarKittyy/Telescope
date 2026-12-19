@@ -203,8 +203,7 @@ impl LensLinkPlugin {
     }
 
     fn add(&mut self, host: &mut dyn Host, mut saved: Saved) {
-        let next = 1 + self.saved.iter().filter_map(|s| s.id.rsplit(':').next()?.parse::<u32>().ok()).max().unwrap_or(0);
-        saved.id = format!("{KIND}:{next}");
+        saved.id = crate::new_source_id(KIND);
         host.add_stream_source(self.source(&saved));
         let source_id = saved.id.clone();
         self.saved.push(saved);
