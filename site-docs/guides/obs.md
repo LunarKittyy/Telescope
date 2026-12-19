@@ -1,11 +1,11 @@
 +++
 title = "Use Telescope with OBS"
 description = "Use Telescope in OBS as a webcam or a video source. Spout, PipeWire, Flatpak."
-weight = 12
+weight = 7
 
 [extra]
 nav = "Telescope with OBS"
-group = "More cameras"
+group = "Set up"
 hint = "As a webcam or as a video source"
 h1 = "Telescope with OBS"
 lede = "Add Telescope to a scene as a webcam. There's also a way to hand OBS the picture directly, without going through the webcam."

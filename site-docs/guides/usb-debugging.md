@@ -1,7 +1,7 @@
 +++
 title = "Turn on USB debugging on Android: Telescope"
 description = "Turn on USB debugging on a Pixel, Samsung, Xiaomi, OnePlus, OPPO or realme phone in three short steps."
-weight = 5
+weight = 4
 
 [extra]
 nav = "Turn on USB debugging"

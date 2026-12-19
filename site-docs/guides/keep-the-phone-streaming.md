@@ -1,7 +1,7 @@
 +++
 title = "Keep the phone streaming with its screen off: Telescope"
 description = "Keep the stream going with the phone's screen off. Battery settings, black screen, heat."
-weight = 13
+weight = 15
 
 [extra]
 nav = "Keep the phone streaming"

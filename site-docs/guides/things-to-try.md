@@ -1,7 +1,7 @@
 +++
 title = "Things to try with Telescope"
 description = "Night sky, field monitor, watching animals, a microscope, a teleprompter and other things to do with a phone camera."
-weight = 16
+weight = 17
 
 [extra]
 nav = "Things to try"

@@ -1,7 +1,7 @@
 +++
 title = "Blur or replace your background: Telescope"
 description = "Blur the room behind you or replace it, with or without a green screen."
-weight = 7
+weight = 9
 
 [extra]
 nav = "Blur or replace the background"

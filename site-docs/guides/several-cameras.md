@@ -1,7 +1,7 @@
 +++
 title = "Multi-camera studio for Linux and Windows: Telescope"
 description = "Run up to four cameras and put them in one picture, with layouts and transitions."
-weight = 10
+weight = 12
 
 [extra]
 nav = "Several cameras in one picture"

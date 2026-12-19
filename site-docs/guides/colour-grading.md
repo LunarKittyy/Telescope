@@ -1,7 +1,7 @@
 +++
 title = "Colour grade a webcam or camera live: Telescope"
 description = "Colour grade a live camera with wheels, curves and .cube LUT files."
-weight = 8
+weight = 11
 
 [extra]
 nav = "Colour grade your picture"

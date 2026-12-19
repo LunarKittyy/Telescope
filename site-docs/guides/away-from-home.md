@@ -1,11 +1,11 @@
 +++
 title = "Use a phone camera from far away: Telescope"
 description = "Use a phone that isn't at home as a camera, through Tailscale."
-weight = 15
+weight = 14
 
 [extra]
 nav = "Use a phone from far away"
-group = "Day to day"
+group = "More cameras"
 hint = "Over Tailscale, without opening ports"
 h1 = "Use a phone from far away"
 lede = "A phone at a friend's place or at the cottage can be your camera. Tailscale joins your devices into one private network. Telescope uses it without any setting."
