@@ -56,7 +56,8 @@ export component W inherits Window {
     let code = ElementHandle::find_by_accessible_label(&w, "Pairing code").next().expect("the code");
     let side = code.size();
     assert!(side.width == side.height && side.width > 0.0, "{side:?}");
-    assert_eq!(side.width, (size as f32 + 8.0) * 6.0);
+    // The code and the four clear modules each side of it, 4px each
+    assert_eq!(side.width, (size as f32 + 8.0) * 4.0);
     assert!(ElementHandle::find_by_accessible_label(&w, "Back").next().is_some());
     w.set_property("paired", Value::Bool(true)).unwrap();
     offscreen::pump();

@@ -664,6 +664,7 @@ impl Settings {
         let _ = ui.set_global_callback("Reveal", "show", move |args| {
             if let (Some(st), [_, SValue::Number(y), _, SValue::Number(h)]) = (weak.upgrade(), args) {
                 st.reveal(*y as f32, *h as f32);
+                crate::appearance::tell_revealed(&st.ui, *y, *h);
             }
             SValue::Void
         });

@@ -79,9 +79,10 @@ fn a_card_fades_itself_when_idle_and_has_no_buttons_without_a_surface() {
 
 #[test]
 fn a_status_is_a_status_not_a_paragraph() {
-    // The few places a sentence is the point: a question a dialog asks before it does something, or a licence line
+    // The few places a sentence is the point: a question a dialog asks before it does something, a licence line, or what a step of
+    // the Add a source dialog says to do, which wraps since a cut one can't be followed
     const SENTENCES: &[(&str, usize)] = &[
-        ("link/ui/connection.slint", 4),
+        ("link/ui/connection.slint", 9),
         ("effects/ui/composite_editor.slint", 3),
     ];
     let mut problems = Vec::new();

@@ -17,6 +17,10 @@ export global FoldText {
 // bring it into view like QScrollArea.ensureWidgetVisible. Window coordinates.
 export global Reveal {
     callback show(length, length, length, length);
+    // Where the last one is, for a dialog that scrolls by itself: its top, its height, and how many there have been
+    in-out property <length> y;
+    in-out property <length> height;
+    in-out property <int> count;
 }
 
 // "Reorder cards" in a card header's right-click menu: the window opens its dialog.

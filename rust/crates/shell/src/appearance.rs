@@ -39,6 +39,15 @@ fn wire_commands(ui: &ComponentInstance) {
     });
 }
 
+/// Tells a dialog that scrolls by itself where the control is that just got keyboard focus.
+pub fn tell_revealed(ui: &ComponentInstance, y: f64, height: f64) {
+    let _ = ui.set_global_property("Reveal", "y", Value::Number(y));
+    let _ = ui.set_global_property("Reveal", "height", Value::Number(height));
+    if let Ok(Value::Number(count)) = ui.get_global_property("Reveal", "count") {
+        let _ = ui.set_global_property("Reveal", "count", Value::Number(count + 1.0));
+    }
+}
+
 /// Writes what is picked into a window's globals.
 pub fn apply_to(ui: &ComponentInstance, appearance: &Appearance) {
     let number = |value: f64| Value::Number(value);
