@@ -3,7 +3,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *
 # The pose model looks for people. It finds the shark in this crop with Mirror on, and not in the photo as it is
-wide = photo("lens-15", view=(96, 9, 1440), mirror=True)
+wide = photo("lens-15", view=SET.get("framing_view", (96, 9, 1440)), mirror=True)
 N, ON, BACK = round(9.0 * FPS), 1.6, 8.4
 lines = [{"on": i / FPS >= ON, "framing": 10, "speed": 5, "room": 0} for i in range(N)]
 start = bgr(wide)

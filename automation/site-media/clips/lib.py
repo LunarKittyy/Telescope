@@ -21,6 +21,8 @@ def lerp(a, b, k): return a + (b - a) * k
 
 # another folder to take the lens pictures from, for a set on other paper (render.py, shoot.py and banner.py read it too)
 PICTURES = Path(os.environ.get("SITE_MEDIA_PICTURES") or ROOT.parent.parent / "site" / "media" / "pictures")
+# what a set of photos needs set differently, from its clips.json
+SET = json.loads((PICTURES / "clips.json").read_text()) if (PICTURES / "clips.json").exists() else {}
 
 def photo(name, size=(W, H), view=None, mirror=False):
     """A PNG of one of the photos in scenes/common or the site's pictures at the clips' size, for the effect command. view is (left, top, width) in the photo's pixels, after mirroring."""
