@@ -88,6 +88,9 @@ export struct AddView {
     send-to-after: string,
     error: string,
     step-found: [FoundRow],
+    // What that kind found plugged in, and what the cable still needs ("" for nothing)
+    step-plugged: [FoundRow],
+    step-plugged-note: string,
     // Pairing a phone found on the network: the code both screens show ("123 456" or ""), how it stands, its kind ("", "ok",
     // "warn", "err"), whether Codes match is offered and whether Try again is
     code: string,
@@ -590,7 +593,28 @@ component AddSourceBody inherits VerticalLayout {
                     }
                 }
             }
-            VerticalLayout {
+            if view.step-plugged.length > 0: VerticalLayout {
+                spacing: Theme.u(2);
+                Text { text: @tr("Plugged in"); font-family: Theme.font; font-size: Theme.small; font-weight: 600; color: Theme.ink; }
+                ScrollList {
+                    cap: 4 * (Theme.row + Theme.u(6));
+                    gutter: view.step-plugged.length > 4;
+                    for f in view.step-plugged: FoundLine {
+                        item: f;
+                        hue: root.hue;
+                        add => { root.add-found(f.id); }
+                    }
+                }
+            }
+            if view.step-plugged-note != "": HelpRow {
+                icon: Icons.usb;
+                label: "USB";
+                hue: root.hue;
+                text: view.step-plugged-note;
+                kind: "status_dim";
+            }
+            // A kind that's only reached over its cable has no address to type
+            if view.field-label != "": VerticalLayout {
                 spacing: Theme.u(2);
                 Text { text: view.field-label; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; color: Theme.ink; accessible-role: none; }
                 TextField {
@@ -666,7 +690,7 @@ component AddSourceBody inherits VerticalLayout {
                 if (view.paired || view.kind == "" || view.kind == "phone-network") { root.closed(); } else { root.address = ""; root.back(); }
             }
         }
-        if view.address-step: Button {
+        if view.address-step && view.field-label != "": Button {
             text: @tr("Add");
             role: "primary";
             dialog: true;
@@ -769,6 +793,8 @@ export component ConnectionCard inherits Card {
     in property <string> send-to-after;
     in property <string> error;
     in property <[FoundRow]> step-found;
+    in property <[FoundRow]> step-plugged;
+    in property <string> step-plugged-note;
     callback add-address(string);
     callback add-found(string);
     callback add-link;
@@ -954,6 +980,7 @@ export component ConnectionCard inherits Card {
                         address-step: root.address-step, choices: root.choices, choice: root.choice, how-to: root.how-to, link-text: root.link-text, link-url: root.link-url,
                         field-label: root.field-label, placeholder: root.placeholder, field-value: root.field-value,
                         send-to-before: root.send-to-before, send-to-after: root.send-to-after, error: root.error, step-found: root.step-found,
+                        step-plugged: root.step-plugged, step-plugged-note: root.step-plugged-note,
                     };
                     address-entered(text) => { root.add-address(text); }
                     add-found(id) => { root.add-found(id); }

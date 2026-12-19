@@ -21,6 +21,7 @@ pub enum Keep {
 pub const KEPT: &[(&str, Keep)] = &[
     ("connection", Keep::Whole),
     ("lenslink", Keep::Only(&["phones"])),
+    ("mobcam", Keep::Only(&["phones"])),
     ("network_stream", Keep::Only(&["streams"])),
     ("presets", Keep::Whole),
     ("notes", Keep::Only(&["sets", "current"])),

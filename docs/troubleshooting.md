@@ -54,7 +54,7 @@ Secure Boot is on and the key `v4l2loopback` is signed with isn't enrolled on yo
 The module isn't loaded at boot. Starting a stream loads it again. Leave **Also switch it on at every startup** ticked in the dialog that comes up when a stream starts, or switch on **Load when the computer starts** under Virtual camera & phone in Settings.
 
 **Linux: "Virtual camera is set up differently"**
-Another app (OBS's own virtual camera, for example) already loaded the module with different settings. Close that app, click **Unload** under Virtual camera & phone in Settings (or run `sudo modprobe -r v4l2loopback`) and click **Start streaming** again.
+Another app (OBS's own virtual camera, for example) already loaded the module with different settings and `v4l2loopback-ctl` is missing. With it Telescope adds its camera beside the others. Install `v4l2loopback-utils` (Debian, Ubuntu, Arch) and click **Start streaming** again. Or close that app, click **Unload** under Virtual camera & phone in Settings (or run `sudo modprobe -r v4l2loopback`) and start again.
 
 **Canvas change fails with "module in use" on Linux**
 OBS or another app still holds the device. Telescope keeps the old size and starts the stream again at it, with a message that the change was blocked. Close every app using the virtual camera and apply the size again.
@@ -92,7 +92,7 @@ The two apps are on different versions from before Telescope moved its ports (th
 - **Windows Firewall blocks phones here:** either the network counts as **Public** (Windows' choice for a new Wi-Fi) or Windows has a rule blocking Telescope, which it adds when its own firewall question is cancelled. Click **Allow** and confirm the admin prompt. That adds a rule for Telescope's program and ports, only for devices on your local network, and removes the rules that block this copy of Telescope
 - **Admin access was refused** (Windows): the admin prompt was answered with No or timed out and nothing changed. Click **Allow** again
 - **Couldn't change Windows Firewall:** Windows couldn't add the rule. Open Windows Security, **Firewall & network protection**, **Allow an app through firewall** and tick Telescope there
-- **ufw may block the phone** and **firewalld blocks the phone** (Linux): copy the command shown there and run it in a terminal. Telescope can't read ufw's rules without root. Its line shows up after 15 seconds without a pairing, even if the ports are open already
+- **ufw may block the phone**, **firewalld may block the phone** and **firewalld blocks the phone** (Linux): copy the command shown there and run it in a terminal. Telescope can't read ufw's rules without root and some firewalld setups want your password to show theirs, which Telescope doesn't ask for. Both "may block" lines show up after 15 seconds without a pairing, even if the ports are open already
 
 Pairing with **Add** under **Found on your network** in the Sources tab connects from the computer to the phone and works with the ports closed. So does streaming afterwards.
 

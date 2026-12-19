@@ -128,6 +128,12 @@ pub struct SetupStatus {
     pub loaded: bool,
     /// Slot 0's camera exists, so a stream can go to it.
     pub ready: bool,
+    /// Linux: the module is loaded without that camera and it can't be added beside the others (no v4l2loopback-ctl).
+    #[serde(default)]
+    pub taken: bool,
+    /// Linux: there's a camera at the node Telescope sets up for OBS.
+    #[serde(default)]
+    pub obs_node: bool,
     /// Linux: Telescope's boot-time files exist.
     pub persisted: bool,
     /// Linux: the udev rule that lets Telescope use the USB cable without adb is in place. Separate from the cameras.

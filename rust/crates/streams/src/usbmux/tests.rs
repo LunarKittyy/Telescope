@@ -2,6 +2,7 @@ use super::fake::{self, usb_phone, Phone};
 use super::*;
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
@@ -25,8 +26,8 @@ fn connect_error(daemon: &Daemon) -> Error {
 #[test]
 fn connects_to_the_first_usb_phone_that_accepts_and_then_is_a_plain_pipe() {
     let phones = vec![
-        Phone { id: 3, connection: "Network", result: 0 },
-        Phone { id: 4, connection: "USB", result: REFUSED },
+        Phone { connection: "Network", result: 0, ..usb_phone(3) },
+        Phone { connection: "USB", result: REFUSED, ..usb_phone(4) },
         usb_phone(5),
     ];
     let mux = fake::start(phones, |mut socket| socket.write_all(b"hello").unwrap());
@@ -44,11 +45,11 @@ fn connects_to_the_first_usb_phone_that_accepts_and_then_is_a_plain_pipe() {
 fn says_why_there_is_no_connection() {
     let none = fake::start(Vec::new(), |_| {});
     assert!(matches!(connect_error(&none.daemon), Error::NoDevice));
-    let wifi_only = fake::start(vec![Phone { id: 1, connection: "Network", result: 0 }], |_| {});
+    let wifi_only = fake::start(vec![Phone { connection: "Network", result: 0, ..usb_phone(1) }], |_| {});
     assert!(matches!(connect_error(&wifi_only.daemon), Error::NoDevice));
-    let closed = fake::start(vec![Phone { id: 1, connection: "USB", result: REFUSED }], |_| {});
+    let closed = fake::start(vec![Phone { connection: "USB", result: REFUSED, ..usb_phone(1) }], |_| {});
     assert!(matches!(connect_error(&closed.daemon), Error::Refused));
-    let gone = fake::start(vec![Phone { id: 1, connection: "USB", result: 2 }], |_| {});
+    let gone = fake::start(vec![Phone { connection: "USB", result: 2, ..usb_phone(1) }], |_| {});
     assert!(matches!(connect_error(&gone.daemon), Error::Failed(reason) if reason == "Connect failed with result 2"));
     let unused = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
     assert!(matches!(connect_error(&Daemon::Tcp(unused)), Error::Daemon(_)));
@@ -90,7 +91,7 @@ fn a_stop_ends_a_silent_daemon_at_once() {
 
 #[test]
 fn a_phone_that_doesnt_answer_leaves_time_for_the_next() {
-    let phones = vec![Phone { id: 1, connection: "USB", result: fake::STALL }, usb_phone(2)];
+    let phones = vec![Phone { result: fake::STALL, ..usb_phone(1) }, usb_phone(2)];
     let mux = fake::start(phones, |mut socket| socket.write_all(b"hello").unwrap());
     let mut socket = connect(&mux.daemon, 9979, Instant::now() + Duration::from_secs(3), &OpenStop::default()).unwrap();
     assert_eq!(&greeting(&mut socket), b"hello");
@@ -98,7 +99,7 @@ fn a_phone_that_doesnt_answer_leaves_time_for_the_next() {
 
 #[test]
 fn a_stop_during_one_phone_doesnt_try_the_next() {
-    let phones = vec![Phone { id: 1, connection: "USB", result: fake::STALL }, usb_phone(2)];
+    let phones = vec![Phone { result: fake::STALL, ..usb_phone(1) }, usb_phone(2)];
     let mux = fake::start(phones, |_| {});
     let open = OpenStop::default();
     let (stop, requests) = (open.clone(), mux.requests.clone());
@@ -168,4 +169,64 @@ fn speaks_to_the_daemons_unix_socket() {
     assert!(matches!(connect_error(&Daemon::Unix(path.clone())), Error::NoDevice));
     peer.join().unwrap();
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_udid_picks_that_phone_among_two() {
+    let phones = vec![usb_phone(1), usb_phone(2)];
+    let second = phones[1].udid.clone();
+    let mux = fake::start(phones, |mut socket| socket.write_all(b"hello").unwrap());
+    connect_phone(&mux.daemon, Some(&second), 9979, soon(), &OpenStop::default()).unwrap();
+    let requests = mux.requests.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[1]["DeviceID"], 2);
+    drop(requests);
+    let gone = connect_phone(&mux.daemon, Some("00008101-FFFF"), 9979, soon(), &OpenStop::default());
+    assert!(matches!(gone, Err(Error::NoDevice)));
+}
+
+#[test]
+fn a_tap_on_trust_and_the_name_are_read_from_the_phone() {
+    let phones = vec![Phone { name: "Test iPhone", ..usb_phone(1) }, Phone { trusted: false, ..usb_phone(2) }];
+    let (first, second) = (phones[0].udid.clone(), phones[1].udid.clone());
+    let mux = fake::start(phones, |_| {});
+    let open = OpenStop::default();
+    assert_eq!(trusted(&mux.daemon, &first, soon(), &open), Some(true));
+    assert_eq!(trusted(&mux.daemon, &second, soon(), &open), Some(false));
+    assert_eq!(trusted(&mux.daemon, "</string>", soon(), &open), None);
+    assert_eq!(device_name(&mux.daemon, 1, &open).as_deref(), Some("Test iPhone"));
+    assert_eq!(device_name(&mux.daemon, 2, &open), None);
+    mux.set_up(false);
+    assert_eq!(trusted(&mux.daemon, &first, soon(), &open), None);
+}
+
+#[test]
+fn the_watcher_follows_cables_and_a_service_that_goes_and_comes_back() {
+    let mux = fake::start(vec![usb_phone(1), Phone { connection: "Network", ..usb_phone(9) }], |_| {});
+    let (say, told) = mpsc::channel();
+    let watcher = watch_every(mux.daemon.clone(), Duration::from_millis(50), move |attached| {
+        let _ = say.send(attached.map(|devices| devices.iter().map(|d| d.id).collect::<Vec<_>>()));
+    });
+    let next = || told.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert_eq!(next(), Some(vec![]));
+    assert_eq!(next(), Some(vec![1]));
+    mux.plug(usb_phone(2));
+    assert_eq!(next(), Some(vec![1, 2]));
+    mux.unplug(1);
+    assert_eq!(next(), Some(vec![2]));
+    mux.set_up(false);
+    assert_eq!(next(), None);
+    mux.set_up(true);
+    assert_eq!(next(), Some(vec![]));
+    assert_eq!(next(), Some(vec![2]));
+    // Dropping it ends the read it's blocked in, and with it the thread
+    drop(watcher);
+    assert_eq!(told.recv_timeout(Duration::from_secs(5)), Err(mpsc::RecvTimeoutError::Disconnected));
+}
+
+#[test]
+fn a_daemon_address_reads_as_libimobiledevice_does() {
+    assert_eq!(Daemon::parse("UNIX:/run/usbmuxd"), Some(Daemon::Unix("/run/usbmuxd".into())));
+    assert_eq!(Daemon::parse("127.0.0.1:27015"), Some(Daemon::Tcp(([127, 0, 0, 1], 27015).into())));
+    assert_eq!(Daemon::parse("nonsense"), None);
 }

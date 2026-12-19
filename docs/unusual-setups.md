@@ -99,7 +99,7 @@ More in [Notes next to the lens](features/effects.md#notes-next-to-the-lens).
 
 Two phones streaming at the same time become one 3D picture. It works as **Red/cyan** for glasses or **Side by side** for a headset or a 3D screen. It's an early version. Two phones of the same model work best.
 
-1. Switch on **3D** under **Streaming and devices** and restart.
+1. Switch on **3D** under **Streaming** and restart.
 2. Start one phone, then click **+** next to Stop and add the second.
 3. Turn on the switch on the **3D** card and pick the **Look**. **Swap eyes** fixes a picture that looks inside out.
 

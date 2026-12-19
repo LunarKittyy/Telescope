@@ -622,7 +622,7 @@ impl Plugin for SpoutPlugin {
             about: n_("Stream from games, OBS and other programs on this computer that share their picture through Spout.").into(),
             when_off: n_("Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too.").into(),
             optional: true,
-            category: "streaming".into(),
+            category: "sources".into(),
             icon: "arrow_in".into(),
             pinned: true,
             in_presets: true,

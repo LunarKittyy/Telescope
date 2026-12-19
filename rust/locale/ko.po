@@ -394,6 +394,9 @@ msgstr "다른 앱에서 웹캠을 사용 중이에요. 해당 앱에서 웹캠�
 msgid "Another app loaded v4l2loopback with other settings and without {device}. Close that app and run this command to give Telescope control:"
 msgstr "다른 앱에서 {device} 없이 다른 설정으로 v4l2loopback을 로드했어요. 해당 앱을 닫고 다음 명령어를 실행하여 Telescope에 제어권을 부여하세요:"
 
+msgid "Another app loaded v4l2loopback without Telescope's camera. Close that app, run this command, then check again."
+msgstr ""
+
 msgid "Another app may be using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "다른 앱에서 웹캠을 사용 중일 수 있어요. 해당 앱에서 웹캠을 닫은 다음, 여기서 스트리밍을 시작하세요."
 
@@ -931,6 +934,12 @@ msgstr "센더가 계속 실행 중인지 확인해 보세요."
 
 msgid "Check that the webcam is plugged in."
 msgstr "웹캠이 연결되어 있는지 확인해 보세요."
+
+msgid "Check the cable and go live in Moblin"
+msgstr ""
+
+msgid "Check the cable and start the camera in LensLink"
+msgstr ""
 
 msgid "Check the cable and the phone app."
 msgstr "케이블과 휴대폰 앱을 확인하세요."
@@ -2234,6 +2243,9 @@ msgstr "일반"
 msgid "Get LensLink"
 msgstr ""
 
+msgid "Get Moblin"
+msgstr ""
+
 msgid "Get VB-Cable"
 msgstr "VB-Cable 다운로드"
 
@@ -2286,6 +2298,9 @@ msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "카메라 1개로 돌아가요. 다른 카메라를 다시 설정하려면 카메라 추가를 사용하세요."
 
 msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
+
+msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
 msgstr ""
 
 msgid "Go to the next line."
@@ -2658,6 +2673,9 @@ msgstr "버그 신고에 포함할 설정 환경 정보"
 
 msgid "Install"
 msgstr "설치"
+
+msgid "Install Apple Devices or iTunes to use a USB cable."
+msgstr ""
 
 msgid "Install LensLink on the iPhone and start its camera."
 msgstr ""
@@ -3325,10 +3343,10 @@ msgstr "카메라를 반전시키는 앱을 위해 좌우 반전"
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "원하는 언어가 없거나 잘못된 번역을 발견하셨나요?"
 
-msgid "Moblin Mobcam"
+msgid "Moblin"
 msgstr ""
 
-msgid "Moblin Mobcam is removed from the source picker."
+msgid "Moblin is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Mode"
@@ -4289,6 +4307,9 @@ msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devi
 msgstr ""
 
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
+msgstr ""
+
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 msgstr ""
 
 msgid "Plug it in again to add it"
@@ -5278,6 +5299,9 @@ msgstr "{camera}로 출력하도록 설정되었지만 실행 중인 스트림�
 msgid "Set up"
 msgstr ""
 
+msgid "Set up differently"
+msgstr ""
+
 msgid "Set up more virtual cameras"
 msgstr "가상 카메라 추가 설정"
 
@@ -6042,7 +6066,7 @@ msgstr "Spout을 통해 화면을 공유하는 이 컴퓨터의 프로그램에�
 msgid "Stream from the LensLink camera on your iPhone."
 msgstr ""
 
-msgid "Stream from the Moblin app on an iPhone."
+msgid "Stream from the Moblin app on your iPhone over a USB cable."
 msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
@@ -6064,9 +6088,6 @@ msgstr "스트리밍"
 msgctxt "status"
 msgid "Streaming"
 msgstr "스트리밍 중"
-
-msgid "Streaming and devices"
-msgstr "스트리밍 및 기기"
 
 #, python-brace-format
 msgid "Streaming at {size} and {fps} fps until the phone cools down."
@@ -6319,6 +6340,10 @@ msgstr "탭"
 
 #, python-brace-format
 msgid "Tap Accept on {phone} to finish."
+msgstr ""
+
+#, python-brace-format
+msgid "Tap Trust on the iPhone and open {app}."
 msgstr ""
 
 msgid "Tap a point"
@@ -6618,11 +6643,14 @@ msgstr "AI가 변경한 내용이 없어요."
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "카메라 카드에는 휴대폰 자체의 선명도 및 노이즈 감소 기능이 있어요. 둘 다 사용하면 화질이 더 안 좋아 보일 수 있어요."
 
-msgid "The LensLink camera app over Wi-Fi"
+msgid "The LensLink camera app over Wi-Fi or USB"
 msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
 msgstr "가상 카메라를 제공하는 Linux 구성 요소"
+
+msgid "The Moblin app over a USB cable"
+msgstr ""
 
 msgid "The On Air webhook failed"
 msgstr "온에어 웹후크 실패"
@@ -7002,7 +7030,7 @@ msgstr ""
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "휴대폰은 표준 색상의 H.264로 보내야 해요. LensLink에서 HEVC, HDR, Log를 끄세요."
 
-msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
 msgstr ""
 
 #, python-brace-format
@@ -8741,6 +8769,12 @@ msgstr ""
 msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
 msgstr ""
 
+msgid "firewalld is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
+msgstr ""
+
+msgid "firewalld may block the phone"
+msgstr ""
+
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
 msgstr "포커스 피킹 지브라 폴스 컬러 위색 스코프 웨이브폼 파라다 퍼레이드 벡터스코프 히스토그램 노출 모니터 그리드 격자 가이드 안내선 3분할 삼분할 황금비 구도 프레이밍 focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
@@ -8817,6 +8851,12 @@ msgstr ""
 
 #, python-brace-format
 msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone with Moblin"
+msgstr ""
+
+msgid "iPhone with Moblin · USB"
 msgstr ""
 
 msgid "iPhone's IP address"
@@ -11210,6 +11250,9 @@ msgstr "∞"
 
 #~ msgid "Stream from the LensLink camera on your phone."
 #~ msgstr "휴대폰의 LensLink 카메라에서 스트리밍해요."
+
+#~ msgid "Streaming and devices"
+#~ msgstr "스트리밍 및 기기"
 
 #~ msgid "Streaming from webcams and capture cards plugged into this computer."
 #~ msgstr "이 컴퓨터에 연결된 웹캠과 캡처 카드로 스트리밍해요."

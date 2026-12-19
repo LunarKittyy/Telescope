@@ -235,10 +235,11 @@ fn dialog_preset_cards_and_about_actions() {
 
 #[test]
 fn v4l_status_load_unload_and_persist_refresh() {
-    for (ready, loaded, text, kind) in [(true, false, "Ready:", "status_ok"), (false, true, "another config", "status_warn"),
-                                        (false, false, "Not loaded", "status_err")] {
+    for (ready, loaded, taken, obs_node, text, kind) in [(true, true, false, true, "Ready:", "status_ok"), (true, true, false, false, "Ready", "status_ok"),
+                                                         (false, true, true, true, "another config", "status_warn"), (false, true, false, true, "Not loaded", "status_err"),
+                                                         (false, false, false, false, "Not loaded", "status_err")] {
         let mut r = Rig::linux();
-        *r.outputs.status.lock().unwrap() = status(ready, loaded, false);
+        *r.outputs.status.lock().unwrap() = SetupStatus { taken, obs_node, ..status(ready, loaded, false) };
         r.ui("virtual-camera", "check-clicked", vec![]);
         assert!(r.plugin.panel.v4l.text.contains(text), "{}", r.plugin.panel.v4l.text);
         assert_eq!(r.plugin.panel.v4l.kind, kind);
@@ -972,7 +973,7 @@ fn a_status_read_during_a_persist_prompt_doesnt_unstick_the_cancelled_toggle() {
     let mut r = Rig::linux();
     r.plugin.panel.persist_checked = true;
     r.plugin.panel.persist_enabled = false; // the prompt is open
-    r.plugin.show_v4l_status(true, true, false);
+    r.plugin.show_v4l_status(true, true, false, true, false);
     assert!(r.plugin.panel.persist_checked, "the read doesn't decide while the switch is being applied");
     r.plugin.on_persist_result(false, "cancelled", "");
     assert!(!r.plugin.panel.persist_checked, "cancelling puts the switch back off");

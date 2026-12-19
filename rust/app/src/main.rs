@@ -197,11 +197,8 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
     let problems = telescope_core::services::PluginProblems::default();
     // Added plugins can't take a built-in's name (a test checks this list is every built-in plugin)
     let lenslink = dev::lenslink_target();
-    let mut reserved: Vec<String> = telescope_shell::plugins::ORDER.iter().map(|n| n.to_string()).collect();
+    let reserved: Vec<String> = telescope_shell::plugins::ORDER.iter().map(|n| n.to_string()).collect();
     let mobcam = dev::mobcam();
-    if mobcam {
-        reserved.push(telescope_streams::mobcam::PLUGIN_NAME.into());
-    }
     let network = dev::network_stream();
     let admin: Arc<dyn telescope_core::plugin_admin::PluginAdmin> = Arc::new(telescope_plugin_host::admin::Admin::app(reserved.clone()));
     let added = telescope_plugin_host::load::factory(reserved, telescope_core::i18n::language(), problems.clone());
@@ -229,7 +226,9 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
         plugins: Box::new(move || {
             let browser = machine.browser(browser_media.clone());
             let browser_mics = Arc::new(browser.mics());
-            let lenslink = telescope_streams::lenslink::LensLinkPlugin::new(lenslink);
+            // One watcher of the iPhones' cables for the plugins that use them
+            let cables = telescope_streams::Cables::default();
+            let lenslink = telescope_streams::lenslink::LensLinkPlugin::new(lenslink).with_cables(cables.clone());
             let scrcpy = machine.scrcpy();
             let mut microphone = telescope_audio::plugin::MicrophonePlugin::with_link(mic_link.clone()).with_source_audio(browser_mics).with_source_audio(scrcpy.mics());
             microphone = microphone.with_source_audio(lenslink.mics());
@@ -249,6 +248,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                 Box::new(machine.spout()),
                 Box::new(machine.spout_send()),
                 Box::new(lenslink),
+                Box::new(telescope_streams::mobcam::MobcamPlugin::new(mobcam).with_cables(cables)),
                 Box::new(telescope_streams::network::NetworkStreamPlugin::new(setup_media.clone(), network.clone()).with_web(machine.web.clone())),
                 Box::new(telescope_effects::cinema::CinemaPlugin::new()),
                 Box::new(telescope_effects::background::BackgroundPlugin::with_reader(pictures.clone())),
@@ -281,9 +281,6 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                 Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(setup_media.clone())),
                 Box::new(telescope_system::mcp::McpPlugin::new(telescope_system::mcp::McpHandle::global())),
             ];
-            if mobcam {
-                plugins.push(Box::new(telescope_streams::mobcam::MobcamPlugin));
-            }
             // An added plugin whose built-in plugins aren't switched on is left out before any of its code runs
             let gate = telescope_shell::shell::needs_gate(plugins.iter().map(|p| p.info()).collect(), needs_admin.clone());
             plugins.extend(added(&gate));

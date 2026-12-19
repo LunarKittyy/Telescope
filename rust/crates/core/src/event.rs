@@ -267,6 +267,9 @@ events! {
     "source_kind_removed" => SourceKindRemoved { kind: String },
     /// A kind's step was opened in Add a source: its plugin may offer it again with what changed since (this computer's addresses).
     "source_kind_step_opened" => SourceKindStepOpened { kind: String },
+    /// What one kind of source found plugged in now, listed on its step under Plugged in and added like a found one
+    /// (FoundSourceAdded); replaces that kind's last list. note is a line about what the cable still needs, "" for none.
+    "plugged_kind_sources" => PluggedKindSources { kind: String, sources: Vec<FoundSource>, note: String },
     /// An address was entered on a kind's step, with the id of the choice picked ("" without choices): its plugin answers with SourceAdded
     /// or SourceRefused.
     "source_address_entered" => SourceAddressEntered { kind: String, address: String, choice: String },

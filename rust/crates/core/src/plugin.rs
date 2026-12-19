@@ -23,13 +23,14 @@ pub const SETTINGS_TABS: &[(&str, &str)] = &[
 
 /// The plugin groups, in order: (id, name). An id that isn't here goes under Extras.
 pub const PLUGIN_CATEGORIES: &[(&str, &str)] = &[
+    ("sources", n_("Sources")),
     ("camera", n_("Camera")),
     ("look", n_("Look")),
     ("vision", n_("People")),
     ("preview", n_("Preview tools")),
     ("on_screen", n_("On screen")),
     ("sound", n_("Sound")),
-    ("streaming", n_("Streaming and devices")),
+    ("streaming", n_("Streaming")),
     ("extras", n_("Extras")),
 ];
 
@@ -57,6 +58,8 @@ pub struct PluginInfo {
     pub limited: bool,
     /// An id from PLUGIN_CATEGORIES.
     pub category: String,
+    /// The group its cards are coloured and ordered by, when that isn't category.
+    pub cards_like: String,
     pub icon: String,
     /// Its card stays at the top of its column, above the groups.
     pub pinned: bool,
@@ -82,6 +85,13 @@ fn stage_or_effects<'de, D: serde::Deserializer<'de>>(d: D) -> Result<FrameStage
     Ok(serde_json::from_value(Value::deserialize(d)?).unwrap_or_default())
 }
 
+impl PluginInfo {
+    /// What its cards take their colour and place from.
+    pub fn card_group(&self) -> &str {
+        if self.cards_like.is_empty() { &self.category } else { &self.cards_like }
+    }
+}
+
 impl Default for PluginInfo {
     fn default() -> Self {
         PluginInfo {
@@ -95,6 +105,7 @@ impl Default for PluginInfo {
             limited: false,
             needs_vision: false,
             category: "extras".into(),
+            cards_like: String::new(),
             icon: "plug".into(),
             pinned: false,
             in_presets: false,

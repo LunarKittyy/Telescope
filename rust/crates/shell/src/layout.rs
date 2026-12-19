@@ -39,6 +39,8 @@ impl Region {
 /// The order key _place_panel sorts a side column by: pinned cards first, then by group.
 pub fn order_key(pinned: bool, category: &str) -> (u8, usize) {
     let groups = PLUGIN_CATEGORIES.len();
+    // A source's cards sit with the streaming ones, whose colour they share: Sources only leads the Plugins list
+    let category = if category == "sources" { "streaming" } else { category };
     let group = PLUGIN_CATEGORIES.iter().position(|(id, _)| *id == category).unwrap_or(groups);
     if pinned { (0, 0) } else { (1, group) }
 }
@@ -187,7 +189,8 @@ mod tests {
             p.place(Region::Right, i, *pinned, category);
         }
         let keys: Vec<(u8, usize)> = p.right.iter().map(|&i| order_key(cards[i].2, cards[i].1)).collect();
-        assert_eq!(keys, [(0, 0), (1, 0), (1, 1), (1, 1), (1, 4), (1, 8)]);
+        assert_eq!(keys, [(0, 0), (1, 1), (1, 2), (1, 2), (1, 5), (1, 9)]);
+        assert_eq!(order_key(false, "sources"), order_key(false, "streaming"));
     }
 
     #[test]

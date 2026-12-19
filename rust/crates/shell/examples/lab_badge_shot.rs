@@ -16,7 +16,7 @@ impl Plugin for Info {
 fn from_json(_: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
     let infos: Vec<PluginInfo> = serde_json::from_str(include_str!("../data/builtins.json")).unwrap();
     // Only the streaming group, so the 3D row and its neighbours fit in the picture
-    infos.into_iter().filter(|i| i.category == "streaming" || i.category == "vision" || i.required).map(|i| Box::new(Info(i)) as Box<dyn Plugin>).collect()
+    infos.into_iter().filter(|i| i.category == "sources" || i.category == "streaming" || i.category == "vision" || i.required).map(|i| Box::new(Info(i)) as Box<dyn Plugin>).collect()
 }
 
 fn main() {

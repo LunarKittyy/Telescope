@@ -52,7 +52,7 @@ fn set_up(snap: Snapshot) -> (StatsPlugin, FakeHost) {
 #[test]
 fn it_is_an_optional_card_among_the_streaming_ones() {
     let info = StatsPlugin::new().info();
-    assert_eq!((info.name.as_str(), info.category.as_str(), info.optional, info.required), ("stats", "streaming", true, false));
+    assert_eq!((info.name.as_str(), info.category.as_str(), info.optional, info.required), ("stats", "extras", true, false));
     assert_eq!(StatsPlugin::new().card().unwrap().region, "right");
 }
 

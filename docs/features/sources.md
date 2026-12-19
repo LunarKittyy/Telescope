@@ -22,16 +22,26 @@ Stream from anything with a browser (an iPhone, a tablet, another laptop) with n
 
 ## iPhone with LensLink
 
-[LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi. It's an early version in Telescope: you get the picture and the phone's mic, without camera controls.
+[LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's an early version in Telescope: you get the picture and the phone's mic, without camera controls.
 
-1. Install LensLink on the iPhone, open it and start the camera. The phone and the computer have to be on the same network.
+1. Install LensLink on the iPhone, open it and start the camera. For Wi-Fi, the phone and the computer have to be on the same network.
 2. In Telescope choose **Add a source** and **iPhone with LensLink**.
-3. Press **Add** next to the phone under **Found on your network**, or type the phone's IP address. Found phones are also listed in **Settings**, **Sources**.
+3. Press **Add** next to the phone under **Found on your network**, or type the phone's IP address. Phones found on the network are also listed in **Settings**, **Sources**.
 4. For sound, turn on **Send phone mic to OBS** in LensLink and turn on the Microphone card in Telescope.
 
-The dev desktop can also reach LensLink over a cable ([how](../development/building.md#try-a-change-without-touching-your-real-install)).
+For a cable, plug the iPhone into the computer, tap **Trust** if it asks, then press **Add** next to it under **Plugged in**. Windows needs Apple Devices or iTunes for this and Linux needs `usbmuxd`. Cable and Wi-Fi are added separately, so one phone can be in the source picker twice.
 
 A phone added from the list is found again when its address changes. One added by address stays at that address. LensLink has to send H.264 in standard colour. If Telescope asks, turn off HEVC, HDR and Log there. To hide all of this, switch off **LensLink Camera** in **Settings**, **Plugins**.
+
+## iPhone with Moblin
+
+[Moblin](https://github.com/eerimoq/moblin) is a streaming app for iPhone. Telescope takes its Mobcam stream over a USB cable. It's an early version in Telescope with the picture only, without sound or camera controls.
+
+1. Plug the iPhone into the computer and tap **Trust** on any prompt.
+2. In Moblin's settings open **Streams**, tap **Create** and pick **Mobcam**. In that stream's **Video** settings set **Codec** to **H.264/AVC** (a new Mobcam stream starts on H.265), then press **Go live**.
+3. In Telescope choose **Add a source** and **iPhone with Moblin**, then press **Add** next to the phone under **Plugged in**.
+
+Windows needs Apple Devices or iTunes for this and Linux needs `usbmuxd`. An added phone carries on when you plug it back in. To hide all of this, switch off **Moblin** in **Settings**, **Plugins**.
 
 ## Network stream
 
@@ -81,13 +91,6 @@ The phone and the computer need to be on the same network.
 - The phone takes a new port whenever Wireless debugging is switched on again. Telescope follows it there and keeps the camera, resolution and frame rate you picked. You only pair once
 - If adb drops the phone, Telescope connects it again
 
-## Other camera apps (not in releases yet)
-
-Two more sources that take the video from another app are early Lab versions. Release and nightly builds don't have them yet. Only the dev desktop can add them, with a flag ([how to run each one](../development/building.md#try-a-change-without-touching-your-real-install)).
-
-- **Moblin Mobcam** takes an iPhone's picture from the Moblin app, only over a cable and only as H.264. There is no sound
-- **Network stream** takes H.264 over RTSP, SRT or RTMP from an app or an IP camera. There is no sound and no H.265 or RTSPS
-
 ## Webcams and capture cards
 
 A webcam plugged into the computer streams like a phone. It shows up in the source picker under its own name, without you adding it, and every effect works on it (Background, Chroma key, Colour grading, Auto framing, Transforms, One picture and the rest). The result goes out on Telescope's virtual camera like a phone's would. With **+** it can stream next to a phone or another webcam (see [Several cameras](#several-cameras-at-once)).
@@ -106,7 +109,7 @@ A webcam plugged into the computer streams like a phone. It shows up in the sour
 
 ## Spout capture
 
-Optional (switch it on under **Streaming and devices** in the Plugins tab of Settings). It streams from programs that share their picture through Spout, like games with a stream camera, OBS, VTuber programs and 3D tools. Each sender shows up in the source picker under the name it shares itself with. Every effect works on it like on a phone or a webcam. The result goes out on Telescope's virtual camera.
+Optional (switch it on under **Sources** in the Plugins tab of Settings). It streams from programs that share their picture through Spout, like games with a stream camera, OBS, VTuber programs and 3D tools. Each sender shows up in the source picker under the name it shares itself with. Every effect works on it like on a phone or a webcam. The result goes out on Telescope's virtual camera.
 
 - **On Windows** Telescope reads Spout's shared pictures directly. Any program sending through Spout shows up
 - **On Linux** Spout only exists inside Proton, for Windows games and programs. [Spout2PW](https://github.com/tasokait/spout2pw) passes their senders out to PipeWire and Telescope lists the ones it passes on. Its own page lists the Proton versions it works with. Telescope needs nothing extra for it, as long as PipeWire is running
@@ -122,7 +125,7 @@ Optional (switch it on under **Streaming and devices** in the Plugins tab of Set
 - Switching off **Spout capture** in Plugins takes the senders out of the picker
 
 ## Spout send
-It shares a stream's picture with other programs on this computer, the other way round from Spout capture. Switch it on under **Streaming and devices** in the Plugins tab of Settings, then pick a stream and switch on **Share this stream** on the Spout send card.
+It shares a stream's picture with other programs on this computer, the other way round from Spout capture. Switch it on under **Streaming** in the Plugins tab of Settings, then pick a stream and switch on **Share this stream** on the Spout send card.
 
 - **On Windows** the stream shows up as a Spout sender called **Telescope** followed by a dash and the phone's name in OBS and other Spout programs
 - **On Linux** it is a PipeWire video source with the same name. OBS and anything else that reads PipeWire video lists it as a camera. Programs inside Proton can't see it
@@ -145,7 +148,7 @@ Click the **+** next to Stop while streaming to add another phone (or Browser ca
 
 ## Several cameras in one picture
 
-Optional (switch it on under **Streaming and devices** in the Plugins tab of Settings). It puts the streams you run into one picture for apps that take only one camera, like your face big with the desk small in a corner, two phones side by side or a grid of up to four.
+Optional (switch it on under **Streaming** in the Plugins tab of Settings). It puts the streams you run into one picture for apps that take only one camera, like your face big with the desk small in a corner, two phones side by side or a grid of up to four.
 
 - The switch on the **One picture** card turns it on and **Edit picture…** opens the editor with a live preview
 - Drag a stream to move it. Arrow keys nudge it a pixel at a time and Shift makes that ten
@@ -168,7 +171,7 @@ Optional (switch it on under **Streaming and devices** in the Plugins tab of Set
 
 ## 3D from two phones
 
-An optional early version that's still in Lab (switch it on under **Streaming and devices** in the Plugins tab of Settings). It turns two phones streaming at the same time into one 3D picture on the **Telescope** camera. Both phones need the newer phone app for the timing to match. Two phones of the same model work best, since different models differ in field of view, colour and frame rate.
+An optional early version that's still in Lab (switch it on under **Streaming** in the Plugins tab of Settings). It turns two phones streaming at the same time into one 3D picture on the **Telescope** camera. Both phones need the newer phone app for the timing to match. Two phones of the same model work best, since different models differ in field of view, colour and frame rate.
 
 - The switch on the **3D** card turns it on. It only takes over the Telescope camera while two streams run. The first stream you started is the left eye and **Swap eyes** exchanges them when the picture looks inside out
 - **Look** is **Side by side** (for a headset or a 3D screen) or **Red/cyan** (for glasses, mixed with the Dubois matrices to get colours closer to the original than with a plain red and cyan split)
