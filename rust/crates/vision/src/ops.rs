@@ -289,3 +289,17 @@ mod firm_tests {
         assert_eq!(firm_mask(&[1, 2, 3], 4, 4), vec![1, 2, 3], "wrong size handed back as-is");
     }
 }
+
+#[cfg(test)]
+mod scaling_tests {
+    use super::*;
+
+    #[test]
+    fn the_models_input_and_mask_are_scaled_to_size_and_to_bytes() {
+        // A frame only a little over size takes one area step, a small one is left as it is
+        let small = model_input(&Rgb::filled(300, 200, 7), (256, 144)).unwrap();
+        assert_eq!(((small.w, small.h), small.data[0]), (model_input_size(300, 200, (256, 144)).unwrap(), 7));
+        assert!(model_input(&Rgb::filled(200, 100, 7), (256, 144)).is_none());
+        assert_eq!(convert_scale_abs(&[0.0, 0.5, 1.0, -1.0, 2.0], 255.0), [0, 128, 255, 255, 255]);
+    }
+}

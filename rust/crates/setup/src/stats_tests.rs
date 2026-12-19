@@ -50,6 +50,13 @@ fn set_up(snap: Snapshot) -> (StatsPlugin, FakeHost) {
 }
 
 #[test]
+fn it_is_an_optional_card_among_the_streaming_ones() {
+    let info = StatsPlugin::new().info();
+    assert_eq!((info.name.as_str(), info.category.as_str(), info.optional, info.required), ("stats", "streaming", true, false));
+    assert_eq!(StatsPlugin::new().card().unwrap().region, "right");
+}
+
+#[test]
 fn stream_rows_drops_missing_phone_and_no_stream() {
     // Active stream rows & Standard view omits Nerd/unreported rows
     let hub = Hub::new();
