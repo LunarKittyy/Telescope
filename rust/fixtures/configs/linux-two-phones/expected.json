@@ -733,6 +733,7 @@
         "webhook_url": ""
       },
       "onboarding": {
+        "picked": true,
         "streamed": true
       },
       "preview": {

@@ -57,7 +57,6 @@
     <string name="pair_intro">Pareie com o Telescope no seu computador para que ele possa usar a câmera deste celular.</string>
     <string name="pair_a_computer">Parear um computador</string>
     <string name="manage">Gerenciar</string>
-    <string name="pair_new">Parear novo</string>
     <plurals name="computers_paired">
         <item quantity="one">%1$d computador pareado</item>
         <item quantity="other">%1$d computadores pareados</item>
@@ -75,7 +74,6 @@
     <string name="remove_all_title">Remover todos os computadores?</string>
     <string name="remove_all_message">Nenhum deles poderá usar a câmera deste celular até ser pareado novamente.</string>
     <string name="scan_prompt">Aponte a câmera para o código de pareamento no seu computador</string>
-    <string name="scan_download_link">Esse código baixa o app. Escaneie aquele em Adicionar celular no computador.</string>
     <string name="scan_not_pairing_code">Este não é um código de pareamento do Telescope.</string>
     <string name="scan_other_version">Este código é de uma versão diferente do Telescope. Atualize este app e o Telescope do computador para a mesma versão e tente novamente.</string>
     <string name="default_computer_name">Computador</string>
@@ -92,7 +90,6 @@
         <item quantity="one">• mais %1$d não tentado - desistiu após %2$d segundos</item>
         <item quantity="other">• mais %1$d não tentados - desistiu após %2$d segundos</item>
     </plurals>
-    <string name="pairing_advice">Verifique se o celular e o computador estão na mesma rede Wi-Fi. Uma VPN ligada pode estar bloqueando o acesso à rede local. Ative a opção de acesso à LAN ou pause-a. Ou conecte o celular via USB para parear sem escanear.</string>
     <string name="network_timed_out">tempo esgotado</string>
     <string name="network_no_route">sem rota para o host</string>
     <string name="network_refused">conexão recusada</string>

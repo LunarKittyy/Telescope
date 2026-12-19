@@ -57,7 +57,6 @@
     <string name="pair_intro">Sandingkan dengan Telescope di komputer agar komputer dapat menggunakan kamera ponsel ini.</string>
     <string name="pair_a_computer">Sandingkan komputer</string>
     <string name="manage">Kelola</string>
-    <string name="pair_new">Sandingkan baru</string>
     <plurals name="computers_paired">
         <item quantity="other">%1$d komputer tersanding</item>
     </plurals>
@@ -74,7 +73,6 @@
     <string name="remove_all_title">Ingin menghapus semua komputer?</string>
     <string name="remove_all_message">Tidak ada yang dapat menggunakan kamera ponsel ini sampai Anda menyandingkannya lagi.</string>
     <string name="scan_prompt">Arahkan kamera ke kode penyandingan di komputer Anda</string>
-    <string name="scan_download_link">Kode itu mengunduh aplikasi. Pindai kode di bawah Tambahkan ponsel di komputer.</string>
     <string name="scan_not_pairing_code">Itu bukan kode penyandingan Telescope.</string>
     <string name="scan_other_version">Kode ini berasal dari versi Telescope yang berbeda. Perbarui aplikasi di komputer Anda dan aplikasi ini ke versi yang sama, lalu coba lagi.</string>
     <string name="default_computer_name">Komputer</string>
@@ -90,7 +88,6 @@
     <plurals name="pairing_untried">
         <item quantity="other">• %1$d lagi tidak dicoba - berhenti setelah %2$d detik</item>
     </plurals>
-    <string name="pairing_advice">Pastikan ponsel dan komputer berada di Wi-Fi yang sama. VPN yang aktif mungkin memblokir akses jaringan lokal. Aktifkan opsi akses LAN-nya atau jeda VPN. Atau hubungkan ponsel via USB untuk menyandingkan tanpa memindai.</string>
     <string name="network_timed_out">waktu habis</string>
     <string name="network_no_route">tidak ada rute ke host</string>
     <string name="network_refused">koneksi ditolak</string>

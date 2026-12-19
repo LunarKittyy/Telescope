@@ -75,6 +75,12 @@ msgstr ""
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr ""
 
+msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+msgstr ""
+
+msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
+msgstr ""
+
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr ""
 
@@ -235,6 +241,9 @@ msgstr ""
 msgid "Adjustments"
 msgstr ""
 
+msgid "Admin access was refused"
+msgstr ""
+
 msgid "Advanced settings"
 msgstr ""
 
@@ -260,6 +269,9 @@ msgstr ""
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr ""
 
+msgid "Allow"
+msgstr ""
+
 msgid "Allow USB debugging in the question on the phone."
 msgstr ""
 
@@ -276,6 +288,9 @@ msgid "Allow the microphone in Telescope on the phone"
 msgstr ""
 
 msgid "Almost done"
+msgstr ""
+
+msgid "Already open? Quit it and open it again."
 msgstr ""
 
 #, python-brace-format
@@ -568,6 +583,9 @@ msgid "Blinds"
 msgstr ""
 
 msgid "Blocked"
+msgstr ""
+
+msgid "Blocked by Secure Boot"
 msgstr ""
 
 msgid "Blocked by Windows or security software"
@@ -1220,6 +1238,9 @@ msgid "Could not save settings. Check disk space and permissions."
 msgstr ""
 
 msgid "Couldn't add more virtual cameras"
+msgstr ""
+
+msgid "Couldn't change Windows Firewall"
 msgstr ""
 
 msgid "Couldn't change the USB rule"
@@ -1997,6 +2018,9 @@ msgstr ""
 msgid "Finish"
 msgstr ""
 
+msgid "Firewall"
+msgstr ""
+
 msgid "Fit its shape"
 msgstr ""
 
@@ -2586,6 +2610,9 @@ msgid "In Telescope: {status}"
 msgstr ""
 
 msgid "In sync"
+msgstr ""
+
+msgid "In the phone app, tap Pair a computer"
 msgstr ""
 
 msgid "In the picture"
@@ -3663,6 +3690,9 @@ msgstr ""
 msgid "Nothing"
 msgstr ""
 
+msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
+msgstr ""
+
 #, python-brace-format
 msgid "Nothing has reached this computer yet. Check that the device is on the same network as the address in the code and that the firewall allows port {port}."
 msgstr ""
@@ -3793,10 +3823,6 @@ msgid "On screen"
 msgstr ""
 
 msgid "On the phone"
-msgstr ""
-
-#. "Scan pairing code" is a button in the phone app: use the phone app's translation of it
-msgid "On the phone, tap Scan pairing code and point it at this code."
 msgstr ""
 
 msgid "On this computer"
@@ -4145,6 +4171,12 @@ msgstr ""
 msgid "Pick"
 msgstr ""
 
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
+msgstr ""
+
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser. Quit an app that was already open fully (closing the window isn't enough if it's still in the tray) and open it again."
+msgstr ""
+
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr ""
 
@@ -4417,9 +4449,6 @@ msgid "Quick"
 msgstr ""
 
 msgid "Quit"
-msgstr ""
-
-msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
 msgstr ""
 
 msgid "R"
@@ -4783,6 +4812,9 @@ msgid_plural "Restart to apply {n} changes"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "Restart to finish"
+msgstr ""
+
 msgid "Restart to switch"
 msgstr ""
 
@@ -4956,6 +4988,9 @@ msgstr ""
 msgid "Scan"
 msgstr ""
 
+msgid "Scan it from the Telescope app. The phone's camera app can't pair."
+msgstr ""
+
 msgid "Scan the code on the Browser camera card with the device to use."
 msgstr ""
 
@@ -4965,10 +5000,10 @@ msgstr ""
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr ""
 
-msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
+msgid "Scan to download"
 msgstr ""
 
-msgid "Scan to download"
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
 msgstr ""
 
 msgid "Scope"
@@ -5012,6 +5047,21 @@ msgid "Search settings"
 msgstr ""
 
 msgid "Second line"
+msgstr ""
+
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Run this in a terminal, restart and pick Enroll MOK on the blue screen, then try again."
+msgstr ""
+
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+msgstr ""
+
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
 msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
@@ -5799,9 +5849,6 @@ msgid "Starting"
 msgstr ""
 
 msgid "Starting Telescope…"
-msgstr ""
-
-msgid "Starting a stream may ask for your password to switch on the virtual camera."
 msgstr ""
 
 msgid "Starting the phone's camera..."
@@ -6768,6 +6815,9 @@ msgstr ""
 msgid "The file type photos are saved as."
 msgstr ""
 
+msgid "The first stream switches it on, which asks for your password."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr ""
 
@@ -7510,6 +7560,9 @@ msgstr ""
 msgid "Top right"
 msgstr ""
 
+msgid "Top right of this window"
+msgstr ""
+
 msgid "Torch"
 msgstr ""
 
@@ -8184,6 +8237,9 @@ msgstr ""
 msgid "Will output on {camera} once the stream there sends a picture."
 msgstr ""
 
+msgid "Windows Firewall blocks phones here"
+msgstr ""
+
 msgid "Windows asks for admin access."
 msgstr ""
 
@@ -8191,6 +8247,9 @@ msgid "Windows asks for permission."
 msgstr ""
 
 msgid "Windows can't use this key everywhere"
+msgstr ""
+
+msgid "Windows couldn't add the rule. Allow Telescope in Windows Security under Firewall & network protection, Allow an app through firewall."
 msgstr ""
 
 msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
@@ -8206,6 +8265,9 @@ msgid "Windows or your security software is blocking Telescope from the webcam. 
 msgstr ""
 
 msgid "Windows refused to register the driver (regsvr32 failed)"
+msgstr ""
+
+msgid "Windows treats this network as Public and its firewall blocks phones. Allow lets devices on this network reach Telescope and nothing else."
 msgstr ""
 
 msgid "Wipe"
@@ -8627,6 +8689,12 @@ msgctxt "search"
 msgid "effects step down quality lag late frames background auto framing"
 msgstr ""
 
+msgid "firewalld blocks the phone"
+msgstr ""
+
+msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
+msgstr ""
+
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
 msgstr ""
@@ -8706,6 +8774,9 @@ msgid "iPhone with LensLink · {ip}"
 msgstr ""
 
 msgid "iPhone's IP address"
+msgstr ""
+
+msgid "iPhone? Use Browser camera"
 msgstr ""
 
 msgctxt "search"
@@ -9035,6 +9106,12 @@ msgstr ""
 
 msgctxt "search"
 msgid "udp tcp transport network lag freezes stutter wifi"
+msgstr ""
+
+msgid "ufw is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
+msgstr ""
+
+msgid "ufw may block the phone"
 msgstr ""
 
 msgctxt "search"

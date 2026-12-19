@@ -57,7 +57,6 @@
     <string name="pair_intro">Свяжи телефон с Telescope на компьютере, чтобы он мог использовать камеру этого телефона.</string>
     <string name="pair_a_computer">Сопрячь компьютер</string>
     <string name="manage">Управление</string>
-    <string name="pair_new">Сопрячь новый</string>
     <plurals name="computers_paired">
         <item quantity="one">%1$d компьютер сопряжен</item>
         <item quantity="few">%1$d компьютера сопряжено</item>
@@ -77,7 +76,6 @@
     <string name="remove_all_title">Убрать все компьютеры?</string>
     <string name="remove_all_message">Ни один из них не сможет использовать камеру этого телефона, пока ты не свяжешь их снова.</string>
     <string name="scan_prompt">Наведи камеру на код сопряжения на компьютере</string>
-    <string name="scan_download_link">По этому коду скачивается приложение. Сканируй код под «Добавить телефон» на компьютере.</string>
     <string name="scan_not_pairing_code">Это не код сопряжения Telescope.</string>
     <string name="scan_other_version">Этот код от другой версии Telescope. Обнови приложение на компьютере и это приложение до одинаковой версии, затем попробуй снова.</string>
     <string name="default_computer_name">Компьютер</string>
@@ -96,7 +94,6 @@
         <item quantity="many">• Еще %1$d не проверено - прекращено через %2$d с</item>
         <item quantity="other">• Еще %1$d не проверено - прекращено через %2$d с</item>
     </plurals>
-    <string name="pairing_advice">Убедись, что телефон и компьютер подключены к одной сети Wi-Fi. Включенный VPN может блокировать доступ к локальной сети. Включи в нем доступ к локальной сети или приостанови его. Или подключи телефон по USB, чтобы выполнить сопряжение без сканирования.</string>
     <string name="network_timed_out">время ожидания истекло</string>
     <string name="network_no_route">нет маршрута к узлу</string>
     <string name="network_refused">соединение отклонено</string>

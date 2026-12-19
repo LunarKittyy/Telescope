@@ -74,6 +74,12 @@ msgstr "<a href=\"{get}\">Coba lagi</a> atau <a href=\"{pick}\">pilih adb yang s
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">Berdonasi atau baca selengkapnya</a>"
 
+msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+msgstr ""
+
+msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
+msgstr ""
+
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr "Browser telah menjangkau komputer ini tetapi belum menerima sertifikatnya. Ketuk untuk melewati peringatan."
 
@@ -241,6 +247,9 @@ msgstr "Menyesuaikan · {n}"
 msgid "Adjustments"
 msgstr "Penyesuaian"
 
+msgid "Admin access was refused"
+msgstr ""
+
 msgid "Advanced settings"
 msgstr "Pengaturan lanjutan"
 
@@ -266,6 +275,9 @@ msgstr "Semua stream"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Mentok ke kanan adalah Dinamis, yang menyesuaikan dengan koneksi Anda."
 
+msgid "Allow"
+msgstr ""
+
 msgid "Allow USB debugging in the question on the phone."
 msgstr ""
 
@@ -283,6 +295,9 @@ msgstr "Izinkan mikrofon di Telescope pada ponsel"
 
 msgid "Almost done"
 msgstr "Hampir selesai"
+
+msgid "Already open? Quit it and open it again."
+msgstr ""
 
 #, python-brace-format
 msgid "Already persisted: {path}"
@@ -576,6 +591,9 @@ msgid "Blinds"
 msgstr "Kisi-kisi"
 
 msgid "Blocked"
+msgstr ""
+
+msgid "Blocked by Secure Boot"
 msgstr ""
 
 msgid "Blocked by Windows or security software"
@@ -1229,6 +1247,9 @@ msgstr "Tidak dapat menyimpan pengaturan. Periksa ruang disk dan izin."
 
 msgid "Couldn't add more virtual cameras"
 msgstr "Tidak dapat menambahkan kamera virtual tambahan"
+
+msgid "Couldn't change Windows Firewall"
+msgstr ""
 
 msgid "Couldn't change the USB rule"
 msgstr ""
@@ -2003,6 +2024,9 @@ msgstr "Sesuaikan"
 msgid "Finish"
 msgstr "Sentuhan akhir"
 
+msgid "Firewall"
+msgstr ""
+
 msgid "Fit its shape"
 msgstr "Sesuaikan bentuknya"
 
@@ -2593,6 +2617,9 @@ msgstr "Di Telescope: {status}"
 
 msgid "In sync"
 msgstr "Sinkron"
+
+msgid "In the phone app, tap Pair a computer"
+msgstr ""
 
 msgid "In the picture"
 msgstr "Di gambar"
@@ -3663,6 +3690,9 @@ msgstr "Catatan"
 msgid "Nothing"
 msgstr "Tidak ada"
 
+msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
+msgstr ""
+
 #, python-brace-format
 msgid "Nothing has reached this computer yet. Check that the device is on the same network as the address in the code and that the firewall allows port {port}."
 msgstr "Belum ada data yang masuk ke komputer ini. Pastikan perangkat berada di jaringan yang sama dengan alamat di dalam kode dan firewall mengizinkan port {port}."
@@ -3794,10 +3824,6 @@ msgstr "Di layar"
 
 msgid "On the phone"
 msgstr "Di ponsel"
-
-#. "Scan pairing code" is a button in the phone app: use the phone app's translation of it
-msgid "On the phone, tap Scan pairing code and point it at this code."
-msgstr "Di ponsel, ketuk Pindai kode penyandingan dan arahkan ke kode ini."
 
 msgid "On this computer"
 msgstr "Di komputer ini"
@@ -4145,6 +4171,12 @@ msgstr "Phototrap sedang siaga di ponsel lain. Beralih ke ponsel itu untuk mengg
 msgid "Pick"
 msgstr "Pilih"
 
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
+msgstr ""
+
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser. Quit an app that was already open fully (closing the window isn't enough if it's still in the tray) and open it again."
+msgstr ""
+
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "Pilih file LUT .cube untuk diterapkan di atas koreksi warna."
 
@@ -4418,9 +4450,6 @@ msgstr "Cepat"
 
 msgid "Quit"
 msgstr "Keluar"
-
-msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
-msgstr "Keluar sepenuhnya dari Discord, Zoom, atau aplikasi serupa jika sudah terbuka (menutup jendela tidak cukup jika masih ada di baki sistem) dan buka kembali untuk melihat kamera."
 
 msgid "R"
 msgstr "R"
@@ -4782,6 +4811,9 @@ msgid "Restart to apply {n} change"
 msgid_plural "Restart to apply {n} changes"
 msgstr[0] "Mulai ulang untuk menerapkan {n} perubahan"
 
+msgid "Restart to finish"
+msgstr ""
+
 msgid "Restart to switch"
 msgstr "Mulai ulang untuk mengganti"
 
@@ -4953,6 +4985,9 @@ msgstr "Skala"
 msgid "Scan"
 msgstr "Pindai"
 
+msgid "Scan it from the Telescope app. The phone's camera app can't pair."
+msgstr ""
+
 msgid "Scan the code on the Browser camera card with the device to use."
 msgstr "Pindai kode pada kartu Kamera browser dengan perangkat yang akan digunakan."
 
@@ -4962,11 +4997,11 @@ msgstr "Pindai kode untuk membuka tanda di perangkat lain"
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "Pindai kode dengan ponsel, atau ketik tautannya di browser headset."
 
-msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
-msgstr "Pindai kode dengan aplikasi kamera ponsel untuk mengunduh Telescope.apk, lalu buka file tersebut untuk menginstalnya. Kode tersebut adalah tautan unduhan, bukan kode penyandingan."
-
 msgid "Scan to download"
 msgstr "Pindai untuk mengunduh"
+
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+msgstr ""
 
 msgid "Scope"
 msgstr "Scope"
@@ -5010,6 +5045,21 @@ msgstr "Cari di pengaturan"
 
 msgid "Second line"
 msgstr "Baris kedua"
+
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Run this in a terminal, restart and pick Enroll MOK on the blue screen, then try again."
+msgstr ""
+
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+msgstr ""
+
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Lihat data tentang stream saat berjalan: frame masuk dan keluar, frame yang terbuang dan alasannya, tautan dan bitrate, berapa lama setiap langkah berlangsung, dan apa yang digunakan aplikasi."
@@ -5795,9 +5845,6 @@ msgstr "Memulai"
 
 msgid "Starting Telescope…"
 msgstr "Memulai Telescope…"
-
-msgid "Starting a stream may ask for your password to switch on the virtual camera."
-msgstr "Memulai stream mungkin meminta kata sandi Anda untuk mengaktifkan kamera virtual."
 
 msgid "Starting the phone's camera..."
 msgstr "Memulai kamera ponsel..."
@@ -6777,6 +6824,9 @@ msgstr "Nilai pasti yang akan disetel"
 msgid "The file type photos are saved as."
 msgstr "Jenis file tempat foto disimpan."
 
+msgid "The first stream switches it on, which asks for your password."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "Folder harus memiliki nama yang sama dengan plugin, hanya menggunakan huruf kecil, angka, dan _ (diawali dengan huruf)."
 
@@ -7530,6 +7580,9 @@ msgstr "Kiri atas"
 msgid "Top right"
 msgstr "Kanan atas"
 
+msgid "Top right of this window"
+msgstr ""
+
 msgid "Torch"
 msgstr "Lampu senter"
 
@@ -8204,6 +8257,9 @@ msgstr "Lebar"
 msgid "Will output on {camera} once the stream there sends a picture."
 msgstr "Akan menghasilkan output di {camera} setelah stream di sana mengirimkan gambar."
 
+msgid "Windows Firewall blocks phones here"
+msgstr ""
+
 msgid "Windows asks for admin access."
 msgstr "Windows meminta akses admin."
 
@@ -8212,6 +8268,9 @@ msgstr "Windows meminta izin."
 
 msgid "Windows can't use this key everywhere"
 msgstr "Windows tidak dapat menggunakan tombol ini di mana saja"
+
+msgid "Windows couldn't add the rule. Allow Telescope in Windows Security under Firewall & network protection, Allow an app through firewall."
+msgstr ""
 
 msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
 msgstr "Windows tidak dapat memulai pemasang sebagai admin. Tidak ada yang berubah. Buka halaman unduhan untuk memperbarui sendiri, atau coba lagi."
@@ -8227,6 +8286,9 @@ msgstr "Windows atau software keamanan Anda memblokir Telescope dari webcam. Izi
 
 msgid "Windows refused to register the driver (regsvr32 failed)"
 msgstr "Windows menolak mendaftarkan driver (regsvr32 gagal)"
+
+msgid "Windows treats this network as Public and its firewall blocks phones. Allow lets devices on this network reach Telescope and nothing else."
+msgstr ""
 
 msgid "Wipe"
 msgstr "Sapu"
@@ -8646,6 +8708,12 @@ msgctxt "search"
 msgid "effects step down quality lag late frames background auto framing"
 msgstr "efek turun kualitas lag frame terlambat latar belakang pembingkaian otomatis effects step down quality lag late frames background auto framing"
 
+msgid "firewalld blocks the phone"
+msgstr ""
+
+msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
+msgstr ""
+
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
 msgstr "fokus fokus peaking zebra warna semu false colour scope waveform parade vectorscope histogram eksposur monitor kisi panduan aturan sepertiga rasio emas komposisi pembingkaian focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
@@ -8725,6 +8793,9 @@ msgid "iPhone with LensLink · {ip}"
 msgstr ""
 
 msgid "iPhone's IP address"
+msgstr ""
+
+msgid "iPhone? Use Browser camera"
 msgstr ""
 
 msgctxt "search"
@@ -9055,6 +9126,12 @@ msgstr "ke arah"
 msgctxt "search"
 msgid "udp tcp transport network lag freezes stutter wifi"
 msgstr "jaringan transmisi lag macet tersendat patah-patah wifi udp tcp transport network lag freezes stutter wifi"
+
+msgid "ufw is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
+msgstr ""
+
+msgid "ufw may block the phone"
+msgstr ""
 
 msgctxt "search"
 msgid "unitycapture unity video capture windows virtual camera install reinstall rename register missing not showing obs zoom"
@@ -10615,6 +10692,9 @@ msgstr "∞"
 #~ msgid "On for {name}. Turning it on here turns it off there."
 #~ msgstr "Aktif untuk {name}. Mengaktifkannya di sini akan menonaktifkannya di sana."
 
+#~ msgid "On the phone, tap Scan pairing code and point it at this code."
+#~ msgstr "Di ponsel, ketuk Pindai kode penyandingan dan arahkan ke kode ini."
+
 #~ msgid "On to the next line"
 #~ msgstr "Lanjut ke baris berikutnya"
 
@@ -10817,6 +10897,9 @@ msgstr "∞"
 #~ msgid "Python's development files"
 #~ msgstr "file pengembangan Python"
 
+#~ msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
+#~ msgstr "Keluar sepenuhnya dari Discord, Zoom, atau aplikasi serupa jika sudah terbuka (menutup jendela tidak cukup jika masih ada di baki sistem) dan buka kembali untuk melihat kamera."
+
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "RNNoise tidak ada di salinan Telescope ini. Menginstal ulang akan mengembalikannya."
 
@@ -10883,6 +10966,9 @@ msgstr "∞"
 
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "Pindai kode pada kartu Kamera browser dengan perangkat yang akan digunakan. Streaming akan dimulai segera setelah terhubung."
+
+#~ msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
+#~ msgstr "Pindai kode dengan aplikasi kamera ponsel untuk mengunduh Telescope.apk, lalu buka file tersebut untuk menginstalnya. Kode tersebut adalah tautan unduhan, bukan kode penyandingan."
 
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "Pindai ini dengan aplikasi kamera ponsel untuk mengunduh Telescope.apk, lalu buka untuk menginstalnya. Ini adalah tautan unduhan, bukan kode penyandingan."
@@ -11029,6 +11115,9 @@ msgstr "∞"
 
 #~ msgid "Starting a stream may ask for your password to switch it on."
 #~ msgstr "Memulai stream mungkin akan meminta kata sandi Anda untuk mengaktifkannya."
+
+#~ msgid "Starting a stream may ask for your password to switch on the virtual camera."
+#~ msgstr "Memulai stream mungkin meminta kata sandi Anda untuk mengaktifkan kamera virtual."
 
 #~ msgid "Starting the build..."
 #~ msgstr "Memulai proses build..."

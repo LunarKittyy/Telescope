@@ -57,7 +57,6 @@
     <string name="pair_intro">Створіть пару з Telescope на комп\'ютері, щоб він міг використовувати камеру цього телефону.</string>
     <string name="pair_a_computer">Створити пару з комп\'ютером</string>
     <string name="manage">Керувати</string>
-    <string name="pair_new">Створити нову пару</string>
     <plurals name="computers_paired">
         <item quantity="one">Пару створено з %1$d комп\'ютером</item>
         <item quantity="few">Пару створено з %1$d комп\'ютерами</item>
@@ -77,7 +76,6 @@
     <string name="remove_all_title">Вилучити всі комп\'ютери?</string>
     <string name="remove_all_message">Жоден із них не зможе використовувати камеру цього телефону, доки ви знову не створите пару.</string>
     <string name="scan_prompt">Наведіть камеру на код створення пари на комп\'ютері</string>
-    <string name="scan_download_link">Цей код завантажує додаток. Скануйте код під написом «Додати телефон» на комп\'ютері.</string>
     <string name="scan_not_pairing_code">Це не код створення пари Telescope.</string>
     <string name="scan_other_version">Цей код від іншої версії Telescope. Оновіть програму на комп\'ютері та цей додаток до однакової версії, а потім спробуйте знову.</string>
     <string name="default_computer_name">Комп\'ютер</string>
@@ -96,7 +94,6 @@
         <item quantity="many">• ще %1$d не перевірено - спроби припинено через %2$d с</item>
         <item quantity="other">• ще %1$d не перевірено - спроби припинено через %2$d с</item>
     </plurals>
-    <string name="pairing_advice">Перевірте, чи телефон і комп\'ютер підключені до однієї мережі Wi-Fi. Увімкнений VPN може блокувати доступ до локальної мережі. Увімкніть у ньому параметр доступу до локальної мережі (LAN) або призупиніть його. Або підключіть телефон через USB, щоб створити пару без сканування.</string>
     <string name="network_timed_out">час очікування вичерпано</string>
     <string name="network_no_route">немає маршруту до вузла</string>
     <string name="network_refused">з\'єднання відхилено</string>

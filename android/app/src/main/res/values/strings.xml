@@ -84,7 +84,6 @@
     <string name="pair_intro">Pair with Telescope on your computer so it can use this phone\'s camera.</string>
     <string name="pair_a_computer">Pair a computer</string>
     <string name="manage">Manage</string>
-    <string name="pair_new">Pair new</string>
     <plurals name="computers_paired">
         <item quantity="one">%1$d computer paired</item>
         <item quantity="other">%1$d computers paired</item>
@@ -105,7 +104,7 @@
     <string name="remove_all_title">Remove all computers?</string>
     <string name="remove_all_message">None of them will be able to use this phone\'s camera until you pair them again.</string>
     <string name="scan_prompt">Point the camera at the pairing code on your computer</string>
-    <string name="scan_download_link">That code downloads the app. Scan the one under Add phone on the computer.</string>
+    <string name="scan_download_link">That code downloads the app. The one for pairing is on the computer under Add a source, Phone with Telescope.</string>
     <string name="scan_not_pairing_code">That\'s not a Telescope pairing code.</string>
     <string name="scan_other_version">This code is from a different Telescope version. Update the app on your computer and this app to the same version, then try again.</string>
     <!-- Name saved for a computer that didn't send one -->
@@ -139,7 +138,7 @@
         <item quantity="one">• %1$d more not tried - gave up after %2$d seconds</item>
         <item quantity="other">• %1$d more not tried - gave up after %2$d seconds</item>
     </plurals>
-    <string name="pairing_advice">Check that the phone and computer are on the same Wi-Fi. A VPN that\'s on may be blocking local network access. Turn on its LAN access option or pause it. Or plug the phone in over USB to pair without scanning.</string>
+    <string name="pairing_advice">Check that the phone and computer are on the same Wi-Fi. The computer\'s firewall may be blocking Telescope. If so, the computer shows how to allow it. A VPN that\'s on may be blocking local network access. Turn on its LAN access option or pause it. Or plug the phone in over USB to pair without scanning.</string>
     <!-- What went wrong reaching one address, the end of a pairing_attempt line -->
     <string name="network_timed_out">timed out</string>
     <string name="network_no_route">no route to host</string>

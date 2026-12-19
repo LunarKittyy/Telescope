@@ -74,6 +74,12 @@ msgstr "<a href=\"{get}\">Réessayer</a> ou <a href=\"{pick}\">sélectionner un 
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">Faire un don ou en savoir plus</a>"
 
+msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+msgstr ""
+
+msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
+msgstr ""
+
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr "Un navigateur a joint cet ordinateur mais n'a pas encore accepté son certificat. Passez l'avertissement."
 
@@ -241,6 +247,9 @@ msgstr "Réglage en cours · {n}"
 msgid "Adjustments"
 msgstr "Réglages"
 
+msgid "Admin access was refused"
+msgstr ""
+
 msgid "Advanced settings"
 msgstr "Paramètres avancés"
 
@@ -266,6 +275,9 @@ msgstr "Tous les flux"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Tout à droite se trouve Dynamique, qui s'adapte à votre connexion."
 
+msgid "Allow"
+msgstr ""
+
 msgid "Allow USB debugging in the question on the phone."
 msgstr ""
 
@@ -283,6 +295,9 @@ msgstr "Autorisez le microphone dans Telescope sur le téléphone"
 
 msgid "Almost done"
 msgstr "Presque terminé"
+
+msgid "Already open? Quit it and open it again."
+msgstr ""
 
 #, python-brace-format
 msgid "Already persisted: {path}"
@@ -577,6 +592,9 @@ msgid "Blinds"
 msgstr "Stores"
 
 msgid "Blocked"
+msgstr ""
+
+msgid "Blocked by Secure Boot"
 msgstr ""
 
 msgid "Blocked by Windows or security software"
@@ -1230,6 +1248,9 @@ msgstr "Impossible d'enregistrer les paramètres. Vérifiez l'espace disque et l
 
 msgid "Couldn't add more virtual cameras"
 msgstr "Impossible d'ajouter des caméras virtuelles supplémentaires"
+
+msgid "Couldn't change Windows Firewall"
+msgstr ""
 
 msgid "Couldn't change the USB rule"
 msgstr ""
@@ -2006,6 +2027,9 @@ msgstr "Réglage précis"
 msgid "Finish"
 msgstr "Finition"
 
+msgid "Firewall"
+msgstr ""
+
 msgid "Fit its shape"
 msgstr "Adapter aux proportions"
 
@@ -2596,6 +2620,9 @@ msgstr "Dans Telescope : {status}"
 
 msgid "In sync"
 msgstr "Synchronisé"
+
+msgid "In the phone app, tap Pair a computer"
+msgstr ""
 
 msgid "In the picture"
 msgstr "Dans l'image"
@@ -3672,6 +3699,9 @@ msgstr "Notes"
 msgid "Nothing"
 msgstr "Aucune"
 
+msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
+msgstr ""
+
 #, python-brace-format
 msgid "Nothing has reached this computer yet. Check that the device is on the same network as the address in the code and that the firewall allows port {port}."
 msgstr "Rien n'est encore parvenu à cet ordinateur. Vérifiez que l'appareil est sur le même réseau que l'adresse indiquée dans le code et que le pare-feu autorise le port {port}."
@@ -3803,10 +3833,6 @@ msgstr "À l'écran"
 
 msgid "On the phone"
 msgstr "Sur le téléphone"
-
-#. "Scan pairing code" is a button in the phone app: use the phone app's translation of it
-msgid "On the phone, tap Scan pairing code and point it at this code."
-msgstr "Sur le téléphone, appuyez sur Scanner le code d'association et orientez-le vers ce code."
 
 msgid "On this computer"
 msgstr "Sur cet ordinateur"
@@ -4154,6 +4180,12 @@ msgstr "Phototrap est armé sur un autre téléphone. Passez sur cet autre tél�
 msgid "Pick"
 msgstr "Choisir"
 
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
+msgstr ""
+
+msgid "Pick Telescope as the camera in Discord, Zoom or your browser. Quit an app that was already open fully (closing the window isn't enough if it's still in the tray) and open it again."
+msgstr ""
+
 msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "Choisir un fichier LUT .cube à appliquer par-dessus l'étalonnage."
 
@@ -4427,9 +4459,6 @@ msgstr "Rapide"
 
 msgid "Quit"
 msgstr "Quitter"
-
-msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
-msgstr "Quittez complètement Discord, Zoom ou toute application similaire si elle était déjà ouverte (fermer la fenêtre ne suffit pas si elle reste dans la zone de notification), puis rouvrez-la pour voir la caméra."
 
 msgid "R"
 msgstr "R"
@@ -4792,6 +4821,9 @@ msgid_plural "Restart to apply {n} changes"
 msgstr[0] "Redémarrer pour appliquer {n} modification"
 msgstr[1] "Redémarrer pour appliquer {n} modifications"
 
+msgid "Restart to finish"
+msgstr ""
+
 msgid "Restart to switch"
 msgstr "Redémarrer pour changer"
 
@@ -4965,6 +4997,9 @@ msgstr "Redimensionner"
 msgid "Scan"
 msgstr "Scanner"
 
+msgid "Scan it from the Telescope app. The phone's camera app can't pair."
+msgstr ""
+
 msgid "Scan the code on the Browser camera card with the device to use."
 msgstr "Scannez le code sur la carte Caméra du navigateur avec l'appareil à utiliser."
 
@@ -4974,11 +5009,11 @@ msgstr "Scannez le code pour ouvrir l'indicateur sur un autre appareil"
 msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "Scannez le code avec un téléphone, ou saisissez le lien dans le navigateur du casque."
 
-msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
-msgstr "Scannez le code avec l'application appareil photo du téléphone pour télécharger Telescope.apk, puis ouvrez le fichier pour l'installer. Le code est un lien de téléchargement, pas le code d'association."
-
 msgid "Scan to download"
 msgstr "Scanner pour télécharger"
+
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+msgstr ""
 
 msgid "Scope"
 msgstr "Scope"
@@ -5022,6 +5057,21 @@ msgstr "Rechercher dans les paramètres"
 
 msgid "Second line"
 msgstr "Deuxième ligne"
+
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Run this in a terminal, restart and pick Enroll MOK on the blue screen, then try again."
+msgstr ""
+
+msgid "Secure Boot blocked the virtual camera because this computer doesn't trust the key its module is signed with. Secure Boot in the docs has the steps to enrol that key."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."
+msgstr ""
+
+msgid "Secure Boot doesn't trust the key v4l2loopback is signed with yet. Secure Boot in the docs has the steps to enrol it."
+msgstr ""
+
+msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS, see Secure Boot in the docs."
+msgstr ""
 
 msgid "See numbers about the stream as it runs: frames in and out, dropped frames and why, the link and bitrate, how long each step takes and what the app uses."
 msgstr "Consultez les statistiques du flux en cours : images entrantes et sortantes, images perdues et leur cause, liaison et débit binaire, durée de chaque étape et ressources utilisées par l'application."
@@ -5809,9 +5859,6 @@ msgstr "Démarrage"
 
 msgid "Starting Telescope…"
 msgstr "Démarrage de Telescope…"
-
-msgid "Starting a stream may ask for your password to switch on the virtual camera."
-msgstr "Le démarrage d'une diffusion peut demander votre mot de passe pour activer la caméra virtuelle."
 
 msgid "Starting the phone's camera..."
 msgstr "Démarrage de la caméra du téléphone..."
@@ -6794,6 +6841,9 @@ msgstr "Valeur exacte à définir"
 msgid "The file type photos are saved as."
 msgstr "Le format de fichier dans lequel les photos sont enregistrées."
 
+msgid "The first stream switches it on, which asks for your password."
+msgstr ""
+
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "Le dossier doit porter le même nom que le plugin, composé uniquement de lettres minuscules, de chiffres et de _ (en commençant par une lettre)."
 
@@ -7548,6 +7598,9 @@ msgstr "En haut à gauche"
 msgid "Top right"
 msgstr "En haut à droite"
 
+msgid "Top right of this window"
+msgstr ""
+
 msgid "Torch"
 msgstr "Lampe torche"
 
@@ -8222,6 +8275,9 @@ msgstr "Largeur"
 msgid "Will output on {camera} once the stream there sends a picture."
 msgstr "Diffusera sur {camera} dès que le flux transmettra une image."
 
+msgid "Windows Firewall blocks phones here"
+msgstr ""
+
 msgid "Windows asks for admin access."
 msgstr "Windows demande l'accès administrateur."
 
@@ -8230,6 +8286,9 @@ msgstr "Windows demande une autorisation."
 
 msgid "Windows can't use this key everywhere"
 msgstr "Windows ne peut pas utiliser cette touche partout"
+
+msgid "Windows couldn't add the rule. Allow Telescope in Windows Security under Firewall & network protection, Allow an app through firewall."
+msgstr ""
 
 msgid "Windows couldn't start the installer as admin. Nothing changed. Open the download page to update it yourself, or try again."
 msgstr "Windows n'a pas pu lancer le programme d'installation en tant qu'administrateur. Rien n'a changé. Ouvrez la page de téléchargement pour le mettre à jour vous-même, ou réessayez."
@@ -8245,6 +8304,9 @@ msgstr "Windows ou votre logiciel de sécurité empêche Telescope d'accéder à
 
 msgid "Windows refused to register the driver (regsvr32 failed)"
 msgstr "Windows a refusé d'enregistrer le pilote (échec de regsvr32)"
+
+msgid "Windows treats this network as Public and its firewall blocks phones. Allow lets devices on this network reach Telescope and nothing else."
+msgstr ""
 
 msgid "Wipe"
 msgstr "Balayage"
@@ -8665,6 +8727,12 @@ msgctxt "search"
 msgid "effects step down quality lag late frames background auto framing"
 msgstr "effets réduire qualité décalage images en retard arrière-plan cadrage automatique effects step down quality lag late frames background auto framing"
 
+msgid "firewalld blocks the phone"
+msgstr ""
+
+msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
+msgstr ""
+
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
 msgstr "focus peaking zébrures fausses couleurs couleur scopes forme d'onde parade vectorscope histogramme exposition moniteur grille repères règle des tiers nombre d'or composition cadrage focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
@@ -8744,6 +8812,9 @@ msgid "iPhone with LensLink · {ip}"
 msgstr ""
 
 msgid "iPhone's IP address"
+msgstr ""
+
+msgid "iPhone? Use Browser camera"
 msgstr ""
 
 msgctxt "search"
@@ -9074,6 +9145,12 @@ msgstr "vers"
 msgctxt "search"
 msgid "udp tcp transport network lag freezes stutter wifi"
 msgstr "udp tcp transport réseau latence blocages saccades wifi udp tcp transport network lag freezes stutter wifi"
+
+msgid "ufw is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
+msgstr ""
+
+msgid "ufw may block the phone"
+msgstr ""
 
 msgctxt "search"
 msgid "unitycapture unity video capture windows virtual camera install reinstall rename register missing not showing obs zoom"
@@ -10642,6 +10719,9 @@ msgstr "∞"
 #~ msgid "On for {name}. Turning it on here turns it off there."
 #~ msgstr "Activé pour {name}. L'activer ici le désactivera sur cet appareil."
 
+#~ msgid "On the phone, tap Scan pairing code and point it at this code."
+#~ msgstr "Sur le téléphone, appuyez sur Scanner le code d'association et orientez-le vers ce code."
+
 #~ msgid "On to the next line"
 #~ msgstr "Passer à la ligne suivante"
 
@@ -10844,6 +10924,9 @@ msgstr "∞"
 #~ msgid "Python's development files"
 #~ msgstr "les fichiers de développement de Python"
 
+#~ msgid "Quit Discord, Zoom or a similar app fully if it was already open (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
+#~ msgstr "Quittez complètement Discord, Zoom ou toute application similaire si elle était déjà ouverte (fermer la fenêtre ne suffit pas si elle reste dans la zone de notification), puis rouvrez-la pour voir la caméra."
+
 #~ msgid "RNNoise is missing from this copy of Telescope. Reinstalling brings it back."
 #~ msgstr "RNNoise manque à cette copie de Telescope. Réinstallez Telescope pour le rétablir."
 
@@ -10910,6 +10993,9 @@ msgstr "∞"
 
 #~ msgid "Scan the code on the Browser camera card with the device to use. It starts streaming as soon as it connects."
 #~ msgstr "Scannez le code sur la carte Caméra du navigateur avec l'appareil à utiliser. La diffusion démarre dès qu'il se connecte."
+
+#~ msgid "Scan the code with the phone's camera app to download Telescope.apk, then open the file to install. The code is a download link, not the pairing code."
+#~ msgstr "Scannez le code avec l'application appareil photo du téléphone pour télécharger Telescope.apk, puis ouvrez le fichier pour l'installer. Le code est un lien de téléchargement, pas le code d'association."
 
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "Scannez ceci avec l'application appareil photo du téléphone pour télécharger Telescope.apk, puis ouvrez-le pour l'installer. Il s'agit d'un lien de téléchargement, pas du code d'association."
@@ -11056,6 +11142,9 @@ msgstr "∞"
 
 #~ msgid "Starting a stream may ask for your password to switch it on."
 #~ msgstr "Démarrer un flux peut demander votre mot de passe pour l'activer."
+
+#~ msgid "Starting a stream may ask for your password to switch on the virtual camera."
+#~ msgstr "Le démarrage d'une diffusion peut demander votre mot de passe pour activer la caméra virtuelle."
 
 #~ msgid "Starting the build..."
 #~ msgstr "Démarrage de la compilation..."

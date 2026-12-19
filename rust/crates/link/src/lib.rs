@@ -11,6 +11,7 @@ pub mod clock_sync;
 pub mod connection;
 pub mod controls;
 pub mod discovery;
+pub mod firewall;
 pub mod feeds;
 pub mod https;
 pub mod net;
