@@ -358,15 +358,8 @@ class PhoneControls(
                     switch?.let(target::noteSwitch)
                     return ControlResult(ok = true, switch = switch)
                 }
-                val manualExp = snap.iso != null || snap.shutterNs != null
-                val expDropped = (manualExp && !entry.supportsManualSensor) ||
-                    (snap.aeLock && !entry.supportsAeLock) ||
-                    snap.hasMeterPoint
-                val wbDropped = (snap.wbMode != WB_MODE_AUTO && !entry.supportsManualWB) ||
-                    (snap.awbLock && !entry.supportsAwbLock)
-                val focusDropped = (snap.focusMode == "manual" && !entry.supportsManualFocus) ||
-                    snap.focusMode == "point" ||
-                    (snap.afLock && !entry.supportsAfLock)
+                val reset = LensReset.of(entry, manualExposure = snap.iso != null || snap.shutterNs != null, aeLock = snap.aeLock,
+                    meterPoint = snap.hasMeterPoint, wbMode = snap.wbMode, awbLock = snap.awbLock, focusMode = snap.focusMode, afLock = snap.afLock)
                 // The computer's switch starts the new lens unzoomed: no frame of it gets the crop made for the last one, and its own zoom follows
                 if (params["reset_zoom"] == "1") {
                     target.setZoom(ZoomRequest())
@@ -375,9 +368,9 @@ class PhoneControls(
                 target.switchCamera(entry)
                 switch?.let(target::noteSwitch)
                 bump(ControlGroup.LENS)
-                if (expDropped) bump(ControlGroup.EXPOSURE)
-                if (wbDropped) bump(ControlGroup.WB)
-                if (focusDropped) bump(ControlGroup.FOCUS)
+                if (reset.exposureGroup) bump(ControlGroup.EXPOSURE)
+                if (reset.wbGroup) bump(ControlGroup.WB)
+                if (reset.focusGroup) bump(ControlGroup.FOCUS)
                 ControlResult(ok = true, switch = switch)
             }
             "resolution" -> {

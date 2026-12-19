@@ -103,4 +103,6 @@ tasks.withType(Test).configureEach {
     inputs.file(rootProject.file('../docs/lenses.json')).withPropertyName('lenses')
     inputs.file(rootProject.file('../docs/state.json')).withPropertyName('stateExample')
     environment 'UPDATE_STATE_EXAMPLE', System.getenv('UPDATE_STATE_EXAMPLE') ?: ''
+    // LensResetTest reads it
+    inputs.file(rootProject.file('../docs/lens-reset.json')).withPropertyName('lensReset')
 }

@@ -8,7 +8,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
-use telescope_core::control_groups::{CommandOrder, group_of, phone_moved, revs_of, Revs, GROUPS, REFUSED, SWITCHED, STATE_READ_TICKET};
+use telescope_core::control_groups::{CommandOrder, group_of, origin_of, phone_moved, revs_of, Revs, GROUPS, REFUSED, SWITCHED, STATE_READ_TICKET};
 use telescope_core::link::PhoneControl;
 
 /// Each Next or Previous counts, so these go out one by one.
@@ -238,6 +238,8 @@ struct State {
     setting_at: HashMap<String, u64>,
     /// Per group, the newest send a phone change has overruled: nothing at or before it is delivered or sent again.
     overruled: HashMap<&'static str, u64>,
+    /// The place in the sends of the last lens switch.
+    switched: u64,
     /// The reads of /v1/state started, and the newest one let through: an older one that ends later is stale.
     reads: u64,
     reads_taken: u64,
@@ -329,6 +331,33 @@ impl State {
         self.queue.retain(|item| !matches!(item, Item::Each(p, seq) if action_of(p).is_some_and(in_group) && *seq <= upto));
         let mark = self.overruled.entry(group).or_default();
         *mark = (*mark).max(upto);
+    }
+
+    /// What the phone shows of a group counts over what was sent for it up to `upto`, also from here on.
+    fn take_group(&mut self, group: &'static str, state: &Value, upto: u64) {
+        self.drop_group(group, upto);
+        // What the computer sent for the group after that is newer than the phone's value, and the phone's isn't taken over it
+        if self.settings.iter().any(|(a, _)| group_of(a) == Some(group)) {
+            return;
+        }
+        for (action, params) in settings_from_state(group, state) {
+            self.setting_at.insert(action.clone(), upto);
+            self.settings.push((action, params));
+        }
+    }
+
+    /// A lens switched from here takes away what the new lens can't keep, and the phone raises those groups' revisions with
+    /// the lens's. What was sent for them before the switch was the old lens's, so it must not go to the new one.
+    fn take_lens_resets(&mut self, state: &Value) {
+        let now = revs_of(state);
+        let rose = |group: &str| self.seen.get(group).zip(now.get(group)).is_some_and(|(before, now)| now > before);
+        if self.switched == 0 || origin_of(state, "lens") != Some("computer") || !rose("lens") {
+            return;
+        }
+        let reset: Vec<&'static str> = ["exposure", "wb", "focus"].into_iter().filter(|g| rose(g)).collect();
+        for group in reset {
+            self.take_group(group, state, self.switched);
+        }
     }
 
     /// Whether a send is for a group the phone has changed since it was made.
@@ -429,16 +458,9 @@ impl ControlClient {
         // A state read by get_state says which sends it was read after; anything else is taken as read just now
         let upto = state.get(ASKED).and_then(Value::as_u64).unwrap_or(st.seq);
         for group in phone_moved(&st.seen, state) {
-            st.drop_group(group, upto);
-            // What the computer sent for the group after the read is newer than the phone's change, and the phone's isn't taken over it
-            if st.settings.iter().any(|(a, _)| group_of(a) == Some(group)) {
-                continue;
-            }
-            for (action, params) in settings_from_state(group, state) {
-                st.setting_at.insert(action.clone(), upto);
-                st.settings.push((action, params));
-            }
+            st.take_group(group, state, upto);
         }
+        st.take_lens_resets(state);
         st.seen = revs;
     }
 
@@ -540,6 +562,9 @@ impl ControlClient {
         if lens || action.as_deref() == Some("zoom") {
             let id = params.get("id").and_then(Value::as_str).filter(|_| lens);
             let switches = st.order.sent(seq, id);
+            if switches {
+                st.switched = seq;
+            }
             // Starts where the clock says, so a number left on the phone by an earlier run isn't taken for this one's
             let number = lens.then(|| st.switch.map_or_else(|| (telescope_core::time::monotonic_ns() >> 20) as u32 | 1, |n| n.wrapping_add(1)));
             st.switch = number.or(st.switch);
@@ -627,6 +652,7 @@ impl ControlClient {
     }
 
     fn resync_locked(&self, st: &mut State, state: &Value) {
+        st.take_lens_resets(state);
         // A group the phone changed that the window hasn't taken in yet stays as it is on the phone
         let moved = phone_moved(&st.seen, state);
         let stale: Vec<Value> = drifted_settings(&st.settings, state).into_iter().filter(|p| {
@@ -1606,6 +1632,33 @@ mod tests {
         client.send(&json!({"action": "bitrate", "value": 5_000_000}));
         assert_eq!(sent_all(&client, &tries), [json!({"action": "iso", "value": 200}), json!({"action": "wb_kelvin", "kelvin": 5000, "tint": 0}),
                                                json!({"action": "bitrate", "value": 5_000_000})]);
+    }
+
+    #[test]
+    fn a_lens_switch_doesnt_send_the_new_lens_what_the_phone_reset() {
+        let (client, _tries) = scripted(vec![true; 20], quick());
+        for p in [json!({"action": "exposure", "iso": 800, "shutter": 8_000_000}), json!({"action": "focus_mode", "value": "manual"}),
+                  json!({"action": "wb_kelvin", "kelvin": 4500, "tint": 0}), json!({"action": "camera", "id": "fixed"})] {
+            client.send(&p);
+        }
+        client.note_state(&quiet(1, "computer"));
+        client.forget_pending();
+        client.drain_queue();
+        // The new lens has no manual exposure or focus, and keeps the white balance
+        let mut switched = grouped(json!({"exposure": 2, "wb": 0, "focus": 1, "zoom": 0, "lens": 1}),
+                                   json!({"exposure": "computer", "focus": "computer", "lens": "computer"}));
+        for (key, value) in [("auto", json!(true)), ("focus_mode", json!("continuous")), ("wb_mode", json!("kelvin")),
+                             ("wb_kelvin", json!(4500)), ("wb_tint", json!(0)), ("wb_manual", json!(true))] {
+            switched[key] = value;
+        }
+        client.resync(&switched);
+        assert!(client.drain_queue().is_empty(), "nothing of the old lens's goes to the new one");
+        let kept: Vec<String> = client.settings().iter().map(|p| p["action"].as_str().unwrap().to_string()).collect();
+        assert_eq!(kept, ["wb_kelvin", "auto", "ae_comp", "focus_mode"]);
+        // What is picked on the new lens is sent like anything else, however old the state
+        client.send(&json!({"action": "focus_mode", "value": "manual"}));
+        client.note_state(&switched);
+        assert!(client.settings().contains(&json!({"action": "focus_mode", "value": "manual"})));
     }
 
     #[test]
