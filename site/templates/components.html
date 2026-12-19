@@ -62,15 +62,15 @@
 <span class="button-icon" aria-hidden="true">{{ icons[app][name] | safe }}</span>
 {%- endcomponent button_icon %}
 
-{# Phone screens next to each other, or under each other on a narrow window. Wrap `phone` pictures in it #}
-{% component phones() %}
-<div class="phones">{{ body | safe }}</div>
-{% endcomponent phones %}
+{# Cropped screens next to each other, or under each other on a narrow window. Wrap `picture` in it #}
+{% component pictures() %}
+<div class="pictures">{{ body | safe }}</div>
+{% endcomponent pictures %}
 
-{% component phone(src, alt, caption) %}
+{% component picture(src, alt, caption = "") %}
 {%- set size = get_image_metadata(path="static/media/" ~ src) -%}
-<figure><img src="/media/{{ src }}" width="{{ size.width }}" height="{{ size.height }}" alt="{{ alt }}" loading="lazy"><figcaption>{{ caption }}</figcaption></figure>
-{%- endcomponent phone %}
+<figure><img src="/media/{{ src }}" width="{{ size.width }}" height="{{ size.height }}" alt="{{ alt }}" loading="lazy">{% if caption %}<figcaption>{{ caption }}</figcaption>{% endif %}</figure>
+{%- endcomponent picture %}
 
 {% component download(os, @config) %}
 {%- if os == "linux" %}{% set file = "Telescope-x86_64.AppImage" %}{% set label = "Download for Linux" -%}

@@ -18,12 +18,22 @@ checked = "8ca8eafdf"
 
 Check two quick things first. The phone and computer have to be on the same Wi-Fi, and the pairing window has to be open on the computer.
 
+{% <pictures> %}
+{{ <picture src="steps/phone-pairing-failed.webp" alt="The phone app's Pairing failed message, with Couldn't reach your computer and the addresses it tried" caption="What the phone shows" /> }}
+{{ <picture src="steps/wifi-same.webp" alt="Drawing of a phone and a computer connected on one Wi-Fi" caption="Both on the same Wi-Fi" /> }}
+{% </pictures> %}
+
 After that the usual cause is the computer's firewall. Phones connect on port **7479** (TCP) while you pair.
 
 {% <tabs group="os" label="Your system"> %}
 {% <tab key="windows" name="Windows"> %}
 1. Open **Settings**, **Network & internet**, click your network and set it to **Private**. Windows treats a new Wi-Fi as **Public**.
-2. Open **Windows Security**, **Firewall & network protection**, **Allow an app through firewall**, and tick **Telescope** there. Windows blocks Telescope until you do this if you cancelled its firewall question the first time.
+2. Open **Windows Security**, **Firewall & network protection**, **Allow an app through firewall**. Click **Change settings** and tick **telescopedesktop.exe** with its **Private** box. Windows blocks Telescope until you do this if you cancelled its firewall question the first time.
+
+{% <pictures> %}
+{{ <picture src="steps/win-network-private.webp" alt="The network's page in Windows Settings with Private network marked" caption="In the network's settings" /> }}
+{{ <picture src="steps/win-firewall-apps.webp" alt="The Allowed apps list with the telescopedesktop.exe row marked and ticked for Private" caption="In Allowed apps, after Change settings" /> }}
+{% </pictures> %}
 {% </tab> %}
 {% <tab key="linux" name="Linux"> %}
 With ufw:
@@ -51,6 +61,11 @@ Telescope checks for a firewall in the way and shows the fix right there.
 - **Windows:** click **Allow** and confirm the admin prompt. If you answered No or it timed out, click **Allow** again. If it still can't change the firewall, use the list above.
 - **Linux:** copy the command it shows and run it in a terminal. Telescope can't read ufw's rules. The ufw line shows up after 15 seconds without a pairing, even if the ports are open already.
 
+{% <pictures> %}
+{{ <picture src="steps/pair-firewall-windows.webp" alt="The line Windows Firewall blocks phones here with its Allow button marked" caption="On Windows" /> }}
+{{ <picture src="steps/pair-firewall-linux.webp" alt="The line ufw may block the phone with a command and its copy button marked" caption="On Linux" /> }}
+{% </pictures> %}
+
 Adding a phone under **Found on your network** works with these ports closed, and streaming does too.
 {% </upcoming> %}
 {% </first> %}
@@ -60,6 +75,11 @@ Adding a phone under **Found on your network** works with these ports closed, an
 Scan it from inside the Telescope phone app, with **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }}. The phone's own camera app can't read the pairing code.
 
 Telescope's setup checklist has another code under **Scan to download**. That one only gets you the app. The pairing code shows up when you click **Add device**{{ <button_icon name="plus" /> }}.
+
+{% <pictures> %}
+{{ <picture src="steps/code-download.webp" alt="The Get set up checklist with the Scan to download code and the Add device button under it" caption="This code only downloads the app" /> }}
+{{ <picture src="steps/code-pairing.webp" alt="The pairing window with a large code and the words In the phone app, tap Pair a computer" caption="This is the one to scan" /> }}
+{% </pictures> %}
 
 If you don't see **Add device**:
 
@@ -79,9 +99,17 @@ A VPN on either device can block traffic inside your own network. Turn on its op
 
 Those networks usually stop devices from talking to each other. Use a network you control, or pair over USB.
 
+{% <pictures> %}
+{{ <picture src="steps/wifi-guest.webp" alt="Drawing of a phone on a guest Wi-Fi and a computer on another, with the line between them cut" /> }}
+{% </pictures> %}
+
 ## Pair over a cable instead {#usb}
 
 Plug the phone in and click its **Pair** button in the pairing window. It needs `adb` on the computer and [USB debugging](@/guides/usb-debugging.md) on the phone. [USB](@/reference/connection.md#usb) has the details.
+
+{% <pictures> %}
+{{ <picture src="steps/pair-usb.webp" alt="The pairing window with a Pair button for the phone that's plugged in" /> }}
+{% </pictures> %}
 
 "Google refused the download"
 : Google blocks the `adb` download in some countries. Get its platform-tools some other way, click **pick an adb you already have** and choose `adb.exe` or the zip. Pairing over Wi-Fi works without `adb`.

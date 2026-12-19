@@ -17,6 +17,11 @@ checked = "5145677a5"
 ## Quit the app and open it again {#restart}
 
 Most apps only look for cameras when they start. Closing the window often isn't enough. Discord, for one, stays in the tray, where you right-click its icon and pick **Quit**. If that doesn't help, restart the computer.
+
+{% <pictures> %}
+{{ <picture src="steps/quit-from-tray.webp" alt="Drawing of an app's icon next to the clock with its menu open and Quit marked" caption="Quit it from its icon next to the clock" /> }}
+{{ <picture src="steps/pick-telescope.webp" alt="Drawing of a camera menu with Telescope picked" caption="Open it again and look for Telescope" /> }}
+{% </pictures> %}
 {% </first> %}
 
 ## Still not there {#still}
@@ -29,9 +34,17 @@ Pick your system and look for what you see.
 
 The camera only exists once Telescope has switched it on. Click **Start streaming**{{ <button_icon name="play" /> }} in Telescope, then open the other app.
 
+{% <pictures> %}
+{{ <picture src="steps/start-streaming.webp" alt="The top right of Telescope's window with Start streaming marked" /> }}
+{% </pictures> %}
+
 ### There's only "OBS Virtual Camera", or it shows nothing {#obs-virtual-camera}
 
 Pick **Telescope** instead. Telescope makes the OBS one for OBS to use, even on a computer without OBS. It stays blank until OBS sends a picture to it.
+
+{% <pictures> %}
+{{ <picture src="steps/pick-not-obs.webp" alt="Drawing of a camera menu with OBS Virtual Camera and Telescope, and Telescope picked" /> }}
+{% </pictures> %}
 
 ### You're in Chrome or Chromium {#chrome}
 
@@ -40,6 +53,10 @@ On Linux they skip the kind of camera Telescope makes. Use Firefox for calls in 
 ### The list has "Phone Camera" {#phone-camera}
 
 That's Telescope under its old name. Open Settings{{ <button_icon name="sliders" /> }}, go to **Virtual camera & phone**{{ <button_icon name="phone" /> }}, click **Unload** and then **Load**. Pick the camera again in your app afterwards.
+
+{% <pictures> %}
+{{ <picture src="steps/module-buttons.webp" alt="The Virtual camera card in settings with the Load and Unload buttons marked" /> }}
+{% </pictures> %}
 
 ### OBS is installed as a Flatpak {#flatpak}
 
@@ -57,6 +74,11 @@ Then the camera isn't there for any app. [The virtual camera won't load](@/troub
 ### The camera driver isn't installed {#driver}
 
 Open Settings{{ <button_icon name="sliders" /> }} in Telescope and go to **Virtual camera & phone**{{ <button_icon name="phone" /> }}. If it offers **Install driver**, click it and allow the admin prompt.
+
+{% <pictures> %}
+{{ <picture src="steps/driver-install.webp" alt="The Virtual camera card in settings with Install driver marked and Not installed under it" caption="In Telescope's settings" /> }}
+{{ <picture src="steps/win-camera-list.webp" alt="The Cameras page in Windows Settings with Telescope (Windows Virtual Camera) marked" caption="Windows lists it once it's installed" /> }}
+{% </pictures> %}
 
 ### Telescope's settings say "Some apps can't see the camera" {#media-foundation}
 
@@ -78,4 +100,8 @@ Carry on with [picking Telescope in your app](@/guides/phone-webcam-linux.md#pic
 
 ## None of this helped {#ask}
 
-Open Settings{{ <button_icon name="sliders" /> }} in Telescope, go to **Updates & About**{{ <button_icon name="download" /> }} and click **Copy diagnostics**. It leaves out addresses, tokens and your home folder. Paste it into a question in [Q&A](https://github.com/LunarKittyy/Telescope/discussions/categories/q-a) with the name of the app that doesn't list Telescope.
+Open Settings{{ <button_icon name="sliders" /> }} in Telescope, go to **Updates & About**{{ <button_icon name="download" /> }} and click **Copy** next to **Diagnostics**. It leaves out addresses, tokens and your home folder. Paste it into a question in [Q&A](https://github.com/LunarKittyy/Telescope/discussions/categories/q-a) with the name of the app that doesn't list Telescope.
+
+{% <pictures> %}
+{{ <picture src="steps/copy-diagnostics.webp" alt="The About card in settings with the Copy button next to Diagnostics marked" /> }}
+{% </pictures> %}

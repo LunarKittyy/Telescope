@@ -47,6 +47,11 @@ sudo pacman -S v4l2loopback-dkms
 {% </tabs> %}
 
 Then click **Start streaming**{{ <button_icon name="play" /> }} again. You can also load it from **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings.
+
+{% <pictures> %}
+{{ <picture src="steps/start-streaming.webp" alt="The top right of Telescope's window with Start streaming marked" caption="Next to the settings button" /> }}
+{{ <picture src="steps/module-load.webp" alt="The Virtual camera card in settings with Load marked and Not loaded under it" caption="Or load it in Settings" /> }}
+{% </pictures> %}
 {% </first> %}
 
 ## "Key was rejected by service" {#secure-boot}
@@ -87,6 +92,12 @@ Arch doesn't set up a signing key for you. If Secure Boot is on, sign the module
 {% </tabs> %}
 
 2. Restart. A blue **Perform MOK management** screen appears before Linux starts. Pick **Enroll MOK**, **Continue**, **Yes**, type the password and restart. The screen only waits a few seconds. If you miss it, start again from step 1.
+
+   {% <pictures> %}
+   {{ <picture src="steps/mok-menu.webp" alt="Drawing of the blue Perform MOK management screen with Enroll MOK marked" caption="Pick Enroll MOK, then Continue" /> }}
+   {{ <picture src="steps/mok-confirm.webp" alt="Drawing of the question Enroll the keys with Yes marked" caption="Then Yes and your password" /> }}
+   {% </pictures> %}
+
 3. Click **Start streaming**{{ <button_icon name="play" /> }} in Telescope.
 
 {% <fold title="Which key is the right one?"> %}
@@ -99,11 +110,19 @@ If the setup checklist shows **Blocked by Secure Boot**:
 
 {% <upcoming version="5.4.0"> %}
 That means the same thing. The checklist has the command for your computer if it finds the key. Copy it and run it in a terminal. **Restart to finish** means the key is queued and only the restart is left.
+
+{% <pictures> %}
+{{ <picture src="steps/checklist-secure-boot.webp" alt="The checklist with Blocked by Secure Boot and a command with its copy button marked" /> }}
+{% </pictures> %}
 {% </upcoming> %}
 
 ## "Virtual camera is set up differently" {#differently}
 
 Another app, often OBS's own virtual camera, loaded the module with other settings. Close that app, click **Unload** under **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings (or run `sudo modprobe -r v4l2loopback`), then click **Start streaming**{{ <button_icon name="play" /> }} again.
+
+{% <pictures> %}
+{{ <picture src="steps/module-unload.webp" alt="The Virtual camera card in settings with Unload marked" /> }}
+{% </pictures> %}
 
 ## "Failed: still in use" when you change the canvas size {#in-use}
 
@@ -112,6 +131,10 @@ OBS or another app has the camera open. Close every app that uses it and apply t
 ## The camera is gone after a restart {#after-restart}
 
 Click **Start streaming**{{ <button_icon name="play" /> }} and it's back. To have it there after every restart, leave **Also switch it on at every startup** ticked in the password dialog, or switch on **Load when the computer starts** under **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings.
+
+{% <pictures> %}
+{{ <picture src="steps/module-startup.webp" alt="The Virtual camera card in settings with the Load when the computer starts switch marked" /> }}
+{% </pictures> %}
 
 ## It loads now {#after}
 

@@ -312,12 +312,17 @@ details.fold > summary:hover { color: #fff; }
 .button-icon { position: relative; margin: 0 2px 0 1px; padding-right: 26px; }
 .button-icon::before { content: "\a0"; }
 .button-icon svg { position: absolute; right: 0; top: 50%; width: 26px; height: 26px; margin-top: -13px; padding: 4px; color: var(--ink); background: var(--night-raised); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 6px; }
-.phones { margin: var(--s3) 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
-.phones figure { margin: 0; }
-.phones img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.1); }
-.phones figcaption { margin-top: 8px; font-size: var(--t-sm); color: var(--ink-faint); }
-.phones + p { margin-top: var(--s3); }
-@media (max-width: 560px) { .phones { grid-template-columns: 1fr; } }
+.pictures { margin: var(--s3) 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.pictures figure { margin: 0; }
+.pictures img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.1); }
+.pictures figcaption { margin-top: 8px; font-size: var(--t-sm); color: var(--ink-faint); }
+.pictures + p { margin-top: var(--s3); }
+/* pictures between two rows of a definition list belong to the row above */
+dl:has(+ .pictures) > :is(dt, dd):nth-last-child(-n+2) { border-bottom: 0; padding-bottom: 0; }
+dl + .pictures { margin-top: var(--s2); }
+.pictures:has(+ dl) { margin-bottom: 20px; }
+.body > .pictures + dl { margin-top: 0; }
+@media (max-width: 560px) { .pictures { grid-template-columns: 1fr; } }
 .needs { margin: var(--s3) 0 0; padding: 18px 22px; background: var(--night-raised); border-radius: 10px; }
 .needs p { font-size: var(--t-md); line-height: 1.4; }
 .needs ul { margin-top: 6px !important; }

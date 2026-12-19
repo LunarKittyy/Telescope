@@ -19,11 +19,21 @@ checked = "8ca8eafdf"
 Some phones reserve the ultra-wide, telephoto or macro lens for their own camera app. Telescope can't open a lens the phone doesn't share.
 
 Look for yours on [Tested phones](@/reference/tested-phones.md) to see what others have found.
+
+{% <pictures> %}
+{{ <picture src="steps/lenses-three.webp" alt="The Camera card with buttons for a 13, 24 and 113 mm lens" caption="This phone shares three lenses" /> }}
+{{ <picture src="steps/lenses-one.webp" alt="The Camera card with a single button for a 24 mm lens" caption="This one only shares its main lens" /> }}
+{% </pictures> %}
 {% </first> %}
 
 ## A control is greyed out {#greyed}
 
 Try another lens. Some front cameras and telephoto lenses have no manual exposure or white balance. Hover **Full manual control** or **Limited manual control** on the **Camera** card to see what the current lens can do.
+
+{% <pictures> %}
+{{ <picture src="steps/camera-manual.webp" alt="The Camera card with Exposure on Manual and the ISO and shutter dials active" caption="A back camera with manual exposure" /> }}
+{{ <picture src="steps/camera-hold.webp" alt="The Camera card for a front camera, with Hold in place of Manual and the dials greyed out" caption="A front camera that only has Hold" /> }}
+{% </pictures> %}
 
 Brightness
 : Only works while **Exposure** is on **Auto**.
@@ -49,11 +59,19 @@ You may have hidden it too:
 
 {% <upcoming version="5.4.0"> %}
 Open Settings{{ <button_icon name="sliders" /> }}, go to **Sources** and click the crossed-out eye{{ <button_icon name="eye_off" /> }} next to the webcam.
+
+{% <pictures> %}
+{{ <picture src="steps/sources-eye-off.webp" alt="The Sources page in settings with the crossed-out eye next to a hidden webcam marked" /> }}
+{% </pictures> %}
 {% </upcoming> %}
 
 ## A webcam setting does nothing {#webcam}
 
 Some webcams list a setting and ignore it. Others only take it in one mode. Pan and tilt usually need some zoom first and exposure time needs **Exposure** on **Manual**. **Reset**{{ <button_icon name="reset" /> }} restores the camera's defaults.
+
+{% <pictures> %}
+{{ <picture src="steps/webcam-manual.webp" alt="The Webcam card with Manual marked in the Light part and the exposure time slider greyed out under Auto" /> }}
+{% </pictures> %}
 
 ## Your phone isn't on the list {#report}
 

@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Drawings for the guides, one section each</title>
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+:root { --night: #0f1216; --raised: #161a21; --box: #222833; --line: #3a4252; --ink: #e6e8ee; --muted: #a3a9b8; --lavender: #aa9cf5; --bad: #f08a7d; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--night); font: 500 15px/1.35 Inter, sans-serif; color: var(--ink); }
+section { position: relative; width: 400px; height: 239px; margin: 0 0 20px; overflow: hidden; background: var(--raised); }
+section > *, .at { position: absolute; }
+i svg { display: block; width: 100%; height: 100%; stroke: currentColor; }
+i { display: block; width: 20px; height: 20px; color: var(--ink); }
+.ring { border-radius: 11px; box-shadow: 0 0 0 2.8px var(--lavender); }
+/* menus */
+.menu { padding: 8px; background: var(--box); border: 1px solid var(--line); border-radius: 12px; }
+.menu b { display: block; padding: 6px 12px 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.menu p { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 11px; white-space: nowrap; }
+.menu p i { width: 18px; height: 18px; color: var(--lavender); }
+.menu p.off { color: var(--muted); }
+.menu p.gap::before { content: ""; width: 18px; }
+.round { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 23px; background: var(--box); }
+/* networks */
+.net { border: 2px solid var(--line); border-radius: 18px; }
+.net > span { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; gap: 6px; justify-content: center; align-items: center; font-size: 15px; white-space: nowrap; }
+.net > span i { width: 18px; height: 18px; }
+.good { border-color: var(--lavender); }
+.good > span i { color: var(--lavender); }
+.dev { display: grid; justify-items: center; gap: 4px; width: 90px; font-size: 14px; color: var(--muted); }
+.dev i { width: 64px; height: 64px; }
+.dev i svg { stroke-width: 0.8; }
+.wire { height: 0; border-top: 2.5px solid var(--lavender); }
+.wire.cut { border-top: 2.5px dashed var(--bad); }
+.sign { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 17px; background: var(--lavender); }
+.sign i { width: 20px; height: 20px; color: #15121f; }
+.sign i svg { stroke-width: 2.4; }
+.sign.no { background: var(--bad); }
+/* the firmware's text screen */
+.mok { inset: 0; background: #0b2f8a; font: 500 15px/1 "JetBrains Mono", monospace; color: #fff; }
+.mok h3 { position: absolute; top: 26px; left: 0; right: 0; text-align: center; font: inherit; }
+.mok ul { position: absolute; top: 66px; left: 60px; right: 60px; padding: 12px 8px; list-style: none; border: 1.5px solid #9fb4ee; }
+.mok li { height: 30px; padding: 0 14px; line-height: 30px; }
+.mok li.ring { background: #fff; color: #0b2f8a; border-radius: 6px; }
+</style>
+
+<section id="pick-telescope">
+  <div class="menu" style="left:62px;top:24px;width:276px"><b>Camera</b><p class="gap">Integrated Webcam</p><p class="ring"><i data-icon="check"></i>Telescope</p></div>
+  <div class="round" style="left:105px;top:177px"><i data-icon="mic"></i></div>
+  <div class="round" style="left:177px;top:177px;box-shadow:0 0 0 2px var(--line)"><i data-icon="video"></i></div>
+  <div class="round" style="left:249px;top:177px"><i data-icon="monitor"></i></div>
+</section>
+
+<section id="pick-not-obs">
+  <div class="menu" style="left:62px;top:24px;width:276px"><b>Camera</b><p class="gap">Integrated Webcam</p><p class="gap off">OBS Virtual Camera</p><p class="ring"><i data-icon="check"></i>Telescope</p></div>
+</section>
+
+<section id="quit-from-tray">
+  <div class="menu" style="left:150px;top:22px;width:200px"><p>Open</p><p>Mute</p><p class="ring">Quit</p></div>
+  <div style="left:0;right:0;bottom:0;height:50px;background:#0b0e12"></div>
+  <div class="at" style="left:128px;bottom:9px;width:32px;height:32px;border-radius:9px;background:var(--lavender)"><i data-icon="chat" style="color:#15121f;margin:6px"></i></div>
+  <i data-icon="wifi" style="left:186px;bottom:15px;color:var(--muted)"></i>
+  <i data-icon="volume" style="left:222px;bottom:15px;color:var(--muted)"></i>
+  <span style="left:262px;bottom:14px;color:var(--muted)">09:41</span>
+</section>
+
+<section id="wifi-same">
+  <div class="net good" style="inset:24px"><span><i data-icon="wifi"></i>Your Wi-Fi</span></div>
+  <div class="dev" style="left:52px;top:56px"><i data-icon="phone"></i>Phone</div>
+  <div class="dev" style="right:52px;top:56px"><i data-icon="monitor"></i>Computer</div>
+  <div class="wire" style="left:138px;right:138px;top:87px"></div>
+  <div class="sign" style="left:183px;top:71px"><i data-icon="check"></i></div>
+</section>
+
+<section id="wifi-guest">
+  <div class="net" style="left:24px;top:24px;bottom:24px;width:146px"><span><i data-icon="wifi"></i>Guest Wi-Fi</span></div>
+  <div class="net" style="right:24px;top:24px;bottom:24px;width:146px"><span><i data-icon="wifi"></i>Your Wi-Fi</span></div>
+  <div class="dev" style="left:52px;top:56px"><i data-icon="phone"></i>Phone</div>
+  <div class="dev" style="right:52px;top:56px"><i data-icon="monitor"></i>Computer</div>
+  <div class="wire cut" style="left:138px;right:138px;top:87px"></div>
+  <div class="sign no" style="left:183px;top:71px"><i data-icon="x"></i></div>
+</section>
+
+<section id="mok-menu">
+  <div class="mok"><h3>Perform MOK management</h3><ul><li>Continue boot</li><li class="ring">Enroll MOK</li><li>Enroll key from disk</li><li>Enroll hash from disk</li></ul></div>
+</section>
+
+<section id="mok-confirm">
+  <div class="mok"><h3>Enroll the key(s)?</h3><ul><li>No</li><li class="ring">Yes</li></ul></div>
+</section>
