@@ -24,7 +24,8 @@ I used CRF 21 to 26 and WebP quality 50 to 70, depending on how much the picture
 **setup.** The app windows and the Add phone dialog:
 
 ```
-../../rust/target/debug/telescope-rs scenes work/setup-win --setup-clip --scale 2
+python clips/states.py setup > work/setup-states.jsonl
+../../rust/target/debug/telescope-rs scenes work/setup-win --setup-clip work/setup-states.jsonl --scale 2
 cp work/setup-win/2x/*.png scenes/setup/img/
 python render.py scenes/setup/index.html work/setup --prefix c --fps 60
 clips/encode.sh setup 25 60 235 60 1080

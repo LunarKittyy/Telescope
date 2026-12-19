@@ -1,5 +1,6 @@
 # Phone states for the Camera card, as lines for `telescope-rs scenes OUT --card camera_control --window --config-lines`.
 # python states.py window > window-states.jsonl (for `scenes OUT --site-window`)
+# python states.py setup > setup-states.jsonl (for `scenes OUT --setup-clip`)
 # python states.py lenses > lenses-states.jsonl      python states.py pro pro-map.json > pro-states.jsonl
 import json, math, sys
 sizes = [(3840, 2160), (1920, 1080), (1280, 720), (854, 480), (640, 480), (1440, 1080)]
@@ -37,6 +38,8 @@ def main():
     if sys.argv[1] == "window":
         for c in ("2", "0", "4"):
             print(json.dumps(state(c, auto=False, iso=400, shutter_ns=8_000_000)))
+    elif sys.argv[1] == "setup":
+        print(json.dumps(state("0")))
     elif sys.argv[1] == "lenses":
         # the three lenses with auto exposure, then the same three with manual exposure
         for extra in ({}, dict(auto=False, iso=400, shutter_ns=8_000_000)):
