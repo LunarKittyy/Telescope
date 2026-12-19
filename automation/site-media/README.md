@@ -1,6 +1,6 @@
 # Site media
 
-The tooling behind the clips on the website and in the README (setup, pro, lenses, framing, chroma, desk, fun, grading and one-picture). None of them are screen recordings. Each one is a small web page that can be seeked to any moment, photographed frame by frame in Chromium, then encoded. The app's own windows and cards come from `telescope-rs scenes`. The effects (chroma key, Desk mode, Auto framing, colour grading, the Fun pack and the several-cameras layouts) run through the real plugins with `telescope-rs effect`, to show what the current build does. The pictures are photos of a plush moth and of a handwritten page, and `scenes/common/photo.js` puts them in the pages. There's no stock or face footage.
+The tooling behind the clips on the website and in the README (setup, pro, lenses, framing, chroma, desk, fun, grading and one-picture). None of them are screen recordings. Each one is a small web page that can be seeked to any moment, photographed frame by frame in Chromium, then encoded. The app's own windows and cards come from `telescope-rs scenes`. The effects (chroma key, Desk mode, Auto framing, colour grading, the Fun pack and the several-cameras layouts) run through the real plugins with `telescope-rs effect`, to show what the current build does. The pictures show a plush moth and a handwritten page, and `scenes/common/photo.js` puts them in the pages. There's no stock or face footage.
 
 ## You need
 
@@ -132,4 +132,4 @@ Generated pictures such as `scenes/pro/card/`, `scenes/lenses/img/` and the app 
 
 All fonts are free to redistribute under the SIL Open Font License 1.1 and come from Google Fonts: Bricolage Grotesque, Instrument Sans, Inter and JetBrains Mono.
 
-The three phone pictures are crops of Telescope's own Android app with the emulator's clock showing 9:41. The moth and the page are my own photos. The call window and the stars are drawn in code. The names in the scenes (Pixel 9 Pro, Studio PC, Sam) are made up.
+The three phone pictures are crops of Telescope's own Android app with the emulator's clock showing 9:41. The pictures of the moth and the page were made for this project. The call window and the stars are drawn in code. The names in the scenes (Pixel 9 Pro, Studio PC, Sam) are made up.
