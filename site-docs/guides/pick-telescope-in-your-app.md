@@ -30,21 +30,44 @@ checked = "8ca8eafdf"
 
 Open **User Settings**, then **Voice & Video**. Pick Telescope under **Camera** and the microphone under **Input Device**. During a call the arrow next to the camera button lists cameras too.
 
+{% <pictures> %}
+{{ <picture src="steps/call-discord.webp" alt="A drawing of Discord's Voice & Video settings with Telescope picked as the camera" /> }}
+{% </pictures> %}
+
 ## Zoom {#zoom}
 
 Click the arrow next to **Video** (**Start Video** or **Stop Video**) and pick Telescope. For the mic use the arrow next to **Audio**, or **Settings**, **Audio**.
+
+{% <pictures> %}
+{{ <picture src="steps/call-zoom.webp" alt="A drawing of Zoom's toolbar with the arrow next to Video outlined and Telescope picked in its menu" /> }}
+{% </pictures> %}
 
 ## Teams {#teams}
 
 Open **Settings**, then **Devices**. Choose Telescope under **Camera** and the mic under **Microphone**.
 
+{% <pictures> %}
+{{ <picture src="steps/call-teams.webp" alt="A drawing of the Devices page in Teams with Telescope picked as the camera" /> }}
+{% </pictures> %}
+
 ## OBS {#obs}
 
-Add a **Video Capture Device** source and pick Telescope as the device. [Telescope with OBS](@/guides/obs.md) has more, including a see-through background.
+Add a **Video Capture Device** source and pick Telescope as the device.
+
+{% <pictures> %}
+{{ <picture src="steps/obs-add-type.webp" alt="The list of source types in OBS with Video Capture Device outlined" caption="The type to pick" /> }}
+{{ <picture src="steps/obs-device.webp" alt="The source's properties in OBS with Telescope (Windows Virtual Camera) outlined as the device" caption="The device to pick" /> }}
+{% </pictures> %}
+
+[Telescope with OBS](@/guides/obs.md) has every step, and a see-through background.
 
 ## Calls in a browser {#browser}
 
 Meet, Teams on the web and others ask which camera to use, usually in the call's settings (the gear or three dots). Choose Telescope and allow the camera and microphone for the site.
+
+{% <pictures> %}
+{{ <picture src="steps/call-browser.webp" alt="A drawing of a browser asking to use the camera, with Telescope picked" /> }}
+{% </pictures> %}
 
 On Linux, Chrome and Chromium don't list Telescope. Use Firefox or the desktop version of the app.
 

@@ -18,7 +18,14 @@ For 64-bit Windows 10 and 11.
 
 {{ <download os="windows" /> }}
 
-Windows may show "Windows protected your PC", because the installer isn't signed. Click **More info**, then **Run anyway**. There's also a [portable zip](https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope-windows-portable.zip) that needs no install. [Set up on Windows](@/guides/phone-webcam-windows.md) takes it from here.
+Windows may show "Windows protected your PC", because the installer isn't signed. Click **More info**, then **Run anyway**.
+
+{% <pictures> %}
+{{ <picture src="steps/win-smartscreen-more.webp" alt="Windows protected your PC, with More info outlined" caption="First" /> }}
+{{ <picture src="steps/win-smartscreen-run.webp" alt="The same window with Run anyway outlined" caption="Then" /> }}
+{% </pictures> %}
+
+There's also a [portable zip](https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope-windows-portable.zip) that needs no install. [Set up on Windows](@/guides/phone-webcam-windows.md) takes it from here.
 
 ## Linux {#linux}
 

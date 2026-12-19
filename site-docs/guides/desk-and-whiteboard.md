@@ -20,11 +20,15 @@ Put the phone or camera where it sees the whole sheet or board. An angle is fine
 
 ## Switch Desk and document mode on {#switch-on .step}
 
-To switch it on, click the settings button next to **Start streaming** and open **Plugins**. Turn on **Desk and document mode** under **Camera** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds. After that its card is in the window.
+To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Desk and document mode** under **Camera** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds. After that its card is in the window.
 
 ## Mark the sheet {#mark .step}
 
-Press **Mark the sheet**, then drag the four corners onto the corners of the page. Drag the middle to move all four at once. Press **Done** or Enter.
+Press **Mark the sheet**{{ <button_icon name="corners" /> }}, then drag the four corners onto the corners of the page. Drag the middle to move all four at once. Press **Done** or Enter.
+
+{% <pictures> %}
+{{ <picture src="steps/desk-mark.webp" alt="The Desk mode card with the Mark the sheet button outlined" /> }}
+{% </pictures> %}
 
 {{ <shot src="desk-poster.webp" alt="A sheet of paper seen at an angle with a handle on each corner" /> }}
 

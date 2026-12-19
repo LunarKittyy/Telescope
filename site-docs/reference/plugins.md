@@ -19,7 +19,7 @@ checked = "e4e9dc258"
 
 The camera controls, transforms, the microphone, the wait screen and keyboard shortcuts are all plugins.
 
-1. Click the settings button next to **Start streaming** and open **Plugins**.
+1. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}.
 2. Flip the switch on a plugin's tile. Telescope lists what will go missing.
 3. Click **Restart now** at the bottom. A running stream stops for a few seconds. The plugin's card appears after the restart.
 
@@ -67,7 +67,7 @@ Restart required
 
 Shared plugins come as a `.zip` file.
 
-1. Open **Plugins** in settings.
+1. Open **Plugins**{{ <button_icon name="plug" /> }} in settings.
 2. Click **Install** next to **Added plugins** at the bottom and pick the file, or drag it onto the tab.
 3. Find its tile (under **Extras** unless it picked another group) and switch it on. New plugins start out off.
 4. Click **Restart now**.
@@ -81,7 +81,7 @@ Changed files
 : If a plugin's files change after you switched it on, Telescope won't run it until you switch it on again.
 
 A plugin that won't start
-: Telescope starts without it and shows a banner. Its tile shows what went wrong and **Copy diagnostics** includes it.
+: Telescope starts without it and shows a banner. Its tile shows what went wrong. It's in the diagnostics too, under **Updates & About** in settings.
 
 Vision pack files
 : **Install** also takes the vision download's `.zip` files (`Telescope-vision-…` or `Telescope-matting-…`). They aren't plugins and get installed in the background.
@@ -101,7 +101,7 @@ The new version runs from the next start, and the bar at the bottom counts it. E
 
 ## When a plugin crashes {#when-a-plugin-crashes}
 
-It's switched off until you next start Telescope and a banner names it. Whatever it added goes away and its tile reads **Stopped after an error**. **Copy diagnostics** has the details. Devices and connection, Advanced settings and Updates carry on. If the plugin was hiding part of the picture, such as Privacy blur or the wait screen, Telescope closes instead so nothing hidden shows.
+It's switched off until you next start Telescope and a banner names it. Whatever it added goes away and its tile reads **Stopped after an error**. The diagnostics under **Updates & About** in settings have the details. Devices and connection, Advanced settings and Updates carry on. If the plugin was hiding part of the picture, such as Privacy blur or the wait screen, Telescope closes instead so nothing hidden shows.
 
 ## When an added plugin won't switch on {#when-an-added-plugin-wont-switch-on}
 

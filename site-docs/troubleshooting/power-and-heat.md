@@ -16,14 +16,18 @@ checked = "8ca8eafdf"
 {% <first> %}
 ## Switch off what you don't need {#effects}
 
-Background and Auto framing cost the most. Turn off the ones you're not using, or turn on **Power-saving effects** under **Video** in Settings.
+Background and Auto framing cost the most. Turn off the ones you're not using, or turn on **Power-saving effects** under **Video**{{ <button_icon name="video" /> }} in Settings.
+
+{% <pictures> %}
+{{ <picture src="steps/power-saving.webp" alt="The Video settings with the Power-saving effects switch outlined" /> }}
+{% </pictures> %}
 {% </first> %}
 
 ## The computer {#computer}
 
 - Lower the resolution or the frame rate.
 - Use the **Light** format with **Hardware acceleration** on.
-- On a laptop with two graphics cards, set Windows' graphics setting for Telescope to **Power saving**, or pick a card under **Video** in Settings.
+- On a laptop with two graphics cards, set Windows' graphics setting for Telescope to **Power saving**, or pick a card under **Video**{{ <button_icon name="video" /> }} in Settings.
 - On battery, use Wi-Fi and charge the phone from the wall. A phone on the cable charges from the laptop.
 
 Minimise the window when no app is using the camera. Telescope pauses the effects after about 8 seconds. This works on Windows 11 and on Linux with v4l2loopback 0.13 or newer, with the **Wait screen** plugin on.
@@ -34,11 +38,20 @@ A 720p stream without effects added about 0.2 W of processor power, and about 1.
 
 ## The phone {#phone}
 
-- Tap **the moon button** {{ <phone_icon name="moon" /> }} to the left of **Preview**. It makes the screen black, which helps most on OLED screens.
+- Tap **the moon button**{{ <button_icon name="moon" app="phone" /> }} to the left of **Preview**{{ <button_icon name="eye" app="phone" /> }}. It makes the screen black, which helps most on OLED screens.
 - Take off a thick case and move the phone out of the sun.
 - Lower the resolution or frame rate.
 
+{% <pictures> %}
+{{ <picture src="steps/phone-moon.webp" alt="The top of the phone app with the moon button outlined" caption="The moon button" /> }}
+{{ <picture src="steps/phone-black.webp" alt="A black screen with the dim words Double tap to wake" caption="Double tap to get the screen back" /> }}
+{% </pictures> %}
+
 On Android 10 and newer a hot phone lowers its frame rate, then its picture size, and pauses the camera when it gets very hot. The **Phone** card can warn you or stop the stream before that.
+
+{% <pictures> %}
+{{ <picture src="steps/phone-limits.webp" alt="The Phone card with a battery and a temperature limit, Stop the stream outlined" /> }}
+{% </pictures> %}
 
 ## It uses a lot of memory {#memory}
 

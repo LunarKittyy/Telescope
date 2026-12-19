@@ -18,10 +18,15 @@ checked = "8ca8eafdf"
 
 ## Pairing {#pairing}
 
-On the computer click **Add device**. Then either:
+On the computer click **Add device**{{ <button_icon name="plus" /> }}. Then either:
 
-- **QR code:** tap **Pair a computer** in the phone app and scan it. Telescope listens for this only while the window is open, on port 7479 by default.
+- **QR code:** tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} in the phone app and scan it. Telescope listens for this only while the window is open, on port 7479 by default.
 - **Cable:** plug the phone in and click its **Pair** button. A plugged-in phone isn't paired until you click it.
+
+{% <pictures> %}
+{{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
+{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Pairing card with Pair a computer outlined" caption="Tap this on the phone, then scan" /> }}
+{% </pictures> %}
 
 Several phones or computers
 : One computer can have several phones and one phone can have several computers. You can pair another one while a camera streams.
@@ -35,12 +40,12 @@ Removing a phone
 A browser camera or webcam you picked
 : Telescope picks it again at the next start. You see a phone until it turns up. Picking something else cancels that.
 
-The **?** next to **Add device** opens the setup checklist again.
+The question mark button{{ <button_icon name="help" /> }} next to **Add device** opens the setup checklist again.
 
 If you don't see **Add device**:
 
 {% <upcoming version="5.4.0"> %}
-Open **Sources** in Settings, click **Add a source** and pick **Phone with Telescope**. There you can pair by QR code or cable.
+Open **Sources**{{ <button_icon name="devices" /> }} in Settings, click **Add a source**{{ <button_icon name="plus" /> }} and pick **Phone with Telescope**. There you can pair by QR code or cable.
 
 A plugged-in phone pairs without a click while Telescope is open on it. If you remove a phone that's plugged in, it's only added again once you unplug it and plug it back in.
 
@@ -50,6 +55,10 @@ Phones can also pair without a code. Open Telescope on the phone and it shows up
 ## USB {#usb}
 
 Telescope uses USB while the phone is plugged in and answering. Otherwise it uses Wi-Fi. **Connect via** on the **Connection** card forces one of them. Hover the status line there to see why a plugged-in cable isn't used.
+
+{% <pictures> %}
+{{ <picture src="steps/connected-usb.webp" alt="The Connection card showing Ready and USB cable" caption="With the cable in use" /> }}
+{% </pictures> %}
 
 USB needs:
 
@@ -74,6 +83,10 @@ A direct USB link with a lower delay, without `adb`. See [the USB link](@/refere
 | 7483 UDP | Both | Finding each other again | Always |
 | 7484 TCP | Computer | 3D headset viewer | While **Headset** and 3D are on |
 
+{% <pictures> %}
+{{ <picture src="steps/ports.webp" alt="The phone with ports 7480, 8080 and 7483, and the computer with ports 7479, 7481, 7482, 7483 and 7484" caption="Both listen on 7483" /> }}
+{% </pictures> %}
+
 If 7481 is taken, Browser camera uses another free port and its link shows which. Its video also uses random UDP ports.
 
 If 7479 is taken, pairing uses another port that's only in the QR code. Allow Telescope itself in the firewall then instead of a port.
@@ -82,7 +95,12 @@ If 7479 is taken, pairing uses another port that's only in the QR code. Allow Te
 
 {% <tabs group="os" label="Your system"> %}
 {% <tab key="windows" name="Windows"> %}
-Open **Windows Security**, **Firewall & network protection**, **Allow an app through firewall** and tick **Telescope** for **Private**. That covers every port. Also set your Wi-Fi or cable network to **Private** in Windows' network settings.
+Open **Windows Security**, **Firewall & network protection**, **Allow an app through firewall** and click **Change settings**. Tick **telescopedesktop.exe** for **Private**, which covers every port. Also set your Wi-Fi or cable network to **Private** in Windows' network settings.
+
+{% <pictures> %}
+{{ <picture src="steps/win-firewall-apps.webp" alt="The Allowed apps list with the telescopedesktop.exe row outlined and ticked for Private" caption="In Allowed apps, after Change settings" /> }}
+{{ <picture src="steps/win-network-private.webp" alt="The network's page in Windows Settings with Private network outlined" caption="In the network's settings" /> }}
+{% </pictures> %}
 
 {% <fold title="A rule for one port, in PowerShell as administrator"> %}
 ```powershell
@@ -124,6 +142,11 @@ When Telescope finds a firewall in the way itself:
 
 {% <upcoming version="5.4.0"> %}
 It shows a **Firewall** line under the pairing code, with an **Allow** button on Windows or a command to copy on Linux. **Allow** adds a rule for Telescope on your local network only and removes rules that block it.
+
+{% <pictures> %}
+{{ <picture src="steps/pair-firewall-windows.webp" alt="The line Windows Firewall blocks phones here with its Allow button outlined" caption="On Windows" /> }}
+{{ <picture src="steps/pair-firewall-linux.webp" alt="The line ufw may block the phone with a command and its copy button outlined" caption="On Linux" /> }}
+{% </pictures> %}
 {% </upcoming> %}
 
 ## Versions {#versions}

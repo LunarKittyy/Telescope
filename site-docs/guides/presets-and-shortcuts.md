@@ -16,7 +16,7 @@ checked = "8ca8eafdf"
 
 ## Save a preset {#save .step}
 
-Set up the picture the way you like it, click **Presets** and save it under a name like "Talking".
+Set up the picture the way you like it, click **Presets**{{ <button_icon name="bookmark" /> }} and save it under a name like "Talking".
 
 A preset stores the camera, output and transform settings and the effects that are on. Each phone has its own.
 
@@ -28,7 +28,7 @@ Change what you want (zoom in on your hands, turn on an effect) and save it unde
 
 ## Give each preset a key {#keys .step}
 
-Open Settings and go to **Keyboard shortcuts**. Add a shortcut for **Apply a preset**, pick the preset and press the key you want. Repeat for each preset.
+Open Settings{{ <button_icon name="sliders" /> }} and go to **Keyboard shortcuts**{{ <button_icon name="keyboard" /> }}. Add a shortcut for **Apply a preset**, pick the preset and press the key you want. Repeat for each preset.
 
 **Next or previous preset** goes through them with one key.
 
@@ -36,7 +36,7 @@ Open Settings and go to **Keyboard shortcuts**. Add a shortcut for **Apply a pre
 
 ## Push to talk {#push-to-talk .step}
 
-Add a shortcut for **Mute** and set it to work only while the key is held. With the mic muted, holding the key unmutes it.
+Add a shortcut for **Mute**{{ <button_icon name="mic" /> }} and set it to work only while the key is held. With the mic muted, holding the key unmutes it.
 
 ## Set other controls {#more .step}
 

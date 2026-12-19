@@ -18,19 +18,38 @@ checked = "8ca8eafdf"
 
 Click **More info**, then **Run anyway**. Windows shows this because the installer isn't signed yet.
 
+{% <pictures> %}
+{{ <picture src="steps/win-smartscreen-more.webp" alt="The blue Windows protected your PC window with More info marked" caption="First click More info" /> }}
+{{ <picture src="steps/win-smartscreen-run.webp" alt="The same window with a Run anyway button marked next to Don't run" caption="Then Run anyway" /> }}
+{% </pictures> %}
+
 Download it only from the [download page](@/download.md) or the [releases page](https://github.com/LunarKittyy/Telescope/releases).
 {% </first> %}
 
 ## Other warnings on Windows {#windows}
 
 The browser says the file isn't commonly downloaded
-: In Edge, click the three dots next to the download, then **Keep**, then **Keep anyway**.
+: In Edge, click the three dots next to the download, then **Keep**. In the next window, click the small arrow next to **Delete** and pick **Keep anyway**.
 
-"Unknown publisher" when Windows asks for admin
-: This shows up when Telescope installs the camera driver. Click **Yes** to carry on.
+{% <pictures> %}
+{{ <picture src="steps/win-edge-keep.webp" alt="Edge's Downloads list with the menu behind the three dots open and Keep marked" caption="Keep, behind the three dots" /> }}
+{{ <picture src="steps/win-edge-keep-anyway.webp" alt="The next question with a Delete button, its arrow clicked and Keep anyway marked under it" caption="Keep anyway, behind the arrow next to Delete" /> }}
+{% </pictures> %}
+
+Windows asks for admin
+: Click **Yes**. The installer asks if you install for everyone on the computer and shows up as an unknown publisher. The camera driver asks too, under the name **Windows PowerShell**.
+
+{% <pictures> %}
+{{ <picture src="steps/win-admin-installer.webp" alt="The admin question for TelescopeSetup.exe with Publisher: Unknown and Yes marked" caption="The installer" /> }}
+{{ <picture src="steps/win-admin-driver.webp" alt="The admin question for Windows PowerShell with Yes marked" caption="The camera driver" /> }}
+{% </pictures> %}
 
 Windows blocks the file and there's no way past it
 : That's Smart App Control on Windows 11, or a policy at work. Smart App Control has no way to allow a single app. You can turn it off in **Windows Security** under **App & browser control**. Turning it on again later takes a reinstall of Windows.
+
+{% <pictures> %}
+{{ <picture src="steps/win-smart-app-control.webp" alt="The Smart App Control page in Windows Security with Off marked" /> }}
+{% </pictures> %}
 
 The stream fails to start with Light and the log mentions "os error 4551"
 : The same block stopped a video library. Set the format to **Heavy** in Telescope, or turn Smart App Control off. The phone's microphone needs that library too.
@@ -40,10 +59,19 @@ The stream fails to start with Light and the log mentions "os error 4551"
 The phone app isn't from the Play Store. Android checks with you first.
 
 The browser says the file might be harmful
-: Download it anyway.
+: Tap **Download anyway**.
+
+{% <pictures> %}
+{{ <picture src="steps/android-download-anyway.webp" alt="Chrome's File might be harmful question with Download anyway marked" /> }}
+{% </pictures> %}
 
 Android won't let the browser install apps
-: Tap **Settings** in the prompt, turn on **Allow from this source**, return to the install and finish it.
+: Tap **Settings** in the prompt, turn on **Allow from this source**, leave Settings and tap **Install**.
+
+{% <pictures> %}
+{{ <picture src="steps/android-blocked.webp" alt="The message that the phone can't install unknown apps from Chrome, with Settings marked" caption="Tap Settings" /> }}
+{{ <picture src="steps/android-allow-source.webp" alt="The Install unknown apps page for Chrome with Allow from this source marked and on" caption="Turn this on" /> }}
+{% </pictures> %}
 
 Play Protect warns about an unknown app
 : Tap **More details**, then **Install anyway**. Letting it scan the app first works too.

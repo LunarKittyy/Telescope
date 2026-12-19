@@ -19,13 +19,30 @@ checked = "8ca8eafdf"
 The card shows "Nothing has reached this computer yet."
 
 - **Same network:** connect the phone and the computer to the same Wi-Fi. The card lists an address for each network the computer is on.
-- **Windows:** open **Windows Security**, **Firewall & network protection**, **Allow an app through firewall** and tick **Telescope**.
+- **Windows:** open **Windows Security**, **Firewall & network protection**, **Allow an app through firewall**. Click **Change settings**, then tick **telescopedesktop.exe** and **Private** next to it.
 - **Linux:** let port **7481** (TCP) through the firewall. The link on the card shows another number if that port was taken.
+
+{% <pictures> %}
+{{ <picture src="steps/wifi-same.webp" alt="A phone and a computer inside one Wi-Fi network, connected" caption="Both on the same Wi-Fi" /> }}
+{{ <picture src="steps/win-firewall-apps.webp" alt="Windows' list of allowed apps with telescopedesktop.exe ticked under Private" caption="The row to tick on Windows" /> }}
+{% </pictures> %}
 {% </first> %}
 
 ## "The connection isn't private" {#warning}
 
-That's expected. The connection is encrypted, but your computer made the security certificate itself. On Safari tap **Show Details**, then **visit this website**. On Chrome tap **Advanced**, then **Proceed**.
+That's expected. The connection is encrypted, but your computer made the security certificate itself. On Safari tap **Show Details**, then **visit this website**:
+
+{% <pictures> %}
+{{ <picture src="steps/safari-details.webp" alt="A drawing of Safari's warning with Show Details outlined" caption="First" /> }}
+{{ <picture src="steps/safari-visit.webp" alt="A drawing of the details with the link visit this website outlined" caption="Then" /> }}
+{% </pictures> %}
+
+On Chrome tap **Advanced** and then **Proceed**:
+
+{% <pictures> %}
+{{ <picture src="steps/chrome-advanced.webp" alt="Chrome's warning on a phone with the Advanced button outlined" caption="First" /> }}
+{{ <picture src="steps/chrome-proceed.webp" alt="The text below the warning with the Proceed link outlined" caption="Then, under the text" /> }}
+{% </pictures> %}
 
 ## "This code was replaced on the computer." {#replaced}
 

@@ -30,7 +30,7 @@ Only an admin can change either folder.
 
 ## Updating the driver {#update}
 
-Upgraded to Windows 11 with the old driver, or installed it with an older Telescope? **Virtual camera & phone** in Settings shows **Update**. It puts the Windows 11 camera in and removes UnityCapture. Apps then list Telescope once.
+Upgraded to Windows 11 with the old driver, or installed it with an older Telescope? **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings shows **Update**. It puts the Windows 11 camera in and removes UnityCapture. Apps then list Telescope once.
 
 A camera called **Unity Video Capture** is Telescope from an older version. Click **Rename** there.
 

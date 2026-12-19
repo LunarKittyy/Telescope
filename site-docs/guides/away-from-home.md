@@ -25,14 +25,23 @@ checked = "8ca8eafdf"
 
 Install Tailscale on the computer and the phone and sign in. Each gets an address like `100.x.y.z` that works from anywhere.
 
+{% <pictures> %}
+{{ <picture src="steps/far-away.webp" alt="A phone at the cottage and a computer at home, connected" /> }}
+{% </pictures> %}
+
 ## Pair {#pair .step}
 
-Open Telescope on both. On the computer click **Add device**. On the phone tap **Pair a computer** and scan the code.
+Open Telescope on both. On the computer click **Add device**{{ <button_icon name="plus" /> }}. On the phone tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan the code.
+
+{% <pictures> %}
+{{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
+{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Pairing card with Pair a computer outlined" caption="Tap this on the phone, then scan" /> }}
+{% </pictures> %}
 
 If you don't see **Add device**:
 
 {% <upcoming version="5.4.0"> %}
-Click **Add a source**, then **Phone with Telescope**.
+Click **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**.
 {% </upcoming> %}
 
 The code has all your computer's addresses in it, the Tailscale one too. The phone doesn't have to be at home to pair.
@@ -44,7 +53,7 @@ It can't connect
 
 ## Start streaming {#start .step}
 
-Click **Start streaming**. The stream, effects and virtual camera work as at home.
+Click **Start streaming**{{ <button_icon name="play" /> }}. The stream, effects and virtual camera work as at home.
 
 ## Check the path {#path .step}
 

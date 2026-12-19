@@ -26,24 +26,24 @@ Linux
 Windows
 : Needs the free [VB-Audio Virtual Cable](https://vb-audio.com/Cable/). **Install VB-Cable** on the card downloads and opens its setup. Restart afterwards, pick **CABLE Output** in your apps and switch the mic off and on in Telescope.
 
-Gain
+Gain{{ <button_icon name="volume" /> }}
 : From -24 to +12 dB. **Max gain** under Audio in Settings raises the top. The meter turns yellow while the limiter holds peaks down and red when the sound clips. The limiter is on by default.
 
-Auto level
+Auto level{{ <button_icon name="waveform" /> }}
 : Off by default. Evens out quiet and loud speech and stops adjusting while nobody talks.
 
-Noise reduction
+Noise reduction{{ <button_icon name="denoise" /> }}
 : Off by default. Takes typing, fans and hiss out, on your computer. It helps most with phones that do a poor job of it themselves. Turn off your call app's noise suppression while it's on. It adds about 20 ms of delay.
 
   {% <fold title="When noise reduction switches in"> %}
   It takes effect at the next pause in speech. The level meter shows the mic before noise reduction.
   {% </fold> %}
 
-Mute
+Mute{{ <button_icon name="mic" /> }}
 : Sends silence without disconnecting. It's on the card and in the tray menu, and resets when Telescope restarts.
 
 Mic only
-: The camera button under the preview turns the camera off and keeps the mic. Apps see a waiting screen. Press it before starting and the button reads **Start mic only**.
+: The camera button{{ <button_icon name="camera" /> }} under the preview turns the camera off and keeps the mic. Apps see a waiting screen. Press it before starting and the button reads **Start mic only**.
 
   {% <upcoming version="5.4.0"> %}
   Start mic only and Telescope remembers it for that phone until you turn the camera back on. If an app opening the camera starts the stream, the camera is on.

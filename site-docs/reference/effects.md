@@ -94,7 +94,7 @@ On Wayland a window in the background may not be allowed to change the clipboard
 
 ## Teleprompter {#teleprompter}
 
-Shows your notes next to the lens. Type on the **Teleprompter** card and **Send to phone** puts the text in big letters right under the front camera. Reading it there puts your eyes almost on the lens. It's under **On screen**.
+Shows your notes next to the lens. Type on the **Teleprompter** card and **Send to phone**{{ <button_icon name="send_phone" /> }} puts the text in big letters right under the front camera. Reading it there puts your eyes almost on the lens. It's under **On screen**.
 
 Needs
 : The front camera, the phone facing you and matching versions of both apps.

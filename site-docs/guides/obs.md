@@ -23,11 +23,22 @@ checked = "e4e9dc258"
 
 ## Set the size before you open OBS {#size .step}
 
-**Canvas size** under **Video** in Telescope's settings decides the size of the picture other apps get. On Linux, close OBS before you change it, or Telescope keeps the old size.
+**Canvas size** under **Video**{{ <button_icon name="video" /> }} in Telescope's settings decides the size of the picture other apps get. On Linux, close OBS before you change it, or Telescope keeps the old size.
+
+{% <pictures> %}
+{{ <picture src="steps/canvas-size.webp" alt="The Video settings with the Canvas size menu outlined" /> }}
+{% </pictures> %}
 
 ## Add Telescope as a webcam {#webcam .step}
 
-In OBS, add a source under **Sources** with **+**, choose **Video Capture Device** and pick **Telescope** as the device. Windows 11 lists it as **Telescope (Windows Virtual Camera)**.
+In OBS, click **+** under **Sources** and choose **Video Capture Device**. Newer versions of OBS show a window where you also click **Add a new Video Capture Device**. Then pick **Telescope** as the device. Windows 11 lists it as **Telescope (Windows Virtual Camera)**.
+
+{% <pictures> %}
+{{ <picture src="steps/obs-plus.webp" alt="The bottom of the Sources list in OBS with the plus button outlined" caption="The plus under Sources" /> }}
+{{ <picture src="steps/obs-add-type.webp" alt="The list of source types in OBS with Video Capture Device outlined" caption="The type to pick" /> }}
+{{ <picture src="steps/obs-add-new.webp" alt="The Add Source window in OBS with Add a new Video Capture Device outlined" caption="In newer versions of OBS" /> }}
+{{ <picture src="steps/obs-device.webp" alt="The source's properties in OBS with Telescope (Windows Virtual Camera) outlined as the device" caption="The device to pick" /> }}
+{% </pictures> %}
 
 On Linux the list also has **OBS Virtual Camera**. Telescope adds that one for OBS to send to. Leave it alone here.
 
@@ -47,7 +58,7 @@ With [several cameras](@/guides/several-cameras.md) running, each has its own de
 
 OBS can also take the picture as a video source. It can be see-through behind you, for laying yourself over a game without a green screen. This is a Lab feature (an early version that may change).
 
-1. Click the settings button next to **Start streaming** and open **Plugins**. Switch on **Spout send** under **Streaming and devices**, then click **Restart now**.
+1. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Switch on **Spout send** under **Streaming and devices**, then click **Restart now**.
 2. Start the stream and switch on **Share this stream** on the **Spout send** card.
 3. Add it in OBS.
 
