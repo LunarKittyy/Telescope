@@ -705,6 +705,10 @@ impl Codec {
         if self.defer_surfaces && self.forced.is_none() && (*self.frame).format == import_mod::HW.pixel_format() as i32 && self.import.enabled() {
             match import_mod::Surface::capture(self.frame, self.import.clone(), self.import_node.clone()) {
                 Ok(Some(surface)) => {
+                    // The card converts these, so their tags are only seen here
+                    let matrix = ptr::addr_of!((*self.frame).colorspace).cast::<i32>().read();
+                    let full_range = ptr::addr_of!((*self.frame).color_range).cast::<i32>().read() == ff::AVColorRange::AVCOL_RANGE_JPEG as i32;
+                    self.note_tags(yuv::Encoding { matrix, full_range });
                     let frame = Frame::from_surface((*self.frame).width as u32, (*self.frame).height as u32, PixelFormat::I420, surface);
                     ff::av_frame_unref(self.frame);
                     self.pictures = self.pictures.saturating_add(1);

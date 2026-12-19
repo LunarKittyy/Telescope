@@ -654,6 +654,18 @@ mod tests {
     }
 
     #[test]
+    fn colour_tags_are_noted_for_pictures_that_go_to_the_card_from_the_first() {
+        if Gpu::shared().is_none() {
+            return eprintln!("no Vulkan device; skipped");
+        }
+        let Ok(mut codec) = Codec::h264(Some(Hw::Vaapi)) else { return eprintln!("no VA-API device; skipped") };
+        codec.surfaces(true);
+        let Some(packets) = testenc::h264_yuv(110, 100, 152, 256, 144, "bt709", "pc") else { return eprintln!("no H.264 encoder; skipped") };
+        assert!(decode_surface(&mut codec, &packets).expect("a decoded frame").surface().is_some());
+        assert_eq!(crate::yuv::last_tags().as_deref(), Some("BT.709, full range (converted)"));
+    }
+
+    #[test]
     fn the_decoder_leaves_a_picture_on_the_card_only_while_the_pipeline_wishes_it() {
         use telescope_core::media::{Decoder, Packet};
         if Gpu::shared().is_none() {

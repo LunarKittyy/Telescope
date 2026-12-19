@@ -1145,14 +1145,16 @@ pub fn ensure_streaming(client: Option<&dyn SessionCtl>, opening: Option<&Map<St
     if ping.streaming {
         return Ok(());
     }
+    // A mic only start opens no camera, so what it says while it waits doesn't speak of one
+    let mic_only = opening.is_some_and(|o| o.get("camera").is_some_and(|c| c == "off"));
     if !ping.busy {
-        progress(&tr("Starting the phone's camera..."));
+        progress(&if mic_only { tr("Starting the phone's mic…") } else { tr("Starting the phone's camera...") });
         let result = client.start(opening);
         if !result.ok {
             return Err(start_refused_reason(result.error.as_deref(), result.computer.as_deref()));
         }
     }
-    await_streaming(client, progress, pace)
+    await_streaming(client, mic_only, progress, pace)
 }
 
 /// The phone answers a stop before its stream has ended: the ping once it has, or once it's taking too long.
@@ -1166,7 +1168,7 @@ fn await_stopped(client: &dyn SessionCtl, mut ping: Ping, pace: &dyn Pace) -> Pi
 }
 
 /// Polls until the phone reports a live stream (the start request returns before the camera is up).
-fn await_streaming(client: &dyn SessionCtl, progress: &dyn Fn(&str), pace: &dyn Pace) -> Result<(), String> {
+fn await_streaming(client: &dyn SessionCtl, mic_only: bool, progress: &dyn Fn(&str), pace: &dyn Pace) -> Result<(), String> {
     let wait_start = pace.now();
     let deadline = wait_start + START_TIMEOUT.as_secs_f64();
     let mut started = false;
@@ -1200,6 +1202,10 @@ fn await_streaming(client: &dyn SessionCtl, progress: &dyn Fn(&str), pace: &dyn 
             started = true;
         } else if started {
             return Err(tr("The phone's camera stopped before it finished starting.\n\nCheck the phone for a permission prompt or an error."));
+        }
+        if mic_only {
+            progress(&tr("Starting the phone's mic…"));
+            continue;
         }
         let text = if started { tr("Phone's camera is opening... ({seconds}s)") } else { tr("Waiting for the phone's camera... ({seconds}s)") };
         progress(&text.field("seconds", &seconds));
@@ -2128,6 +2134,16 @@ mod tests {
         assert_eq!(ensure_streaming(Some(&s), None, false, &|p| progress.borrow_mut().push(p.to_string()), &FakePace::new(0.0)), Ok(()));
         assert_eq!(*s.calls.borrow(), ["ping", "start", "ping", "ping"]);
         assert_eq!(progress.borrow()[0], "Starting the phone's camera...");
+    }
+
+    #[test]
+    fn a_mic_only_start_says_nothing_about_a_camera() {
+        let s = Script::new(vec![ping(false, false), ping(false, false), ping(false, true), ping(true, false)]);
+        let progress = RefCell::new(Vec::new());
+        let mut opening = opening_of(1280, 720, 30);
+        opening.insert("camera".into(), "off".into());
+        assert_eq!(ensure_streaming(Some(&s), Some(&opening), false, &|p| progress.borrow_mut().push(p.to_string()), &FakePace::new(0.0)), Ok(()));
+        assert_eq!(*progress.borrow(), ["Starting the phone's mic…"; 3]);
     }
 
     #[test]

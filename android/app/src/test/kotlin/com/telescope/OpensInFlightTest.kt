@@ -61,4 +61,20 @@ class OpensInFlightTest {
         open.end()
         assertEquals(2, stops)
     }
+
+    @Test
+    fun `a give-up is only asked for while something is opening, and before the stop that ends its thread`() {
+        val events = mutableListOf<String>()
+        OpensInFlight().whenSettledOrGivenUp({ events.add("later") }) { events.add("stopped") }
+        assertEquals(listOf("stopped"), events)
+
+        events.clear()
+        val opens = OpensInFlight()
+        opens.begin()
+        var giveUp: (() -> Unit)? = null
+        opens.whenSettledOrGivenUp({ events.add("later"); giveUp = it }) { events.add("stopped") }
+        assertEquals(listOf("later"), events)
+        giveUp!!()
+        assertEquals(listOf("later", "stopped"), events)
+    }
 }
