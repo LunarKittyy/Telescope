@@ -96,6 +96,13 @@ The captures aren't in the repo. `CAPTURES` is a folder with these in it:
 | `live` | Cards and banners that need a running stream | The desktop app in a hidden session with a stand-in phone, the way `rust/tools/stress/stress.py` starts it, at 2x |
 | `phone` | The phone app and Android's questions | `adb exec-out screencap -p` on a 1440 pixel wide phone or emulator |
 | `windows` | Windows' own windows, the installer and OBS | A 1920x1200 screen at 150 % |
+| `site` | The two wide checklists from 5.3 | `checklist.webp` and `checklist-windows.webp` in `site/media/steps` |
+
+Some captures need a change before they're right for a guide:
+
+- The scenes pair on port 47000 and a real install uses 7479. Change the port in `rust/app/src/scenes.rs` before you capture `pairing`.
+- The checklist's code downloads the nightly phone app, in stable versions too. `code=` in the list swaps it for the stable one.
+- The Video settings name your graphics card. Crop that line out.
 
 If a capture comes out different, measure the crop again and change its line. Use two crops of the same height next to each other. Look for names, addresses, serial numbers and notifications before you add a picture.
 

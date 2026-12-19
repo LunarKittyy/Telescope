@@ -11,8 +11,20 @@ BACK = (22, 26, 33)  # --night-raised, behind windows that are cut out
 LAVENDER, RING, RADIUS, SS = (170, 156, 245), 5.6, 22, 3
 
 
-def panel(src, x, y, w, *rings, h=None, back=None):
+def recode(src, box, text):
+    """src with the QR code at box (its squares, without the white around them) saying text instead. 5.3's checklist links to the nightly phone app."""
+    import qrcode
+    q = qrcode.QRCode(border=0, box_size=8, error_correction=qrcode.constants.ERROR_CORRECT_M)
+    q.add_data(text)
+    q.make()
+    im = src.convert("RGB")
+    im.paste(q.make_image().convert("RGB").resize((box[2] - box[0], box[3] - box[1]), Image.LANCZOS), box[:2])
+    return im
+
+
+def panel(src, x, y, w, *rings, h=None, back=None, code=None):
     """A crop of src from x, y that's w wide. Past the edges of src it's back, or the colour of src's corner."""
+    src = recode(src, *code) if code else src
     out = SIZE if h is None else (SIZE[0], h)
     im = src.convert("RGB")
     k = out[0] / w
