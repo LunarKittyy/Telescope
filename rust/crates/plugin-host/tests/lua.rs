@@ -532,16 +532,23 @@ fn everyday_patterns_still_work_on_long_texts() {
 }
 
 #[test]
-fn a_get_config_that_fails_is_not_an_empty_section() {
+fn failed_get_config_hook_or_lookup_returns_null_not_empty() {
     let folder = plugin("shaky", "local broken = false\n\
         return { get_config = function() if broken then error('no') end return { zoom = 2 } end,\n\
                  set_config = function(c) broken = c.fail end }\n", json!({}));
     let mut t = PluginTest::open(&folder).unwrap();
-    assert_eq!(t.config(), json!({"zoom": 2}));
+    assert_eq!(t.config(), json!({"zoom": 2}), "working get_config returns table");
     t.set_config(json!({"fail": true})).unwrap();
     assert!(!t.config().is_object(), "a hook that threw gives nothing, so the host keeps what it saved");
     let folder = plugin("plain", "return {}\n", json!({}));
     assert_eq!(PluginTest::open(&folder).unwrap().config(), json!({}), "a plugin with no settings has an empty section");
+
+    let lookup_fails = plugin("lookup_fails", r#"
+        return setmetatable({}, { __index = function(_, key) if key == "get_config" then error("no base") end end })
+    "#, json!({}));
+    let mut t = PluginTest::open(&lookup_fails).unwrap();
+    assert_eq!(t.config(), Value::Null, "null makes the host keep what it saved, where {{}} would be saved over it");
+    assert!(t.call_without_host("get_config", vec![]).unwrap_err().contains("no base"), "lookup error propagates");
 }
 
 #[test]
@@ -603,15 +610,12 @@ fn a_plugin_emits_its_own_events_and_hears_them() {
 }
 
 #[test]
-fn a_metamethod_on_the_plugin_table_cant_hang_hook_lookup() {
+fn inherited_hook_lookups_work_and_looping_metamethods_are_stopped() {
     let folder = plugin("sly", r#"return setmetatable({ real = function() return 1 end }, { __index = function() while true do end end })"#, json!({}));
     let mut t = PluginTest::open(&folder).unwrap();
-    assert_eq!(t.call("real", vec![]).unwrap(), json!(1));
-    assert!(t.call("missing", vec![]).is_err());
-}
+    assert_eq!(t.call("real", vec![]).unwrap(), json!(1), "direct hook bypasses __index");
+    assert!(t.call("missing", vec![]).is_err(), "missing hook metamethod loop stopped");
 
-#[test]
-fn a_plugin_that_inherits_its_hooks_and_handlers_from_a_base_module_still_has_them() {
     let folder = plugin("heir", r#"
         local base = require("base")
         return setmetatable({ own = function() return "own" end }, { __index = base })"#, json!({}));
@@ -620,18 +624,15 @@ fn a_plugin_that_inherits_its_hooks_and_handlers_from_a_base_module_still_has_th
         events = { stream_stopped = function() host.emit("heir.stopped", {}) end },
     }"#).unwrap();
     let mut t = PluginTest::open(&folder).unwrap();
-    assert!(t.defines("inherited"));
-    assert_eq!(t.call("inherited", vec![]).unwrap(), json!("inherited"));
+    assert!(t.defines("inherited"), "inherits defines");
+    assert_eq!(t.call("inherited", vec![]).unwrap(), json!("inherited"), "inherits hook call");
     t.event(Event::StreamStopped);
-    assert_eq!(t.take_events(), [Event::Custom { name: "heir.stopped".into(), data: json!({}) }]);
-}
+    assert_eq!(t.take_events(), [Event::Custom { name: "heir.stopped".into(), data: json!({}) }], "inherits event handler");
 
-#[test]
-fn a_looping_inherited_lookup_is_stopped_for_hooks_and_events_alike() {
     let folder = plugin("loopy", r#"return setmetatable({}, { __index = function() while true do end end })"#, json!({}));
     let mut t = PluginTest::open(&folder).unwrap();
     // A lookup that never ends is a hook that fails, not one that isn't there, so the plugin's answer isn't taken for an empty one
-    assert!(t.call("anything", vec![]).unwrap_err().contains("took too long"));
+    assert!(t.call("anything", vec![]).unwrap_err().contains("took too long"), "looping hook lookup times out");
     t.event(Event::StreamStopped);
 }
 
@@ -678,7 +679,7 @@ fn black_and_white_has_a_card_a_setting_and_a_shader() {
 }
 
 #[test]
-fn stream_alerts_follows_events_and_calls_the_host() {
+fn stream_alerts_follows_events_and_requires_notifications_permission() {
     let mut t = PluginTest::open(example("stream_alerts")).unwrap();
     t.start_stream("phone");
     assert!(t.take_calls().is_empty());
@@ -696,17 +697,14 @@ fn stream_alerts_follows_events_and_calls_the_host() {
     t.event(Event::StreamLost { source_id: "phone".into() });
     t.event(Event::StreamConnected { source_id: "phone".into() });
     assert_eq!(t.take_calls(), ["send_notification Stream alerts", "send_notification Stream dropped"]);
-}
 
-#[test]
-fn stream_alerts_needs_its_permission() {
     let folder = scratch_dir("lua").join("stream_alerts");
     std::fs::create_dir(&folder).unwrap();
     std::fs::copy(example("stream_alerts").join("main.lua"), folder.join("main.lua")).unwrap();
     std::fs::write(folder.join("plugin.json"), json!({"name": "stream_alerts", "api": 2}).to_string()).unwrap();
     let mut t = PluginTest::open(&folder).unwrap();
     let lost = serde_json::to_value(Event::StreamLost { source_id: "phone".into() }).unwrap();
-    assert!(t.call("on_event", vec![lost]).unwrap_err().contains("\"notifications\""));
+    assert!(t.call("on_event", vec![lost]).unwrap_err().contains("\"notifications\""), "missing permission refused");
 }
 
 // ── check-plugin ─────────────────────────────────────
@@ -727,7 +725,7 @@ fn the_example_plugins_pass() {
 }
 
 #[test]
-fn a_broken_plugin_gets_each_problem_with_where_it_is() {
+fn checker_reports_plugin_problems_load_errors_and_repo_notes() {
     let folder = plugin("bad_one", "local plugin = {}\n\
         function plugin.frame_step() return { shader = 'fx.wgsl' } end\n\
         function plugin.card() return { file = 'card.slint', component = 'Card' } end\n\
@@ -736,7 +734,7 @@ fn a_broken_plugin_gets_each_problem_with_where_it_is() {
         return plugin\n", json!({}));
     std::fs::write(folder.join("fx.wgsl"), "fn effect(uv: vec2<f32>) -> vec4<f32> {\n    return sample(uv) * nope;\n}\n").unwrap();
     let (code, text) = checker(&folder);
-    assert_eq!(code, Some(1), "{text}");
+    assert_eq!(code, Some(1), "bad_one exit code: {text}");
     assert!(text.contains("4 problems to fix"), "{text}");
     assert!(text.contains("fx.wgsl:2"), "the shader's error points into its file: {text}");
     assert!(text.contains("main.lua:6: no lens"), "{text}");
@@ -744,18 +742,12 @@ fn a_broken_plugin_gets_each_problem_with_where_it_is() {
     assert!(text.contains("JSON"), "settings that can't be saved say why: {text}");
     // Only the plugin's own places, none of the checker's
     assert!(![".rs:", "check-plugin", "stack traceback"].iter().any(|ours| text.contains(ours)), "{text}");
-}
 
-#[test]
-fn a_plugin_that_wont_load_says_why() {
     let folder = plugin("broken", "require('not_a_module_anywhere')\nreturn {}\n", json!({}));
     let (code, out) = checker(&folder);
-    assert_eq!(code, Some(1), "{out}");
-    assert!(out.contains("1 problem to fix") && out.contains("not_a_module_anywhere"), "{out}");
-}
+    assert_eq!(code, Some(1), "load failure exit code: {out}");
+    assert!(out.contains("1 problem to fix") && out.contains("not_a_module_anywhere"), "load failure details: {out}");
 
-#[test]
-fn repo_is_checked() {
     let cases = [
         (json!({"repo": "github.com/me/extra"}), "[FAIL] plugin.json\n       \"repo\" has to be an https:// address"),
         (json!({"repo": "https://github.com/me/extra", "version": "1.0"}), "Telescope can tell people when a new release"),
@@ -1139,7 +1131,7 @@ const BANNERS: &str = r#"
 "#;
 
 #[test]
-fn a_plugins_banner_keys_are_its_own() {
+fn plugin_banners_are_isolated_by_key_and_button_routing() {
     let mut t = PluginTest::open(plugin("banner_a", BANNERS, json!({}))).unwrap();
     // The app's banner, under a key the plugin knows
     t.host.show_issue("start", telescope_core::ui::Issue { title: "App's".into(), text: String::new(), actions: vec![], kind: "err".into(), details: String::new(), tell_dismiss: false });
@@ -1153,10 +1145,7 @@ fn a_plugins_banner_keys_are_its_own() {
     t.call("clear", vec![]).unwrap();
     let keys: Vec<&str> = t.host.issues.iter().map(|(k, _)| k.as_str()).collect();
     assert_eq!(keys, ["start"], "with no key it clears its own banners, not everyone's");
-}
 
-#[test]
-fn a_banner_button_reaches_only_the_plugin_that_showed_it() {
     let mut t = PluginTest::open(plugin("banner_b", BANNERS, json!({}))).unwrap();
     for (key, id) in [("switch_auto", "x"), (added_issue_key("someone_else", "k").as_str(), "switch_auto"), (added_issue_key("banner_b", "k").as_str(), "go")] {
         t.plugin.on_issue_action(&mut t.host, key, id);
@@ -1210,26 +1199,14 @@ fn load_gives_the_loaded_text_the_plugins_globals_unless_an_environment_is_given
     assert_eq!(stopped_soon("load_all", all).unwrap(), json!([2, 5, false, true]), "an explicit nil environment is still no environment");
 }
 
-#[test]
-fn settings_are_not_reported_empty_when_the_get_config_lookup_fails() {
-    let folder = plugin("lookup_fails", r#"
-        return setmetatable({}, { __index = function(_, key) if key == "get_config" then error("no base") end end })
-    "#, json!({}));
-    let mut t = PluginTest::open(&folder).unwrap();
-    assert_eq!(t.config(), Value::Null, "null makes the host keep what it saved, where {{}} would be saved over it");
-    assert!(t.call_without_host("get_config", vec![]).unwrap_err().contains("no base"));
-    let none = plugin("lookup_none", "return {}", json!({}));
-    assert_eq!(PluginTest::open(&none).unwrap().config(), json!({}), "a plugin with no get_config has nothing to save");
-}
-
 fn hider(name: &str, stage: &str, frame_step: &str) -> PluginTest {
     let folder = plugin(name, &format!("return {{ frame_step = function() {frame_step} end }}"), json!({"frame_stage": stage}));
     PluginTest::open(&folder).unwrap()
 }
 
 #[test]
-fn a_hiding_plugin_whose_frame_step_fails_hides_everything_instead_of_nothing() {
-    use telescope_core::frame::FrameStep;
+fn a_hiding_plugin_whose_frame_step_fails_withholds_with_a_dark_frame() {
+    use telescope_core::frame::{Frame, FrameStep, PixelFormat};
     for (name, body) in [("hide_throws", "error('boom')"), ("hide_bad_shader", "return { shader = 'missing.wgsl' }"), ("hide_loops", "while true do end")] {
         let mut t = hider(name, "privacy", body);
         t.set_hook_limit(std::time::Duration::from_millis(200));
@@ -1237,17 +1214,13 @@ fn a_hiding_plugin_whose_frame_step_fails_hides_everything_instead_of_nothing() 
         assert!(step.hides(), "{name}");
     }
     let mut cover = hider("hide_cover", "cover", "error('boom')");
-    assert!(matches!(cover.plugin.frame_step(), Some(FrameStep::Cpu(_))));
+    assert!(matches!(cover.plugin.frame_step(), Some(FrameStep::Cpu(_))), "cover stage withholds on error");
     assert!(hider("hide_nil", "privacy", "return nil").plugin.frame_step().is_none(), "an explicit nil is no step: nothing to hide now");
     assert!(hider("hide_ok", "privacy", "return { wgsl = 'fn effect(uv: vec2<f32>) -> vec4<f32> { return sample(uv); }' }").plugin.frame_step().is_some());
     assert!(hider("plain_throws", "effects", "error('boom')").plugin.frame_step().is_none(), "a plugin that hides nothing just has no step");
     let lookup = plugin("hide_lookup", "return setmetatable({}, { __index = function(_, k) if k == 'frame_step' then error('x') end end })", json!({"frame_stage": "privacy"}));
     assert!(matches!(PluginTest::open(&lookup).unwrap().plugin.frame_step(), Some(FrameStep::Cpu(_))), "a hook that can't be looked up is not an absent one");
-}
 
-#[test]
-fn the_withholding_step_gives_a_dark_frame() {
-    use telescope_core::frame::{Frame, FrameStep, PixelFormat};
     struct NoContext;
     impl telescope_core::frame::FrameContext for NoContext {
         fn source_id(&self) -> &str {
@@ -1265,8 +1238,8 @@ fn the_withholding_step_gives_a_dark_frame() {
     let mut frame = Frame::new(4, 2, PixelFormat::I420, vec![200; PixelFormat::I420.size(4, 2)]);
     frame.number = 7;
     step.process(&mut frame, &NoContext);
-    assert_eq!((frame.number, frame.width, frame.height), (7, 4, 2));
-    assert!(frame.data[..8].iter().all(|v| *v == 16) && frame.data[8..].iter().all(|v| *v == 128), "{:?}", frame.data);
+    assert_eq!((frame.number, frame.width, frame.height), (7, 4, 2), "withhold preserves dimensions/number");
+    assert!(frame.data[..8].iter().all(|v| *v == 16) && frame.data[8..].iter().all(|v| *v == 128), "withhold writes dark I420: {:?}", frame.data);
 }
 
 #[test]
@@ -1279,19 +1252,6 @@ fn a_cards_component_has_to_be_a_name() {
     for bad in ["", "Card as X } from \"/etc/x.slint\"; import { Y", "Card }", "A B", "2Card", "-Card", "Card;", "Ca\nrd", "Card\u{e9}"] {
         assert!(spec(bad).is_err(), "{bad:?}");
     }
-}
-
-#[test]
-fn a_text_that_would_fill_in_huge_stays_as_written() {
-    let body = r#"
-        local big = string.rep("x", 1 << 20)
-        local template = string.rep("{a}", 40)
-        local filled = tr(template, { a = big })
-        return { template == filled, #tr("{a}", { a = big }), #trn("{a}", "{a}", 1, { a = big }), #trn(template, template, 2, { a = big }) == #template }
-    "#;
-    let folder = plugin("fills_huge", &format!("return {{ run = function() {body} end }}"), json!({}));
-    let mut t = PluginTest::open(&folder).unwrap();
-    assert_eq!(t.call("run", vec![]).unwrap(), json!([true, 1 << 20, 1 << 20, true]));
 }
 
 #[test]

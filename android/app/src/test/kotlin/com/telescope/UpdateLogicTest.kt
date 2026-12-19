@@ -24,34 +24,31 @@ class UpdateLogicTest {
     """.trimIndent()
 
     @Test
-    fun `a check that throws becomes a problem to show`() {
-        assertEquals("oops", UpdateLogic.checked({ throw IllegalStateException("x") }, { "oops" }))
-        assertEquals("bad", UpdateLogic.checked({ "bad" }, { "oops" }))
-        assertNull(UpdateLogic.checked({ null }, { "oops" }))
+    fun `checked maps exceptions and check ownership guards against channel switches and newer checks`() {
+        assertEquals("oops", UpdateLogic.checked({ throw IllegalStateException("x") }, { "oops" }), "maps thrown error")
+        assertEquals("bad", UpdateLogic.checked({ "bad" }, { "oops" }), "keeps returned error")
+        assertNull(UpdateLogic.checked({ null }, { "oops" }), "keeps null ok")
+
+        assertTrue(UpdateLogic.resultWanted(UpdateLogic.NIGHTLY, UpdateLogic.NIGHTLY), "same channel wanted")
+        assertFalse(UpdateLogic.resultWanted(UpdateLogic.NIGHTLY, UpdateLogic.STABLE), "switched to stable")
+        assertFalse(UpdateLogic.resultWanted(UpdateLogic.STABLE, UpdateLogic.NIGHTLY), "switched to nightly")
+
+        assertTrue(UpdateLogic.checkOwnsState(true, 3, 3), "current check owns state")
+        assertFalse(UpdateLogic.checkOwnsState(false, 3, 3), "does not replace download")
+        assertFalse(UpdateLogic.checkOwnsState(true, 3, 4), "does not replace later check")
     }
 
     @Test
-    fun `a check's answer is dropped once the channel has been switched`() {
-        assertTrue(UpdateLogic.resultWanted(UpdateLogic.NIGHTLY, UpdateLogic.NIGHTLY))
-        assertFalse(UpdateLogic.resultWanted(UpdateLogic.NIGHTLY, UpdateLogic.STABLE))
-        assertFalse(UpdateLogic.resultWanted(UpdateLogic.STABLE, UpdateLogic.NIGHTLY))
-    }
-
-    @Test
-    fun `a check's answer never replaces a download or a later check`() {
-        assertTrue(UpdateLogic.checkOwnsState(true, 3, 3))
-        assertFalse(UpdateLogic.checkOwnsState(false, 3, 3))
-        assertFalse(UpdateLogic.checkOwnsState(true, 3, 4))
-    }
-
-    @Test
-    fun `parses the release manifest and finds the apk`() {
-        val parsed = UpdateLogic.parse(manifest())
+    fun `parses the release manifest, finds the apk, and compares version codes`() {
+        val parsed = UpdateLogic.parse(manifest(versionCode = 120))
         assertNotNull(parsed)
         val m = parsed!!
         assertEquals(1234L, UpdateLogic.apkAsset(m)!!.size)
         assertEquals("0.6.0 nightly 120", UpdateLogic.displayVersion(m))
         assertEquals("0.6.0", UpdateLogic.displayVersion(UpdateLogic.parse(manifest(channel = "stable"))!!))
+        assertTrue(UpdateLogic.isNewer(m, 100), "higher version code is newer")
+        assertFalse(UpdateLogic.isNewer(m, 120), "equal version code not newer")
+        assertFalse(UpdateLogic.isNewer(m, 130), "lower version code not newer")
     }
 
     @Test
@@ -60,14 +57,6 @@ class UpdateLogicTest {
         assertNull(UpdateLogic.parse(manifest(url = "http://insecure/Telescope.apk")))
         assertNull(UpdateLogic.parse(manifest(sha = "short")))
         assertNull(UpdateLogic.parse("""{"version":"1"}"""))
-    }
-
-    @Test
-    fun `only a higher version code is an update`() {
-        val m = UpdateLogic.parse(manifest(versionCode = 120))!!
-        assertTrue(UpdateLogic.isNewer(m, 100))
-        assertFalse(UpdateLogic.isNewer(m, 120))
-        assertFalse(UpdateLogic.isNewer(m, 130))
     }
 
     @Test
@@ -80,35 +69,27 @@ class UpdateLogicTest {
     }
 
     @Test
-    fun `sha256 and daily check`() {
+    fun `sha256 and daily check schedule, including clock setback`() {
         assertEquals(
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
             UpdateLogic.sha256Hex("abc".byteInputStream()),
         )
-        assertTrue(UpdateLogic.checkDue(0, UpdateLogic.DAY_MS))
-        assertFalse(UpdateLogic.checkDue(1000, 1000 + UpdateLogic.DAY_MS - 1))
-    }
-
-    @Test
-    fun `a clock set back since the last check doesn't hold the next one off`() {
+        assertTrue(UpdateLogic.checkDue(0, UpdateLogic.DAY_MS), "due after one day")
+        assertFalse(UpdateLogic.checkDue(1000, 1000 + UpdateLogic.DAY_MS - 1), "not due early")
         val last = 10 * UpdateLogic.DAY_MS
-        assertTrue(UpdateLogic.checkDue(last, last - 1))
-        assertTrue(UpdateLogic.checkDue(last, last - 5 * UpdateLogic.DAY_MS))
-        assertFalse(UpdateLogic.checkDue(last, last))
+        assertTrue(UpdateLogic.checkDue(last, last - 1), "clock set back 1 ms")
+        assertTrue(UpdateLogic.checkDue(last, last - 5 * UpdateLogic.DAY_MS), "clock set back 5 days")
+        assertFalse(UpdateLogic.checkDue(last, last), "same timestamp not due")
     }
 
     @Test
-    fun `an install with no word from the installer is given up on after a minute`() {
-        assertFalse(UpdateLogic.installStuck(1000, 1000 + UpdateLogic.INSTALL_STUCK_MS - 1))
-        assertTrue(UpdateLogic.installStuck(1000, 1000 + UpdateLogic.INSTALL_STUCK_MS))
-    }
-
-    @Test
-    fun `an installer result from an earlier attempt is ignored`() {
-        assertTrue(UpdateLogic.fromActiveSession(7, 7))
-        assertFalse(UpdateLogic.fromActiveSession(6, 7))
-        assertFalse(UpdateLogic.fromActiveSession(6, UpdateLogic.NO_SESSION))
-        assertTrue(UpdateLogic.fromActiveSession(-1, 7))
+    fun `install timeout and active session filtering work as expected`() {
+        assertFalse(UpdateLogic.installStuck(1000, 1000 + UpdateLogic.INSTALL_STUCK_MS - 1), "not stuck before minute")
+        assertTrue(UpdateLogic.installStuck(1000, 1000 + UpdateLogic.INSTALL_STUCK_MS), "stuck at minute")
+        assertTrue(UpdateLogic.fromActiveSession(7, 7), "matching session")
+        assertFalse(UpdateLogic.fromActiveSession(6, 7), "older session ignored")
+        assertFalse(UpdateLogic.fromActiveSession(6, UpdateLogic.NO_SESSION), "no active session")
+        assertTrue(UpdateLogic.fromActiveSession(-1, 7), "unknown session id allowed")
     }
 
     @Test
@@ -119,19 +100,16 @@ class UpdateLogicTest {
     }
 
     @Test
-    fun `an install session that fails halfway is abandoned and the failure still comes out`() {
+    fun `abandonOnFailure abandons failed sessions and leaves successful ones alone`() {
         var abandoned = 0
         val failure = assertThrows(java.io.IOException::class.java) {
             UpdateLogic.abandonOnFailure({ abandoned++ }) { throw java.io.IOException("disk full") }
         }
         assertEquals("disk full", failure.message)
-        assertEquals(1, abandoned)
-    }
+        assertEquals(1, abandoned, "failed session abandoned")
 
-    @Test
-    fun `an install session that goes through is left alone`() {
-        var abandoned = 0
-        assertTrue(UpdateLogic.abandonOnFailure({ abandoned++ }) { true })
-        assertEquals(0, abandoned)
+        var okAbandoned = 0
+        assertTrue(UpdateLogic.abandonOnFailure({ okAbandoned++ }) { true })
+        assertEquals(0, okAbandoned, "successful session left alone")
     }
 }

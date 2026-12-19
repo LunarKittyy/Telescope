@@ -92,22 +92,14 @@ mod tests {
     }
 
     #[test]
-    fn accents_and_case_dont_matter() {
-        assert_eq!(normalize("Résolution  Écran!"), "resolution ecran");
-        assert!(score("CAFÉ", "cafe") > 0.0);
-    }
-
-    #[test]
-    fn every_word_has_to_match_but_filler_doesnt_count() {
-        assert!(score("max zoom", "Max zoom") > score("max", "Max zoom"));
-        assert_eq!(score("max volume", "Max zoom"), 0.0);
-        assert!(score("how to zoom", "Max zoom") > 0.0);
+    fn search_scores_match_normalised_words_and_rank_by_closeness() {
+        assert_eq!(normalize("Résolution  Écran!"), "resolution ecran", "normalisation");
+        assert!(score("CAFÉ", "cafe") > 0.0, "case and accents");
+        assert!(score("max zoom", "Max zoom") > score("max", "Max zoom"), "two matching words outrank one");
+        assert_eq!(score("max volume", "Max zoom"), 0.0, "every meaningful word must match");
+        assert!(score("how to zoom", "Max zoom") > 0.0, "filler words");
         // "hw" is too short to rule it out
-        assert!(score("hw accel", "Hardware acceleration") > 0.0);
-    }
-
-    #[test]
-    fn a_closer_match_scores_higher() {
+        assert!(score("hw accel", "Hardware acceleration") > 0.0, "short query word");
         let (exact, prefix, typo) = (score("zoom", "Zoom"), score("zoo", "Zoom"), score("zoim", "Zoom"));
         assert!(exact > prefix && prefix > typo && typo > 0.0, "{exact} {prefix} {typo}");
     }

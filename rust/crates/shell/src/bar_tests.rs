@@ -72,23 +72,19 @@ fn count(flags: &[bool]) -> usize {
 }
 
 #[test]
-fn nothing_folds_while_it_fits() {
+fn pins_fold_from_the_inside_only_when_the_sides_run_out_of_room() {
     let fit = fold(&pins(&[40.0, 40.0]), &pins(&[40.0, 40.0]), 230.0, 16.0, 24.0);
-    assert_eq!((count(&fit.left), count(&fit.right)), (0, 0));
-}
-
-#[test]
-fn the_fuller_side_folds_its_innermost_pins_first() {
+    assert_eq!((count(&fit.left), count(&fit.right)), (0, 0), "both sides fit");
     // Left 3 pins (40 each, 112 + gaps = 152), right 1 pin (40): room 200 needs the left to give one up
     let fit = fold(&pins(&[40.0, 40.0, 40.0]), &pins(&[40.0]), 200.0, 16.0, 24.0);
-    assert_eq!((fit.left.clone(), fit.right.clone()), (vec![false, false, true], vec![false]));
+    assert_eq!((fit.left, fit.right), (vec![false, false, true], vec![false]), "only the left needs to fold");
     // Both sides full: the wider one goes first, and they take turns as the other becomes the wider
     let fit = fold(&pins(&[40.0, 40.0, 40.0]), &pins(&[40.0, 40.0, 40.0]), 200.0, 16.0, 24.0);
     assert!(count(&fit.left) > 0 && count(&fit.right) > 0, "{fit:?}");
     assert!((count(&fit.left) as i32 - count(&fit.right) as i32).abs() <= 1, "{fit:?}");
     // Folding down to a chip alone
     let fit = fold(&pins(&[40.0, 40.0]), &[], 30.0, 16.0, 24.0);
-    assert_eq!((count(&fit.left), count(&fit.right)), (2, 0));
+    assert_eq!((count(&fit.left), count(&fit.right)), (2, 0), "only the chip fits");
 }
 
 #[test]
@@ -142,15 +138,6 @@ fn one_full_side_folds_alone() {
 }
 
 #[test]
-fn the_pins_come_back_when_the_bar_widens() {
-    let mut b = bar(600.0);
-    b.set_metrics(Metrics { width: 100.0, pad: 16.0, gap: 16.0, chip: 24.0 });
-    assert!(b.view().rows.iter().any(|r| r.state == State::Folded));
-    b.set_metrics(Metrics { width: 600.0, pad: 16.0, gap: 16.0, chip: 24.0 });
-    assert!(b.view().rows.iter().all(|r| r.state == State::Shown));
-}
-
-#[test]
 fn a_pin_moves_to_a_slot_and_the_others_make_room() {
     let mut b = bar(600.0);
     b.set_own(vec![stat(CAMERA, "Phone"), stat(FPS, "30"), stat(THROUGHPUT, "12")]);
@@ -174,14 +161,20 @@ fn a_pin_moves_to_a_slot_and_the_others_make_room() {
 }
 
 #[test]
-fn a_pin_never_changes_side_by_itself() {
+fn pins_fold_and_return_without_changing_sides() {
     let mut b = bar(600.0);
     let before = b.persisted();
     for width in [900.0, 120.0, 60.0, 600.0] {
         b.set_metrics(Metrics { width, pad: 16.0, gap: 16.0, chip: 24.0 });
         b.view();
     }
-    assert_eq!(b.persisted(), before);
+    assert_eq!(b.persisted(), before, "restored width keeps the original sides and order");
+
+    let mut b = bar(600.0);
+    b.set_metrics(Metrics { width: 100.0, pad: 16.0, gap: 16.0, chip: 24.0 });
+    assert!(b.view().rows.iter().any(|r| r.state == State::Folded), "pins fold at 100 px");
+    b.set_metrics(Metrics { width: 600.0, pad: 16.0, gap: 16.0, chip: 24.0 });
+    assert!(b.view().rows.iter().all(|r| r.state == State::Shown), "all pins return at 600 px");
 }
 
 #[test]

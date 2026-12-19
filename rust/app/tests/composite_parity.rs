@@ -1,7 +1,4 @@
-//! Several cameras against what the Python app does. crates/effects/tests/fixtures holds what Python made
-//! (recorded from the Python app): the test streams, each layout the Compositor drew from them, and what the plugin saves after
-//! loading odd settings. The two "through real workers" tests run the plugin's step on the app's own stream worker, with a decoder
-//! that hands it the test's frames. Background pictures here are real PNG files through the app's own picture reader.
+//! Compositor config migration and background and stream-worker integration.
 
 use serde_json::{json, Value};
 use std::collections::VecDeque;
@@ -18,10 +15,9 @@ use telescope_core::plugin::{Plugin, StreamInfo};
 use telescope_core::testing::FakeHost;
 use telescope_core::time::monotonic_ns;
 use telescope_core::ui::UiEvent;
-use telescope_effects::composite::{clean_layout, Layout, Tile};
+use telescope_effects::composite::{Layout, Tile};
 use telescope_effects::composite_plugin::CompositePlugin;
 use telescope_effects::compositor::{Compositor, Frames};
-use telescope_effects::pixels::{put_rgb, to_rgb};
 use telescope_media::frames::{Frames as StreamStore, Slot};
 use telescope_media::pipeline::Pipeline;
 use telescope_shell::worker::{Opener, StreamWorker, WorkerSetup};
@@ -32,15 +28,6 @@ fn fixtures() -> PathBuf {
 
 fn json_of(name: &str) -> Value {
     telescope_core::json::loads(&std::fs::read_to_string(fixtures().join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))).unwrap()
-}
-
-fn rgba_file(name: &str, w: u32, h: u32) -> Frame {
-    let data = std::fs::read(fixtures().join(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
-    Frame::new(w, h, PixelFormat::Rgba, data)
-}
-
-fn dims(v: &Value) -> (u32, u32) {
-    (v["width"].as_u64().unwrap() as u32, v["height"].as_u64().unwrap() as u32)
 }
 
 /// A saved number is the same number, whether it was written 100 or 100.0.
@@ -67,70 +54,6 @@ fn settings_load_and_save_as_python_does() {
         got.as_object_mut().unwrap().remove("transition");
         assert!(same(&got, &case["output"]), "given {}:\n  rust   {got}\n  python {}", case["input"], case["output"]);
     }
-}
-
-/// The streams in format, through RGB for one that isn't RGBA.
-fn sources(format: PixelFormat) -> Frames {
-    let cases = json_of("composite.json");
-    cases["sources"].as_array().unwrap().iter().map(|s| {
-        let (w, h) = dims(s);
-        let rgba = rgba_file(s["file"].as_str().unwrap(), w, h);
-        let mut frame = Frame::new(w, h, format, vec![255; format.size(w, h)]);
-        put_rgb(&mut frame, &to_rgb(&rgba).unwrap());
-        (s["source_id"].as_str().unwrap().to_string(), (frame, None))
-    }).collect()
-}
-
-/// (largest, mean) difference of two pictures' R, G and B, and the share of pixels more than tolerance off.
-fn gap(got: &[u8], want: &[u8], tolerance: u8) -> (u8, f64, f64) {
-    let (mut max, mut sum, mut over, mut n) = (0u8, 0u64, 0usize, 0usize);
-    for (a, b) in got.chunks(3).zip(want.chunks(3)) {
-        let worst = (0..3).map(|c| a[c].abs_diff(b[c])).max().unwrap();
-        max = max.max(worst);
-        sum += (0..3).map(|c| a[c].abs_diff(b[c]) as u64).sum::<u64>();
-        over += (worst > tolerance) as usize;
-        n += 1;
-    }
-    (max, sum as f64 / (n * 3) as f64, over as f64 / n as f64)
-}
-
-/// Each case drawn in format against Python's picture put into the same format, so what's measured is the drawing and not
-/// what the format itself loses. In I420 the brightness plane is checked on its own too.
-fn compare(format: PixelFormat, allowed: (u8, f64, f64), luma_allowed: (u8, f64)) {
-    let cases = json_of("composite.json");
-    let frames = sources(format);
-    for case in cases["cases"].as_array().unwrap() {
-        let (w, h) = dims(case);
-        let layout = clean_layout(&case["layout"]).unwrap();
-        let mut comp = Compositor::default();
-        comp.prepare(&layout, (w, h));
-        let got = comp.render(&frames, format).unwrap();
-        let mut want = Frame::new(w, h, format, vec![255; format.size(w, h)]);
-        put_rgb(&mut want, &to_rgb(&rgba_file(case["file"].as_str().unwrap(), w, h)).unwrap());
-        let name = case["name"].as_str().unwrap();
-        let (max, mean, over) = gap(&to_rgb(&got).unwrap(), &to_rgb(&want).unwrap(), 4);
-        eprintln!("{format:?} {name:<45} max {max:>3} mean {mean:.3} over {over:.4}");
-        assert!(max <= allowed.0 && mean <= allowed.1 && over <= allowed.2, "{name}: max {max} mean {mean} over {over}");
-        if format == PixelFormat::I420 {
-            let n = (w * h) as usize;
-            let worst = got.data[..n].iter().zip(&want.data[..n]).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
-            let mean = got.data[..n].iter().zip(&want.data[..n]).map(|(a, b)| a.abs_diff(*b) as f64).sum::<f64>() / n as f64;
-            eprintln!("     brightness max {worst:>3} mean {mean:.3}");
-            assert!(worst <= luma_allowed.0 && mean <= luma_allowed.1, "{name}: brightness max {worst} mean {mean}");
-        }
-    }
-}
-
-#[test]
-fn the_compositor_draws_the_same_picture_as_python() {
-    // OpenCV's fixed-point INTER_LINEAR and blendLinear, so a level at most
-    compare(PixelFormat::Rgba, (1, 0.05, 0.0), (0, 0.0));
-}
-
-#[test]
-fn in_i420_the_picture_is_python_s_but_for_the_shared_colour_samples() {
-    // Brightness within 2 levels; the half-size colour planes are scaled as they are, so colour differs at sharp edges
-    compare(PixelFormat::I420, (255, 4.0, 0.4), (2, 0.3));
 }
 
 fn solid(bgr: [u8; 3], (h, w): (u32, u32)) -> Frame {

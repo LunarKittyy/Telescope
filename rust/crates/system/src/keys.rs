@@ -358,7 +358,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn normalize_keys_reads_qt_portable_text() {
+    fn normalize_and_slint_key_events() {
         for (raw, want) in [
             ("Ctrl+Alt+M", "Ctrl+Alt+M"), ("ctrl+alt+m", "Ctrl+Alt+M"), ("Meta+F5", "Meta+F5"), ("Shift+Up", "Shift+Up"),
             ("Ctrl+Alt+M, Ctrl+X", ""), ("Ctrl", ""), ("", ""), ("Nonsense+Key", ""), ("Page Up", "PgUp"),
@@ -368,10 +368,6 @@ mod tests {
         ] {
             assert_eq!(normalize_keys(raw), want, "{raw:?}");
         }
-    }
-
-    #[test]
-    fn slint_key_events_drop_bare_modifiers_and_name_shift_tab() {
         assert_eq!(keys_from_slint("m", true, false, false, false), "Ctrl+M");
         assert_eq!(keys_from_slint("\u{11}", true, false, false, false), "");
         assert_eq!(keys_from_slint("\u{19}", false, false, true, false), "Shift+Tab");
@@ -381,7 +377,7 @@ mod tests {
     }
 
     #[test]
-    fn modifiers_and_typing_keys() {
+    fn modifiers_typing_keys_and_native_names() {
         let c = parse("Ctrl+Shift+F5").unwrap();
         assert_eq!((c.modifiers(), c.key.as_str()), (vec!["Ctrl", "Shift"], "F5"));
         assert!(has_command_modifier("Alt+M"));
@@ -389,7 +385,6 @@ mod tests {
         assert!(!has_command_modifier("F9"));
         assert!(edits_text("Z") && edits_text("Space") && edits_text("Shift+Left"));
         assert!(!edits_text("F8") && !edits_text("Volume Mute") && !edits_text("Ctrl+Z"));
-        // The editing commands are the text box's too, though they hold Ctrl
         for command in ["Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X", "Ctrl+Z", "Ctrl+Y", "Ctrl+Shift+Z", "Ctrl+Left", "Ctrl+Shift+Right", "Ctrl+Backspace", "Ctrl+Del", "Ctrl+Home"] {
             assert!(is_text_command(command) && text_box_takes(command), "{command}");
         }
@@ -397,33 +392,25 @@ mod tests {
             assert!(!is_text_command(other), "{other}");
         }
         assert!(text_box_takes("Z") && !text_box_takes("Ctrl+T"));
-    }
 
-    #[test]
-    fn native_keys_names_the_windows_key_after_the_system() {
         assert_eq!(native_keys_for("Meta+Alt+W", "Meta"), "Meta+Alt+W");
         assert_eq!(native_keys_for("Meta+Alt+W", "Win"), "Win+Alt+W");
         assert_eq!(native_keys_for("Ctrl+M", "Win"), "Ctrl+M");
     }
 
     #[test]
-    fn portal_triggers() {
+    fn portal_triggers_and_windows_keys() {
         for (keys, want) in [
             ("Ctrl+Alt+M", "CTRL+ALT+m"), ("Meta+F5", "LOGO+F5"), ("Shift+Page Up", "SHIFT+Page_Up"), ("Ctrl+1", "CTRL+1"),
             ("Ctrl+=", "CTRL+equal"), ("Volume Mute", "XF86AudioMute"), ("Ctrl+§", ""),
         ] {
             assert_eq!(to_trigger(keys), want, "{keys}");
         }
-    }
-
-    #[test]
-    fn windows_keys() {
         assert_eq!(to_windows("Ctrl+Alt+M", None), Some((MOD_CONTROL | MOD_ALT, 'M' as u32)));
         assert_eq!(to_windows("Meta+Shift+5", None), Some((MOD_WIN | MOD_SHIFT, '5' as u32)));
         assert_eq!(to_windows("F13", None), Some((0, 0x7C)));
         assert_eq!(to_windows("Ctrl+Up", None), Some((MOD_CONTROL, 0x26)));
         assert_eq!(to_windows("Media Play", None), Some((0, 0xB3)));
-        // VkKeyScanW: low byte the key, 0x100 when the layout needs Shift for it
         assert_eq!(to_windows("Ctrl+!", Some(&|_| 0x131)), Some((MOD_CONTROL | MOD_SHIFT, 0x31)));
         assert_eq!(to_windows("Ctrl+/", Some(&|_| -1)), None);
         assert_eq!(to_windows("Ctrl+/", None), None);

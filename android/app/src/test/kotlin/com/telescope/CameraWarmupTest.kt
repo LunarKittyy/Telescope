@@ -12,27 +12,19 @@ class CameraWarmupTest {
     fun reset() = CameraWarmup.forget()
 
     @Test
-    fun `a list missing a lens is not kept, so the next read looks again`() {
+    fun `reuses complete recent catalogues for matching ids and re-reads partial or changed lists`() {
         val ids = listOf("0", "1")
         var reads = 0
         val partial = CameraCatalogue(listOf(entry("0")), complete = false)
         val full = CameraCatalogue(listOf(entry("0"), entry("1")), complete = true)
 
-        assertSame(partial, CameraWarmup.catalogue(ids, 0L) { reads++; partial })
-        assertSame(full, CameraWarmup.catalogue(ids, 1_000L) { reads++; full })
+        assertSame(partial, CameraWarmup.catalogue(ids, 0L) { reads++; partial }, "partial list returned")
+        assertSame(full, CameraWarmup.catalogue(ids, 1_000L) { reads++; full }, "partial list not cached")
         assertEquals(2, reads)
-    }
 
-    @Test
-    fun `a complete list is reused while it is recent and the ids match`() {
-        val ids = listOf("0", "1")
-        var reads = 0
-        val full = CameraCatalogue(listOf(entry("0"), entry("1")), complete = true)
-
-        CameraWarmup.catalogue(ids, 0L) { reads++; full }
-        CameraWarmup.catalogue(ids, 60_000L) { reads++; full }
-        assertEquals(1, reads)
+        assertSame(full, CameraWarmup.catalogue(ids, 60_000L) { reads++; full }, "complete list reused")
+        assertEquals(2, reads, "cached read skipped")
         CameraWarmup.catalogue(listOf("0"), 61_000L) { reads++; full }
-        assertEquals(2, reads)
+        assertEquals(3, reads, "different id list re-reads")
     }
 }

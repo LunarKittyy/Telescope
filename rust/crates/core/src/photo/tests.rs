@@ -263,22 +263,110 @@ fn multi_picture(orientation: u16, le: bool) -> (Vec<u8>, Vec<u8>) {
 }
 
 #[test]
-fn a_photo_with_a_gain_map_only_changes_its_orientation_tag() {
-    for le in [true, false] {
-        for start in 1..=8u16 {
-            let (file, _) = multi_picture(start, le);
-            let now = Op::from_exif_orientation(start as u8).unwrap();
-            for t in [PhotoTransform { flip_h: true, ..Default::default() }, PhotoTransform { rotation: 90, flip_v: true, zoom: 3.0, pan_x: 1.0, ..Default::default() },
-                      PhotoTransform { rotation: 270, ..Default::default() }, PhotoTransform { rotation: 180, flip_h: true, flip_v: true, ..Default::default() }] {
-                let output = apply_bytes(&file, &t).unwrap();
-                assert_eq!(output.len(), file.len(), "nothing is added or taken out, so the gain map stays where it is");
-                let wanted = orient::exif_value(orient::then(now, operation(&t)));
-                assert_eq!(probe(&output).unwrap().exif_orientation, Some(wanted as u8), "start {start} le {le}");
-                let differing: Vec<usize> = (0..file.len()).filter(|i| file[*i] != output[*i]).collect();
-                assert!(differing.len() <= 6, "only the tag and the thumbnail pointer change: {differing:?}");
-                assert!(output.ends_with(&jpeg(16, 12, Subsampling::S420)));
+fn ultra_hdr_orientation_updates_keep_the_gain_map_intact() {
+    {
+        for le in [true, false] {
+            for start in 1..=8u16 {
+                let (file, _) = multi_picture(start, le);
+                let now = Op::from_exif_orientation(start as u8).unwrap();
+                for t in [PhotoTransform { flip_h: true, ..Default::default() }, PhotoTransform { rotation: 90, flip_v: true, zoom: 3.0, pan_x: 1.0, ..Default::default() },
+                          PhotoTransform { rotation: 270, ..Default::default() }, PhotoTransform { rotation: 180, flip_h: true, flip_v: true, ..Default::default() }] {
+                    let output = apply_bytes(&file, &t).unwrap();
+                    assert_eq!(output.len(), file.len(), "edit existing gain map photo: nothing is added or taken out, so the gain map stays where it is");
+                    let wanted = orient::exif_value(orient::then(now, operation(&t)));
+                    assert_eq!(probe(&output).unwrap().exif_orientation, Some(wanted as u8), "edit existing gain map photo: start {start} le {le}");
+                    let differing: Vec<usize> = (0..file.len()).filter(|i| file[*i] != output[*i]).collect();
+                    assert!(differing.len() <= 6, "edit existing gain map photo: only the tag and the thumbnail pointer change: {differing:?}");
+                    assert!(output.ends_with(&jpeg(16, 12, Subsampling::S420)), "edit existing gain map photo");
+                }
             }
         }
+    }
+
+    {
+        for le in [true, false] {
+            // No EXIF at all, EXIF before the list, and EXIF after it (the gain map then moves while the list doesn't)
+            for (exif, after_list) in [(None, false), (Some(app1(&camera_tiff(!le))), false), (Some(app1(&camera_tiff(le))), true)] {
+                let (file, gain_map) = ultra_hdr(le, exif.clone(), after_list);
+                let (tiff_before, list_before) = picture_list(&file);
+                assert_eq!(list_before[1], (gain_map.len() as u32, (file.len() - gain_map.len() - tiff_before) as u32), "insert missing tag: the fixture's list is right to begin with");
+                for (t, value) in every_turn() {
+                    let output = apply_bytes(&file, &t).unwrap_or_else(|e| panic!("le {le} exif {} after {after_list} {t:?}: {e}", exif.is_some()));
+                    if value == 1 {
+                        assert_eq!(output, file, "insert missing tag: nothing to turn, nothing to change");
+                        continue;
+                    }
+                    let delta = (output.len() - file.len()) as u32;
+                    assert!(delta > 0, "insert missing tag");
+                    assert_eq!(probe(&output).unwrap().exif_orientation, Some(value as u8), "insert missing tag");
+                    // The gain map is the same bytes at the end of the file, and the list says so
+                    let primary_len = output.len() - gain_map.len();
+                    assert!(output.ends_with(&gain_map), "insert missing tag");
+                    let (tiff, list) = picture_list(&output);
+                    assert_eq!(list.len(), 2, "insert missing tag");
+                    assert_eq!(list[0], (primary_len as u32, 0), "insert missing tag: the first picture is as big as its headers now make it");
+                    assert_eq!(list[1].0, gain_map.len() as u32, "insert missing tag");
+                    let start = tiff + list[1].1 as usize;
+                    assert_eq!(start, primary_len, "insert missing tag: the offset from the list leads to the gain map");
+                    assert_eq!(&output[start..start + 3], &[0xff, 0xd8, 0xff], "insert missing tag");
+                    assert_eq!(&output[primary_len - 2..primary_len], &[0xff, 0xd9], "insert missing tag: the first picture ends where the gain map starts");
+                    // Added before the list, the gain map and the list move by the same amount and the offset between them stays. Added after it, the offset grows by what was added.
+                    assert_eq!(list[1].1, list_before[1].1 + if after_list { delta } else { 0 }, "insert missing tag");
+                    assert_eq!(list[0].0, list_before[0].0 + delta, "insert missing tag");
+                    // The first picture still decodes and is the same picture
+                    let primary = decompress(&output[..primary_len]).unwrap();
+                    assert_eq!((primary.width, primary.height), (64, 48), "insert missing tag");
+                    assert_eq!(primary.data, decompress(&file[..file.len() - gain_map.len()]).unwrap().data, "insert missing tag");
+                    verify_jpeg(&output[..primary_len]).unwrap();
+                    assert_eq!(decompress(&output[start..]).unwrap().data, decompress(&gain_map).unwrap().data, "insert missing tag");
+                    // Whatever EXIF it had is still all there
+                    if exif.is_some() {
+                        let (before, after) = (first_exif_tiff(&file), first_exif_tiff(&output));
+                        let exif_le = &after[..2] == b"II";
+                        let short = if exif_le { value.to_le_bytes() } else { value.to_be_bytes() };
+                        let mut wanted = ifd_entries(&before, the_first_ifd(&before));
+                        wanted.push((0x0112, 3, 1, short.to_vec()));
+                        wanted.sort_by_key(|e| e.0);
+                        let found = ifd_entries(&after, the_first_ifd(&after));
+                        assert_eq!(found, wanted, "insert missing tag: everything it had, plus the orientation, in order");
+                        assert_eq!(found.iter().map(|e| e.0).collect::<Vec<_>>(), [0x010f, 0x0112, 0x0132, 0x8769], "insert missing tag");
+                        assert_eq!(found.iter().find(|e| e.0 == 0x010f).unwrap().3, b"Telescope\0", "insert missing tag");
+                        let pointer: [u8; 4] = found.iter().find(|e| e.0 == 0x8769).unwrap().3[..4].try_into().unwrap();
+                        let sub = (if exif_le { u32::from_le_bytes(pointer) } else { u32::from_be_bytes(pointer) }) as usize;
+                        assert_eq!(ifd_entries(&after, sub), ifd_entries(&before, 80), "insert missing tag: the sub-IFD it points at is intact");
+                    }
+                }
+            }
+        }
+    }
+
+    {
+        for le in [true, false] {
+            for start in 1..=8u16 {
+                let (file, gain_map) = ultra_hdr(le, Some(exif(start, !le)), false);
+                let now = Op::from_exif_orientation(start as u8).unwrap();
+                for (t, _) in every_turn() {
+                    let output = apply_bytes(&file, &t).unwrap();
+                    assert_eq!(output.len(), file.len(), "edit tag without moving other data");
+                    assert_eq!(probe(&output).unwrap().exif_orientation, Some(orient::exif_value(orient::then(now, operation(&t))) as u8), "edit tag without moving other data");
+                    assert_eq!(picture_list(&output), picture_list(&file), "edit tag without moving other data: the list of pictures is left alone");
+                    assert!(output.ends_with(&gain_map), "edit tag without moving other data");
+                    assert!((0..file.len()).filter(|i| file[*i] != output[*i]).count() <= 6, "edit tag without moving other data");
+                }
+            }
+        }
+    }
+
+    {
+        let dir = crate::testing::scratch_dir("ultra-turned");
+        let path = dir.join("turned.jpg.part");
+        let (file, gain_map) = ultra_hdr(false, None, false);
+        std::fs::write(&path, &file).unwrap();
+        assert!(apply_file_or_keep(&path, &PhotoTransform { flip_h: true, rotation: 270, ..Default::default() }).is_none(), "edit the file");
+        let output = std::fs::read(&path).unwrap();
+        assert!(output.ends_with(&gain_map), "edit the file");
+        assert_eq!(probe(&output).unwrap().exif_orientation, Some(5), "edit the file: turned 270 and mirrored is a transpose");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "edit the file");
     }
 }
 
@@ -305,12 +393,41 @@ fn the_tag_route_and_the_pixel_route_show_the_same_picture() {
 }
 
 #[test]
-fn a_photo_with_a_list_of_pictures_that_cannot_be_followed_and_no_orientation_tag_is_refused() {
-    let mut file = jpeg(32, 32, Subsampling::S444);
-    file.splice(2..2, b"\xff\xe2\x00\x0aMPF\0\0\0\0\0".to_vec());
-    let before = file.clone();
-    assert!(apply_bytes(&file, &PhotoTransform { flip_h: true, ..Default::default() }).is_err());
-    assert_eq!(apply_bytes(&file, &PhotoTransform::default()).unwrap(), before, "nothing to turn, nothing to refuse");
+fn invalid_picture_lists_cannot_corrupt_a_jpeg() {
+    {
+        let mut file = jpeg(32, 32, Subsampling::S444);
+        file.splice(2..2, b"\xff\xe2\x00\x0aMPF\0\0\0\0\0".to_vec());
+        let before = file.clone();
+        assert!(apply_bytes(&file, &PhotoTransform { flip_h: true, ..Default::default() }).is_err(), "broken list without tag");
+        assert_eq!(apply_bytes(&file, &PhotoTransform::default()).unwrap(), before, "broken list without tag: nothing to turn, nothing to refuse");
+    }
+
+    {
+        let turn = PhotoTransform { rotation: 90, ..Default::default() };
+        // The list sends the gain map somewhere that isn't a picture
+        let (mut file, _) = ultra_hdr(true, None, false);
+        let (tiff, _) = picture_list(&file);
+        let offset_at = tiff + 50 + 16 + 8;
+        let wrong = u32::from_le_bytes(file[offset_at..offset_at + 4].try_into().unwrap()) + 5;
+        file[offset_at..offset_at + 4].copy_from_slice(&wrong.to_le_bytes());
+        assert!(apply_bytes(&file, &turn).is_err(), "bad EXIF or picture list");
+        // The EXIF has an orientation that isn't one short, so there is no sound way to add another
+        let mut odd = camera_tiff(true);
+        odd[10..22].copy_from_slice(&[0x12, 0x01, 4, 0, 1, 0, 0, 0, 6, 0, 0, 0]);
+        let (file, _) = ultra_hdr(true, Some(app1(&odd)), false);
+        assert!(apply_bytes(&file, &turn).is_err(), "bad EXIF or picture list");
+        // The EXIF segment is too full to grow
+        let mut full = camera_tiff(true);
+        full.resize(65_500, 0);
+        let (file, _) = ultra_hdr(true, Some(app1(&full)), false);
+        assert!(apply_bytes(&file, &turn).is_err(), "bad EXIF or picture list");
+        // On disk the photo stays as it is
+        let dir = crate::testing::scratch_dir("ultra-refused");
+        let path = dir.join("full.jpg.part");
+        std::fs::write(&path, &file).unwrap();
+        assert!(apply_file_or_keep(&path, &turn).is_some(), "bad EXIF or picture list");
+        assert_eq!(std::fs::read(&path).unwrap(), file, "bad EXIF or picture list");
+    }
 }
 
 /// Camera EXIF without an orientation: a make and a date that sit outside the IFD, a pointer to a sub-IFD, and a thumbnail IFD behind it. 136 bytes.
@@ -437,123 +554,6 @@ fn every_turn() -> Vec<(PhotoTransform, u16)> {
     turns
 }
 
-#[test]
-fn an_ultra_hdr_photo_without_an_orientation_tag_gets_one_and_its_gain_map_stays_where_the_list_says() {
-    for le in [true, false] {
-        // No EXIF at all, EXIF before the list, and EXIF after it (the gain map then moves while the list doesn't)
-        for (exif, after_list) in [(None, false), (Some(app1(&camera_tiff(!le))), false), (Some(app1(&camera_tiff(le))), true)] {
-            let (file, gain_map) = ultra_hdr(le, exif.clone(), after_list);
-            let (tiff_before, list_before) = picture_list(&file);
-            assert_eq!(list_before[1], (gain_map.len() as u32, (file.len() - gain_map.len() - tiff_before) as u32), "the fixture's list is right to begin with");
-            for (t, value) in every_turn() {
-                let output = apply_bytes(&file, &t).unwrap_or_else(|e| panic!("le {le} exif {} after {after_list} {t:?}: {e}", exif.is_some()));
-                if value == 1 {
-                    assert_eq!(output, file, "nothing to turn, nothing to change");
-                    continue;
-                }
-                let delta = (output.len() - file.len()) as u32;
-                assert!(delta > 0);
-                assert_eq!(probe(&output).unwrap().exif_orientation, Some(value as u8));
-                // The gain map is the same bytes at the end of the file, and the list says so
-                let primary_len = output.len() - gain_map.len();
-                assert!(output.ends_with(&gain_map));
-                let (tiff, list) = picture_list(&output);
-                assert_eq!(list.len(), 2);
-                assert_eq!(list[0], (primary_len as u32, 0), "the first picture is as big as its headers now make it");
-                assert_eq!(list[1].0, gain_map.len() as u32);
-                let start = tiff + list[1].1 as usize;
-                assert_eq!(start, primary_len, "the offset from the list leads to the gain map");
-                assert_eq!(&output[start..start + 3], &[0xff, 0xd8, 0xff]);
-                assert_eq!(&output[primary_len - 2..primary_len], &[0xff, 0xd9], "the first picture ends where the gain map starts");
-                // Added before the list, the gain map and the list move by the same amount and the offset between them stays. Added after it, the offset grows by what was added.
-                assert_eq!(list[1].1, list_before[1].1 + if after_list { delta } else { 0 });
-                assert_eq!(list[0].0, list_before[0].0 + delta);
-                // The first picture still decodes and is the same picture
-                let primary = decompress(&output[..primary_len]).unwrap();
-                assert_eq!((primary.width, primary.height), (64, 48));
-                assert_eq!(primary.data, decompress(&file[..file.len() - gain_map.len()]).unwrap().data);
-                verify_jpeg(&output[..primary_len]).unwrap();
-                assert_eq!(decompress(&output[start..]).unwrap().data, decompress(&gain_map).unwrap().data);
-                // Whatever EXIF it had is still all there
-                if exif.is_some() {
-                    let (before, after) = (first_exif_tiff(&file), first_exif_tiff(&output));
-                    let exif_le = &after[..2] == b"II";
-                    let short = if exif_le { value.to_le_bytes() } else { value.to_be_bytes() };
-                    let mut wanted = ifd_entries(&before, the_first_ifd(&before));
-                    wanted.push((0x0112, 3, 1, short.to_vec()));
-                    wanted.sort_by_key(|e| e.0);
-                    let found = ifd_entries(&after, the_first_ifd(&after));
-                    assert_eq!(found, wanted, "everything it had, plus the orientation, in order");
-                    assert_eq!(found.iter().map(|e| e.0).collect::<Vec<_>>(), [0x010f, 0x0112, 0x0132, 0x8769]);
-                    assert_eq!(found.iter().find(|e| e.0 == 0x010f).unwrap().3, b"Telescope\0");
-                    let pointer: [u8; 4] = found.iter().find(|e| e.0 == 0x8769).unwrap().3[..4].try_into().unwrap();
-                    let sub = (if exif_le { u32::from_le_bytes(pointer) } else { u32::from_be_bytes(pointer) }) as usize;
-                    assert_eq!(ifd_entries(&after, sub), ifd_entries(&before, 80), "the sub-IFD it points at is intact");
-                }
-            }
-        }
-    }
-}
-
-#[test]
-fn an_ultra_hdr_photo_with_an_orientation_tag_changes_the_tag_and_nothing_else() {
-    for le in [true, false] {
-        for start in 1..=8u16 {
-            let (file, gain_map) = ultra_hdr(le, Some(exif(start, !le)), false);
-            let now = Op::from_exif_orientation(start as u8).unwrap();
-            for (t, _) in every_turn() {
-                let output = apply_bytes(&file, &t).unwrap();
-                assert_eq!(output.len(), file.len());
-                assert_eq!(probe(&output).unwrap().exif_orientation, Some(orient::exif_value(orient::then(now, operation(&t))) as u8));
-                assert_eq!(picture_list(&output), picture_list(&file), "the list of pictures is left alone");
-                assert!(output.ends_with(&gain_map));
-                assert!((0..file.len()).filter(|i| file[*i] != output[*i]).count() <= 6);
-            }
-        }
-    }
-}
-
-#[test]
-fn an_ultra_hdr_photo_whose_list_or_exif_cannot_be_followed_is_refused_and_left_alone() {
-    let turn = PhotoTransform { rotation: 90, ..Default::default() };
-    // The list sends the gain map somewhere that isn't a picture
-    let (mut file, _) = ultra_hdr(true, None, false);
-    let (tiff, _) = picture_list(&file);
-    let offset_at = tiff + 50 + 16 + 8;
-    let wrong = u32::from_le_bytes(file[offset_at..offset_at + 4].try_into().unwrap()) + 5;
-    file[offset_at..offset_at + 4].copy_from_slice(&wrong.to_le_bytes());
-    assert!(apply_bytes(&file, &turn).is_err());
-    // The EXIF has an orientation that isn't one short, so there is no sound way to add another
-    let mut odd = camera_tiff(true);
-    odd[10..22].copy_from_slice(&[0x12, 0x01, 4, 0, 1, 0, 0, 0, 6, 0, 0, 0]);
-    let (file, _) = ultra_hdr(true, Some(app1(&odd)), false);
-    assert!(apply_bytes(&file, &turn).is_err());
-    // The EXIF segment is too full to grow
-    let mut full = camera_tiff(true);
-    full.resize(65_500, 0);
-    let (file, _) = ultra_hdr(true, Some(app1(&full)), false);
-    assert!(apply_bytes(&file, &turn).is_err());
-    // On disk the photo stays as it is
-    let dir = crate::testing::scratch_dir("ultra-refused");
-    let path = dir.join("full.jpg.part");
-    std::fs::write(&path, &file).unwrap();
-    assert!(apply_file_or_keep(&path, &turn).is_some());
-    assert_eq!(std::fs::read(&path).unwrap(), file);
-}
-
-#[test]
-fn an_ultra_hdr_photo_on_disk_is_turned_in_place() {
-    let dir = crate::testing::scratch_dir("ultra-turned");
-    let path = dir.join("turned.jpg.part");
-    let (file, gain_map) = ultra_hdr(false, None, false);
-    std::fs::write(&path, &file).unwrap();
-    assert!(apply_file_or_keep(&path, &PhotoTransform { flip_h: true, rotation: 270, ..Default::default() }).is_none());
-    let output = std::fs::read(&path).unwrap();
-    assert!(output.ends_with(&gain_map));
-    assert_eq!(probe(&output).unwrap().exif_orientation, Some(5), "turned 270 and mirrored is a transpose");
-    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
-}
-
 fn bx(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
     [(body.len() as u32 + 8).to_be_bytes().as_slice(), kind, body].concat()
 }
@@ -648,33 +648,84 @@ fn turns(data: &[u8]) -> Vec<(u64, Op)> {
 }
 
 #[test]
-fn a_heic_is_turned_by_its_properties_and_everything_still_lines_up() {
-    let angle = |a: u8| [Op::None, Op::Rot270, Op::Rot180, Op::Rot90][usize::from(a)];
-    for (irot, imir) in [(None, None), (Some(0), None), (Some(1), None), (Some(3), Some(0)), (None, Some(1)), (Some(2), Some(0)), (Some(1), Some(1))] {
-        for thumbnail in [false, true] {
-            for mdat_first in [false, true] {
-                for version in [0, 1] {
-                    let file = heic(irot, imir, thumbnail, mdat_first, version);
-                    assert!(heif::is_heif(&file));
-                    let before = turns(&file);
-                    let start = orient::then(irot.map_or(Op::None, angle), imir.map_or(Op::None, |a| if a == 0 { Op::VFlip } else { Op::HFlip }));
-                    assert_eq!(before.len(), 1 + usize::from(thumbnail));
-                    assert!(before.iter().all(|(_, turn)| *turn == start));
-                    for op in OPS {
-                        let out = heif::turn(&file, op).unwrap();
-                        let after = turns(&out);
-                        assert_eq!(after.len(), before.len());
-                        for (_, turn) in &after {
-                            assert_eq!(*turn, orient::then(start, op), "irot={irot:?} imir={imir:?} then {op:?}");
+fn heic_orientation_keeps_item_metadata_in_place() {
+    {
+        let angle = |a: u8| [Op::None, Op::Rot270, Op::Rot180, Op::Rot90][usize::from(a)];
+        for (irot, imir) in [(None, None), (Some(0), None), (Some(1), None), (Some(3), Some(0)), (None, Some(1)), (Some(2), Some(0)), (Some(1), Some(1))] {
+            for thumbnail in [false, true] {
+                for mdat_first in [false, true] {
+                    for version in [0, 1] {
+                        let file = heic(irot, imir, thumbnail, mdat_first, version);
+                        assert!(heif::is_heif(&file), "orientation properties");
+                        let before = turns(&file);
+                        let start = orient::then(irot.map_or(Op::None, angle), imir.map_or(Op::None, |a| if a == 0 { Op::VFlip } else { Op::HFlip }));
+                        assert_eq!(before.len(), 1 + usize::from(thumbnail), "orientation properties");
+                        assert!(before.iter().all(|(_, turn)| *turn == start), "orientation properties");
+                        for op in OPS {
+                            let out = heif::turn(&file, op).unwrap();
+                            let after = turns(&out);
+                            assert_eq!(after.len(), before.len(), "orientation properties");
+                            for (_, turn) in &after {
+                                assert_eq!(*turn, orient::then(start, op), "orientation properties: irot={irot:?} imir={imir:?} then {op:?}");
+                            }
+                            walk(&out);
+                            assert_eq!(item(&out, 1), b"PRIMARY-PICTURE-BYTES", "orientation properties: the picture moves with the header (mdat first: {mdat_first})");
+                            if thumbnail { assert_eq!(item(&out, 2), b"THUMB", "orientation properties"); }
+                            // Turning back leaves the picture the way it was
+                            let twice = heif::turn(&out, OPS.into_iter().find(|undo| orient::then(op, *undo) == Op::None).unwrap()).unwrap();
+                            assert!(turns(&twice).iter().all(|(_, turn)| *turn == start), "orientation properties");
                         }
-                        walk(&out);
-                        assert_eq!(item(&out, 1), b"PRIMARY-PICTURE-BYTES", "the picture moves with the header (mdat first: {mdat_first})");
-                        if thumbnail { assert_eq!(item(&out, 2), b"THUMB"); }
-                        // Turning back leaves the picture the way it was
-                        let twice = heif::turn(&out, OPS.into_iter().find(|undo| orient::then(op, *undo) == Op::None).unwrap()).unwrap();
-                        assert!(turns(&twice).iter().all(|(_, turn)| *turn == start));
+                        assert_eq!(heif::turn(&file, Op::None).unwrap(), file, "orientation properties");
                     }
-                    assert_eq!(heif::turn(&file, Op::None).unwrap(), file);
+                }
+            }
+        }
+    }
+
+    {
+        let mut p = parts();
+        p.idat = true;
+        p.props.push(bx(b"irot", &[1]));
+        p.tables = vec![vec![(1, vec![1, 2, 0x83])]];
+        let file = built(&p);
+        assert!(idat_payload(&file) > file.windows(4).position(|w| w == b"ipma").unwrap(), "shift item data: the idat is after the associations");
+        for op in OPS.into_iter().filter(|op| *op != Op::None) {
+            let out = heif::turn(&file, op).unwrap();
+            assert_ne!(out.len(), file.len(), "shift item data");
+            let entries = iloc_entries(&out);
+            let (_, _, offset, length) = entries[0];
+            assert_eq!(&out[offset..offset + length], PIXELS, "shift item data: {op:?}");
+            let (_, method, offset, length) = entries[1];
+            assert_eq!(method, 0, "shift item data");
+            assert_eq!(&out[offset..offset + length], b"THE", "shift item data: an absolute extent into the idat moves with it, {op:?}");
+            let (_, method, offset, length) = entries[2];
+            assert_eq!((method, offset), (1, 9), "shift item data: an extent counted from the idat stays as it is");
+            assert_eq!(&out[idat_payload(&out) + offset..][..length], b"E-IDAT", "shift item data");
+            walk(&out);
+        }
+    }
+
+    {
+        let mut p = parts();
+        p.props.push(bx(b"irot", &[1]));
+        p.tables = vec![vec![(1, vec![1, 2, 0x83])], vec![(2, vec![1, 2, 0x83])]];
+        p.refs = vec![bx(b"thmb", &[0, 2, 0, 1, 0, 1])];
+        for extended_ftyp in [false, true] {
+            for open_mdat in [false, true] {
+                p.extended_ftyp = extended_ftyp;
+                p.open_mdat = open_mdat;
+                let file = built(&p);
+                assert!(heif::is_heif(&file), "multiple associations and size formats: extended {extended_ftyp}");
+                let before = turns(&file);
+                assert_eq!(before.len(), 2, "multiple associations and size formats");
+                assert!(before.iter().all(|(_, turn)| *turn == Op::Rot270), "multiple associations and size formats");
+                for op in [Op::HFlip, Op::Rot90, Op::Transverse] {
+                    let out = heif::turn(&file, op).unwrap();
+                    let after = turns(&out);
+                    assert_eq!(after.len(), 2, "multiple associations and size formats");
+                    assert!(after.iter().all(|(_, turn)| *turn == orient::then(Op::Rot270, op)), "multiple associations and size formats: extended {extended_ftyp} open {open_mdat} {op:?}");
+                    let (_, _, offset, length) = iloc_entries(&out)[0];
+                    assert_eq!(&out[offset..offset + length], PIXELS, "multiple associations and size formats");
                 }
             }
         }
@@ -682,47 +733,101 @@ fn a_heic_is_turned_by_its_properties_and_everything_still_lines_up() {
 }
 
 #[test]
-fn a_heic_file_is_changed_on_disk_and_a_damaged_one_is_left_alone() {
-    let folder = std::env::temp_dir().join(format!("telescope-photo-heic-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).unwrap();
-    let file = folder.join("IMG_1.heic.part");
-    let original = heic(Some(1), None, true, false, 0);
-    std::fs::write(&file, &original).unwrap();
-    // Zoom is ignored, the turn is not
-    apply_file(&file, &PhotoTransform { flip_h: true, zoom: 4.0, pan_x: 1.0, ..Default::default() }).unwrap();
-    let turned = std::fs::read(&file).unwrap();
-    assert!(turned.len() > original.len());
-    assert!(turns(&turned).iter().all(|(_, t)| *t == orient::then(Op::Rot270, Op::HFlip)));
-    apply_file(&file, &PhotoTransform::default()).unwrap();
-    assert_eq!(std::fs::read(&file).unwrap(), turned, "nothing to change");
-    std::fs::write(&file, &original[..original.len() - 40]).unwrap();
-    assert!(apply_file(&file, &PhotoTransform { rotation: 90, ..Default::default() }).is_err());
-    assert_eq!(std::fs::read(&file).unwrap(), &original[..original.len() - 40]);
-    std::fs::remove_dir_all(folder).unwrap();
-}
+fn unsupported_heic_edits_leave_the_original_file_alone() {
+    {
+        let folder = std::env::temp_dir().join(format!("telescope-photo-heic-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("IMG_1.heic.part");
+        let original = heic(Some(1), None, true, false, 0);
+        std::fs::write(&file, &original).unwrap();
+        // Zoom is ignored, the turn is not
+        apply_file(&file, &PhotoTransform { flip_h: true, zoom: 4.0, pan_x: 1.0, ..Default::default() }).unwrap();
+        let turned = std::fs::read(&file).unwrap();
+        assert!(turned.len() > original.len(), "on-disk edit and damaged file");
+        assert!(turns(&turned).iter().all(|(_, t)| *t == orient::then(Op::Rot270, Op::HFlip)), "on-disk edit and damaged file");
+        apply_file(&file, &PhotoTransform::default()).unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), turned, "on-disk edit and damaged file: nothing to change");
+        std::fs::write(&file, &original[..original.len() - 40]).unwrap();
+        assert!(apply_file(&file, &PhotoTransform { rotation: 90, ..Default::default() }).is_err(), "on-disk edit and damaged file");
+        assert_eq!(std::fs::read(&file).unwrap(), &original[..original.len() - 40], "on-disk edit and damaged file");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
 
-#[test]
-fn a_heic_that_cannot_be_turned_is_refused_and_never_panics() {
-    let file = heic(Some(1), Some(0), true, false, 0);
-    for end in 0..file.len() {
-        let _ = heif::turn(&file[..end], Op::Rot90);
-        let _ = heif::is_heif(&file[..end]);
-    }
-    let mut seed = 0x2545f491u32;
-    for _ in 0..4000 {
-        let mut damaged = file.clone();
-        for _ in 0..1 + seed % 3 {
-            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
-            let at = (seed >> 8) as usize % damaged.len();
-            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
-            damaged[at] = (seed >> 16) as u8;
+    {
+        let file = heic(Some(1), Some(0), true, false, 0);
+        for end in 0..file.len() {
+            let _ = heif::turn(&file[..end], Op::Rot90);
+            let _ = heif::is_heif(&file[..end]);
         }
-        let _ = heif::turn(&damaged, Op::Transverse);
-        let _ = heif::is_heif(&damaged);
+        let mut seed = 0x2545f491u32;
+        for _ in 0..4000 {
+            let mut damaged = file.clone();
+            for _ in 0..1 + seed % 3 {
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                let at = (seed >> 8) as usize % damaged.len();
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                damaged[at] = (seed >> 16) as u8;
+            }
+            let _ = heif::turn(&damaged, Op::Transverse);
+            let _ = heif::is_heif(&damaged);
+        }
+        let mut sequence = file.clone();
+        sequence.extend(bx(b"moov", &[]));
+        assert!(heif::turn(&sequence, Op::Rot90).is_err(), "unturnable input");
     }
-    let mut sequence = file.clone();
-    sequence.extend(bx(b"moov", &[]));
-    assert!(heif::turn(&sequence, Op::Rot90).is_err());
+
+    {
+        let mut shapes = Vec::new();
+        // A crop or a scaling by the properties, whichever way round they come
+        for (kind, body) in [(b"clap", vec![0; 32]), (b"iscl", vec![0; 4])] {
+            for turned_first in [false, true] {
+                let mut p = parts();
+                p.props.push(bx(b"irot", &[1]));
+                p.props.push(bx(kind, &body));
+                p.tables = vec![vec![(1, if turned_first { vec![1, 2, 0x83, 0x84] } else { vec![1, 2, 0x84, 0x83] })]];
+                shapes.push(p);
+            }
+        }
+        // An alpha mask or a depth map for the picture
+        let mut alpha = parts();
+        alpha.refs = vec![bx(b"auxl", &[0, 5, 0, 1, 0, 1])];
+        shapes.push(alpha);
+        // The picture used as a tile of a grid
+        let mut tile = parts();
+        tile.refs = vec![bx(b"dimg", &[0, 6, 0, 2, 0, 3, 0, 1])];
+        shapes.push(tile);
+        // Alpha for a thumbnail that turns with the picture
+        let mut thumbnail = parts();
+        thumbnail.tables = vec![vec![(1, vec![1, 2]), (2, vec![1, 2])]];
+        thumbnail.refs = vec![bx(b"thmb", &[0, 2, 0, 1, 0, 1]), bx(b"auxl", &[0, 7, 0, 1, 0, 2])];
+        shapes.push(thumbnail);
+        let folder = crate::testing::scratch_dir("declined-heic");
+        for (n, p) in shapes.iter().enumerate() {
+            let file = built(p);
+            for op in OPS.into_iter().filter(|op| *op != Op::None) {
+                assert!(heif::turn(&file, op).is_err(), "inexact turn: shape {n} {op:?}");
+            }
+            let path = folder.join(format!("{n}.heic.part"));
+            std::fs::write(&path, &file).unwrap();
+            assert!(apply_file_or_keep(&path, &PhotoTransform { rotation: 90, ..Default::default() }).is_some(), "inexact turn");
+            assert_eq!(std::fs::read(&path).unwrap(), file, "inexact turn: shape {n} is saved as it came");
+        }
+        // The same pictures with the references pointing at other items are turned
+        let mut fine = parts();
+        fine.refs = vec![bx(b"auxl", &[0, 5, 0, 1, 0, 8]), bx(b"dimg", &[0, 6, 0, 2, 0, 3, 0, 4])];
+        assert!(heif::turn(&built(&fine), Op::Rot90).is_ok(), "inexact turn");
+    }
+
+    {
+        let file = built(&parts());
+        for kind in [b"pitm", b"iloc", b"ipma", b"iprp"] {
+            let at = file.windows(4).position(|w| w == kind).unwrap();
+            let mut cut = file.clone();
+            cut[at - 4..at].copy_from_slice(&8u32.to_be_bytes());
+            assert!(heif::turn(&cut, Op::Rot90).is_err(), "short box: {}", String::from_utf8_lossy(kind));
+            let _ = heif::is_heif(&cut);
+        }
+    }
 }
 
 #[test]
@@ -949,112 +1054,6 @@ fn iloc_entries(data: &[u8]) -> Vec<(u16, u16, usize, usize)> {
 
 fn idat_payload(data: &[u8]) -> usize {
     data.windows(4).position(|w| w == b"idat").unwrap() + 4
-}
-
-#[test]
-fn item_data_inside_the_meta_box_follows_the_header_that_grows_in_front_of_it() {
-    let mut p = parts();
-    p.idat = true;
-    p.props.push(bx(b"irot", &[1]));
-    p.tables = vec![vec![(1, vec![1, 2, 0x83])]];
-    let file = built(&p);
-    assert!(idat_payload(&file) > file.windows(4).position(|w| w == b"ipma").unwrap(), "the idat is after the associations");
-    for op in OPS.into_iter().filter(|op| *op != Op::None) {
-        let out = heif::turn(&file, op).unwrap();
-        assert_ne!(out.len(), file.len());
-        let entries = iloc_entries(&out);
-        let (_, _, offset, length) = entries[0];
-        assert_eq!(&out[offset..offset + length], PIXELS, "{op:?}");
-        let (_, method, offset, length) = entries[1];
-        assert_eq!(method, 0);
-        assert_eq!(&out[offset..offset + length], b"THE", "an absolute extent into the idat moves with it, {op:?}");
-        let (_, method, offset, length) = entries[2];
-        assert_eq!((method, offset), (1, 9), "an extent counted from the idat stays as it is");
-        assert_eq!(&out[idat_payload(&out) + offset..][..length], b"E-IDAT");
-        walk(&out);
-    }
-}
-
-#[test]
-fn a_heic_that_cannot_be_turned_exactly_is_declined_and_left_alone() {
-    let mut shapes = Vec::new();
-    // A crop or a scaling by the properties, whichever way round they come
-    for (kind, body) in [(b"clap", vec![0; 32]), (b"iscl", vec![0; 4])] {
-        for turned_first in [false, true] {
-            let mut p = parts();
-            p.props.push(bx(b"irot", &[1]));
-            p.props.push(bx(kind, &body));
-            p.tables = vec![vec![(1, if turned_first { vec![1, 2, 0x83, 0x84] } else { vec![1, 2, 0x84, 0x83] })]];
-            shapes.push(p);
-        }
-    }
-    // An alpha mask or a depth map for the picture
-    let mut alpha = parts();
-    alpha.refs = vec![bx(b"auxl", &[0, 5, 0, 1, 0, 1])];
-    shapes.push(alpha);
-    // The picture used as a tile of a grid
-    let mut tile = parts();
-    tile.refs = vec![bx(b"dimg", &[0, 6, 0, 2, 0, 3, 0, 1])];
-    shapes.push(tile);
-    // Alpha for a thumbnail that turns with the picture
-    let mut thumbnail = parts();
-    thumbnail.tables = vec![vec![(1, vec![1, 2]), (2, vec![1, 2])]];
-    thumbnail.refs = vec![bx(b"thmb", &[0, 2, 0, 1, 0, 1]), bx(b"auxl", &[0, 7, 0, 1, 0, 2])];
-    shapes.push(thumbnail);
-    let folder = crate::testing::scratch_dir("declined-heic");
-    for (n, p) in shapes.iter().enumerate() {
-        let file = built(p);
-        for op in OPS.into_iter().filter(|op| *op != Op::None) {
-            assert!(heif::turn(&file, op).is_err(), "shape {n} {op:?}");
-        }
-        let path = folder.join(format!("{n}.heic.part"));
-        std::fs::write(&path, &file).unwrap();
-        assert!(apply_file_or_keep(&path, &PhotoTransform { rotation: 90, ..Default::default() }).is_some());
-        assert_eq!(std::fs::read(&path).unwrap(), file, "shape {n} is saved as it came");
-    }
-    // The same pictures with the references pointing at other items are turned
-    let mut fine = parts();
-    fine.refs = vec![bx(b"auxl", &[0, 5, 0, 1, 0, 8]), bx(b"dimg", &[0, 6, 0, 2, 0, 3, 0, 4])];
-    assert!(heif::turn(&built(&fine), Op::Rot90).is_ok());
-}
-
-#[test]
-fn heic_files_with_several_ipma_boxes_long_sizes_and_open_ended_boxes_are_turned() {
-    let mut p = parts();
-    p.props.push(bx(b"irot", &[1]));
-    p.tables = vec![vec![(1, vec![1, 2, 0x83])], vec![(2, vec![1, 2, 0x83])]];
-    p.refs = vec![bx(b"thmb", &[0, 2, 0, 1, 0, 1])];
-    for extended_ftyp in [false, true] {
-        for open_mdat in [false, true] {
-            p.extended_ftyp = extended_ftyp;
-            p.open_mdat = open_mdat;
-            let file = built(&p);
-            assert!(heif::is_heif(&file), "extended {extended_ftyp}");
-            let before = turns(&file);
-            assert_eq!(before.len(), 2);
-            assert!(before.iter().all(|(_, turn)| *turn == Op::Rot270));
-            for op in [Op::HFlip, Op::Rot90, Op::Transverse] {
-                let out = heif::turn(&file, op).unwrap();
-                let after = turns(&out);
-                assert_eq!(after.len(), 2);
-                assert!(after.iter().all(|(_, turn)| *turn == orient::then(Op::Rot270, op)), "extended {extended_ftyp} open {open_mdat} {op:?}");
-                let (_, _, offset, length) = iloc_entries(&out)[0];
-                assert_eq!(&out[offset..offset + length], PIXELS);
-            }
-        }
-    }
-}
-
-#[test]
-fn a_heic_with_boxes_too_short_for_what_they_hold_is_refused() {
-    let file = built(&parts());
-    for kind in [b"pitm", b"iloc", b"ipma", b"iprp"] {
-        let at = file.windows(4).position(|w| w == kind).unwrap();
-        let mut cut = file.clone();
-        cut[at - 4..at].copy_from_slice(&8u32.to_be_bytes());
-        assert!(heif::turn(&cut, Op::Rot90).is_err(), "{}", String::from_utf8_lossy(kind));
-        let _ = heif::is_heif(&cut);
-    }
 }
 
 /// EXIF data with a thumbnail that fills almost all of the 64 KiB a segment can hold, and no orientation tag

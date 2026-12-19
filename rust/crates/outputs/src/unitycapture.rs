@@ -459,17 +459,36 @@ mod tests {
     }
 
     #[test]
-    fn a_hidden_picture_replaces_the_waiting_one_at_once() {
-        let primed = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut cam = UcCamera::new(4, 4, "cam".into(), Box::new(Priming(primed.clone())), Box::new(|| false));
-        cam.prime_every = std::time::Duration::from_secs(3600);
-        cam.send(&grey(4, 4, 200)).unwrap();
-        cam.send(&grey(4, 4, 100)).unwrap();
-        assert_eq!(primed.lock().unwrap().len(), 1);
-        cam.send_now(&grey(4, 4, 100)).unwrap();
-        let primed = primed.lock().unwrap();
-        assert_eq!(primed.len(), 2, "not left to the next refresh");
-        assert!(primed[1][0] < 150, "the hidden picture, not the clear one");
+    fn a_hidden_picture_is_written_without_waiting_for_a_refresh_or_requiring_new_pixels() {
+        {
+            let primed = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+            let mut cam = UcCamera::new(4, 4, "cam".into(), Box::new(Priming(primed.clone())), Box::new(|| false));
+            cam.prime_every = std::time::Duration::from_secs(3600);
+            cam.send(&grey(4, 4, 200)).unwrap();
+            cam.send(&grey(4, 4, 100)).unwrap();
+            assert_eq!(primed.lock().unwrap().len(), 1, "idle camera");
+            cam.send_now(&grey(4, 4, 100)).unwrap();
+            let primed = primed.lock().unwrap();
+            assert_eq!(primed.len(), 2, "idle camera: not left to the next refresh");
+            assert!(primed[1][0] < 150, "idle camera: the hidden picture, not the clear one");
+        }
+
+        {
+            let primed = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+            let open = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let mut cam = UcCamera::new(4, 4, "cam".into(), Box::new(Skipping(primed.clone(), open.clone())), Box::new(|| false));
+            let hidden = grey(4, 4, 100);
+            cam.send_now(&hidden).unwrap();
+            assert!(primed.lock().unwrap().is_empty(), "skipped write");
+            assert!(cam.primed_from.is_none(), "skipped write: a skipped write was taken for a primed picture");
+            open.store(true, std::sync::atomic::Ordering::SeqCst);
+            std::thread::sleep(PRIME_RETRY + std::time::Duration::from_millis(30));
+            cam.send(&hidden).unwrap();
+            assert_eq!(primed.lock().unwrap().len(), 1, "skipped write: the same pixels weren't tried again");
+            assert!(primed.lock().unwrap()[0][0] < 150, "skipped write");
+            cam.send(&hidden).unwrap();
+            assert_eq!(primed.lock().unwrap().len(), 1, "skipped write: written once it went through");
+        }
     }
 
     /// A target nobody has opened whose writes are skipped (the filter holds its image) until the test lets them through.
@@ -492,24 +511,6 @@ mod tests {
             }
             written
         }
-    }
-
-    #[test]
-    fn a_hidden_picture_whose_write_was_skipped_is_written_again_with_the_same_pixels() {
-        let primed = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let open = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let mut cam = UcCamera::new(4, 4, "cam".into(), Box::new(Skipping(primed.clone(), open.clone())), Box::new(|| false));
-        let hidden = grey(4, 4, 100);
-        cam.send_now(&hidden).unwrap();
-        assert!(primed.lock().unwrap().is_empty());
-        assert!(cam.primed_from.is_none(), "a skipped write was taken for a primed picture");
-        open.store(true, std::sync::atomic::Ordering::SeqCst);
-        std::thread::sleep(PRIME_RETRY + std::time::Duration::from_millis(30));
-        cam.send(&hidden).unwrap();
-        assert_eq!(primed.lock().unwrap().len(), 1, "the same pixels weren't tried again");
-        assert!(primed.lock().unwrap()[0][0] < 150);
-        cam.send(&hidden).unwrap();
-        assert_eq!(primed.lock().unwrap().len(), 1, "written once it went through");
     }
 
     #[test]

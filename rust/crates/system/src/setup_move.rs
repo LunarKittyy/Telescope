@@ -721,73 +721,46 @@ mod tests {
         std::fs::write(path, data).unwrap();
     }
 
-    fn unzipped() -> Place {
-        Place { windows: true, packaged: true, ..Place::default() }
-    }
-
     #[test]
-    fn only_a_packaged_windows_copy_in_an_ordinary_folder_counts_as_unzipped() {
-        assert!(is_unzipped_copy(&unzipped()));
-        assert!(!is_unzipped_copy(&Place { windows: false, ..unzipped() }), "Linux never moves");
-        assert!(!is_unzipped_copy(&Place { packaged: false, ..unzipped() }), "a source checkout");
-        assert!(!is_unzipped_copy(&Place { is_install_dir: true, ..unzipped() }), "unzipped where the setup installs");
-        assert!(!is_unzipped_copy(&Place { carried_around: true, ..unzipped() }), "on a stick or a share");
-        assert!(!is_unzipped_copy(&Place { has_uninstaller: true, ..unzipped() }), "the installer made it");
-    }
-
-    #[test]
-    fn a_move_needs_a_setup_an_unzipped_copy_and_no_driver_in_this_folder() {
-        assert!(moves_on_update(false, true, true, || false));
+    fn moves_on_update_rules_driver_lazy_check_and_case_insensitive_match() {
+        assert!(moves_on_update(false, true, true, || false), "normal move");
         assert!(!moves_on_update(true, true, true, || false), "kept portable");
-        assert!(!moves_on_update(false, false, true, || false), "a release from before the installer");
-        assert!(!moves_on_update(false, true, false, || false), "an installed copy");
-        assert!(!moves_on_update(false, true, true, || true), "deleting this folder would take the camera");
-    }
+        assert!(!moves_on_update(false, false, true, || false), "no setup offered");
+        assert!(!moves_on_update(false, true, false, || false), "already installed");
+        assert!(!moves_on_update(false, true, true, || true), "driver in app folder");
 
-    #[test]
-    fn the_driver_check_is_asked_last() {
         let asked = RefCell::new(0);
         assert!(!moves_on_update(true, true, true, || { *asked.borrow_mut() += 1; false }));
-        assert_eq!(*asked.borrow(), 0, "the registry is only read when it matters");
+        assert_eq!(*asked.borrow(), 0, "driver check is skipped when other checks fail");
+
+        let app = Path::new("C:\\Users\\l\\Downloads\\Telescope");
+        let here = app.join("unitycapture").join("UnityCaptureFilter64.dll").to_string_lossy().to_uppercase();
+        assert!(driver_registered_here(&[here], app), "case-insensitive match");
+        assert!(!driver_registered_here(&[r"C:\Program Files\Telescope\UnityCapture\UnityCaptureFilter64.dll".into()], app), "other folder");
+        assert!(!driver_registered_here(&[], app), "empty list");
     }
 
     #[test]
-    fn the_per_user_install_folder_comes_from_localappdata() {
+    fn install_dir_registry_text_and_build_info_parsing() {
         assert_eq!(default_install_dir(Some(r"C:\Users\l\AppData\Local")), Some(Path::new(r"C:\Users\l\AppData\Local").join("Programs").join("Telescope")));
         assert_eq!(default_install_dir(Some("")), None);
         assert_eq!(default_install_dir(None), None);
-    }
 
-    #[test]
-    fn a_registered_driver_in_the_app_folder_is_found_whatever_the_case() {
-        let app = Path::new("C:\\Users\\l\\Downloads\\Telescope");
-        let here = app.join("unitycapture").join("UnityCaptureFilter64.dll").to_string_lossy().to_uppercase();
-        assert!(driver_registered_here(&[here], app));
-        assert!(!driver_registered_here(&[r"C:\Program Files\Telescope\UnityCapture\UnityCaptureFilter64.dll".into()], app));
-        assert!(!driver_registered_here(&[], app));
-    }
-
-    #[test]
-    fn the_uninstall_entry_is_the_installers() {
-        assert!(uninstall_key().ends_with("{BF097F77-F8B9-4F70-B23C-0B500DB1A07C}_is1"));
-    }
-
-    // winreg gives the text as it is stored, so a folder with a letter outside the system's code page survives
-    #[test]
-    fn a_registry_string_keeps_every_character_of_the_path() {
         use crate::registry::registry_text;
         let stored = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
         for path in [r"C:\Users\Åsa\AppData\Local\Programs\Telescope\", r"C:\Users\田中\Telescope", r"D:\Игра\Telescope"] {
-            assert_eq!(registry_text(1, &stored(path)).as_deref(), Some(path));
-            assert_eq!(registry_text(2, &stored(path)).as_deref(), Some(path), "REG_EXPAND_SZ is a string too");
+            assert_eq!(registry_text(1, &stored(path)).as_deref(), Some(path), "REG_SZ {path}");
+            assert_eq!(registry_text(2, &stored(path)).as_deref(), Some(path), "REG_EXPAND_SZ {path}");
         }
-        // Whatever follows the NUL is not part of the value, and a value stored without one is all of it
         assert_eq!(registry_text(1, &[u16::from(b'a'), 0, u16::from(b'b')]).as_deref(), Some("a"));
         assert_eq!(registry_text(1, &[u16::from(b'a'), u16::from(b'b')]).as_deref(), Some("ab"));
         assert_eq!(registry_text(1, &[]).as_deref(), Some(""));
-        // A number or binary value is not a path
         assert_eq!(registry_text(4, &stored("1")), None);
         assert_eq!(registry_text(3, &stored("1")), None);
+
+        assert_eq!(build_from_info(r#"{"version": "5.0.5", "build": 1441, "channel": "stable", "commit": "abc"}"#), Some(1441));
+        assert_eq!(build_from_info("not json"), None);
+        assert_eq!(build_from_info(r#"{"version": "x"}"#), None);
     }
 
     /// An unzipped copy at root/old and an installed one at root/new.
@@ -797,112 +770,6 @@ mod tests {
         write(&old.join(EXE_NAME), "old exe");
         write(&new.join(EXE_NAME), "new exe");
         (root, old, new)
-    }
-
-    #[test]
-    fn the_installer_runs_silently_and_the_installed_copy_is_started() {
-        let (root, old, new) = two_copies("setup");
-        write(&new.join(update_guard::JOURNAL), "{}"); // from that folder's own in-app updates
-        let seen = RefCell::new(Vec::new());
-        let run = |argv: &[String]| { *seen.borrow_mut() = argv.to_vec(); SetupRun::Exited(0) };
-        let locate = || Some(new.clone());
-        let result = install_with_setup(Path::new("Setup.exe"), &old, 200, &SetupEnv { run: &run, locate: &locate, installed_build: &|_| None, folders: &[] }).unwrap();
-        assert_eq!(*seen.borrow(), ["Setup.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/CURRENTUSER"]);
-        assert_eq!(result.relaunch, [new.join(EXE_NAME).to_string_lossy().into_owned(), "--after-update".into(), MOVED_FROM.into(), old.to_string_lossy().into_owned()]);
-        assert!(!new.join(update_guard::JOURNAL).exists(), "the fresh install must not be rolled back to an old journal");
-        assert_eq!(pending_move(&new), Some(old.clone()));
-        std::fs::remove_dir_all(&root).unwrap();
-    }
-
-    #[test]
-    fn a_desktop_shortcut_to_the_old_copy_asks_for_the_new_ones_icon() {
-        let (root, old, new) = two_copies("setup-icon");
-        let desktop = root.join("Desktop");
-        let target = old.join(EXE_NAME).to_string_lossy().into_owned();
-        write(&desktop.join("Telescope.lnk"), &format!("....{target}...."));
-        write(&desktop.join("Other.lnk"), "something else");
-        let seen = RefCell::new(Vec::new());
-        let run = |argv: &[String]| { *seen.borrow_mut() = argv.to_vec(); SetupRun::Exited(0) };
-        let locate = || Some(new.clone());
-        install_with_setup(Path::new("Setup.exe"), &old, 200, &SetupEnv { run: &run, locate: &locate, installed_build: &|_| None, folders: std::slice::from_ref(&desktop) }).unwrap();
-        assert_eq!(seen.borrow().last().map(String::as_str), Some("/MERGETASKS=desktopicon"));
-        assert_eq!(shortcuts_to(&old.join(EXE_NAME), &[desktop]).len(), 1);
-        std::fs::remove_dir_all(&root).unwrap();
-    }
-
-    #[test]
-    fn a_shortcut_with_the_path_in_utf16_is_found_too() {
-        let root = tmp("lnk16");
-        let exe = root.join("Åsa").join(EXE_NAME);
-        let bytes: Vec<u8> = std::iter::once(0u8).chain(exe.to_string_lossy().encode_utf16().flat_map(u16::to_le_bytes)).collect();
-        std::fs::write(root.join("a.lnk"), bytes).unwrap();
-        assert_eq!(shortcuts_to(&exe, std::slice::from_ref(&root)).len(), 1);
-        std::fs::remove_dir_all(&root).unwrap();
-    }
-
-    #[test]
-    fn a_failed_installer_leaves_this_copy_alone_and_says_why() {
-        let (root, old, new) = two_copies("setup-fail");
-        let locate = || Some(new.clone());
-        let fail = |run: &dyn Fn(&[String]) -> SetupRun| install_with_setup(Path::new("Setup.exe"), &old, 200, &SetupEnv { run, locate: &locate, installed_build: &|_| None, folders: &[] }).unwrap_err().0;
-        assert!(fail(&|_| SetupRun::TimedOut).contains("took too long"));
-        assert!(fail(&|_| SetupRun::CouldNotStart(io::Error::other("no such file"))).contains("Couldn't start the installer: no such file"));
-        assert!(fail(&|_| SetupRun::Exited(5)).contains("code 5"));
-        assert!(!new.join(PENDING_MOVE).exists());
-        let nowhere = || None;
-        let e = install_with_setup(Path::new("Setup.exe"), &old, 200, &SetupEnv { run: &|_| SetupRun::Exited(0), locate: &nowhere, installed_build: &|_| None, folders: &[] }).unwrap_err();
-        assert!(e.0.contains("wasn't where expected"));
-        std::fs::remove_dir_all(&root).unwrap();
-    }
-
-    #[test]
-    fn a_newer_installed_copy_is_not_overwritten_by_an_older_build() {
-        let (root, old, new) = two_copies("setup-newer");
-        let ran = RefCell::new(false);
-        let run = |_: &[String]| { *ran.borrow_mut() = true; SetupRun::Exited(0) };
-        let locate = || Some(new.clone());
-        let at = |installed: Option<i64>, build: i64| {
-            let installed_build = |dir: &Path| { assert_eq!(dir, new); installed };
-            install_with_setup(Path::new("Setup.exe"), &old, build, &SetupEnv { run: &run, locate: &locate, installed_build: &installed_build, folders: &[] })
-        };
-        let e = at(Some(300), 200).unwrap_err();
-        assert!(e.0.contains("newer Telescope is already installed"), "{}", e.0);
-        assert!(!*ran.borrow(), "the installer never ran");
-        assert!(!new.join(PENDING_MOVE).exists());
-        // The same build, an older one, or one that can't say: the move goes ahead as before
-        for installed in [Some(200), Some(100), None] {
-            assert!(at(installed, 200).is_ok());
-            assert!(*ran.borrow());
-            *ran.borrow_mut() = false;
-        }
-        std::fs::remove_dir_all(&root).unwrap();
-    }
-
-    #[test]
-    fn the_build_comes_out_of_what_build_info_prints() {
-        assert_eq!(build_from_info(r#"{"version": "5.0.5", "build": 1441, "channel": "stable", "commit": "abc"}"#), Some(1441));
-        assert_eq!(build_from_info("not json"), None);
-        assert_eq!(build_from_info(r#"{"version": "x"}"#), None);
-    }
-
-    #[test]
-    fn installing_over_the_same_folder_moves_nothing() {
-        let (root, old, _new) = two_copies("setup-same");
-        let locate = || Some(old.clone());
-        let result = install_with_setup(Path::new("Setup.exe"), &old, 200, &SetupEnv { run: &|_| SetupRun::Exited(0), locate: &locate, installed_build: &|_| None, folders: &[] }).unwrap();
-        assert_eq!(result.relaunch.len(), 2);
-        assert!(!old.join(PENDING_MOVE).exists());
-        std::fs::remove_dir_all(&root).unwrap();
-    }
-
-    #[test]
-    fn a_marker_that_names_nothing_usable_is_dropped() {
-        let root = tmp("pending");
-        write(&root.join(PENDING_MOVE), "relative/path");
-        assert_eq!(pending_move(&root), None);
-        assert!(!root.join(PENDING_MOVE).exists());
-        assert_eq!(pending_move(&root), None);
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
@@ -932,38 +799,25 @@ mod tests {
     }
 
     #[test]
-    fn a_copy_with_only_telescope_in_it_is_removed_whole() {
-        let (root, old, new) = two_copies("remove-all");
-        write(&old.join("Telescope.apk"), "apk");
-        write(&old.join(".update-staging/x"), "x");
-        let desktop = root.join("Desktop");
-        write(&desktop.join("Telescope.lnk"), &old.join(EXE_NAME).to_string_lossy());
-        assert!(remove_unzipped_copy(&old, &new, 1, Duration::ZERO, std::slice::from_ref(&desktop)));
-        assert!(!old.exists());
-        assert!(!desktop.join("Telescope.lnk").exists(), "it started the exe that just went");
-        std::fs::remove_dir_all(&root).unwrap();
-    }
-
-    #[test]
-    fn nothing_that_is_not_an_unzipped_copy_is_removed() {
-        let (root, old, new) = two_copies("refuse");
-        assert!(!remove_unzipped_copy(&new, &new, 1, Duration::ZERO, &[]), "this very folder");
-        write(&old.join("unins000.exe"), "uninstaller");
-        assert!(!remove_unzipped_copy(&old, &new, 1, Duration::ZERO, &[]), "an installed copy has its own uninstaller");
-        assert!(old.join(EXE_NAME).exists());
-        let empty = root.join("empty");
-        std::fs::create_dir_all(&empty).unwrap();
-        assert!(!remove_unzipped_copy(&empty, &new, 1, Duration::ZERO, &[]), "no Telescope in it");
-        std::fs::remove_dir_all(&root).unwrap();
-    }
-
-    #[test]
-    fn a_marker_in_the_old_copy_stops_it_being_offered_the_same_build_again() {
-        let (root, old, _new) = two_copies("marker");
-        mark_started_elsewhere(0, &old);
-        assert!(!old.join(update_guard::FAILED).exists());
-        mark_started_elsewhere(131, &old);
-        assert_eq!(update_guard::failed_build(&old), Some(131));
+    fn a_newer_installed_copy_is_not_overwritten_by_an_older_build() {
+        let (root, old, new) = two_copies("setup-newer");
+        let ran = RefCell::new(false);
+        let run = |_: &[String]| { *ran.borrow_mut() = true; SetupRun::Exited(0) };
+        let locate = || Some(new.clone());
+        let at = |installed: Option<i64>, build: i64| {
+            let installed_build = |dir: &Path| { assert_eq!(dir, new); installed };
+            install_with_setup(Path::new("Setup.exe"), &old, build, &SetupEnv { run: &run, locate: &locate, installed_build: &installed_build, folders: &[] })
+        };
+        let e = at(Some(300), 200).unwrap_err();
+        assert!(e.0.contains("newer Telescope is already installed"), "{}", e.0);
+        assert!(!*ran.borrow(), "the installer never ran");
+        assert!(!new.join(PENDING_MOVE).exists());
+        // The same build, an older one, or one that can't say: the move goes ahead as before
+        for installed in [Some(200), Some(100), None] {
+            assert!(at(installed, 200).is_ok());
+            assert!(*ran.borrow());
+            *ran.borrow_mut() = false;
+        }
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

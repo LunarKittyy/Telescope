@@ -61,36 +61,25 @@ fn plugin() -> (AdjustmentsPlugin, FakeHost) {
 }
 
 #[test]
-fn nothing_adjusted_is_an_empty_list() {
-    assert!(items(&quiet()).is_empty());
-}
+fn effects_and_power_saving_items_and_reasons() {
+    assert!(items(&quiet()).is_empty(), "nothing adjusted is empty");
 
-#[test]
-fn stepped_down_effects_are_one_item_with_two_overrides() {
-    let seen = Seen { effort: lighter(), ..quiet() };
-    let list = items(&seen);
-    assert_eq!(list.len(), 1);
+    let list = items(&Seen { effort: lighter(), ..quiet() });
+    assert_eq!(list.len(), 1, "stepped-down effects count");
     assert_eq!((list[0].kind, &list[0].reason), (Kind::Effects, &Reason::FramesLate));
     assert_eq!(list[0].overrides, [Override::KeepFull, Override::TurnOff]);
-}
 
-#[test]
-fn power_saving_is_the_reason_not_an_item_of_its_own() {
-    // Nothing stepped down: the floor alone holds the effects at level 1
+    // Power-saving floor is the reason, not an item of its own
     let floor_only = Seen { effort: EffortSnapshot { level: 1, floor: 1, auto: true, ..Default::default() }, ..quiet() };
     let list = items(&floor_only);
     assert_eq!((list.len(), &list[0].reason), (1, &Reason::PowerSaving));
     assert!(list[0].overrides.is_empty(), "the switch for it is on the effects' own card");
-    // Stepped down further than the floor: frames running late is why
     let both = Seen { effort: EffortSnapshot { level: 2, auto_level: 2, floor: 1, auto: true, ..Default::default() }, ..quiet() };
     assert_eq!(items(&both)[0].reason, Reason::FramesLate);
-    // Full quality kept: only the floor is left
     let held = Seen { effort: EffortSnapshot { level: 1, auto_level: 3, floor: 1, auto: true, held: true, ..Default::default() }, ..quiet() };
     assert_eq!(items(&held)[0].reason, Reason::PowerSaving);
-}
 
-#[test]
-fn the_computers_power_saving_is_the_reason_with_full_quality_and_its_own_switch_to_undo_it() {
+    // Computer's power saving has full-quality & turn-off overrides
     let saving = |floor: u8, auto_level: u8, held: bool| {
         let level = if held { floor } else { auto_level.max(floor).max(1) };
         Seen { effort: EffortSnapshot { level, auto_level, floor, machine_floor: u8::from(!held), auto: true, held, ..Default::default() }, ..quiet() }
@@ -98,17 +87,26 @@ fn the_computers_power_saving_is_the_reason_with_full_quality_and_its_own_switch
     let list = items(&saving(0, 0, false));
     assert_eq!((list.len(), &list[0].kind, &list[0].reason), (1, &Kind::Effects, &Reason::ComputerSavesPower));
     assert_eq!(list[0].overrides, [Override::KeepFull, Override::TurnOffPower]);
-    // Power-saving effects asks for as much itself: that is the reason, and its own card has the switch
     let both = items(&saving(1, 0, false));
     assert_eq!((&both[0].reason, both[0].overrides.len()), (&Reason::PowerSaving, 0));
-    // Frames running late have taken it further than either floor
     assert_eq!(items(&saving(0, 2, false))[0].reason, Reason::FramesLate);
-    // Full quality kept: the computer's ask is let go, so nothing is adjusted
-    assert!(items(&saving(0, 0, true)).is_empty());
+    assert!(items(&saving(0, 0, true)).is_empty(), "held lets go of machine floor");
+
+    // Following faces is its own item for the same reason, and disappears once effects are back at full
+    let faces_saving = Seen { effort: EffortSnapshot { level: 1, floor: 1, auto: true, heads: true, ..Default::default() }, ..quiet() };
+    let list = items(&faces_saving);
+    assert_eq!(kinds(&faces_saving), [Kind::Effects, Kind::Heads]);
+    assert_eq!(list[1].reason, Reason::PowerSaving);
+    assert_eq!(list[1].overrides, [Override::KeepBodies, Override::TurnOff]);
+    let faces_late = Seen { effort: EffortSnapshot { heads: true, ..lighter() }, ..quiet() };
+    assert_eq!(items(&faces_late)[1].reason, Reason::FramesLate);
+    assert_eq!(kinds(&Seen { effort: lighter(), ..quiet() }), [Kind::Effects]);
+    let tail = Seen { effort: EffortSnapshot { level: 0, heads: true, ..Default::default() }, ..quiet() };
+    assert!(items(&tail).is_empty(), "faces not listed once effects are back at full");
 }
 
 #[test]
-fn the_computers_power_saving_has_a_saved_switch_that_the_list_and_settings_both_move() {
+fn power_saving_switch_sync_and_shutdown() {
     let (mut p, mut host) = plugin();
     p.on_plugins_ready(&mut host);
     assert!(host.calls.contains(&"set_effects_follow_power true".to_string()), "on as it comes");
@@ -130,27 +128,21 @@ fn the_computers_power_saving_has_a_saved_switch_that_the_list_and_settings_both
     p.on_ui(&mut host, &UiEvent { ui: SECTION.into(), callback: "power-toggled".into(), args: vec![json!(true)] });
     assert_eq!(p.get_config()["power"], true);
     assert!(host.calls.last().is_some_and(|c| c.starts_with("set_ui_props adjustments")));
-}
-
-#[test]
-fn switching_the_plugin_off_lets_go_of_following_power() {
+    // Shutdown lets go of following power
     let (mut p, mut host) = plugin();
     p.shutdown(&mut host);
     assert!(host.calls.contains(&"set_effects_follow_power false".to_string()));
 }
 
 #[test]
-fn the_balancer_only_counts_when_it_moved_frames_and_nothing_pins_them() {
+fn balancer_dynamic_decoder_and_trimmed_size_items() {
     let moved = Seen { balance: BalanceSnapshot { on_card: false, ..Default::default() }, busiest_gpu: Some("Game".into()), ..quiet() };
     let list = items(&moved);
     assert_eq!((list[0].kind, &list[0].reason), (Kind::Balance, &Reason::CardBusy(Some("Game".into()))));
     assert_eq!(list[0].overrides, [Override::KeepOnCard, Override::TurnOff]);
     let pinned = Seen { balance: BalanceSnapshot { on_card: false, pinned: true, ..Default::default() }, ..quiet() };
-    assert!(items(&pinned).is_empty());
-}
+    assert!(items(&pinned).is_empty(), "pinned balancer not listed");
 
-#[test]
-fn dynamic_shows_a_lowered_bitrate_and_frame_rate_the_phones_heat_has_no_override() {
     let phone = |bitrate: f64, dynamic: Option<i64>, heat: Option<i64>| Phone { bitrate_bps: Some(bitrate), peak_bps: 8e6, dynamic_fps: dynamic, heat_fps: heat };
     let steady = Seen { dynamic_in_use: true, phone: phone(7.5e6, None, None), ..quiet() };
     assert!(items(&steady).is_empty(), "a little under the peak isn't lowered");
@@ -162,19 +154,13 @@ fn dynamic_shows_a_lowered_bitrate_and_frame_rate_the_phones_heat_has_no_overrid
     assert!(items(&hot)[1].overrides.is_empty());
     let fixed = Seen { dynamic_in_use: false, phone: phone(3e6, Some(24), None), ..quiet() };
     assert!(items(&fixed).is_empty(), "with a fixed bitrate Dynamic isn't what lowers anything");
-}
 
-#[test]
-fn decoding_on_the_processor_offers_the_video_settings() {
-    let seen = Seen { decoding_slow: true, ..quiet() };
-    assert_eq!(items(&seen)[0].overrides, [Override::OpenVideoSettings]);
-}
+    let decoding = Seen { decoding_slow: true, ..quiet() };
+    assert_eq!(items(&decoding)[0].overrides, [Override::OpenVideoSettings]);
 
-#[test]
-fn a_trimmed_stream_size_offers_the_pick_back_or_switching_it_off() {
-    let seen = Seen { trimmed: Some(((1920, 1080), (3840, 2160))), ..quiet() };
-    let all = items(&seen);
-    assert_eq!(kinds(&seen), [Kind::StreamSize]);
+    let trimmed = Seen { trimmed: Some(((1920, 1080), (3840, 2160))), ..quiet() };
+    let all = items(&trimmed);
+    assert_eq!(kinds(&trimmed), [Kind::StreamSize]);
     assert_eq!(all[0].overrides, [Override::KeepPickedSize, Override::TurnOff]);
     let why = why_of(&all[0].reason);
     assert!(why.contains("1920 × 1080") && why.contains("3840 × 2160"), "{why}");
@@ -206,7 +192,7 @@ fn every_item_has_a_name_a_reason_and_a_tooltip_for_each_button() {
 }
 
 #[test]
-fn the_banner_waits_for_the_effects_to_be_as_light_as_they_go() {
+fn banner_trigger_thresholds_and_causes() {
     let shedding = stream(6);
     let source = &shedding.sources[0];
     assert!(source.computer_is_slow());
@@ -218,21 +204,14 @@ fn the_banner_waits_for_the_effects_to_be_as_light_as_they_go() {
     let held = EffortSnapshot { auto: true, held: true, ..Default::default() };
     assert!(falling_behind(false, Some(source), &held), "full quality is kept");
     assert!(!falling_behind(false, None, &lightest), "no stream");
-}
 
-#[test]
-fn the_banner_stays_off_for_a_stream_that_keeps_up_and_clears_when_frames_do() {
-    let lightest = EffortSnapshot { level: MOST, auto_level: MOST, auto: true, ..Default::default() };
     let steady = stream(0);
     assert!(!falling_behind(false, Some(&steady.sources[0]), &lightest));
     assert!(!falling_behind(true, Some(&steady.sources[0]), &lightest), "it clears once frames keep up");
     let under_a_tenth = stream(2);
     assert!(!falling_behind(false, Some(&under_a_tenth.sources[0]), &lightest));
     assert!(falling_behind(true, Some(&under_a_tenth.sources[0]), &lightest), "it stays while some are still shed");
-}
 
-#[test]
-fn the_banner_names_the_cause_and_what_helps() {
     let say = |cause: Option<Cause>, effect: Option<&str>| behind_issue(cause.as_ref(), effect);
     let busy = say(Some(Cause::OtherApp { name: "Renderer".into(), cpu_percent: 80.0 }), None);
     assert_eq!((busy.title.as_str(), busy.kind.as_str()), ("Telescope is falling behind", "warn"));
@@ -245,6 +224,7 @@ fn the_banner_names_the_cause_and_what_helps() {
     let own = say(Some(Cause::TelescopeItself), Some("People tracking"));
     assert_eq!(own.text, "Telescope's own effects are using most of the computer. Turning off People tracking will help the most.");
     assert!(say(None, None).text.starts_with("The computer is too slow"));
+    assert!(behind_issue(None, None).tell_dismiss, "asks to hear about dismissal");
 }
 
 #[test]
@@ -259,16 +239,13 @@ fn costs_name_each_running_effect_dearest_first_and_skip_the_nearly_free() {
 }
 
 #[test]
-fn the_status_says_whether_it_keeps_up_at_what_rate() {
+fn status_line_and_header_chip() {
     let steady = stream(0);
     assert_eq!(status_line(&steady.sources[0]), ("Smooth at 30 fps".to_string(), "ok"));
     let behind = stream(6);
     let (text, kind) = status_line(&behind.sources[0]);
     assert_eq!((text.starts_with("Behind at "), kind), (true, "warn"));
-}
 
-#[test]
-fn the_chip_is_there_only_while_something_is_adjusted_and_counts_them() {
     let (mut p, _) = plugin();
     let none = p.header_props(None, &[]);
     assert_eq!((none["shown"].as_bool(), none["rows"].as_array().map(Vec::len)), (Some(false), Some(0)));
@@ -278,7 +255,8 @@ fn the_chip_is_there_only_while_something_is_adjusted_and_counts_them() {
 }
 
 #[test]
-fn the_overrides_reach_the_host_through_its_methods_and_an_event() {
+fn overrides_for_effects_balance_bitrate_size_and_faces() {
+    // Effects, balance, and dynamic bitrate overrides
     let (mut p, mut host) = plugin();
     p.rows = items(&Seen { effort: lighter(), balance: BalanceSnapshot { on_card: false, ..Default::default() }, dynamic_in_use: true, phone: Phone { bitrate_bps: Some(2e6), peak_bps: 8e6, ..Default::default() }, ..Default::default() });
     let click = |p: &mut AdjustmentsPlugin, host: &mut FakeHost, row: u64, which: u64| {
@@ -290,28 +268,42 @@ fn the_overrides_reach_the_host_through_its_methods_and_an_event() {
     assert!(host.calls.contains(&"keep_steps_on_card true".to_string()));
     click(&mut p, &mut host, 2, 0);
     assert_eq!(host.events, [Event::FixedBitrateRequested { on: true }]);
-    // Turn off is the saved switch
     host.calls.clear();
     click(&mut p, &mut host, 0, 1);
     assert_eq!(p.get_config()["effects"], false);
     assert!(host.calls.contains(&"set_effects_step_down false".to_string()) && host.calls.contains(&"schedule_save".to_string()));
-}
 
-#[test]
-fn keeping_the_picked_size_asks_stream_output_and_turn_off_is_the_saved_switch() {
+    // Trimmed stream size override and StreamStopped reset
     let (mut p, mut host) = plugin();
     p.on_event(&mut host, &Event::StreamSizeTrimmed { trimmed: true, width: 1920, height: 1080, picked_width: 3840, picked_height: 2160 });
     assert_eq!(p.trimmed, Some(((1920, 1080), (3840, 2160))));
     p.rows = items(&Seen { trimmed: p.trimmed, ..quiet() });
-    let click = |p: &mut AdjustmentsPlugin, host: &mut FakeHost, which: u64| {
-        p.on_ui(host, &UiEvent { ui: "header".into(), callback: "override-clicked".into(), args: vec![json!(0), json!(which)] });
-    };
-    click(&mut p, &mut host, 0);
+    click(&mut p, &mut host, 0, 0);
     assert_eq!(host.events, [Event::StreamSizeHeld { on: true }]);
-    click(&mut p, &mut host, 1);
+    click(&mut p, &mut host, 0, 1);
     assert_eq!(p.get_config()["stream_size"], false);
     p.on_event(&mut host, &Event::StreamStopped);
     assert_eq!(p.trimmed, None, "a new stream starts untrimmed");
+
+    // Following faces override, shutdown release, and settings switch
+    let (mut p, mut host) = plugin();
+    p.on_plugins_ready(&mut host);
+    assert!(host.calls.contains(&"allow_heads true".to_string()));
+    p.rows = items(&Seen { effort: EffortSnapshot { level: 1, floor: 1, auto: true, heads: true, ..Default::default() }, ..quiet() });
+    host.calls.clear();
+    click(&mut p, &mut host, 1, 0);
+    assert_eq!(host.calls, ["allow_heads false"]);
+    assert_eq!(p.get_config()["heads"], true, "only for this run");
+    click(&mut p, &mut host, 1, 1);
+    assert_eq!(p.get_config()["heads"], false);
+    assert!(host.calls.contains(&"schedule_save".to_string()));
+    host.calls.clear();
+    p.shutdown(&mut host);
+    assert!(host.calls.contains(&"allow_heads true".to_string()));
+    let (mut p, mut host) = plugin();
+    p.on_ui(&mut host, &UiEvent { ui: SECTION.into(), callback: "heads-toggled".into(), args: vec![json!(false)] });
+    assert_eq!(p.get_config()["heads"], false);
+    assert_eq!(host.calls.iter().rev().find(|c| c.starts_with("allow_heads")).map(String::as_str), Some("allow_heads false"));
 }
 
 #[test]
@@ -401,7 +393,8 @@ fn dismiss(p: &mut AdjustmentsPlugin, host: &mut FakeHost) {
 }
 
 #[test]
-fn a_closed_banner_stays_closed_while_the_cause_stays_the_same() {
+fn closed_banner_suppression_and_retrigger() {
+    // Stays closed while cause stays the same
     let (mut p, mut host) = plugin();
     behind_with(&mut p, &mut host, 6, Some("Renderer"), 0);
     assert_eq!(host.issues.len(), 1);
@@ -411,10 +404,8 @@ fn a_closed_banner_stays_closed_while_the_cause_stays_the_same() {
         assert!(host.issues.is_empty(), "still closed at {second} s");
     }
     assert!(p.asking, "the computer is still read to tell whether it gets worse");
-}
 
-#[test]
-fn a_closed_banner_comes_back_for_a_different_cause_or_clearly_worse_frames() {
+    // Comes back for a different cause or clearly worse frames
     let (mut p, mut host) = plugin();
     behind_with(&mut p, &mut host, 6, Some("Renderer"), 0);
     dismiss(&mut p, &mut host);
@@ -428,7 +419,8 @@ fn a_closed_banner_comes_back_for_a_different_cause_or_clearly_worse_frames() {
 }
 
 #[test]
-fn a_closed_banner_is_forgotten_after_a_long_quiet_spell() {
+fn closed_banner_quiet_spell_and_first_tick_back() {
+    // Forgotten after a long quiet spell
     let (mut p, mut host) = plugin();
     behind_with(&mut p, &mut host, 6, Some("Renderer"), 0);
     dismiss(&mut p, &mut host);
@@ -441,65 +433,8 @@ fn a_closed_banner_is_forgotten_after_a_long_quiet_spell() {
     p.on_stats_at(&mut host, &calm, 11 * SECOND + QUIET_NS);
     behind_with(&mut p, &mut host, 6, Some("Renderer"), 12 * SECOND + QUIET_NS);
     assert_eq!(host.issues.len(), 1, "a new episode shows it again");
-}
 
-#[test]
-fn the_banner_asks_to_hear_about_its_dismissal() {
-    assert!(behind_issue(None, None).tell_dismiss);
-}
-
-#[test]
-fn every_switch_in_settings_is_one_the_plugin_has() {
-    let ui = include_str!("../ui/adjustments.slint");
-    assert_eq!(ui.matches("SwitchRow {").count(), 6);
-    for switch in ["effects", "heads", "balance", "dynamic", "power", "stream-size"] {
-        assert!(ui.contains(&format!("root.{switch}-toggled(on)")), "{switch}");
-    }
-    assert!(!ui.contains("enabled: false"));
-}
-
-#[test]
-fn following_faces_is_its_own_item_for_the_same_reason_as_the_lighter_effects() {
-    let saving = Seen { effort: EffortSnapshot { level: 1, floor: 1, auto: true, heads: true, ..Default::default() }, ..quiet() };
-    let list = items(&saving);
-    assert_eq!(kinds(&saving), [Kind::Effects, Kind::Heads]);
-    assert_eq!(list[1].reason, Reason::PowerSaving);
-    assert_eq!(list[1].overrides, [Override::KeepBodies, Override::TurnOff]);
-    let late = Seen { effort: EffortSnapshot { heads: true, ..lighter() }, ..quiet() };
-    assert_eq!(items(&late)[1].reason, Reason::FramesLate);
-    // Lighter effects with whole bodies followed (Waist, another owner, no face finder) isn't listed
-    assert_eq!(kinds(&Seen { effort: lighter(), ..quiet() }), [Kind::Effects]);
-}
-
-#[test]
-fn following_faces_can_be_kept_off_for_this_run_or_switched_off() {
-    let (mut p, mut host) = plugin();
-    p.on_plugins_ready(&mut host);
-    assert!(host.calls.contains(&"allow_heads true".to_string()));
-    p.rows = items(&Seen { effort: EffortSnapshot { level: 1, floor: 1, auto: true, heads: true, ..Default::default() }, ..quiet() });
-    let click = |p: &mut AdjustmentsPlugin, host: &mut FakeHost, which: u64| {
-        p.on_ui(host, &UiEvent { ui: "header".into(), callback: "override-clicked".into(), args: vec![json!(1), json!(which)] });
-    };
-    host.calls.clear();
-    click(&mut p, &mut host, 0);
-    assert_eq!(host.calls, ["allow_heads false"]);
-    assert_eq!(p.get_config()["heads"], true, "only for this run");
-    click(&mut p, &mut host, 1);
-    assert_eq!(p.get_config()["heads"], false);
-    assert!(host.calls.contains(&"schedule_save".to_string()));
-    // Without the plugin nothing keeps it off
-    host.calls.clear();
-    p.shutdown(&mut host);
-    assert!(host.calls.contains(&"allow_heads true".to_string()));
-    // The switch in Settings
-    let (mut p, mut host) = plugin();
-    p.on_ui(&mut host, &UiEvent { ui: SECTION.into(), callback: "heads-toggled".into(), args: vec![json!(false)] });
-    assert_eq!(p.get_config()["heads"], false);
-    assert_eq!(host.calls.iter().rev().find(|c| c.starts_with("allow_heads")).map(String::as_str), Some("allow_heads false"));
-}
-
-#[test]
-fn a_closed_banner_stays_closed_when_the_cause_isnt_read_yet_on_the_first_tick_back() {
+    // Stays closed when cause isn't read yet on the first tick back
     let (mut p, mut host) = plugin();
     behind_with(&mut p, &mut host, 6, Some("Renderer"), 0);
     dismiss(&mut p, &mut host);
@@ -515,6 +450,16 @@ fn a_closed_banner_stays_closed_when_the_cause_isnt_read_yet_on_the_first_tick_b
 }
 
 #[test]
+fn every_switch_in_settings_is_one_the_plugin_has() {
+    let ui = include_str!("../ui/adjustments.slint");
+    assert_eq!(ui.matches("SwitchRow {").count(), 6);
+    for switch in ["effects", "heads", "balance", "dynamic", "power", "stream-size"] {
+        assert!(ui.contains(&format!("root.{switch}-toggled(on)")), "{switch}");
+    }
+    assert!(!ui.contains("enabled: false"));
+}
+
+#[test]
 fn polls_during_a_stream_update_the_phones_readings() {
     let (mut p, mut host) = plugin();
     p.on_event(&mut host, &Event::PhonePolled { source_id: "phone".into(), session: 1, shown: true, state: json!({"bitrate": 8e6}) });
@@ -524,10 +469,4 @@ fn polls_during_a_stream_update_the_phones_readings() {
     assert_eq!(p.phone.dynamic_fps, Some(24));
     p.on_event(&mut host, &Event::PhonePolled { source_id: "other".into(), session: 1, shown: false, state: json!({"bitrate": 1e6}) });
     assert_eq!(p.phone.bitrate_bps, Some(3e6), "a phone that isn't shown is left alone");
-}
-
-#[test]
-fn faces_are_not_listed_once_the_effects_are_back_at_full() {
-    let tail = Seen { effort: EffortSnapshot { level: 0, heads: true, ..Default::default() }, ..quiet() };
-    assert!(items(&tail).is_empty());
 }

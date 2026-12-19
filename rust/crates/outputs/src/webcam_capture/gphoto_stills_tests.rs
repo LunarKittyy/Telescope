@@ -152,30 +152,59 @@ fn log(state: &Arc<Mutex<State>>) -> Vec<String> {
 // ── What the camera offers ───────────────────────────────────────────────────
 
 #[test]
-fn quality_choices_are_told_apart_by_what_they_make() {
-    for (choice, class) in [("JPEG Fine", Class::Jpeg), ("NEF (Raw)", Class::Raw), ("NEF+Fine", Class::Both), ("Large Fine JPEG", Class::Jpeg),
-                            ("RAW", Class::Raw), ("cRAW", Class::Raw), ("RAW + Large Fine JPEG", Class::Both), ("Smaller JPEG", Class::Jpeg),
-                            ("Medium Normal", Class::Jpeg), ("TIFF", Class::Other)] {
-        assert_eq!(classify(choice), class, "{choice}");
+fn dslr_quality_selection_follows_the_camera_native_formats() {
+    {
+        for (choice, class) in [("JPEG Fine", Class::Jpeg), ("NEF (Raw)", Class::Raw), ("NEF+Fine", Class::Both), ("Large Fine JPEG", Class::Jpeg),
+                                ("RAW", Class::Raw), ("cRAW", Class::Raw), ("RAW + Large Fine JPEG", Class::Both), ("Smaller JPEG", Class::Jpeg),
+                                ("Medium Normal", Class::Jpeg), ("TIFF", Class::Other)] {
+            assert_eq!(classify(choice), class, "classify quality labels: {choice}");
+        }
     }
-}
 
-#[test]
-fn a_format_keeps_the_cameras_own_choice_when_it_makes_that_kind_and_else_takes_the_finest() {
-    let mut caps = read_photo_caps(&mut Fake(d5100(true)));
-    let q = caps.quality.as_mut().unwrap();
-    assert_eq!(q.target(Format::RawJpeg).map(String::as_str), Some("NEF+Fine"), "already on one");
-    assert_eq!(q.target(Format::Jpeg).map(String::as_str), Some("JPEG Fine"));
-    assert_eq!(q.target(Format::Raw).map(String::as_str), Some("NEF (Raw)"));
-    q.current = "JPEG Normal".into();
-    assert_eq!(q.target(Format::Jpeg).map(String::as_str), Some("JPEG Normal"), "the maker's settings stay");
-    // A Canon lists the largest first and says size in words
-    let canon = Quality { name: "imageformat", writable: true, current: "RAW".into(), choices: ["Large Fine JPEG", "Large Normal JPEG", "Medium Fine JPEG", "Smaller JPEG", "RAW + Large Fine JPEG", "RAW"].map(String::from).to_vec() };
-    assert_eq!(canon.target(Format::Jpeg).map(String::as_str), Some("Large Fine JPEG"));
-    assert_eq!(canon.target(Format::RawJpeg).map(String::as_str), Some("RAW + Large Fine JPEG"));
-    // Read-only: only what it is on
-    let stuck = Quality { writable: false, ..canon };
-    assert_eq!((stuck.target(Format::Jpeg), stuck.target(Format::Raw).map(String::as_str)), (None, Some("RAW")));
+    {
+        let mut caps = read_photo_caps(&mut Fake(d5100(true)));
+        let q = caps.quality.as_mut().unwrap();
+        assert_eq!(q.target(Format::RawJpeg).map(String::as_str), Some("NEF+Fine"), "select native quality: already on one");
+        assert_eq!(q.target(Format::Jpeg).map(String::as_str), Some("JPEG Fine"), "select native quality");
+        assert_eq!(q.target(Format::Raw).map(String::as_str), Some("NEF (Raw)"), "select native quality");
+        q.current = "JPEG Normal".into();
+        assert_eq!(q.target(Format::Jpeg).map(String::as_str), Some("JPEG Normal"), "select native quality: the maker's settings stay");
+        // A Canon lists the largest first and says size in words
+        let canon = Quality { name: "imageformat", writable: true, current: "RAW".into(), choices: ["Large Fine JPEG", "Large Normal JPEG", "Medium Fine JPEG", "Smaller JPEG", "RAW + Large Fine JPEG", "RAW"].map(String::from).to_vec() };
+        assert_eq!(canon.target(Format::Jpeg).map(String::as_str), Some("Large Fine JPEG"), "select native quality");
+        assert_eq!(canon.target(Format::RawJpeg).map(String::as_str), Some("RAW + Large Fine JPEG"), "select native quality");
+        // Read-only: only what it is on
+        let stuck = Quality { writable: false, ..canon };
+        assert_eq!((stuck.target(Format::Jpeg), stuck.target(Format::Raw).map(String::as_str)), (None, Some("RAW")), "select native quality");
+    }
+
+    {
+        let state = d5100(true);
+        state.lock().unwrap().settings.insert("imagequality".into(), setting(false, &["JPEG Normal", "JPEG Fine"], "JPEG Fine"));
+        assert_eq!(read_photo_caps(&mut Fake(state.clone())).json()["formats"], json!(["jpeg"]), "no RAW format");
+        assert_eq!(take_photo(&mut Fake(state), &wish(Format::Raw)).unwrap_err(), Failure::Unsupported, "no RAW format");
+    }
+
+    {
+        let quality = ["JPEG Fine", "NEF (Raw)", "NEF+Fine"];
+        for (locked_to, class) in [("NEF (Raw)", Class::Raw), ("NEF+Fine", Class::Both)] {
+            let state = d5100(true);
+            state.lock().unwrap().settings.insert("imagequality".into(), setting(true, &quality, locked_to));
+            let err = take_photo(&mut Fake(state.clone()), &wish(Format::Jpeg)).unwrap_err();
+            assert_eq!(err, Failure::Locked(class), "quality locked to RAW: {locked_to}");
+            assert_eq!(state.lock().unwrap().captures, 0, "quality locked to RAW: the shutter never opened");
+            assert_eq!(err.code(), "unsupported", "quality locked to RAW");
+            assert!(err.text().contains("locked to RAW"), "quality locked to RAW: {}", err.text());
+        }
+        // What it is locked to is what can be asked for
+        let state = d5100(true);
+        state.lock().unwrap().settings.insert("imagequality".into(), setting(true, &quality, "NEF (Raw)"));
+        assert_eq!(take_photo(&mut Fake(state.clone()), &wish(Format::Raw)).unwrap().len(), 1, "quality locked to RAW");
+        // A locked JPEG setting takes a JPEG
+        let state = d5100(true);
+        state.lock().unwrap().settings.insert("imagequality".into(), setting(true, &quality, "JPEG Fine"));
+        assert_eq!(take_photo(&mut Fake(state), &wish(Format::Jpeg)).unwrap().len(), 1, "quality locked to RAW");
+    }
 }
 
 #[test]
@@ -307,14 +336,6 @@ fn a_camera_on_bulb_has_to_be_given_a_speed() {
     assert_eq!(state.lock().unwrap().captures, 0);
     let asked = Wish { shutter: Some("0,0250s".into()), ..wish(Format::Jpeg) };
     assert!(take_photo(&mut Fake(state), &asked).is_ok());
-}
-
-#[test]
-fn a_camera_with_no_raw_cant_be_asked_for_one() {
-    let state = d5100(true);
-    state.lock().unwrap().settings.insert("imagequality".into(), setting(false, &["JPEG Normal", "JPEG Fine"], "JPEG Fine"));
-    assert_eq!(read_photo_caps(&mut Fake(state.clone())).json()["formats"], json!(["jpeg"]));
-    assert_eq!(take_photo(&mut Fake(state), &wish(Format::Raw)).unwrap_err(), Failure::Unsupported);
 }
 
 #[test]
@@ -528,43 +549,62 @@ fn a_self_timer_counts_down_before_the_shutter_and_a_stream_that_stops_ends_it()
 }
 
 #[test]
-fn a_photo_whose_picture_goes_hidden_before_the_shutter_never_opens_it() {
-    let state = d5100(true);
-    let mut cap = open_with("gphoto2:usb:S6", fast(), connecting(&state)).ok().unwrap();
-    cap.read().unwrap();
-    let stills = GphotoStills::new("gphoto2:usb:S6");
-    wait_for("caps", || stills.caps().is_some());
-    let dir = folder("hidden");
-    let go = |hidden: Arc<AtomicBool>, timer: u64| {
-        let (tx, done) = channel();
-        let states = Arc::new(Mutex::new(Vec::new()));
-        let heard = states.clone();
-        let started = stills.take_unless_hidden(&json!({"format": "jpeg", "timer_s": timer}), &dir.display().to_string(),
-                                                Box::new(move |p| heard.lock().unwrap().push(p)), Box::new(move |r| tx.send(r).unwrap()),
-                                                Box::new(|| true), hidden);
-        assert!(started);
-        Taken { states, done }
-    };
-    // Hidden at the start
-    let captures = state.lock().unwrap().captures;
-    let done = read_until_done(&mut cap, &go(Arc::new(AtomicBool::new(true)), 0));
-    assert_eq!((done["ok"].clone(), done["code"].clone()), (json!(false), json!("hidden")), "{done}");
-    assert_eq!(state.lock().unwrap().captures, captures, "the shutter never opened");
-    wait_for("the busy flag to drop", || !stills.busy());
-    // Hidden while the self-timer counts
-    let flag = Arc::new(AtomicBool::new(false));
-    let taken = go(flag.clone(), 1);
-    wait_for("the countdown to begin", || taken.states.lock().unwrap().iter().any(|p| p["state"] == json!("waiting")));
-    flag.store(true, Ordering::SeqCst);
-    let done = read_until_done(&mut cap, &taken);
-    assert_eq!(done["code"], json!("hidden"), "{done}");
-    assert_eq!(state.lock().unwrap().captures, captures, "the shutter never opened");
-    wait_for("the busy flag to drop", || !stills.busy());
-    // Not hidden: taken as usual
-    let done = read_until_done(&mut cap, &go(Arc::new(AtomicBool::new(false)), 0));
-    assert_eq!(done["ok"], json!(true), "{done}");
-    drop(cap);
-    let _ = std::fs::remove_dir_all(dir);
+fn covering_a_dslr_picture_before_the_shutter_prevents_capture() {
+    {
+        let state = d5100(true);
+        let mut cap = open_with("gphoto2:usb:S6", fast(), connecting(&state)).ok().unwrap();
+        cap.read().unwrap();
+        let stills = GphotoStills::new("gphoto2:usb:S6");
+        wait_for("caps", || stills.caps().is_some());
+        let dir = folder("hidden");
+        let go = |hidden: Arc<AtomicBool>, timer: u64| {
+            let (tx, done) = channel();
+            let states = Arc::new(Mutex::new(Vec::new()));
+            let heard = states.clone();
+            let started = stills.take_unless_hidden(&json!({"format": "jpeg", "timer_s": timer}), &dir.display().to_string(),
+                                                    Box::new(move |p| heard.lock().unwrap().push(p)), Box::new(move |r| tx.send(r).unwrap()),
+                                                    Box::new(|| true), hidden);
+            assert!(started, "before the shutter");
+            Taken { states, done }
+        };
+        // Hidden at the start
+        let captures = state.lock().unwrap().captures;
+        let done = read_until_done(&mut cap, &go(Arc::new(AtomicBool::new(true)), 0));
+        assert_eq!((done["ok"].clone(), done["code"].clone()), (json!(false), json!("hidden")), "already hidden: {done}");
+        assert_eq!(state.lock().unwrap().captures, captures, "before the shutter: the shutter never opened");
+        wait_for("the busy flag to drop", || !stills.busy());
+        // Hidden while the self-timer counts
+        let flag = Arc::new(AtomicBool::new(false));
+        let taken = go(flag.clone(), 1);
+        wait_for("the countdown to begin", || taken.states.lock().unwrap().iter().any(|p| p["state"] == json!("waiting")));
+        flag.store(true, Ordering::SeqCst);
+        let done = read_until_done(&mut cap, &taken);
+        assert_eq!(done["code"], json!("hidden"), "self-timer: {done}");
+        assert_eq!(state.lock().unwrap().captures, captures, "before the shutter: the shutter never opened");
+        wait_for("the busy flag to drop", || !stills.busy());
+        // Not hidden: taken as usual
+        let done = read_until_done(&mut cap, &go(Arc::new(AtomicBool::new(false)), 0));
+        assert_eq!(done["ok"], json!(true), "visible picture: {done}");
+        drop(cap);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    {
+        let state = d5100(true);
+        let (hidden, alive) = (Arc::new(AtomicBool::new(false)), yes());
+        let (shared, waiter) = guarded_job(&hidden, &alive);
+        let cover = hidden.clone();
+        assert!(shared.run_pending(&mut Meanwhile(Fake(state.clone()), Box::new(move || cover.store(true, Ordering::SeqCst)))), "covered while applying settings");
+        assert_eq!(state.lock().unwrap().captures, 0, "covered while applying settings: the shutter never opened");
+        assert!(matches!(waiter.wait(Duration::ZERO), Wait::Got(CaptureReport { result: Err(Failure::Hidden), .. })), "covered while applying settings");
+
+        let state = d5100(true);
+        let (hidden, alive) = (Arc::new(AtomicBool::new(false)), yes());
+        let (shared, waiter) = guarded_job(&hidden, &alive);
+        assert!(shared.run_pending(&mut Fake(state.clone())), "visible while applying settings");
+        assert_eq!(state.lock().unwrap().captures, 1, "visible while applying settings");
+        assert!(matches!(waiter.wait(Duration::ZERO), Wait::Got(CaptureReport { result: Ok(_), .. })), "visible while applying settings");
+    }
 }
 
 #[test]
@@ -613,60 +653,59 @@ fn a_raw_and_its_jpeg_share_a_name_when_the_name_of_one_is_taken() {
 }
 
 #[test]
-fn a_raw_and_jpeg_photo_with_a_file_missing_says_so_and_keeps_the_file_that_came() {
-    let state = d5100(true);
-    state.lock().unwrap().partial = true;
-    let mut cap = open_with("gphoto2:usb:S9", fast(), connecting(&state)).ok().unwrap();
-    cap.read().unwrap();
-    let stills = GphotoStills::new("gphoto2:usb:S9");
-    wait_for("caps", || stills.caps().is_some());
-    let dir = folder("partial");
-    let taken = take(&stills, json!({"format": "jpeg", "raw": 1, "rotation": 0}), &dir, yes()).expect("starts");
-    let done = read_until_done(&mut cap, &taken);
-    assert_eq!(done["ok"], json!(false), "{done}");
-    assert_eq!(done["code"], json!("partial"));
-    let files = done["files"].as_array().unwrap();
-    assert_eq!(files.len(), 1, "the file that came is saved");
-    assert_eq!(std::fs::read(files[0].as_str().unwrap()).unwrap(), vec![1; 8]);
-    wait_for("the busy flag to drop", || !stills.busy());
-    assert_eq!(state.lock().unwrap().log.last().map(String::as_str), Some("viewfinder=1"), "live view is back");
+fn raw_and_jpeg_capture_waits_for_the_second_file_up_to_its_deadline() {
+    {
+        let state = d5100(true);
+        state.lock().unwrap().partial = true;
+        let mut cap = open_with("gphoto2:usb:S9", fast(), connecting(&state)).ok().unwrap();
+        cap.read().unwrap();
+        let stills = GphotoStills::new("gphoto2:usb:S9");
+        wait_for("caps", || stills.caps().is_some());
+        let dir = folder("partial");
+        let taken = take(&stills, json!({"format": "jpeg", "raw": 1, "rotation": 0}), &dir, yes()).expect("starts");
+        let done = read_until_done(&mut cap, &taken);
+        assert_eq!(done["ok"], json!(false), "missing second file: {done}");
+        assert_eq!(done["code"], json!("partial"), "missing second file");
+        let files = done["files"].as_array().unwrap();
+        assert_eq!(files.len(), 1, "missing second file: the file that came is saved");
+        assert_eq!(std::fs::read(files[0].as_str().unwrap()).unwrap(), vec![1; 8], "missing second file");
+        wait_for("the busy flag to drop", || !stills.busy());
+        assert_eq!(state.lock().unwrap().log.last().map(String::as_str), Some("viewfinder=1"), "missing second file: live view is back");
+    }
+
+    {
+        // Events of another kind every time, and the second file never comes: a count of quiet moments would never get to the end
+        let started = Instant::now();
+        let got = gather(vec![shot(1)], 2, Duration::from_millis(120), || {
+            std::thread::sleep(Duration::from_millis(5));
+            Ok(Said::<u8>::Other)
+        }, |_| Ok(shot(2)));
+        let err = got.unwrap_err();
+        assert!(started.elapsed() < Duration::from_secs(2), "busy camera at deadline: {:?}", started.elapsed());
+        assert_eq!(err.shots, [shot(1)], "busy camera at deadline: the first file is kept");
+        assert!(err.why.contains("1 of 2"), "busy camera at deadline: {}", err.why);
+    }
+
+    {
+        let mut said = vec![Said::Other, Said::Quiet, Said::File(2u8)].into_iter();
+        let got = gather(vec![shot(1)], 2, Duration::from_secs(1), || Ok(said.next().unwrap()), |n| Ok(shot(n))).unwrap();
+        assert_eq!(got, [shot(1), shot(2)], "second file reported available");
+        // One file asked for needs no waiting at all
+        assert_eq!(gather(vec![shot(1)], 1, Duration::ZERO, || -> Result<Said<u8>, String> { panic!("no listening") }, |_| Ok(shot(2))).unwrap().len(), 1, "second file reported available");
+    }
+
+    {
+        let fetch_fails = gather(vec![shot(1)], 2, Duration::from_secs(1), || Ok(Said::File(2u8)), |_| Err("download failed".into())).unwrap_err();
+        assert_eq!((fetch_fails.shots.len(), fetch_fails.why.contains("download failed")), (1, true), "failed download or interrupted capture");
+        let done_early = gather(vec![shot(1)], 2, Duration::from_secs(1), || Ok(Said::<u8>::Done), |_| Ok(shot(2))).unwrap_err();
+        assert_eq!(done_early.shots.len(), 1, "failed download or interrupted capture");
+        let lost = gather(vec![shot(1)], 2, Duration::from_secs(1), || Err::<Said<u8>, _>("gone".into()), |_| Ok(shot(2))).unwrap_err();
+        assert_eq!(lost.shots.len(), 1, "failed download or interrupted capture");
+    }
 }
 
 fn shot(n: u8) -> Shot {
     Shot { name: format!("DSC_{n}.JPG"), data: vec![n] }
-}
-
-#[test]
-fn waiting_for_the_second_file_ends_at_the_deadline_however_busy_the_camera_is() {
-    // Events of another kind every time, and the second file never comes: a count of quiet moments would never get to the end
-    let started = Instant::now();
-    let got = gather(vec![shot(1)], 2, Duration::from_millis(120), || {
-        std::thread::sleep(Duration::from_millis(5));
-        Ok(Said::<u8>::Other)
-    }, |_| Ok(shot(2)));
-    let err = got.unwrap_err();
-    assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
-    assert_eq!(err.shots, [shot(1)], "the first file is kept");
-    assert!(err.why.contains("1 of 2"), "{}", err.why);
-}
-
-#[test]
-fn the_second_file_is_fetched_when_the_camera_says_it_is_there() {
-    let mut said = vec![Said::Other, Said::Quiet, Said::File(2u8)].into_iter();
-    let got = gather(vec![shot(1)], 2, Duration::from_secs(1), || Ok(said.next().unwrap()), |n| Ok(shot(n))).unwrap();
-    assert_eq!(got, [shot(1), shot(2)]);
-    // One file asked for needs no waiting at all
-    assert_eq!(gather(vec![shot(1)], 1, Duration::ZERO, || -> Result<Said<u8>, String> { panic!("no listening") }, |_| Ok(shot(2))).unwrap().len(), 1);
-}
-
-#[test]
-fn a_second_file_that_fails_to_come_down_or_a_camera_done_early_is_an_incomplete_photo() {
-    let fetch_fails = gather(vec![shot(1)], 2, Duration::from_secs(1), || Ok(Said::File(2u8)), |_| Err("download failed".into())).unwrap_err();
-    assert_eq!((fetch_fails.shots.len(), fetch_fails.why.contains("download failed")), (1, true));
-    let done_early = gather(vec![shot(1)], 2, Duration::from_secs(1), || Ok(Said::<u8>::Done), |_| Ok(shot(2))).unwrap_err();
-    assert_eq!(done_early.shots.len(), 1);
-    let lost = gather(vec![shot(1)], 2, Duration::from_secs(1), || Err::<Said<u8>, _>("gone".into()), |_| Ok(shot(2))).unwrap_err();
-    assert_eq!(lost.shots.len(), 1);
 }
 
 #[test]
@@ -702,136 +741,135 @@ fn a_service_that_follows_its_camera_is_told_where_the_camera_is_now_and_not_whe
 // ── A long exposure, a photo that comes late and a quality the camera has locked ──
 
 #[test]
-fn the_wait_for_a_photo_follows_the_exposure() {
-    let base = Duration::from_secs(240);
-    assert_eq!(wait_for_photo(base, None), base);
-    assert_eq!(wait_for_photo(base, shutter_seconds("1/40")), base, "an ordinary photo waits as it always did");
-    assert_eq!(wait_for_photo(base, shutter_seconds("30,0000s")), base, "30 s with noise reduction fits");
-    assert_eq!(wait_for_photo(base, shutter_seconds("300")), Duration::from_secs(660), "300 s is not cut off at 240");
-    assert_eq!(wait_for_photo(base, shutter_seconds("900,0000s")), Duration::from_secs(1860));
-    assert_eq!(wait_for_photo(base, shutter_seconds("Bulb")), base);
-}
-
-#[test]
-fn the_exposure_is_the_speed_asked_for_else_the_one_the_camera_is_on() {
-    let state = d5100(true);
-    state.lock().unwrap().settings.insert("shutterspeed".into(), setting(false, &["0,0250s", "30,0000s", "300,0000s"], "300,0000s"));
-    let shared = Shared::default();
-    shared.set_caps(Some(read_photo_caps(&mut Fake(state))));
-    assert_eq!(exposure_of(&shared, &wish(Format::Jpeg)), Some(300.0), "what the camera is on");
-    assert_eq!(exposure_of(&shared, &Wish { shutter: Some("0,0250s".into()), ..wish(Format::Jpeg) }), Some(0.025));
-    assert_eq!(exposure_of(&Shared::default(), &wish(Format::Jpeg)), None);
-}
-
-#[test]
-fn a_shutter_speed_the_camera_holds_read_only_still_sets_the_wait() {
-    let state = d5100(true);
-    state.lock().unwrap().settings.insert("shutterspeed".into(), setting(true, &["0,0250s", "30,0000s", "300,0000s"], "300,0000s"));
-    let caps = read_photo_caps(&mut Fake(state.clone()));
-    assert!(caps.shutter.is_none(), "the card can't pick it");
-    assert!(caps.json().get("shutter").is_none());
-    let shared = Shared::default();
-    shared.set_caps(Some(caps));
-    assert_eq!(exposure_of(&shared, &wish(Format::Jpeg)), Some(300.0), "but the wait goes by it");
-    // On Bulb there is no time to go by
-    state.lock().unwrap().settings.insert("shutterspeed".into(), setting(true, &["Bulb", "30,0000s"], "Bulb"));
-    shared.set_caps(Some(read_photo_caps(&mut Fake(state))));
-    assert_eq!(exposure_of(&shared, &wish(Format::Jpeg)), None);
-}
-
-#[test]
-fn a_photo_that_comes_after_the_wait_is_saved_and_the_card_is_told_it_was_late() {
-    let state = d5100(true);
-    state.lock().unwrap().capture_takes = Duration::from_millis(700);
-    let mut cap = open_with("gphoto2:usb:L1", fast(), connecting(&state)).ok().unwrap();
-    cap.read().unwrap();
-    let mut stills = GphotoStills::new("gphoto2:usb:L1");
-    stills.longest = Duration::from_millis(100);
-    wait_for("caps", || stills.caps().is_some());
-    let dir = folder("late");
-    let taken = take(&stills, json!({"format": "jpeg"}), &dir, yes()).unwrap();
-    let done = read_until_done(&mut cap, &taken);
-    assert_eq!((done["ok"].clone(), done["code"].clone()), (json!(false), json!("timeout")), "{done}");
-    assert!(done["error"].as_str().unwrap().contains("saved"), "it says the photo is kept if it still comes: {done}");
-    // The camera finishes after that, and the files are not thrown away
-    let until = Instant::now() + Duration::from_secs(10);
-    let late = loop {
-        if let Some(late) = taken.states.lock().unwrap().iter().find(|p| p["state"] == "late").cloned() {
-            break late;
-        }
-        assert!(Instant::now() < until, "the late photo was never reported");
-        cap.read().expect("the live view carries on");
-    };
-    let files: Vec<String> = late["files"].as_array().unwrap().iter().map(|f| f.as_str().unwrap().to_string()).collect();
-    assert_eq!(files.len(), 1);
-    assert_eq!(std::fs::read(&files[0]).unwrap(), vec![1; 8], "the camera's file is on disk");
-    drop(cap);
-    let _ = std::fs::remove_dir_all(dir);
-}
-
-#[test]
-fn a_photo_that_comes_late_with_a_file_missing_still_keeps_the_file_that_came() {
-    let state = d5100(true);
+fn exposure_duration_sets_the_capture_wait_even_for_read_only_values() {
     {
-        let mut s = state.lock().unwrap();
-        s.capture_takes = Duration::from_millis(700);
-        s.partial = true;
+        let base = Duration::from_secs(240);
+        assert_eq!(wait_for_photo(base, None), base, "capture wait");
+        assert_eq!(wait_for_photo(base, shutter_seconds("1/40")), base, "capture wait: an ordinary photo waits as it always did");
+        assert_eq!(wait_for_photo(base, shutter_seconds("30,0000s")), base, "capture wait: 30 s with noise reduction fits");
+        assert_eq!(wait_for_photo(base, shutter_seconds("300")), Duration::from_secs(660), "capture wait: 300 s is not cut off at 240");
+        assert_eq!(wait_for_photo(base, shutter_seconds("900,0000s")), Duration::from_secs(1860), "capture wait");
+        assert_eq!(wait_for_photo(base, shutter_seconds("Bulb")), base, "capture wait");
     }
-    let mut cap = open_with("gphoto2:usb:L2", fast(), connecting(&state)).ok().unwrap();
-    cap.read().unwrap();
-    let mut stills = GphotoStills::new("gphoto2:usb:L2");
-    stills.longest = Duration::from_millis(100);
-    wait_for("caps", || stills.caps().is_some());
-    let dir = folder("late-partial");
-    let taken = take(&stills, json!({"format": "jpeg", "raw": 1}), &dir, yes()).unwrap();
-    let done = read_until_done(&mut cap, &taken);
-    assert_eq!(done["code"], json!("timeout"));
-    let until = Instant::now() + Duration::from_secs(10);
-    while !taken.states.lock().unwrap().iter().any(|p| p["state"] == "late") {
-        assert!(Instant::now() < until, "the late file was never reported");
-        cap.read().expect("the live view carries on");
+
+    {
+        let state = d5100(true);
+        state.lock().unwrap().settings.insert("shutterspeed".into(), setting(false, &["0,0250s", "30,0000s", "300,0000s"], "300,0000s"));
+        let shared = Shared::default();
+        shared.set_caps(Some(read_photo_caps(&mut Fake(state))));
+        assert_eq!(exposure_of(&shared, &wish(Format::Jpeg)), Some(300.0), "requested or current speed: what the camera is on");
+        assert_eq!(exposure_of(&shared, &Wish { shutter: Some("0,0250s".into()), ..wish(Format::Jpeg) }), Some(0.025), "requested or current speed");
+        assert_eq!(exposure_of(&Shared::default(), &wish(Format::Jpeg)), None, "requested or current speed");
     }
-    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
-    drop(cap);
-    let _ = std::fs::remove_dir_all(dir);
+
+    {
+        let state = d5100(true);
+        state.lock().unwrap().settings.insert("shutterspeed".into(), setting(true, &["0,0250s", "30,0000s", "300,0000s"], "300,0000s"));
+        let caps = read_photo_caps(&mut Fake(state.clone()));
+        assert!(caps.shutter.is_none(), "read-only speed: the card can't pick it");
+        assert!(caps.json().get("shutter").is_none(), "read-only speed");
+        let shared = Shared::default();
+        shared.set_caps(Some(caps));
+        assert_eq!(exposure_of(&shared, &wish(Format::Jpeg)), Some(300.0), "read-only speed: but the wait goes by it");
+        // On Bulb there is no time to go by
+        state.lock().unwrap().settings.insert("shutterspeed".into(), setting(true, &["Bulb", "30,0000s"], "Bulb"));
+        shared.set_caps(Some(read_photo_caps(&mut Fake(state))));
+        assert_eq!(exposure_of(&shared, &wish(Format::Jpeg)), None, "read-only speed");
+    }
 }
 
 #[test]
-fn a_photo_that_finishes_in_time_is_not_reported_late() {
-    let shared = Shared::default();
-    let (reply, waiter) = handover();
-    let told = Arc::new(Mutex::new(0));
-    let counted = told.clone();
-    *shared.pending.lock().unwrap() = Some(Job { wish: wish(Format::Jpeg), reply, late: Some(Arc::new(move |_| *counted.lock().unwrap() += 1)), guard: None });
-    assert!(shared.run_pending(&mut Fake(d5100(true))));
-    assert!(matches!(waiter.wait(Duration::ZERO), Wait::Got(CaptureReport { result: Ok(_), .. })));
-    assert_eq!(*told.lock().unwrap(), 0);
-    // With nobody waiting any more, it is
-    let (reply, waiter) = handover();
-    drop(waiter);
-    let counted = told.clone();
-    *shared.pending.lock().unwrap() = Some(Job { wish: wish(Format::Jpeg), reply, late: Some(Arc::new(move |_| *counted.lock().unwrap() += 1)), guard: None });
-    assert!(shared.run_pending(&mut Fake(d5100(true))));
-    assert_eq!(*told.lock().unwrap(), 1);
-}
+fn late_photo_completion_keeps_files_and_reports_lateness_once() {
+    {
+        let state = d5100(true);
+        state.lock().unwrap().capture_takes = Duration::from_millis(700);
+        let mut cap = open_with("gphoto2:usb:L1", fast(), connecting(&state)).ok().unwrap();
+        cap.read().unwrap();
+        let mut stills = GphotoStills::new("gphoto2:usb:L1");
+        stills.longest = Duration::from_millis(100);
+        wait_for("caps", || stills.caps().is_some());
+        let dir = folder("late");
+        let taken = take(&stills, json!({"format": "jpeg"}), &dir, yes()).unwrap();
+        let done = read_until_done(&mut cap, &taken);
+        assert_eq!((done["ok"].clone(), done["code"].clone()), (json!(false), json!("timeout")), "late complete photo: {done}");
+        assert!(done["error"].as_str().unwrap().contains("saved"), "late complete photo: it says the photo is kept if it still comes: {done}");
+        // The camera finishes after that, and the files are not thrown away
+        let until = Instant::now() + Duration::from_secs(10);
+        let late = loop {
+            if let Some(late) = taken.states.lock().unwrap().iter().find(|p| p["state"] == "late").cloned() {
+                break late;
+            }
+            assert!(Instant::now() < until, "late complete photo: the late photo was never reported");
+            cap.read().expect("the live view carries on");
+        };
+        let files: Vec<String> = late["files"].as_array().unwrap().iter().map(|f| f.as_str().unwrap().to_string()).collect();
+        assert_eq!(files.len(), 1, "late complete photo");
+        assert_eq!(std::fs::read(&files[0]).unwrap(), vec![1; 8], "late complete photo: the camera's file is on disk");
+        drop(cap);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
-#[test]
-fn a_photo_is_saved_once_whichever_moment_it_comes_at_the_end_of_the_wait() {
-    let shots = || vec![Shot { name: "a.jpg".into(), data: vec![1] }];
-    // Sent just before the job gives up: the job still gets it
-    let (reply, waiter) = handover();
-    assert!(reply.send(Ok(shots()).into()).is_ok());
-    assert!(matches!(waiter.abandon(), Some(CaptureReport { result: Ok(_), .. })));
-    assert!(waiter.abandon().is_none(), "and only once");
-    // Sent after: it goes back to the camera's side to be saved late
-    let (reply, waiter) = handover();
-    assert!(waiter.abandon().is_none());
-    assert!(reply.send(Ok(shots()).into()).is_err());
-    // A camera thread that ends without an answer is not a photo
-    let (reply, waiter) = handover();
-    drop(reply);
-    assert!(matches!(waiter.wait(Duration::ZERO), Wait::Closed));
-    assert!(waiter.abandon().is_none());
+    {
+        let state = d5100(true);
+        {
+            let mut s = state.lock().unwrap();
+            s.capture_takes = Duration::from_millis(700);
+            s.partial = true;
+        }
+        let mut cap = open_with("gphoto2:usb:L2", fast(), connecting(&state)).ok().unwrap();
+        cap.read().unwrap();
+        let mut stills = GphotoStills::new("gphoto2:usb:L2");
+        stills.longest = Duration::from_millis(100);
+        wait_for("caps", || stills.caps().is_some());
+        let dir = folder("late-partial");
+        let taken = take(&stills, json!({"format": "jpeg", "raw": 1}), &dir, yes()).unwrap();
+        let done = read_until_done(&mut cap, &taken);
+        assert_eq!(done["code"], json!("timeout"), "late incomplete photo");
+        let until = Instant::now() + Duration::from_secs(10);
+        while !taken.states.lock().unwrap().iter().any(|p| p["state"] == "late") {
+            assert!(Instant::now() < until, "late incomplete photo: the late file was never reported");
+            cap.read().expect("the live view carries on");
+        }
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "late incomplete photo");
+        drop(cap);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    {
+        let shared = Shared::default();
+        let (reply, waiter) = handover();
+        let told = Arc::new(Mutex::new(0));
+        let counted = told.clone();
+        *shared.pending.lock().unwrap() = Some(Job { wish: wish(Format::Jpeg), reply, late: Some(Arc::new(move |_| *counted.lock().unwrap() += 1)), guard: None });
+        assert!(shared.run_pending(&mut Fake(d5100(true))), "on-time photo");
+        assert!(matches!(waiter.wait(Duration::ZERO), Wait::Got(CaptureReport { result: Ok(_), .. })), "on-time photo");
+        assert_eq!(*told.lock().unwrap(), 0, "on-time photo");
+        // With nobody waiting any more, it is
+        let (reply, waiter) = handover();
+        drop(waiter);
+        let counted = told.clone();
+        *shared.pending.lock().unwrap() = Some(Job { wish: wish(Format::Jpeg), reply, late: Some(Arc::new(move |_| *counted.lock().unwrap() += 1)), guard: None });
+        assert!(shared.run_pending(&mut Fake(d5100(true))), "on-time photo");
+        assert_eq!(*told.lock().unwrap(), 1, "on-time photo");
+    }
+
+    {
+        let shots = || vec![Shot { name: "a.jpg".into(), data: vec![1] }];
+        // Sent just before the job gives up: the job still gets it
+        let (reply, waiter) = handover();
+        assert!(reply.send(Ok(shots()).into()).is_ok(), "deadline race");
+        assert!(matches!(waiter.abandon(), Some(CaptureReport { result: Ok(_), .. })), "deadline race");
+        assert!(waiter.abandon().is_none(), "deadline race: and only once");
+        // Sent after: it goes back to the camera's side to be saved late
+        let (reply, waiter) = handover();
+        assert!(waiter.abandon().is_none(), "deadline race");
+        assert!(reply.send(Ok(shots()).into()).is_err(), "deadline race");
+        // A camera thread that ends without an answer is not a photo
+        let (reply, waiter) = handover();
+        drop(reply);
+        assert!(matches!(waiter.wait(Duration::ZERO), Wait::Closed), "deadline race");
+        assert!(waiter.abandon().is_none(), "deadline race");
+    }
 }
 
 #[test]
@@ -843,28 +881,6 @@ fn a_waiting_job_wakes_when_the_photo_comes() {
     });
     assert!(matches!(waiter.wait(Duration::from_secs(10)), Wait::Got(CaptureReport { result: Ok(_), .. })));
     sender.join().unwrap();
-}
-
-#[test]
-fn a_jpeg_is_refused_when_the_quality_is_locked_to_raw_and_nothing_is_shot() {
-    let quality = ["JPEG Fine", "NEF (Raw)", "NEF+Fine"];
-    for (locked_to, class) in [("NEF (Raw)", Class::Raw), ("NEF+Fine", Class::Both)] {
-        let state = d5100(true);
-        state.lock().unwrap().settings.insert("imagequality".into(), setting(true, &quality, locked_to));
-        let err = take_photo(&mut Fake(state.clone()), &wish(Format::Jpeg)).unwrap_err();
-        assert_eq!(err, Failure::Locked(class), "{locked_to}");
-        assert_eq!(state.lock().unwrap().captures, 0, "the shutter never opened");
-        assert_eq!(err.code(), "unsupported");
-        assert!(err.text().contains("locked to RAW"), "{}", err.text());
-    }
-    // What it is locked to is what can be asked for
-    let state = d5100(true);
-    state.lock().unwrap().settings.insert("imagequality".into(), setting(true, &quality, "NEF (Raw)"));
-    assert_eq!(take_photo(&mut Fake(state.clone()), &wish(Format::Raw)).unwrap().len(), 1);
-    // A locked JPEG setting takes a JPEG
-    let state = d5100(true);
-    state.lock().unwrap().settings.insert("imagequality".into(), setting(true, &quality, "JPEG Fine"));
-    assert_eq!(take_photo(&mut Fake(state), &wish(Format::Jpeg)).unwrap().len(), 1);
 }
 
 #[test]
@@ -920,24 +936,6 @@ fn guarded_job(hidden: &Arc<AtomicBool>, alive: &Arc<AtomicBool>) -> (Shared, Wa
 }
 
 #[test]
-fn a_picture_hidden_while_the_camera_applies_settings_gets_no_shutter() {
-    let state = d5100(true);
-    let (hidden, alive) = (Arc::new(AtomicBool::new(false)), yes());
-    let (shared, waiter) = guarded_job(&hidden, &alive);
-    let cover = hidden.clone();
-    assert!(shared.run_pending(&mut Meanwhile(Fake(state.clone()), Box::new(move || cover.store(true, Ordering::SeqCst)))));
-    assert_eq!(state.lock().unwrap().captures, 0, "the shutter never opened");
-    assert!(matches!(waiter.wait(Duration::ZERO), Wait::Got(CaptureReport { result: Err(Failure::Hidden), .. })));
-    // Not covered: the same job shoots
-    let state = d5100(true);
-    let (hidden, alive) = (Arc::new(AtomicBool::new(false)), yes());
-    let (shared, waiter) = guarded_job(&hidden, &alive);
-    assert!(shared.run_pending(&mut Fake(state.clone())));
-    assert_eq!(state.lock().unwrap().captures, 1);
-    assert!(matches!(waiter.wait(Duration::ZERO), Wait::Got(CaptureReport { result: Ok(_), .. })));
-}
-
-#[test]
 fn a_stream_that_stops_while_the_camera_applies_settings_gets_no_shutter() {
     let state = d5100(true);
     let (hidden, alive) = (Arc::new(AtomicBool::new(false)), yes());
@@ -974,45 +972,46 @@ impl Rig for Exposing {
 }
 
 #[test]
-fn a_picture_hidden_during_a_long_exposure_discards_what_the_camera_sends() {
-    let state = d5100(true);
-    let (hidden, alive) = (Arc::new(AtomicBool::new(false)), yes());
-    let (shared, waiter) = guarded_job(&hidden, &alive);
-    let cover = hidden.clone();
-    let said = Arc::new(Mutex::new(None));
-    assert!(shared.run_pending(&mut Exposing(Fake(state.clone()), Box::new(move || cover.store(true, Ordering::SeqCst)), said.clone())));
-    assert_eq!(state.lock().unwrap().captures, 1, "the shutter had opened before the cover");
-    assert_eq!(*said.lock().unwrap(), Some(true), "the transfer was told to stop");
-    assert!(matches!(waiter.wait(Duration::ZERO), Wait::Got(CaptureReport { result: Err(Failure::Hidden), .. })), "and what came is thrown away");
-}
+fn covering_a_dslr_picture_after_the_shutter_discards_it() {
+    {
+        let state = d5100(true);
+        let (hidden, alive) = (Arc::new(AtomicBool::new(false)), yes());
+        let (shared, waiter) = guarded_job(&hidden, &alive);
+        let cover = hidden.clone();
+        let said = Arc::new(Mutex::new(None));
+        assert!(shared.run_pending(&mut Exposing(Fake(state.clone()), Box::new(move || cover.store(true, Ordering::SeqCst)), said.clone())), "covered during the exposure");
+        assert_eq!(state.lock().unwrap().captures, 1, "covered during the exposure: the shutter had opened before the cover");
+        assert_eq!(*said.lock().unwrap(), Some(true), "covered during the exposure: the transfer was told to stop");
+        assert!(matches!(waiter.wait(Duration::ZERO), Wait::Got(CaptureReport { result: Err(Failure::Hidden), .. })), "covered during the exposure: and what came is thrown away");
+    }
 
-#[test]
-fn a_photo_covered_while_it_is_written_leaves_no_file_behind() {
-    let dir = folder("save-covered");
-    std::fs::create_dir_all(&dir).unwrap();
-    let shots = vec![Shot { name: "a.NEF".into(), data: vec![1; 4] }, Shot { name: "a.JPG".into(), data: vec![2; 4] }];
-    let left = |dir: &Path| std::fs::read_dir(dir).unwrap().count();
-    // Covered before the first file, after the first, and after the last: nothing of the photo stays
-    for after in [0usize, 1, 2, 3, 4, 5] {
-        let looks = std::sync::atomic::AtomicUsize::new(0);
-        let covered = || looks.fetch_add(1, Ordering::SeqCst) >= after;
-        let got = save(&dir, &shots, &covered);
-        match got {
-            Ok(files) => {
-                assert!(after >= 5, "covered at look {after} yet saved");
-                assert_eq!(files.len(), 2);
-                assert_eq!(left(&dir), 2);
-                for f in files {
-                    std::fs::remove_file(f).unwrap();
+    {
+        let dir = folder("save-covered");
+        std::fs::create_dir_all(&dir).unwrap();
+        let shots = vec![Shot { name: "a.NEF".into(), data: vec![1; 4] }, Shot { name: "a.JPG".into(), data: vec![2; 4] }];
+        let left = |dir: &Path| std::fs::read_dir(dir).unwrap().count();
+        // Covered before the first file, after the first, and after the last: nothing of the photo stays
+        for after in [0usize, 1, 2, 3, 4, 5] {
+            let looks = std::sync::atomic::AtomicUsize::new(0);
+            let covered = || looks.fetch_add(1, Ordering::SeqCst) >= after;
+            let got = save(&dir, &shots, &covered);
+            match got {
+                Ok(files) => {
+                    assert!(after >= 5, "covered while writing: covered at look {after} yet saved");
+                    assert_eq!(files.len(), 2, "covered while writing");
+                    assert_eq!(left(&dir), 2, "covered while writing");
+                    for f in files {
+                        std::fs::remove_file(f).unwrap();
+                    }
+                }
+                Err((failure, files)) => {
+                    assert_eq!((failure, files), (Failure::Hidden, vec![]), "covered while writing: at look {after}");
+                    assert_eq!(left(&dir), 0, "covered while writing: files or partial files left at look {after}");
                 }
             }
-            Err((failure, files)) => {
-                assert_eq!((failure, files), (Failure::Hidden, vec![]), "at look {after}");
-                assert_eq!(left(&dir), 0, "files or partial files left at look {after}");
-            }
         }
+        let _ = std::fs::remove_dir_all(dir);
     }
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -1073,30 +1072,43 @@ fn a_real_camera_takes_photos_and_live_view_returns() {
 
 
 #[test]
-fn neutral_overrides_restore_exact_raw_values_in_reverse_order() {
-    let state = d5100(true);
-    let asked = Wish::from_options(&json!({"shot": {"iso": 760, "shutter_s": 0.9}}));
-    let report = take_photo_guarded(&mut Fake(state.clone()), &asked, None);
-    assert!(report.result.is_ok());
-    assert_eq!(report.applied, json!({"iso": 800, "shutter_s": 1.0}));
-    assert!(report.restore_errors.is_empty());
-    let s = state.lock().unwrap();
-    assert_eq!(s.settings["iso"].2, "400");
-    assert_eq!(s.settings["shutterspeed"].2, "0,0250s");
-    assert_eq!(s.settings["imagequality"].2, "JPEG Fine");
-    assert_eq!(s.settings["capturetarget"].2, "Internal RAM");
-    assert!(s.log.ends_with(&["shutterspeed=0,0250s".into(), "iso=400".into()]));
-}
+fn neutral_overrides_restore_raw_values_and_legacy_choices() {
+    {
+        let state = d5100(true);
+        let asked = Wish::from_options(&json!({"shot": {"iso": 760, "shutter_s": 0.9}}));
+        let report = take_photo_guarded(&mut Fake(state.clone()), &asked, None);
+        assert!(report.result.is_ok(), "restore exact values in reverse");
+        assert_eq!(report.applied, json!({"iso": 800, "shutter_s": 1.0}), "restore exact values in reverse");
+        assert!(report.restore_errors.is_empty(), "restore exact values in reverse");
+        let s = state.lock().unwrap();
+        assert_eq!(s.settings["iso"].2, "400", "restore exact values in reverse");
+        assert_eq!(s.settings["shutterspeed"].2, "0,0250s", "restore exact values in reverse");
+        assert_eq!(s.settings["imagequality"].2, "JPEG Fine", "restore exact values in reverse");
+        assert_eq!(s.settings["capturetarget"].2, "Internal RAM", "restore exact values in reverse");
+        assert!(s.log.ends_with(&["shutterspeed=0,0250s".into(), "iso=400".into()]), "restore exact values in reverse");
+    }
 
-#[test]
-fn neutral_restore_preserves_the_legacy_dial_choice() {
-    let state = d5100(true);
-    let asked = Wish::from_options(&json!({"iso": "200", "shutter": "1,0000s", "shot": {"iso": 800, "shutter_s": 30.0}}));
-    let report = take_photo_guarded(&mut Fake(state.clone()), &asked, None);
-    assert!(report.result.is_ok());
-    let s = state.lock().unwrap();
-    assert_eq!(s.settings["iso"].2, "200");
-    assert_eq!(s.settings["shutterspeed"].2, "1,0000s");
+    {
+        let state = d5100(true);
+        let asked = Wish::from_options(&json!({"iso": "200", "shutter": "1,0000s", "shot": {"iso": 800, "shutter_s": 30.0}}));
+        let report = take_photo_guarded(&mut Fake(state.clone()), &asked, None);
+        assert!(report.result.is_ok(), "legacy dial");
+        let s = state.lock().unwrap();
+        assert_eq!(s.settings["iso"].2, "200", "legacy dial");
+        assert_eq!(s.settings["shutterspeed"].2, "1,0000s", "legacy dial");
+    }
+
+    {
+        let state = d5100(true);
+        state.lock().unwrap().settings.insert("iso".into(), setting(false, &["Auto", "100", "400", "800"], "Auto"));
+        let report = take_photo_guarded(&mut Fake(state.clone()), &Wish::from_options(&json!({"raw": 1, "shot": {"iso": 800, "shutter_s": 0.025}})), None);
+        assert!(report.result.is_ok(), "automatic ISO and unchanged settings");
+        assert!(report.restore_errors.is_empty(), "automatic ISO and unchanged settings");
+        let s = state.lock().unwrap();
+        assert_eq!(s.settings["iso"].2, "Auto", "automatic ISO and unchanged settings");
+        assert!(s.log.ends_with(&["capture".into(), "iso=Auto".into()]), "automatic ISO and unchanged settings");
+        assert!(!s.log.iter().any(|entry| entry.starts_with("shutterspeed=")), "automatic ISO and unchanged settings");
+    }
 }
 
 #[test]
@@ -1216,19 +1228,6 @@ fn timed_out_overrides_restore_on_the_camera_thread_and_report_late_failures() {
     assert!(log(&state).ends_with(&["iso=400".into(), "viewfinder=1".into()]));
     drop(cap);
     let _ = std::fs::remove_dir_all(dir);
-}
-
-#[test]
-fn restore_keeps_an_automatic_raw_iso_and_skips_unchanged_overrides() {
-    let state = d5100(true);
-    state.lock().unwrap().settings.insert("iso".into(), setting(false, &["Auto", "100", "400", "800"], "Auto"));
-    let report = take_photo_guarded(&mut Fake(state.clone()), &Wish::from_options(&json!({"raw": 1, "shot": {"iso": 800, "shutter_s": 0.025}})), None);
-    assert!(report.result.is_ok());
-    assert!(report.restore_errors.is_empty());
-    let s = state.lock().unwrap();
-    assert_eq!(s.settings["iso"].2, "Auto");
-    assert!(s.log.ends_with(&["capture".into(), "iso=Auto".into()]));
-    assert!(!s.log.iter().any(|entry| entry.starts_with("shutterspeed=")));
 }
 
 

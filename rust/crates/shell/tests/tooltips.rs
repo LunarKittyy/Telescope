@@ -207,35 +207,29 @@ fn a_tooltip_comes_up_from_a_resting_hover_on_each_kind_of_control() {
 }
 
 #[test]
-fn pressing_a_control_hides_its_tooltip_and_it_stays_down_until_the_pointer_leaves_and_comes_back() {
-    let (w, _) = open();
-    let p = at(BUTTON.0, BUTTON.1);
-    move_to(&w, p);
-    wait(&w, 900);
-    assert_eq!(popups(&w), 1);
-    press(&w, p, PointerEventButton::Left);
-    assert_eq!(popups(&w), 0, "down with the press");
-    release(&w, p, PointerEventButton::Left);
-    move_to(&w, at(BUTTON.0 + 3.0, BUTTON.1));
-    wait(&w, 900);
-    assert_eq!(popups(&w), 0, "not straight after being used");
-    move_to(&w, at(EMPTY.0, EMPTY.1));
-    wait(&w, 100);
-    move_to(&w, p);
-    wait(&w, 900);
-    assert_eq!(popups(&w), 1, "back after leaving and coming back");
-}
-
-#[test]
-fn a_press_before_the_tooltip_was_due_keeps_it_from_coming_up() {
-    let (w, _) = open();
-    let p = at(BUTTON.0, BUTTON.1);
-    move_to(&w, p);
-    wait(&w, 200);
-    press(&w, p, PointerEventButton::Left);
-    release(&w, p, PointerEventButton::Left);
-    wait(&w, 900);
-    assert_eq!(popups(&w), 0);
+fn a_press_suppresses_a_tooltip_during_hover_and_after_it_opens() {
+    for was_visible in [false, true] {
+        let (w, _) = open();
+        let p = at(BUTTON.0, BUTTON.1);
+        move_to(&w, p);
+        wait(&w, if was_visible { 900 } else { 200 });
+        assert_eq!(popups(&w), usize::from(was_visible), "before press, visible: {was_visible}");
+        press(&w, p, PointerEventButton::Left);
+        assert_eq!(popups(&w), 0, "down with the press, was visible: {was_visible}");
+        release(&w, p, PointerEventButton::Left);
+        if was_visible {
+            move_to(&w, at(BUTTON.0 + 3.0, BUTTON.1));
+        }
+        wait(&w, 900);
+        assert_eq!(popups(&w), 0, "stays down after the press, was visible: {was_visible}");
+        if was_visible {
+            move_to(&w, at(EMPTY.0, EMPTY.1));
+            wait(&w, 100);
+            move_to(&w, p);
+            wait(&w, 900);
+            assert_eq!(popups(&w), 1, "back after leaving and coming back");
+        }
+    }
 }
 
 #[test]

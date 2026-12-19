@@ -75,7 +75,7 @@ mod tests {
     }
 
     #[test]
-    fn every_byte_lands_where_the_tables_put_it() {
+    fn every_byte_and_picture_plane_squeezes_to_limited_range() {
         let mut p: Vec<u8> = (0..=255).collect();
         let mut c = p.clone();
         run(&mut p, luma);
@@ -83,11 +83,7 @@ mod tests {
         for i in 0..=255u32 {
             assert_eq!((p[i as usize], c[i as usize]), (luma_table(i), chroma_table(i)), "byte {i}");
         }
-    }
-
-    #[test]
-    fn a_picture_is_squeezed_plane_by_plane() {
-        // 3 x 2 of luma then two 2 x 1 chroma planes (the odd width rounds up)
+        // 3 x 2 of luma then two 2 x 1 chroma planes (odd width rounds up)
         let mut pic = vec![0, 255, 128, 1, 254, 100, 0, 255, 128, 64];
         full_to_limited(&mut pic, 3, 2);
         let want: Vec<u8> = [0u32, 255, 128, 1, 254, 100].iter().map(|&i| luma_table(i)).chain([0u32, 255, 128, 64].iter().map(|&i| chroma_table(i))).collect();

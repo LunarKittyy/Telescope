@@ -35,39 +35,24 @@ mod tests {
     const SIZES: [(u32, u32); 4] = [(3840, 2160), (1920, 1080), (1280, 720), (640, 360)];
 
     #[test]
-    fn four_k_into_a_1080p_camera_needs_1080p() {
-        assert_eq!(smallest_enough(&SIZES, (3840, 2160), (1920, 1080), false), Some((1920, 1080)));
-    }
-
-    #[test]
-    fn a_camera_between_two_sizes_gets_the_bigger() {
-        assert_eq!(smallest_enough(&SIZES, (3840, 2160), (1600, 900), false), Some((1920, 1080)));
-    }
-
-    #[test]
-    fn a_camera_as_big_as_the_picture_or_bigger_trims_nothing() {
-        assert_eq!(smallest_enough(&SIZES, (1920, 1080), (1920, 1080), false), None);
-        assert_eq!(smallest_enough(&SIZES, (1920, 1080), (3840, 2160), false), None);
-    }
-
-    #[test]
-    fn a_camera_of_another_shape_is_filled_on_its_short_side() {
-        // A 4:3 camera takes the 16:9 picture with bars: the picture is as wide as the camera, so 1280 wide is plenty
-        assert_eq!(smallest_enough(&SIZES, (3840, 2160), (1280, 960), false), Some((1280, 720)));
-        // A tall camera: the picture is as wide as the camera, and 720 wide is more than 640
-        assert_eq!(smallest_enough(&SIZES, (3840, 2160), (720, 1280), false), Some((1280, 720)));
-    }
-
-    #[test]
-    fn nothing_listed_is_enough_when_the_camera_wants_a_size_between_none() {
-        assert_eq!(smallest_enough(&[(3840, 2160)], (3840, 2160), (1920, 1080), false), None);
-    }
-
-    #[test]
-    fn a_picture_turned_a_quarter_is_fitted_the_other_way_round() {
-        // 4K turned into a tall 1080 x 1920 camera: the turned picture is 2160 wide, so 1920 x 1080 is the least that fills it
-        assert_eq!(smallest_enough(&SIZES, (3840, 2160), (1080, 1920), true), Some((1920, 1080)));
-        // Not turned, the same camera would be filled by 1280 x 720
-        assert_eq!(smallest_enough(&SIZES, (3840, 2160), (1080, 1920), false), Some((1280, 720)));
+    fn picks_the_smallest_stream_size_that_still_fills_the_camera() {
+        let sizes = SIZES.as_slice();
+        let four_k = (3840, 2160);
+        let full_hd = (1920, 1080);
+        let hd = (1280, 720);
+        for (listed, from, fit, turned, expected) in [
+            (sizes, four_k, full_hd, false, Some(full_hd)),
+            (sizes, four_k, (1600, 900), false, Some(full_hd)),
+            (sizes, full_hd, full_hd, false, None),
+            (sizes, full_hd, four_k, false, None),
+            (sizes, four_k, (1280, 960), false, Some(hd)),
+            (sizes, four_k, (720, 1280), false, Some(hd)),
+            (&sizes[..1], four_k, full_hd, false, None),
+            (sizes, four_k, (1080, 1920), true, Some(full_hd)),
+            (sizes, four_k, (1080, 1920), false, Some(hd)),
+        ] {
+            assert_eq!(smallest_enough(listed, from, fit, turned), expected,
+                       "from {from:?} into {fit:?}, turned={turned}, sizes={listed:?}");
+        }
     }
 }

@@ -53,7 +53,7 @@ fn finished(bus: &EventBus) -> Vec<(String, String)> {
 }
 
 #[test]
-fn a_finished_download_makes_vision_look_for_the_pack_again() {
+fn vision_download_failure_retry_and_switch_on() {
     let (offline, zipped) = (Arc::new(AtomicBool::new(true)), crate::pack::tests::zipped(&[("models/a.task", b"model")]));
     let o = offline.clone();
     let (h, bus) = host_finding(Box::new(|| Err(LoadError::Missing("no".into()))), Box::new(move |_, _| {
@@ -63,58 +63,55 @@ fn a_finished_download_makes_vision_look_for_the_pack_again() {
     wait(|| h.state() == MISSING);
     let _ = events(&bus);
     h.download("framing");
-    assert!(!finished(&bus)[0].0.is_empty(), "it broke");
+    let done = finished(&bus);
+    assert_eq!(done[0].1, "framing", "failed download names waiting plugin");
+    assert!(done[0].0.contains("internet connection"), "offline error message: {}", done[0].0);
+    let pack = h.pack();
+    assert!(!pack.downloading && pack.failed_for == "framing" && pack.error.contains("internet connection"), "pack remembers failure: {pack:?}");
     assert_eq!(h.state(), MISSING);
+
     offline.store(false, Ordering::SeqCst);
     h.download("framing");
-    let states = Mutex::new(Vec::new());
+    let (states, done) = (Mutex::new(Vec::new()), Mutex::new(Vec::new()));
     wait(|| {
         let mut states = states.lock().unwrap();
-        states.extend(events(&bus).into_iter().filter_map(|e| match e {
-            Event::VisionStateChanged { state } => Some(state),
-            _ => None,
-        }));
-        !states.is_empty()
+        let mut done = done.lock().unwrap();
+        for e in events(&bus) {
+            match e {
+                Event::VisionStateChanged { state } => states.push(state),
+                Event::VisionDownloadFinished { error, switch_on } => done.push((error, switch_on)),
+                _ => {}
+            }
+        }
+        !states.is_empty() && !done.is_empty()
     });
     assert_eq!(*states.lock().unwrap(), [OFF], "nobody wants people, so it loads on the next ask");
+    assert_eq!(*done.lock().unwrap(), [(String::new(), "framing".to_string())], "waiting plugin switched on");
     assert_eq!(h.state(), OFF);
-}
-
-#[test]
-fn test_a_failed_download_remembers_why_for_the_plugin_that_waited() {
-    let (h, bus) = host(Box::new(|_, _| Err(io::Error::other("offline"))));
-    h.download("framing");
-    let done = finished(&bus);
-    assert_eq!(done[0].1, "framing");
-    assert!(done[0].0.contains("internet connection"));
     let pack = h.pack();
-    assert!(!pack.downloading && pack.failed_for == "framing" && pack.error.contains("internet connection"));
-}
-
-#[test]
-fn test_the_plugin_waiting_for_the_download_is_switched_on_with_no_dialog_open() {
-    let zipped = crate::pack::tests::zipped(&[("models/a.task", b"model")]);
-    let (h, bus) = host(Box::new(move |_, _| Ok(Box::new(Cursor::new(zipped.clone())) as Box<dyn Read>)));
-    h.download("framing");
-    // the shell switches the waiting plugin on when this names it with no error
-    assert_eq!(finished(&bus), [(String::new(), "framing".to_string())]);
-    let pack = h.pack();
-    assert!(pack.ready && pack.error.is_empty() && pack.failed_for.is_empty());
+    assert!(pack.ready && pack.error.is_empty() && pack.failed_for.is_empty(), "pack ready after retry: {pack:?}");
     h.download_failed("The switch couldn't be saved", "framing");
     let pack = h.pack();
     assert_eq!((pack.error.as_str(), pack.failed_for.as_str()), ("The switch couldn't be saved", "framing"));
 }
 
 #[test]
-fn several_plugins_asking_while_it_downloads_share_one_download_and_all_switch_on() {
+fn vision_download_deduplicates_waiters_and_clears_leftovers() {
     let zipped = crate::pack::tests::zipped(&[("models/a.task", b"model")]);
-    let (opened, gate) = (Arc::new(std::sync::atomic::AtomicU64::new(0)),Arc::new(AtomicBool::new(false)));
+    let (opened, gate) = (Arc::new(std::sync::atomic::AtomicU64::new(0)), Arc::new(AtomicBool::new(false)));
     let (o, g) = (opened.clone(), gate.clone());
     let (h, bus) = host(Box::new(move |_, _| {
         o.fetch_add(1, Ordering::SeqCst);
         wait(|| g.load(Ordering::SeqCst));
         Ok(Box::new(Cursor::new(zipped.clone())) as Box<dyn Read>)
     }));
+    let dir = h.vision_dir().to_path_buf();
+    let pid = h.shared.info.pack_id().unwrap();
+    std::fs::create_dir_all(dir.join(format!(".{pid}.unpacking"))).unwrap();
+    std::fs::write(dir.join(format!(".{pid}.unpacking")).join("half"), b"x").unwrap();
+    std::fs::write(dir.join(format!(".{pid}.zip.part")), b"half a zip").unwrap();
+    assert!(!h.pack().ready && !h.pack().downloading, "nothing reads as downloading after a restart");
+
     h.download("framing");
     h.download("background");
     h.download("framing");
@@ -130,20 +127,6 @@ fn several_plugins_asking_while_it_downloads_share_one_download_and_all_switch_o
     });
     assert_eq!(out.into_inner().unwrap(), ["framing", "background"]);
     assert_eq!(opened.load(Ordering::SeqCst), 1, "one download, not one per plugin");
-}
-
-#[test]
-fn leftovers_of_a_download_that_was_cut_off_do_not_get_in_the_way() {
-    let zipped = crate::pack::tests::zipped(&[("models/a.task", b"model")]);
-    let (h, bus) = host(Box::new(move |_, _| Ok(Box::new(Cursor::new(zipped.clone())) as Box<dyn Read>)));
-    let dir = h.vision_dir().to_path_buf();
-    let pid = h.shared.info.pack_id().unwrap();
-    std::fs::create_dir_all(dir.join(format!(".{pid}.unpacking"))).unwrap();
-    std::fs::write(dir.join(format!(".{pid}.unpacking")).join("half"), b"x").unwrap();
-    std::fs::write(dir.join(format!(".{pid}.zip.part")), b"half a zip").unwrap();
-    assert!(!h.pack().ready && !h.pack().downloading, "nothing reads as downloading after a restart");
-    h.download("");
-    assert_eq!(finished(&bus), [(String::new(), String::new())]);
     assert!(h.pack().ready);
     let left: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
     assert_eq!(left, [pid], "only the pack is left");
@@ -210,23 +193,6 @@ fn scene(w: usize, h: usize, noise: u8, patch: usize) -> Frame {
     frame
 }
 
-#[test]
-fn the_grey_probe_calls_a_frame_moved_when_the_colour_picture_does() {
-    let (w, h) = (1920, 1080);
-    let base = scene(w, h, 0, 0);
-    // (frame, moved)
-    let cases = [(scene(w, h, 0, 0), false), (scene(w, h, 3, 0), false), (scene(w, h, 0, 90), true), (scene(w, h, 0, 400), true)];
-    for (frame, moved) in cases {
-        let (mut colour, mut grey) = (ops::Motion::default(), ops::Motion::default());
-        colour.moved(&people_rgb(&base).unwrap());
-        colour.used();
-        grey.moved_grey(people_look(&base).unwrap());
-        grey.used();
-        assert_eq!(colour.moved(&people_rgb(&frame).unwrap()), moved, "colour");
-        assert_eq!(grey.moved_grey(people_look(&frame).unwrap()), moved, "grey");
-    }
-}
-
 /// A flat luma picture whose colour is neutral, with a patch of `size` luma-sized pixels square turned strongly coloured (the luma stays put).
 fn flat_luma(w: usize, h: usize, size: usize) -> Frame {
     let mut frame = yuv_frame(w, h);
@@ -245,18 +211,6 @@ fn flat_luma(w: usize, h: usize, size: usize) -> Frame {
     frame
 }
 
-#[test]
-fn the_grey_probe_calls_a_frame_moved_when_only_the_colour_changes() {
-    let (w, h) = (1920, 1080);
-    let base = flat_luma(w, h, 0);
-    for (size, moved) in [(0, false), (700, true)] {
-        let mut look = ops::Motion::default();
-        look.moved_grey(people_look(&base).unwrap());
-        look.used();
-        assert_eq!(look.moved_grey(people_look(&flat_luma(w, h, size)).unwrap()), moved, "patch of {size}");
-    }
-}
-
 /// A packed picture of one grey with a `size` pixel square turned red of the same grey level.
 fn flat_rgb(format: telescope_core::frame::PixelFormat, w: usize, h: usize, size: usize) -> Frame {
     let red = if format == telescope_core::frame::PixelFormat::Bgra { [0, 0, 255, 255] } else { [255, 0, 0, 255] };
@@ -270,27 +224,47 @@ fn flat_rgb(format: telescope_core::frame::PixelFormat, w: usize, h: usize, size
 }
 
 #[test]
-fn the_grey_probe_calls_an_rgb_frame_moved_when_only_the_colour_changes() {
-    use telescope_core::frame::PixelFormat::{Bgra, Rgba};
+fn grey_probe_detects_luma_and_chroma_motion_across_formats() {
+    use telescope_core::frame::PixelFormat::{Bgra, Nv12, Rgba};
     let (w, h) = (1920, 1080);
+
+    // Luma motion matches colour picture
+    let base = scene(w, h, 0, 0);
+    for (case, frame, moved) in [("identical", scene(w, h, 0, 0), false), ("noise", scene(w, h, 3, 0), false),
+                                 ("small_patch", scene(w, h, 0, 90), true), ("large_patch", scene(w, h, 0, 400), true)] {
+        let (mut colour, mut grey) = (ops::Motion::default(), ops::Motion::default());
+        colour.moved(&people_rgb(&base).unwrap());
+        colour.used();
+        grey.moved_grey(people_look(&base).unwrap());
+        grey.used();
+        assert_eq!(colour.moved(&people_rgb(&frame).unwrap()), moved, "colour {case}");
+        assert_eq!(grey.moved_grey(people_look(&frame).unwrap()), moved, "grey {case}");
+    }
+
+    // Chroma-only motion in I420
+    let base_i420 = flat_luma(w, h, 0);
+    for (size, moved) in [(0, false), (700, true)] {
+        let mut look = ops::Motion::default();
+        look.moved_grey(people_look(&base_i420).unwrap());
+        look.used();
+        assert_eq!(look.moved_grey(people_look(&flat_luma(w, h, size)).unwrap()), moved, "I420 chroma patch {size}");
+    }
+
+    // Chroma-only motion in RGBA & BGRA
     for format in [Rgba, Bgra] {
-        let base = flat_rgb(format, w, h, 0);
+        let base_rgb = flat_rgb(format, w, h, 0);
         for (size, moved) in [(0, false), (700, true)] {
             let mut look = ops::Motion::default();
-            look.moved_grey(people_look(&base).unwrap());
+            look.moved_grey(people_look(&base_rgb).unwrap());
             look.used();
             let changed = people_look(&flat_rgb(format, w, h, size)).unwrap();
-            // the luma stays put, only the colour grids differ
             let grey = ops::THUMB.0 * ops::THUMB.1;
-            assert!(people_look(&base).unwrap()[..grey].iter().zip(&changed[..grey]).all(|(a, b)| a.abs_diff(*b) <= 2), "{format:?} grey");
-            assert_eq!(look.moved_grey(changed), moved, "{format:?} patch of {size}");
+            assert!(people_look(&base_rgb).unwrap()[..grey].iter().zip(&changed[..grey]).all(|(a, b)| a.abs_diff(*b) <= 2), "{format:?} grey unchanged");
+            assert_eq!(look.moved_grey(changed), moved, "{format:?} patch {size}");
         }
     }
-}
 
-#[test]
-fn the_grey_probe_calls_an_nv12_frame_moved_when_only_the_colour_changes() {
-    let (w, h) = (1920, 1080);
+    // Chroma-only motion in NV12
     let nv12 = |size: usize| {
         let (cw, ch) = (w / 2, h / 2);
         let mut data = vec![64u8; w * h];
@@ -302,13 +276,13 @@ fn the_grey_probe_calls_an_nv12_frame_moved_when_only_the_colour_changes() {
                 data[i + 1] = 240;
             }
         }
-        Frame::new(w as u32, h as u32, telescope_core::frame::PixelFormat::Nv12, data)
+        Frame::new(w as u32, h as u32, Nv12, data)
     };
     for (size, moved) in [(0, false), (700, true)] {
         let mut look = ops::Motion::default();
         look.moved_grey(people_look(&nv12(0)).unwrap());
         look.used();
-        assert_eq!(look.moved_grey(people_look(&nv12(size)).unwrap()), moved, "patch of {size}");
+        assert_eq!(look.moved_grey(people_look(&nv12(size)).unwrap()), moved, "NV12 patch {size}");
     }
 }
 
@@ -336,63 +310,37 @@ fn a_colour_change_at_the_same_luma_runs_the_cutout_within_its_still_wait() {
 }
 
 #[test]
-fn the_models_get_small_pictures_made_from_the_planes() {
+fn models_and_cutout_receive_pre_shrunk_pictures_from_planes() {
     let sizes = |f: &Frame| (model_rgb(f).map(|p| (p.w, p.h, p.data.len())), people_rgb(f).map(|p| (p.w, p.h, p.data.len())));
-    assert_eq!(sizes(&yuv_frame(1920, 1080)), (Some((256, 144, 256 * 144 * 3)), Some((640, 360, 640 * 360 * 3))));
-    assert_eq!(sizes(&yuv_frame(640, 480)), (Some((256, 192, 256 * 192 * 3)), Some((640, 480, 640 * 480 * 3))));
-    // a frame already small enough for a model goes in as it is
-    assert_eq!(sizes(&yuv_frame(200, 100)), (Some((200, 100, 200 * 100 * 3)), Some((200, 100, 200 * 100 * 3))));
-}
+    assert_eq!(sizes(&yuv_frame(1920, 1080)), (Some((256, 144, 256 * 144 * 3)), Some((640, 360, 640 * 360 * 3))), "1080p");
+    assert_eq!(sizes(&yuv_frame(640, 480)), (Some((256, 192, 256 * 192 * 3)), Some((640, 480, 640 * 480 * 3))), "480p");
+    assert_eq!(sizes(&yuv_frame(200, 100)), (Some((200, 100, 200 * 100 * 3)), Some((200, 100, 200 * 100 * 3))), "small unchanged");
 
-
-/// (wall ms, cpu ms) a call takes, the best wall of a few runs and the cpu over all of them (every thread of the process, so work spread over the workers counts in full).
-fn measure(f: &mut dyn FnMut()) -> (f64, f64) {
-    let cpu = || {
-        let stat = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
-        let fields: Vec<&str> = stat.rsplit_once(')').map_or("", |(_, rest)| rest).split_whitespace().collect();
-        let ticks = |i: usize| fields.get(i).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
-        (ticks(11) + ticks(12)) / 100.0 * 1000.0
-    };
-    f();
-    let runs = 60;
-    let before = cpu();
-    let wall = (0..runs).map(|_| {
-        let start = std::time::Instant::now();
-        f();
-        start.elapsed().as_secs_f64() * 1000.0
-    }).fold(f64::MAX, f64::min);
-    (wall, (cpu() - before) / runs as f64)
-}
-
-#[test]
-#[ignore = "timing bench, run with --release -- --ignored --nocapture --test-threads 1"]
-fn bench_model_pictures() {
-    for (w, h) in [(1920usize, 1080usize), (2560, 1440), (3840, 2160)] {
-        let frame = yuv_frame(w, h);
-        let (pw, ph) = ops::people_size(w, h, service::PEOPLE_WIDTH);
-        let old = measure(&mut || { let full = rgb(&frame).unwrap(); crate::ops::model_input(&full, ops::MODEL_SIZE).unwrap(); });
-        let new = measure(&mut || { model_rgb(&frame).unwrap(); });
-        let old_people = measure(&mut || { rgb(&frame).unwrap().area(pw, ph); });
-        let new_people = measure(&mut || { people_rgb(&frame).unwrap(); });
-        let old_cut = measure(&mut || { let full = rgb(&frame).unwrap(); crate::matting::model_picture(&full).unwrap(); });
-        let new_cut = measure(&mut || { let p = cutout_rgb(&frame).unwrap(); crate::matting::model_picture(&p); });
-        println!("vision pictures {w}x{h} (wall ms, cpu ms): segmenter input old {old:.2?} new {new:.2?}; people input old {old_people:.2?} new {new_people:.2?}; cutout input old {old_cut:.2?} new {new_cut:.2?}");
+    for (w, h) in [(3840usize, 2160usize), (1920, 1080), (1280, 720), (640, 480), (1080, 1920), (3000, 2000), (4000, 3000), (2560, 1080), (1000, 1000), (1333, 777)] {
+        let (mw, mh) = ops::model_input_size(w, h, matting::input_size(w, h)).unwrap();
+        let picture = Rgb::new(mw, mh, vec![0; mw * mh * 3]);
+        assert!(matting::model_picture(&picture).is_none(), "{w}x{h} came out {mw}x{mh} and was shrunk again");
     }
-}
 
-#[test]
-#[ignore = "timing bench, run with --release -- --ignored --nocapture --test-threads 1"]
-fn bench_still_scene_probe() {
-    for (w, h) in [(1920usize, 1080usize), (3840, 2160)] {
-        let frame = yuv_frame(w, h);
-        // what a frame of a still scene cost before it was dropped: the colour picture for the model, then its tiny grey copy
-        let old = measure(&mut || { let p = people_rgb(&frame).unwrap(); crate::ops::thumb(&p); });
-        let new = measure(&mut || { people_look(&frame).unwrap(); });
-        let rgba = flat_rgb(telescope_core::frame::PixelFormat::Rgba, w, h, 0);
-        let grey_only = measure(&mut || { telescope_core::image::small_grey(&rgba, ops::THUMB.0, ops::THUMB.1).unwrap(); });
-        let with_colour = measure(&mut || { people_look(&rgba).unwrap(); });
-        println!("vision still probe {w}x{h} (wall ms, cpu ms): old {old:.2?} new {new:.2?}; rgba grey only {grey_only:.2?} with colour {with_colour:.2?}");
-    }
+    let (handed, ran): (Arc<Mutex<Vec<(usize, usize)>>>, Arc<Mutex<Vec<(usize, usize)>>>) = Default::default();
+    let cutout = Arc::new(SeenCutout(handed.clone(), ran.clone()));
+    let (h, _bus, _normal) = host_with(Box::new(|_, _| Err(io::Error::other("offline"))));
+    let h = h.with_cutout(Box::new(move || Ok(cutout.clone() as Arc<dyn Backend>)), None, scratch_dir("small-cutout"), PackInfo::default());
+    h.load();
+    wait(|| h.state() == READY);
+    let base = yuv_frame(3840, 2160);
+    let n = std::cell::Cell::new(0);
+    wait(|| {
+        std::thread::sleep(Duration::from_millis(5));
+        n.set(n.get() + 1);
+        let mut frame = base.clone();
+        frame.number = n.get();
+        h.person_mask_hq("a", &frame, 3840, 2160, 0);
+        !ran.lock().unwrap().is_empty()
+    });
+    assert_eq!(handed.lock().unwrap()[0], (640, 360), "the model was handed a full size picture");
+    assert_eq!(ran.lock().unwrap()[0], (640, 360));
+    h.shutdown();
 }
 
 // ── The high quality cutout ─────────────────────────────────────────────
@@ -421,7 +369,7 @@ fn host_with_cutout(files: &'static [(&'static str, &'static [u8])], served: Vec
 const MATTING_FILES: &[(&str, &[u8])] = &[("lib/libonnxruntime.so", b"lib"), ("models/rvm.onnx", b"model")];
 
 #[test]
-fn a_host_with_no_cutout_has_none_to_offer_and_the_normal_mask_stands_in() {
+fn cutout_download_fallback_isolation_and_dedup() {
     let (h, _bus, _fake) = host_with(Box::new(|_, _| Err(io::Error::other("offline"))));
     assert_eq!(h.matting_state(), MISSING);
     let pack = h.matting_pack();
@@ -431,24 +379,18 @@ fn a_host_with_no_cutout_has_none_to_offer_and_the_normal_mask_stands_in() {
     h.load();
     wait(|| h.state() == READY);
     let frame = Frame::new(64, 36, telescope_core::frame::PixelFormat::Rgba, vec![0; 64 * 36 * 4]);
-    // the first mask of a stream waits for the model: what the normal path gives is what the high quality one gives
     let normal = h.person_mask("a", &frame);
     let hq = h.person_mask_hq("a", &frame, frame.width as usize, frame.height as usize, 0);
-    assert!(normal.is_some());
-    assert_eq!(hq, normal);
+    assert!(normal.is_some() && hq == normal, "normal mask stands in");
     assert_eq!(h.matting_state(), MISSING, "and asking didn't make anything load");
     h.shutdown();
-}
 
-#[test]
-fn the_cutouts_download_is_its_own_and_finishes_with_no_plugin_to_switch_on() {
     let offline = Arc::new(AtomicBool::new(true));
     let (h, bus, dir) = host_with_cutout(MATTING_FILES, crate::pack::tests::zipped(MATTING_FILES), offline.clone());
     assert_eq!(h.matting_state(), MISSING);
     let pack = h.matting_pack();
     assert!(pack.available && !pack.ready && pack.size_mb >= 1);
     assert!(!h.pack().downloading, "the vision pack is another download");
-    // offline: it says why and can be tried again
     h.download_matting();
     assert!(finished(&bus)[0].0.contains("internet connection"));
     let pack = h.matting_pack();
@@ -460,23 +402,18 @@ fn the_cutouts_download_is_its_own_and_finishes_with_no_plugin_to_switch_on() {
     let pack = h.matting_pack();
     assert!(pack.ready && pack.error.is_empty() && !pack.downloading, "{pack:?}");
     assert!(dir.join(h.cutout_pack().unwrap().info.pack_id().unwrap()).join("models/rvm.onnx").is_file());
-    // Remove download deletes both
     h.remove_pack().unwrap();
-    assert!(!h.matting_pack().ready);
-}
+    assert!(!h.matting_pack().ready, "remove_pack deletes both");
 
-#[test]
-fn asking_for_the_cutout_again_while_it_downloads_is_one_download_and_leftovers_do_not_get_in_the_way() {
     let (h, bus, dir) = host_with_cutout(MATTING_FILES, crate::pack::tests::zipped(MATTING_FILES), Arc::new(AtomicBool::new(false)));
     let pid = h.cutout_pack().unwrap().info.pack_id().unwrap();
     std::fs::create_dir_all(dir.join(format!(".{pid}.unpacking"))).unwrap();
     std::fs::write(dir.join(format!(".{pid}.zip.part")), b"half a zip").unwrap();
-    assert!(!h.matting_pack().downloading, "nothing reads as downloading after a restart");
+    assert!(!h.matting_pack().downloading, "leftovers do not read as downloading");
     h.download_matting();
     h.download_matting();
     h.download_matting();
-    let first = finished(&bus);
-    assert_eq!(first, [(String::new(), String::new())]);
+    assert_eq!(finished(&bus), [(String::new(), String::new())]);
     assert!(h.matting_pack().ready);
     let left: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
     assert_eq!(left, [pid], "only the pack is left");
@@ -616,7 +553,7 @@ fn installed_pack(name: &str) -> (PathBuf, PackInfo, PathBuf) {
 }
 
 #[test]
-fn a_pack_whose_file_security_software_removed_is_offered_again_and_installs_over_the_damaged_one() {
+fn missing_pack_file_offers_redownload_and_recovers() {
     let (dir, info, zip) = installed_pack("vision-removed");
     std::fs::remove_file(info.folder(&dir).join("site/lib.so")).unwrap();
     assert!(info.installed(&dir), "the marker still says it's fine");
@@ -632,10 +569,7 @@ fn a_pack_whose_file_security_software_removed_is_offered_again_and_installs_ove
     assert!(info.installed(&dir));
     assert!(matches!(find_pack(&dir, &info, &load), Err(LoadError::Missing(why)) if why == "stop"));
     assert_eq!(loads.load(Ordering::SeqCst), 1);
-}
 
-#[test]
-fn the_card_of_a_pack_with_a_missing_file_offers_the_download_and_not_a_failure() {
     let (dir, info, zip) = installed_pack("vision-card");
     std::fs::remove_file(info.folder(&dir).join("models/a.task")).unwrap();
     let (find_dir, find_info) = (dir.clone(), info.clone());
@@ -647,7 +581,6 @@ fn the_card_of_a_pack_with_a_missing_file_offers_the_download_and_not_a_failure(
     h.load();
     wait(|| h.state() == MISSING);
     assert!(!h.pack().ready);
-    // Downloading it again puts the pack back and vision loads it on the next ask
     h.download("");
     wait(|| h.pack().ready && !h.pack().downloading);
     wait(|| h.state() == OFF || h.state() == READY);
@@ -657,32 +590,6 @@ fn pack_zip_for(h: &VisionHost, name: &str) -> PathBuf {
     let zip = h.shared.dir.parent().unwrap().join(name);
     std::fs::write(&zip, crate::pack::tests::zipped(&[("models/a.task", b"model")])).unwrap();
     zip
-}
-
-#[test]
-fn a_zip_install_and_a_download_cannot_both_hold_the_pack_folder() {
-    let gate = Arc::new(AtomicBool::new(false));
-    let (opened, g) = (Arc::new(std::sync::atomic::AtomicU64::new(0)), gate.clone());
-    let o = opened.clone();
-    let zipped = crate::pack::tests::zipped(&[("models/a.task", b"model")]);
-    let (h, bus) = host(Box::new(move |_, _| {
-        o.fetch_add(1, Ordering::SeqCst);
-        wait(|| g.load(Ordering::SeqCst));
-        Ok(Box::new(Cursor::new(zipped.clone())) as Box<dyn Read>)
-    }));
-    let zip = pack_zip_for(&h, &format!("Telescope-vision-linux-{}.zip", h.shared.info.pack_id().unwrap()));
-    h.download("");
-    wait(|| opened.load(Ordering::SeqCst) == 1);
-    assert_eq!(h.install_pack_zip(&zip), PackZip::Busy);
-    gate.store(true, Ordering::SeqCst);
-    assert_eq!(finished(&bus).len(), 1);
-    assert_eq!(h.install_pack_zip(&zip), PackZip::Started);
-    assert_eq!(finished(&bus).len(), 1);
-    // an install is too quick to catch while it runs, so one that is running is stood in for by the flag it holds
-    h.shared.download.lock().unwrap().running = true;
-    assert_eq!(h.install_pack_zip(&zip), PackZip::Busy, "a second install while one runs");
-    h.shared.download.lock().unwrap().running = false;
-    assert_eq!(h.install_pack_zip(Path::new("my-plugin.zip")), PackZip::NotPack);
 }
 
 fn install_with_a_plugin_waiting(content: &[(&str, &[u8])]) -> (Vec<(String, String)>, VisionPack) {
@@ -697,61 +604,84 @@ fn install_with_a_plugin_waiting(content: &[(&str, &[u8])]) -> (Vec<(String, Str
 }
 
 #[test]
-fn a_plugin_waiting_during_a_zip_install_is_switched_on_when_it_finishes() {
-    let (done, pack) = install_with_a_plugin_waiting(&[("models/a.task", b"model")]);
-    assert_eq!(done, [(String::new(), "framing".to_string())]);
-    assert!(pack.ready && !pack.downloading);
-}
+fn zip_install_locking_and_waiter_notifications() {
+    let gate = Arc::new(AtomicBool::new(false));
+    let (opened, g) = (Arc::new(std::sync::atomic::AtomicU64::new(0)), gate.clone());
+    let o = opened.clone();
+    let zipped = crate::pack::tests::zipped(&[("models/a.task", b"model")]);
+    let (h, bus) = host(Box::new(move |_, _| {
+        o.fetch_add(1, Ordering::SeqCst);
+        wait(|| g.load(Ordering::SeqCst));
+        Ok(Box::new(Cursor::new(zipped.clone())) as Box<dyn Read>)
+    }));
+    let zip = pack_zip_for(&h, &format!("Telescope-vision-linux-{}.zip", h.shared.info.pack_id().unwrap()));
+    h.download("");
+    wait(|| opened.load(Ordering::SeqCst) == 1);
+    assert_eq!(h.install_pack_zip(&zip), PackZip::Busy, "busy during download");
+    gate.store(true, Ordering::SeqCst);
+    assert_eq!(finished(&bus).len(), 1);
+    assert_eq!(h.install_pack_zip(&zip), PackZip::Started);
+    assert_eq!(finished(&bus).len(), 1);
+    h.shared.download.lock().unwrap().running = true;
+    assert_eq!(h.install_pack_zip(&zip), PackZip::Busy, "a second install while one runs");
+    h.shared.download.lock().unwrap().running = false;
+    assert_eq!(h.install_pack_zip(Path::new("my-plugin.zip")), PackZip::NotPack);
 
-#[test]
-fn a_plugin_waiting_during_a_failed_zip_install_is_told_why() {
+    let (done, pack) = install_with_a_plugin_waiting(&[("models/a.task", b"model")]);
+    assert_eq!(done, [(String::new(), "framing".to_string())], "waiting plugin switched on");
+    assert!(pack.ready && !pack.downloading);
+
     let (done, pack) = install_with_a_plugin_waiting(&[("models/a.task", b"other")]);
     assert_eq!(done.len(), 1);
-    assert!(done[0].0.contains("didn't match") && done[0].1 == "framing", "{done:?}");
+    assert!(done[0].0.contains("didn't match") && done[0].1 == "framing", "waiting plugin told failure: {done:?}");
     assert!(!pack.ready && pack.failed_for == "framing" && !pack.downloading);
 }
 
 #[test]
-fn background_prefers_fresh_quality_then_fresh_normal_then_newest_held_mask() {
+fn preferred_mask_age_and_frame_time_precedence() {
     let now = service::monotonic();
     let snapshot = |value, age| MaskSnapshot { mask: Arc::new(vec![value]), at: now - age, frame_at: now - age, seq: value as u64 };
     let max = service::MASK_MAX_AGE_S;
-    for (hq_age, normal_age, expected) in [(0.0, 0.0, 1), (max * 2.0, 0.0, 2),
-        (max * 2.0, max * 3.0, 1), (max * 3.0, max * 2.0, 2)] {
+    let behind = service::HQ_BEHIND_S;
+    for (case, hq_age, normal_age, expected) in [
+        ("both_fresh", 0.0, 0.0, 1),
+        ("hq_stale_normal_fresh", max * 2.0, 0.0, 2),
+        ("both_stale_hq_newer", max * 2.0, max * 3.0, 1),
+        ("both_stale_normal_newer", max * 3.0, max * 2.0, 2),
+        ("hq_near_max_age", max * 0.9, 0.0, 2),
+        ("hq_far_behind", behind * 2.0, 0.0, 2),
+        ("hq_slightly_behind", behind * 0.5, 0.0, 1),
+        ("both_behind_within_margin", behind * 1.5, behind * 0.6, 1),
+        ("normal_older_than_hq", 0.1, 0.3, 1),
+    ] {
         let selected = preferred_mask(Some(snapshot(1, hq_age)), Some(snapshot(2, normal_age)), false).unwrap();
-        assert_eq!(*selected.mask, [expected]);
+        assert_eq!(*selected.mask, [expected], "{case}");
     }
     assert_eq!(*preferred_mask(None, Some(snapshot(2, max * 2.0)), false).unwrap().mask, [2]);
     assert_eq!(*preferred_mask(Some(snapshot(1, max * 2.0)), None, false).unwrap().mask, [1]);
     assert!(preferred_mask(None, None, false).is_none());
+
+    // A normal mask late from a slow open does not beat a cutout of a newer frame
+    let hq = MaskSnapshot { mask: Arc::new(vec![1]), at: now - 0.3, frame_at: now - 0.3, seq: 9 };
+    let normal = MaskSnapshot { mask: Arc::new(vec![2]), at: now - 0.01, frame_at: now - 0.9, seq: 8 };
+    assert_eq!(*preferred_mask(Some(hq), Some(normal), false).unwrap().mask, [1], "newer frame_at wins over later completion");
 }
 
 #[test]
-fn a_cutout_mask_well_behind_a_fresher_normal_one_gives_way_to_it() {
+fn preferred_mask_guessed_crop_precedence() {
     let now = service::monotonic();
     let snapshot = |value, age| MaskSnapshot { mask: Arc::new(vec![value]), at: now - age, frame_at: now - age, seq: value as u64 };
-    let max = service::MASK_MAX_AGE_S;
     let behind = service::HQ_BEHIND_S;
-    // Both are within the age limit, but by age the normal one is the picture's
-    assert_eq!(*preferred_mask(Some(snapshot(1, max * 0.9)), Some(snapshot(2, 0.0)), false).unwrap().mask, [2]);
-    assert_eq!(*preferred_mask(Some(snapshot(1, behind * 2.0)), Some(snapshot(2, 0.0)), false).unwrap().mask, [2]);
-    // A cutout a frame or so behind keeps its place: it cuts cleaner
-    assert_eq!(*preferred_mask(Some(snapshot(1, behind * 0.5)), Some(snapshot(2, 0.0)), false).unwrap().mask, [1]);
-    assert_eq!(*preferred_mask(Some(snapshot(1, behind * 1.5)), Some(snapshot(2, behind * 0.6)), false).unwrap().mask, [1]);
-    // The normal one older than the cutout never beats it
-    assert_eq!(*preferred_mask(Some(snapshot(1, 0.1)), Some(snapshot(2, 0.3)), false).unwrap().mask, [1]);
-}
+    assert_eq!(*preferred_mask(Some(snapshot(1, behind * 0.5)), Some(snapshot(2, 0.0)), false).unwrap().mask, [1], "sure crop keeps cutout");
+    assert_eq!(*preferred_mask(Some(snapshot(1, behind * 0.5)), Some(snapshot(2, 0.0)), true).unwrap().mask, [2], "guessed crop uses newer normal");
+    assert_eq!(*preferred_mask(Some(snapshot(1, 0.0)), Some(snapshot(2, 0.0)), true).unwrap().mask, [1], "equal age keeps cutout");
 
-#[test]
-fn while_the_crop_label_is_a_guess_the_newer_mask_is_used_whichever_model_made_it() {
-    let now = service::monotonic();
-    let snapshot = |value, age| MaskSnapshot { mask: Arc::new(vec![value]), at: now - age, frame_at: now - age, seq: value as u64 };
-    let behind = service::HQ_BEHIND_S;
-    // A cutout a frame behind keeps its place when the label is sure, and gives it up when it is a guess
-    assert_eq!(*preferred_mask(Some(snapshot(1, behind * 0.5)), Some(snapshot(2, 0.0)), false).unwrap().mask, [1]);
-    assert_eq!(*preferred_mask(Some(snapshot(1, behind * 0.5)), Some(snapshot(2, 0.0)), true).unwrap().mask, [2]);
-    // And a cutout as recent as the normal one is still the cutout
-    assert_eq!(*preferred_mask(Some(snapshot(1, 0.0)), Some(snapshot(2, 0.0)), true).unwrap().mask, [1]);
+    let hq = MaskSnapshot { mask: Arc::new(vec![1]), at: now - 0.02, frame_at: now - 0.02, seq: 7 };
+    let normal = MaskSnapshot { mask: Arc::new(vec![2]), at: now - 0.01, frame_at: now - 0.01, seq: 7 };
+    assert_eq!(*preferred_mask(Some(hq), Some(normal), true).unwrap().mask, [1], "same frame keeps cutout");
+    let hq = MaskSnapshot { mask: Arc::new(vec![1]), at: now - 0.12, frame_at: now - 0.12, seq: 7 };
+    let normal = MaskSnapshot { mask: Arc::new(vec![2]), at: now - 0.01, frame_at: now - 0.01, seq: 8 };
+    assert_eq!(*preferred_mask(Some(hq), Some(normal), true).unwrap().mask, [2], "newer frame normal wins");
 }
 
 /// A cutout model that notes the size of the picture it is first handed and of the one it runs on.
@@ -786,52 +716,6 @@ impl Backend for SeenCutout {
     fn pose(&self) -> Result<Box<dyn PoseModel>, VisionError> {
         Err(VisionError::new("Nope", "no pose"))
     }
-}
-
-#[test]
-fn the_cutout_is_handed_a_small_picture_made_from_the_planes() {
-    let (handed, ran): (Arc<Mutex<Vec<(usize, usize)>>>, Arc<Mutex<Vec<(usize, usize)>>>) = Default::default();
-    let cutout = Arc::new(SeenCutout(handed.clone(), ran.clone()));
-    let (h, _bus, _normal) = host_with(Box::new(|_, _| Err(io::Error::other("offline"))));
-    let h = h.with_cutout(Box::new(move || Ok(cutout.clone() as Arc<dyn Backend>)), None, scratch_dir("small-cutout"), PackInfo::default());
-    h.load();
-    wait(|| h.state() == READY);
-    let base = yuv_frame(3840, 2160);
-    let n = std::cell::Cell::new(0);
-    wait(|| {
-        std::thread::sleep(Duration::from_millis(5));
-        n.set(n.get() + 1);
-        let mut frame = base.clone();
-        frame.number = n.get();
-        h.person_mask_hq("a", &frame, 3840, 2160, 0);
-        !ran.lock().unwrap().is_empty()
-    });
-    assert_eq!(handed.lock().unwrap()[0], (640, 360), "the model was handed a full size picture");
-    assert_eq!(ran.lock().unwrap()[0], (640, 360));
-    h.shutdown();
-}
-
-#[test]
-fn the_cutouts_picture_is_already_the_size_its_model_wants() {
-    // the model's own shrink then has nothing left to do, at any shape
-    for (w, h) in [(3840usize, 2160usize), (1920, 1080), (1280, 720), (640, 480), (1080, 1920), (3000, 2000), (4000, 3000), (2560, 1080), (1000, 1000), (1333, 777)] {
-        let (mw, mh) = ops::model_input_size(w, h, matting::input_size(w, h)).unwrap();
-        let picture = Rgb::new(mw, mh, vec![0; mw * mh * 3]);
-        assert!(matting::model_picture(&picture).is_none(), "{w}x{h} came out {mw}x{mh} and was shrunk again");
-    }
-}
-
-#[test]
-fn masks_of_the_same_frame_keep_the_cutout_while_the_crop_is_a_guess() {
-    let now = service::monotonic();
-    // The normal one was asked for a moment after the cutout, so it carries a later time for the same frame
-    let hq = MaskSnapshot { mask: Arc::new(vec![1]), at: now - 0.02, frame_at: now - 0.02, seq: 7 };
-    let normal = MaskSnapshot { mask: Arc::new(vec![2]), at: now - 0.01, frame_at: now - 0.01, seq: 7 };
-    assert_eq!(*preferred_mask(Some(hq), Some(normal), true).unwrap().mask, [1]);
-    // A normal mask of a newer frame still wins
-    let hq = MaskSnapshot { mask: Arc::new(vec![1]), at: now - 0.12, frame_at: now - 0.12, seq: 7 };
-    let normal = MaskSnapshot { mask: Arc::new(vec![2]), at: now - 0.01, frame_at: now - 0.01, seq: 8 };
-    assert_eq!(*preferred_mask(Some(hq), Some(normal), true).unwrap().mask, [2]);
 }
 
 #[test]
@@ -880,41 +764,6 @@ fn still_and_power_saving_masks_skip_colour_decode() {
     assert!(mask.is_some());
     assert_eq!(pic_calls.load(Ordering::Relaxed), 0, "power saving skipped colour decode even on movement");
     assert_eq!(look_calls.load(Ordering::Relaxed), 6, "power saving still probed the grey thumb");
-    h.shutdown();
-}
-
-#[test]
-#[ignore = "timing bench, run with --release -- --ignored --nocapture --test-threads 1"]
-fn bench_still_mask() {
-    let (handed, ran): (Arc<Mutex<Vec<(usize, usize)>>>, Arc<Mutex<Vec<(usize, usize)>>>) = Default::default();
-    let cutout = Arc::new(SeenCutout(handed.clone(), ran.clone()));
-    let (h, _bus, _normal) = host_with(Box::new(|_, _| Err(io::Error::other("offline"))));
-    let h = h.with_cutout(Box::new(move || Ok(cutout.clone() as Arc<dyn Backend>)), None, scratch_dir("bench-still-mask"), PackInfo::default());
-    h.vision().wait_for_masks();
-    h.load();
-    wait(|| h.state() == READY);
-    let mut base = yuv_frame(1920, 1080);
-    base.number = 1;
-    // Load the cutout backend synchronously first
-    wait(|| h.person_mask_hq("a", &base, 480, 270, 0).is_some() && !ran.lock().unwrap().is_empty());
-    let mut seq = 10u64;
-    for run in 0..3 {
-        let mut frame = base.clone();
-        // Prime one fresh frame so the next 60 are within CUTOUT_STILL_EVERY_S
-        seq += 1;
-        frame.number = seq;
-        let _ = h.person_mask_hq("a", &frame, 480, 270, 0);
-        let ran_before = ran.lock().unwrap().len();
-        let start = std::time::Instant::now();
-        for _ in 0..60 {
-            seq += 1;
-            frame.number = seq;
-            std::hint::black_box(h.person_mask_hq("a", &frame, 480, 270, 0));
-        }
-        let ms = start.elapsed().as_secs_f64() * 1000.0 / 60.0;
-        let ran_after = ran.lock().unwrap().len();
-        eprintln!("still_mask 1080p run {run}: {ms:.3} ms/frame (segment calls={})", ran_after - ran_before);
-    }
     h.shutdown();
 }
 
@@ -990,16 +839,7 @@ fn at_the_lightest_effort_level_the_normal_mask_stands_in_for_the_cutouts() {
 }
 
 #[test]
-fn a_normal_mask_late_from_a_slow_open_does_not_lead_a_cutout_of_a_newer_frame() {
-    let now = service::monotonic();
-    // The normal frame was taken first, the model then opened for most of a second, so its mask is made later than the cutout's of a newer frame
-    let hq = MaskSnapshot { mask: Arc::new(vec![1]), at: now - 0.3, frame_at: now - 0.3, seq: 9 };
-    let normal = MaskSnapshot { mask: Arc::new(vec![2]), at: now - 0.01, frame_at: now - 0.9, seq: 8 };
-    assert_eq!(*preferred_mask(Some(hq), Some(normal), false).unwrap().mask, [1]);
-}
-
-#[test]
-fn a_current_pack_that_fails_to_load_leaves_the_older_one_to_load() {
+fn unreadable_or_failing_newer_pack_falls_back_to_older() {
     let (dir, old, _) = installed_pack("vision-load-fails");
     let staged = scratch_dir("vision-load-fails-new").join("new");
     for (file, data) in PACK_FILES {
@@ -1019,13 +859,36 @@ fn a_current_pack_that_fails_to_load_leaves_the_older_one_to_load() {
     };
     assert!(find_pack(&dir, &newer, &load).is_ok());
     assert_eq!(*loaded.lock().unwrap(), [newer.folder(&dir), old.folder(&dir)]);
-    // With nothing older to fall back on, the failure is what's reported
     let alone = PackInfo { older: Vec::new(), ..newer };
     assert!(matches!(find_pack(&dir, &alone, &load), Err(LoadError::Failed(_))));
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let (dir, old, _) = installed_pack("vision-older-locked");
+        let newer = PackInfo::from_json(&serde_json::json!({"linux": {"id": "f".repeat(64), "size": 1, "older": [old.id.clone().unwrap()]}}), Some("linux"));
+        let folder = newer.folder(&dir);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(pack::DONE), newer.pack_id().unwrap()).unwrap();
+        let locked = folder.join("lib.so");
+        std::fs::write(&locked, b"scanning").unwrap();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+        if std::fs::read(&locked).is_err() {
+            let loaded = std::sync::Mutex::new(None);
+            let load = |folder: &Path| -> Result<Arc<dyn Backend>, LoadError> {
+                *loaded.lock().unwrap() = Some(folder.to_path_buf());
+                Ok(Fake::new() as Arc<dyn Backend>)
+            };
+            assert!(find_pack(&dir, &newer, &load).is_ok());
+            assert_eq!(loaded.lock().unwrap().as_deref(), Some(old.folder(&dir).as_path()));
+            let alone = PackInfo { older: Vec::new(), ..newer };
+            assert!(matches!(find_pack(&dir, &alone, &load), Err(LoadError::Failed(_))));
+        }
+    }
 }
 
 #[test]
-fn a_pack_from_before_the_face_finder_still_loads_after_an_update() {
+fn older_compatible_pack_loads_and_shows_ready() {
     let (dir, old, _) = installed_pack("vision-older");
     let newer = PackInfo::from_json(&serde_json::json!({"linux": {"id": "f".repeat(64), "size": 1, "older": [old.id.clone().unwrap()]}}), Some("linux"));
     assert!(!newer.installed(&dir), "this version's own pack isn't there");
@@ -1037,47 +900,16 @@ fn a_pack_from_before_the_face_finder_still_loads_after_an_update() {
     };
     assert!(find_pack(&dir, &newer, &load).is_ok());
     assert_eq!(loaded.lock().unwrap().as_deref(), Some(old.folder(&dir).as_path()));
-    // Without it in the list, it's a pack this version can't run
     let unrelated = PackInfo::from_json(&serde_json::json!({"linux": {"id": "f".repeat(64), "size": 1}}), Some("linux"));
     assert!(unrelated.usable(&dir).is_none());
     assert!(matches!(find_pack(&dir, &unrelated, &load), Err(LoadError::Missing(_))));
-}
 
-#[test]
-fn the_card_says_ready_with_an_older_pack_this_version_still_runs() {
     let (dir, old, _) = installed_pack("vision-older-card");
     let newer = PackInfo::from_json(&serde_json::json!({"linux": {"id": "f".repeat(64), "size": 1, "older": [old.id.clone().unwrap()]}}), Some("linux"));
     let (find_dir, find_info) = (dir.clone(), newer.clone());
     let find: crate::service::Find = Box::new(move || find_pack(&find_dir, &find_info, &|_| Ok(Fake::new() as Arc<dyn Backend>)));
     let h = VisionHost::with(find, None, dir, newer, Box::new(|_, _| Err(io::Error::other("offline"))));
-    assert!(h.pack().ready);
+    assert!(h.pack().ready, "card says ready with older compatible pack");
     h.load();
     wait(|| h.state() == READY);
-}
-
-#[cfg(unix)]
-#[test]
-fn a_newer_pack_with_a_file_locked_for_a_moment_leaves_the_older_one_to_load() {
-    use std::os::unix::fs::PermissionsExt;
-    let (dir, old, _) = installed_pack("vision-older-locked");
-    let newer = PackInfo::from_json(&serde_json::json!({"linux": {"id": "f".repeat(64), "size": 1, "older": [old.id.clone().unwrap()]}}), Some("linux"));
-    let folder = newer.folder(&dir);
-    std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join(pack::DONE), newer.pack_id().unwrap()).unwrap();
-    let locked = folder.join("lib.so");
-    std::fs::write(&locked, b"scanning").unwrap();
-    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
-    if std::fs::read(&locked).is_ok() {
-        return; // running as a user that ignores permissions
-    }
-    let loaded = std::sync::Mutex::new(None);
-    let load = |folder: &Path| -> Result<Arc<dyn Backend>, LoadError> {
-        *loaded.lock().unwrap() = Some(folder.to_path_buf());
-        Ok(Fake::new() as Arc<dyn Backend>)
-    };
-    assert!(find_pack(&dir, &newer, &load).is_ok());
-    assert_eq!(loaded.lock().unwrap().as_deref(), Some(old.folder(&dir).as_path()));
-    // With nothing older to fall back on it still isn't loaded
-    let alone = PackInfo { older: Vec::new(), ..newer };
-    assert!(matches!(find_pack(&dir, &alone, &load), Err(LoadError::Failed(_))));
 }

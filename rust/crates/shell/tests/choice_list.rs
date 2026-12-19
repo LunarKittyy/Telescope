@@ -72,31 +72,29 @@ fn marked(w: &ComponentInstance) -> Vec<usize> {
 }
 
 #[test]
-fn the_list_marks_what_a_pick_set() {
+fn the_list_marks_the_current_value_after_picks_and_external_updates() {
     let w = open();
     let weak = w.as_weak();
     w.set_callback("chosen", move |args| {
         weak.unwrap().set_property("effect", args[0].clone()).unwrap();
         Value::Void
     }).unwrap();
-    assert_eq!(marked(&w), [0]);
+    assert_eq!(marked(&w), [0], "initial choice");
     click(&w, 60.0, 26.0);
     telescope_shell::offscreen::draw(w.window(), 300.0, 400.0, 1.0);
     click(&w, 60.0, LIST_TOP + ROW * 2.5);
     telescope_shell::offscreen::draw(w.window(), 300.0, 400.0, 1.0);
-    assert_eq!(marked(&w), [2]);
+    assert_eq!(marked(&w), [2], "mouse pick");
     let _ = w.hide();
-}
+    drop(w);
 
-#[test]
-fn the_list_marks_what_a_saved_setting_or_a_shortcut_set() {
     let w = open();
     w.set_property("effect", Value::Number(3.0)).unwrap();
     telescope_shell::offscreen::draw(w.window(), 300.0, 400.0, 1.0);
-    assert_eq!(marked(&w), [3]);
+    assert_eq!(marked(&w), [3], "value set before opening");
     // After a pick the plugin answered with another value
     w.set_property("effect", Value::Number(1.0)).unwrap();
     telescope_shell::offscreen::draw(w.window(), 300.0, 400.0, 1.0);
-    assert_eq!(marked(&w), [1]);
+    assert_eq!(marked(&w), [1], "the plugin changed the value again");
     let _ = w.hide();
 }

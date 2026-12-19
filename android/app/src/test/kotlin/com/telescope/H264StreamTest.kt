@@ -13,125 +13,123 @@ class H264StreamTest {
     private fun p(n: Int) = byteArrayOf(n.toByte())
 
     @Test
-    fun `default bitrate is about 8 Mbps at 1080p30 and clamped`() {
-        assertEquals(8_087_040, H264Stream.defaultBitrate(1920, 1080, 30))
-        assertEquals(1_000_000, H264Stream.defaultBitrate(320, 240, 5))
-        assertEquals(30_000_000, H264Stream.defaultBitrate(3840, 2160, 60))  // Auto stays at most 30
+    fun `default and requested bitrates clamp cleanly and packets end with an AUD delimiter`() {
+        assertEquals(8_087_040, H264Stream.defaultBitrate(1920, 1080, 30), "1080p30 default")
+        assertEquals(1_000_000, H264Stream.defaultBitrate(320, 240, 5), "floor")
+        assertEquals(30_000_000, H264Stream.defaultBitrate(3840, 2160, 60), "Auto cap 30 Mbps")
+
+        assertEquals(5_000_000, H264Stream.bitrateFor(5_000_000, 1920, 1080, 30), "requested")
+        assertEquals(1_000_000, H264Stream.bitrateFor(10, 1920, 1080, 30), "requested floor")
+        assertEquals(80_000_000, H264Stream.bitrateFor(80_000_000, 3840, 2160, 30), "requested 80 Mbps")
+        assertEquals(100_000_000, H264Stream.bitrateFor(500_000_000, 3840, 2160, 30), "requested cap")
+        assertEquals(H264Stream.defaultBitrate(1280, 720, 30), H264Stream.bitrateFor(0, 1280, 720, 30), "0 uses default")
+
+        assertArrayEquals(byteArrayOf(7, 0, 0, 0, 1, 0x09, 0xF0.toByte()), H264Stream.packet(ByteBuffer.wrap(p(7)), null, 0), "AUD delimiter")
     }
 
     @Test
-    fun `a requested bitrate wins over the default and is clamped`() {
-        assertEquals(5_000_000, H264Stream.bitrateFor(5_000_000, 1920, 1080, 30))
-        assertEquals(1_000_000, H264Stream.bitrateFor(10, 1920, 1080, 30))
-        assertEquals(80_000_000, H264Stream.bitrateFor(80_000_000, 3840, 2160, 30))
-        assertEquals(100_000_000, H264Stream.bitrateFor(500_000_000, 3840, 2160, 30))
-        assertEquals(H264Stream.defaultBitrate(1280, 720, 30), H264Stream.bitrateFor(0, 1280, 720, 30))
-    }
-
-    @Test
-    fun `each frame is followed by a delimiter`() {
-        assertArrayEquals(byteArrayOf(7, 0, 0, 0, 1, 0x09, 0xF0.toByte()), H264Stream.packet(ByteBuffer.wrap(p(7)), null, 0))
-    }
-
-    @Test
-    fun `a new viewer starts at a keyframe with the config in front`() {
+    fun `new viewers and config updates start cleanly at a keyframe with config in front`() {
         val q = H264ClientQueue()
         q.offerConfig(p(9))
-        assertFalse(q.offer(p(1), key = false))
+        assertFalse(q.offer(p(1), key = false), "non-key ignored before first keyframe")
         assertEquals(0, q.size())
         q.offer(p(2), key = true)
         q.offer(p(3), key = false)
-        assertArrayEquals(p(9), q.poll(0))
-        assertArrayEquals(p(2), q.poll(0))
-        assertArrayEquals(p(3), q.poll(0))
+        assertArrayEquals(p(9), q.poll(0), "initial config first")
+        assertArrayEquals(p(2), q.poll(0), "initial keyframe")
+        assertArrayEquals(p(3), q.poll(0), "following frame")
         assertNull(q.poll(0))
-    }
 
-    @Test
-    fun `an overflowing backlog is dropped and asks for a keyframe`() {
-        val q = H264ClientQueue(capacity = 3)
-        q.offer(p(1), key = true)
-        q.offer(p(2), key = false)
-        q.offer(p(3), key = false)
-        assertTrue(q.offer(p(4), key = false))
-        assertEquals(0, q.size())
-        assertFalse(q.offer(p(5), key = false))
-        q.offer(p(6), key = true)
-        assertArrayEquals(p(6), q.poll(0))
-    }
-
-    @Test
-    fun `an overflowing keyframe is kept, with the config in front`() {
-        val q = H264ClientQueue(capacity = 3)
-        q.offerConfig(p(9))
-        q.offer(p(1), key = true)
-        q.offer(p(2), key = false)
-        q.offer(p(3), key = false)
-        assertFalse(q.offer(p(4), key = true))
-        assertArrayEquals(p(9), q.poll(0))
-        assertArrayEquals(p(4), q.poll(0))
-        assertNull(q.poll(0))
-    }
-
-    @Test
-    fun `a new config replaces the backlog and waits for the next keyframe`() {
-        val q = H264ClientQueue()
         q.offer(p(1), key = true)
         q.offerConfig(p(8))
-        assertEquals(0, q.size())
+        assertEquals(0, q.size(), "new config clears backlog")
         q.offer(p(2), key = false)
         q.offer(p(3), key = true)
-        assertArrayEquals(p(8), q.poll(0))
-        assertArrayEquals(p(3), q.poll(0))
+        assertArrayEquals(p(8), q.poll(0), "new config first")
+        assertArrayEquals(p(3), q.poll(0), "next keyframe after config")
     }
 
     @Test
-    fun `the queue measures the shortest wait, not a burst that clears`() {
+    fun `overflowing backlog drops and asks for a keyframe, while overflowing keyframe stays with config`() {
+        val q = H264ClientQueue(capacity = 3)
+        q.offer(p(1), key = true)
+        q.offer(p(2), key = false)
+        q.offer(p(3), key = false)
+        assertTrue(q.offer(p(4), key = false), "overflowing non-key asks for keyframe")
+        assertEquals(0, q.size())
+        assertFalse(q.offer(p(5), key = false), "drops non-key while waiting")
+        q.offer(p(6), key = true)
+        assertArrayEquals(p(6), q.poll(0), "resumes on keyframe")
+
+        val qKey = H264ClientQueue(capacity = 3)
+        qKey.offerConfig(p(9))
+        qKey.offer(p(1), key = true)
+        qKey.offer(p(2), key = false)
+        qKey.offer(p(3), key = false)
+        assertFalse(qKey.offer(p(4), key = true), "overflowing keyframe needs no keyframe ask")
+        assertArrayEquals(p(9), qKey.poll(0), "config prepended")
+        assertArrayEquals(p(4), qKey.poll(0), "overflowing keyframe kept")
+        assertNull(qKey.poll(0))
+    }
+
+    @Test
+    fun `queue wait metrics track shortest cleared wait and stuck writes`() {
         var now = 0L
         val q = H264ClientQueue(clock = { now })
         q.offer(p(1), key = true)
         q.offer(p(2), key = false)
         now = 100
-        q.poll(0); q.written(1, done = true)  // waited 100 ms: a keyframe's burst
+        q.poll(0); q.written(1, done = true)
         q.offer(p(3), key = false)
         now = 105
-        q.poll(0); q.written(1, done = true)  // waited 105
-        q.poll(0); q.written(1, done = true)  // waited 5: the queue emptied
-        assertEquals(5, q.takeQueueMs())
-        assertEquals(3, q.takeSentBytes())
-        assertEquals(0, q.takeSentBytes())
-    }
-
-    @Test
-    fun `with nothing going out the wait is the oldest packet's or the stuck write's`() {
-        var now = 0L
-        val q = H264ClientQueue(clock = { now })
-        assertEquals(0, q.takeQueueMs())  // idle
-        q.offer(p(1), key = true)
-        q.poll(0)
-        q.written(1, done = false)  // part of it went out, then the write got stuck
-        q.offer(p(2), key = false)
-        now = 50
-        q.takeQueueMs()             // the poll above counts once
-        now = 300
-        assertEquals(300, q.takeQueueMs())
-        q.written(0, done = true)
         q.poll(0); q.written(1, done = true)
-        now = 400
-        assertEquals(300, q.takeQueueMs())  // p(2) waited 300 before going out
+        q.poll(0); q.written(1, done = true)
+        assertEquals(5, q.takeQueueMs(), "shortest cleared wait")
+        assertEquals(3, q.takeSentBytes(), "sent bytes drained")
+        assertEquals(0, q.takeSentBytes(), "sent bytes reset")
+
+        var t = 0L
+        val stuck = H264ClientQueue(clock = { t })
+        assertEquals(0, stuck.takeQueueMs(), "idle")
+        stuck.offer(p(1), key = true)
+        stuck.poll(0)
+        stuck.written(1, done = false)
+        stuck.offer(p(2), key = false)
+        t = 50
+        stuck.takeQueueMs()
+        t = 300
+        assertEquals(300, stuck.takeQueueMs(), "stuck write age")
+        stuck.written(0, done = true)
+        stuck.poll(0); stuck.written(1, done = true)
+        t = 400
+        assertEquals(300, stuck.takeQueueMs(), "queued packet wait")
     }
 
     @Test
-    fun `a backlog older than its limit overflows like a full one`() {
+    fun `backlog age limit drops stale frames while ignoring in-flight keyframe send time`() {
         var now = 0L
         val q = H264ClientQueue(clock = { now })
         q.offer(p(1), key = true)
         now = 1_500
         q.maxWaitMs = Long.MAX_VALUE
-        assertFalse(q.offer(p(2), key = false))  // no limit: kept
+        assertFalse(q.offer(p(2), key = false), "no limit keeps old backlog")
         q.maxWaitMs = 1_000
-        assertTrue(q.offer(p(3), key = false))   // over it: dropped, and a keyframe asked for
+        assertTrue(q.offer(p(3), key = false), "age limit drops and asks for keyframe")
         assertEquals(0, q.size())
+
+        var t = 0L
+        val inFlight = H264ClientQueue(clock = { t })
+        inFlight.maxWaitMs = 1_000
+        inFlight.offer(p(1), key = true)
+        inFlight.poll(0)
+        inFlight.offer(p(2), key = false)
+        t = 1_500
+        assertFalse(inFlight.offer(p(3), key = false), "still sending keyframe: kept")
+        inFlight.written(1, done = true)
+        t = 2_400
+        assertFalse(inFlight.offer(p(4), key = false), "900 ms since keyframe sent: kept")
+        t = 2_600
+        assertTrue(inFlight.offer(p(5), key = false), "remaining backlog now past limit")
     }
 
     private class Catchup(val maxAgeMs: Long, val firstIsKey: Boolean, val keyAsks: Int, val delivered: Int)
@@ -186,38 +184,17 @@ class H264StreamTest {
         assertTrue(now.delivered > 0)
     }
 
-    @Test
-    fun `a keyframe that takes a while to go out doesn't count as lag`() {
-        var now = 0L
-        val q = H264ClientQueue(clock = { now })
-        q.maxWaitMs = 1_000
-        q.offer(p(1), key = true)
-        q.poll(0)                                // the keyframe starts going out
-        q.offer(p(2), key = false)
-        now = 1_500
-        assertFalse(q.offer(p(3), key = false))  // still sending it: kept
-        q.written(1, done = true)
-        now = 2_400
-        assertFalse(q.offer(p(4), key = false))  // 900 ms since it went: kept
-        now = 2_600
-        assertTrue(q.offer(p(5), key = false))   // the rest still waiting after that: real lag
-    }
-
     private fun hex(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
     private val seiHead = hex(0, 0, 0, 1, 0x06, 0x05, 25, 0x54, 0x45, 0x4C, 0x45, 0x53, 0x43, 0x4F, 0x50, 0x45, 0x2D, 0x54, 0x49, 0x4D, 0x45, 0x31, 0x31)
 
     @Test
-    fun `capture time SEI has the exact bytes for a plain value`() {
-        val sei = H264Stream.captureTimeSei(false, 0x0102030405060708L)
-        assertArrayEquals(seiHead + hex(1, 1, 2, 3, 4, 5, 6, 7, 8, 0x80), sei)
-    }
+    fun `capture time SEI wire format encodes plain values, escapes zero runs, and appends crop`() {
+        val plain = H264Stream.captureTimeSei(false, 0x0102030405060708L)
+        assertArrayEquals(seiHead + hex(1, 1, 2, 3, 4, 5, 6, 7, 8, 0x80), plain, "plain capture time SEI")
 
-    @Test
-    fun `capture time SEI escapes zero runs in the payload`() {
-        val sei = H264Stream.captureTimeSei(true, 0x0000000300000000L)
-        assertArrayEquals(seiHead + hex(0, 0, 3, 0, 0, 3, 3, 0, 0, 3, 0, 0, 0x80), sei)
-        // Removing emulation prevention gives the clock byte and time back
-        val body = sei.copyOfRange(seiHead.size, sei.size - 1)
+        val escaped = H264Stream.captureTimeSei(true, 0x0000000300000000L)
+        assertArrayEquals(seiHead + hex(0, 0, 3, 0, 0, 3, 3, 0, 0, 3, 0, 0, 0x80), escaped, "escaped zero-run SEI")
+        val body = escaped.copyOfRange(seiHead.size, escaped.size - 1)
         val raw = ArrayList<Byte>()
         var zeros = 0
         for (b in body) {
@@ -225,9 +202,17 @@ class H264StreamTest {
             raw.add(b)
             zeros = if (b.toInt() == 0) zeros + 1 else 0
         }
-        assertArrayEquals(hex(0, 0, 0, 0, 3, 0, 0, 0, 0), raw.toByteArray())
-        // No start-code lookalike inside the escaped payload
-        for (i in 0 until body.size - 2) assertFalse(body[i].toInt() == 0 && body[i + 1].toInt() == 0 && body[i + 2].toInt() in 0..2)
+        assertArrayEquals(hex(0, 0, 0, 0, 3, 0, 0, 0, 0), raw.toByteArray(), "unescaped payload round-trip")
+        for (i in 0 until body.size - 2) {
+            assertFalse(body[i].toInt() == 0 && body[i + 1].toInt() == 0 && body[i + 2].toInt() in 0..2, "no start-code lookalike at $i")
+        }
+
+        val withCrop = H264Stream.captureTimeSei(false, 0x0102030405060708L, floatArrayOf(1f, 2f, 0.5f, 0f))
+        val crop = hex(0x05, 32) + "TELESCOPE-CROP11".toByteArray(Charsets.US_ASCII) +
+            hex(0x3F, 0x80, 0, 0, 0x40, 0, 0, 3, 0, 0x3F, 0, 0, 3, 0, 0, 3, 0, 0, 3, 0, 0x80)
+        assertArrayEquals(seiHead + hex(1, 1, 2, 3, 4, 5, 6, 7, 8) + crop, withCrop, "time + escaped crop SEI")
+        assertEquals(0, H264Stream.captureTimeSei(null, 1, floatArrayOf(1f, 1f, 0.5f, 0.5f)).size, "crop omitted without time")
+        assertArrayEquals(H264Stream.captureTimeSei(true, 5), H264Stream.captureTimeSei(true, 5, null), "null crop matches plain")
     }
 
     @Test
@@ -250,17 +235,6 @@ class H264StreamTest {
             }
         }
         assertEquals(0, H264Stream.captureTimeSei(null, 1).size)
-    }
-
-    @Test
-    fun `a crop goes after the time in the same SEI, escaped, and only with a time`() {
-        val sei = H264Stream.captureTimeSei(false, 0x0102030405060708L, floatArrayOf(1f, 2f, 0.5f, 0f))
-        val crop = hex(0x05, 32) + "TELESCOPE-CROP11".toByteArray(Charsets.US_ASCII) +
-            // 1.0, 2.0, 0.5 and 0.0 as floats, with an 03 after each 00 00 that a 00 follows
-            hex(0x3F, 0x80, 0, 0, 0x40, 0, 0, 3, 0, 0x3F, 0, 0, 3, 0, 0, 3, 0, 0, 3, 0, 0x80)
-        assertArrayEquals(seiHead + hex(1, 1, 2, 3, 4, 5, 6, 7, 8) + crop, sei)
-        assertEquals(0, H264Stream.captureTimeSei(null, 1, floatArrayOf(1f, 1f, 0.5f, 0.5f)).size)
-        assertArrayEquals(H264Stream.captureTimeSei(true, 5), H264Stream.captureTimeSei(true, 5, null))
     }
 
     @Test
@@ -313,91 +287,64 @@ class H264StreamTest {
     }
 
     @Test
-    fun `the first frame at a new rate never gets the crop of the frame before`() {
-        // 30 fps at 2x, then 60 fps at 3x: the first 60 fps frame is 16.7 ms after the last 2x one, and its result is late
-        val log = CropLog()
-        for (k in 0..3) log.put(k * 33_333L, crop(2f))
-        val first = 3 * 33_333L + 16_666
-        Thread { Thread.sleep(5); log.put(first, crop(3f)) }.start()
-        assertArrayEquals(crop(3f), log.take(first, 2_000))
-    }
+    fun `crop log waits for late results across frame-rate jumps without stalling on wrong clocks`() {
+        val speedUp = CropLog()
+        for (k in 0..3) speedUp.put(k * 33_333L, crop(2f))
+        val firstFast = 3 * 33_333L + 16_666
+        Thread { Thread.sleep(5); speedUp.put(firstFast, crop(3f)) }.start()
+        assertArrayEquals(crop(3f), speedUp.take(firstFast, 2_000), "30 -> 60 fps jump waits for new crop")
 
-    @Test
-    fun `a late result after a drop to a slow rate is still waited for`() {
-        // 60 fps, then 15: the next frame comes 66.7 ms after the last result, more than twice the 60 fps interval
-        val log = CropLog()
-        for (k in 0..3) log.put(k * 16_667L, crop(1f))
-        val next = 3 * 16_667L + 66_667
-        Thread { Thread.sleep(5); log.put(next, crop(2f)) }.start()
-        assertArrayEquals(crop(2f), log.take(next, 2_000))
-    }
+        val slowDown = CropLog()
+        for (k in 0..3) slowDown.put(k * 16_667L, crop(1f))
+        val nextSlow = 3 * 16_667L + 66_667
+        Thread { Thread.sleep(5); slowDown.put(nextSlow, crop(2f)) }.start()
+        assertArrayEquals(crop(2f), slowDown.take(nextSlow, 2_000), "60 -> 15 fps drop waits for late result")
 
-    @Test
-    fun `the crop log waits only for the result that is next due`() {
         val log = CropLog()
         log.put(0, crop(1f))
         log.put(33_333, crop(1f))
-        // A time on the wrong clock (far from every result) or one whose result has been passed never holds the caller
         for (wrong in longArrayOf(5_000_000_000L, -500_000_000L, 20_000L)) {
             val start = System.nanoTime()
-            assertNull(log.take(wrong, 2_000))
+            assertNull(log.take(wrong, 2_000), "wrong clock $wrong")
             assertTrue(System.nanoTime() - start < 500_000_000L, "no wait for $wrong")
         }
-        // Misses in a row change nothing: the next frame is still found
         Thread { Thread.sleep(5); log.put(66_666, crop(2f)) }.start()
-        assertArrayEquals(crop(2f), log.take(66_670, 2_000))
+        assertArrayEquals(crop(2f), log.take(66_670, 2_000), "next frame still found after misses")
     }
 
     @Test
-    fun `an Android 13 camera on the realtime clock is matched however briefly the phone slept`() {
-        // The encoder keeps the sensor's clock, so its times are the results' own even with only 500 ms asleep
+    fun `crop log picks and waits on the likeliest clock without confusing older frames`() {
         val asleep = 500_000L
         val log = CropLog()
         log.begin(CropLog.offsetsUs(realtime = true, sensorBase = true, asleepUs = asleep))
         log.put(1_000_000, crop(1f))
         Thread { Thread.sleep(5); log.put(1_033_333, crop(2f)) }.start()
-        assertArrayEquals(crop(2f), log.take(1_033_333, 2_000), "the likeliest clock gets the wait")
-        // An older one moves them to the monotonic clock
-        assertEquals(asleep, CropLog.offsetsUs(realtime = true, sensorBase = false, asleepUs = asleep)[0])
-        assertArrayEquals(longArrayOf(0L), CropLog.offsetsUs(realtime = false, sensorBase = true, asleepUs = asleep))
+        assertArrayEquals(crop(2f), log.take(1_033_333, 2_000), "Android 13 realtime clock waited for")
+        assertEquals(asleep, CropLog.offsetsUs(realtime = true, sensorBase = false, asleepUs = asleep)[0], "older clock offset")
+        assertArrayEquals(longArrayOf(0L), CropLog.offsetsUs(realtime = false, sensorBase = true, asleepUs = asleep), "monotonic offset")
+
+        val tenFramesAsleep = 333_330L
+        val otherClock = CropLog()
+        otherClock.begin(longArrayOf(tenFramesAsleep, 0L))
+        for (k in 0..9) otherClock.put(1_000_000 + k * 33_333L, crop(1f))
+        Thread { Thread.sleep(5); otherClock.put(1_000_000 + tenFramesAsleep, crop(2f)) }.start()
+        assertArrayEquals(crop(2f), otherClock.take(1_000_000, 2_000), "older frame on other clock not mistaken for late frame")
     }
 
     @Test
-    fun `an older frame on the other clock is never taken for a late frame`() {
-        // Asleep for exactly ten frames: on the other clock this frame's time is the first frame's, long logged
-        val asleep = 333_330L
-        val log = CropLog()
-        log.begin(longArrayOf(asleep, 0L))
-        for (k in 0..9) log.put(1_000_000 + k * 33_333L, crop(1f))
-        Thread { Thread.sleep(5); log.put(1_000_000 + asleep, crop(2f)) }.start()
-        assertArrayEquals(crop(2f), log.take(1_000_000, 2_000), "the likeliest clock's result is waited for first")
-    }
-
-    @Test
-    fun `a new encoder starts over with its own clock`() {
+    fun `crop log promotes a matching alternate clock and resets cleanly on begin`() {
         val asleep = 500_000L
         val log = CropLog()
         log.begin(longArrayOf(0L, asleep))
         for (k in 0..3) log.put(asleep + k * 33_333L, crop(1f))
-        for (k in 0..3) log.take(k * 33_333L, 0)
-        // Promoted to the other clock; a lens switch begins again, and the log is empty with the new order
-        log.begin(longArrayOf(0L))
-        assertNull(log.take(0, 0))
-        log.put(0, crop(3f))
-        assertArrayEquals(crop(3f), log.take(0, 0))
-    }
-
-    @Test
-    fun `a clock that keeps matching when the likeliest doesn't becomes the likeliest`() {
-        val asleep = 500_000L
-        val log = CropLog()
-        // Taken to keep the sensor's clock, but this camera moved its frames to the monotonic one
-        log.begin(longArrayOf(0L, asleep))
-        for (k in 0..3) log.put(asleep + k * 33_333L, crop(1f))
-        for (k in 0..3) assertArrayEquals(crop(1f), log.take(k * 33_333L, 0), "found on the other clock")
-        // Now promoted, a late result on it is waited for
+        for (k in 0..3) assertArrayEquals(crop(1f), log.take(k * 33_333L, 0), "found on alternate clock")
         val next = 4 * 33_333L
         Thread { Thread.sleep(5); log.put(asleep + next, crop(2f)) }.start()
-        assertArrayEquals(crop(2f), log.take(next, 2_000))
+        assertArrayEquals(crop(2f), log.take(next, 2_000), "promoted clock waited for")
+
+        log.begin(longArrayOf(0L))
+        assertNull(log.take(0, 0), "begin clears prior entries")
+        log.put(0, crop(3f))
+        assertArrayEquals(crop(3f), log.take(0, 0), "fresh encoder uses new clock order")
     }
 }

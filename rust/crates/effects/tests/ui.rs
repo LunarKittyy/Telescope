@@ -54,12 +54,8 @@ fn compile(plugin: &mut dyn Plugin) -> slint_interpreter::ComponentDefinition {
 }
 
 #[test]
-fn the_colour_grading_card_compiles() {
+fn colour_grading_and_transforms_cards_compile() {
     compile(&mut ColourGradingPlugin::new());
-}
-
-#[test]
-fn the_transforms_card_compiles() {
     compile(&mut TransformsPlugin::new());
 }
 
@@ -168,17 +164,9 @@ fn the_cards_have_what_their_plugins_use() {
         "trigger-picked", "page-toggled", "new-link-clicked", "address-picked", "copy-clicked", "url-edited", "method-picked", "on-edited",
         "off-edited", "test-clicked", "sign-reset-clicked", "webhook-reset-clicked",
     ]);
-}
-
-#[test]
-fn the_chroma_key_card_compiles() {
     let mut chroma = ChromaKeyPlugin::new();
     compile(&mut chroma);
     has_what_the_plugin_uses(&mut chroma, &["reset-clicked"]);
-}
-
-#[test]
-fn the_fun_pack_card_compiles() {
     let mut fun = FunPackPlugin::new();
     compile(&mut fun);
     has_what_the_plugin_uses(&mut fun, &["reset-clicked"]);

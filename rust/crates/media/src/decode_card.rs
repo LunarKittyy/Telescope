@@ -162,25 +162,20 @@ mod tests {
     const NVIDIA: u32 = 0x10de;
 
     #[test]
-    fn finds_the_adapter_by_vendor_and_device() {
+    fn adapter_matching_rules() {
         let list = [(0, NVIDIA, 0x1c20, false), (1, INTEL, 0x591b, false)];
         assert_eq!(find(&list, INTEL, 0x591b), Some(1));
         assert_eq!(find(&list, NVIDIA, 0x1c20), Some(0));
-    }
+        assert_eq!(find(&list, INTEL, 0x1c20), None, "vendor mismatch");
+        assert_eq!(find(&list, INTEL, 0x9999), None, "device mismatch");
+        assert_eq!(find(&[], INTEL, 0x591b), None, "empty list");
 
-    #[test]
-    fn needs_both_ids_to_match() {
-        let list = [(0, NVIDIA, 0x1c20, false), (1, INTEL, 0x591b, false)];
-        assert_eq!(find(&list, INTEL, 0x1c20), None);
-        assert_eq!(find(&list, INTEL, 0x9999), None);
-        assert_eq!(find(&[], INTEL, 0x591b), None);
-    }
+        let sw = [(0, 0x1414, 0x8c, true), (1, 0x1414, 0x8c, false)];
+        assert_eq!(find(&sw, 0x1414, 0x8c), Some(1), "skips software adapter");
+        assert_eq!(find(&sw[..1], 0x1414, 0x8c), None, "only software adapter");
 
-    #[test]
-    fn skips_software_adapters() {
-        let list = [(0, 0x1414, 0x8c, true), (1, 0x1414, 0x8c, false)];
-        assert_eq!(find(&list, 0x1414, 0x8c), Some(1));
-        assert_eq!(find(&list[..1], 0x1414, 0x8c), None);
+        let twins = [(0, NVIDIA, 0x1c20, false), (1, NVIDIA, 0x1c20, false)];
+        assert_eq!(find(&twins, NVIDIA, 0x1c20), Some(0), "first of identical cards");
     }
 
     #[cfg(target_os = "linux")]
@@ -190,35 +185,25 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn a_node_is_found_by_exact_bus_address() {
-        let nodes = [node("renderD128", NVIDIA, 0x1c20, "0000:01:00.0"), node("renderD129", NVIDIA, 0x1c20, "0000:02:00.0")];
-        assert_eq!(find_node(&nodes, NVIDIA, 0x1c20, "0000:02:00.0").as_deref(), Some("/dev/dri/renderD129"));
-        assert_eq!(find_node(&nodes, NVIDIA, 0x1c20, "0000:02:00.0".to_uppercase().as_str()).as_deref(), Some("/dev/dri/renderD129"));
-        // A known address that no node has isn't matched by vendor and device
-        assert_eq!(find_node(&nodes, NVIDIA, 0x1c20, "0000:09:00.0"), None);
-    }
+    fn find_node_by_bus_address_or_unique_id() {
+        let same_id = [node("renderD128", NVIDIA, 0x1c20, "0000:01:00.0"), node("renderD129", NVIDIA, 0x1c20, "0000:02:00.0")];
+        assert_eq!(find_node(&same_id, NVIDIA, 0x1c20, "0000:02:00.0").as_deref(), Some("/dev/dri/renderD129"));
+        assert_eq!(find_node(&same_id, NVIDIA, 0x1c20, "0000:02:00.0".to_uppercase().as_str()).as_deref(), Some("/dev/dri/renderD129"));
+        assert_eq!(find_node(&same_id, NVIDIA, 0x1c20, "0000:09:00.0"), None, "missing bus does not fall back to id");
+        assert_eq!(find_node(&same_id, NVIDIA, 0x1c20, ""), None, "ambiguous twin ids");
 
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn without_a_bus_address_only_a_unique_vendor_and_device_matches() {
-        let nodes = [node("renderD128", INTEL, 0x591b, "0000:00:02.0"), node("renderD129", NVIDIA, 0x1c20, "0000:01:00.0")];
-        assert_eq!(find_node(&nodes, NVIDIA, 0x1c20, "").as_deref(), Some("/dev/dri/renderD129"));
-        assert_eq!(find_node(&nodes, 0x1002, 0x7550, "0000:03:00.0"), None);
+        let distinct = [node("renderD128", INTEL, 0x591b, "0000:00:02.0"), node("renderD129", NVIDIA, 0x1c20, "0000:01:00.0")];
+        assert_eq!(find_node(&distinct, NVIDIA, 0x1c20, "").as_deref(), Some("/dev/dri/renderD129"));
+        assert_eq!(find_node(&distinct, 0x1002, 0x7550, "0000:03:00.0"), None);
         assert_eq!(find_node(&[], INTEL, 0x591b, ""), None);
-        let twins = [node("renderD128", NVIDIA, 0x1c20, "0000:01:00.0"), node("renderD129", NVIDIA, 0x1c20, "0000:02:00.0")];
-        assert_eq!(find_node(&twins, NVIDIA, 0x1c20, ""), None);
     }
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn sysfs_ids_parse() {
+    fn sysfs_ids_and_render_nodes_parsing() {
         assert_eq!(parse_id("0x1002\n"), Some(0x1002));
         assert_eq!(parse_id("nonsense"), None);
-    }
 
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn render_nodes_are_read_from_a_sysfs_like_folder() {
         let root = telescope_core::testing::scratch_dir("render-nodes");
         let bus = root.join("pci/0000:03:00.0");
         std::fs::create_dir_all(&bus).unwrap();
@@ -242,11 +227,5 @@ mod tests {
         assert_eq!(picked(), Some((NVIDIA, 0x1c20)));
         assert!(!retry_on_default_node(true), "no node was handed out for the new card yet");
         assert!(!retry_on_default_node(false));
-    }
-
-    #[test]
-    fn takes_the_first_of_two_identical_cards() {
-        let list = [(0, NVIDIA, 0x1c20, false), (1, NVIDIA, 0x1c20, false)];
-        assert_eq!(find(&list, NVIDIA, 0x1c20), Some(0));
     }
 }

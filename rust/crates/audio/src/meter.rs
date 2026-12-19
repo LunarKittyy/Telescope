@@ -136,7 +136,7 @@ mod tests {
     }
 
     #[test]
-    fn peak_holds_then_sinks() {
+    fn peak_holds_moves_up_and_sinks() {
         let (mut m, t) = meter();
         m.set_level(0.5, 0.1, false);
         let held = m.held_db();
@@ -144,46 +144,40 @@ mod tests {
             *t.lock().unwrap() += 0.1;
             m.set_level(0.01, 0.01, false);
         }
-        assert_eq!(m.held_db(), held); // still holding
+        assert_eq!(m.held_db(), held, "still holding before hold duration");
         for _ in 0..5 {
             *t.lock().unwrap() += 0.1;
             m.set_level(0.01, 0.01, false);
         }
-        assert!(m.held_db() < held);
-    }
+        assert!(m.held_db() < held, "sinks after hold duration");
 
-    #[test]
-    fn a_louder_peak_moves_the_hold_up_at_once() {
         let (mut m, t) = meter();
         m.set_level(0.1, 0.05, false);
         *t.lock().unwrap() += 0.03;
         m.set_level(0.8, 0.3, false);
-        assert!((m.held_db() - to_db(0.8)).abs() < 1e-9);
+        assert!((m.held_db() - to_db(0.8)).abs() < 1e-9, "louder peak moves hold up immediately");
     }
 
     #[test]
-    fn clip_light_latches_for_a_while_and_a_click_clears_it() {
+    fn clip_and_limit_indicators() {
         let (mut m, t) = meter();
         m.set_level(0.9, 0.3, false);
-        assert!(!m.clipping());
+        assert!(!m.clipping(), "0.9 does not clip");
         m.set_level(1.0, 0.5, false);
         *t.lock().unwrap() += CLIP_HOLD_S - 0.1;
         m.set_level(0.01, 0.01, false);
-        assert!(m.clipping());
+        assert!(m.clipping(), "clip latches for hold window");
         *t.lock().unwrap() += 0.2;
-        assert!(!m.clipping());
+        assert!(!m.clipping(), "clip clears after hold window");
         m.set_level(1.0, 0.5, false);
         m.click();
-        assert!(!m.clipping());
-    }
+        assert!(!m.clipping(), "click clears clip");
 
-    #[test]
-    fn limiting_lights_the_dot_without_counting_as_a_clip() {
         let (mut m, t) = meter();
         m.set_level(0.89, 0.3, true);
-        assert!(m.limiting() && !m.clipping());
-        assert_eq!(m.props()["lit"], "limit");
+        assert!(m.limiting() && !m.clipping(), "limiting does not count as clip");
+        assert_eq!(m.props()["lit"], "limit", "limit indicator prop");
         *t.lock().unwrap() += CLIP_HOLD_S + 0.1;
-        assert!(!m.limiting());
+        assert!(!m.limiting(), "limit indicator expires");
     }
 }

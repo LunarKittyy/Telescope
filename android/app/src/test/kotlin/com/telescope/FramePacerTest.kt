@@ -15,19 +15,15 @@ class FramePacerTest {
     }
 
     @Test
-    fun `keeps the rate asked for, evenly`() {
+    fun `keeps capped rates evenly and passes every frame when uncapped or at camera rate`() {
         for (cap in listOf(24, 20, 15)) {
             val ts = kept(cap)
             assertTrue(ts.size in cap * 10 - 2..cap * 10 + 2, "$cap fps kept ${ts.size} in 10 s")
             val gaps = ts.zipWithNext { a, b -> (b - a) / 1_000_000 }
             assertTrue(gaps.all { it <= 70 }, "$cap fps: no gap over two camera frames, got ${gaps.max()} ms")
         }
-    }
-
-    @Test
-    fun `no cap, or one at the camera's rate, keeps every frame`() {
-        assertEquals(300, kept(null).size)
-        assertEquals(300, kept(30).size)
+        assertEquals(300, kept(null).size, "no cap keeps all")
+        assertEquals(300, kept(30).size, "cap at camera rate keeps all")
     }
 
     @Test

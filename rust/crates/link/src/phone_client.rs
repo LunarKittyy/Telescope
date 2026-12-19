@@ -1012,55 +1012,6 @@ mod tests {
     }
 
     #[test]
-    fn rapid_updates_coalesce_to_latest_value() {
-        let phone = Recorder::new();
-        let client = phone.client("tok");
-        phone.hold(true);
-        client.send(&json!({"action": "camera", "id": "hold"}));
-        phone.wait_for(1);
-        for v in [100, 200, 300] {
-            client.send(&json!({"action": "iso", "value": v}));
-        }
-        client.send(&json!({"action": "camera", "id": "after-iso"}));
-        phone.hold(false);
-        phone.wait_for(3);
-        assert_eq!(phone.received(), [json!({"action": "camera", "id": "hold", "reset_zoom": "1"}), json!({"action": "iso", "value": 300}),
-                                      json!({"action": "camera", "id": "after-iso", "reset_zoom": "1"})]);
-        client.close();
-    }
-
-    #[test]
-    fn zoom_goes_out_at_most_ten_times_a_second_without_holding_anything_else_back() {
-        let sent: Arc<Mutex<Vec<(Instant, Value)>>> = Arc::default();
-        let log = sent.clone();
-        let sender: Sender = Box::new(move |_: &str, params: &Value| {
-            log.lock().unwrap().push((Instant::now(), params.clone()));
-            true
-        });
-        let client = ControlClient::unstarted("http://phone/video", PhoneAuth::new("tok", ""), Retry::default(), Some(sender));
-        let worker = client.clone();
-        let thread = std::thread::spawn(move || worker.run_worker());
-        // A framing that moves every frame for half a second
-        for k in 0..15 {
-            client.send(&json!({"action": "zoom", "crop": k}));
-            if k == 1 {
-                client.send(&json!({"action": "iso", "value": 100}));
-            }
-            std::thread::sleep(Duration::from_millis(33));
-        }
-        std::thread::sleep(Duration::from_millis(250));
-        client.end_queue();
-        thread.join().unwrap();
-        let sent = sent.lock().unwrap();
-        let zooms: Vec<&(Instant, Value)> = sent.iter().filter(|(_, p)| p["action"] == "zoom").collect();
-        assert!(zooms.windows(2).all(|w| w[1].0 - w[0].0 >= Duration::from_millis(95)), "{sent:?}");
-        assert!(zooms.len() <= 6, "{} zooms", zooms.len());
-        assert_eq!(zooms.last().unwrap().1["crop"], 14, "the last framing gets there");
-        let iso = sent.iter().position(|(_, p)| p["action"] == "iso").unwrap();
-        assert!(iso <= 2, "a zoom that waits holds nothing else back: {sent:?}");
-    }
-
-    #[test]
     fn the_zoom_of_the_lens_before_doesnt_follow_a_lens_switch() {
         let sent: Arc<Mutex<Vec<Value>>> = Arc::default();
         let log = sent.clone();
@@ -1201,36 +1152,84 @@ mod tests {
     }
 
     #[test]
-    fn non_coalescing_actions_preserve_order() {
-        let phone = Recorder::new();
-        let client = phone.client("tok");
-        phone.hold(true);
-        client.send(&json!({"action": "camera", "id": "cam0"}));
-        phone.wait_for(1);
-        client.send(&json!({"action": "camera", "id": "cam1"}));
-        client.send(&json!({"action": "camera", "id": "cam2"}));
-        phone.hold(false);
-        phone.wait_for(3);
-        assert_eq!(phone.received(), [json!({"action": "camera", "id": "cam0", "reset_zoom": "1"}), json!({"action": "camera", "id": "cam1", "reset_zoom": "1"}),
-                                      json!({"action": "camera", "id": "cam2", "reset_zoom": "1"})]);
-        client.close();
-    }
-
-    #[test]
-    fn every_next_or_previous_reaches_the_phone() {
-        let phone = Recorder::new();
-        let client = phone.client("tok");
-        phone.hold(true);
-        client.send(&json!({"action": "camera", "id": "hold"}));
-        phone.wait_for(1);
-        for by in [1, 1, -1] {
-            client.send(&json!({"action": "notes_scroll", "by": by}));
+    fn phone_controls_preserve_order_except_for_coalescible_values() {
+        {
+            let phone = Recorder::new();
+            let client = phone.client("tok");
+            phone.hold(true);
+            client.send(&json!({"action": "camera", "id": "hold"}));
+            phone.wait_for(1);
+            for v in [100, 200, 300] {
+                client.send(&json!({"action": "iso", "value": v}));
+            }
+            client.send(&json!({"action": "camera", "id": "after-iso"}));
+            phone.hold(false);
+            phone.wait_for(3);
+            assert_eq!(phone.received(), [json!({"action": "camera", "id": "hold", "reset_zoom": "1"}), json!({"action": "iso", "value": 300}),
+                                          json!({"action": "camera", "id": "after-iso", "reset_zoom": "1"})], "coalescing");
+            client.close();
         }
-        phone.hold(false);
-        phone.wait_for(4);
-        let by: Vec<Value> = phone.received()[1..].iter().map(|r| r["by"].clone()).collect();
-        assert_eq!(by, [json!(1), json!(1), json!(-1)]);
-        client.close();
+
+        {
+            let sent: Arc<Mutex<Vec<(Instant, Value)>>> = Arc::default();
+            let log = sent.clone();
+            let sender: Sender = Box::new(move |_: &str, params: &Value| {
+                log.lock().unwrap().push((Instant::now(), params.clone()));
+                true
+            });
+            let client = ControlClient::unstarted("http://phone/video", PhoneAuth::new("tok", ""), Retry::default(), Some(sender));
+            let worker = client.clone();
+            let thread = std::thread::spawn(move || worker.run_worker());
+            // A framing that moves every frame for half a second
+            for k in 0..15 {
+                client.send(&json!({"action": "zoom", "crop": k}));
+                if k == 1 {
+                    client.send(&json!({"action": "iso", "value": 100}));
+                }
+                std::thread::sleep(Duration::from_millis(33));
+            }
+            std::thread::sleep(Duration::from_millis(250));
+            client.end_queue();
+            thread.join().unwrap();
+            let sent = sent.lock().unwrap();
+            let zooms: Vec<&(Instant, Value)> = sent.iter().filter(|(_, p)| p["action"] == "zoom").collect();
+            assert!(zooms.windows(2).all(|w| w[1].0 - w[0].0 >= Duration::from_millis(95)), "zoom rate limit: {sent:?}");
+            assert!(zooms.len() <= 6, "zoom rate limit: {} zooms", zooms.len());
+            assert_eq!(zooms.last().unwrap().1["crop"], 14, "zoom rate limit: the last framing gets there");
+            let iso = sent.iter().position(|(_, p)| p["action"] == "iso").unwrap();
+            assert!(iso <= 2, "zoom rate limit: a zoom that waits holds nothing else back: {sent:?}");
+        }
+
+        {
+            let phone = Recorder::new();
+            let client = phone.client("tok");
+            phone.hold(true);
+            client.send(&json!({"action": "camera", "id": "cam0"}));
+            phone.wait_for(1);
+            client.send(&json!({"action": "camera", "id": "cam1"}));
+            client.send(&json!({"action": "camera", "id": "cam2"}));
+            phone.hold(false);
+            phone.wait_for(3);
+            assert_eq!(phone.received(), [json!({"action": "camera", "id": "cam0", "reset_zoom": "1"}), json!({"action": "camera", "id": "cam1", "reset_zoom": "1"}),
+                                          json!({"action": "camera", "id": "cam2", "reset_zoom": "1"})], "non-coalescing actions");
+            client.close();
+        }
+
+        {
+            let phone = Recorder::new();
+            let client = phone.client("tok");
+            phone.hold(true);
+            client.send(&json!({"action": "camera", "id": "hold"}));
+            phone.wait_for(1);
+            for by in [1, 1, -1] {
+                client.send(&json!({"action": "notes_scroll", "by": by}));
+            }
+            phone.hold(false);
+            phone.wait_for(4);
+            let by: Vec<Value> = phone.received()[1..].iter().map(|r| r["by"].clone()).collect();
+            assert_eq!(by, [json!(1), json!(1), json!(-1)], "next and previous");
+            client.close();
+        }
     }
 
     #[test]
@@ -1244,31 +1243,59 @@ mod tests {
     }
 
     #[test]
-    fn close_stops_accepting_new_requests() {
-        let phone = Recorder::new();
-        let client = phone.client("tok");
-        assert!(!client.closed());
-        client.close();
-        assert!(client.closed());
-        // the worker's thread lets go of the client when it ends
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while Arc::strong_count(&client.inner) > 1 {
-            assert!(Instant::now() < deadline, "the worker still runs");
-            std::thread::sleep(Duration::from_millis(5));
+    fn closing_phone_controls_ends_acceptance_pending_requests_and_retries() {
+        {
+            let phone = Recorder::new();
+            let client = phone.client("tok");
+            assert!(!client.closed(), "new requests after close");
+            client.close();
+            assert!(client.closed(), "new requests after close");
+            // the worker's thread lets go of the client when it ends
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while Arc::strong_count(&client.inner) > 1 {
+                assert!(Instant::now() < deadline, "new requests after close: the worker still runs");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            client.send(&json!({"action": "iso", "value": 1}));
+            assert!(client.drain_queue().is_empty(), "new requests after close");
+            assert!(phone.received().is_empty(), "new requests after close");
         }
-        client.send(&json!({"action": "iso", "value": 1}));
-        assert!(client.drain_queue().is_empty());
-        assert!(phone.received().is_empty());
-    }
 
-    #[test]
-    fn close_cancels_queued_and_pending_requests() {
-        let (client, tries) = scripted(vec![], quick());
-        client.send(&json!({"action": "iso", "value": 100}));
-        client.send(&json!({"action": "camera", "id": "cam0"}));
-        client.close();
-        client.run_worker();
-        assert!(tries.lock().unwrap().is_empty());
+        {
+            let (client, tries) = scripted(vec![], quick());
+            client.send(&json!({"action": "iso", "value": 100}));
+            client.send(&json!({"action": "camera", "id": "cam0"}));
+            client.close();
+            client.run_worker();
+            assert!(tries.lock().unwrap().is_empty(), "queued and pending work");
+        }
+
+        {
+            let (client, _) = scripted(vec![], quick());
+            client.close();
+            client.close();
+            assert!(client.closed(), "repeated close");
+            assert_eq!(client.drain_queue(), [None], "repeated close: the one Stop");
+        }
+
+        {
+            let slot: Arc<Mutex<Option<ControlClient>>> = Arc::default();
+            let (tries, s) = (Arc::new(Mutex::new(0)), slot.clone());
+            let count = tries.clone();
+            let sender: Sender = Box::new(move |_, _| {
+                *count.lock().unwrap() += 1;
+                if let Some(c) = s.lock().unwrap().as_ref() {
+                    c.close(); // Stop, while the first try hangs on a stalled link
+                }
+                false
+            });
+            let client = ControlClient::unstarted("http://phone/video", PhoneAuth::new("tok", ""),
+                                                  Retry { first_wait: Duration::from_secs(5), ..quick() }, Some(sender));
+            *slot.lock().unwrap() = Some(client.clone());
+            let started = Instant::now();
+            client.deliver(&json!({"action": "camera", "id": "0"}));
+            assert!(*tries.lock().unwrap() == 1 && started.elapsed() < Duration::from_secs(1), "retry after close");
+        }
     }
 
     #[test]
@@ -1316,59 +1343,59 @@ mod tests {
     }
 
     #[test]
-    fn get_state_decodes_json_and_sends_auth_header() {
-        let (server, client) = state_server(200, r#"{"battery": 81}"#);
-        assert_eq!(client.get_state(), Some(json!({"battery": 81, ASKED: 0, STATE_READ_TICKET: 1})));
-        let seen = server.seen.lock().unwrap();
-        assert_eq!((seen[0].path.as_str(), seen[0].auth.as_deref()), ("/state", Some("Bearer tok123")));
-        drop(seen);
-        // Python's read_count: the decoded reply above is the body, read through to its end
-        let silent = silent_phone();
-        let started = Instant::now();
-        assert_eq!(ControlClient::unstarted(&format!("{}/video", silent.base(false)), PhoneAuth::new("tok", ""), quick(), None).get_state(), None);
-        took_about(started, 4.0);
+    fn get_state_accepts_an_authenticated_json_object_only() {
+        {
+            let (server, client) = state_server(200, r#"{"battery": 81}"#);
+            assert_eq!(client.get_state(), Some(json!({"battery": 81, ASKED: 0, STATE_READ_TICKET: 1})), "valid state and auth");
+            let seen = server.seen.lock().unwrap();
+            assert_eq!((seen[0].path.as_str(), seen[0].auth.as_deref()), ("/state", Some("Bearer tok123")), "valid state and auth");
+            drop(seen);
+            // Python's read_count: the decoded reply above is the body, read through to its end
+            let silent = silent_phone();
+            let started = Instant::now();
+            assert_eq!(ControlClient::unstarted(&format!("{}/video", silent.base(false)), PhoneAuth::new("tok", ""), quick(), None).get_state(), None, "valid state and auth");
+            took_about(started, 4.0);
+        }
+
+        {
+            let offline = ControlClient::unstarted("http://127.0.0.1:1/video", PhoneAuth::new("tok", ""), quick(), None);
+            assert_eq!(offline.get_state(), None, "transport or JSON failure");
+            assert_eq!(state_server(200, "not-json").1.get_state(), None, "transport or JSON failure");
+        }
+
+        {
+            assert_eq!(state_server(200, "[1, 2]").1.get_state(), None, "non-object JSON");
+        }
     }
 
     #[test]
-    fn get_state_returns_none_on_transport_or_json_error() {
-        let offline = ControlClient::unstarted("http://127.0.0.1:1/video", PhoneAuth::new("tok", ""), quick(), None);
-        assert_eq!(offline.get_state(), None);
-        assert_eq!(state_server(200, "not-json").1.get_state(), None);
-    }
+    fn send_now_sends_utf8_json_and_handles_transport_errors() {
+        {
+            let (server, _) = state_server(200, "ok");
+            assert!(send_now(&PhoneAuth::new("tok123", ""), &server.base(false), &json!({"action": "camera", "id": "wide angle"})), "authenticated JSON");
+            let seen = server.seen.lock().unwrap();
+            assert_eq!((seen[0].method.as_str(), seen[0].path.as_str(), seen[0].auth.as_deref()), ("POST", "/control", Some("Bearer tok123")), "authenticated JSON");
+            assert_eq!(seen.len(), 1, "authenticated JSON");
+            assert_eq!(seen[0].content_type.as_deref(), Some("application/json"), "authenticated JSON");
+            assert_eq!(serde_json::from_slice::<Value>(&seen[0].body).unwrap(), json!({"action": "camera", "id": "wide angle"}), "authenticated JSON");
+            drop(seen);
+            // Python's read_count: a_reply_cut_off_mid_body_is_worth_sending_again shows the reply is read to its end
+            let silent = silent_phone();
+            let started = Instant::now();
+            assert!(!send_now(&PhoneAuth::new("tok", ""), &silent.base(false), &json!({"action": "iso", "value": 100})), "authenticated JSON");
+            took_about(started, 3.0);
+        }
 
-    #[test]
-    fn get_state_returns_none_for_json_that_is_not_an_object() {
-        assert_eq!(state_server(200, "[1, 2]").1.get_state(), None);
-    }
+        {
+            let (server, _) = state_server(200, "ok");
+            send_now(&PhoneAuth::new("tok", ""), &server.base(false), &json!({"action": "notes", "text": "Привет"}));
+            let body = server.seen.lock().unwrap()[0].body.clone();
+            assert!(String::from_utf8(body).unwrap().contains("Привет"), "UTF-8 text");
+        }
 
-    #[test]
-    fn send_now_posts_json_body_with_auth_header() {
-        let (server, _) = state_server(200, "ok");
-        assert!(send_now(&PhoneAuth::new("tok123", ""), &server.base(false), &json!({"action": "camera", "id": "wide angle"})));
-        let seen = server.seen.lock().unwrap();
-        assert_eq!((seen[0].method.as_str(), seen[0].path.as_str(), seen[0].auth.as_deref()), ("POST", "/control", Some("Bearer tok123")));
-        assert_eq!(seen.len(), 1);
-        assert_eq!(seen[0].content_type.as_deref(), Some("application/json"));
-        assert_eq!(serde_json::from_slice::<Value>(&seen[0].body).unwrap(), json!({"action": "camera", "id": "wide angle"}));
-        drop(seen);
-        // Python's read_count: a_reply_cut_off_mid_body_is_worth_sending_again shows the reply is read to its end
-        let silent = silent_phone();
-        let started = Instant::now();
-        assert!(!send_now(&PhoneAuth::new("tok", ""), &silent.base(false), &json!({"action": "iso", "value": 100})));
-        took_about(started, 3.0);
-    }
-
-    #[test]
-    fn send_now_sends_text_as_utf8_not_escapes() {
-        let (server, _) = state_server(200, "ok");
-        send_now(&PhoneAuth::new("tok", ""), &server.base(false), &json!({"action": "notes", "text": "Привет"}));
-        let body = server.seen.lock().unwrap()[0].body.clone();
-        assert!(String::from_utf8(body).unwrap().contains("Привет"));
-    }
-
-    #[test]
-    fn send_now_swallows_transport_errors() {
-        assert!(!send_now(&PhoneAuth::new("tok", ""), "http://127.0.0.1:1", &json!({"action": "iso", "value": 100})));
+        {
+            assert!(!send_now(&PhoneAuth::new("tok", ""), "http://127.0.0.1:1", &json!({"action": "iso", "value": 100})), "transport failure");
+        }
     }
 
     #[test]
@@ -1383,15 +1410,6 @@ mod tests {
             let _ = conn.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{\"ok\"");
         });
         assert!(!send_now(&PhoneAuth::new("tok", ""), &format!("http://127.0.0.1:{port}/v1"), &json!({"action": "iso", "value": 100})));
-    }
-
-    #[test]
-    fn close_is_idempotent() {
-        let (client, _) = scripted(vec![], quick());
-        client.close();
-        client.close();
-        assert!(client.closed());
-        assert_eq!(client.drain_queue(), [None], "the one Stop");
     }
 
     #[test]
@@ -1424,26 +1442,6 @@ mod tests {
         client.deliver(&json!({"action": "iso", "value": 100}));
         let n = tries.lock().unwrap().len();
         assert!((2..20).contains(&n), "{n}");
-    }
-
-    #[test]
-    fn close_ends_the_retries() {
-        let slot: Arc<Mutex<Option<ControlClient>>> = Arc::default();
-        let (tries, s) = (Arc::new(Mutex::new(0)), slot.clone());
-        let count = tries.clone();
-        let sender: Sender = Box::new(move |_, _| {
-            *count.lock().unwrap() += 1;
-            if let Some(c) = s.lock().unwrap().as_ref() {
-                c.close(); // Stop, while the first try hangs on a stalled link
-            }
-            false
-        });
-        let client = ControlClient::unstarted("http://phone/video", PhoneAuth::new("tok", ""),
-                                              Retry { first_wait: Duration::from_secs(5), ..quick() }, Some(sender));
-        *slot.lock().unwrap() = Some(client.clone());
-        let started = Instant::now();
-        client.deliver(&json!({"action": "camera", "id": "0"}));
-        assert!(*tries.lock().unwrap() == 1 && started.elapsed() < Duration::from_secs(1));
     }
 
     #[test]

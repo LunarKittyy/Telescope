@@ -7,30 +7,18 @@ import org.junit.jupiter.api.Test
 class RemoteStartNoticeTest {
 
     @Test
-    fun `a remote start is announced once however often the app opens`() {
+    fun `announces each remote start once when streaming and stays silent for local or not-yet-streaming starts`() {
         val notice = RemoteStartNotice()
         notice.started(remotely = true)
-        assertTrue(notice.take(streaming = true))
-        assertFalse(notice.take(streaming = true))
-        assertFalse(notice.take(streaming = true))
-    }
+        assertFalse(notice.take(streaming = false), "not yet streaming")
+        assertTrue(notice.take(streaming = true), "first remote start announced")
+        assertFalse(notice.take(streaming = true), "announced once only")
+        assertFalse(notice.take(streaming = true), "still silent")
 
-    @Test
-    fun `nothing is announced before the stream is up or for a start on the phone`() {
-        val notice = RemoteStartNotice()
-        notice.started(remotely = true)
-        assertFalse(notice.take(streaming = false))
-        assertTrue(notice.take(streaming = true))
         notice.started(remotely = false)
-        assertFalse(notice.take(streaming = true))
-    }
+        assertFalse(notice.take(streaming = true), "local start not announced")
 
-    @Test
-    fun `the next remote start is announced again`() {
-        val notice = RemoteStartNotice()
         notice.started(remotely = true)
-        notice.take(streaming = true)
-        notice.started(remotely = true)
-        assertTrue(notice.take(streaming = true))
+        assertTrue(notice.take(streaming = true), "subsequent remote start announced again")
     }
 }

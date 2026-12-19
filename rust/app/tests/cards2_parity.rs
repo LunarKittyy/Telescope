@@ -63,16 +63,12 @@ fn settings_load_and_save_as_python_does() {
 }
 
 #[test]
-fn webhook_addresses_are_judged_as_python_does() {
-    for case in json_of("on_air.json")["problems"].as_array().unwrap() {
+fn legacy_webhook_addresses_and_requests_are_compatible() {
+    let all = json_of("on_air.json");
+    for case in all["problems"].as_array().unwrap() {
         let url = case["url"].as_str().unwrap();
         assert_eq!(!on_air::webhook_problem(url).is_empty(), case["problem"].as_bool().unwrap(), "{url:?}");
     }
-}
-
-#[test]
-fn webhooks_are_built_as_python_builds_them() {
-    let all = json_of("on_air.json");
     let requests = all["requests"].as_array().unwrap();
     assert!(requests.len() > 500);
     for case in requests {
@@ -113,7 +109,7 @@ fn photo_options_are_chosen_as_python_chooses_them() {
 }
 
 #[test]
-fn wifi_codes_and_links_are_read_as_python_reads_them() {
+fn qr_payloads_and_shapes_match_the_legacy_fixtures() {
     let all = json_of("qr.json");
     for case in all["wifi"].as_array().unwrap() {
         let text = case["text"].as_str().unwrap();
@@ -125,11 +121,7 @@ fn wifi_codes_and_links_are_read_as_python_reads_them() {
     for case in all["links"].as_array().unwrap() {
         assert_eq!(qr_reader::is_link(case["text"].as_str().unwrap()), case["link"].as_bool().unwrap(), "{}", case["text"]);
     }
-}
-
-#[test]
-fn quads_look_like_codes_as_python_judges() {
-    for case in json_of("qr.json")["quads"].as_array().unwrap() {
+    for case in all["quads"].as_array().unwrap() {
         let points: Vec<[f64; 2]> = case["points"].as_array().unwrap().iter().map(|p| [p[0].as_f64().unwrap(), p[1].as_f64().unwrap()]).collect();
         assert_eq!(qr_reader::plausible(&points), case["plausible"].as_bool().unwrap(), "{points:?}");
     }

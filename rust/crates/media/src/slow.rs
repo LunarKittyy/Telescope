@@ -292,31 +292,27 @@ mod tests {
     }
 
     #[test]
-    fn one_picture_half_a_second_late_is_a_stall() {
-        assert_eq!(stall(&[520.0]), Some(520.0));
-        assert_eq!(stall(&[450.0]), None);
-        assert_eq!(stall(&[]), None);
-    }
-
-    #[test]
-    fn two_pictures_a_fifth_of_a_second_late_are_a_stall() {
-        assert_eq!(stall(&[220.0, 300.0]), Some(300.0));
-        assert_eq!(stall(&[220.0]), None);
-    }
-
-    #[test]
-    fn hiccups_older_than_the_stall_window_are_forgotten() {
+    fn stall_and_hiccup_window_rules() {
+        for (case, times, want) in [
+            ("single >=500ms", &[520.0][..], Some(520.0)),
+            ("single <500ms", &[450.0][..], None),
+            ("empty", &[][..], None),
+            ("two >=200ms", &[220.0, 300.0][..], Some(300.0)),
+            ("one >=200ms", &[220.0][..], None),
+        ] {
+            assert_eq!(stall(times), want, "{case}");
+        }
         let start = Instant::now();
         let mut t = Timings::default();
         t.note_hiccup(start, 250.0);
         t.note_hiccup(start + Duration::from_secs(1), 250.0);
         assert!(t.stalled().is_some());
         t.note_hiccup(start + Duration::from_secs(8), 10.0);
-        assert!(t.stalled().is_none());
+        assert!(t.stalled().is_none(), "hiccups older than stall window forgotten");
     }
 
     #[test]
-    fn the_card_waits_five_minutes_then_double_each_quick_repeat_up_to_forty() {
+    fn cooldown_backoff_reset_and_extend() {
         let t0 = Instant::now();
         let mut c = Cooldown::new();
         let mut now = t0;
@@ -329,25 +325,18 @@ mod tests {
             assert!(!c.waiting(now) && c.active());
             c.returned(now);
             assert!(!c.active());
-            // Falls back again a minute after returning
             now += Duration::from_secs(60);
         }
         assert_eq!(waits, [5, 10, 20, 40, 40, 40]);
-    }
 
-    #[test]
-    fn a_card_that_ran_well_a_while_starts_over_at_five_minutes() {
-        let t0 = Instant::now();
+        // Ran well for QUICK_REPEAT -> resets to FIRST_WAIT
         let mut c = Cooldown::new();
         c.fell(t0);
         c.fell(t0);
         c.returned(t0 + Duration::from_secs(300));
         assert_eq!(c.fell(t0 + Duration::from_secs(300) + QUICK_REPEAT), FIRST_WAIT);
-    }
 
-    #[test]
-    fn a_wait_can_be_extended() {
-        let t0 = Instant::now();
+        // Extend adds another wait
         let mut c = Cooldown::new();
         c.fell(t0);
         let later = t0 + FIRST_WAIT;
@@ -357,37 +346,21 @@ mod tests {
     }
 
     #[test]
-    fn a_decoder_well_inside_the_interval_is_fine() {
-        assert!(too_slow(&[10.0; 100], 33.3).is_none());
+    fn too_slow_thresholds_spikes_and_intervals() {
+        assert!(too_slow(&[10.0; 100], 33.3).is_none(), "well inside interval");
+        assert_eq!(too_slow(&[28.0; 100], 33.3).unwrap().median_ms, 28.0, "near interval");
+        let mut spiked = vec![10.0; 90];
+        spiked.extend([80.0; 10]);
+        assert!(too_slow(&spiked, 33.3).is_none(), "a few spikes don't make it slow");
+        assert!(too_slow(&[100.0; MIN_PICTURES - 1], 33.3).is_none(), "too few pictures");
+        assert!(too_slow(&[100.0; MIN_PICTURES], 33.3).is_some(), "at MIN_PICTURES");
+        assert!(too_slow(&[20.0; 100], 33.3).is_none(), "30fps interval");
+        assert!(too_slow(&[20.0; 100], 16.7).is_some(), "60fps interval");
     }
 
     #[test]
-    fn a_decoder_near_the_interval_is_too_slow() {
-        let s = too_slow(&[28.0; 100], 33.3).unwrap();
-        assert_eq!(s.median_ms, 28.0);
-    }
-
-    #[test]
-    fn a_few_spikes_dont_make_a_decoder_slow() {
-        let mut times = vec![10.0; 90];
-        times.extend([80.0; 10]);
-        assert!(too_slow(&times, 33.3).is_none());
-    }
-
-    #[test]
-    fn too_few_pictures_say_nothing() {
-        assert!(too_slow(&[100.0; MIN_PICTURES - 1], 33.3).is_none());
-        assert!(too_slow(&[100.0; MIN_PICTURES], 33.3).is_some());
-    }
-
-    #[test]
-    fn a_faster_stream_has_less_time_a_picture() {
-        assert!(too_slow(&[20.0; 100], 33.3).is_none());
-        assert!(too_slow(&[20.0; 100], 16.7).is_some());
-    }
-
-    #[test]
-    fn the_verdict_waits_for_a_whole_window() {
+    fn timings_window_eviction_and_per_picture_expiry() {
+        // Verdict waits for a whole window
         let start = Instant::now();
         let mut t = Timings::default();
         for i in 0..60 {
@@ -398,39 +371,27 @@ mod tests {
             t.record(start + Duration::from_millis(i * 20), 40.0);
         }
         assert!(t.slow(start + Duration::from_millis(3200), 33.3).is_some());
-    }
 
-    #[test]
-    fn old_pictures_leave_the_window() {
-        let start = Instant::now();
+        // Old slow pictures leave the window
         let mut t = Timings::default();
         for i in 0..100 {
             t.record(start + Duration::from_millis(i * 30), 40.0);
         }
-        // Then a stretch of quick ones that fills the window
         for i in 100..300 {
             t.record(start + Duration::from_millis(i * 30), 5.0);
         }
         assert!(t.slow(start + Duration::from_millis(9000), 33.3).is_none());
         assert_eq!(t.recent().unwrap().max_ms, 5.0);
-    }
 
-    #[test]
-    fn per_picture_waits_for_a_whole_window() {
-        let start = Instant::now();
+        // per_picture waits for a whole window and enough pictures
         let mut t = Timings::default();
         for i in 0..60 {
             t.record(start + Duration::from_millis(i * 33), 20.0);
         }
         assert!(t.per_picture(start + Duration::from_secs(2)).is_none());
         assert_eq!(t.per_picture(start + Duration::from_secs(3)), Some(20.0));
-    }
 
-    #[test]
-    fn per_picture_needs_enough_pictures_to_say() {
-        let start = Instant::now();
         let mut t = Timings::default();
-        // One quick picture and then nothing: that is no verdict, let alone a quick one
         t.record(start, 2.0);
         assert!(t.per_picture(start + Duration::from_secs(3)).is_none());
         for i in 0..MIN_PICTURES as u64 - 2 {
@@ -439,37 +400,28 @@ mod tests {
         assert!(t.per_picture(start + Duration::from_secs(3)).is_none());
         t.record(start + Duration::from_millis(2900), 2.0);
         assert_eq!(t.per_picture(start + Duration::from_secs(3)), Some(2.0));
-    }
 
-    #[test]
-    fn pictures_that_were_never_pushed_off_still_expire() {
-        let start = Instant::now();
+        // Unevicted pictures still expire after WINDOW
         let mut t = Timings::default();
         for i in 0..100 {
             t.record(start + Duration::from_millis(i * 30), 5.0);
         }
-        // Nothing came after, so nothing evicted them: they are old all the same
         assert!(t.per_picture(start + Duration::from_secs(3)).is_some());
         assert!(t.per_picture(start + Duration::from_secs(9)).is_none());
         assert!(t.slow(start + Duration::from_secs(9), 1.0).is_none());
     }
 
     #[test]
-    fn the_rate_reads_the_last_window_of_a_running_total() {
+    fn rate_window_freshness_and_reset() {
         let start = Instant::now();
         let mut r = Rate::default();
         for i in 0..=150u64 {
-            // 20 a second for the first three seconds, then 10 a second
             let total = if i <= 60 { i } else { 60 + (i - 60) / 2 };
             r.record(start + Duration::from_millis(i * 50), total);
         }
         let rate = r.per_second(start + Duration::from_millis(7500)).unwrap();
         assert!((rate - 10.0).abs() < 0.5, "{rate}");
-    }
 
-    #[test]
-    fn a_rate_needs_time_and_a_fresh_sample() {
-        let start = Instant::now();
         let mut r = Rate::default();
         assert!(r.per_second(start).is_none());
         r.record(start, 0);
@@ -478,30 +430,23 @@ mod tests {
         r.record(start + Duration::from_millis(2500), 75);
         assert_eq!(r.per_second(start + Duration::from_millis(2500)), Some(30.0));
         assert!(r.per_second(start + Duration::from_millis(3800)).is_none(), "the last sample is stale");
-    }
 
-    #[test]
-    fn a_total_that_goes_back_starts_the_rate_over() {
-        let start = Instant::now();
         let mut r = Rate::default();
         r.record(start, 100);
         r.record(start + Duration::from_secs(3), 200);
         r.record(start + Duration::from_millis(3100), 5);
-        assert!(r.per_second(start + Duration::from_millis(3100)).is_none());
+        assert!(r.per_second(start + Duration::from_millis(3100)).is_none(), "decreasing total resets");
     }
 
     #[test]
-    fn software_has_to_deliver_clearly_more_pictures_than_the_card() {
+    fn software_vs_card_delivery_and_speed_margins() {
         assert!(delivers_more(Some(15.0), Some(25.0)));
         assert!(delivers_more(Some(0.0), Some(5.0)));
         assert!(!delivers_more(Some(25.0), Some(15.0)));
         assert!(!delivers_more(Some(25.0), Some(25.5)), "inside the margin is a tie");
         assert!(!delivers_more(Some(0.0), Some(0.0)));
         assert!(!delivers_more(None, Some(30.0)) && !delivers_more(Some(10.0), None));
-    }
 
-    #[test]
-    fn software_has_to_be_clearly_quicker_than_the_card() {
         assert!(software_quicker(45.0, 20.0));
         assert!(!software_quicker(30.0, 26.0));
         assert!(!software_quicker(30.0, 75.0));

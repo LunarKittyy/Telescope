@@ -8,50 +8,37 @@ class H264EncoderTest {
     private val all = H264Encoder.Extra.values().toSet()
 
     @Test
-    fun `High comes first, then Baseline, then fewer extras, down to whatever the encoder picks`() {
+    fun `ATTEMPTS pairs High with Baseline, drops latency hint first, and strips down to ANY`() {
         val attempts = H264Encoder.ATTEMPTS
-        assertEquals(H264Encoder.Attempt(all, H264Encoder.Profile.HIGH), attempts.first())
-        assertEquals(H264Encoder.Attempt(emptySet(), H264Encoder.Profile.ANY), attempts.last())
-        attempts.zipWithNext().forEach { (a, b) -> assertTrue(a.extras.containsAll(b.extras) && a != b) }
-    }
-
-    @Test
-    fun `every attempt with High has a Baseline one right after it`() {
-        val attempts = H264Encoder.ATTEMPTS
+        assertEquals(H264Encoder.Attempt(all, H264Encoder.Profile.HIGH), attempts.first(), "starts High with all extras")
+        assertEquals(H264Encoder.Attempt(emptySet(), H264Encoder.Profile.ANY), attempts.last(), "ends ANY with no extras")
+        attempts.zipWithNext().forEach { (a, b) -> assertTrue(a.extras.containsAll(b.extras) && a != b, "monotonic extras $a -> $b") }
         attempts.forEachIndexed { i, a ->
             if (a.profile == H264Encoder.Profile.HIGH) {
-                assertEquals(H264Encoder.Attempt(a.extras, H264Encoder.Profile.BASELINE), attempts[i + 1])
+                assertEquals(H264Encoder.Attempt(a.extras, H264Encoder.Profile.BASELINE), attempts[i + 1], "Baseline follows High at $i")
             }
         }
-    }
-
-    @Test
-    fun `the encoder latency hint is the first extra to go, so an encoder that refuses it keeps the rest`() {
-        val attempts = H264Encoder.ATTEMPTS
         val withoutHint = attempts.first { H264Encoder.Extra.ENCODER_LATENCY !in it.extras && it.extras.isNotEmpty() }
-        assertEquals(all - H264Encoder.Extra.ENCODER_LATENCY, withoutHint.extras)
+        assertEquals(all - H264Encoder.Extra.ENCODER_LATENCY, withoutHint.extras, "latency hint dropped first")
         assertTrue(attempts.indexOf(withoutHint) <= 2)
     }
 
     @Test
-    fun `before Android 11 the latency hint is left out and no attempt is tried twice`() {
+    fun `attemptsFor filters latency hint before Android 11 and ordered promotes the accepted attempt`() {
         val old = H264Encoder.attemptsFor(29)
-        assertEquals(old.size, old.toSet().size)
-        assertTrue(old.none { H264Encoder.Extra.ENCODER_LATENCY in it.extras })
-        assertEquals(H264Encoder.ATTEMPTS, H264Encoder.attemptsFor(30))
+        assertEquals(old.size, old.toSet().size, "no duplicates before Android 11")
+        assertTrue(old.none { H264Encoder.Extra.ENCODER_LATENCY in it.extras }, "no latency hint on SDK 29")
+        assertEquals(H264Encoder.ATTEMPTS, H264Encoder.attemptsFor(30), "SDK 30 keeps full list")
         assertEquals(H264Encoder.ATTEMPTS.size - 2, old.size)
-    }
 
-    @Test
-    fun `a rebuild starts at the attempt the encoder accepted and keeps the others as fallbacks`() {
         val attempts = H264Encoder.attemptsFor(30)
         val third = attempts[2]
         val ordered = H264Encoder.ordered(attempts, third)
-        assertEquals(third, ordered.first())
+        assertEquals(third, ordered.first(), "accepted attempt promoted first")
         assertEquals(attempts.size, ordered.size)
         assertEquals(attempts.toSet(), ordered.toSet())
-        assertEquals(attempts - third, ordered.drop(1))
-        assertEquals(attempts, H264Encoder.ordered(attempts, null))
+        assertEquals(attempts - third, ordered.drop(1), "remaining fallbacks preserve order")
+        assertEquals(attempts, H264Encoder.ordered(attempts, null), "null preferred keeps original order")
     }
 
     @Test

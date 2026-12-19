@@ -285,33 +285,28 @@ fn exposed(name: &str) -> Rig {
 }
 
 #[test]
-fn coming_back_to_a_stream_keeps_its_exposure_and_sends_nothing() {
-    let r = exposed("back-exposure");
-    forget_sent(&r, "pixel");
-    on(&r, "pixel");
-    assert!(config(&r, "camera_control")["iso"].as_f64().unwrap() < 6390.0, "the 6400 is the phone's, not saved");
-    assert_eq!(sent(&r, "pixel"), [] as [Value; 0], "the phone still has them");
-    ui(&r, "camera_control", "card", "iso-picked", vec![json!(3)]);
-    let picked = config(&r, "camera_control")["iso"].as_f64().unwrap();
-    assert!(picked > 50.0 && picked < 6390.0, "the person's own pick is what gets saved: {picked}");
-    r.w.stop_all_streams();
-    r.pump();
-}
-
-#[test]
-fn coming_back_to_a_stream_that_changed_route_meanwhile_keeps_its_exposure() {
-    let r = exposed("back-route");
-    // recovery has begun before the move opens, so the move can't land first and be taken for a late one
-    r.worker(0).says("reconnecting", "Connection lost");
-    r.pump();
-    r.source("pixel").kind.as_phone().unwrap().move_to(r.session_id("pixel"), telescope_core::source::RouteSpec::Network { address: "192.168.1.20".into() });
-    r.until("it moved", |r| r.source("pixel").session().unwrap().url.contains("192.168.1.20"));
-    forget_sent(&r, "pixel");
-    on(&r, "pixel");
-    assert!(config(&r, "camera_control")["iso"].as_f64().unwrap() < 6390.0, "the 6400 is the phone's, not saved");
-    assert_eq!(sent(&r, "pixel"), [] as [Value; 0]);
-    r.w.stop_all_streams();
-    r.pump();
+fn coming_back_to_a_stream_keeps_its_exposure_on_the_same_or_a_new_route() {
+    for changed_route in [false, true] {
+        let r = exposed("back-exposure");
+        if changed_route {
+            // Begin recovery before opening the new route, so the move belongs to this recovery.
+            r.worker(0).says("reconnecting", "Connection lost");
+            r.pump();
+            r.source("pixel").kind.as_phone().unwrap().move_to(r.session_id("pixel"), telescope_core::source::RouteSpec::Network { address: "192.168.1.20".into() });
+            r.until("it moved", |r| r.source("pixel").session().unwrap().url.contains("192.168.1.20"));
+        }
+        forget_sent(&r, "pixel");
+        on(&r, "pixel");
+        assert!(config(&r, "camera_control")["iso"].as_f64().unwrap() < 6390.0, "route changed: {changed_route}, the 6400 is the phone's, not saved");
+        assert_eq!(sent(&r, "pixel"), [] as [Value; 0], "route changed: {changed_route}, the phone still has its settings");
+        if !changed_route {
+            ui(&r, "camera_control", "card", "iso-picked", vec![json!(3)]);
+            let picked = config(&r, "camera_control")["iso"].as_f64().unwrap();
+            assert!(picked > 50.0 && picked < 6390.0, "the person's own pick is what gets saved: {picked}");
+        }
+        r.w.stop_all_streams();
+        r.pump();
+    }
 }
 
 #[test]

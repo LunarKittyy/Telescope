@@ -58,23 +58,28 @@ fn a_canvas_resize_starts_the_stream_it_stopped_again() {
 }
 
 #[test]
-fn stop_during_a_canvas_resize_is_not_undone_when_it_finishes() {
-    let r = resizing("canvas-stop");
-    r.start();
-    r.w.toggle_stream();
-    r.pump();
-    finish(&r);
-    assert_eq!(r.workers_made(), 2, "started and stopped by hand: the resize leaves it stopped");
-    assert!(r.streaming().is_empty());
-}
-
-#[test]
-fn a_canvas_reload_does_not_start_over_a_stream_started_meanwhile() {
-    let r = resizing("canvas-meanwhile");
-    r.start();
-    finish(&r);
-    assert_eq!(r.workers_made(), 2);
-    assert_eq!(r.streaming(), ["pixel"]);
+fn a_canvas_reload_respects_start_and_stop_during_the_reload() {
+    for (case, stopped, failed) in [
+        ("start during a reload", false, false),
+        ("start then stop during a reload", true, false),
+        ("start then stop during a failed reload", true, true),
+    ] {
+        let r = resizing("canvas-user-changes");
+        r.start();
+        if stopped {
+            r.w.toggle_stream();
+            r.pump();
+        }
+        if failed {
+            *r.cameras.fails.lock().unwrap() = Some(("busy".into(), String::new()));
+        }
+        finish(&r);
+        if !failed {
+            assert_eq!(r.workers_made(), 2, "{case}: reload did not start a third worker");
+        }
+        let expected: &[&str] = if stopped { &[] } else { &["pixel"] };
+        assert_eq!(r.streaming(), expected, "{case}");
+    }
 }
 
 #[test]
@@ -146,17 +151,6 @@ fn a_failed_reload_that_leaves_no_camera_keeps_the_stream_stopped() {
     r.pump();
     assert_eq!(r.text("status"), "Couldn't change the camera size and the virtual camera is gone. Stream stopped: modprobe failed");
     assert_eq!(r.workers_made(), 1, "not started again");
-    assert!(r.streaming().is_empty());
-}
-
-#[test]
-fn a_stop_during_a_failed_reload_stays_stopped() {
-    let r = resizing("canvas-fail-stop");
-    r.start();
-    r.w.toggle_stream();
-    r.pump();
-    *r.cameras.fails.lock().unwrap() = Some(("busy".into(), String::new()));
-    finish(&r);
     assert!(r.streaming().is_empty());
 }
 

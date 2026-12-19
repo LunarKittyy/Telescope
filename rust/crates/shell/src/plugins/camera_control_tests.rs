@@ -99,44 +99,30 @@ fn the_card_is_greyed_out_until_a_phone_is_paired() {
 }
 
 #[test]
-fn derive_camera_control_view_returns_none_for_empty_state() {
-    assert!(derive_camera_control_view(&json!({})).is_none());
-    assert!(derive_camera_control_view(&Value::Null).is_none());
-}
-
-#[test]
-fn derive_camera_control_view_maps_auto_and_manual_flags() {
-    let view = derive_camera_control_view(&json!({"cameras": [], "auto": false, "wb_manual": true, "focus_mode": "manual"})).unwrap();
-    assert!(view.manual_exposure && view.manual_wb && view.manual_focus);
-}
-
-#[test]
-fn derive_camera_control_view_picks_current_camera_and_its_ranges() {
-    let view = derive_camera_control_view(&json!({
-        "cameras": [
-            {"id": "0", "current": false, "aeCompMin": -8, "aeCompMax": 8},
-            {"id": "1", "current": true, "aeCompMin": -3, "aeCompMax": 3, "aeCompStep": 0.5},
-        ],
-        "auto": true,
-    })).unwrap();
-    assert_eq!(view.current_camera.unwrap()["id"], "1");
-    assert_eq!(view.ae_comp_range, (-3, 3));
-    assert_eq!(view.ae_comp_step, 0.5);
-}
-
-#[test]
-fn derive_camera_control_view_defaults_ae_range_without_current_camera() {
-    let view = derive_camera_control_view(&json!({"cameras": [], "auto": true})).unwrap();
-    assert!(view.current_camera.is_none());
-    assert_eq!((view.ae_comp_range, view.ae_comp_step), ((-8, 8), 0.167));
-}
-
-#[test]
-fn derive_camera_control_view_maps_nr_and_edge_mode_indices() {
-    let view = derive_camera_control_view(&json!({"cameras": [], "auto": true, "nr_mode": 2, "edge_mode": 0})).unwrap();
-    assert_eq!((view.nr_mode_index, view.edge_mode_index), (2, 0));
-    // An unrecognized mode value falls back to index 1 ("Fast")
-    assert_eq!(derive_camera_control_view(&json!({"cameras": [], "auto": true, "nr_mode": 99})).unwrap().nr_mode_index, 1);
+fn the_camera_control_view_uses_current_camera_ranges_and_defaults() {
+    for input in [json!({}), Value::Null] {
+        assert!(derive_camera_control_view(&input).is_none(), "empty state {input}");
+    }
+    let cameras = json!([
+        {"id": "0", "current": false, "aeCompMin": -8, "aeCompMax": 8},
+        {"id": "1", "current": true, "aeCompMin": -3, "aeCompMax": 3, "aeCompStep": 0.5},
+    ]);
+    for (case, input, camera, range, step) in [
+        ("current lens", json!({"cameras": cameras, "auto": true}), Some("1"), (-3, 3), 0.5),
+        ("no current lens", json!({"cameras": [], "auto": true}), None, (-8, 8), 0.167),
+    ] {
+        let view = derive_camera_control_view(&input).unwrap();
+        assert_eq!(view.current_camera.as_ref().and_then(|camera| camera["id"].as_str()), camera, "{case}");
+        assert_eq!((view.ae_comp_range, view.ae_comp_step), (range, step), "{case}");
+    }
+    let input = json!({"cameras": [], "auto": false, "wb_manual": true, "focus_mode": "manual"});
+    let view = derive_camera_control_view(&input).unwrap();
+    assert!(view.manual_exposure && view.manual_wb && view.manual_focus, "manual report");
+    for (mode, expected) in [(2, 2), (99, 1)] {
+        let input = json!({"cameras": [], "auto": true, "nr_mode": mode, "edge_mode": 0});
+        let view = derive_camera_control_view(&input).unwrap();
+        assert_eq!((view.nr_mode_index, view.edge_mode_index), (expected, 0), "noise reduction mode {mode}");
+    }
 }
 
 #[test]

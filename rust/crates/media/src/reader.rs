@@ -383,7 +383,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_frames_then_reports_the_end() {
+    fn reads_frames_and_unseen_frames_then_reports_end() {
         let Some(packets) = testenc::h264(&[30, 90, 150, 210], 64, 48, 5) else { return };
         let total: usize = packets.iter().map(Vec::len).sum();
         let mut r = Reader::new(Box::new(Chunks(packets)), Box::new(H264::new(false, None).unwrap()));
@@ -402,10 +402,8 @@ mod tests {
             }
         }
         assert!(frames > 0 && bytes > 0 && bytes as usize <= total);
-    }
 
-    #[test]
-    fn frames_read_unseen_are_counted_and_the_next_one_shows_its_own_picture() {
+        // Unseen reads count frames while advancing the decoder to the next visible picture
         let Some(packets) = testenc::h264(&[30, 90, 150, 210], 64, 48, 100) else { return };
         let mut r = Reader::new(Box::new(Chunks(packets)), Box::new(H264::new(false, None).unwrap()));
         assert_eq!(r.read().unwrap().count, 1);
@@ -537,161 +535,6 @@ mod stall_tests {
 }
 
 #[cfg(test)]
-mod bench {
-    use super::*;
-    use std::sync::atomic::{AtomicU64, AtomicUsize};
-    use std::sync::Mutex;
-    use std::time::Instant;
-    use telescope_core::frame::{Frame, PixelFormat};
-    use telescope_core::media::Decoded;
-
-    const KEY_EVERY: usize = 30;
-
-    #[derive(Default)]
-    struct Seen {
-        /// Bytes the feed has handed over, and bytes the decoder has been given.
-        read: AtomicU64,
-        decoded: AtomicU64,
-        max_backlog: AtomicU64,
-        max_age_ns: AtomicU64,
-        ages_ns: Mutex<Vec<u64>>,
-        read_times: Mutex<Vec<Instant>>,
-        key_asks: AtomicUsize,
-    }
-
-    impl Seen {
-        fn note_backlog(&self) {
-            let backlog = self.read.load(Ordering::SeqCst).saturating_sub(self.decoded.load(Ordering::SeqCst));
-            self.max_backlog.fetch_max(backlog, Ordering::SeqCst);
-        }
-    }
-
-    struct NoStop;
-
-    impl FeedStopper for NoStop {
-        fn stop(&self) {}
-    }
-
-    /// A phone sending `size` byte pictures at a steady rate, a keyframe every second.
-    struct Sender {
-        seen: Arc<Seen>,
-        size: usize,
-        period: Duration,
-        left: usize,
-        index: usize,
-        next: Instant,
-        key_wanted: bool,
-    }
-
-    impl VideoFeed for Sender {
-        fn read(&mut self) -> Result<Packet, FeedEnd> {
-            if self.left == 0 {
-                return Err(FeedEnd::Closed);
-            }
-            let now = Instant::now();
-            if self.next > now {
-                std::thread::sleep(self.next - now);
-            }
-            self.next += self.period;
-            self.left -= 1;
-            let key = self.index.is_multiple_of(KEY_EVERY) || std::mem::take(&mut self.key_wanted);
-            self.index += 1;
-            let mut data = vec![0u8; self.size];
-            data[..5].copy_from_slice(&[0, 0, 0, 1, if key { 0x65 } else { 0x41 }]);
-            self.seen.read.fetch_add(data.len() as u64, Ordering::SeqCst);
-            self.seen.note_backlog();
-            self.seen.read_times.lock().unwrap().push(Instant::now());
-            Ok(Packet { data, time_ns: telescope_core::time::monotonic_ns() })
-        }
-        fn stopper(&self) -> Box<dyn FeedStopper> {
-            Box::new(NoStop)
-        }
-        fn request_keyframe(&mut self) -> bool {
-            self.key_wanted = true;
-            self.seen.key_asks.fetch_add(1, Ordering::SeqCst);
-            true
-        }
-    }
-
-    /// A decoder that takes `per_packet` a picture, with one stall of `stall` at its `stall_at`th packet.
-    struct Slow {
-        seen: Arc<Seen>,
-        per_packet: Duration,
-        stall: Duration,
-        stall_at: usize,
-        n: usize,
-    }
-
-    impl Decoder for Slow {
-        fn decode(&mut self, packet: &Packet) -> Decoded {
-            let age = telescope_core::time::monotonic_ns().saturating_sub(packet.time_ns);
-            self.seen.max_age_ns.fetch_max(age, Ordering::SeqCst);
-            self.seen.ages_ns.lock().unwrap().push(age);
-            self.seen.decoded.fetch_add(packet.data.len() as u64, Ordering::SeqCst);
-            self.seen.note_backlog();
-            self.n += 1;
-            std::thread::sleep(if self.n == self.stall_at { self.stall } else { self.per_packet });
-            Decoded { newest: Some(Frame::new(2, 2, PixelFormat::I420, vec![0; 6])), count: 1 }
-        }
-        fn hardware(&self) -> bool {
-            false
-        }
-    }
-
-    struct Run {
-        label: String,
-        max_age_ms: f64,
-        p99_age_ms: f64,
-        max_backlog_kib: f64,
-        max_read_gap_ms: f64,
-        decoded: usize,
-        sent: usize,
-        key_asks: usize,
-    }
-
-    fn run(label: &str, size: usize, send_fps: u32, decode: Duration, stall: Duration, secs: usize) -> Run {
-        let seen = Arc::new(Seen::default());
-        let sent = send_fps as usize * secs;
-        let sender = Sender { seen: seen.clone(), size, period: Duration::from_secs_f64(1.0 / send_fps as f64), left: sent, index: 0, next: Instant::now(), key_wanted: false };
-        let decoder = Slow { seen: seen.clone(), per_packet: decode, stall, stall_at: send_fps as usize, n: 0 };
-        let mut r = Reader::new(Box::new(sender), Box::new(decoder));
-        let mut frames = 0;
-        while r.read().is_ok() {
-            frames += 1;
-        }
-        let mut ages = seen.ages_ns.lock().unwrap().clone();
-        ages.sort_unstable();
-        let times = seen.read_times.lock().unwrap();
-        let gap = times.windows(2).map(|w| w[1] - w[0]).max().unwrap_or_default();
-        Run {
-            label: label.into(),
-            max_age_ms: seen.max_age_ns.load(Ordering::SeqCst) as f64 / 1e6,
-            p99_age_ms: ages.get(ages.len() * 99 / 100).copied().unwrap_or(0) as f64 / 1e6,
-            max_backlog_kib: seen.max_backlog.load(Ordering::SeqCst) as f64 / 1024.0,
-            max_read_gap_ms: gap.as_secs_f64() * 1e3,
-            decoded: frames,
-            sent,
-            key_asks: seen.key_asks.load(Ordering::SeqCst),
-        }
-    }
-
-    #[test]
-    #[ignore = "timed: cargo test -p telescope-media --release reader::bench -- --ignored --nocapture"]
-    fn queue_behaviour_under_a_stall_and_a_slow_decoder() {
-        let ms = Duration::from_millis;
-        let mut runs = Vec::new();
-        for (name, size) in [("1080p 12 Mbps", 50_000), ("4K 32 Mbps", 133_000)] {
-            runs.push(run(&format!("{name}: 500 ms stall, decode 2 ms"), size, 30, ms(2), ms(500), 5));
-            runs.push(run(&format!("{name}: 2 s stall, decode 2 ms"), size, 30, ms(2), ms(2000), 6));
-            runs.push(run(&format!("{name}: decode 40 ms (25 fps) vs 30 fps"), size, 30, ms(40), ms(0), 10));
-        }
-        for r in runs {
-            println!("{:<48} age max {:>6.0} ms p99 {:>6.0} ms | backlog max {:>7.0} KiB | read gap max {:>5.0} ms | decoded {}/{} | key asks {}",
-                r.label, r.max_age_ms, r.p99_age_ms, r.max_backlog_kib, r.max_read_gap_ms, r.decoded, r.sent, r.key_asks);
-        }
-    }
-}
-#[cfg(test)]
 mod age_tests {
     use super::*;
     use std::sync::atomic::AtomicUsize;
@@ -815,10 +658,13 @@ mod age_tests {
     }
 
     #[test]
-    fn a_stale_backlog_is_dropped_up_to_the_newest_keyframe_and_still_counted() {
+    fn stale_backlog_dropping_and_keyframe_request() {
+        // Stale backlog drops up to newest keyframe while counting bytes and frames
         let packets: Vec<Packet> = (0..7).map(|i| packet(i, i == 0 || i == 4)).collect();
         let total: u64 = packets.iter().map(|p| p.data.len() as u64).sum();
         let (feed, _) = Scripted::new(packets, vec![], Duration::ZERO);
+        assert!(feed.is_keyframe(&[0, 0, 0, 1, 0x67, 1, 2]) && feed.is_keyframe(&[9, 0, 0, 1, 0x65, 1]));
+        assert!(!feed.is_keyframe(&[0, 0, 0, 1, 0x41, 1, 2]));
         let (decoder, got) = logging(Duration::from_millis(400));
         let mut r = Reader::with_budget(Box::new(feed), Box::new(decoder), Duration::from_millis(150));
         let (mut bytes, mut count) = (0, 0);
@@ -826,38 +672,32 @@ mod age_tests {
             bytes += f.bytes;
             count += f.count;
         }
-        // Packets 2 and 3 waited out the stall and lead to nothing a decoder could start from but the keyframe after them
-        assert_eq!(ids(&got), [0, 1, 4, 5, 6]);
+        assert_eq!(ids(&got), [0, 1, 4, 5, 6], "drops stale delta frames up to keyframe");
         assert_eq!((bytes, count), (total, 7));
-    }
 
-    #[test]
-    fn a_stale_queue_with_no_keyframe_is_kept_and_the_feed_is_asked_for_one() {
+        // Without a keyframe in the queue, keeps it and requests a keyframe from feed
         let first: Vec<Packet> = (0..3).map(|i| packet(i, i == 0)).collect();
         let later: Vec<Packet> = (3..30).map(|i| packet(i, false)).collect();
         let (feed, asked) = Scripted::new(first, later, Duration::from_millis(100));
         let (decoder, got) = logging(Duration::from_millis(500));
         let mut r = Reader::with_budget(Box::new(feed), Box::new(decoder), Duration::from_millis(150));
         while r.read().is_ok() {}
-        assert_eq!(asked.load(Ordering::SeqCst), 1);
-        // Nothing was dropped without a keyframe to land on, and the one that came ended the backlog
+        assert_eq!(asked.load(Ordering::SeqCst), 1, "requested keyframe");
         assert_eq!(ids(&got), [0, 1, 99]);
     }
 
     #[test]
-    fn nothing_is_dropped_before_the_first_picture_is_out() {
-        // A TCP phone sends its SPS and PPS once: a decoder that was slow to start (or got only those so far) must still be given them
+    fn backlog_preserved_before_first_picture_on_byte_streams_or_front_keyframe() {
+        // Nothing dropped before first picture is out
         let packets: Vec<Packet> = (0..7).map(|i| packet(i, i == 0 || i == 4)).collect();
         let (feed, _) = Scripted::new(packets, vec![], Duration::ZERO);
         let (mut decoder, got) = logging(Duration::from_millis(400));
         (decoder.stall_at, decoder.silent_until) = (1, 4);
         let mut r = Reader::with_budget(Box::new(feed), Box::new(decoder), Duration::from_millis(150));
         while r.read().is_ok() {}
-        assert_eq!(ids(&got), [0, 1, 2, 3, 4, 5, 6]);
-    }
+        assert_eq!(ids(&got), [0, 1, 2, 3, 4, 5, 6], "before first picture");
 
-    #[test]
-    fn a_feed_of_byte_stream_slices_is_never_cut_up_to_a_keyframe() {
+        // Unpacketized byte stream slices are never cut up
         struct Slices(Scripted);
         impl VideoFeed for Slices {
             fn read(&mut self) -> Result<Packet, FeedEnd> {
@@ -875,25 +715,15 @@ mod age_tests {
         let (decoder, got) = logging(Duration::from_millis(400));
         let mut r = Reader::with_budget(Box::new(Slices(feed)), Box::new(decoder), Duration::from_millis(150));
         while r.read().is_ok() {}
-        assert_eq!(ids(&got), [0, 1, 2, 3, 4, 5, 6]);
-    }
+        assert_eq!(ids(&got), [0, 1, 2, 3, 4, 5, 6], "unpacketized byte stream");
 
-    #[test]
-    fn a_sequence_parameter_set_counts_as_a_place_to_start() {
-        let (feed, _) = Scripted::new(vec![], vec![], Duration::ZERO);
-        assert!(feed.is_keyframe(&[0, 0, 0, 1, 0x67, 1, 2]) && feed.is_keyframe(&[9, 0, 0, 1, 0x65, 1]));
-        assert!(!feed.is_keyframe(&[0, 0, 0, 1, 0x41, 1, 2]));
-    }
-
-    #[test]
-    fn a_keyframe_in_front_has_nothing_to_drop_up_to() {
+        // Keyframe already at the front has nothing to drop up to
         let packets: Vec<Packet> = (0..5).map(|i| packet(i, i == 2)).collect();
         let (feed, _) = Scripted::new(packets, vec![], Duration::ZERO);
         let (decoder, got) = logging(Duration::from_millis(400));
         let mut r = Reader::with_budget(Box::new(feed), Box::new(decoder), Duration::from_millis(150));
         while r.read().is_ok() {}
-        // Packet 1 went in front of the stall; the keyframe is the front of what's left, with delta frames only behind it
-        assert_eq!(ids(&got), [0, 1, 2, 3, 4]);
+        assert_eq!(ids(&got), [0, 1, 2, 3, 4], "keyframe in front");
     }
 
     #[test]
@@ -906,71 +736,8 @@ mod age_tests {
         assert!(r.read().is_ok());
         let shown = began.elapsed();
         let decoded_at = got.lock().unwrap()[0].1.duration_since(began);
-        // Judged against each other, so a busy machine moves both: the wait comes after the decoding, not before it
         assert!(shown >= Duration::from_millis(230), "{shown:?}");
         assert!(decoded_at + Duration::from_millis(100) <= shown, "{decoded_at:?} then {shown:?}");
-    }
-}
-
-/// What the feed-reader thread costs while the decoder is behind and the queue is full.
-#[cfg(all(test, target_os = "linux"))]
-mod wakeups {
-    use super::*;
-    use telescope_core::media::Decoded;
-
-    struct Endless;
-
-    struct NoStop;
-
-    impl FeedStopper for NoStop {
-        fn stop(&self) {}
-    }
-
-    impl VideoFeed for Endless {
-        fn read(&mut self) -> Result<Packet, FeedEnd> {
-            Ok(Packet { data: vec![0; 1 << 20], time_ns: 0 })
-        }
-        fn stopper(&self) -> Box<dyn FeedStopper> {
-            Box::new(NoStop)
-        }
-    }
-
-    struct Slow;
-
-    impl Decoder for Slow {
-        fn decode(&mut self, _: &Packet) -> Decoded {
-            std::thread::sleep(Duration::from_millis(100));
-            Decoded { newest: None, count: 0 }
-        }
-        fn hardware(&self) -> bool {
-            false
-        }
-    }
-
-    fn feed_thread_switches() -> u64 {
-        for task in std::fs::read_dir("/proc/self/task").unwrap().flatten() {
-            let dir = task.path();
-            if std::fs::read_to_string(dir.join("comm")).is_ok_and(|c| c.trim() == "feed-reader") {
-                let status = std::fs::read_to_string(dir.join("status")).unwrap();
-                return status.lines().filter(|l| l.contains("ctxt_switches")).filter_map(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok()).sum();
-            }
-        }
-        0
-    }
-
-    /// cargo test -p telescope-media --release --lib -- --ignored --nocapture full_queue_wakeups
-    #[test]
-    #[ignore = "a measurement"]
-    fn full_queue_wakeups() {
-        let mut reader = Reader::new(Box::new(Endless), Box::new(Slow));
-        reader.max_bytes = u64::MAX;
-        std::thread::spawn(move || {
-            let _ = reader.read();
-        });
-        std::thread::sleep(Duration::from_millis(500));
-        let before = feed_thread_switches();
-        std::thread::sleep(Duration::from_secs(3));
-        println!("feed thread, queue full, decoder at 10 packets/s: {:.0} context switches/s", (feed_thread_switches() - before) as f64 / 3.0);
     }
 }
 

@@ -120,16 +120,17 @@ mod tests {
     }
 
     #[test]
-    fn gnome_animations_off_is_reduced_motion() {
-        assert_eq!(gnome_says("false\n"), Some(Motion::Reduced));
-        assert_eq!(gnome_says("true\n"), Some(Motion::Full));
-        assert_eq!(gnome_says(""), None);
-    }
-
-    #[test]
-    fn windows_animations_off_is_reduced_motion() {
+    fn system_settings_map_to_full_or_reduced_motion() {
+        assert_eq!(gnome_says("false\n"), Some(Motion::Reduced), "GNOME animation setting");
+        assert_eq!(gnome_says("true\n"), Some(Motion::Full), "GNOME animation setting");
+        assert_eq!(gnome_says(""), None, "GNOME animation setting");
         assert_eq!(windows_says(false), Motion::Reduced);
         assert_eq!(windows_says(true), Motion::Full);
+        assert_eq!(kde_says("[General]\nAnimationDurationFactor=0\n[KDE]\nAnimationDurationFactor=0\n"), Some(Motion::Reduced));
+        assert_eq!(kde_says("[KDE]\nAnimationDurationFactor=0.5\n"), Some(Motion::Full));
+        assert_eq!(kde_says("[KDE]\nwidgetStyle=Breeze\n"), None);
+        // Only the [KDE] group counts
+        assert_eq!(kde_says("[Other]\nAnimationDurationFactor=0\n"), None);
     }
 
     #[test]

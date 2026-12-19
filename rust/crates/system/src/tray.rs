@@ -353,14 +353,10 @@ mod tests {
     }
 
     #[test]
-    fn no_watcher_means_no_tray() {
+    fn sni_tray_requires_watcher_and_reports_menu_and_icon_clicks() {
         let Some(bus) = Bus::start() else { return };
-        assert!(SniTray::on(bus.connect().unwrap()).is_none());
-    }
+        assert!(SniTray::on(bus.connect().unwrap()).is_none(), "no watcher means no tray");
 
-    #[test]
-    fn the_menu_and_the_icon_report_their_clicks() {
-        let Some(bus) = Bus::start() else { return };
         let registered = watcher(&bus);
         let mut tray = SniTray::on(bus.connect().unwrap()).unwrap();
         let name = registered.lock().unwrap()[0].clone();

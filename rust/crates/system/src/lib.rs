@@ -160,19 +160,15 @@ impl Updater for Desktop {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn without_notify_send_the_tray_shows_a_notification() {
+    fn notification_routing_and_notify_send_command() {
         use super::{notify_route, NotifyRoute::*};
         assert_eq!(notify_route(true, true, true), NotifySend);
         assert_eq!(notify_route(true, true, false), NotifySend);
         assert_eq!(notify_route(true, false, true), Tray);
         assert_eq!(notify_route(true, false, false), Nowhere);
-        // Windows has no notify-send: its tray balloon is the only way
         assert_eq!(notify_route(false, false, true), Tray);
         assert_eq!(notify_route(false, false, false), Nowhere);
-    }
 
-    #[test]
-    fn notifications_go_through_notify_send() {
         assert_eq!(super::notify_command("Telescope", "-Torch: on", false),
                    ["notify-send", "-a", "Telescope", "-u", "normal", "--", "Telescope", "-Torch: on"]);
         assert_eq!(super::notify_command("Phone lost", "x", true)[4], "critical");

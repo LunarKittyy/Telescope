@@ -485,7 +485,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn worker_reports_the_phones_reason_and_keeps_trying() {
+    fn worker_reports_phone_and_output_open_errors() {
         let calls = Arc::new(Mutex::new(0));
         let c2 = calls.clone();
         let (mut w, statuses) = worker("https://phone/v1/audio", Arc::new(move |_| {
@@ -493,17 +493,14 @@ pub(crate) mod tests {
             Err("Allow the microphone in Telescope on the phone".into())
         }), sink_opener(&Sink::default()));
         w.start();
-        assert!(until(|| *calls.lock().unwrap() >= 2, 3.0));
+        assert!(until(|| *calls.lock().unwrap() >= 2, 3.0), "retries after phone refusal");
         w.stop();
-        assert_eq!(statuses.lock().unwrap()[0], ("err".into(), "Allow the microphone in Telescope on the phone".into()));
-    }
+        assert_eq!(statuses.lock().unwrap()[0], ("err".into(), "Allow the microphone in Telescope on the phone".into()), "phone reason reported");
 
-    #[test]
-    fn worker_reports_an_output_that_wont_open() {
         let (mut w, statuses) = worker("https://p/v1/audio", Arc::new(|_| Ok(Box::new(Resp(VecDeque::new())) as Box<dyn AudioFeed>)),
                                        Arc::new(|| Err("no reader".into())));
         w.start();
-        assert!(until(|| statuses.lock().unwrap().iter().any(|(k, t)| k == "err" && t.contains("no reader")), 3.0));
+        assert!(until(|| statuses.lock().unwrap().iter().any(|(k, t)| k == "err" && t.contains("no reader")), 3.0), "output open error reported");
         w.stop();
     }
 
@@ -613,33 +610,30 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn worker_hands_over_to_another_route_without_restarting() {
+    fn worker_hands_over_to_new_route_and_drops_overtaken_hand_over() {
         let (wifi_closed, usb_closed) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
         let sink = Sink::default();
         let (mut w, _) = worker("https://192.168.1.5:8443/v1/audio", endless(100, &wifi_closed), sink_opener(&sink));
         w.start();
-        assert!(until(|| contains(&sink.data.lock().unwrap(), 100, 8), 3.0));
+        assert!(until(|| contains(&sink.data.lock().unwrap(), 100, 8), 3.0), "initial wifi audio");
         w.hand_over("https://127.0.0.1:41000/v1/audio", endless(200, &usb_closed));
-        assert!(until(|| wifi_closed.load(Ordering::SeqCst), 3.0));
-        assert!(until(|| contains(&sink.data.lock().unwrap(), 200, 8), 3.0));
+        assert!(until(|| wifi_closed.load(Ordering::SeqCst), 3.0), "old wifi closed");
+        assert!(until(|| contains(&sink.data.lock().unwrap(), 200, 8), 3.0), "new usb audio");
         w.stop();
-        assert!(until(|| usb_closed.load(Ordering::SeqCst), 3.0));
-    }
+        assert!(until(|| usb_closed.load(Ordering::SeqCst), 3.0), "usb closed on stop");
 
-    #[test]
-    fn a_hand_over_overtaken_by_a_newer_route_is_dropped() {
         let (wifi_closed, stale_closed) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
         let sink = Sink::default();
         let (mut w, _) = worker("https://wifi/v1/audio", endless(100, &wifi_closed), sink_opener(&sink));
         w.start();
-        assert!(until(|| contains(&sink.data.lock().unwrap(), 100, 8), 3.0));
+        assert!(until(|| contains(&sink.data.lock().unwrap(), 100, 8), 3.0), "initial route playing");
         // The route moved on to usb, whose connection never comes up, while an older hand-over was already on its way
         w.hand_over("https://usb/v1/audio", Arc::new(|_| Err("refused".into())));
         let first = AudioPacket { data: bytes(&chunk(300)), time_ns: 0 };
         w.shared.wake(Wake::Ready(Box::new(Endless(300, stale_closed.clone())), first, "https://old/v1/audio".into()));
-        assert!(until(|| stale_closed.load(Ordering::SeqCst), 3.0));
-        assert!(!wifi_closed.load(Ordering::SeqCst)); // the connection in use stayed
-        assert!(!contains(&sink.data.lock().unwrap(), 300, 8));
+        assert!(until(|| stale_closed.load(Ordering::SeqCst), 3.0), "stale hand-over dropped");
+        assert!(!wifi_closed.load(Ordering::SeqCst), "active route kept");
+        assert!(!contains(&sink.data.lock().unwrap(), 300, 8), "stale audio never played");
         w.stop();
     }
 
@@ -703,18 +697,15 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_hand_over_ends_the_old_connections_silent_read() {
+    fn hand_over_interrupts_silent_and_stalled_reads() {
         let feed = Silent::default();
         let (mut w, _) = worker("https://wifi/v1/audio", silent(&feed), sink_opener(&Sink::default()));
         w.start();
-        assert!(until(|| feed.reading.load(Ordering::SeqCst), 3.0));
+        assert!(until(|| feed.reading.load(Ordering::SeqCst), 3.0), "silent feed reading");
         w.hand_over("https://usb/v1/audio", endless(200, &Arc::new(AtomicBool::new(false))));
-        assert!(until(|| feed.stopped.load(Ordering::SeqCst), 2.0));
+        assert!(until(|| feed.stopped.load(Ordering::SeqCst), 2.0), "silent feed stopped on hand-over");
         w.stop();
-    }
 
-    #[test]
-    fn handover_interrupts_a_stalled_read_instead_of_waiting_for_its_timeout() {
         /// The old route sends one chunk, then nothing, without closing.
         struct Stalls(bool, Arc<AtomicBool>);
         impl AudioFeed for Stalls {
@@ -733,11 +724,11 @@ pub(crate) mod tests {
         let (mut w, _) = worker("https://phone/old", Arc::new(move |_| Ok(Box::new(Stalls(true, st.clone())) as Box<dyn AudioFeed>)),
                                sink_opener(&sink));
         w.start();
-        assert!(until(|| stalled.load(Ordering::SeqCst), 10.0));
+        assert!(until(|| stalled.load(Ordering::SeqCst), 10.0), "old route stalled");
         let started = Instant::now();
         w.hand_over("https://phone/new", endless(200, &Arc::new(AtomicBool::new(false))));
-        assert!(until(|| contains(&sink.data.lock().unwrap(), 200, 8), 2.0)); // well before a five-second timeout
-        assert!(started.elapsed() < Duration::from_secs(2));
+        assert!(until(|| contains(&sink.data.lock().unwrap(), 200, 8), 2.0), "new route audio arrives promptly");
+        assert!(started.elapsed() < Duration::from_secs(2), "did not wait for stall timeout");
         w.stop();
     }
 

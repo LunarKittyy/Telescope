@@ -19,53 +19,50 @@ fn choice(f: &str, w: u32, h: u32, fps: f64) -> Option<Choice> {
 }
 
 #[test]
-fn raw_is_used_where_it_keeps_the_frame_rate() {
-    assert_eq!(choose(&c920(), Some((640, 480)), 30.0), choice("YUYV", 640, 480, 30.0));
-}
-
-#[test]
-fn mjpeg_is_used_where_raw_cant_keep_up() {
-    assert_eq!(choose(&c920(), Some((1920, 1080)), 30.0), choice("MJPG", 1920, 1080, 30.0));
-    assert_eq!(choose(&c920(), Some((1280, 720)), 60.0), choice("MJPG", 1280, 720, 60.0));
-}
-
-#[test]
-fn auto_takes_the_largest_size_up_to_1080p_that_keeps_the_rate() {
-    assert_eq!(choose(&c920(), None, 30.0), choice("MJPG", 1920, 1080, 30.0));
+fn webcam_mode_selection_fits_the_size_rate_and_supported_format() {
+    let common = c920();
+    let windows = c920_windows();
     let raw_only = [Mode::new("YUYV", 640, 480, &[30.0]), Mode::new("YUYV", 1920, 1080, &[5.0])];
-    assert_eq!(choose(&raw_only, None, 30.0), choice("YUYV", 640, 480, 30.0));
-}
-
-#[test]
-fn auto_falls_back_to_the_fastest_size_when_none_keeps_the_rate() {
     let slow = [Mode::new("YUYV", 640, 480, &[15.0]), Mode::new("YUYV", 1280, 720, &[10.0])];
-    assert_eq!(choose(&slow, None, 30.0), choice("YUYV", 640, 480, 15.0));
-}
-
-#[test]
-fn a_size_the_camera_lacks_takes_the_next_bigger_one() {
-    assert_eq!(choose(&c920(), Some((1024, 576)), 30.0).unwrap().width, 1280);
-    assert_eq!(choose(&c920(), Some((7680, 4320)), 30.0).unwrap().width, 3840);
-}
-
-#[test]
-fn rates_close_to_the_wanted_one_count_and_the_next_faster_is_asked_for() {
+    let unsupported = [Mode::new("H264", 1920, 1080, &[30.0])];
+    for (label, modes, size, fps, expected) in [
+        ("raw at VGA", common.as_slice(), Some((640, 480)), 30.0, choice("YUYV", 640, 480, 30.0)),
+        ("MJPEG at 1080p", &common, Some((1920, 1080)), 30.0, choice("MJPG", 1920, 1080, 30.0)),
+        ("MJPEG at 60 fps", &common, Some((1280, 720)), 60.0, choice("MJPG", 1280, 720, 60.0)),
+        ("auto caps at 1080p", &common, None, 30.0, choice("MJPG", 1920, 1080, 30.0)),
+        ("auto picks smaller raw to keep the rate", &raw_only, None, 30.0, choice("YUYV", 640, 480, 30.0)),
+        ("auto picks fastest when all are slow", &slow, None, 30.0, choice("YUYV", 640, 480, 15.0)),
+        ("unsupported H.264 camera", &unsupported, None, 30.0, None),
+    ] {
+        assert_eq!(choose(modes, size, fps), expected, "{label}");
+    }
+    for (size, width) in [((1024, 576), 1280), ((7680, 4320), 3840)] {
+        assert_eq!(choose(&common, Some(size), 30.0).unwrap().width, width, "missing size {size:?}");
+    }
     let ntsc = [Mode::new("YUYV", 1280, 720, &[29.97, 59.94])];
-    assert_eq!(choose(&ntsc, Some((1280, 720)), 30.0).unwrap().fps, 29.97);
-    assert_eq!(choose(&ntsc, Some((1280, 720)), 50.0).unwrap().fps, 59.94);
-    assert_eq!(choose(&ntsc, Some((1280, 720)), 120.0).unwrap().fps, 59.94);
+    for (requested, expected) in [(30.0, 29.97), (50.0, 59.94), (120.0, 59.94)] {
+        assert_eq!(choose(&ntsc, Some((1280, 720)), requested).unwrap().fps, expected, "NTSC at {requested} fps");
+    }
+    let got = choose(&windows, None, 30.0).unwrap();
+    assert_eq!((got.width, got.height), (1920, 1080), "auto skips slow modes on Windows");
 }
 
 #[test]
-fn formats_we_cant_read_are_ignored() {
-    assert_eq!(choose(&[Mode::new("H264", 1920, 1080, &[30.0])], None, 30.0), None);
-}
-
-#[test]
-fn sizes_and_rates_for_the_card() {
-    assert_eq!(sizes(&c920())[..2], [(3840, 2160), (1920, 1080)]);
-    assert_eq!(rates(&c920(), Some((1280, 720))), [60, 30, 15, 10, 5]);
-    assert_eq!(rates(&c920(), None)[0], 60);
+fn webcam_card_offers_each_usable_size_and_its_available_rates() {
+    let linux = c920();
+    let windows = c920_windows();
+    let slow = [Mode::new("YUYV", 1280, 720, &[5.0]), Mode::new("YUYV", 640, 480, &[10.0])];
+    assert_eq!(sizes(&linux)[..2], [(3840, 2160), (1920, 1080)], "largest sizes first");
+    assert_eq!(sizes(&windows), [(1920, 1080), (640, 480)], "slow sizes omitted");
+    assert_eq!(sizes(&slow), [(1280, 720), (640, 480)], "retain slow sizes when there are no faster ones");
+    for (modes, size, rates_wanted) in [
+        (linux.as_slice(), (1280, 720), &[60, 30, 15, 10, 5][..]),
+        (&windows, (1920, 1080), &[30, 5][..]),
+        (&windows, (640, 480), &[30][..]),
+    ] {
+        assert_eq!(rates(modes, Some(size)), rates_wanted, "rates at {size:?}");
+    }
+    assert_eq!(rates(&linux, None)[0], 60, "fastest rate across sizes");
 }
 
 fn c920_windows() -> Vec<Mode> {
@@ -80,74 +77,53 @@ fn c920_windows() -> Vec<Mode> {
 }
 
 #[test]
-fn sizes_that_never_reach_a_usable_rate_are_not_offered() {
-    assert_eq!(sizes(&c920_windows()), [(1920, 1080), (640, 480)]);
-}
-
-#[test]
-fn a_size_offers_only_the_rates_it_has() {
-    assert_eq!(rates(&c920_windows(), Some((1920, 1080))), [30, 5]);
-    assert_eq!(rates(&c920_windows(), Some((640, 480))), [30]);
-}
-
-#[test]
-fn a_camera_with_only_slow_sizes_keeps_them_all() {
-    let slow = [Mode::new("YUYV", 1280, 720, &[5.0]), Mode::new("YUYV", 640, 480, &[10.0])];
-    assert_eq!(sizes(&slow), [(1280, 720), (640, 480)]);
-}
-
-#[test]
-fn auto_ignores_the_slow_sizes_too() {
-    let got = choose(&c920_windows(), None, 30.0).unwrap();
-    assert_eq!((got.width, got.height), (1920, 1080));
-}
-
-#[test]
 fn a_choice_describes_itself() {
     assert_eq!(choice("MJPG", 1920, 1080, 30.0).unwrap().describe(), "1920×1080, MJPEG, 30 fps");
     assert_eq!(choice("RAW", 1280, 720, 29.97).unwrap().describe(), "1280×720, 29.97 fps");
 }
 
 #[test]
-fn telescopes_own_and_loopback_cameras_are_virtual() {
-    assert!(is_virtual_on("Telescope", "", true) && is_virtual_on("Telescope #3", "", true));
-    assert!(is_virtual_on("Phone Camera", "", true) && is_virtual_on("Phone Camera 3", "", true), "setups from before the rename");
-    let names = own_names(true);
-    assert!(["Telescope", "Telescope #4", "Phone Camera", "Phone Camera 4"].iter().all(|n| names.iter().any(|o| o == n)), "{names:?}");
-    assert!(is_virtual_on("Anything", "v4l2 loopback", true));
-    assert!(!is_virtual_on("HD Pro Webcam C920", "uvcvideo", true));
-}
+fn virtual_camera_names_follow_platform_and_legacy_rules() {
+    {
+        assert!(is_virtual_on("Telescope", "", true) && is_virtual_on("Telescope #3", "", true), "Linux and old Telescope names");
+        assert!(is_virtual_on("Phone Camera", "", true) && is_virtual_on("Phone Camera 3", "", true), "Linux and old Telescope names: setups from before the rename");
+        let names = own_names(true);
+        assert!(["Telescope", "Telescope #4", "Phone Camera", "Phone Camera 4"].iter().all(|n| names.iter().any(|o| o == n)), "Linux and old Telescope names: {names:?}");
+        assert!(is_virtual_on("Anything", "v4l2 loopback", true), "Linux and old Telescope names");
+        assert!(!is_virtual_on("HD Pro Webcam C920", "uvcvideo", true), "Linux and old Telescope names");
+    }
 
-#[test]
-fn virtual_cameras_are_told_apart_by_name() {
-    for linux in [true, false] {
-        let mut names = vec!["OBS Virtual Camera", "XSplit VCam"];
-        if !linux {
-            names.extend(["Telescope", "Telescope #2", "Unity Video Capture"]);
+    {
+        for linux in [true, false] {
+            let mut names = vec!["OBS Virtual Camera", "XSplit VCam"];
+            if !linux {
+                names.extend(["Telescope", "Telescope #2", "Unity Video Capture"]);
+            }
+            for n in names {
+                assert!(is_virtual_on(n, "", linux), "Windows and third-party names: {n}");
+            }
+            assert!(!is_virtual_on("Integrated Camera", "", linux) && !is_virtual_on("Cam Link 4K", "", linux), "Windows and third-party names");
         }
-        for n in names {
-            assert!(is_virtual_on(n, "", linux), "{n}");
-        }
-        assert!(!is_virtual_on("Integrated Camera", "", linux) && !is_virtual_on("Cam Link 4K", "", linux));
     }
 }
 
 #[test]
-fn a_card_name_with_its_cut_off_repeat_is_tidied() {
-    assert_eq!(tidy_name("HP 320 FHD Webcam: HP 320 FHD W"), "HP 320 FHD Webcam");
-    assert_eq!(tidy_name("Integrated Camera: Integrated C"), "Integrated Camera");
-    assert_eq!(tidy_name("HD Pro Webcam C920"), "HD Pro Webcam C920");
-    assert_eq!(tidy_name("Cam Link 4K: Video"), "Cam Link 4K: Video");
+fn camera_labels_remove_repeated_names_and_number_matches() {
+    {
+        assert_eq!(tidy_name("HP 320 FHD Webcam: HP 320 FHD W"), "HP 320 FHD Webcam", "repeated driver label");
+        assert_eq!(tidy_name("Integrated Camera: Integrated C"), "Integrated Camera", "repeated driver label");
+        assert_eq!(tidy_name("HD Pro Webcam C920"), "HD Pro Webcam C920", "repeated driver label");
+        assert_eq!(tidy_name("Cam Link 4K: Video"), "Cam Link 4K: Video", "repeated driver label");
+    }
+
+    {
+        let out = tell_apart(vec![dev("a", "C270", "/dev/video0"), dev("b", "C270", "/dev/video2"), dev("c", "Brio", "/dev/video4")]);
+        assert_eq!(out.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["C270", "C270 (2)", "Brio"], "two identical models");
+    }
 }
 
 fn dev(key: &str, name: &str, loc: &str) -> Device {
     Device { key: key.into(), name: name.into(), location: loc.into(), modes: Vec::new() }
-}
-
-#[test]
-fn two_cameras_of_one_model_are_numbered() {
-    let out = tell_apart(vec![dev("a", "C270", "/dev/video0"), dev("b", "C270", "/dev/video2"), dev("c", "Brio", "/dev/video4")]);
-    assert_eq!(out.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["C270", "C270 (2)", "Brio"]);
 }
 
 #[test]
@@ -283,39 +259,49 @@ fn scanning_lists_capture_nodes_and_skips_the_rest() {
 }
 
 #[test]
-fn a_node_that_answered_badly_once_is_asked_again() {
-    let root = sysfs();
-    node(&root, "video0", "HD Webcam", false);
-    let (mut s, rig) = scanner(&root, false);
-    // QUERYCAP failed this time
-    rig.answers.lock().unwrap().insert("video0".into(), (None, Vec::new()));
-    assert!(s.scan().is_empty());
-    rig.answers.lock().unwrap().insert("video0".into(), webcam());
-    assert_eq!(s.scan().len(), 1, "it shows up on the next scan, no replug needed");
-    assert_eq!(*rig.opened.lock().unwrap(), ["video0", "video0"]);
-    // Asked a few times, and then the answer is kept
-    node(&root, "video1", "Encoder", false);
-    rig.answers.lock().unwrap().insert("video1".into(), answer("encoder", "Encoder", true, vec![]));
-    for _ in 0..6 {
-        s.scan();
+fn webcam_scan_retries_open_and_query_failures_without_reopening_unchanged_nodes() {
+    {
+        let root = sysfs();
+        node(&root, "video0", "HD Webcam", false);
+        let (mut s, rig) = scanner(&root, false);
+        // QUERYCAP failed this time
+        rig.answers.lock().unwrap().insert("video0".into(), (None, Vec::new()));
+        assert!(s.scan().is_empty(), "failed query");
+        rig.answers.lock().unwrap().insert("video0".into(), webcam());
+        assert_eq!(s.scan().len(), 1, "failed query: it shows up on the next scan, no replug needed");
+        assert_eq!(*rig.opened.lock().unwrap(), ["video0", "video0"], "failed query");
+        // Asked a few times, and then the answer is kept
+        node(&root, "video1", "Encoder", false);
+        rig.answers.lock().unwrap().insert("video1".into(), answer("encoder", "Encoder", true, vec![]));
+        for _ in 0..6 {
+            s.scan();
+        }
+        assert_eq!(rig.opened.lock().unwrap().iter().filter(|n| *n == "video1").count(), 3, "failed query");
     }
-    assert_eq!(rig.opened.lock().unwrap().iter().filter(|n| *n == "video1").count(), 3);
-}
 
-#[test]
-fn a_node_is_only_opened_again_once_it_was_replaced() {
-    let root = sysfs();
-    let folder = node(&root, "video0", "HD Webcam", false);
-    let (mut s, rig) = scanner(&root, false);
-    rig.answers.lock().unwrap().insert("video0".into(), webcam());
-    assert_eq!(s.scan().len(), 1);
-    assert_eq!(s.scan().len(), 1);
-    assert_eq!(*rig.opened.lock().unwrap(), ["video0"]);
-    std::fs::remove_dir_all(&folder).unwrap();
-    assert!(s.scan().is_empty());
-    node(&root, "video0", "Brio", false);
-    rig.answers.lock().unwrap().insert("video0".into(), answer("uvcvideo", "Brio", true, webcam().1));
-    assert_eq!(s.scan().iter().map(|d| d.name.clone()).collect::<Vec<_>>(), ["Brio"]);
+    {
+        let root = sysfs();
+        let folder = node(&root, "video0", "HD Webcam", false);
+        let (mut s, rig) = scanner(&root, false);
+        rig.answers.lock().unwrap().insert("video0".into(), webcam());
+        assert_eq!(s.scan().len(), 1, "replaced node");
+        assert_eq!(s.scan().len(), 1, "replaced node");
+        assert_eq!(*rig.opened.lock().unwrap(), ["video0"], "replaced node");
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert!(s.scan().is_empty(), "replaced node");
+        node(&root, "video0", "Brio", false);
+        rig.answers.lock().unwrap().insert("video0".into(), answer("uvcvideo", "Brio", true, webcam().1));
+        assert_eq!(s.scan().iter().map(|d| d.name.clone()).collect::<Vec<_>>(), ["Brio"], "replaced node");
+    }
+
+    {
+        let root = sysfs();
+        node(&root, "video0", "HD Webcam", false);
+        let (mut s, rig) = scanner(&root, false);
+        assert!(s.scan().is_empty(), "failed open");
+        rig.answers.lock().unwrap().insert("video0".into(), webcam());
+        assert_eq!(s.scan().len(), 1, "failed open");
+    }
 }
 
 #[cfg(unix)]
@@ -368,16 +354,6 @@ fn a_key_that_fell_back_to_the_node_is_looked_up_again() {
     rig.keys.lock().unwrap().insert("/dev/video2".into(), "Vendor_HD_Webcam".into());
     assert_eq!(s.scan()[0].key, "Vendor_HD_Webcam");
     assert_eq!(rig.opened.lock().unwrap().len(), 1);
-}
-
-#[test]
-fn a_node_that_cant_be_opened_is_tried_again() {
-    let root = sysfs();
-    node(&root, "video0", "HD Webcam", false);
-    let (mut s, rig) = scanner(&root, false);
-    assert!(s.scan().is_empty());
-    rig.answers.lock().unwrap().insert("video0".into(), webcam());
-    assert_eq!(s.scan().len(), 1);
 }
 
 #[cfg(unix)]

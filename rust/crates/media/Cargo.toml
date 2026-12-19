@@ -38,3 +38,7 @@ ash = { version = "0.38", default-features = false, features = ["std"] }
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "pipeline_cost"
+harness = false

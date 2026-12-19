@@ -40,3 +40,19 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com"
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "compositor_speed"
+harness = false
+
+[[bench]]
+name = "stereo_speed"
+harness = false
+
+[[bench]]
+name = "background_speed"
+harness = false
+
+[[bench]]
+name = "filters_speed"
+harness = false

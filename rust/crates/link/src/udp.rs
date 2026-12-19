@@ -1377,43 +1377,28 @@ mod tests {
     }
 
     #[test]
-    fn a_phone_that_refuses_udp_gives_real_video_over_tcp() {
+    fn real_video_decodes_with_refused_silent_and_slow_udp_sessions() {
         let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-        forget_failures();
         let Some(sent) = video(&[60, 120, 180]) else { return };
-        let phone = fake_phone(sent, Behaviour { refused: true, ..Default::default() });
-        let feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
-        assert!(feed.fell_back);
-        assert!(!read_video(feed).0.is_empty());
-    }
-
-    #[test]
-    fn datagrams_that_never_arrive_give_real_video_over_tcp_and_stay_there() {
-        let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-        forget_failures();
-        let Some(sent) = video(&[60, 120, 180]) else { return };
-        let phone = fake_phone(sent, Behaviour { silent: true, ..Default::default() });
-        let feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
-        assert!(!feed.fell_back);
-        let (means, feed) = read_video(feed);
-        assert!(!means.is_empty() && feed.lock().unwrap().fell_back);
-        assert!(udp_failed("127.0.0.1"));
-        // Straight to TCP: no waiting on the firewall a second time
-        let again = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
-        assert!(again.fell_back);
-        forget_failures();
-    }
-
-    #[test]
-    fn real_video_that_takes_a_while_to_make_a_frame_stays_on_udp() {
-        let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-        forget_failures();
-        let Some(sent) = video(&[60, 120, 180]) else { return };
-        // Longer than FIRST_FRAME_S and the read timeout, short of FIRST_DECODE_S
-        let phone = fake_phone(sent, Behaviour { slow_start: FIRST_FRAME_S + 0.5, ..Default::default() });
-        let feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
-        let (means, feed) = read_video(feed);
-        assert!(!means.is_empty() && !feed.lock().unwrap().fell_back);
+        for (case, how, timeout, starts_on_tcp, finishes_on_tcp) in [
+            ("refused", Behaviour { refused: true, ..Default::default() }, 3, true, true),
+            ("silent", Behaviour { silent: true, ..Default::default() }, 3, false, true),
+            ("slow first frame", Behaviour { slow_start: FIRST_FRAME_S + 0.5, ..Default::default() }, 1, false, false),
+        ] {
+            forget_failures();
+            let phone = fake_phone(sent.clone(), how);
+            let open = || UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(timeout), StopHandle::default());
+            let feed = open().unwrap_or_else(|error| panic!("{case}: {error}"));
+            assert_eq!(feed.fell_back, starts_on_tcp, "{case}, on open");
+            let (means, feed) = read_video(feed);
+            assert!(!means.is_empty(), "{case}, video decoded");
+            assert_eq!(feed.lock().unwrap().fell_back, finishes_on_tcp, "{case}, after decoding");
+            if how.silent {
+                assert!(udp_failed("127.0.0.1"), "{case}, firewall failure remembered");
+                assert!(open().unwrap().fell_back, "{case}, next session starts on TCP");
+            }
+            forget_failures();
+        }
     }
 
     #[test]
@@ -1437,66 +1422,6 @@ mod tests {
         assert!(feed.open_udp().is_err());
         std::thread::sleep(Duration::from_millis(200));
         assert!(*closed.lock().unwrap(), "the phone holds the session and a stream slot until it times out");
-    }
-
-    #[cfg(target_os = "linux")]
-    fn switches() -> i64 {
-        // SAFETY: rusage is plain integers, so all zeroes is a valid value
-        let mut u: libc::rusage = unsafe { std::mem::zeroed() };
-        // SAFETY: the call fills the struct it's given
-        unsafe { libc::getrusage(libc::RUSAGE_THREAD, &mut u) };
-        u.ru_nvcsw + u.ru_nivcsw
-    }
-
-    #[cfg(target_os = "linux")]
-    fn cpu_us() -> i64 {
-        // SAFETY: rusage is plain integers, so all zeroes is a valid value
-        let mut u: libc::rusage = unsafe { std::mem::zeroed() };
-        // SAFETY: the call fills the struct it's given
-        unsafe { libc::getrusage(libc::RUSAGE_THREAD, &mut u) };
-        (u.ru_utime.tv_sec + u.ru_stime.tv_sec) * 1_000_000 + (u.ru_utime.tv_usec + u.ru_stime.tv_usec) as i64
-    }
-
-    /// cargo test -p telescope-link --release --lib -- --ignored --nocapture receive_cost
-    #[cfg(target_os = "linux")]
-    #[test]
-    #[ignore = "a measurement"]
-    fn receive_cost() {
-        for (name, frame_bytes) in [("1080p, 60 KB frames", 60_000usize), ("4K, 250 KB frames", 250_000)] {
-            let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
-            set_receive_buffer(&sock, RECEIVE_BUFFER);
-            sock.set_nonblocking(true).unwrap();
-            let addr = sock.local_addr().unwrap();
-            let phone = UdpSocket::bind("127.0.0.1:0").unwrap();
-            let phone_addr = phone.local_addr().unwrap();
-            let origin = Instant::now();
-            let mut udp = Udp { sock, _response: None, phone: phone_addr, seal_in: Seal::new(&KEY, TO_DESKTOP).unwrap(),
-                                seal_out: Seal::new(&KEY, TO_PHONE).unwrap(), frames: Reassembler::new(), opened_at: 0.0, received: 0,
-                                last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, decoded_any: Arc::new(AtomicBool::new(false)),
-                                skipped: Arc::new(AtomicU32::new(0)) };
-            let sender = std::thread::spawn(move || {
-                let mut seal = Seal::new(&KEY, TO_DESKTOP).unwrap();
-                let data = vec![7u8; frame_bytes];
-                for seq in 0..90u32 {
-                    let t0 = Instant::now();
-                    for p in fragments(seq, &data, seq % 30 == 0, MAX_PAYLOAD) {
-                        phone.send_to(&seal.seal(&p), addr).unwrap();
-                    }
-                    std::thread::sleep(Duration::from_millis(33).saturating_sub(t0.elapsed()));
-                }
-            });
-            let (mut got, start, sw0, cpu0) = (0, Instant::now(), switches(), cpu_us());
-            while got < 89 && start.elapsed() < Duration::from_secs(6) {
-                udp.receive(origin);
-                while udp.take().is_some() {
-                    got += 1;
-                }
-                udp.chase(clock(origin));
-            }
-            sender.join().unwrap();
-            let secs = start.elapsed().as_secs_f64();
-            println!("{name}: {got} frames, {:.0} switches/s, {:.3} ms thread CPU per frame", (switches() - sw0) as f64 / secs, (cpu_us() - cpu0) as f64 / 1000.0 / got.max(1) as f64);
-        }
     }
 
     #[test]

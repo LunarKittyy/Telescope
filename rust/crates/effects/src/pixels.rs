@@ -28,36 +28,35 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nv12_takes_a_picture_back_as_i420_does() {
-        let (w, h) = (8, 6);
-        let rgb: Vec<u8> = (0..w * h).flat_map(|i| [(i * 5) as u8, 90, (200 - i * 3) as u8]).collect();
-        let mut nv12 = Frame::new(w as u32, h as u32, PixelFormat::Nv12, vec![0; PixelFormat::Nv12.size(w as u32, h as u32)]);
-        let mut i420 = Frame::new(w as u32, h as u32, PixelFormat::I420, vec![0; PixelFormat::I420.size(w as u32, h as u32)]);
-        put_rgb(&mut nv12, &rgb);
-        put_rgb(&mut i420, &rgb);
-        assert_eq!(to_rgb(&nv12).unwrap(), to_rgb(&i420).unwrap());
+    fn yuv_nv12_i420_round_trip_and_black_clamping() {
+        crate::shared::tests::run_case("nv12_takes_a_picture_back_as_i420_does", || {
+            let (w, h) = (8, 6);
+            let rgb: Vec<u8> = (0..w * h).flat_map(|i| [(i * 5) as u8, 90, (200 - i * 3) as u8]).collect();
+            let mut nv12 = Frame::new(w as u32, h as u32, PixelFormat::Nv12, vec![0; PixelFormat::Nv12.size(w as u32, h as u32)]);
+            let mut i420 = Frame::new(w as u32, h as u32, PixelFormat::I420, vec![0; PixelFormat::I420.size(w as u32, h as u32)]);
+            put_rgb(&mut nv12, &rgb);
+            put_rgb(&mut i420, &rgb);
+            assert_eq!(to_rgb(&nv12).unwrap(), to_rgb(&i420).unwrap());
+        });
+        crate::shared::tests::run_case("luma_below_black_counts_as_black_like_opencv", || {
+            // cv2.cvtColor(..., COLOR_YUV2RGB_I420) gives [203, 0, 0] for Y=0, U=128, V=255
+            let frame = Frame::new(2, 2, PixelFormat::I420, vec![0, 0, 0, 0, 128, 255]);
+            assert_eq!(&to_rgb(&frame).unwrap()[..3], &[203, 0, 0]);
+        });
+        crate::shared::tests::run_case("a_picture_survives_a_trip_through_i420", || {
+            let (w, h) = (8, 6);
+            let rgb: Vec<u8> = (0..w * h).flat_map(|i| [(i * 5) as u8, 90, (200 - i * 3) as u8]).collect();
+            let mut frame = Frame::new(w as u32, h as u32, PixelFormat::I420, vec![0; PixelFormat::I420.size(w as u32, h as u32)]);
+            put_rgb(&mut frame, &rgb);
+            let back = to_rgb(&frame).unwrap();
+            let worst = rgb.iter().zip(&back).map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap();
+            // chroma is shared by 2 x 2 pixels, so a ramp comes back a little off
+            assert!(worst < 40, "{worst}");
+            let grey = Frame::new(2, 2, PixelFormat::Rgba, [120, 120, 120, 255].repeat(4));
+            let mut yuv = Frame::new(2, 2, PixelFormat::I420, vec![0; 6]);
+            put_rgb(&mut yuv, &to_rgb(&grey).unwrap());
+            assert!(to_rgb(&yuv).unwrap().iter().all(|v| (*v as i32 - 120).abs() <= 1));
+        });
     }
 
-    #[test]
-    fn luma_below_black_counts_as_black_like_opencv() {
-        // cv2.cvtColor(..., COLOR_YUV2RGB_I420) gives [203, 0, 0] for Y=0, U=128, V=255
-        let frame = Frame::new(2, 2, PixelFormat::I420, vec![0, 0, 0, 0, 128, 255]);
-        assert_eq!(&to_rgb(&frame).unwrap()[..3], &[203, 0, 0]);
-    }
-
-    #[test]
-    fn a_picture_survives_a_trip_through_i420() {
-        let (w, h) = (8, 6);
-        let rgb: Vec<u8> = (0..w * h).flat_map(|i| [(i * 5) as u8, 90, (200 - i * 3) as u8]).collect();
-        let mut frame = Frame::new(w as u32, h as u32, PixelFormat::I420, vec![0; PixelFormat::I420.size(w as u32, h as u32)]);
-        put_rgb(&mut frame, &rgb);
-        let back = to_rgb(&frame).unwrap();
-        let worst = rgb.iter().zip(&back).map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap();
-        // chroma is shared by 2 x 2 pixels, so a ramp comes back a little off
-        assert!(worst < 40, "{worst}");
-        let grey = Frame::new(2, 2, PixelFormat::Rgba, [120, 120, 120, 255].repeat(4));
-        let mut yuv = Frame::new(2, 2, PixelFormat::I420, vec![0; 6]);
-        put_rgb(&mut yuv, &to_rgb(&grey).unwrap());
-        assert!(to_rgb(&yuv).unwrap().iter().all(|v| (*v as i32 - 120).abs() <= 1));
-    }
 }

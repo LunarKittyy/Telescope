@@ -657,10 +657,34 @@ mod tests {
     }
 
     #[test]
-    fn a_view_that_changes_nothing_has_no_steps() {
-        assert!(steps(&View::default()).is_empty());
-        assert!(steps(&View { zoom: 0.5, ..View::default() }).is_empty(), "at or below 1x the frame goes through untouched");
-        assert!(steps(&View { zoom: 1.0, pan_x: 0.7, ..View::default() }).is_empty(), "pan counts only once zoomed in");
+    fn view_step_eligibility_follows_the_transform() {
+        {
+            assert!(steps(&View::default()).is_empty(), "no transform");
+            assert!(steps(&View { zoom: 0.5, ..View::default() }).is_empty(), "no transform: at or below 1x the frame goes through untouched");
+            assert!(steps(&View { zoom: 1.0, pan_x: 0.7, ..View::default() }).is_empty(), "no transform: pan counts only once zoomed in");
+        }
+
+        {
+            for view in [View { zoom: 2.0, ..View::default() }, View { flip_h: true, zoom: 2.0, ..View::default() }, View { zoom: 1.5, pan_x: -0.3, ..View::default() }] {
+                let s = steps(&view);
+                assert!(s.len() == 1 && matches!(s[0], FrameStep::Either(..)), "crop and stretch: {view:?}");
+            }
+            let s = steps(&View { rotation: Some(90), zoom: 2.0, ..View::default() });
+            assert!(s.len() == 2 && matches!(s[0], FrameStep::Cpu(_)) && matches!(s[1], FrameStep::Either(..)), "crop and stretch: the turn on the CPU, then the crop either way");
+            for view in [View { stretch_x: 0.8, ..View::default() }, View { zoom: 1.5, stretch_y: 1.2, ..View::default() }] {
+                let s = steps(&view);
+                assert!(!s.is_empty() && s.iter().all(|step| matches!(step, FrameStep::Cpu(_))), "crop and stretch: {view:?}");
+            }
+            assert_eq!(steps(&View { zoom: 1.5, stretch_y: 1.2, ..View::default() }).len(), 1, "crop and stretch: a crop and a stretch share one trip through RGB");
+        }
+
+        {
+            for view in [View { flip_h: true, ..View::default() }, View { flip_v: true, ..View::default() }, View { rotation: Some(180), ..View::default() },
+                         View { rotation: Some(180), flip_h: true, flip_v: true, ..View::default() }] {
+                let s = steps(&view);
+                assert!(s.len() == 1 && matches!(s[0], FrameStep::Cpu(_)), "mirror flip and half turn: {view:?}");
+            }
+        }
     }
 
     /// The CPU way of a view step, whether or not it can also run on the card.
@@ -669,21 +693,6 @@ mod tests {
             FrameStep::Cpu(cpu) | FrameStep::Either(_, cpu) => cpu,
             FrameStep::Shader(_) => panic!("a view step with no CPU way"),
         }
-    }
-
-    #[test]
-    fn a_crop_alone_can_run_on_the_graphics_card_and_a_stretch_never_needs_it() {
-        for view in [View { zoom: 2.0, ..View::default() }, View { flip_h: true, zoom: 2.0, ..View::default() }, View { zoom: 1.5, pan_x: -0.3, ..View::default() }] {
-            let s = steps(&view);
-            assert!(s.len() == 1 && matches!(s[0], FrameStep::Either(..)), "{view:?}");
-        }
-        let s = steps(&View { rotation: Some(90), zoom: 2.0, ..View::default() });
-        assert!(s.len() == 2 && matches!(s[0], FrameStep::Cpu(_)) && matches!(s[1], FrameStep::Either(..)), "the turn on the CPU, then the crop either way");
-        for view in [View { stretch_x: 0.8, ..View::default() }, View { zoom: 1.5, stretch_y: 1.2, ..View::default() }] {
-            let s = steps(&view);
-            assert!(!s.is_empty() && s.iter().all(|step| matches!(step, FrameStep::Cpu(_))), "{view:?}");
-        }
-        assert_eq!(steps(&View { zoom: 1.5, stretch_y: 1.2, ..View::default() }).len(), 1, "a crop and a stretch share one trip through RGB");
     }
 
     #[test]
@@ -706,15 +715,6 @@ mod tests {
                     }
                 }
             }
-        }
-    }
-
-    #[test]
-    fn a_mirror_a_flip_or_a_half_turn_alone_never_needs_the_graphics_card() {
-        for view in [View { flip_h: true, ..View::default() }, View { flip_v: true, ..View::default() }, View { rotation: Some(180), ..View::default() },
-                     View { rotation: Some(180), flip_h: true, flip_v: true, ..View::default() }] {
-            let s = steps(&view);
-            assert!(s.len() == 1 && matches!(s[0], FrameStep::Cpu(_)), "{view:?}");
         }
     }
 
@@ -744,96 +744,153 @@ mod tests {
     }
 
     #[test]
-    fn phone_and_desktop_crops_share_the_same_full_source_coordinates() {
-        let view = View { zoom: 4.0, pan_x: 0.5, pan_y: -0.25, flip_h: true, rotation: Some(90), stretch_y: 1.2, ..View::default() };
-        let whole = through_in(&view, (1.0, 0.0, 0.0), rgba(32, 24)).geometry.unwrap();
-        for (desktop_zoom, phone_crop) in [(2.0, (2.0, 0.5, -0.25)), (1.0, (4.0, 0.5, -0.25))] {
-            let split = through_in(&View { zoom: desktop_zoom, ..view.clone() }, phone_crop, rgba(32, 24)).geometry.unwrap();
-            for (u, v) in [(0.0, 0.0), (0.3, 0.7), (1.0, 1.0)] {
-                let (want_x, want_y) = crate::view::shown_to_view(u, v, &whole);
-                let (got_x, got_y) = crate::view::shown_to_view(u, v, &split);
-                assert!((want_x - got_x).abs() < 1e-9 && (want_y - got_y).abs() < 1e-9);
-            }
-        }
-    }
-
-    #[test]
-    fn a_phone_crop_alone_records_geometry_without_resampling_the_frame() {
-        let source = rgba(8, 6);
-        let view = View::default();
-        let framed = through_in(&view, (2.0, 0.5, -0.25), source.clone());
-        assert_eq!(framed.data, source.data);
-        assert_eq!(framed.geometry, Some(Box::new(Geometry { zoom: 2.0, pan_x: 0.5, pan_y: -0.25, ..Default::default() })));
-        let key = |source_crop| {
-            let mut steps = steps_in(&view, source_crop);
-            assert_eq!(steps.len(), 1);
-            cpu_way(steps.pop().unwrap()).geometry_key()
-        };
-        assert_ne!(key((2.0, 0.5, -0.25)), key((2.0, 0.6, -0.25)));
-    }
-
-    #[test]
-    fn a_view_records_its_geometry_after_the_pixels_finish_moving() {
-        let view = View { distortion: 0.2, rotation: Some(90), zoom: 2.0, pan_x: 0.5, stretch_y: 1.2, ..View::default() };
-        let mut picture = rgba(8, 6);
-        let all = steps(&view);
-        let last = all.len() - 1;
-        for (i, step) in all.into_iter().enumerate() {
-            cpu_way(step).process(&mut picture, &NoCtx);
-            assert_eq!(picture.geometry, (i == last).then(|| Box::new(Geometry::from(&view))));
-        }
-        assert_eq!((picture.width, picture.height), (6, 8));
-    }
-
-    #[test]
-    fn the_recorded_geometry_maps_cropped_pixels_back_to_the_source() {
-        let source = Frame::new(32, 24, PixelFormat::Rgba, (0..24).flat_map(|y| (0..32).flat_map(move |x| [((x + y) * 2) as u8, 0, 0, 255])).collect());
-        for view in [View { zoom: 2.0, pan_x: -1.0, ..View::default() }, View { zoom: 2.0, pan_x: 1.0, ..View::default() },
-                     View { flip_h: true, ..View::default() }, View { zoom: 2.0, pan_y: 0.5, rotation: Some(90), ..View::default() }] {
-            let picture = through(&view, source.clone());
-            let geometry = picture.geometry.unwrap();
-            for y in 0..picture.height {
-                for x in 0..picture.width {
-                    let (u, v) = crate::view::shown_to_view((x as f64 + 0.5) / picture.width as f64, (y as f64 + 0.5) / picture.height as f64, &geometry);
-                    let expected = ((u * 32.0 - 0.5).clamp(0.0, 31.0) + (v * 24.0 - 0.5).clamp(0.0, 23.0)) * 2.0;
-                    let got = picture.data[((y * picture.width + x) * 4) as usize] as f64;
-                    assert!((got - expected).abs() <= 1.0, "{view:?} at {x},{y}: {got} != {expected}");
+    fn view_records_geometry_in_full_source_coordinates() {
+        {
+            let view = View { zoom: 4.0, pan_x: 0.5, pan_y: -0.25, flip_h: true, rotation: Some(90), stretch_y: 1.2, ..View::default() };
+            let whole = through_in(&view, (1.0, 0.0, 0.0), rgba(32, 24)).geometry.unwrap();
+            for (desktop_zoom, phone_crop) in [(2.0, (2.0, 0.5, -0.25)), (1.0, (4.0, 0.5, -0.25))] {
+                let split = through_in(&View { zoom: desktop_zoom, ..view.clone() }, phone_crop, rgba(32, 24)).geometry.unwrap();
+                for (u, v) in [(0.0, 0.0), (0.3, 0.7), (1.0, 1.0)] {
+                    let (want_x, want_y) = crate::view::shown_to_view(u, v, &whole);
+                    let (got_x, got_y) = crate::view::shown_to_view(u, v, &split);
+                    assert!((want_x - got_x).abs() < 1e-9 && (want_y - got_y).abs() < 1e-9, "combined crops");
                 }
             }
         }
-        assert_eq!(through(&View::default(), rgba(8, 6)).geometry, None);
+
+        {
+            let source = rgba(8, 6);
+            let view = View::default();
+            let framed = through_in(&view, (2.0, 0.5, -0.25), source.clone());
+            assert_eq!(framed.data, source.data, "phone crop alone");
+            assert_eq!(framed.geometry, Some(Box::new(Geometry { zoom: 2.0, pan_x: 0.5, pan_y: -0.25, ..Default::default() })), "phone crop alone");
+            let key = |source_crop| {
+                let mut steps = steps_in(&view, source_crop);
+                assert_eq!(steps.len(), 1, "phone crop alone");
+                cpu_way(steps.pop().unwrap()).geometry_key()
+            };
+            assert_ne!(key((2.0, 0.5, -0.25)), key((2.0, 0.6, -0.25)), "phone crop alone");
+        }
+
+        {
+            let view = View { distortion: 0.2, rotation: Some(90), zoom: 2.0, pan_x: 0.5, stretch_y: 1.2, ..View::default() };
+            let mut picture = rgba(8, 6);
+            let all = steps(&view);
+            let last = all.len() - 1;
+            for (i, step) in all.into_iter().enumerate() {
+                cpu_way(step).process(&mut picture, &NoCtx);
+                assert_eq!(picture.geometry, (i == last).then(|| Box::new(Geometry::from(&view))), "geometry recorded after processing");
+            }
+            assert_eq!((picture.width, picture.height), (6, 8), "geometry recorded after processing");
+        }
+
+        {
+            let source = Frame::new(32, 24, PixelFormat::Rgba, (0..24).flat_map(|y| (0..32).flat_map(move |x| [((x + y) * 2) as u8, 0, 0, 255])).collect());
+            for view in [View { zoom: 2.0, pan_x: -1.0, ..View::default() }, View { zoom: 2.0, pan_x: 1.0, ..View::default() },
+                         View { flip_h: true, ..View::default() }, View { zoom: 2.0, pan_y: 0.5, rotation: Some(90), ..View::default() }] {
+                let picture = through(&view, source.clone());
+                let geometry = picture.geometry.unwrap();
+                for y in 0..picture.height {
+                    for x in 0..picture.width {
+                        let (u, v) = crate::view::shown_to_view((x as f64 + 0.5) / picture.width as f64, (y as f64 + 0.5) / picture.height as f64, &geometry);
+                        let expected = ((u * 32.0 - 0.5).clamp(0.0, 31.0) + (v * 24.0 - 0.5).clamp(0.0, 23.0)) * 2.0;
+                        let got = picture.data[((y * picture.width + x) * 4) as usize] as f64;
+                        assert!((got - expected).abs() <= 1.0, "map back to source: {view:?} at {x},{y}: {got} != {expected}");
+                    }
+                }
+            }
+            assert_eq!(through(&View::default(), rgba(8, 6)).geometry, None, "map back to source");
+        }
+
+        {
+            let keys = |view: &View| -> Vec<u64> {
+                steps(view).into_iter().map(|s| cpu_way(s).geometry_key()).collect()
+            };
+            let still = View { flip_h: true, zoom: 1.5, distortion: 0.3, ..View::default() };
+            assert_eq!(keys(&still), keys(&still.clone()), "geometry keys: made again, the same");
+            for moved in [View { flip_h: false, ..still.clone() }, View { zoom: 1.6, ..still.clone() }, View { pan_x: 0.2, ..still.clone() },
+                          View { distortion: 0.31, ..still.clone() }, View { rotation: Some(90), ..still.clone() }, View { stretch_x: 1.1, ..still.clone() }] {
+                assert_ne!(keys(&still), keys(&moved), "geometry keys: {moved:?}");
+            }
+        }
+
+        {
+            let pass = Pass::new(&View { zoom: 2.0, pan_x: 1.0, pan_y: -1.0, ..View::default() }, 0, true, false);
+            assert_eq!((pass.x0, pass.y0, pass.crop_w), (0.5, 0.0, 0.5), "resampling crop window");
+            let pass = Pass::new(&View { rotation: Some(90), zoom: 2.0, ..View::default() }, 1, true, false);
+            assert_eq!((pass.turn, pass.done), (1, 1), "resampling crop window");
+        }
     }
 
     #[test]
-    fn the_cpu_flips_move_pixels_like_opencv_flip() {
-        // 3 wide, 2 tall: [[0, 1, 2], [3, 4, 5]]
-        let f = rgba(3, 2);
-        let reds = |f: &Frame| f.data.chunks(4).map(|p| p[0]).collect::<Vec<_>>();
-        assert_eq!(reds(&through(&View { flip_h: true, ..View::default() }, f.clone())), [2, 1, 0, 5, 4, 3]);
-        assert_eq!(reds(&through(&View { flip_v: true, ..View::default() }, f.clone())), [3, 4, 5, 0, 1, 2]);
-        assert_eq!(reds(&through(&View { rotation: Some(180), ..View::default() }, f.clone())), [5, 4, 3, 2, 1, 0]);
-        assert_eq!(reds(&through(&View { rotation: Some(180), flip_h: true, ..View::default() }, f.clone())), [3, 4, 5, 0, 1, 2], "a half turn and a mirror is a flip");
+    fn view_flips_preserve_the_pixel_layout() {
+        {
+            // 3 wide, 2 tall: [[0, 1, 2], [3, 4, 5]]
+            let f = rgba(3, 2);
+            let reds = |f: &Frame| f.data.chunks(4).map(|p| p[0]).collect::<Vec<_>>();
+            assert_eq!(reds(&through(&View { flip_h: true, ..View::default() }, f.clone())), [2, 1, 0, 5, 4, 3], "RGBA");
+            assert_eq!(reds(&through(&View { flip_v: true, ..View::default() }, f.clone())), [3, 4, 5, 0, 1, 2], "RGBA");
+            assert_eq!(reds(&through(&View { rotation: Some(180), ..View::default() }, f.clone())), [5, 4, 3, 2, 1, 0], "RGBA");
+            assert_eq!(reds(&through(&View { rotation: Some(180), flip_h: true, ..View::default() }, f.clone())), [3, 4, 5, 0, 1, 2], "RGBA: a half turn and a mirror is a flip");
+        }
+
+        {
+            let mut data: Vec<u8> = (0..4 * 2).collect();
+            data.extend([100, 101]);
+            data.extend([200, 201]);
+            let f = through(&View { flip_h: true, ..View::default() }, Frame::new(4, 2, PixelFormat::I420, data));
+            let (y, u, v) = f.i420_planes().unwrap();
+            assert_eq!(y, [3, 2, 1, 0, 7, 6, 5, 4], "YUV");
+            assert_eq!((u, v), (&[101, 100][..], &[201, 200][..]), "YUV");
+            let nv = through(&View { flip_h: true, flip_v: true, ..View::default() }, Frame::new(4, 2, PixelFormat::Nv12, vec![0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13]));
+            assert_eq!(*nv.data, vec![7, 6, 5, 4, 3, 2, 1, 0, 12, 13, 10, 11], "YUV: a pair of chroma bytes stays a pair");
+        }
     }
 
     #[test]
-    fn a_flipped_yuv_picture_flips_each_plane() {
-        let mut data: Vec<u8> = (0..4 * 2).collect();
-        data.extend([100, 101]);
-        data.extend([200, 201]);
-        let f = through(&View { flip_h: true, ..View::default() }, Frame::new(4, 2, PixelFormat::I420, data));
-        let (y, u, v) = f.i420_planes().unwrap();
-        assert_eq!(y, [3, 2, 1, 0, 7, 6, 5, 4]);
-        assert_eq!((u, v), (&[101, 100][..], &[201, 200][..]));
-        let nv = through(&View { flip_h: true, flip_v: true, ..View::default() }, Frame::new(4, 2, PixelFormat::Nv12, vec![0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13]));
-        assert_eq!(*nv.data, vec![7, 6, 5, 4, 3, 2, 1, 0, 12, 13, 10, 11], "a pair of chroma bytes stays a pair");
-    }
+    fn quarter_turns_preserve_the_pixel_layout() {
+        {
+            let s = steps(&View { rotation: Some(90), ..View::default() });
+            assert!(s.len() == 1 && matches!(s[0], FrameStep::Cpu(_)), "quarter turn step order");
+            let s = steps(&View { rotation: Some(270), flip_h: true, ..View::default() });
+            assert!(s.len() == 2 && matches!(s[0], FrameStep::Cpu(_)) && matches!(s[1], FrameStep::Either(..)), "quarter turn step order: the turn, then the flip as a crop that moves nothing");
+        }
 
-    #[test]
-    fn a_quarter_turn_is_a_copy_first_and_a_resampling_for_the_rest() {
-        let s = steps(&View { rotation: Some(90), ..View::default() });
-        assert!(s.len() == 1 && matches!(s[0], FrameStep::Cpu(_)));
-        let s = steps(&View { rotation: Some(270), flip_h: true, ..View::default() });
-        assert!(s.len() == 2 && matches!(s[0], FrameStep::Cpu(_)) && matches!(s[1], FrameStep::Either(..)), "the turn, then the flip as a crop that moves nothing");
+        {
+            // 3 wide, 2 tall: [[0, 1, 2], [3, 4, 5]]; cv2.ROTATE_90_CLOCKWISE gives [[3, 0], [4, 1], [5, 2]]
+            let f = rgba(3, 2);
+            let cw = turn_frame(&f, 1);
+            assert_eq!((cw.width, cw.height), (2, 3), "RGBA");
+            assert_eq!(cw.data.chunks(4).map(|p| p[0]).collect::<Vec<_>>(), [3, 0, 4, 1, 5, 2], "RGBA");
+            // cv2.ROTATE_90_COUNTERCLOCKWISE gives [[2, 5], [1, 4], [0, 3]]
+            let ccw = turn_frame(&f, 3);
+            assert_eq!(ccw.data.chunks(4).map(|p| p[0]).collect::<Vec<_>>(), [2, 5, 1, 4, 0, 3], "RGBA");
+            assert_eq!(turn_frame(&turn_frame(&f, 1), 3).data, f.data, "RGBA");
+        }
+
+        {
+            let mut data: Vec<u8> = (0..4 * 2).collect();
+            data.extend([100, 101]);
+            data.extend([200, 201]);
+            let f = Frame::new(4, 2, PixelFormat::I420, data);
+            let t = turn_frame(&f, 1);
+            assert_eq!((t.width, t.height), (2, 4), "YUV");
+            let (y, u, v) = t.i420_planes().unwrap();
+            assert_eq!(y, [4, 0, 5, 1, 6, 2, 7, 3], "YUV");
+            assert_eq!((u, v), (&[100, 101][..], &[200, 201][..]), "YUV");
+            let nv = Frame::new(2, 2, PixelFormat::Nv12, vec![1, 2, 3, 4, 9, 8]);
+            assert_eq!(*turn_frame(&nv, 1).data, vec![3, 1, 4, 2, 9, 8], "YUV");
+        }
+
+        {
+            // 4 wide, 2 tall turned clockwise is 2 wide, 4 tall: the red climbs down the rows, and the green is 40 then 0 across them
+            let plain = through(&View { rotation: Some(90), ..View::default() }, ramp(4, 2));
+            assert_eq!(channel(&plain, 0), [0, 0, 40, 40, 80, 80, 120, 120], "quarter turn after zoom");
+            let zoomed = through(&View { rotation: Some(90), zoom: 2.0, ..View::default() }, ramp(4, 2));
+            assert_eq!((zoomed.width, zoomed.height), (2, 4), "quarter turn after zoom");
+            near(&channel(&zoomed, 0), &[30, 30, 50, 50, 70, 70, 90, 90]);
+            near(&channel(&zoomed, 1), &[30, 10, 30, 10, 30, 10, 30, 10]);
+        }
     }
 
     /// `w` x `h` where the red is `40 * x` and the green `40 * y`.
@@ -850,22 +907,37 @@ mod tests {
     }
 
     #[test]
-    fn a_zoom_takes_the_middle_half_at_2x_and_blends_between_pixels() {
-        // The crop is x .25 to .75, so the output's first pixel centre is at 0.75 of the source's pixels: 40 * 0.75 = 30
-        let out = through(&View { zoom: 2.0, ..View::default() }, ramp(4, 4));
-        near(&channel(&out, 0)[..4], &[30, 50, 70, 90]);
-        near(&channel(&out, 1).iter().step_by(4).copied().collect::<Vec<_>>(), &[30, 50, 70, 90]);
-        assert_eq!((out.width, out.height), (4, 4), "the picture keeps its size");
-        assert!(channel(&out, 3).iter().all(|&a| a == 255));
-    }
+    fn view_zoom_samples_the_expected_window() {
+        {
+            // The crop is x .25 to .75, so the output's first pixel centre is at 0.75 of the source's pixels: 40 * 0.75 = 30
+            let out = through(&View { zoom: 2.0, ..View::default() }, ramp(4, 4));
+            near(&channel(&out, 0)[..4], &[30, 50, 70, 90]);
+            near(&channel(&out, 1).iter().step_by(4).copied().collect::<Vec<_>>(), &[30, 50, 70, 90]);
+            assert_eq!((out.width, out.height), (4, 4), "centred zoom: the picture keeps its size");
+            assert!(channel(&out, 3).iter().all(|&a| a == 255), "centred zoom");
+        }
 
-    #[test]
-    fn a_panned_zoom_repeats_the_edge_and_a_flip_turns_the_crop_over() {
-        // Panned fully right, the window is x .5 to 1: first centre at 1.75 of the source pixels, the last one past the edge
-        let out = through(&View { zoom: 2.0, pan_x: 1.0, ..View::default() }, ramp(4, 4));
-        near(&channel(&out, 0)[..4], &[70, 90, 110, 120]);
-        let flipped = through(&View { zoom: 2.0, flip_h: true, ..View::default() }, ramp(4, 4));
-        near(&channel(&flipped, 0)[..4], &[90, 70, 50, 30]);
+        {
+            // Panned fully right, the window is x .5 to 1: first centre at 1.75 of the source pixels, the last one past the edge
+            let out = through(&View { zoom: 2.0, pan_x: 1.0, ..View::default() }, ramp(4, 4));
+            near(&channel(&out, 0)[..4], &[70, 90, 110, 120]);
+            let flipped = through(&View { zoom: 2.0, flip_h: true, ..View::default() }, ramp(4, 4));
+            near(&channel(&flipped, 0)[..4], &[90, 70, 50, 30]);
+        }
+
+        {
+            // Y 180, U 100, V 160 all over stays that colour through a zoom and a stretch
+            for format in [PixelFormat::I420, PixelFormat::Nv12] {
+                let (w, h) = (64u32, 48u32);
+                let c = (w * h / 4) as usize;
+                let chroma = if format == PixelFormat::I420 { [vec![100; c], vec![160; c]].concat() } else { [100u8, 160].repeat(c) };
+                let f = Frame::new(w, h, format, [vec![180; (w * h) as usize], chroma].concat());
+                let out = through(&View { zoom: 1.5, pan_x: 0.3, stretch_y: 1.1, ..View::default() }, f.clone());
+                assert_eq!((out.width, out.height, out.format, out.data.len()), (w, h, format, f.data.len()), "YUV zoom");
+                let diff = out.data.iter().zip(f.data.iter()).map(|(&a, &b)| a.abs_diff(b)).max().unwrap();
+                assert!(diff <= 3, "YUV zoom: {format:?} drifted by {diff}");
+            }
+        }
     }
 
     #[test]
@@ -878,32 +950,6 @@ mod tests {
         // Wider than the picture: it fills the whole frame
         let wide = through(&View { stretch_x: 2.0, ..View::default() }, ramp(4, 2));
         assert!(channel(&wide, 2)[..4].iter().all(|&b| b == 7));
-    }
-
-    #[test]
-    fn a_zoomed_yuv_picture_keeps_its_colour_and_format() {
-        // Y 180, U 100, V 160 all over stays that colour through a zoom and a stretch
-        for format in [PixelFormat::I420, PixelFormat::Nv12] {
-            let (w, h) = (64u32, 48u32);
-            let c = (w * h / 4) as usize;
-            let chroma = if format == PixelFormat::I420 { [vec![100; c], vec![160; c]].concat() } else { [100u8, 160].repeat(c) };
-            let f = Frame::new(w, h, format, [vec![180; (w * h) as usize], chroma].concat());
-            let out = through(&View { zoom: 1.5, pan_x: 0.3, stretch_y: 1.1, ..View::default() }, f.clone());
-            assert_eq!((out.width, out.height, out.format, out.data.len()), (w, h, format, f.data.len()));
-            let diff = out.data.iter().zip(f.data.iter()).map(|(&a, &b)| a.abs_diff(b)).max().unwrap();
-            assert!(diff <= 3, "{format:?} drifted by {diff}");
-        }
-    }
-
-    #[test]
-    fn a_quarter_turn_with_a_zoom_crops_the_picture_as_it_was_before_the_turn() {
-        // 4 wide, 2 tall turned clockwise is 2 wide, 4 tall: the red climbs down the rows, and the green is 40 then 0 across them
-        let plain = through(&View { rotation: Some(90), ..View::default() }, ramp(4, 2));
-        assert_eq!(channel(&plain, 0), [0, 0, 40, 40, 80, 80, 120, 120]);
-        let zoomed = through(&View { rotation: Some(90), zoom: 2.0, ..View::default() }, ramp(4, 2));
-        assert_eq!((zoomed.width, zoomed.height), (2, 4));
-        near(&channel(&zoomed, 0), &[30, 30, 50, 50, 70, 70, 90, 90]);
-        near(&channel(&zoomed, 1), &[30, 10, 30, 10, 30, 10, 30, 10]);
     }
 
     /// Resample as it was before it kept its buffers and plans: fresh ones for every frame, and every bare column blended to black.
@@ -986,100 +1032,46 @@ mod tests {
     }
 
     #[test]
-    fn the_resampling_gives_the_bytes_it_always_gave() {
-        for view in views() {
-            for (w, h) in [(64, 48), (101, 67), (7, 5), (1, 1), (2, 9), (300, 260)] {
-                for format in [PixelFormat::I420, PixelFormat::Nv12, PixelFormat::Rgba, PixelFormat::Bgra] {
-                    let passes = passes(&view, 0);
-                    let mut now = Resample::new(passes.clone());
-                    // The next frames draw on the buffers the one before left
-                    for seed in 0..3 {
-                        let frame = noise(w, h, format, seed);
-                        let (mut want, mut got) = (frame.clone(), frame);
-                        before::process(&passes, &mut want);
-                        now.process(&mut got, &NoCtx);
-                        assert!(got.data == want.data, "{view:?} {w}x{h} {format:?} frame {seed}");
+    fn resampling_matches_the_reference_and_uses_the_current_dimensions() {
+        {
+            for view in views() {
+                for (w, h) in [(64, 48), (101, 67), (7, 5), (1, 1), (2, 9), (300, 260)] {
+                    for format in [PixelFormat::I420, PixelFormat::Nv12, PixelFormat::Rgba, PixelFormat::Bgra] {
+                        let passes = passes(&view, 0);
+                        let mut now = Resample::new(passes.clone());
+                        // The next frames draw on the buffers the one before left
+                        for seed in 0..3 {
+                            let frame = noise(w, h, format, seed);
+                            let (mut want, mut got) = (frame.clone(), frame);
+                            before::process(&passes, &mut want);
+                            now.process(&mut got, &NoCtx);
+                            assert!(got.data == want.data, "reference bytes: {view:?} {w}x{h} {format:?} frame {seed}");
+                        }
                     }
                 }
             }
         }
-    }
 
-    #[test]
-    fn the_sampling_follows_the_size_of_the_frames() {
-        let view = View { zoom: 1.6, stretch_x: 0.7, ..View::default() };
-        let passes = passes(&view, 0);
-        let mut now = Resample::new(passes.clone());
-        for (w, h) in [(64, 48), (32, 24), (64, 48), (65, 48), (64, 48)] {
-            let frame = noise(w, h, PixelFormat::I420, w);
-            let (mut want, mut got) = (frame.clone(), frame);
-            before::process(&passes, &mut want);
-            now.process(&mut got, &NoCtx);
-            assert!(got.data == want.data, "{w}x{h}");
-        }
-    }
-
-    #[test]
-    fn a_frame_that_isnt_a_picture_is_left_as_it_was() {
-        let mut step = Resample::new(passes(&View { zoom: 2.0, ..View::default() }, 0));
-        let mut short = Frame::new(4, 4, PixelFormat::I420, vec![0; PixelFormat::I420.size(4, 4)]);
-        std::sync::Arc::make_mut(&mut short.data).truncate(3);
-        let same = short.clone();
-        step.process(&mut short, &NoCtx);
-        assert_eq!(short, same);
-    }
-
-    /// Run by hand for the cost of a frame: cargo test --release -p telescope-core view_cost -- --ignored --nocapture
-    /// Before: the step as it was; after: as it runs now.
-    #[test]
-    #[ignore]
-    fn view_cost() {
-        // The best and the median of a few rounds, since the machine is rarely quiet
-        fn timed(mut run: impl FnMut()) -> (f64, f64) {
-            (0..5).for_each(|_| run());
-            let mut rounds: Vec<f64> = (0..9).map(|_| {
-                let t = std::time::Instant::now();
-                (0..8).for_each(|_| run());
-                t.elapsed().as_secs_f64() * 1000.0 / 8.0
-            }).collect();
-            rounds.sort_by(f64::total_cmp);
-            (rounds[0], rounds[4])
-        }
-        for (w, h) in [(1920, 1080), (3840, 2160)] {
-            for (name, view) in [("zoom 2x", View { zoom: 2.0, pan_x: 0.3, ..View::default() }), ("stretch", View { stretch_x: 0.8, ..View::default() }),
-                                 ("zoom and stretch", View { zoom: 1.7, stretch_y: 1.1, flip_h: true, ..View::default() })] {
-                for format in [PixelFormat::I420, PixelFormat::Rgba] {
-                    let passes = passes(&view, 0);
-                    let mut f = noise(w, h, format, 1);
-                    let (best, median) = timed(|| before::process(&passes, &mut f));
-                    println!("{w}x{h} {name} {format:?} before: best {best:.2} ms, median {median:.2} ms a frame");
-                    let mut f = noise(w, h, format, 1);
-                    let mut step = Resample::new(passes.clone());
-                    let (best, median) = timed(|| step.process(&mut f, &NoCtx));
-                    println!("{w}x{h} {name} {format:?} after: best {best:.2} ms, median {median:.2} ms a frame");
-                }
+        {
+            let view = View { zoom: 1.6, stretch_x: 0.7, ..View::default() };
+            let passes = passes(&view, 0);
+            let mut now = Resample::new(passes.clone());
+            for (w, h) in [(64, 48), (32, 24), (64, 48), (65, 48), (64, 48)] {
+                let frame = noise(w, h, PixelFormat::I420, w);
+                let (mut want, mut got) = (frame.clone(), frame);
+                before::process(&passes, &mut want);
+                now.process(&mut got, &NoCtx);
+                assert!(got.data == want.data, "changing frame size: {w}x{h}");
             }
         }
-    }
 
-    /// Run by hand for the cost of a quarter turn: cargo test --release -p telescope-core turn_cost -- --ignored --nocapture
-    #[test]
-    #[ignore]
-    fn turn_cost() {
-        for (w, h) in [(1920, 1080), (3840, 2160)] {
-            for format in [PixelFormat::I420, PixelFormat::Nv12, PixelFormat::Rgba] {
-                let f = Frame::new(w, h, format, (0..format.size(w, h)).map(|i| (i * 31 % 251) as u8).collect());
-                for quarters in [1, 3] {
-                    for _ in 0..3 {
-                        std::hint::black_box(turn_frame(&f, quarters));
-                    }
-                    let t = std::time::Instant::now();
-                    for _ in 0..30 {
-                        std::hint::black_box(turn_frame(&f, quarters));
-                    }
-                    println!("turn {w}x{h} {format:?} {quarters}/4: {:.2} ms a frame", t.elapsed().as_secs_f64() * 1000.0 / 30.0);
-                }
-            }
+        {
+            let mut step = Resample::new(passes(&View { zoom: 2.0, ..View::default() }, 0));
+            let mut short = Frame::new(4, 4, PixelFormat::I420, vec![0; PixelFormat::I420.size(4, 4)]);
+            std::sync::Arc::make_mut(&mut short.data).truncate(3);
+            let same = short.clone();
+            step.process(&mut short, &NoCtx);
+            assert_eq!(short, same, "truncated frame");
         }
     }
 
@@ -1104,19 +1096,6 @@ mod tests {
         let both = through(&View { distortion: 0.6, flip_h: true, zoom: 1.5, ..View::default() }, f.clone());
         let apart = through(&View { flip_h: true, zoom: 1.5, ..View::default() }, through(&View { distortion: 0.6, ..View::default() }, f));
         assert_eq!(both.data, apart.data);
-    }
-
-    #[test]
-    fn the_geometry_keys_say_when_the_pictures_pixels_moved() {
-        let keys = |view: &View| -> Vec<u64> {
-            steps(view).into_iter().map(|s| cpu_way(s).geometry_key()).collect()
-        };
-        let still = View { flip_h: true, zoom: 1.5, distortion: 0.3, ..View::default() };
-        assert_eq!(keys(&still), keys(&still.clone()), "made again, the same");
-        for moved in [View { flip_h: false, ..still.clone() }, View { zoom: 1.6, ..still.clone() }, View { pan_x: 0.2, ..still.clone() },
-                      View { distortion: 0.31, ..still.clone() }, View { rotation: Some(90), ..still.clone() }, View { stretch_x: 1.1, ..still.clone() }] {
-            assert_ne!(keys(&still), keys(&moved), "{moved:?}");
-        }
     }
 
     #[test]
@@ -1145,27 +1124,66 @@ mod tests {
     }
 
     #[test]
-    fn lens_correction_keeps_the_edges_filled_and_the_crop_tight() {
-        for (w, h) in [(1280usize, 720usize), (640, 480), (360, 640)] {
-            for amount in [1.0, 0.4, 0.05, -0.05, -0.4, -1.0] {
-                let lens = Lens::new(amount, w as f64 / h as f64);
-                let s = lens.scale();
-                let (mut reach_x, mut reach_y) = (0.0f64, 0.0f64);
-                for y in (0..h).step_by(7).chain([h - 1]) {
-                    for x in (0..w).step_by(7).chain([w - 1]) {
-                        let (nx, ny) = lens.forward((x as f64 + 0.5) / w as f64, (y as f64 + 0.5) / h as f64);
-                        let (sx, sy) = (nx * w as f64 - 0.5, ny * h as f64 - 0.5);
-                        assert!(sx >= -0.5 - 1e-6 && sx <= w as f64 - 0.5 + 1e-6 && sy >= -0.5 - 1e-6 && sy <= h as f64 - 0.5 + 1e-6, "{w}x{h} {amount}: ({x}, {y}) reads ({sx}, {sy})");
-                        reach_x = reach_x.max((sx - (w as f64 - 1.0) / 2.0).abs());
-                        reach_y = reach_y.max((sy - (h as f64 - 1.0) / 2.0).abs());
+    fn lens_correction_preserves_the_picture_near_the_edges() {
+        {
+            for (w, h) in [(1280usize, 720usize), (640, 480), (360, 640)] {
+                for amount in [1.0, 0.4, 0.05, -0.05, -0.4, -1.0] {
+                    let lens = Lens::new(amount, w as f64 / h as f64);
+                    let s = lens.scale();
+                    let (mut reach_x, mut reach_y) = (0.0f64, 0.0f64);
+                    for y in (0..h).step_by(7).chain([h - 1]) {
+                        for x in (0..w).step_by(7).chain([w - 1]) {
+                            let (nx, ny) = lens.forward((x as f64 + 0.5) / w as f64, (y as f64 + 0.5) / h as f64);
+                            let (sx, sy) = (nx * w as f64 - 0.5, ny * h as f64 - 0.5);
+                            assert!(sx >= -0.5 - 1e-6 && sx <= w as f64 - 0.5 + 1e-6 && sy >= -0.5 - 1e-6 && sy <= h as f64 - 0.5 + 1e-6, "filled edges and crop: {w}x{h} {amount}: ({x}, {y}) reads ({sx}, {sy})");
+                            reach_x = reach_x.max((sx - (w as f64 - 1.0) / 2.0).abs());
+                            reach_y = reach_y.max((sy - (h as f64 - 1.0) / 2.0).abs());
+                        }
+                    }
+                    // Tight: some edge of the output reads right up to the edge of the source
+                    // (a full barrel setting stops at the scale where the mapping would fold back, short of the edge)
+                    assert!(amount > 0.5 || reach_x >= w as f64 / 2.0 - 2.0 || reach_y >= h as f64 / 2.0 - 2.0, "filled edges and crop: {w}x{h} {amount}: crop is wasteful ({reach_x}, {reach_y}) at scale {s}");
+                }
+                let scale = |amount: f64| Lens::new(amount, w as f64 / h as f64).scale();
+                assert!(scale(-0.5) < 1.0 && scale(0.5) > 1.0 && (scale(1e-9) - 1.0).abs() < 1e-3, "filled edges and crop");
+            }
+        }
+
+        {
+            let (w, h) = (1280usize, 720usize);
+            for amount in [0.4, 0.15] {
+                let photo = barrel_grid(w, h, amount);
+                let fixed = through(&View { distortion: amount as f32, ..View::default() }, photo.clone());
+                let half = through(&View { distortion: amount as f32 / 2.0, ..View::default() }, photo);
+                for vertical in [true, false] {
+                    let (straight, bent) = (wander(&fixed, amount, vertical), wander(&half, amount, vertical));
+                    assert!(straight < 0.7, "matching curve: {amount} vertical {vertical}: the line still wanders {straight} pixels");
+                    if amount > 0.3 {
+                        assert!(bent > 2.0 * straight.max(0.3), "matching curve: {amount} vertical {vertical}: half the setting should leave it bent, {bent} against {straight}");
                     }
                 }
-                // Tight: some edge of the output reads right up to the edge of the source
-                // (a full barrel setting stops at the scale where the mapping would fold back, short of the edge)
-                assert!(amount > 0.5 || reach_x >= w as f64 / 2.0 - 2.0 || reach_y >= h as f64 / 2.0 - 2.0, "{w}x{h} {amount}: crop is wasteful ({reach_x}, {reach_y}) at scale {s}");
             }
-            let scale = |amount: f64| Lens::new(amount, w as f64 / h as f64).scale();
-            assert!(scale(-0.5) < 1.0 && scale(0.5) > 1.0 && (scale(1e-9) - 1.0).abs() < 1e-3);
+        }
+
+        {
+            let photo = barrel_grid(1280, 720, 0.4);
+            let wrong = through(&View { distortion: -0.4, ..View::default() }, photo);
+            assert!(wander(&wrong, 0.4, true) > 3.0 || wander(&wrong, 0.4, false) > 3.0, "reversed curve");
+        }
+
+        {
+            for format in [PixelFormat::I420, PixelFormat::Nv12] {
+                let (w, h) = (64u32, 48u32);
+                let c = (w * h / 4) as usize;
+                let chroma = if format == PixelFormat::I420 { [vec![100; c], vec![160; c]].concat() } else { [100u8, 160].repeat(c) };
+                let f = Frame::new(w, h, format, [vec![180; (w * h) as usize], chroma].concat());
+                for distortion in [0.7, -0.7] {
+                    let out = through(&View { distortion, ..View::default() }, f.clone());
+                    assert_eq!((out.width, out.height, out.format, out.data.len()), (w, h, format, f.data.len()), "YUV formats");
+                    let diff = out.data.iter().zip(f.data.iter()).map(|(&a, &b)| a.abs_diff(b)).max().unwrap();
+                    assert!(diff <= 3, "YUV formats: {format:?} {distortion} drifted by {diff}");
+                }
+            }
         }
     }
 
@@ -1219,105 +1237,6 @@ mod tests {
         let expected = if vertical_line { w as f64 / 2.0 } else { h as f64 / 2.0 } + scene / s;
         let found: Vec<f64> = along.iter().map(|&i| line_at(f, vertical_line, i, expected)).collect();
         found.iter().cloned().fold(f64::MIN, f64::max) - found.iter().cloned().fold(f64::MAX, f64::min)
-    }
-
-    #[test]
-    fn a_barrel_distorted_grid_comes_out_straight_with_the_matching_setting() {
-        let (w, h) = (1280usize, 720usize);
-        for amount in [0.4, 0.15] {
-            let photo = barrel_grid(w, h, amount);
-            let fixed = through(&View { distortion: amount as f32, ..View::default() }, photo.clone());
-            let half = through(&View { distortion: amount as f32 / 2.0, ..View::default() }, photo);
-            for vertical in [true, false] {
-                let (straight, bent) = (wander(&fixed, amount, vertical), wander(&half, amount, vertical));
-                assert!(straight < 0.7, "{amount} vertical {vertical}: the line still wanders {straight} pixels");
-                if amount > 0.3 {
-                    assert!(bent > 2.0 * straight.max(0.3), "{amount} vertical {vertical}: half the setting should leave it bent, {bent} against {straight}");
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn the_wrong_way_round_makes_the_bend_worse() {
-        let photo = barrel_grid(1280, 720, 0.4);
-        let wrong = through(&View { distortion: -0.4, ..View::default() }, photo);
-        assert!(wander(&wrong, 0.4, true) > 3.0 || wander(&wrong, 0.4, false) > 3.0);
-    }
-
-    #[test]
-    fn lens_correction_works_on_yuv_pictures_and_keeps_their_format() {
-        for format in [PixelFormat::I420, PixelFormat::Nv12] {
-            let (w, h) = (64u32, 48u32);
-            let c = (w * h / 4) as usize;
-            let chroma = if format == PixelFormat::I420 { [vec![100; c], vec![160; c]].concat() } else { [100u8, 160].repeat(c) };
-            let f = Frame::new(w, h, format, [vec![180; (w * h) as usize], chroma].concat());
-            for distortion in [0.7, -0.7] {
-                let out = through(&View { distortion, ..View::default() }, f.clone());
-                assert_eq!((out.width, out.height, out.format, out.data.len()), (w, h, format, f.data.len()));
-                let diff = out.data.iter().zip(f.data.iter()).map(|(&a, &b)| a.abs_diff(b)).max().unwrap();
-                assert!(diff <= 3, "{format:?} {distortion} drifted by {diff}");
-            }
-        }
-    }
-
-    /// Run by hand for the cost of a 1080p frame: cargo test --release -p telescope-core lens_cost -- --ignored --nocapture
-    #[test]
-    #[ignore]
-    fn lens_cost() {
-        for format in [PixelFormat::I420, PixelFormat::Rgba] {
-            let data = (0..format.size(1920, 1080)).map(|i| (i * 31 % 251) as u8).collect();
-            let mut f = Frame::new(1920, 1080, format, data);
-            let t = std::time::Instant::now();
-            let mut chain = steps(&View { distortion: 0.5, ..View::default() });
-            let FrameStep::Cpu(step) = &mut chain[0] else { panic!("cpu") };
-            step.process(&mut f, &NoCtx);
-            println!("lens correction {format:?}: {:.2} ms for the first frame (table built)", t.elapsed().as_secs_f64() * 1000.0);
-            for _ in 0..5 {
-                step.process(&mut f, &NoCtx);
-            }
-            let t = std::time::Instant::now();
-            for _ in 0..60 {
-                step.process(&mut f, &NoCtx);
-            }
-            println!("lens correction {format:?}: {:.2} ms a frame", t.elapsed().as_secs_f64() * 1000.0 / 60.0);
-        }
-    }
-
-    #[test]
-    fn quarter_turns_match_opencv() {
-        // 3 wide, 2 tall: [[0, 1, 2], [3, 4, 5]]; cv2.ROTATE_90_CLOCKWISE gives [[3, 0], [4, 1], [5, 2]]
-        let f = rgba(3, 2);
-        let cw = turn_frame(&f, 1);
-        assert_eq!((cw.width, cw.height), (2, 3));
-        assert_eq!(cw.data.chunks(4).map(|p| p[0]).collect::<Vec<_>>(), [3, 0, 4, 1, 5, 2]);
-        // cv2.ROTATE_90_COUNTERCLOCKWISE gives [[2, 5], [1, 4], [0, 3]]
-        let ccw = turn_frame(&f, 3);
-        assert_eq!(ccw.data.chunks(4).map(|p| p[0]).collect::<Vec<_>>(), [2, 5, 1, 4, 0, 3]);
-        assert_eq!(turn_frame(&turn_frame(&f, 1), 3).data, f.data);
-    }
-
-    #[test]
-    fn a_turned_yuv_picture_turns_each_plane() {
-        let mut data: Vec<u8> = (0..4 * 2).collect();
-        data.extend([100, 101]);
-        data.extend([200, 201]);
-        let f = Frame::new(4, 2, PixelFormat::I420, data);
-        let t = turn_frame(&f, 1);
-        assert_eq!((t.width, t.height), (2, 4));
-        let (y, u, v) = t.i420_planes().unwrap();
-        assert_eq!(y, [4, 0, 5, 1, 6, 2, 7, 3]);
-        assert_eq!((u, v), (&[100, 101][..], &[200, 201][..]));
-        let nv = Frame::new(2, 2, PixelFormat::Nv12, vec![1, 2, 3, 4, 9, 8]);
-        assert_eq!(*turn_frame(&nv, 1).data, vec![3, 1, 4, 2, 9, 8]);
-    }
-
-    #[test]
-    fn the_resampling_is_told_the_window_the_zoom_crops() {
-        let pass = Pass::new(&View { zoom: 2.0, pan_x: 1.0, pan_y: -1.0, ..View::default() }, 0, true, false);
-        assert_eq!((pass.x0, pass.y0, pass.crop_w), (0.5, 0.0, 0.5));
-        let pass = Pass::new(&View { rotation: Some(90), zoom: 2.0, ..View::default() }, 1, true, false);
-        assert_eq!((pass.turn, pass.done), (1, 1));
     }
 
     #[test]

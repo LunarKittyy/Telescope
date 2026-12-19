@@ -12,8 +12,11 @@ use zune_core::options::DecoderOptions;
 use zune_jpeg::JpegDecoder;
 
 const TOKEN: &str = "abcdefghijklmnopqrstuvwx";
+
 const RED: [u8; 3] = [255, 0, 0];
+
 const GREEN: [u8; 3] = [0, 255, 0];
+
 const BLUE: [u8; 3] = [0, 0, 255];
 
 struct Store {
@@ -164,12 +167,8 @@ fn open_feed() -> Arc<Feed> {
 // ── The page and its link ─────────────────────────────────────────────────
 
 #[test]
-fn the_accept_key_is_the_one_in_the_standard() {
+fn the_page_script_accept_key_and_link_gating() {
     assert_eq!(accept_key("dGhlIHNhbXBsZSBub25jZQ=="), "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=");
-}
-
-#[test]
-fn the_page_and_its_script_are_served_and_the_picture_needs_the_link() {
     let handler = Headset(open_feed());
     let stats = stats();
     let page = handler.handle(&get("/"), &stats);
@@ -251,7 +250,13 @@ fn the_script_leaves_vr_on_b_y_or_a_grip_and_not_on_the_trigger() {
 // ── What a headset is sent ────────────────────────────────────────────────
 
 #[test]
-fn a_headset_gets_the_jpeg_made_from_both_eyes_side_by_side() {
+fn a_headset_gets_packed_side_by_side_jpeg_and_respects_size_cap() {
+    assert_eq!(packed_size(1920, 1080, MAX_PACKED), (1920, 1080), "two 1080p eyes get half their width each");
+    assert_eq!(packed_size(640, 360, MAX_PACKED), (1280, 360), "small eyes are sent whole");
+    assert_eq!(packed_size(3840, 2160, MAX_PACKED), (1920, 1080));
+    assert_eq!(packed_size(1081, 607, MAX_PACKED), (1920, 606), "both sides even");
+    assert_eq!(packed_size(0, 0, MAX_PACKED), (2, 2));
+    assert_eq!(packed_size(1920, 1080, (3840, 1080)), (3840, 1080), "the cap is one number to turn up");
     let feed = open_feed();
     let store = Arc::new(Store::new());
     let handler = Headset(feed.clone());
@@ -334,28 +339,28 @@ fn the_next_picture_waits_for_the_headset_to_say_it_decoded_the_last_but_black_d
 }
 
 #[test]
-fn only_the_newest_pair_waits_for_the_worker_and_nothing_is_made_without_a_headset() {
-    let feed = open_feed();
-    assert!(!feed.wanted() && !feed.submit(job(RED, BLUE, 1)), "no headset, no pair kept");
-    assert!(!feed.pending());
-    let _slot = feed.claim().expect("a place");
-    assert!(feed.wanted() && feed.submit(job(RED, BLUE, 2)) && feed.submit(job(BLUE, RED, 3)));
-    assert_eq!(feed.take_job(Duration::ZERO).map(|j| j.number), Some(3));
-    assert!(feed.take_job(Duration::ZERO).is_none());
-    assert_eq!(feed.built(), 0);
-    // and a closed feed takes nothing
-    feed.close();
-    assert!(!feed.submit(job(RED, BLUE, 4)));
-}
-
-#[test]
-fn a_viewer_asks_only_for_what_is_newer_than_what_it_had() {
-    let feed = open_feed();
-    feed.publish(Message::Blank, 0);
-    feed.publish(Message::Jpeg(Arc::new(vec![9])), 0);
-    let (seq, message) = feed.next(0, Duration::ZERO).expect("the newest");
-    assert_eq!(message, Message::Jpeg(Arc::new(vec![9])));
-    assert!(feed.next(seq, Duration::from_millis(5)).is_none());
+fn only_the_newest_pair_and_newer_message_are_delivered_and_nothing_without_a_headset() {
+    {
+        let feed = open_feed();
+        assert!(!feed.wanted() && !feed.submit(job(RED, BLUE, 1)), "no headset, no pair kept");
+        assert!(!feed.pending());
+        let _slot = feed.claim().expect("a place");
+        assert!(feed.wanted() && feed.submit(job(RED, BLUE, 2)) && feed.submit(job(BLUE, RED, 3)));
+        assert_eq!(feed.take_job(Duration::ZERO).map(|j| j.number), Some(3));
+        assert!(feed.take_job(Duration::ZERO).is_none());
+        assert_eq!(feed.built(), 0);
+        // and a closed feed takes nothing
+        feed.close();
+        assert!(!feed.submit(job(RED, BLUE, 4)));
+    }
+    {
+        let feed = open_feed();
+        feed.publish(Message::Blank, 0);
+        feed.publish(Message::Jpeg(Arc::new(vec![9])), 0);
+        let (seq, message) = feed.next(0, Duration::ZERO).expect("the newest");
+        assert_eq!(message, Message::Jpeg(Arc::new(vec![9])));
+        assert!(feed.next(seq, Duration::from_millis(5)).is_none());
+    }
 }
 
 /// An open feed that gives up on a missing camera frame after 30 ms instead of 150.
@@ -477,154 +482,96 @@ fn a_picture_that_is_old_or_from_before_a_hiding_step_gives_way_to_black() {
 }
 
 #[test]
-fn a_new_link_disconnects_the_headsets_on_the_old_one() {
-    let feed = open_feed();
-    let handler = Headset(feed.clone());
-    let (socket, sent, _typed) = pipe(64);
-    let upgrade = handler.upgrade(&ws_request(TOKEN), &stats()).expect("an upgrade");
-    let viewer = std::thread::spawn(move || (upgrade.run)(socket));
-    feed.set_token("zyxwvutsrqponmlkjihgfedc");
-    let (opcode, payload) = message(&sent);
-    assert_eq!((opcode, payload), (CLOSE, 1001u16.to_be_bytes().to_vec()));
-    viewer.join().unwrap();
-    assert!(!feed.token_ok(TOKEN) && feed.token_ok("zyxwvutsrqponmlkjihgfedc"));
-    assert!(handler.upgrade(&ws_request(TOKEN), &stats()).is_none(), "the old link gets nothing");
-}
-
-#[test]
-fn the_link_and_its_generation_are_taken_together_while_links_change() {
-    let feed = Arc::new(Feed::new("token-0000000000000000000"));
-    feed.open();
-    let got_in = Arc::new(AtomicBool::new(false));
-    let rotating = {
-        let (feed, got_in) = (feed.clone(), got_in.clone());
-        std::thread::spawn(move || {
-            // goes on until a headset got in, with a top so it always ends
-            for n in 1..=1_000_000u64 {
-                feed.set_token(&format!("token-{n:019}"));
-                if n >= 2000 && got_in.load(Ordering::SeqCst) {
-                    break;
-                }
-            }
-        })
-    };
-    loop {
-        // read before the try: once the links have stopped changing, the try can't lose
-        let last = rotating.is_finished();
-        let token = feed.lock().token.clone();
-        if let Some(slot) = feed.admit(&token) {
-            got_in.store(true, Ordering::SeqCst);
-            // link number n is the nth one made, so the generation a headset holds is its own link's number whatever rotated meanwhile
-            let n: u64 = token[6..].parse().unwrap();
-            assert_eq!(slot.generation, n);
-        }
-        if last {
-            break;
-        }
+fn link_rotation_disconnects_old_headsets_and_keeps_generations_atomic() {
+    {
+        let feed = open_feed();
+        let handler = Headset(feed.clone());
+        let (socket, sent, _typed) = pipe(64);
+        let upgrade = handler.upgrade(&ws_request(TOKEN), &stats()).expect("an upgrade");
+        let viewer = std::thread::spawn(move || (upgrade.run)(socket));
+        feed.set_token("zyxwvutsrqponmlkjihgfedc");
+        let (opcode, payload) = message(&sent);
+        assert_eq!((opcode, payload), (CLOSE, 1001u16.to_be_bytes().to_vec()));
+        viewer.join().unwrap();
+        assert!(!feed.token_ok(TOKEN) && feed.token_ok("zyxwvutsrqponmlkjihgfedc"));
+        assert!(handler.upgrade(&ws_request(TOKEN), &stats()).is_none(), "the old link gets nothing");
     }
-    rotating.join().unwrap();
-    assert!(got_in.load(Ordering::SeqCst));
-    // exactly: the token passed in is the one the generation belongs to
-    feed.set_token("token-fixed-link-123456");
-    let slot = feed.admit("token-fixed-link-123456").expect("a place");
-    assert!(feed.current(&slot));
-    assert!(feed.admit("token-0000000000000000000").is_none(), "an old link gets nothing");
-    feed.set_token("token-newer-link-1234567");
-    assert!(!feed.current(&slot), "a headset on the old link is over");
-}
-
-#[test]
-fn a_headset_stuck_in_a_write_does_not_survive_the_feed_being_closed_and_opened_again() {
-    let feed = open_feed();
-    let handler = Headset(feed.clone());
-    // every write waits for this side to read it: a headset that has stopped taking pictures
-    let (socket, sent, _typed) = pipe(0);
-    let upgrade = handler.upgrade(&ws_request(TOKEN), &stats()).expect("an upgrade");
-    let viewer = std::thread::spawn(move || (upgrade.run)(socket));
-    feed.publish(Message::Jpeg(Arc::new(vec![1; 300])), 0);
-    // it has the picture and is stopped in its write
-    assert_eq!(sent.recv_timeout(Duration::from_secs(10)).unwrap()[0] & 0x0F, BINARY);
-    assert_eq!(feed.viewers(), 1);
-    feed.close();
-    feed.open();
-    // the new run has its places, and the old headset is no part of it
-    assert_eq!((feed.viewers(), feed.wanted()), (0, false));
-    let (first, second) = (feed.claim().expect("a place"), feed.claim().expect("a second place"));
-    assert!(feed.claim().is_none() && feed.viewers() == MAX_VIEWERS);
-    // it can't be sent what the new run publishes, and it leaves once its write goes through
-    feed.publish(Message::Jpeg(Arc::new(vec![2; 300])), 0);
-    while sent.recv_timeout(Duration::from_secs(10)).is_ok() {}
-    viewer.join().unwrap();
-    assert_eq!(feed.viewers(), MAX_VIEWERS, "the old headset giving up its place doesn't take one of the new run's");
-    drop((first, second));
-    assert_eq!(feed.viewers(), 0);
-}
-
-#[test]
-fn a_ping_is_answered_and_a_close_ends_the_viewer_and_gives_its_place_back() {
-    let feed = open_feed();
-    let handler = Headset(feed.clone());
-    let (socket, sent, typed) = pipe(64);
-    let upgrade = handler.upgrade(&ws_request(TOKEN), &stats()).expect("an upgrade");
-    let viewer = std::thread::spawn(move || (upgrade.run)(socket));
-    typed.send(masked(PING, b"hi")).unwrap();
-    assert_eq!(message(&sent), (PONG, b"hi".to_vec()));
-    typed.send(masked(CLOSE, &[])).unwrap();
-    viewer.join().unwrap();
-    assert_eq!(feed.viewers(), 0);
-}
-
-#[test]
-fn the_packed_picture_is_two_eyes_wide_up_to_the_cap() {
-    assert_eq!(packed_size(1920, 1080, MAX_PACKED), (1920, 1080), "two 1080p eyes get half their width each");
-    assert_eq!(packed_size(640, 360, MAX_PACKED), (1280, 360), "small eyes are sent whole");
-    assert_eq!(packed_size(3840, 2160, MAX_PACKED), (1920, 1080));
-    assert_eq!(packed_size(1081, 607, MAX_PACKED), (1920, 606), "both sides even");
-    assert_eq!(packed_size(0, 0, MAX_PACKED), (2, 2));
-    assert_eq!(packed_size(1920, 1080, (3840, 1080)), (3840, 1080), "the cap is one number to turn up");
-}
-
-/// How long one 3840x1080 and one 1920x1080 picture take to pack and encode, for `cargo test --release -p telescope-effects headset_speed -- --ignored --nocapture`.
-#[test]
-#[ignore]
-fn headset_speed() {
-    let eye = |seed: u8| {
-        // a soft pattern with a little noise: harder than a flat wall and kinder than static
-        let data: Vec<u8> = (0..1920 * 1080 * 4)
-            .map(|i| {
-                let (c, x, y) = ((i % 4) as f32, ((i / 4) % 1920) as f32, ((i / 4) / 1920) as f32);
-                let noise = ((i as u32).wrapping_mul(2654435761) >> 28) as f32 - 8.0;
-                let v = 128.0 + 70.0 * ((x + seed as f32 * 11.0) / 37.0 + c).sin() * (y / 53.0).cos() + noise;
-                if c == 3.0 { 255 } else { v.clamp(0.0, 255.0) as u8 }
-            })
-            .collect();
-        Frame::new(1920, 1080, PixelFormat::Rgba, data)
-    };
-    let (l, r) = (eye(1), eye(2));
-    let (left, right) = (Rgb::from_frame(&l).unwrap(), Rgb::from_frame(&r).unwrap());
-    let tune = Tune { depth: 1.0, height: 0.5, size: 92.3, tilt_left: -0.8, tilt_right: 1.2, lut: None };
-    for (name, tune) in [("plain", Tune::default()), ("fine tune", tune)] {
-        for (label, size) in [("3840x1080", (3840, 1080)), ("1920x1080", (1920, 1080))] {
-            let mut pack = Vec::new();
-            let mut encoded = Vec::new();
-            let mut bytes = 0;
-            for round in 0..25 {
-                let t = Instant::now();
-                let packed = stereo::side_by_side(&left, &right, size.0, size.1, &tune);
-                let packing = t.elapsed().as_secs_f64() * 1000.0;
-                let t = Instant::now();
-                let jpeg = encode(&packed, QUALITY).unwrap();
-                let encoding = t.elapsed().as_secs_f64() * 1000.0;
-                if round >= 5 {
-                    pack.push(packing);
-                    encoded.push(encoding);
-                    bytes = jpeg.len();
+    {
+        let feed = Arc::new(Feed::new("token-0000000000000000000"));
+        feed.open();
+        let got_in = Arc::new(AtomicBool::new(false));
+        let rotating = {
+            let (feed, got_in) = (feed.clone(), got_in.clone());
+            std::thread::spawn(move || {
+                // goes on until a headset got in, with a top so it always ends
+                for n in 1..=1_000_000u64 {
+                    feed.set_token(&format!("token-{n:019}"));
+                    if n >= 2000 && got_in.load(Ordering::SeqCst) {
+                        break;
+                    }
                 }
+            })
+        };
+        loop {
+            // read before the try: once the links have stopped changing, the try can't lose
+            let last = rotating.is_finished();
+            let token = feed.lock().token.clone();
+            if let Some(slot) = feed.admit(&token) {
+                got_in.store(true, Ordering::SeqCst);
+                // link number n is the nth one made, so the generation a headset holds is its own link's number whatever rotated meanwhile
+                let n: u64 = token[6..].parse().unwrap();
+                assert_eq!(slot.generation, n);
             }
-            pack.sort_by(|a, b| a.total_cmp(b));
-            encoded.sort_by(|a, b| a.total_cmp(b));
-            println!("{name:<10} {label}: pack p50 {:.1} ms, encode p50 {:.1} ms (p90 {:.1}), {} KB", pack[10], encoded[10], encoded[18], bytes / 1024);
+            if last {
+                break;
+            }
         }
+        rotating.join().unwrap();
+        assert!(got_in.load(Ordering::SeqCst));
+        // exactly: the token passed in is the one the generation belongs to
+        feed.set_token("token-fixed-link-123456");
+        let slot = feed.admit("token-fixed-link-123456").expect("a place");
+        assert!(feed.current(&slot));
+        assert!(feed.admit("token-0000000000000000000").is_none(), "an old link gets nothing");
+        feed.set_token("token-newer-link-1234567");
+        assert!(!feed.current(&slot), "a headset on the old link is over");
+    }
+}
+
+#[test]
+fn ping_close_and_stuck_writer_lifecycle_return_viewer_slots() {
+    {
+        let feed = open_feed();
+        let handler = Headset(feed.clone());
+        let (socket, sent, typed) = pipe(64);
+        let upgrade = handler.upgrade(&ws_request(TOKEN), &stats()).expect("an upgrade");
+        let viewer = std::thread::spawn(move || (upgrade.run)(socket));
+        typed.send(masked(PING, b"hi")).unwrap();
+        assert_eq!(message(&sent), (PONG, b"hi".to_vec()));
+        typed.send(masked(CLOSE, &[])).unwrap();
+        viewer.join().unwrap();
+        assert_eq!(feed.viewers(), 0);
+    }
+    {
+        let feed = open_feed();
+        let handler = Headset(feed.clone());
+        let (socket, sent, _typed) = pipe(0);
+        let upgrade = handler.upgrade(&ws_request(TOKEN), &stats()).expect("an upgrade");
+        let viewer = std::thread::spawn(move || (upgrade.run)(socket));
+        feed.publish(Message::Jpeg(Arc::new(vec![1; 300])), 0);
+        assert_eq!(sent.recv_timeout(Duration::from_secs(10)).unwrap()[0] & 0x0F, BINARY);
+        assert_eq!(feed.viewers(), 1);
+        feed.close();
+        feed.open();
+        assert_eq!((feed.viewers(), feed.wanted()), (0, false));
+        let (first, second) = (feed.claim().expect("a place"), feed.claim().expect("a second place"));
+        assert!(feed.claim().is_none() && feed.viewers() == MAX_VIEWERS);
+        feed.publish(Message::Jpeg(Arc::new(vec![2; 300])), 0);
+        while sent.recv_timeout(Duration::from_secs(10)).is_ok() {}
+        viewer.join().unwrap();
+        assert_eq!(feed.viewers(), MAX_VIEWERS, "the old headset giving up its place doesn't take one of the new run's");
+        drop((first, second));
+        assert_eq!(feed.viewers(), 0);
     }
 }
 

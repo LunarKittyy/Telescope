@@ -380,46 +380,42 @@ mod tests {
     }
 
     #[test]
-    fn escaping_round_trips() {
-        let raw = [0, 0, 1, 0, 0, 0, 0, 0, 3, 5, 0, 0, 2];
-        assert_eq!(unescape(&escape(&raw)), raw);
-        assert!(!escape(&raw).windows(3).any(|w| w == [0, 0, 1]));
-    }
-
-    #[test]
-    fn nal_units_are_found_after_their_start_codes() {
-        let data = [0, 0, 0, 1, 0x67, 1, 2, 0, 0, 1, 0x65, 9, 0, 0];
-        assert_eq!(nals(&data), vec![(4, 7), (10, 12)]);
-    }
-
-    #[test]
-    fn exp_golomb_numbers_read_back() {
-        // 1 = 0, 010 = 1, 011 = 2, 00100 = 3 and as signed: 010 = +1, 011 = -1
-        let mut b = Bits { data: &[0b1010_0110, 0b0100_0000], pos: 0 };
-        assert_eq!((b.ue(), b.ue(), b.ue(), b.ue()), (Some(0), Some(1), Some(2), Some(3)));
-        let mut s = Bits { data: &[0b0100_1100], pos: 0 };
-        assert_eq!((s.se(), s.se()), (Some(1), Some(-1)));
-        let mut buf = [0u8; 2];
-        put(&mut buf, 3, 7, 0b1010101);
-        assert_eq!(Bits { data: &buf, pos: 3 }.u(7), Some(0b1010101));
-    }
-
-    #[test]
-    fn a_baseline_sps_gives_the_header_layout() {
-        // profile 66, level 30, id 0, frame_num 4 bits, POC type 0 with 6 bits, then the fields nothing here needs, frame_mbs_only
-        let mut bits = vec![0x67, 66, 0xc0, 30];
-        let mut w = Vec::new();
-        for bit in "1 1 1 011 1 1 1 1 1".split(' ').flat_map(|s| s.chars()) {
-            w.push((bit == '1') as u8);
-        }
-        while w.len() % 8 != 0 {
-            w.push(0);
-        }
-        for byte in w.chunks(8) {
-            bits.push(byte.iter().fold(0u8, |a, b| (a << 1) | b));
-        }
-        let sps = parse_sps(&bits).expect("an SPS");
-        assert_eq!((sps.frame_num_bits, sps.poc_type, sps.poc_bits, sps.frame_mbs_only), (4, 0, 6, true));
+    fn nal_escaping_start_codes_exp_golomb_and_sps_parsing() {
+        crate::shared::tests::run_case("escaping_round_trips", || {
+            let raw = [0, 0, 1, 0, 0, 0, 0, 0, 3, 5, 0, 0, 2];
+            assert_eq!(unescape(&escape(&raw)), raw);
+            assert!(!escape(&raw).windows(3).any(|w| w == [0, 0, 1]));
+        });
+        crate::shared::tests::run_case("nal_units_are_found_after_their_start_codes", || {
+            let data = [0, 0, 0, 1, 0x67, 1, 2, 0, 0, 1, 0x65, 9, 0, 0];
+            assert_eq!(nals(&data), vec![(4, 7), (10, 12)]);
+        });
+        crate::shared::tests::run_case("exp_golomb_numbers_read_back", || {
+            // 1 = 0, 010 = 1, 011 = 2, 00100 = 3 and as signed: 010 = +1, 011 = -1
+            let mut b = Bits { data: &[0b1010_0110, 0b0100_0000], pos: 0 };
+            assert_eq!((b.ue(), b.ue(), b.ue(), b.ue()), (Some(0), Some(1), Some(2), Some(3)));
+            let mut s = Bits { data: &[0b0100_1100], pos: 0 };
+            assert_eq!((s.se(), s.se()), (Some(1), Some(-1)));
+            let mut buf = [0u8; 2];
+            put(&mut buf, 3, 7, 0b1010101);
+            assert_eq!(Bits { data: &buf, pos: 3 }.u(7), Some(0b1010101));
+        });
+        crate::shared::tests::run_case("a_baseline_sps_gives_the_header_layout", || {
+            // profile 66, level 30, id 0, frame_num 4 bits, POC type 0 with 6 bits, then the fields nothing here needs, frame_mbs_only
+            let mut bits = vec![0x67, 66, 0xc0, 30];
+            let mut w = Vec::new();
+            for bit in "1 1 1 011 1 1 1 1 1".split(' ').flat_map(|s| s.chars()) {
+                w.push((bit == '1') as u8);
+            }
+            while w.len() % 8 != 0 {
+                w.push(0);
+            }
+            for byte in w.chunks(8) {
+                bits.push(byte.iter().fold(0u8, |a, b| (a << 1) | b));
+            }
+            let sps = parse_sps(&bits).expect("an SPS");
+            assert_eq!((sps.frame_num_bits, sps.poc_type, sps.poc_bits, sps.frame_mbs_only), (4, 0, 6, true));
+        });
     }
 
     #[test]

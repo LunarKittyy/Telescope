@@ -167,38 +167,32 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn a_needs_that_isnt_a_list_of_plugin_names_is_a_problem() {
+    fn needs_validation_and_filtering() {
         let problem = |v: Value| Manifest::new(json!({"needs": v})).needs_problem();
-        assert_eq!(problem(json!("photos")), Some(NEEDS_NOT_NAMES));
-        assert_eq!(problem(json!(["photos", 3])), Some(NEEDS_NOT_NAMES));
-        assert_eq!(problem(json!(["Bad Name"])), Some(NEEDS_NOT_NAMES));
-        assert_eq!(problem(json!((0..17).map(|i| format!("p{i}")).collect::<Vec<_>>())), Some(NEEDS_TOO_MANY));
-        assert_eq!(problem(json!(["photos", "preview"])), None);
-        assert_eq!(problem(json!([])), None);
-        assert_eq!(Manifest::new(json!({})).needs_problem(), None);
-    }
+        assert_eq!(problem(json!("photos")), Some(NEEDS_NOT_NAMES), "string instead of list");
+        assert_eq!(problem(json!(["photos", 3])), Some(NEEDS_NOT_NAMES), "non-string element");
+        assert_eq!(problem(json!(["Bad Name"])), Some(NEEDS_NOT_NAMES), "invalid plugin name");
+        assert_eq!(problem(json!((0..17).map(|i| format!("p{i}")).collect::<Vec<_>>())), Some(NEEDS_TOO_MANY), "too many entries");
+        assert_eq!(problem(json!(["photos", "preview"])), None, "valid list");
+        assert_eq!(problem(json!([])), None, "empty list");
+        assert_eq!(Manifest::new(json!({})).needs_problem(), None, "absent needs");
 
-    #[test]
-    fn needs_keeps_plugin_names_only() {
         let m = Manifest::new(json!({"needs": ["photos", "photos", "Bad Name", 3, "motion_x"]}));
-        assert_eq!(m.info("x").needs, ["photos", "motion_x"]);
-        assert!(Manifest::new(json!({"needs": "photos"})).info("x").needs.is_empty());
+        assert_eq!(m.info("x").needs, ["photos", "motion_x"], "dedupes and keeps valid names");
+        assert!(Manifest::new(json!({"needs": "photos"})).info("x").needs.is_empty(), "non-array yields empty");
     }
 
     #[test]
-    fn info_comes_from_the_manifest_and_one_bad_key_costs_only_itself() {
+    fn info_fields_and_unknown_stage_fallback() {
         let m = Manifest::new(json!({"name": "x", "title": "Shiny\nthing", "description": "Does it", "frame_stage": "overlay",
                                      "device_local": "yes", "required": true, "icon": "sparkle"}));
         let info = m.info("x");
         assert_eq!((info.title.as_str(), info.about.as_str(), info.icon.as_str()), ("Shinything", "Does it", "sparkle"));
         assert_eq!(info.frame_stage, telescope_core::FrameStage::Overlay);
-        assert!(!info.device_local && !info.required);
-    }
+        assert!(!info.device_local && !info.required, "bad key and disallowed required ignored");
 
-    #[test]
-    fn a_stage_that_doesnt_exist_counts_as_effects() {
         let info = Manifest::new(json!({"name": "x", "frame_stage": "nowhere"})).info("x");
-        assert_eq!(info.frame_stage, telescope_core::FrameStage::Effects);
+        assert_eq!(info.frame_stage, telescope_core::FrameStage::Effects, "unknown stage defaults to Effects");
     }
 
     #[test]

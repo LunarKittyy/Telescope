@@ -52,11 +52,19 @@ mod tests {
     use telescope_core::frame::PixelFormat;
 
     #[test]
-    fn odd_sizes_round_the_chroma_up_like_the_cpu() {
-        assert_eq!(chroma_size(1920, 1080), (960, 540));
-        assert_eq!(chroma_size(1, 1), (1, 1));
-        assert_eq!(chroma_size(5, 3), (3, 2));
-        assert_eq!(chroma_size(4, 7), (2, 4));
+    fn spout_plane_sizes_match_the_shared_i420_layout() {
+        {
+            assert_eq!(chroma_size(1920, 1080), (960, 540), "odd dimensions");
+            assert_eq!(chroma_size(1, 1), (1, 1), "odd dimensions");
+            assert_eq!(chroma_size(5, 3), (3, 2), "odd dimensions");
+            assert_eq!(chroma_size(4, 7), (2, 4), "odd dimensions");
+        }
+
+        {
+            for (w, h) in [(1, 1), (2, 2), (3, 5), (17, 9), (1920, 1080), (1919, 1079)] {
+                assert_eq!(i420_len(w, h), PixelFormat::I420.size(w, h), "layout length: {w}x{h}");
+            }
+        }
     }
 
     #[test]
@@ -72,35 +80,11 @@ mod tests {
         assert_eq!(card_formats(0), None);
     }
 
-    #[test]
-    fn the_length_is_what_the_frame_format_says() {
-        for (w, h) in [(1, 1), (2, 2), (3, 5), (17, 9), (1920, 1080), (1919, 1079)] {
-            assert_eq!(i420_len(w, h), PixelFormat::I420.size(w, h), "{w}x{h}");
-        }
-    }
-
     /// append_rows on a slice that holds the rows asked for.
     fn append(src: &[u8], pitch: usize, row: usize, height: usize, out: &mut Vec<u8>) -> Option<()> {
         assert!(pitch < row || src.len() >= pitch * (height - 1) + row);
         // SAFETY: the assertion above covers every row read; a pitch under the row is refused before anything is read
         unsafe { append_rows(src.as_ptr(), pitch, row, height, out) }
-    }
-
-    #[test]
-    fn padded_rows_are_packed_without_the_padding() {
-        // 3 rows of 5 bytes, 8 apart, the last with no padding after it
-        let src: Vec<u8> = (0..21).collect();
-        let mut out = vec![99];
-        assert_eq!(append(&src, 8, 5, 3, &mut out), Some(()));
-        assert_eq!(out, [99, 0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 16, 17, 18, 19, 20]);
-    }
-
-    #[test]
-    fn rows_with_no_padding_are_one_copy() {
-        let src: Vec<u8> = (0..12).collect();
-        let mut out = Vec::new();
-        assert_eq!(append(&src, 4, 4, 3, &mut out), Some(()));
-        assert_eq!(out, src);
     }
 
     #[test]
@@ -116,10 +100,16 @@ mod tests {
     }
 
     #[test]
-    fn a_one_pixel_wide_plane_packs() {
-        let src = [10u8, 0, 0, 0, 11, 0, 0, 0, 12];
-        let mut out = Vec::new();
-        assert_eq!(append(&src, 4, 1, 3, &mut out), Some(()));
-        assert_eq!(out, [10, 11, 12]);
+    fn rows_are_packed_without_their_padding() {
+        let cases: [(&str, Vec<u8>, usize, usize, Vec<u8>, Vec<u8>); 3] = [
+            // the last row has no padding after it
+            ("padded rows, added after what's there", (0..21).collect(), 8, 5, vec![99], vec![99, 0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 16, 17, 18, 19, 20]),
+            ("rows with no padding", (0..12).collect(), 4, 4, vec![], (0..12).collect()),
+            ("one pixel wide", vec![10, 0, 0, 0, 11, 0, 0, 0, 12], 4, 1, vec![], vec![10, 11, 12]),
+        ];
+        for (case, src, pitch, row, mut out, want) in cases {
+            assert_eq!(append(&src, pitch, row, 3, &mut out), Some(()), "{case}");
+            assert_eq!(out, want, "{case}");
+        }
     }
 }

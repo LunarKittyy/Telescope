@@ -293,15 +293,12 @@ mod queue {
         }
 
         #[test]
-        fn a_write_fails_once_the_output_reported_an_error() {
+        fn output_error_fails_immediate_and_waiting_writes() {
             let (shared, mut w) = writer(5);
             w.write(&[1; 480]).unwrap();
             shared.fail();
-            assert!(w.write(&[1; 480]).is_err());
-        }
+            assert!(w.write(&[1; 480]).is_err(), "write after fail");
 
-        #[test]
-        fn an_error_ends_a_write_already_waiting_for_room() {
             let (shared, mut w) = writer(10_000);
             w.write(&[1; QUEUE + 100]).unwrap();
             let s2 = shared.clone();
@@ -310,23 +307,20 @@ mod queue {
                 s2.fail();
             });
             let started = Instant::now();
-            assert!(w.write(&[1; 480]).is_err());
-            assert!(started.elapsed() < Duration::from_secs(5));
+            assert!(w.write(&[1; 480]).is_err(), "waiting write woken by fail");
+            assert!(started.elapsed() < Duration::from_secs(5), "waiting write did not block until stall timeout");
             failer.join().unwrap();
         }
 
         #[test]
-        fn an_output_that_stays_silent_is_dropped_chunks_then_an_error() {
+        fn silent_output_drops_chunks_errors_and_recovers() {
             let (_shared, mut w) = writer(1);
             w.write(&[1; QUEUE + 100]).unwrap();
-            for _ in 0..MAX_STALLS - 1 {
-                assert!(w.write(&[1; 480]).is_ok());
+            for i in 0..MAX_STALLS - 1 {
+                assert!(w.write(&[1; 480]).is_ok(), "stall {i} drops chunk without error");
             }
-            assert!(w.write(&[1; 480]).is_err());
-        }
+            assert!(w.write(&[1; 480]).is_err(), "MAX_STALLS triggers error");
 
-        #[test]
-        fn a_callback_that_runs_again_clears_the_stall_count() {
             let (shared, mut w) = writer(1);
             w.write(&[1; QUEUE + 100]).unwrap();
             for _ in 0..MAX_STALLS - 1 {
@@ -335,8 +329,8 @@ mod queue {
             shared.fill(&mut vec![0i16; QUEUE + 200], 1, |s| s);
             w.write(&[1; 480]).unwrap();
             w.write(&[1; QUEUE + 100]).unwrap();
-            for _ in 0..MAX_STALLS - 1 {
-                assert!(w.write(&[1; 480]).is_ok());
+            for i in 0..MAX_STALLS - 1 {
+                assert!(w.write(&[1; 480]).is_ok(), "stall count reset after callback (iter {i})");
             }
         }
 

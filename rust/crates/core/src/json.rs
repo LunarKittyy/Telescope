@@ -407,58 +407,98 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn floats_print_like_python() {
-        // python -c "print([repr(x) for x in (1.0, 0.1, 1e16, 1e15, 1e-5, 0.0001, 1793208492.747, -2.5e-07, 123456789012345680.0)])"
-        let cases = [
-            (1.0, "1.0"),
-            (0.1, "0.1"),
-            (1e16, "1e+16"),
-            (1e15, "1000000000000000.0"),
-            (1e-5, "1e-05"),
-            (0.0001, "0.0001"),
-            (1793208492.747, "1793208492.747"),
-            (-2.5e-7, "-2.5e-07"),
-            (123456789012345680.0, "1.2345678901234568e+17"),
-            (-0.0, "-0.0"),
-        ];
-        for (f, want) in cases {
-            assert_eq!(float_repr(f), want, "{f}");
+    fn config_json_uses_python_number_and_string_encoding() {
+        {
+            // python -c "print([repr(x) for x in (1.0, 0.1, 1e16, 1e15, 1e-5, 0.0001, 1793208492.747, -2.5e-07, 123456789012345680.0)])"
+            let cases = [
+                (1.0, "1.0"),
+                (0.1, "0.1"),
+                (1e16, "1e+16"),
+                (1e15, "1000000000000000.0"),
+                (1e-5, "1e-05"),
+                (0.0001, "0.0001"),
+                (1793208492.747, "1793208492.747"),
+                (-2.5e-7, "-2.5e-07"),
+                (123456789012345680.0, "1.2345678901234568e+17"),
+                (-0.0, "-0.0"),
+            ];
+            for (f, want) in cases {
+                assert_eq!(float_repr(f), want, "float formatting: {f}");
+            }
+        }
+
+        {
+            assert_eq!(dumps(&json!("😀\u{7f}"), Style::CONFIG), "\"\\ud83d\\ude00\\u007f\"", "astral Unicode");
+            assert_eq!(dumps(&json!("😀\u{1}"), Style::FIXTURE), "\"😀\\u0001\"", "astral Unicode");
+        }
+
+        {
+            // python -c 'import json; print(json.dumps({"a": [], "b": {}, "c": [1, {"d": "é\n"}], "e": 2.0}, indent=2))'
+            let v = json!({"a": [], "b": {}, "c": [1, {"d": "é\n"}], "e": 2.0});
+            let want = "{\n  \"a\": [],\n  \"b\": {},\n  \"c\": [\n    1,\n    {\n      \"d\": \"\\u00e9\\n\"\n    }\n  ],\n  \"e\": 2.0\n}";
+            assert_eq!(dumps(&v, Style::CONFIG), want, "indentation");
         }
     }
 
     #[test]
-    fn dumps_matches_python_indent() {
-        // python -c 'import json; print(json.dumps({"a": [], "b": {}, "c": [1, {"d": "é\n"}], "e": 2.0}, indent=2))'
-        let v = json!({"a": [], "b": {}, "c": [1, {"d": "é\n"}], "e": 2.0});
-        let want = "{\n  \"a\": [],\n  \"b\": {},\n  \"c\": [\n    1,\n    {\n      \"d\": \"\\u00e9\\n\"\n    }\n  ],\n  \"e\": 2.0\n}";
-        assert_eq!(dumps(&v, Style::CONFIG), want);
-    }
-
-    #[test]
-    fn astral_characters_escape_as_surrogate_pairs() {
-        assert_eq!(dumps(&json!("😀\u{7f}"), Style::CONFIG), "\"\\ud83d\\ude00\\u007f\"");
-        assert_eq!(dumps(&json!("😀\u{1}"), Style::FIXTURE), "\"😀\\u0001\"");
-    }
-
-    #[test]
-    fn loads_keeps_order_and_types() {
-        let v = loads("{\"z\": 1, \"a\": 1.0, \"m\": -0, \"z\": 3}").unwrap();
-        assert_eq!(dumps(&v, Style::CONFIG), "{\n  \"z\": 3,\n  \"a\": 1.0,\n  \"m\": 0\n}");
-    }
-
-    #[test]
-    fn loads_refuses_what_python_refuses() {
-        for bad in ["", "{", "[1,]", "01", "{'a': 1}", "\"tab\there\"", "1 2", "\"\\x\"", "tru"] {
-            assert!(loads(bad).is_err(), "{bad:?}");
+    fn config_json_reads_escapes_and_preserves_types_and_order() {
+        {
+            let v = loads("{\"z\": 1, \"a\": 1.0, \"m\": -0, \"z\": 3}").unwrap();
+            assert_eq!(dumps(&v, Style::CONFIG), "{\n  \"z\": 3,\n  \"a\": 1.0,\n  \"m\": 0\n}", "types and key order");
         }
-        assert!(loads(&"[".repeat(1001)).is_err());
-        assert!(loads(&format!("{}{}", "[".repeat(500), "]".repeat(500))).is_ok());
+
+        {
+            assert_eq!(loads(r#""\ud83d\ude00 \u00e9 \/""#).unwrap(), json!("😀 é /"), "escaped characters");
+            assert_eq!(loads(r#""\ud800x""#).unwrap(), json!("\u{fffd}x"), "escaped characters");
+        }
+
+        {
+            let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+            for _ in 0..3000 {
+                let value = random_value(&mut rng, 0);
+                for style in [Style::CONFIG, Style::FIXTURE, Style { indent: None, sort_keys: false, ensure_ascii: true }] {
+                    let text = dumps(&value, style);
+                    assert_eq!(loads(&text).as_ref(), Ok(&value), "round trip: {text}");
+                    assert!(same(&serde_json::from_str::<Value>(&text).unwrap(), &value), "round trip: serde disagrees on {text}");
+                }
+            }
+        }
     }
 
     #[test]
-    fn loads_reads_escapes() {
-        assert_eq!(loads(r#""\ud83d\ude00 \u00e9 \/""#).unwrap(), json!("😀 é /"));
-        assert_eq!(loads(r#""\ud800x""#).unwrap(), json!("\u{fffd}x"));
+    fn config_json_rejects_malformed_input_without_panicking() {
+        {
+            for bad in ["", "{", "[1,]", "01", "{'a': 1}", "\"tab\there\"", "1 2", "\"\\x\"", "tru"] {
+                assert!(loads(bad).is_err(), "Python parser compatibility: {bad:?}");
+            }
+            assert!(loads(&"[".repeat(1001)).is_err(), "Python parser compatibility");
+            assert!(loads(&format!("{}{}", "[".repeat(500), "]".repeat(500))).is_ok(), "Python parser compatibility");
+        }
+
+        {
+            let mut rng = Rng(0x2545_f491_4f6c_dd1d);
+            for _ in 0..3000 {
+                let text = dumps(&random_value(&mut rng, 0), Style::CONFIG);
+                let mut chars: Vec<char> = text.chars().collect();
+                for _ in 0..1 + rng.below(3) {
+                    let at = rng.below(chars.len() + 1);
+                    match rng.below(3) {
+                        0 if at < chars.len() => {
+                            chars.remove(at);
+                        }
+                        1 => chars.insert(at, ['"', '\\', '{', '}', '[', ']', ',', ':', '-', '.', 'e', 'u', '0', '\u{e9}', '\u{0}'][rng.below(15)]),
+                        _ if at < chars.len() => chars[at] = ['"', '\\', 'n', '1', ' '][rng.below(5)],
+                        _ => chars.truncate(at),
+                    }
+                }
+                let text: String = chars.into_iter().collect();
+                let ours = loads(&text);
+                // serde_json accepts a subset of what Python does, so whatever it reads must read the same here
+                if let Ok(theirs) = serde_json::from_str::<Value>(&text) {
+                    assert!(ours.as_ref().is_ok_and(|ours| same(ours, &theirs)), "malformed and serde-readable input: {text}");
+                }
+            }
+        }
     }
 
     /// A fixed-seed xorshift, so a failure can be replayed.
@@ -513,42 +553,5 @@ mod tests {
         }
     }
 
-    #[test]
-    fn what_dumps_writes_loads_reads_back() {
-        let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
-        for _ in 0..3000 {
-            let value = random_value(&mut rng, 0);
-            for style in [Style::CONFIG, Style::FIXTURE, Style { indent: None, sort_keys: false, ensure_ascii: true }] {
-                let text = dumps(&value, style);
-                assert_eq!(loads(&text).as_ref(), Ok(&value), "{text}");
-                assert!(same(&serde_json::from_str::<Value>(&text).unwrap(), &value), "serde disagrees on {text}");
-            }
-        }
-    }
 
-    #[test]
-    fn broken_text_is_an_error_never_a_panic_and_serde_readable_text_reads() {
-        let mut rng = Rng(0x2545_f491_4f6c_dd1d);
-        for _ in 0..3000 {
-            let text = dumps(&random_value(&mut rng, 0), Style::CONFIG);
-            let mut chars: Vec<char> = text.chars().collect();
-            for _ in 0..1 + rng.below(3) {
-                let at = rng.below(chars.len() + 1);
-                match rng.below(3) {
-                    0 if at < chars.len() => {
-                        chars.remove(at);
-                    }
-                    1 => chars.insert(at, ['"', '\\', '{', '}', '[', ']', ',', ':', '-', '.', 'e', 'u', '0', '\u{e9}', '\u{0}'][rng.below(15)]),
-                    _ if at < chars.len() => chars[at] = ['"', '\\', 'n', '1', ' '][rng.below(5)],
-                    _ => chars.truncate(at),
-                }
-            }
-            let text: String = chars.into_iter().collect();
-            let ours = loads(&text);
-            // serde_json accepts a subset of what Python does, so whatever it reads must read the same here
-            if let Ok(theirs) = serde_json::from_str::<Value>(&text) {
-                assert!(ours.as_ref().is_ok_and(|ours| same(ours, &theirs)), "{text}");
-            }
-        }
-    }
 }

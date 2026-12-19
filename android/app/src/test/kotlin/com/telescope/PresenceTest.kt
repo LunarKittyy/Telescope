@@ -13,7 +13,7 @@ class PresenceTest {
     private val challenge = "00000000000000000000000000000001"
 
     @Test
-    fun `schedule catches up on wake and slows after interaction without reset by replies`() {
+    fun `schedule catches up on wake, slows after interaction, and coalesces rapid hints`() {
         val clock = Clock()
         val schedule = PresenceSchedule(clock::read) { 0 }
         assertTrue(schedule.due())
@@ -37,69 +37,66 @@ class PresenceTest {
         assertTrue(schedule.due())
         clock.now += 2_000
         assertTrue(schedule.due())
-    }
 
-    @Test
-    fun `rapid hints coalesce without sending more often than once a second`() {
-        val clock = Clock()
-        val schedule = PresenceSchedule(clock::read) { 0 }
-        assertTrue(schedule.due())
+        val rapidClock = Clock()
+        val rapid = PresenceSchedule(rapidClock::read) { 0 }
+        assertTrue(rapid.due())
         for (time in 100L..900L step 100L) {
-            clock.now = time
-            schedule.hint()
-            assertFalse(schedule.due())
+            rapidClock.now = time
+            rapid.hint()
+            assertFalse(rapid.due(), "coalesced at $time ms")
         }
-        clock.now = 1_000
-        schedule.hint()
-        assertTrue(schedule.due())
-        clock.now = 1_100
-        schedule.hint()
-        assertFalse(schedule.due())
-        schedule.hint(waiting = true)
-        assertTrue(schedule.due())
-        clock.now = 1_200
-        schedule.hint(waiting = true)
-        assertFalse(schedule.due())
+        rapidClock.now = 1_000
+        rapid.hint()
+        assertTrue(rapid.due(), "fires after 1 s")
+        rapidClock.now = 1_100
+        rapid.hint()
+        assertFalse(rapid.due())
+        rapid.hint(waiting = true)
+        assertTrue(rapid.due(), "waiting hint fires immediately")
+        rapidClock.now = 1_200
+        rapid.hint(waiting = true)
+        assertFalse(rapid.due())
     }
 
     @Test
-    fun `fast timers jitter within ten percent and Wait remains sixty seconds`() {
+    fun `fast timers jitter within ten percent while Wait stays sixty seconds and idle jitter stays bounded`() {
         for ((age, interval) in listOf(0L to 2_000L, 10_000L to 5_000L)) {
             for (sign in listOf(-1L, 1L)) {
                 val clock = Clock()
                 val schedule = PresenceSchedule(clock::read) { it * sign }
                 clock.now = age
-                assertTrue(schedule.due())
+                assertTrue(schedule.due(), "initial at age=$age sign=$sign")
                 clock.now += interval + interval / 10 * sign - 1
-                assertFalse(schedule.due())
+                assertFalse(schedule.due(), "before jittered deadline age=$age sign=$sign")
                 clock.now++
-                assertTrue(schedule.due())
+                assertTrue(schedule.due(), "at jittered deadline age=$age sign=$sign")
             }
         }
-        val clock = Clock()
-        val schedule = PresenceSchedule(clock::read) { 100_000 }
-        schedule.hint(waiting = true)
-        assertTrue(schedule.due())
-        clock.now = 59_999
-        assertFalse(schedule.due())
-        clock.now++
-        assertTrue(schedule.due())
+        val waitClock = Clock()
+        val waitSchedule = PresenceSchedule(waitClock::read) { 100_000 }
+        waitSchedule.hint(waiting = true)
+        assertTrue(waitSchedule.due())
+        waitClock.now = 59_999
+        assertFalse(waitSchedule.due(), "Wait ignores jitter before 60s")
+        waitClock.now++
+        assertTrue(waitSchedule.due(), "Wait fires at 60s")
+
+        for (jitter in listOf(-100_000L, 100_000L)) {
+            val clock = Clock()
+            val schedule = PresenceSchedule(clock::read) { jitter }
+            schedule.due()
+            clock.now = 180_000
+            assertTrue(schedule.due())
+            clock.now += if (jitter < 0) 29_999 else 59_999
+            assertFalse(schedule.due(), "idle jitter bound $jitter")
+            clock.now++
+            assertTrue(schedule.due())
+        }
     }
 
     @Test
-    fun `Wait sends initial exchange then uses a minute while still receiving requests`() {
-        val clock = Clock()
-        val schedule = PresenceSchedule(clock::read) { 0 }
-        schedule.hint(waiting = true)
-        assertTrue(schedule.due())
-        clock.now = 59_999
-        assertFalse(schedule.due())
-        clock.now = 60_000
-        assertTrue(schedule.due())
-    }
-
-    @Test
-    fun `wait deadline follows the minute timer and interaction hints`() {
+    fun `Wait mode sends an initial exchange then follows the minute deadline and interaction hints`() {
         val clock = Clock()
         val schedule = PresenceSchedule(clock::read) { 0 }
         schedule.hint(waiting = true)
@@ -108,27 +105,15 @@ class PresenceTest {
         assertEquals(60_000L, schedule.delay())
         clock.now = 59_999
         assertEquals(1L, schedule.delay())
+        assertFalse(schedule.due())
+        clock.now = 60_000
+        assertTrue(schedule.due())
         schedule.hint(waiting = false)
         assertEquals(0L, schedule.delay())
         assertTrue(schedule.due())
         assertEquals(2_000L, schedule.delay())
         clock.now = 900_000
         assertEquals(0L, schedule.delay())
-    }
-
-    @Test
-    fun `idle jitter is bounded between thirty and sixty seconds`() {
-        for (jitter in listOf(-100_000L, 100_000L)) {
-            val clock = Clock()
-            val schedule = PresenceSchedule(clock::read) { jitter }
-            schedule.due()
-            clock.now = 180_000
-            assertTrue(schedule.due())
-            clock.now += if (jitter < 0) 29_999 else 59_999
-            assertFalse(schedule.due())
-            clock.now++
-            assertTrue(schedule.due())
-        }
     }
 
     @Test
@@ -209,27 +194,20 @@ class PresenceTest {
     }
 
     @Test
-    fun `version banner stays hidden without contact or without a known version`() {
-        assertNull(desktopVersionNotice(null, "5.1.4"))
-        assertNull(desktopVersionNotice("", "5.1.4"))
-        assertNull(desktopVersionNotice("  ", "5.1.4"))
-        assertNull(desktopVersionNotice("5.1.4", "5.1.4"))
-        assertEquals(DesktopVersionNotice.Different, desktopVersionNotice("5.1.3", "5.1.4"))
-        assertEquals(DesktopVersionNotice.Different, desktopVersionNotice("5.1.4 nightly 5", "5.1.4"))
-        assertNull(desktopVersionNotice("5.1.4 nightly 5", "5.1.4-nightly.5"))
-        assertNull(desktopVersionNotice("5.1.4 dev", "5.1.4"))
-        assertNull(desktopVersionNotice("5.1.4", "5.1.4-dev.1"))
-    }
-
-    @Test
-    fun `version notice only shows for a computer heard from this run`() {
-        assertEquals(DesktopVersionNotice.Different, desktopVersionNotice("5.1.3", "5.1.4", heardThisRun = true))
-        assertNull(desktopVersionNotice("5.1.3", "5.1.4", heardThisRun = false))
+    fun `version notice requires contact this run, compares builds, and formats display versions`() {
+        assertNull(desktopVersionNotice(null, "5.1.4"), "null desktop version")
+        assertNull(desktopVersionNotice("", "5.1.4"), "empty desktop version")
+        assertNull(desktopVersionNotice("  ", "5.1.4"), "blank desktop version")
+        assertNull(desktopVersionNotice("5.1.4", "5.1.4"), "same version")
+        assertEquals(DesktopVersionNotice.Different, desktopVersionNotice("5.1.3", "5.1.4"), "different version")
+        assertEquals(DesktopVersionNotice.Different, desktopVersionNotice("5.1.4 nightly 5", "5.1.4"), "nightly vs stable")
+        assertNull(desktopVersionNotice("5.1.4 nightly 5", "5.1.4-nightly.5"), "same nightly")
+        assertNull(desktopVersionNotice("5.1.4 dev", "5.1.4"), "dev desktop ignored")
+        assertNull(desktopVersionNotice("5.1.4", "5.1.4-dev.1"), "dev phone ignored")
+        assertEquals(DesktopVersionNotice.Different, desktopVersionNotice("5.1.3", "5.1.4", heardThisRun = true), "heard this run")
+        assertNull(desktopVersionNotice("5.1.3", "5.1.4", heardThisRun = false), "not heard this run")
         assertNull(desktopVersionNotice("", "5.1.4", heardThisRun = false))
-    }
 
-    @Test
-    fun `both versions in the notice are written like the app writes its own`() {
         assertEquals("5.1.4-nightly.4253", displayAppVersion("5.1.4 nightly 4253"))
         assertEquals("5.1.4-nightly.4255", displayAppVersion("5.1.4-nightly.4255"))
         assertEquals("5.1.4-dev", displayAppVersion("5.1.4 dev"))
@@ -246,17 +224,19 @@ class PresenceTest {
     }
 
     @Test
-    fun `address migration excludes USB loopback preserves adapter kinds and stays bounded`() {
+    fun `address migration and bounded presence lists keep Tailscale and drop loopback or unroutable IPs`() {
         val previous = listOf(PairingCandidate("100.64.1.2", "tailscale0", PairingKind.TAILSCALE))
-        val result = mergeComputerAddresses(listOf("127.0.0.1", "192.168.1.2", "100.64.1.2", "192.168.1.3", "192.168.1.4", "192.168.1.5"), previous)
-        assertEquals(4, result.size)
-        assertEquals(PairingKind.TAILSCALE, result[1].kind)
-        assertFalse(result.any { it.ip == "127.0.0.1" })
-    }
-    @Test
-    fun `bounded lists retain Tailscale and reject unroutable address hints`() {
-        assertEquals(listOf("192.168.1.1", "192.168.2.1", "192.168.3.1", "100.64.1.1"), boundedPresenceAddresses(listOf("192.168.1.1", "192.168.2.1", "192.168.3.1", "192.168.4.1", "100.64.1.1")))
-        assertTrue(boundedPresenceAddresses(listOf("127.0.0.1", "169.254.1.1", "0.0.0.0", "224.0.0.1")).isEmpty())
+        val merged = mergeComputerAddresses(listOf("127.0.0.1", "192.168.1.2", "100.64.1.2", "192.168.1.3", "192.168.1.4", "192.168.1.5"), previous)
+        assertEquals(4, merged.size, "bounded to 4")
+        assertEquals(PairingKind.TAILSCALE, merged[1].kind, "preserves Tailscale kind")
+        assertFalse(merged.any { it.ip == "127.0.0.1" }, "excludes loopback")
+
+        assertEquals(
+            listOf("192.168.1.1", "192.168.2.1", "192.168.3.1", "100.64.1.1"),
+            boundedPresenceAddresses(listOf("192.168.1.1", "192.168.2.1", "192.168.3.1", "192.168.4.1", "100.64.1.1")),
+            "retains Tailscale in bounded list",
+        )
+        assertTrue(boundedPresenceAddresses(listOf("127.0.0.1", "169.254.1.1", "0.0.0.0", "224.0.0.1")).isEmpty(), "rejects unroutable IPs")
     }
 
     @Test

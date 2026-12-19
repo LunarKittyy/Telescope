@@ -252,7 +252,7 @@ mod firm_tests {
     }
 
     #[test]
-    fn a_half_sure_panel_beside_a_sure_body_is_made_solid() {
+    fn firm_mask_firms_interior_panels_without_growing_thin_edges() {
         let (w, h) = (64, 32);
         let mut mask = vec![0u8; w * h];
         for y in 0..h {
@@ -261,42 +261,45 @@ mod firm_tests {
             }
         }
         let out = firm_mask(&mask, w, h);
-        // well inside the panel and within the reach of the body: solid
-        assert_eq!(at(&out, w, 24, 10), 255);
-        // its last pixels before the edge keep their softness
-        assert_eq!(at(&out, w, 39, 10), 60);
-        // the same panel's far end isn't near anything sure
-        assert_eq!(at(&out, w, 38, 10), 60);
-        assert_eq!(at(&out, w, 5, 10), 255);
-        assert_eq!(at(&out, w, 50, 10), 0);
+        assert_eq!(at(&out, w, 24, 10), 255, "interior panel within reach becomes solid");
+        assert_eq!(at(&out, w, 39, 10), 60, "edge pixels keep softness");
+        assert_eq!(at(&out, w, 38, 10), 60, "far end stays soft");
+        assert_eq!(at(&out, w, 5, 10), 255, "sure body stays solid");
+        assert_eq!(at(&out, w, 50, 10), 0, "background stays zero");
+
+        let thin: Vec<u8> = (0..w * h).map(|i| match i % w { x if x < 20 => 255, x if x < 24 => 100, _ => 0 }).collect();
+        let out = firm_mask(&thin, w, h);
+        assert_eq!(at(&out, w, 21, 10), 100, "thin soft edge not grown (x=21)");
+        assert_eq!(at(&out, w, 23, 10), 100, "thin soft edge not grown (x=23)");
     }
 
     #[test]
-    fn a_thin_soft_edge_is_not_grown() {
-        let (w, h) = (64, 32);
-        let mask: Vec<u8> = (0..w * h).map(|i| match i % w { x if x < 20 => 255, x if x < 24 => 100, _ => 0 }).collect();
-        let out = firm_mask(&mask, w, h);
-        assert_eq!(at(&out, w, 21, 10), 100);
-        assert_eq!(at(&out, w, 23, 10), 100);
-    }
-
-    #[test]
-    fn a_far_speck_goes_and_a_far_doubtful_part_is_left_alone() {
+    fn firm_mask_drops_specks_and_preserves_sure_empty_or_mismatched() {
         let (w, h) = (64, 32);
         let mut mask = vec![0u8; w * h];
         mask[16 * w + 50] = 10;
         mask[4 * w + 4] = 60;
         let out = firm_mask(&mask, w, h);
-        assert_eq!(at(&out, w, 50, 16), 0);
-        assert_eq!(at(&out, w, 4, 4), 60);
+        assert_eq!(at(&out, w, 50, 16), 0, "far speck dropped");
+        assert_eq!(at(&out, w, 4, 4), 60, "far doubtful pixel left alone");
+
+        let sure: Vec<u8> = (0..64 * 32).map(|i| if i % 64 < 32 { 255 } else { 0 }).collect();
+        assert_eq!(firm_mask(&sure, 64, 32), sure, "already sure unchanged");
+        assert_eq!(firm_mask(&vec![0; 64 * 32], 64, 32), vec![0; 64 * 32], "empty unchanged");
+        assert_eq!(firm_mask(&[1, 2, 3], 4, 4), vec![1, 2, 3], "wrong size handed back as-is");
     }
+}
+
+#[cfg(test)]
+mod scaling_tests {
+    use super::*;
 
     #[test]
-    fn nothing_changes_for_a_mask_that_is_already_sure_or_empty() {
-        let sure: Vec<u8> = (0..64 * 32).map(|i| if i % 64 < 32 { 255 } else { 0 }).collect();
-        assert_eq!(firm_mask(&sure, 64, 32), sure);
-        assert_eq!(firm_mask(&vec![0; 64 * 32], 64, 32), vec![0; 64 * 32]);
-        // wrong size: handed back as it was
-        assert_eq!(firm_mask(&[1, 2, 3], 4, 4), vec![1, 2, 3]);
+    fn the_models_input_and_mask_are_scaled_to_size_and_to_bytes() {
+        // A frame only a little over size takes one area step, a small one is left as it is
+        let small = model_input(&Rgb::filled(300, 200, 7), (256, 144)).unwrap();
+        assert_eq!(((small.w, small.h), small.data[0]), (model_input_size(300, 200, (256, 144)).unwrap(), 7));
+        assert!(model_input(&Rgb::filled(200, 100, 7), (256, 144)).is_none());
+        assert_eq!(convert_scale_abs(&[0.0, 0.5, 1.0, -1.0, 2.0], 255.0), [0, 128, 255, 255, 255]);
     }
 }

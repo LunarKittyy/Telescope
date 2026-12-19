@@ -194,66 +194,65 @@ fn size_follows_the_canvas_then_the_last_stream() {
 }
 
 #[test]
-fn gives_the_camera_to_the_stream_and_takes_it_back() {
-    let mut r = Rig::new();
-    r.plugin.on_stream_starting(&mut r.host);
-    assert_eq!(r.stops(0), 1);
-    r.host.streaming = true;
-    r.plugin.show(&mut r.host);
-    assert_eq!(r.shown(0).len(), 1); // never while streaming
-    r.host.streaming = false;
-    r.plugin.on_stream_stop(&mut r.host);
-    assert_eq!(r.shown(0).len(), 2);
-}
+fn wait_screen_slot_ownership_follows_each_running_stream() {
+    {
+        let mut r = Rig::new();
+        r.plugin.on_stream_starting(&mut r.host);
+        assert_eq!(r.stops(0), 1, "main stream starts and stops");
+        r.host.streaming = true;
+        r.plugin.show(&mut r.host);
+        assert_eq!(r.shown(0).len(), 1, "main stream starts and stops"); // never while streaming
+        r.host.streaming = false;
+        r.plugin.on_stream_stop(&mut r.host);
+        assert_eq!(r.shown(0).len(), 2, "main stream starts and stops");
+    }
 
-#[test]
-fn extra_cameras_show_it_while_nothing_streams_to_them() {
-    let mut r = Rig::new();
-    r.idle(&[1, 2]);
-    assert_eq!(r.shown(1), [((1920, 1080), None, false)]);
-    assert_eq!(r.shown(2), [((1920, 1080), None, false)]);
+    {
+        let mut r = Rig::new();
+        r.idle(&[1, 2]);
+        assert_eq!(r.shown(1), [((1920, 1080), None, false)], "idle extra slots");
+        assert_eq!(r.shown(2), [((1920, 1080), None, false)], "idle extra slots");
 
-    r.host.streaming = true; // the first camera streams; a second one is about to take camera 2
-    r.idle(&[1]);
-    assert_eq!((r.stops(2), r.stops(1)), (1, 0));
+        r.host.streaming = true; // the first camera streams; a second one is about to take camera 2
+        r.idle(&[1]);
+        assert_eq!((r.stops(2), r.stops(1)), (1, 0), "idle extra slots");
 
-    r.plugin.set_mirror(&mut r.host, true); // every screen picks it up
-    assert!(r.shown(1).last().unwrap().2);
-    assert_eq!(r.shown(2).len(), 1);
+        r.plugin.set_mirror(&mut r.host, true); // every screen picks it up
+        assert!(r.shown(1).last().unwrap().2, "idle extra slots");
+        assert_eq!(r.shown(2).len(), 1, "idle extra slots");
 
-    r.idle(&[1, 2]); // that stream stopped
-    assert_eq!(r.shown(2).len(), 2);
-    r.plugin.shutdown(&mut r.host);
-    assert_eq!((r.stops(1), r.stops(2)), (1, 2));
-}
+        r.idle(&[1, 2]); // that stream stopped
+        assert_eq!(r.shown(2).len(), 2, "idle extra slots");
+        r.plugin.shutdown(&mut r.host);
+        assert_eq!((r.stops(1), r.stops(2)), (1, 2), "idle extra slots");
+    }
 
-#[test]
-fn the_main_camera_shows_it_while_only_extra_ones_stream() {
-    let mut r = Rig::new();
-    r.host.streaming = true;
-    let before = r.shown(0).len(); // the first look, before the stream
-    r.idle(&[2, 3]); // the main camera and camera 2 stream
-    assert_eq!(r.shown(0).len(), before);
-    r.idle(&[0, 2, 3]); // the main camera's stream stopped; camera 2's goes on
-    assert_eq!(r.shown(0).len(), before + 1);
-    r.idle(&[0, 2, 3]);
-    assert_eq!(r.shown(0).len(), before + 1); // already up
-    r.plugin.on_stream_starting(&mut r.host); // a stream takes the main camera again
-    r.idle(&[2, 3]);
-    assert_eq!(r.stops(0), 1);
-    r.plugin.shutdown(&mut r.host);
-}
+    {
+        let mut r = Rig::new();
+        r.host.streaming = true;
+        let before = r.shown(0).len(); // the first look, before the stream
+        r.idle(&[2, 3]); // the main camera and camera 2 stream
+        assert_eq!(r.shown(0).len(), before, "idle main slot");
+        r.idle(&[0, 2, 3]); // the main camera's stream stopped; camera 2's goes on
+        assert_eq!(r.shown(0).len(), before + 1, "idle main slot");
+        r.idle(&[0, 2, 3]);
+        assert_eq!(r.shown(0).len(), before + 1, "idle main slot"); // already up
+        r.plugin.on_stream_starting(&mut r.host); // a stream takes the main camera again
+        r.idle(&[2, 3]);
+        assert_eq!(r.stops(0), 1, "idle main slot");
+        r.plugin.shutdown(&mut r.host);
+    }
 
-#[test]
-fn takes_the_camera_back_while_the_stream_has_its_camera_off() {
-    let mut r = Rig::new();
-    r.plugin.on_stream_starting(&mut r.host);
-    r.host.streaming = true;
-    r.host.camera_off = true;
-    r.plugin.on_camera_off(&mut r.host);
-    assert_eq!(r.shown(0).len(), 2); // the call keeps a picture while the stream is just the mic
-    r.plugin.on_stream_starting(&mut r.host); // the camera coming back on
-    assert_eq!(r.stops(0), 2);
+    {
+        let mut r = Rig::new();
+        r.plugin.on_stream_starting(&mut r.host);
+        r.host.streaming = true;
+        r.host.camera_off = true;
+        r.plugin.on_camera_off(&mut r.host);
+        assert_eq!(r.shown(0).len(), 2, "main camera off"); // the call keeps a picture while the stream is just the mic
+        r.plugin.on_stream_starting(&mut r.host); // the camera coming back on
+        assert_eq!(r.stops(0), 2, "main camera off");
+    }
 }
 
 // The plugin's half; the window's flow is in app/tests/stream_camera_off.rs under the same name
@@ -286,182 +285,181 @@ fn a_reader_is_passed_to_the_screen() {
 }
 
 #[test]
-fn a_chosen_image_is_kept_next_to_the_config() {
-    let mut r = Rig::new();
-    let tmp = scratch_dir("wait-screen-source");
-    let first = tmp.join("first.PNG");
-    std::fs::write(&first, b"one").unwrap();
-    r.plugin.set_image(&mut r.host, first.to_str()).unwrap();
-    let kept = PathBuf::from(r.plugin.image_path().unwrap());
-    assert_eq!((kept.parent().unwrap(), kept.extension().unwrap()), (r.folder.as_path(), std::ffi::OsStr::new("png")));
-    assert_eq!(std::fs::read(&kept).unwrap(), b"one");
-    assert_eq!(r.shown(0).last().unwrap().1.as_deref(), kept.to_str());
-
-    let second = tmp.join("second.gif");
-    std::fs::write(&second, b"two").unwrap();
-    r.plugin.set_image(&mut r.host, second.to_str()).unwrap();
-    assert!(!kept.exists()); // the old copy goes
-    let second_kept = r.plugin.image_path().unwrap().to_string();
-    r.plugin.set_image(&mut r.host, Some(&second_kept)).unwrap(); // choosing the kept copy itself is fine
-    assert_eq!(r.plugin.image_path(), Some(second_kept.as_str()));
-    assert_eq!(std::fs::read(&second_kept).unwrap(), b"two");
-    assert_eq!(r.kept(), [Path::new(&second_kept).file_name().unwrap().to_string_lossy().into_owned()]);
-
-    r.plugin.set_image(&mut r.host, None).unwrap();
-    assert_eq!(r.plugin.image_path(), None);
-    assert_eq!(r.shown(0).last().unwrap().1, None);
-    assert_eq!(r.saves(), 4);
-}
-
-#[test]
-fn a_second_image_of_the_same_type_is_a_different_path() {
-    let mut r = Rig::new();
-    let tmp = scratch_dir("wait-screen-source");
-    for (name, data) in [("a.png", b"one"), ("b.png", b"two")] {
-        std::fs::write(tmp.join(name), data).unwrap();
-        r.plugin.set_image(&mut r.host, tmp.join(name).to_str()).unwrap();
-    }
-    let shown = r.shown(0);
-    let (first, second) = (shown[shown.len() - 2].1.clone().unwrap(), shown[shown.len() - 1].1.clone().unwrap());
-    assert_ne!(first, second); // so the camera reloads instead of keeping the first picture
-    assert_eq!(std::fs::read(&second).unwrap(), b"two");
-    assert_eq!(r.kept(), [Path::new(&second).file_name().unwrap().to_string_lossy().into_owned()]);
-}
-
-#[test]
-fn a_copy_from_an_older_version_goes_on_the_next_pick() {
-    let mut r = Rig::new();
-    let legacy = r.folder.join("wait_screen.png");
-    std::fs::write(&legacy, b"old").unwrap();
-    let tmp = scratch_dir("wait-screen-source");
-    std::fs::write(tmp.join("a.png"), b"new").unwrap();
-    r.plugin.set_image(&mut r.host, tmp.join("a.png").to_str()).unwrap();
-    assert!(!legacy.exists());
-    assert_eq!(std::fs::read(r.plugin.image_path().unwrap()).unwrap(), b"new");
-}
-
-#[test]
-fn a_failed_replacement_keeps_the_previous_image() {
-    let outputs = Arc::new(FakeOutputs::default());
-    let folder = scratch_dir("wait-screen");
-    let kept_in = folder.clone();
-    let mut plugin = WaitScreenPlugin::new(outputs.clone()).keeping_in(move || kept_in.clone());
-    let mut host = FakeHost::new();
-    plugin.setup(&mut host);
-    let tmp = scratch_dir("wait-screen-source");
-    std::fs::write(tmp.join("a.png"), b"one").unwrap();
-    plugin.set_image(&mut host, tmp.join("a.png").to_str()).unwrap();
-    let previous = plugin.image_path().unwrap().to_string();
-    let saves = host.calls.iter().filter(|c| *c == "schedule_save").count();
-    let shows = outputs.log.lock().unwrap().shown.len();
-    std::fs::write(tmp.join("b.jpg"), b"two").unwrap();
-
-    // A disk that fills up part of the way through the copy
-    let mut plugin = plugin.copying_with(|_from, to| {
-        std::fs::write(to, b"tw")?;
-        // ERROR_DISK_FULL on Windows, ENOSPC elsewhere
-        Err(std::io::Error::from_raw_os_error(if cfg!(windows) { 112 } else { 28 }))
-    });
-    let why = plugin.set_image(&mut host, tmp.join("b.jpg").to_str()).unwrap_err();
-    assert!(why.contains(if cfg!(windows) { "not enough space" } else { "No space" }), "{why}");
-    assert!(!why.contains("os error"), "{why}");
-    assert_eq!(plugin.image_path(), Some(previous.as_str()));
-    assert_eq!(std::fs::read(&previous).unwrap(), b"one");
-    let mut left: Vec<String> = std::fs::read_dir(&folder).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
-    left.sort();
-    assert_eq!(left, [Path::new(&previous).file_name().unwrap().to_string_lossy().into_owned()]); // no half-written leftovers
-    assert_eq!(host.calls.iter().filter(|c| *c == "schedule_save").count(), saves);
-    assert_eq!(outputs.log.lock().unwrap().shown.len(), shows);
-}
-
-#[test]
-fn the_card_says_when_a_pick_failed_or_wont_load() {
-    let mut r = Rig::new();
-    let tmp = scratch_dir("wait-screen-source");
-    // A pick that can't be kept says why and keeps what's there (the source isn't there to copy)
-    r.ui("choose-clicked", vec![]);
-    assert!(r.host.calls.iter().any(|c| c.starts_with("pick_file Open Choose a wait screen")));
-    let request = r.plugin.picking.expect("a dialog open");
-    r.event(Event::RequestDone { request, ok: true, message: String::new(), data: json!({"path": tmp.join("gone.png").to_str(), "filter": ""}) });
-    let note = r.card("picture-detail");
-    let gone = if cfg!(windows) { "cannot find the file specified" } else { "No such file" };
-    assert!(note.as_str().unwrap().contains(gone) && note.as_str().unwrap().contains("is still used"), "{note}");
-    assert_eq!(r.plugin.image_path(), None);
-
-    // One that's kept but won't load shows the default screen and says so
-    let bad = tmp.join("bad.png");
-    std::fs::write(&bad, b"not an image").unwrap();
-    r.plugin.set_image(&mut r.host, bad.to_str()).unwrap();
-    r.ui("shown", vec![]);
-    assert!(r.card("picture-note").as_str().unwrap().contains("Couldn't read that image"));
-    // The default screen stands in
-    let preview = &r.host.images[&("wait-screen".to_string(), "preview".to_string())];
-    assert!(preview.width > 0 && preview.height > 0 && preview.data.iter().any(|&b| b != 0));
-    assert_eq!(r.card("default-enabled"), json!(true));
-
-    r.ui("default-clicked", vec![]);
-    assert!(!r.card("picture-note").as_str().unwrap().contains("Couldn't"));
-    assert_eq!(r.card("default-enabled"), json!(false));
-}
-
-#[test]
-fn config_round_trip_rejects_odd_sizes() {
-    let cases = [
-        (json!([640, 480]), Some((640, 480))),
-        (json!([8, 8]), None),
-        (json!([640]), None),
-        (json!([true, 480]), None),
-        (json!("640x480"), None),
-        (json!([640.0, 480]), None),
-        (json!([640, 480, 1]), None),
-        (json!([640, 9000]), None),
-    ];
-    for (size, kept) in cases {
+fn picked_wait_images_are_copied_and_failed_replacements_leave_the_file_alone() {
+    {
         let mut r = Rig::new();
-        r.plugin.set_config(&json!({"image": "/x/wait_screen.png", "last_size": size})).unwrap();
-        assert_eq!(r.plugin.last_size, kept, "{size}");
-        assert_eq!(r.plugin.get_config(), json!({"image": "/x/wait_screen.png", "mirror": false, "last_size": kept.map(|(w, h)| vec![w, h])}), "{size}");
+        let tmp = scratch_dir("wait-screen-source");
+        let first = tmp.join("first.PNG");
+        std::fs::write(&first, b"one").unwrap();
+        r.plugin.set_image(&mut r.host, first.to_str()).unwrap();
+        let kept = PathBuf::from(r.plugin.image_path().unwrap());
+        assert_eq!((kept.parent().unwrap(), kept.extension().unwrap()), (r.folder.as_path(), std::ffi::OsStr::new("png")), "first copy");
+        assert_eq!(std::fs::read(&kept).unwrap(), b"one", "first copy");
+        assert_eq!(r.shown(0).last().unwrap().1.as_deref(), kept.to_str(), "first copy");
+
+        let second = tmp.join("second.gif");
+        std::fs::write(&second, b"two").unwrap();
+        r.plugin.set_image(&mut r.host, second.to_str()).unwrap();
+        assert!(!kept.exists(), "first copy"); // the old copy goes
+        let second_kept = r.plugin.image_path().unwrap().to_string();
+        r.plugin.set_image(&mut r.host, Some(&second_kept)).unwrap(); // choosing the kept copy itself is fine
+        assert_eq!(r.plugin.image_path(), Some(second_kept.as_str()), "first copy");
+        assert_eq!(std::fs::read(&second_kept).unwrap(), b"two", "first copy");
+        assert_eq!(r.kept(), [Path::new(&second_kept).file_name().unwrap().to_string_lossy().into_owned()], "first copy");
+
+        r.plugin.set_image(&mut r.host, None).unwrap();
+        assert_eq!(r.plugin.image_path(), None, "first copy");
+        assert_eq!(r.shown(0).last().unwrap().1, None, "first copy");
+        assert_eq!(r.saves(), 4, "first copy");
     }
-}
 
-#[test]
-fn config_rejects_a_bad_image() {
-    let mut r = Rig::new();
-    r.plugin.set_config(&json!({"image": 5})).unwrap();
-    assert_eq!(r.plugin.image_path(), None);
-    r.plugin.set_config(&json!({"image": ""})).unwrap();
-    assert_eq!(r.plugin.image_path(), None);
-    assert_eq!(r.plugin.get_config(), json!({"image": null, "mirror": false, "last_size": null}));
-}
-
-#[test]
-fn config_keeps_mirror_only_when_it_is_really_on() {
-    for (value, mirror) in [(json!(true), true), (json!(false), false), (json!("yes"), false), (json!(null), false)] {
+    {
         let mut r = Rig::new();
-        r.plugin.set_config(&json!({"mirror": value})).unwrap();
-        assert_eq!((r.plugin.mirror(), r.plugin.get_config()["mirror"].clone()), (mirror, json!(mirror)), "{value}");
+        let tmp = scratch_dir("wait-screen-source");
+        for (name, data) in [("a.png", b"one"), ("b.png", b"two")] {
+            std::fs::write(tmp.join(name), data).unwrap();
+            r.plugin.set_image(&mut r.host, tmp.join(name).to_str()).unwrap();
+        }
+        let shown = r.shown(0);
+        let (first, second) = (shown[shown.len() - 2].1.clone().unwrap(), shown[shown.len() - 1].1.clone().unwrap());
+        assert_ne!(first, second, "same-format replacement"); // so the camera reloads instead of keeping the first picture
+        assert_eq!(std::fs::read(&second).unwrap(), b"two", "same-format replacement");
+        assert_eq!(r.kept(), [Path::new(&second).file_name().unwrap().to_string_lossy().into_owned()], "same-format replacement");
+    }
+
+    {
+        let mut r = Rig::new();
+        let legacy = r.folder.join("wait_screen.png");
+        std::fs::write(&legacy, b"old").unwrap();
+        let tmp = scratch_dir("wait-screen-source");
+        std::fs::write(tmp.join("a.png"), b"new").unwrap();
+        r.plugin.set_image(&mut r.host, tmp.join("a.png").to_str()).unwrap();
+        assert!(!legacy.exists(), "legacy image path");
+        assert_eq!(std::fs::read(r.plugin.image_path().unwrap()).unwrap(), b"new", "legacy image path");
+    }
+
+    {
+        let outputs = Arc::new(FakeOutputs::default());
+        let folder = scratch_dir("wait-screen");
+        let kept_in = folder.clone();
+        let mut plugin = WaitScreenPlugin::new(outputs.clone()).keeping_in(move || kept_in.clone());
+        let mut host = FakeHost::new();
+        plugin.setup(&mut host);
+        let tmp = scratch_dir("wait-screen-source");
+        std::fs::write(tmp.join("a.png"), b"one").unwrap();
+        plugin.set_image(&mut host, tmp.join("a.png").to_str()).unwrap();
+        let previous = plugin.image_path().unwrap().to_string();
+        let saves = host.calls.iter().filter(|c| *c == "schedule_save").count();
+        let shows = outputs.log.lock().unwrap().shown.len();
+        std::fs::write(tmp.join("b.jpg"), b"two").unwrap();
+
+        // A disk that fills up part of the way through the copy
+        let mut plugin = plugin.copying_with(|_from, to| {
+            std::fs::write(to, b"tw")?;
+            // ERROR_DISK_FULL on Windows, ENOSPC elsewhere
+            Err(std::io::Error::from_raw_os_error(if cfg!(windows) { 112 } else { 28 }))
+        });
+        let why = plugin.set_image(&mut host, tmp.join("b.jpg").to_str()).unwrap_err();
+        assert!(why.contains(if cfg!(windows) { "not enough space" } else { "No space" }), "failed replacement: {why}");
+        assert!(!why.contains("os error"), "failed replacement: {why}");
+        assert_eq!(plugin.image_path(), Some(previous.as_str()), "failed replacement");
+        assert_eq!(std::fs::read(&previous).unwrap(), b"one", "failed replacement");
+        let mut left: Vec<String> = std::fs::read_dir(&folder).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        left.sort();
+        assert_eq!(left, [Path::new(&previous).file_name().unwrap().to_string_lossy().into_owned()], "failed replacement"); // no half-written leftovers
+        assert_eq!(host.calls.iter().filter(|c| *c == "schedule_save").count(), saves, "failed replacement");
+        assert_eq!(outputs.log.lock().unwrap().shown.len(), shows, "failed replacement");
+    }
+
+    {
+        let mut r = Rig::new();
+        let tmp = scratch_dir("wait-screen-source");
+        // A pick that can't be kept says why and keeps what's there (the source isn't there to copy)
+        r.ui("choose-clicked", vec![]);
+        assert!(r.host.calls.iter().any(|c| c.starts_with("pick_file Open Choose a wait screen")), "card error");
+        let request = r.plugin.picking.expect("a dialog open");
+        r.event(Event::RequestDone { request, ok: true, message: String::new(), data: json!({"path": tmp.join("gone.png").to_str(), "filter": ""}) });
+        let note = r.card("picture-detail");
+        let gone = if cfg!(windows) { "cannot find the file specified" } else { "No such file" };
+        assert!(note.as_str().unwrap().contains(gone) && note.as_str().unwrap().contains("is still used"), "card error: {note}");
+        assert_eq!(r.plugin.image_path(), None, "card error");
+
+        // One that's kept but won't load shows the default screen and says so
+        let bad = tmp.join("bad.png");
+        std::fs::write(&bad, b"not an image").unwrap();
+        r.plugin.set_image(&mut r.host, bad.to_str()).unwrap();
+        r.ui("shown", vec![]);
+        assert!(r.card("picture-note").as_str().unwrap().contains("Couldn't read that image"), "card error");
+        // The default screen stands in
+        let preview = &r.host.images[&("wait-screen".to_string(), "preview".to_string())];
+        assert!(preview.width > 0 && preview.height > 0 && preview.data.iter().any(|&b| b != 0), "card error");
+        assert_eq!(r.card("default-enabled"), json!(true), "card error");
+
+        r.ui("default-clicked", vec![]);
+        assert!(!r.card("picture-note").as_str().unwrap().contains("Couldn't"), "card error");
+        assert_eq!(r.card("default-enabled"), json!(false), "card error");
     }
 }
 
 #[test]
-fn mirror_is_off_by_default_and_reshows_when_toggled() {
-    let mut r = Rig::new();
-    assert_eq!(r.shown(0).iter().map(|s| s.2).collect::<Vec<_>>(), [false]);
-    r.plugin.set_mirror(&mut r.host, true);
-    assert!(r.shown(0).last().unwrap().2);
-    assert_eq!(r.saves(), 1);
-    r.ui("mirror-toggled", vec![json!(false)]);
-    assert!(!r.plugin.mirror() && !r.shown(0).last().unwrap().2);
+fn wait_screen_settings_accept_only_usable_sizes_images_and_mirror_values() {
+    {
+        let cases = [
+            (json!([640, 480]), Some((640, 480))),
+            (json!([8, 8]), None),
+            (json!([640]), None),
+            (json!([true, 480]), None),
+            (json!("640x480"), None),
+            (json!([640.0, 480]), None),
+            (json!([640, 480, 1]), None),
+            (json!([640, 9000]), None),
+        ];
+        for (size, kept) in cases {
+            let mut r = Rig::new();
+            r.plugin.set_config(&json!({"image": "/x/wait_screen.png", "last_size": size})).unwrap();
+            assert_eq!(r.plugin.last_size, kept, "odd sizes: {size}");
+            assert_eq!(r.plugin.get_config(), json!({"image": "/x/wait_screen.png", "mirror": false, "last_size": kept.map(|(w, h)| vec![w, h])}), "odd sizes: {size}");
+        }
+    }
+
+    {
+        let mut r = Rig::new();
+        r.plugin.set_config(&json!({"image": 5})).unwrap();
+        assert_eq!(r.plugin.image_path(), None, "bad image");
+        r.plugin.set_config(&json!({"image": ""})).unwrap();
+        assert_eq!(r.plugin.image_path(), None, "bad image");
+        assert_eq!(r.plugin.get_config(), json!({"image": null, "mirror": false, "last_size": null}), "bad image");
+    }
+
+    {
+        for (value, mirror) in [(json!(true), true), (json!(false), false), (json!("yes"), false), (json!(null), false)] {
+            let mut r = Rig::new();
+            r.plugin.set_config(&json!({"mirror": value})).unwrap();
+            assert_eq!((r.plugin.mirror(), r.plugin.get_config()["mirror"].clone()), (mirror, json!(mirror)), "mirror serialization: {value}");
+        }
+    }
 }
 
 #[test]
-fn a_mirror_set_from_outside_reshows_and_saves() {
-    let mut r = Rig::new();
-    r.plugin.apply_preset(&mut r.host, &json!({"mirror": true})).unwrap();
-    assert!(r.plugin.mirror() && r.shown(0).last().unwrap().2);
-    assert_eq!(r.saves(), 1);
-    r.plugin.apply_preset(&mut r.host, &json!({"mirror": true})).unwrap();
-    assert_eq!(r.saves(), 1, "nothing changed");
+fn mirror_changes_rebuild_the_wait_screen() {
+    {
+        let mut r = Rig::new();
+        assert_eq!(r.shown(0).iter().map(|s| s.2).collect::<Vec<_>>(), [false], "card toggle");
+        r.plugin.set_mirror(&mut r.host, true);
+        assert!(r.shown(0).last().unwrap().2, "card toggle");
+        assert_eq!(r.saves(), 1, "card toggle");
+        r.ui("mirror-toggled", vec![json!(false)]);
+        assert!(!r.plugin.mirror() && !r.shown(0).last().unwrap().2, "card toggle");
+    }
+
+    {
+        let mut r = Rig::new();
+        r.plugin.apply_preset(&mut r.host, &json!({"mirror": true})).unwrap();
+        assert!(r.plugin.mirror() && r.shown(0).last().unwrap().2, "external toggle");
+        assert_eq!(r.saves(), 1, "external toggle");
+        r.plugin.apply_preset(&mut r.host, &json!({"mirror": true})).unwrap();
+        assert_eq!(r.saves(), 1, "external toggle: nothing changed");
+    }
 }
 
 #[test]
@@ -655,139 +653,137 @@ fn the_stand_in_is_mirrored_and_coloured_like_the_camera_shows_it() {
 }
 
 #[test]
-fn a_slow_wait_screen_never_holds_up_the_stream() {
-    let release = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
-    let gate = release.clone();
-    let mut r = Rig::with_loader(Arc::new(move |_, w, h| {
-        // A long GIF at 1080p
-        let (open, cv) = &*gate;
-        let _ = cv.wait_timeout_while(open.lock().unwrap(), Duration::from_secs(5), |o| !*o);
-        Ok(vec![(Rgb { width: w, height: h, data: vec![200; (w * h * 3) as usize] }, 1.0)])
-    }));
-    r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
-    let frame = Frame::new(64, 36, PixelFormat::Rgba, vec![99; 64 * 36 * 4]);
-    let mut step = step_of(&mut r.plugin).unwrap();
-    let mut out = frame.clone();
-    let started = Instant::now();
-    step.process(&mut out, &Ctx);
-    assert!(started.elapsed() < Duration::from_millis(500));
-    assert!(out.data.as_chunks::<4>().0.iter().all(|p| p[..3] == [0, 0, 0]), "black until it's made, never the camera's picture");
+fn wait_screen_cover_is_rebuilt_only_for_current_requests() {
     {
-        let (open, cv) = &*release;
-        *open.lock().unwrap() = true;
-        cv.notify_all();
-    }
-    let done = covered(&mut r.plugin, &frame);
-    assert!(done.data.as_chunks::<4>().0.iter().all(|p| p[..3] == [200, 200, 200]));
-}
-
-#[test]
-fn a_cover_that_is_made_after_the_stream_stalled_asks_for_the_step_again() {
-    let release = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
-    let gate = release.clone();
-    let mut r = Rig::with_loader(Arc::new(move |_, w, h| {
-        let (open, cv) = &*gate;
-        let _ = cv.wait_timeout_while(open.lock().unwrap(), Duration::from_secs(5), |o| !*o);
-        Ok(vec![(Rgb { width: w, height: h, data: vec![200; (w * h * 3) as usize] }, 1.0)])
-    }));
-    let refreshes = |r: &Rig| r.host.calls.iter().filter(|c| *c == "refresh_frame_step").count();
-    r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
-    // The stream stalls on the black stand-in, so no frame comes to ask for the step again
-    let asked = refreshes(&r);
-    {
-        let (open, cv) = &*release;
-        *open.lock().unwrap() = true;
-        cv.notify_all();
-    }
-    let mut posted = Vec::new();
-    for _ in 0..500 {
-        posted.extend(r.host.take_posted());
-        if !posted.is_empty() {
-            break;
+        let release = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+        let gate = release.clone();
+        let mut r = Rig::with_loader(Arc::new(move |_, w, h| {
+            // A long GIF at 1080p
+            let (open, cv) = &*gate;
+            let _ = cv.wait_timeout_while(open.lock().unwrap(), Duration::from_secs(5), |o| !*o);
+            Ok(vec![(Rgb { width: w, height: h, data: vec![200; (w * h * 3) as usize] }, 1.0)])
+        }));
+        r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
+        let frame = Frame::new(64, 36, PixelFormat::Rgba, vec![99; 64 * 36 * 4]);
+        let mut step = step_of(&mut r.plugin).unwrap();
+        let mut out = frame.clone();
+        let started = Instant::now();
+        step.process(&mut out, &Ctx);
+        assert!(started.elapsed() < Duration::from_millis(500), "slow build");
+        assert!(out.data.as_chunks::<4>().0.iter().all(|p| p[..3] == [0, 0, 0]), "slow build: black until it's made, never the camera's picture");
+        {
+            let (open, cv) = &*release;
+            *open.lock().unwrap() = true;
+            cv.notify_all();
         }
-        std::thread::sleep(Duration::from_millis(10));
+        let done = covered(&mut r.plugin, &frame);
+        assert!(done.data.as_chunks::<4>().0.iter().all(|p| p[..3] == [200, 200, 200]), "slow build");
     }
-    assert_eq!(posted.len(), 1, "the cover being made is said: {posted:?}");
-    for (token, data) in posted {
-        r.event(Event::Posted { owner: NAME.into(), token, data });
-    }
-    assert_eq!(refreshes(&r), asked + 1, "the host is asked for the step, which runs on the frame the camera keeps sending");
-}
 
-#[test]
-fn a_cover_that_is_made_when_nobody_asked_for_it_any_more_asks_for_nothing() {
-    let release = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
-    let gate = release.clone();
-    let mut r = Rig::with_loader(Arc::new(move |_, w, h| {
-        let (open, cv) = &*gate;
-        let _ = cv.wait_timeout_while(open.lock().unwrap(), Duration::from_secs(5), |o| !*o);
-        Ok(vec![(Rgb { width: w, height: h, data: vec![200; (w * h * 3) as usize] }, 1.0)])
-    }));
-    r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
-    r.event(Event::CoverRequested { owner: "Blur".into(), on: false, note: None });
-    let asked = r.host.calls.iter().filter(|c| *c == "refresh_frame_step").count();
     {
-        let (open, cv) = &*release;
-        *open.lock().unwrap() = true;
-        cv.notify_all();
-    }
-    let mut posted = Vec::new();
-    for _ in 0..500 {
-        posted.extend(r.host.take_posted());
-        if !posted.is_empty() {
-            break;
+        let release = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+        let gate = release.clone();
+        let mut r = Rig::with_loader(Arc::new(move |_, w, h| {
+            let (open, cv) = &*gate;
+            let _ = cv.wait_timeout_while(open.lock().unwrap(), Duration::from_secs(5), |o| !*o);
+            Ok(vec![(Rgb { width: w, height: h, data: vec![200; (w * h * 3) as usize] }, 1.0)])
+        }));
+        let refreshes = |r: &Rig| r.host.calls.iter().filter(|c| *c == "refresh_frame_step").count();
+        r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
+        // The stream stalls on the black stand-in, so no frame comes to ask for the step again
+        let asked = refreshes(&r);
+        {
+            let (open, cv) = &*release;
+            *open.lock().unwrap() = true;
+            cv.notify_all();
         }
-        std::thread::sleep(Duration::from_millis(10));
+        let mut posted = Vec::new();
+        for _ in 0..500 {
+            posted.extend(r.host.take_posted());
+            if !posted.is_empty() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(posted.len(), 1, "stalled stream: the cover being made is said: {posted:?}");
+        for (token, data) in posted {
+            r.event(Event::Posted { owner: NAME.into(), token, data });
+        }
+        assert_eq!(refreshes(&r), asked + 1, "stalled stream: the host is asked for the step, which runs on the frame the camera keeps sending");
     }
-    assert!(!posted.is_empty(), "it was said all the same");
-    for (token, data) in posted {
-        r.event(Event::Posted { owner: NAME.into(), token, data });
-    }
-    assert_eq!(r.host.calls.iter().filter(|c| *c == "refresh_frame_step").count(), asked);
-}
 
-#[test]
-fn a_wait_screen_that_wont_load_is_not_retried_on_every_frame() {
-    let tries = Arc::new(Mutex::new(Vec::new()));
-    let seen = tries.clone();
-    let mut r = Rig::with_loader(Arc::new(move |_, w, h| {
-        seen.lock().unwrap().push((w, h));
-        Err("unreadable".into())
-    }));
-    r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
-    let frame = Frame::new(64, 36, PixelFormat::I420, vec![200; PixelFormat::I420.size(64, 36)]);
-    for _ in 0..5 {
-        // Black, never the camera's picture
-        let out = covered(&mut r.plugin, &frame);
-        let (luma, chroma) = out.data.split_at(64 * 36);
-        assert!(luma.iter().all(|&y| y == 16) && chroma.iter().all(|&c| c == 128));
-    }
-    let count = |tries: &Arc<Mutex<Vec<(u32, u32)>>>| tries.lock().unwrap().iter().filter(|t| **t == (64, 36)).count();
-    // The warm-up at the canvas size was one try, and the frames at 64 x 36 made one of their own
-    assert_eq!(count(&tries), 1);
-    // Ten seconds on, it's tried again
     {
-        let mut cache = r.plugin.covers.cache.lock().unwrap();
-        for (_, at) in cache.failed.iter_mut() {
-            *at -= RETRY + Duration::from_secs(1);
+        let release = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+        let gate = release.clone();
+        let mut r = Rig::with_loader(Arc::new(move |_, w, h| {
+            let (open, cv) = &*gate;
+            let _ = cv.wait_timeout_while(open.lock().unwrap(), Duration::from_secs(5), |o| !*o);
+            Ok(vec![(Rgb { width: w, height: h, data: vec![200; (w * h * 3) as usize] }, 1.0)])
+        }));
+        r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
+        r.event(Event::CoverRequested { owner: "Blur".into(), on: false, note: None });
+        let asked = r.host.calls.iter().filter(|c| *c == "refresh_frame_step").count();
+        {
+            let (open, cv) = &*release;
+            *open.lock().unwrap() = true;
+            cv.notify_all();
         }
+        let mut posted = Vec::new();
+        for _ in 0..500 {
+            posted.extend(r.host.take_posted());
+            if !posted.is_empty() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(!posted.is_empty(), "stale cover: it was said all the same");
+        for (token, data) in posted {
+            r.event(Event::Posted { owner: NAME.into(), token, data });
+        }
+        assert_eq!(r.host.calls.iter().filter(|c| *c == "refresh_frame_step").count(), asked, "stale cover");
     }
-    covered(&mut r.plugin, &frame);
-    assert_eq!(count(&tries), 2);
-}
 
-#[test]
-fn changing_the_picture_while_covering_asks_for_a_new_step() {
-    let mut r = Rig::new();
-    r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
-    let before = r.host.calls.iter().filter(|c| *c == "refresh_frame_step").count();
-    r.plugin.set_mirror(&mut r.host, true);
-    assert_eq!(r.host.calls.iter().filter(|c| *c == "refresh_frame_step").count(), before + 1);
-    // Not covering: nothing to ask for
-    r.event(Event::CoverRequested { owner: "Blur".into(), on: false, note: None });
-    let before = r.host.calls.iter().filter(|c| *c == "refresh_frame_step").count();
-    r.plugin.set_mirror(&mut r.host, false);
-    assert_eq!(r.host.calls.iter().filter(|c| *c == "refresh_frame_step").count(), before);
+    {
+        let tries = Arc::new(Mutex::new(Vec::new()));
+        let seen = tries.clone();
+        let mut r = Rig::with_loader(Arc::new(move |_, w, h| {
+            seen.lock().unwrap().push((w, h));
+            Err("unreadable".into())
+        }));
+        r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
+        let frame = Frame::new(64, 36, PixelFormat::I420, vec![200; PixelFormat::I420.size(64, 36)]);
+        for _ in 0..5 {
+            // Black, never the camera's picture
+            let out = covered(&mut r.plugin, &frame);
+            let (luma, chroma) = out.data.split_at(64 * 36);
+            assert!(luma.iter().all(|&y| y == 16) && chroma.iter().all(|&c| c == 128), "failed cover");
+        }
+        let count = |tries: &Arc<Mutex<Vec<(u32, u32)>>>| tries.lock().unwrap().iter().filter(|t| **t == (64, 36)).count();
+        // The warm-up at the canvas size was one try, and the frames at 64 x 36 made one of their own
+        assert_eq!(count(&tries), 1, "failed cover");
+        // Ten seconds on, it's tried again
+        {
+            let mut cache = r.plugin.covers.cache.lock().unwrap();
+            for (_, at) in cache.failed.iter_mut() {
+                *at -= RETRY + Duration::from_secs(1);
+            }
+        }
+        covered(&mut r.plugin, &frame);
+        assert_eq!(count(&tries), 2, "failed cover");
+    }
+
+    {
+        let mut r = Rig::new();
+        r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
+        let before = r.host.calls.iter().filter(|c| *c == "refresh_frame_step").count();
+        r.plugin.set_mirror(&mut r.host, true);
+        assert_eq!(r.host.calls.iter().filter(|c| *c == "refresh_frame_step").count(), before + 1, "photo replacement");
+        // Not covering: nothing to ask for
+        r.event(Event::CoverRequested { owner: "Blur".into(), on: false, note: None });
+        let before = r.host.calls.iter().filter(|c| *c == "refresh_frame_step").count();
+        r.plugin.set_mirror(&mut r.host, false);
+        assert_eq!(r.host.calls.iter().filter(|c| *c == "refresh_frame_step").count(), before, "photo replacement");
+    }
 }
 
 #[test]

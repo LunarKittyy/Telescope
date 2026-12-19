@@ -236,7 +236,7 @@ fn test_the_segmenter_gets_a_small_copy_and_the_mask_comes_back_at_the_frames_si
 }
 
 #[test]
-fn test_while_nothing_moves_the_mask_is_worked_out_less_often() {
+fn still_scene_runs_mask_less_often_and_carries_more() {
     let r = ready();
     let still = Rgb::filled(1280, 720, 80);
     let mut masks = vec![mask(&r.v, "a", 1, &still).unwrap()];
@@ -250,25 +250,22 @@ fn test_while_nothing_moves_the_mask_is_worked_out_less_often() {
     let moved = with_arm(&still, (400, 700), (200, 500), 200);
     mask(&r.v, "a", 5, &moved);
     assert_eq!(r.backend.log.lock().unwrap().segmented.len(), 3);
-}
 
-#[test]
-fn test_more_of_the_last_mask_carries_over_while_nothing_moves() {
     let r = ready();
     *r.backend.values.lock().unwrap() = vec![200, 0, 0];
     let still = Rgb::filled(1280, 720, 80);
     mask(&r.v, "a", 1, &still);
     sv(&r.v, "a").mask.lock().unwrap().at = monotonic() - (MASK_STILL_EVERY_S + TICK);
     let calm = mask(&r.v, "a", 2, &still).unwrap();
-    assert_eq!(calm[0], (200.0 * MASK_CARRY_STILL).round() as u8);
+    assert_eq!(calm[0], (200.0 * MASK_CARRY_STILL).round() as u8, "still carry");
     let moved = with_arm(&still, (400, 700), (200, 500), 200);
     sv(&r.v, "a").mask.lock().unwrap().at = monotonic();
     let quick = mask(&r.v, "a", 3, &moved).unwrap();
-    assert_eq!(quick[0], (calm[0] as f64 * MASK_CARRY).round() as u8);
+    assert_eq!(quick[0], (calm[0] as f64 * MASK_CARRY).round() as u8, "moving carry");
 }
 
 #[test]
-fn test_camera_noise_alone_doesnt_count_as_moving() {
+fn motion_ignores_camera_noise_and_classifies_big_moves() {
     let mut seed = 1u64;
     let mut next = move || {
         seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
@@ -279,32 +276,23 @@ fn test_camera_noise_alone_doesnt_count_as_moving() {
     assert!(motion.moved(&base));
     motion.used();
     let noisy = Rgb::new(1280, 720, base.data.iter().map(|&v| (v as i32 + (next() % 31) as i32 - 15).clamp(0, 255) as u8).collect());
-    assert!(!motion.moved(&noisy));
+    assert!(!motion.moved(&noisy), "camera noise alone not moving");
     let moved = with_arm(&base, (600, 720), (300, 420), 255);
-    assert!(motion.moved(&moved));
-}
+    assert!(motion.moved(&moved), "arm move detected over noise");
 
-#[test]
-fn test_a_big_move_is_a_tenth_of_the_picture_changing_and_is_judged_against_the_frame_used() {
     let still = Rgb::filled(1280, 720, 80);
     let mut motion = Motion::default();
-    // The first frame has nothing to compare with
-    assert!(motion.moved(&still) && motion.big());
+    assert!(motion.moved(&still) && motion.big(), "first frame is big move");
     motion.used();
     assert!(!motion.moved(&still) && !motion.big());
-    // 5% of the picture: moving, not big
-    assert!(motion.moved(&with_arm(&still, (0, 1280), (0, 36), 200)) && !motion.big());
-    // 20%: big
-    assert!(motion.moved(&with_arm(&still, (0, 1280), (0, 144), 200)) && motion.big());
-    // Back to still, and a level change of 12 or less doesn't count however much of the picture it is
+    assert!(motion.moved(&with_arm(&still, (0, 1280), (0, 36), 200)) && !motion.big(), "5% is moving, not big");
+    assert!(motion.moved(&with_arm(&still, (0, 1280), (0, 144), 200)) && motion.big(), "20% is big");
     assert!(!motion.moved(&still) && !motion.big());
-    assert!(!motion.moved(&Rgb::filled(1280, 720, 80 + crate::ops::MOVED_LEVELS)) && !motion.big());
-    // After the big one is used, the same picture is no longer a move
+    assert!(!motion.moved(&Rgb::filled(1280, 720, 80 + crate::ops::MOVED_LEVELS)) && !motion.big(), "small level change ignored");
     motion.moved(&with_arm(&still, (0, 1280), (0, 144), 200));
     motion.used();
-    assert!(!motion.moved(&with_arm(&still, (0, 1280), (0, 144), 200)) && !motion.big());
-    // A frame of another size has nothing to compare with either
-    assert!(motion.moved(&Rgb::filled(640, 360, 80)) && motion.big());
+    assert!(!motion.moved(&with_arm(&still, (0, 1280), (0, 144), 200)) && !motion.big(), "used big frame becomes baseline");
+    assert!(motion.moved(&Rgb::filled(640, 360, 80)) && motion.big(), "size change is big move");
 }
 
 #[test]
@@ -361,7 +349,7 @@ fn test_without_a_pack_its_missing_and_tries_again_later() {
 }
 
 #[test]
-fn test_a_loader_finishing_after_shutdown_does_not_notify_the_window() {
+fn shutdown_blocks_late_loader_and_waits_for_state_callback() {
     for error in [None, Some(true), Some(false)] {
         let (entered_tx, entered_rx) = mpsc::channel::<()>();
         let (finish_tx, finish_rx) = mpsc::channel::<()>();
@@ -381,16 +369,12 @@ fn test_a_loader_finishing_after_shutdown_does_not_notify_the_window() {
         entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
         v.shutdown();
         finish_tx.send(()).unwrap();
-        // the loader's thread holds its own handle on the service until it's done
         wait(|| Arc::strong_count(&v.inner) == 1);
-        assert_eq!(*states.lock().unwrap(), [LOADING]);
+        assert_eq!(*states.lock().unwrap(), [LOADING], "late loader {error:?} did not notify");
         v.load();
-        assert_eq!(*loads.lock().unwrap(), 1);
+        assert_eq!(*loads.lock().unwrap(), 1, "no reload after shutdown ({error:?})");
     }
-}
 
-#[test]
-fn test_shutdown_waits_for_a_state_callback_already_in_progress() {
     let (entered_tx, entered_rx) = mpsc::channel::<()>();
     let (finish_tx, finish_rx) = mpsc::channel::<()>();
     let (entered_tx, finish_rx) = (Mutex::new(entered_tx), Mutex::new(finish_rx));
@@ -409,31 +393,10 @@ fn test_shutdown_waits_for_a_state_callback_already_in_progress() {
         s2.store(true, Ordering::SeqCst);
     });
     std::thread::sleep(Duration::from_millis(50));
-    assert!(!stopped.load(Ordering::SeqCst));
+    assert!(!stopped.load(Ordering::SeqCst), "shutdown waits for active callback");
     finish_tx.send(()).unwrap();
     shutdown.join().unwrap();
     assert!(stopped.load(Ordering::SeqCst));
-}
-
-#[test]
-fn test_people_detection_finishing_after_shutdown_does_not_notify_the_window() {
-    let r = ready();
-    let (entered_tx, entered_rx) = mpsc::channel::<()>();
-    let (finish_tx, finish_rx) = mpsc::channel::<()>();
-    let (entered_tx, finish_rx) = (Mutex::new(entered_tx), Mutex::new(finish_rx));
-    *r.backend.detect.lock().unwrap() = Arc::new(move || {
-        entered_tx.lock().unwrap().send(()).unwrap();
-        finish_rx.lock().unwrap().recv_timeout(Duration::from_secs(2)).unwrap();
-        vec![Person::default()]
-    });
-    r.v.want_people("test", true);
-    feed(&r.v, "a", &Rgb::filled(8, 8, 0));
-    entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
-    r.v.shutdown();
-    finish_tx.send(()).unwrap();
-    wait(|| r.backend.closed().contains(&"pose"));
-    assert!(r.people.lock().unwrap().is_empty());
-    assert_eq!(r.backend.closed(), ["pose"]);
 }
 
 /// A pose model that holds its detection until released, so a test can do something while it's in progress.
@@ -453,29 +416,33 @@ fn slow_people(r: &Ready) -> mpsc::Sender<()> {
 }
 
 #[test]
-fn people_found_after_their_stream_ended_are_not_reported() {
+fn stale_people_reports_after_shutdown_drop_or_turn_are_ignored() {
+    let r = ready();
+    let finish = slow_people(&r);
+    r.v.shutdown();
+    finish.send(()).unwrap();
+    wait(|| r.backend.closed().contains(&"pose"));
+    assert!(r.people.lock().unwrap().is_empty(), "after shutdown");
+    assert_eq!(r.backend.closed(), ["pose"]);
+
     let r = ready();
     let finish = slow_people(&r);
     r.v.drop_stream("a");
     finish.send(()).unwrap();
     wait(|| r.backend.closed().contains(&"pose"));
-    assert!(r.people.lock().unwrap().is_empty());
-}
+    assert!(r.people.lock().unwrap().is_empty(), "after stream drop");
 
-#[test]
-fn people_found_in_a_picture_from_before_the_view_turned_are_not_reported() {
     let r = ready();
     let finish = slow_people(&r);
     r.v.drop_masks();
     finish.send(()).unwrap();
-    // the next report would come after the cadence, so give this one time to have been wrongly sent
     std::thread::sleep(Duration::from_millis(200));
-    assert!(r.people.lock().unwrap().is_empty());
+    assert!(r.people.lock().unwrap().is_empty(), "after view turn");
     r.v.shutdown();
 }
 
 #[test]
-fn a_reinstalled_pack_clears_a_failed_vision() {
+fn pack_arrival_reloads_missing_and_failed_vision() {
     let fixed = Arc::new(AtomicBool::new(false));
     let f = fixed.clone();
     let (v, states, _p) = make(Box::new(move || {
@@ -486,27 +453,21 @@ fn a_reinstalled_pack_clears_a_failed_vision() {
     fixed.store(true, Ordering::SeqCst);
     v.pack_downloaded();
     wait(|| v.state() == READY);
-    assert!(v.problem().is_empty());
+    assert!(v.problem().is_empty(), "reinstalled clears failed problem");
     assert_eq!(*states.lock().unwrap(), [LOADING, FAILED, OFF, LOADING, READY]);
-}
 
-#[test]
-fn test_a_broken_mediapipe_fails_once_and_names_only_the_error() {
-    let tries = Arc::new(Mutex::new(0));
-    let t = tries.clone();
-    let (v, _s, _p) = make(Box::new(move || {
-        *t.lock().unwrap() += 1;
-        Err(LoadError::Failed(VisionError::new("OSError", "libmediapipe.so: cannot open /home/someone/x")))
+    let available = Arc::new(AtomicBool::new(false));
+    let a = available.clone();
+    let (v, states, _p) = make(Box::new(move || {
+        if a.load(Ordering::SeqCst) { Ok(Fake::new() as Arc<dyn Backend>) } else { Err(LoadError::Missing("no".into())) }
     }));
-    v.load();
-    wait(|| v.state() == FAILED);
-    v.load();
-    assert_eq!(*tries.lock().unwrap(), 1);
-    assert_eq!(v.diagnostics(), [("Vision".to_string(), "didn't load (OSError)".to_string())]);
-}
+    v.want_people("Auto framing", true);
+    wait(|| v.state() == MISSING);
+    available.store(true, Ordering::SeqCst);
+    v.pack_downloaded();
+    wait(|| v.state() == READY);
+    assert_eq!(*states.lock().unwrap(), [LOADING, MISSING, OFF, LOADING, READY]);
 
-#[test]
-fn test_auto_framing_loads_a_pack_that_arrives_while_it_is_on() {
     let backend = Fake::new();
     let (available, tries) = (Arc::new(AtomicBool::new(false)), Arc::new(Mutex::new(0)));
     let (a, t, b) = (available.clone(), tries.clone(), backend.clone());
@@ -522,7 +483,7 @@ fn test_auto_framing_loads_a_pack_that_arrives_while_it_is_on() {
     available.store(true, Ordering::SeqCst);
     let frame = Rgb::filled(60, 40, 0);
     feed(&v, "a", &frame);
-    assert_eq!(*tries.lock().unwrap(), 1);
+    assert_eq!(*tries.lock().unwrap(), 1, "does not retry before LOOK_AGAIN_S");
     *v.inner.looked_at.lock().unwrap() -= LOOK_AGAIN_S;
     feed(&v, "a", &frame);
     wait(|| v.state() == READY);
@@ -530,6 +491,38 @@ fn test_auto_framing_loads_a_pack_that_arrives_while_it_is_on() {
     wait(|| !people.lock().unwrap().is_empty());
     assert_eq!(people.lock().unwrap()[0].0, "a");
     v.shutdown();
+}
+
+#[test]
+fn mediapipe_and_segmenter_load_errors_fail_once_and_redact_paths() {
+    let tries = Arc::new(Mutex::new(0));
+    let t = tries.clone();
+    let (v, _s, _p) = make(Box::new(move || {
+        *t.lock().unwrap() += 1;
+        Err(LoadError::Failed(VisionError::new("OSError", "libmediapipe.so: cannot open /home/someone/x")))
+    }));
+    v.load();
+    wait(|| v.state() == FAILED);
+    v.load();
+    assert_eq!(*tries.lock().unwrap(), 1, "broken mediapipe fails once");
+    assert_eq!(v.diagnostics(), [("Vision".to_string(), "didn't load (OSError)".to_string())]);
+
+    let r = ready();
+    *r.backend.broken_segmenter.lock().unwrap() = Some(VisionError::new("OSError", "libGLESv2.so.2: cannot open shared object file: No such file or directory"));
+    let frame = Rgb::filled(6, 4, 0);
+    for seq in 0..3 {
+        assert!(mask(&r.v, "a", seq, &frame).is_none());
+    }
+    assert_eq!(r.backend.log.lock().unwrap().made, ["segmenter"]);
+    assert_eq!(r.v.state(), FAILED);
+    assert_eq!(r.states.lock().unwrap().last().map(String::as_str), Some(FAILED));
+    assert!(r.v.diagnostics()[0].1.contains("OSError: libGLESv2.so.2 missing"));
+
+    let (v, _s, _p) = make(Box::new(|| Err(LoadError::Failed(VisionError::new("OSError", "/home/someone/vision/site: broken")))));
+    v.load();
+    wait(|| v.state() == FAILED);
+    let d = format!("{:?}", v.diagnostics());
+    assert!(!d.contains("someone") && d.contains("OSError"), "path redacted: {d}");
 }
 
 #[test]
@@ -567,86 +560,11 @@ fn test_people_are_found_upright_and_put_where_they_are_shown() {
     assert!((nose.0 - 0.5).abs() < 1e-12 && (nose.1 - 0.375).abs() < 1e-12, "{nose:?}");
 }
 
-#[test]
-fn test_frames_for_people_are_spaced_out_and_made_small() {
-    let r = ready();
-    r.v.want_people("x", true);
-    r.v.inner.hold_people.store(true, Ordering::SeqCst);
-    let frame = Rgb::filled(1920, 1080, 0);
-    let mut sizes = Vec::new();
-    for _ in 0..5 {
-        feed(&r.v, "a", &frame);
-        if let Some((small, _)) = sv(&r.v, "a").people.lock().unwrap().frame.take() {
-            sizes.push((small.w, small.h));
-        }
-        // from now, so a slow machine's time between frames doesn't count
-        let s = sv(&r.v, "a");
-        let mut p = s.people.lock().unwrap();
-        (p.at, p.probed) = (monotonic(), 0.0);
-    }
-    assert_eq!(sizes, [(640, 360)]);
-}
-
 // like the mask's, the people clock is pushed ahead so a slow machine's time between frames isn't a cadence
 fn hold_people_clock(v: &Vision) {
     let s = sv(v, "a");
     let mut p = s.people.lock().unwrap();
     (p.at, p.probed) = (p.at + HELD, p.probed + HELD);
-}
-
-#[test]
-fn test_a_still_scene_is_looked_at_by_a_grey_copy_once_a_cadence_and_made_into_colour_only_when_sent() {
-    let r = ready();
-    r.v.want_people("x", true);
-    r.v.inner.hold_people.store(true, Ordering::SeqCst);
-    let still = Rgb::filled(1280, 720, 80);
-    let (looks, pictures) = (std::cell::Cell::new(0), std::cell::Cell::new(0));
-    let feed_counted = || r.v.feed_raw("a", &mut || { looks.set(looks.get() + 1); Some(crate::ops::thumb(&still)) }, &mut || { pictures.set(pictures.get() + 1); Some(still.clone()) }, Upright::default());
-    // debug builds on a busy machine can take longer than a cadence over these frames, so the stream's clock is held still between them
-    let hold = || hold_people_clock(&r.v);
-    // the first frame has nothing to be compared with, so it goes
-    feed_counted();
-    hold();
-    assert_eq!((looks.get(), pictures.get()), (1, 1));
-    // frames of a still scene straight after it are not even looked at
-    for _ in 0..20 {
-        feed_counted();
-    }
-    assert_eq!((looks.get(), pictures.get()), (1, 1));
-    // a cadence later one is looked at, and a still one isn't made into colour
-    let rewind = |s: f64| {
-        let sv = sv(&r.v, "a");
-        let mut p = sv.people.lock().unwrap();
-        (p.at, p.probed) = (monotonic() - s, monotonic() - s);
-    };
-    rewind(PEOPLE_EVERY_S + TICK);
-    feed_counted();
-    assert_eq!((looks.get(), pictures.get()), (2, 1));
-    hold();
-    // and then not again until the next
-    feed_counted();
-    assert_eq!((looks.get(), pictures.get()), (2, 1));
-    // until the still scene is due a refresh
-    rewind(PEOPLE_STILL_EVERY_S + TICK);
-    feed_counted();
-    assert_eq!((looks.get(), pictures.get()), (3, 2));
-}
-
-#[test]
-fn test_people_due_follows_the_cadence_so_a_caller_can_skip_making_the_frame() {
-    let r = ready();
-    assert!(!r.v.people_due("a"), "nobody wants people");
-    r.v.want_people("x", true);
-    r.v.inner.hold_people.store(true, Ordering::SeqCst);
-    assert!(r.v.people_due("a"));
-    feed(&r.v, "a", &Rgb::filled(1280, 720, 0));
-    hold_people_clock(&r.v);
-    assert!(!r.v.people_due("a"), "just fed");
-    let sv = sv(&r.v, "a");
-    let mut p = sv.people.lock().unwrap();
-    (p.at, p.probed) = (monotonic() - PEOPLE_EVERY_S - TICK, monotonic() - PEOPLE_EVERY_S - TICK);
-    drop(p);
-    assert!(r.v.people_due("a"));
 }
 
 fn sent_each(r: &Ready, frames: &[(&Rgb, f64)]) -> Vec<bool> {
@@ -662,14 +580,66 @@ fn sent_each(r: &Ready, frames: &[(&Rgb, f64)]) -> Vec<bool> {
 }
 
 #[test]
-fn test_people_are_looked_for_less_often_while_nothing_moves() {
+fn people_frames_are_resized_spaced_out_and_throttled_while_still() {
+    let r = ready();
+    r.v.want_people("x", true);
+    r.v.inner.hold_people.store(true, Ordering::SeqCst);
+    let frame = Rgb::filled(1920, 1080, 0);
+    let mut sizes = Vec::new();
+    for _ in 0..5 {
+        feed(&r.v, "a", &frame);
+        if let Some((small, _)) = sv(&r.v, "a").people.lock().unwrap().frame.take() {
+            sizes.push((small.w, small.h));
+        }
+        let s = sv(&r.v, "a");
+        let mut p = s.people.lock().unwrap();
+        (p.at, p.probed) = (monotonic(), 0.0);
+    }
+    assert_eq!(sizes, [(640, 360)], "spaced out and shrunk to 640x360");
+
     let r = ready();
     r.v.want_people("x", true);
     r.v.inner.hold_people.store(true, Ordering::SeqCst);
     let still = Rgb::filled(1280, 720, 80);
     let moved = with_arm(&still, (400, 700), (200, 500), 200);
     let sent = sent_each(&r, &[(&still, PEOPLE_EVERY_S), (&still, PEOPLE_STILL_EVERY_S), (&still, PEOPLE_EVERY_S), (&moved, 0.0)]);
-    assert_eq!(sent, [true, false, true, true]);
+    assert_eq!(sent, [true, false, true, true], "still scene throttled until refresh or move");
+}
+
+#[test]
+fn people_due_and_grey_probe_skip_colour_decode_until_needed() {
+    let r = ready();
+    assert!(!r.v.people_due("a"), "nobody wants people");
+    r.v.want_people("x", true);
+    r.v.inner.hold_people.store(true, Ordering::SeqCst);
+    assert!(r.v.people_due("a"), "first frame due");
+    let still = Rgb::filled(1280, 720, 80);
+    let (looks, pictures) = (std::cell::Cell::new(0), std::cell::Cell::new(0));
+    let feed_counted = || r.v.feed_raw("a", &mut || { looks.set(looks.get() + 1); Some(crate::ops::thumb(&still)) }, &mut || { pictures.set(pictures.get() + 1); Some(still.clone()) }, Upright::default());
+    let hold = || hold_people_clock(&r.v);
+    feed_counted();
+    hold();
+    assert!(!r.v.people_due("a"), "not due right after feed");
+    assert_eq!((looks.get(), pictures.get()), (1, 1));
+    for _ in 0..20 {
+        feed_counted();
+    }
+    assert_eq!((looks.get(), pictures.get()), (1, 1), "still frames skip even grey probe before cadence");
+    let rewind = |s: f64| {
+        let sv = sv(&r.v, "a");
+        let mut p = sv.people.lock().unwrap();
+        (p.at, p.probed) = (monotonic() - s, monotonic() - s);
+    };
+    rewind(PEOPLE_EVERY_S + TICK);
+    assert!(r.v.people_due("a"), "due again after cadence");
+    feed_counted();
+    assert_eq!((looks.get(), pictures.get()), (2, 1), "probed grey only on still scene");
+    hold();
+    feed_counted();
+    assert_eq!((looks.get(), pictures.get()), (2, 1));
+    rewind(PEOPLE_STILL_EVERY_S + TICK);
+    feed_counted();
+    assert_eq!((looks.get(), pictures.get()), (3, 2), "still refresh builds colour");
 }
 
 // The mask's last run was this long ago on the service's clock (tests using it fake the clock, so real time between calls doesn't count)
@@ -682,43 +652,74 @@ fn segmented(r: &Ready) -> usize {
 }
 
 #[test]
-fn test_power_saving_runs_the_mask_soon_on_a_big_move() {
+fn power_saving_cadence_and_big_move_caps() {
+    // Big move runs soon after big_move gap, small move waits
     let r = ready();
     r.v.set_power_saving(true);
     r.v.fake_clock();
     let still = Rgb::filled(1280, 720, 80);
     mask(&r.v, "a", 0, &still);
     hold_mask_clock(&r.v);
-    // An arm moving a little waits for the slower beat, standing up (most of the picture changing) doesn't
     mask(&r.v, "a", 1, &with_arm(&still, (400, 600), (200, 400), 200));
-    assert_eq!(segmented(&r), 1);
+    assert_eq!(segmented(&r), 1, "small move waits");
     let standing = with_arm(&still, (200, 1100), (100, 720), 200);
-    // not within the shortest gap of the last run, so 60 fps or a flickering picture doesn't make a mask every frame
     mask_ran_ago(&r.v, cadence(1).big_move.unwrap() / 2.0);
     mask(&r.v, "a", 2, &standing);
-    assert_eq!(segmented(&r), 1);
+    assert_eq!(segmented(&r), 1, "big move respects shortest gap");
     mask_ran_ago(&r.v, cadence(1).big_move.unwrap() * 1.5);
     mask(&r.v, "a", 3, &standing);
-    assert_eq!(segmented(&r), 2);
-}
+    assert_eq!(segmented(&r), 2, "big move triggers after gap");
 
-#[test]
-fn test_a_big_move_brings_the_mask_sooner_only_with_power_saving() {
+    // Big move only brings mask sooner under power saving
     for saving in [false, true] {
         let r = ready();
         r.v.set_power_saving(saving);
         r.v.fake_clock();
         let still = Rgb::filled(160, 90, 80);
         mask(&r.v, "a", 0, &still);
-        // A small move 0.04 s after the last run: only without Power-saving
         mask_ran_ago(&r.v, 0.04);
         mask(&r.v, "a", 1, &with_arm(&still, (0, 21), (0, 21), 200));
-        assert_eq!(segmented(&r), if saving { 1 } else { 2 }, "saving {saving}");
-        // A big one: both have a mask for it
+        assert_eq!(segmented(&r), if saving { 1 } else { 2 }, "small move saving={saving}");
         mask_ran_ago(&r.v, 0.04);
         mask(&r.v, "a", 2, &with_arm(&still, (0, 160), (0, 45), 200));
-        assert_eq!(segmented(&r), if saving { 2 } else { 3 }, "saving {saving}");
+        assert_eq!(segmented(&r), if saving { 2 } else { 3 }, "big move saving={saving}");
     }
+
+    // Continuous big moves stay capped at <= 30/s under power saving
+    let still = Rgb::filled(160, 90, 80);
+    let busy = [with_arm(&still, (0, 160), (0, 45), 200), with_arm(&still, (0, 160), (45, 90), 200), with_arm(&still, (0, 80), (0, 90), 200)];
+    for (fps, saving, expected) in [(30.0, true, 60), (60.0, true, 60), (60.0, false, 120)] {
+        let r = ready();
+        r.v.set_power_saving(saving);
+        r.v.fake_clock();
+        for seq in 0..(fps * 2.0) as usize {
+            if seq > 0 {
+                r.v.advance_fake_clock(1.0 / fps);
+            }
+            mask(&r.v, "a", seq as u64, &busy[seq % 3]);
+        }
+        assert_eq!(segmented(&r), expected, "big moves {fps} fps saving={saving}");
+    }
+
+    // Power saving throttles moving masks and people and reports in diagnostics
+    let r = ready();
+    r.v.set_power_saving(true);
+    let moving: Vec<Rgb> = (0..3).map(|i| with_arm(&Rgb::filled(1280, 720, 80), (400, 700), (40 * i, 40 * i + 300), 200)).collect();
+    for (seq, frame) in moving.iter().enumerate() {
+        mask(&r.v, "a", seq as u64, frame);
+        if seq == 0 {
+            hold_mask_clock(&r.v);
+        }
+    }
+    assert_eq!(r.backend.log.lock().unwrap().segmented.len(), 1);
+    age_mask_clock(&r.v);
+    mask(&r.v, "a", 9, &moving[0]);
+    assert_eq!(r.backend.log.lock().unwrap().segmented.len(), 2);
+    assert!(r.v.diagnostics()[0].1.contains("power saving"));
+    r.v.want_people("x", true);
+    r.v.inner.hold_people.store(true, Ordering::SeqCst);
+    let sent = sent_each(&r, &[(&moving[0], PEOPLE_EVERY_S), (&moving[1], cadence(1).people.moving), (&moving[2], 0.0)]);
+    assert_eq!(sent, [true, false, true]);
 }
 
 #[test]
@@ -745,50 +746,21 @@ fn test_power_saving_masks_come_ten_a_second_at_any_frame_rate_whatever_the_jitt
 }
 
 #[test]
-fn test_power_saving_masks_on_a_run_of_big_moves_stay_at_or_under_thirty_a_second() {
-    let still = Rgb::filled(160, 90, 80);
-    // Each of the three is a big move from either of the others
-    let busy = [with_arm(&still, (0, 160), (0, 45), 200), with_arm(&still, (0, 160), (45, 90), 200), with_arm(&still, (0, 80), (0, 90), 200)];
-    for (fps, saving, expected) in [(30.0, true, 60), (60.0, true, 60), (60.0, false, 120)] {
-        let r = ready();
-        r.v.set_power_saving(saving);
-        r.v.fake_clock();
-        for seq in 0..(fps * 2.0) as usize {
-            if seq > 0 {
-                r.v.advance_fake_clock(1.0 / fps);
-            }
-            mask(&r.v, "a", seq as u64, &busy[seq % 3]);
-        }
-        assert_eq!(segmented(&r), expected, "{fps} fps, saving {saving}");
+fn effort_levels_monotonic_cadence_and_power_saving_floor() {
+    // Monotonicity and level 1 == power-saving constants
+    for level in 1..=MOST {
+        let (lighter, heavier) = (cadence(level), cadence(level - 1));
+        assert!(lighter.mask.moving >= heavier.mask.moving && lighter.mask.still >= heavier.mask.still, "level {level} mask");
+        assert!(lighter.big_move.unwrap_or(f64::INFINITY) >= heavier.big_move.unwrap_or(f64::INFINITY), "level {level} big move");
+        assert!(lighter.people.moving > heavier.people.moving && lighter.people.still > heavier.people.still, "level {level} people");
+        assert!(lighter.cutout.is_none() || heavier.cutout.is_some_and(|h| lighter.cutout.unwrap().still >= h.still), "level {level} cutout");
     }
-}
+    assert_eq!(cadence(MOST + 9), cadence(MOST));
+    let saving = cadence(1);
+    assert_eq!((saving.mask.moving, saving.mask.still, saving.big_move), (0.1 - SAVING_MASK_JITTER_S, 0.1 - SAVING_MASK_JITTER_S, Some(0.025)));
+    assert_eq!((saving.cutout.map(|c| (c.moving, c.still)), saving.people.moving, saving.people.still), (Some((CUTOUT_STILL_EVERY_S, CUTOUT_STILL_EVERY_S)), 0.16, 0.5));
 
-#[test]
-fn test_power_saving_runs_the_models_less_often_even_while_something_moves() {
-    let r = ready();
-    r.v.set_power_saving(true);
-    // small moves: a big one runs the mask at once (see above)
-    let moving: Vec<Rgb> = (0..3).map(|i| with_arm(&Rgb::filled(1280, 720, 80), (400, 700), (40 * i, 40 * i + 300), 200)).collect();
-    for (seq, frame) in moving.iter().enumerate() {
-        mask(&r.v, "a", seq as u64, frame);
-        if seq == 0 {
-            hold_mask_clock(&r.v);
-        }
-    }
-    assert_eq!(r.backend.log.lock().unwrap().segmented.len(), 1);
-    age_mask_clock(&r.v);
-    mask(&r.v, "a", 9, &moving[0]);
-    assert_eq!(r.backend.log.lock().unwrap().segmented.len(), 2);
-    assert!(r.v.diagnostics()[0].1.contains("power saving"));
-    r.v.want_people("x", true);
-    r.v.inner.hold_people.store(true, Ordering::SeqCst);
-    let sent = sent_each(&r, &[(&moving[0], PEOPLE_EVERY_S), (&moving[1], cadence(1).people.moving), (&moving[2], 0.0)]);
-    assert_eq!(sent, [true, false, true]);
-}
-
-/// What each effort level asks of the models: how often the mask runs while something moves, and how often people are looked for.
-#[test]
-fn test_each_effort_level_runs_the_mask_less_often_while_something_moves() {
+    // Per-level moving mask, still mask, and people cadences
     for level in 0..=MOST {
         let r = ready();
         r.v.inner.effort.set_floor(level);
@@ -798,24 +770,18 @@ fn test_each_effort_level_runs_the_mask_less_often_while_something_moves() {
         mask(&r.v, "a", 0, &moving[0]);
         let gap = cadence(level).mask.moving;
         if level == FULL {
-            // Every frame that moves gets a mask
             mask(&r.v, "a", 1, &moving[1]);
             mask(&r.v, "a", 2, &moving[2]);
-            assert_eq!(runs(), 3);
-            continue;
+            assert_eq!(runs(), 3, "FULL moving mask runs every frame");
+        } else {
+            set_age(gap / 2.0);
+            mask(&r.v, "a", 1, &moving[1]);
+            assert_eq!(runs(), 1, "level {level} moving mask: too soon");
+            set_age(gap + TICK);
+            mask(&r.v, "a", 2, &moving[2]);
+            assert_eq!(runs(), 2, "level {level} moving mask: due");
         }
-        set_age(gap / 2.0);
-        mask(&r.v, "a", 1, &moving[1]);
-        assert_eq!(runs(), 1, "level {level}: too soon");
-        set_age(gap + TICK);
-        mask(&r.v, "a", 2, &moving[2]);
-        assert_eq!(runs(), 2, "level {level}: due");
-    }
-}
 
-#[test]
-fn test_each_effort_level_runs_the_mask_for_a_still_picture_at_its_own_pace() {
-    for level in 0..=MOST {
         let r = ready();
         r.v.inner.effort.set_floor(level);
         let still = Rgb::filled(1280, 720, 80);
@@ -825,65 +791,37 @@ fn test_each_effort_level_runs_the_mask_for_a_still_picture_at_its_own_pace() {
         let gap = cadence(level).mask.still;
         set_age(gap / 2.0);
         mask(&r.v, "a", 1, &still);
-        assert_eq!(runs(), 1, "level {level}: too soon");
+        assert_eq!(runs(), 1, "level {level} still mask: too soon");
         set_age(gap + TICK);
         mask(&r.v, "a", 2, &still);
-        assert_eq!(runs(), 2, "level {level}: due");
-    }
-}
+        assert_eq!(runs(), 2, "level {level} still mask: due");
 
-#[test]
-fn test_each_effort_level_looks_for_people_at_its_own_pace() {
-    for level in 0..=MOST {
         let r = ready();
         r.v.inner.effort.set_floor(level);
         r.v.want_people("x", true);
         r.v.inner.hold_people.store(true, Ordering::SeqCst);
         let people = cadence(level).people;
         let below = if level == FULL { 0.0 } else { cadence(level - 1).people.moving };
-        let moving: Vec<Rgb> = (0..3).map(|i| with_arm(&Rgb::filled(1280, 720, 80), (400, 700), (100 * i, 100 * i + 300), 200)).collect();
         let sent = sent_each(&r, &[(&moving[0], below), (&moving[1], people.moving), (&moving[2], 0.0)]);
-        assert_eq!(sent, [true, false, true], "level {level} while something moves");
+        assert_eq!(sent, [true, false, true], "level {level} people moving");
         let r = ready();
         r.v.inner.effort.set_floor(level);
         r.v.want_people("x", true);
         r.v.inner.hold_people.store(true, Ordering::SeqCst);
-        let (still, moved) = (Rgb::filled(1280, 720, 80), with_arm(&Rgb::filled(1280, 720, 80), (400, 700), (200, 500), 200));
+        let moved = with_arm(&still, (400, 700), (200, 500), 200);
         let sent = sent_each(&r, &[(&still, people.moving), (&still, people.still), (&still, people.moving), (&moved, 0.0)]);
-        assert_eq!(sent, [true, false, true, true], "level {level} while nothing does");
+        assert_eq!(sent, [true, false, true, true], "level {level} people still");
     }
-}
 
-#[test]
-fn test_the_levels_only_ask_for_less_as_they_rise() {
-    for level in 1..=MOST {
-        let (lighter, heavier) = (cadence(level), cadence(level - 1));
-        assert!(lighter.mask.moving >= heavier.mask.moving && lighter.mask.still >= heavier.mask.still, "level {level} mask");
-        assert!(lighter.big_move.unwrap_or(f64::INFINITY) >= heavier.big_move.unwrap_or(f64::INFINITY), "level {level} big move");
-        assert!(lighter.people.moving > heavier.people.moving && lighter.people.still > heavier.people.still, "level {level} people");
-        assert!(lighter.cutout.is_none() || heavier.cutout.is_some_and(|h| lighter.cutout.unwrap().still >= h.still), "level {level} cutout");
-    }
-    assert_eq!(cadence(MOST + 9), cadence(MOST));
-    // Level 1 is exactly power-saving effects as it was
-    let saving = cadence(1);
-    assert_eq!((saving.mask.moving, saving.mask.still, saving.big_move), (0.1 - SAVING_MASK_JITTER_S, 0.1 - SAVING_MASK_JITTER_S, Some(0.025)));
-    assert_eq!((saving.cutout.map(|c| (c.moving, c.still)), saving.people.moving, saving.people.still), (Some((CUTOUT_STILL_EVERY_S, CUTOUT_STILL_EVERY_S)), 0.16, 0.5));
-}
-
-#[test]
-fn test_power_saving_is_the_floor_of_the_effort_level() {
+    // Power-saving acts as effort floor
     let r = ready();
-    assert!(!r.v.power_saving());
-    assert_eq!(r.v.inner.effort.level(), FULL);
+    assert!(!r.v.power_saving() && r.v.inner.effort.level() == FULL);
     r.v.set_power_saving(true);
-    assert!(r.v.power_saving());
-    assert_eq!(r.v.inner.effort.level(), 1);
+    assert!(r.v.power_saving() && r.v.inner.effort.level() == 1);
     r.v.set_power_saving(false);
     assert_eq!((r.v.power_saving(), r.v.inner.effort.level()), (false, FULL));
-    // A floor is power saving, not a step down
     r.v.inner.effort.set_floor(2);
-    assert!(r.v.diagnostics()[0].1.contains("power saving"));
-    assert!(!r.v.diagnostics()[0].1.contains("stepped down"), "a floor isn't a step down");
+    assert!(r.v.diagnostics()[0].1.contains("power saving") && !r.v.diagnostics()[0].1.contains("stepped down"));
 }
 
 fn released_counter(v: &Vision) -> Arc<Mutex<u32>> {
@@ -906,7 +844,7 @@ fn start_tidier(v: &Vision) -> (std::thread::JoinHandle<()>, mpsc::Receiver<()>)
 }
 
 #[test]
-fn test_shutdown_interrupts_the_tidy_wait() {
+fn tidy_loop_interrupts_on_shutdown_or_drop_and_closes_idle_models() {
     for waiting in [false, true] {
         let (v, _, _) = make(Box::new(|| Err(LoadError::Missing(String::new()))));
         let (thread, finished) = start_tidier(&v);
@@ -917,20 +855,14 @@ fn test_shutdown_interrupts_the_tidy_wait() {
         finished.recv_timeout(Duration::from_secs(1)).expect("shutdown must not wait for the two-second deadline");
         thread.join().unwrap();
     }
-}
 
-#[test]
-fn test_dropping_the_service_interrupts_the_tidy_wait() {
     let (v, _, _) = make(Box::new(|| Err(LoadError::Missing(String::new()))));
     let (thread, finished) = start_tidier(&v);
     assert_eq!(finished.recv_timeout(Duration::from_millis(20)), Err(mpsc::RecvTimeoutError::Timeout));
     drop(v);
     finished.recv_timeout(Duration::from_secs(1)).expect("the tidier must not keep the service alive");
     thread.join().unwrap();
-}
 
-#[test]
-fn test_the_tidy_deadline_still_closes_unused_models() {
     let (v, _, _) = make(Box::new(|| Err(LoadError::Missing(String::new()))));
     let backend = Fake::new();
     let stream = Arc::new(StreamVision::new());
@@ -952,7 +884,7 @@ fn test_the_tidy_deadline_still_closes_unused_models() {
 }
 
 #[test]
-fn test_a_mask_nobody_asks_for_closes_after_a_while_and_comes_back_when_asked() {
+fn segmenter_closes_on_idle_or_stream_drop_and_reopens() {
     let r = ready();
     let released = released_counter(&r.v);
     let frame = Rgb::filled(1280, 720, 0);
@@ -966,10 +898,16 @@ fn test_a_mask_nobody_asks_for_closes_after_a_while_and_comes_back_when_asked() 
     assert!(mask(&r.v, "a", 2, &frame).is_some());
     assert_eq!(r.backend.log.lock().unwrap().made, ["segmenter", "segmenter"]);
     r.v.shutdown();
+
+    let r = ready();
+    mask(&r.v, "a", 1, &Rgb::filled(6, 4, 0));
+    r.v.drop_stream("a");
+    assert_eq!(r.backend.closed(), ["segmenter"], "drop_stream closes segmenter");
+    r.v.drop_stream("a");
 }
 
 #[test]
-fn test_flipping_auto_framing_on_and_off_keeps_the_pose_model_loaded() {
+fn pose_model_stays_loaded_across_toggles_and_closes_when_idle() {
     let r = ready();
     let frame = Rgb::filled(1280, 720, 0);
     for seq in 0..20 {
@@ -983,14 +921,10 @@ fn test_flipping_auto_framing_on_and_off_keeps_the_pose_model_loaded() {
     wait(|| !r.people.lock().unwrap().is_empty());
     assert_eq!(r.backend.log.lock().unwrap().made, ["pose"]);
     assert!(!r.backend.closed().contains(&"pose"));
-}
 
-#[test]
-fn test_a_pose_model_nobody_feeds_closes_in_its_own_thread_and_comes_back() {
     let r = ready();
     let released = released_counter(&r.v);
     r.v.want_people("Auto framing", true);
-    let frame = Rgb::filled(1280, 720, 0);
     feed(&r.v, "a", &frame);
     wait(|| !r.people.lock().unwrap().is_empty());
     r.v.want_people("Auto framing", false);
@@ -1004,53 +938,6 @@ fn test_a_pose_model_nobody_feeds_closes_in_its_own_thread_and_comes_back() {
     wait(|| !r.people.lock().unwrap().is_empty());
     assert_eq!(r.backend.log.lock().unwrap().made, ["pose", "pose"]);
     r.v.shutdown();
-}
-
-#[test]
-fn test_a_segmenter_that_cant_load_fails_once_and_names_the_missing_library() {
-    let r = ready();
-    *r.backend.broken_segmenter.lock().unwrap() = Some(VisionError::new("OSError", "libGLESv2.so.2: cannot open shared object file: No such file or directory"));
-    let frame = Rgb::filled(6, 4, 0);
-    for seq in 0..3 {
-        assert!(mask(&r.v, "a", seq, &frame).is_none());
-    }
-    assert_eq!(r.backend.log.lock().unwrap().made, ["segmenter"]);
-    assert_eq!(r.v.state(), FAILED);
-    assert_eq!(r.states.lock().unwrap().last().map(String::as_str), Some(FAILED));
-    assert!(r.v.diagnostics()[0].1.contains("OSError: libGLESv2.so.2 missing"));
-}
-
-#[test]
-fn test_a_failure_message_with_a_path_in_it_stays_out_of_diagnostics() {
-    let (v, _s, _p) = make(Box::new(|| Err(LoadError::Failed(VisionError::new("OSError", "/home/someone/vision/site: broken")))));
-    v.load();
-    wait(|| v.state() == FAILED);
-    let d = format!("{:?}", v.diagnostics());
-    assert!(!d.contains("someone") && d.contains("OSError"));
-}
-
-#[test]
-fn test_dropping_a_stream_closes_its_segmenter() {
-    let r = ready();
-    mask(&r.v, "a", 1, &Rgb::filled(6, 4, 0));
-    r.v.drop_stream("a");
-    assert_eq!(r.backend.closed(), ["segmenter"]);
-    r.v.drop_stream("a");
-}
-
-#[test]
-fn a_downloaded_pack_makes_a_missing_vision_look_again() {
-    let available = Arc::new(AtomicBool::new(false));
-    let a = available.clone();
-    let (v, states, _p) = make(Box::new(move || {
-        if a.load(Ordering::SeqCst) { Ok(Fake::new() as Arc<dyn Backend>) } else { Err(LoadError::Missing("no".into())) }
-    }));
-    v.want_people("Auto framing", true);
-    wait(|| v.state() == MISSING);
-    available.store(true, Ordering::SeqCst);
-    v.pack_downloaded();
-    wait(|| v.state() == READY);
-    assert_eq!(*states.lock().unwrap(), [LOADING, MISSING, OFF, LOADING, READY]);
 }
 
 /// A segmenter that takes a while and says where the bright block in the frame is, like a model looking at a person.
@@ -1149,7 +1036,7 @@ fn a_moving_person_is_never_more_than_a_frame_or_so_behind() {
 }
 
 #[test]
-fn a_step_asking_at_another_size_gets_the_mask_it_can_at_once() {
+fn multi_size_mask_requests_share_one_inference_and_return_immediately() {
     let (v, _) = finder(Duration::from_millis(1));
     let frame = someone_at(50);
     let ask = |seq, w, h| {
@@ -1157,31 +1044,8 @@ fn a_step_asking_at_another_size_gets_the_mask_it_can_at_once() {
         v.newest_mask("a", seq, w, h, Box::new(move || Some(f)))
     };
     ask(1, 256, 144);
-    assert_eq!(ask(2, 128, 72).unwrap().len(), 128 * 72);
-}
+    assert_eq!(ask(2, 128, 72).unwrap().len(), 128 * 72, "another size returned immediately");
 
-#[test]
-#[ignore = "timing bench, run with --release -- --ignored --nocapture --test-threads 1"]
-fn bench_second_size_of_a_mask() {
-    let (v, _) = finder(Duration::from_millis(1));
-    let frame = someone_at(50);
-    let ask = |w, h| {
-        let f = frame.clone();
-        v.newest_mask("a", 7, w, h, Box::new(move || Some(f))).unwrap()
-    };
-    ask(256, 144);
-    wait(|| v.stream("a").newest.lock().unwrap().done >= 1);
-    for (w, h) in [(1920usize, 1080usize), (3840, 2160)] {
-        ask(w, h);
-        let kept = (0..50).map(|_| { let t = Instant::now(); ask(w, h); t.elapsed().as_secs_f64() * 1000.0 }).fold(f64::MAX, f64::min);
-        let base = vec![128u8; 256 * 144];
-        let resize = (0..20).map(|_| { let t = Instant::now(); crate::ops::mask_resized(&base, 256, 144, w, h); t.elapsed().as_secs_f64() * 1000.0 }).fold(f64::MAX, f64::min);
-        println!("mask at {w}x{h}: each frame before (a resize) {resize:.3} ms, now (a kept one) {kept:.4} ms");
-    }
-}
-
-#[test]
-fn test_two_steps_at_different_sizes_get_stable_masks_and_one_inference() {
     let (v, looked) = finder(Duration::from_millis(1));
     let frame = someone_at(50);
     let ask = |w, h| {
@@ -1194,12 +1058,12 @@ fn test_two_steps_at_different_sizes_get_stable_masks_and_one_inference() {
     let (full, quarter) = (ask(256, 144), ask(64, 36));
     let inferences = looked.lock().unwrap().len();
     for _ in 0..5 {
-        assert!(Arc::ptr_eq(&ask(256, 144), &full));
-        assert!(Arc::ptr_eq(&ask(64, 36), &quarter));
+        assert!(Arc::ptr_eq(&ask(256, 144), &full), "stable 256x144 ptr");
+        assert!(Arc::ptr_eq(&ask(64, 36), &quarter), "stable 64x36 ptr");
     }
     assert_eq!((full.len(), quarter.len()), (256 * 144, 64 * 36));
     assert_eq!(looked.lock().unwrap().len(), inferences);
-    assert_eq!(inferences, 1);
+    assert_eq!(inferences, 1, "one inference shared across sizes");
 }
 
 /// Finder until it's told to fail.
@@ -1273,7 +1137,8 @@ fn a_mask_isnt_stretched_onto_a_picture_of_another_shape() {
 }
 
 #[test]
-fn a_turn_of_the_view_drops_the_masks_and_what_would_be_blended_into_the_next() {
+fn view_turn_invalidates_masks_and_old_epoch_frames() {
+    // 1. Turning drops masks and blended history
     let (v, _) = finder(Duration::from_millis(1));
     let ask = |seq: u64, x: usize| {
         let f = someone_at(x);
@@ -1283,39 +1148,30 @@ fn a_turn_of_the_view_drops_the_masks_and_what_would_be_blended_into_the_next() 
     assert!(first[80 * 256 + 30] > 128, "the person is where the picture says");
     v.drop_masks();
     assert!(v.stream("a").newest.lock().unwrap().mask.is_none(), "nothing kept to hand out");
-    // The same frame again, flipped: no trace of the old silhouette at the old place
     let flipped = ask(2, 256 - 20 - 60).unwrap();
     assert_eq!(flipped[80 * 256 + 30], 0, "the old person isn't blended into the new mask");
     assert!(flipped[80 * 256 + 200] > 128);
-}
 
-#[test]
-fn a_frame_made_before_a_turn_of_the_view_gets_no_mask_after_it_and_leaves_no_trace() {
+    // 2. A frame from before the turn gets no mask and leaves no trace
     let (v, _) = finder(Duration::from_millis(1));
-    let ask = |seq: u64, x: usize, epoch: u64| {
+    let ask_in = |seq: u64, x: usize, epoch: u64| {
         let f = someone_at(x);
         v.newest_mask_in("a", seq, 256, 144, Box::new(move || Some(f)), epoch)
     };
     let before = v.view_epoch();
-    assert!(ask(1, 20, before).is_some());
+    assert!(ask_in(1, 20, before).is_some());
     v.drop_masks();
     assert_ne!(v.view_epoch(), before);
-    // The frame in the pipeline when the view turned only now asks: its picture is of the old way round, so nothing for it
-    assert!(ask(2, 20, before).is_none(), "an old picture is never given a mask of the new view");
+    assert!(ask_in(2, 20, before).is_none(), "an old picture is never given a mask of the new view");
     assert!(v.stream("a").newest.lock().unwrap().mask.is_none(), "and none was kept for what comes next");
-    // What it would blend into the next mask isn't there either
-    let flipped = ask(3, 256 - 20 - 60, v.view_epoch()).unwrap();
+    let flipped = ask_in(3, 256 - 20 - 60, v.view_epoch()).unwrap();
     assert_eq!(flipped[80 * 256 + 30], 0, "no trace of the old silhouette");
     assert!(flipped[80 * 256 + 200] > 128);
-}
 
-#[test]
-fn a_mask_of_the_old_view_is_not_handed_to_a_frame_of_the_new_one_even_before_it_is_cleared() {
+    // 3. Even before drop_masks clears the kept mask, an incremented epoch does not reuse the old mask
     let (v, _) = finder(Duration::from_millis(1));
     let f = someone_at(20);
-    let first = v.newest_mask("a", 1, 256, 144, Box::new(move || Some(f)));
-    assert!(first.is_some());
-    // The turn counted but the kept mask not yet dropped, as when the turn lands between the two
+    assert!(v.newest_mask("a", 1, 256, 144, Box::new(move || Some(f))).is_some());
     v.inner.turns.fetch_add(1, Ordering::SeqCst);
     let epoch = v.view_epoch();
     assert!(v.stream("a").newest.lock().unwrap().mask.is_some());
@@ -1326,12 +1182,17 @@ fn a_mask_of_the_old_view_is_not_handed_to_a_frame_of_the_new_one_even_before_it
 }
 
 #[test]
-fn a_stuck_model_holds_up_one_frame_and_not_every_frame() {
+fn stuck_or_missing_first_mask_does_not_hold_up_frames() {
     let (v, _) = finder(Duration::from_secs(1));
     assert!(v.newest_mask("a", 1, 256, 144, Box::new(|| Some(someone_at(50)))).is_none());
     let began = Instant::now();
     assert!(v.newest_mask("a", 2, 256, 144, Box::new(|| Some(someone_at(50)))).is_none());
-    assert!(began.elapsed() < Duration::from_millis(100), "{:?}", began.elapsed());
+    assert!(began.elapsed() < Duration::from_millis(100), "stuck model blocked frame 2: {:?}", began.elapsed());
+
+    let (v, _) = finder(Duration::from_millis(1));
+    let began = Instant::now();
+    assert!(v.newest_mask("a", 1, 256, 144, Box::new(|| None)).is_none());
+    assert!(began.elapsed() < Duration::from_millis(100), "missing first mask blocked: {:?}", began.elapsed());
 }
 
 #[test]
@@ -1340,14 +1201,6 @@ fn waiting_for_masks_gives_each_frame_its_own() {
     v.wait_for_masks();
     let frame = someone_at(50);
     assert!(v.newest_mask("a", 1, 256, 144, Box::new(move || Some(frame))).is_some());
-}
-
-#[test]
-fn a_first_mask_that_doesnt_come_doesnt_hold_the_stream_up_for_long() {
-    let (v, _) = finder(Duration::from_millis(1));
-    let began = Instant::now();
-    assert!(v.newest_mask("a", 1, 256, 144, Box::new(|| None)).is_none());
-    assert!(began.elapsed() < Duration::from_millis(100), "{:?}", began.elapsed());
 }
 
 #[test]
@@ -1364,18 +1217,15 @@ fn background_keeps_a_late_mask_while_privacy_still_rejects_it() {
 }
 
 #[test]
-fn background_does_not_hold_a_late_mask_while_the_crop_is_a_guess() {
+fn guessed_crop_drops_late_mask_and_carried_history() {
     let (v, _) = finder(Duration::from_millis(1));
     let sure = MaskView { geometry: Some(Geometry::default()), keep_late: true, ..Default::default() };
     v.newest_normal_for("a", true, 1, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch(), sure).unwrap();
     age_newest(&v, MASK_MAX_AGE_S * 2.0);
     let guess = MaskView { unsure: true, ..sure };
-    assert!(v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch(), guess).is_none());
-    assert!(v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch(), sure).is_some());
-}
+    assert!(v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch(), guess).is_none(), "guessed crop rejects late mask");
+    assert!(v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch(), sure).is_some(), "sure crop keeps late mask");
 
-#[test]
-fn a_guessed_crop_does_not_carry_what_the_model_remembers() {
     let (v, _) = finder(Duration::from_millis(1));
     let stream = v.stream("a");
     let mut state = stream.mask.lock().unwrap();
@@ -1390,7 +1240,7 @@ fn a_guessed_crop_does_not_carry_what_the_model_remembers() {
 }
 
 #[test]
-fn a_moving_crop_remaps_the_held_mask_and_queues_the_cropped_picture() {
+fn moving_crop_remaps_held_mask_to_match_cropped_pixels() {
     let (v, _) = finder(Duration::from_millis(1));
     let old = MaskView { geometry: Some(Geometry::default()), keep_late: true, ..Default::default() };
     v.newest_normal_for("a", true, 1, 256, 144, Box::new(|| Some(someone_at(50))), v.view_epoch(), old).unwrap();
@@ -1412,10 +1262,7 @@ fn a_moving_crop_remaps_the_held_mask_and_queues_the_cropped_picture() {
     let fresh = v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch(), new).unwrap();
     assert_eq!(fresh[80 * 256 + 40], 0, "a new crop does not blend in a silhouette from the old coordinates");
     assert!(fresh[80 * 256 + 180] > 128, "the newly cropped picture replaces the held mask");
-}
 
-#[test]
-fn remapping_a_mask_lines_up_with_pixels_cropped_from_the_same_source() {
     use telescope_core::frame::{Frame, FrameContext, FrameStep, PixelFormat};
     use telescope_core::host::View;
     struct Context;
@@ -1442,7 +1289,7 @@ fn remapping_a_mask_lines_up_with_pixels_cropped_from_the_same_source() {
 }
 
 #[test]
-fn background_remaps_across_view_epochs_without_clearing_other_streams() {
+fn background_remaps_across_view_epochs_and_keeps_inflight_masks() {
     let (v, _) = finder(Duration::from_millis(1));
     let old = MaskView { geometry: Some(Geometry::default()), keep_late: true, ..Default::default() };
     for key in ["a", "b"] {
@@ -1458,13 +1305,9 @@ fn background_remaps_across_view_epochs_without_clearing_other_streams() {
     assert!(turned.iter().any(|&p| p > 128));
     assert!(v.newest_normal_for("a", false, 2, 144, 256, Box::new(|| None), epoch, MaskView { keep_late: false, ..new }).is_none());
     let unchanged = v.newest_normal_for("b", false, 2, 256, 144, Box::new(|| None), epoch, old).unwrap();
-    assert!(unchanged[80 * 256 + 30] > 128);
-}
+    assert!(unchanged[80 * 256 + 30] > 128, "other stream preserved");
 
-#[test]
-fn background_keeps_an_inflight_mask_that_finishes_after_a_view_turn() {
     let (v, _) = finder(Duration::from_millis(1));
-    let old = MaskView { geometry: Some(Geometry::default()), keep_late: true, ..Default::default() };
     let (started, seen) = mpsc::channel();
     let (release, finish) = mpsc::channel();
     assert!(v.newest_normal_for("a", false, 1, 256, 144, Box::new(move || {
@@ -1478,7 +1321,7 @@ fn background_keeps_an_inflight_mask_that_finishes_after_a_view_turn() {
     wait(|| v.stream("a").newest.lock().unwrap().done >= 1);
     let new = MaskView { geometry: Some(Geometry { flip_h: true, ..Default::default() }), ..old };
     let held = v.newest_normal_for("a", false, 2, 256, 144, Box::new(|| None), v.view_epoch(), new).unwrap();
-    assert!(held[80 * 256 + 200] > 128);
+    assert!(held[80 * 256 + 200] > 128, "inflight mask remapped after turn");
     assert!(v.stream("a").newest.lock().unwrap().mask.is_none());
 }
 
@@ -1496,7 +1339,7 @@ fn background_rejects_masks_from_another_lens_aspect_or_warp() {
 }
 
 #[test]
-fn shrinking_a_stretched_axis_keeps_the_new_padding_empty() {
+fn stretched_padding_and_axis_remap_match_pixel_remap() {
     for (sx, sy) in [(0.5, 1.0), (1.0, 0.5), (0.5, 0.5)] {
         let old = Geometry::default();
         let new = Geometry { stretch_x: sx, stretch_y: sy, ..Default::default() };
@@ -1506,6 +1349,21 @@ fn shrinking_a_stretched_axis_keeps_the_new_padding_empty() {
                 let (u, v) = telescope_core::view::unstretch((x as f64 + 0.5) / 16.0, (y as f64 + 0.5) / 16.0, sx, sy);
                 let expected = if (0.0..=1.0).contains(&u) && (0.0..=1.0).contains(&v) { 255 } else { 0 };
                 assert_eq!(mapped[y * 16 + x], expected, "stretch ({sx}, {sy}) at ({x}, {y})");
+            }
+        }
+    }
+
+    let (w, h) = (64usize, 36usize);
+    let src: Vec<u8> = (0..w * h).map(|i| ((i * 37 + i / w * 11) % 256) as u8).collect();
+    let old = Geometry { zoom: 1.3, pan_x: -0.4, pan_y: 0.2, ..Geometry::default() };
+    for (zoom, pan_x, pan_y) in [(1.0, 0.0, 0.0), (1.6, 0.3, -0.2), (2.4, -0.9, 0.7), (1.1, 1.0, 1.0)] {
+        for (flip_h, flip_v, rotation) in [(false, false, None), (true, false, Some(180)), (false, true, Some(0)), (true, true, None)] {
+            for (stretch_x, stretch_y) in [(1.0, 1.0), (1.2, 0.9), (0.8, 1.0)] {
+                let new = Geometry { zoom, pan_x, pan_y, flip_h, flip_v, rotation, stretch_x, stretch_y, ..Geometry::default() };
+                for (ow, oh) in [(64, 36), (480, 270), (97, 53)] {
+                    assert_eq!(remap_mask(&src, w, h, ow, oh, &old, &new), remap_each(&src, w, h, ow, oh, &old, &new), "{new:?} at {ow}x{oh}");
+                    assert_eq!(remap_mask(&src, w, h, ow, oh, &new, &old), remap_each(&src, w, h, ow, oh, &new, &old), "back from {new:?} at {ow}x{oh}");
+                }
             }
         }
     }
@@ -1646,32 +1504,20 @@ fn held_masks_follow_the_person(person: (usize, usize, usize, usize), exact: boo
 }
 
 #[test]
-fn a_held_mask_covers_the_person_while_the_desktop_crop_moves() {
+fn held_mask_follows_moving_crops_and_carries_steadily() {
     use telescope_core::host::View;
-    let crops: Vec<_> = (0..14).map(|i| ((1.0, 0.0, 0.0), View { zoom: 2.0, pan_x: -0.5 + i as f32 * 0.06, pan_y: 0.1 - i as f32 * 0.02, ..Default::default() })).collect();
-    let faults = held_masks_follow_the_person((110, 60, 30, 24), true, &crops, 3);
-    assert!(faults.is_empty(), "{faults:#?}");
-}
+    let desktop: Vec<_> = (0..14).map(|i| ((1.0, 0.0, 0.0), View { zoom: 2.0, pan_x: -0.5 + i as f32 * 0.06, pan_y: 0.1 - i as f32 * 0.02, ..Default::default() })).collect();
+    let phone: Vec<_> = (0..14).map(|i| ((2.0, -0.2 + i as f64 * 0.02, 0.0), View { zoom: 2.0, pan_x: 0.1 - i as f32 * 0.01, ..Default::default() })).collect();
+    let wide: Vec<_> = (0..12).map(|i| ((1.0, 0.0, 0.0), View { zoom: 2.0, pan_x: -0.7 + i as f32 * 0.07, ..Default::default() })).collect();
+    for (case, person, exact, crops) in [
+        ("desktop_crop", (110, 60, 30, 24), true, &desktop),
+        ("phone_crop", (110, 60, 30, 24), true, &phone),
+        ("wider_person_cut_off", (100, 60, 60, 24), false, &wide),
+    ] {
+        let faults = held_masks_follow_the_person(person, exact, crops, 3);
+        assert!(faults.is_empty(), "{case}: {faults:#?}");
+    }
 
-#[test]
-fn a_held_mask_covers_the_person_while_the_phone_crop_moves() {
-    use telescope_core::host::View;
-    let crops: Vec<_> = (0..14).map(|i| ((2.0, -0.2 + i as f64 * 0.02, 0.0), View { zoom: 2.0, pan_x: 0.1 - i as f32 * 0.01, ..Default::default() })).collect();
-    let faults = held_masks_follow_the_person((110, 60, 30, 24), true, &crops, 3);
-    assert!(faults.is_empty(), "{faults:#?}");
-}
-
-#[test]
-fn a_held_mask_keeps_covering_a_person_the_old_crop_cut_off() {
-    use telescope_core::host::View;
-    // The crop swings across to follow a person who is wider than the part of them the first masks were made on
-    let crops: Vec<_> = (0..12).map(|i| ((1.0, 0.0, 0.0), View { zoom: 2.0, pan_x: -0.7 + i as f32 * 0.07, ..Default::default() })).collect();
-    let faults = held_masks_follow_the_person((100, 60, 60, 24), false, &crops, 3);
-    assert!(faults.is_empty(), "{faults:#?}");
-}
-
-#[test]
-fn a_crop_that_moves_a_little_keeps_the_masks_steadying_carry() {
     let (v, _, _) = make({
         let backend = Fake::new();
         backend.values.lock().unwrap().extend([255, 0]);
@@ -1687,9 +1533,9 @@ fn a_crop_that_moves_a_little_keeps_the_masks_steadying_carry() {
     let first = ask(1, 1.0);
     assert_eq!(first[72 * 256 + 128], 255);
     let steadied = ask(2, 1.05);
-    assert!(steadied[72 * 256 + 128] > 0 && steadied[72 * 256 + 128] < 200, "the second mask is blended with the first, moved with the crop");
+    assert!(steadied[72 * 256 + 128] > 0 && steadied[72 * 256 + 128] < 200, "small crop move keeps steadying carry");
     let jumped = ask(3, 3.0);
-    assert!(jumped[72 * 256 + 128] >= 200, "a crop that jumps starts the mask afresh, with nothing of the old one in it");
+    assert!(jumped[72 * 256 + 128] >= 200, "large crop jump starts mask afresh");
 }
 
 #[test]
@@ -1841,7 +1687,8 @@ fn feed_answered(r: &Ready, n: usize) {
 }
 
 #[test]
-fn faces_are_followed_only_while_effects_are_lighter_and_every_owner_needs_only_heads() {
+fn face_vs_body_selection_rules() {
+    // Power-saving + all owners heads-only + allow_heads
     let r = faces_ready();
     r.v.want_people("Auto framing", true);
     r.v.want_heads("Auto framing", true);
@@ -1861,10 +1708,48 @@ fn faces_are_followed_only_while_effects_are_lighter_and_every_owner_needs_only_
     r.v.want_people("Auto framing", false);
     r.v.want_people("Auto framing", true);
     assert!(!r.v.following_heads(), "asking for people again starts from whole bodies");
+
+    // Full quality never constructs face finder
+    let r = faces_ready();
+    r.v.want_people("Auto framing", true);
+    r.v.want_heads("Auto framing", true);
+    feed_answered(&r, 2);
+    let log = r.backend.log.lock().unwrap();
+    assert_eq!((log.faced.len(), log.posed.len()), (0, 2), "full quality runs pose only");
+    assert!(!log.made.contains(&"faces"), "face finder not created");
+    drop(log);
+    assert!(!r.v.inner.effort.heads());
+
+    // Pack without face finder falls back to whole bodies and only probes once
+    let r = ready();
+    r.v.set_power_saving(true);
+    r.v.want_people("Auto framing", true);
+    r.v.want_heads("Auto framing", true);
+    assert!(r.v.following_heads(), "not known until face finder asked");
+    feed_answered(&r, 2);
+    let log = r.backend.log.lock().unwrap();
+    assert_eq!((log.faced.len(), log.posed.len()), (0, 2), "missing face finder falls back to pose");
+    drop(log);
+    assert!(!r.v.following_heads() && !r.v.inner.effort.heads());
+    assert_eq!(r.backend.log.lock().unwrap().made.iter().filter(|m| **m == "faces").count(), 1, "probed once");
+
+    // When face finder sees no face and pose does the work, heads() reports false
+    let r = faces_ready();
+    follow_faces(&r);
+    *r.backend.faces.lock().unwrap() = Some(Arc::new(Vec::new));
+    r.v.fake_clock();
+    let frame = Rgb::filled(1280, 720, 0);
+    for i in 0..3 {
+        r.v.advance_fake_clock(1.0);
+        feed(&r.v, "a", &frame);
+        wait(|| r.people.lock().unwrap().len() > i);
+    }
+    assert!(!r.v.inner.effort.heads(), "nobody's face is being followed");
+    assert!(sv(&r.v, "a").posing.load(Ordering::SeqCst));
 }
 
 #[test]
-fn following_faces_runs_the_face_finder_and_checks_the_body_once_a_second() {
+fn following_faces_cadence_and_body_check() {
     let r = faces_ready();
     r.v.set_power_saving(true);
     r.v.want_people("Auto framing", true);
@@ -1872,8 +1757,7 @@ fn following_faces_runs_the_face_finder_and_checks_the_body_once_a_second() {
     feed_answered(&r, 3);
     let log = r.backend.log.lock().unwrap();
     assert_eq!(log.faced.len(), 3);
-    // The first frame checks the body, and the next is a second away
-    assert_eq!(log.posed.len(), 1);
+    assert_eq!(log.posed.len(), 1, "first frame checks body, next is a second away");
     drop(log);
     let people = r.people.lock().unwrap();
     let (_, last) = people.last().unwrap();
@@ -1881,11 +1765,21 @@ fn following_faces_runs_the_face_finder_and_checks_the_body_once_a_second() {
     assert!(r.v.inner.effort.heads());
     drop(people);
     assert!(r.v.diagnostics()[0].1.contains("following faces"));
+
+    let r = faces_ready();
+    r.v.set_power_saving(true);
+    r.v.want_people("x", true);
+    r.v.want_heads("x", true);
+    r.v.inner.hold_people.store(true, Ordering::SeqCst);
+    let faces = cadence(1).faces.unwrap();
+    let moving: Vec<Rgb> = (0..3).map(|i| with_arm(&Rgb::filled(1280, 720, 80), (400, 700), (100 * i, 100 * i + 300), 200)).collect();
+    assert!(faces.moving + TICK < cadence(1).people.moving);
+    let sent = sent_each(&r, &[(&moving[0], faces.moving), (&moving[1], 0.0), (&moving[2], 0.0)]);
+    assert_eq!(sent, [true, true, false], "faces looked for at face cadence");
 }
 
 #[test]
-fn faces_cost_less_than_bodies_at_every_level_that_follows_them() {
-    // A face is about a tenth of a pose (1.2 against 13 ms on the same picture), and the body is checked once a second
+fn faces_cost_less_than_bodies_and_still_turned_away_caps_pose_rate() {
     for level in 0..=MOST {
         let c = cadence(level);
         let Some(faces) = c.faces else {
@@ -1900,51 +1794,28 @@ fn faces_cost_less_than_bodies_at_every_level_that_follows_them() {
         let lighter = cadence(level + 1).faces.filter(|_| level < MOST);
         assert!(lighter.is_none_or(|l| l.moving >= faces.moving && l.still >= faces.still), "level {level}: the next level looks for faces no more often");
     }
-}
 
-#[test]
-fn full_quality_follows_whole_bodies_even_when_heads_are_enough() {
-    let r = faces_ready();
-    r.v.want_people("Auto framing", true);
-    r.v.want_heads("Auto framing", true);
-    feed_answered(&r, 2);
-    let log = r.backend.log.lock().unwrap();
-    assert_eq!((log.faced.len(), log.posed.len()), (0, 2));
-    assert!(!log.made.contains(&"faces"), "the face finder isn't even made");
-    drop(log);
-    assert!(!r.v.inner.effort.heads());
-}
-
-#[test]
-fn a_pack_without_a_face_finder_follows_whole_bodies() {
     let r = ready();
-    r.v.set_power_saving(true);
+    *r.backend.faces.lock().unwrap() = Some(Arc::new(Vec::new));
+    r.v.inner.effort.set_floor(MOST);
     r.v.want_people("Auto framing", true);
     r.v.want_heads("Auto framing", true);
-    assert!(r.v.following_heads(), "not known until the face finder is asked for");
-    feed_answered(&r, 2);
-    let log = r.backend.log.lock().unwrap();
-    assert_eq!((log.faced.len(), log.posed.len()), (0, 2));
-    drop(log);
-    assert!(!r.v.following_heads());
-    assert!(!r.v.inner.effort.heads());
-    // Asked once, not on every frame
-    assert_eq!(r.backend.log.lock().unwrap().made.iter().filter(|m| **m == "faces").count(), 1);
-}
-
-#[test]
-fn faces_are_looked_for_at_their_own_pace() {
-    let r = faces_ready();
-    r.v.set_power_saving(true);
-    r.v.want_people("x", true);
-    r.v.want_heads("x", true);
-    r.v.inner.hold_people.store(true, Ordering::SeqCst);
-    let faces = cadence(1).faces.unwrap();
-    let moving: Vec<Rgb> = (0..3).map(|i| with_arm(&Rgb::filled(1280, 720, 80), (400, 700), (100 * i, 100 * i + 300), 200)).collect();
-    // A face gap after the last is due, which is sooner than level 1 looks for bodies
-    assert!(faces.moving + TICK < cadence(1).people.moving);
-    let sent = sent_each(&r, &[(&moving[0], faces.moving), (&moving[1], 0.0), (&moving[2], 0.0)]);
-    assert_eq!(sent, [true, true, false]);
+    r.v.fake_clock();
+    let still = Rgb::filled(1280, 720, 80);
+    let (mut sent, mut posed_at) = (0, Vec::new());
+    for _ in 0..300 {
+        r.v.advance_fake_clock(0.07);
+        let before = r.v.stream("a").people.lock().unwrap().at;
+        feed(&r.v, "a", &still);
+        if r.v.stream("a").people.lock().unwrap().at != before {
+            sent += 1;
+            wait(|| r.v.inner.ms.lock().unwrap().get("people").is_some_and(|m| m.len() >= sent.min(59)));
+            posed_at.push(r.backend.log.lock().unwrap().posed.len());
+        }
+    }
+    let posed = r.backend.log.lock().unwrap().posed.len();
+    assert!((18..=22).contains(&posed), "{posed} pose runs in 21 s");
+    assert!((18..=22).contains(&r.backend.log.lock().unwrap().faced.len()), "faces looked for as often");
 }
 
 fn follow_faces(r: &Ready) {
@@ -1954,7 +1825,7 @@ fn follow_faces(r: &Ready) {
 }
 
 #[test]
-fn a_face_finder_that_keeps_failing_leaves_the_pose_model_to_look_in_its_place() {
+fn face_finder_failure_and_late_face_report_fall_back_to_whole_bodies() {
     let r = faces_ready();
     follow_faces(&r);
     *r.backend.face_error.lock().unwrap() = Some(VisionError::new("RuntimeError", "broken"));
@@ -1963,13 +1834,9 @@ fn a_face_finder_that_keeps_failing_leaves_the_pose_model_to_look_in_its_place()
     assert!(r.people.lock().unwrap().iter().all(|(_, p)| p[0].point("left_wrist", 0.1).is_some()), "whole bodies");
     assert!(!r.v.inner.effort.heads(), "faces aren't what is being followed");
     assert!(sv(&r.v, "a").posing.load(Ordering::SeqCst), "frames come at the pose model's pace");
-}
 
-#[test]
-fn a_face_report_that_is_late_for_a_switch_to_whole_bodies_is_dropped() {
     let r = faces_ready();
     follow_faces(&r);
-    // Show hands is turned on while the face finder runs
     let v = r.v.clone();
     *r.backend.faces.lock().unwrap() = Some(Arc::new(move || {
         v.want_heads("Auto framing", false);
@@ -1990,64 +1857,4 @@ fn a_face_report_that_is_late_for_a_switch_to_whole_bodies_is_dropped() {
     assert!(people[0].1[0].point("left_wrist", 0.1).is_some(), "the one report is of the whole body");
     drop(people);
     assert!(!r.v.inner.effort.heads());
-}
-
-#[test]
-fn faces_are_not_reported_as_followed_while_the_pose_model_does_the_work() {
-    let r = faces_ready();
-    follow_faces(&r);
-    *r.backend.faces.lock().unwrap() = Some(Arc::new(Vec::new));
-    r.v.fake_clock();
-    let frame = Rgb::filled(1280, 720, 0);
-    for i in 0..3 {
-        r.v.advance_fake_clock(1.0);
-        feed(&r.v, "a", &frame);
-        wait(|| r.people.lock().unwrap().len() > i);
-    }
-    assert!(!r.v.inner.effort.heads(), "nobody's face is being followed");
-    assert!(sv(&r.v, "a").posing.load(Ordering::SeqCst));
-}
-
-#[test]
-fn someone_still_and_turned_away_costs_a_pose_run_a_second_at_the_lightest_level_not_one_per_face_look() {
-    let r = ready();
-    *r.backend.faces.lock().unwrap() = Some(Arc::new(Vec::new));
-    r.v.inner.effort.set_floor(MOST);
-    r.v.want_people("Auto framing", true);
-    r.v.want_heads("Auto framing", true);
-    r.v.fake_clock();
-    let still = Rgb::filled(1280, 720, 80);
-    let (mut sent, mut posed_at) = (0, Vec::new());
-    for _ in 0..300 {
-        r.v.advance_fake_clock(0.07);
-        let before = r.v.stream("a").people.lock().unwrap().at;
-        feed(&r.v, "a", &still);
-        if r.v.stream("a").people.lock().unwrap().at != before {
-            sent += 1;
-            wait(|| r.v.inner.ms.lock().unwrap().get("people").is_some_and(|m| m.len() >= sent.min(59)));
-            posed_at.push(r.backend.log.lock().unwrap().posed.len());
-        }
-    }
-    let posed = r.backend.log.lock().unwrap().posed.len();
-    // 21 seconds: about one run a second, and the face finder looks no more often than that
-    assert!((18..=22).contains(&posed), "{posed} pose runs in 21 s");
-    assert!((18..=22).contains(&r.backend.log.lock().unwrap().faced.len()), "faces looked for as often");
-}
-
-#[test]
-fn a_mask_remapped_by_axis_is_the_one_remapped_pixel_by_pixel() {
-    let (w, h) = (64usize, 36usize);
-    let src: Vec<u8> = (0..w * h).map(|i| ((i * 37 + i / w * 11) % 256) as u8).collect();
-    let old = Geometry { zoom: 1.3, pan_x: -0.4, pan_y: 0.2, ..Geometry::default() };
-    for (zoom, pan_x, pan_y) in [(1.0, 0.0, 0.0), (1.6, 0.3, -0.2), (2.4, -0.9, 0.7), (1.1, 1.0, 1.0)] {
-        for (flip_h, flip_v, rotation) in [(false, false, None), (true, false, Some(180)), (false, true, Some(0)), (true, true, None)] {
-            for (stretch_x, stretch_y) in [(1.0, 1.0), (1.2, 0.9), (0.8, 1.0)] {
-                let new = Geometry { zoom, pan_x, pan_y, flip_h, flip_v, rotation, stretch_x, stretch_y, ..Geometry::default() };
-                for (ow, oh) in [(64, 36), (480, 270), (97, 53)] {
-                    assert_eq!(remap_mask(&src, w, h, ow, oh, &old, &new), remap_each(&src, w, h, ow, oh, &old, &new), "{new:?} at {ow}x{oh}");
-                    assert_eq!(remap_mask(&src, w, h, ow, oh, &new, &old), remap_each(&src, w, h, ow, oh, &new, &old), "back from {new:?} at {ow}x{oh}");
-                }
-            }
-        }
-    }
 }

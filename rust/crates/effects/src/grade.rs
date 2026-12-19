@@ -460,218 +460,214 @@ mod tests {
     }
 
     #[test]
-    fn the_default_grade_changes_nothing() {
-        let g = Grade::default();
-        assert!(g.is_identity() && g.per_channel());
-        check(&g, |x| x, 0.0);
-    }
-
-    #[test]
-    fn temperature_and_tint_are_gains_in_linear_light() {
-        let (t, n) = (40.0f32, -25.0f32);
-        let (gr, gg, gb) = (2f32.powf(0.25 * t / 100.0), 2f32.powf(-0.2 * n / 100.0), 2f32.powf(-0.25 * t / 100.0));
-        let norm = 0.2126 * gr + 0.7152 * gg + 0.0722 * gb;
-        let lin = |v: f32| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
-        let srgb = |v: f32| if v <= 0.0031308 { v * 12.92 } else { 1.055 * v.max(0.0).powf(1.0 / 2.4) - 0.055 };
-        let grade = Grade { temperature: t as f64, tint: n as f64, ..Default::default() };
-        check(&grade, |x| [srgb(lin(x[0]) * gr / norm), srgb(lin(x[1]) * gg / norm), srgb(lin(x[2]) * gb / norm)].map(|v| v.clamp(0.0, 1.0)), 1e-5);
-        let white = grade.eval([1.0; 3]);
-        assert!(white[0] > white[2], "warmer: more red than blue");
-        assert!(Grade { temperature: t as f64, ..Default::default() }.per_channel());
-    }
-
-    #[test]
-    fn lift_gamma_gain_and_offset_masters() {
-        for (lift, gamma, gain, offset) in [(0.1, 0.0, 1.0, 0.0), (0.0, 0.5, 1.0, 0.0), (0.0, 0.0, 1.4, 0.0), (0.0, 0.0, 1.0, -0.1), (-0.05, -0.3, 0.8, 0.05)] {
-            let grade = Grade { masters: masters(lift, gamma, gain, offset), ..Default::default() };
-            check(&grade, |x| x.map(|v| {
-                let y = v + offset as f32;
-                let y = gain as f32 * y + lift as f32 * (1.0 - y);
-                y.max(0.0).powf(2f32.powf(-gamma as f32)).clamp(0.0, 1.0)
-            }), 1e-5);
-            assert!(grade.per_channel());
-        }
-    }
-
-    #[test]
-    fn lift_pins_white_gain_pins_black_and_gamma_pins_both() {
-        let ends = [[0.0f32; 3], [1.0; 3]];
-        let at = |m: [f64; 4]| { let g = Grade { masters: m, ..Default::default() }; [g.eval(ends[0]), g.eval(ends[1])] };
-        let near = |a: [[f32; 3]; 2], b: [[f32; 3]; 2]| (0..2).all(|i| (0..3).all(|c| (a[i][c] - b[i][c]).abs() < 1e-5));
-        assert!(near(at(masters(0.2, 0.0, 1.0, 0.0)), [[0.2; 3], [1.0; 3]]));
-        assert!(near(at(masters(0.0, 0.0, 0.5, 0.0)), [[0.0; 3], [0.5; 3]]));
-        assert!(near(at(masters(0.0, 0.7, 1.0, 0.0)), ends));
-    }
-
-    #[test]
-    fn a_wheel_pushes_towards_the_colour_it_points_at_without_changing_brightness() {
-        let up = wheel_shift(0.0, 1.0);
-        assert!(up[0] > 0.0 && 0.0 > up[1] && up[2].abs() < 1e-6, "towards red on a vectorscope");
-        let right = wheel_shift(1.0, 0.0);
-        assert!(right[2] > 0.0 && 0.0 > right[1], "towards blue");
-        for (x, y) in [(0.3, -0.8), (1.0, 0.0), (-0.6, 0.6)] {
-            assert!(lum(wheel_shift(x, y)).abs() < 1e-4, "the Rec. 709 matrix to four places");
-        }
-        let mut wheels = [(0.0, 0.0); 4];
-        wheels[2] = (0.0, 1.0);
-        let lifted = Grade { wheels, ..Default::default() }.eval([0.5; 3]);
-        assert!(lifted[0] > 0.5 && 0.5 > lifted[1]);
-    }
-
-    #[test]
-    fn wheels_follow_the_same_formula_per_channel() {
-        let wheels = [(0.2, 0.1), (-0.3, 0.4), (0.1, -0.5), (0.5, 0.0)];
-        let shift = |i: usize, reach: f32| wheel_shift(wheels[i].0, wheels[i].1).map(|v| v * reach);
-        let (lift, gamma, gain, offset) = (shift(0, 0.2), shift(1, 0.5), shift(2, 0.4), shift(3, 0.2));
-        check(&Grade { wheels, ..Default::default() }, |x| [0, 1, 2].map(|c| {
-            let y = x[c] + offset[c];
-            let y = (1.0 + gain[c]) * y + lift[c] * (1.0 - y);
-            y.max(0.0).powf(2f32.powf(-gamma[c])).clamp(0.0, 1.0)
-        }), 1e-5);
-    }
-
-    #[test]
-    fn contrast_turns_around_the_pivot() {
-        let grade = Grade { contrast: 1.5, pivot: 0.4, ..Default::default() };
-        check(&grade, |x| x.map(|v| ((v - 0.4) * 1.5 + 0.4).clamp(0.0, 1.0)), 1e-5);
-        assert!((grade.eval([0.4; 3])[0] - 0.4).abs() < 1e-6);
-        assert!(Grade { contrast: 0.5, ..Default::default() }.per_channel());
-    }
-
-    #[test]
-    fn saturation_mixes_with_rec709_luma() {
-        check(&Grade { saturation: 1.6, ..Default::default() }, |x| x.map(|v| (lum(x) + 1.6 * (v - lum(x))).clamp(0.0, 1.0)), 1e-5);
-        check(&Grade { saturation: 0.0, ..Default::default() }, |x| [lum(x); 3], 1e-5);
-        assert!(!Grade { saturation: 0.5, ..Default::default() }.per_channel());
-    }
-
-    #[test]
-    fn vibrance_is_neutral_at_zero_and_leaves_greys_alone() {
-        let neutral = Grade::default();
-        let vibrant = Grade { vibrance: 0.0, ..Default::default() };
-        assert!(vibrant.is_identity() && vibrant.per_channel());
-        for x in colours() {
-            assert_eq!(vibrant.eval(x), neutral.eval(x));
-        }
-        for v in [-100.0, -40.0, 60.0, 100.0] {
-            let g = Grade { vibrance: v, ..Default::default() };
-            assert!(!g.is_identity() && !g.per_channel());
-            for l in [0.0, 0.2, 0.5, 0.9, 1.0] {
-                assert!(g.eval([l; 3]).iter().all(|c| (c - l).abs() < 1e-6));
+    fn neutral_temperature_tint_and_extremes() {
+        crate::shared::tests::run_case("the_default_grade_changes_nothing", || {
+            let g = Grade::default();
+            assert!(g.is_identity() && g.per_channel());
+            check(&g, |x| x, 0.0);
+        });
+        crate::shared::tests::run_case("temperature_and_tint_are_gains_in_linear_light", || {
+            let (t, n) = (40.0f32, -25.0f32);
+            let (gr, gg, gb) = (2f32.powf(0.25 * t / 100.0), 2f32.powf(-0.2 * n / 100.0), 2f32.powf(-0.25 * t / 100.0));
+            let norm = 0.2126 * gr + 0.7152 * gg + 0.0722 * gb;
+            let lin = |v: f32| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+            let srgb = |v: f32| if v <= 0.0031308 { v * 12.92 } else { 1.055 * v.max(0.0).powf(1.0 / 2.4) - 0.055 };
+            let grade = Grade { temperature: t as f64, tint: n as f64, ..Default::default() };
+            check(&grade, |x| [srgb(lin(x[0]) * gr / norm), srgb(lin(x[1]) * gg / norm), srgb(lin(x[2]) * gb / norm)].map(|v| v.clamp(0.0, 1.0)), 1e-5);
+            let white = grade.eval([1.0; 3]);
+            assert!(white[0] > white[2], "warmer: more red than blue");
+            assert!(Grade { temperature: t as f64, ..Default::default() }.per_channel());
+        });
+        crate::shared::tests::run_case("saved_temperature_and_tint_give_the_colours_they_always_did", || {
+            let old_gains = |temperature: f64, tint: f64| -> [f32; 3] {
+                let (t, n) = (temperature as f32 / 100.0, tint as f32 / 100.0);
+                let gains = [2f32.powf(0.25 * t), 2f32.powf(-0.2 * n), 2f32.powf(-0.25 * t)];
+                let norm = luma(gains);
+                gains.map(|g| g / norm)
+            };
+            for (t, n) in [(100.0, 100.0), (-100.0, -100.0), (73.0, -41.0), (-20.0, 100.0), (5.0, 0.0)] {
+                let (old, new) = (old_gains(t, n), white_balance_gains(t, n));
+                assert!((0..3).all(|i| (old[i] - new[i]).abs() < 1e-5), "{t} {n}: {old:?} {new:?}");
             }
-        }
+        });
+        crate::shared::tests::run_case("the_far_ends_reach_a_real_lamp", || {
+            let g = white_balance_gains(200.0, 0.0);
+            assert!(g[0] / g[2] > 2.5, "{g:?}");
+        });
     }
 
     #[test]
-    fn vibrance_boosts_dull_colours_more_than_strong_ones() {
-        // blue-green hues, away from skin
-        let (dull, strong) = ([0.45, 0.5, 0.55], [0.1, 0.4, 0.9]);
-        let grade = Grade { vibrance: 80.0, ..Default::default() };
-        let chroma = |x: [f32; 3]| x[0].max(x[1]).max(x[2]) - x[0].min(x[1]).min(x[2]);
-        let (d, s) = (chroma(grade.eval(dull)) / chroma(dull), chroma(grade.eval(strong)) / chroma(strong));
-        assert!(d > 1.5 && d > s && s > 1.0, "dull {d}, strong {s}");
-        let cut = Grade { vibrance: -80.0, ..Default::default() };
-        let (d, s) = (chroma(cut.eval(dull)) / chroma(dull), chroma(cut.eval(strong)) / chroma(strong));
-        assert!(s < d && d < 1.0, "dull {d}, strong {s}");
+    fn lift_gamma_gain_offset_and_wheels() {
+        crate::shared::tests::run_case("lift_gamma_gain_and_offset_masters", || {
+            for (lift, gamma, gain, offset) in [(0.1, 0.0, 1.0, 0.0), (0.0, 0.5, 1.0, 0.0), (0.0, 0.0, 1.4, 0.0), (0.0, 0.0, 1.0, -0.1), (-0.05, -0.3, 0.8, 0.05)] {
+                let grade = Grade { masters: masters(lift, gamma, gain, offset), ..Default::default() };
+                check(&grade, |x| x.map(|v| {
+                    let y = v + offset as f32;
+                    let y = gain as f32 * y + lift as f32 * (1.0 - y);
+                    y.max(0.0).powf(2f32.powf(-gamma as f32)).clamp(0.0, 1.0)
+                }), 1e-5);
+                assert!(grade.per_channel());
+            }
+        });
+        crate::shared::tests::run_case("lift_pins_white_gain_pins_black_and_gamma_pins_both", || {
+            let ends = [[0.0f32; 3], [1.0; 3]];
+            let at = |m: [f64; 4]| { let g = Grade { masters: m, ..Default::default() }; [g.eval(ends[0]), g.eval(ends[1])] };
+            let near = |a: [[f32; 3]; 2], b: [[f32; 3]; 2]| (0..2).all(|i| (0..3).all(|c| (a[i][c] - b[i][c]).abs() < 1e-5));
+            assert!(near(at(masters(0.2, 0.0, 1.0, 0.0)), [[0.2; 3], [1.0; 3]]));
+            assert!(near(at(masters(0.0, 0.0, 0.5, 0.0)), [[0.0; 3], [0.5; 3]]));
+            assert!(near(at(masters(0.0, 0.7, 1.0, 0.0)), ends));
+        });
+        crate::shared::tests::run_case("a_wheel_pushes_towards_the_colour_it_points_at_without_changing_brightness", || {
+            let up = wheel_shift(0.0, 1.0);
+            assert!(up[0] > 0.0 && 0.0 > up[1] && up[2].abs() < 1e-6, "towards red on a vectorscope");
+            let right = wheel_shift(1.0, 0.0);
+            assert!(right[2] > 0.0 && 0.0 > right[1], "towards blue");
+            for (x, y) in [(0.3, -0.8), (1.0, 0.0), (-0.6, 0.6)] {
+                assert!(lum(wheel_shift(x, y)).abs() < 1e-4, "the Rec. 709 matrix to four places");
+            }
+            let mut wheels = [(0.0, 0.0); 4];
+            wheels[2] = (0.0, 1.0);
+            let lifted = Grade { wheels, ..Default::default() }.eval([0.5; 3]);
+            assert!(lifted[0] > 0.5 && 0.5 > lifted[1]);
+        });
+        crate::shared::tests::run_case("wheels_follow_the_same_formula_per_channel", || {
+            let wheels = [(0.2, 0.1), (-0.3, 0.4), (0.1, -0.5), (0.5, 0.0)];
+            let shift = |i: usize, reach: f32| wheel_shift(wheels[i].0, wheels[i].1).map(|v| v * reach);
+            let (lift, gamma, gain, offset) = (shift(0, 0.2), shift(1, 0.5), shift(2, 0.4), shift(3, 0.2));
+            check(&Grade { wheels, ..Default::default() }, |x| [0, 1, 2].map(|c| {
+                let y = x[c] + offset[c];
+                let y = (1.0 + gain[c]) * y + lift[c] * (1.0 - y);
+                y.max(0.0).powf(2f32.powf(-gamma[c])).clamp(0.0, 1.0)
+            }), 1e-5);
+        });
     }
 
     #[test]
-    fn vibrance_holds_back_on_skin_hues() {
-        let grade = Grade { vibrance: 100.0, ..Default::default() };
-        let chroma = |x: [f32; 3]| x[0].max(x[1]).max(x[2]) - x[0].min(x[1]).min(x[2]);
-        // same saturation, one skin orange and one teal
-        let (skin, teal) = ([0.6, 0.5, 0.4], [0.4, 0.6, 0.5]);
-        assert!((hue_of(skin) - SKIN_HUE).abs() < 0.03);
-        let (a, b) = (chroma(grade.eval(skin)) / chroma(skin), chroma(grade.eval(teal)) / chroma(teal));
-        assert!(a < 1.0 + 0.5 * (b - 1.0), "skin {a}, teal {b}");
-        assert!(a > 1.0);
+    fn contrast_shadows_highlights_saturation_and_vibrance() {
+        crate::shared::tests::run_case("contrast_turns_around_the_pivot", || {
+            let grade = Grade { contrast: 1.5, pivot: 0.4, ..Default::default() };
+            check(&grade, |x| x.map(|v| ((v - 0.4) * 1.5 + 0.4).clamp(0.0, 1.0)), 1e-5);
+            assert!((grade.eval([0.4; 3])[0] - 0.4).abs() < 1e-6);
+            assert!(Grade { contrast: 0.5, ..Default::default() }.per_channel());
+        });
+        crate::shared::tests::run_case("saturation_mixes_with_rec709_luma", || {
+            check(&Grade { saturation: 1.6, ..Default::default() }, |x| x.map(|v| (lum(x) + 1.6 * (v - lum(x))).clamp(0.0, 1.0)), 1e-5);
+            check(&Grade { saturation: 0.0, ..Default::default() }, |x| [lum(x); 3], 1e-5);
+            assert!(!Grade { saturation: 0.5, ..Default::default() }.per_channel());
+        });
+        crate::shared::tests::run_case("vibrance_is_neutral_at_zero_and_leaves_greys_alone", || {
+            let neutral = Grade::default();
+            let vibrant = Grade { vibrance: 0.0, ..Default::default() };
+            assert!(vibrant.is_identity() && vibrant.per_channel());
+            for x in colours() {
+                assert_eq!(vibrant.eval(x), neutral.eval(x));
+            }
+            for v in [-100.0, -40.0, 60.0, 100.0] {
+                let g = Grade { vibrance: v, ..Default::default() };
+                assert!(!g.is_identity() && !g.per_channel());
+                for l in [0.0, 0.2, 0.5, 0.9, 1.0] {
+                    assert!(g.eval([l; 3]).iter().all(|c| (c - l).abs() < 1e-6));
+                }
+            }
+        });
+        crate::shared::tests::run_case("vibrance_boosts_dull_colours_more_than_strong_ones", || {
+            // blue-green hues, away from skin
+            let (dull, strong) = ([0.45, 0.5, 0.55], [0.1, 0.4, 0.9]);
+            let grade = Grade { vibrance: 80.0, ..Default::default() };
+            let chroma = |x: [f32; 3]| x[0].max(x[1]).max(x[2]) - x[0].min(x[1]).min(x[2]);
+            let (d, s) = (chroma(grade.eval(dull)) / chroma(dull), chroma(grade.eval(strong)) / chroma(strong));
+            assert!(d > 1.5 && d > s && s > 1.0, "dull {d}, strong {s}");
+            let cut = Grade { vibrance: -80.0, ..Default::default() };
+            let (d, s) = (chroma(cut.eval(dull)) / chroma(dull), chroma(cut.eval(strong)) / chroma(strong));
+            assert!(s < d && d < 1.0, "dull {d}, strong {s}");
+        });
+        crate::shared::tests::run_case("vibrance_holds_back_on_skin_hues", || {
+            let grade = Grade { vibrance: 100.0, ..Default::default() };
+            let chroma = |x: [f32; 3]| x[0].max(x[1]).max(x[2]) - x[0].min(x[1]).min(x[2]);
+            // same saturation, one skin orange and one teal
+            let (skin, teal) = ([0.6, 0.5, 0.4], [0.4, 0.6, 0.5]);
+            assert!((hue_of(skin) - SKIN_HUE).abs() < 0.03);
+            let (a, b) = (chroma(grade.eval(skin)) / chroma(skin), chroma(grade.eval(teal)) / chroma(teal));
+            assert!(a < 1.0 + 0.5 * (b - 1.0), "skin {a}, teal {b}");
+            assert!(a > 1.0);
+        });
+        crate::shared::tests::run_case("shadows_and_highlights_move_the_tones_they_name", || {
+            let (sh, hi) = (60.0f32, -40.0f32);
+            let grade = Grade { shadows: sh as f64, highlights: hi as f64, ..Default::default() };
+            check(&grade, |x| { let y = lum(x); x.map(|v| (v + sh / 100.0 * y * (1.0 - y) * (1.0 - y) + hi / 100.0 * y * y * (1.0 - y)).clamp(0.0, 1.0)) }, 1e-5);
+            for (s, h) in [(100.0, 100.0), (-100.0, -100.0), (100.0, -100.0), (-100.0, 100.0)] {
+                let g = Grade { shadows: s, highlights: h, ..Default::default() };
+                let ramp: Vec<f32> = (0..=100).map(|i| g.eval([i as f32 / 100.0; 3])[0]).collect();
+                assert!(ramp.windows(2).all(|w| w[1] - w[0] >= -1e-6), "never turns tones around");
+            }
+            let g = Grade { shadows: 50.0, ..Default::default() };
+            assert!(g.eval([0.2; 3])[0] > 0.2 + 0.05 && g.eval([0.9; 3])[0] < 0.9 + 0.02);
+        });
     }
 
     #[test]
-    fn shadows_and_highlights_move_the_tones_they_name() {
-        let (sh, hi) = (60.0f32, -40.0f32);
-        let grade = Grade { shadows: sh as f64, highlights: hi as f64, ..Default::default() };
-        check(&grade, |x| { let y = lum(x); x.map(|v| (v + sh / 100.0 * y * (1.0 - y) * (1.0 - y) + hi / 100.0 * y * y * (1.0 - y)).clamp(0.0, 1.0)) }, 1e-5);
-        for (s, h) in [(100.0, 100.0), (-100.0, -100.0), (100.0, -100.0), (-100.0, 100.0)] {
-            let g = Grade { shadows: s, highlights: h, ..Default::default() };
-            let ramp: Vec<f32> = (0..=100).map(|i| g.eval([i as f32 / 100.0; 3])[0]).collect();
-            assert!(ramp.windows(2).all(|w| w[1] - w[0] >= -1e-6), "never turns tones around");
-        }
-        let g = Grade { shadows: 50.0, ..Default::default() };
-        assert!(g.eval([0.2; 3])[0] > 0.2 + 0.05 && g.eval([0.9; 3])[0] < 0.9 + 0.02);
-    }
-
-    #[test]
-    fn curves_go_through_their_points_without_overshooting() {
-        let pts = [(0.0, 0.0), (0.25, 0.4), (0.5, 0.5), (0.75, 0.95), (1.0, 1.0)];
-        for (px, py) in pts {
-            assert!((monotone_curve(&pts, px) - py as f32).abs() < 1e-6);
-        }
-        let ys: Vec<f32> = (0..=400).map(|i| monotone_curve(&pts, i as f64 / 400.0)).collect();
-        assert!(ys.windows(2).all(|w| w[1] - w[0] >= -1e-7) && ys.iter().all(|y| (0.0..=1.0).contains(y)));
-        assert!((0..=400).all(|i| (monotone_curve(&LINEAR, i as f64 / 400.0) - i as f32 / 400.0).abs() < 1e-6));
-    }
-
-    #[test]
-    fn the_master_curve_comes_before_each_channels_own() {
-        let master = [(0.0, 0.0), (0.5, 0.7), (1.0, 1.0)];
-        let red = [(0.0, 0.1), (1.0, 0.9)];
-        let mut curves: [Vec<(f64, f64)>; 4] = std::array::from_fn(|_| LINEAR.to_vec());
-        curves[0] = master.to_vec();
-        curves[1] = red.to_vec();
-        let grade = Grade { curves, ..Default::default() };
-        check(&grade, |x| {
-            let m = x.map(|v| monotone_curve(&master, v as f64));
-            [monotone_curve(&red, m[0] as f64), m[1], m[2]]
-        }, 1e-6);
-        assert!(grade.per_channel());
-    }
-
-    #[test]
-    fn hue_curves_go_round() {
-        let pts = [(0.0, 0.8), (0.5, 0.5)];
-        let (a, b, c, d) = (periodic_curve(&pts, 0.0), periodic_curve(&pts, 0.05), periodic_curve(&pts, 0.95), periodic_curve(&pts, 1.0));
-        assert!((a - 0.8).abs() < 1e-6 && (d - 0.8).abs() < 1e-6 && (b - c).abs() < 1e-5);
-        assert!([0.0, 0.05, 0.95, 1.0].iter().all(|&x| (periodic_curve(&neutral_hue(), x) - 0.5).abs() < 1e-6));
-    }
-
-    #[test]
-    fn a_hue_curve_given_one_hue_twice_has_no_hard_edge() {
-        let neutral = neutral_hue();
-        let mut at_one = vec![neutral[0]];
-        at_one.push((1.0, 0.7));
-        at_one.extend(&neutral[1..]);
-        let mut twice = neutral.clone();
-        twice.push((1.0 / 6.0, 0.7));
-        for pts in [at_one, twice] {
-            let ys: Vec<f32> = (0..=2000).map(|i| periodic_curve(&pts, i as f64 / 2000.0)).collect();
-            assert!(ys.iter().all(|y| y.is_finite()) && ys.windows(2).all(|w| (w[1] - w[0]).abs() < 0.01));
-        }
-    }
-
-    #[test]
-    fn hue_vs_sat_takes_the_colour_out_of_one_hue_only() {
-        let pts: Vec<(f64, f64)> = neutral_hue().into_iter().map(|(h, _)| (h, if (h - 1.0 / 3.0).abs() < 1e-6 { 0.0 } else { 0.5 })).collect();
-        let grade = Grade { hue_sat: pts, ..Default::default() };
-        let green = grade.eval([0.2, 0.8, 0.2]);
-        let want = lum([0.2, 0.8, 0.2]);
-        assert!(green.iter().all(|v| (v - want).abs() < 1e-5));
-        let red = grade.eval([0.8, 0.2, 0.2]);
-        assert!((0..3).all(|c| (red[c] - [0.8, 0.2, 0.2][c]).abs() < 1e-5));
-        assert!(!grade.per_channel());
-    }
-
-    #[test]
-    fn hue_vs_hue_turns_one_hue_towards_the_next() {
-        let turned = rotate_hue([1.0, 0.0, 0.0], 1.0 / 3.0);
-        assert!(turned.iter().zip([0.0, 1.0, 0.0]).all(|(a, b)| (a - b).abs() < 1e-5));
-        let pts: Vec<(f64, f64)> = neutral_hue().into_iter().map(|(h, y)| (h, if h == 0.0 { 0.5 + 1.0 / 12.0 } else { y })).collect();
-        let grade = Grade { hue_hue: pts, ..Default::default() };
-        let red = grade.eval([0.9, 0.1, 0.1]);
-        let turns = hue_of(red) * 12.0;
-        assert!(0.2 < turns && turns < 1.8, "towards orange: {turns}");
-        let cyan = grade.eval([0.1, 0.9, 0.9]);
-        assert!((0..3).all(|c| (cyan[c] - [0.1, 0.9, 0.9][c]).abs() < 1e-5));
+    fn tone_and_hue_curves_ordering_and_wrapping() {
+        crate::shared::tests::run_case("curves_go_through_their_points_without_overshooting", || {
+            let pts = [(0.0, 0.0), (0.25, 0.4), (0.5, 0.5), (0.75, 0.95), (1.0, 1.0)];
+            for (px, py) in pts {
+                assert!((monotone_curve(&pts, px) - py as f32).abs() < 1e-6);
+            }
+            let ys: Vec<f32> = (0..=400).map(|i| monotone_curve(&pts, i as f64 / 400.0)).collect();
+            assert!(ys.windows(2).all(|w| w[1] - w[0] >= -1e-7) && ys.iter().all(|y| (0.0..=1.0).contains(y)));
+            assert!((0..=400).all(|i| (monotone_curve(&LINEAR, i as f64 / 400.0) - i as f32 / 400.0).abs() < 1e-6));
+        });
+        crate::shared::tests::run_case("the_master_curve_comes_before_each_channels_own", || {
+            let master = [(0.0, 0.0), (0.5, 0.7), (1.0, 1.0)];
+            let red = [(0.0, 0.1), (1.0, 0.9)];
+            let mut curves: [Vec<(f64, f64)>; 4] = std::array::from_fn(|_| LINEAR.to_vec());
+            curves[0] = master.to_vec();
+            curves[1] = red.to_vec();
+            let grade = Grade { curves, ..Default::default() };
+            check(&grade, |x| {
+                let m = x.map(|v| monotone_curve(&master, v as f64));
+                [monotone_curve(&red, m[0] as f64), m[1], m[2]]
+            }, 1e-6);
+            assert!(grade.per_channel());
+        });
+        crate::shared::tests::run_case("hue_curves_go_round", || {
+            let pts = [(0.0, 0.8), (0.5, 0.5)];
+            let (a, b, c, d) = (periodic_curve(&pts, 0.0), periodic_curve(&pts, 0.05), periodic_curve(&pts, 0.95), periodic_curve(&pts, 1.0));
+            assert!((a - 0.8).abs() < 1e-6 && (d - 0.8).abs() < 1e-6 && (b - c).abs() < 1e-5);
+            assert!([0.0, 0.05, 0.95, 1.0].iter().all(|&x| (periodic_curve(&neutral_hue(), x) - 0.5).abs() < 1e-6));
+        });
+        crate::shared::tests::run_case("a_hue_curve_given_one_hue_twice_has_no_hard_edge", || {
+            let neutral = neutral_hue();
+            let mut at_one = vec![neutral[0]];
+            at_one.push((1.0, 0.7));
+            at_one.extend(&neutral[1..]);
+            let mut twice = neutral.clone();
+            twice.push((1.0 / 6.0, 0.7));
+            for pts in [at_one, twice] {
+                let ys: Vec<f32> = (0..=2000).map(|i| periodic_curve(&pts, i as f64 / 2000.0)).collect();
+                assert!(ys.iter().all(|y| y.is_finite()) && ys.windows(2).all(|w| (w[1] - w[0]).abs() < 0.01));
+            }
+        });
+        crate::shared::tests::run_case("hue_vs_sat_takes_the_colour_out_of_one_hue_only", || {
+            let pts: Vec<(f64, f64)> = neutral_hue().into_iter().map(|(h, _)| (h, if (h - 1.0 / 3.0).abs() < 1e-6 { 0.0 } else { 0.5 })).collect();
+            let grade = Grade { hue_sat: pts, ..Default::default() };
+            let green = grade.eval([0.2, 0.8, 0.2]);
+            let want = lum([0.2, 0.8, 0.2]);
+            assert!(green.iter().all(|v| (v - want).abs() < 1e-5));
+            let red = grade.eval([0.8, 0.2, 0.2]);
+            assert!((0..3).all(|c| (red[c] - [0.8, 0.2, 0.2][c]).abs() < 1e-5));
+            assert!(!grade.per_channel());
+        });
+        crate::shared::tests::run_case("hue_vs_hue_turns_one_hue_towards_the_next", || {
+            let turned = rotate_hue([1.0, 0.0, 0.0], 1.0 / 3.0);
+            assert!(turned.iter().zip([0.0, 1.0, 0.0]).all(|(a, b)| (a - b).abs() < 1e-5));
+            let pts: Vec<(f64, f64)> = neutral_hue().into_iter().map(|(h, y)| (h, if h == 0.0 { 0.5 + 1.0 / 12.0 } else { y })).collect();
+            let grade = Grade { hue_hue: pts, ..Default::default() };
+            let red = grade.eval([0.9, 0.1, 0.1]);
+            let turns = hue_of(red) * 12.0;
+            assert!(0.2 < turns && turns < 1.8, "towards orange: {turns}");
+            let cyan = grade.eval([0.1, 0.9, 0.9]);
+            assert!((0..3).all(|c| (cyan[c] - [0.1, 0.9, 0.9][c]).abs() < 1e-5));
+        });
     }
 
     fn invert() -> Arc<CubeLut> {
@@ -679,61 +675,33 @@ mod tests {
     }
 
     #[test]
-    fn a_lut_file_goes_last_and_strength_mixes_it_in() {
-        let lut = invert();
-        check(&Grade { lut: Some(lut.clone()), ..Default::default() }, |x| x.map(|v| 1.0 - v), 1e-5);
-        check(&Grade { lut: Some(lut.clone()), lut_strength: 0.25, ..Default::default() }, |x| x.map(|v| v + 0.25 * ((1.0 - v) - v)), 1e-5);
-        check(&Grade { contrast: 2.0, lut: Some(lut.clone()), ..Default::default() }, |x| x.map(|v| 1.0 - ((v - PIVOT as f32) * 2.0 + PIVOT as f32).clamp(0.0, 1.0)), 1e-5);
-        assert!(Grade { lut: Some(lut.clone()), lut_strength: 0.0, ..Default::default() }.is_identity());
-        assert!(!Grade { lut: Some(lut), ..Default::default() }.per_channel());
-        let shaper = Arc::new(CubeLut::from_shaper(vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0]));
-        assert!(Grade { lut: Some(shaper), ..Default::default() }.per_channel());
+    fn lut_composition_baking_size_and_full_pipeline() {
+        crate::shared::tests::run_case("a_lut_file_goes_last_and_strength_mixes_it_in", || {
+            let lut = invert();
+            check(&Grade { lut: Some(lut.clone()), ..Default::default() }, |x| x.map(|v| 1.0 - v), 1e-5);
+            check(&Grade { lut: Some(lut.clone()), lut_strength: 0.25, ..Default::default() }, |x| x.map(|v| v + 0.25 * ((1.0 - v) - v)), 1e-5);
+            check(&Grade { contrast: 2.0, lut: Some(lut.clone()), ..Default::default() }, |x| x.map(|v| 1.0 - ((v - PIVOT as f32) * 2.0 + PIVOT as f32).clamp(0.0, 1.0)), 1e-5);
+            assert!(Grade { lut: Some(lut.clone()), lut_strength: 0.0, ..Default::default() }.is_identity());
+            assert!(!Grade { lut: Some(lut), ..Default::default() }.per_channel());
+            let shaper = Arc::new(CubeLut::from_shaper(vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0]));
+            assert!(Grade { lut: Some(shaper), ..Default::default() }.per_channel());
+        });
+        crate::shared::tests::run_case("a_detailed_lut_asks_for_a_bigger_bake", || {
+            assert_eq!(Grade::default().lut_size(), 33);
+            let big = Arc::new(CubeLut::from_cube(lattice(65), 65));
+            assert_eq!(Grade { lut: Some(big), ..Default::default() }.lut_size(), 65);
+        });
+        crate::shared::tests::run_case("everything_together_is_each_step_in_turn", || {
+            let gain = masters(0.0, 0.0, 1.2, 0.0);
+            let full = Grade { temperature: 20.0, masters: gain, contrast: 1.3, saturation: 1.2, ..Default::default() };
+            let (a, b, c, d) = (
+                Grade { temperature: 20.0, ..Default::default() },
+                Grade { masters: gain, ..Default::default() },
+                Grade { contrast: 1.3, ..Default::default() },
+                Grade { saturation: 1.2, ..Default::default() },
+            );
+            check(&full, |x| d.eval(c.eval(b.eval(a.eval(x)))), 1e-5);
+        });
     }
 
-    #[test]
-    fn a_detailed_lut_asks_for_a_bigger_bake() {
-        assert_eq!(Grade::default().lut_size(), 33);
-        let big = Arc::new(CubeLut::from_cube(lattice(65), 65));
-        assert_eq!(Grade { lut: Some(big), ..Default::default() }.lut_size(), 65);
-    }
-
-    #[test]
-    fn everything_together_is_each_step_in_turn() {
-        let gain = masters(0.0, 0.0, 1.2, 0.0);
-        let full = Grade { temperature: 20.0, masters: gain, contrast: 1.3, saturation: 1.2, ..Default::default() };
-        let (a, b, c, d) = (
-            Grade { temperature: 20.0, ..Default::default() },
-            Grade { masters: gain, ..Default::default() },
-            Grade { contrast: 1.3, ..Default::default() },
-            Grade { saturation: 1.2, ..Default::default() },
-        );
-        check(&full, |x| d.eval(c.eval(b.eval(a.eval(x)))), 1e-5);
-    }
-}
-
-#[cfg(test)]
-mod white_balance_compat {
-    use super::*;
-
-    /// What Temperature and Tint meant before the sliders were widened: linear, 0.25 and 0.2 stops at 100.
-    fn old_gains(temperature: f64, tint: f64) -> [f32; 3] {
-        let (t, n) = (temperature as f32 / 100.0, tint as f32 / 100.0);
-        let gains = [2f32.powf(0.25 * t), 2f32.powf(-0.2 * n), 2f32.powf(-0.25 * t)];
-        let norm = luma(gains);
-        gains.map(|g| g / norm)
-    }
-
-    #[test]
-    fn saved_temperature_and_tint_give_the_colours_they_always_did() {
-        for (t, n) in [(100.0, 100.0), (-100.0, -100.0), (73.0, -41.0), (-20.0, 100.0), (5.0, 0.0)] {
-            let (old, new) = (old_gains(t, n), white_balance_gains(t, n));
-            assert!((0..3).all(|i| (old[i] - new[i]).abs() < 1e-5), "{t} {n}: {old:?} {new:?}");
-        }
-    }
-
-    #[test]
-    fn the_far_ends_reach_a_real_lamp() {
-        let g = white_balance_gains(200.0, 0.0);
-        assert!(g[0] / g[2] > 2.5, "{g:?}");
-    }
 }

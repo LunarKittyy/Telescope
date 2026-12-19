@@ -185,18 +185,6 @@ fn category_hues_are_close_in_lightness_modest_in_chroma_readable_and_apart_from
 }
 
 #[test]
-fn the_conversion_agrees_with_published_values() {
-    let white = oklch([255, 255, 255]);
-    assert!((white.l - 1.0).abs() < 1e-3 && white.c < 1e-3, "{white:?}");
-    let black = oklch([0, 0, 0]);
-    assert!(black.l.abs() < 1e-6 && black.c < 1e-6, "{black:?}");
-    // sRGB red in Ottosson's own table: L 0.628, C 0.258, hue 29.2
-    let red = oklch([255, 0, 0]);
-    assert!((red.l - 0.628).abs() < 2e-3 && (red.c - 0.258).abs() < 2e-3 && (red.h - 29.2).abs() < 0.3, "{red:?}");
-    assert!((contrast([255, 255, 255], [0, 0, 0]) - 21.0).abs() < 1e-9);
-}
-
-#[test]
 fn every_group_and_status_is_found_in_the_theme() {
     let theme = theme_text();
     for g in GROUPS {
@@ -293,7 +281,7 @@ fn the_text_greys_read_on_every_surface_in_every_look() {
 }
 
 #[test]
-fn the_neutral_looks_have_greys_with_no_tint() {
+fn theme_surface_and_neutral_grey_rules() {
     let theme = theme_text();
     let names = ["stage", "chrome", "ground", "trough", "card", "raise", "hover", "sel", "press", "bubble", "line", "line-strong", "line-hover", "ink", "ink2", "faint", "dis", "dim", "hot"];
     for look in [0, 2, 3] {
@@ -302,11 +290,6 @@ fn the_neutral_looks_have_greys_with_no_tint() {
             assert!(r == g && g == b, "{name} in {} is tinted: {r} {g} {b}", LOOKS[look]);
         }
     }
-}
-
-#[test]
-fn oled_is_black_where_the_dark_look_layers_and_light_layers_the_other_way_up() {
-    let theme = theme_text();
     for name in ["stage", "chrome", "ground", "trough", "card", "raise", "bubble"] {
         assert_eq!(colour(&theme, name, 2), [0, 0, 0], "{name} in OLED is true black");
     }

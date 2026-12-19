@@ -70,12 +70,12 @@ fn travelled(doc: &str, size: (f32, f32), from: (f32, f32), to: (f32, f32), read
 }
 
 /// A Shift drag moves what a plain one does, a tenth as far (to within a hair).
-fn assert_fine(doc: &str, size: (f32, f32), from: (f32, f32), to: (f32, f32), read: &str) {
+fn assert_fine(case: &str, doc: &str, size: (f32, f32), from: (f32, f32), to: (f32, f32), read: &str) {
     let plain = travelled(doc, size, from, to, read, false);
     let fine = travelled(doc, size, from, to, read, true);
-    assert!(plain.abs() > 0.0001, "{read}: a plain drag moves it ({plain})");
+    assert!(plain.abs() > 0.0001, "{case} {read}: a plain drag moves it ({plain})");
     let ratio = fine / plain;
-    assert!((ratio - FACTOR).abs() < 0.01, "{read}: Shift moves {fine} against {plain}, a share of {ratio}, not {FACTOR}");
+    assert!((ratio - FACTOR).abs() < 0.01, "{case} {read}: Shift moves {fine} against {plain}, a share of {ratio}, not {FACTOR}");
 }
 
 const SLIDER: &str = r#"
@@ -87,11 +87,6 @@ export component Test inherits Window {
     s := Slider { x: 10px; y: 10px; width: 320px; label: "Level"; minimum: 0; maximum: 1000; step: 0.001; value: 500; }
 }
 "#;
-
-#[test]
-fn a_slider_goes_a_tenth_as_far_with_shift() {
-    assert_fine(SLIDER, (340.0, 60.0), (100.0, 25.0), (150.0, 25.0), "now");
-}
 
 #[test]
 fn a_slider_does_not_jump_when_shift_is_pressed_or_let_go() {
@@ -128,12 +123,6 @@ fn shift_dragged_far(doc: &str, size: (f32, f32), from: (f32, f32), to: (f32, f3
     shift(&ui, false);
     up(&ui, at(to.0, to.1));
     after
-}
-
-#[test]
-fn a_long_shift_drag_on_a_slider_reaches_both_ends_of_its_range() {
-    assert_eq!(shift_dragged_far(SLIDER, (340.0, 60.0), (170.0, 25.0), (5000.0, 25.0), "now"), 1000.0);
-    assert_eq!(shift_dragged_far(SLIDER, (340.0, 60.0), (170.0, 25.0), (-5000.0, 25.0), "now"), 0.0);
 }
 
 const STEPPED: &str = r#"
@@ -188,20 +177,6 @@ export component Test inherits Window {
 }
 "#;
 
-#[test]
-fn a_pad_goes_a_tenth_as_far_with_shift_across_and_up() {
-    assert_fine(PAD, (340.0, 230.0), (160.0, 110.0), (200.0, 110.0), "now-x");
-    assert_fine(PAD, (340.0, 230.0), (160.0, 110.0), (160.0, 150.0), "now-y");
-}
-
-#[test]
-fn a_long_shift_drag_on_a_pad_reaches_the_ends_of_both_ranges() {
-    assert_eq!(shift_dragged_far(PAD, (340.0, 230.0), (160.0, 110.0), (6000.0, 110.0), "now-x"), 1000.0);
-    assert_eq!(shift_dragged_far(PAD, (340.0, 230.0), (160.0, 110.0), (-6000.0, 110.0), "now-x"), 0.0);
-    assert_eq!(shift_dragged_far(PAD, (340.0, 230.0), (160.0, 110.0), (160.0, 4000.0), "now-y"), 1000.0);
-    assert_eq!(shift_dragged_far(PAD, (340.0, 230.0), (160.0, 110.0), (160.0, -4000.0), "now-y"), 0.0);
-}
-
 const JOG: &str = r#"
 import { Jog } from "@ui-kit/ui-kit.slint";
 export component Test inherits Window {
@@ -212,17 +187,6 @@ export component Test inherits Window {
 }
 "#;
 
-#[test]
-fn a_jog_goes_a_tenth_as_far_with_shift() {
-    assert_fine(JOG, (240.0, 60.0), (120.0, 25.0), (150.0, 25.0), "now");
-}
-
-#[test]
-fn a_long_shift_drag_on_a_jog_reaches_its_end() {
-    assert_eq!(shift_dragged_far(JOG, (240.0, 60.0), (120.0, 25.0), (3000.0, 25.0), "now"), 1.0);
-    assert_eq!(shift_dragged_far(JOG, (240.0, 60.0), (120.0, 25.0), (-3000.0, 25.0), "now"), -1.0);
-}
-
 const BAR: &str = r#"
 import { ScrollBar } from "@ui-kit/ui-kit.slint";
 export component Test inherits Window {
@@ -232,16 +196,6 @@ export component Test inherits Window {
     ScrollBar { x: 10px; y: 10px; width: 11px; height: 200px; content: 1000px; viewport: 200px; offset: 0px; scrolled(to) => { now = to / 1px; } }
 }
 "#;
-
-#[test]
-fn a_scroll_bar_goes_a_tenth_as_far_with_shift() {
-    assert_fine(BAR, (60.0, 220.0), (15.0, 20.0), (15.0, 60.0), "now");
-}
-
-#[test]
-fn a_long_shift_drag_on_a_scroll_bar_reaches_its_end() {
-    assert_eq!(shift_dragged_far(BAR, (60.0, 220.0), (15.0, 20.0), (15.0, 9000.0), "now"), 800.0);
-}
 
 const WHEEL: &str = r#"
 import { ColourWheel } from "@ui-kit/ui-kit.slint";
@@ -539,5 +493,36 @@ fn grabbing_the_dial_again_while_the_readout_swells_keeps_it_following() {
             wait(700);
             assert_eq!(number(&ui, "scale"), 1.0, "and big at rest");
         }
+    }
+}
+
+
+#[test]
+fn shift_drag_moves_a_tenth_as_far() {
+    for (case, doc, size, from, to, read) in [
+        ("SLIDER", SLIDER, (340.0, 60.0), (100.0, 25.0), (150.0, 25.0), "now"),
+        ("PAD", PAD, (340.0, 230.0), (160.0, 110.0), (200.0, 110.0), "now-x"),
+        ("PAD", PAD, (340.0, 230.0), (160.0, 110.0), (160.0, 150.0), "now-y"),
+        ("JOG", JOG, (240.0, 60.0), (120.0, 25.0), (150.0, 25.0), "now"),
+        ("BAR", BAR, (60.0, 220.0), (15.0, 20.0), (15.0, 60.0), "now"),
+    ] {
+        assert_fine(case, doc, size, from, to, read);
+    }
+}
+
+#[test]
+fn a_long_shift_drag_can_still_reach_the_range_limit() {
+    for (case, doc, size, from, to, read, expected) in [
+        ("SLIDER", SLIDER, (340.0, 60.0), (170.0, 25.0), (5000.0, 25.0), "now", 1000.0),
+        ("SLIDER", SLIDER, (340.0, 60.0), (170.0, 25.0), (-5000.0, 25.0), "now", 0.0),
+        ("PAD", PAD, (340.0, 230.0), (160.0, 110.0), (6000.0, 110.0), "now-x", 1000.0),
+        ("PAD", PAD, (340.0, 230.0), (160.0, 110.0), (-6000.0, 110.0), "now-x", 0.0),
+        ("PAD", PAD, (340.0, 230.0), (160.0, 110.0), (160.0, 4000.0), "now-y", 1000.0),
+        ("PAD", PAD, (340.0, 230.0), (160.0, 110.0), (160.0, -4000.0), "now-y", 0.0),
+        ("JOG", JOG, (240.0, 60.0), (120.0, 25.0), (3000.0, 25.0), "now", 1.0),
+        ("JOG", JOG, (240.0, 60.0), (120.0, 25.0), (-3000.0, 25.0), "now", -1.0),
+        ("BAR", BAR, (60.0, 220.0), (15.0, 20.0), (15.0, 9000.0), "now", 800.0),
+    ] {
+        assert_eq!(shift_dragged_far(doc, size, from, to, read), expected, "{case} {read} to {to:?}");
     }
 }

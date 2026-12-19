@@ -71,17 +71,40 @@ fn the_card_is_greyed_out_until_a_phone_is_paired() {
 }
 
 #[test]
-fn monitoring_threshold_changes_are_saved() {
+fn threshold_changes_defaults_clamping_and_odd_saved_values() {
     let mut r = Rig::new();
     let before = r.saves();
     r.ui("batt-moved", vec![json!(30.0)]);
     r.ui("temp-moved", vec![json!(50.0)]);
-    assert_eq!(r.saves(), before + 2);
+    assert_eq!(r.saves(), before + 2, "slider changes save");
     assert_eq!((r.plugin.battery_alert, r.plugin.temp_alert), (30, 50));
     r.ui("batt-moved", vec![json!(200)]);
     assert_eq!(r.plugin.battery_alert, 95, "held to the bar's range");
     r.ui("temp-moved", vec![json!(1)]);
     assert_eq!(r.plugin.temp_alert, 35);
+
+    // Defaults and round-trip with type rejection
+    let mut r = Rig::new();
+    assert_eq!(r.plugin.get_config(), json!({"battery_alert": 20, "temp_alert": 45, "battery_notify": true,
+                                             "battery_stop": false, "temp_notify": true, "temp_stop": false}));
+    let cfg = json!({"battery_alert": 30, "temp_alert": 50, "battery_notify": false, "battery_stop": true, "temp_notify": false, "temp_stop": true});
+    r.plugin.set_config(&cfg).unwrap();
+    assert_eq!(r.plugin.get_config(), cfg);
+    r.plugin.set_config(&json!({"battery_alert": 30, "temp_alert": 50, "battery_stop": "yes", "temp_notify": 0})).unwrap();
+    assert_eq!(r.plugin.get_config()["battery_stop"], json!(false));
+    assert_eq!(r.plugin.get_config()["temp_notify"], json!(true));
+
+    // Odd saved values & huge clamping
+    let mut p = MonitoringPlugin::new();
+    p.set_config(&json!({"battery_alert": "  40 ", "temp_alert": 100})).unwrap();
+    assert_eq!((p.battery_alert, p.temp_alert), (40, 65));
+    p.set_config(&json!({"battery_alert": 0, "temp_alert": true})).unwrap();
+    assert_eq!((p.battery_alert, p.temp_alert), (40, 35), "0 is skipped, True is 1");
+    assert!(p.set_config(&json!({"battery_alert": "lots"})).is_err());
+
+    let t = Thresholds::from_saved(&json!({"battery_alert": 4_000_000_000_000_i64, "temp_alert": -5}));
+    assert_eq!((t.battery_alert, t.temp_alert), (95, 35));
+    assert_eq!(Thresholds::from_saved(&json!({"battery_alert": u64::MAX})).battery_alert, 95, "so battery_alert + 5 can't overflow");
 }
 
 #[test]
@@ -100,28 +123,25 @@ fn monitoring_stream_lifecycle() {
 }
 
 #[test]
-fn monitoring_does_not_warn_again_when_the_same_stream_reconnects() {
+fn rewarning_suppressed_on_reconnect_handover_and_tile_switch() {
+    // Same stream reconnects
     let mut r = Rig::new();
     r.start("url");
     r.check(10, false, 30.0);
     r.start("url");
     r.check(10, false, 30.0);
-    assert_eq!(r.host.notifications.len(), 1);
-}
+    assert_eq!(r.host.notifications.len(), 1, "reconnect");
 
-#[test]
-fn monitoring_does_not_warn_again_when_a_stream_hands_over_to_another_route() {
+    // Route handover
     let mut r = Rig::new();
     r.start("https://192.168.1.5:8080/v1/video.h264");
     r.check(15, false, 30.0);
     r.start("https://127.0.0.1:41000/v1/video.h264");
     assert_eq!(r.plugin.shown.as_deref(), Some("https://127.0.0.1:41000/v1/video.h264"));
     r.check(10, false, 30.0);
-    assert_eq!(r.host.notifications.len(), 1);
-}
+    assert_eq!(r.host.notifications.len(), 1, "route handover");
 
-#[test]
-fn monitoring_keeps_what_it_warned_about_a_stream_that_handed_over_behind_the_panels() {
+    // Handover behind the panels
     let mut r = Rig::new();
     r.streaming();
     r.start("https://192.168.1.5:8080/v1/video.h264");
@@ -129,31 +149,67 @@ fn monitoring_keeps_what_it_warned_about_a_stream_that_handed_over_behind_the_pa
     r.plugin.on_focus_lost(&mut r.host);
     r.plugin.on_focus_gained(&mut r.host, &StreamInfo { source_id: "phone-a".into(), url: "https://127.0.0.1:41000/v1/video.h264".into(), session: 0 });
     r.check(10, false, 30.0);
-    assert_eq!(r.host.notifications.len(), 1);
-}
+    assert_eq!(r.host.notifications.len(), 1, "background handover");
 
-#[test]
-fn monitoring_warns_afresh_about_a_stream_that_started_again_behind_the_panels() {
+    // Tile switch and back
     let mut r = Rig::new();
     r.streaming();
     r.start("url");
     r.check(10, false, 30.0);
     r.plugin.on_focus_lost(&mut r.host);
-    // Stopped and started within one poll, so nothing behind the panels said it ended
-    r.plugin.on_focus_gained(&mut r.host, &StreamInfo { source_id: "phone-a".into(), url: "url".into(), session: 1 });
+    assert!(r.plugin.polling, "still watching from behind");
+    r.plugin.on_focus_gained(&mut r.host, &StreamInfo { source_id: "phone-a".into(), url: "url".into(), session: 0 });
     r.check(10, false, 30.0);
-    assert_eq!(r.host.notifications.len(), 2);
+    assert_eq!(r.host.notifications.len(), 1, "tile switch");
 }
 
 #[test]
-fn monitoring_warns_afresh_after_a_stop_and_a_new_start() {
+fn rewarning_fires_afresh_after_stop_or_restart_including_background() {
+    // Restarted behind panels before focus returns
+    let mut r = Rig::new();
+    r.streaming();
+    r.start("url");
+    r.check(10, false, 30.0);
+    r.plugin.on_focus_lost(&mut r.host);
+    r.plugin.on_focus_gained(&mut r.host, &StreamInfo { source_id: "phone-a".into(), url: "url".into(), session: 1 });
+    r.check(10, false, 30.0);
+    assert_eq!(r.host.notifications.len(), 2, "restarted behind panels");
+
+    // Explicit stop and new start
     let mut r = Rig::new();
     r.start("url");
     r.check(15, false, 30.0);
     r.plugin.on_stream_stop(&mut r.host);
     r.start("url");
     r.check(10, false, 30.0);
-    assert_eq!(r.host.notifications.len(), 2);
+    assert_eq!(r.host.notifications.len(), 2, "stop then start");
+
+    // Ended while another stream continues, then focused again
+    let mut r = Rig::new();
+    r.streaming();
+    r.start("url");
+    r.check(10, false, 30.0);
+    r.plugin.on_stream_stop(&mut r.host);
+    assert!(r.plugin.polling);
+    r.plugin.on_focus_gained(&mut r.host, &StreamInfo { source_id: "phone-a".into(), url: "url".into(), session: 0 });
+    r.check(10, false, 30.0);
+    assert_eq!(r.host.notifications.len(), 2, "ended then focused");
+
+    // Background stream restarted behind the panels: stale session dropped, new session warns
+    let mut r = Rig::new();
+    r.streaming();
+    r.behind("other", "Pixel");
+    let low = json!({"battery": 5, "charging": false, "battery_temp_c": 25.0});
+    r.other("other", low.clone());
+    assert_eq!(r.host.notifications.len(), 1);
+    r.other("other", low.clone());
+    assert_eq!(r.host.notifications.len(), 1, "said once");
+    r.host.background[0].session = 2;
+    r.plugin.others.clear();
+    r.event(Event::PhonePolled { source_id: "other".into(), session: 1, shown: false, state: low.clone() });
+    assert_eq!(r.host.notifications.len(), 1, "a reading from before the restart is dropped");
+    r.event(Event::PhonePolled { source_id: "other".into(), session: 2, shown: false, state: low });
+    assert_eq!(r.host.notifications.len(), 2, "the restarted stream's own warning");
 }
 
 #[test]
@@ -175,47 +231,24 @@ fn monitoring_watches_a_stream_behind_the_panels_by_its_own_settings() {
 }
 
 #[test]
-fn monitoring_doesnt_warn_again_after_a_tile_switch() {
+fn invalid_and_valid_battery_readings() {
     let mut r = Rig::new();
-    r.streaming();
-    r.start("url");
-    r.check(10, false, 30.0);
-    r.plugin.on_focus_lost(&mut r.host); // the panels moved to another stream
-    assert!(r.plugin.polling); // still watching this one from behind
-    r.plugin.on_focus_gained(&mut r.host, &StreamInfo { source_id: "phone-a".into(), url: "url".into(), session: 0 }); // and back
-    r.check(10, false, 30.0);
-    assert_eq!(r.host.notifications.len(), 1);
+    for state in [
+        json!({"battery": "full", "battery_temp_c": null}),
+        json!({"battery_temp_c": 99}),
+        json!({"cameras": []}),
+        json!(null),
+    ] {
+        r.event(Event::PhoneStateUpdated { state: state.clone() });
+        assert_eq!(r.plugin.battery.value, "-", "ignored invalid state: {state}");
+    }
+    r.event(Event::PhoneStateUpdated { state: json!({"battery": 80}) });
+    assert_eq!(r.plugin.battery.value, "80%");
+    assert_eq!(reading(&json!({"battery": 80})), Some((80, true, 0.0)));
 }
 
 #[test]
-fn monitoring_warns_afresh_about_a_stream_that_ended() {
-    let mut r = Rig::new();
-    r.streaming();
-    r.start("url");
-    r.check(10, false, 30.0);
-    r.plugin.on_stream_stop(&mut r.host); // really stopped, with another stream carrying on
-    assert!(r.plugin.polling);
-    r.plugin.on_focus_gained(&mut r.host, &StreamInfo { source_id: "phone-a".into(), url: "url".into(), session: 0 });
-    r.check(10, false, 30.0);
-    assert_eq!(r.host.notifications.len(), 2);
-}
-
-#[test]
-fn monitoring_skips_a_reading_it_cant_read() {
-    let mut r = Rig::new();
-    r.event(Event::PhoneStateUpdated { state: json!({"battery": "full", "battery_temp_c": null}) });
-    assert_eq!(r.plugin.battery.value, "-");
-}
-
-#[test]
-fn monitoring_ignores_state_without_battery() {
-    let mut r = Rig::new();
-    r.event(Event::PhoneStateUpdated { state: json!({"battery_temp_c": 99}) });
-    assert_eq!(r.plugin.battery.value, "-");
-}
-
-#[test]
-fn monitoring_display_colours() {
+fn display_colours_and_live_bars() {
     for (level, charging, temp, batt, heat) in [
         (10, false, 50.0, "status_err", "status_err"),
         (25, false, 42.0, "status_warn", "status_warn"),
@@ -230,6 +263,17 @@ fn monitoring_display_colours() {
         assert_eq!(r.plugin.battery.note, if charging { "Charging" } else { "" });
         assert_eq!(r.plugin.temp.value, format!("{temp:.1} °C"));
     }
+
+    let mut r = Rig::new();
+    let none = r.plugin.props();
+    assert_eq!((none["battery-has-level"].clone(), none["temp-has-level"].clone(), none["battery-value"].clone()), (json!(false), json!(false), json!("-")));
+    r.plugin.update_display(&mut r.host, 74, true, 38.5);
+    let p = r.plugin.props();
+    assert_eq!((p["battery-level"].clone(), p["battery-has-level"].clone(), p["battery-icon"].clone()), (json!(74), json!(true), json!("battery-charging")));
+    assert_eq!((p["temp-level"].clone(), p["temp-has-level"].clone(), p["temp-value"].clone()), (json!(38.5), json!(true), json!("38.5 °C")));
+    assert_eq!((p["batt-alert"].clone(), p["temp-alert"].clone()), (json!(20), json!(45)));
+    r.plugin.on_stream_stop(&mut r.host);
+    assert_eq!(r.plugin.props()["battery-has-level"], json!(false), "no stream, no reading: the bar stays, empty");
 }
 
 #[test]
@@ -248,52 +292,25 @@ fn monitoring_alerts_once_then_rearm_after_hysteresis() {
 }
 
 #[test]
-fn monitoring_charging_suppresses_battery_alert() {
-    let mut r = Rig::new();
-    r.check(5, true, 20.0);
-    assert!(r.host.notifications.is_empty());
-}
-
-#[test]
-fn monitoring_charging_but_falling_still_alerts() {
-    // A wonky charger: charging stays true but the level keeps dropping
-    let mut r = Rig::new();
-    r.check(25, true, 20.0);
-    assert!(r.host.notifications.is_empty());
-    r.check(19, true, 20.0);
-    assert_eq!(r.host.notifications.len(), 1);
-    assert!(r.host.notifications[0].0.contains("Low Battery"));
-    assert!(r.host.notifications[0].1.contains("plugged in"));
-}
-
-#[test]
-fn monitoring_charging_rising_does_not_alert() {
-    let mut r = Rig::new();
-    for level in [15, 18, 22] {
-        r.check(level, true, 20.0);
+fn charging_battery_alert_rules() {
+    // Charging suppresses initial low battery, rising, and plateau; falling on charger alerts
+    for (name, levels, expect_alert) in [
+        ("single low while charging", vec![5], false),
+        ("rising while charging", vec![15, 18, 22], false),
+        ("plateau while charging", vec![15, 15, 15], false),
+        ("falling while charging", vec![25, 19], true),
+    ] {
+        let mut r = Rig::new();
+        for level in levels {
+            r.check(level, true, 20.0);
+        }
+        assert_eq!(!r.host.notifications.is_empty(), expect_alert, "{name}");
+        if expect_alert {
+            assert_eq!(r.host.notifications.len(), 1, "{name}");
+            assert!(r.host.notifications[0].0.contains("Low Battery"), "{name}");
+            assert!(r.host.notifications[0].1.contains("plugged in"), "{name}");
+        }
     }
-    assert!(r.host.notifications.is_empty());
-}
-
-#[test]
-fn monitoring_charging_plateau_does_not_alert() {
-    // Flat readings while charging aren't falling
-    let mut r = Rig::new();
-    for _ in 0..3 {
-        r.check(15, true, 20.0);
-    }
-    assert!(r.host.notifications.is_empty());
-}
-
-#[test]
-fn monitoring_fetch_emits_only_valid_battery_state() {
-    let mut r = Rig::new();
-    r.event(Event::PhoneStateUpdated { state: json!({"cameras": []}) });
-    r.event(Event::PhoneStateUpdated { state: json!(null) });
-    assert_eq!(r.plugin.battery.value, "-");
-    r.event(Event::PhoneStateUpdated { state: json!({"battery": 80}) });
-    assert_eq!(r.plugin.battery.value, "80%");
-    assert_eq!(reading(&json!({"battery": 80})), Some((80, true, 0.0)));
 }
 
 #[test]
@@ -309,49 +326,47 @@ fn monitoring_drops_a_reading_from_a_stream_that_ended() {
 }
 
 #[test]
-fn monitoring_stops_for_low_battery_only_when_asked() {
+fn auto_stop_for_battery_heat_and_restart() {
+    // Low battery only stops when asked
     let mut r = Rig::new();
     r.streaming();
     r.check(10, false, 30.0);
-    assert!(r.stopped().is_empty() && r.host.notifications.len() == 1); // the alert, no stop
+    assert!(r.stopped().is_empty() && r.host.notifications.len() == 1, "battery alert without stop");
     r.plugin.set_switch(&mut r.host, "batt-stop", true);
     r.check(10, false, 30.0);
     assert_eq!(r.stopped(), vec!["stop_stream None"]);
     assert_eq!(r.host.notifications.last().unwrap().1, "Phone battery is at 10%. Stopped streaming.");
-}
 
-#[test]
-fn monitoring_stops_for_heat_only_when_asked() {
+    // Heat only stops when asked
     let mut r = Rig::new();
     r.streaming();
-    r.plugin.set_switch(&mut r.host, "batt-stop", true); // battery is fine, so this stays out of it
+    r.plugin.set_switch(&mut r.host, "batt-stop", true);
     r.check(80, false, 50.0);
-    assert!(r.stopped().is_empty());
+    assert!(r.stopped().is_empty(), "batt-stop stays out of heat");
     r.plugin.set_switch(&mut r.host, "temp-stop", true);
     r.check(80, false, 50.0);
     assert_eq!(r.stopped().len(), 1);
     assert!(r.host.notifications.last().unwrap().1.contains("Stopped streaming"));
-}
 
-#[test]
-fn monitoring_stops_again_after_a_restart_past_the_limit() {
+    // Stops again after a restart past the limit
     let mut r = Rig::new();
     r.plugin.set_switch(&mut r.host, "temp-stop", true);
     for n in 0..2 {
         r.streaming();
         r.start(&format!("url-{n}"));
         r.check(80, false, 50.0);
-        assert_eq!(r.stopped().len(), 1);
+        assert_eq!(r.stopped().len(), 1, "restart round {n}");
         r.host.streaming = false;
         r.plugin.on_stream_stop(&mut r.host);
     }
 }
 
 #[test]
-fn monitoring_says_why_it_stopped_in_the_window_and_can_start_anyway() {
+fn auto_stop_banner_and_start_anyway_isolation() {
+    // Shown stream: banner explains why, Start anyway bypasses until charged past limit
     let mut r = Rig::new();
     r.streaming();
-    r.plugin.set_switch(&mut r.host, "batt-notify", false); // no notification: the banner still says it
+    r.plugin.set_switch(&mut r.host, "batt-notify", false);
     r.plugin.set_switch(&mut r.host, "batt-stop", true);
     r.start("url");
     r.check(15, false, 30.0);
@@ -363,20 +378,18 @@ fn monitoring_says_why_it_stopped_in_the_window_and_can_start_anyway() {
     assert_eq!(source_id.as_deref(), Some("phone-a"));
     r.plugin.on_issue_action(&mut r.host, &key, before.as_deref().unwrap());
 
-    r.streaming(); // the start went through: still low, but it keeps going
+    r.streaming();
     r.host.streaming = false;
     r.plugin.on_stream_stop(&mut r.host);
     r.streaming();
     r.start("url-2");
     r.check(14, false, 30.0);
-    assert!(r.stopped().is_empty());
-    r.check(30, true, 30.0); // charged up past the limit: the next drop stops it again
+    assert!(r.stopped().is_empty(), "start anyway keeps going");
+    r.check(30, true, 30.0);
     r.check(15, false, 30.0);
-    assert_eq!(r.stopped().len(), 1);
-}
+    assert_eq!(r.stopped().len(), 1, "charged past limit rearms stop");
 
-#[test]
-fn monitoring_start_anyway_for_heat_still_stops_for_battery() {
+    // Background stream: Start anyway for heat still stops for battery
     let mut r = Rig::new();
     r.streaming();
     r.behind("phone-b", "Pixel");
@@ -387,47 +400,33 @@ fn monitoring_start_anyway_for_heat_still_stops_for_battery() {
     let IssueDoes::StartAgain { source_id, before } = &issue.actions[0].does else { panic!("starts again") };
     assert_eq!(source_id.as_deref(), Some("phone-b"));
     r.plugin.on_issue_action(&mut r.host, &key, before.as_deref().unwrap());
-    r.streaming(); // streaming again
+    r.streaming();
     r.other("phone-b", json!({"battery": 80, "charging": false, "battery_temp_c": 50}));
-    assert!(r.stopped().is_empty());
+    assert!(r.stopped().is_empty(), "heat bypassed");
     r.other("phone-b", json!({"battery": 10, "charging": false, "battery_temp_c": 50}));
     assert_eq!(r.stopped(), vec!["stop_stream Some(\"phone-b\")"]);
 }
 
 #[test]
-fn monitoring_stops_quietly_with_notify_off() {
+fn auto_stop_quiet_and_charging_rules() {
+    // Stops quietly with notify off
     let mut r = Rig::new();
     r.streaming();
     r.plugin.set_switch(&mut r.host, "batt-notify", false);
     r.plugin.set_switch(&mut r.host, "temp-notify", false);
     r.plugin.set_switch(&mut r.host, "batt-stop", true);
     r.check(10, false, 50.0);
-    assert!(r.stopped().len() == 1 && r.host.notifications.is_empty());
-}
+    assert!(r.stopped().len() == 1 && r.host.notifications.is_empty(), "quiet stop");
 
-#[test]
-fn monitoring_charging_and_rising_never_stops() {
+    // Charging and rising never stops, falling on charger does
     let mut r = Rig::new();
     r.streaming();
     r.plugin.set_switch(&mut r.host, "batt-stop", true);
     r.check(10, true, 30.0);
     r.check(12, true, 30.0);
-    assert!(r.stopped().is_empty());
-    r.check(11, true, 30.0); // still dropping on the charger
-    assert_eq!(r.stopped().len(), 1);
-}
-
-#[test]
-fn monitoring_alert_settings_round_trip_and_defaults() {
-    let mut r = Rig::new();
-    assert_eq!(r.plugin.get_config(), json!({"battery_alert": 20, "temp_alert": 45, "battery_notify": true,
-                                             "battery_stop": false, "temp_notify": true, "temp_stop": false}));
-    let cfg = json!({"battery_alert": 30, "temp_alert": 50, "battery_notify": false, "battery_stop": true, "temp_notify": false, "temp_stop": true});
-    r.plugin.set_config(&cfg).unwrap();
-    assert_eq!(r.plugin.get_config(), cfg);
-    r.plugin.set_config(&json!({"battery_alert": 30, "temp_alert": 50, "battery_stop": "yes", "temp_notify": 0})).unwrap();
-    assert_eq!(r.plugin.get_config()["battery_stop"], json!(false));
-    assert_eq!(r.plugin.get_config()["temp_notify"], json!(true));
+    assert!(r.stopped().is_empty(), "rising on charger");
+    r.check(11, true, 30.0);
+    assert_eq!(r.stopped().len(), 1, "falling on charger");
 }
 
 #[test]
@@ -450,58 +449,21 @@ fn monitoring_poll_starts_daemon_fetch_thread() {
 }
 
 #[test]
-fn monitoring_bus_subscription_and_config() {
+fn bus_state_update_and_preset_or_device_refresh() {
     let mut r = Rig::new();
     r.plugin.set_config(&json!({"battery_alert": 30, "temp_alert": 50})).unwrap();
     assert_eq!((r.plugin.get_config()["battery_alert"].clone(), r.plugin.get_config()["temp_alert"].clone()), (json!(30), json!(50)));
     r.event(Event::PhoneStateUpdated { state: json!({"battery": 29, "charging": false, "battery_temp_c": 49}) });
     assert_eq!(r.plugin.battery.value, "29%");
     assert_eq!(r.plugin.temp.value, "49.0 °C");
-}
 
-#[test]
-fn odd_saved_values_load_as_the_spin_boxes_take_them() {
-    let mut p = MonitoringPlugin::new();
-    p.set_config(&json!({"battery_alert": "  40 ", "temp_alert": 100})).unwrap();
-    assert_eq!((p.battery_alert, p.temp_alert), (40, 65));
-    p.set_config(&json!({"battery_alert": 0, "temp_alert": true})).unwrap();
-    assert_eq!((p.battery_alert, p.temp_alert), (40, 35), "0 is skipped, True is 1");
-    assert!(p.set_config(&json!({"battery_alert": "lots"})).is_err());
-}
-
-#[test]
-fn a_stream_restarted_behind_the_panels_warns_again() {
-    let mut r = Rig::new();
-    r.streaming();
-    r.behind("other", "Pixel");
-    let low = json!({"battery": 5, "charging": false, "battery_temp_c": 25.0});
-    let warnings = |r: &Rig| r.host.notifications.len();
-    r.other("other", low.clone());
-    let once = warnings(&r);
-    assert_eq!(once, 1);
-    r.other("other", low.clone());
-    assert_eq!(warnings(&r), once, "said once");
-    r.host.background[0].session = 2;
-    r.plugin.others.clear();
-    r.event(Event::PhonePolled { source_id: "other".into(), session: 1, shown: false, state: low.clone() });
-    assert_eq!(warnings(&r), once, "a reading from before the restart is dropped");
-    r.event(Event::PhonePolled { source_id: "other".into(), session: 2, shown: false, state: low });
-    assert!(warnings(&r) > once, "the restarted stream's own warning");
-}
-
-#[test]
-fn the_bars_on_the_card_are_the_live_readings() {
-    let mut r = Rig::new();
-    let none = r.plugin.props();
-    assert_eq!((none["battery-has-level"].clone(), none["temp-has-level"].clone(), none["battery-value"].clone()), (json!(false), json!(false), json!("-")));
-    r.plugin.update_display(&mut r.host, 74, true, 38.5);
-    let p = r.plugin.props();
-    assert_eq!((p["battery-level"].clone(), p["battery-has-level"].clone(), p["battery-icon"].clone()), (json!(74), json!(true), json!("battery-charging")));
-    assert_eq!((p["temp-level"].clone(), p["temp-has-level"].clone(), p["temp-value"].clone()), (json!(38.5), json!(true), json!("38.5 °C")));
-    // The handles are where the warnings are set
-    assert_eq!((p["batt-alert"].clone(), p["temp-alert"].clone()), (json!(20), json!(45)));
-    r.plugin.on_stream_stop(&mut r.host);
-    assert_eq!(r.plugin.props()["battery-has-level"], json!(false), "no stream, no reading: the bar stays, empty");
+    r.host.calls.clear();
+    r.plugin.apply_preset(&mut r.host, &json!({"battery_alert": 33})).unwrap();
+    assert_eq!(r.plugin.battery_alert, 33);
+    assert!(r.host.calls.iter().any(|c| c.starts_with("set_ui_props card ") && c.contains("33")));
+    r.host.calls.clear();
+    r.plugin.on_profile_applied(&mut r.host);
+    assert!(r.host.calls.iter().any(|c| c.starts_with("set_ui_props card ")));
 }
 
 #[test]
@@ -525,29 +487,10 @@ fn the_declared_settings_round_trip() {
 }
 
 #[test]
-fn a_huge_saved_alert_is_held_to_the_bars_range() {
-    let t = Thresholds::from_saved(&json!({"battery_alert": 4_000_000_000_000_i64, "temp_alert": -5}));
-    assert_eq!((t.battery_alert, t.temp_alert), (95, 35));
-    assert_eq!(Thresholds::from_saved(&json!({"battery_alert": u64::MAX})).battery_alert, 95, "so battery_alert + 5 can't overflow");
-}
-
-#[test]
 fn forgetting_the_shown_stream_forgets_its_session_and_source() {
     let mut r = Rig::new();
     r.start("url");
     assert!(r.plugin.sid.is_some());
     r.plugin.on_stream_stop(&mut r.host);
     assert_eq!((r.plugin.shown_session, r.plugin.sid.clone()), (None, None));
-}
-
-#[test]
-fn a_preset_or_a_device_switch_refreshes_the_card() {
-    let mut r = Rig::new();
-    r.host.calls.clear();
-    r.plugin.apply_preset(&mut r.host, &json!({"battery_alert": 33})).unwrap();
-    assert_eq!(r.plugin.battery_alert, 33);
-    assert!(r.host.calls.iter().any(|c| c.starts_with("set_ui_props card ") && c.contains("33")));
-    r.host.calls.clear();
-    r.plugin.on_profile_applied(&mut r.host);
-    assert!(r.host.calls.iter().any(|c| c.starts_with("set_ui_props card ")));
 }

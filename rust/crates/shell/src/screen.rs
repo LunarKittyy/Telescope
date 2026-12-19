@@ -703,15 +703,20 @@ mod tests {
         decide(&seen(position, inner, frame, area, scale), (inner.0 as f64 / scale, inner.1 as f64 / scale), &Limits::new(least), Move::Yes)
     }
 
-    fn fit_in(position: Option<(i32, i32)>, inner: (u32, u32), frame: (u32, u32), area: Area, least: (f32, f32)) -> Option<Fit> {
-        fit_scaled(position, inner, frame, area, least, 1.0)
-    }
-
     #[test]
-    fn a_window_bigger_than_the_screen_is_cut_down_and_moved_in() {
-        // What the VM showed: 1380x900 inside, opened at 104,104 on a 1280x800 screen with a taskbar of 48
-        let fit = fit_in(Some((104, 104)), (1380, 900), FRAME, SCREEN, (560.0, 520.0)).unwrap();
-        assert_eq!(fit, Fit { position: Some((0, 0)), size: Some((1264, 713)) });
+    fn fitting_a_window_moves_or_shrinks_it_only_as_needed() {
+        let shifted = Area { x: 1920, y: 40, width: 1280, height: 720 };
+        let small = Area { x: 0, y: 0, width: 500, height: 400 };
+        for (case, position, inner, area, expected) in [
+            ("too large", Some((104, 104)), (1380, 900), SCREEN, Some(Fit { position: Some((0, 0)), size: Some((1264, 713)) })),
+            ("already fits", Some((100, 50)), (900, 600), SCREEN, None),
+            ("fits when moved", Some((600, 300)), (900, 600), SCREEN, Some(Fit { position: Some((1280 - 916, 752 - 639)), size: None })),
+            ("offset work area", Some((1900, 0)), (1380, 900), shifted, Some(Fit { position: Some((1920, 40)), size: Some((1264, 681)) })),
+            ("unknown position", None, (1380, 900), SCREEN, Some(Fit { position: None, size: Some((1264, 713)) })),
+            ("work area smaller than minimum", Some((0, 0)), (1380, 900), small, Some(Fit { position: None, size: Some((560, 520)) })),
+        ] {
+            assert_eq!(fit_scaled(position, inner, FRAME, area, MAIN_LEAST, 1.0), expected, "{case}");
+        }
     }
 
     #[test]
@@ -719,38 +724,6 @@ mod tests {
         assert_eq!(centred_over((100, 50), (1000, 700), (800, 600)), (200, 100));
         assert_eq!(centred_over((-1920, 40), (1000, 700), (1002, 700)), (-1921, 40));
         assert_eq!(centred_over((0, 0), (500, 400), (900, 700)), (-200, -150));
-    }
-
-    #[test]
-    fn a_window_that_fits_stays_as_it_is() {
-        assert_eq!(fit_in(Some((100, 50)), (900, 600), FRAME, SCREEN, (560.0, 520.0)), None);
-    }
-
-    #[test]
-    fn a_window_that_fits_but_sticks_out_is_moved_not_resized() {
-        let fit = fit_in(Some((600, 300)), (900, 600), FRAME, SCREEN, (560.0, 520.0)).unwrap();
-        assert_eq!(fit, Fit { position: Some((1280 - 916, 752 - 639)), size: None });
-    }
-
-    #[test]
-    fn the_taskbar_is_left_alone_wherever_the_work_area_starts() {
-        let top_bar = Area { x: 1920, y: 40, width: 1280, height: 720 };
-        let fit = fit_in(Some((1900, 0)), (1380, 900), FRAME, top_bar, (560.0, 520.0)).unwrap();
-        assert_eq!(fit, Fit { position: Some((1920, 40)), size: Some((1264, 681)) });
-    }
-
-    #[test]
-    fn a_window_whose_position_is_unknown_is_only_cut_down() {
-        let fit = fit_in(None, (1380, 900), FRAME, SCREEN, (560.0, 520.0)).unwrap();
-        assert_eq!(fit, Fit { position: None, size: Some((1264, 713)) });
-    }
-
-    #[test]
-    fn a_small_screen_never_takes_it_under_its_minimum() {
-        let small = Area { x: 0, y: 0, width: 500, height: 400 };
-        let fit = fit_in(Some((0, 0)), (1380, 900), FRAME, small, (560.0, 520.0)).unwrap();
-        assert_eq!(fit.size, Some((560, 520)));
-        assert_eq!(fit.position, None, "still at the corner, which keeps its title bar");
     }
 
     // A 1920x1080 screen, as the Windows laptop has it, with a taskbar of 48 physical pixels on one edge. Settings (940x680 logical) and the
@@ -776,43 +749,31 @@ mod tests {
     }
 
     #[test]
-    fn settings_at_150_percent_stops_above_a_taskbar_at_the_bottom() {
-        // What the laptop showed: 1432x1076 outside on a work area of 1032, its bottom under the taskbar
-        let fit = fit_scaled(Some((244, 0)), px(SETTINGS, 1.5), WINDOWS_FRAME, bar("bottom"), SETTINGS_LEAST, 1.5).unwrap();
-        assert_eq!(fit, Fit { position: None, size: Some((1410, 976)) });
-    }
+    fn fitting_at_150_percent_leaves_room_for_the_taskbar_on_every_edge() {
+        for (edge, position) in [("bottom", None), ("top", Some((244, 48)))] {
+            let fit = fit_scaled(Some((244, 0)), px(SETTINGS, 1.5), WINDOWS_FRAME, bar(edge), SETTINGS_LEAST, 1.5);
+            assert_eq!(fit, Some(Fit { position, size: Some((1410, 976)) }), "Settings, taskbar at the {edge}");
+        }
 
-    #[test]
-    fn a_taskbar_at_the_top_moves_the_window_below_it() {
-        let fit = fit_scaled(Some((244, 0)), px(SETTINGS, 1.5), WINDOWS_FRAME, bar("top"), SETTINGS_LEAST, 1.5).unwrap();
-        assert_eq!(fit, Fit { position: Some((244, 48)), size: Some((1410, 976)) });
-    }
-
-    #[test]
-    fn a_taskbar_at_the_left_or_right_cuts_the_width_and_keeps_clear_of_it() {
         let main = px(MAIN, 1.5);
-        assert_eq!(main, (2070, 1350));
-        let left = fit_scaled(Some((0, 0)), main, (16, 39), bar("left"), MAIN_LEAST, 1.5).unwrap();
-        assert_eq!(left, Fit { position: Some((48, 0)), size: Some((1856, 1041)) });
-        let right = fit_scaled(Some((60, 0)), main, (16, 39), bar("right"), MAIN_LEAST, 1.5).unwrap();
-        assert_eq!(right, Fit { position: Some((0, 0)), size: Some((1856, 1041)) });
+        assert_eq!(main, (2070, 1350), "main window before fitting");
+        for (edge, start, end) in [("left", (0, 0), (48, 0)), ("right", (60, 0), (0, 0))] {
+            let fit = fit_scaled(Some(start), main, FRAME, bar(edge), MAIN_LEAST, 1.5);
+            assert_eq!(fit, Some(Fit { position: Some(end), size: Some((1856, 1041)) }), "main window, taskbar at the {edge}");
+        }
     }
 
     #[test]
-    fn the_main_window_at_125_percent_is_cut_to_the_work_area() {
+    fn fitting_uses_the_physical_size_at_each_scale() {
         let main = px(MAIN, 1.25);
-        assert_eq!(main, (1725, 1125));
-        let fit = fit_scaled(Some((0, 0)), main, (16, 39), bar("bottom"), MAIN_LEAST, 1.25).unwrap();
-        assert_eq!(fit, Fit { position: None, size: Some((1725, 993)) });
-    }
+        assert_eq!(main, (1725, 1125), "main window before fitting at 125%");
+        let fit = fit_scaled(Some((0, 0)), main, FRAME, bar("bottom"), MAIN_LEAST, 1.25);
+        assert_eq!(fit, Some(Fit { position: None, size: Some((1725, 993)) }), "main window after fitting at 125%");
 
-    #[test]
-    fn what_fits_at_one_scale_is_cut_when_the_scale_grows() {
-        // 1100x700 logical is fine at 100% and 125%, and 150% makes it 1650x1050 inside on a work area of 1032 high
-        let at = |scale: f64| fit_scaled(Some((100, 40)), px((1100.0, 700.0), scale), WINDOWS_FRAME, bar("bottom"), SETTINGS_LEAST, scale);
-        assert_eq!(at(1.0), None);
-        assert_eq!(at(1.25), None);
-        assert_eq!(at(1.5), Some(Fit { position: Some((100, 0)), size: Some((1650, 976)) }));
+        for (scale, expected) in [(1.0, None), (1.25, None), (1.5, Some(Fit { position: Some((100, 0)), size: Some((1650, 976)) }))] {
+            let fit = fit_scaled(Some((100, 40)), px((1100.0, 700.0), scale), WINDOWS_FRAME, bar("bottom"), SETTINGS_LEAST, scale);
+            assert_eq!(fit, expected, "1100 × 700 Settings window at scale {scale}");
+        }
     }
 
     #[test]
@@ -823,23 +784,22 @@ mod tests {
     }
 
     #[test]
-    fn a_work_area_smaller_than_the_minimum_leaves_the_minimum() {
-        // A tiny screen: the minimum (in logical pixels, at the scale) wins
+    fn fitting_a_window_respects_its_minimum_at_each_scale() {
         let tiny = Area { x: 0, y: 0, width: 700, height: 500 };
-        let fit = fit_scaled(Some((0, 0)), px(MAIN, 1.5), (16, 39), tiny, MAIN_LEAST, 1.5).unwrap();
-        assert_eq!(fit.size, Some((840, 780)), "560x520 at 150%");
-        assert_eq!(fit.position, None, "its corner and title bar stay on the screen");
-        let fit = fit_scaled(Some((0, 0)), px(MAIN, 1.25), (16, 39), tiny, MAIN_LEAST, 1.25).unwrap();
-        assert_eq!(fit.size, Some((700, 650)), "560x520 at 125%");
-    }
+        for (scale, size) in [(1.5, (840, 780)), (1.25, (700, 650))] {
+            let fit = fit_scaled(Some((0, 0)), px(MAIN, scale), FRAME, tiny, MAIN_LEAST, scale)
+                .unwrap_or_else(|| panic!("tiny work area at scale {scale}: expected a resize"));
+            assert_eq!(fit.size, Some(size), "tiny work area at scale {scale}");
+            if scale == 1.5 {
+                assert_eq!(fit.position, None, "tiny work area at scale {scale}: keep the title bar at the corner");
+            }
+        }
 
-    #[test]
-    fn the_least_size_is_logical_so_it_grows_with_the_scale() {
         let area = Area { x: 0, y: 0, width: 1000, height: 700 };
-        let at = |scale: f64| fit_scaled(None, px(MAIN, scale), (16, 39), area, MAIN_LEAST, scale).unwrap().size.unwrap();
-        assert_eq!(at(1.0), (984, 661));
-        assert_eq!(at(1.25), (984, 661));
-        assert_eq!(at(1.5), (984, 780), "the height is cut no further than 520 logical");
+        for (scale, size) in [(1.0, (984, 661)), (1.25, (984, 661)), (1.5, (984, 780))] {
+            let fit = fit_scaled(None, px(MAIN, scale), FRAME, area, MAIN_LEAST, scale);
+            assert_eq!(fit.and_then(|fit| fit.size), Some(size), "short work area at scale {scale}");
+        }
     }
 
     #[test]

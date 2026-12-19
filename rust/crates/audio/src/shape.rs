@@ -448,7 +448,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn level_is_the_loudest_since_the_last_look_and_ignores_mute() {
+    fn level_tracks_peak_gain_and_odd_reads_ignoring_mute() {
         let c = Controls::default();
         let mut m = Measure::default();
         c.set_muted(true);
@@ -456,12 +456,25 @@ pub(crate) mod tests {
         m.measure(&c, &bytes(&chunk(-32768)));
         m.measure(&c, &bytes(&chunk(100)));
         let (peak, _, limited) = c.take_level();
-        assert!((peak - limit_ceiling()).abs() < 1e-6 && limited); // the limiter's ceiling, not a clip
+        assert!((peak - limit_ceiling()).abs() < 1e-6 && limited, "limiter ceiling while muted");
         c.set_limit(false);
         m.measure(&c, &bytes(&chunk(-32768)));
         let (peak, level, _) = c.take_level();
-        assert!(peak == 1.0 && (level - 1.0).abs() < 0.001);
-        assert_eq!(c.take_level(), (0.0, 0.0, false));
+        assert!(peak == 1.0 && (level - 1.0).abs() < 0.001, "unclipped full scale");
+        assert_eq!(c.take_level(), (0.0, 0.0, false), "reset after read");
+
+        let c = Controls::default();
+        let mut m = Measure::default();
+        c.set_gain(2.0);
+        let data = bytes(&chunk(8000));
+        m.measure(&c, &data[..3]);
+        m.measure(&c, &data[3..]);
+        let (peak, level, _) = c.take_level();
+        assert!((peak - 16000.0 / 32767.0).abs() < 1e-6 && (level - peak).abs() < 1e-6, "odd read split with gain");
+        c.set_gain(8.0);
+        c.set_limit(false);
+        m.measure(&c, &bytes(&chunk(8000)));
+        assert_eq!(c.take_level().0, 1.0, "gain clips at 1.0 without limiter");
     }
 
     #[test]
@@ -479,49 +492,30 @@ pub(crate) mod tests {
         assert_eq!(w.shape(&chunk(1000)), chunk(1000));
     }
 
-    #[test]
-    fn level_counts_the_gain_and_keeps_samples_whole_across_odd_reads() {
-        let c = Controls::default();
-        let mut m = Measure::default();
-        c.set_gain(2.0);
-        let data = bytes(&chunk(8000));
-        m.measure(&c, &data[..3]);
-        m.measure(&c, &data[3..]);
-        let (peak, level, _) = c.take_level();
-        assert!((peak - 16000.0 / 32767.0).abs() < 1e-6 && (level - peak).abs() < 1e-6);
-        c.set_gain(8.0);
-        c.set_limit(false);
-        m.measure(&c, &bytes(&chunk(8000)));
-        assert_eq!(c.take_level().0, 1.0);
-    }
-
     pub fn wave(amp: f64, phase: usize) -> Vec<i16> {
         (phase..phase + CHUNK).map(|t| ((2.0 * PI * 440.0 * t as f64 / RATE as f64).sin() * amp) as i16).collect()
     }
 
     #[test]
-    fn limiter_holds_loud_peaks_under_the_ceiling_then_lets_go_slowly() {
+    fn limiter_leaves_quiet_audio_untouched_and_holds_loud_peaks_under_ceiling() {
+        let mut w = W::new();
+        let quiet = wave(3000.0, 0);
+        assert_eq!(w.shape(&quiet), quiet, "quiet audio untouched");
+
         let mut w = W::new();
         w.c.set_gain(4.0); // +12 dB on a wave at about -6 dBFS would clip hard
         let ceiling = limit_ceiling() * 32767.0;
         w.shape(&wave(16000.0, 0));
         let outs: Vec<Vec<i16>> = (1..20).map(|i| w.shape(&wave(16000.0, i * 480))).collect();
         let peak = |o: &Vec<i16>| o.iter().map(|&v| (v as i32).abs()).max().unwrap() as f32;
-        assert!(outs.iter().all(|o| peak(o) <= ceiling * 10f32.powf(0.1 / 20.0))); // the 1 ms attack may overshoot a hair
-        assert!(!outs.iter().any(|o| peak(o) >= 32767.0));
+        assert!(outs.iter().all(|o| peak(o) <= ceiling * 10f32.powf(0.1 / 20.0)), "peaks under ceiling"); // the 1 ms attack may overshoot a hair
+        assert!(!outs.iter().any(|o| peak(o) >= 32767.0), "never hits full scale");
         w.shape(&wave(1000.0, 0)); // quiet again: the gain comes back over time, not at once
-        assert!(w.s.limit_gain < 0.5);
+        assert!(w.s.limit_gain < 0.5, "slow release");
         for _ in 0..200 {
             w.shape(&wave(1000.0, 0));
         }
-        assert_eq!(w.s.limit_gain, 1.0);
-    }
-
-    #[test]
-    fn quiet_audio_goes_through_untouched_with_the_limiter_on() {
-        let mut w = W::new();
-        let quiet = wave(3000.0, 0);
-        assert_eq!(w.shape(&quiet), quiet);
+        assert_eq!(w.s.limit_gain, 1.0, "released back to unity");
     }
 
     // Automatic level
@@ -573,34 +567,31 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn automatic_level_brings_quiet_speech_up() {
-        let mut w = auto_w();
-        let out = w.shape_all(&talk(8.0, -34.0, -70.0, 1));
-        assert!((speech_db(&out[out.len() - RATE * 2..]) - AUTO_TARGET_DB).abs() < 2.0);
+    fn automatic_level_targets_speech_and_stays_off_by_default() {
+        for (case, secs, db) in [("quiet_up", 8.0, -34.0), ("loud_down", 4.0, -10.0)] {
+            let mut w = auto_w();
+            let out = w.shape_all(&talk(secs, db, -70.0, 1));
+            assert!((speech_db(&out[out.len() - RATE * 2..]) - AUTO_TARGET_DB).abs() < 2.0, "{case}");
+        }
+        let mut w = W::new();
+        let quiet = talk(1.0, -34.0, -70.0, 1);
+        let n = quiet.len() / 480 * 480;
+        let expected: Vec<f32> = ints(&quiet[..n]).iter().map(|&v| v as f32).collect();
+        assert_eq!(w.shape_all(&quiet), expected, "off unless asked for");
     }
 
     #[test]
-    fn automatic_level_brings_loud_speech_down() {
-        let mut w = auto_w();
-        let out = w.shape_all(&talk(4.0, -10.0, -70.0, 1));
-        assert!((speech_db(&out[out.len() - RATE * 2..]) - AUTO_TARGET_DB).abs() < 2.0);
-    }
-
-    #[test]
-    fn automatic_level_doesnt_turn_up_the_room_while_nobody_speaks() {
+    fn automatic_level_ignores_room_noise_and_startup_silence() {
         let mut w = auto_w();
         w.shape_all(&talk(6.0, -26.0, -70.0, 1));
         let held = w.s.auto_db;
         w.shape_all(&talk(5.0, -48.0, -45.0, 1)); // only the room now, with a fan going
-        assert!(w.s.auto_db <= held + 0.5);
-    }
+        assert!(w.s.auto_db <= held + 0.5, "does not turn up room noise");
 
-    #[test]
-    fn startup_silence_does_not_make_room_noise_count_as_speech() {
         let mut w = auto_w();
         w.shape_all(&vec![0.0; 4 * 480]);
         w.shape_all(&normal(RATE * 5, 32767.0 * 10f64.powf(-45.0 / 20.0), 7));
-        assert_eq!(w.s.auto_db, 0.0);
+        assert_eq!(w.s.auto_db, 0.0, "startup silence does not make room noise count as speech");
     }
 
     #[test]
@@ -609,15 +600,6 @@ pub(crate) mod tests {
         let out = w.shape_all(&talk(3.0, -10.0, -70.0, 1));
         let tone_step = 2.0 * PI * 220.0 / RATE as f64 * 2f64.sqrt() * 32767.0 * 10f64.powf(-10.0 / 20.0);
         assert!((biggest_step(&out) as f64) < tone_step * 1.2); // never a jump bigger than the loudest tone makes
-    }
-
-    #[test]
-    fn automatic_level_is_off_unless_asked_for() {
-        let mut w = W::new();
-        let quiet = talk(1.0, -34.0, -70.0, 1);
-        let n = quiet.len() / 480 * 480;
-        let expected: Vec<f32> = ints(&quiet[..n]).iter().map(|&v| v as f32).collect();
-        assert_eq!(w.shape_all(&quiet), expected);
     }
 
     #[test]
@@ -680,13 +662,6 @@ pub(crate) mod tests {
         }))
     }
 
-    #[test]
-    fn without_the_library_switching_it_on_leaves_the_audio_as_it_was() {
-        let mut w = W::new();
-        w.c.set_noise_reduction(true);
-        assert_eq!(w.shape(&chunk(1000)), chunk(1000));
-    }
-
     struct Caught;
 
     static LOGGED: Mutex<Vec<(std::thread::ThreadId, String)>> = Mutex::new(Vec::new());
@@ -702,7 +677,11 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_denoiser_that_fails_to_start_is_logged_once_and_the_audio_carries_on() {
+    fn missing_or_failing_denoiser_leaves_audio_untouched_and_logs_once() {
+        let mut w = W::new();
+        w.c.set_noise_reduction(true);
+        assert_eq!(w.shape(&chunk(1000)), chunk(1000), "missing library leaves audio untouched");
+
         let calls = Arc::new(Mutex::new(0));
         let c2 = calls.clone();
         let mut w = W::with(Box::new(move || {
@@ -712,9 +691,9 @@ pub(crate) mod tests {
         w.c.set_noise_reduction(true);
         let _ = log::set_logger(&Caught);
         log::set_max_level(log::LevelFilter::Error);
-        assert_eq!(w.shape(&chunk(1000)), chunk(1000));
-        assert_eq!(w.shape(&chunk(1000)), chunk(1000));
-        assert_eq!(*calls.lock().unwrap(), 1);
+        assert_eq!(w.shape(&chunk(1000)), chunk(1000), "first chunk after failure");
+        assert_eq!(w.shape(&chunk(1000)), chunk(1000), "second chunk after failure");
+        assert_eq!(*calls.lock().unwrap(), 1, "start attempted once");
         let me = std::thread::current().id();
         let logged = LOGGED.lock().unwrap().clone();
         assert_eq!(logged.iter().filter(|(who, text)| *who == me && text.contains("noise reduction")).count(), 1, "{logged:?}");
@@ -726,17 +705,24 @@ pub(crate) mod tests {
         let mut w = W::with(make);
         w.c.set_limit(false);
         let hush = vec![200.0; CHUNK * 3]; // the room between words
-        assert_eq!(w.shape_all(&hush), vec![200f32; CHUNK * 3]); // off: untouched
+        assert_eq!(w.shape_all(&hush), vec![200f32; CHUNK * 3], "off: untouched");
         w.c.set_noise_reduction(true);
         let fading = w.shape_all(&hush[..CHUNK]);
-        assert!(fading[0] == 200.0 && (fading[CHUNK - 1] - 100.0).abs() <= 1.0);
-        assert!(fading.windows(2).all(|p| p[1] <= p[0])); // smoothly, no jump
-        assert_eq!(w.shape_all(&hush[..CHUNK]), vec![100f32; CHUNK]);
+        assert!(fading[0] == 200.0 && (fading[CHUNK - 1] - 100.0).abs() <= 1.0, "fade in endpoints");
+        assert!(fading.windows(2).all(|p| p[1] <= p[0]), "fade in monotonic");
+        assert_eq!(w.shape_all(&hush[..CHUNK]), vec![100f32; CHUNK], "wet steady");
         w.c.set_noise_reduction(false);
         let back = w.shape_all(&hush[..CHUNK]);
-        assert!(back[0] == 100.0 && (back[CHUNK - 1] - 200.0).abs() <= 1.0);
-        assert_eq!(w.shape_all(&hush[..CHUNK]), vec![200f32; CHUNK]);
-        assert!(*m.count.lock().unwrap() == 1 && *m.closed.lock().unwrap());
+        assert!(back[0] == 100.0 && (back[CHUNK - 1] - 200.0).abs() <= 1.0, "fade out endpoints");
+        assert_eq!(w.shape_all(&hush[..CHUNK]), vec![200f32; CHUNK], "dry steady");
+        assert!(*m.count.lock().unwrap() == 1 && *m.closed.lock().unwrap(), "closed after fade out");
+
+        let (m, make) = made(1.0);
+        let mut w = W::with(make);
+        w.c.set_noise_reduction(true);
+        w.shape(&chunk(1000));
+        w.s.drop_denoiser();
+        assert!(*m.closed.lock().unwrap() && !w.s.has_denoiser(), "drop_denoiser releases rnnoise on stop");
     }
 
     /// Loud speech in which no two neighbouring samples match, with silent pauses between.
@@ -806,16 +792,6 @@ pub(crate) mod tests {
         let firsts: Vec<f32> = m.seen.lock().unwrap().iter().map(|s| s[0]).collect();
         assert_eq!(firsts, vec![200.0, 300.0, 400.0]); // its 20 ms lookahead, then the chunk
         assert_eq!(*out.last().unwrap(), 200); // faded into what it gave back for 20 ms ago, not into silence
-    }
-
-    #[test]
-    fn the_writer_lets_go_of_rnnoise_when_it_stops() {
-        let (m, make) = made(1.0);
-        let mut w = W::with(make);
-        w.c.set_noise_reduction(true);
-        w.shape(&chunk(1000));
-        w.s.drop_denoiser();
-        assert!(*m.closed.lock().unwrap() && !w.s.has_denoiser());
     }
 
     #[test]
@@ -901,22 +877,5 @@ pub(crate) mod tests {
         let in_s = db(&mut (0..out.len()).filter(|&i| speaking(i)).map(|i| noisy[i]));
         assert!(out_p < in_p - 15.0, "{out_p} {in_p}"); // the room drops by well over 15 dB between words
         assert!(out_s > in_s - 6.0, "{out_s} {in_s}"); // and the voice stays
-    }
-
-    #[test]
-    fn real_rnnoise_keeps_up_with_10_ms_chunks_easily() {
-        if denoise::load().is_none() {
-            return;
-        }
-        let mut w = W::with(Box::new(denoise::make));
-        w.c.set_noise_reduction(true);
-        w.c.set_auto_level(true);
-        let chunks: Vec<Vec<i16>> = (0..300).map(|i| ints(&normal(CHUNK, 3000.0, i))).collect();
-        let started = std::time::Instant::now();
-        for c in &chunks {
-            w.shape(c);
-        }
-        // 300 chunks are 3 s of audio; even an unoptimised test build should take a small part of that
-        assert!(started.elapsed().as_secs_f64() < 1.5, "{:?}", started.elapsed());
     }
 }

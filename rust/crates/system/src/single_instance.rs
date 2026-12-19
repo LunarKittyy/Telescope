@@ -811,9 +811,9 @@ mod tests {
     }
 
     #[test]
-    fn an_mcp_connection_stays_open_and_the_lock_still_answers_raises_meanwhile() {
+    fn mcp_connection_handles_split_handshake_and_concurrent_raises() {
         let on = Arc::new(std::sync::atomic::AtomicBool::new(true));
-        let server = mcp_running("mcp-stays", on);
+        let server = mcp_running("mcp-stays", on.clone());
         let mut conn = connect_mcp(&server.run.address, &server.run.key_path()).expect("let in");
         conn.write_all(b"hello\n").unwrap();
         let mut got = [0u8; 2];
@@ -824,32 +824,12 @@ mod tests {
         conn.read_exact(&mut got).unwrap();
         assert_eq!(&got, b"7\n", "and the connection is still the same one");
         assert_eq!(server.run.raises(), 1);
-    }
 
-    #[test]
-    fn an_mcp_connection_needs_the_key_and_is_turned_away_with_a_reason_while_off() {
-        let on = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let server = mcp_running("mcp-refused", on.clone());
-        assert_eq!(connect_mcp(&server.run.address, &server.run.key_path()).err(), Some(McpRefused::Said("MCP is off".into())));
-        on.store(true, std::sync::atomic::Ordering::SeqCst);
-        assert!(connect_mcp(&server.run.address, &server.run.key_path()).is_ok(), "switched on, the next try gets in");
-        let wrong = server.run.says(b"mcp:{\"key\":\"nope\"}\n");
-        assert!(String::from_utf8_lossy(&wrong).contains("rejected the request"), "{}", String::from_utf8_lossy(&wrong));
-        let missing = server.run.says(b"mcp:\n");
-        assert!(String::from_utf8_lossy(&missing).contains("rejected the request"));
-        // Not running at all
-        assert_eq!(connect_mcp(&test_address("mcp-nobody"), &server.run.key_path()).err(), Some(McpRefused::NotRunning));
-        assert_eq!(connect_mcp(&server.run.address, &server.run.dir.join("no-key")).err(), Some(McpRefused::NotRunning));
-    }
-
-    #[test]
-    fn a_handshake_that_arrives_in_pieces_still_gets_in_and_what_follows_it_is_kept() {
-        let on = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        // Handshake arriving in pieces still gets in and keeps what follows it
         let server = mcp_running("mcp-pieces", on);
         let key = std::fs::read_to_string(server.run.key_path()).unwrap();
         let line = format!("mcp:{}\nfirst\n", json!({"key": key.trim()}));
         let mut conn = connect(&server.run.address, Duration::from_secs(5)).unwrap();
-        // Split inside the prefix, inside the JSON and right after the newline, with a pause between each
         let (a, rest) = line.as_bytes().split_at(2);
         let (b, rest) = rest.split_at(9);
         let newline = rest.iter().position(|c| *c == b'\n').unwrap() + 1;
@@ -871,20 +851,28 @@ mod tests {
     }
 
     #[test]
-    fn a_handshake_that_never_ends_is_dropped() {
-        let on = Arc::new(std::sync::atomic::AtomicBool::new(true));
-        let server = mcp_running("mcp-endless", on);
+    fn mcp_handshake_auth_refusal_oversize_and_absent_server() {
+        let on = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let server = mcp_running("mcp-refused", on.clone());
+        assert_eq!(connect_mcp(&server.run.address, &server.run.key_path()).err(), Some(McpRefused::Said("MCP is off".into())));
+        on.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert!(connect_mcp(&server.run.address, &server.run.key_path()).is_ok(), "switched on, the next try gets in");
+        let wrong = server.run.says(b"mcp:{\"key\":\"nope\"}\n");
+        assert!(String::from_utf8_lossy(&wrong).contains("rejected the request"), "{}", String::from_utf8_lossy(&wrong));
+        let missing = server.run.says(b"mcp:\n");
+        assert!(String::from_utf8_lossy(&missing).contains("rejected the request"));
+        assert_eq!(connect_mcp(&test_address("mcp-nobody"), &server.run.key_path()).err(), Some(McpRefused::NotRunning));
+        assert_eq!(connect_mcp(&server.run.address, &server.run.dir.join("no-key")).err(), Some(McpRefused::NotRunning));
+
+        // Handshake that never ends is dropped and subsequent connections still work
         let mut conn = connect(&server.run.address, Duration::from_secs(5)).unwrap();
         conn.write_all(&[MCP, &vec![b'x'; MCP_HANDSHAKE_MAX]].concat()).unwrap();
         let mut reply = Vec::new();
-        // Closed on us, which with bytes left unread can show as a reset
         let _ = conn.read_to_end(&mut reply);
-        assert!(reply.is_empty(), "{}", String::from_utf8_lossy(&reply));
+        assert!(reply.is_empty(), "endless: {}", String::from_utf8_lossy(&reply));
         assert!(connect_mcp(&server.run.address, &server.run.key_path()).is_ok(), "and the next connection is served");
-    }
 
-    #[test]
-    fn a_copy_without_an_mcp_server_says_so() {
+        // A copy without an MCP server says so
         let run = Running::new("no-mcp");
         let reply = run.says(&[MCP, b"{\"key\":\"x\"}\n"].concat());
         assert!(String::from_utf8_lossy(&reply).contains("no MCP server"), "{}", String::from_utf8_lossy(&reply));
@@ -892,14 +880,11 @@ mod tests {
     }
 
     #[test]
-    fn a_running_telescope_answers_a_raise_with_ok() {
+    fn raise_listener_answers_closes_and_ignores_wrong_messages() {
         let run = Running::new("answers");
         assert_eq!(run.raise(), b"ok");
         assert_eq!(run.raises(), 1);
-    }
 
-    #[test]
-    fn listen_for_raise_invokes_callback_and_closes_connection() {
         let run = Running::new("closes");
         let mut c = connect(&run.address, Duration::from_secs(5)).unwrap();
         c.write_all(&[RAISE, user_token().as_bytes()].concat()).unwrap();
@@ -908,10 +893,7 @@ mod tests {
         assert_eq!(&reply, b"ok");
         assert_eq!(run.raises(), 1, "raised before it answered");
         assert_eq!(c.read(&mut reply).unwrap(), 0, "and closed after");
-    }
 
-    #[test]
-    fn listen_for_raise_ignores_wrong_message_and_timeouts() {
         let run = Running::new("wrong");
         assert_eq!(run.says(b"other"), b"");
         assert_eq!(run.raises(), 0);
@@ -919,21 +901,17 @@ mod tests {
     }
 
     #[test]
-    fn a_connection_that_fails_to_come_in_doesnt_stop_the_listener() {
+    fn raise_listener_survives_accept_error_and_silent_peer() {
         let mut tries = 0;
         let run = Running::at(test_address("accept-fails"), "accept-fails", write_control_key, move |accept| {
             tries += 1;
             if tries == 1 { Err(ErrorKind::TimedOut.into()) } else { accept() }
         });
-        assert_eq!(run.raise(), b"ok");
-    }
+        assert_eq!(run.raise(), b"ok", "accept error");
 
-    #[test]
-    fn a_silent_connection_does_not_stop_later_raises() {
-        // Anything on this machine that connects and says nothing used to block the listener for good
         let run = Running::new("silent-peer");
         let silent = connect(&run.address, Duration::from_secs(5)).unwrap();
-        assert_eq!(run.raise(), b"ok");
+        assert_eq!(run.raise(), b"ok", "silent peer");
         drop(silent);
     }
 
@@ -955,14 +933,11 @@ mod tests {
     }
 
     #[test]
-    fn the_listener_only_raises_for_the_same_user() {
+    fn listener_isolates_other_users_on_raise_and_shared_port() {
         let run = Running::new("other-user");
         assert_eq!(run.says(&[RAISE, b"0000000000000000"].concat()), b"other");
         assert_eq!(run.raises(), 0);
-    }
 
-    #[test]
-    fn another_users_telescope_on_a_shared_port_answers_other() {
         let address = test_address("shared-port");
         let Acquired::Lock(lock) = acquire(&address, Duration::ZERO) else { panic!("no lock") };
         std::thread::spawn(move || {
@@ -992,46 +967,37 @@ mod tests {
     }
 
     #[test]
-    fn an_action_reaches_the_running_copy_with_its_key() {
+    fn actions_reach_running_copy_alongside_raises() {
         let run = Running::new("action");
         let request = json!({"action": "camera.torch", "params": {"mode": "on"}});
         assert_eq!(send_action(&run.address, &run.key_path(), &request), (true, "Torch: on".into()));
         assert_eq!(*run.actions.lock().unwrap(), [request], "the key isn't passed on");
         #[cfg(unix)]
         assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(run.key_path()).unwrap().permissions()) & 0o077, 0, "nobody else can read it");
+        assert_eq!(run.raise(), b"ok", "raise still works next to actions");
     }
 
     #[test]
-    fn an_action_without_the_right_key_is_turned_down() {
+    fn actions_refuse_bad_unwritten_or_missing_keys() {
+        // Wrong key turned down
         let run = Running::new("action-no-key");
         std::fs::write(run.key_path(), "not-the-key").unwrap();
         let (ok, text) = send_action(&run.address, &run.key_path(), &json!({"action": "camera.torch"}));
-        assert!(!ok && text.contains("rejected the request"), "{text}");
+        assert!(!ok && text.contains("rejected the request"), "wrong key: {text}");
         assert!(run.actions.lock().unwrap().is_empty());
-    }
 
-    #[test]
-    fn an_action_with_nothing_running() {
+        // Nothing running
         let dir = std::env::temp_dir().join(format!("telescope-si-idle-{}", std::process::id()));
         assert_eq!(send_action(&test_address("idle"), &dir.join("no-key"), &json!({"list": true})), (false, "Telescope isn't running.".into()));
-    }
 
-    #[test]
-    fn a_raise_still_works_next_to_actions() {
-        let run = Running::new("raise-and-action");
-        assert!(send_action(&run.address, &run.key_path(), &json!({"action": "x"})).0);
-        assert_eq!(run.raise(), b"ok");
-    }
-
-    #[test]
-    fn an_action_when_the_key_couldnt_be_written() {
+        // Key couldn't be written
         let run = Running::with_key("action-unwritten", |path| {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, "old-run").unwrap();
             None
         });
         let (ok, text) = send_action(&run.address, &run.key_path(), &json!({"action": "x"}));
-        assert!(!ok && text.contains("Restart it"), "{text}");
+        assert!(!ok && text.contains("Restart it"), "unwritten key: {text}");
     }
 
     #[test]
@@ -1061,7 +1027,7 @@ mod tests {
     }
 
     #[test]
-    fn nothing_listening_means_not_running_and_bad_words_are_refused() {
+    fn not_running_bad_action_args_taken_lock_and_relaunch_wait() {
         let address = test_address("none");
         let dir = std::env::temp_dir().join(format!("telescope-si-none-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1071,13 +1037,10 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(action_request(&["a".into(), "novalue".into()]), Err("'novalue' isn't NAME=VALUE".into()));
         assert_eq!(action_request(&["a".into(), "=x".into()]), Err("'=x' isn't NAME=VALUE".into()));
-    }
 
-    #[test]
-    fn a_lock_that_answers_nothing_says_so_and_a_relaunch_waits_for_the_old_copy() {
+        // A lock that answers nothing says so, and a relaunch waits for the old copy to let go
         let address = test_address("silent");
         let Acquired::Lock(lock) = acquire(&address, Duration::ZERO) else { panic!("no lock") };
-        // Something holding the lock that isn't a Telescope: it accepts and closes without a word
         let silent = std::thread::spawn(move || {
             if let Ok(conn) = lock.accept() {
                 drop(conn);
@@ -1086,23 +1049,18 @@ mod tests {
         });
         assert!(matches!(acquire(&address, Duration::ZERO), Acquired::Taken));
         assert!(notice(&Acquired::Taken, &address).unwrap().1.contains("single-instance lock"));
-        // The old copy lets go within the wait: the new one gets the lock
         assert!(matches!(acquire(&address, Duration::from_secs(5)), Acquired::Lock(_)));
         silent.join().unwrap();
     }
 
-    // What Python's user_token() makes of the same names (sha256 of "user\0session", 16 hex digits), so either app's raise is the other's
+    // What Python's user_token() makes of the same names (sha256 of "user\0session", 16 hex digits), plus per-user/dev addresses
     #[test]
-    fn the_user_token_is_the_one_python_makes() {
+    fn user_token_and_per_user_dev_profile_addresses() {
         assert_eq!(token_of("alice", ""), "bfebef88e4b36874");
         assert_eq!(token_of("win", ""), "20ac7ff5c3b32ba5");
         assert_eq!(token_of("bob", ""), "fa73b451489b2b37");
-        // A Windows session number goes in after a NUL, as Python's f"{user}\0{session}" has it
         assert_ne!(token_of("alice", "1"), token_of("alice", ""));
-    }
 
-    #[test]
-    fn the_address_is_per_user_and_apart_for_a_dev_profile() {
         let (real, dev) = (Address::for_profile(false), Address::for_profile(true));
         assert_ne!(real, dev);
         if cfg!(target_os = "linux") {

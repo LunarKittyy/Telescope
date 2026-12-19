@@ -7,35 +7,30 @@ import org.junit.jupiter.api.Test
 
 class OpensInFlightTest {
     @Test
-    fun `a stop with nothing opening goes ahead at once`() {
-        var stopped = false
-        OpensInFlight().whenSettled { stopped = true }
-        assertTrue(stopped)
-    }
+    fun `whenSettled runs immediately when idle, waits once per open, and notifies every waiter`() {
+        var idleStopped = false
+        OpensInFlight().whenSettled { idleStopped = true }
+        assertTrue(idleStopped, "idle runs immediately")
 
-    @Test
-    fun `a stop waits for a camera still opening, then goes ahead once it answers`() {
-        val opens = OpensInFlight()
-        val open = opens.begin()
-        var stopped = false
-        opens.whenSettled { stopped = true }
-        assertFalse(stopped)
+        val single = OpensInFlight()
+        val open = single.begin()
+        var waiters = 0
+        single.whenSettled { waiters++ }
+        single.whenSettled { waiters++ }
+        assertEquals(0, waiters, "waits while opening")
         open.end()
-        assertTrue(stopped)
-    }
+        assertEquals(2, waiters, "both waiters run on settle")
 
-    @Test
-    fun `a stop waits for every open, and answering one twice counts once`() {
-        val opens = OpensInFlight()
-        val first = opens.begin()
-        val second = opens.begin()
+        val multi = OpensInFlight()
+        val first = multi.begin()
+        val second = multi.begin()
         var stops = 0
-        opens.whenSettled { stops++ }
+        multi.whenSettled { stops++ }
         first.end()
         first.end()
-        assertEquals(0, stops)
+        assertEquals(0, stops, "duplicate end counts once")
         second.end()
-        assertEquals(1, stops)
+        assertEquals(1, stops, "settles after all opens end")
     }
 
     @Test
@@ -49,17 +44,6 @@ class OpensInFlightTest {
         opens.giveUp()
         open.end()
         assertEquals(1, stops)
-    }
-
-    @Test
-    fun `two waiting stops both run when the open settles`() {
-        val opens = OpensInFlight()
-        val open = opens.begin()
-        var stops = 0
-        opens.whenSettled { stops++ }
-        opens.whenSettled { stops++ }
-        open.end()
-        assertEquals(2, stops)
     }
 
     @Test

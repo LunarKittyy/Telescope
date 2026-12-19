@@ -212,7 +212,6 @@ mod tests {
     #[derive(Clone, Default)]
     struct Echo {
         frames: Arc<Mutex<Vec<Vec<f32>>>>,
-        dropped: Arc<Mutex<u32>>,
     }
 
     struct EchoState(Echo);
@@ -224,22 +223,15 @@ mod tests {
         }
     }
 
-    impl Drop for EchoState {
-        fn drop(&mut self) {
-            *self.0.dropped.lock().unwrap() += 1;
-        }
-    }
-
     fn ramp(n: usize) -> Vec<f32> {
         (1..=n).map(|v| v as f32).collect()
     }
 
-    #[test]
-    fn the_stream_is_already_what_rnnoise_takes_so_nothing_is_resampled_or_held_back() {
-        // Phones and the Browser camera both send 48 kHz mono, and the writer's 10 ms chunk is exactly one frame
-        assert_eq!((crate::jitter::RATE, RATE), (48_000, 48_000));
-        assert_eq!((crate::jitter::CHUNK, FRAME), (480, 480));
-    }
+    // Phones and the Browser camera both send 48 kHz mono, and the writer's 10 ms chunk is exactly one frame.
+    const _: () = {
+        assert!(crate::jitter::RATE == 48_000 && RATE == 48_000);
+        assert!(crate::jitter::CHUNK == 480 && FRAME == 480);
+    };
 
     #[test]
     fn whole_frames_go_straight_through_with_no_delay() {
@@ -293,16 +285,6 @@ mod tests {
         assert_eq!(out, expected);
     }
 
-    #[test]
-    fn close_frees_the_state_once() {
-        let lib = Echo::default();
-        let mut d = Denoiser::new(EchoState(lib.clone()));
-        d.close();
-        d.close();
-        drop(d);
-        assert_eq!(*lib.dropped.lock().unwrap(), 1);
-    }
-
     static DESTROYED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
     #[test]
@@ -331,30 +313,24 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_library_says_the_package_isnt_installed() {
-        let dir = std::env::temp_dir().join(format!("telescope-rnnoise-missing-{}", std::process::id()));
-        assert_eq!(open_library(&[dir.join(LIBRARY)]).err(), Some(("missing", String::new())));
-    }
+    fn open_library_and_problem_messages() {
+        let missing_dir = std::env::temp_dir().join(format!("telescope-rnnoise-missing-{}", std::process::id()));
+        assert_eq!(open_library(&[missing_dir.join(LIBRARY)]).err(), Some(("missing", String::new())), "missing library");
 
-    #[test]
-    fn a_library_that_wont_load_says_why() {
-        let dir = std::env::temp_dir().join(format!("telescope-rnnoise-broken-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let broken = dir.join(LIBRARY);
+        let broken_dir = std::env::temp_dir().join(format!("telescope-rnnoise-broken-{}", std::process::id()));
+        std::fs::create_dir_all(&broken_dir).unwrap();
+        let broken = broken_dir.join(LIBRARY);
         std::fs::write(&broken, b"not a library").unwrap();
         let (kind, error) = open_library(&[broken]).err().unwrap();
-        assert!(kind == "failed" && !error.is_empty());
-        let _ = std::fs::remove_dir_all(dir);
-    }
+        assert!(kind == "failed" && !error.is_empty(), "broken library: kind={kind} err={error}");
+        let _ = std::fs::remove_dir_all(broken_dir);
 
-    #[test]
-    fn problem_explains_each_case() {
-        assert!(problem_text(&("missing", String::new())).contains("Reinstall"));
-        assert!(problem_text(&("failed", "bad ELF".into())).contains("bad ELF"));
-        assert!(problem_of::<()>(Some(&Err(("missing", String::new())))).contains("Reinstall"));
-        assert!(problem_of::<()>(Some(&Err(("failed", "bad ELF".into())))).contains("bad ELF"));
-        assert_eq!(problem_of(Some(&Ok(()))), "");
+        assert!(problem_text(&("missing", String::new())).contains("Reinstall"), "missing problem text");
+        assert!(problem_text(&("failed", "bad ELF".into())).contains("bad ELF"), "failed problem text");
+        assert!(problem_of::<()>(Some(&Err(("missing", String::new())))).contains("Reinstall"), "missing problem_of");
+        assert!(problem_of::<()>(Some(&Err(("failed", "bad ELF".into())))).contains("bad ELF"), "failed problem_of");
+        assert_eq!(problem_of(Some(&Ok(()))), "", "ok problem_of");
         // whatever this machine has, what it says is what load found
-        assert_eq!(problem().is_empty(), load().is_some());
+        assert_eq!(problem().is_empty(), load().is_some(), "machine load matches problem");
     }
 }

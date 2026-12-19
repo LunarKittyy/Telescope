@@ -357,93 +357,102 @@ mod tests {
     }
 
     #[test]
-    fn a_3d_cube_reads_red_fastest() {
-        let body = rows(2, |r, g, b| format!("{r} {g} {b}"));
-        let lut = parse_cube(&format!("TITLE \"Plain\"\n# a comment\nLUT_3D_SIZE 2\n{body}\n")).unwrap();
-        assert!(lut.title == "Plain" && lut.size() == 2 && !lut.per_channel());
-        // [b][g][r]
-        #[allow(clippy::identity_op)] // b is 1, spelled out to show the layout
-        let at = (1 * 2 * 2) * 3;
-        assert_eq!(&lut.cube.as_ref().unwrap()[at..at + 3], &[0.0, 0.0, 1.0]);
-        assert!(close(lut.eval([0.25, 0.5, 0.75]), [0.25, 0.5, 0.75], 1e-6));
+    fn cube_3d_1d_shaper_and_round_trip() {
+        crate::shared::tests::run_case("a_3d_cube_reads_red_fastest", || {
+            let body = rows(2, |r, g, b| format!("{r} {g} {b}"));
+            let lut = parse_cube(&format!("TITLE \"Plain\"\n# a comment\nLUT_3D_SIZE 2\n{body}\n")).unwrap();
+            assert!(lut.title == "Plain" && lut.size() == 2 && !lut.per_channel());
+            // [b][g][r]
+            #[allow(clippy::identity_op)] // b is 1, spelled out to show the layout
+            let at = (1 * 2 * 2) * 3;
+            assert_eq!(&lut.cube.as_ref().unwrap()[at..at + 3], &[0.0, 0.0, 1.0]);
+            assert!(close(lut.eval([0.25, 0.5, 0.75]), [0.25, 0.5, 0.75], 1e-6));
+        });
+        crate::shared::tests::run_case("a_1d_lut_with_its_own_domain", || {
+            let lut = parse_cube("TITLE \"Demo\"\nLUT_1D_SIZE 3\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 2 3\n0 0 0\n# here too\n0.5 1 1.5\n1 1 1\n").unwrap();
+            assert!(lut.per_channel() && lut.size() == 3);
+            assert!(close(lut.eval([0.5, 0.5, 0.5]), [0.5, 0.5, 0.5], 1e-6), "{:?}", lut.eval([0.5, 0.5, 0.5]));
+        });
+        crate::shared::tests::run_case("a_resolve_shaper_then_cube", || {
+            let body = rows(2, |r, g, b| format!("{r} {g} {b}"));
+            let lut = parse_cube(&format!("LUT_1D_SIZE 2\nLUT_1D_INPUT_RANGE 0 2\nLUT_3D_SIZE 2\nLUT_3D_INPUT_RANGE 0 2\n0 0 0\n2 2 2\n{body}")).unwrap();
+            assert_eq!((lut.shaper_max, lut.cube_max), ([2.0; 3], [2.0; 3]));
+            // 0.5 through the shaper (0..2 onto 0..2) stays 0.5, then the cube (0..2) gives 0.25
+            assert!(close(lut.eval([0.5, 0.5, 0.5]), [0.25, 0.25, 0.25], 1e-6));
+        });
+        crate::shared::tests::run_case("a_cube_written_reads_back_the_same", || {
+            let dir = scratch_dir("cube-round");
+            let mut cube = lattice(17);
+            for px in cube.as_chunks_mut::<3>().0 {
+                let (r, g, b) = (px[0], px[1], px[2]);
+                px.copy_from_slice(&[r.powf(0.8), g * 0.9 + b * 0.1, b.sqrt()]);
+            }
+            let path = dir.join("Look \u{f6}.cube");
+            write_cube(&path, &cube, 17, "A \"quoted\" title").unwrap();
+            let back = read_cube(&path).unwrap();
+            assert!(back.title == "A 'quoted' title" && back.size() == 17);
+            let worst = back.cube.unwrap().iter().zip(&cube).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
+            assert!(worst < 1e-6, "{worst}");
+            assert!(std::fs::read_dir(&dir).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".part")));
+        });
     }
 
     #[test]
-    fn a_1d_lut_with_its_own_domain() {
-        let lut = parse_cube("TITLE \"Demo\"\nLUT_1D_SIZE 3\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 2 3\n0 0 0\n# here too\n0.5 1 1.5\n1 1 1\n").unwrap();
-        assert!(lut.per_channel() && lut.size() == 3);
-        assert!(close(lut.eval([0.5, 0.5, 0.5]), [0.5, 0.5, 0.5], 1e-6), "{:?}", lut.eval([0.5, 0.5, 0.5]));
+    fn cube_errors_and_size_limits() {
+        crate::shared::tests::run_case("files_telescope_cant_use_say_why", || {
+            for (text, problem) in [
+                ("TITLE x\n0 0 0\n", "the size is missing"),
+                ("LUT_3D_SIZE 129\n", "129 points per side"),
+                ("LUT_3D_SIZE 2\n0 0 0\n", "should have 8 colours but has 1"),
+                ("LUT_1D_SIZE 2\n0 0 0\nnope\n1 1 1\n", "Line 3"),
+                ("LUT_1D_SIZE 2\nDOMAIN_MIN 1 1 1\nDOMAIN_MAX 0 0 0\n0 0 0\n1 1 1\n", "DOMAIN_MAX"),
+                ("LUT_1D_SIZE x\n", "Line 1"),
+                ("LUT_1D_SIZE 2\n0 0 0\n1 nan 1\n", "Line 3"),
+                // A domain that isn't a number or isn't finite would turn every colour into nothing
+                ("LUT_1D_SIZE 2\nDOMAIN_MAX nan 1 1\n0 0 0\n1 1 1\n", "Line 2"),
+                ("LUT_1D_SIZE 2\nDOMAIN_MIN -inf 0 0\n0 0 0\n1 1 1\n", "Line 2"),
+                ("LUT_1D_SIZE 2\nLUT_1D_INPUT_RANGE 0 inf\n0 0 0\n1 1 1\n", "Line 2"),
+            ] {
+                let err = parse_cube(text).unwrap_err();
+                assert!(err.english().contains(problem), "{text:?}: {err}");
+                assert!(!err.text.is_empty(), "the untranslated text the card shows through tr()");
+            }
+        });
+        crate::shared::tests::run_case("a_huge_file_is_turned_away", || {
+            let dir = scratch_dir("cube-huge");
+            let path = dir.join("big.cube");
+            std::fs::File::create(&path).unwrap().set_len(65 * 1024 * 1024).unwrap();
+            assert!(matches!(read_cube(&path), Err(ReadError::Cube(e)) if e.text == TOO_BIG));
+            assert!(matches!(read_cube(&dir.join("nope.cube")), Err(ReadError::Io(_))));
+        });
     }
 
     #[test]
-    fn a_resolve_shaper_then_cube() {
-        let body = rows(2, |r, g, b| format!("{r} {g} {b}"));
-        let lut = parse_cube(&format!("LUT_1D_SIZE 2\nLUT_1D_INPUT_RANGE 0 2\nLUT_3D_SIZE 2\nLUT_3D_INPUT_RANGE 0 2\n0 0 0\n2 2 2\n{body}")).unwrap();
-        assert_eq!((lut.shaper_max, lut.cube_max), ([2.0; 3], [2.0; 3]));
-        // 0.5 through the shaper (0..2 onto 0..2) stays 0.5, then the cube (0..2) gives 0.25
-        assert!(close(lut.eval([0.5, 0.5, 0.5]), [0.25, 0.25, 0.25], 1e-6));
-    }
-
-    #[test]
-    fn files_telescope_cant_use_say_why() {
-        for (text, problem) in [
-            ("TITLE x\n0 0 0\n", "the size is missing"),
-            ("LUT_3D_SIZE 129\n", "129 points per side"),
-            ("LUT_3D_SIZE 2\n0 0 0\n", "should have 8 colours but has 1"),
-            ("LUT_1D_SIZE 2\n0 0 0\nnope\n1 1 1\n", "Line 3"),
-            ("LUT_1D_SIZE 2\nDOMAIN_MIN 1 1 1\nDOMAIN_MAX 0 0 0\n0 0 0\n1 1 1\n", "DOMAIN_MAX"),
-            ("LUT_1D_SIZE x\n", "Line 1"),
-            ("LUT_1D_SIZE 2\n0 0 0\n1 nan 1\n", "Line 3"),
-            // A domain that isn't a number or isn't finite would turn every colour into nothing
-            ("LUT_1D_SIZE 2\nDOMAIN_MAX nan 1 1\n0 0 0\n1 1 1\n", "Line 2"),
-            ("LUT_1D_SIZE 2\nDOMAIN_MIN -inf 0 0\n0 0 0\n1 1 1\n", "Line 2"),
-            ("LUT_1D_SIZE 2\nLUT_1D_INPUT_RANGE 0 inf\n0 0 0\n1 1 1\n", "Line 2"),
-        ] {
-            let err = parse_cube(text).unwrap_err();
-            assert!(err.english().contains(problem), "{text:?}: {err}");
-            assert!(!err.text.is_empty(), "the untranslated text the card shows through tr()");
-        }
-    }
-
-    #[test]
-    fn tabs_after_keywords_and_a_hash_inside_a_quoted_title() {
-        let body = rows(2, |r, g, b| format!("{r}\t{g}\t{b}"));
-        let lut = parse_cube(&format!("TITLE\t\"Look # 2\" # a comment\nLUT_3D_SIZE\t2\nDOMAIN_MAX\t1\t1\t1\n{body}")).unwrap();
-        assert!(lut.title == "Look # 2" && lut.size() == 2);
-    }
-
-    #[test]
-    fn a_file_that_starts_with_a_byte_order_mark() {
-        let dir = scratch_dir("cube-bom");
-        let path = dir.join("Bom.cube");
-        std::fs::write(&path, b"\xef\xbb\xbfLUT_1D_SIZE 2\n0 0 0\n1 1 1\n").unwrap();
-        assert_eq!(read_cube(&path).unwrap().size(), 2);
-    }
-
-    #[test]
-    fn a_cube_written_reads_back_the_same() {
-        let dir = scratch_dir("cube-round");
-        let mut cube = lattice(17);
-        for px in cube.as_chunks_mut::<3>().0 {
-            let (r, g, b) = (px[0], px[1], px[2]);
-            px.copy_from_slice(&[r.powf(0.8), g * 0.9 + b * 0.1, b.sqrt()]);
-        }
-        let path = dir.join("Look \u{f6}.cube");
-        write_cube(&path, &cube, 17, "A \"quoted\" title").unwrap();
-        let back = read_cube(&path).unwrap();
-        assert!(back.title == "A 'quoted' title" && back.size() == 17);
-        let worst = back.cube.unwrap().iter().zip(&cube).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
-        assert!(worst < 1e-6, "{worst}");
-        assert!(std::fs::read_dir(&dir).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().ends_with(".part")));
-    }
-
-    #[test]
-    fn a_huge_file_is_turned_away() {
-        let dir = scratch_dir("cube-huge");
-        let path = dir.join("big.cube");
-        std::fs::File::create(&path).unwrap().set_len(65 * 1024 * 1024).unwrap();
-        assert!(matches!(read_cube(&path), Err(ReadError::Cube(e)) if e.text == TOO_BIG));
-        assert!(matches!(read_cube(&dir.join("nope.cube")), Err(ReadError::Io(_))));
+    fn cube_parsing_whitespace_bom_newlines_and_domains() {
+        crate::shared::tests::run_case("tabs_after_keywords_and_a_hash_inside_a_quoted_title", || {
+            let body = rows(2, |r, g, b| format!("{r}\t{g}\t{b}"));
+            let lut = parse_cube(&format!("TITLE\t\"Look # 2\" # a comment\nLUT_3D_SIZE\t2\nDOMAIN_MAX\t1\t1\t1\n{body}")).unwrap();
+            assert!(lut.title == "Look # 2" && lut.size() == 2);
+        });
+        crate::shared::tests::run_case("a_file_that_starts_with_a_byte_order_mark", || {
+            let dir = scratch_dir("cube-bom");
+            let path = dir.join("Bom.cube");
+            std::fs::write(&path, b"\xef\xbb\xbfLUT_1D_SIZE 2\n0 0 0\n1 1 1\n").unwrap();
+            assert_eq!(read_cube(&path).unwrap().size(), 2);
+        });
+        crate::shared::tests::run_case("lines_end_the_way_pythons_splitlines_ends_them", || {
+            // an old Mac file: nothing but \r between the lines
+            let lut = parse_cube("LUT_1D_SIZE 2\r0 0 0\r1 1 1\r").unwrap();
+            assert!(lut.per_channel() && lut.size() == 2);
+            assert_eq!(split_lines("a\r\nb\rc\nd\u{2028}e\x0cf"), ["a", "b", "c", "d", "e", "f"]);
+            assert_eq!(split_lines("a\n\nb\n"), ["a", "", "b"]);
+        });
+        crate::shared::tests::run_case("a_domain_is_checked_before_it_is_squeezed_into_a_single_float", || {
+            // 1.00000001 is above 1 as a double, though the same float
+            let lut = parse_cube("LUT_1D_SIZE 2\nDOMAIN_MIN 1 1 1\nDOMAIN_MAX 1.00000001 1.00000001 1.00000001\n0 0 0\n1 1 1\n");
+            assert!(lut.is_ok());
+            assert!(parse_cube("LUT_1D_SIZE 2\nDOMAIN_MIN 1 1 1\nDOMAIN_MAX 1 1 1\n0 0 0\n1 1 1\n").is_err());
+        });
     }
 
     #[test]
@@ -473,20 +482,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn lines_end_the_way_pythons_splitlines_ends_them() {
-        // an old Mac file: nothing but \r between the lines
-        let lut = parse_cube("LUT_1D_SIZE 2\r0 0 0\r1 1 1\r").unwrap();
-        assert!(lut.per_channel() && lut.size() == 2);
-        assert_eq!(split_lines("a\r\nb\rc\nd\u{2028}e\x0cf"), ["a", "b", "c", "d", "e", "f"]);
-        assert_eq!(split_lines("a\n\nb\n"), ["a", "", "b"]);
-    }
-
-    #[test]
-    fn a_domain_is_checked_before_it_is_squeezed_into_a_single_float() {
-        // 1.00000001 is above 1 as a double, though the same float
-        let lut = parse_cube("LUT_1D_SIZE 2\nDOMAIN_MIN 1 1 1\nDOMAIN_MAX 1.00000001 1.00000001 1.00000001\n0 0 0\n1 1 1\n");
-        assert!(lut.is_ok());
-        assert!(parse_cube("LUT_1D_SIZE 2\nDOMAIN_MIN 1 1 1\nDOMAIN_MAX 1 1 1\n0 0 0\n1 1 1\n").is_err());
-    }
 }

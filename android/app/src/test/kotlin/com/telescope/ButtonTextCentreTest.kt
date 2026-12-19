@@ -52,22 +52,13 @@ class ButtonTextCentreTest {
     }
 
     @Test
-    fun `button style drops the font padding that sits the label low`() {
-        val button = style("Widget.Telescope.Button")
-        assertEquals("false", item(button, "android:includeFontPadding"))
+    fun `button, segmented, and dialog styles drop font padding that would sit capitals low`() {
         val m = metrics("ibm_plex_sans_semibold.ttf")
+        assertTrue(lowDp(m, fontPadding = true) > 1f, "with padding offset exceeds 1 dp")
+        val button = style("Widget.Telescope.Button")
+        assertEquals("false", item(button, "android:includeFontPadding"), "button style drops font padding")
         val low = lowDp(m, fontPadding = false)
         assertTrue(low in -1f..1f, "capitals sit $low dp off the middle")
-    }
-
-    @Test
-    fun `the font would sit the label low with its padding`() {
-        // Guards the test itself: with padding the offset is past 1 dp, so the style item above is what keeps labels centred
-        assertTrue(lowDp(metrics("ibm_plex_sans_semibold.ttf"), fontPadding = true) > 1f)
-    }
-
-    @Test
-    fun `segmented options and dialog buttons drop the padding too`() {
         for (f in listOf("LookSegmented.kt", "Look.kt")) {
             assertTrue(File("src/main/kotlin/com/telescope/$f").readText().contains("includeFontPadding = false"), f)
         }

@@ -1006,24 +1006,21 @@ mod tests {
     }
 
     #[test]
-    fn a_method_needing_a_permission_is_refused_without_it() {
+    fn permission_and_host_presence_gating() {
         let mut p = echo(&[]);
         let mut host = FakeHost::new();
         p.on_event(&mut host, &Event::StreamStarted { url: "u".into() });
-        assert!(host.calls.is_empty());
+        assert!(host.calls.is_empty(), "without permission guest cannot call phone_control");
         let mut ctx = PluginContext::new(info(), ".", vec![]);
         let err = ctx.call(Some(&mut host), "quit_app", json!({})).unwrap_err();
-        assert!(err.contains("\"app\""), "{err}");
-    }
+        assert!(err.contains("\"app\""), "quit_app needs app permission: {err}");
 
-    #[test]
-    fn calls_without_a_host_wait_for_one_or_are_refused() {
         let mut ctx = PluginContext::new(info(), ".", vec![]);
         ctx.call(None, "set_ui_props", json!({"ui": "card", "props": {"on": true}})).unwrap();
-        assert!(ctx.call(None, "is_streaming", json!({})).unwrap_err().contains("without the host"));
+        assert!(ctx.call(None, "is_streaming", json!({})).unwrap_err().contains("without the host"), "host-only query refused");
         let mut host = FakeHost::new();
         ctx.flush(&mut host);
-        assert_eq!(host.calls, ["set_ui_props card {\"on\":true}"]);
+        assert_eq!(host.calls, ["set_ui_props card {\"on\":true}"], "queued ui props flushed once host arrives");
     }
 
     #[test]
@@ -1064,36 +1061,30 @@ mod tests {
     }
 
     #[test]
-    fn a_banner_button_needs_the_permission_of_what_it_does() {
+    fn banner_button_permissions_and_link_validation() {
         let mut host = FakeHost::new();
         let mut none = PluginContext::new(info(), ".", vec![]);
         for does in [json!({"kind": "start_again"}), json!({"kind": "start_again", "source_id": "a", "before": "x"}), json!({"kind": "camera_on_again"})] {
-            let err = none.call(Some(&mut host), "show_issue", banner(does)).unwrap_err();
-            assert!(err.contains("\"streams\""), "{err}");
+            let err = none.call(Some(&mut host), "show_issue", banner(does.clone())).unwrap_err();
+            assert!(err.contains("\"streams\""), "{does}: {err}");
         }
-        assert!(host.issues.is_empty());
+        assert!(host.issues.is_empty(), "refused buttons show no issue");
         // A button among others is held to it too
         let two = json!({"key": "k", "issue": {"title": "T", "actions": [
             {"label": "A", "does": {"kind": "plugin", "id": "a"}}, {"label": "B", "does": {"kind": "camera_on_again"}}]}});
-        assert!(none.call(Some(&mut host), "show_issue", two).is_err());
+        assert!(none.call(Some(&mut host), "show_issue", two).is_err(), "mixed actions still checked");
         let mut streams = PluginContext::new(info(), ".", vec!["streams".into()]);
         streams.call(Some(&mut host), "show_issue", banner(json!({"kind": "start_again"}))).unwrap();
         streams.call(Some(&mut host), "show_issue", banner(json!({"kind": "camera_on_again"}))).unwrap();
-        assert_eq!(host.issues.len(), 1);
-    }
+        assert_eq!(host.issues.len(), 1, "streams permission allows issue");
 
-    #[test]
-    fn a_banner_button_that_changes_nothing_needs_no_permission() {
         let mut host = FakeHost::new();
         let mut none = PluginContext::new(info(), ".", vec![]);
         for does in [json!({"kind": "plugin", "id": "a"}), json!({"kind": "open_settings", "tab": "video"}),
                      json!({"kind": "open_url", "url": "https://example.com/help"}), json!({"kind": "open_url", "url": "copy:ls"})] {
-            none.call(Some(&mut host), "show_issue", banner(does)).unwrap();
+            none.call(Some(&mut host), "show_issue", banner(does.clone())).unwrap_or_else(|e| panic!("harmless {does} failed: {e}"));
         }
-    }
 
-    #[test]
-    fn a_banner_link_is_a_web_page_or_text_to_copy() {
         let mut host = FakeHost::new();
         let everything = ["phone", "streams", "app", "settings", "notifications"].map(String::from).to_vec();
         let mut ctx = PluginContext::new(info(), ".", everything);
@@ -1101,7 +1092,7 @@ mod tests {
             let err = ctx.call(Some(&mut host), "show_issue", banner(json!({"kind": "open_url", "url": url}))).unwrap_err();
             assert!(err.contains("http"), "{url}: {err}");
         }
-        assert!(host.issues.is_empty());
+        assert!(host.issues.is_empty(), "disallowed schemes rejected");
     }
 
     #[test]
@@ -1154,16 +1145,13 @@ mod module_lookup_tests {
     use std::collections::BTreeMap;
 
     #[test]
-    fn a_dot_slash_path_reads_like_the_plain_one() {
-        assert_eq!(super::plain_relative("./lib/x.wgsl"), "lib/x.wgsl");
-        assert_eq!(super::plain_relative("x.wgsl"), "x.wgsl");
-    }
+    fn module_paths_normalize_dot_slash_and_respect_case_mode() {
+        assert_eq!(super::plain_relative("./lib/x.wgsl"), "lib/x.wgsl", "dot-slash normalized");
+        assert_eq!(super::plain_relative("x.wgsl"), "x.wgsl", "plain path kept");
 
-    #[test]
-    fn a_module_is_found_by_any_spelling_only_where_case_is_ignored() {
         let modules = BTreeMap::from([("lib/Helper.LUA".to_string(), "x".to_string())]);
-        assert_eq!(find_module(&modules, "lib/helper.lua", true).map(String::as_str), Some("x"));
-        assert!(find_module(&modules, "lib/helper.lua", false).is_none());
-        assert!(find_module(&modules, "lib/Helper.LUA", false).is_some());
+        assert_eq!(find_module(&modules, "lib/helper.lua", true).map(String::as_str), Some("x"), "case-insensitive lookup");
+        assert!(find_module(&modules, "lib/helper.lua", false).is_none(), "case-sensitive mismatch");
+        assert!(find_module(&modules, "lib/Helper.LUA", false).is_some(), "case-sensitive exact match");
     }
 }

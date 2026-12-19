@@ -350,57 +350,75 @@ mod tests {
     }
 
     #[test]
-    fn ping_treats_a_body_that_is_not_telescope_as_unreachable() {
-        assert_eq!(phone(200, b"OK").1.ping().status, PingStatus::Unreachable);
+    fn ping_rejects_non_telescope_and_non_object_responses() {
+        {
+            assert_eq!(phone(200, b"OK").1.ping().status, PingStatus::Unreachable, "non-Telescope response");
+        }
+
+        {
+            assert_eq!(phone(401, b"").1.ping().status, PingStatus::NotPaired, "HTTP failures");
+            assert_eq!(phone(500, b"").1.ping().status, PingStatus::Unreachable, "HTTP failures");
+            assert_eq!(SessionClient::new("http://127.0.0.1:1", PhoneAuth::new("tok", "")).ping().status, PingStatus::Unreachable, "HTTP failures");
+        }
+
+        {
+            assert_eq!(phone(200, b"[1, 2, 3]").1.ping().status, PingStatus::Unreachable, "valid non-object JSON");
+        }
     }
 
     #[test]
-    fn ping_maps_401_to_not_paired_and_other_failures_to_unreachable() {
-        assert_eq!(phone(401, b"").1.ping().status, PingStatus::NotPaired);
-        assert_eq!(phone(500, b"").1.ping().status, PingStatus::Unreachable);
-        assert_eq!(SessionClient::new("http://127.0.0.1:1", PhoneAuth::new("tok", "")).ping().status, PingStatus::Unreachable);
+    fn phone_start_stop_and_unpair_post_their_session_requests() {
+        {
+            let (server, client) = phone(200, br#"{"ok": true}"#);
+            assert_eq!(client.start(None), SessionResult::ok(), "start action");
+            let seen = sent(&server);
+            assert_eq!((seen[0].method.as_str(), seen[0].path.as_str()), ("POST", "/v1/session"), "start action");
+            assert_eq!(seen[0].content_type.as_deref(), Some("application/json"), "start action");
+            assert_eq!(serde_json::from_slice::<Value>(&seen[0].body).unwrap(), json!({"action": "start"}), "start action");
+        }
+
+        {
+            let (server, client) = phone(200, br#"{"ok": true}"#);
+            let opening = json!({"width": 1280, "height": 720, "fps": 60});
+            client.start(opening.as_object());
+            assert_eq!(String::from_utf8(sent(&server)[0].body.clone()).unwrap(),
+                       r#"{"action": "start", "width": 1280, "height": 720, "fps": 60}"#, "start parameters");
+        }
+
+        {
+            let (server, client) = phone(200, br#"{"ok": true}"#);
+            assert!(client.stop().ok, "stop action");
+            assert_eq!(serde_json::from_slice::<Value>(&sent(&server)[0].body).unwrap(), json!({"action": "stop"}), "stop action");
+        }
+
+        {
+            let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+            let record = seen.clone();
+            let server = serve(None, Arc::new(move |req| {
+                record.lock().unwrap().push(String::from_utf8_lossy(&req.body).into_owned());
+                (200, "application/json".into(), br#"{"ok": true}"#.to_vec())
+            }));
+            assert!(SessionClient::new(&server.base(false), PhoneAuth::new("tok", "")).unpair(), "unpair action");
+            assert_eq!(seen.lock().unwrap().as_slice(), ["{}"], "unpair action");
+        }
     }
 
     #[test]
-    fn ping_survives_a_body_that_is_valid_json_but_not_an_object() {
-        assert_eq!(phone(200, b"[1, 2, 3]").1.ping().status, PingStatus::Unreachable);
-    }
+    fn session_errors_keep_the_phone_reason_and_fail_closed() {
+        {
+            assert_eq!(phone(404, b"").1.start(None), SessionResult::failed("http_404"), "HTTP error code");
+        }
 
-    #[test]
-    fn start_posts_the_action_as_json() {
-        let (server, client) = phone(200, br#"{"ok": true}"#);
-        assert_eq!(client.start(None), SessionResult::ok());
-        let seen = sent(&server);
-        assert_eq!((seen[0].method.as_str(), seen[0].path.as_str()), ("POST", "/v1/session"));
-        assert_eq!(seen[0].content_type.as_deref(), Some("application/json"));
-        assert_eq!(serde_json::from_slice::<Value>(&seen[0].body).unwrap(), json!({"action": "start"}));
-    }
+        {
+            let (_s, client) = phone(200, br#"{"ok": false, "error": "no_camera_permission"}"#);
+            assert_eq!(client.start(None), SessionResult::failed("no_camera_permission"), "phone refusal text");
+        }
 
-    #[test]
-    fn start_can_say_what_to_open_at() {
-        let (server, client) = phone(200, br#"{"ok": true}"#);
-        let opening = json!({"width": 1280, "height": 720, "fps": 60});
-        client.start(opening.as_object());
-        assert_eq!(String::from_utf8(sent(&server)[0].body.clone()).unwrap(),
-                   r#"{"action": "start", "width": 1280, "height": 720, "fps": 60}"#);
-    }
-
-    #[test]
-    fn stop_posts_the_stop_action() {
-        let (server, client) = phone(200, br#"{"ok": true}"#);
-        assert!(client.stop().ok);
-        assert_eq!(serde_json::from_slice::<Value>(&sent(&server)[0].body).unwrap(), json!({"action": "stop"}));
-    }
-
-    #[test]
-    fn an_http_error_is_reported_with_its_code() {
-        assert_eq!(phone(404, b"").1.start(None), SessionResult::failed("http_404"));
-    }
-
-    #[test]
-    fn a_refusal_body_carries_the_phone_s_reason_through() {
-        let (_s, client) = phone(200, br#"{"ok": false, "error": "no_camera_permission"}"#);
-        assert_eq!(client.start(None), SessionResult::failed("no_camera_permission"));
+        {
+            let result = phone(200, br#"{"ok": false}"#).1.start(None);
+            assert!(!result.ok, "missing refusal reason");
+            assert_eq!(result.error.as_deref(), Some("refused"), "missing refusal reason");
+        }
     }
 
     #[test]
@@ -422,22 +440,23 @@ mod tests {
     }
 
     #[test]
-    fn ping_carries_the_phones_clocks_with_the_round_trip_they_were_read_in() {
-        let before = telescope_core::time::monotonic_ns();
-        let ping = phone(200, br#"{"streaming": true, "clock_boot_ns": 812345678901234, "clock_mono_ns": 812345012345678}"#).1.ping();
-        let after = telescope_core::time::monotonic_ns();
-        let clocks = ping.clocks.expect("both clocks came");
-        assert_eq!((clocks.boot_ns, clocks.mono_ns), (Some(812345678901234), Some(812345012345678)));
-        assert!(before <= clocks.sent_ns && clocks.sent_ns <= clocks.got_ns && clocks.got_ns <= after, "{before} {clocks:?} {after}");
-    }
+    fn ping_reports_phone_clock_information_when_available() {
+        {
+            let before = telescope_core::time::monotonic_ns();
+            let ping = phone(200, br#"{"streaming": true, "clock_boot_ns": 812345678901234, "clock_mono_ns": 812345012345678}"#).1.ping();
+            let after = telescope_core::time::monotonic_ns();
+            let clocks = ping.clocks.expect("both clocks came");
+            assert_eq!((clocks.boot_ns, clocks.mono_ns), (Some(812345678901234), Some(812345012345678)), "clock pair and round trip");
+            assert!(before <= clocks.sent_ns && clocks.sent_ns <= clocks.got_ns && clocks.got_ns <= after, "clock pair and round trip: {before} {clocks:?} {after}");
+        }
 
-    #[test]
-    fn a_ping_with_one_clock_or_none_says_so() {
-        let one = phone(200, br#"{"clock_mono_ns": 5}"#).1.ping().clocks.unwrap();
-        assert_eq!((one.boot_ns, one.mono_ns), (None, Some(5)));
-        assert_eq!(phone(200, br#"{"streaming": true}"#).1.ping().clocks, None);
-        // Not whole numbers: no clock
-        assert_eq!(phone(200, br#"{"clock_boot_ns": "soon", "clock_mono_ns": 1.5}"#).1.ping().clocks, None);
+        {
+            let one = phone(200, br#"{"clock_mono_ns": 5}"#).1.ping().clocks.unwrap();
+            assert_eq!((one.boot_ns, one.mono_ns), (None, Some(5)), "partial clock data");
+            assert_eq!(phone(200, br#"{"streaming": true}"#).1.ping().clocks, None, "partial clock data");
+            // Not whole numbers: no clock
+            assert_eq!(phone(200, br#"{"clock_boot_ns": "soon", "clock_mono_ns": 1.5}"#).1.ping().clocks, None, "partial clock data");
+        }
     }
 
     #[test]
@@ -445,13 +464,6 @@ mod tests {
         assert_eq!(phone(401, b"").1.start(None), SessionResult::failed("not_paired"));
         assert_eq!(phone(503, b"").1.start(None), SessionResult::failed("http_503"));
         assert_eq!(SessionClient::new("http://127.0.0.1:1", PhoneAuth::new("tok", "")).start(None), SessionResult::failed("unreachable"));
-    }
-
-    #[test]
-    fn an_ok_false_body_without_a_reason_still_fails_closed() {
-        let result = phone(200, br#"{"ok": false}"#).1.start(None);
-        assert!(!result.ok);
-        assert_eq!(result.error.as_deref(), Some("refused"));
     }
 
     #[test]
@@ -606,15 +618,5 @@ mod tests {
         assert!(sent(&server).iter().all(|s| s.auth.is_none()));
     }
 
-    #[test]
-    fn unpair_posts_an_empty_object() {
-        let seen: Arc<Mutex<Vec<String>>> = Arc::default();
-        let record = seen.clone();
-        let server = serve(None, Arc::new(move |req| {
-            record.lock().unwrap().push(String::from_utf8_lossy(&req.body).into_owned());
-            (200, "application/json".into(), br#"{"ok": true}"#.to_vec())
-        }));
-        assert!(SessionClient::new(&server.base(false), PhoneAuth::new("tok", "")).unpair());
-        assert_eq!(seen.lock().unwrap().as_slice(), ["{}"]);
-    }
+
 }

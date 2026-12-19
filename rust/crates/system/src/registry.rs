@@ -176,7 +176,7 @@ mod real_registry {
     const KEY: &str = r"Software\TelescopeTest";
 
     #[test]
-    fn a_value_goes_in_comes_back_and_goes_away() {
+    fn registry_values_round_trip_and_read_classes_default() {
         let text = "C:\\Bilder\\Räksmörgås ß 望远镜\\telescope.exe --minimized";
         set_text("HKCU", KEY, "text", text).unwrap();
         assert_eq!(read_text("HKCU", KEY, "text").as_deref(), Some(text));
@@ -186,12 +186,8 @@ mod real_registry {
         delete_value("HKCU", KEY, "text").unwrap();
         delete_value("HKCU", KEY, "number").unwrap();
         assert_eq!(read_value("HKCU", KEY, "text").unwrap(), None);
-        // Deleting what isn't there is fine, as Python's code treats it
         delete_value("HKCU", KEY, "text").unwrap();
-    }
 
-    #[test]
-    fn the_classes_hive_reads_a_default_value_windows_always_has() {
         assert_eq!(read_text("HKCR", ".exe", "").as_deref(), Some("exefile"));
         assert_eq!(read_text("HKCU", r"Software\TelescopeNothing", "x"), None);
     }

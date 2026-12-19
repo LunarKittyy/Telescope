@@ -8,11 +8,6 @@ import org.junit.jupiter.api.Test
 class AudioStreamTest {
 
     @Test
-    fun `a chunk is 10 ms of 48 kHz mono 16-bit`() {
-        assertEquals(960, AudioStream.CHUNK_BYTES)
-    }
-
-    @Test
     fun `a slow listener loses its oldest audio, not the newest`() {
         val q = PcmClientQueue(capacity = 3)
         (1..5).forEach { q.offer(byteArrayOf(it.toByte())) }

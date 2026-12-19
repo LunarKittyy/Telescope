@@ -31,14 +31,13 @@ class MicLoopTest {
     }
 
     @Test
-    fun `a recording that fails is opened again and keeps going`() {
+    fun `failed recordings reopen and failed opens retry with exponential backoff`() {
         val active = AtomicBoolean(true)
         val chunks = mutableListOf<ByteArray>()
         val first = Fake(3, AudioRecordErrorDeadObject)
         val second = Fake(2, null)
         val opened = mutableListOf<Fake>()
-        lateinit var loop: MicLoop
-        loop = MicLoop(
+        val loop = MicLoop(
             open = { second.also { opened += it } },
             onChunk = { chunks += it; if (chunks.size == 5) active.set(false) },
             active = active, sleepMs = {},
@@ -48,19 +47,16 @@ class MicLoopTest {
         assertEquals(listOf(second), opened)
         assertTrue(first.released && second.released)
         assertEquals(1, loop.reopens)
-    }
 
-    @Test
-    fun `a mic that can't open yet is retried with a growing wait`() {
-        val active = AtomicBoolean(true)
+        val retryActive = AtomicBoolean(true)
         val waits = mutableListOf<Long>()
         var tries = 0
-        val loop = MicLoop(
-            open = { tries++; if (tries == 4) active.set(false); null },
-            onChunk = {}, active = active, sleepMs = { waits += it },
+        val retryLoop = MicLoop(
+            open = { tries++; if (tries == 4) retryActive.set(false); null },
+            onChunk = {}, active = retryActive, sleepMs = { waits += it },
         )
-        loop.run(Fake(0, -1))
-        assertEquals(listOf(100L, 200L, 400L, 800L), waits)
+        retryLoop.run(Fake(0, -1))
+        assertEquals(listOf(100L, 200L, 400L, 800L), waits, "backoff waits")
     }
 
     @Test
@@ -93,34 +89,27 @@ class MicLoopTest {
     }
 
     @Test
-    fun `stopping ends the loop without reopening`() {
+    fun `stopping before or during recording and consumer errors always release the mic without reopening`() {
         val active = AtomicBoolean(true)
-        val loop = MicLoop(open = { error("shouldn't reopen") }, onChunk = { active.set(false) }, active = active,
-            sleepMs = {})
-        val source = Fake(5, null)
-        loop.run(source)
-        assertTrue(source.released)
-        assertEquals(0, loop.reopens)
+        val normal = MicLoop(open = { error("shouldn't reopen") }, onChunk = { active.set(false) }, active = active, sleepMs = {})
+        val normalSrc = Fake(5, null)
+        normal.run(normalSrc)
+        assertTrue(normalSrc.released, "normal stop releases")
+        assertEquals(0, normal.reopens)
+
+        val earlySrc = Fake(1, null)
+        val early = MicLoop(open = { error("shouldn't reopen") }, onChunk = {}, active = AtomicBoolean(false))
+        early.run(earlySrc)
+        assertTrue(earlySrc.stopped && earlySrc.released, "pre-start stop releases")
+
+        val errSrc = Fake(1, null)
+        val failing = MicLoop(open = { null }, onChunk = { error("consumer failed") }, active = AtomicBoolean(true))
+        val error = assertThrows<IllegalStateException> { failing.run(errSrc) }
+        assertEquals("consumer failed", error.message)
+        assertTrue(errSrc.stopped && errSrc.released, "consumer error releases")
     }
 
     private companion object {
         const val AudioRecordErrorDeadObject = -6  // AudioRecord.ERROR_DEAD_OBJECT
-    }
-
-    @Test
-    fun `stop before the recording thread starts still releases the first recording`() {
-        val source = Fake(1, null)
-        val loop = MicLoop(open = { error("shouldn't reopen") }, onChunk = {}, active = AtomicBoolean(false))
-        loop.run(source)
-        assertTrue(source.stopped && source.released)
-    }
-
-    @Test
-    fun `a failed chunk consumer cannot hold the microphone`() {
-        val source = Fake(1, null)
-        val loop = MicLoop(open = { null }, onChunk = { error("consumer failed") }, active = AtomicBoolean(true))
-        val error = assertThrows<IllegalStateException> { loop.run(source) }
-        assertEquals("consumer failed", error.message)
-        assertTrue(source.stopped && source.released)
     }
 }

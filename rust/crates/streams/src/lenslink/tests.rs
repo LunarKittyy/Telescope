@@ -54,6 +54,7 @@ fn send_bytes(bytes: Vec<u8>) -> (LensLinkSource, thread::JoinHandle<()>) {
     peer(move |mut socket| socket.write_all(&bytes).unwrap())
 }
 
+#[track_caller]
 fn open_error(bytes: Vec<u8>, reason: &str) {
     let (source, peer) = send_bytes(bytes);
     let result = source.open_feed();
@@ -110,8 +111,20 @@ fn fragmented_header_and_payload_survive_read_waits() {
 }
 
 #[test]
-fn truncated_header_ends_the_open() {
+fn a_broken_or_oversized_packet_ends_the_open_and_says_why() {
+    let mut bad_magic = [packet(1, false, HELLO), packet(2, false, CONFIG)].concat();
+    bad_magic[0] = b'X';
+    let mut wrong_version = start();
+    wrong_version[4] = 2;
     open_error(header(1, false, 1)[..19].to_vec(), "truncated message");
+    open_error(bad_magic, "invalid packet magic");
+    open_error(wrong_version, "unsupported protocol version");
+    // Oversized ones are refused from the header alone
+    open_error(header(9, false, 16 * 1024 * 1024 + 1), "packet payload exceeds 16 MiB");
+    for kind in [8, 12] {
+        open_error(header(kind, false, 64 * 1024 + 1), "JSON payload exceeds 64 KiB");
+    }
+    open_error(start(), "the phone closed the connection");
 }
 
 #[test]
@@ -121,32 +134,6 @@ fn truncated_video_payload_ends_the_feed() {
     let (source, peer) = send_bytes([start(), video].concat());
     assert!(matches!(source.open_feed(), Err(error) if error == "LensLink: truncated message"));
     peer.join().unwrap();
-}
-
-#[test]
-fn bad_magic_ends_the_open() {
-    let mut bytes = [packet(1, false, HELLO), packet(2, false, CONFIG)].concat();
-    bytes[0] = b'X';
-    open_error(bytes, "invalid packet magic");
-}
-
-#[test]
-fn wrong_version_ends_the_open() {
-    let mut bytes = start();
-    bytes[4] = 2;
-    open_error(bytes, "unsupported protocol version");
-}
-
-#[test]
-fn oversized_length_is_rejected_from_the_header_alone() {
-    open_error(header(9, false, 16 * 1024 * 1024 + 1), "packet payload exceeds 16 MiB");
-}
-
-#[test]
-fn oversized_json_is_rejected_from_the_header_alone() {
-    for kind in [8, 12] {
-        open_error(header(kind, false, 64 * 1024 + 1), "JSON payload exceeds 64 KiB");
-    }
 }
 
 #[test]
@@ -330,11 +317,6 @@ fn an_unsupported_codec_is_explained_in_the_waiting_text() {
     assert!(source.waiting_text().contains("H.264 in standard colour"), "{}", source.waiting_text());
 }
 
-#[test]
-fn a_dead_peer_before_the_first_keyframe_ends_the_open() {
-    open_error(start(), "the phone closed the connection");
-}
-
 // ── Asking the phone for H.264 in standard colour ────────────────────────────────────
 
 const HEVC: &[u8] = br#"{"codec":"hevc","width":1280,"height":720,"kind":"camera"}"#;
@@ -351,6 +333,7 @@ fn read_packet(socket: &mut TcpStream) -> (u8, Vec<u8>) {
 }
 
 /// What the phone is sent for this STATE (None when nothing arrives), before it carries on with `then`.
+#[track_caller]
 fn format_asked(order: impl FnOnce() -> Vec<Vec<u8>> + Send + 'static, then: Vec<u8>, expect: Option<&'static str>) {
     let (source, peer) = peer(move |mut socket| {
         socket.write_all(&order().concat()).unwrap();
@@ -372,48 +355,21 @@ fn format_asked(order: impl FnOnce() -> Vec<Vec<u8>> + Send + 'static, then: Vec
 }
 
 #[test]
-fn a_phone_in_hevc_is_asked_for_h264_in_standard_colour_before_its_config_is_judged() {
-    format_asked(
-        || vec![packet(1, false, HELLO), packet(8, false, HEVC_STATE), packet(2, false, HEVC), packet(3, true, b"hevc picture")],
-        [packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat(),
-        Some(r#"{"cmd":"set_format","codec":"h264","color":"sdr"}"#),
-    );
-}
-
-#[test]
-fn the_request_follows_a_state_that_comes_after_the_config() {
-    format_asked(
-        || vec![packet(1, false, HELLO), packet(2, false, HEVC), packet(8, false, HEVC_STATE)],
-        [packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat(),
-        Some(r#"{"cmd":"set_format","codec":"h264","color":"sdr"}"#),
-    );
-}
-
-#[test]
-fn a_phone_with_no_colour_list_is_asked_for_the_codec_alone() {
-    format_asked(
-        || vec![packet(1, false, HELLO), packet(8, false, br#"{"codec":"hevc","codecs":["hevc","h264"]}"#), packet(2, false, HEVC)],
-        [packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat(),
-        Some(r#"{"cmd":"set_format","codec":"h264"}"#),
-    );
-}
-
-#[test]
-fn a_phone_in_hlg_is_asked_for_standard_colour_though_it_lists_only_hevc() {
-    format_asked(
-        || vec![packet(1, false, HELLO), packet(8, false, HLG_STATE), packet(2, false, br#"{"codec":"hevc","color":"hlg","width":1280,"height":720}"#)],
-        [packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat(),
-        Some(r#"{"cmd":"set_format","codec":"h264","color":"sdr"}"#),
-    );
-}
-
-#[test]
-fn a_phone_already_sending_h264_in_standard_colour_is_left_alone() {
-    format_asked(
-        || vec![packet(1, false, HELLO), packet(8, false, br#"{"codec":"h264","codecs":["h264","hevc"],"colors":["sdr","hlg"]}"#), packet(2, false, CONFIG)],
-        packet(3, true, KEYFRAME),
-        None,
-    );
+fn a_phone_is_asked_for_h264_in_standard_colour_only_when_it_needs_to_be() {
+    const SDR: &str = r#"{"cmd":"set_format","codec":"h264","color":"sdr"}"#;
+    let picture = || [packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat();
+    // in HEVC: asked before its config is judged
+    format_asked(|| vec![packet(1, false, HELLO), packet(8, false, HEVC_STATE), packet(2, false, HEVC), packet(3, true, b"hevc picture")], picture(), Some(SDR));
+    // the state comes after the config
+    format_asked(|| vec![packet(1, false, HELLO), packet(2, false, HEVC), packet(8, false, HEVC_STATE)], picture(), Some(SDR));
+    // no colour list: the codec alone
+    format_asked(|| vec![packet(1, false, HELLO), packet(8, false, br#"{"codec":"hevc","codecs":["hevc","h264"]}"#), packet(2, false, HEVC)], picture(),
+                 Some(r#"{"cmd":"set_format","codec":"h264"}"#));
+    // in HLG, listing only HEVC
+    format_asked(|| vec![packet(1, false, HELLO), packet(8, false, HLG_STATE), packet(2, false, br#"{"codec":"hevc","color":"hlg","width":1280,"height":720}"#)], picture(), Some(SDR));
+    // already H.264 in standard colour: left alone
+    format_asked(|| vec![packet(1, false, HELLO), packet(8, false, br#"{"codec":"h264","codecs":["h264","hevc"],"colors":["sdr","hlg"]}"#), packet(2, false, CONFIG)],
+                 packet(3, true, KEYFRAME), None);
 }
 
 #[test]

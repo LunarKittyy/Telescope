@@ -791,10 +791,38 @@ mod tests {
     use std::cell::RefCell;
 
     #[test]
-    fn either_boot_file_counts_as_persisted() {
-        for (existing, persisted) in [(vec![PERSIST_MODPROBE_CONF], true), (vec![PERSIST_MODULES_CONF], true), (vec![], false)] {
-            let fake = Fake { existing: existing.iter().map(|p| p.to_string()).collect(), ..Fake::default() };
-            assert_eq!(Setup { sys: &fake }.persisted(), persisted, "{existing:?}");
+    fn persist_reports_status_and_leaves_conflicting_boot_files_alone() {
+        {
+            for (existing, persisted) in [(vec![PERSIST_MODPROBE_CONF], true), (vec![PERSIST_MODULES_CONF], true), (vec![], false)] {
+                let fake = Fake { existing: existing.iter().map(|p| p.to_string()).collect(), ..Fake::default() };
+                assert_eq!(Setup { sys: &fake }.persisted(), persisted, "either file present: {existing:?}");
+            }
+        }
+
+        {
+            let f = Fake { existing: vec![PERSIST_MODPROBE_CONF.into()], ..Fake::default() };
+            assert_eq!(setup(&f).persist_status(), (true, false), "individual file status");
+        }
+
+        {
+            let f = Fake {
+                confs: vec![
+                    ("/etc/modprobe.d/missing.conf".into(), None),
+                    ("/etc/modprobe.d/conflict.conf".into(), Some("options v4l2loopback devices=1\n".into())),
+                    ("/etc/modprobe.d/comment.conf".into(), Some("# options v4l2loopback devices=1\n".into())),
+                    (PERSIST_MODPROBE_CONF.into(), Some("options v4l2loopback devices=2".into())),
+                ],
+                ..Fake::default()
+            };
+            assert_eq!(setup(&f).conflicting_confs(), ["/etc/modprobe.d/conflict.conf"], "conflicting files listing");
+        }
+
+        {
+            let f = Fake { existing: vec![PERSIST_MODPROBE_CONF.into()], ..Fake::default() };
+            assert!(setup(&f).persist_enable(false).ok, "idempotence and conflict");
+            let f = Fake { confs: vec![("/etc/conflict.conf".into(), Some("options v4l2loopback x".into()))], ..Fake::default() };
+            let r = setup(&f).persist_enable(false);
+            assert!(!r.ok && r.message.contains("/etc/conflict.conf"), "idempotence and conflict");
         }
     }
 
@@ -917,39 +945,38 @@ mod tests {
     }
 
     #[test]
-    fn cancelling_the_prompt_is_not_an_error_to_explain() {
-        let f = Fake::with(&["pkexec", "sudo"], &[(126, "", "")]);
-        assert_eq!(setup(&f).unload(), failed(CANCELLED));
-        assert_eq!(f.calls().len(), 1);
-    }
+    fn privileged_commands_report_cancellation_prompt_requirements_and_other_failures() {
+        {
+            let f = Fake::with(&["pkexec", "sudo"], &[(126, "", "")]);
+            assert_eq!(setup(&f).unload(), failed(CANCELLED), "user cancels");
+            assert_eq!(f.calls().len(), 1, "user cancels");
+        }
 
-    #[test]
-    fn no_polkit_agent_tries_cached_sudo_then_hands_back_the_command() {
-        let f = Fake::with(&["pkexec", "sudo"], &[(127, "", "no agent"), (1, "", "sudo: a password is required")]);
-        let r = setup(&f).unload();
-        assert_eq!((r.ok, r.message.as_str()), (false, NO_PROMPT));
-        assert_eq!(r.command.as_deref(), Some("sudo modprobe -r v4l2loopback"));
-        assert_eq!(f.calls()[1].0, ["sudo", "-n", "sh", "-c", "modprobe -r v4l2loopback"]);
-        let f = Fake::with(&["pkexec", "sudo"], &[(127, "", ""), (0, "", "")]);
-        assert!(setup(&f).unload().ok);
-    }
+        {
+            let f = Fake::with(&["pkexec", "sudo"], &[(127, "", "no agent"), (1, "", "sudo: a password is required")]);
+            let r = setup(&f).unload();
+            assert_eq!((r.ok, r.message.as_str()), (false, NO_PROMPT), "no polkit agent");
+            assert_eq!(r.command.as_deref(), Some("sudo modprobe -r v4l2loopback"), "no polkit agent");
+            assert_eq!(f.calls()[1].0, ["sudo", "-n", "sh", "-c", "modprobe -r v4l2loopback"], "no polkit agent");
+            let f = Fake::with(&["pkexec", "sudo"], &[(127, "", ""), (0, "", "")]);
+            assert!(setup(&f).unload().ok, "no polkit agent");
+        }
 
-    #[test]
-    fn sudo_is_never_run_where_it_could_ask_for_a_password() {
-        let f = Fake::with(&["sudo"], &[(1, "", "sudo: a password is required")]);
-        let r = setup(&f).reload();
-        assert!(f.calls().iter().all(|(c, _)| c[..2] == ["sudo".to_string(), "-n".to_string()]));
-        assert!(r.command.unwrap().starts_with("sudo modprobe -r v4l2loopback && sleep 0.5 && sudo modprobe v4l2loopback"));
-        let f = Fake::with(&[], &[(0, "", "")]);
-        assert_eq!(setup(&f).unload().command.as_deref(), Some("sudo modprobe -r v4l2loopback"));
-        assert!(f.calls().is_empty());
-    }
+        {
+            let f = Fake::with(&["sudo"], &[(1, "", "sudo: a password is required")]);
+            let r = setup(&f).reload();
+            assert!(f.calls().iter().all(|(c, _)| c[..2] == ["sudo".to_string(), "-n".to_string()]), "no interactive sudo");
+            assert!(r.command.unwrap().starts_with("sudo modprobe -r v4l2loopback && sleep 0.5 && sudo modprobe v4l2loopback"), "no interactive sudo");
+            let f = Fake::with(&[], &[(0, "", "")]);
+            assert_eq!(setup(&f).unload().command.as_deref(), Some("sudo modprobe -r v4l2loopback"), "no interactive sudo");
+            assert!(f.calls().is_empty(), "no interactive sudo");
+        }
 
-    #[test]
-    fn other_failures_pass_through() {
-        let f = Fake::with(&["pkexec"], &[(1, "", "")]);
-        assert_eq!(setup(&f).unload(), failed("modprobe -r failed"));
-        assert_eq!(setup(&f).reload(), failed("reload failed"));
+        {
+            let f = Fake::with(&["pkexec"], &[(1, "", "")]);
+            assert_eq!(setup(&f).unload(), failed("modprobe -r failed"), "other failures");
+            assert_eq!(setup(&f).reload(), failed("reload failed"), "other failures");
+        }
     }
 
     #[test]
@@ -1021,35 +1048,6 @@ mod tests {
     }
 
     #[test]
-    fn persist_status_reports_each_file() {
-        let f = Fake { existing: vec![PERSIST_MODPROBE_CONF.into()], ..Fake::default() };
-        assert_eq!(setup(&f).persist_status(), (true, false));
-    }
-
-    #[test]
-    fn find_conflicting_configs_skips_ours_comments_and_read_errors() {
-        let f = Fake {
-            confs: vec![
-                ("/etc/modprobe.d/missing.conf".into(), None),
-                ("/etc/modprobe.d/conflict.conf".into(), Some("options v4l2loopback devices=1\n".into())),
-                ("/etc/modprobe.d/comment.conf".into(), Some("# options v4l2loopback devices=1\n".into())),
-                (PERSIST_MODPROBE_CONF.into(), Some("options v4l2loopback devices=2".into())),
-            ],
-            ..Fake::default()
-        };
-        assert_eq!(setup(&f).conflicting_confs(), ["/etc/modprobe.d/conflict.conf"]);
-    }
-
-    #[test]
-    fn persist_enable_is_idempotent_and_refuses_conflicts() {
-        let f = Fake { existing: vec![PERSIST_MODPROBE_CONF.into()], ..Fake::default() };
-        assert!(setup(&f).persist_enable(false).ok);
-        let f = Fake { confs: vec![("/etc/conflict.conf".into(), Some("options v4l2loopback x".into()))], ..Fake::default() };
-        let r = setup(&f).persist_enable(false);
-        assert!(!r.ok && r.message.contains("/etc/conflict.conf"));
-    }
-
-    #[test]
     fn persist_enable_writes_both_files_and_surfaces_errors() {
         let f = Fake::with(&["pkexec"], &[(0, "", "")]);
         assert!(setup(&f).persist_enable(false).ok);
@@ -1118,135 +1116,6 @@ mod tests {
 
     fn extras_write() -> String {
         format!("printf '%s\\n' {} > {PERSIST_MODPROBE_CONF}", quote(options_line(Shape::Extras).trim_end()))
-    }
-
-    #[test]
-    fn an_old_boot_file_is_rewritten_when_loading_with_or_without_persist() {
-        for persist in [true, false] {
-            let f = with_boot_file(OLD_BOOT_FILE);
-            assert!(setup(&f).setup(persist).ok);
-            let s = script_of(&f);
-            assert!(s.starts_with(&base_write()), "{s}");
-            assert!(s.contains("card_label='OBS Virtual Camera,Telescope'"), "{s}");
-            assert!(!s.contains(PERSIST_MODULES_CONF), "only our modprobe file is rewritten: {s}");
-        }
-    }
-
-    #[test]
-    fn an_old_boot_file_is_rewritten_when_reloading() {
-        let f = with_boot_file(OLD_BOOT_FILE);
-        assert!(setup(&f).reload().ok);
-        let s = script_of(&f);
-        assert!(s.starts_with("modprobe -r v4l2loopback && sleep 0.5 && modprobe v4l2loopback devices=2 "), "{s}");
-        assert!(s.ends_with(&base_write()), "{s}");
-        assert_eq!(f.calls().len(), 1, "one prompt");
-    }
-
-    #[test]
-    fn a_boot_file_that_is_already_current_is_left_alone() {
-        for text in [options_line(Shape::Base), options_line(Shape::Extras).trim_end().to_string()] {
-            let f = with_boot_file(&text);
-            assert!(setup(&f).reload().ok);
-            assert!(!script_of(&f).contains("printf"));
-            let f = with_boot_file(&text);
-            assert!(setup(&f).setup(true).ok);
-            assert!(!script_of(&f).contains("printf"));
-        }
-    }
-
-    #[test]
-    fn no_boot_file_is_made_when_loading_without_persist() {
-        let f = Fake::with(&["pkexec"], &[(0, "", "")]);
-        assert!(setup(&f).setup(false).ok);
-        assert!(!script_of(&f).contains("printf"));
-        let f = Fake::with(&["pkexec"], &[(0, "", "")]);
-        assert!(setup(&f).reload().ok);
-        assert!(!script_of(&f).contains("printf"));
-    }
-
-    #[test]
-    fn someone_elses_files_are_never_rewritten() {
-        let mut f = with_boot_file(OLD_BOOT_FILE);
-        f.confs.push(("/etc/modprobe.d/other.conf".into(), Some("options v4l2loopback devices=1 card_label=\"Phone Camera\"\n".into())));
-        assert!(setup(&f).reload().ok);
-        let s = script_of(&f);
-        assert_eq!(s.matches("printf").count(), 1);
-        assert!(!s.contains("other.conf"));
-        // not even when ours is missing
-        let mut f = Fake::with(&["pkexec", "v4l2loopback-ctl"], &[(0, "", "")]);
-        f.confs = vec![("/etc/modprobe.d/other.conf".into(), Some(OLD_BOOT_FILE.into()))];
-        assert!(setup(&f).reload().ok && setup(&f).add_devices(&["Telescope #2".into()]).ok && setup(&f).remove_devices(&["/dev/video12".into()]).ok);
-        assert!(f.calls().iter().all(|(c, _)| !c.last().unwrap().contains("printf")));
-    }
-
-    #[test]
-    fn adding_cameras_asks_the_boot_file_for_them_after_they_are_added() {
-        let f = with_boot_file(options_line(Shape::Base).trim_end());
-        assert!(setup(&f).add_devices(&["Telescope #2".into(), "Telescope #3".into(), "Telescope #4".into()]).ok);
-        let s = script_of(&f);
-        assert!(s.ends_with(&extras_write()), "{s}");
-        assert!(s.find("v4l2loopback-ctl add").unwrap() < s.find("printf").unwrap());
-        // from an old file too, and nothing to write once it says so
-        let f = with_boot_file(OLD_BOOT_FILE);
-        assert!(setup(&f).add_devices(&["Telescope #2".into()]).ok);
-        assert!(script_of(&f).ends_with(&extras_write()));
-        let f = with_boot_file(options_line(Shape::Extras).trim_end());
-        assert!(setup(&f).add_devices(&["Telescope #2".into()]).ok);
-        assert!(!script_of(&f).contains("printf"));
-    }
-
-    #[test]
-    fn removing_cameras_takes_them_out_of_the_boot_file() {
-        let f = with_boot_file(options_line(Shape::Extras).trim_end());
-        assert!(setup(&f).remove_devices(&["/dev/video12".into(), "/dev/video13".into()]).ok);
-        let s = script_of(&f);
-        assert!(s.ends_with(&base_write()), "{s}");
-        assert!(s.find("v4l2loopback-ctl delete").unwrap() < s.find("printf").unwrap());
-        let f = with_boot_file(options_line(Shape::Base).trim_end());
-        assert!(setup(&f).remove_devices(&["/dev/video12".into()]).ok);
-        assert!(!script_of(&f).contains("printf"));
-    }
-
-    #[test]
-    fn cameras_added_or_removed_without_a_boot_file_make_none() {
-        let f = Fake::with(&["pkexec", "v4l2loopback-ctl"], &[(0, "", "")]);
-        assert!(setup(&f).add_devices(&["Telescope #2".into()]).ok && setup(&f).remove_devices(&["/dev/video12".into()]).ok);
-        assert!(f.calls().iter().all(|(c, _)| !c.last().unwrap().contains("printf")));
-    }
-
-    #[test]
-    fn switching_the_boot_files_on_matches_the_cameras_there_now() {
-        let f = Fake::with(&["pkexec"], &[(0, "", "")]);
-        assert!(setup(&f).persist_enable(true).ok);
-        assert!(script_of(&f).contains(&quote(options_line(Shape::Extras).trim_end())));
-        let f = Fake::with(&["pkexec"], &[(0, "", "")]);
-        assert!(setup(&f).persist_enable(false).ok);
-        assert!(script_of(&f).contains(&quote(options_line(Shape::Base).trim_end())));
-    }
-
-    #[test]
-    fn loading_follows_the_shape_the_boot_file_asks_for() {
-        let f = with_boot_file(options_line(Shape::Extras).trim_end());
-        assert_eq!(setup(&f).boot_shape(), Shape::Extras);
-        assert!(setup(&f).reload().ok);
-        assert!(script_of(&f).contains("modprobe v4l2loopback devices=5 video_nr=10,11,12,13,14 card_label='OBS Virtual Camera,Telescope,Telescope #2,Telescope #3,Telescope #4' exclusive_caps=1"));
-        let f = with_boot_file(options_line(Shape::Extras).trim_end());
-        assert!(setup(&f).setup(false).ok);
-        assert!(script_of(&f).contains("devices=5"));
-        // base for the base shape, the old shape, no file and a file that can't be read
-        let mut unreadable = with_boot_file("");
-        unreadable.confs = vec![(PERSIST_MODPROBE_CONF.into(), None)];
-        for f in [with_boot_file(options_line(Shape::Base).trim_end()), with_boot_file(OLD_BOOT_FILE), Fake::default(), unreadable] {
-            assert_eq!(setup(&f).boot_shape(), Shape::Base);
-        }
-    }
-
-    #[test]
-    fn a_boot_file_that_cant_be_read_is_never_rewritten() {
-        let mut f = with_boot_file("");
-        f.confs = vec![(PERSIST_MODPROBE_CONF.into(), None)];
-        assert!(setup(&f).reload().ok);
-        assert!(!script_of(&f).contains(PERSIST_MODPROBE_CONF), "{}", script_of(&f));
     }
 
     // ── The cameras and the USB rule are two pieces, each there or not ──────────
@@ -1600,5 +1469,129 @@ mod tests {
         assert_eq!((r.ok, r.message.as_str(), r.command.as_deref()), (false, KEY_REJECTED, Some("sudo mokutil --import /var/lib/dkms/mok.pub")));
         let r = load(b"Another key");
         assert_eq!((r.ok, r.message.as_str(), r.command), (false, KEY_REJECTED_NO_COMMAND, None), "no command to run, so no telling to run one");
+    }
+
+    #[test]
+    fn boot_config_rewrites_only_old_files_that_belong_to_telescope() {
+        {
+            for persist in [true, false] {
+                let f = with_boot_file(OLD_BOOT_FILE);
+                assert!(setup(&f).setup(persist).ok, "old boot file at load");
+                let s = script_of(&f);
+                assert!(s.starts_with(&base_write()), "old boot file at load: {s}");
+                assert!(s.contains("card_label='OBS Virtual Camera,Telescope'"), "old boot file at load: {s}");
+                assert!(!s.contains(PERSIST_MODULES_CONF), "old boot file at load: only our modprobe file is rewritten: {s}");
+            }
+        }
+
+        {
+            let f = with_boot_file(OLD_BOOT_FILE);
+            assert!(setup(&f).reload().ok, "old boot file at reload");
+            let s = script_of(&f);
+            assert!(s.starts_with("modprobe -r v4l2loopback && sleep 0.5 && modprobe v4l2loopback devices=2 "), "old boot file at reload: {s}");
+            assert!(s.ends_with(&base_write()), "old boot file at reload: {s}");
+            assert_eq!(f.calls().len(), 1, "old boot file at reload: one prompt");
+        }
+
+        {
+            for text in [options_line(Shape::Base), options_line(Shape::Extras).trim_end().to_string()] {
+                let f = with_boot_file(&text);
+                assert!(setup(&f).reload().ok, "current boot file");
+                assert!(!script_of(&f).contains("printf"), "current boot file");
+                let f = with_boot_file(&text);
+                assert!(setup(&f).setup(true).ok, "current boot file");
+                assert!(!script_of(&f).contains("printf"), "current boot file");
+            }
+        }
+
+        {
+            let f = Fake::with(&["pkexec"], &[(0, "", "")]);
+            assert!(setup(&f).setup(false).ok, "missing boot file");
+            assert!(!script_of(&f).contains("printf"), "missing boot file");
+            let f = Fake::with(&["pkexec"], &[(0, "", "")]);
+            assert!(setup(&f).reload().ok, "missing boot file");
+            assert!(!script_of(&f).contains("printf"), "missing boot file");
+        }
+
+        {
+            let mut f = with_boot_file(OLD_BOOT_FILE);
+            f.confs.push(("/etc/modprobe.d/other.conf".into(), Some("options v4l2loopback devices=1 card_label=\"Phone Camera\"\n".into())));
+            assert!(setup(&f).reload().ok, "foreign boot file");
+            let s = script_of(&f);
+            assert_eq!(s.matches("printf").count(), 1, "foreign boot file");
+            assert!(!s.contains("other.conf"), "foreign boot file");
+            // not even when ours is missing
+            let mut f = Fake::with(&["pkexec", "v4l2loopback-ctl"], &[(0, "", "")]);
+            f.confs = vec![("/etc/modprobe.d/other.conf".into(), Some(OLD_BOOT_FILE.into()))];
+            assert!(setup(&f).reload().ok && setup(&f).add_devices(&["Telescope #2".into()]).ok && setup(&f).remove_devices(&["/dev/video12".into()]).ok, "foreign boot file");
+            assert!(f.calls().iter().all(|(c, _)| !c.last().unwrap().contains("printf")), "foreign boot file");
+        }
+
+        {
+            let mut f = with_boot_file("");
+            f.confs = vec![(PERSIST_MODPROBE_CONF.into(), None)];
+            assert!(setup(&f).reload().ok, "unreadable boot file");
+            assert!(!script_of(&f).contains(PERSIST_MODPROBE_CONF), "unreadable boot file: {}", script_of(&f));
+        }
+    }
+
+    #[test]
+    fn boot_files_follow_camera_count_only_if_persistence_exists() {
+        {
+            let f = with_boot_file(options_line(Shape::Base).trim_end());
+            assert!(setup(&f).add_devices(&["Telescope #2".into(), "Telescope #3".into(), "Telescope #4".into()]).ok, "add persistent cameras");
+            let s = script_of(&f);
+            assert!(s.ends_with(&extras_write()), "add persistent cameras: {s}");
+            assert!(s.find("v4l2loopback-ctl add").unwrap() < s.find("printf").unwrap(), "add persistent cameras");
+            // from an old file too, and nothing to write once it says so
+            let f = with_boot_file(OLD_BOOT_FILE);
+            assert!(setup(&f).add_devices(&["Telescope #2".into()]).ok, "add persistent cameras");
+            assert!(script_of(&f).ends_with(&extras_write()), "add persistent cameras");
+            let f = with_boot_file(options_line(Shape::Extras).trim_end());
+            assert!(setup(&f).add_devices(&["Telescope #2".into()]).ok, "add persistent cameras");
+            assert!(!script_of(&f).contains("printf"), "add persistent cameras");
+        }
+
+        {
+            let f = with_boot_file(options_line(Shape::Extras).trim_end());
+            assert!(setup(&f).remove_devices(&["/dev/video12".into(), "/dev/video13".into()]).ok, "remove persistent cameras");
+            let s = script_of(&f);
+            assert!(s.ends_with(&base_write()), "remove persistent cameras: {s}");
+            assert!(s.find("v4l2loopback-ctl delete").unwrap() < s.find("printf").unwrap(), "remove persistent cameras");
+            let f = with_boot_file(options_line(Shape::Base).trim_end());
+            assert!(setup(&f).remove_devices(&["/dev/video12".into()]).ok, "remove persistent cameras");
+            assert!(!script_of(&f).contains("printf"), "remove persistent cameras");
+        }
+
+        {
+            let f = Fake::with(&["pkexec", "v4l2loopback-ctl"], &[(0, "", "")]);
+            assert!(setup(&f).add_devices(&["Telescope #2".into()]).ok && setup(&f).remove_devices(&["/dev/video12".into()]).ok, "runtime-only changes");
+            assert!(f.calls().iter().all(|(c, _)| !c.last().unwrap().contains("printf")), "runtime-only changes");
+        }
+
+        {
+            let f = Fake::with(&["pkexec"], &[(0, "", "")]);
+            assert!(setup(&f).persist_enable(true).ok, "enable persistence after cameras exist");
+            assert!(script_of(&f).contains(&quote(options_line(Shape::Extras).trim_end())), "enable persistence after cameras exist");
+            let f = Fake::with(&["pkexec"], &[(0, "", "")]);
+            assert!(setup(&f).persist_enable(false).ok, "enable persistence after cameras exist");
+            assert!(script_of(&f).contains(&quote(options_line(Shape::Base).trim_end())), "enable persistence after cameras exist");
+        }
+
+        {
+            let f = with_boot_file(options_line(Shape::Extras).trim_end());
+            assert_eq!(setup(&f).boot_shape(), Shape::Extras, "load saved shape");
+            assert!(setup(&f).reload().ok, "load saved shape");
+            assert!(script_of(&f).contains("modprobe v4l2loopback devices=5 video_nr=10,11,12,13,14 card_label='OBS Virtual Camera,Telescope,Telescope #2,Telescope #3,Telescope #4' exclusive_caps=1"), "load saved shape");
+            let f = with_boot_file(options_line(Shape::Extras).trim_end());
+            assert!(setup(&f).setup(false).ok, "load saved shape");
+            assert!(script_of(&f).contains("devices=5"), "load saved shape");
+            // base for the base shape, the old shape, no file and a file that can't be read
+            let mut unreadable = with_boot_file("");
+            unreadable.confs = vec![(PERSIST_MODPROBE_CONF.into(), None)];
+            for f in [with_boot_file(options_line(Shape::Base).trim_end()), with_boot_file(OLD_BOOT_FILE), Fake::default(), unreadable] {
+                assert_eq!(setup(&f).boot_shape(), Shape::Base, "load saved shape");
+            }
+        }
     }
 }

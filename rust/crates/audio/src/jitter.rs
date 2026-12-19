@@ -469,23 +469,19 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn jitter_buffer_holds_the_target_when_the_phones_clock_runs_fast_or_slow() {
+    fn jitter_buffer_drift_correction_holds_target_and_keeps_high_notes_sharp() {
         for speed in [1.001, 0.999] {
             let c = TestClock::default();
-            let mut jb = jb(40, MAX_MS, &c, false);
-            let (out, fills) = steady(&mut jb, &c, 120.0, speed, 440.0);
+            let mut buf = jb(40, MAX_MS, &c, false);
+            let (out, fills) = steady(&mut buf, &c, 120.0, speed, 440.0);
             let settled = &fills[1000..];
-            assert!(20 <= *settled.iter().min().unwrap() && *settled.iter().max().unwrap() <= 40, "{speed}");
-            assert!(biggest_step(&out[5000..]) < 650.0, "{speed}"); // a 440 Hz sine at 10000 moves at most ~575 a sample
+            assert!(20 <= *settled.iter().min().unwrap() && *settled.iter().max().unwrap() <= 40, "fill bounds at {speed}");
+            assert!(biggest_step(&out[5000..]) < 650.0, "smooth sine at {speed}"); // a 440 Hz sine at 10000 moves at most ~575 a sample
         }
-    }
-
-    #[test]
-    fn jitter_buffer_drift_correction_keeps_high_notes_sharp() {
         let c = TestClock::default();
-        let mut jb = jb(40, MAX_MS, &c, false);
-        let (out, _) = steady(&mut jb, &c, 10.0, 1.002, 8000.0);
-        assert!(out[RATE * 5..].iter().fold(0.0f32, |m, v| m.max(v.abs())) > 9500.0); // straight lines would lose a lot of this
+        let mut buf = jb(40, MAX_MS, &c, false);
+        let (out, _) = steady(&mut buf, &c, 10.0, 1.002, 8000.0);
+        assert!(out[RATE * 5..].iter().fold(0.0f32, |m, v| m.max(v.abs())) > 9500.0, "high notes stay sharp"); // straight lines would lose a lot of this
     }
 
     #[test]
@@ -550,57 +546,52 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn usb_starts_with_a_shorter_buffer_than_wifi() {
-        assert_eq!(target_for("https://127.0.0.1:5000/v1/audio"), USB_TARGET_MS);
-        assert_eq!(target_for("https://192.168.1.20:8443/v1/audio"), WIFI_TARGET_MS);
-        assert_eq!(target_for("browser:/audio"), WIFI_TARGET_MS);
-    }
+    fn usb_and_wifi_targets_and_switching_without_discarding_audio() {
+        assert_eq!(target_for("https://127.0.0.1:5000/v1/audio"), USB_TARGET_MS, "usb target");
+        assert_eq!(target_for("https://192.168.1.20:8443/v1/audio"), WIFI_TARGET_MS, "wifi target");
+        assert_eq!(target_for("browser:/audio"), WIFI_TARGET_MS, "browser target");
 
-    #[test]
-    fn moving_to_usb_lowers_the_buffer_target_without_discarding_audio() {
         let c = TestClock::default();
         let mut jb = jb(40, MAX_MS, &c, false);
         jb.push(&pcm(&full(60 * MS, 1000.0)));
         let before = jb.buffered_ms();
         jb.set_target_ms(20);
-        assert!(jb.target_ms() == 20 && jb.buffered_ms() == before);
-        assert!(*jb.pop(CHUNK).iter().max().unwrap() > 0);
+        assert!(jb.target_ms() == 20 && jb.buffered_ms() == before, "lowering target keeps buffered audio");
+        assert!(*jb.pop(CHUNK).iter().max().unwrap() > 0, "buffered audio still plays");
         jb.set_target_ms(40);
-        assert_eq!(jb.target_ms(), 40);
+        assert_eq!(jb.target_ms(), 40, "raising target back");
     }
 
     #[test]
-    fn extra_delay_goes_in_the_next_pause() {
-        let c = TestClock::default();
-        let mut jb = jb(40, 200, &c, false);
-        feed(&mut jb, &c, 2.0, &room);
-        jb.push(&pcm(&room(100 * MS, 1_000_000))); // a Wi-Fi burst: 100 ms more than it needs
-        let (_, fills) = feed(&mut jb, &c, 1.0, &room);
-        assert!(*fills.last().unwrap() <= 45); // skipped within about the half second its average takes
-    }
-
-    #[test]
-    fn extra_delay_under_constant_sound_drains_by_playing_faster_without_jumps() {
-        let c = TestClock::default();
-        let mut jb = jb(40, 200, &c, false);
-        let s = |n, st| sine(n, st, 440.0, 10000.0);
-        feed(&mut jb, &c, 2.0, &s);
-        jb.push(&pcm(&sine(100 * MS, 200 * CHUNK, 440.0, 10000.0)));
-        let (out, fills) = feed(&mut jb, &c, 40.0, &|n, st| sine(n, st + 100 * MS, 440.0, 10000.0));
-        assert!(fills[200] > 100); // never skipped: it's never quiet
-        assert!(*fills[fills.len() - 200..].iter().max().unwrap() <= 50);
-        assert!(biggest_step(&out[RATE..]) < 650.0); // sped up smoothly, no jumps
-    }
-
-    #[test]
-    fn speech_is_never_skipped() {
-        let c = TestClock::default();
-        let mut jb = jb(40, 200, &c, false);
-        let speech = |n, st| sine(n, st, 300.0, 1500.0); // about -30 dBFS
-        feed(&mut jb, &c, 2.0, &speech);
-        jb.push(&pcm(&speech(60 * MS, 200 * CHUNK)));
-        let (_, fills) = feed(&mut jb, &c, 2.0, &speech);
-        assert!(*fills.iter().min().unwrap() > 70);
+    fn extra_delay_drains_in_pauses_or_by_speedup_and_never_skips_speech() {
+        {
+            let c = TestClock::default();
+            let mut buf = jb(40, 200, &c, false);
+            feed(&mut buf, &c, 2.0, &room);
+            buf.push(&pcm(&room(100 * MS, 1_000_000))); // a Wi-Fi burst: 100 ms more than it needs
+            let (_, fills) = feed(&mut buf, &c, 1.0, &room);
+            assert!(*fills.last().unwrap() <= 45, "pause skips extra delay");
+        }
+        {
+            let c = TestClock::default();
+            let mut buf = jb(40, 200, &c, false);
+            let s = |n, st| sine(n, st, 440.0, 10000.0);
+            feed(&mut buf, &c, 2.0, &s);
+            buf.push(&pcm(&sine(100 * MS, 200 * CHUNK, 440.0, 10000.0)));
+            let (out, fills) = feed(&mut buf, &c, 40.0, &|n, st| sine(n, st + 100 * MS, 440.0, 10000.0));
+            assert!(fills[200] > 100, "constant sound is not skipped");
+            assert!(*fills[fills.len() - 200..].iter().max().unwrap() <= 50, "constant sound drains via speedup");
+            assert!(biggest_step(&out[RATE..]) < 650.0, "speedup has no jumps");
+        }
+        {
+            let c = TestClock::default();
+            let mut buf = jb(40, 200, &c, false);
+            let speech = |n, st| sine(n, st, 300.0, 1500.0); // about -30 dBFS
+            feed(&mut buf, &c, 2.0, &speech);
+            buf.push(&pcm(&speech(60 * MS, 200 * CHUNK)));
+            let (_, fills) = feed(&mut buf, &c, 2.0, &speech);
+            assert!(*fills.iter().min().unwrap() > 70, "speech is never skipped");
+        }
     }
 
     #[test]

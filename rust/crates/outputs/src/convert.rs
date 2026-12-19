@@ -537,17 +537,6 @@ mod tests {
             out
         }
 
-        /// i420_to_bgra_into as it was before the vector version: the table row loop, a band of rows to each worker.
-        pub fn i420_to_bgra_into_tables(frame: &Frame, out: &mut Vec<u8>) {
-            let (w, h) = (frame.width as usize, frame.height as usize);
-            let Some((py, pu, pv)) = frame.i420_planes() else { return };
-            out.resize(w * h * 4, 0);
-            let (t, cw) = (terms(), w.div_ceil(2));
-            telescope_core::image::over_rows(out, w * 4, |row, line| {
-                yuv_row::<true>(t, &py[row * w..][..w], &pu[(row / 2) * cw..][..cw], &pv[(row / 2) * cw..][..cw], line);
-            });
-        }
-
         /// i420_to_bgra_into as the float formula says it, pixel by pixel.
         pub fn i420_to_bgra(frame: &Frame) -> Vec<u8> {
             let (w, h) = (frame.width as usize, frame.height as usize);
@@ -864,48 +853,4 @@ mod tests {
         assert_eq!(rgb_to_i420(&px[..(w * h * 4) as usize], w, h, 4, false).data, reference::rgb_to_i420(&px[..(w * h * 4) as usize], w, h, 4, false).data);
     }
 
-    fn time(what: &str, runs: u32, mut f: impl FnMut()) -> f64 {
-        f();
-        let start = std::time::Instant::now();
-        for _ in 0..runs {
-            f();
-        }
-        let ms = start.elapsed().as_secs_f64() * 1000.0 / runs as f64;
-        eprintln!("{what}: {ms:.2} ms");
-        ms
-    }
-
-    #[test]
-    #[ignore = "timing: cargo test --release -p telescope-outputs convert_timing -- --ignored --nocapture"]
-    fn convert_timing() {
-        for (name, w, h) in [("1080p", 1920u32, 1080u32), ("4K", 3840, 2160)] {
-            let i420 = noisy_i420(w, h, 5);
-            let rgba = noise((w * h * 4) as usize, 6);
-            let mut out = Vec::new();
-            time(&format!("{name} i420->bgra, tables"), 20, || { reference::i420_to_bgra_into_tables(&i420, &mut out); std::hint::black_box(&out); });
-            time(&format!("{name} i420->bgra, new"), 20, || { i420_to_bgra_into(&i420, &mut out); std::hint::black_box(&out); });
-            time(&format!("{name} i420->bgra, tables"), 20, || { reference::i420_to_bgra_into_tables(&i420, &mut out); std::hint::black_box(&out); });
-            time(&format!("{name} i420->bgra, new"), 20, || { i420_to_bgra_into(&i420, &mut out); std::hint::black_box(&out); });
-            time(&format!("{name} i420->bgra, tables"), 20, || { reference::i420_to_bgra_into_tables(&i420, &mut out); std::hint::black_box(&out); });
-            time(&format!("{name} i420->bgra, new"), 20, || { i420_to_bgra_into(&i420, &mut out); std::hint::black_box(&out); });
-            // One thread, as the cost in CPU time
-            let (py, pu, pv) = i420.i420_planes().unwrap();
-            let (t, cw, w, h) = (terms(), (w as usize).div_ceil(2), w as usize, h as usize);
-            let mut line = vec![0u8; w * 4];
-            time(&format!("{name} i420->bgra one thread, tables"), 5, || for row in 0..h { yuv_row::<true>(t, &py[row * w..][..w], &pu[(row / 2) * cw..][..cw], &pv[(row / 2) * cw..][..cw], &mut line); std::hint::black_box(&line); });
-            time(&format!("{name} i420->bgra one thread, new"), 5, || for row in 0..h { convert_row::<true>(t, &py[row * w..][..w], &pu[(row / 2) * cw..][..cw], &pv[(row / 2) * cw..][..cw], &mut line); std::hint::black_box(&line); });
-            let (w, h) = (w as u32, h as u32);
-            time(&format!("{name} i420->rgba flipped, old"), 5, || { std::hint::black_box(reference::i420_to_rgba_flipped(&i420)); });
-            let mut out = Vec::new();
-            time(&format!("{name} i420->rgba flipped, new"), 20, || { i420_to_rgba_flipped_into(&i420, &mut out); std::hint::black_box(&out); });
-            time(&format!("{name} rgba->i420, old"), 5, || { std::hint::black_box(reference::rgb_to_i420(&rgba, w, h, 4, false)); });
-            for (to, tw, th) in [("1080p", 1920u32, 1080u32), ("720p", 1280, 720), ("4:3", 1600, 1200)] {
-                if (tw, th) != (w, h) {
-                    time(&format!("{name} fit to {to}"), 20, || { std::hint::black_box(fit_frame(&i420, tw, th)); });
-                }
-            }
-            let mut out = Vec::new();
-            time(&format!("{name} rgba->i420, new"), 20, || { rgb_to_i420_into(&rgba, w, h, 4, false, &mut out); std::hint::black_box(&out); });
-        }
-    }
 }

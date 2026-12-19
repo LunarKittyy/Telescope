@@ -266,7 +266,7 @@ mod tests {
     }
 
     #[test]
-    fn a_series_is_min_average_max_and_the_worst_moments_with_when() {
+    fn summarise_series_stats_worst_moments_and_empty() {
         let mut fps = vec![30.0; 10];
         fps[2] = 12.0;
         fps[8] = 20.0;
@@ -274,25 +274,20 @@ mod tests {
         assert_eq!((s["min"].as_f64(), s["max"].as_f64(), s["samples"].as_u64()), (Some(12.0), Some(30.0), Some(10)));
         assert_eq!(s["average"].as_f64(), Some(27.2));
         let moments = s["worst_moments"].as_array().unwrap();
-        // The lowest fps are the worst, named oldest first with how long before the newest sample
         assert_eq!(moments[0], json!({"seconds_ago": 7, "value": 12.0}));
         assert_eq!(moments[1], json!({"seconds_ago": 1, "value": 20.0}));
-    }
 
-    #[test]
-    fn for_times_the_highest_are_the_worst_and_a_steady_series_names_none() {
+        // For times, highest are worst; steady series has no worst moments
         let s = summarise("decode_ms", &[4.0, 5.0, 40.0, 4.0]);
         assert_eq!(s["worst_moments"], json!([{"seconds_ago": 1, "value": 40.0}]));
         assert_eq!(summarise("received_fps", &[30.0; 5])["worst_moments"], json!([]));
-    }
 
-    #[test]
-    fn an_empty_series_says_so_instead_of_inventing_numbers() {
+        // Empty series reports 0 samples
         assert_eq!(summarise("mbps", &[])["samples"], json!(0));
     }
 
     #[test]
-    fn a_window_is_the_tail_of_what_the_snapshot_keeps_and_drops_count_from_its_start() {
+    fn window_tail_and_drops_counted_within_window() {
         let mut totals = vec![Drops::default(); 20];
         for (i, t) in totals.iter_mut().enumerate() {
             t.lost_on_link = if i >= 12 { 5 } else { 0 };
@@ -304,13 +299,10 @@ mod tests {
         let stream = &report["streams"][0];
         assert_eq!(stream["series"]["received_fps"]["samples"], json!(10));
         assert_eq!(stream["series"]["received_fps"]["min"].as_f64(), Some(10.0));
-        // All five lost frames landed inside the last ten seconds, and so did both late ones
         assert_eq!(stream["dropped_in_window"]["by_reason"], json!({"lost_on_link": 5, "late": 2}));
         assert_eq!(stream["dropped_in_window"]["total"], json!(7));
-    }
 
-    #[test]
-    fn drops_from_before_the_last_minute_are_not_counted_in_it_for_a_stream_the_hub_has_kept_longer() {
+        // Drops from before the last minute are not counted in it
         use telescope_core::stats::{DropReason, Hub};
         const SECOND: u64 = 1_000_000_000;
         let hub = Hub::new();
@@ -328,24 +320,38 @@ mod tests {
     }
 
     #[test]
-    fn standard_leaves_out_what_only_nerds_want_and_a_series_filter_narrows_it() {
-        let c = Collected::from_snapshot(&snapshot(vec![source("phone", vec![30.0; 5], vec![Drops::default(); 5])]), 5);
+    fn report_levels_series_filter_and_plugin_timings() {
+        assert_eq!(Level::parse(None), Ok(Level::Standard));
+        assert_eq!(Level::parse(Some("nerd")), Ok(Level::Nerd));
+        assert!(Level::parse(Some("loud")).is_err());
+
+        let mut snap = snapshot(vec![source("phone", vec![30.0; 5], vec![Drops::default(); 5])]);
+        let c = Collected::from_snapshot(&snap, 5);
         let standard = c.report(Level::Standard, &[]);
         assert!(standard["streams"][0]["series"].get("decode_ms").is_none() && standard["streams"][0]["series"].get("received_fps").is_some());
         assert!(standard["streams"][0].get("stages_last_second").is_none());
         let nerd = c.report(Level::Nerd, &[]);
         assert!(nerd["streams"][0]["series"].get("decode_ms").is_some() && nerd["streams"][0].get("stages_last_second").is_some());
         assert!(nerd["app"].get("balance").is_some());
+        assert_eq!(nerd["streams"][0]["plugin_frame_steps_last_second"], json!("not measured yet"));
         let only = c.report(Level::Nerd, &["decode_ms".to_string()]);
         assert_eq!(only["streams"][0]["series"].as_object().unwrap().keys().collect::<Vec<_>>(), ["decode_ms"]);
+
+        snap.detailed = true;
+        let c = Collected::from_snapshot(&snap, 5);
+        assert!(c.report(Level::Nerd, &[])["streams"][0]["plugin_frame_steps_last_second"].is_array());
     }
 
     #[test]
-    fn a_watch_builds_its_series_a_second_at_a_time_and_counts_drops_from_when_it_began() {
+    fn watch_accumulates_series_drops_and_ignores_empty_snapshots() {
+        let mut empty = Collected::default();
+        empty.push(&snapshot(vec![]));
+        empty.push(&snapshot(vec![]));
+        assert!(empty.is_empty(), "empty snapshots collect nothing");
+
         let mut watch = Collected::default();
         assert!(watch.is_empty());
         for second in 0..6u64 {
-            // The stream had dropped 4 before the watch began, then loses one more frame in each of seconds 3 to 5
             let totals: Vec<Drops> = (0..=second).map(|i| Drops { lost_on_link: 4 + i.saturating_sub(2), ..Drops::default() }).collect();
             let fps = vec![30.0; second as usize + 1];
             watch.push(&snapshot(vec![source("phone", fps, totals)]));
@@ -362,7 +368,6 @@ mod tests {
         for second in 1..=5usize {
             watch.push(&snapshot(vec![source("phone", vec![30.0; second], vec![Drops::default(); second]), source("webcam", vec![25.0; second], vec![Drops::default(); second])]));
         }
-        // The webcam goes at second 6 and then the phone too: core sends snapshots with fewer streams, and finally none
         watch.push(&snapshot(vec![source("phone", vec![30.0; 6], vec![Drops::default(); 6])]));
         watch.push(&snapshot(vec![]));
         assert!(!watch.is_empty());
@@ -372,30 +377,5 @@ mod tests {
         assert_eq!(streams[0]["series"]["received_fps"]["samples"], json!(6));
         assert_eq!(streams[1]["series"]["received_fps"]["samples"], json!(5), "what it gave before it went");
         assert_eq!(report["seconds"], json!(7));
-    }
-
-    #[test]
-    fn a_watch_that_only_ever_saw_empty_snapshots_collected_nothing() {
-        let mut watch = Collected::default();
-        watch.push(&snapshot(vec![]));
-        watch.push(&snapshot(vec![]));
-        assert!(watch.is_empty());
-    }
-
-    #[test]
-    fn plugin_times_say_when_nothing_measured_them_yet() {
-        let mut snap = snapshot(vec![source("phone", vec![30.0; 3], vec![Drops::default(); 3])]);
-        let c = Collected::from_snapshot(&snap, 3);
-        assert_eq!(c.report(Level::Nerd, &[])["streams"][0]["plugin_frame_steps_last_second"], json!("not measured yet"));
-        snap.detailed = true;
-        let c = Collected::from_snapshot(&snap, 3);
-        assert!(c.report(Level::Nerd, &[])["streams"][0]["plugin_frame_steps_last_second"].is_array());
-    }
-
-    #[test]
-    fn level_is_standard_unless_nerd_is_asked_for() {
-        assert_eq!(Level::parse(None), Ok(Level::Standard));
-        assert_eq!(Level::parse(Some("nerd")), Ok(Level::Nerd));
-        assert!(Level::parse(Some("loud")).is_err());
     }
 }

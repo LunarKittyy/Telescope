@@ -68,7 +68,7 @@ mod tests {
     use telescope_core::testing::scratch_dir;
 
     #[test]
-    fn a_release_without_its_ui_kit_has_left_its_folder() {
+    fn release_folder_and_installed_app_id_checks() {
         let app = scratch_dir("left-folder");
         assert!(left_its_folder(&app, "stable"));
         assert!(left_its_folder(&app, "nightly"));
@@ -77,45 +77,35 @@ mod tests {
         assert!(left_its_folder(&app, "stable"));
         std::fs::write(app.join("ui-kit/ui-kit.slint"), "").unwrap();
         assert!(!left_its_folder(&app, "stable"));
+        // Unzipped: no uninstaller, so no shortcut with the id
+        assert!(!use_installed_app_id(&scratch_dir("appid")));
     }
 
     #[test]
-    fn running_from_archive_spots_zip_tools_temp_folders() {
+    fn running_from_archive_detection_and_name_patterns() {
         for (inside, archived) in [
-            ("Temp1_Telescope-windows-portable.zip/Telescope", true), // Explorer's Run from the zip
-            ("7zO4A8C1B2E", true),                                    // 7-Zip
-            ("Rar$EXa1234.5678/Telescope", true),                     // WinRAR
-            ("Telescope", false),                                     // extracted into temp on purpose
-            ("_MEI12345", false),                                     // PyInstaller's own unpack folder
+            ("Temp1_Telescope-windows-portable.zip/Telescope", true),
+            ("7zO4A8C1B2E", true),
+            ("Rar$EXa1234.5678/Telescope", true),
+            ("Telescope", false),
+            ("_MEI12345", false),
         ] {
             let temp = scratch_dir("archive");
             let app = temp.join(inside);
             std::fs::create_dir_all(&app).unwrap();
             assert_eq!(running_from_archive(&app, &temp), archived, "{inside}");
         }
-    }
-
-    #[test]
-    fn running_from_archive_ignores_folders_outside_temp() {
-        let root = scratch_dir("archive");
+        // Ignores folders outside temp
+        let root = scratch_dir("archive-outside");
         let app = root.join("Downloads").join("Temp1_Telescope-windows-portable.zip");
         std::fs::create_dir_all(&app).unwrap();
         assert!(!running_from_archive(&app, &root.join("Temp")));
-    }
 
-    #[test]
-    fn the_archive_names_need_all_of_their_pattern() {
         for name in ["temp1_x.zip", "TEMP22_.ZIP", "7zOabc", "rar$ex.1", "Rar$EXa1.b"] {
-            assert!(is_archive_temp(name), "{name}");
+            assert!(is_archive_temp(name), "match: {name}");
         }
         for name in ["temp_x.zip", "temp1x.zip", "temp1_x.rar", "7zo", "7zo-1", "rar$exa-b", "rar$exa"] {
-            assert!(!is_archive_temp(name), "{name}");
+            assert!(!is_archive_temp(name), "non-match: {name}");
         }
-    }
-
-    #[test]
-    fn only_the_installed_copy_takes_the_start_menu_entrys_app_id() {
-        // Unzipped: no uninstaller, so no shortcut with the id
-        assert!(!use_installed_app_id(&scratch_dir("appid")));
     }
 }

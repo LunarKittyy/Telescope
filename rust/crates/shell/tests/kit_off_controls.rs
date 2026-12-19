@@ -58,73 +58,26 @@ fn goes_quiet(widget: &str, keys: &[Key]) {
 }
 
 #[test]
-fn a_colour_wheel_that_goes_off_with_the_focus_takes_no_more_keys() {
-    goes_quiet("ColourWheel { enabled: on; key(d, s) => { hits += 1; } reset => { hits += 1; } }", &[Key::RightArrow, Key::UpArrow, Key::Home]);
-}
-
-#[test]
-fn a_button_that_goes_off_with_the_focus_takes_no_more_keys() {
-    goes_quiet("Button { text: \"Go\"; enabled: on; clicked => { hits += 1; } }", &[]);
-}
-
-#[test]
-fn an_icon_button_that_goes_off_with_the_focus_takes_no_more_keys() {
-    goes_quiet("IconButton { icon: Icons.reset; label: \"Go\"; enabled: on; clicked => { hits += 1; } }", &[]);
-}
-
-#[test]
-fn a_switch_that_goes_off_with_the_focus_takes_no_more_keys() {
-    goes_quiet("Switch { label: \"Flip\"; enabled: on; toggled(v) => { hits += 1; } }", &[]);
-}
-
-#[test]
-fn a_toggle_tile_that_goes_off_with_the_focus_takes_no_more_keys() {
-    goes_quiet("ToggleTile { text: \"Flip\"; enabled: on; toggled(v) => { hits += 1; } }", &[]);
-}
-
-#[test]
-fn a_pad_that_goes_off_with_the_focus_takes_no_more_keys() {
-    goes_quiet("Pad { height: 80px; enabled: on; moved(x, y) => { hits += 1; } released(x, y) => { hits += 1; } }", &[Key::RightArrow, Key::UpArrow, Key::Home]);
-}
-
-#[test]
-fn a_jog_that_goes_off_with_the_focus_takes_no_more_keys() {
-    goes_quiet("Jog { enabled: on; tapped(d) => { hits += 1; } }", &[Key::RightArrow, Key::LeftArrow]);
-}
-
-#[test]
-fn a_dial_that_goes_off_with_the_focus_takes_no_more_keys() {
-    goes_quiet("Dial { stops: [\"1\", \"2\", \"3\", \"4\"]; enabled: on; moved(i) => { hits += 1; } released(i) => { hits += 1; } }", &[Key::RightArrow, Key::End]);
-}
-
-#[test]
-fn a_picker_that_goes_off_with_the_focus_takes_no_more_keys() {
-    goes_quiet("PictureField { name: \"None\"; enabled: on; clicked => { hits += 1; } }", &[]);
-}
-
-#[test]
-fn a_choice_field_that_goes_off_with_the_focus_takes_no_more_keys() {
-    goes_quiet("ChoiceField { items: [\"A\", \"B\", \"C\"]; compact: true; enabled: on; picked(i) => { hits += 1; } }", &[Key::DownArrow, Key::UpArrow, Key::End]);
-}
-
-#[test]
-fn a_segment_that_goes_off_with_the_focus_takes_no_more_keys() {
-    goes_quiet("Segmented { items: [\"A\", \"B\", \"C\"]; disabled: [on ? false : true, on ? false : true, on ? false : true]; picked(i) => { hits += 1; } }", &[Key::RightArrow]);
-}
-
-#[test]
-fn a_picture_segment_that_goes_off_with_the_focus_takes_no_more_keys() {
-    goes_quiet("PictureSegmented { items: [\"A\", \"B\", \"C\"]; disabled: [on ? false : true, on ? false : true, on ? false : true]; picked(i) => { hits += 1; } }", &[Key::RightArrow]);
-}
-
-#[test]
-fn a_text_box_that_goes_off_with_the_focus_takes_no_more_keys() {
-    goes_quiet("TextField { enabled: on; text: \"x\"; step(d) => { hits += 1; } edited(t) => { hits += 1; } }", &[Key::DownArrow, Key::UpArrow, Key::Escape]);
-}
-
-#[test]
-fn a_number_box_that_goes_off_with_the_focus_takes_no_more_keys() {
-    goes_quiet("NumberField { enabled: on; value: \"5\"; step(d) => { hits += 1; } committed(t) => { hits += 1; } }", &[Key::DownArrow, Key::UpArrow]);
+fn a_control_switched_off_while_focused_takes_no_more_keys() {
+    let cases: [(&str, &[Key]); 14] = [
+        ("ColourWheel { enabled: on; key(d, s) => { hits += 1; } reset => { hits += 1; } }", &[Key::RightArrow, Key::UpArrow, Key::Home]),
+        ("Button { text: \"Go\"; enabled: on; clicked => { hits += 1; } }", &[]),
+        ("IconButton { icon: Icons.reset; label: \"Go\"; enabled: on; clicked => { hits += 1; } }", &[]),
+        ("Switch { label: \"Flip\"; enabled: on; toggled(v) => { hits += 1; } }", &[]),
+        ("ToggleTile { text: \"Flip\"; enabled: on; toggled(v) => { hits += 1; } }", &[]),
+        ("Pad { height: 80px; enabled: on; moved(x, y) => { hits += 1; } released(x, y) => { hits += 1; } }", &[Key::RightArrow, Key::UpArrow, Key::Home]),
+        ("Jog { enabled: on; tapped(d) => { hits += 1; } }", &[Key::RightArrow, Key::LeftArrow]),
+        ("Dial { stops: [\"1\", \"2\", \"3\", \"4\"]; enabled: on; moved(i) => { hits += 1; } released(i) => { hits += 1; } }", &[Key::RightArrow, Key::End]),
+        ("PictureField { name: \"None\"; enabled: on; clicked => { hits += 1; } }", &[]),
+        ("ChoiceField { items: [\"A\", \"B\", \"C\"]; compact: true; enabled: on; picked(i) => { hits += 1; } }", &[Key::DownArrow, Key::UpArrow, Key::End]),
+        ("Segmented { items: [\"A\", \"B\", \"C\"]; disabled: [on ? false : true, on ? false : true, on ? false : true]; picked(i) => { hits += 1; } }", &[Key::RightArrow]),
+        ("PictureSegmented { items: [\"A\", \"B\", \"C\"]; disabled: [on ? false : true, on ? false : true, on ? false : true]; picked(i) => { hits += 1; } }", &[Key::RightArrow]),
+        ("TextField { enabled: on; text: \"x\"; step(d) => { hits += 1; } edited(t) => { hits += 1; } }", &[Key::DownArrow, Key::UpArrow, Key::Escape]),
+        ("NumberField { enabled: on; value: \"5\"; step(d) => { hits += 1; } committed(t) => { hits += 1; } }", &[Key::DownArrow, Key::UpArrow]),
+    ];
+    for (widget, keys) in cases {
+        goes_quiet(widget, keys);
+    }
 }
 
 const LIST: &str = r#"
@@ -267,18 +220,8 @@ fn rows_stay_quiet_while_folding(title: &str, button: &str, height: &str) {
         let h = num(&ui, height);
         mid = mid || (h > 0.0 && h < open - 1.0);
     }
-    assert!(mid, "the fold was under way");
+    assert!(mid, "{title}: the fold was under way");
     assert_eq!(hits(&ui), 0.0, "{button} takes no click while its rows fold away");
-}
-
-#[test]
-fn a_card_that_folds_away_takes_no_click_in_its_rows() {
-    rows_stay_quiet_while_folding("Card", "Go", "card-h");
-}
-
-#[test]
-fn a_section_that_folds_away_takes_no_click_in_its_rows() {
-    rows_stay_quiet_while_folding("Part", "Also", "part-h");
 }
 
 fn keys_stay_quiet_while_folding(title: &str, button: &str, height: &str) {
@@ -290,7 +233,7 @@ fn keys_stay_quiet_while_folding(title: &str, button: &str, height: &str) {
     step(FRAME);
     offscreen::draw(ui.window(), 300.0, 300.0, 1.0);
     let h = num(&ui, height);
-    assert!(h > 0.0 && h < open - 1.0, "still folding: {h} of {open}");
+    assert!(h > 0.0 && h < open - 1.0, "{title}: still folding: {h} of {open}");
     key(&ui, Key::Tab);
     key(&ui, " ");
     key(&ui, "\n");
@@ -298,13 +241,11 @@ fn keys_stay_quiet_while_folding(title: &str, button: &str, height: &str) {
 }
 
 #[test]
-fn a_card_that_folds_away_takes_no_key_in_its_rows() {
-    keys_stay_quiet_while_folding("Card", "Go", "card-h");
-}
-
-#[test]
-fn a_section_that_folds_away_takes_no_key_in_its_rows() {
-    keys_stay_quiet_while_folding("Part", "Also", "part-h");
+fn folding_away_a_card_or_section_quiets_its_rows() {
+    for (title, button, height) in [("Card", "Go", "card-h"), ("Part", "Also", "part-h")] {
+        rows_stay_quiet_while_folding(title, button, height);
+        keys_stay_quiet_while_folding(title, button, height);
+    }
 }
 
 const MENU: &str = r#"
@@ -398,7 +339,7 @@ fn a_bubble_that_is_fading_away_takes_no_click_and_no_key_in_its_controls() {
 }
 
 // A drag that is already under way when its container goes away keeps its grab, so it has to stop changing things by itself
-fn drag_stays_quiet(ui: &ComponentInstance, label: &str, size: (f32, f32), leave: impl Fn(&ComponentInstance)) {
+fn drag_stays_quiet(ui: &ComponentInstance, case: &str, label: &str, size: (f32, f32), leave: impl Fn(&ComponentInstance)) {
     use i_slint_backend_testing::ElementHandle;
     let e = ElementHandle::find_by_accessible_label(ui, label).next().unwrap_or_else(|| panic!("no {label}"));
     let (p, s) = (e.absolute_position(), e.size());
@@ -408,7 +349,7 @@ fn drag_stays_quiet(ui: &ComponentInstance, label: &str, size: (f32, f32), leave
         pointer_to(ui, x0 + 8.0 * i as f32, y);
         step(FRAME);
     }
-    assert!(hits(ui) > 0.0, "the drag changes the value while its container is up");
+    assert!(hits(ui) > 0.0, "{case}: the drag changes the value while its container is up");
     leave(ui);
     step(FRAME);
     offscreen::draw(ui.window(), size.0, size.1, 1.0);
@@ -417,7 +358,7 @@ fn drag_stays_quiet(ui: &ComponentInstance, label: &str, size: (f32, f32), leave
         pointer_to(ui, x0 + 8.0 * i as f32, y);
         step(FRAME);
     }
-    assert_eq!(hits(ui), 0.0, "and changes nothing once the container is going away");
+    assert_eq!(hits(ui), 0.0, "{case}: the drag changes nothing once the container is going away");
     release(ui, x0 + 64.0, y);
 }
 
@@ -454,7 +395,7 @@ fn a_drag_in_a_bubble_that_fades_away_changes_nothing_more() {
     offscreen::draw(ui.window(), 400.0, 300.0, 1.0);
     step(500);
     offscreen::draw(ui.window(), 400.0, 300.0, 1.0);
-    drag_stays_quiet(&ui, "Level", (400.0, 300.0), |ui| {
+    drag_stays_quiet(&ui, "closing bubble", "Level", (400.0, 300.0), |ui| {
         ui.invoke("away", &[]).unwrap();
     });
 }
@@ -484,7 +425,7 @@ fn a_drag_in_a_menu_that_eases_out_changes_nothing_more() {
     let ui = make(MENU_DRAG, 300.0, 100.0);
     step(500);
     offscreen::draw(ui.window(), 300.0, 100.0, 1.0);
-    drag_stays_quiet(&ui, "Level", (300.0, 100.0), |ui| set(ui, "going", Value::Bool(true)));
+    drag_stays_quiet(&ui, "closing menu", "Level", (300.0, 100.0), |ui| set(ui, "going", Value::Bool(true)));
 }
 
 const FOLD_DRAG: &str = r#"
@@ -552,7 +493,8 @@ fn fold_drag(title: &'static str, label: &str, key: &'static str, by_person: boo
     ui.set_global_property("Folds", "version", Value::Number(1.0)).unwrap();
     offscreen::draw(ui.window(), 300.0, 300.0, 1.0);
     step(FRAME);
-    drag_stays_quiet(&ui, label, (300.0, 300.0), |ui| {
+    let case = format!("{title}, user-initiated fold: {by_person}");
+    drag_stays_quiet(&ui, &case, label, (300.0, 300.0), |ui| {
         if by_person {
             // The title's own default action folds it by a person, so it eases shut with the pointer still held on the slider
             let t = ElementHandle::find_by_accessible_label(ui, title).find(|e| e.accessible_checkable() == Some(true)).expect("the title");
@@ -565,23 +507,12 @@ fn fold_drag(title: &'static str, label: &str, key: &'static str, by_person: boo
 }
 
 #[test]
-fn a_drag_in_a_card_that_folds_away_changes_nothing_more() {
-    fold_drag("Card", "Level", "t/Card", true);
-}
-
-#[test]
-fn a_drag_in_a_section_that_folds_away_changes_nothing_more() {
-    fold_drag("Part", "Other", "t/Part/Part", true);
-}
-
-#[test]
-fn a_drag_in_a_card_that_snaps_shut_on_its_own_changes_nothing_more() {
-    fold_drag("Card", "Level", "t/Card", false);
-}
-
-#[test]
-fn a_drag_in_a_section_that_snaps_shut_on_its_own_changes_nothing_more() {
-    fold_drag("Part", "Other", "t/Part/Part", false);
+fn folding_a_card_or_section_cancels_a_drag_in_its_rows() {
+    for (title, label, key) in [("Card", "Level", "t/Card"), ("Part", "Other", "t/Part/Part")] {
+        for by_person in [true, false] {
+            fold_drag(title, label, key, by_person);
+        }
+    }
 }
 
 const WAIT_DOC: &str = r#"
@@ -630,17 +561,14 @@ fn click_wait(press_elsewhere: bool) {
         release(&ui, pb.x + sb.width * 0.5, pb.y + sb.height / 2.0);
     }
     step(600);
-    assert_eq!(num(&ui, "hits"), 0.0, "a click that was waiting when its container went does not move the handle");
+    assert_eq!(num(&ui, "hits"), 0.0, "waiting click moves no handle, press elsewhere: {press_elsewhere}");
 }
 
 #[test]
-fn a_click_waiting_in_a_menu_that_eases_out_moves_nothing() {
-    click_wait(false);
-}
-
-#[test]
-fn a_press_elsewhere_does_not_bring_back_a_click_that_was_waiting() {
-    click_wait(true);
+fn a_waiting_menu_click_is_cancelled_even_with_a_press_elsewhere() {
+    for press_elsewhere in [false, true] {
+        click_wait(press_elsewhere);
+    }
 }
 
 #[test]

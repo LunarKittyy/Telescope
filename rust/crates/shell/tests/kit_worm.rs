@@ -1,4 +1,3 @@
-// The worm: the picked option's outline stretches onto a newly picked option. With MOTION_SHOTS=dir set it also draws filmstrips of it.
 mod motion_film;
 
 use motion_film::*;
@@ -7,41 +6,14 @@ use slint_interpreter::Value;
 use slint::platform::{Key, WindowEvent};
 use telescope_shell::offscreen;
 
+#[path = "kit_worm/fixture.rs"]
+mod fixture;
+use fixture::*;
+
 fn key(ui: &slint_interpreter::ComponentInstance, k: Key) {
     let text: slint::SharedString = k.into();
     ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
     ui.window().dispatch_event(WindowEvent::KeyReleased { text });
-}
-
-const ROW: &str = r#"
-import { Segmented, Theme } from "@ui-kit/ui-kit.slint";
-export component T inherits Window {
-    width: 300px;
-    height: 40px;
-    background: Theme.card;
-    in-out property <int> cur: 0;
-    in property <length> w: 280px;
-    out property <length> l: seg.worm-left;
-    out property <length> r: seg.worm-right;
-    out property <int> shown: seg.shown;
-    seg := Segmented {
-        x: 10px; y: 10px; width: root.w;
-        label: "Pick";
-        items: ["One", "Two", "Three", "Four"];
-        disabled: [false, false, false, false];
-        current: root.cur;
-        hue: Theme.accent;
-    }
-}
-"#;
-
-fn row() -> slint_interpreter::ComponentInstance {
-    let ui = make(ROW, 300.0, 40.0);
-    // Settles into place at the start
-    step(FRAME);
-    step(FRAME);
-    offscreen::draw(ui.window(), 300.0, 40.0, 1.0).unwrap();
-    ui
 }
 
 /// Cell i of four in a row 280 px wide, in the row's own coordinates: each is (280 - 3 gaps) / 4 wide.
@@ -53,10 +25,6 @@ fn cell_in(i: usize, row: f32) -> (f32, f32) {
     let gap = 6.0;
     let w = (row - 3.0 * gap) / 4.0;
     (i as f32 * (w + gap), i as f32 * (w + gap) + w)
-}
-
-fn edges(ui: &slint_interpreter::ComponentInstance) -> (f32, f32) {
-    (num(ui, "l"), num(ui, "r"))
 }
 
 #[test]
@@ -191,38 +159,4 @@ fn a_resize_moves_the_worm_with_the_layout_not_after_it() {
     let (l, r) = edges(&ui);
     let (cl, cr) = cell_in(1, 240.0);
     assert!((l - cl).abs() < 0.6 && (r - cr).abs() < 0.6, "{l}..{r} for {cl}..{cr}");
-}
-
-#[test]
-fn shots_of_the_worm() {
-    let Some(dir) = shots() else { return };
-    let _still = offscreen::freeze_clock();
-    let ui = row();
-    let mut frames = vec![offscreen::draw(ui.window(), 300.0, 40.0, 3.0).unwrap()];
-    set(&ui, "cur", Value::Number(3.0));
-    step(FRAME);
-    let mut text = String::new();
-    for _ in 0..24 {
-        let (l, r) = edges(&ui);
-        text.push_str(&format!("{l:.1} {r:.1}\n"));
-        step(FRAME);
-    }
-    std::fs::write(dir.join("worm-trace.txt"), text).unwrap();
-    for _ in 0..40 {
-        step(FRAME);
-    }
-    set(&ui, "cur", Value::Number(0.0));
-    offscreen::draw(ui.window(), 300.0, 40.0, 1.0).unwrap();
-    for _ in 0..60 {
-        step(FRAME);
-    }
-    offscreen::draw(ui.window(), 300.0, 40.0, 1.0).unwrap();
-    set(&ui, "cur", Value::Number(3.0));
-    frames.extend(film(&ui, (300.0, 40.0), 3.0, 23, |_| {}));
-    save(&dir, "worm-segmented-far.png", &strip(&frames, (0.0, 0.0, 300.0, 40.0), 3.0, 2));
-    let mut back = vec![offscreen::draw(ui.window(), 300.0, 40.0, 3.0).unwrap()];
-    step(500);
-    set(&ui, "cur", Value::Number(2.0));
-    back.extend(film(&ui, (300.0, 40.0), 3.0, 17, |_| {}));
-    save(&dir, "worm-segmented-back-one.png", &strip(&back, (0.0, 0.0, 300.0, 40.0), 3.0, 2));
 }

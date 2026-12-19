@@ -149,7 +149,14 @@ mod tests {
     }
 
     #[test]
-    fn the_splash_text_is_in_the_chosen_language() {
+    fn splash_text_uses_chosen_language_and_skips_unpackaged() {
+        let asked = Mutex::new(false);
+        show_text(None, || {
+            *asked.lock().unwrap() = true;
+            "sv".into()
+        }, Duration::ZERO, WHY_AFTER);
+        assert!(!*asked.lock().unwrap(), "without packaged build nothing happens");
+
         let _l = LANGUAGE.lock().unwrap_or_else(|e| e.into_inner());
         std::env::remove_var(i18n::ENV_LANGUAGE);
         swedish_catalog();
@@ -160,16 +167,6 @@ mod tests {
         assert_ne!(texts[0], ENGLISH_BOTH);
         assert_eq!(texts[0], "Startar Telescope…\nDet kan ta en minut medan Windows söker igenom filerna\nefter virus.");
         i18n::load(Some("en"));
-    }
-
-    #[test]
-    fn without_the_packaged_build_nothing_happens() {
-        let asked = Mutex::new(false);
-        show_text(None, || {
-            *asked.lock().unwrap() = true;
-            "sv".into()
-        }, Duration::ZERO, WHY_AFTER);
-        assert!(!*asked.lock().unwrap());
     }
 
     #[test]
@@ -189,23 +186,18 @@ mod tests {
         assert_eq!(fake.texts.lock().unwrap()[1], ENGLISH_BOTH);
     }
 
+    // Extract-first copy and Python textwrap.fill parity
     #[test]
-    fn the_box_for_a_start_from_inside_the_zip_has_its_words() {
+    fn extract_first_words_and_text_wrapping() {
         let (title, text) = extract_first();
         assert_eq!(title, "Extract Telescope first");
         assert!(text.starts_with("Telescope can't start from inside the zip.\n\nRight-click the zip"));
-    }
 
-    // What Python's textwrap.fill makes of the same text
-    #[test]
-    fn text_wraps_like_textwrap_does() {
         assert_eq!(fill("This can take a minute while Windows runs a security scan.", WRAP_AT), "This can take a minute while Windows runs a security scan.");
         assert_eq!(fill("short", 58), "short");
         assert_eq!(fill("one two  three\nfour", 9), "one two\nthree\nfour");
-        // A word longer than the line is cut where the line ends
         assert_eq!(fill("abcdefghijkl mno", 5), "abcde\nfghij\nkl\nmno");
         assert_eq!(fill("Windows-Sicherheitsprüfung", 12), "Windows-Sich\nerheitsprüfu\nng");
-        // A hyphen between letters can end a line
         assert_eq!(fill("Das kann eine Minute dauern, während Windows-Sicherheitsprüfung läuft und alles-prüft.", 30),
                    "Das kann eine Minute dauern,\nwährend Windows-\nSicherheitsprüfung läuft und\nalles-prüft.");
         assert_eq!(fill("a - b -c d--e well-known x", 8), "a - b -c\nd--e\nwell-\nknown x");

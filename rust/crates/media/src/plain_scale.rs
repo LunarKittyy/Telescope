@@ -33,21 +33,18 @@ mod tests {
     }
 
     #[test]
-    fn it_shrinks_as_python_does_to_the_byte() {
-        assert_eq!(rgb(&gradient(), 9, 6), SHRUNK_9X6, "a factor of 4, then the rest");
-        assert_eq!(rgb(&gradient(), 17, 11), SHRUNK_17X11, "a factor of 2, then the rest");
-    }
-
-    #[test]
-    fn bgra_comes_out_in_the_same_colours() {
+    fn rgba_bgra_and_empty_scaling_match_python() {
         let source = gradient();
+        assert_eq!(rgb(&source, 9, 6), SHRUNK_9X6, "a factor of 4, then the rest");
+        assert_eq!(rgb(&source, 17, 11), SHRUNK_17X11, "a factor of 2, then the rest");
         let bgra = source.data.as_chunks::<4>().0.iter().flat_map(|p| [p[2], p[1], p[0], p[3]]).collect();
-        assert_eq!(rgb(&Frame::new(37, 23, PixelFormat::Bgra, bgra), 9, 6), SHRUNK_9X6);
+        assert_eq!(rgb(&Frame::new(37, 23, PixelFormat::Bgra, bgra), 9, 6), SHRUNK_9X6, "bgra matches rgba");
+        assert_eq!(rgb(&Frame::new(0, 0, PixelFormat::Nv12, Vec::new()), 4, 2), vec![0; 24], "empty source");
+        assert!(rgb(&source, 0, 6).is_empty(), "zero output width");
     }
 
     #[test]
-    fn i420_comes_out_as_bt601_at_awkward_sizes() {
-        // Y 180, U 100, V 160 is the salmon pink CpuScaler's test draws
+    fn i420_and_nv12_convert_as_bt601_at_awkward_sizes() {
         for (w, h, ow, oh) in [(638u32, 48u32, 638u32, 48u32), (637, 47, 637, 47), (33, 17, 33, 17), (638, 48, 321, 25), (99, 31, 203, 61)] {
             let c = (w.div_ceil(2) * h.div_ceil(2)) as usize;
             let frame = Frame::new(w, h, PixelFormat::I420, [vec![180; (w * h) as usize], vec![100; c], vec![160; c]].concat());
@@ -57,19 +54,9 @@ mod tests {
                 assert!(px.iter().zip([242, 175, 134]).all(|(&a, b)| (a as i32 - b).abs() <= 3), "{w}x{h} to {ow}x{oh} came out {px:?}");
             }
         }
-    }
-
-    #[test]
-    fn nv12_comes_out_as_i420_does() {
         let (w, h) = (8usize, 4usize);
         let i420 = Frame::new(8, 4, PixelFormat::I420, [vec![180; w * h], vec![100; 8], vec![160; 8]].concat());
         let nv12 = Frame::new(8, 4, PixelFormat::Nv12, [vec![180; w * h], [100, 160].repeat(8)].concat());
         assert_eq!(rgb(&nv12, 4, 2), rgb(&i420, 4, 2));
-    }
-
-    #[test]
-    fn nothing_to_draw_is_black_of_the_right_size() {
-        assert_eq!(rgb(&Frame::new(0, 0, PixelFormat::Nv12, Vec::new()), 4, 2), vec![0; 24]);
-        assert!(rgb(&gradient(), 0, 6).is_empty());
     }
 }

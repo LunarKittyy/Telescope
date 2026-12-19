@@ -518,31 +518,6 @@ mod tests {
         assert_eq!(a.gpu.luid, b.gpu.luid);
     }
 
-    /// 1080p frames from a texture on this device, taken the CPU's way and the card's: grab, wrap as a packet and decode, as the stream does.
-    #[test]
-    #[ignore = "timing: cargo test --release -p telescope-outputs card_against_cpu -- --ignored --nocapture"]
-    fn card_against_cpu_conversion_time_at_1080p() {
-        for place in [Place::Cpu, Place::Card] {
-            let (mut reader, _, _) = reader_at(place, (1920, 1080));
-            let decoder = super::super::SpoutDecoder;
-            for _ in 0..10 {
-                reader.grab().unwrap().unwrap();
-            }
-            let (frames, mut grab_total, mut decode_total) = (100u32, Duration::ZERO, Duration::ZERO);
-            for _ in 0..frames {
-                let started = Instant::now();
-                let picture = reader.grab().unwrap().unwrap();
-                grab_total += started.elapsed();
-                let started = Instant::now();
-                let packet = super::super::packet_of(&picture);
-                std::hint::black_box(decoder.frame(&packet).unwrap());
-                decode_total += started.elapsed();
-            }
-            let ms = |d: Duration| d.as_secs_f64() * 1000.0 / frames as f64;
-            println!("{place:?} on {}: grab {:.2} ms, packet and decode {:.2} ms, together {:.2} ms a frame", reader.gpu.adapter, ms(grab_total), ms(decode_total), ms(grab_total + decode_total));
-        }
-    }
-
     /// Needs a Spout sender running. SPOUT_TEST_SENDER picks one by name (else the first), SPOUT_TEST_PNG says where its first picture is saved.
     #[test]
     #[ignore = "needs a running Spout sender"]

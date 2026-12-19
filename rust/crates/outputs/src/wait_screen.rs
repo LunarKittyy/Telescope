@@ -1098,23 +1098,35 @@ mod tests {
     }
 
     #[test]
-    fn sends_the_cameras_own_format_prepared_once() {
-        let (s, log, _g) = screen(Setup::default());
-        s.show(64, 36, None, false);
-        wait_for(|| log.sent(0) > 0, 2.0);
-        s.stop();
-        assert_eq!(log.cams()[0].fmt, PixelFormat::I420);
-        assert_eq!(log.cams()[0].sent.lock().unwrap()[0].data.len(), 64 * 36 * 3 / 2);
-    }
+    fn wait_screen_frame_preparation_preserves_the_native_format_when_possible() {
+        {
+            let (s, log, _g) = screen(Setup::default());
+            s.show(64, 36, None, false);
+            wait_for(|| log.sent(0) > 0, 2.0);
+            s.stop();
+            assert_eq!(log.cams()[0].fmt, PixelFormat::I420, "even native format");
+            assert_eq!(log.cams()[0].sent.lock().unwrap()[0].data.len(), 64 * 36 * 3 / 2, "even native format");
+        }
 
-    // Windows' cameras here take I420 too
-    #[test]
-    fn odd_sizes_send_rgba() {
-        let (s, log, _g) = screen(Setup::default());
-        s.show(63, 36, None, false);
-        wait_for(|| log.sent(0) > 0, 2.0);
-        s.stop();
-        assert_eq!(log.cams()[0].fmt, PixelFormat::Rgba);
+        {
+            let (s, log, _g) = screen(Setup::default());
+            s.show(63, 36, None, false);
+            wait_for(|| log.sent(0) > 0, 2.0);
+            s.stop();
+            assert_eq!(log.cams()[0].fmt, PixelFormat::Rgba, "odd dimensions");
+        }
+
+        {
+            let loader: Loader = Arc::new(|_p, w, h| {
+                let pic = Rgb { width: w, height: h, data: vec![9; (w * h * 3) as usize] };
+                Ok(vec![(pic.clone(), 0.1), (pic, 0.3)])
+            });
+            let (s, _log, _g) = screen(Setup { loader, ..Setup::default() });
+            let (fmt, frames) = s.held.job().prepare(8, 4).unwrap();
+            assert_eq!(fmt, PixelFormat::I420, "animation frame preparation");
+            assert_eq!(frames.iter().map(|f| f.1).collect::<Vec<_>>(), [0.1, 0.3], "animation frame preparation");
+            assert!(frames.iter().all(|f| f.0.data.len() == 8 * 4 * 3 / 2), "animation frame preparation");
+        }
     }
 
     #[test]
@@ -1198,29 +1210,30 @@ mod tests {
     }
 
     #[test]
-    fn lets_go_for_a_driver_reload_and_takes_it_back() {
-        let (s, log, gate) = screen(Setup::default());
-        s.show(8, 8, None, false);
-        wait_for(|| !log.cams().is_empty(), 2.0);
+    fn wait_screen_releases_the_camera_for_a_reload_and_only_resumes_if_requested() {
         {
-            let _released = gate.release();
-            assert!(log.cams()[0].closed.load(Ordering::SeqCst) && !s.running());
+            let (s, log, gate) = screen(Setup::default());
             s.show(8, 8, None, false);
-            assert!(!s.running());
+            wait_for(|| !log.cams().is_empty(), 2.0);
+            {
+                let _released = gate.release();
+                assert!(log.cams()[0].closed.load(Ordering::SeqCst) && !s.running(), "running at reload");
+                s.show(8, 8, None, false);
+                assert!(!s.running(), "running at reload");
+            }
+            wait_for(|| log.cams().len() == 2, 2.0);
+            s.stop();
         }
-        wait_for(|| log.cams().len() == 2, 2.0);
-        s.stop();
-    }
 
-    #[test]
-    fn a_stopped_screen_stays_stopped_after_a_reload() {
-        let (s, log, gate) = screen(Setup::default());
-        s.show(8, 8, None, false);
-        wait_for(|| !log.cams().is_empty(), 2.0);
-        s.stop();
-        drop(gate.release());
-        assert!(!s.running());
-        assert_eq!(log.cams().len(), 1);
+        {
+            let (s, log, gate) = screen(Setup::default());
+            s.show(8, 8, None, false);
+            wait_for(|| !log.cams().is_empty(), 2.0);
+            s.stop();
+            drop(gate.release());
+            assert!(!s.running(), "stopped during reload");
+            assert_eq!(log.cams().len(), 1, "stopped during reload");
+        }
     }
 
     #[test]
@@ -1253,38 +1266,73 @@ mod tests {
     }
 
     #[test]
-    fn an_image_that_wont_load_falls_back_to_the_default() {
-        let dir = telescope_core::testing::scratch_dir("wait");
-        let bad = dir.join("bad.png");
-        std::fs::write(&bad, b"not a picture").unwrap();
-        let frames = load_frames(Some(&bad.to_string_lossy()), 64, 36);
-        assert_eq!(frames.len(), 1);
-        assert_eq!(frames[0].0, default_screen(64, 36));
-        let frames = load_frames(Some(&dir.join("missing.gif").to_string_lossy()), 64, 36);
-        assert_eq!(frames.len(), 1);
-        assert_eq!(frames[0].0, default_screen(64, 36));
+    fn wait_screen_invalid_images_fall_back_to_the_default() {
+        {
+            let dir = telescope_core::testing::scratch_dir("wait");
+            let bad = dir.join("bad.png");
+            std::fs::write(&bad, b"not a picture").unwrap();
+            let frames = load_frames(Some(&bad.to_string_lossy()), 64, 36);
+            assert_eq!(frames.len(), 1, "default fallback");
+            assert_eq!(frames[0].0, default_screen(64, 36), "default fallback");
+            let frames = load_frames(Some(&dir.join("missing.gif").to_string_lossy()), 64, 36);
+            assert_eq!(frames.len(), 1, "default fallback");
+            assert_eq!(frames[0].0, default_screen(64, 36), "default fallback");
+        }
+
+        {
+            let dir = telescope_core::testing::scratch_dir("wait");
+            let bad = dir.join("bad.png");
+            std::fs::write(&bad, b"not an image").unwrap();
+            assert!(read_image_frames(&bad.to_string_lossy(), 64, 36).is_empty(), "invalid image reader");
+            assert!(read_image_frames("/nonexistent/picture.png", 64, 36).is_empty(), "invalid image reader");
+        }
     }
 
     #[test]
-    fn read_image_frames_is_empty_for_an_image_that_wont_load() {
-        let dir = telescope_core::testing::scratch_dir("wait");
-        let bad = dir.join("bad.png");
-        std::fs::write(&bad, b"not an image").unwrap();
-        assert!(read_image_frames(&bad.to_string_lossy(), 64, 36).is_empty());
-        assert!(read_image_frames("/nonexistent/picture.png", 64, 36).is_empty());
-    }
+    fn wait_screen_decoding_scales_photos_without_oversized_allocations() {
+        {
+            let dir = telescope_core::testing::scratch_dir("wait");
+            let path = dir.join("big.png");
+            image::RgbImage::from_pixel(4000, 3000, image::Rgb([200, 10, 10])).save(&path).unwrap();
+            let frames = read_image_frames(&path.to_string_lossy(), 64, 36);
+            assert_eq!(frames.len(), 1, "large photo fitted");
+            let mid = ((18 * 64 + 32) * 3) as usize;
+            assert_eq!(&frames[0].0.data[mid..mid + 3], &[200, 10, 10], "large photo fitted");
+            // 4:3 in a 16:9 box leaves the background at the sides
+            assert_eq!(&frames[0].0.data[..3], &SURFACE_SUNK, "large photo fitted");
+        }
 
-    #[test]
-    fn a_big_photo_still_loads_fitted_to_the_camera() {
-        let dir = telescope_core::testing::scratch_dir("wait");
-        let path = dir.join("big.png");
-        image::RgbImage::from_pixel(4000, 3000, image::Rgb([200, 10, 10])).save(&path).unwrap();
-        let frames = read_image_frames(&path.to_string_lossy(), 64, 36);
-        assert_eq!(frames.len(), 1);
-        let mid = ((18 * 64 + 32) * 3) as usize;
-        assert_eq!(&frames[0].0.data[mid..mid + 3], &[200, 10, 10]);
-        // 4:3 in a 16:9 box leaves the background at the sides
-        assert_eq!(&frames[0].0.data[..3], &SURFACE_SUNK);
+        {
+            let dir = telescope_core::testing::scratch_dir("wait");
+            let path = dir.join("claims.jpg");
+            std::fs::write(&path, jpeg_claiming(30000, 30000)).unwrap();
+            // Not unwrap_err: a picture that did load would be printed pixel by pixel
+            let Err(why) = read_frames(&path.to_string_lossy(), 64, 36, FRAME_BUDGET, &|rgb| rgb) else { panic!("a 30000 x 30000 photo was decoded") };
+            assert!(why.to_lowercase().contains("limit") || why.to_lowercase().contains("memory"), "impossible dimensions: {why}");
+        }
+
+        {
+            // 12000 x 9000 on a 1920 x 1080 screen: 1920 x 1440, the screen's longest side on the longest side
+            assert_eq!(reduced_decode_size(12000, 9000, 1920, QT_ALLOC_LIMIT), Some((1920, 1440)), "decode at fitted size");
+            assert_eq!(reduced_decode_size(9000, 12000, 1920, QT_ALLOC_LIMIT), Some((1440, 1920)), "decode at fitted size");
+            assert_eq!(reduced_decode_size(40000, 1000, 1920, QT_ALLOC_LIMIT), Some((1920, 48)), "decode at fitted size");
+            // 4000 x 3000 is 48 MB, under half the limit: decoded whole
+            assert_eq!(reduced_decode_size(4000, 3000, 1920, QT_ALLOC_LIMIT), None, "decode at fitted size");
+            // Small enough for the screen already, however low the limit
+            assert_eq!(reduced_decode_size(1920, 1080, 1920, 1000), None, "decode at fitted size");
+            assert_eq!(reduced_decode_size(5000, 4000, 1920, QT_ALLOC_LIMIT / 4), Some((1920, 1536)), "decode at fitted size");
+        }
+
+        {
+            let dir = telescope_core::testing::scratch_dir("wait");
+            let path = dir.join("over.png");
+            image::RgbImage::from_pixel(120, 60, image::Rgb([30, 60, 90])).save(&path).unwrap();
+            let decoder = image::ImageReader::open(&path).unwrap().into_decoder().unwrap();
+            // 120 x 60 x 4 is 28800 bytes, over half of a 20000 byte limit; the bound is 64 a side
+            let img = decode_still(decoder, 64, 20_000).unwrap();
+            assert_eq!((img.width(), img.height()), (64, 32), "decoder pixel limit");
+            assert_eq!(img.to_rgb8().get_pixel(10, 10).0, [30, 60, 90], "decoder pixel limit");
+        }
     }
 
     /// A small JPEG whose header claims w x h.
@@ -1295,16 +1343,6 @@ mod tests {
         out[at..at + 2].copy_from_slice(&h.to_be_bytes());
         out[at + 2..at + 4].copy_from_slice(&w.to_be_bytes());
         out
-    }
-
-    #[test]
-    fn a_photo_claiming_a_size_nobody_could_hold_is_refused_before_decoding() {
-        let dir = telescope_core::testing::scratch_dir("wait");
-        let path = dir.join("claims.jpg");
-        std::fs::write(&path, jpeg_claiming(30000, 30000)).unwrap();
-        // Not unwrap_err: a picture that did load would be printed pixel by pixel
-        let Err(why) = read_frames(&path.to_string_lossy(), 64, 36, FRAME_BUDGET, &|rgb| rgb) else { panic!("a 30000 x 30000 photo was decoded") };
-        assert!(why.to_lowercase().contains("limit") || why.to_lowercase().contains("memory"), "{why}");
     }
 
     #[test]
@@ -1332,31 +1370,6 @@ mod tests {
             assert!(crate::wait_screen_plugin::PICKER_FORMATS.contains(&format!("*.{ext}")), "{ext} isn't in the picker");
         }
         assert!(crate::wait_screen_plugin::PICKER_FORMATS.contains("*.jfif"));
-    }
-
-    #[test]
-    fn a_huge_photo_is_decoded_at_the_size_qt_would_be_asked_for() {
-        // 12000 x 9000 on a 1920 x 1080 screen: 1920 x 1440, the screen's longest side on the longest side
-        assert_eq!(reduced_decode_size(12000, 9000, 1920, QT_ALLOC_LIMIT), Some((1920, 1440)));
-        assert_eq!(reduced_decode_size(9000, 12000, 1920, QT_ALLOC_LIMIT), Some((1440, 1920)));
-        assert_eq!(reduced_decode_size(40000, 1000, 1920, QT_ALLOC_LIMIT), Some((1920, 48)));
-        // 4000 x 3000 is 48 MB, under half the limit: decoded whole
-        assert_eq!(reduced_decode_size(4000, 3000, 1920, QT_ALLOC_LIMIT), None);
-        // Small enough for the screen already, however low the limit
-        assert_eq!(reduced_decode_size(1920, 1080, 1920, 1000), None);
-        assert_eq!(reduced_decode_size(5000, 4000, 1920, QT_ALLOC_LIMIT / 4), Some((1920, 1536)));
-    }
-
-    #[test]
-    fn a_photo_over_the_limit_is_scaled_down_while_it_is_read() {
-        let dir = telescope_core::testing::scratch_dir("wait");
-        let path = dir.join("over.png");
-        image::RgbImage::from_pixel(120, 60, image::Rgb([30, 60, 90])).save(&path).unwrap();
-        let decoder = image::ImageReader::open(&path).unwrap().into_decoder().unwrap();
-        // 120 x 60 x 4 is 28800 bytes, over half of a 20000 byte limit; the bound is 64 a side
-        let img = decode_still(decoder, 64, 20_000).unwrap();
-        assert_eq!((img.width(), img.height()), (64, 32));
-        assert_eq!(img.to_rgb8().get_pixel(10, 10).0, [30, 60, 90]);
     }
 
     fn gif(path: &std::path::Path, frames: usize, delay_ms: u32) {
@@ -1387,74 +1400,58 @@ mod tests {
     }
 
     #[test]
-    fn an_animation_keeps_its_frames_and_timing_fitted_to_the_camera() {
-        let frames = load_frames(Some(&wait_gif()), 16, 16);
-        let seconds: Vec<f64> = frames.iter().map(|f| (f.1 * 1000.0).round() / 1000.0).collect();
-        assert_eq!(seconds, [0.1, 0.3, (MIN_GIF_PERIOD * 1000.0).round() / 1000.0]);
-        let red = &frames[0].0;
-        assert_eq!((red.width, red.height, red.data.len()), (16, 16, 16 * 16 * 3));
-        assert_eq!(pixel(red, 8, 8), [255, 0, 0], "the 8x4 image scaled to fit, centred");
-        assert_ne!(pixel(red, 0, 8), [255, 0, 0], "letterboxed above and below");
+    fn wait_screen_animation_keeps_frame_timing_across_supported_formats() {
+        {
+            let frames = load_frames(Some(&wait_gif()), 16, 16);
+            let seconds: Vec<f64> = frames.iter().map(|f| (f.1 * 1000.0).round() / 1000.0).collect();
+            assert_eq!(seconds, [0.1, 0.3, (MIN_GIF_PERIOD * 1000.0).round() / 1000.0], "animated GIF");
+            let red = &frames[0].0;
+            assert_eq!((red.width, red.height, red.data.len()), (16, 16, 16 * 16 * 3), "animated GIF");
+            assert_eq!(pixel(red, 8, 8), [255, 0, 0], "animated GIF: the 8x4 image scaled to fit, centred");
+            assert_ne!(pixel(red, 0, 8), [255, 0, 0], "animated GIF: letterboxed above and below");
+        }
+
+        {
+            let path = telescope_core::testing::scratch_dir("wait").join("wait.webp");
+            std::fs::write(&path, WAIT_WEBP).unwrap();
+            let frames = load_frames(Some(&path.to_string_lossy()), 16, 16);
+            assert_eq!(frames.iter().map(|f| (f.1 * 1000.0).round() / 1000.0).collect::<Vec<_>>(), [0.1, 0.3], "animated WebP");
+            assert_eq!(pixel(&frames[0].0, 8, 8), [255, 0, 0], "animated WebP");
+            assert!(pixel(&frames[1].0, 8, 8)[2] > 250, "animated WebP");
+        }
     }
 
-    // Not in Python's tests, but Qt plays an animated WebP the same way
     #[test]
-    fn an_animated_webp_keeps_its_frames_and_timing() {
-        let path = telescope_core::testing::scratch_dir("wait").join("wait.webp");
-        std::fs::write(&path, WAIT_WEBP).unwrap();
-        let frames = load_frames(Some(&path.to_string_lossy()), 16, 16);
-        assert_eq!(frames.iter().map(|f| (f.1 * 1000.0).round() / 1000.0).collect::<Vec<_>>(), [0.1, 0.3]);
-        assert_eq!(pixel(&frames[0].0, 8, 8), [255, 0, 0]);
-        assert!(pixel(&frames[1].0, 8, 8)[2] > 250);
-    }
+    fn animation_budget_counts_the_frames_in_the_format_kept() {
+        {
+            let path = wait_gif();
+            // Room for two frames of three
+            let frames = read_frames(&path, 16, 16, 16 * 16 * 3 * 2, &|rgb| rgb).unwrap();
+            assert_eq!(frames.len(), 2, "long animation thinning");
+            let total: f64 = frames.iter().map(|f| f.1).sum();
+            assert_eq!((total * 1000.0).round(), ((0.1 + 0.3 + MIN_GIF_PERIOD) * 1000.0).round(), "long animation thinning: same loop length");
+        }
 
-    #[test]
-    fn a_long_animation_is_thinned_to_the_memory_budget() {
-        let path = wait_gif();
-        // Room for two frames of three
-        let frames = read_frames(&path, 16, 16, 16 * 16 * 3 * 2, &|rgb| rgb).unwrap();
-        assert_eq!(frames.len(), 2);
-        let total: f64 = frames.iter().map(|f| f.1).sum();
-        assert_eq!((total * 1000.0).round(), ((0.1 + 0.3 + MIN_GIF_PERIOD) * 1000.0).round(), "same loop length");
-    }
+        {
+            let half = |rgb: Rgb| Rgb { data: rgb.data[..rgb.data.len() / 2].to_vec(), ..rgb };
+            let frames = read_frames(&wait_gif(), 16, 16, 16 * 16 * 3 * 2, &half).unwrap();
+            assert_eq!(frames.len(), 3, "kept frame bytes");
+        }
 
-    // The budget counts what's kept, as vcam's len(frames) * frames[0].nbytes does: half the bytes fit twice the frames
-    #[test]
-    fn the_budget_counts_the_frames_as_they_are_kept() {
-        let half = |rgb: Rgb| Rgb { data: rgb.data[..rgb.data.len() / 2].to_vec(), ..rgb };
-        let frames = read_frames(&wait_gif(), 16, 16, 16 * 16 * 3 * 2, &half).unwrap();
-        assert_eq!(frames.len(), 3);
-    }
-
-    // 41 frames at 1080p: Python keeps 11 as RGB and 21 as the I420 it sends on Linux, one over the budget by its own sums
-    #[test]
-    fn frames_for_the_camera_fit_the_budget_in_the_cameras_format() {
-        let path = telescope_core::testing::scratch_dir("wait").join("long.gif");
-        gif(&path, 41, 100);
-        let path = path.to_string_lossy().into_owned();
-        let loader: FrameLoader = Arc::new(|p, w, h, convert| Ok(load_frames_as(p, w, h, convert)));
-        let job = ScreenJob {
-            deps: Deps { open_camera: Arc::new(|_, _, _, _| Err("none".into())), loader, locked: Arc::new(|| None), filter_probe: None, i420: true, pace: Pace::default() },
-            shown: Mutex::new(((1920, 1080), Some(path.clone()), false)), watched: AtomicBool::new(false), nudge: Nudge::default(),
-        };
-        let (fmt, frames) = job.prepare(1920, 1080).unwrap();
-        assert_eq!((fmt, frames.len()), (PixelFormat::I420, 21));
-        assert!((frames.iter().map(|f| f.1).sum::<f64>() - 4.1).abs() < 0.05, "the dropped frames' time goes to the ones kept");
-        assert_eq!(read_image_frames(&path, 1920, 1080).len(), 11);
-    }
-
-    // Frames are made in the camera's format as they're prepared
-    #[test]
-    fn frames_are_prepared_in_the_cameras_format_with_their_timing() {
-        let loader: Loader = Arc::new(|_p, w, h| {
-            let pic = Rgb { width: w, height: h, data: vec![9; (w * h * 3) as usize] };
-            Ok(vec![(pic.clone(), 0.1), (pic, 0.3)])
-        });
-        let (s, _log, _g) = screen(Setup { loader, ..Setup::default() });
-        let (fmt, frames) = s.held.job().prepare(8, 4).unwrap();
-        assert_eq!(fmt, PixelFormat::I420);
-        assert_eq!(frames.iter().map(|f| f.1).collect::<Vec<_>>(), [0.1, 0.3]);
-        assert!(frames.iter().all(|f| f.0.data.len() == 8 * 4 * 3 / 2));
+        {
+            let path = telescope_core::testing::scratch_dir("wait").join("long.gif");
+            gif(&path, 41, 100);
+            let path = path.to_string_lossy().into_owned();
+            let loader: FrameLoader = Arc::new(|p, w, h, convert| Ok(load_frames_as(p, w, h, convert)));
+            let job = ScreenJob {
+                deps: Deps { open_camera: Arc::new(|_, _, _, _| Err("none".into())), loader, locked: Arc::new(|| None), filter_probe: None, i420: true, pace: Pace::default() },
+                shown: Mutex::new(((1920, 1080), Some(path.clone()), false)), watched: AtomicBool::new(false), nudge: Nudge::default(),
+            };
+            let (fmt, frames) = job.prepare(1920, 1080).unwrap();
+            assert_eq!((fmt, frames.len()), (PixelFormat::I420, 21), "camera format budget");
+            assert!((frames.iter().map(|f| f.1).sum::<f64>() - 4.1).abs() < 0.05, "camera format budget: the dropped frames' time goes to the ones kept");
+            assert_eq!(read_image_frames(&path, 1920, 1080).len(), 11, "camera format budget");
+        }
     }
 
     /// A camera whose check for being outdated is the moment a stop lands: after the feed looked at the stop flag.
@@ -1609,61 +1606,5 @@ mod tests {
         assert_eq!(beat.start(base + Duration::from_millis(180)), base + Duration::from_millis(180), "80 ms late is a new start");
         beat.reset();
         assert_eq!(beat.start(base + Duration::from_millis(130)), base + Duration::from_millis(130));
-    }
-
-    /// A camera that takes this long over each send and notes when each began.
-    struct SlowCam(Duration, Arc<Mutex<Vec<Instant>>>);
-
-    impl VideoOutput for SlowCam {
-        fn send(&mut self, _frame: &Frame) -> Result<(), String> {
-            self.1.lock().unwrap().push(Instant::now());
-            std::thread::sleep(self.0);
-            Ok(())
-        }
-        fn size(&self) -> (u32, u32) {
-            (4, 4)
-        }
-        fn device(&self) -> String {
-            "fake".into()
-        }
-        fn outdated(&self) -> bool {
-            false
-        }
-    }
-
-    /// Plays an animation of frames each showing for seconds through a camera taking send_ms a send, for run_secs; the start of each send, in ms from the first.
-    fn play(seconds: f64, send_ms: u64, run_secs: u64) -> Vec<f64> {
-        let deps = Deps {
-            open_camera: Arc::new(|_, _, _, _| Err("none".into())), loader: Arc::new(|_, _, _, _| Err("none".into())),
-            locked: Arc::new(|| None), filter_probe: None, i420: false, pace: Pace::default(),
-        };
-        let job = Arc::new(ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(true), nudge: Nudge::default() });
-        let stop = Arc::new(Stop::default());
-        let sends = Arc::new(Mutex::new(Vec::new()));
-        let frames = vec![(Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64]), seconds), (Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64]), seconds)];
-        let thread = {
-            let (job, stop, sends) = (job.clone(), stop.clone(), sends.clone());
-            std::thread::spawn(move || job.feed(&mut SlowCam(Duration::from_millis(send_ms), sends), &frames, &stop).unwrap())
-        };
-        std::thread::sleep(Duration::from_secs(run_secs));
-        stop.set();
-        job.wake();
-        thread.join().unwrap();
-        let sends = sends.lock().unwrap();
-        sends.iter().map(|t| t.duration_since(sends[0]).as_secs_f64() * 1000.0).collect()
-    }
-
-    #[test]
-    #[ignore]
-    fn timing_bench_animation_speed() {
-        // A 15 fps animation (the slowest a GIF plays) and a 30 fps one, through cameras taking 1, 5, 10 and 20 ms a send
-        for seconds in [1.0 / 15.0, 1.0 / 30.0] {
-            for send in [1, 5, 10, 20] {
-                let at = play(seconds, send, 4);
-                let n = at.len() - 1;
-                let drift = at[n] - n as f64 * seconds * 1000.0;
-                println!("{:.1} fps animation, send {send} ms: played at {:.2} fps, {drift:.0} ms behind its own timeline after {n} frames", 1.0 / seconds, n as f64 / (at[n] / 1000.0));
-            }
-        }
     }
 }

@@ -11,65 +11,45 @@ class NotesPlacementTest {
     private val line = 150
 
     @Test
-    fun `a punch hole at the top puts the reading line right under it`() {
+    fun `portrait and upside-down placement tracks punch holes, bezels, corners, and nearest cutout`() {
         val hole = Box(500, 30, 580, 110)
-        val lens = NotesPlacement.lens(1080, 2400, listOf(hole), 0)
-        val p = NotesPlacement.place(1080, 2400, lens, margin, line)
-        assertEquals(Edge.TOP, p.lensEdge)
-        assertEquals(110 + margin, p.readingTop)
-        assertEquals(p.readingTop, p.column.top)
-        assertEquals(Box(margin, 150, 1080 - margin, 2400 - margin), p.column)
+        val top = NotesPlacement.place(1080, 2400, NotesPlacement.lens(1080, 2400, listOf(hole), 0), margin, line)
+        assertEquals(Edge.TOP, top.lensEdge, "top hole edge")
+        assertEquals(110 + margin, top.readingTop)
+        assertEquals(top.readingTop, top.column.top)
+        assertEquals(Box(margin, 150, 1080 - margin, 2400 - margin), top.column)
+
+        val cornerLens = NotesPlacement.lens(1440, 3000, listOf(Box(1200, 20, 1300, 120)), 0)
+        assertEquals(1440 - margin, NotesPlacement.place(1440, 3000, cornerLens, margin, line).column.right, "corner pulls column")
+
+        val bezel = NotesPlacement.place(1080, 1920, NotesPlacement.lens(1080, 1920, emptyList(), 0), margin, line)
+        assertEquals(Edge.TOP, bezel.lensEdge, "no cutout assumes top bezel")
+        assertEquals(margin, bezel.readingTop)
+
+        val upsideDown = NotesPlacement.place(1080, 2400, NotesPlacement.lens(1080, 2400, emptyList(), 2), margin, line)
+        assertEquals(Edge.BOTTOM, upsideDown.lensEdge, "upside down bottom edge")
+        assertEquals(2400 - margin, upsideDown.column.bottom)
+        assertEquals(2400 - margin - 3 * line, upsideDown.readingTop)
+
+        val nearest = NotesPlacement.lens(1080, 2400, listOf(Box(400, 900, 600, 1000), Box(500, 0, 580, 90)), 0)
+        assertEquals(Box(500, 0, 580, 90), nearest, "nearest cutout to edge wins")
     }
 
     @Test
-    fun `a hole in the corner pulls the column towards it as far as the screen allows`() {
-        val lens = NotesPlacement.lens(1440, 3000, listOf(Box(1200, 20, 1300, 120)), 0)
-        val narrow = NotesPlacement.place(1440, 3000, lens, margin, line)
-        assertEquals(1440 - margin, narrow.column.right)
-    }
-
-    @Test
-    fun `without a cutout the lens is taken to be in the bezel above the top of the screen`() {
-        val p = NotesPlacement.place(1080, 1920, NotesPlacement.lens(1080, 1920, emptyList(), 0), margin, line)
-        assertEquals(Edge.TOP, p.lensEdge)
-        assertEquals(margin, p.readingTop)
-    }
-
-    @Test
-    fun `turned sideways the column sits beside the lens with the reading line level with it`() {
-        // Turned to the left (rotation 1): the top of the phone, and the hole, are on the left
-        val hole = Box(30, 500, 110, 580)
-        val p = NotesPlacement.place(2400, 1080, NotesPlacement.lens(2400, 1080, listOf(hole), 1), margin, line)
-        assertEquals(Edge.LEFT, p.lensEdge)
-        assertEquals(110 + margin, p.column.left)
-        assertEquals(540 - line / 2, p.readingTop)
-        assertTrue(p.column.right - p.column.left <= 1080 - 2 * margin)  // no wider than in portrait
+    fun `landscape placement puts column beside lens and keeps low corner holes readable`() {
+        val left = NotesPlacement.place(2400, 1080, NotesPlacement.lens(2400, 1080, listOf(Box(30, 500, 110, 580)), 1), margin, line)
+        assertEquals(Edge.LEFT, left.lensEdge)
+        assertEquals(110 + margin, left.column.left)
+        assertEquals(540 - line / 2, left.readingTop)
+        assertTrue(left.column.right - left.column.left <= 1080 - 2 * margin, "landscape column width capped")
 
         val right = NotesPlacement.place(2400, 1080, NotesPlacement.lens(2400, 1080, emptyList(), 3), margin, line)
         assertEquals(Edge.RIGHT, right.lensEdge)
         assertEquals(2400 - margin, right.column.right)
-    }
 
-    @Test
-    fun `a corner hole near the bottom of a sideways screen keeps the reading line halfway up`() {
-        val hole = Box(30, 950, 110, 1030)
-        val p = NotesPlacement.place(2400, 1080, NotesPlacement.lens(2400, 1080, listOf(hole), 1), margin, line)
-        assertEquals(Edge.LEFT, p.lensEdge)
-        assertEquals(540, p.readingTop)
-        assertTrue(p.column.bottom - p.readingTop >= 3 * line)  // a few lines to read ahead
-    }
-
-    @Test
-    fun `upside down the reading line sits a few lines above the lens`() {
-        val p = NotesPlacement.place(1080, 2400, NotesPlacement.lens(1080, 2400, emptyList(), 2), margin, line)
-        assertEquals(Edge.BOTTOM, p.lensEdge)
-        assertEquals(2400 - margin, p.column.bottom)
-        assertEquals(2400 - margin - 3 * line, p.readingTop)
-    }
-
-    @Test
-    fun `the cutout nearest an edge is the camera`() {
-        val lens = NotesPlacement.lens(1080, 2400, listOf(Box(400, 900, 600, 1000), Box(500, 0, 580, 90)), 0)
-        assertEquals(Box(500, 0, 580, 90), lens)
+        val lowCorner = NotesPlacement.place(2400, 1080, NotesPlacement.lens(2400, 1080, listOf(Box(30, 950, 110, 1030)), 1), margin, line)
+        assertEquals(Edge.LEFT, lowCorner.lensEdge)
+        assertEquals(540, lowCorner.readingTop, "low corner hole clamps reading line halfway up")
+        assertTrue(lowCorner.column.bottom - lowCorner.readingTop >= 3 * line)
     }
 }

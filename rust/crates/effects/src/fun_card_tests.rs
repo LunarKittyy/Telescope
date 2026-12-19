@@ -103,28 +103,6 @@ fn crt_card_thin_lines_and_checks_glow_as_they_do_on_the_cpu() {
     }
 }
 
-#[test]
-#[ignore = "timing bench, run with --release -- --ignored --nocapture"]
-fn bench_crt_on_the_card() {
-    if telescope_media::gpu::Gpu::shared().is_none() {
-        eprintln!("no graphics card here");
-        return;
-    }
-    for (w, h) in [(1920usize, 1080usize), (3840, 2160)] {
-        let frame = rgba(&photo(w, h));
-        let mut run = on_the_card();
-        run(frame.clone());
-        let mut times: Vec<f64> = (0..9).map(|_| {
-            let input = frame.clone();
-            let start = std::time::Instant::now();
-            std::hint::black_box(run(input));
-            start.elapsed().as_secs_f64() * 1000.0
-        }).collect();
-        times.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        println!("crt on the card {w}x{h}: {:.2} ms through the pipeline, up and down included (median of 9)", times[4]);
-    }
-}
-
 /// The step the plugin hands out for a look, put through the frame pipeline with the balancer pinned to one place.
 fn through(effect: &str, place: Place) -> impl FnMut(Frame) -> Frame {
     let mut plugin = FunPackPlugin::new();

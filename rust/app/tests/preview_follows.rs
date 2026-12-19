@@ -48,35 +48,27 @@ fn drawn(r: &Rig) -> (u32, u32) {
 }
 
 #[test]
-fn the_preview_draws_the_followed_stream_while_the_panels_show_the_other() {
+fn the_preview_follows_the_requested_stream_without_changing_panels_or_tiles() {
     let r = two_streams("follows-draws");
     focus(&r, "oneplus");
     assert_eq!(drawn(&r), (32, 18), "its own picture to begin with");
+    let before = (r.tile("pixel"), r.tile("oneplus"));
     follow(&r, Some("oneplus"), Some("pixel"));
     assert_eq!(drawn(&r), (64, 36), "pixel's output");
     assert_eq!(r.shown().as_deref(), Some("oneplus"), "the panels stay on the phone being adjusted");
-    assert_eq!(r.w.preview_source().as_deref(), Some("pixel"), "so what is made from it isn't taken for oneplus's");
-}
+    assert_eq!(r.w.preview_source().as_deref(), Some("pixel"), "the picture still belongs to Pixel");
+    r.pump();
+    assert_eq!((r.tile("pixel"), r.tile("oneplus")), before, "the thumbnails keep their own streams");
 
-#[test]
-fn only_the_stream_it_was_asked_for_follows() {
-    let r = two_streams("follows-only-that");
-    follow(&r, Some("oneplus"), Some("pixel"));
     focus(&r, "pixel");
-    assert_eq!(drawn(&r), (64, 36));
-    assert_eq!(r.w.preview_source().as_deref(), Some("pixel"));
+    assert_eq!(drawn(&r), (64, 36), "Pixel remains on its own picture");
+    assert_eq!(r.w.preview_source().as_deref(), Some("pixel"), "nothing was asked to follow for Pixel");
     focus(&r, "oneplus");
     assert_eq!(drawn(&r), (64, 36), "moving back follows again");
-}
 
-#[test]
-fn clearing_it_gives_the_streams_own_picture_back() {
-    let r = two_streams("follows-clear");
-    focus(&r, "oneplus");
-    follow(&r, Some("oneplus"), Some("pixel"));
     follow(&r, None, None);
-    assert_eq!(drawn(&r), (32, 18));
-    assert_eq!(r.w.preview_source().as_deref(), Some("oneplus"));
+    assert_eq!(drawn(&r), (32, 18), "clearing follow restores the original picture");
+    assert_eq!(r.w.preview_source().as_deref(), Some("oneplus"), "OnePlus is the preview source again");
 }
 
 #[test]
@@ -84,15 +76,5 @@ fn a_stream_that_isnt_running_is_not_followed() {
     let r = two_streams("follows-gone");
     focus(&r, "oneplus");
     follow(&r, Some("oneplus"), Some("nobody"));
-    assert_eq!(drawn(&r), (32, 18));
-}
-
-#[test]
-fn the_thumbnails_keep_their_own_streams() {
-    let r = two_streams("follows-tiles");
-    focus(&r, "oneplus");
-    let before = (r.tile("pixel"), r.tile("oneplus"));
-    follow(&r, Some("oneplus"), Some("pixel"));
-    r.pump();
-    assert_eq!((r.tile("pixel"), r.tile("oneplus")), before);
+    assert_eq!(drawn(&r), (32, 18), "a missing stream leaves the original picture visible");
 }

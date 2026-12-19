@@ -535,29 +535,44 @@ mod tests {
     }
 
     #[test]
-    fn adb_exe_prefers_bundled_binary() {
-        let dir = telescope_core::testing::scratch_dir("adb-exe");
-        let bundled = dir.join(if cfg!(windows) { "adb.exe" } else { "adb" });
-        std::fs::write(&bundled, "").unwrap();
-        assert_eq!(adb_exe_in(&dir, None, |_| Some("/path/adb".into())), Some(bundled));
-    }
+    fn adb_looks_in_the_app_then_the_managed_download_then_path() {
+        {
+            let dir = telescope_core::testing::scratch_dir("adb-exe");
+            let bundled = dir.join(if cfg!(windows) { "adb.exe" } else { "adb" });
+            std::fs::write(&bundled, "").unwrap();
+            assert_eq!(adb_exe_in(&dir, None, |_| Some("/path/adb".into())), Some(bundled), "bundled ADB");
+        }
 
-    #[test]
-    fn adb_exe_falls_back_to_path() {
-        let dir = telescope_core::testing::scratch_dir("adb-path");
-        let exe = adb_exe_in(&dir, Some(&dir), |name| Some(format!("/usr/bin/{name}").into()));
-        assert_eq!(exe, Some("/usr/bin/adb".into()));
-        let found = Adb { exe: exe.map(|p| p.to_string_lossy().into_owned()), runner: Box::new(|_, _, _| (0, String::new(), String::new())) };
-        assert!(found.available());
-        let missing = adb_exe_in(&dir, Some(&dir), |_| None);
-        assert!(!Adb { exe: missing.map(|p| p.to_string_lossy().into_owned()), runner: Box::new(|_, _, _| (0, String::new(), String::new())) }.available());
-    }
+        {
+            let dir = telescope_core::testing::scratch_dir("adb-path");
+            let exe = adb_exe_in(&dir, Some(&dir), |name| Some(format!("/usr/bin/{name}").into()));
+            assert_eq!(exe, Some("/usr/bin/adb".into()), "PATH fallback");
+            let found = Adb { exe: exe.map(|p| p.to_string_lossy().into_owned()), runner: Box::new(|_, _, _| (0, String::new(), String::new())) };
+            assert!(found.available(), "PATH fallback");
+            let missing = adb_exe_in(&dir, Some(&dir), |_| None);
+            assert!(!Adb { exe: missing.map(|p| p.to_string_lossy().into_owned()), runner: Box::new(|_, _, _| (0, String::new(), String::new())) }.available(), "PATH fallback");
+        }
 
-    #[test]
-    fn adb_exe_takes_the_downloaded_one_before_path() {
-        let (tools, dl) = (telescope_core::testing::scratch_dir("adb-t"), telescope_core::testing::scratch_dir("adb-dl"));
-        std::fs::write(dl.join("adb.exe"), "").unwrap();
-        assert_eq!(adb_exe_in(&tools, Some(&dl), |_| None), Some(dl.join("adb.exe")));
+        {
+            let (tools, dl) = (telescope_core::testing::scratch_dir("adb-t"), telescope_core::testing::scratch_dir("adb-dl"));
+            std::fs::write(dl.join("adb.exe"), "").unwrap();
+            assert_eq!(adb_exe_in(&tools, Some(&dl), |_| None), Some(dl.join("adb.exe")), "managed download");
+        }
+
+        {
+            let root = telescope_core::testing::scratch_dir("adb-order");
+            let (app, local) = (root.join("app").join("platform-tools"), root.join("local"));
+            let downloaded_dir = downloaded_dir_in(Some(local.into()), None);
+            let path = |_: &str| Some(PathBuf::from(r"C:\sdk\adb.exe"));
+            assert_eq!(adb_exe_in(&app, Some(&downloaded_dir), path), Some(PathBuf::from(r"C:\sdk\adb.exe")), "full search order");
+            std::fs::create_dir_all(&downloaded_dir).unwrap();
+            std::fs::write(downloaded_dir.join("adb.exe"), "adb").unwrap();
+            assert_eq!(adb_exe_in(&app, Some(&downloaded_dir), path), Some(downloaded_dir.join("adb.exe")), "full search order");
+            let bundled = app.join(if cfg!(windows) { "adb.exe" } else { "adb" });
+            std::fs::create_dir_all(&app).unwrap();
+            std::fs::write(&bundled, "adb").unwrap();
+            assert_eq!(adb_exe_in(&app, Some(&downloaded_dir), path), Some(bundled), "full search order");
+        }
     }
 
     #[test]
@@ -565,42 +580,6 @@ mod tests {
         let local = telescope_core::testing::scratch_dir("local-app-data");
         assert_eq!(downloaded_dir_in(Some(local.clone().into()), None), local.join("Telescope").join("platform-tools"));
         assert_eq!(downloaded_dir_in(Some("".into()), Some("/home/x".into())), Path::new("/home/x/AppData/Local/Telescope/platform-tools"));
-    }
-
-    #[test]
-    fn adb_is_found_in_the_app_folder_then_the_download_then_path() {
-        let root = telescope_core::testing::scratch_dir("adb-order");
-        let (app, local) = (root.join("app").join("platform-tools"), root.join("local"));
-        let downloaded_dir = downloaded_dir_in(Some(local.into()), None);
-        let path = |_: &str| Some(PathBuf::from(r"C:\sdk\adb.exe"));
-        assert_eq!(adb_exe_in(&app, Some(&downloaded_dir), path), Some(PathBuf::from(r"C:\sdk\adb.exe")));
-        std::fs::create_dir_all(&downloaded_dir).unwrap();
-        std::fs::write(downloaded_dir.join("adb.exe"), "adb").unwrap();
-        assert_eq!(adb_exe_in(&app, Some(&downloaded_dir), path), Some(downloaded_dir.join("adb.exe")));
-        let bundled = app.join(if cfg!(windows) { "adb.exe" } else { "adb" });
-        std::fs::create_dir_all(&app).unwrap();
-        std::fs::write(&bundled, "adb").unwrap();
-        assert_eq!(adb_exe_in(&app, Some(&downloaded_dir), path), Some(bundled));
-    }
-
-    #[test]
-    fn adb_devices_returns_only_authorized_serials() {
-        let (adb, _) = fake((0, "List of devices attached\nphone-1 device usb:1-1 transport_id:1\nphone-2 unauthorized usb:1-2 transport_id:2\nemulator-5554 device transport_id:3\nnoise\n".into(), String::new()));
-        assert_eq!(adb.devices(), ["phone-1", "emulator-5554"]);
-    }
-
-    #[test]
-    fn wireless_debugging_is_not_a_cable() {
-        let output = "List of devices attached\n\
-            cable-1                device usb:1-1 product:p model:Pixel_7 transport_id:1\n\
-            192.168.1.9:5555       device product:p model:Pixel_7 transport_id:2\n\
-            adb-ABC123-xyz._adb-tls-connect._tcp device product:p model:Pixel_7 transport_id:3\n\
-            [fe80::1]:5555         device product:p model:Pixel_7 transport_id:4\n\
-            renamed-wireless       device product:p model:Pixel_7 transport_id:5\n";
-        let (adb, _) = fake((0, output.into(), String::new()));
-        assert_eq!(adb.devices(), ["cable-1"], "where adb names cables, one without a usb: port isn't on one");
-        assert_eq!(adb.device_states().len(), 1);
-        assert_eq!(adb.device_models().len(), 1);
     }
 
     #[test]
@@ -614,28 +593,49 @@ mod tests {
     }
 
     #[test]
-    fn adb_devices_returns_empty_on_command_failure() {
-        assert!(fake((1, String::new(), "bad".into())).0.devices().is_empty());
+    fn adb_devices_report_only_camera_candidates() {
+        {
+            let (adb, _) = fake((0, "List of devices attached\nphone-1 device usb:1-1 transport_id:1\nphone-2 unauthorized usb:1-2 transport_id:2\nemulator-5554 device transport_id:3\nnoise\n".into(), String::new()));
+            assert_eq!(adb.devices(), ["phone-1", "emulator-5554"], "authorised devices");
+        }
+
+        {
+            let output = "List of devices attached\n\
+                cable-1                device usb:1-1 product:p model:Pixel_7 transport_id:1\n\
+                192.168.1.9:5555       device product:p model:Pixel_7 transport_id:2\n\
+                adb-ABC123-xyz._adb-tls-connect._tcp device product:p model:Pixel_7 transport_id:3\n\
+                [fe80::1]:5555         device product:p model:Pixel_7 transport_id:4\n\
+                renamed-wireless       device product:p model:Pixel_7 transport_id:5\n";
+            let (adb, _) = fake((0, output.into(), String::new()));
+            assert_eq!(adb.devices(), ["cable-1"], "where adb names cables, one without a usb: port isn't on one");
+            assert_eq!(adb.device_states().len(), 1, "wireless debugging");
+            assert_eq!(adb.device_models().len(), 1, "wireless debugging");
+        }
+
+        {
+            assert!(fake((1, String::new(), "bad".into())).0.devices().is_empty(), "device listing failure");
+        }
     }
 
     #[test]
-    fn adb_device_models_names_each_phone() {
-        let output = "List of devices attached\n\
-            10AF2Q28ND003F0        device usb:1-1 product:V2413_EEA model:V2413 device:V2413 transport_id:1\n\
-            phone-2                unauthorized usb:1-2 transport_id:2\n\
-            emulator-5554          device product:sdk_gphone64 model:sdk_gphone64_x86_64 transport_id:3\n";
-        let (adb, _) = fake((0, output.into(), String::new()));
-        let got: Vec<(String, String, String)> = adb.device_models();
-        let want = [("10AF2Q28ND003F0", "device", "V2413"), ("phone-2", "unauthorized", ""), ("emulator-5554", "device", "sdk gphone64 x86 64")];
-        assert_eq!(got, want.map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string())));
-    }
+    fn adb_reads_model_names_by_serial() {
+        {
+            let output = "List of devices attached\n\
+                10AF2Q28ND003F0        device usb:1-1 product:V2413_EEA model:V2413 device:V2413 transport_id:1\n\
+                phone-2                unauthorized usb:1-2 transport_id:2\n\
+                emulator-5554          device product:sdk_gphone64 model:sdk_gphone64_x86_64 transport_id:3\n";
+            let (adb, _) = fake((0, output.into(), String::new()));
+            let got: Vec<(String, String, String)> = adb.device_models();
+            let want = [("10AF2Q28ND003F0", "device", "V2413"), ("phone-2", "unauthorized", ""), ("emulator-5554", "device", "sdk gphone64 x86 64")];
+            assert_eq!(got, want.map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string())), "batch device models");
+        }
 
-    #[test]
-    fn adb_model_asks_the_phone() {
-        let (adb, calls) = fake((0, "SM-G975F\n".into(), String::new()));
-        assert_eq!(adb.model("phone-1"), "SM-G975F");
-        assert_eq!(*calls.lock().unwrap(), [words(&["adb", "-s", "phone-1", "shell", "getprop", "ro.product.model"])]);
-        assert_eq!(fake((1, String::new(), "error: device offline".into())).0.model("phone-1"), "");
+        {
+            let (adb, calls) = fake((0, "SM-G975F\n".into(), String::new()));
+            assert_eq!(adb.model("phone-1"), "SM-G975F", "individual device model");
+            assert_eq!(*calls.lock().unwrap(), [words(&["adb", "-s", "phone-1", "shell", "getprop", "ro.product.model"])], "individual device model");
+            assert_eq!(fake((1, String::new(), "error: device offline".into())).0.model("phone-1"), "", "individual device model");
+        }
     }
 
     #[test]
@@ -646,57 +646,70 @@ mod tests {
     }
 
     #[test]
-    fn adb_forward_builds_serial_specific_command() {
-        let (adb, calls) = fake((0, String::new(), String::new()));
-        assert_eq!(adb.forward(8080, Some("phone")), (true, "Port 8080 forwarded".into()));
-        assert_eq!(*calls.lock().unwrap(), [words(&["adb", "-s", "phone", "forward", "tcp:8080", "tcp:8080"])]);
+    fn adb_forward_operations_use_the_serial_and_report_failures() {
+        {
+            let (adb, calls) = fake((0, String::new(), String::new()));
+            assert_eq!(adb.forward(8080, Some("phone")), (true, "Port 8080 forwarded".into()), "explicit port");
+            assert_eq!(*calls.lock().unwrap(), [words(&["adb", "-s", "phone", "forward", "tcp:8080", "tcp:8080"])], "explicit port");
+        }
+
+        {
+            let (adb, calls) = fake((1, String::new(), "forward failed".into()));
+            assert_eq!(adb.forward(9000, None), (false, "forward failed".into()), "creation and cleanup errors");
+            adb.unforward(9000, Some("serial"));
+            assert_eq!(calls.lock().unwrap().last().unwrap(), &words(&["adb", "-s", "serial", "forward", "--remove", "tcp:9000"]), "creation and cleanup errors");
+        }
+
+        {
+            let (adb, calls) = fake((0, "41234\n".into(), String::new()));
+            assert_eq!(adb.forward_auto(7480, Some("SER")), Some(41234), "automatic port");
+            assert_eq!(*calls.lock().unwrap(), [words(&["adb", "-s", "SER", "forward", "tcp:0", "tcp:7480"])], "automatic port");
+            assert_eq!(fake((0, "junk\n".into(), String::new())).0.forward_auto(7480, None), None, "automatic port");
+        }
     }
 
     #[test]
-    fn adb_forward_surfaces_error_and_unforward_ignores_it() {
-        let (adb, calls) = fake((1, String::new(), "forward failed".into()));
-        assert_eq!(adb.forward(9000, None), (false, "forward failed".into()));
-        adb.unforward(9000, Some("serial"));
-        assert_eq!(calls.lock().unwrap().last().unwrap(), &words(&["adb", "-s", "serial", "forward", "--remove", "tcp:9000"]));
+    fn adb_reverse_operations_use_the_serial_and_report_failures() {
+        {
+            let (adb, calls) = fake((0, String::new(), String::new()));
+            assert_eq!(adb.reverse(7479, Some("phone")), (true, "Port 7479 reversed".into()), "reverse and cleanup arguments");
+            assert_eq!(*calls.lock().unwrap(), [words(&["adb", "-s", "phone", "reverse", "tcp:7479", "tcp:7479"])], "reverse and cleanup arguments");
+        }
+
+        {
+            let (adb, calls) = fake((1, String::new(), "reverse failed".into()));
+            assert_eq!(adb.reverse(9000, None), (false, "reverse failed".into()), "creation and cleanup errors");
+            adb.unreverse(9000, Some("serial"));
+            assert_eq!(calls.lock().unwrap().last().unwrap(), &words(&["adb", "-s", "serial", "reverse", "--remove", "tcp:9000"]), "creation and cleanup errors");
+        }
     }
 
     #[test]
-    fn adb_forward_auto_reads_the_port_adb_picked() {
-        let (adb, calls) = fake((0, "41234\n".into(), String::new()));
-        assert_eq!(adb.forward_auto(7480, Some("SER")), Some(41234));
-        assert_eq!(*calls.lock().unwrap(), [words(&["adb", "-s", "SER", "forward", "tcp:0", "tcp:7480"])]);
-        assert_eq!(fake((0, "junk\n".into(), String::new())).0.forward_auto(7480, None), None);
-    }
+    fn adb_broadcast_keeps_pairing_data_in_stdin_and_reports_errors() {
+        {
+            let seen: Arc<Mutex<Vec<(Vec<String>, Option<Vec<u8>>)>>> = Arc::default();
+            let log = seen.clone();
+            let adb = Adb { exe: Some("adb".into()), runner: Box::new(move |cmd, _, input| {
+                log.lock().unwrap().push((cmd.to_vec(), input.map(<[u8]>::to_vec)));
+                (0, String::new(), String::new())
+            }) };
+            assert_eq!(adb.broadcast_pair("cGF5bG9hZA==", Some("phone"), "com.telescope"), (true, "Broadcast sent".into()), "pair payload");
+            let calls = seen.lock().unwrap();
+            assert_eq!(calls[0].0, words(&["adb", "-s", "phone", "shell"]), "pair payload");
+            assert!(!calls[0].0.iter().any(|a| a.contains("cGF5bG9hZA==")), "pair payload");
+            let line = String::from_utf8(calls[0].1.clone().unwrap()).unwrap();
+            assert_eq!(line, "am broadcast -a com.telescope.action.PAIR -p 'com.telescope' --es payload 'cGF5bG9hZA=='\n", "pair payload");
+        }
 
-    #[test]
-    fn adb_reverse_builds_serial_specific_command() {
-        let (adb, calls) = fake((0, String::new(), String::new()));
-        assert_eq!(adb.reverse(7479, Some("phone")), (true, "Port 7479 reversed".into()));
-        assert_eq!(*calls.lock().unwrap(), [words(&["adb", "-s", "phone", "reverse", "tcp:7479", "tcp:7479"])]);
-    }
+        {
+            let (adb, _) = fake((1, String::new(), "device offline".into()));
+            assert_eq!(adb.broadcast_pair("cGF5bG9hZA==", None, "com.telescope"), (false, "device offline".into()), "broadcast failure");
+        }
 
-    #[test]
-    fn adb_reverse_surfaces_error_and_unreverse_ignores_it() {
-        let (adb, calls) = fake((1, String::new(), "reverse failed".into()));
-        assert_eq!(adb.reverse(9000, None), (false, "reverse failed".into()));
-        adb.unreverse(9000, Some("serial"));
-        assert_eq!(calls.lock().unwrap().last().unwrap(), &words(&["adb", "-s", "serial", "reverse", "--remove", "tcp:9000"]));
-    }
-
-    #[test]
-    fn adb_broadcast_pair_keeps_the_offer_out_of_the_arguments() {
-        let seen: Arc<Mutex<Vec<(Vec<String>, Option<Vec<u8>>)>>> = Arc::default();
-        let log = seen.clone();
-        let adb = Adb { exe: Some("adb".into()), runner: Box::new(move |cmd, _, input| {
-            log.lock().unwrap().push((cmd.to_vec(), input.map(<[u8]>::to_vec)));
-            (0, String::new(), String::new())
-        }) };
-        assert_eq!(adb.broadcast_pair("cGF5bG9hZA==", Some("phone"), "com.telescope"), (true, "Broadcast sent".into()));
-        let calls = seen.lock().unwrap();
-        assert_eq!(calls[0].0, words(&["adb", "-s", "phone", "shell"]));
-        assert!(!calls[0].0.iter().any(|a| a.contains("cGF5bG9hZA==")));
-        let line = String::from_utf8(calls[0].1.clone().unwrap()).unwrap();
-        assert_eq!(line, "am broadcast -a com.telescope.action.PAIR -p 'com.telescope' --es payload 'cGF5bG9hZA=='\n");
+        {
+            let want = if telescope_core::config::dev_profile().is_some() { DEV_PHONE_PACKAGE } else { "com.telescope" };
+            assert_eq!(pair_broadcast_package(), want, "dev profile package");
+        }
     }
 
     #[cfg(unix)]
@@ -705,12 +718,6 @@ mod tests {
         let cmd = words(&["cat"]);
         assert_eq!(execute(&cmd, Duration::from_secs(5), Some(b"hello\n")), (0, "hello\n".into(), String::new()));
         assert_eq!(execute(&cmd, Duration::from_secs(5), None), (0, String::new(), String::new()));
-    }
-
-    #[test]
-    fn adb_broadcast_pair_surfaces_error() {
-        let (adb, _) = fake((1, String::new(), "device offline".into()));
-        assert_eq!(adb.broadcast_pair("cGF5bG9hZA==", None, "com.telescope"), (false, "device offline".into()));
     }
 
     #[test]
@@ -769,11 +776,5 @@ mod tests {
         // Someone else's server is left alone
         ensure_server_with(true, &|| true, &|_| panic!("started a server"), &|_| {}, &|| Some("adb".into()));
         stop_adb_server();
-    }
-
-    #[test]
-    fn the_broadcast_goes_to_the_dev_app_in_a_dev_profile() {
-        let want = if telescope_core::config::dev_profile().is_some() { DEV_PHONE_PACKAGE } else { "com.telescope" };
-        assert_eq!(pair_broadcast_package(), want);
     }
 }

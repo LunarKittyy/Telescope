@@ -674,33 +674,26 @@ mod tests {
     }
 
     #[test]
-    fn the_card_paints_every_second_frame_however_often_it_looks() {
+    fn preview_cadence_counts_new_frames_instead_of_polling_or_frame_numbers() {
         let mut c = Cadence::default();
         assert!(c.due(1, false, true), "a new stream's first frame shows at once");
-        assert_eq!(painted(&mut c, 2..10, false), [3, 5, 7, 9]);
-    }
+        assert_eq!(painted(&mut c, 2..10, false), [3, 5, 7, 9], "repeated polls do not affect the count");
 
-    #[test]
-    fn numbers_needn_t_be_neighbours() {
-        // Frame numbers are shared by all the streams
         let mut c = Cadence::default();
         let got: Vec<u64> = [10, 13, 14, 20, 21, 30].into_iter().filter(|&n| c.due(n, false, false)).collect();
-        assert_eq!(got.len(), 3, "{got:?}");
+        assert_eq!(got.len(), 3, "non-consecutive frame numbers: {got:?}");
     }
 
     #[test]
-    fn smooth_paints_every_frame_and_going_back_keeps_the_gaps_even() {
+    fn preview_cadence_handles_smooth_mode_and_frames_that_have_to_show() {
         let mut c = Cadence::default();
-        assert_eq!(painted(&mut c, 1..5, true), [1, 2, 3, 4]);
-        assert_eq!(painted(&mut c, 5..9, false), [6, 8]);
-    }
+        assert_eq!(painted(&mut c, 1..5, true), [1, 2, 3, 4], "Smooth shows every frame");
+        assert_eq!(painted(&mut c, 5..9, false), [6, 8], "after turning Smooth off");
 
-    #[test]
-    fn a_frame_that_has_to_show_doesn_t_upset_the_count() {
         let mut c = Cadence::default();
-        assert_eq!(painted(&mut c, 1..4, false), [1, 3]);
-        assert!(c.due(4, false, true));
-        assert_eq!(painted(&mut c, 5..8, false), [6]);
+        assert_eq!(painted(&mut c, 1..4, false), [1, 3], "before a forced frame");
+        assert!(c.due(4, false, true), "the forced frame shows");
+        assert_eq!(painted(&mut c, 5..8, false), [6], "normal cadence after the forced frame");
     }
 
     #[test]

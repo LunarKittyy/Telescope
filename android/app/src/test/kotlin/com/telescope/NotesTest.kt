@@ -12,34 +12,25 @@ class NotesTest {
     private fun parse(vararg pairs: Pair<String, String>) = NotesCommand.parse(mapOf(*pairs))
 
     @Test
-    fun `camera controls aren't notes`() {
-        assertNull(parse("action" to "zoom", "ratio" to "2"))
-        assertNull(parse())
-    }
+    fun `NotesCommand parses text, style, and scroll, rejects invalid inputs, and ignores camera controls`() {
+        assertNull(parse("action" to "zoom", "ratio" to "2"), "camera control ignored")
+        assertNull(parse(), "empty ignored")
 
-    @Test
-    fun `notes take their text as sent, with Windows line ends made plain`() {
-        assertEquals(NotesCommand.Text("Hi\nthere\n"), parse("action" to "notes", "text" to "Hi\r\nthere\r"))
-        assertEquals(NotesCommand.Text(""), parse("action" to "notes", "text" to ""))
-        assertTrue(parse("action" to "notes") is NotesCommand.Refused)
-        assertTrue(parse("action" to "notes", "text" to "x".repeat(NotesCommand.TEXT_MAX_CHARS + 1)) is NotesCommand.Refused)
-    }
+        assertEquals(NotesCommand.Text("Hi\nthere\n"), parse("action" to "notes", "text" to "Hi\r\nthere\r"), "normalizes line endings")
+        assertEquals(NotesCommand.Text(""), parse("action" to "notes", "text" to ""), "empty text")
+        assertTrue(parse("action" to "notes") is NotesCommand.Refused, "missing text")
+        assertTrue(parse("action" to "notes", "text" to "x".repeat(NotesCommand.TEXT_MAX_CHARS + 1)) is NotesCommand.Refused, "too long")
 
-    @Test
-    fun `style is fitted to what the screen can show and leaves out what wasn't sent`() {
-        assertEquals(NotesCommand.Style(120, 0, true), parse("action" to "notes_style", "size" to "500", "speed" to "-3", "playing" to "1"))
-        assertEquals(NotesCommand.Style(null, 7, null), parse("action" to "notes_style", "speed" to "7"))
-        assertTrue(parse("action" to "notes_style", "size" to "big") is NotesCommand.Refused)
-        assertTrue(parse("action" to "notes_style", "playing" to "yes") is NotesCommand.Refused)
-    }
+        assertEquals(NotesCommand.Style(120, 0, true), parse("action" to "notes_style", "size" to "500", "speed" to "-3", "playing" to "1"), "clamped style")
+        assertEquals(NotesCommand.Style(null, 7, null), parse("action" to "notes_style", "speed" to "7"), "partial style")
+        assertTrue(parse("action" to "notes_style", "size" to "big") is NotesCommand.Refused, "non-numeric size")
+        assertTrue(parse("action" to "notes_style", "playing" to "yes") is NotesCommand.Refused, "invalid playing")
 
-    @Test
-    fun `scrolling goes by typed lines or back to the top`() {
-        assertEquals(NotesCommand.Scroll(1, false), parse("action" to "notes_scroll", "by" to "1"))
-        assertEquals(NotesCommand.Scroll(-2, false), parse("action" to "notes_scroll", "by" to "-2"))
-        assertEquals(NotesCommand.Scroll(0, true), parse("action" to "notes_scroll", "to" to "top"))
-        assertTrue(parse("action" to "notes_scroll") is NotesCommand.Refused)
-        assertTrue(parse("action" to "notes_scroll", "by" to "lots") is NotesCommand.Refused)
+        assertEquals(NotesCommand.Scroll(1, false), parse("action" to "notes_scroll", "by" to "1"), "scroll forward")
+        assertEquals(NotesCommand.Scroll(-2, false), parse("action" to "notes_scroll", "by" to "-2"), "scroll back")
+        assertEquals(NotesCommand.Scroll(0, true), parse("action" to "notes_scroll", "to" to "top"), "scroll to top")
+        assertTrue(parse("action" to "notes_scroll") is NotesCommand.Refused, "missing scroll target")
+        assertTrue(parse("action" to "notes_scroll", "by" to "lots") is NotesCommand.Refused, "non-numeric scroll")
     }
 
     @Test
@@ -53,19 +44,16 @@ class NotesTest {
     }
 
     @Test
-    fun `typed lines start where a line has something on it`() {
-        assertEquals(listOf(0, 7, 14), NotesLines.starts("Hello\n\nthere\n\nfriend\n   \n"))
-        assertEquals(emptyList<Int>(), NotesLines.starts("\n\n"))
-    }
+    fun `NotesLines finds non-blank line starts and steps cleanly between them`() {
+        assertEquals(listOf(0, 7, 14), NotesLines.starts("Hello\n\nthere\n\nfriend\n   \n"), "line starts")
+        assertEquals(emptyList<Int>(), NotesLines.starts("\n\n"), "blank lines")
 
-    @Test
-    fun `next and previous move from one typed line to the next`() {
         val tops = listOf(0, 120, 400, 520)
         assertEquals(120, NotesLines.target(tops, 0, 1))
-        assertEquals(400, NotesLines.target(tops, 130, 1))  // halfway through a line: next is the one after it
+        assertEquals(400, NotesLines.target(tops, 130, 1))
         assertEquals(520, NotesLines.target(tops, 0, 10))
-        assertEquals(520, NotesLines.target(tops, 520, 1))  // the last one stays put
-        assertEquals(120, NotesLines.target(tops, 130, -1))  // back to the start of the line being read
+        assertEquals(520, NotesLines.target(tops, 520, 1))
+        assertEquals(120, NotesLines.target(tops, 130, -1))
         assertEquals(0, NotesLines.target(tops, 120, -1))
         assertEquals(0, NotesLines.target(tops, 400, -5))
         assertEquals(77, NotesLines.target(emptyList(), 77, 1))
@@ -95,54 +83,42 @@ class NotesBoardTest {
     }
 
     @Test
-    fun `notes held back while Recovering or under Preview open once the stream is back`() {
-        NotesBoard.apply(NotesCommand.Text("Line one"))
-        assertFalse(NotesBoard.opensNow(streaming = false, previewUp = false, inFront = true))
-        assertFalse(NotesBoard.opensNow(streaming = true, previewUp = true, inFront = true))
-        assertFalse(NotesBoard.opensNow(streaming = true, previewUp = false, inFront = false))
-        assertTrue(NotesBoard.opensNow(streaming = true, previewUp = false, inFront = true))
-        NotesBoard.setShown(true)
-        assertFalse(NotesBoard.opensNow(streaming = true, previewUp = false, inFront = true))  // already up
-        NotesBoard.setShown(false)
+    fun `NotesBoard gates opening on stream and screen state and handles new text, style, and blank clearing`() {
         NotesBoard.dismissed = true
-        assertFalse(NotesBoard.opensNow(streaming = true, previewUp = false, inFront = true))  // closed with Back
-    }
-
-    @Test
-    fun `new text goes on screen and clears a closed screen`() {
-        NotesBoard.dismissed = true
-        assertTrue(NotesBoard.apply(NotesCommand.Text("Line one")))
-        assertFalse(NotesBoard.dismissed)
+        assertTrue(NotesBoard.apply(NotesCommand.Text("Line one")), "new text requests screen")
+        assertFalse(NotesBoard.dismissed, "new text clears dismissed")
         assertTrue(NotesBoard.wantsScreen)
-        assertFalse(NotesBoard.apply(NotesCommand.Style(60, null, null)))  // only text opens the screen
+        assertFalse(NotesBoard.apply(NotesCommand.Style(60, null, null)), "style alone does not open screen")
         assertEquals(60, NotesBoard.state.sizeSp)
         assertEquals(listOf("notes:Line one", "notes:Line one"), heard)
-    }
 
-    @Test
-    fun `empty text clears the notes`() {
-        NotesBoard.apply(NotesCommand.Text("Line one"))
-        assertFalse(NotesBoard.apply(NotesCommand.Text("  ")))
+        assertFalse(NotesBoard.opensNow(streaming = false, previewUp = false, inFront = true), "not streaming")
+        assertFalse(NotesBoard.opensNow(streaming = true, previewUp = true, inFront = true), "preview up")
+        assertFalse(NotesBoard.opensNow(streaming = true, previewUp = false, inFront = false), "not in front")
+        assertTrue(NotesBoard.opensNow(streaming = true, previewUp = false, inFront = true), "opens when ready")
+        NotesBoard.setShown(true)
+        assertFalse(NotesBoard.opensNow(streaming = true, previewUp = false, inFront = true), "already shown")
+        NotesBoard.setShown(false)
+        NotesBoard.dismissed = true
+        assertFalse(NotesBoard.opensNow(streaming = true, previewUp = false, inFront = true), "dismissed with Back")
+
+        assertFalse(NotesBoard.apply(NotesCommand.Text("  ")), "blank text clears notes")
         assertFalse(NotesBoard.hasNotes)
         assertFalse(NotesBoard.wantsScreen)
     }
 
     @Test
-    fun `scrolling reaches the screen without changing the notes`() {
+    fun `NotesBoard forwards scroll events and clears text while keeping style on stream end`() {
         NotesBoard.apply(NotesCommand.Text("A\nB"))
         heard.clear()
         NotesBoard.apply(NotesCommand.Scroll(1, false))
-        assertEquals(listOf("scroll:1:false"), heard)
-        assertEquals("A\nB", NotesBoard.state.text)
-    }
+        assertEquals(listOf("scroll:1:false"), heard, "scroll forwarded")
+        assertEquals("A\nB", NotesBoard.state.text, "scroll leaves text intact")
 
-    @Test
-    fun `the stream ending takes the notes but keeps the style`() {
-        NotesBoard.apply(NotesCommand.Text("A"))
         NotesBoard.apply(NotesCommand.Style(80, 5, true))
         NotesBoard.clear()
-        assertFalse(NotesBoard.hasNotes)
-        assertEquals(80, NotesBoard.state.sizeSp)
+        assertFalse(NotesBoard.hasNotes, "clear empties notes")
+        assertEquals(80, NotesBoard.state.sizeSp, "clear keeps style")
         assertEquals("notes:", heard.last())
     }
 }

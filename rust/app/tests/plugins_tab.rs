@@ -480,26 +480,19 @@ fn the_auto_update_switch_looks_red_and_warns_on_the_tab() {
 }
 
 #[test]
-fn a_plugin_that_didnt_start_counts_as_a_change_a_restart_applies() {
-    let list = builtins();
-    let running: Vec<&str> = vec!["connection", "camera_control", "presets"];
-    let r = rig_with(list, &running, &[("extra", "RuntimeError: no card today")], |_| {}, None, |plugins, admin| {
-        added(plugins, "extra", json!({}));
-        admin.set_enabled("extra", true).unwrap();
-    });
-    assert_eq!(r.panel.pending_changes(), 1);
-    // And it says why on its tile
-    assert!(labels(&r.panel).iter().any(|t| t.contains("Couldn't start: RuntimeError: no card today")));
-}
-
-#[test]
-fn a_plugin_that_didnt_start_says_why_in_the_list() {
-    let r = rig_with(builtins(), &[], &[("extra", "RuntimeError: no card today")], |_| {}, None, |plugins, admin| {
-        added(plugins, "extra", json!({}));
-        admin.set_enabled("extra", true).unwrap();
-    });
-    assert!(labels(&r.panel).iter().any(|t| t.contains("Couldn't start: RuntimeError: no card today")));
-    assert_eq!(tile(&r.panel, "Extra").note_kind, "status_err");
+fn a_plugin_that_failed_to_start_shows_the_error_and_counts_as_a_pending_change() {
+    for running in [&all_running()[..], &[]] {
+        let r = rig_with(builtins(), running, &[("extra", "RuntimeError: no card today")], |_| {}, None, |plugins, admin| {
+            added(plugins, "extra", json!({}));
+            admin.set_enabled("extra", true).unwrap();
+        });
+        assert!(labels(&r.panel).iter().any(|t| t.contains("Couldn't start: RuntimeError: no card today")), "running {running:?}: error shown on the tile");
+        if running.is_empty() {
+            assert_eq!(tile(&r.panel, "Extra").note_kind, "status_err", "error styling");
+        } else {
+            assert_eq!(r.panel.pending_changes(), 1, "the failed plugin is the only pending change");
+        }
+    }
 }
 
 #[test]
@@ -591,22 +584,25 @@ fn a_restart_that_cant_start_a_new_copy_says_what_to_do() {
 }
 
 #[test]
-fn a_failed_download_leaves_it_off_and_says_why() {
-    let mut list = builtins();
-    list.push(optional("framing", "Auto framing"));
-    let mut r = rig_with(list, &["connection"], &[], |d| d.error = "The download failed. Check the internet connection and try again.".into(), None, |_, _| {});
-    flip(&mut r, "framing", true, &mut yes);
-    assert!(r.admin.optional_on().is_empty() && !tile(&r.panel, "Auto framing").on);
-    assert!(labels(&r.panel).iter().any(|t| t.starts_with("The download failed. The download failed.")));
-}
-
-#[test]
-fn without_a_pack_for_this_computer_it_cant_be_switched_on() {
-    let mut list = builtins();
-    list.push(optional("framing", "Auto framing"));
-    let r = rig_with(list, &["connection"], &[], |d| d.available = false, None, |_, _| {});
-    assert!(!tile(&r.panel, "Auto framing").enabled);
-    assert_eq!(r.panel.groups.iter().find(|g| g.id == "vision").unwrap().status, "There's no vision download for this computer yet.");
+fn a_vision_plugin_cannot_be_enabled_when_its_pack_fails_or_is_unavailable() {
+    for available in [true, false] {
+        let mut list = builtins();
+        list.push(optional("framing", "Auto framing"));
+        let mut r = rig_with(list, &["connection"], &[], |d| {
+            d.available = available;
+            if available {
+                d.error = "The download failed. Check the internet connection and try again.".into();
+            }
+        }, None, |_, _| {});
+        if available {
+            flip(&mut r, "framing", true, &mut yes);
+            assert!(r.admin.optional_on().is_empty() && !tile(&r.panel, "Auto framing").on, "failed download leaves the plugin off");
+            assert!(labels(&r.panel).iter().any(|t| t.starts_with("The download failed. The download failed.")), "failed download shows why");
+        } else {
+            assert!(!tile(&r.panel, "Auto framing").enabled, "unavailable pack disables the switch");
+            assert_eq!(r.panel.groups.iter().find(|g| g.id == "vision").unwrap().status, "There's no vision download for this computer yet.");
+        }
+    }
 }
 
 #[test]
@@ -635,24 +631,24 @@ fn installing_a_plugin_thats_there_asks_then_replaces_it() {
 }
 
 #[test]
-fn a_vision_pack_zip_given_to_install_goes_to_the_vision_pack_not_the_plugins() {
-    let mut r = rig(builtins(), &all_running());
-    let pack = r.root.join("Telescope-vision-windows-0123456789abcdef.zip");
-    fs::write(&pack, "x").unwrap();
-    let outcome = r.panel.run(Request::Install { path: pack }, &mut yes);
-    assert_eq!(outcome.notices[0].title, "Installing the vision pack");
-    assert!(r.download.ready.get());
-}
-
-#[test]
-fn a_vision_pack_zip_while_the_pack_is_downloading_says_it_was_not_used() {
-    let mut r = rig(builtins(), &all_running());
-    let pack = r.root.join("Telescope-vision-busy-windows-0123456789abcdef.zip");
-    fs::write(&pack, "x").unwrap();
-    let outcome = r.panel.run(Request::Install { path: pack }, &mut yes);
-    let note = &outcome.notices[0];
-    assert!(note.kind == NoticeKind::Warning && note.text.contains("downloading or installing") && note.text.contains("Try again"), "{}", note.text);
-    assert!(!r.download.ready.get());
+fn a_vision_pack_zip_installs_as_a_pack_unless_a_download_is_already_running() {
+    for (case, filename) in [
+        ("available", "Telescope-vision-windows-0123456789abcdef.zip"),
+        ("busy", "Telescope-vision-busy-windows-0123456789abcdef.zip"),
+    ] {
+        let mut r = rig(builtins(), &all_running());
+        let pack = r.root.join(filename);
+        fs::write(&pack, "x").unwrap();
+        let outcome = r.panel.run(Request::Install { path: pack }, &mut yes);
+        let note = &outcome.notices[0];
+        if case == "busy" {
+            assert!(note.kind == NoticeKind::Warning && note.text.contains("downloading or installing") && note.text.contains("Try again"), "{case}: {}", note.text);
+            assert!(!r.download.ready.get(), "{case}: the pack was not installed");
+        } else {
+            assert_eq!(note.title, "Installing the vision pack", "{case}: the installer chose the pack");
+            assert!(r.download.ready.get(), "{case}: the pack was installed");
+        }
+    }
 }
 
 #[test]
@@ -744,42 +740,28 @@ fn group_names(panel: &Panel, query: &str, filter: Filter) -> Vec<String> {
 }
 
 #[test]
-fn tiles_are_grouped_by_category_and_sorted_by_name() {
-    let r = rig(grouped(), &[]);
-    assert_eq!(group_names(&r.panel, "", Filter::All), ["Camera", "Sound", "Extras"]); // empty groups aren't shown
-    assert_eq!(r.panel.shown_tiles("", Filter::All), ["Alpha", "Zoom tool", "Echo", "Camera", "Connection", "Lost", "Presets"]);
-}
-
-#[test]
-fn the_filter_shows_the_ones_on_or_off() {
+fn the_plugins_tab_groups_sorts_searches_and_filters_tiles() {
     let mut r = rig(grouped(), &[]);
+    assert_eq!(group_names(&r.panel, "", Filter::All), ["Camera", "Sound", "Extras"], "only populated categories in display order"); // empty groups aren't shown
+    assert_eq!(r.panel.shown_tiles("", Filter::All), ["Alpha", "Zoom tool", "Echo", "Camera", "Connection", "Lost", "Presets"], "tiles sorted within each category");
+
+    assert_eq!(r.panel.shown_tiles("pres", Filter::All), ["Presets"], "search by name");
+    assert_eq!(r.panel.shown_tiles("picture bigger", Filter::All), ["Zoom tool"], "search by description"); // every word, anywhere in the name or the description
+    assert!(r.panel.shown_tiles("nothing like it", Filter::All).is_empty());
+    assert_eq!(Panel::empty_note("nothing like it", Filter::All), "No plugins match “nothing like it”.");
+    assert_eq!(Panel::empty_note("", Filter::All), "No plugin is switched on.");
+    assert_eq!(r.panel.shown_tiles("", Filter::All).len(), 7);
+
     r.admin.set_builtin_off("presets", true).unwrap();
     r.admin.set_builtin_off("echo", true).unwrap();
     r.panel.refresh();
-    assert_eq!(r.panel.shown_tiles("", Filter::Off), ["Echo", "Presets"]);
-    assert_eq!(r.panel.shown_tiles("", Filter::On), ["Alpha", "Zoom tool", "Camera", "Connection", "Lost"]); // a required one is on
+    assert_eq!(r.panel.shown_tiles("", Filter::Off), ["Echo", "Presets"], "off filter");
+    assert_eq!(r.panel.shown_tiles("", Filter::On), ["Alpha", "Zoom tool", "Camera", "Connection", "Lost"], "on filter"); // a required one is on
     assert!(r.panel.shown_tiles("echo", Filter::On).is_empty() && Panel::empty_note("echo", Filter::On) == "No plugins match “echo”.");
     r.admin.reset_to_defaults().unwrap();
     r.panel.refresh();
     assert!(r.panel.shown_tiles("", Filter::Off).is_empty());
     assert_eq!(Panel::empty_note("", Filter::Off), "Every plugin is switched on.");
-}
-
-#[test]
-fn the_search_finds_by_name_and_description() {
-    let r = rig(grouped(), &[]);
-    assert_eq!(r.panel.shown_tiles("pres", Filter::All), ["Presets"]);
-    assert_eq!(r.panel.shown_tiles("picture bigger", Filter::All), ["Zoom tool"]); // every word, anywhere in the name or the description
-    assert!(r.panel.shown_tiles("nothing like it", Filter::All).is_empty());
-    assert_eq!(Panel::empty_note("nothing like it", Filter::All), "No plugins match “nothing like it”.");
-    assert_eq!(Panel::empty_note("", Filter::All), "No plugin is switched on.");
-    assert_eq!(r.panel.shown_tiles("", Filter::All).len(), 7);
-}
-
-#[test]
-fn the_search_finds_an_added_plugin_by_its_author() {
-    let r = rig_with(builtins(), &[], &[], |_| {}, None, |plugins, _| { added(plugins, "extra", json!({"author": "Ada Lovelace"})); });
-    assert_eq!(r.panel.shown_tiles("lovelace", Filter::All), ["Extra"]);
 }
 
 #[test]
@@ -813,15 +795,16 @@ fn required_plugins_are_locked_on_and_say_so() {
 }
 
 #[test]
-fn an_added_plugin_goes_in_the_group_its_plugin_json_names() {
+fn added_plugins_use_their_declared_category_and_are_searchable_by_author() {
     let r = rig_with(builtins(), &[], &[], |_| {}, None, |plugins, _| {
-        added(plugins, "extra", json!({"category": "sound"}));
+        added(plugins, "extra", json!({"category": "sound", "author": "Ada Lovelace"}));
         added(plugins, "other", json!({"category": "made_up"}));
     });
     let group = |id: &str| r.panel.groups.iter().find(|g| g.id == id).unwrap().tiles.iter().map(|t| t.title.clone()).collect::<Vec<_>>();
-    assert_eq!(group("sound"), ["Extra"]);
-    assert!(group("extras").contains(&"Other".to_string()));
+    assert_eq!(group("sound"), ["Extra"], "declared category");
+    assert!(group("extras").contains(&"Other".to_string()), "unknown category");
     assert!(labels(&r.panel).contains(&"Added".to_string()));
+    assert_eq!(r.panel.shown_tiles("lovelace", Filter::All), ["Extra"], "search by author");
 }
 
 #[test]

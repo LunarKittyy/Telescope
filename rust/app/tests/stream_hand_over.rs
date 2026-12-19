@@ -84,13 +84,20 @@ fn a_failed_hand_over_leaves_the_stream_where_it_was() {
 }
 
 #[test]
-fn a_worker_that_cant_hand_over_isnt_asked_and_the_link_keeps_no_route() {
-    let r = on_wifi("hand-over-cant");
-    r.worker(0).refuses_hand_over.store(true, Ordering::SeqCst);
-    r.w.with_flow(|_, _| ()); // the state plugins read, as the flow has it
-    assert!(!hand_over(&r));
-    assert_eq!(r.link.logged_starting("prepare pixel"), 0);
-    assert_eq!(url(&r), WIFI);
+fn the_link_prepares_no_new_route_when_the_worker_cannot_move() {
+    for case in ["worker does not support hand-over", "stream is recovering"] {
+        let r = on_wifi("hand-over-unavailable");
+        if case == "stream is recovering" {
+            r.worker(0).says("reconnecting", "Connection lost");
+            r.pump();
+        } else {
+            r.worker(0).refuses_hand_over.store(true, Ordering::SeqCst);
+            r.w.with_flow(|_, _| ());
+        }
+        assert!(!hand_over(&r), "{case}");
+        assert_eq!(r.link.logged_starting("prepare pixel"), 0, "{case}");
+        assert_eq!(url(&r), WIFI, "{case}");
+    }
 }
 
 #[test]
@@ -109,13 +116,4 @@ fn no_route_ready_means_no_hand_over() {
     *r.link.prepared.lock().unwrap() = None;
     assert!(!hand_over(&r));
     assert!(!r.worker(0).did(&format!("hand_over {USB}")));
-}
-
-#[test]
-fn a_stream_thats_recovering_isnt_asked_to_move() {
-    let r = on_wifi("hand-over-recovering");
-    r.worker(0).says("reconnecting", "Connection lost");
-    r.pump();
-    assert!(!hand_over(&r));
-    assert_eq!(r.link.logged_starting("prepare pixel"), 0);
 }

@@ -1256,37 +1256,39 @@ mod tests {
     }
 
     #[test]
-    fn byte_rounds_and_clamps_as_round_and_clamp_do() {
-        for i in -4000..4000 {
-            let v = i as f32 / 8.0 + 0.03;
-            assert_eq!(byte(v), v.round().clamp(0.0, 255.0) as u8, "{v}");
+    fn rounding_pixels_and_coordinates_follows_the_reference() {
+        {
+            for i in -4000..4000 {
+                let v = i as f32 / 8.0 + 0.03;
+                assert_eq!(byte(v), v.round().clamp(0.0, 255.0) as u8, "byte rounding and bounds: {v}");
+            }
+        }
+
+        {
+            for i in -4000..4000 {
+                let v = i as f64 / 8.0;
+                assert_eq!(rint(v), v.round_ties_even() as i32, "coordinate rounding ties: {v}");
+            }
+            assert_eq!((rint(0.5), rint(1.5), rint(2.5), rint(-0.5), rint(-1.5)), (0, 2, 2, 0, -2), "coordinate rounding ties");
         }
     }
 
     #[test]
-    fn rint_rounds_ties_to_even() {
-        for i in -4000..4000 {
-            let v = i as f64 / 8.0;
-            assert_eq!(rint(v), v.round_ties_even() as i32, "{v}");
+    fn band_and_row_iterators_visit_every_row_once() {
+        {
+            for rows in [1, 255, 256, 257, 1081, 100_000] {
+                let mut data = vec![0usize; rows * 3];
+                over_rows(&mut data, 3, |row, line| line.iter_mut().for_each(|v| *v += row + 1));
+                assert_eq!(data, (0..rows).flat_map(|r| [r + 1; 3]).collect::<Vec<_>>(), "row iterator: {rows}");
+            }
         }
-        assert_eq!((rint(0.5), rint(1.5), rint(2.5), rint(-0.5), rint(-1.5)), (0, 2, 2, 0, -2));
-    }
 
-    #[test]
-    fn over_rows_visits_every_row_once_with_its_own_index() {
-        for rows in [1, 255, 256, 257, 1081, 100_000] {
-            let mut data = vec![0usize; rows * 3];
-            over_rows(&mut data, 3, |row, line| line.iter_mut().for_each(|v| *v += row + 1));
-            assert_eq!(data, (0..rows).flat_map(|r| [r + 1; 3]).collect::<Vec<_>>(), "{rows}");
-        }
-    }
-
-    #[test]
-    fn over_bands_hands_out_every_row_once_with_its_place() {
-        for rows in [1, 255, 256, 257, 1081, 100_000] {
-            let mut data = vec![0usize; rows * 3];
-            over_bands(&mut data, 3, |first, part| part.as_chunks_mut::<3>().0.iter_mut().enumerate().for_each(|(i, line)| line.iter_mut().for_each(|v| *v += first + i + 1)));
-            assert_eq!(data, (0..rows).flat_map(|r| [r + 1; 3]).collect::<Vec<_>>(), "{rows}");
+        {
+            for rows in [1, 255, 256, 257, 1081, 100_000] {
+                let mut data = vec![0usize; rows * 3];
+                over_bands(&mut data, 3, |first, part| part.as_chunks_mut::<3>().0.iter_mut().enumerate().for_each(|(i, line)| line.iter_mut().for_each(|v| *v += first + i + 1)));
+                assert_eq!(data, (0..rows).flat_map(|r| [r + 1; 3]).collect::<Vec<_>>(), "band iterator: {rows}");
+            }
         }
     }
 
@@ -1300,63 +1302,62 @@ mod tests {
     }
 
     #[test]
-    fn a_step_gets_back_the_buffers_it_finished_with() {
-        let mut held = Vec::new();
-        let at = with_spares(&mut held, || {
-            let buffer = spare_bytes(SPARE_ABOVE);
-            let at = buffer.as_ptr();
-            keep_bytes(buffer);
-            let again = spare_bytes(SPARE_ABOVE / 2);
-            assert_eq!(again.as_ptr(), at, "reused in the same frame");
-            assert_eq!(again.len(), SPARE_ABOVE / 2);
-            keep_bytes(again);
-            at
-        });
-        assert_eq!(held.len(), 1);
-        with_spares(&mut held, || {
-            let buffer = spare_bytes(SPARE_ABOVE);
-            assert_eq!(buffer.as_ptr(), at, "and in the next");
-        });
-        assert!(held.is_empty());
-    }
+    fn spare_buffers_are_recycled_only_during_their_own_step() {
+        {
+            let mut held = Vec::new();
+            let at = with_spares(&mut held, || {
+                let buffer = spare_bytes(SPARE_ABOVE);
+                let at = buffer.as_ptr();
+                keep_bytes(buffer);
+                let again = spare_bytes(SPARE_ABOVE / 2);
+                assert_eq!(again.as_ptr(), at, "buffer reuse: reused in the same frame");
+                assert_eq!(again.len(), SPARE_ABOVE / 2, "buffer reuse");
+                keep_bytes(again);
+                at
+            });
+            assert_eq!(held.len(), 1, "buffer reuse");
+            with_spares(&mut held, || {
+                let buffer = spare_bytes(SPARE_ABOVE);
+                assert_eq!(buffer.as_ptr(), at, "buffer reuse: and in the next");
+            });
+            assert!(held.is_empty(), "buffer reuse");
+        }
 
-    #[test]
-    fn nothing_is_kept_outside_a_step_or_past_its_limit() {
-        keep_bytes(vec![0; SPARE_ABOVE]);
-        let mut held = Vec::new();
-        with_spares(&mut held, || {});
-        assert!(held.is_empty());
+        {
+            keep_bytes(vec![0; SPARE_ABOVE]);
+            let mut held = Vec::new();
+            with_spares(&mut held, || {});
+            assert!(held.is_empty(), "pool limit");
 
-        with_spares(&mut held, || {
-            (0..SPARE_BUFFERS + 3).for_each(|_| drop(spare_bytes(1)));
-            keep_bytes(vec![0; SPARE_ABOVE - 1]);
-            (0..SPARE_BUFFERS + 3).for_each(|_| keep_bytes(vec![0; SPARE_ABOVE]));
-            keep_bytes(vec![0; SPARE_ABOVE * 2]);
-        });
-        assert_eq!(held.len(), SPARE_BUFFERS);
-        assert_eq!(held.iter().filter(|b| b.capacity() >= SPARE_ABOVE * 2).count(), 1, "a bigger one replaces the smallest");
-    }
+            with_spares(&mut held, || {
+                (0..SPARE_BUFFERS + 3).for_each(|_| drop(spare_bytes(1)));
+                keep_bytes(vec![0; SPARE_ABOVE - 1]);
+                (0..SPARE_BUFFERS + 3).for_each(|_| keep_bytes(vec![0; SPARE_ABOVE]));
+                keep_bytes(vec![0; SPARE_ABOVE * 2]);
+            });
+            assert_eq!(held.len(), SPARE_BUFFERS, "pool limit");
+            assert_eq!(held.iter().filter(|b| b.capacity() >= SPARE_ABOVE * 2).count(), 1, "pool limit: a bigger one replaces the smallest");
+        }
 
-    #[test]
-    fn only_what_a_frame_asked_for_stays() {
-        let mut held = vec![vec![0; SPARE_ABOVE * 2], vec![0; SPARE_ABOVE * 3]];
-        with_spares(&mut held, || {
-            let big = spare_bytes(SPARE_ABOVE * 3);
-            (0..4).for_each(|_| keep_bytes(vec![0; SPARE_ABOVE]));
-            keep_bytes(big);
-        });
-        assert_eq!(held.iter().map(Vec::capacity).collect::<Vec<_>>(), [SPARE_ABOVE * 3], "one asked for, so the biggest stays");
-    }
+        {
+            let mut held = vec![vec![0; SPARE_ABOVE * 2], vec![0; SPARE_ABOVE * 3]];
+            with_spares(&mut held, || {
+                let big = spare_bytes(SPARE_ABOVE * 3);
+                (0..4).for_each(|_| keep_bytes(vec![0; SPARE_ABOVE]));
+                keep_bytes(big);
+            });
+            assert_eq!(held.iter().map(Vec::capacity).collect::<Vec<_>>(), [SPARE_ABOVE * 3], "frame reservation: one asked for, so the biggest stays");
+        }
 
-    #[test]
-    fn a_step_that_panics_lets_go_of_the_spares() {
-        let mut held = Vec::new();
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| with_spares(&mut held, || {
-            keep_bytes(spare_bytes(SPARE_ABOVE));
-            panic!("broken")
-        })));
-        assert_eq!(held.len(), 1);
-        assert!(SPARES.with_borrow(Option::is_none), "the thread isn't lent anything any more");
+        {
+            let mut held = Vec::new();
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| with_spares(&mut held, || {
+                keep_bytes(spare_bytes(SPARE_ABOVE));
+                panic!("broken")
+            })));
+            assert_eq!(held.len(), 1, "panicking step");
+            assert!(SPARES.with_borrow(Option::is_none), "panicking step: the thread isn't lent anything any more");
+        }
     }
 
     // What cv2.resize(.., INTER_LINEAR) and INTER_AREA make of a 6 x 4 picture of random bytes
@@ -1371,26 +1372,47 @@ mod tests {
     }
 
     #[test]
-    fn halving_is_the_rounded_mean_of_each_block_in_any_box_and_size() {
-        // odd sizes and edges, boxes inside bigger pictures, one-byte, three and four-byte pixels, and two big enough to be banded
-        let sizes = [(2, 2), (3, 3), (5, 4), (17, 9), (31, 33), (64, 2), (100, 51), (127, 130), (3600, 600), (1800, 600)];
-        for ch in [1usize, 2, 3, 4] {
-            for (i, &(w, h)) in sizes.iter().enumerate() {
-                let (pitch, x0, y0) = (w + 5, 3, 1);
-                let data = pseudo((pitch + 1) * (h + 3) * ch, (i * 7 + ch) as u64);
-                let got = halve_2x2(&data, pitch, ch, (x0, y0, w, h));
-                let (w2, h2) = (w / 2, h / 2);
-                assert_eq!(got.len(), w2 * h2 * ch, "{ch} channels {w}x{h}");
-                for y in 0..h2 {
-                    for x in 0..w2 {
-                        for c in 0..ch {
-                            let at = |dx: usize, dy: usize| data[((y0 + 2 * y + dy) * pitch + x0 + 2 * x + dx) * ch + c] as u32;
-                            let want = ((at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1) + 2) >> 2) as u8;
-                            assert_eq!(got[(y * w2 + x) * ch + c], want, "{ch} channels {w}x{h} at {x},{y},{c}");
+    fn integer_halving_preserves_the_rounded_average_at_each_step() {
+        {
+            // odd sizes and edges, boxes inside bigger pictures, one-byte, three and four-byte pixels, and two big enough to be banded
+            let sizes = [(2, 2), (3, 3), (5, 4), (17, 9), (31, 33), (64, 2), (100, 51), (127, 130), (3600, 600), (1800, 600)];
+            for ch in [1usize, 2, 3, 4] {
+                for (i, &(w, h)) in sizes.iter().enumerate() {
+                    let (pitch, x0, y0) = (w + 5, 3, 1);
+                    let data = pseudo((pitch + 1) * (h + 3) * ch, (i * 7 + ch) as u64);
+                    let got = halve_2x2(&data, pitch, ch, (x0, y0, w, h));
+                    let (w2, h2) = (w / 2, h / 2);
+                    assert_eq!(got.len(), w2 * h2 * ch, "one halving: {ch} channels {w}x{h}");
+                    for y in 0..h2 {
+                        for x in 0..w2 {
+                            for c in 0..ch {
+                                let at = |dx: usize, dy: usize| data[((y0 + 2 * y + dy) * pitch + x0 + 2 * x + dx) * ch + c] as u32;
+                                let want = ((at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1) + 2) >> 2) as u8;
+                                assert_eq!(got[(y * w2 + x) * ch + c], want, "one halving: {ch} channels {w}x{h} at {x},{y},{c}");
+                            }
                         }
                     }
                 }
             }
+        }
+
+        {
+            // 1 1 / 1 2 averages to 1 (5 + 2 >> 2), and four of those with a 2 are the case where the two ways part
+            let data = [1u8, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1, 2, 2, 2, 2, 2];
+            let once = halve_2x2(&data, 4, 1, (0, 0, 4, 4));
+            let twice = halve_2x2(&once, 2, 1, (0, 0, 2, 2));
+            let sum: u32 = data.iter().map(|&v| v as u32).sum();
+            assert_eq!(once, [1, 1, 2, 2], "two halvings");
+            assert_eq!(twice, [(1 + 1 + 2 + 2 + 2) as u8 >> 2], "two halvings");
+            assert_eq!(((sum + 8) >> 4) as u8, 1, "two halvings");
+            assert_ne!(twice[0], ((sum + 8) >> 4) as u8, "two halvings");
+        }
+
+        {
+            assert_eq!(resize_linear_fixed(&GREY_6X4, 6, 4, 1, 3, 2), [95, 181, 112, 138, 146, 173], "half-size linear");
+            let noise: Vec<u8> = (0..64 * 64usize).map(|i| (i * i * 31 % 251) as u8).collect();
+            assert_eq!(resize_linear_fixed(&noise, 64, 64, 1, 32, 32), resize_area(&noise, 64, 64, 1, 32, 32), "half-size linear");
+            assert_eq!(resize_linear_fixed(&GREY_6X4, 3, 8, 1, 3, 4)[..3], [190, 122, 147], "half-size linear");
         }
     }
 
@@ -1420,19 +1442,6 @@ mod tests {
     }
 
     #[test]
-    fn halving_twice_is_not_one_mean_of_sixteen_but_the_mean_of_the_means() {
-        // 1 1 / 1 2 averages to 1 (5 + 2 >> 2), and four of those with a 2 are the case where the two ways part
-        let data = [1u8, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1, 2, 2, 2, 2, 2];
-        let once = halve_2x2(&data, 4, 1, (0, 0, 4, 4));
-        let twice = halve_2x2(&once, 2, 1, (0, 0, 2, 2));
-        let sum: u32 = data.iter().map(|&v| v as u32).sum();
-        assert_eq!(once, [1, 1, 2, 2]);
-        assert_eq!(twice, [(1 + 1 + 2 + 2 + 2) as u8 >> 2]);
-        assert_eq!(((sum + 8) >> 4) as u8, 1);
-        assert_ne!(twice[0], ((sum + 8) >> 4) as u8);
-    }
-
-    #[test]
     fn linear_matches_cv2_on_all_sizes() {
         assert_eq!(resize_linear_fixed(&GREY_6X4, 6, 4, 1, 4, 3), [110, 184, 201, 99, 118, 167, 143, 176, 69, 120, 117, 189]);
         assert_eq!(resize_linear_fixed(&GREY_6X4, 6, 4, 1, 9, 6), [139, 106, 100, 203, 235, 229, 181, 117, 65, 73, 95, 129, 177, 181, 162, 115, 112, 120, 36, 102, 165, 155, 140, 113, 61, 118, 187, 157, 178, 193, 175, 189, 188, 108, 162, 237, 99, 138, 170, 142, 146, 152, 128, 173, 224, 10, 79, 139, 104, 90, 96, 137, 172, 198]);
@@ -1440,48 +1449,52 @@ mod tests {
     }
 
     #[test]
-    fn half_size_linear_comes_out_as_the_area_average_as_in_cv2() {
-        assert_eq!(resize_linear_fixed(&GREY_6X4, 6, 4, 1, 3, 2), [95, 181, 112, 138, 146, 173]);
-        let noise: Vec<u8> = (0..64 * 64usize).map(|i| (i * i * 31 % 251) as u8).collect();
-        assert_eq!(resize_linear_fixed(&noise, 64, 64, 1, 32, 32), resize_area(&noise, 64, 64, 1, 32, 32));
-        assert_eq!(resize_linear_fixed(&GREY_6X4, 3, 8, 1, 3, 4)[..3], [190, 122, 147]);
-    }
-
-    #[test]
-    fn area_matches_cv2_on_all_three_paths() {
-        assert_eq!(resize_area(&GREY_6X4, 6, 4, 1, 2, 2), [126, 132, 137, 168]);
-        assert_eq!(resize_area(&GREY_6X4, 6, 4, 1, 4, 3), [102, 171, 184, 107, 126, 169, 134, 164, 90, 131, 126, 185]);
-        assert_eq!(resize_area(&GREY_6X4, 6, 4, 1, 8, 3), [106, 99, 133, 209, 207, 160, 121, 93, 97, 154, 175, 162, 168, 101, 116, 212, 55, 126, 146, 115, 122, 130, 160, 211]);
-        assert_eq!(resize_area(&GREY_6X4, 2, 4, 3, 1, 2), [123, 110, 155, 128, 150, 179]);
-    }
-
-    #[test]
-    fn three_channels_scale_like_each_channel_alone() {
-        for (w2, h2) in [(4, 3), (9, 6), (3, 2), (2, 2)] {
-            let (w, h) = (6, 4);
-            let colour: Vec<u8> = GREY_6X4.iter().flat_map(|&v| [v, v.wrapping_mul(3), 255 - v]).collect();
-            let one: Vec<Vec<u8>> = (0..3).map(|c| colour.iter().skip(c).step_by(3).copied().collect()).collect();
-            let want: Vec<u8> = (0..w2 * h2).flat_map(|i| {
-                let at = |c: usize| resize_linear_fixed(&one[c], w, h, 1, w2, h2)[i];
-                [at(0), at(1), at(2)]
-            }).collect();
-            assert_eq!(resize_linear_fixed(&colour, w, h, 3, w2, h2), want, "{w2}x{h2}");
+    fn area_resize_matches_per_channel_and_banded_paths() {
+        {
+            assert_eq!(resize_area(&GREY_6X4, 6, 4, 1, 2, 2), [126, 132, 137, 168], "OpenCV reference");
+            assert_eq!(resize_area(&GREY_6X4, 6, 4, 1, 4, 3), [102, 171, 184, 107, 126, 169, 134, 164, 90, 131, 126, 185], "OpenCV reference");
+            assert_eq!(resize_area(&GREY_6X4, 6, 4, 1, 8, 3), [106, 99, 133, 209, 207, 160, 121, 93, 97, 154, 175, 162, 168, 101, 116, 212, 55, 126, 146, 115, 122, 130, 160, 211], "OpenCV reference");
+            assert_eq!(resize_area(&GREY_6X4, 2, 4, 3, 1, 2), [123, 110, 155, 128, 150, 179], "OpenCV reference");
         }
-    }
 
-    #[test]
-    fn a_tall_picture_scales_the_same_across_its_bands() {
-        let (w, h, w2, h2) = (640usize, 300usize, 960usize, 601usize);
-        let src: Vec<u8> = (0..w * h).map(|i| (i * i % 253) as u8).collect();
-        let (xs, ys) = (linear_taps(w, w2, false), linear_taps(h, h2, true));
-        let mut want = vec![0u8; w2 * h2];
-        for (dy, &(y0, y1, p, q)) in ys.iter().enumerate() {
-            for (dx, &(x0, x1, r, s)) in xs.iter().enumerate() {
-                let across = |y: usize| (src[y * w + x0] as i32 * r + src[y * w + x1] as i32 * s) >> 4;
-                want[dy * w2 + dx] = ((((across(y0) * p) >> 16) + ((across(y1) * q) >> 16) + 2) >> 2) as u8;
+        {
+            for (w2, h2) in [(4, 3), (9, 6), (3, 2), (2, 2)] {
+                let (w, h) = (6, 4);
+                let colour: Vec<u8> = GREY_6X4.iter().flat_map(|&v| [v, v.wrapping_mul(3), 255 - v]).collect();
+                let one: Vec<Vec<u8>> = (0..3).map(|c| colour.iter().skip(c).step_by(3).copied().collect()).collect();
+                let want: Vec<u8> = (0..w2 * h2).flat_map(|i| {
+                    let at = |c: usize| resize_linear_fixed(&one[c], w, h, 1, w2, h2)[i];
+                    [at(0), at(1), at(2)]
+                }).collect();
+                assert_eq!(resize_linear_fixed(&colour, w, h, 3, w2, h2), want, "three channels vs separate planes: {w2}x{h2}");
             }
         }
-        assert_eq!(resize_linear_fixed(&src, w, h, 1, w2, h2), want);
+
+        {
+            let (w, h, w2, h2) = (640usize, 300usize, 960usize, 601usize);
+            let src: Vec<u8> = (0..w * h).map(|i| (i * i % 253) as u8).collect();
+            let (xs, ys) = (linear_taps(w, w2, false), linear_taps(h, h2, true));
+            let mut want = vec![0u8; w2 * h2];
+            for (dy, &(y0, y1, p, q)) in ys.iter().enumerate() {
+                for (dx, &(x0, x1, r, s)) in xs.iter().enumerate() {
+                    let across = |y: usize| (src[y * w + x0] as i32 * r + src[y * w + x1] as i32 * s) >> 4;
+                    want[dy * w2 + dx] = ((((across(y0) * p) >> 16) + ((across(y1) * q) >> 16) + 2) >> 2) as u8;
+                }
+            }
+            assert_eq!(resize_linear_fixed(&src, w, h, 1, w2, h2), want, "tall image");
+        }
+
+        {
+            // Block sizes that take each way a single plane is added up: small, odd, wide and tall blocks
+            for (kx, ky) in [(2usize, 2usize), (3, 3), (4, 4), (5, 5), (7, 3), (6, 2), (8, 8), (16, 16), (30, 10), (40, 8), (3, 90), (2, 300)] {
+                let (w2, h2) = (11usize, 40usize.max(64 / ky));
+                let (w, h) = (w2 * kx, h2 * ky);
+                let plane: Vec<u8> = (0..w * h).map(|i| ((i * 7919 + i / w * 31) % 256) as u8).collect();
+                let rgb: Vec<u8> = plane.iter().flat_map(|&v| [v, v, v]).collect();
+                let (one, three) = (resize_area(&plane, w, h, 1, w2, h2), resize_area(&rgb, w, h, 3, w2, h2));
+                assert!(one.iter().zip(three.as_chunks::<3>().0).all(|(&a, p)| p[0] == a), "single-plane block averaging: {kx}x{ky} blocks");
+            }
+        }
     }
 
     #[test]
@@ -1671,103 +1684,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_small_picture_from_the_planes_is_the_shrunk_full_one_to_a_few_levels() {
-        for format in [PixelFormat::I420, PixelFormat::Nv12] {
-            // the most levels off each size measures, the sizes that don't divide a little further
-            for (w, h, tw, th, limit) in [(640usize, 360usize, 64usize, 36usize, 2u8), (641, 361, 64, 36, 3), (1920, 1080, 256, 144, 3), (1920, 1080, 240, 135, 2), (100, 80, 50, 40, 1)] {
-                let frame = smooth(w, h, format);
-                let want = resize_area(&frame_rgb(&frame).unwrap(), w, h, 3, tw, th);
-                let got = small_rgb(&frame, tw, th, true).unwrap();
-                assert_eq!(got.len(), tw * th * 3);
-                let worst = got.iter().zip(&want).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
-                assert!(worst <= limit, "{format:?} {w}x{h} to {tw}x{th}: {worst} levels off");
-            }
-        }
-    }
-
-    #[test]
-    fn a_small_picture_from_rgba_is_the_shrunk_full_one() {
-        let rgba = picture(64, 48, PixelFormat::Rgba);
-        let want = resize_area(&frame_rgb(&rgba).unwrap(), 64, 48, 3, 16, 12);
-        assert_eq!(small_rgb(&rgba, 16, 12, true).unwrap().len(), want.len());
-        // area averages commute with dropping the alpha, so the bytes are the same
-        assert_eq!(small_rgb(&rgba, 16, 12, true).unwrap(), want);
-    }
-
-    #[test]
-    fn a_small_picture_of_yuv_comes_from_its_planes_and_leaves_the_decoders_bgr_unmade() {
-        let plain = smooth(64, 48, PixelFormat::I420);
-        let made = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let flag = made.clone();
-        let lazy = crate::frame::LazyBgr::new(move || {
-            flag.store(true, std::sync::atomic::Ordering::SeqCst);
-            crate::frame::Bgr { data: vec![7; 64 * 48 * 3], start: 0, stride: 64 * 3 }
-        });
-        let frame = plain.clone().with_lazy_bgr(std::sync::Arc::new(lazy));
-        assert_eq!(small_rgb(&frame, 16, 12, true), small_rgb(&plain, 16, 12, true));
-        assert_eq!(small_rgb(&frame, 16, 12, false), small_rgb(&plain, 16, 12, false));
-        assert_eq!(small_grey(&frame, 16, 12), small_grey(&plain, 16, 12));
-        assert!(!made.load(std::sync::atomic::Ordering::SeqCst), "a small picture made the full-size BGR");
-    }
-
-    #[test]
-    #[ignore = "timing bench, run with --release -- --ignored --nocapture --test-threads 1"]
-    fn bench_small_picture_from_bgr() {
-        for (w, h, tw, th) in [(1920usize, 1080usize, 256usize, 144usize), (3840, 2160, 256, 144), (1920, 1080, 480, 270), (3840, 2160, 960, 540)] {
-            let data = (0..w * h * 3).map(|i| (i * 7 % 251) as u8).collect();
-            let frame = smooth(w, h, PixelFormat::I420).with_bgr(std::sync::Arc::new(crate::frame::Bgr { data, start: 0, stride: w * 3 }));
-            let time = |f: &dyn Fn()| {
-                f();
-                (0..30).map(|_| { let t = std::time::Instant::now(); f(); t.elapsed().as_secs_f64() * 1000.0 }).fold(f64::MAX, f64::min)
-            };
-            let old = time(&|| { let full = frame_rgb(&frame).unwrap(); keep_bytes(resize_area(&full, w, h, 3, tw, th)); keep_bytes(full); });
-            let new = time(&|| keep_bytes(small_rgb(&frame, tw, th, true).unwrap()));
-            println!("bgr {w}x{h} to {tw}x{th}: old {old:.2} ms, new {new:.2} ms");
-        }
-    }
-
-    #[test]
-    fn one_plane_shrinks_by_area_exactly_like_the_same_plane_as_three_channels() {
-        // Block sizes that take each way a single plane is added up: small, odd, wide and tall blocks
-        for (kx, ky) in [(2usize, 2usize), (3, 3), (4, 4), (5, 5), (7, 3), (6, 2), (8, 8), (16, 16), (30, 10), (40, 8), (3, 90), (2, 300)] {
-            let (w2, h2) = (11usize, 40usize.max(64 / ky));
-            let (w, h) = (w2 * kx, h2 * ky);
-            let plane: Vec<u8> = (0..w * h).map(|i| ((i * 7919 + i / w * 31) % 256) as u8).collect();
-            let rgb: Vec<u8> = plane.iter().flat_map(|&v| [v, v, v]).collect();
-            let (one, three) = (resize_area(&plane, w, h, 1, w2, h2), resize_area(&rgb, w, h, 3, w2, h2));
-            assert!(one.iter().zip(three.as_chunks::<3>().0).all(|(&a, p)| p[0] == a), "{kx}x{ky} blocks");
-        }
-    }
-
-    #[test]
-    fn chroma_is_not_averaged_down_twice() {
-        // colour in pairs of columns: halving the chroma again would smear them to grey at 640x360
-        let (w, h) = (1280usize, 720usize);
-        let (cw, ch) = (w / 2, h / 2);
-        let mut data = vec![128u8; w * h];
-        data.extend((0..cw * ch).map(|i| if i % cw / 2 % 2 == 0 { 60 } else { 200 }));
-        data.extend(std::iter::repeat_n(128u8, cw * ch));
-        let frame = Frame::new(w as u32, h as u32, PixelFormat::I420, data);
-        let got = small_rgb(&frame, 640, 360, true).unwrap();
-        let want = resize_area(&frame_rgb(&frame).unwrap(), w, h, 3, 640, 360);
-        let worst = got.iter().zip(&want).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
-        assert!(worst <= 1, "{worst} levels off");
-        assert!(got[2].abs_diff(got[8]) > 20, "the neighbouring columns keep their colours");
-    }
-
-    #[test]
-    fn a_small_grey_picture_is_what_grey_of_makes_of_the_small_colours() {
-        for (w, h, tw, th) in [(640usize, 360usize, 160usize, 90usize), (1920, 1080, 160, 90)] {
-            let frame = smooth(w, h, PixelFormat::I420);
-            let rgb = small_rgb(&frame, tw, th, true).unwrap();
-            let want: Vec<u8> = rgb.as_chunks::<3>().0.iter().map(|p| grey_of(p[0], p[1], p[2])).collect();
-            let got = small_grey(&frame, tw, th).unwrap();
-            let worst = got.iter().zip(&want).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
-            assert!(worst <= 3, "{w}x{h}: {worst} levels off");
-        }
-    }
-
     #[cfg(target_arch = "x86_64")]
     #[test]
     fn the_plain_loops_stay_on_the_thread_that_asked_for_them() {
@@ -1780,5 +1696,71 @@ mod tests {
             crate::workers::each_part(&mut [(); 64], |_, _| assert_eq!(std::thread::current().id(), here));
         });
         assert_eq!(avx2_wanted(), std::arch::is_x86_feature_detected!("avx2"));
+    }
+
+    #[test]
+    fn small_pictures_match_the_full_conversion_without_forcing_lazy_bgr() {
+        {
+            for format in [PixelFormat::I420, PixelFormat::Nv12] {
+                // the most levels off each size measures, the sizes that don't divide a little further
+                for (w, h, tw, th, limit) in [(640usize, 360usize, 64usize, 36usize, 2u8), (641, 361, 64, 36, 3), (1920, 1080, 256, 144, 3), (1920, 1080, 240, 135, 2), (100, 80, 50, 40, 1)] {
+                    let frame = smooth(w, h, format);
+                    let want = resize_area(&frame_rgb(&frame).unwrap(), w, h, 3, tw, th);
+                    let got = small_rgb(&frame, tw, th, true).unwrap();
+                    assert_eq!(got.len(), tw * th * 3, "YUV");
+                    let worst = got.iter().zip(&want).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
+                    assert!(worst <= limit, "YUV: {format:?} {w}x{h} to {tw}x{th}: {worst} levels off");
+                }
+            }
+        }
+
+        {
+            let rgba = picture(64, 48, PixelFormat::Rgba);
+            let want = resize_area(&frame_rgb(&rgba).unwrap(), 64, 48, 3, 16, 12);
+            assert_eq!(small_rgb(&rgba, 16, 12, true).unwrap().len(), want.len(), "RGBA");
+            // area averages commute with dropping the alpha, so the bytes are the same
+            assert_eq!(small_rgb(&rgba, 16, 12, true).unwrap(), want, "RGBA");
+        }
+
+        {
+            let plain = smooth(64, 48, PixelFormat::I420);
+            let made = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let flag = made.clone();
+            let lazy = crate::frame::LazyBgr::new(move || {
+                flag.store(true, std::sync::atomic::Ordering::SeqCst);
+                crate::frame::Bgr { data: vec![7; 64 * 48 * 3], start: 0, stride: 64 * 3 }
+            });
+            let frame = plain.clone().with_lazy_bgr(std::sync::Arc::new(lazy));
+            assert_eq!(small_rgb(&frame, 16, 12, true), small_rgb(&plain, 16, 12, true), "lazy BGR");
+            assert_eq!(small_rgb(&frame, 16, 12, false), small_rgb(&plain, 16, 12, false), "lazy BGR");
+            assert_eq!(small_grey(&frame, 16, 12), small_grey(&plain, 16, 12), "lazy BGR");
+            assert!(!made.load(std::sync::atomic::Ordering::SeqCst), "lazy BGR: a small picture made the full-size BGR");
+        }
+
+        {
+            // colour in pairs of columns: halving the chroma again would smear them to grey at 640x360
+            let (w, h) = (1280usize, 720usize);
+            let (cw, ch) = (w / 2, h / 2);
+            let mut data = vec![128u8; w * h];
+            data.extend((0..cw * ch).map(|i| if i % cw / 2 % 2 == 0 { 60 } else { 200 }));
+            data.extend(std::iter::repeat_n(128u8, cw * ch));
+            let frame = Frame::new(w as u32, h as u32, PixelFormat::I420, data);
+            let got = small_rgb(&frame, 640, 360, true).unwrap();
+            let want = resize_area(&frame_rgb(&frame).unwrap(), w, h, 3, 640, 360);
+            let worst = got.iter().zip(&want).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
+            assert!(worst <= 1, "chroma columns: {worst} levels off");
+            assert!(got[2].abs_diff(got[8]) > 20, "chroma columns: the neighbouring columns keep their colours");
+        }
+
+        {
+            for (w, h, tw, th) in [(640usize, 360usize, 160usize, 90usize), (1920, 1080, 160, 90)] {
+                let frame = smooth(w, h, PixelFormat::I420);
+                let rgb = small_rgb(&frame, tw, th, true).unwrap();
+                let want: Vec<u8> = rgb.as_chunks::<3>().0.iter().map(|p| grey_of(p[0], p[1], p[2])).collect();
+                let got = small_grey(&frame, tw, th).unwrap();
+                let worst = got.iter().zip(&want).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
+                assert!(worst <= 3, "grey picture: {w}x{h}: {worst} levels off");
+            }
+        }
     }
 }

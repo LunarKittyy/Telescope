@@ -328,29 +328,19 @@ fn a_long_tooltip_wraps_and_a_short_one_stays_on_one_line() {
 }
 
 #[test]
-fn a_picked_segment_keeps_room_for_its_bold_text() {
+fn segments_fit_their_row_and_make_room_for_bold_text() {
     let ui = rig();
     let segment = labelled(&ui, "Roomy: Tap a point").into_iter().next().expect("the middle segment");
-    assert!(segment.size().width as f64 >= num(&ui, "bold-width") + 16.0, "{} against {}", segment.size().width, num(&ui, "bold-width") + 16.0);
-}
-
-// A room too narrow for every option's full text: the options give way and end in an ellipsis, the row stays in its place
-#[test]
-fn segments_that_do_not_fit_shrink_instead_of_leaving_their_room() {
-    let ui = rig();
+    assert!(segment.size().width as f64 >= num(&ui, "bold-width") + 16.0, "picked segment needs room for bold text: {} against {}", segment.size().width, num(&ui, "bold-width") + 16.0);
     let widths: f32 = ["Auto", "Tap a point", "Manual"].iter().map(|s| labelled(&ui, &format!("Seg: {s}"))[0].size().width).sum();
     // Three segments and two gaps of 6 px in a room 200 px wide
     assert!(widths + 12.0 <= 200.5, "{widths} of 188 for the segments");
-}
-
-// Qt's equal stretches: three segments of different lengths come out as wide as each other
-#[test]
-fn segments_share_their_row_equally_when_their_text_fits() {
-    let ui = rig();
     let widths: Vec<f32> = ["Auto", "Tap a point", "Manual"].iter().map(|s| labelled(&ui, &format!("Wide: {s}"))[0].size().width).collect();
-    assert!((widths[0] - widths[1]).abs() < 1.0 && (widths[1] - widths[2]).abs() < 1.0, "{widths:?}");
+    assert!((widths[0] - widths[1]).abs() < 1.0 && (widths[1] - widths[2]).abs() < 1.0, "wide segments share the row: {widths:?}");
 }
 
+// A room too narrow for every option's full text: the options give way and end in an ellipsis, the row stays in its place
+// Qt's equal stretches: three segments of different lengths come out as wide as each other
 fn value_of(ui: &ComponentInstance, label: &str) -> String {
     labelled(ui, label).into_iter().find_map(|e| e.accessible_value()).map(|v| v.to_string()).unwrap_or_default()
 }
@@ -369,9 +359,9 @@ fn settle(ui: &ComponentInstance) {
 }
 
 #[test]
-fn a_slider_dragged_by_hand_still_follows_the_value_bound_to_it() {
+fn controls_follow_their_bound_values_after_direct_input() {
     let ui = rig();
-    assert_eq!(value_of(&ui, "Bound zoom"), "1");
+    assert_eq!(value_of(&ui, "Bound zoom"), "1", "slider initial value");
     let slider = labelled(&ui, "Bound zoom").into_iter().find(|e| e.accessible_value().is_some()).unwrap();
     let (p, s) = (slider.absolute_position(), slider.size());
     let y = p.y + s.height / 2.0;
@@ -390,52 +380,42 @@ fn a_slider_dragged_by_hand_still_follows_the_value_bound_to_it() {
     // The plugin then says another value (a scroll zoom, a preset): the handle goes there
     ui.set_property("zoom", Value::Number(2.0)).unwrap();
     settle(&ui);
-    assert_eq!(value_of(&ui, "Bound zoom"), "2");
+    assert_eq!(value_of(&ui, "Bound zoom"), "2", "first external slider value");
     ui.set_property("zoom", Value::Number(9.0)).unwrap();
     settle(&ui);
-    assert_eq!(value_of(&ui, "Bound zoom"), "9");
-}
+    assert_eq!(value_of(&ui, "Bound zoom"), "9", "second external slider value");
 
-#[test]
-fn a_switch_clicked_by_hand_still_follows_the_value_bound_to_it() {
-    let ui = rig();
     let switch = labelled(&ui, "Bound flag").into_iter().find(|e| e.accessible_checkable() == Some(true)).unwrap();
     click(&ui, &switch);
-    assert_eq!(switch.accessible_checked(), Some(true));
+    assert_eq!(switch.accessible_checked(), Some(true), "switch click");
     ui.set_property("flag", Value::Bool(true)).unwrap();
     settle(&ui);
     ui.set_property("flag", Value::Bool(false)).unwrap();
     settle(&ui);
-    assert_eq!(switch.accessible_checked(), Some(false));
+    assert_eq!(switch.accessible_checked(), Some(false), "external switch value");
     // A tile the same
     let tile = labelled(&ui, "Bound tile").into_iter().find(|e| e.accessible_checkable() == Some(true)).unwrap();
     key(&ui, "\t");
     click(&ui, &tile);
-    assert_eq!(tile.accessible_checked(), Some(true));
+    assert_eq!(tile.accessible_checked(), Some(true), "tile click");
     ui.set_property("second-tile-on", Value::Bool(true)).unwrap();
     settle(&ui);
     ui.set_property("second-tile-on", Value::Bool(false)).unwrap();
     settle(&ui);
-    assert_eq!(tile.accessible_checked(), Some(false));
-}
+    assert_eq!(tile.accessible_checked(), Some(false), "external tile value");
 
-#[test]
-fn a_segment_picked_by_hand_still_follows_the_value_bound_to_it() {
-    let ui = rig();
     let checked = |name: &str| labelled(&ui, name).into_iter().next().and_then(|e| e.accessible_checked());
-    assert_eq!(checked("Bound mode: a"), Some(true));
+    assert_eq!(checked("Bound mode: a"), Some(true), "initial segment");
     click(&ui, &labelled(&ui, "Bound mode: b").into_iter().next().unwrap());
-    assert_eq!((checked("Bound mode: a"), checked("Bound mode: b")), (Some(false), Some(true)));
+    assert_eq!((checked("Bound mode: a"), checked("Bound mode: b")), (Some(false), Some(true)), "segment selection");
     ui.set_property("mode", Value::Number(2.0)).unwrap();
     settle(&ui);
-    assert_eq!((checked("Bound mode: b"), checked("Bound mode: c")), (Some(false), Some(true)));
-}
+    assert_eq!((checked("Bound mode: b"), checked("Bound mode: c")), (Some(false), Some(true)), "external segment value");
 
-#[test]
-fn a_dropdown_picked_by_hand_still_follows_the_value_bound_to_it() {
-    let ui = rig();
+    ui.set_property("mode", Value::Number(0.0)).unwrap();
+    settle(&ui);
     let shown = || labelled(&ui, "Bound list").into_iter().next().and_then(|e| e.accessible_value()).map(|v| v.to_string());
-    assert_eq!(shown().as_deref(), Some("a"));
+    assert_eq!(shown().as_deref(), Some("a"), "dropdown after resetting the value");
     click(&ui, &labelled(&ui, "Bound list")[0]);
     // The list takes the focus a moment after it opens
     wait(30);
@@ -451,7 +431,7 @@ fn a_dropdown_picked_by_hand_still_follows_the_value_bound_to_it() {
     assert_eq!(shown().as_deref(), Some("b"), "the arrows picked it");
     ui.set_property("mode", Value::Number(2.0)).unwrap();
     settle(&ui);
-    assert_eq!(shown().as_deref(), Some("c"));
+    assert_eq!(shown().as_deref(), Some("c"), "external dropdown value");
 }
 
 #[test]

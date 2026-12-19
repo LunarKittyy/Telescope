@@ -375,240 +375,217 @@ mod tests {
     }
 
     #[test]
-    fn arrow_keys_move_the_puck_and_home_puts_it_back() {
-        let mut w = wheel();
-        assert_eq!(w.key("right", false), Some(true));
-        assert_eq!(w.key("up", true), Some(true));
-        assert_eq!(w.value(), (0.01, 0.05));
-        assert_eq!(w.key("home", false), Some(true));
-        assert_eq!(w.value(), (0.0, 0.0));
-        assert_eq!(w.key("x", false), None);
-    }
-
-    #[test]
-    fn dragging_moves_the_puck_without_jumping_and_stays_in_the_circle() {
-        let mut w = wheel();
-        w.press();
-        assert_eq!(w.value(), (0.0, 0.0), "pressing alone doesn't move it");
-        w.drag_by(20.0 / 50.0, 0.0, false);
-        assert!(w.x > 0.3 && w.y == 0.0);
-        w.drag_by(400.0 / 50.0, -400.0 / 50.0, false);
-        assert!((w.x.hypot(w.y) - 1.0).abs() < 1e-3 && w.y > 0.0);
-        w.release();
-        assert!(!w.drag_by(1.0, 1.0, false), "no drag without a press");
-    }
-
-    #[test]
-    fn shift_moves_the_puck_a_tenth_as_far() {
-        let mut w = wheel();
-        w.press();
-        w.drag_by(0.4, 0.0, true);
-        assert!((w.x - 0.04).abs() < 1e-9);
-        // and small values are there to be had: one pixel of a 50 pixel radius, with Shift
-        let mut w = wheel();
-        w.press();
-        w.drag_by(1.0 / 50.0, 0.0, true);
-        assert_eq!(w.value(), (0.002, 0.0));
-    }
-
-    #[test]
-    fn shift_going_down_or_up_mid_drag_never_makes_the_puck_jump() {
-        let mut w = wheel();
-        w.press();
-        w.drag_by(0.2, 0.0, false);
-        let before = w.value();
-        // the same pointer place, Shift now held: nothing moves
-        assert!(!w.drag_by(0.2, 0.0, true));
-        assert_eq!(w.value(), before);
-        // further on at the fine speed
-        w.drag_by(0.4, 0.0, true);
-        assert!((w.x - (before.0 + 0.02)).abs() < 1e-9);
-        // and Shift let go again: back to the full speed from here
-        let fine = w.x;
-        w.drag_by(0.5, 0.0, false);
-        assert!((w.x - (fine + 0.1)).abs() < 1e-9);
-    }
-
-    #[test]
-    fn pushing_past_the_rim_and_coming_back_retraces_the_way() {
-        let mut w = wheel();
-        w.press();
-        w.drag_by(1.5, 0.0, false);
-        assert!((w.x - 1.0).abs() < 1e-9, "stopped at the rim");
-        w.drag_by(1.2, 0.0, false);
-        assert!((w.x - 1.0).abs() < 1e-9, "still held by the rim while the pointer is past it");
-        w.drag_by(0.5, 0.0, false);
-        assert!((w.x - 0.5).abs() < 1e-9, "and follows once the pointer is back inside");
-    }
-
-    #[test]
-    fn a_drag_never_snaps_to_the_middle_or_a_grid() {
-        let mut w = wheel();
-        w.press();
-        let mut seen = Vec::new();
-        for i in 1..=10 {
-            w.drag_by(i as f64 * 0.001, 0.0, false);
-            seen.push(w.x);
-        }
-        assert_eq!(seen, [0.001, 0.002, 0.003, 0.004, 0.005, 0.006, 0.007, 0.008, 0.009, 0.01]);
-    }
-
-    #[test]
-    fn a_double_click_resets_the_wheel() {
-        let mut w = wheel();
-        w.set_value(0.4, 0.2);
-        assert!(w.double_click());
-        assert_eq!(w.value(), (0.0, 0.0));
-    }
-
-    #[test]
-    fn a_click_adds_a_point_on_the_line_and_a_drag_moves_it() {
-        let mut e = editor();
-        let p = at(&e, 0.5, 0.5);
-        e.press(SIZE, p, false, 0);
-        assert!(e.points.len() == 3 && (e.points[1].1 - 0.5).abs() < 0.02);
-        let to = at(&e, 0.5, 0.7);
-        assert_eq!(e.move_to(SIZE, to), Change::Points);
-        e.release();
-        assert!((e.points[1].1 - 0.7).abs() < 0.02);
-    }
-
-    #[test]
-    fn the_ends_of_a_tone_curve_stay_at_the_edges() {
-        let mut e = editor();
-        let p = at(&e, 0.0, 0.0);
-        e.press(SIZE, p, false, 0);
-        let to = at(&e, 0.3, 0.2);
-        e.move_to(SIZE, to);
-        e.release();
-        assert!(e.points[0].0 == 0.0 && (e.points[0].1 - 0.2).abs() < 0.02);
-        let on = at(&e, e.points[0].0, e.points[0].1);
-        e.double_click(SIZE, on);
-        assert_eq!(e.points, LINEAR, "an end point can't be removed, so the double-click resets the curve");
-    }
-
-    #[test]
-    fn keys_pick_move_and_remove_points() {
-        let mut e = editor();
-        e.set_curve(Kind::Tone, &[(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)], &LINEAR);
-        e.key("]", false);
-        e.key("]", false);
-        assert_eq!(e.picked, 1);
-        e.key("up", true);
-        assert_eq!(e.points[1], (0.5, 0.55));
-        e.key("delete", false);
-        assert_eq!(e.points, LINEAR);
-        e.set_curve(Kind::Tone, &[(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)], &LINEAR);
-        assert_eq!(e.key("home", false), Some(Change::Points));
-        assert_eq!(e.points, LINEAR);
-    }
-
-    #[test]
-    fn a_point_on_a_hue_curve_comes_off_with_a_double_click() {
-        let mut e = editor();
-        e.set_curve(Kind::Hue, &neutral_hue(), &neutral_hue());
-        let p = at(&e, 1.0 / 3.0, 0.5);
-        e.double_click(SIZE, p);
-        assert_eq!(e.points.len(), 5);
-        let p = at(&e, 0.6, 0.9);
-        e.double_click(SIZE, p);
-        assert_eq!(e.points, neutral_hue());
-    }
-
-    #[test]
-    fn a_right_click_removes_a_point() {
-        let mut e = editor();
-        e.set_curve(Kind::Tone, &[(0.0, 0.0), (0.5, 0.6), (1.0, 1.0)], &LINEAR);
-        let p = at(&e, 0.5, 0.6);
-        e.press(SIZE, p, true, 0);
-        assert_eq!(e.points, LINEAR);
-    }
-
-    #[test]
-    fn tone_points_keep_their_order_while_dragged() {
-        let mut e = editor();
-        e.set_curve(Kind::Tone, &[(0.0, 0.0), (0.4, 0.4), (0.6, 0.6), (1.0, 1.0)], &LINEAR);
-        let p = at(&e, 0.4, 0.4);
-        e.press(SIZE, p, false, 0);
-        let to = at(&e, 0.9, 0.4);
-        e.move_to(SIZE, to);
-        e.release();
-        let xs: Vec<f64> = e.points.iter().map(|p| p.0).collect();
-        assert!(xs.windows(2).all(|w| w[0] <= w[1]) && xs[1] < 0.6);
-    }
-
-    #[test]
-    fn the_curve_drawn_is_the_one_applied() {
-        let mut e = editor();
-        let pts = [(0.0, 0.1), (0.3, 0.2), (1.0, 0.9)];
-        e.set_curve(Kind::Tone, &pts, &LINEAR);
-        for (x, y) in e.line(11) {
-            assert!((y - f64::from(monotone_curve(&pts, x))).abs() < 1e-9);
-        }
-    }
-
-    #[test]
-    fn a_real_double_click_on_the_curve_resets_it() {
-        // Press (adds a point), release, maybe a second press, then the double-click event
-        for second_press in [false, true] {
-            let mut e = editor();
-            e.set_curve(Kind::Tone, &[(0.0, 0.0), (0.3, 0.5), (1.0, 1.0)], &LINEAR);
-            let y = e.value_at(0.7);
-            let p = at(&e, 0.7, y);
-            e.press(SIZE, p, false, 100);
-            assert_eq!(e.points.len(), 4, "the first press adds a point");
-            e.release();
-            if second_press {
-                e.press(SIZE, p, false, 200);
+    fn wheel_drag_shift_rim_keys_and_reset() {
+        crate::shared::tests::run_case("arrow_keys_move_the_puck_and_home_puts_it_back", || {
+            let mut w = wheel();
+            assert_eq!(w.key("right", false), Some(true));
+            assert_eq!(w.key("up", true), Some(true));
+            assert_eq!(w.value(), (0.01, 0.05));
+            assert_eq!(w.key("home", false), Some(true));
+            assert_eq!(w.value(), (0.0, 0.0));
+            assert_eq!(w.key("x", false), None);
+        });
+        crate::shared::tests::run_case("dragging_moves_the_puck_without_jumping_and_stays_in_the_circle", || {
+            let mut w = wheel();
+            w.press();
+            assert_eq!(w.value(), (0.0, 0.0), "pressing alone doesn't move it");
+            w.drag_by(20.0 / 50.0, 0.0, false);
+            assert!(w.x > 0.3 && w.y == 0.0);
+            w.drag_by(400.0 / 50.0, -400.0 / 50.0, false);
+            assert!((w.x.hypot(w.y) - 1.0).abs() < 1e-3 && w.y > 0.0);
+            w.release();
+            assert!(!w.drag_by(1.0, 1.0, false), "no drag without a press");
+        });
+        crate::shared::tests::run_case("shift_moves_the_puck_a_tenth_as_far", || {
+            let mut w = wheel();
+            w.press();
+            w.drag_by(0.4, 0.0, true);
+            assert!((w.x - 0.04).abs() < 1e-9);
+            // and small values are there to be had: one pixel of a 50 pixel radius, with Shift
+            let mut w = wheel();
+            w.press();
+            w.drag_by(1.0 / 50.0, 0.0, true);
+            assert_eq!(w.value(), (0.002, 0.0));
+        });
+        crate::shared::tests::run_case("shift_going_down_or_up_mid_drag_never_makes_the_puck_jump", || {
+            let mut w = wheel();
+            w.press();
+            w.drag_by(0.2, 0.0, false);
+            let before = w.value();
+            // the same pointer place, Shift now held: nothing moves
+            assert!(!w.drag_by(0.2, 0.0, true));
+            assert_eq!(w.value(), before);
+            // further on at the fine speed
+            w.drag_by(0.4, 0.0, true);
+            assert!((w.x - (before.0 + 0.02)).abs() < 1e-9);
+            // and Shift let go again: back to the full speed from here
+            let fine = w.x;
+            w.drag_by(0.5, 0.0, false);
+            assert!((w.x - (fine + 0.1)).abs() < 1e-9);
+        });
+        crate::shared::tests::run_case("pushing_past_the_rim_and_coming_back_retraces_the_way", || {
+            let mut w = wheel();
+            w.press();
+            w.drag_by(1.5, 0.0, false);
+            assert!((w.x - 1.0).abs() < 1e-9, "stopped at the rim");
+            w.drag_by(1.2, 0.0, false);
+            assert!((w.x - 1.0).abs() < 1e-9, "still held by the rim while the pointer is past it");
+            w.drag_by(0.5, 0.0, false);
+            assert!((w.x - 0.5).abs() < 1e-9, "and follows once the pointer is back inside");
+        });
+        crate::shared::tests::run_case("a_drag_never_snaps_to_the_middle_or_a_grid", || {
+            let mut w = wheel();
+            w.press();
+            let mut seen = Vec::new();
+            for i in 1..=10 {
+                w.drag_by(i as f64 * 0.001, 0.0, false);
+                seen.push(w.x);
             }
-            assert_eq!(e.double_click(SIZE, p), Change::Points, "the reset is told like any edit");
+            assert_eq!(seen, [0.001, 0.002, 0.003, 0.004, 0.005, 0.006, 0.007, 0.008, 0.009, 0.01]);
+        });
+        crate::shared::tests::run_case("a_double_click_resets_the_wheel", || {
+            let mut w = wheel();
+            w.set_value(0.4, 0.2);
+            assert!(w.double_click());
+            assert_eq!(w.value(), (0.0, 0.0));
+        });
+    }
+
+    #[test]
+    fn tone_curve_editing_keys_ordering_and_reset() {
+        crate::shared::tests::run_case("a_click_adds_a_point_on_the_line_and_a_drag_moves_it", || {
+            let mut e = editor();
+            let p = at(&e, 0.5, 0.5);
+            e.press(SIZE, p, false, 0);
+            assert!(e.points.len() == 3 && (e.points[1].1 - 0.5).abs() < 0.02);
+            let to = at(&e, 0.5, 0.7);
+            assert_eq!(e.move_to(SIZE, to), Change::Points);
             e.release();
+            assert!((e.points[1].1 - 0.7).abs() < 0.02);
+        });
+        crate::shared::tests::run_case("the_ends_of_a_tone_curve_stay_at_the_edges", || {
+            let mut e = editor();
+            let p = at(&e, 0.0, 0.0);
+            e.press(SIZE, p, false, 0);
+            let to = at(&e, 0.3, 0.2);
+            e.move_to(SIZE, to);
+            e.release();
+            assert!(e.points[0].0 == 0.0 && (e.points[0].1 - 0.2).abs() < 0.02);
+            let on = at(&e, e.points[0].0, e.points[0].1);
+            e.double_click(SIZE, on);
+            assert_eq!(e.points, LINEAR, "an end point can't be removed, so the double-click resets the curve");
+        });
+        crate::shared::tests::run_case("keys_pick_move_and_remove_points", || {
+            let mut e = editor();
+            e.set_curve(Kind::Tone, &[(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)], &LINEAR);
+            e.key("]", false);
+            e.key("]", false);
+            assert_eq!(e.picked, 1);
+            e.key("up", true);
+            assert_eq!(e.points[1], (0.5, 0.55));
+            e.key("delete", false);
             assert_eq!(e.points, LINEAR);
-        }
+            e.set_curve(Kind::Tone, &[(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)], &LINEAR);
+            assert_eq!(e.key("home", false), Some(Change::Points));
+            assert_eq!(e.points, LINEAR);
+        });
+        crate::shared::tests::run_case("a_right_click_removes_a_point", || {
+            let mut e = editor();
+            e.set_curve(Kind::Tone, &[(0.0, 0.0), (0.5, 0.6), (1.0, 1.0)], &LINEAR);
+            let p = at(&e, 0.5, 0.6);
+            e.press(SIZE, p, true, 0);
+            assert_eq!(e.points, LINEAR);
+        });
+        crate::shared::tests::run_case("tone_points_keep_their_order_while_dragged", || {
+            let mut e = editor();
+            e.set_curve(Kind::Tone, &[(0.0, 0.0), (0.4, 0.4), (0.6, 0.6), (1.0, 1.0)], &LINEAR);
+            let p = at(&e, 0.4, 0.4);
+            e.press(SIZE, p, false, 0);
+            let to = at(&e, 0.9, 0.4);
+            e.move_to(SIZE, to);
+            e.release();
+            let xs: Vec<f64> = e.points.iter().map(|p| p.0).collect();
+            assert!(xs.windows(2).all(|w| w[0] <= w[1]) && xs[1] < 0.6);
+        });
+        crate::shared::tests::run_case("the_curve_drawn_is_the_one_applied", || {
+            let mut e = editor();
+            let pts = [(0.0, 0.1), (0.3, 0.2), (1.0, 0.9)];
+            e.set_curve(Kind::Tone, &pts, &LINEAR);
+            for (x, y) in e.line(11) {
+                assert!((y - f64::from(monotone_curve(&pts, x))).abs() < 1e-9);
+            }
+        });
+        crate::shared::tests::run_case("a_real_double_click_on_the_curve_resets_it", || {
+            // Press (adds a point), release, maybe a second press, then the double-click event
+            for second_press in [false, true] {
+                let mut e = editor();
+                e.set_curve(Kind::Tone, &[(0.0, 0.0), (0.3, 0.5), (1.0, 1.0)], &LINEAR);
+                let y = e.value_at(0.7);
+                let p = at(&e, 0.7, y);
+                e.press(SIZE, p, false, 100);
+                assert_eq!(e.points.len(), 4, "the first press adds a point");
+                e.release();
+                if second_press {
+                    e.press(SIZE, p, false, 200);
+                }
+                assert_eq!(e.double_click(SIZE, p), Change::Points, "the reset is told like any edit");
+                e.release();
+                assert_eq!(e.points, LINEAR);
+            }
+        });
+        crate::shared::tests::run_case("a_real_double_click_on_a_point_still_removes_it", || {
+            let mut e = editor();
+            e.set_curve(Kind::Tone, &[(0.0, 0.0), (0.3, 0.5), (0.7, 0.6), (1.0, 1.0)], &LINEAR);
+            let p = at(&e, 0.3, 0.5);
+            e.press(SIZE, p, false, 100);
+            e.release();
+            e.double_click(SIZE, p);
+            assert_eq!(e.points, vec![(0.0, 0.0), (0.7, 0.6), (1.0, 1.0)]);
+        });
     }
 
     #[test]
-    fn a_real_double_click_on_a_point_still_removes_it() {
-        let mut e = editor();
-        e.set_curve(Kind::Tone, &[(0.0, 0.0), (0.3, 0.5), (0.7, 0.6), (1.0, 1.0)], &LINEAR);
-        let p = at(&e, 0.3, 0.5);
-        e.press(SIZE, p, false, 100);
-        e.release();
-        e.double_click(SIZE, p);
-        assert_eq!(e.points, vec![(0.0, 0.0), (0.7, 0.6), (1.0, 1.0)]);
+    fn hue_curve_points_spacing_removal_and_keys() {
+        crate::shared::tests::run_case("a_point_on_a_hue_curve_comes_off_with_a_double_click", || {
+            let mut e = editor();
+            e.set_curve(Kind::Hue, &neutral_hue(), &neutral_hue());
+            let p = at(&e, 1.0 / 3.0, 0.5);
+            e.double_click(SIZE, p);
+            assert_eq!(e.points.len(), 5);
+            let p = at(&e, 0.6, 0.9);
+            e.double_click(SIZE, p);
+            assert_eq!(e.points, neutral_hue());
+        });
+        crate::shared::tests::run_case("hue_points_stay_below_1_and_apart_round_the_hues", || {
+            let mut e = editor();
+            e.set_curve(Kind::Hue, &neutral_hue(), &neutral_hue());
+            let p = at(&e, 5.0 / 6.0, 0.5);
+            e.press(SIZE, p, false, 0);
+            let to = at(&e, 1.0, 0.7);
+            e.move_to(SIZE, to);
+            e.release();
+            let xs: Vec<f64> = e.points.iter().map(|p| p.0).collect();
+            assert!(xs.len() == 6 && xs.iter().cloned().fold(0.0, f64::max) < 1.0 && 1.0 - xs.iter().cloned().fold(0.0, f64::max) >= 0.0099);
+            let count = e.points.len();
+            click(&mut e, 1.0, 0.2);
+            assert_eq!(e.points.len(), count, "a click at 1 would land on the hue at 0");
+        });
+        crate::shared::tests::run_case("arrow_keys_keep_a_hue_point_in_range", || {
+            let mut e = editor();
+            e.set_curve(Kind::Hue, &neutral_hue(), &neutral_hue());
+            e.key("]", false);
+            assert_eq!(e.picked, 0);
+            for _ in 0..5 {
+                e.key("left", true);
+            }
+            assert_eq!(e.points[0].0, 0.0);
+            e.key("[", false);
+            for _ in 0..10 {
+                e.key("right", true);
+            }
+            assert!(e.points.iter().all(|p| (0.0..1.0).contains(&p.0)));
+            assert_eq!(e.points.last().unwrap().0, 0.99);
+        });
     }
 
-    #[test]
-    fn hue_points_stay_below_1_and_apart_round_the_hues() {
-        let mut e = editor();
-        e.set_curve(Kind::Hue, &neutral_hue(), &neutral_hue());
-        let p = at(&e, 5.0 / 6.0, 0.5);
-        e.press(SIZE, p, false, 0);
-        let to = at(&e, 1.0, 0.7);
-        e.move_to(SIZE, to);
-        e.release();
-        let xs: Vec<f64> = e.points.iter().map(|p| p.0).collect();
-        assert!(xs.len() == 6 && xs.iter().cloned().fold(0.0, f64::max) < 1.0 && 1.0 - xs.iter().cloned().fold(0.0, f64::max) >= 0.0099);
-        let count = e.points.len();
-        click(&mut e, 1.0, 0.2);
-        assert_eq!(e.points.len(), count, "a click at 1 would land on the hue at 0");
-    }
-
-    #[test]
-    fn arrow_keys_keep_a_hue_point_in_range() {
-        let mut e = editor();
-        e.set_curve(Kind::Hue, &neutral_hue(), &neutral_hue());
-        e.key("]", false);
-        assert_eq!(e.picked, 0);
-        for _ in 0..5 {
-            e.key("left", true);
-        }
-        assert_eq!(e.points[0].0, 0.0);
-        e.key("[", false);
-        for _ in 0..10 {
-            e.key("right", true);
-        }
-        assert!(e.points.iter().all(|p| (0.0..1.0).contains(&p.0)));
-        assert_eq!(e.points.last().unwrap().0, 0.99);
-    }
 }

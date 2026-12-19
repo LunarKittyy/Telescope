@@ -63,7 +63,7 @@ class MjpegServerTest {
     }
 
     @Test
-    fun `local only drops a peer that is not on USB even when bound to every address`() {
+    fun `local only blocks non-USB peers and closes active Wi-Fi viewers`() {
         var local = true
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
             localOnly = { local }, isUsbPeer = { false })
@@ -75,35 +75,23 @@ class MjpegServerTest {
                 socket.getOutputStream().write("GET /v1/state HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n".toByteArray())
                 socket.getInputStream().readBytes().isEmpty()
             }
-            assertTrue(closed)
+            assertTrue(closed, "non-USB dropped when localOnly is on")
             local = false
-            assertEquals(200, authGet(port, "/v1/state", "t").status)
-        } finally {
-            server.stop()
-        }
-    }
+            assertEquals(200, authGet(port, "/v1/state", "t").status, "non-USB allowed when localOnly is off")
 
-    @Test
-    fun `turning local only on closes a Wi-Fi viewer that is already streaming`() {
-        var local = false
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
-            localOnly = { local }, isUsbPeer = { false })
-        server.start()
-        try {
-            val port = actualPort(server)
             Socket("127.0.0.1", port).use { socket ->
                 socket.soTimeout = 3_000
                 socket.getOutputStream().write("GET /v1/video HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n".toByteArray())
                 val input = socket.getInputStream()
-                assertTrue(input.read() >= 0)
+                assertTrue(input.read() >= 0, "viewer starts receiving")
                 local = true
                 server.closeNonUsbViewers()
                 val end = System.currentTimeMillis() + 3_000
-                var closed = false
-                while (!closed && System.currentTimeMillis() < end) {
-                    closed = try { input.read() < 0 } catch (_: java.net.SocketTimeoutException) { false } catch (_: java.io.IOException) { true }
+                var viewerClosed = false
+                while (!viewerClosed && System.currentTimeMillis() < end) {
+                    viewerClosed = try { input.read() < 0 } catch (_: java.net.SocketTimeoutException) { false } catch (_: java.io.IOException) { true }
                 }
-                assertTrue(closed)
+                assertTrue(viewerClosed, "existing Wi-Fi viewer closed when localOnly turns on")
             }
         } finally {
             server.stop()
@@ -128,40 +116,32 @@ class MjpegServerTest {
     }
 
     @Test
-    fun `v1 state endpoint rejects missing authorization header`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
-        server.start()
+    fun `protected endpoints reject missing, wrong, and unpaired tokens with 401`() {
+        val paired = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
+        val unpaired = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { emptyList() })
+        paired.start()
+        unpaired.start()
         try {
-            assertEquals(401, authGet(actualPort(server), "/v1/state", null).status)
+            val pPort = actualPort(paired)
+            val uPort = actualPort(unpaired)
+            val cases = listOf(
+                Triple("missing auth on /v1/state", pPort, "/v1/state" to null),
+                Triple("wrong token on /v1/state", pPort, "/v1/state" to "wrong-token"),
+                Triple("no token paired on /v1/state", uPort, "/v1/state" to "anything"),
+                Triple("missing auth on /v1/video", pPort, "/v1/video" to null),
+                Triple("missing auth on /v1/video.h264", pPort, "/v1/video.h264" to null),
+            )
+            for ((label, port, req) in cases) {
+                assertEquals(401, authGet(port, req.first, req.second).status, label)
+            }
         } finally {
-            server.stop()
+            paired.stop()
+            unpaired.stop()
         }
     }
 
     @Test
-    fun `v1 state endpoint rejects wrong token`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
-        server.start()
-        try {
-            assertEquals(401, authGet(actualPort(server), "/v1/state", "wrong-token").status)
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `v1 state endpoint rejects everything when no token is paired yet`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { emptyList() })
-        server.start()
-        try {
-            assertEquals(401, authGet(actualPort(server), "/v1/state", "anything").status)
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `v1 control endpoint decodes JSON body and invokes handler`() {
+    fun `v1 control endpoint decodes JSON bodies including long notes`() {
         val received = AtomicReference<Map<String, String>>()
         val server = MjpegServer(
             0,
@@ -172,159 +152,56 @@ class MjpegServerTest {
         )
         server.start()
         try {
-            val response = authPost(
-                actualPort(server), "/v1/control", "secret-token",
-                "{\"action\":\"camera\",\"id\":\"wide angle\"}",
-            )
-            assertEquals(200, response.status)
-            assertEquals(mapOf("action" to "camera", "id" to "wide angle"), received.get())
-        } finally {
-            server.stop()
-        }
-    }
+            val port = actualPort(server)
+            val response = authPost(port, "/v1/control", "secret-token", "{\"action\":\"camera\",\"id\":\"wide angle\"}")
+            assertEquals(200, response.status, "camera control")
+            assertEquals(mapOf("action" to "camera", "id" to "wide angle"), received.get(), "decoded params")
 
-    @Test
-    fun `v1 control endpoint rejects malformed JSON body`() {
-        var called = false
-        val server = MjpegServer(0, { "{}" }, { called = true; "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
-        server.start()
-        try {
-            val response = authPost(actualPort(server), "/v1/control", "secret-token", "not json")
-            assertEquals(400, response.status)
-            assertTrue(!called)
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `v1 control endpoint requires POST method`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
-        server.start()
-        try {
-            assertEquals(405, authGet(actualPort(server), "/v1/control", "secret-token").status)
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `v1 control endpoint rejects non-JSON content type`() {
-        var called = false
-        val server = MjpegServer(0, { "{}" }, { called = true; "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
-        server.start()
-        try {
-            val raw = "POST /v1/control HTTP/1.1\r\nAuthorization: Bearer secret-token\r\n" +
-                "Content-Type: text/plain\r\nContent-Length: 2\r\n\r\n{}"
-            assertEquals(400, request(actualPort(server), raw).status)
-            assertTrue(!called)
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `v1 state and v1 video endpoints return 405 for the wrong method`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
-        server.start()
-        try {
-            val postState = "POST /v1/state HTTP/1.1\r\nAuthorization: Bearer secret-token\r\n" +
-                "Content-Type: application/json\r\nContent-Length: 0\r\n\r\n"
-            assertEquals(405, request(actualPort(server), postState).status)
-
-            val postVideo = "POST /v1/video HTTP/1.1\r\nAuthorization: Bearer secret-token\r\n\r\n"
-            assertEquals(405, request(actualPort(server), postVideo).status)
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `v1 control endpoint rejects missing content-length`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
-        server.start()
-        try {
-            val raw = "POST /v1/control HTTP/1.1\r\nAuthorization: Bearer secret-token\r\n\r\n{}"
-            assertEquals(400, request(actualPort(server), raw).status)
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `v1 control endpoint rejects oversized body`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
-        server.start()
-        try {
-            val raw = "POST /v1/control HTTP/1.1\r\nAuthorization: Bearer secret-token\r\n" +
-                "Content-Type: application/json\r\nContent-Length: ${HttpWire.MAX_CONTROL_BODY_BYTES + 1}\r\n\r\n"
-            assertEquals(413, request(actualPort(server), raw).status)
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `v1 control takes notes longer than other requests may be`() {
-        val got = AtomicReference<Map<String, String>>()
-        val server = MjpegServer(0, { "{}" }, { got.set(it); "{\"ok\":true}" }, "127.0.0.1", tokens = { listOf("secret-token") })
-        server.start()
-        try {
             val text = "Say hello to everyone. ".repeat(1_000)  // about 23 KB, past the 4 KB other bodies get
             val body = "{\"action\":\"notes\",\"text\":\"$text\"}"
-            assertEquals(200, authPost(actualPort(server), "/v1/control", "secret-token", body).status)
-            assertEquals(text, got.get()["text"])
+            assertEquals(200, authPost(port, "/v1/control", "secret-token", body).status, "long notes control")
+            assertEquals(text, received.get()["text"], "long notes text")
         } finally {
             server.stop()
         }
     }
 
     @Test
-    fun `legacy unversioned routes are gone`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
+    fun `malformed control bodies, wrong methods, unknown or legacy routes, and oversized requests are rejected`() {
+        var called = false
+        val server = MjpegServer(0, { "{}" }, { called = true; "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
         server.start()
         try {
-            assertEquals(404, authGet(actualPort(server), "/cameras", "secret-token").status)
-            assertEquals(404, authGet(actualPort(server), "/video", "secret-token").status)
-            assertEquals(404, authGet(actualPort(server), "/control", "secret-token").status)
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `unknown paths and unsupported methods return errors`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
-        server.start()
-        try {
-            assertEquals(404, authGet(actualPort(server), "/missing", "secret-token").status)
-            assertEquals(
-                400,
-                request(actualPort(server), "PUT /v1/state HTTP/1.1\r\n\r\n").status,
+            val port = actualPort(server)
+            val cases = listOf(
+                Triple("malformed JSON body", 400) { authPost(port, "/v1/control", "secret-token", "not json") },
+                Triple("GET on /v1/control", 405) { authGet(port, "/v1/control", "secret-token") },
+                Triple("non-JSON content type", 400) {
+                    request(port, "POST /v1/control HTTP/1.1\r\nAuthorization: Bearer secret-token\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\n{}")
+                },
+                Triple("POST on /v1/state", 405) {
+                    request(port, "POST /v1/state HTTP/1.1\r\nAuthorization: Bearer secret-token\r\nContent-Type: application/json\r\nContent-Length: 0\r\n\r\n")
+                },
+                Triple("POST on /v1/video", 405) {
+                    request(port, "POST /v1/video HTTP/1.1\r\nAuthorization: Bearer secret-token\r\n\r\n")
+                },
+                Triple("missing content-length", 400) {
+                    request(port, "POST /v1/control HTTP/1.1\r\nAuthorization: Bearer secret-token\r\n\r\n{}")
+                },
+                Triple("oversized control body", 413) {
+                    request(port, "POST /v1/control HTTP/1.1\r\nAuthorization: Bearer secret-token\r\nContent-Type: application/json\r\nContent-Length: ${HttpWire.MAX_CONTROL_BODY_BYTES + 1}\r\n\r\n")
+                },
+                Triple("legacy /cameras", 404) { authGet(port, "/cameras", "secret-token") },
+                Triple("legacy /video", 404) { authGet(port, "/video", "secret-token") },
+                Triple("legacy /control", 404) { authGet(port, "/control", "secret-token") },
+                Triple("unknown /missing", 404) { authGet(port, "/missing", "secret-token") },
+                Triple("unsupported PUT method", 400) { request(port, "PUT /v1/state HTTP/1.1\r\n\r\n") },
+                Triple("oversized headers", 431) { request(port, "GET /v1/state HTTP/1.1\r\nX-Fill: ${"x".repeat(17 * 1024)}\r\n\r\n") },
             )
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `oversized request headers return 431`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
-        server.start()
-        try {
-            val raw = "GET /v1/state HTTP/1.1\r\nX-Fill: ${"x".repeat(17 * 1024)}\r\n\r\n"
-            assertEquals(431, request(actualPort(server), raw).status)
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `video endpoint requires authorization`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
-        server.start()
-        try {
-            assertEquals(401, authGet(actualPort(server), "/v1/video", null).status)
+            for ((label, expected, run) in cases) {
+                assertEquals(expected, run().status, label)
+            }
+            assertFalse(called, "control handler must not run on rejected requests")
         } finally {
             server.stop()
         }
@@ -360,10 +237,11 @@ class MjpegServerTest {
     }
 
     @Test
-    fun `closing the MJPEG viewers ends their stream and frees their slot`() {
+    fun `viewer active tracking, explicit close, and idle timeout free slots`() {
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
         server.start()
         try {
+            assertFalse(server.hasActiveViewer(), "no viewer initially")
             Socket("127.0.0.1", actualPort(server)).use { socket ->
                 socket.soTimeout = 2_000
                 socket.getOutputStream().apply {
@@ -372,34 +250,31 @@ class MjpegServerTest {
                 }
                 val input = socket.getInputStream()
                 readUntil(input, "\r\n\r\n".toByteArray())
-                assertTrue(server.hasActiveViewer())
+                assertTrue(server.hasActiveViewer(), "viewer active after headers")
+                val later = PhoneStats.monotonicMs() + MjpegServer.VIEWER_STALE_MS + 1_000
+                assertFalse(server.hasActiveViewer(later), "stale viewer no longer active")
                 server.closeMjpegClients()
-                // The viewer sees the end of the stream instead of waiting on frames that never come.
-                assertEquals(-1, input.read())
-                assertFalse(server.hasActiveViewer())
+                assertEquals(-1, input.read(), "explicit close ends stream")
+                assertFalse(server.hasActiveViewer(), "slot freed after close")
             }
         } finally {
             server.stop()
         }
-    }
 
-    @Test
-    fun `a viewer with nothing to watch is dropped and frees its slot`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") },
+        val idleServer = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") },
             viewerGiveUpMs = 200)
-        server.start()
+        idleServer.start()
         try {
-            Socket("127.0.0.1", actualPort(server)).use { socket ->
+            Socket("127.0.0.1", actualPort(idleServer)).use { socket ->
                 socket.soTimeout = 3_000
                 socket.getOutputStream().write("GET /v1/video.h264 HTTP/1.1\r\nAuthorization: Bearer secret-token\r\n\r\n"
                     .toByteArray(StandardCharsets.ISO_8859_1))
                 val input = socket.getInputStream()
                 readUntil(input, "\r\n\r\n".toByteArray())
-                // No frames flow (the camera stalled, or the computer left): the phone ends it instead of holding the slot.
-                assertEquals(-1, input.read())
+                assertEquals(-1, input.read(), "viewer with no frames dropped")
             }
         } finally {
-            server.stop()
+            idleServer.stop()
         }
     }
 
@@ -437,33 +312,30 @@ class MjpegServerTest {
     }
 
     @Test
-    fun `a request that finishes after stop does not start the mic`() {
-        val started = java.util.concurrent.atomic.AtomicInteger()
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
-            startAudio = { started.incrementAndGet(); null })
-        server.start()
-        Socket("127.0.0.1", actualPort(server)).use { socket ->
-            socket.soTimeout = 2_000
-            val out = socket.getOutputStream()
-            out.write("GET /v1/audio HTTP/1.1\r\n".toByteArray(StandardCharsets.ISO_8859_1))
-            out.flush()
-            Thread.sleep(100)
-            server.stop()
-            out.write("Authorization: Bearer t\r\n\r\n".toByteArray(StandardCharsets.ISO_8859_1))
-            out.flush()
-            try { socket.getInputStream().readBytes() } catch (_: Exception) {}
-        }
-        assertEquals(0, started.get())
-    }
-
-    @Test
-    fun `a TLS handshake trickled a byte at a time is cut off at the request deadline`() {
-        val identity = TlsIdentity.generate()
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
-            requestDeadlineMs = 300, socketFactory = identity.serverSocketFactory())
-        server.start()
+    fun `trickled plain and TLS requests are cut off at the request deadline`() {
+        val plainServer = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") }, requestDeadlineMs = 300)
+        plainServer.start()
         try {
-            Socket("127.0.0.1", actualPort(server)).use { socket ->
+            Socket("127.0.0.1", actualPort(plainServer)).use { socket ->
+                socket.soTimeout = 3_000
+                val out = socket.getOutputStream()
+                val started = System.currentTimeMillis()
+                val closed = runCatching {
+                    repeat(60) { out.write('a'.code); out.flush(); Thread.sleep(50) }
+                }.isFailure || socket.getInputStream().read() == -1
+                assertTrue(closed, "plain trickled request closed")
+                assertTrue(System.currentTimeMillis() - started < 3_500, "plain trickle deadline")
+            }
+        } finally {
+            plainServer.stop()
+        }
+
+        val identity = TlsIdentity.generate()
+        val tlsServer = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
+            requestDeadlineMs = 300, socketFactory = identity.serverSocketFactory())
+        tlsServer.start()
+        try {
+            Socket("127.0.0.1", actualPort(tlsServer)).use { socket ->
                 socket.soTimeout = 3_000
                 val out = socket.getOutputStream()
                 // A TLS record header promising 16 KB, then the rest far too slowly.
@@ -478,77 +350,38 @@ class MjpegServerTest {
                     } catch (_: Exception) { closed = true; break }
                     Thread.sleep(100)
                 }
-                assertTrue(closed)
+                assertTrue(closed, "TLS trickled handshake closed")
             }
         } finally {
-            server.stop()
+            tlsServer.stop()
         }
     }
 
     @Test
-    fun `a video viewer counts as active only while it takes frames`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
-        server.start()
-        try {
-            assertFalse(server.hasActiveViewer())
-            Socket("127.0.0.1", actualPort(server)).use { socket ->
-                socket.soTimeout = 2_000
-                socket.getOutputStream().apply {
-                    write("GET /v1/video HTTP/1.1\r\nAuthorization: Bearer secret-token\r\n\r\n".toByteArray())
-                    flush()
-                }
-                readUntil(socket.getInputStream(), "\r\n\r\n".toByteArray())
-                assertTrue(server.hasActiveViewer())
-                // Nothing written for longer than the stale window: a link that went quiet.
-                val later = PhoneStats.monotonicMs() + MjpegServer.VIEWER_STALE_MS + 1_000
-                assertFalse(server.hasActiveViewer(later))
-            }
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `idleForMs grows while nothing authorized arrives and resets on the next authorized request`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
-        server.start()
+    fun `idleForMs tracks authorized traffic on its injected clock and ignores unauthorized requests`() {
+        val realClock = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
+        realClock.start()
         try {
             Thread.sleep(60)
-            assertTrue(server.idleForMs() >= 60)
-
-            authGet(actualPort(server), "/v1/state", "secret-token")
-            assertTrue(server.idleForMs() < 60)
+            assertTrue(realClock.idleForMs() >= 60, "grows while idle")
+            authGet(actualPort(realClock), "/v1/state", "wrong-token")
+            assertTrue(realClock.idleForMs() >= 60, "unauthorized request does not reset idleForMs")
+            authGet(actualPort(realClock), "/v1/state", "secret-token")
+            assertTrue(realClock.idleForMs() < 60, "authorized request resets idleForMs")
         } finally {
-            server.stop()
+            realClock.stop()
         }
-    }
 
-    @Test
-    fun `a wall-clock step does not change the idle time`() {
-        // The server never reads the wall clock, so stepping it can't matter; the injected clock is the only time it knows
         var now = 1_000L
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") }, clock = { now })
-        server.start()
+        val injected = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") }, clock = { now })
+        injected.start()
         try {
             now += 30_000
-            assertEquals(30_000L, server.idleForMs())
-            authGet(actualPort(server), "/v1/state", "secret-token")
-            assertEquals(0L, server.idleForMs())
+            assertEquals(30_000L, injected.idleForMs(), "uses injected clock")
+            authGet(actualPort(injected), "/v1/state", "secret-token")
+            assertEquals(0L, injected.idleForMs(), "resets on injected clock")
         } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `idleForMs does not reset on an unauthorized request`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") })
-        server.start()
-        try {
-            Thread.sleep(60)
-            authGet(actualPort(server), "/v1/state", "wrong-token")
-            assertTrue(server.idleForMs() >= 60)
-        } finally {
-            server.stop()
+            injected.stop()
         }
     }
 
@@ -602,30 +435,36 @@ class MjpegServerTest {
     }
 
     @Test
-    fun `h264 route requires the token`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") })
-        server.start()
-        try {
-            assertEquals(401, authGet(actualPort(server), "/v1/video.h264", null).status)
-        } finally {
-            server.stop()
-        }
-    }
-
-    @Test
-    fun `audio route refuses with the reason when the mic can't start`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
+    fun `audio route refuses with the reason when the mic can't start and ignores requests finishing after stop`() {
+        val refusing = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
             startAudio = { MicProblem.PERMISSION })
-        server.start()
+        refusing.start()
         try {
-            val response = authGet(actualPort(server), "/v1/audio", "t")
-            assertEquals(403, response.status)
+            val response = authGet(actualPort(refusing), "/v1/audio", "t")
+            assertEquals(403, response.status, "mic permission refusal status")
             val body = response.body.toString(StandardCharsets.UTF_8)
-            assertTrue(body.contains("Allow the microphone"))
-            assertTrue(body.contains("\"code\":\"mic_permission\""))
+            assertTrue(body.contains("Allow the microphone"), "mic refusal message")
+            assertTrue(body.contains("\"code\":\"mic_permission\""), "mic refusal code")
         } finally {
-            server.stop()
+            refusing.stop()
         }
+
+        val started = java.util.concurrent.atomic.AtomicInteger()
+        val stopping = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
+            startAudio = { started.incrementAndGet(); null })
+        stopping.start()
+        Socket("127.0.0.1", actualPort(stopping)).use { socket ->
+            socket.soTimeout = 2_000
+            val out = socket.getOutputStream()
+            out.write("GET /v1/audio HTTP/1.1\r\n".toByteArray(StandardCharsets.ISO_8859_1))
+            out.flush()
+            Thread.sleep(100)
+            stopping.stop()
+            out.write("Authorization: Bearer t\r\n\r\n".toByteArray(StandardCharsets.ISO_8859_1))
+            out.flush()
+            try { socket.getInputStream().readBytes() } catch (_: Exception) {}
+        }
+        assertEquals(0, started.get(), "mic must not start after stop")
     }
 
     @Test
@@ -717,32 +556,27 @@ class MjpegServerTest {
     }
 
     @Test
-    fun `sensors route needs the token and is missing on a phone without a feed`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") }, sensors = FakeFeed(SensorKinds.ALL))
+    fun `sensors and keepalive routes enforce auth, availability, and supported kinds`() {
+        val feed = FakeFeed(listOf(SensorKinds.LIGHT))
+        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") }, sensors = feed)
         val old = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") })
         server.start()
         old.start()
         try {
-            assertEquals(401, authGet(actualPort(server), "/v1/sensors", "wrong").status)
-            assertEquals(404, authGet(actualPort(old), "/v1/sensors", "t").status)
+            val port = actualPort(server)
+            val oldPort = actualPort(old)
+            assertEquals(401, authGet(port, "/v1/sensors", "wrong").status, "sensors wrong token")
+            assertEquals(404, authGet(oldPort, "/v1/sensors", "t").status, "sensors missing feed")
+            val none = authGet(port, "/v1/sensors?kinds=gyroscope", "t")
+            assertEquals(409, none.status, "sensors unsupported kind")
+            assertTrue(none.body.toString(StandardCharsets.UTF_8).contains("\"code\":\"sensors_none\""), "sensors_none code")
+            assertTrue(feed.running.isEmpty(), "no sensor started on 409")
+            assertEquals(200, authGet(port, "/v1/sensors/alive", "t").status, "keepalive ok")
+            assertEquals(401, authGet(port, "/v1/sensors/alive", "x").status, "keepalive wrong token")
+            assertEquals(404, authGet(oldPort, "/v1/sensors/alive", "t").status, "keepalive missing feed")
         } finally {
             server.stop()
             old.stop()
-        }
-    }
-
-    @Test
-    fun `sensors route refuses when the phone has none of the kinds asked for`() {
-        val feed = FakeFeed(listOf(SensorKinds.LIGHT))
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") }, sensors = feed)
-        server.start()
-        try {
-            val response = authGet(actualPort(server), "/v1/sensors?kinds=gyroscope", "t")
-            assertEquals(409, response.status)
-            assertTrue(response.body.toString(StandardCharsets.UTF_8).contains("\"code\":\"sensors_none\""))
-            assertTrue(feed.running.isEmpty())
-        } finally {
-            server.stop()
         }
     }
 
@@ -827,22 +661,6 @@ class MjpegServerTest {
             kept.close()
         } finally {
             server.stop()
-        }
-    }
-
-    @Test
-    fun `the keepalive needs the token and a phone with sensors`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") }, sensors = FakeFeed(SensorKinds.ALL))
-        val old = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") })
-        server.start()
-        old.start()
-        try {
-            assertEquals(200, authGet(actualPort(server), "/v1/sensors/alive", "t").status)
-            assertEquals(401, authGet(actualPort(server), "/v1/sensors/alive", "x").status)
-            assertEquals(404, authGet(actualPort(old), "/v1/sensors/alive", "t").status)
-        } finally {
-            server.stop()
-            old.stop()
         }
     }
 
@@ -946,27 +764,11 @@ class MjpegServerTest {
     }
 
     @Test
-    fun `a request still arriving after the deadline is dropped`() {
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") }, requestDeadlineMs = 300)
-        server.start()
-        try {
-            Socket("127.0.0.1", actualPort(server)).use { socket ->
-                socket.soTimeout = 3_000
-                val out = socket.getOutputStream()
-                val started = System.currentTimeMillis()
-                val closed = runCatching {
-                    repeat(60) { out.write('a'.code); out.flush(); Thread.sleep(50) }
-                }.isFailure || socket.getInputStream().read() == -1
-                assertTrue(closed)
-                assertTrue(System.currentTimeMillis() - started < 3_500)
-            }
-        } finally {
-            server.stop()
-        }
-    }
+    fun `photo routes parse query params, enforce auth, answer status, and stream a file with its length`() {
+        assertEquals("abc", MjpegServer.queryParam("n=2&id=abc", "id"), "query param id")
+        assertEquals("2", MjpegServer.queryParam("n=2&id=abc", "n"), "query param n")
+        assertEquals(null, MjpegServer.queryParam("idx=1", "id"), "query param missing")
 
-    @Test
-    fun `photo routes need the token, answer status and stream a file with its length`() {
         val file = java.io.File.createTempFile("still", ".dng").apply { writeBytes(ByteArray(100_000) { (it % 251).toByte() }) }
         val posted = AtomicReference<Map<String, String>>()
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("secret-token") },
@@ -997,13 +799,6 @@ class MjpegServerTest {
             server.stop()
             file.delete()
         }
-    }
-
-    @Test
-    fun `query params are read by name`() {
-        assertEquals("abc", MjpegServer.queryParam("n=2&id=abc", "id"))
-        assertEquals("2", MjpegServer.queryParam("n=2&id=abc", "n"))
-        assertEquals(null, MjpegServer.queryParam("idx=1", "id"))
     }
 
     @Test
@@ -1038,42 +833,40 @@ class MjpegServerTest {
     }
 
     @Test
-    fun `a download stops when its computer is removed part way`() {
+    fun `a download in flight is cut off when its computer is removed or the server stops`() {
         val file = java.io.File.createTempFile("still", ".dng").apply { java.io.RandomAccessFile(this, "rw").use { it.setLength(64L shl 20) } }
-        val tokens = java.util.concurrent.atomic.AtomicReference(listOf("t"))
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { tokens.get() },
-            stillFile = { _, _ -> file to "IMG_1.dng" })
-        server.start()
         try {
-            Socket("127.0.0.1", actualPort(server)).use { socket ->
-                startDownload(socket, "t")
-                Thread.sleep(500)  // the phone is mid-copy, its writes waiting on this side
-                tokens.set(emptyList())
-                val read = drained(socket)
-                assertTrue(read < file.length(), "read $read of ${file.length()}")
+            val tokens = java.util.concurrent.atomic.AtomicReference(listOf("t"))
+            val unpairServer = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { tokens.get() },
+                stillFile = { _, _ -> file to "IMG_1.dng" })
+            unpairServer.start()
+            try {
+                Socket("127.0.0.1", actualPort(unpairServer)).use { socket ->
+                    startDownload(socket, "t")
+                    Thread.sleep(500)
+                    tokens.set(emptyList())
+                    val read = drained(socket)
+                    assertTrue(read < file.length(), "unpair cut-off: read $read of ${file.length()}")
+                }
+            } finally {
+                unpairServer.stop()
             }
-        } finally {
-            server.stop()
-            file.delete()
-        }
-    }
 
-    @Test
-    fun `stopping the server cuts off a download in flight`() {
-        val file = java.io.File.createTempFile("still", ".dng").apply { java.io.RandomAccessFile(this, "rw").use { it.setLength(64L shl 20) } }
-        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
-            stillFile = { _, _ -> file to "IMG_1.dng" })
-        server.start()
-        try {
-            Socket("127.0.0.1", actualPort(server)).use { socket ->
-                startDownload(socket, "t")
-                Thread.sleep(500)
-                server.stop()
-                val read = drained(socket)
-                assertTrue(read < file.length(), "read $read of ${file.length()}")
+            val stopServer = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") },
+                stillFile = { _, _ -> file to "IMG_1.dng" })
+            stopServer.start()
+            try {
+                Socket("127.0.0.1", actualPort(stopServer)).use { socket ->
+                    startDownload(socket, "t")
+                    Thread.sleep(500)
+                    stopServer.stop()
+                    val read = drained(socket)
+                    assertTrue(read < file.length(), "server stop cut-off: read $read of ${file.length()}")
+                }
+            } finally {
+                stopServer.stop()
             }
         } finally {
-            server.stop()
             file.delete()
         }
     }

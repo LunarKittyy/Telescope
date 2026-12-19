@@ -169,7 +169,7 @@ pub(crate) mod tests {
     ];
 
     #[test]
-    fn every_kind_of_file_reads_as_opencv_reads_it() {
+    fn formats_exif_orientations_and_refusals_match_opencv() {
         for (name, file, w, h, levels, want) in RECORDED {
             let f = decode(file).unwrap_or_else(|why| panic!("{name}: {why}"));
             assert_eq!((f.width, f.height, f.format), (*w, *h, PixelFormat::Rgba), "{name}");
@@ -177,23 +177,14 @@ pub(crate) mod tests {
             assert!(got.iter().zip(want.iter()).all(|(a, b)| a.abs_diff(*b) <= *levels), "{name} came out {got:?}");
             assert!(f.data.as_chunks::<4>().0.iter().all(|p| p[3] == 255), "{name}: IMREAD_COLOR has no alpha");
         }
-    }
-
-    #[test]
-    fn a_picture_turns_by_its_exif_orientation_as_opencv_does() {
         for (o, file, w, h, want) in ORIENTED {
             let f = decode(file).unwrap();
             assert_eq!((exif_orientation(file), f.width, f.height), (*o, *w, *h), "orientation {o}");
             assert_eq!(&f.data[..], *want, "orientation {o}");
         }
-    }
-
-    #[test]
-    fn something_else_is_refused() {
-        assert!(decode(b"hello there, not a picture").is_err());
-        assert!(decode(b"BM and then nothing a BMP needs").is_err());
-        assert!(decode(b"\x89PNG").is_err());
-        assert!(decode(b"").is_err());
+        for bad in [&b"hello there, not a picture"[..], b"BM and then nothing a BMP needs", b"\x89PNG", b""] {
+            assert!(decode(bad).is_err(), "refused {bad:?}");
+        }
     }
 
     #[test]

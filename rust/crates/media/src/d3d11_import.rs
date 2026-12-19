@@ -721,13 +721,15 @@ mod tests {
     }
 
     #[test]
-    fn a_shared_d3d11_picture_matches_the_transfer_path() {
+    fn shared_d3d11_matches_transfer_plain_pipeline_and_reuses_textures() {
         let Some(gpu) = card() else { return eprintln!("no graphics card; skipped") };
         if gpu.adapter_name.contains("Vulkan") && std::env::var_os("TELESCOPE_VULKAN_SURFACE_IMPORT").is_none() {
             return eprintln!("sharing with Vulkan is off; skipped");
         }
         let Ok(mut codec) = Codec::h264(Some(Hw::D3d11va)) else { return eprintln!("no D3D11VA device; skipped") };
         codec.surfaces(true);
+
+        // 1. Shared D3D11 picture matches transfer path
         for (w, h) in [(256, 144), (1920, 1080)] {
             for (y, u, v, matrix, range) in [(70, 112, 145, "smpte170m", "tv"), (170, 150, 110, "bt709", "tv"), (110, 100, 152, "bt709", "pc")] {
                 let Some(packets) = testenc::h264_yuv(y, u, v, w, h, matrix, range) else { return eprintln!("no H.264 encoder; skipped") };
@@ -744,43 +746,49 @@ mod tests {
                 let transferred_pixels = gpu.land(&mut uploaded).unwrap();
                 gpu.put_down(uploaded);
                 let worst = shared_pixels.data.iter().zip(transferred_pixels.data.iter()).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
-                let mean = shared_pixels.data.iter().zip(transferred_pixels.data.iter()).map(|(a, b)| a.abs_diff(*b) as u64).sum::<u64>() as f64 / shared_pixels.data.len() as f64;
-                println!("{w}x{h} {matrix}/{range}: shared against transferred, worst {worst} levels, mean {mean:.4}");
                 assert!(worst <= 3, "{w}x{h} {matrix}/{range}: shared and transferred pixels differ by {worst} levels");
             }
         }
-    }
 
-    #[test]
-    fn a_stream_with_no_steps_converts_the_decoders_picture_on_the_card_as_the_cpu_would() {
-        use crate::pipeline::{tests::NoContext, Pipeline};
-        use telescope_core::balance::{Balance, Place};
-        use telescope_core::media::FramePipeline;
-        if !crate::pipeline::plain_allowed() {
-            return eprintln!("a plain stream converting on the card is opt-in on Windows (TELESCOPE_PLAIN_ON_CARD=1); skipped");
-        }
-        let Some(gpu) = card() else { return eprintln!("no graphics card; skipped") };
-        if gpu.adapter_name.contains("Vulkan") && std::env::var_os("TELESCOPE_VULKAN_SURFACE_IMPORT").is_none() {
-            return eprintln!("sharing with Vulkan is off; skipped");
-        }
-        let Ok(mut codec) = Codec::h264(Some(Hw::D3d11va)) else { return eprintln!("no D3D11VA device; skipped") };
-        codec.surfaces(true);
-        let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
-        for (w, h) in [(256, 144), (1920, 1080)] {
-            for (y, u, v, matrix, range) in [(70, 112, 145, "smpte170m", "tv"), (170, 150, 110, "bt709", "tv"), (110, 100, 152, "bt709", "pc"), (110, 100, 152, "smpte170m", "pc"), (200, 40, 230, "bt709", "pc")] {
-                let Some(packets) = testenc::h264_yuv(y, u, v, w, h, matrix, range) else { return eprintln!("no H.264 encoder; skipped") };
-                let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
-                let out = pipeline.process_picture(frame.clone(), &NoContext);
-                assert!(out.picture().is_some(), "{w}x{h} {matrix}/{range}: the picture didn't stay on the card");
-                let on_card = out.land();
-                let surface = frame.surface().unwrap().as_any().downcast_ref::<Surface>().unwrap();
-                assert!(surface.ram.get().is_none(), "{w}x{h} {matrix}/{range}: the CPU converted the picture as well");
-                let cpu = frame.materialise();
-                assert_eq!(on_card.data.len(), cpu.data.len());
-                let worst = on_card.data.iter().zip(cpu.data.iter()).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
-                assert_eq!(worst, 0, "{w}x{h} {matrix}/{range}: the card made other bytes than the CPU");
+        // 2. Plain stream with no steps converts on card identically to CPU when enabled
+        if crate::pipeline::plain_allowed() {
+            use crate::pipeline::{tests::NoContext, Pipeline};
+            use telescope_core::balance::{Balance, Place};
+            use telescope_core::media::FramePipeline;
+            let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            for (w, h) in [(256, 144), (1920, 1080)] {
+                for (y, u, v, matrix, range) in [(70, 112, 145, "smpte170m", "tv"), (170, 150, 110, "bt709", "tv"), (110, 100, 152, "bt709", "pc"), (110, 100, 152, "smpte170m", "pc"), (200, 40, 230, "bt709", "pc")] {
+                    let Some(packets) = testenc::h264_yuv(y, u, v, w, h, matrix, range) else { return eprintln!("no H.264 encoder; skipped") };
+                    let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
+                    let out = pipeline.process_picture(frame.clone(), &NoContext);
+                    assert!(out.picture().is_some(), "{w}x{h} {matrix}/{range}: the picture didn't stay on the card");
+                    let on_card = out.land();
+                    let surface = frame.surface().unwrap().as_any().downcast_ref::<Surface>().unwrap();
+                    assert!(surface.ram.get().is_none(), "{w}x{h} {matrix}/{range}: the CPU converted the picture as well");
+                    let cpu = frame.materialise();
+                    assert_eq!(on_card.data.len(), cpu.data.len());
+                    let worst = on_card.data.iter().zip(cpu.data.iter()).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
+                    assert_eq!(worst, 0, "{w}x{h} {matrix}/{range}: the card made other bytes than the CPU");
+                }
             }
         }
+
+        // 3. Shared textures are opened once and reused for later pictures
+        let lumas = [60u8, 100, 140, 180, 140, 100, 60, 100, 140, 180];
+        let Some(packets) = testenc::h264(&lumas, 256, 144, 1) else { return eprintln!("no H.264 encoder; skipped") };
+        let mut stream = None;
+        for (packet, luma) in packets.iter().zip(lumas) {
+            let frame = decode_surface(&mut codec, std::slice::from_ref(packet)).expect("a frame");
+            stream = frame.surface().and_then(|s| s.as_any().downcast_ref::<Surface>()).map(|s| s.stream.clone()).or(stream);
+            let mut held = gpu.lift_with(&frame, true).unwrap();
+            assert!(held.was_imported(), "a picture fell back to memory");
+            let out = gpu.land(&mut held).unwrap();
+            gpu.put_down(held);
+            let want = 16 + u32::from(luma) * 219 / 255;
+            assert!(u32::from(out.data[0]).abs_diff(want) <= 3, "luma {} for {luma}, wanted about {want}", out.data[0]);
+        }
+        let opens = stream.expect("a shared picture").opens.load(Ordering::Relaxed);
+        assert!(opens <= MAX_SURFACES, "{opens} opens for {} pictures", lumas.len());
     }
 
     #[test]
@@ -802,63 +810,5 @@ mod tests {
         let next = decode_surface(&mut codec, &packets[1..]).expect("another frame");
         assert!(next.surface().is_none(), "the decoder kept offering surfaces after fallback");
         assert!(next.data[0].abs_diff(171) <= 3);
-    }
-
-    #[test]
-    fn each_shared_texture_is_opened_once_and_reused_for_later_pictures() {
-        let Some(gpu) = card() else { return eprintln!("no graphics card; skipped") };
-        if gpu.adapter_name.contains("Vulkan") && std::env::var_os("TELESCOPE_VULKAN_SURFACE_IMPORT").is_none() {
-            return eprintln!("sharing with Vulkan is off; skipped");
-        }
-        let Ok(mut codec) = Codec::h264(Some(Hw::D3d11va)) else { return eprintln!("no D3D11VA device; skipped") };
-        codec.surfaces(true);
-        let lumas = [60u8, 100, 140, 180, 140, 100, 60, 100, 140, 180];
-        let Some(packets) = testenc::h264(&lumas, 256, 144, 1) else { return eprintln!("no H.264 encoder; skipped") };
-        let mut stream = None;
-        for (packet, luma) in packets.iter().zip(lumas) {
-            let frame = decode_surface(&mut codec, std::slice::from_ref(packet)).expect("a frame");
-            stream = frame.surface().and_then(|s| s.as_any().downcast_ref::<Surface>()).map(|s| s.stream.clone()).or(stream);
-            let mut held = gpu.lift_with(&frame, true).unwrap();
-            assert!(held.was_imported(), "a picture fell back to memory");
-            let out = gpu.land(&mut held).unwrap();
-            gpu.put_down(held);
-            // limited range: 16 + luma * 219 / 255
-            let want = 16 + u32::from(luma) * 219 / 255;
-            assert!(u32::from(out.data[0]).abs_diff(want) <= 3, "luma {} for {luma}, wanted about {want}", out.data[0]);
-        }
-        let opens = stream.expect("a shared picture").opens.load(Ordering::Relaxed);
-        assert!(opens <= MAX_SURFACES, "{opens} opens for {} pictures", lumas.len());
-    }
-
-    /// A long stream with the pictures shared: surfaces and shared textures stay within their bounds and the frames never go dark.
-    /// BENCH_SECONDS sets the length (default 20); watch the card's memory meanwhile.
-    #[test]
-    #[ignore = "a soak run, needs a graphics card with D3D11VA"]
-    fn sharing_for_a_long_stream_keeps_its_resources_bounded() {
-        let Some(gpu) = card() else { return eprintln!("no graphics card; skipped") };
-        let Ok(mut codec) = Codec::h264(Some(Hw::D3d11va)) else { return eprintln!("no D3D11VA device; skipped") };
-        codec.surfaces(true);
-        let Some(packets) = testenc::h264(&[60, 100, 140, 180, 140, 100], 1920, 1080, 1) else { return eprintln!("no H.264 encoder; skipped") };
-        let seconds: u64 = std::env::var("BENCH_SECONDS").ok().and_then(|v| v.parse().ok()).unwrap_or(20);
-        let began = std::time::Instant::now();
-        let (mut shown, mut round, mut dark) = (0u64, 0usize, 0u64);
-        let mut stream = None;
-        while began.elapsed().as_secs() < seconds {
-            let packet = &packets[round % packets.len()];
-            round += 1;
-            let Some(frame) = decode_surface(&mut codec, std::slice::from_ref(packet)) else { continue };
-            stream = frame.surface().and_then(|s| s.as_any().downcast_ref::<Surface>()).map(|s| s.stream.clone()).or(stream);
-            let mut held = gpu.lift_with(&frame, true).unwrap();
-            let out = gpu.land(&mut held).unwrap();
-            gpu.put_down(held);
-            dark += u64::from(out.data[0] < 20);
-            shown += 1;
-            if let Some(stream) = &stream {
-                assert!(stream.live.load(Ordering::Acquire) <= MAX_HELD, "decoder surfaces are piling up");
-                assert!(stream.slots.lock().unwrap().len() <= MAX_SURFACES, "shared textures are piling up");
-            }
-        }
-        println!("{shown} pictures in {seconds} s, {dark} dark, shared textures {}", stream.map_or(0, |s| s.slots.lock().unwrap().len()));
-        assert_eq!(dark, 0);
     }
 }

@@ -348,36 +348,30 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_failed_download_says_so_plainly() {
-        let dir = scratch("offline");
-        let err = download_vb_cable(Some(&dir), &dir, &failing(|| FetchError::Offline("no route to host".into())), &Pins::default()).unwrap_err();
-        assert_eq!(err, "Couldn't reach vb-audio.com. Check the internet connection and try again.");
-    }
-
-    #[test]
-    fn an_unchecked_certificate_says_so() {
-        let dir = scratch("cert");
-        let err = download_vb_cable(Some(&dir), &dir, &failing(|| FetchError::Certificate("unable to get local issuer certificate".into())), &Pins::default()).unwrap_err();
-        assert!(err.starts_with("Telescope couldn't verify vb-audio.com's certificate"));
+    fn download_errors_report_plainly() {
+        let cases: &[(&str, fn() -> FetchError, &str)] = &[
+            ("offline", || FetchError::Offline("no route to host".into()), "Couldn't reach vb-audio.com. Check the internet connection and try again."),
+            ("cert", || FetchError::Certificate("unable to get local issuer certificate".into()), "Telescope couldn't verify vb-audio.com's certificate"),
+            ("refused", || FetchError::Http(404), "Couldn't download VB-Cable"),
+        ];
+        for (name, err_fn, want) in cases {
+            let dir = scratch(name);
+            let err = download_vb_cable(Some(&dir), &dir, &failing(*err_fn), &Pins::default()).unwrap_err();
+            match *name {
+                "offline" => assert_eq!(err, *want, "{name}"),
+                "cert" => assert!(err.starts_with(want), "{name}: {err}"),
+                _ => assert!(err.contains(want), "{name}: {err}"),
+            }
+        }
         let bad = rustls::Error::InvalidCertificate(rustls::CertificateError::UnknownIssuer);
-        assert!(matches!(fetch_error(ureq::Error::Rustls(bad)), FetchError::Certificate(_)));
-    }
+        assert!(matches!(fetch_error(ureq::Error::Rustls(bad)), FetchError::Certificate(_)), "rustls maps to Certificate");
+        assert!(matches!(fetch_error(ureq::Error::StatusCode(404)), FetchError::Http(404)), "404 maps to Http(404)");
 
-    #[test]
-    fn a_refused_download_doesnt_blame_the_internet() {
-        let dir = scratch("refused");
-        let err = download_vb_cable(Some(&dir), &dir, &failing(|| FetchError::Http(404)), &Pins::default()).unwrap_err();
-        assert!(err.contains("Couldn't download VB-Cable"));
-        assert!(matches!(fetch_error(ureq::Error::StatusCode(404)), FetchError::Http(404)));
-    }
-
-    #[test]
-    fn a_download_far_bigger_than_the_pack_stops() {
         let dir = scratch("big");
         let seen = RefCell::new(Vec::new());
         let pins = Pins { max_pack: good().len() as u64 - 1, ..pinned(&good()) };
         let err = download_vb_cable(Some(&dir), &dir, &serving(good(), &seen), &pins).unwrap_err();
-        assert!(err.contains("Couldn't download VB-Cable"));
+        assert!(err.contains("Couldn't download VB-Cable"), "oversized pack: {err}");
     }
 
     #[test]

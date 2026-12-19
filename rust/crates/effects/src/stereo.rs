@@ -438,7 +438,3 @@ pub fn render(left: &Frame, right: &Frame, look: Look, size: (u32, u32), tune: &
 #[cfg(test)]
 #[path = "stereo_tests.rs"]
 mod tests;
-
-#[cfg(test)]
-#[path = "stereo_speed_tests.rs"]
-mod speed_tests;

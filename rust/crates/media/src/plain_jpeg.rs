@@ -118,30 +118,23 @@ mod tests {
     use crate::testenc;
 
     #[test]
-    fn it_reads_a_jpeg_within_a_level_or_two_of_ffmpeg() {
+    fn it_reads_a_jpeg_and_picture_matching_ffmpeg_and_limits() {
         for (w, h) in [(64, 48), (33, 17)] {
             let jpeg = testenc::jpeg_yuv(90, 100, 180, w, h);
             let (ours, theirs) = (frame(&jpeg).unwrap(), Mjpeg::new().unwrap().decode_jpeg(&jpeg).unwrap());
             assert_eq!((ours.width, ours.height, ours.format), (theirs.width, theirs.height, theirs.format));
             assert!(ours.data.iter().zip(theirs.data.iter()).all(|(a, b)| a.abs_diff(*b) <= 2));
         }
-    }
-
-    #[test]
-    fn a_picture_comes_back_as_rgba() {
-        // Y 81, U 90, V 240 in a JPEG's full range is a strong red, which an RGB conversion written into RGBA rows smears into other colours
+        // Y 81, U 90, V 240 in full range is strong red -> RGBA
         let f = picture(&testenc::jpeg_yuv(81, 90, 240, 16, 16)).unwrap();
         assert_eq!((f.width, f.height, f.format), (16, 16, PixelFormat::Rgba));
         for px in f.data.as_chunks::<4>().0 {
             assert!(px[..3].iter().zip([238, 14, 14]).all(|(&a, b)| a.abs_diff(b) <= 3) && px[3] == 255, "came out {px:?}");
         }
-    }
-
-    #[test]
-    fn a_picture_is_not_held_to_a_streams_limits() {
-        let jpeg = testenc::jpeg(128, 20000, 2);
-        assert!(frame(&jpeg).is_none());
-        assert_eq!(picture(&jpeg).map(|f| (f.width, f.height)), Some((20000, 2)));
+        // Picture is not held to stream limits
+        let wide = testenc::jpeg(128, 20000, 2);
+        assert!(frame(&wide).is_none());
+        assert_eq!(picture(&wide).map(|f| (f.width, f.height)), Some((20000, 2)));
     }
 
     #[test]
@@ -157,7 +150,6 @@ mod tests {
 #[cfg(test)]
 mod conversion_tests {
     use super::*;
-    use std::time::Instant;
 
     fn pixels(w: usize, h: usize, step: usize) -> Vec<u8> {
         let mut x = 12345u32;
@@ -207,29 +199,6 @@ mod conversion_tests {
             for step in [1, 3] {
                 let px = pixels(w, h, step);
                 assert!(to_i420(w, h, step, &px) == to_i420_reference(w, h, step, &px), "{w}x{h} at {step} bytes a pixel");
-            }
-        }
-    }
-
-    /// cargo test --release -p telescope-media --lib -- --ignored --nocapture what_the_jpeg_chroma_costs
-    #[test]
-    #[ignore = "a measurement"]
-    fn what_the_jpeg_chroma_costs() {
-        for (w, h) in [(1920, 1080), (3840, 2160)] {
-            for step in [3, 1] {
-                let px = pixels(w, h, step);
-                let mut times = Vec::new();
-                let mut hash = 0u64;
-                for round in 0..15 {
-                    let began = Instant::now();
-                    let out = to_i420(w, h, step, &px);
-                    times.push(began.elapsed().as_secs_f64() * 1e3);
-                    if round == 0 {
-                        hash = out.iter().fold(1469598103934665603u64, |a, &b| (a ^ b as u64).wrapping_mul(1099511628211));
-                    }
-                }
-                times.sort_by(|a, b| a.partial_cmp(b).unwrap());
-                println!("{w}x{h} {} bytes a pixel: median {:.2} ms, best {:.2} ms, hash {hash:016x}", step, times[7], times[0]);
             }
         }
     }

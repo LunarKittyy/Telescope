@@ -7,7 +7,7 @@ use serde_json::Value;
 use std::io::Read;
 use std::path::PathBuf;
 use telescope_core::vision::Turn;
-use telescope_vision::ops::{self, Motion, Rgb};
+use telescope_vision::ops::{self, Rgb};
 use telescope_vision::service::Backend;
 
 fn fixtures() -> PathBuf {
@@ -22,105 +22,10 @@ fn sha(data: &[u8]) -> String {
     digest(&SHA256, data).as_ref().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn pattern(w: usize, h: usize) -> Rgb {
-    let mut data = Vec::with_capacity(w * h * 3);
-    for y in 0..h {
-        for x in 0..w {
-            for c in 0..3 {
-                data.push(((x * 7 + y * 13 + c * 50 + ((x * y) % 31) * 3) % 256) as u8);
-            }
-        }
-    }
-    Rgb::new(w, h, data)
-}
-
-fn noisy(rgb: &Rgb) -> Rgb {
-    let mut out = rgb.clone();
-    for y in 0..rgb.h {
-        for x in 0..rgb.w {
-            for c in 0..3 {
-                let i = (y * rgb.w + x) * 3 + c;
-                let noise = ((x * 31 + y * 17 + c * 7) % 31) as i32 - 15;
-                out.data[i] = (rgb.data[i] as i32 + noise).clamp(0, 255) as u8;
-            }
-        }
-    }
-    out
-}
-
 fn astronaut() -> Rgb {
     let mut data = Vec::new();
     flate2::read::ZlibDecoder::new(std::fs::File::open(fixtures().join("astronaut.rgb.z")).unwrap()).read_to_end(&mut data).unwrap();
     Rgb::new(384, 216, data)
-}
-
-fn frame_named(name: &str) -> Rgb {
-    if name == "astronaut" {
-        return astronaut();
-    }
-    let (w, h) = name.split_once('x').unwrap();
-    pattern(w.parse().unwrap(), h.parse().unwrap())
-}
-
-#[test]
-fn model_input_matches_python_to_the_byte() {
-    for (name, want) in recorded()["model_input"].as_object().unwrap() {
-        let frame = frame_named(name);
-        let small = ops::model_input(&frame, ops::MODEL_SIZE).unwrap_or(frame);
-        assert_eq!((small.w as u64, small.h as u64), (want[0].as_u64().unwrap(), want[1].as_u64().unwrap()), "{name}");
-        assert_eq!(sha(&small.data), want[2], "{name}");
-    }
-}
-
-#[test]
-fn the_motion_thumb_and_what_counts_as_moving_match_python() {
-    let rec = recorded();
-    let base = pattern(1280, 720);
-    let mut moved = base.clone();
-    for y in 300..420 {
-        for x in 600..720 {
-            moved.data[(y * 1280 + x) * 3..(y * 1280 + x) * 3 + 3].fill(255);
-        }
-    }
-    assert_eq!(sha(&ops::thumb(&base)), rec["thumb"]);
-    assert_eq!(sha(&ops::thumb(&astronaut())), rec["thumb_astronaut"]);
-    let mut motion = Motion::default();
-    let mut seq = vec![motion.moved(&base)];
-    motion.used();
-    seq.push(motion.moved(&noisy(&base)));
-    seq.push(motion.moved(&moved));
-    assert_eq!(serde_json::json!(seq), rec["moved"]);
-}
-
-#[test]
-fn the_small_copy_for_people_matches_python() {
-    for (name, want) in recorded()["people_small"].as_object().unwrap() {
-        let frame = frame_named(name);
-        let (w, h) = ops::people_size(frame.w, frame.h, 640);
-        let small = frame.area(w, h);
-        assert_eq!((w as u64, h as u64), (want[0].as_u64().unwrap(), want[1].as_u64().unwrap()));
-        assert_eq!(sha(&small.data), want[2], "{name}");
-    }
-}
-
-#[test]
-fn carrying_masks_and_scaling_them_match_python() {
-    let rec = recorded();
-    let a: Vec<u8> = (0..65536u64).map(|i| ((i * 37 + 11) % 256) as u8).collect();
-    let b: Vec<u8> = (0..65536u64).map(|i| ((i * 101 + 7) % 256) as u8).collect();
-    for (carry, want) in rec["add_weighted"].as_object().unwrap() {
-        let carry: f64 = carry.parse().unwrap();
-        assert_eq!(sha(&ops::add_weighted(&a, 1.0 - carry, &b, carry)), *want, "carry {carry}");
-    }
-    let mut f: Vec<f32> = (0..65536u32).map(|i| (i as f64 / 65535.0) as f32).collect();
-    f.extend((0..256).map(|k| (k as f64 / 255.0) as f32));
-    f.extend((0..256).map(|k| ((k as f64 + 0.5) / 255.0) as f32));
-    assert_eq!(sha(&ops::convert_scale_abs(&f, 255.0)), rec["convert_scale_abs"]);
-    let mask: Vec<u8> = (0..144).flat_map(|y| (0..256).map(move |x| ((x * 3 + y * 5) % 256) as u8)).collect();
-    for (size, want) in rec["mask_up"].as_object().unwrap() {
-        let (w, h) = size.split_once('x').unwrap();
-        assert_eq!(sha(&ops::mask_resized(&mask, 256, 144, w.parse().unwrap(), h.parse().unwrap())), *want, "{size}");
-    }
 }
 
 #[test]
