@@ -1,6 +1,7 @@
 //! Everything on the event bus: one variant per EventBus signal.
 
 use crate::host::{Pick, RequestId, View};
+use crate::source::SourceAbout;
 use crate::stats::Snapshot;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,10 +17,12 @@ pub struct LensBox {
 }
 
 /// A StreamSource as the phone picker lists it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SourceName {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub about: SourceAbout,
 }
 
 /// Something found on the network that Sources offers with an Add button: a plugin that finds it puts it on the bus (FoundSources) and

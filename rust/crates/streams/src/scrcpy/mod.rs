@@ -27,7 +27,7 @@ use telescope_core::event::Event;
 use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
-use telescope_core::source::{ControlClient, StreamSource, SCRCPY_SOURCE};
+use telescope_core::source::{ControlClient, SourceAbout, StreamSource, SCRCPY_SOURCE};
 use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 
@@ -525,6 +525,10 @@ impl StreamSource for ScrcpySource {
 
     fn name(&self) -> String {
         tr("Android through scrcpy")
+    }
+
+    fn about(&self) -> SourceAbout {
+        SourceAbout::found("phone", tr("Android phone"))
     }
 
     fn url(&self) -> String {

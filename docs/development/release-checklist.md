@@ -135,7 +135,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### Phone camera controls
 
-<!-- due: android/app/src/main/kotlin/com/telescope/AeHandoff.kt android/app/src/main/kotlin/com/telescope/CameraControls.kt android/app/src/main/kotlin/com/telescope/CogPanel.kt android/app/src/main/kotlin/com/telescope/ControlScales.kt android/app/src/main/kotlin/com/telescope/ControlViews.kt android/app/src/main/kotlin/com/telescope/DeviceOrientation.kt android/app/src/main/kotlin/com/telescope/FakeCameraControls.kt android/app/src/main/kotlin/com/telescope/FlipHold.kt android/app/src/main/kotlin/com/telescope/LensZoom.kt android/app/src/main/kotlin/com/telescope/OverlayGeometry.kt android/app/src/main/kotlin/com/telescope/PhoneCameraControls.kt android/app/src/main/kotlin/com/telescope/PhoneControls.kt android/app/src/main/kotlin/com/telescope/PreviewControlsView.kt android/app/src/main/kotlin/com/telescope/PreviewLayoutRules.kt android/app/src/main/kotlin/com/telescope/PreviewLook.kt android/app/src/main/kotlin/com/telescope/PreviewOptions.kt android/app/src/main/kotlin/com/telescope/PreviewOverlayView.kt android/app/src/main/kotlin/com/telescope/PreviewPass.kt android/app/src/main/kotlin/com/telescope/PreviewPassHost.kt android/app/src/main/kotlin/com/telescope/ZoomViews.kt rust/tools/test_fake_controls.py rust/crates/effects/src/transforms.rs -->
+<!-- due: android/app/src/main/kotlin/com/telescope/AeHandoff.kt android/app/src/main/kotlin/com/telescope/CameraControls.kt android/app/src/main/kotlin/com/telescope/CogPanel.kt android/app/src/main/kotlin/com/telescope/ControlScales.kt android/app/src/main/kotlin/com/telescope/ControlViews.kt android/app/src/main/kotlin/com/telescope/DeviceOrientation.kt android/app/src/main/kotlin/com/telescope/FakeCameraControls.kt android/app/src/main/kotlin/com/telescope/FlipHold.kt android/app/src/main/kotlin/com/telescope/LensReset.kt android/app/src/main/kotlin/com/telescope/LensZoom.kt android/app/src/main/kotlin/com/telescope/OverlayGeometry.kt android/app/src/main/kotlin/com/telescope/PhoneCameraControls.kt android/app/src/main/kotlin/com/telescope/PhoneControls.kt android/app/src/main/kotlin/com/telescope/PreviewControlsView.kt android/app/src/main/kotlin/com/telescope/PreviewLayoutRules.kt android/app/src/main/kotlin/com/telescope/PreviewLook.kt android/app/src/main/kotlin/com/telescope/PreviewOptions.kt android/app/src/main/kotlin/com/telescope/PreviewOverlayView.kt android/app/src/main/kotlin/com/telescope/PreviewPass.kt android/app/src/main/kotlin/com/telescope/PreviewPassHost.kt android/app/src/main/kotlin/com/telescope/ZoomViews.kt rust/tools/test_fake_controls.py rust/crates/effects/src/transforms.rs -->
 
 - [ ] On a real phone, tapping to focus and switching A off on any control never flashes the picture dark, also with Peaking on.
 - [ ] In a dim room, switching A off for exposure keeps the picture as bright as it was. If the camera never reports a locked frame, A off still takes effect as Hold and the picture doesn't move. With the phone set to a language that writes a decimal comma, the dials show it.
@@ -202,7 +202,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### LensLink Camera
 
-<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/lenslink/** rust/crates/streams/src/usbmux/** -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/lenslink/** rust/crates/streams/src/usbmux/** -->
 
 - [ ] With the LensLink app's camera started on an iPhone, **Add a source**, **iPhone with LensLink** lists the phone under Found on your network. **Add** picks it and Start shows the picture. With the app set to HEVC, HDR or Log, Telescope switches it to H.264 in standard colour and the picture arrives. While the app is waiting for the camera the preview shows "Start the camera in LensLink". Stop works at any point.
 - [ ] Adding the same phone by its IP address works too. It is still there after a restart, can be renamed, hidden and removed, and a phone added from the list is still reached after its address changes.
@@ -212,7 +212,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 ### Network stream
 
-<!-- due: rust/crates/streams/src/lib.rs rust/crates/core/src/h264.rs rust/crates/streams/src/network/** -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/core/src/h264.rs rust/crates/streams/src/network/** -->
 
 - [ ] **Add a source**, **Network stream**, **RTSP** with a camera's address adds it, Start shows the picture and Stop works while it is still connecting. A camera that sends HEVC shows the H.264 note.
 - [ ] **SRT** and **RTMP** with a port: the address under the port is this computer's and follows the port typed. Start waits for the app, the picture arrives once it sends to the copied address and returns after the app stops and starts again.

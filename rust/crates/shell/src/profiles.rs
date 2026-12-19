@@ -4,7 +4,7 @@
 use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
 use telescope_core::config::CONFIG_VERSION;
-use telescope_core::source::SourceType;
+use telescope_core::source::is_phone_id;
 
 /// devices.<id>.plugin_configs, made if missing (and replacing anything in the way that isn't an object).
 pub fn device_section<'a>(cfg: &'a mut Value, id: &str) -> &'a mut Map<String, Value> {
@@ -126,11 +126,6 @@ pub fn forget_device(cfg: &mut Value, id: &str) -> bool {
     let b = cfg.get_mut("output_slots").and_then(Value::as_object_mut).and_then(|d| d.remove(id)).is_some();
     let c = set_kept(cfg, |kept| kept.retain(|k| k != id));
     a || b || c
-}
-
-/// A source id that is a phone's own: browsers and webcams carry a prefix (`browser:..`, `webcam:..`), a phone's id has none.
-fn is_phone_id(id: &str) -> bool {
-    SourceType::of(id) == SourceType::Phone
 }
 
 /// The top-level list of phone ids whose settings the start's cleanup must leave alone.

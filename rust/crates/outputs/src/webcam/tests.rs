@@ -257,6 +257,7 @@ fn the_source_reads_through_the_plugin() {
     assert_eq!(control.send(&json!({"action": "resolution", "width": 1, "height": 1})), Ok(()));
     assert_eq!(src.auto_canvas(), None);
     assert!(src.lost_hint().contains("plugged in"));
+    assert_eq!((src.about().description, src.about().added), ("Webcam".into(), false));
     assert!(src.open_feed().is_err(), "the stand-in opener has no camera");
     assert_eq!(src.waiting_text(), webcam_capture::BUSY_TEXT);
 }

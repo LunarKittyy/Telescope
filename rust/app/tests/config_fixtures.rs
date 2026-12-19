@@ -35,7 +35,7 @@ fn a_test_build_finds_no_adb_of_its_own() {
 #[test]
 fn the_app_ends_up_where_the_fixture_says() {
     let folders = fixtures();
-    assert!(folders.len() >= 9, "{folders:?}");
+    assert!(folders.len() >= 11, "{folders:?}");
     for folder in folders {
         let name = folder.file_name().unwrap().to_string_lossy().into_owned();
         let out = std::process::Command::new(env!("CARGO_BIN_EXE_telescope-rs")).arg("config-snapshot").arg(&folder).output().unwrap();

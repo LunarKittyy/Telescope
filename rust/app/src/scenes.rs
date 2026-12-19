@@ -9,7 +9,7 @@ use telescope_core::frame::PixelFormat;
 use telescope_core::i18n::{tr, Fields};
 use telescope_core::output::{Outputs, Slot, VideoOutput};
 use telescope_core::services::Services;
-use telescope_core::source::{PairedPhone, RouteSpec};
+use telescope_core::source::{PairedPhone, RouteSpec, SourceAbout};
 use telescope_core::link::PhoneSession;
 use telescope_system::updates::{Asset, InstallResult, Manifest};
 use telescope_system::shortcuts::{RemoteActions, ShortcutsPlugin};
@@ -987,7 +987,7 @@ fn found_phone(name: &'static str, small: bool) -> Setup {
 fn add_source_kinds() -> Setup {
     let mut setup = add_phone(false, true);
     setup.then = Some(Box::new(move |w| {
-        w.emit(telescope_core::Event::StreamSourcesChanged { sources: vec![telescope_core::event::SourceName { id: telescope_core::source::BROWSER_SOURCE.into(), name: "Browser camera".into() }] });
+        w.emit(telescope_core::Event::StreamSourcesChanged { sources: vec![browser_camera()] });
         w.call_ui("connection", "card", "add-source");
         wait(w, 200);
     }));
@@ -1624,6 +1624,19 @@ pub fn run(words: &[String]) -> Result<(), String> {
     if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) }
 }
 
+fn browser_camera() -> telescope_core::event::SourceName {
+    let about = SourceAbout { icon: "wifi".into(), description: tr("Any device with a browser"), added: true };
+    telescope_core::event::SourceName { id: telescope_core::source::BROWSER_SOURCE.into(), name: "Browser camera".into(), about }
+}
+
+/// What a plugin offers itself, by what its ids start with.
+fn offered(w: &std::rc::Rc<telescope_shell::window::Window>, prefix: &str) -> Vec<telescope_core::event::SourceName> {
+    w.streams.plugin_sources.borrow().iter().filter(|(id, _)| id.starts_with(prefix)).map(|(id, source)| {
+        let source = source.lock().unwrap();
+        telescope_core::event::SourceName { id: id.clone(), name: source.name(), about: source.about() }
+    }).collect()
+}
+
 /// Phones, the Browser camera and webcams as the sources scenes have them: (config, the plugins' sources).
 fn sources_setup(phones: usize, webcams: usize) -> (Value, Vec<telescope_core::event::SourceName>) {
     let mut config = main_window_config(false);
@@ -1633,10 +1646,10 @@ fn sources_setup(phones: usize, webcams: usize) -> (Value, Vec<telescope_core::e
     }).collect();
     config["plugin_configs"]["connection"] = json!({"computer_id": "computer-id", "computer_name": "newmoon", "phones": list,
         "selected_phone": if phones > 1 { "phone-2" } else { "phone-1" }});
-    let mut sources = vec![telescope_core::event::SourceName { id: telescope_core::source::BROWSER_SOURCE.into(), name: "Browser camera".into() }];
+    let mut sources = vec![browser_camera()];
     for i in 0..webcams {
         let name = ["HD USB Camera", "Integrated Camera"].get(i).map_or_else(|| format!("Camera {}", i + 1), |n| n.to_string());
-        sources.push(telescope_core::event::SourceName { id: format!("webcam:cam{i}"), name });
+        sources.push(telescope_core::event::SourceName { id: format!("webcam:cam{i}"), name, about: SourceAbout::found("video", tr("Webcam")) });
     }
     (config, sources)
 }
@@ -1716,8 +1729,7 @@ fn lenslink_setup(page: Page, width: f32, height: f32, pick: bool, call: fn(&std
         then: Some(Box::new(move |w| {
             // Next to the LensLink source the plugin offers itself
             let mut all = sources.clone();
-            all.extend(w.streams.plugin_sources.borrow().iter().filter(|(id, _)| id.starts_with("lenslink:"))
-                .map(|(id, source)| telescope_core::event::SourceName { id: id.clone(), name: source.lock().unwrap().name() }));
+            all.extend(offered(w, "lenslink:"));
             w.emit(telescope_core::Event::StreamSourcesChanged { sources: all });
             w.emit(telescope_core::Event::FoundKindSources { kind: "lenslink".into(), sources: vec![telescope_core::event::FoundSource {
                 id: "lenslink:iPad".into(), name: "iPad".into(), kind: "iPhone with LensLink".into(), address: "192.168.1.30".into(), icon: "video".into() }] });
@@ -1776,8 +1788,7 @@ fn network_setup(page: Page, width: f32, height: f32, call: fn(&std::rc::Rc<tele
         then: Some(Box::new(move |w| {
             // Next to the sources the plugin offers itself
             let mut all = sources.clone();
-            all.extend(w.streams.plugin_sources.borrow().iter().filter(|(id, _)| id.starts_with("network:"))
-                .map(|(id, source)| telescope_core::event::SourceName { id: id.clone(), name: source.lock().unwrap().name() }));
+            all.extend(offered(w, "network:"));
             all.sort_by(|a, b| a.id.cmp(&b.id));
             w.emit(telescope_core::Event::StreamSourcesChanged { sources: all });
             call(w);

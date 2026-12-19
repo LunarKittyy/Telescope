@@ -262,6 +262,26 @@ pub fn derive_camera_control_view(state: &Value) -> Option<CameraControlView> {
     })
 }
 
+/// What the card has exposure, white balance or focus on. Hold is Camera2's lock.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Mode {
+    Auto,
+    Point,
+    Manual,
+    Hold,
+}
+
+/// What a switch to another lens leaves of a mode, `manual` and `lock` being what that lens can do: the phone's LensReset.kt on
+/// this side, both checked by docs/lens-reset.json.
+fn mode_after_switch(mode: Mode, manual: bool, lock: bool) -> Mode {
+    match mode {
+        Mode::Manual if manual => Mode::Manual,
+        Mode::Hold if lock => Mode::Hold,
+        // Also a point, which belongs to the old lens's picture
+        _ => Mode::Auto,
+    }
+}
+
 /// LogSliderRow: a log-scale slider with a box beside it that shows the value scaled (nanoseconds as milliseconds).
 #[derive(Clone, Debug)]
 struct LogRow {
@@ -961,7 +981,6 @@ impl CameraControl {
         };
         if let (Some(cam), true) = (&cam, self.stream.is_some()) {
             self.on_lens_selected(cam);
-            self.set_point_available(is_true(cam, "supportsFocusPoint"), Some(is_true(cam, "supportsMeterPoint")));
             self.push_settings_to_phone();
             self.live = self.config();
             return; // the widgets already hold the preset; the phone's next state comes from the new lens
@@ -1195,20 +1214,57 @@ impl CameraControl {
         self.info_tip = lines.join("\n");
     }
 
+    fn exp_mode(&self) -> Mode {
+        match (self.exp.index, self.manual_exp) {
+            (0, _) => Mode::Auto,
+            (_, true) => Mode::Manual,
+            (_, false) => Mode::Hold,
+        }
+    }
+
+    fn wb_mode(&self) -> Mode {
+        match (self.wb.index, self.manual_wb) {
+            (0, _) => Mode::Auto,
+            (_, true) => Mode::Manual,
+            (_, false) => Mode::Hold,
+        }
+    }
+
+    fn focus_mode_on_card(&self) -> Mode {
+        match (self.focus.index, self.manual_focus) {
+            (0, _) => Mode::Auto,
+            (1, _) => Mode::Point,
+            (_, true) => Mode::Manual,
+            (_, false) => Mode::Hold,
+        }
+    }
+
+    /// The phone lets go of a point on any lens switch, not only onto a lens that can't take one.
+    fn drop_point_focus(&mut self) {
+        if self.focus_mode_on_card() == Mode::Point {
+            self.point_focus = false;
+            self.set_focus_index(0);
+        }
+    }
+
     fn update_camera_caps(&mut self, caps: Caps) {
         // A lens without manual control can still hold what auto has now
         (self.hold_exp, self.hold_wb, self.hold_focus) = (!caps.manual_sensor, !caps.manual_wb, !caps.manual_focus);
-        if self.hold_exp {
+        if mode_after_switch(self.exp_mode(), caps.manual_sensor, caps.ae_lock) == Mode::Auto {
             self.set_exp(false);
             self.set_manual_exp_widgets(false);
+        }
+        if self.hold_exp {
             self.exp.tips[1] = tr("No manual exposure on this lens. Hold freezes the current exposure.");
         } else {
             self.exp.tips[1].clear();
         }
 
-        if self.hold_wb {
+        if mode_after_switch(self.wb_mode(), caps.manual_wb, caps.awb_lock) == Mode::Auto {
             self.set_wb_mode(false);
             self.set_manual_wb_widgets(false);
+        }
+        if self.hold_wb {
             self.wb.tips[1] = tr("No manual white balance on this lens. Hold freezes the current white balance.");
         } else {
             self.wb.tips[1].clear();
@@ -1217,12 +1273,16 @@ impl CameraControl {
         let focus = self.slider_to_diopters(self.focus_slider.value);
         self.focus_max_diopters = if caps.min_focus_distance > 0.0 { caps.min_focus_distance } else { 10.0 };
         self.set_focus_slider_value(focus.min(self.focus_max_diopters)); // same distance on the new scale
-        if self.hold_focus {
+        // A point is only let go of on a switch (drop_point_focus): this also runs for the lens the card is on already
+        let focus_mode = self.focus_mode_on_card();
+        if focus_mode != Mode::Point && mode_after_switch(focus_mode, caps.manual_focus, caps.af_lock) == Mode::Auto {
             if self.focus.index == 2 {
                 self.set_focus_index(0);
             }
             self.manual_focus = false;
             self.focus_slider.enabled = false;
+        }
+        if self.hold_focus {
             self.focus.tips[2] = tr("No manual focus on this lens. Hold freezes the current focus.");
         } else {
             self.focus.tips[2].clear();
@@ -1242,6 +1302,7 @@ impl CameraControl {
             return;
         }
         let id = cam.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+        let switching = self.lens_id.as_deref() != Some(id.as_str());
         self.lens_id = Some(id.clone());
         // The person's pick, even when it is the lens the phone shows already
         if let Value::Object(person) = &mut self.person {
@@ -1251,6 +1312,10 @@ impl CameraControl {
         self.out.events.push(Event::CameraSwitched { camera: cam.clone() });
         let range = |k: &str, d: i64| cam.get(k).and_then(Value::as_f64).map_or(d, |v| v as i64);
         self.set_lens_ranges(cam, get_f64(cam, "aeCompStep", 0.167), (range("aeCompMin", -8), range("aeCompMax", 8)));
+        if switching {
+            self.drop_point_focus();
+        }
+        self.set_point_available(is_true(cam, "supportsFocusPoint"), Some(is_true(cam, "supportsMeterPoint")));
     }
 
     fn on_exp_mode(&mut self) {
@@ -1945,6 +2010,10 @@ struct Caps {
     manual_sensor: bool,
     manual_wb: bool,
     manual_focus: bool,
+    /// A phone that doesn't say is taken to lock.
+    ae_lock: bool,
+    awb_lock: bool,
+    af_lock: bool,
     min_focus_distance: f64,
     flash: bool,
     ois: bool,
@@ -1956,6 +2025,9 @@ impl Caps {
             manual_sensor: get_bool(cam, "supportsManualSensor", true),
             manual_wb: get_bool(cam, "supportsManualWB", true),
             manual_focus: get_bool(cam, "supportsManualFocus", false),
+            ae_lock: get_bool(cam, "supportsAeLock", true),
+            awb_lock: get_bool(cam, "supportsAwbLock", true),
+            af_lock: get_bool(cam, "supportsAfLock", true),
             min_focus_distance: get_f64(cam, "minFocusDistance", 10.0),
             flash: get_bool(cam, "supportsFlash", false),
             ois: get_bool(cam, "hasOis", true),
@@ -2037,6 +2109,7 @@ impl Plugin for CameraControl {
                     }
                     let range = |k: &str, d: i64| camera.get(k).and_then(Value::as_f64).map_or(d, |v| v as i64);
                     self.set_lens_ranges(camera, get_f64(camera, "aeCompStep", 0.167), (range("aeCompMin", -8), range("aeCompMax", 8)));
+                    self.drop_point_focus();
                     self.set_point_available(is_true(camera, "supportsFocusPoint"), Some(is_true(camera, "supportsMeterPoint")));
                 } else {
                     return;
@@ -2332,6 +2405,51 @@ mod shortcut_tests;
 #[cfg(test)]
 mod hold_tests {
     use super::*;
+
+    // docs/lens-reset.json is also read by the phone's LensResetTest.kt
+    #[test]
+    fn a_lens_switch_leaves_the_card_what_the_phone_keeps() {
+        let fixture: Value = serde_json::from_str(include_str!("../../../../../docs/lens-reset.json")).unwrap();
+        let everything = json!({"id": "old", "supportsManualSensor": true, "supportsManualWB": true, "supportsManualFocus": true,
+                                "supportsAeLock": true, "supportsAwbLock": true, "supportsAfLock": true, "supportsFocusPoint": true});
+        let mode = |v: &Value| match v.as_str() {
+            Some("manual") => Mode::Manual,
+            Some("hold") => Mode::Hold,
+            Some("point") => Mode::Point,
+            _ => Mode::Auto,
+        };
+        for case in fixture["cases"].as_array().unwrap() {
+            let mut lens = case["lens"].clone();
+            lens["id"] = "new".into();
+            // Picked on the computer, or heard of as a switch from elsewhere (Auto zoom)
+            for picked in [true, false] {
+                let mut c = CameraControl::new();
+                c.stream = Some("stream".into());
+                c.lens_id = Some("old".into());
+                c.set_lens_ranges(&everything, 0.167, (-8, 8));
+                c.set_point_available(true, Some(true));
+                let before = |group: &str| mode(&case["before"][group]);
+                c.set_exp(before("exposure") != Mode::Auto);
+                c.set_manual_exp_widgets(before("exposure") == Mode::Manual);
+                c.set_wb_mode(before("wb") != Mode::Auto);
+                c.set_manual_wb_widgets(before("wb") == Mode::Manual);
+                c.set_focus_index(match before("focus") { Mode::Auto => 0, Mode::Point => 1, _ => 2 });
+                c.manual_focus = before("focus") == Mode::Manual;
+                c.point_focus = before("focus") == Mode::Point;
+                if picked {
+                    c.on_lens_selected(&lens);
+                } else {
+                    c.on_event(&mut telescope_core::testing::FakeHost::new(), &Event::CameraSwitched { camera: lens.clone() });
+                }
+                let after = |group: &str| case["after"].get(group).map_or_else(|| before(group), mode);
+                let what = format!("{}, picked {picked}", case["name"]);
+                assert_eq!(c.exp_mode(), after("exposure"), "{what}: exposure");
+                assert_eq!(c.wb_mode(), after("wb"), "{what}: wb");
+                assert_eq!(c.focus_mode_on_card(), after("focus"), "{what}: focus");
+                assert_eq!(c.focus.enabled[1], lens["supportsFocusPoint"] == true, "{what}: Point offered");
+            }
+        }
+    }
 
     #[test]
     fn hold_is_greyed_out_only_where_the_lens_can_neither_go_manual_nor_lock() {

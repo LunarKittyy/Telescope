@@ -748,10 +748,6 @@ class CameraStreamService : Service() {
     fun getStreamSize(): android.util.Size =
         controller?.getStreamSize() ?: android.util.Size(streamWidth, streamHeight)
 
-    // Switches the streaming lens through the serialized control handler (bumps revs for adoption).
-    fun switchCamera(id: String): ControlResult =
-        phoneControls?.apply("camera", mapOf("id" to id)) ?: ControlResult(ok = false, error = "camera not ready")
-
     // A lens that doesn't list the current size gets the closest one it does, or its session would fail
     private fun selectCamera(ctrl: CameraSessionController, entry: CameraEntry) {
         keepSavedSelection = false

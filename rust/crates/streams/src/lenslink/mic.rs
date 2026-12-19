@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
-use telescope_core::audio::{AudioFeed, AudioPacket, SourceAudio};
+use telescope_core::audio::{AudioFeed, AudioPacket};
 use telescope_core::i18n::tr;
 use telescope_core::media::{FeedEnd, FeedStopper, OpenStop};
 
@@ -145,6 +145,11 @@ impl Mic {
         Self { usb, listener: Mutex::default(), made: AtomicU64::new(0), shown: AtomicUsize::new(0), silence }
     }
 
+    /// What the audio worker goes by. The host is what it picks its buffer by: USB arrives more evenly.
+    pub(super) fn key(&self) -> &'static str {
+        if self.usb { "lenslink://127.0.0.1/audio" } else { "lenslink://wifi/audio" }
+    }
+
     pub(super) fn connection(self: &Arc<Self>) -> Connection {
         let number = self.made.fetch_add(1, Ordering::SeqCst) + 1;
         Connection { mic: self.clone(), number, shown: false, ended: false }
@@ -181,28 +186,6 @@ impl Mic {
         } else {
             Err(tr("Turn on Send phone mic to OBS in LensLink"))
         }
-    }
-}
-
-/// What the Microphone plugin reads the phone's mic through.
-pub(super) struct Mics(pub(super) Arc<Mic>);
-
-impl SourceAudio for Mics {
-    fn open(&self, source_id: &str) -> Option<Result<Box<dyn AudioFeed>, String>> {
-        self.open_stoppable(source_id, &OpenStop::default())
-    }
-
-    fn open_stoppable(&self, source_id: &str, stop: &OpenStop) -> Option<Result<Box<dyn AudioFeed>, String>> {
-        self.has(source_id).then(|| self.0.listen(stop))
-    }
-
-    fn has(&self, source_id: &str) -> bool {
-        source_id == super::SOURCE_ID
-    }
-
-    fn key(&self, _source_id: &str) -> String {
-        // The host is what the audio worker picks its buffer by: USB arrives more evenly
-        if self.0.usb { "lenslink://127.0.0.1/audio" } else { "lenslink://wifi/audio" }.into()
     }
 }
 

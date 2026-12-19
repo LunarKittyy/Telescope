@@ -1611,7 +1611,10 @@ impl Window {
 
     fn announce_sources(&self) {
         let sources = self.streams.plugin_sources.borrow().iter()
-            .map(|(id, s)| telescope_core::event::SourceName { id: id.clone(), name: s.lock().unwrap().name() }).collect();
+            .map(|(id, s)| {
+                let source = s.lock().unwrap();
+                telescope_core::event::SourceName { id: id.clone(), name: source.name(), about: source.about() }
+            }).collect();
         self.state.borrow_mut().bus.emit(Event::StreamSourcesChanged { sources });
     }
 

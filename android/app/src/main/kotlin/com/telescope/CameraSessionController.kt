@@ -998,16 +998,18 @@ class CameraSessionController(
         // Drop unsupported controls and old lens measurements synchronously so state and subsequent controls see them immediately.
         // The torch is kept: the request leaves it off on a lens without a flash, and the computer doesn't read it back.
         // The frame pair a handoff waits for belongs to the old lens
+        val reset = LensReset.of(entry, manualExposure = currentIso != null || currentShutterNs != null, aeLock = currentAeLock,
+            meterPoint = meterPoint != null, wbMode = currentWbMode, awbLock = currentAwbLock, focusMode = currentFocusMode, afLock = currentAfLock)
         aeHandoff.override {
-            if (!entry.supportsManualSensor) { currentIso = null; currentShutterNs = null; currentPostRawBoost = null }
-            if (!entry.supportsAeLock) currentAeLock = false
+            if (reset.manualExposure) { currentIso = null; currentShutterNs = null; currentPostRawBoost = null }
+            if (reset.aeLock) currentAeLock = false
         }
-        if (!entry.supportsManualWB) clearManualWb()
-        if (!entry.supportsAwbLock) currentAwbLock = false
-        if (!entry.supportsManualFocus && currentFocusMode == "manual") currentFocusMode = "continuous"
-        if (!entry.supportsAfLock) currentAfLock = false
-        if (currentFocusMode == "point") { currentFocusMode = "continuous"; focusPoint = null }
-        meterPoint = null
+        if (reset.manualWb) clearManualWb()
+        if (reset.awbLock) currentAwbLock = false
+        if (reset.manualFocus || reset.focusPoint) currentFocusMode = "continuous"
+        if (reset.afLock) currentAfLock = false
+        if (reset.focusPoint) focusPoint = null
+        if (reset.meterPoint) meterPoint = null
         clearMeasurements()
         post { if (wantedLens === entry) switchCameraTo(entry) }
     }
