@@ -43,6 +43,21 @@ for window in windows {
     print("\(window["kCGWindowOwnerName"] ?? "?") layer=\(window["kCGWindowLayer"] ?? "?") size=\(bounds["Width"] ?? 0)x\(bounds["Height"] ?? 0)")
 }
 EOF
+cat > "$out/click.swift" <<'EOF'
+import CoreGraphics
+import Foundation
+// Clicks the right-hand button of the prompt UserNotificationCenter shows
+let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+for window in windows where window["kCGWindowOwnerName"] as? String == "UserNotificationCenter" {
+    let b = window["kCGWindowBounds"] as? [String: CGFloat] ?? [:]
+    let point = CGPoint(x: b["X"]! + b["Width"]! * 0.73, y: b["Y"]! + b["Height"]! - 30)
+    for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
+        Thread.sleep(forTimeInterval: 0.3)
+    }
+}
+EOF
+swiftc -o "$out/click" "$out/click.swift"
 # Compiled up front: a slow first compile mustn't eat into the waits
 swiftc -o "$out/windows" "$out/windows.swift"
 
@@ -96,6 +111,15 @@ stays() {
     if telescope_window >/dev/null && running; then pass "$1: the window is up after $2 s: $(telescope_window | head -1)"; else fail "$1: no window after $2 s"; fi
     shot "$1"
 }
+prompted() { "$out/windows" | grep -q '^UserNotificationCenter'; }
+allow_prompt() {
+    prompted || return 0
+    info "$1: macOS asked for permission (see $1.png)"
+    "$out/click"
+    sleep 3
+    if prompted; then fail "$1: couldn't press Allow on the permission prompt"; else info "$1: pressed Allow"; fi
+    shot "$1-allowed"
+}
 loaded_libraries() {
     # Every library mapped into the process that isn't macOS's own has to come out of the bundle
     local outside
@@ -127,7 +151,7 @@ else
     pass "macOS held the unapproved download behind its warning (see gatekeeper.png)"
 fi
 # Closes the warning, if there is one
-pkill -x CoreServicesUIAgent 2>/dev/null
+pkill -9 -x CoreServicesUIAgent 2>/dev/null
 kill "$opening" 2>/dev/null
 pkill -9 -x telescope-rs 2>/dev/null
 cat "$out/gatekeeper.open.txt"
@@ -147,6 +171,7 @@ if ! running; then
     start first
 fi
 stays first 25
+allow_prompt first
 if running; then
     ps -o comm= -p "$(pgrep -x telescope-rs)" | tee "$out/path.txt"
     info "running from $(cat "$out/path.txt")"
@@ -162,6 +187,7 @@ echo '{"version": 3, "selected_device": "browser", "devices": {}, "plugin_config
     > "$config/telescope_config.json"
 start browser
 stays browser 20
+allow_prompt browser
 address=$(ipconfig getifaddr en0 || ipconfig getifaddr en1)
 for host in 127.0.0.1 "$address"; do
     code=$(curl -sk -m 20 -o "$out/page-$host.html" -w '%{http_code}' "https://$host:7481/")
@@ -187,6 +213,9 @@ cat > "$config/telescope_config.json" <<'EOF'
 EOF
 start lenslink --autostart
 stays lenslink 30
+allow_prompt lenslink
+sleep 15
+shot lenslink
 cat "$out/fake-phone.txt"
 if lsof -nP -iTCP:9979 -sTCP:ESTABLISHED | grep -q '^telescope'; then
     pass "found the phone through Bonjour and holds a connection to it (check lenslink.png for the picture)"
@@ -206,7 +235,7 @@ if [ -n "$crashes" ]; then
 else
     pass "no crash reports"
 fi
-rm -f "${out:?}/windows" "${out:?}/windows.swift"
+rm -f "${out:?}/windows" "${out:?}/windows.swift" "${out:?}/click" "${out:?}/click.swift"
 
 say "Results on $(sw_vers -productVersion)"
 cat "$out/results.txt"
