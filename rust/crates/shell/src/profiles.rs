@@ -3,7 +3,7 @@
 
 use serde_json::{json, Map, Value};
 use telescope_core::config::CONFIG_VERSION;
-use telescope_core::source::{BROWSER_SOURCE, SCRCPY_SOURCE};
+use telescope_core::source::SourceType;
 
 /// devices.<id>.plugin_configs, made if missing (and replacing anything in the way that isn't an object).
 pub fn device_section<'a>(cfg: &'a mut Value, id: &str) -> &'a mut Map<String, Value> {
@@ -112,7 +112,7 @@ pub fn forget_device(cfg: &mut Value, id: &str) -> bool {
 
 /// A source id that is a phone's own: browsers and webcams carry a prefix (`browser:..`, `webcam:..`), a phone's id has none.
 fn is_phone_id(id: &str) -> bool {
-    id != BROWSER_SOURCE && id != SCRCPY_SOURCE && !id.contains(':')
+    SourceType::of(id) == SourceType::Phone
 }
 
 /// The top-level list of phone ids whose settings the start's cleanup must leave alone.

@@ -21,7 +21,7 @@ use telescope_core::link::{Link, PhoneSession};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::media::FeedEnd;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
-use telescope_core::source::RouteSpec;
+use telescope_core::source::{RouteSpec, SourceType};
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, TrayAction, UiEvent, UiSpec};
 
 pub const NAME: &str = "microphone";
@@ -438,7 +438,7 @@ impl MicrophonePlugin {
         let sid = &self.picked;
         if sid.is_empty() {
             Kind::Phone
-        } else if sid == "browser" || sid.starts_with("browser:") {
+        } else if SourceType::of(sid) == SourceType::Browser {
             Kind::Browser
         } else if self.own_mics.iter().any(|mics| mics.has(sid)) {
             Kind::Phone
