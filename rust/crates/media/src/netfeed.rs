@@ -2,7 +2,6 @@
 //! after the first are left out. What arrives is untrusted: sizes, probing and waiting all have limits and
 //! `FeedStopper::stop` ends a blocked read from another thread.
 
-use crate::annexb::{self, Config, Converter, Refusal};
 use crate::ffmpeg::err_text;
 use ffmpeg_sys_next as ff;
 use std::ffi::{c_int, c_void, CStr, CString};
@@ -10,7 +9,8 @@ use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use telescope_core::media::{FeedEnd, FeedStopper, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, VideoFeed, ACCESS_UNIT_DELIMITER};
+use telescope_core::h264::{self, Config, Converter, Refusal};
+use telescope_core::media::{FeedEnd, FeedStopper, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, VideoFeed};
 use telescope_core::time::monotonic_ns;
 
 /// Connecting to a camera and asking it for its stream (RTSP).
@@ -371,17 +371,14 @@ unsafe fn pick_video(ctx: *mut ff::AVFormatContext, notes: &NetworkNotes) -> Res
         return Err(NetworkError::Unsupported(format!("H.264 with {} bits", (*par).bits_per_raw_sample)));
     }
     let (width, height) = (u64::try_from((*par).width).unwrap_or(0), u64::try_from((*par).height).unwrap_or(0));
-    if width == 0 || height == 0 || width > annexb::MAX_SIDE || height > annexb::MAX_SIDE || width * height > annexb::MAX_AREA {
-        return Err(refused(notes, &Refusal::TooLarge { width, height }));
-    }
+    h264::check_size(width, height).map_err(|why| refused(notes, &why))?;
     let extra = if (*par).extradata.is_null() || (*par).extradata_size <= 0 {
         &[][..]
     } else {
         std::slice::from_raw_parts((*par).extradata, (*par).extradata_size as usize)
     };
-    let config = Config::from_extradata(extra).map_err(NetworkError::Failed)?;
-    let converter = Converter::new(config).map_err(|why| refused(notes, &why))?;
-    Ok((index, converter))
+    let config = Config::from_extradata(extra).map_err(|why| refused(notes, &why))?;
+    Ok((index, Converter::new(config)))
 }
 
 /// What a refused picture is reported as; one that is too large is also left on the notes for the card.
@@ -389,7 +386,7 @@ fn refused(notes: &NetworkNotes, why: &Refusal) -> NetworkError {
     if let Refusal::TooLarge { width, height } = why {
         notes.too_large(*width, *height);
     }
-    NetworkError::Failed(why.text())
+    NetworkError::Failed(why.to_string())
 }
 
 impl NetFeed {
@@ -404,7 +401,7 @@ impl NetFeed {
         if let Refusal::TooLarge { width, height } = why {
             self.notes.too_large(*width, *height);
         }
-        FeedEnd::Error(format!("network stream: {}", why.text()))
+        FeedEnd::Error(format!("network stream: {why}"))
     }
 
     fn next(&mut self) -> Result<Packet, FeedEnd> {
@@ -454,8 +451,8 @@ impl NetFeed {
             }
             // The sender changed its parameter sets (RTMP's sequence header sent again): what follows is read by the new ones
             if let Some(extra) = read.extradata {
-                let config = Config::from_extradata(&extra).map_err(|why| self.refuse(&Refusal::Bad(why)))?;
-                self.converter.set_config(config).map_err(|why| self.refuse(&why))?;
+                let config = Config::from_extradata(&extra).map_err(|why| self.refuse(&why))?;
+                self.converter.set_config(config);
                 self.lose_sync();
             }
             if read.corrupt {
@@ -464,15 +461,13 @@ impl NetFeed {
                 continue;
             }
             let Some(bytes) = read.data.filter(|d| !d.is_empty()) else { continue };
-            let mut unit = match self.converter.unit(&bytes) {
+            let unit = match self.converter.unit(&bytes) {
                 Ok(Some(unit)) => unit,
                 Ok(None) => continue,
                 Err(why) => return Err(self.refuse(&why)),
             };
-            // Without it the decoder holds the picture until the next one starts
-            unit.extend_from_slice(&ACCESS_UNIT_DELIMITER);
             self.last_picture = monotonic_ns();
-            return Ok(Packet { data: unit, time_ns: self.last_picture });
+            return Ok(Packet { data: unit.data, time_ns: self.last_picture });
         }
     }
 
@@ -513,6 +508,6 @@ impl VideoFeed for NetFeed {
     }
 
     fn is_keyframe(&self, data: &[u8]) -> bool {
-        annexb::has_idr(data)
+        h264::has_idr(data)
     }
 }

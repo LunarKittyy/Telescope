@@ -1,10 +1,8 @@
 //! LensLink v1 framing from docs/PROTOCOL.md.
 
-use std::io::ErrorKind;
 use std::time::{Duration, Instant};
-use crate::h264::valid_dimensions;
 use crate::socket::DeadlineSocket;
-use telescope_core::{json, Value};
+use telescope_core::{h264, json, Value};
 
 const HEADER_LEN: usize = 20;
 const MAX_PAYLOAD: usize = 16 * 1024 * 1024;
@@ -88,30 +86,13 @@ pub(super) fn receive(
     socket: &mut DeadlineSocket,
     progress: Option<(Instant, &str)>,
 ) -> Result<Message, String> {
-    let mut bytes = [0; HEADER_LEN];
-    match socket.read_until(&mut bytes[..1], progress.map(|(at, _)| at)) {
-        Ok(0) => return Err("peer closed the connection".into()),
-        Ok(_) => {}
-        Err(error) if error.kind() == ErrorKind::TimedOut => return Err(progress.map_or("read timed out", |(_, reason)| reason).into()),
-        Err(error) => return Err(error.to_string()),
-    }
-    let packet_at = Instant::now() + PACKET_TIME;
-    let (deadline, timeout) = progress.filter(|(at, _)| *at < packet_at)
-        .unwrap_or((packet_at, "packet completion deadline exceeded"));
-    read_rest(socket, &mut bytes[1..], deadline, timeout, "header")?;
+    let (bytes, mut body) = socket.message(progress, PACKET_TIME)?;
     let header = Header::parse(bytes)?;
     if header.kind == Kind::Skip {
-        let mut buffer = [0; 4096];
-        let mut remaining = header.len;
-        while remaining != 0 {
-            let count = remaining.min(buffer.len());
-            read_rest(socket, &mut buffer[..count], deadline, timeout, "payload")?;
-            remaining -= count;
-        }
+        body.skip(header.len)?;
         return Ok(Message::Skipped);
     }
-    let mut data = vec![0; header.len];
-    read_rest(socket, &mut data, deadline, timeout, "payload")?;
+    let data = body.take(header.len)?;
     match header.kind {
         Kind::Hello => hello(&object(&data, "HELLO")?),
         Kind::Config => config(&object(&data, "VIDEO_CONFIG")?),
@@ -124,24 +105,6 @@ pub(super) fn receive(
         Kind::Audio => Ok(Message::Audio(data)),
         Kind::Skip => unreachable!(),
     }
-}
-
-fn read_rest(
-    socket: &mut DeadlineSocket,
-    mut data: &mut [u8],
-    deadline: Instant,
-    timeout: &str,
-    part: &str,
-) -> Result<(), String> {
-    while !data.is_empty() {
-        match socket.read_until(data, Some(deadline)) {
-            Ok(0) => return Err(format!("truncated packet {part}")),
-            Ok(count) => data = &mut data[count..],
-            Err(error) if error.kind() == ErrorKind::TimedOut => return Err(timeout.into()),
-            Err(error) => return Err(error.to_string()),
-        }
-    }
-    Ok(())
 }
 
 fn object(data: &[u8], kind: &str) -> Result<Value, String> {
@@ -174,7 +137,7 @@ fn config(value: &Value) -> Result<Message, String> {
     let width = value["width"].as_u64().unwrap_or(0);
     let height = value["height"].as_u64().unwrap_or(0);
     let usable = value["codec"].as_str() == Some("h264") && value.get("color").is_none_or(|color| color.as_str() == Some("sdr"));
-    if usable && !valid_dimensions(width, height) {
+    if usable && h264::check_size(width, height).is_err() {
         return Err(format!("invalid VIDEO_CONFIG dimensions {width}x{height}"));
     }
     Ok(Message::Config { usable })

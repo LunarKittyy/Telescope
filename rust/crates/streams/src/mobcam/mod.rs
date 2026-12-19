@@ -1,7 +1,6 @@
 //! Moblin's Mobcam stream as a source. The phone listens on a port, on its loopback address only, so it is reached over
 //! the cable through usbmuxd.
 
-mod avcc;
 mod feed;
 mod protocol;
 

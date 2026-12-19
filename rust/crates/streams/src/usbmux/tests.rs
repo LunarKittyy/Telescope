@@ -11,7 +11,7 @@ fn soon() -> Instant {
 
 fn greeting(socket: &mut DeadlineSocket) -> [u8; 5] {
     let mut data = [0; 5];
-    read_exact(socket, &mut data, soon()).unwrap();
+    socket.until(soon()).read_exact(&mut data).unwrap();
     data
 }
 
@@ -135,7 +135,8 @@ fn only_a_matching_result_reply_turns_the_connection_into_a_pipe() {
                 let (mut socket, _) = listener.accept().unwrap();
                 socket.read_exact(&mut [0; HEADER_LEN]).unwrap();
                 socket.write_all(&answer).unwrap();
-                socket.shutdown(std::net::Shutdown::Write).unwrap();
+                // The client may have read it all and hung up by now
+                let _ = socket.shutdown(std::net::Shutdown::Write);
                 let _ = socket.read_to_end(&mut Vec::new());
             }
         });
