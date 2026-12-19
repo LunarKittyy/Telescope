@@ -220,11 +220,16 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 - [ ] **SRT** and **RTMP** with a port: the address under the port is this computer's and follows the port typed. Start waits for the app, the picture arrives once it sends to the copied address and returns after the app stops and starts again.
 - [ ] Added streams are still there after a restart, can be renamed, hidden and removed. `dev --keep --srt-listen 9000` still lists a Network stream source.
 
-### Moblin Mobcam
+### Moblin
 
-<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/mobcam/** rust/crates/streams/src/usbmux/** -->
+<!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/streams/src/cable.rs rust/crates/streams/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/mobcam/** rust/crates/streams/src/usbmux/** -->
 
-- [ ] With an iPhone on a cable, set Moblin's stream URL to `mobcam://localhost:7790` and its codec to H.264, go live and start the desktop with `dev --keep --mobcam`. The picker lists Moblin Mobcam and the picture arrives the right way up. Changing the resolution in Moblin carries on at the new size, closing Moblin and opening it again brings the picture back, and Stop works at any point. Unplug the cable, then stop the stream in Moblin. The waiting screen shows what to do each time. Check Windows with Apple Devices installed too.
+- [ ] Go live in Moblin with a Mobcam stream set to H.264/AVC and plug the iPhone in. **Add a source**, **iPhone with Moblin** lists it under Plugged in with its name. **Add** picks it and Start shows the picture the right way up.
+- [ ] Change the resolution in Moblin and the picture carries on at the new size. Close Moblin and open it again and the picture returns. Stop works at any point and the source is still there after Telescope restarts.
+- [ ] Pull the cable and the card reads Not plugged in. Plug it in again and the stream resumes.
+- [ ] Before tapping Trust, and with the stream on H.265, the waiting screen shows the next step. On Windows without Apple Devices or iTunes the step names what to install.
+- [ ] With both **Moblin** and **LensLink Camera** on, each one's step lists the same plugged-in iPhone. Switch one off and restart. The other still lists it and streams.
+- [ ] `dev --keep --mobcam` still streams from the iPhone on a cable.
 
 ### Android through scrcpy
 
@@ -258,7 +263,7 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 
 <!-- due: rust/crates/outputs/src/spout/** rust/crates/outputs/src/spout_shared/** rust/crates/outputs/src/pipewire/** rust/crates/outputs/ui/spout.slint rust/crates/outputs/src/spout_send/** rust/crates/outputs/ui/spout_send.slint -->
 
-- [ ] Spout send (Streaming and devices). With a stream running, **Share this stream** on the Spout send card makes a sender called Telescope and the phone's name. On Windows OBS's Spout source and a Spout demo receiver show the picture and follow a size change, on Linux OBS's PipeWire capture lists it as a camera. Switching it off or stopping the stream removes it within a few seconds. With Several cameras on, the stream going to the Telescope camera shares the combined picture
+- [ ] Spout send (Streaming). With a stream running, **Share this stream** on the Spout send card makes a sender called Telescope and the phone's name. On Windows OBS's Spout source and a Spout demo receiver show the picture and follow a size change, on Linux OBS's PipeWire capture lists it as a camera. Switching it off or stopping the stream removes it within a few seconds. With Several cameras on, the stream going to the Telescope camera shares the combined picture
 - [ ] Spout send's **Transparent background** shares a cut-out stream. A program that lays pictures over others shows the person with nothing behind them. The virtual camera still shows the normal picture. Switching it off returns Background to what it was
 - [ ] Windows with Spout capture switched on. A Spout sender (OBS with its Spout output, or Spout2's demo sender) shows in the source picker under its own name. Start streams it at the frame rate on the card with the right colours. Background works on it.
 - [ ] Closing the sender mid-stream shows the wait screen and opening it again picks the stream up. Stop is instant.
@@ -277,6 +282,7 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 
 <!-- due: rust/crates/system/src/shortcuts.rs rust/crates/system/ui/shortcuts.slint rust/crates/system/src/hotkeys*.rs rust/crates/system/src/keys.rs rust/crates/system/src/tray*.rs rust/crates/system/src/boundary.rs rust/crates/system/src/icon.rs rust/crates/system/src/memory.rs rust/crates/system/src/lib.rs rust/crates/system/src/version.rs rust/crates/system/src/test_bus.rs rust/crates/setup/** -->
 
+- [ ] The Plugins tab lists Sources first and Streaming and Extras hold what they should. Cards in the main window keep the colours and order of the last release.
 - [ ] Every Settings tab opens and the settings button shows the window again on the tab it was left on.
 - [ ] For folding, clicking a card title and a section title folds and unfolds them, Tab reaches the titles and Space or Enter toggles them. A shortcut for a control in a folded card still works. Folds return after a restart.
 - [ ] Tab through the tiles and switches, use rotation and pan shortcuts saved before this release, pan with arrow keys and Home on the pan pad, open and pick from a dropdown with the keyboard and inspect labels with a screen reader.
@@ -298,14 +304,14 @@ With an Android 12 or newer phone that has USB debugging on. The Telescope app i
 
 <!-- due: rust/crates/effects/src/compos*.rs -->
 
-- [ ] With two real phones streaming (Linux and Windows), switching on **Several cameras in one picture** under **Streaming and devices** shows the One picture card. **Start from** Big and small, then drag, resize (plain, Shift to stretch, Alt to crop), zoom and right-drag a stream in **Edit picture…** while the call app shows the picture on the Telescope camera. Borders, corners and a background picture show there too and the second phone's own camera still works.
+- [ ] With two real phones streaming (Linux and Windows), switching on **Several cameras in one picture** under **Streaming** shows the One picture card. **Start from** Big and small, then drag, resize (plain, Shift to stretch, Alt to crop), zoom and right-drag a stream in **Edit picture…** while the call app shows the picture on the Telescope camera. Borders, corners and a background picture show there too and the second phone's own camera still works.
 - [ ] Save two layouts, bind one to a key, save a preset with each and switch between them by key and preset. After stopping the second phone the camera shows the first alone within 3 seconds. The second one is in the picture again once it's restarted. Turning off the first phone's Wi-Fi doesn't freeze the second in the picture. With an upright phone on Telescope and a landscape one on Telescope 2, moving the mic to the second leaves the picture upright on Telescope.
 
 ### 3D from two phones
 
 <!-- due: rust/crates/effects/src/stereo*.rs rust/crates/effects/ui/stereo.slint rust/crates/effects/web/headset.* -->
 
-- [ ] With two real phones of the same model, both on the newest phone app, switching on **3D** under **Streaming and devices** shows the 3D card. With both streaming the Telescope camera shows **Side by side** in a call app, the badge shows **In sync** or **Rough sync** and moving a hand quickly in front of both shows little ghosting. **Swap eyes**, **Depth** and **Height** (inside **Fine tune**) change the picture as the card describes and the reset in the card's header restores them all. **Red/cyan** looks right through glasses, with greys remaining grey.
+- [ ] With two real phones of the same model, both on the newest phone app, switching on **3D** under **Streaming** shows the 3D card. With both streaming the Telescope camera shows **Side by side** in a call app, the badge shows **In sync** or **Rough sync** and moving a hand quickly in front of both shows little ghosting. **Swap eyes**, **Depth** and **Height** (inside **Fine tune**) change the picture as the card describes and the reset in the card's header restores them all. **Red/cyan** looks right through glasses, with greys remaining grey.
 - [ ] Two phones of different models: **Match** puts both on manual exposure with the same shutter (check the Camera card on each), moves the right phone's ISO within a few seconds until the two pictures are about as bright and the badge ends on **Matched** (or **Partly matched** on a scene one phone can't reach). The colours of the two eyes look closer afterwards and **Reset match** takes the colour curve off again. With one phone running the button is greyed out. **Size** starts from the lenses (a phone with a different lens on each side). **Timing** inside **Fine tune** moves the right eye. **Left tilt** and **Right tilt** each turn one eye.
 - [ ] Open **Headset** in a VR headset browser on the same Wi-Fi. The link opens after the certificate warning. The flat page shows the picture and reads **Connected**. **Enter VR** puts the left half in the left eye and the right half in the right eye about 2 metres ahead at a comfortable size with no stutter for a minute. Switching **Headset** or 3D off, or **New link**, ends it. Privacy blur turned on shows the same blur on the headset (and the Wait screen shows there too), not the live picture. On Windows the firewall allows the port in the link through (7484 by default).
 - [ ] With one phone on an older phone app or a webcam, the badge shows **Not synced** and the picture still goes out. Stopping one phone returns the other to the Telescope camera alone within 3 seconds and switching 3D off does the same. A phone whose picture freezes while it remains connected makes the badge show **Waiting** and the camera goes on moving from the other phone.

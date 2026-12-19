@@ -2153,7 +2153,7 @@ impl Plugin for ConnectionPlugin {
             name: NAME.into(),
             title: "Devices and connection".into(),
             about: "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB.".into(),
-            category: "streaming".into(),
+            category: "sources".into(),
             icon: "connection".into(),
             pinned: true,
             required: true,

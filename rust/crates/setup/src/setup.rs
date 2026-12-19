@@ -1365,7 +1365,8 @@ impl Plugin for SetupPlugin {
             name: NAME.into(),
             title: n_("Advanced settings").into(),
             about: n_("Set up the virtual camera, its size, extra cameras and the video and microphone limits, and check for updates.").into(),
-            category: "streaming".into(),
+            category: "extras".into(),
+            cards_like: "streaming".into(),
             icon: "chip".into(),
             required: true,
             ..Default::default()

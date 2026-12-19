@@ -42,8 +42,8 @@ impl MobcamFeed {
         let mut hello = false;
         loop {
             match protocol::receive(&mut socket, Some((deadline, "handshake deadline exceeded")))? {
-                Message::Hello(about) => {
-                    telescope_core::diagnostics::events().add("INFO", &format!("Mobcam: connected to {about}"));
+                Message::Hello(version) => {
+                    telescope_core::diagnostics::events().add("INFO", &format!("Mobcam: connected to Moblin {version}"));
                     hello = true;
                 }
                 Message::Config { .. } | Message::Video { .. } if !hello => return Err("video arrived before the phone's hello".into()),

@@ -219,6 +219,7 @@ fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>) -
     let browser = telescope_link::browser::plugin::BrowserCameraPlugin::new(server, Vec::new);
     let scrcpy = telescope_streams::scrcpy::ScrcpyPlugin::new(telescope_streams::scrcpy::Adb { find: || None, serve: || () }, std::env::temp_dir());
     let lenslink = telescope_streams::lenslink::LensLinkPlugin::new(None).without_discovery();
+    let mobcam = telescope_streams::mobcam::MobcamPlugin::new(false).without_discovery();
     let microphone = telescope_audio::plugin::MicrophonePlugin::new(Arc::new(TestMic), None).with_denoise_problem(Box::new(String::new))
         .with_source_audio(Arc::new(browser.mics())).with_source_audio(scrcpy.mics()).with_source_audio(lenslink.mics());
     let mut plugins: Vec<Box<dyn Plugin>> = vec![
@@ -260,6 +261,7 @@ fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>) -
         Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(Arc::new(telescope_media::FfmpegMedia))),
         Box::new(telescope_system::mcp::McpPlugin::new(telescope_system::mcp::McpHandle::default())),
         Box::new(lenslink),
+        Box::new(mobcam),
         Box::new(telescope_streams::network::NetworkStreamPlugin::new(Arc::new(telescope_media::FfmpegMedia), None)),
     ];
     plugins.extend(telescope_shell::plugins::builtins(None, bus));
@@ -271,6 +273,7 @@ const NOT_IN_PRESETS: &[(&str, &str)] = &[
     ("setup", "machine-wide options, not a look"),
     ("connection", "connection state, not a look"),
     ("lenslink", "the iPhones added, not a look"),
+    ("mobcam", "the iPhones added, not a look"),
     ("network_stream", "the streams added, not a look"),
     ("monitoring", "a readout, nothing to recall"),
     ("stats", "a readout, nothing to recall"),
@@ -908,22 +911,22 @@ const SOURCES: [(&str, &str, &str, &str); 5] = [
     ("scrcpy", "Phone microphone", "phone", "Android phone"),
     ("lenslink", "Phone microphone", "video", "iPhone with LensLink"),
     ("network_stream", "Camera microphone", "stream", "Network stream"),
-    ("mobcam", "Camera microphone", "phone", "Phone"),
+    ("mobcam", "Camera microphone", "video", "iPhone with Moblin"),
 ];
 
-/// A window with everything but left_out and, as with `dev --mobcam`, Mobcam; with the id each plugin in SOURCES gave its source.
+/// A window with everything but left_out, with the id each plugin in SOURCES gave its source.
 fn with_every_source(left_out: Option<&str>) -> (Rc<Window>, Vec<(&'static str, &'static str, String)>) {
     let dir = telescope_core::testing::scratch_dir("source-removal");
+    // An iPhone with Moblin is only added from a cable, so this one is in the settings already
+    let phones = serde_json::json!({"phones": [{"id": "mobcam:1", "name": "Desk iPhone", "udid": "00008030-000000000001"}]});
+    assert!(ConfigFile::at(dir.join(CONFIG_FILENAME)).update(|cfg| cfg["plugin_configs"]["mobcam"] = phones.clone()));
     let w = build(&dir, left_out);
-    if left_out != Some("mobcam") {
-        w.state.borrow_mut().register(Box::new(telescope_streams::mobcam::MobcamPlugin)).unwrap();
-    }
     w.process();
     let sources = SOURCES.iter().filter(|(plugin, ..)| Some(*plugin) != left_out).map(|&(plugin, mic, icon, description)| {
         let id = match plugin {
             "lenslink" => add_source(&w, "lenslink", "", "192.168.1.20"),
             "network_stream" => add_source(&w, "network", "srt", "9000"),
-            "mobcam" => "mobcam:camera".into(),
+            "mobcam" => "mobcam:1".into(),
             "browser_camera" => "browser".to_string(),
             _ => plugin.into(),
         };

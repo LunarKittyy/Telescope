@@ -4,6 +4,7 @@
 use crate::socket::DeadlineSocket;
 use std::time::{Duration, Instant};
 use telescope_core::json;
+use telescope_core::names::clean_name;
 
 const HEADER_LEN: usize = 5;
 // Moblin's own receiver takes up to 100 MiB; a picture is far smaller, and these bound what we allocate.
@@ -21,7 +22,7 @@ const VERSION: u8 = 1;
 pub(super) const CLIENT_HELLO: [u8; 6] = [HELLO, 0, 0, 0, 1, VERSION];
 
 pub(super) enum Message {
-    /// The phone's JSON about itself, for the log.
+    /// The app's version, for the log. Its JSON has the phone's name too, which stays out.
     Hello(String),
     /// `record` is the avcC or hvcC box's contents.
     Config { h264: bool, width: u16, height: u16, record: Vec<u8> },
@@ -75,7 +76,7 @@ fn device_hello(payload: &[u8]) -> Result<Message, String> {
         return Err(format!("the phone speaks Mobcam version {version}, not {VERSION}"));
     }
     let about = counted(rest).and_then(|bytes| json::from_wire(bytes).ok()).ok_or("invalid hello")?;
-    Ok(Message::Hello(about.to_string()))
+    Ok(Message::Hello(about["version"].as_str().map(clean_name).unwrap_or_default()))
 }
 
 fn video_config(payload: &[u8]) -> Result<Message, String> {

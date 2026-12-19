@@ -117,6 +117,7 @@ pub(crate) struct Device {
 }
 
 /// A connection to `port` on the first USB-connected iPhone that accepts one.
+#[cfg(test)]
 pub(crate) fn connect(daemon: &Daemon, port: u16, deadline: Instant, open: &OpenStop) -> Result<DeadlineSocket, Error> {
     connect_phone(daemon, None, port, deadline, open)
 }

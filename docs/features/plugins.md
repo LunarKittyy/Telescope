@@ -11,7 +11,7 @@ Want to write one? That's in [Writing a plugin](../development/writing-plugins.m
 2. Flip the switch on a plugin's tile. Telescope shows a prompt first listing what will be missing
 3. Click **Restart now** in the bar at the bottom of the tab (a running stream stops for the few seconds it takes)
 
-The tiles are grouped by what the plugins are for (Camera, Look, People, Preview tools, On screen, Sound, Streaming and devices and Extras). Each group has its own colour and its plugins' cards in the main window take that colour too. Within a group they're in alphabetical order. Type in **Search plugins** to find one by its name or description. **All**, **On** and **Off** next to it show every plugin, only the ones switched on or only the ones switched off.
+The tiles are grouped by what the plugins are for (Sources, Camera, Look, People, Preview tools, On screen, Sound, Streaming and Extras). Each group has a colour and a plugin's card in the main window usually matches it. Within a group they're in alphabetical order. Type in **Search plugins** to find one by its name or description. **All**, **On** and **Off** next to it show every plugin, only the ones switched on or only the ones switched off.
 
 Switching a plugin off deletes no data. Once you switch it on again it is all back, settings included. **Reset to defaults** resets the built-in plugins to the standard selection, with the optional ones off and the rest on. The restart bar counts every change still waiting. You can flip several switches and restart only once. **Revert** in that bar sets the switches to how they are in the running app, without needing a restart. Removals and updates still wait for one and the bar shows how many.
 

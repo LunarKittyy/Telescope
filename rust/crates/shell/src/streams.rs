@@ -1216,6 +1216,8 @@ impl Window {
     /// Reconnecting status with its dots counting up once a second.
     fn start_reconnecting_animation(self: &Rc<Self>, source: Option<&SourceRef>, base: &str) {
         telescope_core::diagnostics::events().note(&status_line(source, base));
+        // A text that ends a sentence already would get one dot too many
+        let base = base.trim_end_matches(['.', '\u{2026}']);
         let render = |w: &Window, base: &str, dots: u32| {
             w.set("status-kind", "status_warn");
             w.set("status", format!("{base}{}", ".".repeat(dots as usize)));
