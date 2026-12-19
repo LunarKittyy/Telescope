@@ -41,6 +41,7 @@ pub mod photo;
 pub mod plugin;
 pub mod plugin_admin;
 pub mod pose;
+pub mod powershell;
 pub mod preview;
 pub mod priority;
 pub mod qr;

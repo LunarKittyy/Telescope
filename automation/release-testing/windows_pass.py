@@ -120,7 +120,8 @@ Get-Content '{WORK}\job.out' -Raw -ErrorAction SilentlyContinue
 def ps(src: str, **values) -> str:
     """PowerShell with <<name>> replaced by values quoted as PowerShell strings, so the braces can stay as they are."""
     for k, v in values.items():
-        src = src.replace(f"<<{k}>>", "'" + str(v).replace("'", "''") + "'")
+        quoted = re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", str(v))  # PowerShell takes all five for a single quote
+        src = src.replace(f"<<{k}>>", f"'{quoted}'")
     return src
 
 
