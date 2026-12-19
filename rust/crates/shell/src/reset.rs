@@ -81,6 +81,7 @@ pub fn reset_file(old: &Value) -> Value {
             if let Some(map) = entry.as_object_mut() {
                 let kept = kept_sections(map.get("plugin_configs"));
                 map.shift_remove("plugin_configs");
+                map.shift_remove("mic_only");
                 if !kept.is_empty() {
                     map.insert("plugin_configs".into(), Value::Object(kept));
                 }

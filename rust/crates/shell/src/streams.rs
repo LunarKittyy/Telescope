@@ -276,6 +276,9 @@ impl Window {
             None => self.phone_kind(id),
         };
         let source = Source::new(id.map(String::from), kind);
+        if id.is_some_and(|id| self.state.borrow().mic_only.borrow().contains(id)) {
+            source.state.borrow_mut().camera_off = true;
+        }
         self.streams.sources.borrow_mut().insert(k, source.clone());
         source
     }

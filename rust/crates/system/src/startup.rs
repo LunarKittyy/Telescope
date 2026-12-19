@@ -314,6 +314,9 @@ impl StartupPlugin {
             return; // someone else's start; it isn't this one's to claim
         }
         self.watch_held = true;
+        if !host.is_camera_on() {
+            host.set_camera_on(true, true); // the app wants a picture; a remembered mic only stays for the next start
+        }
         self.start_own(host, "Starting the stream for the app reading the camera");
     }
 

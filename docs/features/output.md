@@ -13,7 +13,7 @@ The phone's mic can be a microphone on your computer while you stream.
 - **Auto level** (off by default) evens out quiet and loud speech and stops adjusting while nobody talks
 - **Noise reduction** (off by default) takes typing, fans and room hiss out of the mic with RNNoise running on your computer. It cleans up the same way for every phone and for a browser's mic, which helps most with phones whose own noise suppression is weak or missing. It adds about 20 ms of delay and switches in or out at the next pause in speech. With Discord, Zoom or a similar app turn off the app's own noise suppression while this is on (both at once can make voices sound thin). The level meter shows the mic as it arrives, before noise reduction
 - **Mute** sends silence without disconnecting. It's in the card and the tray menu and resets when Telescope restarts
-- **Mic only:** the camera button under the preview turns the phone's camera off and leaves the mic on. Apps see the wait screen. Press it before starting and Start becomes **Start mic only**
+- **Mic only:** the camera button under the preview turns the phone's camera off and leaves the mic on. Apps see the wait screen. Press it before starting and Start becomes **Start mic only**. Telescope remembers a stream started that way for that phone and keeps the next ones mic only until you turn the camera back on. When an app opening the camera starts the stream, the camera is on
 - The tray icon shows what's live with a red dot for the camera and a mic for the mic (crossed out when muted)
 
 ## On Air sign
