@@ -580,7 +580,8 @@ pub async fn build_from_source(
     // map source-level elements back to runtime items.
     config.debug_info = true;
     let diag = i_slint_compiler::diagnostics::BuildDiagnostics::default();
-    let (path, mut diag, loader, raw_loader) =
+    // Telescope patch: only the editor needs a copy of the object tree before the compiler passes.
+    let (path, mut diag, loader, raw_loader) = if cfg!(feature = "internal-highlight") {
         i_slint_compiler::load_root_file_with_raw_type_loader(
             &path,
             &path,
@@ -588,7 +589,12 @@ pub async fn build_from_source(
             diag,
             config.clone(),
         )
-        .await;
+        .await
+    } else {
+        let (path, diag, loader) =
+            i_slint_compiler::load_root_file(&path, &path, source_code, diag, config.clone()).await;
+        (path, diag, loader, None)
+    };
     #[cfg(feature = "internal")]
     let watch_paths = loader.all_files_to_watch().into_iter().collect();
     let error_result = |diagnostics| BuildResult {
