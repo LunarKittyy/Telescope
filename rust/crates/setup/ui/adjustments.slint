@@ -64,8 +64,19 @@ export component AdjustmentsChip inherits Rectangle {
     callback closed;
     callback override-clicked(int, int);
     // The window's own width decides, since the bar's room is what the chip has to fit in
-    property <bool> narrow: WindowBox.width > 0px && WindowBox.width < Theme.u(450);
+    property <bool> narrow: TopBar.short || (WindowBox.width > 0px && WindowBox.width < Theme.u(450));
     reveal := Unfold { open: root.shown; }
+    // How much narrower than its full words the chip is now, so the bar's buttons don't get their words back when it shortens
+    longest := VerticalLayout {
+        visible: false;
+        width: self.preferred-width;
+        height: 0px;
+        for t in root.reserve: Text { text: t; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; accessible-role: none; }
+    }
+    property <length> long-w: longest.preferred-width + 2 * Theme.u(6) + Theme.icon-small + Theme.u(4);
+    brief := Text { visible: false; text: root.short-text; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; accessible-role: none; }
+    out property <length> bar-saving: reveal.lands * max(0px, long-w - button.preferred-width);
+    out property <length> bar-label: reveal.lands * max(0px, long-w - (brief.preferred-width + 2 * Theme.u(4) + Theme.icon-small + Theme.u(4)));
     height: Theme.u(18);
     // Comes and goes by growing from nothing, so what is beside it slides instead of jumping
     width: reveal.lands * button.preferred-width;

@@ -31,7 +31,7 @@ use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::event::Event;
 use telescope_core::media::{Codec, Decoded, Decoder, FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
-use telescope_core::source::{ControlClient, StreamSource};
+use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
 use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec};
 
 pub const NAME: &str = "spout";
@@ -240,6 +240,9 @@ impl StreamSource for SpoutSource {
     }
     fn name(&self) -> String {
         self.name.lock().unwrap().clone()
+    }
+    fn about(&self) -> SourceAbout {
+        SourceAbout::found("monitor", tr("Spout sender"))
     }
     fn url(&self) -> String {
         SOURCE_PREFIX.into()

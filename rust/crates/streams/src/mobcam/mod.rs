@@ -1,7 +1,6 @@
 //! Moblin's Mobcam stream as a source. The phone listens on a port, on its loopback address only, so it is reached over
 //! the cable through usbmuxd.
 
-mod avcc;
 mod feed;
 mod protocol;
 
@@ -11,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
-use telescope_core::source::{ControlClient, StreamSource};
+use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
 use telescope_core::{Host, Plugin, PluginInfo};
 
 /// Moblin's default; it listens on whichever port its `mobcam://localhost:PORT` stream URL names.
@@ -76,6 +75,10 @@ impl StreamSource for MobcamSource {
 
     fn name(&self) -> String {
         tr("Moblin Mobcam")
+    }
+
+    fn about(&self) -> SourceAbout {
+        SourceAbout::found("phone", tr("Phone"))
     }
 
     fn url(&self) -> String {

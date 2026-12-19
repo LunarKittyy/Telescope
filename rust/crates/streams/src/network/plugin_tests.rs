@@ -1,4 +1,5 @@
 use super::*;
+use serde_json::json;
 use telescope_core::testing::FakeHost;
 
 fn plugin(dev: Option<NetworkStream>) -> NetworkStreamPlugin {
@@ -23,27 +24,28 @@ fn each_protocol_is_added_kept_over_a_restart_and_removed() {
     assert!(offered(&host).sources.is_empty());
 
     p.on_event(&mut host, &entered("rtsp", " rtsp://admin:hunter2@192.168.1.20:8554/live "));
-    assert!(matches!(host.events.last(), Some(Event::SourceAdded { source_id }) if source_id == "network:1"));
+    assert!(matches!(host.events.last(), Some(Event::SourceAdded { source_id }) if *source_id == p.added.saved[0].id && source_id.starts_with("network:")));
     p.on_event(&mut host, &entered("srt", "9000"));
     p.on_event(&mut host, &entered("rtmp", "1935"));
     p.on_event(&mut host, &entered("srt", "9001"));
-    let names: Vec<String> = p.saved.iter().map(Saved::name).collect();
+    let names: Vec<String> = p.added.saved.iter().map(Saved::name).collect();
     assert_eq!(names, ["RTSP camera", "SRT stream", "RTMP stream", "SRT stream (9001)"]);
     let subs: Vec<String> = offered(&host).sources.into_iter().map(|s| s.sub).collect();
     assert_eq!(subs, ["RTSP \u{b7} rtsp://192.168.1.20:8554/live", "SRT \u{b7} port 9000", "RTMP \u{b7} port 1935", "SRT \u{b7} port 9001"], "no password shown");
 
     // The same stream again picks the one there
     p.on_event(&mut host, &entered("srt", "9000"));
-    assert!(matches!(host.events.last(), Some(Event::SourceAdded { source_id }) if source_id == "network:2"));
-    assert_eq!(p.saved.len(), 4);
+    let srt = p.added.saved[1].id.clone();
+    assert!(matches!(host.events.last(), Some(Event::SourceAdded { source_id }) if *source_id == srt));
+    assert_eq!(p.added.saved.len(), 4);
 
     let mut again = plugin(None);
     again.set_config(&p.get_config()).unwrap();
-    assert_eq!(again.saved, p.saved);
+    assert_eq!(again.added.saved, p.added.saved);
 
-    p.on_event(&mut host, &Event::ForgetSourceRequested { source_id: "network:2".into() });
+    p.on_event(&mut host, &Event::ForgetSourceRequested { source_id: srt.clone() });
     assert_eq!(offered(&host).sources.len(), 3);
-    assert!(host.calls.iter().any(|c| c.contains("forget_device_settings network:2")), "{:?}", host.calls);
+    assert!(host.calls.iter().any(|c| c.contains(&format!("forget_device_settings {srt}"))), "{:?}", host.calls);
     p.shutdown(&mut host);
     assert!(matches!(host.events.last(), Some(Event::SourceKindRemoved { kind }) if kind == KIND));
 }
@@ -67,7 +69,7 @@ fn what_cannot_be_used_is_refused_and_says_what_to_enter() {
             assert!(why(&mut p, &mut host, protocol, text).contains("1024 to 65535"), "{protocol} {text}");
         }
     }
-    assert!(p.saved.is_empty());
+    assert!(p.added.saved.is_empty());
 }
 
 #[test]
@@ -80,7 +82,7 @@ fn a_settings_entry_that_cannot_be_opened_is_left_out() {
         {"id": "other:1", "protocol": "srt", "address": "9003"},
         {"id": "network:3"},
     ]})).unwrap();
-    assert_eq!(p.saved.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["network:1"]);
+    assert_eq!(p.added.saved.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["network:1"]);
 }
 
 #[test]

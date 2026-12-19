@@ -99,7 +99,10 @@ dependencies {
 
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
-    // StateExampleTest reads it: a change there has to run the tests again
+    // LensFixtureTest and StateExampleTest read these: a change there has to run the tests again
+    inputs.file(rootProject.file('../docs/lenses.json')).withPropertyName('lenses')
     inputs.file(rootProject.file('../docs/state.json')).withPropertyName('stateExample')
     environment 'UPDATE_STATE_EXAMPLE', System.getenv('UPDATE_STATE_EXAMPLE') ?: ''
+    // LensResetTest reads it
+    inputs.file(rootProject.file('../docs/lens-reset.json')).withPropertyName('lensReset')
 }

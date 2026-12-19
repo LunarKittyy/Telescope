@@ -14,6 +14,7 @@ pub mod protocol;
 
 pub use adb::Adb;
 
+use crate::feed::SocketFeed;
 use protocol::{Camera, Device, Facing};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -26,7 +27,7 @@ use telescope_core::event::Event;
 use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
-use telescope_core::source::{ControlClient, StreamSource, SCRCPY_SOURCE};
+use telescope_core::source::{ControlClient, SourceAbout, StreamSource, SCRCPY_SOURCE};
 use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 
@@ -420,7 +421,7 @@ impl Shared {
         }
     }
 
-    fn open(&self, open: &OpenStop) -> Result<feed::ScrcpyFeed, Trouble> {
+    fn open(&self, open: &OpenStop) -> Result<SocketFeed<feed::ScrcpyFeed>, Trouble> {
         let serial = self.ready_phone(true, open)?;
         // The camera is left to Telescope's own stream: taking it would have the two fight over it
         if self.adb.telescope_has_camera(&serial, open) {
@@ -524,6 +525,10 @@ impl StreamSource for ScrcpySource {
 
     fn name(&self) -> String {
         tr("Android through scrcpy")
+    }
+
+    fn about(&self) -> SourceAbout {
+        SourceAbout::found("phone", tr("Android phone"))
     }
 
     fn url(&self) -> String {

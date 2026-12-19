@@ -1,6 +1,7 @@
 //! Everything on the event bus: one variant per EventBus signal.
 
 use crate::host::{Pick, RequestId, View};
+use crate::source::SourceAbout;
 use crate::stats::Snapshot;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,10 +17,12 @@ pub struct LensBox {
 }
 
 /// A StreamSource as the phone picker lists it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SourceName {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub about: SourceAbout,
 }
 
 /// Something found on the network that Sources offers with an Add button: a plugin that finds it puts it on the bus (FoundSources) and
@@ -222,7 +225,7 @@ events! {
     /// The size a stream's frames are fitted to before they reach the virtual camera changed: the size it opened at, then the one an app reading it picks
     /// where the camera can tell (the Windows 11 camera).
     "camera_fit" => CameraFit { source_id: String, width: u32, height: u32 },
-    /// Whether an app is reading the virtual camera (Wait screen watches it).
+    /// Whether an app is reading the virtual camera (the window watches it).
     "camera_watched" => CameraWatched { watched: bool },
     /// Something asks for the wait screen in place of the shown stream's picture, or lets go. `note` is the line to show under the name instead of the usual one (the default screen only).
     "cover_requested" => CoverRequested { owner: String, on: bool, note: Option<String> },

@@ -42,7 +42,7 @@ Preview
 
 Every card has a Reset button{{ <button_icon name="reset" /> }} in its header, as do the Settings sections. It lights up once something differs from the default. Things you made or paired, like notes and layouts, are left alone.
 
-**Reset all settings** under **General**{{ <button_icon name="sliders" /> }} resets everything, the plugin switches too, and restarts Telescope. You don't lose paired phones, presets, notes, saved layouts, files you picked or plugins you installed. A copy of the old settings file is saved next to the new one.
+**Reset all settings** under **General**{{ <button_icon name="sliders" /> }} resets everything, the plugin switches too, and restarts Telescope. You don't lose paired phones, sources you added, presets, notes, saved layouts, files you picked or plugins you installed. A copy of the old settings file is saved next to the new one.
 
 ## Cards and look {#look}
 

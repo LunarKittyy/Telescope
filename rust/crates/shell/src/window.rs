@@ -565,6 +565,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
     });
     WINDOW.with(|w| *w.borrow_mut() = Some(window.clone()));
     window.streams.flow.borrow_mut().slot_memory = window.state.borrow().slot_memory.clone();
+    window.streams.flow.borrow_mut().mic_only = window.state.borrow().mic_only.clone();
     // Events emitted from other threads get delivered on this one
     window.state.borrow().bus.set_waker(|| {
         let _ = slint::invoke_from_event_loop(|| with_window(|w| w.process()));
@@ -583,6 +584,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
     }));
     window.wire(&files, &cards, &headers);
     window.first_props();
+    window.state.borrow_mut().watch_main_camera();
     window.process();
     Ok(window)
 }
@@ -678,6 +680,7 @@ impl Window {
         let _ = ui.set_global_callback("Reveal", "show", move |args| {
             if let (Some(w), [SValue::Number(x), SValue::Number(y), _, SValue::Number(h)]) = (weak.upgrade(), args) {
                 w.reveal(*x as f32, *y as f32, *h as f32);
+                crate::appearance::tell_revealed(&w.ui, *y, *h);
             }
             SValue::Void
         });
@@ -2183,6 +2186,7 @@ impl Window {
             self.state.borrow_mut().save_now();
         }
         self.state.borrow_mut().shut_down_plugins();
+        self.state.borrow_mut().release_main_camera();
         let vision = self.state.borrow().vision.clone();
         if let Some(vision) = vision {
             vision.shutdown();

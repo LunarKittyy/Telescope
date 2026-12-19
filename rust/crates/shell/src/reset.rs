@@ -17,9 +17,11 @@ pub enum Keep {
     Only(&'static [&'static str]),
 }
 
-/// The one table of what survives a reset, by plugin: paired phones, presets, notes, layouts, the journal, the links and names people typed, files people picked (LUT, photo folder), the marked desk, the Phototrap zones, the Stargazer mode, its frame source and camera switch and the guide's progress. Everything else goes back to its default.
+/// The one table of what survives a reset, by plugin: paired phones, the sources people added, presets, notes, layouts, the journal, the links and names people typed, files people picked (LUT, photo folder), the marked desk, the Phototrap zones, the Stargazer mode, its frame source and camera switch and the guide's progress. Everything else goes back to its default.
 pub const KEPT: &[(&str, Keep)] = &[
     ("connection", Keep::Whole),
+    ("lenslink", Keep::Only(&["phones"])),
+    ("network_stream", Keep::Only(&["streams"])),
     ("presets", Keep::Whole),
     ("notes", Keep::Only(&["sets", "current"])),
     ("composite", Keep::Only(&["layouts"])),
@@ -79,6 +81,7 @@ pub fn reset_file(old: &Value) -> Value {
             if let Some(map) = entry.as_object_mut() {
                 let kept = kept_sections(map.get("plugin_configs"));
                 map.shift_remove("plugin_configs");
+                map.shift_remove("mic_only");
                 if !kept.is_empty() {
                     map.insert("plugin_configs".into(), Value::Object(kept));
                 }
@@ -156,6 +159,8 @@ mod tests {
                 "stargazer": {"mode": "live", "camera": true, "frames": 900, "keep": 40},
                 "on_air": {"token": "a".repeat(32), "address": "tally.local", "webhook_url": "https://hook", "webhook_method": "PUT", "page": false},
                 "setup": {"language": "de", "max_zoom": 8},
+                "lenslink": {"phones": [{"id": "lenslink:1", "address": "192.168.1.20"}]},
+                "network_stream": {"streams": [{"id": "network:1", "protocol": "srt", "address": "9000"}]},
                 "shortcuts": {"bindings": {"mute": "F9"}},
             },
             "devices": {
@@ -179,6 +184,8 @@ mod tests {
         let configs = &new["plugin_configs"];
         assert_eq!(configs["connection"], old["plugin_configs"]["connection"], "phones, tokens and the computer id stay whole");
         assert_eq!(configs["presets"], old["plugin_configs"]["presets"]);
+        assert_eq!(configs["lenslink"], old["plugin_configs"]["lenslink"], "added sources stay with their ids");
+        assert_eq!(configs["network_stream"], old["plugin_configs"]["network_stream"]);
         assert_eq!(configs["notes"], json!({"sets": ["my notes"], "current": 0}), "the notes stay, their size and speed go");
         assert_eq!(configs["composite"], json!({"layouts": [{"name": "Two"}]}), "the layouts stay, the live layout and switch go");
         assert_eq!(configs["mcp"], json!({"journal": [{"when": 1}]}));
@@ -187,7 +194,7 @@ mod tests {
         assert!(configs.get("setup").is_none() && configs.get("shortcuts").is_none(), "the rest is back to its defaults");
         assert_eq!(configs["phototrap"], json!({"zones": [[0.1, 0.1, 0.5, 0.5]], "turn": {"rotation": 90}}), "the zones stay with their turn, the rest goes");
         assert_eq!(configs["stargazer"], json!({"mode": "live", "camera": true}), "the mode and camera switch stay, the sliders go");
-        assert_eq!(configs.as_object().unwrap().len(), 9);
+        assert_eq!(configs.as_object().unwrap().len(), 11);
     }
 
     #[test]

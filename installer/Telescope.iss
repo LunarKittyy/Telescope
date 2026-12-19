@@ -268,10 +268,19 @@ begin
   end;
 end;
 
-function PsQuote(Value: String): String;
+// Text for a PowerShell script, each character as its number: PowerShell takes five characters for a single quote and a folder name can hold them
+function PsText(Value: String): String;
+var
+  I: Integer;
 begin
-  StringChangeEx(Value, '''', '''''', True);
-  Result := '''' + Value + '''';
+  Result := '';
+  for I := 1 to Length(Value) do
+  begin
+    if I > 1 then
+      Result := Result + ',';
+    Result := Result + IntToStr(Ord(Value[I]));
+  end;
+  Result := '(-join [char[]](' + Result + '))';
 end;
 
 // A camera an older Telescope (3.1.1 and before) registered from the app's own folder, in the given registry view
@@ -316,7 +325,7 @@ begin
   if Camera then
     // Files a camera app still has open go at the next restart, the way setups replace locked files. A Windows 11 camera
     // Windows wouldn't remove (camera access off) keeps its folder so it still works, and the script exits with 21
-    Script := '$uc = ' + PsQuote(ExpandConstant('{commonpf64}\Telescope')) + '; $keep = $null; ' +
+    Script := '$uc = ' + PsText(ExpandConstant('{commonpf64}\Telescope')) + '; $keep = $null; ' +
       '$rs = Join-Path $env:windir ''Sysnative\regsvr32.exe''; if (-not (Test-Path -LiteralPath $rs)) { $rs = Join-Path $env:windir ''System32\regsvr32.exe'' }; ' +
       'foreach ($n in ''UnityCapture\UnityCaptureFilter64.dll'', ''UnityCapture\UnityCaptureFilter32.dll'', ''VirtualCamera\TelescopeCamera.dll'') { ' +
       '$d = Join-Path $uc $n; if (Test-Path -LiteralPath $d) { ' +
@@ -334,7 +343,7 @@ begin
   if Camera then
     // A camera an older Telescope (3.1.1 and before) registered from the app's own folder, which the user can write to: that DLL
     // is never run as admin, so its registration goes by key in both views (a 32-bit PowerShell sees only one by path)
-    Script := Script + '$mine = ' + PsQuote(ExpandConstant('{app}\unitycapture') + '\') + '; ' +
+    Script := Script + '$mine = ' + PsText(ExpandConstant('{app}\unitycapture') + '\') + '; ' +
       'foreach ($v in ''Registry64'', ''Registry32'') { ' +
       '$hk = [Microsoft.Win32.RegistryKey]::OpenBaseKey(''LocalMachine'', $v); ' +
       '$cl = $hk.OpenSubKey(''SOFTWARE\Classes\CLSID'', $true); if (-not $cl) { continue }; ' +
@@ -344,8 +353,8 @@ begin
       'if ($d -and ([string]$d).StartsWith($mine, [StringComparison]::OrdinalIgnoreCase)) { ' +
       'if ($in) { $in.DeleteSubKeyTree($n, $false) }; $cl.DeleteSubKeyTree($n, $false) } } }; ';
   Script := Script +
-    '$ours = @('+ PsQuote(ExpandConstant('{app}\{#AppExe}')) + ', ' +
-    PsQuote(ExpandConstant('{localappdata}\Telescope\platform-tools\adb.exe')) + '); ' +
+    '$ours = @('+ PsText(ExpandConstant('{app}\{#AppExe}')) + ', ' +
+    PsText(ExpandConstant('{localappdata}\Telescope\platform-tools\adb.exe')) + '); ' +
     'Get-NetFirewallApplicationFilter | Where-Object { $ours -contains $_.Program } | Get-NetFirewallRule | ' +
     'Remove-NetFirewallRule';
   if Camera then

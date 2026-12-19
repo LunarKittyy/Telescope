@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 use telescope_core::i18n::tr;
 use telescope_core::link::{PhoneStatus, Resolution, RoutePreference, UsbNote};
-use telescope_core::source::{PairedPhone, RouteSpec, BROWSER_SOURCE, SCRCPY_SOURCE};
+use telescope_core::source::{PairedPhone, RouteSpec, is_phone_id, BROWSER_SOURCE};
 
 /// Idle re-check of the selected phone, only while the window is on screen.
 pub const STATUS_POLL: Duration = Duration::from_secs(3);
@@ -233,16 +233,6 @@ pub fn default_sources() -> Vec<String> {
     vec![BROWSER_SOURCE.to_string()]
 }
 
-/// Whether a source is one a person adds (the Browser camera and the browsers that connect to it), against hardware that is just plugged in.
-pub fn is_added_kind(id: &str, added: &[String]) -> bool {
-    id == BROWSER_SOURCE || id.starts_with("browser:") || added.iter().any(|a| a == id)
-}
-
-/// Ids of sources the plugins offer (the browser, webcams), as opposed to a paired phone's.
-fn is_source_id(id: &str) -> bool {
-    id == BROWSER_SOURCE || id == SCRCPY_SOURCE || id.contains(':')
-}
-
 impl Connection {
     pub fn new(computer_id: String, computer_name: String, tunnels: std::sync::Arc<dyn Tunnels>) -> Connection {
         Connection {
@@ -366,7 +356,7 @@ impl Connection {
         let known = sel.is_some_and(|s| self.phone(Some(s)).is_some() || source_known(s));
         self.selected_id = if known { sel.map(str::to_string) } else { self.phones.first().map(|p| p.id.clone()) };
         // Sources register after set_config runs, so a source pick waits instead of being dropped
-        self.pending_pick = sel.filter(|s| !known && is_source_id(s)).map(str::to_string);
+        self.pending_pick = sel.filter(|s| !known && !is_phone_id(s)).map(str::to_string);
         self.resolution = None;
         self.hide_names();
     }

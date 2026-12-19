@@ -56,8 +56,32 @@ pub trait ControlClient: Send + Sync {
 
 /// Browser camera in the picker, for Add a source to offer it without knowing its plugin.
 pub const BROWSER_SOURCE: &str = "browser";
-/// An Android phone's camera through scrcpy, for the cards that word things differently for it.
+/// An Android phone's camera through scrcpy. It and the Browser camera are the only sources whose id has no "<prefix>:".
 pub const SCRCPY_SOURCE: &str = "scrcpy";
+
+/// Whether an id from the settings file is a paired phone's. Only for ids whose source may not be there (yet): one that is says what it is (StreamSource::about).
+pub fn is_phone_id(id: &str) -> bool {
+    !id.contains(':') && id != BROWSER_SOURCE && id != SCRCPY_SOURCE
+}
+
+/// What a source says it is, for the lists that show it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceAbout {
+    /// An icon's name (Icons.named).
+    pub icon: String,
+    /// What it is, in a few words under its name and in the person's language.
+    pub description: String,
+    /// It's there because someone added or connected it, not because it was found on this computer.
+    #[serde(default)]
+    pub added: bool,
+}
+
+impl SourceAbout {
+    /// Something found on this computer, like a webcam.
+    pub fn found(icon: &str, description: String) -> SourceAbout {
+        SourceAbout { icon: icon.into(), description, added: false }
+    }
+}
 
 /// Full-quality photos from a source that isn't a phone (a DSLR holding its own shutter), one at a time. Progress and results are
 /// plain data in the shapes PhoneStills uses: progress {"state", "shots", "taken", "countdown_ms", "paused"}, result {"ok", "files",
@@ -87,6 +111,10 @@ pub trait StreamSource: Send + Sync {
     /// Also the key its per-device settings are saved under, so it mustn't look like a phone id.
     fn id(&self) -> String;
     fn name(&self) -> String;
+    /// What it is, for the lists of other plugins.
+    fn about(&self) -> SourceAbout {
+        SourceAbout::found("video", tr("Camera"))
+    }
     /// What stream_started and on_stream_start get as the stream's URL.
     fn url(&self) -> String;
     /// On the host's thread, at Start: get ready, or show a banner and return false.
@@ -112,9 +140,9 @@ pub trait StreamSource: Send + Sync {
     fn auto_canvas(&self) -> Option<(u32, u32)> {
         None
     }
-    /// What to check when it can't be reached for a while.
+    /// What to check when it can't be reached for a while, "" for the usual.
     fn lost_hint(&self) -> String {
-        tr("Open the Telescope page in the browser again.")
+        String::new()
     }
     /// A decoder for packets only the source itself understands (a webcam's raw frames); None: media decodes them as
     /// open_feed's codec says. Asked each time a feed opens, after open_feed.
@@ -265,5 +293,18 @@ mod stills_tests {
             assert_eq!(refused["error"], json!("No photo was taken while part of the picture is hidden."));
         }
         assert_eq!(camera.0.load(Ordering::SeqCst), 0, "nothing was taken");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sources_id_never_passes_for_a_phones() {
+        assert!(is_phone_id("9f3a1c"));
+        for id in ["browser", "browser:abc", "scrcpy", "webcam:gphoto2-x", "spout:OBS", "lenslink:1", "network:2", "mobcam:camera", "new:1"] {
+            assert!(!is_phone_id(id), "{id}");
+        }
     }
 }

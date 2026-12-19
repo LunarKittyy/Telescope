@@ -1,6 +1,6 @@
 // The MCP server's tab in Settings and its button in the header. The texts that are lists or carry names come filled from Rust.
 
-import { Theme, Icons, Well, Card, RailRow, Segmented, IconButton, Icon, FocusRing, KeyFocus, Tip, Motion, Status } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, CommandWell, Card, RailRow, Segmented, Icon, FocusRing, KeyFocus, Tip, Motion, Status } from "@ui-kit/ui-kit.slint";
 
 // One line of the activity log: when, which AI app, what it did in words. kind is "" or "refused".
 export struct McpLogRow {
@@ -90,39 +90,13 @@ export component McpSettings inherits VerticalLayout {
         // The line to paste into the AI app's config, in monospace in a recessed well with a button that copies it
         RailRow {
             icon: Icons.keyboard;
+            icon-on-first-line: true;
             label: @tr("Command");
             hue: Theme.plugin-hue("extras");
-            HorizontalLayout {
-                spacing: Theme.gap;
-                Well {
-                    horizontal-stretch: 1;
-                    min-width: 0px;
-                    min-height: Theme.row;
-                    accessible-role: text;
-                    accessible-label: command;
-                    VerticalLayout {
-                        padding: Theme.u(4);
-                        Text {
-                            text: command;
-                            font-family: Theme.mono;
-                            font-size: Theme.mono-size;
-                            color: Theme.ink;
-                            wrap: word-wrap;
-                            vertical-alignment: center;
-                            accessible-role: none;
-                        }
-                    }
-                }
-                VerticalLayout {
-                    alignment: start;
-                    IconButton {
-                        icon: Icons.copy;
-                        label: @tr("Copy");
-                        tip: @tr("Copy");
-                        tip-detail: copy-tip;
-                        clicked => { root.copy-clicked(); }
-                    }
-                }
+            CommandWell {
+                command: root.command;
+                copy-detail: copy-tip;
+                copy => { root.copy-clicked(); }
             }
         }
     }

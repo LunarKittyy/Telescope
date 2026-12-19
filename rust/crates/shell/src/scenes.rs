@@ -174,6 +174,11 @@ fn render_one(scene: &Scene, scale: f32) -> Result<crate::offscreen::Picture, St
         let _ = w.ui.set_global_property("Theme", "look", slint_interpreter::Value::Number(look.index() as f64));
         crate::settings::set_look(look);
     }
+    // SCENES_TEXT=large draws every scene at the largest text and the loosest density
+    if std::env::var("SCENES_TEXT").is_ok_and(|t| t == "large") {
+        let large = telescope_core::host::Appearance { text: telescope_core::host::TextSize::Large, density: telescope_core::host::Density::Comfortable, ..Default::default() };
+        crate::appearance::apply_to(&w.ui, &large);
+    }
     settle(&w);
     if let Some(then) = setup.then {
         then(&w);

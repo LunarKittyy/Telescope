@@ -1,7 +1,7 @@
 // What this crate's cards are built from. The plugins join this file and their card into one source (Rust's concat!),
 // so it holds the only import line.
 
-import { Bubble, Tag, ListRow, Unfold, Motion, WindowBox, Theme, Icons, Icon, Well, FocusRing, Button, Card, SearchWords, Section, SectionHeading, Switch, SwitchTile, ToggleTile, RailRow, Slider, Segmented, ChoiceField, TextField, NumberField, KeyFocus, Tip, TipBody, Reveal, LinkText, IconButton, SwitchRow, Unfolding, UnfoldGroup, Page, PageGroup, Tone, PinStar, RowHover, Status as KitStatus } from "@ui-kit/ui-kit.slint";
+import { Bubble, Tag, ListRow, Unfold, Motion, WindowBox, Theme, Icons, Icon, CommandWell, FocusRing, Button, Card, SearchWords, Section, SectionHeading, Switch, SwitchTile, ToggleTile, RailRow, Slider, Segmented, ChoiceField, TextField, NumberField, KeyFocus, Tip, TipBody, Reveal, LinkText, IconButton, SwitchRow, Unfolding, UnfoldGroup, Page, PageGroup, Tone, PinStar, RowHover, Status as KitStatus, TopBar } from "@ui-kit/ui-kit.slint";
 
 global Status {
     public pure function color(kind: string) -> color {
@@ -63,37 +63,9 @@ component CommandRow inherits Unfolding {
     open: command != "";
     RailRow {
         has-icon: false;
-        HorizontalLayout {
-            spacing: Theme.gap;
-            Well {
-                horizontal-stretch: 1;
-                min-width: 0px;
-                min-height: Theme.row;
-                accessible-role: text;
-                accessible-label: held;
-                VerticalLayout {
-                    padding: Theme.u(4);
-                    Text {
-                        text: held;
-                        font-family: Theme.mono;
-                        font-size: Theme.mono-size;
-                        color: Theme.ink;
-                        wrap: word-wrap;
-                        vertical-alignment: center;
-                        accessible-role: none;
-                    }
-                }
-            }
-            VerticalLayout {
-                alignment: start;
-                IconButton {
-                    icon: Icons.copy;
-                    label: @tr("Copy");
-                    tip: @tr("Copy");
-                    tip-detail: @tr("Copy the command to paste in a terminal.");
-                    clicked => { root.copy(root.held); }
-                }
-            }
+        CommandWell {
+            command: held;
+            copy(text) => { root.copy(text); }
         }
     }
 }

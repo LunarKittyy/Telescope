@@ -982,7 +982,7 @@ pub struct FakeSource {
 
 impl FakeSource {
     pub fn new(id: &str) -> FakeSource {
-        FakeSource { id: id.into(), name: "Browser camera".into(), ..Default::default() }
+        FakeSource { id: id.into(), name: "Browser camera".into(), hint: "Open the Telescope page in the browser again.".into(), ..Default::default() }
     }
 }
 

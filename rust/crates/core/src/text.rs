@@ -559,5 +559,12 @@ pub fn right_to_left(text: &str) -> bool {
     false
 }
 
+/// A command as a window shows it: a word joiner beside every hyphen and slash keeps the line from breaking inside an option or
+/// a path. Never what is copied.
+pub fn whole_words(command: &str) -> String {
+    const JOINER: char = '\u{2060}';
+    command.chars().flat_map(|c| [Some(c), matches!(c, '-' | '/').then_some(JOINER)]).flatten().collect()
+}
+
 #[cfg(test)]
 mod tests;

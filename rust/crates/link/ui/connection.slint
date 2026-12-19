@@ -1,7 +1,7 @@
 // The Connection plugin: the card, the source picker in the header, the Add a source dialog (a popup, in the window and in the Sources
 // tab) and the Sources tab and the UDP row in Settings. Texts with blanks come filled from Rust.
 
-import { Theme, Icons, Icon, FocusRing, KeyFocus, Reveal, Motion, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, QrCode, UnfoldGroup, Unfolding, Well } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, FocusRing, KeyFocus, Reveal, Motion, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, QrCode, UnfoldGroup, Unfolding, CommandWell } from "@ui-kit/ui-kit.slint";
 
 // A plugged-in phone the Add a source dialog can pair over USB.
 export struct UsbPick {
@@ -300,11 +300,215 @@ component FoundLine inherits Rectangle {
     }
 }
 
+// One thing about pairing that isn't the code (a firewall in the way, the cable): its icon, its words and its button on one line. The words wrap
+// under themselves. What else it needs (a command, the phones to pick from) goes under them, on their left edge.
+component HelpRow inherits RailRow {
+    in property <string> text;
+    // A sentence more for the tooltip
+    in property <string> detail;
+    in property <string> kind: "status_dim";
+    // What keeps the pairing from working reads louder than what only adds another way
+    in property <bool> strong;
+    in property <string> action;
+    in property <bool> action-enabled: true;
+    // The words go straight on into what is under them
+    in property <bool> goes-on;
+    callback action-clicked;
+    // Puts the first line level with the icon and the button
+    property <length> inset: floor((Theme.row - Theme.body * 1.3 * Theme.line-factor(Theme.body)) / 2 / 1px) * 1px;
+    icon-on-first-line: true;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: start;
+        HorizontalLayout {
+            spacing: Theme.u(6);
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: start;
+                padding-top: inset;
+                padding-bottom: goes-on ? 0px : inset;
+                Note {
+                    text: root.text;
+                    kind: root.kind;
+                    font-weight: strong ? Theme.w-value : 400;
+                    accessible-description: detail;
+                    Tip { says: detail != "" ? root.text : ""; detail: root.detail; inert: true; }
+                }
+            }
+            if action != "": VerticalLayout {
+                alignment: start;
+                Button { text: action; role: strong ? "primary" : ""; hue: root.hue; enabled: action-enabled; clicked => { root.action-clicked(); } }
+            }
+        }
+        @children
+    }
+}
+
+// The phone's step: the code with what to do on the phone next to it, then what is in the way, then the cable. The code is what
+// gives way in a low window, down to a size a phone still reads.
+component PhoneStep inherits VerticalLayout {
+    in property <AddView> view;
+    in property <color> hue;
+    in property <length> room;
+    in property <string> scan-detail;
+    callback firewall-clicked;
+    callback copy(string);
+    callback usb-action-clicked;
+    callback usb-link-clicked;
+    callback usb-pick-clicked;
+    callback pick(string);
+    spacing: Theme.u(7);
+    if view.qr-size > 0: HorizontalLayout {
+        property <int> modules: view.qr-size + 8;
+        property <length> beside: root.width - self.spacing - Theme.u(66);
+        property <length> under: root.room - help.preferred-height - root.spacing;
+        spacing: Theme.u(10);
+        Rectangle {
+            width: code.width;
+            height: code.height;
+            code := QrCode {
+                cells: view.qr-cells;
+                size: view.qr-size;
+                // Whole device pixels each, or the white gaps between dark cells show on a scaled screen
+                cell: max(1phx, floor(max(Theme.u(1.5), min(Theme.u(2), beside / modules, under / modules)) / 1phx) * 1phx);
+                label: @tr("Pairing code");
+                flush: true;
+            }
+            Tip { says: @tr("Pair over Wi-Fi"); detail: scan-detail; inert: true; }
+        }
+        // What to do with the code, named after the phone's own button
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Note {
+                text: view.wifi-text;
+                kind: "";
+                font-weight: Theme.w-value;
+                accessible-description: scan-detail;
+                Tip { says: view.wifi-text; detail: scan-detail; inert: true; }
+            }
+        }
+    }
+    help := VerticalLayout {
+        spacing: Theme.u(7);
+        if view.firewall-text != "": HelpRow {
+            icon: Icons.lock;
+            label: @tr("Firewall");
+            hue: root.hue;
+            text: view.firewall-text;
+            detail: view.firewall-detail;
+            kind: "status_warn";
+            strong: true;
+            action: view.firewall-action;
+            action-enabled: !view.firewall-busy;
+            action-clicked => { root.firewall-clicked(); }
+            if view.firewall-command != "": CommandWell {
+                command: view.firewall-command;
+                copy(text) => { root.copy(text); }
+            }
+        }
+        // No code to show (this computer isn't on a network): the reason
+        if view.qr-size == 0 && view.wifi-shown && view.wifi-text != "": HelpRow {
+            icon: Icons.wifi;
+            label: "Wi-Fi";
+            hue: root.hue;
+            enabled: false;
+            text: view.wifi-text;
+        }
+        if view.usb-shown: HelpRow {
+            property <bool> several: view.usb-pick-action != "" || view.usb-after != "";
+            icon: Icons.usb;
+            label: "USB";
+            hue: root.hue;
+            text: view.usb-text;
+            kind: view.usb-kind;
+            // A choice or a question has its buttons under it, one thing to do sits at the row's end
+            action: several ? "" : view.usb-action;
+            goes-on: view.usb-link-text != "";
+            action-clicked => { root.usb-action-clicked(); }
+            if view.usb-link-text != "": HorizontalLayout {
+                alignment: start;
+                LinkText {
+                    text: view.usb-link-text;
+                    url: view.usb-link-url;
+                    font-size: Theme.body;
+                    opened => { root.usb-link-clicked(); }
+                }
+                Note { text: view.usb-link-tail; width: self.preferred-width; }
+            }
+            if view.usb-after != "": VerticalLayout {
+                padding-top: Theme.u(3);
+                padding-bottom: Theme.u(5);
+                Note { text: view.usb-after; }
+            }
+            if several: FlexboxLayout {
+                spacing: Theme.gap;
+                Button { text: view.usb-action; clicked => { root.usb-action-clicked(); } }
+                if view.usb-pick-action != "": Button { text: view.usb-pick-action; clicked => { root.usb-pick-clicked(); } }
+            }
+            if view.picks.length > 0: UsbPicks {
+                picks: view.picks;
+                pick(serial) => { root.pick(serial); }
+            }
+        }
+    }
+}
+
+// What a step holds above its buttons: as tall as it needs, and it scrolls where the window is lower than that. It reaches a little
+// past its edges, so a control's focus ring isn't cut, and its bar sits in the dialog's margin.
+component StepScroll inherits Rectangle {
+    in property <length> cap;
+    property <length> wanted: rows.preferred-height;
+    property <length> past: Theme.u(2);
+    property <bool> scrolls: wanted > cap + 0.5px;
+    property <int> shown-focus: Reveal.count;
+    height: min(wanted, cap);
+    changed wanted => { flick.viewport-y = max(flick.viewport-y, min(0px, cap - wanted)); }
+    changed shown-focus => {
+        if (!scrolls) { return; }
+        if (Reveal.y < root.absolute-position.y) {
+            flick.viewport-y = min(0px, flick.viewport-y + root.absolute-position.y - Reveal.y);
+        } else if (Reveal.y + Reveal.height > root.absolute-position.y + root.height) {
+            flick.viewport-y = max(cap - wanted, flick.viewport-y - (Reveal.y + Reveal.height - root.absolute-position.y - root.height));
+        }
+    }
+    flick := Flickable {
+        x: -past;
+        y: -past;
+        width: parent.width + 2 * past;
+        height: parent.height + 2 * past;
+        viewport-width: self.width;
+        viewport-height: wanted + 2 * past;
+        interactive: scrolls;
+        rows := VerticalLayout {
+            x: past;
+            y: past;
+            width: root.width;
+            spacing: Theme.u(7);
+            alignment: start;
+            @children
+        }
+    }
+    if scrolls: FlickBar {
+        x: parent.width + Theme.u(3.5);
+        width: Theme.u(3);
+        height: parent.height;
+        content: flick.viewport-height;
+        viewport: flick.height;
+        position <=> flick.viewport-y;
+        least-thumb: Theme.u(12);
+        thumb-radius: Theme.u(1.5);
+        pages: false;
+    }
+}
+
 // What is inside the Add a source dialog, for both places that open it: the list of kinds, then the kind's own step. A kind that needs
 // more than one press adds its step here (an `if view.kind == "<id>"` block, its texts and the callbacks it needs); the phone's is the model.
 component AddSourceBody inherits VerticalLayout {
     in property <AddView> view;
     in property <color> hue: Theme.accent;
+    // How tall it may get (DialogFrame.room)
+    in property <length> room: 10000px;
     // The list of kinds, and Back from a kind's step
     callback kind-picked(string);
     callback back;
@@ -327,242 +531,130 @@ component AddSourceBody inherits VerticalLayout {
     callback retry;
     callback firewall-clicked;
     property <string> scan-detail: @tr("Scan it from the Telescope app. The phone's camera app can't pair.");
-    spacing: Theme.gap;
-    if view.kind == "": VerticalLayout {
-        spacing: Theme.gap;
-        for k in view.kinds: KindRow {
-            kind: k;
+    spacing: Theme.u(7);
+    scroll := StepScroll {
+        cap: max(Theme.row, root.room - root.spacing - buttons.preferred-height);
+        if view.kind == "": VerticalLayout {
+            spacing: Theme.gap;
+            for k in view.kinds: KindRow {
+                kind: k;
+                hue: root.hue;
+                picked => { root.kind-picked(k.id); }
+            }
+        }
+        if view.kind == "phone" && !view.paired: PhoneStep {
+            view: root.view;
             hue: root.hue;
-            picked => { root.kind-picked(k.id); }
+            room: scroll.cap;
+            scan-detail: root.scan-detail;
+            firewall-clicked => { root.firewall-clicked(); }
+            copy(text) => { root.copy(text); }
+            usb-action-clicked => { root.usb-action-clicked(); }
+            usb-link-clicked => { root.usb-link-clicked(); }
+            usb-pick-clicked => { root.usb-pick-clicked(); }
+            pick(serial) => { root.pick(serial); }
         }
-    }
-    if view.kind == "phone" && view.qr-size > 0 && !view.paired: Rectangle {
-        property <int> modules: view.qr-size + 8;
-        // A long payload makes more modules than the dialog's width holds at 6px. Whole device pixels each, or the
-        // white gaps between dark cells show on a scaled screen
-        function fit(room: length) -> length {
-            return min(Theme.u(3), max(1phx, floor(room / modules / 1phx) * 1phx));
-        }
-        property <length> full: modules * fit(self.width);
-        min-height: 0px;
-        preferred-height: full;
-        max-height: full;
-        vertical-stretch: 1;
-        QrCode {
-            x: (parent.width - self.width) / 2;
-            cells: view.qr-cells;
-            size: view.qr-size;
-            cell: fit(min(parent.width, parent.height));
-            label: @tr("Pairing code");
-        }
-        Tip { says: @tr("Pair over Wi-Fi"); detail: root.scan-detail; inert: true; }
-    }
-    if view.address-step: VerticalLayout {
-        spacing: Theme.gap;
-        init => { root.address = view.field-value; }
-        if view.choices.length > 1: Segmented {
-            items: view.choices;
-            current: view.choice;
-            label: @tr("Protocol");
-            hue: root.hue;
-            picked(i) => { root.choice-picked(i); }
-        }
-        Status { text: view.how-to; }
-        if view.link-text != "": HorizontalLayout {
-            alignment: start;
-            LinkText {
-                text: view.link-text;
-                url: view.link-url;
-                font-size: Theme.body;
-                opened => { root.link-clicked(); }
+        if view.address-step: VerticalLayout {
+            spacing: Theme.u(7);
+            init => { root.address = view.field-value; }
+            if view.choices.length > 1: Segmented {
+                items: view.choices;
+                current: view.choice;
+                label: @tr("Protocol");
+                hue: root.hue;
+                picked(i) => { root.choice-picked(i); }
             }
-        }
-        if view.step-found.length > 0: VerticalLayout {
-            spacing: Theme.u(2);
-            Text { text: @tr("Found on your network"); font-family: Theme.font; font-size: Theme.small; font-weight: 600; color: Theme.ink; }
-            ScrollList {
-                cap: 4 * (Theme.row + Theme.u(6));
-                gutter: view.step-found.length > 4;
-                for f in view.step-found: FoundLine {
-                    item: f;
-                    hue: root.hue;
-                    add => { root.add-found(f.id); }
-                }
-            }
-        }
-        VerticalLayout {
-            spacing: Theme.u(2);
-            Text { text: view.field-label; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; color: Theme.ink; accessible-role: none; }
-            TextField {
-                label: view.field-label;
-                placeholder: view.placeholder;
-                text <=> root.address;
-                init => { self.focus-all(); }
-                accepted => { if (self.text != "") { root.address-entered(self.text); } }
-            }
-            if view.error != "": Status { text: view.error; kind: "err"; }
-        }
-        if view.send-to-before != "": VerticalLayout {
-            property <string> send-to: view.send-to-before + (root.address != "" ? root.address : view.placeholder) + view.send-to-after;
-            spacing: Theme.u(2);
-            Text { text: @tr("Address to send to"); font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; color: Theme.ink; accessible-role: none; }
-            HorizontalLayout {
-                spacing: Theme.gap;
-                Text {
-                    text: send-to;
-                    font-family: Theme.font;
-                    font-size: Theme.body;
-                    color: Theme.ink;
-                    overflow: elide;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
-                    min-width: 0px;
-                }
-                IconButton { raised: true;
-                    icon: Icons.copy;
-                    label: @tr("Copy");
-                    tip: @tr("Copy");
-                    tip-detail: @tr("Copy the address to paste it into the app.");
-                    clicked => { root.copy(send-to); }
-                }
-            }
-        }
-    }
-    // The rows of the phone's step. Under one layout, so they sit in a dialog's flow and come and go inside it
-    if view.kind == "phone": VerticalLayout {
-        spacing: Theme.gap;
-        // What to do with the code, named after the phone's own button
-        if view.qr-size > 0 && !view.paired: HorizontalLayout {
-            alignment: center;
-            Status { text: view.wifi-text; detail: root.scan-detail; horizontal: "center"; font-weight: 400; }
-        }
-        if view.firewall-text != "" && !view.paired: RailRow {
-            icon: Icons.lock;
-            label: @tr("Firewall");
-            hue: root.hue;
             VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: Theme.u(3);
-                alignment: center;
-                Status { text: view.firewall-text; detail: view.firewall-detail; kind: "warn"; font-weight: 400; }
-                if view.firewall-command != "": HorizontalLayout {
-                    spacing: Theme.gap;
-                    // As tall as the command wraps to: a Rectangle doesn't take its height from a wrapped text by itself
-                    Well {
-                        horizontal-stretch: 1;
-                        min-width: 0px;
-                        height: max(Theme.row, command.preferred-height + 2 * Theme.u(4));
-                        accessible-role: text;
-                        accessible-label: view.firewall-command;
-                        command := Text {
-                            x: Theme.u(4);
-                            y: Theme.u(4);
-                            width: parent.width - 2 * Theme.u(4);
-                            text: view.firewall-command;
-                            font-family: Theme.mono;
-                            font-size: Theme.mono-size;
-                            color: Theme.ink;
-                            wrap: word-wrap;
-                            accessible-role: none;
-                        }
-                    }
-                    VerticalLayout {
-                        alignment: start;
-                        IconButton {
-                            icon: Icons.copy;
-                            label: @tr("Copy");
-                            tip: @tr("Copy");
-                            tip-detail: @tr("Copy the command to paste in a terminal.");
-                            clicked => { root.copy(view.firewall-command); }
-                        }
-                    }
-                }
-                if view.firewall-action != "": HorizontalLayout {
-                    alignment: start;
-                    Button { text: view.firewall-action; role: "primary"; hue: root.hue; enabled: !view.firewall-busy; clicked => { root.firewall-clicked(); } }
-                }
-            }
-        }
-        // No code to show (this computer isn't on a network): the reason, in one line
-        if view.qr-size == 0 && view.wifi-shown && view.wifi-text != "" && !view.paired: RailRow {
-            icon: Icons.wifi;
-            label: "Wi-Fi";
-            hue: root.hue;
-            enabled: false;
-            Status { text: view.wifi-text; }
-        }
-        if view.usb-shown && !view.paired: RailRow {
-            icon: Icons.usb;
-            label: "USB";
-            hue: root.hue;
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: Theme.u(3);
-                alignment: center;
-                // One line of where the cable stands; the whole sentence is its tooltip when it doesn't fit
-                Status {
-                    text: view.usb-text;
-                    kind: view.usb-kind == "status_ok" ? "ok" : view.usb-kind == "status_warn" ? "warn" : view.usb-kind == "status_err" ? "err" : "";
-                    font-weight: 400;
-                }
-                if view.usb-link-text != "": HorizontalLayout {
+                spacing: Theme.u(2);
+                Note { text: view.how-to; font-weight: Theme.w-value; }
+                if view.link-text != "": HorizontalLayout {
                     alignment: start;
                     LinkText {
-                        text: view.usb-link-text;
-                        url: view.usb-link-url;
+                        text: view.link-text;
+                        url: view.link-url;
                         font-size: Theme.body;
-                        opened => { root.usb-link-clicked(); }
+                        opened => { root.link-clicked(); }
                     }
-                    Note { text: view.usb-link-tail; width: self.preferred-width; }
                 }
-                if view.usb-after != "": Note { text: view.usb-after; }
-                if view.usb-action != "": HorizontalLayout {
-                    alignment: start;
+            }
+            if view.step-found.length > 0: VerticalLayout {
+                spacing: Theme.u(2);
+                Text { text: @tr("Found on your network"); font-family: Theme.font; font-size: Theme.small; font-weight: 600; color: Theme.ink; }
+                ScrollList {
+                    cap: 4 * (Theme.row + Theme.u(6));
+                    gutter: view.step-found.length > 4;
+                    for f in view.step-found: FoundLine {
+                        item: f;
+                        hue: root.hue;
+                        add => { root.add-found(f.id); }
+                    }
+                }
+            }
+            VerticalLayout {
+                spacing: Theme.u(2);
+                Text { text: view.field-label; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; color: Theme.ink; accessible-role: none; }
+                TextField {
+                    label: view.field-label;
+                    placeholder: view.placeholder;
+                    text <=> root.address;
+                    init => { self.focus-all(); }
+                    accepted => { if (self.text != "") { root.address-entered(self.text); } }
+                }
+                if view.error != "": Note { text: view.error; kind: "status_err"; font-weight: Theme.w-value; }
+            }
+            if view.send-to-before != "": VerticalLayout {
+                property <string> send-to: view.send-to-before + (root.address != "" ? root.address : view.placeholder) + view.send-to-after;
+                spacing: Theme.u(2);
+                Text { text: @tr("Address to send to"); font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; color: Theme.ink; accessible-role: none; }
+                HorizontalLayout {
                     spacing: Theme.gap;
-                    Button { text: view.usb-action; role: "primary"; hue: root.hue; clicked => { root.usb-action-clicked(); } }
-                    if view.usb-pick-action != "": Button { text: view.usb-pick-action; clicked => { root.usb-pick-clicked(); } }
-                }
-                if view.picks.length > 0: UsbPicks {
-                    picks: view.picks;
-                    pick(serial) => { root.pick(serial); }
+                    Text {
+                        text: send-to;
+                        font-family: Theme.font;
+                        font-size: Theme.body;
+                        color: Theme.ink;
+                        overflow: elide;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                    }
+                    IconButton { raised: true;
+                        icon: Icons.copy;
+                        label: @tr("Copy");
+                        tip: @tr("Copy");
+                        tip-detail: @tr("Copy the address to paste it into the app.");
+                        clicked => { root.copy(send-to); }
+                    }
                 }
             }
         }
-    }
-    // A phone found on the network: the code to compare with the phone's, and how the request stands
-    if view.kind == "phone-network" && !view.paired: VerticalLayout {
-        spacing: Theme.u(3);
-        padding-top: Theme.u(2);
-        padding-bottom: Theme.u(2);
-        if view.code != "": Text {
-            text: view.code;
-            font-family: Theme.font;
-            font-size: Theme.heading * 2;
-            font-weight: 600;
-            color: Theme.ink;
-            horizontal-alignment: center;
-            accessible-role: text;
-            accessible-label: @tr("Code");
-            accessible-value: view.code;
-        }
-        HorizontalLayout {
-            alignment: center;
-            Status {
+        // A phone found on the network: the code to compare with the phone's, and how the request stands
+        if view.kind == "phone-network" && !view.paired: VerticalLayout {
+            spacing: Theme.u(3);
+            if view.code != "": Text {
+                text: view.code;
+                font-family: Theme.font;
+                font-size: Theme.heading * 2;
+                font-weight: 600;
+                color: Theme.ink;
+                accessible-role: text;
+                accessible-label: @tr("Code");
+                accessible-value: view.code;
+            }
+            Note {
                 text: view.pair-status;
-                kind: view.pair-status-kind;
-                font-weight: 400;
+                kind: view.pair-status-kind == "" ? "status_dim" : "status_" + view.pair-status-kind;
             }
         }
+        if view.paired: HelpRow {
+            icon: Icons.check;
+            hue: Theme.ok;
+            text: view.result-text;
+            kind: "status_ok";
+            strong: true;
+        }
     }
-    if view.paired: Text {
-        text: view.result-text;
-        font-family: Theme.font;
-        font-size: Theme.card-title;
-        font-weight: 600;
-        color: Theme.ink;
-        horizontal-alignment: center;
-    }
-    DialogButtons {
+    buttons := DialogButtons {
         Button {
             // The network step has no step before it: Cancel while the phone is asked, Close once it has answered
             text: view.paired ? @tr("Done") : view.kind == "" ? @tr("Close") : view.kind != "phone-network" ? @tr("Back")
@@ -847,6 +939,7 @@ export component ConnectionCard inherits Card {
                 left => { if (root.add-going) { root.add-going = false; root.add-up = false; add-popup.close(); } }
                 title: root.add-title;
                 AddSourceBody {
+                    room: add-frame.room;
                     hue: root.hue;
                     view: {
                         kind: root.add-kind, title: root.add-title, kinds: root.add-kinds, subtitle: root.add-subtitle,
@@ -943,6 +1036,8 @@ export component ConnectionCard inherits Card {
 // The source picker and the Sources button, next to the window's title. The list holds the added sources, the hardware that is plugged
 // in and last "Add a source", which is a row that does something (the rows from `actions-from` on).
 export component PhonePicker inherits HorizontalLayout {
+    // What the name may give up in the top bar before the buttons beside it lose their words: the rest stays about a dozen characters
+    out property <length> bar-give: Theme.control-w - Theme.u(74);
     in property <[string]> names;
     in property <[string]> icons;
     in property <[bool]> gaps;
@@ -959,7 +1054,10 @@ export component PhonePicker inherits HorizontalLayout {
 
     // The header's controls are one height, centred on the bar by the layout that holds this
     ChoiceField {
-        min-width: Theme.u(90);
+        // A narrow top bar takes from the name after the spare room
+        min-width: Theme.u(44);
+        max-width: Theme.control-w;
+        horizontal-stretch: 1000;
         height: Theme.u(18);
         compact: true;
         bold: true;
@@ -1220,6 +1318,7 @@ export component SourcesTab inherits VerticalLayout {
                     left => { if (root.add-going) { root.add-going = false; root.add-up = false; add-popup.close(); } }
                     title: root.add.title;
                     AddSourceBody {
+                        room: add-frame.room;
                         hue: root.hue;
                         view: root.add;
                         address-entered(text) => { root.add-address(text); }

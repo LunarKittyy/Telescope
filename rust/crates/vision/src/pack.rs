@@ -22,7 +22,6 @@ const CHUNK: usize = 256 * 1024;
 /// Most bytes a pack may unpack to (the Linux pack is 135 MB, the Windows one smaller), so a small zip that expands to gigabytes is stopped
 /// while it's unpacked and not after. Raise it when a pin bump makes the pack grow (build_vision_pack.py prints the unpacked size).
 pub const MAX_UNPACKED: u64 = 160 * 1024 * 1024;
-const REPO: &str = "LunarKittyy/Telescope";
 /// What tools/build_vision_pack.py --write recorded for this version.
 pub const PACK_INFO: &str = include_str!("../vision_pack.json");
 /// And tools/build_matting_pack.py --write for the high quality cutout's download.
@@ -166,13 +165,6 @@ impl PackInfo {
     pub fn folder(&self, vision_dir: &Path) -> PathBuf {
         vision_dir.join(self.pack_id().unwrap_or_else(|| "none".into()))
     }
-}
-
-/// Download link for a file from the release this build belongs to (dev builds use nightly), as version.release_asset_url.
-pub fn release_asset_url(name: &str) -> String {
-    let stable = option_env!("TELESCOPE_CHANNEL") == Some("stable");
-    let tag = if stable { format!("v{}", telescope_core::version::version()) } else { "nightly".into() };
-    format!("https://github.com/{REPO}/releases/download/{tag}/{name}")
 }
 
 fn sha256_hex(data: &[u8]) -> String {
@@ -320,7 +312,7 @@ fn download_capped(info: &PackInfo, vision_dir: &Path, progress: &mut dyn FnMut(
     let (Some(id), Some(name), Some(pid)) = (info.id.clone(), info.asset_name(), info.pack_id()) else {
         return Err(PackError(tr("There's no download for this computer yet.")));
     };
-    let url = url.map(str::to_string).unwrap_or_else(|| release_asset_url(&name));
+    let url = url.map(str::to_string).unwrap_or_else(|| telescope_core::version::release_asset_url(&name));
     let size = info.size;
     let archive = vision_dir.join(format!(".{pid}.zip.part"));
     let staging = vision_dir.join(format!(".{pid}.unpacking"));

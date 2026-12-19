@@ -276,6 +276,9 @@ impl Window {
             None => self.phone_kind(id),
         };
         let source = Source::new(id.map(String::from), kind);
+        if id.is_some_and(|id| self.state.borrow().mic_only.borrow().contains(id)) {
+            source.state.borrow_mut().camera_off = true;
+        }
         self.streams.sources.borrow_mut().insert(k, source.clone());
         source
     }
@@ -352,6 +355,8 @@ impl Window {
         let can_turn_off = flow.can_turn_camera_off(&mut host);
         let (off, auto) = { let st = source.state.borrow(); (st.camera_off, st.camera_off_auto) };
         let plugin_source = source.kind.as_phone().is_none();
+        // Idle without a mic, a remembered mic only starts with the camera, so it reads as on until the mic is back
+        let off = off && (source.has_session() || flow.sessions.waking || host.mic_enabled());
         let streams = &mut self.state.borrow_mut().streams;
         (streams.camera_off, streams.camera_off_auto, streams.can_turn_off, streams.plugin_source) = (off, auto, can_turn_off, plugin_source);
         off
@@ -1606,7 +1611,10 @@ impl Window {
 
     fn announce_sources(&self) {
         let sources = self.streams.plugin_sources.borrow().iter()
-            .map(|(id, s)| telescope_core::event::SourceName { id: id.clone(), name: s.lock().unwrap().name() }).collect();
+            .map(|(id, s)| {
+                let source = s.lock().unwrap();
+                telescope_core::event::SourceName { id: id.clone(), name: source.name(), about: source.about() }
+            }).collect();
         self.state.borrow_mut().bus.emit(Event::StreamSourcesChanged { sources });
     }
 
@@ -2061,7 +2069,9 @@ impl FlowHost for Host<'_> {
     }
     fn mic_enabled(&self) -> bool {
         let st = self.w.state.borrow();
-        st.plugin_config("microphone").is_some_and(|c| c.get("enabled") == Some(&Value::Bool(true)))
+        // A Microphone plugin that is off leaves its saved "on" behind, which is no mic
+        st.index("microphone").is_some_and(|i| st.slots[i].stopped.is_none())
+            && st.plugin_config("microphone").is_some_and(|c| c.get("enabled") == Some(&Value::Bool(true)))
     }
     fn apply_state(&mut self, session_id: u64, state: &Value, source: &SourceRef) {
         let (w, source, state) = (self.w.clone(), source.clone(), state.clone());

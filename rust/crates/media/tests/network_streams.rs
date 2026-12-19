@@ -4,14 +4,16 @@
 
 use std::net::{TcpListener, UdpSocket};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
-use telescope_core::media::{Codec, DecodeOptions, FeedEnd, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, VideoFeed};
+use telescope_core::media::{Codec, DecodeOptions, FeedEnd, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, VideoFeed, ACCESS_UNIT_DELIMITER};
 use telescope_media::FfmpegMedia;
 
 const PICTURES: usize = 12;
+/// One picture at 30 a second.
+const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 30);
 
 /// The system's ffmpeg program, with its own libraries even when the test is run against another FFmpeg build.
 fn ffmpeg() -> Command {
@@ -207,9 +209,9 @@ fn packetize(unit: &[u8], timestamp: u32, sequence: &mut u16) -> Vec<Vec<u8>> {
     }).collect()
 }
 
-/// A small RTSP server for one client: the clip's parameter sets in the SDP only, then the pictures at 30 a second over the control
-/// connection. It closes the connection when the clip is over.
-fn rtsp_server(listener: TcpListener, units: Vec<Vec<u8>>, stop: Arc<AtomicBool>) -> thread::JoinHandle<()> {
+/// A small RTSP server for one client: the clip's parameter sets in the SDP only, then a picture `every` so often over the control
+/// connection, counted in `sent`. It closes the connection when the clip is over.
+fn rtsp_server(listener: TcpListener, units: Vec<Vec<u8>>, stop: Arc<AtomicBool>, every: Duration, sent_so_far: Arc<AtomicUsize>) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         use std::io::{Read, Write};
         let (mut socket, _) = listener.accept().unwrap();
@@ -258,7 +260,8 @@ fn rtsp_server(listener: TcpListener, units: Vec<Vec<u8>>, stop: Arc<AtomicBool>
                 }
             }
             if let Some(begin) = playing {
-                while sent < units.len() && begin.elapsed() >= Duration::from_millis(sent as u64 * 1000 / 30) {
+                while sent < units.len() && begin.elapsed() >= every * sent as u32 {
+                    sent_so_far.store(sent + 1, Ordering::Release);
                     for packet in packetize(&units[sent], sent as u32 * 3000, &mut sequence) {
                         if socket.write_all(&packet).is_err() {
                             return;
@@ -280,10 +283,51 @@ fn rtsp_is_pulled_over_tcp_and_stops_cleanly() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let stop = Arc::new(AtomicBool::new(false));
-    let server = rtsp_server(listener, clip(encoder, 150), stop.clone());
+    let server = rtsp_server(listener, clip(encoder, 150), stop.clone(), FRAME, Arc::default());
     let rx = open_in_thread(NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") }, OpenStop::default());
     read_pictures_then_stop(opened(&rx, 20));
     stop.store(true, Ordering::Release);
+    server.join().unwrap();
+}
+
+/// The last coded slice, which tells one picture's packet from another's.
+fn last_slice(unit: &[u8]) -> &[u8] {
+    nals(unit).into_iter().rfind(|n| matches!(n[0] & 0x1f, 1 | 5)).expect("a slice")
+}
+
+/// The decoder shows a picture as soon as its packet is in. FFmpeg's reader still waits for the next picture to start before it
+/// hands an RTSP one over, which nothing outside it can change.
+#[test]
+fn a_network_picture_shows_on_the_packet_that_carries_it() {
+    let Some(encoder) = sender_ready("rtp") else { return };
+    let units = clip(encoder, 60);
+    let software = || FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).expect("a software H.264 decoder");
+    let packet = |data: &[u8]| Packet { data: data.to_vec(), time_ns: 0 };
+    let mut reference = software();
+    let pictures: Vec<_> = units.iter().map(|unit| {
+        let ended = [unit, &ACCESS_UNIT_DELIMITER[..]].concat();
+        reference.decode(&packet(&ended)).newest.expect("a picture for every unit").data
+    }).collect();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let stop = Arc::new(AtomicBool::new(false));
+    let sent = Arc::new(AtomicUsize::new(0));
+    // Slow enough that what a read needs is the only thing it waits for
+    let server = rtsp_server(listener, units.clone(), stop.clone(), Duration::from_millis(300), sent.clone());
+    let rx = open_in_thread(NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") }, OpenStop::default());
+    let mut feed = opened(&rx, 30);
+    let mut decoder = software();
+    for push in 0..8 {
+        let read = feed.read().expect("a packet");
+        let sent = sent.load(Ordering::Acquire);
+        let number = units.iter().position(|unit| last_slice(unit) == last_slice(&read.data)).expect("one of the pictures sent");
+        let shown = decoder.decode(&read).newest.and_then(|frame| pictures.iter().position(|p| *p == frame.data));
+        eprintln!("push {push}: packet of picture {number} read after {sent} were sent, shows {shown:?}");
+        assert_eq!(shown, Some(number), "the picture waits in the decoder");
+        assert_eq!(sent, number + 2, "the pictures sent before this one was read");
+    }
+    stop.store(true, Ordering::Release);
+    drop(feed);
     server.join().unwrap();
 }
 
@@ -292,7 +336,7 @@ fn an_rtsp_server_that_hangs_up_ends_the_feed() {
     let Some(encoder) = sender_ready("rtp") else { return };
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
-    let server = rtsp_server(listener, clip(encoder, 40), Arc::new(AtomicBool::new(false)));
+    let server = rtsp_server(listener, clip(encoder, 40), Arc::default(), FRAME, Arc::default());
     let rx = open_in_thread(NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") }, OpenStop::default());
     let mut feed = opened(&rx, 20);
     let begin = Instant::now();

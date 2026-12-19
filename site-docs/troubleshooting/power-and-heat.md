@@ -30,7 +30,7 @@ Background and Auto framing cost the most. Turn off the ones you're not using, o
 - On a laptop with two graphics cards, set Windows' graphics setting for Telescope to **Power saving**, or pick a card under **Video**{{ <button_icon name="video" /> }} in Settings.
 - On battery, use Wi-Fi and charge the phone from the wall. A phone on the cable charges from the laptop.
 
-Minimise the window when no app is using the camera. Telescope pauses the effects after about 8 seconds. This works on Windows 11 and on Linux with v4l2loopback 0.13 or newer, with the **Wait screen** plugin on.
+Minimise the window when no app is using the camera. Telescope pauses the effects after about 8 seconds. This works on Windows 11 and on Linux with v4l2loopback 0.13 or newer.
 
 {% <fold title="What it cost on a test laptop"> %}
 A 720p stream without effects added about 0.2 W of processor power, and about 1.5 W with Background and Auto framing on. A phone plugged in over USB drew about 2.4 W even while nothing was streaming.

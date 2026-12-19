@@ -21,7 +21,7 @@ use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::media::{Codec, Decoder, VideoFeed};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
-use telescope_core::source::{ControlClient, SourceStills, StreamSource};
+use telescope_core::source::{ControlClient, SourceAbout, SourceStills, StreamSource};
 use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec};
 
 pub const NAME: &str = "webcam";
@@ -324,6 +324,9 @@ impl StreamSource for WebcamSource {
     }
     fn name(&self) -> String {
         self.name.lock().unwrap().clone()
+    }
+    fn about(&self) -> SourceAbout {
+        SourceAbout::found("video", if self.key.starts_with(webcams::GPHOTO_KEY) { tr("Camera") } else { tr("Webcam") })
     }
     fn url(&self) -> String {
         SOURCE_PREFIX.into()

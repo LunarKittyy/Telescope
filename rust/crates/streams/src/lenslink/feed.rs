@@ -1,9 +1,10 @@
 use super::{mic, protocol::{self, Message}};
-use crate::h264;
+use crate::feed::{Protocol, SocketFeed};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use telescope_core::h264;
 use telescope_core::i18n::tr;
-use telescope_core::media::{FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
+use telescope_core::media::{OpenStop, Packet, ACCESS_UNIT_DELIMITER};
 use crate::socket::DeadlineSocket;
 use telescope_core::Value;
 
@@ -20,8 +21,6 @@ pub(super) struct LensLinkFeed {
     video_by: Instant,
     saw_video: bool,
     synced: bool,
-    first: Option<Packet>,
-    end: Option<FeedEnd>,
     /// When the phone was asked for H.264 in standard colour on this connection, which happens once.
     asked: Option<Instant>,
     /// Whether the newest VIDEO_CONFIG is one that can be shown. While it isn't, video is skipped.
@@ -31,12 +30,12 @@ pub(super) struct LensLinkFeed {
 }
 
 impl LensLinkFeed {
-    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>) -> Result<Self, String> {
+    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>) -> Result<SocketFeed<Self>, String> {
         let result = Self::handshake(socket, open, mic.connection()).and_then(|mut feed| {
             open.report_waiting(&tr("Waiting for the first picture from the phone"));
-            feed.first = Some(feed.next_video()?);
+            let first = feed.next_video()?;
             feed.mic.shown();
-            Ok(feed)
+            Ok(SocketFeed::new(feed, first))
         });
         result.map_err(|error| {
             if open.stopped() { "LensLink: stopped".into() } else { format!("LensLink: {error}") }
@@ -45,7 +44,7 @@ impl LensLinkFeed {
 
     fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection) -> Result<Self, String> {
         let mut feed = Self {
-            socket, video_by: Instant::now() + VIDEO_TIME, saw_video: false, synced: false, first: None, end: None, asked: None, usable: false, mic,
+            socket, video_by: Instant::now() + VIDEO_TIME, saw_video: false, synced: false, asked: None, usable: false, mic,
         };
         let mut progress = Some((Instant::now() + HANDSHAKE_TIME, "handshake deadline exceeded"));
         let mut hello = false;
@@ -133,7 +132,7 @@ impl LensLinkFeed {
                     }
                     self.synced = true;
                     self.video_by = Instant::now() + VIDEO_TIME;
-                    data.extend_from_slice(&h264::DELIMITER);
+                    data.extend_from_slice(&ACCESS_UNIT_DELIMITER);
                     return Ok(Packet { data, time_ns: arrived_ns });
                 }
                 // What we asked for: the picture starts again from a fresh keyframe
@@ -155,37 +154,19 @@ impl LensLinkFeed {
     }
 }
 
-impl VideoFeed for LensLinkFeed {
-    fn read(&mut self) -> Result<Packet, FeedEnd> {
-        if let Some(end) = &self.end {
-            return Err(end.clone());
-        }
-        if let Some(packet) = self.first.take() {
-            return Ok(packet);
-        }
-        let result = self.next_video().map_err(|error| {
-            if self.socket.stopped() {
-                FeedEnd::Stopped
-            } else {
-                let reason = format!("LensLink: {error}");
-                telescope_core::diagnostics::events().add("INFO", &reason);
-                FeedEnd::Error(reason)
-            }
-        });
-        if let Err(end) = &result {
-            self.mic.end();
-            self.stopper().stop();
-            self.end = Some(end.clone());
-        }
-        result
+impl Protocol for LensLinkFeed {
+    const NAME: &'static str = "LensLink";
+
+    fn socket(&self) -> &DeadlineSocket {
+        &self.socket
     }
 
-    fn stopper(&self) -> Box<dyn FeedStopper> {
-        self.socket.stopper()
+    fn next_packet(&mut self) -> Result<Packet, String> {
+        self.next_video()
     }
 
-    fn is_keyframe(&self, data: &[u8]) -> bool {
-        h264::self_contained_idr(data)
+    fn ended(&mut self) {
+        self.mic.end();
     }
 }
 

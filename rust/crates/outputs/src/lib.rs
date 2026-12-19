@@ -342,6 +342,15 @@ impl Outputs for VirtualCameras {
         Some(Box::new(wait_screen::WaitScreen::new(self.screen_deps(slot), gate())))
     }
 
+    // v4l2loopback (exclusive_caps) offers a camera only while something writes to it. Windows' cameras are there without.
+    fn blank_screen(&self) -> Option<Box<dyn telescope_core::output::WaitScreen>> {
+        if !cfg!(target_os = "linux") || self.hands_off_when_idle {
+            return None;
+        }
+        let deps = wait_screen::Deps { loader: wait_screen::black_loader(), ..self.screen_deps(0) };
+        Some(Box::new(wait_screen::WaitScreen::new(deps, gate())))
+    }
+
     fn wait_picture(&self, path: Option<&str>, width: u32, height: u32) -> Option<Frame> {
         let frames = match path {
             Some(p) => wait_screen::read_image_frames(p, width, height),

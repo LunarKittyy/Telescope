@@ -46,7 +46,7 @@ Desktop paths are under `rust/crates/` and phone files under `android/app/src/ma
 | The main window or the Settings window | `shell/src/window.rs`, `doc.rs`, `settings.rs` |
 | Colours and styling | `ui-kit/ui/theme.slint`. Shared controls are in `ui-kit/ui/widgets/` |
 | Pairing and reaching the phone | `link/src/plugin.rs` (Connection), `pairing.rs`, `phones.rs` (`RouteResolver`) |
-| Receiving and decoding video | `link/src/feeds.rs`, `media/src/mjpeg.rs`, `h264.rs`, `reader.rs`, and `shell/src/worker.rs` for the stream worker |
+| Receiving and decoding video | `link/src/feeds.rs`, `core/src/h264.rs`, `media/src/mjpeg.rs`, `h264.rs`, `reader.rs`, and `shell/src/worker.rs` for the stream worker |
 | LensLink Camera (an iPhone as the source) | `streams/src/lenslink/` |
 | Moblin Mobcam (an iPhone as the source) | `streams/src/mobcam/`, with a stand-in sender in `fake_phone.rs` for its tests |
 | The virtual camera | `outputs/src/v4l2.rs` and `linux_setup.rs` on Linux, `mf.rs`, `wincam.rs` and `wininstall.rs` on Windows. The Windows 11 camera's DLL is `rust/windows/virtualcamera/` |

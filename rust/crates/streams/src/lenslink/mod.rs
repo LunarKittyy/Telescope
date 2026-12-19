@@ -3,6 +3,7 @@ mod feed;
 mod mic;
 mod protocol;
 
+use crate::added::Added;
 use crate::socket::DeadlineSocket;
 use crate::usbmux;
 use serde::{Deserialize, Serialize};
@@ -15,8 +16,9 @@ use telescope_core::audio::{AudioFeed, SourceAudio};
 use telescope_core::event::{Event, FoundSource, KindSource, SourceKindOffer};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
+use telescope_core::names::clean_name;
 use telescope_core::plugin::ConfigRejected;
-use telescope_core::source::{ControlClient, StreamSource};
+use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
 use telescope_core::{Host, Plugin, PluginInfo};
 
 pub const PORT: u16 = 9979;
@@ -60,6 +62,12 @@ struct Saved {
     announced: String,
 }
 
+impl crate::added::Saved for Saved {
+    fn id(&self) -> &str {
+        &self.id
+    }
+}
+
 impl Saved {
     fn shown_name(&self) -> String {
         match (self.name.is_empty(), self.numbered) {
@@ -98,7 +106,7 @@ impl SourceAudio for PhoneMics {
     }
 
     fn key(&self, source_id: &str) -> String {
-        self.get(source_id).map_or_else(String::new, |mic| mic::Mics(mic).key(source_id))
+        self.get(source_id).map_or_else(String::new, |mic| mic.key().into())
     }
 }
 
@@ -110,8 +118,7 @@ fn locked<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 pub struct LensLinkPlugin {
-    dev: Option<Target>,
-    saved: Vec<Saved>,
+    added: Added<Saved, Target>,
     seen: Seen,
     /// Stops the thread watching for announcements.
     watching: Option<discovery::Watcher>,
@@ -123,7 +130,7 @@ pub struct LensLinkPlugin {
 impl LensLinkPlugin {
     /// With the dev launcher's source when it asks for one.
     pub fn new(dev: Option<Target>) -> Self {
-        Self { dev, saved: Vec::new(), seen: Seen::default(), watching: None, discover: true, mics: PhoneMics::default() }
+        Self { added: Added::new("phones", KIND, SOURCE_ID, dev), seen: Seen::default(), watching: None, discover: true, mics: PhoneMics::default() }
     }
 
     /// Without looking at the network (tests).
@@ -148,8 +155,8 @@ impl LensLinkPlugin {
 
     fn offer(&self) -> SourceKindOffer {
         let with_ip = |ip: IpAddr| tr("iPhone with LensLink \u{b7} {ip}").field("ip", ip.to_string());
-        let mut sources: Vec<KindSource> = self.saved.iter().map(|s| KindSource { id: s.id.clone(), sub: with_ip(self.address_of(s)) }).collect();
-        match self.dev {
+        let mut sources: Vec<KindSource> = self.added.saved.iter().map(|s| KindSource { id: s.id.clone(), sub: with_ip(self.address_of(s)) }).collect();
+        match self.added.dev {
             Some(Target::Address(a)) => sources.push(KindSource { id: SOURCE_ID.into(), sub: with_ip(a.ip()) }),
             Some(Target::Discover | Target::Usb) => sources.push(KindSource { id: SOURCE_ID.into(), sub: tr("iPhone with LensLink") }),
             None => {}
@@ -173,7 +180,7 @@ impl LensLinkPlugin {
     /// The phones announcing themselves that aren't added yet.
     fn found(&self) -> Vec<FoundSource> {
         locked(&self.seen).iter()
-            .filter(|f| !self.saved.iter().any(|s| s.announced == f.name || (s.announced.is_empty() && s.address == IpAddr::V4(f.address))))
+            .filter(|f| !self.added.saved.iter().any(|s| s.announced == f.name || (s.announced.is_empty() && s.address == IpAddr::V4(f.address))))
             .map(|f| FoundSource {
                 id: format!("{KIND}:{}", f.name),
                 name: f.name.clone(),
@@ -186,7 +193,7 @@ impl LensLinkPlugin {
 
     fn announce(&self, host: &mut dyn Host) {
         // Phone names stay out of Copy diagnostics
-        let names: Vec<String> = self.saved.iter().map(|s| s.announced.clone()).chain(locked(&self.seen).iter().map(|f| f.name.clone())).filter(|n| !n.is_empty()).collect();
+        let names: Vec<String> = self.added.saved.iter().map(|s| s.announced.clone()).chain(locked(&self.seen).iter().map(|f| f.name.clone())).filter(|n| !n.is_empty()).collect();
         telescope_core::redact::set_hidden("lenslink", &names);
         host.emit(Event::SourceKindOffered { offer: self.offer() });
         host.emit(Event::FoundKindSources { kind: KIND.into(), sources: self.found() });
@@ -194,21 +201,18 @@ impl LensLinkPlugin {
 
     /// Offers every source there is; one offered before carries on.
     fn register(&self, host: &mut dyn Host) {
-        if let Some(target) = self.dev {
+        if let Some(target) = self.added.dev {
             host.add_stream_source(Arc::new(LensLinkSource::with_target(target, self.mics.of(SOURCE_ID, target == Target::Usb))));
         }
-        for saved in &self.saved {
+        for saved in &self.added.saved {
             host.add_stream_source(self.source(saved));
         }
     }
 
     fn add(&mut self, host: &mut dyn Host, mut saved: Saved) {
-        let next = 1 + self.saved.iter().filter_map(|s| s.id.rsplit(':').next()?.parse::<u32>().ok()).max().unwrap_or(0);
-        saved.id = format!("{KIND}:{next}");
-        host.add_stream_source(self.source(&saved));
-        let source_id = saved.id.clone();
-        self.saved.push(saved);
-        host.save_now();
+        saved.id = crate::new_source_id(KIND);
+        let (source, source_id) = (self.source(&saved), saved.id.clone());
+        self.added.add(host, saved, source);
         self.announce(host);
         host.emit(Event::SourceAdded { source_id });
     }
@@ -220,10 +224,10 @@ impl LensLinkPlugin {
         };
         // A followed phone that isn't announcing has no address of its own now: its old one may be another phone's
         let at = |s: &Saved| s.announced.is_empty() && s.address == address || locked(&self.seen).iter().any(|f| f.name == s.announced && address == f.address);
-        if let Some(there) = self.saved.iter().find(|s| at(s)) {
+        if let Some(there) = self.added.saved.iter().find(|s| at(s)) {
             return host.emit(Event::SourceAdded { source_id: there.id.clone() });
         }
-        let numbered = self.saved.iter().any(|s| s.name.is_empty());
+        let numbered = self.added.saved.iter().any(|s| s.name.is_empty());
         self.add(host, Saved { id: String::new(), name: String::new(), numbered, address, announced: String::new() });
     }
 
@@ -235,18 +239,10 @@ impl LensLinkPlugin {
     }
 
     fn forget(&mut self, host: &mut dyn Host, source_id: &str) {
-        if source_id == SOURCE_ID && self.dev.take().is_some() {
-            host.remove_stream_source(SOURCE_ID);
-        } else if let Some(at) = self.saved.iter().position(|s| s.id == source_id) {
-            self.saved.remove(at);
+        if self.added.forget(host, source_id) {
             locked(&self.mics.0).remove(source_id);
-            host.remove_stream_source(source_id);
-            host.forget_device_settings(source_id);
-            host.save_now();
-        } else {
-            return;
+            self.announce(host);
         }
-        self.announce(host);
     }
 
     fn start_watching(&mut self, host: &mut dyn Host) {
@@ -264,6 +260,12 @@ fn typed_address(text: &str) -> Option<IpAddr> {
         IpAddr::V6(a) => a.is_unicast_link_local(),
     };
     (!unusable).then_some(address)
+}
+
+/// A saved name as discovery gives it now. 5.3.0 saved it with mDNS's escapes and whatever else it held.
+fn migrated_name(saved: &str) -> String {
+    let escaped = saved.contains("\\.") || saved.contains("\\\\");
+    if escaped { discovery::shown_name(saved) } else { clean_name(saved) }
 }
 
 fn current_address(last: IpAddr, announced: &str, seen: &[discovery::Found]) -> IpAddr {
@@ -285,12 +287,15 @@ impl Plugin for LensLinkPlugin {
     }
 
     fn get_config(&self) -> Value {
-        if self.saved.is_empty() { json!({}) } else { json!({"phones": self.saved}) }
+        self.added.config()
     }
 
     fn set_config(&mut self, config: &Value) -> Result<(), ConfigRejected> {
-        let phones = config["phones"].as_array().into_iter().flatten();
-        self.saved = phones.filter_map(|p| Saved::deserialize(p).ok()).filter(|p| p.id.starts_with("lenslink:")).collect();
+        self.added.load(config);
+        for phone in &mut self.added.saved {
+            phone.name = migrated_name(&phone.name);
+            phone.announced = migrated_name(&phone.announced);
+        }
         Ok(())
     }
 
@@ -323,12 +328,7 @@ impl Plugin for LensLinkPlugin {
 
     fn shutdown(&mut self, host: &mut dyn Host) {
         self.watching = None;
-        if self.dev.is_some() {
-            host.remove_stream_source(SOURCE_ID);
-        }
-        for saved in &self.saved {
-            host.remove_stream_source(&saved.id);
-        }
+        self.added.withdraw(host);
         host.emit(Event::SourceKindRemoved { kind: KIND.into() });
     }
 }
@@ -433,6 +433,10 @@ impl StreamSource for LensLinkSource {
 
     fn name(&self) -> String {
         self.name.as_ref().map_or_else(|| tr("LensLink Camera"), Saved::shown_name)
+    }
+
+    fn about(&self) -> SourceAbout {
+        SourceAbout::found("video", tr("iPhone with LensLink"))
     }
 
     fn url(&self) -> String {

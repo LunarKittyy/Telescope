@@ -110,7 +110,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | Kind | Widget | May vary |
 |---|---|---|
 | `card` | Card | title, icon, hue, header action or switch |
-| `row` | FormRow, RailRow, SwitchRow | label, or an icon and its tooltip word (FormRow only in Settings' pages, where the rows are named) |
+| `row` | FormRow, RailRow, SwitchRow | label, or an icon and its tooltip word (FormRow only in Settings' pages, where the rows are named); `icon-on-first-line` for a row of several lines |
 | `section` | SectionHeading, Section | title, folding |
 | `button` | Button | text, icon, role (plain, primary, danger, quiet, outline: no fill and a thin dark line, only for a button on a coloured bar) |
 | `icon-button` | IconButton | icon (a raised square at rest; `bare` only for an icon inside a field) |
@@ -130,10 +130,10 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `strip` | SettingRow | title, controls: a row of a Settings card, on the card itself (no box of its own) |
 | `badge` | Tag, ProblemMark | text, tint, detail (tooltip); the round red "!" and its reason |
 | `status` | Status | one coloured word or short phrase, kind (quiet, ok, warn, err), detail (tooltip) |
-| `well` | Well | what is in it: a recessed box for a command, an empty slot, a meter's track (outlined in OLED) |
+| `well` | Well, CommandWell | what is in it: a recessed box for an empty slot or a meter's track (outlined in OLED); a command to copy, which wraps at its spaces and never inside an option or a path |
 | `ghost` | Ghost | a row on no fill that answers the pointer (a tab, a search result) |
 | `list-row` | ListRow, DragRow | name, a dim line, icon, the row's buttons: a raised strip in a list (dialogs, devices); a DragRow is one that is dragged to another place |
-| `dialog` | DialogFrame | title |
+| `dialog` | DialogFrame | title; `room` is how tall its inside may get before it has to scroll |
 | `menu` | MenuSurface, MenuItem | the rows: a context menu, the Presets menu |
 | `bubble` | Bubble, BubbleFrame | what is inside, width |
 | `colour` | ColourField | colour, hex and channels shown |
@@ -142,9 +142,9 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `outline` | FocusRing, TouchRing, Worm | radius, the picked cell's place (the inside is a `WormFill` under the text) |
 | `scrollbar` | ScrollBar, ColumnScrollbar, FlickBar | extent |
 | `progress` | ProgressBar | value (0 to 1), track and fill colours |
-| `image` | QrCode | picture |
+| `image` | QrCode | picture; `flush` lines its squares up with the text in Light, where the white round them can't be seen, and `gap` is the room the layout leaves above and below it |
 | `readout` | PinReadout, PinChip | a pin of the bottom bar (its icon, value and place) and the "+N" that holds the pins that did not fit |
-| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `RowHover`, `FlickWheel`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
+| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `CommandWords`, `RowHover`, `FlickWheel`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
 
 A menu button must be a `picker`, showing the value and a chevron and no "..." in a label. Glyphs inside controls (the chevron, a clear cross, a tick, a plus, the stepper's arrows) are heavier than the card icons, with a 2px stroke against the icons' 1.4px. The picker's chevron is 16px.
 

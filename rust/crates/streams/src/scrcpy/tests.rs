@@ -1,11 +1,13 @@
-use super::protocol::{self, Assembler, Camera, Facing, Message};
+use super::protocol::{self, Camera, Facing, Message};
+use telescope_core::media::ACCESS_UNIT_DELIMITER;
 use super::*;
 use std::io::Write;
 use std::net::{TcpListener, TcpStream};
 use std::time::{Duration, Instant};
-use telescope_core::media::FeedEnd;
+use telescope_core::media::{FeedEnd, Packet};
 
-const CONFIG: &[u8] = &[0, 0, 0, 1, 0x67, 0x42, 0xc0, 0x28, 0, 0, 0, 1, 0x68, 0xce, 0x3c, 0x80];
+// Baseline 1280x720
+const CONFIG: &[u8] = &[0, 0, 0, 1, 0x67, 0x42, 0, 0x1f, 0xf4, 0x02, 0x80, 0x2d, 0xc8, 0, 0, 0, 1, 0x68, 0xce, 0x3c, 0x80];
 const KEY: &[u8] = &[0, 0, 0, 1, 0x65, 0x88, 0x80, 0x10];
 const DELTA: &[u8] = &[0, 0, 0, 1, 0x41, 0x9a, 0x02, 0x04];
 
@@ -27,33 +29,65 @@ fn greeting() -> Vec<u8> {
     out
 }
 
+/// The video() pictures as the feed hands them over, each with a delimiter after it.
+fn first_picture() -> Vec<u8> {
+    [CONFIG, KEY, &ACCESS_UNIT_DELIMITER].concat()
+}
+
+fn next_picture() -> Vec<u8> {
+    [DELTA, &ACCESS_UNIT_DELIMITER].concat()
+}
+
 fn video() -> Vec<u8> {
     [packet(1 << 62, CONFIG), packet(1 << 61 | 1000, KEY), packet(2000, DELTA)].concat()
 }
 
 #[test]
-fn a_stream_reads_as_its_size_then_keyframes_with_their_parameter_sets() {
+fn a_stream_reads_as_its_size_then_its_parameter_sets_and_pictures() {
     let bytes = [greeting(), video(), session(720, 1280)].concat();
     let from = &mut &bytes[..];
     assert_eq!(protocol::read_greeting(from), Ok((1280, 720)));
-    let mut assembler = Assembler::default();
-    let mut out = Vec::new();
-    for _ in 0..3 {
-        let Ok(Message::Media { config, key, data }) = protocol::read_message(from) else { panic!("not a media packet") };
-        out.extend(assembler.push(config, key, data).unwrap());
+    for (config, data) in [(true, CONFIG), (false, KEY), (false, DELTA)] {
+        assert_eq!(protocol::read_message(from), Ok(Message::Media { config, data: data.to_vec() }));
     }
-    assert_eq!(out, [[CONFIG, KEY].concat(), DELTA.to_vec()]);
     assert_eq!(protocol::read_message(from), Ok(Message::Session { width: 720, height: 1280 }));
+}
+
+/// What opening a feed gives when the phone sends this after its greeting and hangs up.
+fn open_on(sent: Vec<u8>) -> Result<Packet, String> {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = std::thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        // The feed may hang up on what it refuses before the rest is written
+        let _ = socket.write_all(&[[0].as_slice(), &greeting(), &sent].concat());
+    });
+    let opened = feed::ScrcpyFeed::open(adb::Server::standing_in(port), &OpenStop::default()).map(|mut feed| feed.read().unwrap());
+    server.join().unwrap();
+    opened
 }
 
 #[test]
 fn nothing_comes_out_before_a_keyframe_with_parameter_sets() {
-    let mut assembler = Assembler::default();
-    assert_eq!(assembler.push(false, false, DELTA.to_vec()), Ok(None));
-    assert_eq!(assembler.push(false, true, KEY.to_vec()), Ok(None), "a keyframe with no parameter sets yet");
-    assert_eq!(assembler.push(true, false, CONFIG.to_vec()), Ok(None));
-    assert_eq!(assembler.push(false, false, DELTA.to_vec()), Ok(None), "a picture from before the new parameter sets' keyframe");
-    assert!(assembler.push(false, true, vec![0, 0, 0, 8, 0x65]).is_err(), "length-prefixed H.264 isn't Annex B");
+    let early = [packet(2000, DELTA), packet(1 << 61, KEY), packet(1 << 62, CONFIG), packet(3000, DELTA)].concat();
+    assert_eq!(open_on([early, video()].concat()).unwrap().data, first_picture());
+}
+
+#[test]
+fn video_the_decoder_shouldnt_see_ends_the_open() {
+    // A Baseline sequence parameter set for 4096x2320, in a stream that says it's 1280x720
+    let big = [&[0, 0, 0, 1, 0x67, 0x42, 0, 0x1f, 0xf4, 0, 0x80, 0, 0x91, 0xc8], &CONFIG[13..]].concat();
+    let start = || packet(1 << 62, CONFIG);
+    for (sent, why) in [
+        (packet(1 << 62, &big), "4096x2320"),
+        ([start(), packet(1 << 61, &[&big, KEY].concat())].concat(), "4096x2320"),
+        (packet(1 << 62, &CONFIG[..8]), "sequence parameter set"),
+        ([start(), packet(1 << 61, &[0, 0, 0, 8, 0x65])].concat(), "Annex B"),
+        ([start(), packet(1 << 61, &[0, 0, 0, 1, 0xe5, 0x88])].concat(), "NAL header"),
+    ] {
+        let error = open_on(sent).unwrap_err();
+        assert!(error.contains(why), "{error}, not {why}");
+    }
 }
 
 #[test]
@@ -197,8 +231,8 @@ fn a_feed_stops_mid_read_and_reports_a_phone_that_went_away() {
     let mut second = open();
     let (held, gone) = server.join().unwrap();
     for feed in [&mut first, &mut second] {
-        assert_eq!(feed.read().unwrap().data, [CONFIG, KEY].concat());
-        assert_eq!(feed.read().unwrap().data, DELTA);
+        assert_eq!(feed.read().unwrap().data, first_picture());
+        assert_eq!(feed.read().unwrap().data, next_picture());
     }
     let stopper = first.stopper();
     let began = Instant::now();
@@ -296,7 +330,7 @@ fn a_wireless_phone_adb_dropped_is_connected_again_and_streams() {
     let source = ScrcpySource(plugin.shared.clone());
     let (codec, mut feed) = source.open_feed().unwrap_or_else(|e| panic!("{e}"));
     let socket = server.join().unwrap();
-    assert_eq!((codec, feed.read().unwrap().data), (Codec::H264, [CONFIG, KEY].concat()));
+    assert_eq!((codec, feed.read().unwrap().data), (Codec::H264, first_picture()));
     assert_eq!((source.auto_canvas(), source.fps(), source.waiting_text()), (Some((1920, 1440)), 30, String::new()));
     drop(feed);
     let calls = calls(&folder);

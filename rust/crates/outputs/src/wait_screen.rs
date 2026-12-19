@@ -524,6 +524,14 @@ pub fn default_loader() -> FrameLoader {
         .clone()
 }
 
+/// A loader for a plain black picture, whatever the path.
+pub fn black_loader() -> FrameLoader {
+    Arc::new(|_, width, height, convert| {
+        let black = Rgb { width, height, data: vec![0; width as usize * height as usize * 3] };
+        Ok(vec![(convert(black), STILL_PERIOD)])
+    })
+}
+
 fn is_default_loader(loader: &FrameLoader) -> bool {
     Arc::ptr_eq(loader, &default_loader())
 }
@@ -892,6 +900,14 @@ mod tests {
     fn the_wait_screen_fonts_are_loaded_once() {
         let (Some(a), Some(b)) = (find_font(true), find_font(true)) else { return };
         assert!(a.same(&b), "each redraw would otherwise keep another copy of the font file");
+    }
+
+    #[test]
+    fn the_black_picture_is_black_and_not_the_default_screen() {
+        let deps = Deps { open_camera: Arc::new(|_, _, _, _| Err("none".into())), loader: black_loader(), locked: Arc::new(|| None), filter_probe: None, i420: false, pace: Pace::default() };
+        let job = ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(false), nudge: Nudge::default() };
+        let (_, frames) = job.prepare(4, 2).unwrap();
+        assert!(frames.len() == 1 && frames[0].0.data.chunks(4).all(|p| p == [0, 0, 0, 255]));
     }
 
     #[test]

@@ -77,9 +77,7 @@ impl Drop for LanDiscovery {
 
 /// The phone's name from its service's full name ("Telescope Pixel 8._telescope._tcp.local."), as the phone cut it to fit.
 fn phone_name(full: &str) -> String {
-    let instance = full.strip_suffix(SERVICE_TYPE).unwrap_or(full).trim_end_matches('.');
-    // mDNS escapes dots and backslashes in an instance name
-    let unescaped = instance.replace("\\.", ".").replace("\\\\", "\\");
+    let unescaped = mdns_sd::instance_name_unescaped(full);
     let name = unescaped.strip_prefix("Telescope ").unwrap_or(&unescaped);
     crate::util::clean_name(name)
 }

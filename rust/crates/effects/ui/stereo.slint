@@ -173,6 +173,7 @@ export component StereoCard inherits Card {
         Button {
             horizontal-stretch: 1;
             enabled: reset-enabled;
+            shrinks: true;
             text: @tr("Reset match");
             tip: @tr("Reset match");
             tip-detail: reset-tip;
@@ -327,7 +328,7 @@ export component StereoCard inherits Card {
                 hue: root.hue;
                 HorizontalLayout {
                     alignment: end;
-                    QrCode { cells: held-cells; size: held-size; cell: Theme.unit * 2; label: headset-qr-label; }
+                    QrCode { cells: held-cells; size: held-size; cell: Theme.unit * 2; label: headset-qr-label; flush: true; gap: Theme.gap; }
                 }
             }
         }

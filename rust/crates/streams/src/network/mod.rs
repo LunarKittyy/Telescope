@@ -6,14 +6,15 @@ mod address;
 
 pub use address::{parse_port, parse_rtsp};
 
+use crate::added::Added;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::sync::{Arc, Mutex};
 use telescope_core::event::{Event, KindChoice, KindSource, SourceKindOffer};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, VideoFeed};
 use telescope_core::plugin::ConfigRejected;
-use telescope_core::source::{ControlClient, StreamSource};
+use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
 use telescope_core::web::Web;
 use telescope_core::{Host, Plugin, PluginInfo};
 
@@ -36,6 +37,12 @@ struct Saved {
     /// The name carries the address or port, to tell it from the first of its protocol.
     #[serde(default)]
     numbered: bool,
+}
+
+impl crate::added::Saved for Saved {
+    fn id(&self) -> &str {
+        &self.id
+    }
 }
 
 impl Saved {
@@ -98,8 +105,7 @@ fn entered(protocol: &str, text: &str) -> Result<NetworkStream, String> {
 
 pub struct NetworkStreamPlugin {
     media: Arc<dyn Media>,
-    dev: Option<NetworkStream>,
-    saved: Vec<Saved>,
+    added: Added<Saved, NetworkStream>,
     /// This computer's addresses, for where an SRT or RTMP app sends to; none shown without it.
     web: Option<Arc<dyn Web>>,
 }
@@ -107,7 +113,7 @@ pub struct NetworkStreamPlugin {
 impl NetworkStreamPlugin {
     /// With the dev launcher's source when it asks for one.
     pub fn new(media: Arc<dyn Media>, dev: Option<NetworkStream>) -> Self {
-        Self { media, dev, saved: Vec::new(), web: None }
+        Self { media, added: Added::new("streams", KIND, DEV_SOURCE_ID, dev), web: None }
     }
 
     pub fn with_web(self, web: Arc<dyn Web>) -> Self {
@@ -124,19 +130,19 @@ impl NetworkStreamPlugin {
 
     /// Offers every source there is; one offered before carries on.
     fn register(&self, host: &mut dyn Host) {
-        if let Some(stream) = &self.dev {
+        if let Some(stream) = &self.added.dev {
             host.add_stream_source(Arc::new(NetworkSource::new(self.media.clone(), stream.clone())));
         }
-        for source in self.saved.iter().filter_map(|s| self.source(s)) {
+        for source in self.added.saved.iter().filter_map(|s| self.source(s)) {
             host.add_stream_source(source);
         }
     }
 
     fn offer(&self) -> SourceKindOffer {
-        let mut sources: Vec<KindSource> = self.saved.iter()
+        let mut sources: Vec<KindSource> = self.added.saved.iter()
             .filter_map(|s| Some(KindSource { id: s.id.clone(), sub: detail(&s.stream().ok()?) }))
             .collect();
-        sources.extend(self.dev.as_ref().map(|stream| KindSource { id: DEV_SOURCE_ID.into(), sub: detail(stream) }));
+        sources.extend(self.added.dev.as_ref().map(|stream| KindSource { id: DEV_SOURCE_ID.into(), sub: detail(stream) }));
         // The best of this computer's addresses, looked up each time the step opens
         let ip = self.web.as_ref().and_then(|w| w.addresses().into_iter().next());
         let choice = |id: &str, title: &str, how_to: String, field_label: String, placeholder: &str| KindChoice {
@@ -174,37 +180,26 @@ impl NetworkStreamPlugin {
             Ok(stream) => stream,
             Err(text) => return host.emit(Event::SourceRefused { kind: KIND.into(), text }),
         };
-        if let Some(there) = self.saved.iter().find(|s| s.stream().as_ref() == Ok(&stream)) {
+        if let Some(there) = self.added.saved.iter().find(|s| s.stream().as_ref() == Ok(&stream)) {
             return host.emit(Event::SourceAdded { source_id: there.id.clone() });
         }
-        let next = 1 + self.saved.iter().filter_map(|s| s.id.rsplit(':').next()?.parse::<u32>().ok()).max().unwrap_or(0);
         let address = match &stream {
             NetworkStream::Rtsp { url } => url.clone(),
             NetworkStream::SrtListen { port } | NetworkStream::RtmpListen { port } => port.to_string(),
         };
-        let numbered = self.saved.iter().any(|s| s.protocol == protocol);
-        let saved = Saved { id: format!("{KIND}:{next}"), protocol: protocol.into(), address, numbered };
+        let numbered = self.added.saved.iter().any(|s| s.protocol == protocol);
+        let saved = Saved { id: crate::new_source_id(KIND), protocol: protocol.into(), address, numbered };
         let Some(source) = self.source(&saved) else { return };
-        host.add_stream_source(source);
         let source_id = saved.id.clone();
-        self.saved.push(saved);
-        host.save_now();
+        self.added.add(host, saved, source);
         self.announce(host);
         host.emit(Event::SourceAdded { source_id });
     }
 
     fn forget(&mut self, host: &mut dyn Host, source_id: &str) {
-        if source_id == DEV_SOURCE_ID && self.dev.take().is_some() {
-            host.remove_stream_source(DEV_SOURCE_ID);
-        } else if let Some(at) = self.saved.iter().position(|s| s.id == source_id) {
-            self.saved.remove(at);
-            host.remove_stream_source(source_id);
-            host.forget_device_settings(source_id);
-            host.save_now();
-        } else {
-            return;
+        if self.added.forget(host, source_id) {
+            self.announce(host);
         }
-        self.announce(host);
     }
 }
 
@@ -223,14 +218,12 @@ impl Plugin for NetworkStreamPlugin {
     }
 
     fn get_config(&self) -> Value {
-        if self.saved.is_empty() { json!({}) } else { json!({"streams": self.saved}) }
+        self.added.config()
     }
 
     fn set_config(&mut self, config: &Value) -> Result<(), ConfigRejected> {
-        let streams = config["streams"].as_array().into_iter().flatten();
-        self.saved = streams.filter_map(|s| Saved::deserialize(s).ok())
-            .filter(|s| s.id.starts_with("network:") && s.id != DEV_SOURCE_ID && s.stream().is_ok())
-            .collect();
+        self.added.load(config);
+        self.added.saved.retain(|s| s.stream().is_ok());
         Ok(())
     }
 
@@ -255,12 +248,7 @@ impl Plugin for NetworkStreamPlugin {
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
-        if self.dev.is_some() {
-            host.remove_stream_source(DEV_SOURCE_ID);
-        }
-        for saved in &self.saved {
-            host.remove_stream_source(&saved.id);
-        }
+        self.added.withdraw(host);
         host.emit(Event::SourceKindRemoved { kind: KIND.into() });
     }
 }
@@ -306,6 +294,10 @@ impl StreamSource for NetworkSource {
 
     fn name(&self) -> String {
         self.saved.as_ref().map_or_else(|| tr("Network stream"), Saved::name)
+    }
+
+    fn about(&self) -> SourceAbout {
+        SourceAbout::found("stream", tr("Network stream"))
     }
 
     fn url(&self) -> String {

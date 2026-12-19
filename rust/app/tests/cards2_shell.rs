@@ -150,7 +150,7 @@ fn on_air_rig(config: Value) -> OnAirRig {
     *web.addresses.lock().unwrap() = vec!["192.168.1.20".into()];
     let (now, sent) = (Arc::new(Mutex::new(100.0)), Arc::new(Mutex::new(Vec::new())));
     let (clock, record) = (now.clone(), sent.clone());
-    let plugin = OnAirPlugin::for_test(web.clone(), None, scratch_dir("on-air"), move || *clock.lock().unwrap(), move |request| {
+    let plugin = OnAirPlugin::for_test(web.clone(), scratch_dir("on-air"), move || *clock.lock().unwrap(), move |request| {
         record.lock().unwrap().push(request.url.clone());
         String::new()
     });
@@ -212,7 +212,7 @@ fn the_link_is_saved_and_comes_back_after_a_restart() {
     let again = {
         let file = ConfigFile::at(rig.file.path());
         let mut state = State::new(file);
-        let plugin = OnAirPlugin::for_test(rig.web.clone(), None, scratch_dir("on-air"), || 0.0, |_| String::new());
+        let plugin = OnAirPlugin::for_test(rig.web.clone(), scratch_dir("on-air"), || 0.0, |_| String::new());
         state.register(Box::new(plugin)).unwrap();
         state.apply_saved_config();
         state

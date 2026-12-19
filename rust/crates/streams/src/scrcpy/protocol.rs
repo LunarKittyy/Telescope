@@ -1,6 +1,7 @@
 //! The scrcpy server's documented wire format and text output. Releases change it, which ties VERSION to the vendored server.
 
 use std::io::Read;
+use telescope_core::h264;
 
 /// The server release in crates/streams/scrcpy/. It refuses a client that names another.
 pub const VERSION: &str = "5.1";
@@ -8,18 +9,17 @@ const CODEC_H264: u32 = 0x6832_3634;
 const CODEC_RAW: u32 = 0x0072_6177;
 const FLAG_SESSION: u64 = 1 << 63;
 const FLAG_CONFIG: u64 = 1 << 62;
-const FLAG_KEY_FRAME: u64 = 1 << 61;
 /// One encoded picture at the sizes and bit rates asked for is far below this.
 pub const MAX_PACKET: u32 = 8 << 20;
 const MAX_CONFIG: u32 = 64 << 10;
-const MAX_SIDE: u32 = 8192;
 const NAME_FIELD: usize = 64;
 
 #[derive(Debug, PartialEq)]
 pub enum Message {
     /// A capture session starts, at this size.
     Session { width: u32, height: u32 },
-    Media { config: bool, key: bool, data: Vec<u8> },
+    /// `config` is the parameter sets alone, ahead of the pictures that use them.
+    Media { config: bool, data: Vec<u8> },
 }
 
 fn fill(from: &mut impl Read, buffer: &mut [u8]) -> Result<(), String> {
@@ -32,14 +32,6 @@ fn fill(from: &mut impl Read, buffer: &mut [u8]) -> Result<(), String> {
 
 fn word(bytes: &[u8]) -> u32 {
     u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
-}
-
-fn check_size(width: u32, height: u32) -> Result<(u32, u32), String> {
-    if (1..=MAX_SIDE).contains(&width) && (1..=MAX_SIDE).contains(&height) {
-        Ok((width, height))
-    } else {
-        Err(format!("impossible video size {width}x{height}"))
-    }
 }
 
 /// What follows the forward tunnel's dummy byte: the device name, the codec and the first session's size.
@@ -65,7 +57,8 @@ pub fn read_message(from: &mut impl Read) -> Result<Message, String> {
     fill(from, &mut header)?;
     let pts_flags = u64::from_be_bytes([header[0], header[1], header[2], header[3], header[4], header[5], header[6], header[7]]);
     if pts_flags & FLAG_SESSION != 0 {
-        let (width, height) = check_size(word(&header[4..8]), word(&header[8..12]))?;
+        let (width, height) = (word(&header[4..8]), word(&header[8..12]));
+        h264::check_size(width.into(), height.into())?;
         return Ok(Message::Session { width, height });
     }
     let config = pts_flags & FLAG_CONFIG != 0;
@@ -75,7 +68,7 @@ pub fn read_message(from: &mut impl Read) -> Result<Message, String> {
     }
     let mut data = vec![0; len as usize];
     fill(from, &mut data)?;
-    Ok(Message::Media { config, key: pts_flags & FLAG_KEY_FRAME != 0, data })
+    Ok(Message::Media { config, data })
 }
 
 /// What follows the dummy byte when the server sends sound and no picture: the device name and the codec.
@@ -103,35 +96,6 @@ pub fn read_sound(from: &mut impl Read) -> Result<Vec<u8>, String> {
         // The mean of two i16 is one
         (((i32::from(left) + i32::from(right)) / 2) as i16).to_le_bytes()
     }).collect())
-}
-
-fn annex_b(data: &[u8]) -> bool {
-    data.starts_with(&[0, 0, 0, 1]) || data.starts_with(&[0, 0, 1])
-}
-
-/// Puts the parameter sets in front of every keyframe. Nothing comes out before the first one.
-#[derive(Default)]
-pub struct Assembler {
-    config: Vec<u8>,
-    synced: bool,
-}
-
-impl Assembler {
-    pub fn push(&mut self, config: bool, key: bool, data: Vec<u8>) -> Result<Option<Vec<u8>>, String> {
-        if !annex_b(&data) {
-            return Err("the video isn't Annex B H.264".into());
-        }
-        if config {
-            self.config = data;
-            self.synced = false;
-            return Ok(None);
-        }
-        if key {
-            self.synced = !self.config.is_empty();
-            return Ok(self.synced.then(|| [&self.config[..], &data].concat()));
-        }
-        Ok(self.synced.then_some(data))
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -171,7 +135,7 @@ pub struct Camera {
 
 fn size_of(text: &str) -> Option<(u32, u32)> {
     let (w, h) = text.split_once('x')?;
-    check_size(w.trim().parse().ok()?, h.trim().parse().ok()?).ok()
+    Some((w.trim().parse().ok()?, h.trim().parse().ok()?)).filter(|&(w, h)| w > 0 && h > 0)
 }
 
 /// The server's `list_camera_sizes` output. High speed sizes are left out: they need another kind of capture.

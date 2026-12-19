@@ -4,11 +4,12 @@
 
 use serde_json::{json, Value};
 use std::sync::Arc;
-use telescope_core::link::{Link, PairingOffer, PhoneStatus, Resolution, RoutePreference, RoutePrefs, Unreachable, UsbNote};
+use telescope_core::link::{FoundPhone, Link, NetworkPairing, PairAnswer, PairRefused, PairingOffer, PhoneStatus, Resolution, RoutePreference, RoutePrefs, Unreachable, UsbNote};
 use telescope_core::frame::PixelFormat;
+use telescope_core::i18n::{tr, Fields};
 use telescope_core::output::{Outputs, Slot, VideoOutput};
 use telescope_core::services::Services;
-use telescope_core::source::{PairedPhone, RouteSpec};
+use telescope_core::source::{PairedPhone, RouteSpec, SourceAbout};
 use telescope_core::link::PhoneSession;
 use telescope_system::updates::{Asset, InstallResult, Manifest};
 use telescope_system::shortcuts::{RemoteActions, ShortcutsPlugin};
@@ -30,6 +31,10 @@ struct SceneLink {
     pairs: bool,
     /// The phone takes photos, with a flagship lens's abilities (the Photos and Phototrap cards).
     stills: bool,
+    /// The phones on a cable: (adb's state, model).
+    cable: &'static [(&'static str, &'static str)],
+    /// A phone on the network, by its name.
+    found: Option<&'static str>,
 }
 
 /// translation_scenes_connection.pairing_dialog's Server: a fixed payload, and nobody ever pairs.
@@ -46,8 +51,11 @@ fn site_phone_name() -> &'static str {
 }
 
 impl PairingOffer for SceneOffer {
+    /// As long as a real one, so the code has as many squares, with nothing in it that pairs.
     fn payload(&self) -> String {
-        "telescope://pair/example".into()
+        json!({"version": 4, "port": 47000, "pairing_port": 47000, "candidates": [{"ip": WIFI_IP, "interface": "Wi-Fi", "kind": "lan"}],
+               "nonce": "example-nonce-example", "token": "example-token-example-token-example", "computer_id": "example-computer",
+               "computer_name": "Studio PC"}).to_string()
     }
     fn port(&self) -> u16 {
         47000
@@ -91,12 +99,42 @@ impl Link for SceneLink {
     fn adb_available(&self) -> bool {
         self.adb
     }
+    fn usb_devices(&self) -> Vec<telescope_core::link::UsbDevice> {
+        self.cable.iter().enumerate().map(|(i, (state, model))| telescope_core::link::UsbDevice {
+            serial: format!("{USB_SERIAL}{i}"), state: (*state).into(), model: (*model).into(),
+        }).collect()
+    }
+    fn found_phones(&self) -> Vec<FoundPhone> {
+        self.found.iter().map(|name| FoundPhone { id: "found".into(), name: (*name).into(), address: WIFI_IP.into() }).collect()
+    }
+    fn ask_to_pair(&self, phone: &FoundPhone, _cid: &str, _name: &str) -> Result<Arc<dyn NetworkPairing>, PairRefused> {
+        // The name says how it goes
+        if phone.name == "Pixel 8" { Ok(Arc::new(SceneAsked)) } else { Err(PairRefused::Unavailable) }
+    }
     fn stills(&self) -> Option<Arc<dyn telescope_core::link::PhoneStills>> {
         self.stills.then(|| Arc::new(ScenePhoneStills) as Arc<dyn telescope_core::link::PhoneStills>)
     }
     fn bundled_apk(&self) -> Option<String> {
         Some("telescope.apk".into())
     }
+}
+
+/// A pair request the phone shows its code for and never answers.
+struct SceneAsked;
+
+impl NetworkPairing for SceneAsked {
+    fn code(&self) -> String {
+        "123456".into()
+    }
+    fn confirm(&self) -> bool {
+        true
+    }
+    fn wait(&self) -> PairAnswer {
+        loop {
+            std::thread::park();
+        }
+    }
+    fn cancel(&self) {}
 }
 
 /// translation_scenes.quiet_system's Linux: v4l2loopback set up, but the Get set up card's check never answers (the
@@ -152,15 +190,57 @@ impl Outputs for StatusOutputs {
     }
 }
 
-/// firewalld running with the pairing port shut, for the firewall line in Add a source.
-struct SceneFirewall(bool);
+/// The firewall Add a source finds in the way, and what comes of Allow on Windows.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum SceneFirewall {
+    #[default]
+    Nothing,
+    /// On, its rules unreadable.
+    Ufw,
+    /// Running with the pairing port shut.
+    Firewalld,
+    /// Windows Firewall on a Public network. Allow: None never comes back (the admin prompt is up), else its exit code.
+    Windows(Option<i32>),
+}
 
 impl telescope_link::firewall::System for SceneFirewall {
-    fn run(&self, _program: &str, args: &[String], _limit: Option<std::time::Duration>) -> Option<(i32, String)> {
-        self.0.then(|| if args[0] == "--state" { (0, "running".into()) } else { (1, "no".into()) })
+    fn run(&self, _program: &str, args: &[String], limit: Option<std::time::Duration>) -> Option<(i32, String)> {
+        match self {
+            SceneFirewall::Firewalld => Some(if args[0] == "--state" { (0, "running".into()) } else { (1, "no".into()) }),
+            // Only Allow has no time limit: it waits for the person
+            SceneFirewall::Windows(_) if limit.is_some() => Some((0, "network=4 on=1 allow=0 block=0".into())),
+            SceneFirewall::Windows(Some(code)) => Some((*code, String::new())),
+            SceneFirewall::Windows(None) => loop {
+                std::thread::park();
+            },
+            _ => None,
+        }
     }
     fn read(&self, _path: &str) -> Option<String> {
-        None
+        (*self == SceneFirewall::Ufw).then(|| "ENABLED=yes".into())
+    }
+}
+
+/// How getting adb from Google goes in a scene.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Download {
+    #[default]
+    Fails,
+    /// Still under way.
+    Runs,
+}
+
+impl Download {
+    fn job(self) -> telescope_link::adb_download::DownloadJob {
+        Arc::new(move |say| {
+            if self == Download::Fails {
+                return Err(tr("Couldn't reach Google. Check the internet connection and try again."));
+            }
+            say(&tr("Downloading adb {version} from Google…").field("version", "37.0.1"));
+            loop {
+                std::thread::park();
+            }
+        })
     }
 }
 
@@ -430,14 +510,18 @@ struct Changes {
     mcp: bool,
     /// The On Air sign is there, with a web server that only pretends to listen.
     on_air: bool,
+    /// The 3D and Browser camera plugins are there, with nothing that serves their pages.
+    links: bool,
     /// The Wait screen and Startup plugins are there, which put their cards on the Streaming page.
     streaming: bool,
     /// The virtual camera is set up and the Get set up card's check answers (site clip).
     vcam_ready: bool,
     /// The virtual camera isn't there and its setup check says this (the Get set up card's Linux states).
     vcam_status: Option<fn() -> telescope_core::output::SetupStatus>,
-    /// firewalld keeps phones out (the firewall line in Add a source).
-    firewall: bool,
+    /// The firewall that keeps phones out (the firewall line in Add a source).
+    firewall: SceneFirewall,
+    /// How getting adb goes (the USB line in Add a source).
+    download: Download,
 }
 
 /// An autostart entry that is never written.
@@ -469,7 +553,7 @@ impl telescope_core::web::WebServer for SceneServer {
 
 impl telescope_core::web::Web for SceneWeb {
     fn addresses(&self) -> Vec<String> {
-        vec!["192.168.50.25".into(), "100.64.0.7".into()]
+        vec!["192.0.2.25".into(), "198.51.100.7".into()]
     }
     fn certificate(&self, _folder: &std::path::Path, _hosts: &[String]) -> Result<telescope_core::web::Certificate, String> {
         Ok(telescope_core::web::Certificate { cert: Default::default(), key: Default::default() })
@@ -517,7 +601,8 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 Box::new(setup_plugin()) as Box<dyn telescope_core::plugin::Plugin>,
                 Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
                 Box::new(telescope_outputs::spout_send::SpoutSendPlugin::new(None)),
-                Box::new(telescope_link::plugin::ConnectionPlugin::new(connection.clone(), shared).with_firewall(Arc::new(SceneFirewall(changes.firewall)))),
+                Box::new(telescope_link::plugin::ConnectionPlugin::new(connection.clone(), shared)
+                    .with_firewall(Arc::new(changes.firewall)).with_downloader(telescope_link::adb_download::AdbDownloader::new(changes.download.job()))),
                 Box::new(telescope_streams::lenslink::LensLinkPlugin::new(None).without_discovery()),
                 Box::new(telescope_streams::network::NetworkStreamPlugin::new(Arc::new(telescope_media::FfmpegMedia), None)
                     // A documentation address for where an SRT or RTMP app sends to
@@ -552,7 +637,12 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 plugins.push(Box::new(telescope_system::startup::StartupPlugin::new(Arc::new(SceneAutostart))));
             }
             if changes.on_air {
-                plugins.push(Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(SceneWeb), None)));
+                plugins.push(Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(SceneWeb))));
+            }
+            if changes.links {
+                let nothing = Box::new(|_, _| Err("no pages in a scene".to_string()));
+                plugins.push(Box::new(telescope_effects::stereo_plugin::StereoPlugin::new()));
+                plugins.push(Box::new(telescope_link::browser::plugin::BrowserCameraPlugin::new(nothing, Vec::new)));
             }
             plugins.extend(changes.webcam.map(|w| Box::new(w.plugin()) as Box<dyn telescope_core::plugin::Plugin>));
             plugins
@@ -713,7 +803,7 @@ impl Backend for NoUpdates {
 }
 
 fn quiet() -> SceneLink {
-    SceneLink { answer: None, adb: true, network: true, pairs: false, stills: false }
+    SceneLink { answer: None, adb: true, network: true, pairs: false, stills: false, cable: &[], found: None }
 }
 
 fn res(status: PhoneStatus, route: Option<&str>, note: Option<UsbNote>) -> Resolution {
@@ -778,7 +868,7 @@ fn wait(w: &std::rc::Rc<telescope_shell::window::Window>, ms: u64) {
 }
 
 fn phone_link(adb: bool, network: bool, pairs: bool) -> SceneLink {
-    SceneLink { answer: Some(Resolution::new(PhoneStatus::Unreachable)), adb, network, pairs, stills: false }
+    SceneLink { answer: Some(Resolution::new(PhoneStatus::Unreachable)), adb, network, pairs, stills: false, cable: &[], found: None }
 }
 
 fn add_phone_pairing(adb: bool, network: bool, pairs: bool) -> Setup {
@@ -799,11 +889,106 @@ fn add_phone_pairing(adb: bool, network: bool, pairs: bool) -> Setup {
     }
 }
 
+/// The smallest the main window goes (doc.rs's least-width and least-height).
+const SMALLEST: (f32, f32) = (560.0, 520.0);
+
+/// One state of Add a source's phone step: what is in the way and what was clicked.
+#[derive(Clone, Copy, Default)]
+struct PhoneStep {
+    id: &'static str,
+    windows: bool,
+    adb: bool,
+    firewall: SceneFirewall,
+    /// Allow was clicked.
+    allow: bool,
+    /// How often the USB line's button was clicked (get adb, then agree).
+    usb_clicks: u32,
+    download: Download,
+    cable: &'static [(&'static str, &'static str)],
+    /// The phone clicked to pair over the cable.
+    picked: Option<&'static str>,
+}
+
+const PHONE_STEPS: &[PhoneStep] = &{
+    const LINUX: PhoneStep = PhoneStep { id: "", windows: false, adb: true, firewall: SceneFirewall::Nothing, allow: false, usb_clicks: 0,
+                                         download: Download::Fails, cable: &[], picked: None };
+    const WINDOWS: PhoneStep = PhoneStep { windows: true, adb: false, ..LINUX };
+    const BLOCKED: SceneFirewall = SceneFirewall::Windows(None);
+    [
+        PhoneStep { id: "pair-ready", ..LINUX },
+        PhoneStep { id: "pair-firewall", firewall: BLOCKED, adb: true, ..WINDOWS },
+        PhoneStep { id: "pair-firewall-no-adb", firewall: BLOCKED, ..WINDOWS },
+        PhoneStep { id: "pair-firewall-asking", firewall: BLOCKED, allow: true, ..WINDOWS },
+        PhoneStep { id: "pair-firewall-refused", firewall: SceneFirewall::Windows(Some(2)), allow: true, ..WINDOWS },
+        PhoneStep { id: "pair-firewall-failed", firewall: SceneFirewall::Windows(Some(1)), allow: true, ..WINDOWS },
+        PhoneStep { id: "pair-firewall-licence", firewall: BLOCKED, usb_clicks: 1, ..WINDOWS },
+        PhoneStep { id: "pair-ufw", firewall: SceneFirewall::Ufw, ..LINUX },
+        PhoneStep { id: "pair-firewalld", firewall: SceneFirewall::Firewalld, ..LINUX },
+        PhoneStep { id: "pair-firewalld-no-adb", firewall: SceneFirewall::Firewalld, adb: false, ..LINUX },
+        PhoneStep { id: "pair-no-adb", ..WINDOWS },
+        PhoneStep { id: "pair-adb-licence", usb_clicks: 1, ..WINDOWS },
+        PhoneStep { id: "pair-adb-downloading", usb_clicks: 2, download: Download::Runs, ..WINDOWS },
+        PhoneStep { id: "pair-adb-failed", usb_clicks: 2, ..WINDOWS },
+        PhoneStep { id: "pair-usb-phone", cable: &[("device", "Pixel 8")], ..LINUX },
+        PhoneStep { id: "pair-usb-phones", cable: &[("device", "Pixel 8"), ("device", "Galaxy S24 Ultra")], picked: Some("R5CT123ABC0"), ..LINUX },
+        PhoneStep { id: "pair-usb-not-allowed", cable: &[("unauthorized", "")], ..LINUX },
+    ]
+};
+
+fn phone_step(step: PhoneStep, small: bool) -> Setup {
+    let mut setup = add_phone(step.adb, true);
+    let link = SceneLink { cable: step.cable, ..phone_link(step.adb, true, false) };
+    setup.services = Some(services_with(link, Changes { firewall: step.firewall, download: step.download, ..Changes::default() }));
+    if small {
+        (setup.page, setup.width, setup.height) = (Page::WindowTop, SMALLEST.0, SMALLEST.1);
+    }
+    setup.then = Some(Box::new(move |w| {
+        telescope_link::platform::set_windows(Some(step.windows));
+        w.call_ui("connection", "card", "add-source");
+        w.call_ui_with("connection", "card", "add-kind-picked", &[json!("phone")]);
+        wait(w, 200);
+        if step.firewall == SceneFirewall::Ufw {
+            // It's named only once pairing is slow
+            telescope_shell::offscreen::skip(std::time::Duration::from_secs(16));
+            wait(w, 200);
+        }
+        if step.allow {
+            w.call_ui("connection", "card", "firewall-clicked");
+            wait(w, 200);
+        }
+        for _ in 0..step.usb_clicks {
+            w.call_ui("connection", "card", "usb-action-clicked");
+            wait(w, 200);
+        }
+        if let Some(serial) = step.picked {
+            w.call_ui_with("connection", "card", "pick", &[json!(serial)]);
+            wait(w, 200);
+        }
+        telescope_link::platform::set_windows(None);
+    }));
+    setup
+}
+
+/// Pairing a phone found on the network from the Sources tab: its code up, or the phone not taking the request.
+fn found_phone(name: &'static str, small: bool) -> Setup {
+    let mut setup = add_phone(true, true);
+    setup.services = Some(services(SceneLink { found: Some(name), ..phone_link(true, true, false) }));
+    setup.page = Page::SettingsDialog { tab: "sources".into(), call: ("connection".into(), "sources".into(), "add-source".into()),
+                                        then: vec![("add-found".into(), vec![json!("phone-found:found")])], frame: String::new(), owner: String::new() };
+    (setup.width, setup.height) = if small { (720.0, 480.0) } else { SETTINGS_SIZE };
+    // The Sources tab looks for phones now and then
+    setup.then = Some(Box::new(move |w| {
+        telescope_shell::offscreen::skip(std::time::Duration::from_secs(6));
+        wait(w, 300);
+    }));
+    setup
+}
+
 /// The Add a source dialog on its list of kinds, with the Browser camera's plugin on.
 fn add_source_kinds() -> Setup {
     let mut setup = add_phone(false, true);
     setup.then = Some(Box::new(move |w| {
-        w.emit(telescope_core::Event::StreamSourcesChanged { sources: vec![telescope_core::event::SourceName { id: telescope_core::source::BROWSER_SOURCE.into(), name: "Browser camera".into() }] });
+        w.emit(telescope_core::Event::StreamSourcesChanged { sources: vec![browser_camera()] });
         w.call_ui("connection", "card", "add-source");
         wait(w, 200);
     }));
@@ -812,7 +997,7 @@ fn add_source_kinds() -> Setup {
 
 /// translation_scenes.adb_licence: on Windows without adb, Get adb from Google pressed. Here the question is in Add a source.
 fn adb_licence() -> Setup {
-    let link = SceneLink { answer: Some(Resolution::new(PhoneStatus::Unreachable)), adb: false, network: true, pairs: false, stills: false };
+    let link = SceneLink { answer: Some(Resolution::new(PhoneStatus::Unreachable)), adb: false, network: true, pairs: false, stills: false, cable: &[], found: None };
     let mut setup = add_phone(false, true);
     setup.services = Some(services(link));
     setup.then = Some(Box::new(|w| {
@@ -865,6 +1050,9 @@ pub fn all() -> Vec<Scene> {
             installed: true, secure_boot: "not_enrolled".into(), enrol_command: "sudo mokutil --import /var/lib/dkms/mok.pub".into(), ..Default::default()
         }), false)),
         Scene::new("checklist-pick-app", || checklist(None, true)),
+        Scene::new("checklist-secure-boot-narrow", || Setup { width: SMALLEST.0, ..checklist(Some(|| telescope_core::output::SetupStatus {
+            installed: true, secure_boot: "not_enrolled".into(), enrol_command: "sudo mokutil --import /var/lib/dkms/mok.pub".into(), ..Default::default()
+        }), false) }),
         Scene::new("main-wide", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_THREE_COL, 900.0)),
         Scene::new("main-medium", || Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)),
         Scene::new("main-narrow", || Setup::window(Some(services(quiet())), main_window_config(true), 560.0, 900.0)),
@@ -1034,7 +1222,7 @@ pub fn all() -> Vec<Scene> {
     for (id, answer, route, adb, windows) in card_states() {
         scenes.push(Scene::new(format!("connection-{id}"), move || {
             telescope_link::platform::set_windows(windows.then_some(true));
-            let link = SceneLink { answer: Some(answer.clone()), adb, network: true, pairs: false, stills: false };
+            let link = SceneLink { answer: Some(answer.clone()), adb, network: true, pairs: false, stills: false, cable: &[], found: None };
             Setup::window(Some(services(link)), with_route(main_window_config(true), route), WIDTH_THREE_COL, 700.0)
         }));
     }
@@ -1044,7 +1232,7 @@ pub fn all() -> Vec<Scene> {
     scenes.push(Scene::new("dialog-add-source", add_source_kinds));
     scenes.push(Scene::new("dialog-add-phone-firewall", || {
         let mut setup = add_phone(true, true);
-        setup.services = Some(services_with(phone_link(true, true, false), Changes { firewall: true, ..Changes::default() }));
+        setup.services = Some(services_with(phone_link(true, true, false), Changes { firewall: SceneFirewall::Firewalld, ..Changes::default() }));
         let then = setup.then.take();
         setup.then = Some(Box::new(move |w| {
             if let Some(then) = then {
@@ -1056,6 +1244,12 @@ pub fn all() -> Vec<Scene> {
     }));
     scenes.push(Scene::new("dialog-add-phone-done", || add_phone_pairing(true, true, true)));
     scenes.push(Scene::new("dialog-adb-licence", adb_licence));
+    for (small, suffix) in [(false, ""), (true, "-small")] {
+        scenes.extend(PHONE_STEPS.iter().map(|&step| Scene::new(format!("{}{suffix}", step.id), move || phone_step(step, small))));
+        for (id, name) in [("pair-found-code", "Pixel 8"), ("pair-found-refused", "Pixel 9")] {
+            scenes.push(Scene::new(format!("{id}{suffix}"), move || found_phone(name, small)));
+        }
+    }
     // The sources refresh: the picker, the Sources tab and the Connection card for a webcam
     sources_scenes(&mut scenes);
     // translation_scenes_camera.composite_editor, with the streams stopped too, and the last one picked
@@ -1154,7 +1348,9 @@ pub fn all() -> Vec<Scene> {
                     let services = services_with(quiet(), Changes { on_air: name == "onair", streaming: name == "streaming", ..Changes::default() });
                     // After the services, which start every scene without a log
                     HAS_LOG.store(name == "about", std::sync::atomic::Ordering::Relaxed);
-                    let mut setup = Setup { page: Page::Settings(tab.into()), ..Setup::window(Some(services), main_window_config(true), size.0, size.1) };
+                    let mut config = main_window_config(true);
+                    config["plugin_configs"]["on_air"] = json!({"token": "example-token-example-to"});
+                    let mut setup = Setup { page: Page::Settings(tab.into()), ..Setup::window(Some(services), config, size.0, size.1) };
                     if state == "-more" {
                         setup.then = Some(Box::new(move |w| {
                             telescope_shell::settings::open(w, tab);
@@ -1328,7 +1524,7 @@ fn setup_clip_scenes(line: &str) -> Result<Vec<Scene>, String> {
             if stream {
                 config["plugin_configs"]["onboarding"] = json!({"streamed": true});
             }
-            let link = if phone { SceneLink { answer: Some(res(PhoneStatus::Ready, Some("wifi"), None)), adb: true, network: true, pairs: false, stills: false } } else { quiet() };
+            let link = if phone { SceneLink { answer: Some(res(PhoneStatus::Ready, Some("wifi"), None)), adb: true, network: true, pairs: false, stills: false, cable: &[], found: None } } else { quiet() };
             Setup { page: Page::WindowTop, then: Some(Box::new(move |w| {
                 telescope_shell::scenes::hold_still(w);
                 if phone {
@@ -1372,6 +1568,35 @@ fn site_window_scenes(lines: &str) -> Result<Vec<Scene>, String> {
             })), ..Setup::window(Some(services_with(link, Changes { vcam_ready: true, ..Changes::default() })), config, 1640.0, 740.0) }
         }))
     }).collect()
+}
+
+/// The 3D and Browser camera cards with the code for a link that leads nowhere, at the usual and a narrow card width.
+fn link_scenes(scenes: &mut Vec<Scene>) {
+    for (end, width) in [("", CARD_WIDTH), ("-narrow", 300.0)] {
+        for (id, plugin, port) in [("link-headset", "stereo", 7483), ("link-browser", "browser_camera", 7481)] {
+            scenes.push(Scene::new(format!("{id}{end}"), move || {
+                let mut config = main_window_config(true);
+                config["plugins"] = json!({"on": ["stereo"]});
+                let then = move |w: &std::rc::Rc<telescope_shell::window::Window>| {
+                    if plugin == "browser_camera" {
+                        w.emit(telescope_core::Event::SelectSource { source_id: telescope_core::source::BROWSER_SOURCE.into() });
+                    }
+                    let url = format!("https://192.0.2.25:{port}/#example-token-example-to");
+                    let (cells, size) = telescope_core::qr::encode(&url);
+                    let props = if plugin == "stereo" {
+                        json!({"on": true, "headset": true, "headset-problem": "", "headset-url-shown": true, "headset-url-text": url, "headset-qr-cells": cells,
+                               "headset-qr-size": size, "headset-address-shown": true, "headset-addresses": ["192.0.2.25", "198.51.100.7"]})
+                    } else {
+                        json!({"status-text": tr("Waiting for a browser"), "status-kind": "status_dim", "url": url, "url-short": format!("192.0.2.25:{port}"),
+                               "new-link-enabled": true, "qr-cells": cells, "qr-size": size})
+                    };
+                    card_props(w, plugin, &Some(props));
+                };
+                let services = services_with(quiet(), Changes { links: true, ..Changes::default() });
+                Setup { page: Page::Card { plugin: plugin.into() }, then: Some(Box::new(then)), ..Setup::window(Some(services), config, width, 900.0) }
+            }));
+        }
+    }
 }
 
 /// The command: OUT, then scene ids (all of them when none), then --scale with one or more factors (1 and 1.5); or
@@ -1429,6 +1654,19 @@ pub fn run(words: &[String]) -> Result<(), String> {
     if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) }
 }
 
+fn browser_camera() -> telescope_core::event::SourceName {
+    let about = SourceAbout { icon: "wifi".into(), description: tr("Any device with a browser"), added: true };
+    telescope_core::event::SourceName { id: telescope_core::source::BROWSER_SOURCE.into(), name: "Browser camera".into(), about }
+}
+
+/// What a plugin offers itself, by what its ids start with.
+fn offered(w: &std::rc::Rc<telescope_shell::window::Window>, prefix: &str) -> Vec<telescope_core::event::SourceName> {
+    w.streams.plugin_sources.borrow().iter().filter(|(id, _)| id.starts_with(prefix)).map(|(id, source)| {
+        let source = source.lock().unwrap();
+        telescope_core::event::SourceName { id: id.clone(), name: source.name(), about: source.about() }
+    }).collect()
+}
+
 /// Phones, the Browser camera and webcams as the sources scenes have them: (config, the plugins' sources).
 fn sources_setup(phones: usize, webcams: usize) -> (Value, Vec<telescope_core::event::SourceName>) {
     let mut config = main_window_config(false);
@@ -1438,10 +1676,10 @@ fn sources_setup(phones: usize, webcams: usize) -> (Value, Vec<telescope_core::e
     }).collect();
     config["plugin_configs"]["connection"] = json!({"computer_id": "computer-id", "computer_name": "newmoon", "phones": list,
         "selected_phone": if phones > 1 { "phone-2" } else { "phone-1" }});
-    let mut sources = vec![telescope_core::event::SourceName { id: telescope_core::source::BROWSER_SOURCE.into(), name: "Browser camera".into() }];
+    let mut sources = vec![browser_camera()];
     for i in 0..webcams {
         let name = ["HD USB Camera", "Integrated Camera"].get(i).map_or_else(|| format!("Camera {}", i + 1), |n| n.to_string());
-        sources.push(telescope_core::event::SourceName { id: format!("webcam:cam{i}"), name });
+        sources.push(telescope_core::event::SourceName { id: format!("webcam:cam{i}"), name, about: SourceAbout::found("video", tr("Webcam")) });
     }
     (config, sources)
 }
@@ -1486,6 +1724,7 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
     }));
     lenslink_scenes(scenes);
     network_scenes(scenes);
+    link_scenes(scenes);
     // The Connection card for a webcam: one status line, with and without a problem
     for (id, problem) in [("connection-webcam", false), ("connection-webcam-busy", true)] {
         scenes.push(Scene::new(id, move || {
@@ -1520,8 +1759,7 @@ fn lenslink_setup(page: Page, width: f32, height: f32, pick: bool, call: fn(&std
         then: Some(Box::new(move |w| {
             // Next to the LensLink source the plugin offers itself
             let mut all = sources.clone();
-            all.extend(w.streams.plugin_sources.borrow().iter().filter(|(id, _)| id.starts_with("lenslink:"))
-                .map(|(id, source)| telescope_core::event::SourceName { id: id.clone(), name: source.lock().unwrap().name() }));
+            all.extend(offered(w, "lenslink:"));
             w.emit(telescope_core::Event::StreamSourcesChanged { sources: all });
             w.emit(telescope_core::Event::FoundKindSources { kind: "lenslink".into(), sources: vec![telescope_core::event::FoundSource {
                 id: "lenslink:iPad".into(), name: "iPad".into(), kind: "iPhone with LensLink".into(), address: "192.168.1.30".into(), icon: "video".into() }] });
@@ -1580,8 +1818,7 @@ fn network_setup(page: Page, width: f32, height: f32, call: fn(&std::rc::Rc<tele
         then: Some(Box::new(move |w| {
             // Next to the sources the plugin offers itself
             let mut all = sources.clone();
-            all.extend(w.streams.plugin_sources.borrow().iter().filter(|(id, _)| id.starts_with("network:"))
-                .map(|(id, source)| telescope_core::event::SourceName { id: id.clone(), name: source.lock().unwrap().name() }));
+            all.extend(offered(w, "network:"));
             all.sort_by(|a, b| a.id.cmp(&b.id));
             w.emit(telescope_core::Event::StreamSourcesChanged { sources: all });
             call(w);
