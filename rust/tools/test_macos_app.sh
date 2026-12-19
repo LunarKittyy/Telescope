@@ -71,7 +71,9 @@ telescope_window() { "$out/windows" | grep -E '^Telescope layer=0 size=[0-9]{3,}
 shot() { screencapture -x "$out/$1.png" || echo "no screenshot"; }
 log_file=${TMPDIR:-/tmp}/telescope-$(id -un)/telescope.log
 start() {
-    open --stdout "$out/$1.stdout.txt" --stderr "$out/$1.stderr.txt" "$app" ${2:+--args $2}
+    # In the background: open doesn't return while macOS shows a warning about the app
+    open --stdout "$out/$1.stdout.txt" --stderr "$out/$1.stderr.txt" "$app" ${2:+--args $2} &
+    sleep 5
 }
 quit() {
     osascript -e 'tell application "Telescope" to quit' || echo "the quit request failed"
@@ -114,8 +116,9 @@ say "First open, with the quarantine mark a download gets"
 xattr -r -w com.apple.quarantine "0083;$(printf '%x' "$(date +%s)");Safari;$(uuidgen)" "$app"
 sudo spctl --global-enable 2>/dev/null || sudo spctl --master-enable 2>/dev/null
 info "Gatekeeper after switching it on: $(spctl --status 2>&1)"
-open "$app" 2>&1 | tee "$out/gatekeeper.open.txt"
-sleep 12
+open "$app" > "$out/gatekeeper.open.txt" 2>&1 &
+opening=$!
+sleep 15
 shot gatekeeper
 if running; then
     info "macOS ran the unapproved download without asking (this runner does not enforce Gatekeeper)"
@@ -125,6 +128,8 @@ else
 fi
 # Closes the warning, if there is one
 pkill -x CoreServicesUIAgent 2>/dev/null
+kill "$opening" 2>/dev/null
+cat "$out/gatekeeper.open.txt"
 # What Open Anyway leaves behind: the same mark with the approved bit set
 xattr -r -w com.apple.quarantine "01c3;$(printf '%x' "$(date +%s)");Safari;$(uuidgen)" "$app"
 sleep 3
@@ -132,9 +137,11 @@ sleep 3
 say "Open as a new user"
 rm -rf "${config:?}"
 start first
-sleep 3
+sleep 5
 if ! running; then
     info "still blocked with the approved mark, removing it"
+    shot approved-still-blocked
+    pkill -x CoreServicesUIAgent 2>/dev/null
     xattr -dr com.apple.quarantine "$app"
     start first
 fi
