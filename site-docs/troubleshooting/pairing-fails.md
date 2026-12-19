@@ -59,7 +59,7 @@ If Telescope shows a **Firewall** line under the pairing code:
 Telescope checks for a firewall in the way and shows the fix right there.
 
 - **Windows:** click **Allow** and confirm the admin prompt. If you answered No or it timed out, click **Allow** again. If it still can't change the firewall, use the list above.
-- **Linux:** copy the command it shows and run it in a terminal. Telescope can't read ufw's rules. The ufw line shows up after 15 seconds without a pairing, even if the ports are open already.
+- **Linux:** copy the command it shows and run it in a terminal. Telescope can't always read the firewall's rules without your password. A line with **may block** shows up after 15 seconds without a pairing, even if the ports are open already.
 
 {% <pictures> %}
 {{ <picture src="steps/pair-firewall-windows.webp" alt="The line Windows Firewall blocks phones here with its Allow button marked" caption="On Windows" /> }}

@@ -118,7 +118,9 @@ That means the same thing. The checklist has the command for your computer if it
 
 ## "Virtual camera is set up differently" {#differently}
 
-Another app, often OBS's own virtual camera, loaded the module with other settings. Close that app, click **Unload** under **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings (or run `sudo modprobe -r v4l2loopback`), then click **Start streaming**{{ <button_icon name="play" /> }} again.
+Another app, often OBS's own virtual camera, loaded the module with other settings and Telescope can't add its camera next to that one. It needs `v4l2loopback-ctl` for that. On Debian, Ubuntu and Arch, install `v4l2loopback-utils` and click **Start streaming**{{ <button_icon name="play" /> }} again.
+
+You can also close the other app, click **Unload** under **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings (or run `sudo modprobe -r v4l2loopback`), then click **Start streaming**{{ <button_icon name="play" /> }} again.
 
 {% <pictures> %}
 {{ <picture src="steps/module-unload.webp" alt="The Virtual camera card in settings with Unload marked" /> }}
