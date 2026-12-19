@@ -238,12 +238,30 @@ fn mic_only_survives_a_restart_of_the_app() {
 
 #[test]
 fn without_the_mic_a_remembered_mic_only_starts_with_the_camera() {
-    let seed = json!({"version": 3, "devices": {"pixel": {"mic_only": true}}});
-    let r = Rig::seeded("camera-mic-only-no-mic", seed, |_, heard| vec![Box::new(Listener::new("microphone", heard)) as Box<dyn Plugin>]);
-    r.start();
-    r.pump();
-    assert!(r.host_says_camera_on());
-    assert_eq!(r.workers_made(), 1);
+    // The mic switched off on its card, and the Microphone plugin off with its saved "on" left behind
+    for (name, plugin) in [("camera-mic-only-no-mic", true), ("camera-mic-only-no-plugin", false)] {
+        let mut seed = json!({"version": 3, "devices": {"pixel": {"mic_only": true}}});
+        if !plugin {
+            seed["plugin_configs"]["microphone"] = json!({"enabled": true});
+        }
+        let r = Rig::seeded(name, seed, |_, heard| {
+            let other = if plugin { "microphone" } else { "panel" };
+            vec![Box::new(Listener::new(other, heard)) as Box<dyn Plugin>]
+        });
+        r.pump();
+        assert_eq!(r.text("start-text"), "Start streaming", "{name}");
+        assert!(r.host_says_camera_on(), "{name}");
+        r.start();
+        r.pump();
+        assert!(!r.link.openings.lock().unwrap().last().expect("an opening").1.camera_off, "{name}");
+        assert_eq!(r.workers_made(), 1, "{name}");
+        r.stop(None);
+        r.pump();
+        assert_eq!(r.text("start-text"), "Start streaming", "{name}");
+        r.w.state.borrow_mut().save_now();
+        let saved = telescope_core::config::ConfigFile::at(r.dir.join(telescope_core::config::CONFIG_FILENAME)).load();
+        assert_eq!(saved["devices"]["pixel"]["mic_only"], json!(true), "{name}: kept for when the mic is back");
+    }
 }
 
 #[test]
