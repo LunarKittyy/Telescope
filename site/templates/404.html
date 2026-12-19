@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Page not found: Telescope{% endblock title %}
+{% block description %}There's no page at this address.{% endblock description %}
+{% block head %}<meta name="robots" content="noindex">
+<script type="importmap">{ "imports": { "three": "/js/three/three.module.min.js" } }</script>{% endblock head %}
+{% block kind %}lost static{% endblock kind %}
+{% block main %}
+<main id="main"><section class="lost-scene">
+  <canvas id="space" aria-hidden="true"></canvas>
+  <div class="lost-text">
+    <h1>Lost in space</h1>
+    <p class="tagline">There's no page at this address.</p>
+    <p class="sub">It could have moved, or the link has a typo in it.</p>
+    <div class="dl-row"><a class="dl primary" href="/">Back to the home page</a><button class="dl search-open" type="button">Search the site</button></div>
+    <nav aria-label="Common pages"><ul>
+      <li><a href="/guides/phone-webcam-linux/">Set it up on Linux</a></li>
+      <li><a href="/guides/phone-webcam-windows/">Set it up on Windows</a></li>
+      <li><a href="/troubleshooting/not-in-camera-list/">Telescope isn't in the app's camera list</a></li>
+      <li><a href="/troubleshooting/pairing-fails/">Pairing fails</a></li>
+      <li><a href="/download/">All downloads</a></li>
+    </ul></nav>
+  </div>
+</section></main>
+{% endblock main %}
+{% block scripts %}<script src="/js/lost.js"></script>
+<script type="module" src="/js/space.js"></script>{% endblock scripts %}

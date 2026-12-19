@@ -5,7 +5,8 @@ Every doc starts with a line like
     <!-- covers: rust/crates/link/src android/app/src/main/kotlin/com/telescope/Pairing.kt; checked: 1cbb8644b -->
 `covers` lists the code the doc describes (git pathspecs, `*` allowed) and `checked` is the commit the doc was last
 checked against. A doc is flagged when `git log <checked>..HEAD -- <covers>` shows commits. Reading a flagged doc and
-finding it still right is fine: bump it with `--bump`.
+finding it still right is fine: bump it with `--bump`. The website's pages in site-docs/ have `covers` and `checked` in
+their front matter instead.
 
 Usage: docs_fresh.py                  list flagged docs with their commits (always exits 0)
        docs_fresh.py --strict         same, but exit 1 when something is flagged
@@ -19,34 +20,47 @@ import os.path
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LINE = re.compile(r"^<!-- covers:(.*?); checked: (\S+) -->$")
-TOP = ("android/", "rust/", "docs/", ".github/", "installer/", "site/", "automation/", "tools/")
+TOP = ("android/", "rust/", "docs/", ".github/", "installer/", "site/", "site-docs/", "automation/", "tools/")
 # Places a doc may name a file relative to: its own crate, the Android source root and so on
 BASES = ["", "rust/", "rust/crates/", "android/", "android/app/src/main/", "android/app/src/main/kotlin/com/telescope/", "android/app/src/test/kotlin/com/telescope/"]
 # Mentioned on purpose but not in the repo: things that exist only on a built, installed or user's system
-IGNORE = {"lib/colours.lua", "locale/sv.po", "lib/", "lib/fallback/", "lib/fallback-fonts/", "telescope/", "telescope/_build.py", ".previous/", "values/strings.xml"}
+IGNORE = {"lib/colours.lua", "locale/sv.po", "lib/", "lib/fallback/", "lib/fallback-fonts/", "telescope/", "telescope/_build.py", ".previous/", "values/strings.xml", "site/content", "site/public", "site/.zola", "site/static/media"}
 
 
 def git(*args, check=True) -> str:
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=check).stdout
 
 
+def front_matter(doc: Path) -> dict:
+    """The [extra] part of a website page's front matter."""
+    m = re.match(r"\+\+\+\n(.*?)\n\+\+\+\n", doc.read_text(encoding="utf-8"), re.S)
+    return tomllib.loads(m.group(1)).get("extra", {}) if m else {}
+
+
 def docs() -> list[Path]:
-    """Every doc that should carry a line: docs/ without the roadmap's records, rust/ARCHITECTURE.md and the READMEs."""
+    """Every doc that should carry a line: docs/ without the roadmap's records, rust/ARCHITECTURE.md, the READMEs and the
+    website's pages without the section lists and the ones that only send people to a doc."""
     found = []
     for name in git("ls-files", "*.md").splitlines():
         if name in ("README.md", "README.es.md", "README.ru.md", "rust/ARCHITECTURE.md") or (
             name.startswith("docs/") and not name.startswith("docs/roadmap/")
         ):
             found.append(ROOT / name)
+        elif name.startswith("site-docs/") and not name.endswith("/_index.md") and "to" not in front_matter(ROOT / name):
+            found.append(ROOT / name)
     return sorted(found)
 
 
 def read(doc: Path):
-    """(covers, checked) from the doc's first line, or None."""
+    """(covers, checked) from the doc's first line or the website page's front matter, or None."""
+    if rel(doc).startswith("site-docs/"):
+        extra = front_matter(doc)
+        return (extra["covers"], extra["checked"]) if "covers" in extra and "checked" in extra else None
     first = doc.read_text(encoding="utf-8").split("\n", 1)[0]
     m = LINE.match(first)
     return (m.group(1).split(), m.group(2)) if m else None
@@ -96,8 +110,12 @@ def bump(names) -> int:
             print(f"{name}: no freshness line to bump", file=sys.stderr)
             return 1
         text = doc.read_text(encoding="utf-8")
-        first, _, rest = text.partition("\n")
-        doc.write_text(re.sub(r"checked: \S+ -->$", f"checked: {head} -->", first) + "\n" + rest, encoding="utf-8")
+        if rel(doc).startswith("site-docs/"):
+            text = re.sub(r'^checked = ".*"$', f'checked = "{head}"', text, count=1, flags=re.M)
+        else:
+            first, _, rest = text.partition("\n")
+            text = re.sub(r"checked: \S+ -->$", f"checked: {head} -->", first) + "\n" + rest
+        doc.write_text(text, encoding="utf-8")
         print(f"{name}: checked {line[1]} -> {head}")
     return 0
 
@@ -112,7 +130,7 @@ def mentions(text: str):
             yield "code", t
     for m in re.finditer(r"\]\(([^)\s]+)\)", text):
         t = m.group(1).split("#")[0]
-        if t and not re.match(r"[a-z]+:", t) and not t.startswith("/"):
+        if t and not re.match(r"[a-z]+:", t) and not t.startswith(("/", "@/")):
             yield "link", t
 
 
@@ -126,7 +144,7 @@ def check_paths() -> int:
         name = rel(doc)
         line = read(doc)
         if not line:
-            problems.append(f"{name}: first line is not a freshness line")
+            problems.append(f"{name}: has no freshness line")
             continue
         for spec in line[0]:
             if not git("ls-files", "--", spec).strip():
