@@ -26,8 +26,11 @@ I used CRF 21 to 26 and WebP quality 50 to 70, depending on how much the picture
 ```
 ../../rust/target/debug/telescope-rs scenes work/setup-win --setup-clip --scale 2
 cp work/setup-win/2x/*.png scenes/setup/img/
-python render.py scenes/setup/index.html work/setup --prefix c
+python render.py scenes/setup/index.html work/setup --prefix c --fps 60
+clips/encode.sh setup 23 60 235 60 1080
 ```
+
+It's the one clip at 1080p and 60 fps. The places of the dialog, the buttons and the pointer are numbers in `scenes/setup`. Check them on a few `--stills` when the app's layout has changed.
 
 The phone's own screens are the three small pictures in `scenes/setup/img` (`p-home`, `p-paired`, `p-scan-clock`). They're crops of the Android app on an emulator. Redo them if the phone app's home screen changes.
 

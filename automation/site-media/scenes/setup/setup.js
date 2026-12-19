@@ -1,7 +1,7 @@
 // The setup loop: seek(t) draws the frame at t seconds; frame 0 and frame DURATION are the same picture
 const STORY = 15;  // the animation is written in story seconds; holds stretch it in real time
 // [story second, real seconds of stillness added there]: each sits where nothing in the story is moving
-const HOLDS = [[0.4, 1.0], [3.27, 0.9], [4.9, 0.8], [5.66, 1.3], [7.0, 0.6], [9.6, 1.6], [13.3, 1.7], [14.9, 0.5]];
+const HOLDS = [[0.4, 1.0], [3.27, 0.9], [4.9, 0.8], [5.66, 0.6], [6.65, 0.7], [7.0, 0.6], [9.6, 1.6], [13.3, 1.7], [14.9, 0.5]];
 const PACE = 1.1;  // and everything plays a little slower than written
 const DURATION = +(STORY * PACE + HOLDS.reduce((a, h) => a + h[1], 0)).toFixed(3);
 window.FEED_LOOP = DURATION;
@@ -102,16 +102,16 @@ function measure() {
   const cam = $("vfcam");
   cam.innerHTML = `<img src="img/s2-vcam.png" style="position:absolute;left:0;top:0;width:1300px;height:760px">
     <div style="position:absolute;inset:0;background:#07090c;opacity:0.45"></div>
-    <img src="img/d-add.png" style="position:absolute;left:420px;top:195px;width:460px;border-radius:10px;box-shadow:0 0 0 1px #2c323c">`;
+    <img src="img/d-add.png" style="position:absolute;left:420px;top:165px;width:460px;border-radius:10px;box-shadow:0 0 0 1px #2c323c">`;
   $("vfworld").style.background = "#0f1216";
 })();
 
 // ── tracks ──
 const cursorPath = [
   // [t0, t1, from, to, bend]
-  [1.15, 2.0, [1010, 650], [762, 419], 40],
-  [2.35, 3.0, [762, 419], [820, 535], -14],
-  [7.25, 8.1, [820, 535], [1196, 30], 70],
+  [1.15, 2.0, [1010, 650], [758, 449], 40],
+  [2.35, 3.0, [758, 449], [730, 528], -14],
+  [7.25, 8.1, [730, 528], [1196, 30], 70],
   [8.35, 9.1, [1196, 30], [1150, 126], -16],
 ];
 function cursorAt(t) {
@@ -140,7 +140,7 @@ const press = t => Math.max(...clicks.map(c => Math.max(0, 1 - Math.abs(t - c) /
 const OFF = [1660, 1580, 12];
 const phonePose = track([
   [0, OFF], [2.4, OFF], [3.25, [1530, 612, -2.5], E.out5], [3.8, [1530, 612, -2.5]],
-  [4.75, [972, 642, -3.5], E.io5], [5.65, [972, 642, -3.5]], [6.65, [1680, 1600, 9], E.io5], [STORY, OFF],
+  [4.75, [836, 604, -3.5], E.io5], [5.65, [836, 604, -3.5]], [6.65, [1680, 1600, 9], E.io5], [STORY, OFF],
 ]);
 const CAMERA_UP = 196;  // the phone's camera sits at the top of its back, so it sees above the phone's middle
 
@@ -154,20 +154,18 @@ function seek(r) {
   feedAt(r);
 
   // app screens stack: each later state covers the one before; only the last one fades to bring frame 0 back
-  // back to frame 0 through a short dip of the window's contents, so two layouts never ghost over each other
-  const dip = ramp(t, 13.95, 14.3, E.io3) * (1 - ramp(t, 14.3, 14.8, E.out3));
-  const s4 = t < 14.3 ? ramp(t, 8.32, 8.47) : 0;
+  // a short fade straight to frame 0: going through black in between would flash
+  const s4 = ramp(t, 8.32, 8.47) * (1 - ramp(t, 14.0, 14.35));
   vis($("s2"), t < 8.8 ? ramp(t, 0.85, 1.0) : 0);
   vis($("s3"), t < 8.8 ? ramp(t, 5.3, 5.45) : 0);
   vis($("s4"), s4);
   vis($("feedbox"), s4);
-  vis(appFeed, ramp(t, 8.5, 8.95, E.out3) * (1 - ramp(t, 13.75, 14.15)));
   const dlgIn = ramp(t, 2.15, 2.55, E.expo) * (1 - ramp(t, 6.65, 6.95, E.io3));
   const callIn = ramp(t, 9.6, 10.3, E.expo), callOut = ramp(t, 13.6, 14.15, E.io3);
-  vis($("appdim"), Math.max(0.45 * dlgIn, 0.16 * callIn * (1 - callOut), dip));
+  vis($("appdim"), Math.max(0.45 * dlgIn, 0.16 * callIn * (1 - callOut)));
 
   // checklist ticks: a ring opens around each badge as it turns
-  [[$("r1"), [460, 148], 0.98], [$("r2"), [460, 211], 7.05], [$("r3"), [460, 274], 7.17]].forEach(([el, [x, y], at]) => {
+  [[$("r1"), [462, 146], 0.98], [$("r2"), [462, 209], 7.05], [$("r3"), [462, 272], 7.17]].forEach(([el, [x, y], at]) => {
     const k = clamp((t - at) / 0.7);
     el.style.left = x + "px"; el.style.top = y + "px";
     el.style.transform = `scale(${(1 + 0.85 * E.out3(k)).toFixed(3)})`;
@@ -179,7 +177,10 @@ function seek(r) {
   vis(d, dlgIn);
   d.style.transform = `scale(${(0.965 + 0.035 * dlgIn).toFixed(4)})`;
   const paired = ramp(t, 5.2, 5.5);
-  d.style.height = lerp(369, 146, ramp(t, 5.2, 5.65, E.io5)).toFixed(2) + "px";
+  // it stays in the middle of the window as it gets shorter, as in the app
+  const tall = lerp(431, 157, ramp(t, 5.2, 5.65, E.io5));
+  d.style.height = tall.toFixed(2) + "px";
+  d.style.top = (380.5 - tall / 2).toFixed(2) + "px";
   vis($("dadd"), 1 - paired);
   vis($("dpaired"), paired);
 
@@ -237,7 +238,7 @@ function seek(r) {
     const a = R * Math.PI / 180;
     const sx = X + Math.sin(a) * CAMERA_UP, sy = Y - Math.cos(a) * CAMERA_UP;
     const [wx, wy] = screenToWorld(cam, sx, sy);
-    const M = 2.85;
+    const M = 2.6;
     $("vfworld").style.transform = `translate(540px, 965px) rotate(${(-R).toFixed(3)}deg) scale(${M.toFixed(4)}) translate(${(-wx).toFixed(2)}px, ${(-wy).toFixed(2)}px)`;
   }
 }
