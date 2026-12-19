@@ -7,6 +7,7 @@
   const same = {
     gray: "grey", grayed: "greyed", color: "colour", colors: "colour", colorgrading: "colour", blurry: "blur", mic: "microphone",
     ios: "iphone", mac: "macos", choppy: "lag", stutter: "lag", stuttering: "lag", laggy: "lag",
+    flashlight: "torch", rotated: "sideways", hot: "heat", overheating: "heat",
   };
   const split = s => s.toLowerCase().replace(/[‘’]/g, "'").split(/[^a-z0-9']+/).filter(Boolean);
   const stem = w => w.replace(/(?<=...)(ing|ed|es|s)$/, "");
@@ -77,6 +78,8 @@
   input.addEventListener("input", draw);
   $("form", dlg).addEventListener("submit", e => { if (document.activeElement === input) { e.preventDefault(); $("a", hits)?.click(); } });
   dlg.addEventListener("keydown", e => {
+    // Chrome only empties a search field on the first Escape
+    if (e.key === "Escape") { e.preventDefault(); return dlg.close(); }
     const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (!d) return;
     const all = [input, ...hits.querySelectorAll("a")], i = all.indexOf(document.activeElement) + d;

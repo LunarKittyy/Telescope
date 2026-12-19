@@ -14,6 +14,11 @@
   addEventListener("scroll", onScroll, { passive: true });
   addEventListener("resize", onScroll);
 
+  // The menu on a small screen closes on Escape and on a click next to it
+  const menu = $("header .menu");
+  addEventListener("keydown", e => { if (e.key === "Escape" && menu?.open) { menu.open = false; $("summary", menu).focus(); } });
+  addEventListener("click", e => { if (menu?.open && !menu.contains(e.target)) menu.open = false; });
+
   // Side list and contents: always open on a wide screen, folded on a small one
   const wide = matchMedia("(min-width: 1101px)");
   const fold = () => $$(".side > details, .toc > details").forEach(d => d.open = wide.matches);

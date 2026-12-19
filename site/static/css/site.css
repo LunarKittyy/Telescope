@@ -429,7 +429,8 @@ dialog.search::backdrop { background: rgba(8, 10, 13, 0.72); }
 .search-field button { min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--ink-muted); font-size: var(--t-sm); cursor: pointer; }
 .hits { list-style: none; margin: 0; padding: 8px; overflow-y: auto; }
 .hits a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; padding: 10px 12px; border-radius: 6px; text-decoration: none; color: var(--ink); }
-.hits a:hover, .hits a:focus-visible { background: rgba(170, 156, 245, 0.14); outline: 0; }
+.hits a:hover, .hits a:focus-visible { background: rgba(170, 156, 245, 0.14); }
+.hits a:focus-visible { outline-offset: -2px; }
 .hits .kind { color: var(--ink-faint); font-size: var(--t-xs); align-self: center; }
 .hits .why { grid-column: 1 / -1; color: var(--ink-muted); font-size: var(--t-sm); }
 .hits .none { padding: 16px 12px; color: var(--ink-muted); }

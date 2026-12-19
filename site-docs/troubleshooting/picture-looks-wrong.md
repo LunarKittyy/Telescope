@@ -1,6 +1,6 @@
 +++
 title = "The picture is black or looks wrong: Telescope"
-description = "A black, blank, frozen, mirrored or upside down picture, or wrong colours."
+description = "A black, blank, frozen, mirrored, sideways or upside down picture, or wrong colours."
 weight = 7
 
 [extra]

@@ -1,6 +1,6 @@
 +++
 title = "Pairing fails: Telescope"
-description = "“Couldn't reach your computer.” QR code scan, firewall, port 7479, public network, VPN or guest Wi-Fi."
+description = "“Couldn't reach your computer.” The phone can't pair, QR code scan, firewall, port 7479, public network, VPN or guest Wi-Fi."
 weight = 2
 
 [extra]
