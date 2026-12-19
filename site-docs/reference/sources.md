@@ -165,7 +165,7 @@ The camera and mic of an Android 12 or newer phone without the Telescope app on 
 **Over USB:**
 
 1. Get adb on the computer. On Linux install your distro's Android platform tools. On Windows click **Add a source**, **Phone with Telescope** and **Get adb from Google**.
-2. On the phone, turn on **USB debugging** in Developer options.
+2. On the phone, [turn on USB debugging](@/guides/usb-debugging.md).
 3. Plug it in and allow the computer when the phone asks.
 4. Pick **Android through scrcpy** in the source picker and press **Start streaming**.
 

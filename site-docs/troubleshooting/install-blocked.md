@@ -48,12 +48,12 @@ Android won't let the browser install apps
 Play Protect warns about an unknown app
 : Tap **More details**, then **Install anyway**. Letting it scan the app first works too.
 
-To skip the browser altogether, use **Install over USB** in Telescope's setup checklist. It needs a cable, `adb` on the computer and [USB debugging](https://developer.android.com/studio/debug/dev-options#Enable-debugging) on the phone. The phone asks once whether to trust the computer.
+To skip the browser altogether, use **Install over USB** in Telescope's setup checklist. It needs a cable, `adb` on the computer and [USB debugging](@/guides/usb-debugging.md) on the phone. The phone asks once whether to trust the computer.
 
 If you can't install the app on this phone at all:
 
 {% <upcoming version="5.4.0"> %}
-A phone with Android 12 or newer can stream without the Telescope app. USB debugging has to be on. You get the picture and the mic without the phone's camera controls. See [Android through scrcpy](@/reference/sources.md#android-through-scrcpy).
+A phone with Android 12 or newer can stream without the Telescope app. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls. See [Android through scrcpy](@/reference/sources.md#android-through-scrcpy).
 {% </upcoming> %}
 
 ## Back to setup {#back}

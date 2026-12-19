@@ -62,7 +62,7 @@ The app isn't from the Play Store. Android checks with you before installing it.
 If you can't install the app on this phone at all:
 
 {% <upcoming version="5.4.0"> %}
-A phone with Android 12 or newer can stream over the cable without the Telescope app. USB debugging has to be on. You get the picture and the mic without the phone's camera controls.
+A phone with Android 12 or newer can stream over the cable without the Telescope app. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls.
 {% </upcoming> %}
 
 {% <trouble> %}
@@ -92,7 +92,7 @@ The button is **Add a source**, then **Phone with Telescope**. A **Firewall** li
 : Windows blocks the phone when the Wi-Fi is set to **Public**. [Pairing fails](@/troubleshooting/pairing-fails.md) shows how to change that.
 
 I want to use a cable
-: Plug the phone in and click its **Pair** button in the same window. Telescope offers to download Google's `adb`. Turn USB debugging on in the phone. See [USB](@/reference/connection.md#usb).
+: Plug the phone in and click its **Pair** button in the same window. Telescope offers to download Google's `adb`. [Turn USB debugging on](@/guides/usb-debugging.md) in the phone. See [USB](@/reference/connection.md#usb).
 {% </trouble> %}
 
 ## Start streaming {#start .step}

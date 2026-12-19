@@ -37,7 +37,7 @@ Windows needs a virtual cable to carry the sound. On the Microphone card press *
 Switch on **Phone microphone** on the Microphone card, then start streaming. The phone asks for permission to record the first time.
 
 {% <upcoming version="5.4.0"> %}
-An Android 12 or newer phone without the Telescope app can send its mic too, over USB debugging.
+An Android 12 or newer phone without the Telescope app can send its mic too, over [USB debugging](@/guides/usb-debugging.md).
 {% </upcoming> %}
 
 {{ <shot src="steps/mic.webp" alt="The Microphone card with its level meter, Gain, Auto level and Noise reduction" /> }}

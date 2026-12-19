@@ -81,7 +81,7 @@ Those networks usually stop devices from talking to each other. Use a network yo
 
 ## Pair over a cable instead {#usb}
 
-Plug the phone in and click its **Pair** button in the pairing window. It needs `adb` on the computer and USB debugging on the phone. [USB](@/reference/connection.md#usb) has the details.
+Plug the phone in and click its **Pair** button in the pairing window. It needs `adb` on the computer and [USB debugging](@/guides/usb-debugging.md) on the phone. [USB](@/reference/connection.md#usb) has the details.
 
 "Google refused the download"
 : Google blocks the `adb` download in some countries. Get its platform-tools some other way, click **pick an adb you already have** and choose `adb.exe` or the zip. Pairing over Wi-Fi works without `adb`.

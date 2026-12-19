@@ -16,7 +16,7 @@ checked = "8ca8eafdf"
 {% <first> %}
 ## Use the cable, or the Light format {#cable}
 
-- **Plug the phone in.** Telescope uses the cable whenever it's in. It needs `adb` and USB debugging. See [USB](@/reference/connection.md#usb).
+- **Plug the phone in.** Telescope uses the cable whenever it's in. It needs `adb` and [USB debugging](@/guides/usb-debugging.md). See [USB](@/reference/connection.md#usb).
 - **Set Format to Light.** Heavy sends several times more data.
 - **Move closer to the router**, or use 5 GHz. Telescope shows a note when a weak signal or 2.4 GHz is the cause.
 {% </first> %}

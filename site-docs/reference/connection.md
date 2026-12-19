@@ -54,7 +54,7 @@ Telescope uses USB while the phone is plugged in and answering. Otherwise it use
 USB needs:
 
 - `adb` on the computer (on Windows Telescope downloads it from Google after asking)
-- [Developer options](https://developer.android.com/studio/debug/dev-options#enable) and [USB debugging](https://developer.android.com/studio/debug/dev-options#Enable-debugging) on the phone, and accepting the prompt it shows
+- [USB debugging](@/guides/usb-debugging.md) on the phone and accepting the prompt it shows
 
 On Linux there's a second way over the cable:
 
