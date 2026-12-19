@@ -1,0 +1,69 @@
+{
+  "about": "Lens sets both apps' tests read, so phone and computer offer the same zoom stops and pick the same lens. max is the phone's zoom pill only: the computer's upper end is its Max zoom setting.",
+  "sets": [
+    {
+      "name": "a main camera that zooms to its telephoto itself, with an ultra-wide beside it",
+      "cameras": [
+        {"id": "0", "facing": "back", "focalMm": 24, "lensKind": "auto", "zoomRatioMax": 10, "cropZoomMax": 4, "lensZooms": [3]},
+        {"id": "1", "facing": "front", "focalMm": 24},
+        {"id": "2", "logicalId": "0", "facing": "back", "focalMm": 13, "lensKind": "physical", "cropZoomMax": 4},
+        {"id": "3", "logicalId": "0", "facing": "back", "focalMm": 72, "lensKind": "physical", "cropZoomMax": 4}
+      ],
+      "families": [
+        {"current": "0", "main": "0", "base": 1, "lenses": [["2", 0.5417], ["0", 1]], "stops": [0.5417, 1, 3], "min": 0.5417, "max": 10, "picks": [[0.1, "2"], [0.6, "2"], [1, "0"], [3, "0"], [8, "0"]]},
+        {"current": "3", "main": "0", "base": 3, "lenses": [["2", 0.5417], ["0", 1]], "stops": [0.5417, 1, 3], "min": 0.5417, "max": 10, "picks": []},
+        {"current": "1", "main": "1", "base": 1, "lenses": [["1", 1]], "stops": [1], "min": 1, "max": 1, "picks": [[3, "1"]]}
+      ]
+    },
+    {
+      "name": "separate cameras and no combined one",
+      "cameras": [
+        {"id": "0", "facing": "back", "focalMm": 24, "cropZoomMax": 4},
+        {"id": "2", "facing": "back", "focalMm": 13},
+        {"id": "3", "facing": "back", "focalMm": 72, "cropZoomMax": 4}
+      ],
+      "families": [
+        {"current": "0", "main": "0", "base": 1, "lenses": [["2", 0.5417], ["0", 1], ["3", 3]], "stops": [0.5417, 1, 3], "min": 0.5417, "max": 10, "picks": [[0.6, "2"], [1, "0"], [2.9, "0"], [3, "3"], [9, "3"]]},
+        {"current": "3", "main": "0", "base": 3, "lenses": [["2", 0.5417], ["0", 1], ["3", 3]], "stops": [0.5417, 1, 3], "min": 0.5417, "max": 10, "picks": []}
+      ]
+    },
+    {
+      "name": "a telephoto past what the combined camera zooms to",
+      "cameras": [
+        {"id": "0", "facing": "back", "focalMm": 24, "lensKind": "auto", "zoomRatioMax": 4, "cropZoomMax": 4},
+        {"id": "4", "logicalId": "0", "facing": "back", "focalMm": 120, "lensKind": "physical", "cropZoomMax": 2}
+      ],
+      "families": [
+        {"current": "0", "main": "0", "base": 1, "lenses": [["0", 1], ["4", 5]], "stops": [1, 5], "min": 1, "max": 10, "picks": [[4.5, "0"], [5, "4"]]}
+      ]
+    },
+    {
+      "name": "two marks exactly five percent apart",
+      "cameras": [
+        {"id": "0", "facing": "back", "focalMm": 20, "lensKind": "auto", "zoomRatioMax": 8, "lensZooms": [2, 2.1]}
+      ],
+      "families": [
+        {"current": "0", "main": "0", "base": 1, "lenses": [["0", 1]], "stops": [1, 2], "min": 1, "max": 8, "picks": []}
+      ]
+    },
+    {
+      "name": "a lens exactly two percent past what the combined camera zooms to",
+      "cameras": [
+        {"id": "0", "facing": "back", "focalMm": 20, "lensKind": "auto", "zoomRatioMax": 7.5},
+        {"id": "4", "logicalId": "0", "facing": "back", "focalMm": 153, "lensKind": "physical"}
+      ],
+      "families": [
+        {"current": "0", "main": "0", "base": 1, "lenses": [["0", 1]], "stops": [1], "min": 1, "max": 7.5, "picks": [[7.5, "0"]]}
+      ]
+    },
+    {
+      "name": "a camera with no known focal length",
+      "cameras": [
+        {"id": "9", "facing": "external", "zoomRatioMax": 4}
+      ],
+      "families": [
+        {"current": "9", "main": null}
+      ]
+    }
+  ]
+}
