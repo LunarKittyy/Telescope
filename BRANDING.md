@@ -8,9 +8,9 @@ Copyright (C) 2026 LunarKittyy. All rights reserved for:
 
 - the name "Telescope" and the logo
 - the app icons: `telescope.png`, `telescope.ico`, the Android launcher and notification icons
-- `docs/assets/` (the banner with its hare photo, plus the download badges)
+- `docs/assets/` (the banner and the download badges)
 - the website's design in `site/` (templates, styles, scripts, pictures and favicon but not the video clips in `site/media` or the third-party files listed in `docs/licenses.md`)
-- the screenshots in `rust/docs/` and `automation/site-media/scenes/setup/img/`
+- the screenshots in `automation/site-media/scenes/setup/img/`
 
 Everything else is under the AGPL-3.0 or its own licence. That covers all code, the UI kit's icons, colours and theme, the website clips and the third-party parts listed in `docs/licenses.md` (fonts included).
 

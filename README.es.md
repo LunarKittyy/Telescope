@@ -1,5 +1,5 @@
 <!-- covers: rust/crates/setup/src rust/crates/outputs/src/linux_setup.rs rust/crates/link/src/pairing.rs rust/crates/shell/src/plugins installer; checked: 9ed63fe59 -->
-<p align="center"><img src="docs/assets/banner.png" alt="Telescope: usa tu teléfono como cámara web, con todas sus lentes y control manual completo. La app de escritorio muestra el video de un teléfono, con la app del teléfono al lado." width="720"></p>
+<p align="center"><img src="docs/assets/banner.png" alt="Telescope, un estudio de cámara para Linux y Windows. La app de escritorio usa un teléfono como cámara web, con su imagen en el centro y las lentes, el ISO y la obturación a la derecha." width="720"></p>
 
 <p align="center"><a href="README.md">English</a> · Español · <a href="README.ru.md">Русский</a></p>
 
