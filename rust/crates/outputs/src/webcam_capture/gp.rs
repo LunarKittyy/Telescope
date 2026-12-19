@@ -250,6 +250,9 @@ pub fn auto_detect() -> Result<Vec<(String, String)>, String> {
         })();
         (api.cams_free)(list);
         (api.context_unref)(ctx);
+        // The search loads the list of every camera model, and glibc holds on to it after it's freed
+        #[cfg(target_env = "gnu")]
+        libc::malloc_trim(0);
         done
     }
 }
