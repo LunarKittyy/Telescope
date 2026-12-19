@@ -551,7 +551,7 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
                 plugins.push(Box::new(telescope_system::startup::StartupPlugin::new(Arc::new(SceneAutostart))));
             }
             if changes.on_air {
-                plugins.push(Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(SceneWeb), None)));
+                plugins.push(Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(SceneWeb))));
             }
             plugins.extend(changes.webcam.map(|w| Box::new(w.plugin()) as Box<dyn telescope_core::plugin::Plugin>));
             plugins

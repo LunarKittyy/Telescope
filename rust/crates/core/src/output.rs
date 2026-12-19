@@ -208,6 +208,10 @@ pub trait Outputs: Send + Sync {
     fn wait_screen(&self, _slot: u32) -> Option<Box<dyn WaitScreen>> {
         None
     }
+    /// A plain black picture held on the main camera, for when the Wait screen plugin is off: None where apps can open the camera without anything writing to it.
+    fn blank_screen(&self) -> Option<Box<dyn WaitScreen>> {
+        None
+    }
     /// The image or animation at path as the wait screen shows it, first frame, RGBA at width x height; None if it
     /// won't load. path None: the default screen.
     fn wait_picture(&self, _path: Option<&str>, _width: u32, _height: u32) -> Option<Frame> {

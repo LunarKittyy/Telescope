@@ -161,7 +161,7 @@ fn the_cards_have_what_their_plugins_use() {
     let section = cinema.settings_sections().remove(0);
     ui_has(&section.ui, &["colour-picked", "peaking-moved", "zebra-moved", "size-picked", "reset-clicked"]);
     // On Air has no card: a button in the header and its tab in Settings
-    let mut on_air = OnAirPlugin::new(std::sync::Arc::new(telescope_core::testing::FakeWeb::default()), None);
+    let mut on_air = OnAirPlugin::new(std::sync::Arc::new(telescope_core::testing::FakeWeb::default()));
     ui_has(&on_air.header_widget().expect("a header button"), &["clicked"]);
     let section = on_air.settings_sections().remove(0);
     ui_has(&section.ui, &[

@@ -9,13 +9,14 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use telescope_core::config::{ConfigFile, CONFIG_FILENAME};
 use telescope_core::frame::PixelFormat;
 use telescope_core::host::Host;
 use telescope_core::link::{Link, PairingOffer, PhoneSession, RoutePrefs, Unreachable};
 use telescope_core::media::{Codec, Media, VideoFeed};
-use telescope_core::output::{Outputs, Slot, VideoOutput};
+use telescope_core::output::{Held, Outputs, Slot, VideoOutput, WaitScreen};
 use telescope_core::plugin::{Plugin, PluginInfo};
 use telescope_core::services::Services;
 use telescope_core::source::{ControlClient, PairedPhone, StreamSource};
@@ -53,6 +54,83 @@ impl Outputs for OneCamera {
     }
     fn open(&self, _slot: u32, _width: u32, _height: u32, _fps: u32) -> Result<Box<dyn VideoOutput>, String> {
         Err("no cameras in tests".into())
+    }
+}
+
+/// OneCamera whose watch the test speaks for: what was asked to watch the main camera hears it say whether an app reads it.
+#[derive(Default)]
+struct WatchedCamera {
+    watches: Arc<Mutex<Vec<Arc<Watch>>>>,
+    /// Whether the black picture the window can hold is on the camera.
+    black: Arc<std::sync::atomic::AtomicBool>,
+}
+
+struct Black(Arc<std::sync::atomic::AtomicBool>);
+
+impl Held for Black {
+    fn start(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+    fn stop(&self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+    fn running(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+impl WaitScreen for Black {
+    fn show(&self, _width: u32, _height: u32, _path: Option<&str>, _mirror: bool) {
+        self.start();
+    }
+    fn set_watched(&self, _watched: bool) {}
+}
+
+struct Watch {
+    on_change: Box<dyn Fn(bool) + Send + Sync>,
+    running: std::sync::atomic::AtomicBool,
+}
+
+struct WatchHandle(Arc<Watch>);
+
+impl Held for WatchHandle {
+    fn start(&self) {
+        self.0.running.store(true, Ordering::SeqCst);
+    }
+    fn stop(&self) {
+        self.0.running.store(false, Ordering::SeqCst);
+    }
+    fn running(&self) -> bool {
+        self.0.running.load(Ordering::SeqCst)
+    }
+}
+
+impl WatchedCamera {
+    /// An app opens or lets go of the camera, told to whatever watches it now.
+    fn says(&self, watched: bool) {
+        let running: Vec<_> = self.watches.lock().unwrap().iter().filter(|w| w.running.load(Ordering::SeqCst)).cloned().collect();
+        assert_eq!(running.len(), 1, "the main camera has one watch");
+        (running[0].on_change)(watched);
+    }
+}
+
+impl Outputs for WatchedCamera {
+    fn slots(&self) -> Vec<Slot> {
+        OneCamera.slots()
+    }
+    fn formats(&self) -> Vec<PixelFormat> {
+        OneCamera.formats()
+    }
+    fn open(&self, slot: u32, width: u32, height: u32, fps: u32) -> Result<Box<dyn VideoOutput>, String> {
+        OneCamera.open(slot, width, height, fps)
+    }
+    fn watch(&self, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn Held>> {
+        let watch = Arc::new(Watch { on_change, running: Default::default() });
+        self.watches.lock().unwrap().push(watch.clone());
+        Some(Box::new(WatchHandle(watch)))
+    }
+    fn blank_screen(&self) -> Option<Box<dyn WaitScreen>> {
+        Some(Box::new(Black(self.black.clone())))
     }
 }
 
@@ -129,8 +207,11 @@ thread_local! {
 
 /// Every built-in plugin there is.
 fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
+    every_plugin_on(bus, Arc::new(OneCamera))
+}
+
+fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs>) -> Vec<Box<dyn Plugin>> {
     let link: Arc<dyn Link> = Arc::new(NoLink);
-    let outputs: Arc<dyn Outputs> = Arc::new(OneCamera);
     let media: Arc<dyn Media> = Arc::new(telescope_media::FfmpegMedia);
     let pictures = telescope_effects::shared::picture_reader(media.clone());
     let web: Arc<dyn telescope_core::web::Web> = Arc::new(telescope_link::web::SystemWeb);
@@ -168,7 +249,7 @@ fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugin>> {
         Box::new(telescope_effects::phototrap::PhototrapPlugin::new()),
         Box::new(telescope_effects::stargazer::StargazerPlugin::new()),
         Box::new(telescope_effects::qr_reader::QrReaderPlugin::new()),
-        Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(telescope_link::web::SystemWeb), Some(outputs))),
+        Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(telescope_link::web::SystemWeb))),
         Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
         Box::new(telescope_setup::stats::StatsPlugin::new()),
         Box::new(telescope_setup::adjustments::AdjustmentsPlugin::new(Arc::new(telescope_media::FfmpegMedia))),
@@ -267,10 +348,15 @@ fn init() {
 
 /// A window with the built-in plugins but left_out, saving to folder.
 fn build(folder: &Path, left_out: Option<&str>) -> Rc<Window> {
+    build_on(folder, left_out, Arc::new(OneCamera))
+}
+
+/// build() on a computer with these virtual cameras.
+fn build_on(folder: &Path, left_out: Option<&str>, outputs: Arc<dyn Outputs>) -> Rc<Window> {
     init();
     let left_out = left_out.map(String::from);
     let services = Arc::new(Services {
-        link: Arc::new(NoLink), media: Arc::new(telescope_media::FfmpegMedia), outputs: Arc::new(OneCamera), audio: None, notifier: None, autostart: None,
+        link: Arc::new(NoLink), media: Arc::new(telescope_media::FfmpegMedia), outputs: outputs.clone(), audio: None, notifier: None, autostart: None,
         updater: None, tray: None, plugins: Box::new(Vec::new), vision: None, plugin_problems: Default::default(), plugin_admin: None,
     });
     let file = ConfigFile::at(folder.join(CONFIG_FILENAME));
@@ -278,7 +364,7 @@ fn build(folder: &Path, left_out: Option<&str>) -> Rc<Window> {
         cfg["plugins"] = serde_json::json!({"on": ORDER}); // the optional ones start out off
     }));
     let w = window::build(file, move |bus| {
-        let mut plugins = every_plugin(bus);
+        let mut plugins = every_plugin_on(bus, outputs);
         plugins.retain(|p| Some(p.info().name) != left_out);
         plugins.push(Box::new(Offers));
         telescope_shell::plugins::in_order(plugins)
@@ -873,6 +959,44 @@ fn a_new_source_skips_what_an_earlier_reset_left_behind() {
     assert_ne!(add_source(&w, "network", "srt", "9000"), "network:1");
     w.shut_down();
     window::forget();
+}
+
+#[test]
+fn automatic_streaming_starts_for_a_camera_app_without_any_one_optional_plugin() {
+    for left_out in [None, Some("wait_screen")] {
+        let dir = telescope_core::testing::scratch_dir("automatic-removal");
+        assert!(ConfigFile::at(dir.join(CONFIG_FILENAME)).update(|cfg| {
+            cfg["version"] = 3.into();
+            cfg["plugin_configs"]["startup"]["start_on"] = "watched".into();
+        }));
+        let camera = Arc::new(WatchedCamera::default());
+        let w = build_on(&dir, left_out, camera.clone());
+        w.state.borrow_mut().selected = Some("test:cam".into()); // as picked in the header
+        let workers: Arc<Mutex<Vec<Arc<rig::FakeWorker>>>> = Arc::default();
+        *w.streams.maker.borrow_mut() = Some(rig::worker_maker(workers.clone()));
+        w.emit(telescope_core::Event::PhoneReady { phone_id: "test:cam".into(), ready: true });
+        w.process();
+        assert!(!w.is_streaming(), "nothing reads the camera yet");
+        // Without Wait screen the window holds the camera itself: v4l2loopback offers it to apps only while something writes to it
+        let black = || camera.black.load(Ordering::SeqCst);
+        let stands_in = left_out == Some("wait_screen");
+        assert_eq!(black(), stands_in, "apps can open the camera without {left_out:?}");
+        camera.says(true);
+        w.process();
+        assert!(w.is_streaming(), "without {left_out:?}");
+        assert!(!black(), "the stream has the camera");
+        // The stream can leave the camera while it goes on (the phone's camera turned off with the mic on)
+        w.emit(telescope_core::Event::IdleOutputs { slots: vec![0] });
+        w.process();
+        assert_eq!(black(), stands_in);
+        w.stop_all_streams();
+        w.process();
+        assert!(!w.is_streaming());
+        assert_eq!(black(), stands_in);
+        w.shut_down();
+        assert!(!black(), "quitting lets the camera go");
+        window::forget();
+    }
 }
 
 #[test]

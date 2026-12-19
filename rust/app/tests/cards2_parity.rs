@@ -42,7 +42,7 @@ fn settings_load_and_save_as_python_does() {
     let mut checked = 0;
     for case in json_of("cards2_configs.json").as_array().unwrap() {
         let (mut plugin, name): (Box<dyn Plugin>, _) = match case["plugin"].as_str().unwrap() {
-            "on_air" => (Box::new(OnAirPlugin::new(std::sync::Arc::new(telescope_core::testing::FakeWeb::default()), None)), "on_air"),
+            "on_air" => (Box::new(OnAirPlugin::new(std::sync::Arc::new(telescope_core::testing::FakeWeb::default()))), "on_air"),
             "qr_reader" => (Box::new(QrReaderPlugin::new()), "qr_reader"),
             "photos" => (Box::new(PhotosPlugin::new()), "photos"),
             other => panic!("{other}"),

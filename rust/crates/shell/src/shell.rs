@@ -566,10 +566,8 @@ pub struct State {
     pub preview_own_told: bool,
     /// Whether the main camera's frame steps can pause while nobody reads it (idle.rs), which the stream's worker looks at.
     pub idle: Arc<crate::idle::IdleGate>,
-    /// The plugin that last said whether an app reads the camera (Event::CameraWatched): once it stops, nothing says, and the steps never pause.
-    pub camera_watcher: Option<String>,
-    /// The watcher stopped and no plugin has said anything since: a report it queued before stopping is dropped on its way in.
-    pub watch_cut: bool,
+    /// The watch of who reads the main camera, and what holds it without Wait screen.
+    pub(crate) main_camera: crate::main_camera::MainCamera,
     pub tray_close_notified: bool,
     /// Host::set_shortcut_menu: the plugin behind the controls' right-click menu, and the shortcuts it lists.
     pub shortcut_menu: Option<(String, Vec<telescope_core::ui::ShortcutEntry>)>,
@@ -676,7 +674,7 @@ impl State {
             preview_own_told: true,
             idle: Arc::default(),
             tray_close_notified: false,
-            shortcut_menu: None, stills: Vec::new(), hiding_steps: BTreeMap::new(), hiding: BTreeMap::new(), hidden_flags: BTreeMap::new(), source_owners: Vec::new(), camera_watcher: None, watch_cut: false, source_stills: Vec::new(), still_alive: Vec::new(), clipboard: None, next_request: 1, calls: 0, save_after_call: false, setting_clock: 0, saved_in_call: Vec::new(),
+            shortcut_menu: None, stills: Vec::new(), hiding_steps: BTreeMap::new(), hiding: BTreeMap::new(), hidden_flags: BTreeMap::new(), source_owners: Vec::new(), main_camera: Default::default(), source_stills: Vec::new(), still_alive: Vec::new(), clipboard: None, next_request: 1, calls: 0, save_after_call: false, setting_clock: 0, saved_in_call: Vec::new(),
         }
     }
 
@@ -1347,6 +1345,7 @@ impl State {
     /// A stream hook on the named plugins, in registration order.
     pub fn call_hook(&mut self, names: &[String], hook: &crate::stream_flow::Hook) {
         use crate::stream_flow::Hook;
+        self.main_camera_hook(hook);
         if let Hook::FocusGained(info) = hook {
             // The panels are on this stream now: what's shown says so before the plugins hear of it, as in Python,
             // where on_focus_gained reads the live focus (streams.rs syncs the rest once the flow is through)
@@ -1843,9 +1842,11 @@ impl State {
                 if let Event::CameraWatched { watched } = event {
                     // What needs frames is told first, so a quiet that starts here isn't counted from before it was known
                     self.sync_idle();
-                    if !self.watch_cut {
-                        self.idle.watched(watched);
-                    }
+                    self.idle.watched(watched);
+                    self.main_camera.watched(watched);
+                }
+                if let Event::IdleOutputs { slots } = &event {
+                    self.idle_outputs(slots);
                 }
                 if let Event::SettingsTouched { ids, changed } = &event {
                     self.effects.push(Effect::TouchSettings { ids: ids.clone(), changed: *changed });
@@ -4796,37 +4797,6 @@ mod tests {
         s.bus.emit(Event::CameraWatched { watched: false });
         s.deliver_events();
         assert!(s.idle.idle());
-    }
-
-    #[test]
-    fn the_watch_going_away_with_its_plugin_ends_the_quiet() {
-        use telescope_core::host::Host;
-        let mut s = state();
-        s.idle = Arc::new(crate::idle::IdleGate::after(0));
-        s.shown = Some(false);
-        s.sync_idle();
-        s.idle.reliable(true);
-        crate::host::Ctx { state: &mut s, me: "wait_screen".into() }.emit(Event::CameraWatched { watched: false });
-        s.deliver_events();
-        assert!(s.idle.idle());
-        crate::host::Ctx { state: &mut s, me: "other".into() }.release_everything();
-        assert!(s.idle.idle(), "a plugin that never said anything about readers changes nothing");
-        crate::host::Ctx { state: &mut s, me: "wait_screen".into() }.release_everything();
-        assert!(!s.idle.idle(), "nothing says whether an app reads the camera any more, so it never pauses");
-    }
-
-    #[test]
-    fn a_watch_report_still_queued_when_its_plugin_stops_doesnt_bring_the_watch_back() {
-        use telescope_core::host::Host;
-        let mut s = state();
-        s.idle = Arc::new(crate::idle::IdleGate::after(0));
-        s.shown = Some(false);
-        s.sync_idle();
-        s.idle.reliable(true);
-        crate::host::Ctx { state: &mut s, me: "wait_screen".into() }.emit(Event::CameraWatched { watched: false });
-        crate::host::Ctx { state: &mut s, me: "wait_screen".into() }.release_everything();
-        s.deliver_events();
-        assert!(!s.idle.idle(), "nothing says whether an app reads the camera any more, so it never pauses");
     }
 
     #[test]

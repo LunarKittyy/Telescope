@@ -28,13 +28,11 @@ impl Autostart for SignIn {
 
 /// A screen shown: (slot, size, picture, mirrored).
 type Shown = (u32, (u32, u32), Option<String>, bool);
-type OnChange = Box<dyn Fn(bool) + Send + Sync>;
 
-/// A virtual camera that isn't there: its wait screens remember what they were told, and the watch what to call.
+/// A virtual camera that isn't there: its wait screens remember what they were told.
 #[derive(Default)]
 struct Cameras {
     shown: Arc<Mutex<Vec<Shown>>>,
-    on_change: Mutex<Option<OnChange>>,
 }
 
 struct Screen(u32, Arc<Mutex<Vec<Shown>>>);
@@ -54,16 +52,6 @@ impl WaitScreen for Screen {
     fn set_watched(&self, _watched: bool) {}
 }
 
-struct Idle;
-
-impl Held for Idle {
-    fn start(&self) {}
-    fn stop(&self) {}
-    fn running(&self) -> bool {
-        true
-    }
-}
-
 impl Outputs for Cameras {
     fn slots(&self) -> Vec<telescope_core::output::Slot> {
         Vec::new()
@@ -76,10 +64,6 @@ impl Outputs for Cameras {
     }
     fn wait_screen(&self, slot: u32) -> Option<Box<dyn WaitScreen>> {
         Some(Box::new(Screen(slot, self.shown.clone())))
-    }
-    fn watch(&self, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn Held>> {
-        *self.on_change.lock().unwrap() = Some(on_change);
-        Some(Box::new(Idle))
     }
 }
 
@@ -175,8 +159,8 @@ fn the_wait_screen_follows_the_settings_the_phone_and_its_cameras() {
     assert!(s.save_now());
     assert_eq!(file.load()["plugin_configs"]["wait_screen"], json!({"image": null, "mirror": true, "last_size": [1280, 720]}));
 
-    // An app opens the virtual camera, which the watch's thread says: everyone else hears it on the bus
-    (cameras.on_change.lock().unwrap().as_ref().expect("a watch"))(true);
+    // An app opens the virtual camera, which the window's watch says on the bus
+    s.bus.emit(Event::CameraWatched { watched: true });
     s.deliver_events();
     assert!(s.diagnostics().contains(&("An app is reading the camera".into(), "yes".into())));
 

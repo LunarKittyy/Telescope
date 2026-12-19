@@ -1,7 +1,7 @@
 //! The On Air plugin: lets the people you live with know you're on a call. What counts as on air is picked in
 //! Settings: an app reading the virtual camera (camera_watched, the default), that or Telescope's mic being live, the mic alone, or
 //! just streaming. The answer is debounced and then goes to a sign page another device keeps open and to a webhook, either or both.
-//! camera_watched comes from Wait screen; without it this plugin watches the camera itself.
+//! camera_watched comes from the window's watch of the camera.
 
 use telescope_core::i18n::Fields;
 use crate::shared::{new_token, token_ok};
@@ -13,7 +13,6 @@ use std::time::{Duration, Instant};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, tr_ctx};
-use telescope_core::output::{Held, Outputs};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::time::monotonic_ns;
@@ -32,7 +31,6 @@ const T_RETRY: &str = "retry";
 const T_URL: &str = "url";
 /// How long the address box has to be quiet before the new address gets its first request.
 const URL_QUIET_MS: u64 = 800;
-const POST_WATCHED: &str = "watched";
 const POST_WEBHOOK: &str = "webhook";
 /// Quitting waits this long for the "off" to reach the light.
 const QUIT_WAIT: Duration = Duration::from_secs(3);
@@ -58,7 +56,6 @@ const PAGE_NOTE: &str = n_("Open the link in a browser on any device on the same
 
 pub struct OnAirPlugin {
     web: Arc<dyn Web>,
-    outputs: Option<Arc<dyn Outputs>>,
     /// Where the certificate is kept; the settings folder when None (tests give a scratch one).
     cert_folder: Option<PathBuf>,
     clock: Box<dyn Fn() -> f64 + Send>,
@@ -80,8 +77,6 @@ pub struct OnAirPlugin {
     server: Option<Box<dyn WebServer>>,
     /// Why the sign page isn't up.
     problem: String,
-    /// Our own camera watch, only without Wait screen.
-    watch: Option<Box<dyn Held>>,
     webhook_failing: bool,
     /// Moves on with each change, so a late answer about an older one is ignored.
     state_gen: u64,
@@ -107,11 +102,9 @@ const SIGN_KEPT: &[&str] = &["page", "token", "address", "webhook_url", "webhook
 const WEBHOOK_KEPT: &[&str] = &["trigger", "page", "token", "address", "webhook_url"];
 
 impl OnAirPlugin {
-    /// `outputs` is what the camera is watched through when Wait screen isn't there to say (None: not at all).
-    pub fn new(web: Arc<dyn Web>, outputs: Option<Arc<dyn Outputs>>) -> OnAirPlugin {
+    pub fn new(web: Arc<dyn Web>) -> OnAirPlugin {
         OnAirPlugin {
             web,
-            outputs,
             cert_folder: None,
             clock: Box::new(|| monotonic_ns() as f64 / 1e9),
             send: Arc::new(on_air::send_webhook),
@@ -129,7 +122,6 @@ impl OnAirPlugin {
             sign: None,
             server: None,
             problem: String::new(),
-            watch: None,
             webhook_failing: false,
             state_gen: 0,
             retries: 0,
@@ -145,9 +137,9 @@ impl OnAirPlugin {
     }
 
     /// For tests: a scratch folder for the certificate, a clock of their own and a way to send that never leaves the machine.
-    pub fn for_test(web: Arc<dyn Web>, outputs: Option<Arc<dyn Outputs>>, folder: PathBuf, clock: impl Fn() -> f64 + Send + 'static,
+    pub fn for_test(web: Arc<dyn Web>, folder: PathBuf, clock: impl Fn() -> f64 + Send + 'static,
                     send: impl Fn(&WebhookRequest) -> String + Send + Sync + 'static) -> OnAirPlugin {
-        OnAirPlugin { cert_folder: Some(folder), clock: Box::new(clock), send: Arc::new(send), ..OnAirPlugin::new(web, outputs) }
+        OnAirPlugin { cert_folder: Some(folder), clock: Box::new(clock), send: Arc::new(send), ..OnAirPlugin::new(web) }
     }
 
     // ── Whether we're on air ──────────────────────────────────────────
@@ -599,15 +591,6 @@ impl Plugin for OnAirPlugin {
 
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
         self.catch_up(host);
-        if host.plugin_config("wait_screen").is_none() && self.watch.is_none() {
-            // Nobody else tells us about the camera
-            if let (Some(outputs), Some(poster)) = (self.outputs.clone(), self.poster.clone()) {
-                self.watch = outputs.watch(Box::new(move |watched| poster.post(POST_WATCHED, json!({"watched": watched}))));
-                if let Some(watch) = &self.watch {
-                    watch.start();
-                }
-            }
-        }
         self.sync_server(host);
         self.evaluate(host);
         // The light may still show how the last run left it
@@ -633,9 +616,6 @@ impl Plugin for OnAirPlugin {
             }
         }
         self.stop_server();
-        if let Some(watch) = self.watch.take() {
-            watch.stop();
-        }
         self.poster = None;
     }
 
@@ -648,17 +628,10 @@ impl Plugin for OnAirPlugin {
                 self.evaluate(host);
             }
             Event::StreamStarted { .. } | Event::StreamStopped | Event::StreamsChanged { .. } => self.evaluate(host),
-            Event::Posted { owner, token, data } if owner == NAME => match token.as_str() {
-                POST_WATCHED => {
-                    let watched = data.get("watched").and_then(Value::as_bool).unwrap_or(false);
-                    self.on_watched(host, watched);
-                }
-                POST_WEBHOOK => {
-                    let text = |key: &str| data.get(key).and_then(Value::as_str).unwrap_or("").to_string();
-                    self.on_webhook_done(host, &text("tag"), &text("error"));
-                }
-                _ => {}
-            },
+            Event::Posted { owner, token, data } if owner == NAME && token == POST_WEBHOOK => {
+                let text = |key: &str| data.get(key).and_then(Value::as_str).unwrap_or("").to_string();
+                self.on_webhook_done(host, &text("tag"), &text("error"));
+            }
             Event::TimerFired { owner, token } if owner == NAME => match token.as_str() {
                 T_SETTLE => self.settle(host),
                 T_RETRY => {
