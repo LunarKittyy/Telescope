@@ -89,7 +89,7 @@ Cinema tools put a filming monitor's checks on the big preview while you set ISO
 **Guides** and **Level** help with framing and a straight horizon.
 
 {% <pictures> %}
-{{ <picture src="steps/focus-peaking.webp" alt="A toy shark in a chair with red outlines on everything that's in focus and lines for the thirds" caption="Focus peaking and guides" /> }}
+{{ <picture src="steps/focus-peaking.webp" alt="A plush moth on a chair with red outlines on everything that's in focus and lines for the thirds" caption="Focus peaking and guides" /> }}
 {{ <picture src="steps/cinema-card.webp" alt="The Cinema tools card with Focus peaking on and outlined" caption="Where to switch them on" /> }}
 {% </pictures> %}
 

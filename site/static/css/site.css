@@ -91,10 +91,11 @@ img, video { display: block; max-width: 100%; }
 .docs .sky { opacity: 0.14; }
 .stars { position: absolute; left: 0; top: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 
-/* the picture's own colours on the wall behind the window, with the sky's grain against banding. The hue turns a little towards red, since dimmed yellow looks olive */
+/* the picture's light on the wall behind the window, tinted towards its lilac paper, with the sky's grain against banding. The extra saturation keeps dimmed lilac from turning grey */
 .home main { overflow-x: clip; }
 .glow { position: absolute; inset: -190px -240px; z-index: -1; opacity: 0.44; pointer-events: none; -webkit-mask: radial-gradient(closest-side, #000 62%, transparent); mask: radial-gradient(closest-side, #000 62%, transparent); }
-.glow > div { position: absolute; inset: 170px 190px; filter: blur(70px) hue-rotate(-10deg) saturate(1.35) brightness(1.25); }
+.glow > div { position: absolute; inset: 170px 190px; filter: blur(70px) saturate(1.8) brightness(1.2); }
+.glow > div::after { content: ""; position: absolute; inset: 0; background: #a68dc4; mix-blend-mode: color; opacity: 0.8; }
 .glow img { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 900ms ease-in-out; }
 .glow img.in { opacity: 0; }
 .glow::after { content: ""; position: absolute; inset: 0; background: var(--grain); }
