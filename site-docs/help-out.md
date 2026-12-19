@@ -28,6 +28,10 @@ Both apps are in several languages. Most are first drafts that nobody who speaks
 
 Ideas and questions go in [Discussions](https://github.com/LunarKittyy/Telescope/discussions). Please don't paste AI answers there. A short note about what you saw helps far more. If a page confused you, that's a bug too, and a pull request fixing one sentence is very welcome.
 
+## Leave a star {#star}
+
+I'd appreciate a star on [GitHub](https://github.com/LunarKittyy/Telescope) if you like Telescope. It's free and helps other people find it. There's also [Ko-fi](https://ko-fi.com/lunarkittyy) if you want to chip in.
+
 ## Write code {#code}
 
 The [contributing guide](https://github.com/LunarKittyy/Telescope/blob/master/CONTRIBUTING.md) shows how to build both apps. For anything bigger than a small fix, open an issue first.
