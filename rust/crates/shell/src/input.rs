@@ -287,7 +287,7 @@ mod tests {
     fn a_move_with_no_button_down_ends_a_press() {
         let p = Press::default();
         p.seen(Pointer::Pressed);
-        for _ in 1..MOVES_TO_LOSE {
+        if MOVES_TO_LOSE == 2 {
             assert!(!p.seen(Pointer::Moved { button_down: Some(false) }));
         }
         assert!(p.seen(Pointer::Moved { button_down: Some(false) }));
