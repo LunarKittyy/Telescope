@@ -138,6 +138,16 @@ fn wrong_version_ends_the_open() {
 }
 
 #[test]
+fn flags_the_protocol_doesnt_define_end_the_open() {
+    // The keyframe flag on a packet that isn't video, and a bit nothing defines on one that is
+    for (kind, flags) in [(8, 1), (3, 2)] {
+        let mut bytes = header(kind, false, 0);
+        bytes[7] = flags;
+        open_error(bytes, "invalid packet flags");
+    }
+}
+
+#[test]
 fn oversized_length_is_rejected_from_the_header_alone() {
     open_error(header(9, false, 16 * 1024 * 1024 + 1), "packet payload exceeds 16 MiB");
 }

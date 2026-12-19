@@ -961,6 +961,25 @@ mod tests {
     }
 
     #[test]
+    fn each_retry_waits_twice_as_long_as_the_one_before() {
+        let tries: Arc<Mutex<Vec<Instant>>> = Arc::default();
+        let record = tries.clone();
+        let sender: Sender = Box::new(move |_, _| {
+            let mut tries = record.lock().unwrap();
+            tries.push(Instant::now());
+            tries.len() == 5
+        });
+        let retry = Retry { for_: Duration::from_secs(5), first_wait: Duration::from_millis(2), max_wait: Duration::from_secs(1) };
+        ControlClient::unstarted("http://phone/video", PhoneAuth::new("tok", ""), retry, Some(sender)).deliver(&json!({"action": "torch", "value": 1}));
+        let tries = tries.lock().unwrap();
+        assert_eq!(tries.len(), 5);
+        // Only lower bounds, so a slow computer can't fail it
+        for (i, pair) in tries.windows(2).enumerate() {
+            assert!(pair[1] - pair[0] >= Duration::from_millis(2 << i), "wait {i}: {:?}", pair[1] - pair[0]);
+        }
+    }
+
+    #[test]
     fn each_queued_lens_switch_has_the_next_number() {
         let (client, _) = scripted(Vec::new(), quick());
         assert_eq!(client.switch_number(), None);
