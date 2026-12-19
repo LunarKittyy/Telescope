@@ -47,11 +47,11 @@ Run up to four cameras at once, each as its own webcam. Switch between [the lens
 <table>
   <tr>
     <td width="33%" valign="top"><img src="site/media/pro.avif" alt="ISO, shutter, focus and white balance set by hand from the desktop app"><br><b>Pro controls</b><br>Set ISO, shutter, focus and white balance by hand.</td>
-    <td width="33%" valign="top"><img src="site/media/framing.avif" alt="Auto framing keeping the subject in the shot"><br><b>Auto framing</b><br>Zoom and pan to keep you in the shot.</td>
-    <td width="33%" valign="top"><img src="site/media/chroma.avif" alt="A green screen swapped for a picture"><br><b>Background and Chroma key</b><br>Blur the room or swap it out, with or without a green screen.</td>
+    <td width="33%" valign="top"><img src="site/media/framing.avif" alt="Auto framing zooming in on a plush shark"><br><b>Auto framing</b><br>Zoom and pan to keep you in the shot.</td>
+    <td width="33%" valign="top"><img src="site/media/chroma.avif" alt="A paper backdrop swapped for a picture of a planet"><br><b>Background and Chroma key</b><br>Blur the room or swap it out, with or without a green screen.</td>
   </tr>
   <tr>
-    <td valign="top"><img src="site/media/one-picture.avif" alt="Two cameras combined into one picture"><br><b>Several cameras in one picture</b><br>Put them side by side, in a grid or in your own layout.</td>
+    <td valign="top"><img src="site/media/one-picture.avif" alt="A plush shark and a handwritten page combined into one picture"><br><b>Several cameras in one picture</b><br>Put them side by side, in a grid or in your own layout.</td>
     <td valign="top"><img src="site/media/grading.avif" alt="Colour wheels warming up and cooling down parts of the camera picture"><br><b>Colour grading</b><br>Set the look with colour wheels, curves and LUTs.</td>
     <td valign="top"><img src="site/media/fun.avif" alt="Retro looks like VHS and Game Boy on the camera picture"><br><b>Fun pack</b><br>Add clones, an invisibility cloak, VHS and lots more.</td>
   </tr>

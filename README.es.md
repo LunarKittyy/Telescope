@@ -53,7 +53,7 @@ Conecta el teléfono por cable o por Wi-Fi. Puedes usar hasta cuatro a la vez, c
   <tr>
     <td width="33%" valign="top"><img src="site/media/pro.avif" alt="ISO, velocidad de obturación, enfoque y balance de blancos ajustados manualmente desde la app de escritorio"><br><b>Controles Pro</b><br>Control manual de ISO, velocidad de obturación, enfoque y balance de blancos, como en el modo Pro de la cámara de tu teléfono.</td>
     <td width="33%" valign="top"><img src="site/media/framing.avif" alt="El encuadre automático mantiene a la persona dentro del encuadre"><br><b>Encuadre automático</b><br>Ajusta el zoom y mueve la imagen para mantenerte dentro del encuadre.</td>
-    <td width="33%" valign="top"><img src="site/media/chroma.avif" alt="Una pantalla verde sustituida por una imagen"><br><b>Fondo y croma</b><br>Desenfoca el fondo o cámbialo, con o sin pantalla verde.</td>
+    <td width="33%" valign="top"><img src="site/media/chroma.avif" alt="Un fondo de papel sustituido por una imagen"><br><b>Fondo y croma</b><br>Desenfoca el fondo o cámbialo, con o sin pantalla verde.</td>
   </tr>
   <tr>
     <td valign="top"><img src="site/media/one-picture.avif" alt="Dos cámaras combinadas en una sola imagen"><br><b>Varias cámaras en una imagen</b><br>Una al lado de otra, en una cuadrícula o como tú las acomodes, para apps que solo aceptan una cámara.</td>
