@@ -1211,8 +1211,10 @@ impl ConnectionPlugin {
             }
             firewall::Firewall::Ufw => (tr("ufw may block the phone"),
                 tr("ufw is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."), blocked.command.clone(), String::new()),
-            firewall::Firewall::Firewalld => (tr("firewalld blocks the phone"),
+            firewall::Firewall::Firewalld if blocked.known => (tr("firewalld blocks the phone"),
                 tr("firewalld doesn't open Telescope's ports on this network. Run this to open them."), blocked.command.clone(), String::new()),
+            firewall::Firewall::Firewalld => (tr("firewalld may block the phone"),
+                tr("firewalld is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."), blocked.command.clone(), String::new()),
         }
     }
 

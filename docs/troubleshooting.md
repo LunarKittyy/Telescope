@@ -92,7 +92,7 @@ The two apps are on different versions from before Telescope moved its ports (th
 - **Windows Firewall blocks phones here:** either the network counts as **Public** (Windows' choice for a new Wi-Fi) or Windows has a rule blocking Telescope, which it adds when its own firewall question is cancelled. Click **Allow** and confirm the admin prompt. That adds a rule for Telescope's program and ports, only for devices on your local network, and removes the rules that block this copy of Telescope
 - **Admin access was refused** (Windows): the admin prompt was answered with No or timed out and nothing changed. Click **Allow** again
 - **Couldn't change Windows Firewall:** Windows couldn't add the rule. Open Windows Security, **Firewall & network protection**, **Allow an app through firewall** and tick Telescope there
-- **ufw may block the phone** and **firewalld blocks the phone** (Linux): copy the command shown there and run it in a terminal. Telescope can't read ufw's rules without root. Its line shows up after 15 seconds without a pairing, even if the ports are open already
+- **ufw may block the phone**, **firewalld may block the phone** and **firewalld blocks the phone** (Linux): copy the command shown there and run it in a terminal. Telescope can't read ufw's rules without root and some firewalld setups want your password to show theirs, which Telescope doesn't ask for. Both "may block" lines show up after 15 seconds without a pairing, even if the ports are open already
 
 Pairing with **Add** under **Found on your network** in the Sources tab connects from the computer to the phone and works with the ports closed. So does streaming afterwards.
 

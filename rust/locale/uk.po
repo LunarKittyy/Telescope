@@ -8788,6 +8788,12 @@ msgstr ""
 msgid "firewalld doesn't open Telescope's ports on this network. Run this to open them."
 msgstr ""
 
+msgid "firewalld is on and Telescope can't read its rules. If the phone can't reach this computer, run this to let it in."
+msgstr ""
+
+msgid "firewalld may block the phone"
+msgstr ""
+
 msgctxt "search"
 msgid "focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
 msgstr "фокус-пікінг пікінг фокус різкість зебра смуги хибні кольори псевдокольори відеоскопи осцилограма вейвформ парад вектороскоп гістограма експозиція монітор сітка напрямні правило третин третини золотий перетин композиція кадрування горизонт рівень focus peaking zebras false colour color scopes waveform parade vectorscope histogram exposure monitor grid guides rule of thirds golden ratio composition framing"
