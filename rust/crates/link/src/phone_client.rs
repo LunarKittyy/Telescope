@@ -333,7 +333,6 @@ impl State {
         *mark = (*mark).max(upto);
     }
 
-    /// Whether a send is for a group the phone has changed since it was made.
     /// What the phone shows of a group counts over what was sent for it up to `upto`, also from here on.
     fn take_group(&mut self, group: &'static str, state: &Value, upto: u64) {
         self.drop_group(group, upto);
@@ -361,6 +360,7 @@ impl State {
         }
     }
 
+    /// Whether a send is for a group the phone has changed since it was made.
     fn overruled(&self, action: Option<&str>, seq: u64) -> bool {
         action.and_then(group_of).is_some_and(|g| self.overruled.get(g).is_some_and(|mark| seq <= *mark))
     }
