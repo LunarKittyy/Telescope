@@ -129,6 +129,24 @@ mod tests {
         compile("probe.slint", &doc, Vec::new(), "Probe").map(drop)
     }
 
+    // The vendored interpreter shrinks these (vendor/slint-interpreter/PATCH.txt)
+    #[test]
+    fn a_compiled_document_keeps_no_spare_room_in_its_lists() {
+        // Five of each, since a list filled by pushing would have room for eight
+        let properties: String = (0..5).map(|i| format!("in property <length> p{i}; ")).collect();
+        let items: String = (0..5).map(|i| format!("Rectangle {{ width: root.p{i}; }} ")).collect();
+        let doc = format!("export component Probe inherits Rectangle {{ {properties}{items}}}");
+        let result = spin_on(Compiler::default().build_from_source(doc, Path::new(ROOT).join("probe.slint")));
+        let unit = result.compilation_unit(i_slint_core::InternalToken).expect("compiles");
+        assert!(unit.sub_components.iter().any(|c| c.items.len() > 5 && c.properties.len() >= 5));
+        for c in unit.sub_components.iter() {
+            assert_eq!(c.properties.capacity(), c.properties.len(), "properties of {}", c.name);
+            assert_eq!(c.items.capacity(), c.items.len(), "items of {}", c.name);
+            assert_eq!(c.geometries.capacity(), c.geometries.len(), "geometries of {}", c.name);
+            assert_eq!(c.property_init.capacity(), c.property_init.len(), "initial values of {}", c.name);
+        }
+    }
+
     #[test]
     fn a_plugins_files_reach_its_own_folder_and_the_kit() {
         let (mine, _) = folders();
