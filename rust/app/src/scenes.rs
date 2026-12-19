@@ -509,6 +509,8 @@ struct Changes {
     mcp: bool,
     /// The On Air sign is there, with a web server that only pretends to listen.
     on_air: bool,
+    /// The 3D and Browser camera plugins are there, with nothing that serves their pages.
+    links: bool,
     /// The Wait screen and Startup plugins are there, which put their cards on the Streaming page.
     streaming: bool,
     /// The virtual camera is set up and the Get set up card's check answers (site clip).
@@ -550,7 +552,7 @@ impl telescope_core::web::WebServer for SceneServer {
 
 impl telescope_core::web::Web for SceneWeb {
     fn addresses(&self) -> Vec<String> {
-        vec!["192.168.50.25".into(), "100.64.0.7".into()]
+        vec!["192.0.2.25".into(), "198.51.100.7".into()]
     }
     fn certificate(&self, _folder: &std::path::Path, _hosts: &[String]) -> Result<telescope_core::web::Certificate, String> {
         Ok(telescope_core::web::Certificate { cert: Default::default(), key: Default::default() })
@@ -635,6 +637,11 @@ fn services_with(link: SceneLink, changes: Changes) -> Arc<Services> {
             }
             if changes.on_air {
                 plugins.push(Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(SceneWeb))));
+            }
+            if changes.links {
+                let nothing = Box::new(|_, _| Err("no pages in a scene".to_string()));
+                plugins.push(Box::new(telescope_effects::stereo_plugin::StereoPlugin::new()));
+                plugins.push(Box::new(telescope_link::browser::plugin::BrowserCameraPlugin::new(nothing, Vec::new)));
             }
             plugins.extend(changes.webcam.map(|w| Box::new(w.plugin()) as Box<dyn telescope_core::plugin::Plugin>));
             plugins
@@ -1340,7 +1347,9 @@ pub fn all() -> Vec<Scene> {
                     let services = services_with(quiet(), Changes { on_air: name == "onair", streaming: name == "streaming", ..Changes::default() });
                     // After the services, which start every scene without a log
                     HAS_LOG.store(name == "about", std::sync::atomic::Ordering::Relaxed);
-                    let mut setup = Setup { page: Page::Settings(tab.into()), ..Setup::window(Some(services), main_window_config(true), size.0, size.1) };
+                    let mut config = main_window_config(true);
+                    config["plugin_configs"]["on_air"] = json!({"token": "example-token-example-to"});
+                    let mut setup = Setup { page: Page::Settings(tab.into()), ..Setup::window(Some(services), config, size.0, size.1) };
                     if state == "-more" {
                         setup.then = Some(Box::new(move |w| {
                             telescope_shell::settings::open(w, tab);
@@ -1535,6 +1544,35 @@ fn setup_clip_scenes() -> Vec<Scene> {
     ]
 }
 
+/// The 3D and Browser camera cards with the code for a link that leads nowhere, at the usual and a narrow card width.
+fn link_scenes(scenes: &mut Vec<Scene>) {
+    for (end, width) in [("", CARD_WIDTH), ("-narrow", 300.0)] {
+        for (id, plugin, port) in [("link-headset", "stereo", 7483), ("link-browser", "browser_camera", 7481)] {
+            scenes.push(Scene::new(format!("{id}{end}"), move || {
+                let mut config = main_window_config(true);
+                config["plugins"] = json!({"on": ["stereo"]});
+                let then = move |w: &std::rc::Rc<telescope_shell::window::Window>| {
+                    if plugin == "browser_camera" {
+                        w.emit(telescope_core::Event::SelectSource { source_id: telescope_core::source::BROWSER_SOURCE.into() });
+                    }
+                    let url = format!("https://192.0.2.25:{port}/#example-token-example-to");
+                    let (cells, size) = telescope_core::qr::encode(&url);
+                    let props = if plugin == "stereo" {
+                        json!({"on": true, "headset": true, "headset-problem": "", "headset-url-shown": true, "headset-url-text": url, "headset-qr-cells": cells,
+                               "headset-qr-size": size, "headset-address-shown": true, "headset-addresses": ["192.0.2.25", "198.51.100.7"]})
+                    } else {
+                        json!({"status-text": tr("Waiting for a browser"), "status-kind": "status_dim", "url": url, "url-short": format!("192.0.2.25:{port}"),
+                               "new-link-enabled": true, "qr-cells": cells, "qr-size": size})
+                    };
+                    card_props(w, plugin, &Some(props));
+                };
+                let services = services_with(quiet(), Changes { links: true, ..Changes::default() });
+                Setup { page: Page::Card { plugin: plugin.into() }, then: Some(Box::new(then)), ..Setup::window(Some(services), config, width, 900.0) }
+            }));
+        }
+    }
+}
+
 /// The command: OUT, then scene ids (all of them when none), then --scale with one or more factors (1 and 1.5); or
 /// --list for what list() says; or --card (see run_card); or --setup-clip (setup_clip_scenes).
 pub fn run(words: &[String]) -> Result<(), String> {
@@ -1643,6 +1681,7 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
     }));
     lenslink_scenes(scenes);
     network_scenes(scenes);
+    link_scenes(scenes);
     // The Connection card for a webcam: one status line, with and without a problem
     for (id, problem) in [("connection-webcam", false), ("connection-webcam-busy", true)] {
         scenes.push(Scene::new(id, move || {

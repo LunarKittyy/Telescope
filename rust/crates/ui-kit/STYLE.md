@@ -142,7 +142,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `outline` | FocusRing, TouchRing, Worm | radius, the picked cell's place (the inside is a `WormFill` under the text) |
 | `scrollbar` | ScrollBar, ColumnScrollbar, FlickBar | extent |
 | `progress` | ProgressBar | value (0 to 1), track and fill colours |
-| `image` | QrCode | picture; `flush` lines its squares up with the text in Light, where the white round them can't be seen |
+| `image` | QrCode | picture; `flush` lines its squares up with the text in Light, where the white round them can't be seen, and `gap` is the room the layout leaves above and below it |
 | `readout` | PinReadout, PinChip | a pin of the bottom bar (its icon, value and place) and the "+N" that holds the pins that did not fit |
 | `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `CommandWords`, `RowHover`, `FlickWheel`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
 

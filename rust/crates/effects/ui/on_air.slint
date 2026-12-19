@@ -189,7 +189,7 @@ export component OnAirSettings inherits VerticalLayout {
                     hue: Theme.plugin-hue("on_screen");
                     HorizontalLayout {
                         alignment: end;
-                        QrCode { cells: held-cells; size: held-size; cell: 4px; label: qr-label; }
+                        QrCode { cells: held-cells; size: held-size; cell: 4px; label: qr-label; flush: true; gap: Theme.gap; }
                     }
                 }
             }
