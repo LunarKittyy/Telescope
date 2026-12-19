@@ -4,9 +4,9 @@
 <link rel="stylesheet" href="../fonts/fonts.css">
 <style>
   :root {
-    --picture: url(../../../../site/media/pictures/lens-24.webp); /* what the camera sees, 16:9 */
+    --picture: url(../../../../site/media/pictures/lens-23.webp); /* what the camera sees, 16:9 */
     --app: url(../../../../site/media/hero/app.webp);
-    --camera: url(../../../../site/media/hero/camera-card-24.webp);
+    --camera: url(../../../../site/media/hero/camera-card-23.webp);
     --sky: url(../../../../site/media/sky/sky.webp);
     --grain: url(../../../../site/media/sky/grain.png);
   }
@@ -25,7 +25,7 @@
   .feed { left: 432px; top: 141.7px; width: 762px; height: 428.6px; }
   .mini { left: 101.5px; top: 451.8px; width: 265px; height: 149px; border-radius: 3px; }
   .camera-card { position: absolute; left: 1211px; top: 76px; width: 412px; height: 254px; background: var(--camera) 0 0 / 100% 100%; }
-  .glow { position: absolute; z-index: -1; left: 120px; top: 270px; width: 1040px; height: 420px; background: var(--picture) 50% 50% / 100% 100%; filter: blur(80px) saturate(1.6) brightness(1.2); opacity: 0.5; }
+  .glow { position: absolute; z-index: -1; left: 120px; top: 270px; width: 1040px; height: 420px; background: var(--picture) 50% 50% / 100% 100%; filter: blur(80px) hue-rotate(-10deg) saturate(1.4) brightness(1.2); opacity: 0.5; }
 </style>
 <div id="banner">
   <div class="sky"></div>

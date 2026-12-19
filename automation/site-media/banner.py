@@ -8,6 +8,8 @@ PAGE = Path(__file__).resolve().parent / "scenes" / "banner" / "index.html"
 ap = argparse.ArgumentParser()
 ap.add_argument("out", type=Path); ap.add_argument("--picture", type=Path)
 a = ap.parse_args()
+if not a.picture and os.environ.get("SITE_MEDIA_PICTURES"):
+    a.picture = Path(os.environ["SITE_MEDIA_PICTURES"]) / "lens-23.webp"
 a.out.mkdir(parents=True, exist_ok=True)
 query = f"&picture={a.picture.resolve().as_uri()}" if a.picture else ""
 with sync_playwright() as p:

@@ -1,4 +1,4 @@
-# Chroma key clip: the real key on the green screen, wiped across to the swapped picture and back. python chroma.py [FRAME_COUNT]
+# Chroma key clip: the real key on the yellow paper, its colour picked as a click on the preview would, wiped across to the swapped picture and back. python chroma.py [FRAME_COUNT]
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *
@@ -6,7 +6,9 @@ L = 9.0
 frames = sorted((SEQ / "chroma").glob("f*.png"))
 if len(sys.argv) > 1:
     frames = frames[:int(sys.argv[1])]
-cfg = {"screen": "green", "tolerance": 60, "softness": 30, "spill": 60, "background": "picture", "picture": str(SEQ / "skyline" / "still.png")}
+# the paper's own colour, a little right of the shark
+paper = np.median(bgr(frames[0])[340:380, 1540:1580].reshape(-1, 3), axis=0).astype(int).tolist()
+cfg = {"screen": "picked", "picked": paper, "tolerance": 30, "softness": 30, "spill": 20, "background": "picture", "picture": str(photo("lost/still"))}
 xs = np.arange(W, dtype=np.float32)
 for i, (p, keyed) in enumerate(zip(frames, effect(frames, "chroma_key", cfg))):
     t = i / 30
