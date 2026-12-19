@@ -12,10 +12,8 @@ use telescope_core::ui::{CardSpec, SlintSource, UiEvent, UiSpec};
 use telescope_core::host::RequestId;
 use telescope_core::text::{app_font, Face, Weight, BODY_AVERAGE_CHAR};
 use telescope_core::source::BROWSER_SOURCE;
+use telescope_core::version::release_asset_url;
 use telescope_core::{BusSender, Host};
-
-/// The phone app's download link (version.release_asset_url): dev builds point at nightly.
-pub const APK_URL: &str = "https://github.com/LunarKittyy/Telescope/releases/download/nightly/Telescope.apk";
 
 const PICK_TITLE: &str = n_("Pick Telescope in your app");
 const LINUX_INSTALL_HINT: &str = n_("Install the v4l2loopback package. Fedora and Nobara: v4l2loopback (from RPM Fusion). Debian, Ubuntu and Arch: v4l2loopback-dkms.");
@@ -290,7 +288,7 @@ impl Plugin for Onboarding {
     }
 
     fn card(&mut self) -> Option<CardSpec> {
-        let (cells, size) = qr(APK_URL);
+        let (cells, size) = qr(&release_asset_url("Telescope.apk"));
         let paired = self.phones > 0;
         Some(CardSpec {
             ui: UiSpec {
@@ -671,15 +669,16 @@ mod tests {
     }
 
     #[test]
-    fn the_qr_code_is_the_download_link() {
-        let (cells, size) = qr(APK_URL);
-        assert!(size >= 21 && !cells.is_empty() && cells.iter().all(|&c| c < size * size));
+    fn the_qr_code_is_this_releases_download_link() {
+        let card = Onboarding::new(None, None).card().unwrap();
+        let (cells, size) = qr(&release_asset_url("Telescope.apk"));
+        assert_eq!((card.ui.props["qr-cells"].clone(), card.ui.props["qr-size"].clone()), (json!(cells), json!(size)));
     }
 
     #[test]
     fn the_qr_code_has_the_cells_pythons_qrcode_draws() {
         // (size, dark cells, sum of their indexes) from qrcode.QRCode(ERROR_CORRECT_L).modules in Python
-        for (data, want) in [(APK_URL, (37, 704, 483140)), ("telescope://pair?x=1", (25, 324, 102703)), ("hello", (21, 230, 49898))] {
+        for (data, want) in [("https://github.com/LunarKittyy/Telescope/releases/download/nightly/Telescope.apk", (37, 704, 483140)), ("telescope://pair?x=1", (25, 324, 102703)), ("hello", (21, 230, 49898))] {
             let (cells, size) = qr(data);
             assert_eq!((size, cells.len(), cells.iter().sum::<usize>()), want, "{data}");
         }

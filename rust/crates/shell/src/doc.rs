@@ -56,7 +56,7 @@ pub struct HeaderPlace {
 /// The window's document. cards are in registration order; panels says where each one shows.
 pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> String {
     let mut out = String::new();
-    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, CardOrder } from \"@ui-kit/ui-kit.slint\";\n");
+    out.push_str("import { Theme, Icons, Folds, Reveal, Shortcuts, TextCap, WindowBox, ColumnScrollbar, CommandWords, KeyFocus, Touched, Tips, TipLayer, PeekLayer, Motion, BarPin, CardOrder, TopBar } from \"@ui-kit/ui-kit.slint\";\n");
     out.push_str("import { Footer, BannerArea, StreamTiles, HeaderIconButton, StartButton, BannerData, TileData } from \"shell/frame.slint\";\n");
     out.push_str("import { CardOrderDialog, OrderRow } from \"shell/card-order.slint\";\n");
     let mut imported = Vec::new();
@@ -119,6 +119,20 @@ pub fn window(cards: &[CardPlace], panels: &Panels, headers: &[HeaderPlace]) -> 
         let id = &card.piece.id;
         out.push_str(&format!("    out property <string> {id}-card-title: {id}.title;\n    out property <image> {id}-card-icon: {id}.icon;\n"));
     }
+
+    // What the top bar's pieces can give up, for deciding when its buttons drop to their icons
+    let room = |name: &str| -> String {
+        let parts = headers.iter().filter(|h| h.piece.iface.outs.iter().any(|o| o == name)).map(|h| format!(" + {}.{name}", h.piece.id));
+        format!("0px{}", parts.collect::<String>())
+    };
+    out.push_str(&format!("    property <length> bar-collapse: {};\n", room("bar-collapse")));
+    out.push_str(&format!("    property <length> bar-saving: start-button.bar-saving + {};\n", room("bar-saving")));
+    out.push_str(&format!("    property <length> bar-give: start-button.bar-give + {};\n", room("bar-give")));
+    out.push_str(&format!("    property <length> bar-label: start-button.bar-label + {};\n", room("bar-label")));
+
+    // What closing up the bar's gaps gains: those inside the left group, and those between the groups (one more with Add camera)
+    let left = headers.iter().filter(|h| !h.right).count().saturating_sub(1);
+    out.push_str(&format!("    property <length> bar-squeeze: {left} * Theme.u(3) + (add-visible ? 5 : 4) * Theme.u(2);\n"));
 
     // The header
     let header = |right: bool| -> String {
@@ -410,6 +424,8 @@ export component TelescopeWindow inherits Window {
     init => {
         WindowBox.width = self.width;
         WindowBox.height = self.height;
+        TopBar.short = short-of-labels;
+        TopBar.icons = short-of-words;
     }
     changed width => { WindowBox.width = self.width; root.bar-resized(); }
     changed height => { WindowBox.height = self.height; }
@@ -426,7 +442,14 @@ export component TelescopeWindow inherits Window {
     in property <length> least-width: 560px;
     in property <length> least-height: 520px;
     // Never narrower than the top bar, or the start button at its end goes off the edge (header buttons and larger text widen it)
-    out property <length> narrowest: max(least-width, bar-row.min-width);
+    out property <length> narrowest: max(least-width, bar-row.min-width - (TopBar.short ? 0px : bar-squeeze) - (TopBar.icons ? 0px : bar-collapse));
+    // What the bar needs with everything in full. It doesn't follow what is showing, so showing less can't undo itself
+    property <length> in-full: bar-row.preferred-width + bar-saving - bar-give + (TopBar.short ? bar-squeeze : 0px);
+    // Gaps close and long labels shorten first. Buttons lose their words only when that and a shorter source name aren't enough
+    property <bool> short-of-labels: root.width < in-full;
+    property <bool> short-of-words: root.width < in-full - bar-squeeze - bar-label;
+    changed short-of-labels => { TopBar.short = self.short-of-labels; }
+    changed short-of-words => { TopBar.icons = self.short-of-words; }
     min-width: narrowest;
     min-height: least-height;
     background: Theme.ground;
@@ -469,20 +492,19 @@ const HEADER: &str = r#"
             padding-right: Theme.pad;
             padding-top: Theme.u(4);
             padding-bottom: Theme.u(4);
-            spacing: Theme.u(6);
+            spacing: TopBar.short ? Theme.u(4) : Theme.u(6);
             // Every control is centred on the bar's height by a layout of its own: a y in a layout is ignored
             VerticalLayout {
                 alignment: center;
-                horizontal-stretch: 0;
                 HorizontalLayout {
                     // Header widgets keep their own width, like Qt's header row; the gap takes the rest
-                    spacing: Theme.u(7);
+                    spacing: TopBar.short ? Theme.u(4) : Theme.u(7);
 {left}                }
             }
-            Rectangle { horizontal-stretch: 1; }
+            // Takes all the spare room, so nothing that can shrink grows
+            Rectangle { horizontal-stretch: 100000; }
             VerticalLayout {
                 alignment: center;
-                horizontal-stretch: 0;
                 HorizontalLayout {
                     spacing: Theme.u(4);
 {right}                }
@@ -512,7 +534,9 @@ const HEADER: &str = r#"
             VerticalLayout {
                 alignment: center;
                 start-button := StartButton {
-                    text: root.mode == 2 ? start-short : start-text;
+                    text: start-text;
+                    short-text: start-short;
+                    narrow: root.mode == 2;
                     tip: start-tip;
                     tip-detail: start-tip-detail;
                     streaming: root.streaming;
