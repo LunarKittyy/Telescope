@@ -8,10 +8,10 @@ nav = "Linux with an Android phone"
 group = "Set up"
 hint = "From nothing installed to a picture in a call"
 h1 = "Your Android phone as a webcam on Linux"
-lede = "Telescope makes the phone's camera show up as a normal webcam in Discord, Zoom, OBS and other apps. It's free, and this page goes from nothing installed to a picture in a call."
+lede = "Telescope makes the phone's camera show up as a normal webcam in Discord, Zoom, OBS and other apps. It's free. This page goes from nothing installed to a picture in a call."
 meta = "Not your setup? [Windows](@/guides/phone-webcam-windows.md), [iPhone](@/guides/iphone-webcam.md) or [a webcam or DSLR](@/guides/webcam-capture-card-dslr.md)"
 next = ["guides/look-better-on-calls.md", "guides/keep-the-phone-streaming.md", "guides/phone-microphone.md", "reference/camera.md"]
-covers = ["docs/setup.md", "tools/install.sh"]
+covers = ["tools/install.sh", "rust/crates/outputs/src/linux_setup.rs"]
 checked = "5145677a5"
 +++
 
@@ -25,7 +25,7 @@ checked = "5145677a5"
 
 ## Install the virtual camera package {#package .step}
 
-Other apps need something that looks like a webcam. On Linux that's a package called `v4l2loopback`, and it comes from your distro.
+Other apps need something that looks like a webcam. On Linux that's a package called `v4l2loopback` from your distro.
 
 {% <tabs group="distro" label="Your distro"> %}
 {% <tab key="debian" name="Debian, Ubuntu, Mint"> %}
@@ -68,7 +68,7 @@ The installer asks for a Secure Boot password
 
 ## Get Telescope and open it {#app .step}
 
-The AppImage is one file with the whole app in it. Put it in a folder you can write to, like `~/Applications`, which lets Telescope update itself there.
+The AppImage is one file with the whole app in it. Put it in a folder you can write to, like `~/Applications`. Telescope can then update itself there.
 
 {{ <download os="linux" /> }}
 
@@ -100,10 +100,12 @@ Telescope opens with a checklist. Point the phone's camera at the code under **P
 
 {{ <shot src="steps/checklist.webp" alt="The Get set up checklist with a download code under Phone app and an Add device button under Add your phone" /> }}
 
-The app isn't from the Play Store, and Android checks with you before installing it. Allow installs from your browser when it asks. If Play Protect warns you, tap **More details**, then **Install anyway**.
+The app isn't from the Play Store. Android checks with you before installing it. Allow installs from your browser when it asks. If Play Protect warns you, tap **More details**, then **Install anyway**.
+
+If you can't install the app on this phone at all:
 
 {% <upcoming version="5.4.0"> %}
-A phone with Android 12 or newer can stream without the Telescope app on it. USB debugging has to be on, and you only get the picture, without the phone's camera controls.
+A phone with Android 12 or newer can stream over the cable without the Telescope app. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls.
 {% </upcoming> %}
 
 {% <trouble> %}
@@ -120,14 +122,14 @@ On the computer click **Add device**. A second code shows up. Open Telescope on 
 
 {{ <shot src="steps/pair.webp" alt="The Add a phone window with the pairing code, next to the phone app with its Pair a computer button" /> }}
 
-Both have to be on the same Wi-Fi for this. Leave the code open until the phone is done.
+Both have to be on the same Wi-Fi for this. Leave the window on the computer open until the phone is done.
 
 {% <trouble> %}
 "Couldn't reach your computer."
 : Your computer's firewall may be blocking port 7479, or the Wi-Fi doesn't let devices talk to each other. [Pairing fails](@/troubleshooting/pairing-fails.md) goes through each one.
 
 I want to use a cable
-: Plug the phone in and click its **Pair** button in the same window. It needs `adb` on the computer and USB debugging on the phone. [USB](@/reference/connection.md#usb) has the details.
+: Plug the phone in and click its **Pair** button in the same window. It needs `adb` on the computer and [USB debugging](@/guides/usb-debugging.md) on the phone. [USB](@/reference/connection.md#usb) has the details.
 {% </trouble> %}
 
 ## Start streaming {#start .step}
@@ -137,7 +139,7 @@ Click **Start streaming** at the top right. The first time it asks for your pass
 Your phone's picture shows up in the middle of the window.
 
 {% <trouble> %}
-"The virtual camera won't open"
+"Couldn't set up the virtual camera"
 : The package from step 1 is missing, or Secure Boot blocked it. See [The virtual camera won't load](@/troubleshooting/virtual-camera-wont-load.md).
 
 "Can't reach the phone"
@@ -146,16 +148,18 @@ Your phone's picture shows up in the middle of the window.
 
 ## Pick Telescope in your app {#pick .step}
 
-Open Discord, Zoom, OBS or whichever app you want to use and choose **Telescope** as the camera. If the app was already open, quit it fully and open it again. Apps look for cameras when they start.
+Open Discord, Zoom, OBS or whichever app you want to use and choose **Telescope** as the camera.
+
+Quit the app fully and open it again if it was already open. Apps look for cameras when they start.
 
 {{ <shot src="steps/pick.webp" alt="A video call with its camera menu open and Telescope picked in it" /> }}
 
-The list also has an **OBS Virtual Camera**. Telescope adds that one for OBS to use. It stays blank until OBS sends a picture to it. Leave it alone here.
+The list also has an **OBS Virtual Camera**. That one is for OBS to use and is blank until OBS sends a picture to it. Leave it alone here.
 
 {% <trouble> %}
 Telescope isn't in the list
 : [Telescope isn't in the app's camera list](@/troubleshooting/not-in-camera-list.md) has the reasons for each app.
 
 I'm in Chrome or Chromium
-: They don't list Telescope on Linux. Use Firefox, or the desktop version of the app.
+: They don't list Telescope on Linux. Use Firefox or the desktop version of the app.
 {% </trouble> %}

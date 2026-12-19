@@ -34,6 +34,16 @@ fn make(name: &str) -> Result<Box<dyn Plugin>, String> {
     })
 }
 
+type Grade = Arc<dyn Fn(&mut [f32]) + Send + Sync>;
+
+/// The picture change Colour grading makes with these settings, or None when they change nothing. The plugin isn't set up with a host,
+/// which would bake the grade on a thread and hand it over later.
+fn grade_for(cfg: &Value) -> Result<Option<Grade>, String> {
+    let mut plugin = telescope_effects::colour_grading::ColourGradingPlugin::new();
+    plugin.set_config(cfg).map_err(|_| "the plugin turned the settings down".to_string())?;
+    Ok(plugin.stage().and_then(|s| s.eval.0))
+}
+
 /// The bytes of one RGBA frame, which is never empty (a read of nothing would succeed forever).
 fn frame_len(w: u32, h: u32) -> Result<usize, String> {
     if w == 0 || h == 0 {
@@ -65,7 +75,7 @@ pub fn run(words: &[String]) -> Result<(), String> {
     let (mut stdin, mut stdout) = (std::io::stdin().lock(), std::io::BufWriter::new(std::io::stdout().lock()));
     let mut buf = vec![0u8; size];
     let mut last: Option<usize> = None;
-    let mut grade: Option<Arc<dyn Fn(&mut [f32]) + Send + Sync>> = None;
+    let mut grade: Option<Grade> = None;
     for n in 0.. {
         if stdin.read_exact(&mut buf).is_err() {
             break;
@@ -73,16 +83,12 @@ pub fn run(words: &[String]) -> Result<(), String> {
         let which = n.min(configs.len() - 1);
         if last != Some(which) {
             last = Some(which);
-            let mut cfg = configs[which].clone();
-            if name != "colour_grading" {
-                cfg["on"] = json!(true);
-            }
-            plugin.set_config(&cfg).map_err(|_| "the plugin turned the settings down".to_string())?;
             if name == "colour_grading" {
-                // the plugin tells the pipeline about a grade it loaded quietly on the next event it hears
-                plugin.on_event(&mut host, &telescope_core::event::Event::PhonesChanged { count: 1 });
-                grade = host.colour_stages.iter().rev().find_map(|(_, s)| s.as_ref().and_then(|s| s.eval.0.clone()));
+                grade = grade_for(&configs[which])?;
             } else {
+                let mut cfg = configs[which].clone();
+                cfg["on"] = json!(true);
+                plugin.set_config(&cfg).map_err(|_| "the plugin turned the settings down".to_string())?;
                 let step: FrameStep = plugin.frame_step().ok_or("the plugin has no picture change for these settings")?;
                 pipeline.set_steps(vec![StagedStep { owner: name.clone(), stage: FrameStage::Background, step }]);
             }
@@ -117,5 +123,14 @@ mod tests {
         assert!(frame_len(u32::MAX, u32::MAX).is_err(), "too big rather than wrapped");
         let words: Vec<String> = ["desk", "2", "2", "--config", "[]"].iter().map(|s| s.to_string()).collect();
         assert!(run(&words).unwrap_err().contains("JSON object"));
+    }
+
+    #[test]
+    fn a_colour_wheel_changes_the_picture_and_a_neutral_grade_leaves_it() {
+        assert!(grade_for(&json!({})).unwrap().is_none());
+        let grade = grade_for(&json!({"wheels": {"gain": [-0.5, 0.5]}})).unwrap().expect("a grade");
+        let mut grey = [0.5f32; 3];
+        grade(&mut grey);
+        assert!((grey[0] - grey[2]).abs() > 0.02, "the grey stayed grey: {grey:?}");
     }
 }

@@ -2,11 +2,61 @@
 title = "Shortcuts or plugins don't work: Telescope"
 description = "Keyboard shortcuts that do nothing, plugins that won't switch on and downloads that fail."
 weight = 12
-template = "moved.html"
 
 [extra]
 nav = "Shortcuts and plugins"
 group = "Features"
 hint = "Keys that do nothing, plugins that won't switch on"
-to = "https://github.com/LunarKittyy/Telescope/blob/master/docs/troubleshooting.md#shortcuts"
+h1 = "Shortcuts or plugins don't work"
+lede = "Keys that do nothing, cards that vanished and downloads that fail."
+covers = ["rust/crates/system/src", "rust/crates/shell/src/plugins_tab.rs", "rust/crates/vision/src/pack.rs"]
+checked = "8ca8eafdf"
 +++
+
+{% <first> %}
+## A card or setting is gone {#gone}
+
+Its plugin is switched off. Click the settings button next to **Start streaming**, open **Plugins**, switch it on and click **Restart now**. The **Off** filter shows only the ones that are off.
+{% </first> %}
+
+## A shortcut does nothing {#nothing}
+
+Its control is greyed out or hidden right now. That happens without a phone, with a manual slider while Auto is on, or with **Mute** while the mic is off.
+
+To see the exact reason, right-click the shortcut, pick **Copy command line** and run that in a terminal.
+
+## "Another app already uses this key" (Windows) {#key-taken}
+
+Windows gives the key to the other program, even with Telescope in front. Pick another one under **Keyboard shortcuts** in Settings.
+
+## Shortcuts only work inside Telescope (Linux) {#global}
+
+Keys that work everywhere go through your desktop. Not every desktop has that.
+
+Plasma, GNOME or Hyprland
+: It works on Plasma 5.27, GNOME 48 and Hyprland or newer. The desktop asks once and you may have declined it. On Plasma click **Open** next to **Desktop shortcut settings** to set the key.
+
+Other desktops
+: Right-click the shortcut, pick **Copy command line** and bind that command to a key in your desktop's keyboard settings.
+
+[Keyboard shortcuts](@/reference/desktop-app.md#keyboard-shortcuts) has the rest.
+
+## A plugin asks for a download, or the download fails {#download}
+
+Plugins that find people, like Background and Auto framing, need a one-time download from GitHub. Click **Download** on the card. A new Telescope can need it again.
+
+If that fails, get the vision pack zip for your system from the [releases page](https://github.com/LunarKittyy/Telescope/releases) and add it with **Install** on the **Plugins** tab.
+
+## "MediaPipe didn't load on this computer." {#mediapipe}
+
+It needs a 64-bit Intel or AMD processor.
+
+On Linux a graphics library can be missing too. If **Copy diagnostics** shows `libEGL.so.1 missing` or `libGLESv2.so.2 missing`, install `libegl1` and `libgles2` (Debian, Ubuntu) or `libglvnd-egl` and `libglvnd-gles` (Fedora), then restart Telescope.
+
+## A plugin you added won't switch on {#added}
+
+Its tile on the **Plugins** tab shows the reason. [Plugins](@/reference/plugins.md#when-an-added-plugin-wont-switch-on) explains each one.
+
+## None of this helped {#ask}
+
+[Report it](@/troubleshooting/report-a-bug.md) with the name of the shortcut or plugin.

@@ -1,7 +1,7 @@
 +++
 title = "Use a webcam, capture card or DSLR with Telescope"
 description = "Use a USB webcam, an HDMI capture card or an older DSLR over USB as a camera in Telescope."
-weight = 4
+weight = 5
 
 [extra]
 nav = "Webcam, capture card or DSLR"
@@ -10,7 +10,7 @@ hint = "Cameras that plug into the computer"
 h1 = "Use a webcam or camera"
 lede = "Cameras plugged into your computer work in Telescope like a phone does, with every effect. Pick the section for yours."
 next = ["guides/look-better-on-calls.md", "guides/several-cameras.md", "guides/colour-grading.md", "reference/sources.md"]
-covers = ["docs/features/sources.md"]
+covers = ["rust/crates/outputs/src/webcam*"]
 checked = "e4e9dc258"
 +++
 

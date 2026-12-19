@@ -11,7 +11,7 @@ h1 = "Plugins"
 lede = "Most of Telescope is plugins. Switch off what you don't use, switch on the extras or add ones other people made."
 describes = "5.3"
 next = ["guides/things-to-try.md", "reference/desktop-app.md"]
-covers = ["docs/features/plugins.md"]
+covers = ["rust/crates/shell/src/plugins_tab.rs", "rust/crates/core/src/plugin_admin.rs", "rust/crates/plugin-host/src"]
 checked = "e4e9dc258"
 +++
 

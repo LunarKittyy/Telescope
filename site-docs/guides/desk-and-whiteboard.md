@@ -1,7 +1,7 @@
 +++
 title = "Show paper or a whiteboard on a call: Telescope"
 description = "Show a page, a drawing or a whiteboard on a call the right way round."
-weight = 11
+weight = 13
 
 [extra]
 nav = "Show paper or a whiteboard"

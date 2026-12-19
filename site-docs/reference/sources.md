@@ -12,7 +12,7 @@ lede = "Everything Telescope can take a picture from, and what each one can and 
 describes = "5.3"
 meta = "Looking for steps? [Android on Linux](@/guides/phone-webcam-linux.md), [iPhone](@/guides/iphone-webcam.md) or [a webcam or DSLR](@/guides/webcam-capture-card-dslr.md)."
 next = ["reference/layouts.md", "reference/camera.md", "reference/connection.md"]
-covers = ["docs/features/sources.md"]
+covers = ["rust/crates/link/src/browser", "rust/crates/link/web", "rust/crates/outputs/src/webcam*", "rust/crates/outputs/src/spout*", "rust/crates/shell/src/sources.rs", "rust/crates/streams"]
 checked = "e4e9dc258"
 +++
 
@@ -21,7 +21,7 @@ checked = "e4e9dc258"
 An Android 8 or newer phone, over Wi-Fi, USB or [away from home](@/guides/away-from-home.md). This is the source with the most controls: lenses, exposure, focus, zoom, the mic and photos. See [Camera and quality](@/reference/camera.md) and [pairing](@/reference/connection.md).
 
 {% <upcoming version="5.4.0"> %}
-Everything Telescope can stream from is in one **source picker**. **Add a source** asks what to add, and the **Sources** tab in settings lists what you have. You can rename, hide and remove them there. Phones with Telescope open on your network show up with an **Add** button, and pairing that way shows the same six-digit code on both screens.
+Everything Telescope can stream from is in one **source picker**. **Add a source** asks what to add, and the **Sources** tab in settings lists what you have. You can rename, hide and remove them there. Phones with Telescope open on your network show up with an **Add** button, and pairing that way shows the same six-digit code on both screens. The name phones show for your computer is under **This computer** on the same tab.
 {% </upcoming> %}
 
 ## Browser camera {#browser-camera}
@@ -165,7 +165,7 @@ The camera and mic of an Android 12 or newer phone without the Telescope app on 
 **Over USB:**
 
 1. Get adb on the computer. On Linux install your distro's Android platform tools. On Windows click **Add a source**, **Phone with Telescope** and **Get adb from Google**.
-2. On the phone, turn on **USB debugging** in Developer options.
+2. On the phone, [turn on USB debugging](@/guides/usb-debugging.md).
 3. Plug it in and allow the computer when the phone asks.
 4. Pick **Android through scrcpy** in the source picker and press **Start streaming**.
 

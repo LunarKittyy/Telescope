@@ -1,7 +1,7 @@
 +++
 title = "Look better on video calls: Telescope"
 description = "Light, exposure, white balance and where to put the phone for a better picture on calls."
-weight = 6
+weight = 8
 
 [extra]
 nav = "Look better on calls"
@@ -11,7 +11,7 @@ h1 = "Look better on video calls"
 lede = "A few minutes on light and camera settings does more than any effect. Get your picture streaming first, then go through these in order."
 meta = "No picture yet? Start with [Linux](@/guides/phone-webcam-linux.md), [Windows](@/guides/phone-webcam-windows.md) or [iPhone](@/guides/iphone-webcam.md)."
 next = ["guides/background.md", "guides/colour-grading.md", "guides/phone-microphone.md", "reference/camera.md"]
-covers = ["rust/crates/effects/src/face_exposure.rs", "rust/crates/effects/src/filters.rs", "docs/features/camera.md"]
+covers = ["rust/crates/effects/src/face_exposure.rs", "rust/crates/effects/src/filters.rs", "rust/crates/shell/src/plugins/camera_control.rs"]
 checked = "cf78e81a2"
 +++
 

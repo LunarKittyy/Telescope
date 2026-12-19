@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Setup help
-    url: https://github.com/LunarKittyy/Telescope#up-and-running-in-about-two-minutes
-    about: Stuck installing or pairing? The Quick Start covers most of it.
+    url: https://telescope.webcam/troubleshooting/
+    about: Stuck installing or pairing? Troubleshooting on the website covers most of it.
   - name: Question
     url: https://github.com/LunarKittyy/Telescope/discussions/categories/q-a
     about: Not sure how something works, or whether it's a bug? Ask in Q&A.

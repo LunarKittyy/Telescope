@@ -2,11 +2,59 @@
 title = "Why some phone lenses and controls don't show up: Telescope"
 description = "A lens, ISO, shutter or focus is missing or greyed out. Telephoto, ultra-wide, macro."
 weight = 10
-template = "moved.html"
 
 [extra]
 nav = "Missing lenses and controls"
 group = "Features"
 hint = "What your phone shares with other apps"
-to = "https://github.com/LunarKittyy/Telescope/blob/master/docs/troubleshooting.md#camera-controls"
+h1 = "Which lenses and controls your phone shares"
+lede = "Phone makers decide which lenses and controls other apps get. Telescope shows everything your phone shares with it."
+covers = ["docs/device-compatibility.md", "android/app/src/main/kotlin/com/telescope"]
+checked = "8ca8eafdf"
 +++
+
+{% <first> %}
+## A lens is missing {#lens}
+
+Some phones reserve the ultra-wide, telephoto or macro lens for their own camera app. Telescope can't open a lens the phone doesn't share.
+
+Look for yours on [Tested phones](@/reference/tested-phones.md) to see what others have found.
+{% </first> %}
+
+## A control is greyed out {#greyed}
+
+Try another lens. Some front cameras and telephoto lenses have no manual exposure or white balance. Hover **Full manual control** or **Limited manual control** on the **Camera** card to see what the current lens can do.
+
+Brightness
+: Only works while **Exposure** is on **Auto**.
+
+Hold
+: This lens can't lock the automatic exposure, focus or white balance.
+
+Zoom and Pan on the **Transforms** card
+: Auto framing is moving them. Switch it off on its card to use your own zoom and pan.
+
+## Everything in the phone's Preview is greyed out {#preview}
+
+The computer has an older Telescope that doesn't accept changes from the phone. Update it to the same version.
+
+## A webcam isn't in the list {#webcam-list}
+
+- **Webcams** has to be on in **Plugins**, and the camera has to work in another app.
+- On Linux your user needs access to `/dev/video*`, usually through the `video` group.
+- A camera that only offers H.264, or another format Telescope can't read, is left out. So are virtual cameras, like OBS Virtual Camera.
+- On Windows a camera that only newer-style (Media Foundation) apps can open, like a phone through Phone Link, isn't listed either.
+
+You may have hidden it too:
+
+{% <upcoming version="5.4.0"> %}
+Open Settings, go to **Sources** and click the crossed-out eye next to the webcam.
+{% </upcoming> %}
+
+## A webcam setting does nothing {#webcam}
+
+Some webcams list a setting and ignore it. Others only take it in one mode. Pan and tilt usually need some zoom first and exposure time needs **Exposure** on **Manual**. **Reset** restores the camera's defaults.
+
+## Your phone isn't on the list {#report}
+
+[Tell me how it does](@/help-out.md#phones), even if all you tried was one stream. It helps the next person with the same phone.

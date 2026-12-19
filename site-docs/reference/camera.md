@@ -12,7 +12,7 @@ lede = "Every setting for the lens, the exposure, the shape of the picture and h
 describes = "5.3"
 meta = "Looking for steps? [Look better on calls](@/guides/look-better-on-calls.md) and [the setup guide](@/guides/phone-webcam-linux.md) have them."
 next = ["guides/look-better-on-calls.md", "troubleshooting/lag-and-low-fps.md", "reference/phone-controls.md"]
-covers = ["docs/features/camera.md"]
+covers = ["rust/crates/shell/src/plugins/camera_control.rs", "rust/crates/shell/src/plugins/presets.rs", "rust/crates/link/src/controls.rs", "rust/crates/effects/src/transforms.rs", "rust/crates/core/src/gpu_pick.rs", "android/app/src/main/kotlin/com/telescope/CameraSessionController.kt", "android/app/src/main/kotlin/com/telescope/H264Encoder.kt"]
 checked = "5145677a5"
 +++
 
@@ -64,7 +64,7 @@ Mirror and rotate
 : Flip the picture either way or turn it in steps of 90°. **Auto-rotate** follows [how you hold the phone](@/reference/phone-controls.md#auto-rotate).
 
 Zoom and pan
-: `1x` is the main lens. Scroll over the picture to zoom and drag to pan. Dots on the slider mark where a longer lens takes over.
+: `1x` is the main lens. Scroll over the picture to zoom and drag to pan. Dots on the slider mark where a longer lens takes over. On **Auto** the slider covers every lens and switches as you drag. With one lens picked it stays within that lens. The pan pad takes the arrow keys (Shift for bigger steps) and Home centres it.
 
   {% <fold title="Why zooming in can get sharper"> %}
   Telescope crops from the full sensor first and moves to the telephoto lens once your framing fits inside it. Past that lens it crops on the computer.
@@ -80,7 +80,7 @@ Lens correction
 
 ## Presets {#presets}
 
-The **Presets** button saves your camera, output and transform settings under a name, along with the picture effects that are on. Each phone has its own presets and each preset can have a [keyboard shortcut](@/reference/desktop-app.md#keyboard-shortcuts).
+The **Presets** button saves your camera, output and transform settings under a name, along with the picture effects that are on. A webcam's size, frame rate and picture settings, the microphone's gain, **Auto level** and noise reduction (not whether it's on) and a Spout sender's frame rate are saved too. Each phone has its own presets and each preset can have a [keyboard shortcut](@/reference/desktop-app.md#keyboard-shortcuts).
 
 {% <fold title="What a preset leaves out"> %}
 Layouts you saved for several cameras in one picture aren't part of it. When the Save box asks, pick **Bring this layout** to have the preset restore the current layout, or **Leave the layout** to not touch it.
@@ -91,13 +91,13 @@ A preset only changes the source it was saved for. For a webcam it has the size,
 ## Resolution and frame rate {#resolution-and-fps}
 
 Resolution
-: The list shows what the current lens supports.
+: The list shows what the current lens supports. On **Light** it only has sizes the phone's encoder can take.
 
 FPS
 : 15 to 60, for the phone and the virtual camera together. Some phones offer 60 and still give other apps 30.
 
 Canvas size
-: The size of the picture other apps get, under Video in Settings. 720p, 1080p, 4K, portrait, 4:3 or your own.
+: The size of the picture other apps get, under Video in Settings. 720p, 1080p, 4K, portrait, 4:3 or your own (with even numbers).
 
   {% <fold title="Changing it on Linux"> %}
   It reloads the driver and asks for your password once. Close OBS first. If the driver can't be reloaded the size stays as it was.
@@ -112,8 +112,10 @@ Leave this on **Light** unless you have a reason to change it.
 | **Light** | Most things. It's H.264 and the default | About 8 Mbps at 1080p and 30 fps, fine on slower Wi-Fi |
 | **Heavy** | Sharper fast motion. It's MJPEG | USB or strong Wi-Fi |
 
+A phone that can't do Light switches to Heavy.
+
 Bitrate
-: For Light. **Auto**, a fixed 1 to 100 Mbps, or **Dynamic**, which sends as much as the connection can carry and backs off before the video starts to lag.
+: For Light. **Auto**, a fixed 1 to 100 Mbps, or **Dynamic**, which sends as much as the connection can carry and backs off before the video starts to lag. If that isn't enough it lowers the frame rate too, down to 15.
 
 JPEG quality
 : For Heavy. Lower it if the picture lags.
@@ -133,4 +135,4 @@ Graphics card
   {% </fold> %}
 
 UDP on Wi-Fi
-: Experimental, in Settings on the Streaming tab. Worth a try if Light keeps freezing on Wi-Fi. Switch it off again if it doesn't help.
+: Experimental, in Settings on the Streaming tab. Worth a try if Light keeps freezing on Wi-Fi. Switch it off again if it doesn't help. It's encrypted, falls back to the usual connection if a firewall blocks it and isn't used over USB or for Heavy.

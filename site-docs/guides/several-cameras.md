@@ -1,7 +1,7 @@
 +++
 title = "Multi-camera studio for Linux and Windows: Telescope"
 description = "Run up to four cameras and put them in one picture, with layouts and transitions."
-weight = 10
+weight = 12
 
 [extra]
 nav = "Several cameras in one picture"
@@ -10,7 +10,7 @@ hint = "Side by side, in a corner or in your own layout"
 h1 = "Several cameras in one picture"
 lede = "Put your face and your desk on screen at once, show two angles, or send up to four cameras to OBS separately."
 next = ["guides/desk-and-whiteboard.md", "guides/presets-and-shortcuts.md", "guides/obs.md", "reference/layouts.md"]
-covers = ["docs/features/sources.md"]
+covers = ["rust/crates/shell/src/extra_cameras.rs", "rust/crates/effects/src/composite*", "rust/crates/effects/src/compositor*"]
 checked = "e4e9dc258"
 +++
 

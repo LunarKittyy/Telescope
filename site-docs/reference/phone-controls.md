@@ -40,8 +40,6 @@ Tap to focus
 Back
 : Closes what's open first, then Preview.
 
-<!-- Picture wanted: Preview on the phone with a ruler open. -->
-
 ## With the computer {#with-the-computer}
 
 Changes

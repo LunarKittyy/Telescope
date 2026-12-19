@@ -1,4 +1,4 @@
-<!-- covers: ; checked: d369c8664 -->
+<!-- covers: ; checked: 134bc7ce8 -->
 # Moved
 
-This page is now [Features](features/README.md).
+The features tour is now [the reference](https://telescope.webcam/reference/) on telescope.webcam.
