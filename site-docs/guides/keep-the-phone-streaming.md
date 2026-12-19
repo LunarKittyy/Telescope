@@ -20,14 +20,14 @@ Open Telescope on the phone. If the **Get set up** card is there, tap **Allow** 
 
 {% <trouble> %}
 It still stops
-: Some phone makers close apps anyway. Leave Telescope on screen with **Black screen** (next step) instead of turning the screen off.
+: Some phone makers close apps anyway. Leave Telescope on screen and turn it black with the moon button (next step) instead of turning the screen off.
 {% </trouble> %}
 
 ## Turn the screen dark, or off {#screen .step}
 
 Android only runs Wi-Fi at full speed with the screen on. That's why the screen is on all the time while Telescope is open. Pick one:
 
-- **Black screen** (next to **Preview**) turns the screen black and dim. It saves battery on OLED screens. A single tap shows the status for a few seconds. Double tap or press Back to wake it.
+- **The moon button** {{ <phone_icon name="moon" /> }} to the left of **Preview** makes the screen black and dim. You'll see it once you're streaming. A black screen saves battery on OLED phones. A single tap shows the status for a few seconds. Double tap or press Back to wake it.
 - **The power button** turns the screen off. The stream carries on.
 
 ## Give it power and air {#power .step}

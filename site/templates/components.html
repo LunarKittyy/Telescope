@@ -56,6 +56,12 @@
 <figure class="shot"><img src="/media/{{ src }}" width="{{ size.width }}" height="{{ size.height }}" alt="{{ alt }}" loading="lazy"></figure>
 {%- endcomponent shot %}
 
+{# A phone app button that has no label, drawn as it looks there. The text around it has to name it too #}
+{% component phone_icon(name) %}<span class="phone-icon"><svg viewBox="0 0 16 16" aria-hidden="true">
+{%- if name == "moon" %}<path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5z"/>
+{%- elif name == "sliders" %}<path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7M10.5 2.9a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0-3.2zM5.5 9.9a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0-3.2z"/>
+{%- endif %}</svg></span>{% endcomponent phone_icon %}
+
 {# Phone screens next to each other, or under each other on a narrow window. Wrap `phone` pictures in it #}
 {% component phones() %}
 <div class="phones">{{ body | safe }}</div>

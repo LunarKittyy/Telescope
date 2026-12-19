@@ -18,7 +18,7 @@ checked = "8ca8eafdf"
 
 Android's battery saving closed Telescope. Open it on the phone and tap **Allow** next to **Battery** in the **Get set up** card.
 
-Some phones close apps anyway. On those, leave Telescope open and tap **Black screen** next to **Preview** instead of turning the screen off.
+Some phones close apps anyway. On those, leave Telescope open and tap **the moon button** {{ <phone_icon name="moon" /> }} to the left of **Preview** instead of turning the screen off. It makes the screen black.
 
 [Keep the phone streaming](@/guides/keep-the-phone-streaming.md) has the rest.
 {% </first> %}
