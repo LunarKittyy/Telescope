@@ -49,8 +49,7 @@ pub struct Frame {
 /// Whether the stream can start decoding at this frame.
 pub fn is_keyframe(codec: Codec, data: &[u8]) -> bool {
     match codec {
-        // An IDR slice or a sequence parameter set in it
-        Codec::H264 => data.windows(4).any(|w| w[..3] == [0, 0, 1] && matches!(w[3] & 0x1F, 5 | 7)),
+        Codec::H264 => telescope_core::h264::has_idr_or_sps(data),
         // The frame tag's first bit is 0 on a keyframe
         Codec::Vp8 => data.first().is_some_and(|b| b & 1 == 0),
         _ => true,

@@ -47,7 +47,6 @@ pub trait AudioFeed: Send {
     }
 }
 
-/// The microphones of stream sources that aren't phones (a browser's), by source id.
 /// Whose microphone a source brings, which is what the Microphone card calls it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MicOf {
@@ -55,6 +54,7 @@ pub enum MicOf {
     Browser,
 }
 
+/// The microphones of stream sources that aren't phones (a browser's), by source id.
 pub trait SourceAudio: Send + Sync {
     /// None: not one of its sources. Otherwise the source's mic, 48 kHz mono s16le like the phone's /v1/audio, or the
     /// reason there's none to show on the Microphone card.

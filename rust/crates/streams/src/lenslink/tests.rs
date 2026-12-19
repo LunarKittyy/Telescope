@@ -90,7 +90,7 @@ fn packets_keep_their_boundaries_and_use_local_arrival_time() {
     assert!(!feed.is_keyframe(&dependent.data));
     assert!(before <= key.time_ns && key.time_ns <= dependent.time_ns);
     assert!(dependent.time_ns <= telescope_core::time::monotonic_ns());
-    feed_error(&mut *feed, "peer closed the connection");
+    feed_error(&mut *feed, "the phone closed the connection");
     peer.join().unwrap();
 }
 
@@ -111,7 +111,7 @@ fn fragmented_header_and_payload_survive_read_waits() {
 
 #[test]
 fn truncated_header_ends_the_open() {
-    open_error(header(1, false, 1)[..19].to_vec(), "truncated packet header");
+    open_error(header(1, false, 1)[..19].to_vec(), "truncated message");
 }
 
 #[test]
@@ -119,7 +119,7 @@ fn truncated_video_payload_ends_the_feed() {
     let mut video = packet(3, true, KEYFRAME);
     video.pop();
     let (source, peer) = send_bytes([start(), video].concat());
-    assert!(matches!(source.open_feed(), Err(error) if error == "LensLink: truncated packet payload"));
+    assert!(matches!(source.open_feed(), Err(error) if error == "LensLink: truncated message"));
     peer.join().unwrap();
 }
 
@@ -172,7 +172,7 @@ fn oversized_sps_is_rejected_even_after_a_valid_keyframe() {
         let (source, peer) = send_bytes([start(), packet(3, true, KEYFRAME), packet(3, false, &video)].concat());
         let (_, mut feed) = source.open_feed().unwrap();
         assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
-        feed_error(&mut *feed, &format!("H.264 SPS coded dimensions exceed the limit ({size})"));
+        feed_error(&mut *feed, &format!("the picture's size is outside what is allowed ({size})"));
         peer.join().unwrap();
     }
 }
@@ -275,7 +275,7 @@ fn a_partial_packet_has_its_own_deadline() {
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
     match source.open_feed() {
-        Err(error) => assert_eq!(error, "LensLink: packet completion deadline exceeded"),
+        Err(error) => assert_eq!(error, "LensLink: message completion deadline exceeded"),
         Ok(_) => panic!("opened an incomplete packet"),
     }
     peer.join().unwrap();
@@ -332,7 +332,7 @@ fn an_unsupported_codec_is_explained_in_the_waiting_text() {
 
 #[test]
 fn a_dead_peer_before_the_first_keyframe_ends_the_open() {
-    open_error(start(), "peer closed the connection");
+    open_error(start(), "the phone closed the connection");
 }
 
 // ── Asking the phone for H.264 in standard colour ────────────────────────────────────

@@ -14,6 +14,7 @@ pub mod protocol;
 
 pub use adb::Adb;
 
+use crate::feed::SocketFeed;
 use protocol::{Camera, Device, Facing};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -420,7 +421,7 @@ impl Shared {
         }
     }
 
-    fn open(&self, open: &OpenStop) -> Result<feed::ScrcpyFeed, Trouble> {
+    fn open(&self, open: &OpenStop) -> Result<SocketFeed<feed::ScrcpyFeed>, Trouble> {
         let serial = self.ready_phone(true, open)?;
         // The camera is left to Telescope's own stream: taking it would have the two fight over it
         if self.adb.telescope_has_camera(&serial, open) {

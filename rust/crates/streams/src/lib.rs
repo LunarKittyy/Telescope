@@ -1,5 +1,5 @@
 mod added;
-mod h264;
+mod feed;
 pub mod lenslink;
 pub mod mobcam;
 pub mod network;

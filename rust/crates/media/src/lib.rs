@@ -2,8 +2,6 @@
 //! decodes (VA-API on Linux, D3D11VA on Windows); wgpu runs shader steps and draws the preview on the graphics card.
 
 #[cfg(ffmpeg)]
-mod annexb;
-#[cfg(ffmpeg)]
 pub mod ffmpeg;
 #[cfg(ffmpeg)]
 mod netfeed;
