@@ -785,7 +785,7 @@ export component TestCase {
 
 /// `root_component()` must return the component the definition was built
 /// from, not a same-named component from another loaded document.
-#[cfg(feature = "internal")]
+#[cfg(all(feature = "internal", feature = "internal-highlight"))]
 #[test]
 fn root_component_resolves_to_the_right_document() {
     i_slint_backend_testing::init_no_event_loop();
@@ -813,6 +813,7 @@ fn root_component_resolves_to_the_right_document() {
     );
     assert!(!result.has_errors(), "{:?}", result.diagnostics().collect::<Vec<_>>());
     let definition = result.component("App").unwrap();
+    assert!(definition.raw_type_loader().is_some());
     let root = definition.root_component();
     assert_eq!(
         root.root_element.borrow().debug.first().unwrap().node.source_file.path(),

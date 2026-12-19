@@ -107,7 +107,8 @@ Seventh change, in component.rs (search for "Telescope patch"): build_from_docum
 
 Why: every definition and instance held the whole compiled document (all documents, the passes' object trees) for as long as it lived, for highlighting and the language server only. Nothing here reads it. A Settings window kept about 300 MB of it, the main window about as much.
 
-What it does now: without internal-highlight the definition carries empty TypeLoaders, so the compiler's trees are freed when the compile ends. root_component() (internal) then has nothing to return, and nothing here calls it.
+What it does now: without internal-highlight the definition carries empty TypeLoaders, so the compiler's trees are freed when the compile ends.
+The raw snapshot before the compiler passes is also built only with internal-highlight. root_component() (internal) then has nothing to return, and nothing here calls it.
 
 Eighth change, in component.rs, bindings.rs, eval.rs and public_api.rs (search for shared_slot): the shared expressions of the sixth change are moved out of the compilation unit instead of copied.
 
