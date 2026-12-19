@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 use std::time::{Duration, Instant};
 use telescope_core::media::OpenStop;
+use telescope_core::names::clean_name;
 
 const SERVICE_TYPE: &str = "_lenslink._tcp.local.";
 const POLL: Duration = Duration::from_millis(100);
@@ -47,7 +48,7 @@ fn watch_type(service_type: &'static str, mut changed: impl FnMut(&[Found]) + Se
         let mut phones: BTreeMap<String, Found> = BTreeMap::new();
         while let Ok(event) = events.recv() {
             let moved = match event {
-                ServiceEvent::ServiceResolved(info) => announced(info.get_fullname(), service_type, info.get_addresses_v4())
+                ServiceEvent::ServiceResolved(info) => announced(info.get_fullname(), info.get_addresses_v4())
                     .is_some_and(|phone| phones.insert(info.get_fullname().to_string(), phone.clone()).as_ref() != Some(&phone)),
                 ServiceEvent::ServiceRemoved(_, fullname) => phones.remove(&fullname).is_some(),
                 _ => false,
@@ -61,10 +62,16 @@ fn watch_type(service_type: &'static str, mut changed: impl FnMut(&[Found]) + Se
 }
 
 /// The phone behind one announcement: its instance name and the address most likely to be reachable, if it has one.
-fn announced(fullname: &str, service_type: &str, addresses: impl IntoIterator<Item = Ipv4Addr>) -> Option<Found> {
+fn announced(fullname: &str, addresses: impl IntoIterator<Item = Ipv4Addr>) -> Option<Found> {
     let address = addresses.into_iter().filter(|a| !a.is_loopback() && !a.is_unspecified()).min_by_key(|a| (a.is_link_local(), *a))?;
-    let name = fullname.strip_suffix(service_type).map_or(fullname, |name| name.trim_end_matches('.'));
-    Some(Found { name: name.to_string(), address })
+    let name = shown_name(fullname);
+    // An empty name would read as an address someone typed, which isn't followed
+    Some(Found { name: if name.is_empty() { address.to_string() } else { name }, address })
+}
+
+/// The instance name out of an mDNS full name, without its escapes and safe to show.
+pub(super) fn shown_name(fullname: &str) -> String {
+    clean_name(&mdns_sd::instance_name_unescaped(fullname))
 }
 
 fn find_type(service_type: &str, open: &OpenStop, wait: Duration, settle: Duration) -> Vec<Found> {
@@ -76,7 +83,7 @@ fn find_type(service_type: &str, open: &OpenStop, wait: Duration, settle: Durati
         let Some(left) = deadline.checked_duration_since(Instant::now()) else { break };
         match events.recv_timeout(left.min(POLL)) {
             Ok(ServiceEvent::ServiceResolved(info)) => {
-                let Some(phone) = announced(info.get_fullname(), service_type, info.get_addresses_v4()) else { continue };
+                let Some(phone) = announced(info.get_fullname(), info.get_addresses_v4()) else { continue };
                 if !found.iter().any(|f| f.address == phone.address) {
                     if found.is_empty() {
                         deadline = deadline.min(Instant::now() + settle);
@@ -100,17 +107,25 @@ mod tests {
     #[test]
     fn an_announcement_gives_the_instance_name_and_the_best_address() {
         let ip = |text: &str| text.parse::<Ipv4Addr>().unwrap();
-        let phone = announced("Luna's iPhone._lenslink._tcp.local.", SERVICE_TYPE, [ip("169.254.3.4"), ip("192.168.1.20"), ip("127.0.0.1")]).unwrap();
+        let phone = announced("Luna's iPhone._lenslink._tcp.local.", [ip("169.254.3.4"), ip("192.168.1.20"), ip("127.0.0.1")]).unwrap();
         assert_eq!(phone, Found { name: "Luna's iPhone".into(), address: ip("192.168.1.20") });
-        assert_eq!(announced("Dot.Name._lenslink._tcp.local.", SERVICE_TYPE, [ip("10.0.0.2")]).unwrap().name, "Dot.Name");
         // Only a link-local address is still better than none
-        assert_eq!(announced("a._lenslink._tcp.local.", SERVICE_TYPE, [ip("169.254.3.4")]).unwrap().address, ip("169.254.3.4"));
+        assert_eq!(announced("a._lenslink._tcp.local.", [ip("169.254.3.4")]).unwrap().address, ip("169.254.3.4"));
+    }
+
+    #[test]
+    fn a_name_loses_its_escapes_and_whatever_could_disguise_it() {
+        let named = |fullname: &str| announced(fullname, [Ipv4Addr::new(10, 0, 0, 2)]).unwrap().name;
+        assert_eq!(named(r"Luna 12\.5._lenslink._tcp.local."), "Luna 12.5");
+        assert_eq!(named(r"a\\b._lenslink._tcp.local."), r"a\b");
+        assert_eq!(named("<b>Your\u{202e} bank</b>\n\x07phone._lenslink._tcp.local."), "bYour bank/b phone");
+        assert_eq!(named("\u{202e}\x07._lenslink._tcp.local."), "10.0.0.2");
     }
 
     #[test]
     fn an_announcement_without_a_usable_address_is_left_out() {
-        assert_eq!(announced("a._lenslink._tcp.local.", SERVICE_TYPE, []), None);
-        assert_eq!(announced("a._lenslink._tcp.local.", SERVICE_TYPE, [Ipv4Addr::LOCALHOST, Ipv4Addr::UNSPECIFIED]), None);
+        assert_eq!(announced("a._lenslink._tcp.local.", []), None);
+        assert_eq!(announced("a._lenslink._tcp.local.", [Ipv4Addr::LOCALHOST, Ipv4Addr::UNSPECIFIED]), None);
     }
 
     #[test]
