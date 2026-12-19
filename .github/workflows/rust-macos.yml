@@ -26,15 +26,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Each part builds only the crates it tests, which saves more than sharing one build would. "start" opens the app beside them
+  # The tests are split in three by nextest, each part building the workspace itself like on Linux. "start" opens the app beside them
   macos:
-    name: macos (${{ matrix.part }})
+    name: macos (${{ matrix.part == 'start' && 'start' || format('{0}/3', matrix.part) }})
     runs-on: macos-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        part: [app, media, rest, start]
+        part: [1, 2, 3, start]
     defaults:
       run:
         working-directory: rust
@@ -50,14 +50,13 @@ jobs:
           # The fonts the Linux job installs, since the text tests carry Inter's and Noto's measurements
           brew install --cask font-inter font-noto-sans font-noto-sans-arabic
 
-      # The parts share one cache. "app" saves it, since its build has every feature the others' dependencies could have
+      # One cache for the test parts. "full" in the key leaves behind a partial one that a cancelled run saved under the old key
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
           # Cached build scripts hold ffmpeg's versioned Cellar path, and runner images don't all have the same version
-          key: ffmpeg-${{ env.FFMPEG_VERSION }}
-          cache-on-failure: true
-          save-if: ${{ matrix.part == 'app' }}
+          key: full-ffmpeg-${{ env.FFMPEG_VERSION }}
+          save-if: ${{ matrix.part != 'start' }}
 
       - uses: taiki-e/install-action@v2
         if: matrix.part != 'start'
@@ -68,20 +67,13 @@ jobs:
       - name: Make sleeps accurate
         run: sudo sysctl -w kern.timer.coalescing_enabled=0
 
-      # "rest" is whatever the other two leave out, so a new crate is tested without being listed
-      - name: Pick the crates
-        run: |
-          media="effects media vision link outputs streams"
-          case "${{ matrix.part }}" in
-            app | start) crates="-p telescope-app" ;;
-            media) crates=$(printf -- '-p telescope-%s ' $media) ;;
-            rest) crates="--workspace --exclude telescope-app $(printf -- '--exclude telescope-%s ' $media)" ;;
-          esac
-          echo "CRATES=$crates" >> "$GITHUB_ENV"
-
       # Split from the tests so a log shows whether it was the build or a test that failed
       - name: Build
-        run: cargo build $CRATES --locked ${{ matrix.part != 'start' && '--all-targets' || '' }}
+        run: cargo build --workspace --locked ${{ matrix.part != 'start' && '--all-targets' || '' }}
+
+      # From here the cache is saved even if a test fails. A run stopped mid-build must not save one: it would never be completed
+      - name: Keep the build's cache
+        run: echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
 
       # The window has to open and hold the single-copy lock. A command and a second launch have to reach it. It then closes by itself
       - name: Start the app
@@ -118,7 +110,7 @@ jobs:
 
       - name: Test
         if: matrix.part != 'start'
-        run: cargo nextest run $CRATES --locked --no-fail-fast --profile ci
+        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci --partition slice:${{ matrix.part }}/3
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && matrix.part != 'start' }}
