@@ -981,7 +981,6 @@ impl CameraControl {
         };
         if let (Some(cam), true) = (&cam, self.stream.is_some()) {
             self.on_lens_selected(cam);
-            self.set_point_available(is_true(cam, "supportsFocusPoint"), Some(is_true(cam, "supportsMeterPoint")));
             self.push_settings_to_phone();
             self.live = self.config();
             return; // the widgets already hold the preset; the phone's next state comes from the new lens
@@ -1316,6 +1315,7 @@ impl CameraControl {
         if switching {
             self.drop_point_focus();
         }
+        self.set_point_available(is_true(cam, "supportsFocusPoint"), Some(is_true(cam, "supportsMeterPoint")));
     }
 
     fn on_exp_mode(&mut self) {
@@ -2446,6 +2446,7 @@ mod hold_tests {
                 assert_eq!(c.exp_mode(), after("exposure"), "{what}: exposure");
                 assert_eq!(c.wb_mode(), after("wb"), "{what}: wb");
                 assert_eq!(c.focus_mode_on_card(), after("focus"), "{what}: focus");
+                assert_eq!(c.focus.enabled[1], lens["supportsFocusPoint"] == true, "{what}: Point offered");
             }
         }
     }

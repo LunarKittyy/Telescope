@@ -109,6 +109,10 @@ fn asked(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     for pattern in ["state.get(\"", "state[\"", "(state, \""] {
         for (at, _) in text.match_indices(pattern) {
+            // origin_of takes a control group's name, not a state field's
+            if text[..at].ends_with("origin_of") {
+                continue;
+            }
             let before = text[..at].chars().next_back();
             if before.is_some_and(|c| c.is_alphanumeric() || c == '_') && !pattern.starts_with('(') {
                 continue;
