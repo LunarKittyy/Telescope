@@ -52,7 +52,7 @@ Battery and heat
 : Alerts for the phone's battery and temperature can notify you, stop the stream or both, with **Start anyway** if you want to carry on. A hot phone lowers its frame rate, then its picture size, and pauses the camera when very hot (Android 10 and newer).
 
 Stats
-: A card you switch on in Settings, under **Plugins**{{ <button_icon name="plug" /> }} (**Streaming and devices**), with **Restart now** afterwards. It shows frames in, out, repeated and dropped with reasons, the link, and the bitrate against what was asked for. **Nerd** adds timings, costs per plugin and the app's processor and memory use.
+: A card you switch on in Settings, under **Plugins**{{ <button_icon name="plug" /> }} (**Extras**), with **Restart now** afterwards. It shows frames in, out, repeated and dropped with reasons, the link, and the bitrate against what was asked for. **Nerd** adds timings, costs per plugin and the app's processor and memory use.
 
 Adjustments
 : Telescope makes small changes for a smoother stream. The top bar shows **Adjusting** with a count. Click it to see why or to undo a change or switch it off. **Automatic adjustments** on the Video tab in Settings has a switch for each.

@@ -124,7 +124,7 @@ The teleprompter puts your text on the phone's screen right under the front came
 
 Two phones become one 3D picture, for red/cyan glasses or a headset. It's a Lab plugin, and two phones of the same model work best.
 
-1. Switch on **3D** under **Streaming and devices** and click **Restart now**.
+1. Switch on **3D** under **Streaming** and click **Restart now**.
 2. Start one phone, then click the plus button{{ <button_icon name="plus" /> }} next to **Stop** and add the second.
 3. Turn on the switch on the **3D** card and pick a **Look**. **Swap eyes** fixes a picture that looks inside out.
 

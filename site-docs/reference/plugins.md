@@ -26,7 +26,7 @@ The camera controls, transforms, the microphone, the wait screen and keyboard sh
 {{ <shot src="steps/settings-plugins.webp" alt="The Plugins tab in settings, with a switch for each plugin and a Restart now button at the bottom" /> }}
 
 Groups
-: **Camera**, **Look**, **People**, **Preview tools**, **On screen**, **Sound**, **Streaming and devices** and **Extras**, each with its own colour, which its parts in the main window use too.
+: **Sources**, **Camera**, **Look**, **People**, **Preview tools**, **On screen**, **Sound**, **Streaming** and **Extras**. The colours are the ones their cards have in the main window.
 
 Finding one
 : **Search plugins** looks through names and descriptions. **All**, **On** and **Off** filter the list.

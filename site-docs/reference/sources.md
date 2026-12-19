@@ -113,7 +113,7 @@ Photos
 
 ## Spout capture {#spout-capture}
 
-Takes the picture from programs that share it through Spout: games with a stream camera, OBS, VTuber programs and 3D tools. It's a Lab feature. In Settings, under **Plugins**{{ <button_icon name="plug" /> }}, switch on **Spout capture** (under **Streaming and devices**) and click **Restart now**. Each program shows up in the list under the name it shares.
+Takes the picture from programs that share it through Spout: games with a stream camera, OBS, VTuber programs and 3D tools. It's off at first. In Settings, under **Plugins**{{ <button_icon name="plug" /> }}, switch on **Spout capture** (under **Sources**) and click **Restart now**. Each program shows up in the list under the name it shares.
 
 Windows
 : Any program that sends through Spout.
@@ -133,23 +133,38 @@ When a sender stops
 Odd names
 : Senders whose name isn't plain text (some old programs) aren't listed.
 
-{% <upcoming version="5.4.0"> %}
-Spout capture and Spout send aren't Lab plugins any more. They're still off until you switch them on.
-{% </upcoming> %}
-
 ## iPhone with LensLink {#lenslink}
 
 For an iPhone or iPad with a camera app installed.
 
 {% <upcoming version="5.4.0"> %}
-[LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi. It's a Lab plugin and may change. You get the picture and the mic, without camera controls.
+[LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's a Lab plugin and may change. You get the picture and the mic, without camera controls.
 
-1. Install it on the iPhone, open it and start the camera. Both need to be on the same network.
+1. Install it on the iPhone, open it and start the camera. For Wi-Fi, both need to be on the same network.
 2. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone with LensLink**.
-3. Press **Add** next to the phone under **Found on your network**, or type its IP address.
+3. Press **Add** next to the phone under **Found on your network**, or type its IP address. On a cable, plug the iPhone in, tap **Trust** if it asks, then press **Add** next to it under **Plugged in**.
 4. For sound, turn on **Send phone mic to OBS** in LensLink and the **Microphone** card in Telescope.
 
-A phone added from the list is found again if its address changes, and one typed in stays at that address. LensLink has to send H.264 in standard colour. Turn off HEVC, HDR and Log if Telescope asks. To hide it, switch off **LensLink Camera** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
+Over Wi-Fi, a phone you added from the list is found again if its address changes. One you typed in stays at that address. A phone on a cable reconnects when you plug it back in. Cable and Wi-Fi are added separately.
+
+The cable needs Apple Devices or iTunes on Windows and `usbmuxd` on Linux.
+
+LensLink has to send H.264 in standard colour. Turn off HEVC, HDR and Log if Telescope asks. To hide it, switch off **LensLink Camera** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
+{% </upcoming> %}
+
+## iPhone with Moblin {#moblin}
+
+For an iPhone you already stream with.
+
+{% <upcoming version="5.4.0"> %}
+[Moblin](https://github.com/eerimoq/moblin) is a streaming app for iPhone. Telescope takes its Mobcam stream over a USB cable. It's a Lab plugin and may change. You get the picture only, without sound or camera controls.
+
+1. Plug the iPhone into the computer and tap **Trust** if it asks.
+2. In Moblin's settings open **Streams**, tap **Create** and pick **Mobcam**.
+3. In that stream's **Video** settings, set **Codec** to **H.264/AVC**. New ones start on H.265, which Telescope can't read. Then press **Go live**.
+4. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone with Moblin**, and press **Add** next to the phone under **Plugged in**.
+
+The cable needs Apple Devices or iTunes on Windows and `usbmuxd` on Linux. The phone reconnects when you plug it back in. Without a cable, Moblin works through [Network stream](#network-stream). To hide it, switch off **Moblin** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
 {% </upcoming> %}
 
 ## Network stream {#network-stream}
@@ -201,7 +216,7 @@ The picture is turned to match how you hold the phone when a stream starts. That
 
 ## Spout send {#spout-send}
 
-This one is an output and not a source: it shares a stream's picture with other programs on the computer. It's a Lab feature. In Settings, under **Plugins**{{ <button_icon name="plug" /> }}, switch on **Spout send** (under **Streaming and devices**) and click **Restart now**. Then turn on **Share this stream** on its card. The [OBS guide](@/guides/obs.md#spout-send) has the steps.
+This one is an output and not a source: it shares a stream's picture with other programs on the computer. It's off at first. In Settings, under **Plugins**{{ <button_icon name="plug" /> }}, switch on **Spout send** (under **Streaming**) and click **Restart now**. Then turn on **Share this stream** on its card. The [OBS guide](@/guides/obs.md#spout-send) has the steps.
 
 Name
 : **Telescope**, a dash and the phone's name. On Windows it's a Spout sender and on Linux a PipeWire video source, which programs inside Proton can't see.

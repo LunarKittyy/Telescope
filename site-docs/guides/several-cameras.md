@@ -27,7 +27,7 @@ checked = "e4e9dc258"
 
 Skip this if you only want each camera to stay separate.
 
-Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Switch on **Several cameras in one picture** under **Streaming and devices**, then click **Restart now**. The **One picture** card appears after the restart.
+Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Switch on **Several cameras in one picture** under **Streaming**, then click **Restart now**. The **One picture** card appears after the restart.
 
 ## Start your cameras {#cameras .step}
 

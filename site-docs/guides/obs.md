@@ -56,9 +56,9 @@ With [several cameras](@/guides/several-cameras.md) running, each has its own de
 
 ## Send the picture straight to OBS {#spout-send}
 
-OBS can also take the picture as a video source. It can be see-through behind you, for laying yourself over a game without a green screen. This is a Lab feature (an early version that may change).
+OBS can also take the picture as a video source. It can be see-through behind you, for laying yourself over a game without a green screen.
 
-1. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Switch on **Spout send** under **Streaming and devices**, then click **Restart now**.
+1. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Switch on **Spout send** under **Streaming**, then click **Restart now**.
 2. Start the stream and switch on **Share this stream** on the **Spout send** card.
 3. Add it in OBS.
 

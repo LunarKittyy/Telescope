@@ -94,8 +94,8 @@ The browser camera can't change lenses, exposure, focus or zoom from the compute
 Camera apps made by other people are another route.
 
 {% <upcoming version="5.4.0"> %}
-Two apps made by other people can send an iPhone's picture over Wi-Fi. Both are Lab plugins in Telescope (early versions that may change) and they're on by default. Neither gives you camera controls from the computer.
+Two apps made by other people can send an iPhone's picture to Telescope. Both are Lab plugins in Telescope (early versions that may change) and they're on by default. Neither gives you camera controls from the computer.
 
-- [LensLink](https://github.com/MyNamesEMurray/LensLink) sends the picture and the phone's mic. Open it on the iPhone, then in Telescope choose **Add a source**{{ <button_icon name="plus" /> }} and **iPhone with LensLink**. The [sources page](@/reference/sources.md#lenslink) has the rest.
-- Moblin sends the picture only, through [Network stream](@/reference/sources.md#network-stream).
+- [LensLink](https://github.com/MyNamesEMurray/LensLink) sends the picture and the phone's mic over Wi-Fi or a USB cable. Open it on the iPhone, then in Telescope choose **Add a source**{{ <button_icon name="plus" /> }} and **iPhone with LensLink**. The [sources page](@/reference/sources.md#lenslink) has the rest.
+- [Moblin](https://github.com/eerimoq/moblin) sends the picture only, over a USB cable. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }} and **iPhone with Moblin**. The [sources page](@/reference/sources.md#moblin) has the Moblin settings it needs and the way without a cable.
 {% </upcoming> %}
