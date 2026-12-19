@@ -4,7 +4,6 @@ const STORY = 15;  // the animation is written in story seconds; holds stretch i
 const HOLDS = [[0.4, 1.0], [3.27, 0.9], [4.9, 0.8], [5.66, 0.6], [6.65, 0.7], [7.0, 0.6], [9.6, 1.6], [13.3, 1.7], [14.9, 0.5]];
 const PACE = 1.1;  // and everything plays a little slower than written
 const DURATION = +(STORY * PACE + HOLDS.reduce((a, h) => a + h[1], 0)).toFixed(3);
-window.FEED_LOOP = DURATION;
 function story(r) {
   let u = 0, real = 0;
   for (const [at, hold] of HOLDS) {
@@ -71,11 +70,11 @@ function drawStars(t, cam) {
   sctx.globalAlpha = 1;
 }
 
-// ── the feed: one drawing shared by the preview and the call tile ──
-const appFeed = makeFeed("main"); $("feedbox").appendChild(appFeed);
-const callFeed = makeFeed("main"); $("tilefeed").appendChild(callFeed);
+// ── the camera's picture, shared by the preview and the call tile ──
+const appFeed = makePhoto("main"); $("feedbox").appendChild(appFeed);
+const callFeed = makePhoto("main"); $("tilefeed").appendChild(callFeed);
 function feedAt(r) {
-  updateFeed({ t: r, blurBg: 1.2, blurMug: 0.3, blurCat: 0 });
+  for (const f of [appFeed, callFeed]) f.show({ t: r, loop: DURATION });
 }
 
 // ── where things sit in the world, measured once from the layout ──

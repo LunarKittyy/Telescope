@@ -1,16 +1,16 @@
-# Desk mode clip: corners dragged onto the sheet, then the real straightening eased in and out. python desk.py
-import json, math, os, subprocess, sys
+# Desk mode clip: corners dragged onto the sheet in a photo, the real straightening eased in and out and the real Contrast switched on. python desk.py
+import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *
 
+# where the paper's own corners are in scenes/common/paper.webp: top left, top right, bottom right, bottom left
+CORNERS = [(535.6, 159.1), (1659.3, 377.4), (1494.2, 1053.1), (243.0, 777.0)]
 
-# ── 3. Desk mode: corners dragged onto the sheet, then Telescope's own straightening, eased in and out ──
 def desk():
     L, N = 10.0, int(10.0 * FPS)
-    still = bgr(SEQ / "desk" / "still.png")
-    sheet = np.float32(json.loads((SEQ / "desk" / "corners.json").read_text()))
+    still, sheet = bgr(photo("paper")), np.float32(CORNERS)
     norm = tuple((float(x) / W, float(y) / H) for x, y in sheet)
-    final = next(effect([SEQ / "desk" / "still.png"], "desk", {"corners": [list(p) for p in norm]}))
+    final, clear = (next(effect([photo("paper")], "desk", {"corners": [list(p) for p in norm], "cleanup": c})) for c in ("off", "contrast"))
     white = WORK / "_white.png"; cv2.imwrite(str(white), np.full((H, W, 3), 255, np.uint8))
     mask = next(effect([white], "desk", {"corners": [list(p) for p in norm]})).min(axis=2) > 200
     ys, xs_ = np.where(mask); rx, ry, rw, rh = xs_.min(), ys.min(), xs_.max() - xs_.min() + 1, ys.max() - ys.min() + 1
@@ -26,12 +26,13 @@ def desk():
     drags = [(1.6 + j * 0.72, 1.6 + j * 0.72 + 0.56) for j in range(4)]
     for i in range(N):
         t = i / FPS
-        # straightening: in at 4.9..6.3, out at 8.3..9.7
-        k = ramp(t, 4.9, 6.3) * (1 - ramp(t, 8.3, 9.7))
+        # straightening: in at 4.8..5.9, out at 8.7..9.8, with Contrast on from 6.7 to 8.5
+        k = ramp(t, 4.8, 5.9) * (1 - ramp(t, 8.7, 9.8))
         if k <= 0.0005:
             out = still.copy()
         elif k >= 0.9995:
-            out = final.copy()
+            on = ramp(t, 6.5, 7.1) * (1 - ramp(t, 8.05, 8.65))
+            out = cv2.addWeighted(clear, on, final, 1 - on, 0)
         else:
             d = src + (dst - src) * k
             hm = cv2.getPerspectiveTransform(src, d)

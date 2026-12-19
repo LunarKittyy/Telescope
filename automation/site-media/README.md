@@ -1,6 +1,6 @@
 # Site media
 
-The tooling behind the clips on the website and in the README (setup, pro, lenses, framing, chroma, desk, fun, grading and one-picture). None of them are screen recordings. Each one is a small web page that can be seeked to any moment, photographed frame by frame in Chromium, then encoded. The app's own windows and cards come from `telescope-rs scenes`. The effects (chroma key, desk straightening, colour grading) run through the real plugins with `telescope-rs effect`, to show what the current build does. The cat is drawn on a canvas in `scenes/common/feed.js`. There's no stock or face footage.
+The tooling behind the clips on the website and in the README (setup, pro, lenses, framing, chroma, desk, fun, grading and one-picture). None of them are screen recordings. Each one is a small web page that can be seeked to any moment, photographed frame by frame in Chromium, then encoded. The app's own windows and cards come from `telescope-rs scenes`. The effects (chroma key, Desk mode, Auto framing, colour grading, the Fun pack and the several-cameras layouts) run through the real plugins with `telescope-rs effect`, to show what the current build does. The pictures are photos of a plush shark and of a handwritten page, and `scenes/common/photo.js` puts them in the pages. There's no stock or face footage.
 
 ## You need
 
@@ -27,7 +27,7 @@ I used CRF 21 to 26 and WebP quality 50 to 70, depending on how much the picture
 ../../rust/target/debug/telescope-rs scenes work/setup-win --setup-clip --scale 2
 cp work/setup-win/2x/*.png scenes/setup/img/
 python render.py scenes/setup/index.html work/setup --prefix c --fps 60
-clips/encode.sh setup 23 60 235 60 1080
+clips/encode.sh setup 25 60 235 60 1080
 ```
 
 It's the one clip at 1080p and 60 fps. The places of the dialog, the buttons and the pointer are numbers in `scenes/setup`. Check them on a few `--stills` when the app's layout has changed.
@@ -48,25 +48,29 @@ python clips/lenses_build.py
 python render.py scenes/lenses/index.html work/lenses --prefix c
 ```
 
-**chroma, desk, grading.** These take a rendered tile page as their picture and then use the real plugins on it:
+**chroma, fun, grading and one-picture.** These start from a page that shows one of the photos with a little movement. The real plugins then change its frames:
 
 ```
-python shoot.py scenes/tiles/shot_chroma.html work/seq/chroma --prefix f
-python shoot.py scenes/tiles/shot_skyline.html work/seq/skyline --still
+for n in chroma fun grading camA; do python shoot.py scenes/tiles/shot_$n.html work/seq/$n; done
 python clips/chroma.py
-
-python shoot.py scenes/tiles/desk.html work/seq/desk --still
-python clips/desk.py
-
-python shoot.py scenes/tiles/shot_grading.html work/seq/grading
+python clips/fun.py
 python clips/grading.py
+python clips/one_picture.py
 ```
 
-`chroma.py`, `desk.py` and `grading.py` write `work/NAME/c%05d.png` directly. Skip `render.py` and go to `encode.sh`.
+**desk and framing.** These use a photo directly: `python clips/desk.py` and `python clips/framing.py`. Auto framing needs the vision download. Get it in the app, or point `TELESCOPE_VISION_PACK` at its folder.
 
-**framing.** Only the page, no effect: `python shoot.py scenes/tiles/shot_framing.html work/framing --prefix c`.
+The scripts in `clips/` write `work/NAME/c%05d.png` directly. Skip `render.py` and go to `encode.sh`.
 
-**fun and one-picture.** Not scripted yet. They need the Fun looks and the several-cameras layouts, and `telescope-rs effect` only does chroma key, desk and colour grading. `scenes/tiles/shot_fun.html` and `shot_camA.html` are the pictures underneath them.
+Look at the frames before you encode them. An effect that does nothing looks like a fine clip until you compare it with the first frame.
+
+**The home page's window.** `site/media/hero` is the app with a hole where the live picture goes, plus the Camera card once for each lens:
+
+```
+python clips/states.py window > work/window-states.jsonl
+telescope-rs scenes work/window --site-window work/window-states.jsonl --scale 2
+python clips/window_build.py
+```
 
 **The README banner and the social preview.** Both come from `scenes/banner/index.html`:
 
@@ -76,7 +80,11 @@ python banner.py work/banner
 
 It writes `banner.png` for the README (2560x1280 with round, see-through corners) and `social-preview.png` (1280x640). Copy the first one to `docs/assets/banner.png` and the second to `site/media/social-preview.png`, which link previews of the website use. Upload the second one under Social preview in the repo's settings on GitHub too (it has to be under 1 MB).
 
-To change the picture in the app, replace `site/media/pictures/lens-24.webp`, or pass a 16:9 file with `--picture photo.jpg` to try it first. The window around it is `site/media/hero/app.webp`.
+To change the picture in the app, replace `site/media/pictures/lens-23.webp`, or pass a 16:9 file with `--picture photo.jpg` to try it first. The window around it is `site/media/hero/app.webp`.
+
+## Other photos
+
+The photos are in `site/media/pictures`, one for each lens button (15, 23 and 85 mm). To make every clip with another set, put files with the same names in a folder and set `SITE_MEDIA_PICTURES` to it. `render.py`, `shoot.py`, `banner.py` and the scripts in `clips/` take them from there. The chroma key picks its colour from the paper in the photo.
 
 ## Pictures in the guides
 
@@ -108,7 +116,7 @@ If a capture comes out different, measure the crop again and change its line. Us
 
 ## What's in here
 
-- `scenes/`: the pages (`setup`, `lenses`, `pro`, `tiles`, `banner`), the guides' drawings in `docs/`, the shared cat in `common/`, and `fonts/`.
+- `scenes/`: the pages (`setup`, `lenses`, `pro`, `tiles`, `banner`), the guides' drawings in `docs/`, the shared photos in `common/`, and `fonts/`.
 - `clips/`: the scripts that use the app (`lib.py` has the shared bits) and `encode.sh`.
 - `doc_pictures.py`, `doc_pictures_list.py`: the pictures in the guides.
 - `render.py`, `shoot.py`: frames of a page, `window.READY`, `seek(t)` and `DURATION` being what a page has to offer.
@@ -117,6 +125,6 @@ Generated pictures such as `scenes/pro/card/`, `scenes/lenses/img/` and the app 
 
 ## Fonts and pictures
 
-All fonts are free to redistribute under the SIL Open Font License 1.1 and come from Google Fonts: Bricolage Grotesque, Instrument Sans, Inter, JetBrains Mono and Caveat.
+All fonts are free to redistribute under the SIL Open Font License 1.1 and come from Google Fonts: Bricolage Grotesque, Instrument Sans, Inter and JetBrains Mono.
 
-The three phone pictures are crops of Telescope's own Android app with the emulator's clock showing 9:41. Everything else (the cat, the call window, the stars) is drawn in code. The names in the scenes (Pixel 9 Pro, Studio PC, Sam) are made up.
+The three phone pictures are crops of Telescope's own Android app with the emulator's clock showing 9:41. The shark and the page are my own photos. The call window and the stars are drawn in code. The names in the scenes (Pixel 9 Pro, Studio PC, Sam) are made up.

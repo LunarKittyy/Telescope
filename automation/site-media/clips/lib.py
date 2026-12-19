@@ -19,9 +19,27 @@ io5 = lambda t: t * t * t * (t * (6 * t - 15) + 10)
 def ramp(t, a, b, e=io5): return e(clamp((t - a) / (b - a)))
 def lerp(a, b, k): return a + (b - a) * k
 
+# another folder to take the lens pictures from, for a set on other paper (render.py, shoot.py and banner.py read it too)
+PICTURES = Path(os.environ.get("SITE_MEDIA_PICTURES") or ROOT.parent.parent / "site" / "media" / "pictures")
+
+def photo(name, size=(W, H), view=None, mirror=False):
+    """A PNG of one of the photos in scenes/common or the site's pictures at the clips' size, for the effect command. view is (left, top, width) in the photo's pixels, after mirroring."""
+    src = next(p for p in (ROOT / "scenes" / "common" / f"{name}.webp", PICTURES / f"{name}.webp", ROOT.parent.parent / "site" / "media" / f"{name}.webp") if p.exists())
+    out = WORK / "photos" / f"{Path(name).name}.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    im = Image.open(src).convert("RGB")
+    if mirror:
+        im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    if view:
+        im = im.crop((view[0], view[1], view[0] + view[2], view[1] + round(view[2] * 9 / 16)))
+    w, h = im.size
+    w2, h2 = min(w, h * size[0] / size[1]), min(h, w * size[1] / size[0])
+    im.resize(size, Image.LANCZOS, ((w - w2) / 2, (h - h2) / 2, (w + w2) / 2, (h + h2) / 2)).save(out)
+    return out
+
 def bgr(path): return cv2.imread(str(path), cv2.IMREAD_COLOR)
 
-def effect(frames, plugin, config=None, lines=None, w=W, h=H):
+def effect(frames, plugin, config=None, lines=None, w=W, h=H, more=()):
     """Yields BGR frames (uint8) of `frames` (PNG paths) changed by the real plugin; `lines`: one settings dict per frame."""
     args = [BIN, "effect", plugin, str(w), str(h)]
     WORK.mkdir(parents=True, exist_ok=True)
@@ -31,6 +49,7 @@ def effect(frames, plugin, config=None, lines=None, w=W, h=H):
         args += ["--config-lines", str(p)]
     else:
         args += ["--config", json.dumps(config or {})]
+    args += map(str, more)
     # ffmpeg turns the PNG files into the raw frames the effect command reads, so any list of paths works
     dec = subprocess.Popen(["ffmpeg", "-v", "error", "-f", "image2pipe", "-vcodec", "png", "-i", "-", "-f", "rawvideo", "-pix_fmt", "rgba", "-"],
                            stdin=subprocess.PIPE, stdout=subprocess.PIPE)
