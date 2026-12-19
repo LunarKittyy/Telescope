@@ -45,6 +45,10 @@ Mute
 Mic only
 : The camera button under the preview turns the camera off and keeps the mic. Apps see a waiting screen. Press it before starting and the button reads **Start mic only**.
 
+  {% <upcoming version="5.4.0"> %}
+  Start mic only and Telescope remembers it for that phone until you turn the camera back on. If an app opening the camera starts the stream, the camera is on.
+  {% </upcoming> %}
+
 Tray icon
 : A red dot means the camera is live, a mic means the mic is, crossed out when muted.
 
