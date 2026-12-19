@@ -382,12 +382,18 @@ if (Get-Process TelescopeDesktop -ErrorAction SilentlyContinue) { throw "unticki
     return version
 
 
+# Add a source lists the kinds of source, or opens on the phone's step when Get set up's button was the one pressed
+ADD_PHONE = ('Press-Control "Add a source" "Button"; $kind = Find-Control "Phone with Telescope" "" 3; '
+             'if ($kind -and -not (Find-Control "Pairing code" "" 1)) { Press $kind }')
+CLOSE_ADD_PHONE = 'Press-Control "Back" "Button"; Press-Control "Close" "Button"'
+
+
 @check
 def first_start(a):
     need_installed(a, a.build, "clean_install")
-    # Add device and Settings during the first minute, while it may still be finishing loading
+    # Add a source and Settings during the first minute, while it may still be finishing loading
     seconds = first_start_time(a, more=r"""
-Press-Control "Add device" "Button"; Need-Control "Pairing code" "" 20 | Out-Null; Start-Sleep 2; Press-Control "Back" "Button"
+""" + ADD_PHONE + """; Need-Control "Pairing code" "" 20 | Out-Null; Start-Sleep 2; """ + CLOSE_ADD_PHONE + r"""
 Press-Control "Settings" "Button"; Need-Control "Settings" "Window" 20 | Out-Null; Start-Sleep 2; Close-Window "Settings"
 Wait-Until { $sw.Elapsed.TotalSeconds -gt 75 } 90 | Out-Null
 """)
@@ -528,12 +534,13 @@ def settings_centred(a):
 
 @check
 def dialogs_stay_in_window(a):
-    """Add device, Your devices and the shortcut editor are drawn in the window: no window of their own comes up and the window stays put."""
+    """Add a source (from the window and from Settings) and the shortcut editor are drawn in their window: no window of their own comes up and the window stays put."""
     need_installed(a, a.build, "clean_install")
     open_app(a)
     dialogs = {
-        "Add device": ('Press-Control "Add device" "Button"', "Pairing code", 'Press-Control "Back" "Button"'),
-        "Your devices": ('Press-Control "Your devices" "Button"', "Change name", 'Press-Control "Close" "Button"'),
+        "Add a source": (ADD_PHONE, "Pairing code", CLOSE_ADD_PHONE),
+        "Your sources": ('Open-Settings "Sources"; $name = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, "Add a source"); '
+                         'Press ((Need-Control "Settings" "Window").FindFirst($Scope::Descendants, $name))', "Phone with Telescope", 'Close-Window "Settings"'),
         "Keyboard shortcut": ('Open-Settings "Keyboard shortcuts"; Press-Control "Add" "Button"', "Press shortcut", 'Close-Window "Settings"'),
     }
     problems = []
@@ -547,7 +554,7 @@ def dialogs_stay_in_window(a):
                 continue
             shown = [r for r in rows if not r["gone"]]
             main = [r["rect"] for r in shown if r["title"] == "Telescope"]
-            others = sorted({r["title"] for r in strays(rows, ("Telescope", "Settings" if title == "Keyboard shortcut" else "Telescope"))})
+            others = sorted({r["title"] for r in strays(rows, ("Telescope", "Telescope" if title == "Add a source" else "Settings"))})
             if others:
                 problems.append(f"{title} came up as a window of its own: {others}")
             if main and len(set(main)) > 1:
@@ -818,8 +825,8 @@ def get_adb(a):
         raise Skip("Get adb needs Google's SDK licence accepted: pass --agree-adb-licence")
     open_app(a)
     out = a.win.desktop(r"""
-# The Add device panel's USB row asks about Google's licence first (Settings, Virtual camera & phone downloads without asking)
-Press-Control "Add device" "Button"
+# Add a source's USB row asks about Google's licence first (Settings, Virtual camera & phone downloads without asking)
+""" + ADD_PHONE + r"""
 Press-Control "Get adb from Google" "Button"
 Press-Control "Agree and download" "Button" 20
 $adb = "$env:LOCALAPPDATA\Telescope\platform-tools\adb.exe"
