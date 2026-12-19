@@ -8,7 +8,7 @@ nav = "It worked, then stopped"
 group = "While streaming"
 hint = "The phone went away or another app took the camera"
 h1 = "It worked, then stopped"
-lede = "Find the message you see on the computer, or what happened to the phone."
+lede = "Find the message you see, or what happened right before it stopped."
 covers = ["docs/troubleshooting.md", "rust/crates/link/src", "android/app/src/main/kotlin/com/telescope"]
 checked = "8ca8eafdf"
 +++
@@ -16,20 +16,24 @@ checked = "8ca8eafdf"
 {% <first> %}
 ## It stops when the phone's screen turns off {#screen-off}
 
-Android's battery saving closed Telescope. Open Telescope on the phone and tap **Allow** next to **Battery** in the **Get set up** card. Some phones close apps anyway: on those, leave Telescope on screen and tap **Black screen** next to **Preview** instead of turning the screen off.
+Android's battery saving closed Telescope. Open it on the phone and tap **Allow** next to **Battery** in the **Get set up** card.
+
+Some phones close apps anyway. On those, leave Telescope open and tap **Black screen** next to **Preview** instead of turning the screen off.
 
 [Keep the phone streaming](@/guides/keep-the-phone-streaming.md) has the rest.
 {% </first> %}
 
 ## "Can't reach the phone" {#cant-reach}
 
-Telescope isn't open on the phone, or the phone is on another network and isn't plugged in. Open Telescope on the phone and leave it on screen.
+Open Telescope on the phone and leave it on screen. Check that the phone is on the same network as the computer, or plug it in.
 
-The banner **Can't reach** with your phone's name in it is the same problem. It appears after about half a minute without the phone. A stream that's still running picks the picture up again once the phone is reachable. If it stopped, click **Start streaming**.
+A stream that's still running picks up again once the phone is back. Click **Start streaming** if it stopped. The banner can show your phone's name in place of "the phone".
 
-## "Can't reach the phone" after reinstalling the phone app {#reinstalled}
+## You reinstalled the phone app {#reinstalled}
 
-A reinstall (or **Clear data**) gives the phone a new identity. Click **Add device** and pair again. A banner asks whether it's the same phone. **Yes** moves your settings and presets over to it. If you say **No**, or remove the old entry first, the old settings are lost.
+A reinstall (or **Clear data**) gives the phone a new identity. Click **Add device** and pair again. A banner asks whether it's the same phone. Click **Yes** to move your settings and presets over. They're lost if you click **No** or remove the old entry first.
+
+If you don't see **Add device**:
 
 {% <upcoming version="5.4.0"> %}
 The button is **Add a source**, then **Phone with Telescope**.
@@ -37,32 +41,36 @@ The button is **Add a source**, then **Phone with Telescope**.
 
 ## "Pairing required" {#pairing-required}
 
-The phone removed this computer. Its settings are still here. Pair it again, the same as above.
+This computer was removed on the phone. Click **Add device** and pair again. The phone's settings are still on the computer.
 
 ## "Another app on the phone is using the camera" {#camera-taken}
 
-Android gives the camera to the app on screen, like the Camera app or a video call. Close it or switch away and the stream picks up again.
+Android gives the camera to the app on screen, like the Camera app or a video call. Close that app and the stream picks up again.
 
-## "The phone is streaming to" another computer {#other-computer}
+## "The phone is streaming to another computer." {#other-computer}
 
 Another computer started the phone's camera first. Stop it there or on the phone, then click **Start streaming** again.
 
-## It stops a few seconds after you start, with a battery or temperature banner {#battery}
+## A battery or temperature banner stops it {#battery}
 
-**Stop the stream** is on in the **Phone** card and the phone is past its limit. Click **Start anyway**, or change the limit on that card.
+The phone is past a limit you set with **Stop the stream** on the **Phone** card. Click **Start anyway**, or change the limit there.
 
-## Paired devices keep needing another pairing over Wi-Fi {#presence}
+## You have to pair again every time over Wi-Fi {#presence}
 
-The phone and computer use a small signal on **UDP 7483** to find each other again. Open Telescope on both, or plug the phone in once so it learns the computer's addresses. A firewall or a network that keeps devices apart can block it. See [ports](@/reference/connection.md#ports).
+Their addresses changed and they can't find each other. Open Telescope on both for a moment, or plug the phone in once.
 
-If both devices have lost each other's addresses and the network won't let them find each other, only a cable or pairing again helps.
+Let **UDP 7483** through the computer's firewall if it happens often. The phone and computer use it to find each other again. See [ports](@/reference/connection.md#ports). A guest network that keeps devices apart can block it too.
 
 ## A webcam says "Can't open" {#webcam-busy}
 
-On Linux only one app can use a webcam at a time. Close the camera in the app named on the **Connection** card (a browser tab with a call or a camera test counts too). Telescope retries and starts the moment it's free. On Windows the card can't name the app, so check what has the camera open.
+Another app has the webcam. A browser tab with a call or a camera test counts too. Close the camera there and Telescope starts as soon as it's free.
+
+On Linux the **Connection** card names the app. Windows doesn't tell Telescope which one it is.
 
 ## Over Wi-Fi it drops or stutters {#wifi}
 
-See [lag and freezes](@/troubleshooting/lag-and-low-fps.md). Plugging the phone in works whatever the Wi-Fi does.
+Plug the phone in if you can. [Lag and freezes](@/troubleshooting/lag-and-low-fps.md) has more to try on Wi-Fi.
 
-Still stuck? [Report it](@/troubleshooting/report-a-bug.md).
+## None of this helped {#ask}
+
+[Report it](@/troubleshooting/report-a-bug.md) with the message you saw and what the phone was doing.
