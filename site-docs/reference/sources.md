@@ -22,11 +22,19 @@ An Android 8 or newer phone, over Wi-Fi, USB or [away from home](@/guides/away-f
 
 {% <upcoming version="5.4.0"> %}
 Everything Telescope can stream from is in one **source picker**. **Add a source**{{ <button_icon name="plus" /> }} asks what to add, and the **Sources**{{ <button_icon name="devices" /> }} tab in settings lists what you have. You can rename, hide and remove them there. Phones with Telescope open on your network show up with an **Add** button, and pairing that way shows the same six-digit code on both screens. The name phones show for your computer is under **This computer** on the same tab.
+
+{% <pictures> %}
+{{ <picture src="steps/add-source-phone.webp" alt="The Add a source window with Phone with Telescope outlined" /> }}
+{% </pictures> %}
 {% </upcoming> %}
 
 ## Browser camera {#browser-camera}
 
 Anything with an up-to-date browser, such as an iPhone, a tablet or another laptop, with nothing to install on it. The [iPhone guide](@/guides/iphone-webcam.md) has the steps.
+
+{% <pictures> %}
+{{ <picture src="steps/list-browser-camera.webp" alt="The list at the top left of the window with Browser camera outlined" caption="In the list at the top left" /> }}
+{% </pictures> %}
 
 Code and link
 : The **Browser camera** card shows both. **New link** makes a fresh code, stops the old one and drops the browsers connected with it. Apps then see the wait screen.
@@ -49,6 +57,10 @@ Settings that don't apply
 ## Webcams, capture cards and DSLRs {#webcams-and-capture-cards}
 
 Anything the computer treats as a webcam: a USB webcam, a camera in its webcam mode or an HDMI capture card. Older DSLRs stream their live view over USB. They're added the moment you plug them in, work with every effect and can stream next to a phone. The [guide](@/guides/webcam-capture-card-dslr.md) has the steps.
+
+{% <pictures> %}
+{{ <picture src="steps/list-webcam.webp" alt="The list at the top left of the window with a USB camera outlined" caption="In the same list" /> }}
+{% </pictures> %}
 
 Resolution and frame rate
 : On the **Webcam** card, saved for each camera. **Auto** takes the largest size up to 1080p the camera can send at your frame rate. The card shows what it really sends.
@@ -77,6 +89,10 @@ Not listed
 
 {% <upcoming version="5.4.0"> %}
 The camera in use is named on the **Connection** card instead of in a banner. You can hide a camera you don't use with the eye button{{ <button_icon name="eye" /> }} in the **Sources**{{ <button_icon name="devices" /> }} tab.
+
+{% <pictures> %}
+{{ <picture src="steps/sources-eye-off.webp" alt="The Sources page in settings with the crossed-out eye next to a hidden webcam outlined" /> }}
+{% </pictures> %}
 {% </upcoming> %}
 
 ### DSLR live view {#dslr-live-view}

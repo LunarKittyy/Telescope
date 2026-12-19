@@ -26,6 +26,10 @@ To switch it on, click the settings button{{ <button_icon name="sliders" /> }} n
 
 Press **Mark the sheet**{{ <button_icon name="corners" /> }}, then drag the four corners onto the corners of the page. Drag the middle to move all four at once. Press **Done** or Enter.
 
+{% <pictures> %}
+{{ <picture src="steps/desk-mark.webp" alt="The Desk mode card with the Mark the sheet button outlined" /> }}
+{% </pictures> %}
+
 {{ <shot src="desk-poster.webp" alt="A sheet of paper seen at an angle with a handle on each corner" /> }}
 
 Now the page fills the picture in its real shape.

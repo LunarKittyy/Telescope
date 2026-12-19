@@ -23,6 +23,11 @@ i { display: block; width: 20px; height: 20px; color: var(--ink); }
 .net { border: 2px solid var(--line); border-radius: 18px; }
 .net > span { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; gap: 6px; justify-content: center; align-items: center; font-size: 15px; white-space: nowrap; }
 .net > span i { width: 18px; height: 18px; }
+.ports { padding: 16px 16px 0; }
+.ports h3 { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; font-size: 15px; font-weight: 600; }
+.ports p { display: flex; gap: 10px; align-items: center; height: 34px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.ports b { width: 36px; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14px; color: var(--ink); }
+.ports p.both b { color: var(--lavender); }
 .good { border-color: var(--lavender); }
 .good > span i { color: var(--lavender); }
 .dev { display: grid; justify-items: center; gap: 4px; width: 90px; font-size: 14px; color: var(--muted); }
@@ -99,6 +104,11 @@ i { display: block; width: 20px; height: 20px; color: var(--ink); }
   <div class="dev" style="right:52px;top:56px"><i data-icon="monitor"></i>Computer</div>
   <div class="wire cut" style="left:138px;right:138px;top:87px"></div>
   <div class="sign no" style="left:183px;top:71px"><i data-icon="x"></i></div>
+</section>
+
+<section id="ports" style="height:268px">
+  <div class="net ports" style="left:20px;top:20px;bottom:20px;width:160px"><h3><i data-icon="phone"></i>Phone</h3><p><b>7480</b>Control</p><p><b>8080</b>Video</p><p class="both"><b>7483</b>Finding</p></div>
+  <div class="net ports" style="right:20px;top:20px;bottom:20px;width:186px"><h3><i data-icon="monitor"></i>Computer</h3><p><b>7479</b>Pairing</p><p><b>7481</b>Browser camera</p><p class="both"><b>7483</b>Finding</p><p><b>7482</b>On Air sign</p><p><b>7484</b>3D headset</p></div>
 </section>
 
 <section id="mok-menu">

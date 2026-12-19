@@ -23,6 +23,11 @@ These are under **Camera** on the right of the window. Anything the current lens
 Lens
 : Switches between the phone's real wide, main and telephoto lenses. On **Auto** the phone picks the lens as you zoom.
 
+{% <pictures> %}
+{{ <picture src="steps/lenses-three.webp" alt="The Camera card with buttons for a 13, 24 and 113 mm lens outlined" caption="One button for each lens" /> }}
+{{ <picture src="steps/camera-manual.webp" alt="The Camera card with Exposure on Manual and the ISO and shutter dials active" caption="ISO and shutter on Manual" /> }}
+{% </pictures> %}
+
 ISO and shutter
 : Set with a slider or by typing a value. The range follows the lens. Switching Exposure to **Manual** starts from the current exposure and the picture doesn't jump.
 
@@ -35,6 +40,10 @@ Brightness{{ <button_icon name="sun" /> }}
 
 White balance{{ <button_icon name="thermometer" /> }}
 : 2000 to 10000 K, with a green to magenta tint. **Manual** starts from the current white balance.
+
+{% <pictures> %}
+{{ <picture src="steps/white-balance-manual.webp" alt="The Camera card with Manual outlined in the White balance row" /> }}
+{% </pictures> %}
 
 Focus{{ <button_icon name="focus" /> }}
 : **Auto**, **Tap a point** (click the picture to focus and measure the light there) or **Manual**.
@@ -62,6 +71,11 @@ These change the picture without restarting the camera. Double-click a slider to
 
 Mirror and rotate
 : Flip the picture either way or turn it in steps of 90°. **Auto-rotate** follows [how you hold the phone](@/reference/phone-controls.md#auto-rotate).
+
+{% <pictures> %}
+{{ <picture src="steps/mirror.webp" alt="The Transforms card with the Mirror button outlined" caption="Mirror" /> }}
+{{ <picture src="steps/auto-rotate.webp" alt="The Transforms card with Any way outlined in the Auto-rotate row" caption="Auto-rotate" /> }}
+{% </pictures> %}
 
 Zoom and pan
 : `1x` is the main lens. Scroll over the picture to zoom and drag to pan. Dots on the slider mark where a longer lens takes over. On **Auto** the slider covers every lens and switches as you drag. With one lens picked it stays within that lens. The pan pad takes the arrow keys (Shift for bigger steps) and Home centres it.
@@ -103,6 +117,10 @@ Canvas size
   It reloads the driver and asks for your password once. Close OBS first. If the driver can't be reloaded the size stays as it was.
   {% </fold> %}
 
+{% <pictures> %}
+{{ <picture src="steps/canvas-size.webp" alt="The Video settings with the Canvas size menu outlined" /> }}
+{% </pictures> %}
+
 ## Format and bandwidth {#format-and-bandwidth}
 
 Leave this on **Light** unless you have a reason to change it.
@@ -113,6 +131,11 @@ Leave this on **Light** unless you have a reason to change it.
 | **Heavy** | Sharper fast motion. It's MJPEG | USB or strong Wi-Fi |
 
 A phone that can't do Light switches to Heavy.
+
+{% <pictures> %}
+{{ <picture src="steps/format-light.webp" alt="The Stream output card with Light picked and outlined" caption="Light, with its bitrate below" /> }}
+{{ <picture src="steps/jpeg-quality.webp" alt="The Stream output card on Heavy with the JPEG quality slider outlined" caption="Heavy, with its quality below" /> }}
+{% </pictures> %}
 
 Bitrate{{ <button_icon name="gauge" /> }}
 : For Light. **Auto**, a fixed 1 to 100 Mbps, or **Dynamic**, which sends as much as the connection can carry and backs off before the video starts to lag. If that isn't enough it lowers the frame rate too, down to 15.
@@ -134,5 +157,13 @@ Graphics card
   **Vulkan first** is the default. **DirectX 12 first** can use less processor with effects on, and more memory. Intel cards ignore it.
   {% </fold> %}
 
+{% <pictures> %}
+{{ <picture src="steps/graphics-card.webp" alt="The Video settings with the Graphics card menu outlined" /> }}
+{% </pictures> %}
+
 UDP on Wi-Fi
 : Experimental, in Settings on the Streaming tab. Worth a try if Light keeps freezing on Wi-Fi. Switch it off again if it doesn't help. It's encrypted, falls back to the usual connection if a firewall blocks it and isn't used over USB or for Heavy.
+
+{% <pictures> %}
+{{ <picture src="steps/udp-switch.webp" alt="The Streaming settings with the UDP on Wi-Fi switch outlined" /> }}
+{% </pictures> %}
