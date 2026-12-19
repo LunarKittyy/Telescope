@@ -613,7 +613,8 @@ component AddSourceBody inherits VerticalLayout {
                 text: view.step-plugged-note;
                 kind: "status_dim";
             }
-            VerticalLayout {
+            // A kind that's only reached over its cable has no address to type
+            if view.field-label != "": VerticalLayout {
                 spacing: Theme.u(2);
                 Text { text: view.field-label; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; color: Theme.ink; accessible-role: none; }
                 TextField {
@@ -689,7 +690,7 @@ component AddSourceBody inherits VerticalLayout {
                 if (view.paired || view.kind == "" || view.kind == "phone-network") { root.closed(); } else { root.address = ""; root.back(); }
             }
         }
-        if view.address-step: Button {
+        if view.address-step && view.field-label != "": Button {
             text: @tr("Add");
             role: "primary";
             dialog: true;

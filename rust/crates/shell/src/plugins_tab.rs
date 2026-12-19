@@ -19,13 +19,14 @@ pub const DOCS_URL: &str = "https://github.com/LunarKittyy/Telescope/blob/master
 /// Each group's icon on its heading (CATEGORY_LOOK); its colour is the group's hue.
 pub fn group_icon(group: &str) -> &'static str {
     match group {
+        "sources" => "devices",
         "camera" => "camera",
         "look" => "colour",
         "vision" => "skeleton",
         "preview" => "eye",
         "on_screen" => "image",
         "sound" => "mic",
-        "streaming" => "v_stream",
+        "streaming" => "broadcast",
         _ => "plug",
     }
 }

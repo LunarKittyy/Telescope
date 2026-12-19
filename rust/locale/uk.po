@@ -934,6 +934,9 @@ msgstr "Перевірте, чи відправник усе ще працює."
 msgid "Check that the webcam is plugged in."
 msgstr "Перевірте, чи вебкамера підключена."
 
+msgid "Check the cable and go live in Moblin"
+msgstr ""
+
 msgid "Check the cable and start the camera in LensLink"
 msgstr ""
 
@@ -2243,6 +2246,9 @@ msgstr "Загальні"
 msgid "Get LensLink"
 msgstr ""
 
+msgid "Get Moblin"
+msgstr ""
+
 msgid "Get VB-Cable"
 msgstr "Отримати VB-Cable"
 
@@ -2295,6 +2301,9 @@ msgid "Go back to one camera. Use Add camera to set up the others again."
 msgstr "Повернутися до однієї камери. Скористайтеся кнопкою «Додати камеру», щоб налаштувати інші знову."
 
 msgid "Go live in Moblin with the Mobcam stream"
+msgstr ""
+
+msgid "Go live in Moblin with the Mobcam stream. Its video codec has to be H.264/AVC."
 msgstr ""
 
 msgid "Go to the next line."
@@ -3345,10 +3354,10 @@ msgstr "Віддзеркалити для програм, які перевер�
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "Немає вашої мови або помітили текст, що звучить неправильно?"
 
-msgid "Moblin Mobcam"
+msgid "Moblin"
 msgstr ""
 
-msgid "Moblin Mobcam is removed from the source picker."
+msgid "Moblin is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Mode"
@@ -4313,6 +4322,9 @@ msgid "Plug in the iPhone. If it already is, check that iTunes or the Apple Devi
 msgstr ""
 
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
+msgstr ""
+
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 msgstr ""
 
 msgid "Plug it in again to add it"
@@ -6078,7 +6090,7 @@ msgstr "Транслюйте з програм на цьому комп'ютер
 msgid "Stream from the LensLink camera on your iPhone."
 msgstr ""
 
-msgid "Stream from the Moblin app on an iPhone."
+msgid "Stream from the Moblin app on your iPhone over a USB cable."
 msgstr ""
 
 msgid "Stream from webcams and capture cards plugged into this computer."
@@ -6100,9 +6112,6 @@ msgstr "Трансляція"
 msgctxt "status"
 msgid "Streaming"
 msgstr "Транслює"
-
-msgid "Streaming and devices"
-msgstr "Трансляція та пристрої"
 
 #, python-brace-format
 msgid "Streaming at {size} and {fps} fps until the phone cools down."
@@ -6359,7 +6368,8 @@ msgstr "Дотик"
 msgid "Tap Accept on {phone} to finish."
 msgstr ""
 
-msgid "Tap Trust on the iPhone and open LensLink."
+#, python-brace-format
+msgid "Tap Trust on the iPhone and open {app}."
 msgstr ""
 
 msgid "Tap a point"
@@ -6666,6 +6676,9 @@ msgstr ""
 
 msgid "The Linux part that provides the virtual camera"
 msgstr "Компонент Linux, який забезпечує роботу віртуальної камери"
+
+msgid "The Moblin app over a USB cable"
+msgstr ""
 
 msgid "The On Air webhook failed"
 msgstr "Збій вебхука «В ефірі»"
@@ -7045,7 +7058,7 @@ msgstr ""
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Телефону потрібно надсилати H.264 у стандартних кольорах. Вимкніть HEVC, HDR і Log у LensLink."
 
-msgid "The phone needs to send H.264. Set the codec to H.264 in Moblin."
+msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
 msgstr ""
 
 #, python-brace-format
@@ -8864,6 +8877,12 @@ msgstr ""
 
 #, python-brace-format
 msgid "iPhone with LensLink · {ip}"
+msgstr ""
+
+msgid "iPhone with Moblin"
+msgstr ""
+
+msgid "iPhone with Moblin · USB"
 msgstr ""
 
 msgid "iPhone's IP address"
@@ -11273,6 +11292,9 @@ msgstr "∞"
 
 #~ msgid "Stream from the LensLink camera on your phone."
 #~ msgstr "Трансляція з камери LensLink на телефоні."
+
+#~ msgid "Streaming and devices"
+#~ msgstr "Трансляція та пристрої"
 
 #~ msgid "Streaming from webcams and capture cards plugged into this computer."
 #~ msgstr "Трансляція з вебкамер і пристроїв відеозахоплення, підключених до цього комп'ютера."
