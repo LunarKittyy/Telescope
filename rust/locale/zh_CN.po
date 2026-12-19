@@ -932,6 +932,9 @@ msgstr "检查发送端是否仍在运行。"
 msgid "Check that the webcam is plugged in."
 msgstr "检查摄像头是否已插入。"
 
+msgid "Check the cable and start the camera in LensLink"
+msgstr ""
+
 msgid "Check the cable and the phone app."
 msgstr "请检查数据线和手机应用。"
 
@@ -2658,6 +2661,9 @@ msgstr "可包含在问题报告中的配置信息"
 
 msgid "Install"
 msgstr "安装"
+
+msgid "Install Apple Devices or iTunes to use a USB cable."
+msgstr ""
 
 msgid "Install LensLink on the iPhone and start its camera."
 msgstr ""
@@ -6321,6 +6327,9 @@ msgstr "点按"
 msgid "Tap Accept on {phone} to finish."
 msgstr ""
 
+msgid "Tap Trust on the iPhone and open LensLink."
+msgstr ""
+
 msgid "Tap a point"
 msgstr "点击定点"
 
@@ -6618,7 +6627,7 @@ msgstr "AI 尚未做任何更改。"
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "“相机”卡片中已有手机自带的“锐化”和“降噪”。两者同时开启效果会更差。"
 
-msgid "The LensLink camera app over Wi-Fi"
+msgid "The LensLink camera app over Wi-Fi or USB"
 msgstr ""
 
 msgid "The Linux part that provides the virtual camera"

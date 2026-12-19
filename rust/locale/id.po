@@ -932,6 +932,9 @@ msgstr "Pastikan pengirim masih berjalan."
 msgid "Check that the webcam is plugged in."
 msgstr "Pastikan webcam terpasang."
 
+msgid "Check the cable and start the camera in LensLink"
+msgstr ""
+
 msgid "Check the cable and the phone app."
 msgstr "Periksa kabel dan aplikasi ponsel."
 
@@ -2658,6 +2661,9 @@ msgstr "Info tentang penyiapan Anda untuk disertakan dalam laporan bug"
 
 msgid "Install"
 msgstr "Instal"
+
+msgid "Install Apple Devices or iTunes to use a USB cable."
+msgstr ""
 
 msgid "Install LensLink on the iPhone and start its camera."
 msgstr ""
@@ -6321,6 +6327,9 @@ msgstr "Ketuk"
 msgid "Tap Accept on {phone} to finish."
 msgstr ""
 
+msgid "Tap Trust on the iPhone and open LensLink."
+msgstr ""
+
 msgid "Tap a point"
 msgstr "Ketuk titik"
 
@@ -6618,7 +6627,7 @@ msgstr "AI belum mengubah apa pun."
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Kartu Kamera memiliki fitur Penajaman dan Pengurangan noise bawaan ponsel. Menggunakan keduanya akan membuat tampilan lebih buruk."
 
-msgid "The LensLink camera app over Wi-Fi"
+msgid "The LensLink camera app over Wi-Fi or USB"
 msgstr ""
 
 msgid "The Linux part that provides the virtual camera"

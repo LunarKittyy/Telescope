@@ -932,6 +932,9 @@ msgstr "Kiểm tra xem nguồn gửi còn chạy không."
 msgid "Check that the webcam is plugged in."
 msgstr "Kiểm tra xem webcam đã được cắm vào chưa."
 
+msgid "Check the cable and start the camera in LensLink"
+msgstr ""
+
 msgid "Check the cable and the phone app."
 msgstr "Kiểm tra cáp và ứng dụng điện thoại."
 
@@ -2658,6 +2661,9 @@ msgstr "Thông tin về thiết lập của bạn để đưa vào báo cáo l�
 
 msgid "Install"
 msgstr "Cài đặt"
+
+msgid "Install Apple Devices or iTunes to use a USB cable."
+msgstr ""
 
 msgid "Install LensLink on the iPhone and start its camera."
 msgstr ""
@@ -6321,6 +6327,9 @@ msgstr "Chạm"
 msgid "Tap Accept on {phone} to finish."
 msgstr ""
 
+msgid "Tap Trust on the iPhone and open LensLink."
+msgstr ""
+
 msgid "Tap a point"
 msgstr "Chạm vào một điểm"
 
@@ -6618,7 +6627,7 @@ msgstr "AI chưa thay đổi gì cả."
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Thẻ Camera có sẵn tính năng Tăng độ nét và Giảm nhiễu của điện thoại. Sử dụng cả hai sẽ làm giảm chất lượng hình ảnh."
 
-msgid "The LensLink camera app over Wi-Fi"
+msgid "The LensLink camera app over Wi-Fi or USB"
 msgstr ""
 
 msgid "The Linux part that provides the virtual camera"

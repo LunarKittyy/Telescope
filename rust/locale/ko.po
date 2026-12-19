@@ -932,6 +932,9 @@ msgstr "센더가 계속 실행 중인지 확인해 보세요."
 msgid "Check that the webcam is plugged in."
 msgstr "웹캠이 연결되어 있는지 확인해 보세요."
 
+msgid "Check the cable and start the camera in LensLink"
+msgstr ""
+
 msgid "Check the cable and the phone app."
 msgstr "케이블과 휴대폰 앱을 확인하세요."
 
@@ -2658,6 +2661,9 @@ msgstr "버그 신고에 포함할 설정 환경 정보"
 
 msgid "Install"
 msgstr "설치"
+
+msgid "Install Apple Devices or iTunes to use a USB cable."
+msgstr ""
 
 msgid "Install LensLink on the iPhone and start its camera."
 msgstr ""
@@ -6321,6 +6327,9 @@ msgstr "탭"
 msgid "Tap Accept on {phone} to finish."
 msgstr ""
 
+msgid "Tap Trust on the iPhone and open LensLink."
+msgstr ""
+
 msgid "Tap a point"
 msgstr "지점 탭"
 
@@ -6618,7 +6627,7 @@ msgstr "AI가 변경한 내용이 없어요."
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "카메라 카드에는 휴대폰 자체의 선명도 및 노이즈 감소 기능이 있어요. 둘 다 사용하면 화질이 더 안 좋아 보일 수 있어요."
 
-msgid "The LensLink camera app over Wi-Fi"
+msgid "The LensLink camera app over Wi-Fi or USB"
 msgstr ""
 
 msgid "The Linux part that provides the virtual camera"

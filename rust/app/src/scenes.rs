@@ -1759,6 +1759,22 @@ fn lenslink_scenes(scenes: &mut Vec<Scene>) {
             w.call_ui_with("connection", "card", "add-kind-picked", &[json!("lenslink")]);
         })
     }));
+    scenes.push(Scene::new("lenslink-step-plugged", move || {
+        lenslink_setup(dialog(), WIDTH_THREE_COL, 900.0, false, |w| {
+            w.call_ui("connection", "card", "add-source");
+            w.call_ui_with("connection", "card", "add-kind-picked", &[json!("lenslink")]);
+            w.emit(telescope_core::Event::PluggedKindSources { kind: "lenslink".into(), note: String::new(), sources: vec![telescope_core::event::FoundSource {
+                id: "lenslink:usb:1".into(), name: "iPhone".into(), kind: "iPhone with LensLink".into(), address: "USB".into(), icon: "video".into() }] });
+        })
+    }));
+    scenes.push(Scene::new("lenslink-step-cable-note", move || {
+        lenslink_setup(dialog(), WIDTH_THREE_COL, 900.0, false, |w| {
+            w.call_ui("connection", "card", "add-source");
+            w.call_ui_with("connection", "card", "add-kind-picked", &[json!("lenslink")]);
+            w.emit(telescope_core::Event::PluggedKindSources { kind: "lenslink".into(), sources: Vec::new(),
+                note: "Install Apple Devices or iTunes to use a USB cable.".into() });
+        })
+    }));
     scenes.push(Scene::new("lenslink-step-error", move || {
         lenslink_setup(dialog(), WIDTH_THREE_COL, 900.0, false, |w| {
             w.call_ui("connection", "card", "add-source");
