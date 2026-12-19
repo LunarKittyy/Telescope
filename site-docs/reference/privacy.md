@@ -26,7 +26,7 @@ Someone on your network can still see that a stream is running and roughly how m
 
 ## Data I can see {#data-i-see}
 
-- The number of downloads
+- Aggregate number of downloads and views reported by GitHub and Cloudflare
 
 ## Permissions on the phone {#permissions}
 
