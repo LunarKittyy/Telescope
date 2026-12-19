@@ -8,7 +8,7 @@ set -uo pipefail
 
 [ "${CI:-}" = true ] || { echo "Only for a CI machine: it hides Homebrew and replaces Telescope's settings" >&2; exit 2; }
 zip=${1:?the zip}
-lenslink=${2:?LensLink's folder}
+lenslink=${2:?the test phone folder}
 out=${3:?the output folder}
 mkdir -p "$out"
 downloads=${HOME:?}/Downloads
