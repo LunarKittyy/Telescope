@@ -4,7 +4,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use telescope_core::adb::{parse_devices, Device, Limits, Ran};
 use telescope_core::i18n::tr;
 
 pub const PAIR_BROADCAST_ACTION: &str = "com.telescope.action.PAIR";
@@ -14,9 +15,6 @@ pub const ADB_PORT: u16 = 5037;
 /// False in test builds, so no test reaches a plugged-in phone by accident.
 pub const REAL_DEVICES: bool = !cfg!(any(test, feature = "stand-in-devices"));
 const RUN_TIMEOUT: Duration = Duration::from_secs(10);
-/// Windows gives each console program a window of its own unless asked not to (CREATE_NO_WINDOW).
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// What a command came back with: (exit code, stdout, stderr); -1 couldn't run, -2 timed out.
 pub type Outcome = (i32, String, String);
@@ -172,64 +170,18 @@ fn server_first(cmd: &[String], ensure_server: &dyn Fn(), execute: &dyn Fn(&[Str
 
 fn execute(cmd: &[String], timeout: Duration, input: Option<&[u8]>) -> Outcome {
     let Some((program, args)) = cmd.split_first() else { return (-1, String::new(), "nothing to run".into()) };
-    let mut command = Command::new(program);
-    command.args(args).stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
-    hide_window(&mut command);
-    let mut child = match command.spawn() {
-        Ok(c) => c,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (-1, String::new(), format!("Not found: {program}")),
-        Err(e) => return (-1, String::new(), e.to_string()),
-    };
-    // Feed stdin on its own thread too, then close it so the command sees the end
-    if let (Some(input), Some(mut stdin)) = (input, child.stdin.take()) {
-        let input = input.to_vec();
-        std::thread::spawn(move || {
-            let _ = std::io::Write::write_all(&mut stdin, &input);
-        });
-    }
-    // Read both pipes on their own threads so a chatty command can't fill one and stall
-    let mut stdout = child.stdout.take();
-    let mut stderr = child.stderr.take();
-    let out = std::thread::spawn(move || read_all(stdout.as_mut()));
-    let err = std::thread::spawn(move || read_all(stderr.as_mut()));
-    let started = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
-            Ok(None) if started.elapsed() < timeout => std::thread::sleep(Duration::from_millis(5)),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break None;
-            }
-        }
-    };
-    let (out, err) = (out.join().unwrap_or_default(), err.join().unwrap_or_default());
-    match status {
-        None => (-2, String::new(), "Timed out".into()),
-        Some(status) => match (String::from_utf8(out), String::from_utf8(err)) {
+    // All of what it says, however long that takes to arrive once it ended
+    let limits = Limits { time: timeout, drain: Duration::MAX, output: usize::MAX, stop: None };
+    match telescope_core::adb::run(telescope_core::adb::command(program, args), input, &limits) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (-1, String::new(), format!("Not found: {program}")),
+        Err(e) => (-1, String::new(), e.to_string()),
+        Ok(Ran { status: None, .. }) => (-2, String::new(), "Timed out".into()),
+        Ok(Ran { status: Some(status), out, err }) => match (String::from_utf8(out), String::from_utf8(err)) {
             (Ok(o), Ok(e)) => (status.code().unwrap_or(-1), o, e),
             _ => (-1, String::new(), "output isn't text".into()),
         },
     }
 }
-
-fn read_all(pipe: Option<&mut impl std::io::Read>) -> Vec<u8> {
-    let mut buf = Vec::new();
-    if let Some(p) = pipe {
-        let _ = p.read_to_end(&mut buf);
-    }
-    buf
-}
-
-#[cfg(windows)]
-fn hide_window(command: &mut Command) {
-    use std::os::windows::process::CommandExt;
-    command.creation_flags(CREATE_NO_WINDOW);
-}
-
-#[cfg(not(windows))]
-fn hide_window(_command: &mut Command) {}
 
 // adb's first command starts a background server that outlives whoever ran it. On Windows a running adb.exe locks its
 // folder, so this app starts the server itself as its own child and stops it at quit. A server another program runs
@@ -255,10 +207,9 @@ pub fn ensure_adb_server() {
 }
 
 fn server_command(exe: &Path) -> Command {
-    let mut command = Command::new(exe);
     // "nodaemon" keeps the server in this process instead of the detached copy adb forks by default
-    command.args(["nodaemon", "server"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    hide_window(&mut command);
+    let mut command = telescope_core::adb::command(exe, ["nodaemon", "server"]);
+    command.stdout(Stdio::null()).stderr(Stdio::null());
     command
 }
 
@@ -310,25 +261,10 @@ pub struct Adb {
 /// The lines of `adb devices -l` that are a phone on a cable (or an emulator). adb on Linux and macOS names each cable's
 /// `usb:` port, and a phone without one isn't on a cable. Windows adb names none: there wireless debugging is told by its
 /// serial, `host:port` or an mDNS name.
-fn on_cable(out: &str, windows: bool) -> Vec<(String, String, String)> {
-    let ports_named = !windows || out.lines().skip(1).any(|line| line.split_whitespace().any(|p| p.starts_with("usb:")));
-    out.lines().skip(1).filter_map(|line| {
-        let parts: Vec<&str> = line.split_whitespace().collect();
-        if parts.len() < 2 || is_wireless_serial(parts[0]) {
-            return None;
-        }
-        let on_cable = parts[2..].iter().any(|p| p.starts_with("usb:"));
-        if ports_named && !on_cable && !parts[0].starts_with("emulator-") {
-            return None;
-        }
-        let model = parts[2..].iter().find_map(|p| p.strip_prefix("model:")).unwrap_or("");
-        Some((parts[0].to_string(), parts[1].to_string(), model.replace('_', " ")))
-    }).collect()
-}
-
-/// Wireless debugging serials: `host:port` (also IPv6) or an mDNS `<id>._adb-tls-connect._tcp` name.
-fn is_wireless_serial(serial: &str) -> bool {
-    serial.contains(':') || serial.contains("._adb-tls-")
+fn on_cable(out: &str, windows: bool) -> Vec<Device> {
+    let devices = parse_devices(out);
+    let ports_named = !windows || devices.iter().any(|d| d.usb_port);
+    devices.into_iter().filter(|d| !d.wireless() && (!ports_named || d.usb_port || d.serial.starts_with("emulator-"))).collect()
 }
 
 impl Adb {
@@ -362,8 +298,8 @@ impl Adb {
         }
     }
 
-    /// (serial, state, model) for each phone on a cable (or an emulator) in `adb devices -l`. model is what adb names it, or "".
-    fn cable_devices(&self) -> Vec<(String, String, String)> {
+    /// Each phone on a cable (or an emulator) in `adb devices -l`.
+    fn cable_devices(&self) -> Vec<Device> {
         let (rc, out, _) = self.run(None, &["devices", "-l"], RUN_TIMEOUT);
         if rc != 0 {
             return Vec::new();
@@ -373,12 +309,12 @@ impl Adb {
 
     /// (serial, state) for everything on a cable adb sees: "device" (usable), "unauthorized", "offline", ...
     pub fn device_states(&self) -> Vec<(String, String)> {
-        self.cable_devices().into_iter().map(|(serial, state, _)| (serial, state)).collect()
+        self.cable_devices().into_iter().map(|d| (d.serial, d.state)).collect()
     }
 
     /// (serial, state, model) for everything on a cable adb sees; model is what `adb devices -l` names it, or "".
     pub fn device_models(&self) -> Vec<(String, String, String)> {
-        self.cable_devices()
+        self.cable_devices().into_iter().map(|d| (d.serial, d.state, d.model)).collect()
     }
 
     /// The phone's own model name, which `adb devices -l` mangles; "" if adb can't say.
@@ -389,7 +325,7 @@ impl Adb {
 
     /// Serials of devices that accepted USB debugging.
     pub fn devices(&self) -> Vec<String> {
-        self.device_states().into_iter().filter(|(_, s)| s == "device").map(|(serial, _)| serial).collect()
+        self.cable_devices().into_iter().filter(Device::ready).map(|d| d.serial).collect()
     }
 
     /// The same port on both sides; (ok, what happened).
@@ -672,7 +608,7 @@ mod tests {
         let output = "List of devices attached\n\
             win-cable              device product:p model:Pixel_7 transport_id:1\n\
             192.168.1.9:5555       device product:p model:Pixel_7 transport_id:2\n";
-        let serials = |windows| on_cable(output, windows).into_iter().map(|(serial, _, _)| serial).collect::<Vec<_>>();
+        let serials = |windows| on_cable(output, windows).into_iter().map(|d| d.serial).collect::<Vec<_>>();
         assert_eq!(serials(true), ["win-cable"], "Windows adb names no ports");
         assert!(serials(false).is_empty(), "elsewhere a phone without a usb: port isn't on a cable");
     }
