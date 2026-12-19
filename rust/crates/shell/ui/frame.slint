@@ -322,12 +322,14 @@ component BannerBody inherits HorizontalLayout {
         if data.text != "": Text { text: data.text; accessible-label: root.live ? self.text : ""; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; wrap: word-wrap; line-height-factor: Theme.line-factor(self.font-size); }
         if data.details != "": Well {
             background: Theme.well;
-            HorizontalLayout {
-                padding-left: Theme.u(4);
-                padding-right: Theme.u(4);
-                padding-top: Theme.u(3);
-                padding-bottom: Theme.u(3);
-                TextInput { text: data.details; accessible-value: root.live ? self.text : ""; read-only: true; font-family: Theme.mono; font-size: Theme.body; color: Theme.ink; wrap: word-wrap; }
+            // As tall as the command wraps to: a Rectangle doesn't take its height from a wrapped text by itself
+            height: command.preferred-height + 2 * Theme.u(3);
+            command := TextInput {
+                x: Theme.u(4);
+                y: Theme.u(3);
+                width: parent.width - 2 * Theme.u(4);
+                height: self.preferred-height;
+                text: data.details; accessible-value: root.live ? self.text : ""; read-only: true; font-family: Theme.mono; font-size: Theme.body; color: Theme.ink; wrap: word-wrap;
             }
         }
     }
