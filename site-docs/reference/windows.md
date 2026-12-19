@@ -30,12 +30,14 @@ Only an admin can change either folder.
 
 ## Updating the driver {#update}
 
-Upgraded to Windows 11 with the old driver, or installed it with an older Telescope? **Virtual camera & phone** in Settings shows **Update**, which puts the Windows 11 camera in and takes UnityCapture out so apps don't list Telescope twice.
+Upgraded to Windows 11 with the old driver, or installed it with an older Telescope? **Virtual camera & phone** in Settings shows **Update**. It puts the Windows 11 camera in and removes UnityCapture. Apps then list Telescope once.
 
 A camera called **Unity Video Capture** is Telescope from an older version. Click **Rename** there.
 
 {% <fold title="Keeping the older driver on Windows 11"> %}
-Set the environment variable `TELESCOPE_VCAM` to `unitycapture` before starting Telescope (System Properties, **Environment Variables**) and click **Install driver**. Telescope then streams to UnityCapture as on Windows 10. Apps list both cameras while the Windows 11 one is still installed: Telescope uses the one without "(Windows Virtual Camera)". Remove the variable to undo it.
+Set the environment variable `TELESCOPE_VCAM` to `unitycapture` (System Properties, **Environment Variables**), start Telescope and click **Install driver**. Telescope then streams to UnityCapture as on Windows 10.
+
+Apps list both cameras while the Windows 11 one is still installed. Pick the one without "(Windows Virtual Camera)". Remove the variable to undo it.
 {% </fold> %}
 
 ## While Telescope is closed {#closed}
@@ -44,4 +46,4 @@ On Windows 11 the camera stays in every app's list. It shows the default wait sc
 
 ## The installer {#installer}
 
-`TelescopeSetup.exe` isn't signed with a code signing certificate yet, so Windows warns about it. See [the install is blocked](@/troubleshooting/install-blocked.md).
+Windows warns about `TelescopeSetup.exe` because it isn't signed with a code signing certificate yet. See [the install is blocked](@/troubleshooting/install-blocked.md).

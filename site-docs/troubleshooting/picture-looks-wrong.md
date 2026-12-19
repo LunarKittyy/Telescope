@@ -1,6 +1,6 @@
 +++
 title = "The picture is black or looks wrong: Telescope"
-description = "A black, blank, frozen, mirrored or upside down picture, or wrong colours."
+description = "A black, blank, frozen, mirrored, sideways or upside down picture, or wrong colours."
 weight = 7
 
 [extra]
@@ -8,7 +8,7 @@ nav = "The picture is black or looks wrong"
 group = "While streaming"
 hint = "Black, frozen, mirrored or the wrong colours"
 h1 = "The picture is black or looks wrong"
-lede = "What you see in the other app is the clue."
+lede = "Look for what you see in the other app or in Telescope."
 covers = ["rust/crates/outputs/src", "rust/crates/core/src/gpu_marker.rs"]
 checked = "8ca8eafdf"
 +++
@@ -16,26 +16,26 @@ checked = "8ca8eafdf"
 {% <first> %}
 ## It shows the wait screen or a blank picture {#blank}
 
-- Telescope has to be running and streaming. Click **Start streaming**.
-- On Linux, pick **Telescope** in the app, not **OBS Virtual Camera**. That one stays blank until OBS sends to it.
-- If a browser tab or app had the camera open before you started, quit it fully and open it again.
+- Click **Start streaming** in Telescope. Other apps only get a picture while it streams.
+- On Linux pick **Telescope** in the app, not **OBS Virtual Camera**. That one is blank until OBS sends a picture to it.
+- Quit the other app fully and open it again if it was open before you started.
 {% </first> %}
 
 ## The picture is mirrored {#mirrored}
 
-Most video call apps mirror your own preview, and others see you the right way round. To flip the picture itself use **Mirror** on the **Transforms** card. **Mirror** on the wait screen is for apps that flip it.
+Most call apps only mirror your own preview. Others see you the right way round. Switch on **Mirror** on the **Transforms** card if they don't.
 
 ## It's sideways or upside down {#rotated}
 
-Turn **Auto-rotate** on the **Transforms** card on, or pick the angle yourself.
+Set **Auto-rotate** on the **Transforms** card to **Any way**, or pick the angle above it.
 
 ## The colours are wrong {#colours}
 
-Check **White balance** on the **Camera** card (set it back to **Auto**), and whether a filter or **Colour grading** is on. Each card has a Reset button in its header.
+Set **White balance** on the **Camera** card back to **Auto**. Then check whether a filter or **Colour grading** is on. The Reset button in a card's header sets that card back to default.
 
 ## A webcam or capture card shows black {#capture}
 
-Check the camera's HDMI output is clean (no menus on top) and set to a resolution the capture card accepts, then pick that resolution on the **Webcam** card.
+Set the camera's HDMI output to a resolution the capture card accepts and pick the same one on the **Webcam** card. [Capture cards](@/guides/webcam-capture-card-dslr.md#capture-card) has the camera's other settings.
 
 ## The window or effects look wrong on Windows {#graphics}
 
@@ -45,21 +45,19 @@ Open **Video** in Settings, set **Graphics API** to **DirectX 12 first** and res
 : Hardware acceleration has nothing to work with. Telescope still decodes Light on the processor.
 
 "Telescope switched graphics card"
-: The last start closed while opening the card, or it couldn't draw the window. Telescope uses another one, or the processor, until 3 starts or a day have passed, then tries it again. A driver update also gives it another go.
-
-{% <fold title="Forget the skipped card now"> %}
-Delete `gpu_skipped.json` from Telescope's settings folder (`%APPDATA%\Telescope` on Windows, `~/.config/telescope` on Linux) and start Telescope again. If the card keeps failing, the wait doubles each time, up to 48 starts or 16 days.
-{% </fold> %}
+: Telescope closed while it was opening that card last time. It uses another card or the processor for 3 starts or a day, then tries the card again. Updating the graphics driver makes it try sooner.
 
 Telescope uses the other graphics card
-: Pick it under **Graphics card** in **Video** settings and restart. With **Automatic**, Windows' own setting decides (**Settings**, **System**, **Display**, **Graphics**). With no setting there, or **Let Windows decide**, Telescope takes the high performance card. **Power saving** keeps everything on the integrated one.
+: Pick the right one under **Graphics card** in **Video** settings and restart. **Automatic** follows what Windows has set for Telescope (**Settings**, **System**, **Display**, **Graphics**) and takes the high performance card if there's nothing set.
 
-{% <fold title="Making Windows convert the picture on the graphics card"> %}
-With no effects on, Windows converts the picture on the processor. Set the variable `TELESCOPE_PLAIN_ON_CARD` to `1` (`setx TELESCOPE_PLAIN_ON_CARD 1`) to use the card. On some cards that uses more processor, not less.
+{% <fold title="Forget the skipped card now"> %}
+Delete `gpu_skipped.json` from Telescope's settings folder (`%APPDATA%\Telescope` on Windows, `~/.config/telescope` on Linux) and start Telescope again. The wait doubles each time the card fails again, up to 48 starts or 16 days.
 {% </fold> %}
 
-## Controls are greyed out {#greyed}
+{% <fold title="Making Windows convert the picture on the graphics card"> %}
+With no effects on, Windows converts the picture on the processor. Set the variable `TELESCOPE_PLAIN_ON_CARD` to `1` (`setx TELESCOPE_PLAIN_ON_CARD 1`) to use the card. Some cards use more processor that way.
+{% </fold> %}
 
-See [missing lenses and controls](@/troubleshooting/missing-lenses-and-controls.md).
+## None of this helped {#ask}
 
-Still stuck? [Report it](@/troubleshooting/report-a-bug.md).
+[Report it](@/troubleshooting/report-a-bug.md) with a screenshot of what the other app shows. For a setting you can't change see [missing lenses and controls](@/troubleshooting/missing-lenses-and-controls.md).

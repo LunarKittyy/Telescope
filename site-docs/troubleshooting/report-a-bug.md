@@ -8,18 +8,20 @@ nav = "Report a bug"
 group = "The app itself"
 hint = "What to send and where"
 h1 = "Report a bug"
-lede = "Copy the diagnostics, then tell me what you did and what happened."
+lede = "Copy the diagnostics, then write down what you did and what happened."
 covers = ["CONTRIBUTING.md", "rust/crates/core/src/diagnostics.rs"]
 checked = "8ca8eafdf"
 +++
 
 ## Copy the diagnostics {#copy .step}
 
-Open Settings on the computer, go to **Updates & About** and click **Report a bug**. It copies the diagnostics and opens the bug form on GitHub for you to paste them into. **Copy diagnostics** and **Open log** are there too.
+Open Settings on the computer, go to **Updates & About** and click **Report a bug**. It copies the diagnostics and opens the bug form on GitHub.
 
-For a problem on the phone, the phone app's settings have **Copy diagnostics** as well.
+Do it **while the problem is happening** if it's about the stream.
 
-Addresses, pairing tokens and your home folder are left out. Have a quick read before you post it anyway.
+For a problem on the phone, copy the diagnostics in the phone app's settings too.
+
+Addresses, pairing tokens and your home folder are left out. Read it through before you post it anyway.
 
 {% <trouble> %}
 Telescope won't open
@@ -28,11 +30,11 @@ Telescope won't open
 
 ## Post it {#post .step}
 
-Open a [bug report](https://github.com/LunarKittyy/Telescope/issues/new?template=bug.yml) and add:
+You need a GitHub account. Paste the diagnostics into the [bug form](https://github.com/LunarKittyy/Telescope/issues/new?template=bug.yml) and add:
 
 - what you did, what you expected and what happened
-- your computer's system and your phone
-- copy the diagnostics **while the problem is happening**, if it's about the stream
+- your phone and your computer's system
+- the exact message, if there was one
 
 ## A question rather than a bug {#question}
 

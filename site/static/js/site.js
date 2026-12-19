@@ -14,11 +14,19 @@
   addEventListener("scroll", onScroll, { passive: true });
   addEventListener("resize", onScroll);
 
+  // The menu on a small screen closes on Escape and on a click next to it
+  const menu = $("header .menu");
+  addEventListener("keydown", e => { if (e.key === "Escape" && menu?.open) { menu.open = false; $("summary", menu).focus(); } });
+  addEventListener("click", e => { if (menu?.open && !menu.contains(e.target)) menu.open = false; });
+
   // Side list and contents: always open on a wide screen, folded on a small one
   const wide = matchMedia("(min-width: 1101px)");
   const fold = () => $$(".side > details, .toc > details").forEach(d => d.open = wide.matches);
   wide.addEventListener("change", fold);
   fold();
+  // The list can be longer than the screen: bring the page you're on into view
+  const current = $(".side a[aria-current]"), list = current?.closest("details");
+  if (wide.matches && list && current.offsetTop + current.offsetHeight > list.clientHeight) list.scrollTop = current.offsetTop - list.clientHeight / 2;
 
   // Code blocks get a copy button. Lines break between the words of a command or after the slashes of a long address
   $$(".body pre > code").forEach(code => {

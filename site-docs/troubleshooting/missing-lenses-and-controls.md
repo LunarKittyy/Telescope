@@ -8,36 +8,35 @@ nav = "Missing lenses and controls"
 group = "Features"
 hint = "What your phone shares with other apps"
 h1 = "Which lenses and controls your phone shares"
-lede = "Phone makers choose what apps other than their own camera app get. Telescope shows what your phone hands over."
+lede = "Phone makers decide which lenses and controls other apps get. Telescope shows everything your phone shares with it."
 covers = ["docs/device-compatibility.md", "android/app/src/main/kotlin/com/telescope"]
 checked = "8ca8eafdf"
 +++
 
 {% <first> %}
-## A control is greyed out {#greyed}
-
-The lens you're on doesn't support it. Some front cameras and telephoto lenses have no manual exposure or white balance. Hover **Full manual control** or **Limited manual control** on the **Camera** card to see what the lens can do. Switching to another lens may bring it back.
-{% </first> %}
-
 ## A lens is missing {#lens}
 
-Telescope asks Android for its cameras, including the separate lenses behind a combined one, and lists what it gets. If the phone has a lens but apps can't open it, Telescope can't either. Some phones keep the telephoto or macro lens for their own camera app. [Tested phones](@/reference/tested-phones.md) shows what people have found.
+Some phones reserve the ultra-wide, telephoto or macro lens for their own camera app. Telescope can't open a lens the phone doesn't share.
 
-## Brightness is greyed out {#brightness}
+Look for yours on [Tested phones](@/reference/tested-phones.md) to see what others have found.
+{% </first> %}
 
-It only works while **Exposure** is on **Auto**.
+## A control is greyed out {#greyed}
 
-## Hold is greyed out {#hold}
+Try another lens. Some front cameras and telephoto lenses have no manual exposure or white balance. Hover **Full manual control** or **Limited manual control** on the **Camera** card to see what the current lens can do.
 
-The lens can't lock automatic exposure either.
+Brightness
+: Only works while **Exposure** is on **Auto**.
 
-## Zoom and Pan are greyed out on the Transforms card {#zoom}
+Hold
+: This lens can't lock the automatic exposure, focus or white balance.
 
-Auto framing is moving them. Switch it off on its card and your own zoom and pan return.
+Zoom and Pan on the **Transforms** card
+: Auto framing is moving them. Switch it off on its card to use your own zoom and pan.
 
 ## Everything in the phone's Preview is greyed out {#preview}
 
-The computer is running an older Telescope that doesn't accept changes from the phone. Update it, so both sides match.
+The computer has an older Telescope that doesn't accept changes from the phone. Update it to the same version.
 
 ## A webcam isn't in the list {#webcam-list}
 
@@ -46,14 +45,16 @@ The computer is running an older Telescope that doesn't accept changes from the 
 - A camera that only offers H.264, or another format Telescope can't read, is left out. So are virtual cameras, like OBS Virtual Camera.
 - On Windows a camera that only newer-style (Media Foundation) apps can open, like a phone through Phone Link, isn't listed either.
 
+You may have hidden it too:
+
 {% <upcoming version="5.4.0"> %}
-Also check its eye isn't crossed out in the **Sources** tab.
+Open Settings, go to **Sources** and click the crossed-out eye next to the webcam.
 {% </upcoming> %}
 
 ## A webcam setting does nothing {#webcam}
 
-Some webcams list a setting they ignore, or only take it in some modes. Pan and tilt usually only move once you've zoomed in, and exposure time only works with **Exposure** on **Manual**. **Reset** restores the camera's defaults.
+Some webcams list a setting and ignore it. Others only take it in one mode. Pan and tilt usually need some zoom first and exposure time needs **Exposure** on **Manual**. **Reset** restores the camera's defaults.
 
-## Help others {#report}
+## Your phone isn't on the list {#report}
 
-If your phone isn't on [the list](@/reference/tested-phones.md), or it's wrong, a report there helps the next person. [Help out](@/help-out.md) says how.
+[Tell me how it does](@/help-out.md#phones), even if all you tried was one stream. It helps the next person with the same phone.

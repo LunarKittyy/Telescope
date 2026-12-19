@@ -25,18 +25,18 @@ It still stops
 
 ## Turn the screen dark, or off {#screen .step}
 
-While Telescope is open the screen stays on, because Android only runs Wi-Fi at full speed with the screen on. Pick one:
+Android only runs Wi-Fi at full speed with the screen on. That's why the screen is on all the time while Telescope is open. Pick one:
 
-- **Black screen** (next to **Preview**) turns the screen black and dim. Double tap or press Back to wake it, a single tap shows the status for a few seconds. It saves battery on OLED screens.
-- **Power button:** the stream carries on with the screen off.
+- **Black screen** (next to **Preview**) turns the screen black and dim. It saves battery on OLED screens. A single tap shows the status for a few seconds. Double tap or press Back to wake it.
+- **The power button** turns the screen off. The stream carries on.
 
 ## Give it power and air {#power .step}
 
-A long stream drains the battery and warms the phone. Plug it into a charger, take off a thick case and keep it out of the sun. The **Phone** card on the computer warns you when the charger can't keep up.
+A long stream drains the battery and warms the phone. Plug it into a charger, take off a thick case and don't leave it in the sun. The **Phone** card on the computer warns you when the charger can't give enough power.
 
 ## Set alerts {#alerts .step}
 
-On the computer, the **Phone** card can warn you, or stop the stream, at a battery level or temperature you pick.
+The **Phone** card on the computer can warn you or stop the stream at a battery level or temperature you pick.
 
 ## Start it without touching the phone {#wait .step}
 
@@ -44,4 +44,4 @@ Turn on **Wait for my computer** in the phone app. You can then start the camera
 
 ## Use a cable {#cable}
 
-Over USB there's no Wi-Fi to drop. See [USB](@/reference/connection.md#usb). If the cable is in but Telescope still uses Wi-Fi, hover the status line in the **Connection** card to see why.
+Over USB there's no Wi-Fi to drop. See [USB](@/reference/connection.md#usb). Hover the status line in the **Connection** card to see why if the cable is in and Telescope still uses Wi-Fi.

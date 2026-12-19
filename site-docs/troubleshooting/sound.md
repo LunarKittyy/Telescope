@@ -8,7 +8,7 @@ nav = "No sound, or it sounds bad"
 group = "While streaming"
 hint = "No microphone, echo or a thin voice"
 h1 = "No sound, or it sounds bad"
-lede = "The phone's mic reaches other apps as a microphone on the computer. Here is where it goes missing."
+lede = "Start with the microphone you picked in the other app. The phone's mic has its own name there."
 covers = ["rust/crates/audio/src"]
 checked = "8ca8eafdf"
 +++
@@ -18,21 +18,23 @@ checked = "8ca8eafdf"
 
 {% <tabs group="os" label="Your system"> %}
 {% <tab key="linux" name="Linux"> %}
-In your call app choose **Telescope Microphone**. Telescope creates it through PulseAudio or PipeWire while the mic is on.
+In your call app choose **Telescope Microphone**. It's only there while the mic is on in Telescope.
 {% </tab> %}
 {% <tab key="windows" name="Windows"> %}
-Windows needs the free [VB-Audio Virtual Cable](https://vb-audio.com/Cable/). Click **Install VB-Cable** on the **Microphone** card, confirm the admin prompt and restart the computer. Then pick **CABLE Output** as the microphone in your call app, and switch the mic off and on again in Telescope.
+In your call app choose **CABLE Output**.
+
+Not in the list? Windows needs the free [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) for it. Click **Install VB-Cable** on the **Microphone** card, confirm the admin prompt and restart the computer. Then switch the mic off and on again in Telescope.
 {% </tab> %}
 {% </tabs> %}
 
-Already open apps may need quitting fully and opening again.
+Quit the call app fully and open it again if it was already open.
 {% </first> %}
 
 ## Nothing moves on the level meter {#meter}
 
 - Turn the mic on in the **Microphone** card.
 - Allow the microphone for Telescope on the phone.
-- Make sure **Mute** is off. It's in the card and the tray menu.
+- Switch **Mute** off. It's on the card and in the tray menu.
 
 ## Too quiet {#quiet}
 
@@ -40,18 +42,20 @@ Raise **Gain**, or turn on **Auto level** to even out quiet and loud speech. **M
 
 ## The meter turns red {#loud}
 
-The sound is clipping. Lower **Gain**. Yellow only means the limiter is holding loud moments down.
+The sound is too loud and distorts. Lower **Gain**. Yellow is fine and only means loud moments are being held down.
 
 ## Thin, robotic or cutting out {#thin}
 
-Two noise removers may be fighting. If **Noise reduction** is on in Telescope, switch off the noise suppression in Discord, Zoom or your call app. Or do it the other way round.
+Two noise removers are often working on the same sound. Use either **Noise reduction** in Telescope or the noise suppression in your call app and switch the other one off.
 
 ## Echo {#echo}
 
 Your speakers are reaching the phone's mic. Use headphones, or turn on echo cancellation in your call app.
 
-## Smart App Control on Windows {#sac}
+## The log mentions "os error 4551" (Windows) {#sac}
 
-If only the sound is missing and the log mentions "os error 4551", see [the install is blocked](@/troubleshooting/install-blocked.md#windows).
+Smart App Control blocked the library that plays the phone's sound. See [the install is blocked](@/troubleshooting/install-blocked.md#windows).
 
-Still stuck? [Report it](@/troubleshooting/report-a-bug.md). For setting it up from the start see [the phone as a microphone](@/guides/phone-microphone.md).
+## None of this helped {#ask}
+
+[The phone as a microphone](@/guides/phone-microphone.md) goes through the setup from the start. You can also [report it](@/troubleshooting/report-a-bug.md).

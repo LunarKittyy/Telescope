@@ -16,12 +16,14 @@ checked = "8ca8eafdf"
 {% <first> %}
 ## A card or setting is gone {#gone}
 
-Its plugin is switched off. Click the settings button next to **Start streaming** and open **Plugins** (the tab reads **Plugins (2 off)** or similar when something is off). Switch it on, or click **Reset to defaults**, then **Restart now**.
+Its plugin is switched off. Click the settings button next to **Start streaming**, open **Plugins**, switch it on and click **Restart now**. The **Off** filter shows only the ones that are off.
 {% </first> %}
 
 ## A shortcut does nothing {#nothing}
 
-Its control is greyed out or hidden right now: no phone, a manual slider while Auto is on, or **Mute** with the mic off. Running its command with `--action` in a terminal prints why.
+Its control is greyed out or hidden right now. That happens without a phone, with a manual slider while Auto is on, or with **Mute** while the mic is off.
+
+To see the exact reason, right-click the shortcut, pick **Copy command line** and run that in a terminal.
 
 ## "Another app already uses this key" (Windows) {#key-taken}
 
@@ -29,18 +31,32 @@ Windows gives the key to the other program, even with Telescope in front. Pick a
 
 ## Shortcuts only work inside Telescope (Linux) {#global}
 
-Your desktop has no global shortcuts support (Plasma 5.27 or later, GNOME 48 or later and Hyprland do), or you declined it when the desktop asked. On Plasma, **Open** next to **Desktop shortcut settings** sets the key. On other desktops, right-click the shortcut, pick **Copy command line** and bind that in your desktop's keyboard settings. See [keyboard shortcuts](@/reference/desktop-app.md#keyboard-shortcuts).
+Keys that work everywhere go through your desktop. Not every desktop has that.
+
+Plasma, GNOME or Hyprland
+: It works on Plasma 5.27, GNOME 48 and Hyprland or newer. The desktop asks once and you may have declined it. On Plasma click **Open** next to **Desktop shortcut settings** to set the key.
+
+Other desktops
+: Right-click the shortcut, pick **Copy command line** and bind that command to a key in your desktop's keyboard settings.
+
+[Keyboard shortcuts](@/reference/desktop-app.md#keyboard-shortcuts) has the rest.
 
 ## A plugin asks for a download, or the download fails {#download}
 
-Plugins that find people (Background, Auto framing and Expose for my face) need a one-time download, and a new Telescope can need a newer one. Click **Download** on the card. If it fails, check this computer can reach GitHub, or take the vision pack zip from the [release page](https://github.com/LunarKittyy/Telescope/releases) and add it with **Install** on the **Plugins** tab.
+Plugins that find people, like Background and Auto framing, need a one-time download from GitHub. Click **Download** on the card. A new Telescope can need it again.
+
+If that fails, get the vision pack zip for your system from the [releases page](https://github.com/LunarKittyy/Telescope/releases) and add it with **Install** on the **Plugins** tab.
 
 ## "MediaPipe didn't load on this computer." {#mediapipe}
 
-It only runs on 64-bit Intel and AMD processors. On Linux it also needs two graphics libraries, which your graphics drivers usually bring. If **Copy diagnostics** shows `libEGL.so.1 missing` or `libGLESv2.so.2 missing`, install `libegl1` and `libgles2` (Debian, Ubuntu) or `libglvnd-egl` and `libglvnd-gles` (Fedora), then restart Telescope.
+It needs a 64-bit Intel or AMD processor.
+
+On Linux a graphics library can be missing too. If **Copy diagnostics** shows `libEGL.so.1 missing` or `libGLESv2.so.2 missing`, install `libegl1` and `libgles2` (Debian, Ubuntu) or `libglvnd-egl` and `libglvnd-gles` (Fedora), then restart Telescope.
 
 ## A plugin you added won't switch on {#added}
 
-Its tile says why. See [plugins](@/reference/plugins.md).
+Its tile on the **Plugins** tab shows the reason. [Plugins](@/reference/plugins.md#when-an-added-plugin-wont-switch-on) explains each one.
 
-Still stuck? [Report it](@/troubleshooting/report-a-bug.md).
+## None of this helped {#ask}
+
+[Report it](@/troubleshooting/report-a-bug.md) with the name of the shortcut or plugin.

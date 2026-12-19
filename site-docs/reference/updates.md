@@ -21,18 +21,26 @@ Pick **Stable** or **Nightly** under **Updates & About** in Settings. Stable is 
 
 ## On the computer {#desktop}
 
-An **Update** button appears at the top and installs in one click, not while streaming. If an update is cut short or the new version won't start, the next launch finishes it or restores the old one.
+An **Update** button appears at the top and installs in one click. Stop streaming before you click it.
 
-A copy installed for the whole system, such as by a distro package, is updated the way you installed it.
+If an update is cut short or the new version won't start, the next launch finishes it or restores the old one.
+
+You update a copy installed for the whole system, like one from a distro package, the way you installed it.
 
 {% <fold title="Updating an unzipped Windows copy"> %}
-Updating installs the new version for your user (Start menu entry and uninstaller, no admin) and deletes the unzipped folder. Only Telescope's own files go. Settings, paired phones and adb come along, and a desktop shortcut is swapped for one to the installed copy. Copies on a USB stick or network drive update in place. Elsewhere, tick **Keep this copy where it is** in Updates.
+Updating installs the new version for your user, with a Start menu entry and an uninstaller, and deletes the unzipped folder. It doesn't need admin and only deletes Telescope's own files. Settings, paired phones and adb move along. A desktop shortcut then points to the installed copy.
+
+Copies on a USB stick or network drive update in place. Anywhere else, tick **Keep this copy where it is** in Updates to get that too.
 {% </fold> %}
 
 ## On the phone {#phone}
 
-The update card downloads, checks and installs the new app. If the phone is behind the computer, the computer's **Connection** card mentions it, with a button to update it over USB.
+The update card downloads, checks and installs the new app.
+
+If the phone is behind the computer, the **Connection** card on the computer shows it with a button to update it over USB.
 
 ## Different versions {#versions}
 
-The phone and computer need the same version. When they differ, the computer shows a notice naming the phone. If both are stable, or both nightly, it names the older side, otherwise it only says they differ. The phone shows the same on its home screen, for a computer it has heard from since the app started, with both version numbers. Both notices clear once they match, even while streaming.
+The phone and the computer need the same version. Both show a notice when they differ. It clears once they match, even while streaming.
+
+The notice names the older side if both are stable or both nightly. With one of each it can't tell which is older and only shows that they differ.
