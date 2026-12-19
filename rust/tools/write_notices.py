@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the package's THIRD_PARTY_NOTICES.txt: what it carries, FFmpeg's build and licence, and every Rust crate in the program.
 
-Usage: write_notices.py windows|linux FFMPEG_DIR OUT
+Usage: write_notices.py windows|linux|macos FFMPEG_DIR OUT
 """
 
 import json
@@ -11,7 +11,14 @@ from pathlib import Path
 
 RUST = Path(__file__).resolve().parents[1]
 SCRCPY_LICENCE = RUST / "crates" / "streams" / "scrcpy" / "LICENSE"
-TARGETS = {"windows": "x86_64-pc-windows-msvc", "linux": "x86_64-unknown-linux-gnu"}
+TARGETS = {"windows": "x86_64-pc-windows-msvc", "linux": "x86_64-unknown-linux-gnu", "macos": "aarch64-apple-darwin"}
+
+RNNOISE = """RNNoise (pyrnnoise's wheel)
+    Noise reduction for the microphone.
+    Copyright (c) Xiph.Org Foundation, Mozilla Corporation and others.
+    License: BSD 3-Clause. Source: https://github.com/xiph/rnnoise
+
+"""
 
 HEADER = """Telescope - Third-Party Notices
 ================================
@@ -42,12 +49,7 @@ libsrt (built into libavformat)
     part of rust/tools/build_ffmpeg.sh. Used unchanged.
     Source: https://github.com/Haivision/srt
 
-RNNoise (pyrnnoise's wheel)
-    Noise reduction for the microphone.
-    Copyright (c) Xiph.Org Foundation, Mozilla Corporation and others.
-    License: BSD 3-Clause. Source: https://github.com/xiph/rnnoise
-
-IBM Plex Sans (ui-kit/fonts/)
+{rnnoise}IBM Plex Sans (ui-kit/fonts/)
     The window's typeface, in its regular, medium, semibold and bold weights.
     Copyright (c) 2017 IBM Corp., with Reserved Font Name "Plex".
     License: SIL Open Font License 1.1 (ui-kit/fonts/OFL.txt).
@@ -166,7 +168,8 @@ def crates(target: str) -> list:
 def main():
     target, ffmpeg, out = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
     build = (ffmpeg / "BUILD.txt").read_text(encoding="utf-8").strip().replace("\n", "\n    ")
-    text = HEADER.format(ffmpeg=build) + (WINDOWS if target == "windows" else LINUX) + DOWNLOADED + CRATES
+    # The macOS build has no RNNoise (there is no virtual microphone there) and nothing of its own beyond the header's list
+    text = HEADER.format(ffmpeg=build, rnnoise="" if target == "macos" else RNNOISE) + {"windows": WINDOWS + DOWNLOADED, "linux": LINUX + DOWNLOADED, "macos": ""}[target] + CRATES
     text += "\n".join(crates(TARGETS[target]))
     text += "\n\n\nFFmpeg's licence\n----------------\n\n" + (ffmpeg / "COPYING.LGPLv2.1").read_text(encoding="utf-8")
     text += "\n\n\nlibsrt's licence\n----------------\n\n" + (ffmpeg / "LICENSE.srt-MPL-2.0").read_text(encoding="utf-8")

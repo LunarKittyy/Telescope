@@ -126,7 +126,9 @@ fn updates_plugin() -> telescope_system::updates_plugin::UpdatesPlugin {
     use telescope_system::updates_plugin::{RealBackend, UpdatesPlugin};
     let mut backend = RealBackend::default();
     backend.stop_adb = Some(Arc::new(telescope_link::adb::stop_adb_server));
-    UpdatesPlugin::new(Arc::new(backend), telescope_system::version::channel())
+    // There is no macOS download, so a Mac copy never checks by itself or offers another system's: it acts as a source build
+    let channel = if cfg!(target_os = "macos") { "dev" } else { telescope_system::version::channel() };
+    UpdatesPlugin::new(Arc::new(backend), channel)
 }
 
 /// Browser camera on web's addresses, with its certificate next to the settings file.
@@ -339,8 +341,8 @@ fn start_logging() {
 /// Log to the desktop log file and keep panics in it (diagnostics.install), once the profile is settled.
 fn start_diagnostics() {
     let version = telescope_system::version::display_version();
-    // An AppImage's folder is often Downloads, where nobody expects a log link to turn up
-    let link_folder = telescope_core::system::appimage().is_none().then(app_dir);
+    // An AppImage's folder is often Downloads, where nobody expects a log link to turn up, and a file added inside a .app breaks its signature
+    let link_folder = (!cfg!(target_os = "macos") && telescope_core::system::appimage().is_none()).then(app_dir);
     telescope_core::diagnostics::start(telescope_core::diagnostics::events(), &telescope_core::diagnostics::log_dir(), link_folder.as_deref(), &version);
 }
 
@@ -701,7 +703,9 @@ fn main() {
     }
     if command == Some("app-icon") {
         let out = words.get(1).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("telescope.png"));
-        if let Err(e) = std::fs::write(&out, telescope_system::autostart::app_icon_png(256)) {
+        // The macOS bundle asks for each size of its icon
+        let size = words.get(2).and_then(|s| s.parse().ok()).filter(|s| (16..=1024).contains(s)).unwrap_or(256);
+        if let Err(e) = std::fs::write(&out, telescope_system::autostart::app_icon_png(size)) {
             eprintln!("{e}");
             std::process::exit(1);
         }
