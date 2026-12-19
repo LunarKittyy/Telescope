@@ -3,8 +3,8 @@
 use ffmpeg_sys_next as ff;
 use std::ffi::CString;
 use std::ptr;
+use telescope_core::media::ACCESS_UNIT_DELIMITER;
 
-const AUD: &[u8] = b"\x00\x00\x00\x01\x09\xf0";
 
 /// Encodes flat frames (Y as each value is, every U and V the same) with the given pixel format and options.
 fn encode(name: &str, values: &[u8], chroma: (u8, u8), w: u32, h: u32, fmt: ff::AVPixelFormat, opts: &[(&str, &str)]) -> Option<Vec<Vec<u8>>> {
@@ -90,7 +90,17 @@ pub fn h264(values: &[u8], w: u32, h: u32, gop: u32) -> Option<Vec<Vec<u8>>> {
     let limited: Vec<u8> = values.iter().map(|&v| (16.0 + v as f64 * 219.0 / 255.0).round() as u8).collect();
     let packets = encode("libx264", &limited, (128, 128), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P,
                          &[("tune", "zerolatency"), ("g", &g), ("bf", "0"), ("preset", "ultrafast")])?;
-    Some(packets.into_iter().map(|p| [p, AUD.to_vec()].concat()).collect())
+    Some(packets.into_iter().map(|p| [p, ACCESS_UNIT_DELIMITER.to_vec()].concat()).collect())
+}
+
+/// Greys as bare access units, with no delimiter, each picture cut into `slices` slices. None without libx264.
+#[cfg(test)]
+pub fn h264_bare(values: &[u8], w: u32, h: u32, slices: u32) -> Option<Vec<Vec<u8>>> {
+    // zerolatency would otherwise cut a slice for every thread
+    let params = format!("sliced-threads=0:threads=1:slices={slices}");
+    let limited: Vec<u8> = values.iter().map(|&v| (16.0 + v as f64 * 219.0 / 255.0).round() as u8).collect();
+    encode("libx264", &limited, (128, 128), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P,
+           &[("tune", "zerolatency"), ("g", "5"), ("bf", "0"), ("preset", "ultrafast"), ("x264-params", &params)])
 }
 
 /// Greys as h264() has them, but encoded with B-frames, so the packets come in decoding order, which isn't the order the pictures were taken in:
@@ -100,7 +110,7 @@ pub fn h264_reordered(values: &[u8], w: u32, h: u32) -> Option<Vec<(Vec<u8>, usi
     let packets = encode_with_pts("libx264", limited.len(), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P,
                                   &[("bf", "2"), ("b-adapt", "0"), ("b-pyramid", "none"), ("scenecut", "0"), ("g", "100"), ("preset", "veryfast")],
                                   &|i, plane, pw, ph| vec![[limited[i], 128, 128][plane]; pw * ph])?;
-    Some(packets.into_iter().map(|(p, pts)| ([p, AUD.to_vec()].concat(), pts as usize)).collect())
+    Some(packets.into_iter().map(|(p, pts)| ([p, ACCESS_UNIT_DELIMITER.to_vec()].concat(), pts as usize)).collect())
 }
 
 /// Opus packets of 20 ms each, mono at 48 kHz, of a tone peaking at `peak`: what a browser's mic sends. None without libopus.
@@ -168,7 +178,7 @@ pub fn jpeg_422(value: u8, w: u32, h: u32) -> Vec<u8> {
 pub fn h264_yuv(y: u8, u: u8, v: u8, w: u32, h: u32, matrix: &str, range: &str) -> Option<Vec<Vec<u8>>> {
     let packets = encode("libx264", &[y], (u, v), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P,
                          &[("tune", "zerolatency"), ("bf", "0"), ("preset", "ultrafast"), ("colorspace", matrix), ("color_range", range)])?;
-    Some(packets.into_iter().map(|p| [p, AUD.to_vec()].concat()).collect())
+    Some(packets.into_iter().map(|p| [p, ACCESS_UNIT_DELIMITER.to_vec()].concat()).collect())
 }
 
 /// A JPEG of a flat colour with these full-range Y, U and V values.
@@ -194,7 +204,7 @@ pub fn h264_noisy(values: &[u8], w: u32, h: u32, gop: u32) -> Option<Vec<Vec<u8>
     };
     let packets = encode_with("libx264", count, w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P,
                               &[("tune", "zerolatency"), ("g", &g), ("keyint_min", &g), ("bf", "0"), ("preset", "ultrafast")], &plane)?;
-    Some(packets.into_iter().map(|p| [p, AUD.to_vec()].concat()).collect())
+    Some(packets.into_iter().map(|p| [p, ACCESS_UNIT_DELIMITER.to_vec()].concat()).collect())
 }
 
 /// H.264 saying it is BT.709 in the limited range, as an HD phone stream does, of noisy colours that change every frame, framed as h264() is.
@@ -210,7 +220,7 @@ pub fn h264_hd(count: usize, w: u32, h: u32) -> Option<Vec<Vec<u8>>> {
     };
     let packets = encode_with("libx264", count, w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P,
                               &[("tune", "zerolatency"), ("bf", "0"), ("preset", "ultrafast"), ("colorspace", "bt709"), ("color_range", "tv")], &plane)?;
-    Some(packets.into_iter().map(|p| [p, AUD.to_vec()].concat()).collect())
+    Some(packets.into_iter().map(|p| [p, ACCESS_UNIT_DELIMITER.to_vec()].concat()).collect())
 }
 
 /// H.264 packets (no delimiters) of a grey square moving right over a picture that changes completely every 6 frames, the

@@ -1,8 +1,5 @@
 //! Checks on the Annex B H.264 that sources hand the decoder.
 
-/// An access unit delimiter. The decoder gives a picture once the next unit starts, and this after a picture starts it right away.
-pub(crate) const DELIMITER: [u8; 6] = [0, 0, 0, 1, 0x09, 0xf0];
-
 pub(crate) fn check_access_unit(data: &[u8]) -> Result<bool, String> {
     let mut picture = Picture::default();
     for nal in annex_b(data)? {

@@ -1,4 +1,5 @@
 use super::protocol::{self, Assembler, Camera, Facing, Message};
+use telescope_core::media::ACCESS_UNIT_DELIMITER;
 use super::*;
 use std::io::Write;
 use std::net::{TcpListener, TcpStream};
@@ -27,6 +28,15 @@ fn greeting() -> Vec<u8> {
     out
 }
 
+/// The video() pictures as the feed hands them over, each with a delimiter after it.
+fn first_picture() -> Vec<u8> {
+    [CONFIG, KEY, &ACCESS_UNIT_DELIMITER].concat()
+}
+
+fn next_picture() -> Vec<u8> {
+    [DELTA, &ACCESS_UNIT_DELIMITER].concat()
+}
+
 fn video() -> Vec<u8> {
     [packet(1 << 62, CONFIG), packet(1 << 61 | 1000, KEY), packet(2000, DELTA)].concat()
 }
@@ -42,7 +52,8 @@ fn a_stream_reads_as_its_size_then_keyframes_with_their_parameter_sets() {
         let Ok(Message::Media { config, key, data }) = protocol::read_message(from) else { panic!("not a media packet") };
         out.extend(assembler.push(config, key, data).unwrap());
     }
-    assert_eq!(out, [[CONFIG, KEY].concat(), DELTA.to_vec()]);
+    // Every picture ends in a delimiter, or the decoder shows it only once the next one arrives
+    assert_eq!(out, [first_picture(), next_picture()]);
     assert_eq!(protocol::read_message(from), Ok(Message::Session { width: 720, height: 1280 }));
 }
 
@@ -197,8 +208,8 @@ fn a_feed_stops_mid_read_and_reports_a_phone_that_went_away() {
     let mut second = open();
     let (held, gone) = server.join().unwrap();
     for feed in [&mut first, &mut second] {
-        assert_eq!(feed.read().unwrap().data, [CONFIG, KEY].concat());
-        assert_eq!(feed.read().unwrap().data, DELTA);
+        assert_eq!(feed.read().unwrap().data, first_picture());
+        assert_eq!(feed.read().unwrap().data, next_picture());
     }
     let stopper = first.stopper();
     let began = Instant::now();
@@ -296,7 +307,7 @@ fn a_wireless_phone_adb_dropped_is_connected_again_and_streams() {
     let source = ScrcpySource(plugin.shared.clone());
     let (codec, mut feed) = source.open_feed().unwrap_or_else(|e| panic!("{e}"));
     let socket = server.join().unwrap();
-    assert_eq!((codec, feed.read().unwrap().data), (Codec::H264, [CONFIG, KEY].concat()));
+    assert_eq!((codec, feed.read().unwrap().data), (Codec::H264, first_picture()));
     assert_eq!((source.auto_canvas(), source.fps(), source.waiting_text()), (Some((1920, 1440)), 30, String::new()));
     drop(feed);
     let calls = calls(&folder);

@@ -10,7 +10,7 @@ use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use telescope_core::media::{FeedEnd, FeedStopper, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, VideoFeed};
+use telescope_core::media::{FeedEnd, FeedStopper, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, VideoFeed, ACCESS_UNIT_DELIMITER};
 use telescope_core::time::monotonic_ns;
 
 /// Connecting to a camera and asking it for its stream (RTSP).
@@ -464,11 +464,13 @@ impl NetFeed {
                 continue;
             }
             let Some(bytes) = read.data.filter(|d| !d.is_empty()) else { continue };
-            let unit = match self.converter.unit(&bytes) {
+            let mut unit = match self.converter.unit(&bytes) {
                 Ok(Some(unit)) => unit,
                 Ok(None) => continue,
                 Err(why) => return Err(self.refuse(&why)),
             };
+            // Without it the decoder holds the picture until the next one starts
+            unit.extend_from_slice(&ACCESS_UNIT_DELIMITER);
             self.last_picture = monotonic_ns();
             return Ok(Packet { data: unit, time_ns: self.last_picture });
         }
