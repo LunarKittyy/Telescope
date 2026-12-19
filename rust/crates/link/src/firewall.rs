@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 use std::net::Ipv4Addr;
 use std::time::Duration;
+use telescope_core::powershell;
 
 /// The ports phones reach this computer on: pairing (another free one when it's taken), the Browser camera page and On Air (TCP).
 const TCP_PORTS: [u16; 3] = [crate::pairing::PAIRING_PORT, 7481, 7482];
@@ -78,26 +79,12 @@ pub fn check_linux(sys: &dyn System, pairing: u16) -> Option<Blocked> {
     (open.trim() == "no").then(|| Blocked { firewall: Firewall::Firewalld, known: true, command: firewalld_command(pairing) })
 }
 
-/// Text as base64 of UTF-16, what -EncodedCommand takes. Its characters mean nothing to PowerShell inside quotes.
-fn encoded(text: &str) -> String {
-    crate::util::base64(&text.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>())
-}
-
-/// An expression for text in a script. It travels as data: PowerShell takes five characters for a quote and a folder name can hold them.
-fn ps_text(text: &str) -> String {
-    format!("[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('{}'))", encoded(text))
-}
-
-fn powershell(script: &str) -> Vec<String> {
-    vec!["-NoProfile".into(), "-NonInteractive".into(), "-EncodedCommand".into(), encoded(script)]
-}
-
 /// What both scripts start with: cmdlets only from Windows' own folders, $exe and whether a rule's program is it.
 fn preamble(exe: &str) -> String {
     format!(r#"$ErrorActionPreference = 'Stop'
 $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
 $exe = {}
-function Ours($program) {{ [string]::Equals([Environment]::ExpandEnvironmentVariables("$program"), $exe, 'OrdinalIgnoreCase') }}"#, ps_text(exe))
+function Ours($program) {{ [string]::Equals([Environment]::ExpandEnvironmentVariables("$program"), $exe, 'OrdinalIgnoreCase') }}"#, powershell::text(exe))
 }
 
 /// The addresses in the pairing code (its payload) a phone on the same network uses: not a VPN's, which the rule for the local
@@ -181,7 +168,7 @@ if ($filters.Count) {{
 }}
 New-NetFirewallRule -DisplayName $name -Direction Inbound -Program $exe -Protocol TCP -LocalPort {tcp} -RemoteAddress LocalSubnet -Profile Any -Action Allow | Out-Null
 New-NetFirewallRule -DisplayName $name -Direction Inbound -Program $exe -Protocol UDP -LocalPort {UDP_PORT} -RemoteAddress LocalSubnet -Profile Any -Action Allow | Out-Null
-exit 0"#, preamble = preamble(exe), name = ps_text(RULE_NAME))
+exit 0"#, preamble = preamble(exe), name = powershell::text(RULE_NAME))
 }
 
 /// The launcher's exit code for a No at the admin prompt (Windows' error 1223).
@@ -200,7 +187,7 @@ try {{ $admin = [Diagnostics.Process]::Start($start) }} catch {{
     exit 1
 }}
 $admin.WaitForExit()
-exit $(if ($admin.ExitCode -eq 0) {{ 0 }} else {{ 1 }})"#, powershell(script).join(" "))
+exit $(if ($admin.ExitCode -eq 0) {{ 0 }} else {{ 1 }})"#, powershell::arguments(script).join(" "))
 }
 
 /// The firewall in the way of phones reaching this computer, if any. payload is the pairing code's. Anything that can't be read
@@ -212,7 +199,7 @@ pub fn check(sys: &dyn System, pairing: u16, payload: &str) -> Option<Blocked> {
             return None;
         }
         let exe = std::env::current_exe().ok()?.to_string_lossy().into_owned();
-        let (_, out) = sys.run("powershell", &powershell(&windows_check_script(&exe, pairing, &addresses)), Some(CHECK_TIMEOUT))?;
+        let (_, out) = sys.run("powershell", &powershell::arguments(&windows_check_script(&exe, pairing, &addresses)), Some(CHECK_TIMEOUT))?;
         return parse_windows_check(&out);
     }
     check_linux(sys, pairing)
@@ -232,7 +219,7 @@ pub enum Allowed {
 pub fn allow_on_windows(sys: &dyn System, pairing: u16) -> Allowed {
     let Ok(exe) = std::env::current_exe() else { return Allowed::Failed };
     let script = elevate_script(&windows_allow_script(&exe.to_string_lossy(), pairing));
-    match sys.run("powershell", &powershell(&script), None) {
+    match sys.run("powershell", &powershell::arguments(&script), None) {
         Some((0, _)) => Allowed::Yes,
         Some((REFUSED, _)) => Allowed::Refused,
         _ => Allowed::Failed,
@@ -291,6 +278,7 @@ impl System for Real {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use telescope_core::powershell::testing::{decoded, text_after, ODD};
 
     #[derive(Default)]
     struct Fake {
@@ -362,23 +350,15 @@ mod tests {
         assert!(windows_check_script("x", 7479, &lan_addresses(&payload)).contains("-IPAddress '192.168.1.5' "));
     }
 
-    /// What PowerShell reads for -EncodedCommand.
-    fn decoded(text: &str) -> String {
-        use base64::Engine;
-        let bytes = base64::engine::general_purpose::STANDARD.decode(text).unwrap();
-        String::from_utf16(&bytes.chunks(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect::<Vec<_>>()).unwrap()
-    }
-
     #[test]
     fn a_folder_name_is_never_part_of_a_script() {
-        for odd in ["'", "\u{2018}", "\u{2019}", "\u{201a}", "\u{201b}", "\"", "\u{201c}", "$", "$(calc)", "`", ";", "\n", "{", "#", "ż 🔭"] {
+        for odd in ODD {
             let exe = format!(r"C:\Marker {odd}; calc {odd}\TelescopeDesktop.exe");
             let allow = windows_allow_script(&exe, 7479);
             for script in [&allow, &windows_check_script(&exe, 7479, &[Ipv4Addr::LOCALHOST]), &elevate_script(&allow)] {
                 assert!(!script.contains("Marker") && !script.contains("calc") && script.is_ascii(), "{odd:?}: {script}");
             }
-            let data = allow.split("$exe = ").nth(1).unwrap().split('\'').nth(1).unwrap();
-            assert_eq!(decoded(data), exe);
+            assert_eq!(text_after(&allow, "$exe = "), exe);
             let inner = elevate_script(&allow);
             let inner = inner.split("-EncodedCommand ").nth(1).unwrap().split('\'').next().unwrap();
             assert_eq!(decoded(inner), allow);

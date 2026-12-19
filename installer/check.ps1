@@ -152,16 +152,20 @@ if (Test-Path $all) { $problems += "after uninstalling for all users, $all is st
 if (Test-Path $allKey) { $problems += "after uninstalling for all users, the machine uninstall entry is still there" }
 if (Test-Path $allMenu) { $problems += "after uninstalling for all users, the Start menu entry is still there" }
 
-# A folder someone picked: files go there, per user, and the uninstall clears them without touching what else is there
-$chosen = Join-Path $env:RUNNER_TEMP "TelescopeFolder"
-if (-not $env:RUNNER_TEMP) { $chosen = Join-Path $env:TEMP "TelescopeFolder" }
+# A folder someone picked: files go there, per user, and the uninstall clears them without touching what else is there. Its name has
+# both apostrophes, which PowerShell takes for quotes: the uninstall's script has to find its firewall rule all the same
+$chosenName = "Sam's and Alex$([char]0x2019)s Telescope"
+$chosen = Join-Path $env:RUNNER_TEMP $chosenName
+if (-not $env:RUNNER_TEMP) { $chosen = Join-Path $env:TEMP $chosenName }
 $p = Start-Process -FilePath $Setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$chosen`"" -Wait -PassThru
 if ($p.ExitCode -ne 0) { $problems += "the setup into a chosen folder exited with $($p.ExitCode)" }
 if (-not (Test-Path "$chosen\TelescopeDesktop.exe")) { $problems += "a chosen folder didn't get the app" }
 if (Test-Path "$app\TelescopeDesktop.exe") { $problems += "a chosen folder also installed into the default one" }
+New-NetFirewallRule -DisplayName "telescope in a chosen folder" -Direction Inbound -Program "$chosen\TelescopeDesktop.exe" -Action Allow | Out-Null
 $p = Start-Process -FilePath "$chosen\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
 for ($i = 0; $i -lt 60 -and (Test-Path $chosen); $i++) { Start-Sleep -Seconds 1 }
 if (Test-Path $chosen) { $problems += "after uninstalling from a chosen folder, it is still there" }
+if (Get-NetFirewallRule -DisplayName "telescope in a chosen folder" -ErrorAction SilentlyContinue) { $problems += "after uninstalling from a chosen folder, its firewall rule is still there" }
 
 if ($problems) {
     $problems | ForEach-Object { Write-Host "::error::$_" }
