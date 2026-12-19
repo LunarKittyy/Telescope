@@ -679,6 +679,11 @@ fn main() {
     }));
     let command = words.first().map(String::as_str);
     if command == Some("scenes") {
+        // In English unless TELESCOPE_LANG asks for another, whatever this computer speaks
+        if std::env::var_os(telescope_core::i18n::ENV_LANGUAGE).is_some() {
+            register_languages();
+            telescope_core::i18n::start("");
+        }
         if let Err(e) = scenes::run(&words[1..]) {
             eprintln!("{e}");
             std::process::exit(1);

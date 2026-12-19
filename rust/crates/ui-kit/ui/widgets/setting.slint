@@ -2,7 +2,8 @@
 
 import { Theme } from "../theme.slint";
 import { Tip } from "tip.slint";
-import { Icon } from "basics.slint";
+import { Icons } from "../icons.slint";
+import { Icon, IconButton } from "basics.slint";
 import { Motion } from "motion.slint";
 
 // settings_search.keywords: carried as a zero-size Text with accessible-role none, which is no accessible node at all (the search reads "kind", a unit separator, then the words)
@@ -288,6 +289,52 @@ export component Well inherits Rectangle {
     border-width: rim-w;
     border-color: rim;
     @children
+}
+
+// How a command is written in its well: only its spaces are places to wrap, never the hyphens and slashes inside an option or a path
+// (telescope_core::text::whole_words). Slint can't change a string, so the window answers; with nobody to ask it stays as it is.
+export global CommandWords {
+    pure callback whole(string) -> string;
+    whole(command) => { return command; }
+}
+
+// Kind "well": a command to run by hand, whole, in monospace in a recessed well, with a raised button as tall as a row that copies it.
+export component CommandWell inherits HorizontalLayout {
+    out property <string> control-kind: "well";
+    in property <string> command;
+    in property <string> copy-detail: @tr("Copy the command to paste in a terminal.");
+    callback copy(string);
+    spacing: Theme.gap;
+    // As tall as the command wraps to: a Rectangle doesn't take its height from a wrapped text by itself
+    Well {
+        horizontal-stretch: 1;
+        min-width: 0px;
+        height: max(Theme.row, words.preferred-height + 2 * Theme.u(4));
+        accessible-role: text;
+        accessible-label: command;
+        words := Text {
+            x: Theme.u(4);
+            y: (parent.height - self.height) / 2;
+            width: parent.width - 2 * Theme.u(4);
+            height: self.preferred-height;
+            text: CommandWords.whole(command);
+            font-family: Theme.mono;
+            font-size: Theme.mono-size;
+            color: Theme.ink;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+    }
+    VerticalLayout {
+        alignment: start;
+        IconButton {
+            icon: Icons.copy;
+            label: @tr("Copy");
+            tip: @tr("Copy");
+            tip-detail: copy-detail;
+            clicked => { root.copy(command); }
+        }
+    }
 }
 
 // Kind "ghost": a row on no fill at rest that answers the pointer (a tab of the settings column, a search result): a fill while hovered or

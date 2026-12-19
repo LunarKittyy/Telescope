@@ -679,6 +679,7 @@ impl Window {
         let _ = ui.set_global_callback("Reveal", "show", move |args| {
             if let (Some(w), [SValue::Number(x), SValue::Number(y), _, SValue::Number(h)]) = (weak.upgrade(), args) {
                 w.reveal(*x as f32, *y as f32, *h as f32);
+                crate::appearance::tell_revealed(&w.ui, *y, *h);
             }
             SValue::Void
         });

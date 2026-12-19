@@ -368,12 +368,52 @@ export component W inherits Window {
     assert_eq!(*said.borrow(), [(Value::Bool(true), Value::Bool(false))]);
 }
 
+/// Where something called this shows: left, top, right, bottom.
+fn place(w: &ComponentInstance, label: &str) -> [f32; 4] {
+    let found = ElementHandle::find_by_accessible_label(w, label).next().unwrap_or_else(|| panic!("nothing called {label}"));
+    let (at, size) = (found.absolute_position(), found.size());
+    [at.x, at.y, at.x + size.width, at.y + size.height]
+}
+
+fn the_phone_step_lines_up_and_keeps_its_rows_apart_in_the_smallest_window() {
+    let w = window(r#"import { ConnectionCard } from "plugin/connection.slint";
+import { WindowBox } from "@ui-kit/ui-kit.slint";
+export { WindowBox }
+export component W inherits Window {
+    width: 560px;
+    height: 520px;
+    in property <bool> open;
+    in property <string> usb;
+    ConnectionCard { x: 0; y: 0; width: 500px; height: 10px; visible: true; add-open: open; add-kind: "phone"; add-title: "Phone";
+        qr-size: 57; wifi-text: "Tap Pair"; firewall-text: "Blocked"; firewall-action: "Allow"; usb-text: usb; usb-action: "Get it"; }
+}"#);
+    let draw = || { for _ in 0..3 { offscreen::pump(); offscreen::draw(w.window(), 560.0, 520.0, 1.0); } };
+    w.set_global_property("WindowBox", "width", Value::Number(560.0)).unwrap();
+    w.set_global_property("WindowBox", "height", Value::Number(520.0)).unwrap();
+    for words in [10, 60, 200] {
+        let usb = vec!["words"; words].join(" ");
+        w.set_property("usb", Value::String(usb.as_str().into())).unwrap();
+        w.set_property("open", Value::Bool(true)).unwrap();
+        draw();
+        let [code, blocked, allow, cable, get, back] = ["Pairing code", "Blocked", "Allow", &usb, "Get it", "Back"].map(|label| place(&w, label));
+        assert!(code[3] < allow[1], "{words}: the code {code:?} runs into Allow {allow:?}");
+        assert!(allow[3] < cable[1], "{words}: Allow {allow:?} runs into the USB words {cable:?}");
+        assert!(blocked[0] == cable[0] && code[0] < blocked[0], "{words}: {code:?} {blocked:?} {cable:?}");
+        assert!(allow[2] == get[2] && get[2] == back[2], "{words}: the buttons end at {allow:?} {get:?} {back:?}");
+        assert!(cable[2] <= get[0], "{words}: the USB words {cable:?} run under their button {get:?}");
+        assert!(back[3] <= 520.0, "{words}: Back {back:?} is off the window");
+        // Short enough to fit without scrolling, the words end above Back
+        assert!(words > 60 || cable[3] < back[1], "{words}: the USB words {cable:?} run into Back {back:?}");
+    }
+}
+
 // Slint's platform belongs to the thread that set it, so they take turns on one test
 #[test]
 fn connection_dialogs() {
     a_long_source_list_scrolls_instead_of_growing_off_the_screen();
     lots_of_phones_scroll_instead_of_growing_the_dialog();
     plugging_in_after_it_opened_grows_the_dialog_to_fit();
+    the_phone_step_lines_up_and_keeps_its_rows_apart_in_the_smallest_window();
     the_choice_field_says_when_its_list_opens_and_closes();
     your_sources_ask_before_they_rename_or_remove();
     the_virtual_camera_question_comes_with_the_startup_choice();

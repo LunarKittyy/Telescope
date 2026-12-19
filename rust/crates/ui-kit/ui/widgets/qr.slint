@@ -1,5 +1,7 @@
 // A QR code on white with the quiet zone phone cameras need: the dark cells as indexes row by row.
 
+import { Theme } from "../theme.slint";
+
 export component QrCode inherits Rectangle {
     out property <string> control-kind: "image";
     in property <[int]> cells;
@@ -8,14 +10,18 @@ export component QrCode inherits Rectangle {
     // How big a module is: 6px for pairing, 4px beside a link
     in property <length> cell: 6px;
     in property <string> label;
-    width: (size + 8) * cell;
-    height: (size + 8) * cell;
+    // Lines the squares up with what is around them where the card is as white as the code (Light), since the quiet zone can't be seen there. Whoever
+    // sets it keeps four modules clear around the code
+    in property <bool> flush;
+    property <length> quiet: flush && Theme.card == #ffffff ? 0px : 4 * cell;
+    width: size * cell + 2 * quiet;
+    height: self.width;
     background: white;
     accessible-role: image;
     accessible-label: label;
     for i in cells: Rectangle {
-        x: (mod(i, size) + 4) * cell;
-        y: (floor(i / size) + 4) * cell;
+        x: mod(i, size) * cell + quiet;
+        y: floor(i / size) * cell + quiet;
         width: cell;
         height: cell;
         background: black;

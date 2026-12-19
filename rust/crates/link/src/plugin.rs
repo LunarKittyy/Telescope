@@ -1452,7 +1452,7 @@ impl ConnectionPlugin {
             add.confirming = true;
             let question = tr("Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb.")
                 .field("size", adb_download::APPROX_SIZE).field("url", adb_download::LICENSE_URL);
-            let (before, licence) = match around_link(&question, adb_download::LICENSE_URL) {
+            let (before, licence) = match around_link(&question, adb_download::LICENSE_URL).map(out_of_brackets) {
                 Some((before, link, tail, after)) => (before, Some((link, tail, after))),
                 None => (without_links(&question), None),
             };
@@ -2090,6 +2090,15 @@ fn around_link(text: &str, target: &str) -> Option<(String, String, String, Stri
     let (link, rest) = rest.split_once("</a>")?;
     let (tail, after) = rest.split_once("<br><br>").unwrap_or((rest, ""));
     Some((before.to_string(), link.to_string(), tail.to_string(), after.to_string()))
+}
+
+/// around_link's parts with a link that stands in brackets taken out of them, for a window that shows it on a line of its own.
+fn out_of_brackets((before, link, tail, after): (String, String, String, String)) -> (String, String, String, String) {
+    let inside = before.strip_suffix(['(', '（']).zip(tail.strip_prefix([')', '）']));
+    match inside {
+        Some((before, tail)) => (format!("{}{tail}", before.trim_end()), capitalised(&link), String::new(), after),
+        None => (before, link, tail, after),
+    }
 }
 
 /// The first letter in capitals: a link from the middle of a sentence, shown as a button.
@@ -5002,8 +5011,8 @@ mod tests {
         e.ui("card", "usb-action-clicked", vec![]);
         assert_eq!(e.props("card")["usb-action"], "Agree and download");
         let props = e.props("card");
-        assert!(props["usb-text"].as_str().unwrap().ends_with("their Android SDK License applies ("), "{}", props["usb-text"]);
-        assert_eq!((props["usb-link-text"].as_str(), props["usb-link-tail"].as_str(), props["usb-after"].as_str()), (Some("read it here"), Some(")."), Some("Wi-Fi works without adb.")));
+        assert!(props["usb-text"].as_str().unwrap().ends_with("their Android SDK License applies."), "{}", props["usb-text"]);
+        assert_eq!((props["usb-link-text"].as_str(), props["usb-link-tail"].as_str(), props["usb-after"].as_str()), (Some("Read it here"), Some(""), Some("Wi-Fi works without adb.")));
         assert!(!format!("{props:?}").contains("<a") && !format!("{props:?}").contains("<br"));
         e.ui("card", "usb-link-clicked", vec![]);
         assert!(e.host.calls.iter().any(|c| c == &format!("open_url {}", adb_download::LICENSE_URL)));
@@ -5227,5 +5236,13 @@ mod tests {
         e.plugin.on_event(&mut e.host, &Event::Posted { owner: NAME.into(), token: P_USB.into(), data });
         e.settle();
         assert!(e.host.calls.iter().any(|c| c.starts_with("hand_over_stream") && c.ends_with(" id-b")), "{:?}", e.host.calls);
+    }
+
+    #[test]
+    fn a_link_leaves_its_brackets_only_when_both_are_there() {
+        let parts = |before: &str, link: &str, tail: &str| out_of_brackets((before.into(), link.into(), tail.into(), String::new()));
+        assert_eq!(parts("The License applies (", "read it here", ")."), ("The License applies.".into(), "Read it here".into(), String::new(), String::new()));
+        assert_eq!(parts("适用许可(", "在此阅读", ")。"), ("适用许可。".into(), "在此阅读".into(), String::new(), String::new()));
+        assert_eq!(parts("The License applies, ", "read it here", "."), ("The License applies, ".into(), "read it here".into(), ".".into(), String::new()));
     }
 }
