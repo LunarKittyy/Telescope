@@ -20,6 +20,8 @@ Set up the picture the way you like it, click **Presets** and save it under a na
 
 A preset stores the camera, output and transform settings and the effects that are on. Each phone has its own.
 
+{{ <shot src="steps/presets.webp" alt="The Presets menu with three saved presets and Save current as, Rename and Delete under them" /> }}
+
 ## Make a second one {#second .step}
 
 Change what you want (zoom in on your hands, turn on an effect) and save it under another name. Click a preset to switch.
@@ -29,6 +31,8 @@ Change what you want (zoom in on your hands, turn on an effect) and save it unde
 Open Settings and go to **Keyboard shortcuts**. Add a shortcut for **Apply a preset**, pick the preset and press the key you want. Repeat for each preset.
 
 **Next or previous preset** goes through them with one key.
+
+{{ <shot src="steps/shortcuts.webp" alt="The Keyboard shortcuts tab with keys for two presets, push to talk and the torch" /> }}
 
 ## Push to talk {#push-to-talk .step}
 

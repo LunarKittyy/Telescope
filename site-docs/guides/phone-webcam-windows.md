@@ -43,6 +43,8 @@ I don't want to install anything
 
 Telescope opens with a checklist. Click **Install driver** under **Virtual camera** and accept the admin prompt. This is what makes other apps see a webcam.
 
+{{ <shot src="steps/checklist-windows.webp" alt="The Get set up checklist with an Install driver button under Virtual camera, a download code under Phone app and an Add device button" /> }}
+
 {% <trouble> %}
 You see "Unknown publisher"
 : That's the unsigned installer again. Click **Yes**.
@@ -53,9 +55,7 @@ The install fails
 
 ## Put the app on your phone {#phone .step}
 
-Point the phone's camera at the code under **Phone app** to download it.
-
-{{ <shot src="steps/checklist.webp" alt="The Get set up checklist with a download code under Phone app and an Add device button under Add your phone" /> }}
+Point the phone's camera at the code under **Phone app** in the same checklist to download it.
 
 The app isn't from the Play Store. Android checks with you before installing it. Allow installs from your browser when it asks. If Play Protect warns you, tap **More details**, then **Install anyway**.
 
