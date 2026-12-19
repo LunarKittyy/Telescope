@@ -561,6 +561,27 @@ mod tests {
         assert_eq!(widget_value(&setting(Kind::Text, false), "a"), Ok(WidgetValue::Text(c"a".to_owned())));
     }
 
+    #[cfg(target_env = "gnu")]
+    #[test]
+    fn repeated_searches_dont_grow_the_memory_in_use() {
+        // In KB; each test has a process of its own under nextest
+        let in_use = || {
+            let rollup = std::fs::read_to_string("/proc/self/smaps_rollup").unwrap();
+            rollup.lines().find_map(|l| l.strip_prefix("Anonymous:")?.split_whitespace().next()?.parse::<u64>().ok()).unwrap()
+        };
+        if !available() {
+            return eprintln!("no libgphoto2; skipped");
+        }
+        auto_detect().unwrap();
+        let first = in_use();
+        // glibc only starts keeping the camera model list from the second search on
+        for _ in 0..3 {
+            auto_detect().unwrap();
+        }
+        let grown = in_use().saturating_sub(first);
+        assert!(grown < 3000, "{grown} KB more than after the first search");
+    }
+
     #[test]
     fn a_file_name_that_fills_its_array_is_refused() {
         let filled = [b'a' as c_char; 128];
