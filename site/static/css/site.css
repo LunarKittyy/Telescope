@@ -308,15 +308,16 @@ details.fold > summary:hover { color: #fff; }
 .shot { margin: var(--s3) 0 0; }
 .shot img { border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.1); }
 .shot figcaption { margin-top: 8px; font-size: var(--t-sm); color: var(--ink-faint); }
-/* text and padding only, with the icon laid over it: it can't change the line's height or end up on another line than the word before it */
-.button-icon { position: relative; margin: 0 2px 0 1px; padding-right: 26px; }
-.button-icon::before { content: "\a0"; }
-.button-icon svg { position: absolute; right: 0; top: 50%; width: 26px; height: 26px; margin-top: -13px; padding: 4px; color: var(--ink); background: var(--night-raised); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 6px; }
+/* one wide space glued to the word before it, with the icon laid over it: it can't change the line's height or end up on another line.
+   left and top count from that space, since the box can have an empty second part on the next line */
+.button-icon { position: relative; margin: 0 2px 0 1px; }
+.button-icon::before { content: "\a0"; letter-spacing: 26px; }
+.button-icon svg { position: absolute; left: 4px; top: 0.61em; width: 26px; height: 26px; margin-top: -13px; padding: 4px; color: var(--ink); background: var(--night-raised); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 6px; }
 .pictures { margin: var(--s3) 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
 .pictures figure { margin: 0; }
 .pictures img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.1); }
 .pictures figcaption { margin-top: 8px; font-size: var(--t-sm); color: var(--ink-faint); }
-.pictures + p { margin-top: var(--s3); }
+.body .pictures + :is(p, ul, ol) { margin-top: var(--s3); }
 /* pictures between two rows of a definition list belong to the row above */
 dl:has(+ .pictures) > :is(dt, dd):nth-last-child(-n+2) { border-bottom: 0; padding-bottom: 0; }
 dl + .pictures { margin-top: var(--s2); }
