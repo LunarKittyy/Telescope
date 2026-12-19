@@ -250,6 +250,9 @@ pub fn auto_detect() -> Result<Vec<(String, String)>, String> {
         })();
         (api.cams_free)(list);
         (api.context_unref)(ctx);
+        // The search loads the list of every camera model, and glibc holds on to it after it's freed
+        #[cfg(target_env = "gnu")]
+        libc::malloc_trim(0);
         done
     }
 }
@@ -556,6 +559,27 @@ mod tests {
         assert!(widget_value(&setting(Kind::Toggle, true), "1").is_err());
         assert_eq!(widget_value(&setting(Kind::Toggle, false), "1"), Ok(WidgetValue::Toggle(1)));
         assert_eq!(widget_value(&setting(Kind::Text, false), "a"), Ok(WidgetValue::Text(c"a".to_owned())));
+    }
+
+    #[cfg(target_env = "gnu")]
+    #[test]
+    fn repeated_searches_dont_grow_the_memory_in_use() {
+        // In KB; each test has a process of its own under nextest
+        let in_use = || {
+            let rollup = std::fs::read_to_string("/proc/self/smaps_rollup").unwrap();
+            rollup.lines().find_map(|l| l.strip_prefix("Anonymous:")?.split_whitespace().next()?.parse::<u64>().ok()).unwrap()
+        };
+        if !available() {
+            return eprintln!("no libgphoto2; skipped");
+        }
+        auto_detect().unwrap();
+        let first = in_use();
+        // glibc only starts keeping the camera model list from the second search on
+        for _ in 0..3 {
+            auto_detect().unwrap();
+        }
+        let grown = in_use().saturating_sub(first);
+        assert!(grown < 3000, "{grown} KB more than after the first search");
     }
 
     #[test]

@@ -111,6 +111,9 @@ msgstr "Telescope का नया वर्ज़न पहले से इं
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "किसी फ़ोन की ISO रेंज खत्म हो गई या दोनों फ़ोनों में कोई समान शटर स्पीड नहीं है. मैच उतना ही करीब है जितना हो सका."
 
+msgid "A phone that's still plugged in keeps access until you unplug it."
+msgstr ""
+
 msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
 msgstr "एक प्लगइन आपके कंप्यूटर पर कुछ भी कर सकता है. इसे तभी चालू करें जब आपको इसके स्रोत पर भरोसा हो."
 
@@ -295,6 +298,9 @@ msgstr "फ़ोन पर Telescope में माइक्रोफ़ो�
 
 msgid "Almost done"
 msgstr "लगभग हो गया"
+
+msgid "Already allowed"
+msgstr ""
 
 msgid "Already open? Quit it and open it again."
 msgstr ""
@@ -3676,9 +3682,6 @@ msgstr "कुछ नहीं भेज रहा है"
 msgid "Not set up"
 msgstr ""
 
-msgid "Not set up: Telescope uses adb over the cable"
-msgstr ""
-
 msgid "Not streaming"
 msgstr "स्ट्रीम नहीं हो रहा है"
 
@@ -3692,6 +3695,9 @@ msgstr "सिंक नहीं है"
 #, python-brace-format
 msgid "Not using USB: {reason}."
 msgstr "USB का इस्तेमाल नहीं हो रहा है: {reason}."
+
+msgid "Not working"
+msgstr ""
 
 msgid "Notes"
 msgstr "नोट्स"
@@ -4652,6 +4658,9 @@ msgstr "सारे ज़ोन हटाएँ. कोई ज़ोन न �
 msgid "Remove source"
 msgstr ""
 
+msgid "Remove the USB rule and set it up again, because the one on this computer doesn't give access."
+msgstr ""
+
 msgid "Remove the download?"
 msgstr "क्या आप डाउनलोड हटाना चाहते हैं?"
 
@@ -4689,9 +4698,6 @@ msgstr "{paths} हटा दिए गए"
 
 #, python-brace-format
 msgid "Removed {path}"
-msgstr ""
-
-msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
 msgstr ""
 
 msgid "Removing…"
@@ -5299,9 +5305,6 @@ msgstr "वर्चुअल कैमरा, इसका साइज़, अ
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "वर्चुअल कैमरा, फ़ोन ऐप और पेयरिंग को एक-एक चरण में सेट अप करें."
 
-msgid "Set up: Telescope can use the cable without adb"
-msgstr ""
-
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "AI ऐप्स को क्या करने की अनुमति है, इसे वापस डिफ़ॉल्ट पर सेट करें. एक्टिविटी लॉग और अनडू हिस्ट्री रीसेट नहीं होती हैं."
 
@@ -5564,6 +5567,9 @@ msgstr "अगल-बगल"
 
 msgid "Side by side suits a headset or a 3D screen and red and cyan suits glasses."
 msgstr "साइड बाई साइड हेडसेट या 3D स्क्रीन के लिए उपयुक्त है और लाल और सियान चश्मे के लिए उपयुक्त है."
+
+msgid "Sign in at this computer itself to use the cable without adb, because only the person there is allowed to."
+msgstr ""
 
 msgid "Sign on another device"
 msgstr "दूसरे डिवाइस पर साइन"
@@ -6364,6 +6370,9 @@ msgstr "Telescope - वीडियो प्रीव्यू"
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope Google से adb डाउनलोड कर सकता है (लगभग {size}) और इसे आपके यूज़र के लिए सेव कर सकता है. adb Google का सॉफ़्टवेयर है और उनका Android SDK लाइसेंस लागू होता है (<a href=\"{url}\">इसे यहां पढ़ें</a>).<br><br>Wi-Fi adb के बिना काम करता है."
 
+msgid "Telescope can use the USB cable without adb."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "तस्वीरें कब ली गई थीं, इसके आधार पर Telescope उनका मिलान नहीं कर सकता (दोनों फ़ोनों में नया फ़ोन ऐप होना चाहिए). प्रत्येक की सबसे नई तस्वीर का इस्तेमाल किया जाता है."
 
@@ -6524,6 +6533,9 @@ msgstr "Telescope ने स्ट्रीमिंग रोक दी"
 msgid "Telescope switched graphics card"
 msgstr "Telescope ने ग्राफ़िक्स कार्ड बदल दिया"
 
+msgid "Telescope uses adb over the cable until you set up the USB link."
+msgstr ""
+
 msgid "Telescope was installed but its folder wasn't where expected. Open it from the Start menu."
 msgstr "Telescope इंस्टॉल हो गया था लेकिन इसका फ़ोल्डर उम्मीद के मुताबिक जगह पर नहीं था. इसे स्टार्ट मेन्यू से खोलें."
 
@@ -6551,6 +6563,12 @@ msgstr "Telescope {version} उपलब्ध है"
 #, python-brace-format
 msgid "Telescope {version} is available."
 msgstr "Telescope {version} उपलब्ध है."
+
+msgid "Telescope's USB rule is on this computer."
+msgstr ""
+
+msgid "Telescope's USB rule isn't on this computer."
+msgstr ""
 
 msgid "Telescope's mic is live"
 msgstr "Telescope का माइक चालू है"
@@ -7378,6 +7396,9 @@ msgstr "Intel ग्राफ़िक्स पर यह विकल्प �
 msgid "This computer"
 msgstr "यह कंप्यूटर"
 
+msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
+msgstr ""
+
 msgid "This computer couldn't set up the video connection."
 msgstr "यह कंप्यूटर वीडियो कनेक्शन सेट नहीं कर सका."
 
@@ -7964,6 +7985,9 @@ msgstr "मेरा चुना हुआ साइज़ इस्तेम�
 
 msgid "Use zoom"
 msgstr "ज़ूम लगाएँ"
+
+msgid "Using adb"
+msgstr ""
 
 #, python-brace-format
 msgid "Using {card}"

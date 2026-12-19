@@ -134,7 +134,7 @@ static LAST_TAGS: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None)
 /// Logs a stream's tags and notes them for diagnostics; the caller only calls it when they changed.
 pub fn note_tags(enc: Encoding) {
     let converted = is_converted(enc);
-    log::info!("Stream colours: {}; {}", tags_text(enc), if converted { "converted to BT.601 on the processor" } else { "not converted" });
+    log::info!("Stream colours: {}; {}", tags_text(enc), if converted { "converted to BT.601" } else { "not converted" });
     *LAST_TAGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(format!("{}{}", tags_text(enc), if converted { " (converted)" } else { "" }));
 }
 

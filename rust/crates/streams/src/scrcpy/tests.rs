@@ -128,15 +128,9 @@ fn the_camera_list_a_phone_gave_is_read_without_its_high_speed_sizes() {
 }
 
 #[test]
-fn adb_devices_tells_usable_phones_and_wireless_ones_apart() {
-    let list = "List of devices attached\n\
-        cable1          device usb:1-1 product:p model:Pixel_7 transport_id:1\n\
-        192.168.1.9:5555 offline transport_id:2\n\
-        adb-ABC-xyz._adb-tls-connect._tcp unauthorized transport_id:3\n";
-    let devices = protocol::parse_devices(list);
-    assert_eq!(devices.iter().map(|d| (d.ready(), protocol::wireless(&d.serial), protocol::address(&d.serial))).collect::<Vec<_>>(),
-               [(true, false, false), (false, true, true), (false, true, false)]);
-    assert_eq!(devices[0].model, "Pixel 7");
+fn only_an_address_can_be_connected_to_again() {
+    assert!(protocol::address("192.168.1.9:5555"));
+    assert!(!protocol::address("cable1") && !protocol::address("adb-ABC-xyz._adb-tls-connect._tcp"));
 }
 
 #[test]
@@ -151,13 +145,11 @@ fn a_wireless_phone_is_known_by_its_hardware_serial() {
         adb-R58MC0-XtV2dD\t_adb-tls-connect._tcp\t192.168.1.9:43057\n";
     assert_eq!(protocol::advertised(services, "R58MC0").as_deref(), Some("192.168.1.9:43057"));
     assert_eq!(protocol::advertised(services, "R58"), None);
-    let twice = protocol::parse_devices("adb-R58MC0-XtV2dD (2)._adb-tls-connect._tcp device model:Pixel_7\n");
-    assert_eq!((twice[0].serial.as_str(), twice[0].ready()), ("adb-R58MC0-XtV2dD (2)._adb-tls-connect._tcp", true));
 }
 
 #[test]
 fn one_wireless_phone_is_offered_once() {
-    let device = |serial: &str, state: &str| Device { serial: serial.into(), state: state.into(), model: "Pixel 7".into() };
+    let device = |serial: &str, state: &str| Device { serial: serial.into(), state: state.into(), model: "Pixel 7".into(), usb_port: false };
     let mdns = "adb-R58MC0-XtV2dD._adb-tls-connect._tcp";
     let ids = ["10.0.0.2:40000", "10.0.0.2:43000", mdns, "R58MC0"].map(|s| (s.to_string(), "R58MC0".to_string()));
     let mut state = State { ids: ids.into(), ..State::default() };
@@ -430,7 +422,7 @@ fn a_helper_adb_leaves_behind_does_not_hold_the_answer() {
 fn turning_the_plugin_off_ends_a_camera_listing() {
     let (adb, folder) = fake_adb!("scrcpy-listing", "*list_camera_sizes=true) exec sleep 30 ;;");
     let mut plugin = ScrcpyPlugin::new(adb, folder.clone());
-    plugin.shared.state().set_devices(vec![Device { serial: "cable1".into(), state: "device".into(), model: String::new() }]);
+    plugin.shared.state().set_devices(vec![Device { serial: "cable1".into(), state: "device".into(), ..Device::default() }]);
     plugin.list_cameras();
     until("no listing started", || calls(&folder).contains("list_camera_sizes"));
     plugin.shutdown(&mut telescope_core::testing::FakeHost::new());

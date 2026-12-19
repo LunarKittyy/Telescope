@@ -16,7 +16,7 @@ use telescope_core::canvas;
 use telescope_core::event::Event;
 use telescope_core::host::{Appearance, Corners, Density, FileDialog, FileDialogKind, Host, Look, MotionChoice, Poster, RequestId, TextSize, TIP_DELAY_MAX_MS};
 use telescope_core::i18n::{n_, tr};
-use telescope_core::link::Link;
+use telescope_core::link::{CableAccess, Link};
 use telescope_core::media::Media;
 use telescope_core::output::{Outputs, SetupAction, SetupResult};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
@@ -127,7 +127,12 @@ pub struct Panel {
     pub persist_command: String,
     /// The USB link (the udev rule), a piece of its own next to the cameras.
     pub usb: Line,
+    /// The sentence in the USB line's tooltip.
+    pub usb_detail: String,
+    /// Telescope's own rule file is there, which is what Set up and Remove go by.
     pub usb_rule: bool,
+    /// Whether the link may use the cable, whoever's rule says so.
+    pub usb_access: Option<CableAccess>,
     /// The rule was just removed, which a phone already plugged in doesn't notice.
     pub usb_removed: bool,
     pub usb_button: String,
@@ -192,7 +197,9 @@ impl Panel {
             persist: None,
             persist_command: String::new(),
             usb: Line::new(tr("Checking..."), "status_dim"),
+            usb_detail: String::new(),
             usb_rule: false,
+            usb_access: None,
             usb_removed: false,
             usb_button: tr("Set up"),
             usb_enabled: false,
@@ -408,8 +415,10 @@ impl SetupPlugin {
             "linux": self.linux,
             "v4l-text": p.v4l.text, "v4l-kind": p.v4l.kind, "v4l-command": p.v4l_command,
             "load-tip": if p.usb_rule { tr(SUDO_NEEDS) } else { format!("{} {}", tr(SUDO_NEEDS), tr("This also sets up the USB link if it is missing.")) },
-            "usb-text": p.usb.text, "usb-kind": p.usb.kind, "usb-button": p.usb_button, "usb-enabled": p.usb_enabled, "usb-command": p.usb_command,
-            "usb-tip": format!("{} {}", tr("Lets Telescope use the USB cable directly instead of adb. Without it adb is used."), tr("Your password is required.")),
+            "usb-text": p.usb.text, "usb-detail": p.usb_detail, "usb-kind": p.usb.kind, "usb-button": p.usb_button, "usb-enabled": p.usb_enabled, "usb-command": p.usb_command,
+            // "Without it adb is used" isn't so where another rule already allows the cable
+            "usb-tip": if !p.usb_rule && p.usb_access == Some(CableAccess::Allowed) { tr("Your password is required.") } else {
+                format!("{} {}", tr("Lets Telescope use the USB cable directly instead of adb. Without it adb is used."), tr("Your password is required.")) },
             "all-shown": p.all_shown, "all-enabled": p.all_enabled, "all-text": p.all.text, "all-kind": p.all.kind, "all-command": p.all_command,
             "all-tip": format!("{} {}", tr("Unloads the virtual cameras and removes the files that load them at startup and the USB link."), tr("Your password is required.")),
             "persist-checked": p.persist_checked, "persist-enabled": p.persist_enabled,
@@ -646,36 +655,31 @@ impl SetupPlugin {
     // ── Virtual camera on Linux ───────────────────────────────────────
 
     pub fn v4l_check(&mut self, host: &mut dyn Host) {
-        let outputs = self.outputs.clone();
+        let (outputs, link) = (self.outputs.clone(), self.link.clone());
         self.spawn(host, "v4l-status", move |_| {
             let s = outputs.setup_status();
-            json!({"ready": s.ready, "loaded": s.loaded, "persisted": s.persisted, "usb_rule": s.usb_rule})
+            json!({"ready": s.ready, "loaded": s.loaded, "persisted": s.persisted, "usb_rule": s.usb_rule, "cable": link.cable_access()})
         });
     }
 
     /// Reads which pieces are there again, for the USB rows only (the camera line keeps what its last action said).
     pub fn usb_check(&mut self, host: &mut dyn Host) {
-        let outputs = self.outputs.clone();
+        let (outputs, link) = (self.outputs.clone(), self.link.clone());
         self.spawn(host, "usb-status", move |_| {
             let s = outputs.setup_status();
-            json!({"loaded": s.loaded, "persisted": s.persisted, "usb_rule": s.usb_rule})
+            json!({"loaded": s.loaded, "persisted": s.persisted, "usb_rule": s.usb_rule, "cable": link.cable_access()})
         });
     }
 
     /// The USB link row and the remove-everything row, from which of the two pieces are there: the rule, and the cameras (loaded, or
     /// with boot files). Every mix is a state of its own: each piece can be set up or taken away without the other.
-    pub fn show_usb_status(&mut self, rule: bool, cameras: bool) {
+    pub fn show_usb_status(&mut self, rule: bool, access: Option<CableAccess>, cameras: bool) {
         let p = &mut self.panel;
         p.usb_rule = rule;
+        p.usb_access = access;
         p.cameras_there = cameras;
         p.usb_removed &= !rule;
-        p.usb = if rule {
-            Line::new(tr("Set up: Telescope can use the cable without adb"), "status_ok")
-        } else if p.usb_removed {
-            Line::new(tr("Removed. A phone that's plugged in keeps access until it's unplugged."), "status_dim")
-        } else {
-            Line::new(tr("Not set up: Telescope uses adb over the cable"), "status_dim")
-        };
+        (p.usb, p.usb_detail) = usb_line(rule, access, p.usb_removed);
         p.usb_button = if rule { tr("Remove") } else { tr("Set up") };
         p.usb_enabled = true;
         // After a run that only got halfway the row stays, with what went wrong
@@ -686,6 +690,7 @@ impl SetupPlugin {
     pub fn usb_clicked(&mut self, host: &mut dyn Host) {
         self.panel.usb_enabled = false;
         self.panel.usb = Line::new(tr("Working..."), "status_dim");
+        self.panel.usb_detail.clear();
         let on = !self.panel.usb_rule;
         self.set_up(host, "usb-rule", SetupAction::UsbRule { on });
     }
@@ -698,6 +703,7 @@ impl SetupPlugin {
         } else {
             self.panel.usb_enabled = true;
             self.panel.usb = Line::new(tr("Failed - {message}").field("message", msg), if msg == CANCELLED { "status_dim" } else { "status_err" });
+            self.panel.usb_detail = self.panel.usb.text.clone();
         }
     }
 
@@ -1230,12 +1236,12 @@ impl SetupPlugin {
             "v4l-status" => {
                 let flag = |k: &str| data.get(k).and_then(Value::as_bool).unwrap_or(false);
                 self.show_v4l_status(flag("ready"), flag("loaded"), flag("persisted"));
-                self.show_usb_status(flag("usb_rule"), flag("loaded") || flag("persisted"));
+                self.show_usb_status(flag("usb_rule"), cable_in(data), flag("loaded") || flag("persisted"));
                 vec!["virtual-camera"]
             }
             "usb-status" => {
                 let flag = |k: &str| data.get(k).and_then(Value::as_bool).unwrap_or(false);
-                self.show_usb_status(flag("usb_rule"), flag("loaded") || flag("persisted"));
+                self.show_usb_status(flag("usb_rule"), cable_in(data), flag("loaded") || flag("persisted"));
                 vec!["virtual-camera"]
             }
             "v4l-loaded" | "v4l-unloaded" => {
@@ -1296,6 +1302,30 @@ impl SetupPlugin {
 /// A root operation's result as a post carries it.
 fn result_value(r: &SetupResult) -> Value {
     json!({"ok": r.ok, "message": r.message, "command": r.command.clone().unwrap_or_default()})
+}
+
+/// The USB link row's short status and its tooltip's sentence, from Telescope's own rule file, what the link's check says (None:
+/// it can't say) and whether the rule was just removed.
+fn usb_line(rule: bool, access: Option<CableAccess>, removed: bool) -> (Line, String) {
+    let (text, kind, detail) = match access {
+        Some(CableAccess::Allowed) if rule => (tr("Ready"), "status_ok", tr("Telescope can use the USB cable without adb.")),
+        Some(CableAccess::Allowed) => (tr("Already allowed"), "status_ok",
+            tr("This computer already lets Telescope use the USB cable without adb, with nothing to set up.")),
+        Some(CableAccess::SeatOnly) => (tr("Using adb"), "status_warn",
+            tr("Sign in at this computer itself to use the cable without adb, because only the person there is allowed to.")),
+        Some(CableAccess::NoRule) if rule => (tr("Not working"), "status_warn",
+            tr("Remove the USB rule and set it up again, because the one on this computer doesn't give access.")),
+        _ if removed => (tr("Removed"), "status_dim", tr("A phone that's still plugged in keeps access until you unplug it.")),
+        Some(CableAccess::NoRule) => (tr("Not set up"), "status_dim",
+            tr("Telescope uses adb over the cable until you set up the USB link.")),
+        None if rule => (tr("Set up"), "status_dim", tr("Telescope's USB rule is on this computer.")),
+        None => (tr("Not set up"), "status_dim", tr("Telescope's USB rule isn't on this computer.")),
+    };
+    (Line::new(text, kind), detail)
+}
+
+fn cable_in(data: &Value) -> Option<CableAccess> {
+    data.get("cable").and_then(|v| serde_json::from_value(v.clone()).ok())
 }
 
 /// 'Made by <a href="{url}">LunarKittyy</a>' as the text before the link, the link's own and the text after.

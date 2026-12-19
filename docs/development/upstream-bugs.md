@@ -32,4 +32,12 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Symptom:** Telescope closes at start on laptops with these Intel cards (#489). wgpu 29 was fine.
 - **Workaround:** `rust/vendor/wgpu-hal` is wgpu-hal with the same small fix as [gfx-rs/wgpu#10124](https://github.com/gfx-rs/wgpu/pull/10124) (see its `PATCH.txt`). Intel cards on Windows can then draw the window on Vulkan, where DX12 leaks memory. Their frame pipeline stays on DX12 first, where decoded pictures are shared on the card, and Intel cards ignore the Windows Graphics API preference in Settings. If Vulkan fails to open, the card's DX12 adapter is next in the list.
 - **Code:** `[patch.crates-io]` in [`rust/Cargo.toml`](../../rust/Cargo.toml)
-- **Fixed when:** a wgpu release has gfx-rs/wgpu#10124 (merged on trunk in September 2026 and missing from 30.0.2). Then this entry, the vendored folder and the `[patch]` go.
+- **Fixed when:** a wgpu release has gfx-rs/wgpu#10124 (merged on trunk in September 2026 and missing from 30.0.2). Then this entry goes. The vendored folder and the `[patch]` stay as long as the entry below needs them.
+
+### wgpu keeps every command buffer an encoder has used
+
+- **Bug:** wgpu-hal's Vulkan backend allocates command buffers as they're needed and doesn't free them. wgpu reuses its encoders, and each one holds on to the most it has ever needed.
+- **Symptom:** graphics memory grew as the window went to the tray and back, from 135 to 377 MB after 16 times (Linux, AMD). The first frame after coming back has hundreds of render passes.
+- **Workaround:** `rust/vendor/wgpu-hal` frees the buffers above 80 when an encoder is reset and trims its pool. Ordinary and animated frames use 66 at most and don't reach that limit.
+- **Code:** `reset_all` in [`rust/vendor/wgpu-hal/src/vulkan/command.rs`](../../rust/vendor/wgpu-hal/src/vulkan/command.rs)
+- **Fixed when:** a wgpu release frees them.

@@ -111,6 +111,9 @@ msgstr "더 최신 버전의 Telescope가 이미 설치되어 있어요. 현재 
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "휴대폰의 ISO 범위를 벗어났거나 두 휴대폰 간에 공통 셔터 속도가 없어요. 가능한 범위 내에서 최대한 일치시켰어요."
 
+msgid "A phone that's still plugged in keeps access until you unplug it."
+msgstr ""
+
 msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
 msgstr "플러그인은 컴퓨터에서 어떤 작업이든 수행할 수 있어요. 출처를 신뢰할 때만 켜세요."
 
@@ -295,6 +298,9 @@ msgstr "휴대폰의 Telescope에서 마이크를 허용하세요"
 
 msgid "Almost done"
 msgstr "거의 완료됐어요"
+
+msgid "Already allowed"
+msgstr ""
 
 msgid "Already open? Quit it and open it again."
 msgstr ""
@@ -3667,9 +3673,6 @@ msgstr "아무것도 전송하지 않음"
 msgid "Not set up"
 msgstr ""
 
-msgid "Not set up: Telescope uses adb over the cable"
-msgstr ""
-
 msgid "Not streaming"
 msgstr "스트리밍 중 아님"
 
@@ -3683,6 +3686,9 @@ msgstr "동기화되지 않음"
 #, python-brace-format
 msgid "Not using USB: {reason}."
 msgstr "USB를 사용하지 않음: {reason}."
+
+msgid "Not working"
+msgstr ""
 
 msgid "Notes"
 msgstr "노트"
@@ -4643,6 +4649,9 @@ msgstr "모든 영역을 지우세요. 영역이 없으면 화면 전체를 감�
 msgid "Remove source"
 msgstr ""
 
+msgid "Remove the USB rule and set it up again, because the one on this computer doesn't give access."
+msgstr ""
+
 msgid "Remove the download?"
 msgstr "다운로드 파일을 제거할까요?"
 
@@ -4680,9 +4689,6 @@ msgstr "{paths} 제거됨"
 
 #, python-brace-format
 msgid "Removed {path}"
-msgstr ""
-
-msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
 msgstr ""
 
 msgid "Removing…"
@@ -5287,9 +5293,6 @@ msgstr "가상 카메라, 크기, 추가 카메라, 비디오 및 마이크 제�
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "가상 카메라, 휴대폰 앱 및 페어링을 단계별로 설정해요."
 
-msgid "Set up: Telescope can use the cable without adb"
-msgstr ""
-
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "AI 앱의 허용 권한을 기본값으로 다시 설정해요. 활동 로그와 실행 취소 기록은 초기화되지 않아요."
 
@@ -5552,6 +5555,9 @@ msgstr "나란히"
 
 msgid "Side by side suits a headset or a 3D screen and red and cyan suits glasses."
 msgstr "나란히 보기는 헤드셋이나 3D 스크린에 적합하며, 적청 방식은 3D 안경에 적합해요."
+
+msgid "Sign in at this computer itself to use the cable without adb, because only the person there is allowed to."
+msgstr ""
 
 msgid "Sign on another device"
 msgstr "다른 기기에 표시"
@@ -6348,6 +6354,9 @@ msgstr "Telescope - 비디오 미리보기"
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope가 Google에서 adb를 다운로드하여(약 {size}) 사용자 계정에 저장할 수 있어요. adb는 Google의 소프트웨어이며 Android SDK 라이선스가 적용돼요(<a href=\"{url}\">여기에서 확인</a>).<br><br>Wi-Fi는 adb 없이도 작동해요."
 
+msgid "Telescope can use the USB cable without adb."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope가 촬영 시점을 기준으로 화면을 맞출 수 없어요(두 휴대폰 모두 최신 휴대폰 앱이 필요해요). 각 스트림의 최신 화면이 사용돼요."
 
@@ -6508,6 +6517,9 @@ msgstr "Telescope 스트리밍 중지됨"
 msgid "Telescope switched graphics card"
 msgstr "Telescope 그래픽 카드 전환됨"
 
+msgid "Telescope uses adb over the cable until you set up the USB link."
+msgstr ""
+
 msgid "Telescope was installed but its folder wasn't where expected. Open it from the Start menu."
 msgstr "Telescope가 설치되었지만 예상된 폴더 위치에 없어요. 시작 메뉴에서 여세요."
 
@@ -6534,6 +6546,12 @@ msgstr "Telescope {version} 사용 가능"
 #, python-brace-format
 msgid "Telescope {version} is available."
 msgstr "Telescope {version}을(를) 사용할 수 있어요."
+
+msgid "Telescope's USB rule is on this computer."
+msgstr ""
+
+msgid "Telescope's USB rule isn't on this computer."
+msgstr ""
 
 msgid "Telescope's mic is live"
 msgstr "Telescope 마이크 켜짐"
@@ -7360,6 +7378,9 @@ msgstr "이 선택은 인텔 그래픽에는 효과가 없어요."
 msgid "This computer"
 msgstr "이 컴퓨터"
 
+msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
+msgstr ""
+
 msgid "This computer couldn't set up the video connection."
 msgstr "이 컴퓨터에서 비디오 연결을 설정하지 못했어요."
 
@@ -7946,6 +7967,9 @@ msgstr "내가 고른 크기 사용"
 
 msgid "Use zoom"
 msgstr "줌 사용"
+
+msgid "Using adb"
+msgstr ""
 
 #, python-brace-format
 msgid "Using {card}"

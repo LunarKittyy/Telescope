@@ -1,6 +1,8 @@
 //! What every crate agrees on. Crates only meet through what's here; see rust/ARCHITECTURE.md for why it's shaped this way.
 
+pub mod accessory;
 pub mod actions;
+pub mod adb;
 pub mod audio;
 pub mod bar;
 pub mod bus;

@@ -188,6 +188,16 @@ pub enum PresenceUpdate {
     Restored,
 }
 
+/// Linux: whether the udev rules let this user open a phone for the direct cable link.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CableAccess {
+    Allowed,
+    /// Only whoever is signed in at the computer itself may, and that doesn't seem to be this user.
+    SeatOnly,
+    NoRule,
+}
+
 pub trait Link: Send + Sync {
     /// Configures the background presence worker without doing network I/O on the caller.
     fn configure_presence(&self, _computer_id: &str, _version: &str, _phones: &[PairedPhone]) {}
@@ -249,6 +259,10 @@ pub trait Link: Send + Sync {
     fn unpair(&self, _phone: &PairedPhone) {}
     fn adb_available(&self) -> bool {
         false
+    }
+    /// The check the direct cable link makes before it switches a phone; None where it can't say. Touches no device. Blocking.
+    fn cable_access(&self) -> Option<CableAccess> {
+        None
     }
     /// Everything adb sees on a cable, with model names. Blocking.
     fn usb_devices(&self) -> Vec<UsbDevice> {

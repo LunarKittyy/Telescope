@@ -15,13 +15,14 @@ pub mod protocol;
 pub use adb::Adb;
 
 use crate::feed::SocketFeed;
-use protocol::{Camera, Device, Facing};
+use protocol::{Camera, Facing};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::time::Duration;
+use telescope_core::adb::{wireless, Device};
 use telescope_core::audio::{AudioFeed, SourceAudio};
 use telescope_core::event::Event;
 use telescope_core::host::{Host, Poster};
@@ -264,7 +265,7 @@ impl State {
 
     /// The wireless serials among these that still need their hardware id asked: they have just become ready.
     fn unknown(&self, devices: &[Device]) -> Vec<String> {
-        devices.iter().filter(|d| d.ready() && protocol::wireless(&d.serial))
+        devices.iter().filter(|d| d.ready() && d.wireless())
             .filter(|d| !self.ids.contains_key(&d.serial) || !self.is_ready(&d.serial))
             .map(|d| d.serial.clone()).collect()
     }
@@ -285,7 +286,7 @@ impl State {
 
     /// The phones to offer: adb can list one wireless phone by its address and by its mDNS name, which is shown once.
     fn listed(&self) -> Vec<&Device> {
-        let twin = |a: &Device, b: &Device| protocol::wireless(&a.serial) && protocol::wireless(&b.serial)
+        let twin = |a: &Device, b: &Device| a.wireless() && b.wireless()
             && !self.id_of(&a.serial).is_empty() && self.id_of(&a.serial) == self.id_of(&b.serial);
         self.devices.iter().enumerate()
             .filter(|(i, d)| !self.devices.iter().enumerate()
@@ -295,7 +296,7 @@ impl State {
 
     /// Keeps the pick on a wireless phone whose address or name changed, with its settings. True when there's something to save.
     fn follow(&mut self) -> bool {
-        let Some(picked) = self.device.clone().filter(|s| protocol::wireless(s)) else { return false };
+        let Some(picked) = self.device.clone().filter(|s| wireless(s)) else { return false };
         let id = self.id_of(&picked).to_string();
         if id.is_empty() {
             return false;
@@ -306,7 +307,7 @@ impl State {
             kept.id = id;
             return changed;
         }
-        let same = |d: &&Device| d.ready() && protocol::wireless(&d.serial) && self.ids.get(&d.serial) == Some(&id);
+        let same = |d: &&Device| d.ready() && d.wireless() && self.ids.get(&d.serial) == Some(&id);
         let Some(now) = self.devices.iter().filter(same).max_by_key(|d| self.rank(d)).map(|d| d.serial.clone()) else { return false };
         let mut settings = self.phones.remove(&picked).unwrap_or_default();
         // The old entry adb may still list is this phone, and is hidden as such
@@ -408,7 +409,7 @@ impl Shared {
             let unauthorized = self.state().devices.iter().any(|d| d.state == "unauthorized");
             return Err(if unauthorized { Trouble::NotAllowed } else { Trouble::NoPhone });
         };
-        if reconnect && protocol::wireless(&serial) && !self.state().is_ready(&serial) {
+        if reconnect && wireless(&serial) && !self.state().is_ready(&serial) {
             self.bring_back(&serial, open).map_err(Trouble::Failed)?;
         }
         let state = self.state();
@@ -509,7 +510,7 @@ impl SourceAudio for Mics {
     fn key(&self, _source_id: &str) -> String {
         // Changes with the phone, which moves a running mic over. A cabled one gets USB's shorter jitter buffer
         match self.0.state().serial() {
-            Some(serial) if protocol::wireless(&serial) => format!("scrcpy://{serial}"),
+            Some(serial) if wireless(&serial) => format!("scrcpy://{serial}"),
             Some(serial) => format!("scrcpy://127.0.0.1/usb/{serial}"),
             None => "scrcpy://".into(),
         }
@@ -659,7 +660,7 @@ impl ScrcpyPlugin {
         let mut list: Vec<(String, String)> = state.listed().into_iter().map(|d| {
             let label = if !d.ready() {
                 tr("{name} (not ready)")
-            } else if protocol::wireless(&d.serial) {
+            } else if d.wireless() {
                 tr("{name} (Wi-Fi)")
             } else {
                 tr("{name} (USB)")
@@ -728,7 +729,7 @@ impl ScrcpyPlugin {
             ("status_warn", tr("adb not found"), tr("This needs adb. Install Android's platform tools, or on Windows get adb under Add a source."))
         } else if status == Some("unauthorized") {
             ("status_warn", tr("Not allowed yet"), tr("Allow USB debugging in the question on the phone."))
-        } else if status != Some("device") && state.device.as_deref().is_some_and(protocol::wireless) {
+        } else if status != Some("device") && state.device.as_deref().is_some_and(wireless) {
             ("status_warn", tr("No phone"),
              tr("Turn on Wireless debugging and keep the phone on the same network as this computer. If it still doesn't show up, connect it with adb again."))
         } else if status != Some("device") {
@@ -893,7 +894,7 @@ impl Plugin for ScrcpyPlugin {
     fn diagnostics(&self) -> Vec<(String, String)> {
         let state = self.shared.state();
         let phones: Vec<String> = state.devices.iter()
-            .map(|d| format!("{} over {} ({})", d.model, if protocol::wireless(&d.serial) { "Wi-Fi" } else { "USB" }, d.state)).collect();
+            .map(|d| format!("{} over {} ({})", d.model, if d.wireless() { "Wi-Fi" } else { "USB" }, d.state)).collect();
         let adb = if (self.shared.adb.find)().is_some() { "found" } else { "not found" };
         let phones = if phones.is_empty() { "none seen".into() } else { phones.join("; ") };
         vec![("Android through scrcpy".into(), format!("server {}, adb {adb}, phones: {phones}", protocol::VERSION))]

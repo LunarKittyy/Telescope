@@ -111,6 +111,9 @@ msgstr "Новішу версію Telescope вже встановлено. Цю 
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "У телефона вичерпався діапазон ISO або обидва телефони не мають спільної швидкості витримки. Узгодження виконано максимально близько."
 
+msgid "A phone that's still plugged in keeps access until you unplug it."
+msgstr ""
+
 msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
 msgstr "Плагін може виконувати будь-які дії на вашому комп'ютері. Вмикайте його, лише якщо довіряєте його джерелу."
 
@@ -295,6 +298,9 @@ msgstr "Дозвольте доступ до мікрофона в Telescope н�
 
 msgid "Almost done"
 msgstr "Майже готово"
+
+msgid "Already allowed"
+msgstr ""
 
 msgid "Already open? Quit it and open it again."
 msgstr ""
@@ -3685,9 +3691,6 @@ msgstr "Нічого не надсилає"
 msgid "Not set up"
 msgstr ""
 
-msgid "Not set up: Telescope uses adb over the cable"
-msgstr ""
-
 msgid "Not streaming"
 msgstr "Не транслює"
 
@@ -3701,6 +3704,9 @@ msgstr "Не синхронізовано"
 #, python-brace-format
 msgid "Not using USB: {reason}."
 msgstr "USB не використовується: {reason}."
+
+msgid "Not working"
+msgstr ""
 
 msgid "Notes"
 msgstr "Нотатки"
@@ -4661,6 +4667,9 @@ msgstr "Приберіть усі зони. Якщо їх немає, стежи
 msgid "Remove source"
 msgstr ""
 
+msgid "Remove the USB rule and set it up again, because the one on this computer doesn't give access."
+msgstr ""
+
 msgid "Remove the download?"
 msgstr "Вилучити завантаження?"
 
@@ -4698,9 +4707,6 @@ msgstr "Вилучено {paths}"
 
 #, python-brace-format
 msgid "Removed {path}"
-msgstr ""
-
-msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
 msgstr ""
 
 msgid "Removing…"
@@ -5311,9 +5317,6 @@ msgstr "Налаштуйте віртуальну камеру, її розмі�
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "Покроково налаштувати віртуальну камеру, додаток на телефоні та створення пари."
 
-msgid "Set up: Telescope can use the cable without adb"
-msgstr ""
-
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "Скинути дозволені дії для додатків ШІ до значень за замовчуванням. Журнал дій та історія скасування не скидаються."
 
@@ -5576,6 +5579,9 @@ msgstr "Поруч"
 
 msgid "Side by side suits a headset or a 3D screen and red and cyan suits glasses."
 msgstr "Режим «Поруч» підходить для гарнітури або 3D-екрана, а «Червоний/блакитний» - для окулярів."
+
+msgid "Sign in at this computer itself to use the cable without adb, because only the person there is allowed to."
+msgstr ""
 
 msgid "Sign on another device"
 msgstr "Табличка на іншому пристрої"
@@ -6380,6 +6386,9 @@ msgstr "Telescope - Попередній перегляд відео"
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope може завантажити adb від Google (близько {size}) і зберегти його для вашого користувача. adb є програмним забезпеченням Google, і на нього поширюється ліцензія Android SDK (<a href=\"{url}\">читати тут</a>).<br><br>Wi-Fi працює без adb."
 
+msgid "Telescope can use the USB cable without adb."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope не може зіставити картинки за часом зйомки (на обох телефонах потрібна новіша версія додатка). Використовується найновіша з кожної."
 
@@ -6540,6 +6549,9 @@ msgstr "Telescope зупинив трансляцію"
 msgid "Telescope switched graphics card"
 msgstr "Telescope перемкнув відеокарту"
 
+msgid "Telescope uses adb over the cable until you set up the USB link."
+msgstr ""
+
 msgid "Telescope was installed but its folder wasn't where expected. Open it from the Start menu."
 msgstr "Telescope встановлено, але його папка виявилася не там, де очікувалося. Відкрийте його з меню «Пуск»."
 
@@ -6568,6 +6580,12 @@ msgstr "Доступний Telescope {version}"
 #, python-brace-format
 msgid "Telescope {version} is available."
 msgstr "Доступний Telescope {version}."
+
+msgid "Telescope's USB rule is on this computer."
+msgstr ""
+
+msgid "Telescope's USB rule isn't on this computer."
+msgstr ""
 
 msgid "Telescope's mic is live"
 msgstr "Мікрофон Telescope активний"
@@ -7396,6 +7414,9 @@ msgstr "Цей вибір не впливає на графіку Intel."
 msgid "This computer"
 msgstr "Цей комп'ютер"
 
+msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
+msgstr ""
+
 msgid "This computer couldn't set up the video connection."
 msgstr "Цьому комп'ютеру не вдалося встановити відеоз'єднання."
 
@@ -7982,6 +8003,9 @@ msgstr "Використовувати обраний розмір"
 
 msgid "Use zoom"
 msgstr "Використовувати масштаб"
+
+msgid "Using adb"
+msgstr ""
 
 #, python-brace-format
 msgid "Using {card}"

@@ -1,14 +1,15 @@
 //! The adb commands this source runs. The app says which adb that is and looks after its server on Windows.
 
-use super::protocol::{self, Camera, Device};
+use super::protocol::{self, Camera};
 use std::collections::VecDeque;
 use std::io::Read;
 use std::net::{Ipv4Addr, TcpListener};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use telescope_core::adb::{self, Device, Limits};
 use telescope_core::media::OpenStop;
 
 const SERVER: &[u8] = include_bytes!("../../scrcpy/scrcpy-server-v5.1");
@@ -37,48 +38,21 @@ impl Adb {
     fn command(&self, serial: Option<&str>, args: &[&str]) -> Result<Command, String> {
         let exe = (self.find)().ok_or("adb not found")?;
         (self.serve)();
-        let mut command = Command::new(exe);
-        if let Some(serial) = serial {
-            command.args(["-s", serial]);
-        }
-        command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            // CREATE_NO_WINDOW
-            command.creation_flags(0x0800_0000);
-        }
-        Ok(command)
+        let device = serial.map(|serial| ["-s", serial]);
+        Ok(adb::command(exe, device.iter().flatten().chain(args)))
     }
 
     /// The command's output, both streams. It's killed after timeout or once open is stopped.
     fn run(&self, serial: Option<&str>, args: &[&str], timeout: Duration, open: &OpenStop) -> Result<String, String> {
-        let mut child = self.command(serial, args)?.spawn().map_err(|e| format!("adb couldn't run: {e}"))?;
-        let out = Pipe::read(child.stdout.take());
-        let err = Pipe::read(child.stderr.take());
-        let deadline = Instant::now() + timeout;
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status,
-                Ok(None) if Instant::now() < deadline && !open.stopped() => std::thread::sleep(Duration::from_millis(10)),
-                _ => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(format!("adb {} didn't finish", args.first().unwrap_or(&"")));
-                }
-            }
-        };
-        // A helper the command left behind can hold the pipes open. What has arrived by then is enough
-        let drained = Instant::now() + DRAIN_TIME;
-        while !(out.thread.is_finished() && err.thread.is_finished()) && Instant::now() < drained && !open.stopped() {
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        let text = out.text() + &err.text();
-        if status.success() { Ok(text) } else { Err(text.trim().lines().last().unwrap_or("adb failed").to_string()) }
+        let limits = Limits { time: timeout, drain: DRAIN_TIME, output: MAX_OUTPUT, stop: Some(open) };
+        let ran = adb::run(self.command(serial, args)?, None, &limits).map_err(|e| format!("adb couldn't run: {e}"))?;
+        let Some(status) = ran.status else { return Err(format!("adb {} didn't finish", args.first().unwrap_or(&""))) };
+        let text = String::from_utf8_lossy(&ran.out) + String::from_utf8_lossy(&ran.err);
+        if status.success() { Ok(text.into_owned()) } else { Err(text.trim().lines().last().unwrap_or("adb failed").to_string()) }
     }
 
     pub fn devices(&self, open: &OpenStop) -> Result<Vec<Device>, String> {
-        Ok(protocol::parse_devices(&self.run(None, &["devices", "-l"], SHORT_TIME, open)?))
+        Ok(adb::parse_devices(&self.run(None, &["devices", "-l"], SHORT_TIME, open)?))
     }
 
     /// Brings back a wireless phone adb dropped, by its `host:port`.
@@ -160,33 +134,6 @@ impl Adb {
         keep_lines(child.stderr.take(), server.log.clone());
         server.child = Some(child);
         Ok(server)
-    }
-}
-
-/// What one of a command's pipes has said so far.
-struct Pipe {
-    said: Arc<Mutex<Vec<u8>>>,
-    thread: std::thread::JoinHandle<()>,
-}
-
-impl Pipe {
-    fn read(pipe: Option<impl Read + Send + 'static>) -> Pipe {
-        let said: Arc<Mutex<Vec<u8>>> = Arc::default();
-        let kept = said.clone();
-        let thread = std::thread::spawn(move || {
-            let Some(mut pipe) = pipe else { return };
-            let mut chunk = [0; 4096];
-            while let Ok(count @ 1..) = pipe.read(&mut chunk) {
-                let mut kept = kept.lock().unwrap_or_else(|e| e.into_inner());
-                let room = MAX_OUTPUT.saturating_sub(kept.len());
-                kept.extend_from_slice(&chunk[..count.min(room)]);
-            }
-        });
-        Pipe { said, thread }
-    }
-
-    fn text(&self) -> String {
-        String::from_utf8_lossy(&self.said.lock().unwrap_or_else(|e| e.into_inner())).into_owned()
     }
 }
 

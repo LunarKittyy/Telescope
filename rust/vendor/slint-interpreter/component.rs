@@ -428,6 +428,26 @@ impl ComponentInstanceInner {
     }
 }
 
+/// Telescope patch: the compiler's lists grow by doubling and the spare room would be held as long as the document is.
+fn shrink_lists(unit: &mut CompilationUnit) {
+    unit.sub_components.shrink_to_fit();
+    for component in unit.sub_components.iter_mut() {
+        component.properties.shrink_to_fit();
+        component.callbacks.shrink_to_fit();
+        component.functions.shrink_to_fit();
+        component.items.shrink_to_fit();
+        component.repeated.shrink_to_fit();
+        component.sub_components.shrink_to_fit();
+        component.property_init.shrink_to_fit();
+        component.change_callbacks.shrink_to_fit();
+        component.two_way_bindings.shrink_to_fit();
+        component.const_properties.shrink_to_fit();
+        component.init_code.shrink_to_fit();
+        component.geometries.shrink_to_fit();
+        component.prop_analysis.shrink_to_fit();
+    }
+}
+
 /// Lower a compiled `Document` to a `CompilationUnit` and wrap each public
 /// component in a `ComponentDefinitionInner`.
 pub fn build_from_document(
@@ -441,6 +461,8 @@ pub fn build_from_document(
     if matches!(animation_mode, AnimationMode::Static) {
         make_static(&mut unit);
     }
+    // Before `Unit` takes the addresses of the expression slots
+    shrink_lists(&mut unit);
     let unit = Rc::new(Unit::new(unit));
     // `lower_to_item_tree` builds `public_components` from `exported_roots()`
     // in iteration order, so the indices line up.

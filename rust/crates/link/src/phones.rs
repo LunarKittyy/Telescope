@@ -123,6 +123,8 @@ struct TableState {
     starting: u32,
     /// How many cable links have ended, by serial: a forward opened while one did may go through it.
     lost: HashMap<String, u64>,
+    /// Quitting: no forward is opened any more, as nothing would be left to remove it.
+    quit: bool,
 }
 
 impl TableState {
@@ -299,12 +301,20 @@ impl UsbTunnels {
         self
     }
 
-    /// Quitting: removes every forward still held or lingering, waiting up to a few seconds for adb.
+    fn quit_unforward(&self) -> Unforward {
+        self.unforward_now.clone().unwrap_or_else(|| self.unforward.clone())
+    }
+
+    /// Quitting: removes every forward still held or lingering, waiting up to a few seconds for adb. No new one opens after.
     pub fn shutdown(&self) {
         // One deadline for adb's forwards and the cable link, which are seen to together
         let deadline = Instant::now() + QUIT_WAIT;
-        let entries: Vec<(String, u16)> = self.table.lock().held.drain().map(|((serial, _), e)| (serial, e.local)).collect();
-        let unforward = self.unforward_now.clone().unwrap_or_else(|| self.unforward.clone());
+        let entries: Vec<(String, u16)> = {
+            let mut state = self.table.lock();
+            state.quit = true;
+            state.held.drain().map(|((serial, _), e)| (serial, e.local)).collect()
+        };
+        let unforward = self.quit_unforward();
         let (tx, rx) = std::sync::mpsc::channel();
         let count = entries.len();
         for (serial, local) in entries {
@@ -322,6 +332,9 @@ impl UsbTunnels {
                 break;
             }
         }
+        // An `adb forward` that was already running removes what it opened before it counts as done
+        let left = deadline.saturating_duration_since(Instant::now());
+        drop(self.table.wait_while(self.table.lock(), left, |s| !s.opening.is_empty()));
     }
 
     /// Keep the forward to remote_port for linger after its last release.
@@ -364,11 +377,20 @@ impl UsbTunnels {
                 if let Some(found) = state.join(serial, remote_port) {
                     return Some(found);
                 }
+                if state.quit {
+                    return None;
+                }
                 *state.opening.entry(serial.to_string()).or_insert(0) += 1;
                 state.lost.get(serial).copied()
             };
             let local = (self.forward)(serial, remote_port);
             let mut state = self.table.lock();
+            let quit = state.quit;
+            if let Some(local) = local.filter(|_| quit) {
+                drop(state);
+                (self.quit_unforward())(serial, local);
+                state = self.table.lock();
+            }
             if let Some(count) = state.opening.get_mut(serial) {
                 *count -= 1;
                 if *count == 0 {
@@ -377,6 +399,9 @@ impl UsbTunnels {
             }
             self.table.changed.notify_all();
             let local = local?;
+            if quit {
+                return None;
+            }
             if state.lost.get(serial).copied() != lost {
                 // A link ended while this was being opened, and it may be the one it goes through
                 drop(state);
@@ -1118,6 +1143,35 @@ pub(crate) mod tests {
         tunnels.shutdown();
         assert_eq!(*calls.lock().unwrap(), ["unfwd A 5000"]);
         assert_eq!(tunnels.held_port("A", 7480), None);
+    }
+
+    #[test]
+    fn quitting_leaves_no_forward_behind_and_opens_no_new_one() {
+        let calls: Arc<Mutex<Vec<String>>> = Arc::default();
+        let (a, b) = (calls.clone(), calls.clone());
+        let (running, started) = std::sync::mpsc::channel();
+        let (finish, wait) = std::sync::mpsc::channel::<()>();
+        let (running, wait) = (Mutex::new(running), Mutex::new(wait));
+        let tunnels = Arc::new(UsbTunnels::new(move |s, _| {
+            a.lock().unwrap().push(format!("fwd {s}"));
+            running.lock().unwrap().send(()).unwrap();
+            let _ = wait.lock().unwrap().recv_timeout(Duration::from_secs(5));
+            Some(5000)
+        }, |_, _| {}).with_linger(7480, Duration::from_secs(30))
+            .with_blocking_unforward(move |s, l| b.lock().unwrap().push(format!("unfwd {s} {l}"))));
+        let checking = tunnels.clone();
+        let check = std::thread::spawn(move || checking.acquire("A", 7480));
+        started.recv_timeout(Duration::from_secs(5)).unwrap();
+        let quitting = tunnels.clone();
+        let quit = std::thread::spawn(move || quitting.shutdown());
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(!quit.is_finished(), "quitting waits for the forward being opened");
+        finish.send(()).unwrap();
+        quit.join().unwrap();
+        assert_eq!(*calls.lock().unwrap(), ["fwd A", "unfwd A 5000"]);
+        assert_eq!(check.join().unwrap(), None);
+        assert_eq!(tunnels.acquire("A", 7480), None);
+        assert_eq!(calls.lock().unwrap().len(), 2, "no forward opens once quitting");
     }
 
     #[test]

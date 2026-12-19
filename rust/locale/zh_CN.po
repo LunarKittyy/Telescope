@@ -111,6 +111,9 @@ msgstr "已安装更新版本的 Telescope。此应用副本保持不变。请�
 msgid "A phone ran out of ISO range or the two phones have no shutter speed in common. The match is as close as it got."
 msgstr "某部手机超出了 ISO 范围，或两台手机没有共通的快门速度。匹配已达到最大近似度。"
 
+msgid "A phone that's still plugged in keeps access until you unplug it."
+msgstr ""
+
 msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
 msgstr "插件可以在你的电脑上执行任何操作。仅在信任其来源时才开启。"
 
@@ -295,6 +298,9 @@ msgstr "在手机端 Telescope 中允许使用麦克风"
 
 msgid "Almost done"
 msgstr "即将完成"
+
+msgid "Already allowed"
+msgstr ""
 
 msgid "Already open? Quit it and open it again."
 msgstr ""
@@ -3667,9 +3673,6 @@ msgstr "未发送任何内容"
 msgid "Not set up"
 msgstr ""
 
-msgid "Not set up: Telescope uses adb over the cable"
-msgstr ""
-
 msgid "Not streaming"
 msgstr "未串流"
 
@@ -3683,6 +3686,9 @@ msgstr "未同步"
 #, python-brace-format
 msgid "Not using USB: {reason}."
 msgstr "未使用 USB：{reason}。"
+
+msgid "Not working"
+msgstr ""
 
 msgid "Notes"
 msgstr "提词"
@@ -4643,6 +4649,9 @@ msgstr "移除所有区域。没有任何区域时，将监视整个画面。"
 msgid "Remove source"
 msgstr ""
 
+msgid "Remove the USB rule and set it up again, because the one on this computer doesn't give access."
+msgstr ""
+
 msgid "Remove the download?"
 msgstr "是否要移除下载内容？"
 
@@ -4680,9 +4689,6 @@ msgstr "已移除 {paths}"
 
 #, python-brace-format
 msgid "Removed {path}"
-msgstr ""
-
-msgid "Removed. A phone that's plugged in keeps access until it's unplugged."
 msgstr ""
 
 msgid "Removing…"
@@ -5287,9 +5293,6 @@ msgstr "配置虚拟相机及其尺寸、额外相机以及视频和麦克风限
 msgid "Set up the virtual camera, the phone app and pairing step by step."
 msgstr "一步步设置虚拟相机、手机应用并完成配对。"
 
-msgid "Set up: Telescope can use the cable without adb"
-msgstr ""
-
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "将允许 AI 应用执行的操作恢复为默认值。活动日志和撤消历史记录不会重置。"
 
@@ -5552,6 +5555,9 @@ msgstr "并排"
 
 msgid "Side by side suits a headset or a 3D screen and red and cyan suits glasses."
 msgstr "并排格式适合头显或 3D 屏幕，红青格式适合 3D 眼镜。"
+
+msgid "Sign in at this computer itself to use the cable without adb, because only the person there is allowed to."
+msgstr ""
 
 msgid "Sign on another device"
 msgstr "在其他设备上显示指示牌"
@@ -6348,6 +6354,9 @@ msgstr "Telescope - 视频预览"
 msgid "Telescope can download adb from Google (about {size}) and save it for your user. adb is Google's software and their Android SDK License applies (<a href=\"{url}\">read it here</a>).<br><br>Wi-Fi works without adb."
 msgstr "Telescope 可以从 Google 下载 adb（约 {size}）并为你的当前用户保存。adb 是 Google 的软件，适用其 Android SDK 许可协议（<a href=\"{url}\">在此阅读</a>）。<br><br>Wi-Fi 无需 adb 即可使用。"
 
+msgid "Telescope can use the USB cable without adb."
+msgstr ""
+
 msgid "Telescope can't match the pictures by when they were taken (both phones need the newer phone app). The newest of each is used."
 msgstr "Telescope 无法根据拍摄时间匹配画面（两台手机均需要较新版本的手机应用）。当前使用各自最新的画面。"
 
@@ -6508,6 +6517,9 @@ msgstr "Telescope 已停止串流"
 msgid "Telescope switched graphics card"
 msgstr "Telescope 已切换显卡"
 
+msgid "Telescope uses adb over the cable until you set up the USB link."
+msgstr ""
+
 msgid "Telescope was installed but its folder wasn't where expected. Open it from the Start menu."
 msgstr "Telescope 已安装，但其文件夹不在预期的位置。请从“开始”菜单打开它。"
 
@@ -6534,6 +6546,12 @@ msgstr "有新版本：Telescope {version}"
 #, python-brace-format
 msgid "Telescope {version} is available."
 msgstr "有新版本：Telescope {version}。"
+
+msgid "Telescope's USB rule is on this computer."
+msgstr ""
+
+msgid "Telescope's USB rule isn't on this computer."
+msgstr ""
 
 msgid "Telescope's mic is live"
 msgstr "Telescope 麦克风已开启"
@@ -7360,6 +7378,9 @@ msgstr "此选项对 Intel 显卡无效。"
 msgid "This computer"
 msgstr "这台电脑"
 
+msgid "This computer already lets Telescope use the USB cable without adb, with nothing to set up."
+msgstr ""
+
 msgid "This computer couldn't set up the video connection."
 msgstr "这台电脑无法建立视频连接。"
 
@@ -7946,6 +7967,9 @@ msgstr "使用我选择的尺寸"
 
 msgid "Use zoom"
 msgstr "使用缩放"
+
+msgid "Using adb"
+msgstr ""
 
 #, python-brace-format
 msgid "Using {card}"

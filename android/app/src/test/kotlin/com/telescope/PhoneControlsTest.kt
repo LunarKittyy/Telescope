@@ -621,9 +621,10 @@ internal class FakeTarget(private val list: List<CameraEntry>, initial: CameraEn
     )
 
     override fun switchCamera(entry: CameraEntry) {
-        val reset = LensReset.of(entry, manualExposure = iso != null || shutterNs != null, aeLock = aeLock,
+        val reset = LensReset.of(entry, iso = iso, shutterNs = shutterNs, focusDistance = focusDistance, aeLock = aeLock,
             meterPoint = meterPoint != null, wbMode = wbMode, awbLock = awbLock, focusMode = focusMode, afLock = afLock)
-        if (reset.manualExposure) { iso = null; shutterNs = null }
+        if (reset.manualExposure) { iso = null; shutterNs = null } else { iso = reset.iso; shutterNs = reset.shutterNs }
+        focusDistance = reset.focusDistance
         if (reset.aeLock) aeLock = false
         if (reset.manualWb) { wbMode = PhoneControls.WB_MODE_AUTO; wbKelvin = null; wbTint = null; wbGains = null }
         if (reset.awbLock) awbLock = false

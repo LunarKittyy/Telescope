@@ -358,7 +358,7 @@ class PhoneControls(
                     switch?.let(target::noteSwitch)
                     return ControlResult(ok = true, switch = switch)
                 }
-                val reset = LensReset.of(entry, manualExposure = snap.iso != null || snap.shutterNs != null, aeLock = snap.aeLock,
+                val reset = LensReset.of(entry, iso = snap.iso, shutterNs = snap.shutterNs, focusDistance = snap.focusDistance, aeLock = snap.aeLock,
                     meterPoint = snap.hasMeterPoint, wbMode = snap.wbMode, awbLock = snap.awbLock, focusMode = snap.focusMode, afLock = snap.afLock)
                 // The computer's switch starts the new lens unzoomed: no frame of it gets the crop made for the last one, and its own zoom follows
                 if (params["reset_zoom"] == "1") {

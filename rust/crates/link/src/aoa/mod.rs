@@ -15,12 +15,15 @@ mod rules;
 mod usb;
 pub mod wire;
 
+pub use rules::access;
+
 use crate::phones::{SwitchClaim, SwitchGate};
 use mux::{Link, Timing};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+use telescope_core::link::CableAccess;
 pub use usb::Fail;
 use usb::{Found, Strings};
 
@@ -107,7 +110,7 @@ impl Bus for RealBus {
     }
 
     fn accessible(&self) -> bool {
-        rules::accessory_allowed()
+        rules::access() == CableAccess::Allowed
     }
 
     fn access_stamp(&self) -> u64 {
