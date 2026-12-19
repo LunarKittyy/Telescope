@@ -7,7 +7,7 @@ use std::io::{self, ErrorKind, Read, Write};
 use std::net::{Shutdown, SocketAddr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 pub struct DeadlineSocket {
     stop: Arc<SocketStop>,
@@ -98,6 +98,28 @@ impl DeadlineSocket {
         }
     }
 
+    /// The socket as a reader that gives up at `deadline`, for `Read::read_exact`.
+    pub fn until(&mut self, deadline: Instant) -> Until<'_> {
+        Until { socket: self, deadline }
+    }
+
+    /// Waits for the next message and reads its header. The first byte may take until `progress`, with what to say when that passes,
+    /// and the whole message `within` from there.
+    pub fn message<'a, const HEADER: usize>(&'a mut self, progress: Option<(Instant, &'a str)>, within: Duration) -> Result<([u8; HEADER], Body<'a>), String> {
+        let mut header = [0; HEADER];
+        match self.read_until(&mut header[..1], progress.map(|(at, _)| at)) {
+            Ok(0) => return Err("the phone closed the connection".into()),
+            Ok(_) => {}
+            Err(error) if error.kind() == ErrorKind::TimedOut => return Err(progress.map_or("read timed out", |(_, reason)| reason).into()),
+            Err(error) => return Err(error.to_string()),
+        }
+        let whole = (Instant::now() + within, "message completion deadline exceeded");
+        let (deadline, timeout) = progress.filter(|(at, _)| *at < whole.0).unwrap_or(whole);
+        let mut body = Body { socket: self.until(deadline), timeout };
+        body.read(&mut header[1..])?;
+        Ok((header, body))
+    }
+
     pub fn write_all(&mut self, mut data: &[u8], deadline: Instant) -> io::Result<()> {
         while !data.is_empty() {
             self.check(Some(deadline))?;
@@ -138,6 +160,50 @@ impl DeadlineSocket {
                 Err(error) => return Err(error),
             }
         }
+    }
+}
+
+pub struct Until<'a> {
+    socket: &'a mut DeadlineSocket,
+    deadline: Instant,
+}
+
+impl Read for Until<'_> {
+    fn read(&mut self, data: &mut [u8]) -> io::Result<usize> {
+        self.socket.read_until(data, Some(self.deadline))
+    }
+}
+
+/// What follows a message's header.
+pub struct Body<'a> {
+    socket: Until<'a>,
+    timeout: &'a str,
+}
+
+impl Body<'_> {
+    pub fn read(&mut self, data: &mut [u8]) -> Result<(), String> {
+        self.socket.read_exact(data).map_err(|error| match error.kind() {
+            ErrorKind::UnexpectedEof => "truncated message".into(),
+            ErrorKind::TimedOut => self.timeout.into(),
+            _ => error.to_string(),
+        })
+    }
+
+    /// The next `length` bytes. The caller has checked that it's a length worth allocating.
+    pub fn take(&mut self, length: usize) -> Result<Vec<u8>, String> {
+        let mut data = vec![0; length];
+        self.read(&mut data)?;
+        Ok(data)
+    }
+
+    pub fn skip(&mut self, mut length: usize) -> Result<(), String> {
+        let mut buffer = [0; 4096];
+        while length != 0 {
+            let count = length.min(buffer.len());
+            self.read(&mut buffer[..count])?;
+            length -= count;
+        }
+        Ok(())
     }
 }
 

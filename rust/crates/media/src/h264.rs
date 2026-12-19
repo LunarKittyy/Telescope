@@ -16,7 +16,8 @@ use std::sync::{mpsc, Arc, Mutex, Weak};
 use telescope_core::stats::SourceStats;
 use telescope_core::clock::PhoneClock;
 use telescope_core::frame::Frame;
-use telescope_core::media::{Decoded, Decoder, DecodingStatus, Packet, TimingProbe};
+use telescope_core::h264::{has_idr, start_codes};
+use telescope_core::media::{Decoded, Decoder, DecodingStatus, Packet, TimingProbe, ACCESS_UNIT_DELIMITER};
 
 /// Card decoders to try, best first: D3D11 works on any Windows card; VA-API covers AMD and Intel on Linux; macOS has VideoToolbox.
 #[cfg(windows)]
@@ -70,11 +71,6 @@ pub fn hardware_slow() -> bool {
     all.iter().any(|(_, policy)| policy.lock().unwrap().cooldown.active())
 }
 
-/// Whether this Annex-B data holds an IDR picture, where a new decoder can start.
-fn has_keyframe(data: &[u8]) -> bool {
-    start_codes(data).into_iter().any(|(_, end)| data.get(end).is_some_and(|b| b & 31 == 5))
-}
-
 pub fn status() -> DecodingStatus {
     DecodingStatus {
         hardware_device: hardware_device().map(|h| h.name().to_string()),
@@ -95,28 +91,6 @@ fn count_live(hw: Option<Hw>, by: isize) {
     *n = n.saturating_add_signed(by);
 }
 
-/// Where each Annex-B start code is: (start, end) of the 00 00 01 or 00 00 00 01, left to right without overlap.
-pub(crate) fn start_codes(data: &[u8]) -> Vec<(usize, usize)> {
-    let mut out = Vec::new();
-    let mut p = 0;
-    while p + 2 < data.len() {
-        if data[p] == 0 && data[p + 1] == 0 {
-            if data[p + 2] == 1 {
-                out.push((p, p + 3));
-                p += 3;
-                continue;
-            }
-            if data[p + 2] == 0 && p + 3 < data.len() && data[p + 3] == 1 {
-                out.push((p, p + 4));
-                p += 4;
-                continue;
-            }
-        }
-        p += 1;
-    }
-    out
-}
-
 /// Marks every plain Baseline SPS (profile 66) as Constrained Baseline, which FFmpeg's VA-API accepts and plain Baseline it refuses.
 /// Phone encoders never use the Baseline-only tools (FMO, ASO, redundant slices), so the stream already is Constrained Baseline.
 /// Only one bit of the byte after profile_idc changes: that can't make a 00 00 0x sequence, and the length stays the same.
@@ -128,9 +102,6 @@ fn mark_constrained_baseline(unit: &mut [u8]) {
         }
     }
 }
-
-/// An access unit delimiter, which ends the NAL unit before it and takes any stray bytes after it.
-const END_OF_SETUP: &[u8] = b"\x00\x00\x00\x01\x09\xf0";
 
 /// The stream's SPS and PPS as last seen, kept so a fresh decoder or a new packet step can start from a keyframe.
 #[derive(Default)]
@@ -166,7 +137,7 @@ impl Headers {
 
     /// The SPS and PPS closed off by a delimiter, so data that starts mid-picture can't end up stuck to the PPS.
     fn setup(&self) -> Vec<u8> {
-        [self.sps.as_deref().unwrap_or_default(), self.pps.as_deref().unwrap_or_default(), END_OF_SETUP].concat()
+        [self.sps.as_deref().unwrap_or_default(), self.pps.as_deref().unwrap_or_default(), &ACCESS_UNIT_DELIMITER].concat()
     }
 }
 
@@ -357,7 +328,7 @@ impl Gate {
         if !self.waiting {
             return Some(std::borrow::Cow::Borrowed(unit));
         }
-        if !has_keyframe(unit) {
+        if !has_idr(unit) {
             self.headers.remember(unit);
             return None;
         }
@@ -1593,13 +1564,6 @@ pub(crate) mod tests {
         assert_eq!(cut, [0, 0, 1, 0x67, 66]);
     }
 
-    #[test]
-    fn start_codes_match_three_and_four_byte_forms() {
-        assert_eq!(start_codes(b"\x00\x00\x01\x67\x00\x00\x00\x01\x68"), [(0, 3), (4, 8)]);
-        assert_eq!(start_codes(b"\x00\x00\x00\x00\x01\x65"), [(1, 5)]);
-        assert!(start_codes(b"\x00\x00\x02\x00\x00").is_empty());
-    }
-
     fn tap_with(make: Arc<dyn telescope_core::host::PacketStepFactory>) -> Arc<Tap> {
         let tap = Tap::new();
         tap.set(vec![("test".into(), make)]);
@@ -1946,7 +1910,7 @@ pub(crate) mod tests {
         }
         let mut pictures = 0;
         for p in &packets {
-            pictures += card.feed(&[&p[..], END_OF_SETUP].concat()).1;
+            pictures += card.feed(&[&p[..], &ACCESS_UNIT_DELIMITER].concat()).1;
         }
         assert!(pictures >= 1 && card.hw().is_some(), "{pictures} pictures, on {:?}", card.hw());
     }

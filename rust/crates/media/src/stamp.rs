@@ -67,7 +67,7 @@ pub struct Tag {
 /// The capture time and the tag in an access unit, empty where it has none. With several, the last one counts.
 pub fn read(unit: &[u8]) -> (Option<Stamp>, Tag) {
     let mut found = (None, Tag::default());
-    let starts = crate::h264::start_codes(unit);
+    let starts = telescope_core::h264::start_codes(unit);
     for (i, &(_, body)) in starts.iter().enumerate() {
         // An SEI unit is NAL type 6; the next start code, or the end of the unit, ends it
         if unit.get(body).is_none_or(|b| b & 31 != 6) {

@@ -19,6 +19,7 @@ pub mod frame;
 pub mod gpu_marker;
 pub mod gpu_pick;
 pub mod fuzzy;
+pub mod h264;
 pub mod hold;
 pub mod host;
 pub mod i18n;

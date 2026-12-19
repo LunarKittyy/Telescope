@@ -5,7 +5,7 @@
 //! Connect that succeeds turns that same connection into a plain byte pipe to the port on the phone.
 
 use crate::socket::DeadlineSocket;
-use std::io::{self, ErrorKind};
+use std::io::{self, Read};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::time::Instant;
@@ -48,7 +48,7 @@ impl Daemon {
             #[cfg(unix)]
             Self::Unix(path) => DeadlineSocket::connect_unix(path, deadline, open),
             #[cfg(not(unix))]
-            Self::Unix(_) => Err(ErrorKind::Unsupported.into()),
+            Self::Unix(_) => Err(io::ErrorKind::Unsupported.into()),
         }
     }
 }
@@ -154,7 +154,7 @@ fn exchange(socket: &mut DeadlineSocket, message: &str, extra: &str, deadline: I
     let failed = |error: io::Error| Error::Failed(format!("{message}: {error}"));
     socket.write_all(&packet(TAG, body.as_bytes()), deadline).map_err(failed)?;
     let mut header = [0; HEADER_LEN];
-    read_exact(socket, &mut header, deadline).map_err(failed)?;
+    socket.until(deadline).read_exact(&mut header).map_err(failed)?;
     let word = |at: usize| u32::from_le_bytes(header[at..at + 4].try_into().unwrap());
     if [word(4), word(8), word(12)] != [PLIST_VERSION, PLIST_MESSAGE, TAG] {
         return Err(Error::Failed(format!("{message}: reply with version {}, message {}, tag {}", word(4), word(8), word(12))));
@@ -164,23 +164,13 @@ fn exchange(socket: &mut DeadlineSocket, message: &str, extra: &str, deadline: I
         return Err(Error::Failed(format!("{message}: reply of {length} bytes")));
     }
     let mut body = vec![0; length - HEADER_LEN];
-    read_exact(socket, &mut body, deadline).map_err(failed)?;
+    socket.until(deadline).read_exact(&mut body).map_err(failed)?;
     plist(&body).ok_or_else(|| Error::Failed(format!("{message}: the reply isn't a property list")))
 }
 
 fn packet(tag: u32, body: &[u8]) -> Vec<u8> {
     let length = u32::try_from(HEADER_LEN + body.len()).unwrap_or(u32::MAX);
     [length, PLIST_VERSION, PLIST_MESSAGE, tag].into_iter().flat_map(u32::to_le_bytes).chain(body.iter().copied()).collect()
-}
-
-fn read_exact(socket: &mut DeadlineSocket, mut data: &mut [u8], deadline: Instant) -> io::Result<()> {
-    while !data.is_empty() {
-        match socket.read_until(data, Some(deadline))? {
-            0 => return Err(ErrorKind::UnexpectedEof.into()),
-            count => data = &mut data[count..],
-        }
-    }
-    Ok(())
 }
 
 /// An XML property list as JSON: dicts, arrays, strings, integers and booleans; anything else is null.
