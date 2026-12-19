@@ -34,7 +34,7 @@ A 720p stream without effects added about 0.2 W of processor power, and about 1.
 
 ## The phone {#phone}
 
-- Tap **the moon button** {{ <phone_icon name="moon" /> }} to the left of **Preview** while streaming. It makes the screen black, which helps most on OLED screens.
+- Tap **the moon button** {{ <phone_icon name="moon" /> }} to the left of **Preview**. It makes the screen black, which helps most on OLED screens.
 - Take off a thick case and move the phone out of the sun.
 - Lower the resolution or frame rate.
 
