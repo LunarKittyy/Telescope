@@ -10,7 +10,7 @@ hint = "Cameras that plug into the computer"
 h1 = "Use a webcam or camera"
 lede = "Cameras plugged into your computer work in Telescope like a phone does, with every effect. Pick the section for yours."
 next = ["guides/look-better-on-calls.md", "guides/several-cameras.md", "guides/colour-grading.md", "reference/sources.md"]
-covers = ["docs/features/sources.md"]
+covers = ["rust/crates/outputs/src/webcam*"]
 checked = "e4e9dc258"
 +++
 

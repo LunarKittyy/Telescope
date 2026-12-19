@@ -10,7 +10,7 @@ hint = "Stream from its browser with nothing to install on it"
 h1 = "Your iPhone as a webcam"
 lede = "There's no Telescope app for iPhone. The iPhone streams from its own browser instead, and the same works with an iPad, a tablet or another laptop."
 next = ["guides/pick-telescope-in-your-app.md", "guides/several-cameras.md", "guides/look-better-on-calls.md", "reference/sources.md"]
-covers = ["docs/features/sources.md", "rust/crates/link/web"]
+covers = ["rust/crates/link/web", "rust/crates/link/src/browser"]
 checked = "e4e9dc258"
 +++
 

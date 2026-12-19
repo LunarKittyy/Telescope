@@ -10,7 +10,7 @@ hint = "Over Tailscale, without opening ports"
 h1 = "Use a phone from far away"
 lede = "A phone at a friend's place or at the cottage can be your camera. Tailscale joins your devices into one private network. Telescope uses it without any setting."
 next = ["guides/keep-the-phone-streaming.md", "reference/connection.md", "guides/several-cameras.md", "guides/things-to-try.md"]
-covers = ["docs/features/connection.md", "docs/unusual-setups.md"]
+covers = ["rust/crates/link/src/net.rs", "rust/crates/link/src/pairing.rs"]
 checked = "8ca8eafdf"
 +++
 
@@ -58,6 +58,8 @@ The answer shows which one you have:
 
 - `via <address>:<port>` is direct.
 - `via DERP(<region>)` goes through a relay.
+
+`tailscale status` also lists each device as `direct` or `relay`.
 
 Look at several answers. The first few can be relayed while Tailscale is looking for a direct path. A strict router on one side is usually the reason if all of them are. Tailscale's page on [connection types](https://tailscale.com/docs/reference/connection-types) helps with that.
 

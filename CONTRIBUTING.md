@@ -46,7 +46,7 @@ Run the checks for what you changed before opening a pull request:
 - Desktop: `cargo nextest run --workspace --locked` and `cargo clippy --workspace --locked --all-targets -- -D warnings` in `rust/`
 - Android: `./gradlew lintDebug testDebugUnitTest` in `android/`
 
-Keep the diff to your change. Don't reformat lines you didn't touch and only write comments that explain a non-obvious why. If something users see changes, update `docs/` in the same pull request.
+Keep the diff to your change. Don't reformat lines you didn't touch and only write comments that explain a non-obvious why. If something users see changes, update the website's pages in `site-docs/` in the same pull request ([Website](docs/development/website.md)). Developer docs are in `docs/`.
 
 ### Commits
 
@@ -62,7 +62,7 @@ New texts go through `strings.xml` on the phone and `tr()` on the desktop so the
 
 - Tooltips and descriptions describe what you can do with a control, in the imperative ("Set the gain back to default", not "Puts the gain back").
 - Statuses state what's true or what's needed ("Restart required", not "Waits for a restart").
-- One sentence is usually enough. Explanations and edge cases go in `docs/`.
+- One sentence is usually enough. Explanations and edge cases go on the website (`site-docs/`).
 - British spelling (colour, centre).
 
 ### Using AI tools

@@ -9,7 +9,7 @@ group = "While streaming"
 hint = "No microphone, echo or a thin voice"
 h1 = "No sound, or it sounds bad"
 lede = "Start with the microphone you picked in the other app. The phone's mic has its own name there."
-covers = ["docs/features/output.md", "rust/crates/audio/src"]
+covers = ["rust/crates/audio/src"]
 checked = "8ca8eafdf"
 +++
 

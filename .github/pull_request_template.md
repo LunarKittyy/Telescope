@@ -17,6 +17,6 @@ Check first that they show no pairing QR codes, phone names, IP addresses or hom
 <!-- Tick what you ran, delete what doesn't apply. -->
 - [ ] Desktop: `cargo nextest run --workspace --locked` and `cargo clippy --workspace --locked --all-targets -- -D warnings` in `rust/`
 - [ ] Android: `./gradlew lintDebug testDebugUnitTest` in `android/`
-- [ ] README, `docs/` or `rust/ARCHITECTURE.md` updated, if something users see, the protocol or a crate's job changed
+- [ ] README, `site-docs/`, `docs/` or `rust/ARCHITECTURE.md` updated, if something users see, the protocol or a crate's job changed
 
 <!-- If a line doesn't help someone understand or check this pull request, delete it. No file lists, no test lists, no extra headings. -->

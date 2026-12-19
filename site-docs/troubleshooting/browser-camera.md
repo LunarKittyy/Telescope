@@ -9,7 +9,7 @@ group = "Features"
 hint = "The page won't load or the video won't start"
 h1 = "The browser camera doesn't work"
 lede = "For an iPhone, an iPad or anything else that streams from its browser."
-covers = ["docs/troubleshooting.md", "rust/crates/link/web", "rust/crates/link/src/browser"]
+covers = ["rust/crates/link/web", "rust/crates/link/src/browser"]
 checked = "8ca8eafdf"
 +++
 

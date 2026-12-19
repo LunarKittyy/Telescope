@@ -9,7 +9,7 @@ group = "The app itself"
 hint = "Nothing opens, or the update fails"
 h1 = "Telescope won't start or update"
 lede = "Find the message you see."
-covers = ["docs/troubleshooting.md", "rust/crates/system/src", "rust/crates/core/src/config.rs"]
+covers = ["rust/crates/system/src", "rust/crates/core/src/config.rs"]
 checked = "8ca8eafdf"
 +++
 

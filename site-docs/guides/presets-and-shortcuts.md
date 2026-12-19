@@ -10,7 +10,7 @@ hint = "Switch looks and mute from the keyboard"
 h1 = "Presets and shortcuts"
 lede = "Save how the picture looks, switch with one key and mute without finding the window."
 next = ["reference/desktop-app.md", "guides/desk-and-whiteboard.md", "guides/several-cameras.md", "troubleshooting/shortcuts-and-plugins.md"]
-covers = ["docs/features/app.md", "docs/features/camera.md"]
+covers = ["rust/crates/shell/src/plugins/presets.rs", "rust/crates/system/src/shortcuts.rs"]
 checked = "8ca8eafdf"
 +++
 

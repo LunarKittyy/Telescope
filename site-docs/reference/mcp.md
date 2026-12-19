@@ -11,7 +11,7 @@ h1 = "MCP server"
 lede = "An AI app like Claude Desktop can look at Telescope and change its settings. Ask why the picture lags, or describe the look you want."
 describes = "5.3"
 next = ["reference/desktop-app.md", "reference/colour.md", "reference/privacy.md"]
-covers = ["docs/features/mcp.md", "rust/crates/system/src/mcp.rs"]
+covers = ["rust/crates/system/src/mcp*.rs"]
 checked = "8ca8eafdf"
 +++
 
@@ -69,6 +69,8 @@ When the AI changes a control you can see, that control gets an outline for a se
 | set | Changes several settings at once, with no half-way step on camera. If one value is wrong, none change |
 | revert | Undoes what **set** and **run_action** changed, newest first |
 | actions, run_action | The actions keyboard shortcuts run |
+
+A plugin that's switched off has no settings in **describe**.
 
 **stats** and **watch** need a stream. They work with the Stats panel off. At `level: nerd` they add stage times, processor use and memory. Effects then run while they collect, even if no app is using the camera.
 

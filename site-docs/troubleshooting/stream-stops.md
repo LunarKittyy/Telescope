@@ -9,7 +9,7 @@ group = "While streaming"
 hint = "The phone went away or another app took the camera"
 h1 = "It worked, then stopped"
 lede = "Find the message you see, or what happened right before it stopped."
-covers = ["docs/troubleshooting.md", "rust/crates/link/src", "android/app/src/main/kotlin/com/telescope"]
+covers = ["rust/crates/link/src", "android/app/src/main/kotlin/com/telescope"]
 checked = "8ca8eafdf"
 +++
 
