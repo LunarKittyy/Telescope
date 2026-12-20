@@ -1130,16 +1130,28 @@ fn found_phone(name: &'static str, small: bool) -> Setup {
 /// Add a source on its first screen, or on one system's list ("android"), with every source plugin on and on Linux, where a phone can be
 /// added with nothing but its cable. appearance is what Settings saves for it.
 fn add_source(system: &'static str, appearance: Value, small: bool) -> Setup {
+    add_source_with(system, appearance, small, None)
+}
+
+/// Add a source with a phone (the name) found on the network, and when `system` is "phone", open on the Telescope app step.
+fn add_source_with(system: &'static str, appearance: Value, small: bool, found: Option<&'static str>) -> Setup {
     let mut setup = add_phone(false, true);
-    let link = SceneLink { aoa: Some(CableScene::Pick), ..phone_link(false, true, false) };
+    let link = SceneLink { aoa: Some(CableScene::Pick), found, ..phone_link(false, true, false) };
     setup.services = Some(services_with(link, Changes { sources: true, ..Changes::default() }));
     setup.config["plugin_configs"]["setup"] = appearance;
     if small {
         (setup.page, setup.width, setup.height) = (Page::WindowTop, SMALLEST.0, SMALLEST.1);
     }
     setup.then = Some(Box::new(move |w| {
+        if found.is_some() {
+            // The phones are looked for now and then
+            telescope_shell::offscreen::skip(std::time::Duration::from_secs(6));
+            wait(w, 300);
+        }
         w.call_ui("connection", "card", "add-source");
-        if !system.is_empty() {
+        if system == "phone" {
+            w.call_ui_with("connection", "card", "add-kind-picked", &[json!("phone")]);
+        } else if !system.is_empty() {
             w.call_ui_with("connection", "card", "add-kind-picked", &[json!(format!("system:{system}"))]);
         }
         wait(w, 200);
@@ -1156,6 +1168,10 @@ fn add_source_scenes(scenes: &mut Vec<Scene>) {
         }
         scenes.push(Scene::new(format!("add-source-{page}-large"), move || add_source(system, json!({"appearance": {"text": "large"}}), false)));
         scenes.push(Scene::new(format!("add-source-{page}-small"), move || add_source(system, json!({}), true)));
+    }
+    // The Telescope app step, with a phone found on the network above the code
+    for look in ["dark", "classic", "oled", "light"] {
+        scenes.push(Scene::new(format!("add-source-phone-found-{look}"), move || add_source_with("phone", json!({"look": look}), false, Some("Pixel 8"))));
     }
 }
 
