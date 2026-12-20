@@ -3615,8 +3615,8 @@ msgstr "Kein Mikrofon: {problem}"
 msgid "No phone"
 msgstr "Kein Smartphone"
 
-msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
-msgstr "Kein Smartphone über USB gefunden. Schließe es an und erlaube USB-Debugging, wenn es danach fragt."
+msgid "No phone found over USB. Turn on USB debugging in Developer options, plug it in and allow this computer."
+msgstr ""
 
 msgid "No photo was taken while part of the picture is hidden."
 msgstr "Kein Foto aufgenommen, solange ein Teil des Bildes ausgeblendet ist."
@@ -4045,8 +4045,8 @@ msgstr "Das Schild in einem Browser auf einem Tablet, Smartphone oder anderen Co
 msgid "Option"
 msgstr "Option"
 
-msgid "Or plug the phone in over USB."
-msgstr "Oder schließe das Smartphone über USB an."
+msgid "Or plug the phone in over USB. This needs USB debugging."
+msgstr ""
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "Andere Apps erkennen Telescope über den Treiber als Webcam. Die Installation erfordert Administratorrechte."
@@ -4387,6 +4387,9 @@ msgstr "Stecke das iPhone ein. Falls es schon eingesteckt ist, prüfe, ob usbmux
 
 msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 msgstr "Stecke das iPhone ein. Erstelle in Moblin einen Mobcam-Stream, stelle dessen Videocodec auf H.264/AVC und tippe auf „Go live“."
+
+msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
+msgstr ""
 
 msgid "Plug it in again to add it"
 msgstr "Stecke es wieder ein, um es hinzuzufügen"
@@ -5115,8 +5118,8 @@ msgstr "Scanne den Code mit einem Smartphone oder gib den Link im Browser des He
 msgid "Scan to download"
 msgstr "Zum Herunterladen scannen"
 
-msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
-msgstr "Scanne mit der Kamera deines Smartphones und öffne Telescope.apk. Android fragt, ob der Browser Installationen erlauben darf. Wenn Play Protect vor einer unbekannten App warnt, tippe auf „Weitere Details“ und dann auf „Trotzdem installieren“. Über USB installieren überspringt das meiste davon."
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips that, but needs USB debugging on."
+msgstr ""
 
 msgid "Scope"
 msgstr "Scope"
@@ -8757,6 +8760,10 @@ msgid "adb install failed"
 msgstr "adb-Installation fehlgeschlagen"
 
 #, python-brace-format
+msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. The phone needs USB debugging on. Wi-Fi works without it."
+msgstr ""
+
+#, python-brace-format
 msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. Wi-Fi works without it."
 msgstr "adb ist für USB erforderlich und Telescope kann es <a href=\"{link}\">von Google holen</a>. Wi-Fi funktioniert auch ohne."
 
@@ -10832,6 +10839,9 @@ msgstr "∞"
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "Kein Gesicht gefunden, daher hat sich Auto nach Hintergrund und Helligkeit gerichtet."
 
+#~ msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
+#~ msgstr "Kein Smartphone über USB gefunden. Schließe es an und erlaube USB-Debugging, wenn es danach fragt."
+
 #~ msgid "No phone yet"
 #~ msgstr "Kein Smartphone"
 
@@ -10996,6 +11006,9 @@ msgstr "∞"
 
 #~ msgid "Or plug it in over USB."
 #~ msgstr "Oder schließe es per USB an."
+
+#~ msgid "Or plug the phone in over USB."
+#~ msgstr "Oder schließe das Smartphone über USB an."
 
 #~ msgid "Or plug the phone in with a USB cable to pair it over USB."
 #~ msgstr "Oder schließe das Smartphone per USB-Kabel an, um es darüber zu koppeln."
@@ -11225,6 +11238,9 @@ msgstr "∞"
 
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "Scanne den Code mit der Kamera-App des Smartphones, um Telescope.apk herunterzuladen, und öffne die Datei dann zur Installation. Das ist ein Download-Link, nicht der Kopplungscode."
+
+#~ msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+#~ msgstr "Scanne mit der Kamera deines Smartphones und öffne Telescope.apk. Android fragt, ob der Browser Installationen erlauben darf. Wenn Play Protect vor einer unbekannten App warnt, tippe auf „Weitere Details“ und dann auf „Trotzdem installieren“. Über USB installieren überspringt das meiste davon."
 
 #~ msgid "Scroll notes"
 #~ msgstr "Notizen scrollen"

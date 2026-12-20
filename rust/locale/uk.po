@@ -3624,8 +3624,8 @@ msgstr "Немає мікрофона: {problem}"
 msgid "No phone"
 msgstr "Немає телефону"
 
-msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
-msgstr "Телефон не знайдено через USB. Підключіть його та дозвольте налагодження через USB, коли телефон запитає."
+msgid "No phone found over USB. Turn on USB debugging in Developer options, plug it in and allow this computer."
+msgstr ""
 
 msgid "No photo was taken while part of the picture is hidden."
 msgstr "Знімок не зроблено, поки частину картинки приховано."
@@ -4054,8 +4054,8 @@ msgstr "Відкрийте табличку у браузері на планш�
 msgid "Option"
 msgstr "Варіант"
 
-msgid "Or plug the phone in over USB."
-msgstr "Або підключіть телефон через USB."
+msgid "Or plug the phone in over USB. This needs USB debugging."
+msgstr ""
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "Інші додатки бачать Telescope як вебкамеру через цей драйвер. Для встановлення потрібні права адміністратора."
@@ -4396,6 +4396,9 @@ msgstr "Під'єднайте iPhone. Якщо він уже під'єднани
 
 msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 msgstr "Під'єднайте iPhone. У Moblin створіть потік Mobcam, встановіть для нього відеокодек H.264/AVC і натисніть «Go live»."
+
+msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
+msgstr ""
 
 msgid "Plug it in again to add it"
 msgstr "Під'єднайте його знову, щоб додати"
@@ -5127,8 +5130,8 @@ msgstr "Скануйте код телефоном або введіть пос�
 msgid "Scan to download"
 msgstr "Скануйте, щоб завантажити"
 
-msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
-msgstr "Скануйте камерою телефону й відкрийте Telescope.apk. Android попросить дозволити встановлення з браузера. Якщо Play Protect попереджає про невідомий додаток, натисніть «Детальніше», а потім «Все одно встановити». «Встановити через USB» пропускає більшість цих кроків."
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips that, but needs USB debugging on."
+msgstr ""
 
 msgid "Scope"
 msgstr "Відеоскоп"
@@ -8776,6 +8779,10 @@ msgid "adb install failed"
 msgstr "помилка adb install"
 
 #, python-brace-format
+msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. The phone needs USB debugging on. Wi-Fi works without it."
+msgstr ""
+
+#, python-brace-format
 msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. Wi-Fi works without it."
 msgstr "Для USB потрібен adb, і Telescope може <a href=\"{link}\">отримати його від Google</a>. Wi-Fi працює і без нього."
 
@@ -10859,6 +10866,9 @@ msgstr "∞"
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "Обличчя не знайдено, тож орієнтиром стали фон і яскравість."
 
+#~ msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
+#~ msgstr "Телефон не знайдено через USB. Підключіть його та дозвольте налагодження через USB, коли телефон запитає."
+
 #~ msgid "No phone yet"
 #~ msgstr "Телефонів ще немає"
 
@@ -11023,6 +11033,9 @@ msgstr "∞"
 
 #~ msgid "Or plug it in over USB."
 #~ msgstr "Або підключіть його через USB."
+
+#~ msgid "Or plug the phone in over USB."
+#~ msgstr "Або підключіть телефон через USB."
 
 #~ msgid "Or plug the phone in with a USB cable to pair it over USB."
 #~ msgstr "Або підключіть телефон USB-кабелем, щоб створити пару через USB."
@@ -11252,6 +11265,9 @@ msgstr "∞"
 
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "Відскануйте це додатком камери на телефоні, щоб завантажити Telescope.apk, а потім відкрийте його для встановлення. Це посилання на завантаження, а не код створення пари."
+
+#~ msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+#~ msgstr "Скануйте камерою телефону й відкрийте Telescope.apk. Android попросить дозволити встановлення з браузера. Якщо Play Protect попереджає про невідомий додаток, натисніть «Детальніше», а потім «Все одно встановити». «Встановити через USB» пропускає більшість цих кроків."
 
 #~ msgid "Scroll notes"
 #~ msgstr "Прокручувати нотатки"

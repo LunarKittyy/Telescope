@@ -3606,8 +3606,8 @@ msgstr "마이크 없음: {problem}"
 msgid "No phone"
 msgstr "휴대폰 없음"
 
-msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
-msgstr "USB로 연결된 휴대폰을 찾을 수 없어요. 연결한 후 휴대폰에 메시지가 뜨면 USB 디버깅을 허용하세요."
+msgid "No phone found over USB. Turn on USB debugging in Developer options, plug it in and allow this computer."
+msgstr ""
 
 msgid "No photo was taken while part of the picture is hidden."
 msgstr "화면 일부가 가려진 동안에는 사진을 찍지 않았어요."
@@ -4036,8 +4036,8 @@ msgstr "태블릿, 휴대폰 또는 다른 컴퓨터의 브라우저에서 표�
 msgid "Option"
 msgstr "옵션"
 
-msgid "Or plug the phone in over USB."
-msgstr "또는 휴대폰을 USB로 연결하세요."
+msgid "Or plug the phone in over USB. This needs USB debugging."
+msgstr ""
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "다른 앱은 이 드라이버를 통해 Telescope를 웹캠으로 인식해요. 설치하려면 관리자 권한이 필요해요."
@@ -4378,6 +4378,9 @@ msgstr "iPhone을 꽂으세요. 이미 꽂혀 있다면 usbmuxd가 설치돼 있
 
 msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 msgstr "iPhone을 꽂으세요. Moblin에서 Mobcam 스트림을 만들고, 비디오 코덱을 H.264/AVC로 설정한 뒤 'Go live'를 누르세요."
+
+msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
+msgstr ""
 
 msgid "Plug it in again to add it"
 msgstr "다시 꽂아서 추가하세요"
@@ -5103,8 +5106,8 @@ msgstr "휴대폰으로 코드를 스캔하거나, 헤드셋의 브라우저에 
 msgid "Scan to download"
 msgstr "스캔하여 다운로드"
 
-msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
-msgstr "휴대폰 카메라로 스캔하고 Telescope.apk를 여세요. Android가 브라우저에서 설치를 허용할지 물어요. Play Protect가 알 수 없는 앱이라고 경고하면 '상세정보'를 누른 다음 '무시하고 설치'를 누르세요. USB로 설치하면 이 단계 대부분을 건너뛰어요."
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips that, but needs USB debugging on."
+msgstr ""
 
 msgid "Scope"
 msgstr "스코프"
@@ -8738,6 +8741,10 @@ msgid "adb install failed"
 msgstr "adb 설치 실패"
 
 #, python-brace-format
+msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. The phone needs USB debugging on. Wi-Fi works without it."
+msgstr ""
+
+#, python-brace-format
 msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. Wi-Fi works without it."
 msgstr "USB를 사용하려면 adb가 필요하며 Telescope가 <a href=\"{link}\">Google에서 다운로드</a>할 수 있어요. Wi-Fi는 adb 없이도 작동해요."
 
@@ -10805,6 +10812,9 @@ msgstr "∞"
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "얼굴을 찾지 못해 배경과 밝기를 기준으로 조정했어요."
 
+#~ msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
+#~ msgstr "USB로 연결된 휴대폰을 찾을 수 없어요. 연결한 후 휴대폰에 메시지가 뜨면 USB 디버깅을 허용하세요."
+
 #~ msgid "No phone yet"
 #~ msgstr "등록된 휴대폰 없음"
 
@@ -10969,6 +10979,9 @@ msgstr "∞"
 
 #~ msgid "Or plug it in over USB."
 #~ msgstr "또는 USB로 연결하세요."
+
+#~ msgid "Or plug the phone in over USB."
+#~ msgstr "또는 휴대폰을 USB로 연결하세요."
 
 #~ msgid "Or plug the phone in with a USB cable to pair it over USB."
 #~ msgstr "또는 휴대폰을 USB 케이블로 연결하여 USB로 페어링하세요."
@@ -11198,6 +11211,9 @@ msgstr "∞"
 
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "휴대폰 카메라 앱으로 스캔하여 Telescope.apk를 다운로드한 다음 열어서 설치하세요. 페어링 코드가 아니라 다운로드 링크예요."
+
+#~ msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+#~ msgstr "휴대폰 카메라로 스캔하고 Telescope.apk를 여세요. Android가 브라우저에서 설치를 허용할지 물어요. Play Protect가 알 수 없는 앱이라고 경고하면 '상세정보'를 누른 다음 '무시하고 설치'를 누르세요. USB로 설치하면 이 단계 대부분을 건너뛰어요."
 
 #~ msgid "Scroll notes"
 #~ msgstr "노트 스크롤"

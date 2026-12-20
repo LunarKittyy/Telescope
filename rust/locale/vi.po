@@ -3606,8 +3606,8 @@ msgstr "Không có micrô: {problem}"
 msgid "No phone"
 msgstr "Không có máy"
 
-msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
-msgstr "Không tìm thấy điện thoại qua USB. Hãy cắm cáp và cho phép Gỡ lỗi USB khi điện thoại hỏi."
+msgid "No phone found over USB. Turn on USB debugging in Developer options, plug it in and allow this computer."
+msgstr ""
 
 msgid "No photo was taken while part of the picture is hidden."
 msgstr "Không chụp ảnh khi một phần hình ảnh đang bị che."
@@ -4036,8 +4036,8 @@ msgstr "Mở biển báo trong trình duyệt trên máy tính bảng, điện t
 msgid "Option"
 msgstr "Tùy chọn"
 
-msgid "Or plug the phone in over USB."
-msgstr "Hoặc cắm điện thoại qua USB."
+msgid "Or plug the phone in over USB. This needs USB debugging."
+msgstr ""
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
 msgstr "Các ứng dụng khác nhận diện Telescope như một webcam qua trình điều khiển này. Việc cài đặt cần có quyền quản trị."
@@ -4378,6 +4378,9 @@ msgstr "Cắm iPhone vào. Nếu đã cắm rồi, kiểm tra xem usbmuxd đã �
 
 msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 msgstr "Cắm iPhone vào. Trong Moblin, tạo luồng Mobcam, đặt bộ mã hóa video là H.264/AVC rồi nhấn Go live."
+
+msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
+msgstr ""
 
 msgid "Plug it in again to add it"
 msgstr "Cắm lại để thêm"
@@ -5103,8 +5106,8 @@ msgstr "Quét mã bằng điện thoại, hoặc nhập liên kết vào trình 
 msgid "Scan to download"
 msgstr "Quét để tải về"
 
-msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
-msgstr "Quét bằng camera của điện thoại rồi mở Telescope.apk. Android sẽ hỏi bạn có cho phép cài ứng dụng từ trình duyệt không. Nếu Google Play Protect cảnh báo về ứng dụng không xác định, chạm Xem thêm, rồi chạm Vẫn cài đặt. Cài đặt qua USB sẽ bỏ qua hầu hết các bước này."
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips that, but needs USB debugging on."
+msgstr ""
 
 msgid "Scope"
 msgstr "Scope"
@@ -8738,6 +8741,10 @@ msgid "adb install failed"
 msgstr "cài đặt qua adb thất bại"
 
 #, python-brace-format
+msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. The phone needs USB debugging on. Wi-Fi works without it."
+msgstr ""
+
+#, python-brace-format
 msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. Wi-Fi works without it."
 msgstr "Cần có adb để dùng USB và Telescope có thể <a href=\"{link}\">tải công cụ này từ Google</a>. Wi-Fi vẫn hoạt động mà không cần adb."
 
@@ -10805,6 +10812,9 @@ msgstr "∞"
 #~ msgid "No face was found, so it went by the background and the brightness."
 #~ msgstr "Không tìm thấy khuôn mặt nào, nên đã chỉnh theo nền và độ sáng."
 
+#~ msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
+#~ msgstr "Không tìm thấy điện thoại qua USB. Hãy cắm cáp và cho phép Gỡ lỗi USB khi điện thoại hỏi."
+
 #~ msgid "No phone yet"
 #~ msgstr "Chưa có điện thoại"
 
@@ -10969,6 +10979,9 @@ msgstr "∞"
 
 #~ msgid "Or plug it in over USB."
 #~ msgstr "Hoặc cắm cáp qua USB."
+
+#~ msgid "Or plug the phone in over USB."
+#~ msgstr "Hoặc cắm điện thoại qua USB."
 
 #~ msgid "Or plug the phone in with a USB cable to pair it over USB."
 #~ msgstr "Hoặc cắm điện thoại bằng cáp USB để ghép đôi qua USB."
@@ -11198,6 +11211,9 @@ msgstr "∞"
 
 #~ msgid "Scan this with the phone's camera app to download Telescope.apk, then open it to install. It's a download link, not the pairing code."
 #~ msgstr "Quét mã này bằng ứng dụng camera của điện thoại để tải về Telescope.apk, sau đó mở tệp để cài đặt. Đây là liên kết tải về, không phải mã ghép đôi."
+
+#~ msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+#~ msgstr "Quét bằng camera của điện thoại rồi mở Telescope.apk. Android sẽ hỏi bạn có cho phép cài ứng dụng từ trình duyệt không. Nếu Google Play Protect cảnh báo về ứng dụng không xác định, chạm Xem thêm, rồi chạm Vẫn cài đặt. Cài đặt qua USB sẽ bỏ qua hầu hết các bước này."
 
 #~ msgid "Scroll notes"
 #~ msgstr "Cuộn ghi chú"

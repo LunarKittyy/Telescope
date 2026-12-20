@@ -3606,7 +3606,7 @@ msgstr ""
 msgid "No phone"
 msgstr ""
 
-msgid "No phone found over USB. Plug it in and allow USB debugging when the phone asks."
+msgid "No phone found over USB. Turn on USB debugging in Developer options, plug it in and allow this computer."
 msgstr ""
 
 msgid "No photo was taken while part of the picture is hidden."
@@ -4036,7 +4036,7 @@ msgstr ""
 msgid "Option"
 msgstr ""
 
-msgid "Or plug the phone in over USB."
+msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr ""
 
 msgid "Other apps see Telescope as a webcam through this driver. Installing it needs admin access."
@@ -4377,6 +4377,9 @@ msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr ""
 
 msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
+msgstr ""
+
+msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr ""
 
 msgid "Plug it in again to add it"
@@ -5106,7 +5109,7 @@ msgstr ""
 msgid "Scan to download"
 msgstr ""
 
-msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."
+msgid "Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips that, but needs USB debugging on."
 msgstr ""
 
 msgid "Scope"
@@ -8713,6 +8716,10 @@ msgid "adb couldn't open a connection to the phone. Unplug it, plug it back in a
 msgstr ""
 
 msgid "adb install failed"
+msgstr ""
+
+#, python-brace-format
+msgid "adb is required for USB and Telescope can <a href=\"{link}\">get it from Google</a>. The phone needs USB debugging on. Wi-Fi works without it."
 msgstr ""
 
 #, python-brace-format
