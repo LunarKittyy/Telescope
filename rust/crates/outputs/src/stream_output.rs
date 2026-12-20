@@ -26,6 +26,8 @@ const MAX_BITRATE_MBPS: i64 = 100;
 /// One past the top of the slider: Dynamic, as much as the connection carries. -1 in the config and to the phone.
 const DYNAMIC_POS: i64 = MAX_BITRATE_MBPS + 1;
 const DYNAMIC: i64 = -1;
+/// Auto's bitrate, held there even over Wi-Fi, where Auto otherwise follows the connection down. An older phone reads it as Auto.
+const STEADY: i64 = -2;
 const BITRATE_TIP: &str = n_("All the way right is Dynamic, which adjusts to your connection.");
 const NO_DYNAMIC_TIP: &str = n_("The phone app is too old for Dynamic and uses Auto until the app is updated.");
 const LIGHT_TIP: &str = n_("H.264 from the phone's hardware encoder, with much less data than Heavy.");
@@ -193,6 +195,8 @@ pub struct StreamOutputPlugin {
     format: &'static str,
     phone_codecs: Vec<String>,
     phone_dynamic: Option<bool>,
+    /// The phone's Auto follows the connection over Wi-Fi by itself (an older one doesn't).
+    phone_auto_follows: bool,
     h264_profile: Option<String>,
     intra_refresh: bool,
     wifi: (Option<String>, Option<i64>, Option<i64>),
@@ -241,7 +245,7 @@ impl StreamOutputPlugin {
         let mut p = StreamOutputPlugin {
             h264_available, stream: None, current_camera_id: None, sizes: Sizes::default(), pending_resolution_text: None,
             had_saved_resolution: false, saved_resolution_text: None, format: FORMAT_H264, phone_codecs: Vec::new(),
-            phone_dynamic: None, h264_profile: None, intra_refresh: false, wifi: (None, None, None), over_usb: false,
+            phone_dynamic: None, phone_auto_follows: false, h264_profile: None, intra_refresh: false, wifi: (None, None, None), over_usb: false,
             phone_picked: true, phones: 0, h264_sizes: None, good_size: None, wanted_fps: DEFAULT_FPS, camera_max_fps: 0,
             fps_current: 3, quality: DEFAULT_QUALITY, bitrate: 0, stop_for: None, fixed_bitrate: false, computer_slow: false, behind: None,
             trim: None, trim_held: false, fit: None, zoomed: false, view_taken: false, still_busy: false, trim_at: None, restoring: None, no_retrim: None,
@@ -264,7 +268,7 @@ impl StreamOutputPlugin {
     }
 
     fn bitrate_bps(&self) -> i64 {
-        if self.dynamic() && !self.fixed_bitrate { DYNAMIC } else if self.dynamic() { 0 } else { self.bitrate * 1_000_000 }
+        if self.dynamic() && !self.fixed_bitrate { DYNAMIC } else if self.dynamic() { STEADY } else { self.bitrate * 1_000_000 }
     }
 
     /// Until the phone has reported, assume it can: nearly every phone has an encoder, and one without falls back.
@@ -645,8 +649,8 @@ impl StreamOutputPlugin {
         let plugin = |label: String, id: &str| IssueAction { label, does: IssueDoes::Plugin { id: id.into() } };
         let (mut text, action) = if !on_light && self.h264_offered() {
             (tr("Try Light or lower quality."), Some(plugin(tr("Switch to Light"), A_LIGHT)))
-        } else if on_light && self.dynamic() {
-            (tr("Try a lower resolution or FPS."), None) // Dynamic already lowered what it could
+        } else if on_light && (self.dynamic() || (self.bitrate == 0 && !self.over_usb && self.phone_auto_follows)) {
+            (tr("Try a lower resolution or FPS."), None) // Dynamic, or Auto over Wi-Fi, already lowered what it could
         } else if on_light && self.phone_dynamic != Some(false) {
             (tr("Try Dynamic or lower quality."), Some(plugin(tr("Switch to Dynamic"), A_DYNAMIC)))
         } else {
@@ -686,6 +690,7 @@ impl StreamOutputPlugin {
         }
         if has_cameras {
             self.phone_dynamic = Some(truthy(state.get("dynamic_bitrate")));
+            self.phone_auto_follows = truthy(state.get("auto_follows"));
             self.h264_profile = state.get("h264_profile").and_then(Value::as_str).map(String::from);
             self.intra_refresh = state.get("intra_refresh") == Some(&Value::Bool(true));
             self.wifi = (state.get("wifi_band").and_then(Value::as_str).map(String::from),
@@ -1242,6 +1247,7 @@ impl StreamOutputPlugin {
                 self.forget_sizes();
                 self.phone_codecs.clear();
                 self.phone_dynamic = None;
+                self.phone_auto_follows = false;
                 self.h264_profile = None;
                 self.intra_refresh = false;
                 self.wifi = (None, None, None);
@@ -1255,7 +1261,7 @@ impl StreamOutputPlugin {
                     let body = json!({"action": "bitrate", "value": self.bitrate_bps()});
                     self.send(host, &body);
                     // Only phones set to Dynamic follow; one on its own bitrate keeps it
-                    let body = json!({"action": "bitrate", "value": if *on { 0 } else { DYNAMIC }});
+                    let body = json!({"action": "bitrate", "value": if *on { STEADY } else { DYNAMIC }});
                     for s in host.background_streams() {
                         let saved = host.device_config(Some(&s.source_id), NAME);
                         if saved.get("bitrate_mbps").and_then(Value::as_f64) == Some(DYNAMIC as f64) {

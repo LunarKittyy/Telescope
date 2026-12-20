@@ -169,7 +169,7 @@ The update moved an unzipped copy to the installed one and Windows treats it as 
 ## Video and quality
 
 **Lag or dropped frames over Wi-Fi**
-Heavy (MJPEG) sends several times the data of Light. Switch Format to Light, use USB, lower JPEG quality or reduce FPS.
+Heavy (MJPEG) sends several times the data of Light. Switch Format to Light, use USB, lower JPEG quality or reduce FPS. On Light with the bitrate on Auto, the phone already sends less while the Wi-Fi can't carry it all. A lower resolution or FPS is what's left to try.
 
 **Light freezes for a moment now and then over Wi-Fi**
 A busy network loses a packet and TCP delays everything until the resend. Try Dynamic bitrate or USB first. **UDP on Wi-Fi** in Settings on the Streaming tab is experimental and worth a try here, though it can also stutter more than TCP.
