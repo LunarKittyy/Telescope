@@ -73,6 +73,7 @@ struct OfferLink {
     adb: Arc<FakeAdb>,
     models: Mutex<HashMap<String, String>>,
     offer: Mutex<Option<Arc<Offer>>>,
+    cable: std::sync::atomic::AtomicBool,
 }
 
 impl Link for OfferLink {
@@ -92,6 +93,9 @@ impl Link for OfferLink {
     fn adb_available(&self) -> bool {
         true
     }
+    fn has_cable_link(&self) -> bool {
+        self.cable.load(std::sync::atomic::Ordering::SeqCst)
+    }
     fn usb_devices(&self) -> Vec<UsbDevice> {
         usb_devices_with(&self.adb.adb(), &self.models)
     }
@@ -110,7 +114,7 @@ impl Rig {
     fn open(devices: &[&str]) -> Rig {
         let adb = Arc::new(FakeAdb::default());
         *adb.devices.lock().unwrap() = devices.iter().map(|d| d.to_string()).collect();
-        let link = Arc::new(OfferLink { adb: adb.clone(), models: Mutex::default(), offer: Mutex::default() });
+        let link = Arc::new(OfferLink { adb: adb.clone(), models: Mutex::default(), offer: Mutex::default(), cable: Default::default() });
         let shared = Shared::new(Arc::new(NoTunnels));
         let mut r = Rig { plugin: ConnectionPlugin::new(link.clone(), shared.clone()), host: FakeHost::new(), adb, link, shared };
         r.plugin.setup(&mut r.host);
@@ -285,6 +289,17 @@ fn browser_camera_is_a_kind_and_picking_it_adds_it_and_ends_the_pairing() {
     r.ui("add-kind-picked", vec![json!("browser")]);
     assert_eq!(r.prop("add-open"), json!(false));
     assert_eq!(r.shared.picked_source().as_deref(), Some("browser"));
+}
+
+#[test]
+fn the_usb_line_says_what_the_cable_needs_here() {
+    let mut r = Rig::open(&[]);
+    r.add_phone();
+    assert_eq!(r.text("usb-text"), "Or plug the phone in over USB. This needs USB debugging.");
+    let mut r = Rig::open(&[]);
+    r.link.cable.store(true, std::sync::atomic::Ordering::SeqCst);
+    r.add_phone();
+    assert_eq!(r.text("usb-text"), "Plug in with USB debugging on, or click Back and pick Telescope app over USB.");
 }
 
 #[test]

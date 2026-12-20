@@ -220,7 +220,7 @@ impl Onboarding {
         } else {
             let usb = self.installers.as_ref().is_some_and(|i| (i.usb_ready)());
             let mut s = tipped(step("Phone app", tr("Scan to download"), "status_dim", false, if usb { tr("Install over USB") } else { String::new() }, false),
-                   tr("Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips most of this."));
+                   tr("Scan with the phone's camera and open Telescope.apk. Android asks to allow installs from the browser. If Play Protect warns about an unknown app, tap More details, then Install anyway. Install over USB skips that, but needs USB debugging on."));
             s["link"] = json!(tr("Using an iPhone?"));
             s
         };
@@ -365,7 +365,7 @@ impl Plugin for Onboarding {
                 }
             }
             // Add a source has the ways for an iPhone
-            ("iphone", _) => host.emit(Event::AddPhoneRequested),
+            ("iphone", _) => host.emit(Event::AddIphoneRequested),
             ("step-clicked", Some(0)) if self.linux => {
                 self.vcam_checked = false;
                 self.render(host);
@@ -565,7 +565,8 @@ mod tests {
         let mut env = Env::new();
         assert_eq!(env.step(1)["link"], "Using an iPhone?");
         env.o.on_ui(&mut env.host, &UiEvent { ui: "card".into(), callback: "iphone".into(), args: vec![] });
-        assert!(env.host.events.iter().any(|e| matches!(e, Event::AddPhoneRequested)));
+        assert!(env.host.events.iter().any(|e| matches!(e, Event::AddIphoneRequested)));
+        assert!(!env.host.events.iter().any(|e| matches!(e, Event::AddPhoneRequested)));
     }
 
     fn linux_vcam(env: &mut Env, state: VcamState) {

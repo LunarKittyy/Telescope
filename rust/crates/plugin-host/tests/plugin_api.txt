@@ -1,5 +1,6 @@
 OLDEST_PLUGIN_API = 2
 PLUGIN_API = 2
+event add_iphone_requested()
 event add_phone_requested()
 event bar_pins_changed(pinned: Vec<String>)
 event camera_fit(source_id: String, width: u32, height: u32)
