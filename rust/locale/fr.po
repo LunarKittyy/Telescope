@@ -8566,6 +8566,9 @@ msgstr "Votre mot de passe est nécessaire."
 msgid "Your password is required."
 msgstr "Votre mot de passe est requis."
 
+msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
+msgstr ""
+
 msgid "Your settings couldn't be read"
 msgstr "Impossible de lire vos paramètres"
 
