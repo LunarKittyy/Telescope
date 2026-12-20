@@ -6,7 +6,7 @@ use crate::https::{Aborter, PhoneAuth, Request, Url};
 use base64::Engine;
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::{SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -33,9 +33,10 @@ pub const FIRST_FRAME_S: f64 = 3.0;
 pub const FIRST_DECODE_S: f64 = 10.0;
 /// A frame behind newer ones this long is missing pieces...
 pub const NACK_AFTER_S: f64 = 0.015;
-/// ...asked for again this often...
+/// ...asked for again after an answer's usual time, within these...
 pub const NACK_AGAIN_S: f64 = 0.05;
-/// ...and given up on after this: freeze until a keyframe.
+pub const NACK_AGAIN_MAX_S: f64 = 0.6;
+/// ...and after two of those, but at least this, a keyframe may take over from it.
 pub const GIVE_UP_S: f64 = 0.25;
 pub const KEY_ASK_S: f64 = 0.3;
 /// In reassembly at once.
@@ -157,7 +158,8 @@ struct Frame {
     /// When it was first seen holding up newer frames.
     noticed: Option<f64>,
     asked: Option<f64>,
-    asks: u32,
+    /// When it was first asked for since a piece last answered.
+    first_asked: Option<f64>,
     progress: usize,
 }
 
@@ -182,8 +184,45 @@ impl Frame {
         }
     }
 
-    fn asked_long_ago(&self, now: f64) -> bool {
-        self.asked.is_none_or(|t| now - t >= NACK_AGAIN_S)
+    fn asked_long_ago(&self, now: f64, again: f64) -> bool {
+        self.asked.is_none_or(|t| now - t >= again)
+    }
+
+    fn ask(&mut self, now: f64) {
+        self.asked = Some(now);
+        self.first_asked.get_or_insert(now);
+    }
+}
+
+/// How long a piece asked for takes to come, smoothed with its spread as TCP does it (RFC 6298).
+#[derive(Default)]
+struct Trip {
+    usual: Option<f64>,
+    spread: f64,
+}
+
+impl Trip {
+    /// A piece came at now for a frame last asked for at `last` and first at `first`.
+    fn answered(&mut self, now: f64, first: f64, last: f64) {
+        // Much sooner than usual after asking again, it answers the first time
+        let took = if self.usual.is_some_and(|u| now - last >= u / 2.0) { now - last } else { now - first };
+        match self.usual {
+            None => (self.usual, self.spread) = (Some(took), took / 2.0),
+            Some(usual) => {
+                self.spread += ((took - usual).abs() - self.spread) / 4.0;
+                self.usual = Some(usual + (took - usual) / 8.0);
+            }
+        }
+    }
+
+    /// How long to wait for an answer before asking again.
+    fn again(&self) -> f64 {
+        self.usual.map_or(NACK_AGAIN_S, |u| (u + 4.0 * self.spread).clamp(NACK_AGAIN_S, NACK_AGAIN_MAX_S))
+    }
+
+    /// How long a frame may hold up the picture before a keyframe is asked for.
+    fn give_up(&self) -> f64 {
+        GIVE_UP_S.max(2.0 * self.again())
     }
 }
 
@@ -193,6 +232,9 @@ pub struct Reassembler {
     frames: BTreeMap<u32, Frame>,
     /// The next frame to hand on; None while waiting for a keyframe.
     next: Option<u32>,
+    /// The next frame took too long: the first whole keyframe after it takes over, unless its pieces come before that.
+    stuck: bool,
+    trip: Trip,
     newest: i64,
     /// Bytes of pieces held across all frames.
     held: usize,
@@ -286,6 +328,9 @@ impl Reassembler {
         f.key = flags & FLAG_KEY != 0;
         if !f.parts.contains_key(&idx) {
             self.bytes += (plain.len() - HEADER_LEN) as u64;
+            if let (Some(first), Some(last)) = (f.first_asked.take(), f.asked) {
+                self.trip.answered(now, first, last);
+            }
         }
         let mut part = self.spare.pop().unwrap_or_default();
         part.clear();
@@ -306,6 +351,16 @@ impl Reassembler {
 
     /// (frame bytes, how many frames it stands for) for the next whole frame in order.
     pub fn take(&mut self) -> Option<(Vec<u8>, u32)> {
+        if let Some(next) = self.next.filter(|_| self.stuck) {
+            if self.frames.get(&next).is_some_and(Frame::complete) {
+                self.stuck = false;
+            } else if self.frames.values().any(|f| f.key && f.complete()) {
+                self.dropped += 1;
+                telescope_core::stats::note_drop(telescope_core::stats::DropReason::LostOnLink, 1);
+                self.forget_before(next + 1);
+                self.next = None;
+            }
+        }
         let skipped = match self.next {
             Some(_) => 0,
             None => {
@@ -313,6 +368,7 @@ impl Reassembler {
                 let skipped = self.frames.keys().filter(|s| **s < start).count() as u32;
                 self.forget_before(start);
                 self.next = Some(start);
+                self.stuck = false;
                 skipped
             }
         };
@@ -333,6 +389,7 @@ impl Reassembler {
 
     /// (NACKs to send, whether to ask for a keyframe).
     pub fn chase(&mut self, now: f64) -> (Vec<Nack>, bool) {
+        let (again, give_up) = (self.trip.again(), self.trip.give_up());
         let Some(next) = self.next else {
             let Some(seq) = self.frames.iter().filter(|(_, f)| f.key).map(|(s, _)| *s).max() else {
                 return (Vec::new(), self.newest >= 0);
@@ -343,18 +400,12 @@ impl Reassembler {
                 return (Vec::new(), false);
             }
             f.notice(now);
-            let noticed = f.noticed.unwrap();
-            if now - noticed >= GIVE_UP_S {
-                let before = self.frames.len();
-                self.forget_before(seq + 1);
-                telescope_core::stats::note_drop(telescope_core::stats::DropReason::LostOnLink, (before - self.frames.len()) as u64);
-                return (Vec::new(), true);
+            let waited = now - f.noticed.unwrap();
+            if waited >= NACK_AFTER_S && f.asked_long_ago(now, again) {
+                f.ask(now);
+                return (vec![(seq, f.missing())], waited >= give_up);
             }
-            if now - noticed >= NACK_AFTER_S && f.asked_long_ago(now) {
-                f.asked = Some(now);
-                return (vec![(seq, f.missing())], false);
-            }
-            return (Vec::new(), false);
+            return (Vec::new(), waited >= give_up);
         };
         let mut nacks = Vec::new();
         let mut seq = next as i64;
@@ -374,22 +425,16 @@ impl Reassembler {
             }
             f.notice(now);
             let waited = now - f.noticed.unwrap();
-            if waited >= GIVE_UP_S {
-                self.dropped += 1;
-                telescope_core::stats::note_drop(telescope_core::stats::DropReason::LostOnLink, 1);
-                self.next = None; // freeze until a keyframe rather than decode on a broken reference
-                self.forget_before(s + 1);
-                return (Vec::new(), true);
-            }
+            // Still worth repairing: the pieces are often here before the keyframe is
+            self.stuck |= s == next && waited >= give_up;
             // The newest may still be arriving
             let patience = if (s as i64) < newest { NACK_AFTER_S } else { NACK_AFTER_S * 4.0 };
-            if waited >= patience && f.asked_long_ago(now) {
-                f.asked = Some(now);
-                f.asks += 1;
+            if waited >= patience && f.asked_long_ago(now, again) {
+                f.ask(now);
                 nacks.push((s, f.missing()));
             }
         }
-        (nacks, false)
+        (nacks, self.stuck)
     }
 
     fn forget_before(&mut self, seq: u32) {
@@ -405,6 +450,85 @@ impl Reassembler {
         let room = MAX_SPARE.saturating_sub(self.spare.len());
         self.spare.extend(f.parts.into_values().take(room));
     }
+}
+
+/// A frame this much later than the quickest is late; under it the camera's own pacing is enough.
+const LATE_S: f64 = 0.05;
+/// The longest frames are held to even them out.
+const MAX_EVEN_S: f64 = 0.25;
+/// How long a late spell counts, and how far back the quickest frame is looked for.
+const EVEN_WINDOW_S: f64 = 10.0;
+/// The hold goes back down this fast, in seconds a second: too slow to see.
+const EVEN_DOWN: f64 = 0.05;
+
+/// Holds frames back while a link delivers them unevenly, so they come out at the pace they were captured. One late spell alone holds nothing.
+#[derive(Default)]
+struct Evener {
+    /// (second, the quickest trip in it), on two clocks with no common zero.
+    quickest: VecDeque<(i64, f64)>,
+    /// (when, how late at most) of each late spell.
+    spells: VecDeque<(f64, f64)>,
+    in_spell: bool,
+    hold: f64,
+    last: Option<(f64, u8)>,
+}
+
+impl Evener {
+    /// When a frame captured at `captured` (the phone's clock number `clock`) that came whole at now should show, None for at once.
+    fn show_at(&mut self, now: f64, captured: f64, clock: u8) -> Option<f64> {
+        let since = match self.last {
+            Some((at, was)) if was == clock => now - at,
+            Some(_) => {
+                *self = Evener::default();
+                0.0
+            }
+            None => 0.0,
+        };
+        self.last = Some((now, clock));
+        let trip = now - captured;
+        match self.quickest.back_mut() {
+            Some(last) if last.0 == now as i64 => last.1 = last.1.min(trip),
+            _ => self.quickest.push_back((now as i64, trip)),
+        }
+        while self.quickest.front().is_some_and(|q| q.0 as f64 <= now - EVEN_WINDOW_S) {
+            self.quickest.pop_front();
+        }
+        let quickest = self.quickest.iter().map(|q| q.1).fold(f64::INFINITY, f64::min);
+        let late = trip - quickest;
+        if late < LATE_S {
+            self.in_spell = false;
+        } else if !std::mem::replace(&mut self.in_spell, true) {
+            self.spells.push_back((now, late));
+        } else if let Some(spell) = self.spells.back_mut() {
+            *spell = (now, spell.1.max(late));
+        }
+        while self.spells.front().is_some_and(|s| s.0 <= now - EVEN_WINDOW_S) {
+            self.spells.pop_front();
+        }
+        let (mut worst, mut second) = (0.0f64, 0.0f64);
+        for &(_, late) in &self.spells {
+            (worst, second) = if late > worst { (late, worst) } else { (worst, second.max(late)) };
+        }
+        self.hold = second.min(MAX_EVEN_S).max(self.hold - since * EVEN_DOWN);
+        (self.hold > 0.0).then_some(captured + quickest + self.hold)
+    }
+}
+
+/// When the phone captured a frame (seconds on its clock, and which clock), from the stamp in front of the picture.
+fn captured(frame: &[u8]) -> Option<(f64, u8)> {
+    const MARK: &[u8] = b"TELESCOPE-TIME11";
+    let head = &frame[..frame.len().min(512)];
+    let from = head.windows(MARK.len()).position(|w| w == MARK)? + MARK.len();
+    let (mut bytes, mut zeros) = ([0u8; 9], 0);
+    let mut rest = head[from..].iter();
+    for b in &mut bytes {
+        *b = *rest.next()?;
+        if zeros >= 2 && *b == 3 {
+            (*b, zeros) = (*rest.next()?, 0); // the 03 that keeps the time from looking like a start code
+        }
+        zeros = if *b == 0 { zeros + 1 } else { 0 };
+    }
+    Some((u64::from_be_bytes(bytes[1..].try_into().ok()?) as f64 / 1e9, bytes[0]))
 }
 
 /// What got through so far, for the phone's Dynamic: counts that only grow (wrapping at 32 bits).
@@ -481,6 +605,9 @@ struct Udp {
     last_hello: f64,
     last_report: f64,
     last_key_ask: f64,
+    evener: Evener,
+    /// When the frame read last should show, until the reader asks.
+    show_at: Option<u64>,
     /// The reader made a picture from what came over it (Python's _decoded_any).
     decoded_any: Arc<AtomicBool>,
     /// Frames skipped when the reassembler resynced on a keyframe, for the reader to count as arrived.
@@ -550,7 +677,10 @@ impl Udp {
     fn take(&mut self) -> Option<Packet> {
         let (data, frames) = self.frames.take()?;
         self.skipped.fetch_add(frames - 1, Ordering::Relaxed);
-        Some(Packet { data, time_ns: telescope_core::time::monotonic_ns() })
+        let time_ns = telescope_core::time::monotonic_ns();
+        let now = time_ns as f64 / 1e9;
+        self.show_at = captured(&data).and_then(|(at, clock)| self.evener.show_at(now, at, clock)).map(|at| (at * 1e9) as u64);
+        Some(Packet { data, time_ns })
     }
 
     fn chase(&mut self, now: f64) {
@@ -624,7 +754,7 @@ impl UdpFeed {
         let now = clock(self.origin);
         let mut udp = Udp { sock, _response: Some(resp), phone: SocketAddr::new(ip, phone_port), seal_in: Seal::new(&key, TO_DESKTOP)?,
                             seal_out: Seal::new(&key, TO_PHONE)?, frames: Reassembler::new(), opened_at: now, received: 0,
-                            last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, decoded_any: Arc::new(AtomicBool::new(false)),
+                            last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, evener: Evener::default(), show_at: None, decoded_any: Arc::new(AtomicBool::new(false)),
                             skipped: Arc::new(AtomicU32::new(0)) };
         udp.hello(now, true);
         self.udp = Some(udp);
@@ -713,6 +843,10 @@ impl VideoFeed for UdpFeed {
         self.udp.as_ref().map(|u| u.skipped.clone())
     }
 
+    fn show_at_ns(&mut self) -> Option<u64> {
+        self.udp.as_mut()?.show_at.take()
+    }
+
     // Once it has fallen back to TCP, what it reads is the H.264 byte stream's slices
     fn packetized(&self) -> bool {
         self.tcp.is_none()
@@ -729,6 +863,10 @@ impl VideoFeed for UdpFeed {
         true
     }
 }
+
+#[cfg(test)]
+#[path = "udp_sim_tests.rs"]
+mod sim;
 
 #[cfg(test)]
 mod tests {
@@ -833,8 +971,7 @@ mod tests {
         }
         r.take();
         r.chase(0.0);
-        assert_eq!(r.chase(GIVE_UP_S), (vec![], true));
-        assert_eq!(r.dropped, 1);
+        assert_eq!(r.chase(GIVE_UP_S), (vec![(1, vec![])], true), "it's still asked for while the keyframe is on its way");
         for p in fragments(3, b"R", false, 10) {
             r.add(&p, 0.0);
         }
@@ -843,7 +980,57 @@ mod tests {
             r.add(&p, 0.0);
         }
         assert_eq!(r.take(), Some((b"K2".to_vec(), 3)));
+        assert_eq!(r.dropped, 1);
         assert_eq!(r.chase(1000.0), (vec![], false));
+    }
+
+    #[test]
+    fn a_frame_repaired_after_the_keyframe_was_asked_for_plays_on_without_it() {
+        let mut r = Reassembler::new();
+        for p in fragments(0, b"K", true, 10).into_iter().chain(fragments(2, b"Q", false, 10)) {
+            r.add(&p, 0.0);
+        }
+        r.take();
+        r.chase(0.0);
+        assert!(r.chase(GIVE_UP_S).1);
+        assert_eq!(r.take(), None);
+        r.add(&fragments(1, b"P", false, 10)[0], GIVE_UP_S);
+        assert_eq!(r.take(), Some((b"P".to_vec(), 1)));
+        assert_eq!(r.take(), Some((b"Q".to_vec(), 1)));
+        assert_eq!((r.dropped, r.chase(1.0)), (0, (vec![], false)));
+    }
+
+    /// Loses every tenth frame whole and answers each ask after `trip`; how often it asked for each lost frame lately, and how long it holds out.
+    fn asks_per_frame(trip: f64) -> (f64, f64) {
+        let mut r = Reassembler::new();
+        let mut answers: VecDeque<(f64, u32)> = VecDeque::new();
+        let (mut sent, mut asks) = (0u32, 0);
+        for ms in 0..20_000 {
+            let now = ms as f64 / 1e3;
+            if ms % 33 == 0 {
+                if sent % 10 != 5 {
+                    r.add(&fragments(sent, b"f", sent == 0, 10)[0], now);
+                }
+                sent += 1;
+            }
+            while answers.front().is_some_and(|a| a.0 <= now) {
+                r.add(&fragments(answers.pop_front().unwrap().1, b"f", false, 10)[0], now);
+            }
+            while r.take().is_some() {}
+            for (seq, _) in r.chase(now).0 {
+                answers.push_back((now + trip, seq));
+                asks += (ms >= 10_000) as u32;
+            }
+        }
+        (f64::from(asks) / (10_000.0 / 330.0), r.trip.give_up())
+    }
+
+    #[test]
+    fn asking_again_waits_for_the_links_own_round_trip() {
+        let (quick, slow) = (asks_per_frame(0.005), asks_per_frame(0.4));
+        assert!((0.9..1.1).contains(&quick.0) && (0.9..1.2).contains(&slow.0), "{quick:?} {slow:?}");
+        assert_eq!(quick.1, GIVE_UP_S, "a quick link gives up as soon as ever");
+        assert!(slow.1 >= 0.8, "{slow:?}");
     }
 
     #[test]
@@ -858,6 +1045,37 @@ mod tests {
         assert_eq!(r.chase(1.1), (vec![(0, vec![pieces.len() as u16 - 1])], false));
         r.add(pieces.last().unwrap(), 0.0);
         assert_eq!(r.take(), Some((data, 1)));
+    }
+
+    /// Feeds frames 33 ms apart, each late by late(i) seconds, and returns how long each is held.
+    fn holds(frames: usize, late: impl Fn(usize) -> f64) -> Vec<f64> {
+        let (mut evener, mut came) = (Evener::default(), 0.0f64);
+        (0..frames).map(|i| {
+            let made = i as f64 / 30.0;
+            came = came.max(1000.0 + made + late(i));
+            evener.show_at(came, made, 0).map_or(0.0, |at| (at - came).max(0.0))
+        }).collect()
+    }
+
+    #[test]
+    fn only_a_link_that_keeps_being_late_holds_frames_back_and_it_stops_by_itself() {
+        assert!(holds(900, |i| (i % 4) as f64 * 0.01).iter().all(|h| *h == 0.0), "jitter under a frame or so");
+        assert!(holds(900, |i| if i == 300 { 1.0 } else { 0.0 }).iter().all(|h| *h == 0.0), "one stall");
+        // Every sixth frame 0.2 s late for 10 s, then a steady link
+        let held = holds(1200, |i| if i < 300 && i % 12 == 0 { 0.2 } else { 0.0 });
+        let most = held[..300].iter().copied().fold(0.0, f64::max);
+        assert!((0.15..=0.21).contains(&most), "{most}");
+        assert!(held[900..].iter().all(|h| *h == 0.0), "{:?}", &held[900..910]);
+        assert!(held[300..].windows(2).all(|w| w[1] <= w[0] + 1e-9), "it only goes down");
+        assert!(holds(900, |i| if i % 30 == 0 { 2.0 } else { 0.0 }).iter().all(|h| *h <= MAX_EVEN_S + 1e-9));
+    }
+
+    #[test]
+    fn the_capture_time_is_read_with_the_escapes_taken_out() {
+        let mut frame = [&[0u8, 0, 0, 1, 6, 5, 25][..], b"TELESCOPE-TIME11"].concat();
+        assert_eq!(captured(&frame), None);
+        frame.extend([1, 0, 0, 3, 0, 0, 3, 1, 2, 3, 4, 5, 0x80]);
+        assert_eq!(captured(&frame), Some((u64::from_be_bytes([0, 0, 0, 0, 1, 2, 3, 4]) as f64 / 1e9, 1)));
     }
 
     #[test]
@@ -957,7 +1175,7 @@ mod tests {
             r.add(&piece, 0.0);
             r.chase(0.0);
             r.add(&piece, 0.0); // a duplicate isn't progress
-            assert_eq!(r.chase(GIVE_UP_S + 0.01), (vec![], true));
+            assert!(r.chase(GIVE_UP_S + 0.01).1);
         }
     }
 
@@ -1472,7 +1690,7 @@ mod tests {
             let origin = Instant::now();
             let mut udp = Udp { sock, _response: None, phone: phone_addr, seal_in: Seal::new(&KEY, TO_DESKTOP).unwrap(),
                                 seal_out: Seal::new(&KEY, TO_PHONE).unwrap(), frames: Reassembler::new(), opened_at: 0.0, received: 0,
-                                last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, decoded_any: Arc::new(AtomicBool::new(false)),
+                                last_hello: 0.0, last_report: NEVER, last_key_ask: NEVER, evener: Evener::default(), show_at: None, decoded_any: Arc::new(AtomicBool::new(false)),
                                 skipped: Arc::new(AtomicU32::new(0)) };
             let sender = std::thread::spawn(move || {
                 let mut seal = Seal::new(&KEY, TO_DESKTOP).unwrap();
