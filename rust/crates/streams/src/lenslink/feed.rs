@@ -1,4 +1,4 @@
-use super::{mic, protocol::{self, Message}};
+use super::{control::{self, Control}, mic, protocol::{self, Message}};
 use crate::feed::{Protocol, SocketFeed};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -27,11 +27,14 @@ pub(super) struct LensLinkFeed {
     usable: bool,
     /// This connection's audio.
     mic: mic::Connection,
+    /// And its camera controls.
+    control: control::Connection,
+    state_logged: bool,
 }
 
 impl LensLinkFeed {
-    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>) -> Result<SocketFeed<Self>, String> {
-        let result = Self::handshake(socket, open, mic.connection()).and_then(|mut feed| {
+    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>, control: &Arc<Control>) -> Result<SocketFeed<Self>, String> {
+        let result = Self::handshake(socket, open, mic.connection(), control).and_then(|mut feed| {
             open.report_waiting(&tr("Waiting for the first picture from the phone"));
             let first = feed.next_video()?;
             feed.mic.shown();
@@ -42,9 +45,10 @@ impl LensLinkFeed {
         })
     }
 
-    fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection) -> Result<Self, String> {
+    fn handshake(socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection, control: &Arc<Control>) -> Result<Self, String> {
+        let control = control.connected(socket.writer());
         let mut feed = Self {
-            socket, video_by: Instant::now() + VIDEO_TIME, saw_video: false, synced: false, asked: None, usable: false, mic,
+            socket, video_by: Instant::now() + VIDEO_TIME, saw_video: false, synced: false, asked: None, usable: false, mic, control, state_logged: false,
         };
         let mut progress = Some((Instant::now() + HANDSHAKE_TIME, "handshake deadline exceeded"));
         let mut hello = false;
@@ -85,7 +89,7 @@ impl LensLinkFeed {
                 Message::Video { .. } => return Err("VIDEO arrived before VIDEO_CONFIG".into()),
                 Message::State(state) => {
                     state_seen = true;
-                    if feed.ask_for_h264(&state)? && unusable {
+                    if feed.take_state(&state) && unusable {
                         progress = Some((Instant::now() + HANDSHAKE_TIME, protocol::UNSUPPORTED));
                     } else if unusable {
                         return Err(protocol::UNSUPPORTED.into());
@@ -97,14 +101,18 @@ impl LensLinkFeed {
         }
     }
 
-    /// Once per connection, asks a phone that shows another codec or colour for H.264 in standard colour. True if it asked.
-    fn ask_for_h264(&mut self, state: &Value) -> Result<bool, String> {
-        log_state(state);
-        let Some(command) = protocol::format_request(state).filter(|_| self.asked.is_none()) else { return Ok(false) };
+    /// What the phone says about its camera. Once per connection, one that shows another codec or colour is asked for H.264 in standard
+    /// colour. True if it was.
+    fn take_state(&mut self, state: &Value) -> bool {
+        if !std::mem::replace(&mut self.state_logged, true) {
+            log_state(state);
+        }
+        self.control.state(state);
+        let Some(command) = protocol::format_request(state).filter(|_| self.asked.is_none()) else { return false };
         telescope_core::diagnostics::events().add("INFO", &format!("LensLink: asking the phone for H.264 in standard colour ({command})"));
-        protocol::send(&mut self.socket, &command)?;
+        self.control.send(command);
         self.asked = Some(Instant::now());
-        Ok(true)
+        true
     }
 
     /// Whether a VIDEO_CONFIG now may be the phone's answer to the request.
@@ -146,7 +154,7 @@ impl LensLinkFeed {
                 Message::Hello { .. } => return Err("HELLO received after VIDEO_CONFIG".into()),
                 Message::Config { .. } | Message::Skipped => {}
                 Message::State(state) => {
-                    self.ask_for_h264(&state)?;
+                    self.take_state(&state);
                 }
                 Message::Audio(data) => self.mic.push(&data),
             }

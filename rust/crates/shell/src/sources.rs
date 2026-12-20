@@ -399,6 +399,10 @@ impl Client for PluginClient {
     fn close(&self) {}
     fn send(&self, body: &Value) {
         if let Some(c) = self.0.clone() {
+            if c.queues() {
+                let _ = c.send(body);
+                return;
+            }
             let body = body.clone();
             std::thread::spawn(move || {
                 let _ = c.send(&body);
@@ -1186,6 +1190,8 @@ pub struct PluginKind {
     pub source: SharedSource,
     /// The window's hook for its lost clock's timers: park(source id), unreachable(source id).
     pub on_timer: Option<TimerHook>,
+    /// Where the states of a source with camera controls go.
+    pub post: Option<Post>,
     pub park_timer: slint::Timer,
     pub gone_timer: slint::Timer,
     pub unreachable_shown: Cell<bool>,
@@ -1193,11 +1199,23 @@ pub struct PluginKind {
 
 impl PluginKind {
     pub fn new(source: SharedSource, on_timer: Option<TimerHook>) -> PluginKind {
-        PluginKind { source, on_timer, park_timer: slint::Timer::default(), gone_timer: slint::Timer::default(), unreachable_shown: Cell::default() }
+        PluginKind { source, on_timer, post: None, park_timer: slint::Timer::default(), gone_timer: slint::Timer::default(), unreachable_shown: Cell::default() }
+    }
+
+    pub fn reporting(self, post: Post) -> PluginKind {
+        PluginKind { post: Some(post), ..self }
     }
 
     fn source(&self) -> Arc<dyn StreamSource> {
         self.source.lock().unwrap().clone()
+    }
+
+    /// The state as it is now, from a source that has one.
+    fn tell_state(&self, source: &Source, report: impl FnOnce(String, Value) -> Report) {
+        let Some(client) = self.source().control_client().filter(|c| c.queues()) else { return };
+        if let (Some(post), Ok(state)) = (&self.post, client.state()) {
+            post(report(source.id_str().into(), state));
+        }
     }
 }
 
@@ -1261,6 +1279,20 @@ impl SourceKind for PluginKind {
     }
     fn stream_params(&self) -> (Option<u32>, Option<u32>, u32) {
         (None, None, self.source().fps())
+    }
+    fn started(&self, source: &Source, session_id: u64) {
+        let (Some(client), Some(post)) = (self.source().control_client(), self.post.clone()) else { return };
+        let source_id = source.id_str().to_string();
+        client.watch(Box::new(move |state, whole| {
+            let source_id = source_id.clone();
+            post(if whole { Report::State { source_id, session_id, state } } else { Report::Polled { source_id, session_id, state } });
+        }));
+    }
+    fn refresh_state(&self, source: &Source, session_id: u64) {
+        self.tell_state(source, |source_id, state| Report::State { source_id, session_id, state });
+    }
+    fn fetch_state(&self, source: &Source, session_id: u64) {
+        self.tell_state(source, |source_id, state| Report::Polled { source_id, session_id, state });
     }
     fn opener(&self) -> Option<Opener> {
         // The source as it is at each open: one offered again under the same id takes over a stream that reconnects

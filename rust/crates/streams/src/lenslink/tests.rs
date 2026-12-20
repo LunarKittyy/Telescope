@@ -6,12 +6,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 use telescope_core::media::FeedEnd;
 
-const HELLO: &[u8] = br#"{"app":"LensLink","protocol":1,"kind":"camera"}"#;
+pub(super) const HELLO: &[u8] = br#"{"app":"LensLink","protocol":1,"kind":"camera"}"#;
 const STANDBY: &[u8] = br#"{"app":"LensLink","protocol":1,"kind":"camera","standby":true}"#;
-const CONFIG: &[u8] = br#"{"codec":"h264","width":1280,"height":720,"fps":30,"kind":"camera"}"#;
+pub(super) const CONFIG: &[u8] = br#"{"codec":"h264","width":1280,"height":720,"fps":30,"kind":"camera"}"#;
 const DEPENDENT: &[u8] = &[0, 0, 1, 0x41, 0x80];
 // Baseline 1280x720 SPS, PPS and IDR NALs.
-const KEYFRAME: &[u8] = &[
+pub(super) const KEYFRAME: &[u8] = &[
     0, 0, 0, 1, 0x67, 0x42, 0, 0x1f, 0xf4, 0x02, 0x80, 0x2d, 0xc8,
     0, 0, 1, 0x68, 0xce, 0x06, 0xe2,
     0, 0, 1, 0x65, 0x80,
@@ -29,7 +29,7 @@ fn header(kind: u8, keyframe: bool, len: u32) -> Vec<u8> {
     bytes
 }
 
-fn packet(kind: u8, keyframe: bool, data: &[u8]) -> Vec<u8> {
+pub(super) fn packet(kind: u8, keyframe: bool, data: &[u8]) -> Vec<u8> {
     let mut bytes = header(kind, keyframe, data.len().try_into().unwrap());
     bytes.extend_from_slice(data);
     bytes
@@ -39,7 +39,7 @@ fn start() -> Vec<u8> {
     [packet(1, false, HELLO), packet(2, false, CONFIG)].concat()
 }
 
-fn peer(script: impl FnOnce(TcpStream) + Send + 'static) -> (LensLinkSource, thread::JoinHandle<()>) {
+pub(super) fn peer(script: impl FnOnce(TcpStream) + Send + 'static) -> (LensLinkSource, thread::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let source = LensLinkSource::new(listener.local_addr().unwrap());
     let peer = thread::spawn(move || {

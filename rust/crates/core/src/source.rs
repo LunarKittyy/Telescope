@@ -52,7 +52,16 @@ pub trait ControlClient: Send + Sync {
     fn state(&self) -> Result<Value, String>;
     /// Whether there's a microphone to bring over.
     fn has_audio(&self) -> bool;
+    /// send() only queues, so it's called in order on the caller's thread.
+    fn queues(&self) -> bool {
+        false
+    }
+    /// Tells `on_state` the state once the settings sent at the start are in it (with true) and after that each time it changes. Replaces the last one given.
+    fn watch(&self, _on_state: Box<dyn Fn(Value, bool) + Send + Sync>) {}
 }
+
+/// The key of a state that isn't from Telescope's own phone app: the controls that phone hasn't got, by name.
+pub const MISSING_CONTROLS: &str = "missing_controls";
 
 /// Browser camera in the picker, for Add a source to offer it without knowing its plugin.
 pub const BROWSER_SOURCE: &str = "browser";

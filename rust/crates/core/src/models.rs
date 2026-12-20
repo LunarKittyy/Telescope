@@ -220,6 +220,11 @@ impl PhoneState {
             Some(Value::Array(list)) => list.iter().map(CameraCapabilities::from_value).collect::<Result<_, _>>()?,
             Some(other) => return error(format!("{w}: 'cameras' has wrong type ({})", kind(other))),
         };
+        // Another app's phone may not say how its battery is
+        let theirs = map.contains_key(crate::source::MISSING_CONTROLS);
+        fn read<T>(optional: bool, get: impl FnOnce() -> Result<T, PhoneStateError>) -> Result<Option<T>, PhoneStateError> {
+            if optional { Ok(None) } else { get().map(Some) }
+        }
         Ok(PhoneState {
             cameras,
             auto: require_bool(map, "auto", w)?,
@@ -234,9 +239,9 @@ impl PhoneState {
             edge_mode: require_int(map, "edge_mode", w)?,
             black_level_lock: require_bool(map, "black_level_lock", w)?,
             torch: require_bool(map, "torch", w)?,
-            battery: Some(require_int(map, "battery", w)?),
-            charging: Some(require_bool(map, "charging", w)?),
-            battery_temp_c: Some(require_number(map, "battery_temp_c", w)?),
+            battery: read(theirs && !map.contains_key("battery"), || require_int(map, "battery", w))?,
+            charging: read(theirs && !map.contains_key("charging"), || require_bool(map, "charging", w))?,
+            battery_temp_c: read(theirs && !map.contains_key("battery_temp_c"), || require_number(map, "battery_temp_c", w))?,
             raw: raw.clone(),
         })
     }

@@ -1,0 +1,236 @@
+//! The camera controls against a phone that takes packets apart itself.
+
+use super::tests::{packet, peer, CONFIG, HELLO, KEYFRAME};
+use super::*;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::mpsc::{channel, Receiver};
+use std::thread;
+
+/// A phone with everything.
+fn full() -> Value {
+    json!({
+        "zoom": 2.0, "maxZoom": 10.0, "exposureBias": 0.0, "focusMode": "auto", "lensPosition": 0.4, "camera": "back",
+        "whiteBalanceMode": "auto", "whiteBalanceTemperature": 4800, "whiteBalanceTint": 7, "exposureMode": "auto", "isoMode": "auto", "shutterMode": "auto",
+        "iso": 320, "shutterSeconds": 0.01, "minISO": 34.0, "maxISO": 3264.0, "minShutterSeconds": 0.0001, "maxShutterSeconds": 0.0333,
+        "supportsWhiteBalanceLock": true, "supportsManualExposure": true, "lens": "Main (Wide)", "lenses": ["Ultra Wide (0.5×)", "Main (Wide)"],
+        "lensFactors": [0.5, 1.0], "stabilization": "standard", "antiFlicker": "auto", "hasFlashlight": true, "battery": 81, "codec": "h264",
+    })
+}
+
+/// What every version of LensLink sends.
+fn old() -> Value {
+    json!({"zoom": 1.0, "maxZoom": 5.0, "exposureBias": 0.0, "focusMode": "auto", "lensPosition": 0.5, "whiteBalanceMode": "auto",
+           "whiteBalanceTemperature": 5000, "supportsWhiteBalanceLock": true, "exposureMode": "auto", "iso": 100, "shutterSeconds": 0.02,
+           "minISO": 34, "maxISO": 3000, "minShutterSeconds": 0.0001, "maxShutterSeconds": 0.0333, "supportsManualExposure": true, "codec": "h264"})
+}
+
+fn with(mut state: Value, changes: Value) -> Value {
+    for (key, value) in changes.as_object().unwrap() {
+        state[key] = value.clone();
+    }
+    state
+}
+
+fn picture(state: &Value) -> Vec<u8> {
+    [packet(1, false, HELLO), packet(8, false, state.to_string().as_bytes()), packet(2, false, CONFIG), packet(3, true, KEYFRAME)].concat()
+}
+
+/// The next CONTROL command, whose header is checked byte for byte.
+fn command(socket: &mut TcpStream) -> Value {
+    let mut header = [0; 20];
+    socket.read_exact(&mut header).unwrap();
+    assert_eq!(&header[..8], b"OBSC\x01\x07\0\0");
+    let mut payload = vec![0; u32::from_be_bytes(header[16..].try_into().unwrap()) as usize];
+    socket.read_exact(&mut payload).unwrap();
+    serde_json::from_slice(&payload).unwrap()
+}
+
+fn say(socket: &mut TcpStream, state: &Value) {
+    socket.write_all(&packet(8, false, state.to_string().as_bytes())).unwrap();
+}
+
+/// Keeps reading the feed, as a stream's worker does.
+fn run(mut feed: Box<dyn VideoFeed>) -> thread::JoinHandle<()> {
+    thread::spawn(move || while feed.read().is_ok() {})
+}
+
+fn told(client: &dyn ControlClient) -> Receiver<(Value, bool)> {
+    let (tx, rx) = channel();
+    client.watch(Box::new(move |state, whole| { tx.send((state, whole)).ok(); }));
+    rx
+}
+
+/// The commands a phone in `state` gets for these bodies, all sent before it's connected.
+fn sent(state: Value, bodies: Vec<Value>, count: usize) -> Vec<Value> {
+    let (tx, rx) = channel();
+    let (source, peer) = peer(move |mut socket| {
+        socket.write_all(&picture(&state)).unwrap();
+        (0..count).for_each(|_| tx.send(command(&mut socket)).unwrap());
+        socket.set_read_timeout(Some(Duration::from_millis(150))).unwrap();
+        assert!(socket.read(&mut [0]).is_err(), "another command");
+    });
+    let client = source.control_client().unwrap();
+    bodies.iter().for_each(|body| client.send(body).unwrap());
+    let reading = run(source.open_feed().unwrap().1);
+    let commands = rx.iter().collect();
+    peer.join().unwrap();
+    reading.join().unwrap();
+    commands
+}
+
+#[test]
+fn each_control_sends_its_command() {
+    for (body, command) in [
+        (json!({"action": "auto"}), json!({"cmd": "exposure", "mode": "auto"})),
+        (json!({"action": "exposure", "iso": 400, "shutter": 4_000_000}), json!({"cmd": "exposure", "mode": "manual", "iso": 400, "shutterSeconds": 0.004})),
+        (json!({"action": "exposure", "iso": 400, "shutter": 4_000_000, "half": "iso"}),
+         json!({"cmd": "exposure", "isoMode": "manual", "shutterMode": "auto", "iso": 400})),
+        (json!({"action": "exposure_hold"}), json!({"cmd": "lock", "target": "exposure", "on": true})),
+        (json!({"action": "ae_comp", "value": -5}), json!({"cmd": "exposure_bias", "value": -0.5})),
+        (json!({"action": "wb_auto"}), json!({"cmd": "white_balance", "mode": "auto"})),
+        (json!({"action": "wb_kelvin", "kelvin": 5600, "tint": 12}), json!({"cmd": "white_balance", "mode": "locked", "temperature": 5600, "tint": 12})),
+        (json!({"action": "wb_hold"}), json!({"cmd": "lock", "target": "whiteBalance", "on": true})),
+        (json!({"action": "focus_mode", "value": "continuous"}), json!({"cmd": "focus", "mode": "auto"})),
+        (json!({"action": "focus_hold"}), json!({"cmd": "lock", "target": "focus", "on": true})),
+        (json!({"action": "zoom", "ratio": 2.5, "crop": 1.0, "x": 0.5, "y": 0.5}), json!({"cmd": "zoom", "value": 2.5})),
+        (json!({"action": "camera", "id": "Ultra Wide (0.5×)"}), json!({"cmd": "selectLens", "label": "Ultra Wide (0.5×)"})),
+        (json!({"action": "torch", "value": "1"}), json!({"cmd": "flashlight", "on": true})),
+        (json!({"action": "stabilization", "value": "cinematic"}), json!({"cmd": "stabilization", "mode": "cinematic"})),
+        (json!({"action": "anti_flicker", "value": "50"}), json!({"cmd": "anti_flicker", "mode": "50"})),
+    ] {
+        assert_eq!(sent(full(), vec![body.clone()], 1), [command], "{body}");
+    }
+    // The distance goes with the mode, however the card orders them
+    let manual = sent(full(), vec![json!({"action": "focus_distance", "value": 8.0}), json!({"action": "focus_mode", "value": "manual"})], 2);
+    assert_eq!(manual.last(), Some(&json!({"cmd": "focus", "mode": "locked", "lensPosition": 0.2})));
+}
+
+#[test]
+fn an_old_phone_gets_values_for_locks_and_nothing_it_doesnt_know() {
+    let bodies = ["stabilization", "anti_flicker", "torch", "camera", "low_light", "stats"].map(|a| json!({"action": a, "value": "off", "id": "Nope"}));
+    let bodies = [bodies.to_vec(), vec![json!({"action": "exposure_hold"}), json!({"action": "wb_hold"}), json!({"action": "focus_hold"})]].concat();
+    assert_eq!(sent(old(), bodies, 3), [
+        json!({"cmd": "exposure", "mode": "manual", "iso": 100, "shutterSeconds": 0.02}),
+        json!({"cmd": "white_balance", "mode": "locked", "temperature": 5000, "tint": 0}),
+        json!({"cmd": "focus", "mode": "locked", "lensPosition": 0.5}),
+    ]);
+    let missing = state::Snapshot::parse(&old()).to_state()["missing_controls"].clone();
+    assert_eq!(missing, json!(["low_light", "black_level_lock", "noise_reduction", "sharpening", "stabilization", "anti_flicker", "torch"]));
+}
+
+#[test]
+fn whatever_a_phone_says_makes_a_state_the_window_takes() {
+    let wild = with(full(), json!({
+        "zoom": -1e300, "maxZoom": 1e300, "exposureBias": 1e300, "lensPosition": -4, "minISO": 900, "maxISO": 1, "iso": -5, "shutterSeconds": 1e300,
+        "whiteBalanceTemperature": 1e300, "whiteBalanceTint": "green", "stabilization": "wobbly", "antiFlicker": 50, "focusMode": ["auto"],
+        "lens": "x".repeat(5000), "lenses": vec![json!("y".repeat(5000)); 4000], "lensFactors": "many", "battery": 1e300,
+    }));
+    for state in [full(), old(), json!({}), wild] {
+        let state = state::Snapshot::parse(&state).to_state();
+        let read = telescope_core::models::PhoneState::from_value(&state).unwrap();
+        assert_eq!(read.cameras.iter().filter(|c| c.current).count(), 1);
+        assert!(state.to_string().len() < 16 * 1024);
+    }
+    let state = state::Snapshot::parse(&full()).to_state();
+    assert_eq!((&state["cameras"][0]["label"], &state["cameras"][1]["isoMax"]), (&json!("0.5x Ultra Wide"), &json!(3264)));
+    assert_eq!((&state["iso"], &state["frame_iso"], &state["battery"]), (&Value::Null, &json!(320), &json!(81)));
+}
+
+#[test]
+fn a_change_on_the_phone_comes_back_as_the_phones_and_one_from_here_as_ours() {
+    let (next, steps) = channel::<()>();
+    let (source, peer) = peer(move |mut socket| {
+        socket.write_all(&picture(&full())).unwrap();
+        steps.recv().unwrap();
+        let phone = with(full(), json!({"whiteBalanceMode": "locked", "whiteBalanceTemperature": 3200}));
+        say(&mut socket, &phone);
+        assert_eq!(command(&mut socket)["value"], 0.7);
+        say(&mut socket, &with(phone, json!({"exposureBias": 0.7})));
+        steps.recv().ok();
+    });
+    let client = source.control_client().unwrap();
+    let states = told(&*client);
+    let reading = run(source.open_feed().unwrap().1);
+    let wait = || states.recv_timeout(Duration::from_secs(4)).unwrap();
+    let (first, whole) = wait();
+    assert!(whole);
+    next.send(()).unwrap();
+    let (state, whole) = wait();
+    assert!(!whole);
+    assert_eq!(telescope_core::control_groups::phone_moved(&telescope_core::control_groups::revs_of(&first), &state), ["wb"]);
+    assert_eq!((&state["wb_mode"], &state["wb_kelvin"], &state["wb_tint"]), (&json!("kelvin"), &json!(3200), &json!(7)));
+    client.send(&json!({"action": "ae_comp", "value": 7})).unwrap();
+    let (state, _) = wait();
+    assert_eq!((&state["ae_comp"], &state["origin"]["exposure"]), (&json!(7), &json!("computer")));
+    drop(next);
+    peer.join().unwrap();
+    reading.join().unwrap();
+}
+
+#[test]
+fn a_reconnect_gets_the_settings_again_but_not_what_the_phone_changed() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let source = LensLinkSource::new(listener.local_addr().unwrap());
+    let (tx, commands) = channel();
+    let phone = thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        socket.write_all(&picture(&full())).unwrap();
+        let first: Vec<Value> = (0..3).map(|_| command(&mut socket)).collect();
+        // The hold froze these, and the zoom was turned back on the phone once ours had long been taken
+        let held = with(full(), json!({"exposureMode": "manual", "isoMode": "manual", "shutterMode": "manual", "iso": 250, "zoom": 3.0, "exposureBias": 0.3}));
+        say(&mut socket, &held);
+        thread::sleep(Duration::from_millis(1700));
+        say(&mut socket, &with(held, json!({"zoom": 1.0})));
+        thread::sleep(Duration::from_millis(100));
+        drop(socket);
+        let (mut socket, _) = listener.accept().unwrap();
+        socket.set_read_timeout(Some(Duration::from_millis(400))).unwrap();
+        socket.write_all(&picture(&full())).unwrap();
+        tx.send((first, vec![command(&mut socket), command(&mut socket)])).unwrap();
+        assert!(socket.read(&mut [0]).is_err(), "the zoom is the phone's now");
+    });
+    let client = source.control_client().unwrap();
+    for body in [json!({"action": "exposure_hold"}), json!({"action": "ae_comp", "value": 3}), json!({"action": "zoom", "ratio": 3.0})] {
+        client.send(&body).unwrap();
+    }
+    run(source.open_feed().unwrap().1).join().unwrap();
+    run(source.open_feed().unwrap().1).join().unwrap();
+    phone.join().unwrap();
+    let (first, again) = commands.recv().unwrap();
+    assert_eq!(first[0]["cmd"], "lock");
+    assert_eq!(again, [json!({"cmd": "exposure", "mode": "manual", "iso": 250, "shutterSeconds": 0.01}), json!({"cmd": "exposure_bias", "value": 0.3})]);
+}
+
+#[test]
+fn a_phone_that_never_answers_or_reads_holds_nothing_up() {
+    let (source, peer) = peer(move |mut socket| {
+        socket.write_all(&picture(&full())).unwrap();
+        for _ in 0..20 {
+            thread::sleep(Duration::from_millis(20));
+            socket.write_all(&packet(3, true, KEYFRAME)).unwrap();
+        }
+    });
+    let client = source.control_client().unwrap();
+    let mut feed = source.open_feed().unwrap().1;
+    let started = Instant::now();
+    for i in 0..20_000 {
+        client.send(&json!({"action": "zoom", "ratio": 1.0 + f64::from(i) / 1e4})).unwrap();
+    }
+    assert!(started.elapsed() < Duration::from_millis(500), "sending waited for the phone");
+    for _ in 0..21 {
+        feed.read().unwrap();
+    }
+    peer.join().unwrap();
+}
+
+#[test]
+fn a_write_that_doesnt_get_through_closes_the_connection() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut socket = DeadlineSocket::connect(listener.local_addr().unwrap(), Instant::now() + Duration::from_secs(2), &OpenStop::default()).unwrap();
+    let _phone = listener.accept().unwrap();
+    let started = Instant::now();
+    assert!(socket.writer().write_all(&vec![0; 64 << 20], Instant::now() + Duration::from_millis(200)).is_err());
+    assert!(started.elapsed() < Duration::from_secs(1));
+    assert!(socket.read_until(&mut [0], None).is_err(), "the reader hears of it");
+}

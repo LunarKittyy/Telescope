@@ -1,7 +1,9 @@
 pub mod discovery;
+mod control;
 mod feed;
 mod mic;
 mod protocol;
+mod state;
 
 use crate::added::Added;
 use crate::cable::{self, unused, Cabled, Cables};
@@ -135,6 +137,8 @@ pub struct LensLinkPlugin {
     discover: bool,
     /// Each source's phone mic.
     mics: PhoneMics,
+    /// Each source's camera controls, which outlive a source offered again.
+    controls: Mutex<BTreeMap<String, Arc<control::Control>>>,
     /// The phones on USB cables.
     cable: Cabled,
     watch_usb: bool,
@@ -144,7 +148,7 @@ impl LensLinkPlugin {
     /// With the dev launcher's source when it asks for one.
     pub fn new(dev: Option<Target>) -> Self {
         Self {
-            added: Added::new("phones", KIND, SOURCE_ID, dev), seen: Seen::default(), watching: None, discover: true, mics: PhoneMics::default(),
+            added: Added::new("phones", KIND, SOURCE_ID, dev), seen: Seen::default(), watching: None, discover: true, mics: PhoneMics::default(), controls: Mutex::default(),
             cable: Cabled::new(KIND, Cables::default()), watch_usb: true,
         }
     }
@@ -181,8 +185,14 @@ impl LensLinkPlugin {
         Arc::new(self.mics.clone())
     }
 
+    fn control_of(&self, source_id: &str) -> Arc<control::Control> {
+        locked(&self.controls).entry(source_id.into()).or_default().clone()
+    }
+
     fn source(&self, saved: &Saved) -> Arc<LensLinkSource> {
-        Arc::new(LensLinkSource::saved(saved, self.seen.clone(), self.mics.of(&saved.id, saved.cabled()), self.cable.cables.daemon().clone()))
+        let control = self.control_of(&saved.id);
+        let source = LensLinkSource::saved(saved, self.seen.clone(), self.mics.of(&saved.id, saved.cabled()), self.cable.cables.daemon().clone());
+        Arc::new(LensLinkSource { control, ..source })
     }
 
     /// Where a saved Wi-Fi phone is now: what it announces, else where it was.
@@ -245,7 +255,8 @@ impl LensLinkPlugin {
     /// Offers every source there is; one offered before carries on.
     fn register(&self, host: &mut dyn Host) {
         if let Some(target) = self.added.dev {
-            host.add_stream_source(Arc::new(LensLinkSource::with_target(target, self.mics.of(SOURCE_ID, target == Target::Usb))));
+            let control = self.control_of(SOURCE_ID);
+            host.add_stream_source(Arc::new(LensLinkSource { control, ..LensLinkSource::with_target(target, self.mics.of(SOURCE_ID, target == Target::Usb)) }));
         }
         for saved in &self.added.saved {
             host.add_stream_source(self.source(saved));
@@ -297,6 +308,7 @@ impl LensLinkPlugin {
     fn forget(&mut self, host: &mut dyn Host, source_id: &str) {
         if self.added.forget(host, source_id) {
             locked(&self.mics.0).remove(source_id);
+            locked(&self.controls).remove(source_id);
             self.cable.forget(host, source_id);
             self.announce(host);
         }
@@ -406,6 +418,7 @@ struct LensLinkSource {
     announced: String,
     seen: Seen,
     mic: Arc<mic::Mic>,
+    control: Arc<control::Control>,
     /// What reaches the phone over its cable.
     usb: usbmux::Daemon,
     /// The phone the last open went to over the network.
@@ -431,7 +444,7 @@ impl LensLinkSource {
             Target::Discover | Target::Usb => None,
         };
         Self {
-            id: SOURCE_ID.into(), name: None, target, announced: String::new(), seen: Seen::default(), mic, usb: usbmux::Daemon::system(),
+            id: SOURCE_ID.into(), name: None, target, announced: String::new(), seen: Seen::default(), mic, control: Arc::default(), usb: usbmux::Daemon::system(),
             address: Mutex::new(address), problem: Mutex::new(String::new()),
         }
     }
@@ -517,6 +530,7 @@ impl StreamSource for LensLinkSource {
     }
 
     fn prepare(&self, _interactive: bool) -> bool {
+        self.control.begin();
         true
     }
 
@@ -526,7 +540,7 @@ impl StreamSource for LensLinkSource {
 
     fn open_feed_stoppable(&self, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         let mut problem = String::new();
-        let opened = self.connect(open, &mut problem).and_then(|socket| feed::LensLinkFeed::open(socket, open, &self.mic));
+        let opened = self.connect(open, &mut problem).and_then(|socket| feed::LensLinkFeed::open(socket, open, &self.mic, &self.control));
         if matches!(&opened, Err(error) if error.ends_with(protocol::UNSUPPORTED)) {
             problem = tr("The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink.");
         }
@@ -535,7 +549,7 @@ impl StreamSource for LensLinkSource {
     }
 
     fn control_client(&self) -> Option<Box<dyn ControlClient>> {
-        None
+        Some(Box::new(control::Client(self.control.clone())))
     }
 
     fn fps(&self) -> u32 {
@@ -557,6 +571,8 @@ impl StreamSource for LensLinkSource {
 
 #[cfg(test)]
 mod cable_tests;
+#[cfg(test)]
+mod control_tests;
 #[cfg(test)]
 mod fake_phone_tests;
 #[cfg(test)]
