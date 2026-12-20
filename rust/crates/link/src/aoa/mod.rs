@@ -58,8 +58,6 @@ struct Waits {
     /// How long a switch waits for a check to let go of the cable.
     claim: Duration,
     switch: Duration,
-    /// A phone that went back to its usual mode this soon after its link ended was switched by the person, not unplugged.
-    file_pick: Duration,
     reset: Duration,
     /// Once the window has gone, quitting waits this long at most for switches under way to be undone.
     rollback: Duration,
@@ -69,7 +67,7 @@ impl Default for Waits {
     fn default() -> Waits {
         let secs = Duration::from_secs;
         Waits { cooldown: secs(30), healthy: secs(10), stable: secs(60), prompt: secs(25), picked: secs(60), attached: secs(4), returning: secs(1),
-                claim: secs(2), switch: secs(10), file_pick: secs(20), reset: secs(20), rollback: secs(20) }
+                claim: secs(2), switch: secs(10), reset: secs(20), rollback: secs(20) }
     }
 }
 
@@ -193,8 +191,6 @@ struct Phone {
     denied: Option<u64>,
     /// Asked to switch by this run, so it may be an accessory because of it.
     switched: bool,
-    /// When the last link that worked ended on its own (not sent away by this).
-    last_end: Option<Instant>,
     /// The person chose file transfer: left alone until the phone is unplugged.
     released: bool,
     /// Loopback ports the link handed out.
@@ -205,7 +201,7 @@ impl Phone {
     fn new() -> Phone {
         Phone { state: State::Idle, attempts: 0, failed_at: None, seat: None, generation: 0, up_since: Instant::now(), known: false,
                 ended: false, short: 0, not_before: None, denied: None, switched: false,
-                last_end: None, released: false, ports: Vec::new() }
+                released: false, ports: Vec::new() }
     }
 
     fn up(&self) -> Option<&Arc<Link>> {
@@ -308,7 +304,7 @@ impl Accessories {
         let ms = Duration::from_millis;
         shared.timing = Timing { beat: ms(30), dead_after: ms(200) };
         shared.waits = Waits { cooldown: ms(0), healthy: ms(0), stable: ms(0), prompt: ms(500), picked: ms(1500), attached: ms(300), returning: ms(150),
-                               claim: ms(150), switch: ms(1000), file_pick: ms(2000), reset: ms(1000), rollback: ms(3000) };
+                               claim: ms(150), switch: ms(1000), reset: ms(1000), rollback: ms(3000) };
         self
     }
 
@@ -346,10 +342,8 @@ impl Accessories {
             // Gone from the bus, or a different seat than the last time: plugged in again
             let (seat, usual) = match shared.bus.place(serial) {
                 Place::Absent => {
-                    // A phone changing its USB mode is gone from the bus for a moment too: a recent end isn't forgotten yet
-                    let recent = phone.last_end.filter(|at| at.elapsed() < shared.waits.file_pick);
                     *phone = Phone { known: phone.known, generation: phone.generation, short: phone.short, not_before: phone.not_before,
-                                     last_end: recent, released: phone.released && recent.is_some(), ..Phone::new() };
+                                     ..Phone::new() };
                     return;
                 }
                 Place::Accessory(seat) => (seat, false),
@@ -360,15 +354,9 @@ impl Accessories {
                 phone.failed_at = None;
             }
             phone.seat = Some(seat);
-            // A link that ended and the phone then came back in its usual mode: the person chose File transfer. Left alone until it
-            // is unplugged.
-            if usual && phone.last_end.is_some_and(|at| at.elapsed() < shared.waits.file_pick) {
-                phone.released = true;
-            }
             if phone.released {
                 return;
             }
-            phone.last_end = None;
             if changed {
                 (phone.attempts, phone.failed_at, phone.denied) = (0, None, None);
             }
@@ -431,10 +419,9 @@ impl Accessories {
             let plugged = self.plugged_in(serial);
             let mut phones = self.shared.phones.lock().unwrap();
             if let Some(phone) = phones.get_mut(serial) {
-                // Unplugged for good (not just changing its USB mode): offered again when it comes back
-                if !plugged && phone.last_end.is_none_or(|at| at.elapsed() >= self.shared.waits.file_pick) {
+                // Unplugged: offered again when it comes back
+                if !plugged {
                     phone.released = false;
-                    phone.last_end = None;
                 }
                 if phone.released {
                     return false;
@@ -473,7 +460,7 @@ impl Accessories {
                     State::Up(..) | State::Linking => {}
                     State::Idle | State::Down => {
                         (phone.attempts, phone.failed_at, phone.not_before, phone.denied, phone.short) = (1, None, None, None, 0);
-                        (phone.released, phone.last_end) = (false, None);
+                        phone.released = false;
                         phone.state = State::Linking;
                         break phone.ended;
                     }
@@ -512,9 +499,6 @@ impl Accessories {
         let _work = Work::new(shared);
         link.close();
         retire(shared, serial, None);
-        if let Some(phone) = shared.phones.lock().unwrap().get_mut(serial) {
-            phone.last_end = None;
-        }
         if let Err(why) = to_normal(shared, serial) {
             log::info!("The phone {serial} stays in accessory mode for now: {why}");
         }
@@ -885,7 +869,6 @@ fn retire(shared: &Arc<Shared>, serial: &str, generation: Option<u64>) {
             return;
         }
         let old = std::mem::replace(&mut phone.state, State::Down);
-        phone.last_end = Some(Instant::now());
         if let State::Up(_, link) = &old {
             phone.released = link.released();
         }
@@ -993,15 +976,6 @@ mod tests {
             for speaker in self.speakers.lock().unwrap().iter() {
                 let _ = speaker.send(wire::encode(wire::Kind::Release, 0, &[]));
             }
-        }
-
-        /// The person picks File transfer in the phone's USB notification: it leaves accessory mode by itself.
-        fn pick_file_transfer(&self) {
-            self.kill_app();
-            *self.place.lock().unwrap() = "gone";
-            std::thread::sleep(Duration::from_millis(100));
-            self.seat.fetch_add(1, Ordering::SeqCst);
-            *self.place.lock().unwrap() = "normal";
         }
     }
 
@@ -1323,23 +1297,15 @@ mod tests {
     }
 
     #[test]
-    fn a_phone_the_person_moved_to_file_transfer_is_left_alone_until_unplugged() {
+    fn a_quick_unplug_and_replug_links_again() {
         let (aoa, phone) = rig("normal", true);
         aoa.remember(["s".to_string()]);
         aoa.offer("s");
         wait_for("linked", || aoa.linked("s"));
-        phone.pick_file_transfer();
-        wait_for("ended", || !aoa.linked("s"));
-        for _ in 0..5 {
-            aoa.offer("s");
-            std::thread::sleep(Duration::from_millis(30));
-        }
-        assert_eq!(phone.switches.load(Ordering::SeqCst), 1, "not switched again");
-        assert!(!aoa.waiting(), "nothing waits for it");
-        // Unplugged for good, and plugged in again later
+        phone.kill_app();
         *phone.place.lock().unwrap() = "gone";
-        std::thread::sleep(Duration::from_millis(2100));
-        assert!(!aoa.waiting(), "unplugged");
+        wait_for("ended", || !aoa.linked("s"));
+        aoa.offer("s");
         *phone.place.lock().unwrap() = "normal";
         phone.seat.fetch_add(1, Ordering::SeqCst);
         phone.app_attached.store(true, Ordering::SeqCst);
