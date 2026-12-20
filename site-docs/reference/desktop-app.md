@@ -9,11 +9,11 @@ group = "The app"
 hint = "Tray, starting with the computer and keyboard shortcuts"
 h1 = "Desktop app"
 lede = "How the app starts and hides, how it looks and the keys that drive it."
-describes = "5.3"
+describes = "5.4"
 meta = "Looking for steps? [Presets and shortcuts](@/guides/presets-and-shortcuts.md)."
 next = ["guides/presets-and-shortcuts.md", "reference/plugins.md", "reference/mcp.md"]
 covers = ["rust/crates/system/src", "rust/crates/shell/src"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 ## Starting and hiding {#system}

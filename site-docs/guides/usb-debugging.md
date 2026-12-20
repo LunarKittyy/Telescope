@@ -11,7 +11,7 @@ h1 = "Turn on USB debugging"
 lede = "This lets Telescope use a cable with your phone. It takes about a minute and you only do it once."
 next = ["reference/connection.md", "guides/phone-webcam-windows.md", "guides/phone-webcam-linux.md"]
 covers = ["rust/crates/link/src/adb.rs"]
-checked = "661b23b15"
+checked = "6beabcc61"
 +++
 
 ## Unlock Developer options {#unlock .step}

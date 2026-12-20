@@ -9,10 +9,10 @@ group = "System"
 hint = "What goes over the network and what each permission is for"
 h1 = "Privacy and permissions"
 lede = "Video goes straight from the phone to your computer, encrypted. There's no account."
-describes = "5.3"
+describes = "5.4"
 next = ["reference/connection.md", "troubleshooting/report-a-bug.md", "reference/updates.md"]
 covers = ["android/app/src/main/AndroidManifest.xml", "rust/crates/core/src/diagnostics.rs", "rust/crates/link/src/https.rs", "rust/crates/link/src/discovery.rs"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 ## What the apps send where {#network}
@@ -49,13 +49,9 @@ Someone on your network can still see that a stream is running and roughly how m
 
 The computer saves the phone's certificate at pairing and refuses a connection that shows a different one. The pairing secret only travels in the QR code, over `adb`, and inside the encrypted connection.
 
-Phones can also pair without a code:
-
-{% <upcoming version="5.4.0"> %}
-Adding a phone found on your network takes **Accept** on the phone and **Codes match** on the computer. The six digits are made from the certificate the computer got. They differ if someone is in between.
+Phones can also pair without a code. Adding one found on your network takes **Accept** on the phone and **Codes match** on the computer. The six digits are made from the certificate the computer got. They differ if someone is in between.
 
 A phone added without a click doesn't replace a saved phone's certificate. Remove the saved one and pair again. On the network the phone announces its name and a random id.
-{% </upcoming> %}
 
 {% <fold title="What goes over the network unencrypted"> %}
 Phone and computer send each other small "I'm here" packets to find new addresses. They're signed and can't be faked. Others on the network can read them. They hold an identity, the app version and address hints.

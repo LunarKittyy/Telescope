@@ -9,10 +9,10 @@ group = "Sources and outputs"
 hint = "See that you're live and how the stream is doing"
 h1 = "On Air sign and monitoring"
 lede = "Let the people around you know you're on camera and check how the stream is doing."
-describes = "5.3"
+describes = "5.4"
 next = ["troubleshooting/lag-and-low-fps.md", "troubleshooting/report-a-bug.md", "reference/sound.md"]
 covers = ["rust/crates/effects/src/on_air*", "rust/crates/outputs/src/wait_screen*", "rust/crates/setup/src/adjustments.rs"]
-checked = "cf78e81a2"
+checked = "6beabcc61"
 +++
 
 ## On Air sign {#on-air-sign}

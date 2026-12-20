@@ -9,11 +9,11 @@ group = "Sources and outputs"
 hint = "The phone's microphone on the computer"
 h1 = "Sound"
 lede = "The phone's microphone, or a browser's, as a microphone on your computer."
-describes = "5.3"
+describes = "5.4"
 meta = "Looking for steps? [Your phone as a microphone](@/guides/phone-microphone.md) has them."
 next = ["guides/phone-microphone.md", "reference/monitoring.md", "troubleshooting/sound.md"]
 covers = ["rust/crates/audio/src", "android/app/src/main/kotlin/com/telescope/AudioStream.kt", "android/app/src/main/kotlin/com/telescope/AudioStreamer.kt"]
-checked = "cf78e81a2"
+checked = "6beabcc61"
 +++
 
 ## Microphone {#microphone}
@@ -43,11 +43,7 @@ Mute{{ <button_icon name="mic" /> }}
 : Sends silence without disconnecting. It's on the card and in the tray menu, and resets when Telescope restarts.
 
 Mic only
-: The camera button{{ <button_icon name="camera" /> }} under the preview turns the camera off and keeps the mic. Apps see a waiting screen. Press it before starting and the button reads **Start mic only**.
-
-  {% <upcoming version="5.4.0"> %}
-  Start mic only and Telescope remembers it for that phone until you turn the camera back on. If an app opening the camera starts the stream, the camera is on.
-  {% </upcoming> %}
+: The camera button{{ <button_icon name="camera" /> }} under the preview turns the camera off and keeps the mic. Apps see a waiting screen. Press it before starting and the button reads **Start mic only**. Telescope remembers that for the phone until you turn the camera back on. If an app opening the camera starts the stream, the camera is on.
 
 Tray icon
 : A red dot means the camera is live, a mic means the mic is, crossed out when muted.

@@ -12,7 +12,7 @@ lede = "Telescope makes the phone's camera show up as a normal webcam in Discord
 meta = "Not your setup? [Windows](@/guides/phone-webcam-windows.md), [iPhone](@/guides/iphone-webcam.md) or [a webcam or DSLR](@/guides/webcam-capture-card-dslr.md)"
 next = ["guides/look-better-on-calls.md", "guides/keep-the-phone-streaming.md", "guides/phone-microphone.md", "reference/camera.md"]
 covers = ["tools/install.sh", "rust/crates/outputs/src/linux_setup.rs"]
-checked = "5145677a5"
+checked = "6beabcc61"
 +++
 
 {% <needs> %}
@@ -98,7 +98,7 @@ Nothing opens at all
 
 Telescope opens with a checklist. Point the phone's camera at the code under **Phone app** to download it.
 
-{{ <shot src="steps/checklist.webp" alt="The Get set up checklist with a download code under Phone app and an Add device button under Add your phone" /> }}
+{{ <shot src="steps/checklist.webp" alt="The Get set up checklist with a download code under Phone app and an Add a source button under Add your phone" /> }}
 
 The app isn't from the Play Store. Android checks with you before installing it. Allow installs from your browser when it asks. If Play Protect warns you, tap **More details**, then **Install anyway**.
 
@@ -107,11 +107,7 @@ The app isn't from the Play Store. Android checks with you before installing it.
 {{ <picture src="steps/android-install.webp" alt="Android asking whether to install this app, with Install outlined" caption="Then install" /> }}
 {% </pictures> %}
 
-If you can't install the app on this phone at all:
-
-{% <upcoming version="5.4.0"> %}
-A phone with Android 12 or newer can stream over the cable without the Telescope app. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls.
-{% </upcoming> %}
+If you can't install the app on this phone at all, one with Android 12 or newer can stream over the cable without it. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls.
 
 {% <trouble> %}
 I have an iPhone
@@ -123,7 +119,7 @@ Android won't install it
 
 ## Pair the phone with the computer {#pair .step}
 
-On the computer click **Add device**{{ <button_icon name="plus" /> }}. A second code shows up. Open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
+On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**. A second code shows up. Open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
 
 {% <pictures> %}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}

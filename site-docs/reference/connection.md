@@ -9,19 +9,20 @@ group = "System"
 hint = "USB, Wi-Fi and what a firewall has to allow"
 h1 = "Connection, network and ports"
 lede = "How phones connect, what the computer listens on and how to open a firewall."
-describes = "5.3"
+describes = "5.4"
 meta = "Stuck? [Pairing fails](@/troubleshooting/pairing-fails.md)."
 next = ["guides/away-from-home.md", "reference/privacy.md", "troubleshooting/pairing-fails.md"]
 covers = ["rust/crates/link/src"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 ## Pairing {#pairing}
 
-On the computer click **Add device**{{ <button_icon name="plus" /> }}. Then either:
+On the computer click **Add a source**{{ <button_icon name="plus" /> }} and pick **Phone with Telescope**. Then either:
 
 - **QR code:** tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} in the phone app and scan it. Telescope listens for this only while the window is open, on port 7479 by default.
-- **Cable:** plug the phone in and click its **Pair** button. A plugged-in phone isn't paired until you click it.
+- **Cable:** plug the phone in. A plugged-in phone pairs without a click while Telescope is open on it. You can also click its **Pair** button.
+- **No code:** open Telescope on the phone and it shows up under **Found on your network**. Click **Add** and check that both show the same six digits. Then click **Codes match** on the computer and tap **Accept** on the phone. You can ask again 10 seconds after a declined or missed request, or 2 minutes after three in a row.
 
 {% <pictures> %}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
@@ -35,22 +36,14 @@ What's saved for each phone
 : Camera, output, transform, alert and effect settings. The canvas and the connection settings are the same for all of them.
 
 Removing a phone
-: **Remove** deletes the phone and its settings after asking. A phone that dropped the pairing or was reinstalled gets its old settings back when you pair it again, as long as it's still in the list.
+: **Remove** deletes the phone and its settings after asking. A phone that dropped the pairing or was reinstalled gets its old settings back when you pair it again, as long as it's still in the list. If you remove a phone that's plugged in, it's only added again once you unplug it and plug it back in.
 
 A browser camera or webcam you picked
 : Telescope picks it again at the next start. You see a phone until it turns up. Picking something else cancels that.
 
-The question mark button{{ <button_icon name="help" /> }} next to **Add device** opens the setup checklist again.
+The question mark button{{ <button_icon name="help" /> }} on the **Connection** card opens the setup checklist again.
 
-If you don't see **Add device**:
-
-{% <upcoming version="5.4.0"> %}
-Open **Sources**{{ <button_icon name="devices" /> }} in Settings, click **Add a source**{{ <button_icon name="plus" /> }} and pick **Phone with Telescope**. There you can pair by QR code or cable.
-
-A plugged-in phone pairs without a click while Telescope is open on it. If you remove a phone that's plugged in, it's only added again once you unplug it and plug it back in.
-
-Phones can also pair without a code. Open Telescope on the phone and it shows up under **Found on your network**. Click **Add** and check that both show the same six digits. Then click **Codes match** on the computer and tap **Accept** on the phone. You can ask again 10 seconds after a declined or missed request, or 2 minutes after three in a row.
-{% </upcoming> %}
+You can also add a phone from **Sources**{{ <button_icon name="devices" /> }} in Settings, with **Add a source**{{ <button_icon name="plus" /> }}.
 
 ## USB {#usb}
 
@@ -65,11 +58,7 @@ USB needs:
 - `adb` on the computer (on Windows Telescope downloads it from Google after asking)
 - [USB debugging](@/guides/usb-debugging.md) on the phone and accepting the prompt it shows
 
-On Linux there's a second way over the cable:
-
-{% <upcoming version="5.4.0"> %}
-A direct USB link with a lower delay, without `adb`. See [the USB link](@/reference/linux.md#usb-link).
-{% </upcoming> %}
+On Linux there's a second way over the cable: a direct USB link with a lower delay, without `adb`. See [the USB link](@/reference/linux.md#usb-link).
 
 ## Ports {#ports}
 
@@ -138,16 +127,12 @@ sudo ufw allow from 192.168.1.0/24 to any port 7483 proto udp
 Swap them for 7479 to 7482. Leave 8765 open on the computer and 8766 on the phone if you still use an old version on one side. The message that asks you to update goes over those two.
 {% </fold> %}
 
-When Telescope finds a firewall in the way itself:
-
-{% <upcoming version="5.4.0"> %}
-It shows a **Firewall** line under the pairing code, with an **Allow** button on Windows or a command to copy on Linux. **Allow** adds a rule for Telescope on your local network only and removes rules that block it.
+When Telescope finds a firewall in the way itself, it shows a **Firewall** line under the pairing code, with an **Allow** button on Windows or a command to copy on Linux. **Allow** adds a rule for Telescope on your local network only and removes rules that block it.
 
 {% <pictures> %}
 {{ <picture src="steps/pair-firewall-windows.webp" alt="The line Windows Firewall blocks phones here with its Allow button outlined" caption="On Windows" /> }}
 {{ <picture src="steps/pair-firewall-linux.webp" alt="The line ufw may block the phone with a command and its copy button outlined" caption="On Linux" /> }}
 {% </pictures> %}
-{% </upcoming> %}
 
 ## Versions {#versions}
 

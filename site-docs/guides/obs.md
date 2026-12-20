@@ -11,7 +11,7 @@ h1 = "Telescope with OBS"
 lede = "Add Telescope to a scene as a webcam. There's also a way to hand OBS the picture directly, without going through the webcam."
 next = ["guides/several-cameras.md", "guides/phone-microphone.md", "reference/sources.md", "troubleshooting/not-in-camera-list.md"]
 covers = ["rust/crates/outputs/src/spout*", "rust/crates/outputs/src/pipewire/sender.rs"]
-checked = "e4e9dc258"
+checked = "6beabcc61"
 +++
 
 {% <needs> %}
@@ -74,10 +74,6 @@ It's a Spout sender called **Telescope** followed by your phone's name. OBS need
 ### A see-through background {#see-through}
 
 Turn on **Transparent background** on the same card. It uses the cut-out from Background or Chroma key and switches Background to Blur if neither is on. Whether it shows through depends on the program reading it.
-
-{% <upcoming version="5.4.0"> %}
-Spout send isn't a Lab plugin any more. It's still off until you switch it on.
-{% </upcoming> %}
 
 ## The other direction {#from-obs}
 

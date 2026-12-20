@@ -9,10 +9,10 @@ group = "Picture"
 hint = "The same settings from Preview in the phone app"
 h1 = "Camera controls on the phone"
 lede = "Whoever holds the phone can change zoom, focus, exposure and white balance from Preview in the phone app."
-describes = "5.3"
+describes = "5.4"
 next = ["reference/camera.md", "guides/look-better-on-calls.md"]
 covers = ["android/app/src/main/kotlin/com/telescope/PreviewControlsView.kt", "android/app/src/main/kotlin/com/telescope/PhoneCameraControls.kt", "android/app/src/main/kotlin/com/telescope/CogPanel.kt", "rust/crates/effects/src/transforms.rs"]
-checked = "cf78e81a2"
+checked = "6beabcc61"
 +++
 
 ## Preview controls {#preview}
@@ -74,11 +74,7 @@ Level{{ <button_icon name="level" app="phone" /> }}
 : A line that follows the horizon and turns green when the phone is level.
 
 Zebras{{ <button_icon name="zebra" app="phone" /> }}
-: Stripes on anything brighter than 95% of white. On some phones they only show with the stream format set to **Heavy**.
-
-  {% <upcoming version="5.4.0"> %}
-  On Android 13 and newer, zebras show on **Light** as well.
-  {% </upcoming> %}
+: Stripes on anything brighter than 95% of white. On Android 13 and newer they show on **Light** too. Some older phones only show them with the stream format set to **Heavy**.
 
 Hand
 : Moves the dial and **A** to suit your left or right thumb.
@@ -94,9 +90,7 @@ Close preview
 
 Without a stream the cog shows only **Picture**, **Orientation** and **Close preview**.
 
-{% <upcoming version="5.4.0"> %}
 A stream opening the camera closes the cog panel.
-{% </upcoming> %}
 
 None of these drawings reach the computer or your apps.
 

@@ -11,7 +11,7 @@ h1 = "Use a phone from far away"
 lede = "A phone at a friend's place or at the cottage can be your camera. Tailscale joins your devices into one private network. Telescope uses it without any setting."
 next = ["guides/keep-the-phone-streaming.md", "reference/connection.md", "guides/several-cameras.md", "guides/things-to-try.md"]
 covers = ["rust/crates/link/src/net.rs", "rust/crates/link/src/pairing.rs"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 {% <needs> %}
@@ -31,18 +31,12 @@ Install Tailscale on the computer and the phone and sign in. Each gets an addres
 
 ## Pair {#pair .step}
 
-Open Telescope on both. On the computer click **Add device**{{ <button_icon name="plus" /> }}. On the phone tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan the code.
+Open Telescope on both. On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**. On the phone tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan the code.
 
 {% <pictures> %}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
 {{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Pairing card with Pair a computer outlined" caption="Tap this on the phone, then scan" /> }}
 {% </pictures> %}
-
-If you don't see **Add device**:
-
-{% <upcoming version="5.4.0"> %}
-Click **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**.
-{% </upcoming> %}
 
 The code has all your computer's addresses in it, the Tailscale one too. The phone doesn't have to be at home to pair.
 

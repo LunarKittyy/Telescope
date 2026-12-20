@@ -10,7 +10,7 @@ hint = "What to send and where"
 h1 = "Report a bug"
 lede = "Copy the diagnostics, then write down what you did and what happened."
 covers = ["CONTRIBUTING.md", "rust/crates/core/src/diagnostics.rs"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 ## Copy the diagnostics {#copy .step}

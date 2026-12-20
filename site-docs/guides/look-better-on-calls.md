@@ -12,7 +12,7 @@ lede = "A few minutes on light and camera settings does more than any effect. Ge
 meta = "No picture yet? Start with [Linux](@/guides/phone-webcam-linux.md), [Windows](@/guides/phone-webcam-windows.md) or [iPhone](@/guides/iphone-webcam.md)."
 next = ["guides/background.md", "guides/colour-grading.md", "guides/phone-microphone.md", "reference/camera.md"]
 covers = ["rust/crates/effects/src/face_exposure.rs", "rust/crates/effects/src/filters.rs", "rust/crates/shell/src/plugins/camera_control.rs"]
-checked = "cf78e81a2"
+checked = "6beabcc61"
 +++
 
 ## Put the phone in a good place {#place .step}

@@ -10,7 +10,7 @@ hint = "Warnings from Windows, the browser or Android"
 h1 = "The install is blocked"
 lede = "The Windows installer isn't signed yet and the Android app isn't on the Play Store. Both set off warnings you can get past."
 covers = ["installer/Telescope.iss"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 {% <first> %}
@@ -78,11 +78,7 @@ Play Protect warns about an unknown app
 
 To skip the browser altogether, use **Install over USB** in Telescope's setup checklist. It needs a cable, `adb` on the computer and [USB debugging](@/guides/usb-debugging.md) on the phone. The phone asks once whether to trust the computer.
 
-If you can't install the app on this phone at all:
-
-{% <upcoming version="5.4.0"> %}
-A phone with Android 12 or newer can stream without the Telescope app. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls. See [Android through scrcpy](@/reference/sources.md#android-through-scrcpy).
-{% </upcoming> %}
+If you can't install the app on this phone at all, one with Android 12 or newer can stream without it. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls. See [Android through scrcpy](@/reference/sources.md#android-through-scrcpy).
 
 ## Back to setup {#back}
 

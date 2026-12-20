@@ -11,7 +11,7 @@ h1 = "Things to try"
 lede = "Ideas that don't come to mind first, from a phone on the other side of the world to a camera pointed at the night sky. Each one is a few steps."
 next = ["guides/presets-and-shortcuts.md", "guides/several-cameras.md", "reference/plugins.md"]
 covers = ["rust/crates/effects/src/stargazer*", "rust/crates/effects/src/phototrap*", "rust/crates/effects/src/photos*", "rust/crates/effects/src/desk*", "rust/crates/effects/src/notes*", "rust/crates/effects/src/cinema*", "rust/crates/effects/src/qr_reader*", "rust/crates/effects/src/stereo_plugin*", "rust/crates/system/src/mcp*.rs"]
-checked = "e4e9dc258"
+checked = "6beabcc61"
 +++
 
 {% <needs> %}
@@ -65,12 +65,8 @@ Telescope doesn't care where the phone is, as long as the two can reach each oth
 {% </pictures> %}
 
 1. Install Tailscale on the phone and the computer and sign in to the same account.
-2. Open Telescope on both, click **Add device**{{ <button_icon name="plus" /> }} and scan the code with the phone.
+2. Open Telescope on both, click **Add a source**{{ <button_icon name="plus" /> }}, pick **Phone with Telescope** and scan the code with the phone.
 3. Stream as usual.
-
-{% <upcoming version="5.4.0"> %}
-**Add device**{{ <button_icon name="plus" /> }} is called **Add a source**. Pick **Phone with Telescope** to get the code.
-{% </upcoming> %}
 
 **A phone left at the cottage.** Plug it into power, switch on **Wait for my computer** and start its camera from your desk. [Away from home](@/guides/away-from-home.md) has the ports and checks.
 
@@ -97,7 +93,7 @@ Cinema tools put a filming monitor's checks on the big preview while you set ISO
 
 Use Telescope as a big live preview and a comfortable settings panel for a DSLR. This works with Nikon and Canon cameras on Linux and Windows.
 
-1. Plug the camera in with live view on (a Nikon needs its dial on **M**) and pick it in the device list.
+1. Plug the camera in with live view on (a Nikon needs its dial on **M**) and pick it in the source picker.
 2. Switch on **Photos** under **Camera** and click **Restart now**. Start the stream.
 3. The **Webcam** card changes white balance, focus, aperture and whatever else the camera allows. The **Photos** card has **ISO**, **Shutter** and **How many**.
 4. Press **Take photo**. You get RAW and JPEG together if the camera does that. They go to the **Save in** folder.

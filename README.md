@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/setup/src rust/crates/outputs/src/linux_setup.rs rust/crates/link/src/pairing.rs rust/crates/shell/src/plugins installer; checked: 661b23b15 -->
+<!-- covers: rust/crates/setup/src rust/crates/outputs/src/linux_setup.rs rust/crates/link/src/pairing.rs rust/crates/shell/src/plugins installer; checked: 6beabcc61 -->
 <p align="center"><img src="docs/assets/banner.png" alt="Telescope, a camera studio for Linux and Windows. The desktop app uses a phone as a webcam, with its picture in the middle and the lenses, ISO and shutter on the right." width="720"></p>
 
 <p align="center">English · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a></p>

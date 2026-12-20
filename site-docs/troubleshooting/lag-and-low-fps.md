@@ -10,13 +10,13 @@ hint = "When the picture can't keep up"
 h1 = "Lag, freezes or a low frame rate"
 lede = "Slow Wi-Fi is behind most of it. Try these from the top."
 covers = ["rust/crates/link/src", "rust/crates/media/src"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 {% <first> %}
 ## Use the cable, or the Light format {#cable}
 
-- **Plug the phone in.** Telescope uses the cable whenever it's in. It needs `adb` and [USB debugging](@/guides/usb-debugging.md). See [USB](@/reference/connection.md#usb).
+- **Plug the phone in.** Telescope uses the cable whenever it's in. It needs `adb` and [USB debugging](@/guides/usb-debugging.md), except over the [USB link](@/reference/linux.md#usb-link) on Linux. See [USB](@/reference/connection.md#usb).
 - **Set Format to Light.** Heavy sends several times more data.
 - **Move closer to the router**, or use 5 GHz. Telescope shows a note when a weak signal or 2.4 GHz is the cause.
 

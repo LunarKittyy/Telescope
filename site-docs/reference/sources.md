@@ -9,31 +9,31 @@ group = "Sources and outputs"
 hint = "Everything Telescope can take a picture from"
 h1 = "Sources"
 lede = "Everything Telescope can take a picture from, and what each one can and can't do."
-describes = "5.3"
+describes = "5.4"
 meta = "Looking for steps? [Android on Linux](@/guides/phone-webcam-linux.md), [iPhone](@/guides/iphone-webcam.md) or [a webcam or DSLR](@/guides/webcam-capture-card-dslr.md)."
 next = ["reference/layouts.md", "reference/camera.md", "reference/connection.md"]
 covers = ["rust/crates/link/src/browser", "rust/crates/link/web", "rust/crates/outputs/src/webcam*", "rust/crates/outputs/src/spout*", "rust/crates/shell/src/sources.rs", "rust/crates/streams"]
-checked = "e4e9dc258"
+checked = "6beabcc61"
 +++
+
+You pick what to stream in the **source picker** at the top left of the window. **Add a source**{{ <button_icon name="plus" /> }} asks what to add, and the **Sources**{{ <button_icon name="devices" /> }} tab in Settings lists what you have. You can rename, hide and remove sources there.
 
 ## Phone with the Telescope app {#android}
 
 An Android 8 or newer phone, over Wi-Fi, USB or [away from home](@/guides/away-from-home.md). This is the source with the most controls: lenses, exposure, focus, zoom, the mic and photos. See [Camera and quality](@/reference/camera.md) and [pairing](@/reference/connection.md).
 
-{% <upcoming version="5.4.0"> %}
-Everything Telescope can stream from is in one **source picker**. **Add a source**{{ <button_icon name="plus" /> }} asks what to add, and the **Sources**{{ <button_icon name="devices" /> }} tab in settings lists what you have. You can rename, hide and remove them there. Phones with Telescope open on your network show up with an **Add** button, and pairing that way shows the same six-digit code on both screens. The name phones show for your computer is under **This computer** on the same tab.
+Phones with Telescope open on your network show up with an **Add** button, and pairing that way shows the same six-digit code on both screens. The name phones show for your computer is under **This computer** on the **Sources**{{ <button_icon name="devices" /> }} tab in Settings.
 
 {% <pictures> %}
 {{ <picture src="steps/add-source-phone.webp" alt="The Add a source window with Phone with Telescope outlined" /> }}
 {% </pictures> %}
-{% </upcoming> %}
 
 ## Browser camera {#browser-camera}
 
 Anything with an up-to-date browser, such as an iPhone, a tablet or another laptop, with nothing to install on it. The [iPhone guide](@/guides/iphone-webcam.md) has the steps.
 
 {% <pictures> %}
-{{ <picture src="steps/list-browser-camera.webp" alt="The list at the top left of the window with Browser camera outlined" caption="In the list at the top left" /> }}
+{{ <picture src="steps/list-browser-camera.webp" alt="The source picker with Browser camera outlined" caption="In the source picker" /> }}
 {% </pictures> %}
 
 Code and link
@@ -59,7 +59,7 @@ Settings that don't apply
 Anything the computer treats as a webcam: a USB webcam, a camera in its webcam mode or an HDMI capture card. Older DSLRs stream their live view over USB. They're added the moment you plug them in, work with every effect and can stream next to a phone. The [guide](@/guides/webcam-capture-card-dslr.md) has the steps.
 
 {% <pictures> %}
-{{ <picture src="steps/list-webcam.webp" alt="The list at the top left of the window with a USB camera outlined" caption="In the same list" /> }}
+{{ <picture src="steps/list-webcam.webp" alt="The source picker with a USB camera outlined" caption="In the same picker" /> }}
 {% </pictures> %}
 
 Resolution and frame rate
@@ -76,24 +76,20 @@ Big sizes
 : Larger sizes often arrive compressed (MJPEG), because a USB 2 webcam can't usually fit raw 1080p at 30 fps through the cable.
 
 Unplugging
-: A camera unplugged while streaming stays put. Apps see the wait screen until it's back. An idle one disappears from the list.
+: A camera unplugged while streaming stays put. Apps see the wait screen until it's back. An idle one disappears from the source picker.
 
 In use elsewhere
-: On Linux only one app can have a webcam at a time, and Windows sometimes shares it. Telescope shows a banner, with the other app's name if it can tell, and starts as soon as it's free.
+: On Linux only one app can have a webcam at a time, and Windows sometimes shares it. The **Connection** card reports it, with the other app's name if it can tell, and Telescope starts as soon as it's free.
 
 Microphone
 : The webcam's own mic isn't passed through. Pick it in your call app.
 
 Not listed
-: Telescope's own virtual cameras and others like OBS Virtual Camera. To hide them all, switch off **Webcams** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
-
-{% <upcoming version="5.4.0"> %}
-The camera in use is named on the **Connection** card instead of in a banner. You can hide a camera you don't use with the eye button{{ <button_icon name="eye" /> }} in the **Sources**{{ <button_icon name="devices" /> }} tab.
+: Telescope's own virtual cameras and others like OBS Virtual Camera. You can hide a camera you don't use with the eye button{{ <button_icon name="eye" /> }} in the **Sources**{{ <button_icon name="devices" /> }} tab. To hide them all, switch off **Webcams** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
 
 {% <pictures> %}
 {{ <picture src="steps/sources-eye-off.webp" alt="The Sources page in settings with the crossed-out eye next to a hidden webcam outlined" /> }}
 {% </pictures> %}
-{% </upcoming> %}
 
 ### DSLR live view {#dslr-live-view}
 
@@ -135,9 +131,6 @@ Odd names
 
 ## iPhone with LensLink {#lenslink}
 
-For an iPhone or iPad with a camera app installed.
-
-{% <upcoming version="5.4.0"> %}
 [LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's a Lab plugin and may change. You get the picture and the mic, without camera controls.
 
 1. Install it on the iPhone, open it and start the camera. For Wi-Fi, both need to be on the same network.
@@ -150,13 +143,11 @@ Over Wi-Fi, a phone you added from the list is found again if its address change
 The cable needs Apple Devices or iTunes on Windows and `usbmuxd` on Linux.
 
 LensLink has to send H.264 in standard colour. Turn off HEVC, HDR and Log if Telescope asks. To hide it, switch off **LensLink Camera** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
-{% </upcoming> %}
 
 ## iPhone with Moblin {#moblin}
 
 For an iPhone you already stream with.
 
-{% <upcoming version="5.4.0"> %}
 [Moblin](https://github.com/eerimoq/moblin) is a streaming app for iPhone. Telescope takes its Mobcam stream over a USB cable. It's a Lab plugin and may change. You get the picture only, without sound or camera controls.
 
 1. Plug the iPhone into the computer and tap **Trust** if it asks.
@@ -165,14 +156,10 @@ For an iPhone you already stream with.
 4. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone with Moblin**, and press **Add** next to the phone under **Plugged in**.
 
 The cable needs Apple Devices or iTunes on Windows and `usbmuxd` on Linux. The phone reconnects when you plug it back in. Without a cable, Moblin works through [Network stream](#network-stream). To hide it, switch off **Moblin** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
-{% </upcoming> %}
 
 ## Network stream {#network-stream}
 
-For video that another app or an IP camera sends over the network.
-
-{% <upcoming version="5.4.0"> %}
-An app or camera that sends video over RTSP, SRT or RTMP, such as most IP cameras, Larix or Moblin. It's a Lab plugin. Choose **Add a source**{{ <button_icon name="plus" /> }}, **Network stream** and then the kind of stream.
+For video that an app or IP camera sends over the network by RTSP, SRT or RTMP, such as most IP cameras, Larix or Moblin. It's a Lab plugin. Choose **Add a source**{{ <button_icon name="plus" /> }}, **Network stream** and then the kind of stream.
 
 RTSP
 : Telescope connects to the camera. Start the stream there and enter its address, like `rtsp://192.168.1.20:8554/stream`. A user name and password go in the address, as `user:password@` right after `rtsp://`. They're saved in Telescope's settings and left out of the log.
@@ -184,13 +171,9 @@ RTMP
 : The app sends to Telescope. Keep port 1935 or pick another and copy the address into the app. Any app path and stream key work.
 
 It takes 8-bit H.264 only and has no sound, camera settings or photos. Encrypted streams don't work. A firewall has to let the SRT or RTMP port through, which only listens while the source is streaming. Rename, hide or remove it in the **Sources**{{ <button_icon name="devices" /> }} tab.
-{% </upcoming> %}
 
 ## Android through scrcpy {#android-through-scrcpy}
 
-For an Android phone without the Telescope app on it.
-
-{% <upcoming version="5.4.0"> %}
 The camera and mic of an Android 12 or newer phone without the Telescope app on it, over USB or Wi-Fi with USB debugging on. It puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone while streaming. There's nothing else to install. It isn't marked Lab, but Plugins tags it **Limited** because some things will never work.
 
 **Over USB:**
@@ -212,7 +195,6 @@ If you've already ticked **Always allow from this computer** for USB debugging, 
 You choose the phone, camera, resolution and frame rate on the **Android through scrcpy** card. **Auto** takes 1920x1080 where the camera has it. The phone's mic works from the **Microphone** card while the camera is streaming. Mic only isn't available. You don't get zoom, exposure, focus, photos or the phone's warnings. Effects on the computer work. If the phone is unplugged, apps see the wait screen until it's back. If the Telescope app on that phone is already using the camera, this waits for it.
 
 The picture is turned to match how you hold the phone when a stream starts. That needs the screen on. Otherwise turn it on the **Transforms** card, or stop and start after moving the phone.
-{% </upcoming> %}
 
 ## Spout send {#spout-send}
 
