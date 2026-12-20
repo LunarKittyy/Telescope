@@ -331,10 +331,10 @@ The phone's motion and light sensors, for as long as the request remains open. T
 On port 7480. It's the one request without auth and it only identifies the phone, to let the desktop tell its phone from any other one before trusting a USB forward or an address.
 
 ```json
-{ "protocol": 3, "phoneId": "3f9c…", "phoneName": "Pixel 8 Pro", "appVersion": "3.0.0", "build": 236, "presence": 1, "accessory": 1 }
+{ "protocol": 3, "phoneId": "3f9c…", "phoneName": "Pixel 8 Pro", "appVersion": "3.0.0", "build": 236, "presence": 1, "accessory": 1, "accessoryPairing": true }
 ```
 
-`accessory: 1` marks an app that can carry its ports over a USB accessory link (below). Older apps leave it out.
+`accessory: 1` marks an app that can carry its ports over a USB accessory link (below). `accessoryPairing: true` marks one that also pairs over that link. Older apps leave them out.
 
 `phoneId` is random, made once per install and is what the desktop stores the phone by. `appVersion` and `build` let the desktop name which app is out of date when the protocols differ.
 
@@ -412,7 +412,7 @@ Also on 7480 with the body `{}`. Removes the computer whose token made the reque
 
 ## Pairing over the network: `/v1/pair/*`
 
-Pressing Add on a phone under **Found on your network** pairs it without the QR code. The phone is found by its `_telescope._tcp` announcement, which is unchanged. It carries the phone's name and its `phoneId` in the TXT `id`. All the steps are `POST`s on port 7480 with a JSON body and no token. Like everything else there they get `403` off USB in Local only. They also get `403` over USB and from any of the phone's own addresses, to keep an app on the phone from asking to pair with it. Each answers `200` with `{"ok": true, ...}`, or `{"ok": false, "error": ...}` when refused. A body that doesn't make sense gets `400`.
+Pressing Add on a phone under **Found on your network** pairs it without the QR code. The phone is found by its `_telescope._tcp` announcement, which is unchanged. It carries the phone's name and its `phoneId` in the TXT `id`. All the steps are `POST`s on port 7480 with a JSON body and no token. Like everything else there they get `403` off USB in Local only. They also get `403` through `adb forward` and from any of the phone's own addresses, to keep an app on the phone from asking to pair with it. Over the USB accessory link they work, in Local only too (see there). Each answers `200` with `{"ok": true, ...}`, or `{"ok": false, "error": ...}` when refused. A body that doesn't make sense gets `400`.
 
 1. The desktop calls `GET /v1/hello` taking any certificate and notes the certificate's SHA-256. The `phoneId` has to be the announced one. Every request after this is pinned to that certificate.
 2. `/v1/pair/request` with `computer_id`, `computer_name`, `token_sha256` (the SHA-256 in hex of a new token, as in a QR offer), `addresses` (up to four of the desktop's IPv4 addresses, comma-separated) and `commit`, the SHA-256 in hex of `telescope-pair-commit-v1\n<nonce>` for 16 random bytes of the desktop's in 32 hex digits. The phone answers `{"ok": true, "session": ..., "nonce": <its own 32 hex digits>}`. A refusal is `"error": "unavailable"` for each of these: the app isn't in front, another request is showing or the phone is pausing all senders. A sender that has to wait gets `"wait"` with `"seconds"` instead.
@@ -494,7 +494,23 @@ The page requests that size and rate from the camera and sets the sender's `maxB
 
 ## The USB accessory link (Linux)
 
-On Linux the desktop can reach the phone's ports over the cable without adb. A phone that answered `/v1/hello` with `accessory: 1` and isn't streaming is switched into Android Open Accessory mode (USB 18d1:2d00 or 2d01) with the manufacturer `Telescope` and model `Telescope` (`TelescopeDev` for the dev app). The system opens the app's `AccessoryActivity`. It opens the accessory and answers the desktop. A foreground service with a quiet notification runs while the link is up, which keeps Android from freezing the app. Opening the app by hand opens an accessory that's still attached. The usual protocol then runs over loopback ports the desktop opens. Everything above works unchanged. Pairing still goes over adb.
+On Linux the desktop can reach the phone's ports over the cable without adb. A phone that answered `/v1/hello` with `accessory: 1` and isn't streaming is switched into Android Open Accessory mode (USB 18d1:2d00 or 2d01) with the manufacturer `Telescope` and model `Telescope` (`TelescopeDev` for the dev app). The system opens the app's `AccessoryActivity`. It opens the accessory and answers the desktop. A foreground service with a quiet notification runs while the link is up, which keeps Android from freezing the app. Opening the app by hand opens an accessory that's still attached. The usual protocol then runs over loopback ports the desktop opens. Everything above works unchanged.
+
+### Which phones are switched
+
+Only a phone somebody paired or picked is switched. Without a click that means one that answered over adb as a paired phone, or one whose USB serial number is saved with a paired phone. The number is saved (`usb_serials` in the connection settings) when that phone answers on a USB port with its pinned certificate, over adb or this link. Remove forgets it. Saved numbers work without adb. The desktop looks at the USB ports every 2 s and links those phones when it starts and when they are plugged in. It leaves a phone alone while it shares its internet over the cable, and all of them while **Connect via** is on Wi-Fi.
+
+**Add a source** lists the Android phones on the USB ports from their descriptors and leaves them unopened. Only the one that's picked is switched. If it isn't paired in the end, it is reset to its usual mode. A phone paired over Wi-Fi has no saved number the first time it's plugged in. The desktop then asks once whether to use the cable for it.
+
+### Pairing over it
+
+Picking a phone switches it with the accessory description `pairing with a computer`. The app then brings its main screen to the front, where requests are shown. With any other description it stays in the background. The desktop then takes the steps under **Pairing over the network** with the same code, commit and reveal, pinned certificate, Accept and Codes match. It saves the phone without an address.
+
+To the phone's server this link is one more connection from its own loopback, like one from any app on the phone. So the app notes the local port of each connection it makes for the link before it connects. The server looks the port up once as it accepts the connection, and only a noted one may use `/v1/pair/*`. All requests over the link count as one sender for the waits above.
+
+A computer that isn't paired can read `/v1/hello` over this link and send a pair request, as on the network. The other requests need the token.
+
+### On the wire
 
 Frames cross the two bulk pipes: `0xA5`, kind (u8), stream (u16), payload length (u32), all little endian, then the payload of up to 16384 bytes. A frame the desktop writes that ends on a packet boundary needs a zero-length packet after it. The phone's reads ask for 16 KB each time.
 
@@ -510,4 +526,4 @@ A phone whose app died while linked gives the host no error. The desktop pings o
 
 Switching a phone, either way, re-enumerates it and drops every adb forward. The desktop does it only while no stream is starting or running over the cable. New forwards wait until it's done. It switches only if a udev rule lets this user open the accessory. A `uaccess` rule counts only for whoever is logged in at the computer itself. If the accessory still can't be opened, no phone is switched until the rules or that login change. A switch that leads to no link is undone with a USB reset, unless a stream has started on adb meanwhile. Quitting waits up to 3 s for the resets. A switch still under way is undone after the window has closed.
 
-A try starts with the phone's next adb check. A phone that was linked before is also tried once adb stops listing it. A failed try is followed by 30 s without another, three tries at most. After 8 minutes a phone that's still an accessory, or has linked before, gets another. A link that had worked for a while is retried at once. After three links in a row that ended within a minute, the next one is delayed by 30 s, twice as long each time after that, up to 8 minutes.
+A try starts with the phone's next adb check. A phone with a saved serial number, or linked before, is also tried while adb doesn't list it. Picking a phone in **Add a source** tries at once and waits 60 s for an answer to the phone's question. Otherwise a failed try is followed by 30 s without another, three tries at most. After 8 minutes a phone that's still an accessory, or has linked before, gets another. A link that had worked for a while is retried at once. After three links in a row that ended within a minute, the next one is delayed by 30 s, twice as long each time after that, up to 8 minutes.
