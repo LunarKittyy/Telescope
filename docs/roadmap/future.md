@@ -84,6 +84,7 @@ For 5.4.1:
 
 - [ ] **Android through scrcpy**: pair a phone over Wireless debugging in Telescope, without a terminal
 - [ ] **The real frame rate** of network streams, Moblin and LensLink. They always claim 30 fps and a camera that runs at 25 reads as falling behind
+- [ ] **Steadier picture on uneven Wi-Fi** from Telescope's own app, like far from the router or over the phone's hotspot
 - [ ] **Clear messages** for a wrong RTSP password and for a port another program uses. Both blame the app now
 
 For 5.5:
@@ -91,6 +92,7 @@ For 5.5:
 - [ ] **Sound** from network streams and Moblin on the **Microphone** card, in time with the picture. Both drop it now. AAC first, then Opus and the G.711 many IP cameras use
 - [ ] **H.265** from network streams and Moblin, with hardware decoding and a software fallback. Moblin's new streams start on it. The bundled FFmpeg needs its H.265 decoder switched on
 - [ ] **Zoom and torch** for Android through scrcpy. Its server can do both. Exposure and focus aren't in there
+- [ ] **HTTP streams** as a fourth choice next to RTSP, SRT and RTMP. MJPEG first, which IP Webcam, ESP32-CAM boards, OctoPrint and older IP cameras send, then H.264 in MPEG-TS or FLV
 - [ ] **RTSP over UDP** when a camera refuses TCP
 - [ ] **Changing a network stream's address** without removing it
 - [ ] **Keyboard shortcuts and the MCP server** for a webcam's controls
