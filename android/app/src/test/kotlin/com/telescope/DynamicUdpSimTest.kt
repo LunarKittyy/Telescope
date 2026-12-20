@@ -49,7 +49,8 @@ class DynamicUdpSimTest {
 
     private fun simulate(name: String, dynamic: Boolean, link: Link, seconds: Int, seed: Int = 1,
                          usage: (Long) -> Double = { 0.9 }, startBps: Int = auto, keyShare: Double = 5.0 / 30,
-                         linkPace: Boolean = true): Result {
+                         linkPace: Boolean = true, gate: (Long) -> Long = { it },
+                         againMs: Long = 50, giveUpMs: Long = 250): Result {
         val rnd = Random(seed)
         var now = 0L
         val controller = if (dynamic) DynamicBitrate(startBps, top) else null
@@ -113,7 +114,7 @@ class DynamicUdpSimTest {
 
         fun toPhoneLater(action: () -> Unit) {
             val d = link.at(now)
-            if (rnd.nextDouble() >= d.loss) toPhone.addLast(now + d.delayMs * 2 to action)
+            if (rnd.nextDouble() >= d.loss) toPhone.addLast(gate(now + d.delayMs * 2) to action)
         }
         fun resend(f: Int, idx: List<Int>) {
             val count = counts[f] ?: return
@@ -172,7 +173,7 @@ class DynamicUdpSimTest {
             routerCredit += path.routerMbps * 1000 / 8
             while (router.isNotEmpty() && routerCredit >= router.first().size) {
                 val d = router.removeFirst(); routerBytes -= d.size; routerCredit -= d.size
-                d.at = now + path.delayMs; toDesktop.addLast(d)
+                d.at = gate(now + path.delayMs); toDesktop.addLast(d)
             }
             if (router.isEmpty()) routerCredit = minOf(routerCredit, 1500.0)
             // Desktop: take what arrived
@@ -186,7 +187,7 @@ class DynamicUdpSimTest {
                 newest = maxOf(newest, d.frame)
                 if (d.frame > whole && f.complete()) { whole = d.frame; wholeAt = now }
             }
-            // Desktop: hand on whole frames in order, ask again for missing pieces, give up after 250 ms
+            // Desktop: hand on whole frames in order, ask again for missing pieces, give up after a while
             if (now % 5 == 0L) {
                 if (next == null) {
                     val start = dframes.entries.filter { it.value.complete() && it.key in keyframes }.maxOfOrNull { it.key }
@@ -199,10 +200,10 @@ class DynamicUdpSimTest {
                             if (newest >= 0 && now - lastKeyAsk >= 300) { lastKeyAsk = now; toPhoneLater { wantKey = true } }
                         } else {
                             if (f.noticed < 0 || f.parts.size != f.progress) { f.noticed = now; f.progress = f.parts.size }
-                            if (now - f.noticed >= 250) {
+                            if (now - f.noticed >= giveUpMs) {
                                 dframes.keys.removeAll { it <= k }
                                 if (now - lastKeyAsk >= 300) { lastKeyAsk = now; toPhoneLater { wantKey = true } }
-                            } else if (now - f.noticed >= 15 && now - f.asked >= 50) {
+                            } else if (now - f.noticed >= 15 && now - f.asked >= againMs) {
                                 f.asked = now
                                 val missing = (0 until f.count).filter { it !in f.parts }
                                 toPhoneLater { resend(k, missing) }
@@ -222,13 +223,13 @@ class DynamicUdpSimTest {
                         if (f.complete()) continue
                         if (f.noticed < 0 || (s in keyframes && f.parts.size != f.progress)) { f.noticed = now; f.progress = f.parts.size }
                         val waited = now - f.noticed
-                        if (waited >= 250) {
+                        if (waited >= giveUpMs) {
                             gaveUp++; gaveUpAt.add(now); next = null; dframes.keys.removeAll { it <= s }
                             lastKeyAsk = now; toPhoneLater { wantKey = true }
                             break
                         }
                         val patience = if (s < newest) 15 else 60
-                        if (waited >= patience && now - f.asked >= 50) {
+                        if (waited >= patience && now - f.asked >= againMs) {
                             f.asked = now
                             val missing = if (f.count == 0) emptyList() else (0 until f.count).filter { it !in f.parts }
                             toPhoneLater { resend(s, missing) }
@@ -284,6 +285,18 @@ class DynamicUdpSimTest {
         assertTrue(dyn.frozenPct < 5 && fixed.frozenPct > 50, "frozen ${dyn.frozenPct} vs ${fixed.frozenPct}")
         assertTrue(dyn.gaveUpAt.count { it >= 5_000 } <= 1, "freezes while it finds the link, then at most once when a probe overshoots: ${dyn.gaveUpAt}")
         assertTrue(dyn.bitrates.drop(10).all { it in 2_800_000..5_200_000 }, "${dyn.bitrates.drop(10)}")
+    }
+
+    @Test
+    fun `a link that delivers in bunches isn't taken for a full one`() {
+        // Plenty of room, but both ways everything waits for the next of these moments, 175 to 400 ms apart
+        val rnd = Random(5)
+        val opens = generateSequence(0L) { it + rnd.nextLong(175, 400) }.takeWhile { it < 70_000 }.toList()
+        val gate = { ms: Long -> opens.first { it + 15 >= ms }.coerceAtLeast(ms) }
+        val r = simulate("Bunched", true, { Path(40.0, 40.0, loss = 0.002) }, 60, gate = gate,
+            againMs = 400, giveUpMs = 800)  // what the desktop settles on for such a round trip (Trip in udp.rs)
+        println("\nBunches 175 to 400 ms apart, 0.2% loss\n  $r\n  " + r.bitrates.joinToString(" ") { "%.1f".format(it / 1e6) })
+        assertTrue(r.bitrates.drop(20).average() > 4_000_000, "${r.bitrates}")
     }
 
     @Test

@@ -132,6 +132,7 @@ class UdpLink {
     private var peakClockMs = 0L
     private var peakQueueMs = Long.MAX_VALUE  // the shortest a newly whole frame's trip took past the quickest, meanwhile
     private var tripFrame = -1
+    private var clockFrom: Long? = null  // the desktop's clock less this phone's, as of the first report
     private val peaks = ArrayDeque<DoubleArray>()  // (when, bps), falling: its first is the fastest lately
 
     /** Whether this desktop sends reports at all (an older one doesn't). */
@@ -184,8 +185,10 @@ class UdpLink {
 
     private fun trip(r: UdpReport, nowMs: Long) {
         val at = sentAt[r.frame] ?: return
-        val trip = nowMs - at - r.sinceMs
-        if (trip < 0) return
+        // From when the frame became whole on the desktop's clock: how long the report itself took says nothing about the video.
+        // The clocks have no common zero, so a trip only means something next to the quickest one.
+        if (clockFrom == null) clockFrom = r.clockMs - nowMs
+        val trip = (((r.clockMs - clockFrom!! - at) and U32).toInt() - r.sinceMs).toLong()
         while (trips.isNotEmpty() && trips.last()[1] >= trip) trips.removeLast()
         trips.addLast(longArrayOf(nowMs, trip))
         while (nowMs - trips.first()[0] > FLOOR_MS) trips.removeFirst()
@@ -345,8 +348,8 @@ sealed class UdpJob {
  * Live frames wait at most [maxAgeMs], not counting [paced] (the sender's own pacing sleeps, which a big keyframe
  * causes for the frames behind it): a frame older than that is never sent. A decoder can't skip single frames, so the
  * backlog jumps to a keyframe that is still young, or else is dropped whole and [onNeedKey] asks for a new one.
- * Datagrams the desktop asked for again wait beside them, at most [UdpVideoClient.REPAIR_TTL_MS] (it gives up on a frame
- * after about that), and go out at most [repairBps] so a whole-frame request can't crowd out live video.
+ * Datagrams the desktop asked for again wait beside them, at most [UdpVideoClient.REPAIR_TTL_MS], and go out at most
+ * [repairBps] so a whole-frame request can't crowd out live video.
  */
 class UdpSendQueue(
     private val capacity: Int = UdpVideoClient.QUEUE,
@@ -696,14 +699,14 @@ class UdpVideoClient(
         }
         const val QUEUE = 8              // frames waiting to go out; more and the link (or the phone) is stuck
         const val MAX_AGE_MS = 300L      // a frame that waited this long isn't sent: the picture would show old video
-        // The desktop gives up 250 ms after it noticed a loss (GIVE_UP_S in udp.rs), and the NACK has spent a delay and a trip by now
+        // One that couldn't go out by then is asked for again
         const val REPAIR_TTL_MS = 200L
         const val REPAIR_QUEUE = 512     // datagrams waiting to be sent again
         const val REPAIR_BURST = 32 * 1024
         // What may go out again each second: a share of the pace, so a whole-frame request can't crowd out live video
         fun repairBpsFor(paceBps: Int): Int = if (paceBps <= 0) 8_000_000 else maxOf(2_000_000, paceBps * 3 / 10)
         const val KEEP_FRAMES = 90       // at most this many frames kept for a NACK to ask for again
-        const val KEEP_MS = 1000L        // and none older than this: the desktop gives up on a loss after 250 ms
+        const val KEEP_MS = 2000L        // and none older than this: on an uneven link an ask can take over a second to get here
         // A frame ages from when its successor was made, the first moment the desktop can see it missing. After a capture stall
         // the frame before the gap is therefore still there for the NACK, and the newest frame is never dropped.
         fun dropOldFrames(sent: MutableMap<Int, UdpFrame>, newestMadeMs: Long) {
