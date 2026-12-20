@@ -30,7 +30,7 @@ class DynamicBitrateTest {
     @Test
     fun `climbs while the link keeps up and the encoder uses its budget`() {
         val d = DynamicBitrate(auto, top)
-        repeat(8) { d.feed(0, 7.5, 7.5) }
+        repeat(12) { d.feed(0, 7.5, 7.5) }
         assertTrue(d.bitrate > auto)
     }
 
@@ -112,6 +112,20 @@ class DynamicBitrateTest {
     }
 
     @Test
+    fun `a step up that makes the wait grow goes straight back and isn't tried again soon`() {
+        val d = DynamicBitrate(auto, top)
+        repeat(12) { d.feed(0, 7.5, 7.5) }
+        val good = auto
+        val up = d.bitrate
+        assertTrue(up > good, "$up")
+        assertNull(d.feed(30, 7.5, 7.5))       // a little wait: could be noise
+        val back = d.feed(40, 7.5, 7.5)!!         // growing: back at once, before it reaches a full link's 60 ms
+        assertTrue(back in good * 95 / 100..good, "$back")
+        repeat(30) { d.feed(0, 7.5, 7.5) }      // seven seconds that keep up
+        assertTrue(d.bitrate < up, "the rate that failed stays out of reach: ${d.bitrate}")
+    }
+
+    @Test
     fun `a still scene doesn't climb`() {
         val d = DynamicBitrate(auto, top)
         repeat(40) { d.feed(0, 1.5, 1.5) }
@@ -121,7 +135,7 @@ class DynamicBitrateTest {
     @Test
     fun `a smaller size keeps the bitrate under its own ceiling`() {
         val d = DynamicBitrate(auto, top)
-        repeat(80) { d.feed(0, d.bitrate / 1e6 * 0.9, d.bitrate / 1e6 * 0.9) }
+        repeat(120) { d.feed(0, d.bitrate / 1e6 * 0.9, d.bitrate / 1e6 * 0.9) }
         assertEquals(top, d.bitrate)
         val small = H264Stream.dynamicCeiling(1280, 720, 30)
         d.rebound(small)
