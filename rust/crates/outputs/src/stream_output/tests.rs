@@ -819,6 +819,23 @@ fn the_banner_only_names_what_can_still_go_lower() {
 }
 
 #[test]
+fn falling_behind_on_auto_over_wifi_offers_no_switch_when_the_phone_follows_the_link_itself() {
+    for (url, follows, offers) in [
+        ("https://10.0.0.5:8080/v1/video.h264", true, false),
+        ("https://10.0.0.5:8080/v1/video.h264", false, true),  // an older phone keeps Auto's bitrate
+        ("https://127.0.0.1:41000/v1/video.h264", true, true),  // over USB Auto stays put
+    ] {
+        let (mut p, mut host) = phone_a();
+        start(&mut p, &mut host, url);
+        p.on_phone_state(&mut host, &json!({"cameras": [], "codecs": ["mjpeg", "h264"], "dynamic_bitrate": true, "auto_follows": follows}));
+        behind(&mut p, &mut host, "phone-a", true);
+        let i = issue(&host, "behind").unwrap();
+        let text = if offers { "Try Dynamic or lower quality." } else { "Try a lower resolution or FPS." };
+        assert_eq!((i.text.as_str(), i.actions.is_empty()), (text, !offers), "{url} {follows}");
+    }
+}
+
+#[test]
 fn dynamic_is_the_bitrate_slider_all_the_way_right() {
     let (mut p, mut host) = phone_a();
     start(&mut p, &mut host, "url");
@@ -1070,7 +1087,7 @@ fn a_fixed_bitrate_request_reaches_every_phone_not_only_the_shown_one() {
     let calls: Vec<&String> = host.calls.iter().filter(|c| c.starts_with("phone_control")).collect();
     assert_eq!(calls.len(), 2, "{calls:?}");
     assert!(calls.iter().any(|c| c.contains("phone-a")) && calls.iter().any(|c| c.contains("phone-b")));
-    assert!(calls.iter().all(|c| c.contains("\"value\":0")));
+    assert!(calls.iter().all(|c| c.contains("\"value\":-2")), "Auto's bitrate, held there: {calls:?}");
     host.calls.clear();
     p.on_event(&mut host, &Event::FixedBitrateRequested { on: false });
     let calls: Vec<&String> = host.calls.iter().filter(|c| c.starts_with("phone_control")).collect();
