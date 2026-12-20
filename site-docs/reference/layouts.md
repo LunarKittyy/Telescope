@@ -31,7 +31,7 @@ Tiles
 : A row shows every stream, its camera and whether it's live. Click one for its settings. The **x** stops that stream and **Stop** stops all of them.
 
 Effects
-: They belong to the camera you set them on. Turning on Background for one leaves the others alone.
+: They belong to the camera you set them on.
 
 Microphone
 : One stream has it at a time, the first one started. To move it, click another tile and turn on **Phone mic**.
@@ -124,7 +124,7 @@ Fine tune
 : Sliders to line the pictures up. Double-click one to reset it.
 
   {% <fold title="What each slider does"> %}
-  **Depth** slides the pictures against each other, changing how far forward the 3D reaches. **Height** raises or lowers the right eye. **Size** zooms whichever phone sees more, set from the two lenses the first time. **Left tilt** and **Right tilt** straighten each eye. **Timing** shifts the right eye by up to 200 ms for a phone that runs late. Use the same zoom on both phones. None of them leave black borders.
+  **Depth** slides the pictures against each other, changing how far forward the 3D reaches. **Height** raises or lowers the right eye. **Size** zooms whichever phone sees more, set from the two lenses the first time. **Left tilt** and **Right tilt** straighten each eye. **Timing** shifts the right eye by up to 200 ms for a phone that runs late. Use the same zoom on both phones.
   {% </fold> %}
 
 Match

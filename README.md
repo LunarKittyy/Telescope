@@ -32,7 +32,7 @@ curl -fsSL https://raw.githubusercontent.com/LunarKittyy/Telescope/master/tools/
 
 <p align="center"><img src="site/media/setup.avif" alt="The desktop app's checklist, the phone scanning the pairing code and a video call picking Telescope as its camera" width="800"></p>
 
-This is how to use your phone as a webcam. [Webcams, capture cards and older DSLRs](https://telescope.webcam/guides/webcam-capture-card-dslr/) plug into the computer. An iPhone works [with the free LensLink app or from its browser](https://telescope.webcam/guides/iphone-webcam/). A tablet or old laptop can use its browser too.
+This is how to use your phone as a webcam. [Webcams, capture cards and older DSLRs](https://telescope.webcam/guides/webcam-capture-card-dslr/) plug into the computer. An iPhone works [with the free LensLink app or from its browser](https://telescope.webcam/guides/iphone-webcam/). A tablet or old laptop [streams from its browser](https://telescope.webcam/guides/laptop-tablet-webcam/).
 
 1. **Get the desktop app.**
    - **Windows:** run `TelescopeSetup.exe`. It isn't signed yet. When **Windows protected your PC** comes up, click **More info**, then **Run anyway**. ([Windows guide](https://telescope.webcam/guides/phone-webcam-windows/))

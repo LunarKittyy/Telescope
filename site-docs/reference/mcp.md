@@ -54,7 +54,7 @@ The **MCP**{{ <button_icon name="plug" /> }} tab shows:
 - the settings entry to copy
 - the last 30 things the AI did, with refused ones marked. The list is empty again after a restart
 
-When the AI changes a control you can see, that control gets an outline for a second and a half. Folded sections and other tabs aren't opened.
+When the AI changes a control you can see, that control gets an outline for a second and a half.
 
 ## What it can do {#tools}
 

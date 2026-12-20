@@ -1,14 +1,14 @@
 +++
 title = "Show paper or a whiteboard on a call: Telescope"
 description = "Show a page, a drawing or a whiteboard on a call the right way round."
-weight = 13
+weight = 14
 
 [extra]
 nav = "Show paper or a whiteboard"
 group = "More cameras"
 hint = "Straightened to face the camera"
 h1 = "Show paper or a whiteboard on a call"
-lede = "Point the camera at a page from any angle and viewers see it flat, as if they were looking straight at it. Good for homework help, a sketch or signing something."
+lede = "Point the camera at a page from any angle and viewers see it flat, as if they were looking straight at it."
 next = ["guides/several-cameras.md", "guides/presets-and-shortcuts.md", "reference/framing.md"]
 covers = ["rust/crates/effects/src/desk.rs"]
 checked = "cf78e81a2"

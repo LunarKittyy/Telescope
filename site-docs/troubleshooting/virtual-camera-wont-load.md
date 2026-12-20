@@ -16,7 +16,7 @@ checked = "6beabcc61"
 {% <first> %}
 ## "v4l2loopback isn't installed" {#package}
 
-Install it from your distro. Telescope can't do that for you.
+Install it from your distro.
 
 {% <tabs group="distro" label="Your distro"> %}
 {% <tab key="debian" name="Debian, Ubuntu, Mint"> %}

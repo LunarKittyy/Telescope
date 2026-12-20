@@ -49,7 +49,7 @@ Focus{{ <button_icon name="focus" /> }}
 : **Auto**, **Tap a point** (click the picture to focus and measure the light there) or **Manual**.
 
   {% <fold title="What the focus numbers mean"> %}
-  They're the phone's own focus numbers rather than metres, since few phones report real distances. ∞ is far away and bigger numbers are nearer. The same number means the same focus everywhere in the app.
+  They're the phone's own focus numbers rather than metres, since few phones report real distances. ∞ is far away and bigger numbers are nearer.
   {% </fold> %}
 
 Low light{{ <button_icon name="moon" /> }}
@@ -95,7 +95,7 @@ The **Presets**{{ <button_icon name="bookmark" /> }} button saves your camera, o
 {% <fold title="What a preset leaves out"> %}
 Layouts you saved for several cameras in one picture aren't part of it. When the Save box asks, pick **Bring this layout** to have the preset restore the current layout, or **Leave the layout** to not touch it.
 
-A preset only changes the source it was saved for. For a webcam it has the size, frame rate and picture settings.
+A preset only changes the source it was saved for.
 {% </fold> %}
 
 ## Resolution and frame rate {#resolution-and-fps}
@@ -158,7 +158,7 @@ Graphics card
 {% </pictures> %}
 
 UDP on Wi-Fi
-: Experimental, in Settings on the Streaming tab. Worth a try if Light keeps freezing on Wi-Fi. Switch it off again if it doesn't help. It's encrypted, falls back to the usual connection if a firewall blocks it and isn't used over USB or for Heavy.
+: Experimental, in Settings on the Streaming tab. Worth a try if Light keeps freezing on Wi-Fi. It's encrypted, falls back to the usual connection if a firewall blocks it and isn't used over USB or for Heavy.
 
 {% <pictures> %}
 {{ <picture src="steps/udp-switch.webp" alt="The Streaming settings with the UDP on Wi-Fi switch outlined" /> }}

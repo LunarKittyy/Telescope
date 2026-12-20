@@ -1,7 +1,7 @@
 +++
 title = "Turn on USB debugging on Android: Telescope"
 description = "Turn on USB debugging on a Pixel, Samsung, Xiaomi, OnePlus, OPPO or realme phone in three short steps."
-weight = 4
+weight = 5
 
 [extra]
 nav = "Turn on USB debugging"
@@ -76,4 +76,3 @@ Telescope can't install its app on a Xiaomi
 
 A computer you've allowed can install apps on the phone and read files from it. Only allow your own. Switch USB debugging off when you don't use the cable or if a banking app refuses to open with it on. Telescope still works over Wi-Fi.
 
-Google has [a page about every developer option](https://developer.android.com/studio/debug/dev-options) if you want to know what the rest do.

@@ -8,7 +8,7 @@ nav = "Windows with an Android phone"
 group = "Set up"
 hint = "From the download to a picture in a call"
 h1 = "Your Android phone as a webcam on Windows"
-lede = "Telescope makes the phone's camera show up as a normal webcam in Discord, Zoom, OBS and other apps. It's free. This page goes from the download to a picture in a call."
+lede = "Telescope makes the phone's camera show up as a normal webcam in Discord, Zoom, OBS and other apps. It's free."
 meta = "Not your setup? [Linux](@/guides/phone-webcam-linux.md), [iPhone](@/guides/iphone-webcam.md) or [a webcam or DSLR](@/guides/webcam-capture-card-dslr.md)"
 next = ["guides/look-better-on-calls.md", "guides/keep-the-phone-streaming.md", "guides/phone-microphone.md", "reference/camera.md"]
 covers = ["installer/Telescope.iss", "rust/crates/outputs/src/wininstall.rs"]
@@ -73,11 +73,12 @@ The app isn't from the Play Store. Android checks with you before installing it.
 {{ <picture src="steps/android-install.webp" alt="Android asking whether to install this app, with Install outlined" caption="Then install" /> }}
 {% </pictures> %}
 
-If you can't install the app on this phone at all, one with Android 12 or newer can stream over the cable without it. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls.
-
 {% <trouble> %}
 I have an iPhone
 : Use [the LensLink app or its browser](@/guides/iphone-webcam.md) instead.
+
+I can't install apps on this phone
+: With Android 12 or newer it can stream over a cable without the app. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls.
 
 Android won't install it
 : See [Android blocks the install](@/troubleshooting/install-blocked.md#android).
@@ -129,8 +130,6 @@ Quit the app fully and open it again if it was already open. Discord hides in th
 {{ <picture src="steps/pick-telescope.webp" alt="A call app's camera menu with Telescope picked" caption="In the call app" /> }}
 {{ <picture src="steps/quit-from-tray.webp" alt="An app's menu by the clock with Quit outlined" caption="Quitting an app from the tray" /> }}
 {% </pictures> %}
-
-To see whether it worked, look at your picture in the app. The checklist's last step, **Pick Telescope in your app**, also ticks off when an app opens the camera.
 
 {% <trouble> %}
 Telescope isn't in the list

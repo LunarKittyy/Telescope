@@ -1,7 +1,7 @@
 +++
 title = "Use a webcam, capture card or DSLR with Telescope"
 description = "Use a USB webcam, an HDMI capture card or an older DSLR over USB as a camera in Telescope."
-weight = 5
+weight = 6
 
 [extra]
 nav = "Webcam, capture card or DSLR"

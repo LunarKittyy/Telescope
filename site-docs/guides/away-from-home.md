@@ -1,7 +1,7 @@
 +++
 title = "Use a phone camera from far away: Telescope"
 description = "Use a phone that isn't at home as a camera, through Tailscale."
-weight = 14
+weight = 15
 
 [extra]
 nav = "Use a phone from far away"

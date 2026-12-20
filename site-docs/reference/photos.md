@@ -56,7 +56,7 @@ Save in
 : A Telescope folder in your Pictures by default. **Open folder** shows the latest. A photo taken with a keyboard shortcut shows a notification once it's saved.
 
 Mirror and rotation
-: Apply to every photo except RAW. JPEGs are turned without being re-encoded, which may trim a sliver off an edge. HEIC and Ultra HDR photos aren't re-encoded either.
+: Apply to every photo except RAW. JPEGs are turned without being re-encoded, which may trim a sliver off an edge.
 
 DSLRs
 : Older DSLRs on a USB cable take photos from the card too, on Linux and Windows, and the picture goes to the computer. The card has its own ISO and Shutter dials. What you set there is left on the camera. Overrides from Stargazer or Phototrap are undone before live view returns. A failed undo shows a warning. Check the camera if you unplug it during a photo.
@@ -64,7 +64,7 @@ DSLRs
 Settings are per phone.
 
 {% <fold title="When the video pauses"> %}
-A plain photo hitches the video for a moment the first time. Night, HDR, Bokeh, long exposures and full resolution on some phones pause it for a few seconds, with **Taking a picture** and an estimated time over your preview. Apps keep showing the last frame. Then the stream resumes without a reconnect.
+A plain photo hitches the video for a moment the first time. Night, HDR, Bokeh, long exposures and full resolution on some phones pause it for a few seconds, with **Taking a picture** and an estimated time over your preview. Apps keep showing the last frame.
 {% </fold> %}
 
 ## Phototrap {#phototrap}
@@ -98,7 +98,7 @@ Show the stack on the camera
 : Sends the stack to other apps instead of the live picture.
 
 Start and Stop
-: **Start** begins a run and **Stop** ends it. What's stacked is still there after stopping. A lucky run stopped early needs at least 3 good frames.
+: What's stacked is still there after stopping. A lucky run stopped early needs at least 3 good frames.
 
 Saving
 : Star trails are saved as the run ends. A live stack waits for **Save**. Everything goes to `Pictures/Telescope/Stargazer`, including the separate photos.

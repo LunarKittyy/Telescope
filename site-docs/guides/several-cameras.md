@@ -1,7 +1,7 @@
 +++
 title = "Multi-camera studio for Linux and Windows: Telescope"
 description = "Run up to four cameras and put them in one picture, with layouts and transitions."
-weight = 12
+weight = 13
 
 [extra]
 nav = "Several cameras in one picture"
@@ -18,7 +18,7 @@ checked = "e4e9dc258"
 **You need**
 
 - Telescope set up with one camera already working
-- Up to three more: a phone, the [browser camera](@/guides/iphone-webcam.md) or a [webcam](@/guides/webcam-capture-card-dslr.md)
+- Up to three more: a phone, a [laptop or tablet](@/guides/laptop-tablet-webcam.md) or a [webcam](@/guides/webcam-capture-card-dslr.md)
 {% </needs> %}
 
 {{ <shot src="one-picture-poster.webp" alt="One picture with a plush moth filling the frame and a small view of a handwritten page in the bottom right corner" /> }}

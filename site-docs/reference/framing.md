@@ -45,12 +45,12 @@ Skeleton button{{ <button_icon name="skeleton" /> }}
 While it's on, Zoom and Pan are greyed out. Flip and rotation still work.
 
 {% <fold title="When it loses track of who's who"> %}
-People walking past each other are told apart by which way they were going. If it can't tell, it drops your pick rather than guess. With two phones paired for 3D, a click on the combined picture can steer the wrong camera. The pick isn't saved.
+If people walk past each other and it can't tell who's who, it drops your pick. With two phones paired for 3D, a click on the combined picture can steer the wrong camera. The pick isn't saved.
 {% </fold> %}
 
 ## Background {#background}
 
-Blurs the room behind you or puts a picture there. It's under **Look** and needs the [vision download](#the-vision-download). It runs on the computer and works with any phone or the browser camera.
+Blurs the room behind you or puts a picture there. It's under **Look** and needs the [vision download](#the-vision-download).
 
 Blur or Picture
 : **Blur** softens what's behind you, **Picture** puts an image there (PNG, JPEG, WebP or BMP).
@@ -133,7 +133,7 @@ Each phone remembers its corners and presets save them.
 
 ## The vision download {#the-vision-download}
 
-Auto framing, Background, Expose for my face and Privacy blur find people with Google's MediaPipe, and the Fun pack can use it too. It isn't bundled with Telescope. The first time you switch one of them on, Telescope asks to download it (about 47 MB on Linux, 28 MB on Windows). **Remove download** next to **People** in the Plugins tab deletes it.
+Auto framing, Background, Expose for my face and Privacy blur find people with Google's MediaPipe, and the Fun pack can use it too. The first time you switch one of them on, Telescope asks to download it (about 47 MB on Linux, 28 MB on Windows). **Remove download** next to **People** in the Plugins tab deletes it.
 
 It only works on 64-bit Intel and AMD computers for now.
 

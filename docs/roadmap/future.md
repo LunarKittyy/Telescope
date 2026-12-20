@@ -26,6 +26,20 @@ The MCP server is built (see [5.1](5.1.md#an-mcp-server)). What's left of the id
 
 ## More platforms and devices
 
+### Everything LensLink can do
+
+[LensLink](https://github.com/MyNamesEMurray/LensLink) is the first way we point iPhone people to. Telescope only takes its picture and mic so far. Its [protocol](https://github.com/MyNamesEMurray/LensLink/blob/main/docs/PROTOCOL.md) has commands for nearly everything on the phone and reports which ones the phone supports. With those it can work like a phone with our own app.
+
+- [ ] **The Camera card**: lens, zoom, ISO and shutter (each on auto or by hand), brightness, focus, white balance with a grey card, stabilisation, anti-flicker, flash. Saved per phone and in presets, with keyboard shortcuts and the MCP server like the rest
+- [ ] **Click the picture** to set the white balance there
+- [ ] **Quality**: resolution, frame rate and bitrate from the **Video** settings
+- [ ] **Microphone**: choose which of the phone's mics to use
+- [ ] **Start and stop** the camera from the computer with LensLink's remote start
+- [ ] **On-air light** on the phone while an app uses the camera, plus the computer's name in LensLink
+- [ ] **H.265**, which LensLink needs for HDR and Log
+
+A control the phone doesn't report is hidden. The camera controls come first. They can be built against LensLink's own test phone and need a real iPhone before they leave Lab. Medium.
+
 ### macOS
 
 A very early alpha, work in progress and untested on real hardware. It isn't supported and there's no download. The desktop builds from source ([how](../development/building.md#macos)), and the `rust-macos.yml` workflow builds, starts and tests it on GitHub's Apple Silicon runner. Decoding (in software or with VideoToolbox), the preview and the effects are in place, but nobody has tried them on a Mac with a phone.

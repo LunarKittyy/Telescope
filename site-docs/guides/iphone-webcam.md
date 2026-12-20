@@ -1,14 +1,14 @@
 +++
 title = "Use an iPhone as a webcam on Linux or Windows: Telescope"
-description = "Use an iPhone or iPad as a webcam on Linux or Windows with the free LensLink app, or any phone, tablet or laptop through its browser. iOS, Safari."
+description = "Use an iPhone or iPad as a webcam on Linux or Windows with the free LensLink app or from its browser. iOS, Safari, USB cable."
 weight = 3
 
 [extra]
-nav = "iPhone, tablet or laptop"
+nav = "iPhone or iPad"
 group = "Set up"
 hint = "With the free LensLink app or from its browser"
 h1 = "Your iPhone as a webcam"
-lede = "There's no Telescope app for iPhone. Use a free camera app called LensLink or stream from the browser. The browser also works on a tablet or another laptop."
+lede = "There's no Telescope app for iPhone. Use a free camera app called LensLink or stream from the browser."
 next = ["guides/pick-telescope-in-your-app.md", "guides/several-cameras.md", "guides/look-better-on-calls.md", "reference/sources.md"]
 covers = ["rust/crates/link/web", "rust/crates/link/src/browser"]
 checked = "6beabcc61"
@@ -18,7 +18,7 @@ checked = "6beabcc61"
 **You need**
 
 - A computer with Linux or Windows
-- An iPhone, iPad or anything else with an up-to-date browser
+- An iPhone or iPad
 - Both on the same network, usually your Wi-Fi, or a USB cable for LensLink
 
 The video goes straight from one to the other. Nothing passes through a server on the internet.
@@ -32,11 +32,11 @@ Install it and set up the virtual camera, which is what other apps see as a webc
 
 | | LensLink app | Browser |
 |---|---|---|
-| **Works on** | iPhone and iPad | Anything with an up-to-date browser |
 | **To install** | A free app from the App Store | Nothing |
 | **Connection** | Wi-Fi or USB cable | Wi-Fi |
+| **Lens and exposure** | In the app | Automatic, with a button for the front or back camera |
 
-On an iPhone, try LensLink first. Somebody else makes the app and Telescope's support for it is an early version that may change. If it gives you trouble, use the browser. Both can send the phone's sound too.
+Try LensLink first. Somebody else makes the app and Telescope's support for it is an early version that may change. If it gives you trouble, use the browser. Both can send the phone's sound too.
 
 ## With the LensLink app {#lenslink}
 
@@ -45,7 +45,7 @@ On an iPhone, try LensLink first. Somebody else makes the app and Telescope's su
 3. Press **Add** next to the iPhone under **Found on your network**. With a cable, plug it in, tap **Trust** if it asks, then press **Add** under **Plugged in**.
 4. For sound, turn on **Send phone mic to OBS** in LensLink and the **Microphone** card in Telescope.
 
-Lenses, exposure and zoom can't be changed from the computer. Effects work as usual.
+Pick the lens, zoom and exposure in LensLink. Telescope can't change those from the computer yet.
 
 {% <trouble> %}
 The iPhone isn't in the list
@@ -59,8 +59,6 @@ Telescope asks for another format
 {% </trouble> %}
 
 ## From the browser {#browser}
-
-There's nothing to install on the phone. It works the same on an iPad, an Android tablet or another laptop.
 
 ### Pick Browser camera {#pick-source}
 
@@ -108,14 +106,14 @@ Black screen
 : Turns the page black while the camera carries on, which saves battery on OLED screens. Double tap to get the page back. An iPhone plays a black video in its own player instead, and closing the player returns you to the page.
 
 Light
-: Turns on the flash where the browser allows it, which is mostly Chrome on Android. With the front camera you get a white screen to light your face.
+: Gives you a white screen to light your face with the front camera. The flash works if the browser allows it.
 
 Flip camera
-: Switches between cameras, on devices with more than one.
+: Switches between the front and back camera.
 
 ### What you don't get {#limits}
 
-The browser camera can't change lenses, exposure, focus or zoom from the computer the way [the Android app](@/reference/camera.md) can. Resolution (480p to 1080p) and frame rate (15 to 30) are on the **Browser camera** card. Effects on the computer work as usual, and the phone's mic works with the **Microphone** card.
+You can't change the lens, exposure, focus or zoom from the computer. Resolution (480p to 1080p) and frame rate (15 to 30) are on the **Browser camera** card. The phone's mic works with the **Microphone** card.
 
 ## Pick Telescope in your app {#pick}
 

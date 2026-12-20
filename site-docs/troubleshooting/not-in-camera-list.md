@@ -8,7 +8,7 @@ nav = "Telescope isn't in the camera list"
 group = "Getting started"
 hint = "In Discord, Zoom, OBS or a browser"
 h1 = "Telescope isn't in the app's camera list"
-lede = "You open the camera menu in Discord, Zoom, OBS or a browser and Telescope isn't one of the choices."
+lede = "Quit that app and open it again first. If that doesn't help, pick your system below."
 covers = ["rust/crates/outputs/src"]
 checked = "6beabcc61"
 +++

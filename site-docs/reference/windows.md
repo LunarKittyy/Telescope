@@ -26,8 +26,6 @@ Windows 11
 Windows 10
 : UnityCapture. DirectShow apps like OBS see it. Apps that only use Media Foundation, like Windows Camera, don't. It goes in `C:\Program Files\Telescope\UnityCapture`.
 
-Only an admin can change either folder.
-
 ## Updating the driver {#update}
 
 Upgraded to Windows 11 with the old driver, or installed it with an older Telescope? **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings shows **Update**. It puts the Windows 11 camera in and removes UnityCapture. Apps then list Telescope once.

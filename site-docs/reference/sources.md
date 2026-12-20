@@ -30,7 +30,7 @@ Phones with Telescope open on your network show up with an **Add** button, and p
 
 ## Browser camera {#browser-camera}
 
-Anything with an up-to-date browser, such as an iPhone, a tablet or another laptop, with nothing to install on it. The [iPhone guide](@/guides/iphone-webcam.md) has the steps.
+The camera of any phone, tablet or laptop with an up-to-date browser. The steps are in the guides for [an iPhone](@/guides/iphone-webcam.md#browser) and [a laptop or tablet](@/guides/laptop-tablet-webcam.md).
 
 {% <pictures> %}
 {{ <picture src="steps/list-browser-camera.webp" alt="The source picker with Browser camera outlined" caption="In the source picker" /> }}
@@ -131,7 +131,7 @@ Odd names
 
 ## iPhone with LensLink {#lenslink}
 
-[LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's a Lab plugin and may change. You get the picture and the mic, without camera controls.
+[LensLink](https://github.com/MyNamesEMurray/LensLink) is a camera app for iPhone and iPad that streams over Wi-Fi or a USB cable. It's a Lab plugin and may change. You get the picture and the mic. The lens, zoom and exposure are set in LensLink, not from the computer yet.
 
 1. Get it [from the App Store](https://apps.apple.com/app/lenslink-camera/id6790673163), open it and start the camera. For Wi-Fi, both need to be on the same network.
 2. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone with LensLink**.
@@ -148,7 +148,7 @@ LensLink has to send H.264 in standard colour. Turn off HEVC, HDR and Log if Tel
 
 For an iPhone you already stream with.
 
-[Moblin](https://github.com/eerimoq/moblin) is a streaming app for iPhone. Telescope takes its Mobcam stream over a USB cable. It's a Lab plugin and may change. You get the picture only, without sound or camera controls.
+Telescope takes the Mobcam stream of [Moblin](https://github.com/eerimoq/moblin) over a USB cable. It's a Lab plugin and may change. You get the picture only, without sound or camera controls.
 
 1. Plug the iPhone into the computer and tap **Trust** if it asks.
 2. In Moblin's settings open **Streams**, tap **Create** and pick **Mobcam**.
@@ -174,7 +174,7 @@ It takes 8-bit H.264 only and has no sound, camera settings or photos. Encrypted
 
 ## Android through scrcpy {#android-through-scrcpy}
 
-The camera and mic of an Android 12 or newer phone without the Telescope app on it, over USB or Wi-Fi with USB debugging on. It puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone while streaming. There's nothing else to install. It isn't marked Lab, but Plugins tags it **Limited** because some things will never work.
+The camera and mic of an Android 12 or newer phone without the Telescope app on it, over USB or Wi-Fi with USB debugging on. It puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone while streaming. It isn't marked Lab, but Plugins tags it **Limited** because some things will never work.
 
 **Over USB:**
 
@@ -210,4 +210,4 @@ Transparent background
 : Cuts the background out for programs that can lay it over something. It uses Background or Chroma key, and switches Background to Blur while nothing else needs it. That only happens for the stream you're looking at. Turn on Background or Chroma key for any others.
 
 When it appears
-: With the first picture. On Windows it goes a few seconds after the stream stops. On Linux it stays while **Share this stream** is on. Telescope can't tell whether anything is reading it.
+: With the first picture. On Windows it goes a few seconds after the stream stops. On Linux it stays while **Share this stream** is on.

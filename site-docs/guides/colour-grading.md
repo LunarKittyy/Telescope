@@ -1,14 +1,14 @@
 +++
 title = "Colour grade a webcam or camera live: Telescope"
 description = "Colour grade a live camera with wheels, curves and .cube LUT files."
-weight = 11
+weight = 12
 
 [extra]
 nav = "Colour grade your picture"
 group = "Picture and sound"
 hint = "A first grade, then LUT files"
 h1 = "Colour grade your picture live"
-lede = "Change the colours while you stream and every app gets the graded picture. It works with a phone, a webcam, a camera or a browser."
+lede = "Change the colours while you stream and every app gets the graded picture."
 meta = "Set up [your camera](@/guides/_index.md) first and get a picture in the window."
 next = ["guides/look-better-on-calls.md", "guides/presets-and-shortcuts.md", "reference/colour.md"]
 covers = ["rust/crates/effects/src/colour_grading.rs", "rust/crates/effects/src/cube.rs"]
@@ -21,7 +21,7 @@ Set exposure and white balance under **Camera** so the picture is neither too da
 
 ## Switch Colour grading on {#switch-on .step}
 
-To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Colour grading** under **Look** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds. After that its card is in the window. It needs no download.
+To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Colour grading** under **Look** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds. After that its card is in the window.
 
 {{ <shot src="grading-poster.webp" alt="The Colour grading card with its four colour wheels next to the picture" /> }}
 

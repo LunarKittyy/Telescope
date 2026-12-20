@@ -1,14 +1,14 @@
 +++
 title = "Blur or replace your background: Telescope"
 description = "Blur the room behind you or replace it, with or without a green screen."
-weight = 9
+weight = 10
 
 [extra]
 nav = "Blur or replace the background"
 group = "Picture and sound"
 hint = "With or without a green screen"
 h1 = "Blur or replace your background"
-lede = "Hide a messy room behind a blur or a picture. It runs on the computer and works with any phone, a webcam or a browser."
+lede = "Hide a messy room behind a blur or a picture."
 meta = "Set up [your camera](@/guides/_index.md) first and get a picture in the window."
 next = ["guides/look-better-on-calls.md", "guides/colour-grading.md", "reference/framing.md"]
 covers = ["rust/crates/effects/src/background.rs", "rust/crates/effects/src/chroma_key.rs"]

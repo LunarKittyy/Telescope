@@ -1,7 +1,7 @@
 +++
 title = "Pick Telescope in Discord, Zoom, Teams or OBS"
 description = "Choose Telescope as the camera and microphone in Discord, Zoom, Teams, OBS, Meet or a browser."
-weight = 6
+weight = 7
 
 [extra]
 nav = "Pick Telescope in your app"

@@ -90,10 +90,6 @@ Close preview
 
 Without a stream the cog shows only **Picture**, **Orientation** and **Close preview**.
 
-A stream opening the camera closes the cog panel.
-
-None of these drawings reach the computer or your apps.
-
 ## Auto-rotate {#auto-rotate}
 
 Preview doesn't rotate when you turn the phone, only its icons do. The computer knows how you hold it, and **Auto-rotate** under **Transforms** decides what to do, per camera.
@@ -107,4 +103,4 @@ Flip upside down
 Any way
 : Turns it upright at every quarter turn. The picture changes shape while you stream.
 
-It follows gravity, however you held the phone when you started. A flat phone leaves the last turn in place. A rotation you pick yourself is added on top. The picture catches up a few frames after the phone.
+It follows gravity, however you held the phone when you started. A flat phone leaves the last turn in place. A rotation you pick yourself is added on top.

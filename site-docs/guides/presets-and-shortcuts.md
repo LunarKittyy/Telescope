@@ -1,7 +1,7 @@
 +++
 title = "Presets and shortcuts: Telescope"
 description = "Save looks as presets and switch, mute or push to talk with keyboard shortcuts."
-weight = 16
+weight = 17
 
 [extra]
 nav = "Presets and shortcuts"

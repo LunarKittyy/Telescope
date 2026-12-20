@@ -16,7 +16,7 @@ checked = "6beabcc61"
 {% <first> %}
 ## A lens is missing {#lens}
 
-Some phones reserve the ultra-wide, telephoto or macro lens for their own camera app. Telescope can't open a lens the phone doesn't share.
+Some phones reserve the ultra-wide, telephoto or macro lens for their own camera app.
 
 Look for yours on [Tested phones](@/reference/tested-phones.md) to see what others have found.
 

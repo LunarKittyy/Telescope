@@ -1,7 +1,7 @@
 +++
 title = "Use your Android phone as a microphone on your PC: Telescope"
 description = "Use the phone's mic on your computer, with or without the camera. VB-Audio Virtual Cable on Windows."
-weight = 10
+weight = 11
 
 [extra]
 nav = "Phone as a microphone"
@@ -39,8 +39,6 @@ Windows needs a virtual cable to carry the sound. On the Microphone card press *
 ## Switch the microphone on {#switch-on .step}
 
 Switch on the **Microphone** card, then start streaming. The phone asks for permission to record the first time.
-
-An Android 12 or newer phone without the Telescope app can send its mic too, over [USB debugging](@/guides/usb-debugging.md).
 
 {% <pictures> %}
 {{ <picture src="steps/mic-on.webp" alt="The Microphone card with its switch outlined and on" /> }}

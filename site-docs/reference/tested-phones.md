@@ -17,10 +17,10 @@ checked = "6beabcc61"
 
 ## The list {#list}
 
-Pairing, reconnecting and starting or stopping the camera work the same on every phone. What differs is which lenses and controls the maker lets other apps use. **Yes** means it worked, **Partly** means with limits (explained underneath), and **Not known** means nobody has checked yet.
+Phones differ in which lenses and controls the maker lets other apps use. **Yes** means it worked, **Partly** means with limits (explained underneath), and **Not known** means nobody has checked yet.
 
 {% <fold title="What the columns and notes mean"> %}
-- **Lenses:** The ones in the lens picker. Phone makers decide which lenses other apps get.
+- **Lenses:** The ones in the lens picker.
 - **Auto zoom to telephoto:** Zooming on the **Auto** lens moves to the telephoto for a sharper picture.
 - **Frame rate:** The highest the phone offers on the main lens. Telescope goes up to 60.
 - **Manual controls:** Exposure (ISO and shutter), white balance and focus on the main lens. Front cameras often have no focus to set.
@@ -68,4 +68,4 @@ Is your phone missing? [Tell me how it went](https://github.com/LunarKittyy/Tele
 
 ## Phones that close apps {#closing-apps}
 
-Some makers close apps in the background more eagerly than others. It depends on the phone's settings and how long it's been idle as much as on the model, which leaves it out of the per-phone rows. [The stream stops](@/troubleshooting/stream-stops.md) has what helps.
+Some makers close apps in the background more eagerly than others. [The stream stops](@/troubleshooting/stream-stops.md) has what helps.

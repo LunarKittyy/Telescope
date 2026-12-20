@@ -18,7 +18,7 @@ checked = "6beabcc61"
 
 ## The AppImage {#appimage}
 
-`Telescope-x86_64.AppImage` is one file with the whole app. It needs Ubuntu 22.04, Debian 12, Fedora 36 or newer, and `libfuse2` doesn't need to be installed. Make it executable with `chmod +x`, or in your file manager's Properties.
+`Telescope-x86_64.AppImage` needs Ubuntu 22.04, Debian 12, Fedora 36 or newer, and `libfuse2` doesn't need to be installed. Make it executable with `chmod +x`, or in your file manager's Properties.
 
 Put it in a folder you can write to, like `~/Applications`. Updating replaces the file there and removes the old one once the new one has started. In a folder you can't write to, **Update** opens the download page.
 
@@ -67,7 +67,7 @@ sudo dracut --force
 
 ## adb (optional) {#adb}
 
-Only for pairing or installing the phone app over USB. Wi-Fi works without it.
+For pairing, streaming and installing the phone app over a cable. Streaming also works through [the USB link](#usb-link) without it.
 
 ```sh
 sudo apt install adb             # Debian, Ubuntu
@@ -83,7 +83,7 @@ Click **Set up** on the **USB link** row under **Virtual camera & phone**{{ <but
 
 The row then shows **Ready**. **Already allowed** means a rule from your distro does the job and there's nothing to set up. If it shows anything else, hover it to see what to do.
 
-**Remove** deletes the rule. A phone that's plugged in still has access until you unplug it. **Remove all** removes the camera and the rule together. Neither one needs the other.
+**Remove** deletes the rule. A phone that's plugged in still has access until you unplug it. **Remove all** removes the camera and the rule together.
 
 The rule is one line in `/etc/udev/rules.d/70-telescope-aoa.rules`:
 

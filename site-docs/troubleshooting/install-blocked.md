@@ -16,7 +16,7 @@ checked = "6beabcc61"
 {% <first> %}
 ## "Windows protected your PC" {#smartscreen}
 
-Click **More info**, then **Run anyway**. Windows shows this because the installer isn't signed yet.
+Click **More info**, then **Run anyway**.
 
 {% <pictures> %}
 {{ <picture src="steps/win-smartscreen-more.webp" alt="The blue Windows protected your PC window with More info marked" caption="First click More info" /> }}
@@ -56,8 +56,6 @@ The stream fails to start with Light and the log mentions "os error 4551"
 
 ## Android blocks the install {#android}
 
-The phone app isn't from the Play Store. Android checks with you first.
-
 The browser says the file might be harmful
 : Tap **Download anyway**.
 
@@ -82,4 +80,4 @@ If you can't install the app on this phone at all, one with Android 12 or newer 
 
 ## Back to setup {#back}
 
-Carry on with [Windows](@/guides/phone-webcam-windows.md) or [Linux](@/guides/phone-webcam-linux.md#phone). For an iPhone there's [the LensLink app or its browser](@/guides/iphone-webcam.md).
+Carry on with [Windows](@/guides/phone-webcam-windows.md) or [Linux](@/guides/phone-webcam-linux.md#phone).

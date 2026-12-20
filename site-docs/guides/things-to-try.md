@@ -1,7 +1,7 @@
 +++
 title = "Things to try with Telescope"
 description = "Night sky, field monitor, watching animals, a microscope, a teleprompter and other things to do with a phone camera."
-weight = 17
+weight = 18
 
 [extra]
 nav = "Things to try"
@@ -58,7 +58,7 @@ A phone left outside needs power and a dry spot. **Wait for my computer** in the
 
 ### Use a phone from far away {#use-a-phone-from-far-away}
 
-Telescope doesn't care where the phone is, as long as the two can reach each other. [Tailscale](https://tailscale.com) is the easy way there. It gives every device an address that works from anywhere, and Telescope knows how to use it.
+[Tailscale](https://tailscale.com) gives the phone and the computer addresses that work from anywhere and Telescope knows how to use them.
 
 {% <pictures> %}
 {{ <picture src="steps/far-away.webp" alt="A phone at the cottage and a computer at home, connected" /> }}

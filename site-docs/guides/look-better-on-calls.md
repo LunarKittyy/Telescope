@@ -1,7 +1,7 @@
 +++
 title = "Look better on video calls: Telescope"
 description = "Light, exposure, white balance and where to put the phone for a better picture on calls."
-weight = 8
+weight = 9
 
 [extra]
 nav = "Look better on calls"

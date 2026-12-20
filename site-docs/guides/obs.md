@@ -1,7 +1,7 @@
 +++
 title = "Use Telescope with OBS"
 description = "Use Telescope in OBS as a webcam or a video source. Spout, PipeWire, Flatpak."
-weight = 7
+weight = 8
 
 [extra]
 nav = "Telescope with OBS"

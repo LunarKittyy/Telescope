@@ -17,8 +17,6 @@ checked = "6beabcc61"
 
 ## Switching plugins on and off {#switching-plugins-on-and-off}
 
-The camera controls, transforms, the microphone, the wait screen and keyboard shortcuts are all plugins.
-
 1. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}.
 2. Flip the switch on a plugin's tile. Telescope lists what will go missing.
 3. Click **Restart now** at the bottom. A running stream stops for a few seconds. The plugin's card appears after the restart.
@@ -26,13 +24,13 @@ The camera controls, transforms, the microphone, the wait screen and keyboard sh
 {{ <shot src="steps/settings-plugins.webp" alt="The Plugins tab in settings, with a switch for each plugin and a Restart now button at the bottom" /> }}
 
 Groups
-: **Sources**, **Camera**, **Look**, **People**, **Preview tools**, **On screen**, **Sound**, **Streaming** and **Extras**. The colours are the ones their cards have in the main window.
+: **Sources**, **Camera**, **Look**, **People**, **Preview tools**, **On screen**, **Sound**, **Streaming** and **Extras**.
 
 Finding one
 : **Search plugins** looks through names and descriptions. **All**, **On** and **Off** filter the list.
 
 Your settings
-: Switching a plugin off deletes nothing. Switching it on again brings it all back.
+: Switching a plugin off keeps its settings.
 
 Reset to defaults
 : Returns the built-in plugins to the standard set, optional ones off and the rest on.
@@ -101,7 +99,7 @@ The new version runs from the next start, and the bar at the bottom counts it. E
 
 ## When a plugin crashes {#when-a-plugin-crashes}
 
-It's switched off until you next start Telescope and a banner names it. Whatever it added goes away and its tile reads **Stopped after an error**. The diagnostics under **Updates & About** in settings have the details. Devices and connection, Advanced settings and Updates carry on. If the plugin was hiding part of the picture, such as Privacy blur or the wait screen, Telescope closes instead so nothing hidden shows.
+It's switched off until you next start Telescope and a banner names it. Whatever it added goes away and its tile reads **Stopped after an error**. The diagnostics under **Updates & About** in settings have the details. If the plugin was hiding part of the picture, such as Privacy blur or the wait screen, Telescope closes instead so nothing hidden shows.
 
 ## When an added plugin won't switch on {#when-an-added-plugin-wont-switch-on}
 

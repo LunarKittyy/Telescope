@@ -8,7 +8,7 @@ nav = "Colour grading and filters"
 group = "Picture"
 hint = "Wheels, curves, LUTs and filters"
 h1 = "Colour grading and filters"
-lede = "Everything that changes the look of the picture. Both run on the computer and work with any phone, a webcam or a browser."
+lede = "Everything that changes the look of the picture."
 describes = "5.4"
 meta = "Looking for steps? [Colour grade your picture](@/guides/colour-grading.md) has them."
 next = ["guides/colour-grading.md", "reference/effects.md", "reference/camera.md"]
@@ -50,7 +50,7 @@ Keys
 
 ## Filters {#filters}
 
-The basic filters of a photo editor. Switch **Filters** on in Settings, under **Plugins**{{ <button_icon name="plug" /> }} (**Look**), then press **Restart now**. A filter at 0 is off and costs nothing. The switch at the top of the card sets them all aside. Each phone has its own settings and presets save them. No download needed, except for skin smoothing.
+Switch **Filters** on in Settings, under **Plugins**{{ <button_icon name="plug" /> }} (**Look**), then press **Restart now**. A filter at 0 is off and costs nothing. The switch at the top of the card sets them all aside. Each phone has its own settings and presets save them.
 
 Denoise
 : Smooths noise without touching the edges. **Over time** also averages still parts of the picture with the frames before, which cleans up a dim room far better than blurring. Moving things are left out to avoid ghosts.

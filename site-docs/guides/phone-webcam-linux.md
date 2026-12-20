@@ -8,7 +8,7 @@ nav = "Linux with an Android phone"
 group = "Set up"
 hint = "From nothing installed to a picture in a call"
 h1 = "Your Android phone as a webcam on Linux"
-lede = "Telescope makes the phone's camera show up as a normal webcam in Discord, Zoom, OBS and other apps. It's free. This page goes from nothing installed to a picture in a call."
+lede = "Telescope makes the phone's camera show up as a normal webcam in Discord, Zoom, OBS and other apps. It's free."
 meta = "Not your setup? [Windows](@/guides/phone-webcam-windows.md), [iPhone](@/guides/iphone-webcam.md) or [a webcam or DSLR](@/guides/webcam-capture-card-dslr.md)"
 next = ["guides/look-better-on-calls.md", "guides/keep-the-phone-streaming.md", "guides/phone-microphone.md", "reference/camera.md"]
 covers = ["tools/install.sh", "rust/crates/outputs/src/linux_setup.rs"]
@@ -107,11 +107,12 @@ The app isn't from the Play Store. Android checks with you before installing it.
 {{ <picture src="steps/android-install.webp" alt="Android asking whether to install this app, with Install outlined" caption="Then install" /> }}
 {% </pictures> %}
 
-If you can't install the app on this phone at all, one with Android 12 or newer can stream over the cable without it. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls.
-
 {% <trouble> %}
 I have an iPhone
 : Use [the LensLink app or its browser](@/guides/iphone-webcam.md) instead.
+
+I can't install apps on this phone
+: With Android 12 or newer it can stream over a cable without the app. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls.
 
 Android won't install it
 : See [Android blocks the install](@/troubleshooting/install-blocked.md#android).
