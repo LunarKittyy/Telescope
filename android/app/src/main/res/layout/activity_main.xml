@@ -16,13 +16,20 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="56dp"
-        android:orientation="horizontal"
+        android:orientation="vertical"
         android:background="?attr/tsChrome"
         android:paddingStart="16dp"
         android:paddingEnd="12dp"
         android:paddingTop="4dp"
-        android:paddingBottom="4dp"
-        android:gravity="center_vertical">
+        android:paddingBottom="4dp">
+
+        <!-- Name and Settings on top, the two screens it opens below: with their words they don't fit beside the name at large text sizes -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
 
         <ImageView
             android:layout_width="28dp"
@@ -41,40 +48,6 @@
             android:ellipsize="end"
             android:textAppearance="@style/TextAppearance.Telescope.AppTitle" />
 
-        <!-- Only while streaming (MainActivity.updateStatusText); left of Preview so Preview keeps the corner -->
-        <com.telescope.LookButton
-            android:id="@+id/btnBlackScreen"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:minWidth="48dp"
-            android:minHeight="48dp"
-            android:padding="0dp"
-            android:insetLeft="4dp"
-            android:insetRight="4dp"
-            android:insetTop="4dp"
-            android:insetBottom="4dp"
-            android:contentDescription="@string/black_screen_button"
-            app:icon="@drawable/ic_moon"
-            app:iconSize="16dp"
-            app:iconPadding="0dp"
-            app:iconGravity="textStart" />
-
-        <!-- Says what it opens, since no icon reads as "the camera's view" on its own -->
-        <com.telescope.LookButton
-            android:id="@+id/btnPreview"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:paddingStart="14dp"
-            android:paddingEnd="16dp"
-            android:insetTop="4dp"
-            android:insetBottom="4dp"
-            android:text="@string/preview_button"
-            android:contentDescription="@string/open_preview"
-            app:icon="@drawable/ic_eye"
-            app:iconSize="16dp"
-            app:iconPadding="6dp" />
-
         <!-- Look and About: the desktop opens its Settings from the same corner of the top bar -->
         <com.telescope.LookButton
             android:id="@+id/btnSettings"
@@ -92,6 +65,48 @@
             app:iconSize="16dp"
             app:iconPadding="0dp"
             app:iconGravity="textStart" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="end|center_vertical">
+
+        <!-- Named like the screen it opens -->
+        <com.telescope.LookButton
+            android:id="@+id/btnBlackScreen"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:insetTop="4dp"
+            android:insetBottom="4dp"
+            android:maxLines="1"
+            android:text="@string/black_screen_button"
+            app:icon="@drawable/ic_moon"
+            app:iconSize="16dp"
+            app:iconPadding="6dp" />
+
+        <!-- Says what it opens, since no icon reads as "the camera's view" on its own -->
+        <com.telescope.LookButton
+            android:id="@+id/btnPreview"
+            android:layout_marginStart="4dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="16dp"
+            android:insetTop="4dp"
+            android:insetBottom="4dp"
+            android:text="@string/preview_button"
+            android:contentDescription="@string/open_preview"
+            app:icon="@drawable/ic_eye"
+            app:iconSize="16dp"
+            app:iconPadding="6dp" />
+
+        </LinearLayout>
 
     </LinearLayout>
 
