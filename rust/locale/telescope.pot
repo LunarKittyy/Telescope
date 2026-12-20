@@ -998,6 +998,9 @@ msgstr ""
 msgid "Cinema tools"
 msgstr ""
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr ""
 
@@ -3259,6 +3262,9 @@ msgstr ""
 msgid "Match failed"
 msgstr ""
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr ""
 
@@ -4601,6 +4607,9 @@ msgstr ""
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr ""
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr ""
 
@@ -5169,6 +5178,9 @@ msgstr ""
 msgid "Set Focus to Manual to use this"
 msgstr ""
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr ""
 
@@ -5266,6 +5278,9 @@ msgid "Set the shutter speed for the photo."
 msgstr ""
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
+msgstr ""
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
 msgstr ""
 
 msgid "Set the size and frame rate back to default."

@@ -1006,6 +1006,9 @@ msgstr "クロマキー許容度"
 msgid "Cinema tools"
 msgstr "シネマ ツール"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "明瞭度"
 
@@ -3262,6 +3265,9 @@ msgstr "マッチ"
 msgid "Match failed"
 msgstr "マッチ失敗"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "商用電源周波数に合わせて、照明のちらつきやバンディングを防ぎます。"
 
@@ -4601,6 +4607,9 @@ msgstr "フレームレートを下げずにノイズを低減します。"
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "レンズの光学式手ぶれ補正で揺れを軽減します。"
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "軽減"
 
@@ -5166,6 +5175,9 @@ msgstr "使用するには露出を手動に設定してください"
 msgid "Set Focus to Manual to use this"
 msgstr "使用するにはフォーカスを手動に設定してください"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "使用するにはホワイト バランスを手動に設定してください"
 
@@ -5264,6 +5276,9 @@ msgstr "この写真のシャッター速度を設定します。"
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "この写真のシャッター速度を設定します。ISOは、下で設定しない限りカメラの値を使います。シャッターが開いている間、映像は一時停止します。"
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "サイズとフレームレートをデフォルトに戻します。"

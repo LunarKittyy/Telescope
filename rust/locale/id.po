@@ -1006,6 +1006,9 @@ msgstr "Toleransi chroma key"
 msgid "Cinema tools"
 msgstr "Alat sinema"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Kejernihan"
 
@@ -3262,6 +3265,9 @@ msgstr "Cocokkan"
 msgid "Match failed"
 msgstr "Pencocokan gagal"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Samakan dengan frekuensi listrik Anda untuk menghentikan lampu berkedip atau bergaris."
 
@@ -4601,6 +4607,9 @@ msgstr "Kurangi noise tanpa menurunkan frame rate."
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Kurangi guncangan dengan stabilisasi optik pada lensa."
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "Dikurangi"
 
@@ -5166,6 +5175,9 @@ msgstr "Atur Eksposur ke Manual untuk menggunakan ini"
 msgid "Set Focus to Manual to use this"
 msgstr "Atur Fokus ke Manual untuk menggunakan ini"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Atur White balance ke Manual untuk menggunakan ini"
 
@@ -5264,6 +5276,9 @@ msgstr "Atur kecepatan shutter untuk foto."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Atur kecepatan shutter untuk foto. ISO mengikuti kamera kecuali Anda mengaturnya di bawah. Video dijeda selama shutter terbuka."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Kembalikan ukuran dan frame rate ke default."

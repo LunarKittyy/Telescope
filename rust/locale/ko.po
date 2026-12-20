@@ -1006,6 +1006,9 @@ msgstr "크로마키 허용 오차"
 msgid "Cinema tools"
 msgstr "시네마 도구"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "명료도"
 
@@ -3262,6 +3265,9 @@ msgstr "일치"
 msgid "Match failed"
 msgstr "일치 실패"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "조명의 깜빡임이나 줄무늬 현상을 방지하려면 전원 주파수를 맞추세요."
 
@@ -4601,6 +4607,9 @@ msgstr "프레임 레이트를 낮추지 않고 노이즈를 줄여요."
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "렌즈의 광학 손떨림 보정으로 흔들림을 줄여요."
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "줄임"
 
@@ -5166,6 +5175,9 @@ msgstr "사용하려면 노출을 수동으로 설정하세요"
 msgid "Set Focus to Manual to use this"
 msgstr "사용하려면 초점을 수동으로 설정하세요"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "사용하려면 화이트 밸런스를 수동으로 설정하세요"
 
@@ -5264,6 +5276,9 @@ msgstr "사진의 셔터 속도를 설정해요."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "사진의 셔터 속도를 설정해요. 아래에서 ISO를 설정하지 않으면 카메라 값을 써요. 셔터가 열려 있는 동안 영상은 일시 중지돼요."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "크기와 프레임 레이트를 기본값으로 되돌려요."

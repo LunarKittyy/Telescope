@@ -1007,6 +1007,9 @@ msgstr "Tolerância do chroma key"
 msgid "Cinema tools"
 msgstr "Ferramentas de cinema"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Claridade"
 
@@ -3268,6 +3271,9 @@ msgstr "Combinar"
 msgid "Match failed"
 msgstr "Falha ao combinar"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Ajuste de acordo com a frequência da rede elétrica para evitar que as luzes pisquem ou causem faixas."
 
@@ -4610,6 +4616,9 @@ msgstr "Reduz o ruído sem diminuir a taxa de quadros."
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Reduz tremores com a estabilização óptica na lente."
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "Reduzido"
 
@@ -5178,6 +5187,9 @@ msgstr "Defina a Exposição como Manual para usar isto"
 msgid "Set Focus to Manual to use this"
 msgstr "Defina o Foco como Manual para usar isto"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Defina o Balanço de branco como Manual para usar isto"
 
@@ -5276,6 +5288,9 @@ msgstr "Defina a velocidade do obturador da foto."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Defina a velocidade do obturador da foto. O ISO é o da câmera, a menos que você defina abaixo. O vídeo pausa enquanto o obturador está aberto."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Redefina o tamanho e a taxa de quadros para o padrão."

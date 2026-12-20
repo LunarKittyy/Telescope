@@ -165,8 +165,8 @@ impl Snapshot {
     }
 
     fn camera(&self, name: &str, factor: Option<f64>) -> Value {
-        // "0.5x Ultra Wide" for "Ultra Wide (0.5×)": the tiles show a number apart from the words
-        let words = clean_name(name.split(" (").next().unwrap_or(name));
+        // "0.5x Ultrawide" for "Ultra Wide (0.5×)": the tiles show a number apart from the words
+        let words = clean_name(name.split(" (").next().unwrap_or(name)).replace("Ultra Wide", "Ultrawide");
         let shown = factor.map_or_else(|| clean_name(name), |f| format!("{}x {words}", (f * 10.0).round() / 10.0));
         let ((iso_min, iso_max), (shutter_min, shutter_max)) = (self.iso_range.unwrap_or((50, 6400)), self.shutter_range.unwrap_or((100_000, 1_000_000_000)));
         let steps = self.bias.map_or(EV_STEPS, |b| b.abs().max(EV_STEPS));

@@ -1006,6 +1006,9 @@ msgstr "Chroma key-tolerans"
 msgid "Cinema tools"
 msgstr "Filmverktyg"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Klarhet"
 
@@ -3267,6 +3270,9 @@ msgstr "Matcha"
 msgid "Match failed"
 msgstr "Matchning misslyckades"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Matcha elnätets frekvens för att förhindra att lampor flimrar eller ger ränder."
 
@@ -4609,6 +4615,9 @@ msgstr "Minska bruset utan att sänka bildfrekvensen."
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Minska skakningar med optisk bildstabilisering i objektivet."
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "Reducerad"
 
@@ -5177,6 +5186,9 @@ msgstr "Ställ Exponering på Manuell för att använda det här"
 msgid "Set Focus to Manual to use this"
 msgstr "Ställ Fokus på Manuell för att använda det här"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Ställ Vitbalans på Manuell för att använda det här"
 
@@ -5275,6 +5287,9 @@ msgstr "Ställ in slutartiden för fotot."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Ställ in slutartiden för fotot. ISO är kamerans om du inte ställer in den nedan. Videon pausas medan slutaren är öppen."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Återställ storlek och bildfrekvens till standard."

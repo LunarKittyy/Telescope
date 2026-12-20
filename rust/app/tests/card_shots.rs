@@ -83,6 +83,28 @@ fn camera_props() -> Json {
     })
 }
 
+/// The Camera card for a phone that runs LensLink, which has fewer controls and some of its own.
+fn other_app_camera() -> CameraControl {
+    use telescope_core::event::Event;
+    let mut host = telescope_core::testing::FakeHost::new();
+    let mut card = CameraControl::new();
+    let lens = |id: &str, label: &str, current: bool| json!({
+        "id": id, "logicalId": null, "label": label, "current": current, "hwLevel": "", "isoMin": 34, "isoMax": 3264, "shutterMinNs": 100_000,
+        "shutterMaxNs": 33_000_000, "aeCompMin": -30, "aeCompMax": 30, "aeCompStep": 0.1, "supportsManualSensor": true, "supportsManualWB": true,
+        "supportsManualFocus": true, "minFocusDistance": 10.0, "supportsFlash": true, "hasOis": true,
+    });
+    let state = json!({
+        "missing_controls": ["low_light", "black_level_lock", "noise_reduction", "sharpening"],
+        "cameras": [lens("uw", "0.5x Ultrawide", false), lens("main", "1x Main", true), lens("tele", "3x Telephoto", false)],
+        "auto": false, "exposure_half": "shutter", "exposure_halves": true, "shutter_ns": 8_000_000, "frame_iso": 320, "frame_shutter_ns": 8_000_000,
+        "focus_mode": "continuous", "ae_comp": 3, "ois": true, "stabilization": "standard", "anti_flicker": "50",
+    });
+    card.on_event(&mut host, &Event::SourceSelected { source_id: "lenslink:1".into() });
+    card.on_event(&mut host, &Event::StreamState { source_id: "lenslink:1".into(), state: state.clone() });
+    card.on_phone_state(&mut host, &state);
+    card
+}
+
 /// The Connection card has no plugin to ask for it here, so it is taken from its file.
 fn connection_card() -> (String, String, Json) {
     let source = include_str!("../../crates/link/ui/connection.slint");
@@ -126,6 +148,7 @@ fn camera_shots() {
     // The widest stops a dial shows, in the middle
     shoot(&dir, "camera-fast", &camera, &[camera_props(), json!({"exposure-mode": 1, "iso-enabled": true, "shutter-enabled": true,
         "iso-stops": ["3200", "6400", "12800"], "iso-index": 1, "shutter-stops": ["1/2000", "1/4000", "1/8000"], "shutter-index": 2})]);
+    shoot(&dir, "camera-other-app", &card_of(&mut other_app_camera(), "camera"), &[]);
     shoot(&dir, "camera-waiting", &camera, &[json!({
         "active": true, "lenses": [], "info": "", "lens-placeholder": "Start streaming to load lenses", "lens-columns": 3,
         "low-light": {"checked": false, "enabled": false, "tip": "Start streaming to use low light"},

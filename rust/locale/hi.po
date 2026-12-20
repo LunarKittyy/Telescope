@@ -1007,6 +1007,9 @@ msgstr "क्रोमा की टॉलरेंस"
 msgid "Cinema tools"
 msgstr "सिनेमा टूल्स"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "क्लैरिटी"
 
@@ -3268,6 +3271,9 @@ msgstr "मैच करें"
 msgid "Match failed"
 msgstr "मैच विफल रहा"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "लाइट्स के टिमटिमाने या बैंडिंग को रोकने के लिए अपनी मेन्स फ़्रीक्वेंसी से मिलाएँ."
 
@@ -4610,6 +4616,9 @@ msgstr "फ़्रेम रेट कम किए बिना नॉइज�
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "लेंस में मौजूद ऑप्टिकल इमेज स्टेबलाइज़ेशन से कंपन कम करें."
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "कम"
 
@@ -5178,6 +5187,9 @@ msgstr "इसे इस्तेमाल करने के लिए एक�
 msgid "Set Focus to Manual to use this"
 msgstr "इसे इस्तेमाल करने के लिए फ़ोकस को मैनुअल पर सेट करें"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "इसे इस्तेमाल करने के लिए व्हाइट बैलेंस को मैनुअल पर सेट करें"
 
@@ -5276,6 +5288,9 @@ msgstr "फ़ोटो के लिए शटर स्पीड सेट क
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "फ़ोटो के लिए शटर स्पीड सेट करें. नीचे सेट न करें तो ISO कैमरे का रहेगा. शटर खुला होने पर वीडियो रुक जाता है."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "साइज़ और फ़्रेम रेट को वापस डिफ़ॉल्ट पर सेट करें."

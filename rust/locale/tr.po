@@ -1007,6 +1007,9 @@ msgstr "Chroma key toleransı"
 msgid "Cinema tools"
 msgstr "Sinema araçları"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Netlik"
 
@@ -3268,6 +3271,9 @@ msgstr "Eşle"
 msgid "Match failed"
 msgstr "Eşleme başarısız oldu"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Işıkların titremesini veya şeritlenmesini durdurmak için şebeke frekansınla eşleştir."
 
@@ -4610,6 +4616,9 @@ msgstr "Kare hızını düşürmeden gürültüyü azalt."
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Lensteki optik sabitleme ile sarsıntıyı azalt."
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "Azaltılmış"
 
@@ -5178,6 +5187,9 @@ msgstr "Bunu kullanmak için Pozlama'yı Manuel yap"
 msgid "Set Focus to Manual to use this"
 msgstr "Bunu kullanmak için Odak'ı Manuel yap"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Bunu kullanmak için Beyaz dengesi'ni Manuel yap"
 
@@ -5276,6 +5288,9 @@ msgstr "Fotoğraf için enstantaneyi ayarla."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Fotoğraf için enstantaneyi ayarla. Aşağıda ayarlamazsan ISO kameranınki olur. Enstantane açıkken video duraklar."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Boyutu ve kare hızını varsayılana sıfırla."

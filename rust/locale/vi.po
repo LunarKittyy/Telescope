@@ -1006,6 +1006,9 @@ msgstr "Dung sai Chroma key"
 msgid "Cinema tools"
 msgstr "Công cụ điện ảnh"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Độ rõ"
 
@@ -3262,6 +3265,9 @@ msgstr "Khớp"
 msgid "Match failed"
 msgstr "Khớp thất bại"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Khớp với tần số điện lưới của bạn để ngăn đèn nhấp nháy hoặc bị sọc."
 
@@ -4601,6 +4607,9 @@ msgstr "Giảm nhiễu mà không làm giảm tốc độ khung hình."
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Giảm rung lắc bằng tính năng chống rung quang học trong ống kính."
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "Giảm"
 
@@ -5166,6 +5175,9 @@ msgstr "Đặt Độ phơi sáng thành Thủ công để dùng mục này"
 msgid "Set Focus to Manual to use this"
 msgstr "Đặt Lấy nét thành Thủ công để dùng mục này"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Đặt Cân bằng trắng thành Thủ công để dùng mục này"
 
@@ -5264,6 +5276,9 @@ msgstr "Đặt tốc độ màn trập cho ảnh."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Đặt tốc độ màn trập cho ảnh. ISO do camera quyết định trừ khi bạn đặt bên dưới. Video tạm dừng trong khi màn trập đang mở."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Đặt lại kích thước và tốc độ khung hình về mặc định."

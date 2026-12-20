@@ -26,6 +26,26 @@ export component CameraCard inherits Card {
     in property <[string]> exposure-tips;
     in property <[string]> wb-tips;
     in property <[string]> focus-tips;
+    // What the phone has of the controls below: one with another app than ours lacks some
+    in property <bool> has-exposure: true;
+    in property <bool> has-brightness: true;
+    in property <bool> has-white-balance: true;
+    in property <bool> has-focus: true;
+    in property <bool> has-stabilization: true;
+    in property <bool> has-low-light: true;
+    in property <bool> has-black-level-lock: true;
+    in property <bool> has-torch: true;
+    in property <bool> has-noise-reduction: true;
+    in property <bool> has-sharpening: true;
+    in property <bool> has-anti-flicker;
+    // ISO and shutter can each be set with the other on auto
+    in property <bool> exposure-halves;
+    // Stabilisation has modes, so it's a row of its own and not a tile
+    in property <bool> stabilization-modes;
+    in property <int> stabilization-mode: -1;
+    in property <int> anti-flicker: -1;
+    callback stabilization-picked(int);
+    callback anti-flicker-picked(int);
     in property <string> lens-placeholder;
     // What the lens can do, quietly in the header ("Full manual control"), with the details for a tooltip
     in property <string> info;
@@ -166,7 +186,7 @@ export component CameraCard inherits Card {
         }
     }
 
-    RailRow {
+    if has-exposure: RailRow {
         icon: Icons.exposure;
         label: @tr("Exposure");
         tip-detail: @tr("Let the phone pick the exposure or set ISO and shutter speed yourself.");
@@ -177,16 +197,16 @@ export component CameraCard inherits Card {
             hue: root.hue;
             shortcut: "camera.exposure_mode";
             label: @tr("Exposure");
-            items: [@tr("Auto"), exposure-hold ? @tr("Hold") : @tr("Manual")];
-            disabled: [!active || exposure-disabled[0], !active || exposure-disabled[1]];
-            tips: [@tr("Auto"), exposure-hold ? @tr("Hold") : @tr("Manual")];
-            tip-details: ["", exposure-tips[1]];
+            items: exposure-halves ? [@tr("Auto"), @tr("Manual"), "ISO", @tr("Shutter")] : [@tr("Auto"), exposure-hold ? @tr("Hold") : @tr("Manual")];
+            disabled: exposure-halves ? [!active, !active, !active, !active] : [!active || exposure-disabled[0], !active || exposure-disabled[1]];
+            tips: exposure-halves ? [@tr("Auto"), @tr("Manual"), "ISO", @tr("Shutter")] : [@tr("Auto"), exposure-hold ? @tr("Hold") : @tr("Manual")];
+            tip-details: exposure-halves ? ["", "", @tr("Set ISO yourself and let the phone pick the shutter speed."), @tr("Set the shutter speed yourself and let the phone pick ISO.")] : ["", exposure-tips[1]];
             current: exposure-mode;
             picked(i) => { exposure-picked(i); }
         }
     }
     // Always there, dim in Auto and lit in Manual. One above the other: side by side a dial is too narrow to say 1/8000 or 12800 in full
-    RailRow {
+    if has-exposure: RailRow {
         icon: Icons.grain;
         label: "ISO";
         tip-detail: iso-enabled ? @tr("Higher ISO makes the picture brighter but grainier.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
@@ -212,7 +232,7 @@ export component CameraCard inherits Card {
             typed(text) => { iso-typed(text); }
         }
     }
-    RailRow {
+    if has-exposure: RailRow {
         icon: Icons.timer;
         label: @tr("Shutter");
         tip-detail: shutter-enabled ? @tr("Slower shutter speeds make the picture brighter but blur movement.") : exposure-tips[1] != "" ? exposure-tips[1] : @tr("Set Exposure to Manual to use this");
@@ -238,7 +258,7 @@ export component CameraCard inherits Card {
             typed(text) => { shutter-typed(text); }
         }
     }
-    RailRow {
+    if has-brightness: RailRow {
         icon: Icons.sun;
         label: @tr("Brightness");
         tip-detail: ae-enabled ? @tr("Make the picture brighter or darker than the phone's automatic exposure.") : @tr("Only used in Auto exposure.");
@@ -264,7 +284,7 @@ export component CameraCard inherits Card {
             typed(text) => { ae-typed(text); }
         }
     }
-    RailRow {
+    if has-white-balance: RailRow {
         icon: Icons.thermometer;
         label: @tr("White balance");
         tip-detail: @tr("Let the phone set the white balance or set it yourself.");
@@ -284,7 +304,7 @@ export component CameraCard inherits Card {
         }
     }
     // Two ordinary sliders: colour correction never snaps
-    RailRow {
+    if has-white-balance: RailRow {
         has-icon: false;
         enabled: active;
         Slider {
@@ -305,7 +325,7 @@ export component CameraCard inherits Card {
             moved(v) => { kelvin-moved(v); }
         }
     }
-    RailRow {
+    if has-white-balance: RailRow {
         has-icon: false;
         enabled: active;
         Slider {
@@ -326,7 +346,7 @@ export component CameraCard inherits Card {
             moved(v) => { tint-moved(v); }
         }
     }
-    RailRow {
+    if has-focus: RailRow {
         icon: Icons.focus;
         label: @tr("Focus");
         tip-detail: @tr("Let the phone focus automatically, click the preview to focus on a point or set the distance yourself.");
@@ -345,7 +365,7 @@ export component CameraCard inherits Card {
             picked(i) => { focus-picked(i); }
         }
     }
-    RailRow {
+    if has-focus: RailRow {
         has-icon: false;
         enabled: active;
         Slider {
@@ -365,15 +385,50 @@ export component CameraCard inherits Card {
             typed(text) => { focus-typed(text); }
         }
     }
-    RailRow {
+    if stabilization-modes && has-stabilization: RailRow {
+        icon: Icons.stabilize;
+        label: @tr("Stabilisation");
+        tip-detail: @tr("Reduce shake. Cinematic is smoother but crops the picture more.");
+        hue: root.hue;
+        enabled: active;
+        changed: stabilization-mode != 1;
+        Segmented {
+            hue: root.hue;
+            shortcut: "camera.stabilization";
+            label: @tr("Stabilisation");
+            items: [@tr("Off"), @tr("Standard"), @tr("Cinematic")];
+            disabled: [!active, !active, !active];
+            tips: [@tr("Off"), @tr("Standard"), @tr("Cinematic")];
+            current: stabilization-mode;
+            picked(i) => { stabilization-picked(i); }
+        }
+    }
+    if has-anti-flicker: RailRow {
+        icon: Icons.bolt;
+        label: @tr("Anti-flicker");
+        tip-detail: @tr("Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic.");
+        hue: root.hue;
+        enabled: active;
+        changed: anti-flicker != 0;
+        Segmented {
+            hue: root.hue;
+            label: @tr("Anti-flicker");
+            items: [@tr("Auto"), @tr("50 Hz"), @tr("60 Hz")];
+            disabled: [!active, !active, !active];
+            tips: [@tr("Auto"), @tr("50 Hz"), @tr("60 Hz")];
+            current: anti-flicker;
+            picked(i) => { anti-flicker-picked(i); }
+        }
+    }
+    if has-torch || !stabilization-modes: RailRow {
         icon: Icons.sliders;
         label: @tr("Image");
         hue: root.hue;
         enabled: active;
-        changed: !ois.checked || low-light.checked || black-level-lock.checked || torch.checked;
+        changed: (!stabilization-modes && !ois.checked) || low-light.checked || black-level-lock.checked || torch.checked;
         VerticalLayout {
             spacing: Theme.gap;
-            HorizontalLayout {
+            if !stabilization-modes: HorizontalLayout {
                 spacing: Theme.gap;
                 ToggleTile {
                     icon: Icons.stabilize;
@@ -400,7 +455,7 @@ export component CameraCard inherits Card {
             }
             HorizontalLayout {
                 spacing: Theme.gap;
-                ToggleTile {
+                if has-black-level-lock: ToggleTile {
                     icon: Icons.lock;
                     shortcut: "camera.black_level_lock";
                     text: @tr("Black level lock");
@@ -411,7 +466,7 @@ export component CameraCard inherits Card {
                     checked: black-level-lock.checked;
                     toggled(on) => { bll-toggled(on); }
                 }
-                ToggleTile {
+                if has-torch: ToggleTile {
                     icon: Icons.torch;
                     shortcut: "camera.torch";
                     text: @tr("Torch");
@@ -425,7 +480,7 @@ export component CameraCard inherits Card {
             }
         }
     }
-    RailRow {
+    if has-noise-reduction: RailRow {
         icon: Icons.grain;
         label: @tr("Noise reduction");
         tip-detail: @tr("Smooth out grain in the picture.");
@@ -444,7 +499,7 @@ export component CameraCard inherits Card {
             picked(i) => { nr-picked(i); }
         }
     }
-    RailRow {
+    if has-sharpening: RailRow {
         icon: Icons.sharpen;
         label: @tr("Sharpening");
         tip-detail: @tr("Make edges look crisper.");

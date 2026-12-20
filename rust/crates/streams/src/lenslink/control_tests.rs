@@ -133,7 +133,7 @@ fn whatever_a_phone_says_makes_a_state_the_window_takes() {
         assert!(state.to_string().len() < 16 * 1024);
     }
     let state = state::Snapshot::parse(&full()).to_state();
-    assert_eq!((&state["cameras"][0]["label"], &state["cameras"][1]["isoMax"]), (&json!("0.5x Ultra Wide"), &json!(3264)));
+    assert_eq!((&state["cameras"][0]["label"], &state["cameras"][1]["isoMax"]), (&json!("0.5x Ultrawide"), &json!(3264)));
     assert_eq!((&state["iso"], &state["frame_iso"], &state["battery"]), (&Value::Null, &json!(320), &json!(81)));
 }
 

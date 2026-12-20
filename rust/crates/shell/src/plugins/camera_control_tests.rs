@@ -1979,3 +1979,67 @@ fn a_tint_edit_on_a_phone_set_manual_saves_the_kelvin_that_went_out_with_it() {
     let saved = r.cam.get_config();
     assert_eq!((saved["wb_manual"].clone(), saved["wb_kelvin"].clone(), saved["wb_tint"].clone()), (json!(true), json!(3300), json!(15)));
 }
+
+/// A LensLink phone's state, as its source tells it.
+fn other_app() -> Value {
+    json!({
+        "missing_controls": ["low_light", "black_level_lock", "noise_reduction", "sharpening"],
+        "cameras": [{"id": "Main (Wide)", "logicalId": null, "label": "1x Main", "current": true, "hwLevel": "", "isoMin": 34, "isoMax": 3264,
+                     "shutterMinNs": 100_000, "shutterMaxNs": 33_000_000, "aeCompMin": -30, "aeCompMax": 30, "aeCompStep": 0.1,
+                     "supportsManualSensor": true, "supportsAeLock": false, "supportsManualWB": true, "supportsAwbLock": false, "supportsManualFocus": true,
+                     "supportsAfLock": false, "minFocusDistance": 10.0, "supportsFlash": true, "hasOis": true}],
+        "auto": true, "exposure_half": "", "exposure_halves": true, "iso": null, "shutter_ns": null, "frame_iso": 320, "frame_shutter_ns": 10_000_000,
+        "wb_manual": false, "wb_mode": "auto", "focus_mode": "continuous", "focus_distance": 0.0, "lens_focus": 6.0, "ae_comp": 0, "ois": true,
+        "nr_mode": 1, "edge_mode": 1, "black_level_lock": false, "torch": false, "stabilization": "standard", "anti_flicker": "auto",
+        "revs": {"exposure": 1, "wb": 1, "focus": 1, "zoom": 1, "lens": 1}, "origin": {},
+    })
+}
+
+#[test]
+fn a_phone_with_another_app_gets_the_controls_it_has() {
+    let mut h = telescope_core::testing::FakeHost::new();
+    let mut c = CameraControl::new();
+    c.on_event(&mut h, &Event::SourceSelected { source_id: "lenslink:1".into() });
+    assert_eq!(c.props()["phone-only-hidden"], true, "nothing is known of it yet");
+    c.set_config(&json!({"ae_comp": 20, "anti_flicker": "50"})).unwrap();
+    c.stream = Some("lenslink://phone".into());
+    c.push_settings_to_phone();
+    assert!(c.out.bodies.contains(&json!({"action": "ae_comp", "value": 20})), "not held to another phone's range");
+    assert!(c.out.bodies.contains(&json!({"action": "anti_flicker", "value": "50"})));
+    let state = other_app();
+    c.on_event(&mut h, &Event::StreamState { source_id: "lenslink:1".into(), state: state.clone() });
+    c.on_phone_state(&mut h, &state);
+    let props = c.props();
+    for (prop, value) in [("phone-only-hidden", false), ("has-low-light", false), ("has-sharpening", false), ("has-exposure", true), ("has-torch", true),
+                          ("has-anti-flicker", true), ("stabilization-modes", true), ("exposure-halves", true)] {
+        assert_eq!(props[prop], value, "{prop}");
+    }
+    assert_eq!(c.run_action(&mut h, "camera.low_light", &json!({})), None);
+
+    // ISO by hand: what the phone froze is what the card shows and saves
+    c.out = Outbox::default();
+    c.pick_exposure(2);
+    assert_eq!(c.out.bodies, [json!({"action": "exposure_hold", "half": "iso"})]);
+    assert!(c.iso.enabled && !c.shutter.enabled && c.ae.enabled);
+    c.refresh(&mut h);
+    let mut frozen = state.clone();
+    for (key, value) in [("auto", json!(false)), ("exposure_half", json!("iso")), ("iso", json!(250)), ("revs", json!({"exposure": 2})), ("origin", json!({"exposure": "phone"}))] {
+        frozen[key] = value;
+    }
+    c.on_event(&mut h, &Event::PhonePolled { source_id: "lenslink:1".into(), session: 1, shown: true, state: frozen.clone() });
+    let saved = c.get_config();
+    assert_eq!((&saved["exp_manual"], &saved["exp_half"]), (&json!(true), &json!("iso")));
+    assert!((saved["iso"].as_f64().unwrap() - 250.0).abs() < 2.0);
+
+    // A change made on the phone shows, but isn't what the person set here
+    c.last_edit = None;
+    frozen["stabilization"] = json!("cinematic");
+    c.on_event(&mut h, &Event::PhonePolled { source_id: "lenslink:1".into(), session: 1, shown: true, state: frozen });
+    assert_eq!(c.props()["stabilization-mode"], 2);
+    assert_ne!(c.get_config()["stabilization"], "cinematic");
+
+    // Back on Auto the half is gone from the settings too
+    c.pick_exposure(0);
+    c.refresh(&mut h);
+    assert_eq!((c.get_config()["exp_manual"].clone(), c.get_config().get("exp_half")), (json!(false), None));
+}

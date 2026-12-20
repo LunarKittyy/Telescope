@@ -1008,6 +1008,9 @@ msgstr "Допуск хромакея"
 msgid "Cinema tools"
 msgstr "Киноинструменты"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Четкость"
 
@@ -3274,6 +3277,9 @@ msgstr "Подогнать"
 msgid "Match failed"
 msgstr "Сбой подгонки"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Выбери частоту электросети, чтобы лампы не мерцали и не появлялись полосы."
 
@@ -4619,6 +4625,9 @@ msgstr "Снижать шум без уменьшения частоты кад�
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Уменьшить дрожание с помощью оптической стабилизации в объективе."
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "Сокращенный"
 
@@ -5190,6 +5199,9 @@ msgstr "Для этого переключи экспозицию в ручно�
 msgid "Set Focus to Manual to use this"
 msgstr "Для этого переключи фокус в ручной режим"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Для этого переключи баланс белого в ручной режим"
 
@@ -5288,6 +5300,9 @@ msgstr "Задать выдержку для снимка."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Задать выдержку для снимка. ISO остается от камеры, пока ты не задашь его ниже. Видео ставится на паузу, пока затвор открыт."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Сбросить размер и частоту кадров до значений по умолчанию."

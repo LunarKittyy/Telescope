@@ -1006,6 +1006,9 @@ msgstr "色度键容差"
 msgid "Cinema tools"
 msgstr "影视工具"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "清晰度"
 
@@ -3262,6 +3265,9 @@ msgstr "匹配"
 msgid "Match failed"
 msgstr "匹配失败"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "匹配电网频率以防止灯光闪烁或出现条纹。"
 
@@ -4601,6 +4607,9 @@ msgstr "在不降低帧率的情况下降噪。"
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "使用镜头内的光学防抖减少画面抖动。"
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "降低"
 
@@ -5166,6 +5175,9 @@ msgstr "将“曝光”设为“手动”后方可使用"
 msgid "Set Focus to Manual to use this"
 msgstr "将“对焦”设为“手动”后方可使用"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "将“白平衡”设为“手动”后方可使用"
 
@@ -5264,6 +5276,9 @@ msgstr "设置照片的快门速度。"
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "设置照片的快门速度。除非你在下方设置了 ISO，否则 ISO 由相机决定。快门打开时，视频会暂停。"
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "将尺寸和帧率恢复为默认值。"

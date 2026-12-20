@@ -1007,6 +1007,9 @@ msgstr "Tolerancia de Chroma key"
 msgid "Cinema tools"
 msgstr "Herramientas de cine"
 
+msgid "Cinematic"
+msgstr ""
+
 msgid "Clarity"
 msgstr "Claridad"
 
@@ -3268,6 +3271,9 @@ msgstr "Igualar"
 msgid "Match failed"
 msgstr "Error al igualar"
 
+msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
+msgstr ""
+
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Ajusta la frecuencia de la red eléctrica para evitar el parpadeo de las luces o el efecto de bandas."
 
@@ -4610,6 +4616,9 @@ msgstr "Reduce el ruido sin bajar la velocidad de fotogramas."
 msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Reduce el temblor con la estabilización óptica del lente."
 
+msgid "Reduce shake. Cinematic is smoother but crops the picture more."
+msgstr ""
+
 msgid "Reduced"
 msgstr "Reducido"
 
@@ -5178,6 +5187,9 @@ msgstr "Pon Exposición en Manual para usar esto"
 msgid "Set Focus to Manual to use this"
 msgstr "Pon Enfoque en Manual para usar esto"
 
+msgid "Set ISO yourself and let the phone pick the shutter speed."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Pon Balance de blancos en Manual para usar esto"
 
@@ -5276,6 +5288,9 @@ msgstr "Define la velocidad de obturación de la foto."
 
 msgid "Set the shutter speed for the photo. ISO is the camera's unless you set it below. The video pauses while the shutter is open."
 msgstr "Define la velocidad de obturación de la foto. El ISO es el de la cámara, salvo que lo definas abajo. El video se pausa mientras el obturador está abierto."
+
+msgid "Set the shutter speed yourself and let the phone pick ISO."
+msgstr ""
 
 msgid "Set the size and frame rate back to default."
 msgstr "Restablece el tamaño y la velocidad de fotogramas a sus valores predeterminados."
