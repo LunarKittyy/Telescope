@@ -73,11 +73,20 @@
     <string name="remove_all_title">Gỡ bỏ tất cả máy tính?</string>
     <string name="remove_all_message">Không máy tính nào có thể sử dụng camera của điện thoại này cho đến khi bạn ghép đôi lại.</string>
     <string name="scan_prompt">Hướng camera vào mã ghép đôi trên máy tính của bạn</string>
+    <string name="scan_download_link">Mã này dùng để tải ứng dụng. Mã ghép đôi nằm trên máy tính, trong Thêm nguồn, mục Điện thoại có Telescope.</string>
     <string name="scan_not_pairing_code">Đó không phải là mã ghép đôi Telescope.</string>
     <string name="scan_other_version">Mã này thuộc về một phiên bản Telescope khác. Hãy cập nhật ứng dụng trên máy tính và ứng dụng này lên cùng một phiên bản rồi thử lại.</string>
     <string name="default_computer_name">Máy tính</string>
     <string name="paired_with">Đã ghép đôi với %1$s.</string>
     <string name="paired_with_your_computer">Đã ghép đôi với máy tính của bạn.</string>
+    <string name="pair_request_title">Ghép đôi với %1$s?</string>
+    <string name="pair_request_message">Chỉ chấp nhận nếu %1$s hiển thị cùng một mã.</string>
+    <string name="pair_request_again_title">Ghép đôi lại với %1$s?</string>
+    <string name="pair_request_again_message">Chỉ chấp nhận nếu %1$s hiển thị cùng một mã. Việc này sẽ thay thế lần ghép đôi trước đó.</string>
+    <string name="pair_request_finish">Giờ hãy nhấn Mã khớp nhau trên %1$s.</string>
+    <string name="pair_request_accept">Chấp nhận</string>
+    <string name="pair_request_decline">Từ chối</string>
+    <string name="pair_request_code_description">Mã %1$s</string>
     <string name="pairing_failed">Ghép đôi không thành công</string>
     <string name="pairing_unreachable">Không thể kết nối đến máy tính của bạn.</string>
     <string name="pairing_no_address">Mã không có địa chỉ nào để điện thoại này có thể thử kết nối.</string>
@@ -88,6 +97,7 @@
     <plurals name="pairing_untried">
         <item quantity="other">• còn %1$d mục chưa thử - đã dừng sau %2$d giây</item>
     </plurals>
+    <string name="pairing_advice">Kiểm tra xem điện thoại và máy tính có dùng cùng một mạng Wi-Fi không. Tường lửa trên máy tính có thể đang chặn Telescope. Nếu vậy, máy tính sẽ chỉ bạn cách cho phép. VPN đang bật có thể chặn truy cập mạng cục bộ. Hãy bật tùy chọn truy cập LAN của VPN hoặc tạm dừng VPN. Hoặc cắm điện thoại bằng cáp USB để ghép đôi mà không cần quét mã.</string>
     <string name="network_timed_out">hết thời gian chờ</string>
     <string name="network_no_route">không có tuyến đường đến máy chủ</string>
     <string name="network_refused">kết nối bị từ chối</string>
@@ -179,6 +189,7 @@
     <string name="notif_channel_streaming_desc">Hiển thị trong khi camera đang truyền phát đến máy tính của bạn</string>
     <string name="notif_channel_waiting">Đang chờ máy tính</string>
     <string name="notif_channel_waiting_desc">Hiển thị trong khi Telescope đang chờ máy tính đã ghép đôi bật camera</string>
+    <string name="notif_channel_usb">Liên kết USB với máy tính</string>
     <string name="notif_streaming_title">Truyền phát</string>
     <string name="notif_camera_streaming">Camera đang truyền phát</string>
     <string name="notif_streaming_usb">Tới %1$s qua USB</string>
@@ -186,6 +197,7 @@
     <string name="notif_mic_streaming">Micrô đang truyền phát, đã tắt camera</string>
     <string name="notif_camera_off">Camera đang tắt</string>
     <string name="notif_waiting">Đang chờ máy tính của bạn</string>
+    <string name="notif_usb_link">Đã liên kết với máy tính qua USB</string>
     <string name="notif_stop_waiting">Dừng chờ</string>
     <string name="computer_version_title">Kết nối máy tính</string>
     <string name="computer_version_different">%1$s và điện thoại này đang dùng phiên bản ứng dụng khác nhau (%2$s và %3$s).</string>

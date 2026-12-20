@@ -103,6 +103,12 @@ Avoid: utilizador, ecrã, ficheiro, telemóvel, rato, descarregar, descarregamen
 | UI control a shortcut can change | controle |
 | Get adb / Set up VA-API… | Obter adb / Configurar VA-API… |
 | Start / Stop (short buttons) | Iniciar / Parar |
+| source / Add a source | Fonte / Adicionar fonte |
+| Phone with Telescope | Celular com o Telescope |
+| Hide from the picker | Ocultar da lista de fontes |
+| Codes match | Códigos iguais |
+| USB link | Link USB |
+| Network stream | Transmissão de rede |
 
 ## Framing speeds, slowest first (keep short)
 Lesma, Lento, Manso, Calmo, Suave, Firme, Ágil, Rápido, Veloz, Raio

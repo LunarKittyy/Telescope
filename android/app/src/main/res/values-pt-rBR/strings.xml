@@ -74,11 +74,20 @@
     <string name="remove_all_title">Remover todos os computadores?</string>
     <string name="remove_all_message">Nenhum deles poderá usar a câmera deste celular até ser pareado novamente.</string>
     <string name="scan_prompt">Aponte a câmera para o código de pareamento no seu computador</string>
+    <string name="scan_download_link">Este QR code baixa o app. O código de pareamento fica no computador, em Adicionar fonte, Celular com o Telescope.</string>
     <string name="scan_not_pairing_code">Este não é um código de pareamento do Telescope.</string>
     <string name="scan_other_version">Este código é de uma versão diferente do Telescope. Atualize este app e o Telescope do computador para a mesma versão e tente novamente.</string>
     <string name="default_computer_name">Computador</string>
     <string name="paired_with">Pareado com %1$s.</string>
     <string name="paired_with_your_computer">Pareado com o seu computador.</string>
+    <string name="pair_request_title">Parear com %1$s?</string>
+    <string name="pair_request_message">Aceite só se %1$s mostrar o mesmo código.</string>
+    <string name="pair_request_again_title">Parear com %1$s de novo?</string>
+    <string name="pair_request_again_message">Aceite só se %1$s mostrar o mesmo código. Isso substitui o pareamento anterior dele.</string>
+    <string name="pair_request_finish">Agora clique em Códigos iguais em %1$s.</string>
+    <string name="pair_request_accept">Aceitar</string>
+    <string name="pair_request_decline">Recusar</string>
+    <string name="pair_request_code_description">Código %1$s</string>
     <string name="pairing_failed">Falha no pareamento</string>
     <string name="pairing_unreachable">Não foi possível conectar ao seu computador.</string>
     <string name="pairing_no_address">O código não tem nenhum endereço que este celular possa tentar.</string>
@@ -90,6 +99,7 @@
         <item quantity="one">• mais %1$d não tentado - desistiu após %2$d segundos</item>
         <item quantity="other">• mais %1$d não tentados - desistiu após %2$d segundos</item>
     </plurals>
+    <string name="pairing_advice">Confira se o celular e o computador estão no mesmo Wi-Fi. O firewall do computador pode estar bloqueando o Telescope. Se estiver, o computador mostra como permitir. Uma VPN ativa pode bloquear o acesso à rede local. Ative a opção de acesso à LAN dela ou pause a VPN. Ou conecte o celular pelo USB para parear sem escanear.</string>
     <string name="network_timed_out">tempo esgotado</string>
     <string name="network_no_route">sem rota para o host</string>
     <string name="network_refused">conexão recusada</string>
@@ -181,6 +191,7 @@
     <string name="notif_channel_streaming_desc">Exibido enquanto a câmera está transmitindo para o seu computador</string>
     <string name="notif_channel_waiting">Aguardando o computador</string>
     <string name="notif_channel_waiting_desc">Exibido enquanto o Telescope aguarda um computador pareado iniciar a câmera</string>
+    <string name="notif_channel_usb">Link USB com o computador</string>
     <string name="notif_streaming_title">Transmitindo</string>
     <string name="notif_camera_streaming">A câmera está transmitindo</string>
     <string name="notif_streaming_usb">Para %1$s via USB</string>
@@ -188,6 +199,7 @@
     <string name="notif_mic_streaming">O microfone está transmitindo, câmera desligada</string>
     <string name="notif_camera_off">Câmera desligada</string>
     <string name="notif_waiting">Aguardando seu computador</string>
+    <string name="notif_usb_link">Conectado ao seu computador por USB</string>
     <string name="notif_stop_waiting">Parar de aguardar</string>
     <string name="computer_version_title">Conexão com o computador</string>
     <string name="computer_version_different">%1$s e este celular têm versões diferentes do app (%2$s e %3$s).</string>

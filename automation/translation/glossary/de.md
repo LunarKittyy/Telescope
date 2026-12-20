@@ -102,6 +102,12 @@ Avoid: downloaden, lediglich, mittels, zwecks, Präferenzen, Applikation, selekt
 | UI control a shortcut can change | Steuerelement |
 | Get adb / Set up VA-API… | adb holen / VA-API einrichten… |
 | Start / Stop (short buttons) | Start / Stopp |
+| source / Add a source | Quelle / Quelle hinzufügen |
+| Phone with Telescope | Smartphone mit Telescope |
+| Hide from the picker | In der Quellenauswahl ausblenden |
+| Codes match | Codes sind gleich |
+| USB link | USB-Verbindung |
+| Network stream | Netzwerk-Stream |
 
 ## Framing speeds, slowest first (keep short)
 Schnecke, Träge, Gemächlich, Ruhig, Gelassen, Stetig, Flott, Schnell, Fix, Blitz

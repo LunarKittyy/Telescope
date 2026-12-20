@@ -101,6 +101,12 @@ Avoid: данный, настоящий, осуществлять, произв�
 | UI control a shortcut can change | элемент управления |
 | Get adb / Set up VA-API… | Скачать adb / Настроить VA-API… |
 | Start / Stop (short buttons) | Старт / Стоп |
+| source / Add a source | Источник / Добавить источник |
+| Phone with Telescope | Телефон с Telescope |
+| Hide from the picker | Скрыть из списка |
+| Codes match | Коды совпадают |
+| USB link | USB-связь |
+| Network stream | Сетевой поток |
 
 ## Framing speeds, slowest first (keep short)
 Улитка, Лениво, Плавно, Спокойно, Ровно, Бодро, Быстро, Шустро, Пуля, Молния

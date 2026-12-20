@@ -76,11 +76,20 @@
     <string name="remove_all_title">Czy chcesz usunąć wszystkie komputery?</string>
     <string name="remove_all_message">Żaden z nich nie będzie mógł korzystać z kamery tego telefonu, dopóki nie sparujesz ich ponownie.</string>
     <string name="scan_prompt">Skieruj kamerę na kod parowania na komputerze</string>
+    <string name="scan_download_link">Ten kod pobiera aplikację. Kod do parowania jest na komputerze w oknie Dodaj źródło, przy pozycji Telefon z Telescope.</string>
     <string name="scan_not_pairing_code">To nie jest kod parowania Telescope.</string>
     <string name="scan_other_version">Ten kod pochodzi z innej wersji Telescope. Zaktualizuj aplikację na komputerze i tę aplikację do tej samej wersji, a następnie spróbuj ponownie.</string>
     <string name="default_computer_name">Komputer</string>
     <string name="paired_with">Sparowano z %1$s.</string>
     <string name="paired_with_your_computer">Sparowano z twoim komputerem.</string>
+    <string name="pair_request_title">Sparować z %1$s?</string>
+    <string name="pair_request_message">Przyjmij tylko wtedy, gdy %1$s pokazuje ten sam kod.</string>
+    <string name="pair_request_again_title">Sparować ponownie z %1$s?</string>
+    <string name="pair_request_again_message">Przyjmij tylko wtedy, gdy %1$s pokazuje ten sam kod. To zastąpi poprzednie parowanie.</string>
+    <string name="pair_request_finish">Teraz kliknij „Kody się zgadzają” na %1$s.</string>
+    <string name="pair_request_accept">Przyjmij</string>
+    <string name="pair_request_decline">Odrzuć</string>
+    <string name="pair_request_code_description">Kod %1$s</string>
     <string name="pairing_failed">Parowanie nie powiodło się</string>
     <string name="pairing_unreachable">Nie udało się połączyć z twoim komputerem.</string>
     <string name="pairing_no_address">Kod nie zawiera adresu, z którym ten telefon mógłby spróbować się połączyć.</string>
@@ -94,6 +103,7 @@
         <item quantity="many">• Jeszcze %1$d niesprawdzonych - przerwano po %2$d sekundach</item>
         <item quantity="other">• Jeszcze %1$d niesprawdzonych - przerwano po %2$d sekundach</item>
     </plurals>
+    <string name="pairing_advice">Sprawdź, czy telefon i komputer są w tej samej sieci Wi-Fi. Zapora komputera może blokować Telescope. Jeśli tak, komputer podpowie, jak ją odblokować. Włączony VPN może blokować dostęp do sieci lokalnej. Włącz w nim dostęp do LAN albo go wstrzymaj. Możesz też podłączyć telefon kablem USB i sparować go bez skanowania.</string>
     <string name="network_timed_out">przekroczono limit czasu</string>
     <string name="network_no_route">brak trasy do hosta</string>
     <string name="network_refused">połączenie odrzucone</string>
@@ -185,6 +195,7 @@
     <string name="notif_channel_streaming_desc">Wyświetlane, gdy kamera strumieniuje obraz do komputera</string>
     <string name="notif_channel_waiting">Oczekiwanie na komputer</string>
     <string name="notif_channel_waiting_desc">Wyświetlane, gdy Telescope czeka, aż sparowany komputer uruchomi kamerę</string>
+    <string name="notif_channel_usb">Łącze USB z komputerem</string>
     <string name="notif_streaming_title">Przesyłanie</string>
     <string name="notif_camera_streaming">Kamera strumieniuje</string>
     <string name="notif_streaming_usb">Do %1$s przez USB</string>
@@ -192,6 +203,7 @@
     <string name="notif_mic_streaming">Mikrofon strumieniuje, kamera wyłączona</string>
     <string name="notif_camera_off">Kamera jest wyłączona</string>
     <string name="notif_waiting">Oczekiwanie na twój komputer</string>
+    <string name="notif_usb_link">Połączono z komputerem przez USB</string>
     <string name="notif_stop_waiting">Przestań czekać</string>
     <string name="computer_version_title">Połączenie z komputerem</string>
     <string name="computer_version_different">%1$s i ten telefon mają różne wersje aplikacji (%2$s i %3$s).</string>

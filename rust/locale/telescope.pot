@@ -366,7 +366,7 @@ msgstr ""
 msgid "Android through scrcpy"
 msgstr ""
 
-msgid "Android through scrcpy isn't in the source picker and its card is gone too."
+msgid "Android through scrcpy is removed from Add a source and its phones from the source picker."
 msgstr ""
 
 msgid "Android's tool for talking to a phone over USB"

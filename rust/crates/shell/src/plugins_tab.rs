@@ -498,9 +498,6 @@ impl Panel {
             tile.badges.push(Badge { text: tr("Required"), kind: "lock".into() });
             return tile;
         }
-        if on && !tile.when_off.is_empty() {
-            tile.tooltip = tile.when_off.clone();
-        }
         if on != self.running.contains(&p.name) {
             self.waits(&mut tile);
         }

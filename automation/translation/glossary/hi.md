@@ -103,6 +103,12 @@ Avoid: संगणक, दूरभाष, चलभाष, अनुप्र�
 | UI control a shortcut can change | कंट्रोल |
 | Get adb / Set up VA-API… | adb पाएं / VA-API सेट करें… |
 | Start / Stop (short buttons) | शुरू / रोकें |
+| source / Add a source | स्रोत / स्रोत जोड़ें |
+| Phone with Telescope | Telescope वाला फ़ोन |
+| Hide from the picker | सूची से छिपाएं |
+| Codes match | कोड मेल खाते हैं |
+| USB link | USB लिंक |
+| Network stream | नेटवर्क स्ट्रीम |
 
 ## Framing speeds, slowest first (keep short)
 कछुआ, सुस्त, मद्धम, शांत, ठहरा, स्थिर, चुस्त, तेज़, झटपट, बिजली

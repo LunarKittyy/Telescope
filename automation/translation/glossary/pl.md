@@ -102,6 +102,12 @@ Avoid: aplikować, wspierać, niniejszy, dokonać, ściągać, kamerka, zdeinsta
 | UI control a shortcut can change | element sterujący |
 | Get adb / Set up VA-API… | Pobierz adb / Skonfiguruj VA-API… |
 | Start / Stop (short buttons) | Start / Stop |
+| source / Add a source | Źródło / Dodaj źródło |
+| Phone with Telescope | Telefon z Telescope |
+| Hide from the picker | Ukryj na liście źródeł |
+| Codes match | Kody się zgadzają |
+| USB link | Łącze USB |
+| Network stream | Strumień sieciowy |
 
 ## Framing speeds, slowest first (keep short)
 Ślimak, Żółw, Leniwy, Spokojny, Płynny, Stabilny, Żwawy, Szybki, Zwinny, Błysk

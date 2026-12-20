@@ -73,11 +73,20 @@
     <string name="remove_all_title">すべてのコンピューターを削除しますか？</string>
     <string name="remove_all_message">再度ペアリングするまで、どのコンピューターもこのスマートフォンのカメラを使用できなくなります。</string>
     <string name="scan_prompt">カメラをコンピューターのペアリング コードに向けてください</string>
+    <string name="scan_download_link">そのコードはアプリをダウンロードします。ペアリング用のコードは、コンピューターの「ソースを追加」の「Telescope搭載スマートフォン」にあります。</string>
     <string name="scan_not_pairing_code">これはTelescopeのペアリング コードではありません。</string>
     <string name="scan_other_version">このコードは異なるバージョンのTelescopeのものです。コンピューターのアプリとこのアプリを同じバージョンにアップデートしてから、再試行してください。</string>
     <string name="default_computer_name">コンピューター</string>
     <string name="paired_with">%1$sとペアリングしました。</string>
     <string name="paired_with_your_computer">コンピューターとペアリングしました。</string>
+    <string name="pair_request_title">%1$sとペアリングしますか？</string>
+    <string name="pair_request_message">%1$sに同じコードが表示されている場合だけ「承諾」を押してください。</string>
+    <string name="pair_request_again_title">%1$sと再度ペアリングしますか？</string>
+    <string name="pair_request_again_message">%1$sに同じコードが表示されている場合だけ「承諾」を押してください。以前のペアリングは置き換えられます。</string>
+    <string name="pair_request_finish">次に、%1$sで「コードが一致」を押してください。</string>
+    <string name="pair_request_accept">承諾</string>
+    <string name="pair_request_decline">拒否</string>
+    <string name="pair_request_code_description">コード %1$s</string>
     <string name="pairing_failed">ペアリングに失敗しました</string>
     <string name="pairing_unreachable">コンピューターにアクセスできませんでした。</string>
     <string name="pairing_no_address">コードにはこのスマートフォンから接続可能なアドレスが含まれていません。</string>
@@ -88,6 +97,7 @@
     <plurals name="pairing_untried">
         <item quantity="other">• 他の%1$d件は未試行 - %2$d秒後に中止しました</item>
     </plurals>
+    <string name="pairing_advice">スマートフォンとコンピューターが同じWi-Fiに接続されているか確認してください。コンピューターのファイアウォールがTelescopeをブロックしている場合があります。その場合は、コンピューターに許可の方法が表示されます。オンになっているVPNがローカル ネットワークへのアクセスをブロックしている場合もあります。そのVPNのLANアクセスをオンにするか、一時停止してください。または、USBケーブルで接続すると、スキャンせずにペアリングできます。</string>
     <string name="network_timed_out">タイムアウト</string>
     <string name="network_no_route">ホストへのルートがありません</string>
     <string name="network_refused">接続が拒否されました</string>
@@ -179,6 +189,7 @@
     <string name="notif_channel_streaming_desc">カメラがコンピューターへストリーミング中に表示されます</string>
     <string name="notif_channel_waiting">コンピューターを待機中</string>
     <string name="notif_channel_waiting_desc">Telescopeがペアリング済みのコンピューターによるカメラの開始を待機している間に表示されます</string>
+    <string name="notif_channel_usb">コンピューターとのUSB接続</string>
     <string name="notif_streaming_title">ストリーミング中</string>
     <string name="notif_camera_streaming">カメラがストリーミング中</string>
     <string name="notif_streaming_usb">USB経由で%1$sへ</string>
@@ -186,6 +197,7 @@
     <string name="notif_mic_streaming">マイクをストリーミング中、カメラはオフ</string>
     <string name="notif_camera_off">カメラはオフです</string>
     <string name="notif_waiting">コンピューターを待機中</string>
+    <string name="notif_usb_link">USBでコンピューターと接続しました</string>
     <string name="notif_stop_waiting">待機を停止</string>
     <string name="computer_version_title">コンピューターとの接続</string>
     <string name="computer_version_different">%1$sとこのスマートフォンのアプリ バージョンが異なります（%2$sと%3$s）。</string>
