@@ -10,7 +10,7 @@ hint = "What your phone shares with other apps"
 h1 = "Which lenses and controls your phone shares"
 lede = "Phone makers decide which lenses and controls other apps get. Telescope shows everything your phone shares with it."
 covers = ["docs/device-compatibility.md", "android/app/src/main/kotlin/com/telescope"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 {% <first> %}
@@ -55,15 +55,11 @@ The computer has an older Telescope that doesn't accept changes from the phone. 
 - A camera that only offers H.264, or another format Telescope can't read, is left out. So are virtual cameras, like OBS Virtual Camera.
 - On Windows a camera that only newer-style (Media Foundation) apps can open, like a phone through Phone Link, isn't listed either.
 
-You may have hidden it too:
-
-{% <upcoming version="5.4.0"> %}
-Open Settings{{ <button_icon name="sliders" /> }}, go to **Sources** and click the crossed-out eye{{ <button_icon name="eye_off" /> }} next to the webcam.
+You may have hidden it too. Open Settings{{ <button_icon name="sliders" /> }}, go to **Sources** and click the crossed-out eye{{ <button_icon name="eye_off" /> }} next to the webcam.
 
 {% <pictures> %}
 {{ <picture src="steps/sources-eye-off.webp" alt="The Sources page in settings with the crossed-out eye next to a hidden webcam marked" /> }}
 {% </pictures> %}
-{% </upcoming> %}
 
 ## A webcam setting does nothing {#webcam}
 

@@ -10,7 +10,7 @@ hint = "Keys that do nothing, plugins that won't switch on"
 h1 = "Shortcuts or plugins don't work"
 lede = "Keys that do nothing, cards that vanished and downloads that fail."
 covers = ["rust/crates/system/src", "rust/crates/shell/src/plugins_tab.rs", "rust/crates/vision/src/pack.rs"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 {% <first> %}

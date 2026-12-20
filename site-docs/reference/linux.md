@@ -9,11 +9,11 @@ group = "System"
 hint = "Setting up v4l2loopback by hand"
 h1 = "Virtual camera on Linux"
 lede = "The AppImage, the camera module, adb and the USB link. The setup checklist covers this for most people."
-describes = "5.3"
+describes = "5.4"
 meta = "Looking for steps? [Use your phone as a webcam on Linux](@/guides/phone-webcam-linux.md)."
 next = ["troubleshooting/virtual-camera-wont-load.md", "reference/connection.md", "guides/phone-webcam-linux.md"]
 covers = ["rust/crates/outputs/src/linux_setup.rs", "rust/crates/link/src/adb.rs", "rust/crates/link/src/aoa"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 ## The AppImage {#appimage}
@@ -77,10 +77,7 @@ sudo pacman -S android-tools     # Arch
 
 ## The USB link without adb {#usb-link}
 
-Some setups can stream over the cable with a lower and steadier delay than through `adb`:
-
-{% <upcoming version="5.4.0"> %}
-Telescope can talk to a plugged-in phone over USB itself. It needs a one-time udev rule that gives the phone only to the person logged in at the computer. Over SSH with nobody at the desk, Telescope uses adb.
+Telescope can talk to a plugged-in phone over USB itself, with a lower and steadier delay than through `adb`. It needs a one-time udev rule that gives the phone only to the person logged in at the computer. Over SSH with nobody at the desk, Telescope uses adb.
 
 Click **Set up** on the **USB link** row under **Virtual camera & phone**{{ <button_icon name="phone" /> }}. The password prompt that loads the camera can write it too.
 
@@ -95,7 +92,6 @@ SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d0[0145]", TAG+="ua
 ```
 
 The first time, the phone asks to open Telescope for the USB link. Tick **Always open**. The phone shows a quiet notification while the link is up and returns to normal USB when you quit Telescope.
-{% </upcoming> %}
 
 ## OBS as a Flatpak {#flatpak}
 

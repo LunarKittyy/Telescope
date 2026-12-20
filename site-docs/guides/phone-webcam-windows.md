@@ -12,7 +12,7 @@ lede = "Telescope makes the phone's camera show up as a normal webcam in Discord
 meta = "Not your setup? [Linux](@/guides/phone-webcam-linux.md), [iPhone](@/guides/iphone-webcam.md) or [a webcam or DSLR](@/guides/webcam-capture-card-dslr.md)"
 next = ["guides/look-better-on-calls.md", "guides/keep-the-phone-streaming.md", "guides/phone-microphone.md", "reference/camera.md"]
 covers = ["installer/Telescope.iss", "rust/crates/outputs/src/wininstall.rs"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 {% <needs> %}
@@ -55,7 +55,7 @@ I don't want to install anything
 
 Telescope opens with a checklist. Click **Install driver** under **Virtual camera** and accept the admin prompt. The prompt names **Windows PowerShell**, which does the installing. Click **Yes**. The driver is what makes other apps see a webcam.
 
-{{ <shot src="steps/checklist-windows.webp" alt="The Get set up checklist with an Install driver button under Virtual camera, a download code under Phone app and an Add device button" /> }}
+{{ <shot src="steps/checklist-windows.webp" alt="The Get set up checklist with an Install driver button under Virtual camera, a download code under Phone app and an Add a source button" /> }}
 
 {% <trouble> %}
 The install fails
@@ -73,11 +73,7 @@ The app isn't from the Play Store. Android checks with you before installing it.
 {{ <picture src="steps/android-install.webp" alt="Android asking whether to install this app, with Install outlined" caption="Then install" /> }}
 {% </pictures> %}
 
-If you can't install the app on this phone at all:
-
-{% <upcoming version="5.4.0"> %}
-A phone with Android 12 or newer can stream over the cable without the Telescope app. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls.
-{% </upcoming> %}
+If you can't install the app on this phone at all, one with Android 12 or newer can stream over the cable without it. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls.
 
 {% <trouble> %}
 I have an iPhone
@@ -89,26 +85,18 @@ Android won't install it
 
 ## Pair the phone with the computer {#pair .step}
 
-On the computer click **Add device**{{ <button_icon name="plus" /> }}. A second code shows up. Open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
+On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**. A second code shows up. Open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
+
+{% <pictures> %}
+{{ <picture src="steps/add-source-phone.webp" alt="The Add a source window with Phone with Telescope outlined" /> }}
+{% </pictures> %}
 
 {% <pictures> %}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
 {{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Pairing card with Pair a computer outlined" caption="Tap this on the phone, then scan" /> }}
 {% </pictures> %}
 
-Both have to be on the same Wi-Fi. Leave the window on the computer open until the phone is done.
-
-If you don't see **Add device**:
-
-{% <upcoming version="5.4.0"> %}
-The button is **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**.
-
-{% <pictures> %}
-{{ <picture src="steps/add-source-phone.webp" alt="The Add a source window with Phone with Telescope outlined" /> }}
-{% </pictures> %}
-
-A **Firewall** line appears under the code if your computer's firewall is in the way. Click **Allow** there.
-{% </upcoming> %}
+Both have to be on the same Wi-Fi. Leave the window on the computer open until the phone is done. A **Firewall** line appears under the code if your computer's firewall is in the way. Click **Allow** there.
 
 {% <trouble> %}
 "Couldn't reach your computer."
@@ -142,11 +130,7 @@ Quit the app fully and open it again if it was already open. Discord hides in th
 {{ <picture src="steps/quit-from-tray.webp" alt="An app's menu by the clock with Quit outlined" caption="Quitting an app from the tray" /> }}
 {% </pictures> %}
 
-To see whether it worked, look at your picture in the app. The checklist can show it too:
-
-{% <upcoming version="5.4.0"> %}
-The checklist has a last step, **Pick Telescope in your app**, which ticks off when an app opens the camera.
-{% </upcoming> %}
+To see whether it worked, look at your picture in the app. The checklist's last step, **Pick Telescope in your app**, also ticks off when an app opens the camera.
 
 {% <trouble> %}
 Telescope isn't in the list

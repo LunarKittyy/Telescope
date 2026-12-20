@@ -9,11 +9,11 @@ group = "System"
 hint = "The driver on Windows 10 and 11"
 h1 = "Virtual camera on Windows"
 lede = "Which driver you get, where it goes and what each Windows version can see."
-describes = "5.3"
+describes = "5.4"
 meta = "Looking for steps? [Use your phone as a webcam on Windows](@/guides/phone-webcam-windows.md)."
 next = ["troubleshooting/not-in-camera-list.md", "troubleshooting/install-blocked.md", "reference/connection.md"]
 covers = ["rust/crates/outputs/src/wininstall.rs", "rust/windows"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 ## The driver {#driver}

@@ -10,7 +10,7 @@ hint = "The phone can't reach the computer"
 h1 = "Pairing fails"
 lede = "You scan the code and the phone shows “Couldn't reach your computer.”, or nothing happens."
 covers = ["rust/crates/link/src/firewall.rs", "rust/crates/link/src/pairing.rs"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 {% <first> %}
@@ -53,10 +53,7 @@ Telescope uses more ports after pairing. See [ports](@/reference/connection.md#p
 {% </tab> %}
 {% </tabs> %}
 
-If Telescope shows a **Firewall** line under the pairing code:
-
-{% <upcoming version="5.4.0"> %}
-Telescope checks for a firewall in the way and shows the fix right there.
+Telescope checks for a firewall in the way. If it finds one, a **Firewall** line under the pairing code shows the fix.
 
 - **Windows:** click **Allow** and confirm the admin prompt. If you answered No or it timed out, click **Allow** again. If it still can't change the firewall, use the list above.
 - **Linux:** copy the command it shows and run it in a terminal. Telescope can't always read the firewall's rules without your password. A line with **may block** shows up after 15 seconds without a pairing, even if the ports are open already.
@@ -67,25 +64,18 @@ Telescope checks for a firewall in the way and shows the fix right there.
 {% </pictures> %}
 
 Adding a phone under **Found on your network** works with these ports closed, and streaming does too.
-{% </upcoming> %}
 {% </first> %}
 
 ## The code won't scan, or "That's not a Telescope pairing code." {#wrong-code}
 
 Scan it from inside the Telescope phone app, with **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }}. The phone's own camera app can't read the pairing code.
 
-Telescope's setup checklist has another code under **Scan to download**. That one only gets you the app. The pairing code shows up when you click **Add device**{{ <button_icon name="plus" /> }}.
+Telescope's setup checklist has another code under **Scan to download**. That one only gets you the app. The pairing code shows up when you click **Add a source**{{ <button_icon name="plus" /> }} and pick **Phone with Telescope**.
 
 {% <pictures> %}
-{{ <picture src="steps/code-download.webp" alt="The Get set up checklist with the Scan to download code and the Add device button under it" caption="This code only downloads the app" /> }}
+{{ <picture src="steps/code-download.webp" alt="The Get set up checklist with the Scan to download code and the Add a source button under it" caption="This code only downloads the app" /> }}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing window with a large code and the words In the phone app, tap Pair a computer" caption="This is the one to scan" /> }}
 {% </pictures> %}
-
-If you don't see **Add device**:
-
-{% <upcoming version="5.4.0"> %}
-The button is **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**.
-{% </upcoming> %}
 
 ## "This code is from a different Telescope version." {#versions}
 

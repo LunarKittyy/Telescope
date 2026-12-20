@@ -10,7 +10,7 @@ hint = "In Discord, Zoom, OBS or a browser"
 h1 = "Telescope isn't in the app's camera list"
 lede = "You open the camera menu in Discord, Zoom, OBS or a browser and Telescope isn't one of the choices."
 covers = ["rust/crates/outputs/src"]
-checked = "5145677a5"
+checked = "6beabcc61"
 +++
 
 {% <first> %}

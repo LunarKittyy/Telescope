@@ -9,11 +9,11 @@ group = "Picture"
 hint = "Lenses, exposure, resolution and quality"
 h1 = "Camera and quality"
 lede = "Every setting for the lens, the exposure, the shape of the picture and how much bandwidth it uses."
-describes = "5.3"
+describes = "5.4"
 meta = "Looking for steps? [Look better on calls](@/guides/look-better-on-calls.md) and [the setup guide](@/guides/phone-webcam-linux.md) have them."
 next = ["guides/look-better-on-calls.md", "troubleshooting/lag-and-low-fps.md", "reference/phone-controls.md"]
 covers = ["rust/crates/shell/src/plugins/camera_control.rs", "rust/crates/shell/src/plugins/presets.rs", "rust/crates/link/src/controls.rs", "rust/crates/effects/src/transforms.rs", "rust/crates/core/src/gpu_pick.rs", "android/app/src/main/kotlin/com/telescope/CameraSessionController.kt", "android/app/src/main/kotlin/com/telescope/H264Encoder.kt"]
-checked = "5145677a5"
+checked = "6beabcc61"
 +++
 
 ## Camera control {#camera-control}
@@ -56,11 +56,7 @@ Low light{{ <button_icon name="moon" /> }}
 : Lets the automatic exposure slow the camera down, usually to 10 fps at the lowest, to catch more light in each frame.
 
 Torch{{ <button_icon name="torch" /> }}
-: Turns on the flash as a light, on lenses that have one.
-
-  {% <upcoming version="5.4.0"> %}
-  The torch stays switched on when you change lens and lights up whenever the lens has a flash.
-  {% </upcoming> %}
+: Turns on the flash as a light, on lenses that have one. It stays switched on when you change lens and lights up whenever the lens has a flash.
 
 More
 : Stabilisation, noise reduction, sharpening and black level lock, on lenses that have them.

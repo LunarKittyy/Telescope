@@ -11,7 +11,7 @@ h1 = "Your iPhone as a webcam"
 lede = "There's no Telescope app for iPhone. The iPhone streams from its own browser instead, and the same works with an iPad, a tablet or another laptop."
 next = ["guides/pick-telescope-in-your-app.md", "guides/several-cameras.md", "guides/look-better-on-calls.md", "reference/sources.md"]
 covers = ["rust/crates/link/web", "rust/crates/link/src/browser"]
-checked = "e4e9dc258"
+checked = "6beabcc61"
 +++
 
 {% <needs> %}
@@ -30,15 +30,13 @@ Install it and set up the virtual camera, which is what other apps see as a webc
 
 ## Pick Browser camera {#pick-source .step}
 
-In Telescope, open the device list at the top left and choose **Browser camera**. A code appears in the **Browser camera** card in the main window.
+In Telescope, open the source picker at the top left and choose **Browser camera**. A code appears in the **Browser camera** card in the main window.
 
 {% <pictures> %}
-{{ <picture src="steps/list-browser-camera.webp" alt="The list at the top left of the window with Browser camera outlined" /> }}
+{{ <picture src="steps/list-browser-camera.webp" alt="The source picker with Browser camera outlined" /> }}
 {% </pictures> %}
 
-{% <upcoming version="5.4.0"> %}
-The list is called the source picker. Browser camera is in it from the start. If you've removed it, add it again with **Add a source**{{ <button_icon name="plus" /> }}.
-{% </upcoming> %}
+Browser camera is in the picker from the start. If you've removed it, add it again with **Add a source**{{ <button_icon name="plus" /> }}.
 
 ## Open the page on the iPhone {#open .step}
 
@@ -91,11 +89,7 @@ The browser camera can't change lenses, exposure, focus or zoom from the compute
 
 ## Other ways with an iPhone {#other}
 
-Camera apps made by other people are another route.
-
-{% <upcoming version="5.4.0"> %}
 Two apps made by other people can send an iPhone's picture to Telescope. Both are Lab plugins in Telescope (early versions that may change) and they're on by default. Neither gives you camera controls from the computer.
 
 - [LensLink](https://github.com/MyNamesEMurray/LensLink) sends the picture and the phone's mic over Wi-Fi or a USB cable. Open it on the iPhone, then in Telescope choose **Add a source**{{ <button_icon name="plus" /> }} and **iPhone with LensLink**. The [sources page](@/reference/sources.md#lenslink) has the rest.
 - [Moblin](https://github.com/eerimoq/moblin) sends the picture only, over a USB cable. In Telescope choose **Add a source**{{ <button_icon name="plus" /> }} and **iPhone with Moblin**. The [sources page](@/reference/sources.md#moblin) has the Moblin settings it needs and the way without a cable.
-{% </upcoming> %}

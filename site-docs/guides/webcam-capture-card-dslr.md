@@ -11,7 +11,7 @@ h1 = "Use a webcam or camera"
 lede = "Cameras plugged into your computer work in Telescope like a phone does, with every effect. Pick the section for yours."
 next = ["guides/look-better-on-calls.md", "guides/several-cameras.md", "guides/colour-grading.md", "reference/sources.md"]
 covers = ["rust/crates/outputs/src/webcam*"]
-checked = "e4e9dc258"
+checked = "6beabcc61"
 +++
 
 {% <needs> %}
@@ -29,12 +29,12 @@ Which one is yours?
 
 ## USB webcam {#webcam}
 
-1. Plug it in. It shows up in the device list at the top left under its own name, with nothing to add.
+1. Plug it in. It shows up in the source picker at the top left under its own name, with nothing to add.
 2. Pick it and click **Start streaming**{{ <button_icon name="play" /> }}.
 3. In your call app, choose **Telescope** as the camera and your webcam's own microphone as the mic. Telescope doesn't pass that mic through.
 
 {% <pictures> %}
-{{ <picture src="steps/list-webcam.webp" alt="The list at the top left of the window with a USB camera outlined" /> }}
+{{ <picture src="steps/list-webcam.webp" alt="The source picker with a USB camera outlined" /> }}
 {% </pictures> %}
 
 Resolution, frame rate and whatever the webcam lets you change (exposure, white balance, focus, zoom and so on) are on the **Webcam** card in the main window. Telescope saves them for each camera.
@@ -42,7 +42,7 @@ Resolution, frame rate and whatever the webcam lets you change (exposure, white 
 {{ <shot src="steps/webcam-usb.webp" alt="The Webcam card with resolution, frame rate, exposure, white balance and focus settings" /> }}
 
 {% <trouble> %}
-It isn't in the list
+It isn't in the source picker
 : Check that another app can see it. On Linux your user also needs access to `/dev/video*`, usually through the `video` group. Virtual cameras are left out on purpose.
 
 The camera is reported as in use
@@ -58,7 +58,7 @@ An HDMI capture card looks like a webcam to the computer. This works for any cam
 
 1. Connect the camera to the card with HDMI and plug the card into the computer.
 2. Turn the camera on and switch off the on-screen information in its HDMI settings.
-3. Pick the card in the device list and click **Start streaming**{{ <button_icon name="play" /> }}.
+3. Pick the card in the source picker and click **Start streaming**{{ <button_icon name="play" /> }}.
 4. Choose **Telescope** as the camera in your app.
 
 Exposure and focus stay on the camera itself.
@@ -72,7 +72,7 @@ Older DSLRs can still stream their live view over USB, with a small picture (abo
 On Linux there's nothing to install. On Windows this works with Nikon and Canon cameras in PTP mode.
 
 1. Plug the camera in with a USB cable and switch live view on. On a Nikon, set the dial to **M**, or you can't change settings from the computer.
-2. It shows up in the device list next to the webcams. Pick it.
+2. It shows up in the source picker next to the webcams. Pick it.
 3. Click **Start streaming**{{ <button_icon name="play" /> }}.
 
 The **Webcam** card shows what the camera lets you change right now, such as white balance, focus, aperture and exposure compensation. ISO and shutter speed aren't offered during live view.

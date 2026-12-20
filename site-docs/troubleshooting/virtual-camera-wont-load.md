@@ -10,7 +10,7 @@ hint = "A missing package, Secure Boot or another app"
 h1 = "The virtual camera won't load"
 lede = "Telescope shows “Couldn't set up the virtual camera” on Linux. The text under it names the reason."
 covers = ["rust/crates/outputs/src/linux_setup.rs"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 {% <first> %}
@@ -106,15 +106,11 @@ Arch doesn't set up a signing key for you. If Secure Boot is on, sign the module
 Turning Secure Boot off in the firmware settings works too, and turns it off for everything.
 {% </fold> %}
 
-If the setup checklist shows **Blocked by Secure Boot**:
-
-{% <upcoming version="5.4.0"> %}
-That means the same thing. The checklist has the command for your computer if it finds the key. Copy it and run it in a terminal. **Restart to finish** means the key is queued and only the restart is left.
+If the setup checklist shows **Blocked by Secure Boot**, that means the same thing. The checklist has the command for your computer if it finds the key. Copy it and run it in a terminal. **Restart to finish** means the key is queued and only the restart is left.
 
 {% <pictures> %}
 {{ <picture src="steps/checklist-secure-boot.webp" alt="The checklist with Blocked by Secure Boot and a command with its copy button marked" /> }}
 {% </pictures> %}
-{% </upcoming> %}
 
 ## "Virtual camera is set up differently" {#differently}
 

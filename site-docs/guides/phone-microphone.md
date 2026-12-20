@@ -11,7 +11,7 @@ h1 = "Your phone as a microphone on Linux and Windows"
 lede = "Telescope sends the phone's mic to your computer, where Discord, Zoom, OBS and other apps can pick it. The camera can be on or off."
 next = ["guides/pick-telescope-in-your-app.md", "guides/keep-the-phone-streaming.md", "reference/sound.md"]
 covers = ["rust/crates/audio/src", "android/app/src/main/kotlin/com/telescope/AudioStreamer.kt"]
-checked = "cf78e81a2"
+checked = "6beabcc61"
 +++
 
 {% <needs> %}
@@ -40,9 +40,7 @@ Windows needs a virtual cable to carry the sound. On the Microphone card press *
 
 Switch on the **Microphone** card, then start streaming. The phone asks for permission to record the first time.
 
-{% <upcoming version="5.4.0"> %}
 An Android 12 or newer phone without the Telescope app can send its mic too, over [USB debugging](@/guides/usb-debugging.md).
-{% </upcoming> %}
 
 {% <pictures> %}
 {{ <picture src="steps/mic-on.webp" alt="The Microphone card with its switch outlined and on" /> }}
@@ -88,8 +86,4 @@ The app doesn't list the microphone
 
 ## Want only the mic? {#mic-only .step}
 
-Click the camera button{{ <button_icon name="camera" /> }} under the preview to turn the phone's camera off. The sound carries on and apps see a waiting screen. If you press it before starting, the big button reads **Start mic only**.
-
-{% <upcoming version="5.4.0"> %}
-Start mic only and Telescope remembers it for that phone until you turn the camera back on. If an app opening the camera starts the stream, the camera is on.
-{% </upcoming> %}
+Click the camera button{{ <button_icon name="camera" /> }} under the preview to turn the phone's camera off. The sound carries on and apps see a waiting screen. If you press it before starting, the big button reads **Start mic only**. Telescope remembers that for the phone until you turn the camera back on. If an app opening the camera starts the stream, the camera is on.

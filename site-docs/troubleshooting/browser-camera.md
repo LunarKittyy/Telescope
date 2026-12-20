@@ -10,7 +10,7 @@ hint = "The page won't load or the video won't start"
 h1 = "The browser camera doesn't work"
 lede = "For an iPhone, an iPad or anything else that streams from its browser."
 covers = ["rust/crates/link/web", "rust/crates/link/src/browser"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 {% <first> %}

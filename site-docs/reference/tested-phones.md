@@ -9,10 +9,10 @@ group = "System"
 hint = "Which lenses and controls worked on which phone"
 h1 = "Tested phones"
 lede = "Phones people have tried with Telescope and what each one could do. It needs Android 8 or newer."
-describes = "5.3"
+describes = "5.4"
 next = ["troubleshooting/missing-lenses-and-controls.md", "reference/camera.md"]
 covers = ["docs/device-compatibility.md"]
-checked = "e4e9dc258"
+checked = "6beabcc61"
 +++
 
 ## The list {#list}

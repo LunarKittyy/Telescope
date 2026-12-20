@@ -10,7 +10,7 @@ hint = "The phone went away or another app took the camera"
 h1 = "It worked, then stopped"
 lede = "Find the message you see, or what happened right before it stopped."
 covers = ["rust/crates/link/src", "android/app/src/main/kotlin/com/telescope"]
-checked = "8ca8eafdf"
+checked = "6beabcc61"
 +++
 
 {% <first> %}
@@ -45,17 +45,11 @@ A stream that's still running picks up again once the phone is back. Click **Sta
 
 ## You reinstalled the phone app {#reinstalled}
 
-A reinstall (or **Clear data**) gives the phone a new identity. Click **Add device**{{ <button_icon name="plus" /> }} and pair again. A banner asks whether it's the same phone. Click **Yes** to move your settings and presets over. They're lost if you click **No** or remove the old entry first.
-
-If you don't see **Add device**:
-
-{% <upcoming version="5.4.0"> %}
-The button is **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**.
-{% </upcoming> %}
+A reinstall (or **Clear data**) gives the phone a new identity. Click **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**, and pair again. A banner asks whether it's the same phone. Click **Yes** to move your settings and presets over. They're lost if you click **No** or remove the old entry first.
 
 ## "Pairing required" {#pairing-required}
 
-This computer was removed on the phone. Click **Add device**{{ <button_icon name="plus" /> }} and pair again. The phone's settings are still on the computer.
+This computer was removed on the phone. Click **Add a source**{{ <button_icon name="plus" /> }}, then **Phone with Telescope**, and pair again. The phone's settings are still on the computer.
 
 {% <pictures> %}
 {{ <picture src="steps/pairing-required.webp" alt="The Connection card saying Pairing required, with the plus button outlined" /> }}
@@ -88,7 +82,7 @@ Their addresses changed and they can't find each other. Open Telescope on both f
 
 Let **UDP 7483** through the computer's firewall if it happens often. The phone and computer use it to find each other again. See [ports](@/reference/connection.md#ports). A guest network that keeps devices apart can block it too.
 
-## A webcam says "Can't open" {#webcam-busy}
+## A webcam says "... is using it" {#webcam-busy}
 
 Another app has the webcam. A browser tab with a call or a camera test counts too. Close the camera there and Telescope starts as soon as it's free.
 
