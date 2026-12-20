@@ -78,14 +78,16 @@ Decided but small enough that none of them needs its own release.
 
 ### Browser camera links you can bookmark
 
-The link changes every time Telescope starts and an old laptop or an iPhone has to scan the code again. Each Browser camera you add keeps its own link instead. You bookmark it once on that device, open it and it connects as the same camera with its settings.
+Planned for 5.5. The link changes every time Telescope starts and an old laptop or an iPhone has to scan the code again. Each Browser camera you add gets a fixed link instead. You bookmark it once on that device and it connects as the same camera with its settings.
 
-- The link is saved with the camera. **New link** still replaces it and removing the camera ends it
-- Two devices with different links never take over each other's camera
-- The address in the link has to stay the same too. That covers the port and the computer's address changing. The certificate stays too and the browser only warns the first time
-- Opening the bookmark before Telescope runs shows a page error. Once the page is open it waits for Telescope and connects
+- [ ] The link is saved with the camera. **New link** still replaces it and removing the camera ends it. The card says that a saved link works like a password
+- [ ] Two devices with different links never take over each other's camera
+- [ ] The link to bookmark has the computer's `.local` name in it instead of its IP address. Most Linux desktops answer to that name already. On Windows it isn't reliable. An Android phone couldn't find a Windows 11 laptop that had its network set to Public. Telescope answers for it while it runs if the computer doesn't. The QR code keeps the IP address
+- [ ] With Tailscale there's a link with the computer's Tailscale name too, which works away from home
+- [ ] The port and the certificate stay the same. Browsers remember the warning and the camera permission for each address and only ask the first time
+- [ ] A page that's already open waits for Telescope and connects when it starts
 
-A saved link works for as long as it exists, like a password. The card says that next to it. Small to medium.
+Networks that block devices from each other, such as guest Wi-Fi, aren't something to work around. Where `.local` names don't work, reserving an address in the router does the job and troubleshooting says how. Small to medium.
 
 ### USB without adb
 
