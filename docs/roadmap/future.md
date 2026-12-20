@@ -76,6 +76,16 @@ Start with a stock Raspberry Pi OS Lite and a capture program that starts by its
 
 Decided but small enough that none of them needs its own release.
 
+### Sound from network streams and Moblin
+
+Planned for 5.5. IP cameras and streaming apps usually send sound with the picture. Telescope takes the picture only and drops the rest.
+
+- [ ] **Network stream**: sound from RTSP, SRT and RTMP on the **Microphone** card, like a phone's mic. AAC first, then Opus and the G.711 many IP cameras use
+- [ ] **Moblin**: its USB stream carries sound already and Telescope skips it
+- [ ] In time with the picture. A stream without sound shows no microphone
+
+The bundled FFmpeg may need a few more audio decoders. Medium.
+
 ### Browser camera links you can bookmark
 
 Planned for 5.5. The link changes every time Telescope starts and an old laptop or an iPhone has to scan the code again. Each Browser camera you add gets a fixed link instead. You bookmark it once on that device and it connects as the same camera with its settings.
