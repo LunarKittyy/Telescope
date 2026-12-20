@@ -136,7 +136,8 @@ fn stream_worker_sends_browser_frames_to_the_virtual_camera() {
             }
         })
     };
-    let arrived = wait(|| sent.lock().unwrap().len() >= 5);
+    // A slow machine sends the last picture again, so five sent can be fewer than five flipped
+    let arrived = wait(|| sent.lock().unwrap().len() >= 5 && flipped.load(Ordering::SeqCst) >= 5);
     worker.stop();
     stop.store(true, Ordering::SeqCst);
     pumper.join().unwrap();
@@ -145,7 +146,6 @@ fn stream_worker_sends_browser_frames_to_the_virtual_camera() {
     let last = sent.lock().unwrap().last().unwrap().clone();
     assert_eq!((last.width, last.height), SIZE);
     assert_eq!(feed.frame_bytes(), 1000);
-    assert!(flipped.load(Ordering::SeqCst) >= 5);
     // The picture that came out is one the browser sent, through the step
     let y = &last.data[..(SIZE.0 * SIZE.1) as usize];
     let nearest = pictures.iter().map(|p| gap(y, p)).fold(f64::MAX, f64::min);

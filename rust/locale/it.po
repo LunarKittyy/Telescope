@@ -1605,6 +1605,9 @@ msgstr "Dispositivo"
 msgid "Device camera"
 msgstr "Fotocamera dispositivo"
 
+msgid "Devices and connection"
+msgstr "Dispositivi e connessione"
+
 msgid "Diagnostics"
 msgstr "Diagnostica"
 
@@ -4041,6 +4044,9 @@ msgstr "Associato."
 
 msgid "Pairing code"
 msgstr "Codice di associazione"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr "Associazione dei telefoni, scelta di un dispositivo e connessione a un telefono via Wi-Fi o USB."
 
 msgid "Pairing required"
 msgstr "Associazione richiesta"
@@ -8020,6 +8026,9 @@ msgstr "Usa lo zoom"
 msgid "Using adb"
 msgstr "Tramite adb"
 
+msgid "Using an iPhone?"
+msgstr "Usi un iPhone?"
+
 #, python-brace-format
 msgid "Using {card}"
 msgstr "In uso: {card}"
@@ -8883,9 +8892,6 @@ msgstr "iPhone con Moblin · USB"
 
 msgid "iPhone's IP address"
 msgstr "Indirizzo IP dell'iPhone"
-
-msgid "iPhone? Use Browser camera"
-msgstr "iPhone? Usa la fotocamera del browser"
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -12103,6 +12109,9 @@ msgstr "∞"
 #~ msgctxt "search"
 #~ msgid "go back downgrade python previous old version revert undo rust"
 #~ msgstr "torna indietro downgrade python versione precedente vecchia ripristina annulla rust go back previous old version revert undo"
+
+#~ msgid "iPhone? Use Browser camera"
+#~ msgstr "iPhone? Usa la fotocamera del browser"
 
 #~ msgid "it built, but VA-API didn't open with it"
 #~ msgstr "è stato compilato, ma VA-API non si è aperto"

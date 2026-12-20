@@ -1602,6 +1602,9 @@ msgstr "기기"
 msgid "Device camera"
 msgstr "기기 카메라"
 
+msgid "Devices and connection"
+msgstr "기기 및 연결"
+
 msgid "Diagnostics"
 msgstr "진단"
 
@@ -4032,6 +4035,9 @@ msgstr "페어링됨."
 
 msgid "Pairing code"
 msgstr "페어링 코드"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr "휴대폰 페어링, 기기 선택, Wi-Fi 또는 USB를 통한 휴대폰 연결이에요."
 
 msgid "Pairing required"
 msgstr "페어링 필요"
@@ -8002,6 +8008,9 @@ msgstr "줌 사용"
 msgid "Using adb"
 msgstr "adb 사용 중"
 
+msgid "Using an iPhone?"
+msgstr "iPhone을 사용하고 계세요?"
+
 #, python-brace-format
 msgid "Using {card}"
 msgstr "{card} 사용 중"
@@ -8864,9 +8873,6 @@ msgstr "Moblin을 쓰는 iPhone · USB"
 
 msgid "iPhone's IP address"
 msgstr "iPhone의 IP 주소"
-
-msgid "iPhone? Use Browser camera"
-msgstr "iPhone인가요? 브라우저 카메라를 쓰세요"
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -12075,6 +12081,9 @@ msgstr "∞"
 #~ msgctxt "search"
 #~ msgid "go back downgrade python previous old version revert undo rust"
 #~ msgstr "되돌아가기 다운그레이드 파이썬 이전 구버전 되돌리기 실행 취소 러스트 go back downgrade python previous old version revert undo rust"
+
+#~ msgid "iPhone? Use Browser camera"
+#~ msgstr "iPhone인가요? 브라우저 카메라를 쓰세요"
 
 #~ msgid "it built, but VA-API didn't open with it"
 #~ msgstr "빌드되었지만 VA-API가 함께 열리지 않음"

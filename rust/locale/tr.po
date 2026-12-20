@@ -1605,6 +1605,9 @@ msgstr "Cihaz"
 msgid "Device camera"
 msgstr "Cihaz kamerası"
 
+msgid "Devices and connection"
+msgstr "Cihazlar ve bağlantı"
+
 msgid "Diagnostics"
 msgstr "Tanılama"
 
@@ -4041,6 +4044,9 @@ msgstr "Eşleştirildi."
 
 msgid "Pairing code"
 msgstr "Eşleştirme kodu"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr "Telefonları eşleştirme, bir cihaz seçme ve Wi-Fi veya USB üzerinden bir telefona bağlanma."
 
 msgid "Pairing required"
 msgstr "Eşleştirme gerekli"
@@ -8020,6 +8026,9 @@ msgstr "Yakınlaştır"
 msgid "Using adb"
 msgstr "adb kullanılıyor"
 
+msgid "Using an iPhone?"
+msgstr "iPhone mu kullanıyorsun?"
+
 #, python-brace-format
 msgid "Using {card}"
 msgstr "{card} kullanılıyor"
@@ -8883,9 +8892,6 @@ msgstr "Moblin'li iPhone · USB"
 
 msgid "iPhone's IP address"
 msgstr "iPhone'un IP adresi"
-
-msgid "iPhone? Use Browser camera"
-msgstr "iPhone mu? Tarayıcı kamerasını kullan"
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -12103,6 +12109,9 @@ msgstr "∞"
 #~ msgctxt "search"
 #~ msgid "go back downgrade python previous old version revert undo rust"
 #~ msgstr "geri dön sürüm düşür python önceki eski sürüm geri al rust go back downgrade python previous old version revert undo rust"
+
+#~ msgid "iPhone? Use Browser camera"
+#~ msgstr "iPhone mu? Tarayıcı kamerasını kullan"
 
 #~ msgid "it built, but VA-API didn't open with it"
 #~ msgstr "derlendi ancak VA-API onunla birlikte açılmadı"

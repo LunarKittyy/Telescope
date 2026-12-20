@@ -1596,6 +1596,9 @@ msgstr ""
 msgid "Device camera"
 msgstr ""
 
+msgid "Devices and connection"
+msgstr ""
+
 msgid "Diagnostics"
 msgstr ""
 
@@ -4031,6 +4034,9 @@ msgid "Paired."
 msgstr ""
 
 msgid "Pairing code"
+msgstr ""
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
 msgstr ""
 
 msgid "Pairing required"
@@ -7979,6 +7985,9 @@ msgstr ""
 msgid "Using adb"
 msgstr ""
 
+msgid "Using an iPhone?"
+msgstr ""
+
 #, python-brace-format
 msgid "Using {card}"
 msgstr ""
@@ -8841,9 +8850,6 @@ msgid "iPhone with Moblin · USB"
 msgstr ""
 
 msgid "iPhone's IP address"
-msgstr ""
-
-msgid "iPhone? Use Browser camera"
 msgstr ""
 
 msgctxt "search"

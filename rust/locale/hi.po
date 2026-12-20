@@ -1605,6 +1605,9 @@ msgstr "डिवाइस"
 msgid "Device camera"
 msgstr "डिवाइस कैमरा"
 
+msgid "Devices and connection"
+msgstr "डिवाइस और कनेक्शन"
+
 msgid "Diagnostics"
 msgstr "डायग्नोस्टिक्स"
 
@@ -4041,6 +4044,9 @@ msgstr "पेयर किया गया."
 
 msgid "Pairing code"
 msgstr "पेयरिंग कोड"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr "फ़ोन पेयर करना, डिवाइस चुनना और Wi-Fi या USB से किसी फ़ोन से कनेक्ट करना."
 
 msgid "Pairing required"
 msgstr "पेयरिंग ज़रूरी है"
@@ -8020,6 +8026,9 @@ msgstr "ज़ूम लगाएँ"
 msgid "Using adb"
 msgstr "adb से जुड़ा"
 
+msgid "Using an iPhone?"
+msgstr "iPhone इस्तेमाल कर रहे हैं?"
+
 #, python-brace-format
 msgid "Using {card}"
 msgstr "{card} इस्तेमाल"
@@ -8883,9 +8892,6 @@ msgstr "Moblin वाला iPhone · USB"
 
 msgid "iPhone's IP address"
 msgstr "iPhone का IP पता"
-
-msgid "iPhone? Use Browser camera"
-msgstr "iPhone हो? ब्राउज़र कैमरा इस्तेमाल करें"
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -12103,6 +12109,9 @@ msgstr "∞"
 #~ msgctxt "search"
 #~ msgid "go back downgrade python previous old version revert undo rust"
 #~ msgstr "वापस जाएं डाउनग्रेड पाइथन पिछला पुराना वर्ज़न रिवर्ट अनडू रस्ट go back downgrade python previous old version revert undo rust"
+
+#~ msgid "iPhone? Use Browser camera"
+#~ msgstr "iPhone हो? ब्राउज़र कैमरा इस्तेमाल करें"
 
 #~ msgid "it built, but VA-API didn't open with it"
 #~ msgstr "यह बन गया, लेकिन इसके साथ VA-API नहीं खुला"

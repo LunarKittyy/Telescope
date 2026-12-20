@@ -855,8 +855,8 @@ export component ConnectionCard inherits Card {
     // the button that fixes it, or nothing yet). It keeps its height whatever is in the slot, so nothing moves when a device connects.
     HorizontalLayout {
         spacing: Theme.u(4);
-        height: Theme.row;
         Rectangle {
+            min-height: Theme.row;
             width: Theme.u(9);
             accessible-role: none;
             Icon {
@@ -873,23 +873,24 @@ export component ConnectionCard inherits Card {
             text: status-text;
             // What the note under it used to say
             detail: note-text;
+            wraps: true;
             kind: status-kind == "status_ok" ? "ok" : status-kind == "status_warn" ? "warn" : status-kind == "status_err" ? "err" : "";
         }
-        if update-shown: Button {
+        if update-shown: VerticalLayout { alignment: center; Button {
             text: update-text;
             role: "primary";
             hue: root.hue;
             enabled: update-enabled;
             clicked => { root.update(); }
-        }
-        if !update-shown && switch-usb-shown: Button {
+        } }
+        if !update-shown && switch-usb-shown: VerticalLayout { alignment: center; Button {
             text: @tr("Switch to USB");
             role: "primary";
             hue: root.hue;
             tip: @tr("Switch to USB");
             tip-detail: @tr("Reconnect over USB now that the phone is plugged in.");
             clicked => { root.switch-usb(); }
-        }
+        } }
         // How it is connected, as plain dim text: no surface, lifted a pixel like every kit text
         if !update-shown && !switch-usb-shown && using-shown: Rectangle {
             width: using-label.preferred-width;

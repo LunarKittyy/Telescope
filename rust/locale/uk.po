@@ -1608,6 +1608,9 @@ msgstr "Пристрій"
 msgid "Device camera"
 msgstr "Камера пристрою"
 
+msgid "Devices and connection"
+msgstr "Пристрої та підключення"
+
 msgid "Diagnostics"
 msgstr "Діагностика"
 
@@ -4050,6 +4053,9 @@ msgstr "Пару створено."
 
 msgid "Pairing code"
 msgstr "Код створення пари"
+
+msgid "Pairing phones, picking a device and connecting to a phone over Wi-Fi or USB."
+msgstr "Створення пари з телефонами, вибір пристрою і підключення до телефону через Wi-Fi або USB."
 
 msgid "Pairing required"
 msgstr "Потрібно створити пару"
@@ -8038,6 +8044,9 @@ msgstr "Використовувати масштаб"
 msgid "Using adb"
 msgstr "Використовує adb"
 
+msgid "Using an iPhone?"
+msgstr "Користуєтеся iPhone?"
+
 #, python-brace-format
 msgid "Using {card}"
 msgstr "Працює {card}"
@@ -8902,9 +8911,6 @@ msgstr "iPhone з Moblin · USB"
 
 msgid "iPhone's IP address"
 msgstr "IP-адреса iPhone"
-
-msgid "iPhone? Use Browser camera"
-msgstr "iPhone? Скористайтеся камерою браузера"
 
 msgctxt "search"
 msgid "idle standby placeholder picture image gif black screen frozen not streaming mirror flip custom background logo"
@@ -12131,6 +12137,9 @@ msgstr "∞"
 #~ msgctxt "search"
 #~ msgid "go back downgrade python previous old version revert undo rust"
 #~ msgstr "повернутися відкотити знизити версію пайтон попередня стара версія скасувати раст go back downgrade python previous old version revert undo rust"
+
+#~ msgid "iPhone? Use Browser camera"
+#~ msgstr "iPhone? Скористайтеся камерою браузера"
 
 #~ msgid "it built, but VA-API didn't open with it"
 #~ msgstr "зібрано, але VA-API з ним не відкрився"

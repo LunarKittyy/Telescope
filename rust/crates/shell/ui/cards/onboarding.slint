@@ -152,7 +152,7 @@ export component OnboardingCard inherits Card {
     callback step-clicked(int);
     callback close;
     callback copy(string);
-    callback browser-camera;
+    callback iphone;
     // What its wrapped text's size hints add to the card's: a column with a stage card grows by it (doc.rs)
     out property <length> hint-extra: s0.hint-gap + s1.hint-gap + s2.hint-gap + s3.hint-gap + s4.hint-gap;
     property <length> button-column: max(s0.button-wants, s1.button-wants, s2.button-wants, s3.button-wants, s4.button-wants);
@@ -184,7 +184,7 @@ export component OnboardingCard inherits Card {
             qr-size: root.qr-size;
             button-column: root.button-column;
             clicked => { root.step-clicked(1); }
-            link-clicked => { root.browser-camera(); }
+            link-clicked => { root.iphone(); }
         }
         s2 := StepRow {
             number: 3;

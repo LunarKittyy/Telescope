@@ -100,6 +100,10 @@ component NavItem inherits Rectangle {
             font-weight: selected ? Theme.w-value : Theme.w-label;
             color: selected ? Theme.ink : Theme.ink2;
             vertical-alignment: center;
+            // A long name takes a second line. The whole row's height, since a system font's lines (Japanese) are taller than Plex's
+            y: (parent.height - self.height) / 2;
+            height: root.height;
+            wrap: word-wrap;
             overflow: elide;
         }
     }
@@ -384,7 +388,7 @@ export component PluginsPanel inherits VerticalLayout {
         }
         // The kit's Segmented: the picked one wears the worm, like every one-of choice
         Segmented {
-            width: Theme.u(90);
+            width: max(Theme.u(90), self.needed);
             hue: Theme.accent;
             horizontal-stretch: 0;
             items: [@tr("plugins" => "All"), @tr("plugins" => "On"), @tr("plugins" => "Off")];
