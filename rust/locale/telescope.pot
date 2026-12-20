@@ -8622,6 +8622,9 @@ msgstr ""
 msgid "Your password is required."
 msgstr ""
 
+msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
+msgstr ""
+
 msgid "Your settings couldn't be read"
 msgstr ""
 

@@ -8663,6 +8663,9 @@ msgstr "Dein Passwort wird benötigt."
 msgid "Your password is required."
 msgstr "Dein Passwort wird benötigt."
 
+msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
+msgstr ""
+
 msgid "Your settings couldn't be read"
 msgstr "Deine Einstellungen konnten nicht gelesen werden"
 

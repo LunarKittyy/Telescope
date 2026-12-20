@@ -8682,6 +8682,9 @@ msgstr "Потрібен ваш пароль."
 msgid "Your password is required."
 msgstr "Потрібен ваш пароль."
 
+msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
+msgstr ""
+
 msgid "Your settings couldn't be read"
 msgstr "Не вдалося прочитати ваші налаштування"
 

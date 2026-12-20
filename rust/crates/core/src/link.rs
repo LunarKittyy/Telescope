@@ -177,6 +177,9 @@ pub struct UsbHello {
     /// Its app is from before pairing over the cable: it can't tell whether it's in front.
     #[serde(default)]
     pub outdated: bool,
+    /// Its app can carry the session over the direct USB link.
+    #[serde(default)]
+    pub accessory: bool,
     /// Its app pairs over the direct cable link too.
     #[serde(default)]
     pub pairs_over_cable: bool,

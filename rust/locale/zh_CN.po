@@ -8644,6 +8644,9 @@ msgstr "需要输入你的密码。"
 msgid "Your password is required."
 msgstr "需要输入你的密码。"
 
+msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
+msgstr ""
+
 msgid "Your settings couldn't be read"
 msgstr "无法读取你的设置"
 

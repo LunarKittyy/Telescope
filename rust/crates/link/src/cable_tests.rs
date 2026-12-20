@@ -67,7 +67,7 @@ struct CableLink {
 }
 
 fn hello() -> UsbHello {
-    UsbHello { phone_id: "px".into(), name: "Pixel 8".into(), pairable: true, cert_sha256: CERT.into(), outdated: false, pairs_over_cable: true,
+    UsbHello { phone_id: "px".into(), name: "Pixel 8".into(), pairable: true, cert_sha256: CERT.into(), outdated: false, accessory: true, pairs_over_cable: true,
                protocol: crate::session_client::SESSION_PROTOCOL }
 }
 

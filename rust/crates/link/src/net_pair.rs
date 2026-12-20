@@ -456,7 +456,7 @@ mod tests {
 
     #[test]
     fn over_the_cable_the_phone_that_said_hello_is_saved_without_an_address() {
-        let hello = UsbHello { phone_id: "phone-1".into(), name: "Pixel 8".into(), pairable: true, cert_sha256: CERT.into(), outdated: false,
+        let hello = UsbHello { phone_id: "phone-1".into(), name: "Pixel 8".into(), pairable: true, cert_sha256: CERT.into(), outdated: false, accessory: true,
                                pairs_over_cable: true, protocol: 1 };
         let phone = fake("phone-1", None);
         let there = Arc::new(std::sync::atomic::AtomicBool::new(true));

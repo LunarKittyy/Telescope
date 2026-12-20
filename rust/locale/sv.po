@@ -8662,6 +8662,9 @@ msgstr "Ditt lösenord behövs."
 msgid "Your password is required."
 msgstr "Ditt lösenord krävs."
 
+msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
+msgstr ""
+
 msgid "Your settings couldn't be read"
 msgstr "Dina inställningar kunde inte läsas"
 

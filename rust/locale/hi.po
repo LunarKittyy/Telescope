@@ -8663,6 +8663,9 @@ msgstr "आपके पासवर्ड की ज़रूरत है."
 msgid "Your password is required."
 msgstr "आपके पासवर्ड की ज़रूरत है."
 
+msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
+msgstr ""
+
 msgid "Your settings couldn't be read"
 msgstr "आपकी सेटिंग्स पढ़ी नहीं जा सकीं"
 
