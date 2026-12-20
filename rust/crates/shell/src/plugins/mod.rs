@@ -40,7 +40,7 @@ pub fn builtins(services: Option<&Services>, bus: &BusSender) -> Vec<Box<dyn Plu
             phone_app: Arc::new(move || {
                 let phones = link.usb_devices();
                 let Some(phone) = phones.iter().find(|d| d.state == "device") else {
-                    return Err(telescope_core::i18n::tr("No phone found over USB. Plug it in and allow USB debugging when the phone asks."));
+                    return Err(telescope_core::i18n::tr("No phone found over USB. Turn on USB debugging in Developer options, plug it in and allow this computer."));
                 };
                 link.install_app(&phone.serial, &apk.bundled_apk().ok_or("The phone app isn't here")?)
             }),

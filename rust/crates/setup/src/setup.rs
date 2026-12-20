@@ -814,7 +814,7 @@ impl SetupPlugin {
         } else if taken {
             Line::new(tr("Module loaded but {device} not found - another config active").field("device", V4L2_PHONE_DEV), "status_warn")
         } else {
-            Line::new(tr("Not loaded - click Load"), "status_err")
+            Line::new(tr("Not loaded - click Load"), "status_dim")
         };
         // While a switch is being applied its answer decides, not this read
         if self.panel.persist_enabled {
@@ -947,7 +947,7 @@ impl SetupPlugin {
         p.adb = if adb_ok {
             Line::new(tr("Ready"), "status_ok")
         } else {
-            Line::new(tr("Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."), "status_err")
+            Line::new(tr("Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."), "status_dim")
         };
     }
 
@@ -1051,7 +1051,7 @@ impl SetupPlugin {
 
     pub fn on_phones_found(&mut self, host: &mut dyn Host, serials: Vec<String>) {
         match serials.len() {
-            0 => self.panel.apk = Line::new(tr("No phone found over USB. Plug it in and allow USB debugging when the phone asks."), "status_err"),
+            0 => self.panel.apk = Line::new(tr("No phone found over USB. Turn on USB debugging in Developer options, plug it in and allow this computer."), "status_err"),
             1 => self.install_on(host, &serials[0]),
             _ => self.panel.apk_choices = serials, // which one: the card asks
         }
