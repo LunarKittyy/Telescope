@@ -22,8 +22,8 @@ checked = "cf78e81a2"
 - Turn so the window or lamp is in front of you or a bit to one side, never behind you.
 
 {% <pictures> %}
-{{ <picture src="steps/light-front.webp" alt="A drawing with the window behind the phone, shining on you" caption="Light from the front" /> }}
-{{ <picture src="steps/light-behind.webp" alt="A drawing with the window behind you, shining into the phone" caption="Light from behind makes you dark" /> }}
+{{ <picture src="steps/light-front.webp" alt="A drawing of a window behind the phone, lighting up your face" caption="Light from the front" /> }}
+{{ <picture src="steps/light-behind.webp" alt="A drawing of a window behind you, shining into the phone and leaving your face dark" caption="Light from behind makes you dark" /> }}
 {% </pictures> %}
 
 The back cameras are usually much better than the front one. Point the back of the phone at yourself and watch the preview on the computer. If your phone shares its lenses with other apps, pick one under **Camera**, on the right of the window.
