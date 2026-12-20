@@ -75,11 +75,11 @@ sudo dnf install android-tools   # Fedora, Nobara
 sudo pacman -S android-tools     # Arch
 ```
 
-## The USB link without adb {#usb-link}
+## The direct USB link {#usb-link}
 
 Telescope can talk to a plugged-in phone over USB itself, with a lower and steadier delay than through `adb`. It needs a one-time udev rule that gives the phone only to the person logged in at the computer. Over SSH with nobody at the desk, Telescope uses adb.
 
-The first time, the phone still needs [USB debugging](@/guides/usb-debugging.md) on, because that's how Telescope finds it. Click **Set up** on the **USB link** row under **Virtual camera & phone**{{ <button_icon name="phone" /> }}. The password prompt that loads the camera can write it too.
+[USB debugging](@/guides/usb-debugging.md) still has to be on because Telescope finds the phone through `adb` each time it starts. The picture and sound then go over the direct link. Click **Set up** on the **USB link** row under **Virtual camera & phone**{{ <button_icon name="phone" /> }}. The password prompt that loads the camera can write it too.
 
 The row then shows **Ready**. **Already allowed** means a rule from your distro does the job and there's nothing to set up. If it shows anything else, hover it to see what to do.
 

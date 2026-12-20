@@ -118,7 +118,7 @@ Networks that block devices from each other, such as guest Wi-Fi, aren't somethi
 
 ### USB without USB debugging on Linux
 
-The USB link doesn't use adb once it runs, but Telescope finds the phone and pairs over adb the first time. A phone with Telescope installed could be found and paired over the direct link alone. Nobody would need USB debugging for a cable then. Medium.
+The USB link doesn't use adb once it runs, but Telescope pairs over adb and finds the phone through it again after every start. Remembering linked phones would do for the second part and is small. Finding and pairing a new phone over the direct link alone is the bigger one. Nobody would need USB debugging for a cable then. Medium.
 
 ### USB without adb on Windows
 
