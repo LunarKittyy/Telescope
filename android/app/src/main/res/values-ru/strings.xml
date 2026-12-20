@@ -76,11 +76,20 @@
     <string name="remove_all_title">Убрать все компьютеры?</string>
     <string name="remove_all_message">Ни один из них не сможет использовать камеру этого телефона, пока ты не свяжешь их снова.</string>
     <string name="scan_prompt">Наведи камеру на код сопряжения на компьютере</string>
+    <string name="scan_download_link">Этот код скачивает приложение. Код для сопряжения есть на компьютере в разделе «Добавить источник», пункт «Телефон с Telescope».</string>
     <string name="scan_not_pairing_code">Это не код сопряжения Telescope.</string>
     <string name="scan_other_version">Этот код от другой версии Telescope. Обнови приложение на компьютере и это приложение до одинаковой версии, затем попробуй снова.</string>
     <string name="default_computer_name">Компьютер</string>
     <string name="paired_with">Сопряжено с %1$s.</string>
     <string name="paired_with_your_computer">Сопряжено с твоим компьютером.</string>
+    <string name="pair_request_title">Хочешь сопрячь с %1$s?</string>
+    <string name="pair_request_message">Принимай, только если %1$s показывает тот же код.</string>
+    <string name="pair_request_again_title">Хочешь снова сопрячь с %1$s?</string>
+    <string name="pair_request_again_message">Принимай, только если %1$s показывает тот же код. Прежнее сопряжение с ним будет заменено.</string>
+    <string name="pair_request_finish">Теперь нажми «Коды совпадают» на %1$s.</string>
+    <string name="pair_request_accept">Принять</string>
+    <string name="pair_request_decline">Отклонить</string>
+    <string name="pair_request_code_description">Код %1$s</string>
     <string name="pairing_failed">Ошибка сопряжения</string>
     <string name="pairing_unreachable">Не удалось подключиться к твоему компьютеру.</string>
     <string name="pairing_no_address">В коде нет адреса, к которому этот телефон мог бы подключиться.</string>
@@ -94,6 +103,7 @@
         <item quantity="many">• Еще %1$d не проверено - прекращено через %2$d с</item>
         <item quantity="other">• Еще %1$d не проверено - прекращено через %2$d с</item>
     </plurals>
+    <string name="pairing_advice">Проверь, что телефон и компьютер в одной сети Wi-Fi. Брандмауэр компьютера может блокировать Telescope: тогда компьютер подскажет, как его разрешить. Включённый VPN может блокировать доступ к локальной сети. Включи в нём доступ к локальной сети или сделай паузу. Или подключи телефон по USB, и сопряжение пройдёт без сканирования кода.</string>
     <string name="network_timed_out">время ожидания истекло</string>
     <string name="network_no_route">нет маршрута к узлу</string>
     <string name="network_refused">соединение отклонено</string>
@@ -185,6 +195,7 @@
     <string name="notif_channel_streaming_desc">Показывается во время трансляции с камеры на компьютер</string>
     <string name="notif_channel_waiting">Ожидание компьютера</string>
     <string name="notif_channel_waiting_desc">Показывается, пока Telescope ждет, когда сопряженный компьютер запустит камеру</string>
+    <string name="notif_channel_usb">USB-связь с компьютером</string>
     <string name="notif_streaming_title">Трансляция</string>
     <string name="notif_camera_streaming">Идет трансляция с камеры</string>
     <string name="notif_streaming_usb">На %1$s по USB</string>
@@ -192,6 +203,7 @@
     <string name="notif_mic_streaming">Идет трансляция с микрофона, камера выключена</string>
     <string name="notif_camera_off">Камера выключена</string>
     <string name="notif_waiting">Ожидание твоего компьютера</string>
+    <string name="notif_usb_link">Связано с твоим компьютером по USB</string>
     <string name="notif_stop_waiting">Прекратить ожидание</string>
     <string name="computer_version_title">Подключение к компьютеру</string>
     <string name="computer_version_different">%1$s и этот телефон используют разные версии приложения (%2$s и %3$s).</string>

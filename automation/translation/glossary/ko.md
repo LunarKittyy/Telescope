@@ -103,6 +103,12 @@ Avoid: 당신, 귀하, 너, 어플, 핸드폰, 셋팅, 유저, 다운로드 받�
 | UI control a shortcut can change | 컨트롤 |
 | Get adb / Set up VA-API… | adb 설치 / VA-API 설정… |
 | Start / Stop (short buttons) | 시작 / 중지 |
+| source / Add a source | 소스 / 소스 추가 |
+| Phone with Telescope | Telescope 휴대폰 |
+| Hide from the picker | 선택 목록에서 숨기기 |
+| Codes match | 코드 일치 |
+| USB link | USB 직결 |
+| Network stream | 네트워크 스트림 |
 
 ## Framing speeds, slowest first (keep short)
 달팽이, 거북이, 느긋, 차분, 침착, 안정, 경쾌, 빠름, 날렵, 번개

@@ -102,6 +102,12 @@ Avoid: kamu, kau, gawai, peranti, mengalirkan, aliran, bungkam, aplikasikan, pen
 | UI control a shortcut can change | kontrol |
 | Get adb / Set up VA-API… | Dapatkan adb / Siapkan VA-API… |
 | Start / Stop (short buttons) | Mulai / Stop |
+| source / Add a source | Sumber / Tambahkan sumber |
+| Phone with Telescope | Ponsel dengan Telescope |
+| Hide from the picker | Sembunyikan dari daftar sumber |
+| Codes match | Kode cocok |
+| USB link | Koneksi USB |
+| Network stream | Stream jaringan |
 
 ## Framing speeds, slowest first (keep short)
 Siput, Pelan, Santai, Tenang, Kalem, Mantap, Sigap, Cepat, Gesit, Kilat

@@ -101,6 +101,12 @@ Avoid: aplikasyon, download etmek, upload etmek, restart etmek, aktif etmek, dea
 | UI control a shortcut can change | denetim |
 | Get adb / Set up VA-API… | adb'yi edin / VA-API'yi kur… |
 | Start / Stop (short buttons) | Başlat / Durdur |
+| source / Add a source | Kaynak / Kaynak ekle |
+| Phone with Telescope | Telescope'lu telefon |
+| Hide from the picker | Listeden gizle |
+| Codes match | Kodlar eşleşiyor |
+| USB link | USB bağlantısı |
+| Network stream | Ağ yayını |
 
 ## Framing speeds, slowest first (keep short)
 Salyangoz, Uyuşuk, Aheste, Sakin, Dengeli, Seri, Hızlı, Çevik, Fırtına, Şimşek

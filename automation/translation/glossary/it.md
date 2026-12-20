@@ -102,6 +102,12 @@ Avoid: cancellare (per "cancel": usa "annulla"; per "delete": usa "elimina"), se
 | UI control a shortcut can change | controllo |
 | Get adb / Set up VA-API… | Scarica adb / Configura VA-API… |
 | Start / Stop (short buttons) | Avvia / Interrompi |
+| source / Add a source | Sorgente / Aggiungi sorgente |
+| Phone with Telescope | Telefono con Telescope |
+| Hide from the picker | Nascondi dall'elenco |
+| Codes match | Codici uguali |
+| USB link | Collegamento USB |
+| Network stream | Streaming di rete |
 
 ## Framing speeds, slowest first (keep short)
 Lumaca, Pigro, Calmo, Pacato, Moderato, Costante, Vispo, Veloce, Rapido, Fulmine

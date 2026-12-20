@@ -102,6 +102,12 @@ Avoid: скачувати, закачати, включити, виключит�
 | UI control a shortcut can change | елемент керування |
 | Get adb / Set up VA-API… | Отримати adb / Налаштувати VA-API… |
 | Start / Stop (short buttons) | Старт / Стоп |
+| source / Add a source | Джерело / Додати джерело |
+| Phone with Telescope | Телефон з Telescope |
+| Hide from the picker | Сховати зі списку джерел |
+| Codes match | Коди збігаються |
+| USB link | USB-з'єднання |
+| Network stream | Мережевий потік |
 
 ## Framing speeds, slowest first (keep short)
 Равлик, Ліниво, Неспішно, Спокійно, Плавно, Впевнено, Жваво, Швидко, Прудко, Блискавка

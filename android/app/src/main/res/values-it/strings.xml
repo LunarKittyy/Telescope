@@ -74,11 +74,20 @@
     <string name="remove_all_title">Vuoi rimuovere tutti i computer?</string>
     <string name="remove_all_message">Nessuno di essi potrà usare la fotocamera di questo telefono finché non li associ di nuovo.</string>
     <string name="scan_prompt">Inquadra con la fotocamera il codice di associazione sul tuo computer</string>
+    <string name="scan_download_link">Quel codice scarica l\'app. Il codice di associazione si trova sul computer, in Aggiungi sorgente, Telefono con Telescope.</string>
     <string name="scan_not_pairing_code">Questo non è un codice di associazione di Telescope.</string>
     <string name="scan_other_version">Questo codice appartiene a una versione diversa di Telescope. Aggiorna l\'app sul computer e questa app alla stessa versione, poi riprova.</string>
     <string name="default_computer_name">Computer</string>
     <string name="paired_with">Associato a %1$s.</string>
     <string name="paired_with_your_computer">Associato al tuo computer.</string>
+    <string name="pair_request_title">Vuoi associare %1$s?</string>
+    <string name="pair_request_message">Accetta solo se %1$s mostra lo stesso codice.</string>
+    <string name="pair_request_again_title">Vuoi associare di nuovo %1$s?</string>
+    <string name="pair_request_again_message">Accetta solo se %1$s mostra lo stesso codice. Sostituisce l\'associazione precedente.</string>
+    <string name="pair_request_finish">Ora, su %1$s, clicca Codici uguali.</string>
+    <string name="pair_request_accept">Accetta</string>
+    <string name="pair_request_decline">Rifiuta</string>
+    <string name="pair_request_code_description">Codice %1$s</string>
     <string name="pairing_failed">Associazione non riuscita</string>
     <string name="pairing_unreachable">Impossibile raggiungere il tuo computer.</string>
     <string name="pairing_no_address">Il codice non contiene alcun indirizzo che questo telefono possa provare.</string>
@@ -90,6 +99,7 @@
         <item quantity="one">• %1$d altro non provato - interrotto dopo %2$d secondi</item>
         <item quantity="other">• %1$d altri non provati - interrotto dopo %2$d secondi</item>
     </plurals>
+    <string name="pairing_advice">Controlla che il telefono e il computer siano sulla stessa rete Wi-Fi. Il firewall del computer può bloccare Telescope: in quel caso il computer ti mostra come consentirgli l\'accesso. Una VPN attiva può bloccare l\'accesso alla rete locale: attiva la sua opzione per l\'accesso LAN oppure mettila in pausa. Oppure collega il telefono via USB per associarlo senza scansionare.</string>
     <string name="network_timed_out">tempo scaduto</string>
     <string name="network_no_route">nessun instradamento verso l\'host</string>
     <string name="network_refused">connessione rifiutata</string>
@@ -181,6 +191,7 @@
     <string name="notif_channel_streaming_desc">Mostrato mentre la fotocamera sta trasmettendo al tuo computer</string>
     <string name="notif_channel_waiting">In attesa del computer</string>
     <string name="notif_channel_waiting_desc">Mostrato mentre Telescope attende che un computer associato avvii la fotocamera</string>
+    <string name="notif_channel_usb">Collegamento USB al computer</string>
     <string name="notif_streaming_title">In streaming</string>
     <string name="notif_camera_streaming">La fotocamera sta trasmettendo</string>
     <string name="notif_streaming_usb">A %1$s tramite USB</string>
@@ -188,6 +199,7 @@
     <string name="notif_mic_streaming">Microfono in streaming, fotocamera non attiva</string>
     <string name="notif_camera_off">Fotocamera non attiva</string>
     <string name="notif_waiting">In attesa del tuo computer</string>
+    <string name="notif_usb_link">Collegato al computer via USB</string>
     <string name="notif_stop_waiting">Interrompi attesa</string>
     <string name="computer_version_title">Connessione al computer</string>
     <string name="computer_version_different">%1$s e questo telefono hanno versioni dell\'app diverse (%2$s e %3$s).</string>

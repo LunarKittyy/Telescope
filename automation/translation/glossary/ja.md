@@ -104,6 +104,12 @@ Avoid: あなた, 貴方, 〜を行う, 〜して下さい, 〜する事がで�
 | UI control a shortcut can change | コントロール |
 | Get adb / Set up VA-API… | adbを取得 / VA-APIを設定… |
 | Start / Stop (short buttons) | 開始 / 停止 |
+| source / Add a source | ソース / ソースを追加 |
+| Phone with Telescope | Telescope搭載スマートフォン |
+| Hide from the picker | ソース選択リストから非表示 |
+| Codes match | コードが一致 |
+| USB link | USB接続 |
+| Network stream | ネットワーク ストリーム |
 
 ## Framing speeds, slowest first (keep short)
 カタツムリ, ノロノロ, のんびり, ゆったり, おだやか, しっかり, てきぱき, はやい, すばやい, イナズマ

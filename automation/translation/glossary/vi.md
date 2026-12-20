@@ -101,6 +101,12 @@ Avoid: tải xuống, kích chuột, nhắp chuột, tiến hành, thực hiện
 | UI control a shortcut can change | nút điều khiển |
 | Get adb / Set up VA-API… | Tải adb / Cài đặt VA-API… |
 | Start / Stop (short buttons) | Bắt đầu / Dừng |
+| source / Add a source | Nguồn / Thêm nguồn |
+| Phone with Telescope | Điện thoại có Telescope |
+| Hide from the picker | Ẩn khỏi danh sách chọn |
+| Codes match | Mã khớp nhau |
+| USB link | Liên kết USB |
+| Network stream | Luồng phát qua mạng |
 
 ## Framing speeds, slowest first (keep short)
 Sên, Rùa, Lững thững, Thong dong, Khoan thai, Đều tay, Mau lẹ, Nhanh, Thần tốc, Tia chớp

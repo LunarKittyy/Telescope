@@ -74,11 +74,20 @@
     <string name="remove_all_title">Alle Computer entfernen?</string>
     <string name="remove_all_message">Keiner davon kann die Kamera des Smartphones nutzen, bis du sie erneut koppelst.</string>
     <string name="scan_prompt">Richte die Kamera auf den Kopplungscode auf deinem Computer</string>
+    <string name="scan_download_link">Dieser Code lädt die App herunter. Den Code zum Koppeln zeigt der Computer unter Quelle hinzufügen: Smartphone mit Telescope.</string>
     <string name="scan_not_pairing_code">Das ist kein Kopplungscode von Telescope.</string>
     <string name="scan_other_version">Der Code stammt von einer anderen Telescope-Version. Aktualisiere das Programm auf deinem Computer und diese App auf dieselbe Version und versuche es erneut.</string>
     <string name="default_computer_name">Computer</string>
     <string name="paired_with">Mit %1$s gekoppelt.</string>
     <string name="paired_with_your_computer">Mit deinem Computer gekoppelt.</string>
+    <string name="pair_request_title">Mit %1$s koppeln?</string>
+    <string name="pair_request_message">Tippe nur auf „Annehmen“, wenn %1$s denselben Code zeigt.</string>
+    <string name="pair_request_again_title">Mit %1$s erneut koppeln?</string>
+    <string name="pair_request_again_message">Tippe nur auf „Annehmen“, wenn %1$s denselben Code zeigt. Die alte Kopplung von %1$s wird dadurch ersetzt.</string>
+    <string name="pair_request_finish">Klicke jetzt am Computer %1$s auf „Codes sind gleich“.</string>
+    <string name="pair_request_accept">Annehmen</string>
+    <string name="pair_request_decline">Ablehnen</string>
+    <string name="pair_request_code_description">Code %1$s</string>
     <string name="pairing_failed">Kopplung fehlgeschlagen</string>
     <string name="pairing_unreachable">Dein Computer konnte nicht erreicht werden.</string>
     <string name="pairing_no_address">Der Code enthält keine Adresse, die das Smartphone ausprobieren könnte.</string>
@@ -90,6 +99,7 @@
         <item quantity="one">• %1$d weitere nicht versucht - nach %2$d Sekunden abgebrochen</item>
         <item quantity="other">• %1$d weitere nicht versucht - nach %2$d Sekunden abgebrochen</item>
     </plurals>
+    <string name="pairing_advice">Prüfe, ob Smartphone und Computer im selben Wi-Fi sind. Die Firewall des Computers blockiert Telescope vielleicht. Dann zeigt der Computer dir, wie du sie erlaubst. Ein eingeschaltetes VPN blockiert vielleicht den Zugriff aufs lokale Netzwerk. Schalte dann dessen LAN-Zugriff ein oder pausiere das VPN. Oder stecke das Smartphone per USB ein, dann geht das Koppeln ohne zu scannen.</string>
     <string name="network_timed_out">Zeitüberschreitung</string>
     <string name="network_no_route">Keine Route zum Host</string>
     <string name="network_refused">Verbindung abgelehnt</string>
@@ -181,6 +191,7 @@
     <string name="notif_channel_streaming_desc">Wird angezeigt, während die Kamera zu deinem Computer streamt</string>
     <string name="notif_channel_waiting">Wartet auf den Computer</string>
     <string name="notif_channel_waiting_desc">Wird angezeigt, während Telescope darauf wartet, dass ein gekoppelter Computer die Kamera startet</string>
+    <string name="notif_channel_usb">USB-Verbindung zum Computer</string>
     <string name="notif_streaming_title">Streaming</string>
     <string name="notif_camera_streaming">Kamera streamt</string>
     <string name="notif_streaming_usb">An %1$s über USB</string>
@@ -188,6 +199,7 @@
     <string name="notif_mic_streaming">Mikrofon streamt, Kamera aus</string>
     <string name="notif_camera_off">Kamera ist aus</string>
     <string name="notif_waiting">Wartet auf deinen Computer</string>
+    <string name="notif_usb_link">Über USB mit deinem Computer verbunden</string>
     <string name="notif_stop_waiting">Warten beenden</string>
     <string name="computer_version_title">Verbindung zum Computer</string>
     <string name="computer_version_different">%1$s und dieses Smartphone nutzen unterschiedliche App-Versionen (%2$s und %3$s).</string>
