@@ -1286,7 +1286,7 @@ fn the_usb_link_is_offered_only_where_setting_it_up_would_help() {
     use CableAccess::{Allowed, NoRule, SeatOnly};
     let r = offered(Some(NoRule), false);
     let issue = offer(&r).expect("offered");
-    assert_eq!((issue.kind.as_str(), issue.tell_dismiss, issue.actions[0].label.as_str()), ("warn", true, "Set up"));
+    assert_eq!((issue.kind.as_str(), issue.tell_dismiss, issue.actions[0].label.as_str()), ("info", true, "Set up"));
     for (access, rule) in [(Some(Allowed), false), (Some(Allowed), true), (Some(SeatOnly), false), (Some(NoRule), true), (None, false)] {
         assert!(offer(&offered(access, rule)).is_none(), "{access:?}, rule {rule}");
     }
@@ -1332,6 +1332,7 @@ fn set_up_on_the_offer_is_the_settings_rows_action_and_says_how_it_went() {
         press(&mut r, "set-up");
         assert_eq!(*r.outputs.actions.lock().unwrap(), vec![SetupAction::UsbRule { on: true }]);
         assert_eq!(offer(&r).map(|i| i.text.as_str()), left);
+        assert_eq!(offer(&r).map(|i| i.kind.as_str()), left.map(|_| "warn"), "a failure is a warning");
         // Onboarding says this whenever it redraws; a failure stays up through it
         hear(&mut r, Event::SetupNeeded { showing: false });
         assert_eq!(offer(&r).map(|i| i.text.as_str()), left);

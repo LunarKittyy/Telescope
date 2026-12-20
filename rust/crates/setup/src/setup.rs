@@ -739,16 +739,16 @@ impl SetupPlugin {
             && self.panel.usb_access == Some(CableAccess::NoRule) && !host.is_streaming() && !host.is_starting();
         if fits && !o.shown && !o.dismissed {
             self.usb_offer.shown = true;
-            self.show_usb_offer(host, tr("Your phone is on the cable. Telescope can use USB directly for less delay."), "",
+            self.show_usb_offer(host, tr("Your phone is on the cable. Telescope can use USB directly for less delay."), "info", "",
                                 vec![IssueAction { label: tr("Set up"), does: IssueDoes::Plugin { id: "set-up".into() } }]);
         } else if !fits && o.up && !o.pressed {
             self.clear_usb_offer(host);
         }
     }
 
-    fn show_usb_offer(&mut self, host: &mut dyn Host, text: String, command: &str, actions: Vec<IssueAction>) {
+    fn show_usb_offer(&mut self, host: &mut dyn Host, text: String, kind: &str, command: &str, actions: Vec<IssueAction>) {
         self.usb_offer.up = true;
-        host.show_issue(USB_OFFER, Issue { title: tr("USB link"), text, actions, kind: "warn".into(), details: command.into(), tell_dismiss: true });
+        host.show_issue(USB_OFFER, Issue { title: tr("USB link"), text, actions, kind: kind.into(), details: command.into(), tell_dismiss: true });
     }
 
     /// The banner's Set up: the Settings row's button, with how it goes said on the banner.
@@ -758,7 +758,7 @@ impl SetupPlugin {
         }
         self.usb_clicked(host);
         self.usb_offer.pressed = true;
-        self.show_usb_offer(host, tr("Working..."), "", Vec::new());
+        self.show_usb_offer(host, tr("Working..."), "info", "", Vec::new());
     }
 
     pub fn on_usb_result(&mut self, host: &mut dyn Host, ok: bool, msg: &str, command: &str) {
@@ -776,7 +776,7 @@ impl SetupPlugin {
             let actions = if command.is_empty() { Vec::new() } else {
                 vec![IssueAction { label: tr("Copy command"), does: IssueDoes::OpenUrl { url: format!("copy:{command}") } }]
             };
-            self.show_usb_offer(host, self.panel.usb.text.clone(), command, actions);
+            self.show_usb_offer(host, self.panel.usb.text.clone(), "warn", command, actions);
             self.usb_offer.pressed = false;
         } else if pressed {
             self.clear_usb_offer(host);
