@@ -14,8 +14,7 @@ import kotlin.concurrent.thread
 class AccessorySessionTest {
     // The computer's side of a link: writes frames into the session and reads what comes back
     private class Computer(ports: Set<Int>, drainMs: Long = AccessorySession.DRAIN_MS, smallBuffers: Boolean = false,
-                           silenceMs: Long = AccessorySession.SILENCE_MS, onSilent: () -> Unit = {},
-                           releaseAtStart: Boolean = false, onBye: () -> Unit = {}) {
+                           silenceMs: Long = AccessorySession.SILENCE_MS, onSilent: () -> Unit = {}) {
         private val toPhone = PipedOutputStream()
         private val fromPhone = PipedOutputStream()
         private val phoneIn = PipedInputStream(toPhone, 1 shl 16)
@@ -25,7 +24,7 @@ class AccessorySessionTest {
                 sendBufferSize = 4096
                 connect(java.net.InetSocketAddress("127.0.0.1", port))
             }
-        }, drainMs, silenceMs, onSilent, releaseAtStart, onBye)
+        }, drainMs, silenceMs, onSilent)
         val ended = thread(isDaemon = true) { session.run() }
 
         fun send(kind: Int, stream: Int, payload: ByteArray) {
@@ -72,26 +71,6 @@ class AccessorySessionTest {
         val (kind, _, payload) = c.frame()
         assertEquals(AccessorySession.PONG, kind)
         assertArrayEquals(byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8), payload)
-        c.close()
-    }
-
-    @Test
-    fun `a phone the person moved off accessory mode answers the first ping with a pong and a release`() {
-        val c = Computer(emptySet(), releaseAtStart = true)
-        c.send(AccessorySession.PING, 0, byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8))
-        assertEquals(AccessorySession.PONG, c.frame().first)
-        assertEquals(AccessorySession.RELEASE, c.frame().first)
-        c.send(AccessorySession.PING, 0, byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8))
-        assertEquals(AccessorySession.PONG, c.frame().first, "one release only")
-        c.close()
-    }
-
-    @Test
-    fun `the computer saying bye is passed on`() {
-        val bye = java.util.concurrent.CountDownLatch(1)
-        val c = Computer(emptySet(), onBye = { bye.countDown() })
-        c.send(AccessorySession.BYE, 0, ByteArray(0))
-        assertTrue(bye.await(5, java.util.concurrent.TimeUnit.SECONDS))
         c.close()
     }
 
@@ -347,38 +326,5 @@ class AccessorySessionTest {
             assertTrue(AccessoryLink.ours(value("manufacturer"), value("model"), value("version"), buildType), buildType)
         }
         assertTrue(!AccessoryLink.ours("Telescope", "TelescopeDev", "1", "release"))
-    }
-
-    @Test
-    fun `accessory mode ending with the cable still in is the person's doing, unless the computer said it`() {
-        val picked = AccessoryLink.Cable()
-        picked.linkStarted()
-        picked.accessoryGone()
-        assertTrue(picked.byHand, "File transfer picked on the phone")
-        picked.unplugged()
-        assertTrue(!picked.byHand, "forgotten with the cable")
-
-        val computer = AccessoryLink.Cable()
-        computer.linkStarted()
-        computer.computerEnded()
-        computer.accessoryGone()
-        assertTrue(!computer.byHand, "the computer sent it back")
-
-        // The cable pulled and put back: the broadcasts come in either order
-        val before = AccessoryLink.Cable()
-        before.linkStarted()
-        before.unplugged()
-        before.accessoryGone()
-        assertTrue(!before.byHand)
-        val after = AccessoryLink.Cable()
-        after.linkStarted()
-        after.accessoryGone()
-        after.unplugged()
-        assertTrue(!after.byHand)
-
-        // Nothing linked, nothing to tell
-        val idle = AccessoryLink.Cable()
-        idle.accessoryGone()
-        assertTrue(!idle.byHand)
     }
 }

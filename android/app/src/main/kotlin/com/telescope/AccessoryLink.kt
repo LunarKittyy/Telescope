@@ -31,66 +31,6 @@ object AccessoryLink {
     private var answer: BroadcastReceiver? = null
     private var unplugged: BroadcastReceiver? = null
 
-    // Whether the person moved the phone out of accessory mode by hand, as opposed to the cable being pulled or the computer ending the link
-    class Cable {
-        @get:Synchronized var byHand = false
-            private set
-        private var out = false
-        private var told = false
-        private var armed = false
-
-        @Synchronized
-        fun linkStarted() {
-            out = false
-            told = false
-            armed = true
-        }
-
-        // The computer said it ended the link itself (and is about to reset the phone)
-        @Synchronized
-        fun computerEnded() {
-            told = true
-        }
-
-        // Accessory mode ended. With the cable still in and the computer silent about it, the person changed the USB mode
-        @Synchronized
-        fun accessoryGone() {
-            if (!armed) return
-            armed = false
-            if (!out && !told) byHand = true
-        }
-
-        // The cable was pulled (the order of this and accessoryGone isn't fixed)
-        @Synchronized
-        fun unplugged() {
-            out = true
-            byHand = false
-        }
-    }
-
-    val cable = Cable()
-    private var watching: BroadcastReceiver? = null
-
-    private fun watchCable(app: Context) {
-        if (watching != null) return
-        val r = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) {
-                Log.i(TAG, "cable event ${i.action} connected=${i.getBooleanExtra("connected", true)} accessory=${i.getBooleanExtra("accessory", false)}")
-                when (i.action) {
-                    UsbManager.ACTION_USB_ACCESSORY_DETACHED -> cable.accessoryGone()
-                    Intent.ACTION_POWER_DISCONNECTED -> cable.unplugged()
-                }
-            }
-        }
-        watching = r
-        val filter = IntentFilter().apply {
-            addAction(UsbManager.ACTION_USB_ACCESSORY_DETACHED)
-            addAction(Intent.ACTION_POWER_DISCONNECTED)
-            addAction("android.hardware.usb.action.USB_STATE")
-        }
-        ContextCompat.registerReceiver(app, r, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-    }
-
     private const val ACTION_PERMISSION = "com.telescope.ACCESSORY_PERMISSION"
 
     // What the desktop calls the link while pairing (rust/crates/link/src/aoa/mod.rs), as in "Open Telescope to handle ...?"
@@ -211,8 +151,6 @@ object AccessoryLink {
             return
         }
         descriptor = fd
-        watchCable(app)
-        cable.linkStarted()
         SessionEndpoint.acquire(app, SessionEndpoint.OWNER_ACCESSORY)
         AccessoryService.start(app)
         val detached = object : BroadcastReceiver() {
@@ -226,8 +164,7 @@ object AccessoryLink {
             try {
                 val input = FileInputStream(fd.fileDescriptor)
                 val output = FileOutputStream(fd.fileDescriptor)
-                val s = AccessorySession(input, output, AccessorySession.ports(), onSilent = { closeIf(fd) },
-                    releaseAtStart = cable.byHand && !wantsPairing(found.description), onBye = cable::computerEnded)
+                val s = AccessorySession(input, output, AccessorySession.ports(), onSilent = { closeIf(fd) })
                 session = s
                 s.run()
             } catch (e: Exception) {
